@@ -5658,22 +5658,6 @@
         }
       }
     },
-    "以后再说" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Now"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以后再说"
-          }
-        }
-      }
-    },
     "以后推代码前先问我" : {
       "localizations" : {
         "en" : {
@@ -6342,22 +6326,6 @@
         }
       }
     },
-    "你说一件事，%@ 交给这台 Mac 上的 Agent 去做" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tell %@ what you need, and it hands the work to agents on this Mac"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你说一件事，%@ 交给这台 Mac 上的 Agent 去做"
-          }
-        }
-      }
-    },
     "你说的" : {
       "localizations" : {
         "en" : {
@@ -6786,38 +6754,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先在这台 Mac 上接一个吧。"
-          }
-        }
-      }
-    },
-    "先登录好其中一家" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log in to one of these first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先登录好其中一家"
-          }
-        }
-      }
-    },
-    "先装好其中一家" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install one of these first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先装好其中一家"
           }
         }
       }
@@ -8914,22 +8850,6 @@
         }
       }
     },
-    "可在设置里改" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can change this in Settings"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可在设置里改"
-          }
-        }
-      }
-    },
     "右栏" : {
       "localizations" : {
         "en" : {
@@ -8958,22 +8878,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "叶子"
-          }
-        }
-      }
-    },
-    "各家读同一份技能与规则，改一处就都改了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every agent reads the same skills and rules. Change them once, and they all follow."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各家读同一份技能与规则，改一处就都改了"
           }
         }
       }
@@ -14026,22 +13930,6 @@
         }
       }
     },
-    "推荐" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recommended"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推荐"
-          }
-        }
-      }
-    },
     "插入文件…" : {
       "localizations" : {
         "en" : {
@@ -15998,6 +15886,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有新回复"
+          }
+        }
+      }
+    },
+    "有新版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Available"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版"
+          }
+        }
+      }
+    },
+    "有新版 CuePad %@，点侧栏底下的更新钮装" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad %@ is available. Install it with the update button at the bottom of the sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版 CuePad %@，点侧栏底下的更新钮装"
           }
         }
       }
