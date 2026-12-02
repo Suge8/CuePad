@@ -106,7 +106,7 @@ private struct AlertSection: View {
             }
             if let diagnostics = status.diagnostics {
                 DisclosureGroup("详情") {
-                    Text(diagnostics).font(Typography.caption.monospaced()).foregroundStyle(palette.ink3).textSelection(.enabled)
+                    Text(diagnostics).font(Typography.caption.monospaced()).foregroundStyle(palette.ink3).alwaysSelectable()
                 }
             }
             switch status.action {
@@ -179,7 +179,7 @@ private struct SyncSection: View {
                         Text(issue.text).font(Typography.meta)
                         if let detail = issue.detail {
                             DisclosureGroup("详情") {
-                                Text(detail).font(Typography.caption2.monospaced()).foregroundStyle(palette.ink3).textSelection(.enabled)
+                                Text(detail).font(Typography.caption2.monospaced()).foregroundStyle(palette.ink3).alwaysSelectable()
                             }
                             .font(Typography.meta).foregroundStyle(palette.ink3)
                         }

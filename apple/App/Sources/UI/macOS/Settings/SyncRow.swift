@@ -98,7 +98,7 @@ struct SyncRow: View {
                             Text(issue.text).font(Typography.meta).foregroundStyle(palette.ink).fixedSize(horizontal: false, vertical: true)
                             if let detail = issue.detail {
                                 DisclosureGroup("详情") {
-                                    Text(detail).font(Typography.meta.monospaced()).textSelection(.enabled)
+                                    Text(detail).font(Typography.meta.monospaced()).alwaysSelectable()
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .font(Typography.meta).foregroundStyle(palette.ink3)
