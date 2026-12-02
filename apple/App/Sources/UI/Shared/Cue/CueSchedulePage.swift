@@ -44,7 +44,7 @@ struct CueSchedulePage: View {
             }
             HStack(spacing: Spacing.item) {
                 Image(.add).font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true)
-                TextField(String(localized: "到时候做什么"), text: $text, palette: palette).textFieldStyle(.plain).font(Typography.body)
+                Field(String(localized: "到时候做什么"), text: $text).textFieldStyle(.plain).font(Typography.body)
                     .focused($adding)
                     .onSubmit(add)
                     .accessibilityLabel("新定时")

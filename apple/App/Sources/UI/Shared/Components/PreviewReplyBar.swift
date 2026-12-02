@@ -8,7 +8,6 @@ struct PreviewReplyBar: View {
     let entry: UUID?
     let done: () -> Void
     @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft = ComposerDraft()
     @State private var writing = false
@@ -56,7 +55,7 @@ struct PreviewReplyBar: View {
     private func field(_ prompt: String, to listener: Listener) -> some View {
         let empty = text.isEmpty
         return HStack(spacing: Spacing.item) {
-            TextField(prompt, text: $draft.text, palette: palette)
+            Field(prompt, text: $draft.text)
                 .textFieldStyle(.plain).font(Typography.body)
                 .submitLabel(.send)
                 .onSubmit { send(to: listener) }
@@ -84,11 +83,10 @@ private struct PreviewNoteField: View {
     let keep: (String) -> Void
     let done: () -> Void
     @FocusState private var focused: Bool
-    @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: Spacing.item) {
-            TextField(prompt, text: $text, palette: palette)
+            Field(prompt, text: $text)
                 .textFieldStyle(.plain).font(Typography.body)
                 .focused($focused)
                 .submitLabel(.done)
