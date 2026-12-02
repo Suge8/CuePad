@@ -47,6 +47,8 @@ private struct ThemePreviews: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // 宽处组标题按首行基线对齐：预览图顶上没有字，让标题的顶与预览图的顶齐
+        .alignmentGuide(.firstTextBaseline) { $0[.top] + Spacing.group }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("外观")
     }

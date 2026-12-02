@@ -92,7 +92,7 @@ struct SettingsGroup<Content: View, Help: View>: View {
     @Environment(\.settingsWide) private var wide
 
     var body: some View {
-        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.block)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tight))
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.block)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tight))
         layout {
             if let title {
                 HStack(spacing: Spacing.hair) {

@@ -8,9 +8,11 @@ import SwiftUI
 /// 说明合成组标题旁的一个问号（`Help`）。放不下一排时换行（自适应列宽的网格）。
 struct AgentDock: View {
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: AgentTile.width), spacing: Spacing.tight, alignment: .top)], alignment: .leading, spacing: Spacing.group) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: AgentTile.width), spacing: Spacing.tight, alignment: .topLeading)], alignment: .leading, spacing: Spacing.group) {
             ForEach(AgentKind.allCases) { AgentTile(kind: $0) }
         }
+        // 宽处组标题按首行基线对齐；这一组没有字在顶上，让标题对着圆钮的中线
+        .alignmentGuide(.firstTextBaseline) { $0[.top] + AgentTile.titleLine }
     }
 
     struct Help: View {
@@ -53,7 +55,9 @@ private struct AgentTile: View {
         case failed(String)
     }
 
-    private static let disc: CGFloat = 48
+    nonisolated private static let disc: CGFloat = 48
+    /// 组标题的基线落在圆钮中线稍下，看着与圆钮居中。
+    nonisolated static var titleLine: CGFloat { Spacing.tight + disc / 2 + Spacing.glyph }
     static let width: CGFloat = 88
 
     var body: some View {
@@ -70,7 +74,7 @@ private struct AgentTile: View {
         Button {
             if needsSetup { setup.toggle() } else { apply(!connected) }
         } label: {
-            VStack(spacing: Spacing.tight) {
+            VStack(alignment: .leading, spacing: Spacing.tight) {
                 ZStack {
                     Circle().fill(connected ? palette.ink : palette.fill)
                     if installing {
@@ -81,15 +85,15 @@ private struct AgentTile: View {
                 }
                 .frame(width: Self.disc, height: Self.disc)
                 Text(verbatim: kind.name).font(Typography.metaBold).foregroundStyle(connected ? palette.ink : palette.ink3)
-                    .multilineTextAlignment(.center).lineLimit(2)
+                    .multilineTextAlignment(.leading).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let shown {
                     Text(shown.1).font(Typography.caption).foregroundStyle(shown.0)
-                        .multilineTextAlignment(.center).lineLimit(2)
+                        .multilineTextAlignment(.leading).lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(width: Self.width)
+            .frame(width: Self.width, alignment: .leading)
             .padding(.vertical, Spacing.tight)
             .opacity(enabled || installing ? 1 : ControlMetrics.disabledOpacity)
             .contentShape(.rect)
