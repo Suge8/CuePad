@@ -45,7 +45,9 @@ extension Workspace {
         guard status.isAvailable else { return status.lacking.map(SetupStep.needs) ?? .install(failure) }
         let problem = here.problem(kind)
         if problem == .notLoggedIn { return .logIn(failure) }
-        if services.connectableAgents.contains(kind) { return .connect }
+        if services.connectableAgents.contains(kind) {
+            return problem.flatMap { $0 == .notInstalled ? nil : .unusable($0.description) } ?? .connect
+        }
         switch problem {
         case nil, .notInstalled?: return failure.map(SetupStep.problem) ?? (here.kinds.contains(kind) ? nil : .checking)
         case let reason?: return .problem(reason.description)
@@ -99,11 +101,12 @@ enum SetupStep: Equatable {
     case logIn(String?)
     case loggingIn
     case connect
+    case unusable(String)
     case problem(String)
 
     var isActionable: Bool {
         switch self {
-        case .connect, .logIn, .loggingIn, .installing: true
+        case .connect, .unusable, .logIn, .loggingIn, .installing: true
         default: false
         }
     }

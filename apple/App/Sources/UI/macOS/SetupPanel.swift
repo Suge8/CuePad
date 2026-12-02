@@ -114,6 +114,8 @@ struct SetupPanel: View {
                 }
             case .loggingIn:
                 action("重新登录", kind) { await workspace.logIn(kind) }
+            case .unusable:
+                action("重试", kind) { await workspace.recheckAgents() }
             case .checking, .installing, .problem:
                 EmptyView()
             }
@@ -126,8 +128,7 @@ struct SetupPanel: View {
         let kind = row.kind
         switch row.step {
         case .connect:
-            let (tone, line) = unusable(kind).map { (StatusTone.notice, Dotted($0)) }
-                ?? AgentLine.of(kind, agents.status(kind), connected: services.isConnected(kind), touches: agents.integration.touches(kind))
+            let (tone, line) = AgentLine.of(kind, agents.status(kind), connected: services.isConnected(kind), touches: agents.integration.touches(kind))
             return (tone, line, working && chosen.contains(kind))
         case .checking: return (.calm, Dotted(String(localized: "检查中…")), true)
         case .install(let failure?): return (.failure, Dotted(AgentLine.notInstalled(failure)), false)
@@ -138,11 +139,9 @@ struct SetupPanel: View {
         case .logIn:
             return (.calm, kind.facts.loginArguments == nil ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil, false)
         case .loggingIn: return (.calm, Dotted(String(localized: "在浏览器里登录完回到这里")), true)
-        case .problem(let why): return (.notice, Dotted(why), false)
+        case .unusable(let why), .problem(let why): return (.notice, Dotted(why), false)
         }
     }
-
-    private func unusable(_ kind: AgentKind) -> String? { mac.problem(kind)?.description }
 
     private func action(_ title: LocalizedStringResource, _ kind: AgentKind, _ run: @escaping () async -> Void) -> some View {
         Button(title) { Task { await run() } }
@@ -170,7 +169,7 @@ struct SetupPanel: View {
     }
 
     private func check(_ name: String, isOn: Binding<Bool>) -> some View {
-        Toggle(name, isOn: isOn).labelsHidden().toggleStyle(.checkbox).disabled(working)
+        Toggle(name, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(working)
     }
 
     @ViewBuilder private var footer: some View {
