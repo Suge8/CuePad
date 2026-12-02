@@ -81,7 +81,6 @@ struct ComposerField: NSViewRepresentable {
             context.coordinator.ink = ink
             view.textColor = NSColor(ink)
             view.typingAttributes = GrowingTextView.attributes(ink)
-            view.insertionPointColor = NSColor(palette.signatureFill)
         }
         view.setAccessibilityLabel(label)
         view.maxLines = maxLines

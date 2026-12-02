@@ -95,7 +95,7 @@ struct VariablesFields: View {
             ForEach(names, id: \.self) { name in
                 HStack(spacing: Spacing.item) {
                     Text("{{\(name)}}").foregroundStyle(palette.ink2).lineLimit(1).fixedSize()
-                    TextField(text: Binding(get: { values[name] ?? "" }, set: { values[name] = $0 }), prompt: Text(verbatim: "")) { Text("{{\(name)}}") }
+                    Field("", text: Binding(get: { values[name] ?? "" }, set: { values[name] = $0 }), label: "{{\(name)}}")
                         .textFieldStyle(.plain)
                         .foregroundStyle(palette.ink)
                 }

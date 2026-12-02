@@ -48,7 +48,7 @@ struct ProjectForm: View {
     }
 
     private func field(_ prompt: String, text: Binding<String>) -> some View {
-        TextField(prompt, text: text, palette: palette)
+        Field(prompt, text: text)
             .textFieldStyle(.plain).font(Typography.body).foregroundStyle(palette.ink)
             .padding(.horizontal, Spacing.inset)
             .frame(height: ControlSize.regular.height)

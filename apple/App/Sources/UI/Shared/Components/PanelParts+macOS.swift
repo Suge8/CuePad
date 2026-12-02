@@ -58,7 +58,7 @@ struct PanelSearchField: View {
     var body: some View {
         HStack(spacing: Spacing.item) {
             Image(.search).foregroundStyle(palette.ink3).accessibilityHidden(true)
-            TextField(prompt, text: $text, palette: palette).textFieldStyle(.plain).focused($focused)
+            Field(prompt, text: $text).textFieldStyle(.plain).focused($focused)
         }
         .font(Typography.body)
         .padding(.horizontal, Spacing.group).frame(height: 34)

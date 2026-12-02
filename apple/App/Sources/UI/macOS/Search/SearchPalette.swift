@@ -84,7 +84,7 @@ struct SearchPalette: View {
     private var header: some View {
         HStack(spacing: Spacing.item) {
             Image(.search).foregroundStyle(palette.ink2).accessibilityHidden(true)
-            TextField(String(localized: "搜索灵感、任务与会话"), text: $query.text, palette: palette)
+            Field(String(localized: "搜索灵感、任务与会话"), text: $query.text)
                 .textFieldStyle(.plain).font(Typography.searchField)
                 .focused($focused)
                 .onSubmit { if let selection { open(selection) } }
