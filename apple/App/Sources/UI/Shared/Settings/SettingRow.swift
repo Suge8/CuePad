@@ -68,31 +68,38 @@ extension SettingRow where Help == EmptyView {
     }
 }
 
-/// 设置的一组：标题在卡外（第一行自己就是标题的组不给），几行排在一张纸卡里，行间一线细线。
+/// 设置的一组：不上卡、不画线，靠标题与留白分组。宽处标题在左一栏、几行在右；窄处标题在上。
 struct SettingsGroup<Content: View>: View {
     var title: LocalizedStringResource?
     @ViewBuilder var content: Content
     @Environment(\.palette) private var palette
+    @Environment(\.settingsWide) private var wide
+
+    static var titleColumn: CGFloat { 128 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.item) {
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.block)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tight))
+        layout {
             if let title {
-                Text(title).font(Typography.metaBold).foregroundStyle(palette.ink3)
-                    .padding(.horizontal, Spacing.inset)
+                Text(title).font(Typography.bodyStrong).foregroundStyle(palette.ink)
+                    .frame(minHeight: ControlSize.target)
+                    .frame(width: wide ? Self.titleColumn : nil, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
+            } else if wide {
+                Color.clear.frame(width: Self.titleColumn, height: 0)
             }
             Group(subviews: content) { rows in
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 { palette.hair.frame(height: 1).padding(.leading, Spacing.inset) }
-                        row.padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.item)
-                    }
+                VStack(spacing: Spacing.group) {
+                    ForEach(rows) { $0 }
                 }
                 .animation(Motion.fade, value: rows.map(\.id))
             }
-            .paper()
         }
     }
+}
+
+extension EnvironmentValues {
+    @Entry var settingsWide = false
 }
 
 /// 设置里气泡的内容：一行标题，下面是明细。

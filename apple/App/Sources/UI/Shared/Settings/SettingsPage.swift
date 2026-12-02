@@ -4,6 +4,9 @@ import SwiftUI
 struct SettingsPage: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    @State private var wide = false
+
+    private nonisolated static let wideFrom: CGFloat = 560
 
     var body: some View {
         ScrollView {
@@ -25,13 +28,15 @@ struct SettingsPage: View {
                 #endif
                 if DiagnosticRows.shown(services) { SettingsGroup(title: "诊断") { DiagnosticRows() } }
                 Text(verbatim: "CuePad \(AppServices.version)").font(Typography.meta).foregroundStyle(palette.ink3)
-                    .frame(maxWidth: .infinity)
+                    .padding(.leading, wide ? SettingsGroup<EmptyView>.titleColumn + Spacing.block : 0)
             }
-            .frame(maxWidth: Spacing.reading)
+            .frame(maxWidth: Spacing.reading + (wide ? SettingsGroup<EmptyView>.titleColumn + Spacing.block : 0))
+            .environment(\.settingsWide, wide)
             .padding(.horizontal, Spacing.page)
             .padding(.bottom, Spacing.section)
             .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= Self.wideFrom } action: { wide = $0 }
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         .floatingHeader("设置")
