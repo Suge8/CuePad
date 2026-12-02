@@ -4,9 +4,7 @@ import CueStore
 
 extension Workspace {
     func offerSetup() {
-        guard !services.settings.setupOffered, cue.hostID == nil else { return }
-        services.settings.setupOffered = true
-        showsSetup = true
+        showsSetup = cue.hostID == nil && services.settings.connectedAgents.isEmpty
     }
 
     enum SetupCue: Equatable {

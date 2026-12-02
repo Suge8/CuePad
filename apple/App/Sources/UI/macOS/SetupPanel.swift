@@ -101,8 +101,7 @@ struct SetupPanel: View {
 
     private func note(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: Spacing.item) { content() }.foregroundStyle(palette.ink2)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.item)
-            .background(palette.paper, in: .rect(cornerRadius: Radius.block))
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.tight)
     }
 
     private func row(_ row: SetupRow) -> some View {
@@ -209,9 +208,6 @@ struct SetupPanel: View {
                     .buttonStyle(ControlButtonStyle(kind: .primary))
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("以后再说") { close() }
-                    .buttonStyle(ControlButtonStyle(kind: .secondary))
-                    .keyboardShortcut(.cancelAction)
                 if hasChoices {
                     Button(primaryTitle) { setUp() }
                         .buttonStyle(ControlButtonStyle(kind: .primary))
@@ -242,11 +238,10 @@ struct SetupPanel: View {
         VStack(spacing: 0) {
             Group(subviews: rows()) { subviews in
                 ForEach(subviews) { row in
-                    row.padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.item)
+                    row.padding(.horizontal, Spacing.tight).padding(.vertical, Spacing.item)
                 }
             }
         }
-        .rowPaper(cornerRadius: Radius.block)
     }
 }
 

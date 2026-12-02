@@ -10,8 +10,7 @@ struct SetupLibraryStep: View {
         VStack(alignment: .leading, spacing: Spacing.item) {
             TidyFacts(tidies: library.automaticTidies, library: library)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.item)
-                .background(palette.paper, in: .rect(cornerRadius: Radius.block))
+                .padding(.horizontal, Spacing.tight)
             if !library.selfManaged.isEmpty {
                 Text(verbatim: untouched).font(Typography.meta).foregroundStyle(palette.ink3).padding(.horizontal, Spacing.tight)
             }
