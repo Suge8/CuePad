@@ -37,7 +37,6 @@ enum DemoLibrary {
                 try await store.trashCard(card.id)
             }
         }
-        try await seedQuotas(store)
         let home = demoHome
         for (index, item) in [("cuepad", String(localized: "规划投送队列的重试边界", table: "Demo")), ("atlas", String(localized: "多 Agent 调度压测", table: "Demo")), ("homepage", String(localized: "首页改版文案", table: "Demo"))].enumerated() {
             try await store.upsertSession(IndexedSession(
@@ -46,7 +45,8 @@ enum DemoLibrary {
         }
     }
 
-    private static func seedQuotas(_ store: CueStore) async throws {
+    /// 每次演示启动都按此刻重记（`recordQuota` 按号覆盖）：只在空库时记一次的话，库放久了全是已过期
+    static func seedQuotas(_ store: CueStore) async throws {
         let now = Date.now
         let resetIn = DebugScene.args.quotaOpts.resetIn
         if resetIn > 0 { DebugScene.holdingReady("额度重置（-CuePadQuotaResetIn）") { await Task.wait(for: .seconds(resetIn + 5)) } }
@@ -54,12 +54,17 @@ enum DemoLibrary {
         func window(_ seconds: Int, used: Double, left: TimeInterval, model: String? = nil) -> QuotaWindow {
             QuotaWindow(seconds: seconds, used: used, resetsAt: now.addingTimeInterval(left), model: model)
         }
+        func record(_ provider: String, _ windows: [QuotaWindow], scope: String, kind: PiAccount.Kind = .oauth, details: String? = nil, observedAt: Date? = nil, host: String = "demo-mac") async throws {
+            try await store.recordQuota(QuotaReport(
+                provider: provider, windows: windows, complete: true, account: PiAccount(kind: kind, scope: scope), observedAt: observedAt,
+                details: try details.map { try JSONDecoder().decode(QuotaDetails.self, from: Data($0.utf8)) }), host: host)
+        }
         let (hours5, week) = (5 * 3_600, QuotaWindow.week)
         let weekLeft = remindIn > 0 ? QuotaReminder.lead + remindIn : 4 * 86_400 + 3 * 3_600
-        try await store.recordQuota(QuotaReport(provider: "anthropic", windows: [
+        try await record("anthropic", [
             window(hours5, used: 0.68, left: resetIn > 0 ? resetIn : 2 * 3_600 + 14 * 60), window(week, used: 0.38, left: weekLeft),
             window(week, used: 0.12, left: weekLeft, model: "Fable"),
-        ], complete: true, account: PiAccount(kind: .oauth, scope: "demo-anthropic")), host: "demo-mac")
+        ], scope: "demo-anthropic", details: #"{"kind":"usage","plan":"Max 20x","values":[]}"#)
         if remindIn > 0 {
             Task {
                 await Task.wait(for: .seconds(remindIn + 20))
@@ -68,9 +73,15 @@ enum DemoLibrary {
                 }
             }
         }
-        try await store.recordQuota(QuotaReport(provider: "openai-codex", windows: [
-            window(week, used: 0.91, left: 36 * 3_600),
-        ], complete: true, account: PiAccount(kind: .oauth, scope: "demo-codex")), host: "demo-mac")
+        try await record("openai-codex", [window(week, used: 0.91, left: 36 * 3_600)], scope: "demo-codex", details: #"{"kind":"usage","plan":"Plus","values":[]}"#)
+        guard DebugScene.args.quotaOpts.demo == "many" else { return }
+        try await record("anthropic", [window(hours5, used: 0.12, left: 3 * 3_600 + 40 * 60), window(week, used: 0.19, left: 2 * 86_400 + 9 * 3_600)],
+                         scope: "demo-anthropic-work", details: #"{"kind":"usage","plan":"Max 5x","values":[]}"#)
+        try await record("anthropic", [window(hours5, used: 0, left: 5 * 3_600), window(week, used: 1, left: 3 * 86_400 + 2 * 3_600)],
+                         scope: "demo-anthropic-alt", details: #"{"kind":"usage","plan":"Pro","values":[]}"#)
+        try await record("anthropic", [window(hours5, used: 0.29, left: 4 * 3_600), window(week, used: 0.44, left: 5 * 86_400)],
+                         scope: "demo-anthropic-studio", details: #"{"kind":"usage","plan":"Max 5x","values":[]}"#, observedAt: now.addingTimeInterval(-3 * 3_600), host: "demo-mac-studio")
+        try await record("openrouter", [], scope: "demo-openrouter", kind: .apiKey, details: #"{"kind":"balance","balance":"$12.40","values":[]}"#)
     }
 
     private static func seedSubtasks(_ store: CueStore) async throws {

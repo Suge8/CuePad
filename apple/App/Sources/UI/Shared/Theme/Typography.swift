@@ -52,6 +52,8 @@ enum Typography {
     static let cueCardName = ui(18, .bold)
     static let lineSpacing: CGFloat = 4
     static let gaugeNumber = Font.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit()
+    static let quotaNumber = ui(28, .bold)
+    static let quotaReading = ui(22, .bold)
     static let menuBarCount = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
     #else
     static let body = ui(.body)
@@ -87,6 +89,8 @@ enum Typography {
     static let cueCardName = ui(.title3, .bold)
     static let cueCardNameCompact = ui(.subheadline, .bold)
     static let gaugeNumber = Font.system(.body, design: .rounded, weight: .semibold).monospacedDigit()
+    static let quotaNumber = ui(.title, .bold)
+    static let quotaReading = ui(.title2, .bold)
     static let codeUIFont = UIFont.monospacedSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
     #endif
 

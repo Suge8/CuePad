@@ -1,9 +1,13 @@
 import CueStore
 import SwiftUI
 
+/// 额度明细：一张墨块表，行是号、列是窗口时长。侧栏底、手机页顶、菜单栏面板三处共用。
 struct QuotaDetail: View {
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
+    @State private var unfolded = false
+
+    static let padding = Spacing.block
+    static let width: CGFloat = BubblePlacement.maxWidth
 
     var body: some View {
         let quotas = services.accountQuotas.items
@@ -11,37 +15,13 @@ struct QuotaDetail: View {
             if quotas.isEmpty {
                 QuotaEmpty()
             } else {
-                readings(quotas)
+                Moments(next: quotas.nextReset(after:)) { now in
+                    let inUse = services.quotasInUse
+                    QuotaBoard(meters: QuotaMeter.all(QuotaMeter.ordered(quotas, inUse: inUse, at: now), at: now), inUse: inUse, unfolded: $unfolded)
+                }
             }
             QuotaRefreshNote()
         }
-    }
-
-    private func readings(_ quotas: [AccountQuota]) -> some View {
-        Moments(next: quotas.nextReset(after:)) { now in
-            let meters = QuotaMeter.all(quotas, at: now)
-            VStack(alignment: .leading, spacing: Spacing.block) {
-                // 读屏按定好的顺序：两栏的块上沿相近时，系统按几何会先读左栏下面那块
-                QuotaColumns {
-                    ForEach(Array(meters.enumerated()), id: \.element.id) { index, meter in
-                        QuotaAccount(meter: meter).accessibilitySortPriority(Double(meters.count - index))
-                    }
-                }
-                if let updated = meters.filter({ $0.status == nil }).compactMap(\.updatedAt).min() {
-                    LiveText(style: SessionClock.ago(updated).live(.list)) { Text("\($0)更新") }
-                        .font(Typography.caption).foregroundStyle(palette.ink3)
-                        .help(updated.formatted(date: .abbreviated, time: .standard))
-                }
-            }
-        }
-    }
-}
-
-extension QuotaDetail {
-    static let bubblePadding = Spacing.block
-
-    static func bubbleWidth(accounts: Int) -> BubblePlacement.Width {
-        .fixed(accounts > 1 ? QuotaColumns.column * 2 + QuotaColumns.gap + bubblePadding * 2 : BubblePlacement.maxWidth)
     }
 }
 
@@ -59,207 +39,217 @@ private struct QuotaEmpty: View {
     }
 }
 
-struct QuotaColumns: Layout {
-    static let column: CGFloat = 248
-    static let gap = Spacing.part
-    private static let lineSpacing = Spacing.block
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? (subviews.count > 1 ? Self.column * 2 + Self.gap : Self.column)
-        let (_, heights) = arrange(width, subviews)
-        return CGSize(width: width, height: heights.max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (places, _) = arrange(bounds.width, subviews)
-        for (subview, place) in zip(subviews, places) {
-            subview.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y), proposal: ProposedViewSize(width: place.width, height: nil))
-        }
-    }
-
-    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> ([(x: CGFloat, y: CGFloat, width: CGFloat)], [CGFloat]) {
-        let count = subviews.count > 1 && width + 1 >= Self.column * 2 + Self.gap ? 2 : 1
-        let column = (width - Self.gap * CGFloat(count - 1)) / CGFloat(count)
-        var heights = Array(repeating: CGFloat(0), count: count)
-        var places: [(x: CGFloat, y: CGFloat, width: CGFloat)] = []
-        for subview in subviews {
-            let block = subview.sizeThatFits(ProposedViewSize(width: column, height: nil)).height
-            let index = heights.indices.min { heights[$0] < heights[$1] }!
-            let y = heights[index] == 0 ? 0 : heights[index] + Self.lineSpacing
-            places.append((CGFloat(index) * (column + Self.gap), y, column))
-            heights[index] = y + block
-        }
-        return (places, heights)
-    }
-}
-
-private struct QuotaAccount: View {
-    let meter: QuotaMeter
-    @Environment(\.palette) private var palette
-
-    @ScaledMetric(relativeTo: .subheadline) private var iconColumn: CGFloat = 20
-    private static let iconGap = Spacing.item
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.item) {
-            HStack(spacing: Self.iconGap) {
-                Provider(id: meter.provider).mark?.image
-                    .foregroundStyle(palette.ink2)
-                    .frame(width: iconColumn)
-                MetaLine(gap: Spacing.item) { title } meta: { status }
-            }
-            if meter.balance != nil || !meter.values.isEmpty || !meter.windows.isEmpty || meter.usageURL != nil {
-                VStack(alignment: .leading, spacing: Spacing.item) {
-                    if let balance = meter.balance { balanceRow(balance) }
-                    ForEach(Array(meter.values.enumerated()), id: \.offset) { _, value in QuotaValueRow(value: value) }
-                    ForEach(meter.windows) { QuotaWindowRow(window: $0) }
-                    if let url = meter.usageURL { Link("管理用量", destination: url).font(Typography.meta) }
-                }
-                .padding(.leading, iconColumn + Self.iconGap)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .help(Dotted([meter.account] + [meter.updatedAt?.formatted(date: .abbreviated, time: .shortened)].compactMap { $0 }).visible)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var title: some View {
-        let who = Dotted([meter.shownIdentity, meter.source].compactMap { $0 })
-        return HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: meter.product).font(Typography.secondaryBold).foregroundStyle(palette.ink).fixedSize()
-            Group {
-                if !who.isEmpty { Text("\(Dotted.inline)\(Text(verbatim: who.visible))").truncationMode(.middle).layoutPriority(1) }
-                if let plan = meter.plan { Text("\(Dotted.inline)\(Text(verbatim: plan))") }
-            }
-            .font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1)
-        }
-    }
-
-    @ViewBuilder private var status: some View {
-        switch meter.status {
-        case .stale(let observedAt):
-            LiveText(style: SessionClock.ago(observedAt).live(.list)) { Text($0) }
-                .font(Typography.meta).foregroundStyle(palette.ink2)
-                .accessibilityLabel(Text("上次观测于 \(observedAt, format: .dateTime)"))
-        case .failed: Text("查询失败").font(Typography.meta).foregroundStyle(palette.failure)
-        case .expired: Text("已过期").font(Typography.meta).foregroundStyle(palette.ink2)
-        case .unobserved: Text("尚未观测").font(Typography.meta).foregroundStyle(palette.ink3)
-        case .unsupported: Text(meter.usageURL != nil ? "暂无额度数据" : "不提供查询").font(Typography.meta).foregroundStyle(palette.ink3)
-        case nil: EmptyView()
-        }
-    }
-
-    private func balanceRow(_ balance: String) -> some View {
-        MetaLine(gap: Spacing.item) {
-            Text(meter.owes ? "欠费" : "余额").font(Typography.metaBold).foregroundStyle(meter.owes ? palette.failure : palette.ink)
-        } meta: {
-            Text(verbatim: balance).font(Typography.gaugeNumber).foregroundStyle(meter.owes ? palette.failure : palette.ink)
-        }
-    }
-}
-
-private struct QuotaWindowRow: View {
-    let window: QuotaMeter.Window
+private struct QuotaBoard: View {
+    let meters: [QuotaMeter]
+    let inUse: Set<UUID>
+    @Binding var unfolded: Bool
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// 超过这么多号时，没在用、读数确定又宽裕的收成最后一行
+    private static let foldAbove = 5
+
     var body: some View {
-        let critical = window.level == .critical
-        VStack(alignment: .leading, spacing: Spacing.glyph) {
-            MetaLine(gap: Spacing.item) {
-                heading.font(Typography.meta)
-            } meta: {
-                Text("剩 \(Text(window.percent).font(Typography.gaugeNumber).foregroundStyle(critical ? palette.failure : palette.ink))")
-                    .font(Typography.meta).foregroundStyle(palette.ink3)
-                    .contentTransition(.numericText(value: window.left))
+        let gauged = meters.filter { !$0.readingOnly }, readings = meters.filter(\.readingOnly)
+        let columns = Array(Set(gauged.flatMap { $0.windows.map(\.seconds) })).sorted()
+        let folded = !unfolded && meters.count > Self.foldAbove ? gauged.filter { !inUse.contains($0.id) && $0.isRoomy } : []
+        let shown = gauged.filter { meter in !folded.contains { $0.id == meter.id } }
+        VStack(alignment: .leading, spacing: QuotaRowMetrics.gap) {
+            if !columns.isEmpty { header(columns) }
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, meter in
+                QuotaAccountRows(meter: meter, columns: columns, inUse: inUse.contains(meter.id))
+                    .padding(.top, Self.groupGap(before: index, in: shown))
             }
-            MarkedBar(fill: window.left, mark: window.even, level: window.level)
+            if !folded.isEmpty {
+                Button { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { unfolded = true } } label: {
+                    Text("还有 \(folded.count) 个号")
+                        .font(Typography.secondaryBold).foregroundStyle(palette.ink3)
+                        .padding(.leading, QuotaRowMetrics.nameInset)
+                        .frame(maxWidth: .infinity, minHeight: ControlSize.target, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(PressStyle(.wide))
+                .accessibilityHint("展开")
+            }
+            ForEach(readings, id: \.id) { meter in
+                QuotaReadingRow(meter: meter, inUse: inUse.contains(meter.id)).padding(.top, Spacing.tight)
+            }
         }
-        .help(Text(window.spoken))
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: window)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private var heading: some View {
-        let name = Text(window.name).emphasis(.bold).foregroundStyle(palette.ink)
-        if let runway = window.runway {
-            let tone = window.level == .critical ? palette.failure : palette.ink2
-            Text("\(name)\(Dotted.inline)\(Text("\(runway)后用完").foregroundStyle(tone))")
-        } else {
-            LiveText(style: QuotaMeter.Countdown(end: window.resetsAt)) {
-                Text("\(name)\(Dotted.inline)\(Text("\(Text($0))后重置").foregroundStyle(palette.ink3))")
+    /// 换了一家产品，上面多空一档
+    private static func groupGap(before index: Int, in shown: [QuotaMeter]) -> CGFloat {
+        index > 0 && shown[index - 1].product != shown[index].product ? Spacing.tight : .zero
+    }
+
+    private func header(_ columns: [Int]) -> some View {
+        QuotaRow {
+            Color.clear.frame(height: 0)
+        } cells: {
+            ForEach(columns, id: \.self) { seconds in
+                Text(QuotaMeter.windowName(seconds: seconds))
+                    .font(Typography.captionBold).foregroundStyle(palette.ink3)
+                    .padding(.leading, QuotaRowMetrics.inset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+        .readerHidden(true)
+    }
+}
+
+/// 表的一行：左栏名字，右边每列一格，列宽相等。
+private struct QuotaRow<Name: View, Cells: View>: View {
+    @ViewBuilder let name: Name
+    @ViewBuilder let cells: Cells
+    @ScaledMetric(relativeTo: .body) private var nameWidth: CGFloat = QuotaRowMetrics.nameWidth
+
+    var body: some View {
+        HStack(spacing: QuotaRowMetrics.gap) {
+            name.padding(.leading, QuotaRowMetrics.nameInset).frame(width: nameWidth, alignment: .leading)
+            cells
         }
     }
 }
 
-struct QuotaRing: View, Animatable {
-    private var left: Double
-    private let level: UsageLevel
-    @Environment(\.palette) private var palette
-
-    private static let line: CGFloat = 1.5
-
-    init(_ window: QuotaMeter.Window) {
-        left = window.left
-        level = window.level
-    }
-
-    var animatableData: Double {
-        get { left }
-        set { left = newValue }
-    }
-
-    /// 两段描边（不用 Canvas：第一次进有它的页时一张画布就要几毫秒）。
-    var body: some View {
-        let ring = Circle().inset(by: Self.line / 2)
-        ZStack {
-            ring.stroke(palette.track, lineWidth: Self.line)
-            if left > 0 {
-                ring.trim(from: 0, to: min(left, 1))
-                    .stroke(level.ink(palette), style: StrokeStyle(lineWidth: Self.line, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-        }
-    }
+nonisolated enum QuotaRowMetrics {
+    static let gap = Spacing.glyph
+    /// 格里的字离格边
+    static let inset = Spacing.item + Spacing.hair
+    static let nameInset = Spacing.tight
+    /// 左栏：品牌图形一格、间隔、两行名字（"OpenRouter" 这一类粗体放得下）
+    static let nameWidth: CGFloat = 96
+    static let mark: CGFloat = 16
+    static let markGap = Spacing.tight
+    #if os(iOS)
+    static let height: CGFloat = 56
+    #else
+    static let height: CGFloat = 50
+    #endif
 }
 
-struct QuotaRings: View {
-    let open: Bool
-    let height: CGFloat
-    var cell = false
-    let action: () -> Void
-    @Environment(AppServices.self) private var services
+private struct QuotaAccountRows: View {
+    let meter: QuotaMeter
+    let columns: [Int]
+    let inUse: Bool
     @Environment(\.palette) private var palette
-
-    private static let limit = 3
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = QuotaRowMetrics.height
 
     var body: some View {
-        let quotas = Array(services.accountQuotas.items.prefix(Self.limit))
-        Group {
-            if cell { button(quotas).buttonStyle(RowStyle(selected: open, cell: true)) } else { button(quotas).buttonStyle(PressStyle()) }
-        }
-        .accessibilityExpanded(open)
-        .accessibilityHint(open ? "收起" : quotas.isEmpty ? "看怎么才会有额度" : "看每个窗口还剩多少、多久后重置")
-    }
-
-    private func button(_ quotas: [AccountQuota]) -> some View {
-        Button(action: action) {
-            Moments(next: quotas.nextReset(after:)) { now in rings(quotas, at: now) }
-                .padding(.horizontal, Spacing.item)
+        let base = meter.windows.filter { !$0.isScoped }, scoped = meter.windows.filter(\.isScoped)
+        VStack(alignment: .leading, spacing: QuotaRowMetrics.gap) {
+            QuotaRow {
+                QuotaName(meter: meter, inUse: inUse)
+            } cells: {
+                ForEach(columns, id: \.self) { seconds in cell(base.first { $0.seconds == seconds }, empty: base.isEmpty) }
+            }
+            .frame(height: height)
+            .accessibilityElement(children: .combine)
+            ForEach(scoped) { window in
+                QuotaRow {
+                    Text(verbatim: window.model ?? "").font(Typography.secondary).foregroundStyle(palette.ink3).lineLimit(1)
+                        .padding(.leading, QuotaRowMetrics.mark + QuotaRowMetrics.markGap)
+                } cells: {
+                    ForEach(columns, id: \.self) { seconds in cell(seconds == window.seconds ? window : nil, empty: false) }
+                }
                 .frame(height: height)
-                .contentShape(.rect)
+                .accessibilityElement(children: .combine)
+            }
         }
+        .help(Dotted([meter.account] + [meter.updatedAt?.formatted(date: .abbreviated, time: .shortened)].compactMap { $0 }).visible)
     }
 
-    private func rings(_ quotas: [AccountQuota], at now: Date) -> some View {
-        let rings = quotas.compactMap { quota in quota.binding(at: now).map { (id: quota.id, provider: quota.provider, window: QuotaMeter.Window($0, at: now)) } }
-        return HStack(spacing: Spacing.glyph) {
-            if rings.isEmpty { Text("额度").font(Typography.metaBold).foregroundStyle(palette.ink3).fixedSize() }
-            ForEach(rings, id: \.id) { ModelBadge(mark: Provider(id: $0.provider).mark, binding: $0.window) }
+    /// 某号没有某个窗口那格留空；读数不确定的号一个窗口也没有时整排铺网点
+    @ViewBuilder private func cell(_ window: QuotaMeter.Window?, empty: Bool) -> some View {
+        if let window {
+            InkSlab(window: window, certain: meter.isCertain)
+        } else if empty && !meter.isCertain {
+            InkSlab.unknown
+        } else {
+            Color.clear.frame(maxWidth: .infinity)
         }
-        .foregroundStyle(palette.ink2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("额度")
-        .accessibilityValue(Dotted(rings.map { String(localized: "\(Provider(id: $0.provider).account) \($0.window.name)剩 \($0.window.percent)") }).spoken)
+    }
+}
+
+/// 左栏：品牌图形，产品名一行，套餐、别名、Mac 名或读数为什么不确定一行。名字与图形墨色深的是有会话在用的号。
+private struct QuotaName: View {
+    let meter: QuotaMeter
+    let inUse: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let tone = inUse ? palette.ink : palette.ink3
+        HStack(alignment: .firstTextBaseline, spacing: QuotaRowMetrics.markGap) {
+            Provider(id: meter.provider).mark?.image.font(Glyph.row).foregroundStyle(tone)
+                .frame(width: QuotaRowMetrics.mark)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Spacing.tight) {
+                    Text(verbatim: meter.product).font(Typography.bodyBold).foregroundStyle(tone)
+                    if let url = meter.usageURL {
+                        Link(destination: url) { Label("管理用量", icon: .openInBrowser).labelStyle(.iconOnly) }
+                            .font(Glyph.small).foregroundStyle(palette.ink3)
+                            .buttonStyle(PressStyle(.mark))
+                            .help(Text("管理用量"))
+                    }
+                }
+                second.font(Typography.caption).foregroundStyle(palette.ink3)
+            }
+        }
+        .lineLimit(1)
+    }
+
+    @ViewBuilder private var second: some View {
+        switch meter.status {
+        case .stale(let observedAt):
+            LiveText(style: SessionClock.ago(observedAt).live(.list)) { Text($0) }
+                .accessibilityLabel(Text("上次观测于 \(observedAt, format: .dateTime)"))
+        case .failed: Text("查询失败").foregroundStyle(palette.failure)
+        case .expired: Text("已过期")
+        case .unobserved: Text("尚未观测")
+        case .unsupported: Text(meter.usageURL != nil ? "暂无额度数据" : "不提供查询")
+        case nil:
+            let who = Dotted([meter.shownIdentity, meter.source, meter.plan].compactMap { $0 })
+            if !who.isEmpty {
+                Text(verbatim: who.visible).truncationMode(.middle)
+            } else if meter.readingOnly {
+                Text(meter.owes ? "欠费" : "余额").foregroundStyle(meter.owes ? palette.failure : palette.ink3)
+            }
+        }
+    }
+}
+
+/// 只有余额或自定义读数的号：不画墨块，读数直接写在右边
+private struct QuotaReadingRow: View {
+    let meter: QuotaMeter
+    let inUse: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Spacing.item) {
+            QuotaName(meter: meter, inUse: inUse)
+                .padding(.leading, QuotaRowMetrics.nameInset)
+            Spacer(minLength: Spacing.item)
+            VStack(alignment: .trailing, spacing: Spacing.hair) {
+                if let balance = meter.balance {
+                    Text(verbatim: balance).font(Typography.quotaReading).foregroundStyle(meter.owes ? palette.failure : palette.ink)
+                }
+                ForEach(Array(meter.values.enumerated()), id: \.offset) { _, value in
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
+                        if meter.balance != nil || meter.values.count > 1 { Text(verbatim: value.name).font(Typography.caption).foregroundStyle(palette.ink3) }
+                        Self.reading(value).font(Typography.quotaReading).foregroundStyle(palette.ink)
+                    }
+                }
+            }
+            .padding(.trailing, QuotaRowMetrics.inset)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private static func reading(_ value: QuotaDetails.Value) -> Text {
+        if let display = value.display { return Text(verbatim: display) }
+        if value.unlimited == true { return Text("不限量") }
+        if let balance = value.balance { return Text("\(balance.formatted()) \(value.unit ?? "")") }
+        if let used = value.used { return Text((1 - min(used, 1)).formatted(.percent.precision(.fractionLength(0)))) }
+        return Text("尚未观测")
     }
 }

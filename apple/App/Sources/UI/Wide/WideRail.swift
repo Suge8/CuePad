@@ -101,12 +101,11 @@ struct RailTopTools: View {
 #endif
 
 private struct RailQuota: View {
-    @Environment(AppServices.self) private var services
     @State private var detail = BubbleSwitch(open: DebugHooks.args.layoutOpts.quotaOpen)
 
     var body: some View {
-        QuotaRings(open: detail.open, height: Chrome.control, cell: true) { detail.toggle() }
-            .bubble($detail, width: QuotaDetail.bubbleWidth(accounts: services.accountQuotas.items.count)) { QuotaDetail().padding(QuotaDetail.bubblePadding) }
+        QuotaGlance(open: detail.open, height: Chrome.control, cell: true) { detail.toggle() }
+            .bubble($detail, width: .fixed(QuotaDetail.width)) { QuotaDetail().padding(QuotaDetail.padding) }
             .refreshesQuota(open: detail.open)
     }
 }

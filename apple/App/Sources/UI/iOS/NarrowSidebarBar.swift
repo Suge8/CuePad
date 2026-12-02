@@ -101,36 +101,27 @@ private struct ScopeButton: View {
     private static let glyph: CGFloat = 15
 }
 
+/// 页头这一排宽度固定，只放最紧的一家：两家起就把项目、进展挤成只剩图标。读屏照样念前三家。
 private struct QuotaButton: View {
     @State private var open = DebugHooks.args.layoutOpts.quotaOpen
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
 
     var body: some View {
         let quotas = services.accountQuotas.items
         Button { open.toggle() } label: {
-            Label { Text("额度") } icon: { Moments(next: quotas.nextReset(after:)) { now in ring(quotas, at: now) } }
+            Moments(next: quotas.nextReset(after:)) { now in
+                let entries = QuotaMeter.glance(quotas, inUse: services.quotasInUse, at: now)
+                let tightest = entries.min { $0.window.left < $1.window.left }
+                QuotaGlanceFace(entries: ArraySlice(tightest.map { [$0] } ?? []), spoken: entries.prefix(3))
+            }
+            .frame(minWidth: GlassIconLabel.face, minHeight: GlassIconLabel.face)
         }
+        .buttonBorderShape(.capsule)
         .help(Text("额度"))
-        .accessibilityHint(quotas.isEmpty ? "看怎么才会有额度" : "看每个窗口还剩多少、多久后重置")
+        .accessibilityHint(quotas.isEmpty ? "看怎么才会有额度" : "看每个窗口还剩多少、几时重置")
         .popup(isPresented: $open) { QuotaDetail().padding(Spacing.panel) }
         .debugExposesQuota { open.toggle() }
         .refreshesQuota(open: open)
-    }
-
-    private func ring(_ quotas: [AccountQuota], at now: Date) -> some View {
-        let rings = quotas.compactMap { quota in quota.binding(at: now).map { (provider: quota.provider, window: QuotaMeter.Window($0, at: now)) } }
-        return Group {
-            if let tightest = rings.min(by: { $0.window.left < $1.window.left }) {
-                ModelBadge(mark: Provider(id: tightest.provider).mark, binding: tightest.window)
-            } else {
-                Text("额度").font(Typography.metaBold).foregroundStyle(palette.ink3).fixedSize()
-            }
-        }
-        .foregroundStyle(palette.ink2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("额度")
-        .accessibilityValue(Dotted(rings.map { String(localized: "\(Provider(id: $0.provider).account) \($0.window.name)剩 \($0.window.percent)") }).spoken)
     }
 }
 

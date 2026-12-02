@@ -3,32 +3,40 @@ import Foundation
 
 nonisolated struct QuotaMeter: Equatable {
     struct Window: Equatable, Identifiable {
+        /// 格子右侧那一个时刻：照当前速度撑不到重置写几时用完，已用完写几时回来，其余写几时重置
+        enum Due: Equatable {
+            case runsOut(String), returns(String), resets(String)
+        }
+
         let name: String
+        let model: String?
+        let seconds: Int
         let left: Double
-        let even: Double?
-        let resetsAt: Date
-        let runway: String?
+        let due: Due
         let level: UsageLevel
         let id: QuotaWindow.ID
         let spoken: String
 
         var percent: String { Self.percent(left) }
+        var points: Int { Int((left * 100).rounded(.toNearestOrAwayFromZero)) }
         private static func percent(_ left: Double) -> String {
             left.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .toNearestOrAwayFromZero))
         }
-        var isScoped: Bool { id.model != nil }
+        var isScoped: Bool { model != nil }
 
         init(_ window: QuotaWindow, at now: Date) {
+            model = window.model
+            seconds = window.seconds
             name = [window.model, QuotaMeter.windowName(seconds: window.seconds)].compactMap { $0 }.joined(separator: " ")
-            let used = window.used(at: now), pace = window.pace(at: now)
+            let used = window.used(at: now)
             left = 1 - used
-            even = pace > 0 ? 1 - pace : nil
-            resetsAt = window.resetsAt
-            runway = window.exhaustion(at: now).map { String(localized: "约 \(SessionClock.duration($0.timeIntervalSince(now)))") }
             level = UsageLevel(used: used)
             id = window.id
-            let reset = String(localized: "\(Countdown(end: window.resetsAt).format(now))后重置")
-            spoken = Dotted(String(localized: "\(name)剩 \(Self.percent(left))"), reset, runway.map { String(localized: "照这速度\($0)后用完") }).spoken
+            let reset = QuotaMeter.moment(window.resetsAt, now: now), exhaustion = window.exhaustion(at: now)
+            due = if left <= 0 { .returns(QuotaMeter.moment(window.resetsAt, now: now, .returns)) }
+                else if let exhaustion { .runsOut(QuotaMeter.moment(exhaustion, now: now, .runsOut)) }
+                else { .resets(reset) }
+            spoken = Dotted(String(localized: "\(name)剩 \(Self.percent(left))"), String(localized: "\(reset) 重置"), exhaustion.map { String(localized: "照这速度\(QuotaMeter.moment($0, now: now, .runsOut))") }).spoken
         }
     }
 
@@ -74,8 +82,7 @@ nonisolated struct QuotaMeter: Equatable {
         case .failed: quota.details?.kind == "balance" ? String(localized: "余额查询失败") : String(localized: "额度查询失败")
         case .expired: String(localized: "额度观测已过期，等待更新")
         }
-        let all = quota.reading(at: now) == .observed ? quota.windows.map { Window($0, at: now) } : []
-        windows = all.filter { !$0.isScoped || $0.level != .roomy }
+        windows = quota.windows.map { Window($0, at: now) }.filter { !$0.isScoped || $0.level != .roomy }
         balance = quota.account?.scope != nil && quota.observedAt != nil ? quota.details?.balance : nil
         owes = balance.map(Self.negative) ?? false
         plan = quota.details?.plan
@@ -91,13 +98,37 @@ nonisolated struct QuotaMeter: Equatable {
         return (parts.first ?? name, parts.count > 1 ? parts.dropFirst().joined(separator: " / ") : nil)
     }
 
-    static func ordered(_ quotas: [AccountQuota]) -> [AccountQuota] {
-        quotas.map { (names($0), $0) }.sorted { a, b in
-            for (x, y) in [(a.0.product, b.0.product), (a.0.identity ?? "", b.0.identity ?? ""), (a.1.hostID, b.1.hostID)] where x != y {
+    /// 额度在各处的先后只在这里定：有墨块的号在前、只有读数的排最后；同一类里有会话在用的在前，其余按卡着的窗口剩得少的在前，再按名字、Mac、记录稳定下来。
+    static func ordered(_ quotas: [AccountQuota], inUse: Set<UUID>, at now: Date) -> [AccountQuota] {
+        quotas.map { quota in
+            let tightest = quota.windows.isEmpty ? nil : quota.binding(at: now).map { 1 - $0.used(at: now) } ?? quota.windows.map { 1 - $0.used(at: now) }.min()
+            return (gauged: !(quota.windows.isEmpty && quota.details?.hasReading == true), used: inUse.contains(quota.id), left: tightest ?? 2, names: names(quota), quota: quota)
+        }.sorted { a, b in
+            if a.gauged != b.gauged { return a.gauged }
+            if a.used != b.used { return a.used }
+            if a.left != b.left { return a.left < b.left }
+            for (x, y) in [(a.names.product, b.names.product), (a.names.identity ?? "", b.names.identity ?? ""), (a.quota.hostID, b.quota.hostID)] where x != y {
                 return x.localizedStandardCompare(y) == .orderedAscending
             }
-            return a.1.id.uuidString < b.1.id.uuidString
-        }.map(\.1)
+            return a.quota.id.uuidString < b.quota.id.uuidString
+        }.map(\.quota)
+    }
+
+    /// 收起时那颗钮上每家一段：这家在用的号里卡着的窗口最紧的那个，这家没有在用的号就取全部号里最紧的；家的先后照 `ordered`。
+    typealias Glance = (provider: String, window: Window)
+
+    static func glance(_ quotas: [AccountQuota], inUse: Set<UUID>, at now: Date) -> [Glance] {
+        var picked: [(provider: String, window: Window, used: Bool)] = []
+        for quota in ordered(quotas, inUse: inUse, at: now) {
+            guard let binding = quota.binding(at: now) else { continue }
+            let window = Window(binding, at: now), used = inUse.contains(quota.id)
+            if let index = picked.firstIndex(where: { $0.provider == quota.provider }) {
+                if !picked[index].used && used || picked[index].used == used && window.left < picked[index].window.left { picked[index] = (quota.provider, window, used) }
+            } else {
+                picked.append((quota.provider, window, used))
+            }
+        }
+        return picked.map { ($0.provider, $0.window) }
     }
 
     private static func negative(_ text: String) -> Bool {
@@ -133,27 +164,33 @@ nonisolated struct QuotaMeter: Equatable {
         }
     }
 
+    var isCertain: Bool { status == nil }
+    var readingOnly: Bool { windows.isEmpty && (balance != nil || !values.isEmpty) }
+    var isRoomy: Bool { isCertain && balance == nil && values.isEmpty && !windows.isEmpty && windows.allSatisfy { $0.level == .roomy } }
+
     var menuTitle: Dotted { Dotted([account] + [balance].compactMap { $0 } + (message.map { [$0] } ?? windows.map { String(localized: "\($0.name)剩 \($0.percent)") })) }
 
     var spoken: String { Dotted([account] + [balance].compactMap { $0 } + (message.map { [$0] } ?? windows.map(\.spoken))).spoken }
 
-    struct Countdown: DiscreteFormatStyle {
-        let end: Date
+    enum Event { case resets, runsOut, returns }
 
-        func format(_ now: Date) -> String { SessionClock.duration(max(end.timeIntervalSince(now), 60)) }
-
-        func discreteInput(after now: Date) -> Date? {
-            let left = end.timeIntervalSince(now)
-            guard left > 60 else { return nil }
-            return end.addingTimeInterval(0.001).tick(every: Self.unit(left), after: now)
+    /// 额度里的时刻只有一种写法：当天写 24 小时制的钟点，其它天写星期几与几点
+    static func moment(_ date: Date, now: Date, _ event: Event = .resets) -> String {
+        let calendar = Calendar.current, hour = calendar.component(.hour, from: date)
+        if calendar.isDate(date, inSameDayAs: now) {
+            let clock = String(format: "%02d:%02d", hour, calendar.component(.minute, from: date))
+            return switch event {
+            case .resets: clock
+            case .runsOut: String(localized: "\(clock) 用完")
+            case .returns: String(localized: "\(clock) 回来")
+            }
         }
-
-        func discreteInput(before now: Date) -> Date? {
-            let left = end.timeIntervalSince(now), unit = Self.unit(left)
-            return end.addingTimeInterval(-((left / unit).rounded(.down) + 1) * unit)
+        let day = date.formatted(.dateTime.weekday(.abbreviated))
+        return switch event {
+        case .resets: String(localized: "\(day) \(hour) 点")
+        case .runsOut: String(localized: "\(day) \(hour) 点用完")
+        case .returns: String(localized: "\(day) \(hour) 点回来")
         }
-
-        private static func unit(_ left: TimeInterval) -> TimeInterval { left < 3600 ? 60 : left < 86_400 ? 3600 : 86_400 }
     }
 
     static func windowName(seconds: Int) -> String {

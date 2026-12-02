@@ -46,18 +46,24 @@ struct QuotaRefreshNote: View {
     }
 
     private func line(_ reason: ShownText, retrying: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            Text("没能查到最新额度：\(reason.text)")
-                .font(Typography.meta).foregroundStyle(palette.failure)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if retrying {
-                Text("正在查询").font(Typography.meta).foregroundStyle(palette.ink3)
-            } else {
-                Button("重试") { Task { await services.refreshQuota(.manual) } }
-                    .font(Typography.metaBold)
-                    .accessibilityHint("再查一次额度")
+        HStack(spacing: Spacing.item) {
+            // 原因另起一行、不接在冒号后面：中文一句折行时，系统把头一行的字距撑开排满
+            VStack(alignment: .leading, spacing: 0) {
+                Text("没能查到最新额度").font(Typography.metaBold).foregroundStyle(palette.failure)
+                Text(verbatim: reason.text).font(Typography.meta).foregroundStyle(palette.ink2)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Group {
+                if retrying {
+                    Text("正在查询").font(Typography.meta).foregroundStyle(palette.ink3)
+                } else {
+                    Button("重试") { Task { await services.refreshQuota(.manual) } }
+                        .buttonStyle(ControlButtonStyle(size: .compact))
+                        .accessibilityHint("再查一次额度")
+                }
+            }
+            .fixedSize()
         }
     }
 }
