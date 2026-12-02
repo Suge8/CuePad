@@ -8,7 +8,7 @@
 # 线上的构建号（更新源声明的 sparkle:version 与 Release 里带构建号的包）比这一版新就不发：迟到的恢复不覆盖新版；同号是同一版的重入，标签已指向别的提交时推送被拒。
 # 更新源 SUFeedURL 直接是这里的 appcast.xml（releases/latest/download/appcast.xml），核对与回读都从 App 的 Info.plist 读这个地址。
 # 打包前先核对生产环境的 CloudKit 结构（ck-production.sh），缺字段就不发；待部署清单只拦 iOS（release-ios.sh）。
-# 也核对发版顺序（check_ios_floor）：这一版的同步下界不高于 TestFlight 上处理好的最新 iOS 版。门铃中转打包前、导出后各核对一次（check_relay）。
+# 也核对发版顺序（check_ios_floor）：现有测试组里的人都装得到一个下界够的 iOS 版。门铃中转打包前、导出后各核对一次（check_relay）。
 # 前提：apple/App/Config/AGENTS.md 里的一次性前置；gh 已登录且有仓库写权限。
 set -euo pipefail
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
@@ -44,17 +44,31 @@ schema_floor() {
   git -C "$REPO_DIR" show "$1:apple/CuePadKit/Sources/CueStore/Schema.swift" | sed -n 's/^ *static let peerFloor = \([0-9][0-9]*\)$/\1/p'
 }
 
-# iOS 的标签（release-ios.sh 打的 ios/<构建号>）里最新一个处理好（VALID）的，下界要不低于这一版的。
+# iOS 的标签（release-ios.sh 打的 ios/<构建号>）里处理好（VALID）、下界不低于这一版的，要有一个现有测试组里的人都装得到：
+# 没有公测组时只有内部测试者，处理好就算；有公测组时还要它在公测组里、对外部测试者在测（过了 Beta 审核）。
+# 下界只升不降，从新往旧找，遇到第一个处理好而下界不够的就停
 check_ios_floor() {
-  local here valid tag
+  local here builds tag line state member blocked=""
   here="$(schema_floor "$source_commit")"
-  valid="$(python3 "$APPLE_DIR/scripts/testflight.py" builds | awk '$2 == "VALID" { print $1 }')"
+  builds="$(python3 "$APPLE_DIR/scripts/testflight.py" builds)"
   for tag in $(git -C "$REPO_DIR" tag -l 'ios/*' --sort=-version:refname); do
-    grep -qx "${tag#ios/}" <<<"$valid" || continue
-    [ "$(schema_floor "$tag")" -ge "$here" ] && return 0
-    break
+    line="$(awk -v v="${tag#ios/}" '$1 == v && $2 == "VALID"' <<<"$builds")"
+    [ -n "$line" ] || continue
+    [ "$(schema_floor "$tag")" -ge "$here" ] || break
+    read -r _ _ state member _ <<<"$line"
+    case "$member:$state" in 无公测组:* | 在公测组:IN_BETA_TESTING) return 0 ;; esac
+    [ -n "$blocked" ] || blocked="${tag#ios/} $member $state"
   done
-  echo "这一版的同步下界是 ${here}，TestFlight 上处理好的 iOS 版还没到：先 xc.sh release ios，等 testflight.py builds 显示 VALID 再发 Mac" >&2
+  [ -n "$blocked" ] || { echo "这一版的同步下界是 ${here}，TestFlight 上处理好的 iOS 版还没到：先 xc.sh release ios，等 testflight.py builds 显示 VALID 再发 Mac" >&2; exit 1; }
+  read -r tag member state <<<"$blocked"
+  local rerun="过审后重跑这次 Mac 发布（gh workflow run release.yml）"
+  case "$member:$state" in
+    不在公测组:*) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 够了但还没发给公测组，外部测试者装不到：python3 apple/scripts/testflight.py beta ${tag} --zh … --en …，${rerun}" >&2 ;;
+    *:WAITING_FOR_BETA_REVIEW | *:IN_BETA_REVIEW) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 卡在 Beta 审核（${state}），外部测试者还装不到：${rerun}，过没过看 testflight.py builds 里它是不是 IN_BETA_TESTING" >&2 ;;
+    *:BETA_REJECTED) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 的 Beta 审核被拒：按 App Store Connect 里的拒审理由改，重新 xc.sh release ios 再 testflight.py beta 新构建号，${rerun}" >&2 ;;
+    *:READY_FOR_BETA_SUBMISSION) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 在公测组里但还没送 Beta 审核：python3 apple/scripts/testflight.py beta ${tag} --zh … --en …，${rerun}" >&2 ;;
+    *) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 对外部测试者是 ${state}，还装不到：看 testflight.py builds，到 IN_BETA_TESTING 后${rerun#过审后}" >&2 ;;
+  esac
   exit 1
 }
 # 上传要 gh 能写这个 Release：打包要几分钟，先确认
