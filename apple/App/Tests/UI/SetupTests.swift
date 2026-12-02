@@ -136,15 +136,14 @@ struct SetupTests {
         #expect(try await panel(workspace).rows == [SetupRow(kind: .pi, step: .connect)])
     }
 
-    @Test func 老用户已接入Agent只差Cue_弹一次只剩Cue那一行_只这一次() async throws {
-        try await app.connect(.pi)
+    @Test func 没接好就收起_下次打开还弹_接了Agent只差Cue的不弹() async throws {
+        try app.install(.pi)
+        #expect(try await launch().showsSetup)
 
-        let first = try await launch()
-        #expect(first.showsSetup)
-        let now = try await panel(first)
-        #expect(now.rows.isEmpty)
-        #expect(now.cue == .enable)
+        app.relaunch()
+        #expect(await reopen().showsSetup, "没接入就收起的，下次打开还在")
 
+        services.connectAgents([.pi])
         app.relaunch()
         #expect(await reopen().showsSetup == false)
     }

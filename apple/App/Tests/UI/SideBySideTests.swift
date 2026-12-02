@@ -40,8 +40,7 @@ struct SideBySideTests {
         services.settings.cueOpen = false
         let workspace = wide()
         fit(workspace, width: 700)
-        workspace.toggleCue()
-        #expect(workspace.cueDrawer && !services.settings.cueOpen)
+        #expect(workspace.cueDrawer && !services.settings.cueOpen, "Cue 从没启用过、主区空着：窄窗一打开就拉出来")
         fit(workspace)
         #expect(!workspace.cueDrawer && services.settings.cueOpen)
     }

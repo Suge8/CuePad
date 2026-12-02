@@ -80,7 +80,7 @@ nonisolated struct DebugArgs: Decodable {
     let notifications: Bool
     /// `-CuePadNotify YES`：走点锁屏通知的那条路进去
     let notify: Bool
-    /// `-CuePadOfferSetup YES`（仅 Mac）：脚本起的实例也像正式版与从 Xcode 直接打开的那样首次打开时决定弹不弹接入面板（只弹一次，记在隔离库的偏好里），核对第一次打开与老用户升级后自动弹的那一次
+    /// `-CuePadOfferSetup YES`（仅 Mac）：脚本起的实例也像正式版与从 Xcode 直接打开的那样打开时决定弹不弹接入面板（这台没接 Agent、Cue 也没在哪台启用就弹），核对第一次打开与没接好就收起后的下一次
     let offerSetup: Bool
     /// `-CuePadOfflineSeconds <秒>`（默认 6，配 `-CuePadSync offline`）：一开始连不上 iCloud，这么久后恢复
     let offlineSeconds: Double?
