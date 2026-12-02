@@ -41,8 +41,12 @@ struct SettingsScreen: View {
                 }
             }
             Section {} footer: {
-                Text("CuePad \(AppServices.version)").font(Typography.meta).foregroundStyle(palette.ink3)
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: Spacing.item) {
+                    Link("反馈问题", destination: AppServices.feedback)
+                    Text("CuePad \(AppServices.version)").foregroundStyle(palette.ink3)
+                }
+                .font(Typography.meta)
+                .frame(maxWidth: .infinity)
             }
         }
         .scrollDismissesKeyboard(.interactively)

@@ -133,6 +133,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
+    @objc func sendFeedback(_ sender: Any?) {
+        NSWorkspace.shared.open(AppServices.feedback)
+    }
+
     @objc func showSettings(_ sender: Any?) {
         settingsWindow?.show(sender as? SettingsPane)
     }
