@@ -168,16 +168,6 @@ private struct AgentTile: View {
     }
 }
 
-/// 官方安装脚本不报进度（装一家要几分钟）：给一只走着的表，看得出没卡住。
-struct InstallClock: View {
-    let since: Date
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        Text(since, style: .timer).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
-    }
-}
-
 enum AgentLine {
     static var installing: String { String(localized: "安装中，可能要几分钟") }
     static func notInstalled(_ why: String) -> String { String(localized: "没装上：\(why)") }
