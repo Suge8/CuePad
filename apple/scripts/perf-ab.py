@@ -13,7 +13,8 @@
   以指令数与唤醒为准（机器忙时墙钟、CPU 时间、能耗会被别的进程拖歪），每轮行里带当时的 1 分钟负载；表里每格是中位数与各次的范围，两边范围重叠的标「≈」，别当成改善或退步。
   带 -CuePadForeground YES 的前台测量，交互超预算时 perf mac 以 1 退出，这里照样往下跑（预算判断看各轮自己的表，对比只看数）。
 长跑：xc.sh perf soak <旧检出>。演示会话流式输出两分钟（-CuePadStream，一直在动、等不到安静，照量），本检出与旧检出各量一次，
-  本检出的指令数高出 15% 或内存峰值高出 20%（SOAK_LIMIT：不随机器忙闲变的两样）就以 1 退出。云端每次合并后拿上一遍全绿的提交当旧检出跑（swift.yml）。
+  本检出的指令数高出 15% 或内存峰值高出 20%（SOAK_LIMIT：不随机器忙闲变的两样）就以 1 退出；读不到指令数的机器（云端 runner 是虚拟机，
+  没有硬件计数器，量出来是 0）改比 CPU 时间、放宽到 30%。云端每次合并后拿上一遍全绿的提交当旧检出跑（swift.yml）。
 每轮的完整输出与全部原始行在 /tmp/cuepad-perf-ab/<时刻>/。
 """
 import json
@@ -27,6 +28,7 @@ from datetime import datetime
 OUT_ROOT = "/tmp/cuepad-perf-ab"
 SOAK = ["1", "idle", "mac", "1", "120", "-CuePadScene", "session", "-CuePadSession", "homepage", "-CuePadStream", "YES"]
 SOAK_LIMIT = {"instructionsM": 15, "peakMB": 20}
+SOAK_LIMIT_BLIND = {"cpuMs": 30, "peakMB": 20}
 ROWS = {"idle": "idle.jsonl", "launch": "launch.jsonl", "interact": "interact.jsonl"}
 # 主要看的指标（每轮行与表里先列、interact 只列这些）；idle 与 launch 的表里其余数值指标跟在后面
 PRIMARY = {
@@ -170,9 +172,9 @@ def main(argv):
 
 
 def exceeded(old, new):
-    over = []
+    over, limits = [], SOAK_LIMIT if st.median(old[("", "instructionsM")]) else SOAK_LIMIT_BLIND
     for (item, metric), values in new.items():
-        a, b, limit = st.median(old[(item, metric)]), st.median(values), SOAK_LIMIT.get(metric)
+        a, b, limit = st.median(old[(item, metric)]), st.median(values), limits.get(metric)
         if limit and b > a * (1 + limit / 100):
             over.append(f"{metric} {a:g} → {b:g}（{(b - a) / a * 100:+.1f}%，上限 +{limit}%）")
     return over
