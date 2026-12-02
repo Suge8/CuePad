@@ -232,7 +232,7 @@ private struct RunView: View {
             if case .code(let code) = block.content {
                 MarkdownBlockFrame(block: block) {
                     ScrollView(.horizontal) {
-                        Text(verbatim: code).font(Typography.code).foregroundStyle(palette.ink).fixedSize().textSelection(.enabled)
+                        Text(verbatim: code).font(Typography.code).foregroundStyle(palette.ink).fixedSize().alwaysSelectable()
                             .padding(ChatBlock.inset)
                     }
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)

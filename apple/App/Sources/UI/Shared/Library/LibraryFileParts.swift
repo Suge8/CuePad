@@ -186,7 +186,7 @@ struct MergePreview: View {
         .frame(maxWidth: theme.maxTextWidth, alignment: .leading)
         .padding(.horizontal, theme.horizontalInset)
         .frame(maxWidth: .infinity)
-        .textSelection(.enabled)
+        .alwaysSelectable()
     }
 
     private static let mark: CGFloat = 4
