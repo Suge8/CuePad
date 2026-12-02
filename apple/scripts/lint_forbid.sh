@@ -115,3 +115,6 @@ FORBID_IN="App/Sources/UI/Wide" forbid "宽屏里点一颗钮看明细用 bubble
   '\.popup\(isPresented'
 forbid "可选中的文字用 selectable()、alwaysSelectable()（Selectable.swift）：SwiftUI 按环境里的 tint 画选区，直接写 textSelection 的选区是根上的墨色，和输入框的强调色不一样" \
   '\.textSelection\(' '**/Components/Selectable.swift'
+# 例外：系统弹窗（alert）里只认系统输入框，它的颜色由 UIKit 那条管（IOSAppDelegate）
+forbid "系统输入框用 Field（Components/Field.swift）：直接写 TextField 的选区是根上的墨色（看着像没拿到键盘），占位字是系统灰" \
+  '(?<![\w.])(TextField|SecureField)\(' '**/Components/Field.swift' '**/Components/Dialog+iOS.swift' 'App/Sources/UI/Debug/**'

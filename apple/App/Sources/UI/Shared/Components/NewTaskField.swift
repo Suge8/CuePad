@@ -40,7 +40,7 @@ struct NewTaskField: View {
     }
 
     private var field: some View {
-        TextField(prompt, text: $text, palette: palette).textFieldStyle(.plain)
+        Field(prompt, text: $text).textFieldStyle(.plain)
             .font(Typography.body)
             .submitLabel(.done)
             .accessibilityLabel(prompt)
