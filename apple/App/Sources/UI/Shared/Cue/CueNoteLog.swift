@@ -97,7 +97,7 @@ private struct CueNoteLine: View {
             line
             if fold.rounds.count > 1 {
                 Dot()
-                Text("\(fold.rounds.count) 次").fixedSize().contentTransition(.numericText())
+                Text("\(fold.rounds.count) 次").fixedSize().rolling()
             }
         }
     }
