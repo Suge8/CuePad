@@ -24,7 +24,7 @@ jobs:
   xc:
     name: ${{ matrix.name }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +35,8 @@ jobs:
           # App 测试目标的全量：只在 iOS 编的用例（#if os(iOS)）签核的 test mac 跑不到，只有这里跑，点名几个套件会漏掉其余的（#321 就是这样没人看到）。
           # 不带 CuePadKit：Kit 在 test kit 里跑过。模拟器开机约 7 分钟、编译约 12 分钟，用例本身约 4 分钟；模拟器在高负载的 runner 上会开不起来，红在开机那步的不是代码
           - { name: test ios, args: test ios -only-testing:CuePadTests }
+          # 长跑：和上一遍全绿的提交新旧交替各量一次（xc.sh help 的 perf soak）。比的是同一台 runner 上的两份构建，不写死这台机器的数
+          - { name: soak, args: perf soak ../soak-base }
     env:
       # xcodebuild 只把 TEST_RUNNER_ 开头的变量交给测试进程：测试自己起的 node 脚本（MCP 替身等）要找得到 /opt/homebrew/bin 里的 node。
       # 真 Agent 不走这个 PATH：它们装在专用缓存里、旁边带着 node（PinnedAgent）
@@ -59,6 +61,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           base="$(gh run list --workflow swift.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha' || true)"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" && git diff --quiet "$base" HEAD -- apple .github/workflows/swift.yml; then
             echo "light=1" >> "$GITHUB_OUTPUT"
           fi
@@ -75,9 +78,12 @@ jobs:
           key: cuepad-agents-${{ hashFiles('apple/CuePadKit/Tests/agents.json', 'apple/scripts/agents.py') }}
       - if: steps.scope.outputs.light != '1' && (matrix.name == 'test kit' || matrix.name == 'test mac')
         run: apple/scripts/xc.sh agents install
+      - if: steps.scope.outputs.light != '1' && matrix.name == 'soak'
+        run: git worktree add --detach ../soak-base "${{ steps.scope.outputs.base }}"
+      # soak 要冷编两份 Release 再各量四分钟，是最长的一段
       - if: steps.scope.outputs.light != '1'
         run: apple/scripts/xc.sh ${{ matrix.args }}
-        timeout-minutes: 30
+        timeout-minutes: 45
       - uses: actions/upload-artifact@v7
         if: always()
         with:

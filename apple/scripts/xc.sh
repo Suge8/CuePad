@@ -39,6 +39,7 @@
 #   xc.sh perf idle <mac|ios> [次数] [秒] [启动参数…]   静置时的 CPU、指令、唤醒、能耗、内存与启动到就绪
 #   xc.sh perf launch mac [次数] [启动参数…]            冷启动：到主窗口上屏、首屏内容出来、能交互
 #   xc.sh perf ab <旧检出> <新检出> <轮数> <perf 的参数…>   新旧交替跑同一条 perf（含 idle、launch），每轮一行、最后对比表，前台阻塞到结束（perf-ab.py）
+#   xc.sh perf soak <旧检出>                         长跑：流式输出两分钟新旧各量一次，指令数或内存峰值涨多了以 1 退出（perf-ab.py）
 #   xc.sh release <mac|ios> [提交] | device | provision  从主干云端全绿的提交发（在跑就等），两端各发一次；签名见 App/Config/AGENTS.md，描述文件那段全机排队。
 #     Mac 版合并后由云端自己发（release.yml）；本机发留给 iOS、续上公证（--resume）与重发。xc.sh release secrets 把发布凭据存进云端
 #     iOS 只发到 TestFlight 内部组；给外部公测组（公开链接）：testflight.py public 开链接，testflight.py beta <构建号> 送审（testflight.py 头注释）
@@ -97,7 +98,7 @@ case "$cmd" in
   explore) exec python3 "$APPLE_DIR/scripts/explore.py" "$0" "${@:2}" ;;
   fleet) exec python3 "$APPLE_DIR/scripts/fleet.py" "$0" "${@:2}" ;;
   real) exec python3 "$APPLE_DIR/scripts/real.py" "$0" "${@:2}" ;;
-  perf) [ "$platform" != ab ] || exec python3 "$APPLE_DIR/scripts/perf-ab.py" "${@:3}" ;;  # 其余先构建、再测量，两段各自进锁（见下）
+  perf) case "$platform" in ab|soak) exec python3 "$APPLE_DIR/scripts/perf-ab.py" "${@:2}" ;; esac ;;  # 其余先构建、再测量，两段各自进锁（见下）
   perf-measure) cmd=perf; measuring=1 ;;  # perf 的测量段，在锁里，内部用
   test|shot|rec|run)
     # 本检出上一个 run 的实例租着一台模拟器：先收掉再排队，免得槽位被自己占满
