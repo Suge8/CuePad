@@ -6,8 +6,6 @@ final class Followers {
     private var sink: AsyncStream<Body>.Continuation?
     private var supervisor: Task<Void, Never>?
 
-    var isRunning: Bool { sink != nil }
-
     func add(_ body: @escaping Body) {
         if sink == nil {
             let (bodies, sink) = AsyncStream<Body>.makeStream()
