@@ -5,10 +5,10 @@ import SwiftUI
 
 /// 各家 Agent 一排圆钮：接入的实心墨底反白图形，没接入的淡底灰图形，名字在下；点一下接入或断开。
 /// 要装、要升级、缺前置的，名字下一句琥珀色，点圆钮从它长出气泡，里面是现状与安装、升级或去官网；没装上、出错的那句是红的。
-/// 说明合成组标题旁的一个问号（`Help`）。放不下一排时换行（自适应列宽的网格）。
+/// 说明合成组标题旁的一个问号（`Help`）。圆钮两端与行区两端顶齐（`DiscRow`），名字居中在各自圆钮下。
 struct AgentDock: View {
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: AgentTile.width), spacing: Spacing.tight, alignment: .topLeading)], alignment: .leading, spacing: Spacing.group) {
+        DiscRow(disc: AgentTile.disc, pitch: AgentTile.width, lineSpacing: Spacing.group) {
             ForEach(AgentKind.allCases) { AgentTile(kind: $0) }
         }
         // 宽处组标题按首行基线对齐；这一组没有字在顶上，让标题对着圆钮的中线
@@ -55,10 +55,11 @@ private struct AgentTile: View {
         case failed(String)
     }
 
-    nonisolated private static let disc: CGFloat = 48
+    nonisolated static let disc: CGFloat = 48
     /// 组标题的基线落在圆钮中线稍下，看着与圆钮居中。
     nonisolated static var titleLine: CGFloat { Spacing.tight + disc / 2 + Spacing.glyph }
-    static let width: CGFloat = 88
+    /// 一颗的名字最宽到这里，也是相邻两颗圆钮中线的最小间距。
+    nonisolated static let width: CGFloat = 88
 
     var body: some View {
         let status = services.agents.status(kind)
@@ -74,7 +75,7 @@ private struct AgentTile: View {
         Button {
             if needsSetup { setup.toggle() } else { apply(!connected) }
         } label: {
-            VStack(alignment: .leading, spacing: Spacing.tight) {
+            VStack(spacing: Spacing.tight) {
                 ZStack {
                     Circle().fill(connected ? palette.ink : palette.fill)
                     if installing {
@@ -85,15 +86,15 @@ private struct AgentTile: View {
                 }
                 .frame(width: Self.disc, height: Self.disc)
                 Text(verbatim: kind.name).font(Typography.metaBold).foregroundStyle(connected ? palette.ink : palette.ink3)
-                    .multilineTextAlignment(.leading).lineLimit(2)
+                    .multilineTextAlignment(.center).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let shown {
                     Text(shown.1).font(Typography.caption).foregroundStyle(shown.0)
-                        .multilineTextAlignment(.leading).lineLimit(2)
+                        .multilineTextAlignment(.center).lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(width: Self.width, alignment: .leading)
+            .frame(width: Self.width)
             .padding(.vertical, Spacing.tight)
             .opacity(enabled || installing ? 1 : ControlMetrics.disabledOpacity)
             .contentShape(.rect)
@@ -196,4 +197,45 @@ extension AgentKind {
     var readsAllSessions: Bool { self != .opencode && self != .dsh }
 }
 
+/// 一排圆钮：第一颗的左边与行区左边齐，一排满时最后一颗的右边与行区右边齐，中间等距；放不下时换行，后面各行用同一格距靠左。
+/// 每颗按圆钮中线摆（名字可以比圆钮宽，以圆钮为中心向两边伸）。
+private struct DiscRow: Layout {
+    let disc: CGFloat
+    let pitch: CGFloat
+    let lineSpacing: CGFloat
+
+    /// 一排几颗、相邻两颗中线隔多远：满排的那几颗从左边铺到右边。
+    private func columns(_ width: CGFloat, count: Int) -> (Int, CGFloat) {
+        let columns = min(max(1, Int((width - disc) / pitch) + 1), count)
+        return (columns, columns > 1 ? (width - disc) / CGFloat(columns - 1) : 0)
+    }
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> (columns: Int, step: CGFloat, heights: [CGFloat]) {
+        let (columns, step) = columns(width, count: subviews.count)
+        let heights = stride(from: 0, to: subviews.count, by: columns).map { start in
+            subviews[start..<min(start + columns, subviews.count)].map { $0.sizeThatFits(ProposedViewSize(width: pitch, height: nil)).height }.max() ?? 0
+        }
+        return (columns, step, heights)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? CGFloat(subviews.count) * pitch
+        let heights = rows(width, subviews).heights
+        return CGSize(width: width, height: heights.reduce(0, +) + lineSpacing * CGFloat(max(heights.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (columns, step, heights) = rows(bounds.width, subviews)
+        var y = bounds.minY
+        for (row, height) in heights.enumerated() {
+            for column in 0..<columns {
+                let index = row * columns + column
+                guard index < subviews.count else { break }
+                let center = bounds.minX + disc / 2 + CGFloat(column) * step
+                subviews[index].place(at: CGPoint(x: center, y: y), anchor: .top, proposal: ProposedViewSize(width: pitch, height: nil))
+            }
+            y += height + lineSpacing
+        }
+    }
+}
 #endif

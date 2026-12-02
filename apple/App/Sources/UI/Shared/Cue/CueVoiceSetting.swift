@@ -18,6 +18,8 @@ struct CueVoiceSetting: View {
             }
             .labelStyle(.iconOnly)
             .foregroundStyle(palette.ink2)
+            // 裸图标只有字那么大：点按区四周放宽到一档控件高，排版不动（与"声音"二字左对齐）
+            .padding(Spacing.item).contentShape(.rect).padding(-Spacing.item)
             .buttonStyle(PressStyle(.inline))
             .disabled(!services.voice.canPreview)
             MenuButton(sections: [section(current)], accessibilityLabel: Self.title, value: current.name) {
