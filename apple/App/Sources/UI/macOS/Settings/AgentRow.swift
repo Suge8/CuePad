@@ -28,7 +28,9 @@ struct AgentRow: View {
                 .toggleStyle(.switch)
                 .disabled(!(status.map(canToggle) ?? false))
         } fix: {
-            if let status, Self.needsSetup(status), !installing {
+            if let installingSince {
+                InstallClock(since: installingSince)
+            } else if let status, Self.needsSetup(status) {
                 if let prerequisite = status.lacking {
                     Link("去官网", destination: prerequisite.site).settingFix().accessibilityLabel("\(prerequisite.name) 官网")
                 } else {
@@ -50,7 +52,8 @@ struct AgentRow: View {
         }
     }
 
-    private var installing: Bool { services.agents.jobs[kind] == .installing }
+    private var installingSince: Date? { if case .installing(let since) = services.agents.jobs[kind] { since } else { nil } }
+    private var installing: Bool { installingSince != nil }
 
     private func describe(_ status: AgentStatus?) -> (StatusTone, Dotted?) {
         if case .failed(let message) = outcome { return (.failure, Dotted(message)) }
@@ -89,6 +92,16 @@ struct AgentRow: View {
         Task {
             do { try await services.installAgent(kind) } catch { outcome = .failed(error.localizedDescription) }
         }
+    }
+}
+
+/// 官方安装脚本不报进度（装一家要几分钟）：给一只走着的表，看得出没卡住。
+struct InstallClock: View {
+    let since: Date
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Text(since, style: .timer).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
     }
 }
 

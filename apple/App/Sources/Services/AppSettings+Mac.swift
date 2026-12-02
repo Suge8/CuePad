@@ -2,7 +2,6 @@
 import Foundation
 
 extension AppSettings.Key {
-    static let setupOffered = "setupOffered"
     fileprivate static let frameKeyPrefix = "NSWindow Frame " // 与系统窗口自动保存同名同格式，沿用已存的位置
 }
 
@@ -17,11 +16,6 @@ nonisolated struct HotkeySlot: Sendable {
 extension AppSettings {
     func accelerator(_ slot: HotkeySlot) -> String { defaults.string(forKey: slot.key) ?? slot.defaultAccelerator }
     func setAccelerator(_ accelerator: String, for slot: HotkeySlot) { defaults.set(accelerator, forKey: slot.key) }
-
-    var setupOffered: Bool {
-        get { defaults.bool(forKey: Key.setupOffered) }
-        set { defaults.set(newValue, forKey: Key.setupOffered) }
-    }
 
     func windowFrame(for name: String) -> String? {
         defaults.string(forKey: Key.frameKeyPrefix + name)
