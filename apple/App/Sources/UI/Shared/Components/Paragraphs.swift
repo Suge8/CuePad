@@ -11,14 +11,19 @@ struct Paragraphs: View {
     @ScaledMetric private var lineSpacing: CGFloat
     var lineLimit: Int?
     var reveal: (frame: RevealFrame, offset: Int)?
+    /// 只排前几段、不出字：出字那一层底下占位的那一份（`RevealedRuns`），与出字的同样排法、同样高。
+    var paragraphs: Int?
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
 
-    init(_ text: AttributedString, lineSpacing: CGFloat = 0, lineLimit: Int? = nil, reveal: (frame: RevealFrame, offset: Int)? = nil) {
+    init(
+        _ text: AttributedString, lineSpacing: CGFloat = 0, lineLimit: Int? = nil, reveal: (frame: RevealFrame, offset: Int)? = nil, paragraphs: Int? = nil
+    ) {
         self.text = text
         _lineSpacing = ScaledMetric(wrappedValue: lineSpacing, relativeTo: .body)
         self.lineLimit = lineLimit
         self.reveal = reveal
+        self.paragraphs = paragraphs
     }
 
     init(verbatim text: String, lineSpacing: CGFloat = 0, lineLimit: Int? = nil) {
@@ -32,10 +37,10 @@ struct Paragraphs: View {
             revealed(reveal.frame, from: reveal.offset)
         } else {
             #if os(macOS)
-            Text(text).lineSpacing(lineSpacing).selectable()
+            Text(paragraphs.map { Self.prefix(text, paragraphs: $0) } ?? text).lineSpacing(lineSpacing).selectable()
             #else
             VStack(alignment: .leading, spacing: lineSpacing) {
-                ForEach(Array(Self.paragraphs(text).enumerated()), id: \.offset) { _, paragraph in
+                ForEach(Array(Self.paragraphs(text).prefix(paragraphs ?? .max).enumerated()), id: \.offset) { _, paragraph in
                     Text(paragraph).lineSpacing(lineSpacing).selectable()
                 }
             }
@@ -46,7 +51,7 @@ struct Paragraphs: View {
 
     @ViewBuilder private func revealed(_ frame: RevealFrame, from offset: Int) -> some View {
         let starts = Self.starts(text).map { offset + $0 }, head = frame.head
-        let shown = max(1, starts.prefix { Double($0) < head }.count)
+        let shown = Self.shown(starts, head: head)
         let end = (shown < starts.count ? starts[shown] - 1 : offset + text.characters.reduce(0) { $0 + $1.utf16.count })
         #if os(macOS)
         Text(Self.prefix(text, paragraphs: shown)).lineSpacing(lineSpacing).selectable().textRenderer(renderer(frame, starts.prefix(shown), end: end))
@@ -64,6 +69,13 @@ struct Paragraphs: View {
     private func renderer(_ frame: RevealFrame, _ starts: ArraySlice<Int>, end: Int) -> RevealRenderer {
         RevealRenderer(frame: frame, starts: Array(starts), end: end, cell: Halftone.cell(scale: scale), hot: palette.thinkingHigh, warm: palette.thinkingMid)
     }
+
+    /// 出字到 `head` 时排到第几段。
+    static func shown(_ text: AttributedString, from offset: Int, head: Double) -> Int {
+        shown(starts(text).map { offset + $0 }, head: head)
+    }
+
+    private static func shown(_ starts: [Int], head: Double) -> Int { max(1, starts.prefix { Double($0) < head }.count) }
 
     /// 每段的起点（UTF-16）：段与段之间隔一个换行。
     private static func starts(_ text: AttributedString) -> [Int] {
