@@ -13,7 +13,7 @@ struct LoginItemRow: View {
     var body: some View {
         let pending = status == .requiresApproval
         SettingRow(
-            title: "登录时打开", icon: Image(.launchAtLogin), tone: failure != nil ? .failure : pending ? .notice : .calm,
+            title: "登录时打开", tone: failure != nil ? .failure : pending ? .notice : .calm,
             status: (failure ?? (pending ? String(localized: "等你在系统设置里允许") : nil)).map { Dotted($0) }) {
             if pending { Button("打开系统设置") { SMAppService.openSystemSettingsLoginItems() }.settingAction() }
             Toggle("登录时打开", isOn: Binding(get: { status == .enabled || pending }, set: set)).labelsHidden().toggleStyle(.switch)

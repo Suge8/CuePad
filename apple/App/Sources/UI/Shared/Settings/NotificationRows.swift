@@ -20,8 +20,8 @@ struct NotificationRows: View {
     var body: some View {
         #if os(macOS)
         permission
-        alertRow("等你", kind: .waitingForUser, note: "Agent 在等你回答，或 Cue 有急事")
-        alertRow("有新回复", kind: .awaitsReply, note: "Agent 做完了、轮到你看；Cue 值班时只提示它留给你的")
+        alertRow("等你回答时", kind: .waitingForUser, note: "Agent 在等你回答，或 Cue 有急事")
+        alertRow("有新回复时", kind: .awaitsReply, note: "Agent 做完了、轮到你看；Cue 值班时只提示它留给你的")
         #else
         PushStatusRow(alerts: alerts)
         #endif
@@ -31,11 +31,11 @@ struct NotificationRows: View {
     @ViewBuilder private var permission: some View {
         switch alerts.authorization {
         case .notDetermined:
-            SettingRow(title: "系统通知", icon: Image(.alertsPending), tone: .notice, status: Dotted(String(localized: "还没开启"))) {
+            SettingRow(title: "系统通知", tone: .notice, status: Dotted(String(localized: "还没开启"))) {
                 Button("开启") { Task { await alerts.requestAuthorization() } }.settingAction()
             }
         case .denied:
-            SettingRow(title: "系统通知", icon: Image(.alertsOff), tone: .notice, status: Dotted(String(localized: "已关闭，收不到提示"))) {
+            SettingRow(title: "系统通知", tone: .notice, status: Dotted(String(localized: "已关闭，收不到提示"))) {
                 Button("打开系统设置", action: openSystemSettings).settingAction()
             }
         default:
@@ -45,7 +45,7 @@ struct NotificationRows: View {
 
     private func alertRow(_ title: LocalizedStringResource, kind: AlertKind, note: LocalizedStringResource) -> some View {
         @Bindable var settings = services.settings
-        return SettingRow(title: title, icon: Image(SessionShown(status: SessionAlert.status(kind)).icon)) {
+        return SettingRow(title: title) {
             Toggle(String(localized: title), isOn: $settings.alerts[kind]).labelsHidden().toggleStyle(.switch)
         } help: {
             SettingBubble(title: title) { Text(note) }
@@ -70,10 +70,9 @@ private struct PushStatusRow: View {
             authorization: alerts.authorization, registration: alerts.registration, subscription: services.syncing.state.alerts)
         let status = DebugHooks.args.pinnedAlerts ?? live
         let tone: StatusTone = status.state == .problem ? .failure : .calm
-        let icon = Image(status.state == .on ? .alertsOn : status.state == .pending ? .alertsPending : .alertsOff)
         let detail = status.detail.map { Dotted($0) }
         if let diagnostics = status.diagnostics {
-            SettingRow(title: .verbatim(status.title), icon: icon, tone: tone, status: detail) {
+            SettingRow(title: .verbatim(status.title), tone: tone, status: detail, titleIsState: true) {
                 action(status.action)
             } help: {
                 SettingBubble(title: "详情") {
@@ -81,7 +80,7 @@ private struct PushStatusRow: View {
                 }
             }
         } else {
-            SettingRow(title: .verbatim(status.title), icon: icon, tone: tone, status: detail) { action(status.action) }
+            SettingRow(title: .verbatim(status.title), tone: tone, status: detail, titleIsState: true) { action(status.action) }
         }
     }
 

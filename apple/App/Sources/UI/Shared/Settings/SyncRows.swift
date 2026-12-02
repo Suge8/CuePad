@@ -8,7 +8,7 @@ struct SyncRows: View {
     var body: some View {
         SyncRow()
         if services.syncing.state.filesOverQuota {
-            SettingRow(title: "附件", icon: Image(.syncPaused), tone: .notice, status: Dotted(FileStatus.overQuota)) { EmptyView() }
+            SettingRow(title: "附件", tone: .notice, status: Dotted(FileStatus.overQuota)) { EmptyView() }
         }
         if !services.syncing.conflicts.isEmpty { ConflictsRow() }
     }
@@ -27,7 +27,7 @@ private struct SyncRow: View {
 
     var body: some View {
         let shown = ShownSync(services), summary = shown.summary
-        SettingRow(title: .verbatim(title(summary)), icon: Image(summary.icon), tone: tone(summary), busy: shown.busy, status: status(summary)) {
+        SettingRow(title: .verbatim(title(summary)), tone: tone(summary), busy: shown.busy, status: status(summary), titleIsState: true) {
             switch fix {
             case .decide:
                 Button("处理…") { decision.toggle() }
@@ -133,7 +133,7 @@ private struct ConflictsRow: View {
 
     var body: some View {
         SettingRow(
-            title: "同步冲突", icon: Image(.conflict), tone: .notice,
+            title: "同步冲突", tone: .notice,
             status: Dotted(String(localized: "\(services.syncing.conflicts.count) 条灵感或任务有两个版本"))
         ) {
             #if os(macOS)

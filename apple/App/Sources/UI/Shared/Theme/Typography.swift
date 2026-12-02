@@ -38,6 +38,8 @@ enum Typography {
     static let sectionTitle = ui(15, .bold)
     static let sectionCount = ui(13)
     static let heading = ui(22, .bold)
+    /// 设置页顶上 Cue 的名字：这一页唯一的主角。
+    static let cueName = ui(30, .bold)
     static let searchField = Font.system(size: 18)
     static let previewTitle = ui(17, .bold)
     static let keycap = Font.system(size: 11, weight: .medium, design: .rounded)
@@ -80,6 +82,7 @@ enum Typography {
     static let laneTitle = ui(.headline, .bold)
     static let title = ui(.title3, .bold)
     static let heading = ui(.title2, .bold)
+    static let cueName = ui(.largeTitle, .bold)
     static let emptyTitle = ui(.title3, .bold)
     static let cueCardName = ui(.title3, .bold)
     static let cueCardNameCompact = ui(.subheadline, .bold)

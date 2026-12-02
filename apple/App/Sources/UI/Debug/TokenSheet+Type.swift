@@ -40,7 +40,7 @@ extension TokenSheet {
         ("reading", Typography.reading), ("readingBold", Typography.readingBold), ("readingHeading", Typography.readingHeading),
         ("code", Typography.code), ("codeNote", Typography.codeNote), ("inlineCode", Typography.inlineCode),
         ("title", Typography.title), ("sectionTitle", Typography.sectionTitle), ("sectionCount", Typography.sectionCount),
-        ("heading", Typography.heading), ("emptyTitle", Typography.emptyTitle), ("cueCardName", Typography.cueCardName), ("gaugeNumber", Typography.gaugeNumber),
+        ("heading", Typography.heading), ("cueName", Typography.cueName), ("emptyTitle", Typography.emptyTitle), ("cueCardName", Typography.cueCardName), ("gaugeNumber", Typography.gaugeNumber),
         ("toolbarLabel", Typography.toolbarLabel), ("toolbarTitle", Typography.toolbarTitle),
         ("toolbarTitlePaired", Typography.toolbarTitlePaired), ("toolbarSubtitle", Typography.toolbarSubtitle),
         ("laneTitle", Typography.laneTitle),

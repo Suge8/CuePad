@@ -10,7 +10,7 @@ struct CommandLineToolRow: View {
 
     var body: some View {
         let (tone, status) = describe
-        SettingRow(title: "cuepad 命令", icon: Image(.terminal), tone: tone, status: status) {
+        SettingRow(title: "cuepad 命令", tone: tone, status: status) {
             if error == nil {
                 if tool.state == .stale {
                     Button("修复") { apply(true) }.settingAction()

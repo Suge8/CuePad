@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CueAvatar: View {
     nonisolated enum Size {
-        case inline, row, header, card
+        case inline, row, header, card, hero, heroLarge
 
         var side: CGFloat {
             switch self {
@@ -10,6 +10,8 @@ struct CueAvatar: View {
             case .row: 32
             case .header: 48
             case .card: 64
+            case .hero: 92
+            case .heroLarge: 112
             }
         }
 

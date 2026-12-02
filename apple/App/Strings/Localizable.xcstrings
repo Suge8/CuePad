@@ -5140,18 +5140,18 @@
         }
       }
     },
-    "不接入也能让 CuePad 在后台开 %@ 会话。" : {
+    "不接入也能让 CuePad 在后台开会话。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad can start %@ sessions in the background even without connecting."
+            "value" : "CuePad can start sessions in the background even without connecting."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不接入也能让 CuePad 在后台开 %@ 会话。"
+            "value" : "不接入也能让 CuePad 在后台开会话。"
           }
         }
       }
@@ -13988,18 +13988,18 @@
         }
       }
     },
-    "接入后，这台 Mac 上的 %@ 会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。" : {
+    "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once connected, all %@ sessions on this Mac show up in CuePad, including ones started in Terminal. Message one and CuePad continues it in the background."
+            "value" : "Once connected, an agent's sessions on this Mac show up in CuePad, including ones started in Terminal. Message one and CuePad continues it in the background."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接入后，这台 Mac 上的 %@ 会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。"
+            "value" : "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。"
           }
         }
       }
@@ -15964,18 +15964,18 @@
         }
       }
     },
-    "有新回复" : {
+    "有新回复时" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Replies"
+            "value" : "When There's a New Reply"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有新回复"
+            "value" : "有新回复时"
           }
         }
       }
@@ -16152,6 +16152,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未填"
+          }
+        }
+      }
+    },
+    "未接入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未接入"
           }
         }
       }
@@ -19852,6 +19868,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等你回答"
+          }
+        }
+      }
+    },
+    "等你回答时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When an Answer Is Needed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答时"
           }
         }
       }

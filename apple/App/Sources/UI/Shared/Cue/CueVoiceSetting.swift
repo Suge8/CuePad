@@ -17,7 +17,8 @@ struct CueVoiceSetting: View {
                 if preview.playing == nil { play(current) } else { preview.stop() }
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(ControlButtonStyle(kind: .icon, size: .compact))
+            .foregroundStyle(palette.ink2)
+            .buttonStyle(PressStyle(.inline))
             .disabled(!services.voice.canPreview)
             MenuButton(sections: [section(current)], accessibilityLabel: Self.title, value: current.name) {
                 HStack(spacing: Spacing.tight) {

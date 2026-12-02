@@ -7,9 +7,9 @@ struct ShortcutRows: View {
 
     var body: some View {
         if let cue = services.hotkeys.first(where: { $0.slot.key == HotkeySlot.cue.key }) {
-            ShortcutRow(title: "对 Cue 说", icon: .talkToCue, hotkey: cue)
+            ShortcutRow(title: "对 Cue 说", hotkey: cue)
         }
-        ShortcutRow(title: "显示/隐藏主窗口", icon: .hotkey, hotkey: services.hotkey)
+        ShortcutRow(title: "显示/隐藏主窗口", hotkey: services.hotkey)
     }
 }
 
@@ -30,7 +30,6 @@ private struct ShortcutKey: View {
 
 private struct ShortcutRow: View {
     let title: LocalizedStringResource
-    let icon: Icon
     let hotkey: GlobalHotkey
     @Environment(AppServices.self) private var services
     @Environment(\.pageActive) private var pageActive
@@ -39,7 +38,7 @@ private struct ShortcutRow: View {
     @State private var error: String?
 
     var body: some View {
-        SettingRow(title: title, icon: Image(icon), tone: error == nil ? .calm : .failure, status: error.map { Dotted($0) }) {
+        SettingRow(title: title, tone: error == nil ? .calm : .failure, status: error.map { Dotted($0) }) {
             Button { recording ? stop() : start() } label: {
                 ShortcutKey(text: recording ? String(localized: "请按下组合键…") : ShortcutText.display(hotkey.accelerator), recording: recording)
             }

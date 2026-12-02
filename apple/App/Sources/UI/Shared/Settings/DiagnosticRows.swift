@@ -22,7 +22,7 @@ struct DiagnosticRows: View {
         if services.diagnostics.canSend { SendLogsRow() }
         #endif
         ForEach(Array(services.startupIssues.enumerated()), id: \.offset) { _, issue in
-            SettingRow(title: "启动问题", icon: Image(.failure), tone: .failure, status: Dotted(issue.text)) { EmptyView() }
+            SettingRow(title: "启动问题", tone: .failure, status: Dotted(issue.text)) { EmptyView() }
         }
     }
 }
@@ -36,7 +36,7 @@ private struct CrashRow: View {
 
     var body: some View {
         SettingRow(
-            title: report.kind.label, icon: Image(.failure), tone: .failure,
+            title: report.kind.label, tone: .failure,
             status: Dotted(report.date.formatted(date: .abbreviated, time: .shortened))
         ) {
             #if os(macOS)
@@ -82,7 +82,7 @@ private struct SendLogsRow: View {
 
     var body: some View {
         SettingRow(
-            title: "把最近日志发到 Mac", icon: Image(.uploadLocal), tone: tone, busy: phase == .sending, status: status
+            title: "把最近日志发到 Mac", tone: tone, busy: phase == .sending, status: status
         ) {
             Button("发送", action: send).settingAction().disabled(phase == .sending)
         } help: {
