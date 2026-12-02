@@ -55,7 +55,7 @@ struct PreviewReplyBar: View {
     private func field(_ prompt: String, to listener: Listener) -> some View {
         let empty = text.isEmpty
         return HStack(spacing: Spacing.item) {
-            Field(prompt, text: $draft.text)
+            Field(.verbatim(prompt), text: $draft.text)
                 .textFieldStyle(.plain).font(Typography.body)
                 .submitLabel(.send)
                 .onSubmit { send(to: listener) }
@@ -86,7 +86,7 @@ private struct PreviewNoteField: View {
 
     var body: some View {
         HStack(spacing: Spacing.item) {
-            Field(prompt, text: $text)
+            Field(.verbatim(prompt), text: $text)
                 .textFieldStyle(.plain).font(Typography.body)
                 .focused($focused)
                 .submitLabel(.done)

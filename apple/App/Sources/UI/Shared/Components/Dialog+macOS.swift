@@ -68,7 +68,7 @@ private struct DialogCard: View {
                 Text(message).font(Typography.secondary).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true)
             }
             if let field {
-                Field(String(localized: field.prompt), text: field.text).textFieldStyle(.roundedBorder).focused($focused)
+                Field(field.prompt, text: field.text).textFieldStyle(.roundedBorder).focused($focused)
                     .onSubmit { if let primary { run(primary) } }
             }
             HStack(spacing: Spacing.item) {

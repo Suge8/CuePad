@@ -85,7 +85,7 @@ struct CueNameField: View {
     @FocusState private var editing: Bool
 
     var body: some View {
-        Field(CueProfile.defaultName, text: $name, label: String(localized: "名字"))
+        Field(.verbatim(CueProfile.defaultName), text: $name, label: "名字")
             .textFieldStyle(.plain)
             .focused($editing)
             .onSubmit { model.rename(name, services) }

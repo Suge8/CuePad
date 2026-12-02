@@ -313,7 +313,7 @@ struct LiveAddressEntry: View {
     private static let width: CGFloat = 400
 
     var body: some View {
-        Field(String(localized: "输入地址"), text: $text, label: String(localized: "地址"))
+        Field("输入地址", text: $text, label: "地址")
             .textFieldStyle(.plain)
             .font(Typography.searchField)
             .foregroundStyle(palette.ink)
