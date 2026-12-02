@@ -6,7 +6,16 @@ struct CueVoiceSetting: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
 
-    static var title: LocalizedStringResource { "声音" }
+    static var title: LocalizedStringResource { "通话声音" }
+
+    /// 通话通不了的原因：Mac 上已知 Codex 没装，或上一次通话因缺 Codex、没登录没通（`AppSettings.voiceBlock`）。
+    /// 没登录要起 Codex 才问得到，不在打开设置时探测。
+    static func block(_ services: AppServices) -> VoiceIssue? {
+        #if os(macOS)
+        if services.agents.status(.codex)?.presence == .notFound { return .codexNotInstalled }
+        #endif
+        return services.settings.voiceBlock?.issue
+    }
 
     var body: some View {
         let current = (model.settings ?? .empty).profile.callVoice
@@ -18,7 +27,7 @@ struct CueVoiceSetting: View {
             }
             .labelStyle(.iconOnly)
             .foregroundStyle(palette.ink2)
-            // 裸图标只有字那么大：点按区四周放宽到一档控件高，排版不动（与"声音"二字左对齐）
+            // 裸图标只有字那么大：点按区四周放宽到一档控件高，排版不动（与标签左对齐）
             .padding(Spacing.item).contentShape(.rect).padding(-Spacing.item)
             .buttonStyle(PressStyle(.inline))
             .disabled(!services.voice.canPreview)
@@ -43,5 +52,29 @@ struct CueVoiceSetting: View {
 
     private func play(_ voice: CueVoice) {
         do { try services.voice.playPreview(voice) } catch { model.fail(error) }
+    }
+}
+
+/// 通话声音标签后的琥珀点：通不了话时出现，点它长出气泡写原因与下一步。
+struct VoiceBlockDot: View {
+    let issue: VoiceIssue
+    @Environment(\.palette) private var palette
+    @State private var shown = BubbleSwitch()
+
+    var body: some View {
+        Button { shown.toggle() } label: {
+            StatusDot(color: palette.waiting)
+                .padding(Spacing.item).contentShape(.rect)
+        }
+        .padding(-Spacing.item)
+        .buttonStyle(PressStyle(.inline))
+        .help(Text(issue.message))
+        .accessibilityLabel(Text(issue.message))
+        .bubble($shown) {
+            SettingBubble(title: CueVoiceSetting.title, width: 280) {
+                Text(issue.message)
+                Text("要用 ChatGPT 账号登录，API Key 不行")
+            }
+        }
     }
 }

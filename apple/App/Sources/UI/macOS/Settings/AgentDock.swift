@@ -4,7 +4,8 @@ import CueStore
 import SwiftUI
 
 /// 各家 Agent 一排圆钮：接入的实心墨底反白图形，没接入的淡底灰图形，名字在下；点一下接入或断开。
-/// 要装、要升级、缺前置的，名字下一句琥珀色，点圆钮从它长出气泡，里面是现状与安装、升级或去官网；没装上、出错的那句是红的。
+/// 要装、要升级、缺前置的，圆钮右上角一颗琥珀点，点圆钮从它长出气泡，里面是现状与安装、升级或去官网；没装上、出错的是红点。
+/// 那句原因只进气泡、悬停提示与读屏，不进排版：名字区固定两行高，一排的高度不随状态变。
 /// 说明合成组标题旁的一个问号（`Help`）。圆钮两端与行区两端顶齐（`DiscRow`），名字居中在各自圆钮下。
 struct AgentDock: View {
     var body: some View {
@@ -66,11 +67,8 @@ private struct AgentTile: View {
         let connected = services.isConnected(kind)
         let needsSetup = status.map(Self.needsSetup) == true && !installing
         let (tone, line) = describe(status)
-        let shown: (Color, Dotted)? = line.flatMap { line in
-            if tone == .failure { return (palette.failure, line) }
-            if needsSetup || tone == .notice { return (palette.waiting, line) }
-            return nil
-        }
+        let dot: Color? = line == nil ? nil : tone == .failure ? palette.failure : needsSetup || tone == .notice ? palette.waiting : nil
+        let reason = dot != nil || (tone == .calm && !connected && !needsSetup) ? line : nil
         let enabled = !installing && (needsSetup || status.map(canToggle) == true)
         Button {
             if needsSetup { setup.toggle() } else { apply(!connected) }
@@ -85,14 +83,11 @@ private struct AgentTile: View {
                     }
                 }
                 .frame(width: Self.disc, height: Self.disc)
-                Text(verbatim: kind.name).font(Typography.metaBold).foregroundStyle(connected ? palette.ink : palette.ink3)
-                    .multilineTextAlignment(.center).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let shown {
-                    Text(shown.1).font(Typography.caption).foregroundStyle(shown.0)
-                        .multilineTextAlignment(.center).lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                .cornerDot(round: true) {
+                    if let dot { StatusDot(color: dot, rim: palette.desk).transition(.opacity) }
                 }
+                Text(verbatim: kind.name).font(Typography.metaBold).foregroundStyle(connected ? palette.ink : palette.ink3)
+                    .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
             }
             .frame(width: Self.width)
             .padding(.vertical, Spacing.tight)
@@ -101,16 +96,17 @@ private struct AgentTile: View {
         }
         .buttonStyle(PressStyle(.control))
         .disabled(!enabled)
-        .help(tone == .calm && !connected && !needsSetup ? line.map { Text($0) } ?? Text(verbatim: "") : Text(verbatim: ""))
+        .help(reason.map { Text($0) } ?? Text(verbatim: ""))
         .bubble($setup) { setupBubble(status, line: line) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: kind.name))
+        .accessibilityLabel(Text(verbatim: Dotted([kind.name] + (dot == nil ? [] : line?.parts ?? [])).spoken))
         .accessibilityValue(connected ? Text("已接入") : Text("未接入"))
-        .accessibilityHint(line.map { Text($0) } ?? Text(verbatim: ""))
+        .accessibilityHint(dot == nil ? line.map { Text($0) } ?? Text(verbatim: "") : Text(verbatim: ""))
         .accessibilityAddTraits(needsSetup ? .isButton : .isToggle)
         .accessibilityAction { if enabled { if needsSetup { setup.toggle() } else { apply(!connected) } } }
         .animation(Motion.fade, value: connected)
         .animation(Motion.fade, value: installing)
+        .animation(Motion.fade, value: dot)
         .task { await services.agents.detect(kind) }
     }
 

@@ -10460,22 +10460,6 @@
         }
       }
     },
-    "声音" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voice"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "声音"
-          }
-        }
-      }
-    },
     "处理…" : {
       "localizations" : {
         "en" : {
@@ -20964,6 +20948,22 @@
         }
       }
     },
+    "要用 ChatGPT 账号登录，API Key 不行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with a ChatGPT account; an API key won’t work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要用 ChatGPT 账号登录，API Key 不行"
+          }
+        }
+      }
+    },
     "观察员" : {
       "localizations" : {
         "en" : {
@@ -24204,6 +24204,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话协议不兼容，请更新手机和 Mac 上的 CuePad"
+          }
+        }
+      }
+    },
+    "通话声音" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call voice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通话声音"
           }
         }
       }

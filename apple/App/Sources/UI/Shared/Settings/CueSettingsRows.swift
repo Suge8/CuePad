@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 设置页顶上的 Cue：这一页唯一的主角。大头像放在页面底上（不垫圆底）、能改的名字、开关；名字下一句只在有话说时出现（没开成的原因、被挡住时等的是什么）。
-/// 下面并排两项：声音，与运行在哪台 Mac（开着、且有别的 Mac 可换时才有）。宽处头像占标题那一栏，名字与下面几组的行对齐。
+/// 下面并排两项：通话声音（通不了话时标签后一颗琥珀点），与运行在哪台 Mac（开着、且有别的 Mac 可换时才有）。宽处头像占标题那一栏，名字与下面几组的行对齐。
 struct CueHero: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
@@ -22,7 +22,9 @@ struct CueHero: View {
         let blocked = settings.gate(services).waitingReason ?? noHost
         let note = model.failure ?? (model.isOn ? nil : blocked)
         let properties = HStack(alignment: .top, spacing: Spacing.part) {
-            property(CueVoiceSetting.title) { CueVoiceSetting(model: model) }
+            property(CueVoiceSetting.title, mark: CueVoiceSetting.block(services).map { VoiceBlockDot(issue: $0) }) {
+                CueVoiceSetting(model: model)
+            }
             if let running = settings.profile.activeHost, model.isOn, Self.canMove(from: running, among: hosts) {
                 property(.verbatim(CueSettings.hostTitle), busy: model.enabling != nil) {
                     CueHostSetting(running: running, hosts: hosts, model: model)
@@ -62,11 +64,13 @@ struct CueHero: View {
         .animation(Motion.fade, value: note)
     }
 
-    private func property(_ title: LocalizedStringResource, busy: Bool = false, @ViewBuilder _ control: () -> some View) -> some View {
+    private func property(_ title: LocalizedStringResource, busy: Bool = false, mark: VoiceBlockDot? = nil,
+                          @ViewBuilder _ control: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             HStack(spacing: Spacing.glyph) {
                 Text(title).font(Typography.meta).foregroundStyle(palette.ink3)
                 if busy { Spinner(.mini) }
+                mark
             }
             control().frame(minHeight: ControlSize.compact.height)
         }
