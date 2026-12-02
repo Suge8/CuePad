@@ -1,12 +1,11 @@
 #if os(macOS)
 import CueBridge
 import CueStore
+import Foundation
 
 extension Workspace {
     func offerSetup() {
-        guard !services.settings.setupOffered, cue.hostID == nil else { return }
-        services.settings.setupOffered = true
-        showsSetup = true
+        showsSetup = cue.hostID == nil && services.settings.connectedAgents.isEmpty
     }
 
     enum SetupCue: Equatable {
@@ -38,7 +37,7 @@ extension Workspace {
         let agents = services.agents
         var failure: String?
         switch agents.jobs[kind] {
-        case .installing: return .installing
+        case .installing(let since): return .installing(since: since)
         case .loggingIn: return .loggingIn
         case .failed(let why): failure = why
         case nil: break
@@ -47,7 +46,9 @@ extension Workspace {
         guard status.isAvailable else { return status.lacking.map(SetupStep.needs) ?? .install(failure) }
         let problem = here.problem(kind)
         if problem == .notLoggedIn { return .logIn(failure) }
-        if services.connectableAgents.contains(kind) { return .connect }
+        if services.connectableAgents.contains(kind) {
+            return problem.flatMap { $0 == .notInstalled ? nil : .unusable($0.description) } ?? .connect
+        }
         switch problem {
         case nil, .notInstalled?: return failure.map(SetupStep.problem) ?? (here.kinds.contains(kind) ? nil : .checking)
         case let reason?: return .problem(reason.description)
@@ -97,15 +98,16 @@ enum SetupStep: Equatable {
     case checking
     case install(String?)
     case needs(InstallPrerequisite)
-    case installing
+    case installing(since: Date)
     case logIn(String?)
     case loggingIn
     case connect
+    case unusable(String)
     case problem(String)
 
     var isActionable: Bool {
         switch self {
-        case .connect, .logIn, .loggingIn, .installing: true
+        case .connect, .unusable, .logIn, .loggingIn, .installing: true
         default: false
         }
     }

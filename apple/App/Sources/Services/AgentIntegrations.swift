@@ -41,7 +41,7 @@ final class AgentIntegrations {
     }
 
     func installAgent(_ kind: AgentKind) async {
-        jobs[kind] = .installing
+        jobs[kind] = .installing(since: .now)
         let result = await integration.runInstaller(kind, statuses[kind]?.presence ?? .notFound)
         await detect(kind)
         jobs[kind] = switch result {
@@ -116,7 +116,7 @@ extension AppServices {
 }
 
 enum AgentJob: Equatable {
-    case installing
+    case installing(since: Date)
     case loggingIn
     case failed(String)
 }
