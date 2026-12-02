@@ -133,9 +133,14 @@ static Shade shade(float3 w, Hit h, constant Uniforms &u) {
 }
 
 /// 每格四个子采样各打一条光线：覆盖率给出边缘的半透明，颜色取平均。
-kernel void figureTiles(constant Uniforms &u [[buffer(0)]], device Tile *tiles [[buffer(1)]], uint2 id [[thread_position_in_grid]]) {
+/// 画进两张 n×n 的贴图（一格一个像素），不用计算通道：进程里有计算通道在跑时，驱动另占约 80 MB 的固定显存（M 系列、macOS 27.3 实测，与算多少无关）。
+struct TileOut { float4 col [[color(0)]]; float4 ext [[color(1)]]; };
+
+vertex float4 tileFieldVertex(uint vid [[vertex_id]]) { return float4(float2((vid << 1) & 2, vid & 2) * 2 - 1, 0, 1); }
+
+fragment TileOut figureTiles(float4 at [[position]], constant Uniforms &u [[buffer(0)]]) {
     int n = int(u.e.x);
-    if (int(id.x) >= n || int(id.y) >= n) return;
+    uint2 id = uint2(at.xy);
     float span = u.e.y, c = float(id.x), r = float(id.y);
     float lift = u.a.x, off = u.a.y;
     float uc = ((c + 0.5) / n - 0.5) * span, by = -((r + 0.5) / n - 0.5) * span - 0.06 - lift + off;
@@ -161,7 +166,7 @@ kernel void figureTiles(constant Uniforms &u [[buffer(0)]], device Tile *tiles [
         }
         if (hits > 0) t = Tile{float4(acc / hits, hits / 4), float4(glow / hits, hand * 2 > hits ? 1 : 0, ring * 2 > hits ? 1 : 0, 0)};
     }
-    tiles[id.y * uint(n) + id.x] = t;
+    return TileOut{t.col, t.ext};
 }
 
 struct Dot { float4 position [[position]]; float2 local; float4 col; float soft; };
@@ -175,21 +180,21 @@ static float4 corner(uint vid, float2 center, float size, constant Uniforms &u, 
 
 static Dot hidden() { return Dot{float4(-9, -9, 0, 1), float2(0), float4(0), 0}; }
 
-static float covAt(device const Tile *tiles, int n, int r, int c) { return (r < 0 || c < 0 || r >= n || c >= n) ? 0.0 : tiles[r * n + c].col.a; }
-static float handAt(device const Tile *tiles, int n, int r, int c) { return (r < 0 || c < 0 || r >= n || c >= n) ? 0.0 : tiles[r * n + c].ext.y; }
+static float covAt(texture2d<float> col, int n, int r, int c) { return (r < 0 || c < 0 || r >= n || c >= n) ? 0.0 : col.read(uint2(c, r)).a; }
+static float handAt(texture2d<float> ext, int n, int r, int c) { return (r < 0 || c < 0 || r >= n || c >= n) ? 0.0 : ext.read(uint2(c, r)).y; }
 
 /// 格子：浅色描边、手的描边、零星一闪，以及拼起 / 碎开时每格各自的飞行。第 0 遍画底光（深色）或投影（浅色），第 1 遍画格子。
-vertex Dot tileVertex(uint vid [[vertex_id]], uint iid [[instance_id]], constant Uniforms &u [[buffer(0)]], device const Tile *tiles [[buffer(1)]]) {
+vertex Dot tileVertex(uint vid [[vertex_id]], uint iid [[instance_id]], constant Uniforms &u [[buffer(0)]], texture2d<float> tileCol [[texture(0)]], texture2d<float> tileExt [[texture(1)]]) {
     int n = int(u.e.x), c = int(iid) % n, r = int(iid) / n;
-    Tile t = tiles[iid];
+    Tile t = Tile{tileCol.read(uint2(c, r)), tileExt.read(uint2(c, r))};
     float cov = t.col.a;
     if (cov <= 0) return hidden();
     bool light = u.d.w > 0.5, pass0 = u.f.w < 0.5;
-    bool edge = covAt(tiles, n, r - 1, c) < 0.3 || covAt(tiles, n, r + 1, c) < 0.3 || covAt(tiles, n, r, c - 1) < 0.3 || covAt(tiles, n, r, c + 1) < 0.3;
+    bool edge = covAt(tileCol, n, r - 1, c) < 0.3 || covAt(tileCol, n, r + 1, c) < 0.3 || covAt(tileCol, n, r, c - 1) < 0.3 || covAt(tileCol, n, r, c + 1) < 0.3;
     float3 col = t.col.rgb;
     if (light && edge && t.ext.z < 0.5) col = mix(col, u.line.rgb, 0.9);
     if (t.ext.y > 0.5) {
-        bool touches = edge || handAt(tiles, n, r - 1, c) < 0.5 || handAt(tiles, n, r + 1, c) < 0.5 || handAt(tiles, n, r, c - 1) < 0.5 || handAt(tiles, n, r, c + 1) < 0.5;
+        bool touches = edge || handAt(tileExt, n, r - 1, c) < 0.5 || handAt(tileExt, n, r + 1, c) < 0.5 || handAt(tileExt, n, r, c - 1) < 0.5 || handAt(tileExt, n, r, c + 1) < 0.5;
         if (touches) col = mix(col, light ? u.line.rgb : u.sh.rgb, light ? 0.8 : 0.6);
     }
     float h1 = hash3(c, r, 11), h2 = hash3(c, r, 12), age = u.e.w, tile = u.f.z;

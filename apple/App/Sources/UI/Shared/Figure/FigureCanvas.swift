@@ -12,9 +12,10 @@ final class FigureGPU {
 
     static func whenReady() async { await warming?.value }
 
+    static let tileFormat = MTLPixelFormat.rgba32Float
     let device: MTLDevice
     let queue: MTLCommandQueue
-    let tiles: MTLComputePipelineState
+    let field: MTLRenderPipelineState
     private let tileGlow, tileBlend, spriteGlow, spriteBlend: MTLRenderPipelineState
 
     private init() async {
@@ -22,7 +23,12 @@ final class FigureGPU {
         self.device = device
         queue = device.makeCommandQueue()!
         let library = try! await device.makeLibrary(source: FigureShaders.source, options: nil)
-        tiles = try! await device.makeComputePipelineState(function: library.makeFunction(name: "figureTiles")!)
+        let fieldPass = MTLRenderPipelineDescriptor()
+        fieldPass.vertexFunction = library.makeFunction(name: "tileFieldVertex")
+        fieldPass.fragmentFunction = library.makeFunction(name: "figureTiles")
+        fieldPass.colorAttachments[0].pixelFormat = Self.tileFormat
+        fieldPass.colorAttachments[1].pixelFormat = Self.tileFormat
+        field = try! await device.makeRenderPipelineState(descriptor: fieldPass)
         func make(_ vertex: String, additive: Bool) async -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = library.makeFunction(name: vertex)
@@ -62,11 +68,14 @@ final class FigureRenderer: NSObject, MTKViewDelegate {
     private struct Store {
         static let depth = 3
         static let sprites = 512
-        let tiles: MTLBuffer
+        let tiles: [MTLTexture]
         let sprites: [MTLBuffer]
 
         init(_ device: MTLDevice) {
-            tiles = device.makeBuffer(length: FigureLayout.tiles * FigureLayout.tiles * MemoryLayout<SIMD4<Float>>.stride * 2, options: .storageModePrivate)!
+            let grid = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: FigureGPU.tileFormat, width: FigureLayout.tiles, height: FigureLayout.tiles, mipmapped: false)
+            grid.usage = [.renderTarget, .shaderRead]
+            grid.storageMode = .private
+            tiles = (0..<2).map { _ in device.makeTexture(descriptor: grid)! }
             sprites = (0..<Self.depth).map { _ in device.makeBuffer(length: Self.sprites * MemoryLayout<FigureSprite>.stride, options: .storageModeShared)! }
         }
     }
@@ -92,12 +101,16 @@ final class FigureRenderer: NSObject, MTKViewDelegate {
 
         var uniforms = frameUniforms
         let size = MemoryLayout<FigureUniforms>.stride, n = FigureLayout.tiles
-        let compute = commands.makeComputeCommandEncoder()!
-        compute.setComputePipelineState(gpu.tiles)
-        compute.setBytes(&uniforms, length: size, index: 0)
-        compute.setBuffer(store.tiles, offset: 0, index: 1)
-        compute.dispatchThreads(MTLSize(width: n, height: n, depth: 1), threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
-        compute.endEncoding()
+        let grid = MTLRenderPassDescriptor()
+        for (index, texture) in store.tiles.enumerated() {
+            grid.colorAttachments[index].texture = texture
+            grid.colorAttachments[index].loadAction = .dontCare
+        }
+        let field = commands.makeRenderCommandEncoder(descriptor: grid)!
+        field.setRenderPipelineState(gpu.field)
+        field.setFragmentBytes(&uniforms, length: size, index: 0)
+        field.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        field.endEncoding()
 
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
@@ -115,7 +128,7 @@ final class FigureRenderer: NSObject, MTKViewDelegate {
             }
             dots(0..<under)
             render.setRenderPipelineState(gpu.pipeline(tiles: true, additive: additive))
-            render.setVertexBuffer(store.tiles, offset: 0, index: 1)
+            render.setVertexTextures(store.tiles, range: 0..<2)
             render.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: n * n)
             dots(under..<sprites.count)
         }
