@@ -113,3 +113,5 @@ FORBID_U=1 forbid "通知先订再消费：任务外先 let 流，任务里 for 
   'for (?:try )?await\b[^{]*?\bin [^{]*?\.notifications\(named:(?!.*// 晚订：)'
 FORBID_IN="App/Sources/UI/Wide" forbid "宽屏里点一颗钮看明细用 bubble（挨着钮长出），不用 popup（居中浮窗，手机窄屏的）：明细离开了点的地方，看不出它属于谁" \
   '\.popup\(isPresented'
+forbid "可选中的文字用 selectable()、alwaysSelectable()（Selectable.swift）：SwiftUI 按环境里的 tint 画选区，直接写 textSelection 的选区是根上的墨色，和输入框的强调色不一样" \
+  '\.textSelection\(' '**/Components/Selectable.swift'

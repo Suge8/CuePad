@@ -95,7 +95,7 @@ struct Callout<Accessory: View>: View {
                 StateGlyph(status: status)
                 Text(Widow.joined(text)).foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                    .alwaysSelectable()
             }
             .font(status == .asking ? Typography.title : Typography.body)
             accessory

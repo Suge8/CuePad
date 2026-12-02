@@ -54,7 +54,7 @@ struct CueVoiceDetails: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
+                .alwaysSelectable()
             }
             .frame(maxHeight: 320)
         }

@@ -58,7 +58,7 @@ struct SpeechBubble<Menu: View>: View {
             Text(verbatim: undelivered.reason)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+                .alwaysSelectable()
             HStack(spacing: 0) {
                 Text("未送达，")
                 Button(MessageMenu.Item.resend.title, action: undelivered.resend)
