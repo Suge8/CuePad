@@ -89,16 +89,18 @@ struct RoundProcess: View {
         NoteLine(open: open) {
             Image(.tool).imageScale(.small)
         } label: {
+            // 数字滚动后面跟 drawingGroup：不跟时系统在 CPU 上按每帧不同的缩放画这几个字，每画一次往 CoreGraphics 的字形位图缓存里添一份、不回收
+            // （macOS 27.3 实测：三个会话流式输出时每秒约 0.4 MB）。
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 if let took { Text(took).fixedSize() }
                 ForEach(process.counts, id: \.kind) { count in
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.hair) {
                         Image(Self.icon(count.kind)).font(Typography.caption2)
-                        Text(verbatim: "\(count.count)").contentTransition(.numericText(value: Double(count.count)))
+                        Text(verbatim: "\(count.count)").contentTransition(.numericText(value: Double(count.count))).drawingGroup()
                     }
                     .fixedSize().foregroundStyle(palette.ink3).transition(.opacity)
                 }
-                if let steps = process.steps { Text(steps).fixedSize().foregroundStyle(palette.ink3).contentTransition(.numericText()) }
+                if let steps = process.steps { Text(steps).fixedSize().foregroundStyle(palette.ink3).contentTransition(.numericText()).drawingGroup() }
             }
             .animation(Motion.nudge, value: process.counts.map(\.count))
             .animation(Motion.nudge, value: process.steps)

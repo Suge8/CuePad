@@ -35,12 +35,12 @@ struct NewTaskField: View {
         }
         .frame(minHeight: TaskMetrics.rowHeight)
         #if os(macOS)
-        .resignsFocusOnOutsideClick()
+        .resignsFocusOnOutsideClick(focused)
         #endif
     }
 
     private var field: some View {
-        TextField(prompt, text: $text, palette: palette).textFieldStyle(.plain)
+        Field(.verbatim(prompt), text: $text).textFieldStyle(.plain)
             .font(Typography.body)
             .submitLabel(.done)
             .accessibilityLabel(prompt)

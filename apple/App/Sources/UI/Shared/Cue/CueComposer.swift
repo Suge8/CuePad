@@ -31,7 +31,7 @@ struct CueComposer: View {
         let cue = workspace.cue
         Composer(
             draft: Bindable(cue).draft, prompt: prompt,
-            label: "对 \(cue.name) 说",
+            label: name,
             focus: $focused, accepts: .files,
             form: form, showsSendEmpty: sending || calls || inCall || receipt != nil, yielded: inCall, lead: lead, tooled: tooled, submit: send, keys: keys,
             header: { EmptyView() },
@@ -117,9 +117,10 @@ struct CueComposer: View {
 
     private var destination: UUID { workspace.catalog?.project(project) == nil ? Project.defaultID : project }
 
-    private var prompt: LocalizedStringResource {
-        if let receipt { return .verbatim(receipt) }
-        return switch aim {
+    private var prompt: LocalizedStringResource { receipt.map { .verbatim($0) } ?? name }
+
+    private var name: LocalizedStringResource {
+        switch aim {
         case .cue: workspace.cue.canHear ? "对 \(workspace.cue.name) 说" : "记下灵感"
         case .idea: "记下灵感"
         case .task: "添加任务"

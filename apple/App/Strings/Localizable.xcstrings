@@ -5700,22 +5700,6 @@
         }
       }
     },
-    "以后再说" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Now"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以后再说"
-          }
-        }
-      }
-    },
     "以后推代码前先问我" : {
       "localizations" : {
         "en" : {
@@ -6384,22 +6368,6 @@
         }
       }
     },
-    "你说一件事，%@ 交给这台 Mac 上的 Agent 去做" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tell %@ what you need, and it hands the work to agents on this Mac"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你说一件事，%@ 交给这台 Mac 上的 Agent 去做"
-          }
-        }
-      }
-    },
     "你说的" : {
       "localizations" : {
         "en" : {
@@ -6832,50 +6800,18 @@
         }
       }
     },
-    "先登录好其中一家" : {
+    "先装网易 UU 远程" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Log in to one of these first"
+            "value" : "Install NetEase UU Remote first"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先登录好其中一家"
-          }
-        }
-      }
-    },
-    "先装好其中一家" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install one of these first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先装好其中一家"
-          }
-        }
-      }
-    },
-    "先装网易 UU 远程，并在 Mac 上也装好、登录同一个账号" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install NetEase UU Remote here and on your Mac, signed in to the same account."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先装网易 UU 远程，并在 Mac 上也装好、登录同一个账号"
+            "value" : "先装网易 UU 远程"
           }
         }
       }
@@ -7448,34 +7384,18 @@
         }
       }
     },
-    "写批注，↩ 挂到下一句" : {
+    "写批注" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a comment; ↩ attaches it to your next message"
+            "value" : "Add a comment"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "写批注，↩ 挂到下一句"
-          }
-        }
-      }
-    },
-    "写批注，随下一句发出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment — sent with your next message"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写批注，随下一句发出"
+            "value" : "写批注"
           }
         }
       }
@@ -8484,6 +8404,38 @@
         }
       }
     },
+    "反馈问题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Feedback"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈问题"
+          }
+        }
+      }
+    },
+    "反馈问题…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Feedback…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈问题…"
+          }
+        }
+      }
+    },
     "发不进去：%@" : {
       "localizations" : {
         "en" : {
@@ -8956,22 +8908,6 @@
         }
       }
     },
-    "可在设置里改" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can change this in Settings"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可在设置里改"
-          }
-        }
-      }
-    },
     "右栏" : {
       "localizations" : {
         "en" : {
@@ -9000,22 +8936,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "叶子"
-          }
-        }
-      }
-    },
-    "各家读同一份技能与规则，改一处就都改了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every agent reads the same skills and rules. Change them once, and they all follow."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各家读同一份技能与规则，改一处就都改了"
           }
         }
       }
@@ -10504,22 +10424,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "填进来"
-          }
-        }
-      }
-    },
-    "声音" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voice"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "声音"
           }
         }
       }
@@ -12388,6 +12292,22 @@
         }
       }
     },
+    "帮助" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮助"
+          }
+        }
+      }
+    },
     "并排打开" : {
       "localizations" : {
         "en" : {
@@ -14080,22 +14000,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接到正文后面"
-          }
-        }
-      }
-    },
-    "推荐" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recommended"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推荐"
           }
         }
       }
@@ -16050,6 +15954,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CuePad %@ is available. Install it from the update button at the bottom of the sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版 CuePad %@，点侧栏底下的更新钮装"
+          }
+        }
+      }
+    },
+    "有新版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Available"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版"
+          }
+        }
+      }
+    },
+    "有新版 CuePad %@，点侧栏底下的更新钮装" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad %@ is available. Install it with the update button at the bottom of the sidebar"
           }
         },
         "zh-Hans" : {
@@ -21028,6 +20964,22 @@
         }
       }
     },
+    "要用 ChatGPT 账号登录，API Key 不行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with a ChatGPT account; an API key won’t work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要用 ChatGPT 账号登录，API Key 不行"
+          }
+        }
+      }
+    },
     "观察员" : {
       "localizations" : {
         "en" : {
@@ -24296,6 +24248,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话协议不兼容，请更新手机和 Mac 上的 CuePad"
+          }
+        }
+      }
+    },
+    "通话声音" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call voice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通话声音"
           }
         }
       }

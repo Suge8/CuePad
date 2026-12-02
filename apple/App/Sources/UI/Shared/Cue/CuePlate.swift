@@ -10,7 +10,6 @@ struct PlateStyle {
     let name: Font
     let line: Font
     let largestType: DynamicTypeSize
-    var centered = false
 
     #if os(iOS)
     static let fill = PlateStyle(
@@ -22,7 +21,7 @@ struct PlateStyle {
     #else
     static let column = PlateStyle(
         width: nil, height: 52, face: 44, inset: 4, nameGap: 10, lineGap: 1,
-        name: Typography.cueCardName, line: Typography.secondary, largestType: .large, centered: true)
+        name: Typography.cueCardName, line: Typography.secondary, largestType: .large)
     #endif
 }
 
@@ -102,11 +101,10 @@ private struct PlateLayout: Layout {
             x: Self.lerp(style.inset + small, w / 2, p),
             y: Self.lerp(style.height / 2, Self.cardTop + large, p))
         let down = Self.ease(p / Self.turn), across = Self.ease((p - Self.turn) / (1 - Self.turn))
-        let beside = center.x + radius + style.nameGap
         let top = Self.lerp(center.y - words / 2, center.y + radius + Self.cardGap, down)
         let clear = style.inset + style.face + style.nameGap
         func rest(_ width: CGFloat) -> CGFloat {
-            style.centered ? max(clear, min((start - width) / 2, start - reserve - Self.trailing - width)) : beside
+            max(clear, min((start - width) / 2, start - reserve - Self.trailing - width))
         }
         let nameAt = CGPoint(x: Self.lerp(rest(name.width), center.x - name.width / 2, across), y: top)
         let lineAt = CGPoint(x: Self.lerp(rest(line.width), center.x - line.width / 2, across), y: top + name.height + style.lineGap)

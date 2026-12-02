@@ -7,7 +7,6 @@ import os
 
 extension AppServices {
     func start() {
-        guard !tasks.isRunning else { return }
         Self.raiseFileLimit()
         register(hotkey)
         startDiagnostics()
@@ -209,10 +208,27 @@ extension AppServices {
 
     static let backfillBatch = 200
 
+    static let progressPace = Duration.seconds(1)
+
+    private enum HistoryStep {
+        case event(HistoryEvent)
+        case due
+    }
+
     func consumeHistory(_ events: AsyncStream<HistoryEvent>, agent: AgentKind) async {
         await historyStore.beginBackfill()
         var pending: [HistoryUpdate] = []
         var backfilling = true
+        var due: Task<Void, Never>?
+        let (steps, step) = AsyncStream<HistoryStep>.makeStream()
+        let forwarding = Task {
+            for await event in events { step.yield(.event(event)) }
+            step.finish()
+        }
+        defer {
+            forwarding.cancel()
+            due?.cancel()
+        }
         func flush() async {
             guard !pending.isEmpty else { return }
             for failure in await historyStore.persist(pending) {
@@ -220,13 +236,27 @@ extension AppServices {
             }
             pending.removeAll()
         }
-        for await event in events {
-            switch event {
-            case .updated(let update):
+        for await next in steps {
+            switch next {
+            case .due:
+                due = nil
+                await flush()
+            case .event(.updated(let update)):
                 bridge.read(update)
                 pending.append(update)
-                if !backfilling || pending.count >= Self.backfillBatch { await flush() }
-            case .backfillFinished(let files):
+                if backfilling {
+                    if pending.count >= Self.backfillBatch { await flush() }
+                } else if !update.messages.isEmpty || update.renamed {
+                    due?.cancel()
+                    due = nil
+                    await flush()
+                } else if due == nil {
+                    due = Task { [timing] in
+                        guard (try? await timing.sleep(Self.progressPace)) != nil else { return }
+                        step.yield(.due)
+                    }
+                }
+            case .event(.backfillFinished(let files)):
                 await flush()
                 backfilling = false
                 do {

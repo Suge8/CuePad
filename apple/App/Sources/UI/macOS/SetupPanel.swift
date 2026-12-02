@@ -28,9 +28,7 @@ struct SetupPanel: View {
     private var waiting: String? { if case .waiting(let why) = setupCue { why } else { nil } }
     private var enablingCue: Bool { setupCue == .enable && !skipsCue }
     private var hasChoices: Bool { checked && (rows.contains { $0.step == .connect } || cueRowShown) }
-    private var logsInFirst: Bool {
-        rows.contains { if case .logIn = $0.step { true } else { $0.step == .loggingIn } }
-    }
+    private var lead: AgentKind? { setupCue == .needsAgent && !hasChoices ? rows.first?.kind : nil }
     private var done: Bool { checked && rows.isEmpty && !cueRowShown }
     private var tidying: AgentLibrary? {
         guard done, let library = workspace.library, library.hostID == services.hostID, !library.automaticOrders.isEmpty else { return nil }
@@ -39,16 +37,16 @@ struct SetupPanel: View {
     @State private var tidyingNow = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header.padding(.horizontal, Spacing.panel).padding(.top, Spacing.panel)
+        VStack(alignment: .leading, spacing: Spacing.part) {
+            header
             // 不用 Form：浮层里的 Form 给开关报错位置、没有按下动作，读屏与辅助控制点不中（macOS 27 实测），行与设置页同一个（SettingRow）
             VStack(alignment: .leading, spacing: Spacing.group) { content }
                 .font(Typography.body)
                 .controlSize(.mini)
-                .padding(.horizontal, Spacing.panel).padding(.vertical, Spacing.block)
-            footer.padding(.horizontal, Spacing.panel).padding(.bottom, Spacing.panel)
+            footer
         }
-        .frame(width: 520)
+        .padding(Spacing.part)
+        .frame(width: 440)
         .animation(Motion.fade, value: checked)
         .onAppear { withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { shown = true } }
         .observing(services.store, into: $here, onError: workspace.fail) { [host = services.hostID] in try $0.macAgents(on: host) }
@@ -61,32 +59,21 @@ struct SetupPanel: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: Spacing.block) {
-            Image(decorative: Mascot.hello.rawValue).resizable().scaledToFit().frame(width: 64, height: 64)
+        VStack(spacing: Spacing.item) {
+            Image(decorative: Mascot.hello.rawValue).resizable().scaledToFit().frame(width: 120, height: 120)
                 .scaleEffect(shown || reduceMotion ? 1 : 0.9)
                 .opacity(shown ? 1 : 0)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(tidying != nil ? "把技能与规则收到一处" : setupCue == .none ? "接入 Agent" : "启用 \(cueName)")
-                    .font(Typography.heading).foregroundStyle(palette.ink)
-                if tidying != nil {
-                    Text("各家读同一份技能与规则，改一处就都改了").font(Typography.secondary).foregroundStyle(palette.ink2)
-                } else if setupCue != .none {
-                    Text("你说一件事，\(cueName) 交给这台 Mac 上的 Agent 去做").font(Typography.secondary).foregroundStyle(palette.ink2)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            Text(tidying != nil ? "把技能与规则收到一处" : setupCue == .none ? "接入 Agent" : "启用 \(cueName)")
+                .font(Typography.heading).foregroundStyle(palette.ink)
         }
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var content: some View {
         if !checked {
             note { Spinner(.small); Text("正在检测 Agent…") }
         } else {
-            if setupCue == .needsAgent {
-                Text(logsInFirst ? "先登录好其中一家" : "先装好其中一家").font(Typography.secondary).foregroundStyle(palette.ink2)
-                    .padding(.horizontal, Spacing.tight)
-            }
             if !rows.isEmpty { group { ForEach(rows) { row($0) } } }
             if cueRowShown { group { cueRow } }
             if let tidying {
@@ -99,8 +86,7 @@ struct SetupPanel: View {
 
     private func note(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: Spacing.item) { content() }.foregroundStyle(palette.ink2)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.item)
-            .background(palette.paper, in: .rect(cornerRadius: Radius.block))
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.tight)
     }
 
     private func row(_ row: SetupRow) -> some View {
@@ -113,16 +99,24 @@ struct SetupPanel: View {
                     get: { !skipped.contains(kind) },
                     set: { if $0 { skipped.remove(kind) } else { skipped.insert(kind) } }))
             case .install(let failure):
-                action(failure == nil ? "安装" : "重试", kind) { await workspace.installAgent(kind) }
+                action(failure == nil ? "安装" : "重试", kind) { await workspace.installAgent(kind) }.help("运行官方安装脚本")
             case .needs(let prerequisite):
                 Link("去官网", destination: prerequisite.site)
                     .buttonStyle(ControlButtonStyle(kind: .secondary))
                     .accessibilityLabel("\(prerequisite.name) 官网")
             case .logIn:
-                action(kind.facts.loginArguments == nil ? "打开终端" : "登录", kind) { await workspace.logIn(kind) }
+                if kind.facts.loginArguments == nil {
+                    action("打开终端", kind) { await workspace.logIn(kind) }
+                } else {
+                    action("登录", kind) { await workspace.logIn(kind) }.help("在浏览器里登录")
+                }
             case .loggingIn:
                 action("重新登录", kind) { await workspace.logIn(kind) }
-            case .checking, .installing, .problem:
+            case .unusable:
+                action("重试", kind) { await workspace.recheckAgents() }
+            case .installing(let since):
+                InstallClock(since: since)
+            case .checking, .problem:
                 EmptyView()
             }
         }
@@ -132,28 +126,24 @@ struct SetupPanel: View {
         let kind = row.kind
         switch row.step {
         case .connect:
-            let (tone, line) = unusable(kind).map { (StatusTone.notice, Dotted($0)) }
-                ?? AgentLine.of(kind, agents.status(kind), connected: services.isConnected(kind), touches: agents.integration.touches(kind))
+            let (tone, line) = AgentLine.of(kind, agents.status(kind), connected: services.isConnected(kind), touches: agents.integration.touches(kind))
             return (tone, line, working && chosen.contains(kind))
         case .checking: return (.calm, Dotted(String(localized: "检查中…")), true)
         case .install(let failure?): return (.failure, Dotted(AgentLine.notInstalled(failure)), false)
         case .logIn(let failure?): return (.failure, Dotted(failure), false)
-        case .install: return (.calm, Dotted(kind == .claudeCode ? String(localized: "推荐") : nil, String(localized: "运行官方安装脚本")), false)
+        case .install: return (.calm, nil, false)
         case .needs(let prerequisite): return (.notice, Dotted(AgentLine.needs(prerequisite)), false)
         case .installing: return (.calm, Dotted(AgentLine.installing), true)
         case .logIn:
-            let how = kind.facts.loginArguments == nil ? String(localized: "在 \(kind.name) 里输入 /login") : String(localized: "在浏览器里登录")
-            return (.calm, Dotted(how), false)
+            return (.calm, kind.facts.loginArguments == nil ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil, false)
         case .loggingIn: return (.calm, Dotted(String(localized: "在浏览器里登录完回到这里")), true)
-        case .problem(let why): return (.notice, Dotted(why), false)
+        case .unusable(let why), .problem(let why): return (.notice, Dotted(why), false)
         }
     }
 
-    private func unusable(_ kind: AgentKind) -> String? { mac.problem(kind)?.description }
-
     private func action(_ title: LocalizedStringResource, _ kind: AgentKind, _ run: @escaping () async -> Void) -> some View {
         Button(title) { Task { await run() } }
-            .buttonStyle(ControlButtonStyle(kind: .secondary))
+            .buttonStyle(ControlButtonStyle(kind: kind == lead ? .primary : .secondary))
             .accessibilityLabel("\(String(localized: title)) \(kind.name)")
     }
 
@@ -175,14 +165,14 @@ struct SetupPanel: View {
     }
 
     private func check(_ name: String, isOn: Binding<Bool>) -> some View {
-        Toggle(name, isOn: isOn).labelsHidden().toggleStyle(.checkbox).disabled(working)
+        Toggle(name, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(working)
     }
 
-    private var footer: some View {
-        HStack(alignment: .center, spacing: Spacing.group) {
-            Text(tidying != nil ? "做完能撤销；原来的那些进废纸篓" : "可在设置里改").font(Typography.meta).foregroundStyle(palette.ink3)
-            Spacer(minLength: Spacing.item)
-            if let tidying {
+    @ViewBuilder private var footer: some View {
+        if let tidying {
+            HStack(alignment: .center, spacing: Spacing.group) {
+                Text("做完能撤销；原来的那些进废纸篓").font(Typography.meta).foregroundStyle(palette.ink3)
+                Spacer(minLength: Spacing.item)
                 Button("跳过") { close() }
                     .buttonStyle(ControlButtonStyle(kind: .secondary))
                     .keyboardShortcut(.cancelAction)
@@ -198,21 +188,18 @@ struct SetupPanel: View {
                 .buttonStyle(ControlButtonStyle(kind: .primary))
                 .keyboardShortcut(.defaultAction)
                 .disabled(tidyingNow)
-            } else if done {
-                Button("完成") { close() }
-                    .buttonStyle(ControlButtonStyle(kind: .primary))
-                    .keyboardShortcut(.defaultAction)
-            } else {
-                Button("以后再说") { close() }
-                    .buttonStyle(ControlButtonStyle(kind: .secondary))
-                    .keyboardShortcut(.cancelAction)
-                if hasChoices {
-                    Button(primaryTitle) { setUp() }
-                        .buttonStyle(ControlButtonStyle(kind: .primary))
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(working || chosen.isEmpty && !enablingCue)
-                }
             }
+        } else if done {
+            Button("完成") { close() }
+                .buttonStyle(ControlButtonStyle(kind: .primary))
+                .keyboardShortcut(.defaultAction)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else if hasChoices {
+            Button(primaryTitle) { setUp() }
+                .buttonStyle(ControlButtonStyle(kind: .primary))
+                .keyboardShortcut(.defaultAction)
+                .disabled(working || chosen.isEmpty && !enablingCue)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -236,11 +223,10 @@ struct SetupPanel: View {
         VStack(spacing: 0) {
             Group(subviews: rows()) { subviews in
                 ForEach(subviews) { row in
-                    row.padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.item)
+                    row.padding(.horizontal, Spacing.tight).padding(.vertical, Spacing.item)
                 }
             }
         }
-        .rowPaper(cornerRadius: Radius.block)
     }
 }
 

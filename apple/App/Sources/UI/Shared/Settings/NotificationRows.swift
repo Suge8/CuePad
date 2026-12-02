@@ -76,7 +76,7 @@ private struct PushStatusRow: View {
                 action(status.action)
             } help: {
                 SettingBubble(title: "详情") {
-                    Text(diagnostics).font(Typography.caption.monospaced()).textSelection(.enabled)
+                    Text(diagnostics).font(Typography.caption.monospaced()).alwaysSelectable()
                 }
             }
         } else {

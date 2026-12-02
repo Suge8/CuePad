@@ -27,13 +27,13 @@ struct CrashReportView: View {
                 ForEach(facts, id: \.0.key) { title, value in
                     GridRow {
                         Text(title).foregroundStyle(palette.ink3)
-                        Text(value.visible).foregroundStyle(palette.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        Text(value.visible).foregroundStyle(palette.ink).alwaysSelectable().fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             if !lines.isEmpty {
                 Text(lines.joined(separator: "\n")).font(Typography.meta.monospaced()).foregroundStyle(palette.ink2)
-                    .textSelection(.enabled)
+                    .alwaysSelectable()
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(Spacing.item).frame(maxWidth: .infinity, alignment: .leading)
                     .background(palette.fill, in: .rect(cornerRadius: Radius.chip))
@@ -64,7 +64,7 @@ struct CrashReportView: View {
         List {
             Section {
                 ForEach(facts, id: \.0.key) { title, value in
-                    LabeledContent { Text(value).foregroundStyle(palette.ink3).multilineTextAlignment(.trailing).textSelection(.enabled) } label: { Text(title) }
+                    LabeledContent { Text(value).foregroundStyle(palette.ink3).multilineTextAlignment(.trailing).alwaysSelectable() } label: { Text(title) }
                 }
             }
             if !report.trail.isEmpty {

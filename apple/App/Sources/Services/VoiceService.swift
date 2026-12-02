@@ -165,7 +165,18 @@ import os
         #endif
     }
 
-    func setProjection(_ value: VoiceCallProjection?) { projection = value }
+    /// Mac 本地通话的每一步投影与手机收到的投影都从这里过，通话的结局只在这一处记进 `voiceBlock`。
+    func setProjection(_ value: VoiceCallProjection?) {
+        projection = value
+        let settings = services.settings
+        let block: VoiceBlock? = switch value?.phase {
+        case .failed(.codexNotInstalled): .codexNotInstalled
+        case .failed(.signedOut): .signedOut
+        case .listening: nil
+        default: settings.voiceBlock
+        }
+        if block != settings.voiceBlock { settings.voiceBlock = block }
+    }
 
     func receive(_ event: VoiceRelayEvent) async {
         switch event {

@@ -14,6 +14,13 @@ nonisolated struct LaunchPreference: Codable, Equatable, Sendable {
     var fast = false
 }
 
+/// 上一次通话没通的原因里，要人去 Mac 上处理 Codex 的那两种；通话设置旁的提醒点靠它。
+nonisolated enum VoiceBlock: String, Sendable {
+    case codexNotInstalled, signedOut
+
+    var issue: VoiceIssue { self == .signedOut ? .signedOut : .codexNotInstalled }
+}
+
 @Observable
 final class AppSettings {
     enum Theme: String, CaseIterable, Sendable {
@@ -38,6 +45,7 @@ final class AppSettings {
         static let cueOpen = "cueOpen"
         static let cueLeft = "cueLeft"
         static let sounds = AlertTone.enabledKey
+        static let voiceBlock = "voiceBlock"
     }
 
     @ObservationIgnored let defaults: UserDefaults
@@ -53,6 +61,8 @@ final class AppSettings {
     var connectedAgents: Set<AgentKind> { didSet { defaults.set(connectedAgents.map(\.rawValue).sorted(), forKey: Key.connectedAgents) } }
     #endif
     var sounds: Bool { didSet { defaults.set(sounds, forKey: Key.sounds) } }
+    /// 只由 `VoiceService.setProjection` 写：通话因这两种原因失败时记下，接通时清掉。存本机，不同步。
+    var voiceBlock: VoiceBlock? { didSet { defaults.set(voiceBlock?.rawValue, forKey: Key.voiceBlock) } }
 
 
     private(set) var launchDefault: LaunchPreference { didSet { defaults.set(try? JSONEncoder().encode(launchDefault), forKey: Key.launchDefault) } }
@@ -199,6 +209,7 @@ final class AppSettings {
         connectedAgents = Set((defaults.stringArray(forKey: Key.connectedAgents) ?? []).compactMap(AgentKind.init(rawValue:)))
         #endif
         sounds = defaults.object(forKey: Key.sounds) as? Bool ?? true
+        voiceBlock = string(Key.voiceBlock).flatMap(VoiceBlock.init(rawValue:))
         launchDefault = Self.decoded(LaunchPreference.self, Key.launchDefault, in: defaults) ?? LaunchPreference(agent: .pi)
         projectLaunches = Self.decoded([UUID: LaunchPreference].self, Key.projectLaunches, in: defaults) ?? [:]
         navigationPane = string(Key.navigationPane).flatMap(NavigationPane.init(rawValue:)) ?? .projects
