@@ -59,8 +59,8 @@ extension Workspace {
             cueDrawer = false
             services.settings.cueOpen = true
         }
-        // Cue 从没在哪台启用过：右栏放不下时把它拉出来，不让第一屏只有一面空看板
-        if !fits.cue, previous?.cue != false, cue.hostID == nil, !cue.canHear { cueDrawer = true }
+        // Cue 从没在哪台启用过、主区也还没开东西：右栏放不下时把它拉出来，不让第一屏只有一面空看板
+        if !fits.cue, previous?.cue != false, panes == [WideNavigation.empty], cue.hostID == nil, !cue.canHear { cueDrawer = true }
         if overlay != nil { revealHost() }
     }
 
