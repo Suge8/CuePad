@@ -210,10 +210,10 @@ struct SkillFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            Field(String(localized: "名字"), text: Binding(get: { draft.name }, set: { draft.changed(name: $0) }))
+            Field("名字", text: Binding(get: { draft.name }, set: { draft.changed(name: $0) }))
                 .textFieldStyle(.plain).font(Self.nameFont).foregroundStyle(palette.ink)
             if problem?.field == .name, let problem { ProblemLine(problem: problem) }
-            Field(String(localized: "什么时候用它"), text: Binding(get: { draft.summary }, set: { draft.changed(summary: $0) }), axis: .vertical)
+            Field("什么时候用它", text: Binding(get: { draft.summary }, set: { draft.changed(summary: $0) }), axis: .vertical)
                 .textFieldStyle(.plain).font(Self.summaryFont).foregroundStyle(palette.ink2).lineLimit(1...4)
             if problem?.field == .description, let problem { ProblemLine(problem: problem) }
             if let problem, problem.field == nil { ProblemLine(problem: problem) }

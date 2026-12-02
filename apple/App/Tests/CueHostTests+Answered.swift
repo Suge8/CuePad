@@ -41,6 +41,7 @@ extension CueHostTests {
         let line = try await rig.store.noteCueLine("推送前先问我", source: .you)
         Workspace(services: rig.services).pinCueLine(line.id, true)
         try await rig.say("第二句")
+        try await rig.handed("第二句")
         try await rig.releaseSettle()
         try await rig.message(.cue, containing: "收到：第二句")
         try await eventually("Cue 歇下") { try await rig.store.cueState()?.state == .known(.settled) }

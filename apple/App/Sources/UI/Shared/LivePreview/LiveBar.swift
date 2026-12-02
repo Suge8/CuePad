@@ -71,7 +71,7 @@ private struct LiveAddressField: View {
         let others = workspace.livePages(SessionState.recordID(sessionID: preview.sessionID)).filter { $0 != preview.address }
         Group {
             if editing {
-                Field(String(localized: "输入地址"), text: $text, label: String(localized: "地址"))
+                Field("输入地址", text: $text, label: "地址")
                     .textFieldStyle(.plain)
                     .focused($focused)
                     .onSubmit {
