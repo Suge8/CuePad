@@ -23,7 +23,7 @@ struct SettingRow<Control: View, Fix: View>: View {
                 if let status {
                     ZStack(alignment: .leading) {
                         HStack(spacing: Spacing.item) {
-                            Text(status).foregroundStyle(palette.color(tone, muted: true))
+                            Text(status).foregroundStyle(palette.color(tone, muted: true)).fixedSize(horizontal: false, vertical: true)
                             fix
                         }
                         .id(status)

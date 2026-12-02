@@ -6758,18 +6758,18 @@
         }
       }
     },
-    "先装网易 UU 远程，并在 Mac 上也装好、登录同一个账号" : {
+    "先装网易 UU 远程" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Install NetEase UU Remote here and on your Mac, signed in to the same account."
+            "value" : "Install NetEase UU Remote first"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先装网易 UU 远程，并在 Mac 上也装好、登录同一个账号"
+            "value" : "先装网易 UU 远程"
           }
         }
       }
@@ -8374,6 +8374,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "反缩进"
+          }
+        }
+      }
+    },
+    "反馈问题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Feedback"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈问题"
+          }
+        }
+      }
+    },
+    "反馈问题…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Feedback…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈问题…"
           }
         }
       }
@@ -12246,6 +12278,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "带了 %@"
+          }
+        }
+      }
+    },
+    "帮助" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮助"
           }
         }
       }

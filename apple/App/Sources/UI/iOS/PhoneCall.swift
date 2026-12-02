@@ -16,7 +16,10 @@ struct PhoneCall: ViewModifier {
                     .frame(height: ComposerMetrics.lineSlot(line: ComposerField.lineHeight(typeSize)))
                     .opacity(active ? 1 : 0)
                     .allowsHitTesting(active)
-                    .readerHidden(!active)
+                    // 不通话时不进读屏，换成什么都没有：藏起（readerHidden）的话它照样被列出来，盖在回复框上读作"正在结束…"（模拟器无障碍树实测）
+                    .accessibilityRepresentation {
+                        if active { PhoneCallStatus(active: true, rejection: feedback.rejection) }
+                    }
                     .animation(active ? Motion.fade.delay(Motion.Fade.yield) : Motion.yield, value: active)
             }
             .panel(isPresented: Binding { workspace.voiceDetails != nil } set: { if !$0 { workspace.voiceDetails = nil } },

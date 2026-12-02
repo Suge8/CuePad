@@ -44,7 +44,7 @@ extension Workspace {
 
     @discardableResult private func launch(_ url: URL) async -> Bool {
         guard await !apps.open(url) else { return true }
-        say("先装网易 UU 远程，并在 Mac 上也装好、登录同一个账号", tone: .gone, action: NoticeAction(title: String(localized: "去 App Store")) {
+        say("先装网易 UU 远程", tone: .gone, action: NoticeAction(title: String(localized: "去 App Store")) {
             _ = await $0.apps.open(MacRemote.appStore)
         })
         return false
