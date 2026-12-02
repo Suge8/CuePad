@@ -2,10 +2,10 @@
 :root {
 	color-scheme: light;
 
-	--sidebar: light-dark(#e6e2db, #141210);
-	--desk: light-dark(#efede8, #1b1916);
-	--paper: light-dark(#fcfbf8, #282420);
-	--ink: light-dark(#1c1b19, #eee9e1);
+	--sidebar: light-dark(#ececef, #0d0d0f);
+	--desk: light-dark(#f4f4f6, #141416);
+	--paper: light-dark(#fcfcfd, #1f1f22);
+	--ink: light-dark(#141416, #ededf0);
 	--ink2: color-mix(in srgb, var(--ink) 78%, transparent);
 	--ink3: light-dark(
 		color-mix(in srgb, var(--ink) 64%, transparent),

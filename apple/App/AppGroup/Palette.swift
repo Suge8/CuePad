@@ -14,14 +14,14 @@ struct Palette {
     }
 
 
-    var sidebar: Color { dark ? Color(hex: 0x141210) : Color(hex: 0xE6E2DB) }
+    var sidebar: Color { dark ? Color(hex: 0x0D0D0F) : Color(hex: 0xECECEF) }
     /// 页面底，也是小组件与分享扩展的底。
-    var desk: Color { dark ? Color(hex: 0x1B1916) : Color(hex: 0xEFEDE8) }
-    var paper: Color { dark ? Color(hex: 0x282420) : Color(hex: 0xFCFBF8) }
-    var paperLit: Color { dark ? Color(hex: 0x2E2A25) : Color(hex: 0xFFFFFD) }
+    var desk: Color { dark ? Color(hex: 0x141416) : Color(hex: 0xF4F4F6) }
+    var paper: Color { dark ? Color(hex: 0x1F1F22) : Color(hex: 0xFCFCFD) }
+    var paperLit: Color { dark ? Color(hex: 0x26262A) : Color(hex: 0xFFFFFF) }
     var sheen: Color { Color.white.opacity(dark ? 0.07 : 0.9) }
 
-    var bubble: Color { dark ? Color(hex: 0x3A352F) : Color(hex: 0xE3DED4) }
+    var bubble: Color { dark ? Color(hex: 0x333338) : Color(hex: 0xE5E5EA) }
     var bubbleEdge: Color? { highContrast ? ink.opacity(0.22) : nil }
 
 
@@ -31,7 +31,7 @@ struct Palette {
     var inkWell: Color { desk.opacity(dark ? 0.78 : 0.3) }
 
 
-    var ink: Color { dark ? Color(hex: 0xEEE9E1) : Color(hex: 0x1C1B19) }
+    var ink: Color { dark ? Color(hex: 0xEDEDF0) : Color(hex: 0x141416) }
     var ink2: Color { ink.opacity(highContrast ? 0.9 : 0.78) }
     var ink3: Color { ink.opacity(highContrast ? 0.75 : (dark ? 0.6 : 0.64)) }
     var hair: Color { ink.opacity(highContrast ? 0.3 : (dark ? 0.09 : 0.07)) }
@@ -49,10 +49,10 @@ struct Palette {
     var mediaGround: Color { .white }
     var mediaEdge: Color {
         switch (dark, highContrast) {
-        case (false, false): Color(hex: 0xE3E2DF)
-        case (false, true): Color(hex: 0x8F8D88)
-        case (true, false): Color(hex: 0x3E3A36)
-        case (true, true): Color(hex: 0x77726B)
+        case (false, false): Color(hex: 0xE3E3E6)
+        case (false, true): Color(hex: 0x8C8C91)
+        case (true, false): Color(hex: 0x3A3A3F)
+        case (true, true): Color(hex: 0x737379)
         }
     }
     var mediaDim: Color { dark ? Color.black.opacity(0.14) : .clear }
@@ -78,7 +78,7 @@ struct Palette {
     static let searchMatch = Color(hex: indigoMid).opacity(0.22)
     private static let indigoMid: UInt32 = 0x4A64B8
 
-    var onFill: Color { Color(hex: 0xFFFDF8) }
+    var onFill: Color { Color(hex: 0xFFFFFF) }
     var action: Color { ink }
     var onAction: Color { paper }
 
@@ -139,8 +139,8 @@ struct Palette {
     var waitingPaper: Color { dark ? Color(hex: 0x332C21) : Color(hex: 0xFBF4E4) }
 
 
-    var neutralFill: Color { dark ? Color(hex: 0x6E685F) : Color(hex: 0x3A3733) }
-    var quietFill: Color { dark ? Color(hex: 0x57524B) : Color(hex: 0x6E685F) }
+    var neutralFill: Color { dark ? Color(hex: 0x68686E) : Color(hex: 0x36363A) }
+    var quietFill: Color { dark ? Color(hex: 0x525257) : Color(hex: 0x68686E) }
 
 
     struct ProjectColor {
@@ -158,7 +158,7 @@ struct Palette {
         ProjectColor(stored: "#3AA088", name: String(localized: "青绿"), light: 0x2E8A75, dark: 0x5CBBA3),
         ProjectColor(stored: "#A260C4", name: String(localized: "紫色"), light: 0x9358B3, dark: 0xB585D6),
         ProjectColor(stored: "#D0607D", name: String(localized: "粉色"), light: 0xC2577A, dark: 0xE07E9A),
-        ProjectColor(stored: "#8A8A84", name: String(localized: "灰色"), light: 0x7D7A73, dark: 0xA39F96),
+        ProjectColor(stored: "#8A8A84", name: String(localized: "灰色"), light: 0x7A7A80, dark: 0x9F9FA6),
     ]
 
     static let neutralProject = "#8A8A84"
