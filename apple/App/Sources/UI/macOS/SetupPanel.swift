@@ -116,7 +116,9 @@ struct SetupPanel: View {
                 action("重新登录", kind) { await workspace.logIn(kind) }
             case .unusable:
                 action("重试", kind) { await workspace.recheckAgents() }
-            case .checking, .installing, .problem:
+            case .installing(let since):
+                InstallClock(since: since)
+            case .checking, .problem:
                 EmptyView()
             }
         } fix: {

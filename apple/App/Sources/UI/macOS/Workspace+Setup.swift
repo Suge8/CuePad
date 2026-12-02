@@ -1,6 +1,7 @@
 #if os(macOS)
 import CueBridge
 import CueStore
+import Foundation
 
 extension Workspace {
     func offerSetup() {
@@ -36,7 +37,7 @@ extension Workspace {
         let agents = services.agents
         var failure: String?
         switch agents.jobs[kind] {
-        case .installing: return .installing
+        case .installing(let since): return .installing(since: since)
         case .loggingIn: return .loggingIn
         case .failed(let why): failure = why
         case nil: break
@@ -97,7 +98,7 @@ enum SetupStep: Equatable {
     case checking
     case install(String?)
     case needs(InstallPrerequisite)
-    case installing
+    case installing(since: Date)
     case logIn(String?)
     case loggingIn
     case connect
