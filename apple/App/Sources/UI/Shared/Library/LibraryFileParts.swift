@@ -186,7 +186,7 @@ struct MergePreview: View {
         .frame(maxWidth: theme.maxTextWidth, alignment: .leading)
         .padding(.horizontal, theme.horizontalInset)
         .frame(maxWidth: .infinity)
-        .textSelection(.enabled)
+        .alwaysSelectable()
     }
 
     private static let mark: CGFloat = 4
@@ -210,10 +210,10 @@ struct SkillFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            TextField(String(localized: "名字"), text: Binding(get: { draft.name }, set: { draft.changed(name: $0) }), palette: palette)
+            Field("名字", text: Binding(get: { draft.name }, set: { draft.changed(name: $0) }))
                 .textFieldStyle(.plain).font(Self.nameFont).foregroundStyle(palette.ink)
             if problem?.field == .name, let problem { ProblemLine(problem: problem) }
-            TextField(String(localized: "什么时候用它"), text: Binding(get: { draft.summary }, set: { draft.changed(summary: $0) }), palette: palette, axis: .vertical)
+            Field("什么时候用它", text: Binding(get: { draft.summary }, set: { draft.changed(summary: $0) }), axis: .vertical)
                 .textFieldStyle(.plain).font(Self.summaryFont).foregroundStyle(palette.ink2).lineLimit(1...4)
             if problem?.field == .description, let problem { ProblemLine(problem: problem) }
             if let problem, problem.field == nil { ProblemLine(problem: problem) }

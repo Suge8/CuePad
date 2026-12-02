@@ -7,9 +7,11 @@ extension EnvironmentValues {
 #endif
 
 extension View {
+    func alwaysSelectable() -> some View { textSelection(.enabled).textTint() }
+
     @ViewBuilder func selectable() -> some View {
         #if os(macOS)
-        textSelection(.enabled)
+        alwaysSelectable()
         #else
         modifier(InlineSelection())
         #endif
@@ -21,7 +23,7 @@ private struct InlineSelection: ViewModifier {
     @Environment(\.inlineTextSelection) private var enabled
 
     func body(content: Content) -> some View {
-        if enabled { content.textSelection(.enabled) } else { content }
+        if enabled { content.alwaysSelectable() } else { content }
     }
 }
 #endif

@@ -25,8 +25,14 @@ struct SettingsPage: View {
                 }
                 #endif
                 if DiagnosticRows.shown(services) { SettingsGroup(title: "诊断") { DiagnosticRows() } }
-                Text(verbatim: "CuePad \(AppServices.version)").font(Typography.meta).foregroundStyle(palette.ink3)
-                    .padding(.leading, wide ? SettingsLayout.titleColumn + Spacing.block : 0)
+                HStack(spacing: Spacing.group) {
+                    Text(verbatim: "CuePad \(AppServices.version)").foregroundStyle(palette.ink3)
+                    Link("反馈问题", destination: AppServices.feedback)
+                        .foregroundStyle(palette.ink2)
+                        .buttonStyle(PressStyle(.inline))
+                }
+                .font(Typography.meta)
+                .padding(.leading, wide ? SettingsLayout.titleColumn + Spacing.block : 0)
             }
             .frame(maxWidth: SettingsLayout.rows + (wide ? SettingsLayout.titleColumn + Spacing.block : 0))
             .environment(\.settingsWide, wide)

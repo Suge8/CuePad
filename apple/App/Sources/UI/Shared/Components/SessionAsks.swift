@@ -25,7 +25,7 @@ private struct RenameSheet: View {
     }
 
     private var field: some View {
-        TextField("会话名", text: $name)
+        Field("会话名", text: $name)
             .labelsHidden()
             .focused($focused)
             .submitLabel(.done)

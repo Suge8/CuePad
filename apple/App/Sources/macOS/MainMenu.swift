@@ -6,7 +6,8 @@ enum MainMenu {
     static func install() {
         let main = build()
         NSApp.mainMenu = main
-        NSApp.windowsMenu = main.items.last?.submenu
+        NSApp.windowsMenu = main.items.dropLast().last?.submenu
+        NSApp.helpMenu = main.items.last?.submenu
     }
 
     static func build() -> NSMenu {
@@ -61,6 +62,7 @@ enum MainMenu {
             .item("最小化", #selector(NSWindow.performMiniaturize(_:)), "m"),
         ])
         main.addItem(window)
+        main.addItem(submenu(title: "帮助", items: [.item("反馈问题…", #selector(AppDelegate.sendFeedback(_:)), "")]))
         return main
     }
 

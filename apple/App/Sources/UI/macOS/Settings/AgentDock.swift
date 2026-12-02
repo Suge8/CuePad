@@ -5,6 +5,7 @@ import SwiftUI
 
 /// 各家 Agent 一排圆钮：接入的实心墨底反白图形，没接入的淡底灰图形，名字在下；点一下接入或断开。
 /// 要装、要升级、缺前置的，圆钮右上角一颗琥珀点，点圆钮从它长出气泡，里面是现状与安装、升级或去官网；没装上、出错的是红点。
+/// 安装中圆钮里转圈，点它看气泡里走着的表（`InstallClock`）。
 /// 那句原因只进气泡、悬停提示与读屏，不进排版：名字区固定两行高，一排的高度不随状态变。
 /// 说明合成组标题旁的一个问号（`Help`）。圆钮两端与行区两端顶齐（`DiscRow`），名字居中在各自圆钮下。
 struct AgentDock: View {
@@ -69,9 +70,10 @@ private struct AgentTile: View {
         let (tone, line) = describe(status)
         let dot: Color? = line == nil ? nil : tone == .failure ? palette.failure : needsSetup || tone == .notice ? palette.waiting : nil
         let reason = dot != nil || (tone == .calm && !connected && !needsSetup) ? line : nil
-        let enabled = !installing && (needsSetup || status.map(canToggle) == true)
+        let opensBubble = needsSetup || installing
+        let enabled = opensBubble || status.map(canToggle) == true
         Button {
-            if needsSetup { setup.toggle() } else { apply(!connected) }
+            if opensBubble { setup.toggle() } else { apply(!connected) }
         } label: {
             VStack(spacing: Spacing.tight) {
                 ZStack {
@@ -91,7 +93,7 @@ private struct AgentTile: View {
             }
             .frame(width: Self.width)
             .padding(.vertical, Spacing.tight)
-            .opacity(enabled || installing ? 1 : ControlMetrics.disabledOpacity)
+            .opacity(enabled ? 1 : ControlMetrics.disabledOpacity)
             .contentShape(.rect)
         }
         .buttonStyle(PressStyle(.control))
@@ -102,8 +104,8 @@ private struct AgentTile: View {
         .accessibilityLabel(Text(verbatim: Dotted([kind.name] + (dot == nil ? [] : line?.parts ?? [])).spoken))
         .accessibilityValue(connected ? Text("已接入") : Text("未接入"))
         .accessibilityHint(dot == nil ? line.map { Text($0) } ?? Text(verbatim: "") : Text(verbatim: ""))
-        .accessibilityAddTraits(needsSetup ? .isButton : .isToggle)
-        .accessibilityAction { if enabled { if needsSetup { setup.toggle() } else { apply(!connected) } } }
+        .accessibilityAddTraits(opensBubble ? .isButton : .isToggle)
+        .accessibilityAction { if enabled { if opensBubble { setup.toggle() } else { apply(!connected) } } }
         .animation(Motion.fade, value: connected)
         .animation(Motion.fade, value: installing)
         .animation(Motion.fade, value: dot)
@@ -113,17 +115,16 @@ private struct AgentTile: View {
     @ViewBuilder private func setupBubble(_ status: AgentStatus?, line: Dotted?) -> some View {
         SettingBubble(title: .verbatim(kind.name), width: 320) {
             if let line { Text(line) }
-            if let status {
+            if let installingSince {
+                InstallClock(since: installingSince)
+            } else if let status {
                 if let prerequisite = status.lacking {
                     Link("去官网", destination: prerequisite.site).settingAction().accessibilityLabel("\(prerequisite.name) 官网")
                 } else {
-                    Button(kind.facts.upgrades(status.presence) ? "升级" : "安装") {
-                        setup.open = false
-                        install()
-                    }
+                    Button(kind.facts.upgrades(status.presence) ? "升级" : "安装") { install() }
                     .settingAction()
                     Text("安装、升级在后台运行官方命令：\(kind.facts.installCommand(status.presence))")
-                        .font(Typography.meta).foregroundStyle(palette.ink3).textSelection(.enabled)
+                        .font(Typography.meta).foregroundStyle(palette.ink3).alwaysSelectable()
                 }
             }
         }
@@ -140,7 +141,8 @@ private struct AgentTile: View {
         }
     }
 
-    private var installing: Bool { services.agents.jobs[kind] == .installing }
+    private var installingSince: Date? { if case .installing(let since) = services.agents.jobs[kind] { since } else { nil } }
+    private var installing: Bool { installingSince != nil }
 
     private func describe(_ status: AgentStatus?) -> (StatusTone, Dotted?) {
         if case .failed(let message) = outcome { return (.failure, Dotted(message)) }
@@ -163,6 +165,16 @@ private struct AgentTile: View {
         Task {
             do { try await services.installAgent(kind) } catch { outcome = .failed(error.localizedDescription) }
         }
+    }
+}
+
+/// 官方安装脚本不报进度（装一家要几分钟）：给一只走着的表，看得出没卡住。
+struct InstallClock: View {
+    let since: Date
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Text(since, style: .timer).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
     }
 }
 

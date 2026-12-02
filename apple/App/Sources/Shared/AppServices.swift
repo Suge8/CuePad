@@ -12,6 +12,8 @@ import UIKit
 
 @Observable
 final class AppServices {
+    static let feedback = URL(string: "https://github.com/Suge8/CuePad/issues/new")!
+
     static let version: String = {
         let info = Bundle.main.infoDictionary
         return "\(info?["CFBundleShortVersionString"] as? String ?? "?")（\(info?["CFBundleVersion"] as? String ?? "?")）"

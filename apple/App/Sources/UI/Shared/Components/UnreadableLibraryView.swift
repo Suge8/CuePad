@@ -23,7 +23,7 @@ struct UnreadableLibraryView: View {
                 .buttonStyle(PressStyle(.inline))
                 .accessibilityValue(details ? "已展开" : "已折叠")
                 if details {
-                    Text(failure.reason).font(Typography.caption.monospaced()).textSelection(.enabled)
+                    Text(failure.reason).font(Typography.caption.monospaced()).alwaysSelectable()
                         .multilineTextAlignment(.leading).frame(maxWidth: 420, alignment: .leading)
                 }
                 #if os(iOS)

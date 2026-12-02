@@ -11,7 +11,7 @@ if [ "${1:-}" = --staged ]; then
   # git 命令在检出根目录跑：钩子里设了 GIT_DIR，git 把当前目录当检出根
   staged="$(mktemp -d)"
   trap 'rm -rf "$staged"' EXIT
-  git ls-files -z -- 'apple/App/*.swift' 'apple/CuePadKit/*.swift' 'apple/CuePadKit/*.ts' landing/src/styles/base.css | git checkout-index -z --stdin --prefix="$staged/"
+  git ls-files -z -- 'apple/App/*.swift' 'apple/CuePadKit/*.swift' 'apple/CuePadKit/*.ts' landing/src/styles/base.css apple/App/Sources/Assets.xcassets/AccentColor.colorset/Contents.json | git checkout-index -z --stdin --prefix="$staged/"
   cd "$staged"
 fi
 cd apple
@@ -74,7 +74,7 @@ python3 "$scripts/lint_tokens.py" || status=1
 python3 "$scripts/lint_env.py" || status=1
 
 # 落地页与 App 同一套颜色（规则在 lint_palette.py 头注释）
-python3 "$scripts/lint_palette.py" App/AppGroup/Palette.swift ../landing/src/styles/base.css || status=1
+python3 "$scripts/lint_palette.py" App/AppGroup/Palette.swift ../landing/src/styles/base.css App/Sources/Assets.xcassets/AccentColor.colorset/Contents.json || status=1
 
 # Pi 桥扩展改了要升版本（规则在 lint_extension.py 头注释）；比的是检出与 origin/main，提交钩子查的暂存区副本里没有 git，不查
 [ "${1:-}" = --staged ] || python3 "$scripts/lint_extension.py" || status=1

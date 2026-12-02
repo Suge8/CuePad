@@ -129,7 +129,7 @@ private struct NoteEditor: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             Image(.said).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
-            TextField(String(localized: "写批注，↩ 挂到下一句"), text: $text, palette: palette, axis: .vertical)
+            Field("写批注", text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(Typography.secondary).foregroundStyle(palette.ink)
                 .lineLimit(1...5)
@@ -139,9 +139,13 @@ private struct NoteEditor: View {
         .padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.group)
         .frame(width: Self.width, alignment: .leading)
         .glass(in: Self.shape)
-        .resignsFocusOnOutsideClick()
+        .resignsFocusOnOutsideClick(focused)
         .onExitCommand { settle(note.note.isEmpty ? nil : note.note) }
-        .onAppear { focused = true }
+        .task {
+            // 摆出来的那一帧输入框还没进窗口的响应链：这时要焦点，SwiftUI 把它给了回复框
+            await NextFrame.wait()
+            focused = true
+        }
         .onChange(of: focused) { if !focused { commit() } }
     }
 
