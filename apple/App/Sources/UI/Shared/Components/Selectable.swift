@@ -7,8 +7,7 @@ extension EnvironmentValues {
 #endif
 
 extension View {
-    /// 选区用强调色（同输入框）：SwiftUI 按环境里的 tint 画可选中文字的选区，根上那个是墨色（`withPalette`）
-    func alwaysSelectable() -> some View { textSelection(.enabled).tint(Color(.accent)) }
+    func alwaysSelectable() -> some View { textSelection(.enabled).textTint() }
 
     @ViewBuilder func selectable() -> some View {
         #if os(macOS)

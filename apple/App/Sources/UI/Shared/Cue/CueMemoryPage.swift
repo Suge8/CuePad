@@ -45,7 +45,7 @@ struct CueMemoryPage: View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(spacing: Spacing.item) {
                 Image(.add).font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true)
-                Field(String(localized: "记一条"), text: $text).textFieldStyle(.plain).font(Typography.body)
+                Field("记一条", text: $text).textFieldStyle(.plain).font(Typography.body)
                     .focused($adding)
                     .onSubmit(add)
                     .accessibilityLabel("记一条")
