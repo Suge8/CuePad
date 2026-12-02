@@ -7,7 +7,6 @@ import os
 
 extension AppServices {
     func start() {
-        guard !tasks.isRunning else { return }
         Self.raiseFileLimit()
         register(hotkey)
         startDiagnostics()
