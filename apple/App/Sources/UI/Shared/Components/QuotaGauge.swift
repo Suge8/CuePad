@@ -171,7 +171,7 @@ private struct QuotaWindowRow: View {
             } meta: {
                 Text("剩 \(Text(window.percent).font(Typography.gaugeNumber).foregroundStyle(critical ? palette.failure : palette.ink))")
                     .font(Typography.meta).foregroundStyle(palette.ink3)
-                    .contentTransition(.numericText(value: window.left))
+                    .rolling(.numericText(value: window.left))
             }
             MarkedBar(fill: window.left, mark: window.even, level: window.level)
         }

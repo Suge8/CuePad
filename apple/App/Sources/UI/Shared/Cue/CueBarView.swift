@@ -139,7 +139,7 @@ struct UnreadCount: View {
         if count > 0 {
             HStack(spacing: Spacing.glyph) {
                 StatusDot(color: palette.replied)
-                Text(count, format: .number).emphasis(.bold).contentTransition(.numericText(value: Double(count)))
+                Text(count, format: .number).emphasis(.bold).rolling(.numericText(value: Double(count)))
             }
             .foregroundStyle(palette.replied)
             .fixedSize()
@@ -163,7 +163,8 @@ struct CueStatusLine: View {
             if services.syncing.showsCatchingUp(on: cue.hostID) {
                 SyncingLabel().transition(.handOff)
             } else if tally {
-                CueLedger(now: cue.now).transition(.handOff)
+                // CueLedger 与小组件同一份、自己带数字滚动；App 里要跟 drawingGroup 的理由见 `rolling`
+                CueLedger(now: cue.now).drawingGroup().transition(.handOff)
             } else if case .away(let line, let failed) = cue.now.cue {
                 Text(line).foregroundStyle(failed ? palette.failure : palette.ink3).id(line).transition(.handOff)
             } else if let shown {
