@@ -139,7 +139,7 @@ private struct NoteEditor: View {
         .padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.group)
         .frame(width: Self.width, alignment: .leading)
         .glass(in: Self.shape)
-        .resignsFocusOnOutsideClick()
+        .resignsFocusOnOutsideClick(focused)
         .onExitCommand { settle(note.note.isEmpty ? nil : note.note) }
         .onAppear { focused = true }
         .onChange(of: focused) { if !focused { commit() } }

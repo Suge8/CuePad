@@ -35,7 +35,7 @@ struct NewTaskField: View {
         }
         .frame(minHeight: TaskMetrics.rowHeight)
         #if os(macOS)
-        .resignsFocusOnOutsideClick()
+        .resignsFocusOnOutsideClick(focused)
         #endif
     }
 
