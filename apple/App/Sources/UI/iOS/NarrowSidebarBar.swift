@@ -105,7 +105,7 @@ private struct ScopeButton: View {
 private struct QuotaButton: View {
     /// 系统玻璃胶囊钮左右留的边比圆钮宽这么多（iOS 27 模拟器量的）：收回来，一家一个数时与旁边的圆钮同宽
     private static let capsuleTrim: CGFloat = 5
-    @State private var open = DebugHooks.args.layoutOpts.quotaOpen
+    @State private var open = false
     @Environment(AppServices.self) private var services
 
     var body: some View {
