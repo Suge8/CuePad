@@ -7406,34 +7406,18 @@
         }
       }
     },
-    "写批注，↩ 挂到下一句" : {
+    "写批注" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a comment; ↩ attaches it to your next message"
+            "value" : "Add a comment"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "写批注，↩ 挂到下一句"
-          }
-        }
-      }
-    },
-    "写批注，随下一句发出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment — sent with your next message"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写批注，随下一句发出"
+            "value" : "写批注"
           }
         }
       }

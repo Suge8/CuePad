@@ -129,7 +129,7 @@ private struct NoteEditor: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             Image(.said).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
-            Field("写批注，↩ 挂到下一句", text: $text, axis: .vertical)
+            Field("写批注", text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(Typography.secondary).foregroundStyle(palette.ink)
                 .lineLimit(1...5)

@@ -95,7 +95,7 @@ private struct NoteDialog: ViewModifier {
             .dialog(
                 "批注", isPresented: Binding { edit != nil } set: { if !$0 { edit = nil } },
                 message: edit.map { "「\(ReplyNote.excerpt($0.note.quote))」" },
-                field: DialogField(prompt: "写批注，随下一句发出", text: $text), buttons: edit.map(buttons) ?? [])
+                field: DialogField(prompt: "写批注", text: $text), buttons: edit.map(buttons) ?? [])
             .onChange(of: edit) { text = edit?.note.note ?? "" }
     }
 
