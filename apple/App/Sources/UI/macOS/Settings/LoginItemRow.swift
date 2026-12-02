@@ -14,11 +14,11 @@ struct LoginItemRow: View {
         let pending = status == .requiresApproval
         SettingRow(
             title: "登录时打开", icon: Image(.launchAtLogin), tone: failure != nil ? .failure : pending ? .notice : .calm,
-            status: (failure ?? (pending ? String(localized: "等你在系统设置里允许") : nil)).map { Dotted($0) },
-            note: Dotted(String(localized: "定时与 Cue 值班都要 CuePad 开着"))
-        ) {
+            status: (failure ?? (pending ? String(localized: "等你在系统设置里允许") : nil)).map { Dotted($0) }) {
             if pending { Button("打开系统设置") { SMAppService.openSystemSettingsLoginItems() }.settingAction() }
             Toggle("登录时打开", isOn: Binding(get: { status == .enabled || pending }, set: set)).labelsHidden().toggleStyle(.switch)
+        } help: {
+            SettingBubble(title: "登录时打开") { Text("定时与 Cue 值班都要 CuePad 开着") }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in status = SMAppService.mainApp.status }
     }

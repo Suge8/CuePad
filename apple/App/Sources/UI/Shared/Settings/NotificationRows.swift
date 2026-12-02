@@ -45,8 +45,10 @@ struct NotificationRows: View {
 
     private func alertRow(_ title: LocalizedStringResource, kind: AlertKind, note: LocalizedStringResource) -> some View {
         @Bindable var settings = services.settings
-        return SettingRow(title: title, icon: Image(SessionShown(status: SessionAlert.status(kind)).icon), note: Dotted(String(localized: note))) {
+        return SettingRow(title: title, icon: Image(SessionShown(status: SessionAlert.status(kind)).icon)) {
             Toggle(String(localized: title), isOn: $settings.alerts[kind]).labelsHidden().toggleStyle(.switch)
+        } help: {
+            SettingBubble(title: title) { Text(note) }
         }
     }
 
@@ -69,9 +71,9 @@ private struct PushStatusRow: View {
         let status = DebugHooks.args.pinnedAlerts ?? live
         let tone: StatusTone = status.state == .problem ? .failure : .calm
         let icon = Image(status.state == .on ? .alertsOn : status.state == .pending ? .alertsPending : .alertsOff)
-        let note = status.detail.map { Dotted($0) }
+        let detail = status.detail.map { Dotted($0) }
         if let diagnostics = status.diagnostics {
-            SettingRow(title: .verbatim(status.title), icon: icon, tone: tone, note: note) {
+            SettingRow(title: .verbatim(status.title), icon: icon, tone: tone, status: detail) {
                 action(status.action)
             } help: {
                 SettingBubble(title: "详情") {
@@ -79,7 +81,7 @@ private struct PushStatusRow: View {
                 }
             }
         } else {
-            SettingRow(title: .verbatim(status.title), icon: icon, tone: tone, note: note) { action(status.action) }
+            SettingRow(title: .verbatim(status.title), icon: icon, tone: tone, status: detail) { action(status.action) }
         }
     }
 

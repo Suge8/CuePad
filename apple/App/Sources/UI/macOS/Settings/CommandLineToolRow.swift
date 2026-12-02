@@ -10,10 +10,7 @@ struct CommandLineToolRow: View {
 
     var body: some View {
         let (tone, status) = describe
-        SettingRow(
-            title: "cuepad 命令", icon: Image(.terminal), tone: tone, status: status,
-            note: Dotted(String(localized: "在 \(tool.linkDirectoryDisplay) 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限"))
-        ) {
+        SettingRow(title: "cuepad 命令", icon: Image(.terminal), tone: tone, status: status) {
             if error == nil {
                 if tool.state == .stale {
                     Button("修复") { apply(true) }.settingAction()
@@ -30,6 +27,10 @@ struct CommandLineToolRow: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .disabled(!canToggle)
+        } help: {
+            SettingBubble(title: "cuepad 命令") {
+                Text("在 \(tool.linkDirectoryDisplay) 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限")
+            }
         }
         .task { await tool.refresh() }
     }

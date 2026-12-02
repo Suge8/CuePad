@@ -15652,22 +15652,6 @@
         }
       }
     },
-    "更改后需重新打开 CuePad" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reopen CuePad after changing the language"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改后需重新打开 CuePad"
-          }
-        }
-      }
-    },
     "更新后接着同步" : {
       "localizations" : {
         "en" : {
@@ -24128,6 +24112,22 @@
         }
       }
     },
+    "通用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通用"
+          }
+        }
+      }
+    },
     "通知" : {
       "localizations" : {
         "en" : {
@@ -24156,22 +24156,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知已关闭"
-          }
-        }
-      }
-    },
-    "通知的提示音与操作音" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification and in-app sounds"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知的提示音与操作音"
           }
         }
       }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 设置页的一行（三端同一个）：图标、名字，名字下面是现状（按 `tone` 着色）与一句说明；行尾是控件，有说明气泡时问号挨在控件前。
+/// 设置页的一行（三端同一个）：图标、名字，名字下面只写现状（按 `tone` 着色）；行尾是控件，说明进问号气泡，问号挨在控件前。
 /// 行尾控件只有四种：开关、带箭头的选择菜单（`MenuButton`）、小按钮（`ControlButtonStyle(size: .compact)`）、键帽；明细进气泡（`bubble`）。
 struct SettingRow<Control: View, Help: View>: View {
     let title: LocalizedStringResource
@@ -8,7 +8,6 @@ struct SettingRow<Control: View, Help: View>: View {
     var tone = StatusTone.calm
     var busy = false
     var status: Dotted?
-    var note: Dotted?
     @ViewBuilder var control: Control
     @ViewBuilder var help: Help
     @Environment(\.palette) private var palette
@@ -28,7 +27,6 @@ struct SettingRow<Control: View, Help: View>: View {
                             .id(status)
                             .transition(.handOff)
                     }
-                    if let note { Text(note).foregroundStyle(palette.ink3) }
                 }
                 .font(Typography.meta)
                 .fixedSize(horizontal: false, vertical: true)
@@ -63,24 +61,26 @@ struct SettingRow<Control: View, Help: View>: View {
 
 extension SettingRow where Help == EmptyView {
     init(
-        title: LocalizedStringResource, icon: Image, tone: StatusTone = .calm, busy: Bool = false, status: Dotted? = nil, note: Dotted? = nil,
+        title: LocalizedStringResource, icon: Image, tone: StatusTone = .calm, busy: Bool = false, status: Dotted? = nil,
         @ViewBuilder control: () -> Control
     ) {
-        self.init(title: title, icon: icon, tone: tone, busy: busy, status: status, note: note, control: control) { EmptyView() }
+        self.init(title: title, icon: icon, tone: tone, busy: busy, status: status, control: control) { EmptyView() }
     }
 }
 
-/// 设置的一组：标题在卡外，几行排在一张纸卡里，行间一线细线。
+/// 设置的一组：标题在卡外（第一行自己就是标题的组不给），几行排在一张纸卡里，行间一线细线。
 struct SettingsGroup<Content: View>: View {
-    let title: LocalizedStringResource
+    var title: LocalizedStringResource?
     @ViewBuilder var content: Content
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
-            Text(title).font(Typography.metaBold).foregroundStyle(palette.ink3)
-                .padding(.horizontal, Spacing.inset)
-                .accessibilityAddTraits(.isHeader)
+            if let title {
+                Text(title).font(Typography.metaBold).foregroundStyle(palette.ink3)
+                    .padding(.horizontal, Spacing.inset)
+                    .accessibilityAddTraits(.isHeader)
+            }
             Group(subviews: content) { rows in
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in

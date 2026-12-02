@@ -82,10 +82,11 @@ private struct SendLogsRow: View {
 
     var body: some View {
         SettingRow(
-            title: "把最近日志发到 Mac", icon: Image(.uploadLocal), tone: tone, busy: phase == .sending, status: status,
-            note: Dotted(String(localized: Self.note))
+            title: "把最近日志发到 Mac", icon: Image(.uploadLocal), tone: tone, busy: phase == .sending, status: status
         ) {
             Button("发送", action: send).settingAction().disabled(phase == .sending)
+        } help: {
+            SettingBubble(title: "把最近日志发到 Mac") { Text(Self.note) }
         }
     }
 

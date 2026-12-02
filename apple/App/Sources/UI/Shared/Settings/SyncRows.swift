@@ -27,10 +27,7 @@ private struct SyncRow: View {
 
     var body: some View {
         let shown = ShownSync(services), summary = shown.summary
-        SettingRow(
-            title: "iCloud 同步", icon: Image(summary.icon), tone: tone(summary), busy: shown.busy, status: status(summary),
-            note: summary.detail.map { Dotted($0) }
-        ) {
+        SettingRow(title: .verbatim(title(summary)), icon: Image(summary.icon), tone: tone(summary), busy: shown.busy, status: status(summary)) {
             switch fix {
             case .decide:
                 Button("处理…") { decision.toggle() }
@@ -67,10 +64,13 @@ private struct SyncRow: View {
         choices.failure != nil || !services.syncing.state.issues.isEmpty ? .failure : summary.tone
     }
 
-    private func status(_ summary: SyncSummary) -> Dotted {
-        if let failure = choices.failure { return Dotted(failure) }
-        if fix == .issues { return Dotted(String(localized: "\(summary.title)，\(services.syncing.state.issues.count) 条记录没能同步")) }
-        return Dotted(summary.title)
+    /// 组标题已是"iCloud 同步"，行名直接写现状。
+    private func title(_ summary: SyncSummary) -> String {
+        fix == .issues ? String(localized: "\(summary.title)，\(services.syncing.state.issues.count) 条记录没能同步") : summary.title
+    }
+
+    private func status(_ summary: SyncSummary) -> Dotted? {
+        (choices.failure ?? summary.detail).map { Dotted($0) }
     }
 
     private func decisionBubble(_ summary: SyncSummary) -> some View {

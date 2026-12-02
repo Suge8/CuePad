@@ -8,13 +8,13 @@ struct SettingsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.section) {
-                SettingsGroup(title: .verbatim("Cue")) { CueSettingsRows() }
+                SettingsGroup { CueSettingsRows() }
                 #if os(macOS)
                 SettingsGroup(title: .verbatim("Agent")) { AgentRows() }
                 #endif
                 SettingsGroup(title: "iCloud 同步") { SyncRows() }
                 if let alerts = services.alerts, NotificationRows.shown(services) { SettingsGroup(title: "通知") { NotificationRows(alerts: alerts) }.task { await alerts.refresh() } }
-                SettingsGroup(title: "外观") { AppearanceRows() }
+                SettingsGroup(title: "通用") { AppearanceRows() }
                 #if os(macOS)
                 SettingsGroup(title: "快捷键") { ShortcutRows() }
                 SettingsGroup(title: "这台 Mac") {

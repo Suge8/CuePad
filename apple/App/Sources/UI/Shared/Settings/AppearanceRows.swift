@@ -7,7 +7,7 @@ struct AppearanceRows: View {
         @Bindable var settings = services.settings
         SettingRow(title: "外观", icon: Image(.appearance)) { ThemeMenu() }
         LanguageRow()
-        SettingRow(title: "音效", icon: Image(.sounds), note: Dotted(String(localized: "通知的提示音与操作音"))) {
+        SettingRow(title: "音效", icon: Image(.sounds)) {
             Toggle("音效", isOn: $settings.sounds).labelsHidden().toggleStyle(.switch)
                 .onChange(of: settings.sounds) { settings.play(.check) }
         }
@@ -45,20 +45,18 @@ private struct LanguageRow: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        #if os(macOS)
-        SettingRow(title: "语言", icon: Image(.language), status: Dotted(String(localized: "更改后需重新打开 CuePad"))) {
+        SettingRow(title: "语言", icon: Image(.language), status: Dotted(String(localized: "重开后生效"))) {
             button
         } help: {
             SettingBubble(title: "语言") {
+                #if os(macOS)
                 Text("在「语言与地区」的「应用程序」中添加或选择 CuePad，再选择语言；移除 CuePad 可恢复跟随系统")
                 Text("会话回复框的文字与批注会保留；其他未发送内容请先保存或发出")
+                #else
+                Text("退出不保留草稿中的卡片和图片")
+                #endif
             }
         }
-        #else
-        SettingRow(title: "语言", icon: Image(.language), status: Dotted(String(localized: "重开后生效")), note: Dotted(String(localized: "退出不保留草稿中的卡片和图片"))) {
-            button
-        }
-        #endif
     }
 
     private var button: some View {
