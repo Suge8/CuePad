@@ -79,16 +79,19 @@ sim_drift() {
 
 # sim_boot <UDID>：开机（已开着就只等系统起好）并对齐清单：有出入就逐条停用或启用、重开一次机让它生效。
 # 新设备与改了清单后的第一次多花一次重开机（约 20 秒），之后每次只多一次 print-disabled。
+# 对齐最多做两遍：云端 runner 刚开机负载几百时，spawn 成片失败、连 print-disabled 都读不出（整张清单都报成没停，2026-12-02 主干两次因此红），再来一遍就过。
 sim_boot() {
   xcrun simctl bootstatus "$1" -b >/dev/null
-  local drift
-  drift="$(sim_drift "$1")"
-  [ -n "$drift" ] || return 0
-  # 停用 agent 时 launchctl 总在 stderr 提一句改用 user/foreground 域，停用照样生效；是否生效以重开机后再查为准。
-  # 机器很忙时个别 spawn 会失败（云端负载几百时实测），这里不中断：stderr 已丢掉，中断就是一声不响地退出，没生效的由下面那次核对报出来
-  xargs -P 8 -L 1 sh -c 'xcrun simctl spawn "$0" launchctl "$1" "system/$2"' "$1" <<<"$drift" 2>/dev/null || true
-  xcrun simctl shutdown "$1"
-  xcrun simctl bootstatus "$1" -b >/dev/null
+  local drift pass
+  for pass in 1 2; do
+    drift="$(sim_drift "$1")"
+    [ -n "$drift" ] || return 0
+    # 停用 agent 时 launchctl 总在 stderr 提一句改用 user/foreground 域，停用照样生效；是否生效以重开机后再查为准。
+    # 这里不中断：stderr 已丢掉，中断就是一声不响地退出，没生效的由下一遍与最后那次核对报出来
+    xargs -P 8 -L 1 sh -c 'xcrun simctl spawn "$0" launchctl "$1" "system/$2"' "$1" <<<"$drift" 2>/dev/null || true
+    xcrun simctl shutdown "$1"
+    xcrun simctl bootstatus "$1" -b >/dev/null
+  done
   drift="$(sim_drift "$1")"
   [ -z "$drift" ] || { echo "模拟器 $1 与瘦身清单对不上：$drift" >&2; return 1; }
 }
