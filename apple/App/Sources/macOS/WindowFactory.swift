@@ -32,16 +32,6 @@ enum WindowFactory {
         return window
     }
 
-    static func settings(_ tabs: NSTabViewController) -> NSWindow {
-        tabs.canPropagateSelectedChildViewControllerTitle = false
-        let window = dress(NSWindow(
-            contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false), controller: tabs)
-        window.title = String(localized: "设置")
-        window.toolbarStyle = .preference
-        window.titleVisibility = .hidden
-        return window
-    }
-
     private static func dress<Window: NSWindow>(_ window: Window, controller: NSViewController) -> Window {
         window.titlebarAppearsTransparent = true
         window.contentViewController = controller

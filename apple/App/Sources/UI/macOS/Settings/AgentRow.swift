@@ -21,19 +21,22 @@ struct AgentRow: View {
     var body: some View {
         let status = services.agents.status(kind)
         let (tone, line) = describe(status)
-
-        SettingRow(title: .verbatim(kind.name), icon: kind.mark.image, tone: tone, busy: installing, status: line, help: help) {
+        let (note, more) = explanation
+        SettingRow(title: .verbatim(kind.name), icon: kind.mark.image, tone: tone, busy: installing, status: line, note: Dotted(note)) {
+            if let status, Self.needsSetup(status), !installing {
+                if let prerequisite = status.lacking {
+                    Link("去官网", destination: prerequisite.site).settingAction().accessibilityLabel("\(prerequisite.name) 官网")
+                } else {
+                    Button(kind.facts.upgrades(status.presence) ? "升级" : "安装", action: install).settingAction()
+                }
+            }
             Toggle(kind.name, isOn: Binding(get: { services.isConnected(kind) }, set: apply))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .disabled(!(status.map(canToggle) ?? false))
-        } fix: {
-            if let status, Self.needsSetup(status), !installing {
-                if let prerequisite = status.lacking {
-                    Link("去官网", destination: prerequisite.site).settingFix().accessibilityLabel("\(prerequisite.name) 官网")
-                } else {
-                    Button(kind.facts.upgrades(status.presence) ? "升级" : "安装", action: install).settingFix()
-                }
+        } help: {
+            SettingBubble(title: .verbatim(kind.name)) {
+                ForEach(more, id: \.self) { Text($0) }
             }
         }
         .task { await services.agents.detect(kind) }
@@ -62,20 +65,21 @@ struct AgentRow: View {
         return AgentLine.of(kind, status, connected: services.isConnected(kind), touches: services.agents.integration.touches(kind))
     }
 
-    private var help: LocalizedStringResource {
+    /// 行下写的那一句（接入后 CuePad 里看得到哪些会话）与问号气泡里的其余几句。
+    private var explanation: (String, [String]) {
         let name = kind.name
-        let lines = [
-            kind.readsAllSessions
-                ? String(localized: "接入后，这台 Mac 上的 \(name) 会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。")
-                : kind == .dsh ? String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，网页与桌面版里开的不会出现。")
-                : String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，终端里开的不会出现。"),
+        let shown = kind.readsAllSessions
+            ? String(localized: "接入后，这台 Mac 上的 \(name) 会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。")
+            : kind == .dsh ? String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，网页与桌面版里开的不会出现。")
+            : String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，终端里开的不会出现。")
+        let more = [
             String(localized: "不接入也能让 CuePad 在后台开 \(name) 会话。"),
             String(localized: "CuePad 开的会话都知道用 cuepad 把页面、文档和截图发到你手机上看。"),
             kind == .codex ? String(localized: "Codex 在沙箱里跑命令，写入 CuePad 时会请你批准。") : nil,
             kind == .opencode ? String(localized: "会话直连 OpenCode 的后台服务，不用另装。") : nil,
             services.agents.status(kind).map { String(localized: "安装、升级在后台运行官方命令：\(kind.facts.installCommand($0.presence))") },
         ]
-        return "\(lines.compactMap { $0 }.joined(separator: "\n"))"
+        return (shown, more.compactMap { $0 })
     }
 
     private func apply(_ on: Bool) {

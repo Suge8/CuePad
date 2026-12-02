@@ -14,12 +14,13 @@ struct SyncAlertSlot: View {
     }
 
     @Environment(AppServices.self) private var services
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
         if services.sync != nil {
             let summary = SyncSummary(services.syncing.state.status)
-            Button { SettingsPane.open(.general) } label: {
+            Button { workspace.show(.settings) } label: {
                 Image(summary.icon).foregroundStyle(palette.color(summary.tone))
             }
             .buttonStyle(ControlButtonStyle(kind: .circular))

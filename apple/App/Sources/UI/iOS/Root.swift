@@ -97,7 +97,7 @@ struct RouteView: View {
         case .project(let id): ProjectScreen(projectID: id)
         case .archive: ArchiveList().floatingHeader("归档")
         case .trash: TrashScreen()
-        case .settings: SettingsScreen()
+        case .settings: SettingsPage()
         case .conflicts: ConflictsScreen()
         case .progress: ProgressScreen()
         case .cue: CuePage()

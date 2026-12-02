@@ -5,13 +5,11 @@ import CueBridge
 #endif
 
 extension DebugSceneEntry {
-    /// settings：设置。Mac 拍真的设置窗口（主窗口不带淡出地收起，`-CuePadSettingsPane general|agents` 翻到那一页）；配 `-CuePadDemo YES` 时 Cue 运行在演示的 Mac Studio 上。
+    /// settings：设置页。配 `-CuePadDemo YES` 时 Cue 运行在演示的 Mac Studio 上。
     static let settings = DebugSceneEntry("settings") { workspace, _ in
         #if os(macOS)
         await DebugScene.seedDemo(workspace.services)
-        SettingsPane.open(DebugScene.args.settingsPane.flatMap(SettingsPane.init(rawValue:)))
-        DebugScene.mainWindow?.animationBehavior = .none
-        DebugScene.mainWindow?.orderOut(nil)
+        workspace.select(.settings)
         #else
         if DebugScene.args.demo { await DebugScene.seedCue(workspace.services) }
         workspace.select(.settings)

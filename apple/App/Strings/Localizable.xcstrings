@@ -3222,12 +3222,6 @@
       },
       "shouldTranslate" : false
     },
-    "CuePad %@" : {
-      "localizations" : {
-
-      },
-      "shouldTranslate" : false
-    },
     "CuePad %@ 已下好，点侧栏底下的更新钮装" : {
       "localizations" : {
         "en" : {
@@ -4822,22 +4816,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上传本机数据"
-          }
-        }
-      }
-    },
-    "上传：%@。替换：%@。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload %1$@. Replace %2$@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上传：%1$@。替换：%2$@。"
           }
         }
       }
@@ -12826,6 +12804,22 @@
         }
       }
     },
+    "快捷键" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard Shortcuts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快捷键"
+          }
+        }
+      }
+    },
     "思考 %@" : {
       "localizations" : {
         "en" : {
@@ -15986,22 +15980,6 @@
         }
       }
     },
-    "有改动没能同步，本机的内容都在；每一条为什么、会不会自动重试，见下面的明细" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Some changes didn't sync. Everything is still on this device. See the details below for why and whether each will retry."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有改动没能同步，本机的内容都在；每一条为什么、会不会自动重试，见下面的明细"
-          }
-        }
-      }
-    },
     "有新回复" : {
       "localizations" : {
         "en" : {
@@ -16014,6 +15992,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有新回复"
+          }
+        }
+      }
+    },
+    "有新版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update available"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版"
+          }
+        }
+      }
+    },
+    "有新版 CuePad %@，点侧栏底下的更新钮装" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad %@ is available. Install it from the update button at the bottom of the sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版 CuePad %@，点侧栏底下的更新钮装"
           }
         }
       }
@@ -21322,6 +21332,22 @@
         }
       }
     },
+    "诊断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "诊断"
+          }
+        }
+      }
+    },
     "试听" : {
       "localizations" : {
         "en" : {
@@ -24098,22 +24124,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择这个项目的文件夹，在其中运行的 Agent 会话会归到这个项目，新会话也开在这里"
-          }
-        }
-      }
-    },
-    "通用" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "General"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通用"
           }
         }
       }

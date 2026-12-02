@@ -1,0 +1,121 @@
+import SwiftUI
+
+/// 设置页的一行（三端同一个）：图标、名字，名字下面是现状（按 `tone` 着色）与一句说明；行尾是控件，有说明气泡时问号挨在控件前。
+/// 行尾控件只有四种：开关、带箭头的选择菜单（`MenuButton`）、小按钮（`ControlButtonStyle(size: .compact)`）、键帽；明细进气泡（`bubble`）。
+struct SettingRow<Control: View, Help: View>: View {
+    let title: LocalizedStringResource
+    let icon: Image
+    var tone = StatusTone.calm
+    var busy = false
+    var status: Dotted?
+    var note: Dotted?
+    @ViewBuilder var control: Control
+    @ViewBuilder var help: Help
+    @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 20
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.item)) : AnyLayout(HStackLayout(spacing: Spacing.group))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
+                mark.frame(width: iconWidth)
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    Text(title).font(Typography.body).foregroundStyle(palette.ink)
+                    if let status {
+                        Text(status).foregroundStyle(palette.color(tone, muted: true))
+                            .id(status)
+                            .transition(.handOff)
+                    }
+                    if let note { Text(note).foregroundStyle(palette.ink3) }
+                }
+                .font(Typography.meta)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: Spacing.item) {
+                if Help.self != EmptyView.self { HelpButton { help } }
+                control
+            }
+            .padding(.leading, stacked ? iconWidth + Spacing.group : 0)
+        }
+        .frame(minHeight: ControlSize.target)
+        .animation(Motion.fade, value: tone)
+        .animation(Motion.fade, value: busy)
+        .animation(Motion.fade, value: status)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    private var mark: some View {
+        ZStack {
+            if busy {
+                Spinner(.small).transition(.handOff)
+            } else {
+                icon.foregroundStyle(palette.color(tone))
+                    .contentTransition(.symbolEffect(.replace))
+                    .transition(.handOff)
+            }
+        }
+    }
+}
+
+extension SettingRow where Help == EmptyView {
+    init(
+        title: LocalizedStringResource, icon: Image, tone: StatusTone = .calm, busy: Bool = false, status: Dotted? = nil, note: Dotted? = nil,
+        @ViewBuilder control: () -> Control
+    ) {
+        self.init(title: title, icon: icon, tone: tone, busy: busy, status: status, note: note, control: control) { EmptyView() }
+    }
+}
+
+/// 设置的一组：标题在卡外，几行排在一张纸卡里，行间一线细线。
+struct SettingsGroup<Content: View>: View {
+    let title: LocalizedStringResource
+    @ViewBuilder var content: Content
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.item) {
+            Text(title).font(Typography.metaBold).foregroundStyle(palette.ink3)
+                .padding(.horizontal, Spacing.inset)
+                .accessibilityAddTraits(.isHeader)
+            Group(subviews: content) { rows in
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        if index > 0 { palette.hair.frame(height: 1).padding(.leading, Spacing.inset) }
+                        row.padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.item)
+                    }
+                }
+                .animation(Motion.fade, value: rows.map(\.id))
+            }
+            .paper()
+        }
+    }
+}
+
+/// 设置里气泡的内容：一行标题，下面是明细。
+struct SettingBubble<Content: View>: View {
+    let title: LocalizedStringResource
+    var width: CGFloat = 360
+    @ViewBuilder var content: Content
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.group) {
+            Text(title).font(Typography.bodyStrong).foregroundStyle(palette.ink)
+            content
+        }
+        .font(Typography.secondary)
+        .foregroundStyle(palette.ink2)
+        .lineLimit(nil)
+        .padding(Spacing.block)
+        .frame(width: width, alignment: .leading)
+    }
+}
+
+extension View {
+    /// 行尾的小按钮。
+    func settingAction() -> some View { buttonStyle(ControlButtonStyle(size: .compact)) }
+}

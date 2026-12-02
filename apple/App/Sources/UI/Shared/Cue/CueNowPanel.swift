@@ -50,7 +50,7 @@ struct CueNowPanel: View {
 
     private func openSettings() {
         #if os(macOS)
-        SettingsPane.open(.general)
+        workspace.show(.settings)
         #else
         workspace.push(.settings)
         #endif

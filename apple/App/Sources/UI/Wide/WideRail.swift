@@ -54,7 +54,7 @@ struct WideRail: View {
             #if os(macOS)
             RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
             RailTool(icon: .instruction, help: "技能与规则") { workspace.show(.library) }
-            RailTool(icon: .settings, help: "设置（⌘,）") { SettingsPane.open() }
+            RailTool(icon: .settings, help: "设置（⌘,）") { workspace.show(.settings) }
             UpdateButton().railTool()
             #else
             RailTool(icon: .search, help: "搜索") { workspace.openSearch() }
