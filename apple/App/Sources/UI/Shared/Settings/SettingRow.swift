@@ -21,7 +21,10 @@ struct SettingRow<Control: View, Help: View>: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
                 mark.frame(width: iconWidth)
                 VStack(alignment: .leading, spacing: Spacing.hair) {
-                    Text(title).font(Typography.body).foregroundStyle(palette.ink)
+                    HStack(spacing: Spacing.hair) {
+                        Text(title).font(Typography.body).foregroundStyle(palette.ink)
+                        if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help }.padding(.vertical, -Spacing.tight) }
+                    }
                     if let status {
                         Text(status).foregroundStyle(palette.color(tone, muted: true))
                             .id(status)
@@ -32,11 +35,8 @@ struct SettingRow<Control: View, Help: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(spacing: Spacing.item) {
-                if Help.self != EmptyView.self { HelpButton { help } }
-                control
-            }
-            .padding(.leading, stacked ? iconWidth + Spacing.group : 0)
+            control
+                .padding(.leading, stacked ? iconWidth + Spacing.group : 0)
         }
         .frame(minHeight: ControlSize.target)
         .animation(Motion.fade, value: tone)
