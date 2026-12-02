@@ -52,12 +52,18 @@ struct QuotaGlance: View {
         .accessibilityHint(open ? "收起" : quotas.isEmpty ? "看怎么才会有额度" : "看每个窗口还剩多少、几时重置")
     }
 
+    /// 放不下时留最紧的几家，次序照旧：先让出去的是宽裕的
+    static func tightest(_ count: Int, of entries: [QuotaMeter.Glance]) -> ArraySlice<QuotaMeter.Glance> {
+        let kept = Set(entries.indices.sorted { entries[$0].window.left < entries[$1].window.left }.prefix(count))
+        return ArraySlice(entries.indices.filter(kept.contains).map { entries[$0] })
+    }
+
     private func button(_ quotas: [AccountQuota]) -> some View {
         Button(action: action) {
             Moments(next: quotas.nextReset(after:)) { now in
                 let entries = QuotaMeter.glance(quotas, inUse: services.quotasInUse, at: now)
                 ViewThatFits(in: .horizontal) {
-                    ForEach((1...Self.limit).reversed(), id: \.self) { count in QuotaGlanceFace(entries: entries.prefix(count), spoken: entries.prefix(Self.limit)) }
+                    ForEach((1...Self.limit).reversed(), id: \.self) { count in QuotaGlanceFace(entries: Self.tightest(count, of: entries), spoken: entries.prefix(Self.limit)) }
                 }
             }
             .padding(.horizontal, Spacing.item)
@@ -68,9 +74,11 @@ struct QuotaGlance: View {
 }
 
 /// 收起钮里的字：每家"标志 + 剩余"，告急的那家整段用 failure；一家也没有时写"额度"。读屏念 `spoken` 里的每一家。
+/// 手机页头不写 %：多那一个字，"项目""进展"两个字就放不下。
 struct QuotaGlanceFace: View {
     let entries: ArraySlice<QuotaMeter.Glance>
     let spoken: ArraySlice<QuotaMeter.Glance>
+    var percent = true
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -81,7 +89,7 @@ struct QuotaGlanceFace: View {
                     Provider(id: entry.provider).mark?.image.font(Glyph.small)
                     Text(verbatim: "\(entry.window.points)").font(Typography.secondaryBold)
                         .contentTransition(.numericText(value: Double(entry.window.points)))
-                    Text(verbatim: "%").font(Typography.caption2Bold).foregroundStyle(palette.ink3)
+                    if percent { Text(verbatim: "%").font(Typography.caption2Bold).foregroundStyle(palette.ink3) }
                 }
                 .foregroundStyle(entry.window.level == .critical ? palette.failure : palette.ink)
                 .fixedSize()

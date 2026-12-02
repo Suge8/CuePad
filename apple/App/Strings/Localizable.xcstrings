@@ -133,6 +133,54 @@
         }
       }
     },
+    "%@ %lld 点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld:00"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 点"
+          }
+        }
+      }
+    },
+    "%@ %lld 点回来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back %1$@ %2$lld:00"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 点回来"
+          }
+        }
+      }
+    },
+    "%@ %lld 点用完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out %1$@ %2$lld:00"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 点用完"
+          }
+        }
+      }
+    },
     "%@ 上的 %@" : {
       "localizations" : {
         "en" : {
@@ -289,6 +337,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 另写了一份"
+          }
+        }
+      }
+    },
+    "%@ 回来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 回来"
           }
         }
       }
@@ -525,6 +589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 没能接上：%2$@"
+          }
+        }
+      }
+    },
+    "%@ 用完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 用完"
           }
         }
       }
@@ -869,6 +949,22 @@
         }
       }
     },
+    "%@ 重置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resets %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 重置"
+          }
+        }
+      }
+    },
     "%@%@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -962,38 +1058,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@剩 %2$@"
-          }
-        }
-      }
-    },
-    "%@后用完" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runs out in %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@后用完"
-          }
-        }
-      }
-    },
-    "%@后重置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resets in %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@后重置"
           }
         }
       }
@@ -7968,22 +8032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "前进"
-          }
-        }
-      }
-    },
-    "剩 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ left"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩 %@"
           }
         }
       }
@@ -18028,6 +18076,22 @@
         }
       }
     },
+    "没有读数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有读数"
+          }
+        }
+      }
+    },
     "没有连着 Pi 会话的 Mac" : {
       "localizations" : {
         "en" : {
@@ -18188,18 +18252,18 @@
         }
       }
     },
-    "没能查到最新额度：%@" : {
+    "没能查到最新额度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t update usage: %@"
+            "value" : "Couldn’t get the latest usage"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没能查到最新额度：%@"
+            "value" : "没能查到最新额度"
           }
         }
       }
@@ -18716,18 +18780,18 @@
         }
       }
     },
-    "照这速度%@后用完" : {
+    "照这速度%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "At this rate, runs out in %@"
+            "value" : "At this pace: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "照这速度%@后用完"
+            "value" : "照这速度%@"
           }
         }
       }
@@ -19308,18 +19372,18 @@
         }
       }
     },
-    "看每个窗口还剩多少、多久后重置" : {
+    "看每个窗口还剩多少、几时重置" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows how much is left in each window and when it resets"
+            "value" : "Shows what’s left in each window and when it resets"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "看每个窗口还剩多少、多久后重置"
+            "value" : "看每个窗口还剩多少、几时重置"
           }
         }
       }
@@ -22404,6 +22468,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还有 %lld 个会话"
+          }
+        }
+      }
+    },
+    "还有 %lld 个号" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld More Account"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld More Accounts"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有 %lld 个号"
           }
         }
       }
