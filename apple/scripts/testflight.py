@@ -10,7 +10,8 @@
       testflight.py builds          列出构建，每行：构建号 处理状态 对外部测试者的状态 是否在公测组（无公测组时写"无公测组"） 是否过期 上传时间
                                     release-mac.sh 的 check_ios_floor 按列读它
 --dry-run 只打印要发的写请求（方法、路径、请求体），读请求照发。
-beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，含空格的值用双引号包起来；只在本机，不进云端的发布凭据：
+beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，含空格的值用双引号包起来；只在本机，不进云端的发布凭据。
+每项只能写一行（按行读，测试描述与审核备注也不能换行）；值里的 $ 会被当成变量展开，要字面的 $ 就别写：
   CUEPAD_BETA_DESCRIPTION_ZH、CUEPAD_BETA_DESCRIPTION_EN  测试描述（测试员在 TestFlight 里看到的 App 介绍）
   CUEPAD_BETA_FEEDBACK_EMAIL                              测试员反馈发到的邮箱
   CUEPAD_REVIEW_FIRST_NAME、CUEPAD_REVIEW_LAST_NAME、CUEPAD_REVIEW_PHONE、CUEPAD_REVIEW_EMAIL  Beta 审核联系人
