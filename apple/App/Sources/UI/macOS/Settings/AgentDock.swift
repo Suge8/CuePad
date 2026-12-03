@@ -4,8 +4,8 @@ import CueStore
 import SwiftUI
 
 /// 各家 Agent 一排圆钮：接入的实心墨底反白图形，没接入的淡底灰图形，名字在下；点一下接入或断开。
-/// 要装、要升级、缺前置的，圆钮右上角一颗琥珀点，点圆钮从它长出气泡，里面是现状与安装、升级或去官网；没装上、出错的是红点。
-/// 安装中圆钮里转圈，点它看气泡里走着的表（`InstallClock`）。
+/// 要装、要升级、缺前置、要登录的，圆钮右上角一颗琥珀点，点圆钮从它长出气泡（接入了也是出气泡，不断开），里面是现状与安装、升级、去官网或登录；
+/// 没装上、登录失败的是红点。要不要登录与接入面板读同一份（`Workspace.setupStep`）。安装中、登录中圆钮里转圈（这时不用墨底：转圈是墨色）。
 /// 那句原因只进气泡、悬停提示与读屏，不进排版：名字区固定两行高，一排的高度不随状态变。
 /// 说明合成组标题旁的一个问号（`Help`）。名字居中在各自圆钮下，可以比圆钮宽；怎么排见 `DiscRow`。
 struct AgentDock: View {
@@ -49,6 +49,7 @@ extension AgentKind {
 private struct AgentTile: View {
     let kind: AgentKind
     @Environment(AppServices.self) private var services
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @State private var outcome: Outcome?
     @State private var setup = BubbleSwitch()
@@ -64,19 +65,21 @@ private struct AgentTile: View {
     var body: some View {
         let status = services.agents.status(kind)
         let connected = services.isConnected(kind)
+        let login = workspace.setupStep(kind, here: workspace.localSetup)?.login(kind)
         let needsSetup = status.map(Self.needsSetup) == true && !installing
-        let (tone, line) = describe(status)
+        let (tone, line) = describe(status, login: login)
         let dot: Color? = line == nil ? nil : tone == .failure ? palette.failure : needsSetup || tone == .notice ? palette.waiting : nil
         let reason = dot != nil || (tone == .calm && !connected && !needsSetup) ? line : nil
-        let opensBubble = needsSetup || installing
+        let opensBubble = needsSetup || installing || login != nil
+        let busy = installing || login?.inProgress == true
         let enabled = opensBubble || status.map(canToggle) == true
         Button {
             if opensBubble { setup.toggle() } else { apply(!connected) }
         } label: {
             VStack(spacing: Spacing.tight) {
                 ZStack {
-                    Circle().fill(connected ? palette.ink : palette.fill)
-                    if installing {
+                    Circle().fill(connected && !busy ? palette.ink : palette.fill)
+                    if busy {
                         Spinner(.small)
                     } else {
                         kind.mark.image.font(Glyph.large).foregroundStyle(connected ? palette.desk : palette.ink3)
@@ -100,7 +103,8 @@ private struct AgentTile: View {
         .buttonStyle(PressStyle(.mark))
         .disabled(!enabled)
         .help(reason.map { Text($0) } ?? Text(verbatim: ""))
-        .bubble($setup) { setupBubble(status, line: line) }
+        .bubble($setup) { setupBubble(status, line: line, login: login) }
+        .onChange(of: opensBubble) { _, opens in if !opens { setup.open = false } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: Dotted([kind.name] + (dot == nil ? [] : line?.parts ?? [])).spoken))
         .accessibilityValue(connected ? Text("已接入") : Text("未接入"))
@@ -113,10 +117,14 @@ private struct AgentTile: View {
         .task { await services.agents.detect(kind) }
     }
 
-    @ViewBuilder private func setupBubble(_ status: AgentStatus?, line: Dotted?) -> some View {
+    @ViewBuilder private func setupBubble(
+        _ status: AgentStatus?, line: Dotted?, login: SetupLogin?
+    ) -> some View {
         SettingBubble(title: .verbatim(kind.name), width: 320) {
             if let line { Text(line) }
-            if let installingSince {
+            if let login {
+                Button(login.action) { Task { await workspace.logIn(kind) } }.settingAction()
+            } else if let installingSince {
                 InstallClock(since: installingSince)
             } else if let status {
                 if let prerequisite = status.lacking {
@@ -145,9 +153,16 @@ private struct AgentTile: View {
     private var installingSince: Date? { if case .installing(let since) = services.agents.jobs[kind] { since } else { nil } }
     private var installing: Bool { installingSince != nil }
 
-    private func describe(_ status: AgentStatus?) -> (StatusTone, Dotted?) {
+    private func describe(
+        _ status: AgentStatus?, login: SetupLogin?
+    ) -> (StatusTone, Dotted?) {
         if case .failed(let message) = outcome { return (.failure, Dotted(message)) }
         if installing { return (.calm, Dotted(AgentLine.installing)) }
+        if let login {
+            if login.failed { return (.failure, login.line) }
+            if login.inProgress { return (.calm, login.line) }
+            return (.notice, login.line ?? Dotted(MacAgentProblem.Reason.notLoggedIn.description))
+        }
         if let status, Self.needsSetup(status) {
             if case .failed(let why) = services.agents.jobs[kind] { return (.failure, Dotted(AgentLine.notInstalled(why))) }
             if let prerequisite = status.lacking { return (.notice, Dotted(AgentLine.needs(prerequisite))) }

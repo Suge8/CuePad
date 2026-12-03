@@ -33,7 +33,10 @@ extension Workspace {
 
     private static let rowOrder: [AgentKind] = [.claudeCode, .codex, .pi, .opencode, .grok, .dsh, .agy]
 
-    private func setupStep(_ kind: AgentKind, here: MacAgents) -> SetupStep? {
+    /// 这台 Mac 上这一家下一步要做什么：接入面板的行与设置页的圆钮读同一份
+    var localSetup: MacAgents { localAgents ?? MacAgents(hostID: services.hostID, agents: [], modifiedAt: .distantPast) }
+
+    func setupStep(_ kind: AgentKind, here: MacAgents) -> SetupStep? {
         let agents = services.agents
         var failure: String?
         switch agents.jobs[kind] {
@@ -105,12 +108,34 @@ enum SetupStep: Equatable {
     case unusable(String)
     case problem(String)
 
+    /// 要登录、登录中时的动作钮、旁边那句与算不算出错；面板的行与圆钮的气泡同一套
+    func login(_ kind: AgentKind) -> SetupLogin? {
+        let terminal = kind.facts.login == nil
+        switch self {
+        case .logIn(let failure):
+            let line = failure.map { Dotted($0) } ?? (terminal ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil)
+            return SetupLogin(action: terminal ? "打开终端" : "登录", line: line, failed: failure != nil, inProgress: false, help: terminal ? nil : "在浏览器里登录")
+        case .loggingIn:
+            return SetupLogin(action: "重新登录", line: Dotted(String(localized: "在浏览器里登录完回到这里")), failed: false, inProgress: true, help: nil)
+        default:
+            return nil
+        }
+    }
+
     var isActionable: Bool {
         switch self {
         case .connect, .unusable, .logIn, .loggingIn, .installing: true
         default: false
         }
     }
+}
+
+struct SetupLogin {
+    let action: LocalizedStringResource
+    let line: Dotted?
+    let failed: Bool
+    let inProgress: Bool
+    let help: LocalizedStringResource?
 }
 
 struct SetupFailures: Equatable {
