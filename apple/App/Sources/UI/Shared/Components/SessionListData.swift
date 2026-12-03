@@ -32,11 +32,14 @@ nonisolated struct SessionListData: Sendable, Equatable {
         text: String, project: UUID? = nil, historyLimit: Int, at moment: Speech.Moment, from store: isolated CueStore
     ) throws -> SessionListData {
         let pinned = try store.sessionPage(SessionQuery(scope: .all, text: text, project: project, pinned: true, limit: .max)).items
-        let live = try store.sessionPage(SessionQuery(scope: .current, text: text, project: project, pinned: false, limit: .max)).items
-            .filter { $0.isCurrent(at: moment) }
+        let shown = Set(pinned.map(\.id))
+        let live = try store.sessionPage(SessionQuery(scope: .current, text: text, project: project, limit: .max)).items
+            .filter { !shown.contains($0.id) && $0.isCurrent(at: moment) }
         let deliveries = Dictionary(live.compactMap { item in item.delivery.map { (item.state.sessionID, $0) } }) { first, _ in first }
         let now = SessionState.inListOrder(live, state: \.state, deliveries: deliveries, cue: try store.cueDuty(), at: moment)
-        let ended = try earlier(SessionQuery(text: text, project: project, pinned: false, limit: historyLimit), at: moment, from: store)
+        // 置顶的、还在"现在"那段里的（已结束、正被叫醒）不在"更早"里再出现一次。
+        let ended = try store.sessionPage(
+            SessionQuery(scope: .ended, text: text, project: project, limit: historyLimit, excluding: pinned.map(\.id) + live.map(\.id)))
         return SessionListData(
             filter: Filter(text: text, project: project), pinned: pinned, now: now,
             ended: ended.items, endedTotal: ended.total,
@@ -45,13 +48,6 @@ nonisolated struct SessionListData: Sendable, Equatable {
             })
     }
 
-    static func earlier(_ query: SessionQuery, at moment: Speech.Moment, from store: isolated CueStore) throws -> SessionListPage {
-        var query = query
-        query.scope = .ended
-        query.excluding = try store.sessionPage(.current).items
-            .filter { $0.state.state == .known(.ended) && $0.isCurrent(at: moment) }.map(\.state.sessionID)
-        return try store.sessionPage(query)
-    }
 }
 
 extension SessionListData {
