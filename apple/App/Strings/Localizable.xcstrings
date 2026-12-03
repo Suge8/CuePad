@@ -3002,6 +3002,38 @@
         }
       }
     },
+    "Claude Code 没有登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code isn't signed in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 没有登录"
+          }
+        }
+      }
+    },
+    "Claude Code 的登录状态没读出来：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read Claude Code's sign-in status: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 的登录状态没读出来：%@"
+          }
+        }
+      }
+    },
     "Claude Code 读不到「%@」的项目规则" : {
       "localizations" : {
         "en" : {
@@ -3062,6 +3094,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 没响应，看看 Mac 上的提示"
+          }
+        }
+      }
+    },
+    "Codex 没有报出额度窗口" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex reported no usage windows"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 没有报出额度窗口"
           }
         }
       }
@@ -3490,6 +3538,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CuePad 里只有它在后台开过的 %@ 会话，网页与桌面版里开的不会出现。"
+          }
+        }
+      }
+    },
+    "Grok Build 没有报出额度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok Build reported no usage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok Build 没有报出额度"
           }
         }
       }
@@ -21872,6 +21936,22 @@
         }
       }
     },
+    "读取 Mac 列表失败，额度不再更新：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read the list of Macs; usage limits won't update: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取 Mac 列表失败，额度不再更新：%@"
+          }
+        }
+      }
+    },
     "读取在等回执的话失败，到点不再翻状态、不再主动拉取：%@" : {
       "localizations" : {
         "en" : {
@@ -23372,22 +23452,6 @@
         }
       }
     },
-    "这台 Mac 上没有在线的 Pi 会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Pi session is online on this Mac"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这台 Mac 上没有在线的 Pi 会话"
-          }
-        }
-      }
-    },
     "这台 Mac 上没有找到 %@" : {
       "localizations" : {
         "en" : {
@@ -23400,6 +23464,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 Mac 上没有找到 %@"
+          }
+        }
+      }
+    },
+    "这台 Mac 上没有接入的 Agent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No agents are connected on this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上没有接入的 Agent"
           }
         }
       }
