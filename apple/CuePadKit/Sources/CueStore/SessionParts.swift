@@ -60,10 +60,10 @@ public struct ModelKey: Sendable, Hashable, Codable {
 public struct PiProof: Sendable, Equatable, Decodable {
   public var provider: String
   public var id: String
-  public var account: PiAccount
+  public var account: ModelAccount
   public var at: Date
 
-  public init(provider: String, id: String, account: PiAccount, at: Date) {
+  public init(provider: String, id: String, account: ModelAccount, at: Date) {
     self.provider = provider
     self.id = id
     self.account = account
@@ -76,7 +76,7 @@ public struct PiProof: Sendable, Equatable, Decodable {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     self.init(
       provider: try c.decode(String.self, forKey: .provider), id: try c.decode(String.self, forKey: .id),
-      account: try c.decode(PiAccount.self, forKey: .account), at: Date(timeIntervalSince1970: try c.decode(Double.self, forKey: .at)))
+      account: try c.decode(ModelAccount.self, forKey: .account), at: Date(timeIntervalSince1970: try c.decode(Double.self, forKey: .at)))
   }
 }
 
@@ -89,11 +89,11 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
   public var name: String
   public var thinkingLevels: [ThinkingLevel]
   public var acceptsImages: Bool?
-  public var account: PiAccount?
+  public var account: ModelAccount?
   public var supportsFast: Bool
   public var id: ModelKey { key }
 
-  public init(key: ModelKey, name: String, thinkingLevels: [ThinkingLevel], acceptsImages: Bool? = nil, account: PiAccount? = nil, supportsFast: Bool = false) {
+  public init(key: ModelKey, name: String, thinkingLevels: [ThinkingLevel], acceptsImages: Bool? = nil, account: ModelAccount? = nil, supportsFast: Bool = false) {
     self.key = key
     self.name = name
     self.thinkingLevels = thinkingLevels
@@ -113,7 +113,7 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
       key: ModelKey(provider: try c.decode(String.self, forKey: .provider), id: try c.decode(String.self, forKey: .id)),
       name: try c.decode(String.self, forKey: .name),
       thinkingLevels: try c.decode([String].self, forKey: .thinking).compactMap(ThinkingLevel.init(rawValue:)),
-      acceptsImages: try c.decodeIfPresent(Bool.self, forKey: .images), account: try c.decodeIfPresent(PiAccount.self, forKey: .account),
+      acceptsImages: try c.decodeIfPresent(Bool.self, forKey: .images), account: try c.decodeIfPresent(ModelAccount.self, forKey: .account),
       supportsFast: try c.decodeIfPresent(Bool.self, forKey: .supportsFast) ?? false)
   }
 

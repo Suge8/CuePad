@@ -226,11 +226,36 @@ final class TestApp {
         try executable(AgentKind.claudeCode.facts.command, Self.fakeClaude(loginFails: false), in: bin)
     }
 
+    /// 回额度的假 Codex（app-server）、Grok（ACP）、Antigravity（`agy usage --json`）：只答握手与额度那一个方法，形状照各自的实测（`CodexRuntime+Quota` 等的头注释）
+    func installQuotaAgents(codexUsed: Int = 20, grokUsed: Double = 3, agyRemaining: Double = 0.33) throws {
+        let week = Int(Date.now.timeIntervalSince1970) + 3 * 86_400
+        let rpc = """
+        #!/usr/bin/python3
+        import json, sys
+        def answer(message, result):
+            reply = {"id": message["id"], "result": result}
+            if "jsonrpc" in message: reply["jsonrpc"] = "2.0"
+            print(json.dumps(reply), flush=True)
+        for line in sys.stdin:
+            message = json.loads(line)
+            if "id" not in message: continue
+            method = message.get("method")
+            if method == "initialize": answer(message, {"protocolVersion": 1, "agentCapabilities": {}})
+            elif method == "account/rateLimits/read": answer(message, {"rateLimits": {"limitId": "codex", "primary": {"usedPercent": \(codexUsed), "windowDurationMins": 10080, "resetsAt": \(week)}, "secondary": None, "planType": "pro"}})
+            elif method == "_x.ai/billing": answer(message, {"config": {"creditUsagePercent": \(grokUsed), "currentPeriod": {"type": "USAGE_PERIOD_TYPE_WEEKLY", "start": "2026-11-30T16:27:48.267038+00:00", "end": "2026-12-07T16:27:48.267038+00:00"}}, "subscription_tier": "X Premium+"})
+            else: print(json.dumps({"id": message["id"], "error": {"code": -32601, "message": "Method not found"}}), flush=True)
+        """
+        try executable(AgentKind.codex.facts.command, rpc, in: bin)
+        try executable(AgentKind.grok.facts.command, rpc, in: bin)
+        let usage = #"{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":\#(agyRemaining),"reset_time":"2026-12-10T03:48:49Z"}]}]}}}"#
+        try executable(AgentKind.agy.facts.command, "#!/bin/sh\necho '\(usage)'\n", in: bin)
+    }
+
     func installNode(_ version: String) throws {
         try executable("node", "#!/bin/sh\necho '\(version)'\n", in: bin)
     }
 
-    private var bin: URL { directory.appending(path: "bin") }
+    var bin: URL { directory.appending(path: "bin") }
 
     private func executable(_ name: String, _ script: String, in directory: URL) throws {
         try TestScript.install(script, at: directory.appending(path: name))
@@ -297,7 +322,18 @@ final class TestApp {
             timing: timing,
             commandLineTool: CommandLineToolInstaller(helper: helper, linkDirectory: piPaths.binDirectory, shellPath: { nil }),
             updater: updater,
-            runtimes: { [host, claude] _ in [.pi: host, .claudeCode: claude] },
+            runtimes: { [host, claude, bridge, bin, hostID, paths = AgentPaths(pi: piPaths, environment: agentHomes)] store in
+                let locate: @Sendable () async -> ExecutableLocator = { ExecutableLocator(searchDirectories: [bin]) }
+                func installed(_ kind: AgentKind) -> @Sendable () async -> URL? {
+                    { let url = bin.appending(path: kind.facts.command); return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil }
+                }
+                return [
+                    .pi: host, .claudeCode: claude,
+                    .codex: CodexRuntime(bridge: bridge, paths: paths, brief: "", codex: installed(.codex), locate: locate),
+                    .grok: GrokRuntime(bridge: bridge, paths: paths, brief: "", grok: installed(.grok), locate: locate),
+                    .agy: AgyRuntime(bridge: bridge, paths: paths, store: store, hostID: hostID, brief: "", agy: installed(.agy), locate: locate, transcriptWindow: 3600),
+                ]
+            },
             pasteboard: pasteboard,
             cue: cue ?? CueDependencies(launch: { _, _ in nil }, helper: helper, notifier: RecordingCueNotifier()))
         let services = try! AppServices(location: isolatedLocation, defaults: preferences.defaults, sync: syncSource ?? .custom(sync), mac: mac)

@@ -29,7 +29,9 @@ import Foundation
 ///   能用的只有读文件与 CuePad 的工具，用不着审查。万一仍来问，驱动一律允许（`ACPSession`）。
 struct GrokDialect: ACPDialect {
     var agent: AgentKind { .grok }
-    var arguments: [String] { ["agent", "--no-leader", "stdio"] }
+    var arguments: [String] { Self.arguments }
+    static let arguments = ["agent", "--no-leader", "stdio"]
+    var account: ModelAccount? { AgentKind.grok.quotaAccount }
     var connectsMCPLater: Bool { true }
     /// 排着的 `session/prompt` 还没跑起来时插话，它先以插话补开一轮、再跑那一句（1.0.70 实测）
     var queuesPrompts: Bool { true }

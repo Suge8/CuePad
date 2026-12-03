@@ -4,11 +4,11 @@ import Foundation
 
 @MainActor
 public final class ClaudeCodeRuntime: AgentRuntime {
-    private let bridge: Bridge
-    private let paths: AgentPaths
+    let bridge: Bridge
+    let paths: AgentPaths
     private let brief: String
-    private let claude: @Sendable () async -> URL?
-    private let locate: @Sendable () async -> ExecutableLocator
+    let claude: @Sendable () async -> URL?
+    let locate: @Sendable () async -> ExecutableLocator
     private let store: CueStore
     private let hosted: HostedProcesses
     private let timing: Timing

@@ -17,7 +17,7 @@ struct CodexModel {
     static let provider = AgentKind.codex.modelProvider!
 
     var option: ModelOption {
-        ModelOption(key: ModelKey(provider: Self.provider, id: id), name: name, thinkingLevels: efforts, acceptsImages: seesImages, supportsFast: supportsFast)
+        ModelOption(key: ModelKey(provider: Self.provider, id: id), name: name, thinkingLevels: efforts, acceptsImages: seesImages, account: AgentKind.codex.quotaAccount, supportsFast: supportsFast)
     }
 
     static func thinking(_ effort: String) -> Open<ThinkingLevel> { Open(rawValue: effort == "none" ? "off" : effort) }

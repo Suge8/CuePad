@@ -4,10 +4,10 @@ import Foundation
 
 /// 额度来自 `agy usage --json`（1.5.22 实测：顶层 `status` 为 `SUCCESS`，`command.data.groups[]` 每组 `buckets[]`，
 /// 桶有 `window`、`remaining_fraction`、`reset_time`；没登录时只回一句 "Please sign in…"、退出码 1）。
-/// 它不报账号名，记成这台 Mac 上 agy 登着的那一个号（`account`，模型也记在它上面）。只认 `weekly` 的桶，别的窗口不猜长度；
+/// 它不报账号名，记成这台 Mac 上 agy 登着的那一个号（`AgentKind.quotaAccount`，模型也记在它上面）。只认 `weekly` 的桶，别的窗口不猜长度；
 /// 组名对不上模型，每组只取周桶、不分模型（一组以上时按已用多到少排，记进库时同一窗口只留第一个，即最紧的那组）。
 extension AgyRuntime {
-    nonisolated static let account = PiAccount(kind: .oauth, scope: AgentKind.agy.rawValue)
+    nonisolated static let account = AgentKind.agy.quotaAccount!
     nonisolated static let quotaProvider = AgentKind.agy.modelProvider!
 
     public func refreshQuota() async throws {
@@ -19,12 +19,10 @@ extension AgyRuntime {
             errors = ran.errors
             guard case .finished(let status, let output) = ran.attempt else { throw AgyQuotaError.unreadable(String(localized: "agy usage 没有回应")) }
             let windows = try Self.windows(output, status: status)
-            try await store.recordQuota(
-                QuotaReport(provider: Self.quotaProvider, windows: windows, complete: true, account: Self.account, requestedAt: requestedAt), host: hostID)
+            bridge.emit(.quota(QuotaReport(provider: Self.quotaProvider, windows: windows, complete: true, account: Self.account, requestedAt: requestedAt)))
         } catch {
             Self.log.error("Antigravity 的额度没读出来：\(String(describing: error), privacy: .public)；错误输出：\(errors, privacy: .public)")
-            try await store.recordQuota(
-                QuotaReport(provider: Self.quotaProvider, windows: [], complete: true, account: Self.account, status: .failed, requestedAt: requestedAt), host: hostID)
+            bridge.emit(.quota(QuotaReport(provider: Self.quotaProvider, windows: [], complete: true, account: Self.account, status: .failed, requestedAt: requestedAt)))
             throw error
         }
     }

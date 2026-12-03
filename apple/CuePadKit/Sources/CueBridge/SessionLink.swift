@@ -16,7 +16,6 @@ public protocol SessionLink: AnyObject {
     func configure(_ config: SessionConfig, in id: Session.ID) async throws
     func canNameItself(_ id: Session.ID) -> Bool
     func suggestName(from firstMessage: String, in id: Session.ID) async throws -> String
-    func refreshQuota(in id: Session.ID) async throws
 }
 
 extension SessionLink {
@@ -29,6 +28,5 @@ extension SessionLink {
     public func configure(_ config: SessionConfig, in id: Session.ID) async throws { throw BridgeError.unsupported }
     public func canNameItself(_ id: Session.ID) -> Bool { false }
     public func suggestName(from firstMessage: String, in id: Session.ID) async throws -> String { throw BridgeError.unsupported }
-    public func refreshQuota(in id: Session.ID) async throws { throw BridgeError.unsupported }
 }
 #endif

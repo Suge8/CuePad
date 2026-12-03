@@ -56,11 +56,14 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
   /// （那样每轮额度用得快几倍，也越过它的条款不改身份提示词的线），它的工具权限大脑又一律放行，所以不当。
   public var canBeCue: Bool { self != .agy }
 
-  /// 自己查得到账号额度的家：Mac 上它的运行时去问（`AgentRuntime.refreshQuota()`），额度记在它的 `modelProvider` 下。
-  /// 这类额度归这一家自己管，去留跟接入走（断开时删），不由 Pi 会话的授权证明裁决（`CueStore.retainQuotaSources`）
-  public var reportsQuota: Bool { self == .agy }
+  /// 这家自己报的额度记在哪个号上：这台 Mac 上它此刻登着的那一个。官方输出没有能跨家对上的账号 id（Codex 有，但别家看不到它），
+  /// 所以同一个号经两家看到就是两行（`AccountQuota.reporter` 认出哪家报的）。Pi 看得到的号按授权分区各报各的（扩展给的 `ModelAccount`），为 nil。
+  public var quotaAccount: ModelAccount? { modelProvider.map { _ in ModelAccount(kind: .oauth, scope: rawValue) } }
 
-  public static func reportingQuota(_ provider: String) -> AgentKind? { allCases.first { $0.reportsQuota && $0.modelProvider == provider } }
+  /// 报这条额度的家：提供方与号都是某家自己的（`quotaAccount`）就是它，其余都是 Pi 的扩展报的（Pi 的分区是哈希，撞不上家名）。
+  public static func reporter(provider: String, account: ModelAccount?) -> AgentKind {
+    allCases.first { $0.modelProvider == provider && $0.quotaAccount == account } ?? .pi
+  }
 
   public func modelRef(_ key: ModelKey) -> String { modelProvider != nil ? key.id : "\(key.provider)/\(key.id)" }
 
@@ -83,10 +86,9 @@ public struct AgentCapabilities: OptionSet, Sendable, Hashable {
 
   public static let images = AgentCapabilities(rawValue: 1 << 0)
   public static let retry = AgentCapabilities(rawValue: 1 << 1)
-  public static let quota = AgentCapabilities(rawValue: 1 << 2)
 
   public static func of(_ agent: AgentKind, model: ModelOption?) -> AgentCapabilities {
-    var capabilities: AgentCapabilities = agent == .pi ? [.images, .retry, .quota] : .images
+    var capabilities: AgentCapabilities = agent == .pi ? [.images, .retry] : .images
     if model?.acceptsImages == false { capabilities.remove(.images) }
     return capabilities
   }

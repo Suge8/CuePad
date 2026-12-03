@@ -24,7 +24,7 @@ nonisolated struct Provider: Equatable, Identifiable {
         "openai-codex": ("OpenAI Codex", .codex, "Codex"),
         "claude": ("Anthropic", .claude, "Claude"),
         "codex": ("OpenAI", .codex, "Codex"),
-        "grok": ("xAI", .grok, nil),
+        "grok": ("xAI", .grok, "Grok"),
         "agy": ("Google", .antigravity, "Antigravity"),
         "google": ("Google", .gemini, nil),
         "google-vertex": ("Google Vertex", .gemini, nil),

@@ -134,6 +134,8 @@ final class ClaudeHostedSession: SessionLink {
             }
         case "result":
             result(message, at: now)
+        case "rate_limit_event":
+            if let report = ClaudeCode.quota(message, at: now) { bridge?.emit(.quota(report)) }
         case "command_lifecycle" where message["state"]?.string == "started":
             emit(.turnStarted)
             if let id = message["command_uuid"]?.string.flatMap(UUID.init(uuidString:)) { emit(.received(id)) }

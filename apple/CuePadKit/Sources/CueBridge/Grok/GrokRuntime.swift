@@ -7,9 +7,10 @@ import Foundation
 /// 所以在 Grok 里开、再在 CuePad 里接着的会话没有它。
 @MainActor
 public final class GrokRuntime: AgentRuntime {
-    private let bridge: Bridge
+    let bridge: Bridge
     private let host: ACPHost
     private let home: URL
+    let launchable: () async throws -> (executable: URL, environment: [String: String])
 
     public init(
         bridge: Bridge, paths: AgentPaths, brief: String, grok: @escaping @Sendable () async -> URL?,
@@ -18,10 +19,14 @@ public final class GrokRuntime: AgentRuntime {
         self.bridge = bridge
         let home = paths.home(of: .grok)
         self.home = home
-        host = ACPHost(.grok, bridge: bridge, timing: timing, launching: { _ in
+        let launchable = {
             guard let grok = await grok() else { throw AgentRuntimeError.notInstalled(.grok) }
-            let environment = await locate().environment(launching: grok, overrides: paths.launchEnvironment(of: .grok))
-            return ACPHost.Launching(executable: grok, environment: environment, dialect: GrokDialect(), meta: ["rules": .string(brief)])
+            return (executable: grok, environment: await locate().environment(launching: grok, overrides: paths.launchEnvironment(of: .grok)))
+        }
+        self.launchable = launchable
+        host = ACPHost(.grok, bridge: bridge, timing: timing, launching: { _ in
+            let grok = try await launchable()
+            return ACPHost.Launching(executable: grok.executable, environment: grok.environment, dialect: GrokDialect(), meta: ["rules": .string(brief)])
         }, sessionFile: { cwd, id in Self.sessionFile(in: home, cwd: cwd.path, id: id) })
     }
 

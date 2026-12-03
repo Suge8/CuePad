@@ -34,7 +34,7 @@ extension GrokRuntime {
         let models = (state["availableModels"]?.array ?? []).compactMap { model -> ModelOption? in
             guard let id = model["modelId"]?.string else { return nil }
             let levels = (model["_meta"]?["reasoningEfforts"]?.array ?? []).compactMap { $0["value"]?.string.flatMap(ThinkingLevel.init(rawValue:)) }
-            return ModelOption(key: ModelKey(provider: AgentKind.grok.rawValue, id: id), name: model["name"]?.string ?? id, thinkingLevels: levels)
+            return ModelOption(key: ModelKey(provider: AgentKind.grok.rawValue, id: id), name: model["name"]?.string ?? id, thinkingLevels: levels, account: AgentKind.grok.quotaAccount)
         }
         let current = state["currentModelId"]?.string.map { ModelKey(provider: AgentKind.grok.rawValue, id: $0) }
         return MacAgent(kind: .grok, model: current, models: models)

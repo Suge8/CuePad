@@ -16,7 +16,7 @@ struct ChatGPTTests {
         defer { rig.shutdown() }
         try await rig.store.recordQuota(QuotaReport(provider: "openai-codex", windows: [
             QuotaWindow(seconds: 604_800, used: 0.91, resetsAt: .now.addingTimeInterval(3600)),
-        ], complete: true, account: PiAccount(kind: .oauth, scope: "another-codex-authorization")), host: TestApp.hostID)
+        ], complete: true, account: ModelAccount(kind: .oauth, scope: "another-codex-authorization")), host: TestApp.hostID)
         _ = try await rig.host.open(in: rig.cwd, launchToken: "quota", name: nil, model: nil, thinking: nil)
         let records = try await eventually(rig.store, { try $0.allSessionStates() }) { $0.first?.model != nil }
         let model = try #require(records.first?.model)

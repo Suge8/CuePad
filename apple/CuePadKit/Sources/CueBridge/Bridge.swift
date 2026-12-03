@@ -173,9 +173,27 @@ extension Bridge {
         try await link.configure(config, in: id)
     }
 
-    public func refreshQuota(in id: Session.ID) async throws {
-        try await control(id, needs: .quota).refreshQuota(in: id)
+    /// Pi 看得到的号在会话的扩展里（`PiRuntime.refreshQuota`）：问每个在线、不在升级扩展的会话，各自报它的模型用到的号（扩展的 `QuotaFetcher`），报告经 `SessionChange.quota` 来。
+    /// 没有在线会话就不问：只靠回复顺带更新的号（Pi 自带登录直连的 Claude、Codex）留着上次的观测。
+    public func refreshPiQuota() async throws {
+        let links = piQuotaSlots.compactMap { controls[$0.id] as? PiConnection }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for link in links { group.addTask { try await link.refreshQuota() } }
+            var failure: (any Error)?
+            while let result = await group.nextResult() { if case .failure(let error) = result { failure = failure ?? error } }
+            if let failure { throw failure }
+        }
     }
+
+    /// 在线 Pi 会话看得到的号：变了就该再问一次
+    public var piQuotaSources: [String] {
+        piQuotaSlots.map { slot in
+            let models = slot.session.availableModels + [slot.session.model].compactMap { $0 }
+            return "\(slot.id)/\(models.map { "\($0.key.provider)/\($0.account?.source ?? $0.account?.scope ?? "")" }.sorted().joined(separator: "/"))"
+        }.sorted()
+    }
+
+    private var piQuotaSlots: [Slot] { slots.filter { $0.session.agent == .pi && !$0.session.upgrading } }
 
     public func isTurnRunning(_ id: Session.ID) -> Bool { session(id: id)?.state.isTurnRunning ?? false }
 

@@ -22,6 +22,7 @@ extension MacSyncTests {
     @Test
     func 手机的额度刷新请求经在线会话查到_写回额度与成功() async throws {
         recordingQuotas()
+        services.connectAgents([.pi])
         try await services.executor.start()
         let ext = try await rig.host.connect("sess-1", cwd: "/work/app")
         let resetsAt = Self.resetsAt.timeIntervalSince1970
@@ -44,13 +45,13 @@ extension MacSyncTests {
         #expect(try await quota("openai-codex").windows == [QuotaWindow(seconds: 604_800, used: 0.91, resetsAt: Self.resetsAt)])
     }
 
-    @Test func 手机的额度刷新请求_这台Mac没有在线会话时按失败写回原因() async throws {
+    @Test func 手机的额度刷新请求_这台Mac没有接入的Agent时按失败写回原因() async throws {
         try await services.executor.start()
 
         let request = try await services.store.requestQuotaRefresh(on: TestApp.hostID)
         let done = try await awaitFinished(request.id)
 
-        #expect(done.failure == "这台 Mac 上没有在线的 Pi 会话")
+        #expect(done.failure == "这台 Mac 上没有接入的 Agent")
         #expect(try await services.store.accountQuotas().isEmpty)
     }
 }

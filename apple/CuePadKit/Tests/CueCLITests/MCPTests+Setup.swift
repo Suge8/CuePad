@@ -7,7 +7,7 @@ import Testing
 extension MCPTests {
   private static let opus = ModelOption(
     key: ModelKey(provider: "anthropic", id: "claude-opus-5-5"), name: "Claude Opus 5.5", thinkingLevels: [.low, .medium, .high],
-    account: PiAccount(kind: .oauth, scope: "max-1"), supportsFast: true)
+    account: ModelAccount(kind: .oauth, scope: "max-1"), supportsFast: true)
   private static let gpt = ModelOption(key: ModelKey(provider: "openai-codex", id: "gpt-6"), name: "GPT-6", thinkingLevels: [.low, .high])
 
   private static func enable(_ store: CueStore) async throws {
@@ -49,7 +49,7 @@ extension MCPTests {
           QuotaWindow(seconds: 18_000, used: 0.4, resetsAt: .now.addingTimeInterval(-60)),
           QuotaWindow(seconds: QuotaWindow.week, used: 0.86, resetsAt: .now.addingTimeInterval(2 * 86_400)),
         ],
-        complete: true, account: PiAccount(kind: .oauth, scope: "max-1", name: "Max")),
+        complete: true, account: ModelAccount(kind: .oauth, scope: "max-1", name: "Max")),
       host: "mac-a")
     try CueHealth(phase: .running, shiftStartedAt: .now, runtime: .pi, lastFailure: .init(at: .now, text: "429 rate limited")).write(library: sandbox.directory)
     try await store.noteCueLine("改数据库结构前先问我", source: .you, pinned: true)

@@ -89,7 +89,7 @@ struct CueHostTests {
         let tight = [QuotaWindow(seconds: 18_000, used: 0.9, resetsAt: .now.addingTimeInterval(3600), isBinding: true)]
         for (host, name) in [(TestApp.hostID, "这台"), ("mac-b", "那台")] {
             try await rig.store.recordQuota(
-                QuotaReport(provider: "anthropic", windows: tight, complete: true, account: PiAccount(kind: .oauth, scope: name, name: name)), host: host)
+                QuotaReport(provider: "anthropic", windows: tight, complete: true, account: ModelAccount(kind: .oauth, scope: name, name: name)), host: host)
         }
         try await rig.say("额度吃紧吗")
         let answer = try await rig.message(.cue, containing: "额度吃紧：")

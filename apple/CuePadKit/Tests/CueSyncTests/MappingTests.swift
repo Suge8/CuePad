@@ -36,7 +36,7 @@ import Testing
     _ = try await store.addPreviews([(page, "登录页")], sessionID: "s1")
     try await store.recordQuota(
       QuotaReport(provider: "anthropic", windows: [QuotaWindow(seconds: 18_000, used: 0.2, resetsAt: .now)], complete: true,
-        account: PiAccount(kind: .oauth, scope: "mapping-account")), host: "mac")
+        account: ModelAccount(kind: .oauth, scope: "mapping-account")), host: "mac")
     try await store.addCueMessage(.cue, text: "1.4 打好了，装机验一下", urgent: true, task: card.id)
     try await store.noteCueLine("发布前先跑检查", source: .you, pinned: true, remindAt: .now.addingTimeInterval(60))
     try await store.updateCueProfile { $0.hostID = "mac" }

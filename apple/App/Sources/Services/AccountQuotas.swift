@@ -8,7 +8,7 @@ import CueBridge
 /// 账号额度的唯一界面订阅，与额度刷新唯一的一份状态（`phase`）。
 /// 同一批来源正在查就并进那一次；来源换了，等这一次查完再取最新来源快照，标识与查询使用同一批来源。自动触发在同一批来源没查到后 `cooldown` 内不再问，手动不受限。
 /// 界面离开不取消已启动的共享查询，由查询自己记下终态；尚未启动的自动查询随页面取消。
-/// 结果来自所等那一次的终态（Mac 直接问会话里的扩展；手机等投送请求写回，只有写回成功算查到），这里不另设时限。
+/// 结果来自所等那一次的终态（Mac 直接问各家的运行时；手机等投送请求写回，只有写回成功算查到），这里不另设时限。
 /// 手机上传未获确认时重读请求：已有结果照用，有服务器锚点照原期限等；仍无锚点就结束本次刷新，原请求留给同步重试、下次查询复用。
 /// 不设周期刷新；已有观测的新鲜程度不能证明清单没变化，所以每次触发都问。`items` 是库里的先后，摆出来的先后看在用与此刻剩多少，由显示处经 `QuotaMeter.ordered` 排。
 /// 网关原观测时间只由 readAt 决定，读取清单不会刷新 Claude 的 /usage。
@@ -33,11 +33,19 @@ final class AccountQuotas {
 
     private(set) var items: [AccountQuota] = []
     private(set) var phase: Phase = .idle
+    /// 手机问哪几台 Mac（`AppServices.quotaBatch`）
+    private(set) var macs: [MacAgents] = []
 
     func follow(_ store: CueStore, changed: ([AccountQuota]) async -> Void) async throws {
         for try await items in store.observe({ try $0.accountQuotas() }) where items != self.items {
             self.items = items
             await changed(items)
+        }
+    }
+
+    func followMacs(_ store: CueStore) async throws {
+        for try await macs in store.observe({ try $0.allMacAgents() }) where macs.map(\.hostID) != self.macs.map(\.hostID) || macs.map(\.kinds) != self.macs.map(\.kinds) {
+            self.macs = macs
         }
     }
 
@@ -73,6 +81,11 @@ extension AppServices {
         follow(reporting: { .syncUnavailable(String(localized: "读取额度失败，额度不再更新：\(String(describing: $0))")) }) {
             try await self.accountQuotas.follow(self.store) { await self.alerts?.remind($0) }
         }
+        #if os(iOS)
+        follow(reporting: { .syncUnavailable(String(localized: "读取 Mac 列表失败，额度不再更新：\(String(describing: $0))")) }) {
+            try await self.accountQuotas.followMacs(self.store)
+        }
+        #endif
     }
 
     @discardableResult
@@ -89,59 +102,39 @@ extension AppServices {
     }
 
     #if os(macOS)
-    private var quotaSessions: [Bridge.Slot] { bridge.slots.filter { $0.session.capabilities.contains(.quota) && !$0.session.upgrading } }
-
-    /// 已接入、自己查得到额度的家（`AgentKind.reportsQuota`）
-    private var quotaAgents: [AgentKind] { runtimes.keys.filter { $0.reportsQuota && isConnected($0) }.sorted { $0.rawValue < $1.rawValue } }
-
+    /// 问每家已接入的（`AgentRuntime.refreshQuota`），各自失败各自记；来源是接入的家加上 Pi 在线会话看得到的号
     private var quotaBatch: AccountQuotas.Batch {
-        let sessions = quotaSessions, agents = quotaAgents
-        let key = sessions.map { slot in
-            let models = slot.session.availableModels + [slot.session.model].compactMap { $0 }
-            return "\(slot.id)/\(models.map { "\($0.key.provider)/\($0.account?.source ?? $0.account?.scope ?? "")" }.sorted().joined(separator: "/"))"
-        }.sorted() + agents.map(\.rawValue)
-        return AccountQuotas.Batch(key: key) { await self.queryQuota(in: sessions, agents: agents) }
+        let agents = runtimes.keys.filter(isConnected).sorted { $0.rawValue < $1.rawValue }
+        let key = agents.flatMap { agent in [agent.rawValue] + (runtimes[agent]?.quotaSources ?? []) }
+        return AccountQuotas.Batch(key: key) { await self.queryQuota(agents) }
     }
 
-    private func queryQuota(in sessions: [Bridge.Slot], agents: [AgentKind]) async -> ShownText? {
-        guard !sessions.isEmpty || !agents.isEmpty else { return ShownText("这台 Mac 上没有在线的 Pi 会话") }
-        async let fromSessions = queryQuota(in: sessions)
-        var failure: ShownText?
-        for agent in agents {
-            do { try await runtimes[agent]?.refreshQuota() } catch { failure = failure ?? ShownText(error) }
-        }
-        return await fromSessions ?? failure
-    }
-
-    private func queryQuota(in sessions: [Bridge.Slot]) async -> ShownText? {
-        await withTaskGroup(of: ShownText?.self) { group in
-            for session in sessions {
-                group.addTask { [bridge, id = session.id] in
-                    do { try await bridge.refreshQuota(in: id); return nil }
-                    catch { return ShownText(error) }
-                }
+    private func queryQuota(_ agents: [AgentKind]) async -> ShownText? {
+        guard !agents.isEmpty else { return ShownText("这台 Mac 上没有接入的 Agent") }
+        let asked = agents.map { agent in
+            Task { () -> ShownText? in
+                do { try await runtimes[agent]?.refreshQuota(); return nil } catch { return ShownText(error) }
             }
-            var failure: ShownText?
-            for await result in group { failure = failure ?? result }
-            return failure
         }
+        var failure: ShownText?
+        for task in asked { if let reason = await task.value { failure = failure ?? reason } }
+        return failure
     }
     #else
-    /// 两类 Mac：有能报额度的会话在线的；库里记着自己查额度的家（`AgentKind.reportsQuota`）的额度的，这类没有会话可看，问之前先看它在不在线
+    /// 问每台在线的 Mac（`MacPresence`），它再问它接入的每一家；来源是各台 Mac 与它的 Agent（`MacAgents`），换了就再问
     private var quotaBatch: AccountQuotas.Batch {
-        let live = Set(sessionFeed.live.filter { $0.state.capabilities.contains(.quota) }.map(\.state.hostID))
-        let own = Set(accountQuotas.items.filter { AgentKind.reportingQuota($0.provider) != nil }.map(\.hostID))
-        let hosts = live.union(own).sorted()
-        return AccountQuotas.Batch(key: hosts) { await self.queryQuota(on: hosts, live: live) }
+        let macs = accountQuotas.macs
+        let key = macs.map { "\($0.hostID)/\($0.kinds.map(\.rawValue).joined(separator: ","))" }
+        return AccountQuotas.Batch(key: key) { await self.queryQuota(on: macs.map(\.hostID)) }
     }
 
-    private func queryQuota(on hosts: [String], live: Set<String>) async -> ShownText? {
+    private func queryQuota(on hosts: [String]) async -> ShownText? {
         guard !hosts.isEmpty else { return ShownText("没有能查额度的 Mac") }
         return await withTaskGroup(of: ShownText?.self) { group in
             for host in hosts {
                 group.addTask { [self] in
                     do {
-                        if !live.contains(host) { guard try await store.macOnline(host) else { return nil } }
+                        guard try await store.macOnline(host) else { return nil }
                         var request = try await store.requestQuotaRefresh(on: host)
                         if await sync?.send(recordNames: [request.id.uuidString.lowercased()]) != true {
                             guard let latest = try await store.latest(of: request) else { throw CueStoreError.notFound }

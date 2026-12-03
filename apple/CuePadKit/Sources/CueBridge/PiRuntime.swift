@@ -33,6 +33,10 @@ public final class PiRuntime: AgentRuntime {
 
     public var hostedSessionsOutliveApp: Bool { true }
 
+    public func refreshQuota() async throws { try await bridge.refreshPiQuota() }
+
+    public var quotaSources: [String] { bridge.piQuotaSources }
+
     /// 等它连上桥后返回。会话名、模型与思考强度是 Pi 的启动参数（`--name`、`--model`、`--thinking`），给了就一起生效；模型不存在、没登录这类起来就退出的，抛 `exited` 并带上 Pi 的原话。
     public func open(
         in directory: URL, launchToken: String, name: String?, model: ModelKey?, thinking: ThinkingLevel?

@@ -48,6 +48,8 @@ nonisolated struct QuotaMeter: Equatable {
     let product: String
     let identity: String?
     let source: String?
+    /// Pi 看到的号写“Pi”：同一个产品名有几行时，没有账号名可写的 Pi 的行靠它与那一家自己报的分开（两边证明不了是同一个号，各出一行）
+    let via: String?
     var shownIdentity: String?
     let status: Status?
     let owes: Bool
@@ -67,6 +69,7 @@ nonisolated struct QuotaMeter: Equatable {
         account = Dotted(quota.account?.label(provider: quota.provider) ?? Provider(id: quota.provider).account, source).visible
         (product, identity) = Self.names(quota)
         self.source = source
+        via = quota.account?.source == nil && quota.reporter == .pi ? AgentKind.pi.name : nil
         usageURL = quota.account?.usageURL(provider: quota.provider)
         status = switch quota.reading(at: now) {
         case .observed: quota.isStale(at: now) ? quota.observedAt.map(Status.stale) : nil
@@ -140,7 +143,7 @@ nonisolated struct QuotaMeter: Equatable {
         for (_, indices) in Dictionary(grouping: meters.indices, by: { meters[$0].product }) where indices.count > 1 {
             let short = indices.map { meters[$0].identity.map { $0.split(separator: "@").first.map(String.init) ?? $0 } }
             let unique = Set(short.compactMap { $0 }).count == short.count
-            for (index, name) in zip(indices, short) { meters[index].shownIdentity = unique ? name : meters[index].identity }
+            for (index, name) in zip(indices, short) { meters[index].shownIdentity = (unique ? name : meters[index].identity) ?? meters[index].via }
         }
         return meters
     }

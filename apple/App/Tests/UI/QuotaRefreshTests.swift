@@ -19,25 +19,23 @@ struct QuotaRefreshTests {
         try await (app ?? self.app).services.store.deliveryRequests().filter { $0.mode == .known(.quota) }
     }
 
-    private func macWithQuota(_ agent: AgentKind, in app: TestApp? = nil) async throws {
-        let app = app ?? self.app, services = app.services!, store = services.store
-        try await store.recordQuota(
-            QuotaReport(provider: "anthropic", windows: [], complete: true, account: PiAccount(kind: .oauth, scope: "a")), host: "mac-x")
-        try await app.runtimeRecorder(on: "mac-x").update(sessionID: "s-\(agent.rawValue)", state: .thinking, title: "atlas", agent: agent)
-        await services.sync?.start()
-        services.startSessionFeed()
-        services.startAccountQuotas()
-        try await eventually("会话与额度到界面") { !services.sessionFeed.live.isEmpty && !services.accountQuotas.items.isEmpty }
+    /// 一台用过 CuePad 的 Mac（`MacAgents`），在线的写下在线记录
+    private func recordMac(_ host: String, online: Bool = true, in app: TestApp? = nil) async throws {
+        let store = (app ?? self.app).services.store
+        try await store.recordMacAgents(host: host, name: host, [MacAgent(kind: .pi, model: nil, models: [])])
+        if online { try await store.recordMacPresence(host: host) { true } }
     }
 
-    @Test func 只有自己查额度的家的Mac_在线才问它() async throws {
-        try await store.recordQuota(
-            QuotaReport(provider: try #require(AgentKind.agy.modelProvider), windows: [], complete: true, account: PiAccount(kind: .oauth, scope: "agy")),
-            host: "mac-y")
+    private func follow(_ app: TestApp? = nil, until key: [String] = ["mac-x/pi"]) async throws {
+        let services = (app ?? self.app).services!
         await services.sync?.start()
-        services.startSessionFeed()
         services.startAccountQuotas()
-        try await eventually("额度到界面") { services.quotaRefreshKey == ["mac-y"] }
+        try await eventually("Mac 到界面") { services.quotaRefreshKey == key }
+    }
+
+    @Test func 不在线的Mac不问_在线了才问() async throws {
+        try await recordMac("mac-y", online: false)
+        try await follow(until: ["mac-y/pi"])
 
         #expect(await services.refreshQuota(.manual) == nil)
         #expect(try await quotaRequests().isEmpty, "那台 Mac 不在线：不问")
@@ -51,25 +49,25 @@ struct QuotaRefreshTests {
     }
 
     @Test func 没查到保留原因_冷却内自动不再问_重试照问() async throws {
-        try await macWithQuota(.pi)
-        #expect(services.quotaRefreshKey == ["mac-x"])
+        try await recordMac("mac-x")
+        try await follow()
         let answered = Mutex(0)
         let mac = DeliveryExecutor(store: store, hostID: "mac-x", onIssue: { _ in }) { _, _ in
             answered.withLock { count in
                 count += 1
-                return count == 1 ? .failed(ShownText("这台 Mac 上没有在线的 Pi 会话")) : .succeeded
+                return count == 1 ? .failed(ShownText("这台 Mac 上没有接入的 Agent")) : .succeeded
             }
         }
         try await mac.start()
         defer { await mac.stop() }
 
         let failure = await services.refreshQuota(.automatic)
-        #expect(failure?.text == "这台 Mac 上没有在线的 Pi 会话")
-        guard case .failed(let reason, ["mac-x"], _) = services.accountQuotas.phase else {
+        #expect(failure?.text == "这台 Mac 上没有接入的 Agent")
+        guard case .failed(let reason, ["mac-x/pi"], _) = services.accountQuotas.phase else {
             Issue.record("明细里该有没查到的原因：\(services.accountQuotas.phase)")
             return
         }
-        #expect(reason.text == "这台 Mac 上没有在线的 Pi 会话")
+        #expect(reason.text == "这台 Mac 上没有接入的 Agent")
 
         #expect(await services.refreshQuota(.automatic) == nil)
         #expect(try await quotaRequests().count == 1)
@@ -80,14 +78,15 @@ struct QuotaRefreshTests {
     }
 
     @Test func 页面取消不取消查询_同来源并发合并_换来源不受旧冷却限制() async throws {
-        try await macWithQuota(.pi)
+        try await recordMac("mac-x")
+        try await follow()
         let gate = AsyncStream<Void>.makeStream()
         let attempts = Mutex(0)
         let mac = DeliveryExecutor(store: store, hostID: "mac-x", onIssue: { Issue.record("\($0)") }) { _, _ in
             let first = attempts.withLock { count in count += 1; return count == 1 }
             if first {
                 for await _ in gate.stream { break }
-                return .failed(ShownText("这台 Mac 上没有在线的 Pi 会话"))
+                return .failed(ShownText("这台 Mac 上没有接入的 Agent"))
             }
             return .succeeded
         }
@@ -103,10 +102,10 @@ struct QuotaRefreshTests {
         page.cancel()
         gate.continuation.finish()
         let failure = await page.value
-        #expect(failure?.text == "这台 Mac 上没有在线的 Pi 会话")
+        #expect(failure?.text == "这台 Mac 上没有接入的 Agent")
         #expect(await details.value == failure)
         #expect(try await quotaRequests().count == 1)
-        guard case .failed(_, ["mac-x"], _) = services.accountQuotas.phase else {
+        guard case .failed(_, ["mac-x/pi"], _) = services.accountQuotas.phase else {
             Issue.record("页面取消后仍应记下这次失败")
             await mac.stop()
             return
@@ -114,8 +113,8 @@ struct QuotaRefreshTests {
         #expect(await services.refreshQuota(.automatic) == nil)
         #expect(try await quotaRequests().count == 1)
 
-        try await app.runtimeRecorder(on: "mac-y").update(sessionID: "new-pi", state: .thinking, title: "new", agent: .pi)
-        try await eventually("来源变为两台 Mac") { services.quotaRefreshKey == ["mac-x", "mac-y"] }
+        try await recordMac("mac-y")
+        try await eventually("来源变为两台 Mac") { services.quotaRefreshKey == ["mac-x/pi", "mac-y/pi"] }
         let other = DeliveryExecutor(store: store, hostID: "mac-y", onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
         try await other.start()
         #expect(await services.refreshQuota(.automatic) == nil)
@@ -126,7 +125,8 @@ struct QuotaRefreshTests {
     }
 
     @Test(arguments: [false, true]) func 查询途中来源变化_取消等待页不启动新查询_冷却对应实际来源(cancelPage: Bool) async throws {
-        try await macWithQuota(.pi)
+        try await recordMac("mac-x")
+        try await follow()
         let gate = AsyncStream<Void>.makeStream()
         let attempts = Mutex(0)
         let firstMac = DeliveryExecutor(store: store, hostID: "mac-x", onIssue: { Issue.record("\($0)") }) { _, _ in
@@ -145,8 +145,8 @@ struct QuotaRefreshTests {
         }
         let first = Task { await services.refreshQuota(.automatic) }
         try await eventually("第一轮查询已交给 Mac") { attempts.withLock { $0 } == 1 }
-        try await app.runtimeRecorder(on: "mac-y").update(sessionID: "second-pi", state: .thinking, title: "second", agent: .pi)
-        try await eventually("第二台 Mac 到达界面") { services.quotaRefreshKey == ["mac-x", "mac-y"] }
+        try await recordMac("mac-y")
+        try await eventually("第二台 Mac 到达界面") { services.quotaRefreshKey == ["mac-x/pi", "mac-y/pi"] }
         var entered = false
         let waiting = Task {
             entered = true
@@ -154,8 +154,8 @@ struct QuotaRefreshTests {
         }
         try await eventually("来源改变的页面已开始等待") { entered }
         if cancelPage { waiting.cancel() }
-        try await app.runtimeRecorder(on: "mac-z").update(sessionID: "last-pi", state: .thinking, title: "last", agent: .pi)
-        try await eventually("最后一台 Mac 到达界面") { services.quotaRefreshKey == ["mac-x", "mac-y", "mac-z"] }
+        try await recordMac("mac-z")
+        try await eventually("最后一台 Mac 到达界面") { services.quotaRefreshKey == ["mac-x/pi", "mac-y/pi", "mac-z/pi"] }
         gate.continuation.finish()
         #expect(await first.value == nil)
         let result = await waiting.value
@@ -177,7 +177,8 @@ struct QuotaRefreshTests {
         let cloud = ReceiptTests.WeakCloud()
         let app = TestApp(sync: .built { CloudSync(store: $0) { cloud } })
         let services = app.services!, store = services.store
-        try await macWithQuota(.pi, in: app)
+        try await recordMac("mac-x", in: app)
+        try await follow(app)
         await cloud.setDown(true)
 
         let failure = await services.refreshQuota(.automatic)
@@ -186,7 +187,7 @@ struct QuotaRefreshTests {
         #expect(request.serverAt == nil)
         #expect(request.status == .known(.pending))
         #expect(await cloud.holds(request.id) == false)
-        guard case .failed(let reason, ["mac-x"], _) = services.accountQuotas.phase else {
+        guard case .failed(let reason, ["mac-x/pi"], _) = services.accountQuotas.phase else {
             Issue.record("未确认上传应结束本次刷新并保留原因")
             return
         }
@@ -210,7 +211,8 @@ struct QuotaRefreshTests {
         let cloud = SimulatedCloud(now: { clock.now })
         let app = TestApp(sync: .built { CloudSync(store: $0) { cloud } }, timing: clock.timing)
         let services = app.services!, store = services.store
-        try await macWithQuota(.pi, in: app)
+        try await recordMac("mac-x", in: app)
+        try await follow(app)
 
         let query = Task { await services.refreshQuota(.automatic) }
         let request = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.quota) } }) { $0 != nil })
@@ -218,7 +220,8 @@ struct QuotaRefreshTests {
         clock.advance(.seconds(DeliveryRequest.phaseLimit + Speech.receiptLimit + 1))
 
         #expect(await query.value == Speech.unconfirmedReason)
-        guard case .failed(let reason, ["mac-x"], _) = services.accountQuotas.phase else {
+        try await store.recordMacPresence(host: "mac-x") { true }
+        guard case .failed(let reason, ["mac-x/pi"], _) = services.accountQuotas.phase else {
             Issue.record("明细里该有没查到的原因：\(services.accountQuotas.phase)")
             return
         }

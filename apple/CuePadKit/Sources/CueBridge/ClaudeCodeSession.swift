@@ -14,7 +14,7 @@ enum ClaudeCode {
     }
 
     static func model(_ id: String, name: String? = nil, levels: [ThinkingLevel] = []) -> ModelOption {
-        ModelOption(key: ModelKey(provider: provider, id: id), name: name ?? id, thinkingLevels: levels)
+        ModelOption(key: ModelKey(provider: provider, id: id), name: name ?? id, thinkingLevels: levels, account: AgentKind.claudeCode.quotaAccount)
     }
 
     /// 去掉 `default` 那项（"Default (recommended)"）：它解析到的是推荐的模型，不一定是配置的，名字也不说是哪个模型；

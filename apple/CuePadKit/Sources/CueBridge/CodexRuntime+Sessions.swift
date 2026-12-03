@@ -33,7 +33,7 @@ extension CodexRuntime {
     }
 
     func option(_ model: String) -> ModelOption {
-        models?.first { $0.id == model }?.option ?? ModelOption(key: ModelKey(provider: CodexModel.provider, id: model), name: model, thinkingLevels: [])
+        models?.first { $0.id == model }?.option ?? ModelOption(key: ModelKey(provider: CodexModel.provider, id: model), name: model, thinkingLevels: [], account: AgentKind.codex.quotaAccount)
     }
 
     func attach(_ session: Session, driver: CodexDriver) {
