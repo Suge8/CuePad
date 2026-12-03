@@ -6,7 +6,7 @@ import SwiftUI
 /// 各家 Agent 一排圆钮：接入的实心墨底反白图形，没接入的淡底灰图形，名字在下；点一下接入或断开。
 /// 要装、要升级、缺前置的，圆钮右上角一颗琥珀点，点圆钮从它长出气泡，里面是现状与安装、升级或去官网；没装上、出错的是红点。
 /// 安装中圆钮里转圈，点它看气泡里走着的表（`InstallClock`）。
-/// 那句原因只进气泡、悬停提示与读屏，不进排版：名字只占一行，一排的高度不随状态变。
+/// 那句原因只进气泡、悬停提示与读屏，不进排版：名字区固定两行高，一排的高度不随状态变。
 /// 说明合成组标题旁的一个问号（`Help`）。名字居中在各自圆钮下，可以比圆钮宽；怎么排见 `DiscRow`。
 struct AgentDock: View {
     var body: some View {
@@ -86,8 +86,11 @@ private struct AgentTile: View {
                 .cornerDot(round: true) {
                     if let dot { StatusDot(color: dot, rim: palette.desk).transition(.opacity) }
                 }
-                Text(verbatim: kind.name).font(Typography.metaBold).foregroundStyle(connected ? palette.ink : palette.ink3)
-                    .lineLimit(1).fixedSize()
+                NameBox {
+                    Text(verbatim: kind.name).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+                    ForEach(kind.name.split(separator: " "), id: \.self) { Text(verbatim: String($0)).hidden() }
+                }
+                .font(Typography.metaBold).foregroundStyle(connected ? palette.ink : palette.ink3)
             }
             .padding(.vertical, Spacing.tight)
             .opacity(enabled ? 1 : ControlMetrics.disabledOpacity)
@@ -192,8 +195,29 @@ extension AgentKind {
     var readsAllSessions: Bool { self != .opencode && self != .dsh }
 }
 
-/// 一排圆钮，每颗占圆钮与名字里宽的那个、以圆钮中线居中：满排时第一颗的左缘与最后一颗的右缘顶到行区两端，中间等距。
-/// 相邻两颗的占位隔不出 `gap` 就换行，各行均分（七颗是 4 + 3，不是 6 + 1），各行用同一组中线、靠左。
+/// 名字（第一个子视图）按词折、在给的宽里居中：宽至少是最长那个词（其后几个隐藏的子视图量出来），给得再宽也只到一行排得下为止
+private struct NameBox: Layout {
+    private func width(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
+        let longest = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        let whole = subviews[0].sizeThatFits(.unspecified).width
+        return max(longest, min(proposal.width ?? whole, whole))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = width(proposal, subviews)
+        return CGSize(width: width, height: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: nil))
+        }
+    }
+}
+
+/// 一排圆钮，每颗至少占圆钮与名字里最长那个词宽的那个（给它零宽时量出的宽）、以圆钮中线居中：
+/// 满排时第一颗占位的左缘与最后一颗的右缘顶到行区两端，中线等距；相邻两颗的占位隔不出 `gap` 就换行，各行均分（七颗是 4 + 3，不是 6 + 1），
+/// 各行用同一组中线、靠左。相邻两颗之间多出的空对半分给两边的名字（放得下就不折），首末两颗不往行区外伸。
 private struct DiscRow: Layout {
     let gap: CGFloat
     let lineSpacing: CGFloat
@@ -201,42 +225,53 @@ private struct DiscRow: Layout {
     private struct Grid {
         let columns: Int
         let centers: [CGFloat]
+        /// 每列的名字最宽给到多少
+        let widths: [CGFloat]
     }
 
-    private func grid(_ width: CGFloat, _ widths: [CGFloat]) -> Grid {
-        var fits = widths.count
+    private func grid(_ width: CGFloat, _ least: [CGFloat]) -> Grid {
+        var fits = least.count
         while true {
-            let rows = (widths.count + fits - 1) / fits
-            let columns = (widths.count + rows - 1) / rows
-            let halves = (0..<columns).map { column in stride(from: column, to: widths.count, by: columns).map { widths[$0] / 2 }.max() ?? 0 }
+            let rows = (least.count + fits - 1) / fits
+            let columns = (least.count + rows - 1) / rows
+            let halves = (0..<columns).map { column in stride(from: column, to: least.count, by: columns).map { least[$0] / 2 }.max() ?? 0 }
             let step = columns > 1 ? (width - halves[0] - halves[columns - 1]) / CGFloat(columns - 1) : 0
-            if columns == 1 || zip(halves, halves.dropFirst()).allSatisfy({ step >= $0 + $1 + gap }) {
-                return Grid(columns: columns, centers: (0..<columns).map { halves[0] + CGFloat($0) * step })
+            let spare = zip(halves, halves.dropFirst()).map { step - gap - $0 - $1 }
+            if columns == 1 || spare.allSatisfy({ $0 >= 0 }) {
+                let widths = halves.indices.map { column in
+                    column == 0 || column == columns - 1 ? 2 * halves[column] : 2 * halves[column] + min(spare[column - 1], spare[column])
+                }
+                return Grid(columns: columns, centers: (0..<columns).map { halves[0] + CGFloat($0) * step }, widths: widths)
             }
             fits = columns - 1
         }
     }
 
-    private func heights(_ columns: Int, _ sizes: [CGSize]) -> [CGFloat] {
-        stride(from: 0, to: sizes.count, by: columns).map { start in sizes[start..<min(start + columns, sizes.count)].map(\.height).max() ?? 0 }
+    private func layout(_ width: CGFloat, _ subviews: Subviews) -> (grid: Grid, heights: [CGFloat]) {
+        let grid = grid(width, subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width })
+        let heights = stride(from: 0, to: subviews.count, by: grid.columns).map { start in
+            (start..<min(start + grid.columns, subviews.count)).map {
+                subviews[$0].sizeThatFits(ProposedViewSize(width: grid.widths[$0 - start], height: nil)).height
+            }.max() ?? 0
+        }
+        return (grid, heights)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let width = proposal.width ?? sizes.map(\.width).reduce(0, +) + gap * CGFloat(max(sizes.count - 1, 0))
-        let heights = heights(grid(width, sizes.map(\.width)).columns, sizes)
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +) + gap * CGFloat(max(subviews.count - 1, 0))
+        let heights = layout(width, subviews).heights
         return CGSize(width: width, height: heights.reduce(0, +) + lineSpacing * CGFloat(max(heights.count - 1, 0)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let grid = grid(bounds.width, sizes.map(\.width))
+        let (grid, heights) = layout(bounds.width, subviews)
         var y = bounds.minY
-        for (row, height) in heights(grid.columns, sizes).enumerated() {
-            for (column, center) in grid.centers.enumerated() {
+        for (row, height) in heights.enumerated() {
+            for column in 0..<grid.columns {
                 let index = row * grid.columns + column
                 guard index < subviews.count else { break }
-                subviews[index].place(at: CGPoint(x: bounds.minX + center, y: y), anchor: .top, proposal: .unspecified)
+                subviews[index].place(
+                    at: CGPoint(x: bounds.minX + grid.centers[column], y: y), anchor: .top, proposal: ProposedViewSize(width: grid.widths[column], height: nil))
             }
             y += height + lineSpacing
         }

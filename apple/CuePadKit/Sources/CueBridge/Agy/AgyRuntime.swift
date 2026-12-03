@@ -57,6 +57,7 @@ public final class AgyRuntime: AgentRuntime {
     public func stop() -> @concurrent @Sendable () async -> Void {
         backfill?.cancel()
         backfill = nil
+        indexing = false
         return host.stop()
     }
 
