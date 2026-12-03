@@ -4,6 +4,5 @@
   "codex": { "version": "0.167.0", "npm": "@openai/codex", "bin": "codex" },
   "grok": { "version": "1.0.70", "url": "https://x.ai/cli/grok-1.0.70-macos-aarch64", "sha256": "5c8a688251bf61e35370b828b6a353b0a20fcc3f64000de8a91d426039f29cec", "bin": "grok" },
   "dsh": { "version": "0.2.1-rc.5", "npm": "@deepseek-ai/dsh", "bin": "dsh" },
-  "opencode": { "version": "2.2.6", "npm": "@opencode/cli", "bin": "opencode" },
-  "agy": { "version": "1.5.22", "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.22-5241614164164608/darwin-arm/cli_mac_arm64.tar.gz", "sha512": "0c48778d90b3e30b90d037e5049b359f4b74c90b63bf080d68f3362808a948aaf09e5476ad114b962c0135a5a6c91a1490228266bf406d5b5d3d0aee423e2f80", "member": "antigravity", "bin": "agy" }
+  "opencode": { "version": "2.2.6", "npm": "@opencode/cli", "bin": "opencode" }
 }
