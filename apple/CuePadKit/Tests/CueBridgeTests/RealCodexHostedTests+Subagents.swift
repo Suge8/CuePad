@@ -45,8 +45,24 @@ extension RealCodexHostedTests {
         }
     }
 
-    @Test(arguments: [false, true]) func aSubagentLeftRunningIsReadBackBeforeSettling(childUnreadableWhileParentRuns: Bool) async throws {
-        try await withCodexRig(model: "gpt-6-luna", readFault: childUnreadableWhileParentRuns ? .whileParentRuns : nil) { rig in
+    enum ChildTiming: String, CaseIterable, CustomTestStringConvertible {
+        case asItHappens
+        /// 父会话这一轮在跑时读不到子线程
+        case unreadableWhileParentRuns
+        /// 子线程的第一轮晚于父会话这一轮结束才开跑（`CodexReadFault.lateChild`）
+        case startsAfterParentTurn
+
+        var testDescription: String { rawValue }
+    }
+
+    @Test(arguments: ChildTiming.allCases) func aSubagentLeftRunningIsReadBackBeforeSettling(child: ChildTiming) async throws {
+        let fault: CodexReadFault.Mode? = switch child {
+        case .asItHappens: nil
+        case .unreadableWhileParentRuns: .whileParentRuns
+        case .startsAfterParentTurn: .pass
+        }
+        try await withCodexRig(model: "gpt-6-luna", readFault: fault) { rig in
+            rig.readFault?.lateChild = child == .startsAfterParentTurn
             let gate = rig.model.gate()
             rig.model.on("Spawn one subagent called fruit") { request in
                 request.step == 0
@@ -80,6 +96,27 @@ extension RealCodexHostedTests {
             #expect(dispatched < turn && turn <= answered, "\(dispatched) \(turn) \(answered)")
             let roster = try #require(rig.bridge.session(id: id)?.subagents)
             #expect(roster.map(\.name) == ["fruit"] && roster.first?.phase == .known(.done))
+        }
+    }
+
+    /// 刚派出、第一轮晚于父会话这一轮结束才开跑的子代理算在跑；它随后被叫停或出错，父会话照样歇下，不停在"在等子代理"
+    @Test(arguments: [SubagentPhase.interrupted, .failed]) func aSubagentStartingLateThatEndsBadlyLetsTheParentSettle(ends: SubagentPhase) async throws {
+        try await withCodexRig(model: "gpt-6-luna", readFault: .pass) { rig in
+            rig.readFault?.lateChild = true
+            rig.model.on("Spawn one subagent called fruit") { request in
+                switch request.step {
+                case 0: .call("spawn_agent", ["task_name": "fruit", "message": "Child task: fruit. Reply with BANANA.", "fork_turns": "none"])
+                case 1 where ends == .interrupted: .call("interrupt_agent", ["target": "fruit"])
+                default: .say("DISPATCHED")
+                }
+            }
+            rig.model.on("Child task: fruit", ends == .failed ? .fail("boom") : .hang)
+            let id = try await open(rig, "token-late")
+
+            try await rig.bridge.send(SessionMessage(text: "Spawn one subagent called fruit and do not wait for it."), to: id)
+            try await eventually("子代理收尾后父会话歇下") {
+                rig.bridge.session(id: id)?.state == .settled && rig.bridge.session(id: id)?.subagents.first?.phase == .known(ends)
+            }
         }
     }
 }
