@@ -73,7 +73,7 @@ struct MenuButton<Label: View>: View {
         }
         .menuStyle(.button).buttonStyle(PressStyle(press)).menuIndicator(.hidden).fixedSize()
         .accessibilityValue(value ?? "")
-        .accessibilityHint(hint.map { Text($0) } ?? Text(verbatim: ""))
+        .accessibilityHint(hint.map { Text(verbatim: String(localized: $0)) } ?? Text(verbatim: ""))
     }
     #endif
 }
@@ -104,8 +104,8 @@ struct ChoiceMenuItems: View {
     }
 
     @ViewBuilder private func content(_ choice: ChoiceMenu.Choice) -> some View {
-        Text(choice.title)
-        if let subtitle = choice.subtitle { Text(subtitle) }
+        Text(verbatim: String(localized: choice.title))
+        if let subtitle = choice.subtitle { Text(verbatim: String(localized: subtitle)) }
         choice.image?.image
     }
 }

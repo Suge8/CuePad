@@ -148,7 +148,7 @@ private struct SwipeRow: ViewModifier {
                     .frame(width: stretched ? max(width - 16, Self.pill.width) : Self.pill.width, height: Self.pill.height)
                     .background(action.tone.fill(palette), in: .capsule)
                 if size.height >= Self.labelHeight {
-                    Text(action.title).font(Typography.caption).foregroundStyle(palette.ink2).lineLimit(1).fixedSize()
+                    Text(verbatim: String(localized: action.title)).font(Typography.caption).foregroundStyle(palette.ink2).lineLimit(1).fixedSize()
                 }
             }
             .scaleEffect(0.6 + 0.4 * progress)

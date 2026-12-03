@@ -53,8 +53,8 @@ private struct PhoneCallStatus: View {
             HStack(spacing: Spacing.item) {
                 CueVoiceSignal(presentation: presentation, seed: !active)
                 ZStack(alignment: .leading) {
-                    ForEach(Self.titles, id: \.key) { Text($0).hidden() }
-                    Text(title)
+                    ForEach(Self.titles, id: \.key) { Text(verbatim: String(localized: $0)).hidden() }
+                    Text(verbatim: String(localized: title))
                         .foregroundStyle(palette.ink2)
                         .overlay(alignment: .trailing) {
                             if presentation.needsAttention {

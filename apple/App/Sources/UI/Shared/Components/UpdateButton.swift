@@ -28,7 +28,7 @@ private struct UpdateGlyph: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Label { Text(offer.title) } icon: { Image(.updates).foregroundStyle(offer.blocksSync ? palette.waiting : palette.signature) }
+        Label { Text(verbatim: String(localized: offer.title)) } icon: { Image(.updates).foregroundStyle(offer.blocksSync ? palette.waiting : palette.signature) }
     }
 }
 
@@ -83,7 +83,7 @@ private struct UpdateDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(offer.title).font(Typography.secondaryBold).foregroundStyle(palette.ink)
+                Text(verbatim: String(localized: offer.title)).font(Typography.secondaryBold).foregroundStyle(palette.ink)
                 ForEach(lines, id: \.self) { Text($0).font(Typography.meta).foregroundStyle(palette.ink2) }
             }
             if let step {

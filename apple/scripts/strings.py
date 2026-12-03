@@ -6,7 +6,8 @@ CuePadKit 的字查主程序这份，String(localized:) 默认就是 main bundle
                      缺英文的写进 apple/.derived/strings-todo.json（键 → 出处）
   strings.py set     从标准输入读 {"中文键": "English" | {"one": "…", "other": "…"}} 写进英文（复数按第一个数字参数分）；占位符要与键一致
   strings.py find <词>  列出键里含这个词的界面字与它们的英文：给新字定名词的英文前先查，同一个词只有一种译法
-  strings.py check   xc.sh check 在 iOS 构建后调：这次构建抽到的字都在目录里，每条都有英文且占位符对得上
+  strings.py check   xc.sh check 在 iOS 构建后调：这次构建抽到的字都在目录里，每条都有英文且占位符对得上；
+                     界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）
 """
 import json, os, re, subprocess, sys
 from glob import glob
@@ -149,6 +150,43 @@ def find():
             print(f"{key} → {' | '.join(english(entry))}")
 
 
+# 换掉圆体-简（Typography+Rounded.swift）或系统修好这个行为后，连同 check 里的调用一起删
+SQUEEZE_CALL = re.compile(r'\b(?:Text|Button|Toggle|Label|Link|Menu|Picker|Section|LabeledContent)\(\s*"((?:[^"\\\n]|\\.)*)"')
+SQUEEZE_PUNCT = re.compile(r"[，。：、；！？](?=.)")
+UNDRAWN = re.compile(r"\.(?:help|accessibility\w*)$")  # 悬停提示由系统用系统字体画，读屏标签只读不画
+
+
+def enclosing(text, i):
+    """i 处往外各层未闭合的调用名，到所在的块为止。"""
+    names, depth = [], 0
+    while i > 0:
+        i -= 1
+        if text[i] == ")":
+            depth += 1
+        elif text[i] == "(":
+            if depth:
+                depth -= 1
+            else:
+                names.append(re.search(r"[\w.]*$", text[:i]).group())
+        elif text[i] in "{}" and not depth:
+            return names
+    return names
+
+
+def squeezed():
+    """翻译字面量带着简体中文排版语言进 SwiftUI Text，圆体-简没有半宽标点字形，句中的全角标点后会多出半个字宽；原样显示的不带排版语言。"""
+    hits = []
+    for path in sorted(glob(f"{APPLE}/App/**/*.swift", recursive=True)):
+        if "/Tests/" in path or "/UI/Debug/" in path:
+            continue
+        text = open(path).read()
+        hits += [f"{os.path.relpath(path, APPLE)}:{text.count(chr(10), 0, m.start()) + 1} 「{m.group(1)}」" for m in SQUEEZE_CALL.finditer(text)
+                 if SQUEEZE_PUNCT.search(m.group(1)) and not any(UNDRAWN.search(n) for n in enclosing(text, m.start()))]
+    if hits:
+        hits.append("句中带全角标点的翻译字面量直接交给文字控件，圆体-简下标点后多出半个字宽：改成 Text(verbatim: String(localized: …))，按钮等控件的标题传 String(localized: …)")
+    return hits
+
+
 def check():
     catalogs = {t: load(t)["strings"] for t in CATALOGS}
     bad = [f"{os.path.relpath(d['source'], APPLE)}:{s['location']['startingLine']} 「{s['key']}」不在目录里"
@@ -156,8 +194,11 @@ def check():
            if s["key"] not in catalogs.get(t, {})]
     bad += [f"「{k}」{why}" for c in catalogs.values() for k, e in c.items() if (why := problems(k, e))]
     bad += [f"「{k}」写了{word}：{fix}" for k in catalogs["Localizable"] for word, fix in BANNED.items() if word in k]
+    bad = sorted(set(bad))
     if bad:
-        sys.exit("\n".join(sorted(set(bad))) + "\n界面文字没对齐：xc.sh strings 收进目录，strings.py set 补英文（见头注释）")
+        bad.append("界面文字没对齐：xc.sh strings 收进目录，strings.py set 补英文（见头注释）")
+    if bad := bad + squeezed():
+        sys.exit("\n".join(bad))
 
 
 if __name__ == "__main__":

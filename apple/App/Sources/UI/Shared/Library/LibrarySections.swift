@@ -144,7 +144,7 @@ struct TidyLabel: View {
             #if os(iOS)
             Image(.send).imageScale(.small)
             #endif
-            Text(title)
+            Text(verbatim: String(localized: title))
         }
         .opacity(working ? 0 : 1)
         .overlay { if working { Spinner(.mini) } }

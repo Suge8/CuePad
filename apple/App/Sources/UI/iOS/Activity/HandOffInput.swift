@@ -115,7 +115,7 @@ struct HandOffInput: View {
                     }
                 }),
             ], accessibilityLabel: chosen.map { "交给 \($0.state.title)，点开换会话" } ?? "交给新会话") {
-                DestinationChip(title: Text(chosen.map { "交给 \($0.state.title)" } ?? "交给 新会话")) {
+                DestinationChip(title: Text(verbatim: String(localized: chosen.map { "交给 \($0.state.title)" } ?? "交给 新会话"))) {
                     if let chosen { StateDot(shown: workspace.shown(chosen), size: 7) }
                 }
             }

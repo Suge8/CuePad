@@ -9,15 +9,15 @@ extension View {
             if let field {
                 self.alert(Text(title), isPresented: isPresented) {
                     TextField(String(localized: field.prompt), text: field.text)
-                    ForEach(buttons) { button in Button(role: button.role, action: button.action) { Text(button.title) }.disabled(button.disabled) }
+                    ForEach(buttons) { button in Button(role: button.role, action: button.action) { Text(verbatim: String(localized: button.title)) }.disabled(button.disabled) }
                 } message: {
-                    if let message { Text(message) }
+                    if let message { Text(verbatim: String(localized: message)) }
                 }
             } else {
                 self.confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: .visible) {
-                    ForEach(buttons) { button in Button(role: button.role, action: button.action) { Text(button.title) }.disabled(button.disabled) }
+                    ForEach(buttons) { button in Button(role: button.role, action: button.action) { Text(verbatim: String(localized: button.title)) }.disabled(button.disabled) }
                 } message: {
-                    if let message { Text(message) }
+                    if let message { Text(verbatim: String(localized: message)) }
                 }
             }
         }
@@ -29,11 +29,11 @@ extension View {
         _ title: LocalizedStringResource, isPresented: Binding<Bool>, message: LocalizedStringResource? = nil, button: DialogButton,
         cancel: @escaping @MainActor () -> Void
     ) -> some View {
-        alert(Text(title), isPresented: isPresented) {
-            Button(role: button.role, action: button.action) { Text(button.title) }
+        alert(Text(verbatim: String(localized: title)), isPresented: isPresented) {
+            Button(role: button.role, action: button.action) { Text(verbatim: String(localized: button.title)) }
             Button("取消", role: .cancel, action: cancel)
         } message: {
-            if let message { Text(message) }
+            if let message { Text(verbatim: String(localized: message)) }
         }
     }
 
@@ -41,12 +41,12 @@ extension View {
         _ title: LocalizedStringResource, item: Binding<Item?>, message: LocalizedStringResource? = nil, buttons: @escaping (Item) -> [DialogButton]
     ) -> some View {
         confirmationDialog(
-            Text(title), isPresented: Binding { item.wrappedValue != nil } set: { if !$0 { item.wrappedValue = nil } },
+            Text(verbatim: String(localized: title)), isPresented: Binding { item.wrappedValue != nil } set: { if !$0 { item.wrappedValue = nil } },
             titleVisibility: .visible, presenting: item.wrappedValue
         ) { shown in
-            ForEach(buttons(shown)) { button in Button(role: button.role, action: button.action) { Text(button.title) }.disabled(button.disabled) }
+            ForEach(buttons(shown)) { button in Button(role: button.role, action: button.action) { Text(verbatim: String(localized: button.title)) }.disabled(button.disabled) }
         } message: { _ in
-            if let message { Text(message) }
+            if let message { Text(verbatim: String(localized: message)) }
         }
     }
 }

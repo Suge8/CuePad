@@ -41,7 +41,7 @@ struct RailRow: View {
             RailLine {
                 Image(icon).font(Glyph.control).foregroundStyle(palette.signature)
             } rest: {
-                Text(title).font(selected ? Typography.bodyBold : Typography.body).foregroundStyle(palette.ink).lineLimit(1)
+                Text(verbatim: String(localized: title)).font(selected ? Typography.bodyBold : Typography.body).foregroundStyle(palette.ink).lineLimit(1)
             }
         }
         .buttonStyle(RowStyle(selected: selected))
@@ -58,7 +58,7 @@ struct RailTool: View {
     static var lead: CGFloat { RowMetrics.bleed - (ControlSize.compact.height - Chrome.icon) / 2 }
 
     var body: some View {
-        Button(action: action) { Label { Text(help) } icon: { Image(icon) } }
+        Button(action: action) { Label { Text(verbatim: String(localized: help)) } icon: { Image(icon) } }
             .railTool()
             .help(Text(help))
     }

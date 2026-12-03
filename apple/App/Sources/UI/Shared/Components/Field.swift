@@ -17,7 +17,7 @@ struct Field: View {
     }
 
     var body: some View {
-        TextField(text: text, prompt: Text(prompt).foregroundStyle(palette.ink3), axis: axis) { Text(label) }.textTint()
+        TextField(text: text, prompt: Text(verbatim: String(localized: prompt)).foregroundStyle(palette.ink3), axis: axis) { Text(verbatim: String(localized: label)) }.textTint()
     }
 }
 

@@ -186,13 +186,13 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
             .animation(nil) { $0.opacity(shrunkDraft == nil ? 1 : 0) }
             .overlay(alignment: .leading) {
                 if let shrunkDraft {
-                    Text("草稿：\(shrunkDraft)").font(Typography.reading).foregroundStyle(palette.ink2).lineLimit(1)
+                    Text(verbatim: String(localized: "草稿：\(shrunkDraft)")).font(Typography.reading).foregroundStyle(palette.ink2).lineLimit(1)
                         .allowsHitTesting(false)
                         .transition(.identity)
                 } else if let promptIcon, let prompt, draft.text.isEmpty {
                     HStack(spacing: Spacing.glyph) {
                         Image(promptIcon).readerHidden(true)
-                        Text(prompt)
+                        Text(verbatim: String(localized: prompt))
                     }
                     .font(Typography.reading).foregroundStyle(palette.ink3).lineLimit(1)
                     .allowsHitTesting(false)
