@@ -30,6 +30,7 @@ final class LivePreview: NSObject, WKNavigationDelegate {
     static let phoneHeight: CGFloat = 844
 
     @ObservationIgnored let web: PageView
+    @ObservationIgnored private let groundChannel = GroundChannel()
     var driven = false
     let sessionID: String
     #if os(macOS)
@@ -76,8 +77,10 @@ final class LivePreview: NSObject, WKNavigationDelegate {
         #endif
         // macOS 上默认开着：不经点击（定时器里）的 window.open 也会开，外部地址就一个个塞进默认浏览器（`LivePreview+Dialogs`）
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
-        #if os(macOS)
         let content = configuration.userContentController
+        content.addUserScript(WKUserScript(source: Self.groundWatch, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        content.add(groundChannel, contentWorld: .page, name: GroundChannel.name)
+        #if os(macOS)
         content.addUserScript(WKUserScript(source: LiveAgentScript.hooks, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         content.addUserScript(WKUserScript(source: LiveAgentScript.agent, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: LiveAgentScript.world))
         content.add(record, contentWorld: .page, name: LivePageRecord.logChannel)
@@ -89,6 +92,7 @@ final class LivePreview: NSObject, WKNavigationDelegate {
         web.isInspectable = true
         web.allowsBackForwardNavigationGestures = true
         super.init()
+        groundChannel.preview = self
         web.navigationDelegate = self
         web.uiDelegate = self
         #if os(macOS)
@@ -234,7 +238,6 @@ final class LivePreview: NSObject, WKNavigationDelegate {
         case .waiting where up: load(address)
         case .stopped where up: resume(address)
         case .live where !up && painted: phase = .stopped
-        case .live: await sampleGround()
         default: break
         }
     }
@@ -253,8 +256,13 @@ final class LivePreview: NSObject, WKNavigationDelegate {
     }
     #endif
 
+    /// 载完时取一次（揭开页面前要有底色），之后由页面自己报（`groundWatch`）。
     private func sampleGround() async {
-        guard let css = try? await run(Self.groundScript) as? String, let color = Color.webPage(css), color != ground else { return }
+        if let css = try? await run(Self.groundScript) as? String { paint(css) }
+    }
+
+    func paint(_ css: String) {
+        guard let color = Color.webPage(css), color != ground else { return }
         ground = color
     }
 
