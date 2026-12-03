@@ -80,9 +80,8 @@ extension LivePhoneFlowTests {
             if case .live(.back(_, let sessionID)) = payload {
                 guard bounces > 0 else { return returned.append(sessionID) }
                 bounces -= 1
-                let bounced = header(payload, from: local, to: endpoint)
-                Task { answer(.rejected(header: bounced, reason: .unavailable)) }
-                return
+                // 退回要落在手机等它的那一秒（`LiveRemote.bounceWait`）里：另排一个任务交，机器忙时主线程轮到它已过了那一秒，就成了迟到的退回
+                return answer(.rejected(header: header(payload, from: local, to: endpoint), reason: .unavailable))
             }
             guard case .live(.watch(let request, let sessionID, let open)) = payload else { return }
             if drops {
