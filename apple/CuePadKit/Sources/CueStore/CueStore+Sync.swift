@@ -226,6 +226,14 @@ extension CueStore {
     return synced
   }
 
+  /// 服务器上已有的各条记录，本机记下的那一版的系统字段。
+  package func syncedSystemFields() throws -> [String: Data] {
+    var fields: [String: Data] = [:]
+    let rows = try db.query("SELECT recordName, systemFields FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") { ($0.text(0), $0.blobOrNil(1)) }
+    for (name, packed) in rows { fields[name] = packed.flatMap(SystemFields.unpack) }
+    return fields
+  }
+
   package func reserveForUpload(_ versions: [SyncRow]) throws -> Set<String> {
     let pushed = Dictionary(
       uniqueKeysWithValues: try db.query(

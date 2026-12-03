@@ -241,7 +241,7 @@ extension CloudSync {
 
 extension CKRecord {
   /// 带着服务器收下时刻与版本号的一份：`creationDate` 与 `recordChangeTag` 没有公开的写法，整条归档后读回时换掉这两项。
-  fileprivate func stamped(created date: Date, tag: String) -> CKRecord {
+  func stamped(created date: Date = .now, tag: String = UUID().uuidString) -> CKRecord {
     let archiver = NSKeyedArchiver(requiringSecureCoding: true)
     encode(with: archiver)
     archiver.finishEncoding()

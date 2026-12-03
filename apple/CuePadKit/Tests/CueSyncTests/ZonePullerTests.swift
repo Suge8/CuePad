@@ -13,8 +13,9 @@ import Testing
     .success(ZoneChangeBatch(modifications: records, deletions: [], token: Data(token.utf8), moreComing: more))
   }
 
+  /// 追赶时列出的那一版：只带系统字段（含版本标签）与 `modifiedAt`。
   private func version(of record: CKRecord) -> CKRecord {
-    let stub = CKRecord(recordType: record.recordType, recordID: record.recordID)
+    let stub = RecordMapper.decodeSystemFields(RecordMapper.encodeSystemFields(record))!
     stub["modifiedAt"] = record["modifiedAt"]
     return stub
   }
@@ -25,8 +26,8 @@ import Testing
     try await rig.simulatePush()
     let sameOnServer = try #require(try await rig.coordinator.record(for: rig.recordID(same.id)))
     let home = try #require(try await rig.coordinator.record(for: rig.recordID(Project.defaultID)))
-    let newer = remoteRecord(.cards, id: stale.id, cardFields(body: "别处改过", modifiedAt: 9_000_000_000_000))
-    let fresh = remoteRecord(.cards, cardFields(body: "别处新建", modifiedAt: 2_000))
+    let newer = remoteRecord(.cards, id: stale.id, cardFields(body: "别处改过", modifiedAt: 9_000_000_000_000)).stamped()
+    let fresh = remoteRecord(.cards, cardFields(body: "别处新建", modifiedAt: 2_000)).stamped()
     let zone = FakeZone(
       [page("v1", [version(of: home), version(of: sameOnServer), version(of: newer)], more: true), page("v2", [version(of: fresh)]), page("t1")],
       server: [home, sameOnServer, newer, fresh])
