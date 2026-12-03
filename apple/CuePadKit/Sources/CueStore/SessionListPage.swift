@@ -28,14 +28,14 @@ public struct SessionQuery: Sendable, Equatable {
   public var project: UUID?
   public var launchToken: String?
   public var id: UUID?
-  public var pinned: Bool?
-  public var excluding: [String] = []
+  public var pinned: Bool
+  public var excluding: [UUID]
   public var offset: Int
   public var limit: Int
 
   public init(
     scope: SessionScope = .all, text: String? = nil, project: UUID? = nil, launchToken: String? = nil, id: UUID? = nil,
-    pinned: Bool? = nil, offset: Int = 0, limit: Int = 50
+    pinned: Bool = false, offset: Int = 0, limit: Int = 50, excluding: [UUID] = []
   ) {
     self.scope = scope
     self.text = text
@@ -45,6 +45,7 @@ public struct SessionQuery: Sendable, Equatable {
     self.pinned = pinned
     self.offset = offset
     self.limit = limit
+    self.excluding = excluding
   }
 
   public static let live = SessionQuery(scope: .live, limit: .max)
