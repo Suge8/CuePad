@@ -23,6 +23,8 @@ actor SyncCoordinator {
   var drained: [Lane: Int] = [:]
   /// 文件那一路在传的附件记录（`takeFile`）：后台通道不删它们，文件那一路不再交出（停下又开始同步时，上一轮的还在系统里传）。
   var fileUploads: Set<String> = []
+  /// 收到上传回复的记录各是第几个回复（`ZonePuller.fresh`），拉取每发一个请求清一次。
+  var replies: (count: Int, at: [String: Int]) = (0, [:])
   var quotaTimer: Task<Void, Never>?
 
   struct Facts {
@@ -110,6 +112,25 @@ actor SyncCoordinator {
   }
 
   func setSending(_ busy: Bool) { facts.sending = busy }
+
+  /// 拉取要发一个请求：之前的回复都早于它取回的，不用再记。交回此刻的回复数，取回后拿它认哪些回复晚于请求（`stale`）。
+  /// 靠同一时刻只有一路拉取（`ZonePuller` 一次只跑一遍）：并发的两路会互相清掉对方还要认的回复。
+  func beginPullRequest() -> Int {
+    replies.at = [:]
+    return replies.count
+  }
+
+  var replyCount: Int { replies.count }
+
+  /// 取回的这几条里，请求发出后（第 `since` 个回复之后）收到过回复、而回复记下的服务器版本又不是取回的这一版的。
+  func stale(_ fetched: [(record: CKRecord, since: Int)]) async throws -> [CKRecord.ID] {
+    var stale: [CKRecord.ID] = []
+    for (record, since) in fetched where replies.at[record.recordID.recordName].map({ $0 > since }) == true {
+      let known = try await store.systemFields(of: record.recordID.recordName).flatMap(RecordMapper.decodeSystemFields)
+      if known?.recordChangeTag != record.recordChangeTag { stale.append(record.recordID) }
+    }
+    return stale
+  }
 
   func setCatchingUp(_ busy: Bool) { facts.catchingUp = busy }
 

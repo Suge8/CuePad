@@ -77,7 +77,7 @@ struct CloudDatabase: SyncCloud {
     let since = try token.flatMap { try NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
     let result = try await database { try await $0.recordZoneChanges(inZoneWith: zoneID, since: since, desiredKeys: keys) }
     var modifications: [CKRecord] = []
-    for (_, outcome) in result.modificationResultsByID {
+    for (_, outcome) in result.modificationResultsByID.sorted(by: { $0.key.recordName < $1.key.recordName }) {
       modifications.append(try outcome.get().record)
     }
     return ZoneChangeBatch(
@@ -88,7 +88,8 @@ struct CloudDatabase: SyncCloud {
 
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
     var found: [CKRecord] = []
-    for (_, outcome) in try await database({ try await $0.records(for: ids, desiredKeys: ZonePuller.fieldsWithoutFiles) }) {
+    let results = try await database { try await $0.records(for: ids, desiredKeys: ZonePuller.fieldsWithoutFiles) }
+    for outcome in ids.compactMap({ results[$0] }) {
       switch outcome {
       case .success(let record): found.append(record)
       case .failure(let error as CKError) where error.code == .unknownItem: continue

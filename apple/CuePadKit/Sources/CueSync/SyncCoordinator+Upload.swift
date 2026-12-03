@@ -134,6 +134,13 @@ extension SyncCoordinator {
   func sent(_ sent: SentRecords, for batch: OutgoingBatch) async -> SendOutcome {
     guard !stopped else { return SendOutcome(progressed: false, paused: true) }
     let failures = sent.failedSaves.map(\.error) + sent.failedDeletes.map(\.error)
+    replies.count += 1
+    for name in sent.saved.map(\.recordID.recordName) + sent.deleted.map(\.recordName)
+      + sent.failedSaves.filter({ !SyncFault($0.error).isOffline }).map(\.record.recordID.recordName)
+      + sent.failedDeletes.filter({ !SyncFault($0.error).isOffline }).map(\.id.recordName)
+    {
+      replies.at[name] = replies.count
+    }
     if !sent.saved.isEmpty || !sent.deleted.isEmpty || failures.contains(where: { !SyncFault($0).isOffline }) { succeeded() }
     do {
       return try await processSent(sent, for: batch)

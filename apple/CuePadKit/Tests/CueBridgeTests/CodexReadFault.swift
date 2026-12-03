@@ -9,6 +9,8 @@ import Foundation
 /// - `fail`：回错误；`hold`：挂住不回；`pass`：照常转发。
 /// 另有 `lateStart`：主会话的 `turn/started` 先扣住、`turn/interrupt` 回 -32600，同 `turn/start` 已回、这一轮还没开跑时的真 Codex
 /// （0.167.0 实测只有几毫秒，测试排不进去，见 `CodexDriver.interrupt`）；关掉时转出扣住的 `turn/started`，之后的停止照常转发。
+/// 另有 `lateChild`：子线程从 `turn/started` 起的推送（保持原来的先后）扣到主会话这一轮的 `turn/completed` 转出之后，其间问子线程的 `thread/turns/list` 回空，
+/// 同刚派出、第一轮还没开跑的子代理（负载下云端偶发：子线程的开始晚于父线程这一轮结束）；主会话这一轮结束时自己关掉。
 @MainActor
 final class CodexReadFault {
     enum Mode: String { case whileParentRuns, fail, hold, pass }
@@ -37,6 +39,14 @@ final class CodexReadFault {
         }
     }
 
+    var lateChild: Bool {
+        get { FileManager.default.fileExists(atPath: control.appending(path: "late-child").path) }
+        set {
+            let flag = control.appending(path: "late-child")
+            if newValue { FileManager.default.createFile(atPath: flag.path, contents: nil) } else { try? FileManager.default.removeItem(at: flag) }
+        }
+    }
+
     var refusedStops: Int {
         ((try? String(contentsOf: control.appending(path: "refused.log"), encoding: .utf8)) ?? "").count { $0 == "\n" }
     }
@@ -59,9 +69,11 @@ final class CodexReadFault {
         CONTROL = \(String(reflecting: control.path))
         child = subprocess.Popen([\(String(reflecting: codex.path))] + sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         lock, out_lock, in_lock = threading.Lock(), threading.Lock(), threading.Lock()
-        own, starts, running, parked, started = set(), set(), set(), [], []
+        own, starts, running, held, parked, started, children = set(), set(), set(), set(), [], [], []
         def late():
             return os.path.exists(CONTROL + "/late-start")
+        def late_child():
+            return os.path.exists(CONTROL + "/late-child")
         def mode():
             try:
                 return open(CONTROL + "/mode").read().strip()
@@ -100,8 +112,20 @@ final class CodexReadFault {
                         if late():
                             started.append(line)
                             continue
+                    if thread and thread not in own and late_child() and (message.get("method") == "turn/started" or thread in held):
+                        held.add(thread)
+                        children.append(line)
+                        continue
                     if thread in own and message.get("method") == "turn/completed":
                         running.discard(thread)
+                        if late_child():
+                            emit(line)
+                            os.remove(CONTROL + "/late-child")
+                            for pending in children:
+                                emit(pending)
+                            children[:] = []
+                            held.clear()
+                            continue
                 emit(line)
         def unpark():
             while True:
@@ -128,6 +152,9 @@ final class CodexReadFault {
                     with open(CONTROL + "/refused.log", "a") as log:
                         log.write("\\n")
                     emit((json.dumps({"id": message["id"], "error": {"code": -32600, "message": "no active turn to interrupt"}}) + "\\n").encode())
+                    continue
+                elif method == "thread/turns/list" and message["params"]["threadId"] not in own and late_child():
+                    emit((json.dumps({"id": message["id"], "result": {"data": []}}) + "\\n").encode())
                     continue
                 elif method == "thread/read" and message["params"]["threadId"] not in own:
                     answer(message, line)

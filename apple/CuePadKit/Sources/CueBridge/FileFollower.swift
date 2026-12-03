@@ -71,23 +71,22 @@ final class FileFollower: Sendable {
         private func arm(_ path: String) -> Bool {
             files.removeValue(forKey: path)?.cancel()
             guard !stopped else { return false }
-            let descriptor = open(path, O_EVTONLY)
-            guard descriptor < 0 else {
+            let (target, descriptor) = Self.watchable(path)
+            guard descriptor >= 0 else { return false }
+            guard target != path else {
                 files[path] = source(descriptor, [.write, .extend, .delete, .rename]) { [self] events in
                     if !events.isDisjoint(with: [.delete, .rename]) { _ = arm(path) }
                     continuation.yield(path)
                 }
                 return true
             }
-            // 在却打不开的（没权限）不当作刚建出来：再往下走还是打不开，会一直递归到栈溢出；只盯着上层，等它被换掉
-            let absent = errno == ENOENT || errno == ENOTDIR
-            let directory = Self.nearestDirectory(above: path)
-            let watched = open(directory, O_EVTONLY)
-            guard watched >= 0 else { return errno == ENOENT ? arm(path) : false }
             // 目录自己被删、被改名也要知道：删一棵目录时先删里面的文件（这里收到一次 write、重新盯上还在的这一层），
             // 随后这一层也没了，只盯 write 就再也等不到
-            files[path] = source(watched, [.write, .delete, .rename]) { [self] _ in descend(path) }
-            if absent, FileManager.default.fileExists(atPath: path) || Self.nearestDirectory(above: path) != directory { descend(path) }
+            files[path] = source(descriptor, [.write, .delete, .rename]) { [self] _ in descend(path) }
+            // 盯上之前那一下里往下建出来的没有事件：再看一遍，能盯得更深就切过去
+            let now = Self.watchable(path)
+            close(now.descriptor)
+            if now.path != target { descend(path) }
             return false
         }
 
@@ -101,13 +100,15 @@ final class FileFollower: Sendable {
             return source
         }
 
-        private static func nearestDirectory(above path: String) -> String {
-            var directory = (path as NSString).deletingLastPathComponent
-            var isDirectory: ObjCBool = false
-            while !(FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory) && isDirectory.boolValue), directory != "/" {
-                directory = (directory as NSString).deletingLastPathComponent
+        /// 这条路径上此刻打得开的最深一层：它自己，或最近的上层。打不开不等于不存在：没有读权限的文件 `O_EVTONLY` 也打不开，
+        /// 按"在不在"分两路会在这种文件上互相等对方（盯目录的看它在、去盯文件，盯文件的打不开、回去盯目录）。
+        private static func watchable(_ path: String) -> (path: String, descriptor: Int32) {
+            var target = path
+            while true {
+                let descriptor = open(target, O_EVTONLY)
+                if descriptor >= 0 || target == "/" { return (target, descriptor) }
+                target = (target as NSString).deletingLastPathComponent
             }
-            return directory
         }
     }
 }

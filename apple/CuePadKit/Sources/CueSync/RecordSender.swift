@@ -129,7 +129,7 @@ actor RecordSender {
     asks += 1
     let waiter = Waiter(asked: asks, remaining: remaining)
     waiters.append(waiter)
-    for lane in Set(waiter.remaining.values) { express(lane) }
+    for lane in Lane.allCases where waiter.remaining.values.contains(lane) { express(lane) }
     return (try? await generation.value(of: waiter.answer, cancellable: false)) ?? false
   }
 

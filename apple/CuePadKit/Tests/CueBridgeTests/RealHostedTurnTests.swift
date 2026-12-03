@@ -14,7 +14,10 @@ struct RealHostedTurnTests {
             rig.hang("BUSY-HANG")
             let id = try await rig.open()
             try await rig.bridge.send(SessionMessage(text: "BUSY-HANG first"), to: id)
-            try await eventually("这一轮在跑、停在模型里") { rig.asked("BUSY-HANG first") && rig.bridge.session(id: id)?.state.isWorking == true }
+            // 等到 Agent 收到模型的半句话再插话：没收到就被停下的一轮，dsh 不留回答，下一轮请求里两句话并成同一条你的话，又被挂住的规则认走
+            try await eventually("这一轮在跑、模型说到一半") {
+                rig.bridge.session(id: id)?.state.isWorking == true && rig.bridge.slots.first { $0.id == id }?.draft != nil
+            }
             let log = ChangeLog(rig.bridge)
             _ = try await rig.converse("NEXT", in: id)
             try await eventually("这句答完歇下") { log.settles > 0 && rig.bridge.session(id: id)?.state == .settled }
