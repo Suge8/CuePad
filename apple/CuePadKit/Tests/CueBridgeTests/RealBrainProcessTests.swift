@@ -44,6 +44,8 @@ struct RealBrainProcessTests {
         case .dsh:
             let dshHome = rig.directory.deletingLastPathComponent().appending(path: "dsh")
             #expect(!FileManager.default.fileExists(atPath: dshHome.appending(path: DshRuntime.sessions).path))
+        case .agy:
+            preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
     }
 

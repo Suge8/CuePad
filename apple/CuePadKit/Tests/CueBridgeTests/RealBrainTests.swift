@@ -185,6 +185,7 @@ struct RealBrainTests {
         case .opencode: "\(openCodeTestModel.provider)/no-such-model"
         case .dsh: "deepseek-official/no-such-model"
         case .codex, .claudeCode, .grok: "no-such-model"
+        case .agy: preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
         await #expect(throws: (any Error).self) { try await rig.brain.configure(model: unknown, effort: nil) }
         let other = environment["CUEPAD_BRAIN_OTHER_MODEL_\(runtime.rawValue.uppercased())"] ?? otherModels[runtime]

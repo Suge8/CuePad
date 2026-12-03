@@ -23,6 +23,7 @@ struct RealLiveAgentTests {
         case .grok: .call("run_terminal_command", ["command": command, "description": "live"])
         case .dsh: .call("bash", ["command": command, "description": "live"])
         case .opencode: .call("shell", ["command": command, "description": "live"])
+        case .agy: preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
     }
 
@@ -131,6 +132,8 @@ struct RealLiveAgentTests {
             try await EndRig.run(hosting, timing: .system, settings: #"{"permissions": {"allow": ["Bash"]}}"#) { rig in
                 try await body(rig.bridge, rig.model, rig.work) { try await rig.open() }
             }
+        case .agy:
+            preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
     }
 }
