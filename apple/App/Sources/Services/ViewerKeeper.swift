@@ -48,6 +48,8 @@ final class ViewerKeeper {
     var present: Bool { away.isEmpty }
 
     #if os(macOS)
+    /// 主窗口一点都看不见（被别的窗口盖满、最小化、藏起、在别的桌面）；只露一角不算。
+    var covered: Bool { away.contains(.covered) }
     var unseen: Bool { away.contains(.covered) && !away.isDisjoint(with: [.asleep, .screenOff, .locked, .idle, .elsewhere]) }
     #endif
 
