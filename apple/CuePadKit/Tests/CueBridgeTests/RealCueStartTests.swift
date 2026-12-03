@@ -68,6 +68,8 @@ struct RealCueStartTests {
             }
         case .opencode:
             return nil
+        case .agy:
+            preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
     }
 
@@ -111,6 +113,8 @@ struct RealCueStartTests {
             }
         case .dsh:
             try await withDshRig { rig in try await body(rig.runtime, rig.bridge, rig.work, rig.model) }
+        case .agy:
+            preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
     }
 }
