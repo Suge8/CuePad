@@ -79,13 +79,15 @@ final class FileFollower: Sendable {
                 }
                 return true
             }
+            // 在却打不开的（没权限）不当作刚建出来：再往下走还是打不开，会一直递归到栈溢出；只盯着上层，等它被换掉
+            let absent = errno == ENOENT || errno == ENOTDIR
             let directory = Self.nearestDirectory(above: path)
             let watched = open(directory, O_EVTONLY)
-            guard watched >= 0 else { return arm(path) }
+            guard watched >= 0 else { return errno == ENOENT ? arm(path) : false }
             // 目录自己被删、被改名也要知道：删一棵目录时先删里面的文件（这里收到一次 write、重新盯上还在的这一层），
             // 随后这一层也没了，只盯 write 就再也等不到
             files[path] = source(watched, [.write, .delete, .rename]) { [self] _ in descend(path) }
-            if FileManager.default.fileExists(atPath: path) || Self.nearestDirectory(above: path) != directory { descend(path) }
+            if absent, FileManager.default.fileExists(atPath: path) || Self.nearestDirectory(above: path) != directory { descend(path) }
             return false
         }
 
