@@ -125,6 +125,32 @@ struct QuotaFlowTests {
         #expect(again.count == 4 && Set(again.map(\.id)) == Set(first.map(\.id)))
     }
 
+    /// Claude Code 的套餐由查登录状态那次带，读数由回答带（不完整的观测）：两样各写各的，谁也不抹掉谁
+    @Test func 回答带回的读数不抹掉套餐_套餐变了写得进去() async throws {
+        let app = TestApp()
+        let services = app.services!, store = services.store
+        let changes = services.bridge.changes()
+        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        services.connectAgents([.claudeCode])
+        let account = try #require(AgentKind.claudeCode.quotaAccount), provider = try #require(AgentKind.claudeCode.modelProvider)
+        // 发起时刻早于已存那条的报告不写（库里按毫秒记），三条各差一秒
+        let start = Date.now.addingTimeInterval(-3)
+        func signedIn(_ plan: String, after seconds: TimeInterval) -> QuotaReport {
+            QuotaReport(provider: provider, windows: [], complete: false, account: account, status: .unobserved,
+                details: QuotaDetails(kind: "usage", plan: plan), requestedAt: start.addingTimeInterval(seconds))
+        }
+        let week = QuotaWindow(seconds: QuotaWindow.week, used: 0.22, resetsAt: .now.addingTimeInterval(86_400))
+
+        services.bridge.emit(.quota(signedIn("Pro", after: 0)))
+        services.bridge.emit(.quota(QuotaReport(provider: provider, windows: [week], complete: false, account: account, requestedAt: start.addingTimeInterval(1))))
+        let read = try await eventually(store, { try $0.accountQuotas().first }) { $0?.windows.first?.used == 0.22 }
+        #expect(read?.details?.plan == "Pro")
+
+        services.bridge.emit(.quota(signedIn("Max 20x", after: 2)))
+        let upgraded = try await eventually(store, { try $0.accountQuotas().first }) { $0?.details?.plan == "Max 20x" }
+        #expect(upgraded?.status == .observed && upgraded?.windows.first?.used == 0.22)
+    }
+
     /// 一家断开，它报的行删掉，别家的留着；断开后才到的它的报告不再写回来
     @Test func 断开一家删掉它报的额度_别家的照留() async throws {
         let app = TestApp()
