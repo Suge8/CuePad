@@ -118,7 +118,6 @@ struct SetupPanel: View {
 
     private func describe(_ row: SetupRow) -> (StatusTone, Dotted?, Bool) {
         let kind = row.kind
-        if let login = row.step.login(kind) { return (login.failed ? .failure : .calm, login.line, login.inProgress) }
         switch row.step {
         case .connect:
             let (tone, line) = AgentLine.of(kind, agents.status(kind), connected: services.isConnected(kind), touches: agents.integration.touches(kind))
@@ -128,7 +127,9 @@ struct SetupPanel: View {
         case .install: return (.calm, nil, false)
         case .needs(let prerequisite): return (.notice, Dotted(AgentLine.needs(prerequisite)), false)
         case .installing: return (.calm, Dotted(AgentLine.installing), true)
-        case .logIn, .loggingIn: return (.calm, nil, false)
+        case .logIn, .loggingIn:
+            let login = row.step.login(kind)
+            return (login?.failed == true ? .failure : .calm, login?.line, login?.inProgress == true)
         case .unusable(let why), .problem(let why): return (.notice, Dotted(why), false)
         }
     }
