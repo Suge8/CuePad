@@ -28,7 +28,8 @@ SIM_SLOTS=4
 # 任务时限从测试时限推出：一个测试最长跑 TEST_TIME_LIMIT 秒（正常的几秒内跑完，最慢的也不到一分钟；挂住的曾让测试宿主停了 34 分钟没人发现），
 # 任务要装得下它加编译与起宿主的余量；评测给 CUEPAD_TEST_TIME_LIMIT=3600 时，任务时限跟着变大，不会在测试时限之前被锁杀掉
 TEST_TIME_LIMIT=${CUEPAD_TEST_TIME_LIMIT:-120}
-HOLD_LIMIT=$((TEST_TIME_LIMIT + 600 > 1800 ? TEST_TIME_LIMIT + 600 : 1800))
+# 云端的 runner 冷编 check 要 25–30 分钟（本机约 4 分钟），贴着 1800 秒，慢一点就被掐成红的：那边给 CUEPAD_HOLD_LIMIT（swift.yml）
+HOLD_LIMIT=${CUEPAD_HOLD_LIMIT:-$((TEST_TIME_LIMIT + 600 > 1800 ? TEST_TIME_LIMIT + 600 : 1800))}
 LOCK_REPORT=30
 # 拿到锁之后、起命令之前的模拟器准备（列出开着的、关旧的）：simctl 挂住时不占着检出锁与槽位等到任务时限，超了结束自己起的 simctl、报错退出。机器很忙时给 CUEPAD_SIM_PREP_LIMIT=<秒>
 SIM_PREP_LIMIT=${CUEPAD_SIM_PREP_LIMIT:-120}

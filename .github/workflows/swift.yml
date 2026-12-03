@@ -47,6 +47,8 @@ jobs:
       TEST_RUNNER_CUEPAD_AGENT_TESTS: all
       # check 里那遍不带 DEBUG 的 Mac 编译用正式版的 Release 配置（_build.sh 的 release_build）
       CUEPAD_RELEASE_CONFIGURATION: Release
+      # 任务时限（_lock.sh 的 HOLD_LIMIT，缺省 30 分钟是按本机定的）：这里冷编 check 常到 30 分钟，放到 40 分钟，仍在这一步的 45 分钟之内，超时由脚本报出停在哪
+      CUEPAD_HOLD_LIMIT: 2400
     steps:
       # lint 要 origin/main 与发布标签：整段历史、全部标签
       - uses: actions/checkout@v7
