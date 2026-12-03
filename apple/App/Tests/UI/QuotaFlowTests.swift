@@ -54,14 +54,14 @@ struct QuotaFlowTests {
 
         ext.sendQuota(provider: "anthropic", windows: [], complete: false, scope: "account-a", status: "failed")
         let failed = try #require(try await eventually(services.store, { try $0.accountQuotas().first }) { $0?.status == .failed })
-        #expect(QuotaMeter(failed, at: .now).windows.isEmpty)
+        #expect(!QuotaMeter(failed, at: .now).isCertain)
         #expect(failed.observedAt == observed.observedAt)
 
         ext.sendQuota(provider: "anthropic", windows: [
             ["seconds": 18_000, "used": 0.8, "resetsAt": Date.now.addingTimeInterval(-1).timeIntervalSince1970],
         ], complete: true, scope: "account-a")
         let expired = try #require(try await eventually(services.store, { try $0.accountQuotas().first }) { $0?.status == .observed && $0?.windows.first?.resetsAt ?? .distantFuture < .now })
-        #expect(QuotaMeter(expired, at: .now).windows.isEmpty)
+        #expect(!QuotaMeter(expired, at: .now).isCertain)
 
         ext.sendQuota(provider: "anthropic", windows: [], complete: false, scope: "account-b", status: "unobserved")
         let changed = try #require(try await eventually(services.store, { try $0.accountQuotas().first }) { $0?.account?.scope == "account-b" })
