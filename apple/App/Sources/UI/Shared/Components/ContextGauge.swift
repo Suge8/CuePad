@@ -41,7 +41,7 @@ struct ContextGauge: View {
                     ContextArc(meter: meter)
                     Text(verbatim: meter.percent)
                         .foregroundStyle(meter.level == .roomy ? palette.ink2 : palette.ink)
-                        .contentTransition(.numericText(value: meter.fraction))
+                        .rolling(.numericText(value: meter.fraction))
                 }
             }
             if let note { CacheMark(note: note, words: words).transition(.opacity) }
@@ -136,7 +136,7 @@ private struct CacheMark: View {
             Image(note.icon)
             if words {
                 switch note {
-                case .warm(let minutes, _): Text(verbatim: "\(minutes)m").contentTransition(.numericText(countsDown: true))
+                case .warm(let minutes, _): Text(verbatim: "\(minutes)m").rolling(.numericText(countsDown: true))
                 case .cold(let tokens, _): Text(verbatim: CueContext.tokens(tokens))
                 }
             }

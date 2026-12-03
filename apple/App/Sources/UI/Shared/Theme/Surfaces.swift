@@ -9,9 +9,14 @@ extension View {
 
     func dockedPaper() -> some View { paper(cornerRadius: Radius.field, lifted: true) }
 
-    func counting(_ value: Int) -> some View {
-        contentTransition(.numericText(value: Double(value))).animation(Motion.nudge, value: value)
-    }
+    /// 数字滚动走这里，直接套在 `Text` 上（drawingGroup 画不了平台视图，`ThinkingWord` 带光泽层的那处因此没用）。光用
+    /// `contentTransition(.numericText)` 时，系统在 CPU 上按每帧不同的缩放画这几个字，每画一次往 CoreGraphics 的字形位图缓存里添一份、
+    /// 不回收（macOS 27.3 实测：三个会话流式输出时每秒约 0.5 MB）；跟一个 drawingGroup 改走 Metal 合成就不添。
+    func rolling(_ transition: ContentTransition = .numericText()) -> some View { contentTransition(transition).drawingGroup() }
+
+    func counting(_ value: Int) -> some View { rolling(.numericText(value: Double(value))).animation(Motion.nudge, value: value) }
+
+    func rollingCount<Value: Equatable>(_ value: Value) -> some View { rolling().animation(Motion.fade, value: value) }
 
     func glass<S: Shape>(in shape: S, interactive: Bool = false, ink: GlassInk = .solid, shown: Bool = true) -> some View {
         modifier(GlassSurface(shape: shape, interactive: interactive, ink: ink, shown: shown))

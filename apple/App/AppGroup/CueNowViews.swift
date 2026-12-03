@@ -17,10 +17,6 @@ extension View {
         }
         .animation(Motion.fade, value: id)
     }
-
-    func rollingCount<Value: Equatable>(_ value: Value) -> some View {
-        contentTransition(.numericText()).animation(Motion.fade, value: value)
-    }
 }
 
 /// App 与小组件同一份：等你的与工作中的各几件（`CueNow.counts`），没有就不占地方。头像那一层（`cueDisc`、`cueMarks`，扩展里的头像 `CueNowFace`；App 里会动的头像 `CueAvatar` 套同一层）也在这里。

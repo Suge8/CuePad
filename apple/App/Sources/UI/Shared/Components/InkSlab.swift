@@ -43,7 +43,7 @@ struct InkSlab: View {
         let points = certain && !grown ? 0 : window?.points ?? 0
         let numberInk = ink ? palette.paper : certain ? palette.ink : palette.ink3
         return InkFace(fraction: fill) {
-            Text(verbatim: "\(points)").font(Typography.quotaNumber).contentTransition(.numericText(value: Double(points)))
+            Text(verbatim: "\(points)").font(Typography.quotaNumber).rolling(.numericText(value: Double(points)))
                 .foregroundStyle(numberInk)
             Text(verbatim: "%").font(Typography.captionBold).foregroundStyle(numberInk)
             if certain, let due = window?.due { dueText(due, ink: ink) } else { Color.clear.frame(width: 0, height: 0) }

@@ -157,7 +157,7 @@ private struct ThinkingTrack: View {
                 Text("思考强度").foregroundStyle(palette.ink3)
                 Spacer(minLength: Spacing.item)
                 Text(verbatim: level?.label ?? meter.label).emphasis(.bold).foregroundStyle(palette.ink)
-                    .contentTransition(.numericText(value: Double(index ?? 0)))
+                    .rolling(.numericText(value: Double(index ?? 0)))
                     .modifier(LevelPop(level: level))
                     .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: level)
             }

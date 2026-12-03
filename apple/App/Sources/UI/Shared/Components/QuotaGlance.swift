@@ -88,7 +88,7 @@ struct QuotaGlanceFace: View {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.hair) {
                     Provider(id: entry.provider).mark?.image.font(Glyph.small)
                     Text(verbatim: "\(entry.window.points)").font(Typography.secondaryBold)
-                        .contentTransition(.numericText(value: Double(entry.window.points)))
+                        .rolling(.numericText(value: Double(entry.window.points)))
                     if percent { Text(verbatim: "%").font(Typography.caption2Bold).foregroundStyle(palette.ink3) }
                 }
                 .foregroundStyle(entry.window.level == .critical ? palette.failure : palette.ink)
