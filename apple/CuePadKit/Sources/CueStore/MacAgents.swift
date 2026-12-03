@@ -109,7 +109,7 @@ extension CueStore {
       if let stored = try find(MacAgents.self, MacAgents.recordID(host: host)), stored.name == name, stored.agents == agents, stored.problems == problems {
         return
       }
-      let record = MacAgents(hostID: host, name: name, agents: agents, problems: problems, modifiedAt: Date.stamp)
+      let record = MacAgents(hostID: host, name: name, agents: agents, problems: problems, modifiedAt: stamp)
       try upsert(record, updating: ["name", "agents", "problems", "modifiedAt"])
     }
   }

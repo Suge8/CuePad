@@ -15,7 +15,7 @@ extension CueStore {
     guard !text.isEmpty else { throw CueStoreError.blankTaskContent }
     guard CueMemoryLine.fits(text) else { throw CueStoreError.memoryLineTooLong(CueMemoryLine.maxBytes) }
     return try write {
-      let now = Date.stamp
+      let now = stamp
       for id in replacing {
         guard let old = try find(CueMemoryLine.self, id), old.deletedAt == nil, old.remindAt == nil else { throw CueStoreError.notFound }
         try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [now, id])
@@ -28,7 +28,7 @@ extension CueStore {
   func insertLine(
     _ text: String, source: CueLineSource, pinned: Bool, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil
   ) throws -> CueMemoryLine {
-    let now = Date.stamp
+    let now = stamp
     let line = CueMemoryLine(
       id: UUID(), text: text, pinned: pinned, source: .known(source), remindAt: remindAt, repeats: repeats, task: task, createdAt: now,
       modifiedAt: now, deletedAt: nil)
@@ -47,14 +47,14 @@ extension CueStore {
     try write {
       guard let line = try find(CueMemoryLine.self, id) else { throw CueStoreError.notFound }
       guard line.deletedAt == nil else { return }
-      let now = Date.stamp
+      let now = stamp
       try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [now, id])
     }
   }
 
   public func pinCueLine(_ id: UUID, _ pinned: Bool) throws {
     try write {
-      try db.run("UPDATE cueLines SET pinned = ?, modifiedAt = ? WHERE id = ? AND pinned != ?", [pinned, Date.stamp, id, pinned])
+      try db.run("UPDATE cueLines SET pinned = ?, modifiedAt = ? WHERE id = ? AND pinned != ?", [pinned, stamp, id, pinned])
       guard try find(CueMemoryLine.self, id) != nil else { throw CueStoreError.notFound }
     }
   }
@@ -62,29 +62,30 @@ extension CueStore {
   public func rescheduleCueLine(_ id: UUID, at: Date, repeats: CueRepeat?) throws {
     try write {
       guard let line = try find(CueMemoryLine.self, id), line.deletedAt == nil else { throw CueStoreError.notFound }
-      try db.run("UPDATE cueLines SET remindAt = ?, repeats = ?, modifiedAt = ? WHERE id = ?", [at, repeats?.rule, Date.stamp, id])
+      try db.run("UPDATE cueLines SET remindAt = ?, repeats = ?, modifiedAt = ? WHERE id = ?", [at, repeats?.rule, stamp, id])
     }
   }
 
-  public func fireCueSchedules(_ fires: [CueFire], at now: Date = .now) throws {
+  public func fireCueSchedules(_ fires: [CueFire], at now: Date? = nil) throws {
+    let now = now ?? stamp
     try write {
       for fire in fires {
         guard let line = try find(CueMemoryLine.self, fire.line), line.deletedAt == nil, let at = line.remindAt, at <= fire.due else { continue }
         if let repeats = line.repeats {
-          try db.run("UPDATE cueLines SET remindAt = ?, modifiedAt = ? WHERE id = ?", [repeats.next(after: now), Date.stamp, line.id])
+          try db.run("UPDATE cueLines SET remindAt = ?, modifiedAt = ? WHERE id = ?", [repeats.next(after: now), stamp, line.id])
         } else {
-          try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [Date.stamp, line.id])
+          try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [stamp, line.id])
         }
       }
     }
   }
 
-  public func dueCueSchedules(at now: Date = .now) throws -> [CueMemoryLine] {
-    try select(CueMemoryLine.self, where: "\(Self.scheduled) AND remindAt <= ?", [now], orderBy: "remindAt, id")
+  public func dueCueSchedules(at now: Date? = nil) throws -> [CueMemoryLine] {
+    try select(CueMemoryLine.self, where: "\(Self.scheduled) AND remindAt <= ?", [now ?? stamp], orderBy: "remindAt, id")
   }
 
-  public func nextCueSchedule(after now: Date = .now) throws -> Date? {
-    try db.first("SELECT MIN(remindAt) FROM cueLines WHERE \(Self.scheduled) AND remindAt > ?", [now]) { $0.dateOrNil(0) } ?? nil
+  public func nextCueSchedule(after now: Date? = nil) throws -> Date? {
+    try db.first("SELECT MIN(remindAt) FROM cueLines WHERE \(Self.scheduled) AND remindAt > ?", [now ?? stamp]) { $0.dateOrNil(0) } ?? nil
   }
 
   public func cueScheduleLines(task: UUID? = nil) throws -> [CueMemoryLine] {
@@ -123,7 +124,7 @@ extension CueStore {
 
   func restoreCueSchedules(_ lines: [UUID]) throws {
     guard !lines.isEmpty else { return }
-    try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [Date.stamp, Self.idList(lines)])
+    try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(lines)])
   }
 
   public func cueMemory() throws -> CueMemory {

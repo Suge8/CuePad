@@ -83,21 +83,22 @@ extension CueStore {
   }
 
   func applyVersion(_ remote: SyncRow, _ systemFields: Data) throws {
+    let digest = try remote.digest()
     var remote = remote
     if Table.notifyFlagged.contains(remote.table) { remote.fields["notify"] = .null }
     if remote.table == .piSessionStates, (remote.fields["agent"] ?? .null) == .null { remote.fields["agent"] = .text(AgentKind.pi.rawValue) }
     let table = remote.table
-    let (pushed, sent) = try db.first("SELECT pushedModifiedAt, sentModifiedAt FROM syncRecords WHERE recordName = ?", [remote.id]) {
+    let (pushed, sentDigest) = try db.first("SELECT pushedModifiedAt, sentDigest FROM syncRecords WHERE recordName = ?", [remote.id]) {
       ($0.intOrNil(0), $0.intOrNil(1))
     } ?? (nil, nil)
-    if remote.modifiedAt == sent {
+    if digest == sentDigest {
       if remote.modifiedAt > (pushed ?? .min) { try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       return
     }
     guard let local = try readSyncRow(table, remote.id) else {
       if pushed != nil { return }
-      // 本机发出过、又已删掉：这是删之前发出去的某一版到了服务器（`sentModifiedAt` 只记最早一次没确认的发送，认不全较新的回声），记下它在服务器上，删接着发出去。
-      if sent != nil { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
+      // 本机发出过、又已删掉：这是删之前发出去的某一版到了服务器（只记了最早一次没确认的发送，认不全较新的回声），记下它在服务器上，删接着发出去。
+      if sentDigest != nil { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       try overwrite(remote)
       try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
       return
@@ -186,12 +187,11 @@ extension CueStore {
     try apply(try CardLinks(db).repairs(touching: changed))
   }
 
-  /// 同一张卡落败的同一段正文只留一份副本，不论哪台、第几次比出来：副本的 id 由原卡与这段正文定。
   private func insertConflictCopy(of loser: SyncRow, keeping winner: SyncRow) throws {
-    let id = DeterministicID.uuid("conflict-copy/\(winner.id)/\(loser.text("body") ?? "")").uuidString.lowercased()
+    let id = Self.conflictCopyID(of: winner.id, body: loser.text("body") ?? "")
     guard try db.first("SELECT 1 FROM cards WHERE id = ?", [id], { _ in true }) == nil else { return }
     let first = try db.first("SELECT MIN(sortKey) FROM cards WHERE projectID = ?", [winner.fields["projectID"] ?? .null]) { $0.textOrNil(0) } ?? nil
-    let now = Date.stamp
+    let now = stamp
     var fields = loser.fields
     fields["id"] = .text(id)
     fields["projectID"] = winner.fields["projectID"] ?? .null

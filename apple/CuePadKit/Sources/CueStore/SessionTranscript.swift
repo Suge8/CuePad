@@ -73,7 +73,7 @@ extension CueStore {
       guard let step = StepRequest(stored: content), var tools = try find(ChatMessage.self, step.message)?.tools,
             tools.items.indices.contains(step.item), tools.items[step.item].calls == calls else { throw CueStoreError.notFound }
       tools.items[step.item].detail = detail
-      try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [tools.stored, Date.stamp, step.message])
+      try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [tools.stored, stamp, step.message])
     }
   }
 
@@ -90,7 +90,7 @@ extension CueStore {
       UPDATE piSessionStates SET lastPrompt = ?1, lastReply = ?2, pendingPrompt = ?3, pendingTools = ?4, answeredAt = ?7, modifiedAt = ?5
       WHERE id = ?6 AND (lastPrompt IS NOT ?1 OR lastReply IS NOT ?2 OR pendingPrompt IS NOT ?3 OR pendingTools IS NOT ?4 OR answeredAt IS NOT ?7)
       """,
-      [recap.lastPrompt, recap.lastReply, recap.pendingPrompt, recap.pendingTools?.stored, Date.stamp,
+      [recap.lastPrompt, recap.lastReply, recap.pendingPrompt, recap.pendingTools?.stored, stamp,
        SessionState.recordID(sessionID: transcript.sessionID), recap.answeredAt])
   }
 
@@ -107,14 +107,21 @@ extension CueStore {
     for message in messages {
       try registerAttachments(in: message.text)
       for key in message.tools?.images ?? [] { try registerAttachment(key) }
-      if try insert(message, ignoringExisting: true) { continue }
+      if try insertMessage(message) { continue }
       let written = try db.first("SELECT tools FROM piMessages WHERE id = ? AND instr(tools, '\"detail\"') > 0", [message.id]) { $0.textOrNil(0) }
       let tools = message.tools?.keepingDetails(of: written?.flatMap(ChatMessage.Tools.init(stored:)))
       try db.run(
         "UPDATE piMessages SET text = ?1, tools = ?2, modifiedAt = ?3 WHERE id = ?4 AND (text IS NOT ?1 OR tools IS NOT ?2)",
-        [message.text, tools?.stored, Date.stamp, message.id])
+        [message.text, tools?.stored, stamp, message.id])
     }
     try reconcileDeliveries(in: messages, session: session)
+  }
+
+  func insertMessage(_ message: ChatMessage) throws -> Bool {
+    var message = message
+    let now = stamp
+    (message.createdAt, message.modifiedAt) = (now, now)
+    return try insert(message, ignoringExisting: true)
   }
 
   func reconcileDeliveries(in messages: [ChatMessage], session: String) throws {
@@ -137,8 +144,8 @@ extension CueStore {
     try confirmDeliveries(among: ids, session: session)
   }
 
-  public func pruneMessages(olderThan window: TimeInterval, now: Date = .now) throws {
-    let cutoff = now.addingTimeInterval(-window)
+  public func pruneMessages(olderThan window: TimeInterval, now: Date? = nil) throws {
+    let cutoff = (now ?? stamp).addingTimeInterval(-window)
     try removingFiles {
       try write {
         let quiet = try db.query(

@@ -6,13 +6,13 @@ extension CueStore {
       let host = library.hostID
       if try find(AgentLibrary.self, AgentLibrary.recordID(host: host))?.sameContent(as: library) != true {
         var record = library
-        record.modifiedAt = Date.stamp
+        record.modifiedAt = stamp
         try upsert(record)
       }
       let stored = Dictionary(
         uniqueKeysWithValues: try db.query("SELECT path, hash FROM agentLibraryFiles WHERE hostID = ?", [host]) { ($0.text(0), $0.text(1)) })
       for (path, text) in texts where stored[path] != LibraryEdit.base(of: text) {
-        try upsert(LibraryFileText(hostID: host, path: path, text: text, modifiedAt: Date.stamp))
+        try upsert(LibraryFileText(hostID: host, path: path, text: text, modifiedAt: stamp))
       }
       for path in stored.keys where texts[path] == nil {
         try db.run("DELETE FROM agentLibraryFiles WHERE id = ?", [LibraryFileText.recordID(host: host, path: path)])

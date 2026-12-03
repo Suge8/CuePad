@@ -54,7 +54,7 @@ extension CueStore {
         completedAt = ?1, modifiedAt = MAX(modifiedAt + 1, ?1)
       WHERE status != 'succeeded' AND mode IN (\(DeliveryMode.landsAsMessageSQL)) AND id IN (SELECT value FROM json_each(?2))
         AND (targetRef = ?3 OR mode = 'start')
-      """, [Date.stamp, Self.idList(ids), session])
+      """, [stamp, Self.idList(ids), session])
     try reconcileDeliveredCards(deliveries: ids)
   }
 
@@ -65,7 +65,7 @@ extension CueStore {
     if awaitingResult {
       try db.run(
         "UPDATE deliveryRequests SET resultReceivedAt = ? WHERE id = ? AND status IN ('\(DeliveryStatus.succeeded.rawValue)', '\(DeliveryStatus.failed.rawValue)')",
-        [Date.stamp, remote.id])
+        [stamp, remote.id])
     }
   }
 

@@ -6,7 +6,7 @@ extension CueStore {
   ) throws -> Project {
     try Self.requireName(name)
     return try write {
-      let now = Date.stamp
+      let now = stamp
       let project = Project(
         id: UUID(), name: name, icon: icon, color: color,
         isPinned: false, intro: nil, deletedAt: nil, createdAt: now, modifiedAt: now)
@@ -21,7 +21,7 @@ extension CueStore {
       let name = project.name
       edit(&project)
       if project.name != name { try Self.requireName(project.name) }
-      project.modifiedAt = Date.stamp
+      project.modifiedAt = stamp
       try update(project)
     }
   }
@@ -33,7 +33,7 @@ extension CueStore {
   public func trashProject(_ id: UUID) throws {
     guard id != Project.defaultID else { throw CueStoreError.defaultProjectUndeletable }
     try write {
-      let now = Date.stamp
+      let now = stamp
       try db.run("UPDATE projects SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2 AND deletedAt IS NULL", [now, id])
       try endCueSchedules(onTasksIn: "SELECT id FROM cards WHERE projectID = ?2", id, at: now)
     }
@@ -41,7 +41,7 @@ extension CueStore {
 
   public func restoreProject(_ id: UUID) throws {
     try write {
-      try db.run("UPDATE projects SET deletedAt = NULL, modifiedAt = ? WHERE id = ?", [Date.stamp, id])
+      try db.run("UPDATE projects SET deletedAt = NULL, modifiedAt = ? WHERE id = ?", [stamp, id])
     }
   }
 
@@ -55,7 +55,7 @@ extension CueStore {
 
   func dropProjects(_ ids: [UUID]) throws {
     let list = Self.idList(ids)
-    try db.run("UPDATE cards SET projectID = ?, modifiedAt = ? WHERE projectID IN (SELECT value FROM json_each(?))", [Project.defaultID, Date.stamp, list])
+    try db.run("UPDATE cards SET projectID = ?, modifiedAt = ? WHERE projectID IN (SELECT value FROM json_each(?))", [Project.defaultID, stamp, list])
     try db.run("DELETE FROM projectDirectories WHERE projectID IN (SELECT value FROM json_each(?))", [list])
     try db.run("DELETE FROM projects WHERE id IN (SELECT value FROM json_each(?))", [list])
   }
@@ -77,7 +77,7 @@ extension CueStore {
 
   private func reassignSessions() throws {
     let directories = try db.query("SELECT DISTINCT cwd FROM piSessions") { $0.text(0) }
-    let now = Date.stamp
+    let now = stamp
     let bound = try boundDirectories()
     for cwd in directories {
       let project = cwd.isEmpty ? nil : Self.projectID(containing: URL(filePath: cwd, directoryHint: .isDirectory), in: bound)
@@ -109,7 +109,7 @@ extension CueStore {
       let local = try projectDirectories()
       let mine = Dictionary(
         uniqueKeysWithValues: try select(DirectoryBinding.self, where: "hostID = ?", [host]).map { ($0.projectID, $0) })
-      let now = Date.stamp
+      let now = stamp
       for (project, directory) in local {
         let folder = URL(filePath: directory, directoryHint: .isDirectory).lastPathComponent
         if let existing = mine[project] {

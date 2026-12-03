@@ -57,6 +57,7 @@ enum Schema {
     \(toDeliverIndex)
     """,
     "DROP TABLE liveAddresses;",
+    "ALTER TABLE syncRecords ADD COLUMN sentDigest INTEGER;",
   ]
 
   static let liveAddresses = "CREATE TABLE liveAddresses (sessionID TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, found INTEGER NOT NULL, sentAt INTEGER NOT NULL) STRICT;"
@@ -64,7 +65,7 @@ enum Schema {
   static let syncRecordsTable = """
     CREATE TABLE syncRecords (
       recordName TEXT PRIMARY KEY NOT NULL, recordType TEXT NOT NULL, systemFields BLOB,
-      pushedModifiedAt INTEGER, sentModifiedAt INTEGER
+      pushedModifiedAt INTEGER, sentModifiedAt INTEGER, sentDigest INTEGER
     ) STRICT;
     """
   static let syncRecordsIndexes = """

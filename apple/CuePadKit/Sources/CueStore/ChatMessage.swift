@@ -21,8 +21,9 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
   public var question: String?
   public var shownText: ShownText?
   public var deliveryID: UUID?
-  public var createdAt: Date
-  public var modifiedAt: Date
+  /// 写进库的时刻，由 `CueStore.insertMessage` 盖上；没写进库的取 `at`。
+  public internal(set) var createdAt: Date
+  public internal(set) var modifiedAt: Date
 
   /// 单条正文上限（字符）。实测近 7 天 60 个会话的 2172 条回答：中位 399、p99 2649、最长 6195 字符；
   /// 8000 字符全部容下，最多约 24KB（加密后仍远低于 CloudKit 单条记录 1MB），超长的通常是整段代码或日志，Mac 上看全文
@@ -43,8 +44,8 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
     self.deliveryID = deliveryID
     self.question = question
     self.shownText = shownText
-    createdAt = .stamp
-    modifiedAt = createdAt
+    createdAt = at
+    modifiedAt = at
   }
 
   public var notice: ChatNotice? { role == .known(.system) ? ChatNotice(rawValue: text) : nil }

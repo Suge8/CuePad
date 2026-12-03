@@ -16,7 +16,7 @@ public struct CueState: Equatable, Sendable {
 
   public init(
     state: Open<WorkState>, detail: String? = nil, step: CueActivity.Touch? = nil, round: UUID? = nil, context: CueContext? = nil, left: [CueLeft] = [],
-    modifiedAt: Date = .now, hostID: String? = nil, bootID: String? = nil, runtimeUntil: Date? = nil
+    modifiedAt: Date, hostID: String? = nil, bootID: String? = nil, runtimeUntil: Date? = nil
   ) {
     self.hostID = hostID
     self.bootID = bootID

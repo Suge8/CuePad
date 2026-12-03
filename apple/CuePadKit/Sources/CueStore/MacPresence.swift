@@ -30,7 +30,7 @@ extension CueStore {
       let now = timing.now()
       let offline = Date(timeIntervalSince1970: (now.timeIntervalSince1970 * 1000).rounded(.down) / 1000)
       let presence = MacPresence(
-        hostID: host, onlineUntil: awake() ? now.addingTimeInterval(MacPresence.lifetime) : offline, bootID: bootID, modifiedAt: Date.stamp)
+        hostID: host, onlineUntil: awake() ? now.addingTimeInterval(MacPresence.lifetime) : offline, bootID: bootID, modifiedAt: stamp)
       try upsert(presence, updating: ["onlineUntil", "modifiedAt", "bootID"])
       return MacPresence.recordID(host: host)
     }

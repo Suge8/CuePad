@@ -5,12 +5,12 @@ extension CueStore {
     guard request.mode == .known(.start), let launch = request.launch, let owner = launch.createdForTaskID else { return }
     try db.run(
       "UPDATE piSessionStates SET createdForTaskID = ?, modifiedAt = ? WHERE sessionID = ? AND launchToken = ? AND createdForTaskID IS NULL",
-      [owner, Date.stamp, sessionID, launch.token])
+      [owner, stamp, sessionID, launch.token])
     if request.isFromCue { try putMark(.tier(sessionID, .full), at: request.createdAt) }
   }
 
   func noteRestored(_ sessionID: String) throws {
-    let now = Date.stamp
+    let now = stamp
     try db.run(
       """
       UPDATE piSessionStates SET restoredAt = ?1, modifiedAt = ?1

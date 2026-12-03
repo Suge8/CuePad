@@ -149,7 +149,7 @@ extension CueStore {
       try db.first("SELECT 1 FROM attachments WHERE hash = ? AND format = ? AND registeredHere = 1", [parts.hash, parts.format], { _ in true }) == nil,
       let metadata = try files.keepUntilUploaded(key)
     else { return }
-    let now = Date.stamp
+    let now = stamp
     let attachment = Attachment(id: UUID(), hash: metadata.hash, byteCount: metadata.byteCount, format: metadata.format, createdAt: now, modifiedAt: now)
     try insert(attachment)
     try db.run("UPDATE attachments SET registeredHere = 1 WHERE id = ?", [attachment.id])

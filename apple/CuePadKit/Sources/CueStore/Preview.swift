@@ -75,8 +75,7 @@ public struct PreviewItem: Identifiable, Equatable, Sendable {
 
   public var key: String { AttachmentKey.make(hash: hash, name: name) }
 
-  public init(id: UUID = UUID(), sessionID: String, hash: String, name: String, title: String, byteCount: Int, createdAt: Date? = nil) {
-    let createdAt = createdAt ?? .stamp
+  public init(id: UUID = UUID(), sessionID: String, hash: String, name: String, title: String, byteCount: Int, createdAt: Date) {
     self.id = id
     self.sessionID = sessionID
     self.hash = hash
@@ -158,7 +157,7 @@ extension CueStore {
     let ids = urls.map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
     let previews = try write {
       let latest = try db.query("SELECT max(createdAt) FROM previews WHERE sessionID = ?", [sessionID]) { $0.dateOrNil(0) }.first ?? nil
-      let createdAt = latest.map { max(Date.stamp, $0.addingTimeInterval(0.001)) } ?? Date.stamp
+      let createdAt = latest.map { max(stamp, $0.addingTimeInterval(0.001)) } ?? stamp
       let previews = checked.indices.map { index in
         PreviewItem(
           id: ids[index], sessionID: sessionID, hash: hashes[index], name: checked[index].url.lastPathComponent, title: titles[index],

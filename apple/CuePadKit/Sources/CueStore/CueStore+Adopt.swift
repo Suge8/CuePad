@@ -9,7 +9,7 @@ extension CueStore {
       let project = live ?? Project.defaultID
       let task = try insertCard("", project: project, parent: nil, todo: true, sortKey: SortKey.before(firstTopKey(in: project)))
       try db.run(
-        "UPDATE cards SET piSessionID = ?1, startedAt = ?2, modifiedAt = ?2 WHERE id = ?3", [sessionID, Date.stamp, task.id])
+        "UPDATE cards SET piSessionID = ?1, startedAt = ?2, modifiedAt = ?2 WHERE id = ?3", [sessionID, stamp, task.id])
       return task.id
     }
   }

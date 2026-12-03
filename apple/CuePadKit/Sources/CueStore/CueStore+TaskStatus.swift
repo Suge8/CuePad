@@ -5,14 +5,14 @@ extension CueStore {
   public func archive(_ id: UUID) throws -> CardChange {
     try write {
       guard try find(Card.self, id) != nil else { throw CueStoreError.notFound }
-      let now = Date.stamp
+      let now = stamp
       return .archive(id: id, at: now, schedules: try setArchived([id], at: now))
     }
   }
 
   func unarchiveRow(_ id: UUID, archivedAt time: Date) throws {
     try db.run(
-      "UPDATE cards SET archivedAt = NULL, modifiedAt = ?1 WHERE id IN (\(Self.subtree(from: "SELECT ?2"))) AND archivedAt = ?3", [Date.stamp, id, time])
+      "UPDATE cards SET archivedAt = NULL, modifiedAt = ?1 WHERE id IN (\(Self.subtree(from: "SELECT ?2"))) AND archivedAt = ?3", [stamp, id, time])
   }
 
   public func unarchive(_ id: UUID) throws {
@@ -32,14 +32,14 @@ extension CueStore {
           \(project == nil ? "" : "AND t.projectID = ?")
         """, project.map { [$0] } ?? []
       ) { $0.uuid(0) }
-      try setArchived(done, at: Date.stamp)
+      try setArchived(done, at: stamp)
       return done.count
     }
   }
 
   @discardableResult
   func setArchived(_ roots: [UUID], at time: Date?) throws -> [UUID] {
-    let now = Date.stamp
+    let now = stamp
     let ended = time == nil ? [] : try endCueSchedules(onTasksIn: Self.subtree(from: "SELECT value FROM json_each(?2)"), Self.idList(roots), at: now)
     try db.run(
       """
@@ -66,7 +66,7 @@ extension CueStore {
     guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
     guard let current = card.status else { throw CueStoreError.notATask }
     guard current != status else { return status }
-    let now = Date.stamp
+    let now = stamp
     if current == .done { try reopen([id]) }
     switch status {
     case .todo:

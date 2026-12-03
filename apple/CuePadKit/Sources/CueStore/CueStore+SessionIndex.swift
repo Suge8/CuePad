@@ -88,7 +88,7 @@ extension CueStore {
     let folder = Self.folderName(ofWorkingDirectory: session.cwd)
     let title = session.title.isEmpty ? (session.cwd.isEmpty ? "" : cwd.lastPathComponent) : session.title
     let projectID = session.cwd.isEmpty ? nil : Self.projectID(containing: cwd, in: bound)
-    let now = Date.stamp
+    let now = stamp
     let model = session.model.map { ModelOption(key: $0, name: "", thinkingLevels: []) }
     guard let existing = try find(SessionState.self, id) else {
       _ = try insert(SessionState(

@@ -12,7 +12,7 @@ extension CueStore {
         """
         INSERT INTO cueSummaries (lo, hi, text, lineIDs, createdAt) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(lo, hi) DO UPDATE SET text = excluded.text, lineIDs = excluded.lineIDs, createdAt = excluded.createdAt
-        """, [range.lo, range.hi, text, range.fingerprint, Date.stamp])
+        """, [range.lo, range.hi, text, range.fingerprint, stamp])
     }
   }
 }

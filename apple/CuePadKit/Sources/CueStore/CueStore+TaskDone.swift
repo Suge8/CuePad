@@ -74,7 +74,7 @@ extension CueStore {
       guard let card = try find(Card.self, id), card.completedAt == time, card.archivedAt == nil, card.deletedAt == nil else {
         throw CueStoreError.changedSinceUndo
       }
-      let now = Date.stamp
+      let now = stamp
       try db.run(
         "UPDATE cards SET completedAt = NULL, modifiedAt = ?1 WHERE id IN (\(Self.subtree(from: "SELECT ?2"))) AND completedAt = ?3 AND archivedAt IS NULL",
         [now, id, time])
@@ -93,7 +93,7 @@ extension CueStore {
       "SELECT id FROM cards WHERE piSessionID = ?1 AND completedAt IS NOT NULL AND (?2 IS NULL OR completedAt < ?2) AND \(Self.cardVisible)",
       [session, before]) { $0.uuid(0) }
     try reopen(done)
-    let now = Date.stamp
+    let now = stamp
     for task in done { try beginTask(task, at: now) }
   }
 
@@ -105,7 +105,7 @@ extension CueStore {
     guard !done.isEmpty else { return }
     let reopened = Set(done.map(\.id))
     try db.run(
-      "UPDATE cards SET completedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [Date.stamp, Self.idList(reopened)])
+      "UPDATE cards SET completedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(reopened)])
     try setArchived(chains.filter { !reopened.isDisjoint(with: $0) }.map { $0.last! }, at: nil)
   }
 

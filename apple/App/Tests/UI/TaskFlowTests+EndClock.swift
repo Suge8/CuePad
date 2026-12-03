@@ -38,7 +38,7 @@ extension TaskFlowTests {
         #expect(try await peer.services.store.applyRemote([.save(confirmed, systemFields: Data())]).isEmpty)
         let peerOld = try #require(try await peer.services.store.deliveryRequest(old.id))
         #expect(peerOld.status == .known(.succeeded))
-        #expect(try #require(peerOld.completedAt) > clock.now.addingTimeInterval(10))
+        #expect(try #require(peerOld.completedAt) < Date().addingTimeInterval(-10))
         let success = try #require(try await peer.services.store.syncRow(recordName: old.id.uuidString.lowercased()))
         #expect(try await store.applyRemote([.save(success, systemFields: Data())]).isEmpty)
         await services.executor.beginStop()()
