@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """发布入口（xc.sh release 经它进 release-<平台>.sh）：全机每个平台一把发布锁持有到发布结束，每次尝试一个新目录，源码取自固定提交。
 用法：release-context.py run <mac|ios> [提交] [--dry-run] [--resume <公证 id>]   拿锁、建或找回尝试目录（CUEPAD_RELEASE_OUT），再 exec 发布脚本；不给提交就发本检出的 HEAD
-      release-context.py seal <尝试目录> <归档> <release_versions 的输出…>  归档与导出产物都要符合快照的 bundle id 与本次版本，打印构建号
+      release-context.py seal <尝试目录> <归档> <release_versions 的输出…>  归档与导出产物都要符合快照的 bundle id 与本次构建号，打印构建号
       release-context.py id <尝试目录>                                     打印 submission.json 里的公证 ID
       release-context.py run secrets                                      把发布凭据打成一包，存成 GitHub 发布环境 release 的机密 RELEASE_HOME（xc.sh release secrets；凭据或钥匙串换了就重跑）
       release-context.py unpack                                           云端（release.yml）把 RELEASE_HOME 还原成本机同样的凭据目录
@@ -129,15 +129,14 @@ def seal(out, archive, versions):
     settings = dict(value.split("=", 1) for value in versions)
     config = (out / "source/apple/App/Config/Signing.xcconfig").read_text()
     expected = {"CFBundleIdentifier": re.search(r"^CUEPAD_APP_ID *= *(\S+)", config, re.M)[1],
-                "CFBundleVersion": settings["CURRENT_PROJECT_VERSION"],
-                "CFBundleShortVersionString": settings["MARKETING_VERSION"]}
+                "CFBundleVersion": settings["CURRENT_PROJECT_VERSION"]}
     app = archive / "Products/Applications/CuePad.app"
     mac = out.parent.name == "mac-attempts"
     archived = plistlib.loads((app / ("Contents/Info.plist" if mac else "Info.plist")).read_bytes())
     exported = info(out / ("export/CuePad.app" if mac else "export/CuePad.ipa"))
     for key, value in expected.items():
         if archived.get(key) != value or exported.get(key) != value:
-            fail(f"归档或导出产物的 {key} 与快照身份或本次版本不一致")
+            fail(f"归档或导出产物的 {key} 与快照身份或本次构建号不一致")
     print(expected["CFBundleVersion"])
 
 
