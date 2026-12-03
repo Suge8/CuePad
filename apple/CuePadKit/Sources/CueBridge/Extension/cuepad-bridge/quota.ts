@@ -3,18 +3,11 @@ import { reason } from "./info.ts";
 import { gatewayQuotas } from "./quota-gateway.ts";
 import { account, unresolvedAccount, type Account, type Model } from "./account.ts";
 
-/** 查订阅额度的单个请求最多等这么久（接口实测约 150ms；VPN 断了就是查不到，CuePad 保留上次的值） */
-const QUOTA_TIMEOUT_MS = 3_000;
 const FIVE_HOURS = 5 * 3_600;
 const WEEK = 7 * 86_400;
-/** 订阅额度：Pi 用 OAuth 订阅登录的提供方（其余是按量的 API 密钥，没有额度窗口）。查用量的接口只读、不耗额度。 */
-const QUOTA_PROVIDERS: Record<string, { url: string; headers: (token: string) => Record<string, string>; parse: (body: unknown) => QuotaWindow[] }> = {
-	anthropic: { url: "https://api.anthropic.com/api/oauth/usage", headers: () => ({ "anthropic-beta": "oauth-2025-04-20" }), parse: claudeUsage },
-	"openai-codex": {
-		url: "https://chatgpt.com/backend-api/wham/usage", headers: (token) => ({ "ChatGPT-Account-Id": codexAccount(token) }),
-		parse: (body) => codexWindows(record(record(body).rate_limit), "primary_window", "secondary_window", "limit_window_seconds", 1),
-	},
-};
+/** 用 OAuth 订阅登录、回复顺带额度的提供方（`events.ts`：Claude 在响应头，Codex 在流里）。只有这条路：拿令牌去调厂商没公开的用量接口越过了 CuePad 的线，不做；
+ * 所以它们没有主动查询，额度随下一次回复更新。其余是按量的 API 密钥，没有额度窗口。 */
+const PASSIVE_PROVIDERS = new Set(["anthropic", "openai-codex"]);
 
 /** `used` 是 0..1 的比例，`resetsAt` 是 Unix 秒，`model` 是只算某个模型时的模型显示名；
  * `binding` 是提供方说此刻卡着的就是它（Claude 响应头的 representative-claim），提供方没说的不带 */
@@ -50,25 +43,7 @@ export function claudeHeaderWindows(headers: Record<string, string>): QuotaWindo
 			.map((window): QuotaWindow => w.claim === claim ? { ...window, binding: true } : window));
 }
 
-/** Claude 的用量接口：`percent` 是百分比，`resets_at` 是 ISO 时刻。 */
-function claudeUsage(body: unknown): QuotaWindow[] {
-	const limits = record(body).limits;
-	if (!Array.isArray(limits)) return [];
-	return limits.flatMap((value) => {
-		const entry = record(value);
-		const percent = finite(entry.percent);
-		const used = percent === null ? null : percent / 100;
-		const reset = typeof entry.resets_at === "string" ? Date.parse(entry.resets_at) / 1000 : null;
-		const resetsAt = reset !== null && Number.isFinite(reset) ? reset : null;
-		if (entry.kind === "session") return quotaWindow(FIVE_HOURS, used, resetsAt);
-		if (entry.kind === "weekly_all") return quotaWindow(WEEK, used, resetsAt);
-		const model = record(record(entry.scope).model).display_name;
-		if (entry.kind === "weekly_scoped" && typeof model === "string" && model) return quotaWindow(WEEK, used, resetsAt, model);
-		return [];
-	});
-}
-
-/** Codex 的窗口：流里的 `codex.rate_limits`（`primary`/`secondary`，长度按分钟）与用量接口（`primary_window`/`secondary_window`，长度按秒）同一形状。 */
+/** Codex 的窗口：流里的 `codex.rate_limits`（`primary`/`secondary`，长度按分钟）。 */
 export function codexWindows(limits: Record<string, unknown>, primary: string, secondary: string, length: string, unit: number): QuotaWindow[] {
 	return [limits[primary], limits[secondary]].flatMap((value) => {
 		const entry = record(value);
@@ -76,14 +51,6 @@ export function codexWindows(limits: Record<string, unknown>, primary: string, s
 		const percent = finite(entry.used_percent);
 		return quotaWindow(span === null ? null : span * unit, percent === null ? null : percent / 100, finite(entry.reset_at));
 	});
-}
-
-/** Codex 的令牌里带着账号 id，用量接口要它。 */
-function codexAccount(token: string): string {
-	const claims = record(JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")));
-	const id = record(claims["https://api.openai.com/auth"]).chatgpt_account_id;
-	if (typeof id !== "string" || !id) throw new Error("codex token has no account id");
-	return id;
 }
 
 /** 能力与观测都经同一条 quota 消息；空查询不是新观测。
@@ -130,7 +97,7 @@ export class QuotaFetcher {
 		}
 		const fetches = await Promise.allSettled([...groups.values()].map(async ({ model, requestedAt, resolved, owners }) => {
 			try {
-				if (resolved.native) await this.fetchNative(model, resolved, requestedAt);
+				if (resolved.native) this.fetchNative(model, resolved, requestedAt);
 				else await gatewayQuotas(model.provider, resolved, this.report, requestedAt, owners);
 			} catch (error) {
 				this.report({ provider: model.provider, account: resolved.identity, status: "failed", windows: [], complete: false, requestedAt, ...(resolved.native ? {} : { owners }) });
@@ -149,26 +116,15 @@ export class QuotaFetcher {
 			const key = model.account.source ?? `${model.provider}/${model.account.scope}`;
 			if (seen.has(key)) continue;
 			seen.add(key);
-			const supported = model.account.source || (model.account.kind === "oauth" && QUOTA_PROVIDERS[model.provider]);
+			const supported = model.account.source || (model.account.kind === "oauth" && PASSIVE_PROVIDERS.has(model.provider));
 			this.report({ provider: model.provider, account: model.account, status: supported ? "unobserved" : "unsupported", windows: [], complete: false });
 		}
 	}
 
-	private async fetchNative(model: Model, resolved: Awaited<ReturnType<typeof account>>, requestedAt: number) {
+	/** 直连的号没有可问的地方：随回复更新的只报一次“还没观测”留着行，其余报不支持。 */
+	private fetchNative(model: Model, resolved: Awaited<ReturnType<typeof account>>, requestedAt: number) {
 		const provider = model.provider, identity = resolved.identity;
-		const source = QUOTA_PROVIDERS[provider];
-		if (!source || identity.kind !== "oauth") {
-			this.report({ provider, account: identity, status: "unsupported", windows: [], complete: true, requestedAt });
-			return;
-		}
-		if (!resolved.token) throw new Error(`${provider}: no token`);
-		const headers = new Headers(resolved.headers);
-		for (const [key, value] of Object.entries(source.headers(resolved.token))) headers.set(key, value);
-		headers.set("Accept", "application/json");
-		const response = await fetch(source.url, { headers, signal: AbortSignal.timeout(QUOTA_TIMEOUT_MS), redirect: "error" });
-		if (!response.ok) throw new Error(`${provider}: HTTP ${response.status}`);
-		const windows = source.parse(await response.json());
-		if (windows.length === 0) throw new Error(`${provider}: unrecognized usage format`);
-		this.report({ provider, account: identity, status: "observed", windows, complete: true, requestedAt, observedAt: Date.now() / 1000 });
+		const status = identity.kind === "oauth" && PASSIVE_PROVIDERS.has(provider) ? "unobserved" : "unsupported";
+		this.report({ provider, account: identity, status, windows: [], complete: status === "unsupported", requestedAt });
 	}
 }

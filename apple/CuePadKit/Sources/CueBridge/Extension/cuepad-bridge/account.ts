@@ -43,7 +43,7 @@ export async function account(ctx: ExtensionContext, model: Model) {
 	let proven = proofs.get(ctx.modelRegistry);
 	if (!proven) proofs.set(ctx.modelRegistry, proven = new Map());
 	if ((proven.get(modelKey(model))?.order ?? 0) < order) proven.set(modelKey(model), { order, provider: model.provider, id: model.id, account: identity, at });
-	return { identity, baseUrl, headers, native, token: resolved.apiKey };
+	return { identity, baseUrl, headers, native };
 }
 
 export function unresolvedAccount(ctx: ExtensionContext, model: Model): Account {
