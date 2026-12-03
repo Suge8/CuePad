@@ -1,3 +1,4 @@
+import CueStore
 import Foundation
 import Synchronization
 
@@ -28,23 +29,23 @@ enum RequestLimits {
   static let hedge = Duration.seconds(3)
 }
 
-func withDeadline<T: Sendable>(_ limit: Duration, _ request: @escaping @Sendable () async throws -> T) async throws -> T {
-  try await race([
+func withDeadline<T: Sendable>(_ limit: Duration, timing: Timing, _ request: @escaping @Sendable () async throws -> T) async throws -> T {
+  try await race(timing, [
     Race.Leg(run: request),
     Race.Leg(delay: limit, decisive: true) { throw URLError(.timedOut) },
   ])
 }
 
-func hedged<T: Sendable>(after delay: Duration, _ request: @escaping @Sendable () async throws -> T) async throws -> T {
-  try await race([Race.Leg(run: request), Race.Leg(delay: delay, run: request)])
+func hedged<T: Sendable>(after delay: Duration, timing: Timing, _ request: @escaping @Sendable () async throws -> T) async throws -> T {
+  try await race(timing, [Race.Leg(run: request), Race.Leg(delay: delay, run: request)])
 }
 
 /// 几路里先有结论的那路：成功即交出；失败只在它是决定性的、或此刻没有别的路在跑时交出。交出后其余取消，不等它们结束
 /// （CloudKit 的请求未必马上响应取消，等它就又被挂住）。
-private func race<T: Sendable>(_ legs: [Race<T>.Leg]) async throws -> T {
+private func race<T: Sendable>(_ timing: Timing, _ legs: [Race<T>.Leg]) async throws -> T {
   let race = Race<T>()
   return try await withTaskCancellationHandler {
-    race.begin(legs)
+    race.begin(legs, sleep: timing.sleep)
     return try await race.answer.value()
   } onCancel: {
     race.finish(.failure(CancellationError()))
@@ -67,11 +68,11 @@ private final class Race<T: Sendable>: Sendable {
   private let state = Mutex(State())
   let answer = Promise<T>()
 
-  func begin(_ legs: [Leg]) {
+  func begin(_ legs: [Leg], sleep: @escaping @Sendable (Duration) async throws -> Void) {
     guard !state.withLock({ $0.over }) else { return }
     let tasks = legs.map { leg in
       Task {
-        if leg.delay > .zero { try? await Task.sleep(for: leg.delay) }
+        if leg.delay > .zero { try? await sleep(leg.delay) }
         guard !Task.isCancelled, self.enter() else { return }
         do { self.finish(.success(try await leg.run())) } catch { self.failed(error, decisive: leg.decisive) }
       }

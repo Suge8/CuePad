@@ -10,7 +10,7 @@ actor FileFetcher {
   private let coordinator: SyncCoordinator
   private let board: TransferBoard
   private var files: AttachmentFiles { coordinator.store.files }
-  private var known: [String: Attachment] = [:]
+  private var known: [Attachment] = []
   private var running: [String: Task<URL, any Error>] = [:]
   private var automatic: Set<String> = []
   private var skipped: [String: (attachment: Attachment, error: any Error)] = [:]
@@ -65,7 +65,7 @@ actor FileFetcher {
     if let task = running[key] { return try await generation.outcome(of: task) }
     try await admitted()
     let attachment: Attachment
-    if let found = known[key] { attachment = found } else { attachment = try await record(of: key) }
+    if let found = known.first(where: { $0.key == key }) { attachment = found } else { attachment = try await record(of: key) }
     try await admitted()
     if let url = files.fileURL(for: key) { return url }
     return try await generation.outcome(of: running[key] ?? begin(attachment, automatic: false))
@@ -101,17 +101,19 @@ actor FileFetcher {
   }
 
   private func seen(_ rows: [Attachment]) async {
-    known = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-    skipped = skipped.filter { known[$0.key] == $0.value.attachment }
+    known = rows
+    let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+    skipped = skipped.filter { byKey[$0.key] == $0.value.attachment }
     for waiter in waiters {
-      if let attachment = known[waiter.key] { waiter.answer.resolve(.success(attachment)) }
+      if let attachment = byKey[waiter.key] { waiter.answer.resolve(.success(attachment)) }
     }
     await scan()
   }
 
   private func scan() async {
     guard !generation.isOver, automatic.count < Self.parallel, await coordinator.canSync, await coordinator.admits(.fileDownload(urgent: false)) else { return }
-    for (key, attachment) in known where automatic.count < Self.parallel {
+    for attachment in known where automatic.count < Self.parallel {
+      let key = attachment.key
       guard running[key] == nil, skipped[key] == nil, Self.wanted(attachment), files.fileURL(for: key) == nil else { continue }
       begin(attachment, automatic: true)
     }
