@@ -32,7 +32,11 @@ nonisolated protocol SnapshotFile: Codable, Sendable {
 }
 
 nonisolated extension ProjectsSnapshot: SnapshotFile { static let fileName = "projects-v2.json" }
-nonisolated extension DefaultProjectSnapshot: SnapshotFile { static let fileName = "default-project-v2.json" }
+nonisolated extension DefaultProjectSnapshot: SnapshotFile {
+    static let fileName = "default-project-v2.json"
+    /// 已放到桌面的小组件按这个字符串认，改了它们会消失；与代码里的叫法不同是有意保留。
+    static let widgetKind = "CuePadInbox"
+}
 
 nonisolated enum Snapshots {
     static func write<S: SnapshotFile>(_ snapshot: S, to directory: URL) throws {

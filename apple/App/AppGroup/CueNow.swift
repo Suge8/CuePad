@@ -152,7 +152,10 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         name: "Cue", cue: .idle, tally: Tally(), advancing: 0, subagents: 0, items: [], first: nil, at: .distantPast)
 }
 
-nonisolated extension CueNow: SnapshotFile { static let fileName = "cue-v2.json" }
+nonisolated extension CueNow: SnapshotFile {
+    static let fileName = "cue-v2.json"
+    static let widgetKind = "CuePadCue"
+}
 
 nonisolated extension CueNow {
     struct Entry: Hashable, Sendable, Identifiable {
