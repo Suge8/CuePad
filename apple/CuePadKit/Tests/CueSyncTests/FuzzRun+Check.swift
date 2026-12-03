@@ -57,7 +57,7 @@ extension FuzzRun {
         let ids = Set(rows[0].keys).union(rows[d].keys).filter { rows[0][$0] != rows[d][$0] }.sorted()
         for id in ids.prefix(5) {
           let (mine, theirs) = (rows[0][id] ?? ["无"], rows[d][id] ?? ["无"])
-          let sync = try [0, d].map { try RawDB(devices[$0].rig.fixture.url).rows("SELECT pushedModifiedAt, sentModifiedAt FROM syncRecords WHERE recordName = '\(id)'").first ?? [] }
+          let sync = try [0, d].map { try RawDB(devices[$0].rig.fixture.url).rows("SELECT pushedModifiedAt, sentDigests FROM syncRecords WHERE recordName = '\(id)'").first ?? [] }
           failures.append(
             "\(table) \(id.prefix(8)) 不一致：\(devices[0].name) \(mine.filter { !theirs.contains($0) }) 已推送/已发 \(sync[0]) / \(devices[d].name) \(theirs.filter { !mine.contains($0) }) 已推送/已发 \(sync[1])")
         }
@@ -95,6 +95,13 @@ extension FuzzRun {
       let preserved = [kept] + copies.values.filter { $0.original == origin.card }.map(\.body)
       if preserved.contains(where: { $0 == body || bodies[$0]?.seen.contains(body) == true }) { continue }
       failures.append("丢了改：cards \(origin.card.prefix(8)) 的「\(body)」被不知道它的「\(kept)」盖掉，也没留冲突副本")
+    }
+    // 冲突副本只该出自两台各写了一版：只有一台写过的卡出现副本，是它认不出自己发出的某一版、拿自己的旧字当成了别人的改动。
+    // 副本自己被改出的副本不算：别的台拉到冲突时各自生成同一份副本，生成那一下不在 `lastWrites` 里。
+    for (id, copy) in copies.sorted(by: { $0.key < $1.key }) where copies[copy.original] == nil {
+      let writers = Array(lastWrites[SyncKey(table: .cards, id: copy.original)]?.keys ?? [:].keys)
+      guard writers.count == 1, let writer = writers.first else { continue }
+      failures.append("多出冲突副本：cards \(copy.original.prefix(8)) 只有 \(devices[writer].name) 写过，却留了它自己的旧字「\(copy.body)」的副本 \(id.prefix(8))")
     }
     let cloudNames = Set(await cloud.records(final.values.flatMap { rows in rows.keys.map { CKRecord.ID(recordName: $0, zoneID: testZone) } }).map(\.recordID.recordName))
     let localNames = Set(final.values.flatMap(\.keys))
@@ -138,6 +145,7 @@ struct Tap: ZoneChangeSource, @unchecked Sendable {
 
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
     let d = run.acting
+    try killed()
     do {
       let batch = try await cloud.changes(since: token, keys: keys)
       run.note(d, "拉到 \(batch.modifications.map { "\($0.recordID.recordName.prefix(8))@\(($0["modifiedAt"] as? NSNumber)?.int64Value ?? 0)" }) 删 \(batch.deletions.map { $0.id.recordName.prefix(8) })\(batch.moreComing ? " 还有" : "")")
@@ -148,7 +156,16 @@ struct Tap: ZoneChangeSource, @unchecked Sendable {
     }
   }
 
+  /// 拉取停在这个请求前：拉取器手里的（追赶时记下的版本、还没存的令牌）随进程没了，`FuzzRun.pull` 接着重启这台。
+  private func killed() throws {
+    guard run.dice.killsRequest() else { return }
+    run.note(run.acting, "拉取途中被杀")
+    run.killedMidPull = true
+    throw CancellationError()
+  }
+
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+    try killed()
     let found = await cloud.records(ids)
     run.note(run.acting, "补拉 \(found.map { $0.recordID.recordName.prefix(8) })")
     return found

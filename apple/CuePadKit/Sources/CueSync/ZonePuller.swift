@@ -4,7 +4,7 @@ import Foundation
 
 actor ZonePuller {
   static let tokenKey = "zoneToken"
-  static let versionKeys = ["modifiedAt", PeerFloor.field]
+  static let versionKeys = [PeerFloor.field]
   static let fieldsWithoutFiles = Array(Set(Table.synced.flatMap(\.columns)).subtracting(["id"]).union([PeerFloor.field])).sorted()
 
   private let source: any ZoneChangeSource
@@ -151,7 +151,7 @@ actor ZonePuller {
 
   private func catchUp() async throws -> (token: Data, changed: Bool) {
     let before = try await store.syncedRecords()
-    var seen: [CKRecord.ID: Int64] = [:]
+    var seen: [CKRecord.ID: String] = [:]
     var batch: ZoneChangeBatch
     var token: Data?
     repeat {
@@ -159,13 +159,13 @@ actor ZonePuller {
       try live()
       try await coordinator.meet(batch.modifications)
       for record in batch.modifications where RecordMapper.table(named: record.recordType) != nil {
-        seen[record.recordID] = (record["modifiedAt"] as? NSNumber)?.int64Value ?? .max
+        seen[record.recordID] = record.recordChangeTag ?? ""
       }
       for deletion in batch.deletions { seen[deletion.id] = nil }
       token = batch.token
     } while batch.moreComing
 
-    let wanted = try await differingOnServer(seen, synced: before)
+    let wanted = try await differingOnServer(seen)
     var changed = false
     for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
       let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
@@ -188,14 +188,16 @@ actor ZonePuller {
     return (batch.token, changed || !gone.isEmpty)
   }
 
-  private func differingOnServer(_ seen: [CKRecord.ID: Int64], synced: [String: (table: Table, pushed: Int64)]) async throws -> [CKRecord.ID] {
+  private func differingOnServer(_ seen: [CKRecord.ID: String]) async throws -> [CKRecord.ID] {
     var local = Set<String>()
     for table in Table.synced { local.formUnion(try await store.modifiedAts(in: table).keys) }
+    let known = try await store.syncedSystemFields()
     // 服务器上的版本不是本机记下的那一版就取，交给合并去比：不只看比本机新不新，服务器的版本不总往前走（删后被旧版重建、对方时钟慢），
     // 本机也可能没记下自己发的那版已在服务器上（回复丢了的那次上传）。本机删了还没发出去的不取。
-    return seen.compactMap { id, server in
-      guard let known = synced[id.recordName] else { return id }
-      return local.contains(id.recordName) && known.pushed != server ? id : nil
+    // 认"同一版"用版本标签，不用 `modifiedAt`：两台在同一版上各改一次、钟都比它慢时都记成它 + 1，一台的那版被删后另一台的重建上去，时间戳一样、内容不同。
+    return seen.sorted { $0.key.recordName < $1.key.recordName }.compactMap { id, tag in
+      guard let fields = known[id.recordName] else { return id }
+      return local.contains(id.recordName) && RecordMapper.decodeSystemFields(fields)?.recordChangeTag != tag ? id : nil
     }
   }
 }

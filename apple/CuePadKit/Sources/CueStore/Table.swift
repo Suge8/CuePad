@@ -37,7 +37,7 @@ extension Table {
     case .projectDirectories: ["projectID", "directory"]
     case .cueSummaries: ["lo", "hi", "text", "lineIDs", "createdAt"]
     case .writeCounter: ["seq"]
-    case .syncRecords: ["recordName", "recordType", "systemFields", "pushedModifiedAt", "sentModifiedAt", "sentDigest"]
+    case .syncRecords: ["recordName", "recordType", "systemFields", "pushedModifiedAt", "sentDigests"]
     default: syncedFields.map(\.name)
     }
   }

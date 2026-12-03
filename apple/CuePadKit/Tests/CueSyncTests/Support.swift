@@ -65,8 +65,8 @@ struct Rig {
   let coordinator: SyncCoordinator
   var store: CueStore { fixture.store }
 
-  init(timing: Timing = .system) throws {
-    fixture = try Fixture(timing: timing)
+  init(timing: Timing = .system, directory: URL = TestLibraries.makeDirectory()) throws {
+    fixture = try Fixture(timing: timing, directory: directory)
     coordinator = SyncCoordinator(store: fixture.store, zoneID: testZone)
   }
 
@@ -78,8 +78,9 @@ struct Rig {
     for lane in Lane.allCases {
       let batch = try await coordinator.nextBatch(lane, limit: .max)
       guard !batch.isEmpty else { continue }
-      _ = await coordinator.sent(SentRecords(saved: batch.saves, deleted: batch.deletes))
-      saved += batch.saves
+      let stamped = batch.saves.map { $0.stamped() }
+      _ = await coordinator.sent(SentRecords(saved: stamped, deleted: batch.deletes))
+      saved += stamped
     }
     return saved
   }

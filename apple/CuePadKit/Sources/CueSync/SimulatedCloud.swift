@@ -126,7 +126,7 @@ actor SimulatedCloud: SyncCloud {
       } else if let server, server.recordChangeTag != record.recordChangeTag {
         sent.failedSaves.append((record, CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: server.withoutFile])))
       } else if server == nil, record.recordChangeTag != nil {
-        // 带着版本号保存服务器上已删的记录：Apple 文档没写，开发者论坛与第三方报的是 unknownItem（"recordChangeTag specified, but record not found"），未在真机核实。
+        // 带着版本号保存服务器上已删的记录：Apple 文档没写，CloudKit 回 unknownItem（11/2003，"recordChangeTag specified, but record not found"），2026-12-04 在开发环境核实。
         sent.failedSaves.append((record, CKError(.unknownItem)))
       } else {
         put(record)
@@ -241,7 +241,7 @@ extension CloudSync {
 
 extension CKRecord {
   /// 带着服务器收下时刻与版本号的一份：`creationDate` 与 `recordChangeTag` 没有公开的写法，整条归档后读回时换掉这两项。
-  fileprivate func stamped(created date: Date, tag: String) -> CKRecord {
+  func stamped(created date: Date = .now, tag: String = UUID().uuidString) -> CKRecord {
     let archiver = NSKeyedArchiver(requiringSecureCoding: true)
     encode(with: archiver)
     archiver.finishEncoding()

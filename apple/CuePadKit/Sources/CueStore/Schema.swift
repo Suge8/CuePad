@@ -58,6 +58,13 @@ enum Schema {
     """,
     "DROP TABLE liveAddresses;",
     "ALTER TABLE syncRecords ADD COLUMN sentDigest INTEGER;",
+    """
+    ALTER TABLE syncRecords ADD COLUMN sentDigests TEXT;
+    UPDATE syncRecords SET sentDigests = json_array(sentDigest)
+      WHERE sentDigest IS NOT NULL AND sentModifiedAt > COALESCE(pushedModifiedAt, -1);
+    ALTER TABLE syncRecords DROP COLUMN sentModifiedAt;
+    ALTER TABLE syncRecords DROP COLUMN sentDigest;
+    """,
   ]
 
   static let liveAddresses = "CREATE TABLE liveAddresses (sessionID TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, found INTEGER NOT NULL, sentAt INTEGER NOT NULL) STRICT;"
@@ -65,7 +72,7 @@ enum Schema {
   static let syncRecordsTable = """
     CREATE TABLE syncRecords (
       recordName TEXT PRIMARY KEY NOT NULL, recordType TEXT NOT NULL, systemFields BLOB,
-      pushedModifiedAt INTEGER, sentModifiedAt INTEGER, sentDigest INTEGER
+      pushedModifiedAt INTEGER, sentDigests TEXT
     ) STRICT;
     """
   static let syncRecordsIndexes = """

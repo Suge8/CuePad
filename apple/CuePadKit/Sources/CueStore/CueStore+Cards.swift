@@ -2,10 +2,12 @@ import CueText
 import Foundation
 
 extension CueStore {
-  public func createCard(in project: UUID = Project.defaultID, body: String = "", ifProjectMissing: MissingProject = .reject) throws -> Card {
+  public func createCard(
+    in project: UUID = Project.defaultID, body: String = "", ifProjectMissing: MissingProject = .reject, id: UUID = UUID()
+  ) throws -> Card {
     try write {
       let project = try requireLiveProject(project, ifMissing: ifProjectMissing)
-      return try insertCard(body, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)))
+      return try insertCard(body, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), id: id)
     }
   }
 
@@ -137,10 +139,10 @@ extension CueStore {
     try db.first("SELECT MIN(sortKey) FROM cards WHERE projectID = ? AND parentID IS NULL", [project]) { $0.textOrNil(0) } ?? nil
   }
 
-  func insertCard(_ body: String, project: UUID, parent: UUID?, todo: Bool, sortKey: String) throws -> Card {
+  func insertCard(_ body: String, project: UUID, parent: UUID?, todo: Bool, sortKey: String, id: UUID = UUID()) throws -> Card {
     let now = stamp
     let card = Card(
-      id: UUID(), projectID: project, body: body, isPinned: false, variableValues: [:], conflictOf: nil, sortKey: sortKey,
+      id: id, projectID: project, body: body, isPinned: false, variableValues: [:], conflictOf: nil, sortKey: sortKey,
       deletedAt: nil, createdAt: now, modifiedAt: now, parentID: parent, todoAt: todo ? now : nil)
     try insert(card)
     try registerAttachments(in: body)
