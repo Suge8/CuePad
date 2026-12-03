@@ -29,19 +29,25 @@ extension CueStore {
       let (subscriptions, rereader) = (self.subscriptions, self.rereader!)
       let task = Task {
         let token = subscriptions.add(signal, reading: tables, scopes: scopes, since: since)
-        var timer: Task<Void, Never>?
+        var timer: (due: Date, task: Task<Void, Never>)?
         defer {
-          timer?.cancel()
+          timer?.task.cancel()
           subscriptions.remove(token)
         }
         let timing = self.timing
+        // 到期时刻没变就留着原来的计时：取消了的 Task.sleep 要到原定时刻才放掉它的派发计时器，
+        // 每次重读都取消重建，流式写入时每秒留下几个挂到到期（常是几分钟后）才释放的计时器。
+        // 等到 now 过了到期才发信号，重读就不会再交回同一个到期时刻、让留着的计时器空等。
         func schedule(_ expiry: Date?) {
-          timer?.cancel()
+          guard expiry != timer?.due else { return }
+          timer?.task.cancel()
           timer = expiry.map { due in
-            Task {
-              guard (try? await timing.sleepUntil(due)) != nil else { return }
+            (due, Task {
+              while timing.now() < due {
+                guard (try? await timing.sleepUntil(due)) != nil else { return }
+              }
               signal.yield()
-            }
+            })
           }
         }
         schedule(firstExpiry)
