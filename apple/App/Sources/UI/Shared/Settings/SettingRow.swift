@@ -26,7 +26,7 @@ struct SettingRow<Control: View, Help: View>: View {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     HStack(spacing: Spacing.hair) {
                         stateful(spins: titleIsState || status == nil) {
-                            Text(title).font(Typography.body).foregroundStyle(titleIsState ? palette.color(tone, muted: true) : palette.ink)
+                            Text(verbatim: String(localized: title)).font(Typography.body).foregroundStyle(titleIsState ? palette.color(tone, muted: true) : palette.ink)
                         }
                         if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help }.padding(.vertical, -Spacing.tight) }
                     }
@@ -96,7 +96,7 @@ struct SettingsGroup<Content: View, Help: View>: View {
         layout {
             if let title {
                 HStack(spacing: Spacing.hair) {
-                    Text(title).font(Typography.bodyStrong).foregroundStyle(palette.ink)
+                    Text(verbatim: String(localized: title)).font(Typography.bodyStrong).foregroundStyle(palette.ink)
                         .accessibilityAddTraits(.isHeader)
                     if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help } }
                 }
@@ -144,7 +144,7 @@ struct SettingBubble<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
-            Text(title).font(Typography.bodyStrong).foregroundStyle(palette.ink)
+            Text(verbatim: String(localized: title)).font(Typography.bodyStrong).foregroundStyle(palette.ink)
             content
         }
         .font(Typography.secondary)

@@ -114,7 +114,7 @@ struct ConflictBar: View {
 
     var body: some View {
         LibraryFileBar {
-            Text(Self.fact).font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(2)
+            Text(verbatim: String(localized: Self.fact)).font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(2)
             Spacer(minLength: Spacing.item)
             if case .conflict(_?) = draft.state {
                 Button(Self.take) { draft.takeFile() }

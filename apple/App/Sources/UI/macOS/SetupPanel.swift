@@ -104,7 +104,7 @@ struct SetupPanel: View {
                     .accessibilityLabel("\(prerequisite.name) 官网")
             case .logIn, .loggingIn:
                 if let login = row.step.login(kind) {
-                    action(login.action, kind) { await workspace.logIn(kind) }.help(login.help.map { Text($0) } ?? Text(verbatim: ""))
+                    action(login.action, kind) { await workspace.logIn(kind) }.help(login.help.map { Text(verbatim: String(localized: $0)) } ?? Text(verbatim: ""))
                 }
             case .unusable:
                 action("重试", kind) { await workspace.recheckAgents() }
@@ -164,7 +164,7 @@ struct SetupPanel: View {
     @ViewBuilder private var footer: some View {
         if let tidying {
             HStack(alignment: .center, spacing: Spacing.group) {
-                Text("做完能撤销；原来的那些进废纸篓").font(Typography.meta).foregroundStyle(palette.ink3)
+                Text(verbatim: String(localized: "做完能撤销；原来的那些进废纸篓")).font(Typography.meta).foregroundStyle(palette.ink3)
                 Spacer(minLength: Spacing.item)
                 Button("跳过") { close() }
                     .buttonStyle(ControlButtonStyle(kind: .secondary))

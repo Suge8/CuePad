@@ -31,7 +31,7 @@ private struct ShareForm: View {
                     .listRowBackground(palette.paper)
                 } else if model.projects == nil {
                     Section {} footer: {
-                        Text("打开 CuePad 后可选项目；当前存入默认项目")
+                        Text(verbatim: String(localized: "打开 CuePad 后可选项目；当前存入默认项目"))
                             .foregroundStyle(palette.ink2)
                     }
                 }

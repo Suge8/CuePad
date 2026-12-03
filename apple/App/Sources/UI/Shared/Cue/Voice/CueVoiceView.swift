@@ -73,7 +73,7 @@ struct CueVoiceView: View {
     }
 
     private var status: some View {
-        Text(presentation?.title ?? "和 Cue 通话")
+        Text(verbatim: presentation.map { String(localized: $0.title) } ?? String(localized: "和 Cue 通话"))
             .font(Typography.body)
             .foregroundStyle(presentation?.activity == .failed ? palette.failure : palette.ink2)
     }

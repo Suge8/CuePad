@@ -68,7 +68,7 @@ struct CueHero: View {
                           @ViewBuilder _ control: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             HStack(spacing: Spacing.glyph) {
-                Text(title).font(Typography.meta).foregroundStyle(palette.ink3)
+                Text(verbatim: String(localized: title)).font(Typography.meta).foregroundStyle(palette.ink3)
                 if busy { Spinner(.mini) }
                 mark
             }

@@ -149,7 +149,7 @@ struct SearchPalette: View {
                     } else if let data = data?.matches {
                         let rows = sessionRows
                         if rows.isEmpty, data.groups.isEmpty {
-                            Text("没有找到灵感、任务或会话")
+                            Text(verbatim: String(localized: "没有找到灵感、任务或会话"))
                                 .font(Typography.secondary).foregroundStyle(palette.ink2)
                                 .padding(.vertical, Spacing.block)
                         }

@@ -36,7 +36,7 @@ private struct ThemePreviews: View {
                                 RoundedRectangle(cornerRadius: Radius.block)
                                     .strokeBorder(chosen ? palette.ink : palette.hair, lineWidth: chosen ? 2 : 1)
                             }
-                        Text(title).font(chosen ? Typography.metaBold : Typography.meta).foregroundStyle(chosen ? palette.ink : palette.ink3)
+                        Text(verbatim: String(localized: title)).font(chosen ? Typography.metaBold : Typography.meta).foregroundStyle(chosen ? palette.ink : palette.ink3)
                     }
                     .frame(maxWidth: Self.width)
                     .contentShape(.rect)
@@ -113,8 +113,8 @@ private struct LanguageRow: View {
         } help: {
             SettingBubble(title: "语言") {
                 #if os(macOS)
-                Text("在「语言与地区」的「应用程序」中添加或选择 CuePad，再选择语言；移除 CuePad 可恢复跟随系统")
-                Text("会话回复框的文字与批注会保留；其他未发送内容请先保存或发出")
+                Text(verbatim: String(localized: "在「语言与地区」的「应用程序」中添加或选择 CuePad，再选择语言；移除 CuePad 可恢复跟随系统"))
+                Text(verbatim: String(localized: "会话回复框的文字与批注会保留；其他未发送内容请先保存或发出"))
                 #else
                 Text("退出不保留草稿中的卡片和图片")
                 #endif

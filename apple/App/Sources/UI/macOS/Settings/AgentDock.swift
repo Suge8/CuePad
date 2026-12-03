@@ -20,9 +20,9 @@ struct AgentDock: View {
     struct Help: View {
         var body: some View {
             SettingBubble(title: .verbatim("Agent"), width: 400) {
-                Text("接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。")
+                Text(verbatim: String(localized: "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。"))
                 Text("不接入也能让 CuePad 在后台开会话。")
-                Text("CuePad 开的会话都知道用 cuepad 把页面、文档和截图发到你手机上看。")
+                Text(verbatim: String(localized: "CuePad 开的会话都知道用 cuepad 把页面、文档和截图发到你手机上看。"))
                 ForEach(AgentKind.allCases.filter { !$0.own.isEmpty }) { kind in
                     VStack(alignment: .leading, spacing: Spacing.hair) {
                         Text(verbatim: kind.name).font(Typography.secondaryBold)
@@ -132,7 +132,7 @@ private struct AgentTile: View {
                 } else {
                     Button(kind.facts.upgrades(status.presence) ? "升级" : "安装") { install() }
                     .settingAction()
-                    Text("安装、升级在后台运行官方命令：\(kind.facts.installCommand(status.presence))")
+                    Text(verbatim: String(localized: "安装、升级在后台运行官方命令：\(kind.facts.installCommand(status.presence))"))
                         .font(Typography.meta).foregroundStyle(palette.ink3).alwaysSelectable()
                 }
             }

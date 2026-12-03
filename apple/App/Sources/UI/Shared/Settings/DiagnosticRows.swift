@@ -86,7 +86,7 @@ private struct SendLogsRow: View {
         ) {
             Button("发送", action: send).settingAction().disabled(phase == .sending)
         } help: {
-            SettingBubble(title: "把最近日志发到 Mac") { Text(Self.note) }
+            SettingBubble(title: "把最近日志发到 Mac") { Text(verbatim: String(localized: Self.note)) }
         }
     }
 

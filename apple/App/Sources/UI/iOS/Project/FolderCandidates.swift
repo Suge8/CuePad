@@ -40,9 +40,9 @@ struct FolderCandidateList: View {
             Section {
                 EmptyView()
             } footer: {
-                Text(candidates?.isEmpty == true
-                    ? "还没有 Mac 上跑过 Agent 的文件夹。先在 Mac 上给项目绑定，或在那个文件夹里跑一次 pi。"
-                    : "手机上只能从 Mac 上跑过 Agent 的文件夹里选；别的文件夹请在 Mac 上绑定。")
+                Text(verbatim: candidates?.isEmpty == true
+                    ? String(localized: "还没有 Mac 上跑过 Agent 的文件夹。先在 Mac 上给项目绑定，或在那个文件夹里跑一次 pi。")
+                    : String(localized: "手机上只能从 Mac 上跑过 Agent 的文件夹里选；别的文件夹请在 Mac 上绑定。"))
             }
         }
         .listRowBackground(palette.paper)

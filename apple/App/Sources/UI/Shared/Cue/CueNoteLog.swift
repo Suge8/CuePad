@@ -158,7 +158,11 @@ private struct CueNoteLine: View {
 
     private func place(_ place: CueWakeHeader.Place) -> Text {
         let title = Text(place.title).foregroundStyle(palette.ink2)
-        if let missed = place.missed { return Text("\(title)，\(ScheduleText.missed(missed))") }
+        if let missed = place.missed {
+            var shown = AttributedString(String(localized: "\(place.title)，\(ScheduleText.missed(missed))"))
+            if let name = shown.range(of: place.title) { shown[name].foregroundColor = palette.ink2 }
+            return Text(shown)
+        }
         return place.kind.map { Self.line(title, $0) } ?? title
     }
 

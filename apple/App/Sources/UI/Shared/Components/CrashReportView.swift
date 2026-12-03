@@ -26,7 +26,7 @@ struct CrashReportView: View {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Spacing.group, verticalSpacing: Spacing.glyph) {
                 ForEach(facts, id: \.0.key) { title, value in
                     GridRow {
-                        Text(title).foregroundStyle(palette.ink3)
+                        Text(verbatim: String(localized: title)).foregroundStyle(palette.ink3)
                         Text(value.visible).foregroundStyle(palette.ink).alwaysSelectable().fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -40,10 +40,10 @@ struct CrashReportView: View {
             }
             HStack(spacing: Spacing.item) {
                 ExportDiagnosticsButton(text: summary)
-                ShareLink(items: files) { Text(Self.share) }
+                ShareLink(items: files) { Text(verbatim: String(localized: Self.share)) }
             }
             .buttonStyle(ControlButtonStyle(size: .compact))
-            Text(Self.note).font(Typography.meta).foregroundStyle(palette.ink3).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: String(localized: Self.note)).font(Typography.meta).foregroundStyle(palette.ink3).fixedSize(horizontal: false, vertical: true)
         }
     }
     #endif
@@ -64,7 +64,7 @@ struct CrashReportView: View {
         List {
             Section {
                 ForEach(facts, id: \.0.key) { title, value in
-                    LabeledContent { Text(value).foregroundStyle(palette.ink3).multilineTextAlignment(.trailing).alwaysSelectable() } label: { Text(title) }
+                    LabeledContent { Text(value).foregroundStyle(palette.ink3).multilineTextAlignment(.trailing).alwaysSelectable() } label: { Text(verbatim: String(localized: title)) }
                 }
             }
             if !report.trail.isEmpty {
@@ -79,9 +79,9 @@ struct CrashReportView: View {
             }
             Section {
                 ExportDiagnosticsButton(text: summary)
-                ShareLink(items: files) { Text(Self.share) }
+                ShareLink(items: files) { Text(verbatim: String(localized: Self.share)) }
             } footer: {
-                Text(Self.note)
+                Text(verbatim: String(localized: Self.note))
                     .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -31,7 +31,7 @@ private struct QuotaEmpty: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             Text("还没有额度").font(Typography.secondaryBold).foregroundStyle(palette.ink)
-            Text("连接 Agent 会话后，这里显示订阅额度与 API 余额")
+            Text(verbatim: String(localized: "连接 Agent 会话后，这里显示订阅额度与 API 余额"))
                 .font(Typography.meta).foregroundStyle(palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }

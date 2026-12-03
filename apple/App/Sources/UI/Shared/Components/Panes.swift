@@ -8,7 +8,7 @@ struct PaneSegment<Value: Hashable>: View {
         var badge = 0
 
         init(value: Value, title: LocalizedStringResource, icon: Icon? = nil, badge: Int = 0) {
-            self.init(value: value, title: Text(title), icon: icon)
+            self.init(value: value, title: Text(verbatim: String(localized: title)), icon: icon)
             self.badge = badge
         }
 
