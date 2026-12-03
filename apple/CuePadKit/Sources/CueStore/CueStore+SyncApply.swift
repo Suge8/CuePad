@@ -91,7 +91,7 @@ extension CueStore {
     let pushed = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [remote.id]) { $0.intOrNil(0) } ?? nil
     let sent = try sentDigests(of: remote.id)
     if sent.contains(digest) {
-      try confirmSent(remote.id, digest: digest, among: sent)
+      try confirmSent(table, remote.id, digest: digest, among: sent)
       if remote.modifiedAt > (pushed ?? .min) { try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       return
     }

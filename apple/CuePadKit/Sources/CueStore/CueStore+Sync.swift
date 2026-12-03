@@ -264,11 +264,7 @@ extension CueStore {
   private func noteSentVersions(_ versions: [SyncRow]) throws {
     for version in versions {
       let digest = try version.digest()
-      try db.run(
-        """
-        INSERT INTO syncRecords (recordName, recordType, sentDigests) VALUES (?, ?, ?)
-        ON CONFLICT(recordName) DO UPDATE SET sentDigests = excluded.sentDigests
-        """, [version.id, version.table.rawValue, JSONColumn.encode(try sentDigests(of: version.id).filter { $0 != digest } + [digest])])
+      try setSentDigests(version.table, version.id, try sentDigests(of: version.id).filter { $0 != digest } + [digest])
     }
   }
 
@@ -278,9 +274,18 @@ extension CueStore {
 
   /// 本机发出的这一版落在了服务器上：它和比它先发的都不会再作为回声到来（先发的要么已在服务器上被它盖过，要么带着旧版本号会被拒），从 `sentDigests` 里去掉。
   /// 不在里面就不动：不是本机发的，在路上的发送还可能落下。
-  func confirmSent(_ recordName: String, digest: Int64, among sent: [Int64]) throws {
+  func confirmSent(_ table: Table, _ recordName: String, digest: Int64, among sent: [Int64]) throws {
     guard let index = sent.firstIndex(of: digest) else { return }
-    try db.run("UPDATE syncRecords SET sentDigests = ? WHERE recordName = ?", [JSONColumn.encodeList(Array(sent[(index + 1)...])), recordName])
+    try setSentDigests(table, recordName, Array(sent[(index + 1)...]))
+  }
+
+  /// 空了存 NULL：`removeUnstartedDelivery` 以 `sentDigests IS NOT NULL` 认"发出过、还没确认"。
+  private func setSentDigests(_ table: Table, _ recordName: String, _ digests: [Int64]) throws {
+    try db.run(
+      """
+      INSERT INTO syncRecords (recordName, recordType, sentDigests) VALUES (?, ?, ?)
+      ON CONFLICT(recordName) DO UPDATE SET sentDigests = excluded.sentDigests
+      """, [recordName, table.rawValue, JSONColumn.encodeList(digests)])
   }
 
   package func markPushed(_ pushed: [(row: SyncRow, systemFields: Data, serverAt: Date?)]) throws {
@@ -288,7 +293,7 @@ extension CueStore {
     let messages = JSONColumn.encode(pushed.filter { $0.row.table == .piMessages }.map(\.row.id))
     try write {
       for (row, systemFields, serverAt) in pushed {
-        try confirmSent(row.id, digest: row.digest(), among: sentDigests(of: row.id))
+        try confirmSent(row.table, row.id, digest: row.digest(), among: sentDigests(of: row.id))
         // 回复晚于拉取：拉取已记下服务器上更新的一版（别处改的），不退回这一版的系统字段，否则本机那行又成了待推送、推了必冲突。
         let known = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [row.id]) { $0.intOrNil(0) } ?? nil
         if known.map({ $0 <= row.modifiedAt }) ?? true { try setMetadata(row.table, row.id, systemFields, pushed: row.modifiedAt) }
