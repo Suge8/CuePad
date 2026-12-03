@@ -60,7 +60,7 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
   /// 这类额度归这一家自己管，去留跟接入走（断开时删），不由 Pi 会话的授权证明裁决（`CueStore.retainQuotaSources`）
   public var reportsQuota: Bool { self == .agy }
 
-  static func reportingQuota(_ provider: String) -> AgentKind? { allCases.first { $0.reportsQuota && $0.modelProvider == provider } }
+  public static func reportingQuota(_ provider: String) -> AgentKind? { allCases.first { $0.reportsQuota && $0.modelProvider == provider } }
 
   public func modelRef(_ key: ModelKey) -> String { modelProvider != nil ? key.id : "\(key.provider)/\(key.id)" }
 
