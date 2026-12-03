@@ -81,5 +81,5 @@ def isolated_env(library, sockets=SOCKETS):
 # 不换的话隔离实例会连上用户在跑的 OpenCode 服务、或把拉起的服务落在真实目录；CUEPAD_AGENTS_DIR 是几家共读的 ~/.agents（技能），
 # CUEPAD_AGENTS_CONFIG_DIR 是全局规则共享那份所在的 ~/.config/agents（不换 XDG_CONFIG_HOME：实例里起的 git、gh 还要读真实的配置）
 AGENT_HOMES = {"PI_CODING_AGENT_DIR": "pi", "CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "OPENCODE_CONFIG_DIR": "opencode",
-               "GROK_HOME": "grok", "XDG_STATE_HOME": "state", "XDG_DATA_HOME": "data", "CUEPAD_AGENTS_DIR": "shared",
+               "GROK_HOME": "grok", "DSH_HOME": "dsh", "XDG_STATE_HOME": "state", "XDG_DATA_HOME": "data", "CUEPAD_AGENTS_DIR": "shared",
                "CUEPAD_AGENTS_CONFIG_DIR": "agents-config"}

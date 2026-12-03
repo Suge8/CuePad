@@ -11,7 +11,7 @@ extension ClaudeCodeRuntime {
     nonisolated public static let facts = AgentFacts(
         command: "claude", homeVariable: "CLAUDE_CONFIG_DIR", minimumVersion: AgentVersion(2, 1, 169),
         installScript: "curl -fsSL https://claude.ai/install.sh | bash", installDirectory: ".local/bin",
-        loginArguments: ["auth", "login"],
+        login: .arguments(["auth", "login"]),
         sessionFiles: SessionFileFormat(ingest: ClaudeHistory.ingest, depth: 2, naming: .id) {
             $0.home(of: .claudeCode).appending(path: "projects", directoryHint: .isDirectory)
         },

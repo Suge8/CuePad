@@ -17,6 +17,7 @@ nonisolated struct BrandMark: Hashable, Sendable {
     static let codex = Self("codex")
     static let opencode = Self("opencode")
     static let pi = Self("pi")
+    static let antigravity = Self("antigravity")
 
     var image: Image { Image(decorative: "brand-" + asset) }
 

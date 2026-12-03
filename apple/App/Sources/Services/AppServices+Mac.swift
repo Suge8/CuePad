@@ -175,6 +175,9 @@ extension AppServices {
 
     private func runtimeIndexes(_ agent: AgentKind) -> Bool { paths.sessionsDirectory(of: agent) == nil }
 
+    /// 用户去找会话（侧栏里点项目、从项目开新会话）：会话没有事件可跟的家重列一次（`AgentRuntime.recheck`）
+    func relistSessions() { for runtime in runtimes.values { runtime.recheck() } }
+
     private func index(_ agent: AgentKind, connected: Bool) async {
         if let indexer = HistoryIndexer(
             agent: agent, paths: paths, transcriptWindow: Chat.transcriptWindow, files: store.files,

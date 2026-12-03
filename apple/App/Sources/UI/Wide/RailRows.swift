@@ -161,6 +161,13 @@ struct RailSessions: View {
         services.settings.railOpenProjects = open
     }
 
+    /// 点项目、从项目开新会话是去找会话的明确动作：会话没有事件可跟的家趁这时重列（不在每次回到前台列：Antigravity 列会话要联网）
+    private func relist() {
+        #if os(macOS)
+        services.relistSessions()
+        #endif
+    }
+
     var body: some View {
         let rows = SessionRailRows(data, pulse: workspace.pulse)
         let byProject = Dictionary(grouping: rows.advancing) { $0.session.projectID ?? Project.defaultID }
@@ -245,11 +252,13 @@ struct RailSessions: View {
 
     private func projectRow(_ project: Project, running: Int) -> some View {
         RailProjectRow(project: project, running: running, selected: page == .project(project.id), open: expanded.contains(project.id)) {
+            relist()
             workspace.show(.project(project.id))
             expand { $0.insert(project.id) }
         } toggle: {
             expand { $0.formSymmetricDifference([project.id]) }
         } start: {
+            relist()
             workspace.openNewSession(in: project.id)
         }
     }

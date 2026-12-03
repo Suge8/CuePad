@@ -85,7 +85,7 @@ struct AgentLineTests {
         let rig = TestApp()
         let pi = AgentKind.pi.facts.minimumVersion!.description
         let versions: [AgentKind: String] = [.pi: pi, .claudeCode: "2.1.299 (Claude Code)", .codex: "codex-cli 0.162.1", .opencode: "opencode v2.0.29",
-            .grok: "grok 1.0.52 (0920c8169e27)", .dsh: "0.2.1-rc.4"]
+            .grok: "grok 1.0.52 (0920c8169e27)", .dsh: "0.2.1-rc.4", .agy: "1.5.22"]
         var lines: [String] = []
         for kind in AgentKind.allCases {
             try await rig.connect(kind, version: versions[kind]!)
@@ -95,7 +95,7 @@ struct AgentLineTests {
 
         #expect(lines == [
             "已接入 · Pi \(pi)", "已接入 · Claude Code 2.1.299", "已接入 · Codex 0.162.1", "已接入 · OpenCode 2.0.29", "已接入 · Grok Build 1.0.52",
-            "已接入 · DeepSeek Harness 0.2.1-rc.4",
+            "已接入 · DeepSeek Harness 0.2.1-rc.4", "已接入 · Antigravity 1.5.22",
         ])
     }
 }

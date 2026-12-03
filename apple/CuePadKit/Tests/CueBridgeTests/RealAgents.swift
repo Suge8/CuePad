@@ -22,6 +22,9 @@ import Testing
 /// `CUEPAD_AGENT_TESTS=all`（CI；`xc.sh test` 点名 Real 开头的套件时也是）跑全量。
 /// 每个 Real 开头的套件都挂 `tiered`：没跑的照样以「未覆盖：」跳过，不算通过。
 enum RealAgents {
+    /// 跑真 Agent 用例的几家：Antigravity 只连 Google 的服务，没有能指到假模型的入口，零网络、不登录跑不了
+    static let kinds = AgentKind.allCases.filter { $0 != .agy }
+
     static func pinned(_ agent: AgentKind) -> PinnedAgent {
         switch agent {
         case .pi: .pi
@@ -30,6 +33,7 @@ enum RealAgents {
         case .opencode: .opencode
         case .grok: .grok
         case .dsh: .dsh
+        case .agy: preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
     }
 

@@ -15,18 +15,20 @@ final class ACPHost {
     private let bridge: Bridge
     private let timing: Timing
     private let launching: (_ model: String?) async throws -> Launching
-    private let sessionFile: (_ cwd: URL, _ sessionID: String) -> URL
+    private let sessionFile: (_ cwd: URL, _ sessionID: String) -> URL?
+    private let record: ((_ sessionID: String, ACPRecord) -> Void)?
     private let processes: HostedProcesses
 
     init(
         _ agent: AgentKind, bridge: Bridge, timing: Timing, launching: @escaping (_ model: String?) async throws -> Launching,
-        sessionFile: @escaping (_ cwd: URL, _ sessionID: String) -> URL
+        sessionFile: @escaping (_ cwd: URL, _ sessionID: String) -> URL?, record: ((_ sessionID: String, ACPRecord) -> Void)? = nil
     ) {
         self.agent = agent
         self.bridge = bridge
         self.timing = timing
         self.launching = launching
         self.sessionFile = sessionFile
+        self.record = record
         processes = HostedProcesses(bridge: bridge, timing: timing)
     }
 
@@ -61,6 +63,7 @@ final class ACPHost {
     ) async throws -> Session.ID {
         let launch = try await launching(model)
         let session = ACPSession(dialect: launch.dialect, bridge: bridge, processes: processes)
+        session.onRecord = record
         let connection: ACPConnection, sessionID: String
         do {
             (connection, sessionID) = try await withDeadline(AgentTimeouts.launch, timing: timing, orThrow: AgentRuntimeError.launchTimedOut(agent)) {

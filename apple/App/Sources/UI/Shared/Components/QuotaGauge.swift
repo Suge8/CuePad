@@ -117,13 +117,14 @@ nonisolated enum QuotaRowMetrics {
     /// 格里的字离格边
     static let inset = Spacing.item + Spacing.hair
     static let nameInset = Spacing.tight
-    /// 左栏：品牌图形一格、间隔、两行名字（"OpenRouter" 这一类粗体放得下）
-    static let nameWidth: CGFloat = 96
+    /// 左栏：品牌图形一格、间隔、两行名字（最长的号名 "Antigravity" 粗体放得下；手机的字大一号）
     static let mark: CGFloat = 16
     static let markGap = Spacing.tight
     #if os(iOS)
+    static let nameWidth: CGFloat = 116
     static let height: CGFloat = 56
     #else
+    static let nameWidth: CGFloat = 96
     static let height: CGFloat = 50
     #endif
 }

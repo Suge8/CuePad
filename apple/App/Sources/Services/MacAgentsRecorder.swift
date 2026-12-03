@@ -10,17 +10,20 @@ final class MacAgentsRecorder {
     private let store: CueStore
     private let host: String
     private let agents: AgentIntegrations
+    private let runtimes: [AgentKind: any AgentRuntime]
     private var latest: Task<MacAgents, any Error>?
     private var probed: [AgentKind: AgentStatus]?
 
-    init(store: CueStore, host: String, agents: AgentIntegrations) {
+    init(store: CueStore, host: String, agents: AgentIntegrations, runtimes: [AgentKind: any AgentRuntime]) {
         self.store = store
         self.host = host
         self.agents = agents
+        self.runtimes = runtimes
     }
 
     @discardableResult
     func record(redetecting: Bool = false) async throws -> MacAgents {
+        if redetecting { for runtime in runtimes.values { runtime.recheck() } }
         let before = latest
         let round = Task { [self] in
             _ = await before?.result

@@ -12,14 +12,13 @@ struct SetupPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var checked = false
-    @State private var here: MacAgents?
     @State private var skipped: Set<AgentKind> = []
     @State private var skipsCue = false
     @State private var working = false
     @State private var failures = SetupFailures()
 
     private var agents: AgentIntegrations { services.agents }
-    private var mac: MacAgents { here ?? MacAgents(hostID: services.hostID, agents: [], modifiedAt: .distantPast) }
+    private var mac: MacAgents { workspace.localSetup }
     private var rows: [SetupRow] { workspace.setupRows(here: mac) }
     private var chosen: [AgentKind] { rows.filter { $0.step == .connect && !skipped.contains($0.kind) }.map(\.kind) }
     private var cueName: String { workspace.cue.name }
@@ -49,7 +48,6 @@ struct SetupPanel: View {
         .frame(width: 440)
         .animation(Motion.fade, value: checked)
         .onAppear { withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { shown = true } }
-        .observing(services.store, into: $here, onError: workspace.fail) { [host = services.hostID] in try $0.macAgents(on: host) }
         .task {
             let activations = NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification)
             await workspace.recheckAgents()
@@ -104,14 +102,10 @@ struct SetupPanel: View {
                 Link("去官网", destination: prerequisite.site)
                     .buttonStyle(ControlButtonStyle(kind: .secondary))
                     .accessibilityLabel("\(prerequisite.name) 官网")
-            case .logIn:
-                if kind.facts.loginArguments == nil {
-                    action("打开终端", kind) { await workspace.logIn(kind) }
-                } else {
-                    action("登录", kind) { await workspace.logIn(kind) }.help("在浏览器里登录")
+            case .logIn, .loggingIn:
+                if let login = row.step.login(kind) {
+                    action(login.action, kind) { await workspace.logIn(kind) }.help(login.help.map { Text($0) } ?? Text(verbatim: ""))
                 }
-            case .loggingIn:
-                action("重新登录", kind) { await workspace.logIn(kind) }
             case .unusable:
                 action("重试", kind) { await workspace.recheckAgents() }
             case .installing(let since):
@@ -130,13 +124,12 @@ struct SetupPanel: View {
             return (tone, line, working && chosen.contains(kind))
         case .checking: return (.calm, Dotted(String(localized: "检查中…")), true)
         case .install(let failure?): return (.failure, Dotted(AgentLine.notInstalled(failure)), false)
-        case .logIn(let failure?): return (.failure, Dotted(failure), false)
         case .install: return (.calm, nil, false)
         case .needs(let prerequisite): return (.notice, Dotted(AgentLine.needs(prerequisite)), false)
         case .installing: return (.calm, Dotted(AgentLine.installing), true)
-        case .logIn:
-            return (.calm, kind.facts.loginArguments == nil ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil, false)
-        case .loggingIn: return (.calm, Dotted(String(localized: "在浏览器里登录完回到这里")), true)
+        case .logIn, .loggingIn:
+            let login = row.step.login(kind)
+            return (login?.failed == true ? .failure : .calm, login?.line, login?.inProgress == true)
         case .unusable(let why), .problem(let why): return (.notice, Dotted(why), false)
         }
     }

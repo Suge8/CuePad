@@ -54,6 +54,7 @@ extension AgentKind {
         case .opencode: OpenCodeRuntime.facts
         case .grok: GrokRuntime.facts
         case .dsh: DshRuntime.facts
+        case .agy: AgyRuntime.facts
         }
     }
 }
@@ -68,14 +69,16 @@ public struct AgentFacts: Sendable {
     var installDirectory: String?
     var upgradeCommand: String?
     public var installPrerequisite: InstallPrerequisite?
-    /// 命令行登录的参数：打开浏览器，在网页上登录完它自己退出（不要终端）；没有的只能在它的终端界面里登录。
-    public var loginArguments: [String]?
+    /// 没有的只能在它的终端界面里登录。
+    public var login: AgentLogin?
     var homeMeansInstalled = true
     var sessionFiles: SessionFileFormat?
     var releasesIdleHosted = false
     let probe: @Sendable (_ executable: URL, AgentProbe) async throws -> MacAgent?
     let brain: @MainActor @Sendable () -> any HostedSession
     var sharedSkills = SharedSkills.recursive
+    /// CuePad 替它整理技能与全局规则（链共享的那份、并进它原生读的几份）
+    var sharesLibrary = true
     var skillFolders = ["skills"]
     let projectFolder: String
     var selfManagedSkills: String?
@@ -83,6 +86,14 @@ public struct AgentFacts: Sendable {
     var globalReads = ["AGENTS.md"]
     var readsFirstOnly = true
     var compactsAt: (@Sendable (_ window: Int, ModelKey?, AgentPaths) -> Int?)?
+}
+
+/// 不要终端的登录：打开浏览器，在网页上登录完它自己退出。
+public enum AgentLogin: Sendable, Equatable {
+    /// 命令行登录的参数
+    case arguments([String])
+    /// 以这些参数起它的 ACP 服务、发 `authenticate`（`method` 是登录方式的 id）：Agent 自己打开浏览器，登完才回
+    case acp(arguments: [String], method: String)
 }
 
 /// 读不到的技能 CuePad 逐个链到它自己的技能目录（`<配置目录>/skills/<名>`、项目里的 `<projectFolder>/skills/<名>`），整个目录链不行：
@@ -106,10 +117,18 @@ public protocol AgentRuntime: AnyObject {
     func resume(_ session: IndexedSession) async throws -> Session.ID
     func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
+    /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）与侧栏里点项目、从项目开新会话时调：会话既不落文件、也没有事件可跟的家趁这时重列
+    func recheck()
+    /// 这一家自己查得到账号额度：额度刷新的那一次（`AccountQuotas`）连同在线的 Pi 会话一起问它（`refreshQuota()` 记进库）
+    var reportsQuota: Bool { get }
+    func refreshQuota() async throws
 }
 
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
+    public func recheck() {}
+    public var reportsQuota: Bool { false }
+    public func refreshQuota() async throws {}
 
     func configure(
         opened id: Session.ID, name: String?, model: ModelKey?, thinking: ThinkingLevel?, on bridge: Bridge

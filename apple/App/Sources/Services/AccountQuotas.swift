@@ -91,18 +91,30 @@ extension AppServices {
     #if os(macOS)
     private var quotaSessions: [Bridge.Slot] { bridge.slots.filter { $0.session.capabilities.contains(.quota) && !$0.session.upgrading } }
 
+    /// 已接入、自己查得到额度的家（`AgentRuntime.reportsQuota`）
+    private var quotaAgents: [AgentKind] { runtimes.filter { isConnected($0.key) && $0.value.reportsQuota }.map(\.key).sorted { $0.rawValue < $1.rawValue } }
+
     private var quotaBatch: AccountQuotas.Batch {
-        let sessions = quotaSessions
+        let sessions = quotaSessions, agents = quotaAgents
         let key = sessions.map { slot in
             let models = slot.session.availableModels + [slot.session.model].compactMap { $0 }
             return "\(slot.id)/\(models.map { "\($0.key.provider)/\($0.account?.source ?? $0.account?.scope ?? "")" }.sorted().joined(separator: "/"))"
-        }.sorted()
-        return AccountQuotas.Batch(key: key) { await self.queryQuota(in: sessions) }
+        }.sorted() + agents.map(\.rawValue)
+        return AccountQuotas.Batch(key: key) { await self.queryQuota(in: sessions, agents: agents) }
+    }
+
+    private func queryQuota(in sessions: [Bridge.Slot], agents: [AgentKind]) async -> ShownText? {
+        guard !sessions.isEmpty || !agents.isEmpty else { return ShownText("这台 Mac 上没有在线的 Pi 会话") }
+        async let fromSessions = queryQuota(in: sessions)
+        var failure: ShownText?
+        for agent in agents {
+            do { try await runtimes[agent]?.refreshQuota() } catch { failure = failure ?? ShownText(error) }
+        }
+        return await fromSessions ?? failure
     }
 
     private func queryQuota(in sessions: [Bridge.Slot]) async -> ShownText? {
-        guard !sessions.isEmpty else { return ShownText("这台 Mac 上没有在线的 Pi 会话") }
-        return await withTaskGroup(of: ShownText?.self) { group in
+        await withTaskGroup(of: ShownText?.self) { group in
             for session in sessions {
                 group.addTask { [bridge, id = session.id] in
                     do { try await bridge.refreshQuota(in: id); return nil }

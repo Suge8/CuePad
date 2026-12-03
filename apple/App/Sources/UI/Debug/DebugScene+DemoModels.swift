@@ -8,7 +8,7 @@ extension DebugScene {
         ModelOption(key: ModelKey(provider: provider, id: id), name: name, thinkingLevels: levels, supportsFast: supportsFast)
     }
 
-    /// Codex、Claude Code 与 Grok Build 是它们自己报的清单，照钉住版本的真 Agent 报的：Codex 的 `model/list`（GPT 系，`ultra` 不是 CuePad 认识的档，不列）、Claude Code 的 `initialize`（Claude 系）与 Grok Build 握手报的模型，提供方是这一家（`AgentKind.modelProvider`），与真会话上报的一样。OpenCode 的经 OpenRouter 转发（id 形如 `anthropic/claude-…`，标志按模型家族认）。
+    /// Codex、Claude Code、Grok Build 与 Antigravity 是它们自己报的清单，照钉住版本的真 Agent 报的：Codex 的 `model/list`（GPT 系，`ultra` 不是 CuePad 认识的档，不列）、Claude Code 的 `initialize`（Claude 系）、Grok Build 握手报的模型与 Antigravity 开会话报的配置项（免费档一个模型），提供方是这一家（`AgentKind.modelProvider`），与真会话上报的一样。OpenCode 的经 OpenRouter 转发（id 形如 `anthropic/claude-…`，标志按模型家族认）。
     static func demoModels(for agent: AgentKind?, fast: Bool? = nil) -> ModelState {
         func listed(_ models: [ModelOption], current: Int, thinking: ThinkingLevel) -> ModelState {
             ModelState(model: models[current], thinking: .known(thinking), fast: fast, models: models)
@@ -38,6 +38,9 @@ extension DebugScene {
             let provider = AgentKind.grok.modelProvider ?? ""
             let efforts: [ThinkingLevel] = [.low, .medium, .high, .xhigh]
             return listed([model(provider, "grok-4.6", "Grok 4.6", efforts), model(provider, "grok-4.5", "Grok 4.5", efforts)], current: 0, thinking: .high)
+        case .agy:
+            let provider = AgentKind.agy.modelProvider ?? ""
+            return listed([model(provider, "gemini-4-hydrogen", "Gemini 4 Hydrogen", [.low, .medium, .high, .xhigh])], current: 0, thinking: .high)
         case .dsh:
             return listed([
                 model("deepseek-official", "deepseek-flash", "DeepSeek-V4.1-Flash", [.off, .low, .high, .max]),
@@ -82,7 +85,7 @@ extension DebugScene {
         let names: Set<String>? = switch agent {
         case .codex: ["compact", "name", "model", "skill:deploy", "skill:frontend-design"]
         case .opencode: ["compact", "review", "changelog"]
-        case .dsh: ["compact", "plan"]
+        case .dsh, .agy: ["compact", "plan"]
         case .pi, .claudeCode, .grok, nil: nil
         }
         return names.map { names in demoCommands.filter { names.contains($0.name) } } ?? demoCommands
@@ -102,7 +105,7 @@ extension DebugScene {
             let state = demoModels(for: kind)
             return MacAgent(kind: kind, model: state.model?.key, models: state.models)
         }
-        let full = [agent(.pi), agent(.claudeCode), agent(.codex)]
+        let full = [agent(.pi), agent(.claudeCode), agent(.codex), agent(.agy)]
         let bare = [MacAgentProblem(kind: .pi, reason: .notLoggedIn)] + [.claudeCode, .codex].map { MacAgentProblem(kind: $0, reason: .notInstalled) }
         let store = services.store
         _ = try await store.recordMacAgents(host: "demo-mac", name: "Mac Studio", full)

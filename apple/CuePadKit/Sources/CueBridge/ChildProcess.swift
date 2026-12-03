@@ -160,18 +160,32 @@ public final class ChildProcess: Sendable {
         _ executable: URL, _ arguments: [String], directory: URL? = nil, environment: [String: String]? = nil, timeout: Duration? = nil,
         timing: Timing = .system, collect: Bool = true
     ) async -> Attempt {
+        await attempt(executable, arguments, directory: directory, environment: environment, timeout: timeout, timing: timing, collect: collect, keepErrors: false).attempt
+    }
+
+    /// 同 `attempt`，另带回错误输出的末尾（`stderrTail`），失败时记进日志用
+    @concurrent static func attemptKeepingErrors(
+        _ executable: URL, _ arguments: [String], environment: [String: String]? = nil, timeout: Duration? = nil
+    ) async -> (attempt: Attempt, errors: String) {
+        await attempt(executable, arguments, environment: environment, timeout: timeout, timing: .system, collect: true, keepErrors: true)
+    }
+
+    @concurrent private static func attempt(
+        _ executable: URL, _ arguments: [String], directory: URL? = nil, environment: [String: String]?, timeout: Duration?,
+        timing: Timing, collect: Bool, keepErrors: Bool
+    ) async -> (attempt: Attempt, errors: String) {
         guard let process = try? await ChildProcess(
             executable, arguments, directory: directory, environment: environment, placement: .group, output: collect ? .raw : .null,
-            keepErrors: false, timing: timing)
-        else { return .notStarted }
+            keepErrors: keepErrors, timing: timing)
+        else { return (.notStarted, "") }
         // 包一层不继承取消的任务（`withTaskCancellationShield` 要 macOS 27，部署目标是 26）
         return await Task {
             async let output = process.output.reduce(into: Data()) { $0 += $1 }
             guard await process.exited(within: timeout) else {
                 process.end()
-                return .timedOut  // 不等输出读完：它起的后代可能还握着管道（离开时读取随之取消）
+                return (.timedOut, process.stderrTail)  // 不等输出读完：它起的后代可能还握着管道（离开时读取随之取消）
             }
-            return .finished(status: process.status ?? -1, output: String(decoding: await output, as: UTF8.self))
+            return (.finished(status: process.status ?? -1, output: String(decoding: await output, as: UTF8.self)), process.stderrTail)
         }.value
     }
 
