@@ -8,7 +8,10 @@ extension CueStore {
     let endedLast = query.scope == .all || query.scope == .current ? "state = '\(WorkState.ended.rawValue)', " : ""
     let states = try select(
       SessionState.self, where: condition, arguments, orderBy: "\(endedLast)stateSince DESC, id", limit: query.limit, offset: query.offset)
-    let total = try db.first("SELECT count(*) FROM piSessionStates WHERE \(condition)", arguments) { Int($0.int(0)) } ?? 0
+    // 第一页没装满就是全部，不必再数一遍。
+    let total =
+      query.offset == 0 && states.count < query.limit
+      ? states.count : try db.first("SELECT count(*) FROM piSessionStates WHERE \(condition)", arguments) { Int($0.int(0)) } ?? 0
     return SessionListPage(items: try listItems(states), total: total)
   }
 
@@ -54,12 +57,11 @@ extension CueStore {
       arguments.append(id)
     }
     if !query.excluding.isEmpty {
-      conditions.append("sessionID NOT IN (SELECT value FROM json_each(?))")
-      arguments.append(String(decoding: try JSONEncoder().encode(query.excluding), as: UTF8.self))
+      // 按行的 id 排除：它在按状态的索引里，数"更早的"有多少条时不必为每一行回表（真实库 4 千多条已结束）。
+      conditions.append("id NOT IN (SELECT value FROM json_each(?))")
+      arguments.append(JSONColumn.encode(query.excluding.map { $0.uuidString.lowercased() }))
     }
-    if let pinned = query.pinned {
-      conditions.append("sessionID \(pinned ? "IN" : "NOT IN") (\(pinnedSessions))")
-    }
+    if query.pinned { conditions.append("sessionID IN (\(pinnedSessions))") }
     return (conditions.isEmpty ? "1" : conditions.joined(separator: " AND "), arguments)
   }
 
