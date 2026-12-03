@@ -119,7 +119,7 @@ actor ZonePuller {
   }
 
   private func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
-    try await hedged(after: RequestLimits.hedge) { [source] in
+    try await hedged(after: RequestLimits.hedge, timing: store.timing) { [source] in
       try await self.admitted()
       return try await source.changes(since: token, keys: keys)
     }
@@ -180,7 +180,7 @@ actor ZonePuller {
 
     let names = Set(seen.keys.map(\.recordName))
     let after = try await store.syncedRecords()
-    let gone = before.filter { name, version in !names.contains(name) && after[name]?.pushed == version.pushed }
+    let gone = before.filter { name, version in !names.contains(name) && after[name]?.pushed == version.pushed }.sorted { $0.key < $1.key }
     if !gone.isEmpty {
       try live()
       try await coordinator.pulled([], gone.map { (CKRecord.ID(recordName: $0.key, zoneID: coordinator.zoneID), $0.value.table.rawValue) })
