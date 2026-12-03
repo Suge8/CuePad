@@ -84,6 +84,8 @@ def parse(path, everything=True):
         body = json.loads(body)
     except ValueError:
         return [resource(path, head, body)]
+    if not isinstance(body, dict):  # 别的系统报告（all 时一起拉的）有整份是数组的
+        return [report(path, head, f'报告（bug_type {head.get("bug_type")}）', None)]
     if "processes" in body:
         return jetsam(path, head, body, everything)
     if head.get("bug_type") == "309":

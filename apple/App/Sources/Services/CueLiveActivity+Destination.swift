@@ -55,7 +55,7 @@ extension CueLiveActivity {
         await adopt()
     }
 
-    /// 和登记活动地址同一个前提：资料所属确认过（`remoteState`）才把这台手机的地址写进它的 iCloud。
+    /// 和登记活动地址同一个前提：资料所属确认过（`remoteKnown`）才把这台手机的地址写进它的 iCloud。
     /// `arrived` 是令牌流刚给的那份，直接用并留着：到的那一刻资料所属可能还没确认，而 `pushToStartToken` 之后不保证读得出
     /// （真机 iOS 27.3 上从启动到回前台一直是 nil，开岛地址整段运行都没登记上）。没带的读系统当前的，读不出用留着的。
     func registerStarter(arrived: Data? = nil) async {
@@ -65,7 +65,7 @@ extension CueLiveActivity {
         }
         guard sync != nil, let device, let environment = pushEnvironment,
               let token = arrived ?? Activity<CueActivityAttributes>.pushToStartToken ?? starterArrived,
-              (try? remoteState()) != nil else { return }
+              remoteKnown() else { return }
         let hex = Self.hex(token)
         guard hex != starterToken else { return }
         starterToken = hex
@@ -85,7 +85,7 @@ extension CueLiveActivity {
     private func adopt() async {
         let revision = revision
         await restoration?.value
-        guard revision == self.revision, !Task.isCancelled, sync != nil, (try? remoteState()) != nil,
+        guard revision == self.revision, !Task.isCancelled, sync != nil, remoteKnown(),
               let newest = Self.running.first, newest.attributes.remoteUpdates == true, observers[newest.id] == nil else { return }
         trace(.created, activityID: newest.id, reason: "adopt", content: newest.content.state)
         observeDiagnostics(newest)
