@@ -117,7 +117,7 @@ struct CueSpeech<Actions: View>: View {
                     .transition(arrival)
             }
         }
-        .environment(\.revealLedger, reveals)
+        .reveals(reveals)
         .debugSettling(said != lines || talking)
         .task(id: Script(lines: lines, open: CueOpening.shared.phase == .open)) { await speak() }
     }

@@ -32,6 +32,7 @@ nonisolated struct RevealClock: Equatable {
     }
 
     var settles: Double { legs.last?.ends ?? 0 }
+    var fedAt: Double { legs.last?.at ?? 0 }
 
     func head(_ t: Double) -> Double {
         guard let leg = legs.last else { return Double(length) }
@@ -66,19 +67,25 @@ nonisolated struct RevealClock: Equatable {
     }
 
     private var entries: [Entry] = []
-    private let opened = Date.now.timeIntervalSinceReferenceDate
+    private var opened = Date.now.timeIntervalSinceReferenceDate
+
+    /// 离开（页不在前台、窗口看不见、应用在后台）后回来：接下来排出来的是离开期间到的，和刚打开时一样直接显示。
+    func reopen() { opened = Date.now.timeIntervalSinceReferenceDate }
 
     func clock(for source: String, length: @autoclosure () -> Int, role: RevealRole, at t: Double) -> RevealClock? {
         let text = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        let opening = t - opened < Self.opening
         if let index = entries.lastIndex(where: { $0.text == text || $0.clock != nil && text.hasPrefix($0.text) }) {
             guard var clock = entries[index].clock else { return nil }
             let length = length()
-            if clock.length != length { clock.receive(length, at: t) }
+            if clock.length != length {
+                if opening, clock.fedAt < opened { clock = RevealClock(shown: length, at: t) } else { clock.receive(length, at: t) }
+            }
             entries[index] = Entry(text: text, clock: clock)
             return role == .speaking || t < clock.settles + Self.linger ? clock : nil
         }
         guard role != .landed else { return nil }
-        let length = length(), opening = t - opened < Self.opening
+        let length = length()
         let clock: RevealClock? = switch role {
         case .speaking: Self.start(shown: opening ? length : 0, of: length, at: t)
         case .newest where !opening: Self.start(shown: 0, of: length, at: t)
@@ -102,6 +109,22 @@ nonisolated struct RevealClock: Equatable {
 
 extension EnvironmentValues {
     @Entry var revealLedger: RevealLedger?
+}
+
+extension View {
+    func reveals(_ ledger: RevealLedger) -> some View { modifier(Reveals(ledger: ledger)) }
+}
+
+private struct Reveals: ViewModifier {
+    let ledger: RevealLedger
+    @Environment(\.pageActive) private var active
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.revealLedger, ledger)
+            .onChange(of: active && phase == .active) { _, watching in if watching { ledger.reopen() } }
+    }
 }
 
 nonisolated struct RevealFrame {
