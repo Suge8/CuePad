@@ -102,13 +102,15 @@ struct ActivityPublisherTests {
 
     @Test func 快到系统上限_结束并清掉_还在跑的那件不立刻续开() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
-        let recorder = try await recording(), task = publish()
-        defer { task.cancel() }
+        let recorder = try await recording()
         try await store.recordActivityStarter(device: "phone", token: "aa11", environment: "production")
         try await store.recordActivityDestination(
             device: "phone", activityID: "A", token: "bb22", environment: "production",
             startedAt: .now.addingTimeInterval(ActivityDestination.retireLead / 2 - ActivityDestination.lifetime))
         try await recorder.update(sessionID: "zoom", state: .thinking, title: "canvas-zoom", projectID: project.id)
+        // 收岛前就在跑才算"还在跑的那件"：发布先读到岛、后读到这件开工，按规矩该远程开一只新的
+        let task = publish()
+        defer { task.cancel() }
         try await eventually("到点前收掉") { !pushes.isEmpty }
         let end = pushes[0]
         #expect(end.event == "end" && end.token == "bb22" && end.aps["dismissal-date"] as? Int == end.aps["timestamp"] as? Int)
