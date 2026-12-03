@@ -251,17 +251,28 @@ extension CueStore {
     try write { try noteSentVersions(versions) }
   }
 
-  /// 记下最早一次还没确认的发送：它的指纹认回声（`applyVersion`），它的时间戳只用来判断它已确认、空出位置给下一次发送
-  /// （服务器上已知的版本不比它早：本机这版或在它之上改出的版本已在服务器上，它的回声不会再来）。
+  /// `sentDigests`：本机发出、还没见到落在服务器上的各版指纹，按发出先后排；拉到或回复里带回的版本在里面就是本机的回声（`applyVersion`）。
+  /// 同一版再发移到末尾。
   private func noteSentVersions(_ versions: [SyncRow]) throws {
     for version in versions {
+      let digest = try version.digest()
       try db.run(
         """
-        INSERT INTO syncRecords (recordName, recordType, sentModifiedAt, sentDigest) VALUES (?, ?, ?, ?)
-        ON CONFLICT(recordName) DO UPDATE SET sentModifiedAt = excluded.sentModifiedAt, sentDigest = excluded.sentDigest
-        WHERE syncRecords.sentModifiedAt IS NULL OR syncRecords.sentModifiedAt <= COALESCE(syncRecords.pushedModifiedAt, -1)
-        """, [version.id, version.table.rawValue, version.modifiedAt, try version.digest()])
+        INSERT INTO syncRecords (recordName, recordType, sentDigests) VALUES (?, ?, ?)
+        ON CONFLICT(recordName) DO UPDATE SET sentDigests = excluded.sentDigests
+        """, [version.id, version.table.rawValue, JSONColumn.encode(try sentDigests(of: version.id).filter { $0 != digest } + [digest])])
     }
+  }
+
+  func sentDigests(of recordName: String) throws -> [Int64] {
+    JSONColumn.decodeList(Int64.self, from: try db.first("SELECT sentDigests FROM syncRecords WHERE recordName = ?", [recordName]) { $0.textOrNil(0) } ?? nil)
+  }
+
+  /// 本机发出的这一版落在了服务器上：它和比它先发的都不会再作为回声到来（先发的要么已在服务器上被它盖过，要么带着旧版本号会被拒），从 `sentDigests` 里去掉。
+  /// 不在里面就不动：不是本机发的，在路上的发送还可能落下。
+  func confirmSent(_ recordName: String, digest: Int64, among sent: [Int64]) throws {
+    guard let index = sent.firstIndex(of: digest) else { return }
+    try db.run("UPDATE syncRecords SET sentDigests = ? WHERE recordName = ?", [JSONColumn.encodeList(Array(sent[(index + 1)...])), recordName])
   }
 
   package func markPushed(_ pushed: [(row: SyncRow, systemFields: Data, serverAt: Date?)]) throws {
@@ -269,6 +280,7 @@ extension CueStore {
     let messages = JSONColumn.encode(pushed.filter { $0.row.table == .piMessages }.map(\.row.id))
     try write {
       for (row, systemFields, serverAt) in pushed {
+        try confirmSent(row.id, digest: row.digest(), among: sentDigests(of: row.id))
         // 回复晚于拉取：拉取已记下服务器上更新的一版（别处改的），不退回这一版的系统字段，否则本机那行又成了待推送、推了必冲突。
         let known = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [row.id]) { $0.intOrNil(0) } ?? nil
         if known.map({ $0 <= row.modifiedAt }) ?? true { try setMetadata(row.table, row.id, systemFields, pushed: row.modifiedAt) }

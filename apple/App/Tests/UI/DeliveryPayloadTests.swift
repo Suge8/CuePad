@@ -26,7 +26,7 @@ struct DeliveryPayloadTests {
         try await mac.services.executor.start()
         try RawDB(phone.services.location.databaseURL).exec("""
             CREATE TRIGGER withdraw_before_send BEFORE INSERT ON syncRecords
-            WHEN NEW.recordType = 'deliveryRequests' AND NEW.sentModifiedAt IS NOT NULL
+            WHEN NEW.recordType = 'deliveryRequests' AND NEW.sentDigests IS NOT NULL
               AND NOT EXISTS (SELECT 1 FROM syncRecords WHERE recordName = NEW.recordName)
             BEGIN
               DELETE FROM deliveryRequests WHERE id = NEW.recordName AND status = 'pending' AND content = '已经撤回的旧话';

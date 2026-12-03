@@ -88,17 +88,16 @@ extension CueStore {
     if Table.notifyFlagged.contains(remote.table) { remote.fields["notify"] = .null }
     if remote.table == .piSessionStates, (remote.fields["agent"] ?? .null) == .null { remote.fields["agent"] = .text(AgentKind.pi.rawValue) }
     let table = remote.table
-    let (pushed, sentDigest) = try db.first("SELECT pushedModifiedAt, sentDigest FROM syncRecords WHERE recordName = ?", [remote.id]) {
-      ($0.intOrNil(0), $0.intOrNil(1))
-    } ?? (nil, nil)
-    if digest == sentDigest {
+    let pushed = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [remote.id]) { $0.intOrNil(0) } ?? nil
+    let sent = try sentDigests(of: remote.id)
+    if sent.contains(digest) {
+      try confirmSent(remote.id, digest: digest, among: sent)
       if remote.modifiedAt > (pushed ?? .min) { try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       return
     }
     guard let local = try readSyncRow(table, remote.id) else {
-      if pushed != nil { return }
-      // 本机发出过、又已删掉：这是删之前发出去的某一版到了服务器（只记了最早一次没确认的发送，认不全较新的回声），记下它在服务器上，删接着发出去。
-      if sentDigest != nil { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
+      // 本机推过或发出过、又已删掉：别处在服务器上那一版之上改的，删接着发出去盖掉它。
+      if pushed != nil || !sent.isEmpty { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       try overwrite(remote)
       try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
       return
