@@ -6,7 +6,7 @@ import SQLite3
 #if DEBUG
 /// 同步测量的模拟云（`sync-bench.py` 默认）：同一台机器上几个进程共用一个 SQLite 文件当同步区，不连 iCloud、不吃设备限流。
 /// 每个请求按延迟模型睡一段（`Latency`，脚本写在目录里的 latency.json，数值与出处只在脚本头注释；没有这个文件就不睡）。
-/// 不模拟：改记录冲突（serverRecordChanged）、cloudd 的排队。限流与空间满只在脚本要时注入（`admit`、`quotaFile`）。
+/// 不模拟：改记录冲突（serverRecordChanged）、cloudd 的排队。限流、空间满与单条失败只在脚本要时注入（`admit`、`quotaFile`、`failFile`）。
 struct SharedCloud: SyncCloud {
   struct Latency: Decodable, Sendable {
     var upload: [Double]
@@ -36,6 +36,8 @@ struct SharedCloud: SyncCloud {
   private let throttleFile: URL
   /// 脚本放了这个文件就是 iCloud 空间满了：带文件的保存逐条以 quotaExceeded 被拒（别的记录照收）。
   private let quotaFile: URL
+  /// 脚本放了这个文件（内容是 0 到 1 的比例）：上传里每条按这个比例失败，区忙或连接断开各半，没写进云。
+  private let failFile: URL
 
   private struct Throttle: Decodable {
     var until: Double
@@ -48,6 +50,7 @@ struct SharedCloud: SyncCloud {
     path = directory.appending(path: "cloud.sqlite").path()
     throttleFile = directory.appending(path: "throttle.json")
     quotaFile = directory.appending(path: "quota-full")
+    failFile = directory.appending(path: "fail-items")
     latency = (try? JSONDecoder().decode(Latency.self, from: Data(contentsOf: directory.appending(path: "latency.json")))) ?? .none
   }
 
@@ -128,12 +131,19 @@ struct SharedCloud: SyncCloud {
       finish(row, landed: Date.now.timeIntervalSince1970, names: [])
       return SentRecords(failedSaves: saving.map { ($0, CKError(.quotaExceeded)) })
     }
-    await transfer(Latency.transfer(saving, rate: latency.assetUp), progress)
-    try database { db in try Self.write(into: "records", saving: saving, deleting: deleting, db) }
+    let rate = (try? String(contentsOf: failFile, encoding: .utf8)).flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
+    let failing = Dictionary(uniqueKeysWithValues: (saving.map(\.recordID) + deleting).filter { _ in Double.random(in: 0..<1) < rate }.map { id in
+      (id, Bool.random() ? CKError(.zoneBusy, userInfo: [CKErrorRetryAfterKey: 1]) : CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost)]))
+    })
+    let (saved, deleted) = (saving.filter { failing[$0.recordID] == nil }, deleting.filter { failing[$0] == nil })
+    await transfer(Latency.transfer(saved, rate: latency.assetUp), progress)
+    try database { db in try Self.write(into: "records", saving: saved, deleting: deleted, db) }
     let landed = Date.now.timeIntervalSince1970
     try? await Task.sleep(for: .seconds(total * 0.4))
-    finish(row, landed: landed, names: saving.map { "\($0.recordType):\($0.recordID.recordName)" } + deleting.map { "-:\($0.recordName)" })
-    return SentRecords(saved: saving, deleted: deleting)
+    finish(row, landed: landed, names: saved.map { "\($0.recordType):\($0.recordID.recordName)" } + deleted.map { "-:\($0.recordName)" } + failing.keys.map { "!:\($0.recordName)" })
+    return SentRecords(
+      saved: saved, failedSaves: saving.compactMap { record in failing[record.recordID].map { (record, $0) } },
+      deleted: deleted, failedDeletes: deleting.compactMap { id in failing[id].map { (id, $0) } })
   }
 
   func saveZone() async throws {
