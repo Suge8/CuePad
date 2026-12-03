@@ -47,6 +47,13 @@ final class Dice: Sendable {
   }
 
   func chance(_ percent: Int) -> Bool { roll(100) < percent }
+  /// 写出来的卡与话用这里的 id：记录的先后常按 id 排，随机 id 会让同一种子每次走出不同的批次。
+  func uuid() -> UUID {
+    var bytes = (0..<16).map { _ in UInt8(roll(256)) }
+    bytes[6] = bytes[6] & 0x0F | 0x40
+    bytes[8] = bytes[8] & 0x3F | 0x80
+    return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+  }
   /// 拉取途中的这一个请求发出前进程被杀。
   func killsRequest() -> Bool { !state.withLock(\.calm) && chance(2) }
   func pick<T>(_ items: [T]) -> T? { items.isEmpty ? nil : items[roll(items.count)] }
@@ -106,9 +113,18 @@ enum Write {
 
 private let watched: [Table] = [.projects, .cards, .cueMessages, .piMessages]
 
+/// 一场检验的钟：每一步走 1 毫秒，写再多走 1 毫秒（同一毫秒的两次写在 `modifiedAt` 上分不出先后），各台在它上面加自己的钟差。不读真实时间，同一种子每次走出一样的时间戳。
+final class SimulatedTime: Sendable {
+  private let millisecond = Mutex<Int64>(1_800_000_000_000)
+
+  func tick() { millisecond.withLock { $0 += 1 } }
+  var now: Date { Date(timeIntervalSince1970: Double(millisecond.withLock { $0 }) / 1000) }
+}
+
 final class FuzzRun {
   let dice: Dice
-  let cloud = SimulatedCloud()
+  let time = SimulatedTime()
+  let cloud: SimulatedCloud
   var devices: [Device]
   /// 各端对每条记录的最后一次写（含写引出的连带改动）。
   var lastWrites: [SyncKey: [Int: Write]] = [:]
@@ -120,7 +136,6 @@ final class FuzzRun {
   /// 哪台出现过的冲突副本：副本 id → 原卡与正文。
   var copies: [String: (original: String, body: String)] = [:]
   var copiesOn: [Int: Set<String>] = [:]
-  var lastWriteAt: Int64 = 0
   var counter = 0
   var log: [String] = []
   var acting = 0
@@ -128,13 +143,16 @@ final class FuzzRun {
 
   init(seed: UInt64) throws {
     dice = Dice(seed)
-    let cloud = cloud
+    let time = time
+    let cloud = SimulatedCloud(now: { time.now })
+    self.cloud = cloud
     devices = []
+    // 各台的钟按种子固定地快或慢：0、几十毫秒（与操作交错）、几秒、几分钟（真机上手机与 Mac 常差这么多）；每四个种子有一个三台都不差。
+    let skewed = seed % 4 != 0
     devices = try ["mac", "phone", "ipad"].map { name in
-      // 各台的钟按种子固定地快或慢：0、几十毫秒（与操作交错）、几秒、几分钟（真机上手机与 Mac 常差这么多）。
-      let scale = dice.pick([0, 50, 5_000, 300_000])!
+      let scale = skewed ? dice.pick([0, 50, 5_000, 300_000])! : 0
       let skew = TimeInterval(dice.roll(2 * scale + 1) - scale) / 1000
-      let rig = try Rig(timing: Timing(now: { Date().addingTimeInterval(skew) }, sleep: Timing.system.sleep))
+      let rig = try Rig(timing: Timing(now: { time.now.addingTimeInterval(skew) }, sleep: Timing.system.sleep))
       log.append("\(name) 的钟 \(skew >= 0 ? "+" : "")\(skew) 秒")
       return Device(name: name, rig: rig, puller: ZonePuller(source: Tap(cloud: cloud, run: self), coordinator: rig.coordinator))
     }
@@ -153,6 +171,7 @@ final class FuzzRun {
     let dice = dice
     await cloud.inject(pageSize: 1 + dice.roll(6)) { dice.fault($0) }
     for _ in 0..<steps {
+      time.tick()
       let d = dice.roll(devices.count)
       dice.acting(d)
       acting = d
@@ -180,11 +199,11 @@ final class FuzzRun {
     counter += 1
     let text = "\(devices[d].name)-\(counter)"
     let before = try await snapshot(d)
-    try await nextMillisecond()
+    time.tick()
     let cards = try RawDB(devices[d].rig.fixture.url).rows("SELECT id FROM cards ORDER BY createdAt, body").map { UUID(uuidString: $0[0])! }
     switch dice.roll(d == 0 ? 9 : 7) {
     case 0, 1:
-      let card = try await store.createCard(body: text)
+      let card = try await store.createCard(body: text, id: dice.uuid())
       bodies[text] = (card.id.uuidString.lowercased(), [])
       note(d, "新卡 \(card.id.short) \(text)")
     case 2:
@@ -205,12 +224,12 @@ final class FuzzRun {
       try await store.updateProject(Project.defaultID) { $0.name = text }
       note(d, "改项目名 \(text)")
     case 5:
-      _ = try await store.addCueMessage(.you, text: text)
+      _ = try await store.addCueMessage(.you, text: text, id: dice.uuid())
       note(d, "对 Cue 说 \(text)")
     case 6:
       // 只挑没改过的副本（正文是当初写在原卡上的那段）：改过的副本与原卡同字后再落败，会有两份同字的副本，那不归收回管。
       let conflicts = try RawDB(devices[d].rig.fixture.url).rows(
-        "SELECT c.id, c.conflictOf, c.body FROM cards c JOIN cards o ON o.id = c.conflictOf ORDER BY c.id"
+        "SELECT c.id, c.conflictOf, c.body FROM cards c JOIN cards o ON o.id = c.conflictOf ORDER BY c.body, c.createdAt"
       ).filter { bodies[$0[2]]?.card == $0[1] }
       guard let conflict = dice.pick(conflicts), let copy = UUID(uuidString: conflict[0]), let original = UUID(uuidString: conflict[1]) else { return }
       let body = conflict[2]
@@ -227,7 +246,7 @@ final class FuzzRun {
       try await store.markCueMessagesDelivered(ids)
       note(d, "送达 \(ids.count) 句")
     default:
-      let message = ChatMessage(sessionID: "s1", entryID: "e\(counter)", seq: Int64(counter), role: .pi, text: text, at: .now)
+      let message = ChatMessage(sessionID: "s1", entryID: "e\(counter)", seq: Int64(counter), role: .pi, text: text, at: store.timing.now())
       try await store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [message], recap: Recap()))
       note(d, "会话消息 \(text)")
     }
@@ -237,16 +256,7 @@ final class FuzzRun {
       lastWrites[key, default: [:]][d] = .deleted
       deletedEver.insert(key)
     }
-    lastWriteAt = Self.realMillisecond
   }
-
-  /// 每次写落在真实时间的不同毫秒：同一毫秒的两次写在 `modifiedAt` 上分不出先后，真机上一次往返远长于 1 毫秒。
-  /// 钟差带来的撞车（慢的一台写在已有版本 + 1 上）照常发生。
-  private func nextMillisecond() async throws {
-    while Self.realMillisecond <= lastWriteAt + 1 { try await Task.sleep(for: .microseconds(200)) }
-  }
-
-  private static var realMillisecond: Int64 { Int64((Date.now.timeIntervalSince1970 * 1000).rounded()) }
 
   /// 副本在哪台没了（收回或拉到删除）也算删过：收回与别处改副本并发时，同删与改并发一样谁后到服务器谁留下。
   func observe(_ d: Int) throws {
