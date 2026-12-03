@@ -189,9 +189,8 @@ extension CueStore {
     try apply(try CardLinks(db).repairs(touching: changed))
   }
 
-  /// 同一张卡落败的同一段正文只留一份副本，不论哪台、第几次比出来：副本的 id 由原卡与这段正文定。
   private func insertConflictCopy(of loser: SyncRow, keeping winner: SyncRow) throws {
-    let id = DeterministicID.uuid("conflict-copy/\(winner.id)/\(loser.text("body") ?? "")").uuidString.lowercased()
+    let id = Self.conflictCopyID(of: winner.id, body: loser.text("body") ?? "")
     guard try db.first("SELECT 1 FROM cards WHERE id = ?", [id], { _ in true }) == nil else { return }
     let first = try db.first("SELECT MIN(sortKey) FROM cards WHERE projectID = ?", [winner.fields["projectID"] ?? .null]) { $0.textOrNil(0) } ?? nil
     let now = Date.stamp

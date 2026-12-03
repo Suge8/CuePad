@@ -32,6 +32,7 @@ public actor CueStore {
     if try Self.userVersion(connection) != Schema.version { try Self.migrate(connection) }
     try connection.exec(Self.guards)
     try connection.exec(Self.taskSessionEvents)
+    try connection.exec(Self.conflictCopyChecks)
     try connection.trackChangedColumns()
     let queue = DispatchSerialQueue(label: "CueStore", qos: .userInitiated)
     let names = ChangeNotification.names(forDatabase: url)
@@ -123,6 +124,7 @@ public actor CueStore {
   func write<T>(_ body: () throws -> T) throws -> T {
     let (result, changes) = try db.transaction {
       let value = try body()
+      try collectSettledConflictCopies()
       try reconcileTaskSessionEvents()
       return value
     }
