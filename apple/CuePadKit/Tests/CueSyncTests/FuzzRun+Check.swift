@@ -6,6 +6,7 @@ import Foundation
 
 extension FuzzRun {
   func settle() async throws -> [String] {
+    for d in devices.indices where devices[d].pulling != nil { _ = await pullThrough(d) }
     for d in devices.indices {
       while !devices[d].flights.isEmpty {
         if try await step(d, 0) { devices[d].flights.removeFirst() }
@@ -31,9 +32,8 @@ extension FuzzRun {
         }
       }
       for d in devices.indices {
-        acting = d
         defer { try? observe(d) }
-        if try await devices[d].puller.pull() == .newData { quiet = false }
+        if await pullThrough(d) != .noData { quiet = false }
       }
     }
     return try await check()
@@ -103,6 +103,8 @@ extension FuzzRun {
       guard writers.count == 1, let writer = writers.first else { continue }
       failures.append("多出冲突副本：cards \(copy.original.prefix(8)) 只有 \(devices[writer].name) 写过，却留了它自己的旧字「\(copy.body)」的副本 \(id.prefix(8))")
     }
+    // 删后被别台的旧版重建（谁后到服务器谁留下）是真的回到旧版，不算。
+    for revert in reverts where !deletedEver.contains(revert.key) { failures.append("退回：\(revert.note)") }
     let cloudNames = Set(await cloud.records(final.values.flatMap { rows in rows.keys.map { CKRecord.ID(recordName: $0, zoneID: testZone) } }).map(\.recordID.recordName))
     let localNames = Set(final.values.flatMap(\.keys))
     if cloudNames != localNames { failures.append("云上缺：\(localNames.subtracting(cloudNames).map { $0.prefix(8) })") }
@@ -137,38 +139,3 @@ extension FuzzRun {
 
   private var tail: [String] { ["最后几步：\n" + log.suffix(30).joined(separator: "\n")] }
 }
-
-/// 记下每台设备拉到了什么。
-struct Tap: ZoneChangeSource, @unchecked Sendable {
-  let cloud: SimulatedCloud
-  unowned let run: FuzzRun
-
-  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
-    let d = run.acting
-    try killed()
-    do {
-      let batch = try await cloud.changes(since: token, keys: keys)
-      run.note(d, "拉到 \(batch.modifications.map { "\($0.recordID.recordName.prefix(8))@\(($0["modifiedAt"] as? NSNumber)?.int64Value ?? 0)" }) 删 \(batch.deletions.map { $0.id.recordName.prefix(8) })\(batch.moreComing ? " 还有" : "")")
-      return batch
-    } catch {
-      run.note(d, "拉取断开 \((error as? CKError)?.code.rawValue ?? 0)")
-      throw error
-    }
-  }
-
-  /// 拉取停在这个请求前：拉取器手里的（追赶时记下的版本、还没存的令牌）随进程没了，`FuzzRun.pull` 接着重启这台。
-  private func killed() throws {
-    guard run.dice.killsRequest() else { return }
-    run.note(run.acting, "拉取途中被杀")
-    run.killedMidPull = true
-    throw CancellationError()
-  }
-
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
-    try killed()
-    let found = await cloud.records(ids)
-    run.note(run.acting, "补拉 \(found.map { $0.recordID.recordName.prefix(8) })")
-    return found
-  }
-}
-

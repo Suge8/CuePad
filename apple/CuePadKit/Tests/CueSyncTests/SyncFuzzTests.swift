@@ -54,8 +54,6 @@ final class Dice: Sendable {
     bytes[8] = bytes[8] & 0x3F | 0x80
     return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
   }
-  /// 拉取途中的这一个请求发出前进程被杀。
-  func killsRequest() -> Bool { !state.withLock(\.calm) && chance(2) }
   func pick<T>(_ items: [T]) -> T? { items.isEmpty ? nil : items[roll(items.count)] }
 
   func acting(_ device: Int) { state.withLock { $0.device = device } }
@@ -70,7 +68,11 @@ final class Dice: Sendable {
     case .upload(let ids):
       if chance(5) { return .offline }
       if chance(6) { return .replyLost }
-      if chance(10) { return .failing(Set(ids.filter { _ in chance(50) })) }
+      // 区忙（带 retryAfter）的单条失败是要等，不是拒收：当成拒收，这一版就卡在本机不再发，直到再改。
+      if chance(10) {
+        let busy = CKError(.zoneBusy, userInfo: [CKErrorRetryAfterKey: 1 + roll(30)])
+        return .failing(Dictionary(uniqueKeysWithValues: ids.filter { _ in chance(50) }.map { ($0, chance(30) ? busy : SimulatedCloud.offline) }))
+      }
     case .changes:
       if chance(8) { return .offline }
       if chance(8) { return .replay(1 + roll(6)) }
@@ -84,7 +86,10 @@ struct Device {
   let name: String
   let rig: Rig
   let puller: ZonePuller
+  let tap: Tap
   var flights: [Flight] = []
+  /// 停在半路的这次拉取（`FuzzRun.pull`）。
+  var pulling: Task<Void, Never>?
   var store: CueStore { rig.store }
   var coordinator: SyncCoordinator { rig.coordinator }
 }
@@ -122,6 +127,7 @@ final class SimulatedTime: Sendable {
 }
 
 final class FuzzRun {
+  static let names = ["mac", "phone", "ipad"]
   let dice: Dice
   let time = SimulatedTime()
   let cloud: SimulatedCloud
@@ -136,10 +142,11 @@ final class FuzzRun {
   /// 哪台出现过的冲突副本：副本 id → 原卡与正文。
   var copies: [String: (original: String, body: String)] = [:]
   var copiesOn: [Int: Set<String>] = [:]
+  /// 各台各条记录此刻的时间戳；换成更早的一版记进 `reverts`（卡片闪回旧字、扔掉的又回来）。
+  var shown: [Int: [SyncKey: Int64]] = [:]
+  var reverts: [(key: SyncKey, note: String)] = []
   var counter = 0
   var log: [String] = []
-  var acting = 0
-  var killedMidPull = false
 
   init(seed: UInt64) throws {
     dice = Dice(seed)
@@ -149,22 +156,29 @@ final class FuzzRun {
     devices = []
     // 各台的钟按种子固定地快或慢：0、几十毫秒（与操作交错）、几秒、几分钟（真机上手机与 Mac 常差这么多）；每四个种子有一个三台都不差。
     let skewed = seed % 4 != 0
-    devices = try ["mac", "phone", "ipad"].map { name in
+    devices = try Self.names.map { name -> Rig in
       let scale = skewed ? dice.pick([0, 50, 5_000, 300_000])! : 0
       let skew = TimeInterval(dice.roll(2 * scale + 1) - scale) / 1000
-      let rig = try Rig(timing: Timing(now: { time.now.addingTimeInterval(skew) }, sleep: Timing.system.sleep))
+      // 库与同步的等待都等不到头：拉取 3 秒没回就补发一路（`RequestLimits.hedge`）若按真实时间，会在停着的拉取上偶发，同一种子走出不同的过程。
+      let rig = try Rig(timing: Timing(now: { time.now.addingTimeInterval(skew) }, sleep: { _ in try await Task.sleep(for: .seconds(86_400 * 365)) }))
       log.append("\(name) 的钟 \(skew >= 0 ? "+" : "")\(skew) 秒")
-      return Device(name: name, rig: rig, puller: ZonePuller(source: Tap(cloud: cloud, run: self), coordinator: rig.coordinator))
-    }
+      return rig
+    }.enumerated().map { device($0, rig: $1) }
+  }
+
+  private func device(_ d: Int, rig: Rig) -> Device {
+    let tap = Tap(cloud: cloud, run: self, device: d)
+    return Device(name: Self.names[d], rig: rig, puller: ZonePuller(source: tap, coordinator: rig.coordinator), tap: tap)
   }
 
   /// 进程被杀再启动：协调器、拉取器、库对象与在路上的几批都丢掉，只留磁盘上的库，从它重新起一份。
-  /// 上传停在哪一步（挑出这批后、到云后回复前）就丢在哪一步：云已收下的照样在云上。
-  func restart(_ d: Int) throws {
+  /// 上传停在哪一步（挑出这批后、到云后回复前）就丢在哪一步：云已收下的照样在云上；停在半路的拉取同样丢下，取回还没落库的不落。
+  func restart(_ d: Int) async throws {
     let old = devices[d]
-    let rig = try Rig(timing: old.store.timing, directory: old.rig.fixture.directory)
-    devices[d] = Device(name: old.name, rig: rig, puller: ZonePuller(source: Tap(cloud: cloud, run: self), coordinator: rig.coordinator))
-    note(d, "被杀重启，丢下在路上的 \(old.flights.map(\.stage.name))")
+    await old.puller.stop()
+    await old.pulling?.value
+    devices[d] = device(d, rig: try Rig(timing: old.store.timing, directory: old.rig.fixture.directory))
+    note(d, "被杀重启，丢下在路上的 \(old.flights.map(\.stage.name))\(old.pulling == nil ? "" : "与拉取")")
   }
 
   func play(steps: Int) async throws -> [String] {
@@ -174,13 +188,12 @@ final class FuzzRun {
       time.tick()
       let d = dice.roll(devices.count)
       dice.acting(d)
-      acting = d
       switch dice.roll(100) {
       case 0..<45: try await write(d)
       case 45..<60: try await pick(d)
       case 60..<78: try await advance(d)
-      case 78..<93: try await pull(d)
-      case 93..<96: try restart(d)
+      case 78..<93: _ = await pull(d)
+      case 93..<96: try await restart(d)
       default:
         dice.toggleOffline(d)
         note(d, "切换联网")
@@ -261,7 +274,18 @@ final class FuzzRun {
   /// 副本在哪台没了（收回或拉到删除）也算删过：收回与别处改副本并发时，同删与改并发一样谁后到服务器谁留下。
   func observe(_ d: Int) throws {
     var present: Set<String> = []
-    for row in try RawDB(devices[d].rig.fixture.url).rows("SELECT id, body, ifnull(conflictOf, '') FROM cards") {
+    let db = RawDB(devices[d].rig.fixture.url)
+    // 在某一版之上的改动时间戳一定更大（写入时间戳不往回走、合并取两边较大的加一），时间戳往回走就是落下了更早的一版。
+    for table in watched {
+      for row in try db.rows("SELECT id, modifiedAt FROM \(table.rawValue)") {
+        let (key, modifiedAt) = (SyncKey(table: table, id: row[0]), Int64(row[1])!)
+        if let before = shown[d]?[key], modifiedAt < before {
+          reverts.append((key, "\(devices[d].name) 上 \(table) \(row[0].prefix(8)) 从 @\(before) 退回 @\(modifiedAt)（第 \(log.count) 条记录时）"))
+        }
+        shown[d, default: [:]][key] = modifiedAt
+      }
+    }
+    for row in try db.rows("SELECT id, body, ifnull(conflictOf, '') FROM cards") {
       let (id, body, original) = (row[0], row[1], row[2])
       seen[d, default: [:]][id, default: []].formUnion([body] + (bodies[body]?.seen ?? []))
       guard !original.isEmpty else { continue }
@@ -318,17 +342,6 @@ final class FuzzRun {
       _ = await devices[d].coordinator.sent(sent, for: flight.batch)
       note(d, "回复 \(flight.batch.names.map { $0.prefix(8) }.sorted())")
       return true
-    }
-  }
-
-  // MARK: 收
-
-  private func pull(_ d: Int) async throws {
-    let result = try? await devices[d].puller.pull()
-    note(d, "拉取 \(result.map { "\($0)" } ?? "失败")")
-    if killedMidPull {
-      killedMidPull = false
-      try restart(d)
     }
   }
 }
