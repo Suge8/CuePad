@@ -121,6 +121,9 @@ public actor CueStore {
 
   private func waited(since posted: ContinuousClock.Instant) -> Duration { .now - posted }
 
+  /// 库里"现在几点"只从这里取：本机的钟，取整到库里存的毫秒。
+  nonisolated var stamp: Date { Date(timeIntervalSince1970: (timing.now().timeIntervalSince1970 * 1000).rounded() / 1000) }
+
   func write<T>(_ body: () throws -> T) throws -> T {
     let (result, changes) = try db.transaction {
       let value = try body()

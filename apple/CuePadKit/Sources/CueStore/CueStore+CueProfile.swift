@@ -18,7 +18,7 @@ extension CueStore {
       guard let first = available.first else { throw CueEnableError.noRuntime(usable.whyNoBrain) }
       _ = try editProfile { profile in
         profile.hostID = host
-        profile.enabledAt = .now
+        profile.enabledAt = stamp
         if profile.runtime.known.map(available.contains) != true {
           profile.runtime = .known(first)
           profile.model = nil
@@ -33,7 +33,7 @@ extension CueStore {
     var profile = stored ?? CueProfile()
     edit(&profile)
     if let stored, profile == stored { return stored }
-    profile.modifiedAt = Date.stamp
+    profile.modifiedAt = stamp
     try upsert(profile)
     return profile
   }
@@ -92,7 +92,7 @@ extension CueStore {
     guard Set(left) != Set(current?.left ?? []) else { return false }
     let next = CueState(
       state: current?.state ?? .known(.settled), detail: current?.detail, step: current?.step, round: current?.round, context: current?.context,
-      left: left, modifiedAt: Date.stamp)
+      left: left, modifiedAt: stamp)
     try upsert(next, updating: ["leftToYou", "modifiedAt"])
     return true
   }
@@ -114,7 +114,7 @@ extension CueStore {
   ) throws {
     let current = try cueState()
     let next = CueState(
-      state: .known(state), detail: detail, step: step, round: round, context: context, left: current?.left ?? [], modifiedAt: Date.stamp, hostID: hostID, bootID: bootID)
+      state: .known(state), detail: detail, step: step, round: round, context: context, left: current?.left ?? [], modifiedAt: stamp, hostID: hostID, bootID: bootID)
     if let current, (current.state, current.detail, current.step, current.round, current.context) == (next.state, next.detail, next.step, next.round, next.context),
       current.hostID == next.hostID, current.bootID == next.bootID {
       return

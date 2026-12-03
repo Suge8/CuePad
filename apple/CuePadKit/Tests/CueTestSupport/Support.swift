@@ -12,8 +12,8 @@ public final class Fixture: @unchecked Sendable {
   public var url: URL { directory.appending(path: "cuepad.db") }
   public let store: CueStore
 
-  public init() throws {
-    store = try CueStore(location: .isolated(directory))
+  public init(timing: Timing = .system) throws {
+    store = try CueStore(location: .isolated(directory), timing: timing)
   }
 }
 

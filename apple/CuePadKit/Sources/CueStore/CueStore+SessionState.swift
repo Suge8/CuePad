@@ -5,7 +5,7 @@ extension CueStore {
     sessionID: String, hostID: String, bootID: String?, content: SessionSnapshot, catalog: AgentCatalog?, writesCatalog: Bool, notify: AlertKind?
   ) throws {
     try write {
-      let now = Date.stamp
+      let now = stamp
       var record = SessionState(content, over: nil, hostID: hostID, bootID: bootID, at: now)
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
@@ -49,13 +49,13 @@ extension CueStore {
     try write {
       try db.run(
         "UPDATE piSessionStates SET state = ?, bootID = ?, \(Self.cleared), stateSince = ?, modifiedAt = ? WHERE id = ? AND state != ?",
-        [WorkState.ended.rawValue, bootID, now, Date.stamp, SessionState.recordID(sessionID: sessionID), WorkState.ended.rawValue])
+        [WorkState.ended.rawValue, bootID, now, stamp, SessionState.recordID(sessionID: sessionID), WorkState.ended.rawValue])
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try db.run("""
         UPDATE deliveryRequests SET status = 'succeeded', failure = NULL, completedAt = ?1, modifiedAt = MAX(modifiedAt + 1, ?1)
         WHERE id IN (SELECT value FROM json_each(?2)) AND mode = 'end' AND targetRef = ?3 AND hostID = ?4 AND handledBy = ?4
           AND status IN (\(DeliveryStatus.claimedSQL))
-        """, [Date.stamp, Self.idList(requests), sessionID, host])
+        """, [stamp, Self.idList(requests), sessionID, host])
       try dropUnusedCatalogs(host: host)
     }
   }
@@ -77,7 +77,7 @@ extension CueStore {
       let alive = Set(processes.filter { running($0.process) }.map(\.sessionID))
       if !alive.isEmpty {
         try db.run("UPDATE piSessionStates SET bootID = ?, modifiedAt = ? WHERE hostID = ? AND sessionID IN (SELECT value FROM json_each(?))",
-                   [bootID, Date.stamp, host, JSONColumn.encode(alive.sorted())])
+                   [bootID, stamp, host, JSONColumn.encode(alive.sorted())])
       }
       let gone = recorded.subtracting(alive).union(before.compactMap { record in
         guard let bootID, record.boot != bootID, !recorded.contains(record.id),
@@ -109,7 +109,7 @@ extension CueStore {
       UPDATE piSessionStates SET stateSince = CASE WHEN \(kept) THEN stateSince ELSE ? END,
         state = \(state), bootID = ?, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?
       WHERE \(WorkState.outsideSQL(WorkState.closed)) AND \(condition)
-      """, [now, boot, Date.stamp] + arguments)
+      """, [now, boot, stamp] + arguments)
   }
 
   private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, subagents = NULL, failure = NULL"

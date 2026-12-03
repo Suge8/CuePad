@@ -193,7 +193,7 @@ extension CueStore {
     let id = Self.conflictCopyID(of: winner.id, body: loser.text("body") ?? "")
     guard try db.first("SELECT 1 FROM cards WHERE id = ?", [id], { _ in true }) == nil else { return }
     let first = try db.first("SELECT MIN(sortKey) FROM cards WHERE projectID = ?", [winner.fields["projectID"] ?? .null]) { $0.textOrNil(0) } ?? nil
-    let now = Date.stamp
+    let now = stamp
     var fields = loser.fields
     fields["id"] = .text(id)
     fields["projectID"] = winner.fields["projectID"] ?? .null

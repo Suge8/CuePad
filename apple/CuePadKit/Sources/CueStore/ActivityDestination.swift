@@ -55,7 +55,7 @@ extension CueStore {
       let id = ActivityDestination.starterID(device: device)
       if let old = try find(ActivityDestination.self, id), old.token == token, old.environment == environment { return nil }
       try upsert(
-        ActivityDestination(device: device, activityID: "", token: token, environment: environment, startedAt: Date(timeIntervalSince1970: 0), modifiedAt: Date.stamp),
+        ActivityDestination(device: device, activityID: "", token: token, environment: environment, startedAt: Date(timeIntervalSince1970: 0), modifiedAt: stamp),
         updating: ["token", "environment", "modifiedAt"])
       return id
     }
@@ -79,7 +79,7 @@ extension CueStore {
       if let old, old.activityID == activityID, old.token == token, old.environment == environment { return nil }
       let began = old.flatMap { $0.activityID == activityID ? $0.startedAt : nil } ?? startedAt
       try upsert(
-        ActivityDestination(device: device, activityID: activityID, token: token, environment: environment, startedAt: began, modifiedAt: Date.stamp),
+        ActivityDestination(device: device, activityID: activityID, token: token, environment: environment, startedAt: began, modifiedAt: stamp),
         updating: ["activityID", "token", "environment", "startedAt", "modifiedAt"])
       return id
     }

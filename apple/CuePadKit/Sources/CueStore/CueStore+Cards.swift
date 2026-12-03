@@ -51,7 +51,7 @@ extension CueStore {
     try write {
       guard var card = try find(Card.self, id) else { throw CueStoreError.notFound }
       edit(&card)
-      card.modifiedAt = Date.stamp
+      card.modifiedAt = stamp
       try update(card)
       try registerAttachments(in: card.body)
     }
@@ -63,7 +63,7 @@ extension CueStore {
       let (card, added) = try ideaText(idea)
       guard let target = try find(Card.self, task) else { throw CueStoreError.notFound }
       guard target.isTask else { throw CueStoreError.notATask }
-      let now = Date.stamp
+      let now = stamp
       if !added.isEmpty {
         let kept = target.body.trimmingCharacters(in: .whitespacesAndNewlines)
         try db.run("UPDATE cards SET body = ?, modifiedAt = ? WHERE id = ?", [kept + "\n\n" + added, now, task])
@@ -79,7 +79,7 @@ extension CueStore {
       let (card, body) = try ideaText(idea)
       try requireContent(body)
       let task = try insertCard(body, project: card.projectID, parent: nil, todo: true, sortKey: SortKey.before(firstTopKey(in: card.projectID)))
-      try trashRow(card, at: Date.stamp)
+      try trashRow(card, at: stamp)
       return (task, .spawn(idea: idea, task: task.id, modifiedAt: task.modifiedAt))
     }
   }
@@ -118,7 +118,7 @@ extension CueStore {
       if current.isTask, above.count + 1 + (try taskHeight(of: id)) > Card.maxTaskDepth { throw CueStoreError.taskTooDeep }
       destination = CardLinks.Link(parent: parent, project: target.project, isTask: current.isTask)
     }
-    let now = Date.stamp
+    let now = stamp
     try db.run("UPDATE cards SET parentID = ?, modifiedAt = ? WHERE id = ?", [destination.parent, now, id])
     if destination.project != current.project {
       try db.run(
@@ -138,7 +138,7 @@ extension CueStore {
   }
 
   func insertCard(_ body: String, project: UUID, parent: UUID?, todo: Bool, sortKey: String) throws -> Card {
-    let now = Date.stamp
+    let now = stamp
     let card = Card(
       id: UUID(), projectID: project, body: body, isPinned: false, variableValues: [:], conflictOf: nil, sortKey: sortKey,
       deletedAt: nil, createdAt: now, modifiedAt: now, parentID: parent, todoAt: todo ? now : nil)
@@ -189,12 +189,12 @@ extension CueStore {
           throw CueStoreError.notAConflictCopy
         }
         guard var original = try find(Card.self, originalID) else {
-          try db.run("UPDATE cards SET conflictOf = NULL, modifiedAt = ? WHERE id = ?", [Date.stamp, id])
+          try db.run("UPDATE cards SET conflictOf = NULL, modifiedAt = ? WHERE id = ?", [stamp, id])
           return []
         }
         if case .copy = choice {
           original.body = copy.body
-          original.modifiedAt = Date.stamp
+          original.modifiedAt = stamp
           try update(original)
         }
         return try reclaimAttachments(purgeCards(where: "id = ?", [id]))
@@ -228,7 +228,7 @@ extension CueStore {
       order.insert(id, at: position)
       assignments = Array(zip(order, SortKey.sequence(count: order.count)))
     }
-    let now = Date.stamp
+    let now = stamp
     for (rowID, key) in assignments {
       try db.run("UPDATE cards SET sortKey = ?, modifiedAt = ? WHERE id = ?", [key, now, rowID])
       guard db.changes > 0 else { throw CueStoreError.notFound }

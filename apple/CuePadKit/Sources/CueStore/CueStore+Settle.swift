@@ -7,7 +7,7 @@ extension CueStore {
   }
 
   func apply(_ repairs: CardLinks.Repairs) throws {
-    let now = Date.stamp
+    let now = stamp
     for (id, link) in repairs.links.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
       try db.run(
         "UPDATE cards SET parentID = ?, projectID = ?, modifiedAt = ? WHERE id = ?", [link.parent, link.project, now, id])

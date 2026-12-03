@@ -4,7 +4,8 @@ import Foundation
 extension CueStore {
   public func lastWrite() throws -> Int { try db.first("SELECT seq FROM writeCounter") { Int($0.int(0)) } ?? 0 }
 
-  public func cueChanges(after marks: CueMarks, at now: Date = .now) throws -> [CueChange] {
+  public func cueChanges(after marks: CueMarks, at now: Date? = nil) throws -> [CueChange] {
+    let now = now ?? stamp
     let tasks = try topTasks(where: "(t.completedAt IS NULL OR t.writeSeq > ?) AND \(Self.hasSession)", [marks.tasks])
     var changes: [CueChange] = []
     let leaves = try tasks.flatMap { task in try leaves(of: task).map { (task: task, leaf: $0) } }
@@ -112,7 +113,7 @@ extension CueStore {
     try write {
       try db.run(
         "UPDATE deliveryRequests SET cueToldAt = ? WHERE id IN (SELECT value FROM json_each(?)) AND status = '\(DeliveryStatus.failed.rawValue)'",
-        [Date.stamp, Self.idList(requests)])
+        [stamp, Self.idList(requests)])
     }
   }
 

@@ -110,7 +110,7 @@ extension CueStore {
       }
     }
     let current = try select(AccountQuota.self, where: "hostID = ?", [host], orderBy: "modifiedAt DESC, id", limit: 1).first
-    let now = max(Date.stamp, current?.modifiedAt.addingTimeInterval(AccountQuota.updateStep) ?? .distantPast)
+    let now = max(stamp, current?.modifiedAt.addingTimeInterval(AccountQuota.updateStep) ?? .distantPast)
     let status = report.status == .unobserved && !report.complete ? existing?.status ?? .unobserved : report.status
     let details = report.status == .observed ? report.details : existing?.details ?? report.details
     let windows = report.status == .observed ? report.merged(into: existing?.windows ?? []) : existing?.windows ?? []

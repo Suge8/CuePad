@@ -4,7 +4,7 @@ extension CueStore {
   public func associateCueReply(_ id: UUID, answering requests: [UUID]) throws {
     try write {
       try db.run("UPDATE cueMessages SET answeredRequests = ?, modifiedAt = ? WHERE id = ? AND author = 'cue' AND answeredRequests IS NULL",
-                 [JSONColumn.encode(requests), Date.stamp, id])
+                 [JSONColumn.encode(requests), stamp, id])
     }
   }
 

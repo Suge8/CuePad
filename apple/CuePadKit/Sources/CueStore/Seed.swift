@@ -49,7 +49,7 @@ extension CueStore {
   }
 
   public func seed(projects: [SeedProject], cards: [SeedCard]) throws {
-    let now = Date.stamp
+    let now = stamp
     try write {
       let ids = try projects.map { project in
         let id = UUID()

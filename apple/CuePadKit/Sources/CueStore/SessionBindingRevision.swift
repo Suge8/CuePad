@@ -25,7 +25,7 @@ extension CueStore {
   func reviseSessionBinding(_ card: UUID, explicit: Bool) throws -> SessionBindingRevision {
     let previous = try find(Card.self, card)?.sessionBindingRevision
     let revision = SessionBindingRevision(after: previous, explicit: explicit)
-    try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, Date.stamp, card])
+    try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, stamp, card])
     return revision
   }
 

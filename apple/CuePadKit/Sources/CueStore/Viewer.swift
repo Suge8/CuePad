@@ -30,7 +30,7 @@ extension CueStore {
       let id = Viewer.recordID(device: device)
       let current = try find(Viewer.self, id)
       guard current.map({ $0.sessionIDs != sessionIDs || $0.cue != cue }) ?? (!sessionIDs.isEmpty || cue) else { return nil }
-      try upsert(Viewer(device: device, sessionIDs: sessionIDs, cue: cue, modifiedAt: Date.stamp), updating: ["sessionIDs", "cue", "modifiedAt"])
+      try upsert(Viewer(device: device, sessionIDs: sessionIDs, cue: cue, modifiedAt: stamp), updating: ["sessionIDs", "cue", "modifiedAt"])
       return id
     }
   }
@@ -39,7 +39,7 @@ extension CueStore {
     try write {
       let id = Viewer.recordID(device: device)
       let latest = try db.first("SELECT max(arrivedAt) FROM sessionViewers") { $0.dateOrNil(0) }.flatMap(\.self)
-      let now = Date.stamp
+      let now = stamp
       let at = latest.map { max(now, $0.addingTimeInterval(0.001)) } ?? now
       let current = try find(Viewer.self, id)
       try upsert(

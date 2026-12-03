@@ -8,7 +8,7 @@ extension CueStore {
   @discardableResult
   public func trashCards(_ ids: [UUID]) throws -> [CardChange] {
     try write {
-      let now = Date.stamp
+      let now = stamp
       return try ids.compactMap { id in
         guard let card = try find(Card.self, id), card.deletedAt == nil else { return nil }
         return try trashRow(card, at: now)
@@ -36,7 +36,7 @@ extension CueStore {
         projectID = CASE WHEN projectID IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL)
                          THEN ? ELSE projectID END
       WHERE id = ?
-      """, [Date.stamp, Project.defaultID, id])
+      """, [stamp, Project.defaultID, id])
     if let parent = try find(Card.self, id)?.parentID { try settle(around: [parent]) }
   }
 
@@ -69,12 +69,12 @@ extension CueStore {
       try relocate(id, to: slot, after: survivor)
     case .merge(let idea, let task, let body, let modifiedAt):
       guard let current = try find(Card.self, task), current.modifiedAt == modifiedAt else { throw CueStoreError.changedSinceUndo }
-      try db.run("UPDATE cards SET body = ?, modifiedAt = ? WHERE id = ?", [body, Date.stamp, task])
+      try db.run("UPDATE cards SET body = ?, modifiedAt = ? WHERE id = ?", [body, stamp, task])
       try restoreRow(idea)
     case .spawn(let idea, let task, let modifiedAt):
       if let card = try find(Card.self, task), card.deletedAt == nil {
         guard card.modifiedAt == modifiedAt else { throw CueStoreError.changedSinceUndo }
-        _ = try trashRow(card, at: Date.stamp)
+        _ = try trashRow(card, at: stamp)
       }
       try restoreRow(idea)
     }
@@ -114,7 +114,7 @@ extension CueStore {
     let ids = "SELECT id FROM cards WHERE \(condition)"
     let bodies = try db.query("SELECT body FROM cards WHERE \(condition)", arguments) { $0.text(0) }
     let referenced = Set(bodies.flatMap(CueFormat.attachmentKeys(in:)))
-    try db.run("UPDATE sendRecords SET cardID = NULL, modifiedAt = ? WHERE cardID IN (\(ids))", [Date.stamp] + arguments)
+    try db.run("UPDATE sendRecords SET cardID = NULL, modifiedAt = ? WHERE cardID IN (\(ids))", [stamp] + arguments)
     try releaseDeliveryBindings(of: db.query(ids, arguments) { $0.uuid(0) })
     try db.run("DELETE FROM cards WHERE \(condition)", arguments)
     return referenced

@@ -34,8 +34,8 @@ extension SessionState {
 }
 
 extension CueStore {
-  public func runtimeIsConfirmed(_ session: SessionState, at now: Date = .now) throws -> Bool {
-    try runtimeDeadline(session, presences: runtimePresences(), at: now) != nil
+  public func runtimeIsConfirmed(_ session: SessionState, at now: Date? = nil) throws -> Bool {
+    try runtimeDeadline(session, presences: runtimePresences(), at: now ?? stamp) != nil
   }
 
   private func runtimePresences() throws -> [String: MacPresence] {

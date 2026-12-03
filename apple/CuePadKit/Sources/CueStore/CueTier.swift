@@ -14,7 +14,7 @@ extension CueStore {
   public func setTier(_ tier: CueTier, of sessionID: String) throws {
     try write {
       let latest = try db.first("SELECT MAX(modifiedAt) FROM marks WHERE kind LIKE '\(Mark.tierPrefix)%' AND subject = ?", [sessionID]) { $0.dateOrNil(0) } ?? nil
-      try putMark(.tier(sessionID, tier), at: max(.stamp, (latest ?? .distantPast).addingTimeInterval(0.001)))
+      try putMark(.tier(sessionID, tier), at: max(stamp, (latest ?? .distantPast).addingTimeInterval(0.001)))
     }
   }
 

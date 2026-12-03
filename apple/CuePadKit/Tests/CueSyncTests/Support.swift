@@ -65,8 +65,8 @@ struct Rig {
   let coordinator: SyncCoordinator
   var store: CueStore { fixture.store }
 
-  init() throws {
-    fixture = try Fixture()
+  init(timing: Timing = .system) throws {
+    fixture = try Fixture(timing: timing)
     coordinator = SyncCoordinator(store: fixture.store, zoneID: testZone)
   }
 

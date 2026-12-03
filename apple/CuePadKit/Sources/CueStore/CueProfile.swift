@@ -23,7 +23,7 @@ public struct CueProfile: Equatable, Sendable {
 
   public init(
     name: String = CueProfile.defaultName, hostID: String? = nil, runtime: Open<AgentKind> = .known(.pi), model: String? = nil,
-    effort: Open<ThinkingLevel>? = .known(.low), fast: Bool = false, voice: Open<CueVoice> = .known(.default), enabledAt: Date? = nil, modifiedAt: Date = .now
+    effort: Open<ThinkingLevel>? = .known(.low), fast: Bool = false, voice: Open<CueVoice> = .known(.default), enabledAt: Date? = nil, modifiedAt: Date = .distantPast
   ) {
     self.name = name
     self.hostID = hostID

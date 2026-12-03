@@ -32,7 +32,7 @@ extension CueStore {
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
       try requireSessionAvailable(session)
     }
-    let now = Date.stamp
+    let now = stamp
     var request = DeliveryRequest(
       id: id, content: content, target: target, hostID: host, mode: .known(mode), cardID: card,
       status: .known(.pending), reason: nil, handledBy: nil, createdAt: now, completedAt: nil, modifiedAt: now,

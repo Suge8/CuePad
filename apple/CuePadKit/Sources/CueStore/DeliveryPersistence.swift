@@ -25,7 +25,7 @@ extension CueStore {
           modifiedAt = MAX(modifiedAt + 1, ?) WHERE id = ? AND status IN (\(DeliveryStatus.waitingSQL))
           AND \(DeliveryRequest.dispatchDeadlineSQL("r")) > ?
           AND NOT (\(Self.abandonedDelivery))
-        """, [host, deadline, Date.stamp, id, timing.now()])
+        """, [host, deadline, stamp, id, timing.now()])
       guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id) else { return nil }
       guard try permitsTaskSessionEnd(claimed) else {
         try applyDeliveryOutcome(claimed, .failed(ShownText(CueStoreError.sessionInUse(claimed.target.name))), at: timing.now())
@@ -67,17 +67,16 @@ extension CueStore {
       """
       UPDATE deliveryRequests SET status = ?, failure = ?, completedAt = ?, deadlineAt = ?, modifiedAt = MAX(modifiedAt + 1, ?)
       WHERE id = ? AND status = ? AND status != ?
-      """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, Date.stamp, id, request.status.rawValue, status.rawValue])
+      """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, stamp, id, request.status.rawValue, status.rawValue])
     guard db.changes > 0, status == .succeeded else { return }
     try reconcileDeliveredCards(deliveries: [id])
     guard let request = try find(DeliveryRequest.self, id), !request.isFromCue, let answer = request.answer, let session = request.target.ref
     else { return }
     let seq = try db.first("SELECT MAX(seq) FROM piMessages WHERE sessionID = ?", [session]) { $0.isNull(0) ? 0 : $0.int(0) } ?? 0
-    _ = try insert(
+    _ = try insertMessage(
       ChatMessage(
         sessionID: session, entryID: "answer/\(id.uuidString.lowercased())", seq: seq, role: .answer, text: answer.value.said, at: request.createdAt,
-        deliveryID: id, question: answer.question, shownText: answer.value.shown),
-      ignoringExisting: true)
+        deliveryID: id, question: answer.question, shownText: answer.value.shown))
   }
 
   private static let endedLater = """
@@ -100,7 +99,7 @@ extension CueStore {
       try db.run("""
         UPDATE deliveryRequests AS r SET status = 'not_delivered', failure = ?2, completedAt = ?3,
           modifiedAt = MAX(modifiedAt + 1, ?3) WHERE \(predicate)
-        """, [host, DeliveryPreparation.abandoned.stored, Date.stamp])
+        """, [host, DeliveryPreparation.abandoned.stored, stamp])
     }
   }
 
@@ -117,7 +116,7 @@ extension CueStore {
         """
         UPDATE deliveryRequests AS r SET status = 'preparing', failure = ?, modifiedAt = MAX(modifiedAt + 1, ?)
         WHERE id = ? AND status = ? AND status IN (\(DeliveryStatus.waitingSQL))
-        """, [reason.stored, Date.stamp, request.id, request.status.rawValue])
+        """, [reason.stored, stamp, request.id, request.status.rawValue])
       guard db.changes > 0, let current = try find(DeliveryRequest.self, request.id) else { return nil }
       if let due = current.dispatchDeadline, timing.now() >= due {
         try applyDeliveryOutcome(current, .failed(current.expiry), at: timing.now())
@@ -130,7 +129,7 @@ extension CueStore {
     try write {
       try db.run("""
         UPDATE deliveryRequests SET failure = ?, modifiedAt = MAX(modifiedAt + 1, ?) WHERE id = ? AND status = 'preparing'
-        """, [DeliveryPreparation.ready.stored, Date.stamp, id])
+        """, [DeliveryPreparation.ready.stored, stamp, id])
     }
   }
 

@@ -77,6 +77,6 @@ extension CueStore {
     try db.run("""
       UPDATE deliveryRequests SET cardID = NULL, sessionBindingRevision = NULL, modifiedAt = ?
       WHERE cardID IN (SELECT value FROM json_each(?))
-      """, [Date.stamp, Self.idList(cards)])
+      """, [stamp, Self.idList(cards)])
   }
 }

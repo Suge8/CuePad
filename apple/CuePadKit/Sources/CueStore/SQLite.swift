@@ -21,10 +21,6 @@ extension Int64: SQLBindable { var sqlValue: SQLValue { .int(self) } }
 extension Data: SQLBindable { var sqlValue: SQLValue { .blob(self) } }
 extension Bool: SQLBindable { var sqlValue: SQLValue { .int(self ? 1 : 0) } }
 extension UUID: SQLBindable { var sqlValue: SQLValue { .text(uuidString.lowercased()) } }
-extension Date {
-  static var stamp: Date { Date(timeIntervalSince1970: (Date().timeIntervalSince1970 * 1000).rounded() / 1000) }
-}
-
 extension Date: SQLBindable {
   var sqlValue: SQLValue { .int(stored) }
 

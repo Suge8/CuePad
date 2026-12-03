@@ -13,7 +13,7 @@ extension CueStore {
         if let delivery {
           if let request = try find(DeliveryRequest.self, delivery) { try linkDeliveredCardInTransaction(request, toSession: session) }
         } else {
-          try linkCardInTransaction(card, toSession: session, at: Date.stamp)
+          try linkCardInTransaction(card, toSession: session, at: stamp)
         }
       }
       return record
@@ -24,7 +24,7 @@ extension CueStore {
   func insertSendRecord(
     _ content: String, to target: SendTarget, card: UUID?, delivery: UUID?, origin: Open<DeliveryOrigin>?
   ) throws -> SendRecord {
-    let now = Date.stamp
+    let now = stamp
     let record = SendRecord(
       id: UUID(), content: content, targetKind: target.kind, targetName: target.name,
       targetRef: target.ref, cardID: card, sentAt: now, modifiedAt: now, deliveryID: delivery, origin: origin)
@@ -47,10 +47,10 @@ extension CueStore {
   func linkDeliveredCardInTransaction(_ request: DeliveryRequest, toSession session: String) throws {
     guard let card = request.cardID, try acceptsSessionBinding(request),
       try find(DeliveryRequest.self, request.id)?.cardID == card else { return }
-    try linkExactCardInTransaction(card, toSession: session, at: Date.stamp)
+    try linkExactCardInTransaction(card, toSession: session, at: stamp)
     if var revision = request.sessionBindingRevision, try find(Card.self, card)?.sessionBindingRevision?.fulfilled != true {
       revision.fulfilled = true
-      try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, Date.stamp, card])
+      try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, stamp, card])
     }
   }
 
@@ -66,7 +66,7 @@ extension CueStore {
   }
 
   public func linkCard(_ card: UUID, toSession session: String) throws {
-    try write { try linkCardInTransaction(card, toSession: session, at: Date.stamp) }
+    try write { try linkCardInTransaction(card, toSession: session, at: stamp) }
   }
 
   private func linkCardInTransaction(_ card: UUID, toSession session: String, at now: Date) throws {
@@ -108,7 +108,7 @@ extension CueStore {
       guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
       try requireSessionAvailable(sessionID)
       _ = try reviseSessionBinding(task, explicit: true)
-      try linkCardInTransaction(task, toSession: sessionID, at: Date.stamp)
+      try linkCardInTransaction(task, toSession: sessionID, at: stamp)
     }
   }
 
@@ -117,7 +117,7 @@ extension CueStore {
       let card = try requireLeaf(task)
       guard card.piSessionID != nil || card.sessionBindingRevision?.explicit != true else { return }
       _ = try reviseSessionBinding(task, explicit: true)
-      try db.run("UPDATE cards SET piSessionID = NULL, modifiedAt = ? WHERE id = ?", [Date.stamp, task])
+      try db.run("UPDATE cards SET piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, task])
     }
   }
 

@@ -33,7 +33,7 @@ extension CueStore {
     _ author: CueAuthor, text: String = "", shown: ShownText? = nil, shots: [CueShot] = [],
     urgent: Bool = false, task: UUID? = nil, tools: ChatMessage.Tools? = nil, wake: CueWake? = nil, at time: Date? = nil, answeredRequests: [UUID]? = [], id: UUID = UUID()
   ) throws -> CueMessage {
-    let now = Date.stamp
+    let now = stamp
     var message = CueMessage(
       id: id, author: .known(author), text: shown?.text ?? text, shownText: shown, shots: shots, urgent: urgent, taskID: task,
       deliveredAt: nil, createdAt: time ?? now, modifiedAt: now, tools: tools, answeredRequests: author == .cue ? answeredRequests : nil, wake: wake,
@@ -56,7 +56,7 @@ extension CueStore {
     guard let id else { return try insertCueMessage(author, text: "", tools: tools, wake: wake, at: startedAt).id }
     try db.run(
       "UPDATE cueMessages SET author = ?1, tools = ?2, modifiedAt = ?3 WHERE id = ?4 AND (author IS NOT ?1 OR tools IS NOT ?2)",
-      [author.rawValue, tools?.stored, Date.stamp, id])
+      [author.rawValue, tools?.stored, stamp, id])
     return id
   }
 
@@ -69,7 +69,7 @@ extension CueStore {
       let answer = try reply.flatMap { try putCueReply(startedAt: startedAt, reply: $0, as: author, answersYou: answersYou, answeredRequests: answeredRequests) }
       if answer == nil {
         row = try putCueRound(row, startedAt: startedAt, answersYou: answersYou, tools: tools)
-        try db.run("UPDATE cueMessages SET answeredRequests = ?, modifiedAt = ? WHERE id = ?", [JSONColumn.encode(answeredRequests), Date.stamp, row])
+        try db.run("UPDATE cueMessages SET answeredRequests = ?, modifiedAt = ? WHERE id = ?", [JSONColumn.encode(answeredRequests), stamp, row])
       }
       try putCueState(.settled, detail: nil, step: nil, round: nil, context: context, hostID: hostID, bootID: bootID)
       return row
@@ -93,12 +93,13 @@ extension CueStore {
     try select(CueMessage.self, where: Self.toDeliver, orderBy: "createdAt, rowid")
   }
 
-  public func markCueMessagesDelivered(_ ids: [UUID], at time: Date = .now) throws {
+  public func markCueMessagesDelivered(_ ids: [UUID], at time: Date? = nil) throws {
     guard !ids.isEmpty else { return }
+    let now = stamp
     try write {
       try db.run(
         "UPDATE cueMessages SET deliveredAt = ?1, modifiedAt = ?2 WHERE id IN (SELECT value FROM json_each(?3)) AND \(Self.toDeliver)",
-        [time, Date.stamp, Self.idList(ids)])
+        [time ?? now, now, Self.idList(ids)])
     }
   }
 
@@ -134,7 +135,7 @@ extension CueStore {
     try write {
       try db.run(
         "UPDATE cueMessages SET deliveredAt = NULL, modifiedAt = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND deliveredAt IS NOT NULL",
-        [Date.stamp, Self.idList(ids)])
+        [stamp, Self.idList(ids)])
     }
   }
 

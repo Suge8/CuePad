@@ -107,7 +107,7 @@ extension PreviewItem {
         let name = AttachmentKey.make(hash: parts.hash, name: file.name) == file.key ? file.name : file.name + "." + parts.format
         self.init(
             id: Self.id(of: file.key), sessionID: "", hash: parts.hash, name: file.name.isEmpty ? "image.\(parts.format)" : name,
-            title: file.name.isEmpty ? String(localized: "图片") : file.name, byteCount: 0)
+            title: file.name.isEmpty ? String(localized: "图片") : file.name, byteCount: 0, createdAt: .now)
     }
 
     static func id(of key: String) -> UUID {

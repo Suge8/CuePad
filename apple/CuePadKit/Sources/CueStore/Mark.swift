@@ -61,7 +61,7 @@ extension SessionState {
 
 extension CueStore {
   public func mark(_ mark: Mark, at moment: Date? = nil) throws {
-    try write { try putMark(mark, at: moment ?? .stamp) }
+    try write { try putMark(mark, at: moment ?? stamp) }
   }
 
   func putMark(_ mark: Mark, at moment: Date) throws {
