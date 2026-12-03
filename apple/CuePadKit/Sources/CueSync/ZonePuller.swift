@@ -125,6 +125,22 @@ actor ZonePuller {
     }
   }
 
+  /// 请求在路上时收到了其中几条的上传回复：上传若在取回之后才落到服务器，取回的就比回复里的旧，照它落库会把刚确认的内容退回旧字（卡片闪回），
+  /// 要等下一次拉取才改回，其间在旧字上再改还会把自己刚才那段挤成冲突副本。分不出哪个先落到服务器（版本标签没有先后），这几条按记录名重取当前版本代替；
+  /// 重取时又来了回复就再取。服务器上已没有的不落：删除在取回之后，会在之后的变更里到。
+  private func fresh(_ records: [CKRecord], since: Int) async throws -> [CKRecord] {
+    var fetched = records.map { (record: $0, since: since) }
+    while case let stale = try await coordinator.stale(fetched), !stale.isEmpty {
+      let since = await coordinator.replyCount
+      try await admitted()
+      let current = try await source.records(stale)
+      try live()
+      let byID = Dictionary(current.map { ($0.recordID, $0) }, uniquingKeysWith: { $1 })
+      fetched = fetched.compactMap { stale.contains($0.record.recordID) ? byID[$0.record.recordID].map { ($0, since) } : $0 }
+    }
+    return fetched.map(\.record)
+  }
+
   private func drainPages() async throws -> Bool {
     var token = try await coordinator.token()
     var changed = false
@@ -137,9 +153,11 @@ actor ZonePuller {
     }
     var batch: ZoneChangeBatch
     repeat {
+      let since = await coordinator.beginPullRequest()
       batch = try await changes(since: token, keys: Self.fieldsWithoutFiles)
       if batch.moreComing { await coordinator.setCatchingUp(true) }
       try live()
+      batch.modifications = try await fresh(batch.modifications, since: since)
       try await coordinator.pulled(batch.modifications, batch.deletions)
       changed = changed || !batch.modifications.isEmpty || !batch.deletions.isEmpty
       try live()
@@ -169,8 +187,9 @@ actor ZonePuller {
     var changed = false
     for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
       let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
+      let since = await coordinator.beginPullRequest()
       try await admitted()
-      let records = try await source.records(ids)
+      let records = try await fresh(try await source.records(ids), since: since)
       let found = Set(records.map(\.recordID))
       for id in ids where !found.contains(id) { seen[id] = nil }
       try live()
