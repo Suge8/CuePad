@@ -19,10 +19,14 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var busySince: Date? = nil
     public internal(set) var turnStartedAt: Date? = nil
     public internal(set) var turnOpener: TurnOpener? = nil
-    public internal(set) var name: String? = nil
+    public internal(set) var name: String? = nil { didSet { named = SessionName.display(name: name, firstMessage: firstMessage, folder: cwd.lastPathComponent) } }
     public internal(set) var firstMessage: String? = nil {
-        didSet { if let firstMessage, firstMessage.count > SessionName.firstMessageLimit { self.firstMessage = SessionName.clipped(firstMessage) } }
+        didSet {
+            if let firstMessage, firstMessage.count > SessionName.firstMessageLimit { self.firstMessage = SessionName.clipped(firstMessage) }
+            named = SessionName.display(name: name, firstMessage: firstMessage, folder: cwd.lastPathComponent)
+        }
     }
+    private var named: String?
     public internal(set) var question: Question? = nil
     public internal(set) var launchToken: String? = nil
     public internal(set) var subagents: [SubagentState] = []
@@ -66,9 +70,7 @@ public struct Session: Identifiable, Sendable, Equatable {
         return snapshot
     }
 
-    public var displayName: String {
-        SessionName.display(name: name, firstMessage: firstMessage, folder: cwd.lastPathComponent)
-    }
+    public var displayName: String { named ?? cwd.lastPathComponent }
 }
 
 extension Session {

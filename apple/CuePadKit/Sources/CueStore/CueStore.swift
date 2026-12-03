@@ -32,6 +32,7 @@ public actor CueStore {
     if try Self.userVersion(connection) != Schema.version { try Self.migrate(connection) }
     try connection.exec(Self.guards)
     try connection.exec(Self.taskSessionEvents)
+    try connection.trackChangedColumns()
     let queue = DispatchSerialQueue(label: "CueStore", qos: .userInitiated)
     let names = ChangeNotification.names(forDatabase: url)
     let listener = ChangeListener(names: names)
@@ -127,7 +128,7 @@ public actor CueStore {
     }
     let tables = Set(changes.tables.compactMap(Table.init(rawValue:)))
     if !tables.isEmpty {
-      for subscriber in subscriptions.committed(tables) where touches(tables, changes, reading: subscriber.tables, scopes: subscriber.scopes) {
+      for subscriber in subscriptions.committed(tables) where touches(tables, changes, reading: subscriber.reads, scopes: subscriber.scopes) {
         subscriber.signal.yield()
       }
       for table in tables { ChangeNotification.post(notificationNames[table]!) }

@@ -84,12 +84,23 @@ struct Row {
 }
 
 /// 一个写事务改动的行：每张表插入或更新过的 rowid，以及删过行的表。由 SQLite 的 update hook 记下（含触发器引起的改动）。
+/// `inserted` 是插过行的表，`updated` 是更新里值真变了的列（`trackChangedColumns` 装的触发器记下）。
 struct Changes {
   var rows: [String: Set<Int64>] = [:]
   var deleted: [String: Set<Int64>] = [:]
+  var inserted: Set<String> = []
+  var updated: [String: Set<String>] = [:]
 
   var deletedFrom: Set<String> { Set(deleted.keys) }
   var tables: Set<String> { deletedFrom.union(rows.keys) }
+
+  /// 读了这张表的 `columns` 这几列的读取会不会因这次提交变：增删行一律算；只有更新时，看值真变了的列与读的列有没有交集。
+  func touches(_ table: Table, columns: Set<String>) -> Bool {
+    let name = table.rawValue
+    if deleted[name] != nil || inserted.contains(name) { return true }
+    guard rows[name] != nil else { return false }
+    return updated[name].map { !$0.isDisjoint(with: columns) } ?? true
+  }
 }
 
 final class SQLite {
@@ -99,11 +110,11 @@ final class SQLite {
   private var statements: [String: Compiled] = [:]
   private static let statementLimit = 128
   private static let log = Logger(subsystem: AppIdentity.id, category: "sqlite")
-  private var tracked: Set<Table>?
+  private var tracked: Reads?
 
   private struct Compiled {
     var statement: OpaquePointer
-    var reads: Set<Table>
+    var reads: Reads
   }
 
   init(path: String) throws {
@@ -119,7 +130,7 @@ final class SQLite {
     // 那时忽略就把整条 DROP 跳过了（升级结构时实测），所以同一次编译里先问过 DROP 的不忽略。
     sqlite3_set_authorizer(
       handle,
-      { context, action, table, _, _, _ in
+      { context, action, table, column, _, _ in
         let compiling = Unmanaged<Compiling>.fromOpaque(context!).takeUnretainedValue()
         switch action {
         case SQLITE_DROP_TABLE, SQLITE_DROP_TEMP_TABLE, SQLITE_DROP_TRIGGER, SQLITE_DROP_TEMP_TRIGGER, SQLITE_DROP_INDEX, SQLITE_DROP_TEMP_INDEX,
@@ -127,7 +138,11 @@ final class SQLite {
           compiling.drops = true
         case SQLITE_DELETE, SQLITE_READ:
           guard let table, let known = Table(rawValue: String(cString: table)) else { break }
-          if action == SQLITE_READ { compiling.reads?.insert(known) } else if !compiling.drops { return SQLITE_IGNORE }
+          if action == SQLITE_READ {
+            compiling.reads?[known, default: []].insert(column.map { String(cString: $0) } ?? "")
+          } else if !compiling.drops {
+            return SQLITE_IGNORE
+          }
         default: break
         }
         return SQLITE_OK
@@ -137,6 +152,26 @@ final class SQLite {
       { context, operation, _, table, rowid in
         Unmanaged<ChangeLog>.fromOpaque(context!).takeUnretainedValue().record(operation, String(cString: table!), rowid)
       }, Unmanaged.passUnretained(changeLog).toOpaque())
+    sqlite3_create_function_v2(
+      handle, "changedColumns", 2, SQLITE_UTF8, Unmanaged.passUnretained(changeLog).toOpaque(),
+      { context, _, arguments in
+        let log = Unmanaged<ChangeLog>.fromOpaque(sqlite3_user_data(context)!).takeUnretainedValue()
+        let text = { (index: Int) in String(cString: sqlite3_value_text(arguments![index]!)) }
+        log.changes.updated[text(0), default: []].formUnion(text(1).split(separator: ",").map(String.init))
+        sqlite3_result_null(context)
+      }, nil, nil, nil)
+  }
+
+  /// 每张表装一个临时触发器，更新时把值真变了的列报给 `changedColumns`：整行照写（upsert）而只变了一两列时，没读那几列的订阅不必重读。
+  /// 列从库里现查，所以要在升级完结构之后装：之后再加的列不在触发器里，改了它会被当成没变。
+  func trackChangedColumns() throws {
+    for table in Table.allCases {
+      let columns = try query("SELECT name FROM pragma_table_info(?)", [table.rawValue]) { $0.text(0) }
+      let changed = columns.map { "iif(OLD.\"\($0)\" IS NOT NEW.\"\($0)\", '\($0),', '')" }.joined(separator: " || ")
+      try exec(
+        "CREATE TEMP TRIGGER changedColumns_\(table.rawValue) AFTER UPDATE ON main.\(table.rawValue) BEGIN SELECT changedColumns('\(table.rawValue)', \(changed)); END"
+      )
+    }
   }
 
   deinit {
@@ -156,7 +191,7 @@ final class SQLite {
   func query<T>(_ sql: String, _ arguments: [any SQLBindable] = [], _ map: (Row) throws -> T) throws -> [T] {
     let compiled = try checkOut(sql)
     let statement = compiled.statement
-    tracked?.formUnion(compiled.reads)
+    tracked?.merge(compiled.reads) { $0.union($1) }
     defer { checkIn(compiled, sql) }
     for (index, argument) in arguments.enumerated() {
       let position = Int32(index + 1)
@@ -202,12 +237,12 @@ final class SQLite {
 
   private func checkOut(_ sql: String) throws -> Compiled {
     if let cached = statements.removeValue(forKey: sql) { return cached }
-    compiling.reads = []
+    compiling.reads = [:]
     compiling.drops = false
     defer { compiling.reads = nil }
     var statement: OpaquePointer?
     guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw error(sql) }
-    return Compiled(statement: statement, reads: compiling.reads ?? [])
+    return Compiled(statement: statement, reads: compiling.reads ?? [:])
   }
 
   private func checkIn(_ compiled: Compiled, _ sql: String) {
@@ -219,16 +254,16 @@ final class SQLite {
     if let existing = statements.updateValue(compiled, forKey: sql) { sqlite3_finalize(existing.statement) }
   }
 
-  func tracking<T>(_ body: () throws -> T) rethrows -> (value: T, reads: Set<Table>) {
-    tracked = []
+  func tracking<T>(_ body: () throws -> T) rethrows -> (value: T, reads: Reads) {
+    tracked = [:]
     defer { tracked = nil }
     let value = try body()
-    return (value, tracked ?? [])
+    return (value, tracked ?? [:])
   }
 
   func untracked<T>(_ table: Table, _ body: () throws -> T) rethrows -> T {
-    let had = tracked?.contains(table) ?? true
-    defer { if !had { tracked?.remove(table) } }
+    let had = tracked?[table]
+    defer { tracked?[table] = had }
     return try body()
   }
 
@@ -242,8 +277,11 @@ final class SQLite {
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+/// 一次读取读到的表与列（授权回调报的；只数行、不取值的表，如 `count(*)`，报的列是空串）。
+typealias Reads = [Table: Set<String>]
+
 private final class Compiling: @unchecked Sendable {
-  var reads: Set<Table>?
+  var reads: Reads?
   var drops = false
 }
 
@@ -255,6 +293,7 @@ private final class ChangeLog: @unchecked Sendable {
       changes.deleted[table, default: []].insert(rowid)
     } else {
       changes.rows[table, default: []].insert(rowid)
+      if operation == SQLITE_INSERT { changes.inserted.insert(table) }
     }
   }
 }
