@@ -116,6 +116,6 @@ struct ShownSync: Equatable {
     init(_ services: AppServices) {
         let syncing = services.syncing
         summary = syncing.syncLasting ? .syncing : SyncSummary(syncing.state.status)
-        busy = syncing.isSyncBusy
+        busy = syncing.isSyncingNow || syncing.state.status == .starting || syncing.syncLasting
     }
 }

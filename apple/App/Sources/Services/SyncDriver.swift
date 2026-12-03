@@ -184,10 +184,6 @@ final class SyncDriver {
     }
     #endif
 
-    var isSyncBusy: Bool {
-        isSyncingNow || state.status == .starting || syncLasting
-    }
-
     var canSyncNow: Bool {
         guard engine != nil else { return false }
         switch state.status {
