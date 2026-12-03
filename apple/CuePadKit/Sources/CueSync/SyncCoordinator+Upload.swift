@@ -164,6 +164,9 @@ extension SyncCoordinator {
     for (record, error) in sent.failedSaves {
       let name = record.recordID.recordName
       switch error.code {
+      case .serverRecordChanged where try await pulledSince(record), .unknownItem where try await pulledSince(record):
+        // 回复晚于拉取：发出后已拉到这条的新状态（改了或删了），回复里的服务器版本或"已没有"都过时了，以拉到的为准。
+        outcome.progressed = true
       case .serverRecordChanged:
         if let server = error.serverRecord {
           try await applyFetched([server], [])
@@ -194,6 +197,12 @@ extension SyncCoordinator {
       if status == .quotaExceeded { facts.status = .idle }
     }
     return outcome
+  }
+
+  /// 这条发出后本机又拉到过它（记下的服务器版本换了，或因它被删而没了）。
+  private func pulledSince(_ sent: CKRecord) async throws -> Bool {
+    let stored = try await store.systemFields(of: sent.recordID.recordName).flatMap(RecordMapper.decodeSystemFields)
+    return stored?.recordChangeTag != sent.recordChangeTag
   }
 
   private func refused(_ fault: SyncFault, _ name: String, version: Int64, _ outcome: inout SendOutcome) {
