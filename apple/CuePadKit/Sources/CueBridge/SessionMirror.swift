@@ -38,7 +38,8 @@ public struct SessionMirror {
         guard !session.upgrading else { return }
         let title = session.name != nil || session.firstMessage != nil
             ? session.displayName : try await store.indexedSession(session.sessionID)?.title ?? session.displayName
-        let snapshot = session.snapshot(title: title, projectID: try await store.project(containing: session.cwd)?.id)
+        var snapshot = session.snapshot(title: title, projectID: try await store.project(containing: session.cwd)?.id)
+        snapshot.process = SessionProcess.running(pid: session.pid)
         _ = try await recorder.update(snapshot)
     }
 }
