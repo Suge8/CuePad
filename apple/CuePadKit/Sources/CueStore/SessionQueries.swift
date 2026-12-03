@@ -65,8 +65,9 @@ extension CueStore {
 
   public func sessionItems(sessionIDs: [String]) throws -> [String: SessionListItem] {
     guard !sessionIDs.isEmpty else { return [:] }
-    let ids = String(decoding: try JSONEncoder().encode(sessionIDs), as: UTF8.self)
-    let states = try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [ids])
+    let states = try narrow(
+      .piSessionStates, column: "sessionID", candidates: "sessionID IN (SELECT value FROM json_each(?))", arguments: [JSONColumn.encode(sessionIDs)],
+      to: { _ in true }, sessions)
     return Dictionary(try listItems(states).map { ($0.state.sessionID, $0) }, uniquingKeysWith: { first, _ in first })
   }
 
