@@ -3,6 +3,7 @@ import CueStore
 import Foundation
 import os
 
+#if DEBUG
 actor SimulatedCloud: SyncCloud {
   private var zone: [CKRecord.ID: (seq: Int, record: CKRecord)] = [:]
   private var tombstones: [CKRecord.ID: (seq: Int, recordType: String)] = [:]
@@ -214,3 +215,4 @@ private final class CreationStamp: NSKeyedUnarchiver {
     key == "RecordCtime" ? date : super.decodeObject(forKey: key)
   }
 }
+#endif

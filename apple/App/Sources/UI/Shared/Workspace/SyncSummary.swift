@@ -15,7 +15,6 @@ nonisolated struct SyncSummary: Equatable {
         case .starting: (title, detail, icon, tone) = (String(localized: "正在连接 iCloud…"), nil, .syncStarting, .calm)
         case .unavailable(let reason): (title, detail, icon, tone) = (String(localized: "没有在同步"), reason, .syncOff, .notice)
         case .idle: (title, detail, icon, tone) = (String(localized: "已同步"), nil, .synced, .calm)
-        case .syncing: (title, detail, icon, tone) = (String(localized: "正在同步…"), nil, .syncing, .calm)
         case .offline: (title, detail, icon, tone) = (String(localized: "连不上 iCloud"), String(localized: "没有网络或 iCloud 暂时不通；本机改动都在，连上后自动上传"), .syncOff, .notice)
         case .noAccount:
             (title, detail, icon, tone) = (String(localized: "iCloud 没有开启"), Self.turnOnICloud, .syncOff, .notice)
@@ -31,6 +30,12 @@ nonisolated struct SyncSummary: Equatable {
         case .failed: (title, detail, icon, tone) = (String(localized: "同步出错"), Self.failedDetail, .failure, .failure)
         }
     }
+
+    private init(title: String, detail: String?, icon: Icon, tone: StatusTone) {
+        (self.title, self.detail, self.icon, self.tone) = (title, detail, icon, tone)
+    }
+
+    static let syncing = SyncSummary(title: String(localized: "正在同步…"), detail: nil, icon: .syncing, tone: .calm)
 
     static let failedDetail = String(localized: "有改动没能同步，本机的内容都在；每一条为什么、会不会自动重试，点「查看」")
 
@@ -103,13 +108,14 @@ extension SyncIssue {
     }
 }
 
+/// 设置里那一行：发与收持续了一会儿（`syncLasting`）才写「正在同步…」，一闪而过的不写。
 struct ShownSync: Equatable {
-    let status: SyncStatus
+    let summary: SyncSummary
     let busy: Bool
-    var summary: SyncSummary { SyncSummary(status) }
 
     init(_ services: AppServices) {
-        let status = services.syncing.state.status
-        (self.status, busy) = status == .syncing && !services.syncing.syncLasting ? (.idle, services.syncing.isSyncingNow) : (status, services.syncing.isSyncBusy)
+        let syncing = services.syncing
+        summary = syncing.syncLasting ? .syncing : SyncSummary(syncing.state.status)
+        busy = syncing.isSyncBusy
     }
 }

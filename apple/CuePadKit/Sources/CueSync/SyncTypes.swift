@@ -10,7 +10,6 @@ public enum SyncPullResult: Equatable, Sendable {
 public enum SyncStatus: Equatable, Sendable {
   case starting
   case idle
-  case syncing
   case offline
   case noAccount
   case accountRestricted
@@ -102,6 +101,8 @@ public enum AlertSubscriptionStatus: Equatable, Sendable {
 
 public struct SyncState: Equatable, Sendable {
   public var status: SyncStatus
+  /// 连着、没事要说（`status == .idle`）而这一刻有东西在发或在收。
+  public var busy: Bool
   public var issues: [SyncIssue]
   public var alerts: AlertSubscriptionStatus
   public var catchingUp: Bool
@@ -109,10 +110,11 @@ public struct SyncState: Equatable, Sendable {
   public var filesOverQuota: Bool
 
   public init(
-    status: SyncStatus, issues: [SyncIssue], alerts: AlertSubscriptionStatus = .off, catchingUp: Bool = false, reconciled: Bool = false,
+    status: SyncStatus, busy: Bool = false, issues: [SyncIssue], alerts: AlertSubscriptionStatus = .off, catchingUp: Bool = false, reconciled: Bool = false,
     filesOverQuota: Bool = false
   ) {
     self.status = status
+    self.busy = busy
     self.issues = issues
     self.alerts = alerts
     self.catchingUp = catchingUp

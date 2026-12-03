@@ -89,10 +89,7 @@ extension SyncCoordinator {
     let pending = try await store.pendingSync(among: names)
     let settled = names.subtracting(pending.saves.map(\.id) + pending.deletes)
     guard !settled.isEmpty else { return }
-    var next = facts
-    next.issues.removeAll { $0.kind == .upload && $0.recordName.map(settled.contains) == true }
-    if next.status == .failed, !next.issues.contains(where: \.isFailure) { next.status = .idle }
-    facts = next
+    facts.issues.removeAll { $0.kind == .upload && $0.recordName.map(settled.contains) == true }
   }
 
   func reserveForUpload(_ prepared: OutgoingBatch) async throws -> (batch: OutgoingBatch, obsolete: Set<String>) {
@@ -194,7 +191,7 @@ extension SyncCoordinator {
       }
     }
     if !received.isEmpty, sent.failedSaves.isEmpty, sent.failedDeletes.isEmpty {
-      if status == .quotaExceeded || (status == .failed && !facts.issues.contains(where: \.isFailure)) { facts.status = .idle }
+      if status == .quotaExceeded { facts.status = .idle }
     }
     return outcome
   }

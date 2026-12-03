@@ -151,7 +151,7 @@ final class SyncDriver {
 
     private func followLasting() {
         catchUp.follow(isCatchingUp)
-        round.follow(state.status == .syncing)
+        round.follow(state.busy)
     }
 
     var isCatchingUp: Bool { isSyncingNow || state.catchingUp }
@@ -185,11 +185,7 @@ final class SyncDriver {
     #endif
 
     var isSyncBusy: Bool {
-        if isSyncingNow { return true }
-        switch state.status {
-        case .starting, .syncing: return true
-        default: return false
-        }
+        isSyncingNow || state.status == .starting || syncLasting
     }
 
     var canSyncNow: Bool {
@@ -206,7 +202,7 @@ final class SyncDriver {
 nonisolated extension SyncStatus {
     var reachesMac: Bool {
         switch self {
-        case .starting, .idle, .syncing: true
+        case .starting, .idle: true
         default: false
         }
     }

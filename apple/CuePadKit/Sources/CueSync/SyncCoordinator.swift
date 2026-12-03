@@ -35,18 +35,20 @@ actor SyncCoordinator {
     var alerts = AlertSubscriptionStatus.off
     var filesHeldUntil: ContinuousClock.Instant?
 
+    /// 「同步出错」不存：连得上、没有更具体的状态要说时，问题清单里有没发出去的就是它。
     func shown(accountUnconfirmed: Bool) -> SyncStatus {
-      guard accountUnconfirmed else { return status }
-      return switch status {
+      switch status {
       case .needsDecision, .outdated, .noAccount, .accountRestricted: status
-      default: .accountUnavailable
+      case _ where accountUnconfirmed: .accountUnavailable
+      case .starting, .idle: issues.contains(where: \.isFailure) ? .failed : status
+      default: status
       }
     }
 
     func state(accountUnconfirmed: Bool) -> SyncState {
       let shown = shown(accountUnconfirmed: accountUnconfirmed)
       return SyncState(
-        status: shown == .idle && (sending || catchingUp || holding?.server == true) ? .syncing : shown, issues: issues, alerts: alerts, catchingUp: catchingUp,
+        status: shown, busy: shown == .idle && (sending || catchingUp || holding?.server == true), issues: issues, alerts: alerts, catchingUp: catchingUp,
         reconciled: reconciled, filesOverQuota: filesHeldUntil != nil)
     }
   }
@@ -192,11 +194,7 @@ actor SyncCoordinator {
     guard !stopped else { return }
     var next = facts
     next.issues.removeAll { $0.kind == .request }
-    switch next.status {
-    case .starting, .offline, .accountUnavailable: next.status = .idle
-    case .failed where !next.issues.contains(where: \.isFailure): next.status = .idle
-    default: break
-    }
+    if [.starting, .offline, .accountUnavailable].contains(next.status) { next.status = .idle }
     facts = next
   }
 
@@ -227,7 +225,6 @@ actor SyncCoordinator {
     next.issues.removeAll { $0.sameAs(issue) }
     next.issues.append(issue)
     if next.issues.count > Self.issueLimit { next.issues.removeFirst(next.issues.count - Self.issueLimit) }
-    if issue.isFailure, !stopped { next.status = .failed }
     facts = next
   }
 

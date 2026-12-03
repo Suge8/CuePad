@@ -193,10 +193,7 @@ import Testing
     _ = await rig.coordinator.sent(SentRecords(saved: [], failedSaves: [(client, CKError(.permissionFailure))], deleted: [], failedDeletes: []))
     _ = await rig.coordinator.sent(SentRecords(saved: [], failedSaves: [(client, CKError(.permissionFailure))], deleted: [], failedDeletes: []))
 
-    guard case .failed = await rig.coordinator.status else {
-      Issue.record("status should be .failed, got \(await rig.coordinator.status)")
-      return
-    }
+    #expect(await rig.coordinator.state.status == .failed)
     #expect(await rig.coordinator.issues.count == 1)
   }
 }
