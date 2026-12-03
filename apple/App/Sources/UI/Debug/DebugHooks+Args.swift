@@ -52,7 +52,7 @@ nonisolated struct DebugArgs: Decodable {
     let fileArrives: Double
     /// `-CuePadFiles YES`：默认项目里写一条带附件的灵感「交接材料」，`-CuePadFileArrives <秒>` 演示那份还在 iCloud 的文件下载、落地
     let files: Bool
-    /// `-CuePadFolder <路径>`：建一个以文件夹命名、绑着它的项目（已有同名的不再建）
+    /// `-CuePadFolder <路径>`：建一个以文件夹命名、绑着它的项目（已有同名的改绑到它）
     let folder: String?
     /// `-CuePadHost <名>`：同一台机器上开两个隔离实例当两台 Mac（同步测量）
     let host: String?

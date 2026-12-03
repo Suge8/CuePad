@@ -62,9 +62,9 @@ extension DebugScene {
         guard let path = args.folder else { return }
         let name = URL(filePath: path).lastPathComponent
         await running("绑文件夹的项目") {
-            guard try await !store.projects().contains(where: { $0.name == name }) else { return }
-            let project = try await store.createProject(name: name, color: "#2F4A9E", icon: ProjectIcon.globe.rawValue)
-            try await store.setDirectory(path, for: project.id)
+            let existing = try await store.projects().first { $0.name == name }?.id
+            let project = if let existing { existing } else { try await store.createProject(name: name, color: "#2F4A9E", icon: ProjectIcon.globe.rawValue).id }
+            try await store.setDirectory(path, for: project)
         }
     }
 

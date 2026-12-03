@@ -38,7 +38,7 @@ extension CueStore {
     let proofs = candidates.compactMap(\.proof)
     guard !proofs.isEmpty else { return }
     try write {
-      let quotas = try select(AccountQuota.self, where: "hostID = ?", [host])
+      let quotas = try select(AccountQuota.self, where: "hostID = ?", [host]).filter { AgentKind.reportingQuota($0.provider) == nil }
       var owners: [String: Set<String>] = [:]
       let recorded = try sourceOwners(on: host)
       for quota in quotas where quota.account?.route == nil {
@@ -184,6 +184,12 @@ extension CueStore {
       old.id != new.id || percent(old) != percent(new) || old.isBinding != new.isBinding
         || abs(old.resetsAt.timeIntervalSince(new.resetsAt)) > AccountQuota.resetTolerance
     }
+  }
+
+  /// 自己查额度的家里没接入的，删掉这台 Mac 上它的额度
+  public func forgetQuotas(exceptConnected connected: Set<AgentKind>, on host: String) throws {
+    let providers = AgentKind.allCases.filter { $0.reportsQuota && !connected.contains($0) }.compactMap(\.modelProvider)
+    try write { for provider in providers { try db.run("DELETE FROM accountQuotas WHERE hostID = ? AND provider = ?", [host, provider]) } }
   }
 
   public func requestQuotaRefresh(on host: String) throws -> DeliveryRequest {

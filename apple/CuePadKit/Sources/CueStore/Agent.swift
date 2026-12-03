@@ -56,6 +56,12 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
   /// （那样每轮额度用得快几倍，也越过它的条款不改身份提示词的线），它的工具权限大脑又一律放行，所以不当。
   public var canBeCue: Bool { self != .agy }
 
+  /// 自己查得到账号额度的家：Mac 上它的运行时去问（`AgentRuntime.refreshQuota()`），额度记在它的 `modelProvider` 下。
+  /// 这类额度归这一家自己管，去留跟接入走（断开时删），不由 Pi 会话的授权证明裁决（`CueStore.retainQuotaSources`）
+  public var reportsQuota: Bool { self == .agy }
+
+  static func reportingQuota(_ provider: String) -> AgentKind? { allCases.first { $0.reportsQuota && $0.modelProvider == provider } }
+
   public func modelRef(_ key: ModelKey) -> String { modelProvider != nil ? key.id : "\(key.provider)/\(key.id)" }
 
   public func modelKey(_ ref: String) -> ModelKey? {
