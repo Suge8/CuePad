@@ -94,7 +94,7 @@ extension DebugScene {
             }
             busy = kind == .offline
                 ? SyncState(status: .offline, issues: [], reconciled: true)
-                : SyncState(status: .syncing, issues: [], catchingUp: kind == .catchup, reconciled: true)
+                : SyncState(status: .idle, busy: true, issues: [], catchingUp: kind == .catchup, reconciled: true)
         }
 
         var stateUpdates: AsyncStream<SyncState> {
@@ -168,7 +168,7 @@ extension DebugScene {
         init(seconds: Double) { self.seconds = seconds }
         var stateUpdates: AsyncStream<SyncState> {
             AsyncStream { [seconds] continuation in
-                continuation.yield(SyncState(status: .syncing, issues: [], reconciled: false))
+                continuation.yield(SyncState(status: .idle, busy: true, issues: [], reconciled: false))
                 let task = Task {
                     guard let store = await standInLibrary(), await Task.wait(for: .seconds(seconds)) else { return }
                     await running("换新 Mac 的第一遍拉取") {
