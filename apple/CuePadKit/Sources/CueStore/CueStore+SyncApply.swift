@@ -83,7 +83,7 @@ extension CueStore {
   }
 
   func applyVersion(_ remote: SyncRow, _ systemFields: Data) throws {
-    let digest = remote.digest
+    let digest = try remote.digest()
     var remote = remote
     if Table.notifyFlagged.contains(remote.table) { remote.fields["notify"] = .null }
     if remote.table == .piSessionStates, (remote.fields["agent"] ?? .null) == .null { remote.fields["agent"] = .text(AgentKind.pi.rawValue) }

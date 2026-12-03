@@ -33,10 +33,10 @@ package struct SyncRow: Codable, Equatable, Sendable {
 
   /// 这一版内容的指纹，认"拉到的是不是本机发出的那一版"：时间戳会撞，两台从同一版各改一次、钟都比那一版的作者慢时，都记成那一版 + 1。
   /// 发出时与拉到时都取自同一种记录映射（`RecordMapper.row`），字段一样指纹就一样。
-  var digest: Int64 {
+  func digest() throws -> Int64 {
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
-    let hash = SHA256.hash(data: (try? encoder.encode(fields)) ?? Data())
+    let hash = SHA256.hash(data: try encoder.encode(fields))
     return hash.withUnsafeBytes { $0.loadUnaligned(as: Int64.self) }
   }
 }
@@ -260,7 +260,7 @@ extension CueStore {
         INSERT INTO syncRecords (recordName, recordType, sentModifiedAt, sentDigest) VALUES (?, ?, ?, ?)
         ON CONFLICT(recordName) DO UPDATE SET sentModifiedAt = excluded.sentModifiedAt, sentDigest = excluded.sentDigest
         WHERE syncRecords.sentModifiedAt IS NULL OR syncRecords.sentModifiedAt <= COALESCE(syncRecords.pushedModifiedAt, -1)
-        """, [version.id, version.table.rawValue, version.modifiedAt, version.digest])
+        """, [version.id, version.table.rawValue, version.modifiedAt, try version.digest()])
     }
   }
 
