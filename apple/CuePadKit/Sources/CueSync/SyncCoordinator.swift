@@ -114,6 +114,7 @@ actor SyncCoordinator {
   func setSending(_ busy: Bool) { facts.sending = busy }
 
   /// 拉取要发一个请求：之前的回复都早于它取回的，不用再记。交回此刻的回复数，取回后拿它认哪些回复晚于请求（`stale`）。
+  /// 靠同一时刻只有一路拉取（`ZonePuller` 一次只跑一遍）：并发的两路会互相清掉对方还要认的回复。
   func beginPullRequest() -> Int {
     replies.at = [:]
     return replies.count
