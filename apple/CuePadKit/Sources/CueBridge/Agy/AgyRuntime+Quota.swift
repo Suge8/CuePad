@@ -14,15 +14,17 @@ extension AgyRuntime {
 
     public func refreshQuota() async throws {
         let requestedAt = Date.now
+        var errors = ""
         do {
             let (executable, environment) = try await launchable()
-            guard let (status, output) = await ChildProcess.run(executable, ["usage", "--json"], environment: environment, timeout: AgentTimeouts.probe)
-            else { throw AgyQuotaError.unreadable(String(localized: "agy usage 没有回应")) }
+            let ran = await ChildProcess.attemptKeepingErrors(executable, ["usage", "--json"], environment: environment, timeout: AgentTimeouts.probe)
+            errors = ran.errors
+            guard case .finished(let status, let output) = ran.attempt else { throw AgyQuotaError.unreadable(String(localized: "agy usage 没有回应")) }
             let windows = try Self.windows(output, status: status)
             try await store.recordQuota(
                 QuotaReport(provider: Self.quotaProvider, windows: windows, complete: true, account: Self.account, requestedAt: requestedAt), host: hostID)
         } catch {
-            Self.log.error("Antigravity 的额度没读出来：\(String(describing: error), privacy: .public)")
+            Self.log.error("Antigravity 的额度没读出来：\(String(describing: error), privacy: .public)；错误输出：\(errors, privacy: .public)")
             try await store.recordQuota(
                 QuotaReport(provider: Self.quotaProvider, windows: [], complete: true, account: Self.account, status: .failed, requestedAt: requestedAt), host: hostID)
             throw error
@@ -42,9 +44,14 @@ extension AgyRuntime {
 
     nonisolated private static func weekly(_ bucket: JSONValue) -> QuotaWindow? {
         guard bucket["window"]?.string == "weekly", let remaining = bucket["remaining_fraction"]?.number,
-              let reset = bucket["reset_time"]?.string.flatMap({ try? Date.ISO8601FormatStyle().parse($0) })
+              let reset = bucket["reset_time"]?.string.flatMap(Self.date)
         else { return nil }
         return QuotaWindow(seconds: QuotaWindow.week, used: 1 - remaining, resetsAt: reset)
+    }
+
+    /// 带不带毫秒都认：`ISO8601FormatStyle` 一种样式只认其中一种
+    nonisolated static func date(_ text: String) -> Date? {
+        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)) ?? (try? Date.ISO8601FormatStyle().parse(text))
     }
 }
 

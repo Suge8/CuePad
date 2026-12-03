@@ -191,7 +191,7 @@ public final class AgyRuntime: AgentRuntime {
             let page = try await connection.call("session/list", cursor.map { ["cursor": .string($0)] } ?? [:])
             sessions += (page["sessions"]?.array ?? []).compactMap { info in
                 guard let id = info["sessionId"]?.string, let cwd = info["cwd"]?.string,
-                      let updated = info["updatedAt"]?.string.flatMap({ try? Date.ISO8601FormatStyle().parse($0) }) else { return nil }
+                      let updated = info["updatedAt"]?.string.flatMap(Self.date) else { return nil }
                 let title = info["title"]?.string
                 let shown = SessionName.display(name: title, firstMessage: nil, folder: URL(filePath: cwd).lastPathComponent)
                 return (IndexedSession(id: id, path: Self.path(id), cwd: cwd, title: shown, lastActivityAt: updated, agent: .agy), title)
