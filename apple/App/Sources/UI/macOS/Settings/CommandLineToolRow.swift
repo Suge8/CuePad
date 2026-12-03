@@ -29,7 +29,7 @@ struct CommandLineToolRow: View {
                 .disabled(!canToggle)
         } help: {
             SettingBubble(title: "cuepad 命令") {
-                Text("在 \(tool.linkDirectoryDisplay) 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限")
+                Text(verbatim: String(localized: "在 \(tool.linkDirectoryDisplay) 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限"))
             }
         }
         .task { await tool.refresh() }

@@ -99,7 +99,7 @@ struct LaunchStatusLine: View {
         Group {
             switch status {
             case .noMac: MacInputNotice(noMac: true)
-            case .noAgents(let agents): Text("\(agents.shownName)：\(agents.whyNone)").foregroundStyle(palette.ink3)
+            case .noAgents(let agents): Text(verbatim: String(localized: "\(agents.shownName)：\(agents.whyNone)")).foregroundStyle(palette.ink3)
             case .phase(.failed(let failure)): Text(failure.text).foregroundStyle(palette.failure)
             case .phase(.unconfirmed(let reason)): Text(verbatim: reason).foregroundStyle(palette.ink3)
             case .phase(.missing): Text("上一次开会话的结果已经查不到了").foregroundStyle(palette.ink3)

@@ -24,7 +24,7 @@ struct SessionDock: View {
                 Callout(.failed(.other), text: String(localized: "没能休眠：\(failure)"), docked: true) { recoverEnd }
             }
             if let digest, digest.session == nil {
-                Text("这个会话已经不在了，发不到它").font(Typography.meta).foregroundStyle(palette.ink3)
+                Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
             } else {
                 ReplyBar(
                     session: session, config: config, catalog: digest?.catalog,

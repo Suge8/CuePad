@@ -8,9 +8,7 @@ import Foundation
 /// 组名对不上模型，每组只取周桶、不分模型（一组以上时按已用多到少排，记进库时同一窗口只留第一个，即最紧的那组）。
 extension AgyRuntime {
     nonisolated static let account = PiAccount(kind: .oauth, scope: AgentKind.agy.rawValue)
-    nonisolated static let quotaProvider = AgentKind.agy.rawValue
-
-    public var reportsQuota: Bool { true }
+    nonisolated static let quotaProvider = AgentKind.agy.modelProvider!
 
     public func refreshQuota() async throws {
         let requestedAt = Date.now

@@ -254,7 +254,7 @@ struct SessionSubtitle: View {
                 if index > 0 { Dot().foregroundStyle(palette.ink3) }
                 switch fact {
                 case .agent: AgentMark(session: session, font: Self.font)
-                case .handed(let tier): Text("\(Image(Icon.cue)) \(Text(tier.title(workspace.cue.name)))").foregroundStyle(palette.signature)
+                case .handed(let tier): Text("\(Image(Icon.cue)) \(Text(verbatim: String(localized: tier.title(workspace.cue.name))))").foregroundStyle(palette.signature)
                 case .ending: Text("正在休眠…").foregroundStyle(palette.ink3)
                 case .ended: Text("\(Image(.ended)) \(SessionShown(status: .ended).label)").foregroundStyle(palette.ink3)
                 case .syncing: SyncingLabel()

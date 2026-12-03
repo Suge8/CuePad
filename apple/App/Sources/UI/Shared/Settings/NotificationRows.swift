@@ -48,7 +48,7 @@ struct NotificationRows: View {
         return SettingRow(title: title) {
             Toggle(String(localized: title), isOn: $settings.alerts[kind]).labelsHidden().toggleStyle(.switch)
         } help: {
-            SettingBubble(title: title) { Text(note) }
+            SettingBubble(title: title) { Text(verbatim: String(localized: note)) }
         }
     }
 

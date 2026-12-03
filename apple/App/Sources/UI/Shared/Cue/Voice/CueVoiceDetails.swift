@@ -21,16 +21,16 @@ struct CueVoiceDetails: View {
                     .readerHidden(!presentation.active)
             }
             if presentation.active {
-                Text(presentation.title).font(Typography.body).foregroundStyle(palette.ink2)
+                Text(verbatim: String(localized: presentation.title)).font(Typography.body).foregroundStyle(palette.ink2)
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Spacing.block) {
                     ForEach(presentation.issues) { issue in
                         VStack(alignment: .leading, spacing: Spacing.tight) {
-                            Text(issue.summary).font(Typography.bodyStrong)
-                            Text(issue.message).font(Typography.body)
+                            Text(verbatim: String(localized: issue.summary)).font(Typography.bodyStrong)
+                            Text(verbatim: String(localized: issue.message)).font(Typography.body)
                             if let recovery = issue.recovery {
-                                Button { action(recovery) } label: { Text(recovery.title) }
+                                Button { action(recovery) } label: { Text(verbatim: String(localized: recovery.title)) }
                                     .buttonStyle(ControlButtonStyle(size: .compact))
                             }
                         }
@@ -43,14 +43,14 @@ struct CueVoiceDetails: View {
                                 Text(verbatim: reading.excerpt).font(Typography.body).lineLimit(1)
                                 Text(verbatim: reading.status).font(Typography.meta).foregroundStyle(palette.ink2)
                                 if let recovery = reading.recovery {
-                                    Button { action(recovery) } label: { Text(recovery.title) }
+                                    Button { action(recovery) } label: { Text(verbatim: String(localized: recovery.title)) }
                                         .buttonStyle(ControlButtonStyle(size: .compact))
                                 }
                             }
                         }
                     }
                     if let earlier = presentation.earlier {
-                        Text(earlier).font(Typography.meta).foregroundStyle(palette.ink2)
+                        Text(verbatim: String(localized: earlier)).font(Typography.meta).foregroundStyle(palette.ink2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

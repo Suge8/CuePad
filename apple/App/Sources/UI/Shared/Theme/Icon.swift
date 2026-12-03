@@ -266,7 +266,7 @@ extension View {
         accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage)
     }
 
-    func iconLabel(_ label: LocalizedStringResource) -> some View { iconLabel(Text(label)) }
+    func iconLabel(_ label: LocalizedStringResource) -> some View { iconLabel(Text(verbatim: String(localized: label))) }
 
     @_disfavoredOverload
     func iconLabel(_ label: some StringProtocol) -> some View { iconLabel(Text(label)) }
@@ -274,7 +274,7 @@ extension View {
 
 extension Label where Title == Text, Icon == Image {
     init(_ title: LocalizedStringResource, icon: AppIcon) {
-        self.init { Text(title) } icon: { icon.labelImage }
+        self.init { Text(verbatim: String(localized: title)) } icon: { icon.labelImage }
     }
 
     @_disfavoredOverload

@@ -91,8 +91,8 @@ extension AppServices {
     #if os(macOS)
     private var quotaSessions: [Bridge.Slot] { bridge.slots.filter { $0.session.capabilities.contains(.quota) && !$0.session.upgrading } }
 
-    /// 已接入、自己查得到额度的家（`AgentRuntime.reportsQuota`）
-    private var quotaAgents: [AgentKind] { runtimes.filter { isConnected($0.key) && $0.value.reportsQuota }.map(\.key).sorted { $0.rawValue < $1.rawValue } }
+    /// 已接入、自己查得到额度的家（`AgentKind.reportsQuota`）
+    private var quotaAgents: [AgentKind] { runtimes.keys.filter { $0.reportsQuota && isConnected($0) }.sorted { $0.rawValue < $1.rawValue } }
 
     private var quotaBatch: AccountQuotas.Batch {
         let sessions = quotaSessions, agents = quotaAgents

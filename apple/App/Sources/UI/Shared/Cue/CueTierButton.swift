@@ -20,7 +20,7 @@ struct CueTierButton: View {
         HStack(spacing: Spacing.tight) {
             CueAvatar(.resting, size: .inline, plate: false).saturation(tier == .yours ? 0 : 1)
             if tier != .yours {
-                Text(tier.title(name)).font(Typography.captionBold).lineLimit(1).fixedSize()
+                Text(verbatim: String(localized: tier.title(name))).font(Typography.captionBold).lineLimit(1).fixedSize()
                     .transition(.opacity)
             }
         }
@@ -52,7 +52,7 @@ struct CueTierMenu: View {
             ChoiceMenuItems(sections: tier.choices(of: sessionID, in: workspace))
         } label: {
             Label("交给 \(name)", icon: .cue)
-            Text(tier.title(name))
+            Text(verbatim: String(localized: tier.title(name)))
         }
     }
 }

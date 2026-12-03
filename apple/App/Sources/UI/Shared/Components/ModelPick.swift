@@ -29,7 +29,7 @@ struct ModelPick: View {
 
     private func label(at now: Date) -> some View {
         let mark = current.flatMap(BrandMark.model), binding = binding(at: now)
-        let name = (current.map { Text(Dotted(ModelName.short($0), $0.account?.label(provider: $0.key.provider)).visible) } ?? Text(unnamed))
+        let name = (current.map { Text(Dotted(ModelName.short($0), $0.account?.label(provider: $0.key.provider)).visible) } ?? Text(verbatim: String(localized: unnamed)))
             .contentTransition(.opacity)
         let badge = ModelBadge(mark: mark, binding: binding).modifier(Breathing(active: pending)).readerHidden(true)
         return ViewThatFits(in: .horizontal) {
@@ -93,7 +93,7 @@ private struct ModelPickBubble: View {
 
     private func caption(_ title: LocalizedStringResource, @ViewBuilder trailing: () -> some View) -> some View {
         HStack(spacing: Spacing.tight) {
-            Text(title)
+            Text(verbatim: String(localized: title))
             Spacer(minLength: Spacing.item)
             trailing()
         }

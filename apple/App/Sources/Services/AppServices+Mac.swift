@@ -57,6 +57,7 @@ extension AppServices {
             reportIssue(.bridgeUnavailable("\(error)"))
         }
         follow { await self.indexAgents() }
+        follow { await self.forgetDisconnectedQuotas() }
     }
 
     func startWakeSync() {

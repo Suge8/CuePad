@@ -52,7 +52,7 @@ struct CueMemoryPage: View {
             }
             .frame(minHeight: CueListMetrics.field)
             if tooLong {
-                Text("一条最多 \(CueMemoryLine.maxBytes) 字节，拆成几条记").font(Typography.meta).foregroundStyle(palette.failure)
+                Text(verbatim: String(localized: "一条最多 \(CueMemoryLine.maxBytes) 字节，拆成几条记")).font(Typography.meta).foregroundStyle(palette.failure)
                     .padding(.bottom, Spacing.group)
             }
         }

@@ -52,7 +52,7 @@ struct WaitAnswer: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .disabled(answering)
-            if other { Text("都不是？在下面的回复框里写你的回答").font(Typography.meta).foregroundStyle(palette.ink3) }
+            if other { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
             Text(note?.text ?? " ").font(Typography.meta).foregroundStyle(note?.failed == true ? palette.failure : palette.ink3).lineLimit(1)
                 .opacity(note == nil ? 0 : 1).readerHidden(note == nil)
         }

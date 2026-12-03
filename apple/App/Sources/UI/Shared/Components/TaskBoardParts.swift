@@ -223,7 +223,7 @@ struct BoardColumn: View {
     private func vacancy(_ text: LocalizedStringResource, @ViewBuilder lead: () -> some View) -> some View {
         VStack(spacing: Spacing.tight) {
             lead()
-            Text(text).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
+            Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
         }
             .padding(.horizontal, BoardCardMetrics.inset)
             .frame(maxWidth: .infinity, minHeight: isRow ? nil : 64, maxHeight: isRow ? .infinity : nil)

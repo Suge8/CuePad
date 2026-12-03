@@ -23,8 +23,8 @@ struct TextSheet<Content: View>: View {
         NavigationStack {
             content
                 .background(palette.paper)
-                .navigationTitle(Text(title))
-                .navigationSubtitle(hint.map { Text($0) } ?? Text(verbatim: ""))
+                .navigationTitle(Text(verbatim: String(localized: title)))
+                .navigationSubtitle(hint.map { Text(verbatim: String(localized: $0)) } ?? Text(verbatim: ""))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("完成", role: .close) { dismiss() } }

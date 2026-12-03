@@ -151,7 +151,7 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
                     .overlay(alignment: .top) { revealer(.rect).frame(height: 0).ignoresSafeArea(edges: .top) }
             }
         }
-        .navigationTitle(Text(title))
+        .navigationTitle(Text(verbatim: String(localized: title)))
         .environment(\.headerClearance, host == .navigationBar ? 0 : clearance)
         .environment(\.headerGivesWay, host != .panel && host != .column && workspace.noticeOnHead)
         .animation(NoticeBanner.giveWay(workspace.noticeOnHead), value: workspace.noticeOnHead)
@@ -291,7 +291,7 @@ private struct TitleStack<Detail: View>: View {
         Widening(widest: widest, limit: limit ?? .infinity) {
             VStack(spacing: Spacing.hair) {
                 HStack(spacing: Spacing.tight) {
-                    Text(title).font(Typography.toolbarTitlePaired).foregroundStyle(palette.ink).lineLimit(1)
+                    Text(verbatim: String(localized: title)).font(Typography.toolbarTitlePaired).foregroundStyle(palette.ink).lineLimit(1)
                     if opens { Chevron(.expand).foregroundStyle(palette.ink3) }
                 }
                 detail

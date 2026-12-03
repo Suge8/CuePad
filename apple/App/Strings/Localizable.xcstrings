@@ -18220,18 +18220,18 @@
         }
       }
     },
-    "没能查到最新额度" : {
+    "没能查到最新额度：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t get the latest usage"
+            "value" : "Couldn’t get the latest usage: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没能查到最新额度"
+            "value" : "没能查到最新额度：%@"
           }
         }
       }

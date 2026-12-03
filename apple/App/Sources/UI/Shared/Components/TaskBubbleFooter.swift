@@ -212,7 +212,7 @@ private struct HandOffChoice: View {
                     ChoiceMenu.Choice(title: .verbatim(item.state.title), checked: item.state.sessionID == leaf.piSessionID) { bind(item.state.sessionID) }
                 }),
         ], accessibilityLabel: "交给谁", value: bound?.state.title ?? String(localized: "新会话")) {
-            DestinationChip(title: Text(bound.map { "交给 \($0.state.title)" } ?? "交给 新会话")) { EmptyView() }
+            DestinationChip(title: Text(verbatim: String(localized: bound.map { "交给 \($0.state.title)" } ?? "交给 新会话"))) { EmptyView() }
         }
         .layoutPriority(1)
     }

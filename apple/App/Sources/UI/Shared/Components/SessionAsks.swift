@@ -95,7 +95,7 @@ private struct SessionAsks: ViewModifier {
                 Button("休眠") { end(session) }
                 Button("取消", role: .cancel) {}
             } message: { _ in
-                Text(Self.message)
+                Text(verbatim: String(localized: Self.message))
             }
         #endif
     }

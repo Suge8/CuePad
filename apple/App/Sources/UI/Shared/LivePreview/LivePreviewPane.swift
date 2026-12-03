@@ -271,7 +271,7 @@ private struct LiveStopped<Action: View>: View {
                 if let message {
                     VStack(spacing: Spacing.tight) {
                         status
-                        Text(message).font(Typography.caption).foregroundStyle(palette.ink2)
+                        Text(verbatim: String(localized: message)).font(Typography.caption).foregroundStyle(palette.ink2)
                     }
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, Spacing.block)
@@ -294,7 +294,7 @@ private struct LiveStopped<Action: View>: View {
     private var status: some View {
         HStack(spacing: Spacing.glyph) {
             Spinner(.small)
-            Text(text)
+            Text(verbatim: String(localized: text))
         }
         .font(Typography.secondaryBold)
         .foregroundStyle(palette.ink)

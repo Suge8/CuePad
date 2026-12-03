@@ -72,8 +72,8 @@ struct VoiceBlockDot: View {
         .accessibilityLabel(Text(issue.message))
         .bubble($shown) {
             SettingBubble(title: CueVoiceSetting.title, width: 280) {
-                Text(issue.message)
-                Text("要用 ChatGPT 账号登录，API Key 不行")
+                Text(verbatim: String(localized: issue.message))
+                Text(verbatim: String(localized: "要用 ChatGPT 账号登录，API Key 不行"))
             }
         }
     }

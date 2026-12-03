@@ -54,7 +54,7 @@ struct EmptyState<Action: View>: View {
         VStack(spacing: Spacing.tight) {
             HStack(spacing: Spacing.glyph) {
                 if syncing { Spinner(.small) }
-                Text(syncing ? "正在从 iCloud 同步" : title)
+                Text(verbatim: syncing ? String(localized: "正在从 iCloud 同步") : String(localized: title))
             }
             .font(Typography.emptyTitle)
             .foregroundStyle(palette.ink)

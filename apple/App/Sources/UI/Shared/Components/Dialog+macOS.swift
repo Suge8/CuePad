@@ -61,11 +61,11 @@ private struct DialogCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
-            Text(title).font(Typography.bodyStrong).foregroundStyle(palette.ink)
+            Text(verbatim: String(localized: title)).font(Typography.bodyStrong).foregroundStyle(palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if let message {
-                Text(message).font(Typography.secondary).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: String(localized: message)).font(Typography.secondary).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true)
             }
             if let field {
                 Field(field.prompt, text: field.text).textFieldStyle(.roundedBorder).focused($focused)
@@ -76,10 +76,10 @@ private struct DialogCard: View {
                 if !buttons.contains(where: { $0.role == .cancel }) { Button("取消", role: .cancel) { close() } }
                 ForEach(buttons) { button in
                     if button.id == primary?.id {
-                        Button { run(button) } label: { Text(button.title) }.keyboardShortcut(.defaultAction)
+                        Button { run(button) } label: { Text(verbatim: String(localized: button.title)) }.keyboardShortcut(.defaultAction)
                     } else {
                         Button(role: button.role) { run(button) } label: {
-                            Text(button.title).foregroundStyle(button.role == .destructive ? palette.failure : palette.ink)
+                            Text(verbatim: String(localized: button.title)).foregroundStyle(button.role == .destructive ? palette.failure : palette.ink)
                         }
                         .disabled(button.disabled)
                     }

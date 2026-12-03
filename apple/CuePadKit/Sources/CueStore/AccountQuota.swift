@@ -53,9 +53,11 @@ public struct QuotaWindow: Sendable, Equatable, Codable, Identifiable {
     return min(max(1 - resetsAt.timeIntervalSince(now) / Double(seconds), 0), 1)
   }
 
+  public static let forecastFloor = 0.1
+
   public func exhaustion(at now: Date) -> Date? {
     let used = used(at: now), pace = pace(at: now)
-    guard used < 1, pace > 0, used > pace else { return nil }
+    guard used >= Self.forecastFloor, used < 1, pace > 0, used > pace else { return nil }
     let elapsed = pace * Double(seconds)
     return now.addingTimeInterval((1 - used) * elapsed / used)
   }

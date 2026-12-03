@@ -190,12 +190,18 @@ extension DebugScene {
     }
 
     #if os(macOS)
+    /// `-CuePadFolder` 绑的文件夹记进隔离库（kept-folders）：之后不带这个参数重启，那个项目照旧绑着真实文件夹
     private static func isolateBoundFolders(_ store: CueStore) async throws {
         guard let library = ProcessInfo.processInfo.environment[LibraryLocation.environmentKey] else { return }
+        let keptFile = URL(filePath: library).appending(path: "kept-folders")
+        var kept = Set(FileManager.default.fileExists(atPath: keptFile.path) ? try String(contentsOf: keptFile, encoding: .utf8).split(separator: "\n").map(String.init) : [])
+        if let asked = args.folder, kept.insert(asked).inserted {
+            try kept.sorted().joined(separator: "\n").write(to: keptFile, atomically: true, encoding: .utf8)
+        }
         let directories = try await store.projectDirectories()
         let real = UserHome.directory.path(percentEncoded: false)
-        let home = DemoLibrary.demoHome, asked = args.folder
-        for (project, path) in directories where path.hasPrefix(real) && !path.hasPrefix(library + "/") && path != asked {
+        let home = DemoLibrary.demoHome
+        for (project, path) in directories where path.hasPrefix(real) && !path.hasPrefix(library + "/") && !kept.contains(path) {
             try await store.setDirectory(home + path.dropFirst(real.count), for: project)
         }
     }

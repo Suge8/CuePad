@@ -51,14 +51,16 @@ own_warnings() {
   [ ! -s "$record" ]
 }
 
-# check 的 Kit 构建：swift build 的增量同样不重报没改的文件，同 xcb 记进 .build/warnings、碰那些文件
+# check 的 Kit 构建，连测试目标一起编：真 Agent 的用例按家逐个列举（switch AgentKind），不编它们的话加一家要到签核才红。
+# swift build 的增量同样不重报没改的文件，同 xcb 记进 .build/warnings、碰那些文件
 kit_build() {
   local log status=0
   log="$(mktemp)"
   echo "原始输出：$log" >&2
-  (cd "$APPLE_DIR/CuePadKit" && swift build --quiet) 2>&1 | tee "$log" || status=$?
+  (cd "$APPLE_DIR/CuePadKit" && swift build --build-tests --quiet) 2>&1 | tee "$log" || status=$?
   own_warnings "$APPLE_DIR/CuePadKit/.build/warnings" <"$log" || true
-  [ "$status" != 0 ] || rm -f "$log"
+  # --quiet 下编译错误只剩一句 "Build failed"，诊断不打：失败时不带它再编一遍（增量，几秒）把诊断打出来
+  if [ "$status" != 0 ]; then (cd "$APPLE_DIR/CuePadKit" && swift build --build-tests 2>&1 | grep -v '^\[') >&2 || true; else rm -f "$log"; fi
   return $status
 }
 
