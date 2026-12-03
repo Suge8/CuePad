@@ -68,5 +68,25 @@ struct QuotaFlowTests {
         #expect(QuotaMeter(changed, at: .now).windows.isEmpty)
         #expect(changed.observedAt == nil)
     }
+
+    @Test func Pi的授权证明变化不删自己查额度的家的额度() async throws {
+        let app = TestApp()
+        let services = app.services!, store = services.store
+        let changes = services.bridge.changes()
+        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        let week = QuotaWindow(seconds: QuotaWindow.week, used: 0.3, resetsAt: .now.addingTimeInterval(86_400))
+        try await store.recordQuota(QuotaReport(provider: AgyRuntime.quotaProvider, windows: [week], complete: true, account: AgyRuntime.account, requestedAt: .now), host: services.hostID)
+        try await store.recordQuota(QuotaReport(provider: "anthropic", windows: [week], complete: true, account: PiAccount(kind: .oauth, scope: "account-old"), requestedAt: .now), host: services.hostID)
+
+        let ext = try await app.host.connect("proofs", cwd: "/work/quota")
+        let account: [String: Any] = ["kind": "oauth", "scope": "account-new"]
+        ext.sendInfo([
+            "model": ["provider": "anthropic", "id": "sonnet", "name": "Sonnet", "thinking": ["off"], "account": account],
+            "proofs": [["provider": "anthropic", "id": "sonnet", "account": account, "at": Date.now.addingTimeInterval(60).timeIntervalSince1970]],
+        ])
+
+        let kept = try await eventually(store, { try $0.accountQuotas().map(\.provider) }) { !$0.contains("anthropic") }
+        #expect(kept == [AgyRuntime.quotaProvider])
+    }
 }
 #endif

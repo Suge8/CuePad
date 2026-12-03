@@ -97,7 +97,17 @@ extension AppServices {
 
     func connectAgents(_ kinds: some Sequence<AgentKind>) { settings.connectedAgents.formUnion(kinds) }
 
-    func disconnectAgent(_ kind: AgentKind) { settings.connectedAgents.remove(kind) }
+    func disconnectAgent(_ kind: AgentKind) {
+        settings.connectedAgents.remove(kind)
+        guard kind.reportsQuota else { return }
+        Task {
+            // 正在查的那一次还会把它的额度写回来：等它落定再删，之后的查询已不问它
+            if case .running(_, let task, _) = accountQuotas.phase { _ = await task.value }
+            do { try await store.forgetQuotas(of: kind, on: hostID) } catch {
+                reportIssue(.syncUnavailable(String(localized: "断开 \(kind.name) 后没能删掉它的额度：\(String(describing: error))")))
+            }
+        }
+    }
 
     var connectableAgents: [AgentKind] {
         AgentKind.allCases.filter { agents.integration.touches($0) && agents.status($0)?.isAvailable == true && !isConnected($0) }

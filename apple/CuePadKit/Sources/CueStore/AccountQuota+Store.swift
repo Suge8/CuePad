@@ -38,7 +38,7 @@ extension CueStore {
     let proofs = candidates.compactMap(\.proof)
     guard !proofs.isEmpty else { return }
     try write {
-      let quotas = try select(AccountQuota.self, where: "hostID = ?", [host])
+      let quotas = try select(AccountQuota.self, where: "hostID = ?", [host]).filter { AgentKind.reportingQuota($0.provider) == nil }
       var owners: [String: Set<String>] = [:]
       let recorded = try sourceOwners(on: host)
       for quota in quotas where quota.account?.route == nil {
@@ -184,6 +184,11 @@ extension CueStore {
       old.id != new.id || percent(old) != percent(new) || old.isBinding != new.isBinding
         || abs(old.resetsAt.timeIntervalSince(new.resetsAt)) > AccountQuota.resetTolerance
     }
+  }
+
+  public func forgetQuotas(of kind: AgentKind, on host: String) throws {
+    guard kind.reportsQuota, let provider = kind.modelProvider else { return }
+    try write { try db.run("DELETE FROM accountQuotas WHERE hostID = ? AND provider = ?", [host, provider]) }
   }
 
   public func requestQuotaRefresh(on host: String) throws -> DeliveryRequest {
