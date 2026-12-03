@@ -6,7 +6,7 @@ import Testing
 
 @testable import CueSync
 
-/// 三台设备连同一朵模拟云，按种子乱序地写、发、收，云按同一种子注入故障；最后都联网、同步到静止，各端应一致、不丢、不重、不卡。
+/// 三台设备连同一朵模拟云，按种子乱序地写、发、收，云按同一种子注入故障，设备随时被杀掉重启；最后都联网、同步到静止，各端应一致、不丢、不重、不卡。
 /// 重放或加量（xcodebuild 只把 TEST_RUNNER_ 前缀的变量带进测试进程）：
 /// `TEST_RUNNER_CUEPAD_SYNC_FUZZ_SEEDS=1234`（一个）或 `=1-300`（一段），`TEST_RUNNER_CUEPAD_SYNC_FUZZ_STEPS=2000`。
 @Suite struct SyncFuzzTests {
@@ -47,6 +47,8 @@ final class Dice: Sendable {
   }
 
   func chance(_ percent: Int) -> Bool { roll(100) < percent }
+  /// 拉取途中的这一个请求发出前进程被杀。
+  func killsRequest() -> Bool { !state.withLock(\.calm) && chance(2) }
   func pick<T>(_ items: [T]) -> T? { items.isEmpty ? nil : items[roll(items.count)] }
 
   func acting(_ device: Int) { state.withLock { $0.device = device } }
@@ -82,7 +84,17 @@ struct Device {
 
 /// 一批上传的三步拆开走（挑批、到云、回复），中间能插进别的写、拉与上传，同 `RecordSender` 里并发的那几路。
 struct Flight {
-  enum Stage { case picked, reserved, landed(SentRecords) }
+  enum Stage {
+    case picked, reserved, landed(SentRecords)
+
+    var name: String {
+      switch self {
+      case .picked: "挑出"
+      case .reserved: "待发"
+      case .landed: "已到云"
+      }
+    }
+  }
   var batch: OutgoingBatch
   var stage = Stage.picked
 }
@@ -112,6 +124,7 @@ final class FuzzRun {
   var counter = 0
   var log: [String] = []
   var acting = 0
+  var killedMidPull = false
 
   init(seed: UInt64) throws {
     dice = Dice(seed)
@@ -127,6 +140,15 @@ final class FuzzRun {
     }
   }
 
+  /// 进程被杀再启动：协调器、拉取器、库对象与在路上的几批都丢掉，只留磁盘上的库，从它重新起一份。
+  /// 上传停在哪一步（挑出这批后、到云后回复前）就丢在哪一步：云已收下的照样在云上。
+  func restart(_ d: Int) throws {
+    let old = devices[d]
+    let rig = try Rig(timing: old.store.timing, directory: old.rig.fixture.directory)
+    devices[d] = Device(name: old.name, rig: rig, puller: ZonePuller(source: Tap(cloud: cloud, run: self), coordinator: rig.coordinator))
+    note(d, "被杀重启，丢下在路上的 \(old.flights.map(\.stage.name))")
+  }
+
   func play(steps: Int) async throws -> [String] {
     let dice = dice
     await cloud.inject(pageSize: 1 + dice.roll(6)) { dice.fault($0) }
@@ -138,7 +160,8 @@ final class FuzzRun {
       case 0..<45: try await write(d)
       case 45..<60: try await pick(d)
       case 60..<78: try await advance(d)
-      case 78..<95: await pull(d)
+      case 78..<93: try await pull(d)
+      case 93..<96: try restart(d)
       default:
         dice.toggleOffline(d)
         note(d, "切换联网")
@@ -290,9 +313,13 @@ final class FuzzRun {
 
   // MARK: 收
 
-  private func pull(_ d: Int) async {
+  private func pull(_ d: Int) async throws {
     let result = try? await devices[d].puller.pull()
     note(d, "拉取 \(result.map { "\($0)" } ?? "失败")")
+    if killedMidPull {
+      killedMidPull = false
+      try restart(d)
+    }
   }
 }
 

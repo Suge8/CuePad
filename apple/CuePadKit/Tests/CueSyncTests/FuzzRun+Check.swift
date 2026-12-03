@@ -145,6 +145,7 @@ struct Tap: ZoneChangeSource, @unchecked Sendable {
 
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
     let d = run.acting
+    try killed()
     do {
       let batch = try await cloud.changes(since: token, keys: keys)
       run.note(d, "拉到 \(batch.modifications.map { "\($0.recordID.recordName.prefix(8))@\(($0["modifiedAt"] as? NSNumber)?.int64Value ?? 0)" }) 删 \(batch.deletions.map { $0.id.recordName.prefix(8) })\(batch.moreComing ? " 还有" : "")")
@@ -155,7 +156,16 @@ struct Tap: ZoneChangeSource, @unchecked Sendable {
     }
   }
 
+  /// 拉取停在这个请求前：拉取器手里的（追赶时记下的版本、还没存的令牌）随进程没了，`FuzzRun.pull` 接着重启这台。
+  private func killed() throws {
+    guard run.dice.killsRequest() else { return }
+    run.note(run.acting, "拉取途中被杀")
+    run.killedMidPull = true
+    throw CancellationError()
+  }
+
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+    try killed()
     let found = await cloud.records(ids)
     run.note(run.acting, "补拉 \(found.map { $0.recordID.recordName.prefix(8) })")
     return found

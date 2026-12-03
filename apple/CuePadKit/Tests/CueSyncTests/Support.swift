@@ -65,8 +65,8 @@ struct Rig {
   let coordinator: SyncCoordinator
   var store: CueStore { fixture.store }
 
-  init(timing: Timing = .system) throws {
-    fixture = try Fixture(timing: timing)
+  init(timing: Timing = .system, directory: URL = TestLibraries.makeDirectory()) throws {
+    fixture = try Fixture(timing: timing, directory: directory)
     coordinator = SyncCoordinator(store: fixture.store, zoneID: testZone)
   }
 

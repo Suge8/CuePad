@@ -8,11 +8,13 @@ import UniformTypeIdentifiers
 
 
 public final class Fixture: @unchecked Sendable {
-  public let directory = TestLibraries.makeDirectory()
+  public let directory: URL
   public var url: URL { directory.appending(path: "cuepad.db") }
   public let store: CueStore
 
-  public init(timing: Timing = .system) throws {
+  /// 给了 `directory` 就重开那里已有的库，同 App 重启后打开上次的库。
+  public init(timing: Timing = .system, directory: URL = TestLibraries.makeDirectory()) throws {
+    self.directory = directory
     store = try CueStore(location: .isolated(directory), timing: timing)
   }
 }
