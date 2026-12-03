@@ -91,6 +91,40 @@ struct QuotaFlowTests {
         #expect(kept == [AgyRuntime.quotaProvider])
     }
 
+    /// 一次刷新问每家已接入的：Codex、Grok、Antigravity 各自查到一行，Pi 的扩展报它看得到的号；再刷新还是这几行。
+    /// Pi 自带登录看到的 Codex 号与 Codex 自己报的证明不了是同一个号，各占一行。
+    @Test func 一次刷新每家各进一行_同一家再报并进原行() async throws {
+        let app = TestApp()
+        let services = app.services!, store = services.store
+        let changes = services.bridge.changes()
+        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        try app.installQuotaAgents()
+        services.connectAgents([.pi, .codex, .grok, .agy])
+        let ext = try await app.host.connect("pi-quota", cwd: "/work/quota")
+        let reset = Date.now.addingTimeInterval(86_400).timeIntervalSince1970
+        ext.onCommand = { [weak ext] _, command in
+            if command["t"] as? String == "quota" {
+                ext?.sendQuota(provider: "openai-codex", windows: [["seconds": QuotaWindow.week, "used": 0.5, "resetsAt": reset]], complete: false)
+            }
+            return ["ok": true]
+        }
+
+        #expect(await services.refreshQuota(.manual) == nil)
+        let first = try await eventually(store, { try $0.accountQuotas() }) { $0.count == 4 }
+        #expect(Set(first.map(\.reporter)) == [.pi, .codex, .grok, .agy])
+        let codex = try #require(first.first { $0.reporter == .codex })
+        #expect(codex.windows.map(\.seconds) == [QuotaWindow.week] && codex.windows.first?.used == 0.2 && codex.details?.plan == "Pro")
+        let grok = try #require(first.first { $0.reporter == .grok })
+        #expect(grok.windows.map(\.seconds) == [QuotaWindow.week] && grok.windows.first?.used == 0.03 && grok.details?.plan == "X Premium+")
+        #expect(try #require(first.first { $0.reporter == .agy }).windows.first.map { abs($0.used - 0.67) < 0.001 } == true)
+        #expect(first.first { $0.reporter == .pi }?.provider == "openai-codex")
+
+        try app.installQuotaAgents(codexUsed: 40)
+        #expect(await services.refreshQuota(.manual) == nil)
+        let again = try await eventually(store, { try $0.accountQuotas() }) { $0.first { $0.reporter == .codex }?.windows.first?.used == 0.4 }
+        #expect(again.count == 4 && Set(again.map(\.id)) == Set(first.map(\.id)))
+    }
+
     /// 一家断开，它报的行删掉，别家的留着；断开后才到的它的报告不再写回来
     @Test func 断开一家删掉它报的额度_别家的照留() async throws {
         let app = TestApp()
