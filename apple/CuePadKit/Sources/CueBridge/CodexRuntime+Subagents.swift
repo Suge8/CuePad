@@ -5,6 +5,7 @@ import Foundation
 
 extension CodexRuntime {
     func notification(_ method: String, _ params: JSONValue, in session: Tracked) {
+        if method == "account/rateLimits/updated" { return observeQuota(params) }
         // 子代理的线程没有 `thread/started`：报出来的顶层线程不是子代理（Codex 起的临时线程等），之后它的推送不必去问
         if method == "thread/started", let thread = params["thread"], let id = thread["id"]?.string, thread["parentThreadId"]?.string == nil {
             session.threads[id] = session.threads[id] ?? .foreign
