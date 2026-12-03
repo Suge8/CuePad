@@ -1,18 +1,27 @@
 import Foundation
 
+/// 一份服务的后台跟随：`cancelAll` 之后不再收新的。收尾时还在路上的操作（一次发送写完库才来登记等它被处理）晚到的那一个没人能再取消，
+/// 会一直攥着资料库。
 final class Followers {
     typealias Body = @MainActor () async -> Void
 
-    private var sink: AsyncStream<Body>.Continuation?
-    private var supervisor: Task<Void, Never>?
+    private enum Phase {
+        case idle
+        case running(AsyncStream<Body>.Continuation, Task<Void, Never>)
+        case ended
+    }
+
+    private var phase = Phase.idle
 
     func add(_ body: @escaping Body) {
-        if sink == nil {
+        switch phase {
+        case .idle:
             let (bodies, sink) = AsyncStream<Body>.makeStream()
-            self.sink = sink
-            supervisor = Task { await Self.run(bodies) }
+            phase = .running(sink, Task { await Self.run(bodies) })
+            sink.yield(body)
+        case .running(let sink, _): sink.yield(body)
+        case .ended: break
         }
-        sink?.yield(body)
     }
 
     private static func run(_ bodies: AsyncStream<Body>) async {
@@ -25,9 +34,10 @@ final class Followers {
 
     @discardableResult
     func cancelAll() -> Task<Void, Never>? {
-        sink?.finish()
-        sink = nil
-        supervisor?.cancel()
+        defer { phase = .ended }
+        guard case .running(let sink, let supervisor) = phase else { return nil }
+        sink.finish()
+        supervisor.cancel()
         return supervisor
     }
 }
