@@ -39,11 +39,9 @@ struct SetupPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.part) {
             header
-            // 不用 Form：浮层里的 Form 给开关报错位置、没有按下动作，读屏与辅助控制点不中（macOS 27 实测），这里按设置窗口的样子自己排
+            // 不用 Form：浮层里的 Form 给开关报错位置、没有按下动作，读屏与辅助控制点不中（macOS 27 实测），行与设置页同一个（SettingRow）
             VStack(alignment: .leading, spacing: Spacing.group) { content }
                 .font(Typography.body)
-                .labeledContentStyle(RowLayout())
-                .labelStyle(RowLabel())
                 .controlSize(.mini)
             footer
         }
@@ -94,7 +92,7 @@ struct SetupPanel: View {
     private func row(_ row: SetupRow) -> some View {
         let kind = row.kind
         let (tone, line, busy) = describe(row)
-        return SettingRow(title: .verbatim(kind.name), icon: kind.mark.image, tone: tone, busy: busy, status: line, help: nil) {
+        return SettingRow(title: .verbatim(kind.name), icon: kind.mark.image, tone: tone, busy: busy, status: line) {
             switch row.step {
             case .connect:
                 check(kind.name, isOn: Binding(
@@ -121,8 +119,6 @@ struct SetupPanel: View {
             case .checking, .problem:
                 EmptyView()
             }
-        } fix: {
-            EmptyView()
         }
     }
 
@@ -156,12 +152,10 @@ struct SetupPanel: View {
         let (tone, line): (StatusTone, Dotted?) = failures.cue.map { (.failure, Dotted($0)) }
             ?? (.calm, waiting.map { Dotted($0) } ?? Dotted(folder).nonEmpty)
         return SettingRow(
-            title: "在这台 Mac 上启用", icon: Image(.cue), tone: tone, busy: waiting != nil || working && enablingCue, status: line, help: nil
+            title: "在这台 Mac 上启用", icon: Image(.cue), tone: tone, busy: waiting != nil || working && enablingCue, status: line
         ) {
             check(String(localized: "在这台 Mac 上启用 \(cueName)"), isOn: Binding(get: { waiting == nil && !skipsCue }, set: { skipsCue = !$0 }))
                 .disabled(waiting != nil)
-        } fix: {
-            EmptyView()
         }
     }
 
@@ -236,22 +230,4 @@ struct SetupPanel: View {
     }
 }
 
-private struct RowLayout: LabeledContentStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .center, spacing: Spacing.group) {
-            configuration.label
-            Spacer(minLength: 0)
-            configuration.content
-        }
-    }
-}
-
-private struct RowLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            configuration.icon
-            VStack(alignment: .leading, spacing: Spacing.hair) { configuration.title }
-        }
-    }
-}
 #endif

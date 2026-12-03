@@ -38,6 +38,7 @@ struct PageStack: View {
         case .archive: ArchivePage()
         case .trash: TrashPage()
         case .library: LibraryPage()
+        case .settings: SettingsPage()
         case .cue: CuePage()
         case .progress: TaskBoardPage()
         default: EmptyView()

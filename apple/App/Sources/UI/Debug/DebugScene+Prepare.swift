@@ -157,6 +157,7 @@ extension DebugScene {
         #endif
         if args.demo {
             try await seedIfFresh(store, DemoLibrary.seed)
+            try await DemoLibrary.seedQuotas(store)
             try await seedMacAgents(workspace.services)
             try await seedAgentLibrary(workspace.services)
             try await seedScratchFiles(store)

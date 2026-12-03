@@ -133,6 +133,54 @@
         }
       }
     },
+    "%@ %lld 点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld:00"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 点"
+          }
+        }
+      }
+    },
+    "%@ %lld 点回来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back %1$@ %2$lld:00"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 点回来"
+          }
+        }
+      }
+    },
+    "%@ %lld 点用完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out %1$@ %2$lld:00"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 点用完"
+          }
+        }
+      }
+    },
     "%@ 上的 %@" : {
       "localizations" : {
         "en" : {
@@ -289,6 +337,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 另写了一份"
+          }
+        }
+      }
+    },
+    "%@ 回来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 回来"
           }
         }
       }
@@ -525,6 +589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 没能接上：%2$@"
+          }
+        }
+      }
+    },
+    "%@ 用完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 用完"
           }
         }
       }
@@ -869,6 +949,22 @@
         }
       }
     },
+    "%@ 重置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resets %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 重置"
+          }
+        }
+      }
+    },
     "%@%@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -962,38 +1058,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@剩 %2$@"
-          }
-        }
-      }
-    },
-    "%@后用完" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runs out in %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@后用完"
-          }
-        }
-      }
-    },
-    "%@后重置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resets in %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@后重置"
           }
         }
       }
@@ -3222,12 +3286,6 @@
       },
       "shouldTranslate" : false
     },
-    "CuePad %@" : {
-      "localizations" : {
-
-      },
-      "shouldTranslate" : false
-    },
     "CuePad %@ 已下好，点侧栏底下的更新钮装" : {
       "localizations" : {
         "en" : {
@@ -4826,22 +4884,6 @@
         }
       }
     },
-    "上传：%@。替换：%@。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload %1$@. Replace %2$@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上传：%1$@。替换：%2$@。"
-          }
-        }
-      }
-    },
     "上次 CPU 异常" : {
       "localizations" : {
         "en" : {
@@ -5162,18 +5204,18 @@
         }
       }
     },
-    "不接入也能让 CuePad 在后台开 %@ 会话。" : {
+    "不接入也能让 CuePad 在后台开会话。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad can start %@ sessions in the background even without connecting."
+            "value" : "CuePad can start sessions in the background even without connecting."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不接入也能让 CuePad 在后台开 %@ 会话。"
+            "value" : "不接入也能让 CuePad 在后台开会话。"
           }
         }
       }
@@ -7914,22 +7956,6 @@
         }
       }
     },
-    "剩 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ left"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩 %@"
-          }
-        }
-      }
-    },
     "剩 %lld%%" : {
       "localizations" : {
         "en" : {
@@ -10402,22 +10428,6 @@
         }
       }
     },
-    "声音" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voice"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "声音"
-          }
-        }
-      }
-    },
     "处理…" : {
       "localizations" : {
         "en" : {
@@ -12762,6 +12772,22 @@
         }
       }
     },
+    "快捷键" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard Shortcuts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快捷键"
+          }
+        }
+      }
+    },
     "思考 %@" : {
       "localizations" : {
         "en" : {
@@ -13930,18 +13956,18 @@
         }
       }
     },
-    "接入后，这台 Mac 上的 %@ 会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。" : {
+    "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once connected, all %@ sessions on this Mac show up in CuePad, including ones started in Terminal. Message one and CuePad continues it in the background."
+            "value" : "Once connected, an agent's sessions on this Mac show up in CuePad, including ones started in Terminal. Message one and CuePad continues it in the background."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接入后，这台 Mac 上的 %@ 会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。"
+            "value" : "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。"
           }
         }
       }
@@ -15578,22 +15604,6 @@
         }
       }
     },
-    "更改后需重新打开 CuePad" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reopen CuePad after changing the language"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改后需重新打开 CuePad"
-          }
-        }
-      }
-    },
     "更新后接着同步" : {
       "localizations" : {
         "en" : {
@@ -15906,34 +15916,50 @@
         }
       }
     },
-    "有改动没能同步，本机的内容都在；每一条为什么、会不会自动重试，见下面的明细" : {
+    "有新回复时" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Some changes didn't sync. Everything is still on this device. See the details below for why and whether each will retry."
+            "value" : "When There's a New Reply"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有改动没能同步，本机的内容都在；每一条为什么、会不会自动重试，见下面的明细"
+            "value" : "有新回复时"
           }
         }
       }
     },
-    "有新回复" : {
+    "有新版" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Replies"
+            "value" : "Update available"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有新回复"
+            "value" : "有新版"
+          }
+        }
+      }
+    },
+    "有新版 CuePad %@，点侧栏底下的更新钮装" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad %@ is available. Install it from the update button at the bottom of the sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版 CuePad %@，点侧栏底下的更新钮装"
           }
         }
       }
@@ -16110,6 +16136,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未填"
+          }
+        }
+      }
+    },
+    "未接入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未接入"
           }
         }
       }
@@ -17970,6 +18012,22 @@
         }
       }
     },
+    "没有读数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有读数"
+          }
+        }
+      }
+    },
     "没有连着 Pi 会话的 Mac" : {
       "localizations" : {
         "en" : {
@@ -18130,18 +18188,18 @@
         }
       }
     },
-    "没能查到最新额度：%@" : {
+    "没能查到最新额度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t update usage: %@"
+            "value" : "Couldn’t get the latest usage"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没能查到最新额度：%@"
+            "value" : "没能查到最新额度"
           }
         }
       }
@@ -18658,18 +18716,18 @@
         }
       }
     },
-    "照这速度%@后用完" : {
+    "照这速度%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "At this rate, runs out in %@"
+            "value" : "At this pace: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "照这速度%@后用完"
+            "value" : "照这速度%@"
           }
         }
       }
@@ -19250,18 +19308,18 @@
         }
       }
     },
-    "看每个窗口还剩多少、多久后重置" : {
+    "看每个窗口还剩多少、几时重置" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows how much is left in each window and when it resets"
+            "value" : "Shows what’s left in each window and when it resets"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "看每个窗口还剩多少、多久后重置"
+            "value" : "看每个窗口还剩多少、几时重置"
           }
         }
       }
@@ -19810,6 +19868,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等你回答"
+          }
+        }
+      }
+    },
+    "等你回答时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When an Answer Is Needed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答时"
           }
         }
       }
@@ -20890,6 +20964,22 @@
         }
       }
     },
+    "要用 ChatGPT 账号登录，API Key 不行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with a ChatGPT account; an API key won’t work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要用 ChatGPT 账号登录，API Key 不行"
+          }
+        }
+      }
+    },
     "观察员" : {
       "localizations" : {
         "en" : {
@@ -21270,6 +21360,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设置（⌘,）"
+          }
+        }
+      }
+    },
+    "诊断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "诊断"
           }
         }
       }
@@ -22314,6 +22420,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还有 %lld 个会话"
+          }
+        }
+      }
+    },
+    "还有 %lld 个号" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld More Account"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld More Accounts"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有 %lld 个号"
           }
         }
       }
@@ -24102,22 +24236,6 @@
         }
       }
     },
-    "通知的提示音与操作音" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification and in-app sounds"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知的提示音与操作音"
-          }
-        }
-      }
-    },
     "通话协议不兼容，请更新手机和 Mac 上的 CuePad" : {
       "localizations" : {
         "en" : {
@@ -24130,6 +24248,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话协议不兼容，请更新手机和 Mac 上的 CuePad"
+          }
+        }
+      }
+    },
+    "通话声音" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call voice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通话声音"
           }
         }
       }

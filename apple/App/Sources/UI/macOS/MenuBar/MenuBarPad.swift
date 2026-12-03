@@ -8,7 +8,7 @@ struct MenuBarPad: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @State private var capture = CaptureState()
-    @State private var quotaOpen = false
+    @State private var quotaOpen = DebugHooks.args.layoutOpts.quotaOpen
 
     private static let blockPadding = Spacing.block
 
@@ -39,7 +39,7 @@ struct MenuBarPad: View {
 
     private var cueRow: some View {
         CueStatusRow {
-            QuotaRings(open: quotaOpen, height: 28) { quotaOpen.toggle() }.refreshesQuota(open: quotaOpen)
+            QuotaGlance(open: quotaOpen, height: 28) { quotaOpen.toggle() }.refreshesQuota(open: quotaOpen)
         }
         .contentShape(.rect)
         .onTapGesture { open(.cue) }

@@ -114,8 +114,8 @@ private struct GlassCircle: ViewModifier {
 
 /// 玻璃圆钮的标签（钮与点开菜单的钮都写成 `Label`）：只画图标（名字给读屏与悬停提示），排在 `face` 见方里居中——
 /// 系统样式在标签四周加它自己的边，标签随图标大小走的话一排里放大镜、筛选、头像各大各的。
-private struct GlassIconLabel: LabelStyle {
-    /// 标签那一块的边长：加上系统玻璃钮四周的边（iOS 27 实测每边约 7）是 `ControlMetrics.height`。
+struct GlassIconLabel: LabelStyle {
+    /// 标签那一块的边长：加上系统玻璃钮四周的边（iOS 27 实测每边约 7）是 `ControlMetrics.height`。不是正方形的玻璃钮（额度）照它定高。
     static let face: CGFloat = 30
 
     func makeBody(configuration: Configuration) -> some View {

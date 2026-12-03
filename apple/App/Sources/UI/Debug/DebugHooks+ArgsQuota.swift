@@ -8,4 +8,6 @@ nonisolated struct QuotaArgs: Decodable, DebugArgGroup {
     let remindIn: Double
     /// `-CuePadQuotaResetIn <秒>`：Claude 的 5 小时窗口这么多秒后重置，截图等到重置之后再拍（核对明细在那一刻变成已重置）
     let resetIn: Double
+    /// `-CuePadQuotaDemo many`（配 `-CuePadDemo YES`）：演示额度换成多个号：三个 Claude（在用且撑不到重置、宽裕、本周用完）、快见底的 Codex、另一台 Mac 上三小时没更新的 Claude、只有余额的 OpenRouter，拍多账号、折叠、网点与余额
+    let demo: String?
 }

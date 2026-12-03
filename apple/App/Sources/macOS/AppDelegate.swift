@@ -10,7 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var statusItem: StatusItemController?
     private var menuBarPanel: MenuBarPanel?
     private var cueBar: CueBar?
-    private var settingsWindow: SettingsWindowController?
     private var mainFrameKeeper: WindowFrameKeeper?
     private var terminationSources: [any DispatchSourceProtocol] = []
     private var failureWindow: NSWindow?
@@ -51,11 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         alerts.services = services
         alerts.workspace = workspace
         self.workspace = workspace
-        let cueBar = CueBar(services: services, workspace: workspace)
-        self.cueBar = cueBar
-        settingsWindow = SettingsWindowController {
-            SettingsView(pane: $0).environment(cueBar).panelHost().modifier(PaletteProvider()).environment(services)
-        }
+        cueBar = CueBar(services: services, workspace: workspace)
         window.present()
         Task {
             await NextFrame.drawn()
@@ -138,7 +133,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func showSettings(_ sender: Any?) {
-        settingsWindow?.show(sender as? SettingsPane)
+        services?.windowShell?.show()
+        workspace?.searching = false
+        workspace?.show(.settings)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

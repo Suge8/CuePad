@@ -54,7 +54,7 @@ struct WideRail: View {
             #if os(macOS)
             RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
             RailTool(icon: .instruction, help: "技能与规则") { workspace.show(.library) }
-            RailTool(icon: .settings, help: "设置（⌘,）") { SettingsPane.open() }
+            RailTool(icon: .settings, help: "设置（⌘,）") { workspace.show(.settings) }
             UpdateButton().railTool()
             #else
             RailTool(icon: .search, help: "搜索") { workspace.openSearch() }
@@ -101,12 +101,11 @@ struct RailTopTools: View {
 #endif
 
 private struct RailQuota: View {
-    @Environment(AppServices.self) private var services
     @State private var detail = BubbleSwitch(open: DebugHooks.args.layoutOpts.quotaOpen)
 
     var body: some View {
-        QuotaRings(open: detail.open, height: Chrome.control, cell: true) { detail.toggle() }
-            .bubble($detail, width: QuotaDetail.bubbleWidth(accounts: services.accountQuotas.items.count)) { QuotaDetail().padding(QuotaDetail.bubblePadding) }
+        QuotaGlance(open: detail.open, height: Chrome.control, cell: true) { detail.toggle() }
+            .bubble($detail, width: .fixed(QuotaDetail.width)) { QuotaDetail().padding(QuotaDetail.padding) }
             .refreshesQuota(open: detail.open)
     }
 }

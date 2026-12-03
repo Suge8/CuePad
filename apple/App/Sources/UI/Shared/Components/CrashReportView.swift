@@ -1,29 +1,5 @@
 import SwiftUI
 
-#if os(iOS)
-struct LastCrashRow: View {
-    @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
-    @State private var showing = LastCrashRow.opensAtStart
-
-    var body: some View {
-        if let report = services.diagnostics.latest {
-            Button { showing = true } label: {
-                LabeledContent {
-                    Text(report.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(palette.ink3)
-                } label: {
-                    Label { Text(report.kind.label) } icon: { FailureMark() }.foregroundStyle(palette.ink)
-                }
-            }
-            .buttonStyle(PressStyle())
-            .panel(isPresented: $showing) { CrashReportView(report: report) }
-        }
-    }
-
-    private static var opensAtStart: Bool { DebugHooks.args.crashSheet }
-}
-#endif
-
 struct CrashReportView: View {
     let report: CrashReport
     @Environment(AppServices.self) private var services
@@ -46,7 +22,7 @@ struct CrashReportView: View {
     }
     #else
     var body: some View {
-        SettingPopover(title: report.kind.label, width: 420) {
+        SettingBubble(title: report.kind.label, width: 420) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Spacing.group, verticalSpacing: Spacing.glyph) {
                 ForEach(facts, id: \.0.key) { title, value in
                     GridRow {

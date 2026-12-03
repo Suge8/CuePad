@@ -10,7 +10,7 @@ import CueBridge
 /// 界面离开不取消已启动的共享查询，由查询自己记下终态；尚未启动的自动查询随页面取消。
 /// 结果来自所等那一次的终态（Mac 直接问会话里的扩展；手机等投送请求写回，只有写回成功算查到），这里不另设时限。
 /// 手机上传未获确认时重读请求：已有结果照用，有服务器锚点照原期限等；仍无锚点就结束本次刷新，原请求留给同步重试、下次查询复用。
-/// 不设周期刷新；已有观测的新鲜程度不能证明清单没变化，所以每次触发都问。`items` 的先后只在这里定（`QuotaMeter.ordered`），各处照这个顺序摆。
+/// 不设周期刷新；已有观测的新鲜程度不能证明清单没变化，所以每次触发都问。`items` 是库里的先后，摆出来的先后看在用与此刻剩多少，由显示处经 `QuotaMeter.ordered` 排。
 /// 网关原观测时间只由 readAt 决定，读取清单不会刷新 Claude 的 /usage。
 @Observable
 final class AccountQuotas {
@@ -35,7 +35,7 @@ final class AccountQuotas {
     private(set) var phase: Phase = .idle
 
     func follow(_ store: CueStore, changed: ([AccountQuota]) async -> Void) async throws {
-        for try await items in store.observe({ QuotaMeter.ordered(try $0.accountQuotas()) }) where items != self.items {
+        for try await items in store.observe({ try $0.accountQuotas() }) where items != self.items {
             self.items = items
             await changed(items)
         }
@@ -81,6 +81,12 @@ extension AppServices {
     }
 
     var quotaRefreshKey: [String] { quotaBatch.key }
+
+    /// 有没结束的会话正用着的号：会话自己报的模型连着号（`quota(in:)`），会话列表本来就在跟，不另订阅
+    var quotasInUse: Set<UUID> {
+        let quotas = accountQuotas.items
+        return Set(sessionFeed.live.compactMap { $0.state.model?.quota(in: quotas)?.id })
+    }
 
     #if os(macOS)
     private var quotaSessions: [Bridge.Slot] { bridge.slots.filter { $0.session.capabilities.contains(.quota) && !$0.session.upgrading } }

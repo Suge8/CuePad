@@ -125,8 +125,6 @@ nonisolated struct DebugArgs: Decodable {
     let sharedCloud: URL?
     /// `-CuePadSession <会话名>`：session 画面整页打开这个演示会话（演示会话的 sessionID 与会话名相同），send 画面与接力、叫醒等驱动也认
     let session: String?
-    /// `-CuePadSettingsPane general|agents`（配 settings 画面）：设置窗口翻到那一页
-    let settingsPane: String?
     /// `-CuePadSync <noAccount|decide|failed|restricted|conflicts|fullquota>`（fullquota：已同步、iCloud 空间满附件停着）：装上报这个状态的同步替身，设置里 iCloud 同步与 Mac 工具栏的同步提示按它显示
     let sync: String?
     /// `-CuePadSyncBench <host|remote>`（配 `-CuePadCloudKit YES` 与各自的 `-CuePadHost`）：同一台 Mac 上两个隔离实例经 CloudKit 开发环境同步

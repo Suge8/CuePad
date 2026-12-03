@@ -33,7 +33,7 @@ protocol HotkeyBackend: AnyObject {
 final class GlobalHotkey {
     let label: String
     private(set) var accelerator: String
-    @ObservationIgnored private let slot: HotkeySlot
+    @ObservationIgnored let slot: HotkeySlot
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let backend: any HotkeyBackend
     @ObservationIgnored private let onTrigger: @MainActor () -> Void

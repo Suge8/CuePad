@@ -32,11 +32,7 @@ nonisolated struct SyncSummary: Equatable {
         }
     }
 
-    #if os(macOS)
     static let failedDetail = String(localized: "有改动没能同步，本机的内容都在；每一条为什么、会不会自动重试，点「查看」")
-    #else
-    static let failedDetail = String(localized: "有改动没能同步，本机的内容都在；每一条为什么、会不会自动重试，见下面的明细")
-    #endif
 
     static let updateToSync = String(localized: "别的设备已用新版，这台更新后接着同步；这期间写下的都在，更新后自动发出")
     #if os(iOS)

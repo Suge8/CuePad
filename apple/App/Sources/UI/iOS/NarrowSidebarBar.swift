@@ -101,36 +101,29 @@ private struct ScopeButton: View {
     private static let glyph: CGFloat = 15
 }
 
+/// 页头这一排宽度固定，只放最紧的一家：两家起就把项目、进展挤成只剩图标。读屏照样念前三家。
 private struct QuotaButton: View {
-    @State private var open = DebugHooks.args.layoutOpts.quotaOpen
+    /// 系统玻璃胶囊钮左右留的边比圆钮宽这么多（iOS 27 模拟器量的）：收回来，一家一个数时与旁边的圆钮同宽
+    private static let capsuleTrim: CGFloat = 5
+    @State private var open = false
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
 
     var body: some View {
         let quotas = services.accountQuotas.items
         Button { open.toggle() } label: {
-            Label { Text("额度") } icon: { Moments(next: quotas.nextReset(after:)) { now in ring(quotas, at: now) } }
+            Moments(next: quotas.nextReset(after:)) { now in
+                let entries = QuotaMeter.glance(quotas, inUse: services.quotasInUse, at: now)
+                QuotaGlanceFace(entries: QuotaGlance.tightest(1, of: entries), spoken: entries.prefix(3), percent: false)
+            }
+            .frame(minWidth: GlassIconLabel.face, minHeight: GlassIconLabel.face)
+            .padding(.horizontal, -Self.capsuleTrim)
         }
+        .buttonBorderShape(.capsule)
         .help(Text("额度"))
-        .accessibilityHint(quotas.isEmpty ? "看怎么才会有额度" : "看每个窗口还剩多少、多久后重置")
+        .accessibilityHint(quotas.isEmpty ? "看怎么才会有额度" : "看每个窗口还剩多少、几时重置")
         .popup(isPresented: $open) { QuotaDetail().padding(Spacing.panel) }
         .debugExposesQuota { open.toggle() }
         .refreshesQuota(open: open)
-    }
-
-    private func ring(_ quotas: [AccountQuota], at now: Date) -> some View {
-        let rings = quotas.compactMap { quota in quota.binding(at: now).map { (provider: quota.provider, window: QuotaMeter.Window($0, at: now)) } }
-        return Group {
-            if let tightest = rings.min(by: { $0.window.left < $1.window.left }) {
-                ModelBadge(mark: Provider(id: tightest.provider).mark, binding: tightest.window)
-            } else {
-                Text("额度").font(Typography.metaBold).foregroundStyle(palette.ink3).fixedSize()
-            }
-        }
-        .foregroundStyle(palette.ink2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("额度")
-        .accessibilityValue(Dotted(rings.map { String(localized: "\(Provider(id: $0.provider).account) \($0.window.name)剩 \($0.window.percent)") }).spoken)
     }
 }
 
@@ -153,10 +146,14 @@ private struct SidebarRow: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let quota = subviews[2].sizeThatFits(.unspecified).width, cue = subviews[3].sizeThatFits(.unspecified).width
-        let side = max(subviews[0].sizeThatFits(.unspecified).width, quota + Self.gap + cue)
+        let left = subviews[0].sizeThatFits(.unspecified).width, right = quota + Self.gap + cue
+        // 中间那组在屏幕正中放得下就放正中，放不下（额度钮写着数、比圆钮宽）就放在左右两组之间，不为对称把标题挤掉
+        let span = max(bounds.width - left - right - 2 * Self.gap, 0)
+        let segment = subviews[1].sizeThatFits(ProposedViewSize(width: span, height: row)).width
+        let centered = segment / 2 + max(left, right) + Self.gap <= bounds.width / 2
         subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: .unspecified)
-        subviews[1].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top,
-                          proposal: ProposedViewSize(width: max(bounds.width - 2 * (side + Self.gap), 0), height: row))
+        subviews[1].place(at: CGPoint(x: centered ? bounds.midX : bounds.minX + left + Self.gap + span / 2, y: bounds.minY), anchor: .top,
+                          proposal: ProposedViewSize(width: span, height: row))
         subviews[2].place(at: CGPoint(x: bounds.maxX - cue - Self.gap, y: bounds.minY), anchor: .topTrailing, proposal: .unspecified)
         subviews[3].place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: .unspecified)
     }
