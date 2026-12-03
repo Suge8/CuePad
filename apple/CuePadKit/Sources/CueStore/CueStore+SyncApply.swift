@@ -96,6 +96,8 @@ extension CueStore {
     }
     guard let local = try readSyncRow(table, remote.id) else {
       if pushed != nil { return }
+      // 本机发出过、又已删掉：这是删之前发出去的某一版到了服务器（`sentModifiedAt` 只记最早一次没确认的发送，认不全较新的回声），记下它在服务器上，删接着发出去。
+      if sent != nil { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       try overwrite(remote)
       try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
       return
@@ -141,7 +143,8 @@ extension CueStore {
       return
     }
 
-    if let pushed, remote.modifiedAt <= pushed { return }
+    // 服务器上这版不比已知的新（删后被旧版重建、对方时钟慢）：本机照样胜出，但要换上它的系统字段，否则推送永远以版本冲突被拒。
+    if let pushed, remote.modifiedAt <= pushed { return try setMetadata(table, remote.id, systemFields, pushed: pushed) }
 
     let remoteWins = remote.modifiedAt >= local.modifiedAt
     if table == .cards, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody {
@@ -151,8 +154,9 @@ extension CueStore {
       try overwrite(remote)
       try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
     } else {
-      // 本机版本留下并继续待推送，但要带上服务器最新的系统字段，否则推送会再次冲突。
-      try setMetadata(table, remote.id, systemFields, pushed: pushed ?? 0)
+      // 本机版本留下并继续待推送，但要带上服务器最新的系统字段，否则推送会再次冲突；
+      // 记下已比过的服务器版本，同一版再到（重复投递、下一次推送又冲突）就不再比、不再多留一份冲突副本。
+      try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
     }
   }
 
@@ -182,11 +186,14 @@ extension CueStore {
     try apply(try CardLinks(db).repairs(touching: changed))
   }
 
+  /// 同一张卡落败的同一段正文只留一份副本，不论哪台、第几次比出来：副本的 id 由原卡与这段正文定。
   private func insertConflictCopy(of loser: SyncRow, keeping winner: SyncRow) throws {
+    let id = DeterministicID.uuid("conflict-copy/\(winner.id)/\(loser.text("body") ?? "")").uuidString.lowercased()
+    guard try db.first("SELECT 1 FROM cards WHERE id = ?", [id], { _ in true }) == nil else { return }
     let first = try db.first("SELECT MIN(sortKey) FROM cards WHERE projectID = ?", [winner.fields["projectID"] ?? .null]) { $0.textOrNil(0) } ?? nil
     let now = Date.stamp
     var fields = loser.fields
-    fields["id"] = .text(UUID().uuidString.lowercased())
+    fields["id"] = .text(id)
     fields["projectID"] = winner.fields["projectID"] ?? .null
     fields["conflictOf"] = .text(winner.id)
     fields["sortKey"] = .text(SortKey.before(first))

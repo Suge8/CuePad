@@ -45,7 +45,7 @@ struct ReceiptTests {
         }
         func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
             try reachable()
-            return await inner.changes(since: token, keys: keys)
+            return try await inner.changes(since: token, keys: keys)
         }
         func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
             try reachable()
