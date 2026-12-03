@@ -15,6 +15,9 @@ final class CueLiveActivity {
     let store: CueStore
     let sync: (any SyncControlling)?
     let device: String?
+    /// 资料所属确认过、够得着 Mac：远程那一份内容此刻算数。只问这一句的地方不读库。
+    let remoteKnown: () -> Bool
+    /// 按已对账的当前库取远程那一份内容（读库，只在要开、要换活动时取）；`remoteKnown` 为假时是 nil。
     let remoteState: () throws -> CueActivityState?
     var restoration: Task<Void, Never>?
     private var remoteStarts: [Task<Void, Never>] = []
@@ -27,10 +30,13 @@ final class CueLiveActivity {
     var phaseTasks: [Task<Void, Never>] = []
     var diagnosticTasks: [String: Task<Void, Never>] = [:]
 
-    init(store: CueStore, sync: (any SyncControlling)?, device: String?, diagnostics: Diagnostics, remoteState: @escaping () throws -> CueActivityState?) {
+    init(store: CueStore, sync: (any SyncControlling)?, device: String?, diagnostics: Diagnostics, remoteKnown: @escaping () -> Bool,
+        remoteState: @escaping () throws -> CueActivityState?
+    ) {
         self.store = store
         self.sync = sync
         self.device = device
+        self.remoteKnown = remoteKnown
         self.remoteState = remoteState
         self.diagnostics = diagnostics
         trace(.processStarted)
@@ -105,7 +111,7 @@ final class CueLiveActivity {
         var running = Self.running.first
         if let running, running.attributes.remoteUpdates == true {
             if observers[running.id] == nil {
-                guard try remoteState() != nil else {
+                guard remoteKnown() else {
                     trace(.blocked, activityID: running.id, reason: "remoteStateUnavailable/restore")
                     return
                 }
