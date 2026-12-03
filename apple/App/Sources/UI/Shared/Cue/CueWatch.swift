@@ -69,6 +69,7 @@ final class CueWatch {
     }
 
     @ObservationIgnored private var aging: Task<Void, Never>?
+    @ObservationIgnored private var agingAt: Date?
     @ObservationIgnored private var wokeSeen: Date?
     @ObservationIgnored private var releasing: Task<Void, Never>?
 
@@ -93,12 +94,20 @@ final class CueWatch {
         }
     }
 
+    /// 下一次过期的时刻没变就留着原来的计时：取消了的 `Task.sleep` 要到原定时刻才放掉它的计时器（`CueStore+Observe` 同一处理），
+    /// 每次变化都重建，流式时每秒留下一两个挂到那一刻（常是十分钟后）的计时器。睡到钟面过了那一刻才换下一个，不然换回同一时刻就不再计时。
     private func show(_ next: CueNow) {
         now = next
+        let at = next.nextChange(after: .now)
+        guard at != agingAt else { return }
+        agingAt = at
         aging?.cancel()
-        guard let at = next.nextChange(after: .now) else { return }
+        guard let at else { return }
         aging = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(at.timeIntervalSinceNow))) != nil, let self else { return }
+            while Date.now < at {
+                guard (try? await Task.sleep(for: .seconds(at.timeIntervalSinceNow))) != nil else { return }
+            }
+            guard let self else { return }
             show(now.aged(to: at))
         }
     }
