@@ -108,7 +108,7 @@ final class FuzzRun {
   /// 哪台出现过的冲突副本：副本 id → 原卡与正文。
   var copies: [String: (original: String, body: String)] = [:]
   var copiesOn: [Int: Set<String>] = [:]
-  var lastStamp: Int64 = 0
+  var lastWriteAt: Int64 = 0
   var counter = 0
   var log: [String] = []
   var acting = 0
@@ -118,7 +118,11 @@ final class FuzzRun {
     let cloud = cloud
     devices = []
     devices = try ["mac", "phone", "ipad"].map { name in
-      let rig = try Rig()
+      // 各台的钟按种子固定地快或慢：0、几十毫秒（与操作交错）、几秒、几分钟（真机上手机与 Mac 常差这么多）。
+      let scale = dice.pick([0, 50, 5_000, 300_000])!
+      let skew = TimeInterval(dice.roll(2 * scale + 1) - scale) / 1000
+      let rig = try Rig(timing: Timing(now: { Date().addingTimeInterval(skew) }, sleep: Timing.system.sleep))
+      log.append("\(name) 的钟 \(skew >= 0 ? "+" : "")\(skew) 秒")
       return Device(name: name, rig: rig, puller: ZonePuller(source: Tap(cloud: cloud, run: self), coordinator: rig.coordinator))
     }
   }
@@ -210,13 +214,16 @@ final class FuzzRun {
       lastWrites[key, default: [:]][d] = .deleted
       deletedEver.insert(key)
     }
-    lastStamp = max(lastStamp, after.values.max() ?? 0)
+    lastWriteAt = Self.realMillisecond
   }
 
-  /// 每次写落在不同的毫秒、且晚于拉取合并时给的"较新者 + 1"：同一毫秒的两次写在 `modifiedAt` 上分不出先后，真机上一次往返远长于 1 毫秒。
+  /// 每次写落在真实时间的不同毫秒：同一毫秒的两次写在 `modifiedAt` 上分不出先后，真机上一次往返远长于 1 毫秒。
+  /// 钟差带来的撞车（慢的一台写在已有版本 + 1 上）照常发生。
   private func nextMillisecond() async throws {
-    while Int64((Date.now.timeIntervalSince1970 * 1000).rounded()) <= lastStamp + 1 { try await Task.sleep(for: .microseconds(200)) }
+    while Self.realMillisecond <= lastWriteAt + 1 { try await Task.sleep(for: .microseconds(200)) }
   }
+
+  private static var realMillisecond: Int64 { Int64((Date.now.timeIntervalSince1970 * 1000).rounded()) }
 
   /// 副本在哪台没了（收回或拉到删除）也算删过：收回与别处改副本并发时，同删与改并发一样谁后到服务器谁留下。
   func observe(_ d: Int) throws {

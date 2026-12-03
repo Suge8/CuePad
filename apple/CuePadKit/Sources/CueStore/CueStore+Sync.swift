@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 package struct SyncKey: Hashable, Sendable {
@@ -28,6 +29,15 @@ package struct SyncRow: Codable, Equatable, Sendable {
 
   func text(_ column: String) -> String? {
     if case .text(let value)? = fields[column] { value } else { nil }
+  }
+
+  /// 这一版内容的指纹，认"拉到的是不是本机发出的那一版"：时间戳会撞，两台从同一版各改一次、钟都比那一版的作者慢时，都记成那一版 + 1。
+  /// 发出时与拉到时都取自同一种记录映射（`RecordMapper.row`），字段一样指纹就一样。
+  var digest: Int64 {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let hash = SHA256.hash(data: (try? encoder.encode(fields)) ?? Data())
+    return hash.withUnsafeBytes { $0.loadUnaligned(as: Int64.self) }
   }
 }
 
@@ -216,19 +226,19 @@ extension CueStore {
     return synced
   }
 
-  package func reserveForUpload(_ versions: [(name: String, table: Table, modifiedAt: Int64)]) throws -> Set<String> {
+  package func reserveForUpload(_ versions: [SyncRow]) throws -> Set<String> {
     let pushed = Dictionary(
       uniqueKeysWithValues: try db.query(
         "SELECT recordName, pushedModifiedAt FROM syncRecords WHERE recordName IN (SELECT value FROM json_each(?)) AND pushedModifiedAt IS NOT NULL",
-        [JSONColumn.encode(versions.map(\.name))]) { ($0.text(0), $0.int(1)) })
-    let accepted = Set(versions.filter { version in pushed[version.name].map { version.modifiedAt <= $0 } == true }.map(\.name))
-    let deliveries = versions.filter { $0.table == .deliveryRequests && !accepted.contains($0.name) }
+        [JSONColumn.encode(versions.map(\.id))]) { ($0.text(0), $0.int(1)) })
+    let accepted = Set(versions.filter { version in pushed[version.id].map { version.modifiedAt <= $0 } == true }.map(\.id))
+    let deliveries = versions.filter { $0.table == .deliveryRequests && !accepted.contains($0.id) }
     guard !deliveries.isEmpty else { return accepted }
     return try write {
       var obsolete = accepted
       for version in deliveries {
-        guard try db.first("SELECT 1 FROM deliveryRequests WHERE id = ? AND modifiedAt = ?", [version.name, version.modifiedAt], { _ in true }) != nil else {
-          obsolete.insert(version.name)
+        guard try db.first("SELECT 1 FROM deliveryRequests WHERE id = ? AND modifiedAt = ?", [version.id, version.modifiedAt], { _ in true }) != nil else {
+          obsolete.insert(version.id)
           continue
         }
         try noteSentVersions([version])
@@ -237,18 +247,20 @@ extension CueStore {
     }
   }
 
-  package func noteSent(_ versions: [(name: String, table: Table, modifiedAt: Int64)]) throws {
+  package func noteSent(_ versions: [SyncRow]) throws {
     try write { try noteSentVersions(versions) }
   }
 
-  private func noteSentVersions(_ versions: [(name: String, table: Table, modifiedAt: Int64)]) throws {
+  /// 记下最早一次还没确认的发送：它的指纹认回声（`applyVersion`），它的时间戳只用来判断它已确认、空出位置给下一次发送
+  /// （服务器上已知的版本不比它早：本机这版或在它之上改出的版本已在服务器上，它的回声不会再来）。
+  private func noteSentVersions(_ versions: [SyncRow]) throws {
     for version in versions {
       try db.run(
         """
-        INSERT INTO syncRecords (recordName, recordType, sentModifiedAt) VALUES (?, ?, ?)
-        ON CONFLICT(recordName) DO UPDATE SET sentModifiedAt = excluded.sentModifiedAt
+        INSERT INTO syncRecords (recordName, recordType, sentModifiedAt, sentDigest) VALUES (?, ?, ?, ?)
+        ON CONFLICT(recordName) DO UPDATE SET sentModifiedAt = excluded.sentModifiedAt, sentDigest = excluded.sentDigest
         WHERE syncRecords.sentModifiedAt IS NULL OR syncRecords.sentModifiedAt <= COALESCE(syncRecords.pushedModifiedAt, -1)
-        """, [version.name, version.table.rawValue, version.modifiedAt])
+        """, [version.id, version.table.rawValue, version.modifiedAt, version.digest])
     }
   }
 

@@ -99,7 +99,7 @@ extension FuzzRun {
     let cloudNames = Set(await cloud.records(final.values.flatMap { rows in rows.keys.map { CKRecord.ID(recordName: $0, zoneID: testZone) } }).map(\.recordID.recordName))
     let localNames = Set(final.values.flatMap(\.keys))
     if cloudNames != localNames { failures.append("云上缺：\(localNames.subtracting(cloudNames).map { $0.prefix(8) })") }
-    return failures.isEmpty ? [] : failures + history(failures)
+    return failures.isEmpty ? [] : failures + [log.prefix(devices.count).joined(separator: "，")] + history(failures)
   }
 
   private func dump(_ device: Device) throws -> [Table: [String: [String]]] {

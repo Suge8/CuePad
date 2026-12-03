@@ -71,10 +71,7 @@ extension SyncCoordinator {
       batch.drains = (lane, generation)
     }
     do {
-      try await store.noteSent(batch.saves.compactMap { record in
-        guard let table = RecordMapper.table(named: record.recordType), let stamp = record.modifiedAt else { return nil }
-        return (record.recordID.recordName, table, stamp)
-      })
+      try await store.noteSent(batch.saves.compactMap(RecordMapper.row(from:)))
     } catch {
       failed(error)
       throw error
@@ -93,10 +90,7 @@ extension SyncCoordinator {
   }
 
   func reserveForUpload(_ prepared: OutgoingBatch) async throws -> (batch: OutgoingBatch, obsolete: Set<String>) {
-    let obsolete = try await store.reserveForUpload(prepared.saves.compactMap { record in
-      guard let table = RecordMapper.table(named: record.recordType), let stamp = record.modifiedAt else { return nil }
-      return (record.recordID.recordName, table, stamp)
-    })
+    let obsolete = try await store.reserveForUpload(prepared.saves.compactMap(RecordMapper.row(from:)))
     var batch = prepared
     batch.drop(obsolete)
     return (batch, obsolete)
@@ -121,11 +115,11 @@ extension SyncCoordinator {
     guard canSync else { throw SyncPaused() }
     guard fileUploads.insert(name).inserted else { return nil }
     do {
-      guard let record = try await record(for: recordID(name)), let stamp = record.modifiedAt else {
+      guard let record = try await record(for: recordID(name)), let row = RecordMapper.row(from: record) else {
         fileUploads.remove(name)
         return nil
       }
-      try await store.noteSent([(name, .attachments, stamp)])
+      try await store.noteSent([row])
       return record
     } catch {
       fileUploads.remove(name)
