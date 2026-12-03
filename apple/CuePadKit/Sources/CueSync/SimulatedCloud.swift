@@ -43,7 +43,8 @@ actor SimulatedCloud: SyncCloud {
     case offline
     /// 服务器收下了，回复没到。
     case replyLost
-    case failing(Set<CKRecord.ID>)
+    /// 这几条各以给的错误失败，其余照常。
+    case failing([CKRecord.ID: CKError])
     /// 拉取的令牌往回退这么多步，已给过的变更再给一遍。
     case replay(Int)
     case tokenExpired
@@ -54,7 +55,7 @@ actor SimulatedCloud: SyncCloud {
     self.fault = fault
   }
 
-  private static var offline: CKError { CKError(.networkUnavailable, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]) }
+  static var offline: CKError { CKError(.networkUnavailable, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]) }
 
   func signIn(_ account: String) {
     self.account = account
@@ -112,17 +113,17 @@ actor SimulatedCloud: SyncCloud {
 
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) -> SentRecords {
     let fault = uploadsFail ? .offline : self.fault(.upload(saving.map(\.recordID) + deleting))
-    let failing: Set<CKRecord.ID> =
+    let failing: [CKRecord.ID: CKError] =
       switch fault {
-      case .offline: Set(saving.map(\.recordID) + deleting)
-      case .failing(let ids): ids
-      default: []
+      case .offline: Dictionary((saving.map(\.recordID) + deleting).map { ($0, Self.offline) }, uniquingKeysWith: { $1 })
+      case .failing(let errors): errors
+      default: [:]
       }
     var sent = SentRecords()
     for record in saving {
       let server = zone[record.recordID]?.record
-      if failing.contains(record.recordID) {
-        sent.failedSaves.append((record, Self.offline))
+      if let error = failing[record.recordID] {
+        sent.failedSaves.append((record, error))
       } else if let server, server.recordChangeTag != record.recordChangeTag {
         sent.failedSaves.append((record, CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: server.withoutFile])))
       } else if server == nil, record.recordChangeTag != nil {
@@ -135,8 +136,8 @@ actor SimulatedCloud: SyncCloud {
       }
     }
     for id in deleting {
-      guard !failing.contains(id) else {
-        sent.failedDeletes.append((id, Self.offline))
+      if let error = failing[id] {
+        sent.failedDeletes.append((id, error))
         continue
       }
       sent.deleted.append(id)

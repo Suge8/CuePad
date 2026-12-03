@@ -88,14 +88,14 @@ extension CloudSync {
 
   func checkAccount(_ check: AccountGate.Check, _ cloud: any SyncCloud, _ generation: SyncGeneration) async -> Bool {
     do {
-      let status = try await withDeadline(RequestLimits.request) { try await cloud.accountStatus() }
+      let status = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountStatus() }
       await coordinator.accountStatus(status, from: check)
       switch status {
       case .available: break
       case .noAccount, .restricted: return await conclude(check, generation, .accountChange)
       default: return await conclude(check, generation, .retry)
       }
-      let name = try await withDeadline(RequestLimits.request) { try await cloud.accountName() }
+      let name = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountName() }
       await coordinator.account(name, from: check)
     } catch {
       guard isLatest(check) else { return false }
