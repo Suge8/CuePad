@@ -48,7 +48,7 @@ nonisolated struct QuotaMeter: Equatable {
     let product: String
     let identity: String?
     let source: String?
-    /// 经哪家看到的：同一个产品名有几行时，没有账号名可写的行写它（Pi 与 Claude Code 各自看到的 Claude 号证明不了是同一个，各出一行）
+    /// Pi 看到的号写“Pi”：同一个产品名有几行时，没有账号名可写的 Pi 的行靠它与那一家自己报的分开（两边证明不了是同一个号，各出一行）
     let via: String?
     var shownIdentity: String?
     let status: Status?
@@ -69,7 +69,7 @@ nonisolated struct QuotaMeter: Equatable {
         account = Dotted(quota.account?.label(provider: quota.provider) ?? Provider(id: quota.provider).account, source).visible
         (product, identity) = Self.names(quota)
         self.source = source
-        via = quota.account?.source == nil ? quota.reporter.name : nil
+        via = quota.account?.source == nil && quota.reporter == .pi ? AgentKind.pi.name : nil
         usageURL = quota.account?.usageURL(provider: quota.provider)
         status = switch quota.reading(at: now) {
         case .observed: quota.isStale(at: now) ? quota.observedAt.map(Status.stale) : nil
