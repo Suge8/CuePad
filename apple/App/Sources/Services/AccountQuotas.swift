@@ -127,17 +127,21 @@ extension AppServices {
         }
     }
     #else
+    /// 两类 Mac：有能报额度的会话在线的；库里记着自己查额度的家（`AgentKind.reportsQuota`）的额度的，这类没有会话可看，问之前先看它在不在线
     private var quotaBatch: AccountQuotas.Batch {
-        let hosts = Array(Set(sessionFeed.live.filter { $0.state.capabilities.contains(.quota) }.map(\.state.hostID))).sorted()
-        return AccountQuotas.Batch(key: hosts) { await self.queryQuota(on: hosts) }
+        let live = Set(sessionFeed.live.filter { $0.state.capabilities.contains(.quota) }.map(\.state.hostID))
+        let own = Set(accountQuotas.items.filter { AgentKind.reportingQuota($0.provider) != nil }.map(\.hostID))
+        let hosts = live.union(own).sorted()
+        return AccountQuotas.Batch(key: hosts) { await self.queryQuota(on: hosts, live: live) }
     }
 
-    private func queryQuota(on hosts: [String]) async -> ShownText? {
-        guard !hosts.isEmpty else { return ShownText("没有连着 Pi 会话的 Mac") }
+    private func queryQuota(on hosts: [String], live: Set<String>) async -> ShownText? {
+        guard !hosts.isEmpty else { return ShownText("没有能查额度的 Mac") }
         return await withTaskGroup(of: ShownText?.self) { group in
             for host in hosts {
                 group.addTask { [self] in
                     do {
+                        if !live.contains(host) { guard try await store.macOnline(host) else { return nil } }
                         var request = try await store.requestQuotaRefresh(on: host)
                         if await sync?.send(recordNames: [request.id.uuidString.lowercased()]) != true {
                             guard let latest = try await store.latest(of: request) else { throw CueStoreError.notFound }

@@ -18028,6 +18028,22 @@
         }
       }
     },
+    "没有能查额度的 Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Mac can check usage right now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有能查额度的 Mac"
+          }
+        }
+      }
+    },
     "没有认得出的周额度" : {
       "localizations" : {
         "en" : {
@@ -18056,22 +18072,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有读数"
-          }
-        }
-      }
-    },
-    "没有连着 Pi 会话的 Mac" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Mac has a Pi session online"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有连着 Pi 会话的 Mac"
           }
         }
       }
@@ -18168,6 +18168,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没能保存"
+          }
+        }
+      }
+    },
+    "没能删掉已断开的 Agent 的额度：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t remove usage for disconnected agents: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能删掉已断开的 Agent 的额度：%@"
           }
         }
       }

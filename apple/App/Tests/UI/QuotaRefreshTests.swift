@@ -30,6 +30,26 @@ struct QuotaRefreshTests {
         try await eventually("会话与额度到界面") { !services.sessionFeed.live.isEmpty && !services.accountQuotas.items.isEmpty }
     }
 
+    @Test func 只有自己查额度的家的Mac_在线才问它() async throws {
+        try await store.recordQuota(
+            QuotaReport(provider: try #require(AgentKind.agy.modelProvider), windows: [], complete: true, account: PiAccount(kind: .oauth, scope: "agy")),
+            host: "mac-y")
+        await services.sync?.start()
+        services.startSessionFeed()
+        services.startAccountQuotas()
+        try await eventually("额度到界面") { services.quotaRefreshKey == ["mac-y"] }
+
+        #expect(await services.refreshQuota(.manual) == nil)
+        #expect(try await quotaRequests().isEmpty, "那台 Mac 不在线：不问")
+
+        try await store.recordMacPresence(host: "mac-y") { true }
+        let mac = DeliveryExecutor(store: store, hostID: "mac-y", onIssue: { _ in }) { _, _ in .succeeded }
+        try await mac.start()
+        defer { await mac.stop() }
+        #expect(await services.refreshQuota(.manual) == nil)
+        #expect(try await quotaRequests().map(\.hostID) == ["mac-y"])
+    }
+
     @Test func 没查到保留原因_冷却内自动不再问_重试照问() async throws {
         try await macWithQuota(.pi)
         #expect(services.quotaRefreshKey == ["mac-x"])
