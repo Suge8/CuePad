@@ -17,10 +17,14 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     /// 刚完的（做完、新回复）让已有的实时活动再留到的时刻：两轮之间不收了又开，远程开一只要亮屏提醒、还占系统的额度。
     /// 从没截过的全量里取（`items` 只列得下几行，旧的未读回复会把刚到的挤出去）。
     var lingersUntil: Date? = nil
+    /// Cue 在忙时，库里它最后一次有动静的时刻（`CueNow(_:at:local:)` 取）：忙着却这么久没动静就显示状态未确认（`staleAt`）。
+    /// 不用读的时刻 `at`：库里别处一有写入就重读，`at` 跟着变，没动静的 Cue 也永远不过时，内容没变也要重载小组件、重推实时活动。
+    /// 旧版本发来、写下的没有它，按 `at` 算。
+    var heard: Date? = nil
 
     enum CodingKeys: String, CodingKey {
         case name, cue, tally, advancing, subagents, items, first, at, elsewhere, agentCount
-        case decay = "x", unconfirmed = "u", cueUntil = "v", lingersUntil = "l"
+        case decay = "x", unconfirmed = "u", cueUntil = "v", lingersUntil = "l", heard = "h"
     }
 
     enum Brain: Codable, Hashable, Sendable {
@@ -110,7 +114,8 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     var glance: Set<String> { Set(items.map { "\($0.id)/\($0.kind.tone)" }) }
 
     var staleAfter: TimeInterval { isBusy ? Self.fastStale : Self.slowStale }
-    var staleAt: Date { min(at.addingTimeInterval(staleAfter), cueUntil ?? .distantFuture) }
+    var lastHeard: Date { heard ?? at }
+    var staleAt: Date { min(lastHeard.addingTimeInterval(staleAfter), cueUntil ?? .distantFuture) }
 
     var settled: CueNow {
         guard isBusy else { return self }
@@ -142,7 +147,6 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
     func same(as other: CueNow) -> Bool {
         var other = other
-        if isBusy || other.isBusy, staleAt != other.staleAt { return false }
         guard isLive == other.isLive else { return false }
         other.at = at
         return self == other

@@ -122,7 +122,7 @@ struct CueLockScreen: View {
                     ForEach(poster.rows.prefix(rows)) { PosterRow(item: $0, signal: signal).transition(.blurReplace) }
                 }
                 .padding(.top, 5)
-                if stale { Text(now.at, style: .relative).font(IslandType.posterWord).foregroundStyle(signal.soft).padding(.top, 4) }
+                if stale { Text(now.lastHeard, style: .relative).font(IslandType.posterWord).foregroundStyle(signal.soft).padding(.top, 4) }
             }
             .padding(.trailing, Self.beside)
         }

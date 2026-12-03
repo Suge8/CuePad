@@ -86,7 +86,6 @@ nonisolated struct RuntimeTimeline {
     var shownIDs: [Int: String] = [:]
 
     init(_ digest: CueDigest, at moment: Speech.Moment) {
-        let now = moment.now
         let source = digest.tally
         tally = CueNow.Tally(asks: source.waiting.count, reply: source.replies.count)
         advancing = source.advancing.count
@@ -113,7 +112,8 @@ nonisolated struct RuntimeTimeline {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
                 entry.pending += 1
-                let due = min(Speech.deadline(request) ?? now + CueNow.fastStale, now + CueNow.fastStale)
+                let heard = request.modifiedAt + CueNow.fastStale
+                let due = min(Speech.deadline(request) ?? heard, heard)
                 events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1))
             }
             for session in states {
