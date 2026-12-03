@@ -38,7 +38,7 @@ extension CueStore {
     let proofs = candidates.compactMap(\.proof)
     guard !proofs.isEmpty else { return }
     try write {
-      let quotas = try select(AccountQuota.self, where: "hostID = ?", [host]).filter { AgentKind.reportingQuota($0.provider) == nil }
+      let quotas = try select(AccountQuota.self, where: "hostID = ?", [host]).filter { $0.reporter == .pi }
       var owners: [String: Set<String>] = [:]
       let recorded = try sourceOwners(on: host)
       for quota in quotas where quota.account?.route == nil {
@@ -88,7 +88,7 @@ extension CueStore {
     if let start = report.requestedAt, let previous = existing?.requestedAt, start < previous { return false }
     var removed = false
     if report.account.route == nil {
-      let unresolved = AccountQuota.recordID(provider: report.provider, host: host, account: PiAccount(kind: report.account.kind))
+      let unresolved = AccountQuota.recordID(provider: report.provider, host: host, account: ModelAccount(kind: report.account.kind))
       if report.account.scope == nil {
         let since = report.status == .failed ? report.requestedAt : nil
         if try hasProvenPeer(of: report, on: host, since: since) || Self.proves(proofs, report.provider, report.account.kind, since: since ?? .distantPast) { return false }
@@ -135,7 +135,7 @@ extension CueStore {
     return true
   }
 
-  private static func proves(_ proofs: [PiProof], _ provider: String, _ kind: PiAccount.Kind, since: Date) -> Bool {
+  private static func proves(_ proofs: [PiProof], _ provider: String, _ kind: ModelAccount.Kind, since: Date) -> Bool {
     proofs.contains { $0.provider == provider && $0.account.kind == kind && $0.at >= since }
   }
 
@@ -155,13 +155,13 @@ extension CueStore {
     return Dictionary(rows.map { ($0.0, Self.decodeOwners($0.1)) }, uniquingKeysWith: { $1 })
   }
 
-  private func mergeOwners(_ owners: [String: Date], into id: UUID, kind: PiAccount.Kind, host: String) throws -> Bool {
+  private func mergeOwners(_ owners: [String: Date], into id: UUID, kind: ModelAccount.Kind, host: String) throws -> Bool {
     guard !owners.isEmpty, let text = try db.first("SELECT owners FROM accountQuotas WHERE id = ?", [id], { $0.textOrNil(0) }) else { return false }
     let merged = (text.map(Self.decodeOwners) ?? [:]).merging(owners, uniquingKeysWith: max)
     try db.run("UPDATE accountQuotas SET owners = ? WHERE id = ?", [Self.encodeOwners(merged), id])
     var removed = false
     for (provider, at) in owners {
-      let unresolved = AccountQuota.recordID(provider: provider, host: host, account: PiAccount(kind: kind))
+      let unresolved = AccountQuota.recordID(provider: provider, host: host, account: ModelAccount(kind: kind))
       guard let pending = try find(AccountQuota.self, unresolved), pending.requestedAt.map({ $0 <= at }) ?? true else { continue }
       try db.run("DELETE FROM accountQuotas WHERE id = ?", [unresolved])
       removed = true
@@ -186,10 +186,13 @@ extension CueStore {
     }
   }
 
-  /// 自己查额度的家里没接入的，删掉这台 Mac 上它的额度
+  /// 没接入的家报过的额度删掉（这台 Mac 上的）：额度的去留跟着报它的那一家的接入走
   public func forgetQuotas(exceptConnected connected: Set<AgentKind>, on host: String) throws {
-    let providers = AgentKind.allCases.filter { $0.reportsQuota && !connected.contains($0) }.compactMap(\.modelProvider)
-    try write { for provider in providers { try db.run("DELETE FROM accountQuotas WHERE hostID = ? AND provider = ?", [host, provider]) } }
+    try write {
+      for quota in try select(AccountQuota.self, where: "hostID = ?", [host]) where !connected.contains(quota.reporter) {
+        try db.run("DELETE FROM accountQuotas WHERE id = ?", [quota.id])
+      }
+    }
   }
 
   public func requestQuotaRefresh(on host: String) throws -> DeliveryRequest {
@@ -215,6 +218,6 @@ public struct QuotaWitness: Sendable {
 
 private struct QuotaCandidate {
   let provider: String
-  let account: PiAccount?
+  let account: ModelAccount?
   let proof: PiProof?
 }

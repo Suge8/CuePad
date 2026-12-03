@@ -119,14 +119,18 @@ public protocol AgentRuntime: AnyObject {
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
     /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）与侧栏里点项目、从项目开新会话时调：会话既不落文件、也没有事件可跟的家趁这时重列
     func recheck()
-    /// 自己查得到账号额度的家（`AgentKind.reportsQuota`）：额度刷新的那一次（`AccountQuotas`）连同在线的 Pi 会话一起问它，结果记进库
+    /// 额度刷新的那一次（`AccountQuotas`）问每家已接入的：这家看得到的号报一次额度。报告与会话里官方顺带给的一样经桥（`SessionChange.quota`）进库，
+    /// 查不到的也报（记成查询失败）再抛出。报不了额度的家（OpenCode、DeepSeek Harness）什么也不做。
     func refreshQuota() async throws
+    /// 额度来源的标识，变了 App 就再问一次（`AccountQuotas`）；只有 Pi 的来源随在线会话变
+    var quotaSources: [String] { get }
 }
 
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
     public func recheck() {}
     public func refreshQuota() async throws {}
+    public var quotaSources: [String] { [] }
 
     func configure(
         opened id: Session.ID, name: String?, model: ModelKey?, thinking: ThinkingLevel?, on bridge: Bridge

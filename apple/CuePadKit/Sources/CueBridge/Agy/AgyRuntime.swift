@@ -16,7 +16,7 @@ import OSLog
 public final class AgyRuntime: AgentRuntime {
     static let log = Logger(subsystem: AppIdentity.id, category: "agy")
 
-    private let bridge: Bridge
+    let bridge: Bridge
     private let paths: AgentPaths
     let store: CueStore
     let hostID: String
@@ -233,7 +233,7 @@ struct AgyDialect: ACPDialect {
 
     var agent: AgentKind { .agy }
     var arguments: [String] { Self.arguments }
-    var account: PiAccount? { AgyRuntime.account }
+    var account: ModelAccount? { AgyRuntime.account }
 
     func brain(_ config: CueBrainConfig, directory: URL) throws -> ACPBrainSetup {
         throw HostedSessionError.rejected(String(localized: "Antigravity 不能当 Cue"))

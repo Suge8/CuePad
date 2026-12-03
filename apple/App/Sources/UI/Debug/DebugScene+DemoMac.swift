@@ -18,10 +18,10 @@ extension DebugScene {
         if quotaFails {
             Task {
                 var answering: Set<String> = [host]
-                for await hosts in Observations({ services.quotaRefreshKey }) {
+                for await hosts in Observations({ services.accountQuotas.macs.map(\.hostID) }) {
                     for other in hosts where answering.insert(other).inserted {
                         let executor = DeliveryExecutor(store: store, hostID: other, onIssue: { abandon("演示 Mac 读写库", $0) }) { request, _ in
-                            request.mode == .known(.quota) ? .failed(ShownText("这台 Mac 上没有在线的 Pi 会话")) : .succeeded
+                            request.mode == .known(.quota) ? .failed(ShownText("这台 Mac 上没有接入的 Agent")) : .succeeded
                         }
                         await running("演示 Mac 答额度") { try await executor.start() }
                     }
@@ -69,7 +69,7 @@ extension DebugScene {
                 try await AppServices.fillStep(request.content, in: store, runtimes: [:])
                 #endif
             case .quota:
-                if quotaFails { return .failed(ShownText("这台 Mac 上没有在线的 Pi 会话")) }
+                if quotaFails { return .failed(ShownText("这台 Mac 上没有接入的 Agent")) }
             case .tidy, .libraryEdit:
                 return await DemoAgentLibrary.apply(request, store: store) ?? .failed(ShownText(SendError.unsupportedMode(request.mode.rawValue)))
             case .end:

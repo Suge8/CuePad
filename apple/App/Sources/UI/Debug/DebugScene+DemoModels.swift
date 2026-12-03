@@ -53,7 +53,7 @@ extension DebugScene {
 
     static let demoModels: ModelState = {
         var opus = model("anthropic", "claude-opus-5-5-20260901", "Claude Opus 5.5", [.low, .medium, .high, .max])
-        opus.account = PiAccount(kind: .oauth, scope: "demo-anthropic")
+        opus.account = ModelAccount(kind: .oauth, scope: "demo-anthropic")
         return ModelState(model: opus, thinking: .known(.medium), models: [
             opus,
             model("anthropic", "claude-sonnet-5-20260801", "Claude Sonnet 5", [.off, .low, .medium, .high]),

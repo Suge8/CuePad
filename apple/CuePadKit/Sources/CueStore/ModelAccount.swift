@@ -1,6 +1,6 @@
 import Foundation
 
-public struct PiAccount: Sendable, Equatable, Hashable, Codable {
+public struct ModelAccount: Sendable, Equatable, Hashable, Codable {
   public enum Kind: String, Sendable, Codable { case oauth, apiKey }
   public let kind: Kind
   public let scope: String?
@@ -16,7 +16,7 @@ public struct PiAccount: Sendable, Equatable, Hashable, Codable {
     self.name = name
   }
 
-  public func matches(_ other: PiAccount?) -> Bool {
+  public func matches(_ other: ModelAccount?) -> Bool {
     scope != nil && kind == other?.kind && scope == other?.scope && source == other?.source
   }
 

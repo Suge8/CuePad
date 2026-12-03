@@ -16,5 +16,12 @@ public struct QuotaDetails: Codable, Equatable, Sendable {
     public var resetsAt: Date?
   }
 
+  public init(kind: String, plan: String? = nil, balance: String? = nil, values: [Value] = []) {
+    self.kind = kind
+    self.plan = plan
+    self.balance = balance
+    self.values = values
+  }
+
   public var hasReading: Bool { balance != nil || !values.isEmpty }
 }

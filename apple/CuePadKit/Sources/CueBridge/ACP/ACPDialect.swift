@@ -20,7 +20,7 @@ protocol ACPDialect: Sendable {
     func acceptsImages(_ agent: JSONValue) -> Bool
     func ask(_ method: String, _ params: JSONValue) -> ACPAsk?
     /// 这家的模型记在哪个号的额度上（`ModelOption.account`，对上 `AccountQuota`）；额度不经 CuePad 的为 nil
-    var account: PiAccount? { get }
+    var account: ModelAccount? { get }
 }
 
 struct ACPBrainSetup {
@@ -53,7 +53,7 @@ enum ACPSignal {
 }
 
 extension ACPDialect {
-    var account: PiAccount? { nil }
+    var account: ModelAccount? { nil }
     var connectsMCPLater: Bool { false }
     var queuesPrompts: Bool { false }
 

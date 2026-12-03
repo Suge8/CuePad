@@ -49,6 +49,8 @@ final class RecordingHost: AgentRuntime {
     func start() {}
     func stop() -> @concurrent @Sendable () async -> Void { {} }
     var hostedSessionsOutliveApp: Bool { true }
+    func refreshQuota() async throws { try await bridge.refreshPiQuota() }
+    var quotaSources: [String] { bridge.piQuotaSources }
 
     func resume(_ session: IndexedSession) async throws -> String {
         calls.append(.resume(sessionFile: session.path, directory: session.cwd))

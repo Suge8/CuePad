@@ -12,7 +12,7 @@ struct AuthIsolationTests {
         defer { rig.shutdown() }
         try await rig.store.recordQuota(QuotaReport(provider: "anthropic", windows: [
             QuotaWindow(seconds: 18_000, used: 0.8, resetsAt: .now.addingTimeInterval(3600)),
-        ], complete: true, account: PiAccount(kind: .oauth, scope: "another-mac-authorization")), host: "other-mac")
+        ], complete: true, account: ModelAccount(kind: .oauth, scope: "another-mac-authorization")), host: "other-mac")
         let id = try await rig.host.open(in: rig.cwd, launchToken: "auth", name: nil, model: nil, thinking: nil)
         let live = try #require(rig.bridge.session(id: id))
         let sessionID = live.sessionID

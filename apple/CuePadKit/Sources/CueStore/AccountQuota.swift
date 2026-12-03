@@ -7,7 +7,7 @@ public struct QuotaWindow: Sendable, Equatable, Codable, Identifiable {
   public var used: Double
   public var resetsAt: Date
   public var model: String?
-  /// 提供方说此刻卡着的就是这个窗口（Claude 响应头的 representative-claim）；提供方没说的（用量接口、Codex）为 false
+  /// 提供方说此刻卡着的就是这个窗口（Claude 响应头的 representative-claim）；提供方没说的（网关清单、各家的查询）为 false
   public var isBinding: Bool
 
   /// 报不出有限值的已用比例（NaN、无穷）按 0 记：界面按它换算百分比与弧长，非有限值在整数转换处会崩溃。
@@ -64,7 +64,8 @@ public struct QuotaWindow: Sendable, Equatable, Codable, Identifiable {
 }
 
 /// 每台 Mac 的每个授权分区一条，不跨账号、来源合并。
-/// 观测来自 Pi 会话里的扩展；读取网关清单只发现账号，不保证提供方的原观测已更新。
+/// 每家已接入的 Agent 报自己看得到的号（`reporter`）：Claude Code、Codex、Grok Build、Antigravity 各报它此刻登着的一个号（`AgentKind.quotaAccount`），
+/// Pi 的扩展报 Pi 用的各个授权与网关清单；读取网关清单只发现账号，不保证提供方的原观测已更新。
 /// 网关是 magpie（按 v0.1.2190 的公开结构与网关接口核对）：GET `/v1/magpie/quotas` 不更新 Claude 的观测，Claude Code 回答或 `/usage` 才更新；
 /// 官方的 POST `/v1/magpie/quotas/refresh` 可能在账号目录里跑 CLI，CuePad 不调它，也不靠反复 GET 冒充实时刷新。
 /// “更新于”读 `observedAt`；`modifiedAt` 表示能力、结果或当前授权发生变化。
@@ -73,7 +74,7 @@ public struct AccountQuota: Identifiable, Equatable, Sendable {
   public var provider: String
   public var hostID: String
   public var macName: String
-  public var account: PiAccount?
+  public var account: ModelAccount?
   public var status: QuotaStatus
   public var observedAt: Date?
   public var requestedAt: Date?
@@ -89,7 +90,7 @@ public struct AccountQuota: Identifiable, Equatable, Sendable {
   static let updateStep: TimeInterval = 0.001
 
   public init(id: UUID, provider: String, hostID: String, windows: [QuotaWindow], createdAt: Date, modifiedAt: Date,
-    account: PiAccount? = nil, status: QuotaStatus = .observed, observedAt: Date? = nil, details: QuotaDetails? = nil, requestedAt: Date? = nil, macName: String = MacAgents.unnamed) {
+    account: ModelAccount? = nil, status: QuotaStatus = .observed, observedAt: Date? = nil, details: QuotaDetails? = nil, requestedAt: Date? = nil, macName: String = MacAgents.unnamed) {
     self.id = id
     self.provider = provider
     self.hostID = hostID
@@ -138,20 +139,22 @@ public struct AccountQuota: Identifiable, Equatable, Sendable {
     }.max { $0.used(at: now) < $1.used(at: now) }
   }
 
-  static func recordID(provider: String, host: String, account: PiAccount?) -> UUID {
+  static func recordID(provider: String, host: String, account: ModelAccount?) -> UUID {
     let owner = account?.source != nil && account?.route == nil ? "source" : provider
     return DeterministicID.uuid("account-quota/\(host)/\(owner)/\(account?.kind.rawValue ?? "unknown")/\(account?.scope ?? "unknown")")
   }
 
   var evidencedAt: Date { requestedAt ?? createdAt }
+
+  public var reporter: AgentKind { .reporter(provider: provider, account: account) }
 }
 
 public struct QuotaReport: Sendable, Equatable, Decodable {
   public var provider: String
-  public var account: PiAccount
+  public var account: ModelAccount
   public var status: QuotaStatus
   public var windows: [QuotaWindow]
-  /// 是这个账号的全部窗口（查用量接口得到的）时替换已存的；回复里带回的只有一部分（Claude 的响应头没有按模型的周额度），按窗口并进已存的
+  /// 是这个账号的全部窗口（主动查到的）时替换已存的；回复里带回的只有一部分（Claude 的响应头与限额事件没有按模型的周额度），按窗口并进已存的
   public var complete: Bool
   public var observedAt: Date?
   public var activeScopes: [String]?
@@ -160,7 +163,7 @@ public struct QuotaReport: Sendable, Equatable, Decodable {
   public var requestedAt: Date?
   public var details: QuotaDetails?
 
-  public init(provider: String, windows: [QuotaWindow], complete: Bool, account: PiAccount, status: QuotaStatus = .observed, observedAt: Date? = nil, activeScopes: [String]? = nil, details: QuotaDetails? = nil, accounts: [QuotaReport]? = nil, requestedAt: Date? = nil, owners: [String: Date]? = nil) {
+  public init(provider: String, windows: [QuotaWindow], complete: Bool, account: ModelAccount, status: QuotaStatus = .observed, observedAt: Date? = nil, activeScopes: [String]? = nil, details: QuotaDetails? = nil, accounts: [QuotaReport]? = nil, requestedAt: Date? = nil, owners: [String: Date]? = nil) {
     self.provider = provider
     self.account = account
     self.status = status
@@ -174,7 +177,9 @@ public struct QuotaReport: Sendable, Equatable, Decodable {
     self.details = details
   }
 
-  /// 这次观测没说哪个卡着（用量接口、Codex）时沿用已存的说法：提供方的判定只来自 Claude 的响应头，下一次回复会更新它。
+  public var reporter: AgentKind { .reporter(provider: provider, account: account) }
+
+  /// 这次观测没说哪个卡着（主动查询、Codex）时沿用已存的说法：提供方的判定只来自 Claude 的回复，下一次回复会更新它。
   func merged(into stored: [QuotaWindow]) -> [QuotaWindow] {
     var reported: [QuotaWindow] = []
     for window in windows where !reported.contains(where: { $0.id == window.id }) { reported.append(window) }
@@ -208,7 +213,7 @@ extension AccountQuota: Record, SyncedColumns {
   init(row: Row) {
     self.init(
       id: row.uuid(0), provider: row.text(1), hostID: row.text(2), windows: JSONColumn.decodeList(QuotaWindow.self, from: row.text(3)),
-      createdAt: row.date(4), modifiedAt: row.date(5), account: JSONColumn.decode(PiAccount.self, from: row.textOrNil(6)),
+      createdAt: row.date(4), modifiedAt: row.date(5), account: JSONColumn.decode(ModelAccount.self, from: row.textOrNil(6)),
       status: row.textOrNil(7).flatMap(QuotaStatus.init(rawValue:)) ?? .unobserved, observedAt: row.dateOrNil(8), details: JSONColumn.decode(QuotaDetails.self, from: row.textOrNil(9)), requestedAt: row.dateOrNil(10), macName: MacAgents.shownName(row.textOrNil(11)))
   }
 }
