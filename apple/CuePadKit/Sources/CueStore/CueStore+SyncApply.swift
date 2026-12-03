@@ -90,11 +90,14 @@ extension CueStore {
     let (pushed, sent) = try db.first("SELECT pushedModifiedAt, sentModifiedAt FROM syncRecords WHERE recordName = ?", [remote.id]) {
       ($0.intOrNil(0), $0.intOrNil(1))
     } ?? (nil, nil)
-    if remote.modifiedAt == sent {
+    let local = try readSyncRow(table, remote.id)
+    // 时间戳相同不等于是本机发的那版：两台设备从同一版各改一次，钟都比那一版的作者慢时都记成那一版 + 1。本机没再改过时按内容认；
+    // 改过了就认不出了，当作本机的回声，本机这版接着胜出。
+    if let sent, remote.modifiedAt == sent, local.map({ $0.modifiedAt > sent || $0.sameContent(as: remote) }) ?? true {
       if remote.modifiedAt > (pushed ?? .min) { try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       return
     }
-    guard let local = try readSyncRow(table, remote.id) else {
+    guard let local else {
       if pushed != nil { return }
       // 本机发出过、又已删掉：这是删之前发出去的某一版到了服务器（`sentModifiedAt` 只记最早一次没确认的发送，认不全较新的回声），记下它在服务器上，删接着发出去。
       if sent != nil { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
@@ -212,6 +215,13 @@ extension CueStore {
       failures.append(RemoteFailure(recordName: key, message: String(localized: "附件文件没能删除：\(String(describing: error))")))
     }
     return failures
+  }
+}
+
+extension SyncRow {
+  /// `notify` 只在发出的那一刻有意义，拉到时已清掉。
+  fileprivate func sameContent(as other: SyncRow) -> Bool {
+    fields.filter { $0.key != "notify" } == other.fields.filter { $0.key != "notify" }
   }
 }
 

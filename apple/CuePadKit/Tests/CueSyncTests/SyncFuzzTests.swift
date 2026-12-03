@@ -101,6 +101,13 @@ private final class FuzzRun {
   /// 各端对每条记录的最后一次写（含写引出的连带改动）。
   var lastWrites: [SyncKey: [Int: Write]] = [:]
   var deletedEver: Set<SyncKey> = []
+  /// 每段卡片正文（各次写的字都不同）写在哪张卡上、写的那台当时已见过这张卡的哪些正文。
+  var bodies: [String: (card: String, seen: Set<String>)] = [:]
+  /// 各台见过的每张卡的正文，连同这些正文的写者当时见过的：被这样的正文盖掉是先后，不是冲突。
+  var seen: [Int: [String: Set<String>]] = [:]
+  /// 哪台出现过的冲突副本：副本 id → 原卡与正文。
+  var copies: [String: (original: String, body: String)] = [:]
+  var copiesOn: [Int: Set<String>] = [:]
   var lastStamp: Int64 = 0
   var counter = 0
   var log: [String] = []
@@ -132,6 +139,7 @@ private final class FuzzRun {
         dice.toggleOffline(d)
         note(d, "切换联网")
       }
+      try observe(d)
     }
     dice.calmDown()
     log.append("—— 收尾 ——")
@@ -150,10 +158,12 @@ private final class FuzzRun {
     switch dice.roll(d == 0 ? 8 : 6) {
     case 0, 1:
       let card = try await store.createCard(body: text)
+      bodies[text] = (card.id.uuidString.lowercased(), [])
       note(d, "新卡 \(card.id.short) \(text)")
     case 2:
       guard let id = dice.pick(cards) else { return }
       try await store.updateCard(id) { $0.body = text }
+      bodies[text] = (id.uuidString.lowercased(), seen[d]?[id.uuidString.lowercased()] ?? [])
       note(d, "改卡 \(id.short) → \(text)")
     case 3:
       guard let id = dice.pick(cards) else { return }
@@ -191,6 +201,20 @@ private final class FuzzRun {
   /// 每次写落在不同的毫秒、且晚于拉取合并时给的"较新者 + 1"：同一毫秒的两次写在 `modifiedAt` 上分不出先后，真机上一次往返远长于 1 毫秒。
   private func nextMillisecond() async throws {
     while Int64((Date.now.timeIntervalSince1970 * 1000).rounded()) <= lastStamp + 1 { try await Task.sleep(for: .microseconds(200)) }
+  }
+
+  /// 副本在哪台没了（拉到别处的删除）也算删过。
+  private func observe(_ d: Int) throws {
+    var present: Set<String> = []
+    for row in try RawDB(devices[d].rig.fixture.url).rows("SELECT id, body, ifnull(conflictOf, '') FROM cards") {
+      let (id, body, original) = (row[0], row[1], row[2])
+      seen[d, default: [:]][id, default: []].formUnion([body] + (bodies[body]?.seen ?? []))
+      guard !original.isEmpty else { continue }
+      present.insert(id)
+      if copies[id] == nil { copies[id] = (original, body) }
+    }
+    for id in copiesOn[d, default: []].subtracting(present) { deletedEver.insert(SyncKey(table: .cards, id: id)) }
+    copiesOn[d] = present
   }
 
   private func snapshot(_ d: Int) async throws -> [SyncKey: Int64] {
@@ -278,6 +302,7 @@ private final class FuzzRun {
       }
       for d in devices.indices {
         acting = d
+        defer { try? observe(d) }
         if try await devices[d].puller.pull() == .newData { quiet = false }
       }
     }
@@ -332,6 +357,14 @@ private final class FuzzRun {
       let rows = try RawDB(devices[0].rig.fixture.url).rows(
         "SELECT \(column), group_concat(\(row), ' ') FROM \(table.rawValue) GROUP BY \(column), \(key) HAVING COUNT(*) > 1")
       for row in rows { failures.append("重复：\(table) 里 \(row[0]) 有这几行 \(row[1])") }
+    }
+    let cards = Dictionary(uniqueKeysWithValues: try RawDB(devices[0].rig.fixture.url).rows("SELECT id, body FROM cards").map { ($0[0], $0[1]) })
+    for (body, origin) in bodies.sorted(by: { $0.key < $1.key }) {
+      // 删与改并发时谁后到谁留下，不留副本（见上面删过的那条）。
+      guard let kept = cards[origin.card], !deletedEver.contains(SyncKey(table: .cards, id: origin.card)) else { continue }
+      let preserved = [kept] + copies.values.filter { $0.original == origin.card }.map(\.body)
+      if preserved.contains(where: { $0 == body || bodies[$0]?.seen.contains(body) == true }) { continue }
+      failures.append("丢了改：cards \(origin.card.prefix(8)) 的「\(body)」被不知道它的「\(kept)」盖掉，也没留冲突副本")
     }
     let cloudNames = Set(await cloud.records(final.values.flatMap { rows in rows.keys.map { CKRecord.ID(recordName: $0, zoneID: testZone) } }).map(\.recordID.recordName))
     let localNames = Set(final.values.flatMap(\.keys))
