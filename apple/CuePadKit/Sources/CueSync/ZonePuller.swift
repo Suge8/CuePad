@@ -195,7 +195,7 @@ actor ZonePuller {
     // 服务器上的版本不是本机记下的那一版就取，交给合并去比：不只看比本机新不新，服务器的版本不总往前走（删后被旧版重建、对方时钟慢），
     // 本机也可能没记下自己发的那版已在服务器上（回复丢了的那次上传）。本机删了还没发出去的不取。
     // 认"同一版"用版本标签，不用 `modifiedAt`：两台在同一版上各改一次、钟都比它慢时都记成它 + 1，一台的那版被删后另一台的重建上去，时间戳一样、内容不同。
-    return seen.compactMap { id, tag in
+    return seen.sorted { $0.key.recordName < $1.key.recordName }.compactMap { id, tag in
       guard let fields = known[id.recordName] else { return id }
       return local.contains(id.recordName) && RecordMapper.decodeSystemFields(fields)?.recordChangeTag != tag ? id : nil
     }
