@@ -40,7 +40,7 @@ struct Conversation: View, Equatable {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.roundFolds, roundFolds)
-        .environment(\.revealLedger, reveals)
+        .reveals(reveals)
         #if os(iOS)
         .environment(\.inlineTextSelection, false)
         #endif

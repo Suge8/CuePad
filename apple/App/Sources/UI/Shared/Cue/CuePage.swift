@@ -90,7 +90,7 @@ struct CuePage: View {
                 }
                 CueEnding(newestSaid: thread.messages.last { $0.author == .known(.cue) }?.createdAt, joined: rows.last?.speaker == .leading)
             }
-            .environment(\.revealLedger, reveals)
+            .reveals(reveals)
             #if os(iOS)
             .environment(\.inlineTextSelection, false)
             #endif
