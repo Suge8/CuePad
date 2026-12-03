@@ -167,10 +167,12 @@ extension CodexRuntime {
         } catch {
             return unresolved(child, in: session)
         }
-        let running = last?["status"]?.string == "inProgress"
         guard let queued = session.threads[child]?.pending else { return }
         session.threads[child] = owner
-        if case .child(let name, _) = owner, session.spawned.remove(name) != nil { session.recognized?.happened() }
+        let justSpawned = if case .child(let name, _) = owner { session.spawned.remove(name) != nil } else { false }
+        if justSpawned { session.recognized?.happened() }
+        // 这一轮刚派出、还没有一轮的子代理就要开跑：它的 `turn/started` 可能晚于父线程这一轮结束才到
+        let running = last?["status"]?.string == "inProgress" || (justSpawned && last == nil)
         if case .child(let name, let role) = owner, !session.turns.facts.subagents.contains(where: { $0.id == child }), running || last != nil {
             let date = { (field: String) in thread[field]?.number.map { Date(timeIntervalSince1970: $0) } ?? .now }
             session.turns.facts.startSubagent(child, name: name, role: role, at: date("createdAt"))
