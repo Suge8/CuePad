@@ -72,7 +72,6 @@ extension LivePhoneFlowTests {
                 }
                 return
             }
-            let answer = answer
             func header(_ payload: VoiceSignalPayload, from sender: VoiceEndpoint, to recipient: VoiceEndpoint) -> VoiceSignalHeader {
                 VoiceSignalHeader(version: VoiceSignalFormat.version, sender: sender, recipient: recipient, session: session, sequence: 1,
                                   expiresAtMilliseconds: Int64(Date.now.timeIntervalSince1970 * 1000) + 30_000, purpose: payload.purpose)
@@ -80,7 +79,7 @@ extension LivePhoneFlowTests {
             if case .live(.back(_, let sessionID)) = payload {
                 guard bounces > 0 else { return returned.append(sessionID) }
                 bounces -= 1
-                // 退回要落在手机等它的那一秒（`LiveRemote.bounceWait`）里：另排一个任务交，机器忙时主线程轮到它已过了那一秒，就成了迟到的退回
+                // 回执当场交：手机按时限认它（退回只在 `LiveRemote.bounceWait` 那一秒里算），另排一个任务交，机器忙时主线程轮到它已过了时限
                 return answer(.rejected(header: header(payload, from: local, to: endpoint), reason: .unavailable))
             }
             guard case .live(.watch(let request, let sessionID, let open)) = payload else { return }
@@ -91,8 +90,7 @@ extension LivePhoneFlowTests {
             opened = open
             let door = open ? door.map { LiveSignal.Door(entrance: .init(addresses: $0.addresses, port: $0.port, ticket: ticket), ports: pages.compactMap(\.port)) } : nil
             let reply = VoiceSignalPayload.live(signal: .pages(request: request, session: sessionID, pages: pages, serving: found ?? pages, sent: sent, door: door))
-            let replied = header(reply, from: endpoint, to: local)
-            Task { answer(.received(.init(header: replied, payload: reply))) }
+            answer(.received(.init(header: header(reply, from: endpoint, to: local), payload: reply)))
         }
     }
 
