@@ -27,7 +27,7 @@ nonisolated struct CueSettings: Equatable, Sendable {
     func hosts(here: String?) -> [Host] {
         var hosts = macs.map { mac in
             Host(id: mac.hostID, isHere: mac.hostID == here, name: mac.hostID == here ? Self.here : mac.shownName,
-                 brains: mac.kinds, whyNone: mac.whyNone)
+                 brains: mac.brains, whyNone: mac.whyNoBrain)
         }
         if let here {
             let local = hosts.firstIndex { $0.id == here }.map { hosts.remove(at: $0) }

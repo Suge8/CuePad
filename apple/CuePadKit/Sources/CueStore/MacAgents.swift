@@ -26,12 +26,20 @@ public struct MacAgents: Equatable, Sendable {
 
   public var kinds: [AgentKind] { agents.map(\.kind) }
 
+  /// 能当 Cue 的（`AgentKind.canBeCue`）
+  public var brains: [AgentKind] { kinds.filter(\.canBeCue) }
+
   public func preferred(_ last: AgentKind?) -> AgentKind? {
     if let last, kinds.contains(last) { return last }
     return kinds.first
   }
 
-  public var whyNone: String {
+  public var whyNone: String { Self.why(problems) }
+
+  /// 能当 Cue 的那几家为什么用不了
+  public var whyNoBrain: String { Self.why(problems.filter(\.kind.canBeCue)) }
+
+  private static func why(_ problems: [MacAgentProblem]) -> String {
     problems.isEmpty ? String(localized: "还没查过有哪些 Agent 能用") : problems.map { "\($0.kind.name) \($0.reason)" }.joined(separator: " · ")
   }
 

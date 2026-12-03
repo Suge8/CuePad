@@ -43,8 +43,9 @@ extension ACPAsk {
     static func permission(_ params: JSONValue, agent: AgentKind, dialect: any ACPDialect) -> ACPAsk {
         let options = params["options"]?.array ?? []
         let call = params["toolCall"] ?? [:]
-        let name = ToolDetail.name(dialect.tool(call).name)
-        let text = PermissionWording.question(agent, String(localized: "使用 \(name)"), [ToolDetail.target(call["rawInput"]), call["title"]?.string])
+        let tool = dialect.tool(call).name, title = call["title"]?.string
+        let text = PermissionWording.question(
+            agent, String(localized: "使用 \(ToolDetail.name(tool))"), [ToolDetail.target(call["rawInput"]), title == tool ? nil : title])
         return ACPAsk(question: Question(promptID: nil, kind: .confirm, text: text), answer: { answer in
             guard case .confirmed(let allowed) = answer else { return nil }
             return selected(options, allowed ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"]).map(ACPReply.result)

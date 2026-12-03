@@ -14,8 +14,8 @@ extension CueStore {
         throw CueEnableError.runsElsewhere(try macAgents(on: running).shownName)
       }
       let usable = try macAgents(on: host)
-      let available = AgentKind.allCases.filter(usable.kinds.contains)
-      guard let first = available.first else { throw CueEnableError.noRuntime(usable.whyNone) }
+      let available = AgentKind.allCases.filter(usable.brains.contains)
+      guard let first = available.first else { throw CueEnableError.noRuntime(usable.whyNoBrain) }
       _ = try editProfile { profile in
         profile.hostID = host
         profile.enabledAt = .now

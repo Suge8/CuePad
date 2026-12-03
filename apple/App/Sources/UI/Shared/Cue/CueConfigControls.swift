@@ -53,7 +53,7 @@ struct CueConfigControls<Trailing: View>: View {
         let agents = try store.macAgents(on: profile.hostID ?? "")
         let runtime = profile.runtime.known
         return AgentModelChoice(
-            agents: agents.agents.filter { !$0.models.isEmpty },
+            agents: agents.agents.filter { $0.kind.canBeCue && !$0.models.isEmpty },
             agent: runtime,
             model: profile.model.flatMap { ref in runtime.map { $0.modelKey(ref) ?? ModelKey(provider: "", id: ref) } },
             thinking: profile.effort?.known, fast: profile.fast)

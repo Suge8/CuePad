@@ -19,6 +19,8 @@ protocol ACPDialect: Sendable {
     func window(of model: String, in session: JSONValue) -> Int?
     func acceptsImages(_ agent: JSONValue) -> Bool
     func ask(_ method: String, _ params: JSONValue) -> ACPAsk?
+    /// 这家的模型记在哪个号的额度上（`ModelOption.account`，对上 `AccountQuota`）；额度不经 CuePad 的为 nil
+    var account: PiAccount? { get }
 }
 
 struct ACPBrainSetup {
@@ -32,6 +34,14 @@ struct ACPSteer {
     var claim: String?
 }
 
+/// 一个会话的对话原料，按到达先后（`ACPSession.onRecord`）：Agent 报的 `session/update`（载入时的回放也在内）、CuePad 交出的一句（Agent 不回显它）、
+/// CuePad 开的一轮的结束。会话不落进可读文件的那家（Antigravity）靠它自己记历史。
+enum ACPRecord {
+    case update(JSONValue)
+    case said([JSONValue], deliveryID: String?)
+    case ended(stopped: Bool)
+}
+
 enum ACPSignal {
     case turnStarted
     case turnFinished(failure: String?)
@@ -43,6 +53,7 @@ enum ACPSignal {
 }
 
 extension ACPDialect {
+    var account: PiAccount? { nil }
     var connectsMCPLater: Bool { false }
     var queuesPrompts: Bool { false }
 

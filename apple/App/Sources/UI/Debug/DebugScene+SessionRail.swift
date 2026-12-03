@@ -67,7 +67,7 @@ extension DebugScene {
                 ("billing", .opencode, .error), ("atlas", .pi, .tool), ("review", .codex, .delegating),
                 ("cuepad", .claudeCode, .thinking), ("migrate", .pi, .compacting), ("homepage", .codex, .tool),
                 ("scratch", .codex, .thinking), ("gateway", .claudeCode, .tool), ("keychain", .grok, .thinking),
-                ("rename", .dsh, .compacting), ("relay", .pi, .thinking), ("landing-copy", .pi, .tool)
+                ("rename", .dsh, .compacting), ("orbit", .agy, .thinking), ("relay", .pi, .thinking), ("landing-copy", .pi, .tool)
             ]
             for (index, sample) in samples.enumerated() {
                 let (id, agent, state) = sample

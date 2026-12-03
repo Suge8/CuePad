@@ -68,6 +68,9 @@ struct MacDependencies {
                     transcriptWindow: Chat.transcriptWindow),
                 .grok: GrokRuntime(bridge: bridge, paths: paths, brief: brief, grok: { await agents.executable(.grok) }),
                 .dsh: DshRuntime(bridge: bridge, paths: paths, brief: brief, dsh: { await agents.executable(.dsh) }),
+                .agy: AgyRuntime(
+                    bridge: bridge, paths: paths, store: store, hostID: hostID, brief: brief, agy: { await agents.executable(.agy) },
+                    transcriptWindow: Chat.transcriptWindow),
             ] },
             pasteboard: .general,
             cue: CueDependencies(

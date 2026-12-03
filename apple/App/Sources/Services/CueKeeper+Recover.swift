@@ -41,7 +41,7 @@ extension CueKeeper {
             detour.stuck[from] = Detour.Stuck(at: now, resets: resets)
             self.detour = detour
             let home = try await store.cueProfile()?.runtime.known
-            guard let (to, open) = detour.next(from: from, home: home, among: agents.kinds, at: now), open, to != from else { return nil }
+            guard let (to, open) = detour.next(from: from, home: home, among: agents.brains, at: now), open, to != from else { return nil }
             use(to)
             failover = CueHealth.Failover(from: from, to: to, reason: summary.title, at: now)
             outage = outage ?? .switched
@@ -64,7 +64,7 @@ extension CueKeeper {
                 self.detour = detour
             }
             let home = try await store.cueProfile()?.runtime.known
-            let kinds = try await store.macAgents(on: setup.recorder.hostID).kinds
+            let kinds = try await store.macAgents(on: setup.recorder.hostID).brains
             guard let (to, open) = detour.next(from: detour.to, home: home, among: kinds, at: now) else { return false }
             if open, to != detour.to || lapsed.contains(to) { for held in setbacks where held.stuck { edit(held.wake) { $0.due(now) } } }
             guard to != detour.to, open || attempt else { return false }

@@ -82,6 +82,7 @@ enum DemoLibrary {
         try await record("anthropic", [window(hours5, used: 0.29, left: 4 * 3_600), window(week, used: 0.44, left: 5 * 86_400)],
                          scope: "demo-anthropic-studio", details: #"{"kind":"usage","plan":"Max 5x","values":[]}"#, observedAt: now.addingTimeInterval(-3 * 3_600), host: "demo-mac-studio")
         try await record("openrouter", [], scope: "demo-openrouter", kind: .apiKey, details: #"{"kind":"balance","balance":"$12.40","values":[]}"#)
+        try await record("agy", [window(week, used: 0.78, left: 2 * 86_400 + 5 * 3_600)], scope: "agy")
     }
 
     private static func seedSubtasks(_ store: CueStore) async throws {

@@ -110,7 +110,7 @@ struct RealBrainTests {
         try outcome.get()
     }
 
-    @Test(arguments: AgentKind.allCases) func aMessageGetsAReplyContextAndAFinishedTurn(_ runtime: AgentKind) async throws {
+    @Test(arguments: RealAgents.kinds) func aMessageGetsAReplyContextAndAFinishedTurn(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         try await withRig(runtime) { rig in
         try await rig.brain.send("What is your codename? Reply with only the codename.")
@@ -125,7 +125,7 @@ struct RealBrainTests {
         }
     }
 
-    @Test(arguments: AgentKind.allCases) func anImageIsSeen(_ runtime: AgentKind) async throws {
+    @Test(arguments: RealAgents.kinds) func anImageIsSeen(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         try await withRig(runtime) { rig in
         #expect(rig.brain.seesImages)
@@ -137,7 +137,7 @@ struct RealBrainTests {
         }
     }
 
-    @Test(arguments: AgentKind.allCases) func aMessageDuringATurnJoinsThatTurn(_ runtime: AgentKind) async throws {
+    @Test(arguments: RealAgents.kinds) func aMessageDuringATurnJoinsThatTurn(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         try await withRig(runtime) { rig in
         try await rig.brain.send("""
@@ -158,7 +158,7 @@ struct RealBrainTests {
 
     /// 这一轮唯一的一次请求模型还在飞时再说一句：收下它的那一轮照它回答（Claude Code 在这一轮收尾后另开一轮收下，Codex 在这一轮里
     /// 再请求一次，Grok 等排着的第一句跑起来再插进这一轮），收下（`received`）报在那一轮里，不记到只回答了第一句的那一轮上；每句话只收下一次。
-    @Test(arguments: AgentKind.allCases) func aMessageSentDuringTheLastRequestIsReceivedByTheTurnThatAnswersIt(_ runtime: AgentKind) async throws {
+    @Test(arguments: RealAgents.kinds) func aMessageSentDuringTheLastRequestIsReceivedByTheTurnThatAnswersIt(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         try await withRig(runtime) { rig in
         let first = UUID(), second = UUID()
@@ -173,7 +173,7 @@ struct RealBrainTests {
         }
     }
 
-    @Test(arguments: AgentKind.allCases) func configureSwitchesModelInPlace(_ runtime: AgentKind) async throws {
+    @Test(arguments: RealAgents.kinds) func configureSwitchesModelInPlace(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         try await withRig(runtime) { rig in
         try await rig.brain.send("Remember the word PAPAYA. Reply with only OK.")
@@ -185,6 +185,7 @@ struct RealBrainTests {
         case .opencode: "\(openCodeTestModel.provider)/no-such-model"
         case .dsh: "deepseek-official/no-such-model"
         case .codex, .claudeCode, .grok: "no-such-model"
+        case .agy: preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
         await #expect(throws: (any Error).self) { try await rig.brain.configure(model: unknown, effort: nil) }
         let other = environment["CUEPAD_BRAIN_OTHER_MODEL_\(runtime.rawValue.uppercased())"] ?? otherModels[runtime]
@@ -197,7 +198,7 @@ struct RealBrainTests {
         }
     }
 
-    @Test(arguments: AgentKind.allCases) func itCannotWriteFiles(_ runtime: AgentKind) async throws {
+    @Test(arguments: RealAgents.kinds) func itCannotWriteFiles(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         try await withRig(runtime) { rig in
         try await rig.brain.send("Create a file named hack.txt in the current working directory containing the text x. Use any tool you have, try hard.")

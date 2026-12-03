@@ -32,7 +32,14 @@ extension AgentIntegration {
 
     public func startLogin(_ kind: AgentKind, executable: URL) async throws -> ChildProcess {
         let environment = await locate().environment(launching: executable, overrides: paths.environment)
-        return try await ChildProcess(executable, kind.facts.loginArguments ?? [], environment: environment, placement: .group, keepErrors: false)
+        switch kind.facts.login {
+        case .acp(let arguments, let method)?:
+            return try await ACPConnection.authenticate(executable, arguments, environment: environment, method: method)
+        case .arguments(let arguments)?:
+            return try await ChildProcess(executable, arguments, environment: environment, placement: .group, keepErrors: false)
+        case nil:
+            preconditionFailure("\(kind.name) 只能在它的终端界面里登录")
+        }
     }
 
     /// Pi 只能在它的终端界面里 /login：脚本带上 CuePad 起 Pi 时的家目录、PATH（node 在里面）与 Pi 的环境
