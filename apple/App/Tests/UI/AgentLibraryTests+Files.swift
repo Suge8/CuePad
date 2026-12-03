@@ -70,7 +70,7 @@ extension AgentLibraryTests {
         let id = CKRecord.ID(recordName: AgentLibrary.recordID(host: TestApp.hostID).uuidString.lowercased(), zoneID: CloudSync.zoneID)
         var uploaded: CKRecord?
         try await eventually("五百个技能的快照上了云") {
-            uploaded = await cloud.records([id]).first
+            uploaded = try await cloud.records([id]).first
             return (uploaded?.encryptedValues["skills"] as String?)?.contains("skill-499") == true
         }
         let record = try #require(uploaded)

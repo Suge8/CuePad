@@ -18,10 +18,10 @@ struct PeerFloor {
     do {
       server = try await hedged(after: RequestLimits.hedge, timing: coordinator.store.timing) { [id] in try await cloud.records([id]) }.first
     } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
-      await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone)
-      guard await coordinator.canSync else { throw SyncPaused() }
+      guard await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone) else { throw SyncPaused() }
       try await cloud.saveZone()
     }
+    try await coordinator.confirmZone(floor: server)
     let required = CueStore.peerFloor
     while true {
       let found = server.map { [$0] } ?? []
@@ -29,7 +29,8 @@ struct PeerFloor {
       if let version = Self.version(in: found), version >= required { return }
       let record = server ?? CKRecord(recordType: Self.recordType, recordID: id)
       record[Self.field] = required as NSNumber
-      guard let (_, error) = try await cloud.upload(saving: [record], deleting: []).failedSaves.first else { return }
+      let sent = try await cloud.upload(saving: [record], deleting: [])
+      guard let (_, error) = sent.failedSaves.first else { return try await coordinator.confirmZone(floor: sent.saved.first) }
       guard error.code == .serverRecordChanged, let newer = error.serverRecord else { throw error }
       server = newer
     }

@@ -49,7 +49,7 @@ struct ReceiptTests {
         }
         func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
             try reachable()
-            return await inner.records(ids)
+            return try await inner.records(ids)
         }
         func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
             try reachable()

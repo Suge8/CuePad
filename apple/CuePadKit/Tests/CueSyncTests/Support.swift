@@ -166,6 +166,6 @@ struct Loopback {
 
 extension SyncCoordinator {
   func sent(_ sent: SentRecords) async -> SendOutcome {
-    await self.sent(sent, for: OutgoingBatch(saves: sent.saved + sent.failedSaves.map(\.record), deletes: sent.deleted + sent.failedDeletes.map(\.id)))
+    await self.sent(sent, for: OutgoingBatch(saves: sent.saved + sent.failedSaves.map(\.record), deletes: sent.deleted + sent.failedDeletes.map(\.id), zoneEpoch: zoneEpoch))
   }
 }
