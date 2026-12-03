@@ -186,9 +186,10 @@ extension CueStore {
     }
   }
 
-  public func forgetQuotas(of kind: AgentKind, on host: String) throws {
-    guard kind.reportsQuota, let provider = kind.modelProvider else { return }
-    try write { try db.run("DELETE FROM accountQuotas WHERE hostID = ? AND provider = ?", [host, provider]) }
+  /// 自己查额度的家里没接入的，删掉这台 Mac 上它的额度
+  public func forgetQuotas(exceptConnected connected: Set<AgentKind>, on host: String) throws {
+    let providers = AgentKind.allCases.filter { $0.reportsQuota && !connected.contains($0) }.compactMap(\.modelProvider)
+    try write { for provider in providers { try db.run("DELETE FROM accountQuotas WHERE hostID = ? AND provider = ?", [host, provider]) } }
   }
 
   public func requestQuotaRefresh(on host: String) throws -> DeliveryRequest {

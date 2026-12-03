@@ -88,5 +88,18 @@ struct QuotaFlowTests {
         let kept = try await eventually(store, { try $0.accountQuotas().map(\.provider) }) { !$0.contains("anthropic") }
         #expect(kept == [AgyRuntime.quotaProvider])
     }
+
+    @Test func 断开自己查额度的家删掉它的额度_Pi的照留() async throws {
+        let app = TestApp()
+        let services = app.services!, store = services.store
+        services.connectAgents([.agy])
+        let week = QuotaWindow(seconds: QuotaWindow.week, used: 0.3, resetsAt: .now.addingTimeInterval(86_400))
+        try await store.recordQuota(QuotaReport(provider: AgyRuntime.quotaProvider, windows: [week], complete: true, account: AgyRuntime.account, requestedAt: .now), host: services.hostID)
+        try await store.recordQuota(QuotaReport(provider: "anthropic", windows: [week], complete: true, account: PiAccount(kind: .oauth, scope: "account-a"), requestedAt: .now), host: services.hostID)
+
+        services.disconnectAgent(.agy)
+        let left = try await eventually(store, { try $0.accountQuotas().map(\.provider) }) { !$0.contains(AgyRuntime.quotaProvider) }
+        #expect(left == ["anthropic"])
+    }
 }
 #endif
