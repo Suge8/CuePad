@@ -229,7 +229,7 @@ final class Relay {
                         switch frame.t {
                         case "ring":
                             Self.log.info("门铃响了")
-                            await rang()
+                            Task { await rang() }
                         case "voice":
                             guard let voice, let body = frame.body else { throw RelayError.unexpectedFrame }
                             try await voice.receive(body)
