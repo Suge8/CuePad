@@ -2,7 +2,15 @@ import CueStore
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var pageActive = true
+    /// 这一页在前台、它所在的窗口看得见：为假时页里的订阅、常驻动效都停（`Observing`、`LoopsPlay`）。
+    /// 页的容器写它（写的是 `pageShown`），窗口看不看得见由窗口根上给（`windowShown`，Mac 取 `ViewerKeeper.covered`），各处读到的是两者都成立：
+    /// Agent 干活时 CuePad 多半在后台，没人看的出字与重排照跑的话一个在出字的会话占四成核。
+    var pageActive: Bool {
+        get { pageShown && windowShown }
+        set { pageShown = newValue }
+    }
+    @Entry var pageShown = true
+    @Entry var windowShown = true
     @Entry var pagePrefetch = false
 }
 

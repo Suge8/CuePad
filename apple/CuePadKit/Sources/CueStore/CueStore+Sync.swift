@@ -257,7 +257,9 @@ extension CueStore {
     let messages = JSONColumn.encode(pushed.filter { $0.row.table == .piMessages }.map(\.row.id))
     try write {
       for (row, systemFields, serverAt) in pushed {
-        try setMetadata(row.table, row.id, systemFields, pushed: row.modifiedAt)
+        // 回复晚于拉取：拉取已记下服务器上更新的一版（别处改的），不退回这一版的系统字段，否则本机那行又成了待推送、推了必冲突。
+        let known = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [row.id]) { $0.intOrNil(0) } ?? nil
+        if known.map({ $0 <= row.modifiedAt }) ?? true { try setMetadata(row.table, row.id, systemFields, pushed: row.modifiedAt) }
         if row.table == .deliveryRequests, let serverAt {
           try db.run("UPDATE deliveryRequests SET serverAt = ? WHERE id = ? AND serverAt IS NULL", [serverAt, row.id])
         }

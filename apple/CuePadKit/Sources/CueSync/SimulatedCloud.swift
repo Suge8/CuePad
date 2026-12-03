@@ -13,6 +13,8 @@ actor SimulatedCloud: SyncCloud {
   private var status: CKAccountStatus? = .available
   private(set) var accountChecks = 0
   private var uploadsFail = false
+  private var fault: @Sendable (Request) -> Fault? = { _ in nil }
+  private var pageSize = Int.max
   private(set) var saved: [String] = []
   private static let log = Logger(subsystem: AppIdentity.id, category: "sync")
   private let now: @Sendable () -> Date
@@ -21,15 +23,38 @@ actor SimulatedCloud: SyncCloud {
     self.now = now
     for record in records {
       seq += 1
-      zone[record.recordID] = (seq, record)
+      zone[record.recordID] = (seq, record.stamped(created: now(), tag: String(seq)))
     }
   }
 
   func put(_ record: CKRecord) {
     seq += 1
-    zone[record.recordID] = (seq, record)
+    zone[record.recordID] = (seq, record.stamped(created: zone[record.recordID]?.record.creationDate ?? now(), tag: String(seq)))
     tombstones[record.recordID] = nil
   }
+
+  /// 乱序检验注入的故障：每个请求先问一次 `fault`。
+  enum Request: Sendable {
+    case upload([CKRecord.ID])
+    case changes
+  }
+
+  enum Fault: Sendable {
+    case offline
+    /// 服务器收下了，回复没到。
+    case replyLost
+    case failing(Set<CKRecord.ID>)
+    /// 拉取的令牌往回退这么多步，已给过的变更再给一遍。
+    case replay(Int)
+    case tokenExpired
+  }
+
+  func inject(pageSize: Int, _ fault: @escaping @Sendable (Request) -> Fault?) {
+    self.pageSize = pageSize
+    self.fault = fault
+  }
+
+  private static var offline: CKError { CKError(.networkUnavailable, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]) }
 
   func signIn(_ account: String) {
     self.account = account
@@ -53,11 +78,22 @@ actor SimulatedCloud: SyncCloud {
   func accountName() -> String { account }
   func relaySecret() -> Data { Data(repeating: 7, count: RelaySecret.length) }
 
-  func changes(since token: Data?, keys: [String]) -> ZoneChangeBatch {
-    let after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
-    let changed = zone.values.filter { $0.seq > after }.sorted { $0.seq < $1.seq }.map { $0.record.withoutFile }
-    let gone = tombstones.filter { $0.value.seq > after }.sorted { $0.value.seq < $1.value.seq }.map { ($0.key, $0.value.recordType) }
-    return ZoneChangeBatch(modifications: changed, deletions: gone, token: Data(String(seq).utf8), moreComing: false)
+  func changes(since token: Data?, keys: [String]) throws -> ZoneChangeBatch {
+    var after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
+    switch self.fault(.changes) {
+    case .offline: throw Self.offline
+    case .tokenExpired where token != nil: throw CKError(.changeTokenExpired)
+    case .replay(let steps): after = max(after - steps, 0)
+    default: break
+    }
+    let changed = zone.filter { $0.value.seq > after }.map { (seq: $0.value.seq, id: $0.key, record: Optional($0.value.record.withoutFile), type: $0.value.record.recordType) }
+    let gone = tombstones.filter { $0.value.seq > after }.map { (seq: $0.value.seq, id: $0.key, record: CKRecord?.none, type: $0.value.recordType) }
+    let all = (changed + gone).sorted { $0.seq < $1.seq }
+    let page = all.prefix(pageSize)
+    let moreComing = all.count > page.count
+    return ZoneChangeBatch(
+      modifications: page.compactMap(\.record), deletions: page.filter { $0.record == nil }.map { ($0.id, $0.type) },
+      token: Data(String(moreComing ? page.last?.seq ?? seq : seq).utf8), moreComing: moreComing)
   }
 
   func records(_ ids: [CKRecord.ID]) -> [CKRecord] { ids.compactMap { zone[$0]?.record.withoutFile } }
@@ -75,22 +111,43 @@ actor SimulatedCloud: SyncCloud {
   }
 
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) -> SentRecords {
-    guard !uploadsFail else {
-      let offline = CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)])
-      return SentRecords(failedSaves: saving.map { ($0, offline) }, failedDeletes: deleting.map { ($0, offline) })
-    }
-    let saving = saving.map { $0.created(at: zone[$0.recordID]?.record.creationDate ?? now()) }
+    let fault = uploadsFail ? .offline : self.fault(.upload(saving.map(\.recordID) + deleting))
+    let failing: Set<CKRecord.ID> =
+      switch fault {
+      case .offline: Set(saving.map(\.recordID) + deleting)
+      case .failing(let ids): ids
+      default: []
+      }
+    var sent = SentRecords()
     for record in saving {
-      put(record)
-      saved.append(record.recordID.recordName)
+      let server = zone[record.recordID]?.record
+      if failing.contains(record.recordID) {
+        sent.failedSaves.append((record, Self.offline))
+      } else if let server, server.recordChangeTag != record.recordChangeTag {
+        sent.failedSaves.append((record, CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: server.withoutFile])))
+      } else if server == nil, record.recordChangeTag != nil {
+        // 带着版本号保存服务器上已删的记录：Apple 文档没写，开发者论坛与第三方报的是 unknownItem（"recordChangeTag specified, but record not found"），未在真机核实。
+        sent.failedSaves.append((record, CKError(.unknownItem)))
+      } else {
+        put(record)
+        sent.saved.append(zone[record.recordID]?.record ?? record)
+        saved.append(record.recordID.recordName)
+      }
     }
     for id in deleting {
+      guard !failing.contains(id) else {
+        sent.failedDeletes.append((id, Self.offline))
+        continue
+      }
+      sent.deleted.append(id)
       guard let gone = zone.removeValue(forKey: id) else { continue }
       seq += 1
       tombstones[id] = (seq, gone.record.recordType)
     }
-    Self.log.notice("替身 iCloud 收下 \(saving.count, privacy: .public) 条、删除 \(deleting.count, privacy: .public) 条")
-    return SentRecords(saved: saving, deleted: deleting)
+    Self.log.notice("替身 iCloud 收下 \(sent.saved.count, privacy: .public) 条、删除 \(sent.deleted.count, privacy: .public) 条")
+    guard case .replyLost = fault else { return sent }
+    let lost = CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost)])
+    return SentRecords(failedSaves: sent.saved.map { ($0, lost) } + sent.failedSaves, failedDeletes: sent.deleted.map { ($0, lost) } + sent.failedDeletes)
   }
 
   func saveZone() {}
@@ -101,10 +158,7 @@ actor SimulatedCloud: SyncCloud {
   }
 
   func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) -> SentRecords {
-    guard !uploadsFail else {
-      let offline = CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)])
-      return SentRecords(failedSaves: saving.map { ($0, offline) }, failedDeletes: deleting.map { ($0, offline) })
-    }
+    guard !uploadsFail else { return SentRecords(failedSaves: saving.map { ($0, Self.offline) }, failedDeletes: deleting.map { ($0, Self.offline) }) }
     diagnostics.exists = true
     return diagnostics.upload(saving: saving, deleting: deleting)
   }
@@ -186,12 +240,12 @@ extension CloudSync {
 }
 
 extension CKRecord {
-  /// 带着服务器收下时刻的一份：`creationDate` 没有公开的写法，整条归档后读回时换掉那一项。
-  fileprivate func created(at date: Date) -> CKRecord {
+  /// 带着服务器收下时刻与版本号的一份：`creationDate` 与 `recordChangeTag` 没有公开的写法，整条归档后读回时换掉这两项。
+  fileprivate func stamped(created date: Date, tag: String) -> CKRecord {
     let archiver = NSKeyedArchiver(requiringSecureCoding: true)
     encode(with: archiver)
     archiver.finishEncoding()
-    guard let reader = try? CreationStamp(forReadingFrom: archiver.encodedData, date: date), let stamped = CKRecord(coder: reader) else { return self }
+    guard let reader = try? ServerStamp(forReadingFrom: archiver.encodedData, date: date, tag: tag), let stamped = CKRecord(coder: reader) else { return self }
     return stamped
   }
 
@@ -202,17 +256,22 @@ extension CKRecord {
   }
 }
 
-private final class CreationStamp: NSKeyedUnarchiver {
+private final class ServerStamp: NSKeyedUnarchiver {
   private let date: Date
+  private let tag: String
 
-  init(forReadingFrom data: Data, date: Date) throws {
-    self.date = date
+  init(forReadingFrom data: Data, date: Date, tag: String) throws {
+    (self.date, self.tag) = (date, tag)
     try super.init(forReadingFrom: data)
     requiresSecureCoding = true
   }
 
   override func decodeObject(forKey key: String) -> Any? {
-    key == "RecordCtime" ? date : super.decodeObject(forKey: key)
+    switch key {
+    case "RecordCtime": date
+    case "ETag": tag
+    default: super.decodeObject(forKey: key)
+    }
   }
 }
 #endif
