@@ -165,7 +165,7 @@ actor ZonePuller {
       token = batch.token
     } while batch.moreComing
 
-    let wanted = try await newerOnServer(seen, synced: before)
+    let wanted = try await differingOnServer(seen, synced: before)
     var changed = false
     for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
       let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
@@ -188,12 +188,14 @@ actor ZonePuller {
     return (batch.token, changed || !gone.isEmpty)
   }
 
-  private func newerOnServer(_ seen: [CKRecord.ID: Int64], synced: [String: (table: Table, pushed: Int64)]) async throws -> [CKRecord.ID] {
-    var local: [String: Int64] = [:]
-    for table in Table.synced { local.merge(try await store.modifiedAts(in: table)) { $1 } }
+  private func differingOnServer(_ seen: [CKRecord.ID: Int64], synced: [String: (table: Table, pushed: Int64)]) async throws -> [CKRecord.ID] {
+    var local = Set<String>()
+    for table in Table.synced { local.formUnion(try await store.modifiedAts(in: table).keys) }
+    // 服务器上的版本不是本机记下的那一版就取，交给合并去比：不只看比本机新不新，服务器的版本不总往前走（删后被旧版重建、对方时钟慢），
+    // 本机也可能没记下自己发的那版已在服务器上（回复丢了的那次上传）。本机删了还没发出去的不取。
     return seen.compactMap { id, server in
-      guard let mine = local[id.recordName] else { return synced[id.recordName] == nil ? id : nil }
-      return server > mine ? id : nil
+      guard let known = synced[id.recordName] else { return id }
+      return local.contains(id.recordName) && known.pushed != server ? id : nil
     }
   }
 }
