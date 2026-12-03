@@ -192,7 +192,9 @@ final class AppServices {
         let activitySync: (any SyncControlling)? = if case .iCloud = sync, location.touchesRealWorld { self.sync } else { nil }
         viewer = ViewerKeeper(store: store, sync: self.sync, device: device)
         if location.touchesRealWorld || DebugHooks.args.liveActivity {
-            cueActivity = CueLiveActivity(store: store, sync: activitySync, device: device, diagnostics: diagnostics) { [weak self] in
+            cueActivity = CueLiveActivity(
+                store: store, sync: activitySync, device: device, diagnostics: diagnostics, remoteKnown: { [weak self] in self?.knowsActivityState == true }
+            ) { [weak self] in
                 guard let self else { return nil }
                 return try self.activityState(try self.store.snapshot { try CueDigest.read(from: $0) }.value)
             }
