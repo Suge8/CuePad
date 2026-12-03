@@ -2926,38 +2926,6 @@
         }
       }
     },
-    "agy usage 没有回应" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "agy usage didn't respond"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "agy usage 没有回应"
-          }
-        }
-      }
-    },
-    "没有认得出的周额度" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No weekly limit it could recognize"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有认得出的周额度"
-          }
-        }
-      }
-    },
     "App 移动过，链接失效了" : {
       "localizations" : {
         "en" : {
@@ -3938,6 +3906,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "[话]"
+          }
+        }
+      }
+    },
+    "agy usage 没有回应" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agy usage didn't respond"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agy usage 没有回应"
           }
         }
       }
@@ -16001,38 +15985,6 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Update available"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有新版"
-          }
-        }
-      }
-    },
-    "有新版 CuePad %@，点侧栏底下的更新钮装" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CuePad %@ is available. Install it from the update button at the bottom of the sidebar"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有新版 CuePad %@，点侧栏底下的更新钮装"
-          }
-        }
-      }
-    },
-    "有新版" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
             "value" : "Update Available"
           }
         },
@@ -18072,6 +18024,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有能当 Cue 的 Agent：%@"
+          }
+        }
+      }
+    },
+    "没有认得出的周额度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No weekly limit it could recognize"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有认得出的周额度"
           }
         }
       }

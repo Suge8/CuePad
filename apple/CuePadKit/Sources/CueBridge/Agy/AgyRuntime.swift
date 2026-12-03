@@ -78,7 +78,8 @@ public final class AgyRuntime: AgentRuntime {
         in directory: URL, launchToken: String, name: String?, model: ModelKey?, thinking: ThinkingLevel?
     ) async throws -> Session.ID {
         let id = try await host.open(in: directory, launchToken: launchToken)
-        return try await configure(opened: id, name: name, model: model, thinking: thinking, on: bridge)
+        // agy 的 ACP 没有改名（1.5.22），标题由它按内容自己起；带着名字去配置会失败、连会话一起收掉
+        return try await configure(opened: id, name: nil, model: model, thinking: thinking, on: bridge)
     }
 
     public func resume(_ session: IndexedSession) async throws -> Session.ID {
