@@ -4,31 +4,31 @@ extension CueStore {
   public nonisolated func observe<T: Sendable & Equatable>(
     after initial: T? = nil, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: Set(Table.allCases), scopes: [:], since: nil, last: initial, expiry: nil)
+    observe(read, reading: [:], scopes: [:], since: nil, last: initial, expiry: nil)
   }
 
   public nonisolated func observe<T: Sendable & Equatable>(
     from snapshot: Snapshot<T>, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: snapshot.tables, scopes: snapshot.scopes, since: snapshot.version, last: snapshot.value, expiry: snapshot.expiry)
+    observe(read, reading: snapshot.reads, scopes: snapshot.scopes, since: snapshot.version, last: snapshot.value, expiry: snapshot.expiry)
   }
 
   @MainActor
   public func snapshot<T: Sendable>(_ read: @Sendable (isolated CueStore) throws -> T) throws -> Snapshot<T> {
     let since = subscriptions.commits
-    let (value, tables, scopes, expiry) = try reader!.assumeIsolated { try $0.tracked(read) }
-    return Snapshot(value: value, tables: tables, scopes: scopes, version: since, expiry: expiry)
+    let (value, reads, scopes, expiry) = try reader!.assumeIsolated { try $0.tracked(read) }
+    return Snapshot(value: value, reads: reads, scopes: scopes, version: since, expiry: expiry)
   }
 
   private nonisolated func observe<T: Sendable & Equatable>(
-    _ read: @escaping @Sendable (isolated CueStore) throws -> T, reading tables: Set<Table>, scopes: [Table: [RowScope]], since: Int?, last initial: T?,
+    _ read: @escaping @Sendable (isolated CueStore) throws -> T, reading reads: Reads, scopes: [Table: [RowScope]], since: Int?, last initial: T?,
     expiry firstExpiry: Date?
   ) -> AsyncThrowingStream<T, Error> {
     AsyncThrowingStream { continuation in
       let (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
       let (subscriptions, rereader) = (self.subscriptions, self.rereader!)
       let task = Task {
-        let token = subscriptions.add(signal, reading: tables, scopes: scopes, since: since)
+        let token = subscriptions.add(signal, reading: reads, scopes: scopes, since: since)
         var timer: (due: Date, task: Task<Void, Never>)?
         defer {
           timer?.task.cancel()
@@ -56,7 +56,7 @@ extension CueStore {
           var last = initial
           for await _ in signals {
             let before = subscriptions.commits
-            let (next, reads, scopes, expiry): (T, Set<Table>, [Table: [RowScope]], Date?)
+            let (next, reads, scopes, expiry): (T, Reads, [Table: [RowScope]], Date?)
             do {
               (next, reads, scopes, expiry) = try await rereader.tracked(read)
             } catch let error as SQLiteError where error.isTransient {
@@ -87,15 +87,14 @@ extension CueStore {
   static let firstRetry: Duration = .milliseconds(200)
   static let lastRetry: Duration = .seconds(10)
 
-  private func tracked<T>(_ read: (isolated CueStore) throws -> T) throws -> (T, Set<Table>, [Table: [RowScope]], Date?) {
+  private func tracked<T>(_ read: (isolated CueStore) throws -> T) throws -> (T, Reads, [Table: [RowScope]], Date?) {
     try db.exec("BEGIN")
     defer { try? db.exec("COMMIT") }
     readExpiry = nil
     readScopes = [:]
     defer { readScopes = nil }
     let (value, reads) = try db.tracking { try read(self) }
-    let scopes = readScopes ?? [:]
-    return (value, reads.union(scopes.keys), scopes.filter { !reads.contains($0.key) }, readExpiry)
+    return (value, reads, readScopes ?? [:], readExpiry)
   }
 
   @discardableResult
@@ -112,10 +111,11 @@ extension CueStore {
     }
   }
 
-  func touches(_ tables: Set<Table>, _ changes: Changes, reading: Set<Table>, scopes: [Table: [RowScope]]) -> Bool {
-    let touched = reading.intersection(tables)
-    if touched.contains(where: { scopes[$0] == nil }) { return true }
-    return touched.contains { table in scopes[table]!.contains { touches(table, changes, $0) } }
+  /// 一张表可以既在 `narrow` 里按行读、又在外面按列读：两样各自算，哪样碰上都重读。
+  func touches(_ tables: Set<Table>, _ changes: Changes, reading: Reads, scopes: [Table: [RowScope]]) -> Bool {
+    tables.contains { table in
+      reading[table].map { changes.touches(table, columns: $0) } == true || scopes[table]?.contains { touches(table, changes, $0) } == true
+    }
   }
 
   private func touches(_ table: Table, _ changes: Changes, _ scope: RowScope) -> Bool {
@@ -134,7 +134,7 @@ extension CueStore {
 
 public struct Snapshot<Value: Sendable>: Sendable {
   public let value: Value
-  let tables: Set<Table>
+  let reads: Reads
   let scopes: [Table: [RowScope]]
   let version: Int
   let expiry: Date?
