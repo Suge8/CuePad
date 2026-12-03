@@ -9,8 +9,8 @@ import OSLog
 /// 它报的模型配置项是一个模型配上思考档（`thought_level`），另报的 `models` 是按档拆开的旧式清单，不用。
 ///
 /// 会话不落进可读的文件，历史由这里经 ACP 记进库（与 OpenCode 一样，`AgentFacts.sessionFiles` 为 nil，接入时才起）：
-/// - 接入时与重新检查时（`recheck()`，上一遍还在跑就不再起）起一个 `agy acp` 列出全部会话（`session/list`）：列表报的最后活动时刻与库里的不同的才重读，近期的经 `session/load` 读回放成对话，
-///   更早的只记名字与时刻，点开时再读（`transcript(of:)`）；列表里没有了的从库里删掉。在 CuePad 里开着的会话不重读（同一会话两个进程同开会出事）。
+/// - 接入时与重新检查时（`recheck()`，上一遍还在跑就不再起）起一个 `agy acp` 列出全部会话（`session/list`，1.5.22 实测这一步要联网，所以不在每次回到前台时列）：列表报的最后活动时刻与库里的不同的才重读，近期的经 `session/load` 读回放成对话，
+///   更早的只记名字与时刻，点开时再读（`transcript(of:)`）；列表里没有了的从库里删掉；什么都没变的一趟不写库。在 CuePad 里开着的会话不重读（同一会话两个进程同开会出事）。
 /// - 托管着的会话，它的进程报什么记什么（`AgyHistory`）：接着时的回放加之后的实况。
 @MainActor
 public final class AgyRuntime: AgentRuntime {
@@ -18,8 +18,8 @@ public final class AgyRuntime: AgentRuntime {
 
     private let bridge: Bridge
     private let paths: AgentPaths
-    private let store: CueStore
-    private let hostID: String
+    let store: CueStore
+    let hostID: String
     private let agy: @Sendable () async -> URL?
     private let locate: @Sendable () async -> ExecutableLocator
     private let transcriptWindow: TimeInterval
@@ -112,7 +112,7 @@ public final class AgyRuntime: AgentRuntime {
 
     static func path(_ sessionID: String) -> String { "agy:\(sessionID)" }
 
-    private func launchable() async throws -> (URL, [String: String]) {
+    func launchable() async throws -> (URL, [String: String]) {
         guard let executable = await agy() else { throw AgentRuntimeError.notInstalled(.agy) }
         return (executable, await locate().environment(launching: executable, overrides: paths.environment))
     }
@@ -163,10 +163,12 @@ public final class AgyRuntime: AgentRuntime {
                 let stored = Dictionary(
                     try await store.indexedSessions().filter { $0.agent == .agy }.map { ($0.id, $0.lastActivityAt) }, uniquingKeysWith: { first, _ in first })
                 let recent = Date.now.addingTimeInterval(-transcriptWindow)
+                var wrote = false
                 for (session, title) in listed {
                     try Task.checkCancellation()
                     if let known = stored[session.id], abs(known.timeIntervalSince(session.lastActivityAt)) < 0.001 { continue }
                     guard bridge.session(sessionID: session.id) == nil else { continue }
+                    wrote = true
                     let upsert = if session.lastActivityAt > recent {
                         upsert(try await replay(session, title: title, files: store.files, on: connection), at: session.lastActivityAt, transcript: true)
                     } else {
@@ -174,7 +176,8 @@ public final class AgyRuntime: AgentRuntime {
                     }
                     try await store.upsertSessions([upsert], host: hostID)
                 }
-                try await store.retainSessions(paths: Set(listed.map(\.session.path)), agent: .agy, host: hostID)
+                let gone = !Set(stored.keys).subtracting(listed.map(\.session.id)).isEmpty
+                if wrote || gone { try await store.retainSessions(paths: Set(listed.map(\.session.path)), agent: .agy, host: hostID) }
             }
         } catch is CancellationError {
         } catch {
@@ -229,6 +232,7 @@ struct AgyDialect: ACPDialect {
 
     var agent: AgentKind { .agy }
     var arguments: [String] { Self.arguments }
+    var account: PiAccount? { AgyRuntime.account }
 
     func brain(_ config: CueBrainConfig, directory: URL) throws -> ACPBrainSetup {
         throw HostedSessionError.rejected(String(localized: "Antigravity 不能当 Cue"))

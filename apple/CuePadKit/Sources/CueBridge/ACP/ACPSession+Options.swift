@@ -15,7 +15,7 @@ extension ACPSession {
 
     var models: [ModelOption] {
         values(option("model")).compactMap { value in
-            value["value"]?.string.map { ModelOption(key: key($0), name: value["name"]?.string ?? $0, thinkingLevels: levels) }
+            value["value"]?.string.map { ModelOption(key: key($0), name: value["name"]?.string ?? $0, thinkingLevels: levels, account: dialect.account) }
         }
     }
 

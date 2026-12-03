@@ -117,13 +117,18 @@ public protocol AgentRuntime: AnyObject {
     func resume(_ session: IndexedSession) async throws -> Session.ID
     func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
-    /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）调：会话既不落文件、也没有事件可跟的家趁这时重列
+    /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）与侧栏里点项目、从项目开新会话时调：会话既不落文件、也没有事件可跟的家趁这时重列
     func recheck()
+    /// 这一家自己查得到账号额度：额度刷新的那一次（`AccountQuotas`）连同在线的 Pi 会话一起问它（`refreshQuota()` 记进库）
+    var reportsQuota: Bool { get }
+    func refreshQuota() async throws
 }
 
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
     public func recheck() {}
+    public var reportsQuota: Bool { false }
+    public func refreshQuota() async throws {}
 
     func configure(
         opened id: Session.ID, name: String?, model: ModelKey?, thinking: ThinkingLevel?, on bridge: Bridge

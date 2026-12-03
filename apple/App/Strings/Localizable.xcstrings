@@ -2910,6 +2910,54 @@
         }
       }
     },
+    "Antigravity 的额度没读出来：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read Antigravity usage: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 的额度没读出来：%@"
+          }
+        }
+      }
+    },
+    "agy usage 没有回应" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agy usage didn't respond"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agy usage 没有回应"
+          }
+        }
+      }
+    },
+    "没有认得出的周额度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No weekly limit it could recognize"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有认得出的周额度"
+          }
+        }
+      }
+    },
     "App 移动过，链接失效了" : {
       "localizations" : {
         "en" : {
