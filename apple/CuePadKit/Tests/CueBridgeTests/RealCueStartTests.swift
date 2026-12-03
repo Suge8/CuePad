@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite(RealAgents.tiered)
 struct RealCueStartTests {
-    @Test(.tags(.smoke), arguments: AgentKind.allCases) func cueStartsASessionTalksAndItSettles(_ agent: AgentKind) async throws {
+    @Test(.tags(.smoke), arguments: RealAgents.kinds) func cueStartsASessionTalksAndItSettles(_ agent: AgentKind) async throws {
         try RealAgents.require(agent)
         try await withAgent(agent) { runtime, bridge, work, model in
             let id = try await runtime.open(in: work, launchToken: "cue-1", name: "Cue 开的", model: model, thinking: .medium)

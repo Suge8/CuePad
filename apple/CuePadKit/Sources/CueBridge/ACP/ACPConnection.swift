@@ -45,6 +45,16 @@ final class ACPConnection {
         return connection
     }
 
+    /// 只握手、发 `authenticate`（`AgentLogin.acp`），交出的是它的进程：登完回了就关标准输入请它退出（退出码 0），回错误或没回就退出了的结束它（不是 0）。
+    /// 登录不限时，用不限时的 `request`。
+    static func authenticate(_ executable: URL, _ arguments: [String], environment: [String: String], method: String) async throws -> ChildProcess {
+        let connection = try await launch(executable, arguments, environment: environment)
+        connection.request("authenticate", ["methodId": .string(method)]) { reply in
+            if case .success = reply { connection.process.closeInput() } else { connection.process.end() }
+        }
+        return connection.process
+    }
+
     var isClosed: Bool { replies.isClosed }
 
     @discardableResult
@@ -127,6 +137,8 @@ enum ACPError: Error {
 
     /// ACP 里换到不存在的模型、强度时回它。
     static let invalidParams = -32602
+    /// 要先登录（ACP 的 `auth_required`）
+    static let authRequired = -32000
 }
 
 extension ACPError: ShownError {

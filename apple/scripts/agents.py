@@ -10,11 +10,13 @@
 npm 用缓存里自己的配置与下载缓存（不读用户的 ~/.npmrc，免得带上那里的令牌）；代理照环境变量。
 """
 import hashlib
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -44,11 +46,15 @@ def npm_install(spec, into):
 def url_install(spec, into):
     with urllib.request.urlopen(spec["url"]) as response:
         data = response.read()
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != spec["sha256"]:
-        sys.exit(f"{spec['url']} 的 sha256 是 {digest}，清单里是 {spec['sha256']}")
+    algorithm = "sha512" if "sha512" in spec else "sha256"
+    digest = hashlib.new(algorithm, data).hexdigest()
+    if digest != spec[algorithm]:
+        sys.exit(f"{spec['url']} 的 {algorithm} 是 {digest}，清单里是 {spec[algorithm]}")
     (into / "bin").mkdir(parents=True)
     binary = into / "bin" / spec["bin"]
+    if "member" in spec:
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            data = archive.extractfile(spec["member"]).read()
     binary.write_bytes(data)
     binary.chmod(0o755)
 

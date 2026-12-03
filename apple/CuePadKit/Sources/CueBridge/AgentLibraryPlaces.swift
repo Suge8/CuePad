@@ -25,7 +25,7 @@ struct AgentLibraryPlaces: Sendable {
     init(paths: AgentPaths, touches: (AgentKind) -> Bool, grokClaude: URL?, projects: [UUID: String]) {
         self.paths = paths
         self.grokClaude = grokClaude
-        installed = AgentKind.allCases.filter { touches($0) && FileManager.default.fileExists(atPath: paths.home(of: $0).path) }
+        installed = AgentKind.allCases.filter { $0.facts.sharesLibrary && touches($0) && FileManager.default.fileExists(atPath: paths.home(of: $0).path) }
         self.projects = projects.mapValues { URL(filePath: $0, directoryHint: .isDirectory) }
     }
 
@@ -57,7 +57,7 @@ struct AgentLibraryPlaces: Sendable {
             installed.flatMap { kind in skillFolders(of: kind, in: paths.home(of: kind)) }
         case .project(let id):
             projects[id].map { folder in
-                AgentKind.allCases.flatMap { skillFolders(of: $0, in: folder.appending(path: $0.facts.projectFolder, directoryHint: .isDirectory)) }
+                AgentKind.allCases.filter(\.facts.sharesLibrary).flatMap { skillFolders(of: $0, in: folder.appending(path: $0.facts.projectFolder, directoryHint: .isDirectory)) }
             } ?? []
         }
     }

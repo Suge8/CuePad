@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite(RealAgents.tiered, .serialized, .timeLimit(.minutes(5)))
 struct RealBrainProcessTests {
-    @Test(.tags(.smoke), arguments: AgentKind.allCases) func stoppingLeavesNoProcessesOrHistory(_ runtime: AgentKind) async throws {
+    @Test(.tags(.smoke), arguments: RealAgents.kinds) func stoppingLeavesNoProcessesOrHistory(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         let rig = try await RealBrainTests.Rig(runtime)
         try await rig.brain.send("Reply with the single word OK.")

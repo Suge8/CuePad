@@ -7,6 +7,7 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
   case opencode
   case grok
   case dsh
+  case agy
 
   public var id: Self { self }
 
@@ -21,6 +22,7 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
     case .opencode: "OpenCode"
     case .grok: "Grok Build"
     case .dsh: "DeepSeek Harness"
+    case .agy: "Antigravity"
     }
   }
 
@@ -36,18 +38,23 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
     case .opencode: "OPENCODE_SESSION_ID"
     case .grok: "GROK_SESSION_ID"
     case .dsh: "DSH_SESSION_ID"
+    case .agy: "ANTIGRAVITY_CONVERSATION_ID"
     }
   }
 
   public static let sessionVariables = [watchedSessionVariable] + allCases.map(\.sessionVariable)
 
-  /// Claude Code、Codex、Grok Build 的模型名在它们自己的命名空间里（`opus`、`gpt-5.1`、`grok-4.6`），提供方就写成这家；Pi、OpenCode、dsh 的模型本身带提供方，为 nil。
+  /// Claude Code、Codex、Grok Build、Antigravity 的模型名在它们自己的命名空间里（`opus`、`gpt-5.1`、`grok-4.6`、`gemini-4-hydrogen`），提供方就写成这家；Pi、OpenCode、dsh 的模型本身带提供方，为 nil。
   public var modelProvider: String? {
     switch self {
-    case .claudeCode, .codex, .grok: rawValue
+    case .claudeCode, .codex, .grok, .agy: rawValue
     case .pi, .opencode, .dsh: nil
     }
   }
+
+  /// 能不能当 Cue 的大脑：大脑要整份换掉系统提示、只留读文件的工具。Antigravity 只能追加系统提示，限工具要自定义 Agent
+  /// （那样每轮额度用得快几倍，也越过它的条款不改身份提示词的线），它的工具权限大脑又一律放行，所以不当。
+  public var canBeCue: Bool { self != .agy }
 
   public func modelRef(_ key: ModelKey) -> String { modelProvider != nil ? key.id : "\(key.provider)/\(key.id)" }
 

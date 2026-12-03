@@ -26,7 +26,7 @@ struct RealLiveAgentTests {
         }
     }
 
-    @Test(arguments: AgentKind.allCases)
+    @Test(arguments: RealAgents.kinds)
     func theToolCommandOfAHostedSessionOperatesItsOwnLivePreview(_ agent: AgentKind) async throws {
         try RealAgents.require(agent)
         let library = try Fixture()

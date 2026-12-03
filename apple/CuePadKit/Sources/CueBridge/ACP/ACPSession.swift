@@ -7,7 +7,7 @@ import Foundation
 /// 各家报 CuePad 开的那一轮结束时只记下出错的原文，等回应再结束：回应之前各家还会报这一轮之后的事（Grok 把搁浅的插话转成它自己开的一轮，
 /// 1.0.70 实测先于回应到），要排在这一轮结束之后。回应只结束它自己开的那一轮；被停下（`session/cancel`）照常结束、不算出错；回错误的是出错（各家报的原文，没有就是 `ACPError` 的原话）。
 /// 正在说的话：`agent_message_chunk` 逐字累积（ACP 不分条：工具调用前后各是一条）。
-/// 载入旧会话（`session/load`）时 Agent 把历史重放成通知：不算。
+/// 载入旧会话（`session/load`）时 Agent 把历史重放成通知：不算，只交给 `onRecord`。
 @MainActor
 final class ACPSession {
     let dialect: any ACPDialect
@@ -37,6 +37,7 @@ final class ACPSession {
     var contextWindow: Int?
     var brainSetup: (config: CueBrainConfig, setup: ACPBrainSetup)?
     var configured: (model: String?, effort: ThinkingLevel?) = (nil, nil)
+    var onRecord: ((_ sessionID: String, ACPRecord) -> Void)?
 
     init(dialect: any ACPDialect, bridge: Bridge, processes: HostedProcesses, timing: Timing = .system) {
         self.dialect = dialect
@@ -141,6 +142,7 @@ final class ACPSession {
         var params: [String: JSONValue] = ["sessionId": .string(sessionID), "prompt": .array(blocks)]
         if let meta = dialect.promptMeta(deliveryID: deliveryID) { params["_meta"] = meta }
         let mine = begin()
+        onRecord?(sessionID, .said(blocks, deliveryID: deliveryID))
         prompted = mine
         promptRunning = !dialect.queuesPrompts
         connection.request("session/prompt", .object(params)) { [weak self] reply in
@@ -178,14 +180,16 @@ final class ACPSession {
 
     private func finish(_ which: Int?, failure: String?) {
         guard turns.running, which.map({ $0 == turn }) ?? true else { return }
-        let failure = turns.stopping ? nil : reported ?? failure
+        let stopping = turns.stopping
+        let failure = stopping ? nil : reported ?? failure
         prompted = nil
         reported = nil
-        if turns.stopping || failure != nil { speak(nil) }
+        if stopping || failure != nil { speak(nil) }
         decline()
         for id in steers.ended() { emit(.received(id)) }
         if let failure { emit(.failed(failure)) }
         emit(.turnFinished)
+        if let sessionID { onRecord?(sessionID, .ended(stopped: stopping)) }
         changes.happened()
         publish()
         if agentTurnNext {
@@ -240,6 +244,7 @@ final class ACPSession {
 
     /// 这个会话的通知。MCP 服务连上的通知不论哪个会话都认：它可能先于 `session/new` 的回应到，进程里也只有这一个会话在开。
     private func notified(_ method: String, _ params: JSONValue) {
+        if method == "session/update", let id = params["sessionId"]?.string, let update = params["update"] { onRecord?(id, .update(update)) }
         guard !loading else { return }
         let mine = sessionID != nil && params["sessionId"]?.string == sessionID
         if mine, method == "session/update", let update = params["update"] { updated(update) }

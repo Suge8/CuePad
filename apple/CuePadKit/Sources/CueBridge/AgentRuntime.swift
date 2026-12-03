@@ -54,6 +54,7 @@ extension AgentKind {
         case .opencode: OpenCodeRuntime.facts
         case .grok: GrokRuntime.facts
         case .dsh: DshRuntime.facts
+        case .agy: AgyRuntime.facts
         }
     }
 }
@@ -68,14 +69,16 @@ public struct AgentFacts: Sendable {
     var installDirectory: String?
     var upgradeCommand: String?
     public var installPrerequisite: InstallPrerequisite?
-    /// 命令行登录的参数：打开浏览器，在网页上登录完它自己退出（不要终端）；没有的只能在它的终端界面里登录。
-    public var loginArguments: [String]?
+    /// 没有的只能在它的终端界面里登录。
+    public var login: AgentLogin?
     var homeMeansInstalled = true
     var sessionFiles: SessionFileFormat?
     var releasesIdleHosted = false
     let probe: @Sendable (_ executable: URL, AgentProbe) async throws -> MacAgent?
     let brain: @MainActor @Sendable () -> any HostedSession
     var sharedSkills = SharedSkills.recursive
+    /// CuePad 替它整理技能与全局规则（链共享的那份、并进它原生读的几份）
+    var sharesLibrary = true
     var skillFolders = ["skills"]
     let projectFolder: String
     var selfManagedSkills: String?
@@ -83,6 +86,14 @@ public struct AgentFacts: Sendable {
     var globalReads = ["AGENTS.md"]
     var readsFirstOnly = true
     var compactsAt: (@Sendable (_ window: Int, ModelKey?, AgentPaths) -> Int?)?
+}
+
+/// 不要终端的登录：打开浏览器，在网页上登录完它自己退出。
+public enum AgentLogin: Sendable, Equatable {
+    /// 命令行登录的参数
+    case arguments([String])
+    /// 以这些参数起它的 ACP 服务、发 `authenticate`（`method` 是登录方式的 id）：Agent 自己打开浏览器，登完才回
+    case acp(arguments: [String], method: String)
 }
 
 /// 读不到的技能 CuePad 逐个链到它自己的技能目录（`<配置目录>/skills/<名>`、项目里的 `<projectFolder>/skills/<名>`），整个目录链不行：

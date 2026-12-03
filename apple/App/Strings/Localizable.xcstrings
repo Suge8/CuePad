@@ -2894,6 +2894,22 @@
         }
       }
     },
+    "Antigravity 不能当 Cue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity can't run Cue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 不能当 Cue"
+          }
+        }
+      }
+    },
     "App 移动过，链接失效了" : {
       "localizations" : {
         "en" : {

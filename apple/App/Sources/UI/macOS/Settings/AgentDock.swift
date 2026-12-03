@@ -61,7 +61,7 @@ private struct AgentTile: View {
     /// 组标题的基线落在圆钮中线稍下，看着与圆钮居中。
     nonisolated static var titleLine: CGFloat { Spacing.tight + disc / 2 + Spacing.glyph }
     /// 一颗的名字最宽到这里，也是相邻两颗圆钮中线的最小间距。
-    nonisolated static let width: CGFloat = 88
+    nonisolated static let width: CGFloat = 80
 
     var body: some View {
         let status = services.agents.status(kind)
@@ -202,9 +202,11 @@ private struct DiscRow: Layout {
     let pitch: CGFloat
     let lineSpacing: CGFloat
 
-    /// 一排几颗、相邻两颗中线隔多远：满排的那几颗从左边铺到右边。
+    /// 一排几颗、相邻两颗中线隔多远：放不下一排时各排均分（七颗是 4 + 3，不是 6 + 1），满排的那几颗从左边铺到右边。
     private func columns(_ width: CGFloat, count: Int) -> (Int, CGFloat) {
-        let columns = min(max(1, Int((width - disc) / pitch) + 1), count)
+        let fits = min(max(1, Int((width - disc) / pitch) + 1), count)
+        let rows = (count + fits - 1) / fits
+        let columns = (count + rows - 1) / rows
         return (columns, columns > 1 ? (width - disc) / CGFloat(columns - 1) : 0)
     }
 

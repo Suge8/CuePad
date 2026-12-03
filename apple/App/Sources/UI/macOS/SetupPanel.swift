@@ -105,7 +105,7 @@ struct SetupPanel: View {
                     .buttonStyle(ControlButtonStyle(kind: .secondary))
                     .accessibilityLabel("\(prerequisite.name) 官网")
             case .logIn:
-                if kind.facts.loginArguments == nil {
+                if kind.facts.login == nil {
                     action("打开终端", kind) { await workspace.logIn(kind) }
                 } else {
                     action("登录", kind) { await workspace.logIn(kind) }.help("在浏览器里登录")
@@ -135,7 +135,7 @@ struct SetupPanel: View {
         case .needs(let prerequisite): return (.notice, Dotted(AgentLine.needs(prerequisite)), false)
         case .installing: return (.calm, Dotted(AgentLine.installing), true)
         case .logIn:
-            return (.calm, kind.facts.loginArguments == nil ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil, false)
+            return (.calm, kind.facts.login == nil ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil, false)
         case .loggingIn: return (.calm, Dotted(String(localized: "在浏览器里登录完回到这里")), true)
         case .unusable(let why), .problem(let why): return (.notice, Dotted(why), false)
         }

@@ -31,7 +31,7 @@ extension Workspace {
         }.filter { $0.step.isActionable || needsAgent }
     }
 
-    private static let rowOrder: [AgentKind] = [.claudeCode, .codex, .pi, .opencode, .grok, .dsh]
+    private static let rowOrder: [AgentKind] = [.claudeCode, .codex, .pi, .opencode, .grok, .dsh, .agy]
 
     private func setupStep(_ kind: AgentKind, here: MacAgents) -> SetupStep? {
         let agents = services.agents
@@ -60,7 +60,7 @@ extension Workspace {
     }
 
     func logIn(_ kind: AgentKind) async {
-        guard kind.facts.loginArguments != nil else {
+        guard kind.facts.login != nil else {
             do { try await services.agents.openPiLogin() } catch { fail(error) }
             return
         }

@@ -40,6 +40,7 @@ ICONS = {
     "codex": ("codex", None),
     "opencode": ("opencode", None),
     "pi": ("pi", None),
+    "antigravity": ("antigravity", None),
 }
 
 # 模板的参考线（SF Symbols 模板 3.0，小号）：基线与大写字母高度

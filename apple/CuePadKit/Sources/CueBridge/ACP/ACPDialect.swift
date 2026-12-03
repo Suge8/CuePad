@@ -32,6 +32,14 @@ struct ACPSteer {
     var claim: String?
 }
 
+/// 一个会话的对话原料，按到达先后（`ACPSession.onRecord`）：Agent 报的 `session/update`（载入时的回放也在内）、CuePad 交出的一句（Agent 不回显它）、
+/// CuePad 开的一轮的结束。会话不落进可读文件的那家（Antigravity）靠它自己记历史。
+enum ACPRecord {
+    case update(JSONValue)
+    case said([JSONValue], deliveryID: String?)
+    case ended(stopped: Bool)
+}
+
 enum ACPSignal {
     case turnStarted
     case turnFinished(failure: String?)

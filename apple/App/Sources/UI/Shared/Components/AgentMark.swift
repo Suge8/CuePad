@@ -10,6 +10,7 @@ nonisolated extension AgentKind {
         case .opencode: .opencode
         case .grok: .grok
         case .dsh: .deepseek
+        case .agy: .antigravity
         }
     }
 }
