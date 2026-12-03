@@ -63,7 +63,6 @@ public struct Session: Identifiable, Sendable, Equatable {
         snapshot.context = context
         snapshot.commands = commands
         snapshot.agent = agent
-        snapshot.process = SessionProcess.running(pid: pid)
         return snapshot
     }
 
