@@ -157,7 +157,7 @@ final class AppServices {
         paths = mac.paths
         runtimes = mac.runtimes(store)
         agents = mac.agents
-        macAgents = MacAgentsRecorder(store: store, host: mac.hostID, agents: agents)
+        macAgents = MacAgentsRecorder(store: store, host: mac.hostID, agents: agents, runtimes: runtimes)
         let trash = location.touchesRealWorld ? nil : AgentLibraryFiles.trash(into: location.directory.appending(path: "Trash", directoryHint: .isDirectory))
         library = AgentLibraryFiles(store: store, host: mac.hostID, access: agents.integration.fileAccess, trash: trash)
         commandLineTool = mac.commandLineTool

@@ -117,10 +117,13 @@ public protocol AgentRuntime: AnyObject {
     func resume(_ session: IndexedSession) async throws -> Session.ID
     func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
+    /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）调：会话既不落文件、也没有事件可跟的家趁这时重列
+    func recheck()
 }
 
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
+    public func recheck() {}
 
     func configure(
         opened id: Session.ID, name: String?, model: ModelKey?, thinking: ThinkingLevel?, on bridge: Bridge

@@ -9,7 +9,7 @@ import OSLog
 /// 它报的模型配置项是一个模型配上思考档（`thought_level`），另报的 `models` 是按档拆开的旧式清单，不用。
 ///
 /// 会话不落进可读的文件，历史由这里经 ACP 记进库（与 OpenCode 一样，`AgentFacts.sessionFiles` 为 nil，接入时才起）：
-/// - 接入时起一个 `agy acp` 列出全部会话（`session/list`）：列表报的最后活动时刻与库里的不同的才重读，近期的经 `session/load` 读回放成对话，
+/// - 接入时与重新检查时（`recheck()`，上一遍还在跑就不再起）起一个 `agy acp` 列出全部会话（`session/list`）：列表报的最后活动时刻与库里的不同的才重读，近期的经 `session/load` 读回放成对话，
 ///   更早的只记名字与时刻，点开时再读（`transcript(of:)`）；列表里没有了的从库里删掉。在 CuePad 里开着的会话不重读（同一会话两个进程同开会出事）。
 /// - 托管着的会话，它的进程报什么记什么（`AgyHistory`）：接着时的回放加之后的实况。
 @MainActor
@@ -27,6 +27,7 @@ public final class AgyRuntime: AgentRuntime {
     private var live: [String: AgyHistory] = [:]
     private var replaying: [String: Date] = [:]
     private var backfill: Task<Void, Never>?
+    private var indexing = false
 
     public init(
         bridge: Bridge, paths: AgentPaths, store: CueStore, hostID: String, brief: String, agy: @escaping @Sendable () async -> URL?,
@@ -50,12 +51,26 @@ public final class AgyRuntime: AgentRuntime {
 
     public func start() throws {
         host.start()
-        backfill = Task { [weak self] in await self?.index() }
+        reindex()
     }
 
     public func stop() -> @concurrent @Sendable () async -> Void {
         backfill?.cancel()
+        backfill = nil
         return host.stop()
+    }
+
+    public func recheck() {
+        if backfill != nil { reindex() }
+    }
+
+    private func reindex() {
+        guard !indexing else { return }
+        indexing = true
+        backfill = Task { [weak self] in
+            await self?.index()
+            self?.indexing = false
+        }
     }
 
     public func open(
