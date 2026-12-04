@@ -57,7 +57,7 @@ struct CueActivityTests {
 
         try await cueRecorder.updateCue(.thinking)
         cue = try await now()
-        #expect(cue.isLive && cue.isBusy && cue.staleAfter == CueNow.fastStale)
+        #expect(cue.isLive && cue.isBusy && cue.cueUntil != nil && cue.staleAt == cue.cueUntil)
         #expect(cue.settled.unconfirmed && cue.settled.isLive && !cue.settled.hasConfirmedActivity)
 
         let ship = try await store.createTask("推送并发新版", in: project.id)

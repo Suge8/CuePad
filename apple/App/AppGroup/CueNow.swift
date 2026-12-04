@@ -77,7 +77,6 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
     static let itemLimit = 8
     static let doneWindow: TimeInterval = 10 * 60
-    static let fastStale: TimeInterval = 3 * 60
     static let slowStale: TimeInterval = 15 * 60
     static let thinking = String(localized: "思考中")
 
@@ -109,8 +108,10 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
     var glance: Set<String> { Set(items.map { "\($0.id)/\($0.kind.tone)" }) }
 
-    var staleAfter: TimeInterval { isBusy ? Self.fastStale : Self.slowStale }
-    var staleAt: Date { min(at.addingTimeInterval(staleAfter), cueUntil ?? .distantFuture) }
+    /// 忙着的 Cue 只在托管它的 Mac 没了时才不可信：Cue 停了、歇了 Mac 会写状态，所以忙时只看 Mac 的在线租期 `cueUntil`。
+    /// 没有租期却在忙，只有本机连不上同步、话还在路上那一种（`CuePresence.derive` 的 sending），App 里同样一直显示发送中，这里也不设期限。
+    /// 不忙时内容来自读的那一刻 `at`，放久了不可信。不论哪种，`at` 都不进相等判断（`same(as:)`），只因重读不重推、不重载。
+    var staleAt: Date { isBusy ? cueUntil ?? .distantFuture : min(at.addingTimeInterval(Self.slowStale), cueUntil ?? .distantFuture) }
 
     var settled: CueNow {
         guard isBusy else { return self }
@@ -142,7 +143,6 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
     func same(as other: CueNow) -> Bool {
         var other = other
-        if isBusy || other.isBusy, staleAt != other.staleAt { return false }
         guard isLive == other.isLive else { return false }
         other.at = at
         return self == other
