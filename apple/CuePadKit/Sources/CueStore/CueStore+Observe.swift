@@ -102,13 +102,14 @@ extension CueStore {
     _ table: Table, column: String, candidates: String, arguments: [any SQLBindable] = [], to includes: @escaping @Sendable (String) -> Bool,
     _ body: (Set<Int64>) throws -> T
   ) throws -> T {
-    try db.untracked(table) {
-      let rows = Set(try db.query("SELECT rowid, \(column) FROM \(table.rawValue) WHERE \(candidates)", arguments) { ($0.int(0), $0.text(1)) }
+    let rows = try db.untracked(table) {
+      Set(try db.query("SELECT rowid, \(column) FROM \(table.rawValue) WHERE \(candidates)", arguments) { ($0.int(0), $0.text(1)) }
         .filter { includes($0.1) }.map(\.0))
-      readScopes?[table, default: []].append(
-        RowScope(column: column, candidates: candidates, arguments: arguments.map(\.sqlValue), includes: includes, rows: rows))
-      return try body(rows)
     }
+    let (value, columns) = try db.reading(table) { try body(rows) }
+    readScopes?[table, default: []].append(
+      RowScope(column: column, candidates: candidates, arguments: arguments.map(\.sqlValue), includes: includes, rows: rows, columns: columns.union([column])))
+    return value
   }
 
   /// 一张表可以既在 `narrow` 里按行读、又在外面按列读：两样各自算，哪样碰上都重读。
@@ -120,11 +121,13 @@ extension CueStore {
 
   private func touches(_ table: Table, _ changes: Changes, _ scope: RowScope) -> Bool {
     let changed = changes.rows[table.rawValue] ?? []
-    if !scope.rows.isDisjoint(with: changed) || !scope.rows.isDisjoint(with: changes.deleted[table.rawValue] ?? []) { return true }
-    guard !changed.isEmpty else { return false }
+    if !scope.rows.isDisjoint(with: changes.deleted[table.rawValue] ?? []) { return true }
+    if !scope.rows.isDisjoint(with: changed), changes.touches(table, columns: scope.columns) { return true }
+    let entering = changed.subtracting(scope.rows)
+    guard !entering.isEmpty else { return false }
     let values = try? db.query(
       "SELECT \(scope.column) FROM \(table.rawValue) WHERE rowid IN (SELECT value FROM json_each(?)) AND (\(scope.candidates))",
-      [JSONColumn.encode(changed.sorted())] + scope.arguments) { $0.text(0) }
+      [JSONColumn.encode(entering.sorted())] + scope.arguments) { $0.text(0) }
     return values.map { $0.contains(where: scope.includes) } ?? true
   }
 
@@ -146,4 +149,6 @@ struct RowScope: Sendable {
   let arguments: [SQLValue]
   let includes: @Sendable (String) -> Bool
   let rows: Set<Int64>
+  /// 读这几行时读了哪些列（含按它认行的那一列）：这几行只有别的列变了不醒。
+  let columns: Set<String>
 }
