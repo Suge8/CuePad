@@ -34,10 +34,11 @@ struct BoardPulse: Equatable {
 
     var speaks: Bool { word != nil }
 
+    var isRunning: Bool { shown?.isRunning ?? false }
+
     var tier: Tier {
-        guard let shown else { return .resting }
         if speaks { return .needsYou }
-        return shown.isRunning ? .running : .resting
+        return isRunning ? .running : .resting
     }
 
     var steadyTier: Tier {
@@ -51,7 +52,7 @@ struct BoardPulse: Equatable {
         switch word {
         case .state(let shown): shown.labelTint(palette)
         case .context: palette.failure
-        case nil: tier == .running ? palette.signature : palette.ink3
+        case nil: isRunning ? palette.signature : palette.ink3
         }
     }
 }
@@ -75,7 +76,7 @@ extension Workspace {
             .sorted { ($1.1.createdAt, $0.1.sessionID) < ($0.1.createdAt, $1.1.sessionID) }.map(\.0)
         let tiered = (work.filter { $0.loose == nil } + loose).map { work in
             let pulse = pulse(of: work.agent)
-            return (work: work, tier: pulse.steadyTier, running: pulse.tier == .running)
+            return (work: work, tier: pulse.steadyTier, running: pulse.isRunning)
         }
         return [true, false].flatMap { pinned -> [Attention] in
             let tiers = Dictionary(grouping: tiered.filter { ($0.work.item?.task.isPinned == true) == pinned }, by: \.tier)
