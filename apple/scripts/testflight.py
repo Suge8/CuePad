@@ -4,9 +4,10 @@
                                     邮箱省略时取凭据文件里的 CUEPAD_TESTER_EMAIL，两者都没有则报错
       testflight.py public [--limit 人数] [--dry-run]
                                     建/取外部测试组「公测」，开公开链接、人数上限（缺省 1000），打印链接
-      testflight.py beta <构建号> --zh <文字|@文件> --en <文字|@文件> [--dry-run]
+      testflight.py beta <构建号> [--zh <文字|@文件> --en <文字|@文件>] [--dry-run]
                                     把这个构建发给「公测」：写 Beta 审核要的测试信息（取自凭据文件）、这一版的 What to Test（中、英），
-                                    加进组并送 Beta 审核（已送过的不重送）。组不存在就按 public 的缺省建
+                                    加进组并送 Beta 审核（已送过的不重送）。组不存在就按 public 的缺省建。
+                                    不带 --zh、--en 不发：列出它相对公测组里上一个构建的提交（按 ios/<构建号> 标签），供写 What to Test
       testflight.py builds          列出没过期的构建，每行：构建号 处理状态 对外部测试者的状态 是否在公测组（无公测组时写"无公测组"） 是否过期 上传时间
                                     release-mac.sh 的 check_ios_floor 按列读它
       testflight.py tidy [--dry-run]
@@ -20,7 +21,8 @@ beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，
   CUEPAD_REVIEW_FIRST_NAME、CUEPAD_REVIEW_LAST_NAME、CUEPAD_REVIEW_PHONE、CUEPAD_REVIEW_EMAIL  Beta 审核联系人
   CUEPAD_REVIEW_NOTES                                     给审核员的备注（怎么用、不需要登录等）
 """
-import argparse, json, sys
+import argparse, json, subprocess, sys
+from pathlib import Path
 
 sys.dont_write_bytecode = True
 import asc
@@ -155,6 +157,28 @@ def text(value):
     return open(value[1:]).read().strip() if value.startswith("@") else value
 
 
+def brief(version):
+    """What to Test 的材料：公测组里比这个构建早的最新那个到它之间的提交标题。范围按上传时打的 ios/<构建号> 标签，不另记账。"""
+    app = app_id()
+    group = find_group(app, PUBLIC_GROUP, False)
+    earlier = [b["attributes"]["version"] for b in api("GET", f"/v1/builds?filter[app]={app}&filter[betaGroups]={group['id']}&limit=200&fields[builds]=version")["data"]
+               if int(b["attributes"]["version"]) < int(version)] if group else []
+    lines = [f"没给 {version} 的 What to Test（--zh、--en），没有送给「{PUBLIC_GROUP}」；构建已在 TestFlight 上，不用重传。"]
+    if earlier:
+        last = max(earlier, key=int)
+        git = ["git", "-C", str(Path(__file__).parent)]
+        subprocess.run([*git, "fetch", "--quiet", "origin", "refs/tags/ios/*:refs/tags/ios/*"], check=True)
+        subjects = subprocess.run([*git, "log", "--no-merges", "--format=%s", f"ios/{last}..ios/{version}"], check=True, capture_output=True, text=True).stdout.splitlines()
+        lines += [f"它相对公测组里上一个构建 {last} 的提交（{len(subjects)} 条；标题看不出手机上变没变的看提交：git log ios/{last}..ios/{version}）：",
+                  *(f"  {subject}" for subject in subjects)]
+    else:
+        lines.append("公测组里没有比它早的构建：这是测试者拿到的第一版，写装上后先试哪几件事。")
+    lines += [f"写中、英文各一份（同一个意思）再跑：python3 {Path(__file__).resolve()} beta {version} --zh <文字|@文件> --en <文字|@文件>",
+              "读它的是凭公开链接装了手机版的陌生人，在 TestFlight 的更新页看到：写他在手机上感觉得到的变化，两三句，用界面上看得到的叫法；"
+              "只动了 Mac、测试、脚本与内部结构的提交不写。一条感觉得到的都没有就只写一句修了一些问题。"]
+    raise SystemExit("\n".join(lines))
+
+
 def beta(version, notes):
     env = beta_env()  # 先查齐本地的：缺了不发任何 API 请求
     whats_new = {locale: text(notes[suffix]) for locale, suffix in LOCALES.items()}
@@ -221,8 +245,8 @@ if __name__ == "__main__":
             parser.add_argument("--limit", type=int, default=PUBLIC_LIMIT)
         elif command == "beta":
             parser.add_argument("version")
-            parser.add_argument("--zh", required=True)
-            parser.add_argument("--en", required=True)
+            parser.add_argument("--zh")
+            parser.add_argument("--en")
         args = parser.parse_args(sys.argv[2:])
         dry_run = args.dry_run
         if dry_run:
@@ -231,7 +255,9 @@ if __name__ == "__main__":
             print_link(ensure_public_group(app_id(), args.limit))
         elif command == "tidy":
             tidy()
-        else:
+        elif args.zh and args.en:
             beta(args.version, {"ZH": args.zh, "EN": args.en})
+        else:
+            brief(args.version)
     else:
         sys.exit(__doc__)
