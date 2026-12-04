@@ -226,12 +226,18 @@ private struct SlideCurve {
     let distance: CGFloat
 
     static let rest: CGFloat = 0.5
-    fileprivate static let duration = settles(over: Chrome.rail + WideMetrics.cue)
+    fileprivate static let duration = outlastingSwapFade(settles(over: Chrome.rail + WideMetrics.cue))
 
     private static let omega = 2 * Double.pi / Motion.Spring.nudge.duration
     private static let samplesPerSecond = 240.0
 
     private static func remaining(_ time: Double) -> Double { (1 + omega * time) * exp(-omega * time) }
+
+    /// 原地换下的旧块垫到这一排落定才撤（`Workspace.leaving`），新块的淡入（`WideSlide.fadeIn`）得先走完，否则淡入中途底下露空。
+    private static func outlastingSwapFade(_ duration: TimeInterval) -> TimeInterval {
+        assert(duration > Motion.Fade.duration, "宽屏落定（\(duration)s）要晚于换块淡入（\(Motion.Fade.duration)s）")
+        return duration
+    }
 
     private static func settles(over distance: CGFloat) -> TimeInterval {
         var time = 0.0
