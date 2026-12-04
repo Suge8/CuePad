@@ -32,7 +32,7 @@ struct PreviewReplyBar: View {
                         #if os(macOS)
                         .grownInPlace(isPresented: $writing) { fold(true) }
                         #endif
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                        .transition(Motion.spatial(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)), reduceMotion: reduceMotion))
                 } else {
                     Group {
                         if said.isEmpty { Button("回复", icon: .reply) { fold(false) } } else { Button(said, icon: .reply) { fold(false) } }
@@ -41,7 +41,7 @@ struct PreviewReplyBar: View {
                     .buttonStyle(ControlButtonStyle(kind: .glass))
                     .accessibilityHint("批注这一份，随下一句发出")
                     .help("批注这一份，随下一句发出")
-                    .transition(.opacity)
+                    .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
             }
             .onChange(of: preview.id) { writing = false }
@@ -49,7 +49,7 @@ struct PreviewReplyBar: View {
     }
 
     private func fold(_ folded: Bool) {
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion) ?? Motion.fade) { writing = !folded }
+        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { writing = !folded }
     }
 
     private func field(_ prompt: String, to listener: Listener) -> some View {

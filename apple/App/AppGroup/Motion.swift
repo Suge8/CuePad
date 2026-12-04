@@ -7,7 +7,7 @@ import SwiftUI
 /// 终点时刻有别的事要接着做、或滚动这类收尾不许拖尾巴的，用定长的 `glide`；不挪位置的出现消失、换色、悬停只淡（`fade`）。
 /// 回弹只给松手（`release`）：释放本身是手势的收尾，带一点回弹像纸被放开时弹回来；菜单、面板、卡片的出现不弹。
 /// 常驻的循环（`LoopLayer`、头像帧序列的 `Motion.Beat`）与 Cue 和会话之间的接力（`CueRelayStage`）是编排，节奏与曲线在它们自己那里，不在这套里。
-/// 减弱动态效果的规矩只在 `spatial` 与 `fading`。不隔离：iOS 上转场的效果在渲染线程上求值（`boardFlight`）。
+/// 减弱动态效果的规矩只在 `spatial`（动画与转场两种）与 `fading`。不隔离：iOS 上转场的效果在渲染线程上求值（`boardFlight`）。
 nonisolated enum Motion {
     static let nudge = Animation.spring(Spring.nudge)
     static func nudge(velocity: Double) -> Animation { .interpolatingSpring(Spring.nudge, initialVelocity: velocity) }
@@ -22,12 +22,17 @@ nonisolated enum Motion {
     static let release = Animation.spring(duration: 0.3, bounce: 0.15)
 
     static func pop(reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity)
+        spatial(.scale(scale: 0.9).combined(with: .opacity), reduceMotion: reduceMotion)
+    }
+
+    /// 不挪位置的出现消失，配位置动画是 `spatial` 的容器。
+    static func appear(reduceMotion: Bool) -> AnyTransition {
+        spatial(.opacity, reduceMotion: reduceMotion)
     }
 
     /// 浮层（气泡、浮窗、提示条、长开的面板）出现只升一小段、淡入，不缩放：缩放时字每帧按新大小重新栅格化，开合的主线程三成在重画字（Instruments 实测）。
     static func surface(from edge: VerticalEdge, reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity : .offset(y: edge == .top ? -Surface.shift : Surface.shift).combined(with: .opacity)
+        spatial(.offset(y: edge == .top ? -Surface.shift : Surface.shift).combined(with: .opacity), reduceMotion: reduceMotion)
     }
 
     nonisolated enum Surface {
@@ -42,6 +47,11 @@ nonisolated enum Motion {
     /// 位置、尺寸、旋转的动画；减弱动态效果时直接到终态——一个动画事务里分不出只淡不挪，换曲线照样插值。
     static func spatial(_ animation: Animation, reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : animation
+    }
+
+    /// 带位移、缩放的出现消失；减弱动态效果时只淡，淡入淡出自带 `fade`：位置动画给了 nil 的事务里，光写 `.opacity` 会跟着直接到位。
+    static func spatial(_ transition: AnyTransition, reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity.animation(fade) : transition
     }
 
     static func fading(_ animation: Animation, reduceMotion: Bool) -> Animation {
