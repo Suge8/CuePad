@@ -15,7 +15,6 @@ public actor CueStore {
   public nonisolated let timing: Timing
   var readExpiry: Date?
   var readScopes: [Table: [RowScope]]?
-  var listedRenames: Set<String>?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
   private(set) var syncGeneration = 0
   private(set) var syncDeltas: [(generation: Int, delta: PendingSync?)] = []

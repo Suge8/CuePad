@@ -11,7 +11,7 @@ nonisolated enum SessionRename {
         guard let request, let name = request.config?.name else { return session.title }
         switch Speech.trip(request, at: moment) {
         case .sending, .sent: return name
-        case .delivered: return session.modifiedAt > (request.completedAt ?? request.createdAt) ? session.title : name
+        case .delivered: return session.title != request.target.name ? session.title : name
         case .preparing, .failed, .unconfirmed: return session.title
         }
     }

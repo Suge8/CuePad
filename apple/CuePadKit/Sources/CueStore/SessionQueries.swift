@@ -65,33 +65,17 @@ extension CueStore {
     return (conditions.isEmpty ? "1" : conditions.joined(separator: " AND "), arguments)
   }
 
+  /// 交出去的会话那份（看板、任务行、侧栏）：会话表只读它摆的列（`SessionState.listed`），流式每一步只改的过程与修改时刻不读，那时不醒。
   public func sessionItems(sessionIDs: [String]) throws -> [String: SessionListItem] {
     guard !sessionIDs.isEmpty else { return [:] }
-    return try listing {
-      let states = try narrow(
-        .piSessionStates, column: "sessionID", candidates: "sessionID IN (SELECT value FROM json_each(?))", arguments: [JSONColumn.encode(sessionIDs)],
-        to: { _ in true }, sessions)
-      return Dictionary(try listItems(states).map { ($0.state.sessionID, $0) }, uniquingKeysWith: { first, _ in first })
+    let states = try narrow(
+      .piSessionStates, column: "sessionID", candidates: "sessionID IN (SELECT value FROM json_each(?))", arguments: [JSONColumn.encode(sessionIDs)],
+      to: { _ in true }
+    ) { rows in
+      try select(SessionState.self, where: "rowid IN (SELECT value FROM json_each(?))", [JSONColumn.encode(rows.sorted())], selection: SessionState.listed)
     }
+    return Dictionary(try listItems(states).map { ($0.state.sessionID, $0) }, uniquingKeysWith: { first, _ in first })
   }
-
-  /// 摆会话列表的读取（现在只有交出去的那份 `sessionItems`）：列表不摆这一轮的过程，读到的会话只有过程（`pendingTools`）或修改时刻变了时不醒，
-  /// 流式时每一步都只改这两列。修改时刻只在改名送达、会话还没再写过的那一会儿有用（`SessionRename` 拿它认会话换上新名没有），读到的这种会话照它醒。
-  public func listing<T>(_ body: () throws -> T) throws -> T {
-    guard listedRenames == nil else { return try db.ignoring(Self.unlisted, of: .piSessionStates, body) }
-    listedRenames = []
-    defer { listedRenames = nil }
-    let value = try db.ignoring(Self.unlisted, of: .piSessionStates, body)
-    if let renaming = listedRenames, !renaming.isEmpty, readScopes != nil {
-      try narrow(
-        .piSessionStates, column: "sessionID", candidates: "sessionID IN (SELECT value FROM json_each(?))", arguments: [JSONColumn.encode(renaming.sorted())],
-        to: { _ in true }
-      ) { rows in try db.run("SELECT modifiedAt FROM piSessionStates WHERE rowid IN (SELECT value FROM json_each(?))", [JSONColumn.encode(rows.sorted())]) }
-    }
-    return value
-  }
-
-  private static let unlisted: Set<String> = ["pendingTools", "modifiedAt"]
 
   public func sessionCount() throws -> Int {
     try db.first("SELECT count(*) FROM piSessionStates") { Int($0.int(0)) } ?? 0
@@ -105,7 +89,6 @@ extension CueStore {
     let answers = try latestDeliveries(to: ids, modes: [.answer])
     let unsettled = try unsettledTalk(to: ids)
     let tasks = try sessionOwners(ids).mapValues { SessionTask(id: $0.task.id, isPinned: $0.task.isPinned, title: CueSummary.title(of: $0.leaf.body), isDone: $0.leaf.completedAt != nil) }
-    listedRenames?.formUnion(states.filter { state in renames[state.sessionID].map { state.modifiedAt <= $0.completedAt ?? $0.createdAt } == true }.map(\.sessionID))
     return states.map {
       SessionListItem(
         state: $0, project: $0.projectID.flatMap { projects[$0] }, delivery: deliveries[$0.sessionID], rename: renames[$0.sessionID],
