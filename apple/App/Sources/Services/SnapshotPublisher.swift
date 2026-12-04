@@ -5,7 +5,7 @@ import WidgetKit
 #endif
 
 /// 小组件的快照（共享容器里的文件；扩展不打开资料库）与跟着 Cue 此刻发布的东西（`AppServices.present`）只经这里写。
-/// 只写内容真正变了的那份；小组件显示默认项目与 Cue，只有这两份变了才刷新它们（刷新次数有系统预算）。
+/// 只写内容真正变了的那份；小组件显示默认项目与 Cue，哪份变了只刷新显示它的那种小组件（刷新次数有系统预算）。
 /// 每次运行的第一份全写、本地活动照发：留在共享容器与系统里的那份可能是旧版本写的，结构变了这版就解不出来（小组件读成空的），不能拿它比。
 final class SnapshotPublisher {
     private let store: CueStore
@@ -58,9 +58,10 @@ final class SnapshotPublisher {
     private func publish(_ snapshots: WidgetSnapshots) throws {
         let old = published
         try write(snapshots.projects, over: old?.projects)
-        let shown = [try write(snapshots.home, over: old?.home), try write(snapshots.cue, over: old?.cue, same: { $0.same(as: $1) })]
+        let home = try write(snapshots.home, over: old?.home), cue = try write(snapshots.cue, over: old?.cue, same: { $0.same(as: $1) })
         #if os(iOS)
-        if shown.contains(true) { WidgetCenter.shared.reloadAllTimelines() }
+        if home { WidgetCenter.shared.reloadTimelines(ofKind: DefaultProjectSnapshot.widgetKind) }
+        if cue { WidgetCenter.shared.reloadTimelines(ofKind: CueNow.widgetKind) }
         #endif
         published = snapshots
     }

@@ -69,10 +69,8 @@ extension CueNow {
 }
 
 struct CueWidget: Widget {
-    static let kind = "CuePadCue"
-
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: SnapshotProvider(empty: CueNow.empty, timeline: CueNow.timeline)) { entry in
+        StaticConfiguration(kind: CueNow.widgetKind, provider: SnapshotProvider(empty: CueNow.empty, timeline: CueNow.timeline)) { entry in
             WidgetViews.cue(entry.snapshot ?? .empty)
         }
         .configurationDisplayName("Cue")
@@ -82,11 +80,8 @@ struct CueWidget: Widget {
 }
 
 struct DefaultProjectWidget: Widget {
-    /// 已放到桌面的小组件按这个字符串认，改了它们会消失；与代码里的叫法不同是有意保留。
-    static let kind = "CuePadInbox"
-
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: SnapshotProvider(empty: DefaultProjectSnapshot(name: Project.defaultName, cards: [], total: 0))) { entry in
+        StaticConfiguration(kind: DefaultProjectSnapshot.widgetKind, provider: SnapshotProvider(empty: DefaultProjectSnapshot(name: Project.defaultName, cards: [], total: 0))) { entry in
             WidgetViews.defaultProject(entry.snapshot)
         }
         .configurationDisplayName("默认")
