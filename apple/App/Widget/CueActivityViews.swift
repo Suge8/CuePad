@@ -90,8 +90,12 @@ struct ActivityElapsed: View {
 
     var body: some View { Self.text(since: since).lineLimit(1).multilineTextAlignment(alignment) }
 
+    /// 过了一小时只写小时数（"21小时"），是画的那一刻算好的字，不走：放它的位置都按分:秒定宽，系统的计时字不跟着缩，
+    /// 时:分:秒被截成"21:5…"，只留小时的计时格式（`maxFieldCount: 1`）同样被截。活动每次更新重画一遍，小时数最多晚到下一次更新。
     static func text(since: Date) -> Text {
-        Text(.currentDate, format: .timer(countingUpIn: since..<Date.distantFuture)).monospacedDigit()
+        let elapsed = Date.now.timeIntervalSince(since)
+        guard elapsed < 3600 else { return Text(Duration.seconds(elapsed), format: .units(allowed: [.hours], width: .narrow)) }
+        return Text(.currentDate, format: .timer(countingUpIn: since..<Date.distantFuture)).monospacedDigit()
     }
 }
 
