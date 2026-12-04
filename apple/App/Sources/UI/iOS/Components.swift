@@ -28,7 +28,6 @@ private struct LiftedContextMenu<Menu: View, Preview: View>: ViewModifier {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.cardAgents) private var agents
 
     func body(content: Content) -> some View {
         content.contextMenu(menuItems: menu) {
@@ -36,7 +35,6 @@ private struct LiftedContextMenu<Menu: View, Preview: View>: ViewModifier {
                 .environment(workspace)
                 .environment(services)
                 .tint(palette.ink)
-                .environment(\.cardAgents, agents)
         }
     }
 }
