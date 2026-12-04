@@ -9,7 +9,7 @@ NAMES = (
     "done.pre", "reopen", "restore", "clock", "indent", "outdent", "link", "unlink", "folder.remove", "pin", "unpin",
     "conflict", "deck", "share", "save", "pencil", "write", "choose", "puzzle", "tick", "plane.done",
     "arrow.up", "arrow.down", "ring.down", "ring.stop", "ring.play", "ring.plus", "badge.down",
-    "hand", "mac", "photo", "photos", "select", "keyboard.down", "braces", "window.play", "doc.blank", "wrench",
+    "hand", "mac", "photo", "photos", "select", "window.play", "doc.blank", "wrench",
     "branch", "flame", "eye", "power", "mail", "tag", "keyboard", "sun", "wave", "bubble.text", "bubble.dots",
     "mic", "mic.off", "speaker", "phone", "external", "pointer", "enlarge", "shrink",
 )
@@ -130,14 +130,10 @@ def centerlines(name):
         line((-8,-9),(-3,-9)); line((-5.5,-9),(-5.5,9)); line((-8,9),(-3,9))
         line((3,-9),(8,-9)); line((5.5,-9),(5.5,9)); line((3,9),(8,9))
         line((-1,0),(1,0))
-    elif name in ("keyboard","keyboard.down"):
+    elif name == "keyboard":
         rectangle(-11,-7,11,7,2.5)
         for x in (-6,0,6): line((x,-2),(x,-1))
         line((-5,3),(5,3))
-        if name == "keyboard.down": line((-4,11),(0,14),(4,11))
-    elif name == "braces":
-        for sign in (-1,1):
-            opened.append(poly([(sign*8,-10),(sign*4,-10),(sign*4,-3),(sign,0),(sign*4,3),(sign*4,10),(sign*8,10)],1.6))
     elif name == "window.play":
         # 活预览：带标题栏的窗口，里面一个播放三角——这个会话跑起来的页面
         rectangle(-11,-9,11,9,3); line((-11,-4.5),(11,-4.5))
