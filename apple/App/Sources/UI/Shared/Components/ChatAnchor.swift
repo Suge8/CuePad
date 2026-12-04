@@ -189,8 +189,10 @@ private struct RecordingStack: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) {
         var y: CGFloat = 0, placed: [(subview: LayoutSubview, top: CGFloat, height: CGFloat)] = []
+        let proposal = ProposedViewSize(width: bounds.width, height: nil)
         for (subview, height) in zip(subviews, heights(bounds.width, subviews, &cache)) {
-            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + y), anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: height))
+            // 摆时提的尺寸与量时（`heights`）同一个：换成量出的高再提，是一个没量过的提议，每一条（连长段文字）都要再排一遍
+            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + y), anchor: .topLeading, proposal: proposal)
             placed.append((subview, y, height))
             y += height + spacing
         }
