@@ -270,7 +270,7 @@ private struct LevelPop: ViewModifier {
                 content.scaleEffect(scale)
             } keyframes: { _ in
                 SpringKeyframe(1.14, duration: 0.1)
-                SpringKeyframe(1, duration: 0.35, spring: .bouncy)
+                SpringKeyframe(1, spring: Motion.Spring.nudge)
             }
         }
     }

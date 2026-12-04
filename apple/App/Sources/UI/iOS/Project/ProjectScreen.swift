@@ -74,15 +74,17 @@ struct ProjectScreen: View {
                 ProjectBanner(project: project)
                 name(project)
             }
-            if paned, pane == .sessions {
-                ProjectSessions(project: projectID, list: sessions, extra: $moreSessions)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-            } else {
-                ProjectSplit(project: paned ? nil : data.project, gap: Spacing.section) {
-                    if data.project != nil { ProjectTasks(data: data, position: $position, anchor: anchor) }
-                    ProjectWallSections(data: data, board: board)
+            TurnStack {
+                if paned, pane == .sessions {
+                    ProjectSessions(project: projectID, list: sessions, extra: $moreSessions)
+                        .transition(Motion.turn(from: .trailing, reduceMotion: reduceMotion))
+                } else {
+                    ProjectSplit(project: paned ? nil : data.project, gap: Spacing.section) {
+                        if data.project != nil { ProjectTasks(data: data, position: $position, anchor: anchor) }
+                        ProjectWallSections(data: data, board: board)
+                    }
+                    .transition(Motion.turn(from: .leading, reduceMotion: reduceMotion))
                 }
-                .transition(.move(edge: .leading).combined(with: .opacity))
             }
         }
         .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: data.tasks.roots.count)

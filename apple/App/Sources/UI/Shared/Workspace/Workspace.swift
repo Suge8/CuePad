@@ -82,15 +82,28 @@ final class Workspace {
         }
     }
 
-    /// 刚从这一排右头走掉的块（它右边没有留下来的）：滑出去之前照旧画着（`PaneRow`），滑完撤掉。别处走掉的当场就没了，旁边的块滑过来补上。
-    private(set) var leaving: [WideNavigation.Pane] = []
+    /// 刚走掉、落定前照旧画着的块（`PaneRow`），落定后撤掉：从这一排右头走掉的（它右边没有留下来的）滑出去；
+    /// 被新开的一块原地换下的（点另一个会话）留在那一格、垫在新块底下，等它淡入完，主区不空一下。别处走掉的当场就没了，旁边的块滑过来补上。
+    private(set) var leaving: [Leaving] = []
     @ObservationIgnored private var leavingDone: Task<Void, Never>?
+
+    struct Leaving {
+        let pane: WideNavigation.Pane
+        /// 垫在第几格底下；nil 是从右头滑出去。
+        let under: Int?
+    }
 
     private func settle(from was: WideNavigation, to now: WideNavigation) {
         #if os(macOS)
         if let opened = now.sessions.first(where: { opened in !was.sessions.contains { $0.id == opened.id } }) { replyFocus = opened.id }
         #endif
-        leave(was.panes.dropFirst(now.panes.count).reversed().prefix { $0.page == nil && !now.panes.contains($0) })
+        let out = was.panes.dropFirst(now.panes.count).reversed().prefix { $0.page == nil && !now.panes.contains($0) }
+        // 页那一块一直挂着，换下它或换上它都不用垫
+        let replaced = was.panes.indices.prefix(now.panes.count).filter { index in
+            let old = was.panes[index], new = now.panes[index]
+            return old.page == nil && new.page == nil && !now.panes.contains(old) && !was.panes.contains(new)
+        }
+        leave(out.map { Leaving(pane: $0, under: nil) } + replaced.map { Leaving(pane: was.panes[$0], under: $0) })
         let moved = was.panes[was.host] != now.panes[now.host]
         if moved || openCard.map({ now.panes.contains(.card($0)) }) == true { overlay = nil }
         #if os(macOS)
@@ -101,9 +114,9 @@ final class Workspace {
         #endif
     }
 
-    private func leave(_ panes: some Collection<WideNavigation.Pane>) {
+    private func leave(_ panes: [Leaving]) {
         guard !panes.isEmpty else { return }
-        leaving = leaving.filter { !panes.contains($0) } + panes
+        leaving = leaving.filter { old in !panes.contains { $0.pane == old.pane } } + panes
         leavingDone?.cancel()
         leavingDone = Task {
             guard (try? await Task.sleep(for: WideSlide.duration)) != nil else { return }

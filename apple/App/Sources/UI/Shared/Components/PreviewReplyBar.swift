@@ -23,7 +23,18 @@ struct PreviewReplyBar: View {
         if let entry {
             let settings = workspace.services.settings
             let said = settings.replyNotes(for: session.id).first { $0.preview == preview.id }?.note ?? ""
-            ZStack(alignment: .bottom) {
+            // 钮一直在：玻璃缩回时新插进来的视图按缩小中的玻璃左上角定位，字会先贴左边再回中；常驻的钮在玻璃里的位置与玻璃一起插值，全程居中
+            ZStack {
+                Group {
+                    if said.isEmpty { Button("回复", icon: .reply) { fold(false) } } else { Button(said, icon: .reply) { fold(false) } }
+                }
+                .lineLimit(1)
+                .buttonStyle(ControlButtonStyle(kind: .quiet))
+                .accessibilityHint("批注这一份，随下一句发出")
+                .help("批注这一份，随下一句发出")
+                .animation(writing ? Motion.yield : Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { $0.opacity(writing ? 0 : 1) }
+                .allowsHitTesting(!writing)
+                .readerHidden(writing)
                 if writing {
                     PreviewNoteField(prompt: String(localized: "批注这一份"), text: said) {
                         settings.annotate(preview, $0, in: entry, for: session.id)
@@ -32,24 +43,18 @@ struct PreviewReplyBar: View {
                         #if os(macOS)
                         .grownInPlace(isPresented: $writing) { fold(true) }
                         #endif
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
-                } else {
-                    Group {
-                        if said.isEmpty { Button("回复", icon: .reply) { fold(false) } } else { Button(said, icon: .reply) { fold(false) } }
-                    }
-                    .lineLimit(1).frame(maxWidth: 360)
-                    .buttonStyle(ControlButtonStyle(kind: .glass))
-                    .accessibilityHint("批注这一份，随下一句发出")
-                    .help("批注这一份，随下一句发出")
-                    .transition(.opacity)
+                        .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield)))
                 }
             }
+            .clipShape(.rect(cornerRadius: Radius.field))
+            .glass(in: .rect(cornerRadius: Radius.field), interactive: !writing)
+            .frame(maxWidth: writing ? nil : 360)
             .onChange(of: preview.id) { writing = false }
         }
     }
 
     private func fold(_ folded: Bool) {
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion) ?? Motion.fade) { writing = !folded }
+        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { writing = !folded }
     }
 
     private func field(_ prompt: String, to listener: Listener) -> some View {
@@ -96,7 +101,6 @@ private struct PreviewNoteField: View {
                 .accessibilityLabel("记下")
         }
         .padding(.leading, Spacing.block).padding(.trailing, Spacing.item).frame(minHeight: ComposerMetrics.slot)
-        .glass(in: .rect(cornerRadius: Radius.field))
         .onAppear { focused = true }
         .onChange(of: focused) { if !focused { done() } }
         .onDisappear { keep(text) }

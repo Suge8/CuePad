@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 ROOT = os.path.abspath("..")
 # 仓库里的 Markdown 只有这些。文档不是现状证据，只装代码看不出的理由与否决项、要在第三方控制台上手工做的事：新加一份先想它是不是该写成报错、lint 或代码旁的注释，确要加再登记
 AGENT_DOCS = """AGENTS.md landing/AGENTS.md relay/README.md apple/scripts/AGENTS.md
-apple/CloudKit/AGENTS.md apple/App/Config/AGENTS.md apple/CuePadKit/Sources/CueBridge/README.md""".split()
+apple/App/AGENTS.md apple/CloudKit/AGENTS.md apple/App/Config/AGENTS.md apple/CuePadKit/Sources/CueBridge/README.md""".split()
 OTHER_DOCS = "README.md README.zh-CN.md THIRD-PARTY-NOTICES.md .github/CONTRIBUTING.md .github/SECURITY.md".split()
 DOCS = re.compile("^(?:" + "|".join(map(re.escape, AGENT_DOCS)) + ")$")
 SOURCE = (".swift", ".ts", ".mjs", ".py", ".sh", ".xcconfig", ".plist", ".entitlements", ".svelte", ".css", ".yml", ".pbxproj")

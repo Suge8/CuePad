@@ -69,7 +69,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
             .frame(width: band.size.width, height: band.size.height, alignment: edge == .leading ? .leading : .trailing)
             .onChange(of: current == nil) { if browsing { position.scrollTo(y: full.offset(anchor: full.anchor(current))) } }
         }
-        .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion) ?? Motion.fade, value: expanded)
+        .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: expanded)
         .sensoryFeedback(.selection, trigger: under) { _, new in new != nil }
         .onChange(of: active) { _, active in if !active { collapse() } }
         .onChange(of: expanded, initial: true) { _, expanded in expandedChanged(expanded) }
@@ -143,7 +143,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
         let said = expanded ? words(item, cell)
             .padding(far, Spacing.item)
             .frame(width: plan.width - metrics.column - 2 * Chrome.pad, alignment: .leading)
-            .transition(.opacity) : nil
+            .transition(Motion.appear(reduceMotion: reduceMotion)) : nil
         return Button { pick(item) } label: {
             HStack(spacing: 0) {
                 if edge == .trailing { said }
@@ -163,7 +163,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
                     .accessibilityAddTraits(cell.current ? .isSelected : [])
             }
         }
-        .transition(.opacity)
+        .transition(Motion.appear(reduceMotion: reduceMotion))
     }
 
     #if os(iOS)

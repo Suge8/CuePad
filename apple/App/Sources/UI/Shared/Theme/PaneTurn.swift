@@ -2,7 +2,7 @@ import SwiftUI
 
 extension Motion {
     static func turn(from edge: HorizontalEdge, reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity : .modifier(active: TurnPage(progress: 0, shift: Turn.offset(edge)), identity: TurnPage(progress: 1, shift: Turn.offset(edge)))
+        spatial(.modifier(active: TurnPage(progress: 0, shift: Turn.offset(edge)), identity: TurnPage(progress: 1, shift: Turn.offset(edge))), reduceMotion: reduceMotion)
     }
 }
 

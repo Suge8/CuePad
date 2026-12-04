@@ -5,6 +5,7 @@ struct TrashPage: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var data: TrashSummary?
 
     var body: some View {
@@ -17,7 +18,7 @@ struct TrashPage: View {
         .safeAreaPadding(.top, Bars.contentGap)
         .underGlass()
         .emptyTrashConfirmation(workspace)
-        .observing(services.store, into: $data, onError: workspace.fail) { store in
+        .observing(services.store, into: $data, animation: Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), onError: workspace.fail) { store in
             try TrashSummary.read(from: store)
         }
     }
@@ -33,6 +34,7 @@ struct TrashPage: View {
                     TrashRow(item: item, restore: { workspace.restore(item) }, purge: { workspace.purge(item) }) {
                         ProjectGlyph(project: item.project)
                     }
+                    .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
             }
         }
@@ -42,6 +44,7 @@ struct TrashPage: View {
                     TrashRow(item: item, restore: { workspace.restore(item) }, purge: { workspace.purge(item) }) {
                         if let card = item.card { CardKindMark(card: card) }
                     }
+                    .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
             }
         }
@@ -52,6 +55,7 @@ struct TrashPage: View {
             header()
             VStack(spacing: 0) { rows() }
         }
+        .transition(Motion.appear(reduceMotion: reduceMotion))
     }
 }
 
