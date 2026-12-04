@@ -8,7 +8,7 @@ if [ "$(git config --bool cuepad.mainMergeOnly)" = true ] && [ "$git_dir" = "$co
   && ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
   cat >&2 <<'EOF'
 主检出只收合并，不在这里提交（这里常有别人没提交的改动）。
-在自己的检出里提交，经 PR 合进主干（根目录 AGENTS.md「命令」），合并后主检出 git pull --ff-only：
+在自己的检出里提交，经 PR 合进主干（xc.sh signoff、xc.sh land），合并后主检出 git pull --ff-only：
   git worktree add ../CuePad-wt/<名> -b feat/<名>
 EOF
   exit 1
