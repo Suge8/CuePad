@@ -22,7 +22,7 @@ struct BoardNow: View {
             } else if let said {
                 let line = Text(verbatim: said)
                 line.foregroundStyle(pulse.tier == .resting ? palette.ink3 : palette.ink2)
-                    .overlay { if moves, plays, pulse.tier == .running { LoopLayer(kind: .sheen, color: palette.signature).mask { line }.allowsHitTesting(false) } }
+                    .overlay { if moves, plays, pulse.isRunning { LoopLayer(kind: .sheen, color: palette.signature).mask { line }.allowsHitTesting(false) } }
             }
         }
         .font(TaskMetrics.caption)

@@ -185,7 +185,7 @@ struct RailSessions: View {
                     projectsHeader
                     ForEach(shownProjects(running: byProject)) { project in
                         let sessions = byProject[project.id] ?? []
-                        projectRow(project, running: sessions.count { $0.pulse.tier == .running })
+                        projectRow(project, running: sessions.count { $0.pulse.isRunning })
                         if expanded.contains(project.id) { RailProjectSessions(project: project.id, waiting: Set(rows.waiting.map(\.id)), marked: marked, open: open) }
                     }
                 }
