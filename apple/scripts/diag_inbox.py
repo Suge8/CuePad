@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 
+from app_env import CHECKOUT
 from diag_report import ARCHIVES, dsyms, shown, summarize
 
 INBOX = os.environ.get("CUEPAD_DIAG_DIR") or os.path.expanduser("~/Library/Logs/CuePad")
@@ -42,7 +43,13 @@ def inbox(wanted, full):
     files = sorted((f for f in os.listdir(folder) if f != ACTIVITY and not f.endswith(SUMMARY)), reverse=True)
     reports = [r for f in files if f.endswith(".json") for r in metrickit(f"{folder}/{f}")]
     print(f"{shown(folder)}：诊断 {len(reports)} 份")
-    summarize(reports)
+    # 本机的调试与测试实例和正式版同一个 bundle id，系统把它们的崩溃一并送给正式版：没发布过的构建号（没有 mac/、ios/ 标签）只报个数
+    released = {t.split("/", 1)[1] for t in subprocess.run(["git", "tag", "-l", "mac/*", "ios/*"], capture_output=True, text=True, cwd=CHECKOUT).stdout.split()}
+    build = lambda r: (re.search(r"（(.+?)）", r["app"] or "") or [None, None])[1]
+    unreleased = [r for r in reports if build(r) not in released | {None}]
+    if unreleased:
+        print(f'其中 {len(unreleased)} 份来自没发布过的构建（构建号 {"、".join(sorted({build(r) for r in unreleased}))}，本机的调试与测试实例），不列')
+    summarize([r for r in reports if r not in unreleased])
     logs = [f for f in files if f.endswith(".log")]
     print(f"\n日志 {len(logs)} 份" + ("" if logs else "：设置里点\"把最近日志发到 Mac\"送一份；主线程卡住后恢复的，卡住前后那段自动附上"))
     for name in logs:
