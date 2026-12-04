@@ -17,14 +17,10 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     /// 刚完的（做完、新回复）让已有的实时活动再留到的时刻：两轮之间不收了又开，远程开一只要亮屏提醒、还占系统的额度。
     /// 从没截过的全量里取（`items` 只列得下几行，旧的未读回复会把刚到的挤出去）。
     var lingersUntil: Date? = nil
-    /// Cue 在忙时，库里它最后一次有动静的时刻（`CueNow(_:at:local:)` 取）：忙着却这么久没动静就显示状态未确认（`staleAt`）。
-    /// 不用读的时刻 `at`：库里别处一有写入就重读，`at` 跟着变，没动静的 Cue 也永远不过时，内容没变也要重载小组件、重推实时活动。
-    /// 旧版本发来、写下的没有它，按 `at` 算。
-    var heard: Date? = nil
 
     enum CodingKeys: String, CodingKey {
         case name, cue, tally, advancing, subagents, items, first, at, elsewhere, agentCount
-        case decay = "x", unconfirmed = "u", cueUntil = "v", lingersUntil = "l", heard = "h"
+        case decay = "x", unconfirmed = "u", cueUntil = "v", lingersUntil = "l"
     }
 
     enum Brain: Codable, Hashable, Sendable {
@@ -81,7 +77,6 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
     static let itemLimit = 8
     static let doneWindow: TimeInterval = 10 * 60
-    static let fastStale: TimeInterval = 3 * 60
     static let slowStale: TimeInterval = 15 * 60
     static let thinking = String(localized: "思考中")
 
@@ -113,9 +108,10 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
     var glance: Set<String> { Set(items.map { "\($0.id)/\($0.kind.tone)" }) }
 
-    var staleAfter: TimeInterval { isBusy ? Self.fastStale : Self.slowStale }
-    var lastHeard: Date { heard ?? at }
-    var staleAt: Date { min(lastHeard.addingTimeInterval(staleAfter), cueUntil ?? .distantFuture) }
+    /// 忙着的 Cue 只在托管它的 Mac 没了时才不可信：Cue 停了、歇了 Mac 会写状态，所以忙时只看 Mac 的在线租期 `cueUntil`。
+    /// 没有租期却在忙，只有本机连不上同步、话还在路上那一种（`CuePresence.derive` 的 sending），App 里同样一直显示发送中，这里也不设期限。
+    /// 不忙时内容来自读的那一刻 `at`，放久了不可信。不论哪种，`at` 都不进相等判断（`same(as:)`），只因重读不重推、不重载。
+    var staleAt: Date { isBusy ? cueUntil ?? .distantFuture : min(at.addingTimeInterval(Self.slowStale), cueUntil ?? .distantFuture) }
 
     var settled: CueNow {
         guard isBusy else { return self }

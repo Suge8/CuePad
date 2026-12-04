@@ -28,7 +28,6 @@ nonisolated extension CueNow {
             elsewhere: digest.enabled && local.here != nil && digest.hostID != local.here ? String(localized: "在「\(host)」上运行") : nil,
             decay: runtime.decay(visible: items), unconfirmed: runtime.unconfirmed || presence.isUnconfirmed || unconfirmed || (!digest.hostOnline && digest.state?.state.isWorking == true), cueUntil: digest.hostUntil, agentCount: agentCount,
             lingersUntil: finished.max().map { $0.addingTimeInterval(Self.doneWindow) })
-        if isBusy { heard = [digest.state?.modifiedAt, digest.lastYou?.said, digest.lastYou?.delivered].compactMap(\.self).max() ?? moment.now }
     }
 
     static func newest(_ digest: CueDigest, at moment: Speech.Moment) -> Item? {
