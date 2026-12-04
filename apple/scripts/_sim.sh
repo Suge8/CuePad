@@ -89,7 +89,8 @@ sim_boot() {
     # 停用 agent 时 launchctl 总在 stderr 提一句改用 user/foreground 域，停用照样生效；是否生效以重开机后再查为准。
     # 这里不中断：stderr 已丢掉，中断就是一声不响地退出，没生效的由下一遍与最后那次核对报出来
     xargs -P 8 -L 1 sh -c 'xcrun simctl spawn "$0" launchctl "$1" "system/$2"' "$1" <<<"$drift" 2>/dev/null || true
-    xcrun simctl shutdown "$1"
+    # 已经关着会报错（云端负载几百时模拟器自己掉了，2026-12-02、12-03 主干各因此红一次）：要的就是关着，开没开好由下一行等
+    xcrun simctl shutdown "$1" 2>/dev/null || true
     xcrun simctl bootstatus "$1" -b >/dev/null
   done
   drift="$(sim_drift "$1")"
