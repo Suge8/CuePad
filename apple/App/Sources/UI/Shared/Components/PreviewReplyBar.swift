@@ -23,7 +23,18 @@ struct PreviewReplyBar: View {
         if let entry {
             let settings = workspace.services.settings
             let said = settings.replyNotes(for: session.id).first { $0.preview == preview.id }?.note ?? ""
+            // 钮一直在：玻璃缩回时新插进来的视图按缩小中的玻璃左上角定位，字会先贴左边再回中；常驻的钮在玻璃里的位置与玻璃一起插值，全程居中
             ZStack {
+                Group {
+                    if said.isEmpty { Button("回复", icon: .reply) { fold(false) } } else { Button(said, icon: .reply) { fold(false) } }
+                }
+                .lineLimit(1)
+                .buttonStyle(ControlButtonStyle(kind: .quiet))
+                .accessibilityHint("批注这一份，随下一句发出")
+                .help("批注这一份，随下一句发出")
+                .animation(writing ? Motion.yield : Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { $0.opacity(writing ? 0 : 1) }
+                .allowsHitTesting(!writing)
+                .readerHidden(writing)
                 if writing {
                     PreviewNoteField(prompt: String(localized: "批注这一份"), text: said) {
                         settings.annotate(preview, $0, in: entry, for: session.id)
@@ -32,16 +43,7 @@ struct PreviewReplyBar: View {
                         #if os(macOS)
                         .grownInPlace(isPresented: $writing) { fold(true) }
                         #endif
-                        .transition(swap)
-                } else {
-                    Group {
-                        if said.isEmpty { Button("回复", icon: .reply) { fold(false) } } else { Button(said, icon: .reply) { fold(false) } }
-                    }
-                    .lineLimit(1)
-                    .buttonStyle(ControlButtonStyle(kind: .quiet))
-                    .accessibilityHint("批注这一份，随下一句发出")
-                    .help("批注这一份，随下一句发出")
-                    .transition(swap)
+                        .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield)))
                 }
             }
             .clipShape(.rect(cornerRadius: Radius.field))
@@ -49,11 +51,6 @@ struct PreviewReplyBar: View {
             .frame(maxWidth: writing ? nil : 360)
             .onChange(of: preview.id) { writing = false }
         }
-    }
-
-    /// 钮与输入框换着住在同一块玻璃里：走的那个先让开（`yield`），玻璃长宽时两样字不叠在一起。
-    private var swap: AnyTransition {
-        .asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield))
     }
 
     private func fold(_ folded: Bool) {
