@@ -67,7 +67,7 @@ nonisolated final class MainThreadWatch: Sendable {
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
         #if os(iOS)
-        background(UIApplication.shared.applicationState == .background)
+        background(!UIApplication.shared.isInFront)
         for (name, gone) in [(UIApplication.didEnterBackgroundNotification, true), (UIApplication.willEnterForegroundNotification, false)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [unowned self] _ in background(gone) }
         }
