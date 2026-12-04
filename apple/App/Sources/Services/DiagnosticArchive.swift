@@ -6,10 +6,17 @@ nonisolated struct DiagnosticArchive: Sendable {
     static let keepLogs = 3
     static let logSuffix = ".log"
     static let activity = "activity.json"
+    /// MetricKit 每天交一份的用量（前后台时长、CPU、GPU、网络）：按日看趋势，另算份数，不占诊断与日志的名额。
+    static let usageSuffix = "-usage.json"
+    static let keepUsage = 14
 
     func store(_ json: Data) throws {
         guard let first = CrashReport.reports(file: "", json: json).first else { return }
         try write(json, as: Self.name(date: first.date, kind: first.kind.rawValue, suffix: ".json"))
+    }
+
+    func store(usage json: Data, until end: Date) throws {
+        try write(json, as: Self.name(date: end, kind: "usage", suffix: ".json"))
     }
 
     func store(_ note: FreezeNote) throws {
@@ -37,7 +44,7 @@ nonisolated struct DiagnosticArchive: Sendable {
     private func files() -> [(name: String, reports: [CrashReport]?)] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return names.compactMap { name -> (String, [CrashReport]?)? in
-            if name.hasSuffix(Self.logSuffix) || name == Self.activity { return (name, nil) }
+            if name.hasSuffix(Self.logSuffix) || name.hasSuffix(Self.usageSuffix) || name == Self.activity { return (name, nil) }
             guard name.hasSuffix(".json") else { return nil }
             let reports = (try? Data(contentsOf: url(name))).map { CrashReport.reports(file: name, json: $0) } ?? []
             return reports.isEmpty ? nil : (name, reports)
@@ -58,9 +65,11 @@ nonisolated struct DiagnosticArchive: Sendable {
 
     func tidy() {
         let all = files().filter { $0.name != Self.activity }
-        let logs = all.filter { $0.reports == nil }.map(\.name)
-        let dropped = Set(logs.dropFirst(Self.keepLogs))
-        for name in all.map(\.name).filter({ !dropped.contains($0) }).dropFirst(Self.keep) + dropped {
+        let usage = all.map(\.name).filter { $0.hasSuffix(Self.usageSuffix) }
+        let logs = all.filter { $0.reports == nil && !$0.name.hasSuffix(Self.usageSuffix) }.map(\.name)
+        let dropped = Set(logs.dropFirst(Self.keepLogs) + usage.dropFirst(Self.keepUsage))
+        let kept = Set(usage).union(dropped)
+        for name in all.map(\.name).filter({ !kept.contains($0) }).dropFirst(Self.keep) + dropped {
             try? FileManager.default.removeItem(at: url(name))
         }
     }

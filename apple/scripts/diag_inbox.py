@@ -11,6 +11,7 @@ from diag_report import ARCHIVES, dsyms, shown, summarize
 INBOX = os.environ.get("CUEPAD_DIAG_DIR") or os.path.expanduser("~/Library/Logs/CuePad")
 ACTIVITY = "activity.json"  # 同 DiagnosticArchive.activity：手机实时活动的取证
 SUMMARY = ".summary.json"  # 同 DiagnosticInbox.summary(of:)
+USAGE = "-usage.json"  # 同 DiagnosticArchive.usageSuffix：MetricKit 每天一份的用量
 
 
 def folders():
@@ -27,7 +28,8 @@ def overview():
     for name in names:
         files = sorted((f for f in os.listdir(f"{INBOX}/{name}") if f != ACTIVITY and not f.endswith(SUMMARY)), reverse=True)
         logs = [f for f in files if f.endswith(".log")]
-        print(f"  {name}：诊断 {len(files) - len(logs)} 份、日志 {len(logs)} 份；最新 {files[0] if files else '无'}")
+        days = [f for f in files if f.endswith(USAGE)]
+        print(f"  {name}：诊断 {len(files) - len(logs) - len(days)} 份、日志 {len(logs)} 份、用量 {len(days)} 天；最新 {files[0] if files else '无'}")
 
 
 def device_dir(wanted):
@@ -41,7 +43,7 @@ def device_dir(wanted):
 def inbox(wanted, full):
     folder = device_dir(wanted)
     files = sorted((f for f in os.listdir(folder) if f != ACTIVITY and not f.endswith(SUMMARY)), reverse=True)
-    reports = [r for f in files if f.endswith(".json") for r in metrickit(f"{folder}/{f}")]
+    reports = [r for f in files if f.endswith(".json") and not f.endswith(USAGE) for r in metrickit(f"{folder}/{f}")]
     print(f"{shown(folder)}：诊断 {len(reports)} 份")
     # 本机的调试与测试实例和正式版同一个 bundle id，系统把它们的崩溃一并送给正式版：没发布过的构建号（没有 mac/、ios/ 标签）只报个数
     released = {t.split("/", 1)[1] for t in subprocess.run(["git", "tag", "-l", "mac/*", "ios/*"], capture_output=True, text=True, cwd=CHECKOUT).stdout.split()}
@@ -63,12 +65,26 @@ def inbox(wanted, full):
         print(f"  {shown(folder + '/' + name)}\n    {lines[0] if lines else '（空）'}\n    " + "、".join(f"{k} {v}" for k, v in sorted(levels.items())))
         if full:
             print("\n".join(lines[1:]))
+    usage([f"{folder}/{f}" for f in files if f.endswith(USAGE)], full)
     if os.path.exists(f"{folder}/{ACTIVITY}"):
         events = json.load(open(f"{folder}/{ACTIVITY}"))["events"]
         print(f"\n实时活动取证 {len(events)} 条（最近 7 天、至多 96 条）：{shown(folder + '/' + ACTIVITY)}")
         keys = ("action", "activity", "reason", "sourceAt", "contentTag", "tokenTag", "foreground", "errorDomain", "errorCode")
         for event in events if full else events[-10:]:
             print(f'  {event["at"]} ' + " ".join(f"{k}={event[k]}" for k in keys if event.get(k) is not None))
+
+
+def usage(paths, full):
+    """MetricKit 的日用量原样列（值带着系统写的单位）：前后台时长、CPU、GPU、网络、屏幕；all 连其余各节一起列。
+    一天一份、不分页面：只看趋势，哪一版变贵了再用 xc.sh perf ab 找是哪里。"""
+    print(f"\n用量 {len(paths)} 天" + ("" if paths else "：系统每天交一份，装上带它的版本隔天才有"))
+    shown_sections = ("applicationTimeMetrics", "cpuMetrics", "gpuMetrics", "networkTransferMetrics", "displayMetrics")
+    for path in paths:
+        day = json.load(open(path))
+        print(f"  {os.path.basename(path)}  " + " ".join(f"{k}={v}" for k, v in day.items() if not isinstance(v, (dict, list))) + f'  构建 {day.get("metaData", {}).get("appBuildVersion", "?")}')
+        for section, values in day.items():
+            if isinstance(values, dict) and section != "metaData" and (full or section in shown_sections):
+                print(f"    {section}：" + "、".join(f"{k} {json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v}" for k, v in values.items()))
 
 
 def metrickit(path):
