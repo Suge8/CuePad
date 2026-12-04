@@ -3,6 +3,7 @@
 // 只管 edit、write 两个工具；bash 里改的由提交钩子兜住。被 git 忽略的路径（apple/.derived 的产物）与解决合并冲突（MERGE_HEAD 在）放行。
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -25,7 +26,8 @@ export default function (pi: ExtensionAPI) {
 	if (!mainMergeOnly) return;
 	pi.on("tool_call", async (event, ctx) => {
 		if (event.toolName !== "edit" && event.toolName !== "write") return undefined;
-		const path = relative(root, resolve(ctx.cwd, String(event.input.path ?? "")));
+		const given = String(event.input.path ?? "");
+		const path = relative(root, given.startsWith("~/") ? join(homedir(), given.slice(2)) : resolve(ctx.cwd, given));
 		if (path.startsWith("..") || existsSync(join(gitDir!, "MERGE_HEAD")) || git("check-ignore", "-q", "--", path) !== undefined) return undefined;
 		return {
 			block: true,
