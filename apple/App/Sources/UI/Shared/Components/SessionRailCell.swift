@@ -52,7 +52,7 @@ struct SessionRailCell: View {
             .help(help)
     }
 
-    private var running: Bool { item.waiting == nil && item.pulse.tier == .running }
+    private var running: Bool { item.waiting == nil && item.pulse.isRunning }
 
     private var live: Bool {
         #if os(macOS)

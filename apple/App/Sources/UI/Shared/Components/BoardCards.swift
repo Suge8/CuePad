@@ -150,7 +150,7 @@ struct BoardSessionCard: View {
             BoardCardLayout(advancing: true, pulse: pulse, moves: moves, project: project, note: SessionProgress.said(of: session), session: session) {
                 BoardCardTitle(name).foregroundStyle(resting ? palette.ink2 : palette.ink)
             }
-            .boardCard(.advancing, running: moves && pulse.tier == .running)
+            .boardCard(.advancing, running: moves && pulse.isRunning)
         }
         .boardRescue(session)
         .help(Dotted(project?.shownName, session.agentMark).visible)
