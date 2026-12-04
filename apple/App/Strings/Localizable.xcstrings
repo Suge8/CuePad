@@ -469,6 +469,22 @@
         }
       }
     },
+    "%@ 指着正式版的资料库，本机构建不打开它：一打开就会升级库结构、改写数据并同步出去。看真实数据用它的副本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ points at the released app’s library, and builds from source don’t open it: opening it upgrades the schema, rewrites data, and syncs the changes out. Use a copy of it to look at real data."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 指着正式版的资料库，本机构建不打开它：一打开就会升级库结构、改写数据并同步出去。看真实数据用它的副本"
+          }
+        }
+      }
+    },
     "%@ 推进" : {
       "localizations" : {
         "en" : {
