@@ -56,7 +56,9 @@ check_ios_floor() {
     [ -n "$line" ] || continue
     [ "$(schema_floor "$tag")" -ge "$here" ] || break
     read -r _ _ state member _ <<<"$line"
-    case "$member:$state" in 无公测组:* | 在公测组:IN_BETA_TESTING) return 0 ;; esac
+    # 过审即装得到：BETA_APPROVED 时公开链接已是"Join the beta"（2026-12-04 实测，组里还没有人、自动通知开着），
+    # 有外部测试者收到通知后才成 IN_BETA_TESTING，组里没人就一直停在 BETA_APPROVED
+    case "$member:$state" in 无公测组:* | 在公测组:IN_BETA_TESTING | 在公测组:BETA_APPROVED) return 0 ;; esac
     [ -n "$blocked" ] || blocked="${tag#ios/} $member $state"
   done
   [ -n "$blocked" ] || { echo "这一版的同步下界是 ${here}，TestFlight 上处理好的 iOS 版还没到：先 xc.sh release ios，等 testflight.py builds 显示 VALID 再发 Mac" >&2; exit 1; }
@@ -67,7 +69,7 @@ check_ios_floor() {
     *:WAITING_FOR_BETA_REVIEW | *:IN_BETA_REVIEW) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 卡在 Beta 审核（${state}），外部测试者还装不到：${rerun}，过没过看 testflight.py builds 里它是不是 IN_BETA_TESTING" >&2 ;;
     *:BETA_REJECTED) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 的 Beta 审核被拒：按 App Store Connect 里的拒审理由改，重新 xc.sh release ios 再 testflight.py beta 新构建号，${rerun}" >&2 ;;
     *:READY_FOR_BETA_SUBMISSION) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 在公测组里但还没送 Beta 审核：python3 apple/scripts/testflight.py beta ${tag} --zh … --en …，${rerun}" >&2 ;;
-    *) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 对外部测试者是 ${state}，还装不到：看 testflight.py builds，到 IN_BETA_TESTING 后${rerun#过审后}" >&2 ;;
+    *) echo "这一版的同步下界是 ${here}，iOS 构建 ${tag} 对外部测试者是 ${state}，还装不到：看 testflight.py builds，到 BETA_APPROVED 后${rerun#过审后}" >&2 ;;
   esac
   exit 1
 }
