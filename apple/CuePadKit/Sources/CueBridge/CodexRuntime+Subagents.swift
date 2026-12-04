@@ -55,9 +55,10 @@ extension CodexRuntime {
         case ("contextCompaction", _):
             session.turns.facts.compacting = started
         case ("subAgentActivity", true) where item["kind"]?.string == "started":
-            guard let name = item["agentPath"]?.string?.split(separator: "/").last.map(String.init) else { return }
-            let known = session.threads.values.contains { if case .child(name, _) = $0 { true } else { false } }
-            if !known { session.spawned.insert(name) }
+            guard let child = item["agentThreadId"]?.string else { return }
+            session.spawned.insert(child)
+            guard case .child(let name, let role) = session.threads[child], !session.turns.facts.subagents.contains(where: { $0.id == child }) else { return }
+            running(child, name: name, role: role, since: .now, progress: .now, in: session)
         default:
             break
         }
@@ -87,7 +88,8 @@ extension CodexRuntime {
         guard !session.turns.handingOver else { session.turns.apply(.turnFinished); return }
         guard session.ending == nil else { return }
         let unknown = session.threads.compactMap { thread, owner in owner.pending == nil ? nil : thread }
-        guard !unknown.isEmpty || !session.spawned.isEmpty else { session.turns.apply(.turnFinished); return }
+        let unseen = { session.spawned.contains { if case .asking = session.threads[$0] { true } else { session.threads[$0] == nil } } }
+        guard !unknown.isEmpty || unseen() else { session.turns.apply(.turnFinished); return }
         let recognized = Occurrences(timeout: nil, timing: timing, timeoutError: CancellationError())
         session.recognized = recognized
         session.ending = Task {
@@ -95,9 +97,7 @@ extension CodexRuntime {
                 await withTaskGroup { group in
                     for thread in unknown { group.addTask { await self.resolve(thread, in: session) } }
                 }
-                while session.spawned.count > session.threads.values.count(where: { if case .unreadable = $0 { true } else { false } }) {
-                    try await recognized.next()
-                }
+                while unseen() { try await recognized.next() }
             }
             guard !Task.isCancelled, tracked[session.id] === session else { return }
             session.ending = nil
@@ -169,22 +169,27 @@ extension CodexRuntime {
         }
         guard let queued = session.threads[child]?.pending else { return }
         session.threads[child] = owner
-        let justSpawned = if case .child(let name, _) = owner { session.spawned.remove(name) != nil } else { false }
-        if justSpawned { session.recognized?.happened() }
-        // 这一轮刚派出、还没有一轮的子代理就要开跑：它的 `turn/started` 可能晚于父线程这一轮结束才到
-        let running = last?["status"]?.string == "inProgress" || (justSpawned && last == nil)
-        if case .child(let name, let role) = owner, !session.turns.facts.subagents.contains(where: { $0.id == child }), running || last != nil {
+        session.recognized?.happened()
+        if case .child(let name, let role) = owner, !session.turns.facts.subagents.contains(where: { $0.id == child }) {
             let date = { (field: String) in thread[field]?.number.map { Date(timeIntervalSince1970: $0) } ?? .now }
-            session.turns.facts.startSubagent(child, name: name, role: role, at: date("createdAt"))
-            if running {
-                session.turns.facts.updateSubagent(child, at: date("updatedAt")) { $0.progressAt = date("updatedAt") }
-                session.turns.facts.inFlight.insert(child)
-            } else {
+            if last?["status"]?.string == "inProgress" || (last == nil && session.spawned.contains(child)) {
+                running(child, name: name, role: role, since: date("createdAt"), progress: date("updatedAt"), in: session)
+            } else if last != nil {
+                session.turns.facts.startSubagent(child, name: name, role: role, at: date("createdAt"))
                 session.turns.facts.settleSubagent(child, Self.phase(of: last), summary: nil, at: date("updatedAt"))
+                publish(session)
             }
-            publish(session)
         }
         for (method, params) in queued { self.child(method, params, thread: child, in: session) }
+    }
+
+    /// 这一轮派出（父线程的 `subAgentActivity`）、还没有一轮的子代理算在跑：它的 `turn/started` 可能晚于父线程这一轮结束才到。
+    /// 父线程报派出与认出子线程（它自己的推送引来的 `thread/read`）不分先后，哪边后到哪边记
+    private func running(_ child: String, name: String, role: String, since start: Date, progress: Date, in session: Tracked) {
+        session.turns.facts.startSubagent(child, name: name, role: role, at: start)
+        session.turns.facts.updateSubagent(child, at: progress) { $0.progressAt = progress }
+        session.turns.facts.inFlight.insert(child)
+        publish(session)
     }
 
     private func owner(of thread: JSONValue, on rpc: CodexRPC, in session: Tracked) async throws -> Owner {

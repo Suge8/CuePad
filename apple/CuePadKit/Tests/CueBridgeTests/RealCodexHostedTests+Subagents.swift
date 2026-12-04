@@ -51,6 +51,8 @@ extension RealCodexHostedTests {
         case unreadableWhileParentRuns
         /// 子线程的第一轮晚于父会话这一轮结束才开跑（`CodexReadFault.lateChild`）
         case startsAfterParentTurn
+        /// 同上，且子线程的推送先于父会话报派出、先被认出（`CodexReadFault.lateSpawn`）
+        case startsAfterParentTurnSeenFirst
 
         var testDescription: String { rawValue }
     }
@@ -59,10 +61,11 @@ extension RealCodexHostedTests {
         let fault: CodexReadFault.Mode? = switch child {
         case .asItHappens: nil
         case .unreadableWhileParentRuns: .whileParentRuns
-        case .startsAfterParentTurn: .pass
+        case .startsAfterParentTurn, .startsAfterParentTurnSeenFirst: .pass
         }
         try await withCodexRig(model: "gpt-6-luna", readFault: fault) { rig in
-            rig.readFault?.lateChild = child == .startsAfterParentTurn
+            rig.readFault?.lateChild = [.startsAfterParentTurn, .startsAfterParentTurnSeenFirst].contains(child)
+            rig.readFault?.lateSpawn = child == .startsAfterParentTurnSeenFirst
             let gate = rig.model.gate()
             rig.model.on("Spawn one subagent called fruit") { request in
                 request.step == 0
