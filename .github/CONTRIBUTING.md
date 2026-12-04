@@ -1,6 +1,6 @@
 # Contributing to CuePad
 
-Thanks for your interest in CuePad. To build and run it you need macOS 26 and Xcode 27, no Apple developer account: open `apple/CuePad.xcodeproj`, pick the CuePad scheme and My Mac, then ⌘R. Project conventions, commands and guardrails are in [AGENTS.md](../AGENTS.md), with topic notes in [docs/](../docs/). Code comments and docs are mostly in Chinese; issues and PRs in English are fine.
+Thanks for your interest in CuePad. To build and run it you need macOS 26 and Xcode 27, no Apple developer account: open `apple/CuePad.xcodeproj`, pick the CuePad scheme and My Mac, then ⌘R. `apple/scripts/xc.sh help` lists every command, and the project's conventions are enforced by its lint (`xc.sh check`), whose messages say what to use instead. Code comments and docs are mostly in Chinese; issues and PRs in English are fine.
 
 ## Setup
 
@@ -16,7 +16,7 @@ Builds from source never touch the released app's library: they open `~/Library/
 
 1. Run `apple/scripts/xc.sh check`, plus the tests that cover your change: `xc.sh test kit` for the shared package, `xc.sh test mac` for the app.
 2. Keep the diff scoped to the change at hand. Match the existing code style; don't reformat unrelated files.
-3. Update the docs when interfaces or user-facing behavior change. Tests follow the rules in AGENTS.md: end-to-end flows only, no unit tests that restate the implementation.
+3. Update the docs when interfaces or user-facing behavior change. Tests are end-to-end flows only, no unit tests that restate the implementation.
 
 ## Commit and PR conventions
 
