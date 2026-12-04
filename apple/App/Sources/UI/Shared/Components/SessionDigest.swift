@@ -48,7 +48,7 @@ nonisolated struct SessionDigest: Sendable, Equatable {
     }
 
     static func read(_ id: UUID, sessionID: String?, from store: isolated CueStore) throws -> SessionDigest {
-        let item = try store.sessionPage(SessionQuery(id: id)).items.first
+        let item = try store.sessionItem(id)
         let session = item?.state
         let ref = session?.sessionID ?? sessionID
         let messages = try ref.map { try store.chatMessages(of: $0) } ?? []

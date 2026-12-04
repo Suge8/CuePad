@@ -10,7 +10,7 @@ extension CueStore {
   public func cueBoard() throws -> CueBoard {
     CueBoard(
       tasks: try boardItems(try topTasks(where: Self.onBoard)),
-      sessions: try select(SessionState.self, where: Self.isLoose("piSessionStates"), orderBy: "stateSince DESC, id"))
+      sessions: try select(SessionState.self, where: Self.isLoose("piSessionStates"), orderBy: "stateSince DESC, id", selection: SessionState.listed))
   }
 
   public func cueRecentlyDone(limit: Int) throws -> [(task: Card, session: SessionState)] {
@@ -39,7 +39,7 @@ extension CueStore {
     let fallback = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, lastDone[$0.id] ?? homes[links.home(of: $0.id)] ?? $0) })
     let candidates = tasks.map { task in (steps[task.id] ?? []) + [fallback[task.id]!] }
     let all = candidates.flatMap { $0 }
-    let sessions = try sessionStates(all.compactMap(\.piSessionID))
+    let sessions = try sessionStates(all.compactMap(\.piSessionID), selection: SessionState.listed)
     let progress = try subtaskProgress(of: tasks.map(\.id))
     let handoffs = try handoffRequests(for: all.map(\.id))
     return zip(tasks, candidates).map { task, candidates in
@@ -141,10 +141,11 @@ extension CueStore {
       uniqueKeysWithValues: try select(Card.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(ids)]).map { ($0.id, $0) })
   }
 
-  func sessionStates(_ sessionIDs: [String]) throws -> [String: SessionState] {
+  func sessionStates(_ sessionIDs: [String], selection: String = SessionState.selection) throws -> [String: SessionState] {
     guard !sessionIDs.isEmpty else { return [:] }
     return Dictionary(
-      try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(sessionIDs)]).map { ($0.sessionID, $0) },
+      try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(sessionIDs)], selection: selection)
+        .map { ($0.sessionID, $0) },
       uniquingKeysWith: { first, _ in first })
   }
 }

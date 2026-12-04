@@ -141,6 +141,8 @@ extension SessionState {
 extension SessionState: Record, SyncedColumns {
   static let table = Table.piSessionStates
   static let recapColumns: Set<String> = ["lastPrompt", "lastReply", "pendingPrompt", "pendingTools", "answeredAt"]
+  /// 不摆这一轮过程的读取（会话列表、看板）读的列：过程读成空、修改时刻读成 0，不登记这两列，流式每一步只改它们时不醒。
+  static let listed = columns.map { $0 == "pendingTools" ? "NULL" : $0 == "modifiedAt" ? "0" : $0 }.joined(separator: ", ")
   static let fields: [Field] = [
     .plain("id"), .plain("sessionID"), .plain("hostID"), .encrypted("title"), .plain("projectID"), .plain("state"),
     .encrypted("detail"), .plain("stateSince"), .plain("createdAt"), .plain("modifiedAt"), .plain("notify"), .encrypted("folder"),

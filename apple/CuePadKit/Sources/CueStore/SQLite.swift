@@ -107,7 +107,6 @@ final class SQLite {
   private static let statementLimit = 128
   private static let log = Logger(subsystem: AppIdentity.id, category: "sqlite")
   private var tracked: Reads?
-  private var ignored: Reads = [:]
 
   private struct Compiled {
     var statement: OpaquePointer
@@ -188,7 +187,7 @@ final class SQLite {
   func query<T>(_ sql: String, _ arguments: [any SQLBindable] = [], _ map: (Row) throws -> T) throws -> [T] {
     let compiled = try checkOut(sql)
     let statement = compiled.statement
-    tracked?.merge(compiled.reads.map { ($0, $1.subtracting(ignored[$0] ?? [])) }) { $0.union($1) }
+    tracked?.merge(compiled.reads) { $0.union($1) }
     defer { checkIn(compiled, sql) }
     for (index, argument) in arguments.enumerated() {
       let position = Int32(index + 1)
@@ -269,14 +268,6 @@ final class SQLite {
     defer { tracked?[table] = had }
     let value = try body()
     return (value, tracked?[table] ?? [])
-  }
-
-  /// 照常读，但这几列不记进读取：读到的值留着用，光它们变时订阅不醒。
-  func ignoring<T>(_ columns: Set<String>, of table: Table, _ body: () throws -> T) rethrows -> T {
-    let had = ignored[table]
-    ignored[table, default: []].formUnion(columns)
-    defer { ignored[table] = had }
-    return try body()
   }
 
   private func error(_ sql: String) -> any Error {
