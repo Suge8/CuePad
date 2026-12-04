@@ -139,7 +139,7 @@ struct SideBySideTests {
         workspace.drop(.card(idea.id), at: 2, replacing: false)
 
         workspace.setLayout(.narrow)
-        #expect(workspace.path == [.session("a"), .session("b")] && workspace.ideaDock?.card == idea.id)
+        #expect(workspace.path == [.session("a"), .session("b")] && !workspace.sidebarOpen && workspace.ideaDock?.card == idea.id)
         workspace.setLayout(.wide)
         #expect(workspace.panes == [session("a"), session("b"), .card(idea.id)])
     }

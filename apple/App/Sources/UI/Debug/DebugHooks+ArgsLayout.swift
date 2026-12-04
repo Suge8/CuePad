@@ -55,9 +55,7 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let panelCycle: Bool
     /// `-CuePadQuiet YES`（iOS）：不弹演示会话的前台横幅
     let quiet: Bool
-    /// `-CuePadQuotaCycle YES`（iOS，配 progress 录屏）：反复点额度钮开浮窗、走点外面那条路关
-    let quotaCycle: Bool
-    /// `-CuePadQuotaOpen YES`：额度明细一出现就长开（手机进展页顶栏、Mac 侧栏、菜单栏面板）；手机上等库里有了额度才开，空库时画面不就绪并报出这一项
+    /// `-CuePadQuotaOpen YES`：额度明细一出现就长开（会话条与手机侧栏底下那排、菜单栏面板）
     let quotaOpen: Bool
     /// `-CuePadReader YES`：提示条当作读屏开着，录读屏下不自动收
     let reader: Bool

@@ -38,7 +38,7 @@ struct WideRail: View {
             RailSessions(data: services.sessionFeed.rail, marked: marked, page: page) { session, opening in
                 workspace.openSession(session.id, sessionID: session.sessionID, in: opening == .beside ? .aside : .main)
             }
-            tools
+            RailTools()
         }
     }
 
@@ -48,8 +48,13 @@ struct WideRail: View {
     }
 
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }
+}
 
-    private var tools: some View {
+/// 会话条底下那排全局的钮；手机的侧栏也是这一排（`NarrowSidebar`）。
+struct RailTools: View {
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
         HStack(spacing: Spacing.tight) {
             #if os(macOS)
             RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
@@ -61,7 +66,8 @@ struct WideRail: View {
             RailTool(icon: .instruction, help: "技能与规则") { workspace.push(.library) }
             RailTool(icon: .settings, help: "设置") { workspace.push(.settings) }
             UpdateButton().railTool()
-            RemoteMacButton().railTool()
+            // 手机上它在 Cue 页的页头
+            if workspace.layout == .wide { RemoteMacButton().railTool() }
             #endif
             Spacer(minLength: 0)
             RailQuota()
