@@ -7,7 +7,8 @@ extension CueStore {
     // 只有一种状态的范围里"已结束的排后面"是常量，留着它 SQLite 就不走按状态的索引、把整个范围排一遍（真实库已结束的一页 17 万步对 3 千步）
     let endedLast = query.scope == .all || query.scope == .current ? "state = '\(WorkState.ended.rawValue)', " : ""
     let states = try select(
-      SessionState.self, where: condition, arguments, orderBy: "\(endedLast)stateSince DESC, id", limit: query.limit, offset: query.offset)
+      SessionState.self, where: condition, arguments, orderBy: "\(endedLast)stateSince DESC, id", limit: query.limit, offset: query.offset,
+      selection: SessionState.listed)
     // 第一页没装满就是全部，不必再数一遍。
     let total =
       query.offset == 0 && states.count < query.limit
@@ -65,7 +66,12 @@ extension CueStore {
     return (conditions.isEmpty ? "1" : conditions.joined(separator: " AND "), arguments)
   }
 
-  /// 交出去的会话那份（看板、任务行、侧栏）：会话表只读它摆的列（`SessionState.listed`），流式每一步只改的过程与修改时刻不读，那时不醒。
+  /// 会话页的那一个会话：整行都读，这一轮的过程要摆。
+  public func sessionItem(_ id: UUID) throws -> SessionListItem? {
+    try listItems(try select(SessionState.self, where: "id = ?", [id])).first
+  }
+
+  /// 交出去的会话那份（看板、任务行、侧栏）：与 `sessionPage` 一样只读列表摆的列（`SessionState.listed`）。
   public func sessionItems(sessionIDs: [String]) throws -> [String: SessionListItem] {
     guard !sessionIDs.isEmpty else { return [:] }
     let states = try narrow(
