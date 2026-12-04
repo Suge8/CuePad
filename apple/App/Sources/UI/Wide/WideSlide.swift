@@ -41,6 +41,16 @@ enum WideSlide {
         layer.add(animation, forKey: key)
     }
 
+    /// 原地换下另一块的新块盖在旧块上淡入：没有东西在滑，不等（`appear` 的拖尾会让旧块的字透出来很久）。
+    static func fadeIn(_ layer: CALayer, key: String) {
+        guard !reduceMotion else { return }
+        let animation = CABasicAnimation(keyPath: "opacity")
+        animation.fromValue = 0
+        animation.duration = Motion.Fade.duration
+        animation.timingFunction = Motion.Fade.timing
+        layer.add(animation, forKey: key)
+    }
+
     static func appear(_ layer: CALayer, key: String) {
         guard !reduceMotion, layer.opacity > 0 else { return }
         layer.add(SlideCurve(distance: -CGFloat(layer.opacity)).appear("opacity"), forKey: key)
@@ -124,10 +134,12 @@ enum WideSlide {
 
 /// 一块自己的滑动：只认自己上一刻在哪、多宽，这一排换了样子就从那里走到新的位置。块换位置时托管视图跟着块走（`PaneRow`），不用去查别的块原先在哪。
 final class WideColumnSlide {
-    /// 新摆出来的块从哪儿进来：这一排添了一块、它在最右，从窗口右缘滑进来；否则原地淡入。
+    /// 新摆出来的块从哪儿进来：这一排添了一块、它在最右，从窗口右缘滑进来；原地换下另一块的盖在它上面淡入（`swaps`，旧块垫在底下，`Workspace.leaving`）；
+    /// 否则原地等别的快落定再淡入。
     struct Arrival {
         let before: WideMetrics.Shape
         let edge: CGFloat?
+        var swaps = false
     }
 
     private let apply: (_ hidden: Bool) -> Void
@@ -154,8 +166,11 @@ final class WideColumnSlide {
     func move(_ layer: CALayer, page: CALayer, origin: CGFloat, width: CGFloat, shape: WideMetrics.Shape, leading: Bool = false, arrival: Arrival? = nil) {
         defer { previous = (origin, width, shape, leading) }
         if previous == nil, let arrival {
-            guard let edge = arrival.edge else { return WideSlide.appear(layer, key: "wide.appear") }
+            guard let edge = arrival.edge else { return arrival.swaps ? WideSlide.fadeIn(layer, key: "wide.appear") : WideSlide.appear(layer, key: "wide.appear") }
             previous = (edge, width, arrival.before, false)
+        } else if arrival?.swaps == true, hidden || hidesWhenLanded {
+            // 连点时点回还垫在底下的那一块：同新来的一样盖上去淡入，不一下跳到最上
+            WideSlide.fadeIn(layer, key: "wide.appear")
         }
         guard let previous, previous.shape != shape else { return }
         sequence += 1
@@ -211,12 +226,18 @@ private struct SlideCurve {
     let distance: CGFloat
 
     static let rest: CGFloat = 0.5
-    fileprivate static let duration = settles(over: Chrome.rail + WideMetrics.cue)
+    fileprivate static let duration = outlastingSwapFade(settles(over: Chrome.rail + WideMetrics.cue))
 
     private static let omega = 2 * Double.pi / Motion.Spring.nudge.duration
     private static let samplesPerSecond = 240.0
 
     private static func remaining(_ time: Double) -> Double { (1 + omega * time) * exp(-omega * time) }
+
+    /// 原地换下的旧块垫到这一排落定才撤（`Workspace.leaving`），新块的淡入（`WideSlide.fadeIn`）得先走完，否则淡入中途底下露空。
+    private static func outlastingSwapFade(_ duration: TimeInterval) -> TimeInterval {
+        assert(duration > Motion.Fade.duration, "宽屏落定（\(duration)s）要晚于换块淡入（\(Motion.Fade.duration)s）")
+        return duration
+    }
 
     private static func settles(over distance: CGFloat) -> TimeInterval {
         var time = 0.0
