@@ -12,7 +12,7 @@ import Testing
     private var script: [@Sendable ([CKRecord]) throws -> SentRecords]
     private(set) var uploads: [[String]] = []
     private(set) var deletions: [String] = []
-    private(set) var zonesSaved = 0
+    private(set) var preparations = 0
 
     init(_ script: [@Sendable ([CKRecord]) throws -> SentRecords]) { self.script = script }
 
@@ -23,17 +23,19 @@ import Testing
       return try script.removeFirst()(saving)
     }
 
-    func saveZone() async throws { zonesSaved += 1 }
+    func saveZone() async throws {}
+    func prepared() { preparations += 1 }
   }
 
-  @Test func aWholeRequestRejectedForAMissingZoneCreatesTheZoneAndUploadsAgain() async throws {
+  @Test func aNeverSyncedDeviceThatFindsTheZoneMissingPreparesAgainAndUploads() async throws {
     let server = ScriptedServer([{ _ in throw CKError(.zoneNotFound) }])
-    let sender = RecordSender(uploader: server, coordinator: rig.coordinator)
+    let sender = RecordSender(uploader: server, coordinator: rig.coordinator) { await server.prepared() }
     await sender.start()
     let card = try await rig.store.createCard(body: "新装后第一条")
 
     #expect(await sender.send([rig.id(card.id)]))
-    #expect(await server.zonesSaved == 1)
+    #expect(await server.preparations == 2)
+    #expect(await server.uploads.filter { $0.contains(rig.id(card.id)) }.count == 2)
     #expect(try await !rig.reconcileDelta().saves.contains(rig.id(card.id)))
     await sender.stop()
   }

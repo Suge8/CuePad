@@ -57,7 +57,7 @@ struct SyncWiringTests {
         try await eventually("传上去") { await cloud.saved.contains(before.id.uuidString.lowercased()) }
         let saved = await cloud.saved
         #expect(saved.first == PeerFloor.recordType)
-        #expect(PeerFloor.version(in: await cloud.records([PeerFloor(zoneID: CloudSync.zoneID).id])) == CueStore.peerFloor)
+        #expect(PeerFloor.version(in: try await cloud.records([PeerFloor(zoneID: CloudSync.zoneID).id])) == CueStore.peerFloor)
 
         await cloud.put(CKRecord.peerFloor(CueStore.supportedSchemaVersions.upperBound + 1))
         await services.syncing.syncNow()
@@ -91,12 +91,12 @@ struct SyncWiringTests {
         let ids = [before.id, waiting.id].map { CKRecord.ID(recordName: $0.uuidString.lowercased(), zoneID: CloudSync.zoneID) }
         switch resolution {
         case .uploadLocal:
-            try await eventually("本机的都传给新账号") { await cloud.records(ids).count == 2 }
+            try await eventually("本机的都传给新账号") { try await cloud.records(ids).count == 2 }
         case .eraseLocal:
             #expect(try await services.store.card(before.id) == nil)
             #expect(try await services.store.card(waiting.id) == nil)
             #expect(try await services.store.indexedSessions().map(\.id) == ["s1"])
-            #expect(await cloud.records(ids).isEmpty)
+            #expect(try await cloud.records(ids).isEmpty)
         }
     }
 

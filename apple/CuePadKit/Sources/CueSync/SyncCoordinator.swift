@@ -8,6 +8,7 @@ actor SyncCoordinator {
   static let log = Logger(subsystem: AppIdentity.id, category: "delivery")
   static let syncLog = Logger(subsystem: AppIdentity.id, category: "sync")
   static let accountKey = "account"
+  static let zoneBirthKey = "zoneBirth"
 
   let store: CueStore
   nonisolated let zoneID: CKRecordZone.ID
@@ -23,6 +24,8 @@ actor SyncCoordinator {
   var drained: [Lane: Int] = [:]
   /// 文件那一路在传的附件记录（`takeFile`）：后台通道不删它们，文件那一路不再交出（停下又开始同步时，上一轮的还在系统里传）。
   var fileUploads: Set<String> = []
+  /// 碰到同步区不在的次数（`zoneMissing`）：发出时记下它的上传（`OutgoingBatch.zoneEpoch`），回来时区已换过就不记账（`sent`）。
+  var zoneEpoch = 0
   /// 收到上传回复的记录各是第几个回复（`ZonePuller.fresh`），拉取每发一个请求清一次。
   var replies: (count: Int, at: [String: Int]) = (0, [:])
   var quotaTimer: Task<Void, Never>?
@@ -152,6 +155,7 @@ actor SyncCoordinator {
   func pulled(_ modifications: [CKRecord], _ deletions: [(id: CKRecord.ID, recordType: String)]) async throws {
     guard canSync else { throw SyncPaused() }
     try meet(modifications)
+    try await noteZoneBirth(modifications.first { $0.recordType == PeerFloor.recordType })
     guard !modifications.isEmpty || !deletions.isEmpty else { return }
     try await applyFetched(modifications, deletions)
   }
@@ -196,8 +200,13 @@ actor SyncCoordinator {
     if SyncFault(error).isOffline { failed(error) } else { accountStatus(.couldNotDetermine, from: check) }
   }
 
-  func zoneMissing(deletedByUser: Bool) async {
-    guard !stopped else { return }
+  /// 同步区不在了：任何一路（拉取、上传的回复、文件、门槛）先碰到都走这里。推过或拉过的本机停下等用户决定（`needsDecision`），
+  /// 不由碰到的那一路建区接着传：建了新区，别的设备的旧令牌只换来 changeTokenExpired，追赶会把"推过而新区里没有"的本机记录当成别处删的删掉。
+  /// 交回之后还能不能同步：从没同步过的能，下次对门槛时（`PeerFloor.settle`，`zoneEpoch` 变了的上传都先对）连门槛一起建区。
+  @discardableResult
+  func zoneMissing(deletedByUser: Bool) async -> Bool {
+    guard !stopped else { return false }
+    zoneEpoch += 1
     do {
       let hadToken = try await token() != nil
       let pushedAny = try await !store.syncedRecords().isEmpty
@@ -206,8 +215,29 @@ actor SyncCoordinator {
       if synced { facts.status = .needsDecision(deletedByUser ? .cloudDataDeleted : .cloudDataReset) }
     } catch {
       failed(error)
+      return false
     }
+    return canSync
   }
+
+  /// 对一下区的生日（门槛记录 `PeerFloor` 的创建时刻，区删了再建就换了）：对门槛（每次开始上传前）与追赶列出全区时。
+  /// 别台在用户决定后建了新区，本机的旧令牌只换来 changeTokenExpired（CloudKit 开发环境 2026-12-04 核实），从这里进追赶。
+  /// 记下的对不上（或门槛没了）就是区被删过，同碰到区不在；没记下就记下这次的。
+  func confirmZone(floor: CKRecord?) async throws {
+    if let known = try await store.syncState(Self.zoneBirthKey), known != Self.birth(of: floor) {
+      guard await zoneMissing(deletedByUser: false) else { throw SyncPaused() }
+      try await store.setSyncState(Self.zoneBirthKey, nil)
+    }
+    try await noteZoneBirth(floor)
+  }
+
+  /// 拉到门槛时还没记下区的生日就记下：追赶之外也要记，本机第一次追赶时门槛可能还没建。
+  private func noteZoneBirth(_ floor: CKRecord?) async throws {
+    guard let birth = Self.birth(of: floor), try await store.syncState(Self.zoneBirthKey) == nil else { return }
+    try await store.setSyncState(Self.zoneBirthKey, birth)
+  }
+
+  private static func birth(of floor: CKRecord?) -> Data? { floor?.creationDate.map { Data("\($0.timeIntervalSince1970)".utf8) } }
 
   func succeeded() {
     connected()

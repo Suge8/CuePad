@@ -19,6 +19,7 @@ struct OutgoingBatch: Sendable {
   var drains: (lane: Lane, generation: Int)?
   var stuck: Set<String> = []
   var left: Set<String> = []
+  var zoneEpoch = 0
   var names: Set<String> { Set(saves.map(\.recordID.recordName) + deletes.map(\.recordName)) }
 }
 
@@ -44,7 +45,7 @@ extension SyncCoordinator {
     }
     let names = pending.saves.filter { $0.table != .attachments }.map(\.id)
     var deletes = pending.deletes.filter { !fileUploads.contains($0) && !inFlight.contains($0) }
-    var batch = OutgoingBatch(saves: [], deletes: [])
+    var batch = OutgoingBatch(saves: [], deletes: [], zoneEpoch: zoneEpoch)
     batch.left = inFlight.intersection(names + pending.deletes)
     for name in names where !inFlight.contains(name) {
       guard batch.saves.count < limit else {
@@ -133,6 +134,8 @@ extension SyncCoordinator {
 
   func sent(_ sent: SentRecords, for batch: OutgoingBatch) async -> SendOutcome {
     guard !stopped else { return SendOutcome(progressed: false, paused: true) }
+    // 发出之后区被删过：收下它的是已经没了的那个区，记成已推送，新区里就永远没有它（本机从没同步过、不等用户决定就建了新区接着传时）。照旧待推送。
+    guard batch.zoneEpoch == zoneEpoch else { return SendOutcome(progressed: true, outdated: true) }
     let failures = sent.failedSaves.map(\.error) + sent.failedDeletes.map(\.error)
     replies.count += 1
     for name in sent.saved.map(\.recordID.recordName) + sent.deleted.map(\.recordName)
@@ -153,6 +156,7 @@ extension SyncCoordinator {
     let received = Set(sent.saved.map(\.recordID.recordName) + sent.deleted.map(\.recordName))
     if let drains = batch.drains, received.count == batch.saves.count + batch.deletes.count { drained[drains.lane] = drains.generation }
     var outcome = SendOutcome(progressed: !received.isEmpty)
+    var zoneGone: Bool?
     try await store.markPushed(sent.saved.compactMap { record in
       RecordMapper.row(from: record).map { ($0, RecordMapper.encodeSystemFields(record), record.creationDate) }
     })
@@ -177,8 +181,9 @@ extension SyncCoordinator {
         }
       case .batchRequestFailed:
         outcome.progressed = true
-      case .unknownItem, .zoneNotFound:
-        if error.code == .zoneNotFound { outcome.zoneMissing = true }
+      case .zoneNotFound, .userDeletedZone:
+        zoneGone = zoneGone == true || error.code == .userDeletedZone
+      case .unknownItem:
         try await store.dropSyncMetadata([name])
         outcome.progressed = true
       default:
@@ -187,7 +192,9 @@ extension SyncCoordinator {
     }
     for (id, error) in sent.failedDeletes {
       switch error.code {
-      case .unknownItem, .zoneNotFound:
+      case .zoneNotFound, .userDeletedZone:
+        zoneGone = zoneGone == true || error.code == .userDeletedZone
+      case .unknownItem:
         try await store.dropSyncMetadata([id.recordName])
         outcome.progressed = true
       case .batchRequestFailed: outcome.progressed = true
@@ -196,6 +203,11 @@ extension SyncCoordinator {
     }
     if !received.isEmpty, sent.failedSaves.isEmpty, sent.failedDeletes.isEmpty {
       if status == .quotaExceeded { facts.status = .idle }
+    }
+    if let deletedByUser = zoneGone {
+      // 还能同步（本机从没同步过）就照常往下走：下一批先对门槛，由那一处建区。
+      outcome.paused = !(await zoneMissing(deletedByUser: deletedByUser))
+      outcome.progressed = outcome.progressed || !outcome.paused
     }
     return outcome
   }
