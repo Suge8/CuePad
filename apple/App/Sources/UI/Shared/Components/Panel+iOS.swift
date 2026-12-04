@@ -149,6 +149,8 @@ private struct ControlBubble<Panel: View>: ViewModifier {
 private struct BubbleLayer: View {
     let shown: PanelHost.Shown?
     @State private var drag: CGFloat = 0
+    @State private var height: CGFloat = 0
+    @State private var fling: Animation?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -164,6 +166,7 @@ private struct BubbleLayer: View {
                             if !area.bounds.contains(area.convert(point, from: nil)) { shown.close() }
                         }
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                     .offset(y: drag)
                     .environment(\.bubbleDrag, source == .bottom ? BubbleDrag(bubble: shown.identity, changed: dragged, ended: released) : nil)
                     .id(shown.identity)
@@ -174,17 +177,26 @@ private struct BubbleLayer: View {
         .modifier(KeyboardHold())
         .ignoresSafeArea(.container, edges: source == .bottom ? .bottom : [])
         .allowsHitTesting(shown != nil)
-        .animation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: shown?.identity)
-        .onChange(of: shown == nil) { if shown != nil { drag = 0 } }
+        .animation(fling ?? Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: shown?.identity)
+        .onChange(of: shown == nil) {
+            fling = nil
+            if shown != nil { drag = 0 }
+        }
     }
 
     private func dragged(_ translation: CGFloat) {
         drag = translation > 0 ? translation : -pow(-translation, 0.6)
     }
 
-    private func released(_ translation: CGFloat, predicted: CGFloat) {
-        if max(translation, predicted) > Self.dismissDrag { shown?.close(); return }
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { drag = 0 }
+    /// 松手时的速度接进弹簧（`Motion.nudge(velocity:)` 要的是每秒走完全程的几成）：收起走的是纸自己那么高的一段（`.move(edge: .bottom)`），弹回走的是拖出的那段。
+    private func released(_ translation: CGFloat, predicted: CGFloat, velocity: CGFloat) {
+        if max(translation, predicted) > Self.dismissDrag {
+            if !reduceMotion, height > 0 { fling = Motion.nudge(velocity: velocity / height) }
+            shown?.close()
+            return
+        }
+        guard drag != 0 else { return }
+        withAnimation(Motion.spatial(Motion.nudge(velocity: velocity / -drag), reduceMotion: reduceMotion)) { drag = 0 }
     }
 
     private static var dismissDrag: CGFloat { 140 }
@@ -203,7 +215,7 @@ struct SheetGrabber: View {
             .gesture(
                 DragGesture(minimumDistance: 2, coordinateSpace: .global)
                     .onChanged { drag?.changed($0.translation.height) }
-                    .onEnded { drag?.ended($0.translation.height, $0.predictedEndTranslation.height) })
+                    .onEnded { drag?.ended($0.translation.height, $0.predictedEndTranslation.height, $0.velocity.height) })
             .readerHidden(true)
     }
 }

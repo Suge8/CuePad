@@ -121,12 +121,12 @@ struct RailProjectSessions: View {
             let pulse = workspace.pulse(of: item), session = pulse.session ?? item.state
             return SessionRailRows.Item(session: session, name: item.task?.title.nonEmpty ?? session.title, task: item.task, pulse: pulse, waiting: nil)
         }
-        let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion) ?? Motion.fade
+        let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         VStack(spacing: Spacing.hair) {
             VStack(spacing: Spacing.hair) {
                 ForEach(items) { item in
                     SessionRailCell(item: item, selected: marked.contains(item.id), compact: true, open: open)
-                        .transition(.opacity)
+                        .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
             }
             .mask { Rectangle().padding(.horizontal, -RowMetrics.bleed) }
@@ -137,7 +137,7 @@ struct RailProjectSessions: View {
         .overlay(alignment: .leading) {
             Capsule().fill(palette.hair).frame(width: 1).padding(.leading, Chrome.icon / 2).padding(.vertical, Spacing.tight)
         }
-        .transition(.modifier(active: Curtain(open: false), identity: Curtain(open: true)).combined(with: .opacity))
+        .transition(Motion.spatial(.modifier(active: Curtain(open: false), identity: Curtain(open: true)).combined(with: .opacity), reduceMotion: reduceMotion))
         .observing(services.store, id: Reading(project: project, limit: Self.cap + extra, moment: services.speech), into: $list, animation: motion, onError: workspace.fail) {
             [project, limit = Self.cap + extra, moment = services.speech] store in
             try SessionListData.read(text: "", project: project, historyLimit: limit, at: moment, from: store)
@@ -165,6 +165,6 @@ struct RailProjectSessions: View {
         }
         .buttonStyle(RowStyle())
         .padding(.leading, SessionRailCell.indent)
-        .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .identity))
     }
 }

@@ -49,16 +49,18 @@ private struct SessionRailContent: View {
                 if !rows.waiting.isEmpty {
                     group(rows.waiting, column: .waiting)
                         .frame(height: waitingHeight)
+                        .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
                 if !rows.advancing.isEmpty {
                     group(rows.advancing, column: .advancing)
                         .frame(maxHeight: idealHeight(rows.advancing))
+                        .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
-                if rows.waiting.isEmpty, rows.advancing.isEmpty { SessionRailEmpty() }
+                if rows.waiting.isEmpty, rows.advancing.isEmpty { SessionRailEmpty().transition(Motion.appear(reduceMotion: reduceMotion)) }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity)
-            .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion) ?? Motion.fade, value: [rows.waiting.map(\.id), rows.advancing.map(\.id)])
+            .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: [rows.waiting.map(\.id), rows.advancing.map(\.id)])
         }
         .onChange(of: [rows.waiting.map(\.id), rows.advancing.map(\.id)], initial: true) { _, groups in reveal.update(groups) }
         .onChange(of: active, initial: true) { _, active in reveal.active = active }
@@ -89,7 +91,7 @@ private struct SessionRailContent: View {
                                 .frame(height: rowHeight(item))
                                 .matchedGeometryEffect(id: item.id, in: moves)
                                 .id(item.id)
-                                .transition(.opacity)
+                                .transition(Motion.appear(reduceMotion: reduceMotion))
                         }
                     }
                     .padding(.horizontal, RowMetrics.bleed)
@@ -98,7 +100,7 @@ private struct SessionRailContent: View {
                 }
                 .scrollIndicators(.hidden)
                 .fadesAtBottom()
-                .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion) ?? Motion.fade, value: items.map(\.id))
+                .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: items.map(\.id))
                 .onScrollPhaseChange { _, phase in
                     if phase == .idle { reveal.busy.remove(column) } else { reveal.busy.insert(column) }
                 }

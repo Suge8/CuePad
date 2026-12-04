@@ -6,6 +6,7 @@ struct TrashScreen: View {
     @Environment(AppServices.self) private var services
     @State private var data: TrashSummary?
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         List {
@@ -31,7 +32,7 @@ struct TrashScreen: View {
                 .disabled(data?.isEmpty ?? true)
         }
         .emptyTrashConfirmation(workspace)
-        .observing(services.store, into: $data, onError: workspace.fail) { store in
+        .observing(services.store, into: $data, animation: Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), onError: workspace.fail) { store in
             try TrashSummary.read(from: store)
         }
     }

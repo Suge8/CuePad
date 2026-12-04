@@ -22,7 +22,6 @@ struct ProjectTasks: View {
     /// 没做完的任务（含子任务）有这么多时，折起时列出的那几行之后的行按需建：全展开时普通栈要在点开的那一圈把每行都建出、量一遍（150 条约 130ms，Release）。
     /// 按总数定、不按开合定：换栈会让一直在的那几行也跟着重建、淡出再淡入。
     private static let lazyFrom = 20
-    private static let revealDuration = 0.16
     private static let donePage = 5
 
     var body: some View {
@@ -40,7 +39,7 @@ struct ProjectTasks: View {
                     }
                     .keyframeAnimator(initialValue: 1.0, trigger: collapses) { $0.opacity($1) } keyframes: { _ in
                         MoveKeyframe(0.0)
-                        LinearKeyframe(1.0, duration: Self.revealDuration)
+                        LinearKeyframe(1.0, duration: Motion.Fade.duration)
                     }
                 }
                 if hidden > 0 {
