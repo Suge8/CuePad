@@ -95,7 +95,7 @@ actor EchoCloud: SyncCloud {
     await inner.uploadDiagnostics(saving: saving, deleting: deleting)
   }
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await inner.changes(since: token, keys: keys) }
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { await inner.records(ids) }
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await inner.records(ids) }
   func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
     try await upload(saving: [record], deleting: [])
   }

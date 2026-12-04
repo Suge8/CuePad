@@ -19,9 +19,18 @@ extension FuzzRun {
       guard rounds <= 20 else { return ["20 轮还没静止"] + tail }
       quiet = true
       for d in devices.indices {
+        // 对门槛时才发现区被别台重建过的，这时停下等决定。
+        try await decide(d)
+        if await !prepare(d) { try await decide(d) }
+        guard await prepare(d) else { return ["\(devices[d].name) 收尾时对不了门槛"] + tail }
         for lane in Lane.allCases {
           for _ in 0..<50 {
-            let batch = try await devices[d].coordinator.nextBatch(lane, limit: CloudKitLimits.recordsPerRequest)
+            let batch: OutgoingBatch
+            do { batch = try await devices[d].coordinator.nextBatch(lane, limit: CloudKitLimits.recordsPerRequest) } catch is SyncPaused {
+              // 上传时才碰到区不在，停下等决定：下一轮先决定。
+              quiet = false
+              break
+            }
             guard !batch.isEmpty else { break }
             quiet = false
             note(d, "收尾挑批 \(batch.names.map { $0.prefix(8) }.sorted())")
@@ -70,7 +79,8 @@ extension FuzzRun {
       if deletedEver.contains(key) {
         // 删与别处没见过这次删的改并发时，谁后到服务器谁留下（拉到删就删；改先撞上已删的记录就当新建再传）：没了，或留下的是哪台的最后一写，都算按规则。
         // 冲突副本是拉取时生成的，不在 `lastWrites` 里：各台生成的同一份副本 id 相同，一台删了、另一台的又传上来，同样按这条规则。
-        if let kept, !saves.contains(kept), final[key.table]?[key.id]?.contains("conflictOf=NULL") != false { failures.append("删过的 \(key.table) \(key.id.prefix(8)) 留下的 @\(kept) 不是哪台的最后一写") }
+        // 用户选了"上传本机"的那台把它手里的旧版重新传上去：被删的又回来、留下的是它当时有的那版，是这个决定本来的意思。
+        if let kept, !saves.contains(kept), !rewound.contains(key), final[key.table]?[key.id]?.contains("conflictOf=NULL") != false { failures.append("删过的 \(key.table) \(key.id.prefix(8)) 留下的 @\(kept) 不是哪台的最后一写") }
         continue
       }
       for (d, write) in writes.sorted(by: { $0.key < $1.key }) {
@@ -98,14 +108,16 @@ extension FuzzRun {
     }
     // 冲突副本只该出自两台各写了一版：只有一台写过的卡出现副本，是它认不出自己发出的某一版、拿自己的旧字当成了别人的改动。
     // 副本自己被改出的副本不算：别的台拉到冲突时各自生成同一份副本，生成那一下不在 `lastWrites` 里。
-    for (id, copy) in copies.sorted(by: { $0.key < $1.key }) where copies[copy.original] == nil {
+    // 选了"上传本机"的那台不记得哪版是自己见过的，传上去的旧版落败也留副本，不算。
+    for (id, copy) in copies.sorted(by: { $0.key < $1.key }) where copies[copy.original] == nil && !rewound.contains(SyncKey(table: .cards, id: copy.original)) {
       let writers = Array(lastWrites[SyncKey(table: .cards, id: copy.original)]?.keys ?? [:].keys)
       guard writers.count == 1, let writer = writers.first else { continue }
       failures.append("多出冲突副本：cards \(copy.original.prefix(8)) 只有 \(devices[writer].name) 写过，却留了它自己的旧字「\(copy.body)」的副本 \(id.prefix(8))")
     }
     // 删后被别台的旧版重建（谁后到服务器谁留下）是真的回到旧版，不算。
+    failures += losses
     for revert in reverts where !deletedEver.contains(revert.key) { failures.append("退回：\(revert.note)") }
-    let cloudNames = Set(await cloud.records(final.values.flatMap { rows in rows.keys.map { CKRecord.ID(recordName: $0, zoneID: testZone) } }).map(\.recordID.recordName))
+    let cloudNames = Set(try await cloud.records(final.values.flatMap { rows in rows.keys.map { CKRecord.ID(recordName: $0, zoneID: testZone) } }).map(\.recordID.recordName))
     let localNames = Set(final.values.flatMap(\.keys))
     if cloudNames != localNames { failures.append("云上缺：\(localNames.subtracting(cloudNames).map { $0.prefix(8) })") }
     return failures.isEmpty ? [] : failures + [log.prefix(devices.count).joined(separator: "，")] + history(failures)

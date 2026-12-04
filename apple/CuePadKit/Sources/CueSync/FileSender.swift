@@ -116,7 +116,7 @@ actor FileSender {
 
   private func finish(_ records: [CKRecord], _ upload: @escaping @Sendable (@escaping @Sendable (Double) -> Void) async throws -> SentRecords) async {
     let keys = records.compactMap { RecordMapper.row(from: $0)?.attachmentKey }
-    let board = board, generation = generation
+    let board = board, generation = generation, zoneEpoch = await coordinator.zoneEpoch
     for key in keys { board.set(key, .upload, 0) }
     let job = Task { try await upload { fraction in if !generation.isOver { keys.forEach { board.set($0, .upload, fraction) } } } }
     do {
@@ -125,15 +125,18 @@ actor FileSender {
       let full = sent.failedSaves.filter { SyncFault($0.error) == .account(.quotaExceeded) }
       sent.failedSaves.removeAll { SyncFault($0.error) == .account(.quotaExceeded) }
       if let first = full.first { await coordinator.holdFiles(first.error) }
-      let outcome = await coordinator.sent(sent, for: OutgoingBatch(saves: records, deletes: []))
+      let outcome = await coordinator.sent(sent, for: OutgoingBatch(saves: records, deletes: [], zoneEpoch: zoneEpoch))
       guard !outcome.paused else { return await release(records) }
+      if outcome.outdated {
+        await release(records)
+        return await fill()
+      }
       for record in sent.saved {
         do { try await coordinator.store.attachmentUploaded(record.recordID.recordName) } catch {
           Self.log.error("附件的保底没能删：\(error.brief, privacy: .public)")
         }
       }
       if !sent.saved.isEmpty { await coordinator.filesAccepted() }
-      if outcome.zoneMissing { try? await cloud.saveZone() }
       if let fault = outcome.fault { await coordinator.hold(fault, waiting: false) } else if !sent.saved.isEmpty { await coordinator.progressed() }
     } catch where stopped {
       return await release(records)
@@ -153,8 +156,8 @@ actor FileSender {
 
   private func failed(_ error: any Error) async {
     if SyncFault(error) == .account(.quotaExceeded) { return await coordinator.holdFiles(error) }
-    if let error = error as? CKError, error.code == .zoneNotFound {
-      try? await cloud.saveZone()
+    if let error = error as? CKError, [.zoneNotFound, .userDeletedZone].contains(error.code) {
+      await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone)
       return
     }
     await coordinator.hold(await coordinator.failed(error), waiting: false)

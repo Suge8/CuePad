@@ -112,7 +112,7 @@ struct Tap: ZoneChangeSource, @unchecked Sendable {
 
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
     try await steps.pause()
-    let found = await cloud.records(ids)
+    let found = try await cloud.records(ids)
     run.note(device, "补拉取回 \(found.map { "\($0.recordID.recordName.prefix(8))@\($0.modifiedAt ?? 0)" })")
     try await steps.pause()
     run.note(device, "交给拉取器")

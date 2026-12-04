@@ -8,6 +8,9 @@ actor SimulatedCloud: SyncCloud {
   private var zone: [CKRecord.ID: (seq: Int, record: CKRecord)] = [:]
   private var tombstones: [CKRecord.ID: (seq: Int, recordType: String)] = [:]
   private var seq = 0
+  private var zoneExists = true
+  /// 区这一次建起时的序号：早于它的令牌是删掉的那个区给的。
+  private var zoneBorn = 0
   private var diagnostics = SideZone()
   private var account = "simulated"
   private var status: CKAccountStatus? = .available
@@ -59,6 +62,7 @@ actor SimulatedCloud: SyncCloud {
 
   func signIn(_ account: String) {
     self.account = account
+    zoneExists = true
     zone = [:]
     tombstones = [:]
     diagnostics = SideZone()
@@ -80,11 +84,14 @@ actor SimulatedCloud: SyncCloud {
   func relaySecret() -> Data { Data(repeating: 7, count: RelaySecret.length) }
 
   func changes(since token: Data?, keys: [String]) throws -> ZoneChangeBatch {
-    var after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
-    switch self.fault(.changes) {
-    case .offline: throw Self.offline
+    var after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? zoneBorn
+    let fault = self.fault(.changes)
+    if case .offline = fault { throw Self.offline }
+    guard zoneExists else { throw CKError(.zoneNotFound) }
+    if after < zoneBorn { throw CKError(.changeTokenExpired) }
+    switch fault {
     case .tokenExpired where token != nil: throw CKError(.changeTokenExpired)
-    case .replay(let steps): after = max(after - steps, 0)
+    case .replay(let steps): after = max(after - steps, zoneBorn)
     default: break
     }
     let changed = zone.filter { $0.value.seq > after }.map { (seq: $0.value.seq, id: $0.key, record: Optional($0.value.record.withoutFile), type: $0.value.record.recordType) }
@@ -97,7 +104,10 @@ actor SimulatedCloud: SyncCloud {
       token: Data(String(moreComing ? page.last?.seq ?? seq : seq).utf8), moreComing: moreComing)
   }
 
-  func records(_ ids: [CKRecord.ID]) -> [CKRecord] { ids.compactMap { zone[$0]?.record.withoutFile } }
+  func records(_ ids: [CKRecord.ID]) throws -> [CKRecord] {
+    guard zoneExists else { throw CKError(.zoneNotFound) }
+    return ids.compactMap { zone[$0]?.record.withoutFile }
+  }
 
   func uploadFile(_ record: CKRecord, progress: @Sendable (Double) -> Void) -> SentRecords {
     progress(1)
@@ -113,9 +123,11 @@ actor SimulatedCloud: SyncCloud {
 
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) -> SentRecords {
     let fault = uploadsFail ? .offline : self.fault(.upload(saving.map(\.recordID) + deleting))
+    let all = saving.map(\.recordID) + deleting
     let failing: [CKRecord.ID: CKError] =
       switch fault {
-      case .offline: Dictionary((saving.map(\.recordID) + deleting).map { ($0, Self.offline) }, uniquingKeysWith: { $1 })
+      case .offline: Dictionary(all.map { ($0, Self.offline) }, uniquingKeysWith: { $1 })
+      case _ where !zoneExists: Dictionary(all.map { ($0, CKError(.zoneNotFound)) }, uniquingKeysWith: { $1 })
       case .failing(let errors): errors
       default: [:]
       }
@@ -151,7 +163,24 @@ actor SimulatedCloud: SyncCloud {
     return SentRecords(failedSaves: sent.saved.map { ($0, lost) } + sent.failedSaves, failedDeletes: sent.deleted.map { ($0, lost) } + sent.failedDeletes)
   }
 
-  func saveZone() {}
+  /// 用代码删掉同步区，同 CloudKit 开发环境里核实过的（2026-12-04）：之后存记录逐条回 zoneNotFound（删记录没测，按同样处理），拉变更整个回 zoneNotFound，按名取记录逐条回（`CloudDatabase.records` 当整个请求的错抛出）；
+  /// 再建区后旧令牌回 changeTokenExpired，带旧版本号存回 unknownItem（由"服务器上没有"那条照常出）。
+  /// 用户在 iCloud 设置里删数据时回的 userDeletedZone 没核实，不模拟。返回删区时还在服务器上的记录名。
+  @discardableResult
+  func deleteZone() -> Set<String> {
+    zoneExists = false
+    let names = Set(zone.keys.map(\.recordName))
+    zone = [:]
+    tombstones = [:]
+    return names
+  }
+
+  func saveZone() {
+    guard !zoneExists else { return }
+    zoneExists = true
+    seq += 1
+    zoneBorn = seq
+  }
 
   func diagnosticChanges(since token: Data?) throws -> ZoneChangeBatch {
     guard diagnostics.exists else { throw CKError(.zoneNotFound) }

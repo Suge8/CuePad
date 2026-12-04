@@ -170,18 +170,21 @@ actor ZonePuller {
   private func catchUp() async throws -> (token: Data, changed: Bool) {
     let before = try await store.syncedRecords()
     var seen: [CKRecord.ID: String] = [:]
+    var floor: CKRecord?
     var batch: ZoneChangeBatch
     var token: Data?
     repeat {
       batch = try await changes(since: token, keys: Self.versionKeys)
       try live()
       try await coordinator.meet(batch.modifications)
+      floor = batch.modifications.first { $0.recordType == PeerFloor.recordType } ?? floor
       for record in batch.modifications where RecordMapper.table(named: record.recordType) != nil {
         seen[record.recordID] = record.recordChangeTag ?? ""
       }
       for deletion in batch.deletions { seen[deletion.id] = nil }
       token = batch.token
     } while batch.moreComing
+    try await coordinator.confirmZone(floor: floor)
 
     let wanted = try await differingOnServer(seen)
     var changed = false

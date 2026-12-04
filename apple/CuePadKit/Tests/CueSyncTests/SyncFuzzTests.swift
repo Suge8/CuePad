@@ -90,6 +90,8 @@ struct Device {
   var flights: [Flight] = []
   /// 停在半路的这次拉取（`FuzzRun.pull`）。
   var pulling: Task<Void, Never>?
+  /// 对过门槛时的 `SyncCoordinator.zoneEpoch`（同 `RecordSender.ready`）：启动、用户决定之后与碰到过区不在都重对。
+  var preparedEpoch: Int?
   var store: CueStore { rig.store }
   var coordinator: SyncCoordinator { rig.coordinator }
 }
@@ -116,7 +118,7 @@ enum Write {
   case deleted
 }
 
-private let watched: [Table] = [.projects, .cards, .cueMessages, .piMessages]
+let watched: [Table] = [.projects, .cards, .cueMessages, .piMessages]
 
 /// 一场检验的钟：每一步走 1 毫秒，写再多走 1 毫秒（同一毫秒的两次写在 `modifiedAt` 上分不出先后），各台在它上面加自己的钟差。不读真实时间，同一种子每次走出一样的时间戳。
 final class SimulatedTime: Sendable {
@@ -142,6 +144,11 @@ final class FuzzRun {
   /// 哪台出现过的冲突副本：副本 id → 原卡与正文。
   var copies: [String: (original: String, body: String)] = [:]
   var copiesOn: [Int: Set<String>] = [:]
+  /// 区被删时各台知道在服务器上的记录，到这台的用户做出决定为止（`FuzzRun+Zone`）；本机自己删的去掉。
+  var guarded: [Int: Set<SyncKey>] = [:]
+  var losses: [String] = []
+  /// 做"上传本机"决定时那台有的记录。
+  var rewound: Set<SyncKey> = []
   /// 各台各条记录此刻的时间戳；换成更早的一版记进 `reverts`（卡片闪回旧字、扔掉的又回来）。
   var shown: [Int: [SyncKey: Int64]] = [:]
   var reverts: [(key: SyncKey, note: String)] = []
@@ -166,7 +173,7 @@ final class FuzzRun {
     }.enumerated().map { device($0, rig: $1) }
   }
 
-  private func device(_ d: Int, rig: Rig) -> Device {
+  func device(_ d: Int, rig: Rig) -> Device {
     let tap = Tap(cloud: cloud, run: self, device: d)
     return Device(name: Self.names[d], rig: rig, puller: ZonePuller(source: tap, coordinator: rig.coordinator), tap: tap)
   }
@@ -194,10 +201,12 @@ final class FuzzRun {
       case 60..<78: try await advance(d)
       case 78..<93: _ = await pull(d)
       case 93..<96: try await restart(d)
+      case 96 where dice.chance(10): try await deleteZone()
       default:
         dice.toggleOffline(d)
         note(d, "切换联网")
       }
+      try await decideIfAsked(d)
       try observe(d)
     }
     dice.calmDown()
@@ -268,6 +277,7 @@ final class FuzzRun {
     for key in before.keys where after[key] == nil {
       lastWrites[key, default: [:]][d] = .deleted
       deletedEver.insert(key)
+      guarded[d]?.remove(key)
     }
   }
 
@@ -285,6 +295,7 @@ final class FuzzRun {
         shown[d, default: [:]][key] = modifiedAt
       }
     }
+    try checkGuarded(d)
     for row in try db.rows("SELECT id, body, ifnull(conflictOf, '') FROM cards") {
       let (id, body, original) = (row[0], row[1], row[2])
       seen[d, default: [:]][id, default: []].formUnion([body] + (bodies[body]?.seen ?? []))
@@ -296,7 +307,7 @@ final class FuzzRun {
     copiesOn[d] = present
   }
 
-  private func snapshot(_ d: Int) async throws -> [SyncKey: Int64] {
+  func snapshot(_ d: Int) async throws -> [SyncKey: Int64] {
     var rows: [SyncKey: Int64] = [:]
     for table in watched {
       for (id, stamp) in try await devices[d].store.modifiedAts(in: table) { rows[SyncKey(table: table, id: id)] = stamp }
@@ -307,6 +318,7 @@ final class FuzzRun {
   // MARK: 发
 
   private func pick(_ d: Int) async throws {
+    guard await prepare(d) else { return }
     let lane = dice.chance(50) ? Lane.live : .bulk
     let busy = Set(devices[d].flights.flatMap(\.batch.names))
     guard let batch = try? await devices[d].coordinator.nextBatch(
@@ -339,8 +351,8 @@ final class FuzzRun {
       note(d, "到云 收下 \(saved)、失败 \(failed)")
       return false
     case .landed(let sent):
-      _ = await devices[d].coordinator.sent(sent, for: flight.batch)
-      note(d, "回复 \(flight.batch.names.map { $0.prefix(8) }.sorted())")
+      let outcome = await devices[d].coordinator.sent(sent, for: flight.batch)
+      note(d, "回复 \(flight.batch.names.map { $0.prefix(8) }.sorted())\(outcome.paused ? "，停下" : "")")
       return true
     }
   }

@@ -61,7 +61,8 @@ actor RecordSender {
     var received = true
     let answer = Promise<Bool>()
   }
-  private var prepared = false
+  /// 对过门槛时的 `SyncCoordinator.zoneEpoch`：之后碰到过区不在就再对一次，区由对门槛那一处建（连门槛一起）。
+  private var preparedEpoch: Int?
   private var preparing: Task<Bool, Never>?
   private var busy = false
   private let generation: SyncGeneration
@@ -253,16 +254,20 @@ actor RecordSender {
       var sent: SentRecords
       do {
         sent = try await uploader.upload(saving: batch.saves, deleting: batch.deletes)
-      } catch let error as CKError where error.code == .zoneNotFound {
-        try await uploader.saveZone()
-        sent = try await uploader.upload(saving: batch.saves, deleting: batch.deletes)
+      } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
+        await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone)
+        answer(lane, readAt: readAt) { names.contains($0) ? false : nil }
+        return await coordinator.canSync
       }
       let outcome = await coordinator.sent(sent, for: batch)
+      if outcome.outdated {
+        answer(lane, readAt: readAt) { names.contains($0) ? false : nil }
+        return true
+      }
       let received = Set(sent.saved.map(\.recordID.recordName) + sent.deleted.map(\.recordName))
       answer(lane, readAt: readAt) { names.contains($0) ? received.contains($0) : nil }
       if received.count == names.count { regrow(lane) } else { lanes[lane]?.acceptedInARow = 0 }
       if outcome.paused { return false }
-      if outcome.zoneMissing { try await uploader.saveZone() }
       if let fault = outcome.fault {
         await schedule(fault)
         return false
@@ -280,11 +285,7 @@ actor RecordSender {
       return true
     } catch {
       answer(lane, readAt: readAt) { names.contains($0) ? false : nil }
-      if stopped { return false }
-      if let error = error as? CKError, error.code == .userDeletedZone {
-        await coordinator.zoneMissing(deletedByUser: true)
-        return false
-      }
+      if stopped || error is SyncPaused { return false }
       await schedule(await coordinator.failed(error))
       return false
     }
@@ -302,7 +303,8 @@ actor RecordSender {
 
   func ready() async -> Bool {
     guard !stopped else { return false }
-    if prepared { return true }
+    let epoch = await coordinator.zoneEpoch
+    if preparedEpoch == epoch { return true }
     if let preparing { return await preparing.value }
     let task = Task { () -> Bool in
       do {
@@ -316,8 +318,9 @@ actor RecordSender {
       }
     }
     preparing = task
-    prepared = await task.value
+    let prepared = await task.value
     preparing = nil
+    if prepared { preparedEpoch = await coordinator.zoneEpoch }
     return prepared
   }
 

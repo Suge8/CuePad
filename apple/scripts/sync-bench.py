@@ -35,6 +35,8 @@ LATENCY（中位、p95，秒，对数正态；版本 MODEL）：每种请求在 
   files [轮数=6] [MB=50]     M9 带文件：手机同一刻写下带大文件的灵感、只有字的灵感、对 Cue 说的一句，Mac 收；量前两样与文件各自写下→Mac 入库（_sync_files.py）
   fileresume [MB=100]        长期操作（只在真 CloudKit）：手机传到四成被杀掉、20 秒后再起，接上系统接着传的上传，不从头再传
   filesquota [轮数=2] [MB=50] 空间满（只在模拟云）：同上，文件被拒；量只有字的与对 Cue 说的照常到、手机状态不变、文件停着
+  soak [分钟=5] [种子]       随机长跑（只在模拟云，不进 check、signoff；改了发送队列、重试、文件上传之后跑几遍）：两端随机写改删、带文件、断网、
+                             单条失败、重启一台，静止后比两端与云一致（_sync_soak.py，不能按种子逐字重放）
   island [轮数=10]           M4 收消息到灵动岛（iPhone 模拟器，App 这一侧：入库→实时活动换内容）；不连云、不拿测量锁，xc.sh run ios 自己构建
 环境：SYNC_BENCH_CLOUD=sim|real；SYNC_BENCH_RELAY=0 两端都不连门铃（门铃不通，只靠按节奏拉）；SYNC_BENCH_SKIP_BUILD=1 不构建；
   SYNC_BENCH_SESSIONS 会话数（默认 3）、SYNC_BENCH_FLIP 会话平均几秒切一次状态（默认 8）；SYNC_BENCH_WARM 预热上限秒（默认 300）；SYNC_BENCH_LOCK_WAIT 等每把锁的上限秒（默认 1200，到点列出持有者、以 75 退出）。
@@ -51,6 +53,7 @@ from _sync_run import OUT_ROOT, Aborted, Load, Run, exe_of, fake_extension  # no
 from _sync_edges import EDGES  # noqa: E402
 from _sync_files import SCENES as FILES  # noqa: E402
 from _sync_scenes import SCENES as BASIC, island  # noqa: E402
+from _sync_soak import SCENES as SOAK  # noqa: E402
 from _lock import hold  # noqa: E402
 from app_env import BUNDLE_ID, CHECKOUT, mac_slot  # noqa: E402
 
@@ -63,7 +66,7 @@ LATENCY = {"upload": [0.449, 0.984], "fetch": [0.192, 0.620], "records": [0.197,
            "assetUp": 3.7e6, "assetDown": 37e6}  # 出处见头注释
 REAL_COOLDOWN, REAL_LIMIT, REAL_BUDGET = 600, 180, 200
 REAL_LAST = "/tmp/cuepad-sync-measure.last-real"  # 上一次 real 运行结束的时刻
-SCENES = BASIC | EDGES | FILES
+SCENES = BASIC | EDGES | FILES | SOAK
 
 
 def hold_all(checkouts):

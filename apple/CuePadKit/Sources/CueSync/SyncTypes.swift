@@ -125,9 +125,10 @@ public struct SyncState: Equatable, Sendable {
 
 struct SendOutcome: Sendable {
   var progressed: Bool
-  var zoneMissing = false
   var fault: SyncFault?
   var paused = false
+  /// 回复属于换区之前发出的上传，没记账（`SyncCoordinator.sent`）。
+  var outdated = false
 }
 
 extension CKError.Code {
