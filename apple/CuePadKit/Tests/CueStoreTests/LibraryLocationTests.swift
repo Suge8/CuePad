@@ -23,4 +23,21 @@ import Testing
     #expect(location.directory.path == directory && location.isIsolated == isolated)
     #expect(location.databaseURL.path == directory + "/cuepad.db")
   }
+
+  #if os(macOS)
+  @Test func buildsFromSourceRefuseTheReleasedLibrary() throws {
+    let support = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let released = support.appending(path: "CuePad/Library", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: released, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: support) }
+    let alias = support.appending(path: "alias")
+    try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: released)
+    for path in [released.path, released.path + "/", alias.path] {
+      #expect(throws: LibraryLocationError.releasedLibrary(key: "CUEPAD_LIBRARY_DIR")) {
+        try LibraryLocation.resolve(environment: ["CUEPAD_LIBRARY_DIR": path], base: .applicationSupport(support), isRelease: false)
+      }
+    }
+    #expect(try LibraryLocation.resolve(environment: ["CUEPAD_LIBRARY_DIR": released.path], base: .applicationSupport(support), isRelease: true).directory.path == released.path)
+  }
+  #endif
 }

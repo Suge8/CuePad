@@ -5,15 +5,16 @@
 1. 给 agent 读的文档（AGENT_DOCS）里反引号中的名字：类型与成员（`Workspace.speak`）、文件（`sync-bench.py`，可带 *）、
    启动参数（-CuePadScene）、环境变量（CUEPAD_…，TEST_RUNNER_ 前缀不算）在源码里找得到；后两样连代码块里的也查。
 2. 源码与文档里写的文档路径（apple/…、relay/… 等开头的 .md）存在。
-3. 「<文档>.md「节名」」指的那一节存在（WORDS.md 认加粗的词条）。
+3. 「<文档>.md「节名」」指的那一节存在。
 4. 工程的同步文件夹里没有 Markdown（会被打进 App）。
+5. Markdown 里的相对链接（[字](路径)）指向仓库里有的文件或目录。
 系统与第三方的名字（源码里没出现的）列在 FOREIGN；新加一个之前先确认它不是自家改了名的类型。"""
 import fnmatch, os, re, subprocess, sys
 
 sys.dont_write_bytecode = True
 ROOT = os.path.abspath("..")
-# 仓库里的 Markdown 只有这些：新加一份先想它是不是该写成报错、lint 或代码旁的注释（AGENTS.md「文档」），确要加再登记
-AGENT_DOCS = """AGENTS.md WORDS.md landing/AGENTS.md design/tools/AGENTS.md relay/README.md apple/scripts/AGENTS.md
+# 仓库里的 Markdown 只有这些。文档不是现状证据，只装代码看不出的理由与否决项、要在第三方控制台上手工做的事：新加一份先想它是不是该写成报错、lint 或代码旁的注释，确要加再登记
+AGENT_DOCS = """AGENTS.md landing/AGENTS.md relay/README.md apple/scripts/AGENTS.md
 apple/App/AGENTS.md apple/CloudKit/AGENTS.md apple/App/Config/AGENTS.md apple/CuePadKit/Sources/CueBridge/README.md""".split()
 OTHER_DOCS = "README.md README.zh-CN.md THIRD-PARTY-NOTICES.md .github/CONTRIBUTING.md .github/SECURITY.md".split()
 DOCS = re.compile("^(?:" + "|".join(map(re.escape, AGENT_DOCS)) + ")$")
@@ -37,6 +38,7 @@ FILE = re.compile(r"^[\w+*./-]*[\w*]\.(?:swift|py|sh|ts|mjs|xcconfig|ckdb|entitl
 ARG = re.compile(r"(?<![\w-])-(CuePad[A-Za-z]+)")
 ENV = re.compile(r"\b(?:TEST_RUNNER_)?(CUEPAD_[A-Z][A-Z_]*[A-Z])\b")
 MD = re.compile(r"(?<![\w/.~-])((?:apple|relay|landing|design)/[\w./+-]*\.md)")
+LINK = re.compile(r"\]\((?![a-z][a-z0-9+.-]*:|#)([^)\s#]+)")
 SECTION = re.compile(r"((?:[\w.-]+/)*[\w.-]+\.md)\)?((?:「[^」\n]+」)+)")
 hits = [f"{p}: 这份 Markdown 不在清单里（lint_docs.py 的 AGENT_DOCS）" for p in tracked if p.endswith(".md") and p not in AGENT_DOCS + OTHER_DOCS]
 # 工程里的同步文件夹整个进目标：放在里面的 Markdown 会被当资源打进 App 与扩展、随正式版发出去
@@ -82,6 +84,10 @@ for path, text in sorted(texts.items()):
                 arg in words or hits.append(f"{where}: 没有启动参数 -{arg}")
             for env in ENV.findall(line):
                 env in words or hits.append(f"{where}: 源码里没有环境变量 {env}")
+        if path.endswith(".md"):
+            for link in LINK.findall(line):
+                target = os.path.normpath(os.path.join(os.path.dirname(path), link))
+                target in tracked or any(p.startswith(target + "/") for p in tracked) or hits.append(f"{where}: 链接指向的 {link} 不在仓库里")
         if not path.endswith("lint_docs.py"):
             for ref in MD.findall(line):
                 ref in texts or hits.append(f"{where}: 没有文档 {ref}")
@@ -90,7 +96,6 @@ for path, text in sorted(texts.items()):
                 if not target or not DOCS.match(target):
                     continue
                 heads = set(re.findall(r"^#+ +(.+?) *$", texts[target], re.M))
-                heads |= set(re.findall(r"\*\*(.+?)\*\*", texts[target])) if target == "WORDS.md" else set()
                 for section in re.findall(r"「([^」]+)」", sections):
                     section in heads or hits.append(f"{where}: {target} 没有「{section}」这一节")
 
