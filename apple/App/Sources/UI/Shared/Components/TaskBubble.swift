@@ -30,9 +30,6 @@ struct TaskBubble: View {
                     .bubbleFoot()
             }
         }
-        #if os(macOS)
-        .modifier(WindowCardAgents(workspace: workspace))
-        #endif
     }
 
     private var pages: some View {

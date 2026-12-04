@@ -12,7 +12,7 @@ struct TaskLine: View {
     var leads = false
     @State private var check = TaskCheck()
     @Environment(Workspace.self) private var workspace
-    @Environment(\.cardAgents) private var agents
+    private var agents: AgentLinks { workspace.agentLinks }
     @Environment(\.palette) private var palette
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass

@@ -14,20 +14,10 @@ nonisolated struct AgentLinks: Sendable, Equatable {
     }
 }
 
-extension EnvironmentValues {
-    @Entry var cardAgents = AgentLinks(items: [:], launching: [:])
-}
-
-struct WindowCardAgents: ViewModifier {
-    let workspace: Workspace
-
-    func body(content: Content) -> some View { content.environment(\.cardAgents, workspace.agentLinks) }
-}
-
 struct AgentDot: View {
     let card: UUID
     static let overhang: CGFloat = 8
-    @Environment(\.cardAgents) private var agents
+    private var agents: AgentLinks { workspace.agentLinks }
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 

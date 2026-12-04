@@ -52,7 +52,6 @@ struct IOSRoot: View {
         .measuresStatusBar()
         .overlay { StatusBarBlur() }
         .overlay(alignment: .top) { if sizeClass != .regular { NoticeBanner() } }
-        .modifier(WindowCardAgents(workspace: workspace))
         .modifier(CueRelayStage(workspace: workspace))
         .environment(\.zoomNamespace, zoom)
         .followsUndo(workspace)

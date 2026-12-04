@@ -125,7 +125,7 @@ private struct AddIdea: View {
     let data: ProjectPageData
     let action: () -> Void
     @Environment(Workspace.self) private var workspace
-    @Environment(\.cardAgents) private var agents
+    private var agents: AgentLinks { workspace.agentLinks }
 
     var body: some View { AddIdeaTile(mood: mood, action: action) }
 

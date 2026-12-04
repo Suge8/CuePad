@@ -64,7 +64,7 @@ private struct SessionSpot: ViewModifier {
 private struct TaskSpot: ViewModifier {
     let task: UUID
     @Environment(Workspace.self) private var workspace
-    @Environment(\.cardAgents) private var agents
+    private var agents: AgentLinks { workspace.agentLinks }
 
     func body(content: Content) -> some View {
         let session = agents.items[task]?.state.sessionID

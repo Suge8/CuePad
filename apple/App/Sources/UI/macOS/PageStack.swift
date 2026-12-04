@@ -28,7 +28,6 @@ struct PageStack: View {
         pageView(page)
             .safeAreaPadding(.top, page.fillsBand ? 0 : Chrome.band)
             .padding(.trailing, page == .progress ? 0 : under)
-            .modifier(WindowCardAgents(workspace: workspace))
     }
 
     @ViewBuilder private func pageView(_ page: Route) -> some View {
