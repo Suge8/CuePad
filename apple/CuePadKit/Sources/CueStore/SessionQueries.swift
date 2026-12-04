@@ -75,7 +75,7 @@ extension CueStore {
     }
   }
 
-  /// 摆会话列表的读取（交出去的那份、看板、侧栏、Cue 页的计数）：列表不摆这一轮的过程，读到的会话只有过程（`pendingTools`）或修改时刻变了时不醒，
+  /// 摆会话列表的读取（现在只有交出去的那份 `sessionItems`）：列表不摆这一轮的过程，读到的会话只有过程（`pendingTools`）或修改时刻变了时不醒，
   /// 流式时每一步都只改这两列。修改时刻只在改名送达、会话还没再写过的那一会儿有用（`SessionRename` 拿它认会话换上新名没有），读到的这种会话照它醒。
   public func listing<T>(_ body: () throws -> T) throws -> T {
     guard listedRenames == nil else { return try db.ignoring(Self.unlisted, of: .piSessionStates, body) }
