@@ -7,8 +7,11 @@
       testflight.py beta <构建号> --zh <文字|@文件> --en <文字|@文件> [--dry-run]
                                     把这个构建发给「公测」：写 Beta 审核要的测试信息（取自凭据文件）、这一版的 What to Test（中、英），
                                     加进组并送 Beta 审核（已送过的不重送）。组不存在就按 public 的缺省建
-      testflight.py builds          列出构建，每行：构建号 处理状态 对外部测试者的状态 是否在公测组（无公测组时写"无公测组"） 是否过期 上传时间
+      testflight.py builds          列出没过期的构建，每行：构建号 处理状态 对外部测试者的状态 是否在公测组（无公测组时写"无公测组"） 是否过期 上传时间
                                     release-mac.sh 的 check_ios_floor 按列读它
+      testflight.py tidy [--dry-run]
+                                    把旧构建设为过期（不可撤销；已装的照常用到它自己的 90 天）：只留最近上传的 3 个与公测组里最新的那个。
+                                    release-ios.sh 每次上传后跑。TestFlight 按版本号排，留着版本号更大的旧构建（曾按日期起过 2026.x）会被排成最新
 --dry-run 只打印要发的写请求（方法、路径、请求体），读请求照发。
 beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，含空格的值用双引号包起来；只在本机，不进云端的发布凭据。
 每项只能写一行（按行读，测试描述与审核备注也不能换行）；值里的 $ 会被当成变量展开，要字面的 $ 就别写：
@@ -26,6 +29,7 @@ from app_env import BUNDLE_ID as APP_BUNDLE_ID  # noqa: E402
 GROUP_NAME = "内部"
 PUBLIC_GROUP = "公测"
 PUBLIC_LIMIT = 1000
+KEEP_RECENT = 3
 LOCALES = {"zh-Hans": "ZH", "en-US": "EN"}
 REVIEW = {"contactFirstName": "CUEPAD_REVIEW_FIRST_NAME", "contactLastName": "CUEPAD_REVIEW_LAST_NAME", "contactPhone": "CUEPAD_REVIEW_PHONE",
           "contactEmail": "CUEPAD_REVIEW_EMAIL", "notes": "CUEPAD_REVIEW_NOTES"}
@@ -111,11 +115,23 @@ def builds():
     app = app_id()
     group = find_group(app, PUBLIC_GROUP, False)
     public = {b["id"] for b in api("GET", f"/v1/builds?filter[app]={app}&filter[betaGroups]={group['id']}&sort=-uploadedDate&limit=200&fields[builds]=version")["data"]} if group else None
-    data = api("GET", f"/v1/builds?filter[app]={app}&sort=-uploadedDate&limit=10&include=buildBetaDetail")
+    data = api("GET", f"/v1/builds?filter[app]={app}&filter[expired]=false&sort=-uploadedDate&limit=10&include=buildBetaDetail")
     for build, detail in with_beta_detail(data):
         a = build["attributes"]
         member = "无公测组" if public is None else "在公测组" if build["id"] in public else "不在公测组"
         print(a["version"], a["processingState"], detail.get("externalBuildState", "-"), member, "已过期" if a.get("expired") else "有效", a["uploadedDate"])
+
+
+def tidy():
+    app = app_id()
+    live = api("GET", f"/v1/builds?filter[app]={app}&filter[expired]=false&sort=-uploadedDate&limit=200&fields[builds]=version")["data"]
+    group = find_group(app, PUBLIC_GROUP, False)
+    public = api("GET", f"/v1/builds?filter[app]={app}&filter[betaGroups]={group['id']}&filter[expired]=false&sort=-uploadedDate&limit=1&fields[builds]=version")["data"] if group else []
+    keep = {b["id"] for b in live[:KEEP_RECENT] + public}
+    old = [b for b in live if b["id"] not in keep]
+    for build in old:
+        api("PATCH", f"/v1/builds/{build['id']}", {"data": {"type": "builds", "id": build["id"], "attributes": {"expired": True}}})
+    print(f"TestFlight 留 {len(live) - len(old)} 个构建（{'、'.join(b['attributes']['version'] for b in live if b['id'] in keep)}），设为过期 {len(old)} 个")
 
 
 def upsert(existing, key, create, attributes):
@@ -198,12 +214,12 @@ if __name__ == "__main__":
         builds()
     elif command == "builds":
         builds()
-    elif command in ("public", "beta"):
+    elif command in ("public", "beta", "tidy"):
         parser = argparse.ArgumentParser(prog=f"testflight.py {command}")
         parser.add_argument("--dry-run", action="store_true")
         if command == "public":
             parser.add_argument("--limit", type=int, default=PUBLIC_LIMIT)
-        else:
+        elif command == "beta":
             parser.add_argument("version")
             parser.add_argument("--zh", required=True)
             parser.add_argument("--en", required=True)
@@ -213,6 +229,8 @@ if __name__ == "__main__":
             print("dry-run：只打印写请求，不发；下面说\"已…\"的都没真做")
         if command == "public":
             print_link(ensure_public_group(app_id(), args.limit))
+        elif command == "tidy":
+            tidy()
         else:
             beta(args.version, {"ZH": args.zh, "EN": args.en})
     else:
