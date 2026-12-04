@@ -11,6 +11,8 @@ import Foundation
 /// （0.167.0 实测只有几毫秒，测试排不进去，见 `CodexDriver.interrupt`）；关掉时转出扣住的 `turn/started`，之后的停止照常转发。
 /// 另有 `lateChild`：子线程从 `turn/started` 起的推送（保持原来的先后）扣到主会话这一轮的 `turn/completed` 转出之后，其间问子线程的 `thread/turns/list` 回空，
 /// 同刚派出、第一轮还没开跑的子代理（负载下云端偶发：子线程的开始晚于父线程这一轮结束）；主会话这一轮结束时自己关掉。
+/// 另有 `lateSpawn`：主会话报派出子代理的那条 `subAgentActivity` 连同它之后主会话的推送先扣住，CuePad 问过子线程的 `thread/turns/list` 0.5 秒后再转出，
+/// 同子线程的推送先到、先被认出，父线程报派出在后（云端偶发）。CuePad 读回后在主线程上记下，中转看不到它记完，只能等一下；转出时自己关掉。
 @MainActor
 final class CodexReadFault {
     enum Mode: String { case whileParentRuns, fail, hold, pass }
@@ -36,6 +38,14 @@ final class CodexReadFault {
         didSet {
             let flag = control.appending(path: "late-start")
             if lateStart { FileManager.default.createFile(atPath: flag.path, contents: nil) } else { try? FileManager.default.removeItem(at: flag) }
+        }
+    }
+
+    var lateSpawn: Bool {
+        get { FileManager.default.fileExists(atPath: control.appending(path: "late-spawn").path) }
+        set {
+            let flag = control.appending(path: "late-spawn")
+            if newValue { FileManager.default.createFile(atPath: flag.path, contents: nil) } else { try? FileManager.default.removeItem(at: flag) }
         }
     }
 
@@ -69,9 +79,12 @@ final class CodexReadFault {
         CONTROL = \(String(reflecting: control.path))
         child = subprocess.Popen([\(String(reflecting: codex.path))] + sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         lock, out_lock, in_lock = threading.Lock(), threading.Lock(), threading.Lock()
-        own, starts, running, held, parked, started, children = set(), set(), set(), set(), [], [], []
+        own, starts, running, held, parked, started, children, spawn = set(), set(), set(), set(), [], [], [], []
+        release = []
         def late():
             return os.path.exists(CONTROL + "/late-start")
+        def late_spawn():
+            return os.path.exists(CONTROL + "/late-spawn")
         def late_child():
             return os.path.exists(CONTROL + "/late-child")
         def mode():
@@ -100,37 +113,48 @@ final class CodexReadFault {
                 return forward(line)
             note(thread, "fail")
             emit((json.dumps({"id": message["id"], "error": {"code": -32603, "message": "injected: unreadable"}}) + "\\n").encode())
+        def route(message, line):
+            thread = (message.get("params") or {}).get("threadId")
+            if thread in own and message.get("method") == "turn/started":
+                running.add(thread)
+                if late():
+                    return started.append(line)
+            if thread and thread not in own and late_child() and (message.get("method") == "turn/started" or thread in held):
+                held.add(thread)
+                return children.append(line)
+            if thread in own and message.get("method") == "turn/completed":
+                running.discard(thread)
+                if late_child():
+                    emit(line)
+                    os.remove(CONTROL + "/late-child")
+                    for pending in children:
+                        emit(pending)
+                    children[:] = []
+                    held.clear()
+                    return
+            emit(line)
         def upstream():
             for line in child.stdout:
                 message = json.loads(line)
                 with lock:
                     if message.get("id") in starts:
                         own.add(((message.get("result") or {}).get("thread") or {}).get("id"))
-                    thread = (message.get("params") or {}).get("threadId")
-                    if thread in own and message.get("method") == "turn/started":
-                        running.add(thread)
-                        if late():
-                            started.append(line)
-                            continue
-                    if thread and thread not in own and late_child() and (message.get("method") == "turn/started" or thread in held):
-                        held.add(thread)
-                        children.append(line)
+                    params = message.get("params") or {}
+                    item = params.get("item") or {}
+                    if params.get("threadId") in own and (spawn or (late_spawn() and item.get("type") == "subAgentActivity" and item.get("kind") == "started")):
+                        spawn.append((message, line))
                         continue
-                    if thread in own and message.get("method") == "turn/completed":
-                        running.discard(thread)
-                        if late_child():
-                            emit(line)
-                            os.remove(CONTROL + "/late-child")
-                            for pending in children:
-                                emit(pending)
-                            children[:] = []
-                            held.clear()
-                            continue
-                emit(line)
+                    route(message, line)
         def unpark():
             while True:
                 time.sleep(0.005)
                 with lock:
+                    if spawn and release and time.time() > release[0]:
+                        os.remove(CONTROL + "/late-spawn")
+                        for message, line in spawn:
+                            route(message, line)
+                        spawn[:] = []
+                        release[:] = []
                     if started and not late():
                         for line in started:
                             emit(line)
@@ -153,7 +177,9 @@ final class CodexReadFault {
                         log.write("\\n")
                     emit((json.dumps({"id": message["id"], "error": {"code": -32600, "message": "no active turn to interrupt"}}) + "\\n").encode())
                     continue
-                elif method == "thread/turns/list" and message["params"]["threadId"] not in own and late_child():
+                elif method == "thread/turns/list" and spawn and not release and message["params"]["threadId"] not in own:
+                    release.append(time.time() + 0.5)
+                if method == "thread/turns/list" and message["params"]["threadId"] not in own and late_child():
                     emit((json.dumps({"id": message["id"], "result": {"data": []}}) + "\\n").encode())
                     continue
                 elif method == "thread/read" and message["params"]["threadId"] not in own:

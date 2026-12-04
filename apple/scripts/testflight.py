@@ -175,7 +175,7 @@ def beta(version, notes):
     if api("GET", f"/v1/builds/{build['id']}/betaAppReviewSubmission")["data"] is None:
         api("POST", "/v1/betaAppReviewSubmissions", {"data": {"type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build["id"]}}}}})
         print(f"已送 {version} 去 Beta 审核")
-    print(f"{version} 对外部测试者：{detail.get('externalBuildState', '-')}（送审前的状态；过审后 testflight.py builds 里成 IN_BETA_TESTING）")
+    print(f"{version} 对外部测试者：{detail.get('externalBuildState', '-')}（送审前的状态；过审后 testflight.py builds 里成 BETA_APPROVED，有外部测试者收到后成 IN_BETA_TESTING）")
     print_link(group)
 
 
