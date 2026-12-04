@@ -67,10 +67,6 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         /// CuePad 发出 `turn/start` 前的时刻：它开出的一轮从这里算起。收到开始通知的时刻在负载高时可能晚于这一轮在会话文件里的回答（实测）
         var sentAt: Date?
         var ending: Task<Void, Never>?
-        /// 这一轮派出的子线程（父线程的 `subAgentActivity` 报的）：子线程的推送与父线程的一轮结束不分先后，
-        /// 推送晚到时一轮结束还没认出它（`endTurn` 等它认出，`recognized` 报每次认出或读不到）
-        var spawned: Set<String> = []
-        var recognized: Occurrences?
         var skills: [(name: String, path: String)] = []
 
         init(id: Session.ID, threadID: String, driver: CodexDriver, timing: Timing) {

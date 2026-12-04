@@ -56,9 +56,7 @@ extension CodexRuntime {
             session.turns.facts.compacting = started
         case ("subAgentActivity", true) where item["kind"]?.string == "started":
             guard let child = item["agentThreadId"]?.string else { return }
-            session.spawned.insert(child)
-            guard case .child(let name, let role) = session.threads[child], !session.turns.facts.subagents.contains(where: { $0.id == child }) else { return }
-            running(child, name: name, role: role, since: .now, progress: .now, in: session)
+            spawned(child, path: item["agentPath"]?.string ?? "", in: session)
         default:
             break
         }
@@ -88,16 +86,12 @@ extension CodexRuntime {
         guard !session.turns.handingOver else { session.turns.apply(.turnFinished); return }
         guard session.ending == nil else { return }
         let unknown = session.threads.compactMap { thread, owner in owner.pending == nil ? nil : thread }
-        let unseen = { session.spawned.contains { if case .asking = session.threads[$0] { true } else { session.threads[$0] == nil } } }
-        guard !unknown.isEmpty || unseen() else { session.turns.apply(.turnFinished); return }
-        let recognized = Occurrences(timeout: nil, timing: timing, timeoutError: CancellationError())
-        session.recognized = recognized
+        guard !unknown.isEmpty else { session.turns.apply(.turnFinished); return }
         session.ending = Task {
             try? await withDeadline(AgentTimeouts.settleAsk, timing: timing, orThrow: CancellationError()) { @MainActor in
                 await withTaskGroup { group in
                     for thread in unknown { group.addTask { await self.resolve(thread, in: session) } }
                 }
-                while unseen() { try await recognized.next() }
             }
             guard !Task.isCancelled, tracked[session.id] === session else { return }
             session.ending = nil
@@ -111,7 +105,6 @@ extension CodexRuntime {
         session.sentAt = nil
         session.ending?.cancel()
         session.ending = nil
-        session.spawned = []
         session.turns.apply(.turnStarted, at: start)
         session.turns.facts.inFlight.subtract(session.unread.keys)
         session.unread = [:]
@@ -155,7 +148,6 @@ extension CodexRuntime {
 
     private func unresolved(_ thread: String, in session: Tracked) {
         if case .asking(let queued) = session.threads[thread] { session.threads[thread] = .unreadable(queued) }
-        session.recognized?.happened()
     }
 
     private func register(_ thread: JSONValue, on rpc: CodexRPC, in session: Tracked) async {
@@ -167,29 +159,44 @@ extension CodexRuntime {
         } catch {
             return unresolved(child, in: session)
         }
+        if case .child = session.threads[child], case .child(_, let role) = owner {
+            session.threads[child] = owner
+            session.turns.facts.updateSubagent(child, at: .now) { $0.role = role }
+            return publish(session)
+        }
         guard let queued = session.threads[child]?.pending else { return }
         session.threads[child] = owner
-        session.recognized?.happened()
-        if case .child(let name, let role) = owner, !session.turns.facts.subagents.contains(where: { $0.id == child }) {
+        if case .child(let name, let role) = owner, let last, !session.turns.facts.subagents.contains(where: { $0.id == child }) {
             let date = { (field: String) in thread[field]?.number.map { Date(timeIntervalSince1970: $0) } ?? .now }
-            if last?["status"]?.string == "inProgress" || (last == nil && session.spawned.contains(child)) {
-                running(child, name: name, role: role, since: date("createdAt"), progress: date("updatedAt"), in: session)
-            } else if last != nil {
-                session.turns.facts.startSubagent(child, name: name, role: role, at: date("createdAt"))
+            session.turns.facts.startSubagent(child, name: name, role: role, at: date("createdAt"))
+            if last["status"]?.string == "inProgress" {
+                session.turns.facts.updateSubagent(child, at: date("updatedAt")) { $0.progressAt = date("updatedAt") }
+                session.turns.facts.inFlight.insert(child)
+            } else {
                 session.turns.facts.settleSubagent(child, Self.phase(of: last), summary: nil, at: date("updatedAt"))
-                publish(session)
             }
+            publish(session)
         }
         for (method, params) in queued { self.child(method, params, thread: child, in: session) }
     }
 
-    /// 这一轮派出（父线程的 `subAgentActivity`）、还没有一轮的子代理算在跑：它的 `turn/started` 可能晚于父线程这一轮结束才到。
-    /// 父线程报派出与认出子线程（它自己的推送引来的 `thread/read`）不分先后，哪边后到哪边记
-    private func running(_ child: String, name: String, role: String, since start: Date, progress: Date, in session: Tracked) {
-        session.turns.facts.startSubagent(child, name: name, role: role, at: start)
-        session.turns.facts.updateSubagent(child, at: progress) { $0.progressAt = progress }
-        session.turns.facts.inFlight.insert(child)
-        publish(session)
+    /// 父线程报派出（`subAgentActivity`）就认它是子代理、记在跑，不等读到子线程：它的推送可能晚于父线程这一轮结束才到，
+    /// 刚起的线程也可能一时读不到（`Owner.unreadable`），等读到再记，父会话会先报歇下、再跳回在等子代理。
+    /// 名字在报派出里；角色只有读到线程才知道，读到时补上（`register`），读不到就空着。
+    private func spawned(_ child: String, path: String, in session: Tracked) {
+        let known = session.threads[child]
+        var name = path.split(separator: "/").last.map(String.init) ?? "", role = ""
+        if case .child(let read, let readRole) = known { (name, role) = (read, readRole) }
+        session.threads[child] = .child(name: name, role: role)
+        if !session.turns.facts.subagents.contains(where: { $0.id == child }) {
+            session.turns.facts.startSubagent(child, name: name, role: role, at: .now)
+            session.turns.facts.inFlight.insert(child)
+        }
+        for (method, params) in known?.pending ?? [] { self.child(method, params, thread: child, in: session) }
+        switch known {
+        case nil, .unreadable: Task { await resolve(child, in: session) }
+        case .asking, .child, .foreign: break
+        }
     }
 
     private func owner(of thread: JSONValue, on rpc: CodexRPC, in session: Tracked) async throws -> Owner {

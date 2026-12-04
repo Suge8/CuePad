@@ -7,10 +7,11 @@ import Testing
 
 extension RealCodexHostedTests {
     private func dispatch(
-        _ rig: CodexRig, _ children: [String], parent: FakeGate, then: FakeReply = .say("DISPATCHED"),
+        _ rig: CodexRig, _ children: [String], parent: FakeGate, then: FakeReply = .say("DISPATCHED"), reported: Bool = true,
         child: @escaping @Sendable (FakeRequest) -> FakeReply
     ) async throws -> Session.ID {
         let fault = try #require(rig.readFault)
+        fault.unreportedSpawn = !reported
         let prompt = "Spawn subagents: \(children.joined(separator: ", "))."
         rig.model.on("Child task: ", reply: child)
         rig.model.on({ $0.prompt.contains(prompt) }) { request in
@@ -31,7 +32,7 @@ extension RealCodexHostedTests {
         rig.runtime.tracked[id]?.threads[thread]
     }
 
-    @Test func aChildStillUnreadableWhenTheTurnEndsIsListedOnItsNextPush() async throws {
+    @Test func aChildStillUnreadableWhenTheTurnEndsKeepsTheParentWaiting() async throws {
         try await withCodexRig(model: "gpt-6-luna", readFault: .fail) { rig in
             let parent = rig.model.gate(), working = rig.model.gate(), finishing = rig.model.gate()
             let id = try await dispatch(rig, ["apple"], parent: parent) { request in
@@ -39,14 +40,13 @@ extension RealCodexHostedTests {
                     ? .held(working, then: .custom("exec", #"const r = await tools.exec_command({"cmd": "echo hi"}); text(JSON.stringify(r));"#))
                     : .held(finishing, then: .say("BANANA"))
             }
+            let log = ChangeLog(rig.bridge)
             parent.open()
-            try await eventually("再问仍读不到，歇下") { rig.bridge.session(id: id)?.state == .settled }
-
-            rig.readFault?.mode = .pass
-            working.open()
-            try await eventually("它跑命令的推送认出了它") {
+            try await eventually("父会话报过派出，读不到也在等它") {
                 rig.bridge.session(id: id).map { $0.state == .delegating && $0.subagents.map(\.name) == ["apple"] } == true
             }
+            #expect(log.settles == 0, "\(log.states)")
+            working.open()
             let main = { (request: FakeRequest) in !request.isTitle && request.said.contains { $0.contains("Spawn subagents: apple.") } }
             let asked = rig.model.requests.filter(main).count
             finishing.open()
@@ -61,7 +61,7 @@ extension RealCodexHostedTests {
         try await withCodexRig(model: "gpt-6-luna", readFault: .fail) { rig in
             rig.model.on("Reply with the single word KIWI", .say("KIWI"))
             let parent = rig.model.gate()
-            let id = try await dispatch(rig, ["apple"], parent: parent) { _ in .hang }
+            let id = try await dispatch(rig, ["apple"], parent: parent, reported: false) { _ in .hang }
             let fault = try #require(rig.readFault)
             let child = try #require(fault.threads("fail").first)
             fault.mode = .hold
@@ -89,7 +89,7 @@ extension RealCodexHostedTests {
         let clock = ManualTiming()
         try await withCodexRig(model: "gpt-6-luna", readFault: .fail, timing: clock.timing) { rig in
             let parent = rig.model.gate()
-            let id = try await dispatch(rig, ["apple", "pear"], parent: parent) { _ in .hang }
+            let id = try await dispatch(rig, ["apple", "pear"], parent: parent, reported: false) { _ in .hang }
             let fault = try #require(rig.readFault)
             fault.mode = .hold
             parent.open()
