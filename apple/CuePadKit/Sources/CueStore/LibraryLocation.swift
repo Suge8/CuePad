@@ -3,11 +3,13 @@ import Foundation
 public enum LibraryLocationError: Error, Equatable, LocalizedError {
   case relativePath(key: String, value: String)
   case appGroupUnavailable(String)
+  case releasedLibrary(key: String)
 
   public var errorDescription: String? {
     switch self {
     case .relativePath(let key, let value): String(localized: "\(key) 必须是绝对路径，收到「\(value)」")
     case .appGroupUnavailable(let id): String(localized: "无法访问共享容器 \(id)：App 没有该 App Group 的权限（真机需要开发者签名）")
+    case .releasedLibrary(let key): String(localized: "\(key) 指着正式版的资料库，本机构建不打开它：一打开就会升级库结构、改写数据并同步出去。看真实数据用它的副本")
     }
   }
 }
@@ -16,7 +18,7 @@ public enum LibraryLocationError: Error, Equatable, LocalizedError {
 /// Mac 上只有正式版（发版脚本归档的 App 与随它分发的命令行，`AppIdentity.isRelease`）打开真实资料库：本机构建的代码一打开就会就地升级库结构、改写数据，
 /// 装着的正式版之后就打不开它了，还会把改动同步出去（日常构建、测量构建、自己编的命令行都误开过）。所以没给环境变量的本机构建
 /// （Xcode 里 ⌘R、双击产物、自己编的命令行）打开自己的开发库 `~/Library/Application Support/CuePad Dev/Library/`，按隔离库对待；
-/// 克隆下来的人不用先配环境变量就能跑。iOS 真机的开发构建本来就要用真机上的库，不受限。
+/// 克隆下来的人不用先配环境变量就能跑；环境变量指着正式版那个库的也拒绝（`releasedLibrary`），看真实数据只用副本（`xc.sh real copy`）。iOS 真机的开发构建本来就要用真机上的库，不受限。
 /// 这里只定库放哪：碰不碰这台设备上的真实世界（各家 Agent 的配置、通知……）是另一件事，由 App 层按 `origin` 定（`touchesRealWorld`）。
 public struct LibraryLocation: Equatable, Sendable {
   public static let environmentKey = "CUEPAD_LIBRARY_DIR"
@@ -77,18 +79,26 @@ public struct LibraryLocation: Equatable, Sendable {
   public static func resolve(
     environment: [String: String] = ProcessInfo.processInfo.environment, base: Base = .platform, isRelease: Bool? = nil
   ) throws -> LibraryLocation {
-    if let override = try overrideDirectory(environmentKey, in: environment) { return .isolated(override) }
+    let override = try overrideDirectory(environmentKey, in: environment)
     switch base {
     case .appGroup(let container):
+      if let override { return .isolated(override) }
       guard let container else { throw LibraryLocationError.appGroupUnavailable(AppIdentity.appGroup) }
       return LibraryLocation(directory: container.appending(path: "Library", directoryHint: .isDirectory), origin: .release)
     case .applicationSupport(let support):
+      let released = support.appending(path: "CuePad/Library", directoryHint: .isDirectory)
       #if os(macOS)
       if !(isRelease ?? AppIdentity.isRelease) {
-        return LibraryLocation(directory: support.appending(path: "CuePad Dev/Library", directoryHint: .isDirectory), origin: .development)
+        guard let override else {
+          return LibraryLocation(directory: support.appending(path: "CuePad Dev/Library", directoryHint: .isDirectory), origin: .development)
+        }
+        guard override.resolvingSymlinksInPath().path != released.resolvingSymlinksInPath().path else {
+          throw LibraryLocationError.releasedLibrary(key: environmentKey)
+        }
       }
       #endif
-      return LibraryLocation(directory: support.appending(path: "CuePad/Library", directoryHint: .isDirectory), origin: .release)
+      if let override { return .isolated(override) }
+      return LibraryLocation(directory: released, origin: .release)
     }
   }
 }

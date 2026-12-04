@@ -1,5 +1,5 @@
 """校验全部功能图标的资源一致性、拓扑、等宽偏移与反白孔；不改写文件。"""
-import runpy
+import runpy, sys
 from pathlib import Path
 from ink.geometry import G, WEIGHTS, Arc, _offset, area, dist, sample, stroke
 from ink.rounded import BUILDERS, centerlines
@@ -35,8 +35,13 @@ def verify_cutouts(name,layers):
 
 def verify():
     """覆盖、母版拓扑、中线/圆角/闭合接缝与精确法向偏移；不试装资源。"""
-    for path, content in g["generate"]().items():
-        assert path.read_text(encoding="utf-8") == content, f"Generated file differs: {path.relative_to(ROOT)}"
+    generated = g["generate"]()
+    stale = [path for path, content in generated.items() if not path.exists() or path.read_text(encoding="utf-8") != content]
+    stale += [path for out in (g["OUT"], g["WIDGET_OUT"]) for path in out.rglob("*.svg") if path not in generated]
+    if stale:
+        sys.exit("\n".join(str(path.relative_to(ROOT)) for path in stale) +
+                 "\n  → 上面的文件与图标生成器出的不一样（缺了、多了或被手改过）：它们只由 python3 design/tools/cue-symbols.py 写，"
+                 "改图标改 design/tools/ink 再跑它；不要的图标从 ink/rounded 的名单里删掉再跑\n")
     samples,maximum = 0,0.0
     for name in BUILDERS:
         try:

@@ -17,8 +17,9 @@ CATALOGS = {"Localizable": f"{APPLE}/App/Strings/Localizable.xcstrings", "Demo":
 BUILD = f"{APPLE}/.derived/Build/Intermediates.noindex"
 TODO = f"{APPLE}/.derived/strings-todo.json"
 APP_TARGETS = ("CuePad", "CuePadWidget", "CuePadShare", "CuePadNotify")  # 测试目标与命令行工具的字不上界面
-# 界面上不用的词 → 改成什么。口味的出处：占位字在根目录 AGENTS.md 的界面一节，叫法在 WORDS.md
-BANNED = {"可不填": "占位字不写这三个字，能不能空着由提交钮亮不亮说", "在跑": "正在干活写“工作中”，没休眠的会话写“开着”"}
+# 界面上不用的词 → 改成什么
+BANNED = {"可不填": "占位字不写这三个字，能不能空着由提交钮亮不亮说", "在跑": "正在干活写“工作中”，没休眠的会话写“开着”",
+          "推进中": "看板的列与任务的状态写“进行中”，“推进”只是交给 Cue 的一档", "结束会话": "让会话歇下写“休眠”"}
 HAN = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
 SPEC = re.compile(r"%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXoOfeEgGcCsSpaA%])")
 def stringsdata(configs):
