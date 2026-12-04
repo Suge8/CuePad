@@ -23,12 +23,13 @@ def rx(rng, a, b):
 # (权重, 名字, 生成 axe 参数)
 ACTIONS = [
     (14, "tap rail", lambda r: ("tap", "-x", rx(r, 15, 50), "-y", rx(r, 130, 760))),
-    (8, "tap sidebar button", lambda r: ("tap", "-x", 38, "-y", 90)),
+    (8, "tap more button", lambda r: ("tap", "-x", 38, "-y", 90)),
     (8, "tap header center", lambda r: ("tap", "-x", rx(r, 120, 330), "-y", rx(r, 75, 105))),
     (4, "tap header right", lambda r: ("tap", "-x", rx(r, 350, 385), "-y", 90)),
     (18, "tap content", lambda r: ("tap", "-x", rx(r, 70, 390), "-y", rx(r, 120, 760))),
-    (6, "tap composer", lambda r: ("tap", "-x", rx(r, 90, 360), "-y", rx(r, 790, 815))),
-    (3, "tap plus", lambda r: ("tap", "-x", 39, "-y", 803)),
+    (6, "tap composer", lambda r: ("tap", "-x", rx(r, 90, 360), "-y", rx(r, 745, 770))),
+    (3, "tap plus", lambda r: ("tap", "-x", 39, "-y", 760)),
+    (10, "tap tab bar", lambda r: ("tap", "-x", r.choice((137, 201, 265)), "-y", 825)),
     (16, "scroll", lambda r: (lambda y0, d: ("swipe", "--start-x", rx(r, 150, 350), "--start-y", y0, "--end-x", rx(r, 150, 350),
                                              "--end-y", max(60, min(840, y0 + d)), "--duration", r.choice([0.1, 0.2, 0.4])))(rx(r, 200, 700), r.choice([-1, 1]) * rx(r, 150, 500))),
     (7, "edge back", lambda r: ("swipe", "--start-x", 5, "--start-y", rx(r, 300, 600), "--end-x", rx(r, 250, 380), "--end-y", rx(r, 300, 600), "--duration", 0.4, "--delta", 5)),

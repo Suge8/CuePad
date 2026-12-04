@@ -2,7 +2,7 @@
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// `IOSInteractionBench` 里要真手指的项：进程内没有入口（系统长按菜单）或要量的就是手势本身（滑动开合侧栏、右滑返回）。
+/// `IOSInteractionBench` 里要真手指的项：进程内没有入口（系统长按菜单）或要量的就是手势本身（右滑返回）。
 /// App 写 `AWAIT 名 x y`（按）或 `AWAIT 名 x y x2 y2 swipe|drag 秒`（从前一点快滑或慢拖到后一点），屏幕坐标、名字里不带空格；`perf.py` 用 axe 在模拟器上真按、真滑，
 /// 量从手指按下（`TouchProbe`）起算。每行的 `landed` 是量完时停在哪（`landed(_:)`），核对手势做了该做的事、没误触。
 extension IOSInteractionBench {
@@ -17,34 +17,20 @@ extension IOSInteractionBench {
     static let swipeWindow = Duration.milliseconds(1000)
 
     static func gestures(
-        _ workspace: Workspace, session: UUID, wants: (String) -> Bool, fail: (String) -> Never, step: Step
+        _ workspace: Workspace, session: UUID, wants: (String) -> Bool, step: Step
     ) async {
         guard let bounds = window?.bounds else { return }
-        let left = bounds.width / 4, right = bounds.width * 3 / 4, mid = bounds.midY
+        let right = bounds.width * 3 / 4, mid = bounds.midY
         func land(_ root: Route) async {
             workspace.select(root)
             await Task.wait(for: .seconds(1))
         }
         for _ in 0..<2 {
-            if wants("滑动开侧栏") {
-                await land(.cue)
-                await step("滑动开侧栏", swipeWindow, .swipe(from: CGPoint(x: left, y: mid), to: CGPoint(x: right, y: mid))) {}
-            }
-            if wants("滑动收侧栏") {
-                await land(.progress)
-                await step("滑动收侧栏", swipeWindow, .swipe(from: CGPoint(x: bounds.width - 8, y: mid), to: CGPoint(x: left, y: mid))) {}
-            }
             guard wants("右滑返回") else { continue }
             await land(.cue)
             workspace.openSession(session)
             await Task.wait(for: .seconds(1.5))
             await step("右滑返回", swipeWindow, .swipe(from: CGPoint(x: 60, y: mid), to: CGPoint(x: right, y: mid))) {}
-        }
-        for _ in 0..<2 where wants("误触·看板左滑") || wants("误触·看板右滑") {
-            await land(.progress)
-            guard let board = boardY(in: window) else { fail("进展页上找不到看板") }
-            await step("误触·看板左滑", swipeWindow, .swipe(from: CGPoint(x: right, y: board), to: CGPoint(x: left, y: board))) {}
-            await step("误触·看板右滑", swipeWindow, .swipe(from: CGPoint(x: left, y: board), to: CGPoint(x: right, y: board))) {}
         }
     }
 
@@ -57,7 +43,7 @@ extension IOSInteractionBench {
             default: "\(route)"
             }
         }
-        let root: Route = workspace.sidebarOpen ? workspace.sidebarRoute : .cue
+        let root = workspace.narrowTab.root
         var text = ([root] + workspace.path).map(brief).joined(separator: ">")
         if workspace.mainRoute == .progress, let offset = boardOffset(in: window) { text += " 行横移=\(offset)" }
         return text
@@ -76,7 +62,7 @@ extension IOSInteractionBench {
         }
     }
 
-    /// 手指按得到的视图：整个在屏内，中心点的命中落在它里面。根上 Cue 与侧栏两段都建着，挪到屏外的那层 UIKit 的 frame 可能还在屏内，只看 frame 会认错页。
+    /// 手指按得到的视图：整个在屏内，中心点的命中落在它里面。被盖住的层 UIKit 的 frame 可能还在屏内，只看 frame 会认错页。
     private static func onScreen(_ view: UIView, _ window: UIWindow) -> CGRect? {
         let frame = view.convert(view.bounds, to: window)
         guard !view.isHidden, view.alpha > 0, window.bounds.contains(frame),
@@ -95,11 +81,6 @@ extension IOSInteractionBench {
         return all(in: window).compactMap { $0 as? UIScrollView }
             .filter { $0.contentSize.width > $0.bounds.width * 1.2 && $0.bounds.height >= 50 && onScreen($0, window) != nil }
             .min { $0.convert($0.bounds, to: window).minY < $1.convert($1.bounds, to: window).minY }
-    }
-
-    private static func boardY(in window: UIWindow?) -> CGFloat? {
-        guard let window, let board = board(in: window) else { return nil }
-        return board.convert(board.bounds, to: window).midY
     }
 
     private static func boardOffset(in window: UIWindow?) -> Int? {
