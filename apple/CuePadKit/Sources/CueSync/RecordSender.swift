@@ -319,8 +319,10 @@ actor RecordSender {
     }
     preparing = task
     let prepared = await task.value
+    // 记开始对之前读到的那一代，不在这里再问一次：问的那一下会让出去，`preparing` 已清、`preparedEpoch` 还没记，另一路进来就又对一遍；
+    // 对的途中区又没了，也该再对。
     preparing = nil
-    if prepared { preparedEpoch = await coordinator.zoneEpoch }
+    if prepared { preparedEpoch = epoch }
     return prepared
   }
 
