@@ -38,15 +38,26 @@ final class Diagnostics {
             push()
         }
         guard metricKit, subscriber == nil else { return }
-        let subscriber = Subscriber { [weak self] payloads in Task { @MainActor in self?.record(payloads) } }
+        let subscriber = Subscriber(
+            handler: { [weak self] payloads in Task { @MainActor in self?.record(payloads) } },
+            usage: { [weak self] days in Task { @MainActor in self?.record(usage: days) } })
         MXMetricManager.shared.add(subscriber)
         self.subscriber = subscriber
         record(MXMetricManager.shared.pastDiagnosticPayloads.map { $0.jsonRepresentation() })
+        record(usage: MXMetricManager.shared.pastPayloads.map(Usage.init))
     }
 
     func record(_ payloads: [Data]) {
         for payload in payloads {
             do { try archive.store(payload) } catch { AppServices.log.error("诊断存档失败：\(String(describing: error))") }
+        }
+        reload()
+    }
+
+    private func record(usage days: [Usage]) {
+        guard !days.isEmpty else { return }
+        for day in days {
+            do { try archive.store(usage: day.json, until: day.end) } catch { AppServices.log.error("用量存档失败：\(String(describing: error))") }
         }
         reload()
     }
@@ -110,10 +121,26 @@ final class Diagnostics {
     }
 
     /// MetricKit 在自己的队列上回调；包不是 Sendable，在回调里就转成 JSON（时间按这一刻的本地时区写，`CrashReport` 按本地时区读）。
+    private struct Usage: Sendable {
+        let end: Date
+        let json: Data
+
+        nonisolated init(_ payload: MXMetricPayload) {
+            end = payload.timeStampEnd
+            json = payload.jsonRepresentation()
+        }
+    }
+
     private final class Subscriber: NSObject, MXMetricManagerSubscriber, Sendable {
         let handler: @Sendable ([Data]) -> Void
+        let usage: @Sendable ([Usage]) -> Void
 
-        nonisolated init(handler: @escaping @Sendable ([Data]) -> Void) { self.handler = handler }
+        nonisolated init(handler: @escaping @Sendable ([Data]) -> Void, usage: @escaping @Sendable ([Usage]) -> Void) {
+            self.handler = handler
+            self.usage = usage
+        }
+
+        nonisolated func didReceive(_ payloads: [MXMetricPayload]) { usage(payloads.map(Usage.init)) }
 
         nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) { handler(payloads.map { $0.jsonRepresentation() }) }
     }
