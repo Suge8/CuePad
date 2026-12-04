@@ -16,7 +16,7 @@ extension AppServices {
         startAccountQuotas()
         startForeground()
         follow(reporting: { .syncUnavailable(String(localized: "这台手机开着的页没能写下：\(String(describing: $0))")) }) { [viewer] in try await viewer.keep() }
-        followArrivals(viewer)
+        followFront(viewer)
         startDiagnostics()
         follow { for await ready in Observations({ self.knowsActivityState }) where ready { await self.cueActivity?.syncReady() } }
     }
@@ -36,14 +36,17 @@ extension AppServices {
         startSessionAlerts(since: active)
     }
 
-    /// 他来到这台只在这里记：启动时 App 就在前台（他点开的，不是推送在后台叫起来的）记一次，之后每次从后台回到前台各记一次。
-    /// 按回到前台（`willEnterForeground`）而不是变活跃：冷启动不发它，与启动那次不重；拉下控制中心再收起这类短暂失活也不算离开过这台。
-    private func followArrivals(_ viewer: ViewerKeeper) {
-        let launchedInFront = UIApplication.shared.applicationState != .background
-        let returns = NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification)
+    /// App 来到前台时记一次他来到这台、连上门铃：起来时已在前台的当场一次，之后每次 `willEnterForeground`（他点开的冷启动也发，推送在后台叫起来的不发）。
+    /// 按回到前台而不是变活跃：拉下控制中心再收起这类短暂失活不算离开过这台。当场订上：`notifications(named:)` 要等任务跑起来才订，会漏掉启动那一次。
+    private func followFront(_ viewer: ViewerKeeper) {
+        let (fronts, front) = AsyncStream<Void>.makeStream()
+        if UIApplication.shared.isInFront { front.yield() }
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in front.yield() }
         follow {
-            if launchedInFront { await viewer.arrive() }
-            for await _ in returns { await viewer.arrive() }
+            for await _ in fronts {
+                self.relay?.resume()
+                await viewer.arrive()
+            }
         }
     }
 
@@ -68,5 +71,11 @@ extension AppServices {
 
 private final class ActiveSince {
     var date = Date()
+}
+
+extension UIApplication {
+    /// 此刻在不在前台。不读 `applicationState`：服务在 UIKit 定下它之前就起来了，那时读到的是默认值 active，
+    /// 推送在后台叫起来的也成了在前台（记成他来到这台，Mac 那头就当他去了手机；后台的慢一轮被记成卡住）。场景连上之前没有前台的场景，读出来就是不在。
+    var isInFront: Bool { connectedScenes.contains { [.foregroundActive, .foregroundInactive].contains($0.activationState) } }
 }
 #endif

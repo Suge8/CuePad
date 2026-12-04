@@ -44,7 +44,7 @@ extension AppServices {
         #if os(macOS)
         follow { await relay.run(connected: true) { await self.syncing.pull() } }
         #else
-        follow { await relay.run(connected: UIApplication.shared.applicationState != .background) { await self.syncing.pull() } }
+        follow { await relay.run(connected: false) { await self.syncing.pull() } }  // 在前台才连（`followFront`）
         #endif
     }
 
