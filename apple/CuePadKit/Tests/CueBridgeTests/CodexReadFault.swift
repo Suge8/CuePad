@@ -13,7 +13,7 @@ import Foundation
 /// 同刚派出、第一轮还没开跑的子代理（负载下云端偶发：子线程的开始晚于父线程这一轮结束）；主会话这一轮结束时自己关掉。
 /// 另有 `lateSpawn`：主会话报派出子代理的那条 `subAgentActivity` 连同它之后主会话的推送先扣住，CuePad 问过子线程的 `thread/turns/list` 0.5 秒后再转出，
 /// 同子线程的推送先到、先被认出，父线程报派出在后（云端偶发）。CuePad 读回后在主线程上记下，中转看不到它记完，只能等一下；转出时自己关掉。
-/// 另有 `unreportedSpawn`：主会话报派出子代理的 `subAgentActivity` 不转出，同父线程没报过的子线程（子代理自己再派出的）：CuePad 只能靠读它来认。
+/// 另有 `unreportedSpawn`：主会话的 `subAgentActivity`（报派出，连同它之后各种类型的）都不转出，同父线程没报过的子线程（子代理自己再派出的）：CuePad 只能靠读它来认。
 @MainActor
 final class CodexReadFault {
     enum Mode: String { case whileParentRuns, fail, hold, pass }
