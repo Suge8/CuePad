@@ -99,6 +99,8 @@ FORBID_IN=App/Sources/UI forbid "UI 下不写 extension AppServices：业务规�
 # 测试宿主就是正式版的 App 身份，.standard 就是正式版的偏好域
 FORBID_IN="App/Tests CuePadKit/Tests" forbid "测试不碰 UserDefaults.standard：测试宿主就是正式版的 App 身份，读写的是真实偏好域；用库目录里具名的域（App/Tests/IsolationTests.swift）" \
   '\bUserDefaults\.standard\b'
+FORBID_IN="App/Tests CuePadKit/Tests" forbid "测试只用替身，不向别的应用发键鼠事件、不起界面自动化：发出去的事件落在用户正在用的前台应用上。全局热键真按下去的那一下只能人工验" \
+  '\b(?:CGEvent|CGEventPost|XCUIApplication|NSAppleScript|AXUIElementPerformAction)\b'
 # 拼装写法（一个个字段传）是演示与测试图方便的；真实写入只经 SessionSnapshot 的 update(_:)。参数可能换行，所以跨行认
 FORBID_U=1 forbid "生产代码不调 StateRecorder.update(sessionID: …)：它只给 UI/Debug 与测试拼状态用；真实会话的状态经 SessionMirror 产出 SessionSnapshot，再 update(_:)" \
   '(?<!func )\bupdate\(\s*sessionID:' 'App/Sources/UI/Debug/**' '**/Tests/**'
