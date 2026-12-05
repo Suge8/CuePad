@@ -177,7 +177,9 @@ private struct BubbleLayer: View {
                     .transition(
                         placement.sheet
                             ? Motion.spatial(
-                                AnyTransition(SheetGrow(origin: source.origin, left: container.minX + placement.minX, radius: placement.radius, reach: Elevation.panel.reach)),
+                                source.origin.map {
+                                    AnyTransition(SheetGrow(origin: $0, left: container.minX + placement.minX, radius: placement.radius, reach: Elevation.panel.reach))
+                                } ?? .move(edge: .bottom),
                                 reduceMotion: reduceMotion)
                             : placement.transition(reduceMotion: reduceMotion))
                 }
@@ -197,7 +199,7 @@ private struct BubbleLayer: View {
         drag = translation > 0 ? translation : -pow(-translation, 0.6)
     }
 
-    /// 松手时的速度接进弹簧（`Motion.nudge(velocity:)` 要的是每秒走完全程的几成）：收起走的是纸自己那么高的一段（`SheetGrow` 往下收），弹回走的是拖出的那段。
+    /// 松手时的速度接进弹簧（`Motion.nudge(velocity:)` 要的是每秒走完全程的几成）：收起走的是纸自己那么高的一段（`.move(edge: .bottom)` 或 `SheetGrow` 往下收），弹回走的是拖出的那段。
     private func released(_ translation: CGFloat, predicted: CGFloat, velocity: CGFloat) {
         if max(translation, predicted) > Self.dismissDrag {
             if !reduceMotion, height > 0 { leaving = Motion.nudge(velocity: velocity / height) }
@@ -214,10 +216,11 @@ private struct BubbleLayer: View {
 }
 
 /// 纸从被点的那一行长出（`SheetOrigin`）：起点把纸往上挪到它离顶一个圆角处对着那一行、只露出那一行那么大一块，长开时挪回原位、露出的那块长成整张纸，
-/// 字一路按纸的大小排好、只平移不缩放（`Motion.surface`），内容随着淡入；收回那一行反着走一遍。没有那一行时整张从底边升起、往下收。
+/// 字一路按纸的大小排好、只平移不缩放（`Motion.surface`），内容随着淡入；收回那一行反着走一遍；那一行已不在屏上、或下拉收起时整张往下收。
+/// 不是从一行点开的纸照旧整张从底边升起（`.move(edge: .bottom)`）：这里逐帧重算，收一次的指令数多三成多，没有那一行时不必付。
 /// 露出的那块在不动时也留着一圈影子那么宽，不裁掉纸的影子。
 nonisolated private struct SheetGrow: Transition {
-    let origin: SheetOrigin?
+    let origin: SheetOrigin
     let left: CGFloat
     let radius: CGFloat
     let reach: CGFloat
@@ -230,7 +233,7 @@ nonisolated private struct SheetGrow: Transition {
 /// 按长开了几成逐帧重算，不让 SwiftUI 只插起点与终点两个位移：纸开出来那一帧还没读到任务（只有底下一截），下一帧才长到原高、顶边上移一大截，
 /// 插两个端点的话起点还是按矮的那张算的，纸整张飘到那一行上面去；收回时那一行的位置也是每帧现读（`SheetOrigin.retreat`）。
 nonisolated private struct SheetGrowth: ViewModifier, Animatable {
-    let origin: SheetOrigin?
+    let origin: SheetOrigin
     let leaving: Bool
     var open: CGFloat
     let left: CGFloat
@@ -243,7 +246,7 @@ nonisolated private struct SheetGrowth: ViewModifier, Animatable {
     }
 
     nonisolated func body(content: Content) -> some View {
-        let row = leaving ? origin?.to : origin?.from
+        let row = leaving ? origin.to : origin.from
         return content
             .mask {
                 SheetOutline(row: row.map { CGRect(x: $0.minX - left, y: radius, width: $0.width, height: $0.height) }, open: open, radius: radius, reach: reach)
