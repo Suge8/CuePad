@@ -117,7 +117,12 @@ extension Workspace {
             return
         }
         if let closed = closedTask, closed.task == task, PressPoint.reopens(closedAt: closed.at) { return closedTask = nil }
-        openTask = TaskBubble.Request(task: task, step: step, source: press.source)
+        #if os(iOS)
+        let origin = TaskOrigin.pressed(card.id, at: press.point)
+        #else
+        let origin: SheetOrigin? = nil
+        #endif
+        openTask = TaskBubble.Request(task: task, step: step, source: press.source, origin: origin)
     }
 
     func setPinned(_ card: UUID, _ pinned: Bool) {

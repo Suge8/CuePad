@@ -118,6 +118,7 @@ struct BoardTaskCard: View {
             else { card().onTapGesture { tap() } }
         }
             .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card))
+            .taskOrigin(task.id)
             .contextMenu { menu }
     }
     #endif
