@@ -14,7 +14,11 @@ final class CueWatch {
     private(set) var unread = 0
     private(set) var hostID: String?
     private(set) var hostName: String?
-    var draft = ComposerDraft()
+    var draft = ComposerDraft() {
+        didSet { if draft.text != oldValue.text, !draft.text.isEmpty { stir.mark(.typed) } }
+    }
+    /// 头像对事的反应（`CueRig.Stir`）各自最近一次的时刻
+    var stir = CueMoments()
     var showsMemory = false
     var showsSchedules = false
 
@@ -44,6 +48,7 @@ final class CueWatch {
     }
 
     func sent(_ event: Send) {
+        stir.mark(.said, at: event.at)
         hold(event.beat, until: event.at.addingTimeInterval(RelayFlight.launchLanding))
     }
 
@@ -62,6 +67,8 @@ final class CueWatch {
         sending = if case .sending = presence { true } else { false }
         noteWake(digest.woke, catchingUp: catchingUp)
         let next = AppServices.cueNow(digest, at: moment, local: local).aged(to: .now)
+        if let seen = needsSeen, next.needsYou > seen { stir.mark(.needed) }
+        needsSeen = next.needsYou
         if !next.same(as: now) { show(next) }
         unread = digest.unread
         hostID = digest.hostID
@@ -71,6 +78,7 @@ final class CueWatch {
     @ObservationIgnored private var aging: Task<Void, Never>?
     @ObservationIgnored private var agingAt: Date?
     @ObservationIgnored private var wokeSeen: Date?
+    @ObservationIgnored private var needsSeen: Int?
     @ObservationIgnored private var releasing: Task<Void, Never>?
 
     private func noteWake(_ woke: CueDigest.Woke?, catchingUp: Bool) {
@@ -111,4 +119,13 @@ final class CueWatch {
             show(now.aged(to: at))
         }
     }
+}
+
+
+struct CueMoments: Equatable {
+    private var at: [CueRig.Stir: Date] = [:]
+
+    subscript(event: CueRig.Stir) -> Date? { at[event] }
+
+    mutating func mark(_ event: CueRig.Stir, at date: Date = .now) { at[event] = date }
 }

@@ -1,0 +1,99 @@
+#if DEBUG
+import SwiftUI
+
+/// 头像的验收台，64pt 名牌那么大的与最大的展示位（设置里的 112pt）并排：cuetour 八拍走一圈、0.25 秒内连改两次道、停着待机十秒；
+/// cuepairs 手的常见切换逐对来回；cuestill 七张停稳并排、不待机（逐像素比对用）；cueidle 一直没事，看偶发的小动作；
+/// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
+/// cuetour、cuepairs、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
+extension DebugSceneEntry {
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", overlay: { workspace in
+        #if os(macOS)
+        AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).withPalette())
+        #else
+        AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue))
+        #endif
+    })
+}
+
+private struct CueTourStage: View {
+    let script: String
+    let cue: CueWatch
+    @Environment(\.palette) private var palette
+    @State private var beat = CueBeat.resting
+    @State private var label = ""
+
+    var body: some View {
+        Group {
+            if script == "cuestill" {
+                VStack(spacing: 8) {
+                    ForEach([CueBeat.resting, .thinking, .delegating, .waiting, .done, .failed, .away], id: \.self) { beat in
+                        HStack(spacing: 16) {
+                            CueAvatar(beat, size: .heroLarge, plate: false)
+                            CueAvatar(beat, size: .card)
+                            CueAvatar(beat, size: .row)
+                        }
+                    }
+                }
+                // 停稳的样子：不待机（`LoopsPlay` 为假），与旧版的静止图比
+                .environment(\.pageShown, false)
+            } else {
+                VStack(spacing: 16) {
+                    HStack(alignment: .bottom, spacing: 32) {
+                        CueAvatar(beat, size: .card, cue: cue)
+                        CueAvatar(beat, size: .heroLarge, plate: false, cue: cue)
+                    }
+                    Text(label).font(.system(size: 13, weight: .semibold).monospaced()).foregroundStyle(palette.ink2)
+                }
+                .task { await run() }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.desk)
+    }
+
+    private func run() async {
+        let tour: [CueBeat] = [.hearing, .thinking, .delegating, .waiting, .done, .failed, .away, .resting]
+        let pairs: [(CueBeat, CueBeat)] = [(.resting, .thinking), (.thinking, .delegating), (.delegating, .waiting), (.waiting, .thinking), (.thinking, .done),
+                                           (.done, .resting), (.thinking, .failed), (.failed, .resting), (.resting, .away), (.resting, .waiting), (.resting, .delegating)]
+        while !Task.isCancelled {
+            await go(.resting, "start", hold: 1.5)
+            if script == "cueidle" {
+                await go(.resting, "没事", hold: 3600)
+            } else if script == "cuelife" {
+                await go(.resting, "没事", hold: 3)
+                label = "打字"
+                for word in ["帮我", "把排序", "改完后", "跑一遍", "测试"] {
+                    cue.draft.text += word
+                    try? await Task.sleep(for: .seconds(0.45))
+                }
+                try? await Task.sleep(for: .seconds(1.2))
+                cue.draft.text = ""
+                cue.sent(CueWatch.Send(at: .now, beat: .resting))
+                await go(.resting, "发出一句", hold: 1.2)
+                await go(.thinking, "在想", hold: 4)
+                cue.stir.mark(.needed)
+                await go(.thinking, "有会话等你", hold: 3)
+                await go(.done, "做完", hold: 4)
+            } else if script == "cuepairs" {
+                for (a, b) in pairs {
+                    await go(a, "\(a) → \(b)", hold: 1.2)
+                    await go(b, "\(a) → \(b)", hold: 1.6)
+                    await go(a, "\(b) → \(a)", hold: 1.6)
+                }
+            } else {
+                for next in tour { await go(next, "\(next)", hold: 2) }
+                await go(.thinking, "改道 thinking", hold: 0.12)
+                await go(.waiting, "改道 waiting", hold: 0.12)
+                await go(.done, "改道 done", hold: 2)
+                await go(.resting, "待机 10 秒", hold: 10)
+            }
+        }
+    }
+
+    private func go(_ next: CueBeat, _ text: String, hold: Double) async {
+        beat = next
+        label = text
+        try? await Task.sleep(for: .seconds(hold))
+    }
+}
+#endif

@@ -42,7 +42,7 @@ final class IOSAppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = alerts
-        CueAtlas.shared.load()
+        CueSheet.shared.load()
         // 选区与光标用品牌色：根上的 `tint(palette.ink)` 会传给文字视图，把它们染成墨色；Mac 上系统直接按 AccentColor 画选区
         UITextView.appearance().tintColor = UIColor(resource: .accent)
         UITextField.appearance().tintColor = UIColor(resource: .accent)

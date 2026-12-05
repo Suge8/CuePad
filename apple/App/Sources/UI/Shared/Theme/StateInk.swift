@@ -225,7 +225,7 @@ struct StateInk {
             move.keyTimes = keys.map { NSNumber(value: $0.time / duration) }
             move.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: keys.count - 1)
             move.duration = duration
-            move.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: Motion.Beat.frameRate, preferred: Motion.Beat.frameRate)
+            move.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
             return move
         }
 
