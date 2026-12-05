@@ -154,6 +154,12 @@ def split(face, still):
     seam = own["ringBack"] & (gray > 80) & ndimage.binary_dilation(own["body"] & opaque, iterations=2)
     own["ringBack"] &= ~seam
     own["body"] |= seam
+    # 同理，黑环前段挨着压在它上面的手的那圈混色像素归手：手一挪开，环上不留一道浅边
+    for side in ("armL", "armR"):
+        if spec[side]["z"] == "front":
+            edge = own["ringFront"] & (gray > 80) & ndimage.binary_dilation(own[side] & opaque, iterations=2)
+            own["ringFront"] &= ~edge
+            own[side] |= edge
     # 身体外形：身体、折角、眼睛、眉毛的凸包。先往里收 2px 只留大块（黑环前段把身体切成上下两块）：手臂多边形没盖严、留给身体的细边不把凸包撑大
     solid = (own["body"] | own["fold"] | own["eyes"] | own["brows"]) & (alpha > 0.5)
     core = sum(c["mask"] for c in components(ndimage.binary_erosion(solid, iterations=2)) if c["area"] >= 200) > 0
@@ -227,11 +233,26 @@ def split(face, still):
     # 身体后面的层往里延伸的范围：只到不透明的身体（含补出来的）下面，凸包多出来的那圈是背景
     under = known | hidden
     layers["legs"] = extend(layer(own["legs"]), own["legs"] & (alpha > 0.9), under, px(22))
-    layers["ringBack"] = extend(layer(own["ringBack"]), own["ringBack"] & (alpha > 0.9), under, px(10))
+    layers["ringBack"] = extend(layer(own["ringBack"]), own["ringBack"] & (alpha > 0.9), under, px(20))
     # 黑环前后两段在接口处各自重采样，边上的半透明会裂出一道细缝：前段往后段里多盖 2px，静止时盖的是同色像素
     lap = own["ringBack"] & opaque & ndimage.binary_dilation(own["ringFront"], iterations=2)
     for k in ("ringFront", "fold", "sparkle", "eyes", "brows"):
         lay = layer(own[k] | lap) if k == "ringFront" else layer(own[k])
+        if k == "ringFront":
+            # 压在环前段上的手（托腮、递卡片）下面补出那截环：在想时环绕着身体摇、换手时手收走，手底下那截都会露出来。
+            # 环在手两边的断头之间按大圆盘闭合连起来（那一小段近似直的），明暗按双调和插值从环上补
+            over_ring = np.zeros_like(opaque)
+            for side in ("armL", "armR"):
+                if spec[side]["z"] == "front":
+                    over_ring |= own[side] & opaque
+            whole = ring & (alpha > 0.9) & (gray < 120)
+            r = px(40)
+            disk = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+            gap = ndimage.binary_closing(np.pad(whole, r), structure=disk)[r:-r, r:-r] & over_ring & ~whole
+            if gap.any():
+                painted = fill(a[..., :3].copy(), whole, gap, seed=3)
+                lay[gap, :3] = painted[gap]
+                lay[gap, 3] = 255
         if k in shadows:
             lay = over(lay, shadows[k])
         layers[k] = lay

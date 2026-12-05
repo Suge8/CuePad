@@ -31,10 +31,13 @@ extension CueRig {
         CATransaction.commit()
     }
 
+    /// 贴图在弹簧走到一半时交接（`Swap.midway`）：早了新一拍的贴图摆在旧一拍的层参数下（做完那一拍画得矮，头 0.1 秒整只矮胖），
+    /// 晚了旧的被拉成新的样子；一半时两边各差一半。交接在一帧里，黑环倾角差得大也只是一换，不是一段双环。
+    /// 眼睛那一眨也排在这时闭上，换形状、换贴图、形变最快在同一刻。
     private func travel(from old: String, to next: String, at now: CFTimeInterval) {
         // 眼睛还在闭上的路上（上一次换拍的那一眨）就不再眨，到那一眨闭着时换；已经在睁开了才再眨一下
         let closing = now < blinked + Blink.closed
-        if !closing { (blinked, eyesOpen) = (now, old) }
+        if !closing { (blinked, eyesOpen) = (now + max(Swap.midway - Blink.closed, 0), old) }
         let swap = blinked + Blink.closed - now
         for container in containers {
             let target = Self.pose(next, container.part)
@@ -44,7 +47,7 @@ extension CueRig {
                                  ("transform.scale.x", old.sx - target.sx), ("transform.scale.y", old.sy - target.sy)] where abs(delta) > 1e-4 {
                 container.outer.add(Self.spring(key, from: delta, Motion.Spring.travel, at: now), forKey: nil)
             }
-            if container.slot == .eyes, !closing { blink(container, at: now) }
+            if container.slot == .eyes, !closing { blink(container, at: blinked) }
         }
         for (faceName, slots) in nodes {
             for (slot, parts) in slots {
@@ -60,16 +63,15 @@ extension CueRig {
                         continue
                     }
                     guard was != on else { continue }
+                    // 一帧里换掉，不交叉淡化：淡的那几帧里两张形状不一样的环（身体）同时半透明，就是一段双环
+                    let shown = node.holder.presentation()?.opacity ?? was
+                    node.holder.removeAllAnimations()
+                    node.holder.opacity = on
                     if on == 1 {
                         raise += 1
                         node.holder.zPosition = raise
-                        Self.fade(node.holder, to: 1, over: Swap.fade, at: now)
-                    } else {
-                        // 两拍的同一部件形状不全一样（黑环倾角、身体高矮），两张都在就是重影：交接放在弹簧走到一半前后、短短地换；
-                        // 实心的部件旧的晚一点再淡，新的先盖上来，中途不透出背景
-                        let solid: Set<Slot> = [.body, .fold, .legs, .ringBack, .ringFront]
-                        Self.fade(node.holder, to: 0, over: Swap.fade, at: now + (solid.contains(slot) ? Swap.fade / 2 : 0))
                     }
+                    if shown != on { node.holder.add(Self.hold("opacity", shown - on, until: Swap.midway, at: now), forKey: nil) }
                 }
             }
         }
@@ -85,8 +87,8 @@ extension CueRig {
         container.outer.add(blink, forKey: nil)
     }
 
-    /// 换手：每拍的手各是一张不同的画，交叉淡化会看到两只半透明的手。所以旧手先收进身体后面（压在身体上的那份淡掉，只剩身后那份，
-    /// 绕肩缩小、往身体里挪到被身体整个盖住），新手从身体后面伸出来，到位了压在身体上的那份再淡回来；身体在交接那一下压扁一点。
+    /// 换手：每拍的手各是一张不同的画，交叉淡化会看到两只半透明的手。所以旧手先收进身体后面（压在身体上的那份一下子换成身后那份，
+    /// 绕肩缩小、往身体里挪到被身体整个盖住），新手从身体后面伸出来，到位了换回压在身体上的那份；身体在交接那一下压扁一点。
     /// 全程只有一只手看得见。同一组（`Arm.group`）的两只差不多，直接交叉淡化。收到一半又换拍：从此刻的样子接着收，不跳。
     /// 手根旁抠图留下的透光点（封口 seal）在手离开原位时补上，停稳时撤掉，静止的样子不变。
     func swapArm(_ part: Part, to next: String, at now: CFTimeInterval) {
@@ -125,7 +127,8 @@ extension CueRig {
     }
 
     private func tuck(_ arm: ArmNodes, face: String, at now: CFTimeInterval) {
-        if arm.stowed != nil { Self.fade(arm.home.holder, to: 0, over: Swap.cover, at: now) }
+        // 压在身体上的那份一下子换成身后那份，不淡：淡的那 0.1 秒是一只半透明的手（递卡片那只是一块灰的半透明卡片）
+        if arm.stowed != nil { Self.fade(arm.home.holder, to: 0, over: 0, at: now) }
         let tucked = Self.tucked(arm.arm)
         for layer in arm.tucks {
             let from = layer.presentation()?.transform ?? layer.transform
@@ -148,7 +151,7 @@ extension CueRig {
         showSeal(face, from: now, until: now + Swap.tuck)
     }
 
-    /// 新手从身后伸出来：从此刻的样子（还收着、或收到一半）在 start 起弹回原位；身后那份从现在起就在（收着时被身体盖住），到位了压在身体上的那份淡回来、再撤掉身后那份。
+    /// 新手从身后伸出来：从此刻的样子（还收着、或收到一半）在 start 起弹回原位；身后那份从现在起就在（收着时被身体盖住），到位了换回压在身体上的那份、撤掉身后那份。
     private func emerge(_ arm: ArmNodes, face: String, at now: CFTimeInterval, start: CFTimeInterval) {
         for layer in arm.tucks {
             let from = layer.presentation()?.transform ?? layer.transform
@@ -169,8 +172,8 @@ extension CueRig {
             stowed.holder.opacity = 0
             stowed.holder.add(Self.window("opacity", 1, from: now, until: arrived), forKey: nil)
             arm.home.holder.removeAllAnimations()
-            arm.home.holder.opacity = 0
-            Self.fade(arm.home.holder, to: 1, over: arrived - start - Swap.reveal, at: start + Swap.reveal)
+            arm.home.holder.opacity = 1
+            arm.home.holder.add(Self.hold("opacity", Float(-1), until: arrived - now, at: now), forKey: nil)
         } else {
             arm.home.holder.removeAllAnimations()
             arm.home.holder.opacity = 1
@@ -248,12 +251,17 @@ extension CueRig {
         static let closed = 0.09
     }
 
-    /// 换手的节奏（秒）：压在身体上的那份淡掉（cover），收进去（tuck），新手在 handover 起伸出、伸出 reveal 后压在身体上的那份渐渐显出来（绕到身体前面），
-    /// arrive 后到位；身体在交接时压扁 squash 那么久。fade：别的部件两拍之间交接的淡入淡出
+    /// 换手的节奏（秒）：收进去（tuck），新手在 handover 起伸出、arrive 后到位（压在身体上的那份这时换上来）；身体在交接时压扁 squash 那么久
     enum Swap {
-        static let fade = 0.12
-        static let cover = 0.08
-        static let reveal = 0.08
+        /// 换拍的弹簧（`Motion.Spring.travel`）走到一半的时刻
+        static let midway: Double = {
+            var (low, high) = (0.0, Motion.Spring.travel.duration)
+            for _ in 0..<30 {
+                let mid = (low + high) / 2
+                if Motion.Spring.travel.value(target: 1.0, time: mid) < 0.5 { low = mid } else { high = mid }
+            }
+            return low
+        }()
         static let tuck = 0.16
         static let handover = 0.12
         static let arrive = 0.24

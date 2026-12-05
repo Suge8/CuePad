@@ -1,167 +1,140 @@
 import QuartzCore
 
-/// 平时的动作第一档：常驻的待机循环（第二、三档在 `CueRig+Stir.swift`）。节奏写在这里（与 `LoopLayer` 的惯例一样，不进 `Motion`）。
-/// 都挂在各容器的 `idle` 层与 `figure`、`upper` 上，不碰换拍的弹簧。
+/// 平时的动作第一档：常驻的待机循环，每拍一套动法（`CueRig+Manner.swift`），遮住手和表情只看身体与黑环怎么动也分得出是哪一拍。
+/// 第二、三档在 `CueRig+Stir.swift`。都挂在各容器的 `idle` 层与 `upper` 上，不碰换拍的弹簧。
+/// 每层一条（一个组）：上身、两段黑环、两只眼、手、星光，层数与动画条数与拍无关，小头像也是这几条，只是参数不同。
 extension CueRig {
-    /// 一条待机循环：signature 变了才换（换拍时没变的接着放，不从头来）。
+    /// 一层上的一条循环：signature 变了才换（换拍时动法没变的接着放，不从头来）。
     struct Loop {
-        let name: String
         let layer: CALayer
-        let keys: [String]
         let signature: String
-        /// 按全局时钟对齐（同屏几只同相，`LoopLayer.Host.loop`）；false 的从此刻的 0 起（前倾这种一开就看得出起点的）
-        var aligned = true
-        let animation: () -> CAAnimation
+        let tracks: [Track]
+        var anchor: CGPoint?
     }
 
-    /// 待机：呼吸、眨眼（含连眨）、黑环轻晃、手随呼吸轻摆，各拍共用这一份；在听多一个前倾摇摆；离开只慢慢深呼吸。nil 是停：
-    /// 停掉的那几条从此刻的样子弹回原位，不跳。放不放由调用方按 `LoopsPlay` 定。
+    /// 换动法：旧的那条从此刻的样子弹回模型值（叠加式弹簧），新的从此刻起、从 0 起放（各轨在 0 时都是 0，含一开始慢慢挪到的偏移），
+    /// 所以接上时不跳相位、不跳位置。同屏几只同一刻换拍，同一刻起，动作一致。nil 是停。放不放由调用方按 `LoopsPlay` 定。
     func idle(_ beat: CueBeat?) {
         let now = root.convertTime(CACurrentMediaTime(), from: nil)
-        var next: [String: Loop] = [:]
-        if let beat { next = loops(beat) }
+        let next = beat.map(loops) ?? [:]
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (name, loop) in running where next[name]?.signature != loop.signature {
-            Self.settle(loop.layer, keys: loop.keys, name: name, at: now)
+            Self.settle(loop.layer, name: name, at: now)
         }
         for (name, loop) in next where running[name]?.signature != loop.signature {
-            let animation = loop.animation()
-            if loop.aligned {
-                _ = LoopLayer.Host.loop(animation, on: loop.layer, key: name)
-            } else {
-                animation.repeatCount = .infinity
-                animation.isRemovedOnCompletion = false
-                animation.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
-                animation.beginTime = now
-                loop.layer.add(animation, forKey: name)
-            }
+            if let anchor = loop.anchor { Self.pin(loop.layer, at: anchor) }
+            let group = CAAnimationGroup()
+            group.animations = loop.tracks.map(\.animation)
+            group.duration = Self.forever
+            group.isRemovedOnCompletion = false
+            group.beginTime = now
+            group.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
+            loop.layer.add(group, forKey: name)
         }
         running = next
         CATransaction.commit()
     }
 
     private func loops(_ beat: CueBeat) -> [String: Loop] {
-        let asleep = beat == .away
-        let breath = asleep ? Breath.asleep : Breath.awake
-        var loops: [Loop] = [Loop(name: "breath", layer: upper, keys: ["transform.scale.y", "transform.scale.x"], signature: "\(breath)") {
-            Self.group([Self.keyframes("transform.scale.y", [0, breath.depth, 0], period: breath.period),
-                        Self.keyframes("transform.scale.x", [0, -breath.depth * 0.45, 0], period: breath.period)], period: breath.period)
-        }]
-        if beat == .hearing {
-            loops.append(Loop(name: "lean", layer: figure, keys: ["transform.rotation.z"], signature: "lean", aligned: false) {
-                Self.keyframes("transform.rotation.z", [0, -Lean.angle, 0], period: Lean.period)
-            })
-        }
+        let manner = Manner.of(beat)
         let face = Self.faces[beat.still]!
+        let toCanvas = face.poses[.body]!.matrix(anchor: Self.anchor(.body)).inverted()
+        var loops: [String: Loop] = ["upper": Loop(layer: upper, signature: "\(beat)", tracks: manner.upper)]
         for container in containers {
             let name = "\(container.part).\(container.slot)"
             switch container.part {
             case .eyeL, .eyeR:
-                guard !asleep, beat != .done else { continue }
-                loops.append(Loop(name: name, layer: container.idle, keys: ["transform.scale.y"], signature: "blink") { Self.blinks() })
+                let tracks = manner.eyes(container.part == .eyeL) + (manner.blink.map { [$0.track] } ?? [])
+                if !tracks.isEmpty { loops[name] = Loop(layer: container.idle, signature: "\(beat)", tracks: tracks) }
             case .ring:
-                loops.append(Loop(name: name, layer: container.idle, keys: ["transform.rotation.z", "position.y"], signature: "ring") {
-                    Self.group([Self.keyframes("transform.rotation.z", [0, Wobble.angle, 0, -Wobble.angle, 0], period: Wobble.period),
-                                Self.keyframes("position.y", [0, Wobble.sink, 0, Wobble.sink, 0], period: Wobble.period)], period: Wobble.period)
-                })
+                if !manner.ring.isEmpty { loops[name] = Loop(layer: container.idle, signature: "\(beat)", tracks: manner.ring) }
             case .armL, .armR:
-                guard let arm = face.textures.first(where: { $0.part == container.part })?.arm else { continue }
-                let shoulder = arm.shoulder.applying(face.poses[.body]!.matrix(anchor: Self.anchor(.body)).inverted())
-                let side: CGFloat = container.part == .armL ? 1 : -1
-                loops.append(Loop(name: name, layer: container.idle, keys: ["transform.rotation.z"], signature: "\(beat.still)\(breath)") { [idle = container.idle] in
-                    Self.pin(idle, at: shoulder)
-                    return Self.keyframes("transform.rotation.z", [0, Sway.angle * side, 0], period: breath.period)
-                })
-            case .body where container.slot == .sparkle && beat == .done:
-                guard let spark = face.textures.first(where: { $0.slot == .sparkle }) else { continue }
-                let center = CGPoint(x: spark.frame.midX, y: spark.frame.midY).applying(face.poses[.body]!.matrix(anchor: Self.anchor(.body)).inverted())
-                loops.append(Loop(name: name, layer: container.idle, keys: ["transform.scale.x", "transform.scale.y", "transform.rotation.z"], signature: "spark") {
-                    [idle = container.idle] in
-                    Self.pin(idle, at: center)
-                    return Self.group([Self.keyframes("transform.scale.x", [0, Twinkle.grow, 0], period: Twinkle.period),
-                                       Self.keyframes("transform.scale.y", [0, Twinkle.grow, 0], period: Twinkle.period),
-                                       Self.keyframes("transform.rotation.z", [0, Twinkle.turn, 0], period: Twinkle.period)], period: Twinkle.period)
-                })
+                let tracks = manner.arm(container.part)
+                guard !tracks.isEmpty, let arm = face.textures.first(where: { $0.part == container.part })?.arm else { continue }
+                loops[name] = Loop(layer: container.idle, signature: "\(beat)", tracks: tracks, anchor: arm.shoulder.applying(toCanvas))
+            case .body where container.slot == .sparkle:
+                guard !manner.sparkle.isEmpty, let spark = face.textures.first(where: { $0.slot == .sparkle }) else { continue }
+                let center = CGPoint(x: spark.frame.midX, y: spark.frame.midY).applying(toCanvas)
+                loops[name] = Loop(layer: container.idle, signature: "\(beat)", tracks: manner.sparkle, anchor: center)
             default:
                 break
             }
         }
-        return Dictionary(uniqueKeysWithValues: loops.map { ($0.name, $0) })
+        return loops
     }
 
-    // MARK: 节奏
+    /// 循环组的时长：给 .infinity 时 Core Animation 一帧都不放，给一个够长的有限值（一年）
+    static let forever: CFTimeInterval = 365 * 24 * 3600
 
-    struct Breath: CustomStringConvertible {
+    /// 一条轨：一个键上的叠加值，0 时刻都是 0。
+    struct Track {
+        let animation: CAAnimation
+
+        /// 一段循环：values 在 times（秒，0 起、末一个就是周期）上，缓入缓出
+        static func loop(_ key: String, _ values: [Double], _ times: [Double]) -> Track {
+            let animation = CAKeyframeAnimation(keyPath: key)
+            animation.values = values
+            animation.keyTimes = times.map { NSNumber(value: $0 / times.last!) }
+            animation.isAdditive = true
+            animation.duration = times.last!
+            animation.repeatCount = .infinity
+            animation.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: values.count - 1)
+            return Track(animation: animation)
+        }
+
+        /// 正弦（phase 是起点的相位，0..<1，减掉起点的值使 0 时刻为 0）：平滑地一来一回、绕圈（两条差四分之一相位）
+        static func wave(_ key: String, _ amplitude: Double, period: Double, phase: Double = 0) -> Track {
+            let samples = 16
+            let start = sin(2 * .pi * phase)
+            let values = (0...samples).map { amplitude * (sin(2 * .pi * (phase + Double($0) / Double(samples))) - start) }
+            let animation = CAKeyframeAnimation(keyPath: key)
+            animation.values = values
+            animation.calculationMode = .cubic
+            animation.isAdditive = true
+            animation.duration = period
+            animation.repeatCount = .infinity
+            return Track(animation: animation)
+        }
+
+        /// 进这一拍后慢慢挪到一个偏移并一直留着（低头、前倾、黑环耷拉）
+        static func ease(_ key: String, to value: Double, over duration: Double = 0.6) -> Track {
+            let animation = CABasicAnimation(keyPath: key)
+            animation.fromValue = 0
+            animation.toValue = value
+            animation.isAdditive = true
+            animation.duration = duration
+            animation.fillMode = .forwards
+            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            return Track(animation: animation)
+        }
+    }
+
+    /// 眨眼：一圈 period 秒，在 at 那几秒各眨一下（闭 60ms、合着 30ms、睁 90ms）
+    struct Blinking {
         let period: Double
-        let depth: Double
-        static let awake = Breath(period: 3.4, depth: 0.016)
-        static let asleep = Breath(period: 4.8, depth: 0.028)
-        var description: String { "\(period)" }
-    }
+        let at: [Double]
+        var closed = 0.9
 
-    /// 在听：整只前后倾（度、秒）
-    enum Lean {
-        static let angle = 2.5 * Double.pi / 180
-        static let period = 3.4
-    }
-
-    /// 眨眼：11.6 秒一圈，2.4 秒眨一下，8.1 秒连眨两下
-    enum Blinks {
-        static let period = 11.6
-        static let at = [2.4, 8.1, 8.42]
-    }
-
-    enum Wobble {
-        static let period = 4.6
-        static let angle = 0.022
-        static let sink = 0.9
-    }
-
-    enum Sway {
-        static let angle = 0.035
-    }
-
-    enum Twinkle {
-        static let period = 2.3
-        static let grow = 0.14
-        static let turn = 0.2
+        var track: Track {
+            var values: [Double] = [0], times: [Double] = [0]
+            for at in at {
+                values += [0, -closed, -closed, 0]
+                times += [at, at + 0.06, at + 0.09, at + 0.18]
+            }
+            values.append(0)
+            times.append(period)
+            let blink = CAKeyframeAnimation(keyPath: "transform.scale.y")
+            blink.values = values
+            blink.keyTimes = times.map { NSNumber(value: $0 / period) }
+            blink.isAdditive = true
+            blink.duration = period
+            blink.repeatCount = .infinity
+            return Track(animation: blink)
+        }
     }
 
     // MARK: 动画
-
-    static func keyframes(_ key: String, _ values: [Double], period: Double) -> CAKeyframeAnimation {
-        let animation = CAKeyframeAnimation(keyPath: key)
-        animation.values = values
-        animation.isAdditive = true
-        animation.duration = period
-        animation.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: values.count - 1)
-        return animation
-    }
-
-    static func group(_ animations: [CAAnimation], period: Double) -> CAAnimationGroup {
-        let group = CAAnimationGroup()
-        group.animations = animations
-        group.duration = period
-        return group
-    }
-
-    /// 闭 60ms、合着 30ms、睁 90ms
-    private static func blinks() -> CAKeyframeAnimation {
-        var values: [Double] = [0], times: [Double] = [0]
-        for at in Blinks.at {
-            values += [0, -0.9, -0.9, 0]
-            times += [at, at + 0.06, at + 0.09, at + 0.18]
-        }
-        values.append(0)
-        times.append(Blinks.period)
-        let blink = CAKeyframeAnimation(keyPath: "transform.scale.y")
-        blink.values = values
-        blink.keyTimes = times.map { NSNumber(value: $0 / Blinks.period) }
-        blink.isAdditive = true
-        blink.duration = Blinks.period
-        return blink
-    }
 
     /// 一次性的叠加关键帧：times 是秒（末一个就是时长）
     static func shot(_ layer: CALayer, _ key: String, _ values: [Double], times: [Double], at time: CFTimeInterval) {
@@ -176,11 +149,12 @@ extension CueRig {
     }
 
     /// 停掉一条循环：从此刻的样子弹回模型值（叠加式弹簧），不跳回原位。
-    private static func settle(_ layer: CALayer, keys: [String], name: String, at now: CFTimeInterval) {
+    private static func settle(_ layer: CALayer, name: String, at now: CFTimeInterval) {
         let shown = layer.presentation()
+        let keys = ((layer.animation(forKey: name) as? CAAnimationGroup)?.animations ?? []).compactMap { ($0 as? CAPropertyAnimation)?.keyPath }
         layer.removeAnimation(forKey: name)
         guard let shown else { return }
-        for key in keys {
+        for key in Set(keys) {
             guard let value = (shown.value(forKeyPath: key) as? NSNumber)?.doubleValue, let model = (layer.value(forKeyPath: key) as? NSNumber)?.doubleValue,
                   abs(value - model) > 1e-4 else { continue }
             layer.add(spring(key, from: value - model, Motion.Spring.nudge, at: now), forKey: nil)

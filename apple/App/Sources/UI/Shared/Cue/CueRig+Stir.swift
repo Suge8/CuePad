@@ -5,7 +5,10 @@ import QuartzCore
 /// 借手（托腮、搭凉棚、挥手）用别的拍的那只手，换法与换拍同一套（`swapArm`：收到身后、新手伸出），到点醒一次换回来。
 extension CueRig {
     enum Fidget: CaseIterable {
-        case glance, tilt, hop, ringPop, legSwing, chin, shade, wave
+        case glance, glanceRight, tilt, hop, ringPop, legSwing, chin, shade, wave
+        /// 各拍独有的：在听侧过来再听仔细；在想眼睛往上转一圈、黑环转一大圈；干活停下来手搭凉棚往远处望；
+        /// 等你把卡片举高一点再递过来；做完原地小转身似的扭两下；出错叹口气
+        case listenCloser, ponder, spin, lookFar, raiseCard, wiggle, sigh
 
         /// 钟的格长（秒）：每格中段随机一刻来一个，相邻两个隔 5.5–16.5 秒，平均 11 秒
         static let every = 11.0
@@ -15,13 +18,13 @@ extension CueRig {
         /// 哪一拍里能做什么：离开不动，在听只歪头，出错只张望、歪头（不跳不挥手）；借手的只在原来那只手空着的拍里
         static func allowed(in beat: CueBeat) -> [Fidget] {
             switch beat {
-            case .resting: allCases
-            case .hearing: [.tilt]
-            case .thinking: [.glance, .tilt, .ringPop, .legSwing]
-            case .delegating: [.glance, .tilt, .hop, .ringPop, .legSwing, .wave]
-            case .waiting: [.glance, .tilt, .hop, .legSwing]
-            case .done: [.tilt, .hop, .ringPop, .legSwing]
-            case .failed: [.glance, .tilt]
+            case .resting: [.glance, .glanceRight, .tilt, .hop, .ringPop, .legSwing, .chin, .shade, .wave]
+            case .hearing: [.tilt, .listenCloser]
+            case .thinking: [.ponder, .spin, .tilt, .legSwing]
+            case .delegating: [.lookFar, .glanceRight, .ringPop, .legSwing, .wave]
+            case .waiting: [.raiseCard, .glance, .tilt, .hop]
+            case .done: [.wiggle, .hop, .ringPop, .legSwing]
+            case .failed: [.sigh, .glance]
             case .away: []
             }
         }
@@ -59,7 +62,7 @@ extension CueRig {
         }
     }
 
-    /// 对事的反应：用户发出一句（倾身点一下）、有会话转成等你（朝会话条那侧、往下看一眼）、在回复框打字（眼睛朝下面的输入框，停手一会再收回）
+    /// 对事的反应：用户发出一句、有会话转成等你、在回复框打字（`stir`）
     enum Stir: CaseIterable {
         case said, needed, typed
     }
@@ -73,7 +76,36 @@ extension CueRig {
         CATransaction.setDisableActions(true)
         switch pick {
         case .glance:
-            look(beat == .thinking ? Look.up : Look.left, hold: 1.3, at: at)
+            look(Look.left, hold: 1.3, at: at)
+        case .glanceRight:
+            look(Look.right, hold: 1.2, at: at)
+        case .listenCloser:
+            Self.shot(upper, "transform.rotation.z", [0, -0.07, -0.07, 0], times: [0, 0.35, 1.5, 2.0], at: at)
+            Self.shot(upper, "position.x", [0, -2.5, -2.5, 0], times: [0, 0.35, 1.5, 2.0], at: at)
+        case .ponder:
+            look(Look.upLeft, hold: 0.7, at: at)
+            look(Look.upRight, hold: 0.7, at: at + 1.0, key: "look2")
+        case .spin:
+            for container in containers where container.part == .ring {
+                let times = [0, 0.3, 0.6, 0.9, 1.2, 1.6]
+                Self.shot(container.idle, "position.x", [0, 5, 0, -5, 0, 0], times: times, at: at)
+                Self.shot(container.idle, "position.y", [0, 2, 4, 2, 0, 0], times: times, at: at)
+                Self.shot(container.idle, "transform.rotation.z", [0, 0.06, 0, -0.06, 0, 0], times: times, at: at)
+            }
+        case .lookFar:
+            Self.shot(upper, "position.y", [0, -3, -3, 0], times: [0, 0.3, 1.6, 2.0], at: at)
+            look(Look.left, hold: 1.3, at: at + 0.1)
+        case .raiseCard:
+            for container in containers where container.part == .armL {
+                Self.shot(container.idle, "transform.rotation.z", [0, 0.12, 0.12, -0.02, 0], times: [0, 0.3, 1.1, 1.4, 1.6], at: at)
+            }
+            Self.shot(upper, "position.y", [0, -2, -2, 0], times: [0, 0.3, 1.1, 1.5], at: at)
+        case .wiggle:
+            Self.shot(figure, "transform.rotation.z", [0, 0.07, -0.07, 0.05, -0.03, 0], times: [0, 0.15, 0.35, 0.55, 0.72, 0.9], at: at)
+        case .sigh:
+            let times = [0, 0.7, 1.0, 2.0, 2.4]
+            Self.shot(upper, "transform.scale.y", [0, 0.03, 0.03, -0.025, 0], times: times, at: at)
+            Self.shot(upper, "position.y", [0, -1, -1, 2, 0], times: times, at: at)
         case .tilt:
             Self.shot(upper, "transform.rotation.z", [0, 0.075 * side, 0.075 * side, -0.01 * side, 0], times: [0, 0.38, 1.2, 1.55, 1.8], at: at)
         case .hop:
@@ -105,7 +137,7 @@ extension CueRig {
         let back = shown + hold
         showSeal(face, from: time, until: back + Swap.handover + Swap.arrive)
         switch fidget {
-        case .chin: look(Look.up, hold: hold - 0.5, at: shown + 0.15)
+        case .chin: look(Look.upRight, hold: hold - 0.5, at: shown + 0.15)
         case .shade: look(Look.left, hold: hold - 0.5, at: shown + 0.15)
         default:
             if let tuck = arms[donor]?[part]?.home.tuck {
@@ -135,14 +167,34 @@ extension CueRig {
         CATransaction.setDisableActions(true)
         switch event {
         case .said:
-            let times = [0, 0.16, 0.36, 0.62]
-            Self.shot(upper, "transform.rotation.z", [0, 0.05, -0.008, 0], times: times, at: at)
-            Self.shot(upper, "transform.scale.y", [0, -0.035, 0.01, 0], times: times, at: at)
-            Self.shot(figure, "position.y", [0, 2, -0.5, 0], times: times, at: at)
+            // 整只往前一点（朝看的人凑近：变大一点、往下一沉）再弹回，黑环甩半拍，折角跟着抖
+            let times = [0, 0.12, 0.3, 0.46, 0.62, 0.8]
+            Self.shot(figure, "transform.scale.x", [0, 0.07, -0.02, 0.01, 0, 0], times: times, at: at)
+            Self.shot(figure, "transform.scale.y", [0, 0.07, -0.02, 0.01, 0, 0], times: times, at: at)
+            Self.shot(figure, "position.y", [0, 3, -1, 0.5, 0, 0], times: times, at: at)
+            Self.shot(upper, "transform.rotation.z", [0, 0.05, -0.02, 0.008, 0, 0], times: times, at: at)
+            for container in containers {
+                if container.part == .ring {
+                    Self.shot(container.idle, "position.y", [0, -1, 5, -3, 1.2, 0], times: times, at: at + 0.06)
+                    Self.shot(container.idle, "transform.rotation.z", [0, 0, 0.04, -0.03, 0.01, 0], times: times, at: at + 0.06)
+                } else if container.slot == .fold {
+                    Self.shot(container.idle, "transform.rotation.z", [0, -0.08, 0.1, -0.06, 0.03, 0], times: times, at: at + 0.04)
+                }
+            }
         case .needed:
-            look(Look.down, hold: 0.9, at: at + 0.3)
+            // 欸？：往上一弹、眼睛睁大，再朝下看过去
+            let times = [0, 0.12, 0.3, 0.5]
+            Self.shot(figure, "position.y", [0, -5, 0.6, 0], times: times, at: at)
+            Self.shot(figure, "transform.scale.y", [0, 0.04, -0.015, 0], times: times, at: at)
+            for container in containers where container.slot == .eyes {
+                Self.shot(container.idle, "transform.scale.x", [0, 0.28, 0.28, 0], times: [0, 0.1, 0.45, 0.65], at: at)
+                Self.shot(container.idle, "transform.scale.y", [0, 0.28, 0.28, 0], times: [0, 0.1, 0.45, 0.65], at: at)
+            }
+            look(Look.down, hold: 1.0, at: at + 0.45)
         case .typed:
+            // 眼睛朝下面的输入框，上身也朝那边凑一点；停手一会再收回
             look(Look.down, hold: 1.6, at: at)
+            lean(hold: 1.6, at: at)
         }
         CATransaction.commit()
     }
@@ -189,7 +241,7 @@ extension CueRig {
     }
 
     /// 眼睛看一眼再收回：两只眼的位移（画布像素，左眼、右眼）。同一时刻只有一个看向（键 look），新的从此刻的眼位接着走
-    private func look(_ offsets: (CGPoint, CGPoint), hold: Double, at time: CFTimeInterval) {
+    private func look(_ offsets: (CGPoint, CGPoint), hold: Double, at time: CFTimeInterval, key: String = "look") {
         for container in containers where container.slot == .eyes {
             let to = container.part == .eyeL ? offsets.0 : offsets.1
             let shown = container.idle.presentation()
@@ -206,8 +258,27 @@ extension CueRig {
             group.duration = hold + 0.45
             group.beginTime = time
             group.fillMode = .backwards
-            container.idle.add(group, forKey: "look")
+            container.idle.add(group, forKey: key)
         }
+    }
+
+    /// 上身朝下面凑一点（打字时），连着打从此刻的样子接着凑
+    private func lean(hold: Double, at time: CFTimeInterval) {
+        let shown = upper.presentation()
+        let group = CAAnimationGroup()
+        group.animations = [("position.y", 2.0), ("transform.scale.y", -0.02)].map { key, value in
+            let from = ((shown?.value(forKeyPath: key) as? NSNumber)?.doubleValue ?? 0) - ((upper.value(forKeyPath: key) as? NSNumber)?.doubleValue ?? 0)
+            let move = CAKeyframeAnimation(keyPath: key)
+            move.values = [key == "position.y" ? min(max(from, 0), value) : max(min(from, 0), value), value, value, 0]
+            move.keyTimes = [0, NSNumber(value: 0.25 / (hold + 0.6)), NSNumber(value: (0.25 + hold) / (hold + 0.6)), 1]
+            move.isAdditive = true
+            move.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 3)
+            return move
+        }
+        group.duration = hold + 0.6
+        group.beginTime = time
+        group.fillMode = .backwards
+        upper.add(group, forKey: "lean")
     }
 
     // MARK: 节奏
@@ -215,7 +286,10 @@ extension CueRig {
     /// 眼位取原来张望帧的六成：往左看时两眼也挨近（眼睛贴着脸面转过去），不是整对平移
     enum Look {
         static let left = (CGPoint(x: -9.5, y: -2.4), CGPoint(x: -20.6, y: 3))
-        static let up = (CGPoint(x: 7, y: -2.4), CGPoint(x: 6, y: -3))
+        /// 往右看按往左看镜像：往哪边看，那边的眼走得多
+        static let right = (CGPoint(x: 12, y: -1.5), CGPoint(x: 7, y: 1))
+        static let upLeft = (CGPoint(x: -5, y: -4.5), CGPoint(x: -8, y: -3.5))
+        static let upRight = (CGPoint(x: 7, y: -4.5), CGPoint(x: 5, y: -5))
         static let down = (CGPoint(x: -2, y: 7.5), CGPoint(x: -3.5, y: 8))
     }
 
