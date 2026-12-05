@@ -387,6 +387,10 @@ final class Workspace {
         let settings = services.settings
         if let saved = settings.currentProject, !ids.contains(saved) { settings.currentProject = nil }
         for case .project(let id) in shownRoutes where !ids.contains(id) { leave(.project(id)) }
+        // 宽窄互换记下的另一边里还有删掉的项目：不认它了，换回去时从眼下这一边推（灵感与文件由盯着它们的那两条观察在换回后退掉）
+        if let pair = layoutPair, (pair.narrow.routes + pair.wide.panes.compactMap(\.route)).contains(where: { if case .project(let id) = $0 { !ids.contains(id) } else { false } }) {
+            layoutPair = nil
+        }
         #if os(macOS)
         pages.forget(projectsNotIn: ids)
         #endif
