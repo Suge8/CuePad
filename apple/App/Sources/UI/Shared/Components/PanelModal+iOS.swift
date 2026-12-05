@@ -143,36 +143,16 @@ private struct PopupGrow: ViewModifier, Animatable {
         set { progress = newValue }
     }
 
-    private static let textFrom: CGFloat = 0.3
-
     func body(content: Content) -> some View {
-        let shape = GrowShape(progress: progress, source: source)
+        let growth = Growth(progress: progress, source: nil)
+        let capsule = min(source.width, source.height) / 2
+        let radius = capsule + (Radius.sheet - capsule) * growth.clamped
+        let shape = GrowShape(base: RoundedRectangle(cornerRadius: radius, style: .continuous), progress: growth.clamped, from: source)
         content
-            .opacity(min(max((progress - Self.textFrom) / (1 - Self.textFrom), 0), 1))
+            .opacity(growth.textOpacity)
             .clipShape(shape)
             .glass(in: shape)
-            .opacity(min(progress / Self.glassFrom, 1))
-    }
-
-    private static let glassFrom: CGFloat = 0.15
-}
-
-nonisolated private struct GrowShape: Shape {
-    var progress: CGFloat
-    let source: CGRect
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let start = source.offsetBy(dx: rect.midX, dy: rect.midY)
-        let p = min(max(progress, 0), 1)
-        func lerp(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
-        let frame = CGRect(x: lerp(start.minX, rect.minX), y: lerp(start.minY, rect.minY), width: lerp(start.width, rect.width), height: lerp(start.height, rect.height))
-        let radius = lerp(min(start.width, start.height) / 2, Radius.sheet)
-        return Path(roundedRect: frame, cornerRadius: min(radius, frame.height / 2), style: .continuous)
+            .opacity(growth.glassOpacity)
     }
 }
 
