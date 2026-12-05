@@ -38,7 +38,7 @@ struct CueAvatar: View {
             if size == .inline {
                 inline
             } else {
-                face.padding(side * 0.06).frame(width: side, height: side).cueMarks(size: side, beat: beat)
+                face.padding(side * 0.06).frame(width: side, height: side).compositingGroup().cueMarks(size: side, beat: beat)
                     .background(plate ? palette.hair : .clear, in: .circle)
             }
         }
