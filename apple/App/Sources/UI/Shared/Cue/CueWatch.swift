@@ -121,7 +121,6 @@ final class CueWatch {
     }
 }
 
-
 struct CueMoments: Equatable {
     private var at: [CueRig.Stir: Date] = [:]
 
