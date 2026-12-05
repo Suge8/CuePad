@@ -23,6 +23,7 @@ final class CueWatch {
     var showsSchedules = false
 
     init(_ digest: CueDigest?, at moment: Speech.Moment, local: CueNow.Local) {
+        needsBaseline = .launch(digest, arrived: nil)
         if let digest { apply(digest, at: moment, local: local) }
     }
 
@@ -67,7 +68,17 @@ final class CueWatch {
         sending = if case .sending = presence { true } else { false }
         noteWake(digest.woke, catchingUp: catchingUp)
         let next = AppServices.cueNow(digest, at: moment, local: local).aged(to: .now)
-        if let seen = needsSeen, next.needsYou > seen { stir.mark(.needed) }
+        switch needsBaseline {
+        case .launch(let last, let arrived) where digest != last:
+            if let arrived, Date.now.timeIntervalSince(arrived) > NeedsBaseline.quiet {
+                needsBaseline = .settled
+                if let seen = needsSeen, next.needsYou > seen { stir.mark(.needed) }
+            } else {
+                needsBaseline = .launch(digest, arrived: .now)
+            }
+        case .launch: break
+        case .settled: if let seen = needsSeen, next.needsYou > seen { stir.mark(.needed) }
+        }
         needsSeen = next.needsYou
         if !next.same(as: now) { show(next) }
         unread = digest.unread
@@ -79,7 +90,18 @@ final class CueWatch {
     @ObservationIgnored private var agingAt: Date?
     @ObservationIgnored private var wokeSeen: Date?
     @ObservationIgnored private var needsSeen: Int?
+    @ObservationIgnored private var needsBaseline: NeedsBaseline
     @ObservationIgnored private var releasing: Task<Void, Never>?
+
+    /// 启动时手上那份数据（缓存的或空的）与之后头一阵新到的只定"有几个会话在等你"的基线，不算有会话转成等你：
+    /// 不然一打开应用、数据一到，头像就"欸？"一下。头一阵：新数据一份接一份地到（补齐同步一批批写进来、演示数据一条条写），
+    /// 停下 `quiet` 秒以后再到的才算之后；之后（含回到前台时同步来的）新转成等你的照常反应。
+    private enum NeedsBaseline {
+        case launch(CueDigest?, arrived: Date?)
+        case settled
+
+        static let quiet: TimeInterval = 1
+    }
 
     private func noteWake(_ woke: CueDigest.Woke?, catchingUp: Bool) {
         guard let seen = wokeSeen else { return wokeSeen = woke?.at ?? .distantPast }
