@@ -122,7 +122,7 @@ extension View {
     /// 墙上的一张卡：点开时编辑器从这里长出来。
     func cardFlightSource(_ card: UUID) -> some View { modifier(CardFlightSpot(card: card)) }
 
-    /// 盖着的编辑器长到这里：量的是挂它的这一块，套在会变透明的那层外面。
+    /// 盖着的编辑器长到这里。挂在一直在的那一层上，不随每次打开新建：Mac 上每加一个平台视图，AppKit 都重算整窗的指针区域。
     func cardFlightCover() -> some View { modifier(CardFlightCover()) }
 }
 
@@ -168,7 +168,7 @@ private struct SourceMark {
     }
 }
 
-/// 盖层一次一个，但换一张时新的先进窗口、旧的后撤：进窗口时登记，撤的时候只清自己。
+/// 页那一块换到别处时，新的先进窗口、旧的后撤：进窗口时登记，撤的时候只清自己。
 private struct CoverMark {
     let flight: CardFlight
 

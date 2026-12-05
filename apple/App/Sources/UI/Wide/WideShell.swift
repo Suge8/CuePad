@@ -89,6 +89,8 @@ struct CoverLayer: View {
             if workspace.isLibraryReady, let card { CardCover(cardID: card) { if workspace.openCard == nil { self.card = nil } }.id(card) }
             LibraryCover()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .cardFlightCover()
         .padding(.trailing, under)
         .zIndex(1)
         .onChange(of: workspace.openCard, initial: true) { if let open = workspace.openCard { card = open } }
@@ -126,7 +128,6 @@ private struct CardCover: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(shown ? 1 : 0)
         .allowsHitTesting(shown)
-        .cardFlightCover()
         .debugSettling(isOpen ? !settled : !faded)
         .task {
             await NextFrame.wait()
@@ -166,8 +167,6 @@ private struct CardCover: View {
     }
 
     private func collapse() {
-        flying = false
-        settled = false
         // 放到旁边并排的不缩回墙上：它在旁边那一块接着开着
         let landing = workspace.cardFlight.home(cardID, flies: !reduceMotion && !workspace.panes.contains(.card(cardID)))
         withAnimation(Motion.fade) { shown = false } completion: { if landing == nil { finish() } }
