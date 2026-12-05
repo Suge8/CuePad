@@ -17,12 +17,19 @@ nonisolated struct CueLineBake: @unchecked Sendable {
     let pathed: [String]
 
     @MainActor private static var cache: [String: Task<CueLineBake, Never>] = [:]
+    /// 一次只烘一份：同屏几拍几档一起要时，各自那一圈的样子不同时堆在内存里
+    @MainActor private static var queue: Task<Void, Never>?
 
     @MainActor static func of(_ beat: CueBeat, tier: CueLine.Tier) async -> CueLineBake {
         let key = "\(beat)-\(tier.width)"
         if let bake = cache[key] { return await bake.value }
-        let bake = Task.detached(priority: .userInitiated) { CueLineBake(beat, tier: tier) }
+        let previous = queue
+        let bake = Task.detached(priority: .userInitiated) {
+            await previous?.value
+            return CueLineBake(beat, tier: tier)
+        }
         cache[key] = bake
+        queue = Task { _ = await bake.value }
         return await bake.value
     }
 
@@ -41,30 +48,46 @@ nonisolated struct CueLineBake: @unchecked Sendable {
         }
     }
 
+    /// 逐帧取完就只留数：形状一圈都没变的笔不留路径，同一串框的笔共用一条变换、一条不透明度
     private init(_ beat: CueBeat, tier: CueLine.Tier) {
         let base = CueLine.still(of: beat), loop = CueLine.loop(beat), bakedRing = Self.bakesRing(beat, tier: tier)
         let count = Int((loop * Double(LoopLayer.frameRate)).rounded())
         let still = CueLine.drawing(base, base: base, tier: tier, bakedRing: bakedRing)
-        let frames = (0...count).map { CueLine.drawing(CueLine.live(beat, Double($0) / Double(count) * loop), base: base, tier: tier, bakedRing: bakedRing) }
+        let chains = Array(Set(still.pieces.map(\.chain)))
+        var transforms = [[CATransform3D]](repeating: [], count: chains.count), opacities = [[Double]](repeating: [], count: chains.count)
+        var paths = [[CGPath]?](repeating: nil, count: still.pieces.count)
+        var trims = [[ClosedRange<Double>]](repeating: [], count: still.pieces.count)
+        var widths = still.pieces.map { [[Double]](repeating: [], count: $0.strokes.count) }
+        for k in 0...count {
+            let frame = CueLine.drawing(CueLine.live(beat, Double(k) / Double(count) * loop), base: base, tier: tier, bakedRing: bakedRing)
+            for (c, chain) in chains.enumerated() {
+                transforms[c].append(CATransform3DMakeAffineTransform(frame.transform(chain)))
+                opacities[c].append(frame.opacity(chain))
+            }
+            for (i, piece) in frame.pieces.enumerated() {
+                if paths[i] != nil {
+                    paths[i]!.append(piece.path)
+                } else if piece.path != still.pieces[i].path {
+                    paths[i] = Array(repeating: still.pieces[i].path, count: k) + [piece.path]
+                }
+                trims[i].append(piece.trim)
+                for s in piece.strokes.indices { widths[i][s].append(piece.strokes[s].width) }
+            }
+        }
+        let close = { (a: Double, b: Double) in abs(a - b) < 1e-4 }
+        let holders = chains.indices.map { c in
+            [Self.track("transform", transforms[c], loop, same: CATransform3DEqualToTransform), Self.track("opacity", opacities[c], loop, same: close)].compactMap(\.self)
+        }
         var tracks: [Track] = [], pathed: [String] = []
         for (i, piece) in still.pieces.enumerated() {
-            var track = Track()
-            let pieces = frames.map { $0.pieces[i] }
-            if let a = Self.track("transform", frames.map { CATransform3DMakeAffineTransform($0.transform(piece.chain)) }, loop, same: CATransform3DEqualToTransform) {
-                track.holder.append(a)
-            }
-            if let a = Self.track("opacity", frames.map { $0.opacity(piece.chain) }, loop, same: { abs($0 - $1) < 1e-4 }) {
-                track.holder.append(a)
-            }
-            let path = Self.track("path", pieces.map(\.path), loop, same: ==)
+            let path = paths[i].flatMap { Self.track("path", $0, loop, same: ==) }
             if path != nil { pathed.append(piece.id) }
-            let start = Self.track("strokeStart", pieces.map(\.trim.lowerBound), loop, same: { abs($0 - $1) < 1e-4 })
-            let end = Self.track("strokeEnd", pieces.map(\.trim.upperBound), loop, same: { abs($0 - $1) < 1e-4 })
-            for s in Self.strokes(piece).indices {
-                let width = piece.strokes.isEmpty ? nil : Self.track("lineWidth", pieces.map { $0.strokes[s].width }, loop, same: { abs($0 - $1) < 1e-3 })
-                track.strokes.append([path, start, end, width].compactMap(\.self))
+            let start = Self.track("strokeStart", trims[i].map(\.lowerBound), loop, same: close)
+            let end = Self.track("strokeEnd", trims[i].map(\.upperBound), loop, same: close)
+            let strokes = Self.strokes(piece).indices.map { s in
+                [path, start, end, piece.strokes.isEmpty ? nil : Self.track("lineWidth", widths[i][s], loop, same: close)].compactMap(\.self)
             }
-            tracks.append(track)
+            tracks.append(Track(holder: holders[chains.firstIndex(of: piece.chain)!], strokes: strokes))
         }
         (self.loop, self.tracks, self.pathed) = (loop, tracks, pathed)
     }
