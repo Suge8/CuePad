@@ -252,6 +252,17 @@ def split(face, still):
     layers["legs"] = extend(layer(own["legs"]), own["legs"] & (alpha > 0.9), under, px(22))
     # 黑环后段还垫满前段底下：前段压着身体边的那圈是半透明的（`unmix`），底下的后段有洞的话身体一挪就从洞里透出背景
     layers["ringBack"] = extend(layer(own["ringBack"]), own["ringBack"] & (alpha > 0.9), under | (own["ringFront"] & opaque), px(20))
+    # 环绕到身体后面那截也补出来（露着的后段两头往身体里按大圆盘闭合连上，只补到离后段 40px 内）：换拍半程两拍的身体与环相对位置各差一半，
+    # 身体窄下去那几帧，后段只往里延伸 20px 的话环在身体边上断成一个缺口
+    ring_whole = ring & (alpha > 0.9) & (gray < 120)
+    r = px(40)
+    disk = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+    arc = ndimage.binary_closing(np.pad(ring_whole, r), structure=disk)[r:-r, r:-r] & under & ~ring_whole
+    arc &= ndimage.distance_transform_edt(~own["ringBack"]) <= r
+    if arc.any():
+        painted = fill(a[..., :3].copy(), ring_whole, arc, seed=3)
+        layers["ringBack"][arc, :3] = painted[arc]
+        layers["ringBack"][arc, 3] = 255
     # 黑环前后两段在接口处各自重采样，边上的半透明会裂出一道细缝；换拍时身体相对环错开一两像素，身体边会从接口处冒到后段上面成一道亮线：
     # 前段往后段里多盖 8px（贴图在换拍半程交接，两拍的环与身体的相对位置各差一半，差得多的两拍有五六像素），静止时盖的是同色像素
     lap = own["ringBack"] & opaque & ndimage.binary_dilation(own["ringFront"], iterations=8)
