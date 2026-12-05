@@ -8,7 +8,7 @@ import SwiftUI
 extension DebugSceneEntry {
     static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", overlay: { workspace in
         #if os(macOS)
-        AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).withPalette())
+        AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue))
         #endif
@@ -75,8 +75,9 @@ private struct CueTourStage: View {
                 await go(.thinking, "有会话等你", hold: 3)
                 await go(.done, "做完", hold: 4)
             } else if script == "cuepairs" {
+                // 标签与拍同时变：逐帧图按标签变的那一刻对齐
                 for (a, b) in pairs {
-                    await go(a, "\(a) → \(b)", hold: 1.2)
+                    await go(a, "\(a)", hold: 1.2)
                     await go(b, "\(a) → \(b)", hold: 1.6)
                     await go(a, "\(b) → \(a)", hold: 1.6)
                 }
