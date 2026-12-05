@@ -13,7 +13,7 @@ nonisolated enum Motion {
     static let nudge = Animation.spring(Spring.nudge)
     static func nudge(velocity: Double) -> Animation { .interpolatingSpring(Spring.nudge, initialVelocity: velocity) }
     static let travel = Animation.spring(Spring.travel)
-    /// 定长的挪动：滚到某处、渲染端的平移与缩放（`ContentLift`、Mac 预览的飞出飞回与缩放）。弹簧最后一两像素的尾巴要再画两百多毫秒，
+    /// 定长的挪动：滚到某处、渲染端的平移与缩放（`ContentLift`、飞行 `Flight`：Mac 预览的飞出飞回、宽屏灵感卡长成编辑器，Mac 预览的缩放）。弹簧最后一两像素的尾巴要再画两百多毫秒，
     /// 正压在接着来的那几次更新上；预览飞完要接着落内容、新说的一句要等对话让开再淡入，都按它的终点排。曲线是标准的缓入缓出（Material 2 standard）：
     /// 起步不急（旧的 (0.2, 0, 0, 1) 前 50ms 走掉一半，远一点就是一跳），收尾柔。
     static let glide = Animation.timingCurve(Glide.curve.0, Glide.curve.1, Glide.curve.2, Glide.curve.3, duration: Glide.duration)
@@ -31,7 +31,7 @@ nonisolated enum Motion {
         spatial(.opacity, reduceMotion: reduceMotion)
     }
 
-    /// 浮层（手机的气泡、浮窗、提示条）出现只升一小段、淡入，不缩放：缩放时字每帧按新大小重新栅格化，开合的主线程三成在重画字（Instruments 实测）。
+    /// 浮层（手机的气泡、提示条）出现只升一小段、淡入，不缩放：缩放时字每帧按新大小重新栅格化，开合的主线程三成在重画字（Instruments 实测）。
     /// 从触发处长开的（Mac 的搜索与新建输入框、Mac 与 iPad 宽屏的气泡）长的是外形、字不动（`Growth`）；手机的气泡照这里。
     static func surface(from edge: VerticalEdge, reduceMotion: Bool) -> AnyTransition {
         spatial(.offset(y: edge == .top ? -Surface.shift : Surface.shift).combined(with: .opacity), reduceMotion: reduceMotion)

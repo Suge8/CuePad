@@ -76,7 +76,7 @@ extension PreviewPDF {
             let region = pages.reduce(CGRect.null) { $0.union($1.1) }.intersection(scroll.convert(scroll.bounds, to: nil))
             guard !region.isEmpty, let image = Self.draw(pages, in: region, box: view.displayBox, desk: view.backgroundColor, scale: window.backingScaleFactor)
             else { return .opened }
-            return .picture(image, PreviewFrame(rect: region))
+            return .picture(image, FlightFrame(rect: region))
         }
 
         private static func draw(_ pages: [(PDFPage, CGRect)], in region: CGRect, box: PDFDisplayBox, desk: NSColor, scale: CGFloat) -> CGImage? {

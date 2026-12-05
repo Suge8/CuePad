@@ -131,6 +131,7 @@ struct TaskLine: View {
     private func framed(_ content: some View) -> some View {
         content
             .contentShape(.rect)
+            .taskOrigin(task.id)
             .onTapGesture(perform: open)
     }
     #else

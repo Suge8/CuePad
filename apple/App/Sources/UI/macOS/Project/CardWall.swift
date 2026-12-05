@@ -54,6 +54,7 @@ struct IdeaTile: View {
                 DeleteCardButton(card: card.id, onNote: true).padding(Spacing.item).transition(.opacity)
             }
         }
+        .cardFlightSource(card.id)
         .cardPresence(card.id, in: workspace)
         .cardDraggable(.idea(card.id), shape: .rect(cornerRadius: Radius.card))
         .onHover { hovering = $0 }
@@ -66,6 +67,7 @@ struct IdeaTile: View {
     private func open() {
         let card = entry.card
         guard !workspace.presses.takesClick(on: card.id, command: NSEvent.modifierFlags.contains(.command)) else { return }
+        workspace.cardFlight.launch(card.id)
         workspace.open(card)
     }
 }

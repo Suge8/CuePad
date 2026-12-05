@@ -6,9 +6,11 @@ nonisolated struct PressPoint {
 
     mutating func record(_ point: CGPoint) { last = (point, .now) }
 
+    var point: CGPoint? { last.flatMap { Self.isFresh($0.at) ? $0.point : nil } }
+
     var source: BubbleSource {
-        guard let last, Self.isFresh(last.at) else { return .unanchored }
-        return .press(last.point, left: lane.flatMap { $0.contains(last.point.x) ? $0.lowerBound : nil })
+        guard let point else { return .unanchored }
+        return .press(point, left: lane.flatMap { $0.contains(point.x) ? $0.lowerBound : nil })
     }
 
     static func reopens(closedAt at: ContinuousClock.Instant?) -> Bool { at.map(isFresh) ?? false }
