@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 开没开由调用方持有，`head` 里的按钮经 `grow` 开合。
 /// 里面的高度只在开合时变：长大的动画里挨一下不带动画的改高，整块玻璃就有几帧不画。面板能长到的高不让键盘：键盘起落时里面不跟着重排（Cue 的名牌开面板前先收起键盘，按的是收完的高）。
-/// 只放在页自己画的那一排里（窄屏的 Cue 页、iPad 右侧的 Cue 面板，`HeaderHost`）。额度不用它：额度是从钮长出的居中浮窗（`popup`）。
+/// 只放在页自己画的那一排里（窄屏的 Cue 页、iPad 右侧的 Cue 面板，`HeaderHost`）。额度不用它：额度是从钮长出的气泡（`bubble`）。
 struct GrowPanel<Head: View, Panel: View>: View {
     @Binding var open: Bool
     let radius: CGFloat

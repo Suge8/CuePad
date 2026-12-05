@@ -117,8 +117,6 @@ forbid "不设“⋯”钮：这一页那样东西自己的操作（改名、置
   '\bImage\(\.more\)|\bicon:\s*\.more\b'
 forbid "输入框的占位字是四五个字的动宾短语（“补一句”“写下任务”），不带标点后的说明、不解释机制：能不能空着由提交钮亮不亮说" \
   '\bprompt:\s*"(?:[^"\\]*[：，。；（][^"\\]*|[^"\\]{9,})"' 'App/Sources/UI/Debug/**' '**/Tests/**'
-FORBID_IN="App/Sources/UI/Wide" forbid "宽屏里点一颗钮看明细用 bubble（挨着钮长出），不用 popup（居中浮窗，手机窄屏的）：明细离开了点的地方，看不出它属于谁" \
-  '\.popup\(isPresented'
 forbid "可选中的文字用 selectable()、alwaysSelectable()（Selectable.swift）：SwiftUI 按环境里的 tint 画选区，直接写 textSelection 的选区是根上的墨色，和输入框的强调色不一样" \
   '\.textSelection\(' '**/Components/Selectable.swift'
 # 例外：系统弹窗（alert）里只认系统输入框，它的颜色由 UIKit 那条管（IOSAppDelegate）
