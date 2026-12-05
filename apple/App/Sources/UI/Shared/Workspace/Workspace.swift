@@ -58,8 +58,9 @@ final class Workspace {
             if let liveFill, !showsLivePreview(liveFill.session) { endLiveFill() }
         }
     }
-    /// 宽屏变窄那一下的样子：窄屏装不下一排里的全部（页与会话同屏、几条灵感、活预览），原样变回宽屏时照它摆回去；窄屏上动过导航就不认了。
-    @ObservationIgnored var widened: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
+    /// 上一次宽窄互换时两边各是什么样：哪一边都装不下另一边的全部（宽屏一排里页与会话同屏、几条灵感、活预览；窄屏每格各一摞），
+    /// 原样换回去时照它摆回，不从这一边重新推；这一边动过导航就不认了。
+    @ObservationIgnored var layoutPair: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
     var projectForm: ProjectFormRequest?
     var cueFocusPending = false
     let cue: CueWatch
@@ -386,6 +387,10 @@ final class Workspace {
         let settings = services.settings
         if let saved = settings.currentProject, !ids.contains(saved) { settings.currentProject = nil }
         for case .project(let id) in shownRoutes where !ids.contains(id) { leave(.project(id)) }
+        // 宽窄互换记下的另一边里还有删掉的项目：不认它了，换回去时从眼下这一边推（灵感与文件由盯着它们的那两条观察在换回后退掉）
+        if let pair = layoutPair, (pair.narrow.routes + pair.wide.panes.compactMap(\.route)).contains(where: { if case .project(let id) = $0 { !ids.contains(id) } else { false } }) {
+            layoutPair = nil
+        }
         #if os(macOS)
         pages.forget(projectsNotIn: ids)
         #endif
