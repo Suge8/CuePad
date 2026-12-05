@@ -340,41 +340,47 @@ extension Workspace {
         guard next != layout else { return }
         switch navigation {
         case .wide(let state):
-            var narrow = NarrowNavigation()
-            if let page = state.page { narrow.select(page) }
-            if !state.sessions.isEmpty {
-                narrow.turn(to: .cue)
-                narrow.path += state.sessions.map { .session($0) }
-            }
-            if let card = state.cards.first {
-                if case .session(let top)? = narrow.path.last { narrow.dock = IdeaDock(card: card, session: top.id) } else { narrow.push(.card(card)) }
-            }
-            if let overlay { narrow.push(overlay.route) }
-            widened = (narrow, state, overlay)
+            let narrow = layoutPair.flatMap { $0.wide == state && $0.overlay == overlay ? $0.narrow : nil } ?? narrowed(state)
+            layoutPair = (narrow, state, overlay)
             overlay = nil
             navigation = .narrow(narrow)
-        case .narrow(var state):
-            defer { widened = nil }
-            if let widened, widened.narrow == state {
-                navigation = .wide(widened.wide)
-                overlay = widened.overlay
-                return
-            }
-            let covering = state.path.last.flatMap(Overlay.init)
-            if covering != nil { state.path.removeLast() }
-            var wide = WideNavigation()
-            let dock = state.dock.flatMap { $0.session == nil ? nil : $0.card }
-            let sessions = state.path.reversed().prefix { if case .session = $0 { true } else { false } }.prefix(WideNavigation.maxPanes - (dock == nil ? 0 : 1)).reversed()
-            if !sessions.isEmpty {
-                wide = WideNavigation(sessions.compactMap { if case .session(let route) = $0 { .session(route) } else { nil } } + (dock.map { [.card($0)] } ?? []))
-            } else if let page = state.path.last {
-                wide = WideNavigation(page == .cue ? [] : [.page(page)])
-            } else if state.tab != .cue {
-                wide = WideNavigation([.page(state.tab.root)])
-            }
+        case .narrow(let state):
+            let (wide, covering) = layoutPair.flatMap { $0.narrow == state ? ($0.wide, $0.overlay) : nil } ?? Self.widened(state)
+            layoutPair = (state, wide, covering)
             navigation = .wide(wide)
             overlay = covering
         }
+    }
+
+    private func narrowed(_ state: WideNavigation) -> NarrowNavigation {
+        var narrow = NarrowNavigation()
+        if let page = state.page { narrow.select(page) }
+        if !state.sessions.isEmpty {
+            narrow.turn(to: .cue)
+            narrow.path += state.sessions.map { .session($0) }
+        }
+        if let card = state.cards.first {
+            if case .session(let top)? = narrow.path.last { narrow.dock = IdeaDock(card: card, session: top.id) } else { narrow.push(.card(card)) }
+        }
+        if let overlay { narrow.push(overlay.route) }
+        return narrow
+    }
+
+    /// 宽屏只摆眼前这一格的那一摞；别的格停在哪由 `layoutPair` 记着，原样换回窄屏时还在。
+    private static func widened(_ narrow: NarrowNavigation) -> (WideNavigation, Overlay?) {
+        var state = narrow
+        let covering = state.path.last.flatMap(Overlay.init)
+        if covering != nil { state.path.removeLast() }
+        let dock = state.dock.flatMap { $0.session == nil ? nil : $0.card }
+        let sessions = state.path.reversed().prefix { if case .session = $0 { true } else { false } }.prefix(WideNavigation.maxPanes - (dock == nil ? 0 : 1)).reversed()
+        if !sessions.isEmpty {
+            return (WideNavigation(sessions.compactMap { if case .session(let route) = $0 { .session(route) } else { nil } } + (dock.map { [.card($0)] } ?? [])), covering)
+        } else if let page = state.path.last {
+            return (WideNavigation(page == .cue ? [] : [.page(page)]), covering)
+        } else if state.tab != .cue {
+            return (WideNavigation([.page(state.tab.root)]), covering)
+        }
+        return (WideNavigation(), covering)
     }
 }
 
