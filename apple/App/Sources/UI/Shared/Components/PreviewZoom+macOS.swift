@@ -143,7 +143,7 @@ final class PreviewZoom: NSScrollView, PreviewShowing {
         let shown = CGRect(
             x: (visible.minX - picture.minX) / picture.width, y: (visible.minY - picture.minY) / picture.height,
             width: visible.width / picture.width, height: visible.height / picture.height)
-        return .picture(contents, PreviewFrame(rect: visible, shown: shown))
+        return .picture(contents, FlightFrame(rect: visible, shown: shown))
     }
 
     fileprivate func pan(by delta: CGSize) {

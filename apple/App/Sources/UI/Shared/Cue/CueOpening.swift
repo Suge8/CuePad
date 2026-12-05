@@ -124,7 +124,7 @@ private struct OpeningStage: ViewModifier {
 }
 
 private struct OpeningProbe {
-    final class Probe: RelayAnchorBase {
+    final class Probe: PlatformView {
         var reduceMotion = false
         var edge = CGColor(gray: 0, alpha: 1)
 
@@ -140,7 +140,7 @@ private struct OpeningProbe {
         #else
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard let window, let root = RelayAnchorView.rootLayer(of: window) else { return }
+            guard let window, let root = FlightAnchor.rootLayer(of: window) else { return }
             var ink = CGColor(gray: 0, alpha: 1)
             window.effectiveAppearance.performAsCurrentDrawingAppearance { ink = NSColor(named: "LaunchBackground")!.cgColor }
             CueOpening.shared.play(

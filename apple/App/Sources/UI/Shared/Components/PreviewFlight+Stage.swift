@@ -19,6 +19,7 @@ extension PreviewFlight {
             mark.kind = kind
             mark.page = page
             mark.dark = context.environment.colorScheme == .dark
+            mark.reduceMotion = context.environment.accessibilityReduceMotion
             mark.paper = NSColor(context.environment.palette.paper).cgColor
             mark.chrome = chrome
             mark.landed = { landed = $0 }
@@ -33,6 +34,7 @@ extension PreviewFlight.Stage {
         var kind: PreviewKind?
         var page: String?
         var dark = false
+        var reduceMotion = false
         var paper: CGColor?
         var chrome = EdgeInsets()
         var landed: (Bool) -> Void = { _ in }
@@ -76,7 +78,7 @@ struct PreviewPlace {
     let area: CGRect
     let paper: CGColor?
 
-    func cornered(_ frame: PreviewFrame) -> PreviewFrame {
+    func cornered(_ frame: FlightFrame) -> FlightFrame {
         let rect = frame.rect, reach: CGFloat = 0.5
         let sides = abs(rect.minX - panel.minX) < reach || abs(rect.maxX - panel.maxX) < reach
         let ends = abs(rect.minY - panel.minY) < reach || abs(rect.maxY - panel.maxY) < reach
@@ -86,19 +88,19 @@ struct PreviewPlace {
         return frame
     }
 
-    func frame(of image: Any, aspect: CGFloat?, crop: Alignment) -> PreviewFrame {
+    func frame(of image: Any, aspect: CGFloat?, crop: Alignment) -> FlightFrame {
         guard kind.thumbnail != .picture, area.width > 0, area.height > 0 else {
-            return PreviewFrame(filling: rect(aspect: aspect ?? PreviewFrame.aspect(of: image)), with: image, crop: crop)
+            return FlightFrame(filling: rect(aspect: aspect ?? FlightFrame.aspect(of: image)), with: image, crop: crop)
         }
         if let page {
-            var frame = PreviewFrame(filling: page, with: image, crop: crop)
+            var frame = FlightFrame(filling: page, with: image, crop: crop)
             frame.page = page
             frame.paper = paper
             frame.rect = area
             return frame
         }
-        let height = area.width / max(PreviewFrame.aspect(of: image), 0.01), shown = min(area.height, height)
-        return PreviewFrame(
+        let height = area.width / max(FlightFrame.aspect(of: image), 0.01), shown = min(area.height, height)
+        return FlightFrame(
             rect: CGRect(x: area.minX, y: area.maxY - shown, width: area.width, height: shown),
             shown: CGRect(x: 0, y: 1 - shown / height, width: 1, height: shown / height))
     }

@@ -109,7 +109,7 @@ extension DebugScene {
             { await saysIfAsked(services, visit: { workspace.show(.cue) }, back: { workspace.show(from) }) },
             { await awayIfAsked(services.store) },
             { await closeIfAsked(workspace) },
-            { await openMenuIfAsked() },
+            { await openMenuIfAsked(workspace) },
         ]
         #else
         let from = (workspace.mainRoute, workspace.path)

@@ -95,12 +95,19 @@ struct CoverLayer: View {
     }
 }
 
-/// 打开、收起都是原地淡入淡出，不动几何：前台每帧几何变化会让 AppKit 重算整窗的鼠标跟踪区。编辑器挂好了才淡入，收起后等淡完才撤（`gone`）。
+/// 墙上那张卡还在屏上时，打开是它长成这一层、关上缩回去（`CardFlight`，飞的是渲染端的一层纸）；否则与减弱动态效果时原地淡入淡出。
+/// 都不动这一层的几何：前台每帧几何变化会让 AppKit 重算整窗的鼠标跟踪区。编辑器挂好、纸飞到了才露出，收起后等淡完、纸落回卡上才撤（`gone`）。
 private struct CardCover: View {
     let cardID: UUID
     let gone: () -> Void
     @Environment(Workspace.self) private var workspace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mounted = false
+    @State private var ready = false
+    /// 正飞过来：编辑器挂好了也等飞到再露。
+    @State private var flying = false
+    /// 这一次是飞来的：到了当场露出，纸在上面淡掉。
+    @State private var flew = false
     @State private var shown = false
     @State private var settled = false
     @State private var faded = false
@@ -109,39 +116,75 @@ private struct CardCover: View {
 
     var body: some View {
         ZStack {
-            if mounted { IdeaPane(cardID: cardID, covers: true, close: { workspace.close(.card(cardID)) }, ready: reveal) }
+            if mounted {
+                IdeaPane(cardID: cardID, covers: true, close: { workspace.close(.card(cardID)) }, ready: {
+                    ready = true
+                    reveal()
+                })
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(shown ? 1 : 0)
         .allowsHitTesting(shown)
+        .cardFlightCover()
         .debugSettling(isOpen ? !settled : !faded)
         .task {
             await NextFrame.wait()
-            if isOpen { mounted = true }
+            if isOpen { await open() }
         }
         .onChange(of: isOpen) {
-            if !isOpen { collapse() } else if mounted { reveal() }
+            if !isOpen { collapse() } else if mounted { Task { await open() } }
         }
+    }
+
+    private func open() async {
+        flew = workspace.cardFlight.depart(cardID, flies: !reduceMotion)
+        flying = flew
+        if !mounted {
+            // 起飞先上屏，挂编辑器的那次重排排在后面，不压住起飞的头几帧
+            if flew { await NextFrame.wait() }
+            mounted = true
+        }
+        guard flew else { return reveal() }
+        guard await workspace.cardFlight.arrived(cardID) else { return }
+        flying = false
+        reveal()
     }
 
     private func reveal() {
-        guard isOpen else { return }
+        guard isOpen, ready, !flying, !shown else { return }
         #if os(macOS)
         workspace.presses.opened(cardID)
         #endif
-        withAnimation(Motion.fade) { shown = true } completion: { settled = true }
+        guard flew else { return withAnimation(Motion.fade) { shown = true } completion: { settled = true } }
+        withTransaction(Transaction(animation: nil)) { shown = true }
+        workspace.cardFlight.land(cardID)
+        Task {
+            try? await Task.sleep(for: .seconds(Motion.Fade.duration))
+            settled = true
+        }
     }
 
     private func collapse() {
-        withAnimation(Motion.fade) {
-            shown = false
-        } completion: {
-            faded = true
-            #if os(macOS)
-            workspace.finishClosingCard()
-            #endif
-            gone()
+        flying = false
+        settled = false
+        // 放到旁边并排的不缩回墙上：它在旁边那一块接着开着
+        let landing = workspace.cardFlight.home(cardID, flies: !reduceMotion && !workspace.panes.contains(.card(cardID)))
+        withAnimation(Motion.fade) { shown = false } completion: { if landing == nil { finish() } }
+        guard let landing else { return }
+        Task {
+            await landing.value
+            finish()
         }
+    }
+
+    private func finish() {
+        guard !isOpen else { return }
+        faded = true
+        #if os(macOS)
+        workspace.finishClosingCard()
+        #endif
+        gone()
     }
 }
 
