@@ -145,7 +145,9 @@ private struct PopupGrow: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let growth = Growth(progress: progress, source: nil)
-        let shape = GrowShape(base: RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous), progress: growth.clamped, from: source)
+        let capsule = min(source.width, source.height) / 2
+        let radius = capsule + (Radius.sheet - capsule) * growth.clamped
+        let shape = GrowShape(base: RoundedRectangle(cornerRadius: radius, style: .continuous), progress: growth.clamped, from: source)
         content
             .opacity(growth.textOpacity)
             .clipShape(shape)

@@ -191,13 +191,23 @@ private struct BubbleGrow: ViewModifier, Animatable {
         let standIn = Growth.standIn(palette, reduceTransparency: reduceTransparency)
         // 玻璃与字是一整块，没法只淡字：外形先是同色的实底（伸出终位的那段垫在下面，其余盖在上面），长过 `textFrom` 后实底退、整块淡入。
         // 三层各自给透明度、不在外面再包一层：SwiftUI 的透明度落到每一层上，包在外面时盖着的那层也半透，收尾几帧字从底下透出来（录屏可见）。
-        // 实底两层常驻只改透明度：按进度插入撤走的层带着自己的淡入淡出
+        // 实底两层常驻只改透明度：按进度插入撤走的层带着自己的淡入淡出。
+        // 垫在下面的那层只在 Mac 垫到长成：那里玻璃不透、与实底同色；手机与 iPad 的玻璃透，垫到长成那一帧从纸色跳成透出底下的玻璃（录屏可见），跟盖着的那层一起退
+        let behind = Self.behindUntilSettled ? (progress < 1 ? growth.glassOpacity : 0) : growth.glassOpacity * (1 - growth.textOpacity)
         return content
             .opacity(growth.textOpacity)
             .clipShape(shape.clipping)
-            .background { shape.fill(standIn).opacity(progress < 1 ? growth.glassOpacity : 0) }
+            .background { shape.fill(standIn).opacity(behind) }
             .overlay { shape.fill(standIn).opacity(growth.glassOpacity * (1 - growth.textOpacity)).allowsHitTesting(false) }
     }
+
+    private static let behindUntilSettled: Bool = {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }()
 }
 
 nonisolated private struct BubbleGrowShape: Shape {
