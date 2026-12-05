@@ -56,7 +56,7 @@ struct AlertRoutingTests {
         #expect(workspace.shownSessions == [ViewerKeeper.Page(id: session.id, sessionID: "atlas")])
         #expect(app.services.pendingDeepLink == nil)
         #if os(iOS)
-        #expect(workspace.path.first == .project(Project.defaultID))
+        #expect(workspace.narrowTab == .cue && workspace.narrowStack(.projects) == [.project(Project.defaultID)], "会话开在 Cue 那一格，项目页留在它自己那一格")
         #endif
     }
 

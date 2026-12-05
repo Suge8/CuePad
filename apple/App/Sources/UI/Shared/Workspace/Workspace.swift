@@ -393,7 +393,7 @@ final class Workspace {
 
     private var shownRoutes: [Route] {
         let routes: [Route] = switch navigation {
-        case .narrow(let state): state.path
+        case .narrow(let state): state.routes
         case .wide(let state): state.panes.compactMap(\.route)
         }
         return routes + [overlay?.route].compactMap(\.self)

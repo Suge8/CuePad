@@ -72,12 +72,16 @@ struct RouteView: View {
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.headerHost) private var host
+    @Environment(\.narrowBarClearance) private var barClearance
 
     var body: some View {
         // 页顶由系统滚动边缘效果隔开正文；底部仍透过回复框，状态栏模糊由窗口负责。
         // 系统分组列表默认顶边清掉，第一行只按栏头安全区与 contentGap 让位。
         page.contentMargins(.top, 0, for: .scrollContent)
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
+            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方
+            .safeAreaPadding(.bottom, barClearance)
+            .toolbarVisibility(.hidden, for: .tabBar)
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)

@@ -19,7 +19,7 @@ extension Workspace {
     func keepLivePreviews() {
         let open: Set<UUID> = switch navigation {
         case .wide(let state): Set(state.sessions.map(\.id))
-        case .narrow(let state): Set(state.path.compactMap { if case .session(let route) = $0 { route.id } else { nil } })
+        case .narrow(let state): Set(state.routes.compactMap { if case .session(let route) = $0 { route.id } else { nil } })
         }
         livePreviews.keep(open)
     }

@@ -4,10 +4,87 @@ enum NavigationPane: String, CaseIterable {
     case projects, progress
 }
 
+/// 手机底部的几格：一天要去很多次的三处，同宽屏会话条顶上的 Cue、进展与项目。会话与全局的入口（搜索、设置、额度）在侧栏里，同宽屏的会话条。
+enum NarrowTab: Int, CaseIterable {
+    case cue, progress, projects
+
+    var root: Route {
+        switch self {
+        case .cue: .cue
+        case .progress: .progress
+        case .projects: .shelf
+        }
+    }
+
+    init?(root route: Route) {
+        guard let tab = Self.allCases.first(where: { $0.root == route }) else { return nil }
+        self = tab
+    }
+}
+
+/// 手机的导航：底部几格，每格一摞自己推入的页（`stacks`，根页由格定），换格不动别的格停在哪。
+/// 会话只在 Cue 那一格、项目页只在项目那一格（同宽屏"一个会话只在一处"）：从别的格打开，就换到它的格、把那一摞换成它；别的页推在当前这一格上。
+/// 边聊边看的那条灵感（`dock`）跟着 Cue 那一摞走。侧栏（`sidebarOpen`）从左边拉出来、这几格让到右边，去了别处就收起。
 struct NarrowNavigation: Equatable {
-    var path: [Route] = [] { didSet { dock = dock?.following(path) } }
-    var sidebarOpen = false { didSet { if sidebarOpen, dock?.session == nil { dock = nil } } }
+    private(set) var tab = NarrowTab.cue
+    private var stacks: [NarrowTab: [Route]] = [:]
     var dock: IdeaDock?
+    var sidebarOpen = false { didSet { if sidebarOpen, dock?.session == nil { dock = nil } } }
+
+    var path: [Route] {
+        get { stack(of: tab) }
+        set { set(newValue, on: tab) }
+    }
+
+    func stack(of tab: NarrowTab) -> [Route] { stacks[tab] ?? [] }
+
+    var routes: [Route] { NarrowTab.allCases.flatMap(stack) }
+
+    /// 这一页没了（删掉的灵感、项目、文件）：哪一格的那一摞里有它，就退到它底下。
+    mutating func leave(_ route: Route) {
+        for tab in NarrowTab.allCases {
+            if let index = stack(of: tab).firstIndex(of: route) { set(Array(stack(of: tab)[..<index]), on: tab) }
+        }
+    }
+
+    mutating func set(_ path: [Route], on tab: NarrowTab) {
+        stacks[tab] = path.isEmpty ? nil : path
+        if tab == .cue { dock = dock?.following(path) }
+    }
+
+    /// 换到这一格，它那一摞原样留着。还在给灵感挑会话时离开 Cue，挑就作罢。
+    mutating func turn(to next: NarrowTab) {
+        if next != .cue, dock?.session == nil { dock = nil }
+        tab = next
+        sidebarOpen = false
+    }
+
+    mutating func select(_ route: Route) {
+        if let home = NarrowTab(root: route) {
+            turn(to: home)
+            path = []
+        } else if let home = Self.home(of: route) {
+            turn(to: home)
+            path = [route]
+        } else {
+            push(route)
+        }
+    }
+
+    mutating func push(_ route: Route) {
+        if NarrowTab(root: route) != nil { return select(route) }
+        if let home = Self.home(of: route), home != tab { return select(route) }
+        path = path.firstIndex(of: route).map { Array(path[...$0]) } ?? path + [route]
+        sidebarOpen = false
+    }
+
+    private static func home(of route: Route) -> NarrowTab? {
+        switch route {
+        case .session: .cue
+        case .project: .projects
+        default: nil
+        }
+    }
 }
 
 struct IdeaDock: Equatable {
@@ -202,7 +279,7 @@ extension Workspace {
 
     var mainRoute: Route {
         switch navigation {
-        case .narrow(let state): state.path.last ?? (state.sidebarOpen ? sidebarRoute : .cue)
+        case .narrow(let state): state.path.last ?? state.tab.root
         case .wide(let state): state.panes.lazy.compactMap(\.route).first ?? .progress
         }
     }
@@ -230,7 +307,6 @@ extension Workspace {
     }
 
     var navigationPane: NavigationPane { services.settings.navigationPane }
-    var sidebarRoute: Route { navigationPane == .projects ? .shelf : .progress }
     var browseRoute: Route { Self.browseRoute(services.settings) }
 
     static func browseRoute(_ settings: AppSettings) -> Route {
@@ -244,7 +320,7 @@ extension Workspace {
         openTask = nil
         services.settings.navigationPane = pane
         switch layout {
-        case .narrow: navigation = .narrow(NarrowNavigation(sidebarOpen: true))
+        case .narrow: selectNarrow(browseRoute)
         case .wide: selectWide(browseRoute)
         }
     }
@@ -264,18 +340,16 @@ extension Workspace {
         guard next != layout else { return }
         switch navigation {
         case .wide(let state):
-            var narrow: NarrowNavigation
-            switch state.page {
-            case .shelf?, .progress?: narrow = NarrowNavigation(sidebarOpen: true)
-            case .project(let id)?: narrow = NarrowNavigation(path: [.project(id)], sidebarOpen: true)
-            case let page?: narrow = NarrowNavigation(path: [page])
-            case nil: narrow = NarrowNavigation()
+            var narrow = NarrowNavigation()
+            if let page = state.page { narrow.select(page) }
+            if !state.sessions.isEmpty {
+                narrow.turn(to: .cue)
+                narrow.path += state.sessions.map { .session($0) }
             }
-            for session in state.sessions { narrow.path.append(.session(session)) }
             if let card = state.cards.first {
-                if case .session(let top)? = narrow.path.last { narrow.dock = IdeaDock(card: card, session: top.id) } else { narrow.path.append(.card(card)) }
+                if case .session(let top)? = narrow.path.last { narrow.dock = IdeaDock(card: card, session: top.id) } else { narrow.push(.card(card)) }
             }
-            if let overlay { narrow.path.append(overlay.route) }
+            if let overlay { narrow.push(overlay.route) }
             widened = (narrow, state, overlay)
             overlay = nil
             navigation = .narrow(narrow)
@@ -295,8 +369,8 @@ extension Workspace {
                 wide = WideNavigation(sessions.compactMap { if case .session(let route) = $0 { .session(route) } else { nil } } + (dock.map { [.card($0)] } ?? []))
             } else if let page = state.path.last {
                 wide = WideNavigation(page == .cue ? [] : [.page(page)])
-            } else if state.sidebarOpen {
-                wide = WideNavigation([.page(browseRoute)])
+            } else if state.tab != .cue {
+                wide = WideNavigation([.page(state.tab.root)])
             }
             navigation = .wide(wide)
             overlay = covering
@@ -307,7 +381,7 @@ extension Workspace {
 extension Workspace.Navigation {
     var trail: String {
         switch self {
-        case .narrow(let state): return (["cue"] + state.path.map(\.trail)).joined(separator: " > ") + (state.sidebarOpen ? " + sidebar" : "")
+        case .narrow(let state): return ([state.tab.root.trail] + state.path.map(\.trail)).joined(separator: " > ")
         case .wide(let state):
             return "wide " + state.panes.map { pane in
                 switch pane {

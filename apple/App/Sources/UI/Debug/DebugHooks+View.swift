@@ -22,14 +22,6 @@ extension View {
     }
 
     #if os(iOS)
-    func debugExposesQuota(_ toggle: @escaping () -> Void) -> some View {
-        #if DEBUG
-        onAppear { if DebugHooks.scripted { DebugScene.toggleQuota = toggle } }
-        #else
-        self
-        #endif
-    }
-
     func debugExposesModals(_ host: ModalHost) -> some View {
         #if DEBUG
         onAppear { DebugScene.modals = host }

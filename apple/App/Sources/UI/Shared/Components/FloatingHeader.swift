@@ -65,7 +65,6 @@ extension View {
 enum HeaderHost: Equatable {
     case navigationBar
     case page
-    case sidebar
     case panel
     case column
 }
@@ -105,8 +104,6 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
         let covered = modals?.modal?.inPage == true
         Group {
             switch host {
-            case .sidebar:
-                content.safeAreaPadding(.top, clearance)
             case .column:
                 content
                     .safeAreaPadding(.top, Bars.contentGap)
@@ -327,7 +324,7 @@ private struct Widening: Layout {
     }
 }
 
-private struct HeaderDetail: View {
+struct HeaderDetail: View {
     let text: Dotted?
     @Environment(\.palette) private var palette
 
