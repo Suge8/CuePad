@@ -16,7 +16,6 @@ enum DebugScene {
     static var toggleTaskFold: () -> Void = {}
     static var toggleCuePanel: () -> Void = {}
     #if os(iOS)
-    static var toggleQuota: () -> Void = {}
     static weak var modals: ModalHost?
     #endif
 

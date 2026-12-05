@@ -1,10 +1,24 @@
 import Foundation
 
 extension Workspace {
-    func setNarrowPath(_ next: [Route]) {
-        guard layout == .narrow else { return }
+    var narrowTab: NarrowTab { if case .narrow(let state) = navigation { state.tab } else { .cue } }
+
+    func narrowStack(_ tab: NarrowTab) -> [Route] { if case .narrow(let state) = navigation { state.stack(of: tab) } else { [] } }
+
+    /// 系统导航栈报来的那一摞（滑回、点返回、再点一次所在的格退到根）。
+    func setNarrowPath(_ next: [Route], on tab: NarrowTab) {
+        guard case .narrow(var state) = navigation, state.stack(of: tab) != next else { return }
         if let route = next.last { remember(route) }
-        path = next
+        state.set(next, on: tab)
+        navigation = .narrow(state)
+    }
+
+    func turn(to tab: NarrowTab) {
+        guard case .narrow(var state) = navigation, state.tab != tab else { return }
+        openTask = nil
+        remember(tab.root)
+        state.turn(to: tab)
+        navigation = .narrow(state)
     }
 
     func showNarrow(_ route: Route) {
@@ -12,27 +26,16 @@ extension Workspace {
     }
 
     func selectNarrow(_ route: Route) {
+        guard case .narrow(var state) = navigation else { return }
         remember(route)
-        switch route {
-        case .cue: navigation = .narrow(NarrowNavigation())
-        case .shelf, .progress: navigation = .narrow(NarrowNavigation(sidebarOpen: true))
-        case .project: navigation = .narrow(NarrowNavigation(path: [route], sidebarOpen: true))
-        default: navigation = .narrow(NarrowNavigation(path: [route]))
-        }
+        state.select(route)
+        navigation = .narrow(state)
     }
 
     func pushNarrow(_ route: Route) {
-        switch route {
-        case .cue, .shelf, .progress: return selectNarrow(route)
-        default: break
-        }
         guard case .narrow(var state) = navigation else { return }
         remember(route)
-        if let index = state.path.firstIndex(of: route) {
-            state.path = Array(state.path[...index])
-        } else {
-            state.path.append(route)
-        }
+        state.push(route)
         navigation = .narrow(state)
     }
 
@@ -40,8 +43,10 @@ extension Workspace {
     var pickingDock: Bool { ideaDock.map { $0.session == nil } ?? false }
 
     func pickDock(_ card: UUID) {
-        guard layout == .narrow else { return }
-        navigation = .narrow(NarrowNavigation(dock: IdeaDock(card: card)))
+        guard case .narrow(var state) = navigation else { return }
+        state.select(.cue)
+        state.dock = IdeaDock(card: card)
+        navigation = .narrow(state)
         say("选一个会话", tone: .pick, action: NoticeAction(title: String(localized: "取消")) { $0.setDock(nil) })
     }
 

@@ -113,9 +113,8 @@ forbid "家目录只经 UserHome（CueStore）取：读写各家 Agent 的走 Ag
 
 FORBID_U=1 forbid "通知先订再消费：任务外先 let 流，任务里 for await 它。for await 那行才订，此前发的就丢了；不怕丢的行尾写「// 晚订：理由」" \
   'for (?:try )?await\b[^{]*?\bin [^{]*?\.notifications\(named:(?!.*// 晚订：)'
-# 例外：手机会话条底栏的「更多」是系统标签栏的惯例位
 forbid "不设“⋯”钮：这一页那样东西自己的操作（改名、置顶、删除）点标题出，常用的直接摆成钮；收进“⋯”的东西没人找得到，也看不出哪些常用（被改回过两次）" \
-  '\bImage\(\.more\)|\bicon:\s*\.more\b' '**/iOS/NarrowSidebarBar.swift'
+  '\bImage\(\.more\)|\bicon:\s*\.more\b'
 forbid "输入框的占位字是四五个字的动宾短语（“补一句”“写下任务”），不带标点后的说明、不解释机制：能不能空着由提交钮亮不亮说" \
   '\bprompt:\s*"(?:[^"\\]*[：，。；（][^"\\]*|[^"\\]{9,})"' 'App/Sources/UI/Debug/**' '**/Tests/**'
 FORBID_IN="App/Sources/UI/Wide" forbid "宽屏里点一颗钮看明细用 bubble（挨着钮长出），不用 popup（居中浮窗，手机窄屏的）：明细离开了点的地方，看不出它属于谁" \

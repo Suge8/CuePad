@@ -31,8 +31,10 @@ extension IOSInteractionBench {
                 await step("滑动开侧栏", swipeWindow, .swipe(from: CGPoint(x: left, y: mid), to: CGPoint(x: right, y: mid))) {}
             }
             if wants("滑动收侧栏") {
-                await land(.progress)
-                await step("滑动收侧栏", swipeWindow, .swipe(from: CGPoint(x: bounds.width - 8, y: mid), to: CGPoint(x: left, y: mid))) {}
+                await land(.cue)
+                workspace.sidebarOpen = true
+                await Task.wait(for: .seconds(1))
+                await step("滑动收侧栏", swipeWindow, .swipe(from: CGPoint(x: right, y: mid), to: CGPoint(x: left, y: mid))) {}
             }
             guard wants("右滑返回") else { continue }
             await land(.cue)
@@ -57,8 +59,8 @@ extension IOSInteractionBench {
             default: "\(route)"
             }
         }
-        let root: Route = workspace.sidebarOpen ? workspace.sidebarRoute : .cue
-        var text = ([root] + workspace.path).map(brief).joined(separator: ">")
+        let root = workspace.narrowTab.root
+        var text = ([root] + workspace.path).map(brief).joined(separator: ">") + (workspace.sidebarOpen ? " 侧栏开" : "")
         if workspace.mainRoute == .progress, let offset = boardOffset(in: window) { text += " 行横移=\(offset)" }
         return text
     }
@@ -76,7 +78,7 @@ extension IOSInteractionBench {
         }
     }
 
-    /// 手指按得到的视图：整个在屏内，中心点的命中落在它里面。根上 Cue 与侧栏两段都建着，挪到屏外的那层 UIKit 的 frame 可能还在屏内，只看 frame 会认错页。
+    /// 手指按得到的视图：整个在屏内，中心点的命中落在它里面。藏着的侧栏与别的格 UIKit 的 frame 可能还在屏内，只看 frame 会认错页。
     private static func onScreen(_ view: UIView, _ window: UIWindow) -> CGRect? {
         let frame = view.convert(view.bounds, to: window)
         guard !view.isHidden, view.alpha > 0, window.bounds.contains(frame),

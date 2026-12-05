@@ -54,12 +54,9 @@ extension Workspace {
         }
         switch navigation {
         case .narrow(var state):
-            let index = state.path.firstIndex(of: route)
-            let docked = if case .card(let id) = route { state.dock?.card == id } else { false }
-            guard index != nil || docked else { return }
-            if docked { state.dock = nil }
-            if let index { state.path = Array(state.path[..<index]) }
-            navigation = .narrow(state)
+            if case .card(let id) = route, state.dock?.card == id { state.dock = nil }
+            state.leave(route)
+            if case .narrow(let was) = navigation, was != state { navigation = .narrow(state) }
         case .wide(var state):
             if let index = state.panes.firstIndex(where: { $0.card.map { .card($0) == route } ?? false }) {
                 state.close(at: index)
