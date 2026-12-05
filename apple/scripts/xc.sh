@@ -3,7 +3,7 @@
 # 或自己起停 CuePad，会被 .pi/extensions/xc-guard.ts 拦下）。
 #   xc.sh check                                     提交前的门：lint.sh、运行时编的着色器（shaders.swift）、CuePadKit 的 swift build、iOS 编译（连测试目标）、Mac App 连测试目标的整模块编译（只在 Mac 编的测试，如 #if os(macOS) 的，警告也在这里拦）、Mac App 不带 DEBUG 的编译（#if DEBUG 的正式版那边只在这里编到）；
 #                                                   自己的 Swift 源文件（App、CuePadKit）有一条编译警告就失败，第三方与生成的代码不算（_build.sh 的 own_warnings）
-#   xc.sh signoff                                   合并前的门：本机跑 check、test kit、test mac，全过才给 HEAD 这个提交记 GitHub 状态，主干规则认它（signoff.sh 头注释）
+#   xc.sh signoff                                   合并前的门：本机跑 check、test kit、test mac、test ios，全过才给 HEAD 这个提交记 GitHub 状态，主干规则认它（signoff.sh 头注释）
 #   xc.sh land [PR 号或分支] [--red]                  合并：主干最近一遍云端检查红着就停下、列出红的用例，合完把主检出快进（land.sh 头注释）
 #   xc.sh build <mac|ios|ipad>
 #   xc.sh strings                                   编 mac 与 ios，把界面文字收进 String Catalog，列出缺英文的（strings.py 头注释）
