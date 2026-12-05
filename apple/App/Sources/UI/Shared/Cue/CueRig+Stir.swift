@@ -177,6 +177,7 @@ extension CueRig {
             // 整只往前一点（朝看的人凑近：变大一点、往下一沉）再弹回，黑环甩半拍，折角跟着抖
             let times = [0, 0.12, 0.3, 0.46, 0.62, 0.8]
             hush = at + times.last!
+            holdBlink(until: hush)
             Self.shot(figure, "transform.scale.x", [0, 0.1, -0.03, 0.012, 0, 0], times: times, at: at)
             Self.shot(figure, "transform.scale.y", [0, 0.1, -0.03, 0.012, 0, 0], times: times, at: at)
             Self.shot(figure, "position.y", [0, 4, -1.5, 0.5, 0, 0], times: times, at: at)
@@ -192,6 +193,7 @@ extension CueRig {
         case .needed:
             // 欸？：往上一弹、眼睛睁大，再朝下看过去
             let times = [0, 0.12, 0.3, 0.5]
+            holdBlink(until: at + 0.65)
             Self.shot(figure, "position.y", [0, -5, 0.6, 0], times: times, at: at)
             Self.shot(figure, "transform.scale.y", [0, 0.04, -0.015, 0], times: times, at: at)
             for container in containers where container.slot == .eyes {

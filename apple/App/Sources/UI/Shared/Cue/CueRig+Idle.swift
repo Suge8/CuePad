@@ -10,6 +10,10 @@ extension CueRig {
         let signature: String
         let tracks: [Track]
         var anchor: CGPoint?
+        /// 眼睛那条里的眨眼：反应时单独从反应完了起重新数（`holdBlink`）
+        var blink: Track?
+
+        var animations: [CAAnimation] { (tracks + (blink.map { [$0] } ?? [])).map(\.animation) }
     }
 
     /// 换动法：旧的那条从此刻的样子弹回模型值（叠加式弹簧），新的从此刻起、从 0 起放（各轨在 0 时都是 0，含一开始慢慢挪到的偏移），
@@ -24,16 +28,31 @@ extension CueRig {
         }
         for (name, loop) in next where running[name]?.signature != loop.signature {
             if let anchor = loop.anchor { Self.pin(loop.layer, at: anchor) }
-            let group = CAAnimationGroup()
-            group.animations = loop.tracks.map(\.animation)
-            group.duration = Self.forever
-            group.isRemovedOnCompletion = false
-            group.beginTime = now
-            group.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
-            loop.layer.add(group, forKey: name)
+            loop.layer.add(Self.group(loop.animations, from: now), forKey: name)
         }
         running = next
         CATransaction.commit()
+    }
+
+    /// 整只动的反应（扑一下、欸？）放着时不眨：常驻的眨眼从 end 起重新数。换的是同一组、同一起点，眼睛别的轨不跳相位
+    func holdBlink(until end: CFTimeInterval) {
+        for (name, loop) in running {
+            // `animation(forKey:)` 给的那份不能改（改它是未定义行为，实测 Mac 上随后在别处崩掉），只读它的起点，另建一组
+            guard let blink = loop.blink, let began = loop.layer.animation(forKey: name)?.beginTime else { continue }
+            let restarted = blink.animation.copy() as! CAAnimation
+            restarted.beginTime = end - began
+            loop.layer.add(Self.group(loop.tracks.map(\.animation) + [restarted], from: began), forKey: name)
+        }
+    }
+
+    private static func group(_ animations: [CAAnimation], from begin: CFTimeInterval) -> CAAnimationGroup {
+        let group = CAAnimationGroup()
+        group.animations = animations
+        group.duration = forever
+        group.isRemovedOnCompletion = false
+        group.beginTime = begin
+        group.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
+        return group
     }
 
     private func loops(_ beat: CueBeat) -> [String: Loop] {
@@ -45,8 +64,8 @@ extension CueRig {
             let name = "\(container.part).\(container.slot)"
             switch container.part {
             case .eyeL, .eyeR:
-                let tracks = manner.eyes(container.part == .eyeL) + (manner.blink.map { [$0.track] } ?? [])
-                if !tracks.isEmpty { loops[name] = Loop(layer: container.idle, signature: "\(beat)", tracks: tracks) }
+                let tracks = manner.eyes(container.part == .eyeL), blink = manner.blink?.track
+                if !tracks.isEmpty || blink != nil { loops[name] = Loop(layer: container.idle, signature: "\(beat)", tracks: tracks, blink: blink) }
             case .ring:
                 if !manner.ring.isEmpty { loops[name] = Loop(layer: container.idle, signature: "\(beat)", tracks: manner.ring) }
             case .armL, .armR:
