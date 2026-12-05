@@ -7,6 +7,7 @@ struct TaskBubble: View {
         let task: UUID
         var step: UUID?
         let source: BubbleSource
+        var origin: SheetOrigin?
     }
 
     let request: Request
@@ -84,12 +85,12 @@ struct TaskBubbleSlot: View {
     var body: some View {
         @Bindable var workspace = workspace
         let source = source
-        Color.clear.panel(item: $workspace.openTask, style: .bubble(source, width: .fixed(BubbleMetrics.width))) { TaskBubble(request: $0, sheet: source == .bottom) }
+        Color.clear.panel(item: $workspace.openTask, style: .bubble(source, width: .fixed(BubbleMetrics.width))) { TaskBubble(request: $0, sheet: source.sheet) }
     }
 
     private var source: BubbleSource {
         #if os(iOS)
-        if sizeClass == .compact { return .bottom }
+        if sizeClass == .compact { return .bottom(from: workspace.openTask?.origin) }
         #endif
         return workspace.openTask?.source ?? .unanchored
     }

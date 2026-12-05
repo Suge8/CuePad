@@ -133,7 +133,10 @@ enum InteractionBench {
         if let a { await step("页面回访") { workspace.show(.project(a)) } }
         if let card = try await store.cards(in: workspace.currentProject ?? Project.defaultID).first?.id {
             for _ in 0..<2 {
-                await step("开编辑页") { workspace.overlay = .card(card) }
+                await step("开编辑页") {
+                    workspace.cardFlight.launch(card)
+                    workspace.overlay = .card(card)
+                }
                 await step("收编辑页") { workspace.overlay = nil }
             }
         }

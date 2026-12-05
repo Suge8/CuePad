@@ -66,7 +66,7 @@ struct CueRelayStage: ViewModifier {
                 }
                 await NextFrame.drawn()
                 guard !Task.isCancelled, self.flightID == id else { return }
-                guard let window = host?.window, let root = RelayAnchorView.rootLayer(of: window), let color else {
+                guard let window = host?.window, let root = FlightAnchor.rootLayer(of: window), let color else {
                     arriving = []
                     return
                 }
@@ -112,7 +112,7 @@ final class RelayLaunch {
     private static let nose = CGSize(width: 0.2, height: 0.2)
 
     func fly(since: Date, reduceMotion: Bool) {
-        guard let pad, let window = pad.window, let root = RelayAnchorView.rootLayer(of: window), let color,
+        guard let pad, let window = pad.window, let root = FlightAnchor.rootLayer(of: window), let color,
               let from = pad.frame(in: root) else { return }
         let cue = RelayAnchorView.cue(among: RelayAnchorView.all(in: window), in: root)
         let up: CGFloat = RelayFlight.up(in: root)
@@ -142,7 +142,7 @@ struct RelayAnchor {
     let role: RelayAnchorView.Role
 }
 
-final class RelayAnchorView: RelayAnchorBase {
+final class RelayAnchorView: FlightAnchor {
     enum Role: Equatable {
         case stage
         case launch
@@ -155,20 +155,11 @@ final class RelayAnchorView: RelayAnchorBase {
 
     init(role: Role) {
         self.role = role
-        super.init(frame: .zero)
-        #if os(iOS)
-        isUserInteractionEnabled = false
-        #else
-        wantsLayer = true
-        #endif
+        super.init()
         Self.anchors.add(self)
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    #if os(macOS)
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    #endif
 
     static func all(in window: AnyObject) -> [RelayAnchorView] { anchors.allObjects.filter { $0.window === window } }
 
@@ -178,36 +169,9 @@ final class RelayAnchorView: RelayAnchorBase {
             return (spot, frame)
         }.min { $0.spot.rawValue < $1.spot.rawValue }?.frame
     }
-
-    /// 窗口最底下那一层：Mac 是窗口外框的层（工具栏与内容都在它下面），iOS 是窗口的层。
-    #if os(iOS)
-    static func rootLayer(of window: UIWindow) -> CALayer? { window.layer }
-    #else
-    static func rootLayer(of window: NSWindow) -> CALayer? { window.contentView?.superview?.layer }
-    #endif
-
-    func frame(in root: CALayer, seesThrough: Bool = false) -> CGRect? {
-        #if os(iOS)
-        var current = layer
-        #else
-        guard var current = layer else { return nil }
-        #endif
-        var rect = current.bounds
-        while let parent = current.superlayer {
-            guard !current.isHidden, seesThrough || current.opacity > 0.01 else { return nil }
-            rect = current.convert(rect, to: parent)
-            if parent.masksToBounds || parent === root { rect = rect.intersection(parent.bounds) }
-            guard !rect.isEmpty else { return nil }
-            if parent === root { return rect }
-            current = parent
-        }
-        return nil
-    }
 }
 
 #if os(iOS)
-
-typealias RelayAnchorBase = UIView
 
 extension RelayAnchor: UIViewRepresentable {
     func makeUIView(context: Context) -> RelayAnchorView { RelayAnchorView(role: role) }
@@ -224,8 +188,6 @@ extension RelayLaunchPad: UIViewRepresentable {
     func updateUIView(_ view: RelayAnchorView, context: Context) { launch.color = color.resolve(in: context.environment).cgColor }
 }
 #else
-
-typealias RelayAnchorBase = NSView
 
 extension RelayAnchor: NSViewRepresentable {
     func makeNSView(context: Context) -> RelayAnchorView { RelayAnchorView(role: role) }
