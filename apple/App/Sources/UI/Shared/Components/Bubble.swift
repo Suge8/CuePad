@@ -21,7 +21,8 @@ nonisolated enum BubbleSource: Equatable {
 }
 
 /// 手机上从一行点开的纸从那一行长出（`from`）；点外面收起时那一行还在屏上就收回那一行（`retreat`），别的收法照常往下收。
-/// 转场在渲染线程上求值（`boardFlight`），收回到哪是收起前那一刻在主线程上量好、加锁存的一份。框都是窗口坐标。
+/// 转场在渲染线程上求值（`boardFlight`），收回到哪是主线程上量好、加锁存的一份。收的途中那一行还会挪（纸里的键盘收下去，底下那页跟着回落），
+/// 所以收起后的一段里每帧重量一次，纸追着它此刻的位置收。框都是窗口坐标。
 nonisolated final class SheetOrigin: Sendable, Equatable {
     let from: CGRect
     private let onScreen: @MainActor @Sendable () -> CGRect?
@@ -35,9 +36,16 @@ nonisolated final class SheetOrigin: Sendable, Equatable {
     var to: CGRect? { back.withLock { $0 } }
 
     @MainActor func retreat() -> Bool {
-        let frame = onScreen()
+        guard let frame = onScreen() else { return false }
         back.withLock { $0 = frame }
-        return frame != nil
+        Task {
+            let end = ContinuousClock.now + .seconds(Motion.Spring.travel.settlingDuration)
+            while ContinuousClock.now < end {
+                await NextFrame.wait()
+                if let frame = onScreen() { back.withLock { $0 = frame } }
+            }
+        }
+        return true
     }
 
     static func == (a: SheetOrigin, b: SheetOrigin) -> Bool { a === b }

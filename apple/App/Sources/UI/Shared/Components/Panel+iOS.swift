@@ -164,13 +164,14 @@ private struct BubbleLayer: View {
                     BubbleFrame(placement: placement) {
                         PanelBody(content: shown.content)
                     } area: {
+                        // 量在底下这块上、不量在气泡外面：外面套一层量尺寸的，`BubbleStage` 就读不到气泡的摆法，气泡铺满整个窗口
                         TouchWatch { point, area in
                             guard growing || !area.bounds.contains(area.convert(point, from: nil)) else { return }
                             if shown.source.origin?.retreat() == true { leaving = Motion.fading(Motion.travel, reduceMotion: reduceMotion) }
                             shown.close()
                         }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                     }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                     .offset(y: drag)
                     .environment(\.bubbleDrag, source.sheet ? BubbleDrag(bubble: shown.identity, changed: dragged, ended: released) : nil)
                     .id(shown.identity)
@@ -230,13 +231,32 @@ nonisolated private struct SheetGrow: Transition {
     let reach: CGFloat
 
     nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
-        let row = phase == .didDisappear ? origin?.to : origin?.from
-        let open: CGFloat = phase.isIdentity ? 1 : 0
-        content
+        content.modifier(SheetGrowth(origin: origin, leaving: phase == .didDisappear, open: phase.isIdentity ? 1 : 0, left: left, radius: radius, reach: reach))
+    }
+}
+
+/// 按长开了几成逐帧重算，不让 SwiftUI 只插起点与终点两个位移：纸开出来那一帧还没读到任务（只有底下一截），下一帧才长到原高、顶边上移一大截，
+/// 插两个端点的话起点还是按矮的那张算的，纸整张飘到那一行上面去；收回时那一行的位置也是每帧现读（`SheetOrigin.retreat`）。
+nonisolated private struct SheetGrowth: ViewModifier, Animatable {
+    let origin: SheetOrigin?
+    let leaving: Bool
+    var open: CGFloat
+    let left: CGFloat
+    let radius: CGFloat
+    let reach: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { open }
+        set { open = newValue }
+    }
+
+    nonisolated func body(content: Content) -> some View {
+        let row = leaving ? origin?.to : origin?.from
+        return content
             .mask {
                 SheetOutline(row: row.map { CGRect(x: $0.minX - left, y: radius, width: $0.width, height: $0.height) }, open: open, radius: radius, reach: reach)
             }
-            .visualEffect { [row, radius] effect, proxy in
+            .visualEffect { [row, open, radius] effect, proxy in
                 let own = proxy.frame(in: .global)
                 return effect.offset(y: (1 - open) * (row.map { $0.minY - radius - own.minY } ?? own.height))
             }
@@ -246,14 +266,9 @@ nonisolated private struct SheetGrow: Transition {
 
 nonisolated private struct SheetOutline: Shape {
     let row: CGRect?
-    var open: CGFloat
+    let open: CGFloat
     let radius: CGFloat
     let reach: CGFloat
-
-    var animatableData: CGFloat {
-        get { open }
-        set { open = newValue }
-    }
 
     func path(in rect: CGRect) -> Path {
         let full = rect.insetBy(dx: -reach, dy: -reach)
