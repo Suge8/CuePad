@@ -15,7 +15,7 @@ struct LoopLayer {
     }
 
     /// 常驻循环最高几帧：慢的呼吸、眨眼、转圈到 30 帧看不出差别，渲染服务少画一半
-    static let frameRate: Float = 30
+    nonisolated static let frameRate: Float = 30
 
     let kind: Kind
     let color: Color

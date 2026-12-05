@@ -32,6 +32,8 @@ extension RelayFlight {
         let pads: Pads
         let color: CGColor
         let up: CGFloat
+        /// 头像此刻是哪一拍：光落在它的环上（`CueLine.ringSpot`）
+        let beat: CueBeat
 
         func receive(at landing: Landing, delay: Double, started: @escaping @MainActor () -> Void) {
             guard let host = landing.host else { return depart(at: landing.point, delay: delay, fills: true, started: started) }
@@ -165,23 +167,39 @@ extension RelayFlight {
             return layer
         }
 
-        /// 落点：头像右下角那一点（原来状态点的位置；状态点已去掉，交由环的颜色说）
-        private static func dotSide(_ size: CGFloat) -> CGFloat { max(size * 0.26, 6) }
+        /// 落点：头像的环朝前的那一点
+        func dot(of avatar: CGRect) -> CGPoint { place(CueLine.ringSpot(beat, side: min(avatar.width, avatar.height)).front, in: avatar) }
 
-        func dot(of avatar: CGRect) -> CGPoint {
-            let size = min(avatar.width, avatar.height), reach = min(size * 0.5 / 2.squareRoot(), (size - Self.dotSide(size)) / 2)
-            return CGPoint(x: avatar.midX + reach, y: avatar.midY - up * reach)
+        /// 头像方框里的点（y 朝下）换到这层坐标里
+        private func place(_ point: CGPoint, in avatar: CGRect) -> CGPoint {
+            let side = min(avatar.width, avatar.height)
+            return CGPoint(x: avatar.midX - side / 2 + point.x, y: avatar.midY - up * (point.y - side / 2))
         }
 
         func land(from start: CGPoint, on avatar: CGRect, delay: Double, launches: Bool = false) {
             let point = dot(of: avatar)
             let arrival = fly(from: start, to: point, head: .dot, delay: delay, launches: launches, inbound: true)
-            light(dot: point, avatar: avatar, delay: delay + arrival)
+            light(avatar: avatar, delay: delay + arrival)
         }
 
-        func light(dot point: CGPoint, avatar: CGRect, delay: Double) {
-            let radius = Self.dotSide(min(avatar.width, avatar.height)) / 2
-            animate(circle(at: point, radius: radius, fill: 1), delay: delay, duration: Self.lit, [
+        /// 到了：头像的环亮一下、弹一下（照着环画一圈光）
+        func light(avatar: CGRect, delay: Double) {
+            let spot = CueLine.ringSpot(beat, side: min(avatar.width, avatar.height))
+            let shape = CAShapeLayer()
+            shape.path = CGPath(ellipseIn: CGRect(x: -spot.radii.width, y: -spot.radii.height, width: 2 * spot.radii.width, height: 2 * spot.radii.height),
+                                transform: nil)
+            shape.position = place(spot.center, in: avatar)
+            shape.setAffineTransform(CGAffineTransform(rotationAngle: -up * spot.angle))
+            shape.fillColor = nil
+            shape.strokeColor = color
+            shape.lineWidth = spot.width
+            shape.shadowColor = color
+            shape.shadowOpacity = 1
+            shape.shadowOffset = .zero
+            shape.shadowRadius = spot.width * 1.5
+            shape.opacity = 0
+            canvas.addSublayer(shape)
+            animate(shape, delay: delay, duration: Self.lit, [
                 Self.keyframes("opacity", [0, 1, 1, 0], times: [0, 0.12, 0.5, 1], timing: Self.easeOut),
                 Self.keyframes("transform.scale", [Self.litGrowth, 1, 1, 1], times: [0, 0.3, 0.5, 1], timing: Self.easeOut),
             ])

@@ -6,7 +6,7 @@ import SwiftUI
 /// 回弹 0 是"最通用"的那种，WWDC23 Animate with springs），时长随距离：小位移 `nudge`，远距离 `travel`；
 /// 终点时刻有别的事要接着做、或滚动这类收尾不许拖尾巴的，用定长的 `glide`；不挪位置的出现消失、换色、悬停只淡（`fade`）。
 /// 回弹只给松手（`release`）：释放本身是手势的收尾，带一点回弹像纸被放开时弹回来；菜单、面板、卡片的出现不弹。
-/// 常驻的循环（`LoopLayer`）、头像的待机与一次性动作（`CueRig+Idle`）与 Cue 和会话之间的接力（`CueRelayStage`）是编排，节奏与曲线在它们自己那里，不在这套里；
+/// 常驻的循环（`LoopLayer`）、头像的常驻与一次性动作（`CueLineRigView`）与 Cue 和会话之间的接力（`CueRelayStage`）是编排，节奏与曲线在它们自己那里，不在这套里；
 /// 头像换拍的弹簧与淡入淡出用这里的。
 /// 减弱动态效果的规矩只在 `spatial`（动画与转场两种）与 `fading`。不隔离：iOS 上转场的效果在渲染线程上求值（`boardFlight`）。
 nonisolated enum Motion {

@@ -1,39 +1,51 @@
 import QuartzCore
 
 /// 一拍一档烘成的一圈关键帧：每笔一组 CA 动画（框合起来的变换、不透明度、露出的那截、线宽，真变形状的才有路径），
-/// 一圈长 `CueLine.loop`、30 帧/秒。同一拍同一档只烘一次，同屏几只共用（`add` 时 CA 各拷一份，关键帧数组共用）。
-/// 模型值是静止的那一刻（`CueLine.still`），所以不放动画时与 `CueLineFace` 画的一样。
-struct CueLineBake {
+/// 一圈长 `CueLine.loop`、30 帧/秒。用到哪拍哪档才烘、在后台烘（`of`），同屏几只共用（`add` 时 CA 各拷一份，关键帧数组共用）；
+/// 烘好之前那只先停在静止的那一刻（`still`，同步算、很便宜），所以不挡首帧。
+/// 小头像（`Tier.rigid`）只放刚体变换与眨眼：形状不变的那套参数画，环、腿、眉的伸缩靠框缩放。
+nonisolated struct CueLineBake: @unchecked Sendable {
     struct Track {
         var holder: [CAAnimation] = []
-        /// 每笔一组（路径、露出的那截、线宽），按 `Piece.strokes` 的顺序
+        /// 每笔一组（路径、露出的那截、线宽），按 `strokes(piece)` 的顺序
         var strokes: [[CAAnimation]] = []
     }
 
-    let still: CueLine.Drawing
     let loop: Double
     let tracks: [Track]
     /// 哪几笔烘了路径（形状真在变），量开销时单列
     let pathed: [String]
 
-    @MainActor private static var cache: [String: CueLineBake] = [:]
+    @MainActor private static var cache: [String: Task<CueLineBake, Never>] = [:]
 
-    @MainActor static func of(_ beat: CueBeat, tier: CueLine.Tier) -> CueLineBake {
+    @MainActor static func of(_ beat: CueBeat, tier: CueLine.Tier) async -> CueLineBake {
         let key = "\(beat)-\(tier.width)"
-        if let bake = cache[key] { return bake }
-        let bake = CueLineBake(beat, tier: tier)
+        if let bake = cache[key] { return await bake.value }
+        let bake = Task.detached(priority: .userInitiated) { CueLineBake(beat, tier: tier) }
         cache[key] = bake
-        return bake
+        return await bake.value
+    }
+
+    /// 静止的那一刻：各层的模型值，烘好的动画从这里起放
+    static func still(_ beat: CueBeat, tier: CueLine.Tier) -> CueLine.Drawing {
+        let base = CueLine.still(of: beat)
+        return CueLine.drawing(base, base: base, tier: tier, bakedRing: bakesRing(beat, tier: tier))
+    }
+
+    /// 环的半径变得多（没事时呼啦圈前后倾）：放缩放会把线宽也压扁，改烘路径；小头像照样放缩放
+    private static func bakesRing(_ beat: CueBeat, tier: CueLine.Tier) -> Bool {
+        let base = CueLine.still(of: beat), loop = CueLine.loop(beat)
+        return !tier.rigid && stride(from: 0, through: loop, by: 1 / Double(LoopLayer.frameRate)).contains { t in
+            let p = CueLine.live(beat, t)
+            return abs(p[.rRx] / base[.rRx] - 1) > 0.1 || abs(p[.rRy] / base[.rRy] - 1) > 0.1
+        }
     }
 
     private init(_ beat: CueBeat, tier: CueLine.Tier) {
-        let base = CueLine.still(of: beat), loop = CueLine.loop(beat)
+        let base = CueLine.still(of: beat), loop = CueLine.loop(beat), bakedRing = Self.bakesRing(beat, tier: tier)
         let count = Int((loop * Double(LoopLayer.frameRate)).rounded())
-        let params = (0...count).map { CueLine.live(beat, Double($0) / Double(count) * loop) }
-        // 环的半径变得多（没事时呼啦圈前后倾）：放缩放会把线宽也压扁，改烘路径
-        let bakedRing = params.contains { abs($0[.rRx] / base[.rRx] - 1) > 0.1 || abs($0[.rRy] / base[.rRy] - 1) > 0.1 }
         let still = CueLine.drawing(base, base: base, tier: tier, bakedRing: bakedRing)
-        let frames = params.map { CueLine.drawing($0, base: base, tier: tier, bakedRing: bakedRing) }
+        let frames = (0...count).map { CueLine.drawing(CueLine.live(beat, Double($0) / Double(count) * loop), base: base, tier: tier, bakedRing: bakedRing) }
         var tracks: [Track] = [], pathed: [String] = []
         for (i, piece) in still.pieces.enumerated() {
             var track = Track()
@@ -41,7 +53,7 @@ struct CueLineBake {
             if let a = Self.track("transform", frames.map { CATransform3DMakeAffineTransform($0.transform(piece.chain)) }, loop, same: CATransform3DEqualToTransform) {
                 track.holder.append(a)
             }
-            if let a = Self.track("opacity", frames.map { f in piece.chain.reduce(1.0) { $0 * (f.places[$1]?.opacity ?? 1) } }, loop, same: { abs($0 - $1) < 1e-4 }) {
+            if let a = Self.track("opacity", frames.map { $0.opacity(piece.chain) }, loop, same: { abs($0 - $1) < 1e-4 }) {
                 track.holder.append(a)
             }
             let path = Self.track("path", pieces.map(\.path), loop, same: ==)
@@ -54,7 +66,7 @@ struct CueLineBake {
             }
             tracks.append(track)
         }
-        (self.still, self.loop, self.tracks, self.pathed) = (still, loop, tracks, pathed)
+        (self.loop, self.tracks, self.pathed) = (loop, tracks, pathed)
     }
 
     /// 一笔画几层：每道描边一层，只填色的（折着的耳朵）一层
@@ -74,13 +86,10 @@ struct CueLineBake {
         return animation
     }
 
-    /// 在想的光环：锥形渐变的色标放在环上均匀的 N 个点（按环心的方位角，椭圆上均匀的参数在方位角上不均匀），颜色一圈圈往前流
-    static func thinkingStops(rx: Double, ry: Double, count: Int) -> [NSNumber] {
-        (0...count).map { i in
-            guard i < count else { return 1 }
-            let t = Double(i) / Double(count) * CueLine.tau
-            let a = atan2(ry * sin(t), rx * cos(t))
-            return NSNumber(value: (a < 0 ? a + CueLine.tau : a) / CueLine.tau)
-        }
+    /// 环那一笔的渐变铺多大：以环心（这笔坐标的原点）为中心、盖住整笔的方块
+    static func box(_ piece: CueLine.Piece) -> CGRect {
+        let b = piece.path.boundingBoxOfPath, width = piece.strokes.map(\.width).max() ?? 0
+        let reach = max(abs(b.minX), abs(b.maxX), abs(b.minY), abs(b.maxY)) + width
+        return CGRect(x: -reach, y: -reach, width: 2 * reach, height: 2 * reach)
     }
 }

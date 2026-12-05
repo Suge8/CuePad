@@ -197,7 +197,7 @@ enum JellyMove {
         case .done: return .happy
         case .failed: return .shake
         case .delegating, .waiting: return .nudge
-        default: return old.still != new.still || old == .hearing ? .settle : nil
+        default: return old.pose != new.pose || old == .hearing ? .settle : nil
         }
     }
 }

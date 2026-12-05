@@ -1,61 +1,38 @@
 import QuartzCore
 import SwiftUI
 
-/// 会动的那只头像 Cue：每笔一层，挂上这一拍烘好的一圈关键帧（`CueLineBake`），交给渲染服务循环放，App 进程不逐帧算。
-/// 不放（`idle` 为假，调用方按 `LoopsPlay` 给）时各层停在静止的那一刻，与 `CueLineFace` 画的一样。填满给它的方框。
+/// 会动的那只头像 Cue，填满给它的方框。两组层叠在 stage 里（stage 管整只的不透明度，离开时半透明）：
+/// - steady：常驻的那组，每笔一层，挂这一拍烘好的一圈关键帧（`CueLineBake`），渲染服务循环放，App 进程不逐帧算；
+/// - overlay：换拍、对事反应那几秒，按 60 帧/秒采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
+/// 不放（`idle` 为假，调用方按 `LoopsPlay` 给）时停在静止的那一刻，与 `CueLineFace` 画的一样，换拍直接换。
+/// stir：Cue 本人那几件事各自最近一次的时刻（只给 48pt 以上的，调用方按 `Size.lively` 给），变了就反应一下。
 struct CueLineRigView {
     let beat: CueBeat
     let idle: Bool
-
-    struct Paints: Equatable {
-        var ink, paper, flap, ring, echo: CGColor
-        /// 在想的光环：一圈 `stops` 个色（`cueThinking`），与静止那一刻的那组
-        var thinking: [CGColor]
-        var thinkingStill: [CGColor]
-
-        static let stops = 24
-
-        init(_ palette: Palette, _ beat: CueBeat, in environment: EnvironmentValues) {
-            func cg(_ color: Color) -> CGColor { color.resolve(in: environment).cgColor }
-            (ink, paper, flap, ring, echo) = (cg(palette.cueInk), cg(palette.cueCard), cg(palette.cueFlap), cg(palette.cue(.ring, beat)), cg(palette.cue(.echo, beat)))
-            let shift = CueLine.still(beat) / CueLine.thinkingFlow
-            thinking = beat == .thinking ? (0..<Self.stops).map { cg(palette.cueThinking(at: Double($0) / Double(Self.stops))) } : []
-            thinkingStill = beat == .thinking ? (0...Self.stops).map { cg(palette.cueThinking(at: Double($0) / Double(Self.stops) + shift)) } : []
-        }
-
-        func of(_ paint: CueLine.Paint) -> CGColor {
-            switch paint {
-            case .ink: ink
-            case .paper: paper
-            case .flap: flap
-            case .ring: ring
-            case .echo: echo
-            }
-        }
-    }
+    var stir: CueMoments?
 
     final class Host: LoopHostBase {
-        private let canvas = CALayer()
-        private var beat = CueBeat.resting
+        let stage = CALayer(), steady = CALayer(), overlay = CALayer()
+        private var view: CueLineRigView?
         private var paints: Paints?
-        private var idle = false
-        private var built: (beat: CueBeat, width: Double, paints: Paints, bake: CueLineBake)?
-        /// 每笔：挂变换与不透明度的那层，各笔画的层（与 `Piece.strokes` 同序，只填色的一层）
+        private var built: (tier: CueLine.Tier, paints: Paints)?
+        private var course: CueLineCourse?
+        private var stirred: CueMoments?
+        /// 每笔：挂变换与不透明度的那层，各笔画的层（与 `CueLineBake.strokes` 同序）
         private var layers: [(holder: CALayer, strokes: [CAShapeLayer])] = []
-        private var extra: [(CALayer, CAAnimation)] = []
-        private var drawn: [CALayer] = []
-        private var playing = false
+        private var gradients: [CAGradientLayer] = []
+        private var generation = 0
 
         #if os(iOS)
         override init(frame: CGRect) {
             super.init(frame: frame)
             isUserInteractionEnabled = false
-            layer.addSublayer(canvas)
+            setUp(layer)
         }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            refresh()
+            update()
         }
 
         private var displayScale: CGFloat { traitCollection.displayScale }
@@ -63,19 +40,19 @@ struct CueLineRigView {
         override init(frame: CGRect) {
             super.init(frame: frame)
             wantsLayer = true
-            layer!.addSublayer(canvas)
+            setUp(layer!)
         }
 
         override var isFlipped: Bool { true }
 
         override func layout() {
             super.layout()
-            refresh()
+            update()
         }
 
         override func viewDidChangeBackingProperties() {
             super.viewDidChangeBackingProperties()
-            refresh()
+            update()
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -85,118 +62,127 @@ struct CueLineRigView {
 
         required init?(coder: NSCoder) { fatalError() }
 
-        func show(_ view: CueLineRigView, paints: Paints) {
-            (beat, idle, self.paints) = (view.beat, view.idle, paints)
-            refresh()
+        private func setUp(_ root: CALayer) {
+            stage.anchorPoint = .zero
+            stage.allowsGroupOpacity = true
+            stage.addSublayer(steady)
+            stage.addSublayer(overlay)
+            root.addSublayer(stage)
         }
 
-        private func refresh() {
+        func show(_ view: CueLineRigView, paints: Paints) {
+            (self.view, self.paints) = (view, paints)
+            update()
+        }
+
+        private func update() {
             let side = min(bounds.width, bounds.height)
-            guard side > 0, let paints else { return }
+            guard side > 0, let view, let paints else { return }
+            let tier = CueLine.Tier(side: side), scale = side / tier.view.width, now = CACurrentMediaTime()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            let tier = CueLine.Tier(side: side), scale = side / tier.view.width
-            canvas.anchorPoint = .zero
-            canvas.bounds = tier.view
-            canvas.position = CGPoint(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2)
-            canvas.transform = CATransform3DMakeScale(scale, scale, 1)
-            if built?.beat != beat || built?.width != tier.width || built?.paints != paints {
-                let bake = CueLineBake.of(beat, tier: tier)
-                build(bake, paints)
-                built = (beat, tier.width, paints, bake)
-            }
+            defer { CATransaction.commit() }
+            stage.bounds = tier.view
+            stage.position = CGPoint(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2)
+            stage.transform = CATransform3DMakeScale(scale, scale, 1)
             let contentsScale = displayScale * scale
-            for layer in drawn where layer.contentsScale != contentsScale { layer.contentsScale = contentsScale }
-            play(idle)
-            CATransaction.commit()
+            defer { for layer in [steady, overlay] { Self.rescale(layer, contentsScale) } }
+            let stirred = stirred
+            self.stirred = view.stir
+            guard view.idle else {
+                course = nil
+                stop()
+                if built?.tier != tier || built?.paints != paints || steadyBeat != view.beat { build(view.beat, tier, paints, since: nil) }
+                return
+            }
+            guard var course, built?.tier == tier, built?.paints == paints else {
+                stop()
+                course = CueLineCourse(view.beat, since: now)
+                build(view.beat, tier, paints, since: now)
+                return
+            }
+            var moved = false
+            if let stir = view.stir, let stirred, stir != stirred {
+                for event in CueLine.Stir.allCases {
+                    guard let at = stir[event], at != stirred[event], Date.now.timeIntervalSince(at) < 1 else { continue }
+                    moved = course.react(event, at: now - Date.now.timeIntervalSince(at)) || moved
+                }
+            }
+            if view.beat != course.leg.beat {
+                course.change(to: view.beat, at: now)
+                build(view.beat, tier, paints, since: now)
+                moved = true
+            }
+            self.course = course
+            if moved { CueLineOverlay.play(course, from: now, tier: tier, paints: paints, in: self) }
         }
 
-        private func build(_ bake: CueLineBake, _ paints: Paints) {
-            canvas.sublayers?.forEach { $0.removeFromSuperlayer() }
-            (layers, extra, drawn, playing) = ([], [], [], false)
-            let drawing = bake.still
+        private var steadyBeat: CueBeat?
+
+        /// 换成这一拍的常驻那组：先摆静止的那一刻，烘好了再从 since 起放（since 为 nil 是不放）
+        private func build(_ beat: CueBeat, _ tier: CueLine.Tier, _ paints: Paints, since: Double?) {
+            generation += 1
+            (built, steadyBeat) = ((tier, paints), beat)
+            steady.sublayers?.forEach { $0.removeFromSuperlayer() }
+            (layers, gradients) = ([], [])
+            stage.opacity = Float(CueLine.pose(beat)[.alpha])
+            let drawing = CueLineBake.still(beat, tier: tier)
             for piece in drawing.pieces {
                 let holder = CALayer()
                 holder.transform = CATransform3DMakeAffineTransform(drawing.transform(piece.chain))
-                holder.opacity = Float(piece.chain.reduce(1.0) { $0 * (drawing.places[$1]?.opacity ?? 1) })
+                holder.opacity = Float(drawing.opacity(piece.chain))
                 var strokes: [CAShapeLayer] = []
                 for (s, stroke) in CueLineBake.strokes(piece).enumerated() {
-                    let shape = Self.shape(piece, fill: s == 0 ? piece.fill.map(paints.of) : nil)
-                    shape.lineWidth = stroke?.width ?? 0
-                    if stroke?.paint == .ring, !paints.thinking.isEmpty {
-                        holder.addSublayer(thinkingRing(piece, mask: shape, paints))
-                    } else {
-                        shape.strokeColor = stroke.map { paints.of($0.paint) }
-                        holder.addSublayer(shape)
-                    }
+                    let shape = Paints.shape(piece.path, fill: s == 0 ? piece.fill.map { paints.of($0, beat) } : nil, width: stroke?.width ?? 0)
+                    (shape.strokeStart, shape.strokeEnd) = (piece.trim.lowerBound, piece.trim.upperBound)
+                    if let stroke { holder.addSublayer(paints.paint(shape, stroke.paint, beat, ring: CueLineBake.box(piece), at: .zero)) } else { holder.addSublayer(shape) }
                     strokes.append(shape)
                 }
-                canvas.addSublayer(holder)
+                gradients += holder.sublayers?.compactMap { $0 as? CAGradientLayer } ?? []
+                steady.addSublayer(holder)
                 layers.append((holder, strokes))
-                drawn += strokes + (holder.sublayers ?? [])
+            }
+            guard let since else { return }
+            for gradient in gradients { paints.flow(gradient) }
+            let token = generation
+            Task { [weak self] in
+                let bake = await CueLineBake.of(beat, tier: tier)
+                guard let self, generation == token else { return }
+                attach(bake, since: since, phase: CueLine.still(beat))
             }
         }
 
-        private static func shape(_ piece: CueLine.Piece, fill: CGColor?) -> CAShapeLayer {
-            let shape = CAShapeLayer()
-            shape.path = piece.path
-            shape.fillColor = fill
-            shape.strokeStart = piece.trim.lowerBound
-            shape.strokeEnd = piece.trim.upperBound
-            shape.lineCap = .round
-            shape.lineJoin = .round
-            return shape
-        }
-
-        /// 锥形渐变以环心为中心，笔画当遮罩；颜色关键帧一格一格往前挪一个色标
-        private func thinkingRing(_ piece: CueLine.Piece, mask: CAShapeLayer, _ paints: Paints) -> CALayer {
-            let box = piece.path.boundingBoxOfPath, reach = max(abs(box.minX), abs(box.maxX), abs(box.minY), abs(box.maxY)) + mask.lineWidth
-            let gradient = CAGradientLayer()
-            gradient.type = .conic
-            gradient.bounds = CGRect(x: -reach, y: -reach, width: 2 * reach, height: 2 * reach)
-            gradient.position = .zero
-            gradient.startPoint = CGPoint(x: 0.5, y: 0.5)
-            gradient.endPoint = CGPoint(x: 1, y: 0.5)
-            let n = Paints.stops, ring = CueLine.still(of: .thinking)
-            gradient.locations = CueLineBake.thinkingStops(rx: ring[.rRx], ry: ring[.rRy], count: n)
-            gradient.colors = paints.thinkingStill
-            mask.strokeColor = paints.ink
-            mask.bounds = gradient.bounds
-            mask.position = .zero
-            gradient.mask = mask
-            let flow = CAKeyframeAnimation(keyPath: "colors")
-            flow.values = (0...n).map { k in (0...n).map { paints.thinking[($0 + k) % n] } }
-            flow.duration = CueLine.thinkingFlow
-            extra.append((gradient, flow))
-            return gradient
-        }
-
-        private func play(_ on: Bool) {
-            guard on != playing else { return }
-            playing = on
-            let bake = built?.bake
-            let now = CACurrentMediaTime(), phase = CueLine.still(beat)
+        private func attach(_ bake: CueLineBake, since: Double, phase: Double) {
+            let begin = steady.convertTime(since, from: nil)
             func add(_ animation: CAAnimation, _ layer: CALayer, _ key: String) {
                 let copy = animation.copy() as! CAAnimation
                 copy.repeatCount = .infinity
                 copy.isRemovedOnCompletion = false
                 copy.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
-                copy.beginTime = layer.convertTime(now, from: nil)
+                copy.beginTime = begin
                 copy.timeOffset = phase
                 layer.add(copy, forKey: key)
             }
-            for (i, (holder, strokes)) in layers.enumerated() {
-                guard on, let track = bake?.tracks[i] else {
-                    ([holder] + strokes).forEach { $0.removeAllAnimations() }
-                    continue
-                }
+            for ((holder, strokes), track) in zip(layers, bake.tracks) {
                 for (n, animation) in track.holder.enumerated() { add(animation, holder, "h\(n)") }
                 for (shape, animations) in zip(strokes, track.strokes) {
                     for (n, animation) in animations.enumerated() { add(animation, shape, "s\(n)") }
                 }
             }
-            for (layer, animation) in extra {
-                if on { add(animation, layer, "flow") } else { layer.removeAllAnimations() }
+        }
+
+        private func stop() {
+            generation += 1
+            for (holder, strokes) in layers { ([holder] + strokes).forEach { $0.removeAllAnimations() } }
+            gradients.forEach { $0.removeAllAnimations() }
+            [stage, steady, overlay].forEach { $0.removeAllAnimations() }
+            overlay.sublayers?.forEach { $0.removeFromSuperlayer() }
+        }
+
+        private static func rescale(_ layer: CALayer, _ scale: CGFloat) {
+            for sub in (layer.sublayers ?? []) + [layer.mask].compactMap(\.self) {
+                if sub.contentsScale != scale { sub.contentsScale = scale }
+                rescale(sub, scale)
             }
         }
     }
@@ -205,11 +191,11 @@ struct CueLineRigView {
 #if os(iOS)
 extension CueLineRigView: UIViewRepresentable {
     func makeUIView(context: Context) -> Host { Host(frame: .zero) }
-    func updateUIView(_ host: Host, context: Context) { host.show(self, paints: Paints(context.environment.palette, beat, in: context.environment)) }
+    func updateUIView(_ host: Host, context: Context) { host.show(self, paints: Paints(context.environment.palette, in: context.environment)) }
 }
 #else
 extension CueLineRigView: NSViewRepresentable {
     func makeNSView(context: Context) -> Host { Host(frame: .zero) }
-    func updateNSView(_ host: Host, context: Context) { host.show(self, paints: Paints(context.environment.palette, beat, in: context.environment)) }
+    func updateNSView(_ host: Host, context: Context) { host.show(self, paints: Paints(context.environment.palette, in: context.environment)) }
 }
 #endif

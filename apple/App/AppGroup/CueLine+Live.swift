@@ -5,6 +5,7 @@ import Foundation
 nonisolated extension CueLine {
     struct Motion: Sendable {
         let period: Double
+        var blinks = false
         let apply: @Sendable (inout Params, Double) -> Void
     }
 
@@ -154,7 +155,7 @@ nonisolated extension CueLine {
     }
 
     private static func blink(period: Double, at: Double) -> Motion {
-        Motion(period: period) { p, t in
+        Motion(period: period, blinks: true) { p, t in
             let b = bump(t, period, at, 0.18)
             p[.eLen] += (1.2 - p[.eLen]) * b
             p[.eAng] += (90 - p[.eAng]) * b

@@ -17,6 +17,8 @@ nonisolated enum CueLine {
             case leg, legLen, legGap, legL, legR, splay
             case armL, armLAng, armLFore, armR, armRAng, armRFore, armLen
             case z, zPh, burst, burstPh, wv, wvPh, echo, echoPh
+            /// 整只的不透明度（离开时半透明），按整只叠成一张再淡
+            case alpha
         }
 
         var values: [Double]
@@ -29,7 +31,7 @@ nonisolated enum CueLine {
         static let base: Params = {
             var p = Params(values: Array(repeating: 0, count: Key.allCases.count))
             let pairs: [(Key, Double)] = [
-                (.sx, 1), (.sy, 1), (.k, -0.8),
+                (.sx, 1), (.sy, 1), (.k, -0.8), (.alpha, 1),
                 (.eGap, 11.5), (.eY, -33), (.eLen, 9), (.eLm, 1), (.eRm, 1),
                 (.bY, -50), (.bLen, 11), (.bAng, -12), (.bBend, 2),
                 (.rCx, 50), (.rCy, 57), (.rRx, 41), (.rRy, 10), (.rRot, -10), (.rArc, 1), (.att, 1),
@@ -60,7 +62,7 @@ nonisolated enum CueLine {
                      (.armRAng, 15), (.armRFore, 60), (.legLen, 8), (.rCy, 89), (.rRx, 38), (.rRy, 5.5), (.rRot, 0), (.att, 0), (.burst, 1), (.k, 1)]
         case .failed: [(.rot, 6), (.skew, -5), (.sy, 0.95), (.eLen, 9), (.eBend, 3.8), (.eSharp, 1), (.eGap, 12), (.rGap, 0.13), (.rHang, 14), (.rCy, 61),
                        (.rRot, -3), (.k, -1.3), (.tw, 24), (.splay, 3)]
-        case .away: [(.sx, 1.14), (.sy, 0.78), (.ty, 8), (.leg, 0), (.eAng, 90), (.eLen, 11), (.eBend, -3.5), (.gy, 3), (.rCy, 88), (.rRx, 44), (.rRy, 7),
+        case .away: [(.alpha, faded), (.sx, 1.14), (.sy, 0.78), (.ty, 8), (.leg, 0), (.eAng, 90), (.eLen, 11), (.eBend, -3.5), (.gy, 3), (.rCy, 88), (.rRx, 44), (.rRy, 7),
                      (.rRot, 0), (.att, 0), (.z, 1), (.k, -1.3), (.tw, 24)]
         }
         for (key, value) in pairs { p[key] = value }
@@ -79,17 +81,27 @@ nonisolated enum CueLine {
         }
     }
 
-    static func live(_ beat: CueBeat, _ t: Double) -> Params {
+    /// 离开（`CueBeat.faded`）时整只的不透明度；锁屏与灵动岛展开时的全身像也照它淡
+    static let faded = 0.5
+
+    /// blinking 为假：这一刻不眨（整只在做反应时，`CueLine+Stir`）
+    static func live(_ beat: CueBeat, _ t: Double, blinking: Bool = true) -> Params {
         var p = pose(beat)
-        for motion in motions(beat) { motion.apply(&p, t) }
+        for motion in motions(beat) where blinking || !motion.blinks { motion.apply(&p, t) }
         return p
     }
 
     static func still(of beat: CueBeat) -> Params { live(beat, still(beat)) }
 
-    // MARK: 换拍：先压一下再弹起，耳朵竖一下；环的新颜色沿环跑开（`CueLine+Pieces` 的 ringSweep）
+    // MARK: 换拍：先压一下再弹起，耳朵竖一下抖一下；环的新颜色从前中点往两边跑开（`sweep`）。进做完另有落地跳两下（`CueLine+Stir` 的 entry）
 
     static let transition = 0.75
+
+    /// 换拍进行到 s 秒时环上新颜色占到哪：离前中点（环上参数 π/2）这么远（弧度）以内是新颜色；nil 是整圈都新了
+    static func sweep(_ s: Double) -> Double? {
+        let u = s / transition
+        return u >= 0.62 ? nil : max(0, (u - 0.15) / 0.45) * .pi * 1.05
+    }
 
     static func blend(_ a: Params, _ b: Params, _ u: Double) -> Params {
         var q = a.mixed(with: b, by: easeBack((u - 0.18) / 0.82))
@@ -117,6 +129,9 @@ nonisolated enum CueLine {
         let full: Int
         let view: CGRect
         let small: Bool
+
+        /// 小头像（40pt 以下）常驻动作只放刚体变换与眨眼：腿、眉、环都不烘路径，伸缩靠缩放
+        var rigid: Bool { width >= 8 }
 
         init(side: CGFloat) {
             switch side {

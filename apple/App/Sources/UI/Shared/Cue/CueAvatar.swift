@@ -38,7 +38,7 @@ struct CueAvatar: View {
             if size == .inline {
                 inline
             } else {
-                face.frame(width: side, height: side).compositingGroup().cueMarks(size: side, beat: beat)
+                face.frame(width: side, height: side)
                     .background(plate ? palette.hair : .clear, in: .circle)
             }
         }
@@ -50,7 +50,7 @@ struct CueAvatar: View {
         if reduceMotion {
             CueLineFace(beat)
         } else {
-            CueLineRigView(beat: beat, idle: loops)
+            CueLineRigView(beat: beat, idle: loops, stir: size.lively ? cue?.stir : nil)
         }
     }
 
@@ -58,7 +58,6 @@ struct CueAvatar: View {
     private var inline: some View {
         face.frame(width: size.side, height: size.side)
             .background(plate ? palette.paper : .clear, in: .circle)
-            .cueMarks(size: size.side, beat: beat)
     }
 }
 

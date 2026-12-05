@@ -2,13 +2,14 @@
 import SwiftUI
 
 /// 头像的验收台，64pt 名牌那么大的与最大的展示位（设置里的 112pt）并排：cuetour 八拍走一圈、0.25 秒内连改两次道、停着待机十秒；
-/// cuepairs 手的常见切换逐对来回；cuestill 七张停稳并排、不待机（逐像素比对用）；cueidle 一直没事，看偶发的小动作；
+/// cuepairs 常见的换拍逐对来回；cuestill 七张停稳并排、不待机（逐像素比对用）；cueidle 一直没事，看常驻的动作；
 /// cuesheet 八拍 × 四档（112、48、32、16pt）停稳的表，排法同原型的 sheet.html，并排比对；
-/// cuecast 八拍并排同时待机（大的一排、32pt 一排），判各拍的动法分不分得出；
+/// cuecast 八拍并排同时待机（大的、32pt 的各一组），判各拍的动法分不分得出；
+/// cuewalk 只一只 112pt 的，八拍走一圈、每拍停 2.5 秒，与原型的 walk.mp4 对；
 /// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
-/// cuetour、cuepairs、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
+/// cuetour、cuepairs、cuewalk、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
-    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", "cuesheet", overlay: { workspace in
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", "cuesheet", "cuewalk", overlay: { workspace in
         #if os(macOS)
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
@@ -29,7 +30,9 @@ private struct CueTourStage: View {
             if script == "cuecast" {
                 VStack(spacing: 28) {
                     ForEach([CueAvatar.Size.hero, .row], id: \.self) { size in
-                        ForEach([Array(CueBeat.allCases.prefix(4)), Array(CueBeat.allCases.suffix(4))], id: \.self) { beats in
+                        // iPhone 上大的一行两只，放得下
+                        let across = size == .hero && Self.narrow ? 2 : 4
+                        ForEach(stride(from: 0, to: CueBeat.allCases.count, by: across).map { Array(CueBeat.allCases[$0..<$0 + across]) }, id: \.self) { beats in
                         HStack(spacing: size == .row ? 56 : 16) {
                             ForEach(beats, id: \.self) { beat in
                                 VStack(spacing: 6) {
@@ -71,8 +74,10 @@ private struct CueTourStage: View {
                         }
                     }
                 }
-                // 停稳的样子：不待机（`LoopsPlay` 为假），与旧版的静止图比
+                // 停稳的样子：不待机（`LoopsPlay` 为假），与 `CueLineFace` 画的逐像素比
                 .environment(\.pageShown, false)
+            } else if script == "cuewalk" {
+                CueAvatar(beat, size: .heroLarge, plate: false, cue: cue).task { await run() }
             } else {
                 VStack(spacing: 16) {
                     HStack(alignment: .bottom, spacing: 32) {
@@ -93,6 +98,10 @@ private struct CueTourStage: View {
         let pairs: [(CueBeat, CueBeat)] = [(.resting, .thinking), (.thinking, .delegating), (.delegating, .waiting), (.waiting, .thinking), (.thinking, .done),
                                            (.done, .resting), (.thinking, .failed), (.failed, .resting), (.resting, .away), (.resting, .waiting), (.resting, .delegating)]
         while !Task.isCancelled {
+            if script == "cuewalk" {
+                for next in [CueBeat.resting, .hearing, .thinking, .delegating, .waiting, .done, .failed, .away] { await go(next, "\(next)", hold: 2.5) }
+                continue
+            }
             await go(.resting, "start", hold: 1.5)
             if script == "cueidle" {
                 await go(.resting, "没事", hold: 3600)
@@ -127,6 +136,12 @@ private struct CueTourStage: View {
             }
         }
     }
+
+    #if os(iOS)
+    private static let narrow = true
+    #else
+    private static let narrow = false
+    #endif
 
     private func go(_ next: CueBeat, _ text: String, hold: Double) async {
         beat = next

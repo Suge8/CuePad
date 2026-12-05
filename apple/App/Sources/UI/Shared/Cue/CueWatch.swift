@@ -23,7 +23,7 @@ final class CueWatch {
     /// Debug 构建的演示库 0.82 秒到齐；真实库的副本 0.61 秒后不再变（副本连不上正在跑的会话，没量到会话重连）
     static let settling: TimeInterval = 5
     private let launched = Date.now
-    /// 头像对事的反应（`CueRig.Stir`）各自最近一次的时刻
+    /// 头像对事的反应（`CueLine.Stir`）各自最近一次的时刻
     var stir = CueMoments()
     var showsMemory = false
     var showsSchedules = false
@@ -128,9 +128,9 @@ final class CueWatch {
 }
 
 struct CueMoments: Equatable {
-    private var at: [CueRig.Stir: Date] = [:]
+    private var at: [CueLine.Stir: Date] = [:]
 
-    subscript(event: CueRig.Stir) -> Date? { at[event] }
+    subscript(event: CueLine.Stir) -> Date? { at[event] }
 
-    mutating func mark(_ event: CueRig.Stir, at date: Date = .now) { at[event] = date }
+    mutating func mark(_ event: CueLine.Stir, at date: Date = .now) { at[event] = date }
 }

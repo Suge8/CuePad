@@ -19,10 +19,16 @@ extension CueLine {
         let tier = Tier(side: side), p = live(beat, t), drawing = drawing(p, base: p, tier: tier)
         context.scaleBy(x: side / tier.view.width, y: side / tier.view.width)
         context.translateBy(x: -tier.view.minX, y: -tier.view.minY)
+        // 半透明（离开）是整只叠成一张再淡，各笔叠着的地方不透出底下那笔
+        context.opacity = p[.alpha]
+        context.drawLayer { context in draw(drawing, beat: beat, at: t, in: context, palette: palette) }
+    }
+
+    private static func draw(_ drawing: Drawing, beat: CueBeat, at t: Double, in context: GraphicsContext, palette: Palette) {
         for piece in drawing.pieces where piece.trim.upperBound > piece.trim.lowerBound {
             var c = context
             c.concatenate(drawing.transform(piece.chain))
-            let opacity = piece.chain.reduce(1.0) { $0 * (drawing.places[$1]?.opacity ?? 1) }
+            let opacity = drawing.opacity(piece.chain)
             guard opacity > 0.001 else { continue }
             c.opacity = opacity
             let whole = Path(piece.path), path = piece.trim == 0...1 ? whole : whole.trimmedPath(from: piece.trim.lowerBound, to: piece.trim.upperBound)

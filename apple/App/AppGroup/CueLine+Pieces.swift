@@ -58,6 +58,10 @@ nonisolated extension CueLine {
         func transform(_ chain: [Frame]) -> CGAffineTransform {
             chain.reversed().reduce(.identity) { $0.concatenating(places[$1]?.transform ?? .identity) }
         }
+
+        func opacity(_ chain: [Frame]) -> Double {
+            chain.reduce(1.0) { $0 * (places[$1]?.opacity ?? 1) }
+        }
     }
 
     private static let (cardW, cardH, fold, corner, x0, y0) = (62.0, 62.0, 22.0, 13.0, 50.0, 84.0)
@@ -112,9 +116,10 @@ nonisolated extension CueLine {
                     let len = (p[.legLen] + 4) * p[.leg] - (side < 0 ? p[.legL] : p[.legR])
                     return (CGPoint(x: s0.x + side * p[.splay], y: s0.y + len), len)
                 }
-                let (at, len) = foot(p)
-                places[.leg(i)] = Placement(position: at)
-                back.append((Piece(id: "leg\(i)", chain: [.leg(i)], path: line([CGPoint(x: -side * p[.splay], y: -len), .zero]), strokes: []), w))
+                // 小头像不烘路径：腿按静止时的长短画，伸缩靠竖着缩放
+                let (at, len) = foot(p), drawn = tier.rigid ? b : p, length = foot(drawn).1
+                places[.leg(i)] = Placement(position: at, scale: CGSize(width: 1, height: len / max(length, 1e-6)))
+                back.append((Piece(id: "leg\(i)", chain: [.leg(i)], path: line([CGPoint(x: -side * drawn[.splay], y: -length), .zero]), strokes: []), w))
             }
         }
         if full > 0 {
@@ -207,7 +212,7 @@ nonisolated extension CueLine {
         if full > 0, b[.bL] > 0.02 {
             places[.brow] = Placement(position: local(CGPoint(x: -b[.eGap] - 1 + p[.gx] * 0.6, y: p[.bY])), rotation: -(p[.bAng] - b[.bAng]) * .pi / 180,
                                       opacity: min(1, p[.bL] * 2))
-            let pts = stick(b[.bLen] * b[.bL], 90 + b[.bAng], p[.bBend] * b[.bL], 0).map { q in
+            let pts = stick(b[.bLen] * b[.bL], 90 + b[.bAng], (tier.rigid ? b : p)[.bBend] * b[.bL], 0).map { q in
                 let l = local(q), o = local(.zero)
                 return CGPoint(x: l.x - o.x, y: l.y - o.y)
             }

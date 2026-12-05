@@ -196,7 +196,7 @@ struct CueComposer: View {
             guard workspace.sayToCue(from: draft, as: id) != nil else { return }
             workspace.cue.sent(event)
             workspace.services.settings.play(.send)
-            launch.fly(since: event.at, reduceMotion: reduceMotion)
+            launch.fly(since: event.at, beat: event.beat, reduceMotion: reduceMotion)
         } else {
             let asTask = aim == .task
             let name = workspace.catalog?.project(destination)?.shownName ?? ""

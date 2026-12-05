@@ -22,7 +22,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         terminationSources = TerminationSignal.install()
         MainMenu.install()
         FirstClick.install()
-        CueSheet.shared.load()
         launch()
     }
 

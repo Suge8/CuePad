@@ -4,6 +4,8 @@ import SwiftUI
 struct RelayFlight {
     let color: CGColor
     let reduceMotion: Bool
+    /// 头像此刻是哪一拍（光落在它的环上）
+    let beat: CueBeat
 
     static let most = 3
     private static let stagger = 0.09
@@ -65,7 +67,7 @@ struct RelayFlight {
         canvas.frame = root.bounds
         canvas.zPosition = 10_000
         root.addSublayer(canvas)
-        draw(Scene(origin: origin, canvas: canvas, pads: pads, color: color, up: Self.up(in: root)))
+        draw(Scene(origin: origin, canvas: canvas, pads: pads, color: color, up: Self.up(in: root), beat: beat))
         CATransaction.commit()
     }
 
@@ -79,7 +81,7 @@ struct RelayFlight {
                 scene.drift(from: source, rise: scene.up * Self.drift, head: .dot, delay: start + Self.liftoff)
             }
         }
-        if sources.isEmpty, let target { scene.light(dot: scene.dot(of: target), avatar: target, delay: Self.wakeLanding) }
+        if sources.isEmpty, let target { scene.light(avatar: target, delay: Self.wakeLanding) }
     }
 
     private func relay(_ scene: Scene, from source: CGRect?, to targets: [Landing], landed: @escaping (Int) -> Void) {
@@ -90,7 +92,7 @@ struct RelayFlight {
             return
         }
         let dot = scene.dot(of: source)
-        scene.light(dot: dot, avatar: source, delay: 0)
+        scene.light(avatar: source, delay: 0)
         for (index, target) in targets.enumerated() {
             let start = Self.release + Double(index) * Self.stagger
             let arrival = scene.fly(from: dot, to: target.point, head: .ring, delay: start)

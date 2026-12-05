@@ -31,12 +31,12 @@ struct CueRelayStage: ViewModifier {
             Probe(stage: stage, color: palette.signature)
                 .onChange(of: live.flight?.at) {
                     guard let flight = live.flight, !workspace.services.syncing.isCatchingUp(on: workspace.cue.hostID) else { return }
-                    stage.play(flight, reduceMotion: reduceMotion)
+                    stage.play(flight, beat: workspace.cue.beat, reduceMotion: reduceMotion)
                 }
                 .onChange(of: workspace.cue.wake) { _, wake in
                     guard let wake else { return }
                     let flight = CueFlight(direction: .wake, at: wake.at, ends: wake.sessions.map { RelayEnd(session: $0) })
-                    stage.play(flight, since: wake.seen, reduceMotion: reduceMotion)
+                    stage.play(flight, since: wake.seen, beat: workspace.cue.beat, reduceMotion: reduceMotion)
                 }
         }
     }
@@ -52,7 +52,7 @@ struct CueRelayStage: ViewModifier {
 
         func register(_ rail: SessionRailReveal) { rails.add(rail) }
 
-        func play(_ flight: CueFlight, since: Date = .now, reduceMotion: Bool) {
+        func play(_ flight: CueFlight, since: Date = .now, beat: CueBeat, reduceMotion: Bool) {
             let id = UUID()
             flightID = id
             arriving = Set(flight.ends.filter(\.opens).map(\.session))
@@ -76,7 +76,7 @@ struct CueRelayStage: ViewModifier {
                     flight.ends.compactMap { end in Self.place(of: end, among: anchors, in: root, near: cue?.center).map { (end.session, $0) } }
                         .prefix(RelayFlight.most))
                 arriving.formIntersection(placed.map(\.0))
-                RelayFlight(color: color, reduceMotion: reduceMotion).play(
+                RelayFlight(color: color, reduceMotion: reduceMotion, beat: beat).play(
                     flight.direction, cue: cue, ends: placed.map(\.1), in: root, since: flight.direction == .relay ? .now : since) { index in
                         if self.flightID == id { self.arriving.remove(placed[index].0) }
                     }
@@ -111,13 +111,13 @@ final class RelayLaunch {
 
     private static let nose = CGSize(width: 0.2, height: 0.2)
 
-    func fly(since: Date, reduceMotion: Bool) {
+    func fly(since: Date, beat: CueBeat, reduceMotion: Bool) {
         guard let pad, let window = pad.window, let root = FlightAnchor.rootLayer(of: window), let color,
               let from = pad.frame(in: root) else { return }
         let cue = RelayAnchorView.cue(among: RelayAnchorView.all(in: window), in: root)
         let up: CGFloat = RelayFlight.up(in: root)
         let head = CGPoint(x: from.midX + from.width * Self.nose.width, y: from.midY + up * from.height * Self.nose.height)
-        RelayFlight(color: color, reduceMotion: reduceMotion).launch(from: head, to: cue, in: root, since: since)
+        RelayFlight(color: color, reduceMotion: reduceMotion, beat: beat).launch(from: head, to: cue, in: root, since: since)
     }
 }
 

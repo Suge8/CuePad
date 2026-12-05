@@ -12,18 +12,6 @@ nonisolated enum CueBeat: String, Codable, Sendable, CaseIterable {
 
     var faded: Bool { self == .away }
 
-    var still: String {
-        switch self {
-        case .resting, .hearing: "mascot-cue-listening"
-        case .thinking: "mascot-cue-thinking"
-        case .delegating: "mascot-cue-visor"
-        case .waiting: "mascot-cue-waiting"
-        case .done: "mascot-cue-done"
-        case .failed: "mascot-cue-failed"
-        case .away: "mascot-cue-sleeping"
-        }
-    }
-
     /// 全身的那张叫什么：Cue 页的天空上画 "cue-stage-" 接它（`CueSky`，200pt），锁屏的实时活动画 "cue-pose-" 接它（`CuePoses`，同一张缩到 140pt：
     /// 实时活动里比那一块还大的图系统可能不画）。
     var pose: String {
