@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# 合并前的门（xc.sh signoff 进这里）：在本机跑 check、test kit、test mac，全过就给 HEAD 这个提交在 GitHub 上记一条通过的状态 `signoff`；
+# 合并前的门（xc.sh signoff 进这里）：在本机跑 check、test kit、test mac、test ios，全过就给 HEAD 这个提交在 GitHub 上记一条通过的状态 `signoff`；
 # 主干的规则（仓库的 ruleset「保护 main」）见到这条状态才让 PR 合并。状态记在提交上：之后再改就是新提交，重跑。
-# PR 不在云端跑：GitHub 给个人账号的 macOS runner 是 M1 3 核、同时最多 5 台，同样三项要等 10 分钟以上、几个 PR 一起时再排半小时；
-# 开发机上冷跑约 5 分半、改一个文件后约 3 分半（2026-11 实测）。云端只在合并进主干后跑一遍全量兜底（swift.yml），发布只认那一遍全绿的提交。
+# PR 不在云端跑：GitHub 给个人账号的 macOS runner 是 M1 3 核、同时最多 5 台，同样几项要等 10 分钟以上、几个 PR 一起时再排半小时；
+# 开发机上前三项冷跑约 5 分半、改一个文件后约 3 分半（2026-11 实测），手机那一遍再加约 3 分钟：
+# 它与云端跑的是同一条。原先不跑，手机上才红的（2026-12 手机底栏那次：窗口关掉后资料库不释放）合并后才知道，主干一红后面的 PR 全被 land 挡住。
+# 云端只在合并进主干后跑一遍全量兜底（swift.yml），发布只认那一遍全绿的提交。
 # 签的是别人拿得到的那一份：提交已推送、工作区干净（连未跟踪的文件）、签的那一刻含最新的 origin/main。
 # 签完主干又前进了，这条状态照样算数（不要求重签：每合进一个 PR 其余的都得重跑）：与后来合进主干的改动合起来才坏的，由主干那一遍兜住。
 # 真 Agent 用例跑每家的冒烟、钉住的家缺一家就红（xc.sh 头注释），动了读会话与对话落库的代码就全量跑；没动 apple/ 的改动（文档、设计稿、落地页）只跑 lint。
@@ -33,7 +35,8 @@ else
   "$xc" check
   "$xc" test kit
   "$xc" test mac
-  passed="check、test kit、test mac"
+  "$xc" test ios -only-testing:CuePadTests
+  passed="check、test kit、test mac、test ios"
 fi
 [ "$(git rev-parse HEAD)" = "$head" ] || stop "跑的中途 HEAD 变了：结果不对应 $head，重跑"
 clean
