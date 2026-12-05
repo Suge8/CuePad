@@ -21,6 +21,13 @@ struct CueLineCourse {
             }
         }
 
+        /// 这一拍（自己或换过来之前那几拍里最近的一次）的常驻那段从哪一刻起算
+        func since(of beat: CueBeat) -> Double? {
+            if self.beat == beat { return since }
+            guard case .change(let from, _, _) = self else { return nil }
+            return from.since(of: beat)
+        }
+
         var end: Double {
             switch self {
             case .steady: -.infinity

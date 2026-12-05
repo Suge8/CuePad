@@ -6,6 +6,8 @@ nonisolated extension CueLine {
     struct Motion: Sendable {
         let period: Double
         var blinks = false
+        /// 只给 40pt 以上的（`Tier.rigid` 为假）：小头像上动得太细、看不出
+        var fine = false
         let apply: @Sendable (inout Params, Double) -> Void
     }
 
@@ -120,11 +122,22 @@ nonisolated extension CueLine {
                 let b = wave(t, 4.8)
                 p[.sy] *= 1 + 0.1 * b
                 p[.sx] *= 1 - 0.04 * b
-                p[.rRx] += b
             },
             Motion(period: 4.8) { p, t in p[.zPh] = t },
-            Motion(period: 9.6) { p, t in p[.tw] += 12 * flick(t, 9.6, 5.5, 0.35, 1.5) },
+            // 环跟着呼吸、耳朵抽一下：小头像上看不出，休眠是 Cue 待得最久的一拍，不放
+            Motion(period: 4.8, fine: true) { p, t in p[.rRx] += wave(t, 4.8) },
+            Motion(period: 9.6, fine: true) { p, t in p[.tw] += 12 * flick(t, 9.6, 5.5, 0.35, 1.5) },
         ]
+        }
+    }
+
+    /// 常驻循环每秒几帧，按这拍动得多快给：休眠一口气 4.8 秒、32pt 上一帧走不到 0.2 像素，15 帧足够；没事 4 秒一圈，20 帧；
+    /// 其余有快的（在听 1.2 秒一点头、工作中 0.45 秒一步、缺口转圈、出错打哆嗦、做完小跳、在想的眉毛与颜色流）要 30
+    static func frameRate(_ beat: CueBeat) -> Float {
+        switch beat {
+        case .away: 15
+        case .resting: 20
+        case .hearing, .thinking, .delegating, .waiting, .done, .failed: 30
         }
     }
 
@@ -132,9 +145,9 @@ nonisolated extension CueLine {
     static let thinkingFlow = 2.0
 
     /// 一拍的常驻动作多久完整重复一次（各件周期按 1/60 秒取整后的最小公倍数）
-    static func loop(_ beat: CueBeat) -> Double {
+    static func loop(_ beat: CueBeat, small: Bool = false) -> Double {
         func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
-        let ticks = motions(beat).map { Int(($0.period * 60).rounded()) }.reduce(1) { $0 / gcd($0, $1) * $1 }
+        let ticks = motions(beat).filter { !(small && $0.fine) }.map { Int(($0.period * 60).rounded()) }.reduce(1) { $0 / gcd($0, $1) * $1 }
         return Double(ticks) / 60
     }
 

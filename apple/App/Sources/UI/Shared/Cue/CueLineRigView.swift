@@ -18,7 +18,7 @@ struct CueLineRigView {
         private var built: (tier: CueLine.Tier, paints: Paints)?
         private var course: CueLineCourse?
         private var stirred: CueMoments?
-        /// 每笔：挂变换与不透明度的那层，各笔画的层（与 `CueLineBake.strokes` 同序）
+        /// 每笔：挂变换与不透明度的那层（前后挨着、挂在同一串框上的几笔共用一层），各笔画的层（与 `CueLineBake.strokes` 同序）
         private var layers: [(holder: CALayer, strokes: [CAShapeLayer])] = []
         private var gradients: [CAGradientLayer] = []
         private var generation = 0
@@ -127,10 +127,16 @@ struct CueLineRigView {
             (layers, gradients) = ([], [])
             stage.opacity = Float(CueLine.pose(beat)[.alpha])
             let drawing = CueLineBake.still(beat, tier: tier)
+            var last: (chain: [CueLine.Frame], holder: CALayer)?
             for piece in drawing.pieces {
-                let holder = CALayer()
-                holder.transform = CATransform3DMakeAffineTransform(drawing.transform(piece.chain))
-                holder.opacity = Float(drawing.opacity(piece.chain))
+                let holder = last.flatMap { $0.chain == piece.chain ? $0.holder : nil } ?? {
+                    let holder = CALayer()
+                    holder.transform = CATransform3DMakeAffineTransform(drawing.transform(piece.chain))
+                    holder.opacity = Float(drawing.opacity(piece.chain))
+                    steady.addSublayer(holder)
+                    return holder
+                }()
+                last = (piece.chain, holder)
                 var strokes: [CAShapeLayer] = []
                 for (s, stroke) in CueLineBake.strokes(piece).enumerated() {
                     let shape = Paints.shape(piece.path, fill: s == 0 ? piece.fill.map { paints.of($0, beat) } : nil, width: stroke?.width ?? 0)
@@ -139,35 +145,44 @@ struct CueLineRigView {
                     strokes.append(shape)
                 }
                 gradients += holder.sublayers?.compactMap { $0 as? CAGradientLayer } ?? []
-                steady.addSublayer(holder)
                 layers.append((holder, strokes))
             }
             guard let since else { return }
-            for gradient in gradients { paints.flow(gradient) }
+            for gradient in gradients { paints.flow(gradient, since: since) }
             let token = generation
             Task { [weak self] in
                 let bake = await CueLineBake.of(beat, tier: tier)
                 guard let self, generation == token else { return }
-                attach(bake, since: since, phase: CueLine.still(beat))
+                attach(bake, beat, tier, since: since)
             }
         }
 
-        private func attach(_ bake: CueLineBake, since: Double, phase: Double) {
-            let begin = steady.convertTime(since, from: nil)
+        /// 小头像：形状一圈不变、只整组挪动缩放的那几层先叠成一张位图（shouldRasterize），每帧只按变换贴这张图，渲染服务不再逐帧重画各笔
+        private func attach(_ bake: CueLineBake, _ beat: CueBeat, _ tier: CueLine.Tier, since: Double) {
+            let begin = steady.convertTime(since, from: nil), rate = CueLine.frameRate(beat)
             func add(_ animation: CAAnimation, _ layer: CALayer, _ key: String) {
                 let copy = animation.copy() as! CAAnimation
                 copy.repeatCount = .infinity
                 copy.isRemovedOnCompletion = false
-                copy.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
+                copy.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
                 copy.beginTime = begin
-                copy.timeOffset = phase
+                copy.timeOffset = CueLine.still(beat)
                 layer.add(copy, forKey: key)
             }
+            var placed = Set<ObjectIdentifier>(), reshaped = Set<ObjectIdentifier>()
             for ((holder, strokes), track) in zip(layers, bake.tracks) {
-                for (n, animation) in track.holder.enumerated() { add(animation, holder, "h\(n)") }
+                if placed.insert(ObjectIdentifier(holder)).inserted {
+                    for (n, animation) in track.holder.enumerated() { add(animation, holder, "h\(n)") }
+                }
                 for (shape, animations) in zip(strokes, track.strokes) {
                     for (n, animation) in animations.enumerated() { add(animation, shape, "s\(n)") }
+                    if !animations.isEmpty { reshaped.insert(ObjectIdentifier(holder)) }
                 }
+            }
+            guard tier.rigid else { return }
+            for holder in steady.sublayers ?? [] where !reshaped.contains(ObjectIdentifier(holder)) && !(holder.sublayers ?? []).contains(where: { $0 is CAGradientLayer }) {
+                holder.shouldRasterize = true
+                holder.rasterizationScale = holder.sublayers?.first?.contentsScale ?? 2
             }
         }
 
@@ -182,6 +197,7 @@ struct CueLineRigView {
         private static func rescale(_ layer: CALayer, _ scale: CGFloat) {
             for sub in (layer.sublayers ?? []) + [layer.mask].compactMap(\.self) {
                 if sub.contentsScale != scale { sub.contentsScale = scale }
+                if sub.shouldRasterize, sub.rasterizationScale != scale { sub.rasterizationScale = scale }
                 rescale(sub, scale)
             }
         }

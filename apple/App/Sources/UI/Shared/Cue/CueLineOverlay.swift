@@ -38,7 +38,7 @@ import QuartzCore
             let centers = frames.map { CueLineRigView.Paints.center(gradient, at: $0.places[.ring]?.position ?? .zero) }
             gradient.add(keyframes("startPoint", centers.map(\.start)), forKey: "start")
             gradient.add(keyframes("endPoint", centers.map(\.end)), forKey: "end")
-            paints.flow(gradient)
+            paints.flow(gradient, since: course.leg.since(of: .thinking) ?? t0)
             return layer
         }
 

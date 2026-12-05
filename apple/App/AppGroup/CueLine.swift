@@ -85,9 +85,10 @@ nonisolated enum CueLine {
     static let faded = 0.5
 
     /// blinking 为假：这一刻不眨（整只在做反应时，`CueLine+Stir`）
-    static func live(_ beat: CueBeat, _ t: Double, blinking: Bool = true) -> Params {
+    /// small：小头像（`Tier.rigid`）的常驻，不放只给大头像的那几件（`Motion.fine`）
+    static func live(_ beat: CueBeat, _ t: Double, blinking: Bool = true, small: Bool = false) -> Params {
         var p = pose(beat)
-        for motion in motions(beat) where blinking || !motion.blinks { motion.apply(&p, t) }
+        for motion in motions(beat) where (blinking || !motion.blinks) && !(small && motion.fine) { motion.apply(&p, t) }
         return p
     }
 

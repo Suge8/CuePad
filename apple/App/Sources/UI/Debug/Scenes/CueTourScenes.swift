@@ -6,11 +6,12 @@ import SwiftUI
 /// cuesheet 八拍 × 四档（112、48、32、16pt）停稳的表，排法同原型的 sheet.html，并排比对；
 /// cuecast 八拍并排同时待机（大的、32pt 的各一组），判各拍的动法分不分得出；
 /// cuenap 两只 32pt 休眠的（同 Cue 页顶栏与标签栏那两只），不压在玻璃底下，量它们自己的常驻开销；
+/// cuestir 112pt 与 48pt 并排没事着，轮流对三件事反应：发出一句、欸？、打字（直接记 `CueWatch.stir`）；
 /// cuewalk 只一只 112pt 的，八拍走一圈、每拍停 2.5 秒，与原型的 walk.mp4 对；
 /// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
 /// cuetour、cuepairs、cuewalk、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
-    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuenap", overlay: { workspace in
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuenap", "cuestir", overlay: { workspace in
         #if os(macOS)
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
@@ -82,6 +83,15 @@ private struct CueTourStage: View {
                     CueAvatar(.away, size: .row)
                     CueAvatar(.away, size: .row, plate: false)
                 }
+            } else if script == "cuestir" {
+                VStack(spacing: 16) {
+                    HStack(alignment: .bottom, spacing: 40) {
+                        CueAvatar(.resting, size: .heroLarge, plate: false, cue: cue)
+                        CueAvatar(.resting, size: .header, plate: false, cue: cue)
+                    }
+                    Text(label).font(.system(size: 13, weight: .semibold).monospaced()).foregroundStyle(palette.ink2)
+                }
+                .task { await stirs() }
             } else if script == "cuewalk" {
                 CueAvatar(beat, size: .heroLarge, plate: false, cue: cue).task { await run() }
             } else {
@@ -139,6 +149,21 @@ private struct CueTourStage: View {
                 await go(.waiting, "改道 waiting", hold: 0.12)
                 await go(.done, "改道 done", hold: 2)
                 await go(.resting, "待机 10 秒", hold: 10)
+            }
+        }
+    }
+
+    private func stirs() async {
+        while !Task.isCancelled {
+            for (event, text) in [(CueLine.Stir.said, "发出一句"), (.needed, "欸？"), (.typed, "打字")] {
+                label = ""
+                try? await Task.sleep(for: .seconds(1.2))
+                label = text
+                for _ in 0..<(event == .typed ? 8 : 1) {
+                    cue.stir.mark(event)
+                    try? await Task.sleep(for: .seconds(0.3))
+                }
+                try? await Task.sleep(for: .seconds(2))
             }
         }
     }

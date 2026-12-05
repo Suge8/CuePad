@@ -28,7 +28,7 @@ nonisolated extension CueLine {
 
     static func length(_ stir: Stir) -> Double {
         switch stir {
-        case .said: 0.8
+        case .said: 0.9
         case .needed: 1.9
         case .typed: Typing.ease + Typing.hold + Typing.release
         }
@@ -37,8 +37,8 @@ nonisolated extension CueLine {
     /// 从开始起这么久里不眨眼（整只在扑、在睁大眼睛时眨一下读成被吓到）
     static func hush(_ stir: Stir) -> Double {
         switch stir {
-        case .said: 0.8
-        case .needed: 0.65
+        case .said: 0.9
+        case .needed: 0.7
         case .typed: 0
         }
     }
@@ -47,23 +47,26 @@ nonisolated extension CueLine {
     static func stir(_ stir: Stir, _ s: Double, from level: Double = 0, _ p: inout Params) {
         switch stir {
         case .said:
-            // 整只朝看的人凑近（变大一点、往下一沉）再弹回，环甩半拍，耳朵跟着抖
-            let times = [0, 0.12, 0.3, 0.46, 0.62, 0.8]
-            let grow = keys(s, times, [0, 0.1, -0.03, 0.012, 0, 0])
+            // 先往下收一下，再整只往上朝看的人扑出去（变大一点、前倾），回弹过头一点再落定；环慢半拍跟上，耳朵跟着甩
+            let times = [0, 0.12, 0.3, 0.48, 0.66, 0.9]
+            let grow = keys(s, times, [0, -0.06, 0.12, -0.035, 0.01, 0])
             p[.sx] *= 1 + grow
             p[.sy] *= 1 + grow
-            p[.ty] += keys(s, times, [0, 2.5, -1, 0.3, 0, 0])
-            p[.rot] += keys(s, times, [0, 4.5, -1.7, 0.6, 0, 0])
-            p[.rCy] += keys(s - 0.06, times, [0, -0.6, 3, -1.8, 0.7, 0])
-            p[.rRot] += keys(s - 0.06, times, [0, 0, 2.3, -1.7, 0.6, 0])
-            p[.tw] += keys(s - 0.04, times, [0, -10, 12, -7, 3, 0])
+            p[.ty] += keys(s, times, [0, 2, -7, 2.5, -0.6, 0])
+            p[.rot] += keys(s, times, [0, -3, 7, -2.5, 0.8, 0])
+            p[.rCy] += keys(s - 0.06, times, [0, 1.5, -5, 3, -1, 0])
+            p[.rRot] += keys(s - 0.06, times, [0, -1, 3, -2, 0.6, 0])
+            p[.tw] += keys(s - 0.04, times, [0, 10, -24, 14, -5, 0])
         case .needed:
-            // 欸？：往上一弹、眼睛睁大，再朝下看过去
-            let times = [0, 0.12, 0.3, 0.5]
-            p[.ty] += keys(s, times, [0, -4, 0.5, 0])
-            p[.sy] *= 1 + keys(s, times, [0, 0.04, -0.015, 0])
-            p[.eLen] *= 1 + keys(s, [0, 0.1, 0.45, 0.65], [0, 0.28, 0.28, 0])
-            let look = keys(s, [0.45, 0.65, 1.65, 1.9], [0, 1, 1, 0])
+            // 欸？：先一缩，往上一弹、眼睛睁大，落下时压一下，再朝下看过去；耳朵跟着甩
+            let times = [0, 0.1, 0.26, 0.44, 0.6]
+            let stretch = keys(s, times, [0, -0.07, 0.08, -0.03, 0])
+            p[.ty] += keys(s, times, [0, 2, -9, 1.5, 0])
+            p[.sy] *= 1 + stretch
+            p[.sx] *= 1 - 0.6 * stretch
+            p[.tw] += keys(s - 0.03, times + [0.75], [0, 8, -20, 10, -3, 0])
+            p[.eLen] *= 1 + keys(s, [0, 0.1, 0.5, 0.7], [0, 0.35, 0.35, 0])
+            let look = keys(s, [0.5, 0.7, 1.65, 1.9], [0, 1, 1, 0])
             p[.gy] += 3.5 * look
             p[.gx] -= look
         case .typed:

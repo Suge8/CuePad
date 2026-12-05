@@ -70,8 +70,8 @@ extension CueLineRigView {
             return (start, end)
         }
 
-        /// 颜色一格一格往前挪一个色标；按全局时钟对齐，同屏几只、常驻与换拍那组同相
-        func flow(_ gradient: CAGradientLayer) {
+        /// 颜色一格一格往前挪一个色标；从 since 那一刻、静止那一刻的相位起放（与各层同一个算法，开动时不跳色）
+        func flow(_ gradient: CAGradientLayer, since: Double) {
             let n = Self.stops
             let flow = CAKeyframeAnimation(keyPath: "colors")
             flow.values = (0...n).map { k in (0...n).map { thinking[($0 + k) % n] } }
@@ -79,8 +79,8 @@ extension CueLineRigView {
             flow.repeatCount = .infinity
             flow.isRemovedOnCompletion = false
             flow.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
-            let now = CACurrentMediaTime()
-            flow.beginTime = gradient.convertTime(now, from: nil) - now.truncatingRemainder(dividingBy: CueLine.thinkingFlow)
+            flow.beginTime = gradient.convertTime(since, from: nil)
+            flow.timeOffset = CueLine.still(.thinking)
             gradient.add(flow, forKey: "flow")
         }
 
