@@ -9,6 +9,16 @@ nonisolated enum BubbleSource: Equatable {
     case press(CGPoint, left: CGFloat? = nil)
     case unanchored
     case bottom
+
+    /// 浮层从哪长出来（`Growth`）：控件的框，或按下处一行高的方块；没有触发处的是 nil。
+    var rect: CGRect? {
+        switch self {
+        case .control(let frame, _): frame
+        case .press(let point, _):
+            CGRect(x: point.x - BubblePlacement.reach, y: point.y - BubblePlacement.reach, width: BubblePlacement.reach * 2, height: BubblePlacement.reach * 2)
+        case .unanchored, .bottom: nil
+        }
+    }
 }
 
 nonisolated struct BubblePlacement: Equatable {

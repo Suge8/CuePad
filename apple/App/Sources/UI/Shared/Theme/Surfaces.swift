@@ -120,8 +120,37 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     let shown: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
+    @Environment(\.growth) private var growth
+    @State private var center: CGPoint?
 
     func body(content: Content) -> some View {
+        if let growth {
+            grown(content.environment(\.growth, nil), growth)
+        } else {
+            surface(content, in: shape)
+        }
+    }
+
+    /// 长开中的浮层（`Growth`）。起点按窗口坐标给，换成相对自己中心的。
+    private func grown(_ content: some View, _ growth: Growth) -> some View {
+        let from = growth.source.flatMap { source in center.map { source.offsetBy(dx: -$0.x, dy: -$0.y) } }
+        let grow = GrowShape(base: shape, progress: growth.clamped, from: from)
+        return Group {
+            #if os(macOS)
+            // Mac 的玻璃是一块平台视图：形状每帧一变它的框也跟着变，落定那一帧闪出一块旧框（录屏逐帧可见），每帧还要 AppKit 重算整窗的鼠标跟踪区。
+            // 所以玻璃按终位画好不动、整块裁在长着的外形里；外形伸出终位的那部分（从远处的钮长过来时）先用同色的实底垫着，长成就撤
+            surface(content.opacity(growth.textOpacity), in: shape)
+                .clipShape(grow.clipping)
+                .background { if growth.progress < 1 { grow.fill(reduceTransparency ? palette.paper : palette.desk) } }
+            #else
+            surface(content.opacity(growth.textOpacity).clipShape(grow.clipping), in: grow)
+            #endif
+        }
+        .opacity(growth.glassOpacity)
+        .onGeometryChange(for: CGPoint.self) { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) } action: { center = $0 }
+    }
+
+    @ViewBuilder private func surface<T: Shape>(_ content: some View, in shape: T) -> some View {
         if reduceTransparency {
             content
                 .background(shown ? palette.paper : .clear, in: shape)
@@ -129,8 +158,8 @@ private struct GlassSurface<S: Shape>: ViewModifier {
         } else {
             switch ink {
             case .clear: content.glassEffect(glass, in: shape)
-            case .solid: solid(content)
-            case .veil: veil(content)
+            case .solid: solid(content, in: shape)
+            case .veil: veil(content, in: shape)
             case .ground: content.background(fill(palette.desk), in: shape).glassEffect(glass, in: shape)
             }
         }
@@ -140,7 +169,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
 
     /// iOS 只在玻璃里垫一层 `inkWell`：背后的内容照样从玻璃里透出来（通透），字仍够 4.5:1。
     /// Mac 里外各垫一层九成实的：Mac 的玻璃会在它下面那层上再压暗、提亮一档，只垫在里面整块发灰；下面那层让浮在桌面上的（Cue 条、菜单栏面板）不透出壁纸的颜色。
-    @ViewBuilder private func solid(_ content: Content) -> some View {
+    @ViewBuilder private func solid<T: Shape>(_ content: some View, in shape: T) -> some View {
         #if os(iOS)
         content.background(fill(palette.inkWell), in: shape).glassEffect(glass, in: shape)
         #else
@@ -148,9 +177,9 @@ private struct GlassSurface<S: Shape>: ViewModifier {
         #endif
     }
 
-    @ViewBuilder private func veil(_ content: Content) -> some View {
+    @ViewBuilder private func veil<T: Shape>(_ content: some View, in shape: T) -> some View {
         #if os(iOS)
-        solid(content)
+        solid(content, in: shape)
         #else
         content.glassEffect(glass, in: shape).background { shape.fill(fill(palette.veilGlass)).elevation(shown ? .panel : nil) }
         #endif
