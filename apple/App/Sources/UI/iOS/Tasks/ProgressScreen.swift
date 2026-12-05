@@ -27,8 +27,12 @@ struct ProgressScreen: View {
         } else {
             boardView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .floatingHeader("进展")
+                .floatingHeader("进展", menu: { ProjectScopePicker() }, detail: { HeaderDetail(text: Dotted(scopeName)) }) {}
         }
+    }
+
+    private var scopeName: String {
+        workspace.catalog?.project(workspace.scopedProject)?.shownName ?? String(localized: "全部项目")
     }
 
     private var boardView: some View {
