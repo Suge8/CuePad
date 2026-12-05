@@ -26,7 +26,7 @@ import QuartzCore
             animation.values = values
             animation.beginTime = begin
             animation.duration = duration
-            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: Float(rate), preferred: Float(rate))
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, Float(rate)), maximum: Float(rate), preferred: Float(rate))
             return animation
         }
         func animate(_ layer: CALayer, _ key: String, _ values: [Double]) {
