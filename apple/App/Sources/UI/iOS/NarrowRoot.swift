@@ -4,9 +4,10 @@ import SwiftUI
 
 /// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`，同宽屏的会话条），拉出来时这几格连底栏一起让到右边。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
-/// 几格的挂载交给系统的 `TabView`（没去过的不建，不在眼前的那几摞从窗口上摘下、读屏也读不到），它自己的底栏藏起来（`RouteView`）：
-/// 那条栏定高、必带字。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
-/// 换格是当场换（系统的换法，同宽屏会话条换页），动的只有底栏上那块玻璃：系统换格不留旧的那一格，给新的一格加淡入就是先空一帧再出现（录屏量过，空 4 帧）。
+/// 去过的几格都挂着、不在眼前的藏起（没去过的不建，读屏读不到藏着的）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
+/// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
+/// 否决过系统的 `TabView`（藏掉它自己的栏）：窗口关掉后 UIKit 还攥着它那一层，连带整棵视图、工作区与资料库不放
+/// （iOS 27 模拟器，`leaks --traceTree`：库 ← 工作区 ← 回复框的文本视图 ← UIKit 的待更新集合；换成这样挂就放掉）。
 struct NarrowRoot: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,6 +15,7 @@ struct NarrowRoot: View {
     @State private var slide = NarrowSlide()
     @State private var keyboardUp = false
     @State private var firstFrameDrawn = false
+    @State private var visited: Set<NarrowTab> = []
 
     var body: some View {
         let open = workspace.sidebarOpen, progress = slide.progress
@@ -52,10 +54,21 @@ struct NarrowRoot: View {
     }
 
     private var tabs: some View {
-        TabView(selection: Binding(get: { workspace.narrowTab }, set: workspace.turn)) {
+        let current = workspace.narrowTab
+        return ZStack {
             ForEach(NarrowTab.allCases, id: \.self) { tab in
-                Tab(value: tab) { NarrowStack(tab: tab) }
+                if tab == current || visited.contains(tab) {
+                    NarrowStack(tab: tab)
+                        .opacity(tab == current ? 1 : 0)
+                        .allowsHitTesting(tab == current)
+                        .readerHidden(tab != current)
+                }
             }
+        }
+        .onChange(of: current, initial: true) {
+            visited.insert(current)
+            // 藏起的那一格里不留着键盘
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
         .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
         .overlay(alignment: .bottom) {

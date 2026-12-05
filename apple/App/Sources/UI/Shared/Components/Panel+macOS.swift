@@ -10,9 +10,9 @@ extension View {
         return modifier(WindowPanel(key: shown.map { AnyHashable($0.id) }, retained: false, style: style, close: close) { if let shown { content(shown) } })
     }
 
-    func keptPanel(isPresented: Binding<Bool>, mounted: Bool, @ViewBuilder content: @escaping () -> some View) -> some View {
+    func keptPanel(isPresented: Binding<Bool>, mounted: Bool, from: CGRect?, @ViewBuilder content: @escaping () -> some View) -> some View {
         modifier(WindowPanel(
-            key: isPresented.wrappedValue ? AnyHashable(true) : nil, retained: mounted, style: .bare(from: nil),
+            key: isPresented.wrappedValue ? AnyHashable(true) : nil, retained: mounted, style: .bare(from: from),
             close: ClosePanel { isPresented.wrappedValue = false }, panel: content))
     }
 
@@ -94,16 +94,25 @@ final class PanelHost {
         }
     }
 
+    /// 长开的浮层（`.bare`）先原路收回、收完才撤走：当场撤走，收回的那段没地方画。收回途中又打开就接着长回去，不撤。
     func hide(_ id: UUID) {
         guard let index = shown.firstIndex(where: { $0.id == id }) else { return }
-        withAnimation(shown[index].style.departure) { _ = shown.remove(at: index) }
+        let style = shown[index].style
+        if case .bare = style {
+            withAnimation(style.departure) { shown[index].open = false } completion: { [weak self] in
+                self?.shown.removeAll { $0.id == id && !$0.open }
+            }
+        } else {
+            withAnimation(style.departure) { _ = shown.remove(at: index) }
+        }
         areas[id] = nil
         released(id)
     }
 
+    /// 收起只改开合，样式留着开时那份：长开的浮层原路收回到打开它的地方，不朝关它的那一下（点在外面）收
     private func closed(_ entry: Shown) {
         guard let index = shown.firstIndex(where: { $0.id == entry.id }) else { return }
-        withAnimation(entry.style.departure) { shown[index] = entry }
+        withAnimation(shown[index].style.departure) { shown[index].open = false }
         released(entry.id)
     }
 
@@ -167,15 +176,15 @@ private struct YieldsFocusWhenCovered: ViewModifier {
 private extension PanelStyle {
     var arrival: Animation {
         switch self {
-        case .fullScreen, .bare: Motion.fade
-        case .sheet, .bubble: Motion.nudge
+        case .fullScreen: Motion.fade
+        case .sheet, .bare, .bubble: Motion.nudge
         }
     }
 
     var departure: Animation {
         switch self {
-        case .fullScreen, .bare, .sheet: Motion.fade
-        case .bubble: Motion.nudge
+        case .fullScreen, .sheet: Motion.fade
+        case .bare, .bubble: Motion.nudge
         }
     }
 }
@@ -292,33 +301,28 @@ private struct WindowReader: NSViewRepresentable {
     }
 }
 
+/// 不带底的浮层（搜索、新建输入框）摆在上方约五分之一处、横向居中；底是内容自己的玻璃，开合时它从触发处长开、原路收回（`Growth`）。
+/// 进度是自己的状态，不靠插入撤走的转场：转场的插值只到转场挂的那一层，经环境交给里面那块玻璃的进度只有起止两帧（实测）。
 private struct BareStage<Content: View>: View {
-    let from: CGPoint?
+    let from: CGRect?
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pageActive) private var active
     @State private var grown = false
-    @State private var origin: CGPoint?
 
     private static var top: CGFloat { 0.22 }
-    private static var seed: CGFloat { 0.6 }
 
     var body: some View {
         GeometryReader { proxy in
-            let frame = proxy.frame(in: .global), top = frame.height * Self.top
-            let anchor = origin.map { UnitPoint(x: ($0.x - frame.minX) / max(frame.width, 1), y: ($0.y - frame.minY) / max(frame.height, 1)) }
-                ?? UnitPoint(x: 0.5, y: Self.top)
             content
                 .frame(maxWidth: .infinity)
-                .padding(.top, top)
-                .frame(width: frame.width, height: frame.height, alignment: .top)
-                .scaleEffect(grown || reduceMotion ? 1 : Self.seed, anchor: anchor)
-                .opacity(grown ? 1 : 0)
+                .padding(.top, proxy.size.height * Self.top)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
-        // 留着不撤的那一份（搜索）每次开合都长开、收回，不只头一次
+        .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: from))
+        // 插入时先按没长开画一帧再长；留着不撤的（搜索）与收完才撤走的（`PanelHost.hide`）开合都走这一段
         .onChange(of: active, initial: true) {
-            origin = from
-            withAnimation(Motion.nudge) { grown = active }
+            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { grown = active }
         }
     }
 }
@@ -342,12 +346,13 @@ private struct PanelLayer: View {
     /// 幕与浮窗各自进出（并排放进 `ForEach`，不套一层）：留着不撤的那一份（搜索）开合只改 `open`，不留的整份插入、撤走，两种走同一段。
     @ViewBuilder private func modal(_ shown: PanelHost.Shown) -> some View {
         let risen = shown.open || shown.style != .sheet || reduceMotion
+        let bare: CGRect?? = if case .bare(let from) = shown.style { .some(from) } else { nil }
         if shown.open {
             palette.backdrop.ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
         }
         Group {
-            if case .bare(let from) = shown.style {
-                BareStage(from: from) { PanelBody(content: shown.content).background { area(shown.id) } }
+            if let bare {
+                BareStage(from: bare) { PanelBody(content: shown.content).background { area(shown.id) } }
             } else {
                 PanelBody(content: shown.content)
                     .background { area(shown.id) }
@@ -358,7 +363,7 @@ private struct PanelLayer: View {
         }
             .accessibilityAddTraits(.isModal)
             .padding(Self.margin)
-            .opacity(shown.open ? 1 : 0)
+            .opacity(shown.open || bare != nil && !reduceMotion ? 1 : 0)
             .offset(y: risen ? 0 : Motion.Surface.shift)
             .allowsHitTesting(shown.open)
             .disabled(!shown.open)
@@ -366,7 +371,15 @@ private struct PanelLayer: View {
             .environment(\.pageActive, shown.open)
             .environment(\.pagePrefetch, !shown.open)
             .environment(\.panelCovered, host.covers(shown.id))
-            .transition(shown.style == .sheet ? Motion.surface(from: .bottom, reduceMotion: reduceMotion) : .opacity)
+            .transition(transition(shown.style))
+    }
+
+    private func transition(_ style: PanelStyle) -> AnyTransition {
+        switch style {
+        case .sheet: Motion.surface(from: .bottom, reduceMotion: reduceMotion)
+        case .bare: Motion.spatial(.identity, reduceMotion: reduceMotion)
+        case .fullScreen, .bubble: .opacity
+        }
     }
 
     private var bubbles: some View {

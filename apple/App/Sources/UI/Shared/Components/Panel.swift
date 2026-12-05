@@ -22,7 +22,7 @@ extension EnvironmentValues {
 
 enum PanelStyle: Equatable {
     case sheet
-    case bare(from: CGPoint?)
+    case bare(from: CGRect?)
     case fullScreen
     case bubble(BubbleSource, width: BubblePlacement.Width = .fitting)
 
