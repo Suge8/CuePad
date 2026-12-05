@@ -3,11 +3,12 @@ import SwiftUI
 
 /// 头像的验收台，64pt 名牌那么大的与最大的展示位（设置里的 112pt）并排：cuetour 八拍走一圈、0.25 秒内连改两次道、停着待机十秒；
 /// cuepairs 手的常见切换逐对来回；cuestill 七张停稳并排、不待机（逐像素比对用）；cueidle 一直没事，看偶发的小动作；
+/// cuesheet 八拍 × 四档（112、48、32、16pt）停稳的表，排法同原型的 sheet.html，并排比对；
 /// cuecast 八拍并排同时待机（大的一排、32pt 一排），判各拍的动法分不分得出；
 /// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
 /// cuetour、cuepairs、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
-    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", overlay: { workspace in
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", "cuesheet", overlay: { workspace in
         #if os(macOS)
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
@@ -28,16 +29,38 @@ private struct CueTourStage: View {
             if script == "cuecast" {
                 VStack(spacing: 28) {
                     ForEach([CueAvatar.Size.hero, .row], id: \.self) { size in
-                        HStack(spacing: size == .row ? 72 : 16) {
-                            ForEach(CueBeat.allCases, id: \.self) { beat in
+                        ForEach([Array(CueBeat.allCases.prefix(4)), Array(CueBeat.allCases.suffix(4))], id: \.self) { beats in
+                        HStack(spacing: size == .row ? 56 : 16) {
+                            ForEach(beats, id: \.self) { beat in
                                 VStack(spacing: 6) {
                                     CueAvatar(beat, size: size, plate: false, cue: cue)
                                     if size == .row { Text(beat.rawValue).font(.system(size: 11).monospaced()).foregroundStyle(palette.ink2) }
                                 }
                             }
                         }
+                        }
                     }
                 }
+            } else if script == "cuesheet" {
+                let sizes: [CueAvatar.Size] = [.heroLarge, .header, .row, .inline]
+                HStack(alignment: .top, spacing: 64) {
+                    ForEach([Array(CueBeat.allCases.prefix(4)), Array(CueBeat.allCases.suffix(4))], id: \.self) { beats in
+                        Grid(horizontalSpacing: 32, verticalSpacing: 0) {
+                            GridRow {
+                                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                                ForEach(sizes, id: \.self) { Text(verbatim: "\(Int($0.side))pt").font(.system(size: 12)).foregroundStyle(palette.ink3) }
+                            }
+                            ForEach(beats, id: \.self) { beat in
+                                GridRow {
+                                    Text(beat.rawValue).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.ink).gridColumnAlignment(.leading)
+                                    ForEach(sizes, id: \.self) { CueAvatar(beat, size: $0, plate: false) }
+                                }
+                                .frame(height: 140)
+                            }
+                        }
+                    }
+                }
+                .environment(\.pageShown, false)
             } else if script == "cuestill" {
                 VStack(spacing: 8) {
                     ForEach([CueBeat.resting, .thinking, .delegating, .waiting, .done, .failed, .away], id: \.self) { beat in

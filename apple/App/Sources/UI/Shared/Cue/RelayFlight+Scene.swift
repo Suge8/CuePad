@@ -165,8 +165,11 @@ extension RelayFlight {
             return layer
         }
 
+        /// 落点：头像右下角那一点（原来状态点的位置；状态点已去掉，交由环的颜色说）
+        private static func dotSide(_ size: CGFloat) -> CGFloat { max(size * 0.26, 6) }
+
         func dot(of avatar: CGRect) -> CGPoint {
-            let reach = CueFaceMarks.dotReach(min(avatar.width, avatar.height))
+            let size = min(avatar.width, avatar.height), reach = min(size * 0.5 / 2.squareRoot(), (size - Self.dotSide(size)) / 2)
             return CGPoint(x: avatar.midX + reach, y: avatar.midY - up * reach)
         }
 
@@ -177,7 +180,7 @@ extension RelayFlight {
         }
 
         func light(dot point: CGPoint, avatar: CGRect, delay: Double) {
-            let radius = CueFaceMarks.dotSide(min(avatar.width, avatar.height)) / 2
+            let radius = Self.dotSide(min(avatar.width, avatar.height)) / 2
             animate(circle(at: point, radius: radius, fill: 1), delay: delay, duration: Self.lit, [
                 Self.keyframes("opacity", [0, 1, 1, 0], times: [0, 0.12, 0.5, 1], timing: Self.easeOut),
                 Self.keyframes("transform.scale", [Self.litGrowth, 1, 1, 1], times: [0, 0.3, 0.5, 1], timing: Self.easeOut),

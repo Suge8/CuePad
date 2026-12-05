@@ -10,16 +10,6 @@ nonisolated enum CueBeat: String, Codable, Sendable, CaseIterable {
     case failed
     case away
 
-    enum Dot: Sendable { case moving, failed }
-
-    var dot: Dot? {
-        switch self {
-        case .hearing, .thinking: .moving
-        case .failed: .failed
-        case .resting, .delegating, .waiting, .done, .away: nil
-        }
-    }
-
     var faded: Bool { self == .away }
 
     var still: String {

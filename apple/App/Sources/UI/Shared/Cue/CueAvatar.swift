@@ -38,28 +38,26 @@ struct CueAvatar: View {
             if size == .inline {
                 inline
             } else {
-                face.padding(side * 0.06).frame(width: side, height: side).compositingGroup().cueMarks(size: side, beat: beat)
+                face.frame(width: side, height: side).compositingGroup().cueMarks(size: side, beat: beat)
                     .background(plate ? palette.hair : .clear, in: .circle)
             }
         }
         .readerHidden(true)
     }
 
-    /// 拆层的那只（`CueRig`）：换拍连续地走，停着时待机（`LoopsPlay` 为假时不待机）。贴图还没解好时画静止图，与停稳的样子逐像素相同。
+    /// 会动的那只（`CueLineRigView`）：停着时待机（`LoopsPlay` 为假时不待机）；减弱动态效果时画静止的样子
     @ViewBuilder private var face: some View {
-        if let sheet = CueSheet.shared.image {
-            CueRigView(beat: beat, sheet: sheet, idle: loops, reduced: reduceMotion, lively: size.lively, stir: size.lively ? cue?.stir : nil)
+        if reduceMotion {
+            CueLineFace(beat)
         } else {
-            Image(beat.still).resizable().scaledToFit()
+            CueLineRigView(beat: beat, idle: loops)
         }
     }
 
+    /// 文字里那只最小的（16pt）：底是纸色的圆，取景只框到头（`CueLine.Tier`）
     private var inline: some View {
-        Image(beat.still).resizable().scaledToFit()
-            .frame(width: size.side * 1.45).offset(y: size.side * 0.08)
-            .frame(width: size.side, height: size.side, alignment: .top)
-            .background(plate ? palette.paper : .clear)
-            .clipShape(.circle)
+        face.frame(width: size.side, height: size.side)
+            .background(plate ? palette.paper : .clear, in: .circle)
             .cueMarks(size: size.side, beat: beat)
     }
 }
