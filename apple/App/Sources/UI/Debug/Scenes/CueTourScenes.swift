@@ -5,11 +5,12 @@ import SwiftUI
 /// cuepairs 常见的换拍逐对来回；cuestill 七张停稳并排、不待机（逐像素比对用）；cueidle 一直没事，看常驻的动作；
 /// cuesheet 八拍 × 四档（112、48、32、16pt）停稳的表，排法同原型的 sheet.html，并排比对；
 /// cuecast 八拍并排同时待机（大的、32pt 的各一组），判各拍的动法分不分得出；
+/// cuenap 两只 32pt 休眠的（同 Cue 页顶栏与标签栏那两只），不压在玻璃底下，量它们自己的常驻开销；
 /// cuewalk 只一只 112pt 的，八拍走一圈、每拍停 2.5 秒，与原型的 walk.mp4 对；
 /// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
 /// cuetour、cuepairs、cuewalk、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
-    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", "cuesheet", "cuewalk", overlay: { workspace in
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuestill", "cueidle", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuenap", overlay: { workspace in
         #if os(macOS)
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
@@ -76,6 +77,11 @@ private struct CueTourStage: View {
                 }
                 // 停稳的样子：不待机（`LoopsPlay` 为假），与 `CueLineFace` 画的逐像素比
                 .environment(\.pageShown, false)
+            } else if script == "cuenap" {
+                HStack(spacing: 48) {
+                    CueAvatar(.away, size: .row)
+                    CueAvatar(.away, size: .row, plate: false)
+                }
             } else if script == "cuewalk" {
                 CueAvatar(beat, size: .heroLarge, plate: false, cue: cue).task { await run() }
             } else {
