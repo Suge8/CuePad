@@ -6,7 +6,7 @@ import AppKit
 /// 事件只在本进程里合成、不经窗口服务器，后台的窗口照样按点处理（不先"激活"），点开浮层、气泡、按钮看逻辑与摆位不占前台；截出来是未激活窗口的样子。
 /// 系统菜单在后台 App 里整份画成停用的灰：右键点必须占前台（`-CuePadForeground YES`，`DebugForeground`，退出时还回去），左键点开的是系统菜单时也加它。坐标是主窗口里的点，左上为原点。只给本进程的窗口发合成事件，不碰别的应用。菜单开着时主线程在菜单的事件循环里，截完由外面结束实例。
 extension DebugScene {
-    static func openMenuIfAsked() async {
+    static func openMenuIfAsked(_ workspace: Workspace) async {
         let drive = args.driveOpts
         guard let (key, script, down, up) = drive.click.map({ ("CuePadClick", $0, NSEvent.EventType.leftMouseDown, NSEvent.EventType.leftMouseUp) })
                 ?? drive.rightClick.map({ ("CuePadRightClick", $0, .rightMouseDown, .rightMouseUp) }),
@@ -20,6 +20,10 @@ extension DebugScene {
             if index > 0 { await Task.wait(for: .seconds(gap)) }
             if step.hasPrefix("type:") {
                 (window.firstResponder as? any NSTextInputClient)?.insertText(String(step.dropFirst(5)), replacementRange: NSRange(location: NSNotFound, length: 0))
+                continue
+            }
+            if step == "uncover" {
+                workspace.overlay = nil
                 continue
             }
             if await gesture(step, in: window) { continue }

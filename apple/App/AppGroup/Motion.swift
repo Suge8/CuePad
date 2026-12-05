@@ -12,7 +12,7 @@ nonisolated enum Motion {
     static let nudge = Animation.spring(Spring.nudge)
     static func nudge(velocity: Double) -> Animation { .interpolatingSpring(Spring.nudge, initialVelocity: velocity) }
     static let travel = Animation.spring(Spring.travel)
-    /// 定长的挪动：滚到某处、渲染端的平移与缩放（`ContentLift`、Mac 预览的飞出飞回与缩放）。弹簧最后一两像素的尾巴要再画两百多毫秒，
+    /// 定长的挪动：滚到某处、渲染端的平移与缩放（`ContentLift`、飞行 `Flight`：Mac 预览的飞出飞回、宽屏灵感卡长成编辑器，Mac 预览的缩放）。弹簧最后一两像素的尾巴要再画两百多毫秒，
     /// 正压在接着来的那几次更新上；预览飞完要接着落内容、新说的一句要等对话让开再淡入，都按它的终点排。曲线是标准的缓入缓出（Material 2 standard）：
     /// 起步不急（旧的 (0.2, 0, 0, 1) 前 50ms 走掉一半，远一点就是一跳），收尾柔。
     static let glide = Animation.timingCurve(Glide.curve.0, Glide.curve.1, Glide.curve.2, Glide.curve.3, duration: Glide.duration)

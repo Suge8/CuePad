@@ -157,6 +157,7 @@ final class Workspace {
     @ObservationIgnored var completionClaims: [UUID: [UUID]] = [:]
     @ObservationIgnored var closedTask: (task: UUID, at: ContinuousClock.Instant)?
     @ObservationIgnored var press = PressPoint()
+    @ObservationIgnored let cardFlight = CardFlight()
     @ObservationIgnored var apps = ExternalApps.system
     #if os(iOS)
     var moreCard: CardMoreRequest?
