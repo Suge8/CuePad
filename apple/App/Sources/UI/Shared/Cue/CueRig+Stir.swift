@@ -169,10 +169,10 @@ extension CueRig {
         case .said:
             // 整只往前一点（朝看的人凑近：变大一点、往下一沉）再弹回，黑环甩半拍，折角跟着抖
             let times = [0, 0.12, 0.3, 0.46, 0.62, 0.8]
-            Self.shot(figure, "transform.scale.x", [0, 0.07, -0.02, 0.01, 0, 0], times: times, at: at)
-            Self.shot(figure, "transform.scale.y", [0, 0.07, -0.02, 0.01, 0, 0], times: times, at: at)
-            Self.shot(figure, "position.y", [0, 3, -1, 0.5, 0, 0], times: times, at: at)
-            Self.shot(upper, "transform.rotation.z", [0, 0.05, -0.02, 0.008, 0, 0], times: times, at: at)
+            Self.shot(figure, "transform.scale.x", [0, 0.1, -0.03, 0.012, 0, 0], times: times, at: at)
+            Self.shot(figure, "transform.scale.y", [0, 0.1, -0.03, 0.012, 0, 0], times: times, at: at)
+            Self.shot(figure, "position.y", [0, 4, -1.5, 0.5, 0, 0], times: times, at: at)
+            Self.shot(upper, "transform.rotation.z", [0, 0.08, -0.03, 0.01, 0, 0], times: times, at: at)
             for container in containers {
                 if container.part == .ring {
                     Self.shot(container.idle, "position.y", [0, -1, 5, -3, 1.2, 0], times: times, at: at + 0.06)

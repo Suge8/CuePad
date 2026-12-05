@@ -25,7 +25,10 @@ extension CueRig {
             handOff(from: old, at: now)
         } else {
             travel(from: old, to: next, at: now)
-            for part in [Part.armL, .armR] { swapArm(part, to: next, at: now) }
+            // 新一拍的身体画得矮（做完那拍竖着只有 0.89），换拍本身已经把它压下去了，换手就不再压一下
+            let squat = Self.pose(next, .body).sy < Self.pose(old, .body).sy - 0.02
+            let tucked = [Part.armL, .armR].map { swapArm($0, to: next, at: now, squash: false) }
+            if tucked.contains(true), !squat { squash(at: now + Swap.handover * 0.6) }
             if stirring { react(to: beat, at: now) }
         }
         CATransaction.commit()
@@ -91,14 +94,16 @@ extension CueRig {
     /// 绕肩缩小、往身体里挪到被身体整个盖住），新手从身体后面伸出来，到位了换回压在身体上的那份；身体在交接那一下压扁一点。
     /// 全程只有一只手看得见。同一组（`Arm.group`）的两只差不多，直接交叉淡化。收到一半又换拍：从此刻的样子接着收，不跳。
     /// 手根旁抠图留下的透光点（封口 seal）在手离开原位时补上，停稳时撤掉，静止的样子不变。
-    func swapArm(_ part: Part, to next: String, at now: CFTimeInterval) {
-        guard let target = arms[next]?[part] else { return }
+    /// 返回收没收手（收了身体在交接时压一下：squash 为假时由调用方压，两只手一起换只压一次）
+    @discardableResult
+    func swapArm(_ part: Part, to next: String, at now: CFTimeInterval, squash squashes: Bool = true) -> Bool {
+        guard let target = arms[next]?[part] else { return false }
         let shown = out[part]
-        if shown == next { return }
+        if shown == next { return false }
         if let shown, let current = arms[shown]?[part], current.arm.group == target.arm.group {
             out[part] = next
             crossfade(from: current, to: target, at: now)
-            return
+            return false
         }
         var tucking = false
         for (faceName, faceArms) in arms where faceName != next {
@@ -108,7 +113,8 @@ extension CueRig {
         }
         out[part] = next
         emerge(target, face: next, at: now, start: now + (tucking ? Swap.handover : 0))
-        if tucking { squash(at: now + Swap.handover * 0.6) }
+        if tucking, squashes { squash(at: now + Swap.handover * 0.6) }
+        return tucking
     }
 
     private func crossfade(from old: ArmNodes, to new: ArmNodes, at now: CFTimeInterval) {
