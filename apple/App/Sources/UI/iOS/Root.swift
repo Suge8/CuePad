@@ -81,7 +81,6 @@ struct RouteView: View {
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
             // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方
             .safeAreaPadding(.bottom, barClearance)
-            .toolbarVisibility(.hidden, for: .tabBar)
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)
