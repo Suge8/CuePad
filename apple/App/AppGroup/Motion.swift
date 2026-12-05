@@ -30,8 +30,8 @@ nonisolated enum Motion {
         spatial(.opacity, reduceMotion: reduceMotion)
     }
 
-    /// 浮层（气泡、浮窗、提示条）出现只升一小段、淡入，不缩放：缩放时字每帧按新大小重新栅格化，开合的主线程三成在重画字（Instruments 实测）。
-    /// 从触发处长开的（Mac 的搜索与新建输入框）长的是外形、字不动（`Growth`）。
+    /// 浮层（手机的气泡、浮窗、提示条）出现只升一小段、淡入，不缩放：缩放时字每帧按新大小重新栅格化，开合的主线程三成在重画字（Instruments 实测）。
+    /// 从触发处长开的（Mac 的搜索与新建输入框、Mac 与 iPad 宽屏的气泡）长的是外形、字不动（`Growth`）；手机的气泡照这里。
     static func surface(from edge: VerticalEdge, reduceMotion: Bool) -> AnyTransition {
         spatial(.offset(y: edge == .top ? -Surface.shift : Surface.shift).combined(with: .opacity), reduceMotion: reduceMotion)
     }

@@ -141,7 +141,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
             // 所以玻璃按终位画好不动、整块裁在长着的外形里；外形伸出终位的那部分（从远处的钮长过来时）先用同色的实底垫着，长成就撤
             surface(content.opacity(growth.textOpacity), in: shape)
                 .clipShape(grow.clipping)
-                .background { if growth.progress < 1 { grow.fill(reduceTransparency ? palette.paper : palette.desk) } }
+                .background { if growth.progress < 1 { grow.fill(Growth.standIn(palette, reduceTransparency: reduceTransparency)) } }
             #else
             surface(content.opacity(growth.textOpacity).clipShape(grow.clipping), in: grow)
             #endif

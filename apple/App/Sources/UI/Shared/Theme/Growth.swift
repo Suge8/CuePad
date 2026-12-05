@@ -14,6 +14,15 @@ nonisolated struct Growth: Equatable {
     static let seed: CGFloat = 0.6
 
     var clamped: CGFloat { min(max(progress, 0), 1) }
+
+    /// 外形伸出终位、玻璃还没到的那段垫的实底：Mac 实心玻璃的底色；手机与 iPad 的玻璃透，垫纸色。
+    @MainActor static func standIn(_ palette: Palette, reduceTransparency: Bool) -> Color {
+        #if os(macOS)
+        reduceTransparency ? palette.paper : palette.desk
+        #else
+        palette.paper
+        #endif
+    }
     var textOpacity: Double { min(max((progress - Self.textFrom) / (1 - Self.textFrom), 0), 1) }
     var glassOpacity: Double { min(max(progress / Self.glassFrom, 0), 1) }
 }
