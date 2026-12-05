@@ -151,7 +151,6 @@ private struct BubbleLayer: View {
     @State private var drag: CGFloat = 0
     @State private var height: CGFloat = 0
     @State private var leaving: Animation?
-    @State private var growing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -166,7 +165,7 @@ private struct BubbleLayer: View {
                     } area: {
                         // 量在底下这块上、不量在气泡外面：外面套一层量尺寸的，`BubbleStage` 就读不到气泡的摆法，气泡铺满整个窗口
                         TouchWatch { point, area in
-                            guard growing || !area.bounds.contains(area.convert(point, from: nil)) else { return }
+                            guard !area.bounds.contains(area.convert(point, from: nil)) else { return }
                             if shown.source.origin?.retreat() == true { leaving = Motion.fading(Motion.travel, reduceMotion: reduceMotion) }
                             shown.close()
                         }
@@ -186,18 +185,11 @@ private struct BubbleLayer: View {
         }
         .modifier(KeyboardHold())
         .ignoresSafeArea(.container, edges: source.sheet ? .bottom : [])
-        .allowsHitTesting(shown != nil && !growing)
+        .allowsHitTesting(shown != nil)
         .animation(leaving ?? Motion.fading(source.origin == nil ? Motion.nudge : Motion.travel, reduceMotion: reduceMotion), value: shown?.identity)
         .onChange(of: shown == nil) {
             leaving = nil
             if shown != nil { drag = 0 }
-        }
-        // 从一行长出的纸长开之前不接点按：这时点下去的是底下那一页（又点了一行就收回这张、开那一行的），纸收回原来那一行
-        .task(id: shown?.identity) {
-            growing = shown?.source.origin != nil
-            guard growing else { return }
-            do { try await Task.sleep(for: .seconds(Motion.Spring.travel.duration)) } catch { return }
-            growing = false
         }
     }
 
