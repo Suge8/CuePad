@@ -19,6 +19,7 @@ from pathlib import Path
 
 from cue_spec import F, N, REF, SLOTS, SPEC
 from cue_blend import over
+from cue_complete import audit, despeckle
 from cue_split import split
 
 import cv2
@@ -100,9 +101,10 @@ def split_eyes(eyes):
     return out
 
 
-def rig(all_layers):
-    masks = {f: dict(body=L["body"][..., 3] > 128, ring=(L["ringFront"][..., 3] > 128) | (L["ringBack"][..., 3] > 128), legs=L["legs"][..., 3] > 128)
-             for f, L in all_layers.items()}
+def rig(all_layers, debug):
+    # 环按整圈的外形配准（看得见的环连上绕到身体后面那截，`split` 给的）：补在身体下面的那截各拍长短不一（环两头是否都钻到身体后面），按层配会把环配歪
+    masks = {f: dict(body=L["body"][..., 3] > 128, ring=debug[f]["ring"],
+                     legs=L["legs"][..., 3] > 128) for f, L in all_layers.items()}
     eyes = {f: split_eyes(L["eyes"]) for f, L in all_layers.items()}
     anchors = {k: centroid(masks[REF][k]) for k in ("body", "ring", "legs")}
     anchors["eyeL"], anchors["eyeR"] = (centroid(e[..., 3] > 128) for e in eyes[REF])
@@ -260,15 +262,17 @@ def main():
     masters_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(masters_mod)
     report = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    stills = {face: img.resize((N, N), Image.LANCZOS) for face, img in masters_mod.build().items()}
+    stills = {face: despeckle(img.resize((N, N), Image.LANCZOS)) for face, img in masters_mod.build().items()}
     all_layers, debug = {}, {}
     for face in SPEC:
         all_layers[face], debug[face] = split(face, stills[face])
         a = np.asarray(stills[face], np.float32)
         d = np.abs(premultiplied(stack(face, all_layers[face])) - premultiplied(a)).max()
         assert d < 0.5 + 1e-6, f"{face}：层叠回去与母版缩出的图差 {d:.2f}"
+        for k, lay in all_layers[face].items():
+            audit(f"{face} {k}", lay, debug[face]["added"][k])
         print(f"{face:10} 叠回去逐像素相同；封口 {int(debug[face]['seal'].sum())} 像素，被挡处 {int(debug[face]['hidden'].sum())}")
-    anchors, poses, fits, eyes = rig(all_layers)
+    anchors, poses, fits, eyes = rig(all_layers, debug)
     groups = arm_groups(all_layers, poses, anchors)
     images, textures, tucks = [], {}, {}
     for face in SPEC:
@@ -312,12 +316,15 @@ def main():
     print("配准重合：", {f: {k: round(float(v), 3) for k, v in x.items()} for f, x in fits.items()})
     print(f"贴图 {len(images)} 张，拼成 {sheet.size[0]}×{sheet.size[1]}")
     if report:
-        write_report(report, all_layers, debug, tucks)
+        write_report(report, all_layers, debug, tucks, sheet)
 
 
-def write_report(out, all_layers, debug, tucks):
-    """检查图：每拍的像素归属、被挡处与封口、手收进去的样子（放大 3 倍）。"""
+def write_report(out, all_layers, debug, tucks, sheet):
+    """检查图：每拍的像素归属、被挡处与封口、手收进去的样子（放大 3 倍）；整张贴图叠在品红底上放大 3 倍（补出来的边、碎屑一眼看得见）。"""
     out.mkdir(parents=True, exist_ok=True)
+    magenta = Image.new("RGBA", sheet.size, (200, 40, 160, 255))
+    magenta.alpha_composite(sheet)
+    magenta.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(out / "sheet-magenta-3x.png")
     colors = dict(body=(230, 225, 210), legs=(120, 200, 120), ringFront=(40, 40, 40), ringBack=(160, 60, 160), fold=(60, 60, 200), eyes=(220, 40, 40),
                   brows=(250, 140, 0), sparkle=(250, 220, 0), armL=(40, 160, 230), armR=(230, 120, 160))
     for face, dbg in debug.items():

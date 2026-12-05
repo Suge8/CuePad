@@ -12,106 +12,13 @@
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.spatial import ConvexHull
-from skimage.restoration import inpaint_biharmonic
 
 from cue_blend import over, shade, unmix
+from cue_complete import SPECK, complete, paint, tidy
+from cue_shapes import components, grow_dark, outline, poly_mask, px, scaled
 from cue_spec import F, N, SPEC, SLOTS
-
-
-def px(v):
-    """母版 360px 里的长度折到 200px。"""
-    return max(1, round(v * F))
-
-
-def scaled(points):
-    return [(x * F, y * F) for x, y in points]
-
-
-def poly_mask(points, k=4):
-    """多边形（200px 坐标）按 4 倍超采样画，边上是覆盖率。"""
-    img = Image.new("L", (N * k, N * k), 0)
-    ImageDraw.Draw(img).polygon([(x * k, y * k) for x, y in points], fill=255)
-    return np.asarray(img.resize((N, N), Image.BOX), np.float32) / 255
-
-
-def components(mask):
-    lab, n = ndimage.label(mask)
-    out = []
-    for i in range(1, n + 1):
-        m = lab == i
-        ys, xs = np.nonzero(m)
-        out.append(dict(mask=m, area=len(xs), box=(xs.min(), ys.min(), xs.max() + 1, ys.max() + 1), c=(xs.mean(), ys.mean())))
-    return sorted(out, key=lambda c: -c["area"])
-
-
-def grow_dark(seed, gray, alpha, r, limit):
-    """把暗块往外扩 r 圈，只吃比 limit 暗的过渡像素（抗锯齿边），身体的奶油色不被吃进来。"""
-    m = seed.copy()
-    for _ in range(r):
-        m |= ndimage.binary_dilation(m) & (gray < limit) & (alpha > 0)
-    return m
-
-
-def extend(rgba, mask, into, r):
-    """把一层的颜色按最近邻往 into 里延伸 r 像素（在别的层后面的根部：动一点不露缝）。延伸得深的（r > 1）离边 2px 往里取色再抹匀：
-    直接取边上的像素，边上的高光与抗锯齿色被拉成一道道纹，黑环一弹就从身体边上露出来。"""
-    if not mask.any():
-        return rgba
-    grow = into & (ndimage.distance_transform_edt(~mask) <= r) & ~mask
-    inner = ndimage.binary_erosion(mask, iterations=2) if r > 1 else mask
-    _, (iy, ix) = ndimage.distance_transform_edt(~(inner if inner.any() else mask), return_indices=True)
-    picked = rgba[iy, ix, :3].astype(np.float32)
-    out = rgba.copy()
-    out[grow, :3] = (ndimage.gaussian_filter(picked, (2, 2, 0)) if r > 1 else picked)[grow]
-    out[grow, 3] = 255
-    return out
-
-
-def fill(rgb, known, holes, seed=1):
-    """双调和插值补平滑的明暗，再加与身体同样细、同样强的颗粒。边界值离洞 2px 取：紧挨着被挡处的那圈身体带着部件的暗边，从它起补整块都偏暗。"""
-    ys, xs = np.nonzero(ndimage.binary_dilation(holes, iterations=6))
-    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-    crop = rgb[y0:y1, x0:x1] / 255
-    unknown = holes[y0:y1, x0:x1] | ~known[y0:y1, x0:x1]
-    solved = inpaint_biharmonic(crop, ndimage.binary_dilation(unknown, iterations=2), channel_axis=-1)
-    inner = known & ~ndimage.binary_dilation(~known, iterations=2)
-    smooth = ndimage.gaussian_filter(rgb, (1, 1, 0))
-    grain = (rgb - smooth)[inner].std(axis=0).mean()
-    noise = np.random.default_rng(seed).normal(size=solved.shape[:2])
-    noise -= ndimage.gaussian_filter(noise, 1)
-    noise *= grain / noise.std()
-    out = rgb.copy()
-    out[y0:y1, x0:x1][unknown] = np.clip(solved * 255 + noise[..., None], 0, 255)[unknown]
-    return out
-
-
-def outline(solid, above, ring_back):
-    """身体在被挡住那几行的左右边。知道边在哪的行：身体边外直接是背景或身后的部件；或者边外是压在身体上的部件（黑环前段），
-    它一出身体就接上黑环后段——环在那里绕到身体后面，身体边就在那（接上的是身后的手不算：环前段可以压着手伸出身体外）。其余被挡住的行按上下最近的这种行线性插值，取整往外不留余量。
-    只用凸包补的话，凸包那条直线在黑环那段比身体真的边宽出几像素，环一挪开身体边上就是一块方方的台阶。"""
-    rows = np.nonzero(solid.any(1))[0]
-    lo, hi = {}, {}
-    for y in rows:
-        xs = np.nonzero(solid[y])[0]
-        x = xs.min()
-        while x > 0 and above[y, x - 1]:
-            x -= 1
-        if x == xs.min() or (x > 0 and ring_back[y, x - 1]):
-            lo[y] = x
-        x = xs.max()
-        while x < N - 1 and above[y, x + 1]:
-            x += 1
-        if x == xs.max() or (x < N - 1 and ring_back[y, x + 1]):
-            hi[y] = x
-    left = np.interp(rows, list(lo), list(lo.values()))
-    right = np.interp(rows, list(hi), list(hi.values()))
-    mask = np.zeros_like(solid)
-    for y, a, b in zip(rows, left, right):
-        mask[y, int(np.floor(a)):int(np.ceil(b)) + 1] = True
-    return mask
 
 
 def split(face, still):
@@ -154,6 +61,10 @@ def split(face, still):
     ys, xs = np.mgrid[0:N, 0:N]
     below = ys > ly0 + (ly1 - ly0) * (xs - lx0) / (lx1 - lx0)
     own["legs"] = below & (xs > lx0 - 20 * F) & (xs < lx1 + 20 * F) & ~taken & (alpha > 0)
+    # 切线穿过身体底边时，切线下面那一两行身体的边（比腿宽的一道横线）不是腿：归身体，否则身体一蹲，这道线留在腿上露在身体下面
+    near_cut = np.abs(ys - (ly0 + (ly1 - ly0) * (xs - lx0) / (lx1 - lx0))) <= px(8)
+    rim = own["legs"] & near_cut & ~ndimage.binary_opening(own["legs"], structure=np.ones((4, 1)))
+    own["legs"] &= ~rim
     taken |= own["legs"]
     own["body"] = ~taken & (alpha > 0)
     back = poly_mask(scaled(spec["ringBack"])) > 0.5
@@ -162,21 +73,20 @@ def split(face, still):
     seam = own["ringBack"] & (gray > 80) & ndimage.binary_dilation(own["body"] & opaque, iterations=2)
     own["ringBack"] &= ~seam
     own["body"] |= seam
-    # 黑环从身体后面绕出来的那一下，环边上有一道高光（比身体亮的白边），抠图时落在身体里：留在身体上的话环一挪，身体边上就挂着一道白边
-    near_ring = ndimage.binary_dilation(ring, iterations=3)
-    local = ndimage.median_filter(np.where(own["body"] & opaque, gray, 0), size=px(13))
-    sheen = own["body"] & near_ring & (gray > 228) & (gray > local + 10)
-    sheen = ndimage.binary_dilation(sheen, iterations=1) & own["body"] & near_ring & (gray > local)
-    own["body"] &= ~sheen
-    own["ringBack"] |= sheen & back
-    own["ringFront"] |= sheen & ~back
     # 同理，黑环前段挨着压在它上面的手的那圈混色像素归手：手一挪开，环上不留一道浅边
+    # 身后的手压在环后段上（手在环后段之上），同理：环后段挨着手的那圈混色归手
     rims = {}
     for side in ("armL", "armR"):
-        if spec[side]["z"] == "front":
-            rims[side] = own["ringFront"] & (gray > 80) & ndimage.binary_dilation(own[side] & opaque, iterations=2)
-            own["ringFront"] &= ~rims[side]
+        ring_under = {"front": "ringFront", "behind": "ringBack"}.get(spec[side]["z"])
+        if ring_under:
+            rims[side] = own[ring_under] & (gray > 80) & ndimage.binary_dilation(own[side] & opaque, iterations=2)
+            own[ring_under] &= ~rims[side]
             own[side] |= rims[side]
+        if spec[side]["z"] == "front":
+            # 反过来，手的多边形里挨着环、暗得基本就是环的像素归环：留在手上，手一挪就是手底下一串黑点
+            inked = own[side] & (gray < 110) & ndimage.binary_dilation(own["ringFront"], iterations=2)
+            own[side] &= ~inked
+            own["ringFront"] |= inked
     # 身体外形：身体、折角、眼睛、眉毛的凸包。先往里收 2px 只留大块（黑环前段把身体切成上下两块）：手臂多边形没盖严、留给身体的细边不把凸包撑大
     solid = (own["body"] | own["fold"] | own["eyes"] | own["brows"]) & (alpha > 0.5)
     core = sum(c["mask"] for c in components(ndimage.binary_erosion(solid, iterations=2)) if c["area"] >= 200) > 0
@@ -186,6 +96,25 @@ def split(face, still):
     rim += (rim - center) / np.linalg.norm(rim - center, axis=1, keepdims=True) * 2
     hull = poly_mask([tuple(p) for p in rim])
     inside = hull > 0.5
+    # 身后的手落在身体外形里、或贴着身体两像素内的像素是身体的边（手在身体后面，那里看见的只能是身体，贴边那圈是身体边叠在手上的混色）：
+    # 多边形切进身体时带过去的一条条浅色竖线，归回身体；与黑环后段那圈一样拆成半透明的边叠在补出来的手上（`unmix`）
+    for side in ("armL", "armR"):
+        if spec[side]["z"] == "behind":
+            inner = own[side] & (ndimage.binary_erosion(inside, iterations=1) | ndimage.binary_dilation(own["body"] & opaque, iterations=2))
+            own[side] &= ~inner
+            own["body"] |= inner
+            seam |= inner
+    # 黑环前段一头钻到身体后面的地方，母版里是身体的边压在环上（身体那侧是混了环的暗色）：环前段在身体上面，这样的接口画不出来，
+    # 那一截环归后段（身体下面），身体那圈混色拆成半透明的边叠在环后段上（`unmix`）。环横压在身体上的长边，混色归了环，身体那侧是干净的，不受影响
+    edge_band = ~ndimage.binary_erosion(inside, iterations=px(6))
+    pressed = own["body"] & (gray < 160) & edge_band & ndimage.binary_dilation(own["ringFront"], iterations=2)
+    if pressed.sum() >= SPECK // 2:
+        # 暗得基本就是环的那几粒直接归环后段：拆不成"身体的边叠在环上"时，留在身体上就是环挪开后身体边上一道黑线
+        tucked = (own["ringFront"] & (ndimage.distance_transform_edt(~pressed) <= px(8))) | (pressed & (gray < 110))
+        own["ringFront"] &= ~tucked
+        own["body"] &= ~tucked
+        own["ringBack"] |= tucked
+        seam |= pressed & ~tucked
     # 凸包外面还归身体的，是黑环、手、腿抗锯齿的那圈淡边与没盖严的细边：归给挨着的那个部件，它动时边跟着走，不在原处留一道淡淡的轮廓
     movers = ["ringFront", "ringBack", "armL", "armR", "legs"]
     label = np.zeros((N, N), np.int8)
@@ -196,6 +125,7 @@ def split(face, still):
     for i, k in enumerate(movers, 1):
         own[k] |= stray & (label[iy, ix] == i)
     own["body"] &= ~stray
+    own = tidy(own, alpha)
     total = sum(m.astype(int) for m in own.values())
     assert total.max() == 1 and ((total == 1) == (alpha > 0)).all(), f"{face}：像素归属不唯一"
     arms_over = [s for s in ("armL", "armR") if spec[s]["z"] != "behind"]
@@ -222,8 +152,12 @@ def split(face, still):
     by_arm = np.isin(label[iy, ix], [casters.index(s) + 1 for s in arms_over])
     wide = ndimage.percentile_filter(gray[ky, kx], 80, size=px(61))
     shadow = known & (((dist < 16 * F) & (gray < ref - 5)) | (by_arm & (dist < 36 * F) & (gray < wide - 6)))
+    # 影子只要成片的：零星几粒、一像素宽的一溜挂在部件上，部件一动就是一串浮着的灰点
+    shadow &= ndimage.binary_opening(shadow, structure=np.ones((2, 2)))
+    lab, n = ndimage.label(shadow, structure=np.ones((3, 3)))
+    shadow &= np.isin(lab, [j for j in range(1, n + 1) if (lab == j).sum() >= SPECK])
     clean = known & ~shadow
-    filled = fill(a[..., :3].copy(), clean, hidden | shadow | seal)
+    filled = paint(a[..., :3], clean, hidden | shadow | seal)
     caster_of = label[iy, ix]
 
     def layer(mask):
@@ -231,85 +165,87 @@ def split(face, still):
         out[mask] = a[mask]
         return out
 
-    layers = {}
-    body = layer(own["body"])
-    body[hidden, :3] = filled[hidden]
-    body[hidden, 3] = 255
+    # 各层原样的像素（影子按投它的部件分好：身体上压暗的那圈补成平的）
+    base = {k: layer(own[k]) for k in own}
     shadows = {k: np.zeros((N, N, 4), np.float32) for k in casters}
     for y, x in zip(*np.nonzero(shadow)):
         found = shade(a[y, x, :3], np.round(filled[y, x]))
         if found is None:
             continue  # 比补画还亮的通道调不出来（影子只会压暗）：身体上留原色
-        body[y, x, :3] = np.round(filled[y, x])
+        base["body"][y, x, :3] = np.round(filled[y, x])
         shadows[casters[caster_of[y, x] - 1]][y, x] = [*found[0], found[1]]
-    layers["body"] = body
+    # 黑环前后两段在接口处各自重采样，边上的半透明会裂出一道细缝；换拍时身体相对环错开一两像素，身体边会从接口处冒到后段上面成一道亮线：
+    # 前段往后段里多盖 8px（贴图在换拍半程交接，两拍的环与身体的相对位置各差一半，差得多的两拍有五六像素），盖的是后段原样的像素
+    lap = own["ringBack"] & opaque & ndimage.binary_dilation(own["ringFront"], iterations=8)
+    base["ringFront"] = layer(own["ringFront"] | lap)
+    for k in casters:
+        # 影子只留连着投它的部件的那几片：离开部件的碎片挂在那层上会成一粒粒浮着的灰点，留在身体上（原色）
+        lab, n = ndimage.label((shadows[k][..., 3] > 0) | own[k], structure=np.ones((3, 3)))
+        loose = (shadows[k][..., 3] > 0) & ~np.isin(lab, np.unique(lab[own[k]]))
+        base["body"][loose] = layer(own["body"])[loose]
+        shadows[k][loose] = 0
+        base[k] = over(base[k], shadows[k])
+    # 封口只留成块的：一两像素宽的细条、碎屑在手挪开时就是身体边上一粒粒浅色
+    seal &= ndimage.binary_opening(seal, structure=np.ones((2, 2)))
+    lab, n = ndimage.label(seal, structure=np.ones((3, 3)))
+    seal &= np.isin(lab, [j for j in range(1, n + 1) if (lab == j).sum() >= SPECK])
     sealed = np.zeros((N, N, 4), np.float32)
     sealed[seal, :3] = filled[seal]
     sealed[seal, 3] = np.round(hull[seal] * 255)
-    layers["seal"] = sealed
-    # 身体后面的层往里延伸的范围：只到不透明的身体（含补出来的）下面，凸包多出来的那圈是背景
-    under = known | hidden
-    layers["legs"] = extend(layer(own["legs"]), own["legs"] & (alpha > 0.9), under, px(22))
-    # 黑环后段还垫满前段底下：前段压着身体边的那圈是半透明的（`unmix`），底下的后段有洞的话身体一挪就从洞里透出背景
-    layers["ringBack"] = extend(layer(own["ringBack"]), own["ringBack"] & (alpha > 0.9), under | (own["ringFront"] & opaque), px(20))
-    # 环绕到身体后面那截也补出来（露着的后段两头往身体里按大圆盘闭合连上，只补到离后段 40px 内）：换拍半程两拍的身体与环相对位置各差一半，
-    # 身体窄下去那几帧，后段只往里延伸 20px 的话环在身体边上断成一个缺口
+
+    # 各层往哪里补（平时被挡住、动起来会露出来的地方），怎么补只有 `complete` 一条
+    near = {k: ndimage.distance_transform_edt(~(own[k] & (alpha > 0.9))) for k in ("legs", "ringBack", "armL", "armR")}
+    # 腿根只往正上方延伸（身体下面）：往两边也延伸的话是一条比两条腿宽的裙边，身体一蹲一歪，它从身体底边下面露成一道线
+    feet = own["legs"] & (alpha > 0.9)
+    tops = np.where(feet.any(0), feet.argmax(0), N)
+    reach = {"body": hidden, "legs": (ys >= tops[None, :] - px(22)) & (ys <= tops[None, :])}
+    # 黑环后段：往盖着它的层底下延伸，围住的洞一并补上；绕到身体后面那截按大圆盘把露着的两头连上（换拍半程身体窄下去那几帧，环不在身体边上断开）
     ring_whole = ring & (alpha > 0.9) & (gray < 120)
     r = px(40)
     disk = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
-    arc = ndimage.binary_closing(np.pad(ring_whole, r), structure=disk)[r:-r, r:-r] & under & ~ring_whole
-    arc &= ndimage.distance_transform_edt(~own["ringBack"]) <= r
-    if arc.any():
-        painted = fill(a[..., :3].copy(), ring_whole, arc, seed=3)
-        layers["ringBack"][arc, :3] = painted[arc]
-        layers["ringBack"][arc, 3] = 255
-    # 黑环前后两段在接口处各自重采样，边上的半透明会裂出一道细缝；换拍时身体相对环错开一两像素，身体边会从接口处冒到后段上面成一道亮线：
-    # 前段往后段里多盖 8px（贴图在换拍半程交接，两拍的环与身体的相对位置各差一半，差得多的两拍有五六像素），静止时盖的是同色像素
-    lap = own["ringBack"] & opaque & ndimage.binary_dilation(own["ringFront"], iterations=8)
-    for k in ("ringFront", "fold", "sparkle", "eyes", "brows"):
-        lay = layer(own[k] | lap) if k == "ringFront" else layer(own[k])
-        if k == "ringFront":
-            # 压在环前段上的手（托腮、递卡片）下面补出那截环：在想时环绕着身体摇、换手时手收走，手底下那截都会露出来。
-            # 环在手两边的断头之间按大圆盘闭合连起来（那一小段近似直的），明暗按双调和插值从环上补
-            over_ring = np.zeros_like(opaque)
-            for side in ("armL", "armR"):
-                if spec[side]["z"] == "front":
-                    over_ring |= own[side] & opaque
-            whole = ring & (alpha > 0.9) & (gray < 120)
-            r = px(40)
-            disk = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
-            gap = ndimage.binary_closing(np.pad(whole, r), structure=disk)[r:-r, r:-r] & over_ring & ~whole
-            if gap.any():
-                painted = fill(a[..., :3].copy(), whole, gap, seed=3)
-                lay[gap, :3] = painted[gap]
-                lay[gap, 3] = 255
-        if k in shadows:
-            lay = over(lay, shadows[k])
-        layers[k] = lay
+    closed = ndimage.binary_closing(np.pad(ring_whole, r), structure=disk)[r:-r, r:-r] & ~ring_whole
+    back_reach = (near["ringBack"] <= px(20)) | (closed & (near["ringBack"] <= r))
+    # 只补小洞：环两头都钻到身体后面时，整圈围住的是身体，那片不是洞
+    lab, n = ndimage.label(ndimage.binary_fill_holes(back_reach) & ~back_reach)
+    # 手自己会动：手底下只补环本来的那截管子（大圆盘闭合出来的外形），不按离环多远往外铺，否则手一抬，手原来那块底下是一圈黑边
+    arms = own["armL"] | own["armR"]
+    reach["ringBack"] = ((back_reach | np.isin(lab, [j for j in range(1, n + 1) if (lab == j).sum() < px(20) ** 2])) & ~arms) | ((closed | ring) & arms)
+    # 压在环前段上的手（托腮、递卡片）下面那截环：在想时环绕着身体摇、换手时手收走都会露出来
+    over_ring = np.zeros_like(opaque)
+    for side in arms_over:
+        if spec[side]["z"] == "front":
+            over_ring |= own[side] & opaque
+    reach["ringFront"] = closed & over_ring
     for side in ("armL", "armR"):
-        lay = layer(own[side])
+        if spec[side]["z"] == "mid":
+            # 压在身体上、在黑环前段之下的手：手根往环底下延伸，环一晃不露出手被环切平的那条边
+            reach[side] = near[side] <= px(14)
         if spec[side]["z"] == "behind":
-            # 只往露着的身体下面延伸：被黑环前段挡住的那条里也延伸的话，手臂一晃就从环后段上面冒出来
-            lay = extend(lay, own[side] & (alpha > 0.9), own["body"] & opaque, px(14))
-        else:
-            lay = over(lay, shadows[side])
-        layers[side] = lay
-    # 相邻两层在交界处各自重采样，拼缝的那个像素两边都只盖一半，叠出来透出一道背景：后面的层往前面不透明的像素下面延伸 1px 垫住（再多会从前面那层的抗锯齿边透出来），静止时被盖住看不见
+            # 往身体下面、往压着手根的环前段下面延伸（手一抬，手根被环切平的那条边不露在环上面）；离环后段远一点，手一晃不从环后段上面冒出来
+            reach[side] = (near[side] <= px(14)) & ((own["body"] & opaque) | (own["ringFront"] & opaque & ~ndimage.binary_dilation(own["ringBack"], iterations=px(6))))
     order = [k for slot in SLOTS for k in ([s for s in ("armL", "armR") if spec[s]["z"] == slot] if slot in ("behind", "mid", "front") else [slot])
-             if k in layers and k != "seal"]
-    for i, k in enumerate(order):
-        cover = np.zeros((N, N), bool)
-        for front in order[i + 1:]:
-            cover |= layers[front][..., 3] == 255
-        layers[k] = extend(layers[k], layers[k][..., 3] > 230, cover & (layers[k][..., 3] < 255), 1)
+             if k in base and k != "seal"]
+    layers, added, cover = {}, {}, np.zeros((N, N), bool)
+    for i, k in enumerate(reversed(order)):
+        lay = complete(base[k], reach.get(k, np.zeros_like(cover)), cover, seed=i + 1)
+        added[k] = (np.abs(lay - base[k]) > 0.5).any(-1)
+        layers[k] = lay
+        cover |= lay[..., 3] >= 254.5
+    layers["seal"] = sealed
     for k, lay in layers.items():
         lay = np.round(lay.clip(0, 255))
         lay[lay[..., 3] == 0] = 0
         layers[k] = lay
-    body_edge = ndimage.binary_dilation(own["body"], iterations=2)
+    # 环前段压在身体、压在身后与身上的手上，它的边都混着底下的浅色：都拆成半透明的边，环一晃不带走一道浅色的弧
+    beneath = own["body"].copy()
+    for side in ("armL", "armR"):
+        if spec[side]["z"] != "front":
+            beneath |= own[side]
+    body_edge = ndimage.binary_dilation(beneath, iterations=2)
     unmix(layers, order, a, [
         ("ringFront", own["ringFront"] & (gray > 60) & body_edge, own["ringFront"] & (gray < 50)),
-        ("body", seam & ndimage.binary_dilation(own["ringBack"], iterations=2), own["body"] & opaque & (gray > 150)),
+        ("body", seam & own["body"] & ~ndimage.binary_erosion(own["body"], iterations=2), own["body"] & opaque & (gray > 150)),
         *((side, rim, own[side] & opaque & (gray > 150)) for side, rim in rims.items()),
     ])
-    return layers, dict(own=own, hidden=hidden, seal=seal, shadow=shadow)
+    added["seal"] = np.zeros_like(seal)
+    return layers, dict(own=own, hidden=hidden, seal=seal, shadow=shadow, added=added, ring=ring_whole | closed)

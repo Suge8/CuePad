@@ -43,7 +43,9 @@ def unmix(layers, order, original, pairs):
         _, (ry, rx) = ndimage.distance_transform_edt(~clean, return_indices=True)
         for y, x in zip(*np.nonzero(pixels)):
             base = below(k, y, x)
-            if base[3] < 254.5 or layers[k][y, x, 3] < 255 or any(layers[up][y, x, 3] > 0 for up in order[order.index(k) + 1:]):
+            # 底下叠着半透明的层时，叠法里的取整与这里一步算的差一级：只拆底下是一整块不透明的地方
+            if base[3] < 254.5 or layers[k][y, x, 3] < 255 or any(layers[up][y, x, 3] > 0 for up in order[order.index(k) + 1:]) \
+                    or any(0 < layers[under][y, x, 3] < 255 for under in order[:order.index(k)]):
                 continue
             want, under = original[y, x, :3], np.round(base[:3])
             colors = np.clip(np.round((want - under * (1 - alphas)) / alphas), 0, 255)
