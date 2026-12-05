@@ -150,37 +150,53 @@ private struct BubbleLayer: View {
     let shown: PanelHost.Shown?
     @State private var drag: CGFloat = 0
     @State private var height: CGFloat = 0
-    @State private var fling: Animation?
+    @State private var leaving: Animation?
+    @State private var growing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let source = shown?.source ?? .unanchored
         GeometryReader { proxy in
-            let placement = BubblePlacement(source: source, container: proxy.frame(in: .global), insets: Self.insets, width: shown?.width ?? .fitting)
+            let container = proxy.frame(in: .global)
+            let placement = BubblePlacement(source: source, container: container, insets: Self.insets, width: shown?.width ?? .fitting)
             BubbleStage {
                 if let shown {
                     BubbleFrame(placement: placement) {
                         PanelBody(content: shown.content)
                     } area: {
                         TouchWatch { point, area in
-                            if !area.bounds.contains(area.convert(point, from: nil)) { shown.close() }
+                            guard growing || !area.bounds.contains(area.convert(point, from: nil)) else { return }
+                            if shown.source.origin?.retreat() == true { leaving = Motion.fading(Motion.travel, reduceMotion: reduceMotion) }
+                            shown.close()
                         }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                     .offset(y: drag)
-                    .environment(\.bubbleDrag, source == .bottom ? BubbleDrag(bubble: shown.identity, changed: dragged, ended: released) : nil)
+                    .environment(\.bubbleDrag, source.sheet ? BubbleDrag(bubble: shown.identity, changed: dragged, ended: released) : nil)
                     .id(shown.identity)
-                    .transition(placement.transition(reduceMotion: reduceMotion))
+                    .transition(
+                        placement.sheet
+                            ? Motion.spatial(
+                                AnyTransition(SheetGrow(origin: source.origin, left: container.minX + placement.minX, radius: placement.radius, reach: Elevation.panel.reach)),
+                                reduceMotion: reduceMotion)
+                            : placement.transition(reduceMotion: reduceMotion))
                 }
             }
         }
         .modifier(KeyboardHold())
-        .ignoresSafeArea(.container, edges: source == .bottom ? .bottom : [])
-        .allowsHitTesting(shown != nil)
-        .animation(fling ?? Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: shown?.identity)
+        .ignoresSafeArea(.container, edges: source.sheet ? .bottom : [])
+        .allowsHitTesting(shown != nil && !growing)
+        .animation(leaving ?? Motion.fading(source.origin == nil ? Motion.nudge : Motion.travel, reduceMotion: reduceMotion), value: shown?.identity)
         .onChange(of: shown == nil) {
-            fling = nil
+            leaving = nil
             if shown != nil { drag = 0 }
+        }
+        // 从一行长出的纸长开之前不接点按：这时点下去的是底下那一页（又点了一行就收回这张、开那一行的），纸收回原来那一行
+        .task(id: shown?.identity) {
+            growing = shown?.source.origin != nil
+            guard growing else { return }
+            do { try await Task.sleep(for: .seconds(Motion.Spring.travel.duration)) } catch { return }
+            growing = false
         }
     }
 
@@ -188,10 +204,10 @@ private struct BubbleLayer: View {
         drag = translation > 0 ? translation : -pow(-translation, 0.6)
     }
 
-    /// 松手时的速度接进弹簧（`Motion.nudge(velocity:)` 要的是每秒走完全程的几成）：收起走的是纸自己那么高的一段（`.move(edge: .bottom)`），弹回走的是拖出的那段。
+    /// 松手时的速度接进弹簧（`Motion.nudge(velocity:)` 要的是每秒走完全程的几成）：收起走的是纸自己那么高的一段（`SheetGrow` 往下收），弹回走的是拖出的那段。
     private func released(_ translation: CGFloat, predicted: CGFloat, velocity: CGFloat) {
         if max(translation, predicted) > Self.dismissDrag {
-            if !reduceMotion, height > 0 { fling = Motion.nudge(velocity: velocity / height) }
+            if !reduceMotion, height > 0 { leaving = Motion.nudge(velocity: velocity / height) }
             shown?.close()
             return
         }
@@ -202,6 +218,50 @@ private struct BubbleLayer: View {
     private static var dismissDrag: CGFloat { 140 }
 
     private static var insets: EdgeInsets { EdgeInsets(top: Spacing.item, leading: BubblePlacement.margin, bottom: Spacing.item, trailing: BubblePlacement.margin) }
+}
+
+/// 纸从被点的那一行长出（`SheetOrigin`）：起点把纸往上挪到它离顶一个圆角处对着那一行、只露出那一行那么大一块，长开时挪回原位、露出的那块长成整张纸，
+/// 字一路按纸的大小排好、只平移不缩放（`Motion.surface`），内容随着淡入；收回那一行反着走一遍。没有那一行时整张从底边升起、往下收。
+/// 露出的那块在不动时也留着一圈影子那么宽，不裁掉纸的影子。
+nonisolated private struct SheetGrow: Transition {
+    let origin: SheetOrigin?
+    let left: CGFloat
+    let radius: CGFloat
+    let reach: CGFloat
+
+    nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
+        let row = phase == .didDisappear ? origin?.to : origin?.from
+        let open: CGFloat = phase.isIdentity ? 1 : 0
+        content
+            .mask {
+                SheetOutline(row: row.map { CGRect(x: $0.minX - left, y: radius, width: $0.width, height: $0.height) }, open: open, radius: radius, reach: reach)
+            }
+            .visualEffect { [row, radius] effect, proxy in
+                let own = proxy.frame(in: .global)
+                return effect.offset(y: (1 - open) * (row.map { $0.minY - radius - own.minY } ?? own.height))
+            }
+            .opacity(row == nil ? 1 : open)
+    }
+}
+
+nonisolated private struct SheetOutline: Shape {
+    let row: CGRect?
+    var open: CGFloat
+    let radius: CGFloat
+    let reach: CGFloat
+
+    var animatableData: CGFloat {
+        get { open }
+        set { open = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let full = rect.insetBy(dx: -reach, dy: -reach)
+        guard let row else { return Path(full) }
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * open }
+        let frame = CGRect(x: mix(row.minX, full.minX), y: mix(row.minY, full.minY), width: mix(row.width, full.width), height: mix(row.height, full.height))
+        return Path(roundedRect: frame, cornerRadius: mix(Radius.card, radius + reach), style: .continuous)
+    }
 }
 
 struct SheetGrabber: View {

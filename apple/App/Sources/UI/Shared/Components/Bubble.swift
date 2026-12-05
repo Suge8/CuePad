@@ -1,3 +1,4 @@
+import Synchronization
 import SwiftUI
 
 extension EnvironmentValues {
@@ -8,7 +9,38 @@ nonisolated enum BubbleSource: Equatable {
     case control(CGRect, inset: CGFloat = 0)
     case press(CGPoint, left: CGFloat? = nil)
     case unanchored
-    case bottom
+    case bottom(from: SheetOrigin?)
+
+    var sheet: Bool {
+        if case .bottom = self { true } else { false }
+    }
+
+    var origin: SheetOrigin? {
+        if case .bottom(let origin) = self { origin } else { nil }
+    }
+}
+
+/// 手机上从一行点开的纸从那一行长出（`from`）；点外面收起时那一行还在屏上就收回那一行（`retreat`），别的收法照常往下收。
+/// 转场在渲染线程上求值（`boardFlight`），收回到哪是收起前那一刻在主线程上量好、加锁存的一份。框都是窗口坐标。
+nonisolated final class SheetOrigin: Sendable, Equatable {
+    let from: CGRect
+    private let onScreen: @MainActor @Sendable () -> CGRect?
+    private let back = Mutex<CGRect?>(nil)
+
+    init(from: CGRect, onScreen: @escaping @MainActor @Sendable () -> CGRect?) {
+        self.from = from
+        self.onScreen = onScreen
+    }
+
+    var to: CGRect? { back.withLock { $0 } }
+
+    @MainActor func retreat() -> Bool {
+        let frame = onScreen()
+        back.withLock { $0 = frame }
+        return frame != nil
+    }
+
+    static func == (a: SheetOrigin, b: SheetOrigin) -> Bool { a === b }
 }
 
 nonisolated struct BubblePlacement: Equatable {
@@ -124,7 +156,7 @@ nonisolated struct BubblePlacement: Equatable {
     }
 
     func transition(reduceMotion: Bool) -> AnyTransition {
-        sheet && !reduceMotion ? .move(edge: .bottom) : Motion.surface(from: side < 0 ? .top : .bottom, reduceMotion: reduceMotion)
+        Motion.surface(from: side < 0 ? .top : .bottom, reduceMotion: reduceMotion)
     }
 
     static let radius = Radius.field
