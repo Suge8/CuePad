@@ -52,7 +52,7 @@ private struct WindowPanels: View {
 
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
-            .keptPanel(isPresented: $workspace.searching, mounted: mountsPalette) { SearchPalette() }
+            .keptPanel(isPresented: $workspace.searching, mounted: mountsPalette, from: workspace.press.source.rect) { SearchPalette() }
             .onChange(of: workspace.searching) { if $1 { mountsPalette = true } }
             .task(id: workspace.isLibraryReady) {
                 guard workspace.isLibraryReady else { return }

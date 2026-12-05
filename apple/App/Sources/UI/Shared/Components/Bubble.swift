@@ -9,6 +9,16 @@ nonisolated enum BubbleSource: Equatable {
     case press(CGPoint, left: CGFloat? = nil)
     case unanchored
     case bottom
+
+    /// 浮层从哪长出来（`Growth`）：控件的框，或按下处一行高的方块；没有触发处的是 nil。
+    var rect: CGRect? {
+        switch self {
+        case .control(let frame, _): frame
+        case .press(let point, _):
+            CGRect(x: point.x - BubblePlacement.reach, y: point.y - BubblePlacement.reach, width: BubblePlacement.reach * 2, height: BubblePlacement.reach * 2)
+        case .unanchored, .bottom: nil
+        }
+    }
 }
 
 nonisolated struct BubblePlacement: Equatable {
@@ -33,6 +43,8 @@ nonisolated struct BubblePlacement: Equatable {
     var anchor: CGFloat?
     var leads = false
     var left: CGFloat?
+    /// 触发它的控件在容器里的框，气泡从这里长出来（`BubbleGrow`）。
+    var source: CGRect?
 
     init(source: BubbleSource, container: CGRect, insets: EdgeInsets, width: BubblePlacement.Width = .fitting) {
         let bounds = CGRect(
@@ -41,6 +53,7 @@ nonisolated struct BubblePlacement: Equatable {
         minX = bounds.minX
         maxX = bounds.maxX
         self.width = width
+        self.source = source.rect?.offsetBy(dx: -container.minX, dy: -container.minY)
         let target: CGRect
         switch source {
         case .unanchored:
@@ -118,13 +131,19 @@ nonisolated struct BubblePlacement: Equatable {
         return min(max(left, minX), maxX - width)
     }
 
+    /// 摆好后左上角在容器里的位置（同 `BubbleStage` 的摆法）。
+    func origin(size: CGSize) -> CGPoint {
+        CGPoint(x: x(width: size.width), y: top ?? ((bottom ?? 0) - size.height))
+    }
+
     func tail(width: CGFloat) -> BubbleTail? {
         guard let tailEdge, let anchor else { return nil }
         return BubbleTail(edge: tailEdge, offset: min(max(anchor - x(width: width), Self.tailInset), width - Self.tailInset))
     }
 
-    func transition(reduceMotion: Bool) -> AnyTransition {
-        sheet && !reduceMotion ? .move(edge: .bottom) : Motion.surface(from: side < 0 ? .top : .bottom, reduceMotion: reduceMotion)
+    @MainActor func transition(reduceMotion: Bool) -> AnyTransition {
+        if sheet, !reduceMotion { return .move(edge: .bottom) }
+        return Motion.spatial(.modifier(active: BubbleGrow(placement: self, progress: 0), identity: BubbleGrow(placement: self, progress: 1)), reduceMotion: reduceMotion)
     }
 
     static let radius = Radius.field
@@ -135,6 +154,85 @@ nonisolated struct BubblePlacement: Equatable {
     static let roomy: CGFloat = 360
     static let unanchoredTop: CGFloat = 40
     static let margin = Spacing.group
+}
+
+/// 宽屏的气泡从触发它的控件长到自己的框、原路收回，同 `Growth` 的口径：字不缩放不重排，玻璃按终位画好不动，整块裁在长着的外形里，
+/// 外形伸出终位的那段用实底垫着（为什么不让玻璃跟着换形见 `GlassSurface.grown`）。挂在插入撤走的转场上：两端的宿主都这样开合，
+/// 外形的插值走它自己的 `animatableData`。手机（窄屏）的气泡照旧升一小段、淡入（`Motion.surface`）。
+private struct BubbleGrow: ViewModifier, Animatable {
+    let placement: BubblePlacement
+    var progress: CGFloat
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            content.offset(y: (1 - progress) * (placement.side < 0 ? -Motion.Surface.shift : Motion.Surface.shift)).opacity(progress)
+        } else {
+            grown(content)
+        }
+        #else
+        grown(content)
+        #endif
+    }
+
+    private func grown(_ content: Content) -> some View {
+        let growth = Growth(progress: progress, source: nil)
+        let shape = BubbleGrowShape(placement: placement, progress: growth.clamped)
+        let standIn = Growth.standIn(palette, reduceTransparency: reduceTransparency)
+        // 玻璃与字是一整块，没法只淡字：外形先是同色的实底（伸出终位的那段垫在下面，其余盖在上面），长过 `textFrom` 后实底退、整块淡入。
+        // 三层各自给透明度、不在外面再包一层：SwiftUI 的透明度落到每一层上，包在外面时盖着的那层也半透，收尾几帧字从底下透出来（录屏可见）。
+        // 实底两层常驻只改透明度：按进度插入撤走的层带着自己的淡入淡出。
+        // 垫在下面的那层只在 Mac 垫到长成：那里玻璃不透、与实底同色；手机与 iPad 的玻璃透，垫到长成那一帧从纸色跳成透出底下的玻璃（录屏可见），跟盖着的那层一起退
+        let behind = Self.behindUntilSettled ? (progress < 1 ? growth.glassOpacity : 0) : growth.glassOpacity * (1 - growth.textOpacity)
+        return content
+            .opacity(growth.textOpacity)
+            .clipShape(shape.clipping)
+            .background { shape.fill(standIn).opacity(behind) }
+            .overlay { shape.fill(standIn).opacity(growth.glassOpacity * (1 - growth.textOpacity)).allowsHitTesting(false) }
+    }
+
+    private static let behindUntilSettled: Bool = {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }()
+}
+
+nonisolated private struct BubbleGrowShape: Shape {
+    let placement: BubblePlacement
+    var progress: CGFloat
+    var clips = false
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var clipping: Self {
+        var clip = self
+        clip.clips = true
+        return clip
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let origin = placement.origin(size: rect.size)
+        let from = placement.source?.offsetBy(dx: -origin.x - rect.midX, dy: -origin.y - rect.midY)
+        var shape = GrowShape(base: BubbleShape(placement: placement), progress: progress, from: from)
+        shape.clips = clips
+        return shape.path(in: rect)
+    }
 }
 
 nonisolated struct BubbleTail: Equatable {

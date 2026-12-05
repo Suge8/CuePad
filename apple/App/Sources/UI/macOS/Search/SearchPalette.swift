@@ -46,9 +46,9 @@ struct SearchPalette: View {
                 focused = active
                 if active, query.text.isEmpty { query.text = DebugHooks.args.search ?? "" }
             }
-            // 关上时原样淡出（浮窗的退场，`Motion.fade`），淡完才清回空白：当场清的话结果先没了，幕还在淡
+            // 关上时原样收回（`Growth`），收完才清回空白：当场清的话结果先没了，外形跟着变矮
             .task(id: active) {
-                guard !active, (try? await Task.sleep(for: .seconds(Motion.Fade.duration))) != nil else { return }
+                guard !active, (try? await Task.sleep(for: .seconds(Motion.Spring.nudge.settlingDuration))) != nil else { return }
                 if query != PaletteQuery() {
                     query = PaletteQuery()
                     data = nil

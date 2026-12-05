@@ -174,7 +174,9 @@ struct ProjectsNavigationTests {
         try await eventually("编辑页收起") { phone.path == [.project(project.id)] }
         phone.push(.session(UUID(), sessionID: "a"))
         try await store.trashProject(project.id)
-        try await eventually("退回书架") { phone.path.isEmpty }
+        try await eventually("项目那一格退回书架") { phone.narrowStack(.projects).isEmpty }
+        #expect(phone.narrowTab == .cue && phone.path.count == 1, "会话在 Cue 那一格，不跟着项目退掉")
+        phone.turn(to: .projects)
         #expect(phone.mainRoute == .shelf)
     }
 
