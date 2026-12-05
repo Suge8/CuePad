@@ -72,8 +72,15 @@ extension CueRig {
         guard let pick = Fidget.pick(slot, in: beat) else { return }
         let side: Double = Fidget.roll(slot, 3) < 0.5 ? 1 : -1
         let at = root.convertTime(time, from: nil)
+        let layers = [figure, upper] + containers.map(\.idle)
+        let before = layers.map { Set($0.animationKeys() ?? []) }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        defer {
+            for (layer, had) in zip(layers, before) {
+                fidgets += (layer.animationKeys() ?? []).filter { !had.contains($0) }.map { (layer, $0) }
+            }
+        }
         switch pick {
         case .glance:
             look(Look.left, hold: 1.3, at: at)
@@ -169,6 +176,7 @@ extension CueRig {
         case .said:
             // 整只往前一点（朝看的人凑近：变大一点、往下一沉）再弹回，黑环甩半拍，折角跟着抖
             let times = [0, 0.12, 0.3, 0.46, 0.62, 0.8]
+            hush = at + times.last!
             Self.shot(figure, "transform.scale.x", [0, 0.1, -0.03, 0.012, 0, 0], times: times, at: at)
             Self.shot(figure, "transform.scale.y", [0, 0.1, -0.03, 0.012, 0, 0], times: times, at: at)
             Self.shot(figure, "position.y", [0, 4, -1.5, 0.5, 0, 0], times: times, at: at)
@@ -252,6 +260,7 @@ extension CueRig {
                 move.values = [from, value, value, 0]
                 move.keyTimes = [0, NSNumber(value: 0.2 / (hold + 0.45)), NSNumber(value: (0.2 + hold) / (hold + 0.45)), 1]
                 move.isAdditive = true
+                move.duration = hold + 0.45
                 move.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 3)
                 return move
             }
@@ -309,36 +318,4 @@ extension CueRig {
 
     /// 晃腿绕胯
     static let hips = CGPoint(x: 101.5, y: 163)
-}
-
-/// 偶发小动作的钟：全 App 一个，按 `CACurrentMediaTime` 分格（`Fidget.every`），每格一刻（`Fidget.moment`）把格号交给在听的每一只。
-/// 同屏几只同一拍的头像在同一刻取到同一个动作；没有头像在听（都不在 `stirring`）时不计时，在听时一格醒一次。
-final class CueFidgetClock {
-    static let shared = CueFidgetClock()
-    private let rigs = NSHashTable<CueRig>.weakObjects()
-    private var ticking: Task<Void, Never>?
-
-    func join(_ rig: CueRig) {
-        rigs.add(rig)
-        if ticking == nil { ticking = Task { [weak self] in await self?.tick() } }
-    }
-
-    func leave(_ rig: CueRig) {
-        rigs.remove(rig)
-        guard rigs.allObjects.isEmpty else { return }
-        ticking?.cancel()
-        ticking = nil
-    }
-
-    private func tick() async {
-        while !rigs.allObjects.isEmpty {
-            let now = CACurrentMediaTime()
-            var slot = Int((now / CueRig.Fidget.every).rounded(.down))
-            if CueRig.Fidget.moment(slot) <= now { slot += 1 }
-            let at = CueRig.Fidget.moment(slot)
-            guard (try? await Task.sleep(for: .seconds(at - now), tolerance: .milliseconds(50))) != nil else { return }
-            for rig in rigs.allObjects { rig.fidget(slot, at: at) }
-        }
-        ticking = nil
-    }
 }

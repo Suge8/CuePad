@@ -7,7 +7,10 @@ extension CueRig {
     /// 旧的淡出、新的淡入，与 SwiftUI 的 `handOff` 同一个节奏（`Motion.spatial` 的口径）。
     func show(_ beat: CueBeat, reduced: Bool) {
         let now = root.convertTime(CACurrentMediaTime(), from: nil)
-        if beat != self.beat { (self.beat, changed) = (beat, now) }
+        if beat != self.beat {
+            (self.beat, changed) = (beat, now)
+            calm(at: now)
+        }
         let next = beat.still
         guard next != face else { return }
         build(next)
@@ -40,7 +43,7 @@ extension CueRig {
     private func travel(from old: String, to next: String, at now: CFTimeInterval) {
         // 眼睛还在闭上的路上（上一次换拍的那一眨）就不再眨，到那一眨闭着时换；已经在睁开了才再眨一下
         let closing = now < blinked + Blink.closed
-        if !closing { (blinked, eyesOpen) = (now + max(Swap.midway - Blink.closed, 0), old) }
+        if !closing { (blinked, eyesOpen) = (max(now + max(Swap.midway - Blink.closed, 0), hush), old) }
         let swap = blinked + Blink.closed - now
         for container in containers {
             let target = Self.pose(next, container.part)

@@ -145,8 +145,12 @@ extension CueRig {
         animation.duration = times.last!
         animation.beginTime = time
         animation.timingFunctions = Array(repeating: CAMediaTimingFunction(controlPoints: 0.33, 0, 0.3, 1), count: values.count - 1)
-        layer.add(animation, forKey: nil)
+        shots += 1
+        layer.add(animation, forKey: "shot\(shots)")
     }
+
+    /// 一次性关键帧各有各的键（小动作做到一半换拍时按键找出来收掉）
+    private static var shots = 0
 
     /// 停掉一条循环：从此刻的样子弹回模型值（叠加式弹簧），不跳回原位。
     private static func settle(_ layer: CALayer, name: String, at now: CFTimeInterval) {

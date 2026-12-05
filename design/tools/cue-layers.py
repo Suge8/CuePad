@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 
 from cue_spec import F, N, REF, SLOTS, SPEC
-from cue_split import over, split
+from cue_blend import over
+from cue_split import split
 
 import cv2
 import numpy as np

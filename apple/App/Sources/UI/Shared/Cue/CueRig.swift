@@ -116,6 +116,10 @@ final class CueRig {
     var raise: CGFloat = 0
     /// 上一次换拍那一眨从哪一刻起、眨之前睁着的是哪一拍的眼睛
     var blinked = -Double.infinity
+    /// 换拍那一眨不早于这一刻：发出一句那一扑的过程中不眨（`stir(.said)` 定）
+    var hush = -Double.infinity
+    /// 正在放或排着的小动作（哪层上的哪个键）：换拍时收掉（`calm`）
+    var fidgets: [(layer: CALayer, key: String)] = []
     var eyesOpen = ""
     var generation = 0
 
@@ -169,6 +173,11 @@ final class CueRig {
     /// 建某一拍的贴图层（已建的跳过）：停在别的拍时它们不在树上。
     func build(_ name: String) {
         guard nodes[name] == nil, let face = Self.faces[name] else { return }
+        // 往树上加层、摘层都关掉隐式动画：不关的话 Core Animation 给整个容器补一个 0.25 秒的淡入淡出（CATransition），
+        // 换拍时手成了半透明的残影，黑环上留一块慢慢淡掉的碎片
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         var built: [Slot: [Part: Node]] = [:]
         var seals: [CALayer] = []
         for texture in face.textures where texture.slot == .seal { seals.append(image(texture)) }
@@ -222,6 +231,9 @@ final class CueRig {
 
     /// 摘掉不在用的那几拍：换拍的动画都放完了才调（`show` 的完成回调）。
     func prune() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         for name in Array(nodes.keys) where name != face && !out.values.contains(name) {
             for parts in nodes[name]!.values { for node in parts.values { node.holder.removeFromSuperlayer() } }
             for arm in (arms[name] ?? [:]).values { arm.stowed?.holder.removeFromSuperlayer() }

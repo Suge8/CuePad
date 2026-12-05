@@ -54,13 +54,14 @@ struct CueRigView {
                 return rig
             }()
             rig.stirring = view.idle && !view.reduced && view.lively
+            // 先反应再换拍：发出一句同时换了拍的话，那一扑先定下不眨的那段，换拍那一眨排到扑完
+            react(view.stir, rig)
             rig.show(view.beat, reduced: view.reduced)
             let wanted = view.idle && !view.reduced ? view.beat : nil
             if wanted != idling {
                 idling = wanted
                 rig.idle(wanted)
             }
-            react(view.stir, rig)
         }
 
         /// 只对刚发生的反应（头像后来才出现、或停着时发生的不补）；从事情发生那一刻起，同屏几只同步
