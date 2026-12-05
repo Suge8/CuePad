@@ -157,10 +157,12 @@ extension CueRig {
         }
     }
 
-    /// 下蹲预备 → 起跳拉长（手在这时举起、星光出来）→ 落地压扁 → 黑环落后半拍往下冲再弹回，手臂、折角跟着晃两下 → 停稳
+    /// 起跳拉长（手在这时举起、星光出来）→ 轻轻落地 → 高兴地左右晃两下，黑环落后半拍、手臂与折角跟着晃 → 停稳。
+    /// 不做下蹲预备：换到做完那一下身体本来就矮下去一截（那一拍的人画得矮、换手时的挤压），再叠一个下蹲整只就扁了。
     private func celebrate(at time: CFTimeInterval) {
         hop(Hop.big, at: time)
         let times = Hop.big.times
+        Self.shot(figure, "transform.rotation.z", [0, 0, 0, 0, 0, 0.05, -0.035, 0], times: times, at: time)
         for container in containers {
             switch container.part {
             case .ring:
@@ -226,9 +228,9 @@ extension CueRig {
         /// 踮脚小跳
         static let small = Hop(times: [0, 0.1, 0.26, 0.4, 0.52, 0.7], rise: [0, 1.5, -6, 0, 0, 0], stretch: [0, -0.05, 0.04, -0.045, 0.012, 0],
                                ring: [0, -0.5, 3, -2, 0.5, 0])
-        /// 庆祝：原型（200pt 舞台）的四成高、七成形变
-        static let big = Hop(times: [0, 0.14, 0.34, 0.5, 0.64, 0.8, 1.0, 1.6], rise: [0, 2, -22, -19, 0, 0, 0, 0],
-                             stretch: [0, -0.11, 0.085, 0.015, -0.1, 0.035, -0.01, 0], ring: [0, -1, 7, 2, -5, 2.5, -0.8, 0])
+        /// 庆祝：原型（200pt 舞台）的四成高
+        static let big = Hop(times: [0, 0.14, 0.34, 0.5, 0.64, 0.8, 1.0, 1.6], rise: [0, 0, -22, -19, 0, 0, 0, 0],
+                             stretch: [0, 0, 0.06, 0.015, -0.05, 0.02, -0.006, 0], ring: [0, 0, 6, 2, -4, 2, -0.6, 0])
     }
 
     /// 晃腿绕胯
