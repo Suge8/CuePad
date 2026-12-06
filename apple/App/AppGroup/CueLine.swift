@@ -17,8 +17,9 @@ nonisolated enum CueLine {
             case tx, ty, rot, sx, sy, skew
             /// 耳朵（右上那片折角）：立起多少（负的是折着，越负折得越深）、绕折线扭多少
             case earLift, earTwist
-            /// 眼：两眼间距的一半、高度，视线偏多少，一笔的长、转角、弯度、折成尖的程度，左右眼各自的大小
-            case eyeGap, eyeY, gazeX, gazeY, eyeLength, eyeAngle, eyeBend, eyeSharp, eyeScaleL, eyeScaleR
+            /// 眼：两眼间距的一半、高度，视线偏多少，一笔的长、转角、弯度、折成尖的程度，左右眼各自的大小，
+            /// 右眼眨成一道向上拱的弧（0 睁着，1 闭成弧；哪一拍的静止值都不用，给插图与动作）
+            case eyeGap, eyeY, gazeX, gazeY, eyeLength, eyeAngle, eyeBend, eyeSharp, eyeScaleL, eyeScaleR, winkR
             /// 眉（只左边一道）：露出多少、高度、长、转角、弯度
             case browShown, browY, browLength, browAngle, browBend
             /// 环：环心、两个半径、倾角，出错时断口的半宽与吊着那截垂下多少，露出几圈、从哪起（工作中的缺口），跟着身体挪多少

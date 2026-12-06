@@ -54,7 +54,7 @@ nonisolated extension CueLine {
                 // 小头像不烘路径：腿按静止时的长短画，伸缩靠竖着缩放
                 let (at, len) = foot(p), drawn = tier.rigid ? b : p, length = foot(drawn).1
                 places[.leg(i)] = Placement(position: at, scale: CGSize(width: 1, height: len / max(length, 1e-6)))
-                back.append((Piece(id: "leg\(i)", chain: [.leg(i)], path: line([CGPoint(x: -side * drawn[.legSplay], y: -length), .zero]), strokes: []), w))
+                back.append((Piece(id: "leg\(i)", chain: [.leg(i)], path: line([CGPoint(x: -side * drawn[.legSplay], y: -length), .zero]), strokes: []), w * 1.4))
             }
         }
 
@@ -96,30 +96,28 @@ nonisolated extension CueLine {
             ringFront.append((piece, lo...max(lo, hi)))
         }
 
-        // 回波（等你）：整圈的环往外荡开，在最后面
+        // 回波（等你）：一圈环往外荡开，越荡越细直到没了，在最后面。实色不叠透明：半透明的黄压在深色底上发褐
         if b[.echo] > 0.02 {
-            for i in 0..<2 {
-                func phase(_ p: Params) -> Double { fract(p[.echoPhase] + Double(i) / 2) }
-                let u = phase(p), u0 = phase(b), grown = (1 + 0.5 * u) / (1 + 0.5 * u0)
-                places[.echo(i)] = Placement(scale: CGSize(width: grown, height: grown), opacity: (1 - u) * 0.9 * p[.echo])
-                let pts = (0...120).map { ellipse(Double($0) / 120 * tau, 1 + 0.5 * u0) }
-                let path = CGMutablePath()
-                path.addLines(between: pts)
-                path.closeSubpath()
-                pieces.append(Piece(id: "echo\(i)", chain: [.ring, .echo(i)], path: path, strokes: [Stroke(paint: .echo, width: w * (1 - 0.55 * u) / grown)]))
-            }
+            let u = fract(p[.echoPhase]), u0 = fract(b[.echoPhase]), grown = (1 + 0.5 * u) / (1 + 0.5 * u0)
+            places[.echo(0)] = Placement(scale: CGSize(width: grown, height: grown), opacity: min(1, p[.echo]))
+            let pts = (0...120).map { ellipse(Double($0) / 120 * tau, 1 + 0.5 * u0) }
+            let path = CGMutablePath()
+            path.addLines(between: pts)
+            path.closeSubpath()
+            pieces.append(Piece(id: "echo0", chain: [.ring, .echo(0)], path: path, strokes: [Stroke(paint: .echo, width: w * 0.8 * (1 - u) / grown)]))
         }
         let casingOf = { (width: Double) in Stroke(paint: .paper, width: width + 2 * casing) }
         // 环随框缩放（`hug`），线宽除回去
         let rw = tier.ring / hug, ringCasing = Stroke(paint: .paper, width: rw + 2 * casing / hug)
-        for (piece, width) in back { pieces.append(with(piece, "c-", strokes: [Stroke(paint: .markEdge, width: width + 2 * casing)])) }
+        for (piece, width) in back { pieces.append(with(piece, "c-", strokes: [casingOf(width)])) }
         for piece in ringBack { pieces.append(with(piece, "c-", strokes: [ringCasing])) }
-        for (piece, width) in back { pieces.append(with(piece, "", strokes: [Stroke(paint: .mark, width: width)])) }
         for piece in ringBack { pieces.append(with(piece, "", strokes: [Stroke(paint: .ring, width: rw)])) }
 
         // 卡片与耳朵的贴边，再卡片、耳朵
         pieces.append(Piece(id: "c-card", chain: body, path: cardPath, fill: .paper, strokes: [Stroke(paint: .paper, width: w + 2 * casing)]))
         if up { pieces.append(Piece(id: "c-ear", chain: body + [.ear], path: earPath, fill: .paper, strokes: [casingOf(w)])) }
+        // 腿压在卡片的贴边上、卡片底下：与身子的描边连成一体，像身子长出的两只脚（深色底上也不是两圈空心的贴边）
+        for (piece, width) in back { pieces.append(with(piece, "", strokes: [Stroke(paint: .ink, width: width)])) }
         pieces.append(Piece(id: "card", chain: body, path: cardPath, fill: .paper, strokes: [Stroke(paint: .ink, width: w)]))
         // 右下的边加厚（卡片往左上挪一点、剩下的那道月牙涂墨）：像一张有厚度的卡，压得住
         let lift = -0.75 * (w / 2 + 2.2)
@@ -133,8 +131,8 @@ nonisolated extension CueLine {
         }
 
         // 脸：眼睛按此刻的眼形相对静止时缩放（眨眼），位置随视线；眉毛转着、挪着
-        func stickExtent(_ p: Params) -> Double {
-            let pts = stick(p[.eyeLength] * (1 + (tier.eyeScale - 1) * (1 - eyeCurl(p))), p[.eyeAngle], p[.eyeBend], p[.eyeSharp])
+        func stickExtent(_ p: Params, _ right: Bool) -> Double {
+            let e = eyeStroke(p, right: right), pts = stick(e.length * (1 + (tier.eyeScale - 1) * (1 - e.curl)), e.angle, e.bend, e.sharp)
             return (pts.map(\.y).max()! - pts.map(\.y).min()!) + tier.eye
         }
         for (i, (side, mirror, size)) in [(-1.0, 1.0, Params.Key.eyeScaleL), (1, -1, .eyeScaleR)].enumerated() {
@@ -142,9 +140,9 @@ nonisolated extension CueLine {
                 let q = eye(side, p)
                 return local(CGPoint(x: q.x, y: q.y + tier.eyeLift))
             }
-            places[.eye(i)] = Placement(position: center(p), scale: CGSize(width: 1, height: max(0.12, stickExtent(p) / stickExtent(b))))
-            let open = 1 - eyeCurl(b)
-            let pts = stick(b[.eyeLength] * b[size] * (1 + (tier.eyeScale - 1) * open), b[.eyeAngle], b[.eyeBend], b[.eyeSharp]).map { q in
+            places[.eye(i)] = Placement(position: center(p), scale: CGSize(width: 1, height: max(0.12, stickExtent(p, i == 1) / stickExtent(b, i == 1))))
+            let e = eyeStroke(b, right: i == 1), open = 1 - e.curl
+            let pts = stick(e.length * b[size] * (1 + (tier.eyeScale - 1) * open), e.angle, e.bend, e.sharp).map { q in
                 let l = local(CGPoint(x: q.x * mirror, y: q.y)), o = local(.zero)
                 return CGPoint(x: l.x - o.x, y: l.y - o.y)
             }
@@ -224,10 +222,17 @@ nonisolated extension CueLine {
         return roundPoly(pts, [r, r, r, 0.5, r, r, r, r, 0.5, r])
     }
 
-    /// 眼弯了多少（0…1）：直的一笔是睁着的眼，画得更粗、在 16pt 上更长；弯的、折成尖的（笑眼、闭眼、出错）照原样
-    private static func eyeCurl(_ p: Params) -> Double { min(1, abs(p[.eyeBend]) / 4 + p[.eyeSharp]) }
+    /// 一只眼的那一笔：长、转角、弯度、折成尖的程度，弯了多少（curl，0…1：直的一笔是睁着的眼，画得更粗、在 16pt 上更长；
+    /// 弯的、折成尖的是笑眼、闭眼、出错，照原样）。右眼按 winkR 往眨成的那道弧靠
+    private static func eyeStroke(_ p: Params, right: Bool) -> (length: Double, angle: Double, bend: Double, sharp: Double, curl: Double) {
+        let k = right ? min(1, max(0, p[.winkR])) : 0
+        func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * k }
+        let bend = mix(p[.eyeBend], 4.5), sharp = mix(p[.eyeSharp], 0.35)
+        return (mix(p[.eyeLength], 12), mix(p[.eyeAngle], 90), bend, sharp, min(1, abs(bend) / 4 + sharp))
+    }
 
     private static func with(_ piece: Piece, _ prefix: String, strokes: [Stroke]) -> Piece {
         Piece(id: prefix + piece.id, chain: piece.chain, path: piece.path, fill: piece.fill, strokes: strokes, ring: piece.ring, trim: piece.trim)
     }
 }
+

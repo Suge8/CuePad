@@ -31,7 +31,7 @@ nonisolated extension CueLine {
         }
     }
 
-    /// mark、markEdge：身子外面的小记号与腿，浅色底上是墨色带贴边，深色底上是纸色不带贴边（墨色贴着深色底看不见，只剩一圈空心的贴边）
+    /// mark、markEdge：身子外面的小记号，浅色底上是墨色带贴边，深色底上是纸色不带贴边（墨色贴着深色底看不见，只剩一圈空心的贴边）
     enum Paint: Sendable { case ink, paper, flap, ring, echo, mark, markEdge }
 
     struct Stroke: Sendable {
