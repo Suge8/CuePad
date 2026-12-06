@@ -264,13 +264,6 @@ private struct PageBar<Middle: View, Trailing: View>: View {
     }
 }
 
-/// 手机侧栏开着时盖在最上面的那一排：只有左上角那一颗，和根页页头里的是同一排（`PageBar`）、同一处。
-struct SidebarHead: View {
-    var body: some View {
-        PageBar(height: FloatingHeaderLayout.root, sides: true, trailing: EmptyView()) { EmptyView() }.environment(\.headerHost, .page)
-    }
-}
-
 /// 页自己画的那一排两侧的圆钮：手机每格的根页（`HeaderHost.page`）左边都是拉侧栏的那一颗，右边是这一页自己的钮。
 struct HeadSides<Trailing: View>: View {
     let height: CGFloat

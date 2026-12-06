@@ -50,12 +50,21 @@ struct WideRail: View {
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }
 }
 
-/// 会话条底下那排全局的钮；手机的侧栏也是这一排（`NarrowSidebar`），在那里两组各垫一块玻璃、各靠一边。
+/// 会话条底下那排全局的钮与额度：宽屏里钮靠左、额度靠右；手机的侧栏也是这一排（`NarrowSidebar`），在那里连成一块玻璃、靠左。
 struct RailTools: View {
     @Environment(Workspace.self) private var workspace
 
+    /// 手机的侧栏里连成一块玻璃、靠左
+    private var afloat: Bool {
+        #if os(iOS)
+        workspace.layout == .narrow
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
-        HStack(spacing: Spacing.tight) {
+        HStack(spacing: afloat ? Spacing.item : Spacing.tight) {
             HStack(spacing: Spacing.tight) {
                 #if os(macOS)
                 RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
@@ -71,31 +80,16 @@ struct RailTools: View {
                 if workspace.layout == .wide { RemoteMacButton().railTool() }
                 #endif
             }
-            .modifier(Afloat(inset: Spacing.tight))
-            Spacer(minLength: 0)
-            RailQuota().modifier(Afloat(inset: Spacing.item))
+            if !afloat { Spacer(minLength: 0) }
+            RailQuota()
         }
+        .frame(height: Chrome.control)
+        .padding(.horizontal, afloat ? Spacing.tight : 0)
+        .glass(in: .capsule, shown: afloat)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, RailTool.lead)
         .padding(.trailing, RowMetrics.bleed)
-        .frame(height: Chrome.control)
         .floatingAbove { NoticeSlot(place: .rail) }
-    }
-
-    private struct Afloat: ViewModifier {
-        let inset: CGFloat
-        @Environment(Workspace.self) private var workspace
-
-        func body(content: Content) -> some View {
-            #if os(iOS)
-            if workspace.layout == .narrow {
-                content.padding(.horizontal, inset).frame(height: Chrome.control).glass(in: .capsule)
-            } else {
-                content
-            }
-            #else
-            content
-            #endif
-        }
     }
 }
 

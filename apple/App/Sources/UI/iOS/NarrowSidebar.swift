@@ -2,7 +2,7 @@
 import CueStore
 import SwiftUI
 
-/// 手机的侧栏：去哪个项目、回哪个等你的会话，底下是那排全局的钮（`RailTools`）。
+/// 手机的侧栏：去哪个项目、回哪个等你的会话，底下是那排全局的钮与额度（`RailTools`，一块玻璃、靠左）。
 /// 没有自己的底：压在蒙了毛玻璃的那一页上（`NarrowRoot`），页的颜色透上来。字靠左排成窄窄一列，行尾不摆东西，右边空着。
 /// 项目是去处，大字；等你的会话小一档。项目底下的会话与开新会话在项目页里，这里不展开（宽屏的会话条才展开，`RailSessions`）。
 struct NarrowSidebar: View {
@@ -37,20 +37,21 @@ struct NarrowSidebar: View {
                 .padding(.horizontal, Spacing.page)
             }
             .scrollIndicators(.hidden)
-            // 底下淡出一截、不从那排钮之间穿过；上面照旧滑到左上角那颗钮与状态栏底下
+            // 底下淡出一截、不从那排钮底下穿过；上面照旧滑到状态栏底下
             .mask {
                 VStack(spacing: 0) {
                     Color.black.ignoresSafeArea(edges: .top)
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Chrome.fade)
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Chrome.fade * 2)
                 }
             }
-            // 字只占左边那一列，列的右边不接点按（落到底下那层毛玻璃上，收回）；底下那排钮铺满整宽，两组各靠一边
+            // 字只占左边那一列，列的右边不接点按（落到底下那层毛玻璃上，收回）
             .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in NarrowSlide.reach(in: width) }
             .frame(maxWidth: .infinity, alignment: .leading)
-            RailTools().padding(.leading, Spacing.page - RailTool.lead).padding(.trailing, Spacing.page - RowMetrics.bleed)
+            RailTools().padding(.leading, Spacing.page - RailTool.lead)
         }
         .padding(.bottom, Spacing.item)
-        .safeAreaPadding(.top, FloatingHeaderLayout.root + Bars.contentGap)
+        .safeAreaPadding(.top, Spacing.vacant)
+        .accessibilityAction(.escape) { workspace.sidebarOpen = false }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 

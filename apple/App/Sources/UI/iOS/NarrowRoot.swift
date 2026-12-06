@@ -22,9 +22,10 @@ struct NarrowRoot: View {
         ZStack(alignment: .leading) {
             tabs
                 .overlay {
-                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃，侧栏的字就压在这层上，没有自己的底；点侧栏那一列右边空着的地方收回。
+                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃（`SidebarVeil`），侧栏的字就压在这层上，没有自己的底；点侧栏那一列右边空着的地方收回。
                     // 拉到一半就蒙满：字滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起
-                    Rectangle().fill(.thinMaterial).ignoresSafeArea().opacity(min(1, progress * 2))
+                    SidebarVeil().opacity(min(1, progress * 2))
+                        .contentShape(.rect)
                         .onTapGesture { workspace.sidebarOpen = false }
                         .allowsHitTesting(open)
                         .readerHidden(true)
@@ -38,12 +39,6 @@ struct NarrowRoot: View {
                     .readerHidden(!open)
                     .environment(\.pageActive, open)
             }
-            // 左上角那颗钮在侧栏开着时留在原处、清楚着（页里的那一颗蒙在毛玻璃底下，这是盖在同一处的一颗）：再点一下收回
-            SidebarHead()
-                .frame(maxHeight: .infinity, alignment: .top)
-                .opacity(progress)
-                .allowsHitTesting(open)
-                .readerHidden(!open)
         }
         .gesture(NarrowPan(slide: slide, workspace: workspace, reduceMotion: reduceMotion))
         .background { NarrowKeyboard(sidebarOpen: open) }
@@ -85,6 +80,26 @@ struct NarrowRoot: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+    }
+}
+
+/// 侧栏底下那层毛玻璃，两层：整屏一层最薄的，把那一页糊成一团团颜色；左边字底下再蒙一层厚的，压成素净的底。
+/// 厚的那层往右渐渐薄下去、右边那一页的颜色透出来；薄厚不是一条直边，右边上下各有一团厚的。
+/// 不让那一页清楚地透出来：露出的是半截钮、半行字，清楚着反而乱。
+private struct SidebarVeil: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            Rectangle().fill(.thinMaterial)
+                .mask {
+                    ZStack {
+                        LinearGradient(colors: [.black, .black, .clear], startPoint: .leading, endPoint: UnitPoint(x: 1, y: 0.5))
+                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 1.05, y: 0.12), endRadiusFraction: 0.36)
+                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 0.8, y: 0.92), endRadiusFraction: 0.46)
+                    }
+                }
+        }
+        .ignoresSafeArea()
     }
 }
 
