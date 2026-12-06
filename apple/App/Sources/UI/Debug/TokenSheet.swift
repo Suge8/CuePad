@@ -133,7 +133,7 @@ struct TokenSheet: View {
             ("thinkingLow", palette.thinkingLow), ("thinkingMid", palette.thinkingMid), ("thinkingHigh", palette.thinkingHigh),
             ("thinkingRim", palette.thinkingRim), ("thinkingSpark", palette.thinkingSpark),
             ("cueInk", palette.cueInk), ("cueCard", palette.cueCard), ("cueFlap", palette.cueFlap), ("cueAlarm", palette.cueAlarm),
-            ("cueCalm", palette.cueCalm), ("cueHearing", palette.cueHearing),
+            ("cueCalm", palette.cueCalm), ("cueHearing", palette.cueHearing), ("cueAsleep", palette.cueAsleep),
         ]
     }
 

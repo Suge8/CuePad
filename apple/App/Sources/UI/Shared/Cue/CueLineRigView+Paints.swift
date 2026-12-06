@@ -62,7 +62,7 @@ extension CueLineRigView {
             gradient.position = CGPoint(x: box.midX, y: box.midY)
             Self.center(gradient, at: center)
             let still = CueLine.still(of: beat)
-            gradient.locations = Self.stops(rx: still[.rRx], ry: still[.rRy])
+            gradient.locations = Self.stops(rx: still[.ringRadiusX], ry: still[.ringRadiusY])
             gradient.colors = flow.still
             shape.strokeColor = ink
             shape.bounds = box

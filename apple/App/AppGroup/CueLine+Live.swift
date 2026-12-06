@@ -15,53 +15,53 @@ nonisolated extension CueLine {
             // 呼啦圈进动，身体反着晃，呼吸
             Motion(period: 4) { p, t in
                 let a = t / 4 * tau
-                p[.rRot] = -10 * cos(a)
-                p[.rRy] = 10 + 3.5 * sin(a)
-                p[.rCy] = 57 + 1.5 * sin(a)
+                p[.ringTilt] = -10 * cos(a)
+                p[.ringRadiusY] = 10 + 3.5 * sin(a)
+                p[.ringY] = 57 + 1.5 * sin(a)
                 p[.rot] = 3 * cos(a)
                 p[.sy] *= 1 + 0.03 * sin(2 * a)
                 p[.sx] *= 1 - 0.015 * sin(2 * a)
             },
             Motion(period: 4) { p, t in
                 let f = flick(t, 4, 2.2, 0.4, 2)
-                p[.k] += 0.9 * abs(f)
-                p[.tw] += 20 * f
+                p[.earLift] += 0.9 * abs(f)
+                p[.earTwist] += 20 * f
             },
-            Motion(period: 8) { p, t in p[.gx] += 3.5 * (bump(t, 8, 0.8, 1.1) - bump(t, 8, 4.8, 1.1)) },
+            Motion(period: 8) { p, t in p[.gazeX] += 3.5 * (bump(t, 8, 0.8, 1.1) - bump(t, 8, 4.8, 1.1)) },
             blink(period: 4, at: 1.4),
         ]
         case .hearing: [
             Motion(period: 1.2) { p, t in
                 let nod = bump(t, 1.2, 0, 0.5)
                 p[.rot] += 3 * nod
-                p[.gy] += 1.2 * nod
+                p[.gazeY] += 1.2 * nod
             },
-            Motion(period: 1.2) { p, t in p[.tw] += 16 * flick(t, 1.2, 0.05, 0.3, 1.5) },
-            Motion(period: 1.2) { p, t in p[.wvPh] = t / 1.2 },
+            Motion(period: 1.2) { p, t in p[.earTwist] += 16 * flick(t, 1.2, 0.05, 0.3, 1.5) },
+            Motion(period: 1.2) { p, t in p[.wavesPhase] = t / 1.2 },
             blink(period: 4.8, at: 2.6),
         ]
         case .thinking: [
             // 光环上的颜色流着走（`ringLap`），眉毛起伏，身体慢慢摇
-            Motion(period: 2) { p, t in p[.rCy] = 15 + 1.5 * wave(t, 2) },
-            Motion(period: 4) { p, t in p[.rRot] = -6 + 4 * wave(t, 4, 0.25) },
+            Motion(period: 2) { p, t in p[.ringY] = 15 + 1.5 * wave(t, 2) },
+            Motion(period: 4) { p, t in p[.ringTilt] = -6 + 4 * wave(t, 4, 0.25) },
             Motion(period: 4.0 / 3) { p, t in
-                p[.bBend] = 1 + 1.2 * wave(t, 4.0 / 3)
-                p[.bY] = -55 - 2.5 * wave(t, 4.0 / 3, 0.25)
-                p[.bAng] = -6 + 6 * wave(t, 4.0 / 3, 0.1)
+                p[.browBend] = 1 + 1.2 * wave(t, 4.0 / 3)
+                p[.browY] = -55 - 2.5 * wave(t, 4.0 / 3, 0.25)
+                p[.browAngle] = -6 + 6 * wave(t, 4.0 / 3, 0.1)
             },
             Motion(period: 4) { p, t in
                 p[.rot] = 8 * wave(t, 4)
-                p[.gx] = -2.5 + 2.5 * wave(t, 4)
+                p[.gazeX] = -2.5 + 2.5 * wave(t, 4)
             },
-            Motion(period: 4) { p, t in p[.k] += 0.5 * abs(flick(t, 4, 3.5, 0.4, 2)) },
+            Motion(period: 4) { p, t in p[.earLift] += 0.5 * abs(flick(t, 4, 3.5, 0.4, 2)) },
         ]
         case .delegating: [
             // 缺口绕着转（环上的颜色跟着转，`ringLap`），腿原地踏步，一颠一颠
-            Motion(period: workingLap) { p, t in p[.rStart] = 0.3 + t / workingLap * tau },
+            Motion(period: workingLap) { p, t in p[.ringStart] = 0.3 + t / workingLap * tau },
             Motion(period: 0.45) { p, t in
                 let m = sin(t / 0.45 * tau)
-                p[.legL] = 3.5 * max(0, m)
-                p[.legR] = 3.5 * max(0, -m)
+                p[.legLiftL] = 3.5 * max(0, m)
+                p[.legLiftR] = 3.5 * max(0, -m)
                 p[.ty] -= 1.4 * abs(m)
             },
         ]
@@ -70,19 +70,19 @@ nonisolated extension CueLine {
             Motion(period: 1.8) { p, t in
                 let tip = bump(t, 1.8, 0, 0.42)
                 p[.ty] -= 5 * tip
-                p[.legLen] += 4 * tip
+                p[.legLength] += 4 * tip
                 p[.rot] -= 3 * tip
             },
             Motion(period: 2.4) { p, t in
                 let c = t.truncatingRemainder(dividingBy: 2.4), on = c < 1.5 ? sin(c / 1.5 * .pi) : 0
-                p[.armLFore] = 100 - 35 * on * sin(c / 0.5 * tau)
-                p[.armLAng] = 165 - 8 * on
+                p[.armLForearm] = 80 - 30 * on * sin(c / 0.5 * tau)
+                p[.armLAngle] = 150 - 8 * on
             },
-            Motion(period: 1.2) { p, t in p[.echoPh] = t / 1.2 },
+            Motion(period: 1.2) { p, t in p[.echoPhase] = t / 1.2 },
             Motion(period: 2.4) { p, t in
                 let f = flick(t, 2.4, 1.7, 0.4, 2)
-                p[.k] += 0.8 * abs(f)
-                p[.tw] += 18 * f
+                p[.earLift] += 0.8 * abs(f)
+                p[.earTwist] += 18 * f
             },
         ]
         case .done: [
@@ -90,8 +90,8 @@ nonisolated extension CueLine {
             Motion(period: 3.5) { p, t in
                 let s = wave(t, 3.5)
                 p[.rot] = 2.5 * s
-                p[.armLFore] = 120 + 8 * s
-                p[.armRFore] = 60 + 8 * s
+                p[.armLForearm] = 120 + 8 * s
+                p[.armRForearm] = 60 + 8 * s
             },
             Motion(period: 7) { p, t in
                 let hop = bump(t, 7, 5.6, 0.38), land = bump(t, 7, 5.98, 0.16)
@@ -99,19 +99,19 @@ nonisolated extension CueLine {
                 p[.leg] = 1 - 0.6 * hop
                 p[.sy] *= 1 + 0.04 * hop - 0.08 * land
                 p[.sx] *= 1 + 0.05 * land
-                p[.rRx] = 38 + 2.5 * land
+                p[.ringRadiusX] = 38 + 2.5 * land
             },
-            Motion(period: 7.0 / 6) { p, t in p[.burstPh] = t / (7.0 / 6) * tau / 5 },
+            Motion(period: 7.0 / 6) { p, t in p[.burstPhase] = t / (7.0 / 6) * tau / 5 },
         ]
         case .failed: [
             // 红环断成两半，左半截吊着像钟摆一样摆；身体打个哆嗦，耳朵抽一下
-            Motion(period: 1.5) { p, t in p[.rHang] = 14 + 18 * wave(t, 1.5) },
+            Motion(period: 1.5) { p, t in p[.ringHang] = 14 + 18 * wave(t, 1.5) },
             Motion(period: 3) { p, t in
                 let shiver = flick(t, 3, 0.9, 0.4, 5)
                 p[.tx] += 2.6 * shiver
                 p[.rot] += 1.8 * shiver
             },
-            Motion(period: 3) { p, t in p[.tw] += 14 * flick(t, 3, 2.1, 0.35, 1.5) },
+            Motion(period: 3) { p, t in p[.earTwist] += 14 * flick(t, 3, 2.1, 0.35, 1.5) },
         ]
         case .away: [
             // 很慢很深地呼吸，z 一个接一个从耳边冒出来，耳朵很久抽一下
@@ -119,10 +119,10 @@ nonisolated extension CueLine {
                 let b = wave(t, 4.8)
                 p[.sy] *= 1 + 0.1 * b
                 p[.sx] *= 1 - 0.04 * b
-                p[.rRx] += b
+                p[.ringRadiusX] += b
             },
-            Motion(period: 4.8) { p, t in p[.zPh] = t },
-            Motion(period: 9.6) { p, t in p[.tw] += 12 * flick(t, 9.6, 5.5, 0.35, 1.5) },
+            Motion(period: 4.8) { p, t in p[.zeesPhase] = t },
+            Motion(period: 9.6) { p, t in p[.earTwist] += 12 * flick(t, 9.6, 5.5, 0.35, 1.5) },
         ]
         }
     }
@@ -176,9 +176,9 @@ nonisolated extension CueLine {
     private static func blink(period: Double, at: Double) -> Motion {
         Motion(period: period, blinks: true) { p, t in
             let b = bump(t, period, at, 0.18)
-            p[.eLen] += (1.2 - p[.eLen]) * b
-            p[.eAng] += (90 - p[.eAng]) * b
-            p[.eBend] *= 1 - b
+            p[.eyeLength] += (1.2 - p[.eyeLength]) * b
+            p[.eyeAngle] += (90 - p[.eyeAngle]) * b
+            p[.eyeBend] *= 1 - b
         }
     }
 }

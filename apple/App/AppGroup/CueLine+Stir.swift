@@ -20,9 +20,9 @@ nonisolated extension CueLine {
             p[.leg] *= 1 - 0.5 * hop
             p[.sy] *= 1 + 0.05 * hop - 0.1 * land
             p[.sx] *= 1 + 0.06 * land
-            p[.rRx] += 3 * land
-            p[.armLFore] += 14 * hop
-            p[.armRFore] -= 14 * hop
+            p[.ringRadiusX] += 3 * land
+            p[.armLForearm] += 14 * hop
+            p[.armRForearm] -= 14 * hop
         }
     }
 
@@ -54,9 +54,9 @@ nonisolated extension CueLine {
             p[.sy] *= 1 + grow
             p[.ty] += keys(s, times, [0, 2, -7, 2.5, -0.6, 0])
             p[.rot] += keys(s, times, [0, -3, 7, -2.5, 0.8, 0])
-            p[.rCy] += keys(s - 0.06, times, [0, 1.5, -5, 3, -1, 0])
-            p[.rRot] += keys(s - 0.06, times, [0, -1, 3, -2, 0.6, 0])
-            p[.tw] += keys(s - 0.04, times, [0, 10, -24, 14, -5, 0])
+            p[.ringY] += keys(s - 0.06, times, [0, 1.5, -5, 3, -1, 0])
+            p[.ringTilt] += keys(s - 0.06, times, [0, -1, 3, -2, 0.6, 0])
+            p[.earTwist] += keys(s - 0.04, times, [0, 10, -24, 14, -5, 0])
         case .needed:
             // 欸？：先一缩，往上一弹、眼睛睁大，落下时压一下，再朝下看过去；耳朵跟着甩
             let times = [0, 0.1, 0.26, 0.44, 0.6]
@@ -64,18 +64,22 @@ nonisolated extension CueLine {
             p[.ty] += keys(s, times, [0, 2, -9, 1.5, 0])
             p[.sy] *= 1 + stretch
             p[.sx] *= 1 - 0.6 * stretch
-            p[.tw] += keys(s - 0.03, times + [0.75], [0, 8, -20, 10, -3, 0])
-            p[.eLen] *= 1 + keys(s, [0, 0.1, 0.5, 0.7], [0, 0.35, 0.35, 0])
+            p[.earTwist] += keys(s - 0.03, times + [0.75], [0, 8, -20, 10, -3, 0])
+            p[.eyeLength] *= 1 + keys(s, [0, 0.1, 0.5, 0.7], [0, 0.35, 0.35, 0])
             let look = keys(s, [0.5, 0.7, 1.65, 1.9], [0, 1, 1, 0])
-            p[.gy] += 3.5 * look
-            p[.gx] -= look
+            p[.gazeY] += 3.5 * look
+            p[.gazeX] -= look
         case .typed:
-            // 眼睛朝下面的输入框，上身也朝那边凑一点；停手一会再收回
+            // 朝下面的输入框凑过去看：整只往下压一点、往那边歪，眼睛睁大朝下，耳朵竖起来听；停手一会再收回
             let lean = typing(s, from: level)
-            p[.gy] += 3 * lean
-            p[.gx] -= lean
-            p[.ty] += 1.2 * lean
-            p[.sy] *= 1 - 0.02 * lean
+            p[.gazeY] += 4.5 * lean
+            p[.gazeX] -= 1.5 * lean
+            p[.eyeLength] *= 1 + 0.2 * lean
+            p[.ty] += 3 * lean
+            p[.sy] *= 1 - 0.06 * lean
+            p[.sx] *= 1 + 0.03 * lean
+            p[.rot] -= 4 * lean
+            p[.earLift] += 0.5 * lean
         }
     }
 
@@ -102,8 +106,8 @@ nonisolated extension CueLine {
         let tier = Tier(side: side), p = still(of: beat), k = side / tier.view.width
         let ring = drawing(p, base: p, tier: tier).places[.ring] ?? Placement()
         func view(_ q: CGPoint) -> CGPoint { CGPoint(x: (q.x - tier.view.minX) * k, y: (q.y - tier.view.minY) * k) }
-        let front = CGPoint(x: 0, y: p[.rRy]).applying(ring.transform)
-        return RingSpot(center: view(ring.position), radii: CGSize(width: p[.rRx] * k, height: p[.rRy] * k), angle: ring.rotation, width: tier.width * k,
+        let front = CGPoint(x: 0, y: p[.ringRadiusY]).applying(ring.transform)
+        return RingSpot(center: view(ring.position), radii: CGSize(width: p[.ringRadiusX] * k, height: p[.ringRadiusY] * k), angle: ring.rotation, width: tier.width * k,
                         front: view(front))
     }
 

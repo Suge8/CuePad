@@ -49,7 +49,7 @@ nonisolated struct CueLineBake: @unchecked Sendable {
         let base = CueLine.still(of: beat), loop = CueLine.loop(beat)
         return !tier.rigid && stride(from: 0, through: loop, by: 1 / Double(LoopLayer.frameRate)).contains { t in
             let p = CueLine.live(beat, t)
-            return abs(p[.rRx] / base[.rRx] - 1) > 0.1 || abs(p[.rRy] / base[.rRy] - 1) > 0.1
+            return abs(p[.ringRadiusX] / base[.ringRadiusX] - 1) > 0.1 || abs(p[.ringRadiusY] / base[.ringRadiusY] - 1) > 0.1
         }
     }
 

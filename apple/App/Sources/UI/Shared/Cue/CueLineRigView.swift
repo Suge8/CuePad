@@ -1,7 +1,7 @@
 import QuartzCore
 import SwiftUI
 
-/// 会动的那只头像 Cue，填满给它的方框。两组层叠在 stage 里（stage 管整只的不透明度，离开时半透明）：
+/// 会动的那只头像 Cue，填满给它的方框。两组层叠在 stage 里（stage 把画布缩放到方框那么大）：
 /// - steady：常驻的那组，每笔一层，挂这一拍烘好的一圈关键帧（`CueLineBake`），渲染服务循环放，App 进程不逐帧算；
 /// - overlay：换拍、对事反应那几秒，按 60 帧/秒采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
 /// 不放（`idle` 为假，调用方按 `LoopsPlay` 给）时停在静止的那一刻，与 `CueLineFace` 画的一样，换拍直接换。
@@ -64,7 +64,6 @@ struct CueLineRigView {
 
         private func setUp(_ root: CALayer) {
             stage.anchorPoint = .zero
-            stage.allowsGroupOpacity = true
             stage.addSublayer(steady)
             stage.addSublayer(overlay)
             root.addSublayer(stage)
@@ -125,7 +124,6 @@ struct CueLineRigView {
             (built, steadyBeat) = ((tier, paints), beat)
             steady.sublayers?.forEach { $0.removeFromSuperlayer() }
             (layers, gradients) = ([], [])
-            stage.opacity = Float(CueLine.pose(beat)[.alpha])
             let drawing = CueLineBake.still(beat, tier: tier)
             var last: (chain: [CueLine.Frame], holder: CALayer)?
             for piece in drawing.pieces {
@@ -190,7 +188,7 @@ struct CueLineRigView {
             generation += 1
             for (holder, strokes) in layers { ([holder] + strokes).forEach { $0.removeAllAnimations() } }
             gradients.forEach { $0.removeAllAnimations() }
-            [stage, steady, overlay].forEach { $0.removeAllAnimations() }
+            [steady, overlay].forEach { $0.removeAllAnimations() }
             overlay.sublayers?.forEach { $0.removeFromSuperlayer() }
         }
 
