@@ -17,6 +17,8 @@ final class SessionFeed {
     private(set) var cue: CueDuty?
     private(set) var recentlyEnded: [SessionState] = []
     private(set) var flight: CueFlight?
+    /// 带来 `flight` 的那份读出新反映的最早一次提交（`Observed.commit`）
+    @ObservationIgnored private(set) var flightCommit = 0
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
     private(set) var marks: [String: SessionMarks] = [:]
     @ObservationIgnored private var seen: Date?
@@ -67,8 +69,13 @@ final class SessionFeed {
         let since = launchedAt, host = host, clock = services.speechClock
         let ticking = Task { for await moment in Observations({ clock.moment }) { self.apply(self.page, at: moment) } }
         defer { ticking.cancel() }
-        for try await page in services.store.observe(from: start, { try Page.read(from: $0, endedOn: host, since: since) }) {
-            apply(page, at: clock.moment)
+        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since) }) {
+            apply(page.value, at: clock.moment)
+            if let next = page.value.relays.flight(after: seen) {
+                seen = page.value.relays.latest
+                flightCommit = page.commit
+                flight = next
+            }
         }
     }
 
@@ -88,10 +95,6 @@ final class SessionFeed {
         set(\.cue, page.cue)
         set(\.rail, page.rail)
         set(\.marks, page.marks)
-        if let next = page.relays.flight(after: seen) {
-            seen = page.relays.latest
-            flight = next
-        }
     }
 
     private func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<SessionFeed, Value>, _ value: Value) {
