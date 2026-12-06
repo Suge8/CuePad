@@ -5,7 +5,7 @@ import SwiftUI
 enum Mascot: CaseIterable {
     /// 还没说过话：环变成一个只有省略号的话泡，它竖起耳朵等你开口
     case welcome
-    /// 还没记住什么：环成了一圈虚线的空位，它歪头看着
+    /// 还没记住什么：身后斜着一张虚线画的空卡片（一叠里下一张的位置还空着），它歪头回看
     case empty
     /// 没找到：环举到眼前成了放大镜，镜里那只眼变大
     case search
@@ -37,12 +37,11 @@ struct MascotArt: View {
 }
 
 private extension Mascot {
-    /// 环的颜色取这一拍的：没事的蓝是平常（搜索、空桶、打招呼），在听、做完、出错各说各的
+    /// 环的颜色取这一拍的：没事的蓝是平常（空着、搜索、空桶、打招呼），在听、做完、出错各说各的
     var beat: CueBeat {
         switch self {
         case .welcome: .hearing
-        case .empty: .thinking
-        case .search, .trash, .hello: .resting
+        case .empty, .search, .trash, .hello: .resting
         case .clean: .done
         case .error: .failed
         }
@@ -54,7 +53,7 @@ private extension Mascot {
     var origin: CGPoint {
         switch self {
         case .welcome: CGPoint(x: 3, y: -13)
-        case .empty: CGPoint(x: -1, y: -10)
+        case .empty: CGPoint(x: -4, y: -8)
         case .search: CGPoint(x: 0, y: -4)
         case .trash: CGPoint(x: -7, y: 1)
         case .clean: CGPoint(x: -6, y: -8)
@@ -104,10 +103,12 @@ private struct Pen {
     }
 
     private func empty() {
-        cue(CueLine.still(of: .thinking).with([.ringArc: 0, .tx: -14, .rot: 7, .gazeX: 3, .gazeY: 2]))
-        let hoop = CGPath(ellipseIn: CGRect(x: -12, y: -18, width: 24, height: 36), transform: nil)
-        var stand = CGAffineTransform(rotationAngle: 8 * .pi / 180).concatenating(CGAffineTransform(translationX: 91, y: 68))
-        context.stroke(Path(hoop.copy(using: &stand)!), with: .color(palette.ink3), style: StrokeStyle(lineWidth: tier.width, lineCap: .round, dash: [tier.width * 1.1, tier.width * 1.2]))
+        let (points, radii) = CueLine.cardCorners
+        let outline = CueLine.roundPoly(points, radii)
+        var place = CGAffineTransform(rotationAngle: -3 * .pi / 180).concatenating(CGAffineTransform(translationX: 76, y: 64))
+        context.stroke(Path(outline.copy(using: &place)!), with: .color(palette.ink3),
+                       style: StrokeStyle(lineWidth: tier.width, lineCap: .round, lineJoin: .round, dash: [tier.width * 1.1, tier.width * 1.2]))
+        cue(CueLine.still(of: .resting).with([.rot: -8, .tx: -6, .gazeX: 3, .gazeY: -3, .browShown: 1]))
     }
 
     private func search() {
