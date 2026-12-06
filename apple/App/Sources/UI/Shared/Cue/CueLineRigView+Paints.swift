@@ -6,9 +6,13 @@ extension CueLineRigView {
     struct Paints: Equatable {
         var ink, paper, flap, echo: CGColor
         var ring: [CueBeat: CGColor]
-        /// 在想的光环：一圈 `stops` 个色（`cueThinking`），与静止那一刻的那组
-        var thinking: [CGColor]
-        var thinkingStill: [CGColor]
+        /// 环上是流动的一圈颜色的那几拍（`CueLine.ringLap`）：一圈 `stops` 个色（`cueFlow`），与静止那一刻的那组
+        var flows: [CueBeat: Flow]
+
+        struct Flow: Equatable {
+            var around: [CGColor]
+            var still: [CGColor]
+        }
 
         static let stops = 24
 
@@ -16,9 +20,14 @@ extension CueLineRigView {
             func cg(_ color: Color) -> CGColor { color.resolve(in: environment).cgColor }
             (ink, paper, flap, echo) = (cg(palette.cueInk), cg(palette.cueCard), cg(palette.cueFlap), cg(palette.cue(.echo, .waiting)))
             ring = Dictionary(uniqueKeysWithValues: CueBeat.allCases.map { ($0, cg(palette.cue(.ring, $0))) })
-            let shift = CueLine.still(.thinking) / CueLine.thinkingFlow
-            thinking = (0..<Self.stops).map { cg(palette.cueThinking(at: Double($0) / Double(Self.stops))) }
-            thinkingStill = (0...Self.stops).map { cg(palette.cueThinking(at: Double($0) / Double(Self.stops) + shift)) }
+            flows = [:]
+            let n = Self.stops
+            for beat in CueBeat.allCases {
+                guard let lap = CueLine.ringLap(beat) else { continue }
+                let shift = CueLine.still(beat) / lap
+                func color(_ i: Int, _ shift: Double) -> CGColor { cg(palette.cueFlow(beat, at: Double(i) / Double(n) + shift)) }
+                flows[beat] = Flow(around: (0..<n).map { color($0, 0) }, still: (0...n).map { color($0, shift) })
+            }
         }
 
         func of(_ paint: CueLine.Paint, _ beat: CueBeat) -> CGColor {
@@ -41,9 +50,9 @@ extension CueLineRigView {
             return shape
         }
 
-        /// 一笔上色：多半是描边本身；在想的光环是锥形渐变、笔画当遮罩（box 是渐变铺多大，center 是环心，都在这笔的坐标里）
+        /// 一笔上色：多半是描边本身；颜色流动的环是锥形渐变、笔画当遮罩（box 是渐变铺多大，center 是环心，都在这笔的坐标里）
         func paint(_ shape: CAShapeLayer, _ paint: CueLine.Paint, _ beat: CueBeat, ring box: CGRect, at center: CGPoint) -> CALayer {
-            guard paint == .ring, beat == .thinking else {
+            guard paint == .ring, let flow = flows[beat] else {
                 shape.strokeColor = of(paint, beat)
                 return shape
             }
@@ -52,9 +61,9 @@ extension CueLineRigView {
             gradient.bounds = box
             gradient.position = CGPoint(x: box.midX, y: box.midY)
             Self.center(gradient, at: center)
-            let still = CueLine.still(of: .thinking)
+            let still = CueLine.still(of: beat)
             gradient.locations = Self.stops(rx: still[.rRx], ry: still[.rRy])
-            gradient.colors = thinkingStill
+            gradient.colors = flow.still
             shape.strokeColor = ink
             shape.bounds = box
             shape.position = gradient.position
@@ -71,16 +80,17 @@ extension CueLineRigView {
         }
 
         /// 颜色一格一格往前挪一个色标；从 since 那一刻、静止那一刻的相位起放（与各层同一个算法，开动时不跳色）
-        func flow(_ gradient: CAGradientLayer, since: Double) {
-            let n = Self.stops
+        func flow(_ gradient: CAGradientLayer, _ beat: CueBeat, since: Double) {
+            guard let colors = flows[beat]?.around, let lap = CueLine.ringLap(beat) else { return }
+            let n = Self.stops, step = lap < 0 ? n - 1 : 1
             let flow = CAKeyframeAnimation(keyPath: "colors")
-            flow.values = (0...n).map { k in (0...n).map { thinking[($0 + k) % n] } }
-            flow.duration = CueLine.thinkingFlow
+            flow.values = (0...n).map { k in (0...n).map { colors[($0 + k * step) % n] } }
+            flow.duration = abs(lap)
             flow.repeatCount = .infinity
             flow.isRemovedOnCompletion = false
             flow.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
             flow.beginTime = gradient.convertTime(since, from: nil)
-            flow.timeOffset = CueLine.still(.thinking)
+            flow.timeOffset = CueLine.still(beat)
             gradient.add(flow, forKey: "flow")
         }
 

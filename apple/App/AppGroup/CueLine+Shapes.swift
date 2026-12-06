@@ -8,7 +8,12 @@ nonisolated extension CueLine {
         guard arc < 1 else { return 0...1 }
         let s = fract(start / tau) * tau, end = s + arc * tau
         let shown = ts.map { t in [t, t + tau, t - tau].contains { $0 >= s && $0 <= end } }
-        guard let first = shown.firstIndex(of: true), let last = shown.lastIndex(of: true) else { return 0...0 }
+        guard let first = shown.firstIndex(of: true), let last = shown.lastIndex(of: true) else {
+            // 整段在缺口里：尾巴刚走过的收在段尾、头还没到的收在段首。都收在段首的话，尾巴走出去的下一帧是从段尾跳回段首，
+            // 两帧之间渲染服务插出一小点顺着这段滑回去
+            let mid = (ts[0] + ts[ts.count - 1]) / 2
+            return fract((s - mid) / tau) < fract((mid - end) / tau) ? 1...1 : 0...0
+        }
         var lengths = [0.0]
         for (q, r) in zip(points, points.dropFirst()) { lengths.append(lengths.last! + hypot(r.x - q.x, r.y - q.y)) }
         let total = max(lengths.last!, 1e-9)

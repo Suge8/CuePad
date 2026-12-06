@@ -148,7 +148,7 @@ struct CueLineRigView {
                 layers.append((holder, strokes))
             }
             guard let since else { return }
-            for gradient in gradients { paints.flow(gradient, since: since) }
+            for gradient in gradients { paints.flow(gradient, beat, since: since) }
             let token = generation
             Task { [weak self] in
                 let bake = await CueLineBake.of(beat, tier: tier)

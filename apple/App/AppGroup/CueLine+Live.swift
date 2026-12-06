@@ -43,7 +43,7 @@ nonisolated extension CueLine {
             blink(period: 4.8, at: 2.6),
         ]
         case .thinking: [
-            // 光环转着走渐变（颜色在 `CueLine+Pieces` 的 thinking），眉毛起伏，身体慢慢摇
+            // 光环上的颜色流着走（`ringLap`），眉毛起伏，身体慢慢摇
             Motion(period: 2) { p, t in p[.rCy] = 15 + 1.5 * wave(t, 2) },
             Motion(period: 4) { p, t in p[.rRot] = -6 + 4 * wave(t, 4, 0.25) },
             Motion(period: 4.0 / 3) { p, t in
@@ -56,11 +56,10 @@ nonisolated extension CueLine {
                 p[.gx] = -2.5 + 2.5 * wave(t, 4)
             },
             Motion(period: 4) { p, t in p[.k] += 0.5 * abs(flick(t, 4, 3.5, 0.4, 2)) },
-            Motion(period: thinkingFlow) { _, _ in },
         ]
         case .delegating: [
-            // 缺口绕着转，腿原地踏步，一颠一颠
-            Motion(period: 0.9) { p, t in p[.rStart] = 0.3 + t / 0.9 * tau },
+            // 缺口绕着转（环上的颜色跟着转，`ringLap`），腿原地踏步，一颠一颠
+            Motion(period: workingLap) { p, t in p[.rStart] = 0.3 + t / workingLap * tau },
             Motion(period: 0.45) { p, t in
                 let m = sin(t / 0.45 * tau)
                 p[.legL] = 3.5 * max(0, m)
@@ -141,8 +140,18 @@ nonisolated extension CueLine {
         }
     }
 
-    /// 在想的光环颜色流一圈的时长
-    static let thinkingFlow = 2.0
+    /// 工作中的环转一圈的时长
+    private static let workingLap = 0.9
+
+    /// 环上是一圈流动的颜色的那几拍（色在 `Palette.cueFlow`）：流一圈几秒，nil 是一个颜色。
+    /// 在想的慢慢流；工作中的朝缺口转的方向、同一个速度流（负的），看起来是整个环在转
+    static func ringLap(_ beat: CueBeat) -> Double? {
+        switch beat {
+        case .thinking: 2
+        case .delegating: -workingLap
+        case .resting, .hearing, .waiting, .done, .failed, .away: nil
+        }
+    }
 
     /// 一拍的常驻动作多久完整重复一次（各件周期按 1/60 秒取整后的最小公倍数）
     static func loop(_ beat: CueBeat, small: Bool = false) -> Double {

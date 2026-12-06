@@ -114,11 +114,15 @@ struct Palette {
     var thinkingRim: Color { Color.white.opacity(0.45) }
 
     /// 头像 Cue（`CueLine`）：奶白的卡片描深色的线、外面一圈奶白贴边，深浅底同一张（像一张贴纸）；折着的耳朵深一档。
-    /// 环的颜色是状态色（`signal` 的 fill、在想的那三色）；出错是红的：偏玫的 `failure` 在环上读不成"出事了"
+    /// 环的颜色每拍一个（`cue(_:_:)`）：等你、做完是 `signal` 的 fill，在想是那三色；出错是红的：偏玫的 `failure` 在环上读不成"出事了"。
+    /// 没事、在听各有自己的颜色（墨色的环压在墨色的描边上分不出来）；工作中是一圈转着的彩色，避开等你的黄、做完的绿、出错的红
     var cueInk: Color { Color(hex: 0x141416) }
     var cueCard: Color { Color(hex: 0xECE5D8) }
     var cueFlap: Color { Color(hex: 0xD8CDB8) }
     var cueAlarm: Color { dark ? Color(hex: 0xFF4D40) : Color(hex: 0xE5372B) }
+    var cueCalm: Color { Color(hex: 0x3FA9F5) }
+    var cueHearing: Color { Color(hex: 0xF0649E) }
+    var cueWorking: [Color] { [Color(hex: 0x22C1EE), Color(hex: 0x4A63F0), Color(hex: 0x9B55F5), Color(hex: 0xF0559E)] }
 
     func thinking(_ energy: Double) -> Color {
         energy < 0.5 ? thinkingLow.mix(with: thinkingMid, by: energy * 2) : thinkingMid.mix(with: thinkingHigh, by: energy * 2 - 1)

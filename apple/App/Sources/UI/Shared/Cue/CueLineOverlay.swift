@@ -6,7 +6,7 @@ import QuartzCore
 /// 环的新颜色从前中点往两边跑开：环每一段叠一层新色，露出的那截按 `CueLine.sweep` 逐帧算。采一遍约 1～3 毫秒（一刻 0.02 毫秒）。
 @MainActor enum CueLineOverlay {
     static let rate = 60.0
-    /// 在想的光环在这组里的渐变铺满整张画布，渐变中心跟着环心走
+    /// 颜色流动的环在这组里的渐变铺满整张画布，渐变中心跟着环心走
     private static let canvas = CGRect(x: -20, y: -20, width: 140, height: 140)
 
     static func play(_ course: CueLineCourse, from t0: Double, tier: CueLine.Tier, paints: CueLineRigView.Paints, in host: CueLineRigView.Host) {
@@ -38,7 +38,7 @@ import QuartzCore
             let centers = frames.map { CueLineRigView.Paints.center(gradient, at: $0.places[.ring]?.position ?? .zero) }
             gradient.add(keyframes("startPoint", centers.map(\.start)), forKey: "start")
             gradient.add(keyframes("endPoint", centers.map(\.end)), forKey: "end")
-            paints.flow(gradient, since: course.leg.since(of: .thinking) ?? t0)
+            paints.flow(gradient, beat, since: course.leg.since(of: beat) ?? t0)
             return layer
         }
 

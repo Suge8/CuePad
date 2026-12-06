@@ -7,9 +7,18 @@ struct CueLineFace: View {
 
     init(_ beat: CueBeat) { self.beat = beat }
 
+    /// 举着的手、小记号会伸到方框外面：画布四边各放出这么多（占边长），不被方框裁掉
+    private static let bleed = 0.2
+
     var body: some View {
-        Canvas { context, size in
-            CueLine.draw(beat, at: CueLine.still(beat), in: &context, side: min(size.width, size.height), palette: palette)
+        GeometryReader { geometry in
+            let size = geometry.size, side = min(size.width, size.height), bleed = side * Self.bleed
+            Canvas { context, _ in
+                context.translateBy(x: bleed + (size.width - side) / 2, y: bleed + (size.height - side) / 2)
+                CueLine.draw(beat, at: CueLine.still(beat), in: &context, side: side, palette: palette)
+            }
+            .frame(width: size.width + 2 * bleed, height: size.height + 2 * bleed)
+            .offset(x: -bleed, y: -bleed)
         }
     }
 }
@@ -36,12 +45,14 @@ extension CueLine {
                 if let fill = piece.fill { c.fill(path, with: .color(palette.cue(fill, beat))) }
                 for stroke in piece.strokes {
                     let style = StrokeStyle(lineWidth: stroke.width, lineCap: .round, lineJoin: .round)
-                    if stroke.paint == .ring, beat == .thinking, let ring = piece.ring {
-                        // 在想的光环：颜色沿环流动（蓝→紫→玫→紫→蓝），一段一段取色
+                    if stroke.paint == .ring, let lap = ringLap(beat), let ring = piece.ring {
+                        // 颜色沿环流动的那几拍：一段一段取色
                         let n = ring.count - 1
                         for i in 0..<n {
-                            let color = palette.cueThinking(at: (ring[i] + ring[i + 1]) / 2 / tau + t / thinkingFlow)
-                            c.stroke(whole.trimmedPath(from: Double(i) / Double(n), to: Double(i + 1) / Double(n)), with: .color(color), style: style)
+                            let from = max(Double(i) / Double(n), piece.trim.lowerBound), to = min(Double(i + 1) / Double(n), piece.trim.upperBound)
+                            guard to > from else { continue }
+                            let color = palette.cueFlow(beat, at: (ring[i] + ring[i + 1]) / 2 / tau + t / lap)
+                            c.stroke(whole.trimmedPath(from: from, to: to), with: .color(color), style: style)
                         }
                     } else {
                         c.stroke(path, with: .color(palette.cue(stroke.paint, beat)), style: style)
@@ -61,19 +72,23 @@ extension Palette {
         case .echo: signal(.asks).fill
         case .ring:
             switch beat {
-            case .delegating: signal(.moving).fill
+            case .resting: cueCalm
+            case .hearing: cueHearing
+            case .thinking: thinkingMid
+            case .delegating: cueWorking[1]
             case .waiting: signal(.asks).fill
             case .done: signal(.done).fill
             case .failed: cueAlarm
-            case .thinking: thinkingMid
-            case .resting, .hearing, .away: cueInk
+            case .away: cueInk
             }
         }
     }
 
-    /// 在想的光环上 x（0..<1 一圈）处的颜色：蓝→紫→玫→紫→蓝
-    func cueThinking(at x: Double) -> Color {
-        let x = x - floor(x)
-        return thinking(x < 0.5 ? x * 2 : 2 - x * 2)
+    /// 环上流动的那圈颜色（`CueLine.ringLap` 的那几拍）在 x（0..<1 一圈）处：去一半回一半，首尾接得上
+    func cueFlow(_ beat: CueBeat, at x: Double) -> Color {
+        let x = x - floor(x), u = x < 0.5 ? x * 2 : 2 - x * 2
+        guard beat == .delegating else { return thinking(u) }
+        let s = u * Double(cueWorking.count - 1), i = min(Int(s), cueWorking.count - 2)
+        return cueWorking[i].mix(with: cueWorking[i + 1], by: s - Double(i))
     }
 }
