@@ -151,6 +151,7 @@
 				"CueLine+Body.swift",
 				"CueLine+Frames.swift",
 				"CueLine+Live.swift",
+				"CueLine+Moves.swift",
 				"CueLine+Pieces.swift",
 				"CueLine+Shapes.swift",
 				"CueLine+Stir.swift",

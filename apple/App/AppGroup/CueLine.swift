@@ -1,7 +1,7 @@
 import Foundation
 
 /// 头像 Cue：一张描边的奶白卡片、右上一片折角（耳朵）、一条环、两只眼、短腿，偶尔有眉、嘴和小记号，整只外面一圈纸色贴边。
-/// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍时的表演（`move`，`CueLine+Stir`）、按尺寸分档（`Tier`），
+/// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍时的表演（`move`，`CueLine+Moves`）、按尺寸分档（`Tier`），
 /// 画成什么样在 `CueLine+Pieces.swift`。都是纯函数：静止的样子（`CueLineFace`，小组件、灵动岛、减弱动态）照参数直接画，
 /// App 里会动的那只（`CueLineRigView`）按时间采样它们、交给渲染服务放。
 /// iOS 的启动图（`LaunchStage`）里站着的是没事那拍画成的一张位图：改了它的样子要重导（`-CuePadLaunchArt`），不然启动屏与开门第一帧接不上。
@@ -23,7 +23,7 @@ nonisolated enum CueLine {
             /// 眉（只左边一道）：露出多少、高度、长、转角、弯度
             case browShown, browY, browLength, browAngle, browBend
             /// 嘴（两眼之间偏下一个实心的小椭圆）：张开多少（0 没有、不画；0.3 是一个小圆嘴，1 是打哈欠，越张越高）、宽（画布单位，张到 1 时的宽）。
-            /// 哪一拍的静止值都是 0，只给换拍与反应里的动作（`CueLine+Stir`）
+            /// 哪一拍的静止值都是 0，只给换拍与反应里的动作（`CueLine+Moves`、`CueLine+Stir`）
             case mouth, mouthWidth
             /// 环：环心、两个半径、倾角，出错时断口的半宽与吊着那截垂下多少，露出几圈、从哪起（工作中的缺口），跟着身体挪多少
             case ringX, ringY, ringRadiusX, ringRadiusY, ringTilt, ringBreak, ringHang, ringArc, ringStart, ringFollow
