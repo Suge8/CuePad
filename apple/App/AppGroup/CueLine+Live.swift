@@ -66,7 +66,7 @@ nonisolated extension CueLine {
             },
         ]
         case .waiting: [
-            // 朝你踮脚，大幅招手，环往外一圈圈荡开
+            // 朝你踮脚，歪着头左右晃几下（喂、喂），环往外一圈圈荡开
             Motion(period: 1.8) { p, t in
                 let tip = bump(t, 1.8, 0, 0.42)
                 p[.ty] -= 5 * tip
@@ -75,8 +75,7 @@ nonisolated extension CueLine {
             },
             Motion(period: 2.4) { p, t in
                 let c = t.truncatingRemainder(dividingBy: 2.4), on = c < 1.5 ? sin(c / 1.5 * .pi) : 0
-                p[.armLForearm] = 80 - 30 * on * sin(c / 0.5 * tau)
-                p[.armLAngle] = 150 - 8 * on
+                p[.rot] += 6 * on * sin(c / 0.5 * tau)
             },
             Motion(period: 1.2) { p, t in p[.echoPhase] = t / 1.2 },
             Motion(period: 2.4) { p, t in
@@ -86,12 +85,9 @@ nonisolated extension CueLine {
             },
         ]
         case .done: [
-            // 站在绿环上轻轻晃、眼睛笑着、手举着跟着摆；隔一阵小跳一次（进入时跳两下在换拍里）；一直跳显傻
+            // 站在绿环上轻轻晃、眼睛笑着；隔一阵小跳一次（进入时跳两下在换拍里）；一直跳显傻
             Motion(period: 3.5) { p, t in
-                let s = wave(t, 3.5)
-                p[.rot] = 2.5 * s
-                p[.armLForearm] = 120 + 8 * s
-                p[.armRForearm] = 60 + 8 * s
+                p[.rot] = 2.5 * wave(t, 3.5)
             },
             Motion(period: 7) { p, t in
                 let hop = bump(t, 7, 5.6, 0.38), land = bump(t, 7, 5.98, 0.16)

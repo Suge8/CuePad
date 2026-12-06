@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 盖在窗口上的三层：墨色（开门时换成一格格散开的逐帧图）、光（点阵屏与字标，`OpeningLight`；开门时跟着墨色一格格碎掉）与小人。
+/// 盖在窗口上的三层：墨色（开门时换成一格格散开的逐帧图）、光（点阵屏与字标，`OpeningLight`；开门时跟着墨色一格格碎掉）与 Cue。
+/// Cue 的图四边带出一圈（`CueLineFace.bleed`）：层比取景大这一圈，锚在脚下那条边上，挪动、缩放都照取景算。
 final class OpeningCurtain {
     private let canvas = CALayer()
     private let veil = CALayer()
@@ -9,14 +10,14 @@ final class OpeningCurtain {
     private let mark = CALayer()
     private let figure = CALayer()
     private let world: CALayer?
-    private let pose: (idle: CGImage, jump: CGImage)
+    private let standing: CGImage
 
     /// Cue 在墨色上等门开时一呼一吸地浮着（启动屏上它是静的，从原位起步，接缝看不出）。
     private static let breath = (rise: CGFloat(3), period: 1.4)
 
-    init(root: CALayer, world: CALayer?, ink: CGColor, pose: (idle: CGImage, jump: CGImage), stage: OpeningDoor.Stage, mark still: CGImage, up: CGFloat, breathes: Bool) {
+    init(root: CALayer, world: CALayer?, ink: CGColor, cue: CGImage, stage: OpeningDoor.Stage, mark still: CGImage, up: CGFloat, breathes: Bool) {
         self.world = world
-        self.pose = pose
+        standing = cue
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.frame = root.bounds
@@ -29,9 +30,9 @@ final class OpeningCurtain {
         mark.frame = stage.mark
         mark.contents = still
         mark.magnificationFilter = .nearest
-        figure.contents = pose.idle
+        figure.contents = cue
         figure.contentsGravity = .resize
-        figure.frame = stage.cue
+        figure.frame = CueOpening.bled(stage.cue)
         if breathes {
             let breathe = CABasicAnimation(keyPath: "transform.translation.y")
             breathe.fromValue = 0
@@ -84,7 +85,8 @@ final class OpeningCurtain {
         figure.add(settle, forKey: "breathe")
     }
 
-    func open(_ door: OpeningDoor, veils: [CGImage]) async {
+    /// jump：跳起那一路的图；land：落地那一张（没有落点时还是站着那张，边飞边淡掉）
+    func open(_ door: OpeningDoor, veils: [CGImage], jump: CGImage, land: CGImage?) async {
         let frames = door.frames, up = door.up
         await withCheckedContinuation { done in
             CATransaction.begin()
@@ -105,16 +107,18 @@ final class OpeningCurtain {
             crumble.magnificationFilter = .nearest
             crumble.add(reveal, forKey: "reveal")
             light.mask = crumble
-            figure.anchorPoint = CGPoint(x: 0.5, y: up < 0 ? 1 : 0)
-            let foot = { (cue: CGRect) in CGPoint(x: cue.midX, y: up < 0 ? cue.maxY : cue.minY) }
-            let last = frames.last!.cue
-            figure.bounds = CGRect(origin: .zero, size: last.size)
+            let bleed = CueLineFace.bleed, foot = { (cue: CGRect) in CGPoint(x: cue.midX, y: up < 0 ? cue.maxY : cue.minY) }
+            figure.anchorPoint = CGPoint(x: 0.5, y: (up < 0 ? 1 + bleed : bleed) / (1 + 2 * bleed))
+            let last = frames.last!.cue, land = land ?? standing
+            figure.bounds = CGRect(origin: .zero, size: CueOpening.bled(last).size)
             figure.position = foot(last)
-            add(figure, "bounds.size", frames.map { Self.value($0.cue.size) })
+            figure.contents = land
+            add(figure, "bounds.size", frames.map { Self.value(CueOpening.bled($0.cue).size) })
             add(figure, "position", frames.map { Self.value(foot($0.cue)) })
             let hop = CAKeyframeAnimation(keyPath: "contents")
-            hop.values = [pose.idle, pose.jump, pose.idle]
-            hop.keyTimes = [0, OpeningDoor.crouch, OpeningDoor.crouch + OpeningDoor.airborne * OpeningDoor.flight].map { NSNumber(value: $0 / OpeningDoor.duration) }
+            hop.values = [standing, jump, land]
+            // 逐段的关键帧要比图多一个时刻（末尾的 1）：少了它最后一张不放，一直停在跳起那张到动画结束
+            hop.keyTimes = [0, OpeningDoor.crouch, OpeningDoor.crouch + OpeningDoor.airborne * OpeningDoor.flight, OpeningDoor.duration].map { NSNumber(value: $0 / OpeningDoor.duration) }
             hop.calculationMode = .discrete
             hop.duration = OpeningDoor.duration
             figure.add(hop, forKey: "hop")

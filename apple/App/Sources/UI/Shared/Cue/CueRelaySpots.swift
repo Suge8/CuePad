@@ -75,14 +75,20 @@ private struct TaskSpot: ViewModifier {
     }
 }
 
+/// 藏着时停在静止的那一刻（`pageActive` 为假，`LoopsPlay`）、落点停在落地那张图那一拍（`cueHeld`）：开门落下的是静止的那张（`CueOpening`），露出来从这一刻接着放才接得上。
 private struct CueSpotMark: ViewModifier {
     let spot: CueSpot?
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.pageActive) private var active
 
     func body(content: Content) -> some View {
-        let hidden = spot.map(CueOpening.shared.phase.hides) == true
-        content.opacity(hidden ? 0 : 1).background {
-            if let spot { RelayAnchor(role: .cue(spot)) }
-        }
+        let phase = CueOpening.shared.phase, hidden = spot.map(phase.hides) == true
+        content.opacity(hidden ? 0 : 1)
+            .environment(\.pageActive, active && !hidden)
+            .environment(\.cueHeld, spot.flatMap(phase.held))
+            .background {
+                if let spot { RelayAnchor(role: .cue(spot, workspace.cue.beat)) }
+            }
     }
 }
 

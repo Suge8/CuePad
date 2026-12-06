@@ -145,12 +145,7 @@ nonisolated struct JellyPose: Equatable, Sendable {
 }
 
 enum JellyMove {
-    case wake
-    case happy
     case pop
-    case shake
-    case nudge
-    case settle
 
     var timeline: KeyframeTimeline<JellyPose> {
         let steps = steps
@@ -164,40 +159,10 @@ enum JellyMove {
 
     var steps: [(time: Double, pose: JellyPose)] {
         switch self {
-        case .wake: [
-            (0.10, JellyPose(sx: 1.08, sy: 0.9)), (0.15, JellyPose(sx: 0.95, sy: 1.06, y: -0.05)), (0.13, JellyPose(sx: 1.06, sy: 0.92)),
-            (0.11, JellyPose(sx: 0.98, sy: 1.03)), (0.1, JellyPose()),
-        ]
-        case .happy: [
-            (0.08, JellyPose(sx: 1.06, sy: 0.92)), (0.14, JellyPose(sx: 0.95, sy: 1.06, rot: -5, y: -0.05)), (0.12, JellyPose(sx: 1.06, sy: 0.93)),
-            (0.12, JellyPose(sx: 0.96, sy: 1.05, rot: 5, y: -0.04)), (0.12, JellyPose(sx: 1.04, sy: 0.96)), (0.1, JellyPose()),
-        ]
         case .pop: [
             (0.10, JellyPose(sx: 1.12, sy: 0.84)), (0.16, JellyPose(sx: 0.9, sy: 1.12, y: -0.1)), (0.12, JellyPose(sx: 1.06, sy: 0.94)),
             (0.12, JellyPose(sx: 0.98, sy: 1.02)), (0.1, JellyPose()),
         ]
-        case .shake: [
-            (0.08, JellyPose(sx: 1.04, sy: 0.96)), (0.1, JellyPose(rot: -7)), (0.12, JellyPose(rot: 6)), (0.12, JellyPose(rot: -3)),
-            (0.12, JellyPose(rot: 1.5)), (0.1, JellyPose()),
-        ]
-        case .nudge: [
-            (0.08, JellyPose(sx: 1.06, sy: 0.92)), (0.12, JellyPose(sx: 0.96, sy: 1.05, y: -0.04)), (0.1, JellyPose(sx: 1.02, sy: 0.98)), (0.08, JellyPose()),
-        ]
-        case .settle: [
-            (0.08, JellyPose(sx: 1.05, sy: 0.93)), (0.12, JellyPose(sx: 0.98, sy: 1.03)), (0.1, JellyPose()),
-        ]
-        }
-    }
-
-    static func cue(_ old: CueBeat, _ new: CueBeat) -> JellyMove? {
-        guard old != new else { return nil }
-        let asleep: Set<CueBeat> = [.away, .failed]
-        if asleep.contains(old) && !asleep.contains(new) || new == .thinking { return .wake }
-        switch new {
-        case .done: return .happy
-        case .failed: return .shake
-        case .delegating, .waiting: return .nudge
-        default: return old.pose != new.pose || old == .hearing ? .settle : nil
         }
     }
 }

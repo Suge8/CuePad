@@ -21,8 +21,6 @@ nonisolated extension CueLine {
             p[.sy] *= 1 + 0.05 * hop - 0.1 * land
             p[.sx] *= 1 + 0.06 * land
             p[.ringRadiusX] += 3 * land
-            p[.armLForearm] += 14 * hop
-            p[.armRForearm] -= 14 * hop
         }
     }
 

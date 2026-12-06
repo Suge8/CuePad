@@ -3,8 +3,9 @@ import Foundation
 
 /// 画笔画用的几样形状（二次曲线的一笔、圆角多边形）与环露出的那截
 nonisolated extension CueLine {
-    /// 环上露出的那截（ringStart 起 ringArc 圈）落在这一段里的部分，换成按长度的比例
-    static func visible(from ts: [Double], points: [CGPoint], start: Double, arc: Double) -> ClosedRange<Double> {
+    /// 环上露出的那截（ringStart 起 ringArc 圈）落在这一段里的部分，换成按长度的比例。
+    /// 露出的不到 cap（线宽）长时整段不画：圆头线帽会把它画成缺口边上孤零零的一个点
+    static func visible(from ts: [Double], points: [CGPoint], start: Double, arc: Double, cap: Double) -> ClosedRange<Double> {
         guard arc < 1 else { return 0...1 }
         let s = fract(start / tau) * tau, end = s + arc * tau
         let shown = ts.map { t in [t, t + tau, t - tau].contains { $0 >= s && $0 <= end } }
@@ -16,8 +17,10 @@ nonisolated extension CueLine {
         }
         var lengths = [0.0]
         for (q, r) in zip(points, points.dropFirst()) { lengths.append(lengths.last! + hypot(r.x - q.x, r.y - q.y)) }
-        let total = max(lengths.last!, 1e-9)
-        return lengths[first] / total...lengths[last] / total
+        let total = max(lengths.last!, 1e-9), from = lengths[first], to = lengths[last]
+        // 收到露出的那头：下一帧整段进了缺口时也收在这头，不滑
+        guard to - from >= cap else { return total - to < from ? 1...1 : 0...0 }
+        return from / total...to / total
     }
 
     static func fract(_ x: Double) -> Double { x - floor(x) }

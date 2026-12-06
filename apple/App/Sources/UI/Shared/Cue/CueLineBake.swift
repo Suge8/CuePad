@@ -87,8 +87,8 @@ nonisolated struct CueLineBake: @unchecked Sendable {
         for (i, piece) in still.pieces.enumerated() {
             let path = paths[i].flatMap { Self.track("path", $0, loop, same: ==) }
             if path != nil { pathed.append(piece.id) }
-            let start = Self.track("strokeStart", trims[i].map(\.lowerBound), loop, same: close)
-            let end = Self.track("strokeEnd", trims[i].map(\.upperBound), loop, same: close)
+            let start = Self.track("strokeStart", trims[i].map(\.lowerBound), loop, same: close, discrete: true)
+            let end = Self.track("strokeEnd", trims[i].map(\.upperBound), loop, same: close, discrete: true)
             let strokes = Self.strokes(piece).indices.map { s in
                 [path, start, end, piece.strokes.isEmpty ? nil : Self.track("lineWidth", widths[i][s], loop, same: close)].compactMap(\.self)
             }
@@ -100,15 +100,22 @@ nonisolated struct CueLineBake: @unchecked Sendable {
     /// 一笔画几层：每道描边一层，只填色的（折着的耳朵）一层
     static func strokes(_ piece: CueLine.Piece) -> [CueLine.Stroke?] { piece.strokes.isEmpty ? [nil] : piece.strokes }
 
-    /// 一圈都一样的不放
-    private static func track<T>(_ key: String, _ values: [T], _ loop: Double, same: (T, T) -> Bool) -> CAAnimation? {
+    /// 一圈都一样的不放。discrete：逐帧跳、不在两帧之间插：露出的那截（环的缺口）插出来的中间值会让一段收到只剩线帽时
+    /// 与它接着的那段错开，在缺口边上留一个孤零零的点；按帧取的值里这种情形已经整段不画（`CueLine.visible`）
+    private static func track<T>(_ key: String, _ values: [T], _ loop: Double, same: (T, T) -> Bool, discrete: Bool = false) -> CAAnimation? {
         guard values.contains(where: { !same($0, values[0]) }) else { return nil }
         let animation = CAKeyframeAnimation(keyPath: key)
-        animation.values = values.map { value -> Any in
+        // 逐帧跳时最后一帧就是第一帧（一圈接回去），去掉它，关键时刻比值多一个（末尾的 1）
+        let shown = discrete ? Array(values.dropLast()) : values
+        animation.values = shown.map { value -> Any in
             switch value {
             case let t as CATransform3D: NSValue(caTransform3D: t)
             default: value
             }
+        }
+        if discrete {
+            animation.calculationMode = .discrete
+            animation.keyTimes = (0...shown.count).map { NSNumber(value: Double($0) / Double(shown.count)) }
         }
         animation.duration = loop
         return animation

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CueAvatar: View {
     nonisolated enum Size {
-        case inline, row, header, card, hero, heroLarge
+        case inline, row, header, card, hero, heroLarge, stage
 
         /// 对事的反应（发出一句、欸？、打字）在这么大时才看得清；会话条行里、底栏那几个只留常驻待机
         var lively: Bool { side >= Size.header.side }
@@ -15,6 +15,7 @@ struct CueAvatar: View {
             case .card: 64
             case .hero: 92
             case .heroLarge: 112
+            case .stage: 200
             }
         }
     }
@@ -26,6 +27,7 @@ struct CueAvatar: View {
     let cue: CueWatch?
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cueHeld) private var held
     @LoopsPlay private var loops
 
     init(_ beat: CueBeat, size: Size, plate: Bool = true, cue: CueWatch? = nil) {
@@ -48,9 +50,9 @@ struct CueAvatar: View {
     /// 会动的那只（`CueLineRigView`）：停着时待机（`LoopsPlay` 为假时不待机）；减弱动态效果时画静止的样子
     @ViewBuilder private var face: some View {
         if reduceMotion {
-            CueLineFace(beat)
+            CueLineFace(held ?? beat)
         } else {
-            CueLineRigView(beat: beat, idle: loops, stir: size.lively ? cue?.stir : nil)
+            CueLineRigView(beat: held ?? beat, idle: loops, stir: size.lively ? cue?.stir : nil)
         }
     }
 
@@ -73,4 +75,9 @@ struct CueMark: View {
             .help(name)
             #endif
     }
+}
+
+extension EnvironmentValues {
+    /// 开门时 Cue 要落的那只头像藏着，先画落地那张图的这一拍（`CueOpening.Phase.held`）
+    @Entry var cueHeld: CueBeat?
 }

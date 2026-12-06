@@ -246,9 +246,8 @@ private struct Details: View {
         .padding(.leading, CueActivityViews.inset).padding(.trailing, Self.beside)
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
         .overlay(alignment: .bottomTrailing) {
-            Image(decorative: "cue-pose-\(now.beat.pose)").resizable().scaledToFit().frame(height: Self.height)
+            CueLineFace(now.beat).frame(width: Self.height, height: Self.height)
                 .padding(.trailing, CueActivityViews.inset)
-                .opacity(now.beat.poseOpacity)
         }
     }
 }
