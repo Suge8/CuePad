@@ -4,8 +4,12 @@ import Foundation
 /// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍的过渡（`blend`）、按尺寸分档（`Tier`），
 /// 画成什么样在 `CueLine+Pieces.swift`。都是纯函数：静止的样子（`CueLineFace`，小组件、灵动岛、减弱动态）照参数直接画，
 /// App 里会动的那只（`CueLineRigView`）按时间采样它们、交给渲染服务放。
-/// 100×100 的画布、y 朝下、地面 y = 92；角度是度。
+/// iOS 的启动图（`LaunchStage`）里站着的是没事那拍按 `huge` 档画的一张位图：改了它的样子要重导（`-CuePadLaunchArt`），不然启动屏与开门第一帧接不上。
+/// 100×100 的画布、y 朝下、地面 y = `ground`；角度是度。
 nonisolated enum CueLine {
+    /// 脚踩的那条线（画布单位）
+    static let ground = 92.0
+
     /// 一拍某一刻的全部参数：两拍之间按键逐个插值（`blend`）
     struct Params: Equatable, Sendable {
         enum Key: Int, CaseIterable, Sendable {
@@ -125,7 +129,7 @@ nonisolated enum CueLine {
 
     // MARK: 尺寸分档
 
-    /// 按画出来的边长（pt）分四档：越小线越粗、画得越少
+    /// 按画出来的边长（pt）分五档：越小线越粗、画得越少
     enum Tier: Hashable, Sendable {
         /// 文字里的 16pt：不画腿、手、小记号，取景只框到头
         case tiny
@@ -135,9 +139,12 @@ nonisolated enum CueLine {
         case medium
         /// 92、112pt：小记号成双
         case large
+        /// Cue 页天空上、开门时的全身像（150pt 起）：同一套线照这么大放，线会粗得像描了黑边，线宽、贴边按比例收细
+        case huge
 
         init(side: CGFloat) {
             self = switch side {
+            case 150...: .huge
             case 80...: .large
             case 40...: .medium
             case 24...: .small
@@ -149,6 +156,7 @@ nonisolated enum CueLine {
         /// 身体与环占画布的 0…100；取景四边多留几格：举着的手、荡开的回波、z 会画到外面，放头像的位置大多贴着容器的边
         private var spec: (width: Double, casing: Double, full: Int, view: CGRect) {
             switch self {
+            case .huge: (4, 1.9, 2, CGRect(x: -6, y: -6, width: 112, height: 112))
             case .large: (6.2, 2.6, 2, CGRect(x: -6, y: -6, width: 112, height: 112))
             case .medium: (7, 2.8, 1, CGRect(x: -5, y: -5, width: 110, height: 110))
             case .small: (8, 3, 1, CGRect(x: -4, y: -4, width: 108, height: 108))
@@ -160,6 +168,9 @@ nonisolated enum CueLine {
         var casing: Double { spec.casing }
         var full: Int { spec.full }
         var view: CGRect { spec.view }
+
+        /// 脚踩的线在取景里的高度（占边长）：把全身像的脚摆到云面、字顶上
+        var ground: CGFloat { (CueLine.ground - view.minY) / view.height }
 
         /// 小的两档常驻动作只放刚体变换与眨眼：腿、眉、环都不烘路径，伸缩靠缩放
         var rigid: Bool { self == .small || self == .tiny }

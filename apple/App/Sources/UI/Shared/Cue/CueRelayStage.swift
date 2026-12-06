@@ -146,7 +146,8 @@ final class RelayAnchorView: FlightAnchor {
     enum Role: Equatable {
         case stage
         case launch
-        case cue(CueSpot)
+        /// 头像此刻是哪一拍：开门落在它身上时最后一张画这一拍
+        case cue(CueSpot, CueBeat)
         case end(EndSpot)
     }
 
@@ -165,7 +166,7 @@ final class RelayAnchorView: FlightAnchor {
 
     static func cue(among anchors: [RelayAnchorView], in root: CALayer) -> CGRect? {
         anchors.compactMap { anchor -> (spot: CueSpot, frame: CGRect)? in
-            guard case .cue(let spot) = anchor.role, let frame = anchor.frame(in: root) else { return nil }
+            guard case .cue(let spot, _) = anchor.role, let frame = anchor.frame(in: root) else { return nil }
             return (spot, frame)
         }.min { $0.spot.rawValue < $1.spot.rawValue }?.frame
     }

@@ -12,7 +12,7 @@ struct StyleBoard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(spacing: 12) {
-                    ForEach([AddIdeaTile.Mood.idea, .waiting, .done], id: \.self) { AddIdeaTile(mood: $0) {} }
+                    ForEach([CueBeat.resting, .waiting, .done], id: \.self) { AddIdeaTile(mood: $0) {} }
                 }
                 controls
                 surfaces

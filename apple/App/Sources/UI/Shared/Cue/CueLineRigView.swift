@@ -96,8 +96,14 @@ struct CueLineRigView {
             }
             guard var course, built?.tier == tier, built?.paints == paints else {
                 stop()
-                course = CueLineCourse(view.beat, since: now)
+                // 停着时摆的那一拍（开门落点藏着时是落地那张图的拍，`cueHeld`）与这次要放的不同：照常换拍过去，不直接跳
+                let held = built?.tier == tier && built?.paints == paints ? steadyBeat : nil
+                let changes = held.map { $0 != view.beat } ?? false
+                var fresh = CueLineCourse(held ?? view.beat, since: now)
+                if changes { fresh.change(to: view.beat, at: now) }
+                self.course = fresh
                 build(view.beat, tier, paints, since: now)
+                if changes { CueLineOverlay.play(fresh, from: now, tier: tier, paints: paints, in: self) }
                 return
             }
             var moved = false

@@ -8,7 +8,7 @@ struct CueLineFace: View {
     init(_ beat: CueBeat) { self.beat = beat }
 
     /// 举着的手、小记号会伸到方框外面：画布四边各放出这么多（占边长），不被方框裁掉
-    private static let bleed = 0.2
+    static let bleed = 0.2
 
     var body: some View {
         GeometryReader { geometry in

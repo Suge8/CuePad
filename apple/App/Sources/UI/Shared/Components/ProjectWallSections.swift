@@ -129,10 +129,10 @@ private struct AddIdea: View {
 
     var body: some View { AddIdeaTile(mood: mood, action: action) }
 
-    private var mood: AddIdeaTile.Mood {
+    private var mood: CueBeat {
         let waits = data.tasks.ordered.contains { workspace.agent(of: $0.id, in: agents)?.shown.needsYou ?? false }
         if waits { return .waiting }
-        return data.doneCount > 0 && data.tasks.isEmpty ? .done : .idea
+        return data.doneCount > 0 && data.tasks.isEmpty ? .done : .resting
     }
 }
 

@@ -14,19 +14,17 @@ struct OpeningDoor {
         init(in bounds: CGRect, scale: CGFloat, up: CGFloat) {
             let cell = OpeningLight.cell, cue = OpeningDoor.cue
             let mark = CGSize(width: CGFloat(CueWordmark.size.x) * cell, height: CGFloat(CueWordmark.size.y) * cell)
-            let feet = CGFloat(CueWordmark.perch.y) * cell + Self.sink, total = cue.height - feet + mark.height
+            // feet：字标顶到 Cue 脚下；rise：Cue 的取景顶到它脚下（`CueLine.Tier.ground`，脚尖的圆头压在字顶上）
+            let feet = CGFloat(CueWordmark.perch.y) * cell, rise = cue.height * CueLine.Tier(side: cue.height).ground, total = rise - feet + mark.height
             let snap = { (v: CGFloat) in (v * scale).rounded() / scale }
-            let markAt = CGPoint(x: snap((bounds.width - mark.width) / 2), y: snap((bounds.height - total) / 2 + cue.height - feet))
-            let cueAt = CGPoint(x: markAt.x + CGFloat(CueWordmark.perch.x) * cell - cue.width / 2, y: markAt.y + feet - cue.height)
+            let markAt = CGPoint(x: snap((bounds.width - mark.width) / 2), y: snap((bounds.height - total) / 2 + rise - feet))
+            let cueAt = CGPoint(x: markAt.x + CGFloat(CueWordmark.perch.x) * cell - cue.width / 2, y: markAt.y + feet - rise)
             let screen = Screen(bounds: bounds, up: up)
             self.mark = screen.rect(markAt, mark)
             self.cue = screen.rect(cueAt, cue)
             grid = Grid(screen, mark: markAt)
             heart = CGPoint(x: cueAt.x + cue.width / 2, y: cueAt.y + cue.height / 2)
         }
-
-        /// Cue 的脚陷进字顶多少：站在上面，不是浮在上面。
-        private static let sink: CGFloat = 3
     }
 
     /// 窗口里从左上起量的位置换成这层的坐标（Mac 的层 y 朝上）。
@@ -67,7 +65,8 @@ struct OpeningDoor {
     }
 
     struct Landing {
-        let spot: CueSpot?
+        let spot: CueSpot
+        let beat: CueBeat
         let frame: CGRect
     }
 
@@ -76,8 +75,8 @@ struct OpeningDoor {
         let zoom: CGFloat
     }
 
-    /// 启动屏上那个 Cue 的大小。
-    static let cue = CGSize(width: 150, height: 142.5)
+    /// 启动屏上那个 Cue 的取景：与云上那只一样大（`CueAvatar.Size.stage`），落到云上只挪不缩。
+    static let cue = CGSize(width: CueAvatar.Size.stage.side, height: CueAvatar.Size.stage.side)
     /// 天空等不到就不等了（Cue 栏收着时它可能不画）。
     nonisolated static let patience = Duration.seconds(1)
     static let crouch = 0.15

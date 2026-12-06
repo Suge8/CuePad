@@ -6,6 +6,7 @@ import SwiftUI
 /// 改了这两样，要 kill -9 它（普通的结束信号它不理，launchd 会再起）并删掉 App 数据目录下 Library/SplashBoard/Snapshots 里的旧图，才看得到新的启动屏。
 /// App 接手后点阵屏亮起来（`OpeningLight`）；光扫完、Cue 页的天空也第一次画好后开门：墨色连点阵与字标从 Cue 身上碎成方格、由近及远散开，前沿一圈是签名色；
 /// 整个窗口从近处退回原位，Cue 蹲一下、跳着落回它住的地方（空着的 Cue 页落在云上，否则落进头像，`relaySpot(cue:)`）。
+/// Cue 是头像那份几何（`CueLine`）画成的三张图：站着（启动屏上那张）、跳起（做完那拍举着手）、落地（落点那只头像此刻这一拍、那么大，露出来时一模一样）。
 /// 一个进程只放一次：回前台、开第二个窗口都不放。降低动态效果时墨色直接淡掉。
 /// 画法同接力（`CueRelayStage`）：整块交给 Core Animation，盖在窗口最底层之上；冷启动时主线程正忙，逐帧不经 App 进程才不掉帧。
 /// 墨色、镜头、小人都取自同一条时间线（`OpeningDoor`），采成关键帧一次交出去。
@@ -15,16 +16,23 @@ final class CueOpening {
 
     enum Phase: Equatable {
         case shut
-        case opening(landing: CueSpot?)
+        /// beat：落地那张图画的是落点那只头像量的那一刻的哪一拍
+        case opening(landing: CueSpot?, beat: CueBeat?)
         case open
 
-        /// 小人还没落下时它要落的那处藏着；门开之前哪处都藏着（落点等门开那一刻才量）。
+        /// Cue 还没落下时它要落的那处藏着；门开之前哪处都藏着（落点等门开那一刻才量）。
         func hides(_ spot: CueSpot) -> Bool {
             switch self {
             case .shut: true
-            case .opening(let landing): landing == spot
+            case .opening(let landing, _): landing == spot
             case .open: false
             }
+        }
+
+        /// 藏着的落点停在落地那张图那一拍：之后拍变了，露出来时照常换拍过去（`CueLineRigView`），不跳
+        func held(_ spot: CueSpot) -> CueBeat? {
+            guard case .opening(let landing, let beat) = self, landing == spot else { return nil }
+            return beat
         }
     }
 
@@ -44,14 +52,14 @@ final class CueOpening {
     }
 
     fileprivate func play(
-        in window: AnyObject, root: CALayer, world: CALayer?, scale: CGFloat, ink: CGColor, edge: CGColor, pose: (idle: CGImage, jump: CGImage), reduceMotion: Bool
+        in window: AnyObject, root: CALayer, world: CALayer?, scale: CGFloat, ink: CGColor, edge: CGColor, palette: Palette, reduceMotion: Bool
     ) {
         guard !began else { return }
         began = true
         if reduceMotion { phase = .open }
         let up = RelayFlight.up(in: root), stage = OpeningDoor.Stage(in: root.bounds, scale: scale, up: up), paint = OpeningLight.Paint.launch
         let curtain = OpeningCurtain(
-            root: root, world: world, ink: ink, pose: pose, stage: stage, mark: OpeningLight.still(paint), up: up, breathes: !reduceMotion)
+            root: root, world: world, ink: ink, cue: Self.standing(scale: scale), stage: stage, mark: OpeningLight.still(paint), up: up, breathes: !reduceMotion)
         let pixels = (ink: OpeningDoor.pixel(OpeningDoor.rgb(ink)), edge: OpeningDoor.pixel(OpeningDoor.rgb(edge)))
         // 在外面开：放进下面那个 Task 里再开，调试版一启动就崩在任务分配器上（"freed pointer was not the last allocation"，Swift 6.4）。
         let motion = reduceMotion ? nil : (
@@ -70,8 +78,11 @@ final class CueOpening {
             await NextFrame.drawn()
             let landing = Self.landing(in: window, root: root)
             let door = OpeningDoor(bounds: root.bounds, start: stage.cue, up: up, landing: landing)
-            phase = .opening(landing: landing?.spot)
-            await curtain.open(door, veils: await motion.veils.value)
+            let reach = landing.map { max(1, $0.frame.width / stage.cue.width) } ?? 1
+            let jump = Self.figure(.done, side: stage.cue.width, scale: scale * reach, palette: palette)
+            let land = landing.map { Self.figure($0.beat, side: $0.frame.width, scale: scale, palette: palette) }
+            phase = .opening(landing: landing?.spot, beat: landing?.beat)
+            await curtain.open(door, veils: await motion.veils.value, jump: jump, land: land)
             phase = .open
             await NextFrame.drawn()
             curtain.remove()
@@ -89,27 +100,29 @@ final class CueOpening {
         }
     }
 
-    /// 落在哪：云上的小人在就落它身上，否则落进看得见的那个头像（按图的宽高比套进头像那一圈）。
+    /// 落在哪：云上的 Cue 在就落它身上，否则落进看得见的那个头像。
     private static func landing(in window: AnyObject, root: CALayer) -> OpeningDoor.Landing? {
-        let spots = RelayAnchorView.all(in: window).compactMap { anchor -> (spot: CueSpot, frame: CGRect)? in
-            guard case .cue(let spot) = anchor.role, let frame = anchor.frame(in: root) else { return nil }
-            return (spot, frame)
+        let spots = RelayAnchorView.all(in: window).compactMap { anchor -> OpeningDoor.Landing? in
+            guard case .cue(let spot, let beat) = anchor.role, let frame = anchor.frame(in: root) else { return nil }
+            return OpeningDoor.Landing(spot: spot, beat: beat, frame: frame)
         }
-        guard let (spot, frame) = spots.max(by: { $0.spot.rawValue < $1.spot.rawValue }) else { return nil }
-        if spot == .perch { return OpeningDoor.Landing(spot: spot, frame: frame) }
-        let height = frame.width * OpeningDoor.cue.height / OpeningDoor.cue.width
-        return OpeningDoor.Landing(spot: spot, frame: CGRect(x: frame.minX, y: frame.midY - height / 2, width: frame.width, height: height))
+        return spots.max { $0.spot.rawValue < $1.spot.rawValue }
     }
 }
 
 extension CueOpening {
-    static func image(_ name: String) -> CGImage {
-        #if os(iOS)
-        UIImage(named: name)!.cgImage!
-        #else
-        NSImage(named: name)!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
-        #endif
+    /// 头像 Cue 这一拍静止的样子画成一张图，边长 side、四边带出 `CueLineFace.bleed`（举着的手、小记号）：图摆在取景放出这一圈的方框里（`bled`）
+    static func figure(_ beat: CueBeat, side: CGFloat, scale: CGFloat, palette: Palette) -> CGImage {
+        let renderer = ImageRenderer(content: CueLineFace(beat).frame(width: side, height: side).padding(side * CueLineFace.bleed)
+            .environment(\.colorScheme, palette.dark ? .dark : .light))
+        renderer.scale = scale
+        return renderer.cgImage!
     }
+
+    static func bled(_ cue: CGRect) -> CGRect { cue.insetBy(dx: -cue.width * CueLineFace.bleed, dy: -cue.height * CueLineFace.bleed) }
+
+    /// 启动屏上站着的那张（iOS 的启动图也是它，`LaunchArt`）：启动屏不分深浅，固定一套颜色
+    static func standing(scale: CGFloat) -> CGImage { figure(.resting, side: OpeningDoor.cue.width, scale: scale, palette: Palette(dark: false)) }
 }
 
 extension View {
@@ -127,6 +140,7 @@ private struct OpeningProbe {
     final class Probe: PlatformView {
         var reduceMotion = false
         var edge = CGColor(gray: 0, alpha: 1)
+        var palette = Palette(dark: false)
 
         #if os(iOS)
         override func didMoveToWindow() {
@@ -135,7 +149,7 @@ private struct OpeningProbe {
             let ink = UIColor(named: "LaunchBackground")!.resolvedColor(with: window.windowScene!.screen.traitCollection).cgColor
             CueOpening.shared.play(
                 in: window, root: window.layer, world: window.rootViewController?.view.layer, scale: window.windowScene!.screen.scale, ink: ink, edge: edge,
-                pose: (CueOpening.image("cue-stage-idle"), CueOpening.image("cue-stage-jump")), reduceMotion: reduceMotion)
+                palette: palette, reduceMotion: reduceMotion)
         }
         #else
         override func viewDidMoveToWindow() {
@@ -145,7 +159,7 @@ private struct OpeningProbe {
             window.effectiveAppearance.performAsCurrentDrawingAppearance { ink = NSColor(named: "LaunchBackground")!.cgColor }
             CueOpening.shared.play(
                 in: window, root: root, world: window.contentView?.layer, scale: window.backingScaleFactor, ink: ink, edge: edge,
-                pose: (CueOpening.image("cue-stage-idle"), CueOpening.image("cue-stage-jump")), reduceMotion: reduceMotion)
+                palette: palette, reduceMotion: reduceMotion)
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -160,6 +174,7 @@ extension OpeningProbe: UIViewRepresentable {
         probe.isUserInteractionEnabled = false
         probe.reduceMotion = context.environment.accessibilityReduceMotion
         probe.edge = context.environment.palette.signature.resolve(in: context.environment).cgColor
+        probe.palette = context.environment.palette
         return probe
     }
 
@@ -171,6 +186,7 @@ extension OpeningProbe: NSViewRepresentable {
         let probe = Probe()
         probe.reduceMotion = context.environment.accessibilityReduceMotion
         probe.edge = context.environment.palette.signature.resolve(in: context.environment).cgColor
+        probe.palette = context.environment.palette
         return probe
     }
 

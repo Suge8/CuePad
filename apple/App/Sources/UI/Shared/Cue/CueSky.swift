@@ -1,11 +1,11 @@
 import CueStore
 import SwiftUI
 
-/// Cue 页一直铺着的底：按时段的天空，小人（随 `CueBeat` 换姿势）歇在回复框上方那朵云上。它是背景，对话从它上面滑过，不接点击、读屏不读。
-/// 有对话时小人沉进云里：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
+/// Cue 页一直铺着的底：按时段的天空，Cue 本人（会动的那只头像放大，`CueAvatar.Size.stage`）歇在回复框上方那朵云上。它是背景，对话从它上面滑过，不接点击、读屏不读。
+/// 有对话时它沉进云里、拿掉（不在看不见的地方接着动）：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
 /// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重新抖动一遍（`DitherImage`）。
 struct CueSky: View {
-    let beat: CueBeat
+    let cue: CueWatch
     let perched: Bool
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,7 +17,7 @@ struct CueSky: View {
             let sky = Sky(size, floor: Sky.floor + inset.bottom, period: Period(at: .now, dark: palette.dark))
             ZStack(alignment: .topLeading) {
                 DitherImage(asset: sky.asset, placement: sky.placement, size: size) { CueOpening.shared.drewSky() }
-                if beat == .away { palette.backdrop }
+                if cue.beat == .away { palette.backdrop }
                 figure(sky)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -28,22 +28,32 @@ struct CueSky: View {
     }
 
     private func figure(_ sky: Sky) -> some View {
-        let height = Pose.size.height * sky.scale, ground = sky.perch + Pose.footing * sky.scale
-        return Jelly(value: beat, look: { Pose($0) }, move: JellyMove.cue) { beat, _ in
-            Image(decorative: Pose(beat).asset).resizable().frame(width: Pose.size.width * sky.scale, height: height)
+        let side = Self.side * sky.scale, bottom = sky.perch + Self.sink + side * (1 - Self.ground)
+        return ZStack {
+            if perched {
+                CueAvatar(cue.beat, size: .stage, plate: false, cue: cue)
+                    .scaleEffect(sky.scale)
+                    .frame(width: side, height: side)
+                    .relaySpot(cue: .perch)
+                    .transition(reduceMotion ? .opacity : .offset(y: side))
+            }
         }
-        .relaySpot(cue: perched ? .perch : nil)
-        .position(x: sky.size.width / 2, y: ground - height / 2)
-        .offset(y: perched || reduceMotion ? 0 : height)
-        .opacity(perched || !reduceMotion ? 1 : 0)
-        .mask(alignment: .top) { Rectangle().frame(height: ground) }
+        .frame(width: side, height: side)
+        .position(x: sky.size.width / 2, y: bottom - side / 2)
+        .mask(alignment: .top) { Rectangle().frame(height: bottom) }
         .animation(Motion.fading(Motion.travel, reduceMotion: reduceMotion), value: perched)
     }
 }
 
 extension CueSky {
-    /// 页底到云面（小人脚下）的距离、小人头顶到云面的高：欢迎页的字排在这之上。
-    static var reach: CGFloat { Sky.floor + Pose.size.height }
+    /// 页底到云面（Cue 脚下）的距离、Cue 的取景顶到云面的高：欢迎页的字排在这之上。
+    static var reach: CGFloat { Sky.floor + side * ground }
+
+    private static let side = CueAvatar.Size.stage.side
+    /// 脚踩的线在取景里的高度（占边长）：脚落在云面上
+    private static let ground = CueLine.Tier(side: side).ground
+    /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的网点上
+    private static let sink: CGFloat = 6
 
     struct Sky {
         /// 页底到云面：一只空着的回复框加上它下面的边。
@@ -62,7 +72,7 @@ extension CueSky {
             let wide = size.width > size.height
             asset = "cue-stage-sky-\(period.rawValue)-\(wide ? "wide" : "tall")"
             let aspect: CGFloat = wide ? 941 / 1672 : 1.5
-            perch = max(Pose.size.height, size.height - floor)
+            perch = max(CueSky.side * CueSky.ground, size.height - floor)
             scale = min(1, size.width / 320)
             let height = max(size.width * aspect, perch / Self.line, (size.height - perch) / (1 - Self.line))
             let width = height / aspect
@@ -83,14 +93,5 @@ extension CueSky {
             default: .night
             }
         }
-    }
-
-    struct Pose: Hashable {
-        static let size = CGSize(width: 200, height: 190)
-        static let footing: CGFloat = 12
-
-        let asset: String
-
-        init(_ beat: CueBeat) { asset = "cue-stage-\(beat.pose)" }
     }
 }
