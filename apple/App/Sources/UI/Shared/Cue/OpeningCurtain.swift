@@ -117,7 +117,8 @@ final class OpeningCurtain {
             add(figure, "position", frames.map { Self.value(foot($0.cue)) })
             let hop = CAKeyframeAnimation(keyPath: "contents")
             hop.values = [standing, jump, land]
-            hop.keyTimes = [0, OpeningDoor.crouch, OpeningDoor.crouch + OpeningDoor.airborne * OpeningDoor.flight].map { NSNumber(value: $0 / OpeningDoor.duration) }
+            // 逐段的关键帧要比图多一个时刻（末尾的 1）：少了它最后一张不放，一直停在跳起那张到动画结束
+            hop.keyTimes = [0, OpeningDoor.crouch, OpeningDoor.crouch + OpeningDoor.airborne * OpeningDoor.flight, OpeningDoor.duration].map { NSNumber(value: $0 / OpeningDoor.duration) }
             hop.calculationMode = .discrete
             hop.duration = OpeningDoor.duration
             figure.add(hop, forKey: "hop")

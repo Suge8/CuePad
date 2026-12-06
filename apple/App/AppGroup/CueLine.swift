@@ -100,6 +100,16 @@ nonisolated enum CueLine {
 
     static func still(of beat: CueBeat) -> Params { live(beat, still(beat)) }
 
+    /// 只给开门用（`CueOpening`）：从启动屏上站着的那张（没事那拍静止）起跳，两只手举起来、耳朵竖起、腿收一点；颜色仍是没事那拍的
+    static let leap: Params = {
+        var p = still(of: .resting)
+        let pairs: [(Params.Key, Double)] = [
+            (.armL, 1), (.armR, 1), (.armLAngle, 150), (.armLForearm, 115), (.armRAngle, 30), (.armRForearm, 65), (.earLift, 1.2), (.legLength, 6),
+        ]
+        for (key, value) in pairs { p[key] = value }
+        return p
+    }()
+
     // MARK: 换拍：先压一下再弹起，耳朵竖一下抖一下；环的新颜色从前中点往两边跑开（`sweep`）。进做完另有落地跳两下（`CueLine+Stir` 的 entry）
 
     static let transition = 0.75

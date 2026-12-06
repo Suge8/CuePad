@@ -160,7 +160,7 @@ nonisolated extension CueLine {
             let ts = (0..<count).map { from + (to - from) * Double($0) / Double(count - 1) }
             let pts = ts.map { hangs ? hung($0) : ellipse($0) }
             var piece = Piece(id: "ring\(n)", chain: hangs ? [.ring, .ringScale, .hang] : [.ring, .ringScale], path: line(pts), strokes: [], ring: ts)
-            piece.trim = visible(from: ts, points: pts, start: p[.ringStart], arc: p[.ringArc])
+            piece.trim = visible(from: ts, points: pts, start: p[.ringStart], arc: p[.ringArc], cap: w)
             if sin((from + to) / 2) > 0 { ringFront.append(piece) } else { ringBack.append(piece) }
         }
 

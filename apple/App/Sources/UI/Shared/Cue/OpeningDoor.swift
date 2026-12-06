@@ -82,8 +82,8 @@ struct OpeningDoor {
     static let crouch = 0.15
     static let flight = 1.08
     static let duration = crouch + flight
-    /// 飞到这一成之前是跳起的姿势，之后换回站姿落地。
-    static let airborne = 0.8
+    /// 飞到这一成之前是跳起的姿势，之后换成落地那张：还在往下落的末段就换，落到位时已经是它，接着压一下（`OpeningCurtain` 的 settle）。
+    static let airborne = 0.75
     /// 墨色散尽要多久。
     nonisolated static let reveal = 1.17
     nonisolated private static let fps = 60.0

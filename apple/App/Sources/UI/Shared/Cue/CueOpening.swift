@@ -6,7 +6,7 @@ import SwiftUI
 /// 改了这两样，要 kill -9 它（普通的结束信号它不理，launchd 会再起）并删掉 App 数据目录下 Library/SplashBoard/Snapshots 里的旧图，才看得到新的启动屏。
 /// App 接手后点阵屏亮起来（`OpeningLight`）；光扫完、Cue 页的天空也第一次画好后开门：墨色连点阵与字标从 Cue 身上碎成方格、由近及远散开，前沿一圈是签名色；
 /// 整个窗口从近处退回原位，Cue 蹲一下、跳着落回它住的地方（空着的 Cue 页落在云上，否则落进头像，`relaySpot(cue:)`）。
-/// Cue 是头像那份几何（`CueLine`）画成的三张图：站着（启动屏上那张）、跳起（做完那拍举着手）、落地（落点那只头像此刻这一拍、那么大，露出来时一模一样）。
+/// Cue 是头像那份几何（`CueLine`）画成的三张图：站着（启动屏上那张）、跳起（站着的举起两只手，`CueLine.leap`）、落地（落点那只头像此刻这一拍、那么大，露出来时一模一样）。
 /// 一个进程只放一次：回前台、开第二个窗口都不放。降低动态效果时墨色直接淡掉。
 /// 画法同接力（`CueRelayStage`）：整块交给 Core Animation，盖在窗口最底层之上；冷启动时主线程正忙，逐帧不经 App 进程才不掉帧。
 /// 墨色、镜头、小人都取自同一条时间线（`OpeningDoor`），采成关键帧一次交出去。
@@ -79,7 +79,7 @@ final class CueOpening {
             let landing = Self.landing(in: window, root: root)
             let door = OpeningDoor(bounds: root.bounds, start: stage.cue, up: up, landing: landing)
             let reach = landing.map { max(1, $0.frame.width / stage.cue.width) } ?? 1
-            let jump = Self.figure(.done, side: stage.cue.width, scale: scale * reach, palette: palette)
+            let jump = Self.figure(.resting, pose: CueLine.leap, side: stage.cue.width, scale: scale * reach, palette: palette)
             let land = landing.map { Self.figure($0.beat, side: $0.frame.width, scale: scale, palette: palette) }
             phase = .opening(landing: landing?.spot, beat: landing?.beat)
             await curtain.open(door, veils: await motion.veils.value, jump: jump, land: land)
@@ -112,8 +112,8 @@ final class CueOpening {
 
 extension CueOpening {
     /// 头像 Cue 这一拍静止的样子画成一张图，边长 side、四边带出 `CueLineFace.bleed`（举着的手、小记号）：图摆在取景放出这一圈的方框里（`bled`）
-    static func figure(_ beat: CueBeat, side: CGFloat, scale: CGFloat, palette: Palette) -> CGImage {
-        let renderer = ImageRenderer(content: CueLineFace(beat).frame(width: side, height: side).padding(side * CueLineFace.bleed)
+    static func figure(_ beat: CueBeat, pose: CueLine.Params? = nil, side: CGFloat, scale: CGFloat, palette: Palette) -> CGImage {
+        let renderer = ImageRenderer(content: CueLineFace(beat, pose: pose).frame(width: side, height: side).padding(side * CueLineFace.bleed)
             .environment(\.colorScheme, palette.dark ? .dark : .light))
         renderer.scale = scale
         return renderer.cgImage!

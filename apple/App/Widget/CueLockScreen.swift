@@ -79,7 +79,7 @@ struct CueLockScreen: View {
 
     /// 系统给锁屏这一块封顶 160pt。
     private static let height: CGFloat = 158
-    private static let figure: CGFloat = 116
+    private static let figure: CGFloat = 108
     private static let beside: CGFloat = 109
 
     func fill(_ palette: Palette) -> Color { palette.signal(Poster(now, stale: stale).tone).fill }
@@ -95,7 +95,7 @@ struct CueLockScreen: View {
         .frame(height: Self.height)
         .background(alignment: .bottomTrailing) {
             CueLineFace(now.beat).frame(width: Self.figure, height: Self.figure)
-                .rotationEffect(.degrees(-5)).offset(x: 6, y: 24)
+                .rotationEffect(.degrees(-5)).offset(x: -8, y: 24)
         }
         .opacity(stale ? CueActivityViews.staleOpacity : 1)
         .activityBackgroundTint(signal.fill)

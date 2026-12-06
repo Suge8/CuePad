@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// 头像 Cue 静止的样子（这一拍的 `CueLine.still`）：小组件、灵动岛、点子格与减弱动态时的 App 都画它，会动的那只（`CueLineRigView`）停着时与它一样。
+/// pose：照这组参数画（颜色仍按 beat 取），不给就是这一拍静止的那一刻
 struct CueLineFace: View {
     let beat: CueBeat
+    let pose: CueLine.Params
     @Environment(\.palette) private var palette
 
-    init(_ beat: CueBeat) { self.beat = beat }
+    init(_ beat: CueBeat, pose: CueLine.Params? = nil) { (self.beat, self.pose) = (beat, pose ?? CueLine.still(of: beat)) }
 
     /// 举着的手、小记号会伸到方框外面：画布四边各放出这么多（占边长），不被方框裁掉
     static let bleed = 0.2
@@ -15,7 +17,7 @@ struct CueLineFace: View {
             let size = geometry.size, side = min(size.width, size.height), bleed = side * Self.bleed
             Canvas { context, _ in
                 context.translateBy(x: bleed + (size.width - side) / 2, y: bleed + (size.height - side) / 2)
-                CueLine.draw(beat, at: CueLine.still(beat), in: &context, side: side, palette: palette)
+                CueLine.draw(pose, beat, at: CueLine.still(beat), in: &context, side: side, palette: palette)
             }
             .frame(width: size.width + 2 * bleed, height: size.height + 2 * bleed)
             .offset(x: -bleed, y: -bleed)
@@ -24,8 +26,9 @@ struct CueLineFace: View {
 }
 
 extension CueLine {
-    static func draw(_ beat: CueBeat, at t: Double, in context: inout GraphicsContext, side: CGFloat, palette: Palette) {
-        let tier = Tier(side: side), p = live(beat, t), drawing = drawing(p, base: p, tier: tier)
+    /// p 照这组参数画；beat 取颜色，t 是环上流动的颜色走到哪
+    static func draw(_ p: Params, _ beat: CueBeat, at t: Double, in context: inout GraphicsContext, side: CGFloat, palette: Palette) {
+        let tier = Tier(side: side), drawing = drawing(p, base: p, tier: tier)
         context.scaleBy(x: side / tier.view.width, y: side / tier.view.width)
         context.translateBy(x: -tier.view.minX, y: -tier.view.minY)
         for piece in drawing.pieces where piece.trim.upperBound > piece.trim.lowerBound {
