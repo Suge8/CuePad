@@ -4,14 +4,26 @@ extension CueStore {
   public nonisolated func observe<T: Sendable & Equatable>(
     after initial: T? = nil, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: [:], scopes: [:], since: nil, last: initial, expiry: nil)
+    observe(read, reading: [:], scopes: [:], since: nil, last: initial, expiry: nil) { value, _ in value }
   }
 
   public nonisolated func observe<T: Sendable & Equatable>(
     from snapshot: Snapshot<T>, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: snapshot.reads, scopes: snapshot.scopes, since: snapshot.version, last: snapshot.value, expiry: snapshot.expiry)
+    observe(read, reading: snapshot.reads, scopes: snapshot.scopes, since: snapshot.version, last: snapshot.value, expiry: snapshot.expiry) { value, _ in value }
   }
+
+  /// 同 `observe`，每次读出带上它新反映的最早一次提交（`Observed.commit`）。
+  public nonisolated func observeCommits<T: Sendable & Equatable>(
+    from snapshot: Snapshot<T>?, _ read: @escaping @Sendable (isolated CueStore) throws -> T
+  ) -> AsyncThrowingStream<Observed<T>, Error> {
+    observe(
+      read, reading: snapshot?.reads ?? [:], scopes: snapshot?.scopes ?? [:], since: snapshot?.version, last: snapshot?.value, expiry: snapshot?.expiry,
+      deliver: Observed.init)
+  }
+
+  /// 本进程到此刻数到的提交号：本进程的每次写入、收到的每次别的进程写入通知各数一次。
+  public nonisolated var commits: Int { subscriptions.commits }
 
   @MainActor
   public func snapshot<T: Sendable>(_ read: @Sendable (isolated CueStore) throws -> T) throws -> Snapshot<T> {
@@ -20,10 +32,10 @@ extension CueStore {
     return Snapshot(value: value, reads: reads, scopes: scopes, version: since, expiry: expiry)
   }
 
-  private nonisolated func observe<T: Sendable & Equatable>(
+  private nonisolated func observe<T: Sendable & Equatable, Delivery: Sendable>(
     _ read: @escaping @Sendable (isolated CueStore) throws -> T, reading reads: Reads, scopes: [Table: [RowScope]], since: Int?, last initial: T?,
-    expiry firstExpiry: Date?
-  ) -> AsyncThrowingStream<T, Error> {
+    expiry firstExpiry: Date?, deliver: @escaping @Sendable (T, Int) -> Delivery
+  ) -> AsyncThrowingStream<Delivery, Error> {
     AsyncThrowingStream { continuation in
       let (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
       let (subscriptions, rereader) = (self.subscriptions, self.rereader!)
@@ -54,23 +66,28 @@ extension CueStore {
         var backoff = Self.firstRetry
         do {
           var last = initial
+          var retried: Int?
           for await _ in signals {
-            let before = subscriptions.commits
+            // 提交落库之后才数号：重读可能读到刚落库、还没数到的提交，它的号最小是 before + 1；没有提交叫醒的重读（到期、第一次）按它算。
+            let (before, woken) = subscriptions.take(token)
+            let commit = min(retried ?? .max, woken ?? before + 1)
             let (next, reads, scopes, expiry): (T, Reads, [Table: [RowScope]], Date?)
             do {
               (next, reads, scopes, expiry) = try await rereader.tracked(read)
             } catch let error as SQLiteError where error.isTransient {
+              retried = commit
               try? await timing.sleep(backoff)
               signal.yield()
               backoff = min(backoff * 2, Self.lastRetry)
               continue
             }
             backoff = Self.firstRetry
+            retried = nil
             subscriptions.settle(token, reading: reads, scopes: scopes, since: before)
             schedule(expiry)
             if next == last { continue }
             last = next
-            continuation.yield(next)
+            continuation.yield(deliver(next, commit))
           }
           continuation.finish()
         } catch {
@@ -133,6 +150,12 @@ extension CueStore {
 
   func expire(at date: Date) { readExpiry = min(readExpiry ?? date, date) }
 
+}
+
+/// 一次读出与它新反映的最早一次提交（`CueStore.commits` 的号）：比上一次交出的读出多出的变化，都来自号不小于它的提交。
+public struct Observed<Value: Sendable>: Sendable {
+  public let value: Value
+  public let commit: Int
 }
 
 public struct Snapshot<Value: Sendable>: Sendable {
