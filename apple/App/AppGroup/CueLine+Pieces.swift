@@ -271,9 +271,9 @@ nonisolated extension CueLine {
                     return (u, (5 + 5 * u) * p[.zees] * (full < 2 ? 1.4 : 1))
                 }
                 let now = zee(p), still = zee(b), grown = now.size / still.size
-                places[.zee(i)] = Placement(position: CGPoint(x: 80 + 16 * now.u, y: 44 - 38 * now.u), scale: CGSize(width: grown, height: grown),
+                places[.zee(i)] = Placement(position: CGPoint(x: 80 + 18 * now.u, y: 46 - 42 * now.u), scale: CGSize(width: grown, height: grown),
                                             opacity: min(1, sin(now.u * .pi) * 1.8) * p[.zees])
-                mark("zee\(i)", [.zee(i)], glyphZ(still.size * 1.6), grown: grown)
+                mark("zee\(i)", [.zee(i)], glyphZ(still.size * 1.35), grown: grown)
             }
         }
         return Drawing(pieces: pieces, places: places)

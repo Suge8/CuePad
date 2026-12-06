@@ -60,7 +60,7 @@ nonisolated enum CueLine {
         let pairs: [(Params.Key, Double)] = switch beat {
         case .resting: [(.eyeY, -32)]
         case .hearing: [(.rot, 8), (.tx, -6), (.earLift, 1.5), (.earTwist, -18), (.gazeX, 3.5), (.gazeY, -1), (.eyeLength, 11), (.ringTilt, 1), (.ringY, 65), (.waves, 1)]
-        case .thinking: [(.sy, 0.97), (.gazeX, -2.5), (.gazeY, -4.5), (.eyeLength, 8), (.eyeScaleL, 0.85), (.browShown, 1), (.browY, -52), (.browLength, 12), (.browAngle, -6), (.browBend, 1),
+        case .thinking: [(.sy, 0.97), (.earLift, -0.4), (.gazeX, -2.5), (.gazeY, -3.5), (.eyeLength, 8), (.eyeScaleL, 0.85), (.browShown, 1), (.browY, -52), (.browLength, 12), (.browAngle, -6), (.browBend, 1),
                          (.ringX, 50), (.ringY, 15), (.ringRadiusX, 27), (.ringRadiusY, 6.5), (.ringTilt, -6), (.ringFollow, 1)]
         case .delegating: [(.sx, 1.05), (.sy, 0.95), (.gazeY, 1), (.eyeLength, 4), (.ringRadiusX, 47), (.ringRadiusY, 9), (.ringTilt, 0), (.ringY, 65), (.ringArc, 0.7), (.ringStart, 0.3)]
         case .waiting: [(.rot, -9), (.tx, 4), (.ty, -3), (.legLength, 11), (.eyeLength, 12), (.gazeX, -2), (.ringTilt, 10),
