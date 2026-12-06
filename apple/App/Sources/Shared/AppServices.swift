@@ -24,6 +24,8 @@ final class AppServices {
     #if os(macOS)
     let bridge: Bridge
     let cue: CueService
+    /// 会话桥亲眼看到一个本机会话转成等你（true）或离开等你（false），交给头像（`CueWatch.sessionWaiting`）
+    @ObservationIgnored var sessionWaiting: ((_ sessionID: String, _ waiting: Bool) -> Void)?
     #endif
 
     let settings: AppSettings
