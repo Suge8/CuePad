@@ -234,13 +234,18 @@ nonisolated extension CueLine {
         Pose(0.96, k: 1, [.ringY: .to(1), .ringTilt: .to(3)]),
     ])
 
-    /// 工作中：一蹲、眯眼，环往回拧一下蓄力，蹦起来时环甩开、缺口一口气多转一圈，落地一跺脚，环收回常速
-    private static let windUp = Move(length: 1.05, poses: [
-        Pose(0.14, k: 0.1, [.sy: .add(-0.1), .sx: .add(0.06), .ty: .add(2), .eyeLength: .at(4.5), .gazeY: .at(2), .ringStart: .to(-1),
-                            .ringRadiusX: .to(-11), .ringTilt: .add(5)]),
-        Pose(0.34, k: 0.6, [.sy: .add(0.08), .ty: .add(-7), .ringStart: .to(2.5), .ringRadiusX: .to(7), .ringRadiusY: .to(3), .legLiftL: .at(4)]),
-        Pose(0.5, k: 1, [.sy: .add(-0.08), .sx: .add(0.05), .ty: .add(1.5), .ringStart: .to(5), .ringRadiusX: .to(-3), .legLiftR: .at(4)]),
-        Pose(0.7, k: 1, [.ringStart: .to(6), .ringRadiusX: .to(1.5)]),
+    /// 工作中（把活派出去）：身子往后一拧、环拉到一边蓄力，一甩把整圈环像飞盘一样朝右上抛出去（越飞越小、翻着转），
+    /// 再像回旋镖一样飞回来，一把接住：环收过头一点、断开成带缺口的那圈接着转，身子接住时一沉；眼睛一路跟着环
+    private static let windUp = Move(length: 1.25, poses: [
+        Pose(0.13, k: 0.1, [.sy: .add(-0.1), .sx: .add(0.06), .ty: .add(2), .rot: .add(-8), .tx: .add(-3), .eyeLength: .at(4.5), .gazeX: .at(-3),
+                            .ringX: .to(-8), .ringRadiusX: .to(-6), .ringTilt: .add(10), .ringStart: .to(-1)]),
+        Pose(0.3, k: 0.4, [.sy: .add(0.08), .sx: .add(-0.04), .ty: .add(-4), .rot: .add(10), .tx: .add(3), .gazeX: .at(4), .gazeY: .at(-3), .legLiftL: .at(4),
+                           .ringX: .to(26), .ringY: .to(-30), .ringRadiusX: .to(-22), .ringRadiusY: .to(0), .ringTilt: .at(-28), .ringArc: .at(1), .ringStart: .to(3)]),
+        Pose(0.52, k: 0.7, [.rot: .to(2), .gazeX: .at(5), .gazeY: .at(-4), .ringX: .to(37), .ringY: .to(-42), .ringRadiusX: .to(-29), .ringRadiusY: .to(2),
+                            .ringTilt: .at(-8), .ringArc: .at(1), .ringStart: .to(5)]),
+        Pose(0.76, k: 1, [.sy: .add(-0.09), .sx: .add(0.05), .ty: .add(2), .rot: .to(-3), .ringX: .to(-3), .ringY: .to(3), .ringRadiusX: .to(-3),
+                          .ringRadiusY: .to(1), .ringTilt: .to(-6), .ringStart: .to(6), .legLiftR: .at(3)]),
+        Pose(0.95, k: 1, [.sy: .add(0.02), .ringX: .to(1), .ringRadiusX: .to(2), .ringY: .to(-1)]),
     ])
 
     /// 等你：转过来朝你（身子一窄再一宽、眼睛从侧面滑到正中），一蹲蹦起来，落地时回波从脚下荡开，再小弹一下

@@ -21,24 +21,24 @@ import QuartzCore
         let rings = times.map(course.leg.ring)
         let beat = course.leg.beat, old = rings[0].old, sweeping = rings.contains { $0.sweep != nil }
         let begin = overlay.convertTime(t0, from: nil), duration = end - t0
-        func keyframes(_ key: String, _ values: [Any]) -> CAKeyframeAnimation {
+        /// discrete：逐帧跳、不在两帧之间插
+        func keyframes(_ key: String, _ values: [Any], discrete: Bool = false) -> CAKeyframeAnimation {
             let animation = CAKeyframeAnimation(keyPath: key)
             animation.values = values
             animation.beginTime = begin
             animation.duration = duration
             animation.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, Float(rate)), maximum: Float(rate), preferred: Float(rate))
-            return animation
-        }
-        /// discrete：逐帧跳、不在两帧之间插（露出的那截，同 `CueLineBake.track`）
-        func animate(_ layer: CALayer, _ key: String, _ values: [Double], discrete: Bool = false) {
-            guard values.contains(where: { abs($0 - values[0]) > 1e-4 }) else { return }
-            let animation = keyframes(key, values)
             if discrete {
                 animation.calculationMode = .discrete
                 animation.keyTimes = (0...values.count).map { NSNumber(value: Double($0) / Double(values.count)) }
             }
-            layer.add(animation, forKey: key)
+            return animation
         }
+        /// 露出的那截逐帧跳（同 `CueLineBake.track`）
+        func animate(_ layer: CALayer, _ key: String, _ values: [Double], discrete: Bool = false) {
+            if values.contains(where: { abs($0 - values[0]) > 1e-4 }) { layer.add(keyframes(key, values, discrete: discrete), forKey: key) }
+        }
+
         func paint(_ shape: CAShapeLayer, _ stroke: CueLine.Stroke, _ beat: CueBeat) -> CALayer {
             let layer = paints.paint(shape, stroke.paint, beat, ring: canvas, at: frames[0].places[.ring]?.position ?? .zero)
             guard let gradient = layer as? CAGradientLayer else { return layer }
@@ -64,7 +64,8 @@ import QuartzCore
                 let trims = rows.map { $0?.trim ?? template.trim }
                 func shape(_ trims: [ClosedRange<Double>]) -> CAShapeLayer {
                     let shape = CueLineRigView.Paints.shape(paths[0], fill: s == 0 ? template.fill.map { paints.of($0, beat) } : nil, width: stroke?.width ?? 0)
-                    shape.add(keyframes("path", paths), forKey: "path")
+                    // 两帧的路径点数不同（环在断口开合时一段的点数跟着变）渲染服务插不出中间那条，会画出一道穿过画面的线：这笔逐帧跳
+                    shape.add(keyframes("path", paths, discrete: Set(paths.map(Self.elements)).count > 1), forKey: "path")
                     animate(shape, "lineWidth", rows.map { row in row.flatMap { s < $0.strokes.count ? $0.strokes[s].width : nil } ?? stroke?.width ?? 0 })
                     (shape.strokeStart, shape.strokeEnd) = (trims[0].lowerBound, trims[0].upperBound)
                     animate(shape, "strokeStart", trims.map(\.lowerBound), discrete: true)
@@ -100,6 +101,12 @@ import QuartzCore
             overlay.sublayers?.forEach { $0.removeFromSuperlayer() }
             CATransaction.commit()
         }
+    }
+
+    private static func elements(_ path: CGPath) -> Int {
+        var count = 0
+        path.applyWithBlock { _ in count += 1 }
+        return count
     }
 
     /// 各帧的笔画排成一个顺序：先见到的定下前后，后来才出现的插在它这一帧里前一笔的后面
