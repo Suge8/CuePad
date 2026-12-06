@@ -4,7 +4,7 @@ struct CueAvatar: View {
     nonisolated enum Size {
         case inline, row, header, card, hero, heroLarge
 
-        /// 第二、三档动作（偶发的小动作、对事的反应）在这么大时才看得清；会话条行里、底栏那几个只留常驻待机
+        /// 对事的反应（发出一句、欸？、打字）在这么大时才看得清；会话条行里、底栏那几个只留常驻待机
         var lively: Bool { side >= Size.header.side }
 
         var side: CGFloat {

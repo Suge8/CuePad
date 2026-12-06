@@ -1,13 +1,11 @@
 import Foundation
 
-/// 每拍的常驻动作（原型的 LIVE），拆成各自一个周期的几件，每件在 0 时刻起算，`live` 依次叠上去。
-/// 会动的那只把一拍烘成一圈关键帧，一圈长是几件周期的最小公倍数（`loop`）；周期因此取整成能凑到 10 秒内的数（原型的 3.6、4.5、6 凑起来是 18 秒）。
+/// 每拍的常驻动作，拆成各自一个周期的几件，每件在 0 时刻起算，`live` 依次叠上去。
+/// 会动的那只把一拍烘成一圈关键帧，一圈长是几件周期的最小公倍数（`loop`）；所以各件的周期要取能凑到 10 秒内的数（3.6、4.5、6 凑起来是 18 秒）。
 nonisolated extension CueLine {
     struct Motion: Sendable {
         let period: Double
         var blinks = false
-        /// 只给 40pt 以上的（`Tier.rigid` 为假）：小头像上动得太细、看不出
-        var fine = false
         let apply: @Sendable (inout Params, Double) -> Void
     }
 
@@ -88,7 +86,7 @@ nonisolated extension CueLine {
             },
         ]
         case .done: [
-            // 站在绿环上轻轻晃、眼睛笑着、手举着跟着摆；隔一阵小跳一次（进入时跳两下在换拍里）。原型一直跳，显傻，改了
+            // 站在绿环上轻轻晃、眼睛笑着、手举着跟着摆；隔一阵小跳一次（进入时跳两下在换拍里）；一直跳显傻
             Motion(period: 3.5) { p, t in
                 let s = wave(t, 3.5)
                 p[.rot] = 2.5 * s
@@ -121,11 +119,10 @@ nonisolated extension CueLine {
                 let b = wave(t, 4.8)
                 p[.sy] *= 1 + 0.1 * b
                 p[.sx] *= 1 - 0.04 * b
+                p[.rRx] += b
             },
             Motion(period: 4.8) { p, t in p[.zPh] = t },
-            // 环跟着呼吸、耳朵抽一下：小头像上看不出，休眠是 Cue 待得最久的一拍，不放
-            Motion(period: 4.8, fine: true) { p, t in p[.rRx] += wave(t, 4.8) },
-            Motion(period: 9.6, fine: true) { p, t in p[.tw] += 12 * flick(t, 9.6, 5.5, 0.35, 1.5) },
+            Motion(period: 9.6) { p, t in p[.tw] += 12 * flick(t, 9.6, 5.5, 0.35, 1.5) },
         ]
         }
     }
@@ -154,9 +151,9 @@ nonisolated extension CueLine {
     }
 
     /// 一拍的常驻动作多久完整重复一次（各件周期按 1/60 秒取整后的最小公倍数）
-    static func loop(_ beat: CueBeat, small: Bool = false) -> Double {
+    static func loop(_ beat: CueBeat) -> Double {
         func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
-        let ticks = motions(beat).filter { !(small && $0.fine) }.map { Int(($0.period * 60).rounded()) }.reduce(1) { $0 / gcd($0, $1) * $1 }
+        let ticks = motions(beat).map { Int(($0.period * 60).rounded()) }.reduce(1) { $0 / gcd($0, $1) * $1 }
         return Double(ticks) / 60
     }
 

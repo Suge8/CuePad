@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// 一刻的参数画成一组笔画（原型的 svg）。每笔挂在一串框（`Frame`）里：框的摆法（`Placement`：位置、转角、缩放、仿射、不透明度）随参数变，
-/// 笔画大多只按这一拍静止时的参数（base）画。所以静止时各框都是原样，画出来与原型一样；动起来的那只按时间采样各框的摆法（`CueLineRigView`），
+/// 一刻的参数画成一组笔画。每笔挂在一串框（`Frame`）里：框的摆法（`Placement`：位置、转角、缩放、仿射、不透明度）随参数变，
+/// 笔画大多只按这一拍静止时的参数（base）画；动起来的那只按时间采样各框的摆法（`CueLineRigView`），
 /// 形状不用重画，呼吸时身体的线跟着框缩放变粗细，在 ±10% 上下。真变形状的几笔按此刻的参数画（腿伸缩、眉毛弯度、环半径变得多时），
 /// 会动的那只把它们烘成逐帧的路径。
 nonisolated extension CueLine {
@@ -10,7 +10,7 @@ nonisolated extension CueLine {
         /// 身体：以底边中点为原点、转角；scale 是呼吸、挤压（相对静止时）
         case figure, figureScale
         case ear, eye(Int), brow, burst(Int)
-        /// 腿以脚为原点，手以肩、肘为原点，不随身体转（原型里它们在画布的轴上）
+        /// 腿以脚为原点，手以肩、肘为原点，不随身体转
         case leg(Int), shoulder(Int), forearm(Int)
         /// 环：以环心为原点、转角；scale 是两个半径相对静止时；hang 是出错时吊着的那半截
         case ring, ringScale, hang, echo(Int)
@@ -107,7 +107,7 @@ nonisolated extension CueLine {
             places[.ear] = Placement(position: earMid, matrix: from.inverted().concatenating(to))
         }
 
-        // 身后：腿、手（原型里画在画布轴上，不随身体转）
+        // 身后：腿、手（画在画布的轴上，不随身体转）
         var back: [(Piece, Double)] = []
         if full > 0, b[.leg] > 0.02 {
             for (i, side) in [-1.0, 1].enumerated() {

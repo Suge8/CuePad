@@ -4,7 +4,7 @@ import Foundation
 /// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍的过渡（`blend`）、按尺寸分档（`Tier`），
 /// 画成什么样在 `CueLine+Pieces.swift`。都是纯函数：静止的样子（`CueLineFace`，小组件、灵动岛、减弱动态）照参数直接画，
 /// App 里会动的那只（`CueLineRigView`）按时间采样它们、交给渲染服务放。
-/// 从网页原型 design/proto-cue-vector/line/rig.js 逐函数移植：100×100 的画布、y 朝下、地面 y = 92；角度是度。
+/// 100×100 的画布、y 朝下、地面 y = 92；角度是度。
 nonisolated enum CueLine {
     /// 一拍某一刻的全部参数：两拍之间按键逐个插值（`blend`）
     struct Params: Equatable, Sendable {
@@ -47,7 +47,7 @@ nonisolated enum CueLine {
         }
     }
 
-    /// 每拍的静止参数（原型的 POSE）
+    /// 每拍的静止参数
     static func pose(_ beat: CueBeat) -> Params {
         var p = Params.base
         let pairs: [(Params.Key, Double)] = switch beat {
@@ -85,10 +85,9 @@ nonisolated enum CueLine {
     static let faded = 0.5
 
     /// blinking 为假：这一刻不眨（整只在做反应时，`CueLine+Stir`）
-    /// small：小头像（`Tier.rigid`）的常驻，不放只给大头像的那几件（`Motion.fine`）
-    static func live(_ beat: CueBeat, _ t: Double, blinking: Bool = true, small: Bool = false) -> Params {
+    static func live(_ beat: CueBeat, _ t: Double, blinking: Bool = true) -> Params {
         var p = pose(beat)
-        for motion in motions(beat) where (blinking || !motion.blinks) && !(small && motion.fine) { motion.apply(&p, t) }
+        for motion in motions(beat) where blinking || !motion.blinks { motion.apply(&p, t) }
         return p
     }
 
@@ -123,30 +122,47 @@ nonisolated enum CueLine {
 
     // MARK: 尺寸分档
 
-    /// 按画出来的边长（pt）分：线宽、贴边宽（画布单位）、小记号几个（0 是不画腿、手、小记号）、取景
-    struct Tier: Equatable, Sendable {
-        let width: Double
-        let casing: Double
-        let full: Int
-        let view: CGRect
-        let small: Bool
-
-        /// 小头像（40pt 以下）常驻动作只放刚体变换与眨眼：腿、眉、环都不烘路径，伸缩靠缩放
-        var rigid: Bool { width >= 8 }
+    /// 按画出来的边长（pt）分四档：越小线越粗、画得越少
+    enum Tier: Hashable, Sendable {
+        /// 文字里的 16pt：不画腿、手、小记号，取景只框到头
+        case tiny
+        /// 行里、底栏的 32pt
+        case small
+        /// 48、64pt
+        case medium
+        /// 92、112pt：小记号成双
+        case large
 
         init(side: CGFloat) {
-            switch side {
-            case 80...: (width, casing, full, view) = (6.2, 2.6, 2, CGRect(x: 0, y: 0, width: 100, height: 100))
-            case 40...: (width, casing, full, view) = (7, 2.8, 1, CGRect(x: 1, y: 1, width: 98, height: 98))
-            case 24...: (width, casing, full, view) = (8, 3, 1, CGRect(x: 2, y: 2, width: 96, height: 96))
-            default: (width, casing, full, view) = (10, 3.2, 0, CGRect(x: 7, y: 5, width: 86, height: 86))
+            self = switch side {
+            case 80...: .large
+            case 40...: .medium
+            case 24...: .small
+            default: .tiny
             }
-            small = side < 24
         }
 
+        /// 线宽、贴边宽（画布单位），小记号几个（0 是不画腿、手、小记号），取景
+        private var spec: (width: Double, casing: Double, full: Int, view: CGRect) {
+            switch self {
+            case .large: (6.2, 2.6, 2, CGRect(x: 0, y: 0, width: 100, height: 100))
+            case .medium: (7, 2.8, 1, CGRect(x: 1, y: 1, width: 98, height: 98))
+            case .small: (8, 3, 1, CGRect(x: 2, y: 2, width: 96, height: 96))
+            case .tiny: (10, 3.2, 0, CGRect(x: 7, y: 5, width: 86, height: 86))
+            }
+        }
+
+        var width: Double { spec.width }
+        var casing: Double { spec.casing }
+        var full: Int { spec.full }
+        var view: CGRect { spec.view }
+
+        /// 小的两档常驻动作只放刚体变换与眨眼：腿、眉、环都不烘路径，伸缩靠缩放
+        var rigid: Bool { self == .small || self == .tiny }
+
         /// 眼、手、小记号用的细一档的线
-        var fine: Double { width * (small ? 0.9 : 0.75) }
-        var eye: Double { fine * (small ? 1.15 : 1.3) }
+        var fine: Double { width * (self == .tiny ? 0.9 : 0.75) }
+        var eye: Double { fine * (self == .tiny ? 1.15 : 1.3) }
     }
 
     static let tau = 2 * Double.pi

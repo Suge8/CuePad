@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// 画笔画用的几样形状（原型的 quad、stick、roundPoly 与环露出的那截）
+/// 画笔画用的几样形状（二次曲线的一笔、圆角多边形）与环露出的那截
 nonisolated extension CueLine {
     /// 环上露出的那截（rStart 起 rArc 圈）落在这一段里的部分，换成按长度的比例
     static func visible(from ts: [Double], points: [CGPoint], start: Double, arc: Double) -> ClosedRange<Double> {

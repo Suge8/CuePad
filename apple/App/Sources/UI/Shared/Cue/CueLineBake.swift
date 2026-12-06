@@ -16,12 +16,17 @@ nonisolated struct CueLineBake: @unchecked Sendable {
     /// 哪几笔烘了路径（形状真在变），量开销时单列
     let pathed: [String]
 
-    @MainActor private static var cache: [String: Task<CueLineBake, Never>] = [:]
+    private struct Key: Hashable {
+        let beat: CueBeat
+        let tier: CueLine.Tier
+    }
+
+    @MainActor private static var cache: [Key: Task<CueLineBake, Never>] = [:]
     /// 一次只烘一份：同屏几拍几档一起要时，各自那一圈的样子不同时堆在内存里
     @MainActor private static var queue: Task<Void, Never>?
 
     @MainActor static func of(_ beat: CueBeat, tier: CueLine.Tier) async -> CueLineBake {
-        let key = "\(beat)-\(tier.width)"
+        let key = Key(beat: beat, tier: tier)
         if let bake = cache[key] { return await bake.value }
         let previous = queue
         let bake = Task.detached(priority: .userInitiated) {
@@ -41,7 +46,7 @@ nonisolated struct CueLineBake: @unchecked Sendable {
 
     /// 环的半径变得多（没事时呼啦圈前后倾）：放缩放会把线宽也压扁，改烘路径；小头像照样放缩放
     private static func bakesRing(_ beat: CueBeat, tier: CueLine.Tier) -> Bool {
-        let base = CueLine.still(of: beat), loop = CueLine.loop(beat, small: tier.rigid)
+        let base = CueLine.still(of: beat), loop = CueLine.loop(beat)
         return !tier.rigid && stride(from: 0, through: loop, by: 1 / Double(LoopLayer.frameRate)).contains { t in
             let p = CueLine.live(beat, t)
             return abs(p[.rRx] / base[.rRx] - 1) > 0.1 || abs(p[.rRy] / base[.rRy] - 1) > 0.1
@@ -50,7 +55,7 @@ nonisolated struct CueLineBake: @unchecked Sendable {
 
     /// 逐帧取完就只留数：形状一圈都没变的笔不留路径，同一串框的笔共用一条变换、一条不透明度
     private init(_ beat: CueBeat, tier: CueLine.Tier) {
-        let base = CueLine.still(of: beat), loop = CueLine.loop(beat, small: tier.rigid), bakedRing = Self.bakesRing(beat, tier: tier)
+        let base = CueLine.still(of: beat), loop = CueLine.loop(beat), bakedRing = Self.bakesRing(beat, tier: tier)
         let count = Int((loop * Double(LoopLayer.frameRate)).rounded())
         let still = CueLine.drawing(base, base: base, tier: tier, bakedRing: bakedRing)
         let chains = Array(Set(still.pieces.map(\.chain)))
@@ -59,7 +64,7 @@ nonisolated struct CueLineBake: @unchecked Sendable {
         var trims = [[ClosedRange<Double>]](repeating: [], count: still.pieces.count)
         var widths = still.pieces.map { [[Double]](repeating: [], count: $0.strokes.count) }
         for k in 0...count {
-            let frame = CueLine.drawing(CueLine.live(beat, Double(k) / Double(count) * loop, small: tier.rigid), base: base, tier: tier, bakedRing: bakedRing)
+            let frame = CueLine.drawing(CueLine.live(beat, Double(k) / Double(count) * loop), base: base, tier: tier, bakedRing: bakedRing)
             for (c, chain) in chains.enumerated() {
                 transforms[c].append(CATransform3DMakeAffineTransform(frame.transform(chain)))
                 opacities[c].append(frame.opacity(chain))
