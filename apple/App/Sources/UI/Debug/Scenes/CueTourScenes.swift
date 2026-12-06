@@ -7,11 +7,11 @@ import SwiftUI
 /// cuecast 八拍并排同时待机（大的、32pt 的各一组），判各拍的动法分不分得出；
 /// cuestir 112pt 与 48pt 并排没事着，轮流对三件事反应：发出一句、欸？、打字（直接记 `CueWatch.stir`）；
 /// cuewalk 只一只 112pt 的，八拍走一圈、每拍停 2.5 秒；cuewalk3 是 112、48、32pt 的各一只并排；
-/// cuemoves 每段换拍表演一行，按时间等分取几刻、照那一刻的参数画成静止的（`CueLineFace`），一张图看完全部关键姿势；cuemoves48、cuemoves32 是那么大的；
+/// cuemoves 每段换拍表演一行，按时间等分取几刻、照那一刻的参数画成静止的（`CueLineFace`），一张图看完全部关键姿势；cuemoves48、cuemoves32、cuemoves16 是那么大的；
 /// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
 /// cuetour、cuepairs、cuewalk、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
-    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuewalk3", "cuestir", "cuemoves", "cuemoves48", "cuemoves32", overlay: { workspace in
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuewalk3", "cuestir", "cuemoves", "cuemoves48", "cuemoves32", "cuemoves16", overlay: { workspace in
         #if os(macOS)
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
