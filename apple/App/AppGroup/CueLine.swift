@@ -1,7 +1,7 @@
 import Foundation
 
 /// 头像 Cue：一张描边的奶白卡片、右上一片折角（耳朵）、一条环、两只眼、短腿，偶尔有手和小记号，整只外面一圈纸色贴边。
-/// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍的过渡（`blend`）、按尺寸分档（`Tier`），
+/// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍时的表演（`move`，`CueLine+Stir`）、按尺寸分档（`Tier`），
 /// 画成什么样在 `CueLine+Pieces.swift`。都是纯函数：静止的样子（`CueLineFace`，小组件、灵动岛、减弱动态）照参数直接画，
 /// App 里会动的那只（`CueLineRigView`）按时间采样它们、交给渲染服务放。
 /// iOS 的启动图（`LaunchStage`）里站着的是没事那拍画成的一张位图：改了它的样子要重导（`-CuePadLaunchArt`），不然启动屏与开门第一帧接不上。
@@ -10,7 +10,7 @@ nonisolated enum CueLine {
     /// 脚踩的那条线（画布单位）
     static let ground = 92.0
 
-    /// 一拍某一刻的全部参数：两拍之间按键逐个插值（`blend`）
+    /// 一拍某一刻的全部参数：两拍之间按键逐个插值（`perform`）
     struct Params: Equatable, Sendable {
         enum Key: Int, CaseIterable, Sendable {
             /// 身体：挪、转、横竖缩放、斜切
@@ -49,10 +49,6 @@ nonisolated enum CueLine {
             for (key, value) in pairs { p[key] = value }
             return p
         }()
-
-        func mixed(with other: Params, by k: Double) -> Params {
-            Params(values: zip(values, other.values).map { $0 + ($1 - $0) * k })
-        }
     }
 
     /// 每拍的静止参数
@@ -107,33 +103,6 @@ nonisolated enum CueLine {
         p[.legLength] = 5
         return p
     }()
-
-    // MARK: 换拍：先压一下再弹起，耳朵竖一下抖一下；环的新颜色从前中点往两边跑开（`sweep`）。进做完另有落地跳两下（`CueLine+Stir` 的 entry）
-
-    static let transition = 0.75
-
-    /// 换拍进行到 s 秒时环上新颜色占到哪：离前中点（环上参数 π/2）这么远（弧度）以内是新颜色；nil 是整圈都新了
-    static func sweep(_ s: Double) -> Double? {
-        let u = s / transition
-        return u >= 0.62 ? nil : max(0, (u - 0.15) / 0.45) * .pi * 1.05
-    }
-
-    static func blend(_ a: Params, _ b: Params, _ u: Double) -> Params {
-        var q = a.mixed(with: b, by: easeBack((u - 0.18) / 0.82))
-        let squash = u < 0.36 ? sin(u / 0.36 * .pi) : 0
-        q[.sy] *= 1 - 0.14 * squash
-        q[.sx] *= 1 + 0.07 * squash
-        q[.ty] += 3 * squash
-        let perk = u < 0.6 ? sin(u / 0.6 * .pi) : 0
-        q[.earLift] += (1.7 - q[.earLift]) * perk
-        q[.earTwist] += 22 * sin(u * 5 * tau) * perk
-        return q
-    }
-
-    private static func easeBack(_ u: Double) -> Double {
-        let c = 1.7, u = min(1, max(0, u))
-        return 1 + (c + 1) * pow(u - 1, 3) + c * pow(u - 1, 2)
-    }
 
     // MARK: 尺寸分档
 

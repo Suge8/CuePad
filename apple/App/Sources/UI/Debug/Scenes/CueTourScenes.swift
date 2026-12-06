@@ -6,11 +6,12 @@ import SwiftUI
 /// cuesheet 八拍 × 四档（112、48、32、16pt）停稳的表；
 /// cuecast 八拍并排同时待机（大的、32pt 的各一组），判各拍的动法分不分得出；
 /// cuestir 112pt 与 48pt 并排没事着，轮流对三件事反应：发出一句、欸？、打字（直接记 `CueWatch.stir`）；
-/// cuewalk 只一只 112pt 的，八拍走一圈、每拍停 2.5 秒；
+/// cuewalk 只一只 112pt 的，八拍走一圈、每拍停 2.5 秒；cuewalk3 是 112、48、32pt 的各一只并排；
+/// cuemoves 每段换拍表演一行，按时间等分取几刻、照那一刻的参数画成静止的（`CueLineFace`），一张图看完全部关键姿势；cuemoves48、cuemoves32、cuemoves16 是那么大的；
 /// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
 /// cuetour、cuepairs、cuewalk、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
-    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuestir", overlay: { workspace in
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuewalk3", "cuestir", "cuemoves", "cuemoves48", "cuemoves32", "cuemoves16", overlay: { workspace in
         #if os(macOS)
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
@@ -74,8 +75,13 @@ private struct CueTourStage: View {
                     Text(label).font(.system(size: 13, weight: .semibold).monospaced()).foregroundStyle(palette.ink2)
                 }
                 .task { await stirs() }
-            } else if script == "cuewalk" {
-                CueAvatar(beat, size: .heroLarge, plate: false, cue: cue).task { await run() }
+            } else if script.hasPrefix("cuemoves") {
+                CueMoveSheet(side: CGFloat(Int(script.dropFirst("cuemoves".count)) ?? 80))
+            } else if script.hasPrefix("cuewalk") {
+                HStack(alignment: .bottom, spacing: 40) {
+                    ForEach(script == "cuewalk" ? [CueAvatar.Size.heroLarge] : [.heroLarge, .header, .row], id: \.self) { CueAvatar(beat, size: $0, plate: false, cue: cue) }
+                }
+                .task { await run() }
             } else {
                 VStack(spacing: 16) {
                     HStack(alignment: .bottom, spacing: 32) {
@@ -96,7 +102,7 @@ private struct CueTourStage: View {
         let pairs: [(CueBeat, CueBeat)] = [(.resting, .thinking), (.thinking, .delegating), (.delegating, .waiting), (.waiting, .thinking), (.thinking, .done),
                                            (.done, .resting), (.thinking, .failed), (.failed, .resting), (.resting, .away), (.resting, .waiting), (.resting, .delegating)]
         while !Task.isCancelled {
-            if script == "cuewalk" {
+            if script.hasPrefix("cuewalk") {
                 for next in [CueBeat.resting, .hearing, .thinking, .delegating, .waiting, .done, .failed, .away] { await go(next, "\(next)", hold: 2.5) }
                 continue
             }
@@ -158,6 +164,38 @@ private struct CueTourStage: View {
         beat = next
         label = text
         try? await Task.sleep(for: .seconds(hold))
+    }
+}
+
+/// 一行一段换拍：从哪拍到哪拍，按时间等分取 count 刻；环在换色那 0.2 秒里画旧色
+private struct CueMoveSheet: View {
+    @Environment(\.palette) private var palette
+    private let count = 14
+    let side: CGFloat
+    private static let rows: [(CueBeat, CueBeat)] = [(.resting, .hearing), (.resting, .thinking), (.thinking, .delegating), (.delegating, .waiting), (.thinking, .done),
+                                                     (.thinking, .failed), (.resting, .away), (.away, .resting), (.failed, .resting)]
+
+    private static func course(_ from: CueBeat, _ to: CueBeat) -> CueLineCourse {
+        var course = CueLineCourse(from, since: 0)
+        course.change(to: to, at: 10)
+        return course
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Self.rows.indices, id: \.self) { i in
+                let (from, to) = Self.rows[i], length = CueLine.move(from: from, to: to).length
+                let course = Self.course(from, to)
+                HStack(spacing: 0) {
+                    Text(verbatim: "\(from)→\(to)\n\(String(format: "%.2f", length))s").font(.system(size: 10).monospaced()).foregroundStyle(palette.ink2)
+                        .frame(width: 80, alignment: .leading)
+                    ForEach(0..<count, id: \.self) { n in
+                        let s = length * Double(n) / Double(count - 1)
+                        CueLineFace(s < 0.2 ? from : to, pose: course.params(10 + s, tier: CueLine.Tier(side: side))).frame(width: side, height: side).frame(width: side + 8)
+                    }
+                }
+            }
+        }
     }
 }
 #endif
