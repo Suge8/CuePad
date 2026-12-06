@@ -1,27 +1,11 @@
 import CoreGraphics
 import Foundation
 
-/// 一次性的动作：进做完时落地跳两下（`entry`），对事的反应（`Stir`：发出一句那一扑、欸？、打字时凑过去看）。
+/// 对事的反应（`Stir`：发出一句那一扑、欸？、打字时凑过去看）；换拍时的表演在 `CueLine+Moves`。
 /// 都是叠在此刻参数上的改动，s 是从开始起的秒数；会动的那只按时间采样（`CueLineCourse`）。
 nonisolated extension CueLine {
     enum Stir: CaseIterable, Sendable {
         case said, needed, typed
-    }
-
-    /// 换到这一拍、连同进来时的动作，多久动完
-    static func arrival(_ beat: CueBeat) -> Double { beat == .done ? 1.75 : transition }
-
-    /// 进做完：过渡快弹完时起跳，落地压一下，再小跳一下，然后才是常驻的轻晃
-    static func entry(_ beat: CueBeat, _ s: Double, _ p: inout Params) {
-        guard beat == .done else { return }
-        for (at, length, height) in [(0.55, 0.42, 9.0), (1.13, 0.34, 5.5)] {
-            let hop = pulse(s, at, length), land = pulse(s, at + length, 0.16)
-            p[.ty] -= height * hop
-            p[.leg] *= 1 - 0.5 * hop
-            p[.sy] *= 1 + 0.05 * hop - 0.1 * land
-            p[.sx] *= 1 + 0.06 * land
-            p[.ringRadiusX] += 3 * land
-        }
     }
 
     static func length(_ stir: Stir) -> Double {
@@ -56,7 +40,7 @@ nonisolated extension CueLine {
             p[.ringTilt] += keys(s - 0.06, times, [0, -1, 3, -2, 0.6, 0])
             p[.earTwist] += keys(s - 0.04, times, [0, 10, -24, 14, -5, 0])
         case .needed:
-            // 欸？：先一缩，往上一弹、眼睛睁大，落下时压一下，再朝下看过去；耳朵跟着甩
+            // 欸？：先一缩，往上一弹、眼睛睁大、嘴张成小圆，落下时压一下，再朝下看过去；耳朵跟着甩
             let times = [0, 0.1, 0.26, 0.44, 0.6]
             let stretch = keys(s, times, [0, -0.07, 0.08, -0.03, 0])
             p[.ty] += keys(s, times, [0, 2, -9, 1.5, 0])
@@ -64,6 +48,10 @@ nonisolated extension CueLine {
             p[.sx] *= 1 - 0.6 * stretch
             p[.earTwist] += keys(s - 0.03, times + [0.75], [0, 8, -20, 10, -3, 0])
             p[.eyeLength] *= 1 + keys(s, [0, 0.1, 0.5, 0.7], [0, 0.35, 0.35, 0])
+            // 嘴张成一个小圆；环挡在脸前的那几拍先把环往下放，嘴整个露出来
+            let open = keys(s, [0, 0.08, 0.2, 0.55, 0.7], [0, 0.34, 0.3, 0.3, 0])
+            p[.mouth] += open
+            if (40...76).contains(p[.ringY]) { p[.ringY] += (80 - p[.ringY]) * open / 0.34 }
             let look = keys(s, [0.5, 0.7, 1.65, 1.9], [0, 1, 1, 0])
             p[.gazeY] += 3.5 * look
             p[.gazeX] -= look
@@ -107,11 +95,6 @@ nonisolated extension CueLine {
         let front = CGPoint(x: 0, y: p[.ringRadiusY]).applying(ring.transform)
         return RingSpot(center: view(ring.position), radii: CGSize(width: p[.ringRadiusX] * k, height: p[.ringRadiusY] * k), angle: ring.rotation, width: tier.width * k,
                         front: view(front))
-    }
-
-    private static func pulse(_ s: Double, _ at: Double, _ length: Double) -> Double {
-        let u = s - at
-        return u >= 0 && u < length ? sin(u / length * .pi) : 0
     }
 
     /// 关键帧（各段两头缓动）在 s 处的值；times 之外取两头的值
