@@ -20,6 +20,7 @@ struct SessionRailCell: View {
     @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.afloat) private var afloat
     #if os(macOS)
     @State private var hovering = false
     #endif
@@ -103,7 +104,7 @@ struct SessionRailCell: View {
                     .animation(Motion.fade, value: running)
                     .animation(Motion.fade, value: item.ended)
                 } rest: {
-                    name.font(Typography.body)
+                    name.font(Typography.railChild)
                     Spacer(minLength: Spacing.item)
                     if live { Image(.livePreview).font(Glyph.small).foregroundStyle(palette.ink3).readerHidden(true).transition(.opacity) }
                     SessionRailReadout(item: item)
@@ -154,8 +155,18 @@ struct SessionRailCell: View {
         }
         .padding(.horizontal, Spacing.group).padding(.vertical, Spacing.item)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .paper(cornerRadius: Radius.card, lifted: true, wash: TaskBoard.Column.waiting.paper(palette))
+        .modifier(CardSurface(afloat: afloat))
         .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
+    }
+}
+
+/// 等你的卡垫什么：会话条的板上是一张淡黄的纸；浮着的那一条里（`afloat`）是一层霜，底下的颜色透上来。
+private struct CardSurface: ViewModifier {
+    let afloat: Bool
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content.paper(cornerRadius: Radius.card, lifted: !afloat, wash: afloat ? palette.frost : TaskBoard.Column.waiting.paper(palette))
     }
 }
 

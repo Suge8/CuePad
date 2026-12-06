@@ -70,7 +70,7 @@ struct RailProjectRow: View {
             if !RailInput.touch { fold(.inline).opacity(hovering ? 1 : 0).offset(x: (Chrome.icon - ControlSize.inline.height) / 2) }
         }
         .overlay(alignment: .trailing) {
-            // 触屏（iPad 的会话条、手机的侧栏）没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的第一行（`RailProjectSessions`），也在长按菜单里。
+            // 触屏（iPad 的会话条、手机的侧栏）没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的一行（`RailProjectSessions`），也在长按菜单里。
             // 它接手指的那一块有整行高（`ControlSize.regular`）：紧挨着"点整行进项目"，小了一点偏就进了项目；图形照旧在行尾那一格正中
             if RailInput.touch {
                 fold(.regular).offset(x: RailHoverTool.overhang + (ControlSize.regular.height - ControlSize.inline.height) / 2)
@@ -127,7 +127,6 @@ struct RailProjectSessions: View {
         }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         VStack(spacing: Spacing.hair) {
-            if RailInput.touch, list != nil { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
             VStack(spacing: Spacing.hair) {
                 ForEach(items) { item in
                     SessionRailCell(item: item, selected: marked.contains(item.id), compact: true, open: open)
@@ -135,7 +134,8 @@ struct RailProjectSessions: View {
                 }
             }
             .mask { Rectangle().padding(.horizontal, -RowMetrics.bleed) }
-            if !RailInput.touch, list != nil, items.isEmpty, hidden == 0 { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
+            // Mac 悬停行尾有加号，这一行只在项目底下空着时出；触屏没有悬停，一直在
+            if list != nil, RailInput.touch || items.isEmpty && hidden == 0 { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
             if hidden > 0 { fold(.expand, Text("更早的会话"), count: hidden) { withAnimation(motion) { extra += Self.step } } }
             if extra > 0 { fold(.collapse, Text("收起")) { withAnimation(motion) { extra = 0 } } }
         }

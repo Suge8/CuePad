@@ -19,6 +19,7 @@ enum Typography {
     static let meta = ui(12)
     static let metaBold = ui(12, .bold)
     static let label = ui(12, .bold)
+    static let railChild = body
     static let caption = ui(12)
     static let captionBold = ui(12, .bold)
     static let caption2 = ui(11)
@@ -64,6 +65,8 @@ enum Typography {
     static let meta = ui(.footnote)
     static let metaBold = ui(.footnote, .bold)
     static let label = ui(.caption, .bold)
+    /// 会话条里项目底下的会话：触屏上正文 17pt，同项目名一样大就分不出谁是谁的下一层；Mac 的正文本来就小，靠缩进分。
+    static let railChild = ui(.subheadline)
     static let sectionTitle = ui(.headline, .bold)
     static let caption = ui(.caption)
     static let captionBold = ui(.caption, .bold)

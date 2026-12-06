@@ -21,6 +21,7 @@ struct NarrowSidebar: View {
         .padding(.bottom, Spacing.item)
         .padding(.horizontal, Chrome.gutter)
         .rowContainer(.rect)
+        .environment(\.afloat, true)
         .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in NarrowSlide.reach(in: width) }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityAction(.escape) { workspace.sidebarOpen = false }

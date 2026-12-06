@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreImage
 import CueStore
 import SwiftUI
 
@@ -86,30 +87,39 @@ struct NarrowRoot: View {
     }
 }
 
-/// 侧栏底下那层：此刻的天（Cue 页的那张，`CueSky.Period`）蒙一层最薄的毛玻璃、糊成一片颜色，三格拉出来都是这一片；左边字底下再垫一层页底色，压成素净的底。
+/// 侧栏底下那层：此刻的天（Cue 页的那张，`CueSky.Period`）糊成一片颜色，三格拉出来都是这一片；左边字底下再垫一层页底色，压成素净的底。
 /// 垫的那层往右渐渐薄下去、天色透出来；薄厚不是一条直边，右边上下各有一团厚的。
 /// 天是这一层自己带的，不靠底下那一页透上来：进展、项目两格的页底是灰的，透上来只有一片灰白。
-/// 否决过把整层画一次成图（`drawingGroup`，想省掉每帧的糊）：模拟器 Release 上开合的主线程指令多一半、滑动掉帧，静置也没省。
+/// 天只糊一次、存成一张小图铺开（`haze`），不蒙毛玻璃：毛玻璃底下那一页一动它就整屏重糊一遍，而这一层蒙满后那一页本来就看不见。
+/// 否决过把整层画一次成图（`drawingGroup`）：模拟器 Release 上开合的主线程指令多一半、滑动掉帧。
 private struct SidebarVeil: View {
     let period: CueSky.Period
     @Environment(\.palette) private var palette
-    @State private var sky: UIImage?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var haze: CGImage?
 
     var body: some View {
-        let ground = palette.solidGlass, thin = palette.solidGlass.opacity(0)
+        let ground = palette.veilGlass, thin = palette.veilGlass.opacity(0)
         ZStack {
-            if let sky { Color.clear.overlay { Image(uiImage: sky).resizable().scaledToFill() }.clipped() }
-            Rectangle().fill(.ultraThinMaterial)
+            if reduceTransparency {
+                palette.desk
+            } else if let haze {
+                Color.clear.overlay { Image(decorative: haze, scale: 1).resizable().scaledToFill() }.clipped()
+            }
             LinearGradient(colors: [ground, ground, thin], startPoint: .leading, endPoint: .trailing)
             EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 1.05, y: 0.12), endRadiusFraction: 0.36)
             EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 0.8, y: 0.92), endRadiusFraction: 0.46)
         }
         .ignoresSafeArea()
-        // 铺的是缩小的一张：反正要糊开，原图解开常驻 6 MB（收着也占着）。在主线程外缩，不进启动的第一帧
-        .task(id: period) { sky = await UIImage(named: period.asset(wide: false))?.byPreparingThumbnail(ofSize: Self.haze) }
+        .task(id: period) { haze = await Self.haze(asset: period.asset(wide: false)) }
     }
 
-    private static let haze = CGSize(width: 64, height: 96)
+    /// 缩到很小再糊：反正要糊开，原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
+    @concurrent nonisolated private static func haze(asset: String) async -> CGImage? {
+        guard let small = UIImage(named: asset)?.preparingThumbnail(of: CGSize(width: 64, height: 96))?.cgImage else { return nil }
+        let frame = CGRect(x: 0, y: 0, width: small.width, height: small.height)
+        return CIContext().createCGImage(CIImage(cgImage: small).clampedToExtent().applyingGaussianBlur(sigma: 10), from: frame)
+    }
 }
 
 /// 侧栏拉到一半那一层就蒙满：侧栏滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起。
