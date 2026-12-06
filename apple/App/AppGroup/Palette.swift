@@ -124,6 +124,8 @@ struct Palette {
     var cueCalm: Color { Color(hex: 0x3FA9F5) }
     var cueHearing: Color { Color(hex: 0xF0649E) }
     var cueAsleep: Color { Color(hex: 0x8C9DB8) }
+    /// 空态插图（`MascotArt`）脚下的地影：比页面底（desk）与纸卡（paper）都深一档的实色，两处都看得出
+    var cueGround: Color { dark ? Color(hex: 0x0C0C0E) : Color(hex: 0xE2E2E7) }
     var cueWorking: [Color] { [Color(hex: 0x22C1EE), Color(hex: 0x4A63F0), Color(hex: 0x9B55F5), Color(hex: 0xF0559E)] }
 
     func thinking(_ energy: Double) -> Color {
