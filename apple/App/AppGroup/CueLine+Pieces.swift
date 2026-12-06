@@ -161,7 +161,7 @@ nonisolated extension CueLine {
         if full > 0, b[.mouth] > 0.02 {
             func size(_ p: Params) -> CGSize {
                 let m = min(1, max(0, p[.mouth]))
-                return CGSize(width: p[.mouthWidth] * (0.5 + 0.5 * m), height: 2 + 15 * m)
+                return CGSize(width: 13 * (0.5 + 0.5 * m), height: 2 + 15 * m)
             }
             func top(_ p: Params) -> CGPoint {
                 let l = eye(-1, p), r = eye(1, p)

@@ -22,9 +22,9 @@ nonisolated enum CueLine {
             case eyeGap, eyeY, gazeX, gazeY, eyeLength, eyeAngle, eyeBend, eyeSharp, eyeScaleL, eyeScaleR, winkR
             /// 眉（只左边一道）：露出多少、高度、长、转角、弯度
             case browShown, browY, browLength, browAngle, browBend
-            /// 嘴（两眼之间偏下一个实心的小椭圆）：张开多少（0 没有、不画；0.3 是一个小圆嘴，1 是打哈欠，越张越高）、宽（画布单位，张到 1 时的宽）。
+            /// 嘴（两眼之间偏下一个实心的小椭圆）：张开多少（0 没有、不画；0.3 是一个小圆嘴，1 是打哈欠，越张越高））
             /// 哪一拍的静止值都是 0，只给换拍与反应里的动作（`CueLine+Moves`、`CueLine+Stir`）
-            case mouth, mouthWidth
+            case mouth
             /// 环：环心、两个半径、倾角，出错时断口的半宽与吊着那截垂下多少，露出几圈、从哪起（工作中的缺口），跟着身体挪多少
             case ringX, ringY, ringRadiusX, ringRadiusY, ringTilt, ringBreak, ringHang, ringArc, ringStart, ringFollow
             /// 腿：露出多少、长、间距的一半、左右各抬多少、往外撇多少
@@ -45,7 +45,7 @@ nonisolated enum CueLine {
             let pairs: [(Key, Double)] = [
                 (.sx, 1), (.sy, 1), (.earLift, -0.65),
                 (.eyeGap, 13), (.eyeY, -30), (.eyeLength, 9), (.eyeScaleL, 1), (.eyeScaleR, 1),
-                (.browY, -47), (.browLength, 11), (.browAngle, -12), (.browBend, 2), (.mouthWidth, 13),
+                (.browY, -47), (.browLength, 11), (.browAngle, -12), (.browBend, 2),
                 (.ringX, 50), (.ringY, 57), (.ringRadiusX, 41), (.ringRadiusY, 10), (.ringTilt, -10), (.ringArc, 1), (.ringFollow, 1),
                 (.leg, 1), (.legLength, 8), (.legGap, 11),
             ]
