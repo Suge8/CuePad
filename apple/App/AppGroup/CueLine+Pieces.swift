@@ -6,68 +6,6 @@ import Foundation
 /// 形状不用重画，呼吸时身体的线跟着框缩放变粗细，在 ±10% 上下。真变形状的几笔按此刻的参数画（腿伸缩、眉毛弯度、环半径变得多时），
 /// 会动的那只把它们烘成逐帧的路径。
 nonisolated extension CueLine {
-    enum Frame: Hashable, Sendable {
-        /// 身体：以底边中点为原点、转角；scale 是呼吸、挤压（相对静止时）
-        case figure, figureScale
-        case ear, eye(Int), brow, burst(Int)
-        /// 腿以脚为原点，不随身体转
-        case leg(Int)
-        /// 环：以环心为原点、转角；scale 是两个半径相对静止时；hang 是出错时吊着的那半截
-        case ring, ringScale, hang, echo(Int)
-        case wave(Int), zee(Int)
-    }
-
-    struct Placement: Equatable, Sendable {
-        var position = CGPoint.zero
-        var rotation = 0.0
-        var scale = CGSize(width: 1, height: 1)
-        var matrix = CGAffineTransform.identity
-        var opacity = 1.0
-
-        /// 先仿射、再缩放、再转、再挪到 position（与 `CueLineRigView` 每框一层的算法一样）
-        var transform: CGAffineTransform {
-            matrix
-                .concatenating(CGAffineTransform(scaleX: scale.width, y: scale.height))
-                .concatenating(CGAffineTransform(rotationAngle: rotation))
-                .concatenating(CGAffineTransform(translationX: position.x, y: position.y))
-        }
-    }
-
-    /// mark、markEdge：身子外面的小记号与腿，浅色底上是墨色带贴边，深色底上是纸色不带贴边（墨色贴着深色底看不见，只剩一圈空心的贴边）
-    enum Paint: Sendable { case ink, paper, flap, ring, echo, mark, markEdge }
-
-    struct Stroke: Sendable {
-        let paint: Paint
-        let width: Double
-    }
-
-    struct Piece {
-        let id: String
-        let chain: [Frame]
-        let path: CGPath
-        var fill: Paint?
-        var strokes: [Stroke]
-        /// 环的一段：各点在环上的参数（换色、在想的渐变按它取色），露出的那截（按长度的比例，`strokeStart`、`strokeEnd`）
-        var ring: [Double]?
-        var trim = 0.0...1.0
-    }
-
-    struct Drawing {
-        var pieces: [Piece]
-        var places: [Frame: Placement]
-
-        func transform(_ chain: [Frame]) -> CGAffineTransform {
-            chain.reversed().reduce(.identity) { $0.concatenating(places[$1]?.transform ?? .identity) }
-        }
-
-        func opacity(_ chain: [Frame]) -> Double {
-            chain.reduce(1.0) { $0 * (places[$1]?.opacity ?? 1) }
-        }
-    }
-
-    private static let (cardW, cardH, fold, corner, x0, y0) = (62.0, 62.0, 22.0, 17.0, 50.0, 84.0)
-    private static let breaks = (0.6 * Double.pi, 1.35 * Double.pi)
-
     /// p 是这一刻，base 是这一拍静止时（形状按它画）。bakedRing：环的两个半径按 p 画进形状（变化超过 ±10% 时，`CueLineRigView` 把这几笔烘成逐帧的路径）
     static func drawing(_ p: Params, base b: Params, tier: Tier, bakedRing: Bool = false) -> Drawing {
         var pieces: [Piece] = [], places: [Frame: Placement] = [:]
@@ -76,11 +14,6 @@ nonisolated extension CueLine {
         // 身体里的点 → 身体框（底边中点为原点、不含转角）：按静止时的缩放、斜切；动起来的缩放在 figureScale
         let shear = tan(b[.skew] * .pi / 180)
         func local(_ q: CGPoint) -> CGPoint { CGPoint(x: q.x * b[.sx] - q.y * b[.sy] * shear, y: q.y * b[.sy]) }
-        func canvas(_ q: CGPoint, _ p: Params) -> CGPoint {
-            let s = tan(p[.skew] * .pi / 180), a = p[.rot] * .pi / 180
-            let u = q.x * p[.sx] - q.y * p[.sy] * s, v = q.y * p[.sy]
-            return CGPoint(x: x0 + p[.tx] + u * cos(a) - v * sin(a), y: y0 + p[.ty] + u * sin(a) + v * cos(a))
-        }
         places[.figure] = Placement(position: CGPoint(x: x0 + p[.tx], y: y0 + p[.ty]), rotation: p[.rot] * .pi / 180)
         places[.figureScale] = Placement(scale: CGSize(width: p[.sx] / b[.sx], height: p[.sy] / b[.sy]))
         let body: [Frame] = [.figure, .figureScale]
@@ -128,7 +61,7 @@ nonisolated extension CueLine {
         // 环：按环上的参数切成几段（前中点、前后分界、出错的两个断口），前半段压在身体前面
         let shape = bakedRing ? p : b
         let rx = shape[.ringRadiusX], ry = shape[.ringRadiusY]
-        let hug = tier.hug, ringAt = CGPoint(x: p[.ringX] + p[.tx] * p[.ringFollow], y: p[.ringY] + p[.ty] * p[.ringFollow])
+        let hug = tier.hug, ringAt = ringCenter(p)
         places[.ring] = Placement(position: CGPoint(x: 50 + (ringAt.x - 50) * hug, y: 64 + (ringAt.y - 64) * hug), rotation: p[.ringTilt] * .pi / 180,
                                   scale: CGSize(width: hug, height: hug))
         places[.ringScale] = Placement(scale: bakedRing ? CGSize(width: 1, height: 1) : CGSize(width: p[.ringRadiusX] / rx, height: p[.ringRadiusY] / ry))
@@ -205,7 +138,10 @@ nonisolated extension CueLine {
             return (pts.map(\.y).max()! - pts.map(\.y).min()!) + tier.eye
         }
         for (i, (side, mirror, size)) in [(-1.0, 1.0, Params.Key.eyeScaleL), (1, -1, .eyeScaleR)].enumerated() {
-            func center(_ p: Params) -> CGPoint { local(CGPoint(x: side * p[.eyeGap] + p[.gazeX], y: p[.eyeY] + p[.gazeY] + tier.eyeLift)) }
+            func center(_ p: Params) -> CGPoint {
+                let q = eye(side, p)
+                return local(CGPoint(x: q.x, y: q.y + tier.eyeLift))
+            }
             places[.eye(i)] = Placement(position: center(p), scale: CGSize(width: 1, height: max(0.12, stickExtent(p) / stickExtent(b))))
             let open = 1 - eyeCurl(b)
             let pts = stick(b[.eyeLength] * b[size] * (1 + (tier.eyeScale - 1) * open), b[.eyeAngle], b[.eyeBend], b[.eyeSharp]).map { q in
