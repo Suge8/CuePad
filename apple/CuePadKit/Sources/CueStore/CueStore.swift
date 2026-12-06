@@ -109,7 +109,8 @@ public actor CueStore {
     let changed = posted.filter { version == nil || seenVersions[$0] != version }
     for table in posted { seenVersions[table] = version }
     guard !changed.isEmpty else { return }
-    for subscriber in subscriptions.committed(changed) { subscriber.signal.yield() }
+    let (commit, subscribers) = subscriptions.committed(changed)
+    subscriptions.wake(subscribers, at: commit)
     if !changed.isDisjoint(with: Table.synced) {
       syncChanged(nil, in: changed, urgent: changed.contains { if case .gathered = Table.live[$0] { false } else { Table.live[$0] != nil } })
     }
@@ -133,9 +134,8 @@ public actor CueStore {
     }
     let tables = Set(changes.tables.compactMap(Table.init(rawValue:)))
     if !tables.isEmpty {
-      for subscriber in subscriptions.committed(tables) where touches(tables, changes, reading: subscriber.reads, scopes: subscriber.scopes) {
-        subscriber.signal.yield()
-      }
+      let (commit, subscribers) = subscriptions.committed(tables)
+      subscriptions.wake(subscribers.filter { touches(tables, changes, reading: $0.reads, scopes: $0.scopes) }, at: commit)
       for table in tables { ChangeNotification.post(notificationNames[table]!) }
     }
     if !tables.isDisjoint(with: Table.synced) || tables.contains(.syncRecords) {

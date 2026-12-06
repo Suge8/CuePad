@@ -9,6 +9,11 @@ final class SyncDriver {
     private(set) var conflicts: [CardConflict] = []
     private var syncNowWaits = 0 { didSet { followLasting() } }
     var isSyncingNow: Bool { syncNowWaits > 0 }
+    /// 在拉的（`beginSyncNow` 起的），不管等界面的上限到没到
+    @ObservationIgnored private var pulls = 0
+    @ObservationIgnored private var catching = false
+    /// 上一次追赶结束时数到的提交号（`CueStore.commits`）
+    @ObservationIgnored private var caughtUp = 0
     private let catchUp = Lasting()
     private let round = Lasting()
     var syncLasting: Bool { round.value }
@@ -73,6 +78,7 @@ final class SyncDriver {
         if new.status != state.status { statusChanged(new.status) }
         state = new
         followLasting()
+        followCatchUp()
         speechClock.setReachable(new.status.reachesMac)
         if recovered { Task { await syncNow() } }
     }
@@ -131,9 +137,12 @@ final class SyncDriver {
     @discardableResult
     private func beginSyncNow() -> Task<Void, Never> {
         let (settled, settle) = AsyncStream<Void>.makeStream()
+        pulls += 1
+        followCatchUp()
         Task { @concurrent in
             await self.pull()
             settle.finish()
+            await self.pulled()
         }
         let deadline = Task { [timing] in
             try? await timing.sleep(Self.syncWaitLimit)
@@ -148,6 +157,18 @@ final class SyncDriver {
     }
 
     static let syncWaitLimit = Duration.seconds(5)
+
+    private func pulled() {
+        pulls -= 1
+        followCatchUp()
+    }
+
+    /// 拉取写完库才返回、引擎写完库才落下 `catchingUp`：此刻数到的号不小于这次追赶的每一次提交。
+    private func followCatchUp() {
+        let now = pulls > 0 || state.catchingUp
+        if catching, !now { caughtUp = store.commits }
+        catching = now
+    }
 
     private func followLasting() {
         catchUp.follow(isCatchingUp)
@@ -164,8 +185,16 @@ final class SyncDriver {
     }
 
     func isCatchingUp(on host: String?) -> Bool {
-        isCatchingUp && (localHost == nil || host != localHost)
+        isCatchingUp && remote(host)
     }
+
+    /// 交来的变化（新反映的最早一次提交 `Observed.commit`）是不是追赶同步带回来的，不在眼前时发生的事：追赶还没结束，或它不晚于追赶结束时。
+    /// 只看提交号，不看交到时追赶还在不在：交到常比追赶结束晚几跳，`isCatchingUp` 那时已落下。
+    func fromCatchUp(_ commit: Int, on host: String?) -> Bool {
+        remote(host) && (catching || commit <= caughtUp)
+    }
+
+    private func remote(_ host: String?) -> Bool { localHost == nil || host != localHost }
 
     var showsCatchingUp: Bool { catchUp.value }
     func showsCatchingUp(on host: String?) -> Bool { catchUp.value && isCatchingUp(on: host) }
