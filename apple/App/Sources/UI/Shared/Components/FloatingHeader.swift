@@ -5,7 +5,7 @@ import SwiftUI
 extension View {
     /// 页顶那一排全 App 只此一种（手机与 iPad、根页与推入页同一个）。画在哪由所在的地方定（`HeaderHost`），调用处不分。
     /// 推入页在系统导航栏里：中间与右边是导航栏里的两项，两项推入时就建好、一直在，标题与信息只在项里面换，让开也只是透明：推入转场期间系统不重建工具栏项，换项要等转场结束才显示；中间这一项不在时系统还会把标题当普通文字摆回中间。
-    /// 页自己画的那一排（窄屏的 Cue 页、宽屏的搜索页）：从中间长出的面板（`GrowPanel`）只能在这里长，导航栏里的项按栏高摆、画不到栏外。
+    /// 页自己画的那一排（手机每格的根页、宽屏的搜索页）：从中间长出的面板（`GrowPanel`）只能在这里长，导航栏里的项按栏高摆、画不到栏外。
     /// `hidden` 时整排让开，占的高度不变，内容的边距不跟着变（会话页看历史时用，见 `ChatFollow.showsHeader`）；左缘右滑返回照常（`BarFade`）。给了 `reveal` 时让开的那一条仍接点按，点它整排一起回来。标题同时是读屏、返回菜单与多任务切换器里的名字。
     /// 中间那块玻璃随内容定宽，这一页开着时只长不缩（`Widening`）：第二行的字来回换（规则文件存没存上、灵感改于多久前、会话在不在同步）时玻璃与标题都不动，
     /// 只在头一次出现更长的那一下当帧长宽。否决过（#36，数据都与 main 交替 3 轮，量的时候会话页的第二行还轮着写 Agent 的状态）：
@@ -45,10 +45,13 @@ extension View {
             trailing: trailing()))
     }
 
-    func floatingHeader<Center: View, Trailing: View>(
-        _ title: LocalizedStringResource, height: CGFloat = FloatingHeaderLayout.height, hasPanel: Bool = false, @ViewBuilder center: () -> Center, @ViewBuilder trailing: () -> Trailing
-    ) -> some View {
-        modifier(FloatingHeader(title: title, hidden: false, reveal: nil, height: height, hasPanel: hasPanel, center: center(), trailing: trailing()))
+    func floatingHeader<Center: View, Trailing: View>(_ title: LocalizedStringResource, @ViewBuilder center: () -> Center, @ViewBuilder trailing: () -> Trailing) -> some View {
+        modifier(FloatingHeader(title: title, hidden: false, reveal: nil, center: center(), trailing: trailing()))
+    }
+
+    /// 会从这一排长开成面板的页头（Cue 的名牌，`GrowPanel`）：两侧的钮由它自己摆（`HeadSides`），长开时撤掉。
+    func floatingHeader<Panel: View>(_ title: LocalizedStringResource, height: CGFloat, @ViewBuilder panel: () -> Panel) -> some View {
+        modifier(FloatingHeader(title: title, hidden: false, reveal: nil, height: height, hasPanel: true, center: panel(), trailing: EmptyView()))
     }
 
     func floatingHeader<Trailing: View>(_ title: LocalizedStringResource, detail: Dotted? = nil, @ViewBuilder trailing: () -> Trailing) -> some View {
@@ -81,6 +84,8 @@ extension EnvironmentValues {
 
 nonisolated enum FloatingHeaderLayout {
     static let height: CGFloat = 44
+    /// 手机每格根页的那一排（页自己画，`HeaderHost.page`）一样高，取 Cue 名牌的高：左上角拉侧栏的钮在三格里是同一处，换格时不动
+    static let root: CGFloat = 56
     static let margin = Spacing.page
     static let slot = height + 8
     static let largestType = DynamicTypeSize.xxLarge
@@ -110,15 +115,16 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
                     .underHead(height)
                     .readerHidden(covered)
             case .page, .panel:
-                let bar = PageBar(height: height, trailing: trailing.modifier(Yield(hidden: hidden)).readerHidden(covered)) {
+                let bar = PageBar(height: row, sides: !hasPanel, trailing: trailing.modifier(Yield(hidden: hidden)).readerHidden(covered)) {
                     middle.modifier(Yield(hidden: hidden)).readerHidden(covered && !grown).background { revealer(.capsule) }
+                        .frame(minHeight: hasPanel ? nil : row)
                 }
                 .onPreferenceChange(Grown.self) { grown = $0 }
                 if hasPanel {
                     // 原生栏外的按钮接不到点按；会展开的页头始终留在页面浮层，只让出收起高度。
                     content
                         .safeAreaPadding(.top, Bars.contentGap)
-                        .underHead(height)
+                        .underHead(row)
                         .readerHidden(covered)
                         .overlay(alignment: .top) { bar }
                 } else {
@@ -154,7 +160,9 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
         .animation(NoticeBanner.giveWay(workspace.noticeOnHead), value: workspace.noticeOnHead)
     }
 
-    private var clearance: CGFloat { height + Bars.contentGap }
+    private var row: CGFloat { host == .page ? max(height, FloatingHeaderLayout.root) : height }
+
+    private var clearance: CGFloat { row + Bars.contentGap }
 
     private var middle: some View {
         HStack(spacing: Spacing.item) { center }
@@ -239,6 +247,7 @@ private struct Yield: ViewModifier {
 /// 两边让到 `headInset`：iPad 会话条藏起时，顶上那排浮着的钮压在主区左上，中间那块在让出后的宽里居中。
 private struct PageBar<Middle: View, Trailing: View>: View {
     let height: CGFloat
+    let sides: Bool
     let trailing: Trailing
     @ViewBuilder let middle: Middle
     @Environment(\.headInset) private var inset
@@ -246,17 +255,29 @@ private struct PageBar<Middle: View, Trailing: View>: View {
     var body: some View {
         GlassEffectContainer(spacing: Spacing.tight) {
             ZStack(alignment: .top) {
-                HStack {
-                    Spacer(minLength: Spacing.item)
-                    trailing
-                }
-                .glassCircle()
-                .frame(height: height)
+                if sides { HeadSides(height: height) { trailing } }
                 middle
             }
         }
         .padding(.leading, inset.leading)
         .padding(.trailing, inset.trailing)
+    }
+}
+
+/// 页自己画的那一排两侧的圆钮：手机每格的根页（`HeaderHost.page`）左边都是拉侧栏的那一颗，右边是这一页自己的钮。
+struct HeadSides<Trailing: View>: View {
+    let height: CGFloat
+    @ViewBuilder let trailing: Trailing
+    @Environment(\.headerHost) private var host
+
+    var body: some View {
+        HStack {
+            if host == .page { SidebarButton() }
+            Spacer(minLength: Spacing.item)
+            trailing
+        }
+        .glassCircle()
+        .frame(height: height)
     }
 }
 

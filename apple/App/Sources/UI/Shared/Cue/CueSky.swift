@@ -83,6 +83,9 @@ extension CueSky {
     enum Period: String {
         case dawn, day, dusk, night
 
+        /// 回复框以下那一截天是暗的：压在上面裸放的图形（手机底栏）用浅色的墨。跟着图走，换图时对一遍。
+        var dim: Bool { self == .day || self == .night }
+
         init(at moment: Date, dark: Bool, calendar: Calendar = .current) {
             if let pinned = DebugHooks.args.cueOpts.sky.flatMap(Period.init(rawValue:)) { self = pinned; return }
             guard !dark else { self = .night; return }

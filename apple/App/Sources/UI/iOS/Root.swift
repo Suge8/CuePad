@@ -79,8 +79,9 @@ struct RouteView: View {
         // 系统分组列表默认顶边清掉，第一行只按栏头安全区与 contentGap 让位。
         page.contentMargins(.top, 0, for: .scrollContent)
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
-            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方
+            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（Cue 页的底是天空，对话到回复框为止，不垫）
             .safeAreaPadding(.bottom, barClearance)
+            .overlay(alignment: .bottom) { if barClearance > 0, route != .cue { NarrowFloor(color: background, height: barClearance) } }
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)

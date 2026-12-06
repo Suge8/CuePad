@@ -8,21 +8,14 @@ struct CueHeader: View {
     @State private var expanded = DebugHooks.args.layoutOpts.cuePanel
     @State private var brain: AgentModelChoice?
 
-    nonisolated static let height: CGFloat = 56
+    nonisolated static let height = FloatingHeaderLayout.root
 
     var body: some View {
         let style = host == .page ? PlateStyle.fill : .compact
         ZStack(alignment: .top) {
             // 长开时面板盖住它们、读屏只读面板（模态，`GrowPanel`）：撤掉，不只是变透明——它们的玻璃与面板在同一个容器里由容器一起画，透明度管不到钮上的图标
             if !expanded, host == .page {
-                HStack {
-                    SidebarButton()
-                    Spacer(minLength: 0)
-                    RemoteMacButton()
-                }
-                .glassCircle()
-                .frame(height: Self.height)
-                .transition(.opacity)
+                HeadSides(height: Self.height) { RemoteMacButton() }.transition(.opacity)
             }
             plate(style)
         }

@@ -50,32 +50,52 @@ struct WideRail: View {
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }
 }
 
-/// 会话条底下那排全局的钮；手机的侧栏也是这一排（`NarrowSidebar`）。
+/// 会话条底下那排全局的钮；手机的侧栏也是这一排（`NarrowSidebar`），在那里两组各垫一块玻璃、浮在列表上。
 struct RailTools: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
         HStack(spacing: Spacing.tight) {
-            #if os(macOS)
-            RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
-            RailTool(icon: .instruction, help: "技能与规则") { workspace.show(.library) }
-            RailTool(icon: .settings, help: "设置（⌘,）") { workspace.show(.settings) }
-            UpdateButton().railTool()
-            #else
-            RailTool(icon: .search, help: "搜索") { workspace.openSearch() }
-            RailTool(icon: .instruction, help: "技能与规则") { workspace.push(.library) }
-            RailTool(icon: .settings, help: "设置") { workspace.push(.settings) }
-            UpdateButton().railTool()
-            // 手机上它在 Cue 页的页头
-            if workspace.layout == .wide { RemoteMacButton().railTool() }
-            #endif
+            HStack(spacing: Spacing.tight) {
+                #if os(macOS)
+                RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
+                RailTool(icon: .instruction, help: "技能与规则") { workspace.show(.library) }
+                RailTool(icon: .settings, help: "设置（⌘,）") { workspace.show(.settings) }
+                UpdateButton().railTool()
+                #else
+                RailTool(icon: .search, help: "搜索") { workspace.openSearch() }
+                RailTool(icon: .instruction, help: "技能与规则") { workspace.push(.library) }
+                RailTool(icon: .settings, help: "设置") { workspace.push(.settings) }
+                UpdateButton().railTool()
+                // 手机上它在 Cue 页的页头
+                if workspace.layout == .wide { RemoteMacButton().railTool() }
+                #endif
+            }
+            .modifier(Afloat(inset: Spacing.tight))
             Spacer(minLength: 0)
-            RailQuota()
+            RailQuota().modifier(Afloat(inset: Spacing.item))
         }
         .padding(.leading, RailTool.lead)
         .padding(.trailing, RowMetrics.bleed)
         .frame(height: Chrome.control)
         .floatingAbove { NoticeSlot(place: .rail) }
+    }
+
+    private struct Afloat: ViewModifier {
+        let inset: CGFloat
+        @Environment(Workspace.self) private var workspace
+
+        func body(content: Content) -> some View {
+            #if os(iOS)
+            if workspace.layout == .narrow {
+                content.padding(.horizontal, inset).frame(height: Chrome.control).glass(in: .capsule)
+            } else {
+                content
+            }
+            #else
+            content
+            #endif
+        }
     }
 }
 

@@ -12,13 +12,10 @@ struct NoticeBanner: View {
     }
 
     var body: some View {
-        let field = workspace.layout == .narrow && (workspace.mainRoute == .shelf || workspace.mainRoute == .progress)
         NoticeSlot(place: .head(fills: true))
-            .frame(maxWidth: field ? .infinity : Self.maxWidth)
+            .frame(maxWidth: Self.maxWidth)
             .frame(maxWidth: .infinity)
-            .padding(.leading, field ? FloatingHeaderLayout.margin : Self.sideClearance)
-            .padding(.trailing, Self.sideClearance)
-            .animation(Motion.fade, value: field)
+            .padding(.horizontal, Self.sideClearance)
             .containerCornerOffset(.horizontal, sizeToFit: true)
             .sensoryFeedback(trigger: workspace.notice) { _, notice in
                 guard let notice else { return nil }
