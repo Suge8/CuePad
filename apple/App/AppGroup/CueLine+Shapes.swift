@@ -74,7 +74,7 @@ nonisolated extension CueLine {
         return path
     }
 
-    /// 两头收细的一笔：从一头的 ends 倍粗到中间的 width、再收回去。从中间分成两半各画一笔：折成尖的（笑眼、出错的眼）尖上是圆的、不挤成一团
+    /// 两头收细的一笔（眉、声波）：从一头的 ends 倍粗到中间的 width、再收回去；从中间分成两半各画一笔，弯得急的地方轮廓不打结
     static func taper(_ pts: [CGPoint], width: Double, ends: Double) -> CGMutablePath {
         let half = pts.count / 2, path = CGMutablePath()
         for arm in [Array(pts[...half]), Array(pts[half...].reversed())] {
@@ -86,16 +86,49 @@ nonisolated extension CueLine {
 
     /// 圆角多边形：每个角按给的半径（不超过两边各一半）切成二次曲线
     static func roundPoly(_ pts: [CGPoint], _ radii: [Double]) -> CGPath {
-        let path = CGMutablePath(), n = pts.count
-        for i in 0..<n {
-            let a = pts[(i - 1 + n) % n], c = pts[i], b = pts[(i + 1) % n]
-            let v1 = CGPoint(x: a.x - c.x, y: a.y - c.y), v2 = CGPoint(x: b.x - c.x, y: b.y - c.y)
-            let l1 = max(hypot(v1.x, v1.y), 1e-6), l2 = max(hypot(v2.x, v2.y), 1e-6), r = min(radii[i], l1 * 0.48, l2 * 0.48)
-            let from = CGPoint(x: c.x + v1.x / l1 * r, y: c.y + v1.y / l1 * r), to = CGPoint(x: c.x + v2.x / l2 * r, y: c.y + v2.y / l2 * r)
-            if i == 0 { path.move(to: from) } else { path.addLine(to: from) }
-            path.addQuadCurve(to: to, control: c)
+        let path = CGMutablePath()
+        for (i, corner) in corners(pts, radii).enumerated() {
+            if i == 0 { path.move(to: corner.from) } else { path.addLine(to: corner.from) }
+            path.addQuadCurve(to: corner.to, control: corner.at)
         }
         path.closeSubpath()
         return path
+    }
+
+    /// 圆角多边形沿 shift 挪开后、原来那块露出的月牙（卡片右下加厚的那道边）。
+    /// 轮廓按角取样，背对 shift 的那面往里收进 shift 在法线上的那段，其余几处厚度为零：点数一定，逐帧的路径能插值
+    static func lip(_ pts: [CGPoint], _ radii: [Double], shift: CGPoint) -> CGPath {
+        let outline = corners(pts, radii).flatMap { c in
+            (0...6).map { j -> CGPoint in
+                let u = Double(j) / 6
+                return CGPoint(x: (1 - u) * (1 - u) * c.from.x + 2 * (1 - u) * u * c.at.x + u * u * c.to.x,
+                               y: (1 - u) * (1 - u) * c.from.y + 2 * (1 - u) * u * c.at.y + u * u * c.to.y)
+            }
+        }
+        let n = outline.count, center = CGPoint(x: outline.map(\.x).reduce(0, +) / Double(n), y: outline.map(\.y).reduce(0, +) / Double(n))
+        let inner = outline.indices.map { i -> CGPoint in
+            let a = outline[(i + n - 1) % n], b = outline[(i + 1) % n], p = outline[i]
+            let l = max(hypot(b.x - a.x, b.y - a.y), 1e-9)
+            var normal = CGPoint(x: (b.y - a.y) / l, y: -(b.x - a.x) / l)
+            if normal.x * (p.x - center.x) + normal.y * (p.y - center.y) < 0 { normal = CGPoint(x: -normal.x, y: -normal.y) }
+            let depth = max(0, -(normal.x * shift.x + normal.y * shift.y))
+            return CGPoint(x: p.x - normal.x * depth, y: p.y - normal.y * depth)
+        }
+        let path = CGMutablePath()
+        path.addLines(between: outline)
+        path.closeSubpath()
+        path.addLines(between: inner.reversed())
+        path.closeSubpath()
+        return path
+    }
+
+    private static func corners(_ pts: [CGPoint], _ radii: [Double]) -> [(from: CGPoint, at: CGPoint, to: CGPoint)] {
+        let n = pts.count
+        return (0..<n).map { i in
+            let a = pts[(i - 1 + n) % n], c = pts[i], b = pts[(i + 1) % n]
+            let v1 = CGPoint(x: a.x - c.x, y: a.y - c.y), v2 = CGPoint(x: b.x - c.x, y: b.y - c.y)
+            let l1 = max(hypot(v1.x, v1.y), 1e-6), l2 = max(hypot(v2.x, v2.y), 1e-6), r = min(radii[i], l1 * 0.48, l2 * 0.48)
+            return (CGPoint(x: c.x + v1.x / l1 * r, y: c.y + v1.y / l1 * r), c, CGPoint(x: c.x + v2.x / l2 * r, y: c.y + v2.y / l2 * r))
+        }
     }
 }

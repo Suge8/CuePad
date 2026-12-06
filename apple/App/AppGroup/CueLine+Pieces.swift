@@ -95,7 +95,8 @@ nonisolated extension CueLine {
             let k = sign.map { $0 < 0 ? min(p[.earLift], 0.04 * $0) : max(p[.earLift], 0.04 * $0) } ?? p[.earLift]
             return CGPoint(x: mid.x + k * r.x, y: mid.y + k * r.y)
         }
-        let cardPath = roundPoly([CGPoint(x: -hw, y: 0), CGPoint(x: -hw, y: -cardH), a, bb, CGPoint(x: hw, y: 0)].map(local), [corner, corner, 2.5, 2.5, corner])
+        let cardCorners = [CGPoint(x: -hw, y: 0), CGPoint(x: -hw, y: -cardH), a, bb, CGPoint(x: hw, y: 0)].map(local), cardRadii = [corner, corner, 2.5, 2.5, corner]
+        let cardPath = roundPoly(cardCorners, cardRadii)
         let earMid = local(mid)
         func relative(_ q: CGPoint) -> CGPoint { CGPoint(x: local(q).x - earMid.x, y: local(q).y - earMid.y) }
         let earPath = roundPoly([a, apex(b), bb].map(relative), [1, 2.5, 1])
@@ -188,8 +189,8 @@ nonisolated extension CueLine {
         if up { pieces.append(Piece(id: "c-ear", chain: body + [.ear], path: earPath, fill: .paper, strokes: [casingOf(w)])) }
         pieces.append(Piece(id: "card", chain: body, path: cardPath, fill: .paper, strokes: [Stroke(paint: .ink, width: w)]))
         // 右下的边加厚（卡片往左上挪一点、剩下的那道月牙涂墨）：像一张有厚度的卡，压得住
-        var lift = CGAffineTransform(translationX: -0.75 * (w / 2 + 2.2), y: -0.75 * (w / 2 + 2.2))
-        pieces.append(Piece(id: "lip", chain: body, path: cardPath.subtracting(cardPath.copy(using: &lift)!), fill: .ink, strokes: []))
+        let lift = -0.75 * (w / 2 + 2.2)
+        pieces.append(Piece(id: "lip", chain: body, path: lip(cardCorners, cardRadii, shift: CGPoint(x: lift, y: lift)), fill: .ink, strokes: []))
         if up {
             pieces.append(Piece(id: "ear", chain: body + [.ear], path: earPath, fill: .paper, strokes: [Stroke(paint: .ink, width: w)]))
             pieces.append(Piece(id: "chord", chain: body + [.ear], path: line([relative(a), relative(bb)]), strokes: [Stroke(paint: .ink, width: w)]))
