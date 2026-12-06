@@ -70,6 +70,13 @@ nonisolated extension CueLine {
     /// 卡片的宽高：身体里的点以卡片底边中点为原点、y 朝下，头顶是 (0, -card.height)
     static var card: CGSize { CGSize(width: cardW, height: cardH) }
 
+    /// 卡片的轮廓：身体里的各角（右上切掉的一角是耳朵）与各角的圆角半径，`roundPoly` 画
+    static var cardCorners: (points: [CGPoint], radii: [Double]) {
+        let hw = cardW / 2
+        return ([CGPoint(x: -hw, y: 0), CGPoint(x: -hw, y: -cardH), CGPoint(x: hw - fold, y: -cardH), CGPoint(x: hw, y: -cardH + fold), CGPoint(x: hw, y: 0)],
+                [corner, corner, 2.5, 2.5, corner])
+    }
+
     /// 身体里的点照 p 摆到画布上：先横竖缩放、斜切，再转，再挪
     static func canvas(_ q: CGPoint, _ p: Params) -> CGPoint {
         let s = tan(p[.skew] * .pi / 180), a = p[.rot] * .pi / 180
@@ -111,7 +118,7 @@ nonisolated extension CueLine {
             let k = sign.map { $0 < 0 ? min(p[.earLift], 0.04 * $0) : max(p[.earLift], 0.04 * $0) } ?? p[.earLift]
             return CGPoint(x: mid.x + k * r.x, y: mid.y + k * r.y)
         }
-        let cardPath = roundPoly([CGPoint(x: -hw, y: 0), CGPoint(x: -hw, y: -cardH), a, bb, CGPoint(x: hw, y: 0)].map(local), [corner, corner, 2.5, 2.5, corner])
+        let cardPath = roundPoly(cardCorners.points.map(local), cardCorners.radii)
         let earMid = local(mid)
         func relative(_ q: CGPoint) -> CGPoint { CGPoint(x: local(q).x - earMid.x, y: local(q).y - earMid.y) }
         let earPath = roundPoly([a, apex(b), bb].map(relative), [1, 2.5, 1])
