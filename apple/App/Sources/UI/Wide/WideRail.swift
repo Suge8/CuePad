@@ -85,7 +85,7 @@ struct RailTools: View {
         .glass(in: .capsule, shown: afloat)
         .padding(.leading, afloat ? RowMetrics.bleed : RailTool.lead)
         .padding(.trailing, RowMetrics.bleed)
-        .floatingAbove { NoticeSlot(place: .rail) }
+        .floatingAbove { NoticeSlot(place: .rail).padding(.leading, afloat ? RowMetrics.bleed : 0) }
     }
 }
 

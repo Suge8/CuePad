@@ -7288,6 +7288,22 @@
         }
       }
     },
+    "其余等你的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More That Need You"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其余等你的"
+          }
+        }
+      }
+    },
     "内容" : {
       "localizations" : {
         "en" : {

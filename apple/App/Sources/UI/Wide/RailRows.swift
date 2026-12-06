@@ -146,11 +146,15 @@ struct RailSessions: View {
     let marked: Set<String>
     /// 窗口里看得见的那一页（`WideRail.page`）。
     let page: Route?
+    /// 等你的卡最多露几张，再多的收成一行、点开全露（点开过就一直全露，到点收起为止）；只多一张不收，一行换一张卡不值。
+    /// nil 是全露。手机的侧栏给了：六张卡占掉半屏，项目被挤出第一屏。
+    var waitingCap: Int?
     let open: (SessionState, SessionRail.Opening) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppServices.self) private var services
+    @State private var waitingUnfolded = false
 
     private var expanded: Set<UUID> { services.settings.railOpenProjects }
 
@@ -171,13 +175,20 @@ struct RailSessions: View {
     var body: some View {
         let rows = SessionRailRows(data, pulse: workspace.pulse)
         let byProject = Dictionary(grouping: rows.advancing) { $0.session.projectID ?? Project.defaultID }
+        let cap = waitingCap.flatMap { rows.waiting.count > $0 + 1 ? $0 : nil }
+        let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         ScrollView {
             VStack(spacing: Chrome.groupGap) {
                 if !rows.waiting.isEmpty {
                     VStack(spacing: Spacing.tight) {
                         SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .group, count: rows.waiting.count, countInk: TaskBoard.Column.waiting.countInk(palette))
                             .railGroupHeader()
-                        ForEach(rows.waiting) { cell($0) }
+                        ForEach(rows.waiting.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
+                        if let cap {
+                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : rows.waiting.count - cap) {
+                                withAnimation(motion) { waitingUnfolded.toggle() }
+                            }
+                        }
                     }
                     .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
@@ -192,8 +203,8 @@ struct RailSessions: View {
             }
             .padding(.horizontal, RowMetrics.bleed)
             .safeAreaPadding(.bottom, Chrome.fade)
-            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: expanded)
-            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: rows.waiting.map(\.id))
+            .animation(motion, value: expanded)
+            .animation(motion, value: rows.waiting.map(\.id))
         }
         .scrollIndicators(.hidden)
         .fades(.bottom)

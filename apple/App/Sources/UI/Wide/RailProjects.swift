@@ -67,14 +67,16 @@ struct RailProjectRow: View {
         .accessibilityValue(running > 0 ? Text(running, format: .number) : Text(verbatim: ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .overlay(alignment: .leading) {
-            if !RailInput.touch { fold.opacity(hovering ? 1 : 0).offset(x: (Chrome.icon - ControlSize.inline.height) / 2) }
+            if !RailInput.touch { fold(.inline).opacity(hovering ? 1 : 0).offset(x: (Chrome.icon - ControlSize.inline.height) / 2) }
         }
         .overlay(alignment: .trailing) {
-            // 触屏（iPad 的会话条、手机的侧栏）没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的第一行（`RailProjectSessions`），也在长按菜单里
-            Group {
-                if RailInput.touch { fold } else { RailHoverTool("新会话", .add, action: start).opacity(hovering ? 1 : 0) }
+            // 触屏（iPad 的会话条、手机的侧栏）没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的第一行（`RailProjectSessions`），也在长按菜单里。
+            // 它接手指的那一块有整行高（`ControlSize.regular`）：紧挨着"点整行进项目"，小了一点偏就进了项目；图形照旧在行尾那一格正中
+            if RailInput.touch {
+                fold(.regular).offset(x: RailHoverTool.overhang + (ControlSize.regular.height - ControlSize.inline.height) / 2)
+            } else {
+                RailHoverTool("新会话", .add, action: start).opacity(hovering ? 1 : 0).offset(x: RailHoverTool.overhang)
             }
-            .offset(x: RailHoverTool.overhang)
         }
         .onHover { hovering = $0 }
         #if os(macOS)
@@ -83,11 +85,11 @@ struct RailProjectRow: View {
         .animation(Motion.fade, value: hovering)
     }
 
-    private var fold: some View {
+    private func fold(_ size: ControlSize) -> some View {
         Button(action: toggle) {
             Chevron(.forward).foregroundStyle(palette.ink2).rotationEffect(.degrees(open ? 90 : 0))
         }
-        .buttonStyle(ControlButtonStyle(kind: .icon, size: .inline))
+        .buttonStyle(ControlButtonStyle(kind: .icon, size: size))
         .help(open ? Text("收起") : Text("展开"))
         .accessibilityLabel(open ? Text("收起") : Text("展开"))
         .accessibilityValue(Text(verbatim: project.shownName))
@@ -156,6 +158,21 @@ struct RailProjectSessions: View {
     }
 
     private func fold(_ icon: Icon, _ title: Text, count: Int? = nil, action: @escaping () -> Void) -> some View {
+        RailFold(icon: icon, title: title, count: count, action: action)
+            .padding(.leading, SessionRailCell.indent)
+            .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .identity))
+    }
+}
+
+/// 会话条里收着一截的那一行（更早的会话、其余等你的、收起）：小字，行尾是收着几个。
+struct RailFold: View {
+    let icon: Icon
+    let title: Text
+    var count: Int?
+    let action: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         Button(action: action) {
             RailLine(leadWidth: SessionRailCell.mark) {
                 Image(icon).font(Glyph.small)
@@ -167,7 +184,5 @@ struct RailProjectSessions: View {
             .font(Typography.caption).foregroundStyle(palette.ink3)
         }
         .buttonStyle(RowStyle())
-        .padding(.leading, SessionRailCell.indent)
-        .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .identity))
     }
 }

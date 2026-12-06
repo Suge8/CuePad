@@ -2,7 +2,7 @@
 import CueStore
 import SwiftUI
 
-/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、蒙上毛玻璃，侧栏从左边滑到它上面。
+/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、蒙上一片糊开的天色（`SidebarVeil`），侧栏从左边滑到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
 /// 去过的几格都挂着、不在眼前的藏起（没去过的不建，读屏读不到藏着的）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
@@ -22,8 +22,8 @@ struct NarrowRoot: View {
         ZStack(alignment: .leading) {
             tabs
                 .overlay {
-                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃（`SidebarVeil`），侧栏就压在这层上，没有自己的底；点侧栏那一列右边空着的地方收回。
-                    SidebarVeil()
+                    // 侧栏拉出来时这几格留在原处、蒙上一层（`SidebarVeil`），侧栏就压在这层上，没有自己的板；点侧栏那一列右边空着的地方收回。
+                    SidebarVeil(period: CueSky.Period(at: .now, dark: palette.dark))
                         .modifier(VeilFade(progress: progress))
                         .contentShape(.rect)
                         .onTapGesture { workspace.sidebarOpen = false }
@@ -44,6 +44,7 @@ struct NarrowRoot: View {
         }
         .gesture(NarrowPan(slide: slide, workspace: workspace, reduceMotion: reduceMotion))
         .background { NarrowKeyboard(sidebarOpen: open) }
+        .sensoryFeedback(.impact(weight: .light), trigger: open)
         .task {
             await NextFrame.drawn()
             firstFrameDrawn = true
@@ -85,25 +86,33 @@ struct NarrowRoot: View {
     }
 }
 
-/// 侧栏底下那层：整屏一层最薄的毛玻璃，把那一页糊成一团团颜色；左边字底下再垫一层页底色，压成素净的底。
-/// 垫的那层往右渐渐薄下去、右边那一页的颜色透出来；薄厚不是一条直边，右边上下各有一团厚的。
-/// 不让那一页清楚地透出来：露出的是半截钮、半行字，清楚着反而乱。只一层毛玻璃：糊整屏的活每帧只做一遍。
+/// 侧栏底下那层：此刻的天（Cue 页的那张，`CueSky.Period`）蒙一层最薄的毛玻璃、糊成一片颜色，三格拉出来都是这一片；左边字底下再垫一层页底色，压成素净的底。
+/// 垫的那层往右渐渐薄下去、天色透出来；薄厚不是一条直边，右边上下各有一团厚的。
+/// 天是这一层自己带的，不靠底下那一页透上来：进展、项目两格的页底是灰的，透上来只有一片灰白。
+/// 否决过把整层画一次成图（`drawingGroup`，想省掉每帧的糊）：模拟器 Release 上开合的主线程指令多一半、滑动掉帧，静置也没省。
 private struct SidebarVeil: View {
+    let period: CueSky.Period
     @Environment(\.palette) private var palette
+    @State private var sky: UIImage?
 
     var body: some View {
-        let ground = palette.veilGlass, thin = palette.veilGlass.opacity(0)
+        let ground = palette.solidGlass, thin = palette.solidGlass.opacity(0)
         ZStack {
+            if let sky { Color.clear.overlay { Image(uiImage: sky).resizable().scaledToFill() }.clipped() }
             Rectangle().fill(.ultraThinMaterial)
             LinearGradient(colors: [ground, ground, thin], startPoint: .leading, endPoint: .trailing)
             EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 1.05, y: 0.12), endRadiusFraction: 0.36)
             EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 0.8, y: 0.92), endRadiusFraction: 0.46)
         }
         .ignoresSafeArea()
+        // 铺的是缩小的一张：反正要糊开，原图解开常驻 6 MB（收着也占着）。在主线程外缩，不进启动的第一帧
+        .task(id: period) { sky = await UIImage(named: period.asset(wide: false))?.byPreparingThumbnail(ofSize: Self.haze) }
     }
+
+    private static let haze = CGSize(width: 64, height: 96)
 }
 
-/// 侧栏拉到一半那层毛玻璃就蒙满：侧栏滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起。
+/// 侧栏拉到一半那一层就蒙满：侧栏滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起。
 /// 蒙多少是拉出几成的函数、不是另一段动画，所以逐帧算（`Animatable`）：手指拖着与弹簧走着是同一条线。
 private struct VeilFade: ViewModifier, Animatable {
     var progress: CGFloat
