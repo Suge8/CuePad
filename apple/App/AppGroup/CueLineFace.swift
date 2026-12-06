@@ -67,6 +67,8 @@ extension Palette {
         case .paper: cueCard
         case .flap: cueFlap
         case .echo: signal(.asks).fill
+        case .mark: dark ? cueCard : cueInk
+        case .markEdge: dark ? .clear : cueCard
         case .ring:
             switch beat {
             case .resting: cueCalm

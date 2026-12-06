@@ -76,6 +76,7 @@ struct CueLockScreen: View {
     let now: CueNow
     let stale: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.self) private var environment
 
     /// 系统给锁屏这一块封顶 160pt。
     private static let height: CGFloat = 158
@@ -94,13 +95,17 @@ struct CueLockScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .frame(height: Self.height)
         .background(alignment: .bottomTrailing) {
+            // 卡的底是状态色、与系统深浅无关：头像身子外面的小记号按这张卡的深浅取色（`CueLine.Paint.mark`）
             CueLineFace(now.beat).frame(width: Self.figure, height: Self.figure)
+                .environment(\.colorScheme, Self.dark(signal.fill.resolve(in: environment)) ? .dark : .light)
                 .rotationEffect(.degrees(-5)).offset(x: -8, y: 24)
         }
         .opacity(stale ? CueActivityViews.staleOpacity : 1)
         .activityBackgroundTint(signal.fill)
         .activitySystemActionForegroundColor(signal.ink)
     }
+
+    private static func dark(_ c: Color.Resolved) -> Bool { 0.2126 * Double(c.red) + 0.7152 * Double(c.green) + 0.0722 * Double(c.blue) < 0.5 }
 
     private func content(_ poster: Poster, _ signal: Palette.Signal, rows: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
