@@ -4,7 +4,7 @@ import SwiftUI
 extension CueLineRigView {
     /// 各笔的颜色（`Palette.cue`）按此刻的深浅解析好；环的颜色每拍一个，换拍时新旧两色都要
     struct Paints: Equatable {
-        var ink, paper, flap, echo: CGColor
+        var ink, paper, flap, echo, mark, markEdge: CGColor
         var ring: [CueBeat: CGColor]
         /// 环上是流动的一圈颜色的那几拍（`CueLine.ringLap`）：一圈 `stops` 个色（`cueFlow`），与静止那一刻的那组
         var flows: [CueBeat: Flow]
@@ -19,6 +19,7 @@ extension CueLineRigView {
         init(_ palette: Palette, in environment: EnvironmentValues) {
             func cg(_ color: Color) -> CGColor { color.resolve(in: environment).cgColor }
             (ink, paper, flap, echo) = (cg(palette.cueInk), cg(palette.cueCard), cg(palette.cueFlap), cg(palette.cue(.echo, .waiting)))
+            (mark, markEdge) = (cg(palette.cue(.mark, .resting)), cg(palette.cue(.markEdge, .resting)))
             ring = Dictionary(uniqueKeysWithValues: CueBeat.allCases.map { ($0, cg(palette.cue(.ring, $0))) })
             flows = [:]
             let n = Self.stops
@@ -37,6 +38,8 @@ extension CueLineRigView {
             case .flap: flap
             case .ring: ring[beat]!
             case .echo: echo
+            case .mark: mark
+            case .markEdge: markEdge
             }
         }
 
