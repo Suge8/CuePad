@@ -70,7 +70,9 @@ final class CueWatch {
         canHear = presence != .disabled
         sending = if case .sending = presence { true } else { false }
         noteWake(digest.woke, catchingUp: catchingUp(digest.hostID))
-        noteAsking(digest.tally.waiting, here: local.here, catchingUp: catchingUp)
+        let asked = noteAsking(digest.tally.waiting, here: local.here, catchingUp: catchingUp)
+        let left = noteLeft(digest.state?.left ?? [], replies: digest.tally.replies, catchingUp: catchingUp(digest.hostID))
+        if asked || left { stir.mark(.needed) }
         let next = AppServices.cueNow(digest, at: moment, local: local).aged(to: .now)
         if !next.same(as: now) { show(next) }
         unread = digest.unread
@@ -85,15 +87,17 @@ final class CueWatch {
     @ObservationIgnored private var asking: [String: String]?
     /// 本机会话桥亲眼看到转成等你、库里还没算它在等你的会话
     @ObservationIgnored private var turned: Set<String> = []
+    /// 上一次读出时 Cue 记下的"留给你回"（`CueState.left`）；nil 是还没读过
+    @ObservationIgnored private var leftSeen: Set<CueLeft>?
     @ObservationIgnored private var releasing: Task<Void, Never>?
 
-    /// 有会话转成等你，头像"欸？"一下：同一个会话这次读出在等你、上一次不在。
+    /// 有会话转成在等你（问你）：同一个会话这次读出在等你、上一次不在。
     /// 本机的会话只认会话桥亲眼看到转过来的（`sessionWaiting`）：库里本机会话的状态是上次关 App 前留下的，
     /// 关着时转成等你、启动后重连报上来的，在库里看着也像刚转过来。别的设备的会话在追赶同步时到的不算（那是不在眼前时发生的）。
-    private func noteAsking(_ waits: [CueTally.Wait], here: String?, catchingUp: (String?) -> Bool) {
+    private func noteAsking(_ waits: [CueTally.Wait], here: String?, catchingUp: (String?) -> Bool) -> Bool {
         let now = Dictionary(waits.map { ($0.session.sessionID, $0.session.hostID) }) { first, _ in first }
         defer { asking = now }
-        guard let before = asking else { return }
+        guard let before = asking else { return false }
         var stirred = false
         for (sessionID, host) in now where before[sessionID] == nil {
             if host == here {
@@ -102,7 +106,17 @@ final class CueWatch {
                 stirred = true
             }
         }
-        if stirred { stir.mark(.needed) }
+        return stirred
+    }
+
+    /// Cue 把一个会话留给你回：它记下的那份（`CueState.left`，Cue 的工具在 `cuepad mcp` 进程里写、值班时自动留的在本进程写）这次多了一条，
+    /// 且这个会话算在等你回里。照库里这份判，住 Cue 的 Mac 与别的设备一样；按会话状态推算出来的"留给你"不在这份里，两头都不算。
+    private func noteLeft(_ left: [CueLeft], replies: [CueTally.Reply], catchingUp: Bool) -> Bool {
+        let now = Set(left)
+        defer { leftSeen = now }
+        guard let before = leftSeen, !catchingUp else { return false }
+        let counted = Set(replies.map(\.session.sessionID))
+        return now.subtracting(before).contains { counted.contains($0.sessionID) }
     }
 
     /// 本机会话桥看到一个会话转成等你（waiting）或离开等你：库里已算它在等你就"欸？"，还没算就等读出来再说；离开了就作罢（Cue 答掉了、结束了）
