@@ -7,7 +7,7 @@ import UIKit
 final class NarrowSlide {
     var progress: CGFloat = 0
 
-    /// 侧栏那一列多宽、也是手指拖多远算全开：字靠左排成窄窄一列，右边空着（点它收回），大屏上不无限变宽。
+    /// 侧栏那一列多宽、也是手指拖多远算全开：只占左边一列，右边空着（点它收回），大屏上不无限变宽。
     nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width * 0.78, 320) }
 
     func set(open: Bool, velocity: CGFloat = 0, reduceMotion: Bool) {
@@ -15,7 +15,8 @@ final class NarrowSlide {
         let distance = target - progress
         guard distance != 0 else { return }
         let speed = velocity / distance
-        withAnimation(Motion.spatial(Motion.nudge(velocity: speed), reduceMotion: reduceMotion)) { progress = target }
+        // 走的是大半屏宽：远距离的那根弹簧（`travel`），短的那根前一百毫秒就走完大半，看着是一跳
+        withAnimation(Motion.spatial(Motion.travel(velocity: speed), reduceMotion: reduceMotion)) { progress = target }
     }
 }
 

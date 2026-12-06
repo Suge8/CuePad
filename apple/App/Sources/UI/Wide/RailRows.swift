@@ -196,7 +196,7 @@ struct RailSessions: View {
             .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: rows.waiting.map(\.id))
         }
         .scrollIndicators(.hidden)
-        .fadesAtBottom()
+        .fades(.bottom)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onChange(of: page) { _, route in
             if case .project(let id)? = route, !expanded.contains(id) { expand { $0.insert(id) } }
@@ -222,14 +222,11 @@ struct RailSessions: View {
     private static let projectCap = 7
 
     private func shownProjects(running: [UUID: [SessionRailRows.Item]]) -> [Project] {
-        Self.listed(workspace.catalog?.projects ?? []) {
-            running[$0.id] != nil || $0.isPinned || expanded.contains($0.id) || page == .project($0.id)
+        let all = workspace.catalog?.projects ?? []
+        func kept(_ project: Project) -> Bool {
+            running[project.id] != nil || project.isPinned || expanded.contains(project.id) || page == .project(project.id)
         }
-    }
-
-    /// 列哪几个项目（手机的侧栏也按它，`NarrowSidebar`）：`kept` 的都留，其余按原来的次序补到 `projectCap` 个。
-    static func listed(_ all: [Project], kept: (Project) -> Bool) -> [Project] {
-        var room = projectCap - all.count(where: kept)
+        var room = Self.projectCap - all.count(where: kept)
         return all.filter { project in
             if kept(project) { return true }
             room -= 1

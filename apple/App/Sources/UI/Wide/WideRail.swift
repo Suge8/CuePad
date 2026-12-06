@@ -50,11 +50,10 @@ struct WideRail: View {
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }
 }
 
-/// 会话条底下那排全局的钮与额度：宽屏里钮靠左、额度靠右；手机的侧栏也是这一排（`NarrowSidebar`），在那里连成一块玻璃、靠左。
+/// 会话条底下那排全局的钮与额度，钮靠左、额度靠右；手机的侧栏也是这一排（`NarrowSidebar`），那里没有底，这一排垫一块玻璃、两头与上面的卡对齐。
 struct RailTools: View {
     @Environment(Workspace.self) private var workspace
 
-    /// 手机的侧栏里连成一块玻璃、靠左
     private var afloat: Bool {
         #if os(iOS)
         workspace.layout == .narrow
@@ -64,30 +63,27 @@ struct RailTools: View {
     }
 
     var body: some View {
-        HStack(spacing: afloat ? Spacing.item : Spacing.tight) {
-            HStack(spacing: Spacing.tight) {
-                #if os(macOS)
-                RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
-                RailTool(icon: .instruction, help: "技能与规则") { workspace.show(.library) }
-                RailTool(icon: .settings, help: "设置（⌘,）") { workspace.show(.settings) }
-                UpdateButton().railTool()
-                #else
-                RailTool(icon: .search, help: "搜索") { workspace.openSearch() }
-                RailTool(icon: .instruction, help: "技能与规则") { workspace.push(.library) }
-                RailTool(icon: .settings, help: "设置") { workspace.push(.settings) }
-                UpdateButton().railTool()
-                // 手机上它在 Cue 页的页头
-                if workspace.layout == .wide { RemoteMacButton().railTool() }
-                #endif
-            }
-            if !afloat { Spacer(minLength: 0) }
+        HStack(spacing: Spacing.tight) {
+            #if os(macOS)
+            RailTool(icon: .search, help: "搜索（⌘K）") { workspace.searching.toggle() }.disabled(!workspace.isLibraryReady)
+            RailTool(icon: .instruction, help: "技能与规则") { workspace.show(.library) }
+            RailTool(icon: .settings, help: "设置（⌘,）") { workspace.show(.settings) }
+            UpdateButton().railTool()
+            #else
+            RailTool(icon: .search, help: "搜索") { workspace.openSearch() }
+            RailTool(icon: .instruction, help: "技能与规则") { workspace.push(.library) }
+            RailTool(icon: .settings, help: "设置") { workspace.push(.settings) }
+            UpdateButton().railTool()
+            // 手机上它在 Cue 页的页头
+            if workspace.layout == .wide { RemoteMacButton().railTool() }
+            #endif
+            Spacer(minLength: 0)
             RailQuota()
         }
         .frame(height: Chrome.control)
         .padding(.horizontal, afloat ? Spacing.tight : 0)
         .glass(in: .capsule, shown: afloat)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, RailTool.lead)
+        .padding(.leading, afloat ? RowMetrics.bleed : RailTool.lead)
         .padding(.trailing, RowMetrics.bleed)
         .floatingAbove { NoticeSlot(place: .rail) }
     }

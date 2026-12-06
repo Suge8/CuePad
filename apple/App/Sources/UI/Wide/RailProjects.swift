@@ -70,7 +70,7 @@ struct RailProjectRow: View {
             if !RailInput.touch { fold.opacity(hovering ? 1 : 0).offset(x: (Chrome.icon - ControlSize.inline.height) / 2) }
         }
         .overlay(alignment: .trailing) {
-            // 触屏（iPad 的会话条）没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的第一行（`RailProjectSessions`），也在长按菜单里
+            // 触屏（iPad 的会话条、手机的侧栏）没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的第一行（`RailProjectSessions`），也在长按菜单里
             Group {
                 if RailInput.touch { fold } else { RailHoverTool("新会话", .add, action: start).opacity(hovering ? 1 : 0) }
             }

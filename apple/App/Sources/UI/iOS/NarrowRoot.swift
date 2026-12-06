@@ -22,9 +22,9 @@ struct NarrowRoot: View {
         ZStack(alignment: .leading) {
             tabs
                 .overlay {
-                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃（`SidebarVeil`），侧栏的字就压在这层上，没有自己的底；点侧栏那一列右边空着的地方收回。
-                    // 拉到一半就蒙满：字滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起
-                    SidebarVeil().opacity(min(1, progress * 2))
+                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃（`SidebarVeil`），侧栏就压在这层上，没有自己的底；点侧栏那一列右边空着的地方收回。
+                    SidebarVeil()
+                        .modifier(VeilFade(progress: progress))
                         .contentShape(.rect)
                         .onTapGesture { workspace.sidebarOpen = false }
                         .allowsHitTesting(open)
@@ -32,12 +32,14 @@ struct NarrowRoot: View {
                 }
                 .readerHidden(open)
             // 藏着的侧栏不进启动的第一帧：真机（17 Pro）冷启动排第一帧要 1.15 秒，它在里面；等第一页上屏再排，划出来时照样已经在。
+            // 藏着时先把展开的项目底下的会话读好（`pagePrefetch`）：不然第一次拉出来的那一帧在主线程上读库，起步卡一下、行在滑的半路冒出来
             if open || firstFrameDrawn {
                 NarrowSidebar()
-                    .visualEffect { effect, proxy in effect.offset(x: (progress - 1) * NarrowSlide.reach(in: proxy.size.width)).opacity(progress) }
+                    .visualEffect { effect, proxy in effect.offset(x: (progress - 1) * NarrowSlide.reach(in: proxy.size.width)) }
                     .allowsHitTesting(progress == 1)
                     .readerHidden(!open)
                     .environment(\.pageActive, open)
+                    .environment(\.pagePrefetch, !open)
             }
         }
         .gesture(NarrowPan(slide: slide, workspace: workspace, reduceMotion: reduceMotion))
@@ -83,24 +85,35 @@ struct NarrowRoot: View {
     }
 }
 
-/// 侧栏底下那层毛玻璃，两层：整屏一层最薄的，把那一页糊成一团团颜色；左边字底下再蒙一层厚的，压成素净的底。
-/// 厚的那层往右渐渐薄下去、右边那一页的颜色透出来；薄厚不是一条直边，右边上下各有一团厚的。
-/// 不让那一页清楚地透出来：露出的是半截钮、半行字，清楚着反而乱。
+/// 侧栏底下那层：整屏一层最薄的毛玻璃，把那一页糊成一团团颜色；左边字底下再垫一层页底色，压成素净的底。
+/// 垫的那层往右渐渐薄下去、右边那一页的颜色透出来；薄厚不是一条直边，右边上下各有一团厚的。
+/// 不让那一页清楚地透出来：露出的是半截钮、半行字，清楚着反而乱。只一层毛玻璃：糊整屏的活每帧只做一遍。
 private struct SidebarVeil: View {
+    @Environment(\.palette) private var palette
+
     var body: some View {
+        let ground = palette.veilGlass, thin = palette.veilGlass.opacity(0)
         ZStack {
             Rectangle().fill(.ultraThinMaterial)
-            Rectangle().fill(.thinMaterial)
-                .mask {
-                    ZStack {
-                        LinearGradient(colors: [.black, .black, .clear], startPoint: .leading, endPoint: UnitPoint(x: 1, y: 0.5))
-                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 1.05, y: 0.12), endRadiusFraction: 0.36)
-                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 0.8, y: 0.92), endRadiusFraction: 0.46)
-                    }
-                }
+            LinearGradient(colors: [ground, ground, thin], startPoint: .leading, endPoint: .trailing)
+            EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 1.05, y: 0.12), endRadiusFraction: 0.36)
+            EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 0.8, y: 0.92), endRadiusFraction: 0.46)
         }
         .ignoresSafeArea()
     }
+}
+
+/// 侧栏拉到一半那层毛玻璃就蒙满：侧栏滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起。
+/// 蒙多少是拉出几成的函数、不是另一段动画，所以逐帧算（`Animatable`）：手指拖着与弹簧走着是同一条线。
+private struct VeilFade: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View { content.opacity(min(1, progress * 2)) }
 }
 
 extension EnvironmentValues {
