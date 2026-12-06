@@ -55,7 +55,7 @@ private extension Mascot {
         case .welcome: CGPoint(x: 3, y: -13)
         case .empty: CGPoint(x: -4, y: -8)
         case .search: CGPoint(x: 0, y: -4)
-        case .trash: CGPoint(x: -7, y: 2)
+        case .trash: CGPoint(x: -7, y: 0)
         case .clean: CGPoint(x: -6, y: -8)
         case .error: CGPoint(x: -12, y: -1)
         case .hello: CGPoint(x: -4, y: -8)
@@ -117,11 +117,11 @@ private struct Pen {
     }
 
     private func search() {
-        let p = CueLine.still(of: .resting).with([.ringArc: 0, .earLift: 1, .gazeX: 3, .eyeLength: 10])
+        let p = CueLine.still(of: .resting).with([.ringArc: 0, .earLift: 1, .gazeX: 3, .eyeLength: 8])
         ground(under: p)
         cue(p)
         let eye = CueLine.canvas(CueLine.eye(1, p), p)
-        let c = CGPoint(x: eye.x + 4, y: eye.y - 1), r = 16.0, w = tier.width
+        let c = CGPoint(x: eye.x + 4, y: eye.y - 1), r = 17.0, w = tier.width, zoom = 1.3
         let handle = CGMutablePath(), d = CGPoint(x: cos(Double.pi / 4), y: sin(Double.pi / 4))
         handle.addLines(between: [CGPoint(x: c.x + d.x * (r + w / 2), y: c.y + d.y * (r + w / 2)), CGPoint(x: c.x + d.x * (r + 18), y: c.y + d.y * (r + 18))])
         let rim = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
@@ -129,9 +129,9 @@ private struct Pen {
         var glass = context
         glass.clip(to: rim)
         glass.translateBy(x: c.x, y: c.y)
-        glass.scaleBy(x: 1.6, y: 1.6)
+        glass.scaleBy(x: zoom, y: zoom)
         glass.translateBy(x: -eye.x, y: -eye.y)
-        Pen(context: glass, scale: scale * 1.6, palette: palette, beat: beat).cue(p)
+        Pen(context: glass, scale: scale * zoom, palette: palette, beat: beat).cue(p)
         var catchlight = Path()
         catchlight.addArc(center: c, radius: 4.5, startAngle: .degrees(195), endAngle: .degrees(250), clockwise: false)
         context.stroke(catchlight, with: .color(palette.onFill), style: StrokeStyle(lineWidth: tier.fine * 0.6, lineCap: .round))
@@ -143,7 +143,7 @@ private struct Pen {
     }
 
     private func trash() {
-        let p = CueLine.still(of: .resting).with([.ringArc: 0, .ty: 2, .rot: 4, .earLift: 1, .eyeLength: 11, .gazeX: -2, .gazeY: 1])
+        let p = CueLine.still(of: .resting).with([.ringArc: 0, .ty: 0, .rot: 4, .earLift: 1, .eyeLength: 11, .gazeX: -2, .gazeY: 1])
         let rim = CGPoint(x: 50, y: 63), rx = 35.0, ry = 6.5, bottom = 108.0, foot = 25.0
         func edge(_ t: Double) -> CGPoint { CGPoint(x: rim.x + rx * cos(t), y: rim.y + ry * sin(t)) }
         let mouth = Path(ellipseIn: CGRect(x: rim.x - rx, y: rim.y - ry, width: 2 * rx, height: 2 * ry)).cgPath
@@ -200,19 +200,10 @@ private struct Pen {
     }
 
     private func hello() {
-        let p = CueLine.still(of: .resting).with([.rot: -9, .ty: -2, .earLift: 1.7, .earTwist: -10, .eyeLength: 12, .eyeScaleR: 0, .ringY: 64, .ringTilt: -4])
+        let p = CueLine.still(of: .resting).with([.rot: -9, .ty: -2, .earLift: 1.7, .earTwist: -10, .eyeLength: 12, .winkR: 1, .ringY: 64, .ringTilt: -4])
         ground(under: p)
         cue(p)
         shine { CueLine.ring($0, p) }
-        let shut = CueLine.pose(.done), a = p[.rot] * .pi / 180
-        let arc = CueLine.stick(shut[.eyeLength], shut[.eyeAngle], shut[.eyeBend], shut[.eyeSharp])
-        // 右眼缩到长度 0 时 CueLine 仍画出一个圆点（圆头线帽）：眨眼那道弧的顶点压在它上面盖住
-        let eye = CueLine.canvas(CueLine.eye(1, p), p), apex = arc[arc.count / 2]
-        let wink = arc.map { q in
-            let d = CGPoint(x: q.x - apex.x, y: q.y - apex.y - 1.5)
-            return CGPoint(x: eye.x + d.x * cos(a) - d.y * sin(a), y: eye.y + d.x * sin(a) + d.y * cos(a))
-        }
-        context.stroke(Path(CueLine.line(wink)), with: .color(ink), style: StrokeStyle(lineWidth: tier.eye, lineCap: .round, lineJoin: .round))
         stars([(CGPoint(x: 97, y: 38), 7)])
     }
 
