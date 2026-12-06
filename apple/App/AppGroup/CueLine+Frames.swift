@@ -7,7 +7,7 @@ nonisolated extension CueLine {
     enum Frame: Hashable, Sendable {
         /// 身体：以底边中点为原点、转角；scale 是呼吸、挤压（相对静止时）
         case figure, figureScale
-        case ear, eye(Int), brow, burst(Int)
+        case ear, eye(Int), brow, mouth, burst(Int)
         /// 腿以脚为原点，不随身体转
         case leg(Int)
         /// 环：以环心为原点、转角；scale 是两个半径相对静止时；hang 是出错时吊着的那半截

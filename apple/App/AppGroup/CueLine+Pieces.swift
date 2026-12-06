@@ -157,6 +157,22 @@ nonisolated extension CueLine {
             }
             pieces.append(Piece(id: "brow", chain: body + [.brow], path: taper(pts, width: fine * 1.15, ends: 0.5), fill: .ink, strokes: []))
         }
+        // 嘴：两眼之间偏下，上沿钉在眼下面、往下张（像下巴掉下来，不长成两眼中间的第三只眼）；形按静止时（会动的那只里是这一帧）画，大小相对它缩放
+        if full > 0, b[.mouth] > 0.02 {
+            func size(_ p: Params) -> CGSize {
+                let m = min(1, max(0, p[.mouth]))
+                return CGSize(width: p[.mouthWidth] * (0.5 + 0.5 * m), height: 2 + 15 * m)
+            }
+            func top(_ p: Params) -> CGPoint {
+                let l = eye(-1, p), r = eye(1, p)
+                return local(CGPoint(x: (l.x + r.x) / 2, y: max(l.y, r.y) + 8 + tier.eyeLift))
+            }
+            let s = size(b), now = size(p)
+            places[.mouth] = Placement(position: top(p), scale: CGSize(width: now.width / s.width, height: now.height / s.height), opacity: min(1, p[.mouth] / 0.1))
+            let path = CGMutablePath(), o = local(.zero)
+            path.addEllipse(in: CGRect(x: -s.width / 2, y: 0, width: s.width, height: s.height), transform: CGAffineTransform(a: local(CGPoint(x: 1, y: 0)).x - o.x, b: 0, c: local(CGPoint(x: 0, y: 1)).x - o.x, d: local(CGPoint(x: 0, y: 1)).y - o.y, tx: 0, ty: 0))
+            pieces.append(Piece(id: "mouth", chain: body + [.mouth], path: path, fill: .ink, strokes: []))
+        }
 
         for (piece, trim) in ringFront {
             var casing = with(piece, "c-", strokes: [ringCasing])

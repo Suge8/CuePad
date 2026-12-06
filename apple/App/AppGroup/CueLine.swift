@@ -1,6 +1,6 @@
 import Foundation
 
-/// 头像 Cue：一张描边的奶白卡片、右上一片折角（耳朵）、一条环、两只眼、短腿，偶尔有手和小记号，整只外面一圈纸色贴边。
+/// 头像 Cue：一张描边的奶白卡片、右上一片折角（耳朵）、一条环、两只眼、短腿，偶尔有眉、嘴和小记号，整只外面一圈纸色贴边。
 /// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍时的表演（`move`，`CueLine+Stir`）、按尺寸分档（`Tier`），
 /// 画成什么样在 `CueLine+Pieces.swift`。都是纯函数：静止的样子（`CueLineFace`，小组件、灵动岛、减弱动态）照参数直接画，
 /// App 里会动的那只（`CueLineRigView`）按时间采样它们、交给渲染服务放。
@@ -22,6 +22,9 @@ nonisolated enum CueLine {
             case eyeGap, eyeY, gazeX, gazeY, eyeLength, eyeAngle, eyeBend, eyeSharp, eyeScaleL, eyeScaleR, winkR
             /// 眉（只左边一道）：露出多少、高度、长、转角、弯度
             case browShown, browY, browLength, browAngle, browBend
+            /// 嘴（两眼之间偏下一个实心的小椭圆）：张开多少（0 没有、不画；0.3 是一个小圆嘴，1 是打哈欠，越张越高）、宽（画布单位，张到 1 时的宽）。
+            /// 哪一拍的静止值都是 0，只给换拍与反应里的动作（`CueLine+Stir`）
+            case mouth, mouthWidth
             /// 环：环心、两个半径、倾角，出错时断口的半宽与吊着那截垂下多少，露出几圈、从哪起（工作中的缺口），跟着身体挪多少
             case ringX, ringY, ringRadiusX, ringRadiusY, ringTilt, ringBreak, ringHang, ringArc, ringStart, ringFollow
             /// 腿：露出多少、长、间距的一半、左右各抬多少、往外撇多少
@@ -42,7 +45,7 @@ nonisolated enum CueLine {
             let pairs: [(Key, Double)] = [
                 (.sx, 1), (.sy, 1), (.earLift, -0.65),
                 (.eyeGap, 13), (.eyeY, -30), (.eyeLength, 9), (.eyeScaleL, 1), (.eyeScaleR, 1),
-                (.browY, -47), (.browLength, 11), (.browAngle, -12), (.browBend, 2),
+                (.browY, -47), (.browLength, 11), (.browAngle, -12), (.browBend, 2), (.mouthWidth, 13),
                 (.ringX, 50), (.ringY, 57), (.ringRadiusX, 41), (.ringRadiusY, 10), (.ringTilt, -10), (.ringArc, 1), (.ringFollow, 1),
                 (.leg, 1), (.legLength, 8), (.legGap, 11),
             ]
@@ -55,14 +58,14 @@ nonisolated enum CueLine {
     static func pose(_ beat: CueBeat) -> Params {
         var p = Params.base
         let pairs: [(Params.Key, Double)] = switch beat {
-        case .resting: [(.eyeY, -32)]
+        case .resting: [(.eyeY, -32), (.rot, -1.2), (.ringY, 58), (.ringRadiusY, 12.5), (.ringTilt, -6)]
         case .hearing: [(.rot, 8), (.tx, -6), (.earLift, 1.5), (.earTwist, -18), (.gazeX, 3.5), (.gazeY, -1), (.eyeLength, 11), (.ringTilt, 1), (.ringY, 65), (.waves, 1)]
-        case .thinking: [(.sy, 0.97), (.earLift, -0.4), (.gazeX, -2.5), (.gazeY, -3.5), (.eyeLength, 8), (.eyeScaleL, 0.85), (.browShown, 1), (.browY, -52), (.browLength, 12), (.browAngle, -6), (.browBend, 1),
+        case .thinking: [(.sy, 0.97), (.earLift, -0.4), (.gazeX, -2.5), (.gazeY, -3.5), (.eyeLength, 8), (.eyeScaleL, 0.85), (.browShown, 1), (.browY, -45), (.browLength, 12), (.browAngle, -6), (.browBend, 1),
                          (.ringX, 50), (.ringY, 15), (.ringRadiusX, 27), (.ringRadiusY, 6.5), (.ringTilt, -6), (.ringFollow, 1)]
         case .delegating: [(.sx, 1.05), (.sy, 0.95), (.gazeY, 1), (.eyeLength, 4), (.ringRadiusX, 47), (.ringRadiusY, 9), (.ringTilt, 0), (.ringY, 65), (.ringArc, 0.7), (.ringStart, 0.3)]
         case .waiting: [(.rot, -9), (.tx, 4), (.ty, -3), (.legLength, 11), (.eyeLength, 12), (.gazeX, -2), (.ringTilt, 10),
                         (.ringY, 64), (.earLift, -0.2), (.echo, 1)]
-        case .done: [(.ty, -13), (.eyeAngle, 90), (.eyeLength, 13), (.eyeBend, 5.5), (.eyeSharp, 0.6), (.legLength, 8), (.ringY, 89), (.ringRadiusX, 38), (.ringRadiusY, 5.5), (.ringTilt, 0), (.ringFollow, 0), (.burst, 1), (.earLift, 1)]
+        case .done: [(.ty, -7), (.eyeAngle, 90), (.eyeLength, 13), (.eyeBend, 5.5), (.eyeSharp, 0.6), (.legLength, 8), (.ringY, 89), (.ringRadiusX, 38), (.ringRadiusY, 5.5), (.ringTilt, 0), (.ringFollow, 0), (.burst, 1), (.earLift, 1)]
         case .failed: [(.rot, 6), (.skew, -5), (.sy, 0.95), (.eyeLength, 10), (.eyeBend, 4.2), (.eyeSharp, 1), (.eyeGap, 13.5), (.ringBreak, 0.13), (.ringHang, 14), (.ringY, 66),
                        (.ringTilt, 2), (.earLift, -1.3), (.earTwist, 24), (.legSplay, 3)]
         case .away: [(.sx, 1.14), (.sy, 0.78), (.ty, 8), (.leg, 0), (.eyeAngle, 90), (.eyeLength, 13), (.eyeBend, -4), (.gazeY, 3), (.ringY, 88), (.ringRadiusX, 44), (.ringRadiusY, 7),
@@ -75,8 +78,7 @@ nonisolated enum CueLine {
     /// 静止时取的那一刻（这拍的动作最好认的时候）：小组件、灵动岛与减弱动态画它，会动的那只也从这一刻起放
     static func still(_ beat: CueBeat) -> Double {
         switch beat {
-        case .done, .failed: 0
-        case .resting: 0.6
+        case .done, .failed, .resting: 0
         case .hearing: 0.3
         case .thinking: 0.4
         case .delegating: 0.12
