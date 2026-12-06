@@ -28,8 +28,8 @@ nonisolated extension CueLine {
             let k = sign.map { $0 < 0 ? min(p[.earLift], 0.04 * $0) : max(p[.earLift], 0.04 * $0) } ?? p[.earLift]
             return CGPoint(x: mid.x + k * r.x, y: mid.y + k * r.y)
         }
-        let cardCorners = [CGPoint(x: -hw, y: 0), CGPoint(x: -hw, y: -cardH), a, bb, CGPoint(x: hw, y: 0)].map(local), cardRadii = [corner, corner, 2.5, 2.5, corner]
-        let cardPath = roundPoly(cardCorners, cardRadii)
+        let outline = (points: cardCorners.points.map(local), radii: cardCorners.radii)
+        let cardPath = roundPoly(outline.points, outline.radii)
         let earMid = local(mid)
         func relative(_ q: CGPoint) -> CGPoint { CGPoint(x: local(q).x - earMid.x, y: local(q).y - earMid.y) }
         let earPath = roundPoly([a, apex(b), bb].map(relative), [1, 2.5, 1])
@@ -123,7 +123,7 @@ nonisolated extension CueLine {
         pieces.append(Piece(id: "card", chain: body, path: cardPath, fill: .paper, strokes: [Stroke(paint: .ink, width: w)]))
         // 右下的边加厚（卡片往左上挪一点、剩下的那道月牙涂墨）：像一张有厚度的卡，压得住
         let lift = -0.75 * (w / 2 + 2.2)
-        pieces.append(Piece(id: "lip", chain: body, path: lip(cardCorners, cardRadii, shift: CGPoint(x: lift, y: lift)), fill: .ink, strokes: []))
+        pieces.append(Piece(id: "lip", chain: body, path: lip(outline.points, outline.radii, shift: CGPoint(x: lift, y: lift)), fill: .ink, strokes: []))
         if up {
             pieces.append(Piece(id: "ear", chain: body + [.ear], path: earPath, fill: .paper, strokes: [Stroke(paint: .ink, width: w)]))
             pieces.append(Piece(id: "chord", chain: body + [.ear], path: line([relative(a), relative(bb)]), strokes: [Stroke(paint: .ink, width: w)]))
