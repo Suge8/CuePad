@@ -96,7 +96,7 @@ struct CueLockScreen: View {
         .background(alignment: .bottomTrailing) {
             Image(decorative: "cue-pose-\(now.beat.pose)").resizable().scaledToFit().frame(width: Self.pose)
                 .rotationEffect(.degrees(-5)).offset(x: 14, y: 30)
-                .opacity(now.beat.faded ? CueLine.faded : 1)
+                .opacity(now.beat.poseOpacity)
         }
         .opacity(stale ? CueActivityViews.staleOpacity : 1)
         .activityBackgroundTint(signal.fill)

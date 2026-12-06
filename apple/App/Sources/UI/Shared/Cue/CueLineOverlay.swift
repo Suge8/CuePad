@@ -83,7 +83,6 @@ import QuartzCore
         let shown = keyframes("opacity", [1, 1]), hidden = keyframes("opacity", [0, 0])
         overlay.add(shown, forKey: "window")
         host.steady.add(hidden, forKey: "window")
-        animate(host.stage, "opacity", params.map { $0[.alpha] })
         let token = UUID().uuidString
         overlay.name = token
         Task { @MainActor [weak overlay] in

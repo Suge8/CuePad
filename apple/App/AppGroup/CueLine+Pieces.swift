@@ -88,20 +88,20 @@ nonisolated extension CueLine {
         let a = CGPoint(x: hw - fold, y: -cardH), bb = CGPoint(x: hw, y: -cardH + fold), tip = CGPoint(x: hw, y: -cardH)
         let mid = CGPoint(x: (a.x + bb.x) / 2, y: (a.y + bb.y) / 2)
         func apex(_ p: Params, clampTo sign: Double? = nil) -> CGPoint {
-            let t = p[.tw] * .pi / 180, v = CGPoint(x: tip.x - mid.x, y: tip.y - mid.y)
+            let t = p[.earTwist] * .pi / 180, v = CGPoint(x: tip.x - mid.x, y: tip.y - mid.y)
             let r = CGPoint(x: v.x * cos(t) - v.y * sin(t), y: v.x * sin(t) + v.y * cos(t))
-            // 折着的耳朵动起来不翻成竖着的（翻过去画法不同，只在换拍时）：k 不过零
-            let k = sign.map { $0 < 0 ? min(p[.k], 0.04 * $0) : max(p[.k], 0.04 * $0) } ?? p[.k]
+            // 折着的耳朵动起来不翻成竖着的（翻过去画法不同，只在换拍时）：earLift 不过零
+            let k = sign.map { $0 < 0 ? min(p[.earLift], 0.04 * $0) : max(p[.earLift], 0.04 * $0) } ?? p[.earLift]
             return CGPoint(x: mid.x + k * r.x, y: mid.y + k * r.y)
         }
         let cardPath = roundPoly([CGPoint(x: -hw, y: 0), CGPoint(x: -hw, y: -cardH), a, bb, CGPoint(x: hw, y: 0)].map(local), [corner, corner, 2.5, 2.5, corner])
         let earMid = local(mid)
         func relative(_ q: CGPoint) -> CGPoint { CGPoint(x: local(q).x - earMid.x, y: local(q).y - earMid.y) }
         let earPath = roundPoly([a, apex(b), bb].map(relative), [1, 2.5, 1])
-        let up = b[.k] > 0
+        let up = b[.earLift] > 0
         do {
             // 耳朵的摆法：A、B 不动，尖从静止时的位置挪到此刻的位置（身体框里的仿射）
-            let e1 = relative(bb), e2 = relative(apex(b)), now = relative(apex(p, clampTo: b[.k]))
+            let e1 = relative(bb), e2 = relative(apex(b)), now = relative(apex(p, clampTo: b[.earLift]))
             let from = CGAffineTransform(a: e1.x, b: e1.y, c: e2.x, d: e2.y, tx: 0, ty: 0)
             let to = CGAffineTransform(a: e1.x, b: e1.y, c: now.x, d: now.y, tx: 0, ty: 0)
             places[.ear] = Placement(position: earMid, matrix: from.inverted().concatenating(to))
@@ -113,19 +113,19 @@ nonisolated extension CueLine {
             for (i, side) in [-1.0, 1].enumerated() {
                 func foot(_ p: Params) -> (CGPoint, Double) {
                     let s0 = canvas(CGPoint(x: side * p[.legGap], y: -4), p)
-                    let len = (p[.legLen] + 4) * p[.leg] - (side < 0 ? p[.legL] : p[.legR])
-                    return (CGPoint(x: s0.x + side * p[.splay], y: s0.y + len), len)
+                    let len = (p[.legLength] + 4) * p[.leg] - (side < 0 ? p[.legLiftL] : p[.legLiftR])
+                    return (CGPoint(x: s0.x + side * p[.legSplay], y: s0.y + len), len)
                 }
                 // 小头像不烘路径：腿按静止时的长短画，伸缩靠竖着缩放
                 let (at, len) = foot(p), drawn = tier.rigid ? b : p, length = foot(drawn).1
                 places[.leg(i)] = Placement(position: at, scale: CGSize(width: 1, height: len / max(length, 1e-6)))
-                back.append((Piece(id: "leg\(i)", chain: [.leg(i)], path: line([CGPoint(x: -side * drawn[.splay], y: -length), .zero]), strokes: []), w))
+                back.append((Piece(id: "leg\(i)", chain: [.leg(i)], path: line([CGPoint(x: -side * drawn[.legSplay], y: -length), .zero]), strokes: []), w))
             }
         }
         if full > 0 {
-            for (i, (on, ang, fore, side)) in [(Params.Key.armL, Params.Key.armLAng, Params.Key.armLFore, -1.0), (.armR, .armRAng, .armRFore, 1)].enumerated()
+            for (i, (on, ang, fore, side)) in [(Params.Key.armL, Params.Key.armLAngle, Params.Key.armLForearm, -1.0), (.armR, .armRAngle, .armRForearm, 1)].enumerated()
             where b[on] >= 0.02 {
-                let length = b[.armLen] * b[on]
+                let length = b[.armLength] * b[on]
                 places[.shoulder(i)] = Placement(position: canvas(CGPoint(x: side * (hw - 4), y: -40), p), rotation: -p[ang] * .pi / 180)
                 places[.forearm(i)] = Placement(position: CGPoint(x: length + 4, y: 0), rotation: -(p[fore] - p[ang]) * .pi / 180)
                 back.append((Piece(id: "arm\(i)", chain: [.shoulder(i)], path: line([.zero, CGPoint(x: length + 4, y: 0)]), strokes: []), fine))
@@ -137,18 +137,18 @@ nonisolated extension CueLine {
 
         // 环：按环上的参数切成几段（前中点、前后分界、出错的两个断口），前半段压在身体前面
         let shape = bakedRing ? p : b
-        let rx = shape[.rRx], ry = shape[.rRy]
-        places[.ring] = Placement(position: CGPoint(x: p[.rCx] + p[.tx] * p[.att], y: p[.rCy] + p[.ty] * p[.att]), rotation: p[.rRot] * .pi / 180)
-        places[.ringScale] = Placement(scale: bakedRing ? CGSize(width: 1, height: 1) : CGSize(width: p[.rRx] / rx, height: p[.rRy] / ry))
-        let gap = b[.rGap], hanging = b[.rHang] != 0
+        let rx = shape[.ringRadiusX], ry = shape[.ringRadiusY]
+        places[.ring] = Placement(position: CGPoint(x: p[.ringX] + p[.tx] * p[.ringFollow], y: p[.ringY] + p[.ty] * p[.ringFollow]), rotation: p[.ringTilt] * .pi / 180)
+        places[.ringScale] = Placement(scale: bakedRing ? CGSize(width: 1, height: 1) : CGSize(width: p[.ringRadiusX] / rx, height: p[.ringRadiusY] / ry))
+        let gap = b[.ringBreak], hanging = b[.ringHang] != 0
         let hinge: CGPoint = {
             let t = breaks.1 - gap
             return CGPoint(x: rx * cos(t) - 3, y: ry * sin(t) + 12)
         }()
-        places[.hang] = Placement(position: hinge, rotation: (p[.rHang] - b[.rHang]) * .pi / 180)
+        places[.hang] = Placement(position: hinge, rotation: (p[.ringHang] - b[.ringHang]) * .pi / 180)
         func ellipse(_ t: Double, _ scale: Double = 1) -> CGPoint { CGPoint(x: rx * scale * cos(t), y: ry * scale * sin(t)) }
         func hung(_ t: Double) -> CGPoint {
-            let q = ellipse(t), h = CGPoint(x: hinge.x + 3, y: hinge.y - 12), r = b[.rHang] * .pi / 180
+            let q = ellipse(t), h = CGPoint(x: hinge.x + 3, y: hinge.y - 12), r = b[.ringHang] * .pi / 180
             let d = CGPoint(x: q.x - h.x, y: q.y - h.y)
             return CGPoint(x: d.x * cos(r) - d.y * sin(r) + h.x - 3 - hinge.x, y: d.x * sin(r) + d.y * cos(r) + h.y + 12 - hinge.y)
         }
@@ -160,14 +160,14 @@ nonisolated extension CueLine {
             let ts = (0..<count).map { from + (to - from) * Double($0) / Double(count - 1) }
             let pts = ts.map { hangs ? hung($0) : ellipse($0) }
             var piece = Piece(id: "ring\(n)", chain: hangs ? [.ring, .ringScale, .hang] : [.ring, .ringScale], path: line(pts), strokes: [], ring: ts)
-            piece.trim = visible(from: ts, points: pts, start: p[.rStart], arc: p[.rArc])
+            piece.trim = visible(from: ts, points: pts, start: p[.ringStart], arc: p[.ringArc])
             if sin((from + to) / 2) > 0 { ringFront.append(piece) } else { ringBack.append(piece) }
         }
 
         // 回波（等你）：整圈的环往外荡开，在最后面
         if b[.echo] > 0.02 {
             for i in 0..<2 {
-                func phase(_ p: Params) -> Double { fract(p[.echoPh] + Double(i) / 2) }
+                func phase(_ p: Params) -> Double { fract(p[.echoPhase] + Double(i) / 2) }
                 let u = phase(p), u0 = phase(b), grown = (1 + 0.5 * u) / (1 + 0.5 * u0)
                 places[.echo(i)] = Placement(scale: CGSize(width: grown, height: grown), opacity: (1 - u) * 0.9 * p[.echo])
                 let pts = (0...120).map { ellipse(Double($0) / 120 * tau, 1 + 0.5 * u0) }
@@ -197,22 +197,22 @@ nonisolated extension CueLine {
 
         // 脸：眼睛按此刻的眼形相对静止时缩放（眨眼），位置随视线；眉毛转着、挪着
         func stickExtent(_ p: Params) -> Double {
-            let pts = stick(p[.eLen], p[.eAng], p[.eBend], p[.eSharp])
+            let pts = stick(p[.eyeLength], p[.eyeAngle], p[.eyeBend], p[.eyeSharp])
             return (pts.map(\.y).max()! - pts.map(\.y).min()!) + tier.eye
         }
-        for (i, (side, mirror, size)) in [(-1.0, 1.0, Params.Key.eLm), (1, -1, .eRm)].enumerated() {
-            func center(_ p: Params) -> CGPoint { local(CGPoint(x: side * p[.eGap] + p[.gx], y: p[.eY] + p[.gy])) }
+        for (i, (side, mirror, size)) in [(-1.0, 1.0, Params.Key.eyeScaleL), (1, -1, .eyeScaleR)].enumerated() {
+            func center(_ p: Params) -> CGPoint { local(CGPoint(x: side * p[.eyeGap] + p[.gazeX], y: p[.eyeY] + p[.gazeY])) }
             places[.eye(i)] = Placement(position: center(p), scale: CGSize(width: 1, height: max(0.12, stickExtent(p) / stickExtent(b))))
-            let pts = stick(b[.eLen] * b[size], b[.eAng], b[.eBend], b[.eSharp]).map { q in
+            let pts = stick(b[.eyeLength] * b[size], b[.eyeAngle], b[.eyeBend], b[.eyeSharp]).map { q in
                 let l = local(CGPoint(x: q.x * mirror, y: q.y)), o = local(.zero)
                 return CGPoint(x: l.x - o.x, y: l.y - o.y)
             }
             pieces.append(Piece(id: "eye\(i)", chain: body + [.eye(i)], path: line(pts), strokes: [Stroke(paint: .ink, width: tier.eye)]))
         }
-        if full > 0, b[.bL] > 0.02 {
-            places[.brow] = Placement(position: local(CGPoint(x: -b[.eGap] - 1 + p[.gx] * 0.6, y: p[.bY])), rotation: -(p[.bAng] - b[.bAng]) * .pi / 180,
-                                      opacity: min(1, p[.bL] * 2))
-            let pts = stick(b[.bLen] * b[.bL], 90 + b[.bAng], (tier.rigid ? b : p)[.bBend] * b[.bL], 0).map { q in
+        if full > 0, b[.browShown] > 0.02 {
+            places[.brow] = Placement(position: local(CGPoint(x: -b[.eyeGap] - 1 + p[.gazeX] * 0.6, y: p[.browY])), rotation: -(p[.browAngle] - b[.browAngle]) * .pi / 180,
+                                      opacity: min(1, p[.browShown] * 2))
+            let pts = stick(b[.browLength] * b[.browShown], 90 + b[.browAngle], (tier.rigid ? b : p)[.browBend] * b[.browShown], 0).map { q in
                 let l = local(q), o = local(.zero)
                 return CGPoint(x: l.x - o.x, y: l.y - o.y)
             }
@@ -225,11 +225,11 @@ nonisolated extension CueLine {
         // 小记号：声波（在听，从右边朝耳朵来）、欢呼线（做完）、z（休眠）；各自一组贴边加线
         // 小记号随框缩放（越荡越大），线宽除回去，粗细不跟着变
         let mark = { (width: Double, grown: Double) in [Stroke(paint: .paper, width: (width + 2 * casing) / grown), Stroke(paint: .ink, width: width / grown)] }
-        if full > 0, b[.wv] > 0.02 {
+        if full > 0, b[.waves] > 0.02 {
             for i in 0..<full {
                 func arc(_ p: Params) -> (Double, Double) {
-                    let u = fract(p[.wvPh] + Double(i) / Double(full))
-                    return (10 + 9 * (1 - u), min(1, sin(u * .pi) * 1.6) * p[.wv])
+                    let u = fract(p[.wavesPhase] + Double(i) / Double(full))
+                    return (10 + 9 * (1 - u), min(1, sin(u * .pi) * 1.6) * p[.waves])
                 }
                 let (r, o) = arc(p), r0 = arc(b).0
                 places[.wave(i)] = Placement(position: CGPoint(x: 80, y: 22), scale: CGSize(width: r / r0, height: r / r0), opacity: o)
@@ -245,7 +245,7 @@ nonisolated extension CueLine {
             for (i, deg) in (full > 1 ? [-100.0, -62, -24] : [-62]).enumerated() {
                 let t = deg * .pi / 180
                 let dir = CGPoint(x: sin(t) * cos(back) - -cos(t) * sin(back), y: sin(t) * sin(back) + -cos(t) * cos(back))
-                func reach(_ p: Params) -> Double { 11 + 2 * (0.5 + 0.5 * sin(p[.burstPh] * 5 + Double(i))) }
+                func reach(_ p: Params) -> Double { 11 + 2 * (0.5 + 0.5 * sin(p[.burstPhase] * 5 + Double(i))) }
                 let r0 = reach(p)
                 places[.burst(i)] = Placement(position: CGPoint(x: corner.x + dir.x * r0, y: corner.y + dir.y * r0))
                 let length = 6 * b[.burst]
@@ -253,15 +253,15 @@ nonisolated extension CueLine {
                                     strokes: mark(fine, 1)))
             }
         }
-        if full > 0, b[.z] > 0.02 {
+        if full > 0, b[.zees] > 0.02 {
             for i in 0..<(full < 2 ? 1 : 3) {
                 func zee(_ p: Params) -> (u: Double, size: Double) {
-                    let u = fract(p[.zPh] / 4.8 + Double(i) / 3)
-                    return (u, (5 + 5 * u) * p[.z] * (full < 2 ? 1.4 : 1))
+                    let u = fract(p[.zeesPhase] / 4.8 + Double(i) / 3)
+                    return (u, (5 + 5 * u) * p[.zees] * (full < 2 ? 1.4 : 1))
                 }
                 let now = zee(p), still = zee(b), grown = now.size / still.size
                 places[.zee(i)] = Placement(position: CGPoint(x: 80 + 16 * now.u, y: 44 - 38 * now.u), scale: CGSize(width: grown, height: grown),
-                                            opacity: min(1, sin(now.u * .pi) * 1.8) * p[.z])
+                                            opacity: min(1, sin(now.u * .pi) * 1.8) * p[.zees])
                 let h = still.size / 2
                 pieces.append(Piece(id: "zee\(i)", chain: [.zee(i)], path: line([CGPoint(x: -h, y: -h), CGPoint(x: h, y: -h), CGPoint(x: -h, y: h), CGPoint(x: h, y: h)]),
                                     strokes: mark(fine * (0.75 + 0.3 * now.u), grown)))
