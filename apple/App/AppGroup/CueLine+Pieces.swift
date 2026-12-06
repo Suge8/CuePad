@@ -10,8 +10,8 @@ nonisolated extension CueLine {
         /// 身体：以底边中点为原点、转角；scale 是呼吸、挤压（相对静止时）
         case figure, figureScale
         case ear, eye(Int), brow, burst(Int)
-        /// 腿以脚为原点，手以肩、肘为原点，不随身体转
-        case leg(Int), shoulder(Int), forearm(Int)
+        /// 腿以脚为原点，不随身体转
+        case leg(Int)
         /// 环：以环心为原点、转角；scale 是两个半径相对静止时；hang 是出错时吊着的那半截
         case ring, ringScale, hang, echo(Int)
         case wave(Int), zee(Int)
@@ -64,7 +64,7 @@ nonisolated extension CueLine {
         }
     }
 
-    private static let (cardW, cardH, fold, corner, x0, y0) = (62.0, 62.0, 22.0, 13.0, 50.0, 84.0)
+    private static let (cardW, cardH, fold, corner, x0, y0) = (62.0, 62.0, 22.0, 17.0, 50.0, 84.0)
     private static let breaks = (0.6 * Double.pi, 1.35 * Double.pi)
 
     /// p 是这一刻，base 是这一拍静止时（形状按它画）。bakedRing：环的两个半径按 p 画进形状（变化超过 ±10% 时，`CueLineRigView` 把这几笔烘成逐帧的路径）
@@ -107,7 +107,7 @@ nonisolated extension CueLine {
             places[.ear] = Placement(position: earMid, matrix: from.inverted().concatenating(to))
         }
 
-        // 身后：腿、手（画在画布的轴上，不随身体转）
+        // 身后：腿（画在画布的轴上，不随身体转）
         var back: [(Piece, Double)] = []
         if full > 0, b[.leg] > 0.02 {
             for (i, side) in [-1.0, 1].enumerated() {
@@ -120,18 +120,6 @@ nonisolated extension CueLine {
                 let (at, len) = foot(p), drawn = tier.rigid ? b : p, length = foot(drawn).1
                 places[.leg(i)] = Placement(position: at, scale: CGSize(width: 1, height: len / max(length, 1e-6)))
                 back.append((Piece(id: "leg\(i)", chain: [.leg(i)], path: line([CGPoint(x: -side * drawn[.legSplay], y: -length), .zero]), strokes: []), w))
-            }
-        }
-        if full > 0 {
-            for (i, (on, ang, fore, side)) in [(Params.Key.armL, Params.Key.armLAngle, Params.Key.armLForearm, -1.0), (.armR, .armRAngle, .armRForearm, 1)].enumerated()
-            where b[on] >= 0.02 {
-                let length = b[.armLength] * b[on]
-                places[.shoulder(i)] = Placement(position: canvas(CGPoint(x: side * (hw - 4), y: -40), p), rotation: -p[ang] * .pi / 180)
-                places[.forearm(i)] = Placement(position: CGPoint(x: length + 4, y: 0), rotation: -(p[fore] - p[ang]) * .pi / 180)
-                back.append((Piece(id: "arm\(i)", chain: [.shoulder(i)], path: line([.zero, CGPoint(x: length + 4, y: 0)]), strokes: []), fine))
-                back.append((Piece(id: "fore\(i)", chain: [.shoulder(i), .forearm(i)], path: line([.zero, CGPoint(x: length, y: 0)]), strokes: []), fine))
-                back.append((Piece(id: "hand\(i)", chain: [.shoulder(i), .forearm(i)], path: line([CGPoint(x: length, y: 0), CGPoint(x: length, y: 0)]),
-                                   strokes: []), fine * 1.9))
             }
         }
 

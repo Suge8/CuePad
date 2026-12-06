@@ -4,7 +4,7 @@ import Foundation
 /// 这里是它唯一的来源：八拍的参数（`pose`）、常驻动作（`motions`，`live` 是某一刻的参数）、换拍的过渡（`blend`）、按尺寸分档（`Tier`），
 /// 画成什么样在 `CueLine+Pieces.swift`。都是纯函数：静止的样子（`CueLineFace`，小组件、灵动岛、减弱动态）照参数直接画，
 /// App 里会动的那只（`CueLineRigView`）按时间采样它们、交给渲染服务放。
-/// iOS 的启动图（`LaunchStage`）里站着的是没事那拍按 `huge` 档画的一张位图：改了它的样子要重导（`-CuePadLaunchArt`），不然启动屏与开门第一帧接不上。
+/// iOS 的启动图（`LaunchStage`）里站着的是没事那拍画成的一张位图：改了它的样子要重导（`-CuePadLaunchArt`），不然启动屏与开门第一帧接不上。
 /// 100×100 的画布、y 朝下、地面 y = `ground`；角度是度。
 nonisolated enum CueLine {
     /// 脚踩的那条线（画布单位）
@@ -25,8 +25,6 @@ nonisolated enum CueLine {
             case ringX, ringY, ringRadiusX, ringRadiusY, ringTilt, ringBreak, ringHang, ringArc, ringStart, ringFollow
             /// 腿：露出多少、长、间距的一半、左右各抬多少、往外撇多少
             case leg, legLength, legGap, legLiftL, legLiftR, legSplay
-            /// 手：露出多少、上臂与前臂的角度，臂长
-            case armL, armLAngle, armLForearm, armR, armRAngle, armRForearm, armLength
             /// 小记号各自露出多少、走到哪：z（休眠）、欢呼线（做完）、声波（在听）、回波（等你）
             case zees, zeesPhase, burst, burstPhase, waves, wavesPhase, echo, echoPhase
         }
@@ -42,11 +40,10 @@ nonisolated enum CueLine {
             var p = Params(values: Array(repeating: 0, count: Key.allCases.count))
             let pairs: [(Key, Double)] = [
                 (.sx, 1), (.sy, 1), (.earLift, -0.8),
-                (.eyeGap, 11.5), (.eyeY, -33), (.eyeLength, 9), (.eyeScaleL, 1), (.eyeScaleR, 1),
-                (.browY, -50), (.browLength, 11), (.browAngle, -12), (.browBend, 2),
+                (.eyeGap, 13), (.eyeY, -30), (.eyeLength, 9), (.eyeScaleL, 1), (.eyeScaleR, 1),
+                (.browY, -47), (.browLength, 11), (.browAngle, -12), (.browBend, 2),
                 (.ringX, 50), (.ringY, 57), (.ringRadiusX, 41), (.ringRadiusY, 10), (.ringTilt, -10), (.ringArc, 1), (.ringFollow, 1),
                 (.leg, 1), (.legLength, 8), (.legGap, 11),
-                (.armLAngle, 160), (.armLForearm, 100), (.armRAngle, 20), (.armRForearm, 80), (.armLength, 16),
             ]
             for (key, value) in pairs { p[key] = value }
             return p
@@ -63,16 +60,15 @@ nonisolated enum CueLine {
         let pairs: [(Params.Key, Double)] = switch beat {
         case .resting: []
         case .hearing: [(.rot, 8), (.tx, -6), (.earLift, 1.5), (.earTwist, -18), (.gazeX, 3.5), (.gazeY, -1), (.eyeLength, 11), (.ringTilt, -4), (.ringY, 58), (.waves, 1)]
-        case .thinking: [(.sy, 0.92), (.gazeX, -2.5), (.gazeY, -4.5), (.eyeLength, 8), (.eyeScaleL, 0.85), (.browShown, 1), (.browY, -55), (.browLength, 10), (.browAngle, -6), (.browBend, 1),
+        case .thinking: [(.sy, 0.92), (.gazeX, -2.5), (.gazeY, -4.5), (.eyeLength, 8), (.eyeScaleL, 0.85), (.browShown, 1), (.browY, -52), (.browLength, 10), (.browAngle, -6), (.browBend, 1),
                          (.ringX, 50), (.ringY, 15), (.ringRadiusX, 27), (.ringRadiusY, 6.5), (.ringTilt, -6), (.ringFollow, 1)]
         case .delegating: [(.sx, 1.05), (.sy, 0.95), (.gazeY, 3), (.eyeLength, 4), (.ringRadiusX, 47), (.ringRadiusY, 9), (.ringTilt, 0), (.ringY, 59), (.ringArc, 0.7), (.ringStart, 0.3)]
-        case .waiting: [(.rot, -9), (.tx, 4), (.ty, -3), (.legLength, 11), (.eyeLength, 12), (.gazeX, -2), (.armL, 1), (.armLAngle, 150), (.armLForearm, 80), (.ringTilt, 10),
+        case .waiting: [(.rot, -9), (.tx, 4), (.ty, -3), (.legLength, 11), (.eyeLength, 12), (.gazeX, -2), (.ringTilt, 10),
                         (.ringY, 60), (.earLift, -0.2), (.echo, 1)]
-        case .done: [(.ty, -13), (.eyeAngle, 90), (.eyeLength, 11), (.eyeBend, 4.5), (.eyeSharp, 0.6), (.armL, 1), (.armR, 1), (.armLAngle, 165), (.armLForearm, 120),
-                     (.armRAngle, 15), (.armRForearm, 60), (.legLength, 8), (.ringY, 89), (.ringRadiusX, 38), (.ringRadiusY, 5.5), (.ringTilt, 0), (.ringFollow, 0), (.burst, 1), (.earLift, 1)]
-        case .failed: [(.rot, 6), (.skew, -5), (.sy, 0.95), (.eyeLength, 9), (.eyeBend, 3.8), (.eyeSharp, 1), (.eyeGap, 12), (.ringBreak, 0.13), (.ringHang, 14), (.ringY, 61),
+        case .done: [(.ty, -13), (.eyeAngle, 90), (.eyeLength, 13), (.eyeBend, 5.5), (.eyeSharp, 0.6), (.legLength, 8), (.ringY, 89), (.ringRadiusX, 38), (.ringRadiusY, 5.5), (.ringTilt, 0), (.ringFollow, 0), (.burst, 1), (.earLift, 1)]
+        case .failed: [(.rot, 6), (.skew, -5), (.sy, 0.95), (.eyeLength, 10), (.eyeBend, 4.2), (.eyeSharp, 1), (.eyeGap, 13.5), (.ringBreak, 0.13), (.ringHang, 14), (.ringY, 61),
                        (.ringTilt, -3), (.earLift, -1.3), (.earTwist, 24), (.legSplay, 3)]
-        case .away: [(.sx, 1.14), (.sy, 0.78), (.ty, 8), (.leg, 0), (.eyeAngle, 90), (.eyeLength, 11), (.eyeBend, -3.5), (.gazeY, 3), (.ringY, 88), (.ringRadiusX, 44), (.ringRadiusY, 7),
+        case .away: [(.sx, 1.14), (.sy, 0.78), (.ty, 8), (.leg, 0), (.eyeAngle, 90), (.eyeLength, 13), (.eyeBend, -4), (.gazeY, 3), (.ringY, 88), (.ringRadiusX, 44), (.ringRadiusY, 7),
                      (.ringTilt, 0), (.ringFollow, 0), (.zees, 1), (.earLift, -1.3), (.earTwist, 24)]
         }
         for (key, value) in pairs { p[key] = value }
@@ -139,22 +135,19 @@ nonisolated enum CueLine {
 
     // MARK: 尺寸分档
 
-    /// 按画出来的边长（pt）分五档：越小线越粗、画得越少
+    /// 按画出来的边长（pt）分四档：越小线越粗、画得越少
     enum Tier: Hashable, Sendable {
-        /// 文字里的 16pt：不画腿、手、小记号，取景只框到头
+        /// 文字里的 16pt：不画腿、小记号，取景只框到头
         case tiny
         /// 行里、底栏的 32pt
         case small
         /// 48、64pt
         case medium
-        /// 92、112pt：小记号成双
+        /// 92pt 起，到 Cue 页天空上、开门时 200pt 的全身像：小记号成双
         case large
-        /// Cue 页天空上、开门时的全身像（150pt 起）：同一套线照这么大放，线会粗得像描了黑边，线宽、贴边按比例收细
-        case huge
 
         init(side: CGFloat) {
             self = switch side {
-            case 150...: .huge
             case 80...: .large
             case 40...: .medium
             case 24...: .small
@@ -162,12 +155,11 @@ nonisolated enum CueLine {
             }
         }
 
-        /// 线宽、贴边宽（画布单位），小记号几个（0 是不画腿、手、小记号），取景。
-        /// 身体与环占画布的 0…100；取景四边多留几格：举着的手、荡开的回波、z 会画到外面，放头像的位置大多贴着容器的边
+        /// 线宽、贴边宽（画布单位），小记号几个（0 是不画腿、小记号），取景。
+        /// 身体与环占画布的 0…100；取景四边多留几格：荡开的回波、欢呼线、z 会画到外面，放头像的位置大多贴着容器的边
         private var spec: (width: Double, casing: Double, full: Int, view: CGRect) {
             switch self {
-            case .huge: (4, 1.9, 2, CGRect(x: -6, y: -6, width: 112, height: 112))
-            case .large: (6.2, 2.6, 2, CGRect(x: -6, y: -6, width: 112, height: 112))
+            case .large: (7, 2.8, 2, CGRect(x: -6, y: -6, width: 112, height: 112))
             case .medium: (7, 2.8, 1, CGRect(x: -5, y: -5, width: 110, height: 110))
             case .small: (8, 3, 1, CGRect(x: -4, y: -4, width: 108, height: 108))
             case .tiny: (10, 3.2, 0, CGRect(x: 7, y: 5, width: 86, height: 86))
@@ -185,9 +177,9 @@ nonisolated enum CueLine {
         /// 小的两档常驻动作只放刚体变换与眨眼：腿、眉、环都不烘路径，伸缩靠缩放
         var rigid: Bool { self == .small || self == .tiny }
 
-        /// 眼、手、小记号用的细一档的线
+        /// 眼、眉、小记号用的细一档的线
         var fine: Double { width * (self == .tiny ? 0.9 : 0.75) }
-        var eye: Double { fine * (self == .tiny ? 1.15 : 1.3) }
+        var eye: Double { fine * (self == .tiny ? 1.15 : 1.43) }
     }
 
     static let tau = 2 * Double.pi

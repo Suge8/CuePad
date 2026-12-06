@@ -111,7 +111,7 @@ final class CueOpening {
 }
 
 extension CueOpening {
-    /// 头像 Cue 这一拍静止的样子画成一张图，边长 side、四边带出 `CueLineFace.bleed`（举着的手、小记号）：图摆在取景放出这一圈的方框里（`bled`）
+    /// 头像 Cue 这一拍静止的样子画成一张图，边长 side、四边带出 `CueLineFace.bleed`（小记号）：图摆在取景放出这一圈的方框里（`bled`）
     static func figure(_ beat: CueBeat, pose: CueLine.Params? = nil, side: CGFloat, scale: CGFloat, palette: Palette) -> CGImage {
         let renderer = ImageRenderer(content: CueLineFace(beat, pose: pose).frame(width: side, height: side).padding(side * CueLineFace.bleed)
             .environment(\.colorScheme, palette.dark ? .dark : .light))

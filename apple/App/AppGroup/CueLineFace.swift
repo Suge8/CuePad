@@ -9,7 +9,7 @@ struct CueLineFace: View {
 
     init(_ beat: CueBeat, pose: CueLine.Params? = nil) { (self.beat, self.pose) = (beat, pose ?? CueLine.still(of: beat)) }
 
-    /// 举着的手、小记号会伸到方框外面：画布四边各放出这么多（占边长），不被方框裁掉
+    /// 小记号（回波、欢呼线、z）会伸到方框外面：画布四边各放出这么多（占边长），不被方框裁掉
     static let bleed = 0.2
 
     var body: some View {
