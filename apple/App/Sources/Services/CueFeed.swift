@@ -10,8 +10,8 @@ final class CueFeed {
         var read: Read
         var moment: Speech.Moment
         var local: CueNow.Local
-        /// 比这条流上一份多出的变化来自的最早一次提交（`Observed.commit`）；nil 是读出没变
-        var commit: Int?
+        /// 比这条流上一份多出的变化都来自号不小于它的提交（`Observed.commit`）：读出没变时沿用上一份的；流的第一份从 CueFeed 的第一份读出算起，还没有读出交来时按最早算
+        var commit: Int
     }
 
     private(set) var read: Read?
@@ -57,11 +57,12 @@ final class CueFeed {
         AsyncThrowingStream { continuation in
             let task = Task {
                 var seen = 0
+                var commit = Int.min
                 for await (read, serial, moment, local, failure, _) in Observations({
                     (self.read, self.serial, services.speech, services.cueLocal, self.failure, DebugHooks.cueNow)
                 }) {
                     if let failure { return continuation.finish(throwing: failure) }
-                    let commit = earliest(after: seen, through: serial)
+                    if serial > seen { commit = earliest(after: seen, through: serial) }
                     seen = serial
                     if let read { continuation.yield(Seen(read: read, moment: moment, local: local, commit: commit)) }
                 }
@@ -72,10 +73,9 @@ final class CueFeed {
     }
 
     /// 第 seen 份之后到第 serial 份的读出里最早的提交；早过记得的那几份就按最早算（`Int.min`），宁可当成追赶来的
-    private func earliest(after seen: Int, through serial: Int) -> Int? {
-        guard serial > seen else { return nil }
+    private func earliest(after seen: Int, through serial: Int) -> Int {
         guard let first = commits.first, first.serial <= seen + 1 else { return .min }
-        return commits.lazy.filter { $0.serial > seen && $0.serial <= serial }.map(\.commit).min()
+        return commits.lazy.filter { $0.serial > seen && $0.serial <= serial }.map(\.commit).min()!
     }
 }
 

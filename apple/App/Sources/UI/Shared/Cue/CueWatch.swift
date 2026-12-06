@@ -57,7 +57,7 @@ final class CueWatch {
         services.sessionWaiting = { [weak self] sessionID, waiting in self?.sessionWaiting(sessionID, waiting) }
         #endif
         for try await seen in services.cueUpdates() {
-            apply(seen.read.digest, at: seen.moment, local: seen.local) { host in seen.commit.map { services.syncing.fromCatchUp($0, on: host) } ?? false }
+            apply(seen.read.digest, at: seen.moment, local: seen.local) { services.syncing.fromCatchUp(seen.commit, on: $0) }
             if let said = seen.read.digest.lastYou?.id { launching.observed(.cue) { $0 == said } }
         }
     }

@@ -190,6 +190,8 @@ final class SyncDriver {
 
     /// 交来的变化（新反映的最早一次提交 `Observed.commit`）是不是追赶同步带回来的，不在眼前时发生的事：追赶还没结束，或它不晚于追赶结束时。
     /// 只看提交号，不看交到时追赶还在不在：交到常比追赶结束晚几跳，`isCatchingUp` 那时已落下。
+    /// 追赶以拉取真的返回为准：有一次拉取一直不返回，这段时间别的设备来的变化都按追赶算、头像不"欸？"。整次拉取没有总时限，
+    /// 兜住它的只有 CloudKit 每个请求的空闲超时（`RequestLimits.request` 没有新数据就失败、这次拉取随之返回）；数据一直在来、一页接一页时不限总用时。
     func fromCatchUp(_ commit: Int, on host: String?) -> Bool {
         remote(host) && (catching || commit <= caughtUp)
     }
