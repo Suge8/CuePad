@@ -57,12 +57,12 @@ final class CueWatch {
         services.sessionWaiting = { [weak self] sessionID, waiting in self?.sessionWaiting(sessionID, waiting) }
         #endif
         for try await seen in services.cueUpdates() {
-            apply(seen.read.digest, at: seen.moment, local: seen.local) { services.syncing.isCatchingUp(on: $0) }
+            apply(seen.read.digest, at: seen.moment, local: seen.local) { services.syncing.fromCatchUp(seen.commit, on: $0) }
             if let said = seen.read.digest.lastYou?.id { launching.observed(.cue) { $0 == said } }
         }
     }
 
-    /// catchingUp：那台 Mac 来的数据是不是还在追赶同步（`SyncDriver.isCatchingUp(on:)`）
+    /// catchingUp：这次多出的、那台 Mac 来的变化是不是追赶同步带回来的（`SyncDriver.fromCatchUp`）
     private func apply(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local, catchingUp: (String?) -> Bool = { _ in false }) {
         name = digest.name
         let presence = CuePresence.derive(digest, at: moment)
@@ -93,7 +93,7 @@ final class CueWatch {
 
     /// 有会话转成在等你（问你）：同一个会话这次读出在等你、上一次不在。
     /// 本机的会话只认会话桥亲眼看到转过来的（`sessionWaiting`）：库里本机会话的状态是上次关 App 前留下的，
-    /// 关着时转成等你、启动后重连报上来的，在库里看着也像刚转过来。别的设备的会话在追赶同步时到的不算（那是不在眼前时发生的）。
+    /// 关着时转成等你、启动后重连报上来的，在库里看着也像刚转过来。别的设备的会话由追赶同步带回来的不算（那是不在眼前时发生的）。
     private func noteAsking(_ waits: [CueTally.Wait], here: String?, catchingUp: (String?) -> Bool) -> Bool {
         let now = Dictionary(waits.map { ($0.session.sessionID, $0.session.hostID) }) { first, _ in first }
         defer { asking = now }
