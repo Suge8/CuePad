@@ -36,13 +36,52 @@ nonisolated extension CueLine {
         let a = ang * .pi / 180, d = CGPoint(x: sin(a), y: cos(a)), n = CGPoint(x: cos(a), y: -sin(a))
         let mid = CGPoint(x: n.x * bend, y: n.y * bend)
         let p0 = CGPoint(x: -d.x * len / 2, y: -d.y * len / 2), p1 = CGPoint(x: d.x * len / 2, y: d.y * len / 2), c = CGPoint(x: mid.x * 2, y: mid.y * 2)
-        return (0..<24).map { i in
-            let u = Double(i) / 23
+        return (0...24).map { i in
+            let u = Double(i) / 24
             let qx = (1 - u) * (1 - u) * p0.x + 2 * (1 - u) * u * c.x + u * u * p1.x
             let qy = (1 - u) * (1 - u) * p0.y + 2 * (1 - u) * u * c.y + u * u * p1.y
             let (s, e, v) = u < 0.5 ? (p0, mid, u * 2) : (mid, p1, (u - 0.5) * 2)
             return CGPoint(x: qx + (s.x + (e.x - s.x) * v - qx) * sharp, y: qy + (s.y + (e.y - s.y) * v - qy) * sharp)
         }
+    }
+
+    /// 一笔画成实心的形（眼、眉、小记号）：沿 pts 走，粗细按 widths（与 pts 一一对应），两头圆。
+    /// 几笔叠进同一条路径，填色按非零规则合成一块（每笔的轮廓同一个绕向）。点数一定时路径的点数也一定：逐帧的路径能插值
+    @discardableResult static func brush(_ pts: [CGPoint], _ widths: [Double], into path: CGMutablePath = CGMutablePath()) -> CGMutablePath {
+        let n = pts.count
+        func normal(_ i: Int) -> CGPoint {
+            let a = pts[max(0, i - 1)], b = pts[min(n - 1, i + 1)]
+            let l = max(hypot(b.x - a.x, b.y - a.y), 1e-9)
+            return CGPoint(x: -(b.y - a.y) / l, y: (b.x - a.x) / l)
+        }
+        func side(_ i: Int, _ k: Double) -> CGPoint {
+            let v = normal(i)
+            return CGPoint(x: pts[i].x + v.x * widths[i] / 2 * k, y: pts[i].y + v.y * widths[i] / 2 * k)
+        }
+        func cap(_ i: Int, from k: Double) {
+            let v = normal(i), r = widths[i] / 2, a0 = atan2(v.y * k, v.x * k)
+            for j in 1...8 {
+                let a = a0 - Double.pi * Double(j) / 8
+                path.addLine(to: CGPoint(x: pts[i].x + cos(a) * r, y: pts[i].y + sin(a) * r))
+            }
+        }
+        path.move(to: side(0, 1))
+        for i in 1..<n { path.addLine(to: side(i, 1)) }
+        cap(n - 1, from: 1)
+        for i in (0..<n - 1).reversed() { path.addLine(to: side(i, -1)) }
+        cap(0, from: -1)
+        path.closeSubpath()
+        return path
+    }
+
+    /// 两头收细的一笔：从一头的 ends 倍粗到中间的 width、再收回去。从中间分成两半各画一笔：折成尖的（笑眼、出错的眼）尖上是圆的、不挤成一团
+    static func taper(_ pts: [CGPoint], width: Double, ends: Double) -> CGMutablePath {
+        let half = pts.count / 2, path = CGMutablePath()
+        for arm in [Array(pts[...half]), Array(pts[half...].reversed())] {
+            let widths = arm.indices.map { width * (ends + (1 - ends) * sin(Double($0) / Double(arm.count - 1) * .pi / 2)) }
+            brush(arm, widths, into: path)
+        }
+        return path
     }
 
     /// 圆角多边形：每个角按给的半径（不超过两边各一半）切成二次曲线
