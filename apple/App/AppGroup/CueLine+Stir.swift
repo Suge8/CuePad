@@ -140,10 +140,11 @@ nonisolated extension CueLine {
         let times = [0] + move.poses.map(\.at) + [move.length]
         var q = b
         for key in Params.Key.allCases {
-            let x = a[key], y = b[key]
-            let values = [x] + move.poses.map { pose in
-                // 眉与小记号没排的话在主动作那一下才出没：跟着总进度慢慢变，一路是一个淡淡的点
-                let plain = shown.contains(key) ? (pose.k < 0.5 ? x : y) : x + (y - x) * pose.k
+            // 缺口从哪起是个角度：两头各取离对方最近的那一圈，离开工作中时缺口不倒着转好几圈回去
+            let y = b[key], x = key == .ringStart ? y + remainder(a[key] - y, tau) : a[key]
+            var values = [x] + move.poses.map { pose in
+                // 眉与小记号没排的话，要走的在预备那一下就收掉，要来的在主动作那一下才出来：跟着总进度慢慢变，一路是一个淡淡的点
+                let plain = shown.contains(key) ? (y < x || pose.k >= 0.5 ? y : x) : x + (y - x) * pose.k
                 let posed = switch pose.set[key] {
                 case nil: plain
                 case .add(let d): plain + d
@@ -152,6 +153,7 @@ nonisolated extension CueLine {
                 }
                 return plain + (posed - plain) * reach
             } + [y]
+            if key == .ringStart { values[values.count - 1] = y + tau * ((values[values.count - 2] - y) / tau).rounded() }
             q[key] = curve(s, times, values)
         }
         // 眼睛换朝向（竖条 ↔ 笑眼、睡眼）时挤成一点再张开：一笔斜着转过去像皱眉
@@ -210,9 +212,9 @@ nonisolated extension CueLine {
         Pose(0.92, k: 1),
     ])
 
-    /// 在听：耳朵先"唰"地竖起来抖两下，再整只朝声音探过去，探过头一点再收回
+    /// 在听：一激灵、耳朵"唰"地竖起来抖两下，再整只朝声音探过去，探过头一点再收回
     private static let perk = Move(length: 1, poses: [
-        Pose(0.08, k: 0, [.earLift: .at(2.5), .earTwist: .at(-38), .sy: .add(0.04), .eyeLength: .at(12)]),
+        Pose(0.08, k: 0, [.earLift: .at(2.5), .earTwist: .at(-38), .sy: .add(0.07), .sx: .add(-0.03), .ty: .add(-3), .eyeLength: .at(12.5)]),
         Pose(0.16, k: 0, [.earLift: .at(1.9), .earTwist: .at(-4), .eyeLength: .at(12)]),
         Pose(0.25, k: 0.1, [.earTwist: .at(-28)]),
         Pose(0.44, k: 1, [.rot: .at(14), .tx: .at(-10), .gazeX: .at(5), .sy: .add(-0.05), .eyeLength: .at(13.5), .earTwist: .at(-12)]),
@@ -232,13 +234,13 @@ nonisolated extension CueLine {
         Pose(0.96, k: 1, [.ringY: .mix(1, plus: 1), .ringTilt: .mix(1, plus: 3)]),
     ])
 
-    /// 工作中：一蹲、眯眼，环往回拧一下蓄力，蹦起来时环甩开、转得比平时快，落地一跺脚，环收回常速
+    /// 工作中：一蹲、眯眼，环往回拧一下蓄力，蹦起来时环甩开、缺口一口气多转一圈，落地一跺脚，环收回常速
     private static let windUp = Move(length: 1.05, poses: [
-        Pose(0.14, k: 0.1, [.sy: .add(-0.1), .sx: .add(0.06), .ty: .add(2), .eyeLength: .at(4.5), .gazeY: .at(2), .ringStart: .add(-1.2),
+        Pose(0.14, k: 0.1, [.sy: .add(-0.1), .sx: .add(0.06), .ty: .add(2), .eyeLength: .at(4.5), .gazeY: .at(2), .ringStart: .mix(1, plus: -1),
                             .ringRadiusX: .at(36), .ringTilt: .add(5)]),
-        Pose(0.34, k: 0.6, [.sy: .add(0.08), .ty: .add(-7), .ringStart: .mix(1, plus: 1.5), .ringRadiusX: .at(54), .ringRadiusY: .at(12), .legLiftL: .at(4)]),
-        Pose(0.5, k: 1, [.sy: .add(-0.08), .sx: .add(0.05), .ty: .add(1.5), .ringStart: .mix(1, plus: 0.6), .ringRadiusX: .at(44)]),
-        Pose(0.7, k: 1, [.ringStart: .mix(1, plus: 0.15), .ringRadiusX: .at(48.5)]),
+        Pose(0.34, k: 0.6, [.sy: .add(0.08), .ty: .add(-7), .ringStart: .mix(1, plus: 2.5), .ringRadiusX: .at(54), .ringRadiusY: .at(12), .legLiftL: .at(4)]),
+        Pose(0.5, k: 1, [.sy: .add(-0.08), .sx: .add(0.05), .ty: .add(1.5), .ringStart: .mix(1, plus: 5), .ringRadiusX: .at(44), .legLiftR: .at(4)]),
+        Pose(0.7, k: 1, [.ringStart: .mix(1, plus: 6), .ringRadiusX: .at(48.5)]),
     ])
 
     /// 等你：转过来朝你（身子一窄再一宽、眼睛从侧面滑到正中），一蹲蹦起来，落地时回波从脚下荡开，再小弹一下

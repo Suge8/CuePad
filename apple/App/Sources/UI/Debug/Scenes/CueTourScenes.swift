@@ -6,12 +6,12 @@ import SwiftUI
 /// cuesheet 八拍 × 四档（112、48、32、16pt）停稳的表；
 /// cuecast 八拍并排同时待机（大的、32pt 的各一组），判各拍的动法分不分得出；
 /// cuestir 112pt 与 48pt 并排没事着，轮流对三件事反应：发出一句、欸？、打字（直接记 `CueWatch.stir`）；
-/// cuewalk 112、48、32pt 的各一只，八拍走一圈、每拍停 2.5 秒；
+/// cuewalk 只一只 112pt 的，八拍走一圈、每拍停 2.5 秒；cuewalk3 是 112、48、32pt 的各一只并排；
 /// cuemoves 每段换拍表演一行，按时间等分取几刻、照那一刻的参数画成静止的（`CueLineFace`），一张图看完全部关键姿势；cuemoves48、cuemoves32 是那么大的；
 /// cuelife 正常用一圈：打字、发出一句、在想、有会话等你、做完（打字与发出走真的 `CueWatch`，拍与"等你"是排好的）。
 /// cuetour、cuepairs、cuewalk、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
-    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuestir", "cuemoves", "cuemoves48", "cuemoves32", overlay: { workspace in
+    static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuewalk3", "cuestir", "cuemoves", "cuemoves48", "cuemoves32", overlay: { workspace in
         #if os(macOS)
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
         #else
@@ -77,9 +77,9 @@ private struct CueTourStage: View {
                 .task { await stirs() }
             } else if script.hasPrefix("cuemoves") {
                 CueMoveSheet(side: CGFloat(Int(script.dropFirst("cuemoves".count)) ?? 80))
-            } else if script == "cuewalk" {
+            } else if script.hasPrefix("cuewalk") {
                 HStack(alignment: .bottom, spacing: 40) {
-                    ForEach([CueAvatar.Size.heroLarge, .header, .row], id: \.self) { CueAvatar(beat, size: $0, plate: false, cue: cue) }
+                    ForEach(script == "cuewalk" ? [CueAvatar.Size.heroLarge] : [.heroLarge, .header, .row], id: \.self) { CueAvatar(beat, size: $0, plate: false, cue: cue) }
                 }
                 .task { await run() }
             } else {
@@ -102,7 +102,7 @@ private struct CueTourStage: View {
         let pairs: [(CueBeat, CueBeat)] = [(.resting, .thinking), (.thinking, .delegating), (.delegating, .waiting), (.waiting, .thinking), (.thinking, .done),
                                            (.done, .resting), (.thinking, .failed), (.failed, .resting), (.resting, .away), (.resting, .waiting), (.resting, .delegating)]
         while !Task.isCancelled {
-            if script == "cuewalk" {
+            if script.hasPrefix("cuewalk") {
                 for next in [CueBeat.resting, .hearing, .thinking, .delegating, .waiting, .done, .failed, .away] { await go(next, "\(next)", hold: 2.5) }
                 continue
             }
