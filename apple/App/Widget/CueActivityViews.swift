@@ -248,7 +248,7 @@ private struct Details: View {
         .overlay(alignment: .bottomTrailing) {
             Image(decorative: "cue-pose-\(now.beat.pose)").resizable().scaledToFit().frame(height: Self.height)
                 .padding(.trailing, CueActivityViews.inset)
-                .opacity(now.beat.faded ? CueFaceMarks.awayOpacity : 1)
+                .opacity(now.beat.poseOpacity)
         }
     }
 }

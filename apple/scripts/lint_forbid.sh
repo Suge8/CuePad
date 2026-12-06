@@ -65,7 +65,7 @@ FORBID_IN=App/Sources forbid "从控件弹出的说明、明细与小表单用 b
 forbid "色值只在色板（AppGroup/Palette.swift）：界面取 palette 的令牌，新颜色先进色板、定语义名与浅深两档，一样东西只有一份颜色" \
   '\b(?:Color|UIColor|NSColor|CGColor)\(\s*(?:hex|red|white|hue|srgbRed|calibratedRed|displayP3Red|deviceRed|calibratedWhite)\s*:' \
   'App/AppGroup/Palette.swift' 'App/Sources/UI/Debug/**' '**/Tests/**'
-# 例外：Cue 立体小人的着色（FigureLook）是美术资产，同 CueFaces 的图，白天、夜里各一套，不进色板
+# 例外：Cue 立体小人的着色（FigureLook）是美术资产，同 Cue 页全身像的图，白天、夜里各一套，不进色板
 forbid "按 0–255 拆通道写的颜色（r / 255、SIMD3(…) / 255）同样只在色板：换个写法也是又一份颜色" \
   '/\s*255(?:\.0)?\b' \
   'App/AppGroup/Palette.swift' '**/Figure/FigureLook.swift' 'App/Sources/UI/Debug/**' '**/Tests/**'

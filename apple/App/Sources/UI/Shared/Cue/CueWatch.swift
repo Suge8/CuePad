@@ -14,7 +14,17 @@ final class CueWatch {
     private(set) var unread = 0
     private(set) var hostID: String?
     private(set) var hostName: String?
-    var draft = ComposerDraft()
+    var draft = ComposerDraft() {
+        didSet { if draft.text != oldValue.text, !draft.text.isEmpty { stir.mark(.typed) } }
+    }
+    /// 启动后这么久之内到的数据（缓存、补齐同步、本机会话重连）只定"有几个会话在等你"的基线，不算有会话转成等你：
+    /// 不然一打开应用、数据一到，头像就"欸？"一下。过了就照常，与数据怎么到无关。
+    /// 量过（Mac）：正式构建的演示库，等你的会话在启动后 0.7～0.9 秒到 4 个、2.6 秒第 5 个、4.6 秒第 6 个（演示数据一条条写进来）；
+    /// Debug 构建的演示库 0.82 秒到齐；真实库的副本 0.61 秒后不再变（副本连不上正在跑的会话，没量到会话重连）
+    static let settling: TimeInterval = 5
+    private let launched = Date.now
+    /// 头像对事的反应（`CueLine.Stir`）各自最近一次的时刻
+    var stir = CueMoments()
     var showsMemory = false
     var showsSchedules = false
 
@@ -44,6 +54,7 @@ final class CueWatch {
     }
 
     func sent(_ event: Send) {
+        stir.mark(.said, at: event.at)
         hold(event.beat, until: event.at.addingTimeInterval(RelayFlight.launchLanding))
     }
 
@@ -62,6 +73,8 @@ final class CueWatch {
         sending = if case .sending = presence { true } else { false }
         noteWake(digest.woke, catchingUp: catchingUp)
         let next = AppServices.cueNow(digest, at: moment, local: local).aged(to: .now)
+        if let seen = needsSeen, next.needsYou > seen, Date.now.timeIntervalSince(launched) > Self.settling { stir.mark(.needed) }
+        needsSeen = next.needsYou
         if !next.same(as: now) { show(next) }
         unread = digest.unread
         hostID = digest.hostID
@@ -71,6 +84,7 @@ final class CueWatch {
     @ObservationIgnored private var aging: Task<Void, Never>?
     @ObservationIgnored private var agingAt: Date?
     @ObservationIgnored private var wokeSeen: Date?
+    @ObservationIgnored private var needsSeen: Int?
     @ObservationIgnored private var releasing: Task<Void, Never>?
 
     private func noteWake(_ woke: CueDigest.Woke?, catchingUp: Bool) {
@@ -111,4 +125,12 @@ final class CueWatch {
             show(now.aged(to: at))
         }
     }
+}
+
+struct CueMoments: Equatable {
+    private var at: [CueLine.Stir: Date] = [:]
+
+    subscript(event: CueLine.Stir) -> Date? { at[event] }
+
+    mutating func mark(_ event: CueLine.Stir, at date: Date = .now) { at[event] = date }
 }

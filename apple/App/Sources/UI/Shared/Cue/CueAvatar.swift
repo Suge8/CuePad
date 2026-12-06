@@ -4,6 +4,9 @@ struct CueAvatar: View {
     nonisolated enum Size {
         case inline, row, header, card, hero, heroLarge
 
+        /// 对事的反应（发出一句、欸？、打字）在这么大时才看得清；会话条行里、底栏那几个只留常驻待机
+        var lively: Bool { side >= Size.header.side }
+
         var side: CGFloat {
             switch self {
             case .inline: 16
@@ -14,18 +17,19 @@ struct CueAvatar: View {
             case .heroLarge: 112
             }
         }
-
-        var compact: Bool { side <= Self.row.side }
     }
 
     let beat: CueBeat
     let size: Size
     let plate: Bool
+    /// 这只是不是那个 Cue 本人（不是设置里的示意）：是的话对它的事反应（`CueMoments`）
+    let cue: CueWatch?
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @LoopsPlay private var loops
 
-    init(_ beat: CueBeat, size: Size, plate: Bool = true) {
-        (self.beat, self.size, self.plate) = (beat, size, plate)
+    init(_ beat: CueBeat, size: Size, plate: Bool = true, cue: CueWatch? = nil) {
+        (self.beat, self.size, self.plate, self.cue) = (beat, size, plate, cue)
     }
 
     var body: some View {
@@ -34,30 +38,26 @@ struct CueAvatar: View {
             if size == .inline {
                 inline
             } else {
-                Jelly(value: beat, look: { $0.still }, move: JellyMove.cue) { beat, phase in
-                    face(beat, intro: phase == .entering).padding(side * 0.06).frame(width: side, height: side).cueMarks(size: side, beat: beat)
-                }
-                .background(plate ? palette.hair : .clear, in: .circle)
+                face.frame(width: side, height: side)
+                    .background(plate ? palette.hair : .clear, in: .circle)
             }
         }
         .readerHidden(true)
     }
 
-    @ViewBuilder private func face(_ beat: CueBeat, intro: Bool) -> some View {
-        if loops, let sheet = CueAtlas.shared.sheet {
-            LoopLayer(sprite: CueSprite.of(beat, compact: size.compact), sheet: sheet, intro: intro)
+    /// 会动的那只（`CueLineRigView`）：停着时待机（`LoopsPlay` 为假时不待机）；减弱动态效果时画静止的样子
+    @ViewBuilder private var face: some View {
+        if reduceMotion {
+            CueLineFace(beat)
         } else {
-            Image(beat.still).resizable().scaledToFit()
+            CueLineRigView(beat: beat, idle: loops, stir: size.lively ? cue?.stir : nil)
         }
     }
 
+    /// 文字里那只最小的（16pt）：底是纸色的圆，取景只框到头（`CueLine.Tier`）
     private var inline: some View {
-        Image(beat.still).resizable().scaledToFit()
-            .frame(width: size.side * 1.45).offset(y: size.side * 0.08)
-            .frame(width: size.side, height: size.side, alignment: .top)
-            .background(plate ? palette.paper : .clear)
-            .clipShape(.circle)
-            .cueMarks(size: size.side, beat: beat)
+        face.frame(width: size.side, height: size.side)
+            .background(plate ? palette.paper : .clear, in: .circle)
     }
 }
 

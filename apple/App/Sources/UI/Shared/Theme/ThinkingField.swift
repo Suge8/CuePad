@@ -144,7 +144,7 @@ private struct ThinkingSurface {
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         view.colorPixelFormat = .bgra8Unorm
         view.framebufferOnly = true
-        view.preferredFramesPerSecond = Int(Motion.Beat.frameRate)
+        view.preferredFramesPerSecond = Int(LoopLayer.frameRate)
         view.delegate = renderer
         #if os(iOS)
         view.isOpaque = false

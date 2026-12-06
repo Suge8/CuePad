@@ -12,12 +12,13 @@ struct LoopLayer {
         case sheen
         case pulse
         case aura(radius: CGFloat)
-        case sprite(CueSprite, CueAtlas.Sheet)
     }
+
+    /// 常驻循环最高几帧：慢的呼吸、眨眼、转圈到 30 帧看不出差别，渲染服务少画一半
+    nonisolated static let frameRate: Float = 30
 
     let kind: Kind
     let color: Color
-    var intro = false
 
     final class Host: LoopHostBase {
         private(set) var kind: Kind?
@@ -58,14 +59,14 @@ struct LoopLayer {
 
         required init?(coder: NSCoder) { fatalError() }
 
-        func show(_ kind: Kind, color: CGColor?, intro: Bool) {
+        func show(_ kind: Kind, color: CGColor?) {
             guard kind != self.kind || color != self.color else { return }
             if case .voice = kind, case .voice = self.kind {
                 self.kind = kind
             } else if kind != self.kind {
                 self.kind = kind
                 root.sublayers?.forEach { $0.removeFromSuperlayer() }
-                root.addSublayer(Self.make(kind, intro: intro))
+                root.addSublayer(Self.make(kind))
             }
             self.color = color
             layoutLoop()
@@ -108,8 +109,6 @@ struct LoopLayer {
                 loop.backgroundColor = color
             case .aura(let radius):
                 Self.layoutAura(loop, in: bounds, radius: radius, color: color)
-            case .sprite:
-                Self.layoutSprite(loop, in: bounds)
             case .sheen:
                 let band = bounds.width * 0.5
                 loop.bounds = CGRect(x: 0, y: 0, width: band, height: bounds.height)
@@ -123,7 +122,7 @@ struct LoopLayer {
             CATransaction.commit()
         }
 
-        private static func make(_ kind: Kind, intro: Bool) -> CALayer {
+        private static func make(_ kind: Kind) -> CALayer {
             switch kind {
             case .voice:
                 return VoiceRibbonLayer()
@@ -158,8 +157,6 @@ struct LoopLayer {
                 fade.autoreverses = true
                 fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 return loop(fade, on: layer)
-            case .sprite(let sprite, let sheet):
-                return makeSprite(sprite, on: sheet, intro: intro)
             case .aura:
                 return makeAura()
             case .sheen:
@@ -176,12 +173,12 @@ struct LoopLayer {
             }
         }
 
-        /// 挂一条常驻循环：退到后台再回来时不被系统摘掉；最高 `Motion.Beat.frameRate` 帧；起点按全局时钟对齐到周期的整数倍，
+        /// 挂一条常驻循环：退到后台再回来时不被系统摘掉；最高 `frameRate` 帧；起点按全局时钟对齐到周期的整数倍，
         /// 同屏同一种循环（两只头像的眨眼、一列心电线）同相——各从自己建出来那一刻起跳的话，两只头像各眨各的，读成两个角色。
         static func loop(_ animation: CAAnimation, on layer: CALayer, key: String = "loop") -> CALayer {
             animation.repeatCount = .infinity
             animation.isRemovedOnCompletion = false
-            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: Motion.Beat.frameRate, preferred: Motion.Beat.frameRate)
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
             let now = CACurrentMediaTime()
             let period = animation.duration * (animation.autoreverses ? 2 : 1)
             animation.beginTime = layer.convertTime(now, from: nil) - now.truncatingRemainder(dividingBy: period)
@@ -195,13 +192,13 @@ struct LoopLayer {
 typealias LoopHostBase = UIView
 extension LoopLayer: UIViewRepresentable {
     func makeUIView(context: Context) -> Host { Host(frame: .zero) }
-    func updateUIView(_ host: Host, context: Context) { host.show(kind, color: color.resolve(in: context.environment).cgColor, intro: intro) }
+    func updateUIView(_ host: Host, context: Context) { host.show(kind, color: color.resolve(in: context.environment).cgColor) }
 }
 #else
 typealias LoopHostBase = NSView
 extension LoopLayer: NSViewRepresentable {
     func makeNSView(context: Context) -> Host { Host(frame: .zero) }
-    func updateNSView(_ host: Host, context: Context) { host.show(kind, color: color.resolve(in: context.environment).cgColor, intro: intro) }
+    func updateNSView(_ host: Host, context: Context) { host.show(kind, color: color.resolve(in: context.environment).cgColor) }
 }
 #endif
 

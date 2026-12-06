@@ -39,7 +39,7 @@ struct CuePlate: View {
         let full = CueAvatar.Size.card.side
         let side = card ? full : style.face
         PlateLayout(progress: card ? 1 : 0, style: style, reserve: reserve) {
-            CueAvatar(cue.beat, size: .card, plate: false)
+            CueAvatar(cue.beat, size: .card, plate: false, cue: cue)
                 .scaleEffect(side / full)
                 .frame(width: side, height: side)
                 .relaySpot(cue: .header)

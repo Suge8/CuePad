@@ -92,7 +92,7 @@ struct RailHome: View {
         let cue = workspace.cue, moving = cue.now.tally.moving
         HStack(spacing: Spacing.item) {
             tile(Text(verbatim: cue.name), selected: workspace.cueVisible) { workspace.toggleCue() } content: {
-                CueAvatar(cue.beat, size: .card, plate: false).relaySpot(cue: workspace.cueVisible ? nil : .entry)
+                CueAvatar(cue.beat, size: .card, plate: false, cue: cue).relaySpot(cue: workspace.cueVisible ? nil : .entry)
                     .cornerDot { CueDot() }
             }
             tile(Text("进展"), selected: workspace.shownPane == .progress) { workspace.selectPane(.progress) } content: {

@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct AddIdeaTile: View {
-    enum Mood: String {
-        case idea = "mascot-welcome", waiting = "mascot-cue-waiting", done = "mascot-cue-done"
+    enum Mood {
+        case idea, waiting, done
     }
 
     var mood = Mood.idea
@@ -16,12 +16,19 @@ struct AddIdeaTile: View {
     private static let hop: CGFloat = 4
     private static let dash = StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 6])
 
+    @ViewBuilder private var mascot: some View {
+        switch mood {
+        case .idea: Image(decorative: "mascot-welcome").resizable().scaledToFit()
+        case .waiting: CueLineFace(.waiting)
+        case .done: CueLineFace(.done)
+        }
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card)
         Button(action: action) {
             VStack(spacing: Spacing.item) {
-                Image(decorative: mood.rawValue).resizable().scaledToFit()
-                    .frame(width: Self.mascot, height: Self.mascot)
+                mascot.frame(width: Self.mascot, height: Self.mascot)
                     .id(mood).transition(Motion.pop(reduceMotion: reduceMotion))
                     .offset(y: hovering && !reduceMotion ? -Self.hop : 0)
                     .readerHidden(true)

@@ -67,30 +67,15 @@ extension CueNow.Entry {
 
 struct CueFaceMarks: ViewModifier {
     let size: CGFloat
-    let beat: CueBeat
     var badge: Int? = nil
     var rim: Color?
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let awayOpacity = 0.5
-    static func dotSide(_ size: CGFloat) -> CGFloat { max(size * 0.26, 6) }
-
-    static func dotReach(_ size: CGFloat) -> CGFloat { min(size * 0.5 / 2.squareRoot(), (size - dotSide(size)) / 2) }
-
     func body(content: Content) -> some View {
         let rim = rim ?? palette.paper
         let line = max(size * 0.05, 1.2)
         content
-            .opacity(beat.faded ? Self.awayOpacity : 1)
-            .overlay {
-                if let dot = beat.dot {
-                    Circle().fill(dot == .failed ? palette.failure : palette.signature).padding(line).background(rim, in: .circle)
-                        .frame(width: Self.dotSide(size), height: Self.dotSide(size))
-                        .offset(x: Self.dotReach(size), y: Self.dotReach(size))
-                        .transition(Motion.pop(reduceMotion: reduceMotion))
-                }
-            }
             .overlay(alignment: .topTrailing) {
                 if let badge, badge > 0 {
                     Text(badge, format: .number).font(.system(size: max(size * 0.3, 8), weight: .bold)).monospacedDigit()
@@ -110,8 +95,8 @@ extension View {
         modifier(CueDisc(size: size, filled: filled))
     }
 
-    func cueMarks(size: CGFloat, beat: CueBeat, badge: Int? = nil, rim: Color? = nil) -> some View {
-        modifier(CueFaceMarks(size: size, beat: beat, badge: badge, rim: rim))
+    func cueMarks(size: CGFloat, badge: Int?, rim: Color? = nil) -> some View {
+        modifier(CueFaceMarks(size: size, badge: badge, rim: rim))
     }
 }
 
@@ -134,11 +119,11 @@ struct CueNowFace: View {
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
-        Image(decorative: now.beat.still).resizable().scaledToFit().padding(disc ? size * 0.06 : 0)
-            .contentTransition(dimmed ? .identity : .opacity)
+        CueLineFace(now.beat).padding(disc ? size * 0.06 : 0)
+            .id(now.beat).transition(dimmed ? .identity : .opacity)
             .animation(dimmed ? nil : Motion.fade, value: now.beat)
             .cueDisc(size: size, filled: disc)
-            .cueMarks(size: size, beat: now.beat, badge: badge ? now.needsYou : nil, rim: rim)
+            .cueMarks(size: size, badge: badge ? now.needsYou : nil, rim: rim)
             .readerHidden(true)
     }
 }
