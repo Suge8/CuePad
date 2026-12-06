@@ -124,8 +124,8 @@ nonisolated extension CueLine {
         case add(Double)
         /// 就是这个值
         case at(Double)
-        /// 照自己的进度取（慢半拍、先到），再加多少
-        case mix(Double, plus: Double)
+        /// 去向那拍此刻的样子再加多少：跟着静止参数走，改了 `pose` 不用回来改表演
+        case to(Double)
     }
 
     /// 换拍时环上新颜色占到哪（s 是换拍起的秒数）：离前中点（环上参数 π/2）这么远（弧度）以内是新颜色；nil 是整圈都新了。
@@ -149,7 +149,7 @@ nonisolated extension CueLine {
                 case nil: plain
                 case .add(let d): plain + d
                 case .at(let v): v
-                case .mix(let k, let d): x + (y - x) * k + d
+                case .to(let d): y + d
                 }
                 return plain + (posed - plain) * reach
             } + [y]
@@ -204,10 +204,10 @@ nonisolated extension CueLine {
     /// 回到没事：先呼一口气往下沉，再像抖水一样左右甩两下（耳朵跟着甩开又折回去），落定时满意地眨一下
     private static let settle = Move(length: 1.1, poses: [
         Pose(0.12, k: 0.2, [.sy: .add(-0.07), .sx: .add(0.04), .ty: .add(2)]),
-        Pose(0.3, k: 0.8, [.sy: .add(0.06), .ty: .add(-3), .rot: .at(-8), .earLift: .at(1.1), .earTwist: .at(-24), .ringTilt: .at(4)]),
-        Pose(0.46, k: 1, [.rot: .at(7), .earTwist: .at(26), .sy: .add(-0.03), .ringTilt: .at(-18)]),
-        Pose(0.62, k: 1, [.rot: .at(-3.5), .earTwist: .at(-12), .earLift: .at(-0.6), .ringTilt: .at(-5)]),
-        Pose(0.74, k: 1, [.rot: .mix(1, plus: 1.5), .earTwist: .mix(1, plus: 6)]),
+        Pose(0.3, k: 0.8, [.sy: .add(0.06), .ty: .add(-3), .rot: .at(-8), .earLift: .at(1.1), .earTwist: .at(-24), .ringTilt: .to(14)]),
+        Pose(0.46, k: 1, [.rot: .at(7), .earTwist: .at(26), .sy: .add(-0.03), .ringTilt: .to(-8)]),
+        Pose(0.62, k: 1, [.rot: .at(-3.5), .earTwist: .at(-12), .earLift: .at(-0.6), .ringTilt: .to(5)]),
+        Pose(0.74, k: 1, [.rot: .to(1.5), .earTwist: .to(6)]),
         Pose(0.82, k: 1, [.eyeLength: .at(1.2), .eyeAngle: .at(90), .eyeBend: .at(0)]),
         Pose(0.92, k: 1),
     ])
@@ -217,9 +217,9 @@ nonisolated extension CueLine {
         Pose(0.08, k: 0, [.earLift: .at(2.5), .earTwist: .at(-38), .sy: .add(0.07), .sx: .add(-0.03), .ty: .add(-3), .eyeLength: .at(12.5)]),
         Pose(0.16, k: 0, [.earLift: .at(1.9), .earTwist: .at(-4), .eyeLength: .at(12)]),
         Pose(0.25, k: 0.1, [.earTwist: .at(-28)]),
-        Pose(0.44, k: 1, [.rot: .at(14), .tx: .at(-10), .gazeX: .at(5), .sy: .add(-0.05), .eyeLength: .at(13.5), .earTwist: .at(-12)]),
-        Pose(0.62, k: 1, [.rot: .at(5), .tx: .at(-5)]),
-        Pose(0.8, k: 1, [.rot: .mix(1, plus: 1)]),
+        Pose(0.44, k: 1, [.rot: .to(6), .tx: .to(-4), .gazeX: .at(5), .sy: .add(-0.05), .eyeLength: .at(13.5), .earTwist: .at(-12)]),
+        Pose(0.62, k: 1, [.rot: .to(-3), .tx: .to(1)]),
+        Pose(0.8, k: 1, [.rot: .to(1)]),
     ])
 
     /// 在想：往下一蹲把环往上顶，环飞过头顶时翻一下，落到头上过头一点，再晃两下停成光环；眼睛一路跟着环往上看
@@ -229,51 +229,51 @@ nonisolated extension CueLine {
                             .eyeLength: .at(11), .gazeY: .at(-6), .gazeX: .at(0), .earLift: .at(1.6), .leg: .add(-0.3)]),
         Pose(0.42, k: 0.8, [.sy: .add(-0.07), .sx: .add(0.04), .ty: .add(1.5), .ringY: .at(-4), .ringRadiusX: .at(28), .ringRadiusY: .at(3.5), .ringTilt: .at(-24),
                             .gazeY: .at(-7)]),
-        Pose(0.6, k: 1, [.ringY: .at(20), .ringRadiusY: .at(8), .ringTilt: .at(10), .sy: .add(0.03)]),
-        Pose(0.78, k: 1, [.ringY: .at(12.5), .ringTilt: .at(-15)]),
-        Pose(0.96, k: 1, [.ringY: .mix(1, plus: 1), .ringTilt: .mix(1, plus: 3)]),
+        Pose(0.6, k: 1, [.ringY: .to(5), .ringRadiusY: .to(1.5), .ringTilt: .to(16), .sy: .add(0.03)]),
+        Pose(0.78, k: 1, [.ringY: .to(-2.5), .ringTilt: .to(-9)]),
+        Pose(0.96, k: 1, [.ringY: .to(1), .ringTilt: .to(3)]),
     ])
 
     /// 工作中：一蹲、眯眼，环往回拧一下蓄力，蹦起来时环甩开、缺口一口气多转一圈，落地一跺脚，环收回常速
     private static let windUp = Move(length: 1.05, poses: [
-        Pose(0.14, k: 0.1, [.sy: .add(-0.1), .sx: .add(0.06), .ty: .add(2), .eyeLength: .at(4.5), .gazeY: .at(2), .ringStart: .mix(1, plus: -1),
-                            .ringRadiusX: .at(36), .ringTilt: .add(5)]),
-        Pose(0.34, k: 0.6, [.sy: .add(0.08), .ty: .add(-7), .ringStart: .mix(1, plus: 2.5), .ringRadiusX: .at(54), .ringRadiusY: .at(12), .legLiftL: .at(4)]),
-        Pose(0.5, k: 1, [.sy: .add(-0.08), .sx: .add(0.05), .ty: .add(1.5), .ringStart: .mix(1, plus: 5), .ringRadiusX: .at(44), .legLiftR: .at(4)]),
-        Pose(0.7, k: 1, [.ringStart: .mix(1, plus: 6), .ringRadiusX: .at(48.5)]),
+        Pose(0.14, k: 0.1, [.sy: .add(-0.1), .sx: .add(0.06), .ty: .add(2), .eyeLength: .at(4.5), .gazeY: .at(2), .ringStart: .to(-1),
+                            .ringRadiusX: .to(-11), .ringTilt: .add(5)]),
+        Pose(0.34, k: 0.6, [.sy: .add(0.08), .ty: .add(-7), .ringStart: .to(2.5), .ringRadiusX: .to(7), .ringRadiusY: .to(3), .legLiftL: .at(4)]),
+        Pose(0.5, k: 1, [.sy: .add(-0.08), .sx: .add(0.05), .ty: .add(1.5), .ringStart: .to(5), .ringRadiusX: .to(-3), .legLiftR: .at(4)]),
+        Pose(0.7, k: 1, [.ringStart: .to(6), .ringRadiusX: .to(1.5)]),
     ])
 
     /// 等你：转过来朝你（身子一窄再一宽、眼睛从侧面滑到正中），一蹲蹦起来，落地时回波从脚下荡开，再小弹一下
     private static let turnAndHop = Move(length: 1.3, poses: [
         Pose(0.12, k: 0, [.sx: .add(-0.3), .gazeX: .at(6), .earTwist: .at(22), .rot: .add(-2)]),
         Pose(0.25, k: 0.3, [.sx: .add(0.1), .gazeX: .at(-1), .sy: .add(-0.14), .ty: .add(3), .legLength: .at(6), .echo: .at(0)]),
-        Pose(0.44, k: 0.7, [.ty: .at(-19), .sy: .add(0.12), .sx: .add(-0.06), .rot: .at(-14), .legLength: .at(5), .leg: .at(0.8), .earLift: .at(1.8),
+        Pose(0.44, k: 0.7, [.ty: .to(-16), .sy: .add(0.12), .sx: .add(-0.06), .rot: .to(-5), .legLength: .at(5), .leg: .at(0.8), .earLift: .at(1.8),
                             .eyeLength: .at(14), .earTwist: .at(-16), .echo: .at(0)]),
-        Pose(0.6, k: 1, [.ty: .at(1), .sy: .add(-0.13), .sx: .add(0.08), .rot: .at(-6), .echo: .at(1), .echoPhase: .at(0.02)]),
-        Pose(0.78, k: 1, [.ty: .at(-5), .sy: .add(0.04), .rot: .at(-11)]),
-        Pose(0.96, k: 1, [.ty: .mix(1, plus: 1), .sy: .add(-0.03)]),
+        Pose(0.6, k: 1, [.ty: .to(4), .sy: .add(-0.13), .sx: .add(0.08), .rot: .to(3), .echo: .at(1), .echoPhase: .at(0.02)]),
+        Pose(0.78, k: 1, [.ty: .to(-2), .sy: .add(0.04), .rot: .to(-2)]),
+        Pose(0.96, k: 1, [.ty: .to(1), .sy: .add(-0.03)]),
     ])
 
     /// 做完：一蹲蹦得老高，环掉到脚下变成落脚的那片，欢呼线在最高处炸开；落地压扁、环被压得一圈荡开，再小跳一下落定
     private static let cheer = Move(length: 1.5, poses: [
-        Pose(0.14, k: 0.1, [.sy: .add(-0.15), .sx: .add(0.08), .ty: .add(3), .burst: .at(0), .eyeAngle: .mix(1, plus: 0), .eyeBend: .mix(1, plus: 0),
-                            .eyeSharp: .mix(1, plus: 0)]),
-        Pose(0.38, k: 0.9, [.ty: .at(-30), .sy: .add(0.12), .sx: .add(-0.06), .leg: .at(0.5), .rot: .at(-8), .earLift: .at(1.8), .burst: .at(1.5),
-                            .ringY: .at(90), .ringFollow: .at(0), .ringRadiusX: .at(33), .ringRadiusY: .at(4)]),
-        Pose(0.56, k: 1, [.ty: .at(-8), .sy: .add(-0.14), .sx: .add(0.1), .leg: .at(1), .ringRadiusX: .at(47), .ringRadiusY: .at(7.5), .burst: .at(0.8), .rot: .at(3)]),
-        Pose(0.76, k: 1, [.ty: .at(-24), .sy: .add(0.06), .leg: .at(0.7), .rot: .at(5), .burst: .at(1.3), .ringRadiusX: .at(36)]),
-        Pose(0.92, k: 1, [.ty: .at(-10), .sy: .add(-0.08), .sx: .add(0.06), .ringRadiusX: .at(42), .leg: .at(1)]),
-        Pose(1.12, k: 1, [.ty: .mix(1, plus: -1.5), .sy: .add(0.02)]),
+        Pose(0.14, k: 0.1, [.sy: .add(-0.15), .sx: .add(0.08), .ty: .add(3), .burst: .at(0), .eyeAngle: .to(0), .eyeBend: .to(0),
+                            .eyeSharp: .to(0)]),
+        Pose(0.38, k: 0.9, [.ty: .to(-24), .sy: .add(0.12), .sx: .add(-0.06), .leg: .at(0.5), .rot: .at(-8), .earLift: .at(1.8), .burst: .at(1.5),
+                            .ringY: .to(1), .ringFollow: .at(0), .ringRadiusX: .to(-5), .ringRadiusY: .to(-1.5)]),
+        Pose(0.56, k: 1, [.ty: .to(-5), .sy: .add(-0.14), .sx: .add(0.1), .leg: .at(1), .ringRadiusX: .to(9), .ringRadiusY: .to(2), .burst: .at(0.8), .rot: .at(3)]),
+        Pose(0.76, k: 1, [.ty: .to(-19), .sy: .add(0.06), .leg: .at(0.7), .rot: .at(5), .burst: .at(1.3), .ringRadiusX: .to(-2)]),
+        Pose(0.92, k: 1, [.ty: .to(-7), .sy: .add(-0.08), .sx: .add(0.06), .ringRadiusX: .to(4), .leg: .at(1)]),
+        Pose(1.12, k: 1, [.ty: .to(-1.5), .sy: .add(0.02)]),
     ])
 
     /// 出错：先一愣（眼睛瞪大、耳朵一竖），环"啪"地断开、左半截掉下去荡，整只一震往后一缩再歪过去，耳朵耷拉下来
     private static let snap = Move(length: 1.25, poses: [
         Pose(0.07, k: 0, [.sy: .add(0.05), .sx: .add(-0.03), .eyeLength: .at(14), .eyeAngle: .at(0), .eyeBend: .at(0), .eyeSharp: .at(0), .earLift: .at(1.4),
                           .ringBreak: .at(0), .ringHang: .at(0), .ringTilt: .add(2)]),
-        Pose(0.15, k: 0.6, [.ringBreak: .at(0.22), .ringHang: .at(0), .sy: .add(-0.12), .sx: .add(0.06), .tx: .add(-3), .rot: .at(-4)]),
-        Pose(0.3, k: 1, [.ringHang: .at(48), .ringBreak: .at(0.15), .rot: .at(13), .skew: .add(-3), .tx: .add(2), .earLift: .at(-1.6), .earTwist: .at(34)]),
-        Pose(0.52, k: 1, [.ringHang: .at(-6), .rot: .at(3), .earTwist: .at(18)]),
-        Pose(0.74, k: 1, [.ringHang: .at(34), .rot: .at(7.5)]),
+        Pose(0.15, k: 0.6, [.ringBreak: .at(0.22), .ringHang: .at(0), .sy: .add(-0.12), .sx: .add(0.06), .tx: .add(-3), .rot: .to(-10)]),
+        Pose(0.3, k: 1, [.ringHang: .at(48), .ringBreak: .at(0.15), .rot: .to(7), .skew: .add(-3), .tx: .add(2), .earLift: .to(-0.3), .earTwist: .to(10)]),
+        Pose(0.52, k: 1, [.ringHang: .at(-6), .rot: .to(-3), .earTwist: .to(-6)]),
+        Pose(0.74, k: 1, [.ringHang: .at(34), .rot: .to(1.5)]),
         Pose(0.96, k: 1, [.ringHang: .at(2)]),
     ])
 
@@ -283,9 +283,9 @@ nonisolated extension CueLine {
                          .eyeSharp: .at(0), .earLift: .at(1.2), .earTwist: .at(-10), .gazeY: .at(-2), .ringY: .add(-2)]),
         Pose(0.66, k: 0, [.sy: .add(0.15), .sx: .add(-0.08), .ty: .add(-3), .rot: .add(4), .eyeAngle: .at(90), .eyeBend: .at(1.5), .eyeLength: .at(10),
                           .eyeSharp: .at(0), .earLift: .at(1.5), .earTwist: .at(10), .gazeY: .at(-2), .ringY: .add(-2)]),
-        Pose(0.94, k: 0.9, [.sy: .at(0.68), .sx: .at(1.22), .ty: .at(11), .leg: .at(0), .eyeBend: .at(-4), .earLift: .at(-1.5), .earTwist: .at(30),
-                            .ringY: .at(92), .ringRadiusX: .at(48), .rot: .at(0), .zees: .at(0)]),
-        Pose(1.14, k: 1, [.sy: .at(0.82), .sx: .at(1.12), .ty: .at(7), .ringY: .at(87), .ringRadiusX: .at(43), .zees: .at(0.3)]),
+        Pose(0.94, k: 0.9, [.sy: .to(-0.1), .sx: .to(0.08), .ty: .to(3), .leg: .at(0), .eyeBend: .to(0), .earLift: .to(-0.2), .earTwist: .to(6),
+                            .ringY: .to(4), .ringRadiusX: .to(4), .rot: .at(0), .zees: .at(0)]),
+        Pose(1.14, k: 1, [.sy: .to(0.04), .sx: .to(-0.02), .ty: .to(-1), .ringY: .to(-1), .ringRadiusX: .to(-1), .zees: .at(0.3)]),
     ])
 
     /// 从休眠醒来：一激灵整只弹起来（眼睛瞪圆、耳朵竖直、环跟着蹦回腰上），在空中抖两下，落地一压，再回到去向的样子
@@ -297,7 +297,7 @@ nonisolated extension CueLine {
                            .eyeBend: .at(0), .eyeSharp: .at(0), .earLift: .at(2), .zees: .at(0), .leg: .at(1), .ringFollow: .at(1), .ringY: .at(58)]),
         Pose(0.3, k: 0.2, [.ty: .at(-13), .tx: .add(2.5), .earTwist: .at(-12), .sy: .at(1.08), .sx: .at(0.94), .eyeLength: .at(13.5), .eyeAngle: .at(0),
                            .eyeBend: .at(0), .eyeSharp: .at(0), .earLift: .at(1.8), .zees: .at(0), .leg: .at(1), .ringFollow: .at(1), .ringY: .at(58)]),
-        Pose(0.44, k: 0.85, [.ty: .at(2), .sy: .add(-0.12), .sx: .add(0.08), .zees: .at(0), .leg: .at(1)]),
+        Pose(0.44, k: 0.85, [.ty: .to(2), .sy: .add(-0.12), .sx: .add(0.08), .zees: .at(0), .leg: .at(1)]),
         Pose(0.62, k: 1, [.sy: .add(0.04)]),
     ])
 }

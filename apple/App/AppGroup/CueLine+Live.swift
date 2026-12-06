@@ -1,6 +1,7 @@
 import Foundation
 
-/// 每拍的常驻动作，拆成各自一个周期的几件，每件在 0 时刻起算，`live` 依次叠上去。
+/// 每拍的常驻动作，拆成各自一个周期的几件，每件在 0 时刻起算，`live` 依次叠上去：都是在这拍静止参数（`pose`）上加减、缩放，不写死数值，
+/// 改静止的样子只改 `pose`。
 /// 会动的那只把一拍烘成一圈关键帧，一圈长是几件周期的最小公倍数（`loop`）；所以各件的周期要取能凑到 10 秒内的数（3.6、4.5、6 凑起来是 18 秒）。
 nonisolated extension CueLine {
     struct Motion: Sendable {
@@ -15,10 +16,10 @@ nonisolated extension CueLine {
             // 呼啦圈进动，身体反着晃，呼吸
             Motion(period: 4) { p, t in
                 let a = t / 4 * tau
-                p[.ringTilt] = -10 * cos(a)
-                p[.ringRadiusY] = 10 + 3.5 * sin(a)
-                p[.ringY] = 57 + 1.5 * sin(a)
-                p[.rot] = 3 * cos(a)
+                p[.ringTilt] *= cos(a)
+                p[.ringRadiusY] += 3.5 * sin(a)
+                p[.ringY] += 1.5 * sin(a)
+                p[.rot] += 3 * cos(a)
                 p[.sy] *= 1 + 0.03 * sin(2 * a)
                 p[.sx] *= 1 - 0.015 * sin(2 * a)
             },
@@ -37,31 +38,31 @@ nonisolated extension CueLine {
                 p[.gazeY] += 1.2 * nod
             },
             Motion(period: 1.2) { p, t in p[.earTwist] += 16 * flick(t, 1.2, 0.05, 0.3, 1.5) },
-            Motion(period: 1.2) { p, t in p[.wavesPhase] = t / 1.2 },
+            Motion(period: 1.2) { p, t in p[.wavesPhase] += t / 1.2 },
             blink(period: 4.8, at: 2.6),
         ]
         case .thinking: [
             // 光环上的颜色流着走（`ringLap`），眉毛起伏，身体慢慢摇
-            Motion(period: 2) { p, t in p[.ringY] = 15 + 1.5 * wave(t, 2) },
-            Motion(period: 4) { p, t in p[.ringTilt] = -6 + 4 * wave(t, 4, 0.25) },
+            Motion(period: 2) { p, t in p[.ringY] += 1.5 * wave(t, 2) },
+            Motion(period: 4) { p, t in p[.ringTilt] += 4 * wave(t, 4, 0.25) },
             Motion(period: 4.0 / 3) { p, t in
-                p[.browBend] = 1 + 1.2 * wave(t, 4.0 / 3)
-                p[.browY] = -55 - 2.5 * wave(t, 4.0 / 3, 0.25)
-                p[.browAngle] = -6 + 6 * wave(t, 4.0 / 3, 0.1)
+                p[.browBend] += 1.2 * wave(t, 4.0 / 3)
+                p[.browY] -= 2.5 * wave(t, 4.0 / 3, 0.25)
+                p[.browAngle] += 6 * wave(t, 4.0 / 3, 0.1)
             },
             Motion(period: 4) { p, t in
-                p[.rot] = 8 * wave(t, 4)
-                p[.gazeX] = -2.5 + 2.5 * wave(t, 4)
+                p[.rot] += 8 * wave(t, 4)
+                p[.gazeX] += 2.5 * wave(t, 4)
             },
             Motion(period: 4) { p, t in p[.earLift] += 0.5 * abs(flick(t, 4, 3.5, 0.4, 2)) },
         ]
         case .delegating: [
             // 缺口绕着转（环上的颜色跟着转，`ringLap`），腿原地踏步，一颠一颠、左右摇着走
-            Motion(period: workingLap) { p, t in p[.ringStart] = 0.3 + t / workingLap * tau },
+            Motion(period: workingLap) { p, t in p[.ringStart] += t / workingLap * tau },
             Motion(period: 0.45) { p, t in
                 let m = sin(t / 0.45 * tau)
-                p[.legLiftL] = 3.5 * max(0, m)
-                p[.legLiftR] = 3.5 * max(0, -m)
+                p[.legLiftL] += 3.5 * max(0, m)
+                p[.legLiftR] += 3.5 * max(0, -m)
                 p[.ty] -= 1.4 * abs(m)
                 p[.rot] += 2.5 * m
             },
@@ -82,26 +83,26 @@ nonisolated extension CueLine {
                 let c = cycle(t, 2.4, 0.6), on = c < 1.5 ? sin(c / 1.5 * .pi) : 0
                 p[.rot] += 6 * on * sin(c / 0.5 * tau)
             },
-            Motion(period: 1.2) { p, t in p[.echoPhase] = t / 1.2 },
+            Motion(period: 1.2) { p, t in p[.echoPhase] += t / 1.2 },
         ]
         case .done: [
             // 站在绿环上轻轻晃、眼睛笑着；隔一阵小跳一次（进入时跳两下在换拍里）；一直跳显傻
             Motion(period: 3.5) { p, t in
-                p[.rot] = 2.5 * wave(t, 3.5)
+                p[.rot] += 2.5 * wave(t, 3.5)
             },
             Motion(period: 7) { p, t in
                 let hop = bump(t, 7, 5.6, 0.38), land = bump(t, 7, 5.98, 0.16)
-                p[.ty] = -3 - 7 * hop
-                p[.leg] = 1 - 0.6 * hop
+                p[.ty] -= 7 * hop
+                p[.leg] *= 1 - 0.6 * hop
                 p[.sy] *= 1 + 0.04 * hop - 0.08 * land
                 p[.sx] *= 1 + 0.05 * land
-                p[.ringRadiusX] = 38 + 2.5 * land
+                p[.ringRadiusX] += 2.5 * land
             },
-            Motion(period: 7.0 / 6) { p, t in p[.burstPhase] = t / (7.0 / 6) * tau / 5 },
+            Motion(period: 7.0 / 6) { p, t in p[.burstPhase] += t / (7.0 / 6) * tau / 5 },
         ]
         case .failed: [
             // 红环断成两半，左半截吊着像钟摆一样摆；身体打个哆嗦，耳朵抽一下
-            Motion(period: 1.5) { p, t in p[.ringHang] = 14 + 18 * wave(t, 1.5) },
+            Motion(period: 1.5) { p, t in p[.ringHang] += 18 * wave(t, 1.5) },
             Motion(period: 3) { p, t in
                 let shiver = flick(t, 3, 0.9, 0.4, 5)
                 p[.tx] += 2.6 * shiver
@@ -117,7 +118,7 @@ nonisolated extension CueLine {
                 p[.sx] *= 1 - 0.04 * b
                 p[.ringRadiusX] += b
             },
-            Motion(period: 4.8) { p, t in p[.zeesPhase] = t },
+            Motion(period: 4.8) { p, t in p[.zeesPhase] += t },
             Motion(period: 9.6) { p, t in p[.earTwist] += 12 * flick(t, 9.6, 5.5, 0.35, 1.5) },
         ]
         }
