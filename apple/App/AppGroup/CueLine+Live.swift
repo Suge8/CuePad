@@ -56,33 +56,33 @@ nonisolated extension CueLine {
             Motion(period: 4) { p, t in p[.earLift] += 0.5 * abs(flick(t, 4, 3.5, 0.4, 2)) },
         ]
         case .delegating: [
-            // 缺口绕着转（环上的颜色跟着转，`ringLap`），腿原地踏步，一颠一颠
+            // 缺口绕着转（环上的颜色跟着转，`ringLap`），腿原地踏步，一颠一颠、左右摇着走
             Motion(period: workingLap) { p, t in p[.ringStart] = 0.3 + t / workingLap * tau },
             Motion(period: 0.45) { p, t in
                 let m = sin(t / 0.45 * tau)
                 p[.legLiftL] = 3.5 * max(0, m)
                 p[.legLiftR] = 3.5 * max(0, -m)
                 p[.ty] -= 1.4 * abs(m)
+                p[.rot] += 2.5 * m
             },
         ]
         case .waiting: [
-            // 朝你踮脚，歪着头左右晃几下（喂、喂），环往外一圈圈荡开
-            Motion(period: 1.8) { p, t in
-                let tip = bump(t, 1.8, 0, 0.42)
-                p[.ty] -= 5 * tip
-                p[.legLength] += 4 * tip
-                p[.rot] -= 3 * tip
+            // 喂、喂：朝你踮两下脚（整只往前凑大一点、眼睛一亮、耳朵跟着扇），再歪着头左右晃着等；环往外一圈圈荡开
+            Motion(period: 2.4) { p, t in
+                let call = bump(t, 2.4, 0, 0.24) + bump(t, 2.4, 0.26, 0.24)
+                p[.ty] -= 6 * call
+                p[.legLength] += 5 * call
+                p[.sy] *= 1 + 0.09 * call
+                p[.sx] *= 1 + 0.04 * call
+                p[.eyeLength] += 2.5 * call
+                p[.rot] += 3 * call
+                p[.earTwist] += 22 * flick(t, 2.4, 0, 0.5, 2)
             },
             Motion(period: 2.4) { p, t in
-                let c = t.truncatingRemainder(dividingBy: 2.4), on = c < 1.5 ? sin(c / 1.5 * .pi) : 0
+                let c = cycle(t, 2.4, 0.6), on = c < 1.5 ? sin(c / 1.5 * .pi) : 0
                 p[.rot] += 6 * on * sin(c / 0.5 * tau)
             },
             Motion(period: 1.2) { p, t in p[.echoPhase] = t / 1.2 },
-            Motion(period: 2.4) { p, t in
-                let f = flick(t, 2.4, 1.7, 0.4, 2)
-                p[.earLift] += 0.8 * abs(f)
-                p[.earTwist] += 18 * f
-            },
         ]
         case .done: [
             // 站在绿环上轻轻晃、眼睛笑着；隔一阵小跳一次（进入时跳两下在换拍里）；一直跳显傻

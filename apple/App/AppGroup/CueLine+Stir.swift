@@ -1,27 +1,11 @@
 import CoreGraphics
 import Foundation
 
-/// 一次性的动作：进做完时落地跳两下（`entry`），对事的反应（`Stir`：发出一句那一扑、欸？、打字时凑过去看）。
+/// 一次性的动作：换到一拍时的那段表演（`Move`），对事的反应（`Stir`：发出一句那一扑、欸？、打字时凑过去看）。
 /// 都是叠在此刻参数上的改动，s 是从开始起的秒数；会动的那只按时间采样（`CueLineCourse`）。
 nonisolated extension CueLine {
     enum Stir: CaseIterable, Sendable {
         case said, needed, typed
-    }
-
-    /// 换到这一拍、连同进来时的动作，多久动完
-    static func arrival(_ beat: CueBeat) -> Double { beat == .done ? 1.75 : transition }
-
-    /// 进做完：过渡快弹完时起跳，落地压一下，再小跳一下，然后才是常驻的轻晃
-    static func entry(_ beat: CueBeat, _ s: Double, _ p: inout Params) {
-        guard beat == .done else { return }
-        for (at, length, height) in [(0.55, 0.42, 9.0), (1.13, 0.34, 5.5)] {
-            let hop = pulse(s, at, length), land = pulse(s, at + length, 0.16)
-            p[.ty] -= height * hop
-            p[.leg] *= 1 - 0.5 * hop
-            p[.sy] *= 1 + 0.05 * hop - 0.1 * land
-            p[.sx] *= 1 + 0.06 * land
-            p[.ringRadiusX] += 3 * land
-        }
     }
 
     static func length(_ stir: Stir) -> Double {
@@ -109,11 +93,6 @@ nonisolated extension CueLine {
                         front: view(front))
     }
 
-    private static func pulse(_ s: Double, _ at: Double, _ length: Double) -> Double {
-        let u = s - at
-        return u >= 0 && u < length ? sin(u / length * .pi) : 0
-    }
-
     /// 关键帧（各段两头缓动）在 s 处的值；times 之外取两头的值
     static func keys(_ s: Double, _ times: [Double], _ values: [Double]) -> Double {
         guard s > times[0] else { return values[0] }
@@ -121,4 +100,202 @@ nonisolated extension CueLine {
         let u = (s - times[i - 1]) / (times[i] - times[i - 1]), eased = u * u * (3 - 2 * u)
         return values[i - 1] + (values[i] - values[i - 1]) * eased
     }
+}
+
+// MARK: 换拍：每个去向一段表演（预备、主动作、过头回弹、落定），关键姿势是排出来的，不是两头的中间值
+
+nonisolated extension CueLine {
+    /// 一段表演：几张关键姿势（`Pose`），两头是来处此刻的样子与去向常驻那段此刻的样子；没排的键照这张的总进度 k 在两头之间取
+    struct Move {
+        let length: Double
+        let poses: [Pose]
+    }
+
+    struct Pose {
+        let at: Double
+        let k: Double
+        let set: [Params.Key: Target]
+
+        init(_ at: Double, k: Double, _ set: [Params.Key: Target] = [:]) { (self.at, self.k, self.set) = (at, k, set) }
+    }
+
+    enum Target {
+        /// 照这张的总进度取，再加多少
+        case add(Double)
+        /// 就是这个值
+        case at(Double)
+        /// 照自己的进度取（慢半拍、先到），再加多少
+        case mix(Double, plus: Double)
+    }
+
+    /// 换拍时环上新颜色占到哪（s 是换拍起的秒数）：离前中点（环上参数 π/2）这么远（弧度）以内是新颜色；nil 是整圈都新了。
+    /// 0.2 秒内跑满：一眼就知道换了状态，不等表演
+    static func sweep(_ s: Double) -> Double? {
+        s >= 0.2 ? nil : max(0, (s - 0.02) / 0.16) * .pi * 1.05
+    }
+
+    /// s 秒时的样子：a 是来处此刻的样子，b 是去向常驻那段此刻的样子；各键穿过各张关键姿势，在极值处停稳、经过处不停。
+    /// reach：排出来的姿势离两头之间的那条直路走多远（小头像演得小一点，`reach(_:)`）
+    static func perform(_ move: Move, _ s: Double, from a: Params, to b: Params, reach: Double = 1) -> Params {
+        let times = [0] + move.poses.map(\.at) + [move.length]
+        var q = b
+        for key in Params.Key.allCases {
+            let x = a[key], y = b[key]
+            let values = [x] + move.poses.map { pose in
+                // 眉与小记号没排的话在主动作那一下才出没：跟着总进度慢慢变，一路是一个淡淡的点
+                let plain = shown.contains(key) ? (pose.k < 0.5 ? x : y) : x + (y - x) * pose.k
+                let posed = switch pose.set[key] {
+                case nil: plain
+                case .add(let d): plain + d
+                case .at(let v): v
+                case .mix(let k, let d): x + (y - x) * k + d
+                }
+                return plain + (posed - plain) * reach
+            } + [y]
+            q[key] = curve(s, times, values)
+        }
+        // 眼睛换朝向（竖条 ↔ 笑眼、睡眼）时挤成一点再张开：一笔斜着转过去像皱眉
+        let turn = b[.eyeAngle] - a[.eyeAngle]
+        if abs(turn) > 1 { q[.eyeLength] *= 1 - 0.85 * sin(min(1, max(0, (q[.eyeAngle] - a[.eyeAngle]) / turn)) * .pi) }
+        return q
+    }
+
+    private static let shown: Set<Params.Key> = [.browShown, .zees, .burst, .waves, .echo]
+
+    /// 演多大：32pt 起的小头像在行里、底栏，蹦得太高会压到邻行
+    static func reach(_ tier: Tier) -> Double {
+        switch tier {
+        case .large, .medium: 1
+        case .small: 0.6
+        case .tiny: 0.4
+        }
+    }
+
+    /// 过各点的三次曲线：极值点（两边都比它高或都比它低）与两头斜率为零、在那停稳；经过的点取两边斜率的调和平均，不冲过头
+    private static func curve(_ s: Double, _ times: [Double], _ values: [Double]) -> Double {
+        guard s > times[0] else { return values[0] }
+        guard let i = times.firstIndex(where: { $0 >= s }) else { return values[values.count - 1] }
+        func slope(_ j: Int) -> Double {
+            guard j > 0, j < times.count - 1 else { return 0 }
+            let l = (values[j] - values[j - 1]) / (times[j] - times[j - 1]), r = (values[j + 1] - values[j]) / (times[j + 1] - times[j])
+            return l * r > 0 ? 2 * l * r / (l + r) : 0
+        }
+        let h = times[i] - times[i - 1], u = (s - times[i - 1]) / h, u2 = u * u, u3 = u2 * u
+        return (2 * u3 - 3 * u2 + 1) * values[i - 1] + (u3 - 2 * u2 + u) * h * slope(i - 1) + (-2 * u3 + 3 * u2) * values[i] + (u3 - u2) * h * slope(i)
+    }
+
+    /// 从 from 换到 to 的那段表演：按去向排；从休眠醒来不管去哪都先一激灵
+    static func move(from: CueBeat, to: CueBeat) -> Move {
+        if from == .away, to != .away { return wake }
+        return switch to {
+        case .resting: settle
+        case .hearing: perk
+        case .thinking: toss
+        case .delegating: windUp
+        case .waiting: turnAndHop
+        case .done: cheer
+        case .failed: snap
+        case .away: yawn
+        }
+    }
+
+    /// 回到没事：先呼一口气往下沉，再像抖水一样左右甩两下（耳朵跟着甩开又折回去），落定时满意地眨一下
+    private static let settle = Move(length: 1.1, poses: [
+        Pose(0.12, k: 0.2, [.sy: .add(-0.07), .sx: .add(0.04), .ty: .add(2)]),
+        Pose(0.3, k: 0.8, [.sy: .add(0.06), .ty: .add(-3), .rot: .at(-8), .earLift: .at(1.1), .earTwist: .at(-24), .ringTilt: .at(4)]),
+        Pose(0.46, k: 1, [.rot: .at(7), .earTwist: .at(26), .sy: .add(-0.03), .ringTilt: .at(-18)]),
+        Pose(0.62, k: 1, [.rot: .at(-3.5), .earTwist: .at(-12), .earLift: .at(-0.6), .ringTilt: .at(-5)]),
+        Pose(0.74, k: 1, [.rot: .mix(1, plus: 1.5), .earTwist: .mix(1, plus: 6)]),
+        Pose(0.82, k: 1, [.eyeLength: .at(1.2), .eyeAngle: .at(90), .eyeBend: .at(0)]),
+        Pose(0.92, k: 1),
+    ])
+
+    /// 在听：耳朵先"唰"地竖起来抖两下，再整只朝声音探过去，探过头一点再收回
+    private static let perk = Move(length: 1, poses: [
+        Pose(0.08, k: 0, [.earLift: .at(2.5), .earTwist: .at(-38), .sy: .add(0.04), .eyeLength: .at(12)]),
+        Pose(0.16, k: 0, [.earLift: .at(1.9), .earTwist: .at(-4), .eyeLength: .at(12)]),
+        Pose(0.25, k: 0.1, [.earTwist: .at(-28)]),
+        Pose(0.44, k: 1, [.rot: .at(14), .tx: .at(-10), .gazeX: .at(5), .sy: .add(-0.05), .eyeLength: .at(13.5), .earTwist: .at(-12)]),
+        Pose(0.62, k: 1, [.rot: .at(5), .tx: .at(-5)]),
+        Pose(0.8, k: 1, [.rot: .mix(1, plus: 1)]),
+    ])
+
+    /// 在想：往下一蹲把环往上顶，环飞过头顶时翻一下，落到头上过头一点，再晃两下停成光环；眼睛一路跟着环往上看
+    private static let toss = Move(length: 1.2, poses: [
+        Pose(0.1, k: 0, [.sy: .add(-0.11), .sx: .add(0.06), .ty: .add(2.5), .gazeX: .at(0), .gazeY: .at(-4), .ringY: .add(3), .ringTilt: .add(-4)]),
+        Pose(0.26, k: 0.2, [.sy: .add(0.1), .sx: .add(-0.05), .ty: .add(-6), .ringY: .at(4), .ringRadiusX: .at(32), .ringRadiusY: .at(11), .ringTilt: .at(18),
+                            .eyeLength: .at(11), .gazeY: .at(-6), .gazeX: .at(0), .earLift: .at(1.6), .leg: .add(-0.3)]),
+        Pose(0.42, k: 0.8, [.sy: .add(-0.07), .sx: .add(0.04), .ty: .add(1.5), .ringY: .at(-4), .ringRadiusX: .at(28), .ringRadiusY: .at(3.5), .ringTilt: .at(-24),
+                            .gazeY: .at(-7)]),
+        Pose(0.6, k: 1, [.ringY: .at(20), .ringRadiusY: .at(8), .ringTilt: .at(10), .sy: .add(0.03)]),
+        Pose(0.78, k: 1, [.ringY: .at(12.5), .ringTilt: .at(-15)]),
+        Pose(0.96, k: 1, [.ringY: .mix(1, plus: 1), .ringTilt: .mix(1, plus: 3)]),
+    ])
+
+    /// 工作中：一蹲、眯眼，环往回拧一下蓄力，蹦起来时环甩开、转得比平时快，落地一跺脚，环收回常速
+    private static let windUp = Move(length: 1.05, poses: [
+        Pose(0.14, k: 0.1, [.sy: .add(-0.1), .sx: .add(0.06), .ty: .add(2), .eyeLength: .at(4.5), .gazeY: .at(2), .ringStart: .add(-1.2),
+                            .ringRadiusX: .at(36), .ringTilt: .add(5)]),
+        Pose(0.34, k: 0.6, [.sy: .add(0.08), .ty: .add(-7), .ringStart: .mix(1, plus: 1.5), .ringRadiusX: .at(54), .ringRadiusY: .at(12), .legLiftL: .at(4)]),
+        Pose(0.5, k: 1, [.sy: .add(-0.08), .sx: .add(0.05), .ty: .add(1.5), .ringStart: .mix(1, plus: 0.6), .ringRadiusX: .at(44)]),
+        Pose(0.7, k: 1, [.ringStart: .mix(1, plus: 0.15), .ringRadiusX: .at(48.5)]),
+    ])
+
+    /// 等你：转过来朝你（身子一窄再一宽、眼睛从侧面滑到正中），一蹲蹦起来，落地时回波从脚下荡开，再小弹一下
+    private static let turnAndHop = Move(length: 1.3, poses: [
+        Pose(0.12, k: 0, [.sx: .add(-0.3), .gazeX: .at(6), .earTwist: .at(22), .rot: .add(-2)]),
+        Pose(0.25, k: 0.3, [.sx: .add(0.1), .gazeX: .at(-1), .sy: .add(-0.14), .ty: .add(3), .legLength: .at(6), .echo: .at(0)]),
+        Pose(0.44, k: 0.7, [.ty: .at(-19), .sy: .add(0.12), .sx: .add(-0.06), .rot: .at(-14), .legLength: .at(5), .leg: .at(0.8), .earLift: .at(1.8),
+                            .eyeLength: .at(14), .earTwist: .at(-16), .echo: .at(0)]),
+        Pose(0.6, k: 1, [.ty: .at(1), .sy: .add(-0.13), .sx: .add(0.08), .rot: .at(-6), .echo: .at(1), .echoPhase: .at(0.02)]),
+        Pose(0.78, k: 1, [.ty: .at(-5), .sy: .add(0.04), .rot: .at(-11)]),
+        Pose(0.96, k: 1, [.ty: .mix(1, plus: 1), .sy: .add(-0.03)]),
+    ])
+
+    /// 做完：一蹲蹦得老高，环掉到脚下变成落脚的那片，欢呼线在最高处炸开；落地压扁、环被压得一圈荡开，再小跳一下落定
+    private static let cheer = Move(length: 1.5, poses: [
+        Pose(0.14, k: 0.1, [.sy: .add(-0.15), .sx: .add(0.08), .ty: .add(3), .burst: .at(0), .eyeAngle: .mix(1, plus: 0), .eyeBend: .mix(1, plus: 0),
+                            .eyeSharp: .mix(1, plus: 0)]),
+        Pose(0.38, k: 0.9, [.ty: .at(-30), .sy: .add(0.12), .sx: .add(-0.06), .leg: .at(0.5), .rot: .at(-8), .earLift: .at(1.8), .burst: .at(1.5),
+                            .ringY: .at(90), .ringFollow: .at(0), .ringRadiusX: .at(33), .ringRadiusY: .at(4)]),
+        Pose(0.56, k: 1, [.ty: .at(-8), .sy: .add(-0.14), .sx: .add(0.1), .leg: .at(1), .ringRadiusX: .at(47), .ringRadiusY: .at(7.5), .burst: .at(0.8), .rot: .at(3)]),
+        Pose(0.76, k: 1, [.ty: .at(-24), .sy: .add(0.06), .leg: .at(0.7), .rot: .at(5), .burst: .at(1.3), .ringRadiusX: .at(36)]),
+        Pose(0.92, k: 1, [.ty: .at(-10), .sy: .add(-0.08), .sx: .add(0.06), .ringRadiusX: .at(42), .leg: .at(1)]),
+        Pose(1.12, k: 1, [.ty: .mix(1, plus: -1.5), .sy: .add(0.02)]),
+    ])
+
+    /// 出错：先一愣（眼睛瞪大、耳朵一竖），环"啪"地断开、左半截掉下去荡，整只一震往后一缩再歪过去，耳朵耷拉下来
+    private static let snap = Move(length: 1.25, poses: [
+        Pose(0.07, k: 0, [.sy: .add(0.05), .sx: .add(-0.03), .eyeLength: .at(14), .eyeAngle: .at(0), .eyeBend: .at(0), .eyeSharp: .at(0), .earLift: .at(1.4),
+                          .ringBreak: .at(0), .ringHang: .at(0), .ringTilt: .add(2)]),
+        Pose(0.15, k: 0.6, [.ringBreak: .at(0.22), .ringHang: .at(0), .sy: .add(-0.12), .sx: .add(0.06), .tx: .add(-3), .rot: .at(-4)]),
+        Pose(0.3, k: 1, [.ringHang: .at(48), .ringBreak: .at(0.15), .rot: .at(13), .skew: .add(-3), .tx: .add(2), .earLift: .at(-1.6), .earTwist: .at(34)]),
+        Pose(0.52, k: 1, [.ringHang: .at(-6), .rot: .at(3), .earTwist: .at(18)]),
+        Pose(0.74, k: 1, [.ringHang: .at(34), .rot: .at(7.5)]),
+        Pose(0.96, k: 1, [.ringHang: .at(2)]),
+    ])
+
+    /// 休眠：伸个懒腰打哈欠（身子拉长、眼睛挤成一条缝、耳朵竖着晃），再一口气塌下去、腿收起来，环掉到地上弹一下，z 才冒出来
+    private static let yawn = Move(length: 1.8, poses: [
+        Pose(0.3, k: 0, [.sy: .add(0.12), .sx: .add(-0.07), .ty: .add(-2), .rot: .add(-4), .eyeAngle: .at(90), .eyeBend: .at(1.5), .eyeLength: .at(10),
+                         .eyeSharp: .at(0), .earLift: .at(1.2), .earTwist: .at(-10), .gazeY: .at(-2), .ringY: .add(-2)]),
+        Pose(0.66, k: 0, [.sy: .add(0.15), .sx: .add(-0.08), .ty: .add(-3), .rot: .add(4), .eyeAngle: .at(90), .eyeBend: .at(1.5), .eyeLength: .at(10),
+                          .eyeSharp: .at(0), .earLift: .at(1.5), .earTwist: .at(10), .gazeY: .at(-2), .ringY: .add(-2)]),
+        Pose(0.94, k: 0.9, [.sy: .at(0.68), .sx: .at(1.22), .ty: .at(11), .leg: .at(0), .eyeBend: .at(-4), .earLift: .at(-1.5), .earTwist: .at(30),
+                            .ringY: .at(92), .ringRadiusX: .at(48), .rot: .at(0), .zees: .at(0)]),
+        Pose(1.14, k: 1, [.sy: .at(0.82), .sx: .at(1.12), .ty: .at(7), .ringY: .at(87), .ringRadiusX: .at(43), .zees: .at(0.3)]),
+    ])
+
+    /// 从休眠醒来：一激灵整只弹起来（眼睛瞪圆、耳朵竖直、环跟着蹦回腰上），在空中抖两下，落地一压，再回到去向的样子
+    private static let wake = Move(length: 1.15, poses: [
+        Pose(0.09, k: 0, [.ty: .at(-12), .sy: .at(1.12), .sx: .at(0.92), .rot: .at(0), .leg: .at(1), .legLength: .at(10), .eyeAngle: .at(0), .eyeBend: .at(0),
+                          .eyeSharp: .at(0), .eyeLength: .at(14), .gazeY: .at(0), .gazeX: .at(0), .earLift: .at(2.2), .earTwist: .at(-20), .zees: .at(0),
+                          .ringY: .at(58), .ringFollow: .at(1), .ringRadiusX: .at(41), .ringRadiusY: .at(12), .ringTilt: .at(-14)]),
+        Pose(0.2, k: 0.1, [.ty: .at(-14), .tx: .add(-2.5), .earTwist: .at(14), .sy: .at(1.1), .sx: .at(0.93), .eyeLength: .at(14), .eyeAngle: .at(0),
+                           .eyeBend: .at(0), .eyeSharp: .at(0), .earLift: .at(2), .zees: .at(0), .leg: .at(1), .ringFollow: .at(1), .ringY: .at(58)]),
+        Pose(0.3, k: 0.2, [.ty: .at(-13), .tx: .add(2.5), .earTwist: .at(-12), .sy: .at(1.08), .sx: .at(0.94), .eyeLength: .at(13.5), .eyeAngle: .at(0),
+                           .eyeBend: .at(0), .eyeSharp: .at(0), .earLift: .at(1.8), .zees: .at(0), .leg: .at(1), .ringFollow: .at(1), .ringY: .at(58)]),
+        Pose(0.44, k: 0.85, [.ty: .at(2), .sy: .add(-0.12), .sx: .add(0.08), .zees: .at(0), .leg: .at(1)]),
+        Pose(0.62, k: 1, [.sy: .add(0.04)]),
+    ])
 }

@@ -31,17 +31,15 @@ struct CueLineCourse {
         var end: Double {
             switch self {
             case .steady: -.infinity
-            case .change(_, let beat, let at): at + CueLine.arrival(beat)
+            case .change(let from, let beat, let at): at + CueLine.move(from: from.beat, to: beat).length
             }
         }
 
-        func params(_ t: Double, blinking: Bool) -> CueLine.Params {
+        func params(_ t: Double, blinking: Bool, reach: Double) -> CueLine.Params {
             let to = CueLine.live(beat, CueLine.still(beat) + t - since, blinking: blinking)
             guard case .change(let from, let beat, let at) = self else { return to }
-            let s = t - at
-            var p = s < CueLine.transition ? CueLine.blend(from.params(t, blinking: false), to, s / CueLine.transition) : to
-            CueLine.entry(beat, s, &p)
-            return p
+            let move = CueLine.move(from: from.beat, to: beat), s = t - at
+            return s < move.length ? CueLine.perform(move, s, from: from.params(t, blinking: false, reach: reach), to: to, reach: reach) : to
         }
 
         func settled(at t: Double) -> Leg {
@@ -70,9 +68,9 @@ struct CueLineCourse {
         reactions.map { $0.value.at + CueLine.length($0.key) }.reduce(leg.end, max)
     }
 
-    func params(_ t: Double) -> CueLine.Params {
+    func params(_ t: Double, tier: CueLine.Tier) -> CueLine.Params {
         let hushed = reactions.contains { t >= $0.value.at && t < $0.value.at + CueLine.hush($0.key) }
-        var p = leg.params(t, blinking: !hushed)
+        var p = leg.params(t, blinking: !hushed, reach: CueLine.reach(tier))
         for (stir, reaction) in reactions where t >= reaction.at && t < reaction.at + CueLine.length(stir) {
             CueLine.stir(stir, t - reaction.at, from: reaction.level, &p)
         }
