@@ -58,7 +58,7 @@ struct SetupPanel: View {
 
     private var header: some View {
         VStack(spacing: Spacing.item) {
-            Image(decorative: Mascot.hello.rawValue).resizable().scaledToFit().frame(width: 120, height: 120)
+            MascotArt(.hello).frame(width: 120, height: 120)
                 .scaleEffect(shown || reduceMotion ? 1 : 0.9)
                 .opacity(shown ? 1 : 0)
                 .accessibilityHidden(true)

@@ -32,7 +32,7 @@ extension DebugScene {
     static let entries: [String: DebugSceneEntry] = {
         var all: [DebugSceneEntry] = [
             .shelf, .bins, .project, .search, .progress, .sessions, .task, .session, .newSession,
-            .library, .editor, .settings, .cue, .cueRows, .stateIcons, .tokens, .rail, .cueTour,
+            .library, .editor, .settings, .cue, .cueRows, .stateIcons, .tokens, .rail, .cueTour, .mascots,
         ]
         #if os(macOS)
         all += [.agentSetup, .connected, .update, .menuBar, .wallGap, .select]

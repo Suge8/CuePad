@@ -45,7 +45,7 @@ struct EmptyState<Action: View>: View {
     }
 
     private func illustration(_ shown: Mascot) -> some View {
-        Image(decorative: shown.rawValue).resizable().scaledToFit()
+        MascotArt(shown)
             .frame(width: 104, height: 104)
             .readerHidden(true)
     }
@@ -193,14 +193,4 @@ extension EmptyState where Action == EmptyView {
     static func noMatch(_ query: String) -> Self {
         EmptyState(mascot: .search, title: query.isEmpty ? "没有符合条件的结果" : "没有找到“\(query)”", message: "换个词或条件试试")
     }
-}
-
-enum Mascot: String {
-    case welcome = "mascot-welcome"
-    case empty = "mascot-empty"
-    case search = "mascot-search"
-    case trash = "mascot-trash"
-    case clean = "mascot-clean"
-    case error = "mascot-error"
-    case hello = "mascot-hello"
 }
