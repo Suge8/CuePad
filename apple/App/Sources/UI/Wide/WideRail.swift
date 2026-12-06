@@ -50,7 +50,7 @@ struct WideRail: View {
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }
 }
 
-/// 会话条底下那排全局的钮；手机的侧栏也是这一排（`NarrowSidebar`），在那里两组各垫一块玻璃、浮在列表上。
+/// 会话条底下那排全局的钮；手机的侧栏也是这一排（`NarrowSidebar`），在那里两组各垫一块玻璃、各靠一边。
 struct RailTools: View {
     @Environment(Workspace.self) private var workspace
 

@@ -222,11 +222,14 @@ struct RailSessions: View {
     private static let projectCap = 7
 
     private func shownProjects(running: [UUID: [SessionRailRows.Item]]) -> [Project] {
-        let all = workspace.catalog?.projects ?? []
-        func kept(_ project: Project) -> Bool {
-            running[project.id] != nil || project.isPinned || expanded.contains(project.id) || page == .project(project.id)
+        Self.listed(workspace.catalog?.projects ?? []) {
+            running[$0.id] != nil || $0.isPinned || expanded.contains($0.id) || page == .project($0.id)
         }
-        var room = Self.projectCap - all.count(where: kept)
+    }
+
+    /// 列哪几个项目（手机的侧栏也按它，`NarrowSidebar`）：`kept` 的都留，其余按原来的次序补到 `projectCap` 个。
+    static func listed(_ all: [Project], kept: (Project) -> Bool) -> [Project] {
+        var room = projectCap - all.count(where: kept)
         return all.filter { project in
             if kept(project) { return true }
             room -= 1

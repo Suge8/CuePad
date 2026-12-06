@@ -7,8 +7,8 @@ import UIKit
 final class NarrowSlide {
     var progress: CGFloat = 0
 
-    /// 侧栏那一列多宽、也是手指拖多远算全开：铺满整屏，大屏上不无限变宽。
-    nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width, 440) }
+    /// 侧栏那一列多宽、也是手指拖多远算全开：字靠左排成窄窄一列，右边空着（点它收回），大屏上不无限变宽。
+    nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width * 0.78, 320) }
 
     func set(open: Bool, velocity: CGFloat = 0, reduceMotion: Bool) {
         let target: CGFloat = open ? 1 : 0

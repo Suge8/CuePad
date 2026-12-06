@@ -2,7 +2,7 @@
 import CueStore
 import SwiftUI
 
-/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`，同宽屏的会话条），拉出来时这几格留在原处、蒙上毛玻璃，侧栏从左边滑到它上面。
+/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、蒙上毛玻璃，侧栏从左边滑到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
 /// 去过的几格都挂着、不在眼前的藏起（没去过的不建，读屏读不到藏着的）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
@@ -22,9 +22,10 @@ struct NarrowRoot: View {
         ZStack(alignment: .leading) {
             tabs
                 .overlay {
-                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃，侧栏的字就压在这层上，没有自己的底。
+                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃，侧栏的字就压在这层上，没有自己的底；点侧栏那一列右边空着的地方收回。
                     // 拉到一半就蒙满：字滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起
                     Rectangle().fill(.thinMaterial).ignoresSafeArea().opacity(min(1, progress * 2))
+                        .onTapGesture { workspace.sidebarOpen = false }
                         .allowsHitTesting(open)
                         .readerHidden(true)
                 }
@@ -32,8 +33,7 @@ struct NarrowRoot: View {
             // 藏着的侧栏不进启动的第一帧：真机（17 Pro）冷启动排第一帧要 1.15 秒，它在里面；等第一页上屏再排，划出来时照样已经在。
             if open || firstFrameDrawn {
                 NarrowSidebar()
-                    .containerRelativeFrame(.horizontal) { width, _ in NarrowSlide.reach(in: width) }
-                    .visualEffect { effect, proxy in effect.offset(x: (progress - 1) * proxy.size.width) }
+                    .visualEffect { effect, proxy in effect.offset(x: (progress - 1) * NarrowSlide.reach(in: proxy.size.width)).opacity(progress) }
                     .allowsHitTesting(progress == 1)
                     .readerHidden(!open)
                     .environment(\.pageActive, open)
@@ -85,23 +85,6 @@ struct NarrowRoot: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
-    }
-}
-
-/// 侧栏：宽屏会话条的那几样（等你的会话、项目与它们的会话、底下那排全局的钮），同一套组件；顶上那两格（Cue、进展）在手机是底栏，这里不再放。
-/// 没有自己的底：压在蒙了毛玻璃的那一页上，那一页的颜色透上来。底下那排钮浮在列表上，列表从它们的玻璃底下滑过。
-private struct NarrowSidebar: View {
-    @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
-
-    var body: some View {
-        RailSessions(data: services.sessionFeed.rail, marked: Set(workspace.shownSessions.compactMap(\.sessionID)), page: workspace.mainRoute) { session, _ in
-            workspace.openSession(session.id, sessionID: session.sessionID)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) { RailTools().padding(.bottom, Spacing.item) }
-        .safeAreaPadding(.top, FloatingHeaderLayout.root + Bars.contentGap)
-        .padding(.horizontal, Chrome.gutter)
-        .rowContainer(.rect)
     }
 }
 
