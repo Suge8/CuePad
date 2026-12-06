@@ -67,6 +67,28 @@ nonisolated extension CueLine {
     private static let (cardW, cardH, fold, corner, x0, y0) = (62.0, 62.0, 22.0, 17.0, 50.0, 84.0)
     private static let breaks = (0.6 * Double.pi, 1.35 * Double.pi)
 
+    /// 卡片的宽高：身体里的点以卡片底边中点为原点、y 朝下，头顶是 (0, -card.height)
+    static var card: CGSize { CGSize(width: cardW, height: cardH) }
+
+    /// 身体里的点照 p 摆到画布上：先横竖缩放、斜切，再转，再挪
+    static func canvas(_ q: CGPoint, _ p: Params) -> CGPoint {
+        let s = tan(p[.skew] * .pi / 180), a = p[.rot] * .pi / 180
+        let u = q.x * p[.sx] - q.y * p[.sy] * s, v = q.y * p[.sy]
+        return CGPoint(x: x0 + p[.tx] + u * cos(a) - v * sin(a), y: y0 + p[.ty] + u * sin(a) + v * cos(a))
+    }
+
+    /// 眼的中心在身体里的位置：side 是 -1 左眼、1 右眼
+    static func eye(_ side: Double, _ p: Params) -> CGPoint { CGPoint(x: side * p[.eyeGap] + p[.gazeX], y: p[.eyeY] + p[.gazeY]) }
+
+    /// 环心在画布上的位置
+    static func ringCenter(_ p: Params) -> CGPoint { CGPoint(x: p[.ringX] + p[.tx] * p[.ringFollow], y: p[.ringY] + p[.ty] * p[.ringFollow]) }
+
+    /// 环上参数 t（弧度，π/2 是前中点）在画布上的位置
+    static func ring(_ t: Double, _ p: Params) -> CGPoint {
+        let c = ringCenter(p), a = p[.ringTilt] * .pi / 180, x = p[.ringRadiusX] * cos(t), y = p[.ringRadiusY] * sin(t)
+        return CGPoint(x: c.x + x * cos(a) - y * sin(a), y: c.y + x * sin(a) + y * cos(a))
+    }
+
     /// p 是这一刻，base 是这一拍静止时（形状按它画）。bakedRing：环的两个半径按 p 画进形状（变化超过 ±10% 时，`CueLineRigView` 把这几笔烘成逐帧的路径）
     static func drawing(_ p: Params, base b: Params, tier: Tier, bakedRing: Bool = false) -> Drawing {
         var pieces: [Piece] = [], places: [Frame: Placement] = [:]
@@ -75,11 +97,6 @@ nonisolated extension CueLine {
         // 身体里的点 → 身体框（底边中点为原点、不含转角）：按静止时的缩放、斜切；动起来的缩放在 figureScale
         let shear = tan(b[.skew] * .pi / 180)
         func local(_ q: CGPoint) -> CGPoint { CGPoint(x: q.x * b[.sx] - q.y * b[.sy] * shear, y: q.y * b[.sy]) }
-        func canvas(_ q: CGPoint, _ p: Params) -> CGPoint {
-            let s = tan(p[.skew] * .pi / 180), a = p[.rot] * .pi / 180
-            let u = q.x * p[.sx] - q.y * p[.sy] * s, v = q.y * p[.sy]
-            return CGPoint(x: x0 + p[.tx] + u * cos(a) - v * sin(a), y: y0 + p[.ty] + u * sin(a) + v * cos(a))
-        }
         places[.figure] = Placement(position: CGPoint(x: x0 + p[.tx], y: y0 + p[.ty]), rotation: p[.rot] * .pi / 180)
         places[.figureScale] = Placement(scale: CGSize(width: p[.sx] / b[.sx], height: p[.sy] / b[.sy]))
         let body: [Frame] = [.figure, .figureScale]
@@ -126,7 +143,7 @@ nonisolated extension CueLine {
         // 环：按环上的参数切成几段（前中点、前后分界、出错的两个断口），前半段压在身体前面
         let shape = bakedRing ? p : b
         let rx = shape[.ringRadiusX], ry = shape[.ringRadiusY]
-        places[.ring] = Placement(position: CGPoint(x: p[.ringX] + p[.tx] * p[.ringFollow], y: p[.ringY] + p[.ty] * p[.ringFollow]), rotation: p[.ringTilt] * .pi / 180)
+        places[.ring] = Placement(position: ringCenter(p), rotation: p[.ringTilt] * .pi / 180)
         places[.ringScale] = Placement(scale: bakedRing ? CGSize(width: 1, height: 1) : CGSize(width: p[.ringRadiusX] / rx, height: p[.ringRadiusY] / ry))
         let gap = b[.ringBreak], hanging = b[.ringHang] != 0
         let hinge: CGPoint = {
@@ -189,7 +206,7 @@ nonisolated extension CueLine {
             return (pts.map(\.y).max()! - pts.map(\.y).min()!) + tier.eye
         }
         for (i, (side, mirror, size)) in [(-1.0, 1.0, Params.Key.eyeScaleL), (1, -1, .eyeScaleR)].enumerated() {
-            func center(_ p: Params) -> CGPoint { local(CGPoint(x: side * p[.eyeGap] + p[.gazeX], y: p[.eyeY] + p[.gazeY])) }
+            func center(_ p: Params) -> CGPoint { local(eye(side, p)) }
             places[.eye(i)] = Placement(position: center(p), scale: CGSize(width: 1, height: max(0.12, stickExtent(p) / stickExtent(b))))
             let pts = stick(b[.eyeLength] * b[size], b[.eyeAngle], b[.eyeBend], b[.eyeSharp]).map { q in
                 let l = local(CGPoint(x: q.x * mirror, y: q.y)), o = local(.zero)
