@@ -23,6 +23,15 @@ struct RailHoverTool: View {
     static var overhang: CGFloat { (ControlSize.inline.height - Glyph.rowSize) / 2 }
 }
 
+enum RailInput {
+    /// 触屏没有悬停：Mac 上悬停才出的钮，在这里要么常驻、要么收进展开后的行里。
+    #if os(iOS)
+    static let touch = true
+    #else
+    static let touch = false
+    #endif
+}
+
 struct RailProjectRow: View {
     let project: Project
     let running: Int
@@ -37,7 +46,7 @@ struct RailProjectRow: View {
     var body: some View {
         Button(action: show) {
             RailLine {
-                ProjectGlyph(project: project).opacity(Self.touch || !hovering ? 1 : 0)
+                ProjectGlyph(project: project).opacity(RailInput.touch || !hovering ? 1 : 0)
             } rest: {
                 Text(verbatim: project.shownName).font(selected ? Typography.bodyBold : Typography.body).foregroundStyle(palette.ink).lineLimit(1)
                 Spacer(minLength: Spacing.item)
@@ -46,9 +55,9 @@ struct RailProjectRow: View {
                         BoardLaneMark(column: .advancing, size: 12)
                         Text(running, format: .number).font(Typography.caption).foregroundStyle(palette.ink3)
                     }
-                    .opacity(Self.touch || !hovering ? 1 : 0)
+                    .opacity(RailInput.touch || !hovering ? 1 : 0)
                 }
-                if Self.touch { Color.clear.frame(width: ControlSize.inline.height * 2 - RailHoverTool.overhang) }
+                if RailInput.touch { Color.clear.frame(width: ControlSize.inline.height - RailHoverTool.overhang) }
             }
         }
         .buttonStyle(RowStyle(selected: selected))
@@ -58,14 +67,13 @@ struct RailProjectRow: View {
         .accessibilityValue(running > 0 ? Text(running, format: .number) : Text(verbatim: ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .overlay(alignment: .leading) {
-            if !Self.touch { fold.opacity(hovering ? 1 : 0).offset(x: (Chrome.icon - ControlSize.inline.height) / 2) }
+            if !RailInput.touch { fold.opacity(hovering ? 1 : 0).offset(x: (Chrome.icon - ControlSize.inline.height) / 2) }
         }
         .overlay(alignment: .trailing) {
-            HStack(spacing: 0) {
-                RailHoverTool("新会话", .add, action: start)
-                if Self.touch { fold }
+            // 触屏上没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的第一行（`RailProjectSessions`），也在长按菜单里
+            Group {
+                if RailInput.touch { fold } else { RailHoverTool("新会话", .add, action: start).opacity(hovering ? 1 : 0) }
             }
-            .opacity(Self.touch || hovering ? 1 : 0)
             .offset(x: RailHoverTool.overhang)
         }
         .onHover { hovering = $0 }
@@ -74,12 +82,6 @@ struct RailProjectRow: View {
         #endif
         .animation(Motion.fade, value: hovering)
     }
-
-    #if os(iOS)
-    private static let touch = true
-    #else
-    private static let touch = false
-    #endif
 
     private var fold: some View {
         Button(action: toggle) {
@@ -123,6 +125,7 @@ struct RailProjectSessions: View {
         }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         VStack(spacing: Spacing.hair) {
+            if RailInput.touch, list != nil { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
             VStack(spacing: Spacing.hair) {
                 ForEach(items) { item in
                     SessionRailCell(item: item, selected: marked.contains(item.id), compact: true, open: open)
@@ -130,7 +133,7 @@ struct RailProjectSessions: View {
                 }
             }
             .mask { Rectangle().padding(.horizontal, -RowMetrics.bleed) }
-            if list != nil, items.isEmpty, hidden == 0 { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
+            if !RailInput.touch, list != nil, items.isEmpty, hidden == 0 { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
             if hidden > 0 { fold(.expand, Text("更早的会话"), count: hidden) { withAnimation(motion) { extra += Self.step } } }
             if extra > 0 { fold(.collapse, Text("收起")) { withAnimation(motion) { extra = 0 } } }
         }

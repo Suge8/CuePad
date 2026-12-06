@@ -2,7 +2,7 @@
 import CueStore
 import SwiftUI
 
-/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`，同宽屏的会话条），拉出来时这几格连底栏一起让到右边。
+/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`，同宽屏的会话条），拉出来时这几格留在原处、蒙上毛玻璃，侧栏从左边滑到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
 /// 去过的几格都挂着、不在眼前的藏起（没去过的不建，读屏读不到藏着的）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
@@ -20,6 +20,15 @@ struct NarrowRoot: View {
     var body: some View {
         let open = workspace.sidebarOpen, progress = slide.progress
         ZStack(alignment: .leading) {
+            tabs
+                .overlay {
+                    // 侧栏拉出来时这几格留在原处、蒙上一层毛玻璃，侧栏的字就压在这层上，没有自己的底。
+                    // 拉到一半就蒙满：字滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起
+                    Rectangle().fill(.thinMaterial).ignoresSafeArea().opacity(min(1, progress * 2))
+                        .allowsHitTesting(open)
+                        .readerHidden(true)
+                }
+                .readerHidden(open)
             // 藏着的侧栏不进启动的第一帧：真机（17 Pro）冷启动排第一帧要 1.15 秒，它在里面；等第一页上屏再排，划出来时照样已经在。
             if open || firstFrameDrawn {
                 NarrowSidebar()
@@ -29,16 +38,12 @@ struct NarrowRoot: View {
                     .readerHidden(!open)
                     .environment(\.pageActive, open)
             }
-            tabs
-                .overlay {
-                    // 让到右边的那一截蒙上一层毛玻璃再压暗一档（露出的是半截钮、半行字，清楚着反而乱），点它收回侧栏
-                    Rectangle().fill(.ultraThinMaterial).overlay(palette.backdrop).ignoresSafeArea().opacity(progress)
-                        .onTapGesture { workspace.sidebarOpen = false }
-                        .allowsHitTesting(open)
-                        .readerHidden(true)
-                }
-                .visualEffect { effect, proxy in effect.offset(x: progress * NarrowSlide.reach(in: proxy.size.width)) }
-                .readerHidden(open)
+            // 左上角那颗钮在侧栏开着时留在原处、清楚着（页里的那一颗蒙在毛玻璃底下，这是盖在同一处的一颗）：再点一下收回
+            SidebarHead()
+                .frame(maxHeight: .infinity, alignment: .top)
+                .opacity(progress)
+                .allowsHitTesting(open)
+                .readerHidden(!open)
         }
         .gesture(NarrowPan(slide: slide, workspace: workspace, reduceMotion: reduceMotion))
         .background { NarrowKeyboard(sidebarOpen: open) }
@@ -84,22 +89,19 @@ struct NarrowRoot: View {
 }
 
 /// 侧栏：宽屏会话条的那几样（等你的会话、项目与它们的会话、底下那排全局的钮），同一套组件；顶上那两格（Cue、进展）在手机是底栏，这里不再放。
-/// 底下那排钮浮在列表上，列表从它们的玻璃底下滑过。
+/// 没有自己的底：压在蒙了毛玻璃的那一页上，那一页的颜色透上来。底下那排钮浮在列表上，列表从它们的玻璃底下滑过。
 private struct NarrowSidebar: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
 
     var body: some View {
         RailSessions(data: services.sessionFeed.rail, marked: Set(workspace.shownSessions.compactMap(\.sessionID)), page: workspace.mainRoute) { session, _ in
             workspace.openSession(session.id, sessionID: session.sessionID)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { RailTools().padding(.bottom, Spacing.item) }
-        .padding(.top, Spacing.group)
+        .safeAreaPadding(.top, FloatingHeaderLayout.root + Bars.contentGap)
         .padding(.horizontal, Chrome.gutter)
         .rowContainer(.rect)
-        .environment(\.rowSurface, palette.sidebar)
-        .background { palette.sidebar.ignoresSafeArea() }
     }
 }
 
