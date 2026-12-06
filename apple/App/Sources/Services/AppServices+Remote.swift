@@ -14,7 +14,9 @@ extension AppServices {
         let namer = SessionNamer(bridge: bridge, store: store)
         for await change in changes {
             if case .quota(let report) = change, !isConnected(report.reporter) { continue }
+            let turn = mirror.waitingTurn(change)
             try await mirror.apply(change)
+            if let turn { sessionWaiting?(turn.sessionID, turn.waiting) }
             switch change {
             case .appeared(let session), .stateChanged(let session, _), .infoChanged(let session): namer.consider(session)
             default: break

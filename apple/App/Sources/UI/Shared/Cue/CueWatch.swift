@@ -17,12 +17,6 @@ final class CueWatch {
     var draft = ComposerDraft() {
         didSet { if draft.text != oldValue.text, !draft.text.isEmpty { stir.mark(.typed) } }
     }
-    /// 启动后这么久之内到的数据（缓存、补齐同步、本机会话重连）只定"有几个会话在等你"的基线，不算有会话转成等你：
-    /// 不然一打开应用、数据一到，头像就"欸？"一下。过了就照常，与数据怎么到无关。
-    /// 量过（Mac）：正式构建的演示库，等你的会话在启动后 0.7～0.9 秒到 4 个、2.6 秒第 5 个、4.6 秒第 6 个（演示数据一条条写进来）；
-    /// Debug 构建的演示库 0.82 秒到齐；真实库的副本 0.61 秒后不再变（副本连不上正在跑的会话，没量到会话重连）
-    static let settling: TimeInterval = 5
-    private let launched = Date.now
     /// 头像对事的反应（`CueLine.Stir`）各自最近一次的时刻
     var stir = CueMoments()
     var showsMemory = false
@@ -59,22 +53,25 @@ final class CueWatch {
     }
 
     func follow(_ services: AppServices, launching: Launching) async throws {
+        #if os(macOS)
+        services.sessionWaiting = { [weak self] sessionID, waiting in self?.sessionWaiting(sessionID, waiting) }
+        #endif
         for try await seen in services.cueUpdates() {
-            apply(seen.read.digest, at: seen.moment, local: seen.local, catchingUp: services.syncing.isCatchingUp(on: seen.read.digest.hostID))
+            apply(seen.read.digest, at: seen.moment, local: seen.local) { services.syncing.isCatchingUp(on: $0) }
             if let said = seen.read.digest.lastYou?.id { launching.observed(.cue) { $0 == said } }
         }
     }
 
-    private func apply(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local, catchingUp: Bool = false) {
+    /// catchingUp：那台 Mac 来的数据是不是还在追赶同步（`SyncDriver.isCatchingUp(on:)`）
+    private func apply(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local, catchingUp: (String?) -> Bool = { _ in false }) {
         name = digest.name
         let presence = CuePresence.derive(digest, at: moment)
         self.presence = presence
         canHear = presence != .disabled
         sending = if case .sending = presence { true } else { false }
-        noteWake(digest.woke, catchingUp: catchingUp)
+        noteWake(digest.woke, catchingUp: catchingUp(digest.hostID))
+        noteAsking(digest.tally.waiting, here: local.here, catchingUp: catchingUp)
         let next = AppServices.cueNow(digest, at: moment, local: local).aged(to: .now)
-        if let seen = needsSeen, next.needsYou > seen, Date.now.timeIntervalSince(launched) > Self.settling { stir.mark(.needed) }
-        needsSeen = next.needsYou
         if !next.same(as: now) { show(next) }
         unread = digest.unread
         hostID = digest.hostID
@@ -84,8 +81,38 @@ final class CueWatch {
     @ObservationIgnored private var aging: Task<Void, Never>?
     @ObservationIgnored private var agingAt: Date?
     @ObservationIgnored private var wokeSeen: Date?
-    @ObservationIgnored private var needsSeen: Int?
+    /// 上一次读出时在等你的会话（`CueTally.waiting`，Cue 自己会答的问题不在里面）与它们在哪台 Mac；nil 是还没读过
+    @ObservationIgnored private var asking: [String: String]?
+    /// 本机会话桥亲眼看到转成等你、库里还没算它在等你的会话
+    @ObservationIgnored private var turned: Set<String> = []
     @ObservationIgnored private var releasing: Task<Void, Never>?
+
+    /// 有会话转成等你，头像"欸？"一下：同一个会话这次读出在等你、上一次不在。
+    /// 本机的会话只认会话桥亲眼看到转过来的（`sessionWaiting`）：库里本机会话的状态是上次关 App 前留下的，
+    /// 关着时转成等你、启动后重连报上来的，在库里看着也像刚转过来。别的设备的会话在追赶同步时到的不算（那是不在眼前时发生的）。
+    private func noteAsking(_ waits: [CueTally.Wait], here: String?, catchingUp: (String?) -> Bool) {
+        let now = Dictionary(waits.map { ($0.session.sessionID, $0.session.hostID) }) { first, _ in first }
+        defer { asking = now }
+        guard let before = asking else { return }
+        var stirred = false
+        for (sessionID, host) in now where before[sessionID] == nil {
+            if host == here {
+                stirred = turned.remove(sessionID) != nil || stirred
+            } else if !catchingUp(host) {
+                stirred = true
+            }
+        }
+        if stirred { stir.mark(.needed) }
+    }
+
+    /// 本机会话桥看到一个会话转成等你（waiting）或离开等你：库里已算它在等你就"欸？"，还没算就等读出来再说；离开了就作罢（Cue 答掉了、结束了）
+    func sessionWaiting(_ sessionID: String, _ waiting: Bool) {
+        guard waiting else {
+            turned.remove(sessionID)
+            return
+        }
+        if asking?[sessionID] != nil { stir.mark(.needed) } else { turned.insert(sessionID) }
+    }
 
     private func noteWake(_ woke: CueDigest.Woke?, catchingUp: Bool) {
         guard let seen = wokeSeen else { return wokeSeen = woke?.at ?? .distantPast }
