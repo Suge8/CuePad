@@ -77,7 +77,7 @@ private struct RailToolLabel: LabelStyle {
         @Environment(\.palette) private var palette
 
         var body: some View {
-            icon.font(Glyph.control).foregroundStyle(palette.ink2)
+            icon.font(Glyph.railTool).foregroundStyle(palette.ink2)
                 .frame(width: ControlSize.compact.height, height: ControlSize.compact.height)
                 .contentShape(.circle)
         }
@@ -252,8 +252,10 @@ struct RailSessions: View {
         return Button { workspace.selectPane(.projects) } label: {
             HStack(spacing: Spacing.glyph) {
                 Text("项目").emphasis(selected ? .bold : nil).foregroundStyle(selected ? palette.ink : palette.ink3).lineLimit(1)
-                Spacer(minLength: 0)
+                // 触屏上行尾那一列是展开钮，个数挨着标题、同"等你"一个写法；Mac 上行尾是一列数，个数排进那一列
+                if !RailInput.touch { Spacer(minLength: 0) }
                 Text(workspace.catalog?.projects.count ?? 0, format: .number).foregroundStyle(palette.ink3)
+                if RailInput.touch { Spacer(minLength: 0) }
             }
             .font(Typography.railHead)
             // 字贴着这一行的下沿、挨着它底下的项目：整行高是给手指的，居中的话标题悬在上下两组正中

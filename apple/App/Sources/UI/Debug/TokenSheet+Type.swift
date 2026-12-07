@@ -29,13 +29,13 @@ extension TokenSheet {
 
     private static let glyphs: [(String, Font)] = [
         ("mark", Glyph.mark), ("at", Glyph.at(Glyph.chevronSize)), ("project", Glyph.project(Glyph.chevronSize)), ("small", Glyph.small), ("row", Glyph.row),
-        ("control", Glyph.control), ("controlBold", Glyph.controlBold), ("large", Glyph.large), ("projectIdentity", .system(size: Glyph.projectIdentity)), ("hero", Glyph.hero),
+        ("control", Glyph.control), ("controlBold", Glyph.controlBold), ("railTool", Glyph.railTool), ("large", Glyph.large), ("projectIdentity", .system(size: Glyph.projectIdentity)), ("hero", Glyph.hero),
     ]
 
     private static let fonts: [(String, Font)] = [
         ("body", Typography.body), ("bodyBold", Typography.bodyBold), ("bodyStrong", Typography.bodyStrong),
         ("secondary", Typography.secondary), ("secondaryBold", Typography.secondaryBold), ("meta", Typography.meta), ("metaBold", Typography.metaBold),
-        ("label", Typography.label), ("railNote", Typography.railNote), ("railHead", Typography.railHead), ("railChild", Typography.railChild), ("caption", Typography.caption), ("captionBold", Typography.captionBold),
+        ("label", Typography.label), ("railNote", Typography.railNote), ("railHead", Typography.railHead), ("railChild", Typography.railChild), ("railTitle", Typography.railTitle), ("caption", Typography.caption), ("captionBold", Typography.captionBold),
         ("caption2", Typography.caption2), ("caption2Bold", Typography.caption2Bold),
         ("reading", Typography.reading), ("readingBold", Typography.readingBold), ("readingHeading", Typography.readingHeading),
         ("code", Typography.code), ("codeNote", Typography.codeNote), ("inlineCode", Typography.inlineCode),
