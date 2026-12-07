@@ -239,6 +239,7 @@ struct RailSessions: View {
                 if RailInput.touch { Spacer(minLength: 0) }
             }
             .font(Typography.railHead)
+            .railHeadInset()
             .frame(height: Chrome.row)
             .contentShape(.rect)
         }

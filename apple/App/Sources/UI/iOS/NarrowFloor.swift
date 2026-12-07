@@ -11,7 +11,7 @@ struct NarrowFloor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LinearGradient(stops: Self.ease(to: color, steep: 2), startPoint: .top, endPoint: .bottom).frame(height: Self.rise)
+            LinearGradient(stops: Self.fade(in: color, steep: 2), startPoint: .top, endPoint: .bottom).frame(height: Self.rise)
             color.ignoresSafeArea(edges: .bottom)
         }
         .frame(height: Self.rise + NarrowTabBar.middle)
@@ -22,12 +22,13 @@ struct NarrowFloor: View {
     /// 列表淡掉的那一截多高：从底栏图形的中线到列表末尾停的那条线再上去一档。
     static let rise = NarrowTabBar.clearance - NarrowTabBar.middle + Spacing.replyBottom
 
-    /// 从没有到这个颜色，两头都是平的（看不出从哪一行开始淡）。`steep` 越大前半截盖掉得越多：2 是 smoothstep，列表的卡在图形后面慢慢化掉
-    ///（急了像一层黑涂在卡上）；对话用 4，到回复框下沿只剩半成，字与卡的边线不拖到图形上。
-    static func ease(to color: Color, steep: Double) -> [Gradient.Stop] {
+    /// 从上到下淡掉的那一截，两头都是平的（看不出从哪一行开始淡）：`color` 从没有渐渐盖满（盖在内容上的页底色），`out` 时反过来、从盖满到没有（遮罩）。
+    /// `steep` 越大上半截淡掉得越多：2 是 smoothstep，列表的卡在图形后面慢慢化掉（急了像一层黑涂在卡上）；
+    /// 对话用 4，到回复框下沿只剩半成，字与卡的边线不拖到图形上。
+    static func fade(in color: Color, steep: Double, out: Bool = false) -> [Gradient.Stop] {
         stride(from: 0.0, through: 1, by: 0.125).map { (t: Double) in
             let left: Double = pow(1 - t, steep) * (1 + steep * t)
-            return Gradient.Stop(color: color.opacity(1 - left), location: t)
+            return Gradient.Stop(color: color.opacity(out ? left : 1 - left), location: t)
         }
     }
 }
@@ -47,7 +48,7 @@ private struct NarrowFloorFade: ViewModifier {
             content.mask {
                 VStack(spacing: 0) {
                     Color.black
-                    LinearGradient(stops: NarrowFloor.ease(to: .black, steep: 4), startPoint: .bottom, endPoint: .top)
+                    LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: shown ? NarrowFloor.rise + ComposerMetrics.slot : 0)
                 }
                 .padding(.bottom, shown ? NarrowTabBar.middle - clearance : 0)

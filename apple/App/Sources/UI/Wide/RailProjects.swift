@@ -71,9 +71,10 @@ struct RailProjectRow: View {
         }
         .overlay(alignment: .trailing) {
             // 触屏（iPad 的会话条、手机的侧栏）没有悬停，行尾常驻的只留展开那一颗；开新会话是展开后的一行（`RailProjectSessions`），也在长按菜单里。
-            // 它接手指的那一块有整行高（`ControlSize.regular`）：紧挨着"点整行进项目"，小了一点偏就进了项目；图形照旧在行尾那一格正中
+            // 它接手指的那一块有整行高（`ControlSize.regular`）：紧挨着"点整行进项目"，小了一点偏就进了项目。
+            // 箭头的右沿落在行尾那条线上（时间、个数止的那条）：它比行尾那一格的图形窄，摆在格子正中的话右沿缩进去两点
             if RailInput.touch {
-                fold(.regular).offset(x: RailHoverTool.overhang + (ControlSize.regular.height - ControlSize.inline.height) / 2)
+                fold(.regular).offset(x: RailHoverTool.overhang + (ControlSize.regular.height - ControlSize.inline.height) / 2 + (Glyph.rowSize - Glyph.chevronSize) / 2)
             } else {
                 RailHoverTool("新会话", .add, action: start).opacity(hovering ? 1 : 0).offset(x: RailHoverTool.overhang)
             }

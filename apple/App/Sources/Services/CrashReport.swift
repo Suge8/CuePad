@@ -45,10 +45,9 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
         let uuid: String?
         let address: Int?
 
-        var text: String {
-            let place = offset.map { "\(binary) +0x\(String($0, radix: 16))" } ?? binary
-            return own ? "\(place)  ← CuePad" : place
-        }
+        var place: String { offset.map { "\(binary) +0x\(String($0, radix: 16))" } ?? binary }
+
+        var text: String { own ? "\(place)  ← CuePad" : place }
     }
 
     let id: String
@@ -64,7 +63,18 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
     let build: String?
     let os: String?
     let frames: [Frame]
+    let samples: [Sample]
     let trail: [String]
+
+    /// 主线程卡住期间各次取样里 CuePad 自己的帧（栈顶在前）；帧相同的几次并成一条，`after` 是各次在这一轮开始后几秒。
+    struct Sample: Equatable, Sendable, Encodable {
+        var after: [Double]
+        let frames: [Frame]
+
+        var title: String {
+            String(localized: "卡住 \(after.map { $0.formatted(.number.precision(.fractionLength(1))) }.formatted(.list(type: .and))) 秒时：")
+        }
+    }
 
     static let topFrames = 8
     static let ownFrames = 4
@@ -103,6 +113,7 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
             version: (meta["appVersion"] as? String).map { "\($0)（\(meta["appBuildVersion"] as? String ?? "?")）" },
             device: meta["deviceType"] as? String, os: os)
         frames = Self.frames(of: diagnostic["callStackTree"] as? [String: Any])
+        samples = []
         trail = []
     }
 
@@ -118,9 +129,10 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
         cause = ""
         explanation = nil
         app = Self.app(version: note.version, device: note.device, os: note.os)
-        build = nil
+        build = note.build
         os = note.os
         frames = []
+        samples = Self.samples(of: note)
         trail = [String(localized: "所在页：\(note.page)")] + note.actions
     }
 
@@ -140,6 +152,7 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
         var explanation: String?
         var framesTitle: String
         var frames: [Frame]
+        var samples: [Sample]
         var trail: [String]
 
         init(_ report: CrashReport) {
@@ -152,6 +165,7 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
             explanation = report.explanation
             framesTitle = report.framesTitle
             frames = report.frames
+            samples = report.samples
             trail = report.trail
         }
     }
@@ -176,6 +190,23 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
             node = (current["subFrames"] as? [[String: Any]])?.first
         }
         return top + deeper
+    }
+
+    private static func samples(of note: FreezeNote) -> [Sample] {
+        let images = note.images ?? []
+        var merged: [Sample] = []
+        for sample in note.samples ?? [] {
+            let frames = sample.frames.compactMap { frame -> Frame? in
+                guard let image = frame.image.map({ images[$0] }), image.own else { return nil }
+                return Frame(binary: image.name, offset: frame.offset, own: true, uuid: image.uuid, address: nil)
+            }
+            if let same = merged.firstIndex(where: { $0.frames == frames }) {
+                merged[same].after.append(sample.after)
+            } else {
+                merged.append(Sample(after: [sample.after], frames: frames))
+            }
+        }
+        return merged
     }
 
     private static func exceptionName(_ type: Int) -> String {
