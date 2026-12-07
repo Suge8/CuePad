@@ -9,7 +9,7 @@ import SwiftUI
 /// 键盘只经系统的安全区让，两页同一套：对话与这一块的底边是安全区底边，键盘弹出时就是键盘顶（第三方键盘长高、换键盘、下拖收起都由系统跟着键盘的动画走），
 /// 这一块离键盘或安全区底边（Mac 是栏底）`Spacing.replyBottom`，各页不另加。键盘高在排版里量，不经焦点状态：外接键盘有焦点也没有软键盘。
 /// 软键盘开着时点对话收起它（往下拖对话也收，`scrollDismissesKeyboard`）：系统键盘自己没有收起键。只看软键盘，外接键盘时点对话焦点留在输入框里，同 Mac。
-/// 对话底下到回复框为止（`EndsUnderReply`）。对话顶上同一套：滑到页头的玻璃下面，只有状态栏那一条由窗口的模糊盖着（`StatusBarBlur`），不垫系统的顶部淡出（别的页由导航栏垫，`RouteView`）。
+/// 对话从回复框的玻璃底下透出来，到手机底栏为止淡掉（`NarrowFloor`）。对话顶上同一套：滑到页头的玻璃下面，只有状态栏那一条由窗口的模糊盖着（`StatusBarBlur`），不垫系统的顶部淡出（别的页由导航栏垫，`RouteView`）。
 struct FloatingReply<Chat: View, Reply: View>: View {
     @ViewBuilder let chat: Chat
     @ViewBuilder let reply: Reply
@@ -26,7 +26,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
             if let height {
                 chat.environment(\.chatBottomInset, height)
                     #if os(iOS)
-                    .clipShape(EndsUnderReply(lift: Spacing.replyBottom + ComposerMetrics.slot / 2))
+                    .fadesAtNarrowBar()
                     .scrollEdgeEffectHidden(true, for: .top)
                     .simultaneousGesture(TapGesture().onEnded {
                         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -58,19 +58,6 @@ struct FloatingReply<Chat: View, Reply: View>: View {
 }
 
 nonisolated let floatingReplyPage = "FloatingReply.page"
-
-#if os(iOS)
-/// 对话滑到回复框的玻璃下面就到头，不从它下沿再露出来：回复框底下是手机底栏那排裸放的图形，或紧贴着的屏幕底边。
-/// 那一刀切在回复框半高处，被玻璃挡着；上面与两侧照旧铺到屏幕边。
-private nonisolated struct EndsUnderReply: Shape {
-    let lift: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let reach: CGFloat = 4096
-        return Path(CGRect(x: rect.minX - reach, y: rect.minY - reach, width: rect.width + 2 * reach, height: rect.height + reach - lift))
-    }
-}
-#endif
 
 #if os(macOS)
 extension View {

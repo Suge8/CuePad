@@ -10,7 +10,7 @@ struct NarrowSidebar: View {
 
     var body: some View {
         VStack(spacing: Chrome.groupGap) {
-            RailSessions(data: services.sessionFeed.rail, marked: Set(workspace.shownSessions.compactMap(\.sessionID)), page: workspace.mainRoute, waitingCap: 3) { session, _ in
+            RailSessions(data: services.sessionFeed.rail, marked: Set(workspace.shownSessions.compactMap(\.sessionID)), page: nil, waitingCap: 3) { session, _ in
                 workspace.openSession(session.id, sessionID: session.sessionID)
             }
             // 顶上是状态栏、没有栏头：列表滚上去时淡出，停在顶上时第一行在淡出的那一截底下
