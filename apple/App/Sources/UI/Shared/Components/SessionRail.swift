@@ -120,7 +120,19 @@ private struct SessionRailContent: View {
 
 extension View {
     func railGroupHeader() -> some View {
-        padding(.bottom, Spacing.tight).frame(maxWidth: .infinity, alignment: .bottomLeading).frame(height: Chrome.groupHeader, alignment: .bottom)
+        padding(.bottom, Spacing.tight).railHeadInset().frame(maxWidth: .infinity, alignment: .bottomLeading).frame(height: Chrome.groupHeader, alignment: .bottom)
+    }
+
+    /// 会话条里分组标题的左沿。有板的会话条里它与卡的左沿是同一条线；浮着的那一条（手机的侧栏，`afloat`）里卡的两边伸出去了，
+    /// 标题底下第一样东西是图标：图形在自己那一列里居中、两边各空着一截，标题贴着列的左沿就比图形靠外，往里收到图形的左沿。
+    func railHeadInset() -> some View { modifier(RailHeadInset()) }
+}
+
+private struct RailHeadInset: ViewModifier {
+    @Environment(\.afloat) private var afloat
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, afloat ? (Chrome.icon - Glyph.railProject) / 2 : 0)
     }
 }
 

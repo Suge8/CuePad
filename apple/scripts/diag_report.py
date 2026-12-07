@@ -64,6 +64,11 @@ def fetch_dsyms(build):
             subprocess.run(["ditto", "-x", "-k", f"{tmp}/CuePad-mac-{build}-dSYMs.zip", archive], check=True)
 
 
+def place(f):
+    at = f'{f["binary"]} +{f["offset"]:#x}' if f["offset"] is not None else f["binary"]
+    return at + (f'  {f["symbol"]}' if f["symbol"] else "")
+
+
 def summarize(reports):
     """同 DiagnosticSummary.text：同一种（类型、原因、前几帧）并成一条，计次数，最新的在前。"""
     if not reports:
@@ -71,7 +76,8 @@ def summarize(reports):
     groups = {}
     for r in reports:
         # 原因里的数字抹掉再比（同 CrashReport.cause）：CPU 用时、地址每次都不同
-        signature = (r["who"], r["title"], r["explanation"], [re.sub(r"\d+", "#", x) for x in r["reasons"][:1]], r.get("trail", [])[:1], [(f["binary"], f["offset"]) for f in r["frames"]])
+        signature = (r["who"], r["title"], r["explanation"], [re.sub(r"\d+", "#", x) for x in r["reasons"][:1]], r.get("trail", [])[:1], [(f["binary"], f["offset"]) for f in r["frames"]],
+                     [[(f["binary"], f["offset"]) for f in s["frames"]] for s in r.get("samples", [])])
         groups.setdefault(json.dumps(signature, ensure_ascii=False), []).append(r)
     ordered = sorted(groups.values(), key=lambda g: max(r["date"] for r in g), reverse=True)
     print(f"\n诊断摘要：{len(reports)} 份，{len(ordered)} 种")
@@ -96,8 +102,15 @@ def summarize(reports):
         if r["frames"]:
             print(r["frames_title"])
             for f in r["frames"]:
-                place = f'{f["binary"]} +{f["offset"]:#x}' if f["offset"] is not None else f["binary"]
-                print(f'  {place}' + (f'  {f["symbol"]}' if f["symbol"] else "") + ("  ← CuePad" if f["own"] else ""))
+                print(f'  {place(f)}' + ("  ← CuePad" if f["own"] else ""))
+        if r.get("samples"):  # 同 DiagnosticSummary 的主线程取样：每种栈一条，帧相同的几次已在 App 里并好
+            print("主线程取样（CuePad 自己的帧）：")
+            for sample in r["samples"]:
+                print(f'  卡住 {"、".join(f"{a:.1f}" for a in sample["after"])} 秒时：')
+                for f in sample["frames"]:
+                    print(f'    {place(f)}')
+                if not sample["frames"]:
+                    print("    （没有 CuePad 的帧）")
         for note in r["symbols"]:
             print(f"符号：{note}")
         print(f'文件：{"、".join(shown(g["file"]) for g in group)}')
