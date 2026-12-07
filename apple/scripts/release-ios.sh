@@ -55,12 +55,8 @@ case "$mode" in
       echo "IPA 已上传并标记来源；仅重试 python3 apple/scripts/testflight.py group，不要为分组重新上传 IPA" >&2
       exit 1
     }
-    python3 "$APPLE_DIR/scripts/testflight.py" tidy || {
-      echo "IPA 已上传并标记来源；旧构建没清成，仅重试 python3 apple/scripts/testflight.py tidy" >&2
-      exit 1
-    }
     python3 "$APPLE_DIR/scripts/testflight.py" internal "$build_version" || {
-      echo "IPA 已上传并标记来源；内部测试组还拿不到它，仅重试 python3 apple/scripts/testflight.py internal ${build_version}" >&2
+      echo "IPA 已上传并标记来源；内部测试组还拿不到它或旧构建没清成，仅重试 python3 apple/scripts/testflight.py internal ${build_version}" >&2
       exit 1
     }
     echo "要给公测组（外部测试者）：python3 apple/scripts/testflight.py beta ${build_version}（先列出它相对公测组上一版的提交，照着写 What to Test）；这一版抬了同步下界的，过审前主干的 Mac 发布拒发"

@@ -164,8 +164,8 @@ struct SessionRailCell: View {
         .padding(inset + outset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(CardSurface(afloat: afloat))
-        .padding(.horizontal, -outset)
         .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
+        .padding(.horizontal, -outset)
     }
 }
 

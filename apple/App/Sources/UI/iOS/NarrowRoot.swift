@@ -131,7 +131,7 @@ private struct SidebarVeil: View {
     }
 
     /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，拉伸到整屏用（横竖都按屏的比例算）。
-    /// 最靠左的谷底也在侧栏那一列的右沿（`NarrowSlide.reach`，屏宽的 0.78）之外：字底下都是蒙满的。
+    /// 曲线的中线在侧栏那一列的右沿（`NarrowSlide.column`）外 0.12，两道波合起来最多往左摆 0.1：最靠左的谷底也在那一列之外，字底下都是蒙满的。
     nonisolated private static var edge: UIImage {
         let size = CGSize(width: 96, height: 208), format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -144,7 +144,7 @@ private struct SidebarVeil: View {
             path.move(to: .zero)
             for step in 0...Int(size.height) {
                 let y = Double(step) / size.height
-                let x = 0.9 + 0.07 * sin(2 * .pi * (0.9 * y + 0.08)) + 0.03 * sin(2 * .pi * (2.3 * y + 0.4))
+                let x = NarrowSlide.column + 0.12 + 0.07 * sin(2 * .pi * (0.9 * y + 0.08)) + 0.03 * sin(2 * .pi * (2.3 * y + 0.4))
                 path.addLine(to: CGPoint(x: x * size.width, y: Double(step)))
             }
             path.addLine(to: CGPoint(x: 0, y: size.height))
