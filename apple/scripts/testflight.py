@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """TestFlight：内部测试组「内部」、外部公测组「公测」（公开链接给陌生人装）、查构建状态。
-用法：testflight.py group [邮箱]    建/取内部测试组「内部」（能访问全部构建），并把账号里该邮箱的用户加进去
+用法：testflight.py group [邮箱]    建/取内部测试组「内部」（只拿得到加进组的构建），并把账号里该邮箱的用户加进去
                                     邮箱省略时取凭据文件里的 CUEPAD_TESTER_EMAIL，两者都没有则报错
+      testflight.py internal <构建号>
+                                    等这个构建处理完（最多 INTERNAL_WAIT 秒），加进「内部」：测试员这时才拿得到它。release-ios.sh 每次上传后跑
       testflight.py public [--limit 人数] [--dry-run]
                                     建/取外部测试组「公测」，开公开链接、人数上限（缺省 1000），打印链接
       testflight.py beta <构建号> [--zh <文字|@文件> --en <文字|@文件>] [--dry-run]
@@ -21,7 +23,7 @@ beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，
   CUEPAD_REVIEW_FIRST_NAME、CUEPAD_REVIEW_LAST_NAME、CUEPAD_REVIEW_PHONE、CUEPAD_REVIEW_EMAIL  Beta 审核联系人
   CUEPAD_REVIEW_NOTES                                     给审核员的备注（怎么用、不需要登录等）
 """
-import argparse, json, subprocess, sys
+import argparse, json, subprocess, sys, time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -32,6 +34,7 @@ GROUP_NAME = "内部"
 PUBLIC_GROUP = "公测"
 PUBLIC_LIMIT = 1000
 KEEP_RECENT = 3
+INTERNAL_WAIT = 1800
 LOCALES = {"zh-Hans": "ZH", "en-US": "EN"}
 REVIEW = {"contactFirstName": "CUEPAD_REVIEW_FIRST_NAME", "contactLastName": "CUEPAD_REVIEW_LAST_NAME", "contactPhone": "CUEPAD_REVIEW_PHONE",
           "contactEmail": "CUEPAD_REVIEW_EMAIL", "notes": "CUEPAD_REVIEW_NOTES"}
@@ -65,9 +68,11 @@ def find_group(app, name, internal):
 
 
 def ensure_group(app):
+    """不给"能访问全部构建"（建组时定，之后改不了）。实测：给了的组，测试员对每条版本线都有权限，过期的也算，
+    TestFlight 首页就一直显示曾按日期起的 2026.x 旧版本号，而不是最新的构建。构建由 internal 一个个加。"""
     if group := find_group(app, GROUP_NAME, True):
         return group["id"]
-    body = {"data": {"type": "betaGroups", "attributes": {"name": GROUP_NAME, "isInternalGroup": True, "hasAccessToAllBuilds": True},
+    body = {"data": {"type": "betaGroups", "attributes": {"name": GROUP_NAME, "isInternalGroup": True, "hasAccessToAllBuilds": False},
                      "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}
     print(f"已创建内部测试组「{GROUP_NAME}」")
     return api("POST", "/v1/betaGroups", body)["data"]["id"]
@@ -106,6 +111,26 @@ def ensure_tester(group, email):
                      "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group}]}}}}
     api("POST", "/v1/betaTesters", body)
     print(f"已把 {email} 加入测试组")
+
+
+def internal(version):
+    app = app_id()
+    group = ensure_group(app)
+    deadline = time.monotonic() + INTERNAL_WAIT
+    while True:
+        found = api("GET", f"/v1/builds?filter[app]={app}&filter[version]={version}&filter[preReleaseVersion.platform]=IOS&fields[builds]=processingState&limit=1")["data"]
+        state = found[0]["attributes"]["processingState"] if found else "还没出现"
+        if state == "VALID":
+            break
+        if state in ("FAILED", "INVALID"):
+            raise SystemExit(f"构建 {version} 处理失败（{state}）：看 App Store Connect 发来的邮件")
+        if time.monotonic() > deadline:
+            raise SystemExit(f"等了 {INTERNAL_WAIT // 60} 分钟构建 {version} 还没处理好（{state}）；处理完再跑 testflight.py internal {version}")
+        time.sleep(30)
+    members = api("GET", f"/v1/builds?filter[app]={app}&filter[betaGroups]={group}&filter[id]={found[0]['id']}&fields[builds]=version")["data"]
+    if not members:
+        api("POST", f"/v1/betaGroups/{group}/relationships/builds", {"data": [{"type": "builds", "id": found[0]["id"]}]})
+    print(f"{version} 已在「{GROUP_NAME}」里，测试员拿得到了")
 
 
 def with_beta_detail(data):
@@ -236,6 +261,8 @@ if __name__ == "__main__":
         group = ensure_group(app)
         ensure_tester(group, email)
         builds()
+    elif command == "internal" and len(sys.argv) == 3:
+        internal(sys.argv[2])
     elif command == "builds":
         builds()
     elif command in ("public", "beta", "tidy"):

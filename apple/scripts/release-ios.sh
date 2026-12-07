@@ -5,7 +5,7 @@
 # testflight 打包前确认部署完成：apple/CloudKit/pending-production.txt 没有条目、CloudKit 生产结构不缺字段（ck-production.sh，Mac 发版也跑）；
 # 门铃与实时活动中转打包前、归档后各核对一次（check_relay）。
 # 上传后在这个提交上打 ios/<构建号> 标签并推到远端：release-mac.sh 据它核对发版顺序，也是这一版源码的唯一记号。
-# 只发到内部测试组；给外部公测组要点名（testflight.py beta）：给陌生人的每一版都是一次选择，What to Test 每版照当次的提交写，送审要等处理完。
+# 只发到内部测试组（等构建处理完、加进组才算发到：testflight.py internal）；给外部公测组要点名（testflight.py beta）：给陌生人的每一版都是一次选择，What to Test 每版照当次的提交写，送审要等处理完。
 # testflight 只经 xc.sh release ios 运行：release-context.py 拿全机发布锁、给这次尝试一个新目录（CUEPAD_RELEASE_OUT），源码取自固定提交的快照。
 # 前提：apple/App/Config/AGENTS.md 里的一次性前置。
 set -euo pipefail
@@ -50,7 +50,7 @@ case "$mode" in
     # 上传走 altool（xcodebuild 的 destination=upload 用 API 密钥时会报"账号凭据过期"）
     xcrun altool --upload-app -f "$OUT/export/CuePad.ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
     release_tag ios "$build_version" "$source_commit"
-    echo "已上传 ${build_version}，App Store Connect 处理完成后出现在 TestFlight（处理到哪了：python3 apple/scripts/testflight.py builds）"
+    echo "已上传 ${build_version}，等 App Store Connect 处理完加进内部测试组（处理到哪了：python3 apple/scripts/testflight.py builds）"
     python3 "$APPLE_DIR/scripts/testflight.py" group || {
       echo "IPA 已上传并标记来源；仅重试 python3 apple/scripts/testflight.py group，不要为分组重新上传 IPA" >&2
       exit 1
@@ -59,7 +59,11 @@ case "$mode" in
       echo "IPA 已上传并标记来源；旧构建没清成，仅重试 python3 apple/scripts/testflight.py tidy" >&2
       exit 1
     }
-    echo "要给公测组（外部测试者）：处理完后 python3 apple/scripts/testflight.py beta ${build_version}（先列出它相对公测组上一版的提交，照着写 What to Test）；这一版抬了同步下界的，过审前主干的 Mac 发布拒发"
+    python3 "$APPLE_DIR/scripts/testflight.py" internal "$build_version" || {
+      echo "IPA 已上传并标记来源；内部测试组还拿不到它，仅重试 python3 apple/scripts/testflight.py internal ${build_version}" >&2
+      exit 1
+    }
+    echo "要给公测组（外部测试者）：python3 apple/scripts/testflight.py beta ${build_version}（先列出它相对公测组上一版的提交，照着写 What to Test）；这一版抬了同步下界的，过审前主干的 Mac 发布拒发"
     ;;
   device)
     # 取第一台已连接的真机；未登记则登记，再刷新 Development 描述文件
