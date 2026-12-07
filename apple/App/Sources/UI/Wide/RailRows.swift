@@ -125,7 +125,7 @@ private struct TileSurface: ViewModifier {
 struct RailSessions: View {
     let data: SessionRailData
     let marked: Set<String>
-    /// 窗口里看得见的那一页（`WideRail.page`）。
+    /// 窗口里看得见的那一页（`WideRail.page`）：它那一行垫底。手机的侧栏盖着页，不给（在哪一格看底栏）。
     let page: Route?
     /// 等你的卡最多露几张，再多的收成一行、点开全露（点开过就一直全露，到点收起为止）；只多一张不收，一行换一张卡不值。
     /// nil 是全露。手机的侧栏给了：六张卡占掉半屏，项目被挤出第一屏。
@@ -239,9 +239,7 @@ struct RailSessions: View {
                 if RailInput.touch { Spacer(minLength: 0) }
             }
             .font(Typography.railHead)
-            // 字贴着这一行的下沿、挨着它底下的项目：整行高是给手指的，居中的话标题悬在上下两组正中
-            .padding(.bottom, Spacing.item)
-            .frame(height: Chrome.row, alignment: .bottom)
+            .frame(height: Chrome.row)
             .contentShape(.rect)
         }
         .buttonStyle(RowStyle(selected: selected))

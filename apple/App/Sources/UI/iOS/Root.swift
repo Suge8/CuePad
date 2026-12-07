@@ -79,15 +79,23 @@ struct RouteView: View {
         // 系统分组列表默认顶边清掉，第一行只按栏头安全区与 contentGap 让位。
         page.contentMargins(.top, 0, for: .scrollContent)
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
-            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（Cue 页的底是天空，对话到回复框为止，不垫）
-            .safeAreaPadding(.bottom, barClearance)
-            .overlay(alignment: .bottom) { if barClearance > 0, route != .cue { NarrowFloor(color: background, height: barClearance) } }
+            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页自己淡，`FloatingReply`）
+            .safeAreaPadding(.bottom, barClearance ?? 0)
+            .overlay(alignment: .bottom) { if let barClearance, barClearance > 0, !hasReply { NarrowFloor(color: background) } }
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)
             .scrollEdgeEffectStyle(.soft, for: .top)
             // 导航栈里的页自己跟着键盘让位（UIKit 给的安全区，不经外层），菜单开着时在这里锁住
             .modifier(KeyboardHold())
+    }
+
+    /// 这一页是对话加回复框（`FloatingReply`）。
+    private var hasReply: Bool {
+        switch route {
+        case .cue, .session: true
+        default: false
+        }
     }
 
     private var background: Color {

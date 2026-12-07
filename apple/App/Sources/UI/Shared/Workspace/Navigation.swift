@@ -24,7 +24,7 @@ enum NarrowTab: Int, CaseIterable {
 
 /// 手机的导航：底部几格，每格一摞自己推入的页（`stacks`，根页由格定），换格不动别的格停在哪。
 /// 会话只在 Cue 那一格、项目页只在项目那一格（同宽屏"一个会话只在一处"）：从别的格打开，就换到它的格、把那一摞换成它；别的页推在当前这一格上。
-/// 边聊边看的那条灵感（`dock`）跟着 Cue 那一摞走。侧栏（`sidebarOpen`）从左边拉出来、这几格让到右边，去了别处就收起。
+/// 边聊边看的那条灵感（`dock`）跟着 Cue 那一摞走。侧栏（`sidebarOpen`）从左边拉出来、盖在这几格上，去了别处就收起。
 struct NarrowNavigation: Equatable {
     private(set) var tab = NarrowTab.cue
     private var stacks: [NarrowTab: [Route]] = [:]

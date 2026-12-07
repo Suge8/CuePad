@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 
 /// 侧栏拉出来了几成（0 收着，1 全开）：手指拖着时跟着手指，松手与点钮时用弹簧走完。
+/// 侧栏连同它底下那片天色（`SidebarVeil`）是一整张，从屏幕左边外面平移进来：全开要走一整屏宽（`shift`），手指拖多少它走多少。
 @Observable
 final class NarrowSlide {
     var progress: CGFloat = 0
@@ -10,8 +11,11 @@ final class NarrowSlide {
     /// 侧栏那一列最多占屏宽的几成；它底下那片天色的软边从这里往右才开始淡（`SidebarVeil`）。
     nonisolated static let column: CGFloat = 0.78
 
-    /// 侧栏那一列多宽、也是手指拖多远算全开：只占左边一列，右边空着（点它收回），大屏上不无限变宽。
+    /// 侧栏那一列多宽：只占左边一列，右边空着（点它收回），大屏上不无限变宽。
     nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width * column, 320) }
+
+    /// 拉出这么几成时，那一整张离停稳的位置还差多远（往左是负）。
+    nonisolated static func shift(_ progress: CGFloat, in width: CGFloat) -> CGFloat { (progress - 1) * width }
 
     func set(open: Bool, velocity: CGFloat = 0, reduceMotion: Bool) {
         let target: CGFloat = open ? 1 : 0
@@ -39,7 +43,7 @@ struct NarrowPan: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         guard let view = pan.view else { return }
-        let width = NarrowSlide.reach(in: view.bounds.width)
+        let width = view.bounds.width
         switch pan.state {
         case .began:
             context.coordinator.start = slide.progress
