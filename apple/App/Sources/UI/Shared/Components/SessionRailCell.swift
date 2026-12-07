@@ -65,8 +65,6 @@ struct SessionRailCell: View {
 
     static let indent: CGFloat = Chrome.icon / 2 + Spacing.tight + RowMetrics.bleed
     static let mark = Glyph.railMark
-    /// 卡里两行行首图标那一列的宽：两行同一列，图标上下对正；连同卡的内边距，卡里的字与卡外项目的名字从同一条线起（`RailLine` 的图标列加间隔）。
-    private static let cardLead = Chrome.icon - Spacing.tight
 
     private var help: String { Dotted(item.name, project?.shownName, item.shown.label, item.ask ?? item.doing, item.session.agentMark).visible }
 
@@ -135,17 +133,25 @@ struct SessionRailCell: View {
             .lineLimit(1)
     }
 
+    /// 浮着的那一条里卡的两边伸到与选中行的底同宽（`RowMetrics.bleed`）：没有板托着，卡比它底下那行的底窄一圈像没对齐。
+    /// 伸出去的那一圈就是卡的内边距，卡里的图标、字、行尾与卡外各行同列；会话条的板上卡不伸，内边距从图标那一列里让出来，字仍从同一条线起。
+    private var outset: CGFloat { afloat ? RowMetrics.bleed : 0 }
+    private var inset: CGFloat { afloat ? 0 : Spacing.item }
+    /// 卡里两行行首图标那一列的宽与它后面的间隔：两行同一列，图标上下对正；连同内边距是 `RailLine` 的图标列加间隔。
+    private var lead: CGFloat { Chrome.icon - inset / 2 }
+    private var gap: CGFloat { Spacing.item - inset / 2 }
+
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.at(Self.mark)).frame(width: Self.cardLead) }
-                name.font(Typography.body)
+            HStack(alignment: .firstTextBaseline, spacing: gap) {
+                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.at(Self.mark)).frame(width: lead) }
+                name.font(Typography.railTitle)
                 Spacer(minLength: 0)
                 SessionRailTime(item: item).font(Typography.railNote).fixedSize().opacity(finishing == nil ? 1 : 0)
             }
-            HStack(spacing: Spacing.tight) {
+            HStack(spacing: gap) {
                 if let project {
-                    ProjectGlyph(project: project, size: Glyph.railCard).frame(width: Self.cardLead)
+                    ProjectGlyph(project: project, size: Glyph.railCard).frame(width: lead)
                     Text(verbatim: project.shownName).foregroundStyle(palette.ink3)
                 }
                 Spacer(minLength: Spacing.item)
@@ -155,9 +161,10 @@ struct SessionRailCell: View {
             .font(Typography.railNote)
             .lineLimit(1)
         }
-        .padding(Spacing.item)
+        .padding(inset + outset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(CardSurface(afloat: afloat))
+        .padding(.horizontal, -outset)
         .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
     }
 }
