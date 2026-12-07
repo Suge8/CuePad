@@ -250,8 +250,10 @@ struct RailSessions: View {
         return Button { workspace.selectPane(.projects) } label: {
             HStack(spacing: Spacing.glyph) {
                 Text("项目").emphasis(selected ? .bold : nil).foregroundStyle(selected ? palette.ink : palette.ink3).lineLimit(1)
-                Spacer(minLength: 0)
+                // 触屏上行尾那一列是展开钮，个数挨着标题（同"等你"）；Mac 上行尾是一列数，个数排进那一列
+                if !RailInput.touch { Spacer(minLength: 0) }
                 Text(workspace.catalog?.projects.count ?? 0, format: .number).foregroundStyle(palette.ink3)
+                if RailInput.touch { Spacer(minLength: 0) }
             }
             .font(Typography.label)
             .frame(height: Chrome.row)

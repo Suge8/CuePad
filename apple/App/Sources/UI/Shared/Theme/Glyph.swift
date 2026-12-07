@@ -14,4 +14,16 @@ nonisolated enum Glyph {
     static let large = Font.system(size: largeSize)
     static let projectIdentity: CGFloat = 24
     static let hero = Font.system(size: 56)
+
+    /// 会话条里的记号跟着正文的大小走：Mac 正文 14、触屏 17，同一个数搬到触屏上图形都显小（手机侧栏被说"字号层级怪，没有 Mac 好看"）。
+    /// `railMark` 是行首行尾的状态记号，`railProject` 是项目图标，`railCard` 是等你的卡里第二行的小图标。
+    #if os(iOS)
+    static let railMark: CGFloat = 14
+    static let railProject: CGFloat = 16
+    static let railCard: CGFloat = 13
+    #else
+    static let railMark: CGFloat = 12
+    static let railProject: CGFloat = 13
+    static let railCard: CGFloat = 11
+    #endif
 }

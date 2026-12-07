@@ -3,7 +3,7 @@ import CoreImage
 import CueStore
 import SwiftUI
 
-/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、蒙上一片糊开的天色（`SidebarVeil`），侧栏从左边滑到它上面。
+/// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、糊开，左边蒙上一片天色（`SidebarVeil`），侧栏从左边滑到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
 /// 去过的几格都挂着、不在眼前的藏起（没去过的不建，读屏读不到藏着的）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
@@ -18,12 +18,16 @@ struct NarrowRoot: View {
     @State private var firstFrameDrawn = false
     @State private var visited: Set<NarrowTab> = []
 
+    /// 侧栏全开时底下那一页糊多少：右边空着的一条里它透上来，糊到认得出是哪一页、读不出字（清楚着是半截钮、半行字，乱）。
+    private static let pageBlur: CGFloat = 6
+
     var body: some View {
         let open = workspace.sidebarOpen, progress = slide.progress
         ZStack(alignment: .leading) {
             tabs
+                .blur(radius: progress * Self.pageBlur)
                 .overlay {
-                    // 侧栏拉出来时这几格留在原处、蒙上一层（`SidebarVeil`），侧栏就压在这层上，没有自己的板；点侧栏那一列右边空着的地方收回。
+                    // 侧栏拉出来时这几格留在原处、糊开，蒙上一层（`SidebarVeil`），侧栏就压在这层上，没有自己的板；点侧栏那一列右边空着的地方收回。
                     SidebarVeil(period: CueSky.Period(at: .now, dark: palette.dark))
                         .modifier(VeilFade(progress: progress))
                         .contentShape(.rect)
@@ -87,10 +91,10 @@ struct NarrowRoot: View {
     }
 }
 
-/// 侧栏底下那层：此刻的天（Cue 页的那张，`CueSky.Period`）糊成一片颜色，三格拉出来都是这一片；左边字底下再垫一层页底色，压成素净的底。
-/// 垫的那层往右渐渐薄下去、天色透出来；薄厚不是一条直边，右边上下各有一团厚的。
-/// 天是这一层自己带的，不靠底下那一页透上来：进展、项目两格的页底是灰的，透上来只有一片灰白。
-/// 天只糊一次、存成一张小图铺开（`haze`），不蒙毛玻璃：毛玻璃底下那一页一动它就整屏重糊一遍，而这一层蒙满后那一页本来就看不见。
+/// 侧栏底下那层：左边是此刻的天（Cue 页的那张，`CueSky.Period`）糊成的一片颜色，三格拉出来都是这一片，字底下再垫一层薄的页底色；
+/// 到侧栏那一列的右沿天薄下去，右边空着的一条里底下那一页透上来（它自己糊着，`NarrowRoot.pageBlur`）。薄厚不是一条直边，右边上下各有一团厚的。
+/// 天是这一层自己带的，不靠那一页透上来：进展、项目两格的页底是灰的，透上来只有一片灰白。
+/// 天只糊一次、存成一张小图铺开（`haze`），不蒙毛玻璃：毛玻璃带一层发白的底，右边那一条透上来的颜色被它冲淡。
 /// 否决过把整层画一次成图（`drawingGroup`）：模拟器 Release 上开合的主线程指令多一半、滑动掉帧。
 private struct SidebarVeil: View {
     let period: CueSky.Period
@@ -103,12 +107,19 @@ private struct SidebarVeil: View {
         ZStack {
             if reduceTransparency {
                 palette.desk
-            } else if let haze {
-                Color.clear.overlay { Image(decorative: haze, scale: 1).resizable().scaledToFill() }.clipped()
+            } else {
+                ZStack {
+                    if let haze { Color.clear.overlay { Image(decorative: haze, scale: 1).resizable().scaledToFill() }.clipped() }
+                    LinearGradient(colors: [ground, ground, thin], startPoint: .leading, endPoint: .trailing)
+                }
+                .mask {
+                    ZStack {
+                        LinearGradient(colors: [.black, .clear], startPoint: UnitPoint(x: 0.76, y: 0.5), endPoint: UnitPoint(x: 1.02, y: 0.5))
+                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 1.1, y: 0.06), endRadiusFraction: 0.3)
+                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 0.9, y: 1), endRadiusFraction: 0.32)
+                    }
+                }
             }
-            LinearGradient(colors: [ground, ground, thin], startPoint: .leading, endPoint: .trailing)
-            EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 1.05, y: 0.12), endRadiusFraction: 0.36)
-            EllipticalGradient(colors: [ground, thin], center: UnitPoint(x: 0.8, y: 0.92), endRadiusFraction: 0.46)
         }
         .ignoresSafeArea()
         .task(id: period) { haze = await Self.haze(asset: period.asset(wide: false)) }

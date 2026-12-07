@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 手机的侧栏：宽屏会话条的那几样（等你的会话、项目与它们的会话、底下那排全局的钮与额度），同一套组件（`RailSessions`、`RailTools`）；
 /// 顶上那两格（Cue、进展）在手机是底栏，这里不再放。
-/// 没有自己的板：压在蒙住那一页的一片天色上（`NarrowRoot` 的 `SidebarVeil`）。只占左边一列，右边空着、不接点按（落到毛玻璃上，收回）。
+/// 没有自己的板：压在蒙住那一页的一片天色上（`NarrowRoot` 的 `SidebarVeil`）。只占左边一列，右边空着、不接点按（落到底下那层上，收回）。
 struct NarrowSidebar: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services

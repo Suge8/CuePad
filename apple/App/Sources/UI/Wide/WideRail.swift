@@ -50,11 +50,9 @@ struct WideRail: View {
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }
 }
 
-/// 会话条底下那排全局的钮与额度，钮靠左、额度靠右；浮着的那一条里（`afloat`）这一排垫一层霜、两头与上面的卡对齐。
+/// 会话条底下那排全局的钮与额度，钮靠左、额度靠右；手机的侧栏也是这一排（`NarrowSidebar`），同样裸放。
 struct RailTools: View {
     @Environment(Workspace.self) private var workspace
-    @Environment(\.afloat) private var afloat
-    @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: Spacing.tight) {
@@ -74,12 +72,10 @@ struct RailTools: View {
             Spacer(minLength: 0)
             RailQuota()
         }
-        .frame(height: Chrome.control)
-        .padding(.horizontal, afloat ? Spacing.tight : 0)
-        .background { if afloat { Capsule().fill(palette.frost).overlay(Capsule().strokeBorder(palette.hair)) } }
-        .padding(.leading, afloat ? RowMetrics.bleed : RailTool.lead)
+        .padding(.leading, RailTool.lead)
         .padding(.trailing, RowMetrics.bleed)
-        .floatingAbove { NoticeSlot(place: .rail).padding(.leading, afloat ? RowMetrics.bleed : 0) }
+        .frame(height: Chrome.control)
+        .floatingAbove { NoticeSlot(place: .rail) }
     }
 }
 

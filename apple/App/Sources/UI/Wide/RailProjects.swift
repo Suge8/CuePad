@@ -46,14 +46,14 @@ struct RailProjectRow: View {
     var body: some View {
         Button(action: show) {
             RailLine {
-                ProjectGlyph(project: project).opacity(RailInput.touch || !hovering ? 1 : 0)
+                ProjectGlyph(project: project, size: Glyph.railProject).opacity(RailInput.touch || !hovering ? 1 : 0)
             } rest: {
                 Text(verbatim: project.shownName).font(selected ? Typography.bodyBold : Typography.body).foregroundStyle(palette.ink).lineLimit(1)
                 Spacer(minLength: Spacing.item)
                 if running > 0 {
                     HStack(spacing: Spacing.glyph) {
-                        BoardLaneMark(column: .advancing, size: 12)
-                        Text(running, format: .number).font(Typography.caption).foregroundStyle(palette.ink3)
+                        BoardLaneMark(column: .advancing, size: Glyph.railMark)
+                        Text(running, format: .number).font(Typography.meta).foregroundStyle(palette.ink3)
                     }
                     .opacity(RailInput.touch || !hovering ? 1 : 0)
                 }
@@ -175,13 +175,13 @@ struct RailFold: View {
     var body: some View {
         Button(action: action) {
             RailLine(leadWidth: SessionRailCell.mark) {
-                Image(icon).font(Glyph.small)
+                Image(icon).font(Glyph.at(SessionRailCell.mark))
             } rest: {
                 title.lineLimit(1)
                 Spacer(minLength: Spacing.item)
                 if let count { Text(count, format: .number) }
             }
-            .font(Typography.caption).foregroundStyle(palette.ink3)
+            .font(Typography.meta).foregroundStyle(palette.ink3)
         }
         .buttonStyle(RowStyle())
     }

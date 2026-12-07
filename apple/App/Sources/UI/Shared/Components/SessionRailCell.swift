@@ -64,7 +64,7 @@ struct SessionRailCell: View {
     }
 
     static let indent: CGFloat = Chrome.icon / 2 + Spacing.tight + RowMetrics.bleed
-    static let mark: CGFloat = 12
+    static let mark = Glyph.railMark
 
     private var help: String { Dotted(item.name, project?.shownName, item.shown.label, item.ask ?? item.doing, item.session.agentMark).visible }
 
@@ -98,7 +98,7 @@ struct SessionRailCell: View {
                         if running {
                             BoardLaneMark(column: .advancing, size: Self.mark).transition(Motion.pop(reduceMotion: reduceMotion))
                         } else if item.ended {
-                            StateGlyph(status: .ended).font(Glyph.small).transition(Motion.pop(reduceMotion: reduceMotion))
+                            StateGlyph(status: .ended).font(Glyph.at(Self.mark)).transition(Motion.pop(reduceMotion: reduceMotion))
                         }
                     }
                     .animation(Motion.fade, value: running)
@@ -136,21 +136,21 @@ struct SessionRailCell: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.small).frame(width: 11) }
+                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.at(Self.mark)).frame(width: Glyph.railCard) }
                 name.font(Typography.body)
                 Spacer(minLength: 0)
-                SessionRailTime(item: item).font(Typography.caption).fixedSize().opacity(finishing == nil ? 1 : 0)
+                SessionRailTime(item: item).font(Typography.meta).fixedSize().opacity(finishing == nil ? 1 : 0)
             }
             HStack(spacing: Spacing.tight) {
                 if let project {
-                    ProjectGlyph(project: project, size: 11)
+                    ProjectGlyph(project: project, size: Glyph.railCard)
                     Text(verbatim: project.shownName).foregroundStyle(palette.ink3)
                 }
                 Spacer(minLength: Spacing.item)
                 if let model = item.session.model { Text(verbatim: ModelName.short(model)).foregroundStyle(palette.ink3).layoutPriority(1) }
                 if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
             }
-            .font(Typography.caption)
+            .font(Typography.meta)
             .lineLimit(1)
         }
         .padding(.horizontal, Spacing.group).padding(.vertical, Spacing.item)
@@ -182,7 +182,7 @@ private struct SessionRailReadout: View {
             case nil: SessionRailTime(item: item)
             }
         }
-        .font(Typography.caption)
+        .font(Typography.meta)
         .lineLimit(1)
         .fixedSize()
         .animation(Motion.fade, value: item.pulse.word)
