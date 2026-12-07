@@ -29,27 +29,6 @@ struct RailLine<Lead: View, Rest: View>: View {
     }
 }
 
-struct RailRow: View {
-    let title: LocalizedStringResource
-    let icon: Icon
-    let selected: Bool
-    let action: () -> Void
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        Button(action: action) {
-            RailLine {
-                Image(icon).font(Glyph.control).foregroundStyle(palette.signature)
-            } rest: {
-                Text(verbatim: String(localized: title)).font(selected ? Typography.bodyBold : Typography.body).foregroundStyle(palette.ink).lineLimit(1)
-            }
-        }
-        .buttonStyle(RowStyle(selected: selected))
-        .accessibilityLabel(Text(title))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
 struct RailTool: View {
     let icon: Icon
     let help: LocalizedStringResource
@@ -65,12 +44,14 @@ struct RailTool: View {
 }
 
 extension View {
-    /// 侧栏底下那排钮的样子：只画图标，次要字的颜色，按下的底比图标宽一圈；点开菜单的钮（`Menu`）同一个样子。
+    /// 侧栏底下那排钮的样子：只画图标（名字交给读屏），次要字的颜色，按下的底比图标宽一圈；点开菜单的钮（`Menu`）同一个样子。
     func railTool() -> some View { labelStyle(RailToolLabel()).menuStyle(.button).buttonStyle(PressStyle(.button)) }
 }
 
 private struct RailToolLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View { Face(icon: configuration.icon) }
+    func makeBody(configuration: Configuration) -> some View {
+        Face(icon: configuration.icon).accessibilityElement(children: .ignore).accessibilityLabel { _ in configuration.title }
+    }
 
     private struct Face<Icon: View>: View {
         let icon: Icon

@@ -3,7 +3,7 @@
 用法：testflight.py group [邮箱]    建/取内部测试组「内部」（只拿得到加进组的构建），并把账号里该邮箱的用户加进去
                                     邮箱省略时取凭据文件里的 CUEPAD_TESTER_EMAIL，两者都没有则报错
       testflight.py internal <构建号>
-                                    等这个构建处理完（最多 INTERNAL_WAIT 秒），加进「内部」：测试员这时才拿得到它。release-ios.sh 每次上传后跑
+                                    等这个构建处理完（最多 INTERNAL_WAIT 秒），加进「内部」：测试员这时才拿得到它；再 tidy。release-ios.sh 每次上传后跑
       testflight.py public [--limit 人数] [--dry-run]
                                     建/取外部测试组「公测」，开公开链接、人数上限（缺省 1000），打印链接
       testflight.py beta <构建号> [--zh <文字|@文件> --en <文字|@文件>] [--dry-run]
@@ -13,8 +13,8 @@
       testflight.py builds          列出没过期的构建，每行：构建号 处理状态 对外部测试者的状态 是否在公测组（无公测组时写"无公测组"） 是否过期 上传时间
                                     release-mac.sh 的 check_ios_floor 按列读它
       testflight.py tidy [--dry-run]
-                                    把旧构建设为过期（不可撤销；已装的照常用到它自己的 90 天）：只留最近上传的 3 个与公测组里最新的那个。
-                                    release-ios.sh 每次上传后跑。TestFlight 按版本号排，留着版本号更大的旧构建（曾按日期起过 2026.x）会被排成最新
+                                    把旧构建设为过期（不可撤销；已装的照常用到它自己的 90 天）：只留最近上传的 3 个与公测组里最新的那个，
+                                    测试员在 TestFlight 里能退回去装的就这几个。internal 加完新构建后跑：新构建处理完才列得出来，早跑会多留一个
 --dry-run 只打印要发的写请求（方法、路径、请求体），读请求照发。
 beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，含空格的值用双引号包起来；只在本机，不进云端的发布凭据。
 每项只能写一行（按行读，测试描述与审核备注也不能换行）；值里的 $ 会被当成变量展开，要字面的 $ 就别写：
@@ -131,6 +131,7 @@ def internal(version):
     if not members:
         api("POST", f"/v1/betaGroups/{group}/relationships/builds", {"data": [{"type": "builds", "id": found[0]["id"]}]})
     print(f"{version} 已在「{GROUP_NAME}」里，测试员拿得到了")
+    tidy()
 
 
 def with_beta_detail(data):
