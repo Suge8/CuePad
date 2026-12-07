@@ -39,6 +39,8 @@ nonisolated final class ChatAnchor: Sendable {
         var runs: [Span] = []
         var real: Set<UUID> = []
         var segments: [UUID: Segment] = [:]
+        /// 各条在它那段里占的高（到下一条的上沿；段里最后一条是它自己的高），按最近一次真排记。
+        var extents: [UUID: CGFloat] = [:]
         var width: CGFloat = 0
         var layout = 0
         var seen = 0
@@ -68,6 +70,7 @@ nonisolated final class ChatAnchor: Sendable {
         guard let run = ids.first else { return }
         state.withLock { state in
             guard state.segments[run]?.ids != ids || state.segments[run]?.rows != rows else { return }
+            for (index, row) in rows.enumerated() { state.extents[row.id] = index + 1 < rows.count ? rows[index + 1].top - row.top : row.height }
             state.segments[run, default: Segment()].ids = ids
             state.segments[run, default: Segment()].rows = rows
             state.layout += 1
@@ -76,8 +79,28 @@ nonisolated final class ChatAnchor: Sendable {
 
     var laidRuns: Set<UUID> { state.withLock { Set($0.runs.lazy.map(\.id)) } }
 
-    func height(of run: UUID, ids: [UUID]) -> CGFloat? {
-        state.withLock { state in state.segments[run].flatMap { $0.ids == ids ? $0.height : nil } }
+    /// 各段换成空白时的高：这一段量过就是实测；没量过的按段里各条量过的高加起来，没量过的条按这几段里量过的条的平均补。
+    /// 一条都没量过时没得估（`nil`），只能真排。
+    func blanks(_ runs: [[UUID]]) -> [CGFloat?] {
+        state.withLock { state in
+            var known: CGFloat = 0, count = 0
+            let sums = runs.map { ids in
+                ids.reduce(into: (height: CGFloat(0), unknown: 0)) { sum, id in
+                    if let extent = state.extents[id] {
+                        sum.height += extent
+                        known += extent
+                        count += 1
+                    } else {
+                        sum.unknown += 1
+                    }
+                }
+            }
+            let average = count > 0 ? known / CGFloat(count) : nil
+            return zip(runs, sums).map { ids, sum in
+                if let first = ids.first, let segment = state.segments[first], segment.ids == ids, let height = segment.height { return height }
+                return sum.unknown == 0 ? sum.height : average.map { sum.height + $0 * CGFloat(sum.unknown) }
+            }
+        }
     }
 
     /// 滚动区要跟过去的距离（取走就清掉）：按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。

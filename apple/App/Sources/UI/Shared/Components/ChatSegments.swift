@@ -9,6 +9,10 @@ import SwiftUI
 /// 也不按系统的滚进滚出通知（`onScrollVisibilityChange`）：那个通知管的是在不在屏幕上，页一被盖住（回到列表、推入别的页）就报全都不在，
 /// 回来时没再报或报晚了，除最新一段全是空白。
 /// 其余换成量好的那么高的空白：挂着的视图数不随翻过的深度变多（整列都挂着时，翻到 300 轮前排开一段要 200ms 以上）。
+/// 没量过的段按各条量过的高估成空白（段界随窗口挪，段对不上时条还认得；没量过的条按量过的平均），到它挨着屏上那几段时才真排、记下实测，
+/// 差由滚动区按正在读的那一条补（`ChatAnchor`）：一下跳到很早的一条时窗口从那条排到最新，中间几百轮全真排一遍主线程要卡两三秒。
+/// 一条都没量过（刚打开）时没得估，照真的排。
+/// 和懒加载栈整列靠估不同：最新那段、要跳去的那段和它们挨着的一直是真的，底锚与按条跳都落在真内容上，估错的只是离屏那几段的高。
 /// 空白沿用最后一次实测的高，不按宽反比缩放：表格、代码、短行与留白不随宽反比变化，那样会把整列系统性地估高或估矮。
 /// 改宽只重排挂着的段；空白换成真的时更新实测，正在读的不动由滚动区按那一条补（`ChatAnchor`），不为求离屏的准确高度重排全部历史。
 /// 段的视图体用 `ChatRows` 排各条：它记下各条在段里的位置，滚动区才认得出正在读的是哪一条；段量过的高也是它记下时才认。
@@ -41,9 +45,11 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
         }.map(\.index)
         if from > 0 { EarlierRow(count: window.earlier, action: window.showEarlier) }
         let laid = anchor?.laidRuns ?? [], firstLaid = runs.firstIndex { laid.contains($0.id) } ?? runs.count
+        let blanks = anchor?.blanks(runs.map { items[$0.range].map(\.id) }) ?? []
         ForEach(runs) { run in
             let arrives = run.index > firstLaid && !laid.contains(run.id) && items[run.range].contains(where: arrivesLate)
-            cell(run, real: shown.contains { abs($0 - run.index) <= spare })
+            let real = shown.contains { abs($0 - run.index) <= spare }
+            cell(run, blank: real || blanks.isEmpty ? nil : blanks[run.index])
                 .transition(.asymmetric(insertion: arrives ? .arrival : .identity, removal: .identity))
         }
     }
@@ -58,12 +64,11 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
         return runs
     }
 
-    @ViewBuilder private func cell(_ run: Run, real: Bool) -> some View {
-        let slice = items[run.range]
-        if !real, let height = anchor?.height(of: run.id, ids: slice.map(\.id)) {
+    @ViewBuilder private func cell(_ run: Run, blank height: CGFloat?) -> some View {
+        if let height {
             Color.clear.frame(height: height).layoutValue(key: ChatRun.self, value: ChatRun(id: run.id, real: false))
         } else {
-            segment(slice).layoutValue(key: ChatRun.self, value: ChatRun(id: run.id, real: true))
+            segment(items[run.range]).layoutValue(key: ChatRun.self, value: ChatRun(id: run.id, real: true))
         }
     }
 }

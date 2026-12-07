@@ -49,7 +49,9 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
         GeometryReader { proxy in
             ScrollViewReader { reader in
                 let padding = bottomPadding
-                let keeping = !pinned && !follow.wrappedValue.growsUp && follow.wrappedValue.target == nil
+                // 跳去的那一条落下之后也按正在读的补：它附近估高的段（`ChatSegments`）换成真的，上面的高跟着变；只靠读数里重新对准它（`scrollTo`）的话，
+                // 那一下与排版同一次更新，Mac 上实测有落在它下面一屏多的
+                let keeping = !pinned && !follow.wrappedValue.growsUp && !follow.wrappedValue.flying
                 ScrollView {
                     // 显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
                     VStack(spacing: 0) {
