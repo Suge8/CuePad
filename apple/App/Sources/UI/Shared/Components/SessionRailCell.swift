@@ -65,6 +65,8 @@ struct SessionRailCell: View {
 
     static let indent: CGFloat = Chrome.icon / 2 + Spacing.tight + RowMetrics.bleed
     static let mark = Glyph.railMark
+    /// 卡里两行行首图标那一列的宽：两行同一列，图标上下对正；连同卡的内边距，卡里的字与卡外项目的名字从同一条线起（`RailLine` 的图标列加间隔）。
+    private static let cardLead = Chrome.icon - Spacing.tight
 
     private var help: String { Dotted(item.name, project?.shownName, item.shown.label, item.ask ?? item.doing, item.session.agentMark).visible }
 
@@ -135,25 +137,25 @@ struct SessionRailCell: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.at(Self.mark)).frame(width: Glyph.railCard) }
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.at(Self.mark)).frame(width: Self.cardLead) }
                 name.font(Typography.body)
                 Spacer(minLength: 0)
-                SessionRailTime(item: item).font(Typography.meta).fixedSize().opacity(finishing == nil ? 1 : 0)
+                SessionRailTime(item: item).font(Typography.railNote).fixedSize().opacity(finishing == nil ? 1 : 0)
             }
             HStack(spacing: Spacing.tight) {
                 if let project {
-                    ProjectGlyph(project: project, size: Glyph.railCard)
+                    ProjectGlyph(project: project, size: Glyph.railCard).frame(width: Self.cardLead)
                     Text(verbatim: project.shownName).foregroundStyle(palette.ink3)
                 }
                 Spacer(minLength: Spacing.item)
                 if let model = item.session.model { Text(verbatim: ModelName.short(model)).foregroundStyle(palette.ink3).layoutPriority(1) }
                 if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
             }
-            .font(Typography.meta)
+            .font(Typography.railNote)
             .lineLimit(1)
         }
-        .padding(.horizontal, Spacing.group).padding(.vertical, Spacing.item)
+        .padding(Spacing.item)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(CardSurface(afloat: afloat))
         .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
@@ -182,7 +184,7 @@ private struct SessionRailReadout: View {
             case nil: SessionRailTime(item: item)
             }
         }
-        .font(Typography.meta)
+        .font(Typography.railNote)
         .lineLimit(1)
         .fixedSize()
         .animation(Motion.fade, value: item.pulse.word)

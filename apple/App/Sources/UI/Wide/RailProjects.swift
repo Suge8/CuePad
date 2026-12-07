@@ -53,7 +53,7 @@ struct RailProjectRow: View {
                 if running > 0 {
                     HStack(spacing: Spacing.glyph) {
                         BoardLaneMark(column: .advancing, size: Glyph.railMark)
-                        Text(running, format: .number).font(Typography.meta).foregroundStyle(palette.ink3)
+                        Text(running, format: .number).font(Typography.railNote).foregroundStyle(palette.ink3)
                     }
                     .opacity(RailInput.touch || !hovering ? 1 : 0)
                 }
@@ -142,6 +142,8 @@ struct RailProjectSessions: View {
         .overlay(alignment: .leading) {
             Capsule().fill(palette.hair).frame(width: 1).padding(.leading, Chrome.icon / 2).padding(.vertical, Spacing.tight)
         }
+        // 触屏上每个展开的项目底下都有"新会话"那一行，一行接一行分不出哪里换了项目：展开的这一组后面空一档
+        .padding(.bottom, RailInput.touch ? Spacing.item : 0)
         .transition(Motion.spatial(.modifier(active: Curtain(open: false), identity: Curtain(open: true)).combined(with: .opacity), reduceMotion: reduceMotion))
         .observing(services.store, id: Reading(project: project, limit: Self.cap + extra, moment: services.speech), into: $list, animation: motion, onError: workspace.fail) {
             [project, limit = Self.cap + extra, moment = services.speech] store in
@@ -169,19 +171,21 @@ struct RailFold: View {
     let icon: Icon
     let title: Text
     var count: Int?
+    /// 行首图标那一列的宽：项目底下的那几行同会话的记号一列，顶层的同项目图标一列。
+    var lead = SessionRailCell.mark
     let action: () -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
         Button(action: action) {
-            RailLine(leadWidth: SessionRailCell.mark) {
+            RailLine(leadWidth: lead) {
                 Image(icon).font(Glyph.at(SessionRailCell.mark))
             } rest: {
                 title.lineLimit(1)
                 Spacer(minLength: Spacing.item)
                 if let count { Text(count, format: .number) }
             }
-            .font(Typography.meta).foregroundStyle(palette.ink3)
+            .font(Typography.railNote).foregroundStyle(palette.ink3)
         }
         .buttonStyle(RowStyle())
     }

@@ -73,7 +73,8 @@ struct RailTools: View {
             RailQuota()
         }
         .padding(.leading, RailTool.lead)
-        .padding(.trailing, RowMetrics.bleed)
+        // 额度那颗自己两侧各有一档内边距：让出它，数字的右沿与上面各行的对齐
+        .padding(.trailing, RowMetrics.bleed - Spacing.item)
         .frame(height: Chrome.control)
         .floatingAbove { NoticeSlot(place: .rail) }
     }

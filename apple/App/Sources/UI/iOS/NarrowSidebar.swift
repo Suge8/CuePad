@@ -19,7 +19,8 @@ struct NarrowSidebar: View {
             RailTools()
         }
         .padding(.bottom, Spacing.item)
-        .padding(.horizontal, Chrome.gutter)
+        // 比宽屏会话条多让一档：手机屏幕是圆角，选中行的底贴着边
+        .padding(.horizontal, Chrome.gutter + Spacing.tight)
         .rowContainer(.rect)
         .environment(\.afloat, true)
         .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in NarrowSlide.reach(in: width) }

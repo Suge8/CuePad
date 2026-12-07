@@ -22,7 +22,8 @@ extension View {
 }
 
 struct SectionHeader<Trailing: View>: View {
-    enum Level { case page, group }
+    /// `rail` 是会话条里分组的标题：同 `group`，字跟会话条的次一档（`Typography.railHead`）。
+    enum Level { case page, group, rail }
 
     let title: Dotted
     var level = Level.page
@@ -66,11 +67,19 @@ struct SectionHeader<Trailing: View>: View {
     }
 
     private var titleFont: Font {
-        level == .page ? Typography.sectionTitle : Typography.label
+        switch level {
+        case .page: Typography.sectionTitle
+        case .group: Typography.label
+        case .rail: Typography.railHead
+        }
     }
 
     private var countFont: Font {
-        level == .page ? Typography.sectionCount : Typography.label
+        switch level {
+        case .page: Typography.sectionCount
+        case .group: Typography.label
+        case .rail: Typography.railHead
+        }
     }
 }
 

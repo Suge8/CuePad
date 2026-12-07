@@ -18,14 +18,11 @@ struct NarrowRoot: View {
     @State private var firstFrameDrawn = false
     @State private var visited: Set<NarrowTab> = []
 
-    /// 侧栏全开时底下那一页糊多少：右边空着的一条里它透上来，糊到认得出是哪一页、读不出字（清楚着是半截钮、半行字，乱）。
-    private static let pageBlur: CGFloat = 6
-
     var body: some View {
         let open = workspace.sidebarOpen, progress = slide.progress
         ZStack(alignment: .leading) {
             tabs
-                .blur(radius: progress * Self.pageBlur)
+                .modifier(PageHaze(progress: progress))
                 .overlay {
                     // 侧栏拉出来时这几格留在原处、糊开，蒙上一层（`SidebarVeil`），侧栏就压在这层上，没有自己的板；点侧栏那一列右边空着的地方收回。
                     SidebarVeil(period: CueSky.Period(at: .now, dark: palette.dark))
@@ -92,49 +89,74 @@ struct NarrowRoot: View {
 }
 
 /// 侧栏底下那层：左边是此刻的天（Cue 页的那张，`CueSky.Period`）糊成的一片颜色，三格拉出来都是这一片，字底下再垫一层薄的页底色；
-/// 到侧栏那一列的右沿天薄下去，右边空着的一条里底下那一页透上来（它自己糊着，`NarrowRoot.pageBlur`）。薄厚不是一条直边，右边上下各有一团厚的。
+/// 过了侧栏那一列的右沿它淡掉，右边空着的一条里底下那一页透上来（它自己糊着，`PageHaze`）。淡掉的那道边是一条起伏的软边（`edge`），不是一条竖线（被说生硬）。
 /// 天是这一层自己带的，不靠那一页透上来：进展、项目两格的页底是灰的，透上来只有一片灰白。
-/// 天只糊一次、存成一张小图铺开（`haze`），不蒙毛玻璃：毛玻璃带一层发白的底，右边那一条透上来的颜色被它冲淡。
+/// 天与那道边各画一次、存成小图铺开，不蒙毛玻璃、不在遮罩里糊：毛玻璃带一层发白的底，把透上来的颜色冲淡；现糊的遮罩每帧都要重算。
 /// 否决过把整层画一次成图（`drawingGroup`）：模拟器 Release 上开合的主线程指令多一半、滑动掉帧。
 private struct SidebarVeil: View {
     let period: CueSky.Period
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @State private var haze: CGImage?
+    @State private var drawn: Drawn?
+
+    private struct Drawn {
+        let haze: CGImage
+        let edge: CGImage
+    }
 
     var body: some View {
-        let ground = palette.veilGlass, thin = palette.veilGlass.opacity(0)
         ZStack {
             if reduceTransparency {
                 palette.desk
-            } else {
-                ZStack {
-                    if let haze { Color.clear.overlay { Image(decorative: haze, scale: 1).resizable().scaledToFill() }.clipped() }
-                    LinearGradient(colors: [ground, ground, thin], startPoint: .leading, endPoint: .trailing)
-                }
-                .mask {
-                    ZStack {
-                        LinearGradient(colors: [.black, .clear], startPoint: UnitPoint(x: 0.76, y: 0.5), endPoint: UnitPoint(x: 1.02, y: 0.5))
-                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 1.1, y: 0.06), endRadiusFraction: 0.3)
-                        EllipticalGradient(colors: [.black, .clear], center: UnitPoint(x: 0.9, y: 1), endRadiusFraction: 0.32)
-                    }
-                }
+            } else if let drawn {
+                Color.clear.overlay { Image(decorative: drawn.haze, scale: 1).resizable().scaledToFill() }.clipped()
+                    .overlay(palette.veilGlass)
+                    .mask { Image(decorative: drawn.edge, scale: 1).resizable() }
             }
         }
         .ignoresSafeArea()
-        .task(id: period) { haze = await Self.haze(asset: period.asset(wide: false)) }
+        .task(id: period) { drawn = await Self.draw(asset: period.asset(wide: false)) }
     }
 
-    /// 缩到很小再糊：反正要糊开，原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
-    @concurrent nonisolated private static func haze(asset: String) async -> CGImage? {
-        guard let small = UIImage(named: asset)?.preparingThumbnail(of: CGSize(width: 64, height: 96))?.cgImage else { return nil }
-        let frame = CGRect(x: 0, y: 0, width: small.width, height: small.height)
-        return CIContext().createCGImage(CIImage(cgImage: small).clampedToExtent().applyingGaussianBlur(sigma: 10), from: frame)
+    /// 都画得很小再糊：反正要糊开，天的原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
+    @concurrent nonisolated private static func draw(asset: String) async -> Drawn? {
+        guard let sky = UIImage(named: asset)?.preparingThumbnail(of: CGSize(width: 64, height: 96))?.cgImage, let shape = edge.cgImage else { return nil }
+        let context = CIContext()
+        func soft(_ image: CGImage, sigma: Double) -> CGImage? {
+            let frame = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            return context.createCGImage(CIImage(cgImage: image).clampedToExtent().applyingGaussianBlur(sigma: sigma), from: frame)
+        }
+        guard let haze = soft(sky, sigma: 10), let edge = soft(shape, sigma: 5) else { return nil }
+        return Drawn(haze: haze, edge: edge)
+    }
+
+    /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，拉伸到整屏用（横竖都按屏的比例算）。
+    /// 最靠左的谷底也在侧栏那一列的右沿（`NarrowSlide.reach`，屏宽的 0.78）之外：字底下都是蒙满的。
+    nonisolated private static var edge: UIImage {
+        let size = CGSize(width: 96, height: 208), format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            // 右边那一条里也留一层薄的天色：全空的话那一页的颜色与天色各是各的，接不上
+            context.cgContext.setAlpha(0.25)
+            context.cgContext.fill(CGRect(origin: .zero, size: size))
+            context.cgContext.setAlpha(1)
+            let path = UIBezierPath()
+            path.move(to: .zero)
+            for step in 0...Int(size.height) {
+                let y = Double(step) / size.height
+                let x = 0.9 + 0.07 * sin(2 * .pi * (0.9 * y + 0.08)) + 0.03 * sin(2 * .pi * (2.3 * y + 0.4))
+                path.addLine(to: CGPoint(x: x * size.width, y: Double(step)))
+            }
+            path.addLine(to: CGPoint(x: 0, y: size.height))
+            path.close()
+            context.cgContext.addPath(path.cgPath)
+            context.cgContext.fillPath()
+        }
     }
 }
 
-/// 侧栏拉到一半那一层就蒙满：侧栏滑进来的后半程底下已经是糊的，不和这一页清楚的字叠在一起。
-/// 蒙多少是拉出几成的函数、不是另一段动画，所以逐帧算（`Animatable`）：手指拖着与弹簧走着是同一条线。
+/// 侧栏拉到一半那一层就蒙满、底下那一页就糊到位：侧栏滑进来的后半程不和这一页清楚的字叠在一起。
+/// 蒙多少、糊多少是拉出几成的函数、不是另一段动画，所以逐帧算（`Animatable`）：手指拖着与弹簧走着是同一条线。
 private struct VeilFade: ViewModifier, Animatable {
     var progress: CGFloat
 
@@ -143,7 +165,23 @@ private struct VeilFade: ViewModifier, Animatable {
         set { progress = newValue }
     }
 
-    func body(content: Content) -> some View { content.opacity(min(1, progress * 2)) }
+    func body(content: Content) -> some View { content.opacity(Self.covered(progress)) }
+
+    static func covered(_ progress: CGFloat) -> CGFloat { min(1, progress * 2) }
+}
+
+/// 侧栏开着时底下那一页糊开：右边空着的一条里它透上来，糊到认得出是哪一页、读不出字（清楚着是半截钮、半行字，乱）。
+private struct PageHaze: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View { content.blur(radius: VeilFade.covered(progress) * Self.haze) }
+
+    private static let haze: CGFloat = 12
 }
 
 extension EnvironmentValues {

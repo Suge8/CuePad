@@ -154,6 +154,7 @@ struct RailSessions: View {
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppServices.self) private var services
+    @Environment(\.afloat) private var afloat
     @State private var waitingUnfolded = false
 
     private var expanded: Set<UUID> { services.settings.railOpenProjects }
@@ -180,12 +181,13 @@ struct RailSessions: View {
         ScrollView {
             VStack(spacing: Chrome.groupGap) {
                 if !rows.waiting.isEmpty {
-                    VStack(spacing: Spacing.tight) {
-                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .group, count: rows.waiting.count, countInk: TaskBoard.Column.waiting.countInk(palette))
+                    // 浮着的那一条里卡没有投影，挨得近了连成一片
+                    VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
+                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: rows.waiting.count, countInk: TaskBoard.Column.waiting.countInk(palette))
                             .railGroupHeader()
                         ForEach(rows.waiting.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
                         if let cap {
-                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : rows.waiting.count - cap) {
+                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : rows.waiting.count - cap, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
                             }
                         }
@@ -250,13 +252,13 @@ struct RailSessions: View {
         return Button { workspace.selectPane(.projects) } label: {
             HStack(spacing: Spacing.glyph) {
                 Text("项目").emphasis(selected ? .bold : nil).foregroundStyle(selected ? palette.ink : palette.ink3).lineLimit(1)
-                // 触屏上行尾那一列是展开钮，个数挨着标题（同"等你"）；Mac 上行尾是一列数，个数排进那一列
-                if !RailInput.touch { Spacer(minLength: 0) }
+                Spacer(minLength: 0)
                 Text(workspace.catalog?.projects.count ?? 0, format: .number).foregroundStyle(palette.ink3)
-                if RailInput.touch { Spacer(minLength: 0) }
             }
-            .font(Typography.label)
-            .frame(height: Chrome.row)
+            .font(Typography.railHead)
+            // 字贴着这一行的下沿、挨着它底下的项目：整行高是给手指的，居中的话标题悬在上下两组正中
+            .padding(.bottom, Spacing.item)
+            .frame(height: Chrome.row, alignment: .bottom)
             .contentShape(.rect)
         }
         .buttonStyle(RowStyle(selected: selected))
