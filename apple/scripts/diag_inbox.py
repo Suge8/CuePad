@@ -95,11 +95,14 @@ def metrickit(path):
         return []
     found = []
     for r in json.load(open(summary)):
-        frames = [{"offset": None, "address": None, "uuid": "", **f, "symbol": None, "base": None} for f in r["frames"]]  # Swift 不写空值
+        frame = lambda f: {"offset": None, "address": None, "uuid": "", **f, "symbol": None, "base": None}  # Swift 不写空值
+        frames = [frame(f) for f in r["frames"]]
+        samples = [{"after": x["after"], "frames": [frame(f) for f in x["frames"]]} for x in r.get("samples", [])]  # 更新 CuePad 之前收的要点里没有
         platform = "mac" if (r.get("os") or "").startswith("macOS") else "ios"
+        symbols = symbolicate_metrickit(frames + [f for x in samples for f in x["frames"]], platform, r.get("build") or "")
         found.append({"file": path, "date": r["date"], "who": "CuePad", "app": r.get("app") or "", "title": r["title"],
-                      "reasons": r["reasons"], "explanation": r.get("explanation"), "frames": frames, "frames_title": r["framesTitle"],
-                      "symbols": symbolicate_metrickit(frames, platform, r.get("build") or ""), "trail": r["trail"], "id": os.path.basename(path)})
+                      "reasons": r["reasons"], "explanation": r.get("explanation"), "frames": frames, "samples": samples, "frames_title": r["framesTitle"],
+                      "symbols": symbols, "trail": r["trail"], "id": os.path.basename(path)})
     return found
 
 
@@ -107,7 +110,7 @@ def symbolicate_metrickit(frames, platform, build):
     """帧的 UUID 对上归档里的 dSYM 就是 CuePad 自己的，用 atos 还原。offsetIntoBinaryTextSegment 按文档是二进制内的偏移，
     但有报告说早期系统在这里放的是二进制的载入地址：大到像地址时当载入地址用，否则载入地址是 address − 偏移。"""
     found = dsyms(platform, build)
-    notes, used = [], set()
+    used, batches = set(), {}
     for f in frames:
         dwarf = found.get(f["uuid"])
         if not dwarf or f["offset"] is None:
@@ -115,12 +118,16 @@ def symbolicate_metrickit(frames, platform, build):
         f["own"] = True
         address = f["address"] if f["address"] is not None else 0x100000000 + f["offset"]
         base = f["offset"] if f["offset"] >= 0x100000000 else address - f["offset"]
-        line = subprocess.run(["xcrun", "atos", "-arch", "arm64", "-o", dwarf, "-l", hex(base), hex(address)],
-                              capture_output=True, text=True, check=True).stdout.strip()
-        f["symbol"] = re.sub(r" \(in [^)]+\)", "", line)
+        batches.setdefault((dwarf, base), []).append((f, address))
         if f["offset"] >= 0x100000000:
             f["offset"] = address - base
         used.add((f["binary"], dwarf, f["uuid"]))
+    for (dwarf, base), group in batches.items():  # 一份 dSYM 一次 atos：卡住的取样一份就有上百帧
+        lines = subprocess.run(["xcrun", "atos", "-arch", "arm64", "-o", dwarf, "-l", hex(base), *(hex(a) for _, a in group)],
+                               capture_output=True, text=True, check=True).stdout.splitlines()
+        for (f, _), line in zip(group, lines):
+            f["symbol"] = re.sub(r" \(in [^)]+\)", "", line)
+    notes = []
     for binary, dwarf, uuid in sorted(used):
         notes.append(f"{binary} 按 {shown(dwarf.split('/dSYMs/')[0])} 还原（UUID {uuid}）")
     if any(f["own"] and not f["symbol"] for f in frames):

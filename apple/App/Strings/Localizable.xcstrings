@@ -5572,6 +5572,22 @@
         }
       }
     },
+    "主线程取样（CuePad 自己的帧）：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main thread samples (CuePad’s own frames):"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主线程取样（CuePad 自己的帧）："
+          }
+        }
+      }
+    },
     "主线程：" : {
       "localizations" : {
         "en" : {
@@ -8208,6 +8224,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "升级"
+          }
+        }
+      }
+    },
+    "卡住 %@ 秒时：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At %@ seconds into the freeze:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡住 %@ 秒时："
           }
         }
       }
@@ -25988,6 +26020,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（建窗口时没按时答复）"
+          }
+        }
+      }
+    },
+    "（没有 CuePad 的帧）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(no CuePad frames)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（没有 CuePad 的帧）"
           }
         }
       }

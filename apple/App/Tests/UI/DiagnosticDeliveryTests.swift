@@ -64,9 +64,20 @@ struct DiagnosticDeliveryTests {
         }
         try await eventually("卡住记录到了 Mac") { try await onMac() != nil }
         note.seconds = 3
+        let loaded = [LoadedImages.Image(name: "UIKitCore", uuid: "A", own: false, start: 0x1000, end: 0x2000),
+                      LoadedImages.Image(name: "CuePad", uuid: "B", own: true, start: 0x10000, end: 0x20000)]
+        for (after, stack): (Double, [UInt]) in [(1.0, [0x1010, 0x10100, 0x1020]), (2.0, [0x1080, 0x10100, 0x1020]), (4.0, [0x10200, 0x10100])] {
+            note.add(stack: stack, after: after, loaded: loaded)
+        }
         try services.diagnostics.archive.store(note)
         services.diagnostics.record([])
         try await eventually("Mac 上的卡住记录换成恢复后的") { try await onMac()?.seconds == 3 }
+        let summaryOnMac = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appending(path: freeze + ".summary.json"))) as? [[String: Any]]
+        let samples = try #require(summaryOnMac?.first?["samples"] as? [[String: Any]])
+        #expect(samples.map { $0["after"] as? [Double] } == [[1, 2], [4]], "CuePad 自己的帧相同的两次并成一条")
+        #expect(samples.map { ($0["frames"] as? [[String: Any]])?.map { $0["offset"] as? Int } } == [[0x100], [0x200, 0x100]], "只留 CuePad 的帧，记镜像内偏移")
+        let exported = DiagnosticSummary.text(services.diagnostics.reports)
+        #expect(exported.contains("主线程取样（CuePad 自己的帧）：") && exported.contains("    CuePad +0x200"))
     }
 
     @Test func 送诊断时断网_连上后不等新诊断_自己补送到Mac() async throws {
