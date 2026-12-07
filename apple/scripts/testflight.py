@@ -118,8 +118,12 @@ def internal(version):
     group = ensure_group(app)
     deadline = time.monotonic() + INTERNAL_WAIT
     while True:
-        found = api("GET", f"/v1/builds?filter[app]={app}&filter[version]={version}&filter[preReleaseVersion.platform]=IOS&fields[builds]=processingState&limit=1")["data"]
+        answer = api("GET", f"/v1/builds?filter[app]={app}&filter[version]={version}&filter[preReleaseVersion.platform]=IOS&include=buildBetaDetail&limit=1")
+        found = answer["data"]
         state = found[0]["attributes"]["processingState"] if found else "还没出现"
+        # 处理完（VALID）之后还有一小段它的测试信息没建好：这时往组里加，App Store Connect 回 404 说没有这个构建（实测上传后约 5 分钟还这样）
+        if state == "VALID" and not answer.get("included"):
+            state = "测试信息还没建好"
         if state == "VALID":
             break
         if state in ("FAILED", "INVALID"):
@@ -136,7 +140,8 @@ def internal(version):
 
 def with_beta_detail(data):
     details = {d["id"]: d["attributes"] for d in data.get("included", []) if d["type"] == "buildBetaDetails"}
-    return [(b, details.get(b["relationships"]["buildBetaDetail"]["data"]["id"], {})) for b in data["data"]]
+    # 刚处理完的构建有一小段还没有测试信息（internal 等的就是它）：按没有状态算
+    return [(b, details.get((b["relationships"]["buildBetaDetail"].get("data") or {}).get("id"), {})) for b in data["data"]]
 
 
 def builds():
