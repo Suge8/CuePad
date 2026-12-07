@@ -164,7 +164,7 @@ nonisolated struct ChatFollow: Equatable {
         if withinSlack, opened.isEmpty { settle() } else { jump = .landed(target) }
     }
 
-    private var flying: Bool { if case .flying = jump { true } else { false } }
+    var flying: Bool { if case .flying = jump { true } else { false } }
 
     private mutating func settle() {
         atNewest = true
