@@ -7,8 +7,8 @@ extension View {
     /// 推入页在系统导航栏里：中间与右边是导航栏里的两项，两项推入时就建好、一直在，标题与信息只在项里面换，让开也只是透明：推入转场期间系统不重建工具栏项，换项要等转场结束才显示；中间这一项不在时系统还会把标题当普通文字摆回中间。
     /// 页自己画的那一排（手机每格的根页、宽屏的搜索页）：从中间长出的面板（`GrowPanel`）只能在这里长，导航栏里的项按栏高摆、画不到栏外。
     /// `hidden` 时整排让开，占的高度不变，内容的边距不跟着变（会话页看历史时用，见 `ChatFollow.showsHeader`）；左缘右滑返回照常（`BarFade`）。给了 `reveal` 时让开的那一条仍接点按，点它整排一起回来。标题同时是读屏、返回菜单与多任务切换器里的名字。
-    /// 中间那块玻璃随内容定宽，这一页开着时只长不缩（`Widening`）：第二行的字来回换（规则文件存没存上、灵感改于多久前、会话在不在同步）时玻璃与标题都不动，
-    /// 只在头一次出现更长的那一下当帧长宽。否决过（#36，数据都与 main 交替 3 轮，量的时候会话页的第二行还轮着写 Agent 的状态）：
+    /// 中间那块玻璃随内容定宽，同一个标题下只长不缩（`Widening`）：第二行的字来回换（规则文件存没存上、灵感改于多久前、会话在不在同步）时玻璃与标题都不动，
+    /// 只在头一次出现更长的那一下当帧长宽。标题换了（进展页换了项目）从新标题的宽重新算：短名字不留在长名字撑开的玻璃里。否决过（#36，数据都与 main 交替 3 轮，量的时候会话页的第二行还轮着写 Agent 的状态）：
     /// 玻璃连同字连续换宽——玻璃里每有一段动画主线程就连着忙一两秒，状态轮播时唤醒约为改前的三倍；
     /// 只在刷新最宽那一下带动画——系统导航栏在 SwiftUI 动画之外先把中间那一项撑到新宽，玻璃照样当帧到位；
     /// 状态行垫一行隐藏的最宽状态字、一打开就按终点宽排（同宽屏的 `LibraryFileHead`）——首次也不跳了，但玻璃常年顶到系统给的宽，状态轮播时渲染服务指令 +15%；
@@ -306,7 +306,7 @@ private struct TitleStack<Detail: View>: View {
     @State private var widest = Widening.Widest()
 
     var body: some View {
-        Widening(widest: widest, limit: limit ?? .infinity) {
+        Widening(widest: widest, title: String(localized: title), limit: limit ?? .infinity) {
             VStack(spacing: Spacing.hair) {
                 HStack(spacing: Spacing.tight) {
                     Text(verbatim: String(localized: title)).font(Typography.toolbarTitlePaired).foregroundStyle(palette.ink).lineLimit(1)
@@ -320,22 +320,28 @@ private struct TitleStack<Detail: View>: View {
     }
 }
 
-/// 顶栏中间那块只长不缩：排过的最宽记在引用里，排版时直接取，不经几何读数、不写状态（那样多一遍排版，渲染服务静置时每帧多忙四成，#36）。
+/// 顶栏中间那块在同一个标题下只长不缩：排过的最宽记在引用里，排版时直接取，不经几何读数、不写状态（那样多一遍排版，渲染服务静置时每帧多忙四成，#36）。
 private struct Widening: Layout {
     let widest: Widest
+    let title: String
     let limit: CGFloat
 
     /// Layout 要 Sendable；排版其实都在主线程，锁只为过编译器的隔离检查，不争用。
     nonisolated final class Widest: Sendable {
-        private let width = Mutex<CGFloat>(0)
+        private let seen = Mutex<(title: String, width: CGFloat)>(("", 0))
 
-        func grow(_ seen: CGFloat) -> CGFloat { width.withLock { $0 = max($0, seen); return $0 } }
+        func grow(_ width: CGFloat, under title: String) -> CGFloat {
+            seen.withLock { seen in
+                seen = (title, seen.title == title ? max(seen.width, width) : width)
+                return seen.width
+            }
+        }
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let child = subviews.first else { return .zero }
         let size = child.sizeThatFits(ProposedViewSize(width: min(proposal.width ?? limit, limit), height: proposal.height))
-        let width = min(widest.grow(size.width), proposal.width ?? .infinity, limit)
+        let width = min(widest.grow(size.width, under: title), proposal.width ?? .infinity, limit)
         return CGSize(width: width, height: size.height)
     }
 

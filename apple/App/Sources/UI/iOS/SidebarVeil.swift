@@ -39,7 +39,7 @@ struct SidebarVeil: View {
         .task(id: period) { drawn = await Self.draw(asset: period.asset(wide: false)) }
     }
 
-    private static let wash = 0.25
+    private static let wash = 0.45
 
     /// 都画得很小再糊：反正要糊开，天的原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
     @concurrent nonisolated private static func draw(asset: String) async -> Drawn? {
