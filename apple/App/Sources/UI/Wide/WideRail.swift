@@ -50,7 +50,7 @@ struct WideRail: View {
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }
 }
 
-/// 会话条底下那排全局的钮；手机的侧栏也是这一排（`NarrowSidebar`）。
+/// 会话条底下那排全局的钮与额度，钮靠左、额度靠右；手机的侧栏也是这一排（`NarrowSidebar`），同样裸放。
 struct RailTools: View {
     @Environment(Workspace.self) private var workspace
 
@@ -73,7 +73,8 @@ struct RailTools: View {
             RailQuota()
         }
         .padding(.leading, RailTool.lead)
-        .padding(.trailing, RowMetrics.bleed)
+        // 额度那颗自己两侧各有一档内边距：让出它，数字的右沿与上面各行的对齐
+        .padding(.trailing, RowMetrics.bleed - Spacing.item)
         .frame(height: Chrome.control)
         .floatingAbove { NoticeSlot(place: .rail) }
     }

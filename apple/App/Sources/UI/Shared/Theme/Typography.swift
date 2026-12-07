@@ -19,6 +19,9 @@ enum Typography {
     static let meta = ui(12)
     static let metaBold = ui(12, .bold)
     static let label = ui(12, .bold)
+    static let railNote = caption
+    static let railHead = label
+    static let railChild = body
     static let caption = ui(12)
     static let captionBold = ui(12, .bold)
     static let caption2 = ui(11)
@@ -64,6 +67,12 @@ enum Typography {
     static let meta = ui(.footnote)
     static let metaBold = ui(.footnote, .bold)
     static let label = ui(.caption, .bold)
+    /// 会话条只有两档字：卡与项目的名字是正文，其余（时间、模型、几个、分组的标题）是 `railNote`，标题加粗（`railHead`）。
+    /// 触屏上次一档取 15：系统的说明字 12 配 17 的正文差太远，分组的标题比它底下的小字还小（被说字号层级怪）；Mac 是 12 配 14，同一个比例。
+    static let railNote = secondary
+    static let railHead = secondaryBold
+    /// 项目底下的会话：触屏上归次一档，同项目名一样大时分不出谁是谁的下一层；Mac 的正文本来就小，靠缩进分。
+    static let railChild = secondary
     static let sectionTitle = ui(.headline, .bold)
     static let caption = ui(.caption)
     static let captionBold = ui(.caption, .bold)

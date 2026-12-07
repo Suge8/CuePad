@@ -5,7 +5,8 @@ extension Workspace {
     private static let lastingNotice: Duration = .seconds(8)
     private static let graceNotice: Duration = .seconds(2)
 
-    var noticeInRail: Bool { layout == .wide && sidebarOpen && wideSizes?.railFits == true }
+    /// 会话条开着、看得见（宽屏里放得下；手机的侧栏拉出来就是）：提示在它底部，不盖在它顶上那几行上。
+    var noticeInRail: Bool { sidebarOpen && (layout == .narrow || wideSizes?.railFits == true) }
     var noticeOnHead: Bool { notice != nil && !noticeInRail }
 
     func say(

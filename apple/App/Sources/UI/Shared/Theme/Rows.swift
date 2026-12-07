@@ -149,6 +149,7 @@ private struct RowHighlight: ViewModifier {
     @Environment(\.rowFit) private var fit
     @Environment(\.palette) private var palette
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.afloat) private var afloat
 
     func body(content: Content) -> some View {
         content
@@ -169,7 +170,7 @@ private struct RowHighlight: ViewModifier {
     }
 
     private var tint: Color? {
-        if selected { return palette.selection }
+        if selected { return afloat ? palette.frost : palette.selection }
         return isEnabled && (pressed || held || hovering) ? palette.fill : nil
     }
 

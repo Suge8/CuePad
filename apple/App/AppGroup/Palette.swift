@@ -20,6 +20,8 @@ struct Palette {
     var paper: Color { dark ? Color(hex: 0x1F1F22) : Color(hex: 0xFCFCFD) }
     var paperLit: Color { dark ? Color(hex: 0x26262A) : Color(hex: 0xFFFFFF) }
     var sheen: Color { Color.white.opacity(dark ? 0.07 : 0.9) }
+    /// 浮在彩色底上的一块板（`afloat`）：提亮一层，底下的颜色透上来。底是静止的图时用它，不用真玻璃：玻璃每帧重新取样背后的画面。
+    var frost: Color { Color.white.opacity(dark ? 0.08 : 0.45) }
 
     var bubble: Color { dark ? Color(hex: 0x333338) : Color(hex: 0xE5E5EA) }
     var bubbleEdge: Color? { highContrast ? ink.opacity(0.22) : nil }

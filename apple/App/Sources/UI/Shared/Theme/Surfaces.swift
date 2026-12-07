@@ -23,6 +23,13 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// 这一块没有自己的板、浮在一片静止的颜色上（手机的侧栏压在糊开的天色上，`NarrowSidebar`）：里面要垫底的几样（等你的卡、选中的行）
+    /// 垫一层提亮的霜（`Palette.frost`），底下的颜色透上来；不垫纸与灰底——实色的纸贴在渐变上像贴纸，压暗的灰底在彩色上发脏。
+    /// 不用真玻璃：底是静止的，玻璃折射不出东西，却每帧重新取样（模拟器 Release 上三张卡加一行，开合的主线程指令是 2.7 倍、滑动掉帧）。
+    @Entry var afloat = false
+}
+
 enum Elevation: CaseIterable {
     case hover
     case lifted

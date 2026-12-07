@@ -13,12 +13,13 @@ extension View {
     /// 滚到浮着的玻璃下面的内容：玻璃是唯一的遮挡，不垫渐变，也关掉系统的滚动边缘效果（它只糊到名牌一半，名牌两侧的字仍清楚）。
     func underGlass() -> some View { scrollEdgeEffectHidden(true, for: .top) }
 
-    /// 会话条下沿：底下是工具那一排、不是玻璃，淡出一截（`Chrome.fade` 长），不一刀切。
-    func fadesAtBottom() -> some View {
+    /// 列表滚到没有栏挡着的那一沿，淡出一截（`Chrome.fade` 长），不一刀切：会话条下沿底下是工具那一排、不是玻璃；手机的侧栏上沿是状态栏，也没有栏。
+    func fades(_ edges: VerticalEdge.Set) -> some View {
         mask {
             VStack(spacing: 0) {
+                if edges.contains(.top) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Chrome.fade) }
                 Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Chrome.fade)
+                if edges.contains(.bottom) { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Chrome.fade) }
             }
         }
     }

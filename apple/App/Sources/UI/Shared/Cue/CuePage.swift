@@ -50,7 +50,7 @@ struct CuePage: View {
                 .frame(maxWidth: Self.readingWidth)
         }
         .scrollDismissesKeyboard(.interactively)
-        .floatingHeader(.verbatim(cue.name), height: CueHeader.height, hasPanel: true, center: { CueHeader() }) { EmptyView() }
+        .floatingHeader(.verbatim(cue.name), height: CueHeader.height) { CueHeader() }
     }
     #endif
 

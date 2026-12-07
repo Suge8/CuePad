@@ -70,7 +70,7 @@ extension CueSky {
         init(_ size: CGSize, floor: CGFloat, period: Period) {
             self.size = size
             let wide = size.width > size.height
-            asset = "cue-stage-sky-\(period.rawValue)-\(wide ? "wide" : "tall")"
+            asset = period.asset(wide: wide)
             let aspect: CGFloat = wide ? 941 / 1672 : 1.5
             perch = max(CueSky.side * CueSky.ground, size.height - floor)
             scale = min(1, size.width / 320)
@@ -82,6 +82,12 @@ extension CueSky {
 
     enum Period: String {
         case dawn, day, dusk, night
+
+        /// 这个时段的天那张图：竖屏一张、横屏一张。
+        func asset(wide: Bool) -> String { "cue-stage-sky-\(rawValue)-\(wide ? "wide" : "tall")" }
+
+        /// 回复框以下那一截天是暗的：压在上面裸放的图形（手机底栏）用浅色的墨。跟着图走，换图时对一遍。
+        var dim: Bool { self == .day || self == .night }
 
         init(at moment: Date, dark: Bool, calendar: Calendar = .current) {
             if let pinned = DebugHooks.args.cueOpts.sky.flatMap(Period.init(rawValue:)) { self = pinned; return }

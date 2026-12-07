@@ -99,7 +99,7 @@ private struct SessionRailContent: View {
                     .safeAreaPadding(.bottom, Chrome.fade)
                 }
                 .scrollIndicators(.hidden)
-                .fadesAtBottom()
+                .fades(.bottom)
                 .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: items.map(\.id))
                 .onScrollPhaseChange { _, phase in
                     if phase == .idle { reveal.busy.remove(column) } else { reveal.busy.insert(column) }
