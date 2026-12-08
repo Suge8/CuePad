@@ -39,9 +39,9 @@ struct SidebarVeil: View {
         .task(id: period) { drawn = await Self.draw(asset: period.asset(wide: false)) }
     }
 
-    private static let wash = 0.45
+    private static let wash = 0.3
 
-    /// 幕铺成那一整张的宽（`NarrowSlide.sheet`，从左沿横着拉开：天是糊的，拉宽一成看不出），再跟着侧栏平移。
+    /// 幕铺成那一整张的宽（`NarrowSlide.sheet`，从左沿横着缩放：天是糊的，差那一点看不出），再跟着侧栏平移。
     nonisolated private static func slid(_ effect: EmptyVisualEffect, _ progress: CGFloat, in width: CGFloat) -> some VisualEffect {
         effect.scaleEffect(x: NarrowSlide.sheet, anchor: .leading).offset(x: NarrowSlide.shift(progress, in: width))
     }
@@ -55,12 +55,12 @@ struct SidebarVeil: View {
     }
 
     /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，沿着它从实到空匀着淡过去（`soft` 那么宽）；拉伸到那一整张用（`slid`），横竖都按它的比例算。
-    /// 曲线摆在两头之间，摆幅是剩下的：最靠左的谷底从侧栏那一列的右沿（`NarrowSlide.column`）外才开始淡，字底下是蒙满的；
-    /// 最靠右的波峰正好在图的右沿淡完。这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线
+    /// 曲线摆在两头之间，摆幅是剩下的：最靠左的谷底从侧栏里字的右沿就开始淡（字离那一列的右沿有一档边距，`inset`；
+    /// 等到列的右沿外才淡的那版，天色多蒙出去一截），字底下是蒙满的；最靠右的波峰正好在图的右沿淡完。这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线
     ///（画一条硬边再高斯糊开、波峰顶到右沿的那版就是：真机上被说"末端有一条竖线"；高斯的尾巴没有尽头，所以逐点算）。
     nonisolated private static var edge: CGImage? {
-        let width = 96, height = 208, soft = 0.2
-        let trough = NarrowSlide.column / NarrowSlide.sheet + 0.01 + soft / 2, crest = 1 - soft / 2
+        let width = 96, height = 208, soft = 0.17, inset = 0.04
+        let trough = (NarrowSlide.column - inset) / NarrowSlide.sheet + soft / 2, crest = 1 - soft / 2
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         for row in 0..<height {
             let y = Double(row) / Double(height)
