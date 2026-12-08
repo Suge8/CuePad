@@ -23,7 +23,8 @@ struct SidebarVeil: View {
     var body: some View {
         ZStack {
             if reduceTransparency {
-                palette.desk.visualEffect { effect, proxy in Self.slid(effect, progress, in: proxy.size.width) }
+                // 实底不留右边那一条：整屏一张，从左边外面进来（按那一整张的宽铺的话，右边露出一条糊着的页、一道竖直的硬边）
+                palette.desk.visualEffect { effect, proxy in effect.offset(x: (progress - 1) * proxy.size.width) }
             } else if let drawn {
                 let sky = Color.clear.overlay { Image(decorative: drawn.haze, scale: 1).resizable().scaledToFill() }.clipped().overlay(palette.veilGlass)
                 // 右边空着的那一条里也留一层薄的天色：全空的话那一页的颜色与天色各是各的，接不上。它铺满整屏、原地显出来，不跟着幕铺开：
@@ -41,9 +42,9 @@ struct SidebarVeil: View {
 
     private static let wash = 0.3
 
-    /// 幕铺成那一整张的宽（`NarrowSlide.sheet`，从左沿横着缩放：天是糊的，差那一点看不出），再跟着侧栏平移。
+    /// 幕铺成那一整张的宽（`NarrowSlide.travel`，从左沿横着缩放：天是糊的，压窄了看不出），再跟着侧栏平移。
     nonisolated private static func slid(_ effect: EmptyVisualEffect, _ progress: CGFloat, in width: CGFloat) -> some VisualEffect {
-        effect.scaleEffect(x: NarrowSlide.sheet, anchor: .leading).offset(x: NarrowSlide.shift(progress, in: width))
+        effect.scaleEffect(x: NarrowSlide.travel(in: width) / width, anchor: .leading).offset(x: NarrowSlide.shift(progress, in: width))
     }
 
     /// 天画得很小再糊：反正要糊开，原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
@@ -55,12 +56,12 @@ struct SidebarVeil: View {
     }
 
     /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，沿着它从实到空匀着淡过去（`soft` 那么宽）；拉伸到那一整张用（`slid`），横竖都按它的比例算。
-    /// 曲线摆在两头之间，摆幅是剩下的：最靠左的谷底从侧栏里字的右沿就开始淡（字离那一列的右沿有一档边距，`inset`；
-    /// 等到列的右沿外才淡的那版，天色多蒙出去一截），字底下是蒙满的；最靠右的波峰正好在图的右沿淡完。这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线
+    /// 曲线摆在两头之间，摆幅是剩下的：最靠左的谷底在侧栏那一列的右沿往里一点就开始淡（`inset`，列宽的几成：行尾的字离列的右沿还有一档边距，
+    /// 淡到那里字底下仍是蒙满的；等到列的右沿外才淡的那版，天色多蒙出去一截）；最靠右的波峰正好在图的右沿淡完。这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线
     ///（画一条硬边再高斯糊开、波峰顶到右沿的那版就是：真机上被说"末端有一条竖线"；高斯的尾巴没有尽头，所以逐点算）。
     nonisolated private static var edge: CGImage? {
-        let width = 96, height = 208, soft = 0.17, inset = 0.04
-        let trough = (NarrowSlide.column - inset) / NarrowSlide.sheet + soft / 2, crest = 1 - soft / 2
+        let width = 96, height = 208, soft = 0.17, inset = 0.06
+        let trough = (1 - inset) / NarrowSlide.sheet + soft / 2, crest = 1 - soft / 2
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         for row in 0..<height {
             let y = Double(row) / Double(height)

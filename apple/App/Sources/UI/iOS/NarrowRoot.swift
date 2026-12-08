@@ -45,7 +45,6 @@ struct NarrowRoot: View {
             }
         }
         .gesture(NarrowPan(slide: slide, workspace: workspace, reduceMotion: reduceMotion))
-        .background { NarrowKeyboard(sidebarOpen: open) }
         .sensoryFeedback(.impact(weight: .light), trigger: open)
         .task {
             await NextFrame.drawn()
@@ -53,10 +52,14 @@ struct NarrowRoot: View {
         }
         .onChange(of: open, initial: true) { old, open in
             slide.set(open: open, reduceMotion: reduceMotion)
+            if open { Self.dropKeyboard() }
             // 换了一层给读屏：等这一帧把藏起的那层交出去再报，焦点才落到新的一层，不留在藏起的钮上
             if old != open { Task { await NextFrame.drawn(); AccessibilityNotification.ScreenChanged(nil).post() } }
         }
     }
+
+    /// 盖住的、藏起的页里不留着键盘。
+    private static func dropKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
     private var tabs: some View {
         let current = workspace.narrowTab
@@ -73,7 +76,7 @@ struct NarrowRoot: View {
         .onChange(of: current, initial: true) {
             visited.insert(current)
             // 藏起的那一格里不留着键盘
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            Self.dropKeyboard()
         }
         .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
         .overlay(alignment: .bottom) {

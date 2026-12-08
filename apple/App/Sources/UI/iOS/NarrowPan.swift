@@ -8,18 +8,19 @@ import UIKit
 final class NarrowSlide {
     var progress: CGFloat = 0
 
-    /// 侧栏那一列最多占屏宽的几成；它底下那片天色的软边照着它摆（`SidebarVeil` 的 `edge`）。
+    /// 侧栏那一列最多占屏宽的几成。
     nonisolated static let column: CGFloat = 0.70
 
-    /// 那一整张（侧栏那一列加天色的软边）占屏宽的几成：天色到这里淡完，再往右那一页不蒙天色地透上来。
-    /// 探出屏外的那版（1.1）右边三成几乎全蒙着，被否（`App/AGENTS.md`）。
-    nonisolated static let sheet: CGFloat = 0.94
+    /// 那一整张（侧栏那一列加天色的软边）是那一列的几倍宽：天色到这里淡完，再往右那一页不蒙天色地透上来。竖屏上到屏宽的九成四。
+    /// 按列宽算、不按屏宽：横屏上那一列封了顶（`reach`），按屏宽算的那版天色一路蒙到屏的九成、右边没有透的。
+    /// 探出屏外的那版（竖屏屏宽的 1.1 倍）右边三成几乎全蒙着，被否（`App/AGENTS.md`）。
+    nonisolated static let sheet: CGFloat = 1.34
 
-    /// 侧栏那一列多宽：只占左边一列，右边空着（点它收回），大屏上不无限变宽。
+    /// 侧栏那一列多宽：只占左边一列，右边空着（点它收回），横屏上不跟着变宽。
     nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width * column, 320) }
 
     /// 从收着到全开那一整张走多远：它自己的宽，收着时整张在屏幕左边外面。
-    nonisolated static func travel(in width: CGFloat) -> CGFloat { width * sheet }
+    nonisolated static func travel(in width: CGFloat) -> CGFloat { reach(in: width) * sheet }
 
     /// 拉出这么几成时，那一整张离停稳的位置还差多远（往左是负）。
     nonisolated static func shift(_ progress: CGFloat, in width: CGFloat) -> CGFloat { (progress - 1) * travel(in: width) }
@@ -111,19 +112,5 @@ struct NarrowPan: UIGestureRecognizerRepresentable {
             return scroll.isDescendant(of: root)
         }
     }
-}
-
-struct NarrowKeyboard: UIViewRepresentable {
-    let sidebarOpen: Bool
-
-    func makeUIView(context: Context) -> UIView { UIView() }
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func updateUIView(_ view: UIView, context: Context) {
-        if sidebarOpen, !context.coordinator.wasOpen { view.window?.endEditing(true) }
-        context.coordinator.wasOpen = sidebarOpen
-    }
-
-    final class Coordinator { var wasOpen = false }
 }
 #endif
