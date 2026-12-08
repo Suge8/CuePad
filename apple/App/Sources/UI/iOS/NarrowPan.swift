@@ -8,7 +8,7 @@ import UIKit
 final class NarrowSlide {
     var progress: CGFloat = 0
 
-    /// 侧栏那一列最多占屏宽的几成；它底下那片天色的软边从这里往右才开始淡（`SidebarVeil`）。
+    /// 侧栏那一列最多占屏宽的几成；它底下那片天色的软边照着它摆（`SidebarVeil` 的 `edge`）。
     nonisolated static let column: CGFloat = 0.70
 
     /// 那一整张（侧栏那一列加天色的软边）占屏宽的几成：天色到这里淡完，再往右那一页不蒙天色地透上来。
