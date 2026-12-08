@@ -11,9 +11,9 @@ final class NarrowSlide {
     /// 侧栏那一列最多占屏宽的几成；它底下那片天色的软边从这里往右才开始淡（`SidebarVeil`）。
     nonisolated static let column: CGFloat = 0.70
 
-    /// 那一整张（侧栏那一列加天色的软边）是屏宽的几倍：比屏宽一截，软边的摆幅与淡掉的那一段才放得开；停稳时最靠右的波峰探出屏外。
-    /// 限在屏宽以内的那版摆幅只剩一成，滑到一半看着仍是一条直立的边。
-    nonisolated static let sheet: CGFloat = 1.1
+    /// 那一整张（侧栏那一列加天色的软边）占屏宽的几成：天色到这里淡完，再往右那一页不蒙天色地透上来。
+    /// 探出屏外的那版（1.1）右边三成几乎全蒙着，被否（`App/AGENTS.md`）。
+    nonisolated static let sheet: CGFloat = 0.94
 
     /// 侧栏那一列多宽：只占左边一列，右边空着（点它收回），大屏上不无限变宽。
     nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width * column, 320) }
