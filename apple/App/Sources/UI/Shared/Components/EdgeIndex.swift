@@ -103,7 +103,8 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
         .defaultScrollAnchor(UnitPoint(x: 0, y: phase == .scrubbing ? scrubbed : full.anchor(current)), for: .sizeChanges)
         .defaultScrollAnchor(UnitPoint(x: 0, y: full.anchor(current)), for: .initialOffset)
         .scrollDisabled(!browsing)
-        .scrollIndicators(.hidden)
+        // 行宽按面板宽算死：Mac 设成「始终显示滚动条」时 .hidden 仍让出一条滚动条的宽，行靠右排、左边被裁掉一截（实测）
+        .scrollIndicators(.never)
         .scrollBounceBehavior(.basedOnSize)
         // 放不下、要滚着看的列表当场排成另一种摆法，只有玻璃在长、在收：跟着一起动的话，滚动位置从头滑到此刻那一行，几百行在零点几秒里飞过去
         .transaction { if full.content > full.height { $0.animation = nil } }
