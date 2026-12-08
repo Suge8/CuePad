@@ -23,16 +23,16 @@ struct SidebarVeil: View {
     var body: some View {
         ZStack {
             if reduceTransparency {
-                palette.desk.visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width)) }
+                palette.desk.visualEffect { effect, proxy in Self.slid(effect, progress, in: proxy.size.width) }
             } else if let drawn {
                 let sky = Color.clear.overlay { Image(decorative: drawn.haze, scale: 1).resizable().scaledToFill() }.clipped().overlay(palette.veilGlass)
                 // 右边空着的那一条里也留一层薄的天色：全空的话那一页的颜色与天色各是各的，接不上。它铺满整屏、原地显出来，不跟着幕铺开：
                 // 跟着的话它的右沿就是幕的右沿，滑到一半是一道竖线
                 sky.opacity(Self.wash * progress)
-                // 幕与侧栏是一整张，一起平移（`NarrowSlide.shift`）：软边的形状不变，一直领在侧栏那一列前面。
-                // 否决过把它横着压窄来铺：压到一半软边成了一条直线
+                // 幕与侧栏是一整张，一起平移：软边的形状不变，一直领在侧栏那一列前面。
+                // 否决过跟着拉出几成把它横着压窄来铺：压到一半软边成了一条直线
                 sky.mask { Image(decorative: drawn.edge, scale: 1).resizable() }
-                    .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width)) }
+                    .visualEffect { effect, proxy in Self.slid(effect, progress, in: proxy.size.width) }
             }
         }
         .ignoresSafeArea()
@@ -40,6 +40,11 @@ struct SidebarVeil: View {
     }
 
     private static let wash = 0.45
+
+    /// 幕铺成那一整张的宽（`NarrowSlide.sheet`，从左沿横着拉开：天是糊的，拉宽一成看不出），再跟着侧栏平移。
+    nonisolated private static func slid(_ effect: EmptyVisualEffect, _ progress: CGFloat, in width: CGFloat) -> some VisualEffect {
+        effect.scaleEffect(x: NarrowSlide.sheet, anchor: .leading).offset(x: NarrowSlide.shift(progress, in: width))
+    }
 
     /// 天画得很小再糊：反正要糊开，原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
     @concurrent nonisolated private static func draw(asset: String) async -> Drawn? {
@@ -49,13 +54,13 @@ struct SidebarVeil: View {
         return Drawn(haze: haze, edge: edge)
     }
 
-    /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，沿着它从实到空匀着淡过去（`soft` 那么宽）；拉伸到整屏用，横竖都按屏的比例算。
+    /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，沿着它从实到空匀着淡过去（`soft` 那么宽）；拉伸到那一整张用（`slid`），横竖都按它的比例算。
     /// 曲线摆在两头之间，摆幅是剩下的：最靠左的谷底从侧栏那一列的右沿（`NarrowSlide.column`）外才开始淡，字底下是蒙满的；
     /// 最靠右的波峰正好在图的右沿淡完。这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线
     ///（画一条硬边再高斯糊开、波峰顶到右沿的那版就是：真机上被说"末端有一条竖线"；高斯的尾巴没有尽头，所以逐点算）。
     nonisolated private static var edge: CGImage? {
-        let width = 96, height = 208, soft = 0.18
-        let trough = NarrowSlide.column + 0.01 + soft / 2, crest = 1 - soft / 2
+        let width = 96, height = 208, soft = 0.2
+        let trough = NarrowSlide.column / NarrowSlide.sheet + 0.01 + soft / 2, crest = 1 - soft / 2
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         for row in 0..<height {
             let y = Double(row) / Double(height)

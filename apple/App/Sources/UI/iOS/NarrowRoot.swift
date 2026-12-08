@@ -23,7 +23,7 @@ struct NarrowRoot: View {
             tabs
                 .modifier(PageHaze(progress: progress))
                 .overlay {
-                    // 天色那一层（`SidebarVeil`）与侧栏是一整张，从左边平移进来、收回去，软边一直领在侧栏那一列前面；侧栏压在它上面，没有自己的板。
+                    // 天色那一层（`SidebarVeil`）与侧栏是一整张（`NarrowSlide.sheet`），从左边平移进来、收回去，软边一直领在侧栏那一列前面；侧栏压在它上面，没有自己的板。
                     // 否决过整屏原地淡入淡出：收回时底下那一页被整张盖着、等侧栏滑走大半才一下子淡出来，像重新载入了一遍（深色下这层近乎不透，最明显）。
                     // 点侧栏那一列右边空着的地方收回。
                     SidebarVeil(period: CueSky.Period(at: .now, dark: palette.dark), progress: progress)
