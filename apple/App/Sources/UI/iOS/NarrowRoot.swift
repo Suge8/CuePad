@@ -112,17 +112,28 @@ extension EnvironmentValues {
 private struct NarrowStack: View {
     let tab: NarrowTab
     @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
 
     var body: some View {
         let shown = workspace.narrowTab == tab
         NavigationStack(path: Binding(get: { workspace.narrowStack(tab) }, set: { workspace.setNarrowPath($0, on: tab) })) {
             root
+                // 要写在导航栈里面：写在栈外不起作用（iOS 27 实测）
+                .toolbarColorScheme(statusBarDark ? .dark : .light, for: .statusBar)
                 .environment(\.pageActive, shown && workspace.narrowStack(tab).isEmpty)
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
         .environment(\.pageActive, shown)
         // 换到这一格的同一下它那一摞也换了（从看板点开会话）：摞直接到位，看得见的只有换格那一下，不再叠一段推入
         .transaction(value: shown) { $0.disablesAnimations = true }
+    }
+
+    /// 状态栏的字压在什么上就按什么给：Cue 页顶上是天，按那一截天的明暗；侧栏开着时是糊开提亮的天色，别的页是页底，都按界面的深浅。
+    /// 不留给系统取：它只按这一页顶上取一次（Cue 页白天取白字），盖上来的侧栏不看，侧栏开着时白字压在浅色上（真机截图里的时间）；
+    /// 给过值再交还（nil）也回不到按内容取，落成按界面深浅（实测），所以一直明着给。
+    /// 几格给的是同一个值（按眼前那一页，不按自己这一格）：几摞导航栈各给各的时，系统留着最后改过的那个，换回 Cue 那格还是上一格的黑字（实测）。
+    private var statusBarDark: Bool {
+        workspace.mainRoute == .cue && !workspace.sidebarOpen ? CueSky.Period(at: .now, dark: palette.dark).dimAtTop : palette.dark
     }
 
     @ViewBuilder private var root: some View {

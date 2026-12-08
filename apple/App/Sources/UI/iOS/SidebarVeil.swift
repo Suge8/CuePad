@@ -41,35 +41,36 @@ struct SidebarVeil: View {
 
     private static let wash = 0.45
 
-    /// 都画得很小再糊：反正要糊开，天的原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
+    /// 天画得很小再糊：反正要糊开，原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
     @concurrent nonisolated private static func draw(asset: String) async -> Drawn? {
-        guard let sky = UIImage(named: asset)?.preparingThumbnail(of: CGSize(width: 64, height: 96))?.cgImage, let shape = edge.cgImage else { return nil }
-        let context = CIContext()
-        func soft(_ image: CGImage, sigma: Double) -> CGImage? {
-            let frame = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-            return context.createCGImage(CIImage(cgImage: image).clampedToExtent().applyingGaussianBlur(sigma: sigma), from: frame)
-        }
-        guard let haze = soft(sky, sigma: 10), let edge = soft(shape, sigma: 5) else { return nil }
+        guard let sky = UIImage(named: asset)?.preparingThumbnail(of: CGSize(width: 64, height: 96))?.cgImage, let edge else { return nil }
+        let frame = CGRect(x: 0, y: 0, width: sky.width, height: sky.height)
+        guard let haze = CIContext().createCGImage(CIImage(cgImage: sky).clampedToExtent().applyingGaussianBlur(sigma: 10), from: frame) else { return nil }
         return Drawn(haze: haze, edge: edge)
     }
 
-    /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，拉伸到整屏用（横竖都按屏的比例算）。
-    /// 曲线的中线在侧栏那一列的右沿（`NarrowSlide.column`）外 0.12，两道波合起来最多往左摆 0.1：最靠左的谷底也在那一列之外，字底下都是蒙满的。
-    nonisolated private static var edge: UIImage {
-        let size = CGSize(width: 96, height: 208), format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            let path = UIBezierPath()
-            path.move(to: .zero)
-            for step in 0...Int(size.height) {
-                let y = Double(step) / size.height
-                let x = NarrowSlide.column + 0.12 + 0.07 * sin(2 * .pi * (0.9 * y + 0.08)) + 0.03 * sin(2 * .pi * (2.3 * y + 0.4))
-                path.addLine(to: CGPoint(x: x * size.width, y: Double(step)))
+    /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，沿着它从实到空匀着淡过去（`soft` 那么宽）；拉伸到整屏用，横竖都按屏的比例算。
+    /// 曲线摆在两头之间，摆幅是剩下的：最靠左的谷底从侧栏那一列的右沿（`NarrowSlide.column`）外才开始淡，字底下是蒙满的；
+    /// 最靠右的波峰正好在图的右沿淡完。这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线
+    ///（画一条硬边再高斯糊开、波峰顶到右沿的那版就是：真机上被说"末端有一条竖线"；高斯的尾巴没有尽头，所以逐点算）。
+    nonisolated private static var edge: CGImage? {
+        let width = 96, height = 208, soft = 0.18
+        let trough = NarrowSlide.column + 0.01 + soft / 2, crest = 1 - soft / 2
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        for row in 0..<height {
+            let y = Double(row) / Double(height)
+            let wave = 0.7 * sin(2 * .pi * (0.9 * y + 0.08)) + 0.3 * sin(2 * .pi * (2.3 * y + 0.4))
+            let middle = (trough + crest) / 2 + (crest - trough) / 2 * wave
+            for column in 0..<width {
+                let gone = min(max(((Double(column) + 0.5) / Double(width) - middle) / soft + 0.5, 0), 1)
+                let left = UInt8((1 - gone * gone * (3 - 2 * gone)) * 255)
+                for channel in 0..<4 { pixels[(row * width + column) * 4 + channel] = left }
             }
-            path.addLine(to: CGPoint(x: 0, y: size.height))
-            path.close()
-            context.cgContext.addPath(path.cgPath)
-            context.cgContext.fillPath()
+        }
+        return pixels.withUnsafeMutableBytes { bytes in
+            CGContext(
+                data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
         }
     }
 }

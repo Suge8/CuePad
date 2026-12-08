@@ -8,8 +8,8 @@ import UIKit
 final class NarrowSlide {
     var progress: CGFloat = 0
 
-    /// 侧栏那一列最多占屏宽的几成；它底下那片天色的软边从这里往右才开始淡（`SidebarVeil`）。
-    nonisolated static let column: CGFloat = 0.78
+    /// 侧栏那一列最多占屏宽的几成；它底下那片天色的软边从这里往右才开始淡、到屏的右沿淡完（`SidebarVeil`）。
+    nonisolated static let column: CGFloat = 0.70
 
     /// 侧栏那一列多宽：只占左边一列，右边空着（点它收回），大屏上不无限变宽。
     nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width * column, 320) }
