@@ -55,7 +55,7 @@ extension FigurePose {
 struct LiveFigure: View {
     let live: FigureLive?
     let handoff: FigureHandoff
-    /// 接在右边第一行末尾。它画在留在原处的那一层里（`Unlifted`），那一层认不到外面后来变了的环境：开合、悬停都由这份值带进去
+    /// 接在右边第一行末尾。它画在留在原处的那一层里（`Unlifted`），界面树上设的环境带不进那一层：开合、悬停都由这份值带进去
     var helpers: SubagentReadout?
     @State private var stage = Stage.absent
     @State private var arrives = false

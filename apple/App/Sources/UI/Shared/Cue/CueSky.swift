@@ -14,7 +14,7 @@ struct CueSky: View {
         GeometryReader { room in
             let inset = room.safeAreaInsets
             let size = CGSize(width: room.size.width + inset.leading + inset.trailing, height: room.size.height + inset.top + inset.bottom)
-            let sky = Sky(size, floor: Sky.floor + inset.bottom, period: Period(at: .now, dark: palette.dark))
+            let sky = Sky(size, floor: Sky.floor + inset.bottom, period: Period(dark: palette.dark))
             ZStack(alignment: .topLeading) {
                 DitherImage(asset: sky.asset, placement: sky.placement, size: size) { CueOpening.shared.drewSky() }
                 if cue.beat == .away { palette.backdrop }
@@ -92,14 +92,31 @@ extension CueSky {
         /// 状态栏那一截天是暗的：状态栏用浅色的字（手机的 Cue 页，`NarrowRoot`）。跟着图走，换图时对一遍。
         var dimAtTop: Bool { self != .dawn }
 
-        init(at moment: Date, dark: Bool, calendar: Calendar = .current) {
+        /// 此刻是哪一段。读它的几处（天空、手机侧栏底下的天色、状态栏的字、底栏的墨）看的是同一个钟（`Hour`），到整点一起换：
+        /// 各取各的"现在"时，谁碰巧重算谁先换（天换暗了，状态栏还是黑字，等到下一次换页）。
+        init(dark: Bool) {
             if let pinned = DebugHooks.args.cueOpts.sky.flatMap(Period.init(rawValue:)) { self = pinned; return }
             guard !dark else { self = .night; return }
-            self = switch calendar.component(.hour, from: moment) {
+            self = switch Hour.shared.now {
             case 5..<9: .dawn
             case 9..<17: .day
             case 17..<20: .dusk
             default: .night
+            }
+        }
+    }
+
+    /// 当地此刻几点，整点才变。睡到下一个整点；挂起、合盖期间过了点的，回来那一下就补上（连续的钟）。
+    @Observable fileprivate final class Hour {
+        static let shared = Hour()
+        private(set) var now = Calendar.current.component(.hour, from: .now)
+
+        private init() {
+            Task {
+                while let next = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0, second: 0), matchingPolicy: .nextTime) {
+                    try? await Task.sleep(for: .seconds(next.timeIntervalSinceNow), clock: .continuous)
+                    now = Calendar.current.component(.hour, from: .now)
+                }
             }
         }
     }
