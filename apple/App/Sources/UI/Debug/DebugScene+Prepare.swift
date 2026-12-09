@@ -62,7 +62,6 @@ extension DebugScene {
         }
         await projectFormIfAsked(workspace)
         #endif
-        await seedRailIfAsked(services)
     }
 
     static func presetColumns(_ settings: AppSettings) {
