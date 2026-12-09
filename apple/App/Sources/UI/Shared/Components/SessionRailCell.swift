@@ -13,10 +13,12 @@ extension UTType {
 }
 
 struct SessionRailCell: View {
+    enum Opening { case primary, beside }
+
     let item: SessionRailRows.Item
     let selected: Bool
     var compact = false
-    let open: (SessionState, SessionRail.Opening) -> Void
+    let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

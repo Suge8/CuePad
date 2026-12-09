@@ -96,10 +96,6 @@ nonisolated struct DebugArgs: Decodable {
     let project: String?
     /// `-CuePadQuotePreview <标题或文件名>`：回复那张预览
     let quotePreview: String?
-    /// `-CuePadRailEmpty YES`（配 rail 画面）：验空列占位
-    let railEmpty: Bool
-    /// `-CuePadRailForm <形态>`：rail 画面的形态
-    let railForm: String?
     /// `-CuePadIndexOpen leading|trailing`：贴左缘（手机的会话条）或右缘（对话目录）的边缘索引一出现就展开成面板（钉住，同轻点记号后）
     let indexOpen: String?
     /// `-CuePadReconcileSeconds <秒>`（默认 8，配 `-CuePadSync newmac`）：这么久后带回 Cue 在「Mac Studio」上运行

@@ -34,12 +34,14 @@ struct NarrowFloor: View {
 }
 
 extension View {
-    /// 手机上对话滚到回复框底下的那一截到底栏为止淡掉，见 `NarrowFloor`。不在手机的那几格里（`narrowBarClearance` 为 nil）什么都不做。
+    /// 手机上对话两头淡掉：滚到回复框底下的那一截到底栏为止（见 `NarrowFloor`），滚过页头的到状态栏那一条里。
+    /// 不在手机的那几格里（`narrowBarClearance` 为 nil）什么都不做。
     func fadesAtNarrowBar() -> some View { modifier(NarrowFloorFade()) }
 }
 
 private struct NarrowFloorFade: ViewModifier {
     @Environment(\.narrowBarClearance) private var clearance
+    @State private var statusBar: CGFloat = 0
 
     func body(content: Content) -> some View {
         if let clearance {
@@ -47,6 +49,10 @@ private struct NarrowFloorFade: ViewModifier {
             let shown = clearance > 0
             content.mask {
                 VStack(spacing: 0) {
+                    // 状态栏那一条里没有玻璃挡着：对话从页头上沿往上很快淡掉，到时间、电量那一行只剩两成。清楚地穿过去的话字与时间叠在一起，
+                    // Cue 页白天更糟：状态栏按天取白字，浅色的气泡滑到底下，白字压白底读不出
+                    LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
+                        .frame(height: statusBar)
                     Color.black
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: shown ? NarrowFloor.rise + ComposerMetrics.slot : 0)
@@ -54,6 +60,7 @@ private struct NarrowFloorFade: ViewModifier {
                 .padding(.bottom, shown ? NarrowTabBar.middle - clearance : 0)
                 .ignoresSafeArea(edges: shown ? [.top, .horizontal] : .all)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusBar = $0 }
         } else {
             content
         }

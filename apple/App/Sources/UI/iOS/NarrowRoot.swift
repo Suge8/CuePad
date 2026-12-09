@@ -21,12 +21,13 @@ struct NarrowRoot: View {
         let open = workspace.sidebarOpen, progress = slide.progress
         ZStack(alignment: .leading) {
             tabs
+                .environment(\.sidebarVeils, progress > 0.5)
                 .modifier(PageHaze(progress: progress))
                 .overlay {
                     // 天色那一层（`SidebarVeil`）与侧栏是一整张（`NarrowSlide.sheet`），从左边平移进来、收回去，软边一直领在侧栏那一列前面；侧栏压在它上面，没有自己的板。
                     // 否决过整屏原地淡入淡出：收回时底下那一页被整张盖着、等侧栏滑走大半才一下子淡出来，像重新载入了一遍（深色下这层近乎不透，最明显）。
                     // 点侧栏那一列右边空着的地方收回。
-                    SidebarVeil(period: CueSky.Period(at: .now, dark: palette.dark), progress: progress)
+                    SidebarVeil(period: CueSky.Period(dark: palette.dark), progress: progress)
                         .contentShape(.rect)
                         .onTapGesture { workspace.sidebarOpen = false }
                         .allowsHitTesting(open)
@@ -37,7 +38,7 @@ struct NarrowRoot: View {
             // 藏着时先把展开的项目底下的会话读好（`pagePrefetch`）：不然第一次拉出来的那一帧在主线程上读库，起步卡一下、行在滑的半路冒出来
             if open || firstFrameDrawn {
                 NarrowSidebar()
-                    .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width)) }
+                    .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width, lead: proxy.safeAreaInsets.leading)) }
                     .allowsHitTesting(progress == 1)
                     .readerHidden(!open)
                     .environment(\.pageActive, open)
@@ -104,18 +105,19 @@ private struct PageHaze: ViewModifier, Animatable {
 
     func body(content: Content) -> some View { content.blur(radius: progress * progress * Self.haze) }
 
-    private static let haze: CGFloat = 12
+    private static let haze: CGFloat = 20
 }
 
 extension EnvironmentValues {
-    /// 手机底栏在每一页底下占的高（键盘起来时为 0）；nil 是不在手机的那几格里（宽屏没有底栏）。
-    @Entry var narrowBarClearance: CGFloat?
+    /// 侧栏底下的天色盖没盖住状态栏：状态栏的字按它压着的那一层给（`NarrowStack`）。
+    @Entry fileprivate var sidebarVeils = false
 }
 
 private struct NarrowStack: View {
     let tab: NarrowTab
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
+    @Environment(\.sidebarVeils) private var veiled
 
     var body: some View {
         let shown = workspace.narrowTab == tab
@@ -131,12 +133,13 @@ private struct NarrowStack: View {
         .transaction(value: shown) { $0.disablesAnimations = true }
     }
 
-    /// 状态栏的字压在什么上就按什么给：Cue 页顶上是天，按那一截天的明暗；侧栏开着时是糊开提亮的天色，别的页是页底，都按界面的深浅。
+    /// 状态栏的字压在什么上就按什么给：Cue 页顶上是天，按那一截天的明暗；侧栏的天色盖过来时是糊开提亮的天色，别的页是页底，都按界面的深浅。
+    /// 按天色盖到哪翻（滑过一半），不按侧栏开没开：点右边收回时"开没开"当场就变了，天色还要滑一阵才让开，白字先压在浅色上。
     /// 不留给系统取：它只按这一页顶上取一次（Cue 页白天取白字），盖上来的侧栏不看，侧栏开着时白字压在浅色上（真机截图里的时间）；
     /// 给过值再交还（nil）也回不到按内容取，落成按界面深浅（实测），所以一直明着给。
     /// 几格给的是同一个值（按眼前那一页，不按自己这一格）：几摞导航栈各给各的时，系统留着最后改过的那个，换回 Cue 那格还是上一格的黑字（实测）。
     private var statusBarDark: Bool {
-        workspace.mainRoute == .cue && !workspace.sidebarOpen ? CueSky.Period(at: .now, dark: palette.dark).dimAtTop : palette.dark
+        workspace.mainRoute == .cue && !veiled ? CueSky.Period(dark: palette.dark).dimAtTop : palette.dark
     }
 
     @ViewBuilder private var root: some View {
@@ -148,113 +151,6 @@ private struct NarrowStack: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
-    }
-}
-
-/// 底栏：几格图形横着铺开、裸放，不装进一条栏里，也不各垫一块玻璃；页的内容在它身后慢慢淡掉（`NarrowFloor`），图形压在那上面。
-/// 选中的那格垫一块玻璃（`lens`），换格时它滑过去；按住横着拖，它跟着手指走，松手落在最近的一格。
-/// Cue 那一格是它的头像（接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
-struct NarrowTabBar: View {
-    @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 手指按着时玻璃的中心在哪（这一排自己的坐标）；没按着时为 nil，玻璃停在选中的那格。
-    @State private var held: CGFloat?
-
-    private static let lens = CGSize(width: 72, height: 40)
-    private static let face = CueAvatar.Size.row.side
-    /// 这一排的下沿探进安全区这么多：贴着安全区上沿摆的话离屏幕底边太远，像悬着（系统的底栏也探进去）
-    private static let sink: CGFloat = 10
-    static let clearance = lens.height + Spacing.tight * 2 - sink
-    /// 这一排图形的中线在安全区下沿以上多高：页的内容淡到这里为止（`NarrowFloor`）。
-    static let middle = clearance - Spacing.tight - lens.height / 2
-
-    var body: some View {
-        let tabs = NarrowTab.allCases
-        GeometryReader { geometry in
-            let cell = geometry.size.width / CGFloat(tabs.count)
-            let lens = held ?? (CGFloat(workspace.narrowTab.rawValue) + 0.5) * cell
-            ZStack(alignment: .leading) {
-                Capsule().fill(palette.selection).frame(width: Self.lens.width, height: Self.lens.height)
-                    .glass(in: .capsule)
-                    .scaleEffect(held == nil ? 1 : 1.12)
-                    .offset(x: lens - Self.lens.width / 2)
-                HStack(spacing: 0) {
-                    ForEach(tabs, id: \.self) { face($0).frame(width: cell, height: Self.lens.height) }
-                }
-            }
-            .contentShape(.rect)
-            .gesture(scrub(cell: cell, count: tabs.count))
-        }
-        .frame(height: Self.lens.height)
-        .font(Glyph.large)
-        .padding(.horizontal, Spacing.section)
-        .padding(.bottom, Spacing.tight - Self.sink)
-        .dynamicTypeSize(...FloatingHeaderLayout.largestType)
-    }
-
-    private func scrub(cell: CGFloat, count: Int) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { drag in
-                let x = min(max(drag.location.x, Self.lens.width / 2), cell * CGFloat(count) - Self.lens.width / 2)
-                withAnimation(held == nil ? Motion.spatial(Motion.nudge, reduceMotion: reduceMotion) : nil) { held = x }
-            }
-            .onEnded { drag in
-                let tab = NarrowTab(rawValue: min(max(Int(drag.location.x / cell), 0), count - 1)) ?? workspace.narrowTab
-                let speed = drag.velocity.width / cell
-                withAnimation(Motion.spatial(Motion.nudge(velocity: speed), reduceMotion: reduceMotion)) {
-                    held = nil
-                    select(tab)
-                }
-            }
-    }
-
-    private func select(_ tab: NarrowTab) {
-        if tab == workspace.narrowTab { workspace.setNarrowPath([], on: tab) } else { workspace.turn(to: tab) }
-    }
-
-    @ViewBuilder private func face(_ tab: NarrowTab) -> some View {
-        let waiting = workspace.services.sessionFeed.rail.waiting.count, moving = workspace.cue.now.tally.moving
-        let palette = sky ?? palette
-        switch tab {
-        case .cue:
-            cell(tab, title: Text(verbatim: workspace.cue.name), count: waiting, ink: TaskBoard.Column.waiting.countInk(palette), value: waiting > 0 ? Text("\(waiting) 等你") : nil) {
-                CueAvatar(workspace.cue.beat, size: .row, plate: false).relaySpot(cue: workspace.mainRoute == .cue ? nil : .entry)
-            }
-        case .progress:
-            cell(tab, title: Text("进展"), count: moving, ink: TaskBoard.Column.advancing.countInk(palette), value: moving > 0 ? Text("\(moving) 工作中") : nil) { Image(.task) }
-        case .projects:
-            cell(tab, title: Text("项目"), count: 0, ink: palette.ink, value: nil) { Image(.projects) }
-        }
-    }
-
-    /// 图形的墨色跟着它压着的底：Cue 的根页是天空，按那一截天的明暗取、不再降一档（天上有网点，淡了读不清）；别的页是页底，用界面的。
-    private var sky: Palette? {
-        workspace.mainRoute == .cue ? Palette(dark: CueSky.Period(at: .now, dark: palette.dark).dim, highContrast: palette.highContrast) : nil
-    }
-
-    private func cell(_ tab: NarrowTab, title: Text, count: Int, ink: Color, value: Text?, @ViewBuilder face: () -> some View) -> some View {
-        let on = tab == workspace.narrowTab
-        return face()
-            .foregroundStyle(sky?.ink ?? (on ? palette.ink : palette.ink2))
-            .frame(width: Self.face, height: Self.face)
-            .overlay(alignment: .topTrailing) {
-                if count > 0 {
-                    Text(count, format: .number).font(Typography.caption2Bold).foregroundStyle(ink)
-                        .fixedSize().alignmentGuide(.trailing) { $0[.leading] }.alignmentGuide(.top) { $0[VerticalAlignment.center] }
-                        .transition(.opacity)
-                }
-            }
-            .frame(width: Self.lens.width, height: Self.lens.height)
-            .contentShape(.rect)
-            .animation(Motion.fade, value: on)
-            .animation(Motion.fade, value: count > 0)
-            .accessibilityElement()
-            .accessibilityLabel(title)
-            .accessibilityValue(value ?? Text(verbatim: ""))
-            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { select(tab) }
-            .accessibilityIdentifier("narrow-tab-\(tab)")
     }
 }
 
@@ -270,7 +166,7 @@ private struct NarrowCue: View {
             .environment(\.headerHost, .page)
             .background(palette.desk.ignoresSafeArea())
             .overlay {
-                SessionRail(data: workspace.services.sessionFeed.rail, form: .phone, pulse: workspace.pulse) { session, _ in
+                SessionSpine(rows: SessionRailRows(workspace.services.sessionFeed.rail, pulse: workspace.pulse)) { session in
                     workspace.openSession(session.id, sessionID: session.sessionID)
                 }
                 .safeAreaPadding(.top, CueHeader.height + Bars.contentGap)

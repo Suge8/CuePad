@@ -98,28 +98,34 @@ extension ContentLift.Anchor: NSViewRepresentable {
 #endif
 
 /// 整段上滑时留在原处的一块（`holds`：它排在末尾、屏上的位置不随这次长高变）。要自己的一层才能单独加动画，SwiftUI 的视图没有，
-/// 所以里面另起一棵树（宿主视图），外面的环境原样带进去。里面认不到外面的滚动区与命名坐标空间：按它们量的（在不在可见区、在内容里的位置）挂在这一块外面；
+/// 所以里面另起一棵树（宿主视图）。系统给的环境（外观、对比度、字号、无障碍）它自己从系统拿，一直是新的；界面树上设的带不进去，
+/// 只把循环动效要看的 `pageActive` 按值带进去，别的要用也按值传（子代理读数的悬停、开合）。否决过把外面整份环境抄进去：只在内容变了时才重抄，
+/// 运行中切深浅色里面停在旧外观（深色底上压着浅色界面的墨，角色旁那行字整行看不见）；SwiftUI 只在读过的那几项变了时才重算，整份环境当不成输入。
+/// 里面认不到外面的滚动区与命名坐标空间：按它们量的（在不在可见区、在内容里的位置）挂在这一块外面；
 /// 外面的动画事务也带不进去，里面要动的按值挂动画。不接点按、高由外面定。
 /// 只给不被新内容穿过的那一块用：新的一条是从终位下方滑上来的，途中经过的地方有留在原处的东西就叠在一起（末尾的子代理那一行就不能留：回答逐行显出来时一直在滑）。
 struct Unlifted<Content: View>: View {
     let holds: Bool
     @ViewBuilder let content: Content
     @Environment(\.chatLift) private var lift
+    @Environment(\.pageActive) private var pageActive
 
-    var body: some View { Host(lift: lift, holds: holds, content: content) }
+    var body: some View { Host(lift: lift, holds: holds, rooted: Rooted(content: content, pageActive: pageActive)) }
 
     fileprivate struct Host {
         let lift: ContentLift?
         let holds: Bool
-        let content: Content
+        let rooted: Rooted
     }
 
     fileprivate struct Rooted: View {
         let content: Content
-        let environment: EnvironmentValues
+        let pageActive: Bool
 
         var body: some View {
-            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).environment(\.self, environment)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .environment(\.pageActive, pageActive)
+                .modifier(PaletteProvider())
         }
     }
 }
@@ -137,7 +143,7 @@ extension Unlifted.Host: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UIView, context: Context) {
-        context.coordinator.rootView = Unlifted.Rooted(content: content, environment: context.environment)
+        context.coordinator.rootView = rooted
         lift?.hold(view, still: holds)
     }
 
@@ -158,7 +164,7 @@ extension Unlifted.Host: NSViewRepresentable {
     }
 
     func updateNSView(_ host: Surface, context: Context) {
-        host.rootView = Unlifted.Rooted(content: content, environment: context.environment)
+        host.rootView = rooted
         lift?.hold(host, still: holds)
     }
 }

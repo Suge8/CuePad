@@ -101,7 +101,7 @@ struct RailProjectSessions: View {
     let project: UUID
     let waiting: Set<String>
     let marked: Set<String>
-    let open: (SessionState, SessionRail.Opening) -> Void
+    let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette

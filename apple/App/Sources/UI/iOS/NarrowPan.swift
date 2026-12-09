@@ -19,11 +19,15 @@ final class NarrowSlide {
     /// 侧栏那一列多宽：只占左边一列，右边空着（点它收回），横屏上不跟着变宽。
     nonisolated static func reach(in width: CGFloat) -> CGFloat { min(width * column, 320) }
 
-    /// 从收着到全开那一整张走多远：它自己的宽，收着时整张在屏幕左边外面。
-    nonisolated static func travel(in width: CGFloat) -> CGFloat { reach(in: width) * sheet }
+    /// 那一整张多宽。
+    nonisolated static func span(in width: CGFloat) -> CGFloat { reach(in: width) * sheet }
+
+    /// 从收着到全开那一整张走多远：它自己的宽加上它左边让出的那一条（`lead`，横屏时刘海那一侧的安全区：侧栏那一列从安全区里沿排起，
+    /// 那一整张也从那儿算），收着时整张在屏幕左边外面。从屏的左沿算的那版，横屏上天色比那一列靠左一个刘海宽，行尾压在已经开始淡的地方。
+    nonisolated static func travel(in width: CGFloat, lead: CGFloat) -> CGFloat { lead + span(in: width) }
 
     /// 拉出这么几成时，那一整张离停稳的位置还差多远（往左是负）。
-    nonisolated static func shift(_ progress: CGFloat, in width: CGFloat) -> CGFloat { (progress - 1) * travel(in: width) }
+    nonisolated static func shift(_ progress: CGFloat, in width: CGFloat, lead: CGFloat) -> CGFloat { (progress - 1) * travel(in: width, lead: lead) }
 
     func set(open: Bool, velocity: CGFloat = 0, reduceMotion: Bool) {
         let target: CGFloat = open ? 1 : 0
@@ -51,7 +55,7 @@ struct NarrowPan: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         guard let view = pan.view else { return }
-        let width = NarrowSlide.travel(in: view.bounds.width)
+        let width = NarrowSlide.travel(in: view.bounds.width, lead: view.safeAreaInsets.left)
         switch pan.state {
         case .began:
             context.coordinator.start = slide.progress

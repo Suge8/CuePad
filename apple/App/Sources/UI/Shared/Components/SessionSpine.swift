@@ -10,6 +10,8 @@ struct SessionSpine: View {
     @ScaledMetric(relativeTo: .body) private var short: CGFloat = 32
 
     static let width: CGFloat = 34
+    /// 它贴着屏的左沿占的宽：Cue 页的对话让出这么多（`CuePage`）。
+    static let reach = Spacing.tight + width
     private static let mark: CGFloat = 12
     private static let quietDot: CGFloat = 5
 
@@ -20,6 +22,7 @@ struct SessionSpine: View {
             spoken: { ($0.name, Dotted($0.shown.label, line($0)).spoken) }, choose: { open($0.session) },
             mark: { item, _ in mark(item) }, words: { item, cell in words(item, twoLines: cell.twoLines) },
             overflow: { hidden in ForEach(hidden, id: \.self) { Color.clear.relaySpot(session: $0, row: .rail) } })
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func mark(_ item: SessionRailRows.Item) -> some View {

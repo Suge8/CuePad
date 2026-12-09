@@ -18,10 +18,6 @@ extension DebugSceneEntry {
         #endif
     })
 
-    static let rail = DebugSceneEntry("rail", overlay: { workspace in
-        AnyView(DebugSessionRail(workspace: workspace).modifier(PaletteProvider()))
-    })
-
     #if os(iOS)
     static let sheets = DebugSceneEntry("style", "icons", "widgets", "activity", "share", overlay: { workspace in
         switch DebugScene.scene {

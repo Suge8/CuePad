@@ -273,10 +273,6 @@ extension Workspace {
         }
     }
 
-    func toggleSidebar() {
-        sidebarOpen.toggle()
-    }
-
     var mainRoute: Route {
         switch navigation {
         case .narrow(let state): state.path.last ?? state.tab.root

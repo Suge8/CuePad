@@ -48,22 +48,13 @@ struct CueRelayStage: ViewModifier {
         @ObservationIgnored fileprivate var color: CGColor?
         @ObservationIgnored private var flightID = UUID()
         @ObservationIgnored private var playback: Task<Void, Never>?
-        @ObservationIgnored private let rails = NSHashTable<SessionRailReveal>.weakObjects()
-
-        func register(_ rail: SessionRailReveal) { rails.add(rail) }
 
         func play(_ flight: CueFlight, since: Date = .now, beat: CueBeat, reduceMotion: Bool) {
             let id = UUID()
             flightID = id
             arriving = Set(flight.ends.filter(\.opens).map(\.session))
             playback?.cancel()
-            let readyRails = rails.allObjects.filter(\.canReveal)
             playback = Task {
-                if flight.direction == .relay {
-                    await NextFrame.drawn()
-                    guard !Task.isCancelled else { return }
-                    for rail in readyRails { rail.prepare(flight.ends) }
-                }
                 await NextFrame.drawn()
                 guard !Task.isCancelled, self.flightID == id else { return }
                 guard let window = host?.window, let root = FlightAnchor.rootLayer(of: window), let color else {

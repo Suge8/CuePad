@@ -130,7 +130,7 @@ struct RailSessions: View {
     /// 等你的卡最多露几张，再多的收成一行、点开全露（点开过就一直全露，到点收起为止）；只多一张不收，一行换一张卡不值。
     /// nil 是全露。手机的侧栏给了：六张卡占掉半屏，项目被挤出第一屏。
     var waitingCap: Int?
-    let open: (SessionState, SessionRail.Opening) -> Void
+    let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -283,3 +283,20 @@ private struct RailWaitingDot: ViewModifier {
     }
 }
 
+extension View {
+    func railGroupHeader() -> some View {
+        padding(.bottom, Spacing.tight).railHeadInset().frame(maxWidth: .infinity, alignment: .bottomLeading).frame(height: Chrome.groupHeader, alignment: .bottom)
+    }
+
+    /// 会话条里分组标题的左沿。有板的会话条里它与卡的左沿是同一条线；浮着的那一条（手机的侧栏，`afloat`）里卡的两边伸出去了，
+    /// 标题底下第一样东西是图标：图形在自己那一列里居中、两边各空着一截，标题贴着列的左沿就比图形靠外，往里收到图形的左沿。
+    func railHeadInset() -> some View { modifier(RailHeadInset()) }
+}
+
+private struct RailHeadInset: ViewModifier {
+    @Environment(\.afloat) private var afloat
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, afloat ? (Chrome.icon - Glyph.railProject) / 2 : 0)
+    }
+}

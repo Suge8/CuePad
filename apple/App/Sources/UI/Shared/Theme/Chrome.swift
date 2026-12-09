@@ -18,7 +18,6 @@ enum Chrome {
     static let rail: CGFloat = 256
     static let icon: CGFloat = 20
     static var row: CGFloat { RowMetrics.height }
-    static var tallRow: CGFloat { row + Spacing.group }
     static let groupHeader: CGFloat = 28
     static let pad = Spacing.tight
     static let groupGap = Spacing.group
