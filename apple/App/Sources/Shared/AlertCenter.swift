@@ -18,7 +18,6 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored weak var services: AppServices?
     #if os(macOS)
     @ObservationIgnored weak var workspace: Workspace?
-    @ObservationIgnored let sounds = AlertSounds()
     #endif
     @ObservationIgnored private var badge = 0
 
@@ -83,17 +82,21 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         receive(response.notification.request.content.userInfo)
     }
 
-    /// 本机发通知的唯一出口：Mac 上到不到你不成立时、这份库不发时（`delivers`）什么都不做（不要权限、不装提示音）；没有权限就不发。
+    /// 本机提示的唯一出口：Mac 上到不到你不成立时、这份库不发时（`delivers`）什么都不做（不响、不要权限）；没有权限就不弹横幅。
+    /// Mac 上即时的提示音由 App 自己播（`Sound`），通知不带声音：声音与横幅各按各的规则到你（`reach`），系统通知的声音只能跟着横幅走。
+    /// 定时的（额度提醒）到点时 App 不一定在跑，声音由系统带。
     /// Mac 第一次真要发时征求权限；手机只在你启用 Cue 那一下征求（`AppServices.enableCue`），不在你没在做什么的时候突然弹。给了 `date` 是定时的：到点由系统弹，App 不必在跑；
     /// 同一 `id` 的待发通知原地换掉，已送达的还在通知中心里时系统只换内容、不再响（所以即时的每条标识都不同）。
     func post(_ alert: AlertMessage, id: String = UUID().uuidString, at date: Date? = nil) async {
         #if os(macOS)
-        guard await reaches(alert.route) else { return }
+        guard let reach = await reach(alert.route) else { return }
         #endif
         guard delivers else {
             return AppServices.log.notice("通知（不碰真实世界，不发）：\(alert.title, privacy: .public)：\(alert.body, privacy: .private)")
         }
         #if os(macOS)
+        if date == nil, let kind = alert.route.kind { services?.settings.play(Sound(kind.tone)) }
+        guard reach == .banner else { return }
         if authorization == .notDetermined { await requestAuthorization() }
         #endif
         guard isAuthorized else { return }
@@ -103,7 +106,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         content.userInfo = alert.route.userInfo
         content.threadIdentifier = alert.thread
         #if os(macOS)
-        content.sound = await sound(for: alert.route)
+        content.sound = date != nil && services?.settings.sounds == true ? .default : nil
         #else
         content.sound = services?.settings.sounds == true ? .default : nil
         #endif

@@ -58,7 +58,7 @@ export function follow(session: Session): (() => void)[] {
 			said.ack?.({ ok: true });
 		}),
 
-		// FireCode 交回子代理结果时，在飞数在这之后、agent_start 之前就归零了，从这里接上，连续处理才不会在交接处断开。
+		// FireCode 交回子代理结果、审查交回发现时，它在等的在这之后、agent_start 之前就没了，从这里接上，连续处理才不会在交接处断开。
 		// 自己交出的话从 agent_start 起算：Pi 在 input 之后才查模型与登录，拒收了这里就会一直报工作中
 		pi.on("input", (event) => {
 			if (tracker.active || session.starting.some((said) => said.text === event.text)) return;
@@ -140,7 +140,10 @@ export type State =
 	/** 工作中、没在调工具：正在出字也算（正在说的话另走 `draft`） */
 	| { kind: "thinking" }
 	| { kind: "tool"; tool: string; detail?: string }
+	/** 回合歇了，在等子代理交回 */
 	| { kind: "delegating" }
+	/** 回合歇了，交付的东西在被审查（FireCode 的 /fire-review）：审出问题会叫醒它接着改 */
+	| { kind: "reviewing" }
 	| { kind: "compacting" }
 	| { kind: "waiting_user"; title?: string }
 	| { kind: "error"; error: string };
@@ -162,7 +165,8 @@ export class StateTracker {
 		else this.outcome = { kind: "idle" };
 	}
 
-	derive(inFlight: number): State {
+	/** `waiting`：FireCode 报的回合之外还在等什么（`index.ts`） */
+	derive(waiting: string | null): State {
 		if (this.prompt) return { kind: "waiting_user", title: this.prompt.title };
 		if (this.compacting) return { kind: "compacting" };
 		if (this.active) {
@@ -172,7 +176,7 @@ export class StateTracker {
 			}
 			return { kind: "thinking" };
 		}
-		if (inFlight > 0) return { kind: "delegating" };
+		if (waiting) return { kind: waiting === "review" ? "reviewing" : "delegating" };
 		return this.settled ?? { kind: "idle" };
 	}
 }
@@ -181,10 +185,10 @@ export type Phase = "working" | "waiting" | "error" | "idle";
 
 export type Clock = { phase: Phase; since: number; busySince: number | null };
 
-/** 粗状态：计时只在它变化时动，思考、工具、等子代理之间切换不算。 */
+/** 粗状态：计时只在它变化时动，思考、工具、等子代理、等审查之间切换不算。 */
 export function phaseOf(state: State): Phase {
 	switch (state.kind) {
-		case "thinking": case "tool": case "delegating": case "compacting": return "working";
+		case "thinking": case "tool": case "delegating": case "reviewing": case "compacting": return "working";
 		case "waiting_user": return "waiting";
 		case "error": return "error";
 		default: return "idle";

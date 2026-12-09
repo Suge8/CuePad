@@ -182,7 +182,7 @@ nonisolated extension SessionShown {
 
     private static func status(of state: Open<WorkState>, failure: FailureKind?) -> Status {
         switch state.known {
-        case .thinking, .tool, .delegating, .compacting: .working(state.known!)
+        case .thinking, .tool, .delegating, .reviewing, .compacting: .working(state.known!)
         case .waitingForUser: .asking
         case .error: .failed(failure ?? .other)
         case .settled: .idle

@@ -15,7 +15,7 @@ nonisolated enum SessionProgress {
         case .waitingForUser: firstLine(session.question?.text ?? session.detail)
         case .thinking, .tool: session.detail.flatMap(action) ?? firstLine(session.pendingPrompt).map { String(localized: "正在处理：\($0)") }
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.detail)
-        case .compacting: nil
+        case .compacting, .reviewing: nil
         case .error: firstLine(session.detail)
         case .settled, .ended, .interrupted, nil: firstSentence(session.lastReply)
         }
@@ -23,7 +23,7 @@ nonisolated enum SessionProgress {
 
     static func said(of session: SessionState) -> String? {
         switch session.runtimeState.known {
-        case .thinking, .tool, .compacting: firstLine(session.pendingPrompt)
+        case .thinking, .tool, .compacting, .reviewing: firstLine(session.pendingPrompt)
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.pendingPrompt)
         case .waitingForUser, .error, .settled, .ended, .interrupted, nil: line(of: session)
         }

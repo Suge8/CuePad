@@ -26,8 +26,8 @@ struct RealFirecodeTests {
 
         let gate = script(pi, "派个子代理", "start", worker: "ui")
         try pi.prompt("派个子代理")
-        try await eventually("子代理出现在指挥官会话的摘要里（或 subagents 工具报错）") {
-            bridge.sessions.first?.subagents.map(\.name) == ["ui"] || pi.subagentsToolFailed
+        try await eventually("子代理出现在指挥官会话的摘要里、选定了模型（或 subagents 工具报错）") {
+            bridge.sessions.first?.subagents.first.map { $0.name == "ui" && $0.model != nil } == true || pi.subagentsToolFailed
         }
         try pi.requireSubagentsTool()
         let ui = try #require(bridge.sessions.first?.subagents.first)
@@ -63,6 +63,22 @@ struct RealFirecodeTests {
         #expect(busy.allSatisfy { $0 == start }, "从派活到全部歇下只有一段连续处理")
         #expect(bridge.sessions.count == 1)
         try await eventually("日志记下了") { log.changes.filter { if case .appeared = $0 { true } else { false } }.count == 1 }
+    }
+
+    @Test func aReviewOfTheDeliveredWorkKeepsTheSessionWorkingUntilItSettles() async throws {
+        let pi = try await PiProcess(extraExtensions: [], firecode: true)
+        let bridge = Bridge(socketDirectory: pi.paths.socketDirectory)
+        defer { bridge.stop(); pi.stop() }
+        try bridge.start()
+        try await eventually("桥发现会话") { !bridge.sessions.isEmpty }
+        let gate = pi.model.gate()
+        pi.model.on({ _ in true }) { _ in .held(gate, then: .say("没有结论")) }
+
+        try pi.prompt("/fire-review")
+        try await eventually("审查者在审（停在假模型里）：这一轮歇了，会话仍算工作中") { bridge.sessions.first?.state == .reviewing }
+
+        gate.openForever()
+        try await eventually("审查落定才歇下") { bridge.sessions.first?.state == .settled }
     }
 
     @Test func aHostedMasterOutlivesAKilledSubagentWhileAnotherIsStillRunning() async throws {

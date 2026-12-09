@@ -10,6 +10,7 @@ nonisolated extension SessionShown {
         case .delivery(.failed): String(localized: "没能送达")
         case .working(.tool): String(localized: "运行工具")
         case .working(.delegating): String(localized: "子代理工作中")
+        case .working(.reviewing): String(localized: "审查中")
         case .working(.compacting): String(localized: "正在压缩上下文")
         case .working: speaking ? String(localized: "输出中") : CueNow.thinking
         case .asking: String(localized: "等你回答")

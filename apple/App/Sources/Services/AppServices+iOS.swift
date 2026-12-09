@@ -62,7 +62,7 @@ extension AppServices {
                 let alerts = tracker.alerts(for: live, cue: self.sessionFeed.cue, since: active.date)
                 guard UIApplication.shared.applicationState == .active, !alerts.isEmpty else { continue }
                 var reaching: [SessionAlert] = []
-                for alert in alerts where await self.reaches(.session(alert.session, alert.kind)) { reaching.append(alert) }
+                for alert in alerts { if case .alert = await self.reach(.session(alert.session, alert.kind)) { reaching.append(alert) } }
                 if let alert = reaching.last(where: { $0.kind == .waitingForUser }) ?? reaching.last { self.post(alert) }
             }
         }
