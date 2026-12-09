@@ -140,6 +140,9 @@ extension Unlifted.Host: UIViewRepresentable {
         context.coordinator.rootView = Unlifted.Rooted(content: content, environment: context.environment)
         lift?.hold(view, still: holds)
     }
+
+    // 宿主视图有自己的固有宽（里面内容的理想宽）、不肯被压窄：不照外面给的宽排的话，里面的字一长就整行冲出屏幕、不截断
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
 }
 #else
 extension Unlifted.Host: NSViewRepresentable {

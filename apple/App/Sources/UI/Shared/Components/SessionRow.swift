@@ -184,18 +184,6 @@ private struct NoteWord: View {
     var body: some View { Text(note.text).foregroundStyle(note.isFailure ? palette.failure : palette.ink2) }
 }
 
-private struct SubagentCount: View {
-    let summary: SubagentSummary
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let running = Text("\(summary.running)").foregroundStyle(summary.running > 0 ? palette.signature : palette.ink2).emphasis(.bold)
-        Text("\(Image(.branch))\u{2009}\(running)/\(summary.total)")
-            .foregroundStyle(palette.ink2)
-            .accessibilityLabel(Dotted(summary.lead, summary.tail, summary.failure, summary.rejection).spoken)
-    }
-}
-
 private struct StatusLine: View {
     let shown: SessionShown
     let facts: RowFacts

@@ -83,9 +83,7 @@ struct Conversation: View, Equatable {
     private var floating: CGFloat { ComposerMetrics.noticeClearance(textHeight: noticeText) }
 
     private var liveRound: some View {
-        LiveRound(session: session, messages: messages, floating: floating) {
-            LiveFigure(live: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at))
-        }
+        LiveRound(session: session, messages: messages, figure: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at), floating: floating)
     }
 }
 
@@ -110,9 +108,9 @@ struct SessionDraft: View {
         let running = session.runtimeState.known?.isTurnRunning == true
         let shown = draft.flatMap { !landed && !inProcess && (slot.speaking || running) ? $0 : nil }
         let speaking = slot.speaking && shown != nil
-        LiveRound(session: session, messages: messages, draft: shown?.text, speaking: speaking, swapsInPlace: true, floating: floating) {
-            LiveFigure(live: speaking || answered && running ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking))
-        }
+        LiveRound(
+            session: session, messages: messages, draft: shown?.text, speaking: speaking, swapsInPlace: true,
+            figure: speaking || answered && running ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking), floating: floating)
     }
 }
 #endif

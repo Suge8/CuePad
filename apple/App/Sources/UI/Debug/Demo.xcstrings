@@ -903,6 +903,22 @@
         }
       }
     },
+    "两个分支都动了额度的结算顺序，我先把差异列出来。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both branches change the order quota is settled in. Let me list the differences first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两个分支都动了额度的结算顺序，我先把差异列出来。"
+          }
+        }
+      }
+    },
     "两处要改：\n\n1. 队列按首次加入时间排序，重连不再插到最前。\n2. 登录回调换成统一网关，超时后重试一次。\n\n改完再跑一遍 `scheduler` 的测试。" : {
       "localizations" : {
         "en" : {
@@ -4675,6 +4691,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改了什么、还差什么"
+          }
+        }
+      }
+    },
+    "改动不小，分给子代理各审一块。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The changes are sizable. I am handing each part to a subagent to review."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改动不小，分给子代理各审一块。"
           }
         }
       }

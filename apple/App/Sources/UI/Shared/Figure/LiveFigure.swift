@@ -33,7 +33,7 @@ extension FigureLive {
         let shown = SessionShown(session)
         let pose = working ? FigurePose(session.runtimeState.known ?? .thinking) : .delegating
         let parts = pose == .delegating ? nil : session.detail.flatMap(SessionProgress.parts)
-        self.init(pose: pose, verb: parts?.verb ?? shown.label,
+        self.init(pose: pose, verb: parts?.verb ?? (pose == .delegating ? String(localized: "等子代理") : shown.label),
                   detail: pose == .delegating ? SubagentLine.of(session.runtimeSubagents) : parts?.target,
                   since: session.turnStartedAt ?? session.busySince)
     }
@@ -53,6 +53,8 @@ extension FigurePose {
 struct LiveFigure: View {
     let live: FigureLive?
     let handoff: FigureHandoff
+    /// 接在右边第一行末尾。它画在留在原处的那一层里（`Unlifted`），那一层认不到外面后来变了的环境：开合、悬停都由这份值带进去
+    var helpers: SubagentReadout?
     @State private var stage = Stage.absent
     @State private var arrives = false
     @State private var arrivedAt = Date.now
@@ -151,7 +153,7 @@ struct LiveFigure: View {
                     }
                     .opacity(plays || !fading ? 1 : 0)
                     .animation(Motion.fade, value: fading)
-                FigureStatus(live: shown, since: shown.since ?? arrivedAt)
+                FigureStatus(live: shown, since: shown.since ?? arrivedAt, helpers: helpers)
                     .opacity(fading || !speaks ? 0 : 1)
                     .animation(Motion.fade, value: speaks)
             }
@@ -209,6 +211,7 @@ struct LiveFigure: View {
 private struct FigureStatus: View {
     let live: FigureLive
     let since: Date
+    let helpers: SubagentReadout?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -217,6 +220,7 @@ private struct FigureStatus: View {
                 DoingLine(text: live.verb).font(Typography.bodyStrong).lineLimit(1)
                 Text(timerInterval: since...Date.distantFuture, countsDown: false)
                     .font(Typography.secondary).foregroundStyle(palette.ink3).fixedSize()
+                if let helpers { helpers.padding(.leading, Spacing.tight) }
             }
             ZStack(alignment: .leading) {
                 Text(verbatim: " ").hidden()
@@ -225,7 +229,7 @@ private struct FigureStatus: View {
             .font(Typography.codeNote).foregroundStyle(palette.ink3)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([live.verb, live.detail].compactMap(\.self).joined(separator: " "))
+        .accessibilityLabel([live.verb, live.detail, helpers?.summary.spoken].compactMap(\.self).joined(separator: " "))
     }
 }
 

@@ -1,51 +1,50 @@
 import CueStore
 import SwiftUI
 
-struct SubagentList: View {
-    let agents: [SubagentState]
+/// 在跑几个、共几个。会话行、在跑时的角色旁、没有角色时对话末尾的那一行，同一个读数
+struct SubagentCount: View {
+    let summary: SubagentSummary
     @Environment(\.palette) private var palette
-    @State private var expanded = DebugHooks.args.layoutOpts.toolsOpen
 
     var body: some View {
-        if let summary = SubagentSummary(agents) {
-            Fold(open: $expanded) {
-                header(summary)
-            } content: {
-                if expanded {
-                    NoteThread { ForEach(agents.identified, id: \.id) { row($0.agent).padding(.vertical, Spacing.hair) } }
-                }
-            }
-        }
+        let running = Text("\(summary.running)").foregroundStyle(summary.running > 0 ? palette.signature : palette.ink2).emphasis(.bold)
+        Text("\(Image(.relay))\u{2009}\(running)/\(summary.total)")
+            .foregroundStyle(palette.ink2)
+            .accessibilityLabel(summary.spoken)
     }
+}
 
-    private func header(_ summary: SubagentSummary) -> some View {
-        NoteLine {
-            if summary.running > 0 {
-                StateDot(shown: SessionShown(status: .working(.delegating)), size: 6)
-            } else {
-                Image(.branch).imageScale(.small)
+/// 读数当开合钮用的样子：有失败的跟一个红的个数，末尾是开合的箭头。点开的名册是 `SubagentRoster`。
+/// 整行都接点按，看得出能点的是它：指针停在那一行上时（`hovered`）它垫上悬停底
+struct SubagentReadout: View {
+    let summary: SubagentSummary
+    let open: Bool
+    let hovered: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+            SubagentCount(summary: summary).rollingCount(summary.running)
+            if summary.failed > 0 {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.hair) {
+                    Image(.failure)
+                    Text(verbatim: "\(summary.failed)").rollingCount(summary.failed)
+                }
+                .foregroundStyle(palette.failure)
             }
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Note.spacing) {
-                Text(summary.lead).emphasis(summary.running > 0 ? .bold : .regular)
-                    .foregroundStyle(summary.running > 0 ? palette.ink : palette.ink3).rollingCount(summary.running > 0 ? summary.running : summary.total)
-                if let tail = summary.tail {
-                    Dot()
-                    Text(tail).foregroundStyle(palette.ink3).rollingCount(summary.total)
-                }
-                if let failure = summary.failure {
-                    Dot().foregroundStyle(palette.failure)
-                    Text(failure).foregroundStyle(palette.failure).rollingCount(summary.failed)
-                }
-                if let rejection = summary.rejection {
-                    Dot()
-                    Text(rejection).foregroundStyle(palette.ink3).rollingCount(summary.rejected)
-                }
-                DisclosureChevron(open: expanded)
-            }
-            .handOff(id: [summary.running > 0 ? "running" : "total", summary.tail == nil ? nil : "total", summary.failure == nil ? nil : "failed", summary.rejection == nil ? nil : "rejected"].compactMap { $0 })
+            DisclosureChevron(open: open)
         }
-        .accessibilityLabel(Dotted(summary.lead, summary.tail, summary.failure, summary.rejection).spoken)
+        .font(Typography.caption).lineLimit(1).fixedSize()
+        .hoverFill(hovered)
+    }
+}
+
+struct SubagentRoster: View {
+    let agents: [SubagentState]
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        NoteThread { ForEach(agents.identified, id: \.id) { row($0.agent).padding(.vertical, Spacing.hair) } }
     }
 
     private func row(_ agent: SubagentState) -> some View {

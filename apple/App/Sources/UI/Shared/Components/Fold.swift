@@ -30,6 +30,7 @@ struct Fold<Label: View, Content: View>: View {
 /// 再靠整段上滑（`ContentLift`）补回来，两条曲线对不上，钮底下的那些先被推下去再回来。
 struct RisingFold<Label: View, Content: View>: View {
     @Binding var open: Bool
+    var toggles = true
     var alignment = HorizontalAlignment.leading
     var press = FoldPress.inline
     @ViewBuilder let label: Label
@@ -41,7 +42,7 @@ struct RisingFold<Label: View, Content: View>: View {
     var body: some View {
         VStack(alignment: alignment, spacing: 0) {
             Unfolding(phase: open ? 1 : 0, folded: content(false), unfolded: content(true)).clipsFold()
-            FoldToggle(open: open, press: press) {
+            FoldToggle(open: open, toggles: toggles, press: press) {
                 stay?.grow(key, true)
                 // 等弹簧的尾巴也走完（`.removed`）：按"看着到了"算的话最后那几点高滚动区已经不管，钮跟着挪开
                 withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), completionCriteria: .removed) { open.toggle() } completion: {
@@ -55,7 +56,8 @@ struct RisingFold<Label: View, Content: View>: View {
     }
 }
 
-enum FoldPress { case inline, row }
+/// `mark`：整块接点按，Mac 上悬停不给整块铺底、由标签里看得出能点的那一处自己垫（`hoverFill`）；触屏上同 `inline`
+enum FoldPress { case inline, row, mark }
 
 private struct FoldToggle<Label: View>: View {
     let open: Bool
@@ -69,10 +71,17 @@ private struct FoldToggle<Label: View>: View {
             switch press {
             case .inline: Button(action: toggle) { label }.buttonStyle(PressStyle(.inline))
             case .row: Button(action: toggle) { label }.buttonStyle(.row)
+            case .mark:
+                #if os(macOS)
+                Button(action: toggle) { label }.buttonStyle(PressStyle(.mark))
+                #else
+                Button(action: toggle) { label }.buttonStyle(PressStyle(.inline))
+                #endif
             }
         }
         // 没有可开的时只是不接点按，不停用：停用的按钮 iOS 整块压淡
         .allowsHitTesting(toggles)
+        .accessibilityRemoveTraits(toggles ? [] : .isButton)
         .accessibilityExpanded(toggles ? open : nil)
     }
 }
