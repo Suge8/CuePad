@@ -120,6 +120,15 @@ extension DebugScene {
             settled(String(localized: "截图", table: "Demo"), String(localized: "设计师", table: "Demo"), .done, String(localized: "已出浅色、深色各一组", table: "Demo"), after: 120),
             SubagentState(name: String(localized: "性能", table: "Demo"), role: String(localized: "工程师", table: "Demo"), phase: .known(.idle), action: ""),
         ])
+        var reviewed = ChatMessage.Tools()
+        let steps: [(ChatMessage.Tools.Kind, String)] = [
+            (.read, "Sources/Billing/Quota.swift"), (.search, "repairs("), (.said, String(localized: "两个分支都动了额度的结算顺序，我先把差异列出来。", table: "Demo")),
+            (.command, "git diff main...feat/quota --stat"), (.edit, "Sources/Billing/Quota.swift"), (.edit, "Tests/QuotaTests.swift"),
+            (.said, String(localized: "改动不小，分给子代理各审一块。", table: "Demo")),
+        ]
+        for (kind, target) in steps { reviewed.record(.init(kind: kind, target: target)) }
+        try await store.writeTranscript(SessionTranscript(
+            sessionID: "review", messages: [], recap: Recap(pendingPrompt: String(localized: "让子代理分头审查这两个分支", table: "Demo"), pendingTools: reviewed)))
         try await seedBindings(store, projects: projects)
         _ = try await demoRecorder(store, host: "demo-mini").update(
             sessionID: "relay", state: .settled, title: "relay", directory: "relay", times: SessionTimes(stateSince: .now.addingTimeInterval(-32 * 60), busySince: nil))

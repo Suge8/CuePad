@@ -52,6 +52,8 @@ nonisolated struct SubagentSummary: Equatable {
 
     var rejection: String? { rejected > 0 ? String(localized: "\(rejected) 未通过") : nil }
 
+    var spoken: String { Dotted(lead, tail, failure, rejection).spoken }
+
     init?(_ agents: [SubagentState]) {
         guard !agents.isEmpty else { return nil }
         running = agents.filter(\.isRunning).count
@@ -93,7 +95,7 @@ nonisolated enum SubagentLine {
         switch running.count {
         case 0: return String(localized: "子代理已交回，等 Agent 接着做")
         case 1: return Dotted(running[0].name, running[0].action).visible
-        default: return String(localized: "\(running.count) 个工作中")
+        default: return running.map(\.name).formatted(.list(type: .and, width: .narrow))
         }
     }
 }

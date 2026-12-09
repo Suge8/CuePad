@@ -292,10 +292,12 @@ struct PressFeedback: ViewModifier {
     #endif
 }
 
-#if os(macOS)
 extension EnvironmentValues {
+    /// 所在的按钮上指针正停着（Mac）；触屏上一直是 false
     @Entry var buttonHovered = false
 }
+
+#if os(macOS)
 
 extension View {
     /// 调试预设（`-CuePadHover`，`DriveArgs.hoverPoints`）：这块盖住其中一点时画成指针停着的样子——后台截图里指针进不来；
@@ -325,7 +327,29 @@ nonisolated private struct HoverShape: Shape {
 
 extension View {
     func toggledOn(_ on: Bool) -> some View { modifier(ToggledOn(on: on)) }
+
+    /// 所在的按钮整块不铺悬停底（`Press.mark`）时，标签里的这一块自己垫上同一种底（`lit`：`buttonHovered`）
+    @ViewBuilder func hoverFill(_ lit: Bool) -> some View {
+        #if os(macOS)
+        modifier(HoverFill(lit: lit))
+        #else
+        self
+        #endif
+    }
 }
+
+#if os(macOS)
+private struct HoverFill: ViewModifier {
+    let lit: Bool
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { if lit { HoverShape().fill(palette.fill).padding(HoverShape.inlineOutset).transition(.opacity) } }
+            .animation(Motion.fade, value: lit)
+    }
+}
+#endif
 
 private struct ToggledOn: ViewModifier {
     let on: Bool

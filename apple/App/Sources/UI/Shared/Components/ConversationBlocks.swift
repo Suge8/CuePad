@@ -109,32 +109,60 @@ private struct MachineCard: View {
 }
 
 
-/// 在跑的一轮：过程接在对话末尾，Mac 上正在说的那句跟在最后，子代理与角色在下面。这一轮做完，对话里的回答（`ReplyBlock`）在原处接上同样的排法。
+/// 在跑的一轮：过程接在对话末尾，Mac 上正在说的那句跟在最后，角色在下面。这一轮做完，对话里的回答（`ReplyBlock`）在原处接上同样的排法。
+/// 子代理的读数跟着角色（它右边第一行末尾）；Agent 歇了、子代理也都停了就没有角色，读数自己一行留在原处。
+/// 读数所在的那一行整行是名册的开合钮，名册朝上长（`RisingFold`）：钮在对话最末，它与回复框都不动
 /// 摆不摆过程只看库里这一轮还开着没有（`pendingTools`），不看 Agent 此刻的状态：Mac 上状态先歇下，回答过一会儿才读进库。
 /// 手机上状态与对话分两条队列同步，谁先到都有：回答先到时，已经落进回答的那份（`Chat.landed`）不再摆；
 /// 状态先到时过程先撤、回答随后接上，不在这里猜后面还有没有回答（一句没说就收尾的轮猜不出来）
-struct LiveRound<Below: View>: View {
+struct LiveRound: View {
     let session: SessionState
     let messages: [ChatMessage]
     var draft: String?
     var speaking = false
     var swapsInPlace = false
+    /// 角色此刻摆不摆：Mac 上正在说的那句出来时它先让开（`nil`），会话仍在跑
+    let figure: FigureLive?
+    let handoff: FigureHandoff
     let floating: CGFloat
-    @ViewBuilder let below: Below
+    @State private var rosterOpen = DebugHooks.args.layoutOpts.toolsOpen
 
     var body: some View {
         let open = session.pendingTools.flatMap { Chat.landed($0, in: messages.last { $0.role == .known(.pi) }) ? nil : $0 }
+        let agents = session.runtimeSubagents, helpers = SubagentSummary(agents)
         VStack(alignment: .leading, spacing: Conversation.spacing) {
             RoundProcess(tools: open, draft: draft, speaking: speaking, session: session, fadesIn: !swapsInPlace)
                 .transition(swapsInPlace ? .asymmetric(insertion: .entry, removal: .identity) : .entry)
             ChatLiveSlot(spacing: Conversation.spacing, floating: floating) {
-                VStack(alignment: .leading, spacing: Spacing.item) {
-                    SubagentList(agents: session.runtimeSubagents)
-                    below
+                RisingFold(open: $rosterOpen, toggles: helpers != nil, press: .mark) {
+                    FigureRow(helpers: helpers, open: rosterOpen, alone: FigureLive(session: session) == nil, figure: figure, handoff: handoff)
+                } content: { unfolded in
+                    if unfolded, helpers != nil { SubagentRoster(agents: agents).padding(.bottom, Spacing.item) }
                 }
             }
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+private struct FigureRow: View {
+    let helpers: SubagentSummary?
+    let open: Bool
+    /// 会话这边没有要摆角色的了（Agent 歇了、子代理都停了）：读数自己一行，还在散开的角色不再带着它
+    let alone: Bool
+    let figure: FigureLive?
+    let handoff: FigureHandoff
+    @Environment(\.buttonHovered) private var hovered
+
+    var body: some View {
+        let readout = helpers.map { SubagentReadout(summary: $0, open: open, hovered: hovered) }
+        VStack(alignment: .leading, spacing: 0) {
+            if alone, let readout { readout.frame(minHeight: Note.lineHeight) }
+            LiveFigure(live: figure, handoff: handoff, helpers: alone ? nil : readout)
+        }
+        // 角色那一层自己不接点按（`Unlifted`），按钮按这一整行的框认
+        .contentShape(.rect)
+        .accessibilityIdentifier("live-helpers")
     }
 }
 
