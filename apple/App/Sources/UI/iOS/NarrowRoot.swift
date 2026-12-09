@@ -38,7 +38,7 @@ struct NarrowRoot: View {
             // 藏着时先把展开的项目底下的会话读好（`pagePrefetch`）：不然第一次拉出来的那一帧在主线程上读库，起步卡一下、行在滑的半路冒出来
             if open || firstFrameDrawn {
                 NarrowSidebar()
-                    .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width)) }
+                    .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width, lead: proxy.safeAreaInsets.leading)) }
                     .allowsHitTesting(progress == 1)
                     .readerHidden(!open)
                     .environment(\.pageActive, open)
@@ -105,7 +105,7 @@ private struct PageHaze: ViewModifier, Animatable {
 
     func body(content: Content) -> some View { content.blur(radius: progress * progress * Self.haze) }
 
-    private static let haze: CGFloat = 12
+    private static let haze: CGFloat = 20
 }
 
 extension EnvironmentValues {

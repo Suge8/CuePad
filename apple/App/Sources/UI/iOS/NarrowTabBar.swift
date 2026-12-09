@@ -73,16 +73,15 @@ struct NarrowTabBar: View {
 
     @ViewBuilder private func face(_ tab: NarrowTab) -> some View {
         let waiting = workspace.services.sessionFeed.rail.waiting.count, moving = workspace.cue.now.tally.moving
-        let palette = sky ?? palette
         switch tab {
         case .cue:
-            cell(tab, title: Text(verbatim: workspace.cue.name), count: waiting, ink: TaskBoard.Column.waiting.countInk(palette), value: waiting > 0 ? Text("\(waiting) 等你") : nil) {
+            cell(tab, title: Text(verbatim: workspace.cue.name), count: waiting, column: .waiting, value: waiting > 0 ? Text("\(waiting) 等你") : nil) {
                 CueAvatar(workspace.cue.beat, size: .row, plate: false).relaySpot(cue: workspace.mainRoute == .cue ? nil : .entry)
             }
         case .progress:
-            cell(tab, title: Text("进展"), count: moving, ink: TaskBoard.Column.advancing.countInk(palette), value: moving > 0 ? Text("\(moving) 工作中") : nil) { Image(.task) }
+            cell(tab, title: Text("进展"), count: moving, column: .advancing, value: moving > 0 ? Text("\(moving) 工作中") : nil) { Image(.task) }
         case .projects:
-            cell(tab, title: Text("项目"), count: 0, ink: palette.ink, value: nil) { Image(.projects) }
+            cell(tab, title: Text("项目"), count: 0, column: nil, value: nil) { Image(.projects) }
         }
     }
 
@@ -91,10 +90,14 @@ struct NarrowTabBar: View {
         workspace.mainRoute == .cue ? Palette(dark: CueSky.Period(dark: palette.dark).dim, highContrast: palette.highContrast) : nil
     }
 
-    private func cell(_ tab: NarrowTab, title: Text, count: Int, ink: Color, value: Text?, @ViewBuilder face: () -> some View) -> some View {
+    /// 一格的墨按它压着的那一层取：选中的那格压在玻璃上，玻璃是界面的；没选中的裸放在页上，Cue 的根页是天。
+    /// 角标在页底上带它那一栏的颜色；在天上用图形的墨：带色的小字压在天上读不出（白天的天是亮蓝，"工作中"的蓝角标几乎看不见）。
+    private func cell(_ tab: NarrowTab, title: Text, count: Int, column: TaskBoard.Column?, value: Text?, @ViewBuilder face: () -> some View) -> some View {
         let on = tab == workspace.narrowTab
+        let onSky = on ? nil : sky
+        let ink = onSky?.ink ?? column?.countInk(palette) ?? palette.ink
         return face()
-            .foregroundStyle(sky?.ink ?? (on ? palette.ink : palette.ink2))
+            .foregroundStyle(onSky?.ink ?? (on ? palette.ink : palette.ink2))
             .frame(width: Self.face, height: Self.face)
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
