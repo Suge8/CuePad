@@ -234,6 +234,7 @@ public enum CueEnvelope {
     switch state.known {
     case .thinking, .tool, .compacting: "工作中"
     case .delegating: "等子代理交回"
+    case .reviewing: "交付的在被审查"
     case .waitingForUser: "等回答"
     case .settled: "空闲"
     case .error: "出错"

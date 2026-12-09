@@ -3,6 +3,8 @@ import Foundation
 public enum WorkState: String, Sendable, CaseIterable {
   case thinking, tool, waitingForUser, settled, error
   case delegating
+  /// 这一轮歇了，交付的东西在被审查（FireCode 的 /fire-review）：工作中的一档，审出问题会叫醒它接着改，审完才算做完
+  case reviewing
   /// 在压缩上下文（手动 /compact、上下文快满时自动、溢出后压缩再重试）：工作中的一档，Pi 忙着，停止会中止压缩
   case compacting
   case ended
@@ -19,7 +21,7 @@ public enum WorkState: String, Sendable, CaseIterable {
 
   public var isWorking: Bool {
     switch self {
-    case .thinking, .tool, .delegating, .compacting: true
+    case .thinking, .tool, .delegating, .reviewing, .compacting: true
     case .waitingForUser, .settled, .error, .ended, .interrupted: false
     }
   }
@@ -27,7 +29,7 @@ public enum WorkState: String, Sendable, CaseIterable {
   public var isTurnRunning: Bool {
     switch self {
     case .thinking, .tool, .waitingForUser, .compacting: true
-    case .delegating, .settled, .error, .ended, .interrupted: false
+    case .delegating, .reviewing, .settled, .error, .ended, .interrupted: false
     }
   }
 

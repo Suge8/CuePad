@@ -208,12 +208,15 @@ final class AppServices {
     func post(_ alert: SessionAlert) { sessionAlert = alert }
     #endif
 
-    func reaches(_ subject: AlertSubject) async -> Bool {
+    func reach(_ subject: AlertSubject) async -> AlertPush? {
         do {
-            return try await store.reaches(subject)
+            return try await store.reach(subject)
         } catch {
             Self.log.error("没能读出这条提示到不到你，照常提示：\(error.localizedDescription, privacy: .public)")
-            return true
+            return switch subject {
+            case .cue: .alert(.waitingForUser)
+            case .session(_, let kind): .alert(kind)
+            }
         }
     }
 

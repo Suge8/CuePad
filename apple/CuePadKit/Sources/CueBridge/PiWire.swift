@@ -29,6 +29,7 @@ enum PiWire {
             case "thinking": (.thinking, nil)
             case "tool": (.tool, detail.map { "\(tool ?? "?")\(SessionState.detailSeparator)\($0)" } ?? tool ?? "?")
             case "delegating": (.delegating, nil)
+            case "reviewing": (.reviewing, nil)
             case "compacting": (.compacting, nil)
             case "waiting_user": (.waitingForUser, title)
             case "error": (.error, ErrorSummary(error ?? "").line)

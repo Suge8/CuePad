@@ -38,7 +38,7 @@ extension CueStore {
       id: id, author: .known(author), text: shown?.text ?? text, shownText: shown, shots: shots, urgent: urgent, taskID: task,
       deliveredAt: nil, createdAt: time ?? now, modifiedAt: now, tools: tools, answeredRequests: author == .cue ? answeredRequests : nil, wake: wake,
       places: try CuePlace.capture(task: task, wake: wake, in: db), notify: nil)
-    if author == .cue { message.notify = try message.alerts && reaches(.cue) ? .alert : .wake }
+    if author == .cue { message.notify = try message.alerts && reach(.cue) != .wake ? .alert : .wake }
     try insert(message)
     try registerAttachments(in: text)
     return message

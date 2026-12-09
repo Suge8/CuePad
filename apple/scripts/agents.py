@@ -2,11 +2,12 @@
 """测试用的真 Agent：按 CuePadKit/Tests/agents.json 钉住的版本装进专用缓存，不碰用户 PATH 上的版本与登录。
 
   xc.sh agents status [家…]     列出每家钉住的版本、装没装、装在哪
-  xc.sh agents install [家…]    装缺的（不给家就全装）；装好的不重装
+  xc.sh agents install [家…]    装缺的（不给家就全装）；装好的不重装，清单里那一条改过的（如只抬了 with 里的包）重装
 
 缓存根是 CUEPAD_AGENTS_CACHE（默认 ~/Library/Caches/cuepad-agents），每家一个 <家>/<版本>/ 目录，可执行文件在其中的 bin/<命令>
 （npm 装的旁边还有装它用的 node）。
 先装进同级的临时目录、跑通 --version 再改名过去：目录在就是装完整了（测试只认这个，CueTestSupport 的 PinnedAgent）。
+目录里的 spec.json 是装它时清单里的那一条：目录按版本取名，with 里的包换了版本目录名不变，靠它认出来。
 npm 用缓存里自己的配置与下载缓存（不读用户的 ~/.npmrc，免得带上那里的令牌）；代理照环境变量。
 """
 import hashlib
@@ -53,9 +54,14 @@ def url_install(spec, into):
     binary.chmod(0o755)
 
 
+def current(name, spec):
+    stamp = target(name, spec) / "spec.json"
+    return stamp.exists() and json.loads(stamp.read_text()) == spec
+
+
 def install(name, spec):
     final = target(name, spec)
-    if final.exists():
+    if current(name, spec):
         return
     final.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{spec['version']}-", dir=final.parent))
@@ -65,6 +71,8 @@ def install(name, spec):
         with tempfile.TemporaryDirectory() as home:
             subprocess.run([str(staging / "bin" / spec["bin"]), "--version"], check=True, stdout=subprocess.DEVNULL, timeout=120,
                            env={**os.environ, "HOME": home, "GROK_DISABLE_AUTOUPDATER": "1", "DISABLE_AUTOUPDATER": "1"})
+        (staging / "spec.json").write_text(json.dumps(spec))
+        shutil.rmtree(final, ignore_errors=True)
         staging.rename(final)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -86,7 +94,8 @@ def main():
                 failed.append(name)
                 print(f"{name} {spec['version']} 没装上：{error}", file=sys.stderr)
         where = target(name, spec)
-        print(f"{name:9} {spec['version']:12} {'已装 ' + str(where) if where.exists() else '没装'}")
+        state = f"已装 {where}" if current(name, spec) else "装的不是清单里这一条，agents install 重装" if where.exists() else "没装"
+        print(f"{name:9} {spec['version']:12} {state}")
     sys.exit(1 if failed else 0)
 
 

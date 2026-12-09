@@ -31,10 +31,12 @@ extension FigureLive {
         let working = session.runtimeState.isWorking
         guard working || session.runtimeSubagents.contains(where: \.isRunning) else { return nil }
         let shown = SessionShown(session)
-        let pose = working ? FigurePose(session.runtimeState.known ?? .thinking) : .delegating
+        let state = session.runtimeState.known
+        let pose = working ? FigurePose(state ?? .thinking) : .delegating
+        let awaitsAgents = pose == .delegating && state != .reviewing
         let parts = pose == .delegating ? nil : session.detail.flatMap(SessionProgress.parts)
-        self.init(pose: pose, verb: parts?.verb ?? (pose == .delegating ? String(localized: "等子代理") : shown.label),
-                  detail: pose == .delegating ? SubagentLine.of(session.runtimeSubagents) : parts?.target,
+        self.init(pose: pose, verb: parts?.verb ?? (awaitsAgents ? String(localized: "等子代理") : shown.label),
+                  detail: awaitsAgents ? SubagentLine.of(session.runtimeSubagents) : parts?.target,
                   since: session.turnStartedAt ?? session.busySince)
     }
 }
@@ -44,7 +46,7 @@ extension FigurePose {
         self = switch state {
         case .tool: .tool
         case .compacting: .compacting
-        case .delegating: .delegating
+        case .delegating, .reviewing: .delegating
         default: .thinking
         }
     }

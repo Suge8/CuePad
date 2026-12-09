@@ -11,10 +11,11 @@ import { carryOver, IS_HOSTED } from "./lifecycle.ts";
 import { watchSession } from "./phone.ts";
 import { Session, type Firecode } from "./session.ts";
 
-const EXTENSION_VERSION = 72;
+const EXTENSION_VERSION = 73;
 
-/** FireCode 的"在飞子代理数"（`{ inFlight }`）：在跑、在审，或已落定但结果事件还没交给指挥官的都算，与它判断"会话进行中"用同一个事实 */
-const FIRECODE_WORKERS_CHANNEL = "firecode:workers";
+/** FireCode 的"回合之外还在等什么"（`{ on }`：`workers` 子代理在飞、`review` 主会话的审查在跑、`null` 不在等）：
+ * 它判断"会话进行中"的那个事实除去回合本身的部分，由它算好发来，这里不拿它的在飞数、审查占用自己拼。不认识的值也是还在进行 */
+const FIRECODE_WAITING_CHANNEL = "firecode:waiting";
 /** FireCode 的子代理名册（`{ workers }`）：整份、内容变了才发，停用发空名册。不读 FireCode 的档案或会话文件 */
 const FIRECODE_SUBAGENTS_CHANNEL = "firecode:subagents";
 /** CuePad 在后台开新会话时经它交来认领标识，hello 里带回 */
@@ -40,7 +41,7 @@ export default function (pi: ExtensionAPI) {
 	let launchToken: string | null = process.env[LAUNCH_TOKEN_ENV] || null;
 	delete process.env[LAUNCH_TOKEN_ENV];
 	/** FireCode 在本扩展实例的事件总线上发布的最新事实：它的发布与本扩展的 session_start 先后不定，所以记在实例上，由服务中的会话读取 */
-	const firecode: Firecode = { inFlight: 0, subagents: [] };
+	const firecode: Firecode = { waiting: null, subagents: [] };
 	/**
 	 * 本扩展实例此刻服务的会话，只在 RPC 会话里有。
 	 * print/json 是没有输入框的运行——一次性的 pi -p，或其他扩展在同进程里开的子会话（FireCode 子代理）——这里没有它：不作为会话出现，
@@ -49,9 +50,9 @@ export default function (pi: ExtensionAPI) {
 	 */
 	let live: ReturnType<typeof serve> | undefined;
 
-	pi.events?.on(FIRECODE_WORKERS_CHANNEL, (data) => {
-		const { inFlight } = (data ?? {}) as { inFlight?: unknown };
-		firecode.inFlight = typeof inFlight === "number" ? inFlight : 0;
+	pi.events?.on(FIRECODE_WAITING_CHANNEL, (data) => {
+		const { on } = (data ?? {}) as { on?: unknown };
+		firecode.waiting = typeof on === "string" ? on : null;
 		live?.session.commit();
 	});
 	pi.events?.on(FIRECODE_SUBAGENTS_CHANNEL, (data) => {

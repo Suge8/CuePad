@@ -15,7 +15,7 @@ type Said = { content: UserContent; expand: boolean; text: string; id?: string; 
 /** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），之后不经 CuePad 开的轮（FireCode 交回、重试）沿用。
  * Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
 export type Opener = { delivery: string; cue: boolean };
-export type Firecode = { inFlight: number; subagents: Subagent[] };
+export type Firecode = { waiting: string | null; subagents: Subagent[] };
 type Identity = { extensionVersion: number; launchToken: string | null };
 
 export class Session {
@@ -113,7 +113,7 @@ export class Session {
 
 	get firstMessage() { return this.info.firstMessage; }
 
-	state() { return this.tracker.derive(this.firecode.inFlight); }
+	state() { return this.tracker.derive(this.firecode.waiting); }
 
 	write(socket: net.Socket, message: object) {
 		if (!socket.destroyed) socket.write(JSON.stringify(message) + "\n");
