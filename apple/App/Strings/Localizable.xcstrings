@@ -1330,6 +1330,22 @@
         }
       }
     },
+    "%@：这句先留在这里，连上后自动发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. This message will send once you’re connected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：这句先留在这里，连上后自动发出"
+          }
+        }
+      }
+    },
     "%lld" : {
       "localizations" : {
 
@@ -2782,6 +2798,22 @@
         }
       }
     },
+    "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent’s process quit before finishing this turn. Send a message and it will continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做"
+          }
+        }
+      }
+    },
     "Agent 空闲" : {
       "localizations" : {
         "en" : {
@@ -3002,6 +3034,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ChatGPT 暂不提供额度数据"
+          }
+        }
+      }
+    },
+    "ChatGPT 账号的通话次数到上限了，过一会儿再打" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ChatGPT account hit its call limit. Try again in a bit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT 账号的通话次数到上限了，过一会儿再打"
           }
         }
       }
@@ -3762,6 +3810,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenAI API 按量计费"
+          }
+        }
+      }
+    },
+    "OpenAI 不认这一版 CuePad 的通话请求（%lld），可能改了接口，等 CuePad 更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI rejected this version of CuePad’s call request (%lld). The API may have changed; wait for a CuePad update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI 不认这一版 CuePad 的通话请求（%lld），可能改了接口，等 CuePad 更新"
+          }
+        }
+      }
+    },
+    "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI’s call API sent a reply CuePad can’t read. The API may have changed; wait for a CuePad update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新"
+          }
+        }
+      }
+    },
+    "OpenAI 的通话服务出错（%lld），稍后再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI’s call service had an error (%lld). Try again later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI 的通话服务出错（%lld），稍后再试"
           }
         }
       }
@@ -8880,6 +8976,54 @@
         }
       }
     },
+    "另一台设备删除了这条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted on another device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备删除了这条"
+          }
+        }
+      }
+    },
+    "另一台设备同时改了这条，打开后选一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited on another device at the same time. Open to choose one"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备同时改了这条，打开后选一份"
+          }
+        }
+      }
+    },
+    "另一台设备同时改了这条，选一份留下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited on another device at the same time. Choose one to keep"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备同时改了这条，选一份留下"
+          }
+        }
+      }
+    },
     "另有 %@，由它们自己管" : {
       "localizations" : {
         "en" : {
@@ -11952,6 +12096,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已归档 %lld 项任务"
+          }
+        }
+      }
+    },
+    "已恢复" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复"
           }
         }
       }
@@ -21140,22 +21300,6 @@
         }
       }
     },
-    "要用 ChatGPT 账号登录，API Key 不行" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in with a ChatGPT account; an API key won’t work"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要用 ChatGPT 账号登录，API Key 不行"
-          }
-        }
-      }
-    },
     "观察员" : {
       "localizations" : {
         "en" : {
@@ -23020,6 +23164,22 @@
         }
       }
     },
+    "这个 ChatGPT 账号这会儿不能用语音通话：套餐不含，或额度用完了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ChatGPT account can’t make voice calls right now: the plan doesn’t include it, or usage is used up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个 ChatGPT 账号这会儿不能用语音通话：套餐不含，或额度用完了"
+          }
+        }
+      }
+    },
     "这个会话已经不在了，发不到它" : {
       "localizations" : {
         "en" : {
@@ -23724,6 +23884,22 @@
         }
       }
     },
+    "这条任务在另一台设备上删除了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task was deleted on another device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条任务在另一台设备上删除了"
+          }
+        }
+      }
+    },
     "这条在别处改过，没能保存的字接在了后面" : {
       "localizations" : {
         "en" : {
@@ -23768,6 +23944,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这次通话有话没交给 Cue"
+          }
+        }
+      }
+    },
+    "这里有读不出的内容：这家 Agent 的会话格式可能改了，更新 CuePad 后重读" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some content here couldn’t be read. This agent’s session format may have changed; update CuePad to reread it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里有读不出的内容：这家 Agent 的会话格式可能改了，更新 CuePad 后重读"
           }
         }
       }
@@ -24076,6 +24268,22 @@
         }
       }
     },
+    "选一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选一份"
+          }
+        }
+      }
+    },
     "选一份…" : {
       "localizations" : {
         "en" : {
@@ -24088,22 +24296,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选一份…"
-          }
-        }
-      }
-    },
-    "选一份保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a Version to Keep"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选一份保留"
           }
         }
       }
@@ -24460,38 +24652,6 @@
         }
       }
     },
-    "通话服务出错（%lld），请稍后重试" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Call service error (%lld). Try again later"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话服务出错（%lld），请稍后重试"
-          }
-        }
-      }
-    },
-    "通话服务出错，请稍后重试" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Call service error. Try again later"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话服务出错，请稍后重试"
-          }
-        }
-      }
-    },
     "通话未连接" : {
       "localizations" : {
         "en" : {
@@ -24520,6 +24680,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话正忙，请稍后再试"
+          }
+        }
+      }
+    },
+    "通话用的是 Codex（OpenAI）的实时语音：在 Mac 上装好 Codex，用 ChatGPT 账号登录，API Key 不行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls use Codex’s (OpenAI) realtime voice. Install Codex on your Mac and sign in with a ChatGPT account; an API key won’t work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通话用的是 Codex（OpenAI）的实时语音：在 Mac 上装好 Codex，用 ChatGPT 账号登录，API Key 不行"
           }
         }
       }
@@ -24568,22 +24744,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话详情"
-          }
-        }
-      }
-    },
-    "通话请求被拒绝（%lld），请在 Mac 上检查账号和语音权限" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Call request rejected (%lld). Check your account and voice access on your Mac"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话请求被拒绝（%lld），请在 Mac 上检查账号和语音权限"
           }
         }
       }
