@@ -73,10 +73,10 @@ import Testing
   func liveTakesTheLocalAddressesOfThisMac(address: String) async throws {
     let sb = try Fixture()
     let url = try #require(LiveAddress.url(from: address))
-    let (server, received) = try listen(sb, answer: .done("预览滑开了。", .init(url: url.absoluteString)))
+    let (server, received) = try listen(sb, answer: .done("The preview slid open. ", .init(url: url.absoluteString)))
     defer { withExtendedLifetime(server) {} }
     let result = await sb.run("live", address, environment: ["PI_SESSION_ID": "s1"])
-    #expect(result.code == 0 && result.out.hasPrefix("预览滑开了。"), "\(result.err)")
+    #expect(result.code == 0 && result.out.hasPrefix("The preview slid open. "), "\(result.err)")
     #expect(received.all == [LiveChannel.Request(session: "s1", op: .open(url))])
   }
 
@@ -92,7 +92,7 @@ import Testing
     var all: [LiveChannel.Request] { box.withLock { $0 } }
   }
 
-  private func listen(_ sb: Fixture, answer: LiveChannel.Reply = .done("点了 button \"登录\"")) throws -> (server: LiveChannel.Server, received: Received) {
+  private func listen(_ sb: Fixture, answer: LiveChannel.Reply = .done("Clicked button \"登录\"")) throws -> (server: LiveChannel.Server, received: Received) {
     let received = Received()
     let server = try LiveChannel.Server(path: LiveChannel.socketPath(databasePath: sb.store.databasePath), store: sb.store) { request in
       received.add(request)
@@ -107,7 +107,7 @@ import Testing
     defer { withExtendedLifetime(server) {} }
 
     let result = await sb.run("live", "click", "a5", environment: ["CUEPAD_SESSION_ID": "s1"])
-    #expect(result.code == 0 && result.out == "点了 button \"登录\"\n")
+    #expect(result.code == 0 && result.out == "Clicked button \"登录\"\n")
     #expect(received.all == [LiveChannel.Request(session: "s1", op: .click(ref: "a5"))])
 
     let nobody = await sb.run("live", "click", "a5")
@@ -120,14 +120,14 @@ import Testing
   @Test func liveFilesAreReadAndWrittenByTheCommandItselfNotByPath() async throws {
     let sb = try Fixture()
     let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
-    let (server, received) = try listen(sb, answer: .done("710×848，166 KB", .init(width: 710, height: 848, bytes: png.count), file: png))
+    let (server, received) = try listen(sb, answer: .done("710×848, 166 KB", .init(width: 710, height: 848, bytes: png.count), file: png))
     defer { withExtendedLifetime(server) {} }
     let work = sb.directory.appending(path: "work", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     try Data("头像".utf8).write(to: work.appending(path: "avatar.png"))
 
     let shot = await sb.run("live", "screenshot", "--out", "page.png", cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1"])
-    #expect(shot.code == 0 && shot.out.hasSuffix("/work/page.png (710×848，166 KB)\n"), "\(shot.out)\(shot.err)")
+    #expect(shot.code == 0 && shot.out.hasSuffix("/work/page.png (710×848, 166 KB)\n"), "\(shot.out)\(shot.err)")
     #expect(try Data(contentsOf: work.appending(path: "page.png")) == png)
 
     let sent = await sb.run("live", "upload", "a3", "avatar.png", cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1"])

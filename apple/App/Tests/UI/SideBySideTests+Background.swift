@@ -28,7 +28,7 @@ extension LivePreviewFlowTests {
         let field = try ref("[file]", in: page.text)
         let files: [LiveChannel.Upload] = [.init(name: "说明.txt", data: Data("一".utf8)), .init(name: "说明.txt", data: Data("二".utf8))]
         let sent = await agent(workspace, .upload(ref: field, files: files))
-        #expect(!sent.failed && sent.text.hasSuffix("交了 2 个文件：说明.txt、说明.txt"), "\(sent.text)")
+        #expect(!sent.failed && sent.text.hasSuffix("got 2 files: 说明.txt, 说明.txt"), "\(sent.text)")
         let read = await agent(workspace, .eval(code: "return Promise.all([...document.getElementById('f').files].map(async f => f.name + '=' + await f.text()))"))
         #expect(read.text == "[\"说明.txt=一\",\"说明.txt=二\"]", "\(read.text)")
 
