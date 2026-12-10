@@ -27,7 +27,7 @@ struct NarrowRoot: View {
                     // 天色那一层（`SidebarVeil`）与侧栏是一整张（`NarrowSlide.sheet`），从左边平移进来、收回去，软边一直领在侧栏那一列前面；侧栏压在它上面，没有自己的板。
                     // 否决过整屏原地淡入淡出：收回时底下那一页被整张盖着、等侧栏滑走大半才一下子淡出来，像重新载入了一遍（深色下这层近乎不透，最明显）。
                     // 点侧栏那一列右边空着的地方收回。
-                    SidebarVeil(period: CueSky.Period(dark: palette.dark), progress: progress)
+                    SidebarVeil(period: CueSky.period(dark: palette.dark), progress: progress)
                         .contentShape(.rect)
                         .onTapGesture { workspace.sidebarOpen = false }
                         .allowsHitTesting(open)
@@ -139,7 +139,7 @@ private struct NarrowStack: View {
     /// 给过值再交还（nil）也回不到按内容取，落成按界面深浅（实测），所以一直明着给。
     /// 几格给的是同一个值（按眼前那一页，不按自己这一格）：几摞导航栈各给各的时，系统留着最后改过的那个，换回 Cue 那格还是上一格的黑字（实测）。
     private var statusBarDark: Bool {
-        workspace.mainRoute == .cue && !veiled ? CueSky.Period(dark: palette.dark).dimAtTop : palette.dark
+        workspace.mainRoute == .cue && !veiled ? CueSky.period(dark: palette.dark).dimAtTop : palette.dark
     }
 
     @ViewBuilder private var root: some View {

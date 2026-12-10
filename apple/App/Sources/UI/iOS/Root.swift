@@ -74,6 +74,7 @@ struct RouteView: View {
     @Environment(\.headerHost) private var host
     @Environment(\.narrowBarClearance) private var barClearance
     @Environment(Workspace.self) private var workspace
+    @State private var floorCovered = false
 
     var body: some View {
         // 页顶由系统滚动边缘效果隔开正文；底部仍透过回复框，状态栏模糊由窗口负责。
@@ -82,7 +83,11 @@ struct RouteView: View {
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
             // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页自己淡，`FloatingReply`）
             .safeAreaPadding(.bottom, barClearance ?? 0)
-            .overlay(alignment: .bottom) { if let barClearance, barClearance > 0, !hasReply { NarrowFloor(color: background) } }
+            .overlay(alignment: .bottom) {
+                Group { if let barClearance, barClearance > 0, !hasReply, !floorCovered { NarrowFloor(color: background).transition(.opacity) } }
+                    .animation(Motion.fade, value: floorCovered)
+            }
+            .onPreferenceChange(NarrowFloorCovered.self) { floorCovered = $0 }
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)

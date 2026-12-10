@@ -63,16 +63,19 @@ struct SnapshotProvider<S: SnapshotFile>: TimelineProvider {
 }
 
 extension CueNow {
+    /// 显示的内容变的时刻，加上天换段的时刻（小组件的天跟着钟点换，`SkyPeriod`）
     static func timeline(_ now: CueNow, from date: Date) -> [SnapshotEntry<CueNow>] {
-        sequence(first: date) { now.nextShownChange(after: $0) }.map { SnapshotEntry(date: $0, snapshot: now.shown(at: $0)) }
+        let changes = Array(sequence(first: date) { now.nextShownChange(after: $0) })
+        return Set(changes + SkyPeriod.turns(after: date)).sorted().map { SnapshotEntry(date: $0, snapshot: now.shown(at: $0)) }
     }
 }
 
 struct CueWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: CueNow.widgetKind, provider: SnapshotProvider(empty: CueNow.empty, timeline: CueNow.timeline)) { entry in
-            WidgetViews.cue(entry.snapshot ?? .empty)
+            WidgetViews.cue(entry.snapshot ?? .empty, at: entry.date)
         }
+        .contentMarginsDisabled()
         .configurationDisplayName("Cue")
         .description("它此刻在做什么、手上几件活、几件等你，点一下和它说话。")
         .supportedFamilies([.systemSmall, .systemMedium])
@@ -82,8 +85,9 @@ struct CueWidget: Widget {
 struct DefaultProjectWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: DefaultProjectSnapshot.widgetKind, provider: SnapshotProvider(empty: DefaultProjectSnapshot(name: Project.defaultName, cards: [], total: 0))) { entry in
-            WidgetViews.defaultProject(entry.snapshot)
+            WidgetViews.defaultProject(entry.snapshot, at: entry.date)
         }
+        .contentMarginsDisabled()
         .configurationDisplayName("默认")
         .description("最近记下的灵感，点一下对 Cue 说。")
         .supportedFamilies([.systemSmall, .systemMedium])

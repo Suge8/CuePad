@@ -2,7 +2,8 @@
 import SwiftUI
 import WidgetKit
 
-private struct Poster {
+/// 锁屏卡与桌面小组件说的是同一件：等你的 > 新回复 > 在忙几件 > 刚做完的 > 一句现状。
+struct Poster {
     enum Head {
         case wait(CueNow.Wait)
         case item(CueNow.Item)
@@ -60,6 +61,16 @@ private struct Poster {
             } else {
                 now.elsewhere ?? String(localized: "手上没有事")
             }
+        }
+    }
+
+    /// 这件写成一句（桌面小组件里 Cue 说的那句）与它说的是哪一处：等你回答的，那一句是问你的话、底下一小行是哪个会话
+    var said: (line: String, about: String?) {
+        switch head {
+        case .wait(let wait): wait.detail.map { ($0, wait.title) } ?? (wait.title, nil)
+        case .item(let item): (item.name, nil)
+        case .count(let count): (String(localized: "\(count) 工作中"), step)
+        case .line(let line): (line, nil)
         }
     }
 
@@ -160,19 +171,19 @@ struct CueLockScreen: View {
     @ViewBuilder private func under(_ poster: Poster, _ signal: Palette.Signal) -> some View {
         switch poster.head {
         case .wait:
-            if let since = now.clock { big(since, signal) }
+            if let since = now.clock { big(since, waiting: true, signal) }
         case .item(let item):
-            if item.kind != .done { big(item.since, signal) }
+            if item.kind != .done { big(item.since, waiting: item.kind.tone == .asks || item.kind.tone == .reply, signal) }
         case .count:
             EmptyView()
         case .line:
-            if !stale, let since = now.clock { big(since, signal) }
+            if !stale, let since = now.clock { big(since, waiting: now.needsYou > 0, signal) }
         }
     }
 
-    private func big(_ since: Date, _ signal: Palette.Signal) -> some View {
-        ActivityElapsed(since: since, alignment: .leading).font(IslandType.posterBig).minimumScaleFactor(0.6).foregroundStyle(signal.ink)
-            .frame(height: 44)
+    private func big(_ since: Date, waiting: Bool, _ signal: Palette.Signal) -> some View {
+        ElapsedReading(since: since, waiting: waiting, word: IslandType.posterHeadWord, number: IslandType.posterBig, tint: signal.ink)
+            .foregroundStyle(signal.soft).minimumScaleFactor(0.6).frame(height: 44)
     }
 }
 

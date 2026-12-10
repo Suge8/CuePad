@@ -25,7 +25,7 @@ struct CueActivityViews {
     var compactTrailing: some View { CompactTrailing(now: now).island() }
     var minimal: some View { NarrowCount(now: now).island() }
     var expandedLeading: some View { Reading(now: now).frame(height: Self.head).padding(.leading, Self.inset).island() }
-    var expandedTrailing: some View { Clock(now: now).font(IslandType.clock).frame(height: Self.head).padding(.trailing, Self.inset).island() }
+    var expandedTrailing: some View { ClockReading(now: now).frame(height: Self.head).padding(.trailing, Self.inset).island() }
     var expandedBottom: some View { Details(now: now).island() }
     var expanded: some View { ActivityBody(now: now).island() }
     var keyline: Color { now.keyTone.color(Palette(dark: true)) }
@@ -105,6 +105,35 @@ private struct Clock: View {
 
     var body: some View {
         if let since = now.clock { ActivityElapsed(since: since).foregroundStyle(ActivityCount(now).tone.color(palette)) }
+    }
+}
+
+/// 大钟前写一个词说这是什么时间（读数直接写字，`apple/App/AGENTS.md`）：等你的那件是"已等"，在干活的是"已忙"。
+/// 词与数在同一段字里（`Text` 插值），语序跟着语言走、两个字号同一条基线。紧凑态的小钟放不下词，不写
+struct ElapsedReading: View {
+    let since: Date
+    let waiting: Bool
+    let word: Font
+    let number: Font
+    let tint: Color
+
+    var body: some View {
+        let time = ActivityElapsed.text(since: since).font(number).foregroundStyle(tint)
+        (waiting ? Text("已等 \(time)") : Text("已忙 \(time)")).font(word).lineLimit(1)
+    }
+}
+
+/// 展开态右上那只大钟：前面带"已等""已忙"
+private struct ClockReading: View {
+    let now: CueNow
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let since = now.clock {
+            let count = ActivityCount(now), tint = count.tone.color(palette)
+            ElapsedReading(since: since, waiting: count.waiting, word: IslandType.clockWord, number: IslandType.clock, tint: tint)
+                .foregroundStyle(palette.ink2).minimumScaleFactor(0.7)
+        }
     }
 }
 
@@ -273,7 +302,7 @@ private struct ActivityBody: View {
             HStack(spacing: 12) {
                 Reading(now: now)
                 Spacer(minLength: 0)
-                Clock(now: now).font(IslandType.clock)
+                ClockReading(now: now)
             }
             Details(now: now)
         }

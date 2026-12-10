@@ -10,7 +10,7 @@ tokens = [
     ("App/AppGroup/Palette.swift", r"^    var (\w+): Color\??\s*\{", "palette"),
     ("App/AppGroup/Palette.swift", r"^    static let (\w+)\b", "Palette"),
     ("App/AppGroup/Motion.swift", member, "Motion"),
-    ("App/Sources/UI/Shared/Theme/Radius.swift", r"^    static (?:let|var) (\w+)\b", "Radius"),
+    ("App/AppGroup/Radius.swift", r"^    static (?:let|var) (\w+)\b", "Radius"),
     ("App/Sources/UI/Shared/Theme/Spacing.swift", r"^    static let (\w+)\b", "Spacing"),
     ("App/Sources/UI/Shared/Theme/Glyph.swift", member, "Glyph"),
     ("App/Sources/UI/Shared/Theme/Typography.swift", member, "Typography"),
