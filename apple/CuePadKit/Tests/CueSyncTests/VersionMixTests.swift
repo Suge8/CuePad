@@ -51,6 +51,38 @@ import Testing
     #expect(seen.body == "又改了一次，还没发出去就拉了" && seen.archivedAt == archived)
   }
 
+  /// 旧版离线时改了一张、删了一张，都没发出去；升级后第一件事是拉取（这几张表要补列、按记录名全部重取）。
+  @Test(arguments: [true, false]) func offlineEditsAndDeletesFromTheOldBuildSurviveTheCatchUpAfterUpdating(oldBuildRecordedItsFields: Bool) async throws {
+    let edited = try await mac.store.createCard(body: "手机离线时改")
+    let deleted = try await mac.store.createCard(body: "手机离线时删")
+    try await push(mac)
+    try await pull(phone)
+
+    try await mac.store.archive(edited.id)
+    let archived = try #require(try await mac.store.card(edited.id)?.archivedAt)
+    try await push(mac)
+    try await pull(phone, as: OldBuild(cloud: cloud))
+    try await phone.store.updateCard(edited.id) { $0.body = "手机离线时改过了" }
+    try await phone.store.purgeCard(deleted.id)
+
+    let oldFields = SyncCoordinator.syncedFields.filter { !$0.hasPrefix("\(Self.newTable.rawValue).") && $0 != "cards.\(Self.newColumn)" }
+    try await phone.store.setSyncState(SyncCoordinator.pulledFieldsKey, oldBuildRecordedItsFields ? SyncCoordinator.encode(oldFields) : nil)
+    try await pull(phone)
+
+    #expect(try await phone.store.card(deleted.id) == nil)
+    let kept = try #require(try await phone.store.card(edited.id))
+    #expect(kept.body == "手机离线时改过了" && kept.archivedAt == archived)
+
+    try await push(phone)
+    #expect(try await cloud.records([phone.recordID(deleted.id)]).isEmpty)
+    try await pull(mac)
+    #expect(try await mac.store.card(deleted.id) == nil)
+    let seen = try #require(try await mac.store.card(edited.id))
+    #expect(seen.body == "手机离线时改过了" && seen.archivedAt == archived)
+    try await pull(phone)
+    #expect(try await phone.store.card(deleted.id) == nil)
+  }
+
   private func push(_ rig: Rig) async throws {
     for lane in Lane.allCases {
       let batch = try await rig.coordinator.nextBatch(lane, limit: .max)
