@@ -128,24 +128,26 @@ struct AlertSubscriptions {
     columns[table, default: []].insert(field)
   }
 
-  func desired() -> [CKQuerySubscription] {
-    [
-      alert(.piSessionStates, id: Self.waitingID, flag: AlertPush.alert(.waitingForUser).rawValue, key: Self.waitingKey),
-      alert(.piSessionStates, id: Self.settledID, flag: AlertPush.alert(.settled).rawValue, key: Self.settledKey),
-      alert(.piSessionStates, id: Self.replyID, flag: AlertPush.alert(.awaitsReply).rawValue, key: Self.replyKey),
+  /// `muted`：手机与 iPad 关掉的那几类（`CueStore.pushAlertsMuted`）。同 Mac 的两个开关：等你回答（连 Cue 的急事）、有新回复（做完了、留给你的）。
+  func desired(muted: Set<AlertKind> = []) -> [CKQuerySubscription] {
+    let waiting = !muted.contains(.waitingForUser), replies = muted.isDisjoint(with: [.awaitsReply, .settled])
+    return [
+      waiting ? alert(.piSessionStates, id: Self.waitingID, flag: AlertPush.alert(.waitingForUser).rawValue, key: Self.waitingKey) : nil,
+      replies ? alert(.piSessionStates, id: Self.settledID, flag: AlertPush.alert(.settled).rawValue, key: Self.settledKey) : nil,
+      replies ? alert(.piSessionStates, id: Self.replyID, flag: AlertPush.alert(.awaitsReply).rawValue, key: Self.replyKey) : nil,
       silent(.piSessionStates, id: Self.sessionWakeID, Self.flagged(AlertPush.wake.rawValue), on: [.firesOnRecordCreation, .firesOnRecordUpdate]),
-      alert(.cueMessages, id: Self.cueID, flag: CuePush.alert.rawValue, key: Self.cueKey),
+      waiting ? alert(.cueMessages, id: Self.cueID, flag: CuePush.alert.rawValue, key: Self.cueKey) : nil,
       silent(.cueMessages, id: Self.cueSaidID, Self.flagged(CuePush.wake.rawValue), on: .firesOnRecordCreation),
       silent(
         .deliveryRequests, id: Self.resultID, NSPredicate(format: "status IN %@", [DeliveryStatus.succeeded.rawValue, DeliveryStatus.failed.rawValue]),
         on: [.firesOnRecordCreation, .firesOnRecordUpdate]),
-    ]
+    ].compactMap { $0 }
   }
 
-  func ensure(in store: any SubscriptionStore) async -> AlertSubscriptionStatus {
+  func ensure(in store: any SubscriptionStore, muted: Set<AlertKind> = []) async -> AlertSubscriptionStatus {
     let existing: [CKSubscription.ID: CKSubscription]
     do { existing = try await store.subscriptions() } catch { return Self.status([(nil, error)]) }
-    let wanted = desired()
+    let wanted = desired(muted: muted)
     let wantedIDs = Set(wanted.map(\.subscriptionID))
     let failures: [(id: String?, error: any Error)] = await withTaskGroup(of: (String?, any Error)?.self) { group in
       for id in existing.keys where !wantedIDs.contains(id) && id.hasPrefix(Self.prefix) {

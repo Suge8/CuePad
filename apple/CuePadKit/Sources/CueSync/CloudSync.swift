@@ -145,12 +145,32 @@ public actor CloudSync {
         for await _ in accountChanged { await self?.recheck(generation) }
       },
     ]
+    if Self.subscribesToAlerts {
+      // 手机或 iPad 改了推送开关（本机改的，或别的设备改了同步过来）：照新的对一遍订阅
+      let muted = coordinator.store.observe { try $0.pushAlertsMuted() }
+      run.watchers.append(Task { [weak self] in
+        var first = true
+        do {
+          for try await _ in muted {
+            if first { first = false; continue }
+            await self?.realignAlerts(generation)
+          }
+        } catch {
+          Self.log.error("推送开关的变化不再跟着改订阅：\(String(describing: error), privacy: .public)")
+        }
+      })
+    }
     update(generation) { $0.watchers = run.watchers }
     answerStartWaiters(true)
     await connectNow()
   }
 
   public func stop() async { await stop(becoming: .stopped) }
+
+  private func realignAlerts(_ generation: SyncGeneration) {
+    guard let run = running, run.generation === generation, connected else { return }
+    spawn(generation) { await self.ensureAlertSubscriptions(run.cloud, generation) }
+  }
 
   private func stop(becoming next: Phase) async {
     let run = running
