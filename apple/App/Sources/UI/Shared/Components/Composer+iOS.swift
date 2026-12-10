@@ -5,7 +5,7 @@ import SwiftUI
 
 extension ComposerSource {
     static var fileChoices: [(title: LocalizedStringResource, icon: Icon, source: ComposerSource)] {
-        [("相册", .photoLibrary, .photos)] + (CameraPicker.isAvailable ? [("拍照", .camera, .camera)] : []) + [("文件", .file, .files)]
+        [(LocalizedStringResource("相册", table: "Menu"), .photoLibrary, .photos)] + (CameraPicker.isAvailable ? [(LocalizedStringResource("拍照", table: "Menu"), .camera, .camera)] : []) + [(LocalizedStringResource("文件", table: "Menu"), .file, .files)]
     }
 }
 

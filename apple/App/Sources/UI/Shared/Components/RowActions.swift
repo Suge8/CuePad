@@ -16,15 +16,18 @@ enum ActionTone: Sendable {
     }
 }
 
+/// 一行上的一个动作：滑出来的钮与读屏用 `title`（句式），放进菜单用 `menuTitle`（Menu 表，标题式）。
 struct RowAction {
     let title: LocalizedStringResource
+    let menuTitle: LocalizedStringResource
     let icon: Icon
     let tone: ActionTone
     let enabled: Bool
     let run: () -> Void
 
-    init(_ title: LocalizedStringResource, icon: Icon, tone: ActionTone = .neutral, enabled: Bool = true, run: @escaping () -> Void) {
+    init(_ title: LocalizedStringResource, menu menuTitle: LocalizedStringResource, icon: Icon, tone: ActionTone = .neutral, enabled: Bool = true, run: @escaping () -> Void) {
         self.title = title
+        self.menuTitle = menuTitle
         self.icon = icon
         self.tone = tone
         self.enabled = enabled
@@ -43,15 +46,17 @@ struct RowSwipes {
 }
 
 struct RowActionButtons: View {
+    enum Place { case menu, swipe, spoken }
+
     let actions: [RowAction]
-    var tinted = false
+    let place: Place
     @Environment(\.palette) private var palette
 
     var body: some View {
         ForEach(actions.keyed, id: \.key) { item in
             let action = item.action
-            Button(action.title, icon: action.icon, role: action.tone == .destructive ? .destructive : nil, action: action.run)
-                .tint(tinted ? action.tone.fill(palette) : nil)
+            Button(place == .menu ? action.menuTitle : action.title, icon: action.icon, role: action.tone == .destructive ? .destructive : nil, action: action.run)
+                .tint(place == .swipe ? action.tone.fill(palette) : nil)
                 .disabled(!action.enabled)
         }
     }
@@ -79,8 +84,8 @@ private struct ListSwipes: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .swipeActions(edge: .leading) { RowActionButtons(actions: swipes.leading, tinted: true) }
-            .swipeActions(edge: .trailing) { RowActionButtons(actions: swipes.trailing, tinted: true) }
+            .swipeActions(edge: .leading) { RowActionButtons(actions: swipes.leading, place: .swipe) }
+            .swipeActions(edge: .trailing) { RowActionButtons(actions: swipes.trailing, place: .swipe) }
     }
 }
 
@@ -122,7 +127,7 @@ private struct SwipeRow: ViewModifier {
             .gesture(HorizontalPan(allows: claims, changed: drag, ended: end))
             .sensoryFeedback(.impact(weight: .medium), trigger: armed) { !$0 && $1 }
             .onChange(of: OpenSwipe.shared.row) { _, open in if open != row, offset != 0 { settle(0) } }
-            .accessibilityActions { RowActionButtons(actions: swipes.leading + swipes.trailing) }
+            .accessibilityActions { RowActionButtons(actions: swipes.leading + swipes.trailing, place: .spoken) }
     }
 
     private var buttons: some View {

@@ -86,7 +86,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# Principles\n\nUse the newest, lightest approach. Code, docs, and tests are liabilities; every line needs a reason.\n\n# Git\n\nNo reset, stash, or push --force in checkouts you didn't create.\n\n# Replies\n\nBe direct; drop pleasantries and repetition."
+            "value" : "# Principles\n\nUse the newest, lightest approach. Code, docs, and tests are liabilities; every line needs a reason.\n\n# Git\n\nNo reset, stash, or push --force in checkouts you didn’t create.\n\n# Replies\n\nBe direct; drop pleasantries and repetition."
           }
         },
         "zh-Hans" : {
@@ -102,7 +102,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# Principles\n\nUse the newest, lightest approach. Code, docs, and tests are liabilities; every line needs a reason.\n\n# Collaboration\n\nCheck the code and primary sources before concluding; verify both the user's claims and your own memory.\n\n# Replies\n\nBe direct; drop pleasantries and repetition."
+            "value" : "# Principles\n\nUse the newest, lightest approach. Code, docs, and tests are liabilities; every line needs a reason.\n\n# Collaboration\n\nCheck the code and primary sources before concluding; verify both the user’s claims and your own memory.\n\n# Replies\n\nBe direct; drop pleasantries and repetition."
           }
         },
         "zh-Hans" : {
@@ -326,7 +326,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Six people reconnecting at once keep their order"
+            "value" : "Six people reconnect at once, order holds"
           }
         },
         "zh-Hans" : {
@@ -732,7 +732,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left “%@” for you to reply"
+            "value" : "Left “%@” for you"
           }
         },
         "zh-Hans" : {
@@ -780,7 +780,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left “billing” for you to reply"
+            "value" : "Left “billing” for you"
           }
         },
         "zh-Hans" : {
@@ -796,7 +796,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left “deploy” for you to reply"
+            "value" : "Left “deploy” for you"
           }
         },
         "zh-Hans" : {
@@ -812,7 +812,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left “notes-edit” for you to reply"
+            "value" : "Left “notes-edit” for you"
           }
         },
         "zh-Hans" : {
@@ -828,7 +828,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“notes” left for you to reply"
+            "value" : "Left “notes” for you"
           }
         },
         "zh-Hans" : {
@@ -892,7 +892,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro · ¥68 · Unlimited projects"
+            "value" : "Pro · ¥68 · unlimited projects"
           }
         },
         "zh-Hans" : {
@@ -940,7 +940,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Personal Site"
+            "value" : "Personal site"
           }
         },
         "zh-Hans" : {
@@ -1100,7 +1100,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Handoff Materials"
+            "value" : "Handoff materials"
           }
         },
         "zh-Hans" : {
@@ -1452,7 +1452,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Done — here is how it looks on staging."
+            "value" : "Done. Here’s how it looks on staging."
           }
         },
         "zh-Hans" : {
@@ -1996,7 +1996,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Speaking Order Fix"
+            "value" : "Speaking order fix"
           }
         },
         "zh-Hans" : {
@@ -2156,7 +2156,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weekly Meeting · Speaking Order"
+            "value" : "Weekly meeting · speaking order"
           }
         },
         "zh-Hans" : {
@@ -2588,7 +2588,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Failed"
+            "value" : "failed"
           }
         },
         "zh-Hans" : {
@@ -2780,7 +2780,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pricing Comparison"
+            "value" : "Pricing comparison"
           }
         },
         "zh-Hans" : {
@@ -3580,7 +3580,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get Started"
+            "value" : "Get started"
           }
         },
         "zh-Hans" : {
@@ -4412,7 +4412,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Investigate leftover sockets\n\nAfter a force quit the socket isn't removed. Check the kqueue exit notification.\n%@"
+            "value" : "Investigate leftover sockets\n\nAfter a force quit the socket isn’t removed. Check the kqueue exit notification.\n%@"
           }
         },
         "zh-Hans" : {
@@ -4492,7 +4492,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Push and Release"
+            "value" : "Push and release"
           }
         },
         "zh-Hans" : {
@@ -4700,7 +4700,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The changes are sizable. I am handing each part to a subagent to review."
+            "value" : "It’s a big diff, so I’m giving each part to a subagent to review."
           }
         },
         "zh-Hans" : {
@@ -5132,7 +5132,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Old Landing Page"
+            "value" : "Old landing page"
           }
         },
         "zh-Hans" : {
@@ -5196,7 +5196,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The operation couldn't be completed. (CKErrorDomain error 15.) (<CKError 0x6000: \"Server Rejected Request\" (15/2000); server message = \"Internal server error\">)"
+            "value" : "The operation couldn’t be completed. (CKErrorDomain error 15.) (<CKError 0x6000: \"Server Rejected Request\" (15/2000); server message = \"Internal server error\">)"
           }
         },
         "zh-Hans" : {
@@ -5212,7 +5212,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find out why the token can't be read from the keychain"
+            "value" : "Find out why the token can’t be read from the keychain"
           }
         },
         "zh-Hans" : {
@@ -5436,7 +5436,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Summarize yesterday's progress across projects and send it to my phone"
+            "value" : "Summarize yesterday’s progress across projects and send it to my phone"
           }
         },
         "zh-Hans" : {
@@ -5804,7 +5804,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Canvas Zoom"
+            "value" : "Canvas zoom"
           }
         },
         "zh-Hans" : {
@@ -5852,7 +5852,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign In"
+            "value" : "Sign in"
           }
         },
         "zh-Hans" : {
@@ -6492,7 +6492,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The type check says `firstJoinedAt` may be missing: older records don't have the field. I'll fall back to `joinedAt`, then run the tests."
+            "value" : "The type check says `firstJoinedAt` may be missing: older records don’t have the field. I’ll fall back to `joinedAt`, then run the tests."
           }
         },
         "zh-Hans" : {
@@ -6684,7 +6684,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contact Us"
+            "value" : "Contact us"
           }
         },
         "zh-Hans" : {
@@ -6796,7 +6796,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added “Six people reconnecting at once keep their order”; running it"
+            "value" : "Added “Six people reconnect at once, order holds”; running it"
           }
         },
         "zh-Hans" : {
@@ -7260,7 +7260,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything for the review is here: the retro, the homepage colors, and last week's exported logs."
+            "value" : "Everything for the review is here: the retro, the homepage colors, and last week’s exported logs."
           }
         },
         "zh-Hans" : {
@@ -7724,7 +7724,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "23 commits this week, mostly sync and the Agent page."
+            "value" : "23 commits this week, mostly sync and the agent page."
           }
         },
         "zh-Hans" : {
@@ -8012,7 +8012,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconnect Test Report"
+            "value" : "Reconnect test report"
           }
         },
         "zh-Hans" : {
@@ -8124,7 +8124,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The queue sorts by `joinedAt`, and anyone who reconnects gets a new timestamp. I'll finish the assertions first, then rerun to see if anything else fails."
+            "value" : "The queue sorts by `joinedAt`, and anyone who reconnects gets a new timestamp. I’ll finish the assertions first, then rerun to see if anything else fails."
           }
         },
         "zh-Hans" : {
@@ -8316,7 +8316,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Homepage Redesign"
+            "value" : "Homepage redesign"
           }
         },
         "zh-Hans" : {

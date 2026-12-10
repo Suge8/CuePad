@@ -194,7 +194,7 @@ final class LivePreview: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
         #if os(macOS)
         if let http = navigationResponse.response as? HTTPURLResponse, http.statusCode >= 400 {
-            record.note("network", "\(navigationResponse.isForMainFrame ? "页面" : "框") \(http.url?.absoluteString ?? "") → \(http.statusCode)")
+            record.note("network", "\(navigationResponse.isForMainFrame ? String(localized: "页面") : String(localized: "框")) \(http.url?.absoluteString ?? "") → \(http.statusCode)")
         }
         #endif
         return .allow
@@ -212,7 +212,7 @@ final class LivePreview: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
         #if os(macOS)
-        if (error as NSError).code != NSURLErrorCancelled { record.note("network", "页面载不出：\(error.localizedDescription)") }
+        if (error as NSError).code != NSURLErrorCancelled { record.note("network", String(localized: "页面载不出：\(error.localizedDescription)")) }
         #endif
         guard Self.unreachable(error) else { return }
         phase = painted ? .stopped : .waiting

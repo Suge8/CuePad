@@ -13,14 +13,14 @@ final class MacExecutor {
     private let library: AgentLibraryFiles
     private let fetchFile: FileFetching
     private let refreshQuota: AccountQuotas.Query
-    private let reportIssue: @MainActor (String) -> Void
+    private let reportIssue: @MainActor (AppServices.StartupIssue) -> Void
     private var running: DeliveryExecutor?
 
     init(
         store: CueStore, bridge: Bridge, runtimes: [AgentKind: any AgentRuntime], hostID: String, workspaces: Workspaces, recorder: StateRecorder,
         library: AgentLibraryFiles, fetchFile: @escaping FileFetching,
         refreshQuota: @escaping AccountQuotas.Query,
-        reportIssue: @escaping @MainActor (String) -> Void
+        reportIssue: @escaping @MainActor (AppServices.StartupIssue) -> Void
     ) {
         self.store = store
         self.bridge = bridge
@@ -37,8 +37,8 @@ final class MacExecutor {
     func start() async throws {
         guard running == nil else { return }
         let executor = DeliveryExecutor(store: store, hostID: hostID, timing: store.timing, onIssue: { [reportIssue] error in
-            let message = String(localized: "处理投送请求时读写资料库失败：\(error.localizedDescription)")
-            Task { @MainActor in reportIssue(message) }
+            let issue = AppServices.StartupIssue(String(localized: "手机或 iPad 发来的一句没处理完：资料库读写出错"), error)
+            Task { @MainActor in reportIssue(issue) }
         }, fetchFile: { [fetchFile] key in _ = try await fetchFile(key) }, recover: { [store, bridge] request in
             await DeliveryConfirmation(store: store, bridge: bridge).recover(request)
         }, preparation: { [bridge] request in
@@ -119,7 +119,7 @@ final class MacExecutor {
         do {
             try await store.linkDeliveredCard(request, toSession: session.sessionID)
         } catch {
-            reportIssue(String(localized: "处理投送请求时读写资料库失败：\(error.localizedDescription)"))
+            reportIssue(AppServices.StartupIssue(String(localized: "发出去的话没能和它的灵感连上"), error))
         }
         guard !session.confirmsFromHistory else {
             return DeliveryConfirmation(store: store, bridge: bridge).pending(in: session)
@@ -133,7 +133,7 @@ final class MacExecutor {
         do {
             try await store.recordDelivery(request, content: content, to: target)
         } catch {
-            reportIssue(String(localized: "处理投送请求时读写资料库失败：发送已完成，但没能记下这次发送：\(error.localizedDescription)"))
+            reportIssue(AppServices.StartupIssue(String(localized: "话已经发给 Agent，但没能记进发送记录"), error))
         }
     }
 
@@ -157,7 +157,7 @@ final class MacExecutor {
         let line = try content.agentText(from: store.files, imagesAsFiles: true).trimmingCharacters(in: .whitespacesAndNewlines)
         try await bridge.command(line, opener: TurnOpener(delivery: request.id, cue: request.isFromCue), in: id)
         do { try await store.linkDeliveredCard(request, toSession: ref) } catch {
-            reportIssue(String(localized: "处理投送请求时读写资料库失败：\(error.localizedDescription)"))
+            reportIssue(AppServices.StartupIssue(String(localized: "发出去的话没能和它的灵感连上"), error))
         }
     }
 

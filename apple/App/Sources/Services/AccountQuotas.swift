@@ -78,11 +78,11 @@ final class AccountQuotas {
 
 extension AppServices {
     func startAccountQuotas() {
-        follow(reporting: { .syncUnavailable(String(localized: "读取额度失败，额度不再更新：\(String(describing: $0))")) }) {
+        follow(stopping: { String(localized: "额度不再更新：看到的停在出错前") }) {
             try await self.accountQuotas.follow(self.store) { await self.alerts?.remind($0) }
         }
         #if os(iOS)
-        follow(reporting: { .syncUnavailable(String(localized: "读取 Mac 列表失败，额度不再更新：\(String(describing: $0))")) }) {
+        follow(stopping: { String(localized: "额度不再更新：看到的停在出错前") }) {
             try await self.accountQuotas.followMacs(self.store)
         }
         #endif

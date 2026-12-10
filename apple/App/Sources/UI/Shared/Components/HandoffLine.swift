@@ -34,7 +34,7 @@ struct HandoffButton: View {
 
     var body: some View {
         if let handoff = workspace.handoff(of: session) {
-            Button("打开 \(handoff.name)", icon: CueTrace.icon(handoff.kind)) { workspace.open(handoff.target) }
+            Button(LocalizedStringResource("打开 \(handoff.name)", table: "Menu"), icon: CueTrace.icon(handoff.kind)) { workspace.open(handoff.target) }
         }
     }
 }

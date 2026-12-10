@@ -15,7 +15,7 @@ extension AppServices {
         startSessionFeed()
         startAccountQuotas()
         startForeground()
-        follow(reporting: { .syncUnavailable(String(localized: "这台手机开着的页没能写下：\(String(describing: $0))")) }) { [viewer] in try await viewer.keep() }
+        follow(stopping: { String(localized: "这台设备开着哪一页不再同步给 Mac") }) { [viewer] in try await viewer.keep() }
         followFront(viewer)
         startDiagnostics()
         follow { for await ready in Observations({ self.knowsActivityState }) where ready { await self.cueActivity?.syncReady() } }

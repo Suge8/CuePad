@@ -17,7 +17,7 @@ enum Help {
 
       Commands: \(Command.nouns.joined(separator: ", ")); options and output fields: cuepad <command> --help (e.g. cuepad card add --help).
       Default scope: run inside a project bound to a directory, commands read and write only that project; --project picks one, --all-projects lifts the limit; anything added elsewhere goes to the default project.
-      In a sandbox, the library and CuePad are both outside it: request to run writing commands (show, live, add, done, move, etc.) and the live verbs (snapshot, click, etc., which connect to CuePad) outside the sandbox.
+      In a sandbox, the library and CuePad are both outside it: request to run writing commands (show, live, add, move, etc.) and the live verbs (snapshot, click, etc., which connect to CuePad) outside the sandbox.
       --json prints JSON (on failure stderr is {"error":{"code","message"}}); exit code 0 success, 1 runtime error, 2 usage error.
       Isolated library: CUEPAD_LIBRARY_DIR=<absolute path>; the default is CuePad.app's library (open the app once first); builds from source use ~/Library/Application Support/CuePad Dev.
       """

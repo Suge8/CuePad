@@ -30,7 +30,7 @@ private struct TaskSpoken<More: View>: ViewModifier {
         let done = check.done(task)
         content
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([title, subtasks.map(TaskCopy.progress), next?.speech, aside].compactMap { $0 }.joined(separator: "，"))
+            .accessibilityLabel(Dotted(title, subtasks.map(TaskCopy.progress), next?.speech, aside).spoken)
             .accessibilityValue(TaskSpeech.value(done ? .done : task.status))
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(activate == nil ? checkWord(done: done) : "")
@@ -45,7 +45,7 @@ private struct TaskSpoken<More: View>: ViewModifier {
                 case .agent: Button("看 Agent 的近况", action: follow)
                 case nil: EmptyView()
                 }
-                RowActionButtons(actions: TaskStructure.spoken.compactMap { $0.rowAction(on: task, in: workspace, structure: structure) })
+                RowActionButtons(actions: TaskStructure.spoken.compactMap { $0.rowAction(on: task, in: workspace, structure: structure) }, place: .spoken)
             }
     }
 

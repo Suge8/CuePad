@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """界面文字的目录：App/Strings/Localizable.xcstrings（源语言简体中文，译文英文；App、小组件、分享与通知扩展共用，
-CuePadKit 的字查主程序这份，String(localized:) 默认就是 main bundle）与 App/Sources/UI/Debug/Demo.xcstrings（演示库的内容，
+CuePadKit 的字查主程序这份，String(localized:) 默认就是 main bundle）、App/Strings/Menu.xcstrings（菜单项，表名 Menu，英文标题式；
+同一句话当按钮又当菜单项时两边各一条键）与 App/Sources/UI/Debug/Demo.xcstrings（演示库的内容，
 表名 Demo，只进 Debug 构建）。键是编译器从字面量抽出的中文原文，不手写键。
   strings.py sync    用 mac 与 ios 构建留下的 .stringsdata 更新目录（xc.sh strings 先编两端再调它）：新字进来等翻译，代码里没了的删掉；
                      缺英文的写进 apple/.derived/strings-todo.json（键 → 出处）
@@ -13,7 +14,8 @@ import json, os, re, subprocess, sys
 from glob import glob
 
 APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CATALOGS = {"Localizable": f"{APPLE}/App/Strings/Localizable.xcstrings", "Demo": f"{APPLE}/App/Sources/UI/Debug/Demo.xcstrings"}
+CATALOGS = {"Localizable": f"{APPLE}/App/Strings/Localizable.xcstrings", "Menu": f"{APPLE}/App/Strings/Menu.xcstrings",
+            "Demo": f"{APPLE}/App/Sources/UI/Debug/Demo.xcstrings"}
 BUILD = f"{APPLE}/.derived/Build/Intermediates.noindex"
 TODO = f"{APPLE}/.derived/strings-todo.json"
 APP_TARGETS = ("CuePad", "CuePadWidget", "CuePadShare", "CuePadNotify")  # 测试目标与命令行工具的字不上界面

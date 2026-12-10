@@ -66,6 +66,7 @@ struct IOSEditorHost: UIViewRepresentable {
             }
         }
         view.accessibilityLabel = String(localized: "正文")
+        view.accessibilityIdentifier = "card-body"
         // 同 `RouteView` 的柔边：那里的 `scrollEdgeEffectStyle` 传不进 UIKit 的滚动视图，默认是带分隔线的实底，滚进页头时一刀切开
         view.topEdgeEffect.style = .soft
         if fits {

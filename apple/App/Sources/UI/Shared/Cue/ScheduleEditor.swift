@@ -22,8 +22,8 @@ struct ScheduleDraft: Equatable {
 
     init(_ line: CueMemoryLine? = nil, now: Date = .now) {
         let calendar = Calendar.current
-        let hourLater = now.addingTimeInterval(3600)
-        var date = line?.remindAt ?? calendar.date(bySetting: .minute, value: 0, of: hourLater) ?? hourLater
+        let nextHour = (calendar.dateInterval(of: .hour, for: now)?.start ?? now).addingTimeInterval(3600)
+        var date = line?.remindAt ?? nextHour
         let rule = line?.repeats
         if let rule { date = calendar.date(bySettingHour: rule.hour, minute: rule.minute, second: 0, of: date) ?? date }
         self.date = date

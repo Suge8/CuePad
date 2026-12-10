@@ -57,6 +57,8 @@ struct LiveFigure: View {
     let handoff: FigureHandoff
     /// 接在右边第一行末尾。它画在留在原处的那一层里（`Unlifted`），界面树上设的环境带不进那一层：开合、悬停都由这份值带进去
     var helpers: SubagentReadout?
+    /// 摆在 Cue 页的天上：说的那句垫一层玻璃（`onSky`），夜里与深色的天上也读得清。同 `helpers`，由值带进去
+    var onSky = false
     @State private var stage = Stage.absent
     @State private var arrives = false
     @State private var arrivedAt = Date.now
@@ -155,7 +157,7 @@ struct LiveFigure: View {
                     }
                     .opacity(plays || !fading ? 1 : 0)
                     .animation(Motion.fade, value: fading)
-                FigureStatus(live: shown, since: shown.since ?? arrivedAt, helpers: helpers)
+                FigureStatus(live: shown, since: shown.since ?? arrivedAt, helpers: helpers, onSky: onSky)
                     .opacity(fading || !speaks ? 0 : 1)
                     .animation(Motion.fade, value: speaks)
             }
@@ -214,9 +216,14 @@ private struct FigureStatus: View {
     let live: FigureLive
     let since: Date
     let helpers: SubagentReadout?
+    let onSky: Bool
     @Environment(\.palette) private var palette
 
     var body: some View {
+        if onSky { status.onSky() } else { status }
+    }
+
+    private var status: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 DoingLine(text: live.verb).font(Typography.bodyStrong).lineLimit(1)

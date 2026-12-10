@@ -61,7 +61,6 @@ private struct IdeaEditing: ViewModifier {
                 editing = made
                 self.made(made)
             }
-            .onChange(of: card?.deletedAt != nil) { _, deleted in if deleted { gone() } }
             .onChange(of: card.map { $0.isTask || $0.parentID != nil }) { _, moved in
                 guard moved == true, let card else { return }
                 gone()

@@ -180,6 +180,15 @@ nonisolated extension SessionShown {
 
     init(state: Open<WorkState>) { status = Self.status(of: state, failure: nil) }
 
+    /// Cue 留给你的会话（`CueTally.replies`）在等你里的样子：歇下的是新回复；被打断、出错的照实说，不当成答完了。
+    static func leftToYou(_ session: SessionState) -> Status {
+        let reported = status(of: session.runtimeState, failure: session.failure?.known)
+        switch reported {
+        case .interrupted, .failed: return reported
+        default: return .awaitsReply
+        }
+    }
+
     private static func status(of state: Open<WorkState>, failure: FailureKind?) -> Status {
         switch state.known {
         case .thinking, .tool, .delegating, .reviewing, .compacting: .working(state.known!)
