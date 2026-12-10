@@ -86,12 +86,11 @@ nonisolated struct ReplyNote: Identifiable, Equatable, Codable, Sendable {
     private static func picked(_ elements: [Element]) -> String {
         guard !elements.isEmpty else { return "" }
         let lines = elements.map { element in
-            var parts = ["页面 \(element.page)", "选择器 \(element.selector)", "<\(element.tag)>" + (element.text.isEmpty ? "" : "「\(excerpt(element.text))」")]
-            if let component = element.component { parts.append("组件 \(component)") }
-            if let source = element.source { parts.append("源码 \(source)") }
-            return "- " + parts.joined(separator: "，")
+            let tag = "<\(element.tag)>" + (element.text.isEmpty ? "" : String(localized: "「\(excerpt(element.text))」"))
+            return "- " + Dotted(String(localized: "页面 \(element.page)"), String(localized: "选择器 \(element.selector)"), tag,
+                                 element.component.map { String(localized: "组件 \($0)") }, element.source.map { String(localized: "源码 \($0)") }).spoken
         }
-        return (["我在活预览里点选的页面元素："] + lines).joined(separator: "\n")
+        return ([String(localized: "我在活预览里点选的页面元素：")] + lines).joined(separator: "\n")
     }
 
     private static func comments(_ notes: [ReplyNote]) -> String {

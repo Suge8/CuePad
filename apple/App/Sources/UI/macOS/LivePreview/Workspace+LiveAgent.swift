@@ -34,7 +34,7 @@ extension Workspace {
     }
 
     private func performLive(_ request: LiveChannel.Request, _ id: UUID) async -> LiveChannel.Reply {
-        guard !Task.isCancelled else { return .refused("取消了") }
+        guard !Task.isCancelled else { return .refused(String(localized: "取消了")) }
         do {
             let session = request.session
             switch request.op {
@@ -52,7 +52,7 @@ extension Workspace {
         } catch let refusal as LiveRefusal {
             return .refused(refusal.text)
         } catch is CancellationError {
-            return .refused("取消了")
+            return .refused(String(localized: "取消了"))
         } catch {
             return .refused(error.localizedDescription)
         }
@@ -64,7 +64,7 @@ extension Workspace {
         defer { preview.agent.used = .now }
         var reply = try await work(preview)
         if rebuilt {
-            reply.text = "（这个预览闲置超过 \(Self.liveIdle.components.seconds / 60) 分钟被释放过，这是重新载入的页面：之前页面里的状态与登录都没了）\n" + reply.text
+            reply.text = String(localized: "（这个预览闲置超过 \(Self.liveIdle.components.seconds / 60) 分钟被释放过，这是重新载入的页面：之前页面里的状态与登录都没了）\n") + reply.text
         }
         return reply
     }

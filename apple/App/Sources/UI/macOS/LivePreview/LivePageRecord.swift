@@ -12,7 +12,7 @@ final class LivePageRecord: NSObject, WKScriptMessageHandler {
 
         var line: String {
             let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-            return "[\(level)] \(lines[0])" + (source.map { "（\($0)）" } ?? "") + lines.dropFirst().map { "\n    " + $0 }.joined()
+            return "[\(level)] \(lines[0])" + (source.map { String(localized: "（\($0)）") } ?? "") + lines.dropFirst().map { "\n    " + $0 }.joined()
         }
         var isProblem: Bool { ["error", "warn", "network", "dialog"].contains(level) }
     }
@@ -61,14 +61,14 @@ final class LivePageRecord: NSObject, WKScriptMessageHandler {
                 documents = [:]
                 self.main = token
                 pending = 0
-                if let url = body["url"] as? String, url != "about:blank" { note("page", "到了 \(url)") }
+                if let url = body["url"] as? String, url != "about:blank" { note("page", String(localized: "到了 \(url)")) }
             }
             documents[token] = Document(info: message.frameInfo, url: body["url"] as? String ?? "", main: main)
         } else if message.name == Self.logChannel, let level = body["level"] as? String {
             let text = body["text"] as? String ?? ""
             if level == "pending" { return pending = max(0, pending + (Int(text) ?? 0)) }
-            let frame = message.frameInfo.isMainFrame ? nil : "框 \(body["page"] as? String ?? "")"
-            note(level, text, source: [body["source"] as? String, frame].compactMap(\.self).joined(separator: "，").nonEmpty)
+            let frame = message.frameInfo.isMainFrame ? nil : String(localized: "框 \(body["page"] as? String ?? "")")
+            note(level, text, source: Dotted(body["source"] as? String, frame).spoken.nonEmpty)
         }
     }
 
