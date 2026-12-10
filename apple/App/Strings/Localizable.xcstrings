@@ -1115,7 +1115,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ couldn't be saved on this device. Will retry on next sync."
+            "value" : "%@ couldn't be saved on this device. It will retry on the next sync."
           }
         },
         "zh-Hans" : {
