@@ -123,7 +123,7 @@ struct SelectableText: UIViewRepresentable {
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             guard let notes, let place = notes.place(range) else { return nil }
-            let annotate = UIAction(title: String(localized: "批注"), image: Icon.said.platformImage) { _ in notes.annotate(place) }
+            let annotate = UIAction(title: String(localized: "批注", table: "Menu"), image: Icon.said.platformImage) { _ in notes.annotate(place) }
             return UIMenu(children: [annotate] + suggestedActions)
         }
 

@@ -28,7 +28,9 @@ struct CueTrace: View {
     }
 
     static func words(_ touch: CueActivity.Touch, name: Color) -> Text {
-        Text("\(CueActivity.verb(touch.kind) ?? "") \(Text(touch.name).foregroundStyle(name))")
+        var shown = AttributedString(CueActivity.line(touch))
+        if let range = shown.range(of: touch.name, options: .backwards) { shown[range].foregroundColor = name }
+        return Text(shown)
     }
 
     @ViewBuilder private func line(_ touch: CueActivity.Touch) -> some View {

@@ -51,7 +51,7 @@ struct CueTierMenu: View {
         Menu {
             ChoiceMenuItems(sections: tier.choices(of: sessionID, in: workspace))
         } label: {
-            Label("交给 \(name)", icon: .cue)
+            Label(LocalizedStringResource("交给 \(name)", table: "Menu"), icon: .cue)
             Text(verbatim: String(localized: tier.title(name)))
         }
     }
@@ -61,7 +61,7 @@ extension CueTier {
     func choices(of sessionID: String, in workspace: Workspace) -> [ChoiceMenu.Section] {
         let name = workspace.cue.name
         return [ChoiceMenu.Section(choices: CueTier.allCases.map { option in
-            ChoiceMenu.Choice(title: option.title(name), subtitle: option.detail, checked: option == self) {
+            ChoiceMenu.Choice(title: option.menuTitle(name), subtitle: option.detail, checked: option == self) {
                 workspace.perform { try await $0.setTier(option, of: sessionID) }
             }
         })]
@@ -72,6 +72,14 @@ extension CueTier {
         case .yours: "自己来"
         case .push: "\(name) 推进"
         case .full: "\(name) 全权"
+        }
+    }
+
+    func menuTitle(_ name: String) -> LocalizedStringResource {
+        switch self {
+        case .yours: LocalizedStringResource("自己来", table: "Menu")
+        case .push: LocalizedStringResource("\(name) 推进", table: "Menu")
+        case .full: LocalizedStringResource("\(name) 全权", table: "Menu")
         }
     }
 

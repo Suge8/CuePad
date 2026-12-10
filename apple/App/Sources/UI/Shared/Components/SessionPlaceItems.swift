@@ -14,13 +14,13 @@ struct SessionPlaceItems: View {
     var body: some View {
         if session.folder != nil, workspace.livesHere(session) {
             if let editor = FolderEditor.app {
-                Button("在 \(FileManager.default.displayName(atPath: editor.path)) 中打开", icon: .editFile) { workspace.openFolder(of: session, with: editor) }
+                Button(LocalizedStringResource("在 \(FileManager.default.displayName(atPath: editor.path)) 中打开", table: "Menu"), icon: .editFile) { workspace.openFolder(of: session, with: editor) }
             }
             if let kind = session.agent.known, services.agents.status(kind)?.executable != nil {
                 // 在跑时不给：接着之前要先让 CuePad 托管的那个进程歇下，两个进程不同时写一个会话
-                Button("在终端里接着", icon: .terminal) { workspace.resumeInTerminal(session) }.disabled(session.canStop)
+                Button(LocalizedStringResource("在终端里接着", table: "Menu"), icon: .terminal) { workspace.resumeInTerminal(session) }.disabled(session.canStop)
             }
-            Button("复制工作目录路径", icon: .copy) { workspace.copyFolder(of: session) }
+            Button(LocalizedStringResource("复制工作目录路径", table: "Menu"), icon: .copy) { workspace.copyFolder(of: session) }
         }
     }
 }

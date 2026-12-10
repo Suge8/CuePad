@@ -55,7 +55,7 @@ private struct SkillRow: View {
             .buttonStyle(.row)
             #if os(macOS)
             .contextMenu {
-                Button("在访达中显示", icon: .folder) { workspace.revealSkill(skill.path) }.menuIcons()
+                Button(LocalizedStringResource("在访达中显示", table: "Menu"), icon: .folder) { workspace.revealSkill(skill.path) }.menuIcons()
             }
             #endif
     }

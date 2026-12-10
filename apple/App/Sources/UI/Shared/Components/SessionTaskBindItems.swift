@@ -8,7 +8,7 @@ struct SessionTaskBindItems: View {
 
     var body: some View {
         let using = link.tasks.filter { $0.task.piSessionID == session.sessionID }
-        Menu("绑定到任务", icon: .link) {
+        Menu(LocalizedStringResource("绑定到任务", table: "Menu"), icon: .link) {
             ForEach(using) { item in
                 Toggle(Dotted(item.parent?.title, item.task.title).visible, isOn: .constant(true))
             }
@@ -19,11 +19,11 @@ struct SessionTaskBindItems: View {
                 }
             }
             if using.isEmpty, link.bindable.isEmpty {
-                Button("本项目没有可绑定的任务") {}.disabled(true)
+                Button(LocalizedStringResource("本项目没有可绑定的任务", table: "Menu")) {}.disabled(true)
             }
         }
         if !using.isEmpty {
-            Menu("解除绑定", icon: .unlink) {
+            Menu(LocalizedStringResource("解除绑定", table: "Menu"), icon: .unlink) {
                 ForEach(using) { item in
                     Button(Dotted(item.parent?.title, item.task.title).visible) {
                         let task = item.task.id

@@ -155,7 +155,7 @@ extension CueTextView {
                 head.append(item)
             }
         }
-        let insert = NSMenuItem(title: String(localized: "插入文件…"), action: #selector(chooseFiles(_:)), keyEquivalent: "")
+        let insert = NSMenuItem(title: String(localized: "插入文件…", table: "Menu"), action: #selector(chooseFiles(_:)), keyEquivalent: "")
         insert.target = self
         head += [insert, .separator()]
         for (index, item) in head.enumerated() { menu.insertItem(item, at: index) }

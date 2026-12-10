@@ -36,7 +36,22 @@ public enum CueActivity {
     }
   }
 
-  public static func line(_ touch: Touch) -> String { "\(verb(touch.kind) ?? "") \(touch.name)" }
+  /// 与界面上那一行（`CueTrace.words`）同一批键：英文的语序随动作变，不拿动词与名字直接拼。
+  public static func line(_ touch: Touch) -> String {
+    let name = touch.name
+    return switch touch.kind {
+    case .read: String(localized: "查看 \(name)")
+    case .talk: String(localized: "发给 \(name)")
+    case .add: String(localized: "建任务 \(name)")
+    case .start: String(localized: "启动 \(name)")
+    case .stop: String(localized: "收掉 \(name)")
+    case .done: String(localized: "做完 \(name)")
+    case .leave: String(localized: "留给你 \(name)")
+    case .schedule: String(localized: "新建 定时 \(name)")
+    case .edit: String(localized: "修改 \(name)")
+    case .command, .search, .other, .said, .ask: name
+    }
+  }
 
   public static func touches(_ tools: ChatMessage.Tools?) -> [Touch] {
     var touches: [Touch] = []
