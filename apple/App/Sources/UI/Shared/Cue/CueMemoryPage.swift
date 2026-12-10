@@ -52,7 +52,7 @@ struct CueMemoryPage: View {
             }
             .frame(minHeight: CueListMetrics.field)
             if tooLong {
-                Text(verbatim: String(localized: "一条最多 \(CueMemoryLine.maxBytes) 字节，拆成几条记")).font(Typography.meta).foregroundStyle(palette.failure)
+                Text(verbatim: String(localized: "太长了，拆成几条记")).font(Typography.meta).foregroundStyle(palette.failure)
                     .padding(.bottom, Spacing.group)
             }
         }
@@ -119,8 +119,7 @@ private struct PinnedUsage: View {
     var body: some View {
         let fraction = min(Double(bytes) / Double(CueMemoryLine.pinnedHard), 1)
         let level = UsageLevel(used: fraction)
-        let used = Measurement(value: Double(bytes), unit: UnitInformationStorage.bytes).converted(to: .kilobytes)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
+        let used = fraction.formatted(.percent.precision(.fractionLength(0)))
         HStack(spacing: Spacing.item) {
             MarkedBar(fill: fraction, mark: nil, level: level).frame(width: Self.width)
             Text(verbatim: used).foregroundStyle(level == .critical ? palette.failure : palette.ink3)

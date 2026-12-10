@@ -4776,22 +4776,6 @@
         }
       }
     },
-    "一条最多 %lld 字节，拆成几条记" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to %lld bytes each. Split it into a few."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一条最多 %lld 字节，拆成几条记"
-          }
-        }
-      }
-    },
     "一条记录" : {
       "localizations" : {
         "en" : {
@@ -10728,6 +10712,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "大脑退出了（%@）"
+          }
+        }
+      }
+    },
+    "太长了，拆成几条记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too long. Split it into a few."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太长了，拆成几条记"
           }
         }
       }
