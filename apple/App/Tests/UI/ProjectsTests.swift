@@ -164,7 +164,7 @@ struct ProjectsNavigationTests {
         #expect(phone.currentProject == project.id)
     }
 
-    @Test func 手机_别处删掉正编辑的卡_编辑页收起_删掉正看着的项目_退回书架() async throws {
+    @Test func 手机_别处把正编辑的卡删进回收站_编辑页留着_彻底删掉才收起_删掉正看着的项目_退回书架() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         let card = try await store.createCard(in: project.id, body: "一条")
         let phone = navigation()
@@ -174,8 +174,13 @@ struct ProjectsNavigationTests {
         phone.select(.shelf)
         phone.push(.project(project.id))
         phone.showEditor(card.id)
+        let editing = phone.path
         _ = try await store.trashCard(card.id)
-        try await eventually("编辑页收起") { phone.path == [.project(project.id)] }
+        try await eventually("读到它进了回收站") { try await store.card(card.id)?.deletedAt != nil }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(phone.path == editing, "只进了回收站：编辑页留着，接着敲的字不丢")
+        try await store.purgeCard(card.id)
+        try await eventually("彻底删掉后编辑页收起") { phone.path == [.project(project.id)] }
         phone.push(.session(UUID(), sessionID: "a"))
         try await store.trashProject(project.id)
         try await eventually("项目那一格退回书架") { phone.narrowStack(.projects).isEmpty }
@@ -184,7 +189,7 @@ struct ProjectsNavigationTests {
         #expect(phone.mainRoute == .shelf)
     }
 
-    @Test func iPad宽屏_别处删掉正编辑的卡_编辑收起_删掉正看着的项目_回到项目列表() async throws {
+    @Test func iPad宽屏_别处把正编辑的卡删进回收站_编辑留着_彻底删掉才收起_删掉正看着的项目_回到项目列表() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         let card = try await store.createCard(in: project.id, body: "一条")
         let pad = navigation()
@@ -196,7 +201,11 @@ struct ProjectsNavigationTests {
         pad.showEditor(card.id)
         #expect(pad.openCard == card.id && pad.mainRoute == .project(project.id))
         _ = try await store.trashCard(card.id)
-        try await eventually("编辑收起") { pad.openCard == nil }
+        try await eventually("读到它进了回收站") { try await store.card(card.id)?.deletedAt != nil }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pad.openCard == card.id, "只进了回收站：编辑器留着，接着敲的字不丢")
+        try await store.purgeCard(card.id)
+        try await eventually("彻底删掉后编辑收起") { pad.openCard == nil }
         #expect(pad.mainRoute == .project(project.id))
         try await store.trashProject(project.id)
         try await eventually("主区离开项目") { pad.mainRoute == .shelf }
