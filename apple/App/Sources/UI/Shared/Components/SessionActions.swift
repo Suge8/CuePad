@@ -25,7 +25,9 @@ struct SessionActions: View {
                 MarkUnreadButton(session: session)
                 OpenLivePreviewButton(session: session)
             }
+            #if os(macOS)
             Section { SessionPlaceItems(session: session) }
+            #endif
             Section {
                 if let complete = Self.complete(session, task: task, in: workspace) { RowActionButtons(actions: [complete]) }
                 if let sleep = Self.sleep(session, task: task, ending: ending, in: workspace) { RowActionButtons(actions: [sleep]) }

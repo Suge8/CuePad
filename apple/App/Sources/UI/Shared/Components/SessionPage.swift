@@ -252,6 +252,7 @@ private struct SessionPaneMarks: View {
     let tier: CueTierButton?
     @Environment(\.palette) private var palette
     #if os(macOS)
+    @Environment(Workspace.self) private var workspace
     @State private var head: GitHead?
     #endif
 
@@ -275,19 +276,19 @@ private struct SessionPaneMarks: View {
         #if os(macOS)
         .animation(Motion.fade, value: head)
         // 分支换了（终端里切走、Agent 开了 worktree）跟着会话的状态变化重读
-        .task(id: GitRead(folder: session.folder, since: session.stateSince)) {
-            head = if let folder = session.folder { await GitHead.read(folder) } else { nil }
+        .task(id: GitRead(session: session.sessionID, since: session.stateSince)) {
+            head = if let directory = try? await workspace.workingDirectory(of: session) { await GitHead.read(directory) } else { nil }
         }
         #endif
     }
 
     #if os(macOS)
     private struct GitRead: Equatable {
-        let folder: String?
+        let session: String
         let since: Date
     }
 
-    /// 工作目录在哪个分支，是 worktree 的跟着写明；悬停看目录。
+    /// 工作目录在哪个分支，是 worktree 的跟着写明。
     private func branch(_ head: GitHead) -> some View {
         HStack(spacing: Spacing.tight) {
             Image(.branch).readerHidden(true)
@@ -296,7 +297,6 @@ private struct SessionPaneMarks: View {
         .font(Typography.caption).foregroundStyle(palette.ink3)
         .frame(maxWidth: Self.branchWidth, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         .padding(.trailing, PaneCell.pad)
-        .help(Text(verbatim: session.folder ?? ""))
         .accessibilityElement(children: .combine)
     }
 
