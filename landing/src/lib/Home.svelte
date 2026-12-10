@@ -10,6 +10,7 @@
 	let { t }: { t: Copy } = $props();
 
 	let step = $state(0);
+	let playing = $state(false);
 	let tier = $state(1);
 	let steps: HTMLElement[] = $state([]);
 
@@ -53,6 +54,28 @@
 
 	<section class="how" aria-labelledby="how-title">
 		<h2 id="how-title">{t.how.title}</h2>
+		<figure class="film">
+			{#if playing}
+				<!-- svelte-ignore a11y_media_has_caption -->
+				<video src="/video/cuepad-demo-{t.lang}.mp4" poster="/video/poster-{t.lang}-1280.webp" autoplay muted controls playsinline aria-label={t.film.label}></video>
+			{:else}
+				<button onclick={() => (playing = true)} aria-label={t.film.play}>
+					<img
+						src="/video/poster-{t.lang}-1280.webp"
+						srcset="/video/poster-{t.lang}-640.webp 640w, /video/poster-{t.lang}-960.webp 960w, /video/poster-{t.lang}-1280.webp 1280w"
+						sizes="(min-width: 1200px) 1120px, 92vw"
+						alt=""
+						width="1280"
+						height="720"
+						loading="lazy"
+						fetchpriority="low"
+					/>
+					<span class="play" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+					</span>
+				</button>
+			{/if}
+		</figure>
 		<div class="how-grid">
 			<ol>
 				{#each t.how.steps as s, i}
@@ -61,7 +84,7 @@
 						<h3>{s.title}</h3>
 						<p>{s.body}</p>
 						<figure class="inline">
-							<Shot name={stepShots[i]} lang={t.lang} alt={s.shot} sizes="(min-width: 960px) 1px, 92vw" class="frame {stepShots[i]}" />
+							<Shot name={stepShots[i]} lang={t.lang} alt={s.shot} sizes={stepShots[i] === 'session' ? '(min-width: 960px) 1px, 92vw' : '(min-width: 960px) 1px, 300px'} class="frame {stepShots[i]}" />
 						</figure>
 					</li>
 				{/each}
@@ -231,6 +254,57 @@
 		box-shadow:
 			0 0 0 1px var(--hair),
 			0 24px 60px -24px oklch(0 0 0 / 0.28);
+	}
+
+	.film {
+		margin: clamp(2.5rem, 5vw, 4rem) auto 0;
+		max-width: 1120px;
+		aspect-ratio: 16 / 9;
+		border-radius: var(--radius);
+		overflow: hidden;
+		background: #1a1a52;
+		box-shadow:
+			0 0 0 1px var(--hair),
+			0 30px 80px -30px oklch(0 0 0 / 0.35);
+	}
+	.film video,
+	.film img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.film button {
+		position: relative;
+		display: block;
+		width: 100%;
+		height: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+	.play {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		display: grid;
+		place-items: center;
+		width: 5rem;
+		height: 5rem;
+		border-radius: 50%;
+		translate: -50% -50%;
+		color: #141416;
+		background: #fff;
+		box-shadow: 0 12px 40px -10px oklch(0.15 0.08 280 / 0.6);
+		transition: scale 180ms var(--ease-state);
+	}
+	.film button:hover .play {
+		scale: 1.06;
+	}
+	.film button:focus-visible {
+		outline: 3px solid var(--signature);
+		outline-offset: -3px;
 	}
 
 	/* 怎么工作：宽屏左边三步、右边钉住一块画面跟着换；窄屏每步下面跟自己的图 */

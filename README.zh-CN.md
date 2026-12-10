@@ -19,6 +19,11 @@
 
 ## 它做什么
 
+<p align="center">
+  <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4"><img src="design/readme/film-zh.webp" alt="演示视频的一帧：iPhone 上的 Cue 把一件事派给 Agent" width="720" /></a><br />
+  <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4">▶ 看 30 秒演示</a>
+</p>
+
 你在 Mac 右边的 Cue 栏里，或者在手机上，对 Cue 说一句要做什么。然后 Cue：
 
 - **派活**：把这句话变成任务，开一个会话交给你选的那家 Agent（Claude Code、Codex、Pi 等七家）。会话跑在你自己的 Mac 上，用你自己的订阅。

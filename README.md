@@ -19,6 +19,11 @@
 
 ## What it does
 
+<p align="center">
+  <a href="https://cue-pad.com/video/cuepad-demo-en.mp4"><img src="design/readme/film-en.webp" alt="A frame from the demo: Cue on iPhone handing a task off to an agent" width="720" /></a><br />
+  <a href="https://cue-pad.com/video/cuepad-demo-en.mp4">▶ Watch the 30-second demo</a>
+</p>
+
 Tell Cue what you want, in the Cue panel on your Mac or from your phone. Then Cue:
 
 - **Hands it off.** It turns your words into a task and opens a session with the agent you picked (Claude Code, Codex, Pi and four more). The session runs on your own Mac, on your own subscription.
