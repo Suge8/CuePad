@@ -73,7 +73,8 @@ extension CueStore {
     guard let source = report.account.source, report.account.route == nil else { return try applyReport(report, host: host, proofs: proofs) }
     let id = AccountQuota.recordID(provider: report.provider, host: host, account: report.account)
     var removed = false
-    for other in try select(AccountQuota.self, where: "hostID = ?", [host]) where other.id != id && other.account?.source == source && other.account?.route == nil {
+    for other in try select(AccountQuota.self, where: "hostID = ?", [host]) where other.id != id && other.account?.route == nil
+      && (other.account?.source == source || other.account?.source == nil && other.account?.kind == report.account.kind && other.account?.scope == report.account.scope) {
       try db.run("DELETE FROM accountQuotas WHERE id = ?", [other.id])
       removed = true
     }
