@@ -18,6 +18,14 @@ extension ClaudeCodeRuntime {
         releasesIdleHosted: true, probe: askClaude, brain: { ClaudeHostedSession(timing: .system) }, sharedSkills: .none, projectFolder: ".claude", resume: { ["--resume", $0] }, selfManagedSkills: "synced",
         instructionsFile: "rules/AGENTS.md", globalReads: ["CLAUDE.md", "rules/AGENTS.md"], readsFirstOnly: false, compactsAt: compactsAt)
 
+    /// 托管会话的权限模式（同终端里 Claude Code 的内置默认）。
+    nonisolated static let hostedMode = "auto"
+    /// auto 模式的安全检查在这个会话里不跑时，被拒那一步的 `system/permission_denied` 带的原因码（`decision_reason_code`，它专给宿主程序认的）。
+    /// 2.1.332 起这个检查只在 Anthropic 的服务端跑，模型地址是不转它的网关（自建网关、`ANTHROPIC_BASE_URL`）时，要检查的每一步（Bash 等）都拒。
+    nonisolated static let autoModeUnchecked = "auto_mode_no_check_in_session"
+    /// 那时换成的模式（`set_permission_mode`）：要批准的每一步经 `--permission-prompt-tool stdio` 问宿主，不再拒。
+    nonisolated static let askingMode = "default"
+
     /// 官方文档 model-config 与 settings-reference 的 auto-compact：关了（`autoCompactEnabled`、`DISABLE_AUTO_COMPACT`）不压缩；设了窗口就到它压缩——
     /// 环境变量（不到 100K 当 100K、超过 1M 当 1M、读不懂的不算）先于 `/autocompact` 按模型存的（`modelSettings`，`"auto"` 是不设），
     /// 再是 `autoCompactWindow`；没设时到窗口的边，原生 1M 窗口的约在 967K；百分比的覆盖只往低里调。环境变量也认设置里 `env` 写的。

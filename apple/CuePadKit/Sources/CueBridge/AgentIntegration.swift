@@ -31,30 +31,6 @@ public struct AgentIntegration: Sendable {
         return AgentStatus(presence: found.presence, executable: found.executable, lacking: lacking)
     }
 
-    private var legacySkillDirectory: URL { paths.agentsDirectory.appending(path: "skills/\(AgentSkill.legacyName)", directoryHint: .isDirectory) }
-    private var legacySkillFile: URL { legacySkillDirectory.appending(path: AgentSkill.fileName) }
-    private func legacyLink(_ kind: AgentKind) -> URL { home(of: kind).appending(path: "skills/\(AgentSkill.legacyName)", directoryHint: .isDirectory) }
-
-    public func legacySkillKinds() -> Set<AgentKind>? {
-        guard fileAccess.touchesShared,
-              (try? FileManager.default.attributesOfItem(atPath: legacySkillFile.path)[.type] as? FileAttributeType) == .typeRegular,
-              let text = (try? Data(contentsOf: legacySkillFile)).flatMap({ String(data: $0, encoding: .utf8) }) else { return nil }
-        return AgentSkill.kinds(in: text)
-    }
-
-    public func removeLegacySkill() throws {
-        let files = FileManager.default
-        var emptied = [legacySkillDirectory, legacySkillDirectory.deletingLastPathComponent(), paths.agentsDirectory]
-        for kind in AgentKind.allCases where touches(kind) && RelativeLink.points(legacyLink(kind), to: legacySkillDirectory) {
-            try files.removeItem(at: legacyLink(kind))
-            emptied.append(legacyLink(kind).deletingLastPathComponent())
-        }
-        try files.removeItem(at: legacySkillFile)
-        for directory in emptied where (try? files.contentsOfDirectory(atPath: directory.path))?.isEmpty == true {
-            try? files.removeItem(at: directory)
-        }
-    }
-
     @concurrent public func probe(_ statuses: [AgentKind: AgentStatus]) async -> (agents: [MacAgent], problems: [MacAgentProblem]) {
         await AgentProbe(paths: paths, locator: await locate(), timing: timing).run(statuses)
     }

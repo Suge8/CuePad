@@ -11,7 +11,6 @@ extension AppServices {
         register(hotkey)
         startDiagnostics()
         let sessionChanges = bridge.changes()
-        retireLegacySkill()
         do {
             try bridge.start()
         } catch {

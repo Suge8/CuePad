@@ -1,4 +1,5 @@
 import CloudKit
+import CueStore
 import Foundation
 import os
 
@@ -20,8 +21,21 @@ extension SyncCoordinator {
       }
       changes.append(.delete(SyncKey(table: table, id: id.recordName)))
     }
-    for failure in try await store.applyRemote(changes) {
-      report(.local, detail: failure.message, kind: .incoming, recordType: nil, recordName: failure.recordName)
+    let failures = try await store.applyRemote(changes, filling: try await unpulledColumns())
+    let failed = Dictionary(failures.map { ($0.recordName, $0.message) }, uniquingKeysWith: { $1 })
+    var unapplied = try await unappliedRecords()
+    let before = unapplied
+    for key in changes.map(\.key) {
+      if failed[key.id] == nil {
+        unapplied[key.id] = nil
+        facts.issues.removeAll { $0.kind == .incoming && $0.problem == .local && $0.recordName == key.id }
+      } else {
+        unapplied[key.id] = key.table
+      }
+    }
+    if unapplied != before { try await store.setSyncState(Self.unappliedKey, unapplied.isEmpty ? nil : try JSONEncoder().encode(unapplied)) }
+    for failure in failures {
+      report(.local, detail: failure.message, kind: .incoming, recordType: unapplied[failure.recordName]?.rawValue, recordName: failure.recordName)
     }
   }
 

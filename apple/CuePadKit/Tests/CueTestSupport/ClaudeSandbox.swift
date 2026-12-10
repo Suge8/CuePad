@@ -7,8 +7,6 @@ public enum ClaudeSandbox {
 
   /// 起 Claude Code 用的环境（目录在这里建好）。
   /// 模型地址只管 /v1/messages：fast mode 检查、WebFetch 的安全检查等不经它，所以关掉非必要流量，再清掉订阅登录、别的认证通道与代理。
-  /// 钉住的版本停在 2.1.318：2.1.332 起 auto 模式（CuePad 托管它用的）的安全检查只在 Anthropic 的服务端跑，换了模型地址就判
-  /// "这个会话没有检查"，要检查的工具（Bash 等）一律拒绝，假模型答不出那份私有的判定，跑命令的用例全红（2026-12 实测）。
   public static func environment(model fake: FakeModel, root: URL, signedIn: Bool = true) -> [String: String] {
     for name in ["config", "home", "xdg-data", "xdg-state", "xdg-cache", "xdg-config"] {
       try? FileManager.default.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true)

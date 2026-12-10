@@ -42,27 +42,32 @@ extension ClaudeTestbed {
         try Data().write(to: nestedRelease)
     }
 
-    /// 子代理先交回 WAITING，名下的后台命令做完时它被叫醒再跑一次、再报 NESTED_DONE。2.1.318 的 SubagentHandback 只收一份报告，
-    /// 叫醒后的这一份走 SendMessage（`to: main`；它是按需加载的工具，先 ToolSearch 取来）。叫醒它的通知和工具结果同在你的一条话里。
+    /// 子代理先交回 WAITING，名下的后台命令做完时它被叫醒再跑一次、再报 NESTED_DONE。叫醒它的通知和工具结果同在你的一条话里。
+    /// auto 模式下子代理经 SubagentHandback 交报告，它只收一份：叫醒后的这一份走 SendMessage（`to: main`；按需加载的工具，先 ToolSearch 取来）。
+    /// 别的模式没有 SubagentHandback（2.1.332），报告就是子代理最后说的话。假模型是不转 auto 安全检查的网关，托管会话头一回被拒就换成逐条问，走的是后者。
     /// 子代理的报告以 `<agent-message>` 作为你的话进主线程。
     func playEarlyReport() {
         let nested = gated(on: nestedRelease, then: "NESTED")
         on("EARLY-REPORT") { $0.step == 0 ? launch("nested", task: "SUBTASK-NESTED") : .say("launched") }
         // 叫醒后的工具结果与 "Tool loaded." 同在一条：最近一句话不再是交给它的任务，按整段对话认这个子代理
-        model.on({ $0.tools.contains("SubagentHandback") && String(decoding: $0.body, as: UTF8.self).contains("SUBTASK-NESTED") }) { request in
+        let subagent: @Sendable (FakeRequest) -> FakeReply = { request in
             let last = request.lastUserMessage
             if last.contains(#""tool_reference""#) { return .call("SendMessage", ["to": "main", "summary": "nested done", "message": "NESTED_DONE"]) }
-            if last.contains("<task-notification>") && last.contains(#"Background command \"nested\""#) {
+            let woken = #"Background command \"nested\""#
+            if last.contains("<task-notification>") && last.contains(woken) {
                 return .call("ToolSearch", ["query": "select:SendMessage", "max_results": 1])
             }
+            if !request.tools.contains("SubagentHandback") && String(decoding: request.body, as: UTF8.self).contains(woken) { return .say("NESTED_DONE") }
             return switch request.step {
             case 0: .call("Bash", ["command": nested, "run_in_background": true, "description": "nested"])
-            case 1: handback("WAITING")
+            case 1: report("WAITING", in: request)
             default: .say("waiting")
             }
         }
+        model.on({ $0.isSubagent("SUBTASK-NESTED") }, reply: subagent)
         let report: @Sendable (FakeRequest) -> FakeReply = { request in
-            request.tools.contains("SubagentHandback") ? .say("waiting") : .say(String(decoding: request.body, as: UTF8.self).contains("NESTED_DONE") ? "NESTED_DONE" : "WAITING")
+            request.isSubagent("SUBTASK-NESTED") ? subagent(request)
+                : .say(String(decoding: request.body, as: UTF8.self).contains("NESTED_DONE") ? "NESTED_DONE" : "WAITING")
         }
         on("<agent-message", reply: report)
         on("<task-notification>", reply: report)
@@ -94,6 +99,9 @@ private func report(_ message: String, in request: FakeRequest) -> FakeReply {
 }
 
 private extension FakeRequest {
+    /// 交给子代理的任务是它那段对话的头一句话
+    func isSubagent(_ task: String) -> Bool { messages.first { $0.role == .user }?.text.contains(task) == true }
+
     var lastUserMessage: String {
         let last = (json["messages"] as? [[String: Any]])?.last { $0["role"] as? String == "user" }
         return last.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.map { String(decoding: $0, as: UTF8.self) } ?? ""

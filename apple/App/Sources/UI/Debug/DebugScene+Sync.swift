@@ -17,7 +17,7 @@ extension DebugScene {
     /// `partialFailure` 里）：看断网时同步那一行与（iOS）通知那一行怎么说。
     /// `-CuePadSync simulated`：同一个替身，门槛就是这台：照常同步，写下的记录传上替身（说的话到服务器是已发出，配 `-CuePadSpeech trips`）。
     /// `-CuePadSync <noAccount|decide|failed|restricted|conflicts>`：装上报这个状态的替身，设置里 iCloud 同步那一行、
-    /// 要你决定的两个选择、立即同步与 Mac 工具栏的同步提示都按有同步时的样子出现；`failed` 带两条没能同步的记录，`conflicts` 在演示库里造一份冲突副本。
+    /// 要你决定的两个选择、立即同步与 Mac 工具栏的同步提示都按有同步时的样子出现；`failed` 带三条没能同步的记录（第三条是收到后没能落库的），`conflicts` 在演示库里造一份冲突副本。
     /// 这些替身都当已和 iCloud 对过。
     /// `-CuePadSync blips`：已同步，之后像一句句传上去那样反复报一小段同步中（`BlipSync`），看设置里同步那一行闪不闪；
     /// `-CuePadSync catchup`：反复像回到前台那样对一遍（长短各一次），看页头、空态的"正在同步"怎么进出；
@@ -33,6 +33,7 @@ extension DebugScene {
                 kind: .upload, recordType: Table.cards.rawValue, recordName: "A1B2", problem: .refused,
                 detail: String(localized: "未能完成操作。（CKErrorDomain错误15。）（<CKError 0x6000: \"Server Rejected Request\" (15/2000); server message = \"Internal server error\">）", table: "Demo")),
             SyncIssue(kind: .request, problem: .local, detail: String(localized: "资料库读写出错：database is locked（SQLite: database is locked [UPDATE syncState SET value = ?]）", table: "Demo")),
+            SyncIssue(kind: .incoming, recordType: Table.cards.rawValue, recordName: "C3D4", problem: .local),
         ]
         if args.sync == nil, args.fileArrives > 0 || args.inspirationOpts.arrival > 0 {
             return .custom(StandInSync())

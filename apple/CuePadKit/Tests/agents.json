@@ -1,6 +1,6 @@
 {
   "pi": { "version": "1.7.0", "npm": "@earendil-works/pi-coding-agent", "bin": "pi", "with": ["typescript@7.0.2", "@types/node@22.19.19", "pi-firecode@1.18.0"] },
-  "claude": { "version": "2.1.318", "npm": "@anthropic-ai/claude-code", "bin": "claude" },
+  "claude": { "version": "2.1.332", "npm": "@anthropic-ai/claude-code", "bin": "claude" },
   "codex": { "version": "0.172.0", "npm": "@openai/codex", "bin": "codex" },
   "grok": { "version": "1.0.92", "url": "https://x.ai/cli/grok-1.0.92-macos-aarch64", "sha256": "8b5f67b24f2cc9a4341d8e2eb7f67e3228d7d647ed04752a4f932f7133e5ab08", "bin": "grok" },
   "dsh": { "version": "0.2.1-rc.5", "npm": "@deepseek-ai/dsh", "bin": "dsh" },
