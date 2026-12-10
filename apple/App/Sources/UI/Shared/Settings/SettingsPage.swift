@@ -22,11 +22,14 @@ struct SettingsPage: View {
                 #if os(macOS)
                 SettingsGroup(title: "快捷键") { ShortcutRows() }
                 SettingsGroup(title: "这台 Mac") {
+                    RemoteControlRow()
                     if services.location.touchesRealWorld { LoginItemRow() }
                     CommandLineToolRow()
                     UpdateRow()
+                    FootprintRow()
                 }
                 #endif
+                SettingsGroup(title: "我的数据") { MyDataRows() }
                 if DiagnosticRows.shown(services) { SettingsGroup(title: "诊断") { DiagnosticRows() } }
                 HStack(spacing: Spacing.group) {
                     Text(verbatim: "CuePad \(AppServices.version)").foregroundStyle(palette.ink3)
@@ -43,6 +46,8 @@ struct SettingsPage: View {
             .padding(.bottom, Spacing.section)
             .frame(maxWidth: .infinity)
         }
+        .defaultScrollAnchor(DebugHooks.args.settingsBottom ? .bottom : nil)
+        .defaultScrollAnchor(DebugHooks.args.settingsBottom ? .bottom : nil, for: .sizeChanges)
         .onGeometryChange(for: Bool.self) { $0.size.width >= SettingsLayout.wideFrom } action: { wide = $0 }
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)

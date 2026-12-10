@@ -193,6 +193,12 @@ actor SimulatedCloud: SyncCloud {
     return names
   }
 
+  func eraseAll() throws {
+    if uploadsFail { throw Self.offline }
+    deleteZone()
+    diagnostics = SideZone()
+  }
+
   func saveZone() {
     guard !zoneExists else { return }
     zoneExists = true
@@ -276,6 +282,7 @@ struct UnreachableCloud: SyncCloud {
   func resumedFileUploads() throws -> [ResumedUpload] { throw Self.failure }
   func downloadFile(_ id: CKRecord.ID, progress: @Sendable (Double) -> Void) throws -> CKRecord? { throw Self.failure }
   func saveZone() throws { throw Self.failure }
+  func eraseAll() throws { throw Self.failure }
   func diagnosticChanges(since token: Data?) throws -> ZoneChangeBatch { throw Self.failure }
   func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) throws -> SentRecords { throw Self.failure }
   func subscriptions() throws -> [CKSubscription.ID: CKSubscription] { throw Self.failure }

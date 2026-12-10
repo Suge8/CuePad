@@ -56,7 +56,11 @@ struct ReplyBar: View {
     private var accepts: ComposerKinds { answering == nil ? .reply : [] }
     private var commands: [SlashCommand] { answering == nil ? catalog?.commands ?? [] : [] }
     private var reachable: Bool { services.syncing.reachesHost }
-    private var macOff: String? { session.macOff(at: services.speech) }
+    /// 发不到那台 Mac：关了手机遥控，或没开。
+    private var macOff: MacUnreachable? {
+        if let mac = session.remoteOff(at: services.speech) { return MacUnreachable(mac: mac, remoteOff: true) }
+        return session.macOff(at: services.speech).map { MacUnreachable(mac: $0, remoteOff: false) }
+    }
     private var hasDraft: Bool { !draft.isEmpty(accepting: accepts) }
     private var canSend: Bool { hasDraft }
     private var canStop: Bool { session.canStop }
@@ -170,8 +174,8 @@ struct ReplyBar: View {
         if let macOff {
             Button { asleepNote.toggle() } label: { SendGlyph(.asleep) }
                 .buttonStyle(PressStyle(.button))
-                .bubble($asleepNote) { MacAsleepNote(mac: macOff) }
-                .accessibilityLabel("「\(macOff)」没开")
+                .bubble($asleepNote) { MacAsleepNote(off: macOff) }
+                .accessibilityLabel(macOff.title)
         } else {
             sendButton
         }
@@ -243,14 +247,22 @@ struct ReplyBar: View {
     }
 }
 
-private struct MacAsleepNote: View {
+struct MacUnreachable {
     let mac: String
+    let remoteOff: Bool
+
+    var title: String { remoteOff ? String(localized: "「\(mac)」关了手机遥控") : String(localized: "「\(mac)」没开") }
+    var next: String { remoteOff ? String(localized: "在那台 Mac 的设置里打开后再发，写好的先留着") : String(localized: "开机后再发，写好的先留着") }
+}
+
+private struct MacAsleepNote: View {
+    let off: MacUnreachable
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text("「\(mac)」没开").font(Typography.secondaryBold).foregroundStyle(palette.ink)
-            Text(verbatim: String(localized: "开机后再发，写好的先留着")).font(Typography.meta).foregroundStyle(palette.ink2)
+            Text(verbatim: off.title).font(Typography.secondaryBold).foregroundStyle(palette.ink)
+            Text(verbatim: off.next).font(Typography.meta).foregroundStyle(palette.ink2)
         }
         .fixedSize()
         .padding(Spacing.block)

@@ -63,6 +63,10 @@ actor RecordSender {
   }
   /// 对过门槛时的 `SyncCoordinator.zoneEpoch`：之后碰到过区不在就再对一次，区由对门槛那一处建（连门槛一起）。
   private var preparedEpoch: Int?
+  /// 上次对门槛的时刻：隔了 `zoneRecheck` 再传就先再对一次。别处删除了全部数据又重建了区，而这台很久没拉（离线、睡着）时，
+  /// 先传的那一批没有版本号的新记录会直接进新区；再对一次就先认出区换了、停下等用户决定。
+  private var preparedAt: ContinuousClock.Instant?
+  static let zoneRecheck = Duration.seconds(10 * 60)
   private var preparing: Task<Bool, Never>?
   private var busy = false
   private let generation: SyncGeneration
@@ -303,8 +307,8 @@ actor RecordSender {
 
   func ready() async -> Bool {
     guard !stopped else { return false }
-    let epoch = await coordinator.zoneEpoch
-    if preparedEpoch == epoch { return true }
+    let (epoch, doubted) = await coordinator.zoneCheck
+    if preparedEpoch == epoch, !doubted, let preparedAt, ContinuousClock.now - preparedAt < Self.zoneRecheck { return true }
     if let preparing { return await preparing.value }
     let task = Task { () -> Bool in
       do {
@@ -322,7 +326,7 @@ actor RecordSender {
     // 记开始对之前读到的那一代，不在这里再问一次：问的那一下会让出去，`preparing` 已清、`preparedEpoch` 还没记，另一路进来就又对一遍；
     // 对的途中区又没了，也该再对。
     preparing = nil
-    if prepared { preparedEpoch = epoch }
+    if prepared { (preparedEpoch, preparedAt) = (epoch, .now) }
     return prepared
   }
 

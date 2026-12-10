@@ -38,6 +38,7 @@ extension CueMessage: Record {
     .plain("deliveredAt", \.deliveredAt), .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt), .plain("notify", \.notify),
     .encrypted("tools", \.tools), .encrypted("askShots", \.shots), .plain("wake", \.wake), .encrypted("places", \.placesJSON),
     .encrypted("shownText", \.shownText), .plain("answeredRequests", \.answeredJSON), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+    .maintained("arrived", "INTEGER"),
   )
 
   /// 有 shownText 时原文在它里面，这一列存空串。

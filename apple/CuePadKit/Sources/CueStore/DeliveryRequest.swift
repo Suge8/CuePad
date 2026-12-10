@@ -191,6 +191,7 @@ extension DeliveryRequest: Record {
     .plain("completedAt", \.completedAt), .plain("modifiedAt", \.modifiedAt), .local("resultReceivedAt", \.resultReceivedAt),
     .plain("origin", \.origin), .maintained("cueToldAt", "INTEGER"), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
     .local("serverAt", \.serverAt), .plain("deadlineAt", \.deadlineAt), .plain("sessionBindingRevision", \.sessionBindingRevision),
+    .maintained("arrived", "INTEGER"),
   )
   init(row: RecordRow<DeliveryRequest>) {
     self.init(

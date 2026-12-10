@@ -1,0 +1,209 @@
+import CueStore
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+/// 设置里"我的数据"：导出全部内容、删除全部数据。三端同一组；删除就地确认（不弹系统警告框），确认里给"先导出"。
+struct MyDataRows: View {
+    @State private var exporting = LibraryExporting()
+
+    var body: some View {
+        ExportRow(exporting: exporting)
+        EraseRow(exporting: exporting)
+    }
+}
+
+/// 导出的进度与结果：两行共用（删除的确认里也能先导出）。Mac 选一个文件夹写进去；手机与 iPad 打成一个 zip 交给系统分享（存到"文件"、隔空投送）。
+@Observable
+final class LibraryExporting {
+    enum Phase: Equatable {
+        case idle, working
+        case done(folder: URL?, missing: Int)
+        case failed(String)
+    }
+
+    private(set) var phase = Phase.idle
+    #if os(iOS)
+    let sharing = InspirationSharing()
+    #endif
+
+    var working: Bool { phase == .working }
+
+    func start(_ services: AppServices) {
+        Task {
+            #if os(macOS)
+            guard let parent = await FilePicker.folder(message: "选一个文件夹，导出的内容放在里面新建的文件夹里") else { return }
+            await run {
+                let outcome = try await services.exportLibrary(into: parent)
+                return .done(folder: outcome.folder, missing: outcome.missing)
+            }
+            #else
+            let files: InspirationFiles
+            do { files = try InspirationFiles() } catch { return phase = .failed(String(localized: "这台设备的临时空间写不进去")) }
+            await run {
+                let outcome = try await services.exportLibrary(into: files.directory)
+                let zip = try await Self.zip(outcome.folder)
+                sharing.present(InspirationPayload(files: files, urls: [zip]))
+                return .done(folder: nil, missing: outcome.missing)
+            }
+            #endif
+        }
+    }
+
+    private func run(_ work: () async throws -> Phase) async {
+        phase = .working
+        do {
+            phase = try await work()
+        } catch is CancellationError {
+            phase = .idle
+        } catch {
+            AppServices.log.error("导出没做成：\(String(describing: error), privacy: .public)")
+            phase = .failed(String(localized: "没导出成：\(error.localizedDescription)"))
+        }
+    }
+
+    #if os(iOS)
+    /// 系统把文件夹打成 zip（`NSFileCoordinator` 的 `forUploading`）：分享与"存到文件"都只认单个文件。
+    @concurrent private static func zip(_ folder: URL) async throws -> URL {
+        let target = folder.deletingLastPathComponent().appending(path: folder.lastPathComponent + ".zip")
+        var failure: NSError?
+        var copied: Result<URL, Error> = .failure(CocoaError(.fileWriteUnknown))
+        NSFileCoordinator().coordinate(readingItemAt: folder, options: .forUploading, error: &failure) { zipped in
+            copied = Result { try FileManager.default.moveItem(at: zipped, to: target); return target }
+        }
+        if let failure { throw failure }
+        try FileManager.default.removeItem(at: folder)
+        return try copied.get()
+    }
+    #endif
+}
+
+private struct ExportRow: View {
+    let exporting: LibraryExporting
+    @Environment(AppServices.self) private var services
+
+    var body: some View {
+        let (tone, status) = describe
+        SettingRow(title: "导出全部内容", tone: tone, busy: exporting.working, status: status) {
+            #if os(macOS)
+            if case .done(let folder?, _) = exporting.phase {
+                Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }.settingAction()
+            }
+            #endif
+            Button(exporting.working ? "正在导出…" : "导出…") { exporting.start(services) }
+                .settingAction()
+                .disabled(exporting.working)
+        } help: {
+            SettingBubble(title: "导出全部内容") {
+                Text(verbatim: String(localized: "导出成一个文件夹，离开 CuePad 也读得懂：每个项目一个文件夹，任务是一份勾选清单，每条灵感一个 Markdown 文件，附件是原文件；另有 Cue 记得的事与你们的对话"))
+                Text(verbatim: String(localized: "会话的对话记录在各家 Agent 自己的文件里（比如 ~/.claude、~/.codex），不在导出里；回收站里的也不导出"))
+            }
+        }
+        #if os(iOS)
+        .background {
+            if let session = exporting.sharing.session { InspirationSystemShare(session: session).id(session.id) }
+        }
+        #endif
+    }
+
+    private var describe: (StatusTone, Dotted?) {
+        switch exporting.phase {
+        case .idle, .working: (.calm, nil)
+        case .done(_, let missing) where missing > 0:
+            (.notice, Dotted(String(localized: "\(missing) 个附件不在这台设备上、也没能从 iCloud 取到，正文里的链接照留")))
+        case .done(let folder?, _): (.calm, Dotted(String(localized: "已存到 \(UserHome.shown(folder.path))")))
+        case .done(nil, _): (.calm, nil)
+        case .failed(let reason): (.failure, Dotted(reason))
+        }
+    }
+}
+
+/// 删除全部数据：点"删除…"在原处展开后果与确认，不弹框；确认里先给"导出…"。
+private struct EraseRow: View {
+    let exporting: LibraryExporting
+    @Environment(AppServices.self) private var services
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirming = DebugHooks.args.erase == "confirm"
+    @State private var phase = Phase.idle
+
+    private enum Phase: Equatable {
+        case idle, working, done
+        case failed(String)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.group) {
+            SettingRow(title: "删除全部数据", tone: tone, busy: phase == .working, status: status) {
+                if !confirming {
+                    Button("删除…", role: .destructive) { confirming = true }.settingAction()
+                }
+            } help: {
+                SettingBubble(title: "删除全部数据") {
+                    Text(verbatim: String(localized: "删掉这台设备上的资料库、附件与诊断日志，以及 iCloud 里 CuePad 的全部记录。设置（外观、快捷键、开关）留着"))
+                    Text(verbatim: String(localized: "别的设备下次同步时会停下，问你是跟着清空，还是把它那一份传回 iCloud：不会自己清空，也不会自己传回去"))
+                    Text(verbatim: String(localized: "会话的对话记录在各家 Agent 自己的文件里，不受影响"))
+                }
+            }
+            if confirming {
+                confirmation.transition(Motion.surface(from: .top, reduceMotion: reduceMotion))
+            }
+        }
+        .animation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion), value: confirming)
+    }
+
+    private var confirmation: some View {
+        VStack(alignment: .leading, spacing: Spacing.group) {
+            Text(verbatim: scope)
+                .font(Typography.secondary)
+                .foregroundStyle(palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Spacing.item) {
+                Button(exporting.working ? "正在导出…" : "先导出…") { exporting.start(services) }
+                    .disabled(exporting.working)
+                Spacer(minLength: Spacing.item)
+                Button("取消") { confirming = false }
+                Button("删除全部数据", role: .destructive, action: erase)
+                    .buttonStyle(ControlButtonStyle(kind: .primary, size: .compact))
+            }
+            .buttonStyle(ControlButtonStyle(size: .compact))
+            .disabled(phase == .working)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var scope: String {
+        services.erasesCloud
+            ? String(localized: "这台设备上的灵感、任务、项目、附件与 Cue 的记忆，连同 iCloud 里的这些都会删掉，删了找不回来。别的设备下次同步时会停下来问你")
+            : String(localized: "iCloud 没在同步，只删这台设备上的灵感、任务、项目、附件与 Cue 的记忆，删了找不回来。iCloud 里若还有，登录那个账号后再删一次")
+    }
+
+    private var tone: StatusTone {
+        if case .failed = phase { return .failure }
+        return .calm
+    }
+
+    private var status: Dotted? {
+        switch phase {
+        case .idle: nil
+        case .working: Dotted(String(localized: "正在删除…"))
+        case .done: Dotted(String(localized: "已删除，CuePad 回到了刚装好的样子"))
+        case .failed(let reason): Dotted(reason)
+        }
+    }
+
+    private func erase() {
+        phase = .working
+        Task {
+            do {
+                try await services.eraseAllData()
+                confirming = false
+                phase = .done
+            } catch {
+                AppServices.log.error("删除全部数据没做成：\(String(describing: error), privacy: .public)")
+                phase = .failed(AppServices.eraseFailure(error))
+            }
+        }
+    }
+}

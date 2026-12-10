@@ -17,6 +17,9 @@ nonisolated enum CuePresence: Equatable, Sendable {
             Speech.trip(said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment)
         }
         if !digest.hostOnline && moment.reachableSince(digest.hostID) != nil { return .asleep }
+        if digest.remoteOff, !moment.isLocal(digest.hostID) {
+            return .unreachable(String(localized: "「\(digest.hostName ?? MacAgents.unnamed)」关了手机遥控"))
+        }
         if case .unconfirmed(let reason) = trip { return .unconfirmed(reason) }
         if let trip, trip.inTransit { return .sending(trip == .sent ? .sent : .sending) }
         if !digest.hostOnline { return .unconfirmed(String(localized: "状态未确认")) }
@@ -73,6 +76,8 @@ nonisolated struct CueDigest: Equatable, Sendable {
     var unread: Int
     var hostUntil: Date?
     var hostOnline: Bool { hostUntil != nil }
+    /// Cue 所在的 Mac 关了手机遥控（`RemoteControl`）：别的设备上对它说的话它收不到。
+    var remoteOff = false
     var lastYou: LastYou?
     var state: CueState?
     var woke: Woke?
@@ -106,6 +111,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
             tally: tally,
             unread: try store.cueUnread().count,
             hostUntil: try profile?.activeHost.flatMap { try store.macOnlineUntil($0) },
+            remoteOff: try profile?.activeHost.map { try store.remoteOffMac($0) != nil } ?? false,
             lastYou: try store.cueLastYou().map { LastYou(id: $0.id, said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer) },
             state: try store.cueState(),
             woke: try store.cueWaking().map { row in

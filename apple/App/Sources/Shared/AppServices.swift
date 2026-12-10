@@ -143,6 +143,7 @@ final class AppServices {
         try Self.launch(store, on: mac.hostID, bridge: mac.bridge)
         self.store = store
         settings = AppSettings(defaults: defaults)
+        store.remote.allow(settings.remoteControl)
         self.location = location
         diagnostics = Diagnostics(directory: location.directory.appending(path: "Diagnostics", directoryHint: .isDirectory))
         let (engine, status) = Self.makeSync(sync, store: store, location: location)
