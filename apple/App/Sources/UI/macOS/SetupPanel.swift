@@ -158,7 +158,7 @@ struct SetupPanel: View {
     }
 
     private func check(_ name: String, isOn: Binding<Bool>) -> some View {
-        Toggle(name, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(working)
+        Toggle(name, isOn: isOn).labelsHidden().toggleStyle(.brandSwitch).controlSize(.small).disabled(working)
     }
 
     @ViewBuilder private var footer: some View {
