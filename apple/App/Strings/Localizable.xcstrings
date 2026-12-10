@@ -1627,7 +1627,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ couldn’t be saved here. It’ll retry on the next sync."
+            "value" : "%@ couldn’t be saved here. It will retry on the next sync."
           }
         },
         "zh-Hans" : {
