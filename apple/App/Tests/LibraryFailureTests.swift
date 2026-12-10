@@ -32,8 +32,8 @@ struct LibraryFailureTests {
 
         #expect(older.version == 13 && older.olderLibrary && !older.newerLibrary)
         #expect(newer.version == 999 && newer.newerLibrary && !newer.olderLibrary)
-        #expect(newer.summary != older.summary)
+        #expect(newer.summary(redownload: false) != older.summary(redownload: false))
         #expect(older.diagnostics.contains(older.reason) && older.diagnostics.contains("13"))
-        #expect(!older.summary.contains(older.reason))
+        #expect(!older.summary(redownload: false).contains(older.reason))
     }
 }

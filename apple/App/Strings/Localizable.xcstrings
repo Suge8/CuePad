@@ -2,15 +2,21 @@
   "sourceLanguage" : "zh-Hans",
   "strings" : {
     "" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     " " : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "!" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "# 做事的标准\n\n- 把这个项目当成你自己的作品：分析要彻底，建议要大胆。\n- 版本与 API 用法查一手来源，不凭印象。\n- 修根因，不打表面补丁；同一根因的其他出现处一并修。\n- 用当下最轻的做法：不加用不到的抽象、中间层与配置，不为不会发生的情况写防御。\n- 同一条规则、配置、状态只留一个权威来源；这次改动造成的死代码、过时的文档与测试一并删掉。\n- 只做被要求的；看到范围外的问题，在回复末尾提一句，不顺手改。\n- 测试只写覆盖用户可见行为的，不为凑数写。\n- 验证只跑一次能覆盖这次改动的检查；没验到的写明没验。\n- 界面沿用项目已有的组件与设计语言：标题直接说内容，不加不带信息的说明句与小标签，一屏一个焦点。\n- 推送、发布、删除数据这类收不回的事，做之前先问。\n" : {
@@ -30,11 +36,15 @@
       }
     },
     "$ swift test --filter Reconnect\nExecuted 4 tests, with 0 failures (0.90s)" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "%@" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "%@ %@" : {
@@ -1289,7 +1299,9 @@
       }
     },
     "%lld" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "%lld 个任务没做完" : {
@@ -2269,7 +2281,9 @@
       }
     },
     "Agent" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "Agent 交文件" : {
@@ -3197,7 +3211,9 @@
       }
     },
     "Cue" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "Cue 已经收到这句了，撤不回" : {
@@ -3361,7 +3377,9 @@
       }
     },
     "CuePad" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "CuePad %@ 已下好，点侧栏底下的更新钮装" : {
@@ -4267,7 +4285,9 @@
       }
     },
     "me@example.com" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "opencode serve --stdio 没有报出地址" : {
@@ -4357,31 +4377,45 @@
       }
     },
     "staging-2.roundtable.app" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "{{%@}}" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "¥0" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "¥198" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "¥68" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "·" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "••••••" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "↩ 打开" : {
@@ -4417,7 +4451,9 @@
       }
     },
     "✓" : {
-      "localizations" : {},
+      "localizations" : {
+
+      },
       "shouldTranslate" : false
     },
     "、" : {
@@ -5836,6 +5872,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从 iCloud 取来"
+          }
+        }
+      }
+    },
+    "从 iCloud 重新下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redownload from iCloud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 iCloud 重新下载"
           }
         }
       }
@@ -15412,6 +15464,22 @@
         }
       }
     },
+    "旧库没能挪开：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't set the old library aside: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧库没能挪开：%@"
+          }
+        }
+      }
+    },
     "时刻" : {
       "localizations" : {
         "en" : {
@@ -23444,6 +23512,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这份资料库是更新版本的 CuePad 建的，请先把 CuePad 更新到最新版。你的内容没有被改动。"
+          }
+        }
+      }
+    },
+    "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在「%@」，里面还没同步出去的改动只在那一份里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This library was created by an older version of CuePad that this version no longer upgrades. Your content is also in iCloud, so you can set this library aside and download it again. The old library is renamed and kept in “%@”; changes that hadn't synced yet exist only there."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在「%@」，里面还没同步出去的改动只在那一份里。"
           }
         }
       }

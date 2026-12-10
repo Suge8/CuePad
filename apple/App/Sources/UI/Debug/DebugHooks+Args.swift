@@ -132,6 +132,9 @@ nonisolated struct DebugArgs: Decodable {
     let longTask: Bool
     /// `-CuePadLaunchFailed YES`（配 task 画面，仅 Mac）：打开的那条任务要开的那一步上一次没开成，看原因写在哪、"开始"换成"重试"
     let launchFailed: Bool
+    /// `-CuePadLibraryFailure YES`：资料库打不开时停在失败页，页面出来就算就绪（脚本起的实例默认以 1 退出，`DebugHooks.libraryFailed`）：
+    /// 拍失败页、走一遍"挪开旧库，从 iCloud 重新下载"
+    let libraryFailure: Bool
     /// `-CuePadTaskLines written|changed`：对话末尾 Cue 再说一句关于"导入旧数据"的话（气泡下一行这件活），都看过、页停在最新处
     let taskLines: String?
     /// `-CuePadTidy YES`（配 library 画面，仅 Mac）：画面出来后点一下一键整理，拍整理后的样子

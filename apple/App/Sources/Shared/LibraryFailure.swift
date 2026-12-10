@@ -3,14 +3,16 @@ import Foundation
 
 struct LibraryFailure: Equatable, Sendable {
     let reason: String
-    let path: String?
+    let location: LibraryLocation?
     let version: Int?
 
     init(reason: String, location: LibraryLocation?) {
         self.reason = reason
-        path = location?.databaseURL.path
+        self.location = location
         version = location.flatMap { CueStore.schemaVersion(of: $0.databaseURL) }
     }
+
+    private var path: String? { location?.databaseURL.path }
 
     init(_ error: any Error, location: LibraryLocation?) {
         self.init(reason: (error as? any LocalizedError)?.errorDescription ?? "\(error)", location: location)
@@ -20,8 +22,23 @@ struct LibraryFailure: Equatable, Sendable {
 
     var olderLibrary: Bool { version.map { $0 > 0 && $0 < CueStore.supportedSchemaVersions.lowerBound } ?? false }
 
-    var summary: String {
+    /// 太旧的库、这台登着 iCloud：内容在 iCloud 里有一份，可以把旧库挪开、重新下载（`setAside`）。
+    func redownloadable() async -> Bool {
+        guard olderLibrary, let location else { return false }
+        return await AppServices.iCloudSignedIn(location)
+    }
+
+    /// 旧库改名留在原目录，下次打开建新库、从 iCloud 追赶；附件接着用。
+    func setAside() throws {
+        guard let location else { return }
+        _ = try location.setAsideDatabase(at: .now)
+    }
+
+    func summary(redownload: Bool) -> String {
         if newerLibrary { return String(localized: "这份资料库是更新版本的 CuePad 建的，请先把 CuePad 更新到最新版。你的内容没有被改动。") }
+        if olderLibrary, redownload, let folder = location.map({ UserHome.shown($0.directory.path) }) {
+            return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在「\(folder)」，里面还没同步出去的改动只在那一份里。")
+        }
         if olderLibrary { return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容没有被改动，请导出诊断，发给开发者。") }
         return String(localized: "资料库没能打开，你的内容没有被改动。")
     }
