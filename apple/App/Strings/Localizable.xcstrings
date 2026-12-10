@@ -11356,6 +11356,22 @@
         }
       }
     },
+    "对 Cue 说要做什么" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell Cue what to do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对 Cue 说要做什么"
+          }
+        }
+      }
+    },
     "对你回答的批注（「」里是原话摘录）：" : {
       "localizations" : {
         "en" : {
@@ -11544,22 +11560,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未观测到额度"
-          }
-        }
-      }
-    },
-    "尚未载入" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not loaded"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未载入"
           }
         }
       }
@@ -12096,6 +12096,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已归档 %lld 项任务"
+          }
+        }
+      }
+    },
+    "已忙 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已忙 %@"
           }
         }
       }
@@ -22576,6 +22592,22 @@
         }
       }
     },
+    "还没有任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tasks yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有任务"
+          }
+        }
+      }
+    },
     "还没有全局规则" : {
       "localizations" : {
         "en" : {
@@ -22652,6 +22684,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还没有归档的"
+          }
+        }
+      }
+    },
+    "还没有灵感" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ideas yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有灵感"
           }
         }
       }
