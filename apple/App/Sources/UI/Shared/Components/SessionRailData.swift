@@ -34,9 +34,12 @@ struct SessionRailRows {
         let name: String
         let task: SessionTask?
         let pulse: BoardPulse
-        let waiting: SessionShown.Status?
+        let wait: Wait?
         var cache: ChatMessage.Tools.Cache?
         var id: String { session.sessionID }
+
+        /// 等你一组里的：在问你，或停下来留给你
+        enum Wait { case asks, left }
     }
 
     let waiting: [Item]
@@ -51,13 +54,13 @@ struct SessionRailRows {
     }
 
     init(_ data: SessionRailData, pulse: (SessionListItem) -> BoardPulse) {
-        func item(_ value: SessionListItem, waiting: SessionShown.Status?, cache: ChatMessage.Tools.Cache? = nil) -> Item {
+        func item(_ value: SessionListItem, wait: Item.Wait?, cache: ChatMessage.Tools.Cache? = nil) -> Item {
             let pulse = pulse(value)
             let session = pulse.session ?? value.state
-            return Item(session: session, name: value.task?.title.nonEmpty ?? session.title, task: value.task, pulse: pulse, waiting: waiting, cache: cache)
+            return Item(session: session, name: value.task?.title.nonEmpty ?? session.title, task: value.task, pulse: pulse, wait: wait, cache: cache)
         }
-        waiting = data.waiting.map { item($0.agent, waiting: $0.deciding ? .asking : SessionShown.leftToYou($0.agent.state), cache: $0.cache) }
-        advancing = data.advancing.map { item($0, waiting: nil) }.enumerated().sorted {
+        waiting = data.waiting.map { item($0.agent, wait: $0.deciding ? .asks : .left, cache: $0.cache) }
+        advancing = data.advancing.map { item($0, wait: nil) }.enumerated().sorted {
             let left = $0.element.pulse, right = $1.element.pulse
             return (left.tier, left.shown?.rank ?? 0, $0.offset) < (right.tier, right.shown?.rank ?? 0, $1.offset)
         }.map(\.element)

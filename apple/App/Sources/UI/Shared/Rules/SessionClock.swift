@@ -2,19 +2,8 @@ import CueStore
 import Foundation
 import SwiftUI
 
-nonisolated enum SessionClock: Hashable, Sendable, Codable {
-    case running(since: Date)
-    case waiting(since: Date)
-    case sent(since: Date)
-    case ago(Date)
-
+nonisolated extension SessionClock {
     enum Style: Hashable, Codable, Sendable { case list, header, span }
-
-    static func reading(_ state: Open<WorkState>, stateSince: Date, busySince: Date?) -> SessionClock? {
-        if state == .known(.waitingForUser) { return .waiting(since: stateSince) }
-        if state.isWorking { return busySince.map(SessionClock.running(since:)) }
-        return .ago(stateSince)
-    }
 
     /// 全 App 唯一的时长写法。
     /// 不用系统的单位格式：中文的宽格式把秒写成"秒钟"、数字与单位之间不空。
@@ -27,12 +16,6 @@ nonisolated enum SessionClock: Hashable, Sendable, Codable {
     }
 
     private var isRunningClock: Bool { if case .ago = self { false } else { true } }
-
-    var since: Date {
-        switch self {
-        case .running(let since), .waiting(let since), .sent(let since), .ago(let since): since
-        }
-    }
 
     func text(now: Date, style: Style = .list, calendar: Calendar = .current) -> String {
         let elapsed = now.timeIntervalSince(since)
