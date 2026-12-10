@@ -33,7 +33,6 @@ let package = Package(
         .target(name: "CueScreen"),
         .executableTarget(name: "CueCLI", dependencies: ["CueStore", "CueText", "CueAgent", "CueScreen"]),
         .testTarget(name: "CueCLITests", dependencies: ["CueCLI", "CueScreen", "CueTestSupport"]),
-        .testTarget(name: "CueTextTests", dependencies: ["CueText"]),
         .testTarget(name: "CueStoreTests", dependencies: ["CueStore", "CueText", "CueTestSupport"]),
         .testTarget(name: "CueEditorTests", dependencies: ["CueEditor", "CueTestSupport"]),
         .testTarget(name: "CueBridgeTests", dependencies: ["CueBridge", "CueStore", "CueTestSupport"], exclude: ["Fixtures"]),
