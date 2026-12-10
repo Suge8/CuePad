@@ -1,4 +1,3 @@
-#if os(macOS)
 import CueStore
 import SwiftUI
 
@@ -19,4 +18,3 @@ struct FilterBar: View {
         }
     }
 }
-#endif

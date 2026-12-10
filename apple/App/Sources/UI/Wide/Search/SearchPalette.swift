@@ -1,4 +1,3 @@
-#if os(macOS)
 import CueStore
 import CueText
 import SwiftUI
@@ -19,6 +18,7 @@ nonisolated private struct PaletteData: Sendable, Equatable {
     }
 }
 
+/// ⌘K 的搜索：Mac 与 iPad 宽屏同一块浮在主区上方的面板（手机是 `SearchScreen`）。Mac 单击选中、双击打开（同访达），触屏点一下就打开。
 struct SearchPalette: View {
     enum Hit: Hashable {
         case session(String)
@@ -83,14 +83,16 @@ struct SearchPalette: View {
 
     private var header: some View {
         HStack(spacing: Spacing.item) {
-            Image(.search).foregroundStyle(palette.ink2).accessibilityHidden(true)
+            Image(.search).foregroundStyle(palette.ink2).readerHidden(true)
             Field("搜索灵感、任务与会话", text: $query.text)
                 .textFieldStyle(.plain).font(Typography.searchField)
                 .focused($focused)
                 .onSubmit { if let selection { open(selection) } }
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
+            #if os(macOS)
             Keycap(text: "esc")
+            #endif
         }
         .padding(.horizontal, Spacing.block).frame(height: 52)
     }
@@ -131,7 +133,12 @@ struct SearchPalette: View {
 
     private var sessionRows: [SessionState] {
         guard query.listsSessions, let sessions else { return [] }
-        let live = SessionState.inListOrder(sessions.live.map(workspace.withHostedState), state: \.self, cue: services.sessionFeed.cue, at: services.speech)
+        #if os(macOS)
+        let shown = sessions.live.map(workspace.withHostedState)
+        #else
+        let shown = sessions.live
+        #endif
+        let live = SessionState.inListOrder(shown, state: \.self, cue: services.sessionFeed.cue, at: services.speech)
         let all = live + sessions.ended
         return query.kind == .sessions ? all : Array(all.prefix(PaletteQuery.sessionPeek))
     }
@@ -203,8 +210,7 @@ struct SearchPalette: View {
             .padding(.vertical, Spacing.item)
             .contentShape(.rect)
             .row(selected: isSelected)
-            .onTapGesture { selection = hit }
-            .simultaneousGesture(TapGesture(count: 2).onEnded { openSession(session.sessionID) })
+            .picks { selection = hit } open: { openSession(session.sessionID) }
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { openSession(session.sessionID) }
     }
@@ -230,10 +236,9 @@ struct SearchPalette: View {
         .frame(height: 34)
         .contentShape(.rect)
         .row(selected: isSelected)
-        // 单击即选中、双击打开（同访达）：双击与单击并列识别——单击排在双击后面时要等过双击间隔才选中，点下去顿半拍
-        .onTapGesture { selection = .card(card.id) }
-        .simultaneousGesture(TapGesture(count: 2).onEnded { open(card) })
+        .picks { selection = .card(card.id) } open: { open(card) }
     }
+
 
     @ViewBuilder private var preview: some View {
         if let entry = selected, let data {
@@ -309,7 +314,7 @@ struct SearchPalette: View {
             Button("复制") { if let entry = selected { workspace.copy(Outgoing.text(of: entry.card)) } }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
         }
-        .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+        .opacity(0).frame(width: 0, height: 0).readerHidden(true)
     }
 
     private func move(_ step: Int) {
@@ -327,54 +332,3 @@ struct SearchPalette: View {
         workspace.open(card)
     }
 }
-
-private struct SessionKey: Equatable {
-    var text: String
-    var project: UUID?
-    var limit: Int
-    var moment: Speech.Moment
-}
-
-private struct SessionObservation: ViewModifier {
-    let key: SessionKey
-    @Binding var data: SessionSearchData?
-    @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
-
-    func body(content: Content) -> some View {
-        content
-            .observing(services.store, id: key, into: $data, onError: workspace.fail) { [key] store in
-                try SessionSearchData.read(text: key.text, project: key.project, endedLimit: key.limit, at: key.moment, from: store)
-            }
-    }
-}
-
-private struct ListWithPreview: Layout {
-    let listWidth: CGFloat
-    let minimumWidth: CGFloat
-    let maxHeight: CGFloat
-
-    /// 高是列表与预览里高的那一边，不超过 `maxHeight` 与给的高：只有几行建议时面板不留下面一大片空白。
-    /// 面板上沿钉在窗口上方（`BareStage`），随结果多少往下长、往上收，搜索框不动。
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-        let size = proposal.replacingUnspecifiedDimensions(by: CGSize(width: minimumWidth, height: 300))
-        guard subviews.count == 2 else { return size }
-        let wide = size.width >= minimumWidth, list = wide ? listWidth : size.width
-        let tallest = max(
-            subviews[0].sizeThatFits(ProposedViewSize(width: list, height: nil)).height,
-            wide ? subviews[1].sizeThatFits(ProposedViewSize(width: size.width - list, height: nil)).height : 0)
-        return CGSize(width: size.width, height: min(size.height, maxHeight, tallest))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        guard subviews.count == 2 else { return }
-        let wide = bounds.width >= minimumWidth
-        let list = wide ? listWidth : bounds.width
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: list, height: bounds.height))
-        subviews[1].place(
-            at: CGPoint(x: bounds.minX + list, y: bounds.minY),
-            proposal: ProposedViewSize(width: wide ? bounds.width - list : 0, height: bounds.height))
-    }
-}
-
-#endif

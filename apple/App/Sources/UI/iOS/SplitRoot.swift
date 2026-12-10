@@ -20,6 +20,7 @@ struct SplitRoot: View {
             cue(bottom: geometry.safeAreaInsets.bottom)
         }
         .background(palette.desk)
+        .overlay { SearchLayer() }
         .overlay(alignment: .top) { NoticeBanner().readerHidden(covered) }
         .environment(\.wideWindowID, focus.windowID)
         .onChange(of: covered) { DebugHooks.readerLayers(outsideCue: covered, drawer: workspace.cueDrawer) }
@@ -34,6 +35,47 @@ struct SplitRoot: View {
             .clipShape(.rect(cornerRadius: CuePanel.radius))
             .cuePanel()
             .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
+/// ⌘K 的面板，同 Mac（`keptPanel` 的 `BareStage`）：压暗的幕上、主区里离顶 `inputTop`，从点的钮长开、原路收回；
+/// 开过一次就留着（再开时停在上次的位置上长开，不重建），关着时不接点按、不进读屏。点幕或 Esc 收起。
+private struct SearchLayer: View {
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var mounted = false
+    @State private var grown = false
+
+    var body: some View {
+        let open = workspace.searching
+        ZStack {
+            if open {
+                palette.backdrop.ignoresSafeArea().readerHidden(true).transition(.opacity)
+                    .onTapGesture { workspace.closeSearch() }
+            }
+            if mounted {
+                GeometryReader { proxy in
+                    SearchPalette()
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, proxy.size.height * WideMetrics.inputTop)
+                        .padding(workspace.wideSizes?.mainInsets ?? EdgeInsets())
+                        .padding(.horizontal, Spacing.page)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                }
+                .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: nil))
+                .opacity(open || !reduceMotion ? 1 : 0)
+                .allowsHitTesting(open)
+                .readerHidden(!open)
+                .accessibilityAddTraits(.isModal)
+                .environment(\.pageActive, open)
+            }
+        }
+        .animation(Motion.fade, value: open)
+        .onChange(of: open, initial: true) {
+            if open { mounted = true }
+            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { grown = open }
+        }
     }
 }
 
