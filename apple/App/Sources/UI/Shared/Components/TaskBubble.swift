@@ -6,8 +6,10 @@ struct TaskBubble: View {
         let id = UUID()
         let task: UUID
         var step: UUID?
-        let source: BubbleSource
+        var source: BubbleSource
         var origin: SheetOrigin?
+        /// 那张卡此刻在看板的哪一列（`TaskBubbleAnchor` 记）：卡换了列（勾完、改回未完成），浮层改指新处的卡，不留在原列指着空处。
+        var column: TaskBoard.Column?
     }
 
     let request: Request
@@ -76,6 +78,39 @@ struct TaskBubble: View {
 
 /// 只有它读 `Workspace.openTask`，开合、翻页时只重算它，不连带根视图。
 /// 手机不用系统 sheet（实测）：iOS 26 的纸在矮的那几档整张缩小约 3.5%、键盘一起就放回原大，字跟着缩放；开一次的指令数是自绘的近 3 倍、关一次十几倍。
+extension View {
+    /// 看板上的任务卡挂它：开着的浮层是这张卡的，卡换列时浮层跟过去。只有开着的那张量框。
+    func taskBubbleAnchor(_ task: UUID, column: TaskBoard.Column) -> some View { modifier(TaskBubbleAnchor(task: task, column: column)) }
+}
+
+private struct TaskBubbleAnchor: ViewModifier {
+    let task: UUID
+    let column: TaskBoard.Column
+    @Environment(Workspace.self) private var workspace
+
+    func body(content: Content) -> some View {
+        if workspace.openTask?.task == task {
+            content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { follow($0) }
+        } else {
+            content
+        }
+    }
+
+    /// 第一次量到只记下列；换过列之后浮层指着卡的框，卡再挪（飞到位、列里让位）也跟着。
+    private func follow(_ frame: CGRect) {
+        guard var request = workspace.openTask, request.task == task else { return }
+        if let anchored = request.column, anchored != column || Self.follows(request.source) {
+            request.source = .control(frame)
+        }
+        request.column = column
+        if request != workspace.openTask { workspace.openTask = request }
+    }
+
+    private static func follows(_ source: BubbleSource) -> Bool {
+        if case .control = source { true } else { false }
+    }
+}
+
 struct TaskBubbleSlot: View {
     @Environment(Workspace.self) private var workspace
     #if os(iOS)

@@ -208,23 +208,9 @@ struct BoardColumn: View {
 
     private func glyph(_ project: Project?) -> Project? { workspace.scopedProject == nil ? project : nil }
 
-    @ViewBuilder private func empty(_ text: LocalizedStringResource) -> some View {
-        if !isRow, let add = LaneAdd.of(column, in: workspace) {
-            Button(action: add.action) {
-                vacancy(text) { Label(add.title, icon: .add).font(Typography.secondaryBold).foregroundStyle(palette.ink2) }
-                    .contentShape(.rect)
-            }
-            .buttonStyle(PressStyle(.card))
-        } else {
-            vacancy(text) { EmptyView() }
-        }
-    }
-
-    private func vacancy(_ text: LocalizedStringResource, @ViewBuilder lead: () -> some View) -> some View {
-        VStack(spacing: Spacing.tight) {
-            lead()
-            Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
-        }
+    /// 空列只写一句现状：加一件的入口是列头那颗加号（`LaneAdd`），这里不再放第二个。
+    private func empty(_ text: LocalizedStringResource) -> some View {
+        Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
             .padding(.horizontal, BoardCardMetrics.inset)
             .frame(maxWidth: .infinity, minHeight: isRow ? nil : 64, maxHeight: isRow ? .infinity : nil)
             .background(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(palette.hair, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
