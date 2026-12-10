@@ -23,6 +23,9 @@ struct SearchPalette: View {
     enum Hit: Hashable {
         case session(String)
         case card(UUID)
+        #if os(macOS)
+        case action(ObjectIdentifier)
+        #endif
     }
 
     @Environment(Workspace.self) private var workspace
@@ -33,6 +36,9 @@ struct SearchPalette: View {
     @State private var data: PaletteData?
     @State private var selection: Hit?
     @State private var sessions: SessionSearchData?
+    #if os(macOS)
+    @State private var actions: [MenuAction] = []
+    #endif
     @FocusState private var focused: Bool
 
     private static let maxWidth: CGFloat = 840
@@ -63,6 +69,10 @@ struct SearchPalette: View {
             .onChange(of: hits) {
                 if selection.map(hits.contains) != true { selection = hits.first }
             }
+            #if os(macOS)
+            .onChange(of: query, initial: true) { findActions() }
+            .onChange(of: active) { findActions() }
+            #endif
             .modifier(sessionObservation)
     }
 
@@ -113,6 +123,9 @@ struct SearchPalette: View {
         switch hit {
         case .session(let id): openSession(id)
         case .card(let id): if let entry = data?.matches.entries.first(where: { $0.id == id }) { open(entry.card) }
+        #if os(macOS)
+        case .action(let id): if let action = actions.first(where: { $0.id == id }) { perform(action) }
+        #endif
         }
     }
 
@@ -144,7 +157,12 @@ struct SearchPalette: View {
     }
 
     private var hits: [Hit] {
-        sessionRows.map { .session($0.sessionID) } + (data?.matches.entries.map { .card($0.id) } ?? [])
+        #if os(macOS)
+        let actions = actions.map { Hit.action($0.id) }
+        #else
+        let actions: [Hit] = []
+        #endif
+        return actions + sessionRows.map { .session($0.sessionID) } + (data?.matches.entries.map { .card($0.id) } ?? [])
     }
 
     private var results: some View {
@@ -155,7 +173,16 @@ struct SearchPalette: View {
                         SearchSuggestions(query: $query).padding(.top, Spacing.group)
                     } else if let data = data?.matches {
                         let rows = sessionRows
-                        if rows.isEmpty, data.groups.isEmpty {
+                        #if os(macOS)
+                        let acts = !actions.isEmpty
+                        if !actions.isEmpty {
+                            title { Text("动作"); Text("\(actions.count)").foregroundStyle(palette.ink3) }
+                            ForEach(actions) { row($0).id(Hit.action($0.id)) }
+                        }
+                        #else
+                        let acts = false
+                        #endif
+                        if rows.isEmpty, data.groups.isEmpty, !acts {
                             Text(verbatim: String(localized: "没有找到灵感、任务或会话"))
                                 .font(Typography.secondary).foregroundStyle(palette.ink2)
                                 .padding(.vertical, Spacing.block)
@@ -239,6 +266,37 @@ struct SearchPalette: View {
         .picks { selection = .card(card.id) } open: { open(card) }
     }
 
+    #if os(macOS)
+    private func row(_ action: MenuAction) -> some View {
+        let isSelected = selection == .action(action.id)
+        return HStack(spacing: Spacing.item) {
+            Image(.hotkey).foregroundStyle(palette.ink2).frame(width: 16).readerHidden(true)
+            Text(Highlight.matches(action.title, query.text)).font(Typography.body).lineLimit(1)
+            if !action.path.isEmpty { Text(action.path.joined(separator: " › ")).font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1) }
+            Spacer()
+            if let shortcut = action.shortcut { Keycap(text: shortcut) }
+        }
+        .frame(height: 34)
+        .contentShape(.rect)
+        .row(selected: isSelected)
+        .picks { selection = .action(action.id) } open: { perform(action) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func findActions() {
+        actions = active && query.kind == .all ? MenuAction.matching(query.text) : []
+    }
+
+    /// 先收起面板、等焦点回到页上再执行：菜单项多半发给此刻的第一响应者（拷贝、撤销、关闭这一块），面板开着时那是搜索框。
+    private func perform(_ action: MenuAction) {
+        workspace.searching = false
+        Task {
+            await NextFrame.wait()
+            action.perform()
+        }
+    }
+    #endif
 
     @ViewBuilder private var preview: some View {
         if let entry = selected, let data {
