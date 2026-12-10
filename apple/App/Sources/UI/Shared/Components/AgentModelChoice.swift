@@ -49,7 +49,7 @@ struct LaunchControls: View {
 
     var body: some View {
         let settings = services.settings, project = project
-        if let choice = settings.launchChoice(on: mac, in: project), let agent = choice.agent {
+        if let choice = try? settings.launchChoice(on: mac, in: project), let agent = choice.agent {
             ConfigControls(choice: choice) { kind in
                 settings.setLaunchPreference(for: project) { $0.agent = kind }
             } chooseModel: { model in

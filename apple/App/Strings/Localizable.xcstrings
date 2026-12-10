@@ -901,6 +901,22 @@
         }
       }
     },
+    "%@ 被打断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was interrupted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 被打断"
+          }
+        }
+      }
+    },
     "%@ 记得什么" : {
       "localizations" : {
         "en" : {
@@ -8592,6 +8608,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "去官网"
+          }
+        }
+      }
+    },
+    "去看看出了什么错" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See what went wrong"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去看看出了什么错"
+          }
+        }
+      }
+    },
+    "去看看它做到了哪" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See how far it got"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去看看它做到了哪"
           }
         }
       }

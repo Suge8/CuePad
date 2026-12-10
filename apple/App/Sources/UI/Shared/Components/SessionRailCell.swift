@@ -55,7 +55,7 @@ struct SessionRailCell: View {
             .help(help)
     }
 
-    private var running: Bool { item.waiting == nil && item.pulse.isRunning }
+    private var running: Bool { item.wait == nil && item.pulse.isRunning }
 
     private var live: Bool {
         #if os(macOS)
@@ -121,7 +121,7 @@ struct SessionRailCell: View {
 
     private var finishing: RowAction? {
         #if os(macOS)
-        guard hovering, !compact, item.waiting == .awaitsReply else { return nil }
+        guard hovering, !compact, item.shown.status == .awaitsReply else { return nil }
         return SessionActions.complete(item.session, task: item.task, in: workspace)
         #else
         return nil
@@ -146,7 +146,7 @@ struct SessionRailCell: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(alignment: .firstTextBaseline, spacing: gap) {
-                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.at(Self.mark)).frame(width: lead) }
+                if item.wait != nil { StateGlyph(status: item.shown.status).font(Glyph.at(Self.mark)).frame(width: lead) }
                 name.font(Typography.railTitle)
                 Spacer(minLength: 0)
                 SessionRailTime(item: item).font(Typography.railNote).fixedSize().opacity(finishing == nil ? 1 : 0)
@@ -226,16 +226,13 @@ private struct SessionRailTime: View {
 }
 
 extension SessionRailRows.Item {
-    var shown: SessionShown {
-        guard let waiting else { return pulse.shown ?? SessionShown(status: .unknown) }
-        return SessionShown(status: waiting, clock: pulse.shown?.clock)
-    }
+    var shown: SessionShown { pulse.shown ?? SessionShown(status: .unknown) }
 
-    var resting: Bool { waiting == nil && pulse.tier == .resting }
+    var resting: Bool { wait == nil && pulse.tier == .resting }
 
-    var ended: Bool { waiting == nil && shown.status == .ended }
+    var ended: Bool { wait == nil && shown.status == .ended }
 
-    var ask: String? { SessionProgress.firstLine(waiting == .asking ? session.question?.displayText ?? session.detail : session.lastReply) }
+    var ask: String? { SessionProgress.firstLine(wait == .asks ? session.question?.displayText ?? session.detail : session.lastReply) }
 
     var doing: String? { SessionProgress.firstLine(session.detail) ?? SessionProgress.firstLine(session.lastReply) }
 }

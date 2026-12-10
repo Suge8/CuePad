@@ -5,6 +5,7 @@ import SwiftUI
 extension DebugScene {
     static func prepareNarrow(_ workspace: Workspace) async {
         if let pane = args.layoutOpts.narrowPane.flatMap(NavigationPane.init(rawValue:)) { workspace.selectPane(pane) }
+        if args.layoutOpts.sidebar == "drawer" { workspace.sidebarOpen = true }
         if let dock = args.inspirationOpts.dock { await running("边聊边看") { try await presetDock(dock, workspace) } }
         if args.layoutOpts.narrowCycle { Task { await cycleNarrow(workspace) } }
     }

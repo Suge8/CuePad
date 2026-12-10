@@ -65,7 +65,7 @@ struct HandOffInput: View {
     }
     private var launchHost: String? { launchSpot?.host }
     private var launchTools: MacAgents? {
-        launchAgents.flatMap { services.settings.launchChoice(on: $0, in: launchSpot?.project) == nil ? nil : $0 }
+        launchAgents.flatMap { (try? services.settings.launchChoice(on: $0, in: launchSpot?.project)) == nil ? nil : $0 }
     }
 
     var body: some View {
