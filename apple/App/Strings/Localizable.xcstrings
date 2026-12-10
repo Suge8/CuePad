@@ -1174,18 +1174,18 @@
         }
       }
     },
-    "%@没能存进这台设备，已跳过" : {
+    "%@没能存进这台设备，下次同步会再试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ couldn’t be saved here and was skipped"
+            "value" : "%@ couldn’t be saved here. It will retry on the next sync."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@没能存进这台设备，已跳过"
+            "value" : "%@没能存进这台设备，下次同步会再试"
           }
         }
       }
@@ -14624,18 +14624,18 @@
         }
       }
     },
-    "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后，之后的同类内容就能同步" : {
+    "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后会补上" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skipped content from a newer CuePad. Update this device to sync it from now on."
+            "value" : "Skipped content from a newer CuePad. Update this device to get it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后，之后的同类内容就能同步"
+            "value" : "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后会补上"
           }
         }
       }
@@ -15604,22 +15604,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日期"
-          }
-        }
-      }
-    },
-    "旧版 CuePad 写的技能没能删掉" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t delete a skill written by an older CuePad"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "旧版 CuePad 写的技能没能删掉"
           }
         }
       }

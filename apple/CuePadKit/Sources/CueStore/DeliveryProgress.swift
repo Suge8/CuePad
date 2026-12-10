@@ -58,9 +58,9 @@ extension CueStore {
     try reconcileDeliveredCards(deliveries: ids)
   }
 
-  func applyIncomingDelivery(_ remote: SyncRow, systemFields: Data, serverAt: Date?) throws {
+  func applyIncomingDelivery(_ remote: SyncRow, systemFields: Data, serverAt: Date?, filling: Set<String>) throws {
     let awaitingResult = try isAwaitingResult(remote.id)
-    try applyVersion(remote, systemFields)
+    try applyVersion(remote, systemFields, filling: filling)
     if let serverAt { try db.run("UPDATE deliveryRequests SET serverAt = ? WHERE id = ? AND serverAt IS NULL", [serverAt, remote.id]) }
     if awaitingResult {
       try db.run(

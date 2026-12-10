@@ -17,7 +17,7 @@ public struct FakeRequest: Sendable {
   public let path: String
   public let model: String
   public let system: String
-  public let messages: [Message]
+  public private(set) var messages: [Message]
   /// 请求带的工具清单（名字）
   public let tools: [String]
   public let effort: String?
@@ -38,6 +38,53 @@ public struct FakeRequest: Sendable {
   public var said: [String] { messages.filter { $0.role == .user }.map(\.text) }
   var estimatedTokens: Int { messages.reduce(0) { $0 + $1.text.count } / 4 + 1 }
   public var json: [String: Any] { (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:] }
+
+  /// 被拒（结果含 `refused`）之后还没照原样再调过的头一次调工具（Anthropic 格式）
+  func unretried(refused: String) -> FakeReply? {
+    let blocks = (json["messages"] as? [[String: Any]] ?? []).flatMap { $0["content"] as? [[String: Any]] ?? [] }
+    let uses = blocks.filter { $0["type"] as? String == "tool_use" }
+    let refusedIDs = Set(blocks.compactMap { block -> String? in
+      guard block["type"] as? String == "tool_result" else { return nil }
+      let content = block["content"].flatMap { $0 as? String ?? ($0 as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined() } ?? ""
+      return content.contains(refused) ? block["tool_use_id"] as? String : nil
+    })
+    for (index, use) in uses.enumerated() where refusedIDs.contains(use["id"] as? String ?? "") {
+      let name = use["name"] as? String ?? "", input = use["input"] as? [String: Any] ?? [:]
+      let retried = uses[(index + 1)...].contains { $0["name"] as? String == name && NSDictionary(dictionary: $0["input"] as? [String: Any] ?? [:]).isEqual(to: input) }
+      if !retried { return .call(name, input.mapValues(Self.sendable)) }
+    }
+    return nil
+  }
+
+  private static func sendable(_ value: Any) -> any Sendable {
+    switch value {
+    case let string as String: string
+    case let number as NSNumber: number
+    case let array as [Any]: array.map(sendable)
+    case let object as [String: Any]: object.mapValues(sendable)
+    default: String(describing: value)
+    }
+  }
+
+  /// 抹掉被拒的那几次调工具（结果含 `refused`）与宿主补的话（含 `marker`）：重做过之后照没被拒过数步；没有被拒的回 nil
+  func replayed(refused: String, marker: String) -> FakeRequest? {
+    var kept: [Message] = [], dropped = false, index = 0
+    while index < messages.count {
+      let message = messages[index]
+      let results = messages[(index + 1)...].prefix { $0.role == .tool }
+      if message.role == .assistant, !message.calls.isEmpty, results.contains(where: { $0.text.contains(refused) }) {
+        dropped = true
+        index += 1 + results.count
+        continue
+      }
+      if !(message.role == .user && message.text.contains(marker)) { kept.append(message) }
+      index += 1
+    }
+    guard dropped else { return nil }
+    var copy = self
+    copy.messages = kept
+    return copy
+  }
 
   private var lastUser: Int? { messages.lastIndex { $0.role == .user } }
   private var after: ArraySlice<Message> { messages[((lastUser ?? -1) + 1)...] }

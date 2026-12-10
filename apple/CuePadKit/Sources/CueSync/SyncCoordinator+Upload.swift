@@ -44,6 +44,11 @@ extension SyncCoordinator {
       throw error
     }
     let names = pending.saves.filter { $0.table != .attachments }.map(\.id)
+    let unpulled: [Table: Set<String>]
+    do { unpulled = try await unpulledColumns() } catch {
+      failed(error)
+      throw error
+    }
     var deletes = pending.deletes.filter { !fileUploads.contains($0) && !inFlight.contains($0) }
     var batch = OutgoingBatch(saves: [], deletes: [], zoneEpoch: zoneEpoch)
     batch.left = inFlight.intersection(names + pending.deletes)
@@ -53,7 +58,7 @@ extension SyncCoordinator {
         continue
       }
       let record: CKRecord?
-      do { record = try await self.record(for: recordID(name)) } catch {
+      do { record = try await self.record(for: recordID(name), unpulled: unpulled) } catch {
         failed(error, kind: .upload, recordName: name)
         throw error
       }
@@ -97,10 +102,10 @@ extension SyncCoordinator {
     return (batch, obsolete)
   }
 
-  func record(for id: CKRecord.ID) async throws -> CKRecord? {
+  func record(for id: CKRecord.ID, unpulled: [Table: Set<String>]) async throws -> CKRecord? {
     guard let row = try await store.syncRow(recordName: id.recordName), unsendable[id.recordName] != row.modifiedAt else { return nil }
     let base = try await store.systemFields(of: id.recordName).flatMap(RecordMapper.decodeSystemFields)
-    let record = RecordMapper.record(from: row, zoneID: zoneID, base: base)
+    let record = RecordMapper.record(from: row, zoneID: zoneID, base: base, unpulled: unpulled[row.table] ?? [])
     if row.table == .attachments {
       guard let key = row.attachmentKey, let file = store.files.fileURL(for: key) else {
         unsendable[id.recordName] = row.modifiedAt
@@ -116,7 +121,7 @@ extension SyncCoordinator {
     guard canSync else { throw SyncPaused() }
     guard fileUploads.insert(name).inserted else { return nil }
     do {
-      guard let record = try await record(for: recordID(name)), let row = RecordMapper.row(from: record) else {
+      guard let record = try await record(for: recordID(name), unpulled: try await unpulledColumns()), let row = RecordMapper.row(from: record) else {
         fileUploads.remove(name)
         return nil
       }

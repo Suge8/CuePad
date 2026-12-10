@@ -2,14 +2,16 @@ import CueText
 import Foundation
 
 extension CueStore {
-  package func applyRemote(_ changes: [RemoteChange]) throws -> [RemoteFailure] {
+  /// `filling`：本机上次拉取时还不认得的列，按表。本机这几列为空、服务器上有值的，落库前先取服务器的：本机的空是没拉到，不是改出来的，
+  /// 本机这一版胜出时也不该拿它盖掉别台写的。
+  package func applyRemote(_ changes: [RemoteChange], filling: [Table: Set<String>] = [:]) throws -> [RemoteFailure] {
     var failures: [RemoteFailure] = []
     var removedKeys: [String] = []
     try write {
       for change in changes {
         try db.exec("SAVEPOINT remote")
         do {
-          if let key = try apply(change) { removedKeys.append(key) }
+          if let key = try apply(change, filling: filling) { removedKeys.append(key) }
           try db.exec("RELEASE remote")
         } catch let error as SQLiteError where error.isTransient {
           throw error
@@ -18,7 +20,7 @@ extension CueStore {
         } catch {
           try db.exec("ROLLBACK TO remote")
           try db.exec("RELEASE remote")
-          failures.append(RemoteFailure(recordName: change.recordName, message: "\(error)"))
+          failures.append(RemoteFailure(recordName: change.key.id, message: "\(error)"))
         }
       }
       try reconcileDeliveryReceipts(changes)
@@ -51,12 +53,20 @@ extension CueStore {
       """, [id, table.rawValue, SystemFields.pack(systemFields), pushed])
   }
 
+  private func fill(_ columns: Set<String>, from remote: SyncRow) throws {
+    let given = columns.sorted().filter { (remote.fields[$0] ?? .null) != .null }
+    guard !given.isEmpty else { return }
+    try db.run(
+      "UPDATE \(remote.table.rawValue) SET \(given.map { "\($0) = COALESCE(\($0), ?)" }.joined(separator: ", ")) WHERE id = ?",
+      given.map { remote.fields[$0] ?? .null } + [.text(remote.id)])
+  }
+
   private func overwrite(_ row: SyncRow) throws {
     let columns = row.table.columns
     try copyingRemote { try db.run(Self.upsertSQL(row.table, columns), columns.map { row.fields[$0] ?? .null }) }
   }
 
-  private func apply(_ change: RemoteChange) throws -> String? {
+  private func apply(_ change: RemoteChange, filling: [Table: Set<String>]) throws -> String? {
     switch change {
     case .delete(let key):
       var attachment: String?
@@ -69,24 +79,22 @@ extension CueStore {
       try db.run("DELETE FROM syncRecords WHERE recordName = ?", [key.id])
       return attachment
     case .save(let remote, let systemFields, let serverAt):
-      try applySave(remote, systemFields, serverAt: serverAt)
+      let filling = filling[remote.table] ?? []
+      if remote.table == .deliveryRequests {
+        try applyIncomingDelivery(remote, systemFields: systemFields, serverAt: serverAt, filling: filling)
+      } else {
+        try applyVersion(remote, systemFields, filling: filling)
+      }
       return nil
     }
   }
 
-  private func applySave(_ remote: SyncRow, _ systemFields: Data, serverAt: Date?) throws {
-    if remote.table == .deliveryRequests {
-      try applyIncomingDelivery(remote, systemFields: systemFields, serverAt: serverAt)
-    } else {
-      try applyVersion(remote, systemFields)
-    }
-  }
-
-  func applyVersion(_ remote: SyncRow, _ systemFields: Data) throws {
+  func applyVersion(_ remote: SyncRow, _ systemFields: Data, filling: Set<String>) throws {
     let digest = try remote.digest()
     var remote = remote
     if Table.notifyFlagged.contains(remote.table) { remote.fields["notify"] = .null }
     if remote.table == .piSessionStates, (remote.fields["agent"] ?? .null) == .null { remote.fields["agent"] = .text(AgentKind.pi.rawValue) }
+    try fill(filling, from: remote)
     let table = remote.table
     let pushed = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [remote.id]) { $0.intOrNil(0) } ?? nil
     let sent = try sentDigests(of: remote.id)
@@ -226,13 +234,6 @@ extension RemoteChange {
     switch self {
     case .save(let row, _, _): row.table == .cards ? UUID(uuidString: row.id) : nil
     case .delete(let key): key.table == .cards ? UUID(uuidString: key.id) : nil
-    }
-  }
-
-  fileprivate var recordName: String {
-    switch self {
-    case .save(let row, _, _): row.id
-    case .delete(let key): key.id
     }
   }
 }

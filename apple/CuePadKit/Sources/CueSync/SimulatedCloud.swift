@@ -142,7 +142,7 @@ actor SimulatedCloud: SyncCloud {
         // 带着版本号保存服务器上已删的记录：Apple 文档没写，CloudKit 回 unknownItem（11/2003，"recordChangeTag specified, but record not found"），2026-12-04 在开发环境核实。
         sent.failedSaves.append((record, CKError(.unknownItem)))
       } else {
-        put(record)
+        put(server.map { Self.changing($0, as: record) } ?? record)
         sent.saved.append(zone[record.recordID]?.record ?? record)
         saved.append(record.recordID.recordName)
       }
@@ -161,6 +161,24 @@ actor SimulatedCloud: SyncCloud {
     guard case .replyLost = fault else { return sent }
     let lost = CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost)])
     return SentRecords(failedSaves: sent.saved.map { ($0, lost) } + sent.failedSaves, failedDeletes: sent.deleted.map { ($0, lost) } + sent.failedDeletes)
+  }
+
+  /// 存已有的记录只改上传里改过的键，没碰的照服务器上的留着（`ifServerRecordUnchanged` 同 `changedKeys`，只多比版本标签，
+  /// WWDC14 Advanced CloudKit）：上传缺的列不清，要清得设为空。
+  private static func changing(_ server: CKRecord, as upload: CKRecord) -> CKRecord {
+    let merged = server.copy() as! CKRecord
+    for key in upload.changedKeys() {
+      if let value = upload.encryptedValues[key] {
+        merged.encryptedValues[key] = value
+      } else if let value = upload[key] {
+        merged[key] = value
+      } else if merged.encryptedValues[key] != nil {
+        merged.encryptedValues[key] = nil
+      } else {
+        merged[key] = nil
+      }
+    }
+    return merged
   }
 
   /// 用代码删掉同步区，同 CloudKit 开发环境里核实过的（2026-12-04）：之后存记录逐条回 zoneNotFound（删记录没测，按同样处理），拉变更整个回 zoneNotFound，按名取记录逐条回（`CloudDatabase.records` 当整个请求的错抛出）；

@@ -63,6 +63,7 @@ import Testing
 
   @Test func anExpiredTokenIsDroppedAndTheZoneIsCaughtUpAgain() async throws {
     try await store.setSyncState(ZonePuller.tokenKey, Data("old".utf8))
+    try await rig.coordinator.notePulledFields()
     let fresh = remoteRecord(.cards, cardFields(body: "期间新建", modifiedAt: 2_000))
     let zone = FakeZone([.failure(CKError(.changeTokenExpired)), page("v1", [version(of: fresh)]), page("t1")], server: [fresh])
 
@@ -90,6 +91,7 @@ import Testing
     await rig.coordinator.use(gate)
     await rig.coordinator.account("user-a", from: gate.begin(closing: false))
     try await store.setSyncState(ZonePuller.tokenKey, Data("t0".utf8))
+    try await rig.coordinator.notePulledFields()
     let fresh = remoteRecord(.cards, cardFields(body: "别处新建", modifiedAt: 2_000))
     let zone = SwitchingZone(page: ZoneChangeBatch(modifications: [fresh], deletions: [], token: Data("t1".utf8), moreComing: false), coordinator: rig.coordinator, gate: gate)
 
@@ -101,6 +103,7 @@ import Testing
 
   @Test func concurrentPullsRunOneAfterAnother() async throws {
     try await store.setSyncState(ZonePuller.tokenKey, Data("0".utf8))
+    try await rig.coordinator.notePulledFields()
     let zone = CountingZone()
     let puller = ZonePuller(source: zone, coordinator: rig.coordinator)
 
