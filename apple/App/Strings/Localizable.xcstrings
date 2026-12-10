@@ -7264,6 +7264,22 @@
         }
       }
     },
+    "修改 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改 %@"
+          }
+        }
+      }
+    },
     "做个番茄钟网页，截图给我" : {
       "localizations" : {
         "en" : {
@@ -7292,6 +7308,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "做完"
+          }
+        }
+      }
+    },
+    "做完 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finished %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "做完 %@"
           }
         }
       }
@@ -9188,6 +9220,22 @@
         }
       }
     },
+    "发给 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messaged %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发给 %@"
+          }
+        }
+      }
+    },
     "发给 Agent" : {
       "localizations" : {
         "en" : {
@@ -9864,6 +9912,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启动"
+          }
+        }
+      }
+    },
+    "启动 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动 %@"
           }
         }
       }
@@ -13076,6 +13140,22 @@
         }
       }
     },
+    "建任务 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added task %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建任务 %@"
+          }
+        }
+      }
+    },
     "建议" : {
       "localizations" : {
         "en" : {
@@ -15120,6 +15200,22 @@
         }
       }
     },
+    "收掉 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收掉 %@"
+          }
+        }
+      }
+    },
     "收掉了" : {
       "localizations" : {
         "en" : {
@@ -15844,6 +15940,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建 定时"
+          }
+        }
+      }
+    },
+    "新建 定时 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建 定时 %@"
           }
         }
       }
@@ -17128,6 +17240,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看"
+          }
+        }
+      }
+    },
+    "查看 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看 %@"
           }
         }
       }
@@ -19848,6 +19976,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留给你"
+          }
+        }
+      }
+    },
+    "留给你 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left %@ for you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留给你 %@"
           }
         }
       }
