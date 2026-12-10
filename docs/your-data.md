@@ -4,15 +4,12 @@
 
 **Delete everything.** Settings › My data › "Delete…" removes the library, attachments and logs on this device and every CuePad record in your iCloud. Your other devices pause syncing at their next sync and ask whether to clear themselves too or upload their copy back; they never do either on their own.
 
-**Uninstall on Mac.** First use "Delete…" above if you also want your data gone, and Settings › This Mac › "Remove" for the two things CuePad installs. Then move CuePad to the Trash. What's left where:
+**Uninstall on Mac.** Settings › This Mac › "Remove what CuePad installed" lists and removes what CuePad installed. If you also want your data gone, use "Delete…" above first. Then move CuePad to the Trash.
 
-| What | Where | Removed by |
-| --- | --- | --- |
-| Library and attachments | `~/Library/Application Support/CuePad/`, `~/Library/Caches/CuePadAttachments/` | "Delete…" |
-| Logs sent from your other devices | `~/Library/Logs/CuePad/` | "Delete…" |
-| `cuepad` command | `~/.local/bin/cuepad` (a link into the app) | "Remove" |
-| Open at login | System Settings › General › Login Items | "Remove" |
-| Preferences | `~/Library/Preferences/com.sugeh.cuepad.plist` | Delete the file by hand |
-| Project folders | `~/CuePad/` | Your files; never touched |
+Your data stays in these fixed places until "Delete…" removes it:
 
-CuePad does not change any agent's configuration: hosted sessions load the bridge extension from inside the app at launch.
+- Library: `~/Library/Application Support/CuePad/`
+- Attachments: `~/Library/Caches/CuePadAttachments/`
+- Logs sent from your other devices: `~/Library/Logs/CuePad/`
+
+Preferences (`~/Library/Preferences/com.sugeh.cuepad.plist`) are kept; delete the file by hand if you want them gone. Project folders under `~/CuePad/` are your files and are never touched.
