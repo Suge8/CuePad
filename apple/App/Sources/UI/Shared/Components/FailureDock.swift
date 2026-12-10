@@ -37,7 +37,10 @@ struct FailureDock: View {
         let rescue = SessionRescue.of(session)
         if case .usage(let url) = rescue {
             Callout(status, text: text, docked: true) {
-                Link("管理用量", destination: url).buttonStyle(ControlButtonStyle(kind: .primary))
+                HStack(spacing: Spacing.item) {
+                    Link("管理用量", destination: url).buttonStyle(ControlButtonStyle(kind: .primary))
+                    handOver(session)
+                }
             }
         } else if rescue == .retry {
             Callout(status, text: text, docked: true) {
@@ -46,12 +49,22 @@ struct FailureDock: View {
             }
         } else if let menu = modelMenu(session) {
             Callout(status, text: text, docked: true) {
-                MenuButton(sections: menu.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "换个模型") {
-                    Text("换个模型").modifier(ControlSurface(kind: .secondary))
+                HStack(spacing: Spacing.item) {
+                    MenuButton(sections: menu.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "换个模型") {
+                        Text("换个模型").modifier(ControlSurface(kind: .secondary))
+                    }
+                    handOver(session)
                 }
             }
         } else {
             Callout(status, text: text, docked: true)
+        }
+    }
+
+    /// 额度用完了：同一家换模型多半也用不了，交给新会话换一家接着做。
+    @ViewBuilder private func handOver(_ session: SessionState) -> some View {
+        if session.failure?.known == .quota {
+            Button("交给新会话") { workspace.handOver(session) }.buttonStyle(ControlButtonStyle(kind: .secondary))
         }
     }
 

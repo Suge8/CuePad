@@ -116,14 +116,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         workspace.toggleRail(WideMetrics(width: window.frame.width, workspace: workspace))
     }
     @objc func toggleCueColumn(_ sender: Any?) { workspace?.toggleCue() }
+    /// 菜单项的 tag 是第几个项目（1–9）。
+    @objc func showProject(_ sender: NSMenuItem) { workspace?.showProject(number: sender.tag) }
+    @objc func previousSession(_ sender: Any?) { workspace?.stepSession(by: -1, focused: focusedColumn) }
+    @objc func nextSession(_ sender: Any?) { workspace?.stepSession(by: 1, focused: focusedColumn) }
+    @objc func nextWaiting(_ sender: Any?) { workspace?.showNextWaiting(focused: focusedColumn) }
+    @objc func interruptTurn(_ sender: Any?) { workspace?.interrupt(focused: focusedColumn) }
+
+    private var focusedColumn: Workspace.Column? { services?.windowShell?.focusedColumn }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        let ready = workspace?.isLibraryReady == true && NSApp.mainWindow === services?.windowShell
         switch item.action {
-        case #selector(checkForUpdates(_:)): services?.updates.isAvailable == true
-        case #selector(toggleSearch(_:)), #selector(showProgress(_:)), #selector(newCard(_:)), #selector(newSession(_:)):
-            workspace?.isLibraryReady == true && NSApp.mainWindow === services?.windowShell
-        case #selector(toggleCueSidebar(_:)), #selector(toggleCueColumn(_:)): NSApp.mainWindow === services?.windowShell
-        default: true
+        case #selector(checkForUpdates(_:)): return services?.updates.isAvailable == true
+        case #selector(showProject(_:)):
+            let projects = workspace?.catalog?.projects ?? []
+            item.isHidden = item.tag > projects.count
+            if !item.isHidden { item.title = projects[item.tag - 1].shownName }
+            return ready && !item.isHidden
+        case #selector(interruptTurn(_:)): return ready && workspace?.interruptible(focused: focusedColumn) != nil
+        case #selector(toggleSearch(_:)), #selector(showProgress(_:)), #selector(newCard(_:)), #selector(newSession(_:)),
+             #selector(previousSession(_:)), #selector(nextSession(_:)), #selector(nextWaiting(_:)):
+            return ready
+        case #selector(toggleCueSidebar(_:)), #selector(toggleCueColumn(_:)): return NSApp.mainWindow === services?.windowShell
+        default: return true
         }
     }
 

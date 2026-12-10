@@ -663,6 +663,22 @@
         }
       }
     },
+    "%@ 的会话 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ session %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 的会话 %2$@"
+          }
+        }
+      }
+    },
     "%@ 的全局规则" : {
       "localizations" : {
         "en" : {
@@ -4976,6 +4992,22 @@
         }
       }
     },
+    "上一个会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Session"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个会话"
+          }
+        }
+      }
+    },
     "上一个（←）" : {
       "localizations" : {
         "en" : {
@@ -5228,6 +5260,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个"
+          }
+        }
+      }
+    },
+    "下一个会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Session"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个会话"
+          }
+        }
+      }
+    },
+    "下一个等你的会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Session That Needs You"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个等你的会话"
           }
         }
       }
@@ -5781,7 +5845,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand off to a new session"
+            "value" : "Hand Off"
           }
         },
         "zh-Hans" : {
@@ -6300,6 +6364,22 @@
         }
       }
     },
+    "会话条上没有会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sessions in the sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话条上没有会话"
+          }
+        }
+      }
+    },
     "会话正在休眠，确认结果后才能关联或发送" : {
       "localizations" : {
         "en" : {
@@ -6376,6 +6456,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话移到左边"
+          }
+        }
+      }
+    },
+    "会话记录：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcript: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话记录：%@"
           }
         }
       }
@@ -10056,6 +10152,22 @@
         }
       }
     },
+    "在 %@ 中打开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 中打开"
+          }
+        }
+      }
+    },
     "在 %@ 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限" : {
       "localizations" : {
         "en" : {
@@ -10584,6 +10696,22 @@
         }
       }
     },
+    "在终端里接着" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue in Terminal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在终端里接着"
+          }
+        }
+      }
+    },
     "在访达中显示" : {
       "localizations" : {
         "en" : {
@@ -10772,6 +10900,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制命令"
+          }
+        }
+      }
+    },
+    "复制工作目录路径" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Working Directory Path"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制工作目录路径"
           }
         }
       }
@@ -14348,6 +14492,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接到正文后面"
+          }
+        }
+      }
+    },
+    "接着「%@」做下去，先看它最后几轮做到了哪。%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick up where “%1$@” left off; read its last few turns first to see how far it got. %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接着「%1$@」做下去，先看它最后几轮做到了哪。%2$@"
           }
         }
       }
@@ -18308,6 +18468,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有等你的事"
+          }
+        }
+      }
+    },
+    "没有等你的会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sessions need you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有等你的会话"
           }
         }
       }

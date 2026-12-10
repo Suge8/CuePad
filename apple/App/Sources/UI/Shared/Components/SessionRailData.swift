@@ -42,6 +42,14 @@ struct SessionRailRows {
     let waiting: [Item]
     let advancing: [Item]
 
+    var byProject: [UUID: [Item]] { Dictionary(grouping: advancing) { $0.session.projectID ?? Project.defaultID } }
+
+    /// 会话条上从上到下的次序：等你的卡，再按项目的次序排各项目底下在做的。
+    func ordered(in projects: [Project]) -> [Item] {
+        let byProject = byProject
+        return waiting + projects.flatMap { byProject[$0.id] ?? [] }
+    }
+
     init(_ data: SessionRailData, pulse: (SessionListItem) -> BoardPulse) {
         func item(_ value: SessionListItem, waiting: SessionShown.Status?, cache: ChatMessage.Tools.Cache? = nil) -> Item {
             let pulse = pulse(value)
