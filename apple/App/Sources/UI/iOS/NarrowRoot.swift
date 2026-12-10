@@ -16,6 +16,8 @@ struct NarrowRoot: View {
     @State private var keyboardUp = false
     @State private var firstFrameDrawn = false
     @State private var visited: Set<NarrowTab> = []
+    /// 哪几格的根页此刻把画铺到了底栏后面（`NarrowFloorCovered`）：几格都挂着，各报各的，底栏按眼前那一格取。
+    @State private var pictured: Set<NarrowTab> = []
 
     var body: some View {
         let open = workspace.sidebarOpen, progress = slide.progress
@@ -71,6 +73,9 @@ struct NarrowRoot: View {
                         .opacity(tab == current ? 1 : 0)
                         .allowsHitTesting(tab == current)
                         .readerHidden(tab != current)
+                        .onPreferenceChange(NarrowFloorCovered.self) { covered in
+                            if covered { pictured.insert(tab) } else { pictured.remove(tab) }
+                        }
                 }
             }
         }
@@ -81,7 +86,7 @@ struct NarrowRoot: View {
         }
         .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
         .overlay(alignment: .bottom) {
-            NarrowTabBar()
+            NarrowTabBar(overPicture: pictured.contains(current) && workspace.mainRoute == current.root)
                 .opacity(keyboardUp ? 0 : 1)
                 .animation(Motion.fade, value: keyboardUp)
                 // 键盘起来时留在原处被它盖住，不跟着顶到键盘上方

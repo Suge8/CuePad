@@ -33,7 +33,8 @@ struct NarrowFloor: View {
     }
 }
 
-/// 这一页自己把画铺到了屏幕底边（空看板的云海，`boardBlank`）：底栏直接压在画上，不垫页底那层淡出（垫了是悬在半截的一道白雾）。
+/// 这一页自己把画铺到了屏幕底边（空看板的云海，`boardBlank`）：底栏直接压在画上，不垫页底那层淡出（垫了是悬在半截的一道白雾），
+/// 图形的墨按画的明暗取（`NarrowTabBar.overPicture`）。
 struct NarrowFloorCovered: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
