@@ -70,8 +70,8 @@ extension AppServices {
     /// 主线程上的部分（后台任务、Pi 连接、全局快捷键）在这里同步做完；返回的等待只涉及不在主线程上的组件
     /// （远程投送执行器、同步），整体最多等 `limit`，自身不需要主线程：退出可能发生在主线程被占住时
     /// （在主线程上的任务里调用 terminate，系统在嵌套的事件循环里等回复，主线程上排队的任务轮不到）。
-    /// 卡住、失败或缺少云端确认都如实报告，全部成功才返回 nil。
-    func beginShutdown(within limit: Duration = .seconds(2)) -> @Sendable () async -> String? {
+    /// 卡住、失败或缺少云端确认都记进日志（`ShutdownSteps`）。
+    func beginShutdown(within limit: Duration = .seconds(2)) -> @Sendable () async -> Void {
         let hosted = runtimes.values.map { $0.stop() }
         let hostedExit: @Sendable () async -> Void = { for exit in hosted { await exit() } }
         bridge.stop()
@@ -79,9 +79,8 @@ extension AppServices {
         let signingOff = Task.detached { [presence] in try await presence.signOff() }
         let leaving = Task.detached { [viewer] in try await viewer.signOff() }
         let halted = halt()
-        let log = Logger(subsystem: AppIdentity.id, category: "shutdown")
         return { @concurrent in
-            let failure = await ShutdownSteps.run(halted.steps + [
+            await ShutdownSteps.run(halted.steps + [
                 ("同步", {
                     _ = await signingOff.result
                     _ = await leaving.result
@@ -95,14 +94,6 @@ extension AppServices {
                 }),
                 ("后台托管的 Agent", hostedExit),
             ], within: limit)
-            switch failure {
-            case .timedOut(let component):
-                log.error("退出收尾：\(component, privacy: .public) 没在 \(limit, privacy: .public) 内结束，已放行退出")
-                return component
-            case .failed(let component, let reason):
-                return "\(component)：\(reason)"
-            case nil: return nil
-            }
         }
     }
 
