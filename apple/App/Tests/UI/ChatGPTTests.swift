@@ -5,7 +5,7 @@ import Foundation
 import Testing
 @testable import CuePad
 
-@Suite(.releasesLibraries)
+@Suite(.releasesLibraries, .pinnedPi)
 struct ChatGPTTests {
     private func rig(oauth: Bool = true) async throws -> HistoryRulesTests.Rig {
         try await HistoryRulesTests.Rig(providerFixture: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/chatgpt.ts"), oauth: oauth)
