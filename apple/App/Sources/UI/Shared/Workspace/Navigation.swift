@@ -342,6 +342,11 @@ extension Workspace {
 
     func setLayout(_ next: Layout) {
         guard next != layout else { return }
+        #if os(iOS)
+        let searched = next == .wide ? onSearchPage : searching
+        searching = false
+        defer { if searched { openSearch() } }
+        #endif
         switch navigation {
         case .wide(let state):
             let narrow = layoutPair.flatMap { $0.wide == state && $0.overlay == overlay ? $0.narrow : nil } ?? narrowed(state)
@@ -371,8 +376,10 @@ extension Workspace {
     }
 
     /// 宽屏只摆眼前这一格的那一摞；别的格停在哪由 `layoutPair` 记着，原样换回窄屏时还在。
+    /// 手机的搜索页不带到宽屏：宽屏的搜索是面板（`searching`），换过去时由 `setLayout` 打开。
     private static func widened(_ narrow: NarrowNavigation) -> (WideNavigation, Overlay?) {
         var state = narrow
+        if state.path.last == .search { state.path.removeLast() }
         let covering = state.path.last.flatMap(Overlay.init)
         if covering != nil { state.path.removeLast() }
         let dock = state.dock.flatMap { $0.session == nil ? nil : $0.card }

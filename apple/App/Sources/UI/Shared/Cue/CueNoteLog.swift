@@ -16,14 +16,11 @@ struct CueNoteLog: View {
             VStack(alignment: .leading, spacing: 0) {
                 if settled, folds.count > 1 {
                     Fold(open: $unfolded, press: .row) {
-                        CueNoteRow { DisclosureChevron(open: unfolded) } text: {
-                            HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                                summary(folds)
-                                if let time = folds.last?.last.date {
-                                    Dot()
-                                    Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
-                                }
-                            }
+                        let names = Self.names(folds)
+                        CueNoteRow(time: folds.last?.last.date) { DisclosureChevron(open: unfolded) } title: {
+                            Text(names.isEmpty ? String(localized: "\(folds.count) 条动静") : names.formatted(.list(type: .and)))
+                        } detail: {
+                            names.isEmpty ? nil : Text("\(folds.count) 条动静")
                         }
                     } content: {
                         if unfolded { ForEach(folds) { fold in CueNoteLine(fold: fold, newest: newest.contains(fold.id)).transition(.opacity) } }
@@ -48,15 +45,11 @@ struct CueNoteLog: View {
     /// 最新的一批后面来了别的，摊着的几行收成一行：几行淡着被变矮的底收掉，那一行等它们淡了才出来（它就排在第一行的位置上，同时在的话字叠着字）。
     private static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(Motion.fade.delay(Motion.Fade.yield)), removal: .opacity.animation(Motion.fade))
 
-    private func summary(_ folds: [CueNoteFold]) -> Text {
+    /// 收起时那一行的名字：几处按最近的在前排开，放不下由排版截尾。
+    private static func names(_ folds: [CueNoteFold]) -> [String] {
         var names: [String] = []
         for place in folds.reversed().flatMap({ $0.last.header?.places ?? [] }) where !names.contains(place.title) { names.append(place.title) }
-        let name = Text(names.first ?? "").foregroundStyle(palette.ink2)
-        return switch names.count {
-        case 0: Text("\(folds.count) 条动静")
-        case 1: Text("\(name) 有 \(folds.count) 条动静")
-        default: Text("\(name) 等 \(names.count) 处有动静")
-        }
+        return names
     }
 
     private static func newest(_ folds: [CueNoteFold]) -> Set<CueNoteFold.ID> {
@@ -79,31 +72,34 @@ private struct CueNoteLine: View {
 
     var body: some View {
         let places = round.header?.places ?? []
-        link(places, row: CueNoteRow(time: round.date, tint: tint(places)) { glyph(places) } text: { words(places) })
+        link(places, row: CueNoteRow(time: round.date, tint: tint(places)) { glyph(places) } title: { title(places) } detail: { detail(places) })
     }
 
-    /// 放不下先截名字、事由整句留着；名字截到最短一行还放不下就折成两行（名字留长一点），不截事由。
-    private func words(_ places: [CueWakeHeader.Place]) -> some View {
-        ViewThatFits(in: .horizontal) {
-            counted(line(places)).fixedSize()
-            counted(line(Self.clipped(places, 14))).fixedSize()
-            counted(line(Self.clipped(places, 8))).fixedSize()
-            counted(line(Self.clipped(places, 14))).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private static func clipped(_ places: [CueWakeHeader.Place], _ limit: Int) -> [CueWakeHeader.Place] {
-        places.map { $0.titled($0.title.clipped(limit)) }
-    }
-
-    private func counted(_ line: Text) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-            line
-            if fold.rounds.count > 1 {
-                Dot()
-                Text("\(fold.rounds.count) 次").fixedSize().rolling()
+    /// 第一行是找它的锚：哪个会话（几处时是最近那一处加"另外几处"），Cue 自己醒的（没有会话）写为什么醒。名字放不下由排版截，后缀不截。
+    @ViewBuilder private func title(_ places: [CueWakeHeader.Place]) -> some View {
+        switch places.count {
+        case 0: Text(round.header?.wake.reason ?? "")
+        case 1: Text(places[0].title).truncationMode(.middle)
+        default:
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                Text(places[0].title).truncationMode(.middle)
+                Text("和另外 \(places.count - 1) 处").fixedSize()
             }
         }
+    }
+
+    /// 第二行是发生了什么、Cue 怎么处置、几次，各是一段。
+    private func detail(_ places: [CueWakeHeader.Place]) -> Text? {
+        let event: String? = switch places.count {
+        case 1: places[0].missed.map(ScheduleText.missed) ?? places[0].kind.map(Self.event)
+        case 0: nil
+        default: String(localized: "有动静")
+        }
+        let outcome: String? = round.outcome.map { outcome in
+            places.count == 1 ? places[0].settled(by: outcome).map(Self.outcome) ?? CueActivity.line(outcome) : CueActivity.line(outcome)
+        }
+        let times = fold.rounds.count > 1 ? String(localized: "\(fold.rounds.count) 次") : nil
+        return Dotted(event, outcome, times).nonEmpty.map(Text.init)
     }
 
     @ViewBuilder private func link(_ places: [CueWakeHeader.Place], row: some View) -> some View {
@@ -131,106 +127,76 @@ private struct CueNoteLine: View {
         return Image(round.header?.wake.icon ?? .wakeActivity)
     }
 
-    private func line(_ places: [CueWakeHeader.Place]) -> Text {
-        let head: Text? = switch places.count {
-        case 0: nil
-        case 1: place(places[0])
-        default: Text("\(Text(places[0].title).foregroundStyle(palette.ink2)) 等 \(places.count) 处有动静")
-        }
-        let tail: Text? = if let outcome = round.outcome {
-            places.count == 1 ? places[0].settled(by: outcome).map(Self.outcome) ?? CueTrace.words(outcome, name: palette.ink2)
-                : CueTrace.words(outcome, name: palette.ink2)
-        } else {
-            head == nil ? round.header.map { Text($0.wake.reason) } : nil
-        }
-        return switch (head, tail) {
-        case (let head?, let tail?): Text("\(head)\(Text("，\(tail)", comment: "Cue 页醒来那一行：发生了什么之后接 Cue 定的去处"))")
-        case (let head?, nil): head
-        case (nil, let tail?): tail
-        case (nil, nil): Text("")
-        }
-    }
-
-    private static func outcome(_ kind: ChatMessage.Tools.Kind) -> Text {
+    private static func outcome(_ kind: ChatMessage.Tools.Kind) -> String {
         switch kind {
-        case .leave: Text("留给你")
-        case .done: Text("做完了")
-        case .stop: Text("收掉了")
-        default: Text("让它继续")
+        case .leave: String(localized: "留给你")
+        case .done: String(localized: "做完了")
+        case .stop: String(localized: "收掉了")
+        default: String(localized: "让它继续")
         }
     }
 
-    private func place(_ place: CueWakeHeader.Place) -> Text {
-        let title = Text(place.title).foregroundStyle(palette.ink2)
-        if let missed = place.missed {
-            var shown = AttributedString(String(localized: "\(place.title)，\(ScheduleText.missed(missed))"))
-            if let name = shown.range(of: place.title) { shown[name].foregroundColor = palette.ink2 }
-            return Text(shown)
-        }
-        return place.kind.map { Self.line(title, $0) } ?? title
-    }
-
-    private static func line(_ title: Text, _ kind: CueChange.Kind) -> Text {
+    private static func event(_ kind: CueChange.Kind) -> String {
         switch kind {
-        case .settled: Text("\(title) 停下了")
-        case .waitingForUser: Text("\(title) 在等回答")
-        case .failed: Text("\(title) 出错了")
-        case .undelivered: Text("\(title) 话没送到")
-        case .done: Text("\(title) 做完了")
-        case .stalled: Text("\(title) 子代理卡住了")
+        case .settled: String(localized: "停下了")
+        case .waitingForUser: String(localized: "在等回答")
+        case .failed: String(localized: "出错了")
+        case .undelivered: String(localized: "话没送到")
+        case .done: String(localized: "做完了")
+        case .stalled: String(localized: "子代理卡住了")
         }
     }
 }
 
-struct CueNoteRow<Glyph: View, Words: View>: View {
+/// Cue 页的记录行与 Cue 经手的那几行：第一行是名字（找它的锚）与时间，第二行是发生了什么；两行本身在触屏上就够一指高，不另抬行高。
+/// 时间跟在第一行尾、按字宽排，不预留一列；Mac 上悬停才显出来。
+struct CueNoteRow<Glyph: View, Title: View>: View {
     var time: Date?
     var tint: Color?
     @ViewBuilder let glyph: Glyph
-    @ViewBuilder let text: Words
+    @ViewBuilder let title: Title
+    var detail: Text?
     @Environment(\.palette) private var palette
     #if os(macOS)
     @State private var hovered = false
     #endif
 
+    init(time: Date? = nil, tint: Color? = nil, @ViewBuilder glyph: () -> Glyph, @ViewBuilder title: () -> Title, detail: () -> Text? = { nil }) {
+        self.time = time
+        self.tint = tint
+        self.glyph = glyph()
+        self.title = title()
+        self.detail = detail()
+    }
+
     var body: some View {
-        let words = text.foregroundStyle(palette.ink3).lineLimit(1)
         HStack(alignment: .firstTextBaseline, spacing: Note.spacing) {
             glyph.foregroundStyle(tint ?? palette.ink3).readerHidden(true).noteGlyph()
-            if let time {
-                MetaLine(gap: Note.spacing) {
-                    words
-                } meta: {
-                    Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
-                        .foregroundStyle(palette.ink3)
-                        .frame(minWidth: CueNoteRows.timeWidth, alignment: .trailing)
-                        #if os(macOS)
-                        .opacity(hovered ? 1 : 0)
-                        .animation(Motion.fade, value: hovered)
-                        #endif
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                HStack(alignment: .firstTextBaseline, spacing: Note.spacing) {
+                    title.font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if let time {
+                        Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
+                            .foregroundStyle(palette.ink3)
+                            .fixedSize()
+                            #if os(macOS)
+                            .opacity(hovered ? 1 : 0)
+                            .animation(Motion.fade, value: hovered)
+                            #endif
+                    }
                 }
-            } else {
-                words.frame(maxWidth: .infinity, alignment: .leading)
+                if let detail { detail.foregroundStyle(palette.ink3).lineLimit(1) }
             }
         }
         .font(Typography.caption)
-        .padding(.vertical, Spacing.hair)
-        .frame(minHeight: CueNoteRows.height)
+        .padding(.vertical, Spacing.glyph)
         .contentShape(.rect)
         #if os(macOS)
         .onHover { hovered = $0 }
         #endif
         .accessibilityElement(children: .combine)
     }
-}
-
-enum CueNoteRows {
-    static let timeWidth: CGFloat = 62
-    /// 触屏上一行就是一颗钮，行高给到手指点得准的高（字不变大，行距拉开）。
-    #if os(iOS)
-    static let height = ControlSize.target
-    #else
-    static let height: CGFloat = Note.lineHeight + 4
-    #endif
 }
 
 extension CueChange.Kind {

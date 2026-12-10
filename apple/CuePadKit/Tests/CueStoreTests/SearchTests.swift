@@ -54,4 +54,19 @@ import Testing
     }
     #expect(seen == made.reversed().map(\.id))
   }
+
+  /// 中文最常见的是一两个字的查询：索引是 trigram，三字以下不走索引，但 LIKE 照样匹配（会话、灵感、任务、项目四类都搜得到）。
+  @Test func oneOrTwoChineseCharactersFindSessionsCardsAndProjects() async throws {
+    let project = try await store.createProject(name: "预发", color: "#111")
+    let task = try await store.createTask("部署到预发环境")
+    let idea = try await store.createCard(body: "回头把部署脚本拆开")
+    try await StateRecorder(store: store, hostID: "mac").update(sessionID: "deploy", state: .settled, title: "部署到预发环境")
+    try await StateRecorder(store: store, hostID: "mac").update(sessionID: "fix", state: .settled, title: "fix")
+    try await store.writeTranscript(SessionTranscript(sessionID: "fix", messages: [], recap: Recap(lastPrompt: "先修复登录再部署")))
+
+    #expect(Set(try await store.search("部署").cards.map(\.id)) == [task.id, idea.id])
+    #expect(try await store.search("预发").projects.map(\.id) == [project.id])
+    #expect(Set(try await store.sessionPage(SessionQuery(text: "部署")).items.map(\.state.sessionID)) == ["deploy", "fix"])
+    #expect(try await store.sessionPage(SessionQuery(text: "修")).items.map(\.state.sessionID) == ["fix"])
+  }
 }

@@ -36,6 +36,9 @@ extension DebugScene {
     static func noticeIfAsked(_ workspace: Workspace) async {
         guard let text = args.driveOpts.notice else { return }
         await Task.wait(for: .seconds(5))
+        if text == "noagent" {
+            return workspace.say(Dotted(String(localized: "还没有能用的 Agent")), tone: .gone, action: .init(title: String(localized: "接入")) { _ in })
+        }
         workspace.say(Dotted(text), status: .unread, link: .progress, action: .undo("归档") {})
     }
 

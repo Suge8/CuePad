@@ -12,6 +12,5 @@ struct CueSwitch: View {
             Text("启用 \(name)")
         }
         .labelsHidden()
-        .toggleStyle(.brandSwitch)
     }
 }

@@ -1,4 +1,3 @@
-#if os(macOS)
 import CueStore
 import SwiftUI
 
@@ -20,5 +19,3 @@ nonisolated struct SessionSearchData: Sendable, Equatable {
             undelivered: SessionListItem.undelivered(live.items + ended.items, at: moment))
     }
 }
-
-#endif
