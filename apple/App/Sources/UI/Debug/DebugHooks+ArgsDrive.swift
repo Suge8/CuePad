@@ -40,7 +40,7 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let importDelay: Double
     /// `-CuePadInteractOnly 项,项`：`-CuePadBench interact` 只量列出的几项
     let interactOnly: String?
-    /// `-CuePadNotice <文字>`：就绪后 5 秒弹一条带撤销的提示，按真实时长收
+    /// `-CuePadNotice <文字>`：就绪后 5 秒弹一条带撤销的提示，按真实时长收；写 `noagent` 弹没有可用 Agent 那条（带"接入 Agent"）
     let notice: String?
     /// `-CuePadPressAfter <秒>`（默认 3）：`-CuePadSpeech press` 在输入框出现这么久后按它的发送钮
     let pressAfter: Double?
