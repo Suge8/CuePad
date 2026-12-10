@@ -9,15 +9,17 @@ export function partition(value: unknown): string {
 }
 
 /** Magpie 在它转发的每个回复上带 `X-Magpie-Provider`（它对外文档里 "Every reply names who answered"）：提供方是不是 Magpie 只听这次进程里它最近一次成功的回复，
- * 见到就是、没有就不是。还没回复过的不是：不为认它去问任何地址，也不跨进程记。 */
-const magpies = new Set<string>();
+ * 见到就是、没有就不是。还没成功回复过的不知道（`heardFrom` 为假）：不为认它去问任何地址，也不跨进程记。 */
+const heard = new Map<string, boolean>();
 
-/** 回复改变了这个提供方是不是 Magpie 时为真。 */
+export const heardFrom = (provider: string) => heard.has(provider);
+
+/** 这次回复让提供方第一次有了结论，或改变了它是不是 Magpie 时为真。 */
 export function heardReply(provider: string, status: number, headers: Record<string, string>): boolean {
 	if (status < 200 || status >= 300) return false;
 	const magpie = "x-magpie-provider" in headers;
-	if (magpie === magpies.has(provider)) return false;
-	if (magpie) magpies.add(provider); else magpies.delete(provider);
+	if (heard.get(provider) === magpie) return false;
+	heard.set(provider, magpie);
 	return true;
 }
 
@@ -47,7 +49,7 @@ export async function account(ctx: ExtensionContext, model: Model) {
 		if (value === null) headers.delete(key); else headers.set(key, value);
 	}
 	const scope = partition([baseUrl, [...headers].sort()]);
-	const gateway = magpies.has(model.provider);
+	const gateway = heard.get(model.provider) === true;
 	const identity: Account = gateway ? { kind, scope, source: scope, name: "Magpie" } : { kind, scope };
 	let proven = proofs.get(ctx.modelRegistry);
 	if (!proven) proofs.set(ctx.modelRegistry, proven = new Map());

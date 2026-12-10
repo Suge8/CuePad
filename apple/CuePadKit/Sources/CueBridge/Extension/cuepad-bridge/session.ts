@@ -195,7 +195,7 @@ export class Session {
 		}, refreshModels);
 	}
 
-	/** 提供方的回复开始或不再带 Magpie 头：重报模型身份，额度跟着查一次（只有 Magpie 才去问它的额度接口）。 */
+	/** 提供方第一次成功回复，或回复开始、不再带 Magpie 头：重报模型身份，额度状态跟着报一次（只有 Magpie 才去问它的额度接口）。 */
 	async followGateway() {
 		this.updateInfo(await modelInfo(this.pi, this.ctx));
 		if (this.clients.size > 0) void this.quota.fetchAll();
