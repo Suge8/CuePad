@@ -63,7 +63,7 @@ struct AgentDayTests {
         try await say("改完再看看登录回调", to: "gamma")
         let busy = workspace.shown(try await item("gamma"))
         #expect(busy.label == "运行工具")
-        #expect(busy.note == "你的话发送中")
+        #expect(busy.transit?.note == "你的话发送中")
     }
 
     #if os(macOS)

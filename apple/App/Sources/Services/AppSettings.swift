@@ -80,11 +80,11 @@ final class AppSettings {
         if let project { projectLaunches[project] = preference }
     }
 
-    func launchChoice(on mac: MacAgents, in project: UUID?) -> AgentModelChoice? {
+    func launchChoice(on mac: MacAgents, in project: UUID?) throws -> AgentModelChoice {
         let last = launchPreference(for: project)
-        guard let kind = mac.preferred(last.agent), let agent = mac.agents.first(where: { $0.kind == kind }) else { return nil }
-        let model = last.models[kind].flatMap { key in agent.models.contains { $0.key == key } ? key : nil }
-        return AgentModelChoice(agents: mac.agents, agent: kind, model: model, thinking: last.thinking, fast: last.fast)
+        let agent = try mac.launchAgent(last.agent)
+        let model = last.models[agent.kind].flatMap { key in agent.models.contains { $0.key == key } ? key : nil }
+        return AgentModelChoice(agents: mac.agents, agent: agent.kind, model: model, thinking: last.thinking, fast: last.fast)
     }
 
     var navigationPane: NavigationPane { didSet { defaults.set(navigationPane.rawValue, forKey: Key.navigationPane) } }

@@ -50,14 +50,22 @@ public enum AlertText {
     let question = (fields["question"] as? String).flatMap(Question.init(stored:))?.text
     let failure = record["state"] as? String == WorkState.error.rawValue ? fields["detail"] as? String : nil
     let answered = (record["turnStartedAt"] as? Int64).flatMap { started in (record["answeredAt"] as? Int64).map { $0 >= started } } ?? false
-    return content(title: title, question: question, reply: answered ? fields["lastReply"] as? String : nil, failure: failure, kind: kind)
+    let status = SessionShown(state: Open(rawValue: record["state"] as? String ?? "")).status
+    return content(title: title, question: question, reply: answered ? fields["lastReply"] as? String : nil, failure: failure, kind: kind, status: status)
   }
 
-  public static func content(title: String, question: String?, reply: String?, failure: String?, kind: AlertKind) -> (title: String, body: String) {
-    switch kind {
-    case .waitingForUser:
+  /// `status` 是会话此刻的样子（`SessionShown`）：留给你的不都是答完了，被打断、出错的照实说。
+  public static func content(
+    title: String, question: String?, reply: String?, failure: String?, kind: AlertKind, status: SessionShown.Status
+  ) -> (title: String, body: String) {
+    switch (kind, status) {
+    case (.waitingForUser, _):
       (String(localized: "\(title) 等你回答"), gist(question) ?? String(localized: "去看看它在问什么"))
-    case .awaitsReply, .settled:
+    case (_, .interrupted):
+      (String(localized: "\(title) 被打断"), gist(reply) ?? String(localized: "去看看它做到了哪"))
+    case (_, .failed):
+      (String(localized: "\(title) 出错了"), gist(failure) ?? String(localized: "去看看出了什么错"))
+    case (.awaitsReply, _), (.settled, _):
       (String(localized: "\(title) 新回复"), gist(failure) ?? gist(reply) ?? String(localized: "去看看它说了什么"))
     }
   }
