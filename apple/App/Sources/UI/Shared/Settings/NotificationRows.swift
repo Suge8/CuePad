@@ -62,12 +62,13 @@ struct NotificationRows: View {
 private struct PushStatusRow: View {
     let alerts: AlertCenter
     @Environment(AppServices.self) private var services
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         let live = AlertStatus(
-            authorization: alerts.authorization, registration: alerts.registration, subscription: services.syncing.state.alerts)
+            authorization: alerts.authorization, registration: alerts.registration, subscription: services.syncing.state.alerts, cue: workspace.cue.name)
         let status = DebugHooks.args.pinnedAlerts ?? live
         let tone: StatusTone = status.state == .problem ? .failure : .calm
         let detail = status.detail.map { Dotted($0) }

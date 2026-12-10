@@ -12,7 +12,12 @@ import UIKit
 
 @Observable
 final class AppServices {
-    static let feedback = URL(string: "https://github.com/Suge8/CuePad/issues/new")!
+    static var feedback: URL {
+        var link = URLComponents(string: "https://github.com/Suge8/CuePad/issues/new")!
+        let system = ProcessInfo.processInfo.operatingSystemVersionString
+        link.queryItems = [URLQueryItem(name: "body", value: "\n\n---\nCuePad \(version)\n\(MainThreadWatch.device)\n\(system)")]
+        return link.url!
+    }
 
     static let version: String = {
         let info = Bundle.main.infoDictionary

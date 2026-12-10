@@ -82,7 +82,7 @@ extension Workspace {
         do {
             try await services.enableCue(on: services.hostID, moving: false)
             show(.cue)
-        } catch CueEnableError.noRuntime(let why) {
+        } catch CueEnableError.noRuntime(_, let why) {
             failures.cue = why
         } catch {
             failures.cue = error.localizedDescription
