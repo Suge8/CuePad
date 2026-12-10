@@ -15,29 +15,29 @@ extension AppServices {
         do {
             try bridge.start()
         } catch {
-            reportIssue(.bridgeUnavailable("\(error)"))
+            reportIssue(StartupIssue(String(localized: "Agent 接不进 CuePad：会话的状态与回复不会更新，重开 CuePad 再试"), error, stopsWork: true))
         }
         follow { [timing] in await self.historyStore.keepPruned(timing: timing) }
         startStrayFileCleanup()
         startDeliveryCleanup()
         startRuntimes()
-        follow(reporting: { .syncUnavailable(String(localized: "Agent 状态没能写入同步记录：\(String(describing: $0))")) }) {
+        follow(stopping: { String(localized: "Agent 的状态不再记下：手机与 iPad 上的会话停在出错前，重开 CuePad 再试") }, stopsWork: true) {
             try await self.consumeSessionChanges(sessionChanges)
         }
-        follow(reporting: { .syncUnavailable(String(localized: "远程投送执行器没能启动：\(String(describing: $0))")) }) {
+        follow(stopping: { String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试") }, stopsWork: true) {
             try await self.executor.start()
         }
-        follow(reporting: { .syncUnavailable(String(localized: "目录绑定没能同步给手机：\(String(describing: $0))")) }) { try await self.startDirectoryBindings() }
-        follow(reporting: { .syncUnavailable(String(localized: "这台 Mac 在线的记录没能写下：\(String(describing: $0))")) }) { [presence, wakeNotifications] in
+        follow(stopping: { String(localized: "项目绑定的文件夹不再同步给手机与 iPad") }) { try await self.startDirectoryBindings() }
+        follow(stopping: { String(localized: "这台 Mac 在不在线不再同步：手机与 iPad 可能把它当成没开") }) { [presence, wakeNotifications] in
             try await presence.keep(notifications: wakeNotifications)
         }
-        follow(reporting: { .syncUnavailable(String(localized: "这台 Mac 开着的页没能写下：\(String(describing: $0))")) }) { [viewer, wakeNotifications] in
+        follow(stopping: { String(localized: "这台 Mac 开着哪一页不再同步给手机与 iPad") }) { [viewer, wakeNotifications] in
             try await viewer.keep(notifications: wakeNotifications)
         }
-        follow(reporting: { .syncUnavailable(String(localized: "这台 Mac 上能用的 Agent 没能写下：\(String(describing: $0))")) }) { [macAgents, wakeNotifications] in
+        follow(stopping: { String(localized: "这台 Mac 上能用哪些 Agent 不再同步给手机与 iPad") }) { [macAgents, wakeNotifications] in
             try await macAgents.keep(notifications: wakeNotifications)
         }
-        follow(reporting: { .syncUnavailable(String(localized: "这台 Mac 的技能与规则没能写下：\(String(describing: $0))")) }) { [library] in
+        follow(stopping: { String(localized: "这台 Mac 的技能与规则不再同步给手机与 iPad") }) { [library] in
             try await library.keep()
         }
         startCue()
@@ -51,10 +51,12 @@ extension AppServices {
     }
 
     private func startRuntimes() {
-        do {
-            for (agent, runtime) in runtimes where !runtimeIndexes(agent) { try runtime.start() }
-        } catch {
-            reportIssue(.bridgeUnavailable("\(error)"))
+        for (agent, runtime) in runtimes where !runtimeIndexes(agent) {
+            do {
+                try runtime.start()
+            } catch {
+                reportIssue(StartupIssue(String(localized: "\(agent.name) 没能接上：用它的会话这会儿开不了，重开 CuePad 再试"), error))
+            }
         }
         follow { await self.indexAgents() }
         follow { await self.forgetDisconnectedQuotas() }
@@ -97,9 +99,13 @@ extension AppServices {
         }
     }
 
+    private var cueName: String { cueFeed.read?.digest.name ?? CueProfile.defaultName }
+
     private func startCue() {
-        follow(reporting: { .bridgeUnavailable(String(localized: "Cue 没能值班：\(String(describing: $0))")) }) { try await self.cue.follow() }
-        follow(reporting: { .bridgeUnavailable(String(localized: "Cue 的通知没能开始：\(String(describing: $0))")) }) { try await self.cue.followNotifications() }
+        follow(stopping: { String(localized: "\(self.cueName) 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试") }, stopsWork: true) {
+            try await self.cue.follow()
+        }
+        follow(stopping: { String(localized: "\(self.cueName) 回你话时不再发通知") }) { try await self.cue.followNotifications() }
     }
 
 
@@ -109,7 +115,8 @@ extension AppServices {
         do {
             try hotkey.registerSaved()
         } catch {
-            reportIssue(.globalShortcutUnavailable(String(localized: "\(hotkey.label)（\(ShortcutText.display(hotkey.accelerator))）：\(String(describing: error))")))
+            reportIssue(StartupIssue(
+                String(localized: "快捷键 \(ShortcutText.display(hotkey.accelerator))（\(hotkey.label)）没能注册，可能被别的 App 占了，可在设置里换一个"), error))
         }
     }
 
@@ -128,7 +135,7 @@ extension AppServices {
         do {
             return try await historyStore.start(for: file)
         } catch {
-            await reportIssue(.historyUnavailable(String(localized: "读取 \(file.path) 的检查点失败：\(String(describing: error))")))
+            await reportIssue(StartupIssue(String(localized: "一个会话文件要从头重读，对话出来得慢一些"), detail: "\(file.path)：\(error)"))
             return nil
         }
     }
@@ -148,7 +155,7 @@ extension AppServices {
                     do {
                         try await historyStore.forget(agent)
                     } catch {
-                        reportIssue(.historyUnavailable(String(localized: "删掉 \(agent.name) 的会话索引失败：\(String(describing: error))")))
+                        reportIssue(StartupIssue(String(localized: "断开 \(agent.name) 后，它的会话没能从列表里拿掉"), error))
                     }
                 }
                 indexing[agent] = (isConnected, Task { await self.index(agent, connected: isConnected) })
@@ -184,7 +191,7 @@ extension AppServices {
         do {
             try runtime.start()
         } catch {
-            return reportIssue(.bridgeUnavailable(String(localized: "\(agent.name) 没能接上：\(String(describing: error))")))
+            return reportIssue(StartupIssue(String(localized: "\(agent.name) 没能接上：用它的会话这会儿开不了，重开 CuePad 再试"), error))
         }
         let (untilCancelled, held) = AsyncStream<Never>.makeStream()
         for await _ in untilCancelled {}
@@ -196,7 +203,7 @@ extension AppServices {
         do {
             return try await historyStore.hostedScope(of: agent)
         } catch {
-            reportIssue(.historyUnavailable(String(localized: "读取 \(agent.name) 托管过的会话失败：\(String(describing: error))")))
+            reportIssue(StartupIssue(String(localized: "\(agent.name) 在后台跑过的会话没读出来，列表里会少几条"), error))
             return .sessions([])
         }
     }
@@ -227,7 +234,7 @@ extension AppServices {
         func flush() async {
             guard !pending.isEmpty else { return }
             for failure in await historyStore.persist(pending) {
-                reportIssue(.historyUnavailable(String(localized: "写入 \(failure.file.path) 失败：\(String(describing: failure.error))")))
+                reportIssue(StartupIssue(String(localized: "一个会话的新内容没能记下，列表与搜索里会缺"), detail: "\(failure.file.path)：\(failure.error)"))
             }
             pending.removeAll()
         }
@@ -258,7 +265,7 @@ extension AppServices {
                     guard try await historyStore.backfillFinished(files, of: agent) else { continue }
                     try await stateRecorder.dropUnindexedHosted(of: agent)
                 } catch {
-                    reportIssue(.historyUnavailable(String(localized: "清理已不存在的会话失败：\(String(describing: error))")))
+                    reportIssue(StartupIssue(String(localized: "已删掉的会话没能从列表里拿掉"), error))
                 }
             }
         }

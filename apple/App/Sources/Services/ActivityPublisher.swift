@@ -51,25 +51,13 @@ final class ActivityPublisher {
         session = URLSession(configuration: configuration)
     }
 
-    func run(_ services: AppServices) async {
+    func run(_ services: AppServices) async throws {
         defer { session.invalidateAndCancel() }
         let (changes, changed) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let source = CueReading(store: services.store, widget: false)
-        let timing = services.timing
         let reading: @isolated(any) @Sendable () async throws -> Void = {
-            var retry = Backoff(first: .seconds(1), cap: Backoff.waitingCap)
-            while true {
-                do {
-                    for try await _ in source.updates() {
-                        retry.reset()
-                        changed.yield()
-                    }
-                    return changed.finish()
-                } catch where !Task.isCancelled {
-                    Self.log.error("实时活动读不出库里的 Cue，退避后重读：\(String(describing: error), privacy: .public)")
-                    try await timing.sleep(retry.next())
-                }
-            }
+            for try await _ in source.updates() { changed.yield() }
+            changed.finish()
         }
         let availability: @MainActor @Sendable () async throws -> Void = {
             for await _ in Observations({ (services.knowsActivityState, services.speech) }) { changed.yield() }
@@ -77,7 +65,7 @@ final class ActivityPublisher {
         let publishing: @MainActor @Sendable () async throws -> Void = {
             try await self.publish(changes, retrying: changed, services: services)
         }
-        try? await withThrowingTaskGroup(of: Void.self) { group in
+        try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask(operation: reading)
             group.addTask(operation: publishing)
             group.addTask(operation: availability)
@@ -241,7 +229,7 @@ extension AppServices {
     func startActivityPushes() {
         guard relay != nil else { return }
         let publisher = ActivityPublisher(host: Self.relayHost)
-        follow { await publisher.run(self) }
+        follow(stopping: { String(localized: "手机上的灵动岛不再跟着更新") }) { try await publisher.run(self) }
     }
 }
 #endif

@@ -39,7 +39,7 @@ struct QuotaFlowTests {
         let app = TestApp()
         let services = app.services!
         let changes = services.bridge.changes()
-        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        services.follow(stopping: { "额度" }) { try await services.consumeSessionChanges(changes) }
         services.connectAgents([.pi])
         let ext = try await app.host.connect("quota", cwd: "/work/quota")
         ext.onCommand = { [weak ext] _, command in
@@ -75,7 +75,7 @@ struct QuotaFlowTests {
         let app = TestApp()
         let services = app.services!, store = services.store
         let changes = services.bridge.changes()
-        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        services.follow(stopping: { "额度" }) { try await services.consumeSessionChanges(changes) }
         let week = QuotaWindow(seconds: QuotaWindow.week, used: 0.3, resetsAt: .now.addingTimeInterval(86_400))
         try await store.recordQuota(QuotaReport(provider: AgyRuntime.quotaProvider, windows: [week], complete: true, account: AgyRuntime.account, requestedAt: .now), host: services.hostID)
         try await store.recordQuota(QuotaReport(provider: "anthropic", windows: [week], complete: true, account: ModelAccount(kind: .oauth, scope: "account-old"), requestedAt: .now), host: services.hostID)
@@ -97,7 +97,7 @@ struct QuotaFlowTests {
         let app = TestApp()
         let services = app.services!, store = services.store
         let changes = services.bridge.changes()
-        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        services.follow(stopping: { "额度" }) { try await services.consumeSessionChanges(changes) }
         try app.installQuotaAgents()
         services.connectAgents([.pi, .codex, .grok, .agy])
         let ext = try await app.host.connect("pi-quota", cwd: "/work/quota")
@@ -130,7 +130,7 @@ struct QuotaFlowTests {
         let app = TestApp()
         let services = app.services!, store = services.store
         let changes = services.bridge.changes()
-        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        services.follow(stopping: { "额度" }) { try await services.consumeSessionChanges(changes) }
         services.connectAgents([.claudeCode])
         let account = try #require(AgentKind.claudeCode.quotaAccount), provider = try #require(AgentKind.claudeCode.modelProvider)
         // 发起时刻早于已存那条的报告不写（库里按毫秒记），三条各差一秒
@@ -156,7 +156,7 @@ struct QuotaFlowTests {
         let app = TestApp()
         let services = app.services!, store = services.store
         let changes = services.bridge.changes()
-        services.follow(reporting: { .syncUnavailable(String(describing: $0)) }) { try await services.consumeSessionChanges(changes) }
+        services.follow(stopping: { "额度" }) { try await services.consumeSessionChanges(changes) }
         services.connectAgents([.pi, .codex, .agy])
         let week = QuotaWindow(seconds: QuotaWindow.week, used: 0.3, resetsAt: .now.addingTimeInterval(86_400))
         func report(_ agent: AgentKind) -> QuotaReport {

@@ -103,7 +103,7 @@ nonisolated struct DebugArgs: Decodable {
     let reconcileSeconds: Double?
     /// `-CuePadReplies <N>`：Cue 把歇着的会话留给你回（待回复：会话条与看板的等你组，`seedReplies`）
     let replies: Int
-    /// `-CuePadSampleCrash YES`：存几份样例诊断，设置里出现"上次崩溃"
+    /// `-CuePadSampleCrash YES`：存几份样例诊断，设置里出现"上次崩溃"；另报两条后台停了的（一条是你在等它干活的，提示里也说）
     let sampleCrash: Bool
     /// `-CuePadSampleCue <秒>`（仅 Mac）：过这么久写一条 Cue 的急事消息，经 Cue 的通知出口发出（隔离库里 Cue 不值班，不会自己推）
     let sampleCue: Double

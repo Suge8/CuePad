@@ -58,7 +58,7 @@ struct ActivityPublisherTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RelayStub.self]
         let publisher = ActivityPublisher(host: relay, configuration: configuration), services = app.services!
-        return Task { await publisher.run(services) }
+        return Task { _ = try? await publisher.run(services) }
     }
 
     @Test func 手机上没有岛_新开工的远程开一只_登记了地址接着推_没活了结束并清掉() async throws {

@@ -114,23 +114,27 @@ final class AppServices {
         store: store, bridge: bridge, runtimes: runtimes, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library,
         fetchFile: { [sync] key in try await sync.fetchFile(key) },
         refreshQuota: { [weak self] in await self?.refreshQuota(.manual) },
-        reportIssue: { [weak self] message in self?.reportIssue(.syncUnavailable(message)) })
+        reportIssue: { [weak self] in self?.reportIssue($0) })
 
     @ObservationIgnored lazy var hotkey = GlobalHotkey(
         label: String(localized: "显示或隐藏 CuePad"), slot: .main, settings: settings, backend: hotkeyBackend
     ) { [weak self] in self?.windowShell?.toggleFromHotkey() }
     #endif
 
-    nonisolated enum StartupIssue: Equatable {
-        case globalShortcutUnavailable(String)
-        case captureImportFailed(String)
-        case captureUnreadable(String)
-        case syncUnavailable(String)
-        case widgetDataUnavailable(String)
-        #if os(macOS)
-        case bridgeUnavailable(String)
-        case historyUnavailable(String)
-        #endif
+    /// 后台某块没起来或停了：`text` 是给人看的那句（停了什么、你会碰到什么），`detail` 是原始错误，只在诊断里展开。
+    /// `stopsWork` 的是你在等它干活的那几块（Cue 值班、执行手机发来的话、会话状态）：除了诊断，还在提示里说一次（`Workspace.followStoppedWork`）。
+    nonisolated struct StartupIssue: Equatable {
+        let text: String
+        let detail: String?
+        var stopsWork = false
+
+        init(_ text: String, detail: String? = nil, stopsWork: Bool = false) {
+            (self.text, self.detail, self.stopsWork) = (text, detail, stopsWork)
+        }
+
+        init(_ text: String, _ error: any Error, stopsWork: Bool = false) {
+            self.init(text, detail: String(describing: error), stopsWork: stopsWork)
+        }
     }
 
     #if os(macOS)
@@ -233,7 +237,7 @@ final class AppServices {
     }
 
     func reportIssue(_ issue: StartupIssue) {
-        Self.log.error("\(String(describing: issue))")
+        Self.log.error("\(issue.text, privacy: .public)：\(issue.detail ?? "", privacy: .public)")
         startupIssues.append(issue)
     }
 }

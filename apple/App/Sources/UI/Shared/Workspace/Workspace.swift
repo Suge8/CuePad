@@ -285,6 +285,7 @@ final class Workspace {
         async let opens: Void = openLinks()
         async let library: Void = followLibrary()
         async let quota: Void = followFilesQuota()
+        async let stopped: Void = followStoppedWork()
         async let cards: Void = followShownCards()
         async let files: Void = leaveGoneFiles()
         #if os(iOS)
@@ -301,7 +302,7 @@ final class Workspace {
         #if os(iOS)
         await returns
         #endif
-        _ = await (catalog, links, launches, cue, opens, library, quota, cards, files)
+        _ = await (catalog, links, launches, cue, opens, library, quota, stopped, cards, files)
     }
 
     private func followFilesQuota() async {
@@ -309,6 +310,15 @@ final class Workspace {
         for await over in Observations({ self.services.syncing.state.filesOverQuota }) {
             if over, !was { say(Dotted(FileStatus.overQuota), tone: .paused) }
             was = over
+        }
+    }
+
+    /// 你在等它干活的那几块停了（`StartupIssue.stopsWork`）：诊断里列着之外，在提示里说一次，点开是设置（诊断那一组）。
+    private func followStoppedWork() async {
+        var told = 0
+        for await issues in Observations({ self.services.startupIssues }) {
+            for issue in issues.dropFirst(told) where issue.stopsWork { say(Dotted(issue.text), tone: .failure, link: .settings) }
+            told = issues.count
         }
     }
 
