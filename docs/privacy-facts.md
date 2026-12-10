@@ -12,18 +12,18 @@ What CuePad stores, where it goes and for how long, with the code that does it. 
 
 | What | Where | How long | Code |
 |---|---|---|---|
-| Your library: projects, ideas, tasks, sessions and their transcripts, Cue's memory, settings | Mac: `~/Library/Application Support/CuePad/Library`. iPhone and iPad: the app's App Group container | Until you delete it (deleted items sit in Trash first) or use Settings › My data › Delete, which also erases it from iCloud | `CuePadKit/Sources/CueStore/LibraryLocation.swift`, `App/Sources/Services/AppServices+MyData.swift` |
+| Your library: projects, ideas, tasks, sessions and their transcripts, Cue's memory, settings | Mac: `~/Library/Application Support/CuePad/Library`. iPhone and iPad: the app's App Group container | Until you delete it (deleted items sit in Trash first) or use Settings › My data › Delete, which also erases it from iCloud when this device is syncing (otherwise only this device; delete again from a device signed in to that iCloud account). On iPhone and iPad it also goes when the app is deleted; on the Mac it stays after the app is removed | `CuePadKit/Sources/CueStore/LibraryLocation.swift`, `App/Sources/Services/AppServices+MyData.swift` |
 | Attachments (images and files) | Mac: `~/Library/Caches/CuePadAttachments`; iOS: `Caches/CuePadAttachments` inside the library folder. Files missing on a device are fetched again from iCloud | Same as the library | `CuePadKit/Sources/CueStore/AttachmentFiles.swift` |
-| Preferences | Mac: the app's standard defaults. iOS: the App Group's defaults, shared with the widget, share and notification extensions | Until the app is removed | `App/AppGroup/LibraryLocation+App.swift` (`makeDefaults`) |
+| Preferences | Mac: the app's standard defaults. iOS: the App Group's defaults, shared with the widget, share and notification extensions | Mac: kept after the app is removed and after Settings › My data › Delete; delete `~/Library/Preferences/com.sugeh.cuepad.plist` by hand ([your-data.md](your-data.md)). iPhone and iPad: removed with the app | `App/AppGroup/LibraryLocation+App.swift` (`makeDefaults`) |
 | Diagnostics: hangs, crashes and daily MetricKit usage (foreground and background time, CPU, GPU, network), with the minute of app log around a hang | Local archive on each device | Rolling archive; Settings › My data › Delete removes it. On the Mac, reports from your other devices land in `~/Library/Logs/CuePad` | `App/Sources/Services/Diagnostics.swift`, `DiagnosticArchive.swift`; `LibraryLocation.deviceLogs` |
-| Mac only: CuePad's hooks, skills and rules in each agent's config folder (`~/.claude`, `~/.codex`, `~/.pi` and others), the `cuepad` command in `~/.local/bin`, project folders in `~/CuePad` | Your home folder | Until you remove them | `CuePadKit/Sources/CueBridge/AgentIntegration.swift`, `App/Sources/Services/CommandLineToolInstaller.swift` |
+| Mac only: CuePad's hooks, skills and rules in each agent's config folder (`~/.claude`, `~/.codex`, `~/.pi` and others), the `cuepad` command in `~/.local/bin`, project folders in `~/CuePad` | Your home folder | Until you remove them; Settings › This Mac › "Remove what CuePad installed" removes the hooks, skills, rules and command. Project folders are yours and never touched | `CuePadKit/Sources/CueBridge/AgentIntegration.swift`, `App/Sources/Services/CommandLineToolInstaller.swift` |
 
 ## Your iCloud (Apple, private database)
 
 - **What**: everything in the library syncs to your private CloudKit database so your devices share it. Content fields (text, transcripts, account names, quota details, skills) use CloudKit encrypted values; identifiers, timestamps and statuses are plain. Which field is which is declared next to each table, e.g. `.encrypted("text")` in `CuePadKit/Sources/CueStore/ChatMessage.swift`; the mapping is in `CuePadKit/Sources/CueSync/RecordMapper.swift`.
 - **Also**: the key your devices use to find each other on the relay (record type `relaySecrets`, `CuePadKit/Sources/CueSync/RelaySecret.swift`), and the diagnostics above, which each iPhone and iPad sends to your own Mac through the same private database (`App/Sources/Services/DiagnosticOutbox.swift`, read on the Mac by `DiagnosticInbox`).
 - **Who can read it**: only you. Apple: "Only the user can access their private database … Data in the private database isn't visible in the developer portal." ([CKContainer.privateCloudDatabase](https://developer.apple.com/documentation/CloudKit/CKContainer/privateCloudDatabase))
-- **How long**: until you delete it in CuePad or in iCloud settings.
+- **How long**: until you delete it in CuePad (from a device that is syncing with this iCloud account) or in iCloud settings.
 
 ## The relay (developer-operated)
 
@@ -45,7 +45,7 @@ Source in `relay/`; the app connects to the host in `App/Config/Signing.xcconfig
 | Mac update check, hourly, and update download | GitHub | IP address, app version in the request | `App/Config/CuePad-macOS-Info.plist` (`SUFeedURL`, `SUScheduledCheckInterval`) |
 | A Markdown image link in your content is shown | The host in that link | A download request | `App/Sources/UI/Shared/Workspace/MarkdownRemoteImage.swift` |
 | Opening a Mac from the phone with UU Remote | NetEase UU Remote app (CuePad hands over a device token from UU) | Whatever UU collects under its own policy | `App/Sources/UI/Shared/Rules/MacRemote.swift` |
-| "Report a problem" | GitHub, in your browser | An issue form prefilled with CuePad version, device model and OS version; you choose what to submit | `App/Sources/Shared/AppServices.swift` |
+| "Send feedback" (反馈问题), in Settings and the Help menu | GitHub, in your browser | An issue form prefilled with CuePad version, device model and OS version; you choose what to submit | `App/Sources/Shared/AppServices.swift` |
 | TestFlight builds, and App Store builds if you opted in to share with developers | Apple, shown to the developer in App Store Connect | Crash reports and feedback you send | Apple's own |
 
 Live preview (seeing a Mac dev server or window on your phone) stays on your local network, over TLS with a pre-shared key from your iCloud (`App/Sources/Services/LiveTunnel.swift`).
