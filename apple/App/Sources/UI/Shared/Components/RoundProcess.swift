@@ -62,7 +62,7 @@ struct RoundProcess: View {
         if let tools, tools.steps > 0 {
             let listed = items.contains { $0.kind != .said }
             Fold(open: fold, toggles: listed) {
-                Paced(value: process, live: message == nil) { header($0, open: listed ? fold.wrappedValue : nil) }
+                header(process, open: listed ? fold.wrappedValue : nil)
                     .accessibilityElement(children: .ignore).accessibilityLabel(Dotted(process.spoken.parts + [took]).spoken)
                     #if os(macOS)
                     .help(process.spoken.visible)
@@ -124,36 +124,6 @@ struct RoundProcess: View {
         case .said: .said
         case .other, .talk, .start, .add, .done, .stop, .ask, .leave, .schedule: .tool
         }
-    }
-}
-
-/// 在跑时轮头的数字变得比滚一次还快，滚着读不清、每滚一次都要合成一遍：最多每滚完一次（`Motion.Spring.nudge` 落定的时长）换一次，
-/// 其间来的变化并进下一次；落定了（`live` 为假）直接跟着值。
-private struct Paced<Value: Equatable, Content: View>: View {
-    let value: Value
-    let live: Bool
-    @ViewBuilder let content: (Value) -> Content
-    @State private var shown: Value?
-    @State private var rolledAt: ContinuousClock.Instant?
-
-    private struct Key: Equatable {
-        let value: Value
-        let live: Bool
-    }
-
-    var body: some View {
-        content(live ? shown ?? value : value)
-            .task(id: Key(value: value, live: live)) {
-                guard live else {
-                    shown = nil
-                    return
-                }
-                if let rolledAt, case let wait = rolledAt + .seconds(Motion.Spring.nudge.settlingDuration) - .now, wait > .zero {
-                    guard (try? await Task.sleep(for: wait)) != nil else { return }
-                }
-                shown = value
-                rolledAt = .now
-            }
     }
 }
 
