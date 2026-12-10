@@ -40,7 +40,7 @@ struct WideDropTarget: Equatable {
     let next: WideNavigation
 }
 
-/// 拖着时主区认的拖的是哪一块，由拖起的那一头报（`reportsWideDrag`、胶囊的 `PaneGrip`）。别的窗口、别的 App 拖来的没人报，按类型猜；
+/// 拖着时主区认的拖的是哪一块，由拖起的那一头报（Mac 的 `reportsWideDrag` 与胶囊的 `PaneGrip`，触屏的 `DragLift`）。别的窗口、别的 App 拖来的没人报，按类型猜；
 /// `refused` 是主区不接的（不带会话的任务卡）。
 enum WideDrag: Equatable {
     case unknown, refused
@@ -84,9 +84,10 @@ enum WideDrop {
     private static let standIn = SessionRoute(id: UUID())
 }
 
+#if os(macOS)
 extension View {
-    /// 拖起它时告诉宽屏主区拖的是哪一块（`Workspace.dragging`），落点按它预演放下后的样子：iPad 拖着时读不到拖的内容（UIKit 只在放下时给）。
-    /// 拖着时别的要跟着起止的经 `also` 一起报：一个视图上叠两个 `onDragSessionUpdated`，iOS 只调里面那个（iPadOS 27 实测）。
+    /// 拖起它时告诉宽屏主区拖的是哪一块（`Workspace.dragging`），落点按它预演放下后的样子。触屏上的同一件事见 `DragLift`。
+    /// 拖着时别的要跟着起止的经 `also` 一起报：一个视图上叠两个 `onDragSessionUpdated`，只调里面那个（iPadOS 27 实测，Mac 照这样写）。
     func reportsWideDrag(_ drag: WideDrag, also: @escaping (_ dragging: Bool) -> Void = { _ in }) -> some View {
         modifier(WideDragReport(drag: drag, also: also))
     }
@@ -108,6 +109,7 @@ private struct WideDragReport: ViewModifier {
         }
     }
 }
+#endif
 
 extension WideDrop {
     static func pane(_ type: UTType, _ data: Data, window: UUID, workspace: Workspace) throws -> WideNavigation.Pane? {
