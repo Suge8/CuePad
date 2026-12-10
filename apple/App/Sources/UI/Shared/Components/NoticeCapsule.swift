@@ -98,7 +98,7 @@ struct NoticeCapsule: View {
     private static let fling: CGFloat = 16
     private static let arming: Duration = .milliseconds(500)
 
-    /// 带字的钮（"接入 Agent"）：放得下就同字排一行、钮在行尾；放不下字不让钮挤窄，钮换到字底下的行尾，字占满整宽。
+    /// 带字的钮（"接入"）：放得下就同字排一行、钮在行尾；放不下字不让钮挤窄，钮换到字底下的行尾，字占满整宽。
     /// 只有图标的撤销钮窄，一直排在行尾。
     private var worded: Bool { notice.action.map { $0.undoes == nil } ?? false }
 

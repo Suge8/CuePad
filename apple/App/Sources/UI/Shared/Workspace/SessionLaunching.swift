@@ -184,7 +184,7 @@ extension Workspace {
     /// 这台 Mac 上打开接入面板；手机上没有（接入在 Mac 上做）
     var connectAgents: NoticeAction? {
         #if os(macOS)
-        NoticeAction(title: String(localized: "接入 Agent")) { $0.showsSetup = true }
+        NoticeAction(title: String(localized: "接入")) { $0.showsSetup = true }
         #else
         nil
         #endif

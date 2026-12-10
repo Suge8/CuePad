@@ -293,6 +293,22 @@
         }
       }
     },
+    "%@ 出错了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 出错了"
+          }
+        }
+      }
+    },
     "%@ 另写了一份" : {
       "localizations" : {
         "en" : {
@@ -7681,7 +7697,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Error"
+            "value" : "Failed"
           }
         },
         "zh-Hans" : {
@@ -22837,7 +22853,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No agent ready yet"
+            "value" : "No agent yet"
           }
         },
         "zh-Hans" : {
@@ -24956,18 +24972,18 @@
         }
       }
     },
-    "重新选择 Mac" : {
+    "重新选择" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Mac again"
+            "value" : "Choose again"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新选择 Mac"
+            "value" : "重新选择"
           }
         }
       }
