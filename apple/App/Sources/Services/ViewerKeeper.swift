@@ -209,7 +209,7 @@ extension ViewerKeeper {
     }
 
     private func followExposure(_ shell: NSWindow?) async {
-        guard let shell, !DebugHooks.scripted else { return }
+        guard let shell, !DebugHooks.scripted || DebugHooks.args.exposure else { return }
         let changes = NotificationCenter.default.notifications(named: NSWindow.didChangeOcclusionStateNotification, object: shell)
         mark(.covered, !shell.occlusionState.contains(.visible))
         for await _ in changes {
