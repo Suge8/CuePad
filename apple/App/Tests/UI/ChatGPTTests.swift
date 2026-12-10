@@ -17,9 +17,15 @@ struct ChatGPTTests {
         try await rig.store.recordQuota(QuotaReport(provider: "openai-codex", windows: [
             QuotaWindow(seconds: 604_800, used: 0.91, resetsAt: .now.addingTimeInterval(3600)),
         ], complete: true, account: ModelAccount(kind: .oauth, scope: "another-codex-authorization")), host: TestApp.hostID)
-        _ = try await rig.host.open(in: rig.cwd, launchToken: "quota", name: nil, model: nil, thinking: nil)
+        let id = try await rig.host.open(in: rig.cwd, launchToken: "quota", name: nil, model: nil, thinking: nil)
         let records = try await eventually(rig.store, { try $0.allSessionStates() }) { $0.first?.model != nil }
         let model = try #require(records.first?.model)
+        if !oauth {
+            // API 密钥可以指向任何地址：这个进程里第一次成功回复之前扩展不报它的额度状态
+            let live = try #require(rig.bridge.session(id: id))
+            Workspace(services: rig.services).send("normal", to: AgentTarget(session: live.sessionID))
+            _ = try await eventually(rig.store, { try $0.allSessionStates().first }) { $0?.lastReply == "PARTIAL_REPLY" && $0?.state.known?.isWorking == false }
+        }
 
         let failure = await rig.services.refreshQuota(.manual)
 

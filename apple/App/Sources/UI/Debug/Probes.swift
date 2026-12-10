@@ -16,9 +16,14 @@ func instructionsMillions() -> Double { Double(processCounters().instructions) /
 func threadInstructionsMillions() -> Double { threadCountersMillions().instructions }
 
 func threadCountersMillions() -> (instructions: Double, cycles: Double) {
+    let counts = threadCounters()
+    return (Double(counts.instructions) / 1_000_000, Double(counts.cycles) / 1_000_000)
+}
+
+func threadCounters() -> (instructions: UInt64, cycles: UInt64) {
     var counts: (instructions: UInt64, cycles: UInt64) = (0, 0)
     _ = withUnsafeMutablePointer(to: &counts) { threadSelfCounts(1, $0, MemoryLayout<(UInt64, UInt64)>.size) }
-    return (Double(counts.instructions) / 1_000_000, Double(counts.cycles) / 1_000_000)
+    return counts
 }
 
 /// xnu 的 `thread_selfcounts`（类型 1 是指令与周期）：SDK 头文件里没有，符号在系统库里，只给测量用。
@@ -140,13 +145,13 @@ final class TurnLog {
             MainActor.assumeIsolated {
                 self.woke = CACurrentMediaTime()
                 self.wokeCPU = mainCPUSeconds(self.port)
-                self.wokeCounters = processCounters()
+                self.wokeCounters = threadCounters()
             }
         }
         let sleep = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, Int.max) { _, _ in
             MainActor.assumeIsolated {
                 guard self.recording else { return }
-                let counters = processCounters()
+                let counters = threadCounters()
                 self.log.append(Turn(
                     dur: CACurrentMediaTime() - max(self.woke, self.since), cpu: mainCPUSeconds(self.port) - self.wokeCPU, at: max(self.woke, self.since),
                     instructions: counters.instructions - self.wokeCounters.instructions, cycles: counters.cycles - self.wokeCounters.cycles))
@@ -164,7 +169,7 @@ final class TurnLog {
         baseline = root.map(Self.fingerprint) ?? 0
         changedAt = nil
         wokeCPU = mainCPUSeconds(port)
-        wokeCounters = processCounters()
+        wokeCounters = threadCounters()
         recording = true
     }
 
@@ -208,7 +213,7 @@ final class TurnLog {
     /// - clickMs：动作发出到画面第一次变（含这次变化的第一帧提交）为止，主线程的全部 CPU 毫秒，跨多圈求和；挪到下一圈的活照样算进去，直到画面第一次变
     ///   （CPU 不会比墙钟长，每圈取两者小的）。画面在量的这段时间里一直没变时 `seen` 为 false，clickMs 是整段的合计。
     /// - visibleTurns：clickMs 里有几圈。
-    /// - clickInstructionsM、clickGHz：clickMs 那几圈里进程执行的指令（百万）与每 CPU 毫秒跑了多少周期：活一样多时 clickMs 翻倍而指令不变、
+    /// - clickInstructionsM、clickGHz：clickMs 那几圈里主线程执行的指令（百万）与每 CPU 毫秒跑了多少周期（只算主线程：别的线程同时在跑的活，如被交互勾起的后台读盘，算在 instructionsM 里）：活一样多时 clickMs 翻倍而指令不变、
     ///   GHz 减半，是这台机器那一刻跑得慢（空闲一会儿后的第一下，性能核常还没升频），不是多做了活。
     /// - totalMs、maxTurnMs：动作后量的这段时间里主线程 CPU 的总数与最重的一圈；heavy 是 ≥3ms 的各圈（几毫秒醒来、几毫秒 CPU）。
     /// - instructionsM：进程在这段时间里执行的指令数（百万）。

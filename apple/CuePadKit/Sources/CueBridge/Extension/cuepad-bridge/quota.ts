@@ -1,7 +1,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { reason } from "./info.ts";
 import { gatewayQuotas } from "./quota-gateway.ts";
-import { account, unresolvedAccount, type Account, type Model } from "./account.ts";
+import { account, heardFrom, unresolvedAccount, type Account, type Model } from "./account.ts";
 
 const FIVE_HOURS = 5 * 3_600;
 const WEEK = 7 * 86_400;
@@ -15,6 +15,13 @@ export type QuotaWindow = { seconds: number; used: number; resetsAt: number; mod
 export type QuotaDetails = { kind: string; plan?: string; balance?: string; values: { name: string; display?: string; used?: number; unlimited?: boolean; balance?: number; unit?: string; resetsAt?: number }[] };
 /** 一个提供方的一次观测；`complete` 为真是全部窗口（查用量接口得到的），回复里带回的只有一部分 */
 export type Quota = { provider: string; account: Account; status: "observed" | "unsupported" | "unobserved" | "failed"; windows: QuotaWindow[]; complete: boolean; observedAt?: number; activeScopes?: string[]; details?: QuotaDetails; accounts?: Quota[]; requestedAt?: number; owners?: Record<string, number> };
+
+/** 网关来源与随回复带额度的订阅还没观测；其余直连的号不提供查询。OAuth 登录的凭据只对它的官方有效，立刻报；
+ * API 密钥可以指向任何地址，这个进程里它第一次成功回复前不知道是不是 Magpie，不说它提供不提供（null，不报）。 */
+function quotaStatus(provider: string, account: Account): "unobserved" | "unsupported" | null {
+	if (account.source || (account.kind === "oauth" && PASSIVE_PROVIDERS.has(provider))) return "unobserved";
+	return account.kind === "oauth" || heardFrom(provider) ? "unsupported" : null;
+}
 
 export function record(value: unknown): Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -73,8 +80,13 @@ export class QuotaFetcher {
 		return this.inFlight;
 	}
 
-	private async fetchSources(): Promise<string[]> {
-		const models = [...this.ctx.modelRegistry.getAvailable(), ...(this.ctx.model ? [this.ctx.model] : [])];
+	/** 一个提供方刚有了结论（`Session.followGateway`）：只查它，不碰别家的授权（别家 OAuth 的续期可能正卡着）。 */
+	fetchProvider(provider: string): Promise<string[]> {
+		return this.fetchSources(provider);
+	}
+
+	private async fetchSources(only?: string): Promise<string[]> {
+		const models = [...this.ctx.modelRegistry.getAvailable(), ...(this.ctx.model ? [this.ctx.model] : [])].filter((model) => !only || model.provider === only);
 		if (models.length === 0) return ["no available quota sources"];
 		// 先解析全部模型，再按来源各查一次：网关来源的报告带上解析到它的每个提供方与各自开始解析的时刻（`owners`），
 		// 几个 Pi 提供方指向同一网关时，CuePad 才知道它们都证明过这个来源（不论在不在模型范围内、会话之后在不在线）。
@@ -90,14 +102,15 @@ export class QuotaFetcher {
 		for (const result of resolutions) {
 			if (result.status === "rejected") continue;
 			const { model, requestedAt, resolved } = result.value;
-			const key = resolved.gateway === false ? `${model.provider}/${resolved.identity.scope}` : resolved.identity.scope!;
+			const key = resolved.gateway ? resolved.identity.scope! : `${model.provider}/${resolved.identity.scope}`;
 			const group = groups.get(key) ?? { model, requestedAt, resolved, owners: {} };
 			group.owners[model.provider] = Math.max(group.owners[model.provider] ?? 0, requestedAt);
 			groups.set(key, group);
 		}
 		const fetches = await Promise.allSettled([...groups.values()].map(async ({ model, requestedAt, resolved, owners }) => {
 			try {
-				if (resolved.gateway === false || !await gatewayQuotas(model.provider, resolved, this.report, requestedAt, owners)) this.fetchNative(model, resolved, requestedAt);
+				if (resolved.gateway) await gatewayQuotas(model.provider, resolved, this.report, requestedAt, owners);
+				else this.fetchNative(model, resolved, requestedAt);
 			} catch (error) {
 				this.report({ provider: model.provider, account: resolved.identity, status: "failed", windows: [], complete: false, requestedAt, ...(resolved.gateway ? { owners } : {}) });
 				throw error;
@@ -113,17 +126,18 @@ export class QuotaFetcher {
 		for (const model of models) {
 			if (!model.account || (!model.account.scope && (model.provider === currentProvider || model.account.kind !== "oauth"))) continue;
 			const key = model.account.source ?? `${model.provider}/${model.account.scope}`;
-			if (seen.has(key)) continue;
+			const status = quotaStatus(model.provider, model.account);
+			if (!status || seen.has(key)) continue;
 			seen.add(key);
-			const supported = model.account.source || (model.account.kind === "oauth" && PASSIVE_PROVIDERS.has(model.provider));
-			this.report({ provider: model.provider, account: model.account, status: supported ? "unobserved" : "unsupported", windows: [], complete: false });
+			this.report({ provider: model.provider, account: model.account, status, windows: [], complete: false });
 		}
 	}
 
-	/** 直连的号没有可问的地方：随回复更新的只报一次“还没观测”留着行，其余报不支持。 */
+	/** 直连的号没有可问的地方：随回复更新的只报一次“还没观测”留着行，其余在有结论后报不支持。 */
 	private fetchNative(model: Model, resolved: Awaited<ReturnType<typeof account>>, requestedAt: number) {
 		const provider = model.provider, identity = resolved.identity;
-		const status = identity.kind === "oauth" && PASSIVE_PROVIDERS.has(provider) ? "unobserved" : "unsupported";
+		const status = quotaStatus(provider, identity);
+		if (!status) return;
 		this.report({ provider, account: identity, status, windows: [], complete: status === "unsupported", requestedAt });
 	}
 }
