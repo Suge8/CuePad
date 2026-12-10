@@ -90,14 +90,15 @@ export class QuotaFetcher {
 		for (const result of resolutions) {
 			if (result.status === "rejected") continue;
 			const { model, requestedAt, resolved } = result.value;
-			const key = resolved.gateway === false ? `${model.provider}/${resolved.identity.scope}` : resolved.identity.scope!;
+			const key = resolved.gateway ? resolved.identity.scope! : `${model.provider}/${resolved.identity.scope}`;
 			const group = groups.get(key) ?? { model, requestedAt, resolved, owners: {} };
 			group.owners[model.provider] = Math.max(group.owners[model.provider] ?? 0, requestedAt);
 			groups.set(key, group);
 		}
 		const fetches = await Promise.allSettled([...groups.values()].map(async ({ model, requestedAt, resolved, owners }) => {
 			try {
-				if (resolved.gateway === false || !await gatewayQuotas(model.provider, resolved, this.report, requestedAt, owners)) this.fetchNative(model, resolved, requestedAt);
+				if (resolved.gateway) await gatewayQuotas(model.provider, resolved, this.report, requestedAt, owners);
+				else this.fetchNative(model, resolved, requestedAt);
 			} catch (error) {
 				this.report({ provider: model.provider, account: resolved.identity, status: "failed", windows: [], complete: false, requestedAt, ...(resolved.gateway ? { owners } : {}) });
 				throw error;
