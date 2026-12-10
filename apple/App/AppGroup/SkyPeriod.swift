@@ -34,6 +34,9 @@ nonisolated enum SkyPeriod: String, CaseIterable, Sendable {
     /// 回复框以下那一截天是暗的：压在上面裸放的图形（手机底栏）用浅色的墨。跟着图走，换图时对一遍。
     var dim: Bool { self == .day || self == .night }
 
+    /// 横图地平线以下的云海是暗的（空看板铺在底栏后面的那一截，`BoardBlank`）：只有夜里。白天那截是白云，不同于竖图底下的一片蓝。跟着图走，换图时对一遍。
+    var cloudsDim: Bool { self == .night }
+
     /// 状态栏那一截天是暗的：状态栏用浅色的字（手机的 Cue 页，`NarrowRoot`）。跟着图走，换图时对一遍。
     var dimAtTop: Bool { self != .dawn }
 }
