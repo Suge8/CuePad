@@ -53,7 +53,7 @@ struct SlashPalette: View {
         }
         .buttonStyle(RowStyle(selected: highlighted))
         .accessibilityLabel("/" + command.name)
-        .accessibilityValue([command.hint, command.summary, command.source.label].compactMap { $0 }.joined(separator: "，"))
+        .accessibilityValue(Dotted(command.hint, command.summary, command.source.label).spoken)
         .accessibilityAddTraits(highlighted ? .isSelected : [])
     }
 }

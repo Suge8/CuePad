@@ -28,7 +28,7 @@ private struct TaskSpoken<More: View>: ViewModifier {
         let done = check.done(task)
         content
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([title, subtasks.map(TaskCopy.progress), next?.speech, aside].compactMap { $0 }.joined(separator: "，"))
+            .accessibilityLabel(Dotted(title, subtasks.map(TaskCopy.progress), next?.speech, aside).spoken)
             .accessibilityValue(TaskSpeech.value(done ? .done : task.status))
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(check.phase == .pending ? String(localized: "撤销完成") : TaskSpeech.toggle(done: done))
