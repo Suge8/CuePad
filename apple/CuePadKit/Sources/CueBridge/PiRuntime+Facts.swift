@@ -23,12 +23,12 @@ extension PiRuntime {
         return window - (override ?? AgentSettings.json(settings, "compaction", "reserveTokens") as? Int ?? 16_384)
     }
 
-    /// RPC 模式、不存会话，只加载随包的桥扩展（不加载其他扩展；探测模式下它不连 CuePad）并开探测模式（扩展的 `CUEPAD_PROBE`）：
-    /// 扩展把会话里上报的同一份模型配置写成一行就收尾。可选的与 Pi 的 /model 同一规则，配了范围（`enabledModels`）就是范围内的。
-    /// 没有可用的模型是没登录。
+    /// RPC 模式、不存会话，加载用户的扩展（会话里也加载：扩展登记的模型提供方只有这样才看得见）与随包的桥扩展（探测模式下它不连 CuePad），
+    /// 开探测模式（扩展的 `CUEPAD_PROBE`）：桥扩展把会话里上报的同一份模型配置写成一行就收尾。可选的与 Pi 的 /model 同一规则，
+    /// 配了范围（`enabledModels`）就是范围内的。没有可用的模型是没登录。
     nonisolated private static func askPi(_ executable: URL, _ probe: AgentProbe) async throws -> MacAgent? {
         let arguments = [
-            "--mode", "rpc", "--no-session", "--offline", "--no-extensions", "--extension", PiExtensionBundle.url.path,
+            "--mode", "rpc", "--no-session", "--offline", "--extension", PiExtensionBundle.url.path,
             "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files",
         ]
         let environment = probe.locator.environment(
