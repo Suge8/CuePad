@@ -199,6 +199,14 @@ extension AppServices {
         await runtime.stop()()
     }
 
+    /// 会话文件里读不懂的行（`ChatNotice.unreadable`，对话里已留了一句）：诊断里记下是哪家、哪一版、哪个文件，上游改了格式时好查。
+    private func noteUnreadable(_ update: HistoryUpdate) {
+        guard update.messages.contains(where: { $0.notice == .unreadable }) else { return }
+        let version = if case .found(let version?)? = agents.status(update.agent)?.presence { version.description } else { "版本未知" }
+        Self.log.error(
+            "\(update.agent.name, privacy: .public) \(version, privacy: .public) 的会话文件有读不懂的行：\(update.file.lastPathComponent, privacy: .public)，到这里共 \(update.checkpoint.unreadable) 行")
+    }
+
     private func hostedScope(of agent: AgentKind) async -> HistoryScope {
         do {
             return try await historyStore.hostedScope(of: agent)
@@ -244,6 +252,7 @@ extension AppServices {
                 due = nil
                 await flush()
             case .event(.updated(let update)):
+                noteUnreadable(update)
                 bridge.read(update)
                 pending.append(update)
                 if backfilling {

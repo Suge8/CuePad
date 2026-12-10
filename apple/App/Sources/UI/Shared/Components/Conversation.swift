@@ -207,7 +207,7 @@ private struct RoundEndNote: View {
     let notice: ChatNotice
 
     var body: some View {
-        NoteLine(icon: notice == .declined ? .declined : .endSession) { Text(verbatim: notice.label) }
+        NoteLine(icon: notice == .declined ? .declined : notice == .unreadable ? .unknown : .endSession) { Text(verbatim: notice.label) }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .transition(.arrival)

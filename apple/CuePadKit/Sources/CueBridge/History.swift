@@ -183,6 +183,15 @@ public enum History {
                 roundStartedAt: roundStartedAt, deliveryID: deliveryID.flatMap(UUID.init(uuidString:))))
         }
 
+        /// 这一行读不懂（解不开、缺了该有的字段）：记一笔，对话里在这个位置留一句（接连几行只留一句），不悄悄跳过。
+        /// 只认这两种：各家的会话文件里本来就有很多 CuePad 不摆的行（标题、快照、元数据），按类型挑出来不摆的不算
+        mutating func unreadable(_ cp: inout HistoryCheckpoint) {
+            cp.unreadable += 1
+            guard messages.last?.notice != .unreadable else { return }
+            let entry = Entry(id: "\(cp.seq)#unreadable", seq: cp.seq, at: cp.lastActivity ?? .distantPast)
+            add(cp, entry, role: .system, text: ChatNotice.unreadable.rawValue)
+        }
+
         func said() -> Said { Said(files: files) }
 
         func toolImages(_ images: [Data?]) throws -> [String] {
