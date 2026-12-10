@@ -28,4 +28,31 @@ extension DebugScene {
         }
     }
 }
+
+#if os(iOS)
+extension DebugScene {
+    /// 小组件里跑不了显卡抖网点（`DitherGPU`）：在这里按 Cue 页同一套取景（`CueSky.Sky`）与同一个着色器抖好，一格一像素存下，小组件按最近邻放大（`WidgetSky`）。
+    static func widgetArtIfAsked() async {
+        guard let folder = args.widgetArt else { return }
+        for period in SkyPeriod.allCases {
+            for shape in WidgetSky.Shape.allCases {
+                // Cue 页的取景（`CueSky.Sky`）给 200pt 的全身像留了地方，小组件里的小人小得多：同一条云面（`line`），按这里的高另算。
+                // 图的正中就是脚下那朵云：横着挪到 `cloud` 那一处
+                let size = shape.size, wide = shape == .wide, cell = DitherGPU.cell, aspect = wide ? CueSky.Sky.wideAspect : CueSky.Sky.tallAspect
+                let height = max(size.width * aspect, shape.perch / CueSky.Sky.line), width = height / aspect
+                let placement = CGRect(x: shape.cloud * size.width - width / 2, y: shape.perch - height * CueSky.Sky.line, width: width, height: height)
+                let job = DitherGPU.Job(
+                    asset: period.asset(wide: wide), width: UInt32(size.width / cell), height: UInt32(size.height / cell),
+                    origin: SIMD2(Float(placement.minX), Float(placement.minY)), extent: SIMD2(Float(placement.width), Float(placement.height)),
+                    cell: Float(cell), fade: 0)
+                let image = await DitherGPU.shared.render(job)
+                let url = URL(fileURLWithPath: folder).appending(path: "\(WidgetSky.asset(period, shape)).png")
+                let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+                CGImageDestinationAddImage(destination, image, nil)
+                CGImageDestinationFinalize(destination)
+            }
+        }
+    }
+}
+#endif
 #endif
