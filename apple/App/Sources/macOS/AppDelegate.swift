@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let services else { return .terminateNow }
         let finish = services.beginShutdown()
         Task.detached {
-            _ = await finish()
+            await finish()
             Self.onMainRunLoop { sender.reply(toApplicationShouldTerminate: true) }
         }
         return .terminateLater

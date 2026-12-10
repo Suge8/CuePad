@@ -485,6 +485,22 @@
         }
       }
     },
+    "%@ 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ went off duty, so messages and schedules go unanswered. Reopen CuePad to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试"
+          }
+        }
+      }
+    },
     "%@ 停下了" : {
       "localizations" : {
         "en" : {
@@ -549,6 +565,22 @@
         }
       }
     },
+    "%@ 回你话时不再发通知" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won’t be notified when %@ replies"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 回你话时不再发通知"
+          }
+        }
+      }
+    },
     "%@ 回来" : {
       "localizations" : {
         "en" : {
@@ -561,6 +593,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 回来"
+          }
+        }
+      }
+    },
+    "%@ 在后台跑过的会话没读出来，列表里会少几条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t read sessions %@ ran in the background, so some are missing from the list"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 在后台跑过的会话没读出来，列表里会少几条"
           }
         }
       }
@@ -977,18 +1025,18 @@
         }
       }
     },
-    "%@ 没能接上：%@" : {
+    "%@ 没能接上：用它的会话这会儿开不了，重开 CuePad 再试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ couldn’t connect: %2$@"
+            "value" : "Couldn’t connect %@, so its sessions can’t open. Reopen CuePad to retry"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 没能接上：%2$@"
+            "value" : "%@ 没能接上：用它的会话这会儿开不了，重开 CuePad 再试"
           }
         }
       }
@@ -1638,22 +1686,6 @@
         }
       }
     },
-    "%@（%@）：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ (%2$@): %3$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@（%2$@）：%3$@"
-          }
-        }
-      }
-    },
     "%@（%lld）" : {
       "localizations" : {
         "en" : {
@@ -1758,6 +1790,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：%2$@"
+          }
+        }
+      }
+    },
+    "%@：这句先留在这里，连上后自动发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. This message will send once you’re connected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：这句先留在这里，连上后自动发出"
           }
         }
       }
@@ -2894,22 +2942,6 @@
         }
       }
     },
-    "Agent 历史索引出错：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent history index failed: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 历史索引出错：%@"
-          }
-        }
-      }
-    },
     "Agent 发来的一份内容" : {
       "localizations" : {
         "en" : {
@@ -2974,34 +3006,34 @@
         }
       }
     },
-    "Agent 在等你回答或做完、Cue 回你话时，锁屏会提示你。" : {
+    "Agent 在等你回答或做完、%@ 回你话时，锁屏会提示你。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’ll get Lock Screen alerts when an agent needs you or finishes, or when Cue replies."
+            "value" : "You’ll get Lock Screen alerts when an agent needs you or finishes, or when %@ replies."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent 在等你回答或做完、Cue 回你话时，锁屏会提示你。"
+            "value" : "Agent 在等你回答或做完、%@ 回你话时，锁屏会提示你。"
           }
         }
       }
     },
-    "Agent 在等你回答或做完、Cue 回你话时，锁屏收不到提示。" : {
+    "Agent 在等你回答或做完、%@ 回你话时，锁屏收不到提示。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You won’t get Lock Screen alerts when an agent needs you or finishes, or when Cue replies."
+            "value" : "You won’t get Lock Screen alerts when an agent needs you or finishes, or when %@ replies."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent 在等你回答或做完、Cue 回你话时，锁屏收不到提示。"
+            "value" : "Agent 在等你回答或做完、%@ 回你话时，锁屏收不到提示。"
           }
         }
       }
@@ -3066,6 +3098,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 按 %@"
+          }
+        }
+      }
+    },
+    "Agent 接不进 CuePad：会话的状态与回复不会更新，重开 CuePad 再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents can’t connect to CuePad, so sessions won’t update. Reopen CuePad to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 接不进 CuePad：会话的状态与回复不会更新，重开 CuePad 再试"
           }
         }
       }
@@ -3262,18 +3310,34 @@
         }
       }
     },
-    "Agent 状态没能写入同步记录：%@" : {
+    "Agent 的状态不再记下：手机与 iPad 上的会话停在出错前，重开 CuePad 再试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent status couldn’t be saved for sync: %@"
+            "value" : "Agent status stopped saving, so iPhone and iPad fall behind. Reopen CuePad to retry"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent 状态没能写入同步记录：%@"
+            "value" : "Agent 的状态不再记下：手机与 iPad 上的会话停在出错前，重开 CuePad 再试"
+          }
+        }
+      }
+    },
+    "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent’s process quit before finishing this turn. Send a message and it will continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做"
           }
         }
       }
@@ -3370,22 +3434,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 还在做这件事"
-          }
-        }
-      }
-    },
-    "Agent 连接不可用：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent connection unavailable: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 连接不可用：%@"
           }
         }
       }
@@ -3530,6 +3578,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ChatGPT 暂不提供额度数据"
+          }
+        }
+      }
+    },
+    "ChatGPT 账号的通话次数到上限了，过一会儿再打" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ChatGPT account hit its call limit. Try again in a bit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT 账号的通话次数到上限了，过一会儿再打"
           }
         }
       }
@@ -3792,38 +3856,6 @@
         }
       }
     },
-    "Cue 没能值班：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue couldn’t start: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue 没能值班：%@"
-          }
-        }
-      }
-    },
-    "Cue 留给你回的会话没能推到手机：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions Cue left for you couldn’t reach your phone: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue 留给你回的会话没能推到手机：%@"
-          }
-        }
-      }
-    },
     "Cue 的设置" : {
       "localizations" : {
         "en" : {
@@ -3852,22 +3884,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cue 的运行时拒绝了请求：%@"
-          }
-        }
-      }
-    },
-    "Cue 的通知没能开始：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue’s alerts couldn’t start: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue 的通知没能开始：%@"
           }
         }
       }
@@ -4342,6 +4358,54 @@
         }
       }
     },
+    "OpenAI 不认这一版 CuePad 的通话请求（%lld），可能改了接口，等 CuePad 更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI rejected this version of CuePad’s call request (%lld). The API may have changed; wait for a CuePad update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI 不认这一版 CuePad 的通话请求（%lld），可能改了接口，等 CuePad 更新"
+          }
+        }
+      }
+    },
+    "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI’s call API sent a reply CuePad can’t read. The API may have changed; wait for a CuePad update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新"
+          }
+        }
+      }
+    },
+    "OpenAI 的通话服务出错（%lld），稍后再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI’s call service had an error (%lld). Try again later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI 的通话服务出错（%lld），稍后再试"
+          }
+        }
+      }
+    },
     "OpenCode 没有可用的模型" : {
       "localizations" : {
         "en" : {
@@ -4596,22 +4660,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 同步"
-          }
-        }
-      }
-    },
-    "iCloud 同步出了问题：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud sync ran into a problem: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud 同步出了问题：%@"
           }
         }
       }
@@ -5192,6 +5240,38 @@
         }
       }
     },
+    "一个会话文件要从头重读，对话出来得慢一些" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A session file has to be reread from the start, so it may load slowly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个会话文件要从头重读，对话出来得慢一些"
+          }
+        }
+      }
+    },
+    "一个会话的新内容没能记下，列表与搜索里会缺" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t save new content from a session, so it’s missing from the list and search"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个会话的新内容没能记下，列表与搜索里会缺"
+          }
+        }
+      }
+    },
     "一个项目" : {
       "localizations" : {
         "en" : {
@@ -5364,6 +5444,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一条发送记录"
+          }
+        }
+      }
+    },
+    "一条最多 %lld 字节，拆成几条记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to %lld bytes each. Split it into several."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一条最多 %lld 字节，拆成几条记"
           }
         }
       }
@@ -6928,6 +7024,22 @@
         }
       }
     },
+    "会话的状态不再更新：看到的停在出错前，重开 CuePad 再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session status stopped updating. Reopen CuePad to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话的状态不再更新：看到的停在出错前，重开 CuePad 再试"
+          }
+        }
+      }
+    },
     "会话直连 OpenCode 的后台服务，不用另装。" : {
       "localizations" : {
         "en" : {
@@ -6940,6 +7052,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话直连 OpenCode 的后台服务，不用另装。"
+          }
+        }
+      }
+    },
+    "会话移到右边" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Session Right"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话移到右边"
+          }
+        }
+      }
+    },
+    "会话移到左边" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Session Left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话移到左边"
           }
         }
       }
@@ -7696,22 +7840,6 @@
         }
       }
     },
-    "全局快捷键没能注册，可在设置里换一个：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t register the global shortcut. Pick another in Settings: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全局快捷键没能注册，可在设置里换一个：%@"
-          }
-        }
-      }
-    },
     "全局规则" : {
       "localizations" : {
         "en" : {
@@ -7940,6 +8068,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关于 %@"
+          }
+        }
+      }
+    },
+    "关于 CuePad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About CuePad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于 CuePad"
           }
         }
       }
@@ -8216,22 +8360,6 @@
         }
       }
     },
-    "写入 %@ 失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t write %1$@: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写入 %1$@ 失败：%2$@"
-          }
-        }
-      }
-    },
     "写入剪贴板失败" : {
       "localizations" : {
         "en" : {
@@ -8260,22 +8388,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写批注"
-          }
-        }
-      }
-    },
-    "冲突列表读取失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t read sync conflicts: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "冲突列表读取失败：%@"
           }
         }
       }
@@ -8392,34 +8504,50 @@
         }
       }
     },
-    "分享进来的一条读不出来，已挪到资料库的 CaptureUnreadable 文件夹：%@" : {
+    "分享进来的一条读不出来，已挪到资料库的 CaptureUnreadable 文件夹" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A shared item couldn’t be read and was moved to the CaptureUnreadable folder in the library: %@"
+            "value" : "A shared item couldn’t be read and was moved to the CaptureUnreadable folder in the library"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分享进来的一条读不出来，已挪到资料库的 CaptureUnreadable 文件夹：%@"
+            "value" : "分享进来的一条读不出来，已挪到资料库的 CaptureUnreadable 文件夹"
           }
         }
       }
     },
-    "分享进来的内容没能存成灵感，下次会重试：%@" : {
+    "分享进来的内容没能存成灵感，下次打开会重试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t save shared content as an idea. Will retry next time: %@"
+            "value" : "Couldn’t save shared content as an idea. CuePad will retry next time it opens"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分享进来的内容没能存成灵感，下次会重试：%@"
+            "value" : "分享进来的内容没能存成灵感，下次打开会重试"
+          }
+        }
+      }
+    },
+    "切换栏焦点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch Column Focus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换栏焦点"
           }
         }
       }
@@ -8532,22 +8660,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建"
-          }
-        }
-      }
-    },
-    "删掉 %@ 的会话索引失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t delete the %1$@ session index: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删掉 %1$@ 的会话索引失败：%2$@"
           }
         }
       }
@@ -8832,6 +8944,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "剩 %lld%%"
+          }
+        }
+      }
+    },
+    "剪切" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cut"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪切"
           }
         }
       }
@@ -9284,6 +9412,22 @@
         }
       }
     },
+    "反馈问题…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Feedback…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈问题…"
+          }
+        }
+      }
+    },
     "发不进去：%@" : {
       "localizations" : {
         "en" : {
@@ -9312,6 +9456,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发出 Mac 版的下载链接"
+          }
+        }
+      }
+    },
+    "发出去的话不再跟进：送没送到不会自己更新，重开 CuePad 再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent messages stopped tracking delivery. Reopen CuePad to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发出去的话不再跟进：送没送到不会自己更新，重开 CuePad 再试"
+          }
+        }
+      }
+    },
+    "发出去的话没能和它的灵感连上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sent message couldn’t be linked to its idea"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发出去的话没能和它的灵感连上"
           }
         }
       }
@@ -9616,6 +9792,54 @@
         }
       }
     },
+    "另一台设备删除了这条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted on another device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备删除了这条"
+          }
+        }
+      }
+    },
+    "另一台设备同时改了这条，打开后选一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited on another device at the same time. Open to choose one"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备同时改了这条，打开后选一份"
+          }
+        }
+      }
+    },
+    "另一台设备同时改了这条，选一份留下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited on another device at the same time. Choose one to keep"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备同时改了这条，选一份留下"
+          }
+        }
+      }
+    },
     "另有 %@，由它们自己管" : {
       "localizations" : {
         "en" : {
@@ -9724,6 +9948,22 @@
         }
       }
     },
+    "只记下（记成灵感）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just Save (as Idea)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只记下（记成灵感）"
+          }
+        }
+      }
+    },
     "只这一次" : {
       "localizations" : {
         "en" : {
@@ -9768,6 +10008,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以整理"
+          }
+        }
+      }
+    },
+    "右栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right Sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右栏"
           }
         }
       }
@@ -9848,6 +10104,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同步冲突"
+          }
+        }
+      }
+    },
+    "同步冲突不再列出来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync conflicts stopped showing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步冲突不再列出来"
           }
         }
       }
@@ -10056,22 +10328,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启动 %@"
-          }
-        }
-      }
-    },
-    "启动问题" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Startup issues"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "启动问题"
           }
         }
       }
@@ -10652,6 +10908,22 @@
         }
       }
     },
+    "在 %@ 中打开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 中打开"
+          }
+        }
+      }
+    },
     "在 %@ 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限" : {
       "localizations" : {
         "en" : {
@@ -11180,6 +11452,38 @@
         }
       }
     },
+    "在终端里接着" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue in Terminal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在终端里接着"
+          }
+        }
+      }
+    },
+    "在访达中显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达中显示"
+          }
+        }
+      }
+    },
     "在这台 Mac 上启用" : {
       "localizations" : {
         "en" : {
@@ -11340,38 +11644,6 @@
         }
       }
     },
-    "处理投送请求时读写资料库失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Library error while handling a send request: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "处理投送请求时读写资料库失败：%@"
-          }
-        }
-      }
-    },
-    "处理投送请求时读写资料库失败：发送已完成，但没能记下这次发送：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Library error after sending: the message went out but wasn’t recorded: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "处理投送请求时读写资料库失败：发送已完成，但没能记下这次发送：%@"
-          }
-        }
-      }
-    },
     "复制" : {
       "localizations" : {
         "en" : {
@@ -11400,6 +11672,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制命令"
+          }
+        }
+      }
+    },
+    "复制工作目录路径" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Working Directory Path"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制工作目录路径"
           }
         }
       }
@@ -11804,6 +12092,38 @@
         }
       }
     },
+    "完成「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complete “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成「%@」"
+          }
+        }
+      }
+    },
+    "完成任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complete Task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成任务"
+          }
+        }
+      }
+    },
     "定时" : {
       "localizations" : {
         "en" : {
@@ -12028,18 +12348,34 @@
         }
       }
     },
-    "小组件数据没能更新：%@" : {
+    "小组件与灵动岛不再更新" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t update widget data: %@"
+            "value" : "Widgets and Live Activities stopped updating"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "小组件数据没能更新：%@"
+            "value" : "小组件与灵动岛不再更新"
+          }
+        }
+      }
+    },
+    "小组件没能更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t update widgets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小组件没能更新"
           }
         }
       }
@@ -12428,6 +12764,22 @@
         }
       }
     },
+    "已删掉的会话没能从列表里拿掉" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t remove deleted sessions from the list"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已删掉的会话没能从列表里拿掉"
+          }
+        }
+      }
+    },
     "已删除" : {
       "localizations" : {
         "en" : {
@@ -12736,6 +13088,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已归档 %lld 项任务"
+          }
+        }
+      }
+    },
+    "已恢复" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复"
           }
         }
       }
@@ -13220,6 +13588,22 @@
         }
       }
     },
+    "帮助" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮助"
+          }
+        }
+      }
+    },
     "并排打开" : {
       "localizations" : {
         "en" : {
@@ -13348,18 +13732,18 @@
         }
       }
     },
-    "开启后，Agent 在等你回答或做完、Cue 回你话时，锁屏会提示你。" : {
+    "开启后，Agent 在等你回答或做完、%@ 回你话时，锁屏会提示你。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn them on to get Lock Screen alerts when an agent needs you or finishes, or when Cue replies."
+            "value" : "Turn on to get Lock Screen alerts when an agent needs you or finishes, or when %@ replies."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启后，Agent 在等你回答或做完、Cue 回你话时，锁屏会提示你。"
+            "value" : "开启后，Agent 在等你回答或做完、%@ 回你话时，锁屏会提示你。"
           }
         }
       }
@@ -13780,6 +14164,22 @@
         }
       }
     },
+    "快捷键 %@（%@）没能注册，可能被别的 App 占了，可在设置里换一个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t set shortcut %1$@ (%2$@). Another app may be using it; choose another in Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快捷键 %1$@（%2$@）没能注册，可能被别的 App 占了，可在设置里换一个"
+          }
+        }
+      }
+    },
     "思考 %@" : {
       "localizations" : {
         "en" : {
@@ -14068,6 +14468,22 @@
         }
       }
     },
+    "手机上的灵动岛不再跟着更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities on iPhone stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机上的灵动岛不再跟着更新"
+          }
+        }
+      }
+    },
     "手机宽度" : {
       "localizations" : {
         "en" : {
@@ -14080,6 +14496,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "手机宽度"
+          }
+        }
+      }
+    },
+    "手机或 iPad 发来的一句没处理完：资料库读写出错" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A message from iPhone or iPad wasn’t fully handled because of a library error"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机或 iPad 发来的一句没处理完：资料库读写出错"
           }
         }
       }
@@ -14676,6 +15108,22 @@
         }
       }
     },
+    "拍照" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍照"
+          }
+        }
+      }
+    },
     "拒绝" : {
       "localizations" : {
         "en" : {
@@ -14704,6 +15152,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖一件待办到这里开始"
+          }
+        }
+      }
+    },
+    "拷贝" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝"
           }
         }
       }
@@ -14832,6 +15296,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "换成文件里的"
+          }
+        }
+      }
+    },
+    "换文件夹…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Folder…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换文件夹…"
           }
         }
       }
@@ -15040,6 +15520,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "控制台有 %lld 条新的报错与警告（cuepad live console）\n"
+          }
+        }
+      }
+    },
+    "插入文件…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert File…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插入文件…"
           }
         }
       }
@@ -15832,6 +16328,22 @@
         }
       }
     },
+    "文件…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件…"
+          }
+        }
+      }
+    },
     "文件名不对：%@" : {
       "localizations" : {
         "en" : {
@@ -16008,6 +16520,38 @@
         }
       }
     },
+    "断开 %@ 后，它的会话没能从列表里拿掉" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t remove %@ sessions from the list after disconnecting it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开 %@ 后，它的会话没能从列表里拿掉"
+          }
+        }
+      }
+    },
+    "断开的 Agent 的额度没能拿掉" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t remove usage for a disconnected agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开的 Agent 的额度没能拿掉"
+          }
+        }
+      }
+    },
     "新会话" : {
       "localizations" : {
         "en" : {
@@ -16020,6 +16564,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新会话"
+          }
+        }
+      }
+    },
+    "新会话…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Session…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新会话…"
           }
         }
       }
@@ -16296,18 +16856,18 @@
         }
       }
     },
-    "旧版 CuePad 写的技能没能删掉：%@" : {
+    "旧版 CuePad 写的技能没能删掉" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t remove the skill an earlier CuePad wrote: %@"
+            "value" : "Couldn’t delete a skill written by an older CuePad"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "旧版 CuePad 写的技能没能删掉：%@"
+            "value" : "旧版 CuePad 写的技能没能删掉"
           }
         }
       }
@@ -16468,6 +17028,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "是"
+          }
+        }
+      }
+    },
+    "显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示"
+          }
+        }
+      }
+    },
+    "显示 / 隐藏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show / Hide"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示 / 隐藏"
           }
         }
       }
@@ -16748,6 +17340,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最低"
+          }
+        }
+      }
+    },
+    "最小化" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimize"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最小化"
           }
         }
       }
@@ -17356,6 +17964,38 @@
         }
       }
     },
+    "本项目没有可绑定的任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Tasks to Link in This Project"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本项目没有可绑定的任务"
+          }
+        }
+      }
+    },
+    "本项目没有开着的会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Open Sessions in This Project"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本项目没有开着的会话"
+          }
+        }
+      }
+    },
     "查找" : {
       "localizations" : {
         "en" : {
@@ -17368,6 +18008,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查找"
+          }
+        }
+      }
+    },
+    "查找…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找…"
+          }
+        }
+      }
+    },
+    "查找上一个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find Previous"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找上一个"
+          }
+        }
+      }
+    },
+    "查找下一个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find Next"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找下一个"
           }
         }
       }
@@ -17484,6 +18172,22 @@
         }
       }
     },
+    "标为未读" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as Unread"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为未读"
+          }
+        }
+      }
+    },
     "标为重点" : {
       "localizations" : {
         "en" : {
@@ -17560,6 +18264,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "检查中…"
+          }
+        }
+      }
+    },
+    "检查更新…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for Updates…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查更新…"
           }
         }
       }
@@ -18956,18 +19676,18 @@
         }
       }
     },
-    "没有能当 Cue 的 Agent：%@" : {
+    "没有能当 %@ 的 Agent：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No agent can run Cue: %@"
+            "value" : "No agent can run %1$@: %2$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有能当 Cue 的 Agent：%@"
+            "value" : "没有能当 %1$@ 的 Agent：%2$@"
           }
         }
       }
@@ -19112,22 +19832,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没能保存"
-          }
-        }
-      }
-    },
-    "没能删掉已断开的 Agent 的额度：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t remove usage for disconnected agents: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没能删掉已断开的 Agent 的额度：%@"
           }
         }
       }
@@ -19464,22 +20168,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加灵感（⌘N）"
-          }
-        }
-      }
-    },
-    "清理已不存在的会话失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t clean up deleted sessions: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清理已不存在的会话失败：%@"
           }
         }
       }
@@ -20172,6 +20860,22 @@
         }
       }
     },
+    "留给你回的会话不再推到手机" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions left for you stopped reaching your iPhone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留给你回的会话不再推到手机"
+          }
+        }
+      }
+    },
     "登录" : {
       "localizations" : {
         "en" : {
@@ -20236,22 +20940,6 @@
         }
       }
     },
-    "目录绑定没能同步给手机：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linked folders couldn’t sync to your phone: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目录绑定没能同步给手机：%@"
-          }
-        }
-      }
-    },
     "目标项目已不存在或在回收站" : {
       "localizations" : {
         "en" : {
@@ -20264,6 +20952,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目标项目已不存在或在回收站"
+          }
+        }
+      }
+    },
+    "相册" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Library"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相册"
           }
         }
       }
@@ -20364,6 +21068,22 @@
         }
       }
     },
+    "看成果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Result"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看成果"
+          }
+        }
+      }
+    },
     "看最后一轮、回复" : {
       "localizations" : {
         "en" : {
@@ -20444,6 +21164,22 @@
         }
       }
     },
+    "看进展" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Progress"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看进展"
+          }
+        }
+      }
+    },
     "看门狗：主线程太久没响应，被系统结束" : {
       "localizations" : {
         "en" : {
@@ -20508,6 +21244,22 @@
         }
       }
     },
+    "移到回收站" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Trash"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到回收站"
+          }
+        }
+      }
+    },
     "移到废纸篓：%@" : {
       "localizations" : {
         "en" : {
@@ -20552,6 +21304,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移动"
+          }
+        }
+      }
+    },
+    "移除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
           }
         }
       }
@@ -20680,6 +21448,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "空闲时看了一眼"
+          }
+        }
+      }
+    },
+    "窗口" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Window"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗口"
           }
         }
       }
@@ -21200,6 +21984,22 @@
         }
       }
     },
+    "粘贴" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴"
+          }
+        }
+      }
+    },
     "系统通知" : {
       "localizations" : {
         "en" : {
@@ -21292,6 +22092,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "终端"
+          }
+        }
+      }
+    },
+    "绑定到任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link to Task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绑定到任务"
           }
         }
       }
@@ -21508,6 +22324,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缓存约 %lldm 过期"
+          }
+        }
+      }
+    },
+    "编辑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑"
+          }
+        }
+      }
+    },
+    "编辑名称与图标…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Name and Icon…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑名称与图标…"
+          }
+        }
+      }
+    },
+    "编辑后重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit and Resend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑后重发"
           }
         }
       }
@@ -21988,22 +22852,6 @@
         }
       }
     },
-    "要用 ChatGPT 账号登录，API Key 不行" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in with a ChatGPT account; an API key won’t work"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要用 ChatGPT 账号登录，API Key 不行"
-          }
-        }
-      }
-    },
     "观察员" : {
       "localizations" : {
         "en" : {
@@ -22048,6 +22896,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "视频"
+          }
+        }
+      }
+    },
+    "解除绑定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlink"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解除绑定"
           }
         }
       }
@@ -22340,6 +23204,22 @@
         }
       }
     },
+    "设置…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置…"
+          }
+        }
+      }
+    },
     "设置（⌘,）" : {
       "localizations" : {
         "en" : {
@@ -22384,6 +23264,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "试听"
+          }
+        }
+      }
+    },
+    "话已经发给 Agent，但没能记进发送记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent to the agent, but couldn’t be added to the send history"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话已经发给 Agent，但没能记进发送记录"
           }
         }
       }
@@ -22784,102 +23680,6 @@
         }
       }
     },
-    "读取 %@ 托管过的会话失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t read sessions hosted by %1$@: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "读取 %1$@ 托管过的会话失败：%2$@"
-          }
-        }
-      }
-    },
-    "读取 %@ 的检查点失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t read the checkpoint for %1$@: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "读取 %1$@ 的检查点失败：%2$@"
-          }
-        }
-      }
-    },
-    "读取 Mac 列表失败，额度不再更新：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t read the list of Macs; usage won’t update: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "读取 Mac 列表失败，额度不再更新：%@"
-          }
-        }
-      }
-    },
-    "读取在等回执的话失败，到点不再翻状态、不再主动拉取：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t read messages awaiting receipts; their status won’t update: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "读取在等回执的话失败，到点不再翻状态、不再主动拉取：%@"
-          }
-        }
-      }
-    },
-    "读取在线会话失败，会话状态不再更新：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t read running sessions; status won’t update: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "读取在线会话失败，会话状态不再更新：%@"
-          }
-        }
-      }
-    },
-    "读取额度失败，额度不再更新：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can’t read usage; updates stopped: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "读取额度失败，额度不再更新：%@"
-          }
-        }
-      }
-    },
     "读进它的会话记录" : {
       "localizations" : {
         "en" : {
@@ -23096,6 +23896,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跳过"
+          }
+        }
+      }
+    },
+    "转为任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convert to Tasks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转为任务"
           }
         }
       }
@@ -23948,6 +24764,22 @@
         }
       }
     },
+    "这个 ChatGPT 账号这会儿不能用语音通话：套餐不含，或额度用完了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ChatGPT account can’t make voice calls right now: the plan doesn’t include it, or usage is used up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个 ChatGPT 账号这会儿不能用语音通话：套餐不含，或额度用完了"
+          }
+        }
+      }
+    },
     "这个会话已经不在了，发不到它" : {
       "localizations" : {
         "en" : {
@@ -24476,18 +25308,34 @@
         }
       }
     },
-    "这台 Mac 上能用的 Agent 没能写下：%@" : {
+    "这台 Mac 上能用哪些 Agent 不再同步给手机与 iPad" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t record the agents available on this Mac: %@"
+            "value" : "This Mac’s available agents stopped syncing to iPhone and iPad"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 上能用的 Agent 没能写下：%@"
+            "value" : "这台 Mac 上能用哪些 Agent 不再同步给手机与 iPad"
+          }
+        }
+      }
+    },
+    "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messages from iPhone and iPad won’t run on this Mac. Reopen CuePad to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试"
           }
         }
       }
@@ -24508,66 +25356,50 @@
         }
       }
     },
-    "这台 Mac 在线的记录没能写下：%@" : {
+    "这台 Mac 在不在线不再同步：手机与 iPad 可能把它当成没开" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t record that this Mac is online: %@"
+            "value" : "This Mac’s online status stopped syncing, so iPhone and iPad may think it’s off"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 在线的记录没能写下：%@"
+            "value" : "这台 Mac 在不在线不再同步：手机与 iPad 可能把它当成没开"
           }
         }
       }
     },
-    "这台 Mac 开着的页没能写下：%@" : {
+    "这台 Mac 开着哪一页不再同步给手机与 iPad" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t record this Mac’s open page: %@"
+            "value" : "The page open on this Mac stopped syncing to iPhone and iPad"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 开着的页没能写下：%@"
+            "value" : "这台 Mac 开着哪一页不再同步给手机与 iPad"
           }
         }
       }
     },
-    "这台 Mac 的技能与规则没能写下：%@" : {
+    "这台 Mac 的技能与规则不再同步给手机与 iPad" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t record this Mac’s skills and rules: %@"
+            "value" : "This Mac’s skills and rules stopped syncing to iPhone and iPad"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 的技能与规则没能写下：%@"
-          }
-        }
-      }
-    },
-    "这台手机开着的页没能写下：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t record this phone’s open page: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这台手机开着的页没能写下：%@"
+            "value" : "这台 Mac 的技能与规则不再同步给手机与 iPad"
           }
         }
       }
@@ -24600,6 +25432,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台的 CuePad 要更新"
+          }
+        }
+      }
+    },
+    "这台设备开着哪一页不再同步给 Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page open here stopped syncing to your Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备开着哪一页不再同步给 Mac"
           }
         }
       }
@@ -24684,6 +25532,22 @@
         }
       }
     },
+    "这条任务在另一台设备上删除了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task was deleted on another device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条任务在另一台设备上删除了"
+          }
+        }
+      }
+    },
     "这条在别处改过，没能保存的字接在了后面" : {
       "localizations" : {
         "en" : {
@@ -24728,6 +25592,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这次通话有话没交给 Cue"
+          }
+        }
+      }
+    },
+    "这里有读不出的内容：这家 Agent 的会话格式可能改了，更新 CuePad 后重读" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some content here couldn’t be read. This agent’s session format may have changed; update CuePad to reread it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里有读不出的内容：这家 Agent 的会话格式可能改了，更新 CuePad 后重读"
           }
         }
       }
@@ -24792,22 +25672,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "进行中"
-          }
-        }
-      }
-    },
-    "远程投送执行器没能启动：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t start handling sends from other devices: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "远程投送执行器没能启动：%@"
           }
         }
       }
@@ -24904,6 +25768,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连这台 Mac"
+          }
+        }
+      }
+    },
+    "退出 CuePad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit CuePad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 CuePad"
           }
         }
       }
@@ -25020,6 +25900,22 @@
         }
       }
     },
+    "送达的回执不再核对：发出去的话可能一直显示没确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery receipts stopped being checked, so sent messages may stay unconfirmed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送达的回执不再核对：发出去的话可能一直显示没确认"
+          }
+        }
+      }
+    },
     "选一个会话" : {
       "localizations" : {
         "en" : {
@@ -25036,6 +25932,22 @@
         }
       }
     },
+    "选一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选一份"
+          }
+        }
+      }
+    },
     "选一份…" : {
       "localizations" : {
         "en" : {
@@ -25048,22 +25960,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选一份…"
-          }
-        }
-      }
-    },
-    "选一份保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose one to keep"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选一份保留"
           }
         }
       }
@@ -25228,6 +26124,22 @@
         }
       }
     },
+    "选择思考强度…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Thinking…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择思考强度…"
+          }
+        }
+      }
+    },
     "选择文本" : {
       "localizations" : {
         "en" : {
@@ -25240,6 +26152,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择文本"
+          }
+        }
+      }
+    },
+    "选择模型…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Model…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择模型…"
           }
         }
       }
@@ -25404,38 +26332,6 @@
         }
       }
     },
-    "通话服务出错（%lld），请稍后重试" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Call service error (%lld). Try again later."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话服务出错（%lld），请稍后重试"
-          }
-        }
-      }
-    },
-    "通话服务出错，请稍后重试" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Call service error. Try again later."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话服务出错，请稍后重试"
-          }
-        }
-      }
-    },
     "通话未连接" : {
       "localizations" : {
         "en" : {
@@ -25464,6 +26360,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话正忙，请稍后再试"
+          }
+        }
+      }
+    },
+    "通话用的是 Codex（OpenAI）的实时语音：在 Mac 上装好 Codex，用 ChatGPT 账号登录，API Key 不行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls use Codex’s (OpenAI) realtime voice. Install Codex on your Mac and sign in with a ChatGPT account; an API key won’t work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通话用的是 Codex（OpenAI）的实时语音：在 Mac 上装好 Codex，用 ChatGPT 账号登录，API Key 不行"
           }
         }
       }
@@ -25512,22 +26424,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话详情"
-          }
-        }
-      }
-    },
-    "通话请求被拒绝（%lld），请在 Mac 上检查账号和语音权限" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Call rejected (%lld). Check your account and voice access on your Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话请求被拒绝（%lld），请在 Mac 上检查账号和语音权限"
           }
         }
       }
@@ -25672,6 +26568,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "都已接入"
+          }
+        }
+      }
+    },
+    "重做" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重做"
           }
         }
       }
@@ -26280,6 +27192,22 @@
         }
       }
     },
+    "隐藏 CuePad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide CuePad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏 CuePad"
+          }
+        }
+      }
+    },
     "需要 %@ %@ 以上" : {
       "localizations" : {
         "en" : {
@@ -26696,6 +27624,22 @@
         }
       }
     },
+    "项目绑定的文件夹不再同步给手机与 iPad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project folders stopped syncing to iPhone and iPad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目绑定的文件夹不再同步给手机与 iPad"
+          }
+        }
+      }
+    },
     "项目范围" : {
       "localizations" : {
         "en" : {
@@ -26820,6 +27764,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "额度"
+          }
+        }
+      }
+    },
+    "额度不再更新：看到的停在出错前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度不再更新：看到的停在出错前"
           }
         }
       }
@@ -26964,6 +27924,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（%@）"
+          }
+        }
+      }
+    },
+    "（一张表格）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(Table)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（一张表格）"
+          }
+        }
+      }
+    },
+    "（一段代码）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(Code)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（一段代码）"
           }
         }
       }

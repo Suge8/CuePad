@@ -21,6 +21,8 @@ struct CardEditorBar: View {
                 }
                 #endif
                 VariablesChip(card: card, editing: editing)
+                if card.conflictOf != nil { ConflictChip() }
+                if card.deletedAt != nil { TrashedChip(card: card.id) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -42,6 +44,49 @@ struct CardEditorBar: View {
 
     private static func margin(_ theme: CueEditorTheme) -> CGFloat { theme.horizontalInset - bleed }
     private static var bleed: CGFloat { (FloatingGlyph.size - FloatingGlyph.face) / 2 }
+}
+
+/// 冲突副本（`Card.conflictOf`）：另一台设备同时改了它，两份并排留着。点开两个版本选一份的那一页（`ConflictsScreen`）。
+private struct ConflictChip: View {
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button { workspace.push(.conflicts) } label: {
+            HStack(spacing: Spacing.tight) {
+                Label("两个版本", icon: .conflict).labelStyle(.titleAndIcon).foregroundStyle(palette.waiting)
+                Text("选一份").foregroundStyle(palette.ink)
+                Chevron(.forward).foregroundStyle(palette.ink2)
+            }
+            .font(Typography.secondaryBold)
+            .padding(.horizontal, Spacing.inset)
+            .frame(height: FloatingGlyph.face)
+            .glass(in: .capsule, interactive: true)
+            .padding((FloatingGlyph.size - FloatingGlyph.face) / 2)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressStyle())
+        .help("另一台设备同时改了这条，选一份留下")
+    }
+}
+
+/// 正写着的灵感在另一台设备上进了回收站：编辑器不关，接着敲的字照常记进它（`Workspace.leaveWhenGone`）；恢复了就回到原来的项目。
+private struct TrashedChip: View {
+    let card: UUID
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: Spacing.item) {
+            Label("另一台设备删除了这条", icon: .trash).labelStyle(.titleAndIcon).foregroundStyle(palette.ink2)
+            Button("恢复") { workspace.restoreCard(card) }.emphasis(.bold).buttonStyle(PressStyle(.inline))
+        }
+        .font(Typography.secondaryBold)
+        .padding(.horizontal, Spacing.inset)
+        .frame(height: FloatingGlyph.face)
+        .glass(in: .capsule)
+        .padding((FloatingGlyph.size - FloatingGlyph.face) / 2)
+    }
 }
 
 struct VariablesChip: View {

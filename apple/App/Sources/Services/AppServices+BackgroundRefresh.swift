@@ -21,7 +21,7 @@ extension AppServices {
         do {
             try await snapshots.writeSnapshots()
         } catch {
-            reportIssue(.widgetDataUnavailable("\(error)"))
+            reportIssue(StartupIssue(String(localized: "小组件没能更新"), error))
             return .failed
         }
         return result

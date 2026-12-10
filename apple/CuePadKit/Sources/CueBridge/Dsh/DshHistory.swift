@@ -19,8 +19,8 @@ enum DshHistory {
 
     static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
         cp.seq += 1
-        guard let bytes = raw.borrowedData, let line = try? decoder.decode(Line.self, from: bytes)
-        else { return }
+        guard let bytes = raw.borrowedData else { return }
+        guard let line = try? decoder.decode(Line.self, from: bytes) else { return transcript.unreadable(&cp) }
         let time = (line.time ?? line.createdAt).map { Date(timeIntervalSince1970: $0 / 1000) }
         if let time { cp.lastActivity = time }
         let at = time ?? cp.lastActivity ?? .distantPast

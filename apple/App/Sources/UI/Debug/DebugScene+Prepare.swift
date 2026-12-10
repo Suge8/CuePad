@@ -149,6 +149,10 @@ extension DebugScene {
             try diagnostics.archive.store(sampleFreeze)
             diagnostics.record(sampleDiagnostics)
             try Data(DiagnosticSummary.text(diagnostics.reports).utf8).write(to: diagnostics.archive.directory.deletingLastPathComponent().appending(path: "summary.txt"))
+            let failure = SQLiteSample()
+            workspace.services.reportIssue(AppServices.StartupIssue(String(localized: "额度不再更新：看到的停在出错前"), failure))
+            workspace.services.reportIssue(AppServices.StartupIssue(
+                String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试"), failure, stopsWork: true))
         }
         #if os(macOS)
         if args.seed == "perf" { try await seedIfFresh(store, PerfLibrary.seed) }
@@ -315,5 +319,9 @@ struct MiddleScroll: ViewModifier {
                 position.scrollTo(y: overflow / 2)
             }
     }
+}
+
+private struct SQLiteSample: Error, CustomStringConvertible {
+    var description: String { "SQLite: disk I/O error [SELECT … FROM deliveryRequests WHERE hostID = ?]" }
 }
 #endif

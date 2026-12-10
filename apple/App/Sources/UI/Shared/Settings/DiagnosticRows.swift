@@ -21,8 +21,23 @@ struct DiagnosticRows: View {
         #if os(iOS)
         if services.diagnostics.canSend { SendLogsRow() }
         #endif
-        ForEach(Array(services.startupIssues.enumerated()), id: \.offset) { _, issue in
-            SettingRow(title: "启动问题", tone: .failure, status: Dotted(issue.text)) { EmptyView() }
+        ForEach(Array(services.startupIssues.enumerated()), id: \.offset) { _, issue in IssueRow(issue: issue) }
+    }
+}
+
+/// 后台停了的一块：那句人话是名字，原始错误进问号气泡，发给开发者时能整段复制。
+private struct IssueRow: View {
+    let issue: AppServices.StartupIssue
+
+    var body: some View {
+        if let detail = issue.detail {
+            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { EmptyView() } help: {
+                SettingBubble(title: "详情") {
+                    Text(detail).font(Typography.caption.monospaced()).alwaysSelectable()
+                }
+            }
+        } else {
+            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { EmptyView() }
         }
     }
 }

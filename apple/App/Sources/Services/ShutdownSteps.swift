@@ -4,11 +4,6 @@ import Foundation
 import OSLog
 
 nonisolated enum ShutdownSteps {
-    enum Failure: Sendable {
-        case timedOut(String)
-        case failed(String, String)
-    }
-
     struct UploadUnconfirmed: Error, LocalizedError {
         var errorDescription: String? { "本地记录已写下，但尚未确认云端已接受上传" }
     }
@@ -19,8 +14,8 @@ nonisolated enum ShutdownSteps {
     }
 
     @concurrent
-    static func run(_ steps: [AppServices.HaltStep], within limit: Duration) async -> Failure? {
-        guard !steps.isEmpty else { return nil }
+    static func run(_ steps: [AppServices.HaltStep], within limit: Duration) async {
+        guard !steps.isEmpty else { return }
         let (events, event) = AsyncStream<Event>.makeStream()
         let jobs: [Task<Void, Never>] = steps.map { step in
             Task {
@@ -43,21 +38,19 @@ nonisolated enum ShutdownSteps {
         }
         let log = Logger(subsystem: AppIdentity.id, category: "shutdown")
         var pending = Set(steps.map(\.name))
-        var firstFailure: Failure?
         for await next in events {
             switch next {
             case .finished(let component, let reason):
                 pending.remove(component)
-                if let reason {
-                    log.error("退出收尾：\(component, privacy: .public) 未完成：\(reason, privacy: .public)")
-                    if firstFailure == nil { firstFailure = .failed(component, reason) }
-                }
-                if pending.isEmpty { return firstFailure }
+                if let reason { log.error("退出收尾：\(component, privacy: .public) 未完成：\(reason, privacy: .public)") }
+                if pending.isEmpty { return }
             case .deadline:
-                return steps.first(where: { pending.contains($0.name) }).map { .timedOut($0.name) } ?? firstFailure
+                for step in steps where pending.contains(step.name) {
+                    log.error("退出收尾：\(step.name, privacy: .public) 没在 \(limit, privacy: .public) 内结束，已放行退出")
+                }
+                return
             }
         }
-        return firstFailure
     }
 }
 #endif

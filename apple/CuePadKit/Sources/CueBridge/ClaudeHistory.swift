@@ -7,8 +7,8 @@ import Foundation
 enum ClaudeHistory {
     static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
         cp.seq += 1
-        guard let data = raw.borrowedData, let line = try? decoder.decode(Line.self, from: data)
-        else { return }
+        guard let data = raw.borrowedData else { return }
+        guard let line = try? decoder.decode(Line.self, from: data) else { return transcript.unreadable(&cp) }
         let time = line.timestamp.flatMap { try? Date($0, strategy: timestampStyle) }
         if let time { cp.lastActivity = time }
         if cp.sessionID == nil { cp.sessionID = line.sessionId }
