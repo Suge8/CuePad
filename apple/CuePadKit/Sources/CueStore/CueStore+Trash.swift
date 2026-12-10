@@ -121,8 +121,9 @@ extension CueStore {
   }
 
   func reclaimAttachments(_ candidates: Set<String>) throws -> [String] {
+    guard !candidates.isEmpty else { return [] }
     var reclaimed: [String] = []
-    for key in candidates.sorted() where try !isAttachmentReferenced(key) {
+    for key in candidates.subtracting(try referencedAttachments()).sorted() {
       guard let parts = AttachmentKey.parts(key) else { continue }
       try db.run("DELETE FROM attachments WHERE hash = ? AND format = ?", [parts.hash, parts.format])
       reclaimed.append(key)
@@ -133,22 +134,6 @@ extension CueStore {
   static let userAttachments = "role = '\(ChatRole.user.rawValue)' AND instr(text, ?1) > 0"
 
   static let toolImages = "tools IS NOT NULL AND instr(tools, ?1) > 0"
-
-  func isAttachmentReferenced(_ key: String) throws -> Bool {
-    let referenced = try db.first(
-      """
-      SELECT 1 FROM cards WHERE instr(body, ?1) > 0
-      UNION ALL SELECT 1 FROM sendRecords WHERE instr(content, ?1) > 0
-      UNION ALL SELECT 1 FROM piMessages WHERE \(Self.userAttachments)
-      UNION ALL SELECT 1 FROM piMessages WHERE tools IS NOT NULL AND instr(tools, ?2) > 0
-      UNION ALL SELECT 1 FROM piSessionStates WHERE pendingTools IS NOT NULL AND instr(pendingTools, ?2) > 0
-      UNION ALL SELECT 1 FROM cueMessages WHERE instr(text, ?1) > 0
-      """, [CueFormat.reference(key: key), "\"\(key)\""]) { _ in true } != nil
-    guard !referenced, let hash = AttachmentKey.parts(key)?.hash else { return referenced }
-    // 开会话请求的开场存在 JSON 里（斜杠被转义），按引用原文找不到：先按键里的哈希粗筛，再按请求自己的规则精判
-    if try select(DeliveryRequest.self, where: "instr(content, ?) > 0", [hash]).contains(where: { $0.attachmentKeys.contains(key) }) { return true }
-    return try db.query("SELECT name FROM previews WHERE hash = ?", [hash]) { $0.text(0) }.contains { AttachmentKey.make(hash: hash, name: $0) == key }
-  }
 
   func removingFiles(_ body: () throws -> [String]) throws {
     let keys = try body()

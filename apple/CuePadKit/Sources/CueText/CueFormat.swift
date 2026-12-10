@@ -17,7 +17,7 @@ public enum CueToken: Equatable, Sendable {
 public enum CueFormat {
     static let objectCharacter: UniChar = 0xFFFC
 
-    static let scheme = "cuepad://file/"
+    public static let scheme = "cuepad://file/"
     public static let referencePrefix = "](" + scheme
     static let imagePrefix = "![" + referencePrefix
 
@@ -75,6 +75,23 @@ public enum CueFormat {
         needle.withUnsafeBufferPointer { memmem(bytes.baseAddress, bytes.count, $0.baseAddress, $0.count) != nil }
     }
 
+    /// 原文里每处 `reference(key:)` 引着的键：`scheme` 起到下一个 ")"。键里没有 ")"，所以与按引用原文逐键找（SQL 的 instr）认的一样，含不在附件写法里的裸引用。
+    public static func referencedKeys(in stored: String) -> [String] {
+        var stored = stored
+        return stored.withUTF8 { bytes in
+            guard let base = bytes.baseAddress else { return [] }
+            var keys: [String] = [], from = 0
+            while let found = schemeBytes.withUnsafeBufferPointer({ memmem(base + from, bytes.count - from, $0.baseAddress, $0.count) }) {
+                let start = base.distance(to: found.assumingMemoryBound(to: UInt8.self)) + schemeBytes.count
+                guard let end = bytes[start...].firstIndex(of: UInt8(ascii: ")")) else { break }
+                keys.append(String(decoding: UnsafeBufferPointer(rebasing: bytes[start..<end]), as: UTF8.self))
+                from = end
+            }
+            return keys
+        }
+    }
+
+    private static let schemeBytes = Array(scheme.utf8)
     private static let threeNewlines = Array("\n\n\n".utf8)
     private static let referencePrefixBytes = Array(referencePrefix.utf8)
 

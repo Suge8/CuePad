@@ -31,6 +31,8 @@ nonisolated struct DebugArgs: Decodable {
     let catalogFailure: String?
     /// `-CuePadCloudKit YES`：隔离库也连 iCloud 开发环境（Mac：同步测量，要开发环境签名；iOS 模拟器：真云验收，`xc.sh fleet up --real`）
     let cloudKit: Bool
+    /// `-CuePadExposure YES`：脚本起的实例也跟窗口看不看得见走（`ViewerKeeper.followExposure`）：被盖满、最小化、藏起时页里的订阅与常驻动效照正式版那样停。量这几种状态的开销用
+    let exposure: Bool
     /// `-CuePadComposer <cards|attachments|lines|slash>`（配 session、newsession 画面，iOS 与 Mac）：输入框出现时 cards 打开选卡片面板，slash 写进 "/re" 弹出斜杠命令面板
     let composer: String?
     /// `-CuePadComposerNotice YES`（配 session、atlas）：每隔三秒显示一条命令进度与一条配置失败，1.5 秒后撤回，循环验收两行说明进出时的贴底布局

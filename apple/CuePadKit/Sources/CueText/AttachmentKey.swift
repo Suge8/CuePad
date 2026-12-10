@@ -47,6 +47,22 @@ public enum AttachmentKey {
 
     static func isHex(_ byte: UInt8) -> Bool { (byte >= 0x30 && byte <= 0x39) || (byte >= 0x61 && byte <= 0x66) }
 
+    /// JSON 原文里每个带引号的键（工具结果与待定工具的 `images`）：任意相邻两个引号之间、长短像键的那段。
+    /// 键里没有引号，所以与按 `"<键>"` 逐键找认的一样。
+    public static func quoted(in json: String) -> [String] {
+        var json = json
+        return json.withUTF8 { bytes in
+            var keys: [String] = [], open: Int?
+            for (index, byte) in bytes.enumerated() where byte == UInt8(ascii: "\"") {
+                if let open, (hashLength...hashLength + 1 + formatLimit).contains(index - open - 1) {
+                    keys.append(String(decoding: UnsafeBufferPointer(rebasing: bytes[open + 1..<index]), as: UTF8.self))
+                }
+                open = index
+            }
+            return keys
+        }
+    }
+
     static func isFormat(_ text: Substring) -> Bool {
         (1...formatLimit).contains(text.utf8.count) && text.utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x7A) }
     }

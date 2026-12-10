@@ -14,7 +14,7 @@ struct ProjectsTests {
         Task { await workspace.follow() }
     }
 
-    @Test func 启动时主区是进展_失效设置清掉_数字键按当下顺序取() async throws {
+    @Test func 头一次启动主区是进展_重开回到上次那一页_失效设置清掉_数字键按当下顺序取() async throws {
         _ = try await store.createProject(name: "A", color: "#000000")
         let pinned = try await store.createProject(name: "B", color: "#000000")
         try await store.updateProject(pinned.id) { $0.isPinned = true }
@@ -50,7 +50,7 @@ struct ProjectsTests {
         await #expect(throws: CueStoreError.defaultProjectUndeletable) { try await store.trashProject(Project.defaultID) }
         let only = Workspace(services: services)
         await only.reconcileCurrentProject()
-        #expect(only.mainRoute == .progress && services.settings.currentProject == nil)
+        #expect(only.mainRoute == .shelf && services.settings.currentProject == nil)
     }
 
     @Test func 进展选了项目_全部归档只归档这个项目做完的_选全部才归档别的() async throws {

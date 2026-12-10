@@ -70,8 +70,9 @@ public struct SyncPoller: Sendable {
 }
 
 extension SyncPoller.Cadence {
-  public static func mac(waiting: Bool, doorbell: Duration?) -> Self? {
-    waiting ? Self(every: doorbell ?? .seconds(2)) : nil
+  /// Mac 不收推送：门铃通着时别的设备写来的东西靠门铃叫醒（听到门铃与每次入房都拉一次），不按节奏拉；门铃不通时有等的就每 2 秒拉。
+  public static func mac(waiting: Bool, doorbellLive: Bool) -> Self? {
+    waiting && !doorbellLive ? Self(every: .seconds(2)) : nil
   }
 
   public static func phone(hasOpenDeliveries: Bool, isWatching: Bool, doorbell: Duration?) -> Self? {
