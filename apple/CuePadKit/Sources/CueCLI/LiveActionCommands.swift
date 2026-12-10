@@ -5,108 +5,108 @@ import Foundation
 extension Command {
   static let liveActions: [Command] = [
     action(
-      "snapshot", "读页面：按无障碍角色与名称列出看得见的内容，能操作的带引用 [ref=a5]", arguments: "[ref]",
+      "snapshot", "read the page: visible content listed by accessibility role and name, with refs [ref=a5] on what can be acted on", arguments: "[ref]",
       options: [
-        Opt("interactive", "只列能操作的元素，一行一个", short: "i"),
-        Opt("find", "只列含这段文字的行和它们的上级（不分大小写）", value: "文字"),
+        Opt("interactive", "only elements you can act on, one per line", short: "i"),
+        Opt("find", "only lines containing this text, with their ancestors (case-insensitive)", value: "text"),
       ],
       notes: """
-        给了 ref 只读那一块。整份超过 20 KB 截掉后面的、末尾写明；大页面先用 -i 或 --find。
-        同一页里元素还在，引用就不变；被页面重绘替换的元素，角色加名称唯一时接回原来的引用。
-        iframe 里的内容接在 iframe 那一行下面，第一行写框的来源；里面的引用照样用。密码框不给值。
+        With a ref, reads only that part. Output over 20 KB is cut, with a note at the end; on big pages start with -i or --find.
+        A ref stays the same while its element stays on the page; an element the page re-renders gets its old ref back when its role and name are unique.
+        iframe content follows the iframe's line, starting with the frame's origin; refs inside work as usual. Password fields show no value.
         """
     ) { call in
-      guard call.args.positionals.count <= 1 else { throw CLIError.usage("最多一个 ref") }
+      guard call.args.positionals.count <= 1 else { throw CLIError.usage("at most one ref") }
       return .snapshot(ref: call.args.positionals.first, interactive: call.args.has("interactive"), find: call.args.value("find"))
     },
     action(
-      "click", "点一个元素", arguments: "<ref>",
+      "click", "click an element", arguments: "<ref>",
       notes: """
-        用真实的鼠标事件点（页面里 isTrusted 为真），不动用户的指针、不抢焦点。真实事件没进到页面里时（如元素在跨域 iframe 里对不准），退回脚本合成的点击，回执里写明。
-        元素被别的东西挡住、禁用、没有大小时报错，不点。
+        Clicks with a real mouse event (isTrusted is true in the page) without moving the user's pointer or taking focus. When the real event doesn't reach the page (e.g. an element in a cross-origin iframe can't be targeted), it falls back to a scripted click and says so in the reply.
+        A covered, disabled, or zero-size element is an error and isn't clicked.
         """
     ) { call in
       try call.args.expect("ref")
       return .click(ref: call.args.positionals[0])
     },
     action(
-      "fill", "把输入框的值换成这段文字（React 这类受控输入照常生效）；下拉框（select）按值或标签选", arguments: "<ref> <文字>",
-      notes: "清空：fill <ref> ''。复选框、单选框、按钮不是输入框，用 click。密码框在回执里只报字符数。"
+      "fill", "replace a field's value with this text (works with controlled inputs like React's); a select picks by value or label", arguments: "<ref> <text>",
+      notes: "To clear: fill <ref> ''. Checkboxes, radio buttons, and buttons aren't fields; use click. Password fields report only a character count."
     ) { call in
-      try call.args.expect("ref", "文字")
+      try call.args.expect("ref", "text")
       return .fill(ref: call.args.positionals[0], text: call.args.positionals[1])
     },
     action(
-      "press", "按一个键：Enter、Tab、Escape、Backspace、方向键（ArrowDown 等）或单个字符；给了 ref 先聚焦它", arguments: "<键> [ref]",
+      "press", "press a key: Enter, Tab, Escape, Backspace, an arrow key (ArrowDown, etc.), or a single character; with a ref, focus it first", arguments: "<key> [ref]",
       notes: """
-        按键由脚本合成（页面里 isTrusted 为假）：页面自己的 keydown 处理照常收到；浏览器默认做的几样由 CuePad 代做——输入框里 Enter 提交表单、按钮或链接上 Enter 点它、Tab 移到下一个能聚焦的元素、单个字符与 Backspace 改输入框里的字。
-        做不到：快捷键与输入法这类原生按键、悬停（CSS :hover）、拖拽。
+        Keys are scripted (isTrusted is false in the page): the page's own keydown handlers receive them as usual, and CuePad performs the browser defaults itself: Enter in a field submits the form, Enter on a button or link clicks it, Tab moves to the next focusable element, single characters and Backspace edit the field.
+        Not possible: native keys like shortcuts and input methods, hover (CSS :hover), drag.
         """
     ) { call in
-      guard (1...2).contains(call.args.positionals.count) else { throw CLIError.usage("需要 <键> [ref]") }
+      guard (1...2).contains(call.args.positionals.count) else { throw CLIError.usage("needs <key> [ref]") }
       return .press(key: call.args.positionals[0], ref: call.args.positionals.dropFirst().first)
     },
     action(
-      "wait", "等页面上出现一段文字、一个选择器，或地址含一段：到了就返回，超时报错",
+      "wait", "wait for text, a selector, or a URL fragment to appear: returns when it does, fails on timeout",
       options: [
-        Opt("text", "等这段文字出现（iframe 里的也算）", value: "文字"), Opt("selector", "等这个 CSS 选择器有看得见的元素", value: "选择器"),
-        Opt("url", "等页面地址含这一段", value: "片段"), Opt("timeout", "最多等几秒，默认 10，最多 120", value: "秒"),
+        Opt("text", "wait for this text (inside iframes too)", value: "text"), Opt("selector", "wait for a visible element matching this CSS selector", value: "selector"),
+        Opt("url", "wait for the page URL to contain this", value: "fragment"), Opt("timeout", "seconds to wait, default 10, at most 120", value: "seconds"),
       ]
     ) { call in
       try call.args.expect()
       let given: [LiveChannel.Awaited] = [
         call.args.value("text").map { .text($0) }, call.args.value("selector").map { .selector($0) }, call.args.value("url").map { .url($0) },
       ].compactMap(\.self)
-      guard given.count == 1 else { throw CLIError.usage("--text、--selector、--url 给且只给一个") }
+      guard given.count == 1 else { throw CLIError.usage("give exactly one of --text, --selector, --url") }
       var timeout = 10.0
       if let text = call.args.value("timeout") {
-        guard let seconds = Double(text), seconds > 0, seconds <= 120 else { throw CLIError.usage("--timeout 要 0–120 之间的秒数，收到「\(text)」") }
+        guard let seconds = Double(text), seconds > 0, seconds <= 120 else { throw CLIError.usage("--timeout needs seconds between 0 and 120, got \"\(text)\"") }
         timeout = seconds
       }
       return .wait(given[0], timeout: timeout)
     },
     action(
-      "screenshot", "把页面此刻的画面存成 PNG（给了 ref 只截那个元素）", arguments: "[ref]",
-      options: [Opt("out", "存到这个路径（相对当前目录），默认临时目录", value: "路径")],
-      notes: "回执给路径与尺寸，用你读图的工具打开它。CuePad 画的高亮不入画。文件由这条命令自己写：在沙箱里，--out 要在你能写的地方。",
+      "screenshot", "save the page as it looks now to a PNG (with a ref, only that element)", arguments: "[ref]",
+      options: [Opt("out", "save to this path (relative to the current directory); default is a temporary directory", value: "path")],
+      notes: "The reply gives the path and size; open it with your image-reading tool. CuePad's highlights aren't in the image. This command writes the file itself: in a sandbox, --out must be somewhere you can write.",
       saves: { call in
         call.args.value("out").map { URL(filePath: $0, relativeTo: URL(filePath: call.directory, directoryHint: .isDirectory)).standardizedFileURL }
           ?? URL.temporaryDirectory.appending(path: "cuepad-live-\(Int(Date().timeIntervalSince1970 * 1000)).png")
       }
     ) { call in
-      guard call.args.positionals.count <= 1 else { throw CLIError.usage("最多一个 ref") }
+      guard call.args.positionals.count <= 1 else { throw CLIError.usage("at most one ref") }
       return .screenshot(ref: call.args.positionals.first)
     },
     action(
-      "console", "页面的控制台报错与警告、未捕获的异常、失败的请求、网页弹的对话框：默认只给上次读之后新的",
-      options: [Opt("all", "从页面载入起的全部，连 log、info 也列（最近 200 条）")]
+      "console", "the page's console errors and warnings, uncaught exceptions, failed requests, and dialogs: by default only what's new since the last read",
+      options: [Opt("all", "everything since the page loaded, log and info included (last 200)")]
     ) { call in
       try call.args.expect()
       return .console(all: call.args.has("all"))
     },
     action(
-      "upload", "给文件框（input type=file，快照里带 [file] 的那个）交文件", arguments: "<ref> <文件…>",
-      notes: "文件路径相对当前目录；由这条命令读出内容交给页面，合计最多 \(LiveChannel.uploadLimit / 1_000_000) MB。"
+      "upload", "give files to a file input (input type=file, marked [file] in the snapshot)", arguments: "<ref> <file…>",
+      notes: "Paths are relative to the current directory; this command reads the files and hands them to the page, at most \(LiveChannel.uploadLimit / 1_000_000) MB in total."
     ) { call in
-      guard call.args.positionals.count >= 2 else { throw CLIError.usage("需要 <ref> <文件…>") }
+      guard call.args.positionals.count >= 2 else { throw CLIError.usage("needs <ref> <file…>") }
       let directory = URL(filePath: call.directory, directoryHint: .isDirectory)
       let files = try call.args.positionals.dropFirst().map { path in
         let url = URL(filePath: path, relativeTo: directory).standardizedFileURL
-        guard let data = try? Data(contentsOf: url) else { throw CLIError.invalid("读不到 \(url.path)") }
+        guard let data = try? Data(contentsOf: url) else { throw CLIError.invalid("can't read \(url.path)") }
         return LiveChannel.Upload(name: url.lastPathComponent, data: data)
       }
       guard files.reduce(0, { $0 + $1.data.count }) <= LiveChannel.uploadLimit else {
-        throw CLIError.invalid("文件合计超过 \(LiveChannel.uploadLimit / 1_000_000) MB，交不过去")
+        throw CLIError.invalid("files total over \(LiveChannel.uploadLimit / 1_000_000) MB; not sent")
       }
       return .upload(ref: call.args.positionals[0], files: files)
     },
     action(
-      "eval", "在页面里跑一段 JavaScript 函数体：可 await，return 的值按 JSON 回来（截到 8 KB）；不给代码就读 stdin", arguments: "[代码]",
-      notes: "跑在页面自己的上下文里，读得到页面的全局变量与 localStorage。能用 click、fill 做的不用它。"
+      "eval", "run a JavaScript function body in the page: await works, and the returned value comes back as JSON (cut at 8 KB); reads stdin when no code is given", arguments: "[code]",
+      notes: "Runs in the page's own context, with access to its globals and localStorage. Use click and fill for what they can do."
     ) { call in
-      guard call.args.positionals.count <= 1 else { throw CLIError.usage("代码作为一个参数给（加引号），或经 stdin") }
+      guard call.args.positionals.count <= 1 else { throw CLIError.usage("give the code as one (quoted) argument, or on stdin") }
       guard let code = call.args.positionals.first ?? call.stdin(), !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-        throw CLIError.usage("给 [代码] 或经 stdin")
+        throw CLIError.usage("give [code] or pipe it on stdin")
       }
       return .eval(code: code)
     },
@@ -117,15 +117,15 @@ extension Command {
     saves: (@Sendable (Call) -> URL)? = nil, _ build: @escaping @Sendable (Call) throws -> LiveChannel.Op
   ) -> Command {
     Command(path: ["live", name], summary: summary, arguments: arguments, options: options, notes: notes) { call in
-      let session = try agentSession(call, "live \(name) 只能在 Agent 执行的命令里运行，操作的是那个会话的活预览")
+      let session = try agentSession(call, "live \(name) runs only from a command the agent executes; it acts on that session's live preview")
       let reply = try askLive(call, LiveChannel.Request(session: session, op: try build(call)), name: "live \(name)")
       if reply.failed { throw CLIError.invalid(reply.text) }
       var text = reply.text, saved: String?
       if let file = reply.file, let saves {
         let url = saves(call)
-        do { try file.write(to: url) } catch { throw CLIError.invalid("存不进 \(url.path)：\(error.localizedDescription)") }
+        do { try file.write(to: url) } catch { throw CLIError.invalid("can't save to \(url.path): \(error.localizedDescription)") }
         saved = url.path
-        text = "存到 \(url.path)（\(reply.text)）"
+        text = "saved to \(url.path) (\(reply.text))"
       }
       var json: JSONObject = ["text": text]
       if let info = reply.info {

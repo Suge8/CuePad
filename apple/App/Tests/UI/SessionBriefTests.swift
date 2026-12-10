@@ -11,7 +11,7 @@ import Testing
 struct SessionBriefTests {
     private func briefed(_ model: FakeModel, _ word: String) -> Bool {
         model.requests.contains { request in
-            request.prompt.contains(word) && request.system.contains(" show <文件…> --title <标题>…") && request.system.contains("Helpers/cuepad show --help")
+            request.prompt.contains(word) && request.system.contains(" show <file…> --title <title>…") && request.system.contains("Helpers/cuepad show --help")
         }
     }
 

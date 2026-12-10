@@ -4,12 +4,12 @@ import Foundation
 extension Command {
   static let card: [Command] = [
     Command(
-      path: ["card", "list"], summary: "列出灵感（散放的，不含任务与挂在任务下的；默认所有项目，项目内按手动顺序）",
+      path: ["card", "list"], summary: "list ideas (loose ones, not tasks or ideas under tasks; all projects by default, manual order within a project)",
       options: [
-        .project("只列该项目"), .allProjects, Opt("pinned", "只列置顶的灵感（长期参考的）"),
-        Opt("archived", "列归档的灵感与任务"), Opt("trash", "列回收站里单独删除的灵感与任务"),
+        .project("only this project"), .allProjects, Opt("pinned", "only pinned ideas (long-term references)"),
+        Opt("archived", "list archived ideas and tasks"), Opt("trash", "list ideas and tasks deleted on their own, in Trash"),
       ],
-      notes: Schema.defaultScope(otherwise: "列所有项目") + "\n" + Schema.output("[Card]", Schema.card)
+      notes: Schema.defaultScope(otherwise: "lists all projects") + "\n" + Schema.output("[Card]", Schema.card)
     ) { call in
       try call.args.expect()
       let scope = try await call.scope()
@@ -20,21 +20,21 @@ extension Command {
       return listReply(views.map(\.line), json: views.map(\.json))
     },
     Command(
-      path: ["card", "show"], summary: "显示一条灵感或任务", arguments: "<灵感或任务>",
-      options: [Opt("body", "只输出正文，原样（供管道使用）")],
-      notes: Schema.output("Card", Schema.card) + "\n--body 与 --json 同用时仍输出 JSON。"
+      path: ["card", "show"], summary: "show one idea or task", arguments: "<card>",
+      options: [Opt("body", "print only the text, verbatim (for pipes)")],
+      notes: Schema.output("Card", Schema.card) + "\n--body with --json still prints JSON."
     ) { call in
-      try call.args.expect("灵感或任务")
+      try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
       let view = try await call.cardViews([card])[0]
       return Reply(text: call.args.has("body") ? card.body : view.detail + "\n", json: view.json)
     },
     Command(
-      path: ["card", "add"], summary: "新建灵感（放在项目最前）",
-      options: [.project("放进该项目"), .body],
+      path: ["card", "add"], summary: "add an idea (at the top of the project)",
+      options: [.project("put it in this project"), .body],
       notes: Schema.defaultScope(otherwise: Schema.defaultTarget) + "\n"
-        + "正文是 Markdown，图片是 ![](cuepad://file/<键>)，别的文件是 [文件名](cuepad://file/<键>)。例：printf '第一段\\n---\\n第二段' | cuepad card add\n"
-        + Schema.output("新建的 Card", Schema.card)
+        + "The text is Markdown; images are ![](cuepad://file/<key>), other files [name](cuepad://file/<key>). Example: printf 'first part\\n---\\nsecond part' | cuepad card add\n"
+        + Schema.output("the new Card", Schema.card)
     ) { call in
       try call.args.expect()
       let scope = try await call.scope()
@@ -43,25 +43,25 @@ extension Command {
       return reply(try await call.cardViews([card])[0])
     },
     Command(
-      path: ["card", "edit"], summary: "替换正文", arguments: "<灵感或任务>",
-      options: [.body], notes: Schema.output("更新后的 Card", Schema.card)
+      path: ["card", "edit"], summary: "replace the text", arguments: "<card>",
+      options: [.body], notes: Schema.output("the updated Card", Schema.card)
     ) { call in
-      try call.args.expect("灵感或任务")
+      try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
       let body = try call.bodyInput()
       try await call.store.updateCard(card.id) { $0.body = body }
       return reply(try await call.freshView(card.id))
     },
     Command(
-      path: ["card", "move"], summary: "把灵感或任务移到另一个项目", arguments: "<灵感或任务>",
+      path: ["card", "move"], summary: "move an idea or task to another project", arguments: "<card>",
       options: [
-        .project("目标项目"), Opt("after", "放在这一条之后（须在目标项目里）；省略则放最前", value: "灵感或任务"),
+        .project("target project"), Opt("after", "place it after this card (must be in the target project); top when omitted", value: "card"),
       ],
-      notes: "--project 必须给（移动不会猜目标）。\n" + Schema.output("移动后的 Card", Schema.card)
+      notes: "--project is required (move never guesses the target).\n" + Schema.output("the moved Card", Schema.card)
     ) { call in
-      try call.args.expect("灵感或任务")
+      try call.args.expect("card")
       let scope = try await call.scope(implicit: false)
-      if case .any = scope { throw CLIError.usage("需要 --project <项目>") }
+      if case .any = scope { throw CLIError.usage("needs --project <project>") }
       let card = try await call.card(call.args.positionals[0])
       var previous: UUID?
       if let after = call.args.value("after") { previous = try await call.card(after).id }
@@ -69,29 +69,29 @@ extension Command {
       return reply(try await call.freshView(card.id))
     },
     Command(
-      path: ["card", "archive"], summary: "归档（连同下级）：不占列表、仍可搜；--off 取回", arguments: "<灵感或任务>",
-      options: [Opt("off", "从归档取回，连同下级回到原处")],
-      notes: Schema.output("更新后的 Card（archivedAt 有值是已归档）", Schema.card)
+      path: ["card", "archive"], summary: "archive it with everything under it: off the lists, still searchable; --off brings it back", arguments: "<card>",
+      options: [Opt("off", "unarchive; it returns to where it was with everything under it")],
+      notes: Schema.output("the updated Card (archivedAt set means archived)", Schema.card)
     ) { call in
-      try call.args.expect("灵感或任务")
+      try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
       if call.args.has("off") { try await call.store.unarchive(card.id) } else { try await call.store.archive(card.id) }
       return reply(try await call.freshView(card.id))
     },
     Command(
-      path: ["card", "trash"], summary: "移进回收站（它的下级提到它的位置）", arguments: "<灵感或任务>",
-      notes: Schema.output("Card（deletedAt 有值）", Schema.card)
+      path: ["card", "trash"], summary: "move to Trash (what was under it moves up into its place)", arguments: "<card>",
+      notes: Schema.output("Card (deletedAt set)", Schema.card)
     ) { call in
-      try call.args.expect("灵感或任务")
+      try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
       try await call.store.trashCard(card.id)
       return reply(try await call.freshView(card.id))
     },
     Command(
-      path: ["card", "restore"], summary: "从回收站恢复（原项目仍在回收站时回到默认项目）", arguments: "<灵感或任务>",
-      notes: Schema.output("恢复后的 Card", Schema.card)
+      path: ["card", "restore"], summary: "restore from Trash (into the default project if its project is still in Trash)", arguments: "<card>",
+      notes: Schema.output("the restored Card", Schema.card)
     ) { call in
-      try call.args.expect("灵感或任务")
+      try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
       try await call.store.restoreCard(card.id)
       return reply(try await call.freshView(card.id))

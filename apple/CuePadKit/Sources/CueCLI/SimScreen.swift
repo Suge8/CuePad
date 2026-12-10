@@ -21,7 +21,7 @@ final class SimScreen: ScreenSource, @unchecked Sendable {
 
   struct Unsupported: Error, CustomStringConvertible {
     let description: String
-    init(_ missing: String) { description = "这台 Mac 的 Xcode 里找不到 \(missing)：模拟器的接口换了，这一版 CuePad 认不得" }
+    init(_ missing: String) { description = "this Mac's Xcode has no \(missing): the Simulator's interface changed and this version of CuePad doesn't know it" }
   }
 
   let device: Device
@@ -59,7 +59,7 @@ final class SimScreen: ScreenSource, @unchecked Sendable {
     guard let context = NSClassFromString("SimServiceContext") as AnyObject? else { throw Unsupported("SimServiceContext") }
     guard let service = context.perform(NSSelectorFromString("sharedServiceContextForDeveloperDir:error:"), with: developer, with: nil)?.takeUnretainedValue(),
           let set = service.perform(NSSelectorFromString("defaultDeviceSetWithError:"), with: nil)?.takeUnretainedValue() as? NSObject,
-          let devices = set.value(forKey: "devices") as? [NSObject] else { throw Unsupported("模拟器的设备清单") }
+          let devices = set.value(forKey: "devices") as? [NSObject] else { throw Unsupported("the simulator device list") }
     return devices
   }
 
@@ -71,7 +71,7 @@ final class SimScreen: ScreenSource, @unchecked Sendable {
 
   init(udid: String) throws {
     guard let simulator = try Self.devices().first(where: { Self.describe($0).udid == udid }), simulator.value(forKey: "state") as? Int == Self.bootedState else {
-      throw CLIError.invalid("模拟器 \(udid) 没开着")
+      throw CLIError.invalid("simulator \(udid) isn't booted")
     }
     self.simulator = simulator
     device = Self.describe(simulator)
@@ -84,7 +84,7 @@ final class SimScreen: ScreenSource, @unchecked Sendable {
       return (descriptor, surface)
     }
     // 外接屏、CarPlay 也在里面：主屏是最大的那块
-    guard let main = screens.max(by: { $0.1.width * $0.1.height < $1.1.width * $1.1.height }) else { throw Unsupported("模拟器的屏（SimDisplayIOSurfaceRenderable）") }
+    guard let main = screens.max(by: { $0.1.width * $0.1.height < $1.1.width * $1.1.height }) else { throw Unsupported("the simulator screen (SimDisplayIOSurfaceRenderable)") }
     display = main.0
     surface = OSAllocatedUnfairLock(uncheckedState: main.1)
     tall = main.1.height * 10 > main.1.width * 16
@@ -275,7 +275,7 @@ private final class Legacy {
     var failure: NSError?
     typealias Create = @convention(c) (AnyObject, Selector, AnyObject, AutoreleasingUnsafeMutablePointer<NSError?>) -> AnyObject?
     guard let client = unsafeBitCast(method, to: Create.self)(type.alloc(), create, simulator, &failure) as? NSObject else {
-      throw SimScreen.Unsupported("模拟器的输入通道（\(failure?.localizedDescription ?? "SimDeviceLegacyHIDClient")）")
+      throw SimScreen.Unsupported("the simulator input channel (\(failure?.localizedDescription ?? "SimDeviceLegacyHIDClient"))")
     }
     self.client = client
   }

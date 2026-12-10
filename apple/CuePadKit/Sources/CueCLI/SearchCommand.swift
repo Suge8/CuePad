@@ -14,21 +14,21 @@ struct SearchOutput {
 
 extension Command {
   static let search = Command(
-    path: ["search"], summary: "搜索灵感与任务（多个词都要命中，子串，不分大小写；命中正文）", arguments: "[词...]",
+    path: ["search"], summary: "search ideas and tasks (every word must match, as a case-insensitive substring of the text)", arguments: "[word...]",
     options: [
-      .project("限定项目，可重复"), .allProjects,
-      Opt("attachments", "只要含附件（图片或文件）的"), Opt("no-attachments", "只要不含附件的"),
-      Opt("sent", "只要交给过 Agent 的"), Opt("unsent", "只要从没交给过 Agent 的"),
-      Opt("to", "只要交给过这个 Agent 会话的", value: "会话名"),
-      Opt("days", "只要最近 N 天内修改过的", value: "N"),
-      Opt("trash", "搜回收站里的内容"),
-      Opt("limit", "最多返回几条（默认 \(defaultLimit)）", value: "N"),
-      Opt("offset", "跳过前几条", value: "N"),
+      .project("limit to this project; repeatable"), .allProjects,
+      Opt("attachments", "only with attachments (images or files)"), Opt("no-attachments", "only without attachments"),
+      Opt("sent", "only ones sent to an agent"), Opt("unsent", "only ones never sent to an agent"),
+      Opt("to", "only ones sent to this agent session", value: "session name"),
+      Opt("days", "only ones modified in the last N days", value: "N"),
+      Opt("trash", "search Trash"),
+      Opt("limit", "return at most N results (default \(defaultLimit))", value: "N"),
+      Opt("offset", "skip the first N results", value: "N"),
     ],
-    notes: Schema.defaultScope(otherwise: "搜所有项目") + """
+    notes: Schema.defaultScope(otherwise: "searches all projects") + """
 
-      没有词也没有筛选时列出全部灵感与任务（最近修改在前）。项目名命中的项目在 projects 里（仅第一页、有词、无筛选时）；
-      total 是命中总数，不受 --limit 影响。
+      With no words and no filters, lists every idea and task (most recently modified first). Projects whose names match are in projects (first page only, with words and no filters);
+      total is the number of matches regardless of --limit.
 
       """ + Schema.output(Schema.search, Schema.card, Schema.project)
   ) { call in
@@ -45,10 +45,10 @@ extension Command {
     let projects = try await call.projectViews(results.projects)
     let cards = try await call.cardViews(results.cards)
 
-    var lines = projects.map { "项目  \($0.line)" } + cards.map(\.line)
-    if lines.isEmpty { lines = ["（无匹配）"] }
+    var lines = projects.map { "project  \($0.line)" } + cards.map(\.line)
+    if lines.isEmpty { lines = ["(no matches)"] }
     if results.totalCards > offset + cards.count {
-      lines.append("共 \(results.totalCards) 条，已显示 \(offset + 1)–\(offset + cards.count)（--offset 翻页）")
+      lines.append("\(offset + 1)–\(offset + cards.count) of \(results.totalCards) shown (--offset for more)")
     }
     let json = SearchOutput.fields.json(SearchOutput(total: results.totalCards, projects: projects, cards: cards))
     return Reply(text: lines.joined(separator: "\n") + "\n", json: json)
@@ -58,13 +58,13 @@ extension Command {
     let args = call.args
     var query = SearchQuery(text: args.positionals.joined(separator: " "), inTrash: args.has("trash"))
 
-    if args.has("all-projects"), !args.all("project").isEmpty { throw CLIError.usage("--all-projects 不能与 --project 同用") }
+    if args.has("all-projects"), !args.all("project").isEmpty { throw CLIError.usage("--all-projects can't be used with --project") }
     var owners = Set<UUID>()
     for ref in args.all("project") { owners.insert(try await call.project(ref).id) }
     if owners.isEmpty, case .project(let project) = try await call.scope() { owners.insert(project.id) }
     if !owners.isEmpty { query.projects = owners }
 
-    if args.has("attachments") && args.has("no-attachments") { throw CLIError.usage("--attachments 与 --no-attachments 只能选一个") }
+    if args.has("attachments") && args.has("no-attachments") { throw CLIError.usage("use only one of --attachments and --no-attachments") }
     if args.has("attachments") || args.has("no-attachments") { query.hasAttachments = args.has("attachments") }
 
     query.sent = try sentCondition(args)
@@ -78,7 +78,7 @@ extension Command {
   private static func sentCondition(_ args: Arguments) throws -> SendCondition {
     let wantsSent = args.has("sent") || args.value("to") != nil
     if args.has("unsent") {
-      if wantsSent { throw CLIError.usage("--unsent 不能与 --sent / --to 同用") }
+      if wantsSent { throw CLIError.usage("--unsent can't be used with --sent or --to") }
       return .never
     }
     guard let name = args.value("to") else { return wantsSent ? .sent() : .any }

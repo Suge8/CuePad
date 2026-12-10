@@ -63,15 +63,15 @@ extension LivePreviewFlowTests {
         #expect(page.text.contains("button \"点我\""), "\(page.text)")
 
         let clicked = await agent(workspace, .click(ref: try ref("button \"点我\"", in: page.text)))
-        #expect(clicked.text.contains("点了 button \"点我\""), "\(clicked.text)")
+        #expect(clicked.text.contains("Clicked button \"点我\""), "\(clicked.text)")
         let waited = await agent(workspace, .wait(.text("点了 1 下"), timeout: 5))
-        #expect(waited.text.contains("等到了"), "\(waited.text)")
+        #expect(waited.text.contains("Saw "), "\(waited.text)")
 
         let kept = await agent(workspace, .fill(ref: try ref("textbox \"收下\"", in: page.text), text: "abc"))
-        #expect(kept.text == "textbox \"收下\" 填成了 \"abc\"")
+        #expect(kept.text == "textbox \"收下\" is now \"abc\"")
         #expect(desk.state.withLock { $0.kept } == "abc")
         let spat = await agent(workspace, .fill(ref: try ref("textbox \"不收\"", in: page.text), text: "abc"))
-        #expect(spat.text.contains("不是填的这段"), "\(spat.text)")
+        #expect(spat.text.contains("not what was filled"), "\(spat.text)")
 
         _ = await agent(workspace, .press(key: "Backspace", ref: try ref("textbox \"收下\"", in: page.text)))
         _ = await agent(workspace, .click(ref: try ref("button \"点我\"", in: page.text)))
