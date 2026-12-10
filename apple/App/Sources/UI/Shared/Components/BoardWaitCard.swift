@@ -10,7 +10,7 @@ struct BoardWaitCard: View {
     var body: some View {
         link {
             VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-                BoardWaitFace(held: held, ask: ask).frame(maxHeight: row ? .infinity : nil, alignment: .top)
+                BoardWaitFace(held: held, shown: shown, ask: ask).frame(maxHeight: row ? .infinity : nil, alignment: .top)
                 BoardWaitFoot(held: held, project: project)
             }
             .padding(.vertical, BoardCardMetrics.pad).boardCard(.waiting)
@@ -19,7 +19,9 @@ struct BoardWaitCard: View {
         .boardDim(project: held.project)
     }
 
-    private var spoken: String { Dotted(held.title, held.shown.label, ask).spoken }
+    private var shown: SessionShown { workspace.shown(held.agent) }
+
+    private var spoken: String { Dotted(held.title, shown.label, ask).spoken }
 
     private func link(@ViewBuilder _ label: () -> some View) -> some View {
         let label = label()
@@ -50,7 +52,7 @@ struct BoardWaitCard: View {
     #if os(macOS)
     private func tip(at now: Date) -> String {
         Dotted(
-            workspace.catalog?.project(held.project)?.shownName, held.deciding ? held.session.asked.line : held.shown.label,
+            workspace.catalog?.project(held.project)?.shownName, held.deciding ? held.session.asked.line : shown.label,
             SessionClock.Waited(since: held.session.stateSince).format(now)
         ).visible
     }
@@ -59,6 +61,7 @@ struct BoardWaitCard: View {
 
 private struct BoardWaitFace: View {
     let held: TaskBoard.Held
+    let shown: SessionShown
     let ask: String?
     @Environment(\.boardRow) private var row
     @Environment(\.palette) private var palette
@@ -81,7 +84,7 @@ private struct BoardWaitFace: View {
     }
 
     private var line: AttributedString {
-        var status = AttributedString(held.shown.label)
+        var status = AttributedString(shown.label)
         status.font = TaskMetrics.captionBold
         status.foregroundColor = palette.waiting
         guard let ask else { return status }

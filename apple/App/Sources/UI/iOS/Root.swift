@@ -73,6 +73,8 @@ struct RouteView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.headerHost) private var host
     @Environment(\.narrowBarClearance) private var barClearance
+    @Environment(Workspace.self) private var workspace
+    @State private var floorCovered = false
 
     var body: some View {
         // 页顶由系统滚动边缘效果隔开正文；底部仍透过回复框，状态栏模糊由窗口负责。
@@ -81,7 +83,11 @@ struct RouteView: View {
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
             // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页自己淡，`FloatingReply`）
             .safeAreaPadding(.bottom, barClearance ?? 0)
-            .overlay(alignment: .bottom) { if let barClearance, barClearance > 0, !hasReply { NarrowFloor(color: background) } }
+            .overlay(alignment: .bottom) {
+                Group { if let barClearance, barClearance > 0, !hasReply, !floorCovered { NarrowFloor(color: background).transition(.opacity) } }
+                    .animation(Motion.fade, value: floorCovered)
+            }
+            .onPreferenceChange(NarrowFloorCovered.self) { floorCovered = $0 }
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)
@@ -107,7 +113,7 @@ struct RouteView: View {
         case .shelf: ShelfScreen()
         case .project(let id): ProjectScreen(projectID: id)
         case .archive: ArchiveList().floatingHeader("归档")
-        case .trash: TrashScreen()
+        case .trash: if workspace.layout == .wide { TrashPage().floatingHeader("回收站") } else { TrashScreen() }
         case .settings: SettingsPage()
         case .conflicts: ConflictsScreen()
         case .progress: ProgressScreen()
@@ -134,7 +140,7 @@ struct RootShortcuts: View {
             Button("搜索") { workspace.openSearch() }.keyboardShortcut("k")
             Button("搜索") { workspace.openSearch() }.keyboardShortcut("f")
             // 搜索框没有焦点时 Esc 退出搜索（有焦点时第一下 Esc 由系统收起输入）
-            if workspace.searching {
+            if workspace.searching || workspace.onSearchPage {
                 Button("退出搜索") { workspace.closeSearch() }.keyboardShortcut(.escape, modifiers: [])
             }
             Button("添加灵感") { workspace.newCard() }.keyboardShortcut("n")

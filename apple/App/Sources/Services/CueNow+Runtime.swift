@@ -120,9 +120,9 @@ nonisolated struct RuntimeTimeline {
                 events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1))
             }
             for session in states {
-                let state = session.runtimeState
-                let running = state.isWorking && state != .known(.delegating) ? 1 : 0
-                let delegating = state == .known(.delegating) ? 1 : 0
+                let status = SessionShown(session).status
+                let delegating = status == .working(.delegating) ? 1 : 0
+                let running = if case .working = status { 1 - delegating } else { 0 }
                 let agents = session.runtimeSubagents.count(where: \.isRunning)
                 let added = sessionRefs[session.sessionID] == nil
                 if added {
@@ -136,8 +136,9 @@ nonisolated struct RuntimeTimeline {
                 entry.delegating += delegating
                 entry.agents += agents
                 if running > 0 { entry.began = max(entry.began ?? .distantPast, session.busySince ?? session.stateSince) }
-                if state.known == nil {
-                    entry.unknown += 1
+                switch status {
+                case .unknown, .offline: entry.unknown += 1
+                default: break
                 }
                 if let due = session.runtimeUntil {
                     let runningSince = running > 0 ? session.busySince ?? session.stateSince : nil

@@ -60,13 +60,15 @@ struct CuePage: View {
     @ViewBuilder private var chat: some View {
         Group {
             if let thread, !thread.rows.isEmpty {
-                conversation(thread)
+                conversation(thread).transition(.identity)
             } else if thread != nil {
-                CueWelcomeChat().padding(.horizontal, railInset)
+                CueWelcomeChat().padding(.horizontal, railInset).transition(.asymmetric(insertion: .identity, removal: .opacity))
             } else {
                 Color.clear
             }
         }
+        // 说出第一句时它带你的那几句与右边那几下淡出，不在一帧里换成对话；对话照它自己的出场（发出的那句从输入框飞进来）
+        .animation(Motion.fade, value: thread?.rows.isEmpty)
     }
 
     private func conversation(_ thread: CueThread) -> some View {

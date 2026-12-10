@@ -93,6 +93,8 @@ struct CueSpeech<Actions: View>: View {
     @State private var said: [CueGuide.Line] = []
     @State private var waited = false
     @State private var talking = false
+    /// 从这一句起（与右边那一下）已经淡掉、还占着位：换步子时先在原处淡完，再一次挪到新的排法
+    @State private var fadedFrom = Int.max
     @State private var reveals = RevealLedger()
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -108,16 +110,19 @@ struct CueSpeech<Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CueBubble.joinedGap) {
             ForEach(Array(said.enumerated()), id: \.element) { index, line in
-                bubble(line, joined: index > 0).transition(arrival)
+                bubble(line, joined: index > 0).opacity(index < fadedFrom ? 1 : 0).transition(arrival)
             }
-            if !said.isEmpty, said == lines, !talking {
+            if !said.isEmpty, !talking {
                 actions
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.top, Spacing.group)
+                    // 步子一变右边那一下就不对了（它已经换成新步子的样子）：当场淡掉，位子留到说话的任务来收
+                    .opacity(said == lines && fadedFrom == .max ? 1 : 0)
                     .transition(arrival)
             }
         }
         .reveals(reveals)
+        .animation(Motion.fade, value: lines)
         .debugSettling(said != lines || talking)
         .task(id: Script(lines: lines, open: CueOpening.shared.phase == .open)) { await speak() }
     }
@@ -130,8 +135,16 @@ struct CueSpeech<Actions: View>: View {
         guard CueOpening.shared.phase == .open else { return waited = true }
         let kept = zip(said, lines).prefix { $0 == $1 }.count
         let paced = !reduceMotion && (waited || !said.isEmpty)
-        talking = paced
-        withAnimation(Motion.fade) { said.removeLast(said.count - kept) }
+        // 收回的几句先在原处淡完，再与新的第一句同一下挪位：边挪边淡时，留下的那句从淡出的字上滑过去，两行字叠在一起
+        if paced, said.count > kept {
+            withAnimation(Motion.fade) { fadedFrom = kept }
+            guard await pause(.seconds(Motion.Fade.duration)) else { return }
+        }
+        withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) {
+            said.removeLast(said.count - kept)
+            fadedFrom = .max
+            talking = paced
+        }
         for line in lines.dropFirst(kept) {
             withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { said.append(line) }
             if paced { guard await pause(.seconds(Double(line.text.count) / Motion.Reveal.pace + Self.breath)) else { return } }

@@ -125,12 +125,6 @@ public struct SessionState: Identifiable, Equatable, Sendable {
 
   public static let detailSeparator = " · "
 
-  public func waitsForCue(_ cue: CueDuty?) -> Bool { cue.map { $0.tier(of: self) == .full && !$0.leftToYou(self) } == true && answerableQuestion != nil }
-
-  public func asksYou(_ cue: CueDuty?) -> Bool { runtimeState == .known(.waitingForUser) && !waitsForCue(cue) }
-
-  public func awaitsReply(_ cue: CueDuty?) -> Bool { runtimeState != .unknown("unconfirmed") && state != .known(.waitingForUser) && cue?.leftToYou(self) == true }
-
   public static func recordID(sessionID: String) -> UUID { DeterministicID.uuid("pi-session/\(sessionID)") }
 }
 

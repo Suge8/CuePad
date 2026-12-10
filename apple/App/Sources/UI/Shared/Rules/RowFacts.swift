@@ -30,7 +30,7 @@ nonisolated struct RowFacts: Equatable {
             else if end?.failure != nil { .endFailed }
             else if end?.unconfirmedReason != nil { .endUnconfirmed }
             else if renameFailed { .renameFailed }
-            else if let transit = shown.note { .transit(transit) }
+            else if let transit = shown.transit { .transit(transit.note) }
             else if renaming { .renaming }
             else if hasDraft { .draft }
             else { nil }

@@ -87,7 +87,7 @@ struct NarrowTabBar: View {
 
     /// 图形的墨色跟着它压着的底：Cue 的根页是天空，按那一截天的明暗取、不再降一档（天上有网点，淡了读不清）；别的页是页底，用界面的。
     private var sky: Palette? {
-        workspace.mainRoute == .cue ? Palette(dark: CueSky.Period(dark: palette.dark).dim, highContrast: palette.highContrast) : nil
+        workspace.mainRoute == .cue ? Palette(dark: CueSky.period(dark: palette.dark).dim, highContrast: palette.highContrast) : nil
     }
 
     /// 一格的墨按它压着的那一层取：选中的那格压在玻璃上，玻璃是界面的；没选中的裸放在页上，Cue 的根页是天。

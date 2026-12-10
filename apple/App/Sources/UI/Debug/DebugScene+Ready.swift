@@ -36,6 +36,9 @@ extension DebugScene {
     static func noticeIfAsked(_ workspace: Workspace) async {
         guard let text = args.driveOpts.notice else { return }
         await Task.wait(for: .seconds(5))
+        if text == "noagent" {
+            return workspace.say(Dotted(String(localized: "还没有能用的 Agent")), tone: .gone, action: .init(title: String(localized: "接入")) { _ in })
+        }
         workspace.say(Dotted(text), status: .unread, link: .progress, action: .undo("归档") {})
     }
 
@@ -113,7 +116,7 @@ extension DebugScene {
 
     /// Mac：要拍的那扇窗（屏上最大的普通窗口，同 `xc.sh` 取的那扇）按像素算多大，写进就绪文件："宽 高"。
     /// `xc.sh` 拿截到的图、录到的帧和它比：窗口在屏上被系统缩放显示时（调度中心、台前调度开着）截到的是缩小的画面，不能当成果。
-    private static var shotSize: String? {
+    static var shotSize: String? {
         #if os(macOS)
         let window = NSApp.windows.filter { $0.isVisible && $0.level == .normal }.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
         guard let window else { return nil }

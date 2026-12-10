@@ -64,8 +64,6 @@ nonisolated struct CueWakeHeader: Equatable, Sendable {
         let target: Target
         var missed: CueScheduled.Last?
 
-        func titled(_ title: String) -> Place { Place(title: title, kind: kind, target: target, missed: missed) }
-
         func settled(by touch: CueActivity.Touch) -> ChatMessage.Tools.Kind? {
             guard [.talk, .leave, .done, .stop].contains(touch.kind) else { return nil }
             let here = switch target {

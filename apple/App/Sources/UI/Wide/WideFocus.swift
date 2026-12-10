@@ -112,6 +112,7 @@ struct WideEnvironment: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(PaletteProvider())
             .environment(workspace)
             .environment(workspace.services)
             .environment(\.colorScheme, values.colorScheme)

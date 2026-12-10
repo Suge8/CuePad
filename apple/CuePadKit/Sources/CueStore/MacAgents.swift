@@ -29,9 +29,11 @@ public struct MacAgents: Equatable, Sendable {
   /// 能当 Cue 的（`AgentKind.canBeCue`）
   public var brains: [AgentKind] { kinds.filter(\.canBeCue) }
 
-  public func preferred(_ last: AgentKind?) -> AgentKind? {
-    if let last, kinds.contains(last) { return last }
-    return kinds.first
+  /// 在这台 Mac 上开会话用哪家：上次用的那家还能用就是它，否则第一家能用的。一家都没有时抛 `CueStoreError.noAgent`，带着这台 Mac 与各家为什么用不了。
+  /// 开会话、Cue 派活、新会话框里的提示都只问这里
+  public func launchAgent(_ last: AgentKind?) throws -> MacAgent {
+    guard let agent = agents.first(where: { $0.kind == last }) ?? agents.first else { throw CueStoreError.noAgent(self) }
+    return agent
   }
 
   public var whyNone: String { Self.why(problems) }

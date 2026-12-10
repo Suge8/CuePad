@@ -25,7 +25,6 @@ struct CommandLineToolRow: View {
             }
             Toggle("cuepad 命令", isOn: Binding(get: { tool.state == .installed }, set: { apply($0) }))
                 .labelsHidden()
-                .toggleStyle(.brandSwitch)
                 .disabled(!canToggle)
         } help: {
             SettingBubble(title: "cuepad 命令") {

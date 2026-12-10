@@ -90,15 +90,17 @@ extension CueStore {
     func widgetContent() throws -> WidgetContent {
         let cards = try cards(in: Project.defaultID)
         let latest = cards.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(Self.widgetCardLimit)
+        let home = try project(Project.defaultID)
         return WidgetContent(
             projects: ProjectsSnapshot(projects: try projects().map {
                 ProjectsSnapshot.Entry(id: $0.id, name: $0.name, color: $0.color, icon: $0.icon)
             }),
             home: DefaultProjectSnapshot(
-                name: try project(Project.defaultID)?.name ?? "",
+                name: home?.name ?? "",
                 cards: latest.map {
                     DefaultProjectSnapshot.Card(id: $0.id, title: $0.heading, modifiedAt: $0.modifiedAt)
                 },
-                total: cards.count))
+                total: cards.count,
+                cover: home.map { ProjectCover(ProjectIcon(stored: $0.icon)).rawValue }))
     }
 }

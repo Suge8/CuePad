@@ -18,11 +18,6 @@ public enum SystemBoot {
 }
 
 extension SessionState {
-  public var runtimeState: Open<WorkState> {
-    if state == .known(.ended) || state == .known(.interrupted) { return state }
-    return runtimeUntil == nil ? .unknown("unconfirmed") : state
-  }
-
   public var runtimeSubagents: [SubagentState] {
     guard runtimeUntil == nil else { return subagents }
     return subagents.map { agent in

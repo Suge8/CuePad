@@ -35,7 +35,7 @@ struct PageStack: View {
         case .shelf: ProjectShelf().safeAreaPadding(.top, Bars.contentGap).underGlass()
         case .project(let id): ProjectPage(projectID: id)
         case .archive: ArchivePage()
-        case .trash: TrashPage()
+        case .trash: TrashPage().safeAreaPadding(.top, Bars.contentGap).underGlass()
         case .library: LibraryPage()
         case .settings: SettingsPage()
         case .conflicts: ConflictsScreen()

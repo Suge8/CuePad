@@ -13,6 +13,8 @@ nonisolated enum IslandType {
     static let reading = Font.system(size: 28, weight: .bold, design: .rounded)
     static let readingGlyph = Font.system(size: 17, weight: .bold)
     static let clock = Font.system(size: 28, weight: .bold, design: .rounded)
+    /// 大钟前那个词（"已等""已忙"）
+    static let clockWord = Font.system(size: 13, weight: .bold)
     static let chipClock = Font.system(size: 14, weight: .bold, design: .rounded)
     static let chipClockWidth: CGFloat = 38
     static let question = Font.system(size: 16, weight: .bold)

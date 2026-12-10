@@ -152,7 +152,7 @@ private struct StartBar: View {
         #if os(macOS)
         let launching = workspace.sessionLaunching(.card(leaf.id))
         let outcome = launching.outcome(at: services.speech)
-        let controls = outcome == nil ? launch.flatMap { services.settings.launchChoice(on: $0, in: leaf.projectID) == nil ? nil : $0 } : nil
+        let controls = outcome == nil ? launch.flatMap { (try? services.settings.launchChoice(on: $0, in: leaf.projectID)) == nil ? nil : $0 } : nil
         #else
         let outcome: (text: String, failed: Bool)? = nil
         let controls: MacAgents? = nil

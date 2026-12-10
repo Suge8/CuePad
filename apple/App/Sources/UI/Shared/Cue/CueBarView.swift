@@ -85,6 +85,7 @@ struct CueBarTargets: View {
 
 #endif
 
+import CueStore
 import SwiftUI
 
 struct CueStatusRow<Trailing: View>: View {
@@ -179,11 +180,11 @@ struct CueStatusLine: View {
 
 
     private var shown: SessionShown? {
+        guard var shown = workspace.cue.presence.shown else { return nil }
         #if os(macOS)
-        workspace.cue.presence.shown?.speaking(workspace.services.cue.keeper?.speech.draft != nil)
-        #else
-        workspace.cue.presence.shown
+        shown.speaking = workspace.services.cue.keeper?.speech.draft != nil
         #endif
+        return shown
     }
 }
 

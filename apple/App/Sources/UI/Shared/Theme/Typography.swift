@@ -98,6 +98,9 @@ enum Typography {
     static let heading = ui(.title2, .bold)
     static let cueName = ui(.largeTitle, .bold)
     static let emptyTitle = ui(.title3, .bold)
+    static let searchField = ui(.title3)
+    static let lineSpacing: CGFloat = 4
+    static let previewTitle = ui(.headline, .bold)
     static let cueCardName = ui(.title3, .bold)
     static let cueCardNameCompact = ui(.subheadline, .bold)
     static let gaugeNumber = Font.system(.body, design: .rounded, weight: .semibold).monospacedDigit()

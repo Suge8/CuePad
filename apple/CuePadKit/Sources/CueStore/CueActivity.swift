@@ -36,7 +36,7 @@ public enum CueActivity {
     }
   }
 
-  /// 与界面上那一行（`CueTrace.words`）同一批键：英文的语序随动作变，不拿动词与名字直接拼。
+  /// 一整句（动作连名字）：英文的语序随动作变，不拿动词与名字直接拼。
   public static func line(_ touch: Touch) -> String {
     let name = touch.name
     return switch touch.kind {

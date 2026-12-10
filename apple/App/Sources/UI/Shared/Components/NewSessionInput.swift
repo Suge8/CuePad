@@ -22,7 +22,7 @@ struct NewSessionInput: View {
     }
     private var launching: SessionLaunching { workspace.sessionLaunching(.form) }
     private var phase: LaunchProgress.Phase { launching.phase(at: services.speech) }
-    private var brain: AgentModelChoice? { agents.flatMap { services.settings.launchChoice(on: $0, in: chosen?.project.id) } }
+    private var brain: AgentModelChoice? { agents.flatMap { try? services.settings.launchChoice(on: $0, in: chosen?.project.id) } }
     private var canStart: Bool {
         chosen?.host != nil && brain != nil && launching.canSubmit(at: services.speech) && !launching.inFlight(at: services.speech)
     }
@@ -92,7 +92,7 @@ enum LaunchStatus {
 
     init?(noMac: Bool, phase: LaunchProgress.Phase, agents: MacAgents?) {
         if noMac { self = .noMac } else if phase != .idle { self = .phase(phase) }
-        else if let agents, agents.agents.isEmpty { self = .noAgents(agents) } else { return nil }
+        else if let agents, (try? agents.launchAgent(nil)) == nil { self = .noAgents(agents) } else { return nil }
     }
 }
 
@@ -106,10 +106,9 @@ struct LaunchStatusLine: View {
             switch status {
             case .noMac: MacInputNotice(noMac: true)
             case .noAgents(let agents):
-                let here = agents.hostID == workspace.localHost
                 HStack(spacing: Spacing.item) {
-                    Text(SendError.noAgent(mac: here ? nil : agents.shownName).localizedDescription).foregroundStyle(palette.ink3)
-                    if here, let connect = workspace.connectAgents {
+                    Text(workspace.noAgent(on: agents)).foregroundStyle(palette.ink3)
+                    if agents.hostID == workspace.localHost, let connect = workspace.connectAgents {
                         Button(connect.title) { workspace.run(connect) }.buttonStyle(PressStyle(.inline)).font(Typography.metaBold)
                     }
                 }

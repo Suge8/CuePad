@@ -24,6 +24,7 @@ struct TaskBoardPage: View {
             // `animation = nil` 挡不住里层的 `.animation(_:value:)`，只有 `disablesAnimations` 挡得住
             .transaction(value: scope) { $0.disablesAnimations = true }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .boardBlank(board?.isBlank == true, trailing: under)
             .background(palette.desk)
             .observingBoard(into: $board, store: services.store, onError: workspace.fail)
     }
