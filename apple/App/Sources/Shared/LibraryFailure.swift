@@ -36,8 +36,15 @@ struct LibraryFailure: Equatable, Sendable {
 
     func summary(redownload: Bool) -> String {
         if newerLibrary { return String(localized: "这份资料库是更新版本的 CuePad 建的，请先把 CuePad 更新到最新版。你的内容没有被改动。") }
-        if olderLibrary, redownload, let folder = location.map({ UserHome.shown($0.directory.path) }) {
-            return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在「\(folder)」，里面还没同步出去的改动只在那一份里。")
+        if olderLibrary, redownload {
+            #if os(macOS)
+            if let folder = location.map({ UserHome.shown($0.directory.path) }) {
+                return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在「\(folder)」，里面还没同步出去的改动只在那一份里。")
+            }
+            #else
+            // 库在 App Group 容器里，"文件"里看不到，写路径没用
+            return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在 CuePad 的资料库文件夹里，里面还没同步出去的改动只在那一份里。")
+            #endif
         }
         if olderLibrary { return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容没有被改动，请导出诊断，发给开发者。") }
         return String(localized: "资料库没能打开，你的内容没有被改动。")
