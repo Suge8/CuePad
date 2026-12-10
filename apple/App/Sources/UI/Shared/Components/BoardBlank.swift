@@ -15,7 +15,12 @@ extension View {
     /// `trailing`：右边被 Cue 栏盖住的那一截，字在剩下的地方居中；云海铺到窗边，从 Cue 栏底下穿过去。
     /// `words` 为 false 时字由看板自己排（手机竖屏排在四行之后，`PhoneBoard`）。
     func boardBlank(_ blank: Bool, trailing: CGFloat, words: Bool = true) -> some View {
-        environment(\.boardBlank, blank).background { BoardBlank(blank: blank, trailing: trailing, words: words) }
+        let page = environment(\.boardBlank, blank).background { BoardBlank(blank: blank, trailing: trailing, words: words) }
+        #if os(iOS)
+        return page.preference(key: NarrowFloorCovered.self, value: blank)
+        #else
+        return page
+        #endif
     }
 }
 
@@ -47,7 +52,8 @@ private struct BoardBlank: View {
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
-        .ignoresSafeArea(edges: .bottom)
+        // 铺到屏幕底边与两侧（手机横屏两侧让着刘海的那条），底栏压在云上
+        .ignoresSafeArea(edges: [.bottom, .horizontal])
         .allowsHitTesting(false)
         .readerHidden(!blank)
     }
