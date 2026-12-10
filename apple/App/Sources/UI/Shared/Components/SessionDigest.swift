@@ -89,7 +89,15 @@ struct Callout<Accessory: View>: View {
         self.accessory = accessory()
     }
 
+    /// 停在回复框上的卡有高度上限（`RiseLayout`）：问题长、字号大时卡停在上限、里面滚，不往上压到页头。
     var body: some View {
+        ScrollCap { ScrollView { content }.scrollBounceBehavior(.basedOnSize) }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(CalloutSurface(docked: docked))
+        .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 StateGlyph(status: status)
@@ -102,8 +110,18 @@ struct Callout<Accessory: View>: View {
         }
         .padding(Spacing.block)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(CalloutSurface(docked: docked))
-        .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
+    }
+}
+
+/// 按里面内容的高排，给的高放不下就停在给的高、里面滚。
+private struct ScrollCap: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? ideal.width, height: min(ideal.height, proposal.height ?? .infinity))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

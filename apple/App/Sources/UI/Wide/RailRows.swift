@@ -191,7 +191,7 @@ struct RailSessions: View {
         }
         .scrollIndicators(.hidden)
         .fades(.bottom)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .onChange(of: page) { _, route in
             if case .project(let id)? = route, !expanded.contains(id) { expand { $0.insert(id) } }
         }
