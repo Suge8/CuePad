@@ -3,12 +3,13 @@
 # 只经 xc.sh release mac [--dry-run] [--resume <公证 id>] 运行：release-context.py 拿全机发布锁、给这次尝试一个新目录（CUEPAD_RELEASE_OUT，日志第一行打印路径）。
 #   --dry-run  停在尝试目录里的 zip 与 appcast.xml（已用 EdDSA 签名校验），不上传；照样提交公证
 #   --resume   找回 submission.json 记着这个公证 ID 的那次尝试，沿用它的提交与产物，接着等公证并发布
-# 下载位置只有一处：Release $TAG 的三个资产，不新建 Release，每次发布原地替换；替换资产前在归档来源提交上打 mac/<构建号> 标签并推到远端（这一版源码的唯一记号）。
+# 下载位置只有一处：Release $TAG 的资产（官网包、带构建号的更新包、appcast），不新建 Release，每次发布原地替换；替换资产前在归档来源提交上打 mac/<构建号> 标签并推到远端（这一版源码的唯一记号）。
 # 回读按上限轮询 CDN；失败后 --resume 沿用已生成的 appcast 与更新包，线上已一致的资产不重传。
 # 线上的构建号（更新源声明的 sparkle:version 与 Release 里带构建号的包）比这一版新就不发：迟到的恢复不覆盖新版；同号是同一版的重入，标签已指向别的提交时推送被拒。
 # 更新源 SUFeedURL 直接是这里的 appcast.xml（releases/latest/download/appcast.xml），核对与回读都从 App 的 Info.plist 读这个地址。
 # 打包前先核对生产环境的 CloudKit 结构（ck-production.sh），缺字段就不发；待部署清单只拦 iOS（release-ios.sh）。
 # 也核对发版顺序（check_ios_floor）：现有测试组里的人都装得到一个下界够的 iOS 版。门铃中转打包前、导出后各核对一次（check_relay）。
+# 更新说明（release-notes.py：线上那一版以来合进主干的 PR）嵌进 appcast、写进 Release 正文，两处同一份。
 # 前提：apple/App/Config/AGENTS.md 里的一次性前置；gh 已登录且有仓库写权限。
 set -euo pipefail
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
@@ -22,12 +23,12 @@ context() { python3 "$SCRIPTS/release-context.py" "$@"; }
 REPO=Suge8/CuePad
 TAG=v0.1.0
 TITLE="CuePad for Mac"
-NOTES="CuePad for macOS (Apple Silicon), signed with Developer ID and notarized by Apple.
+ASSET=CuePad-mac.zip
+NOTES="CuePad for Mac, signed with Developer ID and notarized by Apple. Requires macOS 26 or later.
 
-Download **[CuePad-mac-arm64.zip](https://github.com/$REPO/releases/latest/download/CuePad-mac-arm64.zip)**, unzip, and drag \`CuePad.app\` to Applications. The app keeps itself up to date from this page.
+Download **[$ASSET](https://github.com/$REPO/releases/latest/download/$ASSET)**, unzip, and drag \`CuePad.app\` to Applications. The app keeps itself up to date from this page.
 
 Site: https://cue-pad.com"
-ASSET=CuePad-mac-arm64.zip
 DOWNLOAD="https://github.com/$REPO/releases/latest/download"
 
 dry_run=false
@@ -75,14 +76,19 @@ check_ios_floor() {
 }
 # 上传要 gh 能写这个 Release：打包要几分钟，先确认
 $dry_run || gh release view "$TAG" -R "$REPO" --json tagName >/dev/null
-# 要不要发，按线上更新源实际声明的那一版（它的 mac/<构建号> 标签指向的提交）定，不按本地最新的标签：标签推了、上传没成的那次不算发过。
-# 这个提交已在线上那一版里（重跑旧的全绿流程、迟到的那一遍），或从它以来没动 apple/（文档、落地页），就没有要发的。恢复的尝试不在这里判
-if ! $dry_run && [ ! -e "$OUT/submission.json" ]; then
+# 线上更新源实际声明的那一版：构建号 live、它的 mac/<构建号> 标签指向的提交 live_commit
+live_release() {
+  local feed_url
   feed_url="$(/usr/libexec/PlistBuddy -c "Print SUFeedURL" "$APPLE_DIR/App/Config/CuePad-macOS-Info.plist")"
   live="$(curl -fsSL "$feed_url" | sed -nE 's/.*<sparkle:version>([0-9]+)<\/sparkle:version>.*/\1/p')"
   [ -n "$live" ] || { echo "读不到线上更新源 $feed_url 声明的版本，不发布" >&2; exit 1; }
   git -C "$REPO_DIR" fetch -q origin "refs/tags/mac/$live:refs/tags/mac/$live"
   live_commit="$(git -C "$REPO_DIR" rev-parse "mac/$live^{commit}")"
+}
+# 要不要发，按线上更新源实际声明的那一版（它的 mac/<构建号> 标签指向的提交）定，不按本地最新的标签：标签推了、上传没成的那次不算发过。
+# 这个提交已在线上那一版里（重跑旧的全绿流程、迟到的那一遍），或从它以来没动 apple/（文档、落地页），就没有要发的。恢复的尝试不在这里判
+if ! $dry_run && [ ! -e "$OUT/submission.json" ]; then
+  live_release
   if git -C "$REPO_DIR" merge-base --is-ancestor "$source_commit" "$live_commit"; then
     echo "线上的 mac/$live 已含 ${source_commit:0:9}，不发"
     exit 0
@@ -152,11 +158,19 @@ spctl --assess --type execute --verbose=2 "$app"
 zip="$OUT/$ASSET"
 update="$OUT/${ASSET%.zip}-${build_version}.zip"
 appcast="$OUT/appcast.xml"
+notes="$OUT/notes.md"
+# 更新说明与 appcast 一样一次尝试只生成一次，恢复时沿用；没有用户感得到的 PR 时是空文件，appcast 不嵌、Release 正文不加
+if [ ! -e "$notes" ]; then
+  live_release
+  (cd "$REPO_DIR" && python3 "$APPLE_DIR/scripts/release-notes.py" "$live_commit" "$source_commit") >"$notes.part"
+  mv "$notes.part" "$notes"
+fi
 # appcast 最后生成：它在，zip 与更新包就是它签过名的那份。恢复时沿用，重新生成会换 pubDate 与签名，线上已有的资产就不再一致
 if [ ! -e "$appcast" ]; then
   ditto -c -k --keepParent "$app" "$zip"
   cp "$zip" "$update"
-  "$APPLE_DIR/scripts/sparkle.sh" appcast "$update" "$DOWNLOAD/" >/dev/null
+  embed=(); [ ! -s "$notes" ] || embed=("$notes")
+  "$APPLE_DIR/scripts/sparkle.sh" appcast "$update" "$DOWNLOAD/" "${embed[@]}" >/dev/null
 fi
 "$APPLE_DIR/scripts/sparkle.sh" verify "$update" "$appcast"
 echo "$(plist CFBundleShortVersionString)（${build_version}）：$zip $update $appcast"
@@ -171,7 +185,7 @@ online="$( { echo "$declared"; sed -nE "s/^${ASSET%.zip}-([0-9]+)\.zip$/\1/p" <<
 [ "${online:-0}" -le "$build_version" ] || { echo "拒绝发布旧版 ${build_version}：线上已是 ${online}" >&2; exit 1; }
 release_tag mac "$build_version" "$source_commit"
 # 这一版的 dSYM 传进草稿发布 dsyms（只有仓库成员看得到）：在云端发的归档随 runner 消失，真机崩溃的栈靠它还原（diag_report.py 的 dsyms）
-dsyms="$OUT/${ASSET%-arm64.zip}-${build_version}-dSYMs.zip"
+dsyms="$OUT/${ASSET%.zip}-${build_version}-dSYMs.zip"
 [ -e "$dsyms" ] || ditto -c -k --keepParent "$(cat "$OUT/archive")/dSYMs" "$dsyms"
 gh release upload dsyms "$dsyms" -R "$REPO" --clobber
 # 顺序：带构建号的新包 → appcast → 官网包 → 删上一版带构建号的包。GitHub 不能一次换多个资产，appcast 指向带构建号的包，
@@ -180,13 +194,20 @@ gh release upload dsyms "$dsyms" -R "$REPO" --clobber
 for path in "$update" "$appcast" "$zip"; do
   grep -qxF "${path##*/} sha256:$(shasum -a 256 "$path" | cut -d' ' -f1)" <<<"$assets" || gh release upload "$TAG" "$path" -R "$REPO" --clobber
 done
+# 改名前的官网包 CuePad-mac-arm64.zip 不再更新、原样留着（直链旧地址的人装上后由 Sparkle 更新），到期删掉见 #534；改名前带构建号的更新包照删
 for old in $names; do
   case "$old" in
     "${update##*/}") ;;
-    "${ASSET%.zip}-"*.zip) gh release delete-asset "$TAG" "$old" -R "$REPO" -y ;;
+    "${ASSET%.zip}-"[0-9]*.zip | CuePad-mac-arm64-[0-9]*.zip) gh release delete-asset "$TAG" "$old" -R "$REPO" -y ;;
   esac
 done
-gh release edit "$TAG" -R "$REPO" --title "$TITLE" --notes "$NOTES"
+body="$NOTES"
+[ ! -s "$notes" ] || body+="
+
+## What's new in $(plist CFBundleShortVersionString) (${build_version})
+
+$(cat "$notes")"
+gh release edit "$TAG" -R "$REPO" --title "$TITLE" --notes "$body"
 
 # 回读校验：从 App 实际使用的更新源取 appcast，再按它的 enclosure 与官网地址取包，都与本地一致且签名通过。
 # GitHub 的 CDN 在上传后 1–2 分钟内仍可能返回旧内容（#124），所以每 10 秒轮询到一致，超过 READBACK_TIMEOUT 秒才失败
