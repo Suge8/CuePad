@@ -98,18 +98,17 @@ def metrickit(path):
         frame = lambda f: {"offset": None, "address": None, "uuid": "", **f, "symbol": None, "base": None}  # Swift 不写空值
         frames = [frame(f) for f in r["frames"]]
         samples = [{"after": x["after"], "frames": [frame(f) for f in x["frames"]]} for x in r.get("samples", [])]  # 更新 CuePad 之前收的要点里没有
-        platform = "mac" if (r.get("os") or "").startswith("macOS") else "ios"
-        symbols = symbolicate_metrickit(frames + [f for x in samples for f in x["frames"]], platform, r.get("build") or "")
+        symbols = symbolicate_metrickit(frames + [f for x in samples for f in x["frames"]], r.get("build") or "")
         found.append({"file": path, "date": r["date"], "who": "CuePad", "app": r.get("app") or "", "title": r["title"],
                       "reasons": r["reasons"], "explanation": r.get("explanation"), "frames": frames, "samples": samples, "frames_title": r["framesTitle"],
                       "symbols": symbols, "trail": r["trail"], "id": os.path.basename(path)})
     return found
 
 
-def symbolicate_metrickit(frames, platform, build):
+def symbolicate_metrickit(frames, build):
     """帧的 UUID 对上归档里的 dSYM 就是 CuePad 自己的，用 atos 还原。offsetIntoBinaryTextSegment 按文档是二进制内的偏移，
     但有报告说早期系统在这里放的是二进制的载入地址：大到像地址时当载入地址用，否则载入地址是 address − 偏移。"""
-    found = dsyms(platform, build)
+    found = dsyms(build)
     used, batches = set(), {}
     for f in frames:
         dwarf = found.get(f["uuid"])
@@ -131,5 +130,5 @@ def symbolicate_metrickit(frames, platform, build):
     for binary, dwarf, uuid in sorted(used):
         notes.append(f"{binary} 按 {shown(dwarf.split('/dSYMs/')[0])} 还原（UUID {uuid}）")
     if any(f["own"] and not f["symbol"] for f in frames):
-        notes.append(f"CuePad 的帧没有对上的 dSYM（找的是 {shown(ARCHIVES)}/*/CuePad {platform} {build}*.xcarchive）")
+        notes.append(f"CuePad 的帧没有对上的 dSYM（找的是 {shown(ARCHIVES)}/*/CuePad * {build}*.xcarchive）")
     return notes

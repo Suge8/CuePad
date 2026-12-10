@@ -141,14 +141,13 @@ def frame(images, f):
 def symbolicate(frames, head):
     """CuePad 自己没带符号的帧（发布构建去了符号）按 UUID 找发布归档里的 dSYM，atos 还原成函数与源码行；返回用了哪份、缺哪份。"""
     own = [f for f in frames if f["own"] and not f["symbol"] and f["offset"] is not None and f["base"] is not None]
-    platform = "mac" if head.get("os_version", "").startswith("macOS") else "ios"
     build = head.get("build_version", "")
     notes = []
     for uuid in sorted({f["uuid"] for f in own}):
         group = [f for f in own if f["uuid"] == uuid]
-        dwarf = dsyms(platform, build).get(uuid)
+        dwarf = dsyms(build).get(uuid)
         if not dwarf:
-            notes.append(f"{group[0]['binary']} 的 UUID {uuid} 没有对上的 dSYM（找的是 {shown(ARCHIVES)}/*/CuePad {platform} {build}*.xcarchive）")
+            notes.append(f"{group[0]['binary']} 的 UUID {uuid} 没有对上的 dSYM（找的是 {shown(ARCHIVES)}/*/CuePad * {build}*.xcarchive）")
             continue
         addresses = [hex(f["base"] + f["offset"]) for f in group]
         lines = subprocess.run(["xcrun", "atos", "-arch", "arm64", "-o", dwarf, "-l", hex(group[0]["base"]), *addresses],
