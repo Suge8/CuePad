@@ -167,7 +167,7 @@ final class LivePreviews {
         switch entries[id]?.stage {
         case .loaded(let preview, _)?: return (preview, false)
         case .pending(let target)?: return (load(id, sessionID, target), true)
-        case .found?, nil: throw LiveRefusal(String(localized: "这个会话还没有活预览：先 cuepad live（或 cuepad live <端口>）把页面开在 CuePad 里，再操作它"))
+        case .found?, nil: throw LiveRefusal("This session has no live preview yet: open the page in CuePad with cuepad live (or cuepad live <port>) first")
         }
     }
 

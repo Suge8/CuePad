@@ -25,7 +25,7 @@ enum CLI {
       if arguments.first == "mcp" {
         let wait = arguments.count == 3 && arguments[1] == "--wait" ? TimeInterval(arguments[2]) : nil
         let dream = arguments == ["mcp", "--dream"]
-        guard arguments.count == 1 || wait != nil || dream else { throw CLIError.usage("用法：cuepad mcp [--wait <秒> | --dream]") }
+        guard arguments.count == 1 || wait != nil || dream else { throw CLIError.usage("usage: cuepad mcp [--wait <seconds> | --dream]") }
         let server = CueMCPServer(store: try openStore(environment: environment), wait: wait ?? Speech.cueWait, toolset: dream ? .dream : .cue)
         try await server.serve(FileHandle.standardInput.bytes.lines) { line in
           try FileHandle.standardOutput.write(contentsOf: Data((line + "\n").utf8))
@@ -50,16 +50,14 @@ enum CLI {
 
   private static func openStore(environment: [String: String]) throws -> CueStore {
     let location: LibraryLocation
-    do { location = try .resolve(environment: environment) } catch {
-      throw CLIError.invalid(error.localizedDescription)
-    }
+    location = try .resolve(environment: environment)
     guard location.isIsolated || FileManager.default.fileExists(atPath: location.databaseURL.path) else {
       throw CLIError(
         kind: .noLibrary,
-        message: "找不到 CuePad 资料库（\(location.databaseURL.path)）：先打开一次 CuePad.app，或用 \(LibraryLocation.environmentKey) 指向隔离目录")
+        message: "no CuePad library at \(location.databaseURL.path): open CuePad.app once first, or point \(LibraryLocation.environmentKey) at an isolated directory")
     }
     do { return try CueStore(location: location) } catch {
-      throw CLIError(kind: .store, message: "无法打开资料库 \(location.databaseURL.path)：\(error)")
+      throw CLIError(kind: .store, message: "can't open the library at \(location.databaseURL.path): \(error)")
     }
   }
 
@@ -72,11 +70,11 @@ enum CLI {
       return .command(single, Array(tokens.dropFirst()))
     }
     let verbs = Command.all.filter { $0.path.count == 2 && $0.path[0] == first }
-    guard !verbs.isEmpty else { throw CLIError.usage("未知命令「\(first)」，可用：\(Command.nouns.joined(separator: " / "))") }
+    guard !verbs.isEmpty else { throw CLIError.usage("unknown command \"\(first)\"; available: \(Command.nouns.joined(separator: " / "))") }
     guard tokens.count > 1, !tokens[1].hasPrefix("-") else { return .help(Help.group(first, verbs)) }
     guard let verb = verbs.first(where: { $0.path[1] == tokens[1] }) else {
       let known = verbs.map { $0.path[1] }.joined(separator: " / ")
-      throw CLIError.usage("未知子命令「\(first) \(tokens[1])」，可用：\(known)")
+      throw CLIError.usage("unknown command \"\(first) \(tokens[1])\"; available: \(known)")
     }
     return .command(verb, Array(tokens.dropFirst(2)))
   }
@@ -94,7 +92,7 @@ enum CLI {
       let data = (try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
       text = String(decoding: data, as: UTF8.self)
     } else {
-      text = "cuepad: \(error.message)" + (error.kind == .usage ? "\n用法见：\(hint)" : "")
+      text = "cuepad: \(error.message)" + (error.kind == .usage ? "\nsee: \(hint)" : "")
     }
     return CLIResult(code: error.exitCode, out: "", err: text + "\n")
   }

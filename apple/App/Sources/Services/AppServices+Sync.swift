@@ -55,7 +55,7 @@ extension AppServices {
         #if os(macOS)
         DebugHooks.args.syncBench == "remote"
             ? .phone(hasOpenDeliveries: hasOpenDeliveries, isWatching: true, doorbell: doorbellFallback)
-            : .mac(waiting: hasOpenDeliveries || !bridge.slots.isEmpty || cue.onDuty, doorbell: doorbellFallback)
+            : .mac(waiting: hasOpenDeliveries || !bridge.slots.isEmpty || cue.onDuty, doorbellLive: relay?.isLive == true)
         #else
         .phone(hasOpenDeliveries: hasOpenDeliveries, isWatching: !viewer.viewing.isEmpty, doorbell: doorbellFallback)
         #endif

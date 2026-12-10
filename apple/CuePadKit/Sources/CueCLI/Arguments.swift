@@ -37,31 +37,31 @@ struct Arguments {
     let name = String(parts[0])
     let inline = parts.count > 1 ? String(parts[1]) : nil
     if name == "json" || name == "help" {
-      guard inline == nil else { throw CLIError.usage("--\(name) 不接受值") }
+      guard inline == nil else { throw CLIError.usage("--\(name) takes no value") }
       flags.insert(name)
       return
     }
-    guard let option = declared[name] else { throw CLIError.usage("未知选项 --\(name)") }
+    guard let option = declared[name] else { throw CLIError.usage("unknown option --\(name)") }
     guard let label = option.value else {
-      guard inline == nil else { throw CLIError.usage("--\(name) 不接受值") }
+      guard inline == nil else { throw CLIError.usage("--\(name) takes no value") }
       flags.insert(name)
       return
     }
-    guard let value = inline ?? rest.popFirst() else { throw CLIError.usage("--\(name) 需要一个值（\(label)）") }
+    guard let value = inline ?? rest.popFirst() else { throw CLIError.usage("--\(name) needs a value (<\(label)>)") }
     values[name, default: []].append(value)
   }
 
   func expect(_ names: String...) throws {
     guard positionals.count == names.count else {
-      let need = names.isEmpty ? "不接受位置参数" : "需要 " + names.map { "<\($0)>" }.joined(separator: " ")
-      throw CLIError.usage("\(need)，收到 \(positionals.count) 个")
+      let need = names.isEmpty ? "takes no positional arguments" : "needs " + names.map { "<\($0)>" }.joined(separator: " ")
+      throw CLIError.usage("\(need), got \(positionals.count)")
     }
   }
 
   func integer(_ name: String, minimum: Int) throws -> Int? {
     guard let text = value(name) else { return nil }
     guard let number = Int(text), number >= minimum else {
-      throw CLIError.usage("--\(name) 需要不小于 \(minimum) 的整数，收到「\(text)」")
+      throw CLIError.usage("--\(name) needs an integer of at least \(minimum), got \"\(text)\"")
     }
     return number
   }

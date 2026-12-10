@@ -57,11 +57,11 @@ import Testing
     #expect(try await sb.object("card", "show", "beef").string("body") == "已删")
 
     let shared = await sb.run("card", "show", "abcd")
-    #expect(shared.code == 1 && shared.err.contains("匹配到 2 个") && shared.err.contains("abcd1111") && shared.err.contains("abcd2222"))
+    #expect(shared.code == 1 && shared.err.contains("matches 2 cards") && shared.err.contains("abcd1111") && shared.err.contains("abcd2222"))
     let short = await sb.run("card", "show", "abc")
-    #expect(short.code == 1 && short.err.contains("找不到灵感或任务"))
+    #expect(short.code == 1 && short.err.contains("no card"))
     let missing = await sb.run("card", "show", "ffff")
-    #expect(missing.code == 1 && missing.err.contains("找不到灵感或任务"))
+    #expect(missing.code == 1 && missing.err.contains("no card"))
   }
 
   @Test func cardMoveTrashRestore() async throws {
@@ -246,8 +246,8 @@ import Testing
   @Test func everyCommandIsReachableFromRootAndItsOwnHelp() async throws {
     let sb = try Fixture()
     let root = await sb.run("--help").out
-    let commands = try #require(root.split(separator: "\n").first { $0.hasPrefix("全部命令：") })
-    let names = commands.dropFirst("全部命令：".count).prefix { $0 != "；" }.split(separator: "、").map(String.init)
+    let commands = try #require(root.split(separator: "\n").first { $0.hasPrefix("Commands: ") })
+    let names = commands.dropFirst("Commands: ".count).prefix { $0 != ";" }.split(separator: ", ").map(String.init)
     #expect(Set(names) == ["project", "card", "task", "search", "show", "live", "conflicts"])
     for command in Command.all {
       let noun = command.path[0]

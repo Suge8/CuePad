@@ -36,7 +36,7 @@ private func minutes(_ date: Date) -> String {
 
 private func title(_ body: String) -> String {
   let title = CueSummary.title(of: body)
-  guard !title.isEmpty else { return "（空）" }
+  guard !title.isEmpty else { return "(empty)" }
   return title.count > 60 ? title.prefix(60) + "…" : title
 }
 
@@ -55,7 +55,7 @@ struct ProjectView {
   var json: JSONObject { Self.fields.json(self) }
 
   var line: String {
-    "\(project.id.shortID)  \(project.isPinned ? "★ " : "")\(project.name)  \(cardCount) 条灵感"
+    "\(project.id.shortID)  \(project.isPinned ? "★ " : "")\(project.name)  \(cardCount) idea\(cardCount == 1 ? "" : "s")"
       + (directory.map { "  \($0)" } ?? "")
   }
 }
@@ -81,17 +81,17 @@ struct CardView {
 
   var line: String {
     "\(card.status.flatMap { Self.mark[$0] } ?? "")\(card.id.shortID)  \(project)  \(card.isPinned ? "★ " : "")\(title(card.body))"
-      + (card.parentID.map { "  ↳ \($0.shortID)" } ?? "") + (session.map { "  ← 会话「\($0)」在做" } ?? "")
+      + (card.parentID.map { "  ↳ \($0.shortID)" } ?? "") + (session.map { "  ← session \"\($0)\" on it" } ?? "")
   }
 
   var detail: String {
-    var rows = ["id: \(card.id.uuidString.lowercased())", "项目: \(project)"]
-    if let status = card.status { rows.append("任务: \(status.rawValue)") }
-    if let parent = card.parentID { rows.append("上级: \(parent.uuidString.lowercased())") }
-    if card.isPinned { rows.append("置顶: 是") }
-    if let original = card.conflictOf { rows.append("冲突副本，原来那条: \(original.uuidString.lowercased())") }
-    if let deleted = card.deletedAt { rows.append("已删除: \(minutes(deleted))") }
-    rows.append("修改: \(minutes(card.modifiedAt))")
+    var rows = ["id: \(card.id.uuidString.lowercased())", "project: \(project)"]
+    if let status = card.status { rows.append("task: \(status.rawValue)") }
+    if let parent = card.parentID { rows.append("parent: \(parent.uuidString.lowercased())") }
+    if card.isPinned { rows.append("pinned: yes") }
+    if let original = card.conflictOf { rows.append("conflict copy of: \(original.uuidString.lowercased())") }
+    if let deleted = card.deletedAt { rows.append("deleted: \(minutes(deleted))") }
+    rows.append("modified: \(minutes(card.modifiedAt))")
     return rows.joined(separator: "\n") + "\n\n" + card.body
   }
 }
@@ -119,13 +119,13 @@ extension Call {
   }
 
   func freshView(_ id: UUID) async throws -> CardView {
-    guard let card = try await store.card(id) else { throw CLIError.notFound("\(id.uuidString.lowercased()) 已不存在") }
+    guard let card = try await store.card(id) else { throw CLIError.notFound("\(id.uuidString.lowercased()) no longer exists") }
     return try await cardViews([card])[0]
   }
 }
 
 func listReply(_ lines: [String], json: [JSONObject]) -> Reply {
-  Reply(text: lines.isEmpty ? "（无）\n" : lines.joined(separator: "\n") + "\n", json: json)
+  Reply(text: lines.isEmpty ? "(none)\n" : lines.joined(separator: "\n") + "\n", json: json)
 }
 
 func reply(_ view: CardView) -> Reply { Reply(text: view.line + "\n", json: view.json) }

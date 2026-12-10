@@ -21,8 +21,8 @@ private struct ResolutionOutput {
 extension Command {
   static let conflicts: [Command] = [
     Command(
-      path: ["conflicts", "list"], summary: "列出待处理的正文冲突（两台设备离线并发编辑同一条灵感或任务）",
-      notes: "original 是原来那条（较新版本），copy 是冲突副本（较旧正文）；最近产生的在前。\n"
+      path: ["conflicts", "list"], summary: "list unresolved text conflicts (two devices edited the same card while offline)",
+      notes: "original is the card itself (newer text), copy is the conflict copy (older text); newest first.\n"
         + Schema.output("[Conflict]", Schema.conflict, Schema.card)
     ) { call in
       try call.args.expect()
@@ -30,30 +30,30 @@ extension Command {
       var json: [JSONObject] = []
       for conflict in try await call.store.conflicts() {
         let views = try await call.cardViews([conflict.original, conflict.copy])
-        lines += ["副本 \(views[1].line)", "原来 \(views[0].line)"]
+        lines += ["copy      \(views[1].line)", "original  \(views[0].line)"]
         json.append(ConflictOutput.fields.json(ConflictOutput(original: views[0], copy: views[1])))
       }
       return listReply(lines, json: json)
     },
     Command(
-      path: ["conflicts", "resolve"], summary: "选定保留的版本，删除副本", arguments: "<副本>",
-      options: [Opt("keep", "original（保留原来那条的正文）或 copy（用副本正文替换原来那条）", value: "版本")],
-      notes: "<副本> 是 conflicts list 里 copy 的 id。\n"
-        + Schema.output(ResolutionOutput.fields.description(""), Schema.card) + "\n  resolved 是副本 id，card 是保留下来的那条。"
+      path: ["conflicts", "resolve"], summary: "pick the version to keep and delete the copy", arguments: "<copy>",
+      options: [Opt("keep", "original (keep the card's text) or copy (replace it with the copy's text)", value: "version")],
+      notes: "<copy> is the copy id from conflicts list.\n"
+        + Schema.output(ResolutionOutput.fields.description(""), Schema.card) + "\n  resolved is the copy id; card is the one that stays."
     ) { call in
-      try call.args.expect("副本")
-      guard let choice = call.args.value("keep") else { throw CLIError.usage("需要 --keep original|copy") }
+      try call.args.expect("copy")
+      guard let choice = call.args.value("keep") else { throw CLIError.usage("needs --keep original|copy") }
       guard let keep = ["original": ConflictChoice.original, "copy": .copy][choice] else {
-        throw CLIError.usage("--keep 只能是 original 或 copy，收到「\(choice)」")
+        throw CLIError.usage("--keep must be original or copy, got \"\(choice)\"")
       }
       let copy = try await call.card(call.args.positionals[0])
       try await call.store.resolveConflict(copy: copy.id, keep: keep)
       var survivor = try await call.store.card(copy.id)
       if survivor == nil, let original = copy.conflictOf { survivor = try await call.store.card(original) }
-      guard let survivor else { throw CLIError.notFound("原来那条已不存在") }
+      guard let survivor else { throw CLIError.notFound("the original no longer exists") }
       let view = try await call.cardViews([survivor])[0]
       let json = ResolutionOutput.fields.json(ResolutionOutput(resolved: copy.id.uuidString.lowercased(), kept: choice, card: view))
-      return Reply(text: "已保留\(choice == "original" ? "原来那条的" : "副本")正文：\(view.line)\n", json: json)
+      return Reply(text: "kept the \(choice == "original" ? "original" : "copy's") text: \(view.line)\n", json: json)
     },
   ]
 }
