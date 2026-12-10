@@ -7,6 +7,8 @@ import SQLite3
 /// 同步测量的模拟云（`sync-bench.py` 默认）：同一台机器上几个进程共用一个 SQLite 文件当同步区，不连 iCloud、不吃设备限流。
 /// 每个请求按延迟模型睡一段（`Latency`，脚本写在目录里的 latency.json，数值与出处只在脚本头注释；没有这个文件就不睡）。
 /// 不模拟：改记录冲突（serverRecordChanged）、cloudd 的排队。限流、空间满与单条失败只在脚本要时注入（`admit`、`quotaFile`、`failFile`）。
+/// 删区同 `SimulatedCloud.deleteZone`（删除全部数据，`eraseAll`）：删后同步区的请求回 zoneNotFound，再建后旧令牌回 changeTokenExpired（令牌带着区的代数），
+/// 门槛记录带区建起的时刻（`creationDate`），各台对得出区换过（`SyncCoordinator.confirmZone`）。
 struct SharedCloud: SyncCloud {
   struct Latency: Decodable, Sendable {
     var upload: [Double]
@@ -72,7 +74,13 @@ struct SharedCloud: SyncCloud {
     let total = Latency.draw(latency.fetch)
     let row = try admit("fetch", drawn: total)
     try? await Task.sleep(for: .seconds(total * 0.6))
-    let batch = try database { db in try Self.changes(in: "records", zoneID: Self.zoneID, since: token, db) }
+    let batch = try database { db in
+      let epoch = try Self.zone(db)
+      guard Self.epoch(of: token) == epoch else { throw CKError(.changeTokenExpired) }
+      var batch = try Self.changes(in: "records", zoneID: Self.zoneID, since: token.map(Self.seq), db)
+      batch.token = Data("\(epoch):".utf8) + batch.token
+      return batch
+    }
     let landed = Date.now.timeIntervalSince1970
     try? await Task.sleep(for: .seconds(total * 0.4))
     finish(row, landed: landed, names: batch.modifications.map { "\($0.recordType):\($0.recordID.recordName)" } + batch.deletions.map { "\($0.recordType):\($0.id.recordName)" })
@@ -83,7 +91,8 @@ struct SharedCloud: SyncCloud {
     let row = try admit("records")
     await wait(latency.records)
     let found = try database { db in
-      try ids.compactMap { id in try db.blob("SELECT data FROM records WHERE name = ?", id.recordName).map { try Self.record($0) } }
+      _ = try Self.zone(db)
+      return try ids.compactMap { id in try db.blob("SELECT data FROM records WHERE name = ?", id.recordName).map { try Self.record($0) } }
     }
     finish(row, landed: Date.now.timeIntervalSince1970, names: found.map { "\($0.recordType):\($0.recordID.recordName)" })
     return found
@@ -132,12 +141,20 @@ struct SharedCloud: SyncCloud {
       return SentRecords(failedSaves: saving.map { ($0, CKError(.quotaExceeded)) })
     }
     let rate = (try? String(contentsOf: failFile, encoding: .utf8)).flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
-    let failing = Dictionary(uniqueKeysWithValues: (saving.map(\.recordID) + deleting).filter { _ in Double.random(in: 0..<1) < rate }.map { id in
+    let injected = Dictionary(uniqueKeysWithValues: (saving.map(\.recordID) + deleting).filter { _ in Double.random(in: 0..<1) < rate }.map { id in
       (id, Bool.random() ? CKError(.zoneBusy, userInfo: [CKErrorRetryAfterKey: 1]) : CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost)]))
     })
-    let (saved, deleted) = (saving.filter { failing[$0.recordID] == nil }, deleting.filter { failing[$0] == nil })
+    let gone = (try? database { try Self.zone($0) }) == nil
+    let failing = gone ? Dictionary(uniqueKeysWithValues: (saving.map(\.recordID) + deleting).map { ($0, CKError(.zoneNotFound)) }) : injected
+    var (saved, deleted) = (saving.filter { failing[$0.recordID] == nil }, deleting.filter { failing[$0] == nil })
     await transfer(Latency.transfer(saved, rate: latency.assetUp), progress)
-    try database { db in try Self.write(into: "records", saving: saved, deleting: deleted, db) }
+    saved = try database { db in
+      let born = try db.double("SELECT value FROM meta WHERE key = 'born'") ?? Date.now.timeIntervalSince1970
+      try db.run("INSERT OR IGNORE INTO meta (key, value) VALUES ('born', ?)", born)
+      let stamped = saved.map { $0.recordType == PeerFloor.recordType ? $0.stamped(created: Date(timeIntervalSince1970: born)) : $0 }
+      try Self.write(into: "records", saving: stamped, deleting: deleted, db)
+      return stamped
+    }
     let landed = Date.now.timeIntervalSince1970
     try? await Task.sleep(for: .seconds(total * 0.4))
     finish(row, landed: landed, names: saved.map { "\($0.recordType):\($0.recordID.recordName)" } + deleted.map { "-:\($0.recordName)" } + failing.keys.map { "!:\($0.recordName)" })
@@ -149,6 +166,47 @@ struct SharedCloud: SyncCloud {
   func saveZone() async throws {
     try admit("other")
     await wait(latency.other)
+    try database { db in
+      guard try db.double("SELECT value FROM meta WHERE key = 'gone'") != nil else { return }
+      try db.run("DELETE FROM meta WHERE key = 'gone'")
+      try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ?)", (try db.double("SELECT value FROM meta WHERE key = 'epoch'") ?? 0) + 1)
+      try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('born', ?)", Date.now.timeIntervalSince1970)
+    }
+  }
+
+  func eraseAll() async throws {
+    try admit("other")
+    await wait(latency.other)
+    try database { db in
+      try db.run("BEGIN IMMEDIATE")
+      do {
+        try db.run("DELETE FROM records")
+        try db.run("DELETE FROM diagnostics")
+        try db.run("DELETE FROM meta WHERE key IN ('relaySecret', 'born')")
+        try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('gone', 1.0)")
+        try db.run("COMMIT")
+      } catch {
+        try? db.run("ROLLBACK")
+        throw error
+      }
+    }
+  }
+
+  /// 同步区这一代的序号；区删了（还没再建）抛 zoneNotFound。
+  private static func zone(_ db: Connection) throws -> Int {
+    guard try db.double("SELECT value FROM meta WHERE key = 'gone'") == nil else { throw CKError(.zoneNotFound) }
+    return Int(try db.double("SELECT value FROM meta WHERE key = 'epoch'") ?? 0)
+  }
+
+  /// 令牌是"代数:序号"；早先只有序号的算第 0 代。
+  private static func epoch(of token: Data?) -> Int {
+    guard let token, let text = String(data: token, encoding: .utf8), let colon = text.firstIndex(of: ":") else { return 0 }
+    return Int(text[..<colon]) ?? 0
+  }
+
+  private static func seq(_ token: Data) -> Data {
+    guard let text = String(data: token, encoding: .utf8), let colon = text.firstIndex(of: ":") else { return token }
+    return Data(text[text.index(after: colon)...].utf8)
   }
 
   func diagnosticChanges(since token: Data?) async throws -> ZoneChangeBatch {

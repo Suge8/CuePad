@@ -239,6 +239,23 @@ public actor CloudSync {
     await restartAfterResolving()
   }
 
+  /// 删除全部数据：先删 iCloud 里这个 App 的全部（`SyncCloud.eraseAll`），再清空本机（`SyncCoordinator.erased`），之后照新装的样子接着同步、由对门槛那一处重建同步区。
+  /// 云端没删成（断网、账号不可用）就不动本机，原样接着同步、可以再试；云端删了而本机没清成，再试一次照样走完（删不在的区不算错）。
+  /// 别的设备下次碰到同步区不在或换了（`SyncCoordinator.zoneMissing`）就停下等它的用户决定：跟着清空，或把它那份重新传上来。
+  public func eraseEverything() async throws {
+    await stop(becoming: .resolving)
+    do {
+      let cloud = connect()
+      guard try await cloud.accountStatus() == .available else { throw CKError(.notAuthenticated) }
+      try await cloud.eraseAll()
+      try await coordinator.erased()
+    } catch {
+      await restartAfterResolving()
+      throw error
+    }
+    await restartAfterResolving()
+  }
+
   private func restartAfterResolving() async {
     guard case .resolving = phase else { return }
     await start()

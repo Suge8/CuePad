@@ -4,7 +4,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum InspirationShare {
-    private static let filenameByteLimit = 180
     private static let scale: CGFloat = 2
     private static let longestSide: CGFloat = 16_000
     private static let pixelBudget: CGFloat = 32_000_000
@@ -57,17 +56,7 @@ enum InspirationShare {
     }
 
     private static func filenameTitle(_ source: String) -> String {
-        let title = CardText.label(of: source).unicodeScalars.map { scalar in
-            CharacterSet.controlCharacters.contains(scalar) || "/\\:*?\"<>|".unicodeScalars.contains(scalar) ? " " : String(scalar)
-        }.joined().split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        var name = "", bytes = 0
-        for character in title {
-            let size = String(character).utf8.count
-            guard bytes + size <= filenameByteLimit else { break }
-            name.append(character)
-            bytes += size
-        }
-        return name.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "."))).nonEmpty ?? String(localized: "灵感")
+        LibraryExport.fileName(CardText.label(of: source), fallback: String(localized: "灵感"))
     }
 
     private static func width(of source: String, images: [String: CGImage]) -> CGFloat {

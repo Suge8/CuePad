@@ -59,9 +59,11 @@ public struct AttachmentFiles: Sendable {
     try Self.removeIfPresent(backups.appending(path: key))
   }
 
+  /// 清空本机内容时（`CueStore.eraseContents`）：缓存、等上传的备份与这次运行持有的都删；别的运行（还开着的命令行）持有的留给它们。
   func removeAll() throws {
     try Self.removeIfPresent(directory)
     for name in Self.names(in: backups) where name != run.holds.lastPathComponent { try Self.removeIfPresent(backups.appending(path: name)) }
+    for name in Self.names(in: run.location) { try Self.removeIfPresent(run.location.appending(path: name)) }
   }
 
   func keepUntilUploaded(_ key: String) throws -> (hash: String, byteCount: Int, format: String)? {
