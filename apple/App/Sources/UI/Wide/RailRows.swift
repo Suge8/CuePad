@@ -156,7 +156,7 @@ struct RailSessions: View {
 
     var body: some View {
         let rows = SessionRailRows(data, pulse: workspace.pulse)
-        let byProject = Dictionary(grouping: rows.advancing) { $0.session.projectID ?? Project.defaultID }
+        let byProject = rows.byProject
         let cap = waitingCap.flatMap { rows.waiting.count > $0 + 1 ? $0 : nil }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         ScrollView {

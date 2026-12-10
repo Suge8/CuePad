@@ -52,6 +52,13 @@ nonisolated struct PaletteQuery: Equatable {
     var listsSessions: Bool { !isIdle && (kind == .all || kind == .sessions) && !withAttachments && period == .any }
     var listsCards: Bool { !isIdle && kind != .sessions }
 
+    /// 结果一共几条：列出来的几类（会话、灵感与任务）加起来，同各组标题上的数对得上；有一类还没读到时没有数。
+    func total(cards: Int?, sessions: Int?) -> Int? {
+        guard !isIdle else { return nil }
+        let counted = [listsCards ? cards : 0, listsSessions ? sessions : 0]
+        return counted.allSatisfy { $0 != nil } ? counted.reduce(0) { $0 + $1! } : nil
+    }
+
     var endedLimit: Int { kind == .sessions ? SessionListData.pageSize * sessionPages : Self.sessionPeek }
 
     func projectLabel(in projects: [Project]) -> String {
