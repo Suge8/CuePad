@@ -22,6 +22,7 @@ struct CardEditorBar: View {
                 #endif
                 VariablesChip(card: card, editing: editing)
                 if card.conflictOf != nil { ConflictChip() }
+                if card.deletedAt != nil { TrashedChip(card: card.id) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -66,6 +67,25 @@ private struct ConflictChip: View {
         }
         .buttonStyle(PressStyle())
         .help("另一台设备同时改了这条，选一份留下")
+    }
+}
+
+/// 正写着的灵感在另一台设备上进了回收站：编辑器不关，接着敲的字照常记进它（`Workspace.leaveWhenGone`）；恢复了就回到原来的项目。
+private struct TrashedChip: View {
+    let card: UUID
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: Spacing.item) {
+            Label("另一台设备删除了这条", icon: .trash).labelStyle(.titleAndIcon).foregroundStyle(palette.ink2)
+            Button("恢复") { workspace.restoreCard(card) }.emphasis(.bold).buttonStyle(PressStyle(.inline))
+        }
+        .font(Typography.secondaryBold)
+        .padding(.horizontal, Spacing.inset)
+        .frame(height: FloatingGlyph.face)
+        .glass(in: .capsule)
+        .padding((FloatingGlyph.size - FloatingGlyph.face) / 2)
     }
 }
 
