@@ -36,15 +36,14 @@ public struct LiveServers: Sendable {
     let port: Int
   }
 
-  /// 问过的口：答了 HTTP 的（网页或只回 JSON 的接口）这个进程不再问，换了进程（`Asked` 里的启动时刻）才再问；
-  /// 没答的（还在起、不说 HTTP）隔 5 秒起、每次翻倍、最长约 10 分钟再问，不每 5 秒在别人的服务日志里留一行。
+  /// 问过的口：答了 HTTP 的（网页或只回 JSON 的接口）这个进程不再问，换了进程（`Asked` 里的启动时刻）才再问，不每 5 秒在别人的服务日志里留一行；
+  /// 没答的（还在起、正忙着超时、不说 HTTP）隔 5 秒再问。
   private struct Answer {
     var page: Bool
     var web: Bool
     var at: ContinuousClock.Instant
-    var tries: Int
 
-    func due(_ now: ContinuousClock.Instant) -> Bool { !web && now - at >= LiveServers.retry * (1 << min(tries - 1, 7)) }
+    func due(_ now: ContinuousClock.Instant) -> Bool { !web && now - at >= LiveServers.retry }
   }
 
   private var pages: [Asked: Answer] = [:]
@@ -62,7 +61,7 @@ public struct LiveServers: Sendable {
     }
     await withTaskGroup(of: (Asked, Bool?).self) { group in
       for listener in asking { group.addTask { (listener.asked, await Self.answersPage(listener.url)) } }
-      for await (asked, page) in group { pages[asked] = Answer(page: page == true, web: page != nil, at: now, tries: (pages[asked]?.tries ?? 0) + 1) }
+      for await (asked, page) in group { pages[asked] = Answer(page: page == true, web: page != nil, at: now) }
     }
     let all = Set(everyone.map(\.listener.asked))
     pages = pages.filter { all.contains($0.key) }
