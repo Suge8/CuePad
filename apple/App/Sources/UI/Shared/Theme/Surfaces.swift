@@ -187,9 +187,13 @@ private struct GlassSurface<S: Shape>: ViewModifier {
         #endif
     }
 
+    /// iOS 26 的小块玻璃（矮于约 65 点）按背后的明暗在浅、深两种外观间翻，翻成深的时里面的字被系统换成白字，压在这层霜上读不出：
+    /// 手机 Cue 页的名牌压在夜里的天上，拉开收回侧栏、开场弹过提示之后就翻（模拟器实测）。27 不翻。
+    /// 所以 26 上玻璃下面再垫一层同样的霜，让它取样到的是浅色；27 不垫：多一层，底下的字透过来的那一点也没了，名牌比原来实。
     @ViewBuilder private func frosted<T: Shape>(_ content: some View, in shape: T) -> some View {
         #if os(iOS)
-        content.background(fill(palette.frostedGlass), in: shape).glassEffect(glass, in: shape)
+        let frosted = content.background(fill(palette.frostedGlass), in: shape).glassEffect(glass, in: shape)
+        if #available(iOS 27, *) { frosted } else { frosted.background(fill(palette.frostedGlass), in: shape) }
         #else
         solid(content, in: shape)
         #endif

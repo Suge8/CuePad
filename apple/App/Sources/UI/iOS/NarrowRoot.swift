@@ -113,6 +113,14 @@ extension EnvironmentValues {
     @Entry fileprivate var sidebarVeils = false
 }
 
+private extension View {
+    /// `.statusBar` 这个位置 27 起才有。26 上给导航栏的（栏藏着，只剩状态栏跟着它）：拉开、收回侧栏时跟着翻（26.5 模拟器实测）；
+    /// 27 上也能用，但启动时侧栏就开着（调试场景 sidebar）那一下它不起作用、留着白字，所以 27 仍给 `.statusBar`。
+    @ViewBuilder func statusBarInk(dark: Bool) -> some View {
+        if #available(iOS 27, *) { toolbarColorScheme(dark ? .dark : .light, for: .statusBar) } else { toolbarColorScheme(dark ? .dark : .light, for: .navigationBar) }
+    }
+}
+
 private struct NarrowStack: View {
     let tab: NarrowTab
     @Environment(Workspace.self) private var workspace
@@ -124,7 +132,7 @@ private struct NarrowStack: View {
         NavigationStack(path: Binding(get: { workspace.narrowStack(tab) }, set: { workspace.setNarrowPath($0, on: tab) })) {
             root
                 // 要写在导航栈里面：写在栈外不起作用（iOS 27 实测）
-                .toolbarColorScheme(statusBarDark ? .dark : .light, for: .statusBar)
+                .statusBarInk(dark: statusBarDark)
                 .environment(\.pageActive, shown && workspace.narrowStack(tab).isEmpty)
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }

@@ -3,9 +3,11 @@
 用法：ui.py <mac|sim|UDID|iphone|ipad> <命令> …，mac、sim 是本检出起着的 Mac 实例与 `xc.sh run` 留着的那台模拟器，iphone、ipad 是 `xc.sh fleet up` 起的那一台。
   read [--all]               屏上的元素，每行 类型⇥标签⇥值⇥x,y,宽,高（点）；--all 连屏外的与没标签的一起列
   tap <标签|#id|x,y> [--type T] [--nth N]   按元素点它的中心：标签先全等后包含，只数屏上的；有几个就报错列出，--nth 从 0 起挑一个
-  drag <x1,y1> <x2,y2> [中间点数=6] [--rec 片.mp4]
-                             按住再拖：按下、逐点挪过去、抬手。axe drag 按下就走（带 --pre-delay 也是），按住才浮起来的东西（看板的卡）它拎不动。
-                             每个点约 1.5 秒（axe 1.8.0 实测），整趟是慢动作：验的是放下的结果与抬手之后的动效，不是拖着时的手感。
+  drag <x1,y1> <x2,y2> [中间点数=6] [--hold 秒] [--rec 片.mp4]
+                             按住再拖：按下、逐点挪过去、抬手。每个点约 1.5 秒（机器忙时更长），整趟是慢动作：验的是放下的结果与抬手之后的动效。
+                             --hold：真实速度的一趟（axe drag）：按住这么多秒、0.6 秒挪过去，看拖着时的手感用它。
+                             带长按菜单的（灵感卡）按住超过约 0.65 秒菜单就先出来、停着不转成拖（iOS 26、27 模拟器实测），用 --hold 0.6；
+                             慢动作那种在机器忙时也会这样
                              --rec 把这一趟录下来（抬手后再录 2 秒），打印抬手在片里的秒数；逐帧看用 xc.sh sheet -from
   type <文字>                 在有焦点的输入框里按键打字，屏上读回才算成。只打得出键盘上有的字符，拼音键盘下字母还停在候选里（数字直接上屏）。
                              模拟器的剪贴板与这台 Mac 共用，不经它粘贴；要中文内容用启动参数预置（-CuePadSpeech、-CuePadCueDraft，DebugHooks+Args*.swift）
@@ -125,18 +127,20 @@ def tap(udid, key, kind=None, nth=None):
     axe("touch", "-x", str(x), "-y", str(y), "--down", "--up", "--delay", "0.12", "--udid", udid)
 
 
-def drag(udid, start, end, points=6, rec=None):
+def drag(udid, start, end, points=6, rec=None, hold=None):
     """返回抬手在片里的秒数（没录是 None）。"""
     (x0, y0), (x1, y1) = start, end
-    steps = [f"touch -x {x0 + (x1 - x0) * i / points:.0f} -y {y0 + (y1 - y0) * i / points:.0f} --down" for i in range(points + 1)]
-    steps.append(f"touch -x {x1:.0f} -y {y1:.0f} --up")
     recorder = began = None
     if rec:
         recorder = subprocess.Popen(["axe", "record-video", "--udid", udid, "--fps", "30", "--output", rec], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         if "Recording" not in recorder.stderr.readline():  # 开录时它先说这一句：片里的时间从这里起算
             fail(f"axe record-video 没开录（退出码 {recorder.wait()}）")
         began = time.time()
-    axe("batch", "--udid", udid, *(a for s in steps for a in ("--step", s)))
+    if hold is None:
+        steps = [f"touch -x {x0 + (x1 - x0) * i / points:.0f} -y {y0 + (y1 - y0) * i / points:.0f} --down" for i in range(points + 1)]
+        axe("batch", "--udid", udid, *(a for s in [*steps, f"touch -x {x1:.0f} -y {y1:.0f} --up"] for a in ("--step", s)))
+    else:
+        axe("drag", "--start-x", f"{x0:.0f}", "--start-y", f"{y0:.0f}", "--end-x", f"{x1:.0f}", "--end-y", f"{y1:.0f}", "--hold", hold, "--duration", "0.6", "--steps", "40", "--udid", udid)
     lifted = time.time()
     if recorder:
         time.sleep(2)
@@ -265,7 +269,7 @@ def main(argv):
         fail(__doc__)
     target, cmd, rest = argv[0], argv[1], argv[2:]
     ident, is_mac = resolve(target)
-    valued = ("--type", "--nth", "--rec")
+    valued = ("--type", "--nth", "--rec", "--hold")
     flags = {a for a in rest if a.startswith("--") and a not in valued}
     opts = {rest[i][2:]: rest[i + 1] for i in range(len(rest) - 1) if rest[i] in valued}
     args = [a for i, a in enumerate(rest) if not a.startswith("--") and not (i and rest[i - 1] in valued)]
@@ -280,7 +284,7 @@ def main(argv):
         tap(ident, args[0], opts.get("type"), int(opts["nth"]) if "nth" in opts else None)
     elif cmd == "drag":
         start, end = (tuple(map(float, a.split(","))) for a in args[:2])
-        at = drag(ident, start, end, *map(int, args[2:3]), rec=opts.get("rec"))
+        at = drag(ident, start, end, *map(int, args[2:3]), rec=opts.get("rec"), hold=opts.get("hold"))
         if at is not None:
             print(f"{opts['rec']}：抬手在第 {at:.2f} 秒")
     elif cmd == "type":

@@ -57,13 +57,24 @@ SIM_SLIM=(
   com.apple.storagedatad com.apple.StatusKitAgent com.apple.countryd com.apple.managedconfiguration.passcodenagd
 )
 
+# 模拟器机型的缺省只在这里：xc.sh 起的脚本（fleet.py 的专用模拟器）读这两个环境变量
+export CUEPAD_IOS_DEVICE="${CUEPAD_IOS_DEVICE:-iPhone 17}" CUEPAD_IPAD_DEVICE="${CUEPAD_IPAD_DEVICE:-iPad Pro 11-inch (M5)}"
+# CUEPAD_SIM_OS=26.5：模拟器用这一版的运行时（要先装），不给是装着的最新一版。版本记进机型名（"iPhone 17 iOS 26.5"），
+# 槽位按机型名分（_lock.py），两版的模拟器各是各的、换版本像换机型；建的时候由 sim_udid 拆回机型与运行时。
+# 进锁后 xc.sh 会带着已导出的机型名再跑一遍（xc_enter），已带上的不再加
+if [ -n "${CUEPAD_SIM_OS:-}" ]; then
+  CUEPAD_IOS_DEVICE="${CUEPAD_IOS_DEVICE% iOS "$CUEPAD_SIM_OS"} iOS $CUEPAD_SIM_OS" CUEPAD_IPAD_DEVICE="${CUEPAD_IPAD_DEVICE% iOS "$CUEPAD_SIM_OS"} iOS $CUEPAD_SIM_OS"
+fi
+
 # sim_udid <机型>：输出领到的槽位（没领就 0 号）上这个机型那台的 UDID，没有就建（只建不开机）。
+# 机型带 " iOS <版本>" 的（xc.sh 的 CUEPAD_SIM_OS）建在那一版的运行时上，不带的用装着的最新一版。
 # CUEPAD_PIN_SIM=<UDID> 钉死这一台（xc.sh fleet up --real：模拟器里登着测试账号，换一台就没了；这台不在槽位池里，别的检出不会碰）。
 sim_udid() {
   [ -z "${CUEPAD_PIN_SIM:-}" ] || { echo "$CUEPAD_PIN_SIM"; return; }
-  local name="CuePad $1 #${CUEPAD_SIM:-0}" udid
+  local name="CuePad $1 #${CUEPAD_SIM:-0}" type="${1% iOS *}" udid runtime=()
+  [ "$type" = "$1" ] || runtime=("com.apple.CoreSimulator.SimRuntime.iOS-$(tr . - <<<"${1##* iOS }")")
   udid="$(xcrun simctl list devices -j | jq -r --arg n "$name" 'first(.devices[][] | select(.name == $n and .isAvailable) | .udid) // empty')"
-  [ -n "$udid" ] || udid="$(xcrun simctl create "$name" "$1")"
+  [ -n "$udid" ] || udid="$(xcrun simctl create "$name" "$type" ${runtime[@]+"${runtime[@]}"})" || return
   echo "$udid"
 }
 

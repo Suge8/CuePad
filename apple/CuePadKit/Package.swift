@@ -5,7 +5,7 @@ let package = Package(
     name: "CuePadKit",
     // 界面字由 Xcode 抽进 App 的 String Catalog：包声明了开发语言，Xcode 才对包里的目标抽字
     defaultLocalization: "zh-Hans",
-    platforms: [.macOS(.v26), .iOS(.v27)],
+    platforms: [.macOS(.v26), .iOS(.v26)],
     products: [
         .library(name: "CueText", targets: ["CueText"]),
         .library(name: "CueStore", targets: ["CueStore"]),
