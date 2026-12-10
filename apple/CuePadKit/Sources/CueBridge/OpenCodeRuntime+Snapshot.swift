@@ -102,9 +102,13 @@ extension OpenCodeRuntime {
             models: models,
             commands: [SlashCommand(name: Self.compact, summary: String(localized: "压缩上下文"), source: .known(.builtin))]
                 + commands.map { SlashCommand(name: $0.name, summary: $0.description.map { String($0.prefix(120)) }, source: .known(.prompt)) })
-        catalogs[directory] = catalog
+        // 还在加载时答的空表不留：下回接着问
+        if !models.isEmpty { catalogs[directory] = catalog }
         return catalog
     }
+
+    static let catalogRetry: Duration = .milliseconds(250)
+    static var catalogRetries: Int { Int(AgentTimeouts.ack / catalogRetry) }
 
     static let compact = "compact"
 

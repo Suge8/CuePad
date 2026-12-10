@@ -36,9 +36,9 @@ enum GrokHistory {
 
     static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
         cp.seq += 1
-        guard let data = raw.borrowedData, let line = JSONValue.parse(data),
-              let params = line["params"], let update = params["update"]
-        else { return }
+        guard let data = raw.borrowedData else { return }
+        guard let line = JSONValue.parse(data) else { return transcript.unreadable(&cp) }
+        guard let params = line["params"], let update = params["update"] else { return }
         if cp.sessionID == nil { cp.sessionID = params["sessionId"]?.string }
         let meta = params["_meta"]
         let time = meta?["agentTimestampMs"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) }

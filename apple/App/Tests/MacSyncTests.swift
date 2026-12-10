@@ -45,15 +45,12 @@ struct MacSyncTests {
         try await eventually("rig.sync.started == 1") { rig.sync.started == 1 }
 
         let finish = services.beginShutdown(within: .seconds(2))
-        let done = DispatchSemaphore(value: 0), outcome = Mutex<String?>(nil)
+        let done = DispatchSemaphore(value: 0)
         Task.detached {
-            let failure = await finish()
-            outcome.withLock { $0 = failure }
+            await finish()
             done.signal()
         }
         #expect(holdThread(until: done), "主线程被占住时收尾等不到")
-        let failure = outcome.withLock { $0 }
-        #expect(uploadAccepted ? failure == nil : failure?.contains("尚未确认云端已接受") == true)
         #expect(rig.sync.stopped == 1)
     }
 
@@ -75,7 +72,7 @@ struct MacSyncTests {
         #expect(try await uploads.next("在线记录上传") == record)
         try await eventually("Cue 在这台值班") { services.cue.onDuty }
 
-        #expect(await services.beginShutdown(within: .milliseconds(300))() == "Cue")
+        await services.beginShutdown(within: .milliseconds(300))()
 
         #expect(try await uploads.next("在线记录上传") == record)
         #expect(try await !services.store.macOnline(host))

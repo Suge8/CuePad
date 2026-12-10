@@ -206,18 +206,24 @@ extension VoiceIssue {
         case .macUnavailable: "无法连接 Mac，请确认 Mac 已开机并联网"
         case .relayUnsupported: "当前连接不支持通话，请更新手机和 Mac 上的 CuePad"
         case .busy: "通话正忙，请稍后再试"
-        case .notAllowed(let status): "通话请求被拒绝（\(status)），请在 Mac 上检查账号和语音权限"
-        case .server(let status):
-            if let status { "通话服务出错（\(status)），请稍后重试" }
-            else { "通话服务出错，请稍后重试" }
+        case .notAllowed(429): "ChatGPT 账号的通话次数到上限了，过一会儿再打"
+        case .notAllowed: "这个 ChatGPT 账号这会儿不能用语音通话：套餐不含，或额度用完了"
+        case .server(let status?) where Self.interfaceChanged(status): "OpenAI 不认这一版 CuePad 的通话请求（\(status)），可能改了接口，等 CuePad 更新"
+        case .server(let status?): "OpenAI 的通话服务出错（\(status)），稍后再试"
+        case .server(nil): "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新"
         case .storageUnavailable: "通话记录暂不可用，请检查 Mac 上的资料库"
         }
     }
 
+    /// 建通话用的是 OpenAI 标了 alpha 的接口（`VoiceWire`）：请求本身被拒（不是限流、不是服务暂时出错）多半是接口改了，重打也一样
+    private static func interfaceChanged(_ status: Int) -> Bool { (400..<500).contains(status) && status != 408 }
+
     var recovery: VoiceAction? {
         switch self {
         case .ended(.permissionDenied): .microphoneSettings
-        case .ended, .server, .codexUnresponsive: .start
+        case .server(let status?) where !Self.interfaceChanged(status): .start
+        case .server: nil
+        case .ended, .codexUnresponsive: .start
         case .codexNotInstalled, .signedOut, .cueUnavailable, .macUnavailable, .relayUnsupported, .busy, .notAllowed, .storageUnavailable: nil
         }
     }

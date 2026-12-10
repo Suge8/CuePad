@@ -63,6 +63,7 @@ nonisolated enum VoiceIssue: Error, Equatable, Codable, Sendable {
     case ended(VoiceEndReason)
     case codexNotInstalled, signedOut, codexUnresponsive, cueUnavailable, macUnavailable, relayUnsupported, busy
     case notAllowed(status: Int)
+    /// OpenAI 的通话服务回了错误码；nil 是回了读不懂的内容（`VoiceWire.Failure.malformed`）
     case server(status: Int?)
     case storageUnavailable
 }

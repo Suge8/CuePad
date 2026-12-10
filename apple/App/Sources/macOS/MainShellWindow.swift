@@ -82,6 +82,13 @@ class MainShellWindow: NSWindow, NSWindowDelegate {
         if isVisible { hide() } else { show() }
     }
 
+    /// 菜单的关闭（⌘W）同 Safari 的标签：并排着时关焦点所在的那一块，只剩一块、焦点不在哪一块里时才关窗口。
+    /// 左上角的关闭钮也发这个动作，只认菜单发来的：点红钮是关窗口。
+    override func performClose(_ sender: Any?) {
+        if sender is NSMenuItem, closeFocusedPane() { return }
+        super.performClose(sender)
+    }
+
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         hide()
         return false

@@ -73,7 +73,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
         var title: String { item?.task.title(session: session.title) ?? session.title }
         var project: UUID { item?.task.projectID ?? TaskBoard.home(session) }
-        var shown: SessionShown { SessionShown(status: deciding ? .asking : .awaitsReply) }
+        var shown: SessionShown { SessionShown(status: deciding ? .asking : SessionShown.leftToYou(session)) }
     }
 
     private(set) var todo: [Item]

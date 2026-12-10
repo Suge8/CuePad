@@ -1,7 +1,8 @@
-#if os(iOS)
 import CueStore
 import SwiftUI
 
+/// 两个版本选一份（三端同一页）：设置里的同步冲突、冲突副本卡上的“两个版本”都开到这里。
+/// Mac 与 iPad 宽屏的栏头是 `WideColumnHead`，手机是推入页。
 struct ConflictsScreen: View {
     @Environment(AppServices.self) private var services
     @State private var choices = SyncChoices()
@@ -21,7 +22,12 @@ struct ConflictsScreen: View {
             .padding(Spacing.block)
             .animation(Motion.fade, value: services.syncing.conflicts.map(\.copy.id))
         }
+        #if os(iOS)
         .floatingHeader("两个版本", detail: services.syncing.conflicts.isEmpty ? nil : Dotted(String(localized: "\(services.syncing.conflicts.count) 处")))
+        #else
+        .safeAreaPadding(.top, Bars.contentGap)
+        .underGlass()
+        #endif
     }
 }
 
@@ -63,4 +69,3 @@ private struct ConflictPair: View {
         .accessibilityElement(children: .contain)
     }
 }
-#endif

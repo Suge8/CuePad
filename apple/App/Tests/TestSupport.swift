@@ -390,7 +390,7 @@ extension AppServices {
         if !keepingBridge {
             let followers = cancelBackgroundWork(), finish = beginShutdown()
             return {
-                _ = await finish()
+                await finish()
                 await followers?.value
             }
         }

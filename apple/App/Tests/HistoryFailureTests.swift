@@ -44,17 +44,13 @@ struct HistoryFailureTests {
         try breakPiSessionTable()
 
         #expect(await services.loadHistoryStart(for: broken) == nil)
-        guard case .historyUnavailable(let message)? = services.startupIssues.first else {
-            Issue.record("读检查点失败没有进入 startupIssues：\(services.startupIssues)")
-            return
-        }
+        let message = try #require(services.startupIssues.first?.detail, "读检查点失败没有进入 startupIssues")
         #expect(message.contains(broken.path))
 
         await services.consumeHistory(events(for: [broken, healthy]), agent: .pi)
 
         #expect(services.startupIssues.count == 2, "broken 不再写回，healthy 仍尝试写入（并同样失败）")
-        guard case .historyUnavailable(let second)? = services.startupIssues.last else { return }
-        #expect(second.contains(healthy.path))
+        #expect(services.startupIssues.last?.detail?.contains(healthy.path) == true)
     }
 
     @Test func 一批里一个文件写失败_其余照常写入_只挡住失败的那个() async throws {
@@ -70,7 +66,7 @@ struct HistoryFailureTests {
 
         #expect(try await services.store.indexedSessions().map(\.id) == ["good"])
         #expect(services.startupIssues.count == 1)
-        guard case .historyUnavailable(let message)? = services.startupIssues.first else { return }
+        let message = try #require(services.startupIssues.first?.detail)
         #expect(message.contains(bad.path) && !message.contains(good.path))
     }
 }

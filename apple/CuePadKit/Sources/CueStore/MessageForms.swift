@@ -62,6 +62,8 @@ public enum ChatNotice: String, Sendable, CaseIterable {
   case stopped = "已停止"
   case declined = "已拒绝"
   case truncated = "回答未完成：达到输出长度上限"
+  /// 会话文件里有这家 Agent 的新写法、CuePad 还读不懂的几行：对话在这里缺了一截（`History.Transcript.unreadable`）
+  case unreadable = "这里有读不出的内容"
 
   public var changesContext: Bool { self == .compacted }
 
@@ -71,6 +73,7 @@ public enum ChatNotice: String, Sendable, CaseIterable {
     case .stopped: String(localized: "被中断")
     case .declined: String(localized: "已拒绝")
     case .truncated: String(localized: "回答未完成：达到输出长度上限")
+    case .unreadable: String(localized: "这里有读不出的内容：这家 Agent 的会话格式可能改了，更新 CuePad 后重读")
     }
   }
 }

@@ -104,7 +104,8 @@ extension History {
             cp.toolFinished(id: result.id, failed: result.failed)
             return
         }
-        guard let line = decode(raw) else { return }
+        guard !raw.isEmpty else { return }
+        guard let line = decode(raw) else { return transcript.unreadable(&cp) }
         let time = line.time
         if let time { cp.lastActivity = time }
         let entry = Entry(id: line.id ?? "\(cp.seq)", seq: cp.seq, at: time ?? cp.lastActivity ?? .distantPast)
