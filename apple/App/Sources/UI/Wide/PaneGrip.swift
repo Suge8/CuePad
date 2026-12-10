@@ -16,17 +16,24 @@ struct PaneGrip {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
+    #if os(macOS)
     private var report: (Bool) -> Void {
         { [workspace, pane = drag?.pane] dragging in workspace.dragging = dragging ? pane.map { .pane($0) } ?? .unknown : .unknown }
     }
+    #endif
 
     private var lift: Lift? {
         guard let column = drag?.column else { return nil }
-        return { [workspace, title, palette] scale in
+        return { [workspace, title, palette, pane = drag?.pane] scale in
             do {
                 let chip = ImageRenderer(content: PaneChip(title: title, palette: palette))
                 chip.scale = scale
-                return (try JSONEncoder().encode(column), chip)
+                let data = try JSONEncoder().encode(column)
+                #if os(iOS)
+                return (DragLift.carry(data, as: pane.map { .pane($0) } ?? .unknown, workspace: workspace), chip)
+                #else
+                return (data, chip)
+                #endif
             } catch {
                 workspace.fail(error)
                 return nil
@@ -61,13 +68,11 @@ extension PaneGrip: UIViewRepresentable {
 
     func updateUIView(_ view: PaneGripView, context: Context) {
         view.lift = lift
-        view.dragging = report
     }
 }
 
 final class PaneGripView: UIView, UIDragInteractionDelegate {
     var lift: PaneGrip.Lift?
-    var dragging: ((Bool) -> Void)?
 
     init() {
         super.init(frame: .zero)
@@ -98,8 +103,6 @@ final class PaneGripView: UIView, UIDragInteractionDelegate {
         return UITargetedDragPreview(view: chip, parameters: parameters, target: UIDragPreviewTarget(container: window, center: center))
     }
 
-    func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: any UIDragSession) { dragging?(true) }
-    func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, didEndWith operation: UIDropOperation) { dragging?(false) }
 }
 #else
 import AppKit

@@ -36,7 +36,7 @@ extension UTType {
     nonisolated static let cuepadCard = UTType(exportedAs: "\(AppIdentity.id).card")
 }
 
-/// 落点的亮起只读它：只靠落点自己的"拖进来了"，拖到别处放下或取消时它收不到"拖走了"，底与线会一直留着（手机上像卡片之间插了一条横向滑动条）。开始与结束由拖的那一头报，放在哪、取消都一定收得到。
+/// 落点的亮起只读它：只靠落点自己的"拖进来了"，拖到别处放下或取消时它收不到"拖走了"，底与线会一直留着（手机上像卡片之间插了一条横向滑动条）。开始与结束 Mac 由拖的那一头报，触屏由 UIKit 的接收器报（`DragLift`），放在哪、取消都一定收得到。
 /// 引用放进环境、只建一次：拖起与放下只重算读它的落点，不重算墙上每一张能拖的卡。
 @Observable
 final class CardDrags {
@@ -69,6 +69,9 @@ private struct CardDragStage: ViewModifier {
 
     func body(content: Content) -> some View {
         content.environment(\.cardDrags, drags)
+            #if os(iOS)
+            .background { DropRelayAnchor() }
+            #endif
     }
 }
 
@@ -119,16 +122,32 @@ private struct CardDraggable<S: Shape>: ViewModifier {
         return card.idea.map { .pane(.card($0)) } ?? .refused
     }
 
+    /// 拖起时告诉页里的落点拖的是哪张（`CardDrags`）、告诉宽屏主区是哪一块。
+    private func report(_ dragging: Bool) {
+        guard let drags else { return }
+        if dragging, drags.current != card || drags.flight != flight { (drags.current, drags.flight) = (card, flight) }
+        if !dragging, drags.current == card, drags.flight == flight { (drags.current, drags.flight) = (nil, nil) }
+    }
+
+    /// 写在 `.draggable(…)` 的括号里：系统拖起时才取。
+    private func carried<T>(_ payload: T) -> T {
+        #if os(iOS)
+        DragLift.carry(payload, as: wide, workspace: workspace, also: report)
+        #else
+        payload
+        #endif
+    }
+
     func body(content: Content) -> some View {
         Group {
             if let session, workspace.layout == .wide {
-                content.draggable(DraggedTaskSession(card: card, session: DraggedSession(sessionID: session)))
+                content.draggable(carried(DraggedTaskSession(card: card, session: DraggedSession(sessionID: session))))
             } else {
                 #if os(iOS)
                 if let chip {
-                    content.draggable(card) { DragChip(title: chip, task: card.task != nil, palette: palette) }
+                    content.draggable(carried(card)) { DragChip(title: chip, task: card.task != nil, palette: palette) }
                 } else {
-                    content.draggable(card)
+                    content.draggable(carried(card))
                 }
                 #else
                 content.draggable(card)
@@ -136,11 +155,9 @@ private struct CardDraggable<S: Shape>: ViewModifier {
             }
         }
             .contentShape(.dragPreview, shape)
-            .reportsWideDrag(wide) { dragging in
-                guard let drags else { return }
-                if dragging, drags.current != card || drags.flight != flight { (drags.current, drags.flight) = (card, flight) }
-                if !dragging, drags.current == card, drags.flight == flight { (drags.current, drags.flight) = (nil, nil) }
-            }
+            #if os(macOS)
+            .reportsWideDrag(wide, also: report)
+            #endif
     }
 }
 

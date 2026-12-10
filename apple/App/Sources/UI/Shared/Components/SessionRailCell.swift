@@ -32,8 +32,12 @@ struct SessionRailCell: View {
             .contextMenu { menu }
             .accessibilityActions { menu }
             .contentShape(.dragPreview, .rect(cornerRadius: Radius.row))
+            #if os(iOS)
+            .draggable(DragLift.carry(DraggedSession(sessionID: item.id), as: wide, workspace: workspace))
+            #else
             .draggable(DraggedSession(sessionID: item.id))
-            .reportsWideDrag(.pane(.session(SessionRoute(id: SessionState.recordID(sessionID: item.id), sessionID: item.id))))
+            .reportsWideDrag(wide)
+            #endif
             .padding(.leading, compact ? Self.indent : 0)
             #if os(macOS)
             .overlay(alignment: .topTrailing) {
@@ -54,6 +58,8 @@ struct SessionRailCell: View {
             .accessibilityIdentifier("session-rail-\(item.id)")
             .help(help)
     }
+
+    private var wide: WideDrag { .pane(.session(SessionRoute(id: SessionState.recordID(sessionID: item.id), sessionID: item.id))) }
 
     private var running: Bool { item.wait == nil && item.pulse.isRunning }
 

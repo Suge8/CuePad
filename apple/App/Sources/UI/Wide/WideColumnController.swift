@@ -124,6 +124,7 @@ extension WideColumnController: UIDropInteractionDelegate {
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: any UIDropSession) -> UIDropProposal {
+        DragLift.began(session)
         let types = Set(WideDrop.types.filter { session.hasItemsConforming(toTypeIdentifiers: [$0.identifier]) })
         let column = slot?.column
         let onPage = types.contains(.cuepadCard) && column.flatMap { workspace.pane(in: $0)?.page } != nil
@@ -142,13 +143,14 @@ extension WideColumnController: UIDropInteractionDelegate {
         if let page = passedDrop?.interaction { page.delegate?.dropInteraction?(page, sessionDidEnd: session) }
         passedDrop = nil
         if let column = slot?.column { WideDrop.leave(column, workspace: workspace) }
+        DragLift.ended(session)
     }
 
     /// 同一个视图上有几个接收器时 UIKit 只问其中一个（iPadOS 27 实测：页的托管视图上 SwiftUI 的接收器与这里加的并存，整场只问这里的），
     /// 这里答"不接"也不会再去问别的。所以页里自己的落点由这里转着问：同一个视图上 SwiftUI 的那个接收器（它不答 canHandle，UIKit 当作能接）。
     private func pageDrop(beside ours: UIDropInteraction, _ session: any UIDropSession) -> UIDropInteraction? {
         ours.view?.interactions.lazy.compactMap { $0 as? UIDropInteraction }.first { other in
-            guard other !== ours, let delegate = other.delegate else { return false }
+            guard other !== ours, let delegate = other.delegate, !(delegate is DropRelay) else { return false }
             return delegate.dropInteraction?(other, canHandle: session) ?? true
         }
     }
