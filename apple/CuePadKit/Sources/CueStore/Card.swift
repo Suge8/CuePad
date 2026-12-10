@@ -115,34 +115,33 @@ extension UUID {
   public var shortID: String { String(uuidString.lowercased().prefix(8)) }
 }
 
-extension Card: Record, SyncedColumns {
+/// conflictOf：冲突副本指向原卡。todoAt 有值是任务（灵感为 NULL），parentID 是上级任务。
+/// formerSessionIDs：叶子以前用过的会话（换下来的仍属于它），记着的卡只占一小部分（部分索引）。
+extension Card: Record {
   static let table = Table.cards
-  static let fields: [Field] = [
-    .plain("id"), .plain("projectID"), .encrypted("body"), .plain("isPinned"), .encrypted("variableValues"), .plain("sortKey"),
-    .plain("deletedAt"), .plain("createdAt"), .plain("modifiedAt"), .plain("conflictOf"), .plain("parentID"), .plain("todoAt"),
-    .plain("startedAt"), .plain("completedAt"), .plain("piSessionID"), .plain("archivedAt"), .plain("formerSessionIDs"),
-    .plain("sessionBindingRevision"),
-  ]
+  static let columns = RecordColumns<Card>(
+    .id(\.id), .plain("projectID", \.projectID, nullable: true), .encrypted("body", \.body), .plain("isPinned", \.isPinned),
+    .encrypted("variableValues", \.variablesJSON), .plain("sortKey", \.sortKey), .plain("conflictOf", \.conflictOf),
+    .plain("deletedAt", \.deletedAt), .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt), .plain("parentID", \.parentID),
+    .plain("todoAt", \.todoAt), .plain("startedAt", \.startedAt), .plain("completedAt", \.completedAt), .plain("piSessionID", \.piSessionID),
+    .plain("archivedAt", \.archivedAt), .plain("formerSessionIDs", \.formerSessionIDs),
+    .plain("sessionBindingRevision", \.sessionBindingRevision), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+  )
   static var selection: String { selection(as: "cards") }
 
   static func selection(as alias: String) -> String {
-    columns.map { "\(alias).\($0)" }.joined(separator: ", ")
+    columns.names.map { "\(alias).\($0)" }.joined(separator: ", ")
   }
 
-  var bindings: [any SQLBindable] {
-    [
-      id, projectID, body, isPinned, JSONColumn.encode(variableValues), sortKey, deletedAt, createdAt, modifiedAt, conflictOf,
-      parentID, todoAt, startedAt, completedAt, piSessionID, archivedAt, JSONColumn.encodeList(formerSessionIDs), sessionBindingRevision?.stored,
-    ]
-  }
-  init(row: Row) {
+  private var variablesJSON: String { JSONColumn.encode(variableValues) }
+
+  init(row: RecordRow<Card>) {
     self.init(
-      id: row.uuid(0), projectID: row.uuid(1), body: row.text(2), isPinned: row.bool(3),
-      variableValues: Self.variables(row.text(4)),
-      conflictOf: row.uuidOrNil(9), sortKey: row.text(5), deletedAt: row.dateOrNil(6), createdAt: row.date(7), modifiedAt: row.date(8),
-      parentID: row.uuidOrNil(10), todoAt: row.dateOrNil(11), startedAt: row.dateOrNil(12),
-      completedAt: row.dateOrNil(13), piSessionID: row.textOrNil(14), sessionBindingRevision: row.textOrNil(17).flatMap(SessionBindingRevision.init(stored:)), archivedAt: row.dateOrNil(15),
-      formerSessionIDs: JSONColumn.decodeList(String.self, from: row.textOrNil(16)))
+      id: row[\.id], projectID: row[\.projectID], body: row[\.body], isPinned: row[\.isPinned], variableValues: Self.variables(row[\.variablesJSON]),
+      conflictOf: row[\.conflictOf], sortKey: row[\.sortKey], deletedAt: row[\.deletedAt], createdAt: row[\.createdAt],
+      modifiedAt: row[\.modifiedAt], parentID: row[\.parentID], todoAt: row[\.todoAt], startedAt: row[\.startedAt],
+      completedAt: row[\.completedAt], piSessionID: row[\.piSessionID], sessionBindingRevision: row[\.sessionBindingRevision],
+      archivedAt: row[\.archivedAt], formerSessionIDs: row[\.formerSessionIDs])
   }
 
   private static func variables(_ stored: String) -> [String: String] {

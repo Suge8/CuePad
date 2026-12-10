@@ -182,25 +182,23 @@ public enum DeliveryOutcome: Sendable {
   case unconfirmed(ShownText)
 }
 
-extension DeliveryRequest: Record, SyncedColumns {
+extension DeliveryRequest: Record {
   static let table = Table.deliveryRequests
-  static let fields: [Field] = [
-    .plain("id"), .encrypted("content"), .plain("targetKind"), .encrypted("targetName"), .encrypted("targetRef"), .plain("hostID"),
-    .plain("mode"), .plain("cardID"), .plain("status"), .encrypted("failure"), .plain("handledBy"), .plain("createdAt"),
-    .plain("completedAt"), .plain("modifiedAt"), .local("resultReceivedAt"), .plain("origin"), .local("serverAt"),
-    .plain("deadlineAt"), .plain("sessionBindingRevision"),
-  ]
-  var bindings: [any SQLBindable] {
-    [id, content, target.kind.rawValue, target.name, target.ref, hostID, mode.rawValue, cardID, status.rawValue, reason?.stored, handledBy, createdAt, completedAt, modifiedAt, resultReceivedAt, origin?.rawValue, serverAt, deadlineAt, sessionBindingRevision?.stored]
-  }
-  init(row: Row) {
+  static let columns = RecordColumns<DeliveryRequest>(
+    .id(\.id), .encrypted("content", \.content), .plain("targetKind", \.target.kind), .encrypted("targetName", \.target.name),
+    .encrypted("targetRef", \.target.ref), .plain("hostID", \.hostID), .plain("mode", \.mode), .plain("cardID", \.cardID),
+    .plain("status", \.status), .encrypted("failure", \.reason), .plain("handledBy", \.handledBy), .plain("createdAt", \.createdAt),
+    .plain("completedAt", \.completedAt), .plain("modifiedAt", \.modifiedAt), .local("resultReceivedAt", \.resultReceivedAt),
+    .plain("origin", \.origin), .maintained("cueToldAt", "INTEGER"), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+    .local("serverAt", \.serverAt), .plain("deadlineAt", \.deadlineAt), .plain("sessionBindingRevision", \.sessionBindingRevision),
+  )
+  init(row: RecordRow<DeliveryRequest>) {
     self.init(
-      id: row.uuid(0), content: row.text(1),
-      target: SendTarget(kind: Open(rawValue: row.text(2)), name: row.text(3), ref: row.textOrNil(4)),
-      hostID: row.text(5), mode: Open(rawValue: row.text(6)), cardID: row.uuidOrNil(7),
-      status: Open(rawValue: row.text(8)), reason: row.textOrNil(9).flatMap(ShownText.init(stored:)), handledBy: row.textOrNil(10),
-      createdAt: row.date(11), completedAt: row.dateOrNil(12), deadlineAt: row.dateOrNil(17), modifiedAt: row.date(13), resultReceivedAt: row.dateOrNil(14), serverAt: row.dateOrNil(16),
-      origin: row.textOrNil(15).map(Open.init(rawValue:)), reachedServer: Self.reachedServer(in: row), sessionBindingRevision: row.textOrNil(18).flatMap(SessionBindingRevision.init(stored:)))
+      id: row[\.id], content: row[\.content], target: SendTarget(kind: row[\.target.kind], name: row[\.target.name], ref: row[\.target.ref]),
+      hostID: row[\.hostID], mode: row[\.mode], cardID: row[\.cardID], status: row[\.status], reason: row[\.reason],
+      handledBy: row[\.handledBy], createdAt: row[\.createdAt], completedAt: row[\.completedAt], deadlineAt: row[\.deadlineAt],
+      modifiedAt: row[\.modifiedAt], resultReceivedAt: row[\.resultReceivedAt], serverAt: row[\.serverAt], origin: row[\.origin],
+      reachedServer: row.extra("reachedServer"), sessionBindingRevision: row[\.sessionBindingRevision])
   }
 }
 

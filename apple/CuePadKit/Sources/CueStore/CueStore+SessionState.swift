@@ -14,14 +14,14 @@ extension CueStore {
         event.runtimeUntil = now
         record.notify = try push(notify, event)
       }
-      let assignments = SessionState.columns.dropFirst()
+      let assignments = SessionState.columns.names.dropFirst()
         .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
         .map { ["turnStartedAt", "turnDelivery", "turnByCue"].contains($0) ? "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))" : "\($0) = excluded.\($0)" }
         .joined(separator: ", ")
-      let placeholders = SessionState.columns.map { _ in "?" }.joined(separator: ", ")
+      let placeholders = SessionState.columns.names.map { _ in "?" }.joined(separator: ", ")
       try db.run(
         """
-        INSERT INTO piSessionStates (\(SessionState.columns.joined(separator: ", "))) VALUES (\(placeholders))
+        INSERT INTO piSessionStates (\(SessionState.columns.names.joined(separator: ", "))) VALUES (\(placeholders))
         ON CONFLICT(id) DO UPDATE SET \(assignments),
           notify = CASE
             WHEN excluded.notify IS NOT NULL THEN excluded.notify

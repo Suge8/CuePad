@@ -30,29 +30,29 @@ public struct CueMessage: Identifiable, Equatable, Sendable {
   public var alerts: Bool { author == .known(.cue) && urgent }
 }
 
-extension CueMessage: Record, SyncedColumns {
+/// tools 是一轮的经过，askShots 是做完的结果上挂的图（`CueMessage.shots`），wake 是 Cue 自己醒来的那一轮为什么醒。
+extension CueMessage: Record {
   static let table = Table.cueMessages
-  static let fields: [Field] = [
-    .plain("id"), .plain("author"), .encrypted("text"), .plain("urgent"), .plain("taskID"), .plain("deliveredAt"), .plain("createdAt"),
-    .plain("modifiedAt"), .plain("notify"), .encrypted("tools"), .encrypted("askShots"), .plain("wake"), .encrypted("places"),
-    .encrypted("shownText"), .plain("answeredRequests"),
-  ]
-  var bindings: [any SQLBindable] {
-    [
-      id, author.rawValue, shownText == nil ? text : "", urgent, taskID, deliveredAt, createdAt, modifiedAt, notify?.rawValue, tools?.stored,
-      JSONColumn.encodeList(shots), wake?.stored, places.isEmpty ? nil : JSONColumn.encode(places), shownText?.stored,
-      answeredRequests.map { JSONColumn.encode($0) },
-    ]
-  }
-  init(row: Row) {
-    let shown = row.textOrNil(13).flatMap(ShownText.init(stored:))
+  static let columns = RecordColumns<CueMessage>(
+    .id(\.id), .plain("author", \.author), .encrypted("text", \.storedText), .plain("urgent", \.urgent), .plain("taskID", \.taskID),
+    .plain("deliveredAt", \.deliveredAt), .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt), .plain("notify", \.notify),
+    .encrypted("tools", \.tools), .encrypted("askShots", \.shots), .plain("wake", \.wake), .encrypted("places", \.placesJSON),
+    .encrypted("shownText", \.shownText), .plain("answeredRequests", \.answeredJSON), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+  )
+
+  /// 有 shownText 时原文在它里面，这一列存空串。
+  private var storedText: String { shownText == nil ? text : "" }
+  private var placesJSON: String? { places.isEmpty ? nil : JSONColumn.encode(places) }
+  private var answeredJSON: String? { answeredRequests.map { JSONColumn.encode($0) } }
+
+  init(row: RecordRow<CueMessage>) {
+    let shown = row[\.shownText]
     self.init(
-      id: row.uuid(0), author: Open(rawValue: row.text(1)), text: shown?.text ?? row.text(2), shownText: shown,
-      shots: JSONColumn.decodeList(CueShot.self, from: row.textOrNil(10)), urgent: row.bool(3), taskID: row.uuidOrNil(4),
-      deliveredAt: row.dateOrNil(5), createdAt: row.date(6), modifiedAt: row.date(7), tools: row.textOrNil(9).flatMap(ChatMessage.Tools.init(stored:)),
-      answeredRequests: JSONColumn.decode([UUID].self, from: row.textOrNil(14)), wake: row.textOrNil(11).flatMap(CueWake.init(stored:)),
-      places: JSONColumn.decode([String: CuePlace].self, from: row.textOrNil(12)) ?? [:], notify: row.textOrNil(8).flatMap(CuePush.init(rawValue:)),
-      reachedServer: Self.reachedServer(in: row))
+      id: row[\.id], author: row[\.author], text: shown?.text ?? row[\.storedText], shownText: shown, shots: row[\.shots], urgent: row[\.urgent],
+      taskID: row[\.taskID], deliveredAt: row[\.deliveredAt], createdAt: row[\.createdAt], modifiedAt: row[\.modifiedAt], tools: row[\.tools],
+      answeredRequests: JSONColumn.decode([UUID].self, from: row[\.answeredJSON]), wake: row[\.wake],
+      places: JSONColumn.decode([String: CuePlace].self, from: row[\.placesJSON]) ?? [:], notify: row[\.notify],
+      reachedServer: row.extra("reachedServer"))
   }
 }
 
