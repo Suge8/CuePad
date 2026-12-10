@@ -91,7 +91,7 @@ public actor CueStore {
     seenVersions = [:]
   }
 
-  private static func files(of location: LibraryLocation) -> AttachmentFiles {
+  static func files(of location: LibraryLocation) -> AttachmentFiles {
     AttachmentFiles(library: location.directory, caches: location.caches)
   }
 

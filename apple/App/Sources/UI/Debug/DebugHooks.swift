@@ -169,7 +169,19 @@ enum DebugHooks {
             fflush(stdout)
             exit(1)
         }
-        if scripted { DebugScene.abandon("资料库没能打开", DebugScene.Unmet(failure.diagnostics)) }
+        if scripted && !args.libraryFailure { DebugScene.abandon("资料库没能打开", DebugScene.Unmet(failure.diagnostics)) }
+        #endif
+    }
+
+    /// 失败页摆好了（`-CuePadLibraryFailure YES` 时脚本等的就绪）。
+    static func libraryFailureShown() async {
+        #if DEBUG
+        guard args.libraryFailure, let path = DebugScene.readyFile else { return }
+        #if os(macOS)
+        while DebugScene.shotSize == nil { await NextFrame.wait() }
+        #endif
+        await NextFrame.drawn()
+        FileManager.default.createFile(atPath: path, contents: DebugScene.shotSize.map { Data($0.utf8) })
         #endif
     }
 
