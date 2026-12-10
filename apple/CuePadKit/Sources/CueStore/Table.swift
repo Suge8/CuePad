@@ -36,35 +36,36 @@ extension Table {
 
   package var syncedFields: [Field] { fields.filter { $0.storage != .local } }
 
-  /// 由记录类型声明列的表（`Record.columns`）；其余本机表的建表语句写在 `Schema.create`。
-  var fields: [Field] {
+  /// 声明了列的记录类型（`Record.columns`）；其余本机表的建表语句写在 `Schema.create`，marks 的列声明在 `Mark` 上、读写不经记录类型。
+  var record: (any Record.Type)? {
     switch self {
-    case .projects: Project.columns.fields
-    case .cards: Card.columns.fields
-    case .sendRecords: SendRecord.columns.fields
-    case .attachments: Attachment.columns.fields
-    case .piSessions: IndexedSession.columns.fields
-    case .piSessionStates: SessionState.columns.fields
-    case .agentCatalogs: AgentCatalog.columns.fields
-    case .deliveryRequests: DeliveryRequest.columns.fields
-    case .directoryBindings: DirectoryBinding.columns.fields
-    case .piMessages: ChatMessage.columns.fields
-    case .previews: PreviewItem.columns.fields
-    case .accountQuotas: AccountQuota.columns.fields
-    case .cueMessages: CueMessage.columns.fields
-    case .cueLines: CueMemoryLine.columns.fields
-    case .cueProfile: CueProfile.columns.fields
-    case .cueState: CueState.columns.fields
-    case .marks: Mark.columns.fields
-    case .macPresence: MacPresence.columns.fields
-    case .macAgents: MacAgents.columns.fields
-    case .agentLibraries: AgentLibrary.columns.fields
-    case .agentLibraryFiles: LibraryFileText.columns.fields
-    case .sessionViewers: Viewer.columns.fields
-    case .activityDestinations: ActivityDestination.columns.fields
-    case .projectDirectories, .cueSummaries, .writeCounter, .syncRecords: []
+    case .projects: Project.self
+    case .cards: Card.self
+    case .sendRecords: SendRecord.self
+    case .attachments: Attachment.self
+    case .piSessions: IndexedSession.self
+    case .piSessionStates: SessionState.self
+    case .agentCatalogs: AgentCatalog.self
+    case .deliveryRequests: DeliveryRequest.self
+    case .directoryBindings: DirectoryBinding.self
+    case .piMessages: ChatMessage.self
+    case .previews: PreviewItem.self
+    case .accountQuotas: AccountQuota.self
+    case .cueMessages: CueMessage.self
+    case .cueLines: CueMemoryLine.self
+    case .cueProfile: CueProfile.self
+    case .cueState: CueState.self
+    case .macPresence: MacPresence.self
+    case .macAgents: MacAgents.self
+    case .agentLibraries: AgentLibrary.self
+    case .agentLibraryFiles: LibraryFileText.self
+    case .sessionViewers: Viewer.self
+    case .activityDestinations: ActivityDestination.self
+    case .marks, .projectDirectories, .cueSummaries, .writeCounter, .syncRecords: nil
     }
   }
+
+  var fields: [Field] { self == .marks ? Mark.columns.fields : record?.fields ?? [] }
 
   var create: String {
     let columns = fields
@@ -93,6 +94,12 @@ extension Record {
   static var selection: String { columns.names.joined(separator: ", ") }
 
   init(row: Row) { self.init(row: RecordRow(row)) }
+
+  static var fields: [Field] { columns.fields }
+
+  /// 开库时把声明与 `init(row:)` 对一遍：每列取样本值读成一条记录，读了没声明的列、同一列声明两次，当场带着表名、列名停下，
+  /// 不等第一次读这张表。走不到的分支里读的列查不出（如 `turnOpener` 为空时不读 turnByCue）。
+  static func checkDeclaration() { _ = Self(row: RecordRow(samples: columns.samples)) }
 
   var bindings: [SQLValue] { Self.columns.values(of: self) }
 }

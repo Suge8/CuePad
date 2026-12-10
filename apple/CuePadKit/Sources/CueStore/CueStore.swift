@@ -24,6 +24,7 @@ public actor CueStore {
   private var seenVersions: [Table: Int64]
 
   public init(location: LibraryLocation, timing: Timing = .system) throws {
+    for table in Table.allCases { table.record?.checkDeclaration() }
     let url = location.databaseURL
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

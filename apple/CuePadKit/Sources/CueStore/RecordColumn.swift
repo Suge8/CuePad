@@ -11,6 +11,8 @@ struct RecordColumn<R>: @unchecked Sendable {  // 键路径对象建好后不变
   let definition: String
   fileprivate let path: AnyKeyPath?
   fileprivate let value: ((R) -> SQLValue)?
+  /// 开库时核对声明用的一个读得出的值（`Record.checkDeclaration`）。
+  fileprivate let sample: SQLValue
 
   static func plain<V: ColumnValue>(_ name: String, _ path: KeyPath<R, V>, nullable: Bool = false) -> Self {
     carried(name, .plain, path, nullable: nullable)
@@ -26,19 +28,22 @@ struct RecordColumn<R>: @unchecked Sendable {  // 键路径对象建好后不变
 
   /// 主键 id：明文同步，CKRecord 的 recordName 就是它。
   static func id<V: ColumnValue>(_ path: KeyPath<R, V>, _ constraint: String = "PRIMARY KEY") -> Self {
-    RecordColumn(name: "id", storage: .plain, definition: "\(V.sqlType) \(constraint) NOT NULL", path: path, value: { $0[keyPath: path].sqlValue })
+    RecordColumn(
+      name: "id", storage: .plain, definition: "\(V.sqlType) \(constraint) NOT NULL", path: path, value: { $0[keyPath: path].sqlValue },
+      sample: V.sample)
   }
 
   /// 记录上不带、写它的 SQL 在别处的列；`storage` 不是 `.local` 的照样同步（读写同步行按列名，不经记录类型）。
   static func maintained(_ name: String, _ definition: String, _ storage: Field.Storage = .local) -> Self {
-    RecordColumn(name: name, storage: storage, definition: definition, path: nil, value: nil)
+    RecordColumn(name: name, storage: storage, definition: definition, path: nil, value: nil, sample: .null)
   }
 
   /// `nullable`：属性不是可选型，库里这一列却可空（后加的列都可空）；读出时空值怎么办由读取处定（`RecordRow.optional`）。
   private static func carried<V: ColumnValue>(_ name: String, _ storage: Field.Storage, _ path: KeyPath<R, V>, nullable: Bool) -> Self {
     let null = V.nullable || nullable
     return RecordColumn(
-      name: name, storage: storage, definition: V.sqlType + (null ? "" : " NOT NULL"), path: path, value: { $0[keyPath: path].sqlValue })
+      name: name, storage: storage, definition: V.sqlType + (null ? "" : " NOT NULL"), path: path, value: { $0[keyPath: path].sqlValue },
+      sample: V.sample)
   }
 }
 
@@ -50,18 +55,30 @@ struct RecordColumns<R>: @unchecked Sendable {
   let fields: [Field]
   private let carried: [RecordColumn<R>]
   private let positions: [AnyKeyPath: Int32]
+  /// 同一个键路径字面量在模块里是同一个对象（实测，语言没有承诺），按对象认不用逐段比键路径；认不出再按 `positions` 比。
+  private let identities: [ObjectIdentifier: Int32]
 
   init(_ all: RecordColumn<R>...) {
     carried = all.filter { $0.path != nil }
     names = carried.map(\.name)
     fields = all.map { Field(name: $0.name, storage: $0.storage, definition: $0.definition) }
-    positions = Dictionary(uniqueKeysWithValues: carried.enumerated().map { ($1.path!, Int32($0)) })
+    var positions: [AnyKeyPath: Int32] = [:], seen = Set<String>()
+    for column in all where !seen.insert(column.name).inserted { preconditionFailure("\(R.self) 的列 \(column.name) 声明了两次") }
+    for (position, column) in carried.enumerated() {
+      guard positions.updateValue(Int32(position), forKey: column.path!) == nil else {
+        preconditionFailure("\(R.self) 的列 \(column.name) 与前面的列用了同一个属性 \(column.path!)")
+      }
+    }
+    self.positions = positions
+    identities = Dictionary(uniqueKeysWithValues: positions.map { (ObjectIdentifier($0.key), $0.value) })
   }
 
   func values(of record: R) -> [SQLValue] { carried.map { $0.value!(record) } }
 
+  var samples: [SQLValue] { carried.map(\.sample) }
+
   func position(of path: AnyKeyPath) -> Int32 {
-    guard let position = positions[path] else { preconditionFailure("\(R.self) 没声明 \(path) 这一列") }
+    guard let position = identities[ObjectIdentifier(path)] ?? positions[path] else { preconditionFailure("\(R.self) 没声明 \(path) 这一列") }
     return position
   }
 }
@@ -72,40 +89,57 @@ protocol ColumnValue: SQLBindable {
   static var nullable: Bool { get }
   /// 读不出（空值、坏数据）是 nil；可选型把它读成 nil。
   init?(column: SQLValue)
+  /// 一个读得出的存储值，开库时核对声明用；只当可选型读的类型留空值。
+  static var sample: SQLValue { get }
 }
 
 extension ColumnValue {
   static var nullable: Bool { false }
+  static var sample: SQLValue { .null }
 }
 
 /// 读一条记录时的一行：按键路径找到声明里的那一列，按属性的类型读出。
 struct RecordRow<R: Record> {
-  let row: Row
+  private let row: Row?
+  private let samples: [SQLValue]
 
-  init(_ row: Row) { self.row = row }
+  init(_ row: Row) {
+    self.row = row
+    samples = []
+  }
+
+  /// 开库核对声明用的一行：每列取样本值，不经 SQLite（`Record.checkDeclaration`）。
+  init(samples: [SQLValue]) {
+    row = nil
+    self.samples = samples
+  }
 
   subscript<V: ColumnValue>(_ path: KeyPath<R, V>) -> V {
-    guard let value = optional(path) else { preconditionFailure("\(R.table).\(path) 读不出：\(row.value(R.columns.position(of: path)))") }
+    guard let value = optional(path) else { preconditionFailure("\(R.table).\(path) 读不出：\(value(at: R.columns.position(of: path)))") }
     return value
   }
 
-  func optional<V: ColumnValue>(_ path: KeyPath<R, V>) -> V? { V(column: row.value(R.columns.position(of: path))) }
+  func optional<V: ColumnValue>(_ path: KeyPath<R, V>) -> V? { V(column: value(at: R.columns.position(of: path))) }
 
   /// 记录上的列表：读不懂的项丢掉，其余照读（别的版本写进来的新种类）。
   func lenient<T: Codable>(_ path: KeyPath<R, [T]>) -> [T] {
-    guard case .text(let text) = row.value(R.columns.position(of: path)) else { return [] }
+    guard case .text(let text) = value(at: R.columns.position(of: path)) else { return [] }
     return JSONColumn.decodeList(Lenient<T>.self, from: text).compactMap(\.value)
   }
 
   /// 选出时跟在记录的列后面的一列（`selection` 里 `AS` 起的名字）。
   func extra<V: ColumnValue>(_ name: String) -> V {
-    guard let index = row.index(of: name), let value = V(column: row.value(index)) else { preconditionFailure("\(R.table) 没选出 \(name)") }
+    let stored = if let row { row.index(of: name).map(row.value) } else { Optional(V.sample) }
+    guard let stored, let value = V(column: stored) else { preconditionFailure("\(R.table) 没选出 \(name)") }
     return value
   }
+
+  private func value(at position: Int32) -> SQLValue { row?.value(position) ?? samples[Int(position)] }
 }
 
 extension String: ColumnValue {
   static var sqlType: String { "TEXT" }
+  static var sample: SQLValue { .text("") }
   init?(column: SQLValue) {
     guard case .text(let text) = column else { return nil }
     self = text
@@ -114,6 +148,7 @@ extension String: ColumnValue {
 
 extension Int64: ColumnValue {
   static var sqlType: String { "INTEGER" }
+  static var sample: SQLValue { .int(0) }
   init?(column: SQLValue) {
     guard case .int(let number) = column else { return nil }
     self = number
@@ -122,16 +157,19 @@ extension Int64: ColumnValue {
 
 extension Int: ColumnValue {
   static var sqlType: String { "INTEGER" }
+  static var sample: SQLValue { .int(0) }
   init?(column: SQLValue) { guard let number = Int64(column: column) else { return nil }; self = Int(number) }
 }
 
 extension Bool: ColumnValue {
   static var sqlType: String { "INTEGER" }
+  static var sample: SQLValue { .int(0) }
   init?(column: SQLValue) { guard let number = Int64(column: column) else { return nil }; self = number != 0 }
 }
 
 extension Date: ColumnValue {
   static var sqlType: String { "INTEGER" }
+  static var sample: SQLValue { .int(0) }
   init?(column: SQLValue) {
     guard let number = Int64(column: column) else { return nil }
     self = Date(timeIntervalSince1970: Double(number) / 1000)
@@ -140,11 +178,13 @@ extension Date: ColumnValue {
 
 extension UUID: ColumnValue {
   static var sqlType: String { "TEXT" }
+  static var sample: SQLValue { .text("00000000-0000-0000-0000-000000000000") }
   init?(column: SQLValue) { guard let text = String(column: column) else { return nil }; self.init(uuidString: text) }
 }
 
 extension Data: ColumnValue {
   static var sqlType: String { "BLOB" }
+  static var sample: SQLValue { .blob(Data()) }
   init?(column: SQLValue) {
     guard case .blob(let data) = column else { return nil }
     self = data
@@ -172,7 +212,9 @@ extension Array: SQLBindable where Element: ListItem {}
 /// 存成原始值的枚举：认不出的原始值读成 nil（`Open` 认不出的也留着原文）。
 protocol RawColumnValue: ColumnValue, RawRepresentable where RawValue == String {}
 
-extension Open: RawColumnValue {}
+extension Open: RawColumnValue {
+  static var sample: SQLValue { .text("") }
+}
 
 extension RawColumnValue {
   static var sqlType: String { "TEXT" }
@@ -192,7 +234,9 @@ extension CueRepeat: ColumnValue {
   init?(column: SQLValue) { guard let rule = String(column: column) else { return nil }; self.init(rule: rule) }
 }
 
-extension AgentKind: RawColumnValue, ListItem {}
+extension AgentKind: RawColumnValue, ListItem {
+  static var sample: SQLValue { .text(AgentKind.pi.rawValue) }
+}
 extension String: ListItem {}
 extension SubagentState: ListItem {}
 extension ModelOption: ListItem {}
