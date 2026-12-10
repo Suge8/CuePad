@@ -13,9 +13,9 @@ struct Opt {
     self.short = short
   }
 
-  static func project(_ help: String) -> Opt { Opt("project", "\(help)（名称不分大小写，或 id）", value: "项目") }
-  static let allProjects = Opt("all-projects", "不限项目（忽略当前目录绑定的项目）")
-  static let body = Opt("body", "正文；省略则读 stdin。原样读写，不裁剪；stdin 为空报错，要空正文写 --body ''", value: "正文")
+  static func project(_ help: String) -> Opt { Opt("project", "\(help) (name, case-insensitive, or id)", value: "project") }
+  static let allProjects = Opt("all-projects", "all projects (ignore the project bound to the current directory)")
+  static let body = Opt("body", "text; read from stdin when omitted. Kept verbatim, not trimmed; empty stdin is an error, pass --body '' for empty text", value: "text")
 }
 
 struct Command: Sendable {

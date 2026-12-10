@@ -3,7 +3,7 @@ import CueStore
 extension Command {
   static let project: [Command] = [
     Command(
-      path: ["project", "list"], summary: "列出项目（置顶在前，其余按最近的进展）",
+      path: ["project", "list"], summary: "list projects (pinned first, then by latest activity)",
       notes: Schema.output("[Project]", Schema.project)
     ) { call in
       try call.args.expect()

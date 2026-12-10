@@ -43,20 +43,20 @@ import Testing
     let untitled = await sb.run("show", try page(sb), try page(sb, "b.html"), "--title", "登录页", environment: env)
     #expect(untitled.code != 0 && untitled.err.contains("--title"))
     let repeated = await sb.run("show", try page(sb), try page(sb, "b.html"), "--title", "登录页", "--title", "登录页", environment: env)
-    #expect(repeated.code != 0 && repeated.err.contains("各不相同"))
+    #expect(repeated.code != 0 && repeated.err.contains("each different"))
     let missing = await sb.run("show", sb.directory.appending(path: "nope.html").path, "--title", "x", environment: env)
     #expect(missing.code != 0 && missing.err.contains("nope.html"))
     let archive = await sb.run("show", try page(sb, "a.zip", "zip"), "--title", "x", environment: env)
     #expect(archive.code != 0 && archive.err.contains("zip"))
     let compressed = await sb.run("show", try page(sb, "a.svgz", "svgz"), "--title", "x", environment: env)
-    #expect(compressed.code != 0 && compressed.err.contains(".svgz") && !compressed.err.contains("、svgz"))
+    #expect(compressed.code != 0 && compressed.err.contains(".svgz") && !compressed.err.contains(", svgz"))
     #expect(try await sb.store.previews(of: "s1").isEmpty)
   }
 
   @Test func liveWithoutCuePadOpenOnThisLibraryFailsAndHandsNothingOver() async throws {
     let sb = try Fixture()
     let result = await sb.run("live", "5173", environment: ["PI_SESSION_ID": "s1"])
-    #expect(result.code == 1 && result.err.contains("CuePad 没开") && result.out.isEmpty)
+    #expect(result.code == 1 && result.err.contains("CuePad isn't open") && result.out.isEmpty)
   }
 
   @Test(arguments: ["https://example.com", "http://8.8.8.8:3000", "github.com/login"])
@@ -65,7 +65,7 @@ import Testing
     let (server, received) = try listen(sb)
     defer { withExtendedLifetime(server) {} }
     let result = await sb.run("live", address, environment: ["PI_SESSION_ID": "s1"])
-    #expect(result.code == 2 && result.err.contains("不是本机地址"))
+    #expect(result.code == 2 && result.err.contains("isn't a local address"))
     #expect(received.all.isEmpty)
   }
 
@@ -83,7 +83,7 @@ import Testing
   @Test func liveActionsWithoutCuePadOpenFailAndAskForIt() async throws {
     let sb = try Fixture()
     let result = await sb.run("live", "snapshot", environment: ["PI_SESSION_ID": "s1"])
-    #expect(result.code == 1 && result.err.contains("CuePad 没开") && result.out.isEmpty)
+    #expect(result.code == 1 && result.err.contains("CuePad isn't open") && result.out.isEmpty)
   }
 
   private final class Received: Sendable {
@@ -127,13 +127,13 @@ import Testing
     try Data("头像".utf8).write(to: work.appending(path: "avatar.png"))
 
     let shot = await sb.run("live", "screenshot", "--out", "page.png", cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1"])
-    #expect(shot.code == 0 && shot.out.hasSuffix("/work/page.png（710×848，166 KB）\n"), "\(shot.out)\(shot.err)")
+    #expect(shot.code == 0 && shot.out.hasSuffix("/work/page.png (710×848，166 KB)\n"), "\(shot.out)\(shot.err)")
     #expect(try Data(contentsOf: work.appending(path: "page.png")) == png)
 
     let sent = await sb.run("live", "upload", "a3", "avatar.png", cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1"])
     #expect(sent.code == 0, "\(sent.err)")
     let missing = await sb.run("live", "upload", "a3", "nope.png", cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1"])
-    #expect(missing.code != 0 && missing.err.contains("读不到 ") && missing.err.contains("/work/nope.png"))
+    #expect(missing.code != 0 && missing.err.contains("can't read ") && missing.err.contains("/work/nope.png"))
     #expect(received.all == [
       LiveChannel.Request(session: "s1", op: .screenshot()),
       LiveChannel.Request(session: "s1", op: .upload(ref: "a3", files: [.init(name: "avatar.png", data: Data("头像".utf8))])),
@@ -156,7 +156,7 @@ import Testing
     }
 
     let refused = await sb.run("live", "snapshot", environment: ["CUEPAD_SESSION_ID": "theirs"])
-    #expect(refused.code == 1 && refused.err.contains("只能操作自己会话的活预览"))
+    #expect(refused.code == 1 && refused.err.contains("act only on your own session's live preview"))
     #expect(received.all.isEmpty)
 
     let allowed = await sb.run("live", "snapshot", environment: ["CUEPAD_SESSION_ID": "mine"])
@@ -168,7 +168,7 @@ import Testing
   func liveRefusesAnAddressThePreviewCannotOpen(address: String) async throws {
     let sb = try Fixture()
     let result = await sb.run("live", address, environment: ["PI_SESSION_ID": "s1"])
-    #expect(result.code == 2 && result.err.contains("不是能打开的网页地址"))
+    #expect(result.code == 2 && result.err.contains("isn't a web address that can be opened"))
   }
 }
 #endif

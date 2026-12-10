@@ -5,34 +5,34 @@ import Foundation
 
 extension Command {
   static let liveSim = Command(
-    path: ["live", "sim"], summary: "把一台开着的 iOS 模拟器开进活预览：用户在 CuePad 里看它的屏、直接点它（Mac、手机、iPad 上都行）", arguments: "[设备]",
+    path: ["live", "sim"], summary: "open a running iOS Simulator in a live preview: the user sees its screen in CuePad and taps it directly (on Mac, iPhone, or iPad)", arguments: "[device]",
     notes: """
-      什么时候用：你在做 iOS 应用、已经把它装进模拟器跑起来，要用户看、上手试时。画面是活的，重新构建、重装应用不用再发；模拟器关了预览就停，再开起来重跑这一条。
-      设备：UDID 或名字（iPhone 17）；不给就用开着的那一台，开着几台时报错列出来。
-      之后同 cuepad live：开在这个会话旁边，竖长的屏摆成手机宽那一档。你自己要看画面用 cuepad live screenshot；snapshot、click、fill 认的是网页元素，这一页只有一块画布，点不到模拟器里的东西。
-      用户能做的：点、拖、滚（滚轮与触控板变成手指拖动）、从屏的最下沿往上划回主屏幕；Mac 上点一下画面后直接用键盘打字，手机上点模拟器里的软键盘。横屏的画面是侧着的。
-      模拟器吃内存（一台几个 GB）、这台 Mac 吃紧时：simslim（github.com/MobAI-App/simslim）能停掉模拟器里用不上的系统服务。停哪些要照这个应用用到的留（推送、iCloud、小组件之类），停了是持久的，先问用户。
-      \(Schema.output(LiveOutput.fields.description("Live"), "found 恒为 false"))
+      When to use: you're building an iOS app, it's installed and running in the Simulator, and the user should see and try it. The picture is live, so there's nothing to resend after rebuilding or reinstalling; when the Simulator shuts down the preview stops, so run this again after booting it.
+      Device: a UDID or name (iPhone 17); without one, the booted device is used, and with several booted it's an error listing them.
+      Then as with cuepad live: it opens next to this session, and a tall screen gets the phone-width layout. To see the screen yourself, use cuepad live screenshot; snapshot, click, and fill work on web elements, and this page is a single canvas, so they can't reach anything inside the Simulator.
+      What the user can do: tap, drag, scroll (wheel and trackpad become finger drags), and swipe up from the bottom edge to go home; on a Mac, click the screen once and type on the keyboard; on a phone, use the Simulator's on-screen keyboard. Landscape shows sideways.
+      Simulators use a lot of memory (several GB each); when this Mac runs short, simslim (github.com/MobAI-App/simslim) can stop system services the Simulator doesn't need. Keep what this app uses (push, iCloud, widgets, and the like); stopping is persistent, so ask the user first.
+      \(Schema.output(LiveOutput.fields.description("Live"), "found is always false"))
       """
   ) { call in
-    let session = try agentSession(call, "live sim 只能在 Agent 执行的命令里运行，预览开在那个会话旁边")
-    guard call.args.positionals.count <= 1 else { throw CLIError.usage("最多一台设备（给了 \(call.args.positionals.count) 个）") }
+    let session = try agentSession(call, "live sim runs only from a command the agent executes; the preview opens next to that session")
+    guard call.args.positionals.count <= 1 else { throw CLIError.usage("at most one device (got \(call.args.positionals.count))") }
     let booted = try SimScreen.booted()
-    let listed = booted.map { "\($0.name)（\($0.udid)）" }.joined(separator: "、")
+    let listed = booted.map { "\($0.name) (\($0.udid))" }.joined(separator: ", ")
     let device: SimScreen.Device
     if let wanted = call.args.positionals.first {
       guard let match = booted.first(where: { $0.udid.caseInsensitiveCompare(wanted) == .orderedSame || $0.name.caseInsensitiveCompare(wanted) == .orderedSame }) else {
-        throw CLIError.invalid("没有开着的模拟器叫「\(wanted)」。" + (booted.isEmpty ? "一台都没开：先把它开起来、装好应用" : "开着的：\(listed)"))
+        throw CLIError.invalid("no booted simulator named \"\(wanted)\". " + (booted.isEmpty ? "None is booted: boot one and install the app first" : "Booted: \(listed)"))
       }
       device = match
     } else {
-      guard let only = booted.first else { throw CLIError.invalid("没有开着的模拟器：先把它开起来、装好应用，再运行 cuepad live sim") }
-      guard booted.count == 1 else { throw CLIError.invalid("开着 \(booted.count) 台模拟器，说要哪一台：cuepad live sim <UDID 或名字>。开着的：\(listed)") }
+      guard let only = booted.first else { throw CLIError.invalid("no booted simulator: boot one and install the app, then run cuepad live sim") }
+      guard booted.count == 1 else { throw CLIError.invalid("\(booted.count) simulators are booted; pick one: cuepad live sim <UDID or name>. Booted: \(listed)") }
       device = only
     }
     let url = URL(string: "http://localhost:\(try await SimServe.ensure(device))")!
     let (opened, _) = try openLive(call, url, session: session, name: "live sim")
-    let text = "模拟器「\(device.name)」的屏：" + opened + "重新构建、重装应用不用再发。\n"
+    let text = "Simulator \"\(device.name)\" screen: " + opened + "No need to resend after rebuilding or reinstalling.\n"
     return Reply(text: text, json: LiveOutput.fields.json(LiveOutput(session: session, url: url.absoluteString, found: false)))
   }
 }
@@ -54,20 +54,20 @@ enum SimServe {
         var status: Int32 = 0
         guard waitpid(pid, &status, WNOHANG) == pid else { continue }
         let said = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
-        guard said.contains(taken) else { throw CLIError.invalid("接不上模拟器「\(device.name)」的屏：\(said.trimmingCharacters(in: .whitespacesAndNewlines))") }
+        guard said.contains(taken) else { throw CLIError.invalid("can't connect to the screen of simulator \"\(device.name)\": \(said.trimmingCharacters(in: .whitespacesAndNewlines))") }
         try await Task.sleep(for: .milliseconds(300))
         if await ScreenServer.identity(port: port) == device.udid { return port }
         break
       }
     }
-    throw CLIError.invalid("接不上模拟器「\(device.name)」的屏：服务没起来（\(first)–\(first + 7) 这几个口都没听上）")
+    throw CLIError.invalid("can't connect to the screen of simulator \"\(device.name)\": the server didn't start (nothing listening on ports \(first)–\(first + 7))")
   }
 
   private static let taken = "port taken"
 
   /// 自成一个会话组、不接终端：起它的命令结束、Agent 收掉那条命令的进程组，它都留着。出错写进 `log`，它退出后 `ensure` 读了报给 Agent。
   private static func launch(_ arguments: [String], log: URL) throws -> pid_t {
-    guard let executable = Bundle.main.executablePath else { throw CLIError.invalid("找不到 cuepad 自己的路径") }
+    guard let executable = Bundle.main.executablePath else { throw CLIError.invalid("can't find cuepad's own path") }
     FileManager.default.createFile(atPath: log.path, contents: nil)
     var actions: posix_spawn_file_actions_t?
     var attributes: posix_spawnattr_t?
@@ -85,7 +85,7 @@ enum SimServe {
     defer { argv.forEach { free($0) } }
     var pid: pid_t = 0
     let status = posix_spawn(&pid, executable, &actions, &attributes, &argv, environ)
-    guard status == 0 else { throw CLIError.invalid("起不了模拟器屏的服务：\(String(cString: strerror(status)))") }
+    guard status == 0 else { throw CLIError.invalid("can't start the simulator screen server: \(String(cString: strerror(status)))") }
     return pid
   }
 
@@ -94,11 +94,11 @@ enum SimServe {
       FileHandle.standardError.write(Data((message + "\n").utf8))
       exit(1)
     }
-    guard arguments.count == 2, let port = UInt16(arguments[1]) else { fail("用法：cuepad \(entry) <UDID> <端口>") }
+    guard arguments.count == 2, let port = UInt16(arguments[1]) else { fail("usage: cuepad \(entry) <UDID> <port>") }
     do {
       let screen = try SimScreen(udid: arguments[0])
       let server = try ScreenServer(source: screen, port: port, identity: screen.device.udid, page: ScreenPage.html(title: screen.device.name, kind: .touchscreen(tall: screen.tall)))
-      do { try await server.start() } catch { fail("\(taken)：\(error)") }
+      do { try await server.start() } catch { fail("\(taken): \(error)") }
       let executable = Bundle.main.executablePath ?? ""
       let born = try? FileManager.default.attributesOfItem(atPath: executable)[.systemFileNumber] as? Int
       while screen.isBooted, (try? FileManager.default.attributesOfItem(atPath: executable)[.systemFileNumber] as? Int) == born {

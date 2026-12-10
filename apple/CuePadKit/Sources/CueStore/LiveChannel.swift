@@ -105,16 +105,16 @@ public enum LiveChannel {
     limit(fd, SO_RCVTIMEO, timeout)
     let body: Data
     do { body = try JSONEncoder().encode(request) + Data("\n".utf8) } catch { throw .broken("\(error)") }
-    guard writeAll(fd, body) else { throw .broken("写请求：\(String(cString: strerror(errno)))") }
+    guard writeAll(fd, body) else { throw .broken("writing the request: \(String(cString: strerror(errno)))") }
     var data = Data()
     var buffer = [UInt8](repeating: 0, count: 65_536)
     while true {
       let got = read(fd, &buffer, buffer.count)
       if got == 0 { break }
-      guard got > 0 else { throw errno == EAGAIN || errno == EWOULDBLOCK ? .timedOut : .broken("读应答：\(String(cString: strerror(errno)))") }
+      guard got > 0 else { throw errno == EAGAIN || errno == EWOULDBLOCK ? .timedOut : .broken("reading the reply: \(String(cString: strerror(errno)))") }
       data.append(buffer, count: got)
     }
-    do { return try JSONDecoder().decode(Reply.self, from: data) } catch { throw .broken("应答读不懂（\(data.count) 字节）") }
+    do { return try JSONDecoder().decode(Reply.self, from: data) } catch { throw .broken("unreadable reply (\(data.count) bytes)") }
   }
 
   public final class Server: Sendable {
@@ -133,7 +133,7 @@ public enum LiveChannel {
       guard bound == 0, chmod(path, 0o600) == 0, listen(listening, 32) == 0 else {
         let reason = String(cString: strerror(errno))
         close(listening)
-        throw Failure.broken("听 \(path)：\(reason)")
+        throw Failure.broken("listening on \(path): \(reason)")
       }
       _ = fcntl(listening, F_SETFL, fcntl(listening, F_GETFL) | O_NONBLOCK)
       fd = listening
@@ -182,12 +182,12 @@ public enum LiveChannel {
   }
 
   static func admit(_ request: Request, peer: pid_t?, store: CueStore) async -> String? {
-    guard !request.session.isEmpty else { return "请求里没有会话" }
+    guard !request.session.isEmpty else { return "the request has no session" }
     let owner: LiveServers.Owner
-    do { owner = try await store.liveOwner(request.session) } catch { return "读不出会话 \(request.session)：\(error)" }
+    do { owner = try await store.liveOwner(request.session) } catch { return "can't read session \(request.session): \(error)" }
     guard let process = owner.process, process.isRunning else { return nil }
     guard let peer, LiveServers.descends(peer, from: process) else {
-      return "会话 \(request.session) 的 Agent 进程（pid \(process.pid)）底下没有这条命令：环境变量里的会话不是发这条命令的那个，只能操作自己会话的活预览"
+      return "this command isn't running under session \(request.session)'s agent process (pid \(process.pid)): the session in the environment isn't the one sending this command, and you can act only on your own session's live preview"
     }
     return nil
   }
@@ -206,13 +206,13 @@ public enum LiveChannel {
     var buffer = [UInt8](repeating: 0, count: 65_536)
     while true {
       let got = read(fd, &buffer, buffer.count)
-      guard got > 0 else { return .failure("请求没读完") }
+      guard got > 0 else { return .failure("incomplete request") }
       data.append(buffer, count: got)
       if buffer[..<got].contains(UInt8(ascii: "\n")) { break }
-      guard data.count < requestLimit else { return .failure("请求太大") }
+      guard data.count < requestLimit else { return .failure("request too large") }
     }
     let line = data.prefix { $0 != UInt8(ascii: "\n") }
-    guard let request = try? JSONDecoder().decode(Request.self, from: line) else { return .failure("请求读不懂：命令行与 App 不是同一版") }
+    guard let request = try? JSONDecoder().decode(Request.self, from: line) else { return .failure("unreadable request: the command-line tool and the app are different versions") }
     return .success(request)
   }
 
@@ -252,7 +252,7 @@ public enum LiveChannel {
     var address = sockaddr_un()
     address.sun_family = sa_family_t(AF_UNIX)
     let bytes = Array(path.utf8)
-    guard bytes.count < capacity else { throw .broken("套接字路径超过 \(capacity - 1) 字节：\(path)") }
+    guard bytes.count < capacity else { throw .broken("socket path longer than \(capacity - 1) bytes: \(path)") }
     withUnsafeMutableBytes(of: &address.sun_path) { raw in
       raw.copyBytes(from: bytes)
       raw[bytes.count] = 0

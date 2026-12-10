@@ -79,7 +79,7 @@ struct RealLiveAgentTests {
             stranger.standardError = error
             #expect(try await stranger.runToExit() == 1)
             let refusal = String(decoding: error.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            #expect(refusal.contains("只能操作自己会话的活预览"), "\(refusal)")
+            #expect(refusal.contains("act only on your own session's live preview"), "\(refusal)")
             #expect(received.sessions == [session.sessionID])
         }
     }

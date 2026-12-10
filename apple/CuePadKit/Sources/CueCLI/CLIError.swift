@@ -22,15 +22,21 @@ extension CLIError {
     case let error as CLIError:
       self = error
     case CueStoreError.notFound:
-      self = .notFound("对象不存在或已被永久删除（move 的 --after 须是目标项目里的一条）")
+      self = .notFound("not found or permanently deleted (move --after must name a card in the target project)")
     case CueStoreError.blankTaskContent:
-      self = .invalid("任务内容不能为空")
+      self = .invalid("task text can't be empty")
     case CueStoreError.invalidProject:
-      self = .invalid("项目不存在或在回收站里（cuepad project list 查看可用项目）")
+      self = .invalid("project doesn't exist or is in Trash (see cuepad project list)")
     case CueStoreError.notAConflictCopy:
-      self = .invalid("这条不是冲突副本（cuepad conflicts list 查看副本 id）")
+      self = .invalid("not a conflict copy (see cuepad conflicts list for copy ids)")
     case CueStoreError.readOnlyLibrary:
-      self = CLIError(kind: .readOnly, message: "资料库是只读的，写不进去：多半是 Agent 的沙箱挡住了写入（如 Codex），在沙箱外重跑这条命令")
+      self = CLIError(kind: .readOnly, message: "the library is read-only: most likely the agent's sandbox blocks writes (e.g. Codex); rerun this command outside the sandbox")
+    case LibraryLocationError.relativePath(let key, let value):
+      self = .invalid("\(key) must be an absolute path, got \"\(value)\"")
+    case LibraryLocationError.releasedLibrary(let key):
+      self = .invalid("\(key) points at the release library, which local builds don't open: opening it would upgrade its schema, rewrite data, and sync it out. Use a copy to look at real data")
+    case LibraryLocationError.appGroupUnavailable(let id):
+      self = .invalid("can't access the shared container \(id)")
     case CueStoreError.previewUnreadable, CueStoreError.previewTooLarge, CueStoreError.previewUnsupported, CueStoreError.previewTitle:
       self = .invalid(error.localizedDescription)
     default:

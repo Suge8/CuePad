@@ -53,8 +53,8 @@ public enum PreviewKind: String, Codable, Sendable, CaseIterable {
 
   public static let supportedList = allCases.map { kind in
     let extensions = kind.types.flatMap { $0.tags[.filenameExtension] ?? [] }.filter { !unreadable.contains($0) }
-    return extensions.isEmpty || extensions == [kind.label.lowercased()] ? kind.label : "\(kind.label)（\(extensions.joined(separator: "、"))）"
-  }.joined(separator: "、")
+    return extensions.isEmpty || extensions == [kind.rawValue] ? kind.rawValue : "\(kind.rawValue) (\(extensions.joined(separator: ", ")))"
+  }.joined(separator: ", ")
 }
 
 public struct PreviewItem: Identifiable, Equatable, Sendable {
@@ -69,7 +69,7 @@ public struct PreviewItem: Identifiable, Equatable, Sendable {
 
   public static let maxBytes = 20_000_000
   public static let titleLimit = 40
-  public static let titleRule = "说清这份是什么、看哪里，用和用户对话的语言；一行、宽不过 \(titleLimit)（约 \(titleLimit / 2) 个汉字），同一次发的各不相同"
+  public static let titleRule = "say what it is and what to look at, in the language of your conversation with the user; one line, at most \(titleLimit) wide (CJK characters count 2), each different within one send"
 
   public var kind: PreviewKind? { PreviewKind(fileName: name) }
 
@@ -111,10 +111,10 @@ public enum PreviewTitleProblem: Equatable, Sendable {
 
   var phrase: String {
     switch self {
-    case .blank: "是空的"
-    case .multiline: "不止一行"
-    case .tooWide(let width): "宽 \(width)，超过 \(PreviewItem.titleLimit)"
-    case .repeated: "与同一次发的另一份重复"
+    case .blank: "is empty"
+    case .multiline: "has more than one line"
+    case .tooWide(let width): "is \(width) wide, over \(PreviewItem.titleLimit)"
+    case .repeated: "repeats another title in the same send"
     }
   }
 }
