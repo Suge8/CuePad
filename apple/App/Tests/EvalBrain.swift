@@ -7,14 +7,13 @@ import Testing
 @testable import CuePad
 
 /// 当 Cue 的大脑的真 Agent，用 `CUEPAD_CUE_EVAL_RUNTIME` 选（缺省由 cue-eval.sh 定）：`claude` 是 Claude Code（opus · medium，同用户的 Cue），
-/// `pi` 是 Pi（anthropic/claude-sonnet-5-5 · medium），`codex` 是 Codex（gpt-6.1-sol · medium）；
+/// `pi` 是 Pi（anthropic/claude-sonnet-5-5 · medium，要 API 密钥），`codex` 是 Codex（gpt-6.1-sol · medium）；
 /// `CUEPAD_CUE_EVAL_MODEL`、`CUEPAD_CUE_EVAL_EFFORT` 换模型与强度。`launch` 写一个起它的外壳，配置与 HOME 在临时目录，
 /// 继承来的 ANTHROPIC_*、XDG_* 清掉，登录在外壳起进程时现取、只进它的环境：
 /// - Claude Code 用它自己存在钥匙串里的那条（`ClaudeLogin`），配置目录 `CLAUDE_CONFIG_DIR` 在临时目录（不碰 ~/.claude）；
 /// - Codex 的配置目录 `CODEX_HOME` 在临时目录，只拷进 ~/.codex/auth.json（同"陌生人第一次打开"：没有 config.toml）；
-/// - Pi 的配置目录 `PI_CODING_AGENT_DIR` 在临时目录。模型是 anthropic/ 开头的用 `ANTHROPIC_OAUTH_TOKEN`，从 ~/.pi/agent/auth.json 的 anthropic.access
-///   只读地取。不拷 auth.json、不替它刷新：刷新会用掉一次性的刷新令牌，把用户挤下线；令牌过期就起不来，等他自己的 Pi 续上。
-///   别的提供方（如 `magpie/claude/claude-sonnet-5-5`）只拷进 ~/.pi/agent/models.json：提供方的地址与密钥写在里面，不碰登录。
+/// - Pi 的配置目录 `PI_CODING_AGENT_DIR` 在临时目录，只拷进 ~/.pi/agent/models.json：提供方的地址与密钥写在里面（如 `magpie/claude/claude-sonnet-5-5`），不碰登录；
+///   anthropic/ 开头的模型用评测环境里的 `ANTHROPIC_API_KEY`（同样带 TEST_RUNNER_ 前缀传），不借任何订阅登录。
 /// 开销从评测这边取：外壳把大脑的 stdout 另存一份到 `usage` 目录（每个大脑进程一个文件，`BrainUsage` 读），
 /// 用 bash 的进程替换接 tee 再 exec，大脑仍是外壳这个进程，退出码与流都不变。后台整理记忆的一次性大脑（做梦）同走这个外壳，
 /// 认法是它的工具服务带 `--dream`（Pi 在环境变量 CUEPAD_CUE_MCP 里，Claude Code 在 --mcp-config 的参数里），输出另存到 `usage/dream`。
@@ -43,50 +42,25 @@ struct EvalBrain {
 
     private static let codexAuth = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex/auth.json")
 
-    private static let piAuth = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".pi/agent/auth.json")
-
     private static let piModels = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".pi/agent/models.json")
-
-    /// 评测给 Pi 多加载的只读扩展：每次请求模型前记下系统提示首块是不是计费标识（在大脑自己的扩展之后加载，看到的是它们改过的），
-    /// 证明请求走的是带 Claude 订阅计费标识的那条路；什么都不改。
-    private static let billingLog = """
-        import { appendFileSync } from "node:fs";
-        const log = process.env.CUEPAD_EVAL_BILLING_LOG;
-        export default function (pi: any) {
-          pi.on("before_provider_request", (event: any) => {
-            const first = Array.isArray(event.payload?.system) ? event.payload.system[0]?.text : undefined;
-            if (log) appendFileSync(log, JSON.stringify({ billing: typeof first === "string" && first.startsWith("x-anthropic-billing-header:") }) + "\\n");
-          });
-        }
-        """
 
     func launch(in root: URL) throws -> CuePad.CueLaunch {
         let home = root.appending(path: "home"), usage = BrainUsage.directory(in: root)
         for directory in [home, usage] { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         let script = root.appending(path: "brain")
         let executable: URL, login: String
-        var extra = ""
         switch runtime {
         case .pi:
             executable = realPi
             let agent = root.appending(path: "pi-agent")
             try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
-            guard model.hasPrefix("anthropic/") else {
-                try FileManager.default.copyItem(at: Self.piModels, to: agent.appending(path: "models.json"))
-                login = "export PI_CODING_AGENT_DIR='\(agent.path)'"
-                break
+            try FileManager.default.copyItem(at: Self.piModels, to: agent.appending(path: "models.json"))
+            var apiKey = ""
+            if model.hasPrefix("anthropic/") {
+                let key = try #require(evalEnvironment["ANTHROPIC_API_KEY"], "Pi 用 anthropic/ 模型要 API 密钥：TEST_RUNNER_ANTHROPIC_API_KEY")
+                apiKey = " ANTHROPIC_API_KEY='\(key)'"
             }
-            let auth = try #require(
-                (try? JSONSerialization.jsonObject(with: Data(contentsOf: Self.piAuth))) as? [String: Any], "这台 Mac 上的 Pi 没登录")["anthropic"] as? [String: Any]
-            let expires = try #require(auth?["expires"] as? Double, "Pi 没有 Anthropic 的登录")
-            try #require(Date(timeIntervalSince1970: expires / 1000) > .now, "Pi 的 Anthropic 令牌已过期：等用户自己的 Pi 续上，评测不替它刷新")
-            let billing = root.appending(path: "billing-log.ts")
-            try Self.billingLog.write(to: billing, atomically: true, encoding: .utf8)
-            login = """
-                ANTHROPIC_OAUTH_TOKEN=$(/usr/bin/plutil -extract anthropic.access raw -o - '\(Self.piAuth.path)') || exit 1
-                export ANTHROPIC_OAUTH_TOKEN PI_CODING_AGENT_DIR='\(agent.path)' CUEPAD_EVAL_BILLING_LOG='\(BrainUsage.billingLog(in: root).path)'
-                """
-            extra = " -e '\(billing.path)'"
+            login = "export PI_CODING_AGENT_DIR='\(agent.path)'" + apiKey
         case .codex:
             executable = try #require(ExecutableLocator.standard.candidates("codex").first, "需要 codex")
             let config = root.appending(path: "codex-home")
@@ -114,7 +88,7 @@ struct EvalBrain {
             previous=; for arg in "$@"; do [[ $previous == --mcp-config && $arg == *--dream* ]] && out='\#(BrainUsage.dreamDirectory(in: root).path)'; previous=$arg; done
             mkdir -p "$out"
             exec > >(exec tee "$out/$(date +%s)-$$.jsonl")
-            exec '\#(executable.path)' "$@"\#(extra)
+            exec '\#(executable.path)' "$@"
             """#.write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         return CuePad.CueLaunch(executable: script, path: executable.deletingLastPathComponent().path + ":/usr/bin:/bin", agents: [])
