@@ -7,3 +7,5 @@ apple/CuePadKit/Tests/CueBridgeTests/Fixtures/opencode/imageToolResult.json
 **/*.xcstrings
 # 状态标的几何：由 design/tools/cue-symbols.py 导出
 apple/App/Sources/UI/Shared/Theme/InkStateGeometry.swift
+# 第三方许可原文（逐字照抄上游，按组件一节），随包整份显示，不拆
+THIRD-PARTY-NOTICES.md

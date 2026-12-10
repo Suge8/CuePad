@@ -63,6 +63,10 @@ struct WideMetrics {
     let cueFits: Bool
     let room: Int
 
+    /// 主区：会话条右沿到 Cue 栏左沿。新会话、新任务这类长开的输入卡在这里居中、离顶 `inputTop`，两端同一处，不压到两栏上。
+    var mainInsets: EdgeInsets { EdgeInsets(top: 0, leading: rail, bottom: 0, trailing: cue) }
+    static let inputTop: CGFloat = 0.22
+
     var kinds: [Kind] { order.map(\.kind) }
     var split: Bool { order.count > 1 }
     func narrowest(_ index: Int) -> CGFloat { order[index].kind.narrowest }

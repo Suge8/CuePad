@@ -36,6 +36,7 @@
 		E10000000000000000000014 /* CueAgent in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = E10000000000000000000013 /* CueAgent */; };
 		F1000000000000000000A003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = F1000000000000000000A002 /* Sparkle */; };
 		F2000000000000000000A003 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = F2000000000000000000A002 /* WebRTC */; };
+		A10000000000000000000F04 /* THIRD-PARTY-NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F03 /* THIRD-PARTY-NOTICES.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -142,6 +143,7 @@
 		C1000000000000000000E002 /* CuePad-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "CuePad-macOS.entitlements"; sourceTree = "<group>"; };
 		C1000000000000000000E004 /* CuePad-macOS-local.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "CuePad-macOS-local.entitlements"; sourceTree = "<group>"; };
 		F1000000000000000000A004 /* CuePad-macOS-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "CuePad-macOS-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000000F03 /* THIRD-PARTY-NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = "THIRD-PARTY-NOTICES.md"; path = "../THIRD-PARTY-NOTICES.md"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -283,6 +285,7 @@
 				A10000000000000000000021 /* Tests */,
 				A10000000000000000000022 /* Strings */,
 				A10000000000000000000F02 /* FakeExtension.swift */,
+				A10000000000000000000F03 /* THIRD-PARTY-NOTICES.md */,
 				E10000000000000000000002 /* CueCLI */,
 				E20000000000000000000002 /* CueScreen */,
 				E2000000000000000000000D /* CueScreenHost */,
@@ -575,6 +578,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000F04 /* THIRD-PARTY-NOTICES.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

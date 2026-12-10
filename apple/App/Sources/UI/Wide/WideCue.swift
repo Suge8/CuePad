@@ -20,6 +20,7 @@ struct CueButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(PressStyle(.button))
+        .glass(in: .circle)
         .help(shown ? "收起 \(cue.name)" : fits ? "放回 \(cue.name)" : "看 \(cue.name)")
         .accessibilityLabel(cue.name)
         .accessibilityValue(shown ? Text("开着") : Text("收着"))

@@ -82,14 +82,18 @@ private struct CueNoteLine: View {
         link(places, row: CueNoteRow(time: round.date, tint: tint(places)) { glyph(places) } text: { words(places) })
     }
 
+    /// 放不下先截名字、事由整句留着；名字截到最短一行还放不下就折成两行（名字留长一点），不截事由。
     private func words(_ places: [CueWakeHeader.Place]) -> some View {
         ViewThatFits(in: .horizontal) {
             counted(line(places)).fixedSize()
-            if places.count == 1 {
-                counted(line(places.map { $0.titled($0.title.clipped(14)) })).fixedSize()
-                counted(line(places.map { $0.titled($0.title.clipped(8)) }))
-            }
+            counted(line(Self.clipped(places, 14))).fixedSize()
+            counted(line(Self.clipped(places, 8))).fixedSize()
+            counted(line(Self.clipped(places, 14))).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private static func clipped(_ places: [CueWakeHeader.Place], _ limit: Int) -> [CueWakeHeader.Place] {
+        places.map { $0.titled($0.title.clipped(limit)) }
     }
 
     private func counted(_ line: Text) -> some View {
@@ -209,6 +213,7 @@ struct CueNoteRow<Glyph: View, Words: View>: View {
             }
         }
         .font(Typography.caption)
+        .padding(.vertical, Spacing.hair)
         .frame(minHeight: CueNoteRows.height)
         .contentShape(.rect)
         #if os(macOS)
@@ -220,7 +225,12 @@ struct CueNoteRow<Glyph: View, Words: View>: View {
 
 enum CueNoteRows {
     static let timeWidth: CGFloat = 62
+    /// 触屏上一行就是一颗钮，行高给到手指点得准的高（字不变大，行距拉开）。
+    #if os(iOS)
+    static let height = ControlSize.target
+    #else
     static let height: CGFloat = Note.lineHeight + 4
+    #endif
 }
 
 extension CueChange.Kind {

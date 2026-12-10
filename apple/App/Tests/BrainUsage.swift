@@ -13,14 +13,6 @@ nonisolated struct BrainUsage {
     static let header = "输入 | 缓存读 | 缓存写 | 输出 | 费用"
     var cells: String { "\(input) | \(cacheRead) | \(cacheWrite) | \(output) | $\(String(format: "%.4f", cost))" }
 
-    static func billingLog(in root: URL) -> URL { root.appending(path: "billing.jsonl") }
-
-    static func billing(in root: URL) -> (requests: Int, marked: Int) {
-        let requests = ((try? String(contentsOf: billingLog(in: root), encoding: .utf8)) ?? "").split(separator: "\n")
-            .compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
-        return (requests.count, requests.count { $0["billing"] as? Bool == true })
-    }
-
     static func directory(in root: URL) -> URL { root.appending(path: "usage", directoryHint: .isDirectory) }
     static func dreamDirectory(in root: URL) -> URL { directory(in: root).appending(path: "dream", directoryHint: .isDirectory) }
 

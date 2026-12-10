@@ -1,0 +1,11 @@
+# 工作流里的第三方 action 钉在提交号上（防标签被挪走），由它每周提 PR 跟进新版本；只管 github-actions，
+# Swift 依赖是钉了校验值的二进制包（apple/Vendor），不归它管。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

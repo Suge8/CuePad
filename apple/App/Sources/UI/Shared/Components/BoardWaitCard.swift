@@ -69,19 +69,23 @@ private struct BoardWaitFace: View {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                     if held.item?.task.isPinned == true { BoardPin() }
                     BoardCardTitle(held.title).foregroundStyle(palette.ink)
-                    Text(held.shown.label).font(TaskMetrics.captionBold).foregroundStyle(palette.waiting).fixedSize()
-                        .padding(.leading, Spacing.hair)
                 }
                 .font(Typography.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
                 AgentMark(session: held.session, font: TaskMetrics.caption, named: false)
             }
-            if let ask {
-                Text(verbatim: ask).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                    .lineLimit(row ? 1 : Self.lines).multilineTextAlignment(.leading)
-            }
+            Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
+                .lineLimit(row ? 1 : Self.lines).multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
+    }
+
+    private var line: AttributedString {
+        var status = AttributedString(held.shown.label)
+        status.font = TaskMetrics.captionBold
+        status.foregroundColor = palette.waiting
+        guard let ask else { return status }
+        return status + AttributedString("  " + ask)
     }
 
     private static let lines = 2

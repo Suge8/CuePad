@@ -12,8 +12,6 @@ import Foundation
 ///   追加上去，所以给一个空的追加项挡掉它（空串不追加任何东西）；
 /// - 工具只有扩展登记的与内置的 `read`（`-nbt` 关掉内置工具、留着扩展的，`+read` 再加回它）：Cue 只读文件核对证据，搜代码交给会话；
 /// - 就地换走 `set_model`（`提供方/模型` 拆开）再 `set_thinking_level`（换模型时 Pi 会按新模型重取强度，所以强度在后）；都只改这个进程，不写 Pi 的设置；
-/// - 用 Claude 订阅时把请求标成 Claude Code 的（随包的扩展 claude-subscription.ts，做法见它文件开头的注释）：`-ne` 下用户自己装的同类扩展不加载，
-///   不带这些标识的订阅请求会扣额外用量；
 /// - OpenAI Responses 与 Codex Responses 的 fast 由随包扩展在请求前写 `service_tier=priority`；配置改变后重启大脑；
 /// - 提示缓存用长的一档（`PI_CACHE_RETENTION=long`：Anthropic 1 小时，OpenAI 24 小时，提供方不支持的照常）；
 /// - 开新会话走 `new_session`：Pi 按启动参数重建整个运行时（扩展与它起的工具服务都重起），所以就地换过的模型与强度随后再交一次；
@@ -32,14 +30,7 @@ final class PiBrain: HostedSession {
     private var nextID = 0
     private(set) var seesImages = false
     private var window: Int?
-    static let subscription = Bundle.module.url(forResource: "claude-subscription", withExtension: "ts")!
     static let tools = Bundle.module.url(forResource: "cue-tools", withExtension: "ts")!
-
-    private static func claude(_ config: CueBrainConfig) -> String {
-        let path = (config.environment["PATH"] ?? "").split(separator: ":").map { URL(filePath: String($0), directoryHint: .isDirectory) }
-        let locator = ExecutableLocator(searchDirectories: path + ExecutableLocator.standard.searchDirectories)
-        return locator.candidates(ClaudeCodeRuntime.facts.command).first?.path ?? ClaudeCodeRuntime.facts.command
-    }
     private var configured: (model: String?, effort: ThinkingLevel?) = (nil, nil)
     private var turn: Turn?
     private var unreceived: [UUID] = []
@@ -54,7 +45,7 @@ final class PiBrain: HostedSession {
             let prompt = directory.appending(path: "system-prompt.md")
             try config.systemPrompt.write(to: prompt, atomically: true, encoding: .utf8)
             var arguments = [
-                "--mode", "rpc", "--no-session", "--offline", "-ne", "-na", "-e", Self.tools.path, "-e", Self.subscription.path,
+                "--mode", "rpc", "--no-session", "--offline", "-ne", "-na", "-e", Self.tools.path,
                 "-ns", "-nc", "-np", "--no-themes", "--system-prompt", prompt.path, "--append-system-prompt", "", "-nbt", "--tools", "+read",
             ]
             if config.fast { arguments += ["-e", PiExtensionBundle.url.appending(path: "cue-fast.ts").path] }
@@ -62,7 +53,7 @@ final class PiBrain: HostedSession {
             if let effort = config.effort { arguments += ["--thinking", effort.rawValue] }
             let process = try await ChildProcess(
                 config.executable, arguments, directory: config.workingDirectory, environment: config.launchEnvironment(adding: [
-                    "PI_CACHE_RETENTION": "long", "CUEPAD_CLAUDE": Self.claude(config), "CUEPAD_CUE_MCP": jsonString(config.mcp),
+                    "PI_CACHE_RETENTION": "long", "CUEPAD_CUE_MCP": jsonString(config.mcp),
                     "CUEPAD_TOOLS_DOWN": CueToolsDown.marker,
                 ]),
                 placement: .group, input: .pipe, output: .lines, timing: config.timing)

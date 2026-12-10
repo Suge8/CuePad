@@ -153,6 +153,8 @@ struct ReplyBar: View {
 
     private func notice(_ text: LocalizedStringResource, icon: Icon) -> some View {
         Label(text, icon: icon)
+            // 合并：图标是按名字取的图，单独成元素时读屏念出素材名
+            .accessibilityElement(children: .ignore).accessibilityLabel(Text(text))
             .font(Typography.secondary).foregroundStyle(palette.ink2)
             .padding(.horizontal, Spacing.block).frame(maxWidth: .infinity, minHeight: Self.noticeHeight, alignment: .leading)
             .glass(in: .rect(cornerRadius: Radius.field))
