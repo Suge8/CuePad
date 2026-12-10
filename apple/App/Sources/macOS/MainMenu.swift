@@ -45,6 +45,15 @@ enum MainMenu {
         main.addItem(submenu(title: LocalizedStringResource("显示", table: "Menu"), items: [
             .item(LocalizedStringResource("搜索", table: "Menu"), #selector(AppDelegate.toggleSearch(_:)), "k"),
             .item(LocalizedStringResource("进展", table: "Menu"), #selector(AppDelegate.showProgress(_:)), "T"),
+            // 标题是项目名，没那么多项目的藏起（`AppDelegate.validateMenuItem`）
+            .submenu(LocalizedStringResource("项目", table: "Menu"), (1...9).map { .item(LocalizedStringResource("项目 \($0)", table: "Menu"), #selector(AppDelegate.showProject(_:)), "\($0)", tag: $0) }),
+            .separator,
+            // 同 Safari、终端、Xcode 换标签的键
+            .item(LocalizedStringResource("上一个会话", table: "Menu"), #selector(AppDelegate.previousSession(_:)), "{"),
+            .item(LocalizedStringResource("下一个会话", table: "Menu"), #selector(AppDelegate.nextSession(_:)), "}"),
+            // 同 Xcode 的"跳到下一个问题"
+            .item(LocalizedStringResource("下一个等你的会话", table: "Menu"), #selector(AppDelegate.nextWaiting(_:)), "'"),
+            .separator,
             // macOS 标准的显示/隐藏侧栏；不用 ⌘\：常见的 1Password 把它占作全局快捷键，按键到不了 App
             .item(LocalizedStringResource("侧栏", table: "Menu"), #selector(AppDelegate.toggleCueSidebar(_:)), "s", [.control, .command]),
             .item(LocalizedStringResource("右栏", table: "Menu"), #selector(AppDelegate.toggleCueColumn(_:)), "i", [.control, .command]),
@@ -73,6 +82,9 @@ enum MainMenu {
             item.keyEquivalentModifierMask = key.shift ? [.command, .shift] : .command
             item.tag = key.rawValue
         }
+        menu.addItem(.separator())
+        // 同终端、Xcode 停下在跑的那个键
+        menu.addItem(withTitle: String(localized: "打断本轮", table: "Menu"), action: #selector(AppDelegate.interruptTurn(_:)), keyEquivalent: ".")
         let holder = NSMenuItem()
         holder.title = menu.title
         holder.submenu = menu
@@ -81,6 +93,7 @@ enum MainMenu {
 
     private enum Entry {
         case item(LocalizedStringResource, Selector, String, NSEvent.ModifierFlags = .command, tag: Int = 0)
+        case submenu(LocalizedStringResource, [Entry])
         case separator
     }
 
@@ -92,6 +105,7 @@ enum MainMenu {
                 let item = menu.addItem(withTitle: String(localized: title), action: action, keyEquivalent: key)
                 item.keyEquivalentModifierMask = modifiers
                 item.tag = tag
+            case let .submenu(title, items): menu.addItem(submenu(title: title, items: items))
             case .separator: menu.addItem(.separator())
             }
         }

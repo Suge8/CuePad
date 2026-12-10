@@ -1009,6 +1009,22 @@
         }
       }
     },
+    "%@ 的会话 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ session %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 的会话 %2$@"
+          }
+        }
+      }
+    },
     "%@ 的全局规则" : {
       "localizations" : {
         "en" : {
@@ -5460,6 +5476,22 @@
         }
       }
     },
+    "上一个会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Session"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个会话"
+          }
+        }
+      }
+    },
     "上一个（←）" : {
       "localizations" : {
         "en" : {
@@ -5728,6 +5760,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个"
+          }
+        }
+      }
+    },
+    "下一个会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Session"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个会话"
+          }
+        }
+      }
+    },
+    "下一个等你的会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Session Needing You"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个等你的会话"
           }
         }
       }
@@ -6297,7 +6361,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To a new session"
+            "value" : "Hand off to a new session"
           }
         },
         "zh-Hans" : {
@@ -6832,6 +6896,22 @@
         }
       }
     },
+    "会话条上没有会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sessions in the sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话条上没有会话"
+          }
+        }
+      }
+    },
     "会话正在休眠，确认结果后才能关联或发送" : {
       "localizations" : {
         "en" : {
@@ -6860,6 +6940,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话直连 OpenCode 的后台服务，不用另装。"
+          }
+        }
+      }
+    },
+    "会话记录：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcript: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话记录：%@"
           }
         }
       }
@@ -14233,7 +14329,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Interrupt"
+            "value" : "Interrupt Turn"
           }
         },
         "zh-Hans" : {
@@ -14896,6 +14992,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接到正文后面"
+          }
+        }
+      }
+    },
+    "接着「%@」做下去，先看它最后几轮做到了哪。%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick up where “%1$@” left off; read its last few turns first to see how far it got. %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接着「%1$@」做下去，先看它最后几轮做到了哪。%2$@"
           }
         }
       }
@@ -18792,6 +18904,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有等你的事"
+          }
+        }
+      }
+    },
+    "没有等你的会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sessions need you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有等你的会话"
           }
         }
       }

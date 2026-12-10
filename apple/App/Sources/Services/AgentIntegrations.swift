@@ -83,9 +83,19 @@ final class AgentIntegrations {
 
     /// Pi 只能在它的终端界面里登录：开一个终端窗口跑 Pi（带上 CuePad 起它时的环境），你在里面输入 /login。
     func openPiLogin() async throws {
-        guard let executable = statuses[.pi]?.executable else { return }
-        let script = FileManager.default.temporaryDirectory.appending(path: "cuepad-pi-login.command")
-        try await Data(integration.piLoginScript(executable: executable).utf8).write(to: script, options: .atomic)
+        try await openInTerminal(.pi, as: "pi-login")
+    }
+
+    /// 在用户默认的终端里接着这个会话（各家的续接参数，`AgentFacts.resume`），在会话的工作目录里起。
+    func resumeInTerminal(_ session: SessionState, in directory: URL) async throws {
+        guard let kind = session.agent.known else { return }
+        try await openInTerminal(kind, arguments: kind.facts.resume(session.sessionID), in: directory, as: "resume")
+    }
+
+    private func openInTerminal(_ kind: AgentKind, arguments: [String] = [], in directory: URL? = nil, as name: String) async throws {
+        guard let executable = statuses[kind]?.executable else { throw SendError.noAgent(mac: nil) }
+        let script = FileManager.default.temporaryDirectory.appending(path: "cuepad-\(name).command")
+        try await Data(integration.terminalScript(kind, executable: executable, arguments: arguments, in: directory).utf8).write(to: script, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         NSWorkspace.shared.open(script)
     }
