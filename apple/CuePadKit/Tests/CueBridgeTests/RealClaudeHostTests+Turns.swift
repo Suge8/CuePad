@@ -54,6 +54,37 @@ extension RealClaudeHostTests {
         }
     }
 
+    /// 模型地址是不转 auto 安全检查的网关（这里的假模型就是）：头一回被拒就换成逐条问，被拒的那一步重做时经 CuePad 问，批准了命令跑成。
+    /// 补给模型的那句话不显示在对话里，被拒到重做之间会话不歇下（不报做完）。
+    @Test func aGatewayWithoutAutoModesCheckAsksEachStepInstead() async throws {
+        try await ClaudeTestbed.run { testbed in
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            let touched = testbed.work.appending(path: "gateway.txt")
+            // 在工作目录里 touch 算改文件，auto 不经安全检查就放行；python3 写文件要检查
+            let command = #"python3 -c "open('\#(touched.path)', 'w')""#
+            let touch = FakeReply.call("Bash", ["command": command, "description": "touch"])
+            testbed.on("GATEWAY") { $0.step == 0 ? touch : .say(FileManager.default.fileExists(atPath: touched.path) ? "DONE" : "REFUSED") }
+
+            let log = ChangeLog(testbed.bridge)
+            try await testbed.bridge.send(SessionMessage(text: "GATEWAY touch it"), to: id)
+            try await eventually("被拒后换成逐条问，重做那一步时问你") { testbed.bridge.session(id: id)?.question != nil }
+            let permission = try #require(testbed.bridge.session(id: id)?.question)
+            #expect(permission.text.contains(touched.path), "\(permission.text)")
+            #expect(!FileManager.default.fileExists(atPath: touched.path), "没答之前不跑")
+            try await testbed.bridge.answer(.confirmed(true), to: try #require(permission.promptID), in: id)
+
+            try await eventually("命令跑成、这一轮做完") {
+                FileManager.default.fileExists(atPath: touched.path) && testbed.bridge.session(id: id)?.state == .settled
+            }
+            try await testbed.waitForDraftLanded(id)
+            let said = try testbed.transcript(testbed.bridge.session(id: id)?.sessionFile).messages
+            #expect(said.last?.text == "DONE", "\(said.map(\.text))")
+            #expect(!said.contains { $0.text.contains("Retry the step") }, "补的那句不显示：\(said.map(\.text))")
+            #expect(log.settles == 1, "被拒的那一轮收尾时不歇下：\(log.states)")
+        }
+    }
+
     @Test func stoppingARunningToolEndsItsCommand() async throws {
         try await ClaudeTestbed.run(settings: #"{"permissions": {"allow": ["Bash"]}}"#) { testbed in
             try testbed.startConnected()
