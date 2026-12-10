@@ -1110,18 +1110,18 @@
         }
       }
     },
-    "%@没能存进这台设备，已跳过" : {
+    "%@没能存进这台设备，下次同步会再试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ couldn't be saved on this device and was skipped"
+            "value" : "%@ couldn't be saved on this device. Will retry on next sync."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@没能存进这台设备，已跳过"
+            "value" : "%@没能存进这台设备，下次同步会再试"
           }
         }
       }

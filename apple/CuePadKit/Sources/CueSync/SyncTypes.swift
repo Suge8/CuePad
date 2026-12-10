@@ -65,7 +65,8 @@ public struct SyncIssue: Equatable, Sendable {
 
   func sameAs(_ other: SyncIssue) -> Bool { kind == other.kind && recordName == other.recordName }
 
-  var isFailure: Bool { kind != .incoming }
+  /// 收到的内容里，没能落库的算（之后每次拉取重取，落进去了才消掉）；认不出、跳过的不算。
+  var isFailure: Bool { kind != .incoming || problem == .local }
 }
 
 extension Error {

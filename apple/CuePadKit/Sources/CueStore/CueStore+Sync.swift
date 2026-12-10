@@ -44,6 +44,13 @@ package struct SyncRow: Codable, Equatable, Sendable {
 package enum RemoteChange: Sendable {
   case save(SyncRow, systemFields: Data, serverAt: Date? = nil)
   case delete(SyncKey)
+
+  package var key: SyncKey {
+    switch self {
+    case .save(let row, _, _): SyncKey(table: row.table, id: row.id)
+    case .delete(let key): key
+    }
+  }
 }
 
 package struct SyncChange: Sendable {

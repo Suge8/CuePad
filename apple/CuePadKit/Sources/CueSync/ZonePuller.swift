@@ -166,7 +166,21 @@ actor ZonePuller {
       if batch.token != token { try await coordinator.setToken(batch.token) }
       token = batch.token
     } while batch.moreComing
-    return changed
+    return try await retryUnapplied() || changed
+  }
+
+  /// 之前落库失败的记录按记录名重取（`SyncCoordinator.unappliedRecords`）；服务器上已没有的照删除落。
+  private func retryUnapplied() async throws -> Bool {
+    let unapplied = try await coordinator.unappliedRecords()
+    guard !unapplied.isEmpty else { return false }
+    let ids = unapplied.keys.sorted().map(coordinator.recordID)
+    let found = Set(try await fetch(ids).map(\.recordID))
+    let gone = ids.filter { !found.contains($0) }.compactMap { id in unapplied[id.recordName].map { (id, $0.rawValue) } }
+    if !gone.isEmpty {
+      try live()
+      try await coordinator.pulled([], gone)
+    }
+    return !found.isEmpty || !gone.isEmpty
   }
 
   /// 按记录名分批取当前版本落库，交回服务器上还在的。

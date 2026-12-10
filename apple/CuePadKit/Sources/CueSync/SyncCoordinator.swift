@@ -10,6 +10,7 @@ actor SyncCoordinator {
   static let accountKey = "account"
   static let zoneBirthKey = "zoneBirth"
   static let pulledFieldsKey = "pulledFields"
+  static let unappliedKey = "unapplied"
   static let syncedFields = Table.synced.flatMap { table in table.syncedFields.map { "\(table.rawValue).\($0.name)" } }.sorted()
   static func encode(_ fields: [String]) -> Data { Data(fields.joined(separator: "\n").utf8) }
 
@@ -172,6 +173,12 @@ actor SyncCoordinator {
 
   func notePulledFields() async throws { try await store.setSyncState(Self.pulledFieldsKey, Self.encode(Self.syncedFields)) }
 
+  /// 落库失败的记录（`applyFetched`），记录名 → 表：令牌照样往前走，之后每次拉取按记录名重取（`ZonePuller.retryUnapplied`），落进去了才划掉。
+  func unappliedRecords() async throws -> [String: Table] {
+    guard let stored = try await store.syncState(Self.unappliedKey) else { return [:] }
+    return try JSONDecoder().decode([String: Table].self, from: stored)
+  }
+
   func loadToken() async {
     do { _ = try await token() } catch { failed(error) }
   }
@@ -303,7 +310,7 @@ actor SyncCoordinator {
     facts = next
   }
 
-  func recordID(_ name: String) -> CKRecord.ID { CKRecord.ID(recordName: name, zoneID: zoneID) }
+  nonisolated func recordID(_ name: String) -> CKRecord.ID { CKRecord.ID(recordName: name, zoneID: zoneID) }
 }
 
 struct SyncPaused: Error {}

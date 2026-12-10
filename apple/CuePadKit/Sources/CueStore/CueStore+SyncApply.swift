@@ -20,7 +20,7 @@ extension CueStore {
         } catch {
           try db.exec("ROLLBACK TO remote")
           try db.exec("RELEASE remote")
-          failures.append(RemoteFailure(recordName: change.recordName, message: "\(error)"))
+          failures.append(RemoteFailure(recordName: change.key.id, message: "\(error)"))
         }
       }
       try reconcileDeliveryReceipts(changes)
@@ -234,13 +234,6 @@ extension RemoteChange {
     switch self {
     case .save(let row, _, _): row.table == .cards ? UUID(uuidString: row.id) : nil
     case .delete(let key): key.table == .cards ? UUID(uuidString: key.id) : nil
-    }
-  }
-
-  fileprivate var recordName: String {
-    switch self {
-    case .save(let row, _, _): row.id
-    case .delete(let key): key.id
     }
   }
 }
