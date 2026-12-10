@@ -43,6 +43,7 @@ struct BoardTaskCard: View {
         .help(tip)
         .taskSpoken(task, title: title, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }) { menu }
         .completionAsks(claiming: task.id)
+        .taskBubbleAnchor(task.id, column: column)
     }
 
     private func title(resting: Bool) -> some View {
