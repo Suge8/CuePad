@@ -25,10 +25,7 @@ final class ClaudeHostedSession: SessionLink {
     var clearing: [UUID] = []
     let clearWaits: PendingReplies<UUID, Void>
     private var apiError: String?
-    /// 已从 auto 换成逐条问（`askEachStep`）：一个进程只换一次
-    private var askingEachStep = false
-    /// 补的那句"重做被拒的那一步"还没被接走：被拒的那一轮先收尾时会话不歇下，等它接着跑（同 `tasks.owedSince`）
-    private var retry: (uuid: String, since: Date, held: Bool)?
+    private var fallback = AutoFallback.auto
     /// 报过的上下文用量（`TurnEvent.context`）：用量随每条回答来，窗口到这一轮收尾（`result` 的 `modelUsage`）才知道
     private var contextUsed: Int?
     private var contextWindow: Int?
@@ -141,8 +138,8 @@ final class ClaudeHostedSession: SessionLink {
             result(message, at: now)
         case "rate_limit_event":
             if let report = ClaudeCode.quota(message, at: now) { bridge?.emit(.quota(report)) }
-        case "command_lifecycle" where message["state"]?.string == "started" && message["command_uuid"]?.string == retry?.uuid:
-            retry = nil
+        case "command_lifecycle" where message["state"]?.string == "started" && fallback.awaits(message["command_uuid"]?.string):
+            fallback = .asking
             emit(.turnStarted)
         case "command_lifecycle" where message["state"]?.string == "started":
             emit(.turnStarted)
@@ -204,8 +201,8 @@ final class ClaudeHostedSession: SessionLink {
         }
         emit(.turnFinished)
         apiError = nil
-        retry?.held = true
-        if let owed = tasks.owedSince ?? retry?.since { emit(.turnStarted, at: owed) }
+        if case .retrying(let uuid, let since, _) = fallback { fallback = .retrying(uuid: uuid, since: since, held: true) }
+        if let owed = tasks.owedSince ?? fallback.since { emit(.turnStarted, at: owed) }
     }
 
     private func failure(of result: JSONValue) -> String? {
@@ -265,10 +262,9 @@ final class ClaudeHostedSession: SessionLink {
     /// auto 的安全检查在这个会话里不跑，要检查的每一步都被拒、会话卡住：换成逐条问，要批准的每一步照常经 CuePad 问用户（`asked`）；
     /// 再补一句不显示的话（`isSynthetic`），让模型重做被拒的那一步（拒绝的原话叫它别再试）。大脑不挂桥、答不了权限请求，换了也是拒，不换。
     private func askEachStep(at now: Date) {
-        guard bridge != nil, !askingEachStep, let stream else { return }
-        askingEachStep = true
+        guard bridge != nil, case .auto = fallback, let stream else { return }
         let uuid = UUID().uuidString
-        retry = (uuid, now, false)
+        fallback = .retrying(uuid: uuid, since: now, held: false)
         Task { [weak self] in
             do {
                 _ = try await stream.request(["subtype": "set_permission_mode", "mode": .string(ClaudeCodeRuntime.askingMode)])
@@ -281,10 +277,11 @@ final class ClaudeHostedSession: SessionLink {
         }
     }
 
+    /// 换模式或补话没送进去：回到 auto，下回被拒再试。补的话没进去就不会有它的 `command_lifecycle`，所以这时一定还在 `retrying`；
+    /// 被拒那一轮的 `result` 已到（`held`）时会话是为补的话撑着的，在这里收尾，没到时由它照常收尾。
     private func retryFailed() {
-        askingEachStep = false
-        guard let held = retry?.held else { return }
-        retry = nil
+        guard case .retrying(_, _, let held) = fallback else { return }
+        fallback = .auto
         if held { emit(.turnFinished) }
         publish(at: .now)
     }
@@ -293,6 +290,18 @@ final class ClaudeHostedSession: SessionLink {
         The permission mode is now default instead of auto: each action that needs approval is asked of the user instead of being refused. \
         Retry the step that was refused.
         """
+
+    /// 从 auto 换成逐条问走到哪了，一个进程只换一次。`retrying`：补的那句"重做被拒的那一步"还没被接走。
+    /// 它是 `priority: next`，可能在被拒那一轮的 `result` 之前就被并进这一轮（接走即 `asking`，`result` 照常收尾），
+    /// 也可能排在 `result` 之后：那时 `held`，会话不歇下，等它接着跑（同 `tasks.owedSince`）。
+    private enum AutoFallback {
+        case auto
+        case retrying(uuid: String, since: Date, held: Bool)
+        case asking
+
+        var since: Date? { if case .retrying(_, let since, _) = self { since } else { nil } }
+        func awaits(_ command: String?) -> Bool { if case .retrying(let uuid, _, _) = self { command == uuid } else { false } }
+    }
 
     func publish(at now: Date) {
         guard let id else { return }

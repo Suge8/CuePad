@@ -22,6 +22,8 @@ extension ClaudeCodeRuntime {
     nonisolated static let hostedMode = "auto"
     /// auto 模式的安全检查在这个会话里不跑时，被拒那一步的 `system/permission_denied` 带的原因码（`decision_reason_code`，它专给宿主程序认的）。
     /// 2.1.332 起这个检查只在 Anthropic 的服务端跑，模型地址是不转它的网关（自建网关、`ANTHROPIC_BASE_URL`）时，要检查的每一步（Bash 等）都拒。
+    /// 起会话时看不出会不会这样：`initialize` 不说（官方地址与网关逐字段相同，`supportsAutoMode` 都是 true），转发它的网关照样能用 auto，
+    /// 拒过之后检查还可能回来；所以照它逐条报的这个码换，不按模型地址猜。
     nonisolated static let autoModeUnchecked = "auto_mode_no_check_in_session"
     /// 那时换成的模式（`set_permission_mode`）：要批准的每一步经 `--permission-prompt-tool stdio` 问宿主，不再拒。
     nonisolated static let askingMode = "default"
