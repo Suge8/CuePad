@@ -21,15 +21,6 @@ import Testing
     #expect(generated == committed, "记录映射变了：运行 TEST_RUNNER_CUEPAD_REGENERATE_SCHEMA=1 apple/scripts/xc.sh test kit -only-testing:CueSyncTests/CloudKitSchemaTests 重新生成，再导入开发环境（apple/CloudKit/AGENTS.md）")
   }
 
-  @Test func everyColumnOfASyncedTableIsDeclaredExactlyOnce() async throws {
-    let store = try Fixture().store
-    for table in Table.synced {
-      let declared = table.syncedFields.map(\.name) + table.localColumns
-      #expect(declared.count == Set(declared).count, "\(table) 有列声明了两次")
-      #expect(Set(try await store.columnTypes(of: table).keys) == Set(declared), "\(table) 的列与声明不符")
-    }
-  }
-
   @Test func encryptedFieldsAreNeverUsableInSubscriptionsOrIndexes() {
     for (table, queryable) in AlertSubscriptions.queriedColumns {
       let encrypted = table.syncedFields.filter { $0.storage == .encrypted }.map(\.name)

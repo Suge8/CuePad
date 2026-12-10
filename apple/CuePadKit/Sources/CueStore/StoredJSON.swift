@@ -1,6 +1,6 @@
 import Foundation
 
-protocol StoredJSON: Codable {}
+protocol StoredJSON: Codable, ColumnValue {}
 
 extension StoredJSON {
   var stored: String { JSONColumn.encode(self) }

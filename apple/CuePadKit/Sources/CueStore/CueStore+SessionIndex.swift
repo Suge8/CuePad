@@ -18,18 +18,18 @@ extension CueStore {
   }
 
   private func upsertSessionRows(_ batch: [SessionUpsert], host: String) throws {
-    let assignments = IndexedSession.columns.dropFirst().map { "\($0) = excluded.\($0)" }.joined(separator: ", ")
-    let placeholders = (IndexedSession.columns + ["checkpoint"]).map { _ in "?" }.joined(separator: ", ")
+    let assignments = IndexedSession.columns.names.dropFirst().map { "\($0) = excluded.\($0)" }.joined(separator: ", ")
+    let placeholders = (IndexedSession.columns.names + ["checkpoint"]).map { _ in "?" }.joined(separator: ", ")
     let bound = try boundDirectories()
     for item in batch {
       try writeSessionHistory(item.session, host: host, bound: bound)
       if let transcript = item.transcript { try applyTranscript(transcript) }
       try db.run(
         """
-        INSERT INTO piSessions (\(IndexedSession.columns.joined(separator: ", ")), checkpoint) VALUES (\(placeholders))
+        INSERT INTO piSessions (\(IndexedSession.columns.names.joined(separator: ", ")), checkpoint) VALUES (\(placeholders))
         ON CONFLICT(id) DO UPDATE SET \(assignments),
           checkpoint = COALESCE(excluded.checkpoint, piSessions.checkpoint)
-        """, item.session.bindings + [item.checkpoint])
+        """, item.session.bindings + [item.checkpoint.sqlValue])
     }
   }
 

@@ -13,6 +13,8 @@ public actor CueStore {
   public nonisolated let libraryDirectory: URL
   public nonisolated let databasePath: String
   public nonisolated let timing: Timing
+  /// 这台 Mac 开没开手机遥控：同一个库的读写各实例共用一份（`RemoteControl`）。
+  public nonisolated let remote: RemoteControl
   var readExpiry: Date?
   var readScopes: [Table: [RowScope]]?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
@@ -24,6 +26,7 @@ public actor CueStore {
   private var seenVersions: [Table: Int64]
 
   public init(location: LibraryLocation, timing: Timing = .system) throws {
+    for table in Table.allCases { table.record?.checkDeclaration() }
     let url = location.databaseURL
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -39,8 +42,10 @@ public actor CueStore {
     let listener = ChangeListener(names: names)
     self.queue = queue
     executor = queue.asUnownedSerialExecutor()
-    reader = try CueStore(reading: location, timing: timing, on: nil)
-    rereader = try CueStore(reading: location, timing: timing, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
+    let remote = RemoteControl()
+    self.remote = remote
+    reader = try CueStore(reading: location, timing: timing, remote: remote, on: nil)
+    rereader = try CueStore(reading: location, timing: timing, remote: remote, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
     db = connection
     self.timing = timing
     files = Self.files(of: location)
@@ -74,13 +79,14 @@ public actor CueStore {
     }
   }
 
-  private init(reading location: LibraryLocation, timing: Timing, on queue: DispatchSerialQueue?) throws {
+  private init(reading location: LibraryLocation, timing: Timing, remote: RemoteControl, on queue: DispatchSerialQueue?) throws {
     let connection = try SQLite(path: location.databaseURL.path)
     try connection.exec("PRAGMA query_only = ON")
     self.queue = queue
     executor = queue?.asUnownedSerialExecutor() ?? MainActor.sharedUnownedExecutor
     reader = nil
     rereader = nil
+    self.remote = remote
     db = connection
     self.timing = timing
     files = Self.files(of: location)
@@ -189,17 +195,17 @@ public actor CueStore {
 
   @discardableResult
   func insert<R: Record>(_ record: R, ignoringExisting: Bool = false) throws -> Bool {
-    let placeholders = R.columns.map { _ in "?" }.joined(separator: ", ")
+    let placeholders = R.columns.names.map { _ in "?" }.joined(separator: ", ")
     try db.run(
       """
-      INSERT INTO \(R.table.rawValue) (\(R.columns.joined(separator: ", "))) VALUES (\(placeholders))
+      INSERT INTO \(R.table.rawValue) (\(R.columns.names.joined(separator: ", "))) VALUES (\(placeholders))
       \(ignoringExisting ? "ON CONFLICT(id) DO NOTHING" : "")
       """, record.bindings)
     return db.changes > 0
   }
 
   func upsert<R: Record>(_ record: R, updating: [String]? = nil) throws {
-    try db.run(Self.upsertSQL(R.table, R.columns, updating: updating), record.bindings)
+    try db.run(Self.upsertSQL(R.table, R.columns.names, updating: updating), record.bindings)
   }
 
   static func upsertSQL(_ table: Table, _ columns: [String], updating: [String]? = nil) -> String {
@@ -210,9 +216,8 @@ public actor CueStore {
   }
 
   func update<R: Record>(_ record: R) throws {
-    let assignments = R.columns.dropFirst().map { "\($0) = ?" }.joined(separator: ", ")
-    try db.run(
-      "UPDATE \(R.table.rawValue) SET \(assignments) WHERE id = ?",
-      Array(record.bindings.dropFirst()) + [record.bindings[0]])
+    let assignments = R.columns.names.dropFirst().map { "\($0) = ?" }.joined(separator: ", ")
+    let values = record.bindings
+    try db.run("UPDATE \(R.table.rawValue) SET \(assignments) WHERE id = ?", Array(values.dropFirst()) + [values[0]])
   }
 }

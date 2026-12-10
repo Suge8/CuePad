@@ -49,17 +49,15 @@ public struct ProjectSummary: Equatable, Sendable {
   public var modifiedAt: Date
 }
 
-extension Project: Record, SyncedColumns {
+extension Project: Record {
   static let table = Table.projects
-  static let fields: [Field] = [
-    .plain("id"), .encrypted("name"), .plain("icon"), .plain("color"), .plain("isPinned"), .plain("deletedAt"), .plain("createdAt"),
-    .plain("modifiedAt"), .plain("intro"),
-  ]
-  var bindings: [any SQLBindable] { [id, name, icon, color, isPinned, deletedAt, createdAt, modifiedAt, intro] }
-  init(row: Row) {
+  static let columns = RecordColumns<Project>(
+    .id(\.id), .encrypted("name", \.name), .plain("icon", \.icon), .plain("color", \.color), .plain("isPinned", \.isPinned),
+    .plain("deletedAt", \.deletedAt), .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt), .plain("intro", \.intro),
+  )
+  init(row: RecordRow<Project>) {
     self.init(
-      id: row.uuid(0), name: row.text(1), icon: row.textOrNil(2), color: row.text(3),
-      isPinned: row.bool(4), intro: row.textOrNil(8),
-      deletedAt: row.dateOrNil(5), createdAt: row.date(6), modifiedAt: row.date(7))
+      id: row[\.id], name: row[\.name], icon: row[\.icon], color: row[\.color], isPinned: row[\.isPinned], intro: row[\.intro],
+      deletedAt: row[\.deletedAt], createdAt: row[\.createdAt], modifiedAt: row[\.modifiedAt])
   }
 }

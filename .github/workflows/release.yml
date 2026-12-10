@@ -23,6 +23,8 @@ concurrency:
 permissions:
   contents: write
   actions: read
+  # 更新说明读合进来的 PR 的标题与正文（release-notes.py）
+  pull-requests: read
 
 jobs:
   mac:

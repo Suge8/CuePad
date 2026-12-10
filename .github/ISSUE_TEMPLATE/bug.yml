@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in CuePad doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. Screenshots or a screen recording help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CuePad version
+      description: Shown at the bottom of Settings, e.g. CuePad 0.9（2612102052）
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options: [Mac, iPhone, iPad]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS version
+      placeholder: macOS 26.4 / iOS 26.2
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent involved
+      multiple: true
+      options: [None, Pi, Claude Code, Codex, OpenCode, Grok Build, dsh, Antigravity]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Optional. Remove anything private before pasting.
+      render: text

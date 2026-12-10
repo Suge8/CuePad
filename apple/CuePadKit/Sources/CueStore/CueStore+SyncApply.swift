@@ -107,6 +107,7 @@ extension CueStore {
       // 本机推过或发出过、又已删掉：别处在服务器上那一版之上改的，删接着发出去盖掉它。
       if pushed != nil || !sent.isEmpty { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
       try overwrite(remote)
+      try markArrived(table, remote.id)
       try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
       return
     }

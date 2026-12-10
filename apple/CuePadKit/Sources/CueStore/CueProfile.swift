@@ -37,21 +37,22 @@ public struct CueProfile: Equatable, Sendable {
   }
 }
 
-extension CueProfile: Record, SyncedColumns {
+extension CueProfile: Record {
   static let table = Table.cueProfile
-  static let fields: [Field] = [
-    .plain("id"), .encrypted("name"), .plain("hostID"), .plain("runtime"), .encrypted("model"), .encrypted("effort"),
-    .plain("enabledAt"), .plain("modifiedAt"), .encrypted("fast"), .encrypted("voice"),
-  ]
-  var bindings: [any SQLBindable] {
-    [Self.recordID, name, hostID, runtime.rawValue, model, effort?.rawValue, enabledAt, modifiedAt, fast ? Int64(1) : Int64(0), voice.rawValue]
-  }
-  init(row: Row) {
-    let name = row.text(1).trimmingCharacters(in: .whitespacesAndNewlines)
+  static let columns = RecordColumns<CueProfile>(
+    .id(\.rowID), .encrypted("name", \.name), .plain("hostID", \.hostID), .plain("runtime", \.runtime), .encrypted("model", \.model),
+    .encrypted("effort", \.effort), .encrypted("fast", \.fast, nullable: true), .plain("enabledAt", \.enabledAt),
+    .plain("modifiedAt", \.modifiedAt), .encrypted("voice", \.voice, nullable: true),
+  )
+
+  private var rowID: UUID { Self.recordID }
+
+  init(row: RecordRow<CueProfile>) {
+    let name = row[\.name].trimmingCharacters(in: .whitespacesAndNewlines)
     self.init(
-      name: name.isEmpty ? Self.defaultName : name, hostID: row.textOrNil(2), runtime: Open(rawValue: row.text(3)),
-      model: row.textOrNil(4), effort: row.textOrNil(5).map(Open.init(rawValue:)), fast: row.int(8) == 1,
-      voice: row.textOrNil(9).map(Open.init(rawValue:)) ?? .known(.default), enabledAt: row.dateOrNil(6), modifiedAt: row.date(7))
+      name: name.isEmpty ? Self.defaultName : name, hostID: row[\.hostID], runtime: row[\.runtime], model: row[\.model], effort: row[\.effort],
+      fast: row.optional(\.fast) ?? false, voice: row.optional(\.voice) ?? .known(.default), enabledAt: row[\.enabledAt],
+      modifiedAt: row[\.modifiedAt])
   }
 }
 

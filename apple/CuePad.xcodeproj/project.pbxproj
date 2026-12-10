@@ -169,6 +169,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				CuePadWidgets.swift,
+				PrivacyInfo.xcprivacy,
 				Symbols.xcassets,
 			);
 			platformFiltersByRelativePath = {
@@ -180,6 +181,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				InfoPlist.xcstrings,
+				PrivacyInfo.xcprivacy,
 				ShareViewController.swift,
 			);
 			platformFiltersByRelativePath = {

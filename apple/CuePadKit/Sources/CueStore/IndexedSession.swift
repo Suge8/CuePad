@@ -48,14 +48,16 @@ public struct IndexedSession: Identifiable, Equatable, Sendable {
   }
 }
 
+/// 会话历史的索引，只在本机：checkpoint 是服务层的不透明字节（读取偏移与解析状态）。
 extension IndexedSession: Record {
   static let table = Table.piSessions
-  static let columns = ["id", "path", "cwd", "title", "lastActivityAt", "agent", "model", "thinking"]
-  var bindings: [any SQLBindable] { [id, path, cwd, title, lastActivityAt, agent.rawValue, model.map(JSONColumn.encode), thinking] }
-  init(row: Row) {
+  static let columns = RecordColumns<IndexedSession>(
+    .id(\.id), .local("path", \.path), .local("cwd", \.cwd), .local("title", \.title), .local("lastActivityAt", \.lastActivityAt),
+    .maintained("checkpoint", "BLOB"), .local("agent", \.agent, nullable: true), .local("model", \.model), .local("thinking", \.thinking),
+  )
+  init(row: RecordRow<IndexedSession>) {
     self.init(
-      id: row.text(0), path: row.text(1), cwd: row.text(2), title: row.text(3),
-      lastActivityAt: row.date(4), agent: AgentKind(rawValue: row.text(5))!,
-      model: JSONColumn.decode(ModelKey.self, from: row.textOrNil(6)), thinking: row.textOrNil(7))
+      id: row[\.id], path: row[\.path], cwd: row[\.cwd], title: row[\.title], lastActivityAt: row[\.lastActivityAt], agent: row[\.agent],
+      model: row[\.model], thinking: row[\.thinking])
   }
 }

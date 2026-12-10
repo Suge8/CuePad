@@ -1,0 +1,56 @@
+name: PR
+
+# 复刻来的改动请求的云端检查：维护者不用把陌生代码拉到有发布证书、真实资料库的机器上（signoff.sh）才知道能不能编、测试过不过。
+# 只跑不要机密的几段：check（lint 与全部编译）、test kit、test mac。真 Agent 不装（用例跳过，结论页列为没跑）；iOS 模拟器那一遍与长跑留给合并后的 swift.yml。
+# 单独一份、不并进 swift.yml：release.yml 与 red.yml 按工作流名 Swift、分支名 main 接力，复刻里叫 main 的分支提的请求也会被记成 main。
+# 本仓库自己的分支不跑：本机 signoff 已跑同样几项，而个人账号的 macOS runner 同时最多 5 台，留给主干那一遍。
+# 复刻来的 pull_request 拿不到机密、令牌只读；第一次来的贡献者要维护者在 PR 页点 Approve and run 才开跑（GitHub 对公开仓库的缺省）。
+on:
+  pull_request:
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  xc:
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    name: ${{ matrix.args }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        args: [check, test kit, test mac]
+    env:
+      # 同 swift.yml：测试起的 node 脚本（MCP 替身等）要找得到 node
+      TEST_RUNNER_PATH: /opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+      CUEPAD_RELEASE_CONFIGURATION: Release
+      CUEPAD_HOLD_LIMIT: 2400
+    steps:
+      # lint 要 origin/main 与发布标签
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: ./.github/actions/xcode
+      - if: matrix.args == 'check'
+        run: command -v rg || brew install ripgrep
+      # 没动 apple/ 的（文档、落地页）只跑 lint，同 signoff.sh 的口径；签出的是合并预演提交，第一个父提交是主干
+      - id: scope
+        run: git diff --quiet HEAD^1 HEAD -- apple && echo "light=1" >> "$GITHUB_OUTPUT" || true
+      - if: steps.scope.outputs.light == '1' && matrix.args == 'check'
+        run: apple/scripts/lint.sh
+      - if: steps.scope.outputs.light != '1'
+        run: apple/scripts/xc.sh ${{ matrix.args }}
+        timeout-minutes: 45
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: apple/.derived/test.log
+          if-no-files-found: ignore
