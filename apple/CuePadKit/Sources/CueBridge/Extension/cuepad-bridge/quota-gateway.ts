@@ -1,9 +1,7 @@
-import { gatewayIdentity, partition, rememberGateway, type account } from "./account.ts";
+import { partition, type account } from "./account.ts";
 import { record, type Quota, type QuotaDetails, type QuotaWindow } from "./quota.ts";
 
 const TIMEOUT_MS = 10_000;
-/** 明说"没有这个地址"的状态码 */
-const ABSENT = [404, 405, 410, 501];
 const UNITS: Record<string, number> = { hour: 3600, hours: 3600, day: 86_400, days: 86_400, week: 604_800, weeks: 604_800 };
 
 /** 公共接口只给显示名；只认明确的固定周期，不用离重置还有多久反推窗口。 */
@@ -39,24 +37,14 @@ function date(value: unknown): number | null {
 	return Number.isFinite(stamp) ? stamp : null;
 }
 
-/** 同一个实际地址与认证只查一次。不转发凭据到重定向，不读上游登录文件。
- * 还没认过的这一查就是认：答了约定结构（JSON 里 `data` 是数组）才记成网关；明说没有这个地址（`ABSENT`），或成功应答却不是约定结构，
- * 记成不是，返回 false 由调用方按直连处理；别的（401、403、429、跳转、5xx、超时、连不上）不下结论，报失败，下次再问：
- * 真网关密钥过期或一时限流时不能被当成普通地址。 */
-export async function gatewayQuotas(provider: string, resolved: Awaited<ReturnType<typeof account>>, report: (quota: Quota) => void, requestedAt = Date.now() / 1000, owners?: Record<string, number>): Promise<boolean> {
+/** 只问回复带过 Magpie 头的提供方（`account.ts` 的 `heardReply`）。不转发凭据到重定向，不读上游登录文件；不是约定结构（JSON 里 `data` 是数组）就报失败。 */
+export async function gatewayQuotas(provider: string, resolved: Awaited<ReturnType<typeof account>>, report: (quota: Quota) => void, requestedAt = Date.now() / 1000, owners?: Record<string, number>) {
 	const headers = new Headers(resolved.headers);
 	headers.set("Accept", "application/json");
 	const response = await fetch(`${resolved.baseUrl}/magpie/quotas`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
 	const body = response.ok ? record(await response.json().catch(() => null)) : {};
-	if (!Array.isArray(body.data)) {
-		if (resolved.gateway === undefined && (response.ok || ABSENT.includes(response.status))) {
-			rememberGateway(resolved.identity.scope!, false);
-			return false;
-		}
-		throw new Error(`${provider}: ${response.ok ? "unrecognized quota response" : `quota HTTP ${response.status}`}`);
-	}
-	if (resolved.gateway === undefined) rememberGateway(resolved.identity.scope!, true);
-	const gateway = gatewayIdentity(resolved.identity);
+	if (!Array.isArray(body.data)) throw new Error(`${provider}: ${response.ok ? "unrecognized quota response" : `quota HTTP ${response.status}`}`);
+	const gateway = resolved.identity;
 	const source = gateway.source!;
 	const accounts: Quota[] = [];
 	const activeScopes: string[] = [];
@@ -79,5 +67,4 @@ export async function gatewayQuotas(provider: string, resolved: Awaited<ReturnTy
 			...(observedAt === null ? { details: { kind: details.kind, plan: details.plan, values: [] } } : { observedAt, details }) });
 	}
 	report({ provider, account: gateway, status: "unobserved", windows: [], complete: true, requestedAt, owners, activeScopes, accounts });
-	return true;
 }

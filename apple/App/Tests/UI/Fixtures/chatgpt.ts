@@ -13,9 +13,10 @@ export default function (pi: any) {
 		},
 		models: ["echo", "echo-next"].map((id) => ({ id, name: id, reasoning: false, input: ["text", "image"],
 			contextWindow: 100000, maxTokens: 4096, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } })),
-		streamSimple(model: any, context: any) {
+		streamSimple(model: any, context: any, options: any) {
 			const stream = createAssistantMessageEventStream();
-			queueMicrotask(() => {
+			// 同真的提供方：收到回复先把状态与响应头交给 Pi（桥扩展据此认出地址背后是不是 Magpie）
+			void Promise.resolve(options?.onResponse?.({ status: 200, headers: {} }, model)).then(() => {
 				const last = context.messages.findLast((m: any) => m.role === "user");
 				const text = typeof last.content === "string" ? last.content : last.content.filter((p: any) => p.type === "text").map((p: any) => p.text).join("");
 				const stopReason = text.includes("[[length]]") ? "length" : text.includes("[[quota]]") || text.includes("[[403]]") ? "error" : "stop";

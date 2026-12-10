@@ -122,7 +122,9 @@ private struct TileSurface: ViewModifier {
     }
 }
 
-struct RailSessions: View {
+/// 外层（`WideRail`）随窗口的摆法每变一次就重算一遍，给的动作（`open`）每次都是新的闭包：只比数据，不然整条会话条跟着重算。
+/// 动作在各调用处是固定的（只经工作区开会话），不参与比较。
+struct RailSessions: View, Equatable {
     let data: SessionRailData
     let marked: Set<String>
     /// 窗口里看得见的那一页（`WideRail.page`）：它那一行垫底。手机的侧栏盖着页，不给（在哪一格看底栏）。
@@ -137,6 +139,10 @@ struct RailSessions: View {
     @Environment(AppServices.self) private var services
     @Environment(\.afloat) private var afloat
     @State private var waitingUnfolded = false
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.data == b.data && a.marked == b.marked && a.page == b.page && a.waitingCap == b.waitingCap
+    }
 
     private var expanded: Set<UUID> { services.settings.railOpenProjects }
 
