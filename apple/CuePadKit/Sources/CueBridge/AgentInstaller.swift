@@ -23,11 +23,23 @@ public struct InstallPrerequisite: Sendable, Equatable {
 
 /// 官方脚本装进家目录（`~/.local/bin`、OpenCode 的 `~/.opencode/bin`，检测本来就查那里）。
 extension AgentIntegration {
-    @concurrent public func runInstaller(_ kind: AgentKind, _ presence: AgentStatus.Presence) async -> (status: Int32, output: String)? {
+    /// `progress`：脚本最近说的那一行（每读到输出就报一次）
+    @concurrent public func runInstaller(
+        _ kind: AgentKind, _ presence: AgentStatus.Presence, progress: @escaping @Sendable (String) -> Void
+    ) async -> (status: Int32, output: String)? {
         let shell = URL(filePath: "/bin/sh")
         let environment = await locate().environment(launching: shell, overrides: paths.environment)
         return await ChildProcess.run(
-            shell, ["-c", "{ \(installCommand(kind, presence)); } 2>&1"], environment: environment, timeout: Self.installLimit)
+            shell, ["-c", "{ \(installCommand(kind, presence)); } 2>&1"], environment: environment, timeout: Self.installLimit
+        ) { output in
+            if let line = Self.lastLine(String(decoding: output, as: UTF8.self)) { progress(line) }
+        }
+    }
+
+    /// 最后一行有字的：去掉终端的颜色与光标控制，进度条用回车（`\r`）就地改写的按行算
+    public static func lastLine(_ output: String) -> String? {
+        output.replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.last { !$0.isEmpty }
     }
 
     public func startLogin(_ kind: AgentKind, executable: URL) async throws -> ChildProcess {
@@ -52,6 +64,6 @@ extension AgentIntegration {
     }
 
     /// 实测（2026-10）Claude Code 下载约 260 MB，慢的网络要七八分钟
-    static let installLimit = Duration.seconds(30 * 60)
+    public static let installLimit = Duration.seconds(30 * 60)
 }
 #endif

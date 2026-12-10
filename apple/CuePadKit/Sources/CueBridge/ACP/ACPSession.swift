@@ -14,6 +14,7 @@ final class ACPSession {
     private(set) weak var bridge: Bridge?
     private(set) weak var processes: HostedProcesses?
     let brain: BrainSession?
+    private let brief: SessionBrief?
     private(set) var connection: ACPConnection?
     private(set) var sessionID: String?
     private(set) var cwd: URL?
@@ -39,9 +40,10 @@ final class ACPSession {
     var configured: (model: String?, effort: ThinkingLevel?) = (nil, nil)
     var onRecord: ((_ sessionID: String, ACPRecord) -> Void)?
 
-    init(dialect: any ACPDialect, bridge: Bridge, processes: HostedProcesses, timing: Timing = .system) {
+    init(dialect: any ACPDialect, bridge: Bridge, brief: SessionBrief, processes: HostedProcesses, timing: Timing = .system) {
         self.dialect = dialect
         self.bridge = bridge
+        self.brief = brief
         self.processes = processes
         brain = nil
         turns = HostedTurns(timing: timing)
@@ -51,6 +53,7 @@ final class ACPSession {
     init(dialect: any ACPDialect) {
         self.dialect = dialect
         brain = BrainSession(agent: dialect.agent)
+        brief = nil
         turns = HostedTurns()
     }
 
@@ -326,13 +329,19 @@ final class ACPSession {
         guard params["sessionId"]?.string == sessionID else { return false }
         let isPermission = method == "session/request_permission"
         guard let ask = isPermission ? ACPAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
-        guard brain == nil else {
+        if brain != nil || isPermission && runsOnlyCuePad(params) {
             connection?.respond(to: request, result: isPermission ? ACPAsk.allowed(params) : ask.withdrawn)
             return true
         }
         decline()
         present(ask, request: request)
         return true
+    }
+
+    /// CuePad 自己的命令行不用你批准（`SessionBrief.runsOnlyCuePad`）。命令取工具调用原始参数里的 `command`（Grok 实测如此）；不这样报的照常问。
+    private func runsOnlyCuePad(_ params: JSONValue) -> Bool {
+        guard let command = dialect.tool(params["toolCall"] ?? [:]).input["command"]?.string else { return false }
+        return brief?.runsOnlyCuePad(command) == true
     }
 
     private func ended() {

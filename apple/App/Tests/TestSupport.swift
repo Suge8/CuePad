@@ -322,16 +322,16 @@ final class TestApp {
             timing: timing,
             commandLineTool: CommandLineToolInstaller(helper: helper, linkDirectory: piPaths.binDirectory, shellPath: { nil }),
             updater: updater,
-            runtimes: { [host, claude, bridge, bin, hostID, paths = AgentPaths(pi: piPaths, environment: agentHomes)] store in
+            runtimes: { [host, claude, bridge, bin, hostID, helper, paths = AgentPaths(pi: piPaths, environment: agentHomes)] store in
                 let locate: @Sendable () async -> ExecutableLocator = { ExecutableLocator(searchDirectories: [bin]) }
                 func installed(_ kind: AgentKind) -> @Sendable () async -> URL? {
                     { let url = bin.appending(path: kind.facts.command); return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil }
                 }
                 return [
                     .pi: host, .claudeCode: claude,
-                    .codex: CodexRuntime(bridge: bridge, paths: paths, brief: "", codex: installed(.codex), locate: locate),
-                    .grok: GrokRuntime(bridge: bridge, paths: paths, brief: "", grok: installed(.grok), locate: locate),
-                    .agy: AgyRuntime(bridge: bridge, paths: paths, store: store, hostID: hostID, brief: "", agy: installed(.agy), locate: locate, transcriptWindow: 3600),
+                    .codex: CodexRuntime(bridge: bridge, paths: paths, brief: SessionBrief(cuepad: helper), codex: installed(.codex), locate: locate),
+                    .grok: GrokRuntime(bridge: bridge, paths: paths, brief: SessionBrief(cuepad: helper), grok: installed(.grok), locate: locate),
+                    .agy: AgyRuntime(bridge: bridge, paths: paths, store: store, hostID: hostID, brief: SessionBrief(cuepad: helper), agy: installed(.agy), locate: locate, transcriptWindow: 3600),
                 ]
             },
             pasteboard: pasteboard,
