@@ -26,6 +26,9 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     /// `-CuePadCueSays <秒>`：过这么久 Cue 说一句（配 `-CuePadVisitCue`、`-CuePadClosed`、`-CuePadReopen`）
     let cueSays: Double
     let cycle: Bool
+    /// `-CuePadFirstLook <秒>`（配新建的空库与 `-CuePadMac agents`）：就绪后这么久在「MacBook Pro」上启用 Cue（睡着的 Cue 醒来、说第一句），
+    /// 再过几秒你说一件事、它建出第一件任务（看板从空到有第一张卡）。录第一次打开的那几下用
+    let firstLook: Double
     /// `-CuePadFlightLog <路径>`：叫醒、交给前后各量一段（帧间隔、掉帧、主线程 CPU、指令数与能量），一段一行 JSON 追加到这个文件
     let flightLog: String?
     /// `-CuePadForeground YES`（仅 Mac）：允许占前台（本机构建默认在后台）

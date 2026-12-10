@@ -76,6 +76,9 @@ extension Motion {
         }
     }
 
+    /// 进展页第一张卡来时，空库那片云海整片沉下去（`BoardBlank`）：一辈子一次的一幕，比挪一张卡慢，看得清它往哪去。
+    static let curtain = Animation.spring(duration: 0.7)
+
     nonisolated enum Ink {
         static let morph: CGFloat = 0.5
         static let bounce: CGFloat = 0.22
