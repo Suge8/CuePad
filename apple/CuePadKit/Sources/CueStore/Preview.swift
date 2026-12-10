@@ -106,16 +106,15 @@ extension PreviewItem: Record, SyncedColumns {
   }
 }
 
-public enum PreviewTitleProblem: Equatable, Sendable {
-  case blank, multiline, tooWide(Int), repeated
+/// 发预览时被拒的原因；只有命令行（`cuepad preview`）会遇到，话由它说。
+public enum PreviewRejection: Error, Equatable, Sendable {
+  case unreadable(path: String)
+  case tooLarge(path: String, bytes: Int)
+  case unsupported(extension: String)
+  case title(file: String, TitleProblem)
 
-  var phrase: String {
-    switch self {
-    case .blank: "is empty"
-    case .multiline: "has more than one line"
-    case .tooWide(let width): "is \(width) wide, over \(PreviewItem.titleLimit)"
-    case .repeated: "repeats another title in the same send"
-    }
+  public enum TitleProblem: Equatable, Sendable {
+    case blank, multiline, tooWide(Int), repeated
   }
 }
 
@@ -132,25 +131,25 @@ extension CueStore {
     for file in sent {
       let title = file.title.trimmingCharacters(in: .whitespacesAndNewlines)
       let width = CueName.width(title)
-      let problem: PreviewTitleProblem? =
+      let problem: PreviewRejection.TitleProblem? =
         if title.isEmpty { .blank } else if title.contains(where: \.isNewline) { .multiline }
         else if width > PreviewItem.titleLimit { .tooWide(width) } else if titles.contains(title) { .repeated } else { nil }
-      if let problem { throw CueStoreError.previewTitle(file.url.lastPathComponent, problem) }
+      if let problem { throw PreviewRejection.title(file: file.url.lastPathComponent, problem) }
       titles.append(title)
     }
     let urls = sent.map(\.url)
     let checked = try urls.map { url in
       let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
       guard attributes?[.type] as? FileAttributeType == .typeRegular, let size = attributes?[.size] as? Int else {
-        throw CueStoreError.previewUnreadable(url.path)
+        throw PreviewRejection.unreadable(path: url.path)
       }
-      guard let kind = PreviewKind(fileName: url.lastPathComponent) else { throw CueStoreError.previewUnsupported(url.pathExtension.lowercased()) }
-      guard size <= PreviewItem.maxBytes else { throw CueStoreError.previewTooLarge(url.path, bytes: size) }
+      guard let kind = PreviewKind(fileName: url.lastPathComponent) else { throw PreviewRejection.unsupported(extension: url.pathExtension.lowercased()) }
+      guard size <= PreviewItem.maxBytes else { throw PreviewRejection.tooLarge(path: url.path, bytes: size) }
       return (url: url, kind: kind, size: size)
     }
     let hashes = try checked.map { file in
       guard let key = try? files.store(fileAt: file.url), let hash = AttachmentKey.parts(key)?.hash else {
-        throw CueStoreError.previewUnreadable(file.url.path)
+        throw PreviewRejection.unreadable(path: file.url.path)
       }
       return hash
     }

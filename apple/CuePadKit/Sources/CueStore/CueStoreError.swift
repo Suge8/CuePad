@@ -21,10 +21,6 @@ public enum CueStoreError: Error, Equatable {
   case taskTooDeep
   case notALeaf
   case notATask
-  case previewUnreadable(String)
-  case previewTooLarge(String, bytes: Int)
-  case previewUnsupported(String)
-  case previewTitle(String, PreviewTitleProblem)
   case readOnlyLibrary
   case noMac
   case sessionEnding
@@ -78,11 +74,6 @@ extension CueStoreError: LocalizedError {
     case .taskTooDeep: String(localized: "任务最多 \(Card.maxTaskDepth) 级（任务 → 子任务）")
     case .notALeaf: String(localized: "有子任务的任务不直接绑会话，绑到它的某个子任务上")
     case .notATask: String(localized: "这是灵感，没有状态：要做的事另建任务，或把这条灵感接进一条任务")
-    case .previewUnreadable(let path): "can't read this file (missing, not a file, or no permission): \(path)"
-    case .previewTooLarge(let path, let bytes):
-      "file is \((Double(bytes) / 1_000_000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en")))) MB, over the \(PreviewItem.maxBytes / 1_000_000) MB limit per file: \(path). Compress or trim it and send again"
-    case .previewUnsupported(let ext): "can't preview \(ext.isEmpty ? "files without an extension" : ".\(ext) files"); sendable: \(PreviewKind.supportedList)"
-    case .previewTitle(let name, let problem): "the title for \(name) \(problem.phrase). A title should \(PreviewItem.titleRule), e.g. “After: session list group headers”"
     case .readOnlyLibrary: String(localized: "资料库是只读的，写不进去")
     case .noSession(let title): "「\(title)」还没有会话"
     case .alreadyStarted(let title): "「\(title)」已有会话"
