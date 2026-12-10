@@ -1,0 +1,257 @@
+import { relaySource, securityAdvisory, issues, contributing } from './links';
+
+export type Lang = 'zh' | 'en';
+
+const zh = {
+	lang: 'zh' as Lang,
+	htmlLang: 'zh-CN',
+	home: '/zh',
+	privacyPath: '/zh/privacy',
+	switchLabel: 'English',
+	meta: {
+		title: 'CuePad：说一句，Cue 替你盯到做完',
+		description:
+			'Mac、iPhone、iPad 上的原生 Agent 笔记本。对 Cue 说一句，它交给你已经装好的 Claude Code、Codex 等去做，盯到做完，只把要你拿主意的事带回来。'
+	},
+	nav: { github: 'GitHub', privacy: '隐私' },
+	hero: {
+		title: ['别再盯着 Agent。', '说一句，Cue 替你盯到做完。'],
+		sub: 'CuePad 是 Mac、iPhone、iPad 上的原生 Agent 笔记本。你对 Cue 说一句，它交给你已经装好的 Claude Code、Codex 等去做，卡住了续上，做完了核对，只把要你拿主意的事带回来。',
+		mac: '下载 Mac 版',
+		iphone: '加入 iPhone 公测',
+		iphoneSoon: 'iPhone 公测即将开放',
+		requires: '需要 macOS 26 或 iOS 26。免费开源，不用注册。',
+		shot: 'CuePad 的 Mac 主窗口：左边是在等你的事与项目，中间是任务看板，右边是 Cue 的栏'
+	},
+	how: {
+		title: '你说一句，剩下的交给 Cue',
+		steps: [
+			{
+				title: '说一句',
+				body: '在 Mac 右边的 Cue 栏里，或者在手机上，打一句、说一句。Cue 把它变成任务，放进对的项目。',
+				shot: 'Cue 栏：Cue 汇报一件事做完了，下面是它空闲时看过的几个会话'
+			},
+			{
+				title: 'Cue 派活',
+				body: 'Cue 开一个会话，交给你选的那家 Agent。会话跑在你自己的 Mac 上，用你自己的订阅。',
+				shot: '会话页：Agent 正在改代码、跑测试，每一步都看得见'
+			},
+			{
+				title: '盯到做完',
+				body: '被打断就续上，出错就重试或换模型，额度用完就换一家，或者等重置了接着做。做完了 Cue 查一遍证据，用一两句话告诉你结果。',
+				shot: '看板：待办、进行中、等你、已完成四列'
+			}
+		]
+	},
+	tiers: {
+		title: '放多少权，由你定',
+		lead: '每个会话单独一档，随时可换，也可以直接对 Cue 说"交给你"或"你看着办"。',
+		label: '交给 Cue 的档位',
+		items: [
+			{ name: '自己来', gist: '留给你', body: '这是你的会话。Cue 不碰它，只在你要它转话、问进展时开口。' },
+			{
+				name: 'Cue 推进',
+				gist: '不做判断，帮你推进',
+				body: 'Cue 只做不用拿主意的事：续上被打断的、重试出错的、换模型、催卡住的子代理。Agent 问你的问题、交回的方案，原样留给你。'
+			},
+			{
+				name: 'Cue 全权',
+				gist: '按你的习惯判断，直到做完',
+				body: 'Cue 照你的规矩和它记住的偏好，替你定技术方案和取舍。定了就做，依据写在会话里，你回来一眼看得到。'
+			}
+		],
+		alwaysTitle: '哪一档，这些都只有你能定',
+		always: '推送和合并、发布和部署、删除文件或数据、动项目以外的东西、超出预算、密码和付款，还有界面长相、配色、文案这些审美取舍。它们出现在"等你"那一栏，点一下就能回答。'
+	},
+	phone: {
+		title: '不开 App，也知道谁在等你',
+		body: '灵动岛和锁屏上的实时活动，显示几件在跑、几件在等你，还有等你回答的那句原话。小组件放在主屏上。在手机上就能看会话、回答问题、放行操作。',
+		island: '灵动岛展开：等你回答的那句话，和已经等了多久',
+		activity: '锁屏实时活动',
+		widgets: '主屏小组件',
+		cue: 'iPhone 上的 Cue 页'
+	},
+	agents: {
+		title: '七家 Agent，用你自己的订阅',
+		body: 'CuePad 能替你装好、登录这几家，之后照常用你已经付了钱的订阅。会话页看得到每一步和上下文用了多少；查得到额度的，还显示剩多少、几点重置。',
+		git: 'CuePad 不管 git。要隔离工作区，照常用你的 worktree 工具，CuePad 可以和它一起用。'
+	},
+	native: {
+		title: '原生 Swift，三端一套',
+		points: [
+			{ big: 'Swift', body: 'Mac、iPhone、iPad 是同一套原生代码，不是网页套壳。' },
+			{ big: '0 账号', body: '不用注册。数据在你的设备和你自己的 iCloud 里。' },
+			{ big: '开源', body: 'Apache 2.0。第三方库只有两个：Mac 自动更新用的 Sparkle，语音通话用的 WebRTC。' }
+		]
+	},
+	faq: {
+		title: '用之前你会想问的',
+		items: [
+			{
+				q: '用 CuePad 会不会让我的订阅被封？',
+				a: [
+					'我们没法替各家服务商做保证。CuePad 做的事和你在终端里做的一样：启动你自己装好、自己登录的官方命令行（claude、codex、pi 这些），会话就在它们里面跑。',
+					'CuePad 不读它们的登录文件，不绕过它们直接调模型接口，也不改它们发出去的请求。',
+					'有一个例外：和 Cue 语音通话时，CuePad 向 Codex 要来你 ChatGPT 账号的登录令牌，直接连 OpenAI 的实时语音。不用通话就不会发生。'
+				]
+			},
+			{
+				q: '我的数据去哪了？',
+				a: [
+					'在你的设备上，和你自己的 iCloud 私有库里。没有 CuePad 账号，我们也没有存你数据的服务器。笔记、对话、记忆这些正文在设备上加密后才进 iCloud。',
+					`会离开设备的只有这些：门铃（一台设备有了改动，经我们的中转告诉你的其他设备"有新东西了"，不带内容，它们自己去 iCloud 拉）；锁屏和灵动岛要显示的内容（会话名、等你回答的那句话），由 Mac 经中转交给苹果推送服务，只转不存；语音通话的声音，直接到 OpenAI；Mac 版每小时去 GitHub 查一次更新。中转的代码<a href="${relaySource}">在仓库里</a>，可以自己架一个。`,
+					'你的 Agent 照常把对话发给它们各自的模型服务商，这一段和你不用 CuePad 时一样。'
+				]
+			},
+			{
+				q: '诊断上报会发什么？',
+				a: [
+					'什么都不发给我们。没有统计，没有遥测。',
+					'出过崩溃或卡顿时，系统给的诊断报告存在这台设备上；连着 iCloud 时，经你自己的 iCloud 送到你自己的 Mac，方便你让 Agent 去读。想发给我们排查，在报告里点"导出诊断"复制出要点，发不发、发给谁由你定。'
+				]
+			}
+		],
+		privacy: '完整的隐私说明'
+	},
+	end: {
+		title: '去睡吧，Cue 醒着。',
+		sub: '下载 Mac 版，对 Cue 说第一句话。'
+	},
+	footer: {
+		license: 'Apache 2.0 开源',
+		source: '源码',
+		build: '从源码构建',
+		releases: '更新记录',
+		privacy: '隐私'
+	}
+};
+
+export type Copy = typeof zh;
+
+const en: Copy = {
+	lang: 'en',
+	htmlLang: 'en',
+	home: '/',
+	privacyPath: '/privacy',
+	switchLabel: '中文',
+	meta: {
+		title: 'CuePad: say it once, Cue sees it through',
+		description:
+			'A native notebook for coding agents on Mac, iPhone and iPad. Tell Cue what you want; it hands the work to the Claude Code, Codex or other agent you already use and keeps it moving until it’s done.'
+	},
+	nav: { github: 'GitHub', privacy: 'Privacy' },
+	hero: {
+		title: ['Stop babysitting your agents.', 'Say it once. Cue sees it through.'],
+		sub: 'CuePad is a native notebook for coding agents on Mac, iPhone and iPad. Tell Cue what you want. It hands the work to the Claude Code, Codex or other agent you already have, picks it back up when it stalls, checks the result, and only comes back to you for the calls that are yours to make.',
+		mac: 'Download for Mac',
+		iphone: 'Join the iPhone beta',
+		iphoneSoon: 'iPhone beta opening soon',
+		requires: 'Requires macOS 26 or iOS 26. Free, open source, no sign-up.',
+		shot: 'CuePad on the Mac: what needs you and your projects on the left, the task board in the middle, Cue’s panel on the right'
+	},
+	how: {
+		title: 'You say it. Cue handles the rest.',
+		steps: [
+			{
+				title: 'Say it',
+				body: 'Type or say it in the Cue panel on your Mac, or on your phone. Cue turns it into a task and files it under the right project.',
+				shot: 'The Cue panel: Cue reports a finished job, with the sessions it checked on while you were away'
+			},
+			{
+				title: 'Cue hands it off',
+				body: 'Cue opens a session with the agent you picked. It runs on your own Mac, on your own subscription.',
+				shot: 'A session: the agent editing code and running tests, every step visible'
+			},
+			{
+				title: 'Cue sees it through',
+				body: 'Interrupted? It resumes. Errors? It retries or switches models. Out of quota? It moves to another agent, or waits for the reset and carries on. When it’s done, Cue checks the evidence and tells you in a sentence or two.',
+				shot: 'The board: To do, Active, Needs you and Done'
+			}
+		]
+	},
+	tiers: {
+		title: 'You decide how much to hand over',
+		lead: 'Each session has its own level. Switch any time, or just tell Cue “you take it” or “your call”.',
+		label: 'How much Cue handles',
+		items: [
+			{ name: 'Mine', gist: 'Left for you', body: 'Your session. Cue stays out of it and only speaks up when you ask it to pass something on or check progress.' },
+			{
+				name: 'Cue nudges',
+				gist: 'Keeps it moving, makes no calls',
+				body: 'Cue only does what needs no judgment: resumes what got interrupted, retries what failed, switches models, pings stuck subagents. Questions and proposals from the agent wait for you, untouched.'
+			},
+			{
+				name: 'Cue decides',
+				gist: 'Decides like you would, until done',
+				body: 'Cue makes technical calls and trade-offs from your rules and what it remembers about you, then gets on with it. The reasoning goes into the session, so you can see why when you’re back.'
+			}
+		],
+		alwaysTitle: 'At every level, these stay yours',
+		always: 'Pushing and merging, releasing and deploying, deleting files or data, touching anything outside the project, going over budget, passwords and payments, and matters of taste: how it looks, the colors, the wording. They land in “Needs you”, one tap to answer.'
+	},
+	phone: {
+		title: 'Know who’s waiting without opening the app',
+		body: 'A Live Activity on the Lock Screen and in the Dynamic Island shows what’s running, what’s waiting, and the exact question waiting for you. Widgets sit on your Home Screen. Read sessions, answer questions and approve actions right from your phone.',
+		island: 'The expanded Dynamic Island: the question waiting for you, and how long it’s been waiting',
+		activity: 'Lock Screen Live Activity',
+		widgets: 'Home Screen widgets',
+		cue: 'Cue on iPhone'
+	},
+	agents: {
+		title: 'Seven agents, your own subscriptions',
+		body: 'CuePad can install and sign in to any of these for you, then runs them on the plans you already pay for. Every session shows each step and how much context is used, plus remaining quota and reset time where the provider reports them.',
+		git: 'CuePad stays out of git. If you isolate work in worktrees, keep using your worktree tool; CuePad works alongside it.'
+	},
+	native: {
+		title: 'Native Swift, one app on three devices',
+		points: [
+			{ big: 'Swift', body: 'Mac, iPhone and iPad run the same native code. No web wrapper.' },
+			{ big: 'No account', body: 'Nothing to sign up for. Your data lives on your devices and in your own iCloud.' },
+			{ big: 'Open source', body: 'Apache 2.0. Just two third-party libraries: Sparkle for Mac updates and WebRTC for voice calls.' }
+		]
+	},
+	faq: {
+		title: 'Before you try it',
+		items: [
+			{
+				q: 'Will CuePad get my subscription banned?',
+				a: [
+					'We can’t speak for the providers. What CuePad does is what you’d do in a terminal: it launches the official CLIs you installed and signed in to yourself (claude, codex, pi and the rest), and your sessions run inside them.',
+					'CuePad doesn’t read their login files, doesn’t call model APIs behind their backs, and doesn’t alter the requests they send.',
+					'One exception: voice calls with Cue ask Codex for your ChatGPT sign-in token and connect straight to OpenAI’s realtime voice. If you never start a call, that never happens.'
+				]
+			},
+			{
+				q: 'Where does my data go?',
+				a: [
+					'It stays on your devices and in your own private iCloud database. There’s no CuePad account and no server of ours holding your data. Notes, chats and memories are encrypted on the device before they go to iCloud.',
+					`Only this leaves your devices: doorbells (when one device changes something, our relay tells your other devices “there’s something new”, with no content, and they fetch it from iCloud themselves); what the Lock Screen and Dynamic Island show (session names, the question waiting for you), which the Mac hands to Apple’s push service through the relay, passed on and never stored; your voice during calls, which goes straight to OpenAI; and an hourly update check against GitHub from the Mac app. The relay’s code is <a href="${relaySource}">in the repo</a> if you’d rather run your own.`,
+					'Your agents still send your conversations to their own model providers, exactly as they would without CuePad.'
+				]
+			},
+			{
+				q: 'What does CuePad report back?',
+				a: [
+					'Nothing reaches us. No analytics, no telemetry.',
+					'If the app crashes or hangs, the system’s diagnostic report stays on that device, and, when iCloud is on, travels through your own iCloud to your own Mac so your agents can read it. To send one to us, open the report and use “Export diagnostics” to copy the summary. Whether and where you send it is up to you.'
+				]
+			}
+		],
+		privacy: 'Full privacy policy'
+	},
+	end: {
+		title: 'Go to sleep. Cue’s up.',
+		sub: 'Download for Mac and say your first sentence to Cue.'
+	},
+	footer: {
+		license: 'Open source, Apache 2.0',
+		source: 'Source',
+		build: 'Build from source',
+		releases: 'Releases',
+		privacy: 'Privacy'
+	}
+};
+
+export const copy: Record<Lang, Copy> = { zh, en };
+
+export const contacts = { securityAdvisory, issues, contributing };

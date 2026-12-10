@@ -1,6 +1,6 @@
 /* 颜色与 App 同一套：与 Palette（apple/App/AppGroup/Palette.swift）同名的令牌同值，lint.sh 查两边相等。 */
 :root {
-	color-scheme: light;
+	color-scheme: light dark;
 
 	--sidebar: light-dark(#ececef, #0d0d0f);
 	--desk: light-dark(#f4f4f6, #141416);
@@ -27,7 +27,6 @@
 	--waiting: light-dark(#845a06, #edbd57);
 	--replied: light-dark(#17704a, #55b988);
 
-
 	--font-sans:
 		system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
 		'Noto Sans CJK SC', sans-serif;
@@ -35,11 +34,75 @@
 
 body {
 	margin: 0;
-	min-height: 100dvh;
-	display: grid;
-	place-items: center;
 	background: var(--desk);
 	color: var(--ink);
 	font-family: var(--font-sans);
 	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+:root {
+	--gutter: clamp(1.25rem, 4vw, 3rem);
+	--h1: clamp(2.25rem, 5vw, 4.5rem);
+	--h2: clamp(2rem, 4.4vw, 3.5rem);
+	--tight: -0.02em;
+	--radius: 14px;
+	--ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+	--ease-state: cubic-bezier(0.2, 0, 0, 1);
+	--ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+}
+:root:lang(zh-CN) {
+	--tight: -0.01em;
+}
+
+.cta a,
+.cta span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	height: 3rem;
+	padding: 0 1.4rem;
+	border-radius: 999px;
+	font-weight: 600;
+	font-size: 1rem;
+	text-decoration: none;
+	transition:
+		transform 160ms var(--ease-state),
+		background 160ms ease;
+}
+.cta .primary {
+	background: #fff;
+	color: #141416;
+	box-shadow: 0 8px 24px -8px oklch(0.15 0.08 280 / 0.6);
+}
+.cta .primary:hover {
+	background: #f1f1f5;
+}
+.cta a:active {
+	transform: scale(0.97);
+}
+.cta .secondary {
+	color: #fff;
+	background: oklch(1 0 0 / 0.12);
+	box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.28);
+}
+.cta .soon {
+	color: oklch(1 0 0 / 0.8);
+	background: none;
+	box-shadow: none;
+	padding-inline: 0.5rem;
+}
+.cta a:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
 }

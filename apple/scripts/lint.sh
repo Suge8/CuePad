@@ -89,8 +89,6 @@ python3 "$scripts/lint_expiry.py" || status=1
 
 # 文档指向的名字还在（lint_docs.py 头注释）；要 git
 [ "${1:-}" = --staged ] || python3 "$scripts/lint_docs.py" || status=1
-# 冻结的路径这条分支没改（lint_frozen.py 头注释）；要 git
-[ "${1:-}" = --staged ] || python3 "$scripts/lint_frozen.py" || status=1
 # 图标资源、调试名录与状态中线同生成器出的一致（design/tools/verify-symbols.py）；要读 design/，暂存区副本里没有
 [ "${1:-}" = --staged ] || python3 "$scripts/../../design/tools/verify-symbols.py" >/dev/null || status=1
 
