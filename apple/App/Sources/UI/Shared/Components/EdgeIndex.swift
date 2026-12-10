@@ -14,7 +14,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
     private let words: (Item, EdgeIndexCell) -> Words
     private let overflow: ([Item.ID]) -> Overflow
     @Environment(\.palette) private var palette
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: Phase
     @State private var under: Item.ID?

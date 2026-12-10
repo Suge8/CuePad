@@ -5,7 +5,7 @@ struct Moments<Content: View>: View {
     let next: (Date) -> Date?
     @ViewBuilder let content: (Date) -> Content
     @State private var reached = Date.distantPast
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
 
     var body: some View {
         let now = max(Date.now, reached)

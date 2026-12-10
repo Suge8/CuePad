@@ -12,7 +12,7 @@ struct ProjectTasks: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     private static let visibleTasks = 5
     #else
     private let active = true

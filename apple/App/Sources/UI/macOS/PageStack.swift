@@ -18,7 +18,7 @@ struct PageStack: View {
                     .opacity(active ? 1 : 0)
                     .allowsHitTesting(active)
                     .accessibilityHidden(!active)
-                    .environment(\.pageActive, active || page == leaving)
+                    .pageActive(active || page == leaving)
                     .environment(\.pagePrefetch, !active && workspace.pages.isPremounted(page))
             }
         }

@@ -214,7 +214,7 @@ struct DebugStage<Main: View>: View {
 #if os(macOS) && DEBUG
 private struct BenchSpot<ID: Hashable>: ViewModifier {
     let id: ID
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var last = Last()
 
     final class Last { var frame: CGRect? }

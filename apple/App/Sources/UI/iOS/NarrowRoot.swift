@@ -43,7 +43,7 @@ struct NarrowRoot: View {
                     .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width, lead: proxy.safeAreaInsets.leading)) }
                     .allowsHitTesting(progress == 1)
                     .readerHidden(!open)
-                    .environment(\.pageActive, open)
+                    .pageActive(open)
                     .environment(\.pagePrefetch, !open)
             }
         }
@@ -138,10 +138,10 @@ private struct NarrowStack: View {
             root
                 // 要写在导航栈里面：写在栈外不起作用（iOS 27 实测）
                 .statusBarInk(dark: statusBarDark)
-                .environment(\.pageActive, shown && workspace.narrowStack(tab).isEmpty)
+                .pageActive(workspace.narrowStack(tab).isEmpty)
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
-        .environment(\.pageActive, shown)
+        .pageActive(shown)
         // 换到这一格的同一下它那一摞也换了（从看板点开会话）：摞直接到位，看得见的只有换格那一下，不再叠一段推入
         .transaction(value: shown) { $0.disablesAnimations = true }
     }

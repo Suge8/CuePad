@@ -13,7 +13,7 @@ struct BoardColumn: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardMoves) private var moves
     @Environment(\.cardDrags) private var drags
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @Environment(\.boardBlank) private var blank
     @State private var opened: PreviewOpening?
     #if os(iOS)

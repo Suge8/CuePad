@@ -1,7 +1,7 @@
 import CueStore
 import SwiftUI
 
-struct BoardPulse: Equatable {
+nonisolated struct BoardPulse: Equatable {
     enum Tier: Int, CaseIterable, Comparable {
         case needsYou, running, resting
 
@@ -27,28 +27,28 @@ struct BoardPulse: Equatable {
         session?.context.flatMap(ContextMeter.init).flatMap { $0.level == .critical ? $0 : nil }
     }
 
-    var word: Word? {
+    @MainActor var word: Word? {
         if let shown, shown.speaksOnTask { return .state(shown) }
         return fullContext.map(Word.context)
     }
 
-    var speaks: Bool { word != nil }
+    @MainActor var speaks: Bool { word != nil }
 
     var isRunning: Bool { shown?.isRunning ?? false }
 
-    var tier: Tier {
+    @MainActor var tier: Tier {
         if speaks { return .needsYou }
         return isRunning ? .running : .resting
     }
 
-    var steadyTier: Tier {
+    @MainActor var steadyTier: Tier {
         if speaks { return .needsYou }
         guard let shown else { return .resting }
         if case .ended = shown.status { return .resting }
         return .running
     }
 
-    func tint(_ palette: Palette) -> Color {
+    @MainActor func tint(_ palette: Palette) -> Color {
         switch word {
         case .state(let shown): shown.labelTint(palette)
         case .context: palette.failure

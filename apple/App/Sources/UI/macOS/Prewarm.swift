@@ -42,7 +42,7 @@ struct Prewarm: View {
             case .taskBubble:
                 if let warmTask {
                     BubbleFrame(placement: BubblePlacement(source: .unanchored, container: CGRect(origin: .zero, size: Self.size), insets: EdgeInsets())) {
-                        TaskBubble(request: warmTask).environment(\.pageActive, true)
+                        TaskBubble(request: warmTask)
                     } area: {
                         EmptyView()
                     }
@@ -54,7 +54,7 @@ struct Prewarm: View {
         .opacity(0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .environment(\.pageActive, false)
+        .pageActive(step == .taskBubble)
         .task(id: workspace.isLibraryReady) {
             guard workspace.isLibraryReady else { return }
             guard (try? await Task.sleep(for: Self.delay)) != nil else { return }

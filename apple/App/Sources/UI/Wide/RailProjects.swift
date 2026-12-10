@@ -32,7 +32,8 @@ enum RailInput {
     #endif
 }
 
-struct RailProjectRow: View {
+/// 动作只认这一个项目（`RailSessions.projectRow`），不参与比较：同 `SessionRailCell`。
+struct RailProjectRow: View, Equatable {
     let project: Project
     let running: Int
     let selected: Bool
@@ -42,6 +43,10 @@ struct RailProjectRow: View {
     let start: () -> Void
     @State private var hovering = false
     @Environment(\.palette) private var palette
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.project == b.project && a.running == b.running && a.selected == b.selected && a.open == b.open
+    }
 
     var body: some View {
         Button(action: show) {

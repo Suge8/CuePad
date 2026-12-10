@@ -19,7 +19,7 @@ struct MainRoot: View {
             }
             .debugScene(workspace)
             .cueOpening()
-            .environment(\.windowShown, !services.viewer.covered)
+            .pageActive(!services.viewer.covered)
     }
 
     private var content: some View {

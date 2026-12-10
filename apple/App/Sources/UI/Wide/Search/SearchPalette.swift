@@ -31,7 +31,7 @@ struct SearchPalette: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var query = PaletteQuery()
     @State private var data: PaletteData?
     @State private var selection: Hit?

@@ -18,7 +18,7 @@ struct CueComposer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sendFlight) private var flight
     @FocusState private var focused: Bool
-    @Environment(\.panelCovered) private var covered
+    @PanelCovered private var covered
     @State private var launch = RelayLaunch()
     @State private var target = CueBarTarget.cue
     @State private var project = Project.defaultID

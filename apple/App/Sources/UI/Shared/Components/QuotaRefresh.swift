@@ -8,7 +8,7 @@ extension View {
 private struct QuotaRefreshOnAppear: ViewModifier {
     let open: Bool
     @Environment(AppServices.self) private var services
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var openings = 0
     #if os(iOS)
     // 手机回到前台再看一次；Mac 的窗口由 AppKit 托管，没有 SwiftUI 场景，场景阶段一直不是 active，只看页在不在前台
