@@ -74,9 +74,9 @@ private struct TrashRow<Mark: View>: View {
             Button("永久删除…", icon: .trash, role: .destructive) { confirming = true }.help("永久删除")
         }
         .contextMenu {
-            Button("恢复", icon: .restore, action: restore).menuIcons()
+            Button(LocalizedStringResource("恢复", table: "Menu"), icon: .restore, action: restore).menuIcons()
             Divider()
-            Button("永久删除…", icon: .trash, role: .destructive) { confirming = true }.menuIcons()
+            Button(LocalizedStringResource("永久删除…", table: "Menu"), icon: .trash, role: .destructive) { confirming = true }.menuIcons()
         }
         .dialog("永久删除「\(item.title)」？", isPresented: $confirming, message: "此操作无法撤销。", buttons: [
             DialogButton(title: "永久删除", role: .destructive) { purge() }

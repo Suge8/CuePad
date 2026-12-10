@@ -7,9 +7,9 @@ enum ReplyShortcut: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .send: String(localized: "发送")
-        case .model: String(localized: "选择模型…")
-        case .thinking: String(localized: "选择思考强度…")
+        case .send: String(localized: "发送", table: "Menu")
+        case .model: String(localized: "选择模型…", table: "Menu")
+        case .thinking: String(localized: "选择思考强度…", table: "Menu")
         }
     }
 

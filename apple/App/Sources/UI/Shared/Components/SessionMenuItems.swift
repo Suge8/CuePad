@@ -18,13 +18,13 @@ struct SessionMenuItems: View {
             if let tier { Section { CueTierMenu(sessionID: session.sessionID, tier: tier) } }
             Section {
                 ForEach(open) { item in
-                    Button(open.count > 1 ? "完成「\(item.task.title)」" : "完成任务", icon: .complete) { workspace.completeTask(item.task.id) }
+                    Button(open.count > 1 ? LocalizedStringResource("完成「\(item.task.title)」", table: "Menu") : LocalizedStringResource("完成任务", table: "Menu"), icon: .complete) { workspace.completeTask(item.task.id) }
                 }
-                if open.isEmpty, let complete = SessionActions.complete(session, task: pin, in: workspace) { RowActionButtons(actions: [complete]) }
-                if let sleep = SessionActions.sleep(session, task: pin, ending: ending, in: workspace) { RowActionButtons(actions: [sleep]) }
+                if open.isEmpty, let complete = SessionActions.complete(session, task: pin, in: workspace) { RowActionButtons(actions: [complete], place: .menu) }
+                if let sleep = SessionActions.sleep(session, task: pin, ending: ending, in: workspace) { RowActionButtons(actions: [sleep], place: .menu) }
             }
             Section {
-                RowActionButtons(actions: [SessionActions.rename(session, task: pin, in: workspace)])
+                RowActionButtons(actions: [SessionActions.rename(session, task: pin, in: workspace)], place: .menu)
                 if let link = task { SessionTaskBindItems(session: session, link: link) }
                 HandoffButton(session: session)
                 OpenLivePreviewButton(session: session)
@@ -48,7 +48,7 @@ struct OpenLivePreviewButton: View {
     var body: some View {
         #if os(macOS)
         if workspace.livesHere(session), workspace.liveButton(session.id) == nil {
-            Button("打开活预览", icon: .livePreview) { workspace.openLivePreview(session) }
+            Button(LocalizedStringResource("打开活预览", table: "Menu"), icon: .livePreview) { workspace.openLivePreview(session) }
         }
         #endif
     }

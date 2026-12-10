@@ -10,7 +10,7 @@
   type <文字>                 在有焦点的输入框里按键打字，屏上读回才算成。只打得出键盘上有的字符，拼音键盘下字母还停在候选里（数字直接上屏）。
                              模拟器的剪贴板与这台 Mac 共用，不经它粘贴；要中文内容用启动参数预置（-CuePadSpeech、-CuePadCueDraft，DebugHooks+Args*.swift）
   key <cmd+n|esc|…>           组合键：修饰键 cmd ctrl alt shift，键 a–z 0–9 return esc tab space delete left right up down
-  wait <文字> [秒=20]          读到标签或值包含它为止，打印用时；超时以 1 退出
+  wait <文字|#id> [秒=20]      读到标签或值包含它（#id：有这个标识的元素，只模拟器）为止，打印用时；超时以 1 退出
   shot [图.png]               截图
 不靠固定等待：点完用 wait 等结果。
 mac 的命令同名，差别：
@@ -243,6 +243,8 @@ def seen(target, text):
         # observe-ui 把大多数节点折起来（"N hidden"），找字用 search-ui
         out = subprocess.run(["bcu", "search-ui", "--pid", str(ident), "--text", text], capture_output=True, text=True).stdout
         return bool(re.match(r"[1-9]\d* of", out))  # 没找到也是退出码 0，只看"N of M matches"的 N
+    if text.startswith("#"):
+        return any(e["id"] == text[1:] for e in read(ident))
     return any(text in (e["label"] or "") or text in str(e["value"] or "") for e in read(ident))
 
 

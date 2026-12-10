@@ -61,7 +61,7 @@ struct ArchiveList: View {
         .buttonStyle(RowOpenStyle())
         .contextMenu {
             let swipes = swipes(card)
-            RowActionButtons(actions: swipes.leading + swipes.trailing).menuIcons()
+            RowActionButtons(actions: swipes.leading + swipes.trailing, place: .menu).menuIcons()
         }
         #else
         return Button { open(card) } label: {
@@ -82,7 +82,7 @@ struct ArchiveList: View {
         .listSwipes(swipes(card))
         .contextMenu {
             let swipes = swipes(card)
-            RowActionButtons(actions: swipes.leading + swipes.trailing).menuIcons()
+            RowActionButtons(actions: swipes.leading + swipes.trailing, place: .menu).menuIcons()
         }
         #endif
     }
@@ -90,7 +90,7 @@ struct ArchiveList: View {
     private func swipes(_ card: Card) -> RowSwipes {
         let id = card.id
         return RowSwipes(
-            leading: [RowAction("取回", icon: .restore, tone: .primary) { workspace.perform { try await $0.unarchive(id) } }],
+            leading: [RowAction("取回", menu: LocalizedStringResource("取回", table: "Menu"), icon: .restore, tone: .primary) { workspace.perform { try await $0.unarchive(id) } }],
             trailing: [CardMenu.Item.trash.rowAction(on: card, in: workspace)].compactMap { $0 })
     }
 

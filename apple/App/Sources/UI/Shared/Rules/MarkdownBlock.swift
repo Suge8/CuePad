@@ -23,18 +23,16 @@ nonisolated struct MarkdownBlock: Equatable, Sendable {
         func first(_ text: String) -> String? {
             text.split(whereSeparator: \.isNewline).lazy.map { plainInline(String($0)).trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
         }
-        var line: String?, heading: String?, table = false, code = false
+        var line: String?, heading: String?
         _ = parse(source) { block in
             switch block.content {
             case .paragraph(let text), .quote(let text): line = first(text)
             case .heading(_, let text): heading = heading ?? first(text)
-            case .table: table = true
-            case .code: code = true
-            case .rule: break
+            case .table, .code, .rule: break
             }
             return line == nil
         }
-        return line ?? heading ?? (table ? String(localized: "（一张表格）") : code ? String(localized: "（一段代码）") : nil)
+        return line ?? heading
     }
 
     static func plainInline(_ text: String) -> String {

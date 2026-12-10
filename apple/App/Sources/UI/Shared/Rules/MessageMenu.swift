@@ -32,14 +32,14 @@ nonisolated enum MessageMenu {
 extension MessageMenu.Item {
     var title: String {
         switch self {
-        case .copy: String(localized: "复制")
-        case .selectText: String(localized: "选择文本")
-        case .annotate: String(localized: "批注")
-        case .share: String(localized: "分享")
-        case .saveAsIdea: String(localized: "存为灵感")
-        case .editAgain: String(localized: "编辑后重发")
-        case .resend: String(localized: "重发")
-        case .remove: String(localized: "移除")
+        case .copy: String(localized: "复制", table: "Menu")
+        case .selectText: String(localized: "选择文本", table: "Menu")
+        case .annotate: String(localized: "批注", table: "Menu")
+        case .share: String(localized: "分享", table: "Menu")
+        case .saveAsIdea: String(localized: "存为灵感", table: "Menu")
+        case .editAgain: String(localized: "编辑后重发", table: "Menu")
+        case .resend: String(localized: "重发", table: "Menu")
+        case .remove: String(localized: "移除", table: "Menu")
         }
     }
 
