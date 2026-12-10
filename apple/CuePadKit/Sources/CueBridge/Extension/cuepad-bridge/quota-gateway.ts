@@ -1,4 +1,4 @@
-import { partition, type account } from "./account.ts";
+import { gatewayIdentity, partition, rememberGateway, type account } from "./account.ts";
 import { record, type Quota, type QuotaDetails, type QuotaWindow } from "./quota.ts";
 
 const TIMEOUT_MS = 10_000;
@@ -37,19 +37,25 @@ function date(value: unknown): number | null {
 	return Number.isFinite(stamp) ? stamp : null;
 }
 
-/** 同一个实际地址与认证只查一次。不转发凭据到重定向，不读上游登录文件。 */
-export async function gatewayQuotas(provider: string, resolved: Awaited<ReturnType<typeof account>>, report: (quota: Quota) => void, requestedAt = Date.now() / 1000, owners?: Record<string, number>) {
+/** 同一个实际地址与认证只查一次。不转发凭据到重定向，不读上游登录文件。
+ * 还没认过的地址这一查就是认：答了约定结构（JSON 里 `data` 是数组）才记成网关；别的回答（含跳转）记成不是，返回 false 由调用方按直连处理；
+ * 5xx 与连不上不下结论，报失败，下次再问。 */
+export async function gatewayQuotas(provider: string, resolved: Awaited<ReturnType<typeof account>>, report: (quota: Quota) => void, requestedAt = Date.now() / 1000, owners?: Record<string, number>): Promise<boolean> {
 	const headers = new Headers(resolved.headers);
 	headers.set("Accept", "application/json");
-	const response = await fetch(`${resolved.baseUrl}/magpie/quotas`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
-	if ([404, 405, 501].includes(response.status)) {
-		report({ provider, account: resolved.identity, status: "unsupported", windows: [], complete: true, requestedAt, owners });
-		return;
+	const response = await fetch(`${resolved.baseUrl}/magpie/quotas`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
+	if (response.status >= 500 && resolved.gateway === undefined) throw new Error(`${provider}: quota HTTP ${response.status}`);
+	const body = response.ok ? record(await response.json().catch(() => null)) : {};
+	if (!Array.isArray(body.data)) {
+		if (resolved.gateway === undefined) {
+			rememberGateway(resolved.baseUrl, false);
+			return false;
+		}
+		throw new Error(`${provider}: ${response.ok ? "unrecognized quota response" : `quota HTTP ${response.status}`}`);
 	}
-	if (!response.ok) throw new Error(`${provider}: quota HTTP ${response.status}`);
-	const body = record(await response.json());
-	if (!Array.isArray(body.data)) throw new Error(`${provider}: unrecognized quota response`);
-	const source = resolved.identity.source!;
+	if (resolved.gateway === undefined) rememberGateway(resolved.baseUrl, true);
+	const gateway = gatewayIdentity(resolved.identity);
+	const source = gateway.source!;
 	const accounts: Quota[] = [];
 	const activeScopes: string[] = [];
 	for (const value of body.data) {
@@ -57,7 +63,7 @@ export async function gatewayQuotas(provider: string, resolved: Awaited<ReturnTy
 		if (typeof card.provider !== "string" || !card.provider || typeof card.kind !== "string") throw new Error(`${provider}: invalid quota account`);
 		const user = typeof card.user === "string" ? card.user : "";
 		const name = ["Magpie", card.name ?? card.provider, card.alias || card.seat || user, card.from].filter(Boolean).join(" / ");
-		const identity = { kind: resolved.identity.kind, source, scope: partition([source, card.provider, card.kind, user || card.alias || card.seat || card.name || "", card.from ?? ""]), route: card.provider, name };
+		const identity = { kind: gateway.kind, source, scope: partition([source, card.provider, card.kind, user || card.alias || card.seat || card.name || "", card.from ?? ""]), route: card.provider, name };
 		if (activeScopes.includes(identity.scope)) throw new Error(`${provider}: ambiguous quota accounts`);
 		activeScopes.push(identity.scope);
 		const { windows, values } = windowsOf(card.windows);
@@ -70,5 +76,6 @@ export async function gatewayQuotas(provider: string, resolved: Awaited<ReturnTy
 		accounts.push({ provider: card.provider, account: identity, status, windows: observedAt === null ? [] : windows, complete: true,
 			...(observedAt === null ? { details: { kind: details.kind, plan: details.plan, values: [] } } : { observedAt, details }) });
 	}
-	report({ provider, account: resolved.identity, status: "unobserved", windows: [], complete: true, requestedAt, owners, activeScopes, accounts });
+	report({ provider, account: gateway, status: "unobserved", windows: [], complete: true, requestedAt, owners, activeScopes, accounts });
+	return true;
 }

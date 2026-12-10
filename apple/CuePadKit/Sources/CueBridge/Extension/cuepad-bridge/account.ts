@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export type Account = { kind: "oauth" | "apiKey"; scope: string | null; source?: string; route?: string; name?: string };
@@ -11,6 +13,28 @@ export function partition(value: unknown): string {
 const NATIVE_URLS: Record<string, string> = {
 	anthropic: "https://api.anthropic.com", "openai-codex": "https://chatgpt.com/backend-api", openai: "https://api.openai.com/v1",
 };
+
+/** 第三方地址是不是 Magpie 网关，只认它在 `<baseUrl>/magpie/quotas` 用约定的结构答过（`quota-gateway.ts`）；问过的地址不再问。
+ * 判定按地址各写一个文件，放在 CuePad 给的 socket 目录：各个 Pi 进程共用，开机清掉，各写各的不用锁。没问过（或探测里没有这个目录）为 undefined。 */
+function verdictFile(baseUrl: string): string | null {
+	const directory = process.env.CUEPAD_PI_SOCKET_DIR;
+	return directory ? path.join(directory, `gateway-${partition(baseUrl).slice(0, 16)}`) : null;
+}
+
+export function gatewayVerdict(baseUrl: string): boolean | undefined {
+	const file = verdictFile(baseUrl);
+	if (!file || !fs.existsSync(file)) return undefined;
+	return fs.readFileSync(file, "utf8") === "1";
+}
+
+export function rememberGateway(baseUrl: string, gateway: boolean) {
+	const file = verdictFile(baseUrl);
+	if (file) fs.writeFileSync(file, gateway ? "1" : "0");
+}
+
+export function gatewayIdentity(identity: Account): Account {
+	return { kind: identity.kind, scope: identity.scope, source: identity.scope!, name: "Magpie" };
+}
 
 export type Proof = { provider: string; id: string; account: Account; at: number };
 /** 这个会话解析成功过的每个模型最近一次的证明。只用来让 CuePad 决定保留哪些记录（`proofsOf`），不拿来关联额度或归属任何报告：那只认这一次解析的结果。 */
@@ -38,12 +62,12 @@ export async function account(ctx: ExtensionContext, model: Model) {
 		if (value === null) headers.delete(key); else headers.set(key, value);
 	}
 	const scope = partition([baseUrl, [...headers].sort()]);
-	const native = baseUrl === NATIVE_URLS[model.provider];
-	const identity: Account = native ? { kind, scope } : { kind, scope, source: scope, name: "Magpie" };
+	const gateway = baseUrl === NATIVE_URLS[model.provider] ? false : gatewayVerdict(baseUrl);
+	const identity: Account = gateway ? gatewayIdentity({ kind, scope }) : { kind, scope };
 	let proven = proofs.get(ctx.modelRegistry);
 	if (!proven) proofs.set(ctx.modelRegistry, proven = new Map());
 	if ((proven.get(modelKey(model))?.order ?? 0) < order) proven.set(modelKey(model), { order, provider: model.provider, id: model.id, account: identity, at });
-	return { identity, baseUrl, headers, native };
+	return { identity, baseUrl, headers, gateway };
 }
 
 export function unresolvedAccount(ctx: ExtensionContext, model: Model): Account {
