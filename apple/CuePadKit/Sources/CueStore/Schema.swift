@@ -32,7 +32,13 @@ enum Schema {
   /// 104：旧端的 Cue 不认会话的档位，他选了自己来照样替他答；旧端在拍板卡上点的答案新端收不到。
   static let peerFloor = 104
 
-  static let upgrades: [String] = []
+  static let upgrades: [String] = [
+    // 108：别的设备写来的投送请求与对 Cue 说的话记下来处（`arrived`），Mac 关了手机遥控时据此不执行（`RemoteControl`）
+    """
+    ALTER TABLE deliveryRequests ADD COLUMN arrived INTEGER;
+    ALTER TABLE cueMessages ADD COLUMN arrived INTEGER;
+    """,
+  ]
 
   static let syncRecordsTable = """
     CREATE TABLE syncRecords (

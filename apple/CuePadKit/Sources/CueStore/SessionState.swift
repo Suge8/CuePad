@@ -7,6 +7,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var bootID: String?
   public internal(set) var runtimeUntil: Date?
   public internal(set) var offlineMac: String?
+  /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
+  public internal(set) var remoteOffMac: String?
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>

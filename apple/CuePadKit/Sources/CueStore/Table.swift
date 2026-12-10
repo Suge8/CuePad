@@ -47,8 +47,9 @@ extension Table {
   package var localColumns: [String] {
     let maintained: [String] =
       switch self {
-      case .cards, .piSessionStates, .cueMessages, .marks: ["writeSeq"]
-      case .deliveryRequests: ["writeSeq", "cueToldAt"]
+      case .cards, .piSessionStates, .marks: ["writeSeq"]
+      case .deliveryRequests: ["writeSeq", "cueToldAt", "arrived"]
+      case .cueMessages: ["writeSeq", "arrived"]
       case .attachments: ["registeredHere"]
       case .piMessages: ["arrival"]
       case .accountQuotas: ["owners"]

@@ -17,6 +17,7 @@ extension AppServices {
     func recordSpeech(_ stored: String, to listener: Listener, as id: UUID) async throws {
         switch listener {
         case .cue:
+            if let host = try await store.cueProfile()?.activeHost { try await requireRemote(host) }
             try await store.addCueMessage(.you, text: stored, id: id)
         case .session(let target, let host, let mode, let card):
             try await requireAwake(host)

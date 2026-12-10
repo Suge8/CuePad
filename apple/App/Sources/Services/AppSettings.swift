@@ -34,6 +34,7 @@ final class AppSettings {
         #if os(macOS)
         static let alerts = "alerts"
         static let connectedAgents = "connectedAgents"
+        static let remoteControl = "remoteControl"
         #endif
         static let replyDrafts = "replyDrafts"
         static let launchDefault = "launchDefault"
@@ -60,6 +61,8 @@ final class AppSettings {
     #if os(macOS)
     var alerts: AlertPreferences { didSet { defaults.set(alerts.stored, forKey: Key.alerts) } }
     var connectedAgents: Set<AgentKind> { didSet { defaults.set(connectedAgents.map(\.rawValue).sorted(), forKey: Key.connectedAgents) } }
+    /// 允许手机遥控这台 Mac（默认开）：只由 `AppServices.setRemoteControl` 写，存本机、不同步，别的设备改不了它。
+    var remoteControl: Bool { didSet { defaults.set(remoteControl, forKey: Key.remoteControl) } }
     #endif
     var sounds: Bool { didSet { defaults.set(sounds, forKey: Key.sounds) } }
     /// 只由 `VoiceService.setProjection` 写：通话因这两种原因失败时记下，接通时清掉。存本机，不同步。
@@ -187,6 +190,14 @@ final class AppSettings {
 
     var draftTexts: [String] { replyDrafts.values.map(\.draft.text) }
 
+    /// 删除全部数据时：会话回复框里没发出去的草稿也是你写的内容。
+    func forgetDrafts() {
+        draftTimer?.cancel()
+        draftTimer = nil
+        replyDrafts = [:]
+        defaults.removeObject(forKey: Key.replyDrafts)
+    }
+
     func draftPreview(for session: UUID) -> String? { replyDraft(for: session).preview }
 
     private static func decoded<T: Decodable>(_ type: T.Type, _ key: String, in defaults: UserDefaults) -> T? {
@@ -210,6 +221,7 @@ final class AppSettings {
         #if os(macOS)
         alerts = AlertPreferences(stored: defaults.dictionary(forKey: Key.alerts))
         connectedAgents = Set((defaults.stringArray(forKey: Key.connectedAgents) ?? []).compactMap(AgentKind.init(rawValue:)))
+        remoteControl = defaults.object(forKey: Key.remoteControl) as? Bool ?? true
         #endif
         sounds = AlertTone.enabled(in: defaults)
         voiceBlock = string(Key.voiceBlock).flatMap(VoiceBlock.init(rawValue:))

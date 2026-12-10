@@ -22,6 +22,9 @@ extension AppServices {
         let voiceEvents = relay.voiceEvents
         follow {
             for await event in voiceEvents {
+                #if os(macOS)
+                if case .received = event, !self.store.remote.allowed { continue }
+                #endif
                 if case .received(let signal) = event, case .live = signal.payload {
                     self.liveEvents.continuation.yield(event)
                     continue

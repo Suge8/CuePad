@@ -104,7 +104,8 @@ extension Schema {
       id TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL, targetKind TEXT NOT NULL, targetName TEXT NOT NULL,
       targetRef TEXT, hostID TEXT NOT NULL, mode TEXT NOT NULL, cardID TEXT, status TEXT NOT NULL,
       failure TEXT, handledBy TEXT, createdAt INTEGER NOT NULL, completedAt INTEGER, modifiedAt INTEGER NOT NULL,
-      resultReceivedAt INTEGER, origin TEXT, cueToldAt INTEGER, writeSeq INTEGER NOT NULL DEFAULT 0, serverAt INTEGER, deadlineAt INTEGER, sessionBindingRevision TEXT
+      resultReceivedAt INTEGER, origin TEXT, cueToldAt INTEGER, writeSeq INTEGER NOT NULL DEFAULT 0, serverAt INTEGER, deadlineAt INTEGER, sessionBindingRevision TEXT,
+      arrived INTEGER
     ) STRICT;
     CREATE INDEX deliveryRequests_status ON deliveryRequests(status, createdAt);
 
@@ -132,7 +133,7 @@ extension Schema {
     CREATE TABLE cueMessages (
       id TEXT PRIMARY KEY NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, urgent INTEGER NOT NULL, taskID TEXT, deliveredAt INTEGER,
       createdAt INTEGER NOT NULL, modifiedAt INTEGER NOT NULL, notify TEXT, tools TEXT, askShots TEXT, wake TEXT, places TEXT, shownText TEXT,
-      answeredRequests TEXT, writeSeq INTEGER NOT NULL DEFAULT 0
+      answeredRequests TEXT, writeSeq INTEGER NOT NULL DEFAULT 0, arrived INTEGER
     ) STRICT;
     CREATE INDEX cueMessages_createdAt ON cueMessages(createdAt);
     \(toDeliverIndex)

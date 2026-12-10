@@ -13,6 +13,8 @@ public actor CueStore {
   public nonisolated let libraryDirectory: URL
   public nonisolated let databasePath: String
   public nonisolated let timing: Timing
+  /// 这台 Mac 开没开手机遥控：同一个库的读写各实例共用一份（`RemoteControl`）。
+  public nonisolated let remote: RemoteControl
   var readExpiry: Date?
   var readScopes: [Table: [RowScope]]?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
@@ -39,8 +41,10 @@ public actor CueStore {
     let listener = ChangeListener(names: names)
     self.queue = queue
     executor = queue.asUnownedSerialExecutor()
-    reader = try CueStore(reading: location, timing: timing, on: nil)
-    rereader = try CueStore(reading: location, timing: timing, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
+    let remote = RemoteControl()
+    self.remote = remote
+    reader = try CueStore(reading: location, timing: timing, remote: remote, on: nil)
+    rereader = try CueStore(reading: location, timing: timing, remote: remote, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
     db = connection
     self.timing = timing
     files = Self.files(of: location)
@@ -74,13 +78,14 @@ public actor CueStore {
     }
   }
 
-  private init(reading location: LibraryLocation, timing: Timing, on queue: DispatchSerialQueue?) throws {
+  private init(reading location: LibraryLocation, timing: Timing, remote: RemoteControl, on queue: DispatchSerialQueue?) throws {
     let connection = try SQLite(path: location.databaseURL.path)
     try connection.exec("PRAGMA query_only = ON")
     self.queue = queue
     executor = queue?.asUnownedSerialExecutor() ?? MainActor.sharedUnownedExecutor
     reader = nil
     rereader = nil
+    self.remote = remote
     db = connection
     self.timing = timing
     files = Self.files(of: location)
