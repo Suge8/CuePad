@@ -106,7 +106,7 @@ struct ProjectsTests {
         try await eventually("主区离开 A") { workspace.mainRoute == .shelf }
     }
 
-    @Test func 别处删掉正编辑的卡_编辑收起_主区留在项目() async throws {
+    @Test func 别处把正编辑的卡删进回收站_编辑留着_彻底删掉才收起_主区留在项目() async throws {
         let project = try await store.createProject(name: "A", color: "#000000")
         let card = try await store.createCard(in: project.id, body: "一条")
         let workspace = Workspace(services: services)
@@ -117,7 +117,11 @@ struct ProjectsTests {
         workspace.open(card)
         #expect(workspace.openCard == card.id)
         _ = try await store.trashCard(card.id)
-        try await eventually("编辑收起") { workspace.openCard == nil }
+        try await eventually("编辑器读到它进了回收站") { try await store.card(card.id)?.deletedAt != nil }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(workspace.openCard == card.id, "只进了回收站：编辑器留着，接着敲的字不丢")
+        try await store.purgeCard(card.id)
+        try await eventually("彻底删掉后编辑收起") { workspace.openCard == nil }
         #expect(workspace.mainRoute == .project(project.id))
     }
 
