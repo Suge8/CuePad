@@ -19,11 +19,7 @@ final class VoiceAudioSession {
         self.interrupted = interrupted
         let center = NotificationCenter.default
         observers = [
-            center.addObserver(forName: AVAudioSession.didBecomeInactiveNotification, object: session, queue: .main) { [weak self] note in
-                let context = note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
-                guard context?.source == .system else { return }
-                MainActor.assumeIsolated { self?.interrupt() }
-            },
+            Self.observeSystemTakeover(center, session) { [weak self] in MainActor.assumeIsolated { self?.interrupt() } },
             center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.interrupt() }
             },
@@ -49,6 +45,21 @@ final class VoiceAudioSession {
         catch { Self.log.error("Voice audio session not deactivated: \(error.localizedDescription, privacy: .public)") }
         do { try session.setCategory(previous.category, mode: previous.mode, options: previous.options) }
         catch { Self.log.error("Voice audio category not restored: \(error.localizedDescription, privacy: .public)") }
+    }
+
+    /// iOS 26 没有停用通知与来源，用中断开始：它只在别人收走会话时发，App 自己停用不发。
+    private static func observeSystemTakeover(_ center: NotificationCenter, _ session: AVAudioSession,
+                                              _ takenOver: @escaping @Sendable () -> Void) -> any NSObjectProtocol {
+        if #available(iOS 27, *) {
+            return center.addObserver(forName: AVAudioSession.didBecomeInactiveNotification, object: session, queue: .main) { note in
+                let context = note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+                if context?.source == .system { takenOver() }
+            }
+        }
+        return center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { note in
+            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            if type == .began { takenOver() }
+        }
     }
 
     private func interrupt() {

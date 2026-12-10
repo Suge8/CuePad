@@ -137,11 +137,18 @@ private struct ClockReading: View {
     }
 }
 
+private extension EnvironmentValues {
+    /// iOS 26 没有窄的紧凑位（系统给限宽的岛是 iOS 27 起：横屏、两个以上的实时活动），紧凑位总是整宽。
+    var islandLimitedInWidth: Bool {
+        if #available(iOS 27, *) { isDynamicIslandLimitedInWidth } else { false }
+    }
+}
+
 /// 系统的窄紧凑位与最小态最多容纳 28pt 圆：主读数放在左位，右位让系统收掉。
 private struct CompactLeading: View {
     let now: CueNow
     @Environment(\.palette) private var palette
-    @Environment(\.isDynamicIslandLimitedInWidth) private var narrow
+    @Environment(\.islandLimitedInWidth) private var narrow
 
     var body: some View {
         if narrow {
@@ -165,7 +172,7 @@ private struct CompactLeading: View {
 private struct CompactTrailing: View {
     let now: CueNow
     @Environment(\.palette) private var palette
-    @Environment(\.isDynamicIslandLimitedInWidth) private var narrow
+    @Environment(\.islandLimitedInWidth) private var narrow
 
     var body: some View {
         if narrow {
