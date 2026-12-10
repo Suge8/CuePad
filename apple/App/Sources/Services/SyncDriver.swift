@@ -60,7 +60,7 @@ final class SyncDriver {
             do {
                 for try await conflicts in self.store.observe({ try $0.conflicts() }) { self.conflicts = conflicts }
             } catch where !Task.isCancelled {
-                self.report(.syncUnavailable(String(localized: "冲突列表读取失败：\(String(describing: error))")))
+                self.report(AppServices.StartupIssue(String(localized: "同步冲突不再列出来"), error))
             } catch {}
         }
         startPolling()

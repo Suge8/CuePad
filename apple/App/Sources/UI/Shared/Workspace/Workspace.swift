@@ -290,6 +290,7 @@ final class Workspace {
         async let opens: Void = openLinks()
         async let library: Void = followLibrary()
         async let quota: Void = followFilesQuota()
+        async let stopped: Void = followStoppedWork()
         async let cards: Void = followShownCards()
         async let files: Void = leaveGoneFiles()
         #if os(iOS)
@@ -306,7 +307,7 @@ final class Workspace {
         #if os(iOS)
         await returns
         #endif
-        _ = await (catalog, links, launches, cue, opens, library, quota, cards, files)
+        _ = await (catalog, links, launches, cue, opens, library, quota, stopped, cards, files)
     }
 
     private func followFilesQuota() async {
@@ -314,6 +315,15 @@ final class Workspace {
         for await over in Observations({ self.services.syncing.state.filesOverQuota }) {
             if over, !was { say(Dotted(FileStatus.overQuota), tone: .paused) }
             was = over
+        }
+    }
+
+    /// 你在等它干活的那几块停了（`StartupIssue.stopsWork`）：诊断里列着之外，在提示里说一次，点开是设置（诊断那一组）。
+    private func followStoppedWork() async {
+        var told = 0
+        for await issues in Observations({ self.services.startupIssues }) {
+            for issue in issues.dropFirst(told) where issue.stopsWork { say(Dotted(issue.text), tone: .failure, link: .settings) }
+            told = issues.count
         }
     }
 
@@ -425,10 +435,19 @@ final class Workspace {
         }
     }
 
+    /// 开着的卡在别处没了：整条删掉的（没地方再写）关掉；只是进了回收站的，灵感的编辑器留着、就地说并给恢复（`CardEditorBar`），
+    /// 接着敲的字照常记进它；任务的气泡关掉、提示里说一句。本机删的由删的那一步先关掉，走不到这里。
     private func leaveWhenGone(_ ids: Set<UUID>) async {
         do {
-            for try await live in services.store.observe({ store in try ids.filter { try store.card($0).map { $0.deletedAt == nil } ?? false } }) {
-                for id in ids.subtracting(live) { leave(.card(id)) }
+            let reads = services.store.observe { store in
+                try ids.compactMap { id in try store.card(id).map { (id, $0.deletedAt != nil) } }.reduce(into: [UUID: Bool]()) { $0[$1.0] = $1.1 }
+            }
+            for try await trashed in reads {
+                for id in ids where trashed[id] == nil { leave(.card(id)) }
+                if let task = openTask?.task, trashed[task] == true {
+                    leave(.card(task))
+                    say("这条任务在另一台设备上删除了", link: .trash)
+                }
             }
         } catch is CancellationError {
         } catch {

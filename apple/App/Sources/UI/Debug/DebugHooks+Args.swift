@@ -1,4 +1,5 @@
 import SwiftUI
+import CueStore
 
 /// 视觉验收与测量用的启动参数（只在 Debug 构建读取，配合 `CUEPAD_LIBRARY_DIR` 使用隔离资料库），从参数域（`-CuePadScene shelf` 这类）一次解出：
 /// 键 = `-CuePad` + 字段名（大小写不论）；没给：Bool 为 false、数为 0、可选为 nil。字段注释就是登记表；加参数只在这里（或分组）加一个字段。
@@ -105,7 +106,7 @@ nonisolated struct DebugArgs: Decodable {
     let reconcileSeconds: Double?
     /// `-CuePadReplies <N>`：Cue 把歇着的会话留给你回（待回复：会话条与看板的等你组，`seedReplies`）
     let replies: Int
-    /// `-CuePadSampleCrash YES`：存几份样例诊断，设置里出现"上次崩溃"
+    /// `-CuePadSampleCrash YES`：存几份样例诊断，设置里出现"上次崩溃"；另报两条后台停了的（一条是你在等它干活的，提示里也说）
     let sampleCrash: Bool
     /// `-CuePadSampleCue <秒>`（仅 Mac）：过这么久写一条 Cue 的急事消息，经 Cue 的通知出口发出（隔离库里 Cue 不值班，不会自己推）
     let sampleCue: Double
@@ -168,12 +169,12 @@ extension DebugArgs {
     var searchListsSessions: Bool { searchScope == "sessions" || scene.map(["sessions", "cuerows"].contains) == true }
     var pinnedAlerts: AlertStatus? {
         switch alertStatus {
-        case "on": AlertStatus(authorization: .authorized, registration: .registered, subscription: .active)
-        case "pending": AlertStatus(authorization: .authorized, registration: .pending, subscription: .off)
-        case "denied": AlertStatus(authorization: .denied, registration: .pending, subscription: .off)
-        case "undetermined": AlertStatus(authorization: .notDetermined, registration: .pending, subscription: .off)
-        case "registerFailed": AlertStatus(authorization: .authorized, registration: .failed(String(localized: "没有连接到 Apple 推送服务", table: "Demo")), subscription: .off)
-        case "subscribeFailed": AlertStatus(authorization: .authorized, registration: .registered, subscription: .failed(String(localized: "iCloud 账号不可用", table: "Demo")))
+        case "on": AlertStatus(authorization: .authorized, registration: .registered, subscription: .active, cue: CueProfile.defaultName)
+        case "pending": AlertStatus(authorization: .authorized, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
+        case "denied": AlertStatus(authorization: .denied, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
+        case "undetermined": AlertStatus(authorization: .notDetermined, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
+        case "registerFailed": AlertStatus(authorization: .authorized, registration: .failed(String(localized: "没有连接到 Apple 推送服务", table: "Demo")), subscription: .off, cue: CueProfile.defaultName)
+        case "subscribeFailed": AlertStatus(authorization: .authorized, registration: .registered, subscription: .failed(String(localized: "iCloud 账号不可用", table: "Demo")), cue: CueProfile.defaultName)
         default: nil
         }
     }

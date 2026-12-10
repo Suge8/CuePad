@@ -11,7 +11,10 @@ struct FailureDock: View {
 
     var body: some View {
         let status = workspace.shownOnPage(session, delivery: delivery).status
-        let failed: Failed? = if case .failed = status { Failed(session: session, status: status) } else { nil }
+        let failed: Failed? = switch status {
+        case .failed, .interrupted: Failed(session: session, status: status)
+        default: nil
+        }
         DockedCard(failed) { callout($0) }
     }
 
@@ -21,6 +24,14 @@ struct FailureDock: View {
     }
 
     @ViewBuilder private func callout(_ failed: Failed) -> some View {
+        if failed.status == .interrupted {
+            Callout(failed.status, text: String(localized: "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做"), docked: true)
+        } else {
+            failure(failed)
+        }
+    }
+
+    @ViewBuilder private func failure(_ failed: Failed) -> some View {
         let session = failed.session, status = failed.status
         let text = session.detail ?? String(localized: "Mac 没有说明原因")
         let rescue = SessionRescue.of(session)

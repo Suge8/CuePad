@@ -43,7 +43,7 @@ extension VoiceService {
         case .microphoneDenied: .ended(.permissionDenied)
         case .timedOut: .ended(.timedOut)
         case .media(let reason): .ended(reason)
-        case .wire(.malformed): .ended(.protocolRejected)
+        case .wire(.malformed): .server(status: nil)
         case .closed, .server, .other: .ended(.controlFailed)
         }
     }
