@@ -16,10 +16,15 @@ export type QuotaDetails = { kind: string; plan?: string; balance?: string; valu
 /** 一个提供方的一次观测；`complete` 为真是全部窗口（查用量接口得到的），回复里带回的只有一部分 */
 export type Quota = { provider: string; account: Account; status: "observed" | "unsupported" | "unobserved" | "failed"; windows: QuotaWindow[]; complete: boolean; observedAt?: number; activeScopes?: string[]; details?: QuotaDetails; accounts?: Quota[]; requestedAt?: number; owners?: Record<string, number> };
 
+/** 内置提供方的官方地址：用它的号额度状态不用等回复就知道。 */
+const OFFICIAL_URLS: Record<string, string> = {
+	anthropic: "https://api.anthropic.com", "openai-codex": "https://chatgpt.com/backend-api", openai: "https://api.openai.com/v1",
+};
+
 /** 网关来源与随回复带额度的订阅还没观测；其余直连的号不提供查询。第三方地址在这个进程第一次成功回复前不知道是不是 Magpie，不说它提供不提供（null，不报）。 */
-function quotaStatus(provider: string, account: Account): "unobserved" | "unsupported" | null {
+function quotaStatus(provider: string, account: Account, baseUrl: string | undefined): "unobserved" | "unsupported" | null {
 	if (account.source || (account.kind === "oauth" && PASSIVE_PROVIDERS.has(provider))) return "unobserved";
-	return heardFrom(provider) ? "unsupported" : null;
+	return heardFrom(provider) || baseUrl?.replace(/\/+$/, "") === OFFICIAL_URLS[provider] ? "unsupported" : null;
 }
 
 export function record(value: unknown): Record<string, unknown> {
@@ -120,7 +125,7 @@ export class QuotaFetcher {
 		for (const model of models) {
 			if (!model.account || (!model.account.scope && (model.provider === currentProvider || model.account.kind !== "oauth"))) continue;
 			const key = model.account.source ?? `${model.provider}/${model.account.scope}`;
-			const status = quotaStatus(model.provider, model.account);
+			const status = quotaStatus(model.provider, model.account, this.ctx.modelRegistry.getAll().find((m) => m.provider === model.provider)?.baseUrl);
 			if (!status || seen.has(key)) continue;
 			seen.add(key);
 			this.report({ provider: model.provider, account: model.account, status, windows: [], complete: false });
@@ -130,7 +135,7 @@ export class QuotaFetcher {
 	/** 直连的号没有可问的地方：随回复更新的只报一次“还没观测”留着行，其余在有结论后报不支持。 */
 	private fetchNative(model: Model, resolved: Awaited<ReturnType<typeof account>>, requestedAt: number) {
 		const provider = model.provider, identity = resolved.identity;
-		const status = quotaStatus(provider, identity);
+		const status = quotaStatus(provider, identity, resolved.baseUrl);
 		if (!status) return;
 		this.report({ provider, account: identity, status, windows: [], complete: status === "unsupported", requestedAt });
 	}
