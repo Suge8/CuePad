@@ -7,12 +7,12 @@
 #   days      多日记忆（CueEvalDaysTests，十分钟左右）：一次一遍
 #   failover  换大脑（CueEvalFailoverTests）：换上的那家缺省 codex，不能是 pi
 #   bench     记忆基准（CueEvalBenchTests）
-# 大脑用 CUEPAD_CUE_EVAL_RUNTIME 选（缺省 pi），换模型与强度的变量见 EvalBrain 头注释，照样带 TEST_RUNNER_ 前缀传。
+# 大脑用 CUEPAD_CUE_EVAL_RUNTIME 选（缺省 claude，即 Claude Code），换模型与强度的变量见 EvalBrain 头注释，照样带 TEST_RUNNER_ 前缀传。
 # 比成绩用 score.py；记忆基准抽题与判分用 bench.py，只跑几题、同时跑几题用 CUEPAD_BENCH_ONLY=<题号,…>、_LANES（缺省 8，同样带前缀）。
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n '2,11p' "$0" >&2; exit 2; }
 mode=$1 out=$2; shift 2
-runtime=${CUEPAD_CUE_EVAL_RUNTIME:-pi} extra=()
+runtime=${CUEPAD_CUE_EVAL_RUNTIME:-claude} extra=()
 case $mode in
   short) suite=CueEvalTests limit=900 extra=(-parallel-testing-enabled YES) ;;
   long) suite=CueEvalLongTests limit=3600 extra=(-parallel-testing-enabled YES)

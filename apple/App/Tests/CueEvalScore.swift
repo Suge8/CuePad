@@ -108,15 +108,11 @@ extension CueEval {
     func writeScore(_ name: String, suite: EvalSuite, checks: [Check], failure: (any Error)?, prompt: String, to output: URL) async throws {
         guard suite != .bench else { return }
         let wide = prompt.unicodeScalars.count { !$0.isASCII }, ascii = prompt.unicodeScalars.count { $0.isASCII }
-        var score: [String: Any] = [
+        let score: [String: Any] = [
             "name": name, "suite": suite.rawValue, "brain": EvalBrain.current.label, "error": failure.map { "\($0)" } ?? NSNull(),
             "checks": checks.map { ["kind": $0.kind.rawValue, "label": $0.label, "passed": $0.passed, "counted": $0.counted] },
             "metrics": await metrics(), "extra": extra, "prompt": ["tokens": wide + ascii / 4],
         ]
-        if let directory = rig.brainDirectory, EvalBrain.current.runtime == .pi, EvalBrain.current.model.hasPrefix("anthropic/") {
-            let billing = BrainUsage.billing(in: directory)
-            score["billing"] = ["requests": billing.requests, "marked": billing.marked]
-        }
         let data = try JSONSerialization.data(withJSONObject: score, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: output.appending(path: "\(name).score.json"))
     }
