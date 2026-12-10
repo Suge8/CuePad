@@ -39,8 +39,8 @@ struct TrashScreen: View {
 
     private func row(_ item: TrashItem) -> some View {
         let swipes = RowSwipes(
-            leading: [RowAction("恢复", icon: .restore, tone: .primary) { workspace.restore(item) }],
-            trailing: [RowAction("永久删除", icon: .trash, tone: .destructive) { workspace.purge(item) }])
+            leading: [RowAction("恢复", menu: LocalizedStringResource("恢复", table: "Menu"), icon: .restore, tone: .primary) { workspace.restore(item) }],
+            trailing: [RowAction("永久删除", menu: LocalizedStringResource("永久删除", table: "Menu"), icon: .trash, tone: .destructive) { workspace.purge(item) }])
         return HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             Group {
                 if let card = item.card { CardKindMark(card: card) } else { ProjectGlyph(project: item.project) }
@@ -59,7 +59,7 @@ struct TrashScreen: View {
         }
         .listRowBackground(palette.paper)
         .listSwipes(swipes)
-        .contextMenu { RowActionButtons(actions: swipes.leading + swipes.trailing) }
+        .contextMenu { RowActionButtons(actions: swipes.leading + swipes.trailing, place: .menu) }
     }
 }
 

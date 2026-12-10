@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import SwiftUI
 
 struct SpeechBubble<Menu: View>: View {
@@ -15,24 +16,33 @@ struct SpeechBubble<Menu: View>: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.chatHighlight) private var highlight
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let trip = said.trip(at: services.speech), shown = bubble(trip)
         VStack(alignment: .trailing, spacing: look.statusSpacing) {
             UserBubble(stored: said.content, look: look, trip: shown, highlighted: highlight == said.id, fromCue: fromCue, marksTransit: marksTransit, said: said.id) { menu(trip) }
             if case .preparing(let reason) = trip {
-                VStack(alignment: .trailing, spacing: Spacing.tight) {
-                    Text(verbatim: reason)
-                    Button("撤回", action: remove).buttonStyle(PressStyle(.inline))
+                placed {
+                    VStack(alignment: .trailing, spacing: Spacing.tight) {
+                        Text(verbatim: reason)
+                        Button("撤回", action: remove).buttonStyle(PressStyle(.inline))
+                    }
+                    .font(Typography.caption).foregroundStyle(palette.ink3)
                 }
-                .font(Typography.caption).foregroundStyle(palette.ink3).padding(.trailing, look.statusInset)
             } else if let reason = trip.unconfirmedReason {
-                VStack(alignment: .trailing, spacing: Spacing.tight) {
-                    Text(verbatim: reason)
-                    Button("再说一次…") { confirmingAgain = true }.buttonStyle(PressStyle(.inline))
+                placed {
+                    VStack(alignment: .trailing, spacing: Spacing.tight) {
+                        Text(verbatim: reason)
+                        Button("再说一次…") { confirmingAgain = true }.buttonStyle(PressStyle(.inline))
+                    }
+                    .font(Typography.caption).foregroundStyle(palette.ink3)
                 }
-                .font(Typography.caption).foregroundStyle(palette.ink3).padding(.trailing, look.statusInset)
-            } else if case .failed(let undelivered) = shown { failedLine(undelivered).padding(.trailing, look.statusInset) }
+            } else if case .failed(let undelivered) = shown {
+                placed { failedLine(undelivered) }
+            } else if trip.inTransit, services.speech.reachableSince(said.host) == nil {
+                placed { heldLine(services.syncing.state.status) }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .transition(.entry)
@@ -53,6 +63,24 @@ struct SpeechBubble<Menu: View>: View {
         }
     }
 
+    /// 气泡下面那几行：会话页挨着气泡的右沿；Cue 页压在天上，垫一层玻璃才读得清（`onSky`）
+    @ViewBuilder private func placed(@ViewBuilder _ line: () -> some View) -> some View {
+        if look == .session { line().padding(.trailing, look.statusInset) } else { line().onSky() }
+    }
+
+    /// 同步不通、到不了 Mac：这句停在“发送中”不会自己失败，说清为什么、怎么办。没开 iCloud 的给一个去设置的钮。
+    private func heldLine(_ status: SyncStatus) -> some View {
+        VStack(alignment: .trailing, spacing: Spacing.tight) {
+            Text(verbatim: String(localized: "\(SyncSummary(status).title)：这句先留在这里，连上后自动发出"))
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+            if status == .noAccount {
+                Button(SyncSummary.settingsTitle) { openURL(SyncSummary.settings) }.emphasis(.bold).buttonStyle(PressStyle(.inline))
+            }
+        }
+        .font(Typography.caption).foregroundStyle(palette.ink2)
+    }
+
     private func failedLine(_ undelivered: Undelivered) -> some View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
             Text(verbatim: undelivered.reason)
@@ -61,7 +89,7 @@ struct SpeechBubble<Menu: View>: View {
                 .alwaysSelectable()
             HStack(spacing: 0) {
                 Text("未送达，")
-                Button(MessageMenu.Item.resend.title, action: undelivered.resend)
+                Button(String(localized: "重发"), action: undelivered.resend)
                     .emphasis(.bold)
                     .buttonStyle(PressStyle(.inline))
                     .contentShape(.rect.inset(by: -14))

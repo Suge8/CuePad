@@ -72,6 +72,8 @@ struct Conversation: View, Equatable {
         #if os(macOS)
         if let slot {
             SessionDraft(slot: slot, session: session, messages: messages, floating: floating)
+        } else if session.state == .known(.interrupted), let cutOff = services.bridge.cutOff[session.sessionID] {
+            LiveRound(session: session, messages: messages, draft: cutOff.text, figure: nil, handoff: FigureHandoff(reply: nil), floating: floating)
         } else {
             liveRound
         }
@@ -205,7 +207,7 @@ private struct RoundEndNote: View {
     let notice: ChatNotice
 
     var body: some View {
-        NoteLine(icon: notice == .declined ? .declined : .endSession) { Text(verbatim: notice.label) }
+        NoteLine(icon: notice == .declined ? .declined : notice == .unreadable ? .unknown : .endSession) { Text(verbatim: notice.label) }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .transition(.arrival)

@@ -90,7 +90,7 @@ struct CueListRow<Content: View>: View {
 
     private var actions: [RowAction] { [leading, trailing] }
     private var menu: some View {
-        Section(meta.visible) { RowActionButtons(actions: [copy] + actions) }.menuIcons()
+        Section(meta.visible) { RowActionButtons(actions: [copy] + actions, place: .menu) }.menuIcons()
     }
 
     var body: some View {
@@ -113,7 +113,7 @@ struct CueListRow<Content: View>: View {
             .hoverReveal(.bottomTrailing) { CueListHoverActions(actions: actions) }
             .row()
             .contextMenu { menu }
-            .accessibilityActions { RowActionButtons(actions: [copy] + actions) }
+            .accessibilityActions { RowActionButtons(actions: [copy] + actions, place: .spoken) }
             #endif
     }
 }

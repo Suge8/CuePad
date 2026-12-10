@@ -106,9 +106,9 @@ def accept(timeout):
     t0 = time.time()
     ui.key(phone, "cmd+n")
     mark("iPhone", "⌘N 建一条灵感")
-    ui.wait(phone, "正文", 20)
+    ui.wait(phone, "#card-body", 20)  # 认标识不认字：标签跟界面语言走
     mark("iPhone", "编辑页出现")
-    ui.tap(phone, "正文", "TextArea")  # 编辑页出现时输入框未必已拿到焦点
+    ui.tap(phone, "#card-body")  # 编辑页出现时输入框未必已拿到焦点
     windows, errors = {}, {}
 
     def watch(role):

@@ -30,8 +30,8 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         let alert = CloudAlert(userInfo: userInfo)
         // 推送带的是系统默认音（订阅里写死，改它要重新部署）：按种类换成 App 包里的那一声，和 Mac 同一套；"音效"关着就不响
         if let alert {
-            let sounds = UserDefaults(suiteName: AppIdentity.appGroup)?.object(forKey: AlertTone.enabledKey) as? Bool ?? true
-            content.sound = sounds ? UNNotificationSound(named: UNNotificationSoundName(alert.kind.tone.rawValue + ".caf")) : nil
+            let sounds = AlertTone.enabled(in: UserDefaults(suiteName: AppIdentity.appGroup))
+            content.sound = sounds ? UNNotificationSound(named: UNNotificationSoundName(alert.kind.tone.file)) : nil
         }
         switch alert {
         case .cue:

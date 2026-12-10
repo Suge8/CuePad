@@ -69,7 +69,12 @@ public enum AlertKind: String, Sendable, CaseIterable {
 public enum AlertTone: String, Sendable {
   case ask, done
 
+  /// "音效"开关：App 的设置与手机的通知扩展读同一个键、同一个默认值
   public static let enabledKey = "sounds"
+  public static func enabled(in defaults: UserDefaults?) -> Bool { defaults?.object(forKey: enabledKey) as? Bool ?? true }
+
+  /// App 包里的那一声；通知带它，系统才不放默认音
+  public var file: String { rawValue + ".caf" }
 }
 
 extension AlertKind {

@@ -107,7 +107,7 @@ struct HandOffInput: View {
     private var header: some View {
         HStack(spacing: Spacing.item) {
             MenuButton(sections: [
-                ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: "新会话", image: .icon(.add), checked: chosen == nil) { fresh = true }]),
+                ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("新会话", table: "Menu"), image: .icon(.add), checked: chosen == nil) { fresh = true }]),
                 ChoiceMenu.Section(choices: sessions.map { item in
                     ChoiceMenu.Choice(title: .verbatim(title(item).visible), checked: item.state.id == chosen?.state.id) {
                         choice = item.state.id

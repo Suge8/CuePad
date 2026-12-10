@@ -55,7 +55,7 @@ private struct SessionPageBody: View {
                                 PaneTitle(
                                     crumb: .init(digest?.project, in: workspace), title: digest?.title(at: services.speech) ?? session.title,
                                     handle: workspace.pane(in: column), close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
-                                    marks: { SessionPaneMarks(ended: session.staysEnded(by: digest?.delivery, at: services.speech), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
+                                    marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
                                     tools: { if let route = workspace.session(in: column) { LivePreviewTool(session: route) } })
                             }
                             .contextMenu { if secondary { menu(session, digest) } }
@@ -247,12 +247,20 @@ private struct DigestKey: Equatable {
 
 /// 会话胶囊里名字后面的记号：已休眠、交给 Cue 的那一档。
 private struct SessionPaneMarks: View {
+    let session: SessionState
     let ended: Bool
     let tier: CueTierButton?
     @Environment(\.palette) private var palette
+    #if os(macOS)
+    @Environment(Workspace.self) private var workspace
+    @State private var head: GitHead?
+    #endif
 
     var body: some View {
         Group {
+            #if os(macOS)
+            if let head { branch(head).transition(.opacity) }
+            #endif
             if ended {
                 HStack(spacing: Spacing.tight) {
                     Image(.ended).readerHidden(true)
@@ -265,5 +273,33 @@ private struct SessionPaneMarks: View {
             if let tier { tier.frame(minWidth: PaneCell.side, minHeight: PaneCell.side) }
         }
         .animation(Motion.fade, value: ended)
+        #if os(macOS)
+        .animation(Motion.fade, value: head)
+        // 分支换了（终端里切走、Agent 开了 worktree）跟着会话的状态变化重读
+        .task(id: GitRead(session: session.sessionID, since: session.stateSince)) {
+            head = if let directory = try? await workspace.workingDirectory(of: session) { await GitHead.read(directory) } else { nil }
+        }
+        #endif
     }
+
+    #if os(macOS)
+    private struct GitRead: Equatable {
+        let session: String
+        let since: Date
+    }
+
+    /// 工作目录在哪个分支，是 worktree 的跟着写明。
+    private func branch(_ head: GitHead) -> some View {
+        HStack(spacing: Spacing.tight) {
+            Image(.branch).readerHidden(true)
+            Text(Dotted(head.branch, head.worktree ? "worktree" : nil)).lineLimit(1).truncationMode(.middle)
+        }
+        .font(Typography.caption).foregroundStyle(palette.ink3)
+        .frame(maxWidth: Self.branchWidth, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+        .padding(.trailing, PaneCell.pad)
+        .accessibilityElement(children: .combine)
+    }
+
+    private static let branchWidth: CGFloat = 200
+    #endif
 }

@@ -55,7 +55,7 @@ final class SpeechClock {
 
 extension AppServices {
     func startSpeechClock() {
-        follow(reporting: { .syncUnavailable(String(localized: "读取在等回执的话失败，到点不再翻状态、不再主动拉取：\(String(describing: $0))")) }) {
+        follow(stopping: { String(localized: "发出去的话不再跟进：送没送到不会自己更新，重开 CuePad 再试") }, stopsWork: true) {
             for try await open in self.store.observe({ store in
                 let requests = try store.deliveryRequests().filter(\.isOpen)
                 let cueHost = try store.cueProfile()?.hostID

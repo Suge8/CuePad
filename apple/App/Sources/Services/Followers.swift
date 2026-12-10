@@ -47,12 +47,13 @@ extension AppServices {
         tasks.add(body)
     }
 
-    func follow(reporting issue: @escaping @Sendable (any Error) -> StartupIssue, _ body: @escaping @MainActor () async throws -> Void) {
+    /// 跟着一件后台的事；它出错停下时按 `stopped` 那句报出来（`StartupIssue`），原始错误留给诊断。
+    func follow(stopping stopped: @escaping @MainActor () -> String, stopsWork: Bool = false, _ body: @escaping @MainActor () async throws -> Void) {
         follow {
             do {
                 try await body()
             } catch where !Task.isCancelled {
-                self.reportIssue(issue(error))
+                self.reportIssue(StartupIssue(stopped(), error, stopsWork: stopsWork))
             } catch {}
         }
     }

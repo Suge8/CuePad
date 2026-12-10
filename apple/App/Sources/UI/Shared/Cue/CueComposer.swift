@@ -73,7 +73,7 @@ struct CueComposer: View {
         if aim == .cue, cue.canHear {
             let hangingUp = inCall && workspace.services.voice.phase == .closing
             MenuButton(
-                sections: hasDraft ? [ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: "只记下（记成灵感）", image: .icon(.write), choose: note)])] : [],
+                sections: hasDraft ? [ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("只记下（记成灵感）", table: "Menu"), image: .icon(.write), choose: note)])] : [],
                 primary: inCall ? hangUp : calls ? call : send, press: .button,
                 accessibilityLabel: inCall ? "结束通话" : calls ? "和 Cue 通话" : "发送", hint: inCall || calls ? nil : "长按只记下"
             ) {

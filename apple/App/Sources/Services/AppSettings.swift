@@ -208,7 +208,7 @@ final class AppSettings {
         alerts = AlertPreferences(stored: defaults.dictionary(forKey: Key.alerts))
         connectedAgents = Set((defaults.stringArray(forKey: Key.connectedAgents) ?? []).compactMap(AgentKind.init(rawValue:)))
         #endif
-        sounds = defaults.object(forKey: Key.sounds) as? Bool ?? true
+        sounds = AlertTone.enabled(in: defaults)
         voiceBlock = string(Key.voiceBlock).flatMap(VoiceBlock.init(rawValue:))
         launchDefault = Self.decoded(LaunchPreference.self, Key.launchDefault, in: defaults) ?? LaunchPreference(agent: .pi)
         projectLaunches = Self.decoded([UUID: LaunchPreference].self, Key.projectLaunches, in: defaults) ?? [:]

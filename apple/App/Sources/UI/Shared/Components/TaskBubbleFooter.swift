@@ -205,9 +205,9 @@ private struct HandOffChoice: View {
         let sessions = services.sessionFeed.live.filter { ($0.state.projectID ?? Project.defaultID) == leaf.projectID }
         let bound = sessions.first { $0.state.sessionID == leaf.piSessionID }
         MenuButton(sections: [
-            ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: "新会话", image: .icon(.add), checked: leaf.piSessionID == nil) { unbind() }]),
+            ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("新会话", table: "Menu"), image: .icon(.add), checked: leaf.piSessionID == nil) { unbind() }]),
             ChoiceMenu.Section(title: "本项目开着的会话", choices: sessions.isEmpty
-                ? [ChoiceMenu.Choice(title: "本项目没有开着的会话", disabled: true) {}]
+                ? [ChoiceMenu.Choice(title: LocalizedStringResource("本项目没有开着的会话", table: "Menu"), disabled: true) {}]
                 : sessions.map { item in
                     ChoiceMenu.Choice(title: .verbatim(item.state.title), checked: item.state.sessionID == leaf.piSessionID) { bind(item.state.sessionID) }
                 }),

@@ -13,6 +13,15 @@ nonisolated struct PaletteQuery: Equatable {
             case .quarter: String(localized: "近 90 天")
             }
         }
+
+        var menuLabel: String {
+            switch self {
+            case .any: String(localized: "任意", table: "Menu")
+            case .week: String(localized: "近 7 天", table: "Menu")
+            case .month: String(localized: "近 30 天", table: "Menu")
+            case .quarter: String(localized: "近 90 天", table: "Menu")
+            }
+        }
     }
 
     enum Kind: CaseIterable {
@@ -24,6 +33,15 @@ nonisolated struct PaletteQuery: Equatable {
             case .sessions: String(localized: "会话")
             case .tasks: String(localized: "任务")
             case .ideas: String(localized: "灵感")
+            }
+        }
+
+        var menuLabel: String {
+            switch self {
+            case .all: String(localized: "全部", table: "Menu")
+            case .sessions: String(localized: "会话", table: "Menu")
+            case .tasks: String(localized: "任务", table: "Menu")
+            case .ideas: String(localized: "灵感", table: "Menu")
             }
         }
     }
@@ -51,6 +69,13 @@ nonisolated struct PaletteQuery: Equatable {
 
     var listsSessions: Bool { !isIdle && (kind == .all || kind == .sessions) && !withAttachments && period == .any }
     var listsCards: Bool { !isIdle && kind != .sessions }
+
+    /// 结果一共几条：列出来的几类（会话、灵感与任务）加起来，同各组标题上的数对得上；有一类还没读到时没有数。
+    func total(cards: Int?, sessions: Int?) -> Int? {
+        guard !isIdle else { return nil }
+        let counted = [listsCards ? cards : 0, listsSessions ? sessions : 0]
+        return counted.allSatisfy { $0 != nil } ? counted.reduce(0) { $0 + $1! } : nil
+    }
 
     var endedLimit: Int { kind == .sessions ? SessionListData.pageSize * sessionPages : Self.sessionPeek }
 

@@ -10,7 +10,7 @@ extension OpenCodeRuntime {
         home: home, minimumVersion: AgentVersion(2, 0, 0), installScript: "curl -fsSL https://opencode.ai/v2/install | bash",
         installDirectory: ".opencode/bin", probe: ask,
         brain: { OpenCodeBrain() },
-        skillFolders: ["skills", "skill"], projectFolder: ".opencode", compactsAt: compactsAt)
+        skillFolders: ["skills", "skill"], projectFolder: ".opencode", resume: { ["--session", $0] }, compactsAt: compactsAt)
 
     /// 窗口减预留：缺省一成五，窗口不小于 32K 时至少 16K（compaction.ts）；`compaction.auto` 关了不压缩。自定的预留不认，照缺省。
     nonisolated private static func compactsAt(_ window: Int, _ model: ModelKey?, _ paths: AgentPaths) -> Int? {

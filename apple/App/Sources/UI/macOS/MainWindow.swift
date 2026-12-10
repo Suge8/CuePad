@@ -15,7 +15,6 @@ struct MainWindow: View {
         .background(palette.desk)
         .background { WindowPanels(workspace: workspace) }
         .background { TaskBubbleSlot() }
-        .background { WorkspaceShortcuts(workspace: workspace) }
         .background { CardPressMonitor(workspace: workspace) }
         .overlay { Prewarm().environment(workspace) }
         .overlay { NoticeView() }
@@ -74,22 +73,5 @@ struct SelectionSlot: View {
             SelectionBar().padding(.bottom, Spacing.block).transition(.opacity)
         }
     }
-}
-
-private struct WorkspaceShortcuts: View {
-    let workspace: Workspace
-
-    var body: some View {
-        ZStack {
-            ForEach(Array(1...9).prefix(workspace.catalog?.projects.count ?? 0), id: \.self) { number in
-                Button("项目 \(number)") { workspace.showProject(number: number) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(number)")))
-            }
-        }
-        .opacity(0)
-        .frame(width: 0, height: 0)
-        .accessibilityHidden(true)
-    }
-
 }
 #endif

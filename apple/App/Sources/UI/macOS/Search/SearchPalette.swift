@@ -96,7 +96,7 @@ struct SearchPalette: View {
     }
 
     @ViewBuilder private var content: some View {
-        FilterBar(query: $query, total: query.listsCards ? data?.matches.total : nil)
+        FilterBar(query: $query, total: query.total(cards: data?.matches.total, sessions: sessions?.total))
              .padding(.horizontal, Spacing.inset).padding(.bottom, Spacing.item)
         Divider()
         ListWithPreview(listWidth: Self.listWidth, minimumWidth: Self.sideBySide, maxHeight: Self.listHeight) {
@@ -154,7 +154,7 @@ struct SearchPalette: View {
                                 .padding(.vertical, Spacing.block)
                         }
                         if !rows.isEmpty, let sessions {
-                            let total = sessions.live.count + sessions.endedTotal
+                            let total = sessions.total
                             title { Text("会话"); Text("\(total)").foregroundStyle(palette.ink3) }
                             ForEach(rows, id: \.sessionID) { row($0, in: sessions).id(Hit.session($0.sessionID)) }
                             if query.kind != .sessions, total > rows.count {

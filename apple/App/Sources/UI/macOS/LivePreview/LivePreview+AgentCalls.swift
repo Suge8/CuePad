@@ -8,7 +8,7 @@ extension LivePreview {
     func waitForUser() async throws -> Duration {
         let start = ContinuousClock.now
         while picking || agent.userInput.map({ ContinuousClock.now - $0 < Self.userPause }) == true {
-            guard ContinuousClock.now - start < Self.userPatience else { throw LiveRefusal("用户正在操作这个页面，稍后再试") }
+            guard ContinuousClock.now - start < Self.userPatience else { throw LiveRefusal(String(localized: "用户正在操作这个页面，稍后再试")) }
             try await Task.sleep(for: .milliseconds(100))
         }
         return ContinuousClock.now - start
@@ -20,7 +20,7 @@ extension LivePreview {
     /// 页面载出来了、没有弹着等人回答的对话框（弹着时页面的脚本停在那一句上，读、点都会卡住；截图不受影响）。
     func agentReady(allowsAsk: Bool = false) async throws {
         if let ask = asks.first, !allowsAsk {
-            throw LiveRefusal("页面弹着 \(ask.kind.shown)「\(ask.message)」在等用户回答：答完之前这一页读不了也点不了，可以 screenshot 看一眼")
+            throw LiveRefusal(String(localized: "页面弹着 \(ask.kind.shown)「\(ask.message)」在等用户回答：答完之前这一页读不了也点不了，可以 screenshot 看一眼"))
         }
         start()
         if phase == .waiting || phase == .stopped { reload() }
@@ -29,9 +29,9 @@ extension LivePreview {
             try await Task.sleep(for: .milliseconds(50))
         }
         if phase == .waiting || phase == .stopped {
-            throw LiveRefusal("连不上 \(LiveAddress.shown(address))：服务停了或还没起来。起来之后再运行（不用再 cuepad live）")
+            throw LiveRefusal(String(localized: "连不上 \(LiveAddress.shown(address))：服务停了或还没起来。起来之后再运行（不用再 cuepad live）"))
         }
-        guard record.main != nil else { throw LiveRefusal("页面 10 秒还没载出来：过一会儿再试，或 cuepad live screenshot 看一眼") }
+        guard record.main != nil else { throw LiveRefusal(String(localized: "页面 10 秒还没载出来：过一会儿再试，或 cuepad live screenshot 看一眼")) }
         await untilCurrent()
     }
 
@@ -62,7 +62,7 @@ extension LivePreview {
 
     func requireLocal() throws {
         guard let url = web.url, !LiveAddress.isLocal(url) else { return }
-        throw LiveRefusal("页面到了外网地址 \(url.absoluteString)，不替你操作（snapshot、screenshot、console 还能用；回本机页面用 cuepad live <端口或地址>）")
+        throw LiveRefusal(String(localized: "页面到了外网地址 \(url.absoluteString)，不替你操作（snapshot、screenshot、console 还能用；回本机页面用 cuepad live <端口或地址>）"))
     }
 
     func currentPage() -> AgentPage? {
@@ -77,20 +77,20 @@ extension LivePreview {
 
     func target(_ ref: String) throws -> Aim {
         guard let match = ref.wholeMatch(of: /([a-z]+)(\d+)/), let n = Int(match.2) else {
-            throw LiveRefusal("「\(ref)」不是引用：引用是快照里 [ref=…] 的值，如 a5")
+            throw LiveRefusal(String(localized: "「\(ref)」不是引用：引用是快照里 [ref=…] 的值，如 a5"))
         }
         let code = String(match.1)
         guard let page = currentPage(), code == page.code else {
             if agent.codes.contains(code) {
-                throw LiveRefusal("引用 \(ref) 是之前那一页的（页面跳转或重载过）：重新 cuepad live snapshot")
+                throw LiveRefusal(String(localized: "引用 \(ref) 是之前那一页的（页面跳转或重载过）：重新 cuepad live snapshot"))
             }
-            throw LiveRefusal("引用 \(ref) 不是这一页的：先 cuepad live snapshot 拿这一页的引用")
+            throw LiveRefusal(String(localized: "引用 \(ref) 不是这一页的：先 cuepad live snapshot 拿这一页的引用"))
         }
         guard let token = page.owners[n], let document = record.documents[token] else {
-            throw LiveRefusal("这一页没有引用 \(ref)（编号只到 \(page.code)\(page.next)）：重新 cuepad live snapshot")
+            throw LiveRefusal(String(localized: "这一页没有引用 \(ref)（编号只到 \(page.code)\(page.next)）：重新 cuepad live snapshot"))
         }
         if !document.main, let url = URL(string: document.url), !LiveAddress.isLocal(url) {
-            throw LiveRefusal("\(ref) 在外网来源 \(Self.origin(document.url)) 的框里，不替你操作")
+            throw LiveRefusal(String(localized: "\(ref) 在外网来源 \(Self.origin(document.url)) 的框里，不替你操作"))
         }
         return Aim(ref: ref, n: n, document: document, token: token)
     }
@@ -132,8 +132,8 @@ extension LivePreview {
             throw error
         } catch {
             let message = Self.message(error)
-            if message == "GONE" { throw LiveRefusal("引用的元素已不在页面上（被页面换掉了）：重新 cuepad live snapshot") }
-            if (error as NSError).code == WKError.javaScriptInvalidFrameTarget.rawValue { throw LiveRefusal("那个框已经不在了：重新 cuepad live snapshot") }
+            if message == "GONE" { throw LiveRefusal(String(localized: "引用的元素已不在页面上（被页面换掉了）：重新 cuepad live snapshot")) }
+            if (error as NSError).code == WKError.javaScriptInvalidFrameTarget.rawValue { throw LiveRefusal(String(localized: "那个框已经不在了：重新 cuepad live snapshot")) }
             throw LiveRefusal(message)
         }
         return value as? [String: Any] ?? [:]
@@ -153,7 +153,7 @@ extension LivePreview {
                         if let leaves, leaves() { return race.finish(.failure(PageLeft())) }
                         try? await Task.sleep(for: .milliseconds(50))
                     }
-                    race.finish(.failure(LiveRefusal("页面 \(limit.components.seconds) 秒没答：页面的脚本可能卡住了（死循环、或弹着对话框）。cuepad live screenshot 看一眼")))
+                    race.finish(.failure(LiveRefusal(String(localized: "页面 \(limit.components.seconds) 秒没答：页面的脚本可能卡住了（死循环、或弹着对话框）。cuepad live screenshot 看一眼"))))
                 }
             }
         } onCancel: {
@@ -182,7 +182,7 @@ extension LivePreview {
 
     static func seconds(_ duration: Duration) -> String {
         let (seconds, atto) = duration.components
-        return String(format: "%.1f 秒", Double(seconds) + Double(atto) / 1e18)
+        return String(localized: "\(String(format: "%.1f", Double(seconds) + Double(atto) / 1e18)) 秒")
     }
 
     /// Agent 用上这一页（发来地址、做一件事）：窗口被盖住时网页照常画，没开在面板里就挂到看不见的窗口里（`LiveHost`）。

@@ -39,7 +39,7 @@ nonisolated enum ProjectFolders {
 
     static func menu(for project: UUID, bindings: [DirectoryBinding], host: String?) -> Menu {
         let own = bindings.filter { $0.projectID == project && (host == nil || $0.hostID == host) }
-        return Menu(unbinds: own.map { Menu.Unbind(title: Dotted(String(localized: "解除绑定"), own.count > 1 ? $0.macName : nil), binding: $0) })
+        return Menu(unbinds: own.map { Menu.Unbind(title: Dotted(String(localized: "解除绑定", table: "Menu"), own.count > 1 ? $0.macName : nil), binding: $0) })
     }
 
     struct Candidate: Identifiable, Equatable, Sendable {
