@@ -63,8 +63,8 @@ struct CueMemoryPage: View {
         return CueListRow(
             label: line.text, meta: Dotted(DateLabel.short(line.createdAt), line.source == .known(.you) ? String(localized: "你说的") : nil),
             copy: .copy(line.text, workspace),
-            leading: RowAction(pinned ? "取消重点" : "标为重点", icon: pinned ? .unpin : .pin) { workspace.pinCueLine(id, !pinned) },
-            trailing: RowAction("忘掉", icon: .remove, tone: .destructive) { forgetting = line }
+            leading: RowAction(pinned ? "取消重点" : "标为重点", menu: pinned ? LocalizedStringResource("取消重点", table: "Menu") : LocalizedStringResource("标为重点", table: "Menu"), icon: pinned ? .unpin : .pin) { workspace.pinCueLine(id, !pinned) },
+            trailing: RowAction("忘掉", menu: LocalizedStringResource("忘掉", table: "Menu"), icon: .remove, tone: .destructive) { forgetting = line }
         ) {
             Text(line.text).foregroundStyle(palette.ink)
                 .font(Typography.body)
@@ -87,7 +87,7 @@ struct CueMemoryPage: View {
 
 extension RowAction {
     static func copy(_ text: String, _ workspace: Workspace) -> RowAction {
-        RowAction(.verbatim(MessageMenu.Item.copy.title), icon: MessageMenu.Item.copy.icon) { workspace.copy(text) }
+        RowAction("复制", menu: .verbatim(MessageMenu.Item.copy.title), icon: MessageMenu.Item.copy.icon) { workspace.copy(text) }
     }
 }
 

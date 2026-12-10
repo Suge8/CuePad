@@ -61,7 +61,7 @@ struct SpeechBubble<Menu: View>: View {
                 .alwaysSelectable()
             HStack(spacing: 0) {
                 Text("未送达，")
-                Button(MessageMenu.Item.resend.title, action: undelivered.resend)
+                Button(String(localized: "重发"), action: undelivered.resend)
                     .emphasis(.bold)
                     .buttonStyle(PressStyle(.inline))
                     .contentShape(.rect.inset(by: -14))

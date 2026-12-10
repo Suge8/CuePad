@@ -10,8 +10,8 @@ struct ShelfScreen: View {
         ProjectShelf(paired: sizeClass == .compact)
         .refreshable { await services.syncing.syncNow() }
         .floatingHeader("项目", menu: {
-            Button("归档", icon: .archive) { workspace.push(.archive) }
-            Button("回收站", icon: .trash) { workspace.push(.trash) }
+            Button(LocalizedStringResource("归档", table: "Menu"), icon: .archive) { workspace.push(.archive) }
+            Button(LocalizedStringResource("回收站", table: "Menu"), icon: .trash) { workspace.push(.trash) }
         }, detail: { HeaderDetail(text: nil) }) { NewProjectButton() }
     }
 }

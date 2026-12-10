@@ -140,20 +140,20 @@ private struct SearchFilterMenu: View {
         Menu {
             Section("筛选") {
                 Picker(selection: $query.kind) {
-                    ForEach(PaletteQuery.Kind.allCases, id: \.self) { Text($0.label).tag($0) }
-                } label: { Text("类别") }
+                    ForEach(PaletteQuery.Kind.allCases, id: \.self) { Text($0.menuLabel).tag($0) }
+                } label: { Text(LocalizedStringResource("类别", table: "Menu")) }
                 .pickerStyle(.menu)
                 Picker(selection: $query.project) {
-                    Label("全部项目", icon: .all).tag(UUID?.none)
+                    Label(LocalizedStringResource("全部项目", table: "Menu"), icon: .all).tag(UUID?.none)
                     ForEach(workspace.catalog?.projects ?? []) { project in
                         Label { Text(project.shownName) } icon: { ProjectGlyph(project: project) }.tag(Optional(project.id))
                     }
-                } label: { Text("项目") }
+                } label: { Text(LocalizedStringResource("项目", table: "Menu")) }
                 .pickerStyle(.menu)
-                Toggle("含附件", isOn: $query.withAttachments)
+                Toggle(LocalizedStringResource("含附件", table: "Menu"), isOn: $query.withAttachments)
                 Picker(selection: $query.period) {
-                    ForEach(PaletteQuery.Period.allCases, id: \.self) { Text($0.label).tag($0) }
-                } label: { Text("时间") }
+                    ForEach(PaletteQuery.Period.allCases, id: \.self) { Text($0.menuLabel).tag($0) }
+                } label: { Text(LocalizedStringResource("时间", table: "Menu")) }
                 .pickerStyle(.menu)
             }
             .labelStyle(.titleAndIcon)

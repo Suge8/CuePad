@@ -13,8 +13,8 @@ struct FastCapsule: View {
         } else {
             MenuButton(sections: [
                 ChoiceMenu.Section(choices: [
-                    ChoiceMenu.Choice(title: "开") { choose(true) },
-                    ChoiceMenu.Choice(title: "关") { choose(false) },
+                    ChoiceMenu.Choice(title: LocalizedStringResource("开", table: "Menu")) { choose(true) },
+                    ChoiceMenu.Choice(title: LocalizedStringResource("关", table: "Menu")) { choose(false) },
                 ]),
             ], accessibilityLabel: "加速", value: String(localized: "未知")) { label }
         }

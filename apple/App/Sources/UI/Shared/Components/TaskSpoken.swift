@@ -45,7 +45,7 @@ private struct TaskSpoken<More: View>: ViewModifier {
                 case .agent: Button("看 Agent 的近况", action: follow)
                 case nil: EmptyView()
                 }
-                RowActionButtons(actions: TaskStructure.spoken.compactMap { $0.rowAction(on: task, in: workspace, structure: structure) })
+                RowActionButtons(actions: TaskStructure.spoken.compactMap { $0.rowAction(on: task, in: workspace, structure: structure) }, place: .spoken)
             }
     }
 

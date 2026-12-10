@@ -13,6 +13,15 @@ nonisolated struct PaletteQuery: Equatable {
             case .quarter: String(localized: "近 90 天")
             }
         }
+
+        var menuLabel: String {
+            switch self {
+            case .any: String(localized: "任意", table: "Menu")
+            case .week: String(localized: "近 7 天", table: "Menu")
+            case .month: String(localized: "近 30 天", table: "Menu")
+            case .quarter: String(localized: "近 90 天", table: "Menu")
+            }
+        }
     }
 
     enum Kind: CaseIterable {
@@ -24,6 +33,15 @@ nonisolated struct PaletteQuery: Equatable {
             case .sessions: String(localized: "会话")
             case .tasks: String(localized: "任务")
             case .ideas: String(localized: "灵感")
+            }
+        }
+
+        var menuLabel: String {
+            switch self {
+            case .all: String(localized: "全部", table: "Menu")
+            case .sessions: String(localized: "会话", table: "Menu")
+            case .tasks: String(localized: "任务", table: "Menu")
+            case .ideas: String(localized: "灵感", table: "Menu")
             }
         }
     }

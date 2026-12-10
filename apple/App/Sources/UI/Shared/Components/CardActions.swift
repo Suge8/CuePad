@@ -22,18 +22,18 @@ struct CardActions: View {
         switch item {
         case .move: moveMenu
         case .open:
-            Button(item.title, icon: item.icon) { workspace.openTask(card) }
+            Button(item.menuTitle, icon: item.icon) { workspace.openTask(card) }
             if let session { OpenSessionBeside(session: session); HandoffButton(session: session) }
         default:
             if let run = item.run(on: card, in: workspace) {
-                Button(item.title, icon: item.icon, role: item.tone == .destructive ? .destructive : nil, action: run)
+                Button(item.menuTitle, icon: item.icon, role: item.tone == .destructive ? .destructive : nil, action: run)
             }
         }
     }
 
     private var moveMenu: some View {
         let id = card.id, here = card.parentID == nil ? card.projectID : nil
-        return Menu(CardMenu.Item.move.title, icon: CardMenu.Item.move.icon) {
+        return Menu(CardMenu.Item.move.menuTitle, icon: CardMenu.Item.move.icon) {
             ForEach(workspace.catalog?.projects ?? []) { project in
                 Button(project.shownName) { workspace.move(id, to: .top(project: project.id), after: nil) }
                     .disabled(card.parentID == nil && project.id == here)
@@ -58,6 +58,24 @@ extension CardMenu.Item {
         case .outdent: "反缩进"
         case .more: "更多"
         case .open: "打开任务"
+        }
+    }
+
+    var menuTitle: LocalizedStringResource {
+        switch self {
+        case .complete: LocalizedStringResource("完成", table: "Menu")
+        case .reopen: LocalizedStringResource("重新打开", table: "Menu")
+        case .move: LocalizedStringResource("移到项目", table: "Menu")
+        case .archive: LocalizedStringResource("归档", table: "Menu")
+        case .pin: LocalizedStringResource("置顶", table: "Menu")
+        case .unpin: LocalizedStringResource("取消置顶", table: "Menu")
+        case .copy: LocalizedStringResource("复制", table: "Menu")
+        case .trash: LocalizedStringResource("删除", table: "Menu")
+        case .select: LocalizedStringResource("选择", table: "Menu")
+        case .indent: LocalizedStringResource("缩进", table: "Menu")
+        case .outdent: LocalizedStringResource("反缩进", table: "Menu")
+        case .more: LocalizedStringResource("更多", table: "Menu")
+        case .open: LocalizedStringResource("打开任务", table: "Menu")
         }
     }
 
@@ -123,7 +141,7 @@ extension CardMenu.Item {
     }
 
     func rowAction(on card: Card, in workspace: Workspace, structure: TaskStructure? = nil) -> RowAction? {
-        run(on: card, in: workspace, structure: structure).map { RowAction(title, icon: icon, tone: tone, run: $0) }
+        run(on: card, in: workspace, structure: structure).map { RowAction(title, menu: menuTitle, icon: icon, tone: tone, run: $0) }
     }
 }
 

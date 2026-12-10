@@ -98,7 +98,7 @@ struct BoardTaskCard: View {
     @ViewBuilder private var menu: some View {
         let session = item.agent?.state
         if let shot = item.shot {
-            Section { Button("看成果", icon: .looked) { openShot(BoardShot.opening(shot, group: task.id.uuidString)) } }.menuIcons()
+            Section { Button(LocalizedStringResource("看成果", table: "Menu"), icon: .looked) { openShot(BoardShot.opening(shot, group: task.id.uuidString)) } }.menuIcons()
         }
         CardActions(card: task, opens: session != nil, session: session)
     }
