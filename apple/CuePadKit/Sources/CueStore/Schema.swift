@@ -16,7 +16,10 @@
 /// 同步表只加表或可空列，不改已有列：其他版本的设备仍按旧字段读写同一批记录。下线的字段与表删掉本地列、不再读写，
 /// CloudKit 里照原样声明为已下线（`CloudKitSchema.retiredFields` / `retiredTypes`，生产环境删不掉）。
 enum Schema {
-  static let baseVersion = 98
+  /// 能打开的最老结构版本：更老的库拒绝打开（`schemaTooOld`）。只挪到还在公开分发的构建里最低的那一版——最新的 Mac 发布（mac/ 标签）与
+  /// TestFlight 上最新的 iOS 构建（ios/ 标签）那时的 `version`，lint_schema.py 按这两个标签核对；作者自己的设备不算数。
+  /// 挪的时候删掉起点之前的升级步骤，`version` 不变。
+  static let baseVersion = 107
 
   /// 最低对端版本（CueSync 的 `PeerFloor`）：更早的设备停下收发、提示更新。只在旧版照新写法读写会做错事时抬到那一版——把新写法误读成别的意思、
   /// 写回时盖掉新字段、读不出就卡住同步、不认新字段就照旧做而旧做法正是新规矩要拦的、还在写新版已下线的字段；新加的表、字段与句式旧版只是不认
@@ -26,48 +29,7 @@ enum Schema {
   /// 104：旧端的 Cue 不认会话的档位，他选了自己来照样替他答；旧端在拍板卡上点的答案新端收不到。
   static let peerFloor = 104
 
-  static let upgrades = [
-    "ALTER TABLE piSessionStates ADD COLUMN turnDelivery TEXT; ALTER TABLE piSessionStates ADD COLUMN turnByCue INTEGER;",
-    "ALTER TABLE piSessionStates ADD COLUMN restoredAt INTEGER;",
-    "ALTER TABLE cards ADD COLUMN shelvedUntil INTEGER; ALTER TABLE cards ADD COLUMN seenAt INTEGER;",
-    """
-    ALTER TABLE cards DROP COLUMN shelvedUntil;
-    ALTER TABLE cards DROP COLUMN seenAt;
-    DROP TABLE cueRead;
-    DELETE FROM syncRecords WHERE recordType = 'cueRead';
-    CREATE TABLE marks (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, modifiedAt INTEGER NOT NULL) STRICT;
-    CREATE INDEX marks_kind ON marks(kind, subject, modifiedAt);
-    \(Schema.modifiedIndex(.marks))
-    """,
-    liveAddresses,
-    """
-    ALTER TABLE marks ADD COLUMN writeSeq INTEGER NOT NULL DEFAULT 0;
-    \(markWrites)
-    DROP INDEX cueMessages_open;
-    DROP INDEX cueMessages_answered;
-    DROP INDEX cueMessages_setAside;
-    DROP INDEX cueMessages_toDeliver;
-    ALTER TABLE cueMessages DROP COLUMN choices;
-    ALTER TABLE cueMessages DROP COLUMN answer;
-    ALTER TABLE cueMessages DROP COLUMN answeredAt;
-    ALTER TABLE cueMessages DROP COLUMN ask;
-    ALTER TABLE cueMessages DROP COLUMN askAction;
-    ALTER TABLE cueMessages DROP COLUMN askRule;
-    ALTER TABLE cueMessages DROP COLUMN setAsideBy;
-    \(toDeliverIndex)
-    """,
-    "DROP TABLE liveAddresses;",
-    "ALTER TABLE syncRecords ADD COLUMN sentDigest INTEGER;",
-    """
-    ALTER TABLE syncRecords ADD COLUMN sentDigests TEXT;
-    UPDATE syncRecords SET sentDigests = json_array(sentDigest)
-      WHERE sentDigest IS NOT NULL AND sentModifiedAt > COALESCE(pushedModifiedAt, -1);
-    ALTER TABLE syncRecords DROP COLUMN sentModifiedAt;
-    ALTER TABLE syncRecords DROP COLUMN sentDigest;
-    """,
-  ]
-
-  static let liveAddresses = "CREATE TABLE liveAddresses (sessionID TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, found INTEGER NOT NULL, sentAt INTEGER NOT NULL) STRICT;"
+  static let upgrades: [String] = []
 
   static let syncRecordsTable = """
     CREATE TABLE syncRecords (
