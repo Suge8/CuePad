@@ -306,17 +306,17 @@ private struct WindowReader: NSViewRepresentable {
 private struct BareStage<Content: View>: View {
     let from: CGRect?
     @ViewBuilder let content: Content
+    @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pageActive) private var active
     @State private var grown = false
-
-    private static var top: CGFloat { 0.22 }
 
     var body: some View {
         GeometryReader { proxy in
             content
                 .frame(maxWidth: .infinity)
-                .padding(.top, proxy.size.height * Self.top)
+                .padding(.top, proxy.size.height * WideMetrics.inputTop)
+                .padding(workspace.wideSizes?.mainInsets ?? EdgeInsets())
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: from))

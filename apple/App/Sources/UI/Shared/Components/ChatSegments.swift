@@ -78,6 +78,8 @@ struct EarlierRow: View {
     let action: () -> Void
 
     var body: some View {
-        ChatMarker(action: action) { Label("更早的 \(count) 条", icon: .earlier).labelStyle(.titleAndIcon) }
+        let title: LocalizedStringResource = "更早的 \(count) 条"
+        // 合并：图标是按名字取的图，单独成元素时读屏念出素材名
+        ChatMarker(action: action) { Label(title, icon: .earlier).labelStyle(.titleAndIcon).accessibilityElement(children: .ignore).accessibilityLabel(Text(title)) }
     }
 }
