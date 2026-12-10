@@ -12,12 +12,14 @@ extension UTType {
     nonisolated static let cuepadSession = UTType(exportedAs: "\(AppIdentity.id).session", conformingTo: .data)
 }
 
-struct SessionRailCell: View {
+struct SessionRailCell: View, Equatable {
     enum Opening { case primary, beside }
 
     let item: SessionRailRows.Item
     let selected: Bool
     var compact = false
+    /// 各调用处给的都只经工作区开会话、不随别的变，不参与比较（`==`）：换页、换会话时会话条整条随"哪一行亮"重算，
+    /// 每行拿到的都是新闭包，按闭包算每一行都变了。
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
@@ -26,6 +28,8 @@ struct SessionRailCell: View {
     #if os(macOS)
     @State private var hovering = false
     #endif
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.item == b.item && a.selected == b.selected && a.compact == b.compact }
 
     var body: some View {
         control
