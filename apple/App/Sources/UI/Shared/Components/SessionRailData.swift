@@ -56,7 +56,7 @@ struct SessionRailRows {
             let session = pulse.session ?? value.state
             return Item(session: session, name: value.task?.title.nonEmpty ?? session.title, task: value.task, pulse: pulse, waiting: waiting, cache: cache)
         }
-        waiting = data.waiting.map { item($0.agent, waiting: $0.deciding ? .asking : .awaitsReply, cache: $0.cache) }
+        waiting = data.waiting.map { item($0.agent, waiting: $0.deciding ? .asking : SessionShown.leftToYou($0.agent.state), cache: $0.cache) }
         advancing = data.advancing.map { item($0, waiting: nil) }.enumerated().sorted {
             let left = $0.element.pulse, right = $1.element.pulse
             return (left.tier, left.shown?.rank ?? 0, $0.offset) < (right.tier, right.shown?.rank ?? 0, $1.offset)

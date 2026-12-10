@@ -74,4 +74,12 @@ extension Workspace {
         }
     }
     func purge(_ item: TrashItem) { perform { try await item.purge($0) } }
+
+    func restoreCard(_ id: UUID) {
+        let store = services.store
+        attempt {
+            try await store.restoreCard(id)
+            self.say("已恢复")
+        }
+    }
 }

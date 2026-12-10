@@ -123,62 +123,17 @@ private struct SyncRow: View {
     }
 }
 
-/// 两个版本选一份：Mac 在气泡里选，手机与 iPad 推入一页（`ConflictsScreen`）并排看两份。
+/// 有冲突副本时的那一行，开到两个版本选一份的那一页（`ConflictsScreen`）。
 private struct ConflictsRow: View {
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
-    @State private var showing = BubbleSwitch()
-    @State private var choices = SyncChoices()
 
     var body: some View {
         SettingRow(
             title: "同步冲突", tone: .notice,
             status: Dotted(String(localized: "\(services.syncing.conflicts.count) 条灵感或任务有两个版本"))
         ) {
-            #if os(macOS)
-            Button("选一份…") { showing.toggle() }
-                .settingAction()
-                .bubble($showing) { versions }
-            #else
             Button("选一份…") { workspace.push(.conflicts) }.settingAction()
-            #endif
         }
     }
-
-    #if os(macOS)
-    private var versions: some View {
-        SettingBubble(title: "选一份保留", width: 420) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.block) {
-                    ForEach(services.syncing.conflicts, id: \.copy.id) { conflict in
-                        VStack(alignment: .leading, spacing: Spacing.item) {
-                            Text(conflict.original.title).font(Typography.bodyStrong).foregroundStyle(palette.ink)
-                            ForEach(conflict.versions) { version($0, of: conflict) }
-                        }
-                    }
-                }
-            }
-            .frame(maxHeight: 480)
-            .fixedSize(horizontal: false, vertical: true)
-            if let failure = choices.failure { Text(failure).font(Typography.meta).foregroundStyle(palette.failure) }
-        }
-    }
-
-    private func version(_ version: ConflictVersion, of conflict: CardConflict) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.tight) {
-            HStack {
-                Text(Dotted(version.label, DateLabel.short(version.card.modifiedAt))).font(Typography.metaBold).foregroundStyle(palette.ink3)
-                Spacer()
-                Button(SyncChoices.keep) { choices.keep(version.keep, of: conflict, services) }
-                    .settingAction()
-                    .disabled(choices.working)
-            }
-            Text(Outgoing.text(of: version.card)).font(Typography.secondary).foregroundStyle(palette.ink2)
-                .lineLimit(6).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(Spacing.item)
-        .paper(cornerRadius: Radius.block)
-    }
-    #endif
 }

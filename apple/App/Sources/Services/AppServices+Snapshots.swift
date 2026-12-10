@@ -6,7 +6,7 @@ import UIKit
 
 extension AppServices {
     func startSnapshots() {
-        follow(reporting: { .widgetDataUnavailable("\($0)") }) {
+        follow(stopping: { String(localized: "小组件与灵动岛不再更新") }) {
             for try await seen in self.cueUpdates() {
                 guard seen.read.widget != nil else { continue }
                 try await self.snapshots.writeSnapshots()
@@ -51,7 +51,7 @@ extension AppServices {
         do {
             try await snapshots.writeSnapshots(resend: true)
         } catch {
-            reportIssue(.widgetDataUnavailable("\(error)"))
+            reportIssue(StartupIssue(String(localized: "小组件没能更新"), error))
         }
     }
 

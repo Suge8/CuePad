@@ -93,7 +93,7 @@ final class AgentIntegrations {
     }
 
     private func openInTerminal(_ kind: AgentKind, arguments: [String] = [], in directory: URL? = nil, as name: String) async throws {
-        guard let executable = statuses[kind]?.executable else { throw SendError.noAgent(here: true, kind.name) }
+        guard let executable = statuses[kind]?.executable else { throw SendError.noAgent(mac: nil) }
         let script = FileManager.default.temporaryDirectory.appending(path: "cuepad-\(name).command")
         try await Data(integration.terminalScript(kind, executable: executable, arguments: arguments, in: directory).utf8).write(to: script, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
@@ -120,7 +120,7 @@ extension AppServices {
     /// 断开后还在路上的报告进库前按接入丢掉（`consumeSessionChanges`），删掉的不会再被写回来。
     func forgetDisconnectedQuotas() async {
         do { try await store.forgetQuotas(exceptConnected: settings.connectedAgents, on: hostID) } catch {
-            reportIssue(.syncUnavailable(String(localized: "没能删掉已断开的 Agent 的额度：\(String(describing: error))")))
+            reportIssue(StartupIssue(String(localized: "断开的 Agent 的额度没能拿掉"), error))
         }
     }
 
@@ -135,7 +135,7 @@ extension AppServices {
         do {
             try integration.removeLegacySkill()
         } catch {
-            reportIssue(.bridgeUnavailable(String(localized: "旧版 CuePad 写的技能没能删掉：\(error.localizedDescription)")))
+            reportIssue(StartupIssue(String(localized: "旧版 CuePad 写的技能没能删掉"), error))
         }
     }
 }
