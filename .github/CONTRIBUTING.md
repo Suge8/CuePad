@@ -27,7 +27,7 @@ Opening `apple/CuePad.xcodeproj` and pressing ⌘R on the CuePad scheme with My 
 
 A source build never opens the released app's library: it uses `~/Library/Application Support/CuePad Dev`. It can still reach your real agents.
 
-- **⌘R in Xcode on a Mac without the released CuePad installed** behaves like the released app. It installs its hooks into your agents' config folders (Claude Code, Codex, Pi and the others it finds), links the `cuepad` command into `~/.local/bin`, keeps project folders under `~/CuePad`, asks for notification permission, and sessions it starts run your agents with your own logins and quota.
+- **⌘R in Xcode on a Mac without the released CuePad installed** behaves like the released app. It reads your agents' sessions and config, makes project folders under `~/CuePad` for projects without one, asks for notification permission the first time it has a banner to show, links the `cuepad` command into `~/.local/bin` and adds the login item only if you turn them on in Settings, writes skills and rules into agents' folders only when you choose “Tidy up” (Skills & rules page or first-run setup), and sessions it starts run your agents with your own logins and quota.
 - **With the released CuePad installed**, a source build stays isolated: it leaves the agents' config folders, `~/.local/bin`, `~/CuePad` and notifications alone.
 - **`apple/scripts/xc.sh run mac`** (and `shot`, `test`) is always isolated: a throwaway library under `apple/.derived/`, with every agent's config folder inside it, so agents there are not signed in.
 - To run from Xcode isolated, add the environment variable `CUEPAD_LIBRARY_DIR=/tmp/cuepad-dev` to the scheme. Integrations stay off, but a session you start still runs the agent on your PATH with your login.

@@ -18,7 +18,7 @@ export const privacy: Record<Lang, Privacy> = {
 				title: '存在你设备上的',
 				body: [
 					'你的资料库（项目、灵感、任务、会话和对话记录、Cue 的记忆、设置）、附件、偏好设置，以及崩溃和卡顿的诊断（连同卡住前后那一分钟的日志、每天的用量统计）。',
-					'只在 Mac 上：CuePad 放进各家 Agent 配置目录（~/.claude、~/.codex、~/.pi 等）的钩子、技能和规则，~/.local/bin 里的 cuepad 命令，~/CuePad 下的项目文件夹。'
+					'只在 Mac 上：你在设置里打开了才有的 cuepad 命令（~/.local/bin 里的链接）和登录项；没有文件夹的项目开工时在 ~/CuePad 下建的项目文件夹。CuePad 不往各家 Agent 的配置目录装钩子，也不自己往里写；唯一会写的是你点"一键整理"技能与规则时（在"技能与规则"页或首次设置里）：把 ~/.agents/skills 里的共享技能链进读不到它的那几家的技能目录，把全局规则并进 ~/.config/agents/AGENTS.md 并让各家的规则文件链到它，被并掉的原文件进废纸篓。'
 				]
 			},
 			{
@@ -57,7 +57,7 @@ export const privacy: Record<Lang, Privacy> = {
 			{
 				title: '导出、删除与卸载',
 				body: [
-					`设置 › 我的数据 ›"导出…"把全部内容写成普通文件夹（每个项目一个文件夹，任务与灵感是 Markdown，附件是原文件）；"删除…"删掉这台设备上的资料库、附件与日志，同步开着时连你 iCloud 里 CuePad 的全部记录一起删。在 Mac 上卸载用设置 › 这台 Mac ›"移除 CuePad 装的东西"。细节见<a href="${yourData.zh}">你的数据</a>。`,
+					`设置 › 我的数据 ›"导出…"把全部内容写成普通文件夹（每个项目一个文件夹，任务与灵感是 Markdown，附件是原文件）；"删除…"删掉这台设备上的资料库、附件与日志，同步开着时连你 iCloud 里 CuePad 的全部记录一起删。在 Mac 上卸载用设置 › 这台 Mac ›"移除 CuePad 装的东西"，它移除 cuepad 命令和登录项；技能与规则的整理结果是你的文件，留着，手动撤掉的办法见<a href="${yourData.zh}">你的数据</a>。`,
 					'不想让手机遥控 Mac，在 Mac 的设置里关掉"允许手机遥控"：之后手机和 iPad 只能看，不能让这台 Mac 做事。'
 				]
 			},
@@ -83,7 +83,7 @@ export const privacy: Record<Lang, Privacy> = {
 				title: 'On your devices',
 				body: [
 					'Your library (projects, ideas, tasks, sessions and their transcripts, Cue’s memory, settings), attachments, preferences, and diagnostics for crashes and hangs (with the minute of log around a hang and daily usage stats).',
-					'Mac only: CuePad’s hooks, skills and rules in each agent’s config folder (~/.claude, ~/.codex, ~/.pi and others), the cuepad command in ~/.local/bin, and project folders in ~/CuePad.'
+					'Mac only: the cuepad command (a link in ~/.local/bin) and the login item, only if you turn them on in Settings; and a project folder under ~/CuePad for each project that has none, made when it starts work. CuePad installs no hooks and doesn’t write into your agents’ config folders on its own. The one exception is when you choose “Tidy up” for skills and rules (on the Skills & rules page or in first-run setup): your shared skills in ~/.agents/skills get linked into the skills folders of agents that don’t read it, your global rules are merged into ~/.config/agents/AGENTS.md with each agent’s rules file linked to it, and the merged originals go to the Trash.'
 				]
 			},
 			{
@@ -122,7 +122,7 @@ export const privacy: Record<Lang, Privacy> = {
 			{
 				title: 'Export, delete and uninstall',
 				body: [
-					`Settings › My data › “Export…” writes everything to a plain folder (a folder per project, tasks and ideas as Markdown, attachments as the original files). “Delete…” removes the library, attachments and logs on this device and, while sync is on, every CuePad record in your iCloud. To uninstall on the Mac, use Settings › This Mac › “Remove what CuePad installed”. Details in <a href="${yourData.en}">Your data</a>.`,
+					`Settings › My data › “Export…” writes everything to a plain folder (a folder per project, tasks and ideas as Markdown, attachments as the original files). “Delete…” removes the library, attachments and logs on this device and, while sync is on, every CuePad record in your iCloud. To uninstall on the Mac, use Settings › This Mac › “Remove what CuePad installed”, which removes the cuepad command and the login item. A skills-and-rules tidy is your files and stays; how to undo it by hand is in <a href="${yourData.en}">Your data</a>.`,
 					'To stop your phone from driving your Mac, turn off “Allow remote control” in the Mac’s settings. Your iPhone and iPad can then look, but not make that Mac do anything.'
 				]
 			},
