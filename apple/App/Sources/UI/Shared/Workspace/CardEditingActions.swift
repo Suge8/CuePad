@@ -5,7 +5,7 @@ import Foundation
 
 extension CueSelectionAction {
     static func convertToTasks(from card: Card, workspace: Workspace) -> CueSelectionAction {
-        CueSelectionAction(title: String(localized: "转为任务"), icon: .task) { stored in workspace.convertToTasks(stored, in: card.projectID) }
+        CueSelectionAction(title: String(localized: "转为任务", table: "Menu"), icon: .task) { stored in workspace.convertToTasks(stored, in: card.projectID) }
     }
 }
 

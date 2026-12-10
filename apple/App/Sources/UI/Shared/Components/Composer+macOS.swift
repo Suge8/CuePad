@@ -4,7 +4,7 @@ import CueEditor
 import SwiftUI
 
 extension ComposerSource {
-    static var fileChoices: [(title: LocalizedStringResource, icon: Icon, source: ComposerSource)] { [("文件…", .file, .files)] }
+    static var fileChoices: [(title: LocalizedStringResource, icon: Icon, source: ComposerSource)] { [(LocalizedStringResource("文件…", table: "Menu"), .file, .files)] }
 }
 
 extension ComposerMetrics {

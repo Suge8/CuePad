@@ -58,12 +58,12 @@ extension LivePreview: WKUIDelegate {
         let origin = frame.securityOrigin
         let shown = origin.host.isEmpty ? web.url.map(LiveAddress.shown) ?? "" : origin.host + (origin.port == 0 ? "" : ":\(origin.port)")
         #if os(macOS)
-        let said = "\(kind.shown)「\(message)」"
+        let said = String(localized: "\(kind.shown)「\(message)」")
         if agent.acting, panes == 0 {
-            record.note("dialog", said + (kind == .alert ? "：没人看着这一页，点了确定" : "：没人看着这一页，答了取消"))
+            record.note("dialog", said + (kind == .alert ? String(localized: "：没人看着这一页，点了确定") : String(localized: "：没人看着这一页，答了取消")))
             return nil
         }
-        record.note("dialog", said + "：在等用户在预览里回答，答完之前这一页读不了也点不了")
+        record.note("dialog", said + String(localized: "：在等用户在预览里回答，答完之前这一页读不了也点不了"))
         #endif
         return await withCheckedContinuation { reply in
             asks.append(PageAsk(kind: kind, origin: shown, message: message, text: text) { reply.resume(returning: $0) })

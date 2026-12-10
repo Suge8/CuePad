@@ -10,10 +10,10 @@ struct SearchFilters: View {
     var body: some View {
         let projects = workspace.catalog?.projects ?? []
         menu(String(localized: "类别"), query.kind.label, on: query.kind != .all) {
-            ForEach(PaletteQuery.Kind.allCases, id: \.self) { kind in Button(kind.label) { query.kind = kind } }
+            ForEach(PaletteQuery.Kind.allCases, id: \.self) { kind in Button(kind.menuLabel) { query.kind = kind } }
         }
         menu(String(localized: "项目"), query.projectLabel(in: projects), on: query.project != nil) {
-            Button("全部") { query.project = nil }
+            Button(LocalizedStringResource("全部", table: "Menu")) { query.project = nil }
             Divider()
             ForEach(projects) { project in Button(project.shownName) { query.project = project.id } }
         }
@@ -21,7 +21,7 @@ struct SearchFilters: View {
             .buttonStyle(PressStyle())
             .accessibilityAddTraits(query.withAttachments ? .isSelected : [])
         menu(String(localized: "时间"), query.period.label, on: query.period != .any) {
-            ForEach(PaletteQuery.Period.allCases, id: \.self) { period in Button(period.label) { query.period = period } }
+            ForEach(PaletteQuery.Period.allCases, id: \.self) { period in Button(period.menuLabel) { query.period = period } }
         }
     }
 

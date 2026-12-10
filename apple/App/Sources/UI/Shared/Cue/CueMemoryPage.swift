@@ -52,7 +52,7 @@ struct CueMemoryPage: View {
             }
             .frame(minHeight: CueListMetrics.field)
             if tooLong {
-                Text(verbatim: String(localized: "一条最多 \(CueMemoryLine.maxBytes) 字节，拆成几条记")).font(Typography.meta).foregroundStyle(palette.failure)
+                Text(verbatim: String(localized: "太长了，拆成几条记")).font(Typography.meta).foregroundStyle(palette.failure)
                     .padding(.bottom, Spacing.group)
             }
         }
@@ -63,8 +63,8 @@ struct CueMemoryPage: View {
         return CueListRow(
             label: line.text, meta: Dotted(DateLabel.short(line.createdAt), line.source == .known(.you) ? String(localized: "你说的") : nil),
             copy: .copy(line.text, workspace),
-            leading: RowAction(pinned ? "取消重点" : "标为重点", icon: pinned ? .unpin : .pin) { workspace.pinCueLine(id, !pinned) },
-            trailing: RowAction("忘掉", icon: .remove, tone: .destructive) { forgetting = line }
+            leading: RowAction(pinned ? "取消重点" : "标为重点", menu: pinned ? LocalizedStringResource("取消重点", table: "Menu") : LocalizedStringResource("标为重点", table: "Menu"), icon: pinned ? .unpin : .pin) { workspace.pinCueLine(id, !pinned) },
+            trailing: RowAction("忘掉", menu: LocalizedStringResource("忘掉", table: "Menu"), icon: .remove, tone: .destructive) { forgetting = line }
         ) {
             Text(line.text).foregroundStyle(palette.ink)
                 .font(Typography.body)
@@ -87,7 +87,7 @@ struct CueMemoryPage: View {
 
 extension RowAction {
     static func copy(_ text: String, _ workspace: Workspace) -> RowAction {
-        RowAction(.verbatim(MessageMenu.Item.copy.title), icon: MessageMenu.Item.copy.icon) { workspace.copy(text) }
+        RowAction("复制", menu: .verbatim(MessageMenu.Item.copy.title), icon: MessageMenu.Item.copy.icon) { workspace.copy(text) }
     }
 }
 
@@ -119,8 +119,7 @@ private struct PinnedUsage: View {
     var body: some View {
         let fraction = min(Double(bytes) / Double(CueMemoryLine.pinnedHard), 1)
         let level = UsageLevel(used: fraction)
-        let used = Measurement(value: Double(bytes), unit: UnitInformationStorage.bytes).converted(to: .kilobytes)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
+        let used = fraction.formatted(.percent.precision(.fractionLength(0)))
         HStack(spacing: Spacing.item) {
             MarkedBar(fill: fraction, mark: nil, level: level).frame(width: Self.width)
             Text(verbatim: used).foregroundStyle(level == .critical ? palette.failure : palette.ink3)

@@ -81,8 +81,8 @@ struct CueSchedulePage: View {
             CueListRow(
                 label: line.text, meta: Dotted(ScheduleText.time(line), note.visible),
                 copy: .copy(line.text, workspace),
-                leading: RowAction("改", icon: .write) { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) },
-                trailing: RowAction("不再定时", icon: .remove, tone: .destructive) { ending = line }
+                leading: RowAction("改", menu: LocalizedStringResource("改", table: "Menu"), icon: .write) { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) },
+                trailing: RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .remove, tone: .destructive) { ending = line }
             ) {
                 HStack(alignment: .firstTextBaseline, spacing: ScheduleMetrics.gap) {
                     ZStack(alignment: .leading) {

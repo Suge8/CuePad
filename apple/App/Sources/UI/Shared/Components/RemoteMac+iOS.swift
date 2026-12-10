@@ -24,11 +24,11 @@ struct RemoteMacButton: View {
                 Section("连这台 Mac") {
                     ForEach(macs, id: \.hostID) { mac in Button(mac.shownName) { Task { await workspace.operate(on: mac.hostID) } } }
                 }
-                Menu("重新选择 Mac", icon: .renew) {
+                Menu(LocalizedStringResource("重新选择 Mac", table: "Menu"), icon: .renew) {
                     ForEach(macs, id: \.hostID) { mac in Button(mac.shownName) { Task { await workspace.rebindMac(mac.hostID) } } }
                 }
             } else if let mac = macs.first {
-                Button("重新选择 Mac", icon: .renew) { Task { await workspace.rebindMac(mac.hostID) } }
+                Button(LocalizedStringResource("重新选择 Mac", table: "Menu"), icon: .renew) { Task { await workspace.rebindMac(mac.hostID) } }
             }
         } label: {
             Label("在 Mac 上操作", icon: .remoteMac)
@@ -51,9 +51,9 @@ struct RemoteMacActions: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        Button("在 Mac 上操作", icon: .remoteMac) { Task { await workspace.operate(on: host) } }
+        Button(LocalizedStringResource("在 Mac 上操作", table: "Menu"), icon: .remoteMac) { Task { await workspace.operate(on: host) } }
         if workspace.services.settings.remoteDevices[host] != nil {
-            Button("重新选择 Mac", icon: .renew) { Task { await workspace.rebindMac(host) } }
+            Button(LocalizedStringResource("重新选择 Mac", table: "Menu"), icon: .renew) { Task { await workspace.rebindMac(host) } }
         }
     }
 }

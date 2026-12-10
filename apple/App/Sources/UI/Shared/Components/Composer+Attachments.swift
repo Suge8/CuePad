@@ -4,7 +4,7 @@ import SwiftUI
 
 extension Composer {
     var plus: some View {
-        let cards = accepts.contains(.cards) ? [ChoiceMenu.Choice(title: "灵感或任务", image: .icon(.pickCards)) { source = .cards }] : []
+        let cards = accepts.contains(.cards) ? [ChoiceMenu.Choice(title: LocalizedStringResource("灵感或任务", table: "Menu"), image: .icon(.pickCards)) { source = .cards }] : []
         let files = accepts.contains(.files) ? ComposerSource.fileChoices.map { choice in
             ChoiceMenu.Choice(title: choice.title, image: .icon(choice.icon)) { source = choice.source }
         } : []
@@ -24,8 +24,8 @@ extension Composer {
         let removable = outbox.card != keeps
         let shape = Radius.nested
         let menu = removable ? [ChoiceMenu.Section(choices: [
-            ChoiceMenu.Choice(title: "展开编辑", image: .icon(.expandEdit)) { expand(outbox) },
-            ChoiceMenu.Choice(title: "不带了", image: .icon(.remove), destructive: true) { drop(outbox) },
+            ChoiceMenu.Choice(title: LocalizedStringResource("展开编辑", table: "Menu"), image: .icon(.expandEdit)) { expand(outbox) },
+            ChoiceMenu.Choice(title: LocalizedStringResource("不带了", table: "Menu"), image: .icon(.remove), destructive: true) { drop(outbox) },
         ])] : []
         return AttachmentButton(label: "带上：\(name)", menu: menu, open: { previewing = outbox }) {
             HStack(spacing: Spacing.item) {
