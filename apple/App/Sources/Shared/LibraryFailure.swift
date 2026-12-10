@@ -28,10 +28,10 @@ struct LibraryFailure: Equatable, Sendable {
         return await AppServices.iCloudSignedIn(location)
     }
 
-    /// 旧库改名留在原目录，下次打开建新库、从 iCloud 追赶；附件接着用。
+    /// 旧库连同它的附件挪进原目录里的一个文件夹，下次打开建新库、从 iCloud 追赶，附件按需重新取。
     func setAside() throws {
         guard let location else { return }
-        _ = try location.setAsideDatabase(at: .now)
+        _ = try CueStore.setAside(location, at: .now)
     }
 
     func summary(redownload: Bool) -> String {

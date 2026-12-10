@@ -72,29 +72,6 @@ public struct LibraryLocation: Equatable, Sendable {
     return URL(filePath: value, directoryHint: .isDirectory)
   }
 
-  /// 把资料库文件连同 WAL 改名留在原目录，名字带上这一刻（`cuepad-old-2026-12-10-153000.db`），下次打开就建一份新库；附件等别的文件原样不动。
-  /// 交回改名后的库文件。中途失败就把已改的改回去：WAL 留在原名下，新库会把旧库的日志当成自己的。
-  public func setAsideDatabase(at date: Date) throws -> URL {
-    let format = DateFormatter()
-    format.locale = Locale(identifier: "en_US_POSIX")
-    format.dateFormat = "yyyy-MM-dd-HHmmss"
-    let kept = directory.appending(path: "cuepad-old-\(format.string(from: date)).db")
-    let files = FileManager.default
-    let moves = ["-wal", "-shm", ""].map { (URL(filePath: databaseURL.path + $0), URL(filePath: kept.path + $0)) }
-      .filter { files.fileExists(atPath: $0.0.path) }
-    var done: [(URL, URL)] = []
-    do {
-      for (from, to) in moves {
-        try files.moveItem(at: from, to: to)
-        done.append((from, to))
-      }
-    } catch {
-      for (from, to) in done.reversed() { try? files.moveItem(at: to, to: from) }
-      throw error
-    }
-    return kept
-  }
-
   public static func isolated(_ directory: URL) -> LibraryLocation {
     LibraryLocation(directory: directory, origin: .override)
   }
