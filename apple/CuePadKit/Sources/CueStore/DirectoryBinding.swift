@@ -23,15 +23,18 @@ public struct DirectoryBinding: Identifiable, Equatable, Sendable {
   static func recordID(project: UUID, host: String) -> UUID { DeterministicID.uuid("directory-binding/\(project.uuidString.lowercased())/\(host)") }
 }
 
-extension DirectoryBinding: Record, SyncedColumns {
+/// 项目在哪台 Mac 上绑定了代码目录：每个 (projectID, hostID) 一条，只有目录末段名（完整路径在本机表 projectDirectories）。
+extension DirectoryBinding: Record {
   static let table = Table.directoryBindings
-  static let fields: [Field] = [.plain("id"), .plain("projectID"), .plain("hostID"), .encrypted("folder"), .plain("createdAt"), .plain("modifiedAt")]
+  static let columns = RecordColumns<DirectoryBinding>(
+    .id(\.id), .plain("projectID", \.projectID), .plain("hostID", \.hostID), .encrypted("folder", \.folder),
+    .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt),
+  )
   static let macNameSQL = MacAgents.nameSQL(host: "directoryBindings.hostID")
-  static var selection: String { (columns + [macNameSQL]).joined(separator: ", ") }
-  var bindings: [any SQLBindable] { [id, projectID, hostID, folder, createdAt, modifiedAt] }
-  init(row: Row) {
+  static var selection: String { (columns.names + ["\(macNameSQL) AS macName"]).joined(separator: ", ") }
+  init(row: RecordRow<DirectoryBinding>) {
     self.init(
-      id: row.uuid(0), projectID: row.uuid(1), hostID: row.text(2), folder: row.text(3), macName: MacAgents.shownName(row.textOrNil(6)),
-      createdAt: row.date(4), modifiedAt: row.date(5))
+      id: row[\.id], projectID: row[\.projectID], hostID: row[\.hostID], folder: row[\.folder], macName: MacAgents.shownName(row.extra("macName")),
+      createdAt: row[\.createdAt], modifiedAt: row[\.modifiedAt])
   }
 }

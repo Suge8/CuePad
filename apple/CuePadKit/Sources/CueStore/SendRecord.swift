@@ -34,21 +34,16 @@ public struct SendTarget: Equatable, Sendable {
   }
 }
 
-extension SendRecord: Record, SyncedColumns {
+extension SendRecord: Record {
   static let table = Table.sendRecords
-  static let fields: [Field] = [
-    .plain("id"), .encrypted("content"), .plain("targetKind"), .encrypted("targetName"), .encrypted("targetRef"), .plain("cardID"),
-    .plain("sentAt"), .plain("modifiedAt"), .plain("deliveryID"), .plain("origin"),
-  ]
-  var bindings: [any SQLBindable] {
-    [id, content, targetKind.rawValue, targetName, targetRef, cardID, sentAt, modifiedAt, deliveryID, origin?.rawValue]
-  }
-  init(row: Row) {
+  static let columns = RecordColumns<SendRecord>(
+    .id(\.id), .encrypted("content", \.content), .plain("targetKind", \.targetKind), .encrypted("targetName", \.targetName),
+    .encrypted("targetRef", \.targetRef), .plain("cardID", \.cardID), .plain("sentAt", \.sentAt), .plain("modifiedAt", \.modifiedAt),
+    .plain("deliveryID", \.deliveryID), .plain("origin", \.origin),
+  )
+  init(row: RecordRow<SendRecord>) {
     self.init(
-      id: row.uuid(0), content: row.text(1),
-      targetKind: Open(rawValue: row.text(2)), targetName: row.text(3),
-      targetRef: row.textOrNil(4), cardID: row.uuidOrNil(5),
-      sentAt: row.date(6), modifiedAt: row.date(7),
-      deliveryID: row.uuidOrNil(8), origin: row.textOrNil(9).map(Open.init(rawValue:)))
+      id: row[\.id], content: row[\.content], targetKind: row[\.targetKind], targetName: row[\.targetName], targetRef: row[\.targetRef],
+      cardID: row[\.cardID], sentAt: row[\.sentAt], modifiedAt: row[\.modifiedAt], deliveryID: row[\.deliveryID], origin: row[\.origin])
   }
 }

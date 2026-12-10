@@ -10,12 +10,19 @@ public struct Viewer: Equatable, Sendable {
   public static func recordID(device: String) -> UUID { DeterministicID.uuid("session-viewer/\(device)") }
 }
 
-extension Viewer: Record, SyncedColumns {
+/// 每台设备自己写：此刻开着哪些会话、开没开着 Cue 页、他最近一次来到这台的时刻（提示到不到他）。
+extension Viewer: Record {
   static let table = Table.sessionViewers
-  static let fields: [Field] = [.plain("id"), .plain("device"), .plain("sessionIDs"), .plain("modifiedAt"), .plain("cue"), .plain("arrivedAt")]
-  var bindings: [any SQLBindable] { [Self.recordID(device: device), device, JSONColumn.encodeList(sessionIDs.sorted()), modifiedAt, cue, arrivedAt] }
-  init(row: Row) {
-    self.init(device: row.text(1), sessionIDs: Set(JSONColumn.decodeList(String.self, from: row.textOrNil(2))), cue: row.bool(4), modifiedAt: row.date(3), arrivedAt: row.dateOrNil(5))
+  static let columns = RecordColumns<Viewer>(
+    .id(\.rowID), .plain("device", \.device), .plain("sessionIDs", \.sortedSessionIDs), .plain("modifiedAt", \.modifiedAt),
+    .plain("cue", \.cue, nullable: true), .plain("arrivedAt", \.arrivedAt),
+  )
+  private var rowID: UUID { Self.recordID(device: device) }
+  private var sortedSessionIDs: [String] { sessionIDs.sorted() }
+  init(row: RecordRow<Viewer>) {
+    self.init(
+      device: row[\.device], sessionIDs: Set(row[\.sortedSessionIDs]), cue: row.optional(\.cue) ?? false, modifiedAt: row[\.modifiedAt],
+      arrivedAt: row[\.arrivedAt])
   }
 }
 
