@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Sparkle 自动更新的发布侧：EdDSA 密钥（专用钥匙串，不入库）、appcast 生成与签名校验。
 # 用法：sparkle.sh key                          确保密钥存在，打印公钥（SUPublicEDKey）
-#       sparkle.sh appcast <zip> <下载地址前缀>   在 zip 旁生成只含这一版的 appcast.xml（enclosure = 前缀 + zip 文件名），打印其路径
+#       sparkle.sh appcast <zip> <下载地址前缀> [更新说明.md]
+#                                                在 zip 旁生成只含这一版的 appcast.xml（enclosure = 前缀 + zip 文件名），打印其路径；给了更新说明就嵌进去（Markdown，Sparkle 的更新窗显示）
 #       sparkle.sh verify <zip> <appcast.xml>    用 appcast 里 enclosure 的 EdDSA 签名校验 zip
 # 只发完整包，不做增量：安装包放在一个固定的 GitHub Release 里，每次发布替换，那里不留历史版本。
 set -euo pipefail
@@ -44,14 +45,16 @@ ensure_key() {
 case "${1:-}" in
   key) ensure_key ;;
   appcast)
-    zip="${2:?用法：sparkle.sh appcast <zip> <下载地址前缀>}"
-    prefix="${3:?用法：sparkle.sh appcast <zip> <下载地址前缀>}"
+    zip="${2:?用法：sparkle.sh appcast <zip> <下载地址前缀> [更新说明.md]}"
+    prefix="${3:?用法：sparkle.sh appcast <zip> <下载地址前缀> [更新说明.md]}"
     ensure_key >/dev/null
     bin="$(tools)"
-    # generate_appcast 收录目录里的全部安装包并沿用已有的 appcast.xml：给它一个只有这个 zip 的新目录
+    # generate_appcast 收录目录里的全部安装包并沿用已有的 appcast.xml：给它一个只有这个 zip 的新目录。
+    # 更新说明按它的约定放在旁边、与 zip 同名（.md）；--embed-release-notes 让 Markdown 也嵌进 appcast，不另传一个文件
     feed="$(mktemp -d)"
     cp "$zip" "$feed/"
-    private_key | "$bin/generate_appcast" --ed-key-file - --download-url-prefix "$prefix" --link "https://cue-pad.com" "$feed" >&2
+    [ -z "${4:-}" ] || cp "$4" "$feed/$(basename "${zip%.zip}").md"
+    private_key | "$bin/generate_appcast" --ed-key-file - --download-url-prefix "$prefix" --embed-release-notes --link "https://cue-pad.com" "$feed" >&2
     appcast="$(dirname "$zip")/appcast.xml"
     mv "$feed/appcast.xml" "$appcast"
     rm -rf "$feed"
@@ -66,5 +69,5 @@ case "${1:-}" in
     bin="$(tools)"
     private_key | "$bin/sign_update" --verify --ed-key-file - "$zip" "$signature"
     ;;
-  *) echo "用法：$0 <key | appcast <zip> <下载地址前缀> | verify <zip> <appcast.xml>>" >&2; exit 2 ;;
+  *) echo "用法：$0 <key | appcast <zip> <下载地址前缀> [更新说明.md] | verify <zip> <appcast.xml>>" >&2; exit 2 ;;
 esac

@@ -1,0 +1,109 @@
+# Architecture
+
+CuePad is one Xcode project (`apple/CuePad.xcodeproj`) that builds the Mac, iPhone and iPad apps from the same sources, plus a Swift package of libraries (`apple/CuePadKit`) and a small relay server (`relay/`). Code comments are in Chinese; the glossary below maps the terms you will meet in comments, commit titles and the UI.
+
+## Modules
+
+```mermaid
+flowchart TB
+  subgraph App["apple/App (one multiplatform target)"]
+    UI["UI/ — SwiftUI, Mac and iOS layouts"]
+    Services["Services/ — AppServices, sync driver, relay, Cue keeper, voice"]
+  end
+  subgraph Extensions["iOS extensions"]
+    Widget["Widget/ — widgets, Live Activity"]
+    Share["ShareExtension/"]
+    Notify["NotificationService/"]
+  end
+  subgraph Kit["apple/CuePadKit"]
+    CueText --> CueStore
+    CueStore --> CueSync
+    CueStore --> CueAgent
+    CueStore --> CueBridge
+    CueAgent --> CueBridge
+    CueText --> CueEditor
+    CueScreen
+    CueCLI["CueCLI (the cuepad command)"]
+  end
+  UI --> Services
+  Services --> CueStore & CueSync & CueBridge & CueEditor
+  Extensions --> CueStore
+  CueCLI --> CueStore & CueAgent & CueScreen
+```
+
+| Module | Platforms | What it owns |
+|---|---|---|
+| `CueText` | all | Text rules shared by every layer: attachment references, inline Markdown, formatting. |
+| `CueStore` | all | The library: one SQLite file per device (`LibraryLocation` decides where), its `Schema` and all reads and writes. Projects, tasks, ideas, sessions, Cue's memory and settings live here. |
+| `CueSync` | all | iCloud sync through the user's private CloudKit database (`CloudSync`, `SyncCoordinator`), plus the shared secret the relay rooms are derived from (`RelaySecret`). `SimulatedCloud` stands in for CloudKit in tests. |
+| `CueEditor` | all | The text editor (AppKit and UIKit backends) and attachment files. |
+| `CueAgent` | all | Cue's tools and prompts, served to an agent over MCP by `cuepad mcp` (`CueMCPServer`, `CueTools`). |
+| `CueBridge` | macOS | Talks to the coding agents: discovers and installs them, starts and drives sessions, reads their history files, installs CuePad's hooks and skills into their config folders. One runtime per agent (`AgentKind`, facts in each `*+Facts.swift`). |
+| `CueScreen` | macOS | Turns a Simulator or app window into a local web page (`cuepad live`). |
+| `CueCLI` | macOS | The `cuepad` command that agents and hooks call to read and write the library. |
+| `App/Sources/Services` | all | `AppServices` wires everything for one process: store, sync, relay, Cue, notifications, updates. |
+| `App/Sources/UI` | all | SwiftUI. `Workspace` is the UI-side state for one window. `UI/Debug` is compiled only into Debug builds (demo library, scripted scenes). |
+| `relay/` | Linux server | Bun service behind `relay.cue-pad.com`; protocol in `relay/server.ts`. |
+| `landing/` | web | The site at cue-pad.com. |
+
+## How data flows
+
+```mermaid
+flowchart LR
+  subgraph Mac
+    MacUI["CuePad.app"] --> MacDB[("SQLite library")]
+    MacUI <--> Bridge["CueBridge"]
+    Bridge <--> Agents["Pi · Claude Code · Codex · OpenCode · Grok Build · dsh · Antigravity"]
+    Agents -- "cuepad CLI / MCP" --> MacDB
+  end
+  subgraph Phone["iPhone / iPad"]
+    PhoneUI["CuePad.app"] --> PhoneDB[("SQLite library")]
+  end
+  MacDB <--> CK[("User's private iCloud (CloudKit)")]
+  PhoneDB <--> CK
+  MacUI <-. "doorbell, call signaling" .-> Relay["relay.cue-pad.com"]
+  PhoneUI <-. "doorbell, call signaling" .-> Relay
+  MacUI -- "Live Activity content" --> Relay --> APNs["Apple Push"] --> PhoneUI
+```
+
+- **Local first.** Every device has its own SQLite library and works offline. The UI reads and writes only the local library.
+- **iCloud is the only copy that crosses devices.** `CueSync` uploads local changes to the user's private CloudKit database and pulls others' changes; text fields are encrypted with CloudKit's encrypted values. Record types are in `apple/CloudKit/cuepad.ckdb`. Devices that are too old for the current data shape stop syncing and ask to update (`PeerFloor`).
+- **The relay carries no data.** When a device's changes land in iCloud it rings a "doorbell" in a room derived from `RelaySecret`; the other devices hear it and pull from iCloud at once instead of waiting for the next poll. The same connection carries voice-call signaling (end-to-end encrypted) and, from the Mac, Live Activity updates that the relay forwards to Apple Push (`ActivityPublisher`). Without the relay, devices still sync on a timer.
+- **Agents run on the Mac.** `CueBridge` starts each agent as a child process and speaks its native protocol: Pi through a bundled extension over a Unix socket (`PiWire`, see `apple/CuePadKit/Sources/CueBridge/README.md`), Claude Code through its stream-JSON mode, Codex through its app-server JSON-RPC (`CodexRPC`), OpenCode through its local HTTP server, and Grok Build, dsh and Antigravity through the Agent Client Protocol (`ACPConnection`). Agents write back through the `cuepad` command and the MCP tools. The phone never talks to an agent directly; it edits the library, and the Mac acts on the change.
+- **Cue** is the assistant that watches sessions for you. It runs on one of the agents (its "brain", `BrainSession`) with CuePad's tools only; `CueKeeper` decides when to wake it, and `CueTier` is how much a session hands over to it.
+- **Live preview** shows a Mac dev server or window on the phone over the local network through an encrypted tunnel (`LiveTunnel`, `ScreenServer`).
+
+## Glossary
+
+| In comments and commits | English | In the UI / code |
+|---|---|---|
+| 资料库 / 库 | library | the SQLite database; `CueStore`, `LibraryLocation` |
+| 正式版 / 本机构建 | released app / local build | release builds open the real library; local builds open `CuePad Dev` |
+| 隔离实例 | isolated instance | an app started by `xc.sh run|shot|test` on a throwaway library |
+| 项目 | project | Projects |
+| 任务 | task | Tasks; a card with a status (`Card`) |
+| 灵感 | idea | Ideas; a card not yet turned into a task |
+| 看板 | board | Board |
+| 进展 | progress | Progress (iPhone tab) |
+| 会话 | session | Sessions; one agent conversation |
+| 托管 | hosted | a session CuePad started and keeps alive in the background |
+| 派活 / 投送 | dispatch / delivery | sending a prompt or card to a session (`DeliveryRequest`) |
+| 等你 | needs you | Needs you; a session waiting on your answer |
+| Cue | Cue | the assistant that watches sessions |
+| 大脑 | brain | the agent and model Cue runs on |
+| 放权（三档） | hand-over tier | how much a session lets Cue decide (`CueTier`) |
+| 值班 | on duty | Cue keeping watch while you're away (`CueKeeper`) |
+| 记忆 | memory | Memory; what Cue remembers across sessions |
+| 定时 | schedule | Schedule; prompts sent at a set time |
+| 技能 / 全局规则 | skills / global rules | Skills, Global rules; shared across agents |
+| 额度 | usage / quota | Usage; the agent account's remaining quota |
+| 门铃 | doorbell | relay message meaning "pull from iCloud now" (`Relay`) |
+| 中转 | relay | `relay/` |
+| 同步下界 | peer floor | oldest data shape a device must understand to keep syncing (`PeerFloor`) |
+| 实时活动 / 灵动岛 | Live Activity / Dynamic Island | `CueLiveActivity` |
+| 活预览 | live preview | `LiveTunnel`, `CueScreen` |
+| 通话 | voice call | talking to Cue by voice |
+| 签核 | signoff | the maintainer's local pre-merge gate (`xc.sh signoff`) |
+| 冒烟 | smoke test | the per-agent subset of real-agent tests run by default |
+| 台账 | ledger | issue #187, where CI failures on main are logged |
+| 走查 | walkthrough | a manual review pass |
