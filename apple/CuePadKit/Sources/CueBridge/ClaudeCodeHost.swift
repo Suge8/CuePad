@@ -8,7 +8,8 @@ import Foundation
 /// 托管会话的发话与斜杠命令是先停下（`interrupt`）再送进去开新一轮（`HostedTurns.send`）；
 /// 不用 `priority: "now"`：前台工具跑着时它不中止，等工具跑完并进这一轮（实测 2.1.299，各权限模式）。
 /// 大脑（不挂桥）与其余控制请求一律回错误，免得这一轮卡住。
-/// 托管会话的权限模式固定 auto（同终端里 Claude Code 的内置默认），所以不另设模式开关：用户的 allow / deny / ask 规则照旧生效。
+/// 托管会话的权限模式是 auto（同终端里 Claude Code 的内置默认），所以不另设模式开关：用户的 allow / deny / ask 规则照旧生效。
+/// auto 的安全检查在这个会话里不跑（网关不转它，`ClaudeCodeRuntime.autoModeUnchecked`）时，头一回被拒就换成逐条问（`askEachStep`）。
 /// 结束、空闲满时限、让出（桥决定）都经 `end` 下桥、收进程（`HostedProcesses`），后两者不算结束。
 @MainActor
 final class ClaudeHostedSession: SessionLink {
@@ -24,6 +25,10 @@ final class ClaudeHostedSession: SessionLink {
     var clearing: [UUID] = []
     let clearWaits: PendingReplies<UUID, Void>
     private var apiError: String?
+    /// 已从 auto 换成逐条问（`askEachStep`）：一个进程只换一次
+    private var askingEachStep = false
+    /// 补的那句"重做被拒的那一步"还没被接走：被拒的那一轮先收尾时会话不歇下，等它接着跑（同 `tasks.owedSince`）
+    private var retry: (uuid: String, since: Date, held: Bool)?
     /// 报过的上下文用量（`TurnEvent.context`）：用量随每条回答来，窗口到这一轮收尾（`result` 的 `modelUsage`）才知道
     private var contextUsed: Int?
     private var contextWindow: Int?
@@ -136,6 +141,9 @@ final class ClaudeHostedSession: SessionLink {
             result(message, at: now)
         case "rate_limit_event":
             if let report = ClaudeCode.quota(message, at: now) { bridge?.emit(.quota(report)) }
+        case "command_lifecycle" where message["state"]?.string == "started" && message["command_uuid"]?.string == retry?.uuid:
+            retry = nil
+            emit(.turnStarted)
         case "command_lifecycle" where message["state"]?.string == "started":
             emit(.turnStarted)
             if let id = message["command_uuid"]?.string.flatMap(UUID.init(uuidString:)) { emit(.received(id)) }
@@ -196,7 +204,8 @@ final class ClaudeHostedSession: SessionLink {
         }
         emit(.turnFinished)
         apiError = nil
-        if let owed = tasks.owedSince { emit(.turnStarted, at: owed) }
+        retry?.held = true
+        if let owed = tasks.owedSince ?? retry?.since { emit(.turnStarted, at: owed) }
     }
 
     private func failure(of result: JSONValue) -> String? {
@@ -224,6 +233,8 @@ final class ClaudeHostedSession: SessionLink {
         case "status":
             if ClaudeStream.requestsModel(message) { emit(.turnStarted) }
             turns.facts.compacting = message["status"]?.string == "compacting"
+        case "permission_denied" where message["decision_reason_code"]?.string == ClaudeCodeRuntime.autoModeUnchecked:
+            askEachStep(at: now)
         case "session_title_changed":
             if let title = message["title"]?.string, let id { bridge?.update(id) { $0.name = title } }
         case "task_started":
@@ -250,6 +261,38 @@ final class ClaudeHostedSession: SessionLink {
             break
         }
     }
+
+    /// auto 的安全检查在这个会话里不跑，要检查的每一步都被拒、会话卡住：换成逐条问，要批准的每一步照常经 CuePad 问用户（`asked`）；
+    /// 再补一句不显示的话（`isSynthetic`），让模型重做被拒的那一步（拒绝的原话叫它别再试）。大脑不挂桥、答不了权限请求，换了也是拒，不换。
+    private func askEachStep(at now: Date) {
+        guard bridge != nil, !askingEachStep, let stream else { return }
+        askingEachStep = true
+        let uuid = UUID().uuidString
+        retry = (uuid, now, false)
+        Task { [weak self] in
+            do {
+                _ = try await stream.request(["subtype": "set_permission_mode", "mode": .string(ClaudeCodeRuntime.askingMode)])
+                try stream.write(Self.userMessage(.string(Self.retryRefused), extra: [
+                    "session_id": "", "uuid": .string(uuid), "priority": "next", "isSynthetic": true,
+                ]))
+            } catch {
+                self?.retryFailed()
+            }
+        }
+    }
+
+    private func retryFailed() {
+        askingEachStep = false
+        guard let held = retry?.held else { return }
+        retry = nil
+        if held { emit(.turnFinished) }
+        publish(at: .now)
+    }
+
+    static let retryRefused = """
+        The permission mode is now default instead of auto: each action that needs approval is asked of the user instead of being refused. \
+        Retry the step that was refused.
+        """
 
     func publish(at now: Date) {
         guard let id else { return }

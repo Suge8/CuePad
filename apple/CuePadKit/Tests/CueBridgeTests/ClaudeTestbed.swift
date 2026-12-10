@@ -45,8 +45,8 @@ final class ClaudeTestbed {
     ) async throws {
         try pinnedClaude.require()
         model = try await FakeModel()
-        // auto 模式下没有明文放行的工具，Claude Code 先拿这一步问模型（不带工具清单）一个危害等级；答不出它就拦下这一步
-        model.on({ $0.tools.isEmpty && $0.prompt.contains("<severity>N</severity>") }) { _ in .say("<severity>0</severity>") }
+        // 假模型是不转 auto 安全检查的网关：要检查的头一步被拒，CuePad 换成逐条问、补一句叫它重做，假模型照原样再调被拒的那一步
+        model.replays(refused: "Auto mode is unavailable", marker: ClaudeHostedSession.retryRefused)
         root = try makeTempDirectory()
         wrapperDirectory = root.appending(path: "wrapper", directoryHint: .isDirectory)
         config = root.appending(path: "config")
