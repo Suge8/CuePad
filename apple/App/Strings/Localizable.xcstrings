@@ -23276,34 +23276,34 @@
         }
       }
     },
-    "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在 CuePad 的资料库文件夹里，里面还没同步出去的改动只在那一份里。" : {
+    "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库和它的附件会挪进 CuePad 资料库文件夹里的另一个文件夹，里面还没同步出去的改动只在那一份里。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This library was made by an older CuePad that this version no longer upgrades. Your content is also in iCloud, so you can set this library aside and download it again. The old library is renamed and kept in CuePad’s library folder; changes that hadn’t synced yet exist only there."
+            "value" : "This library was made by an older CuePad that this version no longer upgrades. Your content is also in iCloud, so you can set this library aside and download it again. The old library and its attachments move into a separate folder inside CuePad’s library folder; changes that hadn’t synced yet exist only there."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在 CuePad 的资料库文件夹里，里面还没同步出去的改动只在那一份里。"
+            "value" : "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库和它的附件会挪进 CuePad 资料库文件夹里的另一个文件夹，里面还没同步出去的改动只在那一份里。"
           }
         }
       }
     },
-    "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在「%@」，里面还没同步出去的改动只在那一份里。" : {
+    "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库和它的附件会挪进「%@」里一个以 cuepad-old 开头的文件夹，里面还没同步出去的改动只在那一份里。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This library was made by an older CuePad that this version no longer upgrades. Your content is also in iCloud, so you can set this library aside and download it again. The old library is renamed and kept in “%@”; changes that hadn’t synced yet exist only there."
+            "value" : "This library was made by an older CuePad that this version no longer upgrades. Your content is also in iCloud, so you can set this library aside and download it again. The old library and its attachments move into a folder starting with “cuepad-old” inside “%@”; changes that hadn’t synced yet exist only there."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库改名后留在「%@」，里面还没同步出去的改动只在那一份里。"
+            "value" : "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库和它的附件会挪进「%@」里一个以 cuepad-old 开头的文件夹，里面还没同步出去的改动只在那一份里。"
           }
         }
       }
