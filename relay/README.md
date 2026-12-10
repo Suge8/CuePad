@@ -52,4 +52,5 @@ Bun 服务，无第三方依赖。门铃让同一个人的几台设备即时知�
 
 - 在 Apple 后台建只限一个 topic、一个环境的钥匙；开发与生产各部署一个进程。代码看不出 `.p8` 在 Apple 侧的权限，`/v1/activity/health` 的 204 也不证明它。
 - 私钥用 systemd `LoadCredential` 交给服务（`APNS_KEY_FILE` 指向该 credential），不写进环境变量、镜像或日志；加 `LimitCORE=0`，免得内存里的推送内容随 core dump 落盘。轮换或撤销钥匙后重启。
+- 推送请求要带房间签名（`Authorization`，格式与时限在 `auth.ts`）：只有拿着某个房间钥匙的设备推得动，同时在途的条数按房间封顶，一个房间占满不挡别人。
 - 推送令牌即能力：代理与日志不记录请求体与授权头。

@@ -15,7 +15,10 @@ struct SettingsPage: View {
                 #endif
                 SettingsGroup(title: "iCloud 同步") { SyncRows() }
                 if let alerts = services.alerts, NotificationRows.shown(services) { SettingsGroup(title: "通知") { NotificationRows(alerts: alerts) }.task { await alerts.refresh() } }
-                SettingsGroup(title: "通用") { AppearanceRows() }
+                SettingsGroup(title: "通用") {
+                    AppearanceRows()
+                    LicensesRow()
+                }
                 #if os(macOS)
                 SettingsGroup(title: "快捷键") { ShortcutRows() }
                 SettingsGroup(title: "这台 Mac") {

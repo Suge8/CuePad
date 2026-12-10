@@ -16,7 +16,6 @@ struct BoardRowLane<Content: View>: View {
     let targeted: Bool
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.boardMoves) private var moves
     @State private var lead = 0
     /// 一格的高，量出来的（`BoardRowRuler`）：写死的数只对一种字——界面字取到圆体时行高一档，卡比格高，上下两排贴在一起（实测）。
@@ -96,7 +95,8 @@ struct BoardRowLane<Content: View>: View {
 
     private static var dwell: Duration { .milliseconds(450) }
 
-    private var cardShare: CGFloat { typeSize.isAccessibilitySize ? BoardRowMetrics.wideCardWidth : BoardRowMetrics.cardWidth }
+    /// 卡几乎占满一屏，只露下一张的一条边示意能横滑；空着的那一格（只写一句现状）占满。
+    private var cardShare: CGFloat { count == 0 ? 1 : BoardRowMetrics.cardWidth }
 }
 
 private struct BoardRowRuler: View {
@@ -130,8 +130,7 @@ nonisolated struct BoardRowFlex: LayoutValueKey {
 
 enum BoardRowMetrics {
     static let peek = 0.5
-    static let cardWidth: CGFloat = 0.72
-    static let wideCardWidth: CGFloat = 0.9
+    static let cardWidth: CGFloat = 0.88
     static let header = ControlSize.compact.height
     static let margin = Spacing.block
     static let gap = Spacing.group

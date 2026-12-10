@@ -12740,6 +12740,22 @@
         }
       }
     },
+    "开源许可" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Source Licenses"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开源许可"
+          }
+        }
+      }
+    },
     "开着" : {
       "localizations" : {
         "en" : {
@@ -17944,22 +17960,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有在同步"
-          }
-        }
-      }
-    },
-    "没有在推进的会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No active sessions"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有在推进的会话"
           }
         }
       }

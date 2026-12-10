@@ -26,6 +26,12 @@ struct RelayCredentials: Sendable {
     func sign(_ nonce: String) throws -> String {
         try key.signature(for: Data("\(Self.context)\n\(room)\n\(nonce)".utf8)).base64URL
     }
+
+    /// 实时活动推送的 `Authorization` 头（格式与时限见 relay/auth.ts）：签这一刻与请求体的摘要，中转据此认出是哪个房间发的、按房间限流。
+    func authorizeActivity(_ body: Data, at date: Date = .now) throws -> String {
+        let at = Int(date.timeIntervalSince1970), digest = Data(SHA256.hash(data: body)).base64URL
+        return "CuePad \(room).\(at).\(try key.signature(for: Data("cuepad-relay-activity-v1\n\(room)\n\(at)\n\(digest)".utf8)).base64URL)"
+    }
 }
 
 enum RelayError: LocalizedError {

@@ -1,10 +1,15 @@
 import { type APNs, type Push, type Result } from "./apns";
+import { activityClaim, verifyActivity } from "./auth";
 
 export const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_PAYLOAD_BYTES = 4096;
 const MAX_TOKEN_HEX_LENGTH = 1024;
 const MAX_ACTIVITY_LIFETIME_S = 8 * 60 * 60;
 const START_KEYS = ["attributes-type", "attributes", "alert", "input-push-token"];
+// 一个房间（一个人的那几台设备）同时在途的推送：Mac 逐条发，几条就够；一个房间占满不挡别的房间。
+const MAX_IN_FLIGHT_PER_ROOM = 4;
+const BODY_TIMEOUT_MS = 5_000;
+const inFlight = new Map<string, number>();
 
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const only = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every(key => keys.includes(key));
@@ -50,28 +55,61 @@ export async function activity(req: Request, apns: APNs | undefined, secure: boo
   if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json"
     || (req.headers.has("content-encoding") && req.headers.get("content-encoding") !== "identity")) return reply({ status: 415, reason: "JSONRequired" });
   if (Number(req.headers.get("content-length")) > MAX_REQUEST_BYTES) return reply({ status: 413, reason: "RequestTooLarge" });
-  if (!req.body) return reply({ status: 400, reason: "InvalidJSON" });
+  const claim = activityClaim(req.headers.get("authorization"));
+  if (!claim) return reply({ status: 401, reason: "AuthorizationRequired" });
+  // 头里的房间号是自称的：读完请求体、验过签名之前不占这个房间的名额，也不碰 APNs。
+  const body = await readBody(req);
+  if (!(body instanceof Uint8Array)) return reply(body);
+  if (!await verifyActivity(claim, body)) return reply({ status: 401, reason: "BadSignature" });
+  const busy = inFlight.get(claim.room) ?? 0;
+  if (busy >= MAX_IN_FLIGHT_PER_ROOM) return reply({ status: 429, reason: "ActivityBusy" });
+  inFlight.set(claim.room, busy + 1);
+  try {
+    return reply(await deliver(body, apns));
+  } finally {
+    const left = inFlight.get(claim.room)! - 1;
+    if (left) inFlight.set(claim.room, left); else inFlight.delete(claim.room);
+  }
+}
+
+// 请求体整个读完要在 BODY_TIMEOUT_MS 内：没验过签名的连接不能靠慢慢发一直挂着。
+async function readBody(req: Request): Promise<Uint8Array | Result> {
+  if (!req.body) return { status: 400, reason: "InvalidJSON" };
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  let value: unknown;
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    reader.cancel().catch(() => {});
+  }, BODY_TIMEOUT_MS);
   try {
     for (;;) {
       const { done, value: chunk } = await reader.read();
-      if (done) break;
+      if (late) return { status: 408, reason: "RequestTimeout" };
+      if (done) return Buffer.concat(chunks);
       size += chunk.length;
       if (size > MAX_REQUEST_BYTES) {
         await reader.cancel();
-        return reply({ status: 413, reason: "RequestTooLarge" });
+        return { status: 413, reason: "RequestTooLarge" };
       }
       chunks.push(chunk);
     }
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
   } catch {
-    return reply({ status: 400, reason: "InvalidJSON" });
+    return late ? { status: 408, reason: "RequestTimeout" } : { status: 400, reason: "InvalidJSON" };
   } finally {
+    clearTimeout(timer);
     reader.releaseLock();
   }
+}
+
+async function deliver(body: Uint8Array, apns: APNs): Promise<Result> {
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
+  } catch {
+    return { status: 400, reason: "InvalidJSON" };
+  }
   const push = parse(value, apns.environment);
-  return reply("status" in push ? push : await apns.send(push));
+  return "status" in push ? push : await apns.send(push);
 }

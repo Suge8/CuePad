@@ -11,7 +11,7 @@ import { carryOver, IS_HOSTED } from "./lifecycle.ts";
 import { watchSession } from "./phone.ts";
 import { Session, type Firecode } from "./session.ts";
 
-const EXTENSION_VERSION = 73;
+const EXTENSION_VERSION = 74;
 
 /** FireCode 的"回合之外还在等什么"（`{ on }`：`workers` 子代理在飞、`review` 主会话的审查在跑、`null` 不在等）：
  * 它判断"会话进行中"的那个事实除去回合本身的部分，由它算好发来，这里不拿它的在飞数、审查占用自己拼。不认识的值也是还在进行 */
