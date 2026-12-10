@@ -176,7 +176,7 @@ extension FakeExtension {
     }
 }
 
-/// 查一次就下好一版（同 Sparkle 自动下载后的 `willInstallUpdateOnQuit`）；装了记一次数。
+/// 查一次就下好一版（同 Sparkle 自动下载：开始下、下好后的 `willInstallUpdateOnQuit`）；装了记一次数。
 final class FakeUpdater: AppUpdater {
     weak var events: UpdaterEvents?
     var automaticallyChecksForUpdates = true
@@ -186,6 +186,7 @@ final class FakeUpdater: AppUpdater {
 
     func checkInBackground() {
         events?.checked(.found(Self.version))
+        events?.downloading(Self.version, preparing: false)
         events?.ready(Self.version) { [weak self] in
             let install: () -> Void = { self?.installs += 1 }
             if self?.events?.relaunching(Self.version, install: install) != true { install() }

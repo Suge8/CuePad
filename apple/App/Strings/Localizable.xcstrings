@@ -3414,22 +3414,6 @@
       },
       "shouldTranslate" : false
     },
-    "CuePad %@ 已下好，点侧栏底下的更新钮装" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CuePad %@ is ready. Install it with the update button at the bottom of the sidebar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CuePad %@ 已下好，点侧栏底下的更新钮装"
-          }
-        }
-      }
-    },
     "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。" : {
       "localizations" : {
         "en" : {
@@ -5344,6 +5328,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一次：%@"
+          }
+        }
+      }
+    },
+    "下好了在这里装，不装就在退出时自动装" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install it here when it’s done, or it installs when you quit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下好了在这里装，不装就在退出时自动装"
           }
         }
       }
@@ -15512,6 +15512,22 @@
         }
       }
     },
+    "新版没下载成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update didn’t download"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版没下载成"
+          }
+        }
+      }
+    },
     "方块" : {
       "localizations" : {
         "en" : {
@@ -17020,18 +17036,18 @@
         }
       }
     },
-    "正在下载 CuePad %@" : {
+    "正在下载新版" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Downloading CuePad %@"
+            "value" : "Downloading update"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下载 CuePad %@"
+            "value" : "正在下载新版"
           }
         }
       }
@@ -17160,6 +17176,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在准备图片…"
+          }
+        }
+      }
+    },
+    "正在准备新版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备新版"
           }
         }
       }

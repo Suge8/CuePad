@@ -3,6 +3,8 @@ import Sparkle
 
 /// Sparkle 自动下载（Info.plist 的 `SUAutomaticallyUpdate`），下好后由我们接手装的时机（`willInstallUpdateOnQuit` 返回 true），它自己的窗不弹；
 /// 装不了静默的（要管理员密码等）走"温和提醒"：它不弹窗，交给 `UpdateService` 显示更新钮，点了才开它的窗。
+/// 下载只报开始、解包、失败，不报字节：后台自动下载（`SPUAutomaticUpdateDriver`）不把下载进度转给任何人，
+/// 收字节的 `SPUUserDriver.showDownloadDidReceiveDataOfLength` 只在它自己的窗里下载时才调（Sparkle 2.10 源码），所以更新钮的下载是不确定的转圈。
 final class SparkleUpdater: NSObject, AppUpdater, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
     private var controller: SPUStandardUpdaterController!
     weak var events: UpdaterEvents?
@@ -39,6 +41,18 @@ final class SparkleUpdater: NSObject, AppUpdater, SPUUpdaterDelegate, SPUStandar
         // 没有新版也走这里（SUNoUpdateError），已由 updaterDidNotFindUpdate 答过
         guard (error as NSError).code != Int(SUError.noUpdateError.rawValue) else { return }
         events?.checked(.failed(error.localizedDescription))
+    }
+
+    func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem, with request: NSMutableURLRequest) {
+        events?.downloading(Self.version(item), preparing: false)
+    }
+
+    func updater(_ updater: SPUUpdater, willExtractUpdate item: SUAppcastItem) {
+        events?.downloading(Self.version(item), preparing: true)
+    }
+
+    func updater(_ updater: SPUUpdater, failedToDownloadUpdate item: SUAppcastItem, error: any Error) {
+        events?.downloadFailed(Self.version(item), error.localizedDescription)
     }
 
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {

@@ -15,9 +15,12 @@ nonisolated struct AppVersion: Equatable, Sendable {
     }
 }
 
-/// 更新器（Sparkle）报来的事：查的结果、下好了、要你在它的窗里确认、要重启装。
+/// 更新器（Sparkle）报来的事：查的结果、开始下载与解包、没下成、下好了、要你在它的窗里确认、要重启装。
 protocol UpdaterEvents: AnyObject {
     func checked(_ result: UpdateCheck)
+    /// 开始下这一版（`preparing`：下完了在解包、核签名）
+    func downloading(_ version: AppVersion, preparing: Bool)
+    func downloadFailed(_ version: AppVersion, _ reason: String)
     func ready(_ version: AppVersion, install: @escaping () -> Void)
     func needsConfirm(_ version: AppVersion)
     func confirmed()
@@ -41,13 +44,16 @@ enum UpdateCheck: Equatable {
     case failed(String)
 }
 
-/// 更新的状态只在这里。后台定期查到新版就下载，下好是 `ready`（侧栏底下出现更新钮）；点了装、或退出时 Sparkle 自己装。
+/// 更新的状态只在这里。后台定期查到新版就下载：一开始下就是 `downloading`（侧栏底下出现更新钮，在原处转着），
+/// 下好是 `ready`；点了装、或退出时 Sparkle 自己装。没下成是 `failed`，点了重来。
 /// 装要重启 CuePad：托管的 Pi 脱离 App，新版经桥认回；靠管道连着 App 的 Claude Code、Codex 与 CuePad 拉起的 OpenCode 服务随 App 退出被收掉，
 /// 所以还有撑不过重启的托管会话在干活或等你确认（`WorkState.hasPendingWork`，含等子代理）时是 `waiting`，等它们都空下来再自动装，等着时可以现在就装。
 /// Sparkle 装不了静默的那种（要管理员密码等）是 `confirm`，点了才开它自己的窗。
 @Observable
 final class UpdateService: UpdaterEvents {
     enum State: Equatable {
+        case downloading(AppVersion, preparing: Bool)
+        case failed(AppVersion, String)
         case ready(AppVersion)
         case waiting(AppVersion, busy: Int)
         case confirm(AppVersion)
@@ -101,12 +107,12 @@ final class UpdateService: UpdaterEvents {
         return build == Bundle.main.infoDictionary?["CFBundleVersion"] as? String ? AppServices.version : nil
     }
 
-    /// 你点的"检查更新"：已经下好的直接答；在查就不再起一次（Sparkle 同时只跑一次，起了也不会答）。
+    /// 你点的"检查更新"：已经在下或下好的直接答；在查就不再起一次（Sparkle 同时只跑一次，起了也不会答）。没下成的重来。
     func check() async -> UpdateCheck? {
         guard let updater, asking == nil else { return nil }
         switch state {
-        case .ready(let version), .waiting(let version, _), .confirm(let version): return .found(version)
-        case nil: if updater.checking { return nil }
+        case .downloading(let version, _), .ready(let version), .waiting(let version, _), .confirm(let version): return .found(version)
+        case .failed, nil: if updater.checking { return nil }
         }
         return await withCheckedContinuation { continuation in
             asking = continuation
@@ -118,13 +124,16 @@ final class UpdateService: UpdaterEvents {
         updater?.checkInBackground()
     }
 
-    /// 更新钮：下好的就装（会断的会话在干活则等），要确认的开 Sparkle 的窗，等着的现在就装。
+    /// 更新钮：下好的就装（会断的会话在干活则等），要确认的开 Sparkle 的窗，等着的现在就装，没下成的重下。
     func act() {
         switch state {
         case .ready: install?()
         case .confirm: updater?.showUpdate()
         case .waiting: installNow()
-        case nil: break
+        case .failed(let version, _):
+            state = .downloading(version, preparing: false)
+            updater?.checkInBackground()
+        case .downloading, nil: break
         }
     }
 
@@ -140,9 +149,24 @@ final class UpdateService: UpdaterEvents {
         bridge.sessions.count { $0.state.hasPendingWork && runtimes[$0.agent]?.hostedSessionsOutliveApp != true }
     }
 
+    /// 在下的那一版之后报的查询结果：出错是下载或解包没成（`failedToDownloadUpdate` 已报过的不覆盖），没有新版了（撤回）就收起。
     func checked(_ result: UpdateCheck) {
         asking?.resume(returning: result)
         asking = nil
+        guard case .downloading(let version, _) = state else { return }
+        switch result {
+        case .failed(let reason): state = .failed(version, reason)
+        case .latest: state = nil
+        case .found: break
+        }
+    }
+
+    func downloading(_ version: AppVersion, preparing: Bool) {
+        state = .downloading(version, preparing: preparing)
+    }
+
+    func downloadFailed(_ version: AppVersion, _ reason: String) {
+        state = .failed(version, reason)
     }
 
     func ready(_ version: AppVersion, install: @escaping () -> Void) {

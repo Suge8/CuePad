@@ -6663,6 +6663,22 @@
         }
       }
     },
+    "网络连接已中断。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The network connection was lost."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络连接已中断。"
+          }
+        }
+      }
+    },
     "老王" : {
       "localizations" : {
         "en" : {
