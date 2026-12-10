@@ -1,5 +1,6 @@
 #if os(macOS)
 import CueAgent
+import CueStore
 import CueTestSupport
 import Foundation
 import Testing

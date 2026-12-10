@@ -48,10 +48,9 @@ extension CueStore {
   private func launchAgent(_ agent: AgentKind?, on host: String) throws -> AgentKind {
     let agents = try macAgents(on: host)
     guard let agent else {
-      guard let preferred = agents.preferred(nil) else { throw CueStoreError.noAgent(agents.whyNone) }
-      return preferred
+      return try agents.launchAgent(nil).kind
     }
-    if let problem = agents.problems.first(where: { $0.kind == agent }) { throw CueStoreError.agentUnavailable("\(agent.name) \(problem.reason)") }
+    if let problem = agents.problems.first(where: { $0.kind == agent }) { throw CueStoreError.agentUnavailable(problem) }
     return agent
   }
 

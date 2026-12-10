@@ -17,8 +17,8 @@ extension Bridge {
         }
         guard let slot = slots.first(where: { $0.id == session.id }) else {
             session = compacting(session, after: nil)
-            cutOff[session.sessionID] = nil
-            slots.append(Slot(session))
+            kept.removeAll { $0.cutOff && $0.sessionID == session.sessionID }
+            kept.append(Slot(session))
             return emit(.appeared(session))
         }
         replace(slot, with: session)
@@ -76,9 +76,9 @@ extension Bridge {
         controls[id] = nil
         idleTimers.removeValue(forKey: id)?.cancel()
         releasing.remove(id)
-        guard let index = slots.firstIndex(where: { $0.id == id }) else { return }
-        let slot = slots.remove(at: index), session = slot.session
-        if reason != .reload, session.state.hasPendingWork, let draft = slot.draft { cutOff[session.sessionID] = draft }
+        guard let slot = slots.first(where: { $0.id == id }) else { return }
+        let session = slot.session
+        if reason != .reload, session.state.hasPendingWork, slot.draft != nil { slot.cutOff = true } else { kept.removeAll { $0 === slot } }
         emit(.ended(session, reason: reason))
     }
 

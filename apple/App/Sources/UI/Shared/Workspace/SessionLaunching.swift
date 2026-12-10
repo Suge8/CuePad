@@ -101,8 +101,8 @@ extension Workspace {
             do {
                 guard let launch = try await make(self, intent) else { return }
                 watch(launching, launch, opened: opened)
-            } catch SendError.noAgent(let mac) {
-                sayNoAgent(on: mac)
+            } catch CueStoreError.noAgent(let agents) {
+                sayNoAgent(on: agents)
             } catch {
                 launching.error = error.localizedDescription
                 fail(error)
@@ -172,8 +172,13 @@ extension View {
 
 extension Workspace {
     /// 开会话的那台 Mac 上没有能用的 Agent：只这一句提示（不再在卡上另写一遍），这台 Mac 上带一个去接入的钮（打开接入面板）。
-    func sayNoAgent(on mac: String?) {
-        say(Dotted(SendError.noAgent(mac: mac).localizedDescription), tone: .gone, action: mac == nil ? connectAgents : nil)
+    func sayNoAgent(on agents: MacAgents) {
+        say(Dotted(noAgent(on: agents)), tone: .gone, action: agents.hostID == localHost ? connectAgents : nil)
+    }
+
+    func noAgent(on agents: MacAgents) -> String {
+        agents.hostID == localHost ? String(localized: "还没有能用的 Agent")
+            : String(localized: "「\(agents.shownName)」上还没有能用的 Agent，在那台 Mac 的 CuePad 里接入一个")
     }
 
     /// 这台 Mac 上打开接入面板；手机上没有（接入在 Mac 上做）

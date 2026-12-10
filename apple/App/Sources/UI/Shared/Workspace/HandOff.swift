@@ -27,14 +27,11 @@ extension Workspace {
                 #endif
                 return nil
             case .launch(let project, let host):
-                let agents = try await store.macAgents(on: host)
-                guard let choice = services.settings.launchChoice(on: agents, in: project), let agent = choice.agent else {
-                    throw SendError.noAgent(mac: host == workspace.localHost ? nil : agents.shownName)
-                }
+                let choice = try services.settings.launchChoice(on: try await store.macAgents(on: host), in: project)
                 let prompt = if let claim { await claim.settled().stored } else { try await store.opening(of: plan.leaf, true) }
                 let title = if let name = plan.name { name } else { try await store.project(project)?.shownName ?? "" }
                 return try await services.launchSession(
-                    in: project, prompt: prompt.nonEmpty, title: title, on: host, card: task, agent: agent,
+                    in: project, prompt: prompt.nonEmpty, title: title, on: host, card: task, agent: choice.agent!,
                     model: choice.model, thinking: choice.shownThinking, fast: choice.launchFast, intent: intent)
             }
         }
