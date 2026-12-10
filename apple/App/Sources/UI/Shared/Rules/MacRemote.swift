@@ -40,7 +40,7 @@ enum MacRemote {
         }
     }
 
-    /// 远控失败要告诉用户的话，与要不要给"重新选择 Mac"（文档 3.5 的 reason）：标识失效（换了 UU 账号、解绑）、认不出的失败都请用户重新选；
+    /// 远控失败要告诉用户的话，与要不要给"重新选择"（文档 3.5 的 reason）：标识失效（换了 UU 账号、解绑）、认不出的失败都请用户重新选；
     /// 用户自己取消的不说，没见过的原因按 connect_failed（文档 3.6）。
     static func controlFailure(_ reason: String) -> (message: String, rebind: Bool)? {
         switch reason {

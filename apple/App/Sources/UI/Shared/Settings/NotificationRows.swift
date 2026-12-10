@@ -46,7 +46,7 @@ struct NotificationRows: View {
     private func alertRow(_ title: LocalizedStringResource, kind: AlertKind, note: LocalizedStringResource) -> some View {
         @Bindable var settings = services.settings
         return SettingRow(title: title) {
-            Toggle(String(localized: title), isOn: $settings.alerts[kind]).labelsHidden().toggleStyle(.brandSwitch)
+            Toggle(String(localized: title), isOn: $settings.alerts[kind]).labelsHidden()
         } help: {
             SettingBubble(title: title) { Text(verbatim: String(localized: note)) }
         }

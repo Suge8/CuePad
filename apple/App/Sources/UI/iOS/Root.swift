@@ -73,6 +73,7 @@ struct RouteView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.headerHost) private var host
     @Environment(\.narrowBarClearance) private var barClearance
+    @Environment(Workspace.self) private var workspace
     @State private var floorCovered = false
 
     var body: some View {
@@ -112,7 +113,7 @@ struct RouteView: View {
         case .shelf: ShelfScreen()
         case .project(let id): ProjectScreen(projectID: id)
         case .archive: ArchiveList().floatingHeader("归档")
-        case .trash: TrashScreen()
+        case .trash: if workspace.layout == .wide { TrashPage().floatingHeader("回收站") } else { TrashScreen() }
         case .settings: SettingsPage()
         case .conflicts: ConflictsScreen()
         case .progress: ProgressScreen()
@@ -139,7 +140,7 @@ struct RootShortcuts: View {
             Button("搜索") { workspace.openSearch() }.keyboardShortcut("k")
             Button("搜索") { workspace.openSearch() }.keyboardShortcut("f")
             // 搜索框没有焦点时 Esc 退出搜索（有焦点时第一下 Esc 由系统收起输入）
-            if workspace.searching {
+            if workspace.searching || workspace.onSearchPage {
                 Button("退出搜索") { workspace.closeSearch() }.keyboardShortcut(.escape, modifiers: [])
             }
             Button("添加灵感") { workspace.newCard() }.keyboardShortcut("n")

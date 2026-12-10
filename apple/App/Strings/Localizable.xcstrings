@@ -261,22 +261,6 @@
         }
       }
     },
-    "%@ 做完了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ finished"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 做完了"
-          }
-        }
-      }
-    },
     "%@ 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试" : {
       "localizations" : {
         "en" : {
@@ -289,22 +273,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试"
-          }
-        }
-      }
-    },
-    "%@ 停下了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ stopped"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 停下了"
           }
         }
       }
@@ -405,22 +373,6 @@
         }
       }
     },
-    "%@ 在等回答" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is waiting"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 在等回答"
-          }
-        }
-      }
-    },
     "%@ 在读" : {
       "localizations" : {
         "en" : {
@@ -449,22 +401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 太旧，需要 %2$@ 或更新"
-          }
-        }
-      }
-    },
-    "%@ 子代理卡住了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ has a stuck subagent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 子代理卡住了"
           }
         }
       }
@@ -561,34 +497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 新回复"
-          }
-        }
-      }
-    },
-    "%@ 有 %lld 条动静" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%2$lld update from %1$@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%2$lld updates from %1$@"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 有 %2$lld 条动静"
           }
         }
       }
@@ -797,22 +705,6 @@
         }
       }
     },
-    "%@ 等 %lld 处有动静" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld places changed, incl. %1$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 等 %2$lld 处有动静"
-          }
-        }
-      }
-    },
     "%@ 等 %lld 条" : {
       "localizations" : {
         "en" : {
@@ -929,22 +821,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 记得什么"
-          }
-        }
-      }
-    },
-    "%@ 话没送到" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ didn’t get it"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 话没送到"
           }
         }
       }
@@ -5881,7 +5757,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand off to a new session"
+            "value" : "Hand off"
           }
         },
         "zh-Hans" : {
@@ -7072,6 +6948,22 @@
         }
       }
     },
+    "停下了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停下了"
+          }
+        }
+      }
+    },
     "停止试听" : {
       "localizations" : {
         "en" : {
@@ -7805,7 +7697,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Error"
+            "value" : "Failed"
           }
         },
         "zh-Hans" : {
@@ -8340,6 +8232,22 @@
         }
       }
     },
+    "动作" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动作"
+          }
+        }
+      }
+    },
     "升级" : {
       "localizations" : {
         "en" : {
@@ -8768,6 +8676,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发不进去：%@"
+          }
+        }
+      }
+    },
+    "发了一句" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messaged"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发了一句"
           }
         }
       }
@@ -9612,6 +9536,22 @@
         }
       }
     },
+    "启动了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动了"
+          }
+        }
+      }
+    },
     "启用" : {
       "localizations" : {
         "en" : {
@@ -9720,6 +9660,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和 Mac 不在同一个网络"
+          }
+        }
+      }
+    },
+    "和另外 %lld 处" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld more"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和另外 %lld 处"
           }
         }
       }
@@ -10700,6 +10668,22 @@
         }
       }
     },
+    "在等回答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs an answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在等回答"
+          }
+        }
+      }
+    },
     "在这台 Mac 上启用" : {
       "localizations" : {
         "en" : {
@@ -11000,6 +10984,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "子代理 %@"
+          }
+        }
+      }
+    },
+    "子代理卡住了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subagent stuck"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "子代理卡住了"
           }
         }
       }
@@ -12720,6 +12720,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建任务 %@"
+          }
+        }
+      }
+    },
+    "建成任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Made a task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建成任务"
           }
         }
       }
@@ -15052,6 +15068,22 @@
         }
       }
     },
+    "改过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改过"
+          }
+        }
+      }
+    },
     "放回 %@" : {
       "localizations" : {
         "en" : {
@@ -15508,6 +15540,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建任务"
+          }
+        }
+      }
+    },
+    "新建定时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建定时"
           }
         }
       }
@@ -16252,6 +16300,22 @@
         }
       }
     },
+    "有动静" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New activity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有动静"
+          }
+        }
+      }
+    },
     "有同名的" : {
       "localizations" : {
         "en" : {
@@ -16808,6 +16872,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查询失败"
+          }
+        }
+      }
+    },
+    "标为做完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为做完"
           }
         }
       }
@@ -19548,6 +19628,22 @@
         }
       }
     },
+    "看了一眼" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看了一眼"
+          }
+        }
+      }
+    },
     "看全文" : {
       "localizations" : {
         "en" : {
@@ -21556,6 +21652,22 @@
         }
       }
     },
+    "话没送到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not delivered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话没送到"
+          }
+        }
+      }
+    },
     "详情" : {
       "localizations" : {
         "en" : {
@@ -22789,7 +22901,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No agent ready yet"
+            "value" : "No agent yet"
           }
         },
         "zh-Hans" : {
@@ -24908,18 +25020,18 @@
         }
       }
     },
-    "重新选择 Mac" : {
+    "重新选择" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Mac again"
+            "value" : "Choose again"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新选择 Mac"
+            "value" : "重新选择"
           }
         }
       }
@@ -25973,23 +26085,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "，"
-          }
-        }
-      }
-    },
-    "，%@" : {
-      "comment" : "Cue 页醒来那一行：发生了什么之后接 Cue 定的去处",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ": %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "，%@"
           }
         }
       }

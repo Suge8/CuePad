@@ -65,7 +65,7 @@ extension Workspace {
         guard let failure = MacRemote.controlFailure(reason) else { return }
         if reason == "device_not_found", let host { services.settings.remoteDevices[host] = nil }
         let rebind = host.flatMap { host in
-            failure.rebind ? NoticeAction(title: String(localized: "重新选择 Mac")) { await $0.rebindMac(host) } : nil
+            failure.rebind ? NoticeAction(title: String(localized: "重新选择")) { await $0.rebindMac(host) } : nil
         }
         say(Dotted(failure.message), tone: .failure, action: rebind)
     }

@@ -1,4 +1,3 @@
-#if os(macOS)
 import CueStore
 import CueText
 import SwiftUI
@@ -19,10 +18,14 @@ nonisolated private struct PaletteData: Sendable, Equatable {
     }
 }
 
+/// ⌘K 的搜索：Mac 与 iPad 宽屏同一块浮在主区上方的面板（手机是 `SearchScreen`）。Mac 单击选中、双击打开（同访达），触屏点一下就打开。
 struct SearchPalette: View {
     enum Hit: Hashable {
         case session(String)
         case card(UUID)
+        #if os(macOS)
+        case action(ObjectIdentifier)
+        #endif
     }
 
     @Environment(Workspace.self) private var workspace
@@ -33,6 +36,9 @@ struct SearchPalette: View {
     @State private var data: PaletteData?
     @State private var selection: Hit?
     @State private var sessions: SessionSearchData?
+    #if os(macOS)
+    @State private var actions: [MenuAction] = []
+    #endif
     @FocusState private var focused: Bool
 
     private static let maxWidth: CGFloat = 840
@@ -63,6 +69,10 @@ struct SearchPalette: View {
             .onChange(of: hits) {
                 if selection.map(hits.contains) != true { selection = hits.first }
             }
+            #if os(macOS)
+            .onChange(of: query, initial: true) { findActions() }
+            .onChange(of: active) { findActions() }
+            #endif
             .modifier(sessionObservation)
     }
 
@@ -83,14 +93,16 @@ struct SearchPalette: View {
 
     private var header: some View {
         HStack(spacing: Spacing.item) {
-            Image(.search).foregroundStyle(palette.ink2).accessibilityHidden(true)
+            Image(.search).foregroundStyle(palette.ink2).readerHidden(true)
             Field("搜索灵感、任务与会话", text: $query.text)
                 .textFieldStyle(.plain).font(Typography.searchField)
                 .focused($focused)
                 .onSubmit { if let selection { open(selection) } }
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
+            #if os(macOS)
             Keycap(text: "esc")
+            #endif
         }
         .padding(.horizontal, Spacing.block).frame(height: 52)
     }
@@ -111,6 +123,9 @@ struct SearchPalette: View {
         switch hit {
         case .session(let id): openSession(id)
         case .card(let id): if let entry = data?.matches.entries.first(where: { $0.id == id }) { open(entry.card) }
+        #if os(macOS)
+        case .action(let id): if let action = actions.first(where: { $0.id == id }) { perform(action) }
+        #endif
         }
     }
 
@@ -131,13 +146,23 @@ struct SearchPalette: View {
 
     private var sessionRows: [SessionState] {
         guard query.listsSessions, let sessions else { return [] }
-        let live = SessionState.inListOrder(sessions.live.map(workspace.withHostedState), state: \.self, cue: services.sessionFeed.cue, at: services.speech)
+        #if os(macOS)
+        let shown = sessions.live.map(workspace.withHostedState)
+        #else
+        let shown = sessions.live
+        #endif
+        let live = SessionState.inListOrder(shown, state: \.self, cue: services.sessionFeed.cue, at: services.speech)
         let all = live + sessions.ended
         return query.kind == .sessions ? all : Array(all.prefix(PaletteQuery.sessionPeek))
     }
 
     private var hits: [Hit] {
-        sessionRows.map { .session($0.sessionID) } + (data?.matches.entries.map { .card($0.id) } ?? [])
+        #if os(macOS)
+        let actions = actions.map { Hit.action($0.id) }
+        #else
+        let actions: [Hit] = []
+        #endif
+        return actions + sessionRows.map { .session($0.sessionID) } + (data?.matches.entries.map { .card($0.id) } ?? [])
     }
 
     private var results: some View {
@@ -148,7 +173,16 @@ struct SearchPalette: View {
                         SearchSuggestions(query: $query).padding(.top, Spacing.group)
                     } else if let data = data?.matches {
                         let rows = sessionRows
-                        if rows.isEmpty, data.groups.isEmpty {
+                        #if os(macOS)
+                        let acts = !actions.isEmpty
+                        if !actions.isEmpty {
+                            title { Text("动作"); Text("\(actions.count)").foregroundStyle(palette.ink3) }
+                            ForEach(actions) { row($0).id(Hit.action($0.id)) }
+                        }
+                        #else
+                        let acts = false
+                        #endif
+                        if rows.isEmpty, data.groups.isEmpty, !acts {
                             Text(verbatim: String(localized: "没有找到灵感、任务或会话"))
                                 .font(Typography.secondary).foregroundStyle(palette.ink2)
                                 .padding(.vertical, Spacing.block)
@@ -203,8 +237,7 @@ struct SearchPalette: View {
             .padding(.vertical, Spacing.item)
             .contentShape(.rect)
             .row(selected: isSelected)
-            .onTapGesture { selection = hit }
-            .simultaneousGesture(TapGesture(count: 2).onEnded { openSession(session.sessionID) })
+            .picks { selection = hit } open: { openSession(session.sessionID) }
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { openSession(session.sessionID) }
     }
@@ -230,10 +263,40 @@ struct SearchPalette: View {
         .frame(height: 34)
         .contentShape(.rect)
         .row(selected: isSelected)
-        // 单击即选中、双击打开（同访达）：双击与单击并列识别——单击排在双击后面时要等过双击间隔才选中，点下去顿半拍
-        .onTapGesture { selection = .card(card.id) }
-        .simultaneousGesture(TapGesture(count: 2).onEnded { open(card) })
+        .picks { selection = .card(card.id) } open: { open(card) }
     }
+
+    #if os(macOS)
+    private func row(_ action: MenuAction) -> some View {
+        let isSelected = selection == .action(action.id)
+        return HStack(spacing: Spacing.item) {
+            Image(.hotkey).foregroundStyle(palette.ink2).frame(width: 16).readerHidden(true)
+            Text(Highlight.matches(action.title, query.text)).font(Typography.body).lineLimit(1)
+            if !action.path.isEmpty { Text(action.path.joined(separator: " › ")).font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1) }
+            Spacer()
+            if let shortcut = action.shortcut { Keycap(text: shortcut) }
+        }
+        .frame(height: 34)
+        .contentShape(.rect)
+        .row(selected: isSelected)
+        .picks { selection = .action(action.id) } open: { perform(action) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func findActions() {
+        actions = active && query.kind == .all ? MenuAction.matching(query.text) : []
+    }
+
+    /// 先收起面板、等焦点回到页上再执行：菜单项多半发给此刻的第一响应者（拷贝、撤销、关闭这一块），面板开着时那是搜索框。
+    private func perform(_ action: MenuAction) {
+        workspace.searching = false
+        Task {
+            await NextFrame.wait()
+            action.perform()
+        }
+    }
+    #endif
 
     @ViewBuilder private var preview: some View {
         if let entry = selected, let data {
@@ -309,7 +372,7 @@ struct SearchPalette: View {
             Button("复制") { if let entry = selected { workspace.copy(Outgoing.text(of: entry.card)) } }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
         }
-        .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+        .opacity(0).frame(width: 0, height: 0).readerHidden(true)
     }
 
     private func move(_ step: Int) {
@@ -327,54 +390,3 @@ struct SearchPalette: View {
         workspace.open(card)
     }
 }
-
-private struct SessionKey: Equatable {
-    var text: String
-    var project: UUID?
-    var limit: Int
-    var moment: Speech.Moment
-}
-
-private struct SessionObservation: ViewModifier {
-    let key: SessionKey
-    @Binding var data: SessionSearchData?
-    @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
-
-    func body(content: Content) -> some View {
-        content
-            .observing(services.store, id: key, into: $data, onError: workspace.fail) { [key] store in
-                try SessionSearchData.read(text: key.text, project: key.project, endedLimit: key.limit, at: key.moment, from: store)
-            }
-    }
-}
-
-private struct ListWithPreview: Layout {
-    let listWidth: CGFloat
-    let minimumWidth: CGFloat
-    let maxHeight: CGFloat
-
-    /// 高是列表与预览里高的那一边，不超过 `maxHeight` 与给的高：只有几行建议时面板不留下面一大片空白。
-    /// 面板上沿钉在窗口上方（`BareStage`），随结果多少往下长、往上收，搜索框不动。
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-        let size = proposal.replacingUnspecifiedDimensions(by: CGSize(width: minimumWidth, height: 300))
-        guard subviews.count == 2 else { return size }
-        let wide = size.width >= minimumWidth, list = wide ? listWidth : size.width
-        let tallest = max(
-            subviews[0].sizeThatFits(ProposedViewSize(width: list, height: nil)).height,
-            wide ? subviews[1].sizeThatFits(ProposedViewSize(width: size.width - list, height: nil)).height : 0)
-        return CGSize(width: size.width, height: min(size.height, maxHeight, tallest))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        guard subviews.count == 2 else { return }
-        let wide = bounds.width >= minimumWidth
-        let list = wide ? listWidth : bounds.width
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: list, height: bounds.height))
-        subviews[1].place(
-            at: CGPoint(x: bounds.minX + list, y: bounds.minY),
-            proposal: ProposedViewSize(width: wide ? bounds.width - list : 0, height: bounds.height))
-    }
-}
-
-#endif
