@@ -15,9 +15,10 @@ extension Palette {
     }
 }
 
+/// 每一层根上挂一次（窗口、面板、宽屏里各块的托管视图）：配色、开关的样式与验收用的无障碍开关。
 struct PaletteProvider: ViewModifier {
     func body(content: Content) -> some View {
-        content.withPalette()
+        content.withPalette().toggleStyle(BrandSwitch())
             // 验收时整个窗口按"减弱动态效果"、"降低透明度"画（`-CuePadReduceMotion`、`-CuePadReduceTransparency`）：不碰系统设置，Mac 上那是用户这台机器的全局设置
             .transformEnvironment(\._accessibilityReduceMotion) { if DebugHooks.args.layoutOpts.reduceMotion { $0 = true } }
             .transformEnvironment(\._accessibilityReduceTransparency) { if DebugHooks.args.layoutOpts.reduceTransparency { $0 = true } }
