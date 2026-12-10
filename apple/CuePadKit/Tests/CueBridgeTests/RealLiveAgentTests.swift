@@ -65,7 +65,7 @@ struct RealLiveAgentTests {
             }
             if agent == .codex {
                 let blocked = (try? String(contentsOf: sandboxed.err, encoding: .utf8)) ?? ""
-                #expect(blocked.contains("沙箱不让这条命令连 CuePad"), "\(blocked)")
+                #expect(blocked.contains("the sandbox won't let this command connect to CuePad"), "\(blocked)")
             }
             let printed = try String(contentsOf: out, encoding: .utf8)
             #expect(printed == "PAGE-OK\nexit=0\n", "\(printed)\n\((try? String(contentsOf: err, encoding: .utf8)) ?? "")")
@@ -79,7 +79,7 @@ struct RealLiveAgentTests {
             stranger.standardError = error
             #expect(try await stranger.runToExit() == 1)
             let refusal = String(decoding: error.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            #expect(refusal.contains("只能操作自己会话的活预览"), "\(refusal)")
+            #expect(refusal.contains("act only on your own session's live preview"), "\(refusal)")
             #expect(received.sessions == [session.sessionID])
         }
     }

@@ -78,11 +78,11 @@ extension CueStoreError: LocalizedError {
     case .taskTooDeep: String(localized: "任务最多 \(Card.maxTaskDepth) 级（任务 → 子任务）")
     case .notALeaf: String(localized: "有子任务的任务不直接绑会话，绑到它的某个子任务上")
     case .notATask: String(localized: "这是灵感，没有状态：要做的事另建任务，或把这条灵感接进一条任务")
-    case .previewUnreadable(let path): "读不了这个文件（不存在、不是文件或没有权限）：\(path)"
+    case .previewUnreadable(let path): "can't read this file (missing, not a file, or no permission): \(path)"
     case .previewTooLarge(let path, let bytes):
-      "文件 \((Double(bytes) / 1_000_000).formatted(.number.precision(.fractionLength(1)))) MB，超过单个上限 \(PreviewItem.maxBytes / 1_000_000) MB：\(path)。压缩或裁短后再发"
-    case .previewUnsupported(let ext): "不支持预览\(ext.isEmpty ? "没有扩展名的文件" : " .\(ext) 文件")，可发：\(PreviewKind.supportedList)"
-    case .previewTitle(let name, let problem): "\(name) 的标题\(problem.phrase)。标题要\(PreviewItem.titleRule)，如“改后：会话列表的分组标题”"
+      "file is \((Double(bytes) / 1_000_000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en")))) MB, over the \(PreviewItem.maxBytes / 1_000_000) MB limit per file: \(path). Compress or trim it and send again"
+    case .previewUnsupported(let ext): "can't preview \(ext.isEmpty ? "files without an extension" : ".\(ext) files"); sendable: \(PreviewKind.supportedList)"
+    case .previewTitle(let name, let problem): "the title for \(name) \(problem.phrase). A title should \(PreviewItem.titleRule), e.g. “After: session list group headers”"
     case .readOnlyLibrary: String(localized: "资料库是只读的，写不进去")
     case .noSession(let title): "「\(title)」还没有会话"
     case .alreadyStarted(let title): "「\(title)」已有会话"

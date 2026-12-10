@@ -24,7 +24,7 @@ extension Workspace {
         } else {
             try await scanLive(only: [sessionID])
             guard let first = livePreviews.entries[id]?.found.first else {
-                throw LiveRefusal(String(localized: "没认出这个会话起的网页服务（本机在监听、回 HTML，是这个会话里起的，或起在会话的工作目录里）。还没起来就等它起来再运行；别的会话、别处起的就给端口：cuepad live 5173"))
+                throw LiveRefusal("Found no web server started by this session (listening locally, serving HTML, started in this session or in its working directory). If it isn’t up yet, run this again once it is; for one started elsewhere, give the port: cuepad live 5173")
             }
             url = first
         }
@@ -36,19 +36,19 @@ extension Workspace {
         let here = try await services.store.sessionState(sessionID).map(livesHere) ?? false
         let shown = LiveAddress.shown(url)
         let wasShowing = showsLivePreview(id)
-        let phones = String(localized: "手机、iPad 与这台 Mac 在同一个网络时也看得到。")
+        let phones = "iPhone and iPad can see it too when on the same network as this Mac."
         switch livePreviews.receive(.init(url: url, found: found, at: .now), for: id, sessionID: sessionID, showing: showsLivePreview(id)) {
         case .held(let typed):
-            return String(localized: "用户正开着这个会话的预览、看着他自己填的 \(LiveAddress.shown(typed))，没换掉：他收起再打开时换成 \(shown)。在那之前 cuepad live snapshot 等操作的是他那一页。")
+            return "The user has this session’s preview open on an address they typed, \(LiveAddress.shown(typed)), so it wasn’t replaced: it switches to \(shown) when they close and reopen it. Until then, cuepad live snapshot and other actions work on their page."
         case .loaded(let preview):
             preview.start()
             preview.engage()
         }
         if session(in: .main)?.id == id, !isSplit { toggleLivePreview() }
-        if wasShowing { return String(localized: "已在这台 Mac 的 CuePad 里换成 \(shown)：用户开着的预览就是它。\(phones)") }
-        if showsLivePreview(id) { return String(localized: "已在这台 Mac 的 CuePad 里打开 \(shown)：会话开在主区，预览滑开了。\(phones)") }
-        guard here else { return String(localized: "已交给这台 Mac 上的 CuePad：\(shown)。这个会话不在这台 Mac 的 CuePad 里，用户看不到这一页；页面在后台载着，你照样能操作它。") }
-        return String(localized: "已交给这台 Mac 上的 CuePad：\(shown)。会话没开在主区（或右半开着别的），会话栏头的预览钮亮起、等用户点开；页面在后台载着。\(phones)")
+        if wasShowing { return "Switched to \(shown) in CuePad on this Mac: it’s the preview the user has open. \(phones)" }
+        if showsLivePreview(id) { return "Opened \(shown) in CuePad on this Mac: the session is in the main area and the preview slid open. \(phones)" }
+        guard here else { return "Handed to CuePad on this Mac: \(shown). This session isn’t in CuePad on this Mac, so the user can’t see the page; it’s loading in the background and you can still operate it." }
+        return "Handed to CuePad on this Mac: \(shown). The session isn’t in the main area (or the right half shows something else), so the preview button in the session header lights up for the user to open; the page is loading in the background. \(phones)"
     }
 
     func watchLiveServers() async {

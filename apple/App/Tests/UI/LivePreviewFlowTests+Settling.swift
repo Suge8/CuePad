@@ -35,9 +35,9 @@ extension LivePreviewFlowTests {
         let page = await agent(workspace, .snapshot())
         #expect(page.text.contains("button \"问回来的钮\""), "\(page.text)")
         let kept = await agent(workspace, .fill(ref: try ref("textbox \"收下\"", in: page.text), text: "abc"))
-        #expect(kept.text == "textbox \"收下\" 填成了 \"abc\"")
+        #expect(kept.text == "textbox \"收下\" is now \"abc\"")
         let spat = await agent(workspace, .fill(ref: try ref("textbox \"不收\"", in: page.text), text: "abc"))
-        #expect(spat.text == "textbox \"不收\" 没填进去：页面安定后它的值是 \"原样\"，不是填的这段")
+        #expect(spat.text == "textbox \"不收\" didn’t take the text: once the page settled its value was \"原样\", not what was filled")
     }
 }
 #endif
