@@ -490,7 +490,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ went off duty, so messages and schedules go unanswered. Reopen CuePad to retry"
+            "value" : "%@ went off duty: messages and schedules go unanswered. Reopen CuePad to retry"
           }
         },
         "zh-Hans" : {
@@ -3947,7 +3947,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad has no model of its own. %@ and your tasks run on a coding agent you're signed in to on this Mac."
+            "value" : "CuePad has no model of its own. %@ and your tasks run on a coding agent you’re signed in to on this Mac."
           }
         },
         "zh-Hans" : {
@@ -4363,7 +4363,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenAI rejected this version of CuePad’s call request (%lld). The API may have changed; wait for a CuePad update"
+            "value" : "OpenAI rejected the call (%lld). Its API may have changed; wait for a CuePad update"
           }
         },
         "zh-Hans" : {
@@ -4379,7 +4379,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenAI’s call API sent a reply CuePad can’t read. The API may have changed; wait for a CuePad update"
+            "value" : "OpenAI sent a reply CuePad can’t read. Its API may have changed; wait for a CuePad update"
           }
         },
         "zh-Hans" : {
@@ -5444,22 +5444,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一条发送记录"
-          }
-        }
-      }
-    },
-    "一条最多 %lld 字节，拆成几条记" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to %lld bytes each. Split it into several."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一条最多 %lld 字节，拆成几条记"
           }
         }
       }
@@ -6997,7 +6981,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No sessions in the sidebar"
+            "value" : "No sessions to switch to"
           }
         },
         "zh-Hans" : {
@@ -7052,38 +7036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话直连 OpenCode 的后台服务，不用另装。"
-          }
-        }
-      }
-    },
-    "会话移到右边" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move Session Right"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话移到右边"
-          }
-        }
-      }
-    },
-    "会话移到左边" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move Session Left"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话移到左边"
           }
         }
       }
@@ -8072,22 +8024,6 @@
         }
       }
     },
-    "关于 CuePad" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About CuePad"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关于 CuePad"
-          }
-        }
-      }
-    },
     "关于「%@」：%@" : {
       "localizations" : {
         "en" : {
@@ -8536,22 +8472,6 @@
         }
       }
     },
-    "切换栏焦点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switch Column Focus"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换栏焦点"
-          }
-        }
-      }
-    },
     "刚从更早的灵感里拿回来" : {
       "localizations" : {
         "en" : {
@@ -8944,22 +8864,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "剩 %lld%%"
-          }
-        }
-      }
-    },
-    "剪切" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cut"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剪切"
           }
         }
       }
@@ -9408,22 +9312,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "反馈问题"
-          }
-        }
-      }
-    },
-    "反馈问题…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send Feedback…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反馈问题…"
           }
         }
       }
@@ -9948,22 +9836,6 @@
         }
       }
     },
-    "只记下（记成灵感）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just Save (as Idea)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只记下（记成灵感）"
-          }
-        }
-      }
-    },
     "只这一次" : {
       "localizations" : {
         "en" : {
@@ -10008,22 +9880,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以整理"
-          }
-        }
-      }
-    },
-    "右栏" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Right Sidebar"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "右栏"
           }
         }
       }
@@ -10908,22 +10764,6 @@
         }
       }
     },
-    "在 %@ 中打开" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open in %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %@ 中打开"
-          }
-        }
-      }
-    },
     "在 %@ 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限" : {
       "localizations" : {
         "en" : {
@@ -11452,38 +11292,6 @@
         }
       }
     },
-    "在终端里接着" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue in Terminal"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在终端里接着"
-          }
-        }
-      }
-    },
-    "在访达中显示" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show in Finder"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在访达中显示"
-          }
-        }
-      }
-    },
     "在这台 Mac 上启用" : {
       "localizations" : {
         "en" : {
@@ -11672,22 +11480,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制命令"
-          }
-        }
-      }
-    },
-    "复制工作目录路径" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy Working Directory Path"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制工作目录路径"
           }
         }
       }
@@ -12065,7 +11857,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The installer quit with code %d and didn't say why"
+            "value" : "The installer quit with code %d and didn’t say why"
           }
         },
         "zh-Hans" : {
@@ -12088,38 +11880,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
-          }
-        }
-      }
-    },
-    "完成「%@」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complete “%@”"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成「%@」"
-          }
-        }
-      }
-    },
-    "完成任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complete Task"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成任务"
           }
         }
       }
@@ -13588,22 +13348,6 @@
         }
       }
     },
-    "帮助" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帮助"
-          }
-        }
-      }
-    },
     "并排打开" : {
       "localizations" : {
         "en" : {
@@ -13881,7 +13625,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Source Licenses"
+            "value" : "Open source licenses"
           }
         },
         "zh-Hans" : {
@@ -15108,22 +14852,6 @@
         }
       }
     },
-    "拍照" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Take Photo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍照"
-          }
-        }
-      }
-    },
     "拒绝" : {
       "localizations" : {
         "en" : {
@@ -15152,22 +14880,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖一件待办到这里开始"
-          }
-        }
-      }
-    },
-    "拷贝" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拷贝"
           }
         }
       }
@@ -15296,22 +15008,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "换成文件里的"
-          }
-        }
-      }
-    },
-    "换文件夹…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change Folder…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "换文件夹…"
           }
         }
       }
@@ -15520,22 +15216,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "控制台有 %lld 条新的报错与警告（cuepad live console）\n"
-          }
-        }
-      }
-    },
-    "插入文件…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insert File…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插入文件…"
           }
         }
       }
@@ -16328,22 +16008,6 @@
         }
       }
     },
-    "文件…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "File…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文件…"
-          }
-        }
-      }
-    },
     "文件名不对：%@" : {
       "localizations" : {
         "en" : {
@@ -16564,22 +16228,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新会话"
-          }
-        }
-      }
-    },
-    "新会话…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Session…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新会话…"
           }
         }
       }
@@ -17032,38 +16680,6 @@
         }
       }
     },
-    "显示" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示"
-          }
-        }
-      }
-    },
-    "显示 / 隐藏" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show / Hide"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示 / 隐藏"
-          }
-        }
-      }
-    },
     "显示/隐藏主窗口" : {
       "localizations" : {
         "en" : {
@@ -17340,22 +16956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最低"
-          }
-        }
-      }
-    },
-    "最小化" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minimize"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最小化"
           }
         }
       }
@@ -17964,38 +17564,6 @@
         }
       }
     },
-    "本项目没有可绑定的任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Tasks to Link in This Project"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本项目没有可绑定的任务"
-          }
-        }
-      }
-    },
-    "本项目没有开着的会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Open Sessions in This Project"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本项目没有开着的会话"
-          }
-        }
-      }
-    },
     "查找" : {
       "localizations" : {
         "en" : {
@@ -18008,54 +17576,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查找"
-          }
-        }
-      }
-    },
-    "查找…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Find…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查找…"
-          }
-        }
-      }
-    },
-    "查找上一个" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Find Previous"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查找上一个"
-          }
-        }
-      }
-    },
-    "查找下一个" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Find Next"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查找下一个"
           }
         }
       }
@@ -18172,22 +17692,6 @@
         }
       }
     },
-    "标为未读" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mark as Unread"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标为未读"
-          }
-        }
-      }
-    },
     "标为重点" : {
       "localizations" : {
         "en" : {
@@ -18264,22 +17768,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "检查中…"
-          }
-        }
-      }
-    },
-    "检查更新…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check for Updates…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查更新…"
           }
         }
       }
@@ -20956,22 +20444,6 @@
         }
       }
     },
-    "相册" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo Library"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "相册"
-          }
-        }
-      }
-    },
     "相机" : {
       "localizations" : {
         "en" : {
@@ -21068,22 +20540,6 @@
         }
       }
     },
-    "看成果" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View Result"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "看成果"
-          }
-        }
-      }
-    },
     "看最后一轮、回复" : {
       "localizations" : {
         "en" : {
@@ -21164,22 +20620,6 @@
         }
       }
     },
-    "看进展" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View Progress"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "看进展"
-          }
-        }
-      }
-    },
     "看门狗：主线程太久没响应，被系统结束" : {
       "localizations" : {
         "en" : {
@@ -21244,22 +20684,6 @@
         }
       }
     },
-    "移到回收站" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move to Trash"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移到回收站"
-          }
-        }
-      }
-    },
     "移到废纸篓：%@" : {
       "localizations" : {
         "en" : {
@@ -21304,22 +20728,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移动"
-          }
-        }
-      }
-    },
-    "移除" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除"
           }
         }
       }
@@ -21448,22 +20856,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "空闲时看了一眼"
-          }
-        }
-      }
-    },
-    "窗口" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Window"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "窗口"
           }
         }
       }
@@ -21984,22 +21376,6 @@
         }
       }
     },
-    "粘贴" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paste"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "粘贴"
-          }
-        }
-      }
-    },
     "系统通知" : {
       "localizations" : {
         "en" : {
@@ -22092,22 +21468,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "终端"
-          }
-        }
-      }
-    },
-    "绑定到任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link to Task"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绑定到任务"
           }
         }
       }
@@ -22324,54 +21684,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缓存约 %lldm 过期"
-          }
-        }
-      }
-    },
-    "编辑" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑"
-          }
-        }
-      }
-    },
-    "编辑名称与图标…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit Name and Icon…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑名称与图标…"
-          }
-        }
-      }
-    },
-    "编辑后重发" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit and Resend"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑后重发"
           }
         }
       }
@@ -22900,22 +22212,6 @@
         }
       }
     },
-    "解除绑定" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlink"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解除绑定"
-          }
-        }
-      }
-    },
     "订阅额度" : {
       "localizations" : {
         "en" : {
@@ -23200,22 +22496,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设置"
-          }
-        }
-      }
-    },
-    "设置…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Settings…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置…"
           }
         }
       }
@@ -23896,22 +23176,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跳过"
-          }
-        }
-      }
-    },
-    "转为任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convert to Tasks"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转为任务"
           }
         }
       }
@@ -24769,7 +24033,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This ChatGPT account can’t make voice calls right now: the plan doesn’t include it, or usage is used up"
+            "value" : "This ChatGPT account can’t call right now: the plan doesn’t include calls, or the limit is used up"
           }
         },
         "zh-Hans" : {
@@ -25329,7 +24593,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Messages from iPhone and iPad won’t run on this Mac. Reopen CuePad to retry"
+            "value" : "This Mac stopped taking messages from iPhone and iPad. Reopen CuePad to retry"
           }
         },
         "zh-Hans" : {
@@ -25665,7 +24929,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In progress"
+            "value" : "Active"
           }
         },
         "zh-Hans" : {
@@ -25768,22 +25032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连这台 Mac"
-          }
-        }
-      }
-    },
-    "退出 CuePad" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quit CuePad"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "退出 CuePad"
           }
         }
       }
@@ -25937,7 +25185,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose"
+            "value" : "Choose one"
           }
         },
         "zh-Hans" : {
@@ -26124,22 +25372,6 @@
         }
       }
     },
-    "选择思考强度…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Thinking…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择思考强度…"
-          }
-        }
-      }
-    },
     "选择文本" : {
       "localizations" : {
         "en" : {
@@ -26152,22 +25384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择文本"
-          }
-        }
-      }
-    },
-    "选择模型…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Model…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择模型…"
           }
         }
       }
@@ -26369,7 +25585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calls use Codex’s (OpenAI) realtime voice. Install Codex on your Mac and sign in with a ChatGPT account; an API key won’t work"
+            "value" : "Calls use OpenAI realtime voice through Codex. Install Codex on your Mac and sign in with ChatGPT; an API key won’t work"
           }
         },
         "zh-Hans" : {
@@ -26568,22 +25784,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "都已接入"
-          }
-        }
-      }
-    },
-    "重做" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重做"
           }
         }
       }
@@ -27188,22 +26388,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "随手记"
-          }
-        }
-      }
-    },
-    "隐藏 CuePad" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide CuePad"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐藏 CuePad"
           }
         }
       }
@@ -27924,38 +27108,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（%@）"
-          }
-        }
-      }
-    },
-    "（一张表格）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(Table)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（一张表格）"
-          }
-        }
-      }
-    },
-    "（一段代码）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(Code)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（一段代码）"
           }
         }
       }
