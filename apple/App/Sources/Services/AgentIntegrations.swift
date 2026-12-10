@@ -87,9 +87,9 @@ final class AgentIntegrations {
     }
 
     /// 在用户默认的终端里接着这个会话（各家的续接参数，`AgentFacts.resume`），在会话的工作目录里起。
-    func resumeInTerminal(_ session: SessionState, in directory: URL) async throws {
-        guard let kind = session.agent.known else { return }
-        try await openInTerminal(kind, arguments: kind.facts.resume(session.sessionID), in: directory, as: "resume")
+    func resumeInTerminal(_ kind: AgentKind, id: String, file: String, in directory: URL) async throws {
+        guard let resume = kind.facts.resume else { return }
+        try await openInTerminal(kind, arguments: resume(id, file), in: directory, as: "resume")
     }
 
     private func openInTerminal(_ kind: AgentKind, arguments: [String] = [], in directory: URL? = nil, as name: String) async throws {

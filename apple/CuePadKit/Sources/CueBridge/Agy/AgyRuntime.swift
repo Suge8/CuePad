@@ -82,6 +82,8 @@ public final class AgyRuntime: AgentRuntime {
         return try await configure(opened: id, name: nil, model: model, thinking: thinking, on: bridge)
     }
 
+    public func released(_ sessionID: String) async { await host.released(sessionID) }
+
     public func resume(_ session: IndexedSession) async throws -> Session.ID {
         if bridge.session(sessionID: session.id) == nil {
             live[session.id] = AgyHistory(sessionID: session.id, cwd: session.cwd, files: store.files)

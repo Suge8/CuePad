@@ -50,7 +50,7 @@ public final class PiRuntime: AgentRuntime {
 
     public func resume(_ session: IndexedSession) async throws -> Session.ID {
         try await resumptions.resume(session.id) { [self] in
-            try await launch(["--session", session.path], in: URL(filePath: session.cwd, directoryHint: .isDirectory), environment: [:]).id
+            try await launch(Self.resumeArguments(session.id, session.path), in: URL(filePath: session.cwd, directoryHint: .isDirectory), environment: [:]).id
         }
     }
 

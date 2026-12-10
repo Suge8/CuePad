@@ -15,8 +15,10 @@ extension ClaudeCodeRuntime {
         sessionFiles: SessionFileFormat(ingest: ClaudeHistory.ingest, depth: 2, naming: .id) {
             $0.home(of: .claudeCode).appending(path: "projects", directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: askClaude, brain: { ClaudeHostedSession(timing: .system) }, sharedSkills: .none, projectFolder: ".claude", resume: { ["--resume", $0] }, selfManagedSkills: "synced",
+        releasesIdleHosted: true, probe: askClaude, brain: { ClaudeHostedSession(timing: .system) }, sharedSkills: .none, projectFolder: ".claude", resume: resumeArguments, selfManagedSkills: "synced",
         instructionsFile: "rules/AGENTS.md", globalReads: ["CLAUDE.md", "rules/AGENTS.md"], readsFirstOnly: false, compactsAt: compactsAt)
+
+    nonisolated static let resumeArguments: AgentFacts.Resume = { id, _ in ["--resume", id] }
 
     /// 托管会话的权限模式（同终端里 Claude Code 的内置默认）。
     nonisolated static let hostedMode = "auto"

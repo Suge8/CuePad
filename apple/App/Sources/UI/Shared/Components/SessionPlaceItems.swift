@@ -16,7 +16,7 @@ struct SessionPlaceItems: View {
             if let editor = FolderEditor.app {
                 Button(LocalizedStringResource("在 \(FileManager.default.displayName(atPath: editor.path)) 中打开", table: "Menu"), icon: .editFile) { workspace.openFolder(of: session, with: editor) }
             }
-            if let kind = session.agent.known, services.agents.status(kind)?.executable != nil {
+            if let kind = session.agent.known, kind.facts.resume != nil, services.agents.status(kind)?.executable != nil {
                 // 在跑时不给：接着之前要先让 CuePad 托管的那个进程歇下，两个进程不同时写一个会话
                 Button(LocalizedStringResource("在终端里接着", table: "Menu"), icon: .terminal) { workspace.resumeInTerminal(session) }.disabled(session.canStop)
             }
@@ -92,12 +92,17 @@ extension Workspace {
 
     /// CuePad 托管着的先歇下（休眠，同会话菜单里那一项），等它停了再在终端里接着：两个进程不同时写一个会话。
     func resumeInTerminal(_ session: SessionState) {
+        guard let kind = session.agent.known else { return }
         withDirectory(of: session) { directory in
+            var file = self.services.bridge.slot(sessionID: session.sessionID)?.session.sessionFile?.path
+            if file == nil { file = try await self.services.store.indexedSession(session.sessionID)?.path }
+            guard let file else { throw SendError.sessionFileMissing }
             if session.hosted, session.canEnd {
                 let request = try await self.services.end(session)
                 if let failure = try await self.services.store.outcome(of: request).failure { throw SendError.notDelivered(failure) }
             }
-            try await self.services.agents.resumeInTerminal(session, in: directory)
+            await self.services.runtimes[kind]?.released(session.sessionID)
+            try await self.services.agents.resumeInTerminal(kind, id: session.sessionID, file: file, in: directory)
         }
     }
 }

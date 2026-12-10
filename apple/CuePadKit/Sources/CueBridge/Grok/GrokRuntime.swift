@@ -41,6 +41,8 @@ public final class GrokRuntime: AgentRuntime {
         return try await configure(opened: id, name: name, model: model, thinking: thinking, on: bridge)
     }
 
+    public func released(_ sessionID: String) async { await host.released(sessionID) }
+
     public func resume(_ session: IndexedSession) async throws -> Session.ID {
         try await host.resume(session) { [home] in
             if Self.openSessions(in: home).contains(session.id) { throw AgentRuntimeError.openElsewhere }
