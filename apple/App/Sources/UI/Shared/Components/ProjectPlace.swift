@@ -20,7 +20,7 @@ extension Workspace {
 
     #if os(macOS)
     func pendingFolder(of project: Project) -> String {
-        UserHome.shown(services.workspaces.directory(for: project.name).path(percentEncoded: false))
+        UserHome.shown(services.workspaces.directory(for: project).path(percentEncoded: false))
     }
     #endif
 }
