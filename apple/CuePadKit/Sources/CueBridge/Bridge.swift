@@ -28,6 +28,10 @@ public final class Bridge {
 
     public internal(set) var slots: [Slot] = []
 
+    /// 做到一半进程没了（崩溃、被杀）的会话，已经流出来、还没落进会话文件的那段（`Bridge.detach`）：留着给对话照原样摆着，
+    /// 这个会话再接上时清掉。只在这台 Mac 上、只到 CuePad 退出：说着的那段本来就只在桥上
+    public internal(set) var cutOff: [String: LiveDraft] = [:]
+
     public var sessions: [Session] { slots.map(\.session) }
 
     public var sessionFiles: Observations<Set<URL>, Never> { Observations { Set(self.slots.compactMap(\.session.sessionFile)) } }
