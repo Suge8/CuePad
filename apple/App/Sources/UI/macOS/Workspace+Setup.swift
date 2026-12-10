@@ -97,6 +97,18 @@ struct SetupRow: Equatable, Identifiable {
     var id: AgentKind { kind }
 }
 
+extension [SetupRow] {
+    /// 还没有一家能用时推荐的那一家：最靠前的、能直接点安装或登录的（要先装 Node 的不算）
+    var lead: AgentKind? {
+        first { row in
+            switch row.step {
+            case .install, .logIn, .loggingIn: true
+            default: false
+            }
+        }?.kind
+    }
+}
+
 enum SetupStep: Equatable {
     case checking
     case install(String?)

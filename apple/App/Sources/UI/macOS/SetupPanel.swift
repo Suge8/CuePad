@@ -28,16 +28,7 @@ struct SetupPanel: View {
     private var waiting: String? { if case .waiting(let why) = setupCue { why } else { nil } }
     private var enablingCue: Bool { setupCue == .enable && !skipsCue }
     private var hasChoices: Bool { checked && (rows.contains { $0.step == .connect } || cueRowShown) }
-    /// 还没有一家能用时，最靠前的那个能直接点的（登录、安装）是主钮
-    private var lead: AgentKind? {
-        guard setupCue == .needsAgent, !hasChoices else { return nil }
-        return rows.first { row in
-            switch row.step {
-            case .install, .logIn, .loggingIn: true
-            default: false
-            }
-        }?.kind
-    }
+    private var lead: AgentKind? { setupCue == .needsAgent && !hasChoices ? rows.lead : nil }
     private var done: Bool { checked && rows.isEmpty && !cueRowShown }
     private var tidying: AgentLibrary? {
         guard done, let library = workspace.library, library.hostID == services.hostID, !library.automaticOrders.isEmpty else { return nil }
