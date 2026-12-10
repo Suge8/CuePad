@@ -67,13 +67,13 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     struct Held: Identifiable, Sendable, Equatable {
         var id: Flight
-        var session: SessionState
+        var agent: SessionListItem
         var item: Item?
         var deciding: Bool
 
+        var session: SessionState { agent.state }
         var title: String { item?.task.title(session: session.title) ?? session.title }
         var project: UUID { item?.task.projectID ?? TaskBoard.home(session) }
-        var shown: SessionShown { SessionShown(status: deciding ? .asking : SessionShown.leftToYou(session)) }
     }
 
     private(set) var todo: [Item]
@@ -90,10 +90,11 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let asking = tally.waiting.map { ($0.session, $0.task) }
             .sorted { ($0.0.stateSince, $0.0.sessionID) < ($1.0.stateSince, $1.0.sessionID) }
         let waiting = asking.map { ($0.0, $0.1, true) } + tally.replies.map { ($0.session, $0.task, false) }
+        let agents = try store.sessionItems(sessionIDs: waiting.map(\.0.sessionID))
         return try waiting.map { session, task, deciding in
             let item = try task.flatMap { try store.card($0) }.map(item)
             let id = item.flatMap { $0.agent?.state.sessionID == session.sessionID ? $0.flight : nil } ?? .session(session.sessionID)
-            return Held(id: id, session: session, item: item, deciding: deciding)
+            return Held(id: id, agent: agents[session.sessionID] ?? SessionListItem(state: session), item: item, deciding: deciding)
         }
     }
 

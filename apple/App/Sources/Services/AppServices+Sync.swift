@@ -1,3 +1,4 @@
+import CloudKit
 import CueStore
 import CueSync
 import Foundation
@@ -9,16 +10,29 @@ extension AppServices {
     static func makeSync(
         _ source: SyncSource, store: CueStore, location: LibraryLocation
     ) -> (engine: (any SyncControlling)?, status: SyncStatus) {
-        let reason: String
         switch source {
         case .custom(let sync): return (sync, .starting)
         case .built(let make, _): return (make(store), .starting)
-        case .iCloud where location.isIsolated && !DebugHooks.syncsIsolatedLibrary: reason = String(localized: "开发用的隔离资料库，不连 iCloud")
-        case .iCloud where !Entitlements.hasCloudKit && DebugHooks.args.sharedCloud == nil: reason = String(localized: "这个构建没有 iCloud 权限（本机开发构建），不会同步")
-        case .iCloud: return (DebugHooks.cloudSync(store), .starting)
+        case .iCloud:
+            guard let reason = iCloudOff(location) else { return (DebugHooks.cloudSync(store), .starting) }
+            log.notice("同步未启用：\(reason, privacy: .public)")
+            return (nil, .unavailable(reason))
         }
-        log.notice("同步未启用：\(reason, privacy: .public)")
-        return (nil, .unavailable(reason))
+    }
+
+    /// 这个进程连不连 iCloud（`makeSync` 的 `.iCloud`）；不连时交回原因。
+    static func iCloudOff(_ location: LibraryLocation) -> String? {
+        if location.isIsolated && !DebugHooks.syncsIsolatedLibrary { return String(localized: "开发用的隔离资料库，不连 iCloud") }
+        if !Entitlements.hasCloudKit && DebugHooks.args.sharedCloud == nil { return String(localized: "这个构建没有 iCloud 权限（本机开发构建），不会同步") }
+        return nil
+    }
+
+    /// 这个资料库位置会连 iCloud、而且账号登着：库打不开时，内容能从 iCloud 重新下载（`LibraryFailure.redownloadable`）。
+    /// 模拟云（`-CuePadSharedCloud`）总当登着；认不出账号的当没登。
+    static func iCloudSignedIn(_ location: LibraryLocation) async -> Bool {
+        guard iCloudOff(location) == nil else { return false }
+        if DebugHooks.args.sharedCloud != nil { return true }
+        return (try? await CKContainer(identifier: AppIdentity.iCloudContainer).accountStatus()) == .available
     }
 
     func startSync() {

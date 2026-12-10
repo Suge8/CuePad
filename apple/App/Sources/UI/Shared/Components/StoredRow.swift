@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 struct StoredRow<Mark: View, Actions: View>: View {
@@ -38,4 +37,3 @@ extension View {
             .padding(.horizontal, Spacing.page).padding(.bottom, Spacing.section)
     }
 }
-#endif

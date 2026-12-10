@@ -151,7 +151,14 @@ kernel void dither(texture2d<float> src [[texture(0)]], constant Job &j [[buffer
     float t = halftone[(gid.y & 7) * 8 + (gid.x & 7)];
     uint index = gid.y * j.width + gid.x;
     float2 at = (float2(gid) + 0.5) * j.cell;
-    if (at.y < j.fade && at.y / j.fade <= t) { out[index] = uchar4(0); return; }
+    // 上沿散开：不按抖动表取舍（同一行的阈值等距，最先冒出来的是一行等距的点，远看一条横线），按每格的随机数；
+    // 起点随横向一条缓的起伏上下错开（上沿不成一整行），疏密按平方长（稀的那截拉长），远看是云雾升起
+    if (at.y < j.fade) {
+        float fx = float(gid.x) / 23.0, i = floor(fx), f = fract(fx);
+        float wave = mix(fract(sin(i * 91.7) * 43758.5), fract(sin((i + 1.0) * 91.7) * 43758.5), f * f * (3.0 - 2.0 * f));
+        float r = saturate((at.y / j.fade - 0.35 * wave) / 0.65);
+        if (fract(sin(dot(float2(gid), float2(12.9898, 78.233))) * 43758.5453) >= r * r) { out[index] = uchar4(0); return; }
+    }
     float2 uv = (at - j.origin) / j.extent;
     // 九点取平均压掉原图的压缩块；临近下沿起改取越来越粗的一级 mip，出了下沿一小截就只剩一片匀的颜色：边上那一行的起伏不往下拉成竖纹
     float lod = clamp((uv.y - 0.98) * 150.0, 0.0, 7.0);

@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "widget-sky-dusk-square.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

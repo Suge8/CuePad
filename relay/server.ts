@@ -125,5 +125,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     apns?.close();
     server.stop(true);
+    // 没有要落盘的东西，直接退：等事件循环自己清空时，生产上一次重启被一个没放掉的句柄拖到 systemd 的 90 秒超时才被杀（2026-12-10，原因未查明）。
+    process.exit(0);
   });
 }

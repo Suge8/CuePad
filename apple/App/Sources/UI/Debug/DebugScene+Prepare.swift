@@ -98,6 +98,7 @@ extension DebugScene {
             { await relayIfAsked(workspace) },
             { await cueFlowIfAsked(workspace) },
             { await cueNowTourIfAsked(workspace) },
+            { await firstLookIfAsked(workspace.services.store) },
             { await boardTourIfAsked(services.store) },
             { await cycleIfAsked(services) },
             { launchArtIfAsked() },
@@ -113,6 +114,7 @@ extension DebugScene {
         #else
         let from = (workspace.mainRoute, workspace.path)
         drivers += [
+            { await widgetArtIfAsked() },
             { await cycleLivePhoneIfAsked(workspace) },
             {
                 await saysIfAsked(services, visit: { workspace.select(.cue) }, back: {

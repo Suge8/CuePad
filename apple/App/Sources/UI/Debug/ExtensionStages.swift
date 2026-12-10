@@ -4,19 +4,18 @@ import SwiftUI
 import WidgetKit
 
 /// 用小组件自己的视图（`WidgetViews`，主 App 也编进了它）按 iPhone 桌面的尺寸与圆角画在桌面色的底上：模拟器桌面上放小组件要点按 SpringBoard，脚本不做。
-/// 小组件的容器底（`containerBackground`）只在小组件里生效，这里按同一个令牌（`desk`）画出那块底与系统的内边距。
+/// 小组件关掉了系统内边距、底画在自己身上（`widgetBackdrop`），这里照原样摆出来。
 struct DebugWidgetStage: View {
     @Environment(\.palette) private var palette
 
     private static let small = CGSize(width: 170, height: 170)
     private static let medium = CGSize(width: 364, height: 170)
-    private static let margin: CGFloat = 16
 
     private static let cue = CueNowSamples.asks
     private static let home = DefaultProjectSnapshot(
         name: Project.defaultName,
         cards: [String(localized: "周末带孩子去科技馆", table: "Demo"), String(localized: "重连用例补三个", table: "Demo"), String(localized: "首页标题换成新文案", table: "Demo")].map { DefaultProjectSnapshot.Card(id: UUID(), title: $0, modifiedAt: .now) },
-        total: 7)
+        total: 7, cover: "cat")
 
     private var home: DefaultProjectSnapshot? {
         guard let location = DebugScene.extensionLibrary else { return Self.home }
@@ -26,11 +25,11 @@ struct DebugWidgetStage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 24) {
-                tile(Self.small) { WidgetViews.cue(Self.cue, family: .systemSmall) }
-                tile(Self.small) { WidgetViews.defaultProject(home) }
+                tile(Self.small) { WidgetViews.cue(Self.cue, family: .systemSmall, at: .now) }
+                tile(Self.small) { WidgetViews.defaultProject(home, at: .now) }
             }
-            tile(Self.medium) { WidgetViews.cue(Self.cue, family: .systemMedium) }
-            tile(Self.medium) { WidgetViews.defaultProject(home) }
+            tile(Self.medium) { WidgetViews.cue(Self.cue, family: .systemMedium, at: .now) }
+            tile(Self.medium) { WidgetViews.defaultProject(home, at: .now) }
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -39,9 +38,8 @@ struct DebugWidgetStage: View {
 
     private func tile(_ size: CGSize, @ViewBuilder content: () -> some View) -> some View {
         content()
-            .padding(Self.margin)
             .frame(width: size.width, height: size.height)
-            .background(palette.desk, in: .rect(cornerRadius: Radius.sheet))
+            .clipShape(.rect(cornerRadius: Radius.sheet))
     }
 }
 

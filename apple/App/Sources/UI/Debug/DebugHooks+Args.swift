@@ -65,6 +65,8 @@ nonisolated struct DebugArgs: Decodable {
     let launch: Bool
     /// `-CuePadLaunchArt <目录>`：把 iOS 启动图（Cue 连字标，开门前那一幕）按 2x、3x 写成 launch-stage@2x.png、@3x.png 放进目录，拷进 `LaunchStage` 换掉
     let launchArt: String?
+    /// `-CuePadWidgetArt <目录>`（iOS）：把小组件的天（Cue 页那张天，四个时段 × 方、扁两种）按网点抖好、一格一像素写成 widget-sky-<时段>-<square|wide>.png 放进目录，拷进 `WidgetArt` 换掉
+    let widgetArt: String?
     /// `-CuePadLibraryTab skills`：技能与规则页一打开在技能那一段
     let libraryTab: String?
     /// `-CuePadLiveActivity YES`：隔离库下也开真的实时活动（配 `-CuePadDemo YES`，演示库里有推进中与等你），验收灵动岛；`xc.sh shot ios` 带它时拍系统的岛（收起与长按展开）
@@ -135,6 +137,9 @@ nonisolated struct DebugArgs: Decodable {
     let longTask: Bool
     /// `-CuePadLaunchFailed YES`（配 task 画面，仅 Mac）：打开的那条任务要开的那一步上一次没开成，看原因写在哪、"开始"换成"重试"
     let launchFailed: Bool
+    /// `-CuePadLibraryFailure YES`：资料库打不开时停在失败页，页面出来就算就绪（脚本起的实例默认以 1 退出，`DebugHooks.libraryFailed`）：
+    /// 拍失败页、走一遍"挪开旧库，从 iCloud 重新下载"
+    let libraryFailure: Bool
     /// `-CuePadTaskLines written|changed`：对话末尾 Cue 再说一句关于"导入旧数据"的话（气泡下一行这件活），都看过、页停在最新处
     let taskLines: String?
     /// `-CuePadTidy YES`（配 library 画面，仅 Mac）：画面出来后点一下一键整理，拍整理后的样子
