@@ -41,7 +41,7 @@ struct BoardTaskCard: View {
             .boardRescue(advancing ? item.agent?.state : nil)
         }
         .help(tip)
-        .taskSpoken(task, title: title, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }) { menu }
+        .taskSpoken(task, title: title, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
         .completionAsks(claiming: task.id)
         .taskBubbleAnchor(task.id, column: column)
     }
