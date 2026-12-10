@@ -24,14 +24,14 @@ extension Workspace {
         }
     }
 
+    /// 设置页那一排的顺序（`AgentKind.allCases`）里，能直接接入的在前，装了要登录的其次，没装的最后（`SetupStep.stage`）。
     func setupRows(here: MacAgents) -> [SetupRow] {
         let needsAgent = setupCue(here: here) == .needsAgent
-        return Self.rowOrder.compactMap { kind in
+        let rows = AgentKind.allCases.compactMap { kind in
             setupStep(kind, here: here).map { SetupRow(kind: kind, step: $0) }
         }.filter { $0.step.isActionable || needsAgent }
+        return rows.enumerated().sorted { ($0.element.step.stage, $0.offset) < ($1.element.step.stage, $1.offset) }.map(\.element)
     }
-
-    private static let rowOrder: [AgentKind] = [.claudeCode, .codex, .pi, .opencode, .grok, .dsh, .agy]
 
     /// 这台 Mac 上这一家下一步要做什么：接入面板的行与设置页的圆钮读同一份
     var localSetup: MacAgents { localAgents ?? MacAgents(hostID: services.hostID, agents: [], modifiedAt: .distantPast) }
@@ -40,7 +40,7 @@ extension Workspace {
         let agents = services.agents
         var failure: String?
         switch agents.jobs[kind] {
-        case .installing(let since): return .installing(since: since)
+        case .installing(let since, let line): return .installing(since: since, line: line)
         case .loggingIn: return .loggingIn
         case .failed(let why): failure = why
         case nil: break
@@ -101,7 +101,7 @@ enum SetupStep: Equatable {
     case checking
     case install(String?)
     case needs(InstallPrerequisite)
-    case installing(since: Date)
+    case installing(since: Date, line: String?)
     case logIn(String?)
     case loggingIn
     case connect
@@ -119,6 +119,17 @@ enum SetupStep: Equatable {
             return SetupLogin(action: "重新登录", line: Dotted(String(localized: "在浏览器里登录完回到这里")), failed: false, inProgress: true, help: nil)
         default:
             return nil
+        }
+    }
+
+    /// 接入面板里按它排：装好登录了的、装了还差一步的、没装的（正在装的也算，留在点它的地方；前两档有行时收起）
+    enum Stage: Comparable { case ready, oneStepLeft, notInstalled }
+
+    var stage: Stage {
+        switch self {
+        case .connect: .ready
+        case .install, .needs, .installing: .notInstalled
+        case .checking, .logIn, .loggingIn, .unusable, .problem: .oneStepLeft
         }
     }
 

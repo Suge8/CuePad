@@ -20,7 +20,7 @@ struct AgentDock: View {
     struct Help: View {
         var body: some View {
             SettingBubble(title: .verbatim("Agent"), width: 400) {
-                Text(verbatim: String(localized: "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。"))
+                Text(verbatim: AgentLine.connecting)
                 Text("不接入也能让 CuePad 在后台开会话。")
                 Text(verbatim: String(localized: "CuePad 开的会话都知道用 cuepad 把页面、文档和截图发到你手机上看。"))
                 ForEach(AgentKind.allCases.filter { !$0.own.isEmpty }) { kind in
@@ -149,14 +149,14 @@ private struct AgentTile: View {
         }
     }
 
-    private var installingSince: Date? { if case .installing(let since) = services.agents.jobs[kind] { since } else { nil } }
+    private var installingSince: Date? { if case .installing(let since, _) = services.agents.jobs[kind] { since } else { nil } }
     private var installing: Bool { installingSince != nil }
 
     private func describe(
         _ status: AgentStatus?, login: SetupLogin?
     ) -> (StatusTone, Dotted?) {
         if case .failed(let message) = outcome { return (.failure, Dotted(message)) }
-        if installing { return (.calm, Dotted(AgentLine.installing)) }
+        if case .installing(_, let line) = services.agents.jobs[kind] { return (.calm, Dotted(AgentLine.installing(line))) }
         if let login {
             if login.failed { return (.failure, login.line) }
             if login.inProgress { return (.calm, login.line) }
@@ -184,7 +184,13 @@ private struct AgentTile: View {
 }
 
 enum AgentLine {
-    static var installing: String { String(localized: "安装中，可能要几分钟") }
+    /// 接入是做什么的：设置页的问号气泡与接入面板的副标题同一句
+    static var connecting: String {
+        String(localized: "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。")
+    }
+
+    /// 安装脚本最近说的那一行；还没说话时（下载那几分钟官方脚本多半一声不出）说它在做什么
+    static func installing(_ line: String?) -> String { line.map { String($0.prefix(120)) } ?? String(localized: "正在下载官方安装包，可能要几分钟") }
     static func notInstalled(_ why: String) -> String { String(localized: "没装上：\(why)") }
 
     static func needs(_ prerequisite: InstallPrerequisite) -> String {
