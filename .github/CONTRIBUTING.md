@@ -49,7 +49,6 @@ To build those yourself, switch the project to your own identity: [apple/App/Con
 1. Run `apple/scripts/xc.sh check` and the tests that cover your change: `xc.sh test kit` for the shared package, `xc.sh test mac` for the app. Tests that drive real agents are skipped unless you run `xc.sh agents install`; the summary lists them as not run, which is fine for a PR.
 2. Keep the diff to one change and match the surrounding style. Lint messages say what to use instead.
 3. Tests are end-to-end flows; don't add unit tests that restate the implementation.
-4. The two READMEs, `landing/` and `design/readme/` are frozen until the next big update; the lint rejects changes there.
 
 When you open the PR, a cloud check (`.github/workflows/pr.yml`) runs `check`, `test kit` and `test mac` on a GitHub-hosted runner with no secrets. A maintainer has to approve the first run for a new contributor. The iPhone simulator tests run after merge.
 
