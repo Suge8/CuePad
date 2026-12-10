@@ -33,8 +33,8 @@ public enum CueStoreError: Error, Equatable {
   case sending(String)
   case stepsRemaining(Int)
   case launching(String)
-  case agentUnavailable(String)
-  case noAgent(String)
+  case agentUnavailable(MacAgentProblem)
+  case noAgent(MacAgents)
   case invalidModel(String)
   case cannotStop(String)
   case sessionInUse(String)
@@ -90,8 +90,8 @@ extension CueStoreError: LocalizedError {
     case .sending(let title): "「\(title)」上一句的送达尚未确认：先查看会话，可能已经执行，避免重复操作"
     case .launching(let title): "「\(title)」的会话启动结果尚未确认：先查看已有会话，避免重复创建"
     case .noMac: String(localized: "还没有 Mac 打开过 CuePad，开不了会话：先在 Mac 上打开它")
-    case .agentUnavailable(let reason): "开不了会话：\(reason)"
-    case .noAgent(let why): "开会话的那台 Mac 上没有能用的 Agent（\(why)）"
+    case .agentUnavailable(let problem): "开不了会话：\(problem.kind.name) \(problem.reason)"
+    case .noAgent(let agents): "开会话的那台 Mac 上没有能用的 Agent（\(agents.whyNone)）"
     case .invalidModel(let agent): "\(agent) 的 model 写成 provider/id：提供方与模型 id 用 / 隔开（Claude Code、Codex 只写 id）"
     case .unknownModel(let agent, let model, _): "\(agent) 没有 \(model)"
     case .cannotChangeModel(let title): "会话「\(title)」换不了模型（它的记录还没到）"
