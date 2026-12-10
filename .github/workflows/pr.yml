@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   xc:
-    if: github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event.pull_request.head.repo.full_name != github.repository || github.head_ref == 'chore/open-source'
     name: ${{ matrix.args }}
     runs-on: xcode-27
     timeout-minutes: 60
