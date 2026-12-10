@@ -51,7 +51,7 @@ jobs:
       CUEPAD_HOLD_LIMIT: 2400
     steps:
       # lint 要 origin/main 与发布标签：整段历史、全部标签
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -74,7 +74,7 @@ jobs:
         run: apple/scripts/lint.sh
       # 测试连的真 Agent：版本只在 apple/CuePadKit/Tests/agents.json，装进专用缓存（agents.py）；缓存随清单变
       - if: steps.scope.outputs.light != '1' && (matrix.name == 'test kit' || matrix.name == 'test mac')
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/cuepad-agents
           key: cuepad-agents-${{ hashFiles('apple/CuePadKit/Tests/agents.json', 'apple/scripts/agents.py') }}
@@ -86,7 +86,7 @@ jobs:
       - if: steps.scope.outputs.light != '1'
         run: apple/scripts/xc.sh ${{ matrix.args }}
         timeout-minutes: 45
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: logs-${{ strategy.job-index }}

@@ -75,6 +75,8 @@ enum GlassInk: Equatable {
     case solid
     case ground
     case veil
+    /// 比 `solid` 厚：标题压在滚过去的字上（iPad 的 Cue 栏、手机 Cue 页的名牌），iOS 上 solid 薄得透出底下的字形、两层字打架。
+    case frosted
 }
 
 private struct PaperSurface: ViewModifier {
@@ -167,6 +169,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
             case .clear: content.glassEffect(glass, in: shape)
             case .solid: solid(content, in: shape)
             case .veil: veil(content, in: shape)
+            case .frosted: frosted(content, in: shape)
             case .ground: content.background(fill(palette.desk), in: shape).glassEffect(glass, in: shape)
             }
         }
@@ -181,6 +184,14 @@ private struct GlassSurface<S: Shape>: ViewModifier {
         content.background(fill(palette.inkWell), in: shape).glassEffect(glass, in: shape)
         #else
         content.background(fill(palette.solidGlass), in: shape).glassEffect(glass, in: shape).background(fill(palette.solidGlass), in: shape)
+        #endif
+    }
+
+    @ViewBuilder private func frosted<T: Shape>(_ content: some View, in shape: T) -> some View {
+        #if os(iOS)
+        content.background(fill(palette.frostedGlass), in: shape).glassEffect(glass, in: shape)
+        #else
+        solid(content, in: shape)
         #endif
     }
 

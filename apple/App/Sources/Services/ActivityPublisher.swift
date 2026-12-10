@@ -20,6 +20,8 @@ import OSLog
 /// 到点才要做的（刚完的留到点、快到上限、间隔满了）库里没有变化，由 `wakeAt` 自己醒。
 final class ActivityPublisher {
     private let endpoint: URL
+    /// 给请求体签名，结果放进 `Authorization`：中转只收房间成员发来的推送（relay/auth.ts）。
+    private let authorize: @MainActor (Data) async throws -> String
     private let session: URLSession
     private var sent: [String: Sent] = [:]
     private var islands: [String: Island] = [:]
@@ -44,8 +46,9 @@ final class ActivityPublisher {
         var started: Date?
     }
 
-    init(host: String, configuration: URLSessionConfiguration = .ephemeral) {
+    init(host: String, configuration: URLSessionConfiguration = .ephemeral, authorize: @escaping @MainActor (Data) async throws -> String) {
         endpoint = URL(string: "https://\(host)/v1/activity")!
+        self.authorize = authorize
         configuration.timeoutIntervalForRequest = Self.requestLimit
         configuration.timeoutIntervalForResource = Self.requestLimit
         session = URLSession(configuration: configuration)
@@ -211,7 +214,9 @@ final class ActivityPublisher {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(push)
+        let payload = try JSONEncoder().encode(push)
+        request.httpBody = payload
+        request.setValue(try await authorize(payload), forHTTPHeaderField: "Authorization")
         let (body, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         if response.statusCode == 204 { return true }
@@ -227,8 +232,8 @@ final class ActivityPublisher {
 
 extension AppServices {
     func startActivityPushes() {
-        guard relay != nil else { return }
-        let publisher = ActivityPublisher(host: Self.relayHost)
+        guard let relay else { return }
+        let publisher = ActivityPublisher(host: Self.relayHost) { try await relay.signingCredentials().authorizeActivity($0) }
         follow(stopping: { String(localized: "手机上的灵动岛不再跟着更新") }) { try await publisher.run(self) }
     }
 }

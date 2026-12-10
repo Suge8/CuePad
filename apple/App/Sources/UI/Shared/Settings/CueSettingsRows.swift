@@ -6,6 +6,7 @@ struct CueHero: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.settingsWide) private var wide
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model = CueSettingsModel()
 
     var body: some View {
@@ -21,7 +22,8 @@ struct CueHero: View {
         #endif
         let blocked = settings.gate(services).waitingReason ?? noHost
         let note = model.failure ?? (model.isOn ? nil : blocked)
-        let properties = HStack(alignment: .top, spacing: Spacing.part) {
+        let stacks = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.block)) : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.part))
+        let properties = stacks {
             property(CueVoiceSetting.title, mark: CueVoiceSetting.block(services).map { VoiceBlockDot(issue: $0) }) {
                 CueVoiceSetting(model: model)
             }
@@ -31,8 +33,8 @@ struct CueHero: View {
                 }
                 .transition(.opacity)
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         VStack(alignment: .leading, spacing: Spacing.block) {
             HStack(alignment: .center, spacing: Spacing.block) {
                 CueAvatar(beat, size: wide ? .heroLarge : .hero, plate: false)
