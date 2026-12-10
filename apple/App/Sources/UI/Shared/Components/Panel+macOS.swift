@@ -308,7 +308,7 @@ private struct BareStage<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var grown = false
 
     var body: some View {
@@ -368,7 +368,7 @@ private struct PanelLayer: View {
             .allowsHitTesting(shown.open)
             .disabled(!shown.open)
             .accessibilityHidden(!shown.open)
-            .environment(\.pageActive, shown.open)
+            .pageActive(shown.open)
             .environment(\.pagePrefetch, !shown.open)
             .environment(\.panelCovered, host.covers(shown.id))
             .transition(transition(shown.style))

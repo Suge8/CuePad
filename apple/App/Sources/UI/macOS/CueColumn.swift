@@ -21,7 +21,7 @@ struct CueTitle: View {
     let fits: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var open = DebugHooks.args.layoutOpts.cuePanel
     @State private var brain: AgentModelChoice?
 

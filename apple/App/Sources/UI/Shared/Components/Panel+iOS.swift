@@ -25,7 +25,7 @@ extension View {
             .environment(\.headerHost, .navigationBar)
             .environment(\.headerGivesWay, false)
             .environment(\.headerGrown, false)
-            .environment(\.pageActive, true)
+            .pageActive(true, inherits: false)
             .environment(\.pagePrefetch, false)
     }
 

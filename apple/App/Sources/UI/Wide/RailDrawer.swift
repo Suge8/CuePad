@@ -10,7 +10,7 @@ struct RailDrawer<Rail: View>: View {
             if open { DrawerCatcher(close: close).transition(.identity) }
             rail
                 .modifier(DrawerSurface())
-                .environment(\.pageActive, open)
+                .pageActive(open)
                 .modifier(DrawerSlide(open: open))
                 .readerHidden(!open)
         }

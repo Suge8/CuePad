@@ -7,7 +7,7 @@ struct CueViewing: ViewModifier {
     @Binding var follow: ChatFollow
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     #if os(iOS)
     @Environment(\.scenePhase) private var phase
     private var onScreen: Bool { phase == .active }

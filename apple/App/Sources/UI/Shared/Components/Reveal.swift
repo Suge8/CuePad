@@ -117,7 +117,7 @@ extension View {
 
 private struct Reveals: ViewModifier {
     let ledger: RevealLedger
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {

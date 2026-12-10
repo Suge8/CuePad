@@ -120,7 +120,7 @@ struct WideEnvironment: ViewModifier {
             .environment(\.locale, values.locale)
             .environment(\.dynamicTypeSize, values.dynamicTypeSize)
             .environment(\.panelCovered, values.panelCovered)
-            .environment(\.pageActive, values.pageActive)
+            .environment(\.pageActivity, values.pageActivity)
             .environment(\.relayStage, values.relayStage)
             .environment(\.openPreview, values.openPreview)
             #if os(macOS)

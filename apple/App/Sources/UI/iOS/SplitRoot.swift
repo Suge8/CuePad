@@ -68,7 +68,7 @@ private struct SearchLayer: View {
                 .allowsHitTesting(open)
                 .readerHidden(!open)
                 .accessibilityAddTraits(.isModal)
-                .environment(\.pageActive, open)
+                .pageActive(open)
             }
         }
         .animation(Motion.fade, value: open)
