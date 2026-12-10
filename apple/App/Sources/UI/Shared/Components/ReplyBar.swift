@@ -24,7 +24,7 @@ struct ReplyBar: View {
     @Environment(\.replyCompact) private var compact
     @State private var sentCount = 0
     @FocusState private var focused: Bool
-    @Environment(\.panelCovered) private var covered
+    @PanelCovered private var covered
     @State private var opening: ConfigPick?
     @State private var asleepNote = BubbleSwitch()
 

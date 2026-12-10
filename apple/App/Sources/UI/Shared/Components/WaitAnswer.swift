@@ -9,7 +9,7 @@ struct WaitAnswer: View {
     @State private var pending: Pending?
     #if os(macOS)
     @FocusState private var keyboard: Bool
-    @Environment(\.panelCovered) private var covered
+    @PanelCovered private var covered
     #endif
 
     private var question: Question? { session.answerableQuestion }

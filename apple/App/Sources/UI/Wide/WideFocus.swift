@@ -119,7 +119,7 @@ struct WideEnvironment: ViewModifier {
             .environment(\._colorSchemeContrast, values.colorSchemeContrast)
             .environment(\.locale, values.locale)
             .environment(\.dynamicTypeSize, values.dynamicTypeSize)
-            .environment(\.panelCovered, values.panelCovered)
+            .environment(\.panelLayer, values.panelLayer)
             .environment(\.pageActivity, values.pageActivity)
             .environment(\.relayStage, values.relayStage)
             .environment(\.openPreview, values.openPreview)
