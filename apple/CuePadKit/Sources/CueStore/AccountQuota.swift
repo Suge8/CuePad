@@ -202,18 +202,23 @@ public struct QuotaReport: Sendable, Equatable, Decodable {
   }
 }
 
-extension AccountQuota: Record, SyncedColumns {
+/// 额度能力与最近观测：每台 Mac 的每个授权分区一条。
+extension AccountQuota: Record {
   static let table = Table.accountQuotas
-  static let fields: [Field] = [
-    .plain("id"), .plain("provider"), .plain("hostID"), .encrypted("windows"), .plain("createdAt"), .plain("modifiedAt"),
-    .encrypted("account"), .plain("status"), .plain("observedAt"), .encrypted("details"), .plain("requestedAt"),
-  ]
-  static var selection: String { (columns + [MacAgents.nameSQL(host: "accountQuotas.hostID")]).joined(separator: ", ") }
-  var bindings: [any SQLBindable] { [id, provider, hostID, JSONColumn.encode(windows), createdAt, modifiedAt, account.map(JSONColumn.encode), status.rawValue, observedAt, details.map(JSONColumn.encode), requestedAt] }
-  init(row: Row) {
+  static let columns = RecordColumns<AccountQuota>(
+    .id(\.id), .plain("provider", \.provider), .plain("hostID", \.hostID), .encrypted("windows", \.windowsJSON),
+    .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt), .encrypted("account", \.account),
+    .plain("status", \.status, nullable: true), .plain("observedAt", \.observedAt), .encrypted("details", \.details),
+    .plain("requestedAt", \.requestedAt), .maintained("owners", "TEXT"),
+  )
+  static var selection: String { (columns.names + ["\(MacAgents.nameSQL(host: "accountQuotas.hostID")) AS macName"]).joined(separator: ", ") }
+
+  private var windowsJSON: String { JSONColumn.encode(windows) }
+
+  init(row: RecordRow<AccountQuota>) {
     self.init(
-      id: row.uuid(0), provider: row.text(1), hostID: row.text(2), windows: JSONColumn.decodeList(QuotaWindow.self, from: row.text(3)),
-      createdAt: row.date(4), modifiedAt: row.date(5), account: JSONColumn.decode(ModelAccount.self, from: row.textOrNil(6)),
-      status: row.textOrNil(7).flatMap(QuotaStatus.init(rawValue:)) ?? .unobserved, observedAt: row.dateOrNil(8), details: JSONColumn.decode(QuotaDetails.self, from: row.textOrNil(9)), requestedAt: row.dateOrNil(10), macName: MacAgents.shownName(row.textOrNil(11)))
+      id: row[\.id], provider: row[\.provider], hostID: row[\.hostID], windows: JSONColumn.decodeList(QuotaWindow.self, from: row[\.windowsJSON]),
+      createdAt: row[\.createdAt], modifiedAt: row[\.modifiedAt], account: row[\.account], status: row.optional(\.status) ?? .unobserved,
+      observedAt: row[\.observedAt], details: row[\.details], requestedAt: row[\.requestedAt], macName: MacAgents.shownName(row.extra("macName")))
   }
 }

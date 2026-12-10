@@ -89,8 +89,9 @@ extension CueStore {
 
   static let toDeliver = "author = 'you' AND deliveredAt IS NULL"
 
+  /// 别的设备写来的（`arrived`）只在这台开着手机遥控时交（`RemoteControl`）。
   public func cueMessagesToDeliver() throws -> [CueMessage] {
-    try select(CueMessage.self, where: Self.toDeliver, orderBy: "createdAt, rowid")
+    try select(CueMessage.self, where: "\(Self.toDeliver) AND (arrived IS NULL OR (arrived = 1 AND ?))", [remote.allowed], orderBy: "createdAt, rowid")
   }
 
   public func markCueMessagesDelivered(_ ids: [UUID], at time: Date? = nil) throws {

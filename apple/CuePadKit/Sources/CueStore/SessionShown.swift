@@ -115,6 +115,10 @@ extension SessionState {
     moment.seesPresence(of: hostID) ? offlineMac : nil
   }
 
+  public func remoteOff(at moment: Speech.Moment) -> String? {
+    moment.isLocal(hostID) ? nil : remoteOffMac
+  }
+
   /// 等你回答，Cue 值班且这题它能答、又没留给你时归 Cue。
   public func waitsForCue(_ cue: CueDuty?) -> Bool { cue.map { $0.tier(of: self) == .full && !$0.leftToYou(self) } == true && answerableQuestion != nil }
 

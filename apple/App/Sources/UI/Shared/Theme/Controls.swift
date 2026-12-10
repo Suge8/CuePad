@@ -204,7 +204,7 @@ struct ControlSurface: ViewModifier {
     private var background: Color {
         if selected { return palette.selection }
         return switch kind {
-        case .primary: palette.action
+        case .primary: destructive ? palette.failureFill : palette.action
         case .quiet, .glass, .icon: .clear
         case .secondary, .round: palette.fill
         #if os(macOS)

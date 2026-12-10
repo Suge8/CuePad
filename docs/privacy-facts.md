@@ -1,0 +1,64 @@
+# Privacy facts
+
+What CuePad stores, where it goes and for how long, with the code that does it. How to export, delete or uninstall is in [your-data.md](your-data.md). This is the source for the privacy policy on cue-pad.com and for the privacy manifests in the app; when one of these facts changes, change it here first. Paths are relative to `apple/` unless they start with `relay/`.
+
+## Summary
+
+- No CuePad account, no analytics, advertising or crash-reporting SDKs, no tracking. The only third-party code in the app is Sparkle (Mac updates) and WebRTC (voice calls), both pinned binary packages in `Vendor/`.
+- The developer receives none of your content. Your library lives on your devices and in your own iCloud.
+- One server is run by the developer: the relay at `relay.cue-pad.com`. It forwards messages between your own devices and to Apple Push, and keeps nothing.
+
+## On your devices
+
+| What | Where | How long | Code |
+|---|---|---|---|
+| Your library: projects, ideas, tasks, sessions and their transcripts, Cue's memory, settings | Mac: `~/Library/Application Support/CuePad/Library`. iPhone and iPad: the app's App Group container | Until you delete it (deleted items sit in Trash first) or use Settings › My data › Delete, which also erases it from iCloud | `CuePadKit/Sources/CueStore/LibraryLocation.swift`, `App/Sources/Services/AppServices+MyData.swift` |
+| Attachments (images and files) | Mac: `~/Library/Caches/CuePadAttachments`; iOS: `Caches/CuePadAttachments` inside the library folder. Files missing on a device are fetched again from iCloud | Same as the library | `CuePadKit/Sources/CueStore/AttachmentFiles.swift` |
+| Preferences | Mac: the app's standard defaults. iOS: the App Group's defaults, shared with the widget, share and notification extensions | Until the app is removed | `App/AppGroup/LibraryLocation+App.swift` (`makeDefaults`) |
+| Diagnostics: hangs, crashes and daily MetricKit usage (foreground and background time, CPU, GPU, network), with the minute of app log around a hang | Local archive on each device | Rolling archive; Settings › My data › Delete removes it. On the Mac, reports from your other devices land in `~/Library/Logs/CuePad` | `App/Sources/Services/Diagnostics.swift`, `DiagnosticArchive.swift`; `LibraryLocation.deviceLogs` |
+| Mac only: CuePad's hooks, skills and rules in each agent's config folder (`~/.claude`, `~/.codex`, `~/.pi` and others), the `cuepad` command in `~/.local/bin`, project folders in `~/CuePad` | Your home folder | Until you remove them | `CuePadKit/Sources/CueBridge/AgentIntegration.swift`, `App/Sources/Services/CommandLineToolInstaller.swift` |
+
+## Your iCloud (Apple, private database)
+
+- **What**: everything in the library syncs to your private CloudKit database so your devices share it. Content fields (text, transcripts, account names, quota details, skills) use CloudKit encrypted values; identifiers, timestamps and statuses are plain. Which field is which is declared next to each table, e.g. `.encrypted("text")` in `CuePadKit/Sources/CueStore/ChatMessage.swift`; the mapping is in `CuePadKit/Sources/CueSync/RecordMapper.swift`.
+- **Also**: the key your devices use to find each other on the relay (record type `relaySecrets`, `CuePadKit/Sources/CueSync/RelaySecret.swift`), and the diagnostics above, which each iPhone and iPad sends to your own Mac through the same private database (`App/Sources/Services/DiagnosticOutbox.swift`, read on the Mac by `DiagnosticInbox`).
+- **Who can read it**: only you. Apple: "Only the user can access their private database … Data in the private database isn't visible in the developer portal." ([CKContainer.privateCloudDatabase](https://developer.apple.com/documentation/CloudKit/CKContainer/privateCloudDatabase))
+- **How long**: until you delete it in CuePad or in iCloud settings.
+
+## The relay (developer-operated)
+
+Source in `relay/`; the app connects to the host in `App/Config/Signing.xcconfig` (`CUEPAD_RELAY_HOST`).
+
+- **Doorbell**: "new changes are in iCloud". Carries no content. (`App/Sources/Services/Relay.swift`)
+- **Voice call signaling** between your devices, end-to-end encrypted with a key from your iCloud; the relay can't read it. (`App/Sources/Services/Relay+Voice.swift`, `relay/voice.ts`)
+- **Live Activity updates**: the Mac sends the Lock Screen and Dynamic Island content (session names, the question waiting for you) through the relay to Apple Push Notification service. This content passes through the relay unencrypted; requests must be signed with your room key. (`App/Sources/Services/ActivityPublisher.swift`, `relay/activity.ts`, `relay/apns.ts`)
+- **What the relay sees**: your devices' IP addresses, a room ID derived from your iCloud key (it links your own devices to each other), connection times, and the Live Activity content above while forwarding it.
+- **How long**: nothing is written to disk. The service logs only its startup line (`relay/server.ts`), and the documented reverse-proxy setup has no access log (`relay/README.md`). Content exists in memory only while it is being forwarded.
+
+## Third parties, and only when you use the feature
+
+| When | Who | What | Code |
+|---|---|---|---|
+| Voice call with Cue | OpenAI, under your own ChatGPT/Codex login | Your voice and the call transcript. The audio goes straight from the device you talk on (Mac, iPhone or iPad) to OpenAI over WebRTC; the Mac sets up the call with your Codex login, and an iPhone or iPad reaches the Mac for that through the relay's encrypted signaling | `App/Sources/Services/VoiceWire.swift`, `VoicePeer.swift`, `VoiceRemoteMedia.swift` |
+| Sessions you start | The agent you chose (Claude Code, Codex, Pi, OpenCode, Grok Build, dsh, Antigravity), each under your own login or API key | Your prompts, attachments and the files the agent reads in your project | `CuePadKit/Sources/CueBridge/` |
+| Installing an agent from CuePad | The agent's official install script host (claude.ai, chatgpt.com, opencode.ai, pi.dev, x.ai, antigravity.google, nodejs.org) | A download request | each `*+Facts.swift` in `CuePadKit/Sources/CueBridge/`, `AgentInstaller.swift` |
+| Mac update check, hourly, and update download | GitHub | IP address, app version in the request | `App/Config/CuePad-macOS-Info.plist` (`SUFeedURL`, `SUScheduledCheckInterval`) |
+| A Markdown image link in your content is shown | The host in that link | A download request | `App/Sources/UI/Shared/Workspace/MarkdownRemoteImage.swift` |
+| Opening a Mac from the phone with UU Remote | NetEase UU Remote app (CuePad hands over a device token from UU) | Whatever UU collects under its own policy | `App/Sources/UI/Shared/Rules/MacRemote.swift` |
+| "Report a problem" | GitHub, in your browser | An issue form prefilled with CuePad version, device model and OS version; you choose what to submit | `App/Sources/Shared/AppServices.swift` |
+| TestFlight builds, and App Store builds if you opted in to share with developers | Apple, shown to the developer in App Store Connect | Crash reports and feedback you send | Apple's own |
+
+Live preview (seeing a Mac dev server or window on your phone) stays on your local network, over TLS with a pre-shared key from your iCloud (`App/Sources/Services/LiveTunnel.swift`).
+
+## Privacy manifests
+
+`PrivacyInfo.xcprivacy` in the app (`App/Sources/`) and in each iOS extension (`App/ShareExtension/`, `App/Widget/`, `App/NotificationService/`) declares no tracking, no tracking domains and no collected data types. Apple counts data as collected when it leaves the device in a form that "you and/or your third-party partners" can access beyond servicing the request ([App privacy details](https://developer.apple.com/app-store/app-privacy-details/)); per the facts above, the developer and the relay keep nothing, iCloud data is readable only by the user, and OpenAI and the agents receive data under the user's own accounts, not as CuePad's partners. If App Review reads the voice call differently, the entry to add is Audio Data, purpose App Functionality. The required-reason APIs they declare:
+
+| API category | Reason | Targets | Where |
+|---|---|---|---|
+| User defaults | CA92.1 (app's own) | app | `UserDefaults.standard` in `App/Sources/UI/Shared/Theme/Typography+Rounded.swift`, `App/Sources/UI/Shared/Components/LiteralText.swift` |
+| User defaults | 1C8F.1 (App Group shared with the extensions) | app, share, widget, notification | `App/AppGroup/LibraryLocation+App.swift` (`makeDefaults`), `App/NotificationService/NotificationService.swift`, `CuePadKit/Sources/CueStore/WorkState.swift` |
+| File timestamp | C617.1 (files in the app's or App Group's container) | app, share, widget, notification | `.contentModificationDateKey` in `App/AppGroup/CaptureQueue.swift` and `App/Sources/Services/DiagnosticArchive.swift`; `stat`/`fstat` in `CuePadKit/Sources/CueStore/AttachmentHolds.swift` (linked into every target that links CueStore) |
+| System boot time | 35F9.1 (elapsed time between in-app events) | app | `mach_absolute_time` in `App/Sources/Services/VoiceFixture.swift`; `ProcessInfo.systemUptime` in the Mac-only `App/Sources/UI/macOS/FirstClick.swift` |
+
+No disk-space or active-keyboard APIs are used. WebRTC ships its own manifest inside `WebRTC.framework`. CloudKit's `creationDate` and `modificationDate` on records are server metadata, not file timestamps.

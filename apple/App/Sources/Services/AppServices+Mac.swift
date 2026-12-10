@@ -23,6 +23,7 @@ extension AppServices {
         follow(stopping: { String(localized: "Agent 的状态不再记下：手机与 iPad 上的会话停在出错前，重开 CuePad 再试") }, stopsWork: true) {
             try await self.consumeSessionChanges(sessionChanges)
         }
+        publishRemoteControl()
         follow(stopping: { String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试") }, stopsWork: true) {
             try await self.executor.start()
         }

@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import CuePad
 
-@Suite(.releasesLibraries)
+@Suite(.releasesLibraries, .pinnedPi)
 struct AuthIsolationTests {
     @Test func Claude授权未返回或已失效_GPT仍能发话换模型_主动查额度明确失败() async throws {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/auth-isolation.ts")
