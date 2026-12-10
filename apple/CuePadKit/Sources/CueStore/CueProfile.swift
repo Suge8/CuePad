@@ -56,14 +56,14 @@ extension CueProfile: Record, SyncedColumns {
 }
 
 public enum CueEnableError: LocalizedError, Equatable {
-  case noRuntime(String)
+  case noRuntime(cue: String, why: String)
   case runsElsewhere(String)
   case unsynced
   case noMac
 
   public var errorDescription: String? {
     switch self {
-    case .noRuntime(let why): String(localized: "没有能当 Cue 的 Agent：\(why)")
+    case .noRuntime(let cue, let why): String(localized: "没有能当 \(cue) 的 Agent：\(why)")
     case .runsElsewhere(let name): String(localized: "正在「\(name)」上运行，改过来要先确认")
     case .unsynced: String(localized: "还没和 iCloud 同步完")
     case .noMac: String(localized: "还没有哪台 Mac 可以运行 Cue")

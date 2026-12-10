@@ -127,6 +127,6 @@ struct CueEnding: View {
     }
 
     private func figure(speaking: Bool) -> some View {
-        LiveFigure(live: speaking ? nil : FigureLive(cue: workspace.cue.presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking))
+        LiveFigure(live: speaking ? nil : FigureLive(cue: workspace.cue.presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking), onSky: true)
     }
 }

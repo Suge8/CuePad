@@ -4,7 +4,7 @@ import Foundation
 
 extension AppServices {
     func startAlerts() {
-        follow(reporting: { .syncUnavailable(String(localized: "Cue 留给你回的会话没能推到手机：\(String(describing: $0))")) }) { [store, hostID] in
+        follow(stopping: { String(localized: "留给你回的会话不再推到手机") }) { [store, hostID] in
             var known: Set<CueLeft>?
             for try await left in store.observe({ try $0.sessionsLeftToYou() }) {
                 defer { known = left }

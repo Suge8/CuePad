@@ -55,7 +55,7 @@ struct CueVoiceSetting: View {
     }
 }
 
-/// 通话声音标签后的琥珀点：通不了话时出现，点它长出气泡写原因与下一步。
+/// 通话声音标签后：通不了话时出现，琥珀点连着原因（“请先在 Mac 上登录 Codex”），点它长出气泡写为什么要 Codex。
 struct VoiceBlockDot: View {
     let issue: VoiceIssue
     @Environment(\.palette) private var palette
@@ -63,8 +63,12 @@ struct VoiceBlockDot: View {
 
     var body: some View {
         Button { shown.toggle() } label: {
-            StatusDot(color: palette.waiting)
-                .padding(Spacing.item).contentShape(.rect)
+            HStack(spacing: Spacing.glyph) {
+                StatusDot(color: palette.waiting)
+                Text(issue.message).foregroundStyle(palette.ink2)
+            }
+            .font(Typography.meta)
+            .padding(Spacing.item).contentShape(.rect)
         }
         .padding(-Spacing.item)
         .buttonStyle(PressStyle(.inline))
@@ -73,7 +77,7 @@ struct VoiceBlockDot: View {
         .bubble($shown) {
             SettingBubble(title: CueVoiceSetting.title, width: 280) {
                 Text(verbatim: String(localized: issue.message))
-                Text(verbatim: String(localized: "要用 ChatGPT 账号登录，API Key 不行"))
+                Text(verbatim: String(localized: "通话用的是 Codex（OpenAI）的实时语音：在 Mac 上装好 Codex，用 ChatGPT 账号登录，API Key 不行"))
             }
         }
     }

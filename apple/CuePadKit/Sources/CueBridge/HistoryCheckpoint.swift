@@ -28,6 +28,8 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     /// 你说的一句、还在等它的投送请求 id：Grok 把发它的请求 id 写在它之后的那几行上（`GrokHistory`），等到下一行再照常 `said`
     var held: Held?
     var cache = CacheTrack()
+    /// 读到现在有几行读不懂（`History.Transcript.unreadable`）：索引器据此在诊断里记一笔
+    public internal(set) var unreadable = 0
 
     struct CacheTrack: Sendable, Codable, Equatable {
         var lastRead: Int?
@@ -39,7 +41,7 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     }
 
     struct ReadRules: Codable, Equatable {
-        static let current = 7
+        static let current = 8
         let version: Int
 
         init() { version = Self.current }
