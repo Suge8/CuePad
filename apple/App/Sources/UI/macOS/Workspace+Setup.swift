@@ -40,7 +40,7 @@ extension Workspace {
         let agents = services.agents
         var failure: String?
         switch agents.jobs[kind] {
-        case .installing(let since, let line): return .installing(since: since, line: line)
+        case .installing(let since, let stage): return .installing(since: since, stage: stage)
         case .loggingIn: return .loggingIn
         case .failed(let why): failure = why
         case nil: break
@@ -113,7 +113,7 @@ enum SetupStep: Equatable {
     case checking
     case install(String?)
     case needs(InstallPrerequisite)
-    case installing(since: Date, line: String?)
+    case installing(since: Date, stage: InstallStage?)
     case logIn(String?)
     case loggingIn
     case connect
