@@ -18,6 +18,8 @@ final class LiveRemote {
 
     private struct Watch {
         let host: String
+        /// 这一次看的代号：关掉之后还卡在发送里的旧一轮回来时只认自己这一代，不碰马上重开的新一代（不然它把新一轮等着的续体盖掉，新一轮再也不醒）
+        let round = UUID()
         var viewers = 0
         var opens = 0
         var loop: Task<Void, Never>?
@@ -47,7 +49,7 @@ final class LiveRemote {
         if open { watch.opens += 1 }
         let starts = watch.loop == nil
         watches[sessionID] = watch
-        if starts { watches[sessionID]?.loop = Task { await self.ask(sessionID) } } else if open { renew(sessionID) }
+        if starts { watches[sessionID]?.loop = Task { [round = watch.round] in await self.ask(sessionID, round) } } else if open { renew(sessionID) }
         let (cancelled, keep) = AsyncStream<Never>.makeStream()
         await withTaskCancellationHandler {
             for await _ in cancelled {}
@@ -79,16 +81,19 @@ final class LiveRemote {
         }
     }
 
-    private func ask(_ sessionID: String) async {
+    private func current(_ sessionID: String, _ round: UUID) -> Bool { watches[sessionID]?.round == round }
+
+    private func ask(_ sessionID: String, _ round: UUID) async {
         let channel = VoiceSessionID(UUID())
-        while !Task.isCancelled, watches[sessionID] != nil {
-            await send(sessionID, channel: channel)
-            await pause(sessionID)
-            if let at = watches[sessionID]?.answeredAt, ContinuousClock.now - at > LiveSignal.lease { answers[sessionID] = nil }
+        while !Task.isCancelled, current(sessionID, round) {
+            await send(sessionID, round, channel: channel)
+            guard current(sessionID, round) else { return }
+            await pause(sessionID, round)
+            if current(sessionID, round), let at = watches[sessionID]?.answeredAt, ContinuousClock.now - at > LiveSignal.lease { answers[sessionID] = nil }
         }
     }
 
-    private func pause(_ sessionID: String) async {
+    private func pause(_ sessionID: String, _ round: UUID) async {
         guard watches[sessionID]?.owed == false else {
             watches[sessionID]?.owed = false
             return
@@ -98,22 +103,26 @@ final class LiveRemote {
             self?.renew(sessionID)
         }
         await withCheckedContinuation { waiting in
-            if watches[sessionID] == nil { waiting.resume() } else { watches[sessionID]?.waiting = waiting }
+            if current(sessionID, round) { watches[sessionID]?.waiting = waiting } else { waiting.resume() }
         }
         timer.cancel()
     }
 
-    private func send(_ sessionID: String, channel: VoiceSessionID) async {
+    private func send(_ sessionID: String, _ round: UUID, channel: VoiceSessionID) async {
         guard let watch = watches[sessionID] else { return }
         guard let signaling = signaling(), case .ready = signaling.voiceAvailability else { return held(sessionID) }
-        guard (try? await store.macOnline(watch.host)) == true else { return unreachable(sessionID) }
+        let online = (try? await store.macOnline(watch.host)) == true
+        guard current(sessionID, round) else { return }
+        guard online else { return unreachable(sessionID) }
         let request = UUID()
         watches[sessionID]?.asked = request
         do {
             let peer = try await signaling.resolveVoicePeer(VoiceDeviceID(watch.host))
+            guard current(sessionID, round) else { return }
             let open = (watches[sessionID]?.opens ?? 0) > 0
             try await signaling.sendVoice(.live(signal: .watch(request: request, session: sessionID, open: open)), session: channel, to: peer)
         } catch {
+            guard current(sessionID, round) else { return }
             guard case .ready = signaling.voiceAvailability else { return held(sessionID) }
             unreachable(sessionID)
         }
