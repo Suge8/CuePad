@@ -90,13 +90,13 @@ extension MacSyncTests {
     func 请求停止_结束_改配置写给会话所在的Mac() async throws {
         try await StateRecorder(store: services.store, hostID: "mac-other").update(sessionID: "far", state: .thinking, title: "远处")
         let session = try #require(try await services.store.allSessionStates().first)
-        let stop = try await services.stop(session)
+        let stop = try await services.stop(SessionAddress(session))
         #expect(stop.hostID == "mac-other" && stop.mode == .known(.stop) && stop.target.ref == "far")
 
         let end = try await services.end(session)
         #expect(end.hostID == "mac-other" && end.mode == .known(.end) && end.target.ref == "far")
 
-        let config = try await services.configure(SessionConfig(thinking: .low), for: session)
+        let config = try await services.configure(SessionConfig(thinking: .low), for: SessionAddress(session))
         #expect(config.hostID == "mac-other" && config.config == SessionConfig(thinking: .low) && config.target.ref == "far")
     }
 

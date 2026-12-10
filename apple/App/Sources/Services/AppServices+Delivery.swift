@@ -94,22 +94,22 @@ extension AppServices {
         }
     }
 
-    func configure(_ config: SessionConfig, for session: SessionState) async throws -> DeliveryRequest {
-        try await request(on: session.hostID) { try await store.requestConfig(config, to: session.target, on: session.hostID) }
+    func configure(_ config: SessionConfig, for session: SessionAddress) async throws -> DeliveryRequest {
+        try await request(on: session.host) { try await store.requestConfig(config, to: session.target, on: session.host) }
     }
 
     @discardableResult
     func rename(_ session: SessionState, to name: String) async throws -> DeliveryRequest {
         guard let name = SessionRename.clean(name) else { throw CueStoreError.blankDeliveryContent }
-        return try await configure(SessionConfig(name: name), for: session)
+        return try await configure(SessionConfig(name: name), for: SessionAddress(session))
     }
 
     func end(_ session: SessionState) async throws -> DeliveryRequest {
         try await request(on: session.hostID) { try await store.requestEnd(of: session.target, on: session.hostID) }
     }
 
-    func stop(_ session: SessionState) async throws -> DeliveryRequest {
-        try await request(on: session.hostID) { try await store.requestStop(of: session.target, on: session.hostID) }
+    func stop(_ session: SessionAddress) async throws -> DeliveryRequest {
+        try await request(on: session.host) { try await store.requestStop(of: session.target, on: session.host) }
     }
 
     func retry(_ session: SessionState) async throws -> DeliveryRequest {

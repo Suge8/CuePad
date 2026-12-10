@@ -17,6 +17,36 @@ nonisolated enum ReplyButton: Equatable {
     case send(DeliveryMode)
 }
 
+/// 回复栏（`ReplyBar`）摆出来、发出去要的那几项，从会话记录在这里算一次。回复栏只收它、不收整条记录：
+/// 流式输出时记录每一步都变（在做什么、工具步），这几项不变，回复栏就不跟着重建；回复栏要多用一项，先加到这里。
+nonisolated struct ReplyFacts: Equatable {
+    let id: UUID
+    let address: SessionAddress
+    let projectID: UUID?
+    let title: String
+    let ended: Bool
+    /// 这一轮在跑：此时发出的话会打断它
+    let turnRunning: Bool
+    let canStop: Bool
+    let working: Bool
+    let reply: ReplyMode
+    let off: MacUnreachable?
+
+    init(_ session: SessionState, at moment: Speech.Moment) {
+        id = session.id
+        address = SessionAddress(session)
+        projectID = session.projectID
+        title = session.title
+        ended = session.state == .known(.ended)
+        turnRunning = session.runtimeState.known?.isTurnRunning == true
+        canStop = session.canStop
+        working = session.runtimeState.isWorking
+        reply = MacDelivery.reply(to: session)
+        off = session.remoteOff(at: moment).map { MacUnreachable(mac: $0, remoteOff: true) }
+            ?? session.macOff(at: moment).map { MacUnreachable(mac: $0, remoteOff: false) }
+    }
+}
+
 nonisolated enum MacDelivery {
     static func endProgress(_ requests: [DeliveryRequest], at moment: Speech.Moment) -> Speech.Trip? {
         let ends = requests.filter { $0.mode == .known(.end) }.map { Speech.trip($0, at: moment) }
@@ -69,8 +99,8 @@ nonisolated enum MacDelivery {
         }
     }
 
-    static func button(for session: SessionState, hasDraft: Bool, command: Bool = false) -> ReplyButton? {
-        switch reply(to: session) {
+    static func button(for session: ReplyFacts, hasDraft: Bool, command: Bool = false) -> ReplyButton? {
+        switch session.reply {
         case .answer: return .answer
         case .message:
             if session.canStop, !hasDraft { return .stop }

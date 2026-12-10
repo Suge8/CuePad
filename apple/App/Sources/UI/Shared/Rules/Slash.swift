@@ -33,21 +33,21 @@ nonisolated enum Slash {
 
     static func insertion(for command: SlashCommand) -> String { "/\(command.name) " }
 
-    @MainActor static func line(of draft: ComposerDraft, in commands: [SlashCommand], for session: SessionState) -> String? {
+    @MainActor static func line(of draft: ComposerDraft, in commands: [SlashCommand], agent: Open<AgentKind>) -> String? {
         let start = draft.text.drop { $0.isWhitespace }
         guard start.hasPrefix("/"), !draft.hasFiles else { return nil }
         let name = start.dropFirst().prefix { !$0.isWhitespace }
-        guard commands.contains(where: { $0.name == name && !speaks($0, in: session) }) else { return nil }
+        guard commands.contains(where: { $0.name == name && !speaks($0, agent: agent) }) else { return nil }
         return invocation(start, then: draft.attachments.map(\.content))
     }
 
     /// 草稿是用模板或技能说的一句（清单里 `speaks` 的那些）时它的存储格式正文：Agent 只认开头的 `/名字`，所以你打的那行排最前，
     /// 带上的卡片与批注接在后面当参数（`invocation`），附件在最后。不是时为 nil（按 `ComposerDraft.stored` 发）。
-    @MainActor static func said(_ draft: ComposerDraft, in commands: [SlashCommand], for session: SessionState) -> String? {
+    @MainActor static func said(_ draft: ComposerDraft, in commands: [SlashCommand], agent: Open<AgentKind>) -> String? {
         let start = draft.text.drop { $0.isWhitespace }
         guard start.hasPrefix("/") else { return nil }
         let name = start.dropFirst().prefix { !$0.isWhitespace }
-        guard commands.contains(where: { $0.name == name && speaks($0, in: session) }) else { return nil }
+        guard commands.contains(where: { $0.name == name && speaks($0, agent: agent) }) else { return nil }
         return StoredBody.make(text: invocation(start, then: draft.attachments.map(\.content) + [ReplyNote.message(draft.notes, said: "")]), files: draft.files)
     }
 
@@ -63,8 +63,8 @@ nonisolated enum Slash {
     /// 这条命令是你说的话：提示词模板与技能，且这家说话时能把它连同请求 id 交出——Pi 由桥扩展展开（`expandPromptTemplates`），
     /// Codex 在 `CodexRuntime` 里认 `skill:`。OpenCode 的命令端点不收消息 id（展开出的那条认不回请求，气泡会一直挂着），
     /// 它的模板仍是命令，以端点执行完的回执为送达；Claude Code、Grok Build、dsh 报的命令都是内置。
-    static func speaks(_ command: SlashCommand, in session: SessionState) -> Bool {
-        guard session.agent != .known(.opencode) else { return false }
+    static func speaks(_ command: SlashCommand, agent: Open<AgentKind>) -> Bool {
+        guard agent != .known(.opencode) else { return false }
         return command.source == .known(.prompt) || command.source == .known(.skill)
     }
 }

@@ -12,7 +12,7 @@ struct BoardRescue: View {
             switch SessionRescue.of(session) {
             case .usage(let url): Link(destination: url) { face { Text("管理用量").font(Typography.label).padding(.horizontal, Spacing.group) } }
             case .retry: Button { workspace.retry(session) } label: { face { RescueDisc.glyph(.retry, "重试") } }
-            case .compact: Button { workspace.compact(session) } label: { face { RescueDisc.glyph(.compacting, "现在压缩") } }
+            case .compact: Button { workspace.compact(SessionAddress(session)) } label: { face { RescueDisc.glyph(.compacting, "现在压缩") } }
             case nil: EmptyView()
             }
         }

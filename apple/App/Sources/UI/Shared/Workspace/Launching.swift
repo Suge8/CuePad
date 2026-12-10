@@ -27,4 +27,5 @@ final class Launching {
 
 extension SendingTarget {
     init(_ session: SessionState) { self.init(host: session.hostID, target: session.target) }
+    init(_ session: SessionAddress) { self.init(host: session.host, target: session.target) }
 }

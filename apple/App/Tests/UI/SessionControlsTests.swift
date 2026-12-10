@@ -42,25 +42,25 @@ struct SessionControlsTests {
 
     @Test func 换模型_立即显示新值_没换成回到当前值写原因_再做别的就不再说_结束了照样能换() async throws {
         let atlas = try await session()
-        let request = try await app.services.configure(SessionConfig(model: luna.key, thinking: .high), for: atlas)
+        let request = try await app.services.configure(SessionConfig(model: luna.key, thinking: .high), for: SessionAddress(atlas))
         #expect(try await shown(atlas) == ConfigShown(model: luna, thinking: .high, pending: true, failure: nil))
 
         _ = try await execute(request, failing: "Pi 没在运行")
         #expect(try await shown(atlas) == ConfigShown(model: opus, thinking: .low, pending: false, failure: "没换成 Luna：Pi 没在运行"))
-        _ = try await app.services.stop(atlas)
+        _ = try await app.services.stop(SessionAddress(atlas))
         #expect(try await shown(atlas).failure == nil)
 
         try await StateRecorder(store: store, hostID: "mac-a").end(sessionID: "atlas")
         let ended = try #require(try await store.allSessionStates().first)
         #expect(ended.state == .known(.ended))
-        _ = try await app.services.configure(SessionConfig(model: luna.key), for: ended)
+        _ = try await app.services.configure(SessionConfig(model: luna.key), for: SessionAddress(ended))
         #expect(try await shown(ended).model == luna)
     }
 
     @Test func 换模型还在路上_后发的改强度没换成_仍显示要换的模型_送达后强度收进新模型有的档() async throws {
         let atlas = try await session()
-        let switching = try await app.services.configure(SessionConfig(model: luna.key), for: atlas)
-        let thinking = try await app.services.configure(SessionConfig(thinking: .high), for: atlas)
+        let switching = try await app.services.configure(SessionConfig(model: luna.key), for: SessionAddress(atlas))
+        let thinking = try await app.services.configure(SessionConfig(thinking: .high), for: SessionAddress(atlas))
         let confirm = AsyncStream<Void>.makeStream()
         let executor = DeliveryExecutor(store: store, hostID: "mac-a", onIssue: { _ in }) { [stream = confirm.stream] request, _ in
             guard request.id == switching.id else { return .failed(.verbatim("Pi 没在运行")) }
