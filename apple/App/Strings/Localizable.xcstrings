@@ -2,21 +2,15 @@
   "sourceLanguage" : "zh-Hans",
   "strings" : {
     "" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     " " : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "!" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "# 做事的标准\n\n- 把这个项目当成你自己的作品：分析要彻底，建议要大胆。\n- 版本与 API 用法查一手来源，不凭印象。\n- 修根因，不打表面补丁；同一根因的其他出现处一并修。\n- 用当下最轻的做法：不加用不到的抽象、中间层与配置，不为不会发生的情况写防御。\n- 同一条规则、配置、状态只留一个权威来源；这次改动造成的死代码、过时的文档与测试一并删掉。\n- 只做被要求的；看到范围外的问题，在回复末尾提一句，不顺手改。\n- 测试只写覆盖用户可见行为的，不为凑数写。\n- 验证只跑一次能覆盖这次改动的检查；没验到的写明没验。\n- 界面沿用项目已有的组件与设计语言：标题直接说内容，不加不带信息的说明句与小标签，一屏一个焦点。\n- 推送、发布、删除数据这类收不回的事，做之前先问。\n" : {
@@ -36,15 +30,11 @@
       }
     },
     "$ swift test --filter Reconnect\nExecuted 4 tests, with 0 failures (0.90s)" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "%@" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "%@ %@" : {
@@ -1347,9 +1337,7 @@
       }
     },
     "%lld" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "%lld 个任务没做完" : {
@@ -1616,6 +1604,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 分钟"
+          }
+        }
+      }
+    },
+    "%lld 分钟还没装完，停下了；多半是网络慢，换个网络再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still not done after %lld minutes, so it stopped. The network is likely slow; try another one"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟还没装完，停下了；多半是网络慢，换个网络再试"
           }
         }
       }
@@ -2313,9 +2317,7 @@
       }
     },
     "Agent" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "Agent 交文件" : {
@@ -3130,22 +3132,6 @@
         }
       }
     },
-    "Codex 在沙箱里跑命令，写入 CuePad 时会请你批准。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex runs commands in a sandbox and asks for your approval before writing to CuePad."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex 在沙箱里跑命令，写入 CuePad 时会请你批准。"
-          }
-        }
-      }
-    },
     "Codex 拒绝了：%@" : {
       "localizations" : {
         "en" : {
@@ -3275,9 +3261,7 @@
       }
     },
     "Cue" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "Cue 已经收到这句了，撤不回" : {
@@ -3393,9 +3377,7 @@
       }
     },
     "CuePad" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "CuePad %@ 已下好，点侧栏底下的更新钮装" : {
@@ -3410,6 +3392,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CuePad %@ 已下好，点侧栏底下的更新钮装"
+          }
+        }
+      }
+    },
+    "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad has no model of its own. %@ and your tasks run on a coding agent you're signed in to on this Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。"
           }
         }
       }
@@ -4317,9 +4315,7 @@
       }
     },
     "me@example.com" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "opencode serve --stdio 没有报出地址" : {
@@ -4409,45 +4405,31 @@
       }
     },
     "staging-2.roundtable.app" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "{{%@}}" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "¥0" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "¥198" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "¥68" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "·" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "••••••" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "↩ 打开" : {
@@ -4483,9 +4465,7 @@
       }
     },
     "✓" : {
-      "localizations" : {
-
-      },
+      "localizations" : {},
       "shouldTranslate" : false
     },
     "、" : {
@@ -4548,6 +4528,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%1$@」上接好了 %2$@。"
+          }
+        }
+      }
+    },
+    "「%@」上还没有能用的 Agent，在那台 Mac 的 CuePad 里接入一个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No agent is ready on “%@” yet. Connect one in CuePad on that Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」上还没有能用的 Agent，在那台 Mac 的 CuePad 里接入一个"
           }
         }
       }
@@ -5920,6 +5916,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从 iCloud 取来"
+          }
+        }
+      }
+    },
+    "以后再说" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后再说"
           }
         }
       }
@@ -7444,22 +7456,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "内置"
-          }
-        }
-      }
-    },
-    "再在它上面接一个 Agent，我借它的手干活。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connect an agent on it. I work through its hands."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再在它上面接一个 Agent，我借它的手干活。"
           }
         }
       }
@@ -10636,6 +10632,22 @@
         }
       }
     },
+    "在那台 Mac 的 CuePad 里装好并登录一个 Agent，比如 Claude Code 或 Codex。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In CuePad on that Mac, install and sign in to one, like Claude Code or Codex."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Mac 的 CuePad 里装好并登录一个 Agent，比如 Claude Code 或 Codex。"
+          }
+        }
+      }
+    },
     "在项目里建一个指向 AGENTS.md 的 CLAUDE.md" : {
       "localizations" : {
         "en" : {
@@ -11100,50 +11112,18 @@
         }
       }
     },
-    "安装中，可能要几分钟" : {
+    "安装脚本出错退出了（退出码 %d），没说原因" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installing; this may take a few minutes"
+            "value" : "The installer quit with code %d and didn't say why"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "安装中，可能要几分钟"
-          }
-        }
-      }
-    },
-    "安装没成功" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installation failed"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装没成功"
-          }
-        }
-      }
-    },
-    "安装超时" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installation timed out"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装超时"
+            "value" : "安装脚本出错退出了（退出码 %d），没说原因"
           }
         }
       }
@@ -13828,18 +13808,18 @@
         }
       }
     },
-    "找到你的「%@」了。" : {
+    "找到你的「%@」了，但它上面还没有我能用的 Agent。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Found your “%@”."
+            "value" : "Found your “%@”, but it has no agent I can use yet."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "找到你的「%@」了。"
+            "value" : "找到你的「%@」了，但它上面还没有我能用的 Agent。"
           }
         }
       }
@@ -17208,6 +17188,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下载 CuePad %@"
+          }
+        }
+      }
+    },
+    "正在下载官方安装包，可能要几分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading the official installer. This can take a few minutes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载官方安装包，可能要几分钟"
           }
         }
       }
@@ -21236,6 +21232,22 @@
         }
       }
     },
+    "装别的 Agent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install another agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "装别的 Agent"
+          }
+        }
+      }
+    },
     "装好了，但找不到 %@" : {
       "localizations" : {
         "en" : {
@@ -22960,6 +22972,22 @@
         }
       }
     },
+    "还没有能用的 Agent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No agent ready yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有能用的 Agent"
+          }
+        }
+      }
+    },
     "还没有额度" : {
       "localizations" : {
         "en" : {
@@ -23576,22 +23604,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 Mac"
-          }
-        }
-      }
-    },
-    "这台 Mac 上开不了会话：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can't start a session on this Mac: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这台 Mac 上开不了会话：%@"
           }
         }
       }
@@ -24792,22 +24804,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话连接超时"
-          }
-        }
-      }
-    },
-    "那台 Mac 上开不了会话：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can't start a session on that Mac: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台 Mac 上开不了会话：%@"
           }
         }
       }

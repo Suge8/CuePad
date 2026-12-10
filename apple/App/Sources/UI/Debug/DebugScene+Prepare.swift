@@ -186,9 +186,13 @@ extension DebugScene {
 
     private static func seedOneMac(_ store: CueStore) async throws {
         guard let mac = args.mac else { return }
-        let bare = mac == "bare"
-        let agents = bare ? [] : [AgentKind.claudeCode, .codex].map { MacAgent(kind: $0, model: nil, models: []) }
-        let problems = bare ? AgentKind.allCases.map { MacAgentProblem(kind: $0, reason: .notInstalled) } : []
+        let agents: [MacAgent], problems: [MacAgentProblem]
+        switch mac {
+        case "bare": (agents, problems) = ([], AgentKind.allCases.map { MacAgentProblem(kind: $0, reason: .notInstalled) })
+        case "signedout":
+            (agents, problems) = ([MacAgent(kind: .agy, model: nil, models: [])], AgentKind.allCases.filter(\.canBeCue).map { MacAgentProblem(kind: $0, reason: .notLoggedIn) })
+        default: (agents, problems) = ([AgentKind.claudeCode, .codex].map { MacAgent(kind: $0, model: nil, models: []) }, [])
+        }
         _ = try await store.recordMacAgents(host: "debug-mac", name: String(localized: "MacBook Pro", table: "Demo"), agents, problems: problems)
     }
 

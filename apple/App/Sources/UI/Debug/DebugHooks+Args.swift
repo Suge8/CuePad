@@ -69,7 +69,8 @@ nonisolated struct DebugArgs: Decodable {
     let liveActivity: Bool
     /// `-CuePadLongChat YES`：演示对话前面多 110 轮更早的来回（比 Cue 页读得到的 `CueThread.limit` 条多：来一句新的，最早那条就掉出去，同真实库）（看 Cue 页往上翻与对话目录）
     let longChat: Bool
-    /// `-CuePadMac agents|bare`：库里写下一台 Mac「MacBook Pro」，接了 Claude Code 与 Codex，或一家都没接（bare）
+    /// `-CuePadMac agents|bare|signedout`：库里写下一台 Mac「MacBook Pro」，接了 Claude Code 与 Codex，或一家都没接（bare），
+    /// 或只有当不了 Cue 的 Antigravity 能用、别家都没登录（signedout）
     let mac: String?
     /// `-CuePadManyTasks <条数>`：给 `-CuePadProject` 那个项目再加这么多条待办（没做完的还不到这么多时），量任务多时的项目页（`xc.sh perf ios 3 -CuePadManyTasks 150 -CuePadProject CuePad`）
     let manyTasks: Int

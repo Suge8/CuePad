@@ -1,14 +1,18 @@
 import CueStore
 import SwiftUI
 
+/// 建议里只点名接入了的 Agent：只接了 Codex 的人看到“让 Antigravity…”会以为得再装一家。接入记在 Mac 本机的设置里，
+/// 所以只有 Cue 就在这台 Mac 上时点名；手机上、Cue 在别的 Mac 上时说不带名字的那几句。
 struct CueStarters: View {
     @Environment(Workspace.self) private var workspace
+    #if os(macOS)
     @Environment(AppServices.self) private var services
     @State private var agents: MacAgents?
+    #endif
 
     var body: some View {
         VStack(alignment: .trailing, spacing: Spacing.item) {
-            ForEach(Self.lines(agents?.agents.map(\.kind) ?? []), id: \.self) { line in
+            ForEach(Self.lines(named), id: \.self) { line in
                 Button {
                     workspace.cue.draft.text = line
                     workspace.cueFocusPending = true
@@ -18,9 +22,20 @@ struct CueStarters: View {
                 .buttonStyle(ControlButtonStyle(kind: .glass))
             }
         }
-        .observing(services.store, id: workspace.cue.hostID, into: $agents, onError: workspace.fail) { [host = workspace.cue.hostID] in
-            try $0.macAgents(on: host ?? "")
+        #if os(macOS)
+        .observing(services.store, id: workspace.cue.hostID, into: $agents, onError: workspace.fail) { [host = services.hostID] in
+            try $0.macAgents(on: host)
         }
+        #endif
+    }
+
+    private var named: [AgentKind] {
+        #if os(macOS)
+        guard workspace.cue.hostID == services.hostID else { return [] }
+        return (agents?.kinds ?? []).filter(services.isConnected)
+        #else
+        []
+        #endif
     }
 
     static func lines(_ agents: [AgentKind]) -> [String] {

@@ -18,7 +18,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
     static let log = Logger(subsystem: AppIdentity.id, category: "codex")
     let bridge: Bridge
     private let paths: AgentPaths
-    private let brief: String
+    let brief: SessionBrief
     let codex: @Sendable () async -> URL?
     private let locate: @Sendable () async -> ExecutableLocator
     var tracked: [Session.ID: Tracked] = [:]
@@ -42,7 +42,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
     let timing: Timing
 
     public init(
-        bridge: Bridge, paths: AgentPaths, brief: String, codex: @escaping @Sendable () async -> URL?,
+        bridge: Bridge, paths: AgentPaths, brief: SessionBrief, codex: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system }, timing: Timing = .system
     ) {
         self.timing = timing
@@ -140,7 +140,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
     private func threadSettings(in directory: String, on rpc: CodexRPC) async throws -> [String: JSONValue] {
         let read = try await rpc.call("config/read", ["cwd": .string(directory)])
         let origins = read["origins"]?.object ?? [:]
-        let instructions = [read["config"]?["developer_instructions"]?.string, brief].compactMap(\.self).joined(separator: "\n\n")
+        let instructions = [read["config"]?["developer_instructions"]?.string, brief.text].compactMap(\.self).joined(separator: "\n\n")
         let sandbox: [String: JSONValue] = origins.keys.contains("sandbox_mode") || origins.keys.contains("default_permissions") ? [:] : ["sandbox": "workspace-write"]
         return sandbox.merging(["developerInstructions": .string(instructions)]) { $1 }
     }

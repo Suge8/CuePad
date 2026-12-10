@@ -93,13 +93,21 @@ enum LaunchStatus {
 
 struct LaunchStatusLine: View {
     let status: LaunchStatus
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
         Group {
             switch status {
             case .noMac: MacInputNotice(noMac: true)
-            case .noAgents(let agents): Text(verbatim: String(localized: "\(agents.shownName)：\(agents.whyNone)")).foregroundStyle(palette.ink3)
+            case .noAgents(let agents):
+                let here = agents.hostID == workspace.localHost
+                HStack(spacing: Spacing.item) {
+                    Text(SendError.noAgent(mac: here ? nil : agents.shownName).localizedDescription).foregroundStyle(palette.ink3)
+                    if here, let connect = workspace.connectAgents {
+                        Button(connect.title) { workspace.run(connect) }.buttonStyle(PressStyle(.inline)).font(Typography.metaBold)
+                    }
+                }
             case .phase(.failed(let failure)): Text(failure.text).foregroundStyle(palette.failure)
             case .phase(.unconfirmed(let reason)): Text(verbatim: reason).foregroundStyle(palette.ink3)
             case .phase(.missing): Text("上一次开会话的结果已经查不到了").foregroundStyle(palette.ink3)

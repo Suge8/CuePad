@@ -226,10 +226,10 @@ final class MacExecutor {
 
     private func workspace(of project: UUID) async throws -> URL {
         if let path = try await store.directory(of: project) { return URL(filePath: path, directoryHint: .isDirectory) }
-        guard let name = try await store.project(project)?.name else { throw SendError.projectNotHere }
-        let directory = workspaces.directory(for: name)
+        guard let project = try await store.project(project) else { throw SendError.projectNotHere }
+        let directory = workspaces.directory(for: project)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try await store.setDirectory(directory.path(percentEncoded: false), for: project)
+        try await store.setDirectory(directory.path(percentEncoded: false), for: project.id)
         return directory
     }
 
