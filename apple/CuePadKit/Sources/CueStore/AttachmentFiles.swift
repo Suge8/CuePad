@@ -169,11 +169,15 @@ public struct Attachment: Identifiable, Equatable, Sendable {
   public var key: String { AttachmentKey.make(hash: hash, format: format) }
 }
 
-extension Attachment: Record, SyncedColumns {
+extension Attachment: Record {
   static let table = Table.attachments
-  static let fields: [Field] = [.plain("id"), .plain("hash"), .plain("byteCount"), .plain("format"), .plain("createdAt"), .plain("modifiedAt")]
-  var bindings: [any SQLBindable] { [id, hash, byteCount, format, createdAt, modifiedAt] }
-  init(row: Row) {
-    self.init(id: row.uuid(0), hash: row.text(1), byteCount: Int(row.int(2)), format: row.text(3), createdAt: row.date(4), modifiedAt: row.date(5))
+  static let columns = RecordColumns<Attachment>(
+    .id(\.id), .plain("hash", \.hash), .plain("byteCount", \.byteCount), .plain("format", \.format), .plain("createdAt", \.createdAt),
+    .plain("modifiedAt", \.modifiedAt), .maintained("registeredHere", "INTEGER"),
+  )
+  init(row: RecordRow<Attachment>) {
+    self.init(
+      id: row[\.id], hash: row[\.hash], byteCount: row[\.byteCount], format: row[\.format], createdAt: row[\.createdAt],
+      modifiedAt: row[\.modifiedAt])
   }
 }

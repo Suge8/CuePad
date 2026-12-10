@@ -11,7 +11,7 @@
 ///   引用完整性由写入逻辑维护（同一事务内清理），同哈希附件的并发重复可容忍；
 /// - 列只用 TEXT / INTEGER，能直接映射 CKRecord 字段。
 ///
-/// 同步表的列与去向（明文、加密、只留本机）见 `Table.syncedFields`、`Table.localColumns`。
+/// 每张表的列与去向（明文、加密、只留本机）在它的记录类型上声明一次（`Record.columns`，`RecordColumn`），建表、读写与同步都从那里推出。
 ///
 /// 本机表（不同步）：`Table.synced` 之外的表，另有 piProcesses、syncRecords、syncState，以及 searchIndex（FTS5，由触发器随同步表维护，可随时重建）；
 /// cueSummaries 是 Cue 记忆的摘要缓存，可随时丢弃重建。

@@ -134,43 +134,42 @@ extension SessionState {
   public var shortID: String { String(sessionID.prefix(8)) }
 }
 
-extension SessionState: Record, SyncedColumns {
+/// 按会话一条；notify 是明文通知标志，服务端订阅按它触发手机通知。
+extension SessionState: Record {
   static let table = Table.piSessionStates
   static let recapColumns: Set<String> = ["lastPrompt", "lastReply", "pendingPrompt", "pendingTools", "answeredAt"]
   /// 不摆这一轮过程的读取（会话列表、看板）读的列：过程读成空、修改时刻读成 0，不登记这两列，流式每一步只改它们时不醒。
-  static let listed = columns.map { $0 == "pendingTools" ? "NULL" : $0 == "modifiedAt" ? "0" : $0 }.joined(separator: ", ")
-  static let fields: [Field] = [
-    .plain("id"), .plain("sessionID"), .plain("hostID"), .encrypted("title"), .plain("projectID"), .plain("state"),
-    .encrypted("detail"), .plain("stateSince"), .plain("createdAt"), .plain("modifiedAt"), .plain("notify"), .encrypted("folder"),
-    .encrypted("lastPrompt"), .encrypted("lastReply"), .encrypted("question"), .plain("busySince"), .encrypted("launchToken"),
-    .plain("hosted"), .encrypted("subagents"), .encrypted("pendingPrompt"), .encrypted("model"), .encrypted("thinking"),
-    .encrypted("context"), .plain("agent"), .plain("catalogID"), .encrypted("pendingTools"), .plain("turnStartedAt"),
-    .plain("answeredAt"), .plain("failure"), .plain("bootID"), .encrypted("fast"), .plain("createdForTaskID"),
-    .plain("turnDelivery"), .plain("turnByCue"), .plain("restoredAt"),
-  ]
-  var bindings: [any SQLBindable] {
-    [id, sessionID, hostID, title, projectID, state.rawValue, detail, stateSince, createdAt, modifiedAt, notify?.rawValue, folder,
-     lastPrompt, lastReply, question?.stored, busySince, launchToken, hosted ? Int64(1) : nil, JSONColumn.encodeList(subagents), pendingPrompt,
-     model.map(JSONColumn.encode), thinking?.rawValue, context.map(JSONColumn.encode), agent.rawValue, catalogID, pendingTools?.stored,
-     turnStartedAt, answeredAt, failure?.rawValue, bootID, fast.map { $0 ? Int64(1) : Int64(0) }, createdForTaskID,
-     turnOpener?.delivery, turnOpener.map { $0.cue ? Int64(1) : Int64(0) }, restoredAt]
-  }
-  init(row: Row) {
+  static let listed = columns.names.map { $0 == "pendingTools" ? "NULL" : $0 == "modifiedAt" ? "0" : $0 }.joined(separator: ", ")
+  static let columns = RecordColumns<SessionState>(
+    .id(\.id), .plain("sessionID", \.sessionID), .plain("hostID", \.hostID), .encrypted("title", \.title), .plain("projectID", \.projectID),
+    .plain("state", \.state), .encrypted("detail", \.detail), .plain("notify", \.notify), .encrypted("folder", \.folder),
+    .encrypted("lastPrompt", \.lastPrompt), .encrypted("lastReply", \.lastReply), .encrypted("question", \.question),
+    .plain("busySince", \.busySince), .encrypted("launchToken", \.launchToken), .plain("hosted", \.hostedFlag),
+    .encrypted("subagents", \.subagents), .encrypted("pendingPrompt", \.pendingPrompt), .encrypted("pendingTools", \.pendingTools),
+    .encrypted("model", \.model), .encrypted("thinking", \.thinking), .encrypted("context", \.context),
+    .plain("agent", \.agent, nullable: true), .plain("catalogID", \.catalogID), .plain("turnStartedAt", \.turnStartedAt),
+    .plain("answeredAt", \.answeredAt), .plain("failure", \.failure), .plain("bootID", \.bootID), .encrypted("fast", \.fast),
+    .plain("createdForTaskID", \.createdForTaskID), .plain("turnDelivery", \.turnOpener?.delivery), .plain("turnByCue", \.turnOpener?.cue),
+    .plain("restoredAt", \.restoredAt), .plain("stateSince", \.stateSince), .plain("createdAt", \.createdAt),
+    .plain("modifiedAt", \.modifiedAt), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+  )
+
+  /// 托管的存 1，不托管的存空。
+  private var hostedFlag: Bool? { hosted ? true : nil }
+
+  init(row: RecordRow<SessionState>) {
+    let state = row[\.state], ended = state == .known(.ended)
     self.init(
-      id: row.uuid(0), sessionID: row.text(1), hostID: row.text(2), title: row.text(3), projectID: row.uuidOrNil(4),
-      state: Open(rawValue: row.text(5)), detail: row.textOrNil(6), folder: row.textOrNil(11),
-      lastPrompt: row.textOrNil(12), lastReply: row.textOrNil(13), question: row.textOrNil(14).flatMap(Question.init(stored:)),
-      notify: row.textOrNil(10).flatMap(AlertPush.init(rawValue:)), stateSince: row.date(7), busySince: row.dateOrNil(15), createdAt: row.date(8),
-      modifiedAt: row.date(9), launchToken: row.textOrNil(16), hosted: row.intOrNil(17) == 1,
-      subagents: JSONColumn.decodeList(SubagentState.self, from: row.textOrNil(18)),
-      pendingPrompt: row.text(5) == WorkState.ended.rawValue ? nil : row.textOrNil(19),
-      pendingTools: row.text(5) == WorkState.ended.rawValue ? nil : row.textOrNil(25).flatMap(ChatMessage.Tools.init(stored:)),
-      model: JSONColumn.decode(ModelOption.self, from: row.textOrNil(20)), thinking: row.textOrNil(21).map(Open.init(rawValue:)), fast: row.intOrNil(30).map { $0 == 1 },
-      context: JSONColumn.decode(ContextUsage.self, from: row.textOrNil(22)),
-      agent: Open(rawValue: row.text(23)), catalogID: row.uuidOrNil(24), turnStartedAt: row.dateOrNil(26),
-      turnOpener: row.uuidOrNil(32).map { TurnOpener(delivery: $0, cue: row.intOrNil(33) == 1) },
-      answeredAt: row.dateOrNil(27), failure: row.textOrNil(28).map(Open.init(rawValue:)), bootID: row.textOrNil(29), createdForTaskID: row.uuidOrNil(31),
-      restoredAt: row.dateOrNil(34))
+      id: row[\.id], sessionID: row[\.sessionID], hostID: row[\.hostID], title: row[\.title], projectID: row[\.projectID],
+      state: state, detail: row[\.detail], folder: row[\.folder], lastPrompt: row[\.lastPrompt], lastReply: row[\.lastReply],
+      question: row[\.question], notify: row[\.notify], stateSince: row[\.stateSince], busySince: row[\.busySince],
+      createdAt: row[\.createdAt], modifiedAt: row[\.modifiedAt], launchToken: row[\.launchToken], hosted: row[\.hostedFlag] == true,
+      subagents: row[\.subagents], pendingPrompt: ended ? nil : row[\.pendingPrompt], pendingTools: ended ? nil : row[\.pendingTools],
+      model: row[\.model], thinking: row[\.thinking], fast: row[\.fast], context: row[\.context], agent: row[\.agent],
+      catalogID: row[\.catalogID], turnStartedAt: row[\.turnStartedAt],
+      turnOpener: row[\.turnOpener?.delivery].map { TurnOpener(delivery: $0, cue: row[\.turnOpener?.cue] == true) },
+      answeredAt: row[\.answeredAt], failure: row[\.failure], bootID: row[\.bootID], createdForTaskID: row[\.createdForTaskID],
+      restoredAt: row[\.restoredAt])
   }
 }
 

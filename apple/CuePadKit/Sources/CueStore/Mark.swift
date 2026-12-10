@@ -38,8 +38,12 @@ public enum Mark: Hashable, Sendable {
   var id: UUID { DeterministicID.uuid("mark/\(kind)/\(subject)") }
 }
 
-extension Mark: SyncedColumns {
-  static let fields: [Field] = [.plain("id"), .plain("kind"), .plain("subject"), .plain("modifiedAt")]
+/// 读写它的 SQL 在本文件的 `CueStore` 扩展里，不经记录类型。
+extension Mark {
+  static let columns = RecordColumns<Mark>(
+    .id(\.id), .plain("kind", \.kind), .plain("subject", \.subject), .maintained("modifiedAt", "INTEGER NOT NULL", .plain),
+    .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+  )
 }
 
 public struct SessionMarks: Equatable, Sendable {
