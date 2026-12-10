@@ -322,12 +322,14 @@ final class Workspace {
         }
     }
 
-    /// 你在等它干活的那几块停了（`StartupIssue.stopsWork`）：诊断里列着之外，在提示里说一次，点开是设置（诊断那一组）。
+    /// 你在等它干活的那几块停了（`StartupIssue.stopsWork`）：诊断里列着之外，在提示里说一次，点开是设置（诊断那一组）；能再起的带"重试"。
     private func followStoppedWork() async {
-        var told = 0
+        var told = Set<UUID>()
         for await issues in Observations({ self.services.startupIssues }) {
-            for issue in issues.dropFirst(told) where issue.stopsWork { say(Dotted(issue.text), tone: .failure, link: .settings) }
-            told = issues.count
+            for issue in issues where issue.stopsWork && told.insert(issue.id).inserted {
+                let retry = issue.restart.map { _ in NoticeAction(title: String(localized: "重试")) { $0.services.restart(issue) } }
+                say(Dotted(issue.text), tone: .failure, link: .settings, action: retry)
+            }
         }
     }
 

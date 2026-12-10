@@ -277,18 +277,18 @@
         }
       }
     },
-    "%@ 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试" : {
+    "%@ 停下不值班了：对它说的话、定时都没人接" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ went off duty: messages and schedules go unanswered. Reopen CuePad to retry"
+            "value" : "%@ went off duty: messages and schedules go unanswered"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试"
+            "value" : "%@ 停下不值班了：对它说的话、定时都没人接"
           }
         }
       }
@@ -6416,18 +6416,18 @@
         }
       }
     },
-    "会话的状态不再更新：看到的停在出错前，重开 CuePad 再试" : {
+    "会话的状态不再更新：看到的停在出错前" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Session status stopped updating. Reopen CuePad to retry"
+            "value" : "Session status stopped updating"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "会话的状态不再更新：看到的停在出错前，重开 CuePad 再试"
+            "value" : "会话的状态不再更新：看到的停在出错前"
           }
         }
       }
@@ -8724,18 +8724,18 @@
         }
       }
     },
-    "发出去的话不再跟进：送没送到不会自己更新，重开 CuePad 再试" : {
+    "发出去的话不再跟进：送没送到不会自己更新" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sent messages stopped tracking delivery. Reopen CuePad to retry"
+            "value" : "Sent messages stopped tracking delivery"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "发出去的话不再跟进：送没送到不会自己更新，重开 CuePad 再试"
+            "value" : "发出去的话不再跟进：送没送到不会自己更新"
           }
         }
       }
@@ -17004,6 +17004,22 @@
         }
       }
     },
+    "正在下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载"
+          }
+        }
+      }
+    },
     "正在下载 CuePad %@" : {
       "localizations" : {
         "en" : {
@@ -17016,22 +17032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下载 CuePad %@"
-          }
-        }
-      }
-    },
-    "正在下载官方安装包，可能要几分钟" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Downloading the official installer. This can take a few minutes"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在下载官方安装包，可能要几分钟"
           }
         }
       }
@@ -17324,6 +17324,22 @@
         }
       }
     },
+    "正在安装" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安装"
+          }
+        }
+      }
+    },
     "正在开 %@ 会话…" : {
       "localizations" : {
         "en" : {
@@ -17436,6 +17452,22 @@
         }
       }
     },
+    "正在校验" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在校验"
+          }
+        }
+      }
+    },
     "正在检查更新" : {
       "localizations" : {
         "en" : {
@@ -17480,6 +17512,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在结束…"
+          }
+        }
+      }
+    },
+    "正在解包" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpacking"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在解包"
           }
         }
       }
@@ -23404,18 +23452,18 @@
         }
       }
     },
-    "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试" : {
+    "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac stopped taking messages from iPhone and iPad. Reopen CuePad to retry"
+            "value" : "This Mac stopped taking messages from iPhone and iPad"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试"
+            "value" : "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着"
           }
         }
       }

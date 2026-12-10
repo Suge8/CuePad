@@ -104,7 +104,7 @@ final class SessionFeed {
 
 extension AppServices {
     func startSessionFeed() {
-        follow(stopping: { String(localized: "会话的状态不再更新：看到的停在出错前，重开 CuePad 再试") }, stopsWork: true) {
+        follow(stopping: { String(localized: "会话的状态不再更新：看到的停在出错前") }, stopsWork: true, restartable: true) {
             try await self.sessionFeed.follow(self)
         }
         follow { for await marks in Observations({ self.sessionFeed.marks }) { await self.alerts?.dismissSeen(marks) } }

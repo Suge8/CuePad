@@ -23,7 +23,7 @@ extension AppServices {
         follow(stopping: { String(localized: "Agent 的状态不再记下：手机与 iPad 上的会话停在出错前，重开 CuePad 再试") }, stopsWork: true) {
             try await self.consumeSessionChanges(sessionChanges)
         }
-        follow(stopping: { String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试") }, stopsWork: true) {
+        follow(stopping: { String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着") }, stopsWork: true, restartable: true) {
             try await self.executor.start()
         }
         follow(stopping: { String(localized: "项目绑定的文件夹不再同步给手机与 iPad") }) { try await self.startDirectoryBindings() }
@@ -101,7 +101,7 @@ extension AppServices {
     private var cueName: String { cueFeed.read?.digest.name ?? CueProfile.defaultName }
 
     private func startCue() {
-        follow(stopping: { String(localized: "\(self.cueName) 停下不值班了：对它说的话、定时都没人接，重开 CuePad 再试") }, stopsWork: true) {
+        follow(stopping: { String(localized: "\(self.cueName) 停下不值班了：对它说的话、定时都没人接") }, stopsWork: true, restartable: true) {
             try await self.cue.follow()
         }
         follow(stopping: { String(localized: "\(self.cueName) 回你话时不再发通知") }) { try await self.cue.followNotifications() }
