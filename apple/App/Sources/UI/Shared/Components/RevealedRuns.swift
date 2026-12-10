@@ -69,6 +69,7 @@ struct RevealedRuns: View {
 }
 
 /// 一个出字中的 `Text`：它本身只画已经冷却成墨的行（`SettledLines`），上面盖一块画布逐帧画还在长的行与笔尖（`RevealPainter`）。
+/// 两层按整段话里的位置分工（`inked`：它之前的字都已冷却），不按行数：宽度一变行就重排，按位置分不会缺字、也不会提前露字。
 /// 选字、读屏都在 `Text` 上，画布不接点按；这一块的字全冷却了、笔尖也不在这里了，画布的时钟就停。
 struct RevealingText: View {
     let text: AttributedString
@@ -80,7 +81,7 @@ struct RevealingText: View {
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
     @State private var lines = RevealLines()
-    @State private var frozen = 0
+    @State private var inked = 0
     @State private var stillAt: Still?
 
     private struct Still: Equatable {
@@ -92,14 +93,14 @@ struct RevealingText: View {
     var body: some View {
         let still = Still(settles: source.clock.settles, end: end, breathing: source.speaking && source.breathes)
         Text(text).lineSpacing(lineSpacing).selectable()
-            .textRenderer(SettledLines(count: frozen, starts: starts, lines: lines))
+            .textRenderer(SettledLines(inked: inked, starts: starts, lines: lines))
             .overlay(alignment: .topLeading) {
                 TimelineView(.animation(paused: stillAt == still)) { context in
                     let painter = painter(at: context.date.timeIntervalSinceReferenceDate)
-                    let settled = lines.lines.prefix { Double($0.base + $0.high) < painter.frame.developed }.count
-                    Canvas { canvas, _ in painter.draw(lines.lines, from: frozen, in: &canvas) }
-                        .onChange(of: settled, initial: true) { _, settled in frozen = settled }
-                        .onChange(of: settled == lines.lines.count && !lines.lines.isEmpty && !painter.penHere, initial: true) { _, done in
+                    let settled = lines.lines.prefix { Double($0.base + $0.high) < painter.frame.developed }
+                    Canvas { canvas, _ in painter.draw(lines.lines, inked: inked, in: &canvas) }
+                        .onChange(of: settled.last?.end ?? 0, initial: true) { _, end in inked = end }
+                        .onChange(of: settled.count == lines.lines.count && !lines.lines.isEmpty && !painter.penHere, initial: true) { _, done in
                             if done { stillAt = still }
                         }
                 }

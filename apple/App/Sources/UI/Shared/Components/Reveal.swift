@@ -158,6 +158,9 @@ nonisolated final class RevealLines: @unchecked Sendable {
         let base: Int
         let low: Int
         let high: Int
+
+        /// 这一行最后一个字之后的位置（整段话里）。
+        var end: Int { base + high + 1 }
     }
 
     private let lock = NSLock()
@@ -185,16 +188,16 @@ nonisolated final class RevealLines: @unchecked Sendable {
     private static func offset(_ index: Text.Layout.CharacterIndex) -> Int { unsafeBitCast(index, to: Int.self) }
 }
 
-/// 出字的 `Text` 本身：只画已经冷却成墨的前 `count` 行（画法同不出字），顺手记下排好的行（`RevealLines`）。
-/// `count` 只在又有一行冷却下来时变，这一层一秒重画几次，不逐帧排版、重画整段。
+/// 出字的 `Text` 本身：只画整行都在 `inked` 之前的行（画法同不出字），顺手记下排好的行（`RevealLines`）。
+/// `inked` 只在又有一行冷却下来时变，这一层一秒重画几次，不逐帧排版、重画整段。
 nonisolated struct SettledLines: TextRenderer {
-    let count: Int
+    let inked: Int
     let starts: [Int]
     let lines: RevealLines
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         lines.store(layout, starts: starts)
-        for line in lines.lines.prefix(count) { context.draw(line.line) }
+        for line in lines.lines where line.end <= inked { context.draw(line.line) }
     }
 }
 
@@ -211,10 +214,11 @@ nonisolated struct RevealPainter {
     /// 笔尖在这个 `Text` 里：出到了它、还没出过它的末尾，笔尖还没淡完。
     var penHere: Bool { frame.pen > 0 && Double(start) < frame.head && frame.head <= Double(end) + 1 }
 
-    func draw(_ lines: [RevealLines.Line], from first: Int, in context: inout GraphicsContext) {
+    /// 画 `Text` 没画的那些行：有字在 `inked` 之后的。
+    func draw(_ lines: [RevealLines.Line], inked: Int, in context: inout GraphicsContext) {
         let t = frame.t, head = frame.head, developed = frame.developed
-        var tip = first > 0 && first <= lines.count ? lines[first - 1].line.last?.last?.typographicBounds.rect : nil
-        for item in lines.dropFirst(first) {
+        var tip = lines.last { $0.end <= inked }?.line.last?.last?.typographicBounds.rect
+        for item in lines where item.end > inked {
             if Double(item.base + item.low) >= head { continue }
             if Double(item.base + item.high) < developed {
                 context.draw(item.line)
