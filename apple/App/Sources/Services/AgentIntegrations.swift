@@ -113,17 +113,6 @@ extension AppServices {
     var connectableAgents: [AgentKind] {
         AgentKind.allCases.filter { agents.integration.touches($0) && agents.status($0)?.isAvailable == true && !isConnected($0) }
     }
-
-    func retireLegacySkill() {
-        let integration = agents.integration
-        guard let kinds = integration.legacySkillKinds() else { return }
-        connectAgents(kinds)
-        do {
-            try integration.removeLegacySkill()
-        } catch {
-            reportIssue(.bridgeUnavailable(String(localized: "旧版 CuePad 写的技能没能删掉：\(error.localizedDescription)")))
-        }
-    }
 }
 
 enum AgentJob: Equatable {

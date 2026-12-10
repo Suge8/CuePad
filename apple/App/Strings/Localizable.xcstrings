@@ -15416,22 +15416,6 @@
         }
       }
     },
-    "旧版 CuePad 写的技能没能删掉：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't remove the skill an earlier CuePad wrote: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "旧版 CuePad 写的技能没能删掉：%@"
-          }
-        }
-      }
-    },
     "时刻" : {
       "localizations" : {
         "en" : {
