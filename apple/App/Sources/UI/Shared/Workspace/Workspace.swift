@@ -56,6 +56,7 @@ final class Workspace {
             keepLivePreviews()
             #endif
             if let liveFill, !showsLivePreview(liveFill.session) { endLiveFill() }
+            saveLayout()
         }
     }
     /// 上一次宽窄互换时两边各是什么样：哪一边都装不下另一边的全部（宽屏一排里页与会话同屏、几条灵感、活预览；窄屏每格各一摞），
@@ -233,7 +234,7 @@ final class Workspace {
     @ObservationIgnored var liveServerStarting: Task<UInt16?, Never>?
     @ObservationIgnored var livePorts: [String: (ports: [Int: String], at: ContinuousClock.Instant)] = [:]
     #endif
-    var paneShares = WideMetrics.Shares()
+    var paneShares: WideMetrics.Shares { didSet { saveLayout() } }
 
     let launching = Launching()
     @ObservationIgnored var launches: [SessionLaunching.Key: SessionLaunching] = [:]
@@ -247,11 +248,13 @@ final class Workspace {
 
     init(services: AppServices) {
         self.services = services
+        let saved = services.settings.layout
         #if os(macOS)
-        navigation = .wide(WideNavigation())
+        navigation = saved?.navigation ?? .wide(WideNavigation())
         #else
-        navigation = .narrow(NarrowNavigation())
+        navigation = saved?.navigation ?? .narrow(NarrowNavigation())
         #endif
+        paneShares = saved?.shares ?? WideMetrics.Shares()
         cue = CueWatch(services.cueFeed.latest()?.digest, at: services.speech, local: services.cueLocal)
         #if os(macOS)
         sendState = SendState(services: services)
@@ -264,6 +267,8 @@ final class Workspace {
         if let catalog { reconcileNavigation(projects: Set(catalog.projects.map(\.id))) }
         readLibrary()
     }
+
+    private func saveLayout() { services.settings.layout = SavedLayout(navigation: navigation, shares: paneShares) }
 
     #if os(macOS)
     var mountedPages: [Route] {

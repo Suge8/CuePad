@@ -10,7 +10,7 @@ struct WideMetrics {
 
     static let previewWidth = LivePreview.phoneWidth + 2 * Spacing.page
 
-    enum Kind: Hashable {
+    enum Kind: Hashable, Codable {
         case page, session, preview, card
 
         var narrowest: CGFloat { self == .preview ? WideMetrics.previewWidth : WideMetrics.session }
@@ -40,7 +40,7 @@ struct WideMetrics {
         }
     }
 
-    struct Shares: Equatable {
+    struct Shares: Equatable, Codable {
         private var stored: [[Kind]: [CGFloat]] = [:]
 
         func fractions(_ kinds: [Kind]) -> [CGFloat] {

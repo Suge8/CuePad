@@ -1,7 +1,7 @@
 import CueStore
 import Foundation
 
-nonisolated enum Route: Hashable {
+nonisolated enum Route: Hashable, Codable {
     case shelf
     case project(UUID)
     case archive
@@ -45,10 +45,12 @@ extension Route {
     }
 }
 
-nonisolated struct SessionRoute: Hashable {
+nonisolated struct SessionRoute: Hashable, Codable {
     let id: UUID
     var sessionID: String?
     var seed: SessionDigest?
+
+    private enum CodingKeys: CodingKey { case id, sessionID }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }

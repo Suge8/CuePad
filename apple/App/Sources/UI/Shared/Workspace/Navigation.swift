@@ -5,7 +5,7 @@ enum NavigationPane: String, CaseIterable {
 }
 
 /// 手机底部的几格：一天要去很多次的三处，同宽屏会话条顶上的 Cue、进展与项目。会话与全局的入口（搜索、设置、额度）在侧栏里，同宽屏的会话条。
-enum NarrowTab: Int, CaseIterable {
+enum NarrowTab: Int, CaseIterable, Codable {
     case cue, progress, projects
 
     var root: Route {
@@ -25,11 +25,13 @@ enum NarrowTab: Int, CaseIterable {
 /// 手机的导航：底部几格，每格一摞自己推入的页（`stacks`，根页由格定），换格不动别的格停在哪。
 /// 会话只在 Cue 那一格、项目页只在项目那一格（同宽屏"一个会话只在一处"）：从别的格打开，就换到它的格、把那一摞换成它；别的页推在当前这一格上。
 /// 边聊边看的那条灵感（`dock`）跟着 Cue 那一摞走。侧栏（`sidebarOpen`）从左边拉出来、盖在这几格上，去了别处就收起。
-struct NarrowNavigation: Equatable {
+struct NarrowNavigation: Equatable, Codable {
     private(set) var tab = NarrowTab.cue
     private var stacks: [NarrowTab: [Route]] = [:]
     var dock: IdeaDock?
     var sidebarOpen = false { didSet { if sidebarOpen, dock?.session == nil { dock = nil } } }
+
+    private enum CodingKeys: CodingKey { case tab, stacks, dock }
 
     var path: [Route] {
         get { stack(of: tab) }
@@ -87,7 +89,7 @@ struct NarrowNavigation: Equatable {
     }
 }
 
-struct IdeaDock: Equatable {
+struct IdeaDock: Equatable, Codable {
     let card: UUID
     var session: UUID?
     var open = false
@@ -103,8 +105,8 @@ struct IdeaDock: Equatable {
 
 /// 宽屏主区从左到右的几块（`panes`，不空，窗口放得下时最多 `maxPanes` 块）。块是平等的：页、会话、灵感、活预览，谁都可以在最左。
 /// 页至多一块；独占的页（进展）自己一排，不与别的并排。一个会话、一条灵感只在一处。活预览至多一块，紧挨在它的会话右边，会话离开这一排它也走。
-struct WideNavigation: Equatable {
-    enum Pane: Hashable {
+struct WideNavigation: Equatable, Codable {
+    enum Pane: Hashable, Codable {
         case page(Route)
         case session(SessionRoute)
         case card(UUID)
@@ -235,9 +237,15 @@ extension Workspace {
 
         init(index: Int) { self = index == 0 ? .main : .beside(index - 1) }
     }
-    enum Navigation {
+    enum Navigation: Codable {
         case narrow(NarrowNavigation)
         case wide(WideNavigation)
+    }
+
+    /// 重开时摆回的样子（`AppSettings.layout`）：导航与宽屏各块的宽度比。
+    struct SavedLayout: Codable {
+        var navigation: Navigation
+        var shares: WideMetrics.Shares
     }
 
     var layout: Layout {

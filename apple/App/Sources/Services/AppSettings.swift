@@ -39,6 +39,7 @@ final class AppSettings {
         static let launchDefault = "launchDefault"
         static let projectLaunches = "projectLaunches"
         static let navigationPane = "navigationPane"
+        static let layout = "layout"
         static let currentProject = "currentProject"
         static let railExpanded = "railExpanded"
         static let railOpenProjects = "railOpenProjects"
@@ -87,6 +88,8 @@ final class AppSettings {
     }
 
     var navigationPane: NavigationPane { didSet { defaults.set(navigationPane.rawValue, forKey: Key.navigationPane) } }
+    /// 上次的导航与宽屏各块的宽度比，只由 `Workspace` 读写：退出、更新重开，手机被系统收掉后重开，都摆回这样。存本机、不同步；没存过（旧版本）就照新开的样子。
+    @ObservationIgnored var layout: Workspace.SavedLayout? { didSet { defaults.set(try? JSONEncoder().encode(layout), forKey: Key.layout) } }
     var railExpanded: Bool { didSet { defaults.set(railExpanded, forKey: Key.railExpanded) } }
     var railOpenProjects: Set<UUID> { didSet { defaults.set(railOpenProjects.map(\.uuidString), forKey: Key.railOpenProjects) } }
     var cueOpen: Bool { didSet { defaults.set(cueOpen, forKey: Key.cueOpen) } }
@@ -213,6 +216,7 @@ final class AppSettings {
         launchDefault = Self.decoded(LaunchPreference.self, Key.launchDefault, in: defaults) ?? LaunchPreference(agent: .pi)
         projectLaunches = Self.decoded([UUID: LaunchPreference].self, Key.projectLaunches, in: defaults) ?? [:]
         navigationPane = string(Key.navigationPane).flatMap(NavigationPane.init(rawValue:)) ?? .projects
+        layout = Self.decoded(Workspace.SavedLayout.self, Key.layout, in: defaults)
         railExpanded = defaults.object(forKey: Key.railExpanded) as? Bool ?? true
         railOpenProjects = Set((defaults.stringArray(forKey: Key.railOpenProjects) ?? []).compactMap(UUID.init(uuidString:)))
         cueOpen = defaults.object(forKey: Key.cueOpen) as? Bool ?? true
