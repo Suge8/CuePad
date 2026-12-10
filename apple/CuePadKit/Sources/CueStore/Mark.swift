@@ -5,8 +5,15 @@ public enum Mark: Hashable, Sendable {
   case sessionSeen(String)
   case sessionUnread(String)
   case tier(String, CueTier)
+  /// 那台 Mac 开没开手机遥控（`RemoteControl`）：两种各一条记录，后写的算。
+  case remote(String, allowed: Bool)
+  /// 手机与 iPad 收不收这一类推送（`pushAlertsMuted`）：推送是 iCloud 的订阅，同一个账号的手机与 iPad 共用，所以开关也共用；两种各一条，后写的算。
+  case pushAlerts(AlertKind, on: Bool)
 
   static let tierPrefix = "tier."
+  static let remoteOn = "remote.on"
+  static let remoteOff = "remote.off"
+  static func pushAlerts(_ kind: AlertKind, on: Bool) -> String { "alerts.\(kind.rawValue).\(on ? "on" : "off")" }
 
   var kind: String {
     switch self {
@@ -14,6 +21,8 @@ public enum Mark: Hashable, Sendable {
     case .sessionSeen: "sessionSeen"
     case .sessionUnread: "sessionUnread"
     case .tier(_, let tier): Self.tierPrefix + tier.rawValue
+    case .remote(_, let allowed): allowed ? Self.remoteOn : Self.remoteOff
+    case .pushAlerts(let kind, let on): Self.pushAlerts(kind, on: on)
     }
   }
 
@@ -21,14 +30,20 @@ public enum Mark: Hashable, Sendable {
     switch self {
     case .cueRead: ""
     case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _): session
+    case .remote(let host, _): host
+    case .pushAlerts: ""
     }
   }
 
   var id: UUID { DeterministicID.uuid("mark/\(kind)/\(subject)") }
 }
 
-extension Mark: SyncedColumns {
-  static let fields: [Field] = [.plain("id"), .plain("kind"), .plain("subject"), .plain("modifiedAt")]
+/// 读写它的 SQL 在本文件的 `CueStore` 扩展里，不经记录类型。
+extension Mark {
+  static let columns = RecordColumns<Mark>(
+    .id(\.id), .plain("kind", \.kind), .plain("subject", \.subject), .maintained("modifiedAt", "INTEGER NOT NULL", .plain),
+    .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+  )
 }
 
 public struct SessionMarks: Equatable, Sendable {
@@ -60,6 +75,22 @@ extension SessionState {
 }
 
 extension CueStore {
+  /// 手机与 iPad 关掉了的那几类推送（`Mark.pushAlerts`）；没动过算开着。
+  public func pushAlertsMuted() throws -> Set<AlertKind> {
+    Set(try AlertKind.allCases.filter { kind in
+      try db.first(
+        "SELECT kind FROM marks WHERE kind IN (?, ?) AND subject = '' ORDER BY modifiedAt DESC LIMIT 1",
+        [Mark.pushAlerts(kind, on: true), Mark.pushAlerts(kind, on: false)]) { $0.text(0) == Mark.pushAlerts(kind, on: false) } ?? false
+    })
+  }
+
+  public func setPushAlerts(_ kind: AlertKind, on: Bool) throws {
+    try write {
+      guard try pushAlertsMuted().contains(kind) == on else { return }
+      try putMark(.pushAlerts(kind, on: on), at: stamp)
+    }
+  }
+
   public func mark(_ mark: Mark, at moment: Date? = nil) throws {
     try write { try putMark(mark, at: moment ?? stamp) }
   }

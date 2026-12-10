@@ -114,7 +114,8 @@ private struct SessionPageBody: View {
     }
 
     private func liveWatch(_ session: SessionState?) -> LiveWatch? {
-        guard let session, phase == .active, workspace.shownSessions.contains(where: { $0.id == id }) else { return nil }
+        // 那台 Mac 关了手机遥控：它不答活预览，不去问（回复栏上写着为什么）
+        guard let session, phase == .active, session.remoteOff(at: services.speech) == nil, workspace.shownSessions.contains(where: { $0.id == id }) else { return nil }
         return LiveWatch(sessionID: session.sessionID, host: session.hostID)
     }
     #endif

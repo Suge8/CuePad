@@ -26,14 +26,15 @@ public struct AgentCatalog: Identifiable, Equatable, Sendable {
   }
 }
 
-extension AgentCatalog: Record, SyncedColumns {
+/// 会话可换的模型与斜杠命令；id 由主机与内容算出，写下不改。
+extension AgentCatalog: Record {
   static let table = Table.agentCatalogs
-  static let fields: [Field] = [.plain("id"), .plain("hostID"), .encrypted("models"), .encrypted("commands"), .plain("modifiedAt")]
-  var bindings: [any SQLBindable] { [id, hostID, JSONColumn.encodeList(models), JSONColumn.encodeList(commands), modifiedAt] }
-  init(row: Row) {
-    self.init(
-      id: row.uuid(0), hostID: row.text(1), models: JSONColumn.decodeList(ModelOption.self, from: row.textOrNil(2)),
-      commands: JSONColumn.decodeList(SlashCommand.self, from: row.textOrNil(3)), modifiedAt: row.date(4))
+  static let columns = RecordColumns<AgentCatalog>(
+    .id(\.id), .plain("hostID", \.hostID), .encrypted("models", \.models), .encrypted("commands", \.commands),
+    .plain("modifiedAt", \.modifiedAt),
+  )
+  init(row: RecordRow<AgentCatalog>) {
+    self.init(id: row[\.id], hostID: row[\.hostID], models: row[\.models], commands: row[\.commands], modifiedAt: row[\.modifiedAt])
   }
 }
 

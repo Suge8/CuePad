@@ -11,9 +11,7 @@ protocol AwaitsServer: Record {
 }
 
 extension AwaitsServer {
-  static func reachedServer(in row: Row) -> Bool { row.bool(row.index(of: "reachedServer")!) }
-
-  static var selection: String { (columns + ["\(Speech.reachedServerSQL(table.rawValue)) AS reachedServer"]).joined(separator: ", ") }
+  static var selection: String { (columns.names + ["\(Speech.reachedServerSQL(table.rawValue)) AS reachedServer"]).joined(separator: ", ") }
 }
 
 extension DeliveryRequest: AwaitsServer {

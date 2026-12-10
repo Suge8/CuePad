@@ -197,18 +197,18 @@ public enum AgentLibraryError: Error, Equatable, ShownError {
   }
 }
 
-extension AgentLibrary: Record, SyncedColumns {
+extension AgentLibrary: Record {
   static let table = Table.agentLibraries
-  static let fields: [Field] = [
-    .plain("id"), .plain("hostID"), .encrypted("home"), .encrypted("skills"), .encrypted("instructions"), .encrypted("tidies"),
-    .encrypted("selfManaged"), .encrypted("agents"), .plain("modifiedAt"),
-  ]
-  var bindings: [any SQLBindable] {
-    [
-      Self.recordID(host: hostID), hostID, home, JSONColumn.encodeList(skills), JSONColumn.encodeList(instructions),
-      JSONColumn.encodeList(tidies),
-      JSONColumn.encodeList(selfManaged), JSONColumn.encodeList(agents.map(\.rawValue)), modifiedAt,
-    ]
+  static let columns = RecordColumns<AgentLibrary>(
+    .id(\.rowID), .plain("hostID", \.hostID), .encrypted("home", \.home), .encrypted("skills", \.skills),
+    .encrypted("instructions", \.instructions), .encrypted("tidies", \.tidies), .encrypted("selfManaged", \.selfManaged),
+    .encrypted("agents", \.agents), .plain("modifiedAt", \.modifiedAt),
+  )
+  private var rowID: UUID { Self.recordID(host: hostID) }
+  init(row: RecordRow<AgentLibrary>) {
+    self.init(
+      hostID: row[\.hostID], home: row[\.home], skills: row.lenient(\.skills), instructions: row.lenient(\.instructions),
+      tidies: row.lenient(\.tidies), selfManaged: row.lenient(\.selfManaged), agents: row.lenient(\.agents), modifiedAt: row[\.modifiedAt])
   }
   init(row: Row) {
     self.init(

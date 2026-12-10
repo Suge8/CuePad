@@ -189,6 +189,7 @@ extension SyncCoordinator {
       case .zoneNotFound, .userDeletedZone:
         zoneGone = zoneGone == true || error.code == .userDeletedZone
       case .unknownItem:
+        zoneDoubted = true
         try await store.dropSyncMetadata([name])
         outcome.progressed = true
       default:

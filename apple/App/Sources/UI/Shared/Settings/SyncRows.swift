@@ -49,7 +49,6 @@ private struct SyncRow: View {
             }
         }
         .animation(Motion.fade, value: shown)
-        .confirmsErase($confirmErase, choices: choices, services: services)
     }
 
     private var fix: Fix? {
@@ -73,19 +72,35 @@ private struct SyncRow: View {
         (choices.failure ?? summary.detail).map { Dotted($0) }
     }
 
-    private func decisionBubble(_ summary: SyncSummary) -> some View {
-        SettingBubble(title: "同步已暂停") {
-            if let detail = summary.detail { Text(detail) }
-            choice(SyncChoices.upload, primary: true) {
-                decision.open = false
-                choices.resolve(.uploadLocal, services)
+    /// 丢掉本机的那一条就地确认：气泡里换成后果与确认钮，不另弹框。
+    @ViewBuilder private func decisionBubble(_ summary: SyncSummary) -> some View {
+        if case .needsDecision(let kind) = services.syncing.state.status {
+            let (upload, erase, warning, confirm) = SyncChoices.choices(for: kind)
+            SettingBubble(title: confirmErase ? .verbatim(confirm) : "同步已暂停") {
+                if confirmErase {
+                    Text(verbatim: warning)
+                    HStack(spacing: Spacing.item) {
+                        Spacer()
+                        Button("取消") { confirmErase = false }.buttonStyle(ControlButtonStyle(size: .compact))
+                        Button(role: .destructive) {
+                            decision.open = false
+                            confirmErase = false
+                            choices.resolve(.eraseLocal, services)
+                        } label: { Text(verbatim: confirm) }
+                        .buttonStyle(ControlButtonStyle(kind: .primary, size: .compact))
+                    }
+                } else {
+                    if let detail = summary.detail { Text(detail) }
+                    choice(upload, primary: true) {
+                        decision.open = false
+                        choices.resolve(.uploadLocal, services)
+                    }
+                    choice(erase, destructive: true) { confirmErase = true }
+                }
             }
-            choice(SyncChoices.erase, destructive: true) {
-                decision.open = false
-                confirmErase = true
-            }
+            .disabled(choices.working)
+            .onDisappear { confirmErase = false }
         }
-        .disabled(choices.working)
     }
 
     private func choice(

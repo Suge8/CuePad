@@ -43,6 +43,7 @@ extension DebugScene {
         case "conflicts": .custom(StandInSync())
         case "noAccount": .custom(StandInSync(.noAccount))
         case "decide": .custom(StandInSync(.needsDecision(.accountSwitched)))
+        case "erased": .custom(StandInSync(.needsDecision(.cloudDataReset)))
         case "outdated": .built { CloudSync.simulated(store: $0, peerFloor: CueStore.supportedSchemaVersions.upperBound + 1) }
         case "unreachable": .built { CloudSync.unreachable(store: $0) }
         case "simulated": .built { CloudSync.simulated(store: $0, peerFloor: CueStore.peerFloor) }
@@ -238,6 +239,7 @@ nonisolated extension DebugScene.StandInSyncing {
     func push() async {}
     func activated() async {}
     func resolve(_ resolution: SyncResolution) async throws {}
+    func eraseEverything() async throws {}
     var fileTransfers: AsyncStream<[String: FileTransfer]> { DebugScene.transfers.stream }
     func fetchFile(_ key: String) async throws -> URL { throw FileFetchFailure.notSyncing }
 }

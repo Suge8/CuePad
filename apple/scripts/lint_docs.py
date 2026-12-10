@@ -17,7 +17,7 @@ ROOT = os.path.abspath("..")
 AGENT_DOCS = """AGENTS.md landing/AGENTS.md relay/README.md apple/scripts/AGENTS.md
 apple/App/AGENTS.md apple/CloudKit/AGENTS.md apple/App/Config/AGENTS.md apple/CuePadKit/Sources/CueBridge/README.md docs/ARCHITECTURE.md""".split()
 OTHER_DOCS = """README.md README.zh-CN.md THIRD-PARTY-NOTICES.md .github/CONTRIBUTING.md .github/SECURITY.md .github/CODE_OF_CONDUCT.md
-.github/PULL_REQUEST_TEMPLATE.md CHANGELOG.md docs/privacy-facts.md""".split()
+.github/PULL_REQUEST_TEMPLATE.md CHANGELOG.md docs/privacy-facts.md docs/your-data.md docs/your-data.zh-CN.md""".split()
 DOCS = re.compile("^(?:" + "|".join(map(re.escape, AGENT_DOCS)) + ")$")
 SOURCE = (".swift", ".ts", ".mjs", ".py", ".sh", ".xcconfig", ".plist", ".entitlements", ".svelte", ".css", ".yml", ".pbxproj")
 FOREIGN = set("""

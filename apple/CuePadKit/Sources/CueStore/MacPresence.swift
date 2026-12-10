@@ -16,11 +16,16 @@ public struct MacPresence: Equatable, Sendable {
   public static func recordID(host: String) -> UUID { DeterministicID.uuid("mac-presence/\(host)") }
 }
 
-extension MacPresence: Record, SyncedColumns {
+/// 每台 Mac 自己写、各端读：在线记录（Mac 在不在、Cue 在不在值班的唯一信号）。
+extension MacPresence: Record {
   static let table = Table.macPresence
-  static let fields: [Field] = [.plain("id"), .plain("hostID"), .plain("onlineUntil"), .plain("modifiedAt"), .plain("bootID")]
-  var bindings: [any SQLBindable] { [Self.recordID(host: hostID), hostID, onlineUntil, modifiedAt, bootID] }
-  init(row: Row) { self.init(hostID: row.text(1), onlineUntil: row.date(2), bootID: row.textOrNil(4), modifiedAt: row.date(3)) }
+  static let columns = RecordColumns<MacPresence>(
+    .id(\.rowID), .plain("hostID", \.hostID), .plain("onlineUntil", \.onlineUntil), .plain("modifiedAt", \.modifiedAt), .plain("bootID", \.bootID),
+  )
+  private var rowID: UUID { Self.recordID(host: hostID) }
+  init(row: RecordRow<MacPresence>) {
+    self.init(hostID: row[\.hostID], onlineUntil: row[\.onlineUntil], bootID: row[\.bootID], modifiedAt: row[\.modifiedAt])
+  }
 }
 
 extension CueStore {

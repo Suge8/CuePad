@@ -1,6 +1,6 @@
 # Privacy facts
 
-What CuePad stores, where it goes and for how long, with the code that does it. This is the source for the privacy policy on cue-pad.com and for the privacy manifests in the app; when one of these facts changes, change it here first. Paths are relative to `apple/` unless they start with `relay/`.
+What CuePad stores, where it goes and for how long, with the code that does it. How to export, delete or uninstall is in [your-data.md](your-data.md). This is the source for the privacy policy on cue-pad.com and for the privacy manifests in the app; when one of these facts changes, change it here first. Paths are relative to `apple/` unless they start with `relay/`.
 
 ## Summary
 
@@ -12,9 +12,10 @@ What CuePad stores, where it goes and for how long, with the code that does it. 
 
 | What | Where | How long | Code |
 |---|---|---|---|
-| Your library: projects, ideas, tasks, sessions and their transcripts, Cue's memory, settings, attachments | Mac: `~/Library/Application Support/CuePad/Library`. iPhone and iPad: the app's App Group container | Until you delete it; deleted items sit in Trash first | `CuePadKit/Sources/CueStore/LibraryLocation.swift` |
+| Your library: projects, ideas, tasks, sessions and their transcripts, Cue's memory, settings | Mac: `~/Library/Application Support/CuePad/Library`. iPhone and iPad: the app's App Group container | Until you delete it (deleted items sit in Trash first) or use Settings › My data › Delete, which also erases it from iCloud | `CuePadKit/Sources/CueStore/LibraryLocation.swift`, `App/Sources/Services/AppServices+MyData.swift` |
+| Attachments (images and files) | Mac: `~/Library/Caches/CuePadAttachments`; iOS: `Caches/CuePadAttachments` inside the library folder. Files missing on a device are fetched again from iCloud | Same as the library | `CuePadKit/Sources/CueStore/AttachmentFiles.swift` |
 | Preferences | Mac: the app's standard defaults. iOS: the App Group's defaults, shared with the widget, share and notification extensions | Until the app is removed | `App/AppGroup/LibraryLocation+App.swift` (`makeDefaults`) |
-| Diagnostics: hangs, crashes and daily MetricKit usage (foreground and background time, CPU, GPU, network), with the minute of app log around a hang | Local archive on each device | Rolling archive | `App/Sources/Services/Diagnostics.swift`, `DiagnosticArchive.swift` |
+| Diagnostics: hangs, crashes and daily MetricKit usage (foreground and background time, CPU, GPU, network), with the minute of app log around a hang | Local archive on each device | Rolling archive; Settings › My data › Delete removes it. On the Mac, reports from your other devices land in `~/Library/Logs/CuePad` | `App/Sources/Services/Diagnostics.swift`, `DiagnosticArchive.swift`; `LibraryLocation.deviceLogs` |
 | Mac only: CuePad's hooks, skills and rules in each agent's config folder (`~/.claude`, `~/.codex`, `~/.pi` and others), the `cuepad` command in `~/.local/bin`, project folders in `~/CuePad` | Your home folder | Until you remove them | `CuePadKit/Sources/CueBridge/AgentIntegration.swift`, `App/Sources/Services/CommandLineToolInstaller.swift` |
 
 ## Your iCloud (Apple, private database)

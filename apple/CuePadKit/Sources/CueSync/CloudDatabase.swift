@@ -49,6 +49,8 @@ protocol SyncCloud: ZoneChangeSource, RecordUploader, SubscriptionStore, FileClo
   func relaySecret() async throws -> Data
   func diagnosticChanges(since token: Data?) async throws -> ZoneChangeBatch
   func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords
+  /// 删掉这个 App 在私有库里的全部：各区（同步区、门铃密钥区、诊断区）连同里面的记录，与全部订阅。删不在的不算错。
+  func eraseAll() async throws
 }
 
 struct CloudDatabase: SyncCloud {
@@ -130,6 +132,20 @@ struct CloudDatabase: SyncCloud {
 
   func saveZone() async throws {
     _ = try await database { try await $0.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: []) }
+  }
+
+  /// 默认区删不掉，CuePad 也不往里写；别的区都是 CuePad 建的（私有库按容器分，别的 App 的不在这里）。
+  func eraseAll() async throws {
+    let zones = try await database { try await $0.allRecordZones() }.map(\.zoneID).filter { $0 != CKRecordZone.default().zoneID }
+    if !zones.isEmpty {
+      let (_, deleted) = try await database { try await $0.modifyRecordZones(saving: [], deleting: zones) }
+      for case .failure(let error) in deleted.values where (error as? CKError)?.code != .zoneNotFound { throw error }
+    }
+    let subscriptions = try await database { try await $0.allSubscriptions() }.map(\.subscriptionID)
+    if !subscriptions.isEmpty {
+      let (_, deleted) = try await database { try await $0.modifySubscriptions(saving: [], deleting: subscriptions) }
+      for case .failure(let error) in deleted.values where (error as? CKError)?.code != .unknownItem { throw error }
+    }
   }
 }
 
