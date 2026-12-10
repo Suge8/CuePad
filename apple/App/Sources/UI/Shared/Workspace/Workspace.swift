@@ -56,7 +56,6 @@ final class Workspace {
             keepLivePreviews()
             #endif
             if let liveFill, !showsLivePreview(liveFill.session) { endLiveFill() }
-            saveLayout()
         }
     }
     /// 上一次宽窄互换时两边各是什么样：哪一边都装不下另一边的全部（宽屏一排里页与会话同屏、几条灵感、活预览；窄屏每格各一摞），
@@ -234,7 +233,7 @@ final class Workspace {
     @ObservationIgnored var liveServerStarting: Task<UInt16?, Never>?
     @ObservationIgnored var livePorts: [String: (ports: [Int: String], at: ContinuousClock.Instant)] = [:]
     #endif
-    var paneShares: WideMetrics.Shares { didSet { saveLayout() } }
+    var paneShares: WideMetrics.Shares
 
     let launching = Launching()
     @ObservationIgnored var launches: [SessionLaunching.Key: SessionLaunching] = [:]
@@ -266,9 +265,14 @@ final class Workspace {
         readCatalog()
         if let catalog { reconcileNavigation(projects: Set(catalog.projects.map(\.id))) }
         readLibrary()
+        for name in AppSettings.savePoints {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.saveLayout() }
+            }
+        }
     }
 
-    private func saveLayout() { services.settings.layout = SavedLayout(navigation: navigation, shares: paneShares) }
+    func saveLayout() { services.settings.layout = SavedLayout(navigation: navigation, shares: paneShares) }
 
     #if os(macOS)
     var mountedPages: [Route] {
@@ -400,8 +404,6 @@ final class Workspace {
     }
 
     private func reconcileNavigation(projects ids: Set<UUID>) {
-        let settings = services.settings
-        if let saved = settings.currentProject, !ids.contains(saved) { settings.currentProject = nil }
         for case .project(let id) in shownRoutes where !ids.contains(id) { leave(.project(id)) }
         // 宽窄互换记下的另一边里还有删掉的项目：不认它了，换回去时从眼下这一边推（灵感与文件由盯着它们的那两条观察在换回后退掉）
         if let pair = layoutPair, (pair.narrow.routes + pair.wide.panes.compactMap(\.route)).contains(where: { if case .project(let id) = $0 { !ids.contains(id) } else { false } }) {

@@ -331,10 +331,7 @@ extension Workspace {
 
     func remember(_ route: Route) {
         switch route {
-        case .project(let id):
-            services.settings.navigationPane = .projects
-            services.settings.currentProject = id
-        case .shelf: services.settings.navigationPane = .projects
+        case .project, .shelf: services.settings.navigationPane = .projects
         case .progress: services.settings.navigationPane = .progress
         default: break
         }

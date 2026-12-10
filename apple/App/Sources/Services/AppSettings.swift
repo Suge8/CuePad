@@ -40,7 +40,6 @@ final class AppSettings {
         static let projectLaunches = "projectLaunches"
         static let navigationPane = "navigationPane"
         static let layout = "layout"
-        static let currentProject = "currentProject"
         static let railExpanded = "railExpanded"
         static let railOpenProjects = "railOpenProjects"
         static let cueOpen = "cueOpen"
@@ -54,9 +53,6 @@ final class AppSettings {
     @ObservationIgnored private var draftTimer: Task<Void, Never>?
 
     var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: Key.theme) } }
-    var currentProject: UUID? {
-        didSet { defaults.set(currentProject?.uuidString, forKey: Key.currentProject) }
-    }
     #if os(macOS)
     var alerts: AlertPreferences { didSet { defaults.set(alerts.stored, forKey: Key.alerts) } }
     var connectedAgents: Set<AgentKind> { didSet { defaults.set(connectedAgents.map(\.rawValue).sorted(), forKey: Key.connectedAgents) } }
@@ -88,7 +84,7 @@ final class AppSettings {
     }
 
     var navigationPane: NavigationPane { didSet { defaults.set(navigationPane.rawValue, forKey: Key.navigationPane) } }
-    /// 上次的导航与宽屏各块的宽度比，只由 `Workspace` 读写：退出、更新重开，手机被系统收掉后重开，都摆回这样。存本机、不同步；没存过（旧版本）就照新开的样子。
+    /// 上次的导航与宽屏各块的宽度比，只由 `Workspace` 在 `savePoints` 时写：退出、更新重开，手机被系统收掉后重开，都摆回这样。存本机、不同步；没存过（旧版本）就照新开的样子。
     @ObservationIgnored var layout: Workspace.SavedLayout? { didSet { defaults.set(try? JSONEncoder().encode(layout), forKey: Key.layout) } }
     var railExpanded: Bool { didSet { defaults.set(railExpanded, forKey: Key.railExpanded) } }
     var railOpenProjects: Set<UUID> { didSet { defaults.set(railOpenProjects.map(\.uuidString), forKey: Key.railOpenProjects) } }
@@ -206,7 +202,6 @@ final class AppSettings {
         self.defaults = defaults
         func string(_ key: String) -> String? { (launchArguments[key] as? String) ?? defaults.string(forKey: key) }
         theme = string(Key.theme).flatMap(Theme.init(rawValue:)) ?? .system
-        currentProject = string(Key.currentProject).flatMap(UUID.init(uuidString:))
         #if os(macOS)
         alerts = AlertPreferences(stored: defaults.dictionary(forKey: Key.alerts))
         connectedAgents = Set((defaults.stringArray(forKey: Key.connectedAgents) ?? []).compactMap(AgentKind.init(rawValue:)))
@@ -222,19 +217,18 @@ final class AppSettings {
         cueOpen = defaults.object(forKey: Key.cueOpen) as? Bool ?? true
         cueLeft = defaults.object(forKey: Key.cueLeft) as? Date
         replyDrafts = (Self.decoded([UUID: SavedDraft].self, Key.replyDrafts, in: defaults) ?? [:]).mapValues(ReplyDraftSlot.init)
-        for name in [Self.leavingForeground, Self.terminating] {
+        for name in Self.savePoints {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.flush() }
             }
         }
     }
 
+    /// 只在内存里跟着变的设置在这些时刻落盘：离开前台（手机进后台、被系统收掉之前都先经过它）与退出（含更新重开）。被强杀时丢掉最后一次离开之后的变化。
     #if canImport(UIKit)
-    private static let leavingForeground = UIApplication.willResignActiveNotification
-    private static let terminating = UIApplication.willTerminateNotification
+    static let savePoints = [UIApplication.willResignActiveNotification, UIApplication.willTerminateNotification]
     #else
-    private static let leavingForeground = NSApplication.willResignActiveNotification
-    private static let terminating = NSApplication.willTerminateNotification
+    static let savePoints = [NSApplication.willResignActiveNotification, NSApplication.willTerminateNotification]
     #endif
 }
 
