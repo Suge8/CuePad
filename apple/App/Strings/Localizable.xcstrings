@@ -25912,38 +25912,6 @@
         }
       }
     },
-    "（一张表格）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(table)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（一张表格）"
-          }
-        }
-      }
-    },
-    "（一段代码）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(code)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（一段代码）"
-          }
-        }
-      }
-    },
     "（以下是 %@ 补充的）" : {
       "localizations" : {
         "en" : {
