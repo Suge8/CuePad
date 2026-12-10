@@ -60,7 +60,8 @@ struct SetupTests {
         #expect(workspace.showsSetup)
         var now = try await panel(workspace)
         #expect(now.cue == .needsAgent)
-        #expect(now.rows.first == SetupRow(kind: .claudeCode, step: .install(nil)))
+        #expect(now.rows.lead == .claudeCode && step(.claudeCode, in: now.rows) == .install(nil))
+        #expect(now.rows.map(\.kind) == AgentKind.allCases, "顺序同设置页那一排")
 
         await workspace.installAgent(.claudeCode)
         now = try await panel(workspace)
@@ -107,7 +108,7 @@ struct SetupTests {
     @Test func 装不上或没登录上_就地写原因_可再点() async throws {
         let workspace = try await launch()
         await workspace.installAgent(.claudeCode)
-        guard case .install(let why?) = try await panel(workspace).rows.first?.step else {
+        guard case .install(let why?) = step(.claudeCode, in: try await panel(workspace).rows) else {
             Issue.record("没装上时应仍是安装，带原因")
             return
         }

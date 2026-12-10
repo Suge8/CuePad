@@ -45,6 +45,8 @@ final class Relay {
     @ObservationIgnored private var rang: (@MainActor () async -> Void)?
     @ObservationIgnored private var known: RelayCredentials?
     var liveTunnelKey: SymmetricKey? { known?.tunnelKey }
+    /// 给实时活动推送签名用（`ActivityPublisher`）：入过房就用记着的那份，还没有时去 iCloud 取，不动连接记着的。
+    func signingCredentials() async throws -> RelayCredentials { if let known { known } else { try await credentials() } }
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var owesRing = false
     @ObservationIgnored private var wanted = false

@@ -60,6 +60,11 @@ extension OpenCodeRuntime {
         try await connection.client.call("POST", "/api/session/\(sessionID)/interrupt")
     }
 
+    func reply(_ decision: String, to permission: String, in sessionID: String, _ connection: Connection) async throws {
+        struct Reply: Encodable { var decision: String }
+        try await connection.client.call("POST", "/api/session/\(sessionID)/permission/\(permission)/reply", body: Reply(decision: decision))
+    }
+
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
         let (connection, tracked, _) = try await live(id)
         guard let question = tracked.facts.questions.first(where: { $0.promptID == promptID }), let target = Self.parse(promptID) else {
@@ -73,10 +78,7 @@ extension OpenCodeRuntime {
             case .option(Self.reject), .confirmed(false): decision = "reject"
             default: throw BridgeError.rejected("bad_answer")
             }
-            struct Reply: Encodable { var decision: String }
-            try await connection.client.call(
-                "POST", "/api/session/\(target.sessionID)/permission/\(target.id)/reply", body: Reply(decision: decision))
-            return
+            return try await reply(decision, to: target.id, in: target.sessionID, connection)
         }
         let forms = try await connection.client.get(OpenCodeData<[OpenCodeForm]>.self, "/api/session/\(target.sessionID)/form").data
         guard let field = forms.first(where: { $0.id == target.id })?.fields.first else { throw BridgeError.rejected("stale_prompt") }
@@ -103,9 +105,13 @@ extension OpenCodeRuntime {
         if model != nil || thinking != nil {
             let current = tracked.info.model
             guard let key = model ?? current.map({ ModelKey(provider: $0.providerID, id: $0.id) }) else { throw BridgeError.unknownModel(.opencode) }
-            // 服务刚起时头一次取到的模型表是空的（实测 2.0.25：约 0.2 秒后才有），开会话紧接着配模型就会撞上：没找到先重取一次再说
+            // 服务刚起、头一回问到一个目录时模型表还在加载，先答空表（实测 2.0.25 约 0.2 秒；2.4.1 先答几次空表，约 3 秒后才有），
+            // 开会话紧接着配模型就会撞上：没找到隔一会儿重取，最多等 `AgentTimeouts.ack`
             var target = try await catalog(tracked.directory, connection.client).models.first { $0.key == key }
-            if target == nil { target = try await catalog(tracked.directory, connection.client, reload: true).models.first { $0.key == key } }
+            for _ in 0..<Self.catalogRetries where target == nil {
+                try await timing.sleep(Self.catalogRetry)
+                target = try await catalog(tracked.directory, connection.client, reload: true).models.first { $0.key == key }
+            }
             guard let target else { throw BridgeError.unknownModel(.opencode) }
             let variants = (target.variants ?? []).map(\.id)
             let variant: String? = if let thinking { target.variant(for: thinking) }
@@ -158,7 +164,7 @@ extension OpenCodeRuntime {
     /// 会话自己的指令条目（实验接口，2.2.7 实测）：存在会话里，下一步起交给模型；同一个键再放是替换，接着别处开的会话时也挂上。
     private func attachBrief(to sessionID: String, _ connection: Connection) async throws {
         struct Entry: Encodable { var value: String }
-        try await connection.client.call("PUT", "/api/experimental/session/\(sessionID)/instructions/entries/cuepad", body: Entry(value: brief))
+        try await connection.client.call("PUT", "/api/experimental/session/\(sessionID)/instructions/entries/cuepad", body: Entry(value: brief.text))
     }
 
     private func host(_ info: OpenCodeSessionInfo, _ connection: Connection, launchToken: String?) async throws -> Session.ID {

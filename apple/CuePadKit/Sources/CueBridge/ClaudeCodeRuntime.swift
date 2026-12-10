@@ -6,7 +6,7 @@ import Foundation
 public final class ClaudeCodeRuntime: AgentRuntime {
     let bridge: Bridge
     let paths: AgentPaths
-    private let brief: String
+    private let brief: SessionBrief
     let claude: @Sendable () async -> URL?
     let locate: @Sendable () async -> ExecutableLocator
     private let store: CueStore
@@ -14,7 +14,7 @@ public final class ClaudeCodeRuntime: AgentRuntime {
     private let timing: Timing
 
     public init(
-        bridge: Bridge, paths: AgentPaths, store: CueStore, brief: String, claude: @escaping @Sendable () async -> URL?,
+        bridge: Bridge, paths: AgentPaths, store: CueStore, brief: SessionBrief, claude: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system }, timing: Timing = .system
     ) {
         self.timing = timing
@@ -79,7 +79,8 @@ public final class ClaudeCodeRuntime: AgentRuntime {
         let claude = try await executable()
         let session = ClaudeHostedSession(bridge: bridge, processes: hosted, timing: timing)
         let process = try await session.host(
-            executable: claude.url, arguments: arguments + ["--add-dir", store.files.directory.path(percentEncoded: false), "--append-system-prompt", brief], directory: directory,
+            executable: claude.url, arguments: arguments + ["--add-dir", store.files.directory.path(percentEncoded: false), "--append-system-prompt", brief.text, "--allowedTools", brief.claudeRule],
+            directory: directory,
             environment: claude.environment)
         try await hosted.admit(process, for: sessionID, admission)
         let cwd = URL(filePath: ClaudeCode.realPath(directory), directoryHint: .isDirectory)

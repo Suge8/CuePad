@@ -8,7 +8,7 @@ struct AppearanceRows: View {
         ThemePreviews()
         LanguageRow()
         SettingRow(title: "音效") {
-            Toggle("音效", isOn: $settings.sounds).labelsHidden().toggleStyle(.switch)
+            Toggle("音效", isOn: $settings.sounds).labelsHidden().toggleStyle(.brandSwitch)
                 .onChange(of: settings.sounds) { settings.play(.check) }
         }
     }

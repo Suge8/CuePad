@@ -141,6 +141,11 @@ struct RootShortcuts: View {
             Button("对 Cue 说") { workspace.speakToCue() }.keyboardShortcut("n", modifiers: [.command, .shift])
             Button("设置") { workspace.select(.settings) }.keyboardShortcut(",")
             Button("进展") { workspace.show(.progress) }.keyboardShortcut("t", modifiers: [.command, .shift])
+            // 同 Mac 的菜单（`MainMenu`）；外接键盘上焦点在哪一块看不出，对着最左那块的会话
+            Button("上一个会话") { workspace.stepSession(by: -1, focused: nil) }.keyboardShortcut("{")
+            Button("下一个会话") { workspace.stepSession(by: 1, focused: nil) }.keyboardShortcut("}")
+            Button("下一个等你的会话") { workspace.showNextWaiting(focused: nil) }.keyboardShortcut("'")
+            Button("打断本轮") { workspace.interrupt(focused: nil) }.keyboardShortcut(".")
             ForEach(Array(1...9).prefix(workspace.catalog?.projects.count ?? 0), id: \.self) { number in
                 Button("项目 \(number)") { workspace.showProject(number: number) }
                     .keyboardShortcut(KeyEquivalent(Character("\(number)")))

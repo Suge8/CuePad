@@ -30,6 +30,8 @@ struct Palette {
     var glassTint: Color { dark ? Color.black.opacity(0.4) : paper.opacity(0.45) }
     var solidGlass: Color { desk.opacity(0.9) }
     var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
+    /// 压在滚过去的字上的标题玻璃（`GlassInk.frosted`）：底下的字只剩一团颜色、认不出字形。
+    var frostedGlass: Color { desk.opacity(dark ? 0.86 : 0.82) }
     var inkWell: Color { desk.opacity(dark ? 0.78 : 0.3) }
 
 

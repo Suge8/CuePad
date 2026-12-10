@@ -29,11 +29,13 @@ enum CueGuide: Equatable {
         if !status.reachesMac { return .offline(status) }
         #endif
         if let why = settings.gate(services).waitingReason { return .waiting(why) }
+        let host = settings.primaryHost(here: here)
         #if os(iOS)
         guard let mac = settings.macs.first else { return .install }
-        if settings.macs.allSatisfy(\.kinds.isEmpty) { return .agents(mac: mac.shownName) }
+        if settings.macs.allSatisfy(\.brains.isEmpty) { return .agents(mac: mac.shownName) }
+        if let host, !host.usable { return .agents(mac: host.name) }
         #endif
-        return .enable(settings.primaryHost(here: here))
+        return .enable(host)
     }
 
     /// `intro`：空着的 Cue 页，打个招呼从头说；不然（已有对话、它停着）只说最后那句。
@@ -66,7 +68,8 @@ enum CueGuide: Equatable {
         case .install:
             [Line(text: String(localized: "我住在你的 Mac 上，替你看着 Agent 干活。")), Line(text: String(localized: "在 Mac 上装好 CuePad、登同一个 iCloud，我就来了。"))]
         case .agents(let mac):
-            [Line(text: String(localized: "找到你的「\(mac)」了。")), Line(text: String(localized: "再在它上面接一个 Agent，我借它的手干活。"))]
+            [Line(text: String(localized: "找到你的「\(mac)」了，但它上面还没有我能用的 Agent。")),
+             Line(text: String(localized: "在那台 Mac 的 CuePad 里装好并登录一个 Agent，比如 Claude Code 或 Codex。"))]
         #endif
         }
     }

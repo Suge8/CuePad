@@ -19,7 +19,7 @@ extension DshRuntime {
         sessionFiles: SessionFileFormat(ingest: DshHistory.ingest, depth: 3, naming: .inDirectory(file: DshHistory.fileName)) {
             $0.home(of: .dsh).appending(path: sessions, directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: askDsh, brain: { ACPSession(dialect: DshDialect()) }, sharedSkills: .topLevel, projectFolder: ".dsh")
+        releasesIdleHosted: true, probe: askDsh, brain: { ACPSession(dialect: DshDialect()) }, sharedSkills: .topLevel, projectFolder: ".dsh", resume: { ["tui", "--resume", $0] })
 
     nonisolated static let storage = "cuepad"
     nonisolated static let sessions = storage + "/sessions"

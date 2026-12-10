@@ -101,6 +101,8 @@ extension Workspace {
             do {
                 guard let launch = try await make(self, intent) else { return }
                 watch(launching, launch, opened: opened)
+            } catch SendError.noAgent(let mac) {
+                sayNoAgent(on: mac)
             } catch {
                 launching.error = error.localizedDescription
                 fail(error)
@@ -165,5 +167,21 @@ extension View {
         dialog("再开一个会话？", isPresented: Bindable(launching).confirmingAgain, message: "上一次可能已经开了会话，再开可能让 Agent 重复操作。原请求会保留。", buttons: [
             DialogButton(title: "仍然再开") { launching.launchAgain() },
         ])
+    }
+}
+
+extension Workspace {
+    /// 开会话的那台 Mac 上没有能用的 Agent：只这一句提示（不再在卡上另写一遍），这台 Mac 上带一个去接入的钮（打开接入面板）。
+    func sayNoAgent(on mac: String?) {
+        say(Dotted(SendError.noAgent(mac: mac).localizedDescription), tone: .gone, action: mac == nil ? connectAgents : nil)
+    }
+
+    /// 这台 Mac 上打开接入面板；手机上没有（接入在 Mac 上做）
+    var connectAgents: NoticeAction? {
+        #if os(macOS)
+        NoticeAction(title: String(localized: "接入 Agent")) { $0.showsSetup = true }
+        #else
+        nil
+        #endif
     }
 }

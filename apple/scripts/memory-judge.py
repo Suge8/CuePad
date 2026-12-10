@@ -8,7 +8,6 @@ import argparse
 import concurrent.futures
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 import bench
@@ -32,12 +31,8 @@ def main():
     parser.add_argument("--context", type=Path, help="旧经过缺少整理前全文时，提供当时的场景源码或输入")
     args = parser.parse_args()
     context = args.context.read_text() if args.context else ""
-    with tempfile.TemporaryDirectory(prefix="memory-judge-") as directory:
-        home = Path(directory)
-        (home / "agent").mkdir()
-        if not bench.SUBSCRIBED:
-            shutil.copy(bench.PI_MODELS, home / "agent/models.json")
-
+    home = bench.judge_home()
+    try:
         def grade(run):
             source = run / "m-整理钉着的记忆.md"
             raw = bench.judge_one(RUBRIC + source.read_text() + ("\n场景输入来源：\n" + context if context else ""), home)
@@ -56,6 +51,8 @@ def main():
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             passed = list(pool.map(grade, args.runs))
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
     raise SystemExit(0 if all(passed) else 1)
 
 

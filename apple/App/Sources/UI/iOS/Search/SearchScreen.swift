@@ -19,7 +19,7 @@ struct SearchScreen: View {
     var body: some View {
         ResultsScroll(query: query) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if query.isFiltered { ActiveFilters(query: $query, total: query.kind == .sessions ? sessions?.count : cards?.total) }
+                if query.isFiltered { ActiveFilters(query: $query, total: query.total(cards: cards?.total, sessions: sessions?.count)) }
                 if query.isIdle {
                     SearchSuggestions(query: $query).padding(.top, Spacing.block)
                 } else if let cards, !query.listsSessions || sessions != nil {

@@ -81,6 +81,8 @@ public struct AgentFacts: Sendable {
     var sharesLibrary = true
     var skillFolders = ["skills"]
     let projectFolder: String
+    /// 在终端里接着这个会话的参数（会话 id 是它自己的），工作目录是会话的
+    public let resume: @Sendable (_ session: String) -> [String]
     var selfManagedSkills: String?
     var instructionsFile = "AGENTS.md"
     var globalReads = ["AGENTS.md"]

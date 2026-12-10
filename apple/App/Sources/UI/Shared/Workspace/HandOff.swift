@@ -29,7 +29,7 @@ extension Workspace {
             case .launch(let project, let host):
                 let agents = try await store.macAgents(on: host)
                 guard let choice = services.settings.launchChoice(on: agents, in: project), let agent = choice.agent else {
-                    throw SendError.noAgent(here: host == workspace.localHost, agents.whyNone)
+                    throw SendError.noAgent(mac: host == workspace.localHost ? nil : agents.shownName)
                 }
                 let prompt = if let claim { await claim.settled().stored } else { try await store.opening(of: plan.leaf, true) }
                 let title = if let name = plan.name { name } else { try await store.project(project)?.shownName ?? "" }

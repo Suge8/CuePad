@@ -40,13 +40,22 @@ final class AgentIntegrations {
         }
     }
 
+    /// 装的时候脚本最近说的那一行跟着换（`AgentJob.installing` 的 `line`）：慢的要好几分钟，不让人对着转圈干等。
     func installAgent(_ kind: AgentKind) async {
-        jobs[kind] = .installing(since: .now)
-        let result = await integration.runInstaller(kind, statuses[kind]?.presence ?? .notFound)
+        let since = Date.now
+        jobs[kind] = .installing(since: since, line: nil)
+        let result = await integration.runInstaller(kind, statuses[kind]?.presence ?? .notFound) { [weak self] line in
+            Task { @MainActor in
+                guard let self, case .installing(since, _)? = self.jobs[kind] else { return }
+                self.jobs[kind] = .installing(since: since, line: line)
+            }
+        }
         await detect(kind)
+        let minutes = Int(AgentIntegration.installLimit / .seconds(60))
         jobs[kind] = switch result {
-        case nil: .failed(String(localized: "安装超时"))
-        case let (status, output)? where status != 0: .failed(Self.lastLine(output) ?? String(localized: "安装没成功"))
+        case nil: .failed(String(localized: "\(minutes) 分钟还没装完，停下了；多半是网络慢，换个网络再试"))
+        case let (status, output)? where status != 0:
+            .failed(AgentIntegration.lastLine(output) ?? String(localized: "安装脚本出错退出了（退出码 \(status)），没说原因"))
         case _ where statuses[kind]?.isAvailable != true: .failed(String(localized: "装好了，但找不到 \(kind.facts.command)"))
         default: nil
         }
@@ -74,16 +83,21 @@ final class AgentIntegrations {
 
     /// Pi 只能在它的终端界面里登录：开一个终端窗口跑 Pi（带上 CuePad 起它时的环境），你在里面输入 /login。
     func openPiLogin() async throws {
-        guard let executable = statuses[.pi]?.executable else { return }
-        let script = FileManager.default.temporaryDirectory.appending(path: "cuepad-pi-login.command")
-        try await Data(integration.piLoginScript(executable: executable).utf8).write(to: script, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-        NSWorkspace.shared.open(script)
+        try await openInTerminal(.pi, as: "pi-login")
     }
 
-    private static func lastLine(_ output: String) -> String? {
-        output.replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }.last { !$0.isEmpty }
+    /// 在用户默认的终端里接着这个会话（各家的续接参数，`AgentFacts.resume`），在会话的工作目录里起。
+    func resumeInTerminal(_ session: SessionState, in directory: URL) async throws {
+        guard let kind = session.agent.known else { return }
+        try await openInTerminal(kind, arguments: kind.facts.resume(session.sessionID), in: directory, as: "resume")
+    }
+
+    private func openInTerminal(_ kind: AgentKind, arguments: [String] = [], in directory: URL? = nil, as name: String) async throws {
+        guard let executable = statuses[kind]?.executable else { throw SendError.noAgent(here: true, kind.name) }
+        let script = FileManager.default.temporaryDirectory.appending(path: "cuepad-\(name).command")
+        try await Data(integration.terminalScript(kind, executable: executable, arguments: arguments, in: directory).utf8).write(to: script, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        NSWorkspace.shared.open(script)
     }
 }
 
@@ -127,7 +141,7 @@ extension AppServices {
 }
 
 enum AgentJob: Equatable {
-    case installing(since: Date)
+    case installing(since: Date, line: String?)
     case loggingIn
     case failed(String)
 }

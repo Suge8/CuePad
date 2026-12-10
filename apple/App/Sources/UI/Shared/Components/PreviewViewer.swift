@@ -80,7 +80,7 @@ struct PreviewContent: View {
     }
 }
 
-private struct PreviewMarkdown: View {
+struct PreviewMarkdown: View {
     let file: URL
 
     var body: some View {

@@ -70,7 +70,7 @@ struct SendTargetTests {
         try Data("留着".utf8).write(to: existing.appending(path: "notes.md"))
         try await rig.services.executor.start()
 
-        for (project, folder) in [(project, folder), (home, root.appending(path: "默认")), (site, existing)] {
+        for (project, folder) in [(project, folder), (home, root.appending(path: "Default")), (site, existing)] {
             let task = try await leaf(in: project)
             let calls = rig.host.calls.count
             workspace.handOff(task)
