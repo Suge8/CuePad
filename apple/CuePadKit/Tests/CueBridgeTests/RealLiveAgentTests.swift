@@ -95,7 +95,7 @@ struct RealLiveAgentTests {
             defer { bridge.stop(); pi.stop() }
             try bridge.start()
             let host = PiRuntime(
-                bridge: bridge, paths: pi.paths, brief: SessionBrief.text(cuepad: PiProcess.cuepad), pi: { pinnedPi.executable },
+                bridge: bridge, paths: pi.paths, brief: SessionBrief(cuepad: PiProcess.cuepad), pi: { pinnedPi.executable },
                 idleLimit: .seconds(120), timing: noDeadline)
             host.start()
             defer { stopHostedProcesses(bridge) }

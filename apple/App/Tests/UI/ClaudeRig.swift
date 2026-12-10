@@ -51,7 +51,7 @@ final class ClaudeRig {
             commandLineTool: CommandLineToolInstaller(helper: helper, linkDirectory: root.appending(path: "home/.local/bin"), shellPath: { nil }),
             updater: nil,
             runtimes: { store in [.claudeCode: ClaudeCodeRuntime(
-                bridge: bridge, paths: agentPaths, store: store, brief: SessionBrief.text(cuepad: helper), claude: { bin.appending(path: "claude") },
+                bridge: bridge, paths: agentPaths, store: store, brief: SessionBrief(cuepad: helper), claude: { bin.appending(path: "claude") },
                 locate: { ExecutableLocator(searchDirectories: [bin]) })] },
             pasteboard: NSPasteboard(name: .init("crig-\(UUID().uuidString)")),
             cue: CueDependencies(launch: { _, _ in nil }, helper: realPi, notifier: RecordingCueNotifier()))

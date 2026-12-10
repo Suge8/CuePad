@@ -13,7 +13,7 @@ public final class GrokRuntime: AgentRuntime {
     let launchable: () async throws -> (executable: URL, environment: [String: String])
 
     public init(
-        bridge: Bridge, paths: AgentPaths, brief: String, grok: @escaping @Sendable () async -> URL?,
+        bridge: Bridge, paths: AgentPaths, brief: SessionBrief, grok: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system }, timing: Timing = .system
     ) {
         self.bridge = bridge
@@ -24,9 +24,9 @@ public final class GrokRuntime: AgentRuntime {
             return (executable: grok, environment: await locate().environment(launching: grok, overrides: paths.launchEnvironment(of: .grok)))
         }
         self.launchable = launchable
-        host = ACPHost(.grok, bridge: bridge, timing: timing, launching: { _ in
+        host = ACPHost(.grok, bridge: bridge, brief: brief, timing: timing, launching: { _ in
             let grok = try await launchable()
-            return ACPHost.Launching(executable: grok.executable, environment: grok.environment, dialect: GrokDialect(), meta: ["rules": .string(brief)])
+            return ACPHost.Launching(executable: grok.executable, environment: grok.environment, dialect: GrokDialect(), meta: ["rules": .string(brief.text)])
         }, sessionFile: { cwd, id in Self.sessionFile(in: home, cwd: cwd.path, id: id) })
     }
 

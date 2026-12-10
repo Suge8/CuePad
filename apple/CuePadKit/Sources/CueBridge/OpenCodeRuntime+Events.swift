@@ -13,7 +13,11 @@ extension OpenCodeRuntime {
             return
         case "permission.asked":
             guard let sessionID = data.sessionID, let id = data.id else { return }
-            let question = Self.question(OpenCodePermission(id: id, sessionID: sessionID, action: data.action ?? "", resources: data.resources ?? []))
+            let permission = OpenCodePermission(id: id, sessionID: sessionID, action: data.action ?? "", resources: data.resources ?? [])
+            // CuePad 自己的命令行不用你批准（`SessionBrief.runsOnlyCuePad`）：命令是这条权限要的资源，连着几条时各是一项
+            if permission.action == "shell", !permission.resources.isEmpty, permission.resources.allSatisfy(brief.runsOnlyCuePad),
+               (try? await reply("once", to: id, in: sessionID, connection)) != nil { return }
+            let question = Self.question(permission)
             await change(topLevel(sessionID), connection, activeAt: event.at) { $0.facts.questions.append(question) }
             return
         case "permission.replied":

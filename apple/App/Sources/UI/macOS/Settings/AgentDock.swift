@@ -40,7 +40,6 @@ extension AgentKind {
         [
             self == .opencode ? String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，终端里开的不会出现。") : nil,
             self == .dsh ? String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，网页与桌面版里开的不会出现。") : nil,
-            self == .codex ? String(localized: "Codex 在沙箱里跑命令，写入 CuePad 时会请你批准。") : nil,
             self == .opencode ? String(localized: "会话直连 OpenCode 的后台服务，不用另装。") : nil,
         ].compactMap { $0 }
     }

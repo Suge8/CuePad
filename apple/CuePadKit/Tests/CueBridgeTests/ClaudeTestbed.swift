@@ -74,7 +74,7 @@ final class ClaudeTestbed {
             try TestScript.install("#!/bin/sh\n. \"$0.env\"\n\(wrapper)\n", at: bin.appending(path: "claude"), variables: ["REAL": real.path])
         }
         runtime = ClaudeCodeRuntime(
-            bridge: bridge, paths: paths, store: store, brief: SessionBrief.text(cuepad: PiProcess.cuepad), claude: { [bin] in bin.appending(path: "claude") },
+            bridge: bridge, paths: paths, store: store, brief: SessionBrief(cuepad: PiProcess.cuepad), claude: { [bin] in bin.appending(path: "claude") },
             locate: { [bin] in ExecutableLocator(searchDirectories: [bin]) }, timing: timing)
     }
 

@@ -30,7 +30,7 @@ public final class AgyRuntime: AgentRuntime {
     private var indexing = false
 
     public init(
-        bridge: Bridge, paths: AgentPaths, store: CueStore, hostID: String, brief: String, agy: @escaping @Sendable () async -> URL?,
+        bridge: Bridge, paths: AgentPaths, store: CueStore, hostID: String, brief: SessionBrief, agy: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system }, transcriptWindow: TimeInterval, timing: Timing = .system
     ) {
         self.bridge = bridge
@@ -40,12 +40,12 @@ public final class AgyRuntime: AgentRuntime {
         self.agy = agy
         self.locate = locate
         self.transcriptWindow = transcriptWindow
-        host = ACPHost(.agy, bridge: bridge, timing: timing, launching: { [weak self] _ in
+        host = ACPHost(.agy, bridge: bridge, brief: brief, timing: timing, launching: { [weak self] _ in
             guard let self else { throw AgentRuntimeError.notInstalled(.agy) }
             let (executable, environment) = try await self.launchable()
             return ACPHost.Launching(
                 executable: executable, environment: environment, dialect: AgyDialect(),
-                meta: ["antigravity": ["systemPrompt": ["append": .string(brief)]]])
+                meta: ["antigravity": ["systemPrompt": ["append": .string(brief.text)]]])
         }, sessionFile: { _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) })
     }
 
