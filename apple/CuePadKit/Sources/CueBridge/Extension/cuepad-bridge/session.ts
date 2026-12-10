@@ -196,9 +196,9 @@ export class Session {
 	}
 
 	/** 提供方第一次成功回复，或回复开始、不再带 Magpie 头：重报模型身份，额度状态跟着报一次（只有 Magpie 才去问它的额度接口）。 */
-	async followGateway() {
+	async followGateway(provider: string) {
 		this.updateInfo(await modelInfo(this.pi, this.ctx));
-		if (this.clients.size > 0) void this.quota.fetchAll();
+		if (this.clients.size > 0) void this.quota.fetchProvider(provider);
 	}
 
 	reportQuota(quota: Quota) {

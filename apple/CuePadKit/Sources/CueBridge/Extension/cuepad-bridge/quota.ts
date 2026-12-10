@@ -80,8 +80,13 @@ export class QuotaFetcher {
 		return this.inFlight;
 	}
 
-	private async fetchSources(): Promise<string[]> {
-		const models = [...this.ctx.modelRegistry.getAvailable(), ...(this.ctx.model ? [this.ctx.model] : [])];
+	/** 一个提供方刚有了结论（`Session.followGateway`）：只查它，不碰别家的授权（别家 OAuth 的续期可能正卡着）。 */
+	fetchProvider(provider: string): Promise<string[]> {
+		return this.fetchSources(provider);
+	}
+
+	private async fetchSources(only?: string): Promise<string[]> {
+		const models = [...this.ctx.modelRegistry.getAvailable(), ...(this.ctx.model ? [this.ctx.model] : [])].filter((model) => !only || model.provider === only);
 		if (models.length === 0) return ["no available quota sources"];
 		// 先解析全部模型，再按来源各查一次：网关来源的报告带上解析到它的每个提供方与各自开始解析的时刻（`owners`），
 		// 几个 Pi 提供方指向同一网关时，CuePad 才知道它们都证明过这个来源（不论在不在模型范围内、会话之后在不在线）。

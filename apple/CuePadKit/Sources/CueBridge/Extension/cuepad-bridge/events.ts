@@ -115,7 +115,7 @@ export function follow(session: Session): (() => void)[] {
 		// 订阅额度随每次回复带回来（零额外请求）：Claude 在响应头里，Codex 在流里的 codex.rate_limits 事件里；是不是 Magpie 也只看回复头
 		pi.on("after_provider_response", (event, context) => {
 			const provider = context.model?.provider;
-			if (provider && heardReply(provider, event.status, event.headers)) void session.followGateway();
+			if (provider && heardReply(provider, event.status, event.headers)) void session.followGateway(provider);
 			if (provider === "anthropic") session.observeQuota(provider, claudeHeaderWindows(event.headers), false);
 		}),
 		pi.on("provider_stream_event", (event) => {
