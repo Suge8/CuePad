@@ -17,7 +17,7 @@ public final class OpenCodeRuntime: AgentRuntime, SessionLink {
     let paths: AgentPaths
     let store: CueStore
     let hostID: String
-    let brief: String
+    let brief: SessionBrief
     let opencode: @Sendable () async -> URL?
     let locate: @Sendable () async -> ExecutableLocator
     let transcriptWindow: TimeInterval
@@ -81,7 +81,7 @@ public final class OpenCodeRuntime: AgentRuntime, SessionLink {
     }
 
     public init(
-        bridge: Bridge, paths: AgentPaths, store: CueStore, hostID: String, brief: String, opencode: @escaping @Sendable () async -> URL?,
+        bridge: Bridge, paths: AgentPaths, store: CueStore, hostID: String, brief: SessionBrief, opencode: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system },
         transcriptWindow: TimeInterval = .infinity, timing: Timing = .system
     ) {

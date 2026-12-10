@@ -31,7 +31,7 @@ extension DebugScene {
               let leaf = try await workspace.services.store.children(of: task).first(where: { $0.isTask && $0.status != .done })
         else { return }
         await workspace.launch(workspace.sessionLaunching(.card(leaf.id))) { _, _ in
-            throw SendError.noAgent(here: true, String(localized: "Pi 没装在这台 Mac 上", table: "Demo"))
+            throw SendError.notDelivered(String(localized: "Pi 没装在这台 Mac 上", table: "Demo"))
         }?.value
     }
     #endif

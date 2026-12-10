@@ -17,14 +17,14 @@ public final class DshRuntime: AgentRuntime {
     private let host: ACPHost
 
     public init(
-        bridge: Bridge, paths: AgentPaths, brief: String, dsh: @escaping @Sendable () async -> URL?,
+        bridge: Bridge, paths: AgentPaths, brief: SessionBrief, dsh: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system }, timing: Timing = .system
     ) {
-        host = ACPHost(.dsh, bridge: bridge, timing: timing, launching: { model in
+        host = ACPHost(.dsh, bridge: bridge, brief: brief, timing: timing, launching: { model in
             guard let executable = await dsh() else { throw AgentRuntimeError.notInstalled(.dsh) }
             try DshLaunch.prepare(.hosted)
             let environment = await locate().environment(
-                launching: executable, overrides: DshLaunch.environment(paths, model: model, brief: brief))
+                launching: executable, overrides: DshLaunch.environment(paths, model: model, brief: brief.text))
             return ACPHost.Launching(executable: executable, environment: environment, dialect: DshDialect(patch: .hosted))
         }, sessionFile: { cwd, id in Self.sessionFile(home: paths.home(of: .dsh), cwd: cwd, id: id) })
         self.bridge = bridge
