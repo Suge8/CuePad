@@ -19,7 +19,7 @@ The local database and its command line (`cuepad`), the Pi bridge (a per-user Un
 
 Please report security issues privately. Do not open a public issue for a vulnerability.
 
-- Email: nnyless@foxmail.com
+- Use [Report a vulnerability](https://github.com/Suge8/CuePad/security/advisories/new) on GitHub. It opens a private advisory that only the maintainers can see.
 - Include a description, the steps to reproduce, and the affected version or commit.
 
 You can expect an initial response within a few days. Once the issue is confirmed and fixed, we will credit you in the release notes unless you prefer to stay anonymous.
