@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Suge8/CuePad/releases/latest"><b>下载 Mac 版</b></a> ·
+  <a href="https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip"><b>下载 Mac 版</b></a> ·
   iPhone 公测（TestFlight）即将开放 ·
   <a href="https://cue-pad.com/zh">cue-pad.com</a>
 </p>
@@ -42,10 +42,12 @@
 
 | | 怎么装 | 系统要求 |
 | --- | --- | --- |
-| Mac | 从 [Releases](https://github.com/Suge8/CuePad/releases/latest) 下载，解压后拖进"应用程序"。之后自动更新。 | macOS 26 |
+| Mac | 下载 [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip)，解压后拖进"应用程序"。之后自动更新。 | macOS 26 |
 | iPhone、iPad | TestFlight 公开测试，链接即将公布 | iOS 26、iPadOS 26 |
 
 不用注册账号。几台设备之间经你自己的 iCloud 同步。
+
+数据随时拿得走、删得净：全部导出成普通的 Markdown 文件，一步删掉设备上和你 iCloud 里的全部数据，在 Mac 上干净卸载。见[你的数据](docs/your-data.zh-CN.md)。
 
 ## 第一次用
 
@@ -57,11 +59,11 @@
 
 **会不会让我的订阅被封？** 我们没法替各家服务商做保证。CuePad 做的事和你在终端里一样：启动你自己装好、自己登录的官方命令行（claude、codex、pi 这些），会话就在它们里面跑。它不读它们的登录文件，不绕过它们直接调模型接口，也不改它们发出去的请求。例外是和 Cue 语音通话：CuePad 向 Codex 要来你 ChatGPT 账号的登录令牌，直接连 OpenAI 的实时语音；不用通话就不会发生。
 
-**数据去哪？** 在你的设备和你自己的 iCloud 私有库里。笔记、对话、记忆这些正文在设备上加密后才进 iCloud。离开设备的只有：经我们中转的"门铃"（只说"有新东西了"，不带内容）、锁屏和灵动岛要显示的内容（经中转交给苹果推送服务，只转不存）、语音通话的声音（直接到 OpenAI）、Mac 版每小时一次的更新检查（GitHub）。中转的代码在 [`relay/`](relay)，可以自己架一个。
+**数据去哪？** 在你的设备和你自己的 iCloud 私有库里。笔记、对话、记忆这些正文在设备上加密后才进 iCloud。除了进 iCloud，平时离开设备的只有：经我们中转的"门铃"（只说"有新东西了"，不带内容）、锁屏和灵动岛要显示的内容（经中转交给苹果推送服务，只转不存）、语音通话的声音（直接到 OpenAI）、Mac 版每小时一次的更新检查（GitHub）。安装 Agent、显示内容里的网络图片、UU 远程、"反馈问题"只在你用到时才发。中转的代码在 [`relay/`](relay)，可以自己架一个。设置 › 我的数据 里能全部导出、全部删除；在 Mac 上关掉"允许手机遥控"，手机就只能看、不能让它做事。
 
-**诊断上报发什么？** 什么都不发给我们，没有统计和遥测。崩溃和卡顿报告存在本机，连着 iCloud 时经你自己的 iCloud 送到你自己的 Mac。要发给我们，由你在报告里点"导出诊断"复制出来。
+**诊断上报发什么？** CuePad 自己什么都不发给我们：没有统计、没有遥测，也没有第三方崩溃上报。崩溃和卡顿报告存在本机，连着 iCloud 时经你自己的 iCloud 送到你自己的 Mac。要发给我们，由你在报告里点"导出诊断"复制出来。例外是苹果的渠道：用 TestFlight 测试版，或你选了与开发者共享分析数据时，苹果会把崩溃报告转给开发者。
 
-完整的说明见[隐私说明](https://cue-pad.com/zh/privacy)。
+完整的说明见[隐私说明](https://cue-pad.com/zh/privacy)，每条事实和对应的代码见 [privacy-facts](docs/privacy-facts.md)。
 
 ## 支持的 Agent
 

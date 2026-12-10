@@ -2,7 +2,7 @@
 # 落地页与 README 的原图：经 xc.sh 在隔离实例上拍演示库，放进 apple/.derived/press（landing-shots.py 从这里裁）。界面改了跑一遍，再跑
 #   uv run --with numpy --with pillow design/tools/landing-shots.py
 # 两种语言各用一个隔离库：演示数据只在库空着时按当时的语言写一次，共用一个库，英文那几张会是中文内容。
-# README 的两张图（design/readme/hero-*、phone-*）、社交预览图与 landing/static/assets/og.jpg 是落地页本身的截图（本机起 landing 的 dev 服务器，浏览器 1600 宽截首屏与手机那节）。
+# README 的两张图（design/readme/hero-*、phone-*）、社交预览图与 landing/static/assets/og.jpg 是落地页本身的截图，由 design/tools/landing-readme.sh 拍。
 # 用法：design/tools/press-shots.sh（在仓库根目录；要十几分钟，全程排 xc.sh 的队）
 set -e
 cd "$(dirname "$0")/../.."

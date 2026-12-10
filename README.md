@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Suge8/CuePad/releases/latest"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip"><b>Download for Mac</b></a> ·
   iPhone beta (TestFlight) opening soon ·
   <a href="https://cue-pad.com">cue-pad.com</a>
 </p>
@@ -42,10 +42,12 @@ Know who’s waiting without opening the app: a Live Activity in the Dynamic Isl
 
 | | How | Requires |
 | --- | --- | --- |
-| Mac | Download from [Releases](https://github.com/Suge8/CuePad/releases/latest), unzip, drag to Applications. It updates itself. | macOS 26 |
+| Mac | Download [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip), unzip, drag to Applications. It updates itself. | macOS 26 |
 | iPhone, iPad | Public TestFlight beta, link coming soon | iOS 26, iPadOS 26 |
 
 No account to create. Your devices sync through your own iCloud.
+
+Your data is yours to take or erase at any time: export everything to plain Markdown files, delete it all from your devices and your iCloud in one step, or uninstall cleanly on the Mac. See [Your data](docs/your-data.md).
 
 ## First run
 
@@ -57,11 +59,11 @@ No account to create. Your devices sync through your own iCloud.
 
 **Will it get my subscription banned?** We can’t speak for the providers. CuePad does what you’d do in a terminal: it launches the official CLIs you installed and signed in to yourself (claude, codex, pi and the rest), and your sessions run inside them. It doesn’t read their login files, call model APIs behind their backs, or alter their requests. The one exception is voice calls with Cue: CuePad asks Codex for your ChatGPT sign-in token and connects straight to OpenAI’s realtime voice. No calls, no exception.
 
-**Where does my data go?** It stays on your devices and in your own private iCloud database. Notes, chats and memories are encrypted on the device before they reach iCloud. Only this leaves your devices: doorbells through our relay (“there’s something new”, no content), what the Lock Screen and Dynamic Island show (passed through the relay to Apple’s push service, never stored), your voice during calls (straight to OpenAI), and an hourly update check against GitHub from the Mac app. The relay’s code is in [`relay/`](relay) if you’d rather run your own.
+**Where does my data go?** It stays on your devices and in your own private iCloud database. Notes, chats and memories are encrypted on the device before they reach iCloud. Besides iCloud, this is all that normally leaves your devices: doorbells through our relay (“there’s something new”, no content), what the Lock Screen and Dynamic Island show (passed through the relay to Apple’s push service, never stored), your voice during calls (straight to OpenAI), and an hourly update check against GitHub from the Mac app. Installing an agent, showing a web image in your content, UU Remote and “Send feedback” reach out only when you use them. The relay’s code is in [`relay/`](relay) if you’d rather run your own. Settings › My data exports everything or deletes it all, and turning off “Allow remote control” on the Mac leaves your phone able to look but not act.
 
-**What does it report back?** Nothing reaches us. No analytics, no telemetry. Crash and hang reports stay on the device and, with iCloud on, travel through your own iCloud to your own Mac. To send one to us, open it and use “Export diagnostics”.
+**What does it report back?** CuePad itself sends us nothing: no analytics, no telemetry, no third-party crash reporting. Crash and hang reports stay on the device and, with iCloud on, travel through your own iCloud to your own Mac. To send one to us, open it and use “Export diagnostics”. The exception is Apple’s channel: on TestFlight builds, or if you share analytics with developers, Apple passes crash reports on to the developer.
 
-The details are in the [privacy policy](https://cue-pad.com/privacy).
+The details are in the [privacy policy](https://cue-pad.com/privacy), and every fact with the code behind it in [privacy-facts](docs/privacy-facts.md).
 
 ## Supported agents
 

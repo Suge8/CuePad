@@ -1,7 +1,9 @@
 export const repo = 'https://github.com/Suge8/CuePad';
-export const macDownload = `${repo}/releases/latest`;
+export const macDownload = `${repo}/releases/latest/download/CuePad-mac.zip`;
+export const releases = `${repo}/releases`;
 export const relaySource = `${repo}/tree/main/relay`;
 export const contributing = `${repo}/blob/main/.github/CONTRIBUTING.md`;
+export const yourData = { en: `${repo}/blob/main/docs/your-data.md`, zh: `${repo}/blob/main/docs/your-data.zh-CN.md` };
 export const securityAdvisory = `${repo}/security/advisories/new`;
 export const issues = `${repo}/issues`;
 

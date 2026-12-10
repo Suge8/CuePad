@@ -1,4 +1,4 @@
-import { relaySource, securityAdvisory, issues, contributing } from './links';
+import { relaySource, securityAdvisory, issues, contributing, yourData } from './links';
 
 export type Lang = 'zh' | 'en';
 
@@ -100,15 +100,17 @@ const zh = {
 				q: '我的数据去哪了？',
 				a: [
 					'在你的设备上，和你自己的 iCloud 私有库里。没有 CuePad 账号，我们也没有存你数据的服务器。笔记、对话、记忆这些正文在设备上加密后才进 iCloud。',
-					`会离开设备的只有这些：门铃（一台设备有了改动，经我们的中转告诉你的其他设备"有新东西了"，不带内容，它们自己去 iCloud 拉）；锁屏和灵动岛要显示的内容（会话名、等你回答的那句话），由 Mac 经中转交给苹果推送服务，只转不存；语音通话的声音，直接到 OpenAI；Mac 版每小时去 GitHub 查一次更新。中转的代码<a href="${relaySource}">在仓库里</a>，可以自己架一个。`,
-					'你的 Agent 照常把对话发给它们各自的模型服务商，这一段和你不用 CuePad 时一样。'
+					`除了进你自己的 iCloud，平时离开设备的只有这些：门铃（一台设备有了改动，经我们的中转告诉你的其他设备"有新东西了"，不带内容，它们自己去 iCloud 拉）；锁屏和灵动岛要显示的内容（会话名、等你回答的那句话），由 Mac 经中转交给苹果推送服务，只转不存；语音通话的声音，直接到 OpenAI；Mac 版每小时去 GitHub 查一次更新。中转的代码<a href="${relaySource}">在仓库里</a>，可以自己架一个。另外几样只在你用到时才发生：在 CuePad 里安装 Agent、显示内容里的网络图片、用 UU 远程打开 Mac、点"反馈问题"。`,
+					'你的 Agent 照常把对话发给它们各自的模型服务商，这一段和你不用 CuePad 时一样。',
+					`数据随时拿得走、删得净：设置 › 我的数据 ›"导出…"把全部内容写成普通文件夹（Markdown 和原附件）；"删除…"清掉这台设备和你 iCloud 里 CuePad 的全部记录。不想让手机遥控这台 Mac，在 Mac 的设置里关掉"允许手机遥控"，手机就只能看、不能让它做事。<a href="${yourData.zh}">怎么导出、删除和卸载</a>。`
 				]
 			},
 			{
 				q: '诊断上报会发什么？',
 				a: [
-					'什么都不发给我们。没有统计，没有遥测。',
-					'出过崩溃或卡顿时，系统给的诊断报告存在这台设备上；连着 iCloud 时，经你自己的 iCloud 送到你自己的 Mac，方便你让 Agent 去读。想发给我们排查，在报告里点"导出诊断"复制出要点，发不发、发给谁由你定。'
+					'CuePad 自己什么都不发给我们：没有统计、没有遥测，也没有第三方崩溃上报。',
+					'出过崩溃或卡顿时，系统给的诊断报告（连同卡住前后那一分钟的日志、每天的用量统计）存在这台设备上；连着 iCloud 时，经你自己的 iCloud 送到你自己的 Mac，方便你让 Agent 去读。想发给我们排查，在报告里点"导出诊断"复制出要点，或在设置里点"反馈问题"，在浏览器里开一个预填了版本、机型、系统版本的 GitHub issue，发不发、发什么由你定。',
+					'例外是苹果自己的渠道：用 TestFlight 测试版，或在系统里选了与开发者共享分析数据时，苹果会把崩溃报告和你提交的反馈转给开发者。'
 				]
 			}
 		],
@@ -227,15 +229,17 @@ const en: Copy = {
 				q: 'Where does my data go?',
 				a: [
 					'It stays on your devices and in your own private iCloud database. There’s no CuePad account and no server of ours holding your data. Notes, chats and memories are encrypted on the device before they go to iCloud.',
-					`Only this leaves your devices: doorbells (when one device changes something, our relay tells your other devices “there’s something new”, with no content, and they fetch it from iCloud themselves); what the Lock Screen and Dynamic Island show (session names, the question waiting for you), which the Mac hands to Apple’s push service through the relay, passed on and never stored; your voice during calls, which goes straight to OpenAI; and an hourly update check against GitHub from the Mac app. The relay’s code is <a href="${relaySource}">in the repo</a> if you’d rather run your own.`,
-					'Your agents still send your conversations to their own model providers, exactly as they would without CuePad.'
+					`Besides your own iCloud, this is all that normally leaves your devices: doorbells (when one device changes something, our relay tells your other devices “there’s something new”, with no content, and they fetch it from iCloud themselves); what the Lock Screen and Dynamic Island show (session names, the question waiting for you), which the Mac hands to Apple’s push service through the relay, passed on and never stored; your voice during calls, which goes straight to OpenAI; and an hourly update check against GitHub from the Mac app. The relay’s code is <a href="${relaySource}">in the repo</a> if you’d rather run your own. A few more things happen only when you use them: installing an agent from CuePad, showing a web image in your content, opening your Mac with UU Remote, and “Send feedback”.`,
+					'Your agents still send your conversations to their own model providers, exactly as they would without CuePad.',
+					`Your data is yours to take or erase at any time. Settings › My data › “Export…” writes everything to a plain folder (Markdown and the original attachments); “Delete…” wipes CuePad’s records from this device and your iCloud. To stop your phone from driving your Mac, turn off “Allow remote control” in the Mac’s settings; the phone can still look, but not act. <a href="${yourData.en}">How to export, delete and uninstall</a>.`
 				]
 			},
 			{
 				q: 'What does CuePad report back?',
 				a: [
-					'Nothing reaches us. No analytics, no telemetry.',
-					'If the app crashes or hangs, the system’s diagnostic report stays on that device, and, when iCloud is on, travels through your own iCloud to your own Mac so your agents can read it. To send one to us, open the report and use “Export diagnostics” to copy the summary. Whether and where you send it is up to you.'
+					'CuePad itself sends us nothing: no analytics, no telemetry, no third-party crash reporting.',
+					'If the app crashes or hangs, the system’s diagnostic report (with the minute of log around a hang and daily usage stats) stays on that device and, when iCloud is on, travels through your own iCloud to your own Mac so your agents can read it. To send one to us, open the report and use “Export diagnostics” to copy the summary, or use “Send feedback” in Settings to open a GitHub issue in your browser prefilled with the app version, device model and OS version. Whether and what you send is up to you.',
+					'The exception is Apple’s own channel: on TestFlight builds, or if you chose to share analytics with developers in system settings, Apple passes crash reports and feedback you submit on to the developer.'
 				]
 			}
 		],

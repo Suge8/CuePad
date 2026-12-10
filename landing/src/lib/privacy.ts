@@ -1,61 +1,64 @@
 import type { Lang } from './copy';
-import { relaySource, issues, securityAdvisory } from './links';
+import { relaySource, issues, securityAdvisory, yourData } from './links';
 
+// 每一条的出处在 docs/privacy-facts.md（带代码位置）；那份改了，这里跟着改。
 type Section = { title: string; body: string[] };
 export type Privacy = { title: string; updated: string; intro: string; sections: Section[]; back: string };
 
 const updated = '2026-12-10';
+const facts = 'https://github.com/Suge8/CuePad/blob/main/docs/privacy-facts.md';
 
 export const privacy: Record<Lang, Privacy> = {
 	zh: {
 		title: '隐私说明',
 		updated: `生效日期 ${updated}`,
-		intro: 'CuePad 不收集你的个人数据。没有 CuePad 账号，没有统计、没有遥测，我们没有存放你内容的服务器。下面逐条写清楚哪些东西会离开你的设备、去哪、为什么。',
+		intro: 'CuePad 没有账号，不带统计、广告或崩溃上报 SDK，不追踪你。开发者收不到你的任何内容。下面逐条写清楚哪些东西存在哪、会离开你的设备去哪、为什么。',
 		sections: [
 			{
-				title: '你的内容存在哪',
+				title: '存在你设备上的',
 				body: [
-					'在每台设备本机的资料库里。打开 iCloud 同步后，同时存在你自己的 iCloud 私有数据库（CloudKit）里，由苹果替你保管，我们看不到。',
-					'笔记、任务、对话、Cue 的记忆、项目名这些正文，在设备上加密后才上传 iCloud（CloudKit 的加密字段）；时间、状态这类元数据不加密。附件文件也存在你的 iCloud 里。'
+					'你的资料库（项目、灵感、任务、会话和对话记录、Cue 的记忆、设置）、附件、偏好设置，以及崩溃和卡顿的诊断（连同卡住前后那一分钟的日志、每天的用量统计）。',
+					'只在 Mac 上：CuePad 放进各家 Agent 配置目录（~/.claude、~/.codex、~/.pi 等）的钩子、技能和规则，~/.local/bin 里的 cuepad 命令，~/CuePad 下的项目文件夹。'
+				]
+			},
+			{
+				title: '存在你自己 iCloud 里的',
+				body: [
+					'打开同步后，资料库同步进你自己的 iCloud 私有数据库（CloudKit），只有你能读，开发者在后台也看不到。正文类字段（文字、对话记录、账号名、额度详情、技能）用 CloudKit 加密字段存；标识、时间、状态这类不加密。',
+					'另外两样也在这里：几台设备在中转上互相认出的那把密钥；iPhone 和 iPad 送给你自己 Mac 的诊断。'
 				]
 			},
 			{
 				title: '经过我们中转的',
 				body: [
-					`中转是作者运行的一台小服务器（relay.cue-pad.com），代码<a href="${relaySource}">在仓库里</a>，你也可以自己架一个。它不落盘、不记录内容。它能看到设备的 IP 地址、一个由你 iCloud 里的密钥算出的房间号（用来把你自己的几台设备连在一起）、以及它们什么时候连接。经过它的只有三样：`,
-					'门铃：一台设备有了改动，告诉你的其他设备"iCloud 里有新东西了"。不带内容，它们自己去 iCloud 拉。',
-					'锁屏与灵动岛：Mac 把实时活动要显示的内容（会话名、等你回答的那句话）交给中转，由它转给苹果推送服务（APNs）。这些内容以明文经过中转，只转不存；请求必须用你的房间密钥签名。',
+					`开发者运行一台中转服务器 relay.cue-pad.com，代码<a href="${relaySource}">在仓库里</a>，可以自己架一个。它不写盘，只记一行启动日志；内容只在转发的那一刻待在内存里。它能看到你设备的 IP 地址、一个由你 iCloud 里的密钥算出的房间号（把你自己的几台设备连在一起）、连接时间，以及转发时的实时活动内容。经过它的只有三样：`,
+					'门铃：告诉你的其他设备"iCloud 里有新改动了"，不带内容。',
+					'锁屏与灵动岛：Mac 把实时活动要显示的内容（会话名、等你回答的那句话）经中转交给苹果推送服务（APNs）。这些内容不加密地经过中转；请求必须用你的房间密钥签名。',
 					'语音通话的信令：用你 iCloud 里的密钥在你的设备之间端到端加密，中转读不到。'
 				]
 			},
 			{
-				title: '其他第三方',
+				title: '只在你用到某个功能时',
 				body: [
-					'苹果：iCloud 同步与推送通知，按苹果的隐私政策处理。',
-					'OpenAI：只在你和 Cue 语音通话时。你的声音从设备直接发到 OpenAI 的实时语音服务，使用你自己的 ChatGPT 账号（CuePad 向你本机的 Codex 要来登录令牌），不经过我们的中转。',
-					'GitHub：Mac 版每小时向 GitHub 查一次更新，并从那里下载安装包。GitHub 会看到你的 IP 地址。',
-					'网易 UU 远程：只在你从 iPhone 选择远程控制 Mac 时，CuePad 打开 UU 远程 App，之后的连接由它处理，按它的隐私政策。',
-					'你的 Agent：Claude Code、Codex 等由你自己安装、自己登录，CuePad 只是启动它们。它们把对话发给各自的模型服务商，按各自的条款与隐私政策。'
-				]
-			},
-			{
-				title: '诊断',
-				body: [
-					'CuePad 不向我们发送任何诊断。',
-					'出过崩溃或卡顿时，苹果系统给的诊断报告（MetricKit）存在那台设备上；连着 iCloud 时，经你自己的 iCloud 私有库送到你自己的 Mac。在 iPhone 上点"把最近日志发到 Mac"，会把 CuePad 最近 15 分钟的日志同样经你的 iCloud 送到你的 Mac（~/Library/Logs/CuePad），系统已为标成私密的内容打码。',
-					'要发给我们排查，在诊断报告里点"导出诊断"复制出要点，由你决定发不发、发给谁。'
+					'和 Cue 语音通话：你的声音和通话文字记录直接从你说话的那台设备（Mac、iPhone 或 iPad）发到 OpenAI，用你自己的 ChatGPT/Codex 登录。通话由 Mac 用你的 Codex 登录建立，iPhone 或 iPad 经中转的加密信令找到 Mac。',
+					'你开的会话：你选的 Agent（Claude Code、Codex、Pi、OpenCode、Grok Build、DeepSeek Harness、Antigravity）用你自己的登录或 API 密钥，收到你的提示、附件和它在项目里读的文件。',
+					'在 CuePad 里安装 Agent：向该 Agent 官方安装脚本所在的网站发一次下载请求。',
+					'Mac 版更新：每小时向 GitHub 查一次更新，从那里下载。GitHub 能看到你的 IP 地址和请求里的版本号。',
+					'内容里的 Markdown 图片链接被显示时：向链接里的网站发一次下载请求。',
+					'从手机用 UU 远程打开 Mac：交给网易 UU 远程 App，按它自己的隐私政策处理。',
+					'"反馈问题"：在浏览器里打开一个 GitHub issue，预填 CuePad 版本、机型和系统版本，提交什么由你定。',
+					'TestFlight 测试版，或你在系统里选了与开发者共享时的 App Store 版：苹果会把崩溃报告和你提交的反馈在 App Store Connect 里给开发者看。'
 				]
 			},
 			{
 				title: '本地网络',
-				body: [
-					'在手机上看 Mac 上跑着的网页（活预览）时，Mac 在你的局域网里开一个端口，连接用预共享密钥加密（TLS）。只在你打开活预览时开着。'
-				]
+				body: ['在手机上看 Mac 上的开发服务器或窗口（活预览）只走你的局域网，用来自你 iCloud 的预共享密钥做 TLS 加密。']
 			},
 			{
-				title: '删除',
+				title: '导出、删除与卸载',
 				body: [
-					'删掉 App 就删掉了本机的资料库。iCloud 里的数据可以在系统设置里删除：在 iPhone 上打开"设置"→ 你的名字 →"iCloud"→"管理账户储存空间"，找到 CuePad。'
+					`设置 › 我的数据 ›"导出…"把全部内容写成普通文件夹（每个项目一个文件夹，任务与灵感是 Markdown，附件是原文件）；"删除…"删掉这台设备上的资料库、附件与日志，以及你 iCloud 里 CuePad 的全部记录。在 Mac 上卸载用设置 › 这台 Mac ›"移除 CuePad 装的东西"。细节见<a href="${yourData.zh}">你的数据</a>。`,
+					'不想让手机遥控 Mac，在 Mac 的设置里关掉"允许手机遥控"：之后手机和 iPad 只能看，不能让这台 Mac 做事。'
 				]
 			},
 			{
@@ -65,7 +68,7 @@ export const privacy: Record<Lang, Privacy> = {
 			{
 				title: '变更与联系',
 				body: [
-					`这份说明改动时会更新上面的日期，改动记录在 GitHub 仓库的历史里。有问题请<a href="${issues}">开一个 issue</a>；安全问题请走<a href="${securityAdvisory}">私密报告</a>。`
+					`每条事实和它对应的代码位置见<a href="${facts}">privacy-facts.md</a>。这份说明改动时会更新上面的日期，改动记录在 GitHub 历史里。有问题请<a href="${issues}">开一个 issue</a>；安全问题请走<a href="${securityAdvisory}">私密报告</a>。`
 				]
 			}
 		],
@@ -74,52 +77,53 @@ export const privacy: Record<Lang, Privacy> = {
 	en: {
 		title: 'Privacy Policy',
 		updated: `Effective ${updated}`,
-		intro: 'CuePad doesn’t collect your personal data. There’s no CuePad account, no analytics, no telemetry, and no server of ours holding your content. Below is exactly what leaves your devices, where it goes, and why.',
+		intro: 'CuePad has no account, no analytics, advertising or crash-reporting SDKs, and no tracking. The developer receives none of your content. Below is what is stored where, what leaves your devices, where it goes, and why.',
 		sections: [
 			{
-				title: 'Where your content lives',
+				title: 'On your devices',
 				body: [
-					'In a local database on each device. With iCloud sync on, it also lives in your own private iCloud database (CloudKit), kept by Apple on your behalf. We can’t see it.',
-					'The text of your notes, tasks, chats, Cue’s memories and project names is encrypted on the device before it goes to iCloud (CloudKit encrypted fields). Metadata such as timestamps and status is not. Attached files are stored in your iCloud too.'
+					'Your library (projects, ideas, tasks, sessions and their transcripts, Cue’s memory, settings), attachments, preferences, and diagnostics for crashes and hangs (with the minute of log around a hang and daily usage stats).',
+					'Mac only: CuePad’s hooks, skills and rules in each agent’s config folder (~/.claude, ~/.codex, ~/.pi and others), the cuepad command in ~/.local/bin, and project folders in ~/CuePad.'
+				]
+			},
+			{
+				title: 'In your own iCloud',
+				body: [
+					'With sync on, your library syncs to your private iCloud database (CloudKit). Only you can read it; the developer can’t see it, not even in Apple’s developer tools. Content fields (text, transcripts, account names, quota details, skills) are stored as CloudKit encrypted values; identifiers, timestamps and statuses are not.',
+					'Two more things live there: the key your devices use to find each other on the relay, and diagnostics your iPhone and iPad send to your own Mac.'
 				]
 			},
 			{
 				title: 'What passes through our relay',
 				body: [
-					`The relay is a small server run by the author (relay.cue-pad.com). Its code is <a href="${relaySource}">in the repo</a>, and you can run your own. It keeps nothing on disk and logs no content. It sees device IP addresses, a room ID derived from a key in your iCloud (which links your own devices to each other), and when they connect. Only three things pass through it:`,
-					'Doorbells: when one device changes something, your other devices hear “there’s something new in iCloud”. No content; they fetch the change from iCloud themselves.',
-					'Lock Screen and Dynamic Island: the Mac hands what the Live Activity shows (session names, the question waiting for you) to the relay, which passes it to Apple Push Notification service (APNs). This content passes through in plain form and is never stored; every request must be signed with your room key.',
+					`The developer runs one server, the relay at relay.cue-pad.com. Its code is <a href="${relaySource}">in the repo</a>, and you can run your own. It writes nothing to disk and logs only its startup line; content exists in memory only while it’s being forwarded. It sees your devices’ IP addresses, a room ID derived from a key in your iCloud (linking your own devices to each other), connection times, and Live Activity content while forwarding it. Only three things pass through it:`,
+					'Doorbells: telling your other devices “there are new changes in iCloud”. No content.',
+					'Lock Screen and Dynamic Island: the Mac sends what the Live Activity shows (session names, the question waiting for you) through the relay to Apple Push Notification service (APNs). This content passes through unencrypted; every request must be signed with your room key.',
 					'Voice call signaling: end-to-end encrypted between your devices with a key from your iCloud. The relay can’t read it.'
 				]
 			},
 			{
-				title: 'Other third parties',
+				title: 'Only when you use a feature',
 				body: [
-					'Apple: iCloud sync and push notifications, under Apple’s privacy policy.',
-					'OpenAI: only during voice calls with Cue. Your voice goes straight from your device to OpenAI’s realtime voice service under your own ChatGPT account (CuePad asks the Codex on your Mac for its sign-in token). It doesn’t pass through our relay.',
-					'GitHub: the Mac app checks GitHub for updates every hour and downloads them from there. GitHub sees your IP address.',
-					'NetEase UU Remote: only if you choose to control your Mac from your iPhone. CuePad opens the UU Remote app, which handles the connection under its own privacy policy.',
-					'Your agents: you install and sign in to Claude Code, Codex and the rest yourself; CuePad only launches them. They send your conversations to their own model providers under their own terms and privacy policies.'
-				]
-			},
-			{
-				title: 'Diagnostics',
-				body: [
-					'CuePad sends no diagnostics to us.',
-					'If the app crashes or hangs, the system’s diagnostic report (MetricKit) stays on that device and, with iCloud on, travels through your own private iCloud database to your own Mac. On iPhone, “Send recent logs to Mac” sends CuePad’s last 15 minutes of logs the same way, to ~/Library/Logs/CuePad on your Mac, with anything marked private redacted by the system.',
-					'To send a report to us, open it and use “Export diagnostics” to copy the summary. Whether and where you send it is up to you.'
+					'Voice calls with Cue: your voice and the call transcript go straight from the device you’re talking on (Mac, iPhone or iPad) to OpenAI, under your own ChatGPT/Codex login. The Mac sets up the call with your Codex login; an iPhone or iPad reaches the Mac for that through the relay’s encrypted signaling.',
+					'Sessions you start: the agent you chose (Claude Code, Codex, Pi, OpenCode, Grok Build, DeepSeek Harness, Antigravity), under your own login or API key, receives your prompts, attachments and the files it reads in your project.',
+					'Installing an agent from CuePad: one download request to that agent’s official install script host.',
+					'Mac updates: an hourly check against GitHub, and downloads from there. GitHub sees your IP address and the app version in the request.',
+					'Showing a Markdown image link in your content: one download request to the host in that link.',
+					'Opening your Mac from the phone with UU Remote: handed to the NetEase UU Remote app, under its own privacy policy.',
+					'“Send feedback”: opens a GitHub issue in your browser, prefilled with the CuePad version, device model and OS version. You choose what to submit.',
+					'TestFlight builds, and App Store builds if you opted in to share with developers: Apple shows crash reports and feedback you send to the developer in App Store Connect.'
 				]
 			},
 			{
 				title: 'Local network',
-				body: [
-					'While you view a web page running on your Mac from your phone (live preview), the Mac opens a port on your local network, encrypted with a pre-shared key (TLS). It’s only open while live preview is.'
-				]
+				body: ['Seeing a Mac dev server or window on your phone (live preview) stays on your local network, over TLS with a pre-shared key from your iCloud.']
 			},
 			{
-				title: 'Deleting your data',
+				title: 'Export, delete and uninstall',
 				body: [
-					'Deleting the app deletes its local database. To remove the iCloud copy, on iPhone open Settings → your name → iCloud → Manage Account Storage and find CuePad.'
+					`Settings › My data › “Export…” writes everything to a plain folder (a folder per project, tasks and ideas as Markdown, attachments as the original files). “Delete…” removes the library, attachments and logs on this device and every CuePad record in your iCloud. To uninstall on the Mac, use Settings › This Mac › “Remove what CuePad installed”. Details in <a href="${yourData.en}">Your data</a>.`,
+					'To stop your phone from driving your Mac, turn off “Allow remote control” in the Mac’s settings. Your iPhone and iPad can then look, but not make that Mac do anything.'
 				]
 			},
 			{
@@ -129,7 +133,7 @@ export const privacy: Record<Lang, Privacy> = {
 			{
 				title: 'Changes and contact',
 				body: [
-					`When this policy changes, the date above changes and the edit shows up in the GitHub history. Questions: <a href="${issues}">open an issue</a>. Security issues: <a href="${securityAdvisory}">report privately</a>.`
+					`Every fact here, with the code behind it, is in <a href="${facts}">privacy-facts.md</a>. When this policy changes, the date above changes and the edit shows up in the GitHub history. Questions: <a href="${issues}">open an issue</a>. Security issues: <a href="${securityAdvisory}">report privately</a>.`
 				]
 			}
 		],
