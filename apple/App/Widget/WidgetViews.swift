@@ -189,8 +189,11 @@ private struct DefaultProjectView: View {
         .widgetBackdrop {
             VStack(spacing: 0) {
                 // 还没打开过 App（没有快照）时不知道封面是哪张：铺 Cue 的天
-                Image(decorative: snapshot?.cover.map { "cover-\($0)" } ?? WidgetSky.asset(SkyPeriod(dark: scheme == .dark, hour: Calendar.current.component(.hour, from: date)), .wide))
-                    .resizable().interpolation(.none).scaledToFill().frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                Color.clear.overlay {
+                    Image(decorative: snapshot?.cover.map { "cover-\($0)" } ?? WidgetSky.asset(SkyPeriod(dark: scheme == .dark, hour: Calendar.current.component(.hour, from: date)), .wide))
+                        .resizable().interpolation(.none).scaledToFill()
+                }
+                .clipped()
                 palette.desk.frame(height: family == .systemSmall ? 72 : 96)
             }
         }
