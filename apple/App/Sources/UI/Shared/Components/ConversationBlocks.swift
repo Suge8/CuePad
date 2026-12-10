@@ -66,10 +66,10 @@ struct ReplyBlock: View {
     private var menu: some View {
         #if os(iOS)
         MessageActions(
-            text: text, kind: .reply, session: session,
+            text: text, kind: .reply, session: MessageSession(session),
             selectText: replyText.map { open in { open(id, .select) } }, annotate: replyText.map { open in { open(id, .annotate) } })
         #else
-        MessageActions(text: text, kind: .reply, session: session)
+        MessageActions(text: text, kind: .reply, session: MessageSession(session))
         #endif
     }
 }

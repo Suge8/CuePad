@@ -40,7 +40,8 @@ struct RoundProcess: View {
                 ForEach(parts) { part in
                     switch part {
                     case .said(let index):
-                        SaidText(text: items[index].target, session: session, reveal: message == nil && index == said.last ? .newest : .landed)
+                        SaidText(text: items[index].target, session: MessageSession(session), reveal: message == nil && index == said.last ? .newest : .landed)
+                            .equatable()
                             .padding(.top, index == newest ? Self.apart : 0)
                             .transition(fadesIn ? .entry : .identity)
                     case .steps(let range): NoteThread { list(items[range]) }.transition(.opacity)
@@ -126,9 +127,9 @@ struct RoundProcess: View {
     }
 }
 
-private struct SaidText: View {
+private struct SaidText: View, Equatable {
     let text: String
-    let session: SessionState
+    let session: MessageSession
     let reveal: RevealRole
 
     var body: some View {
