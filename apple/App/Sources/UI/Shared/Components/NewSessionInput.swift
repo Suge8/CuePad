@@ -7,9 +7,14 @@ struct NewSessionInput: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @State private var choice: ProjectFolders.LaunchPlace.ID?
-    @State private var draft = ComposerDraft()
+    @State private var draft: ComposerDraft
     @State private var agents: MacAgents?
     @FocusState private var focused: Bool
+
+    init(start: SessionStart) {
+        self.start = start
+        _draft = State(initialValue: start.draft)
+    }
 
     private var chosen: ProjectFolders.LaunchPlace? {
         let places = workspace.launchPlaces
