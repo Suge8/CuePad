@@ -93,7 +93,7 @@ final class AgentIntegrations {
     }
 
     private func openInTerminal(_ kind: AgentKind, arguments: [String] = [], in directory: URL? = nil, as name: String) async throws {
-        guard let executable = statuses[kind]?.executable else { throw SendError.noAgent(here: true, kind.name) }
+        guard let executable = statuses[kind]?.executable else { throw SendError.noAgent(mac: nil) }
         let script = FileManager.default.temporaryDirectory.appending(path: "cuepad-\(name).command")
         try await Data(integration.terminalScript(kind, executable: executable, arguments: arguments, in: directory).utf8).write(to: script, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
