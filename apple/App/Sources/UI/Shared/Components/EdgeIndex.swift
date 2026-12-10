@@ -113,7 +113,12 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
         .clipShape(shape)
         .rowContainer(shape)
         .glass(in: shape, ink: .veil, shown: shut == .capsule || expanded)
+        #if os(iOS)
+        // 收着时只有一指宽：按住的地方往两侧各外扩一截，到手指点得准的宽（看得见的不变）
+        .contentShape(expanded ? AnyShape(shape) : AnyShape(Rectangle().inset(by: -max(0, ControlSize.target - plan.width) / 2)))
+        #else
         .contentShape(shape)
+        #endif
         .onHover(perform: hover)
         // Mac 上指针总是先报悬停（窗口刚到前台、指针已停在记号上也一样，实测），按下时面板早已展开，按住滑用不上
         #if os(iOS)

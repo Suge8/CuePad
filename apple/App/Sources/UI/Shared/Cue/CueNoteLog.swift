@@ -225,7 +225,12 @@ struct CueNoteRow<Glyph: View, Words: View>: View {
 
 enum CueNoteRows {
     static let timeWidth: CGFloat = 62
+    /// 触屏上一行就是一颗钮，行高给到手指点得准的高（字不变大，行距拉开）。
+    #if os(iOS)
+    static let height = ControlSize.target
+    #else
     static let height: CGFloat = Note.lineHeight + 4
+    #endif
 }
 
 extension CueChange.Kind {
