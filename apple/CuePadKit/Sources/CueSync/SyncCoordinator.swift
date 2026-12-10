@@ -9,6 +9,9 @@ actor SyncCoordinator {
   static let syncLog = Logger(subsystem: AppIdentity.id, category: "sync")
   static let accountKey = "account"
   static let zoneBirthKey = "zoneBirth"
+  static let pulledFieldsKey = "pulledFields"
+  static let syncedFields = Table.synced.flatMap { table in table.syncedFields.map { "\(table.rawValue).\($0.name)" } }.sorted()
+  static func encode(_ fields: [String]) -> Data { Data(fields.joined(separator: "\n").utf8) }
 
   let store: CueStore
   nonisolated let zoneID: CKRecordZone.ID
@@ -147,6 +150,27 @@ actor SyncCoordinator {
     try await store.setSyncState(ZonePuller.tokenKey, token)
     facts.reconciled = token != nil
   }
+
+  /// 这一版同步、而上次追赶完时（`notePulledFields`）还不认得的列，按表：新版加的列与表，旧版拉取时不要、不认，令牌照样往前走。
+  /// 有就要再追赶一遍、这几张表按记录名全部重取（`ZonePuller.catchUp`）；补齐之前上传不替这些列发空值（`record(for:unpulled:)`），
+  /// 落库时本机为空的取服务器上的（`CueStore.applyRemote` 的 `filling`）：否则升级后一改，整条上传就把别台写的这几列清空。
+  func unpulledColumns() async throws -> [Table: Set<String>] {
+    let pulled: Set<String>
+    if let stored = try await store.syncState(Self.pulledFieldsKey) {
+      pulled = Set(String(decoding: stored, as: UTF8.self).split(separator: "\n").map(String.init))
+    } else {
+      // 没记过：从没拉过的不缺什么；拉过的是会记这份之前的版本拉的，不知道当时认得哪些，全当没拉到。
+      pulled = try await store.syncState(ZonePuller.tokenKey) == nil ? Set(Self.syncedFields) : []
+    }
+    var unpulled: [Table: Set<String>] = [:]
+    for table in Table.synced {
+      let missing = Set(table.syncedFields.map(\.name).filter { $0 != "id" && !pulled.contains("\(table.rawValue).\($0)") })
+      if !missing.isEmpty { unpulled[table] = missing }
+    }
+    return unpulled
+  }
+
+  func notePulledFields() async throws { try await store.setSyncState(Self.pulledFieldsKey, Self.encode(Self.syncedFields)) }
 
   func loadToken() async {
     do { _ = try await token() } catch { failed(error) }

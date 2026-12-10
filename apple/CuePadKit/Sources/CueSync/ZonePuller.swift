@@ -144,12 +144,14 @@ actor ZonePuller {
   private func drainPages() async throws -> Bool {
     var token = try await coordinator.token()
     var changed = false
-    if token == nil {
+    let unpulled = try await coordinator.unpulledColumns()
+    if token == nil || !unpulled.isEmpty {
       await coordinator.setCatchingUp(true)
-      let caught = try await catchUp()
+      let caught = try await catchUp(refetching: Set(unpulled.keys))
       (token, changed) = (caught.token, caught.changed)
       try live()
       try await coordinator.setToken(token)
+      try await coordinator.notePulledFields()
     }
     var batch: ZoneChangeBatch
     repeat {
@@ -167,9 +169,25 @@ actor ZonePuller {
     return changed
   }
 
-  private func catchUp() async throws -> (token: Data, changed: Bool) {
+  /// 按记录名分批取当前版本落库，交回服务器上还在的。
+  private func fetch(_ wanted: [CKRecord.ID]) async throws -> [CKRecord] {
+    var fetched: [CKRecord] = []
+    for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
+      let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
+      let since = await coordinator.beginPullRequest()
+      try await admitted()
+      let records = try await fresh(try await source.records(ids), since: since)
+      try live()
+      try await coordinator.pulled(records, [])
+      fetched += records
+    }
+    return fetched
+  }
+
+  /// `refetching`：这几张表本机上次拉取时还有没拉到的列（`SyncCoordinator.unpulledColumns`），版本标签没变也按记录名全部重取。
+  private func catchUp(refetching: Set<Table>) async throws -> (token: Data, changed: Bool) {
     let before = try await store.syncedRecords()
-    var seen: [CKRecord.ID: String] = [:]
+    var seen: [CKRecord.ID: (tag: String, table: Table)] = [:]
     var floor: CKRecord?
     var batch: ZoneChangeBatch
     var token: Data?
@@ -178,27 +196,18 @@ actor ZonePuller {
       try live()
       try await coordinator.meet(batch.modifications)
       floor = batch.modifications.first { $0.recordType == PeerFloor.recordType } ?? floor
-      for record in batch.modifications where RecordMapper.table(named: record.recordType) != nil {
-        seen[record.recordID] = record.recordChangeTag ?? ""
+      for record in batch.modifications {
+        if let table = RecordMapper.table(named: record.recordType) { seen[record.recordID] = (record.recordChangeTag ?? "", table) }
       }
       for deletion in batch.deletions { seen[deletion.id] = nil }
       token = batch.token
     } while batch.moreComing
     try await coordinator.confirmZone(floor: floor)
 
-    let wanted = try await differingOnServer(seen)
-    var changed = false
-    for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
-      let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
-      let since = await coordinator.beginPullRequest()
-      try await admitted()
-      let records = try await fresh(try await source.records(ids), since: since)
-      let found = Set(records.map(\.recordID))
-      for id in ids where !found.contains(id) { seen[id] = nil }
-      try live()
-      try await coordinator.pulled(records, [])
-      changed = changed || !records.isEmpty
-    }
+    let wanted = try await differingOnServer(seen, refetching: refetching)
+    let found = Set(try await fetch(wanted).map(\.recordID))
+    for id in wanted where !found.contains(id) { seen[id] = nil }
+    let changed = !found.isEmpty
 
     let names = Set(seen.keys.map(\.recordName))
     let after = try await store.syncedRecords()
@@ -210,16 +219,16 @@ actor ZonePuller {
     return (batch.token, changed || !gone.isEmpty)
   }
 
-  private func differingOnServer(_ seen: [CKRecord.ID: String]) async throws -> [CKRecord.ID] {
+  private func differingOnServer(_ seen: [CKRecord.ID: (tag: String, table: Table)], refetching: Set<Table>) async throws -> [CKRecord.ID] {
     var local = Set<String>()
     for table in Table.synced { local.formUnion(try await store.modifiedAts(in: table).keys) }
     let known = try await store.syncedSystemFields()
     // 服务器上的版本不是本机记下的那一版就取，交给合并去比：不只看比本机新不新，服务器的版本不总往前走（删后被旧版重建、对方时钟慢），
     // 本机也可能没记下自己发的那版已在服务器上（回复丢了的那次上传）。本机删了还没发出去的不取。
     // 认"同一版"用版本标签，不用 `modifiedAt`：两台在同一版上各改一次、钟都比它慢时都记成它 + 1，一台的那版被删后另一台的重建上去，时间戳一样、内容不同。
-    return seen.sorted { $0.key.recordName < $1.key.recordName }.compactMap { id, tag in
-      guard let fields = known[id.recordName] else { return id }
-      return local.contains(id.recordName) && RecordMapper.decodeSystemFields(fields)?.recordChangeTag != tag ? id : nil
+    return seen.sorted { $0.key.recordName < $1.key.recordName }.compactMap { id, seen in
+      guard !refetching.contains(seen.table), let fields = known[id.recordName] else { return id }
+      return local.contains(id.recordName) && RecordMapper.decodeSystemFields(fields)?.recordChangeTag != seen.tag ? id : nil
     }
   }
 }

@@ -165,6 +165,8 @@ struct Loopback {
 }
 
 extension SyncCoordinator {
+  func record(for id: CKRecord.ID) async throws -> CKRecord? { try await record(for: id, unpulled: unpulledColumns()) }
+
   func sent(_ sent: SentRecords) async -> SendOutcome {
     await self.sent(sent, for: OutgoingBatch(saves: sent.saved + sent.failedSaves.map(\.record), deletes: sent.deleted + sent.failedDeletes.map(\.id), zoneEpoch: zoneEpoch))
   }

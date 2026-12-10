@@ -20,7 +20,7 @@ extension SyncCoordinator {
       }
       changes.append(.delete(SyncKey(table: table, id: id.recordName)))
     }
-    for failure in try await store.applyRemote(changes) {
+    for failure in try await store.applyRemote(changes, filling: try await unpulledColumns()) {
       report(.local, detail: failure.message, kind: .incoming, recordType: nil, recordName: failure.recordName)
     }
   }

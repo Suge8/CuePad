@@ -75,7 +75,7 @@ extension SyncIssue {
         case .local where kind == .incoming: String(localized: "\(subject)没能存进这台设备，已跳过")
         case .local: String(localized: "这台设备的资料库读写出错，会自动重试")
         case .fileMissing: String(localized: "\(subject)的文件不在这台设备上，传不上去；下次打开 CuePad 会再试，还不行就重新添加它")
-        case .unknownType: String(localized: "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后，之后的同类内容就能同步")
+        case .unknownType: String(localized: "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后会补上")
         case .damaged: String(localized: "收到一张损坏的图片，已跳过")
         }
     }

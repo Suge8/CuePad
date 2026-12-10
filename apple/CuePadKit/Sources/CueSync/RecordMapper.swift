@@ -8,12 +8,14 @@ enum RecordMapper {
     Table(rawValue: recordType).flatMap { Table.synced.contains($0) ? $0 : nil }
   }
 
-  /// `base` 是上次从服务器拿到的记录（带系统字段），在它上面改字段才能通过服务器的版本校验；没有则新建。上传是整条。
-  static func record(from row: SyncRow, zoneID: CKRecordZone.ID, base: CKRecord? = nil) -> CKRecord {
+  /// `base` 是上次从服务器拿到的记录（带系统字段），在它上面改字段才能通过服务器的版本校验；没有则新建。上传是整条，
+  /// 只有 `unpulled`（本机还没拉到的列）里为空的不发：发了就是把服务器上的值清掉。
+  static func record(from row: SyncRow, zoneID: CKRecordZone.ID, base: CKRecord? = nil, unpulled: Set<String> = []) -> CKRecord {
     let record = base ?? CKRecord(
       recordType: row.table.rawValue, recordID: CKRecord.ID(recordName: row.id, zoneID: zoneID))
     for field in row.table.syncedFields where field.name != "id" {
       let column = field.name, value = row.fields[column] ?? .null
+      if value == .null, unpulled.contains(column) { continue }
       if field.storage == .encrypted {
         switch value {
         case .text(let text): record.encryptedValues[column] = text

@@ -14464,18 +14464,18 @@
         }
       }
     },
-    "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后，之后的同类内容就能同步" : {
+    "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后会补上" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Received content from a newer version of CuePad that this version can't read, so it was skipped. Update CuePad on this device to sync such content from now on."
+            "value" : "Received content from a newer version of CuePad that this version can't read, so it was skipped. Update CuePad on this device to get it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后，之后的同类内容就能同步"
+            "value" : "收到一条更新版本的 CuePad 写的内容，这版认不出，已跳过；更新这台后会补上"
           }
         }
       }
