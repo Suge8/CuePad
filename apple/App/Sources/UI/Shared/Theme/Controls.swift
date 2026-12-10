@@ -213,3 +213,16 @@ struct ControlSurface: ViewModifier {
         }
     }
 }
+
+/// 开关一律用它：开着的底是品牌色。根上的 `tint` 是墨色（`withPalette`），深色下墨色是白，开着的白底配白钮看着像关着。
+struct BrandSwitch: ToggleStyle {
+    @Environment(\.palette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).toggleStyle(.switch).tint(palette.signatureFill)
+    }
+}
+
+extension ToggleStyle where Self == BrandSwitch {
+    static var brandSwitch: BrandSwitch { BrandSwitch() }
+}
