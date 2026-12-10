@@ -1,5 +1,5 @@
 // CuePad 门铃中转：同一个人的设备进同一个房间；一台的改动被 iCloud 收下后按一下门铃，中转转给房间里的其它设备，它们自己去 iCloud 拉。
-// 门铃帧不带内容。通话另在同一连接上转发定向加密信令（voice.ts），声音不经过中转；实时活动走 /v1/activity（activity.ts）。
+// 门铃帧不带内容。通话另在同一连接上转发定向加密信令（voice.ts），声音不经过中转；实时活动走 /v1/activity（activity.ts），请求用同一把房间钥匙签名（auth.ts）。
 // 两种转发都不留存正文。房间号是设备由 iCloud 里的密钥派生的 Ed25519 公钥；入房要对中转给的随机数签名，
 // 没有密钥的人进不了房间，也就按不了这个房间的门铃。
 //
@@ -18,7 +18,7 @@
 import type { ServerWebSocket } from "bun";
 import { configuredAPNs } from "./apns";
 import { activity, MAX_REQUEST_BYTES } from "./activity";
-import { verifySignature } from "./auth";
+import { ROOM_PATTERN, verifySignature } from "./auth";
 import { Ingress } from "./ingress";
 import { MAX_VOICE_WIRE_BYTES, VoiceRouter, VOICE_VERSION, type Peer } from "./voice";
 
@@ -27,7 +27,7 @@ const apns = configuredAPNs();
 const PROTOCOL = "cuepad-relay-v1";
 const AUTH_TIMEOUT_MS = 10_000;
 const IDLE_TIMEOUT_S = 20;
-const ROOM = /^\/v1\/([A-Za-z0-9_-]{43})$/;
+const ROOM = new RegExp(`^/v1/(${ROOM_PATTERN})$`);
 
 const MAX_BELL_BYTES = 1024;
 let connectionOrder = 0;

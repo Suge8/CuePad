@@ -13,6 +13,7 @@ final class ACPHost {
 
     private let agent: AgentKind
     private let bridge: Bridge
+    private let brief: SessionBrief
     private let timing: Timing
     private let launching: (_ model: String?) async throws -> Launching
     private let sessionFile: (_ cwd: URL, _ sessionID: String) -> URL?
@@ -20,11 +21,12 @@ final class ACPHost {
     private let processes: HostedProcesses
 
     init(
-        _ agent: AgentKind, bridge: Bridge, timing: Timing, launching: @escaping (_ model: String?) async throws -> Launching,
+        _ agent: AgentKind, bridge: Bridge, brief: SessionBrief, timing: Timing, launching: @escaping (_ model: String?) async throws -> Launching,
         sessionFile: @escaping (_ cwd: URL, _ sessionID: String) -> URL?, record: ((_ sessionID: String, ACPRecord) -> Void)? = nil
     ) {
         self.agent = agent
         self.bridge = bridge
+        self.brief = brief
         self.timing = timing
         self.launching = launching
         self.sessionFile = sessionFile
@@ -62,7 +64,7 @@ final class ACPHost {
         open: @escaping @MainActor (ACPSession, Launching) async throws -> String
     ) async throws -> Session.ID {
         let launch = try await launching(model)
-        let session = ACPSession(dialect: launch.dialect, bridge: bridge, processes: processes)
+        let session = ACPSession(dialect: launch.dialect, bridge: bridge, brief: brief, processes: processes)
         session.onRecord = record
         let connection: ACPConnection, sessionID: String
         do {

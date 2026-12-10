@@ -57,7 +57,7 @@ struct ActivityPublisherTests {
     private func publish() -> Task<Void, Never> {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RelayStub.self]
-        let publisher = ActivityPublisher(host: relay, configuration: configuration), services = app.services!
+        let publisher = ActivityPublisher(host: relay, configuration: configuration) { _ in "CuePad test" }, services = app.services!
         return Task { await publisher.run(services) }
     }
 

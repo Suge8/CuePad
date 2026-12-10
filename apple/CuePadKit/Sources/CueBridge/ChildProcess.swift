@@ -160,19 +160,22 @@ public final class ChildProcess: Sendable {
         _ executable: URL, _ arguments: [String], directory: URL? = nil, environment: [String: String]? = nil, timeout: Duration? = nil,
         timing: Timing = .system, collect: Bool = true
     ) async -> Attempt {
-        await attempt(executable, arguments, directory: directory, environment: environment, timeout: timeout, timing: timing, collect: collect, keepErrors: false).attempt
+        await attempt(
+            executable, arguments, directory: directory, environment: environment, timeout: timeout, timing: timing, collect: collect, keepErrors: false,
+            onOutput: nil
+        ).attempt
     }
 
     /// 同 `attempt`，另带回错误输出的末尾（`stderrTail`），失败时记进日志用
     @concurrent static func attemptKeepingErrors(
         _ executable: URL, _ arguments: [String], environment: [String: String]? = nil, timeout: Duration? = nil
     ) async -> (attempt: Attempt, errors: String) {
-        await attempt(executable, arguments, environment: environment, timeout: timeout, timing: .system, collect: true, keepErrors: true)
+        await attempt(executable, arguments, environment: environment, timeout: timeout, timing: .system, collect: true, keepErrors: true, onOutput: nil)
     }
 
     @concurrent private static func attempt(
         _ executable: URL, _ arguments: [String], directory: URL? = nil, environment: [String: String]?, timeout: Duration?,
-        timing: Timing, collect: Bool, keepErrors: Bool
+        timing: Timing, collect: Bool, keepErrors: Bool, onOutput: (@Sendable (Data) -> Void)?
     ) async -> (attempt: Attempt, errors: String) {
         guard let process = try? await ChildProcess(
             executable, arguments, directory: directory, environment: environment, placement: .group, output: collect ? .raw : .null,
@@ -180,7 +183,10 @@ public final class ChildProcess: Sendable {
         else { return (.notStarted, "") }
         // 包一层不继承取消的任务（`withTaskCancellationShield` 要 macOS 27，部署目标是 26）
         return await Task {
-            async let output = process.output.reduce(into: Data()) { $0 += $1 }
+            async let output = process.output.reduce(into: Data()) {
+                $0 += $1
+                onOutput?($0)
+            }
             guard await process.exited(within: timeout) else {
                 process.end()
                 return (.timedOut, process.stderrTail)  // 不等输出读完：它起的后代可能还握着管道（离开时读取随之取消）
@@ -189,12 +195,15 @@ public final class ChildProcess: Sendable {
         }.value
     }
 
+    /// `onOutput`：每读到一段，交出到此为止的全部输出（在读输出的那条线程上）
     @concurrent public static func run(
         _ executable: URL, _ arguments: [String], directory: URL? = nil, environment: [String: String]? = nil, timeout: Duration? = nil,
-        timing: Timing = .system, collect: Bool = true
+        timing: Timing = .system, collect: Bool = true, onOutput: (@Sendable (Data) -> Void)? = nil
     ) async -> (status: Int32, output: String)? {
         guard case .finished(let status, let output) = await attempt(
-            executable, arguments, directory: directory, environment: environment, timeout: timeout, timing: timing, collect: collect)
+            executable, arguments, directory: directory, environment: environment, timeout: timeout, timing: timing, collect: collect,
+            keepErrors: false, onOutput: onOutput
+        ).attempt
         else { return nil }
         return (status, output)
     }

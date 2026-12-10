@@ -45,7 +45,7 @@ struct MacDependencies {
                 return await .system
             },
             isolated: isolated))
-        let brief = SessionBrief.text(cuepad: commandLineTool.helper)
+        let brief = SessionBrief(cuepad: commandLineTool.helper)
         let hostID = isolated ? DebugHooks.args.host.map { "mac-\($0)" } ?? Self.isolatedHostID : HostIdentity.current()
         if isolated { precondition(hostID != HostIdentity.current(), "隔离实例不能用这台 Mac 的标识（-CuePadHost 换个名字）") }
         return MacDependencies(

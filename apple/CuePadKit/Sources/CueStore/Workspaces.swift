@@ -18,13 +18,15 @@ public struct Workspaces: Equatable, Sendable {
     return Workspaces(root: (isolatedLibrary ?? UserHome.directory).appending(path: rootName, directoryHint: .isDirectory))
   }
 
-  public func directory(for projectName: String) -> URL {
-    root.appending(path: Self.folderName(for: projectName), directoryHint: .isDirectory)
+  public func directory(for project: Project) -> URL {
+    root.appending(path: Self.folderName(for: project), directoryHint: .isDirectory)
   }
 
-  /// 工作区的文件夹名：项目名里文件系统不认的字符（`/`、`:`）换成 `-`，开头的点换掉（不然在访达里是隐藏的）。
-  public static func folderName(for projectName: String) -> String {
-    var name = projectName.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/[\/:]/, with: "-")
+  /// 工作区的文件夹名：默认项目没改过名时叫 `Default`，不随界面语言（库里存的名字是中文的哨兵值 `Project.defaultName`）；
+  /// 其余用项目名，文件系统不认的字符（`/`、`:`）换成 `-`，开头的点换掉（不然在访达里是隐藏的）。
+  public static func folderName(for project: Project) -> String {
+    if project.isDefault && project.name == Project.defaultName { return "Default" }
+    var name = project.name.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/[\/:]/, with: "-")
     while name.hasPrefix(".") { name = "-" + name.dropFirst() }
     return name.isEmpty ? Project.untitled : name
   }

@@ -60,6 +60,11 @@ extension OpenCodeRuntime {
         try await connection.client.call("POST", "/api/session/\(sessionID)/interrupt")
     }
 
+    func reply(_ decision: String, to permission: String, in sessionID: String, _ connection: Connection) async throws {
+        struct Reply: Encodable { var decision: String }
+        try await connection.client.call("POST", "/api/session/\(sessionID)/permission/\(permission)/reply", body: Reply(decision: decision))
+    }
+
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
         let (connection, tracked, _) = try await live(id)
         guard let question = tracked.facts.questions.first(where: { $0.promptID == promptID }), let target = Self.parse(promptID) else {
@@ -73,10 +78,7 @@ extension OpenCodeRuntime {
             case .option(Self.reject), .confirmed(false): decision = "reject"
             default: throw BridgeError.rejected("bad_answer")
             }
-            struct Reply: Encodable { var decision: String }
-            try await connection.client.call(
-                "POST", "/api/session/\(target.sessionID)/permission/\(target.id)/reply", body: Reply(decision: decision))
-            return
+            return try await reply(decision, to: target.id, in: target.sessionID, connection)
         }
         let forms = try await connection.client.get(OpenCodeData<[OpenCodeForm]>.self, "/api/session/\(target.sessionID)/form").data
         guard let field = forms.first(where: { $0.id == target.id })?.fields.first else { throw BridgeError.rejected("stale_prompt") }
@@ -158,7 +160,7 @@ extension OpenCodeRuntime {
     /// 会话自己的指令条目（实验接口，2.2.7 实测）：存在会话里，下一步起交给模型；同一个键再放是替换，接着别处开的会话时也挂上。
     private func attachBrief(to sessionID: String, _ connection: Connection) async throws {
         struct Entry: Encodable { var value: String }
-        try await connection.client.call("PUT", "/api/experimental/session/\(sessionID)/instructions/entries/cuepad", body: Entry(value: brief))
+        try await connection.client.call("PUT", "/api/experimental/session/\(sessionID)/instructions/entries/cuepad", body: Entry(value: brief.text))
     }
 
     private func host(_ info: OpenCodeSessionInfo, _ connection: Connection, launchToken: String?) async throws -> Session.ID {

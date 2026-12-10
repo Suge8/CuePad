@@ -25,7 +25,7 @@ nonisolated enum ProjectFolders {
         let own = bindings.filter { $0.projectID == project.id }
         guard own.isEmpty else { return Dotted(own.map { String(localized: "\($0.macName) 上的 \($0.folder)") }) }
         guard let workMac else { return Dotted(String(localized: "开工要一台装了 CuePad 的 Mac")) }
-        return Dotted(String(localized: "\(workMac.shownName) 上的 \(Workspaces.folderName(for: project.name))"), pending)
+        return Dotted(String(localized: "\(workMac.shownName) 上的 \(Workspaces.folderName(for: project))"), pending)
     }
 
     struct Menu: Equatable {

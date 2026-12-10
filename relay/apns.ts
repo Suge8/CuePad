@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { connect, constants, sensitiveHeaders, type ClientHttp2Session, type ClientHttp2Stream } from "node:http2";
 
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_IN_FLIGHT = 32;
 const JWT_LIFETIME_S = 50 * 60;
 const MAX_RESPONSE_BYTES = 4096;
 
@@ -103,8 +102,8 @@ export class APNs {
     } catch {
       return { status: 503, reason: "APNsUnavailable" };
     }
-    // APNs 在第一份有效认证前只准一个 stream；也服从服务端随时调整的 SETTINGS。
-    const limit = Math.min(MAX_IN_FLIGHT, this.authenticated ? MAX_IN_FLIGHT : 1, session.remoteSettings.maxConcurrentStreams ?? 1);
+    // APNs 在第一份有效认证前只准一个 stream；也服从服务端随时调整的 SETTINGS。每个房间各自的上限在 activity.ts。
+    const limit = this.authenticated ? session.remoteSettings.maxConcurrentStreams ?? 1 : 1;
     if (this.pending.size >= limit) return { status: 503, reason: "APNsBusy" };
     return new Promise(resolve => {
       let stream: ClientHttp2Stream;

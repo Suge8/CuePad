@@ -61,7 +61,9 @@ final class CodexRPC {
         } catch {
             process.end()
             await reader?.value
-            throw error
+            // 一起来就退出（如 `CODEX_HOME` 指向不存在的目录）时原因只在它的错误输出里
+            guard error as? CodexRPCError == .closed, let reason = await process.exited() else { throw error }
+            throw AgentRuntimeError.launchFailed(.codex, reason.text)
         }
         send(["method": "initialized"])
     }
