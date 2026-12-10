@@ -98,11 +98,15 @@ struct RevealingText: View {
                 TimelineView(.animation(paused: stillAt == still)) { context in
                     let painter = painter(at: context.date.timeIntervalSinceReferenceDate)
                     let settled = lines.lines.prefix { Double($0.base + $0.high) < painter.frame.developed }
-                    Canvas { canvas, _ in painter.draw(lines.lines, inked: inked, in: &canvas) }
-                        .onChange(of: settled.last?.end ?? 0, initial: true) { _, end in inked = end }
-                        .onChange(of: settled.count == lines.lines.count && !lines.lines.isEmpty && !painter.penHere, initial: true) { _, done in
-                            if done { stillAt = still }
-                        }
+                    Canvas { canvas, _ in
+                        canvas.translateBy(x: RevealPainter.bleed, y: RevealPainter.bleed)
+                        painter.draw(lines.lines, inked: inked, in: &canvas)
+                    }
+                    .padding(-RevealPainter.bleed)
+                    .onChange(of: settled.last?.end ?? 0, initial: true) { _, end in inked = end }
+                    .onChange(of: settled.count == lines.lines.count && !lines.lines.isEmpty && !painter.penHere, initial: true) { _, done in
+                        if done { stillAt = still }
+                    }
                 }
                 .allowsHitTesting(false)
                 .readerHidden(true)

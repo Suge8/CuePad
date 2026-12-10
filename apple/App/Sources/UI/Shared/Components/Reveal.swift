@@ -211,6 +211,9 @@ nonisolated struct RevealPainter {
     let hot: Color
     let warm: Color
 
+    /// 画到 `Text` 的框外多远：光晕（外扩 8、模糊 4）与笔尖。画布只画自己框里的，比 `Text` 大这一圈。
+    static let bleed: CGFloat = 12
+
     /// 笔尖在这个 `Text` 里：出到了它、还没出过它的末尾，笔尖还没淡完。
     var penHere: Bool { frame.pen > 0 && Double(start) < frame.head && frame.head <= Double(end) + 1 }
 
