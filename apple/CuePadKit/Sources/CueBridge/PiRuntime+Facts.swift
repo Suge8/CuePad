@@ -11,7 +11,7 @@ extension PiRuntime {
         installPrerequisite: .node,
         homeMeansInstalled: false,
         sessionFiles: SessionFileFormat(ingest: History.ingest, depth: 2, naming: .idSuffix) { $0.pi.sessionsDirectory },
-        probe: askPi, brain: { PiBrain() }, projectFolder: ".pi",
+        probe: askPi, brain: { PiBrain() }, projectFolder: ".pi", resume: { ["--session", $0] },
         globalReads: ["AGENTS.override.md", "AGENTS.md", "CLAUDE.md"], compactsAt: compactsAt)
 
     /// 用到窗口减预留就压缩（compaction.ts 的 shouldCompact）：预留先取这个模型的覆盖（`compaction.modelOverrides["提供方/模型"]`），

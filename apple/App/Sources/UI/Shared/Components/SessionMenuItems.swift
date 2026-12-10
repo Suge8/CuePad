@@ -29,6 +29,7 @@ struct SessionMenuItems: View {
                 HandoffButton(session: session)
                 OpenLivePreviewButton(session: session)
             }
+            Section { SessionPlaceItems(session: session) }
             #if os(iOS)
             Section { RemoteMacActions(host: session.hostID) }
             #endif
