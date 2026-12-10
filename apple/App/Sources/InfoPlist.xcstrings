@@ -8,7 +8,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad uses the camera to add photos to your ideas and tasks."
+            "value" : "CuePad uses the camera to add photos to ideas and tasks."
           }
         },
         "zh-Hans" : {
@@ -26,7 +26,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lets you see your Mac's web preview when you're both on the same network."
+            "value" : "Shows web previews from your Mac when you’re on the same network."
           }
         },
         "zh-Hans" : {
@@ -44,7 +44,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad listens to you while you're on a call with Cue."
+            "value" : "CuePad listens to you while you’re on a call with Cue."
           }
         },
         "zh-Hans" : {

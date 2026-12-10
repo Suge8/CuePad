@@ -24,7 +24,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# How to work\n\n- Treat this project as your own work: be thorough in your analysis and bold in what you recommend.\n- Check versions and API usage against primary sources, not memory.\n- Fix the root cause, not the symptom; fix every other place the same cause shows up.\n- Use the lightest current approach: no unused abstractions, layers or config, and no defenses for cases that can't happen.\n- Keep one source of truth for each rule, config and piece of state; delete the dead code, stale docs and tests this change leaves behind.\n- Do only what was asked; mention out-of-scope problems at the end of your reply instead of fixing them.\n- Write only tests that cover user-visible behavior; none to pad the count.\n- Verify with one check that covers this change; say what you couldn't verify.\n- Build UI from the project's existing components and design language: titles state the content, no filler captions or small labels, one focus per screen.\n- Ask before anything that can't be undone: pushing, releasing, deleting data.\n\n"
+            "value" : "# How to work\n\n- Treat this project as your own work: be thorough in your analysis and bold in what you recommend.\n- Check versions and API usage against primary sources, not memory.\n- Fix the root cause, not the symptom; fix every other place the same cause shows up.\n- Use the lightest current approach: no unused abstractions, layers or config, and no defenses for cases that can’t happen.\n- Keep one source of truth for each rule, config and piece of state; delete the dead code, stale docs and tests this change leaves behind.\n- Do only what was asked; mention out-of-scope problems at the end of your reply instead of fixing them.\n- Write only tests that cover user-visible behavior; none to pad the count.\n- Verify with one check that covers this change; say what you couldn’t verify.\n- Build UI from the project’s existing components and design language: titles state the content, no filler captions or small labels, one focus per screen.\n- Ask before anything that can’t be undone: pushing, releasing, deleting data.\n\n"
           }
         },
         "zh-Hans" : {
@@ -202,7 +202,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Page at %@ Says"
+            "value" : "%@ says"
           }
         },
         "zh-Hans" : {
@@ -218,7 +218,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ isn't in PATH"
+            "value" : "%@ isn’t in PATH"
           }
         },
         "zh-Hans" : {
@@ -234,7 +234,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ can't change this setting"
+            "value" : "%@ can’t change this setting"
           }
         },
         "zh-Hans" : {
@@ -250,7 +250,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ will no longer remember this. This can't be undone."
+            "value" : "%@ will forget this. This can’t be undone."
           }
         },
         "zh-Hans" : {
@@ -314,7 +314,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ hit an error"
+            "value" : "%@ failed"
           }
         },
         "zh-Hans" : {
@@ -330,7 +330,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ wrote its own copy"
+            "value" : "%@ has its own copy"
           }
         },
         "zh-Hans" : {
@@ -362,7 +362,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is waiting for an answer"
+            "value" : "%@ is waiting"
           }
         },
         "zh-Hans" : {
@@ -442,7 +442,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is already taken by another file or link and wasn't replaced. If you don't need it, delete it and install again."
+            "value" : "%@ is taken by another file or link and was left alone. Delete it if you don’t need it, then install again."
           }
         },
         "zh-Hans" : {
@@ -490,7 +490,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ keeps it going"
+            "value" : "%@ nudges"
           }
         },
         "zh-Hans" : {
@@ -506,7 +506,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ has a new reply"
+            "value" : "New reply from %@"
           }
         },
         "zh-Hans" : {
@@ -566,7 +566,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ didn't start in time"
+            "value" : "%@ didn’t start in time"
           }
         },
         "zh-Hans" : {
@@ -582,7 +582,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ couldn't start: %@"
+            "value" : "%@ couldn’t start: %@"
           }
         },
         "zh-Hans" : {
@@ -598,7 +598,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ couldn't connect: %2$@"
+            "value" : "%1$@ couldn’t connect: %2$@"
           }
         },
         "zh-Hans" : {
@@ -630,7 +630,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Global Rules"
+            "value" : "%@ global rules"
           }
         },
         "zh-Hans" : {
@@ -646,7 +646,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The result of %@ is unconfirmed: %@"
+            "value" : "%@ result unconfirmed: %@"
           }
         },
         "zh-Hans" : {
@@ -713,13 +713,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%1$@ and more (%2$lld in all)"
+                  "value" : "%1$@ and more (%2$lld total)"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%1$@ and more (%2$lld in all)"
+                  "value" : "%1$@ and more (%2$lld total)"
                 }
               }
             }
@@ -738,7 +738,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld places stirred, incl. %1$@"
+            "value" : "%2$lld places changed, incl. %1$@"
           }
         },
         "zh-Hans" : {
@@ -798,7 +798,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What %@ noted and what you've told it. Key points are read every time; older ones are summarized and looked up when needed."
+            "value" : "What %@ noted and what you told it. Pinned ones are read every time; older ones are summarized and looked up when needed."
           }
         },
         "zh-Hans" : {
@@ -842,7 +842,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What %@ Remembers"
+            "value" : "What %@ remembers"
           }
         },
         "zh-Hans" : {
@@ -858,7 +858,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ didn't get the message"
+            "value" : "%@ didn’t get it"
           }
         },
         "zh-Hans" : {
@@ -890,7 +890,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ can't read this"
+            "value" : "%@ can’t read this"
           }
         },
         "zh-Hans" : {
@@ -906,7 +906,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ can't start"
+            "value" : "%@ can’t start"
           }
         },
         "zh-Hans" : {
@@ -922,7 +922,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ isn't reading the global rules yet"
+            "value" : "%@ isn’t reading global rules yet"
           }
         },
         "zh-Hans" : {
@@ -954,7 +954,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ doesn't have this model"
+            "value" : "%@ doesn’t have this model"
           }
         },
         "zh-Hans" : {
@@ -1115,7 +1115,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ couldn't be saved on this device and was skipped"
+            "value" : "%@ couldn’t be saved here and was skipped"
           }
         },
         "zh-Hans" : {
@@ -1131,7 +1131,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ wasn't accepted by iCloud. It will retry automatically."
+            "value" : "%@ wasn’t accepted by iCloud. It will retry automatically."
           }
         },
         "zh-Hans" : {
@@ -1147,7 +1147,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ can't be uploaded because its file isn't on this device. CuePad will try again next time it opens; if that fails, add it again."
+            "value" : "%@ isn’t on this device, so it can’t upload. CuePad retries next launch; if that fails, add it again."
           }
         },
         "zh-Hans" : {
@@ -1230,13 +1230,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%@, %lld record didn't sync"
+                  "value" : "%@, %lld record didn’t sync"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%@, %lld records didn't sync"
+                  "value" : "%@, %lld records didn’t sync"
                 }
               }
             }
@@ -1255,7 +1255,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, has live preview"
+            "value" : "%@, live preview"
           }
         },
         "zh-Hans" : {
@@ -1396,13 +1396,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%2$@ can't read %1$lld skill"
+                  "value" : "%2$@ can’t read %1$lld skill"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%2$@ can't read %1$lld skills"
+                  "value" : "%2$@ can’t read %1$lld skills"
                 }
               }
             }
@@ -2012,13 +2012,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Record Didn't Sync"
+                  "value" : "%lld record didn’t sync"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Records Didn't Sync"
+                  "value" : "%lld records didn’t sync"
                 }
               }
             }
@@ -2275,7 +2275,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent attached files"
+            "value" : "Agent sent files"
           }
         },
         "zh-Hans" : {
@@ -2291,7 +2291,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent session “%@” has ended or isn't on this Mac"
+            "value" : "Session “%@” has ended or isn’t on this Mac"
           }
         },
         "zh-Hans" : {
@@ -2307,7 +2307,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent session asleep"
+            "value" : "Session asleep"
           }
         },
         "zh-Hans" : {
@@ -2339,7 +2339,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An agent finished and it’s your turn; while Cue is on duty, only the ones it leaves for you"
+            "value" : "An agent finished and it’s your turn; while Cue is on duty, only what it leaves for you"
           }
         },
         "zh-Hans" : {
@@ -2355,7 +2355,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent error"
+            "value" : "Agent failed"
           }
         },
         "zh-Hans" : {
@@ -2419,7 +2419,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent is waiting for %@"
+            "value" : "Agent waiting for %@"
           }
         },
         "zh-Hans" : {
@@ -2483,7 +2483,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An agent is waiting for your answer, or Cue has something urgent"
+            "value" : "An agent needs your answer, or Cue has something urgent"
           }
         },
         "zh-Hans" : {
@@ -2579,7 +2579,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent replied, left for you"
+            "value" : "Agent replied; left for you"
           }
         },
         "zh-Hans" : {
@@ -2595,7 +2595,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent is working"
+            "value" : "Agent working"
           }
         },
         "zh-Hans" : {
@@ -2611,7 +2611,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent is compacting context"
+            "value" : "Agent compacting context"
           }
         },
         "zh-Hans" : {
@@ -2627,7 +2627,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent is working"
+            "value" : "Agent working"
           }
         },
         "zh-Hans" : {
@@ -2659,7 +2659,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent didn't respond in time"
+            "value" : "The agent didn’t respond in time"
           }
         },
         "zh-Hans" : {
@@ -2675,7 +2675,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent quit without responding"
+            "value" : "Agent quit without responding"
           }
         },
         "zh-Hans" : {
@@ -2739,7 +2739,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent status couldn't be saved for sync: %@"
+            "value" : "Agent status couldn’t be saved for sync: %@"
           }
         },
         "zh-Hans" : {
@@ -2787,7 +2787,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent was interrupted"
+            "value" : "Agent interrupted"
           }
         },
         "zh-Hans" : {
@@ -2803,7 +2803,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent was interrupted"
+            "value" : "Agent interrupted"
           }
         },
         "zh-Hans" : {
@@ -2819,7 +2819,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Agent Is Still Working. Put It to Sleep?"
+            "value" : "Agent is still working. Put it to sleep?"
           }
         },
         "zh-Hans" : {
@@ -2835,7 +2835,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent Is Still Working on This"
+            "value" : "Agent is still on this"
           }
         },
         "zh-Hans" : {
@@ -2867,7 +2867,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent connection folder %@ isn't secure: it must be owned by the current user with permissions 0700"
+            "value" : "Agent connection folder %@ isn’t secure: it must be owned by the current user with permissions 0700"
           }
         },
         "zh-Hans" : {
@@ -2883,7 +2883,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent connection folder path is too long"
+            "value" : "Agent connection folder path is too long"
           }
         },
         "zh-Hans" : {
@@ -2915,7 +2915,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Antigravity can't run Cue"
+            "value" : "Antigravity can’t run Cue"
           }
         },
         "zh-Hans" : {
@@ -2931,7 +2931,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read Antigravity usage: %@"
+            "value" : "Couldn’t read Antigravity usage: %@"
           }
         },
         "zh-Hans" : {
@@ -2947,7 +2947,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The app moved, so the link broke"
+            "value" : "The app moved; link broken"
           }
         },
         "zh-Hans" : {
@@ -2963,7 +2963,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CPU Exception"
+            "value" : "CPU spike"
           }
         },
         "zh-Hans" : {
@@ -3023,7 +3023,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code isn't signed in"
+            "value" : "Claude Code isn’t signed in"
           }
         },
         "zh-Hans" : {
@@ -3039,7 +3039,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read Claude Code's sign-in status: %@"
+            "value" : "Couldn’t read Claude Code’s sign-in status: %@"
           }
         },
         "zh-Hans" : {
@@ -3055,7 +3055,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code can't read the %@ project rules"
+            "value" : "Claude Code can’t read the rules for “%@”"
           }
         },
         "zh-Hans" : {
@@ -3151,7 +3151,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Codex app-server didn't respond in time"
+            "value" : "The Codex app-server didn’t respond in time"
           }
         },
         "zh-Hans" : {
@@ -3183,7 +3183,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex Custom Prompt"
+            "value" : "Codex custom prompt"
           }
         },
         "zh-Hans" : {
@@ -3221,7 +3221,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue already got this; it can't be taken back"
+            "value" : "Cue already got this; can’t withdraw"
           }
         },
         "zh-Hans" : {
@@ -3237,7 +3237,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue's current status"
+            "value" : "Cue’s status"
           }
         },
         "zh-Hans" : {
@@ -3253,7 +3253,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue isn't running"
+            "value" : "Cue isn’t running"
           }
         },
         "zh-Hans" : {
@@ -3269,7 +3269,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue couldn't start: %@"
+            "value" : "Cue couldn’t start: %@"
           }
         },
         "zh-Hans" : {
@@ -3285,7 +3285,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sessions Cue left for you couldn't be pushed to your phone: %@"
+            "value" : "Sessions Cue left for you couldn’t reach your phone: %@"
           }
         },
         "zh-Hans" : {
@@ -3301,7 +3301,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue's configuration"
+            "value" : "Cue settings"
           }
         },
         "zh-Hans" : {
@@ -3317,7 +3317,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue's runtime declined the request: %@"
+            "value" : "Cue’s runtime declined the request: %@"
           }
         },
         "zh-Hans" : {
@@ -3333,7 +3333,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue's notifications couldn't start: %@"
+            "value" : "Cue’s alerts couldn’t start: %@"
           }
         },
         "zh-Hans" : {
@@ -3349,7 +3349,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An item in Cue's memory"
+            "value" : "A Cue memory"
           }
         },
         "zh-Hans" : {
@@ -3387,7 +3387,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad %@ is ready. Install it from the update button at the bottom of the sidebar"
+            "value" : "CuePad %@ is ready. Install it with the update button at the bottom of the sidebar."
           }
         },
         "zh-Hans" : {
@@ -3403,7 +3403,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad has starter rules ready"
+            "value" : "CuePad has starter rules"
           }
         },
         "zh-Hans" : {
@@ -3419,7 +3419,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sessions CuePad starts know to use cuepad to send pages, documents, and screenshots to your phone."
+            "value" : "Sessions CuePad starts can send pages, docs, and screenshots to your phone with cuepad."
           }
         },
         "zh-Hans" : {
@@ -3435,7 +3435,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad's MCP server didn't connect in time"
+            "value" : "CuePad’s MCP server didn’t connect in time"
           }
         },
         "zh-Hans" : {
@@ -3451,7 +3451,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't connect to CuePad's MCP server: %@"
+            "value" : "Can’t connect to CuePad’s MCP server: %@"
           }
         },
         "zh-Hans" : {
@@ -3467,7 +3467,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't connect to CuePad's tools (%@)"
+            "value" : "Couldn’t connect to CuePad’s tools (%@)"
           }
         },
         "zh-Hans" : {
@@ -3483,7 +3483,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad can't answer this kind of question."
+            "value" : "CuePad can’t answer this kind of question."
           }
         },
         "zh-Hans" : {
@@ -3499,7 +3499,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad can't answer this kind of question. You can only put the session to sleep."
+            "value" : "CuePad can’t answer this kind of question. You can only put the session to sleep."
           }
         },
         "zh-Hans" : {
@@ -3515,7 +3515,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad diagnostics — Reports: %1$lld; Issue types: %2$lld"
+            "value" : "CuePad diagnostics: %1$lld reports, %2$lld kinds"
           }
         },
         "zh-Hans" : {
@@ -3579,7 +3579,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Just changed on the Mac"
+            "value" : "Just changed on Mac"
           }
         },
         "zh-Hans" : {
@@ -3595,7 +3595,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Written on the Mac"
+            "value" : "Written on Mac"
           }
         },
         "zh-Hans" : {
@@ -3611,7 +3611,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changed on the Mac; your edits aren't sent yet"
+            "value" : "Changed on Mac; your edits aren’t sent"
           }
         },
         "zh-Hans" : {
@@ -3627,7 +3627,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changed on the Mac, updated"
+            "value" : "Changed on Mac, updated"
           }
         },
         "zh-Hans" : {
@@ -3643,7 +3643,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad quit on the Mac during delivery. Delivery is unconfirmed and won’t be retried automatically."
+            "value" : "CuePad on the Mac quit midway. Delivery unconfirmed; it won’t be retried."
           }
         },
         "zh-Hans" : {
@@ -3707,7 +3707,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac disconnected"
+            "value" : "Mac disconnected"
           }
         },
         "zh-Hans" : {
@@ -3723,7 +3723,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac already picked this up and it can’t be withdrawn"
+            "value" : "The Mac already took it; can’t withdraw"
           }
         },
         "zh-Hans" : {
@@ -3739,7 +3739,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac is starting the agent session…"
+            "value" : "Mac is starting the session…"
           }
         },
         "zh-Hans" : {
@@ -3771,7 +3771,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac didn't give a reason"
+            "value" : "No reason from the Mac"
           }
         },
         "zh-Hans" : {
@@ -3787,7 +3787,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenAI API · Pay as you go"
+            "value" : "OpenAI API · pay as you go"
           }
         },
         "zh-Hans" : {
@@ -3835,7 +3835,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pi models must be written as provider/model: %@"
+            "value" : "Pi models are written as provider/model: %@"
           }
         },
         "zh-Hans" : {
@@ -3851,7 +3851,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pi System Prompt"
+            "value" : "Pi system prompt"
           }
         },
         "zh-Hans" : {
@@ -3883,7 +3883,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "UU Remote couldn't link this Mac. Try again."
+            "value" : "UU Remote couldn’t link this Mac. Try again."
           }
         },
         "zh-Hans" : {
@@ -3899,7 +3899,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "UU Remote couldn't connect to this Mac"
+            "value" : "UU Remote couldn’t connect to this Mac"
           }
         },
         "zh-Hans" : {
@@ -3963,7 +3963,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No computers in UU Remote. Install UU Remote on your Mac and sign in with the same account."
+            "value" : "No computers in UU Remote. Install it on your Mac and sign in with the same account."
           }
         },
         "zh-Hans" : {
@@ -3995,7 +3995,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "agy usage didn't respond"
+            "value" : "agy usage didn’t respond"
           }
         },
         "zh-Hans" : {
@@ -4029,7 +4029,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "cuepad Command"
+            "value" : "cuepad command"
           }
         },
         "zh-Hans" : {
@@ -4045,7 +4045,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud Sync"
+            "value" : "iCloud sync"
           }
         },
         "zh-Hans" : {
@@ -4093,7 +4093,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud didn't accept this sync. It will retry automatically."
+            "value" : "iCloud didn’t accept this sync. It will retry automatically."
           }
         },
         "zh-Hans" : {
@@ -4141,7 +4141,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud storage is full. Attachments stay on this device and upload once there’s space."
+            "value" : "iCloud storage is full. Attachments stay here and upload once there’s space."
           }
         },
         "zh-Hans" : {
@@ -4173,7 +4173,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The iCloud account changed; data on this device belongs to the previous account."
+            "value" : "The iCloud account changed; this device’s data belongs to the previous one."
           }
         },
         "zh-Hans" : {
@@ -4279,7 +4279,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "opencode serve --stdio didn't report an address"
+            "value" : "opencode serve --stdio didn’t report an address"
           }
         },
         "zh-Hans" : {
@@ -4423,7 +4423,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⇧C Copy"
+            "value" : "⌘⇧C copy"
           }
         },
         "zh-Hans" : {
@@ -4493,7 +4493,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” has %@ ready."
+            "value" : "%2$@ is ready on “%1$@”."
           }
         },
         "zh-Hans" : {
@@ -4573,7 +4573,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An agent's model and command list"
+            "value" : "An agent’s models and commands"
           }
         },
         "zh-Hans" : {
@@ -4653,7 +4653,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "a Mac's skills and rules"
+            "value" : "a Mac’s skills and rules"
           }
         },
         "zh-Hans" : {
@@ -4669,7 +4669,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A Mac's agent list"
+            "value" : "A Mac’s agent list"
           }
         },
         "zh-Hans" : {
@@ -4685,7 +4685,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A Mac's online status"
+            "value" : "A Mac’s online status"
           }
         },
         "zh-Hans" : {
@@ -4701,7 +4701,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A device's open page"
+            "value" : "A device’s open page"
           }
         },
         "zh-Hans" : {
@@ -4781,7 +4781,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to %lld bytes each. Split it into several."
+            "value" : "Up to %lld bytes each. Split it into a few."
           }
         },
         "zh-Hans" : {
@@ -4873,7 +4873,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidy Up"
+            "value" : "Tidy up"
           }
         },
         "zh-Hans" : {
@@ -4921,7 +4921,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The previous message may already have been acted on. Sending it again could repeat the action. The original request will be kept."
+            "value" : "The last message may have been acted on already. Sending again could repeat it. The original is kept."
           }
         },
         "zh-Hans" : {
@@ -4937,7 +4937,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The previous session may already be open. Starting another could make the agent repeat its work. The original request will be kept."
+            "value" : "A session may already be open. Starting another could repeat the work. The original is kept."
           }
         },
         "zh-Hans" : {
@@ -4953,7 +4953,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The result of the previous request is no longer available"
+            "value" : "The last request’s result is no longer available"
           }
         },
         "zh-Hans" : {
@@ -5001,7 +5001,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upload Data on This Device"
+            "value" : "Upload local data"
           }
         },
         "zh-Hans" : {
@@ -5017,7 +5017,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last CPU Spike"
+            "value" : "Last CPU spike"
           }
         },
         "zh-Hans" : {
@@ -5033,7 +5033,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last Freeze"
+            "value" : "Last freeze"
           }
         },
         "zh-Hans" : {
@@ -5049,7 +5049,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last Hang"
+            "value" : "Last hang"
           }
         },
         "zh-Hans" : {
@@ -5065,7 +5065,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last Crash"
+            "value" : "Last crash"
           }
         },
         "zh-Hans" : {
@@ -5081,7 +5081,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last Disk Write Spike"
+            "value" : "Last disk write spike"
           }
         },
         "zh-Hans" : {
@@ -5097,7 +5097,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last observed %@"
+            "value" : "Last updated %@"
           }
         },
         "zh-Hans" : {
@@ -5113,7 +5113,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last observation, waiting for an update"
+            "value" : "Last reading, waiting for update"
           }
         },
         "zh-Hans" : {
@@ -5225,7 +5225,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Schedule"
+            "value" : "Unschedule"
           }
         },
         "zh-Hans" : {
@@ -5241,7 +5241,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Schedule?"
+            "value" : "Unschedule?"
           }
         },
         "zh-Hans" : {
@@ -5257,7 +5257,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left alone: %@, managed by their own apps"
+            "value" : "Left alone: %@ (managed by their apps)"
           }
         },
         "zh-Hans" : {
@@ -5305,7 +5305,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove Element"
+            "value" : "Remove element"
           }
         },
         "zh-Hans" : {
@@ -5321,7 +5321,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove Quote"
+            "value" : "Remove quote"
           }
         },
         "zh-Hans" : {
@@ -5337,7 +5337,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad can start sessions in the background even without connecting."
+            "value" : "CuePad can start sessions in the background without connecting."
           }
         },
         "zh-Hans" : {
@@ -5369,7 +5369,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't tell which model this session uses"
+            "value" : "Unknown model for this session"
           }
         },
         "zh-Hans" : {
@@ -5385,7 +5385,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlink Folder"
+            "value" : "Unlink"
           }
         },
         "zh-Hans" : {
@@ -5417,7 +5417,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent disconnected. The operation’s result is unconfirmed."
+            "value" : "Agent disconnected. Result unconfirmed."
           }
         },
         "zh-Hans" : {
@@ -5433,7 +5433,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Replace Data on This Device with iCloud?"
+            "value" : "Replace this device’s data with iCloud?"
           }
         },
         "zh-Hans" : {
@@ -5465,7 +5465,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Two Versions"
+            "value" : "Two versions"
           }
         },
         "zh-Hans" : {
@@ -5513,7 +5513,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Main Thread"
+            "value" : "Main thread"
           }
         },
         "zh-Hans" : {
@@ -5529,7 +5529,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The main thread didn’t return to its event loop for %lld seconds, then recovered"
+            "value" : "Main thread was blocked for %lld s, then recovered"
           }
         },
         "zh-Hans" : {
@@ -5545,7 +5545,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Main Thread Freeze"
+            "value" : "Main thread freeze"
           }
         },
         "zh-Hans" : {
@@ -5561,7 +5561,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The main thread froze, and the app was ended before it recovered"
+            "value" : "Main thread froze; the app was ended before it recovered"
           }
         },
         "zh-Hans" : {
@@ -5641,7 +5641,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell %@"
+            "value" : "To %@"
           }
         },
         "zh-Hans" : {
@@ -5657,7 +5657,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand off to %@; tap to change session"
+            "value" : "To %@; tap to change"
           }
         },
         "zh-Hans" : {
@@ -5673,7 +5673,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand Off to New Session"
+            "value" : "To new session"
           }
         },
         "zh-Hans" : {
@@ -5689,7 +5689,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Handed off to agent session “%1$@”: %2$@. Click to see progress."
+            "value" : "Handed off to session “%1$@”: %2$@. Click to see progress."
           }
         },
         "zh-Hans" : {
@@ -5705,7 +5705,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand off to a new session"
+            "value" : "To a new session"
           }
         },
         "zh-Hans" : {
@@ -5721,7 +5721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand Off To"
+            "value" : "Hand off to"
           }
         },
         "zh-Hans" : {
@@ -5785,7 +5785,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resets today at %@. Use it before then."
+            "value" : "Resets today at %@. Use it up."
           }
         },
         "zh-Hans" : {
@@ -5817,7 +5817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start Anyway"
+            "value" : "Start anyway"
           }
         },
         "zh-Hans" : {
@@ -5833,7 +5833,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Downloads it from iCloud"
+            "value" : "Downloads from iCloud"
           }
         },
         "zh-Hans" : {
@@ -5881,7 +5881,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A task can't be empty"
+            "value" : "Write the task first"
           }
         },
         "zh-Hans" : {
@@ -5932,13 +5932,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Tasks can be at most %lld level deep (task → subtask)"
+                  "value" : "Tasks nest at most %lld level (task → subtask)"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Tasks can be at most %lld levels deep (task → subtask)"
+                  "value" : "Tasks nest at most %lld levels (task → subtask)"
                 }
               }
             }
@@ -6005,7 +6005,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sleep not confirmed"
+            "value" : "Sleep unconfirmed"
           }
         },
         "zh-Hans" : {
@@ -6021,7 +6021,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sleep is unconfirmed: %@"
+            "value" : "Sleep unconfirmed: %@"
           }
         },
         "zh-Hans" : {
@@ -6037,7 +6037,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Will be merged in"
+            "value" : "Merges in"
           }
         },
         "zh-Hans" : {
@@ -6053,7 +6053,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Interrupts this turn and continues with this message"
+            "value" : "Interrupts this turn and continues with this"
           }
         },
         "zh-Hans" : {
@@ -6117,7 +6117,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Text and annotations in session reply drafts are kept. Save or send other unsent content before reopening"
+            "value" : "Reply drafts and comments in sessions are kept. Save or send anything else first."
           }
         },
         "zh-Hans" : {
@@ -6133,7 +6133,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The session has started, but the connection was lost. Another session won’t be started automatically."
+            "value" : "The session started, but the connection was lost. CuePad won’t start another one."
           }
         },
         "zh-Hans" : {
@@ -6149,7 +6149,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The session has moved to another turn. Cue didn’t interrupt it."
+            "value" : "The session moved on to another turn. Cue didn’t interrupt."
           }
         },
         "zh-Hans" : {
@@ -6165,7 +6165,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Updating the session extension"
+            "value" : "Updating session extension"
           }
         },
         "zh-Hans" : {
@@ -6181,7 +6181,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The session operation has started; its outcome is unconfirmed: %@"
+            "value" : "Started; result unconfirmed: %@"
           }
         },
         "zh-Hans" : {
@@ -6213,7 +6213,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This session is going to sleep. Wait until the outcome is confirmed before linking a task or sending a message."
+            "value" : "Session is going to sleep. Wait for it before linking or sending."
           }
         },
         "zh-Hans" : {
@@ -6229,7 +6229,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sessions connect straight to OpenCode's server; nothing else to install."
+            "value" : "Sessions connect straight to OpenCode’s server; nothing else to install."
           }
         },
         "zh-Hans" : {
@@ -6245,7 +6245,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move Session Right"
+            "value" : "Move session right"
           }
         },
         "zh-Hans" : {
@@ -6261,7 +6261,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move Session Left"
+            "value" : "Move session left"
           }
         },
         "zh-Hans" : {
@@ -6309,7 +6309,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balance unknown, waiting for an observation"
+            "value" : "Balance unknown, waiting for update"
           }
         },
         "zh-Hans" : {
@@ -6325,7 +6325,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balance query failed"
+            "value" : "Couldn’t check balance"
           }
         },
         "zh-Hans" : {
@@ -6373,7 +6373,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The images you sent didn't reach me: %@"
+            "value" : "The images you sent didn’t reach me: %@"
           }
         },
         "zh-Hans" : {
@@ -6389,7 +6389,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your attachment didn't reach me: %@"
+            "value" : "Your attachment didn’t reach me: %@"
           }
         },
         "zh-Hans" : {
@@ -6421,7 +6421,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your message is sending"
+            "value" : "Sending"
           }
         },
         "zh-Hans" : {
@@ -6437,7 +6437,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your message is on its way"
+            "value" : "On its way"
           }
         },
         "zh-Hans" : {
@@ -6453,7 +6453,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your message was sent"
+            "value" : "Sent"
           }
         },
         "zh-Hans" : {
@@ -6469,7 +6469,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waking to deliver your message"
+            "value" : "Waking to deliver"
           }
         },
         "zh-Hans" : {
@@ -6485,7 +6485,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your message is being delivered"
+            "value" : "Delivering"
           }
         },
         "zh-Hans" : {
@@ -6501,7 +6501,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Message delivery unconfirmed"
+            "value" : "Delivery unconfirmed"
           }
         },
         "zh-Hans" : {
@@ -6533,7 +6533,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Important things you say get saved here."
+            "value" : "What matters from what you say gets saved here."
           }
         },
         "zh-Hans" : {
@@ -6677,7 +6677,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep This One"
+            "value" : "Keep this"
           }
         },
         "zh-Hans" : {
@@ -6725,7 +6725,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Build a Pomodoro page, send a screenshot"
+            "value" : "Build a Pomodoro page and send a screenshot"
           }
         },
         "zh-Hans" : {
@@ -6773,7 +6773,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You'll hear back here when it's done"
+            "value" : "You’ll hear back here when it’s done"
           }
         },
         "zh-Hans" : {
@@ -6805,7 +6805,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can undo this; the originals go to the Trash"
+            "value" : "Undoable; the originals go to the Trash"
           }
         },
         "zh-Hans" : {
@@ -6821,7 +6821,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Preview"
+            "value" : "Stop preview"
           }
         },
         "zh-Hans" : {
@@ -6837,7 +6837,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Loading"
+            "value" : "Stop loading"
           }
         },
         "zh-Hans" : {
@@ -6853,7 +6853,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Turn"
+            "value" : "Stop turn"
           }
         },
         "zh-Hans" : {
@@ -6981,7 +6981,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t register the global shortcut. Choose another in Settings: %@"
+            "value" : "Couldn’t register the global shortcut. Pick another in Settings: %@"
           }
         },
         "zh-Hans" : {
@@ -6997,7 +6997,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Global Rules"
+            "value" : "Global rules"
           }
         },
         "zh-Hans" : {
@@ -7013,7 +7013,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View full screen"
+            "value" : "Full screen"
           }
         },
         "zh-Hans" : {
@@ -7029,7 +7029,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Select All"
+            "value" : "Select all"
           }
         },
         "zh-Hans" : {
@@ -7089,7 +7089,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Complete All"
+            "value" : "Complete all"
           }
         },
         "zh-Hans" : {
@@ -7105,7 +7105,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archive All Completed (Pinned Stay)"
+            "value" : "Archive completed (keep pinned)"
           }
         },
         "zh-Hans" : {
@@ -7121,7 +7121,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All Projects"
+            "value" : "All projects"
           }
         },
         "zh-Hans" : {
@@ -7309,7 +7309,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More That Need You"
+            "value" : "More for you"
           }
         },
         "zh-Hans" : {
@@ -7341,7 +7341,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is too long for a readable image. Split it into a few ideas and try again."
+            "value" : "Too long for a clear image. Split it into a few ideas and try again."
           }
         },
         "zh-Hans" : {
@@ -7373,7 +7373,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect an agent on it. I work through its hands."
+            "value" : "Connect a coding agent on it. That’s how I get things done."
           }
         },
         "zh-Hans" : {
@@ -7389,7 +7389,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start Another Session?"
+            "value" : "Start another session?"
           }
         },
         "zh-Hans" : {
@@ -7437,7 +7437,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Again"
+            "value" : "Send again"
           }
         },
         "zh-Hans" : {
@@ -7453,7 +7453,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Again…"
+            "value" : "Send again…"
           }
         },
         "zh-Hans" : {
@@ -7469,7 +7469,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Again?"
+            "value" : "Send again?"
           }
         },
         "zh-Hans" : {
@@ -7517,7 +7517,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't write %1$@: %2$@"
+            "value" : "Couldn’t write %1$@: %2$@"
           }
         },
         "zh-Hans" : {
@@ -7533,7 +7533,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't copy to the clipboard."
+            "value" : "Couldn’t copy"
           }
         },
         "zh-Hans" : {
@@ -7549,7 +7549,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a comment"
+            "value" : "Comment"
           }
         },
         "zh-Hans" : {
@@ -7565,7 +7565,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read sync conflicts: %@"
+            "value" : "Couldn’t read sync conflicts: %@"
           }
         },
         "zh-Hans" : {
@@ -7581,7 +7581,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ready, waiting to send"
+            "value" : "Ready to send"
           }
         },
         "zh-Hans" : {
@@ -7597,7 +7597,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copies with the same name"
+            "value" : "Duplicates"
           }
         },
         "zh-Hans" : {
@@ -7629,7 +7629,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Something went wrong"
+            "value" : "Error"
           }
         },
         "zh-Hans" : {
@@ -7677,7 +7677,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share Raw Files…"
+            "value" : "Share raw files…"
           }
         },
         "zh-Hans" : {
@@ -7725,7 +7725,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Switch Column Focus"
+            "value" : "Switch column focus"
           }
         },
         "zh-Hans" : {
@@ -7773,7 +7773,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Just sent"
+            "value" : "Sent"
           }
         },
         "zh-Hans" : {
@@ -7789,7 +7789,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Just turned on"
+            "value" : "Turned on"
           }
         },
         "zh-Hans" : {
@@ -7805,7 +7805,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Just started"
+            "value" : "Starting"
           }
         },
         "zh-Hans" : {
@@ -7821,7 +7821,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recently Saved"
+            "value" : "Just saved"
           }
         },
         "zh-Hans" : {
@@ -7853,7 +7853,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't delete the %1$@ session index: %2$@"
+            "value" : "Couldn’t delete the %1$@ session index: %2$@"
           }
         },
         "zh-Hans" : {
@@ -7904,13 +7904,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Delete %lld selected item (⌘⌫) — you can undo"
+                  "value" : "Delete %lld selected (⌘⌫), undoable"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Delete %lld selected items (⌘⌫) — you can undo"
+                  "value" : "Delete %lld selected (⌘⌫), undoable"
                 }
               }
             }
@@ -7929,7 +7929,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete (⌘⌫) — you can undo"
+            "value" : "Delete (⌘⌫), undoable"
           }
         },
         "zh-Hans" : {
@@ -7945,7 +7945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Content from your other devices will appear here as it arrives."
+            "value" : "Content from your other devices shows up here."
           }
         },
         "zh-Hans" : {
@@ -7961,7 +7961,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another device is on a newer version. Syncing resumes after this one updates"
+            "value" : "Another device is on a newer version. Update this one to keep syncing"
           }
         },
         "zh-Hans" : {
@@ -7977,7 +7977,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another device is on a newer version. Update this one to keep syncing; anything you write meanwhile is kept and sent after the update."
+            "value" : "Another device is on a newer version. Update this one to keep syncing; what you write meanwhile is kept and sent after."
           }
         },
         "zh-Hans" : {
@@ -7993,7 +7993,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "At the compact line. Auto-compact comes next"
+            "value" : "At the compact line; auto-compact is next"
           }
         },
         "zh-Hans" : {
@@ -8025,7 +8025,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not sent before the deadline (%@). You can resend it."
+            "value" : "Not sent in time (%@). You can resend."
           }
         },
         "zh-Hans" : {
@@ -8041,7 +8041,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not sent before the deadline. You can resend it."
+            "value" : "Not sent in time. You can resend."
           }
         },
         "zh-Hans" : {
@@ -8057,7 +8057,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ won't be woken for it again. This can't be undone."
+            "value" : "%@ won’t be woken for it again. This can’t be undone."
           }
         },
         "zh-Hans" : {
@@ -8073,7 +8073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "At the set time, %@ on “%@” does what the line says; one attached to a task starts that task. You can also just tell %@, like “Sum up progress every morning at 8.”"
+            "value" : "At the set time, %@ on “%@” does what this says; if it’s on a task, it starts that task. Or just tell %@, like “Sum up progress every morning at 8.”"
           }
         },
         "zh-Hans" : {
@@ -8089,7 +8089,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Refresh Usage"
+            "value" : "Refresh usage"
           }
         },
         "zh-Hans" : {
@@ -8233,7 +8233,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "At %@ seconds into the freeze:"
+            "value" : "%@ s into the freeze:"
           }
         },
         "zh-Hans" : {
@@ -8249,7 +8249,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Before the Freeze"
+            "value" : "Before freeze"
           }
         },
         "zh-Hans" : {
@@ -8329,7 +8329,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Original Images"
+            "value" : "Originals"
           }
         },
         "zh-Hans" : {
@@ -8361,7 +8361,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The original record is unavailable"
+            "value" : "Original record unavailable"
           }
         },
         "zh-Hans" : {
@@ -8377,7 +8377,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The original request was already handled"
+            "value" : "Already handled"
           }
         },
         "zh-Hans" : {
@@ -8393,7 +8393,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The request origin does not match. No action was taken"
+            "value" : "Request origin mismatch. Nothing was done."
           }
         },
         "zh-Hans" : {
@@ -8409,7 +8409,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delivery is unconfirmed. The request cannot be submitted again"
+            "value" : "Delivery unconfirmed. Can’t submit again."
           }
         },
         "zh-Hans" : {
@@ -8425,7 +8425,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Original project is gone or in Trash; saved to Default Project"
+            "value" : "Original project is gone or in the Trash; saved to Default"
           }
         },
         "zh-Hans" : {
@@ -8489,7 +8489,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See what it's asking"
+            "value" : "See what it’s asking"
           }
         },
         "zh-Hans" : {
@@ -8553,7 +8553,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I'm back to work, running on %@."
+            "value" : "Back to work, running on %@."
           }
         },
         "zh-Hans" : {
@@ -8585,7 +8585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Send feedback"
           }
         },
         "zh-Hans" : {
@@ -8601,7 +8601,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback…"
+            "value" : "Send feedback…"
           }
         },
         "zh-Hans" : {
@@ -8617,7 +8617,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't send: %@"
+            "value" : "Couldn’t send: %@"
           }
         },
         "zh-Hans" : {
@@ -8633,7 +8633,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share Mac Download Link"
+            "value" : "Share Mac download link"
           }
         },
         "zh-Hans" : {
@@ -8729,7 +8729,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The message can't be empty"
+            "value" : "Nothing to send"
           }
         },
         "zh-Hans" : {
@@ -8761,7 +8761,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Step Details"
+            "value" : "Step details"
           }
         },
         "zh-Hans" : {
@@ -8825,7 +8825,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unmark"
+            "value" : "Unpin"
           }
         },
         "zh-Hans" : {
@@ -8857,7 +8857,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Variable Values"
+            "value" : "Variable values"
           }
         },
         "zh-Hans" : {
@@ -8901,7 +8901,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Other Version"
+            "value" : "Other version"
           }
         },
         "zh-Hans" : {
@@ -8917,7 +8917,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Also %@, managed by their own apps"
+            "value" : "Also %@, managed by their apps"
           }
         },
         "zh-Hans" : {
@@ -8961,7 +8961,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only CuePad's logs from the last 15 minutes, with private values redacted by the system. They go to your Mac (~/Library/Logs/CuePad) through your own iCloud, never through anyone else."
+            "value" : "Only CuePad’s logs from the last 15 minutes, with private values redacted. Sent to your Mac (~/Library/Logs/CuePad) through your own iCloud, never anyone else’s."
           }
         },
         "zh-Hans" : {
@@ -8977,7 +8977,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept this one, moved the others to the Trash"
+            "value" : "Kept this one; others moved to the Trash"
           }
         },
         "zh-Hans" : {
@@ -8993,7 +8993,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep This One"
+            "value" : "Keep this"
           }
         },
         "zh-Hans" : {
@@ -9009,7 +9009,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can only go under a task, not under itself or its own subtasks"
+            "value" : "Can only go under another task, not under itself or its subtasks"
           }
         },
         "zh-Hans" : {
@@ -9025,7 +9025,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Just Save (as Idea)"
+            "value" : "Just save (as idea)"
           }
         },
         "zh-Hans" : {
@@ -9057,7 +9057,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ready to start"
+            "value" : "Ready"
           }
         },
         "zh-Hans" : {
@@ -9073,7 +9073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ready to Tidy"
+            "value" : "Ready to tidy"
           }
         },
         "zh-Hans" : {
@@ -9089,7 +9089,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Right Sidebar"
+            "value" : "Right sidebar"
           }
         },
         "zh-Hans" : {
@@ -9153,7 +9153,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merge In"
+            "value" : "Merge in"
           }
         },
         "zh-Hans" : {
@@ -9169,7 +9169,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync Conflicts"
+            "value" : "Sync conflicts"
           }
         },
         "zh-Hans" : {
@@ -9201,7 +9201,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync Paused"
+            "value" : "Sync paused"
           }
         },
         "zh-Hans" : {
@@ -9217,7 +9217,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync paused — decision needed"
+            "value" : "Sync paused: needs your call"
           }
         },
         "zh-Hans" : {
@@ -9329,7 +9329,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Has Attachments"
+            "value" : "Has attachments"
           }
         },
         "zh-Hans" : {
@@ -9377,7 +9377,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Startup Issues"
+            "value" : "Startup issues"
           }
         },
         "zh-Hans" : {
@@ -9393,7 +9393,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn On"
+            "value" : "Turn on"
           }
         },
         "zh-Hans" : {
@@ -9409,7 +9409,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn On %@"
+            "value" : "Turn on %@"
           }
         },
         "zh-Hans" : {
@@ -9425,7 +9425,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turning On…"
+            "value" : "Turning on…"
           }
         },
         "zh-Hans" : {
@@ -9441,7 +9441,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn me on and I'll pick up where we left off."
+            "value" : "Turn me on and I’ll pick up where we left off."
           }
         },
         "zh-Hans" : {
@@ -9489,7 +9489,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not on the same network as your Mac"
+            "value" : "Not on your Mac’s network"
           }
         },
         "zh-Hans" : {
@@ -9537,7 +9537,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hi, I'm %@."
+            "value" : "Hi, I’m %@."
           }
         },
         "zh-Hans" : {
@@ -9681,7 +9681,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for reply to sync"
+            "value" : "Reply waiting to sync"
           }
         },
         "zh-Hans" : {
@@ -9745,7 +9745,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reply incomplete"
+            "value" : "Reply cut off"
           }
         },
         "zh-Hans" : {
@@ -9761,7 +9761,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reply incomplete: output length limit reached"
+            "value" : "Reply cut off: output limit reached"
           }
         },
         "zh-Hans" : {
@@ -9809,7 +9809,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Icon & Color"
+            "value" : "Icon & color"
           }
         },
         "zh-Hans" : {
@@ -9873,7 +9873,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This image isn’t on this device yet. Tap it in the editor to download it, then try again."
+            "value" : "This image isn’t on this device yet. Tap it in the notes to download, then try again."
           }
         },
         "zh-Hans" : {
@@ -9889,7 +9889,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The image link couldn't be reached. Check the URL."
+            "value" : "Can’t reach the image link. Check the URL."
           }
         },
         "zh-Hans" : {
@@ -9953,7 +9953,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creates a cuepad link in %@ to the app's command-line tool. No admin rights needed."
+            "value" : "Creates a cuepad link in %@ to the app’s command-line tool. No admin rights needed."
           }
         },
         "zh-Hans" : {
@@ -10017,7 +10017,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Install CuePad on your Mac with the same iCloud account, and I'll be right here."
+            "value" : "Install CuePad on your Mac with the same iCloud account, and I’m here."
           }
         },
         "zh-Hans" : {
@@ -10113,7 +10113,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Language & Region, add or select CuePad under Applications, then choose a language. Remove CuePad to follow the system language."
+            "value" : "In Language & Region, add or select CuePad under Applications, then pick a language. Remove it to follow the system."
           }
         },
         "zh-Hans" : {
@@ -10161,7 +10161,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say something in the session and it will continue"
+            "value" : "Say something in the session to continue"
           }
         },
         "zh-Hans" : {
@@ -10177,7 +10177,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Working On"
+            "value" : "Active"
           }
         },
         "zh-Hans" : {
@@ -10289,7 +10289,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Control Which Mac?"
+            "value" : "Which Mac?"
           }
         },
         "zh-Hans" : {
@@ -10305,7 +10305,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Runs On"
+            "value" : "Runs on"
           }
         },
         "zh-Hans" : {
@@ -10401,7 +10401,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find in Document"
+            "value" : "Find in document"
           }
         },
         "zh-Hans" : {
@@ -10417,7 +10417,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open in Browser"
+            "value" : "Open in browser"
           }
         },
         "zh-Hans" : {
@@ -10433,7 +10433,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Log in with your browser"
+            "value" : "Sign in with your browser"
           }
         },
         "zh-Hans" : {
@@ -10449,7 +10449,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Log in in your browser, then come back"
+            "value" : "Sign in in your browser, then come back"
           }
         },
         "zh-Hans" : {
@@ -10465,7 +10465,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for your answer"
+            "value" : "Waiting on you"
           }
         },
         "zh-Hans" : {
@@ -10497,7 +10497,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use This Mac"
+            "value" : "Use this Mac"
           }
         },
         "zh-Hans" : {
@@ -10593,7 +10593,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use These"
+            "value" : "Fill in"
           }
         },
         "zh-Hans" : {
@@ -10641,7 +10641,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Library error while handling a send request: the message was sent but couldn't be recorded: %@"
+            "value" : "Library error after sending: the message went out but wasn’t recorded: %@"
           }
         },
         "zh-Hans" : {
@@ -10673,7 +10673,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copy Command"
+            "value" : "Copy command"
           }
         },
         "zh-Hans" : {
@@ -10705,7 +10705,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue's model process quit"
+            "value" : "Cue’s model quit"
           }
         },
         "zh-Hans" : {
@@ -10721,7 +10721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue's model process quit (%@)"
+            "value" : "Cue’s model quit (%@)"
           }
         },
         "zh-Hans" : {
@@ -10737,7 +10737,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Failed"
+            "value" : "failed"
           }
         },
         "zh-Hans" : {
@@ -10817,7 +10817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subagents done, waiting for the agent to continue"
+            "value" : "Subagents done; agent continuing"
           }
         },
         "zh-Hans" : {
@@ -10865,7 +10865,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save as Idea"
+            "value" : "Save as idea"
           }
         },
         "zh-Hans" : {
@@ -10897,7 +10897,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save To"
+            "value" : "Save to"
           }
         },
         "zh-Hans" : {
@@ -10913,7 +10913,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept on this device and, when iCloud is connected, sent to your Mac through your own iCloud, never through anyone else. To send them to someone, Export Diagnostics copies the key facts of each incident; share the raw files only if they need the full text."
+            "value" : "Kept on this device and sent to your Mac through your own iCloud, never anyone else’s. To share them, “Export diagnostics” copies the key facts of each incident; share the raw files only if the full text is needed."
           }
         },
         "zh-Hans" : {
@@ -10945,7 +10945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See what Cue is doing, what’s active, and what needs you. Tap to talk to it."
+            "value" : "What Cue is doing, what’s active, and what needs you. Tap to talk."
           }
         },
         "zh-Hans" : {
@@ -10961,7 +10961,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its session is still in use elsewhere and keeps running after you complete this."
+            "value" : "Its session is still in use and keeps running after this."
           }
         },
         "zh-Hans" : {
@@ -11025,7 +11025,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installing; this may take a few minutes"
+            "value" : "Installing, may take a few minutes"
           }
         },
         "zh-Hans" : {
@@ -11041,7 +11041,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installation failed"
+            "value" : "Install failed"
           }
         },
         "zh-Hans" : {
@@ -11057,7 +11057,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installation timed out"
+            "value" : "Install timed out"
           }
         },
         "zh-Hans" : {
@@ -11105,7 +11105,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Complete Task"
+            "value" : "Complete task"
           }
         },
         "zh-Hans" : {
@@ -11233,7 +11233,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parental controls or device management restrict iCloud. Data on this device is still available."
+            "value" : "Parental controls or device management restrict iCloud. Data on this device still works."
           }
         },
         "zh-Hans" : {
@@ -11281,7 +11281,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comments on your reply (quoted text is excerpted from it):"
+            "value" : "Comments on your reply (quoted text is from it):"
           }
         },
         "zh-Hans" : {
@@ -11313,7 +11313,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chat Index"
+            "value" : "Outline"
           }
         },
         "zh-Hans" : {
@@ -11329,7 +11329,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Export Diagnostics"
+            "value" : "Export diagnostics"
           }
         },
         "zh-Hans" : {
@@ -11361,7 +11361,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No confirmation from the agent yet. The operation may already have run and won’t be retried automatically."
+            "value" : "No confirmation from the agent. It may have run already, so it won’t be retried."
           }
         },
         "zh-Hans" : {
@@ -11377,7 +11377,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not updated yet"
+            "value" : "Not updated"
           }
         },
         "zh-Hans" : {
@@ -11409,7 +11409,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Session exit is not yet confirmed."
+            "value" : "Session exit unconfirmed."
           }
         },
         "zh-Hans" : {
@@ -11425,7 +11425,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not observed yet"
+            "value" : "No data yet"
           }
         },
         "zh-Hans" : {
@@ -11441,7 +11441,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No usage observed yet"
+            "value" : "No usage data yet"
           }
         },
         "zh-Hans" : {
@@ -11457,7 +11457,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not loaded yet"
+            "value" : "Not loaded"
           }
         },
         "zh-Hans" : {
@@ -11489,7 +11489,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More"
+            "value" : "Expand"
           }
         },
         "zh-Hans" : {
@@ -11505,7 +11505,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit Inline"
+            "value" : "Expand"
           }
         },
         "zh-Hans" : {
@@ -11537,7 +11537,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crashed Thread"
+            "value" : "Crashed thread"
           }
         },
         "zh-Hans" : {
@@ -11585,7 +11585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Handed back"
+            "value" : "Done"
           }
         },
         "zh-Hans" : {
@@ -11617,7 +11617,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sent to agent session “%@”"
+            "value" : "Sent to session “%@”"
           }
         },
         "zh-Hans" : {
@@ -11633,7 +11633,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sent to agent session “%@” — delivered once it wakes"
+            "value" : "Sent to session “%@”; delivered when it wakes"
           }
         },
         "zh-Hans" : {
@@ -11697,7 +11697,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Off — you won't get alerts"
+            "value" : "Off: no alerts"
           }
         },
         "zh-Hans" : {
@@ -11757,7 +11757,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added to the reading queue"
+            "value" : "Queued to read aloud"
           }
         },
         "zh-Hans" : {
@@ -11853,7 +11853,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved, will send when iCloud connects"
+            "value" : "Saved. Sends when iCloud connects"
           }
         },
         "zh-Hans" : {
@@ -11901,7 +11901,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Completed. The session is still in use and wasn't put to sleep."
+            "value" : "Done. The session is still in use, so it stays awake."
           }
         },
         "zh-Hans" : {
@@ -12073,7 +12073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Submitted for speech; playback unconfirmed"
+            "value" : "Speech sent; playback unconfirmed"
           }
         },
         "zh-Hans" : {
@@ -12121,7 +12121,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edited since — can’t undo"
+            "value" : "Edited since; can’t undo"
           }
         },
         "zh-Hans" : {
@@ -12188,13 +12188,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Deleted permanently, but %lld attachment couldn't be removed"
+                  "value" : "Deleted permanently, but %lld attachment couldn’t be removed"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Deleted permanently, but %lld attachments couldn't be removed"
+                  "value" : "Deleted permanently, but %lld attachments couldn’t be removed"
                 }
               }
             }
@@ -12388,13 +12388,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Selected"
+                  "value" : "%lld selected"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Selected"
+                  "value" : "%lld selected"
                 }
               }
             }
@@ -12489,7 +12489,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Side by Side"
+            "value" : "Open side by side"
           }
         },
         "zh-Hans" : {
@@ -12553,7 +12553,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't start a new session: %@"
+            "value" : "Couldn’t start a new session: %@"
           }
         },
         "zh-Hans" : {
@@ -12569,7 +12569,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isolated development library; not connected to iCloud"
+            "value" : "Isolated dev library, no iCloud"
           }
         },
         "zh-Hans" : {
@@ -12585,7 +12585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn On"
+            "value" : "Turn on"
           }
         },
         "zh-Hans" : {
@@ -12617,7 +12617,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn On Notifications"
+            "value" : "Turn on notifications"
           }
         },
         "zh-Hans" : {
@@ -12665,7 +12665,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts “%@”"
+            "value" : "Start “%@”"
           }
         },
         "zh-Hans" : {
@@ -12697,7 +12697,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Needs a Mac with CuePad to start work"
+            "value" : "Needs a Mac with CuePad to start"
           }
         },
         "zh-Hans" : {
@@ -12729,7 +12729,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send once it’s on. Your draft stays here."
+            "value" : "Sends once it’s on. Your draft stays."
           }
         },
         "zh-Hans" : {
@@ -12809,7 +12809,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archive Completed in “%@” (Pinned Stay)"
+            "value" : "Archive completed in “%@” (keep pinned)"
           }
         },
         "zh-Hans" : {
@@ -12825,7 +12825,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This model does not support Fast mode"
+            "value" : "This model has no Fast mode"
           }
         },
         "zh-Hans" : {
@@ -12841,7 +12841,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This turn’s origin is unconfirmed. Cue didn’t interrupt it."
+            "value" : "This turn’s source is unconfirmed. Cue didn’t interrupt."
           }
         },
         "zh-Hans" : {
@@ -12857,7 +12857,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This connection does not support calls. Update CuePad on this device and your Mac"
+            "value" : "This connection doesn’t support calls. Update CuePad on this device and your Mac."
           }
         },
         "zh-Hans" : {
@@ -12873,7 +12873,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To Do"
+            "value" : "To do"
           }
         },
         "zh-Hans" : {
@@ -12889,7 +12889,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extra High"
+            "value" : "Extra high"
           }
         },
         "zh-Hans" : {
@@ -12937,7 +12937,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Forget This?"
+            "value" : "Forget this?"
           }
         },
         "zh-Hans" : {
@@ -12953,7 +12953,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keyboard Shortcuts"
+            "value" : "Shortcuts"
           }
         },
         "zh-Hans" : {
@@ -13017,7 +13017,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Always Allow"
+            "value" : "Always allow"
           }
         },
         "zh-Hans" : {
@@ -13065,7 +13065,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I live on your Mac and meet your phone through iCloud."
+            "value" : "I live on your Mac and reach your phone through iCloud."
           }
         },
         "zh-Hans" : {
@@ -13081,7 +13081,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I work through an agent's hands."
+            "value" : "I get things done through your coding agent."
           }
         },
         "zh-Hans" : {
@@ -13113,7 +13113,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I can't start: %@\nI'll keep retrying on my own. Send me a message to retry right away."
+            "value" : "I can’t start: %@\nI’ll keep retrying. Send a message to retry now."
           }
         },
         "zh-Hans" : {
@@ -13177,7 +13177,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The current step will be interrupted. The conversation is kept — message it to wake it."
+            "value" : "The current step will stop. The chat is kept; message it to wake it."
           }
         },
         "zh-Hans" : {
@@ -13193,7 +13193,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Here you can only pick folders where an agent has run on a Mac. Link other folders on your Mac."
+            "value" : "Only folders where an agent has run on a Mac show here. Link others on your Mac."
           }
         },
         "zh-Hans" : {
@@ -13209,7 +13209,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Phone Width"
+            "value" : "Phone width"
           }
         },
         "zh-Hans" : {
@@ -13225,7 +13225,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You're offline. Connect to the internet and try again."
+            "value" : "You’re offline. Connect and try again."
           }
         },
         "zh-Hans" : {
@@ -13289,7 +13289,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open CuePad to choose a project. Saving to Default for now"
+            "value" : "Open CuePad to pick a project. Saved to Default for now."
           }
         },
         "zh-Hans" : {
@@ -13305,7 +13305,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Task"
+            "value" : "Open task"
           }
         },
         "zh-Hans" : {
@@ -13321,7 +13321,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Session"
+            "value" : "Open session"
           }
         },
         "zh-Hans" : {
@@ -13337,7 +13337,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show Live Preview"
+            "value" : "Show live preview"
           }
         },
         "zh-Hans" : {
@@ -13353,7 +13353,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show Live Preview: %@"
+            "value" : "Show live preview: %@"
           }
         },
         "zh-Hans" : {
@@ -13385,7 +13385,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Notification Settings"
+            "value" : "Open notification settings"
           }
         },
         "zh-Hans" : {
@@ -13449,7 +13449,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open the agent session for this"
+            "value" : "Open the agent session"
           }
         },
         "zh-Hans" : {
@@ -13513,7 +13513,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comment on this preview"
+            "value" : "Comment"
           }
         },
         "zh-Hans" : {
@@ -13529,7 +13529,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comment on this preview; sent with your next message"
+            "value" : "Comment; sent with your next message"
           }
         },
         "zh-Hans" : {
@@ -13545,7 +13545,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comment on this; sent with your next message"
+            "value" : "Comment; sent with your next message"
           }
         },
         "zh-Hans" : {
@@ -13593,7 +13593,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Session Not Found"
+            "value" : "Session not found"
           }
         },
         "zh-Hans" : {
@@ -13609,7 +13609,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't find this item; it may have been deleted"
+            "value" : "Not found; it may have been deleted"
           }
         },
         "zh-Hans" : {
@@ -13625,7 +13625,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Found, but it didn't respond to the version check. Check back later."
+            "value" : "Found, but no answer to the version check. Check back later."
           }
         },
         "zh-Hans" : {
@@ -13689,7 +13689,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skills & Rules"
+            "value" : "Skills & rules"
           }
         },
         "zh-Hans" : {
@@ -13721,7 +13721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand the task's notes to an agent and start"
+            "value" : "Hand the task to an agent and start"
           }
         },
         "zh-Hans" : {
@@ -13737,7 +13737,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand the task’s notes to an agent and start. A new session uses %@; open the task to change it."
+            "value" : "Hand the task to an agent and start. New sessions use %@; open the task to change it."
           }
         },
         "zh-Hans" : {
@@ -13753,7 +13753,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bring Skills & Rules Together"
+            "value" : "Bring skills and rules together"
           }
         },
         "zh-Hans" : {
@@ -13769,7 +13769,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Recent Logs to Mac"
+            "value" : "Send recent logs to Mac"
           }
         },
         "zh-Hans" : {
@@ -13817,7 +13817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Take Photo"
+            "value" : "Take photo"
           }
         },
         "zh-Hans" : {
@@ -13881,7 +13881,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uses the copy from %@ as the global rules and links every agent to it"
+            "value" : "Uses %@’s copy as the global rules and links every agent to it"
           }
         },
         "zh-Hans" : {
@@ -13913,7 +13913,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press Tab to switch where this goes"
+            "value" : "Tab to switch destination"
           }
         },
         "zh-Hans" : {
@@ -13929,7 +13929,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decides the way you would, until it's done"
+            "value" : "Decides like you would, until done"
           }
         },
         "zh-Hans" : {
@@ -13945,7 +13945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change Model"
+            "value" : "Change model"
           }
         },
         "zh-Hans" : {
@@ -13977,7 +13977,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the Mac's"
+            "value" : "Use the Mac’s"
           }
         },
         "zh-Hans" : {
@@ -13993,7 +13993,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the File's"
+            "value" : "Use the file’s"
           }
         },
         "zh-Hans" : {
@@ -14009,7 +14009,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change Folder…"
+            "value" : "Change folder…"
           }
         },
         "zh-Hans" : {
@@ -14041,7 +14041,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change model, see what it just saved, open memory, schedules and settings"
+            "value" : "Change model, see what it just saved, open memory, schedules, and settings"
           }
         },
         "zh-Hans" : {
@@ -14073,7 +14073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As an Image"
+            "value" : "As image"
           }
         },
         "zh-Hans" : {
@@ -14105,7 +14105,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect Agents"
+            "value" : "Connect agents"
           }
         },
         "zh-Hans" : {
@@ -14137,7 +14137,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once connected, an agent's sessions on this Mac show up in CuePad, including ones started in Terminal. Message one and CuePad continues it in the background."
+            "value" : "Once connected, this Mac’s sessions show up in CuePad, including ones from Terminal. Message one and CuePad picks it up in the background."
           }
         },
         "zh-Hans" : {
@@ -14153,7 +14153,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect & Turn On"
+            "value" : "Connect and turn on"
           }
         },
         "zh-Hans" : {
@@ -14169,7 +14169,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Append to Notes"
+            "value" : "Append to notes"
           }
         },
         "zh-Hans" : {
@@ -14185,7 +14185,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Insert File…"
+            "value" : "Insert file…"
           }
         },
         "zh-Hans" : {
@@ -14389,7 +14389,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The action failed. Check the library on your Mac"
+            "value" : "Failed. Check the library on your Mac."
           }
         },
         "zh-Hans" : {
@@ -14405,7 +14405,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Action unavailable. Try again later"
+            "value" : "Unavailable. Try again later."
           }
         },
         "zh-Hans" : {
@@ -14421,7 +14421,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Action not performed"
+            "value" : "Not done"
           }
         },
         "zh-Hans" : {
@@ -14453,7 +14453,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Received a damaged image and skipped it"
+            "value" : "Skipped a damaged image"
           }
         },
         "zh-Hans" : {
@@ -14469,7 +14469,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Received content from a newer version of CuePad that this version can't read, so it was skipped. Update CuePad on this device to sync such content from now on."
+            "value" : "Skipped content from a newer CuePad. Update this device to sync it from now on."
           }
         },
         "zh-Hans" : {
@@ -14565,7 +14565,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide Right Sidebar"
+            "value" : "Hide right sidebar"
           }
         },
         "zh-Hans" : {
@@ -14597,7 +14597,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide Live Preview"
+            "value" : "Hide live preview"
           }
         },
         "zh-Hans" : {
@@ -14613,7 +14613,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide Live Preview: %@"
+            "value" : "Hide live preview: %@"
           }
         },
         "zh-Hans" : {
@@ -14689,7 +14689,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diff"
+            "value" : "Changes"
           }
         },
         "zh-Hans" : {
@@ -14737,7 +14737,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Run on This Mac"
+            "value" : "Run on this Mac"
           }
         },
         "zh-Hans" : {
@@ -14753,7 +14753,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit Address"
+            "value" : "Edit address"
           }
         },
         "zh-Hans" : {
@@ -14769,7 +14769,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit Schedule"
+            "value" : "Edit schedule"
           }
         },
         "zh-Hans" : {
@@ -14817,7 +14817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move Back to the Side"
+            "value" : "Back to side"
           }
         },
         "zh-Hans" : {
@@ -14849,7 +14849,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nested more than 6 levels deep, so Codex can't read it"
+            "value" : "Nested more than 6 levels deep, so Codex can’t read it"
           }
         },
         "zh-Hans" : {
@@ -14865,7 +14865,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Whole Card"
+            "value" : "Whole card"
           }
         },
         "zh-Hans" : {
@@ -14881,7 +14881,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidy Up"
+            "value" : "Tidy up"
           }
         },
         "zh-Hans" : {
@@ -15021,7 +15021,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Folder name: lowercase letters, digits, and hyphens only, up to 64"
+            "value" : "Lowercase letters, digits, and hyphens only, up to 64"
           }
         },
         "zh-Hans" : {
@@ -15037,7 +15037,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Folder (Optional)"
+            "value" : "Folder (optional)"
           }
         },
         "zh-Hans" : {
@@ -15053,7 +15053,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "File is larger than %lld MB and can't be added"
+            "value" : "Files over %lld MB can’t be added"
           }
         },
         "zh-Hans" : {
@@ -15117,7 +15117,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slash Commands"
+            "value" : "Slash commands"
           }
         },
         "zh-Hans" : {
@@ -15133,7 +15133,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Session"
+            "value" : "New session"
           }
         },
         "zh-Hans" : {
@@ -15149,7 +15149,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Session…"
+            "value" : "New session…"
           }
         },
         "zh-Hans" : {
@@ -15165,7 +15165,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "First message for the new session"
+            "value" : "First message"
           }
         },
         "zh-Hans" : {
@@ -15213,7 +15213,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Schedule"
+            "value" : "New schedule"
           }
         },
         "zh-Hans" : {
@@ -15229,7 +15229,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Task"
+            "value" : "New task"
           }
         },
         "zh-Hans" : {
@@ -15245,7 +15245,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Project"
+            "value" : "New project"
           }
         },
         "zh-Hans" : {
@@ -15293,7 +15293,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Install it here once it’s downloaded"
+            "value" : "Install here once downloaded"
           }
         },
         "zh-Hans" : {
@@ -15357,7 +15357,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't register: %@"
+            "value" : "Couldn’t register: %@"
           }
         },
         "zh-Hans" : {
@@ -15373,7 +15373,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't access shared container %@: the app isn't entitled to this App Group (devices need developer signing)"
+            "value" : "Can’t access shared container %@: the app isn’t entitled to this App Group (devices need developer signing)"
           }
         },
         "zh-Hans" : {
@@ -15389,7 +15389,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot connect to Mac. Make sure it is on and online"
+            "value" : "Can’t connect to your Mac. Make sure it’s on and online."
           }
         },
         "zh-Hans" : {
@@ -15421,7 +15421,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't remove the skill an earlier CuePad wrote: %@"
+            "value" : "Couldn’t remove the skill an earlier CuePad wrote: %@"
           }
         },
         "zh-Hans" : {
@@ -15517,7 +15517,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resets tomorrow at %@. Use it before then."
+            "value" : "Resets tomorrow at %@. Use it up."
           }
         },
         "zh-Hans" : {
@@ -15613,7 +15613,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show / Hide"
+            "value" : "Show / hide"
           }
         },
         "zh-Hans" : {
@@ -15629,7 +15629,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show/Hide Main Window"
+            "value" : "Show/hide main window"
           }
         },
         "zh-Hans" : {
@@ -15645,7 +15645,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show or Hide CuePad"
+            "value" : "Show or hide CuePad"
           }
         },
         "zh-Hans" : {
@@ -15696,13 +15696,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Show More (%lld left)"
+                  "value" : "Show more (%lld)"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Show More (%lld left)"
+                  "value" : "Show more (%lld)"
                 }
               }
             }
@@ -15721,7 +15721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show More (%lld left)"
+            "value" : "Show more (%lld)"
           }
         },
         "zh-Hans" : {
@@ -15785,7 +15785,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Syncing resumes after the update"
+            "value" : "Sync resumes after update"
           }
         },
         "zh-Hans" : {
@@ -15861,7 +15861,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Earlier Sessions"
+            "value" : "Earlier sessions"
           }
         },
         "zh-Hans" : {
@@ -15941,7 +15941,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Latest turn. The full conversation is still syncing."
+            "value" : "Latest turn. Full chat still syncing."
           }
         },
         "zh-Hans" : {
@@ -16033,7 +16033,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Has duplicates"
+            "value" : "Duplicates"
           }
         },
         "zh-Hans" : {
@@ -16049,7 +16049,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A task with subtasks can't link a session directly; link one of its subtasks"
+            "value" : "A task with subtasks can’t link a session; link one of its subtasks"
           }
         },
         "zh-Hans" : {
@@ -16081,7 +16081,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Some changes didn't sync. Everything is still on this device. Click View to see why and whether each will retry."
+            "value" : "Some changes didn’t sync. Everything is still here. Click “View” to see why and whether each will retry."
           }
         },
         "zh-Hans" : {
@@ -16097,7 +16097,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When There's a New Reply"
+            "value" : "New reply"
           }
         },
         "zh-Hans" : {
@@ -16113,7 +16113,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Update Available"
+            "value" : "Update"
           }
         },
         "zh-Hans" : {
@@ -16129,7 +16129,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad %@ is available. Install it with the update button at the bottom of the sidebar"
+            "value" : "CuePad %@ is available. Install it with the update button at the bottom of the sidebar."
           }
         },
         "zh-Hans" : {
@@ -16193,7 +16193,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Server stopped. Waiting for it to come back"
+            "value" : "Server stopped. Waiting for it to return"
           }
         },
         "zh-Hans" : {
@@ -16257,7 +16257,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Untitled Project"
+            "value" : "Untitled project"
           }
         },
         "zh-Hans" : {
@@ -16385,7 +16385,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Week"
+            "value" : "This week"
           }
         },
         "zh-Hans" : {
@@ -16401,7 +16401,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Month"
+            "value" : "This month"
           }
         },
         "zh-Hans" : {
@@ -16417,7 +16417,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your changes are kept on this device and upload once space is available."
+            "value" : "Your changes are kept here and upload once there’s space."
           }
         },
         "zh-Hans" : {
@@ -16433,7 +16433,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sends data on this device to the current account as new content"
+            "value" : "sends this device’s data to the current account as new content"
           }
         },
         "zh-Hans" : {
@@ -16465,7 +16465,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Project"
+            "value" : "This project"
           }
         },
         "zh-Hans" : {
@@ -16481,7 +16481,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Sessions in This Project"
+            "value" : "Open sessions in this project"
           }
         },
         "zh-Hans" : {
@@ -16497,7 +16497,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Tasks to Link in This Project"
+            "value" : "No tasks to link in this project"
           }
         },
         "zh-Hans" : {
@@ -16513,7 +16513,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Open Sessions in This Project"
+            "value" : "No open sessions in this project"
           }
         },
         "zh-Hans" : {
@@ -16561,7 +16561,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find Previous"
+            "value" : "Find previous"
           }
         },
         "zh-Hans" : {
@@ -16577,7 +16577,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find Next"
+            "value" : "Find next"
           }
         },
         "zh-Hans" : {
@@ -16609,7 +16609,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Image"
+            "value" : "View image"
           }
         },
         "zh-Hans" : {
@@ -16657,7 +16657,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mark as complete"
+            "value" : "Mark complete"
           }
         },
         "zh-Hans" : {
@@ -16673,7 +16673,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mark as incomplete"
+            "value" : "Mark incomplete"
           }
         },
         "zh-Hans" : {
@@ -16689,7 +16689,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mark as Unread"
+            "value" : "Mark as unread"
           }
         },
         "zh-Hans" : {
@@ -16705,7 +16705,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Key Point"
+            "value" : "Pin"
           }
         },
         "zh-Hans" : {
@@ -16753,7 +16753,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check for Updates…"
+            "value" : "Check for updates…"
           }
         },
         "zh-Hans" : {
@@ -16817,7 +16817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The model doesn't exist or you don't have access"
+            "value" : "The model doesn’t exist or you don’t have access"
           }
         },
         "zh-Hans" : {
@@ -16833,7 +16833,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Model and Thinking"
+            "value" : "Model and thinking"
           }
         },
         "zh-Hans" : {
@@ -16849,7 +16849,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The model refused the request"
+            "value" : "Model refused the request"
           }
         },
         "zh-Hans" : {
@@ -16865,7 +16865,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The model service is busy or failed; try again later"
+            "value" : "Model service busy or down. Try again later."
           }
         },
         "zh-Hans" : {
@@ -16881,7 +16881,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The model call failed"
+            "value" : "Model call failed"
           }
         },
         "zh-Hans" : {
@@ -17009,7 +17009,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fetching conversation from the Mac…"
+            "value" : "Fetching chat from your Mac…"
           }
         },
         "zh-Hans" : {
@@ -17073,7 +17073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The running turn couldn’t be stopped, so this wasn’t sent."
+            "value" : "Couldn’t stop the running turn, so this wasn’t sent."
           }
         },
         "zh-Hans" : {
@@ -17345,7 +17345,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Submitting for speech…"
+            "value" : "Preparing speech…"
           }
         },
         "zh-Hans" : {
@@ -17393,7 +17393,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checking for updates"
+            "value" : "Checking for updates…"
           }
         },
         "zh-Hans" : {
@@ -17457,7 +17457,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connecting to your Mac"
+            "value" : "Connecting to Mac"
           }
         },
         "zh-Hans" : {
@@ -17537,7 +17537,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An attachment in the notes is missing, so it can't be sent"
+            "value" : "An attachment in the notes is missing, so it can’t be sent"
           }
         },
         "zh-Hans" : {
@@ -17553,7 +17553,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usage and balance queries aren’t available for this authorization"
+            "value" : "Usage and balance aren’t available for this sign-in"
           }
         },
         "zh-Hans" : {
@@ -17569,7 +17569,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can't undo this."
+            "value" : "This can’t be undone."
           }
         },
         "zh-Hans" : {
@@ -17585,7 +17585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can't undo this. Send history keeps a snapshot of what was sent."
+            "value" : "This can’t be undone. Send history keeps a snapshot of what was sent."
           }
         },
         "zh-Hans" : {
@@ -17681,7 +17681,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Day of Month"
+            "value" : "Day of month"
           }
         },
         "zh-Hans" : {
@@ -17713,7 +17713,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete"
+            "value" : "Delete forever"
           }
         },
         "zh-Hans" : {
@@ -17729,7 +17729,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete Permanently…"
+            "value" : "Delete forever…"
           }
         },
         "zh-Hans" : {
@@ -17745,7 +17745,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permanently Delete “%@”?"
+            "value" : "Delete “%@” forever?"
           }
         },
         "zh-Hans" : {
@@ -17761,7 +17761,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permanently Delete Everything in the Trash?"
+            "value" : "Delete everything in the Trash forever?"
           }
         },
         "zh-Hans" : {
@@ -17777,7 +17777,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't finish: the library on this device had a read/write error. Try again."
+            "value" : "Couldn’t finish: library read/write error on this device. Try again."
           }
         },
         "zh-Hans" : {
@@ -17809,7 +17809,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't send: %@"
+            "value" : "Couldn’t send: %@"
           }
         },
         "zh-Hans" : {
@@ -17841,7 +17841,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't switch to %1$@: %2$@"
+            "value" : "Couldn’t switch to %1$@: %2$@"
           }
         },
         "zh-Hans" : {
@@ -17857,7 +17857,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't switch to %1$@: %2$@\nI'll keep using the current one."
+            "value" : "Couldn’t switch to %1$@: %2$@\nKeeping the current one."
           }
         },
         "zh-Hans" : {
@@ -17873,7 +17873,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't switch: %@"
+            "value" : "Couldn’t switch: %@"
           }
         },
         "zh-Hans" : {
@@ -17889,7 +17889,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't switch: %@\nI'll keep using the current one."
+            "value" : "Couldn’t switch: %@\nKeeping the current one."
           }
         },
         "zh-Hans" : {
@@ -17905,7 +17905,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trash Is Empty"
+            "value" : "Trash is empty"
           }
         },
         "zh-Hans" : {
@@ -17921,7 +17921,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "didn't respond in time"
+            "value" : "didn’t respond in time"
           }
         },
         "zh-Hans" : {
@@ -17937,7 +17937,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing to save: no text, link, or file"
+            "value" : "Nothing to save"
           }
         },
         "zh-Hans" : {
@@ -17964,22 +17964,6 @@
         }
       }
     },
-    "没有在推进的会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No active sessions"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有在推进的会话"
-          }
-        }
-      }
-    },
     "没有待办" : {
       "localizations" : {
         "en" : {
@@ -18001,7 +17985,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Conflicts"
+            "value" : "No conflicts"
           }
         },
         "zh-Hans" : {
@@ -18017,7 +18001,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Results for “%@”"
+            "value" : "No results for “%@”"
           }
         },
         "zh-Hans" : {
@@ -18049,7 +18033,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Without local network access, your Mac's pages can't come through"
+            "value" : "Without local network access, your Mac’s pages can’t show here"
           }
         },
         "zh-Hans" : {
@@ -18081,7 +18065,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Matching Results"
+            "value" : "No matching results"
           }
         },
         "zh-Hans" : {
@@ -18113,7 +18097,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No network, or iCloud is temporarily unreachable. Your changes are safe on this device and upload once connected."
+            "value" : "Offline or iCloud is unreachable. Your changes are safe here and upload once connected."
           }
         },
         "zh-Hans" : {
@@ -18129,7 +18113,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No network, or iCloud is unavailable. It turns on automatically once connected; until then, you won't get alerts on the Lock Screen."
+            "value" : "Offline or iCloud is unreachable. Turns on once connected; no Lock Screen alerts until then."
           }
         },
         "zh-Hans" : {
@@ -18161,7 +18145,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Mac can check usage right now"
+            "value" : "No Mac can check usage"
           }
         },
         "zh-Hans" : {
@@ -18177,7 +18161,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No weekly limit it could recognize"
+            "value" : "No weekly limit found"
           }
         },
         "zh-Hans" : {
@@ -18193,7 +18177,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No reading"
+            "value" : "No data"
           }
         },
         "zh-Hans" : {
@@ -18209,7 +18193,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't Open This Page Safely"
+            "value" : "Can’t open this page safely"
           }
         },
         "zh-Hans" : {
@@ -18241,7 +18225,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Login failed"
+            "value" : "Sign-in failed"
           }
         },
         "zh-Hans" : {
@@ -18257,7 +18241,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't sleep"
+            "value" : "Couldn’t sleep"
           }
         },
         "zh-Hans" : {
@@ -18273,7 +18257,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't sleep: %@"
+            "value" : "Couldn’t sleep: %@"
           }
         },
         "zh-Hans" : {
@@ -18353,7 +18337,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't rename"
+            "value" : "Couldn’t rename"
           }
         },
         "zh-Hans" : {
@@ -18385,7 +18369,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't create the image. Check the idea's content and share again."
+            "value" : "Couldn’t make the image. Check the idea and share again."
           }
         },
         "zh-Hans" : {
@@ -18401,7 +18385,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read your shell's PATH. Make sure %@ is in it."
+            "value" : "Couldn’t read your shell’s PATH. Make sure %@ is in it."
           }
         },
         "zh-Hans" : {
@@ -18433,7 +18417,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't reach the agent"
+            "value" : "Couldn’t reach the agent"
           }
         },
         "zh-Hans" : {
@@ -18465,7 +18449,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't ask Claude Code which sessions are open"
+            "value" : "Couldn’t ask Claude Code which sessions are open"
           }
         },
         "zh-Hans" : {
@@ -18529,7 +18513,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Active agent count unknown"
+            "value" : "Active agents unknown"
           }
         },
         "zh-Hans" : {
@@ -18593,7 +18577,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add Task"
+            "value" : "Add task"
           }
         },
         "zh-Hans" : {
@@ -18609,7 +18593,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add Idea"
+            "value" : "Add idea"
           }
         },
         "zh-Hans" : {
@@ -18641,7 +18625,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't clean up deleted sessions: %@"
+            "value" : "Couldn’t clean up deleted sessions: %@"
           }
         },
         "zh-Hans" : {
@@ -18785,7 +18769,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Idea or Task"
+            "value" : "Idea or task"
           }
         },
         "zh-Hans" : {
@@ -18881,7 +18865,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick Element"
+            "value" : "Pick element"
           }
         },
         "zh-Hans" : {
@@ -18929,7 +18913,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "version too old (%@; requires %@ or later)"
+            "value" : "version too old (%@; needs %@ or later)"
           }
         },
         "zh-Hans" : {
@@ -18961,7 +18945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Status unconfirmed"
+            "value" : "Unconfirmed"
           }
         },
         "zh-Hans" : {
@@ -18977,7 +18961,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compact Now"
+            "value" : "Compact now"
           }
         },
         "zh-Hans" : {
@@ -18993,7 +18977,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Install Now"
+            "value" : "Install now"
           }
         },
         "zh-Hans" : {
@@ -19009,7 +18993,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Current Version"
+            "value" : "Current version"
           }
         },
         "zh-Hans" : {
@@ -19089,7 +19073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Replace with iCloud Data"
+            "value" : "Replace with iCloud data"
           }
         },
         "zh-Hans" : {
@@ -19105,7 +19089,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Replace with iCloud Data…"
+            "value" : "Replace with iCloud data…"
           }
         },
         "zh-Hans" : {
@@ -19121,7 +19105,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Force quit by the user"
+            "value" : "Force quit by user"
           }
         },
         "zh-Hans" : {
@@ -19169,7 +19153,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uses NetEase UU Remote to control your Mac"
+            "value" : "Control your Mac with NetEase UU Remote"
           }
         },
         "zh-Hans" : {
@@ -19201,7 +19185,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep Mine"
+            "value" : "Keep mine"
           }
         },
         "zh-Hans" : {
@@ -19217,7 +19201,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left for You"
+            "value" : "Left for you"
           }
         },
         "zh-Hans" : {
@@ -19233,7 +19217,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign In"
+            "value" : "Sign in"
           }
         },
         "zh-Hans" : {
@@ -19265,7 +19249,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open at Login"
+            "value" : "Open at login"
           }
         },
         "zh-Hans" : {
@@ -19297,7 +19281,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Linked folders couldn't sync to your phone: %@"
+            "value" : "Linked folders couldn’t sync to your phone: %@"
           }
         },
         "zh-Hans" : {
@@ -19313,7 +19297,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The project no longer exists or is in the Trash"
+            "value" : "Project is gone or in the Trash"
           }
         },
         "zh-Hans" : {
@@ -19329,7 +19313,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photo Library"
+            "value" : "Photo library"
           }
         },
         "zh-Hans" : {
@@ -19393,7 +19377,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See What the Agent Is Doing"
+            "value" : "See what the agent is doing"
           }
         },
         "zh-Hans" : {
@@ -19409,7 +19393,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show full text"
+            "value" : "Show all"
           }
         },
         "zh-Hans" : {
@@ -19441,7 +19425,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Result"
+            "value" : "Result"
           }
         },
         "zh-Hans" : {
@@ -19505,7 +19489,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What you've seen and read"
+            "value" : "What you’ve seen and read"
           }
         },
         "zh-Hans" : {
@@ -19537,7 +19521,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Progress"
+            "value" : "Progress"
           }
         },
         "zh-Hans" : {
@@ -19553,7 +19537,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watchdog: the main thread stopped responding for too long and the system ended the app"
+            "value" : "Watchdog: main thread unresponsive too long; ended by the system"
           }
         },
         "zh-Hans" : {
@@ -19601,7 +19585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disk Write Exception"
+            "value" : "Disk write spike"
           }
         },
         "zh-Hans" : {
@@ -19649,7 +19633,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move to Project"
+            "value" : "Move to project"
           }
         },
         "zh-Hans" : {
@@ -19697,7 +19681,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove This File"
+            "value" : "Remove file"
           }
         },
         "zh-Hans" : {
@@ -19777,7 +19761,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empty Idea"
+            "value" : "Empty idea"
           }
         },
         "zh-Hans" : {
@@ -19841,7 +19825,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Window too narrow to show side by side"
+            "value" : "Window too narrow for side by side"
           }
         },
         "zh-Hans" : {
@@ -19857,7 +19841,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync Now"
+            "value" : "Sync now"
           }
         },
         "zh-Hans" : {
@@ -19993,7 +19977,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Needs You"
+            "value" : "Needs you"
           }
         },
         "zh-Hans" : {
@@ -20037,7 +20021,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Needs your answer"
+            "value" : "Needs answer"
           }
         },
         "zh-Hans" : {
@@ -20053,7 +20037,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When an Answer Is Needed"
+            "value" : "Needs an answer"
           }
         },
         "zh-Hans" : {
@@ -20085,7 +20069,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for your first message"
+            "value" : "Say something to start"
           }
         },
         "zh-Hans" : {
@@ -20133,7 +20117,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Awaiting subagents"
+            "value" : "Waiting on subagents"
           }
         },
         "zh-Hans" : {
@@ -20149,7 +20133,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for the Dev Server"
+            "value" : "Waiting for dev server"
           }
         },
         "zh-Hans" : {
@@ -20181,7 +20165,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting to submit for speech"
+            "value" : "Waiting to speak"
           }
         },
         "zh-Hans" : {
@@ -20197,7 +20181,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for the target to be ready"
+            "value" : "Waiting for target"
           }
         },
         "zh-Hans" : {
@@ -20229,7 +20213,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The answer doesn't fit the question (not one of the choices, or the wrong type)"
+            "value" : "The answer doesn’t fit the question (not a listed choice, or wrong type)"
           }
         },
         "zh-Hans" : {
@@ -20261,7 +20245,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manage Usage"
+            "value" : "Manage usage"
           }
         },
         "zh-Hans" : {
@@ -20405,7 +20389,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Link to Task"
+            "value" : "Link to task"
           }
         },
         "zh-Hans" : {
@@ -20421,7 +20405,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Link Folder"
+            "value" : "Link folder"
           }
         },
         "zh-Hans" : {
@@ -20453,7 +20437,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Result source unconfirmed"
+            "value" : "Source unconfirmed"
           }
         },
         "zh-Hans" : {
@@ -20653,7 +20637,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit Name and Icon…"
+            "value" : "Edit name and icon…"
           }
         },
         "zh-Hans" : {
@@ -20669,7 +20653,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit and Resend"
+            "value" : "Edit and resend"
           }
         },
         "zh-Hans" : {
@@ -20685,7 +20669,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit Project"
+            "value" : "Edit project"
           }
         },
         "zh-Hans" : {
@@ -20733,7 +20717,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Network connection lost"
+            "value" : "Connection lost"
           }
         },
         "zh-Hans" : {
@@ -20749,7 +20733,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The network connection dropped"
+            "value" : "Connection dropped"
           }
         },
         "zh-Hans" : {
@@ -20813,7 +20797,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Automatic Updates"
+            "value" : "Automatic updates"
           }
         },
         "zh-Hans" : {
@@ -20845,7 +20829,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its own copy is identical, so it's replaced with a link to the global rules"
+            "value" : "Its own copy is identical, so it becomes a link to the global rules"
           }
         },
         "zh-Hans" : {
@@ -20941,7 +20925,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fetch Transcript"
+            "value" : "Fetch transcript"
           }
         },
         "zh-Hans" : {
@@ -21065,7 +21049,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installed, but %@ can't be found"
+            "value" : "Installed, but %@ can’t be found"
           }
         },
         "zh-Hans" : {
@@ -21081,7 +21065,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Put its session to sleep?"
+            "value" : "Put the session to sleep?"
           }
         },
         "zh-Hans" : {
@@ -21097,7 +21081,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell me what you'd like done."
+            "value" : "Tell me what you’d like done."
           }
         },
         "zh-Hans" : {
@@ -21225,7 +21209,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subscription usage"
+            "value" : "Plan usage"
           }
         },
         "zh-Hans" : {
@@ -21241,7 +21225,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Authentication failed; check your API key or sign in again"
+            "value" : "Authentication failed. Check your API key or sign in again."
           }
         },
         "zh-Hans" : {
@@ -21257,7 +21241,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Run %1$@ on “%2$@” Instead?"
+            "value" : "Run %1$@ on “%2$@” instead?"
           }
         },
         "zh-Hans" : {
@@ -21273,7 +21257,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Run %@ on This Mac Instead?"
+            "value" : "Run %@ on this Mac instead?"
           }
         },
         "zh-Hans" : {
@@ -21305,7 +21289,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept Going"
+            "value" : "Kept going"
           }
         },
         "zh-Hans" : {
@@ -21337,7 +21321,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Want me to start there? When you need to decide, I'll notify you."
+            "value" : "Want me to start there? I’ll notify you when there’s a call to make."
           }
         },
         "zh-Hans" : {
@@ -21353,7 +21337,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a memory"
+            "value" : "Add memory"
           }
         },
         "zh-Hans" : {
@@ -21465,7 +21449,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ended by the system because the device overheated"
+            "value" : "Ended by the system: device overheated"
           }
         },
         "zh-Hans" : {
@@ -21481,7 +21465,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The device connection changed"
+            "value" : "Device connection changed"
           }
         },
         "zh-Hans" : {
@@ -21561,7 +21545,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preview Voice"
+            "value" : "Preview"
           }
         },
         "zh-Hans" : {
@@ -21593,7 +21577,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Details did not sync. Tap again."
+            "value" : "Details didn’t sync. Tap again."
           }
         },
         "zh-Hans" : {
@@ -21625,7 +21609,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell me something to do and I'll get going. When you need to decide, I'll find you."
+            "value" : "Tell me what you want done and I’ll get started. I’ll come to you when there’s a call to make."
           }
         },
         "zh-Hans" : {
@@ -21705,7 +21689,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enable and configure Cue on your Mac first"
+            "value" : "Set up Cue on your Mac first"
           }
         },
         "zh-Hans" : {
@@ -21801,7 +21785,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upload not confirmed. Reconnect and try again."
+            "value" : "Upload unconfirmed. Reconnect and try again."
           }
         },
         "zh-Hans" : {
@@ -21817,7 +21801,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request abandoned — not sent"
+            "value" : "Request dropped, not sent"
           }
         },
         "zh-Hans" : {
@@ -21833,7 +21817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request recorded"
+            "value" : "Request saved"
           }
         },
         "zh-Hans" : {
@@ -21881,7 +21865,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't Read This File"
+            "value" : "Can’t read this file"
           }
         },
         "zh-Hans" : {
@@ -21897,7 +21881,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't read name and description"
+            "value" : "Can’t read name and description"
           }
         },
         "zh-Hans" : {
@@ -21913,7 +21897,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't Read the Library"
+            "value" : "Can’t read library"
           }
         },
         "zh-Hans" : {
@@ -21973,7 +21957,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read sessions hosted by %1$@: %2$@"
+            "value" : "Couldn’t read sessions hosted by %1$@: %2$@"
           }
         },
         "zh-Hans" : {
@@ -21989,7 +21973,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read the checkpoint for %1$@: %2$@"
+            "value" : "Couldn’t read the checkpoint for %1$@: %2$@"
           }
         },
         "zh-Hans" : {
@@ -22005,7 +21989,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read the list of Macs; usage limits won't update: %@"
+            "value" : "Couldn’t read the list of Macs; usage won’t update: %@"
           }
         },
         "zh-Hans" : {
@@ -22021,7 +22005,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read messages awaiting receipts; their status won't update and CuePad won't fetch them: %@"
+            "value" : "Couldn’t read messages awaiting receipts; their status won’t update: %@"
           }
         },
         "zh-Hans" : {
@@ -22037,7 +22021,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read running sessions; session status won't update: %@"
+            "value" : "Couldn’t read running sessions; status won’t update: %@"
           }
         },
         "zh-Hans" : {
@@ -22053,7 +22037,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can’t read usage. Updates have stopped: %@"
+            "value" : "Can’t read usage; updates stopped: %@"
           }
         },
         "zh-Hans" : {
@@ -22085,7 +22069,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The account changed"
+            "value" : "Account changed"
           }
         },
         "zh-Hans" : {
@@ -22101,7 +22085,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See account usage; routing account unknown"
+            "value" : "See accounts for usage; routing account unknown"
           }
         },
         "zh-Hans" : {
@@ -22149,7 +22133,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The library couldn’t be opened. Your content hasn’t been changed."
+            "value" : "Couldn’t open the library. Your content is untouched."
           }
         },
         "zh-Hans" : {
@@ -22165,7 +22149,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The library was created by a newer CuePad (schema version %lld) and can't be opened by this version"
+            "value" : "The library was created by a newer CuePad (schema version %lld) and can’t be opened by this version"
           }
         },
         "zh-Hans" : {
@@ -22241,7 +22225,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell %@ “Sum up progress every morning at 8” and it'll do it on time"
+            "value" : "Tell %@ “Sum up progress every morning at 8” and it’ll do it on time"
           }
         },
         "zh-Hans" : {
@@ -22289,7 +22273,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Convert to Tasks"
+            "value" : "Make tasks"
           }
         },
         "zh-Hans" : {
@@ -22305,7 +22289,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rotate to View"
+            "value" : "Rotate to view"
           }
         },
         "zh-Hans" : {
@@ -22353,7 +22337,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chat Alongside"
+            "value" : "Chat alongside"
           }
         },
         "zh-Hans" : {
@@ -22481,7 +22465,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last 30 Days"
+            "value" : "Last 30 days"
           }
         },
         "zh-Hans" : {
@@ -22497,7 +22481,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last 7 Days"
+            "value" : "Last 7 days"
           }
         },
         "zh-Hans" : {
@@ -22513,7 +22497,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last 90 Days"
+            "value" : "Last 90 days"
           }
         },
         "zh-Hans" : {
@@ -22561,7 +22545,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Back to Editing"
+            "value" : "Back to editing"
           }
         },
         "zh-Hans" : {
@@ -22624,13 +22608,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld More Account"
+                  "value" : "%lld more account"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld More Accounts"
+                  "value" : "%lld more accounts"
                 }
               }
             }
@@ -22652,13 +22636,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld subtask isn't complete. Complete it too?"
+                  "value" : "%lld subtask isn’t complete. Complete it too?"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld subtasks aren't complete. Complete them too?"
+                  "value" : "%lld subtasks aren’t complete. Complete them too?"
                 }
               }
             }
@@ -22773,7 +22757,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No folders have run an agent on a Mac yet. Link one to a project on your Mac, or run pi in that folder once."
+            "value" : "No folders have run an agent on a Mac yet. Link one to a project on your Mac, or run pi in it once."
           }
         },
         "zh-Hans" : {
@@ -22789,7 +22773,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Mac has opened CuePad yet, so sessions can't start. Open CuePad on a Mac first."
+            "value" : "No Mac has opened CuePad yet. Open it on a Mac to start sessions."
           }
         },
         "zh-Hans" : {
@@ -22821,7 +22805,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Mac is available to run Cue yet"
+            "value" : "No Mac can run Cue yet"
           }
         },
         "zh-Hans" : {
@@ -22837,7 +22821,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Schedules Yet"
+            "value" : "No schedules yet"
           }
         },
         "zh-Hans" : {
@@ -22853,7 +22837,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notifications not turned on"
+            "value" : "Notifications are off"
           }
         },
         "zh-Hans" : {
@@ -22869,7 +22853,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing Archived"
+            "value" : "Nothing archived"
           }
         },
         "zh-Hans" : {
@@ -22885,7 +22869,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Usage Yet"
+            "value" : "No usage yet"
           }
         },
         "zh-Hans" : {
@@ -22901,7 +22885,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haven't checked which agents are available yet"
+            "value" : "Haven’t checked for agents yet"
           }
         },
         "zh-Hans" : {
@@ -22917,7 +22901,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing Remembered Yet"
+            "value" : "Nothing remembered yet"
           }
         },
         "zh-Hans" : {
@@ -22933,7 +22917,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Messages Yet"
+            "value" : "No messages yet"
           }
         },
         "zh-Hans" : {
@@ -22949,7 +22933,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing more to show for this step"
+            "value" : "Nothing more in this step"
           }
         },
         "zh-Hans" : {
@@ -22984,13 +22968,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "No activity for %lld minute this turn. Cue's model seems stuck."
+                  "value" : "Nothing for %lld minute this turn. Cue’s model seems stuck."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "No activity for %lld minutes this turn. Cue's model seems stuck."
+                  "value" : "Nothing for %lld minutes this turn. Cue’s model seems stuck."
                 }
               }
             }
@@ -23009,7 +22993,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Something went wrong this turn: %@"
+            "value" : "This turn failed: %@"
           }
         },
         "zh-Hans" : {
@@ -23025,7 +23009,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Something went wrong this turn: %1$@\n%2$@"
+            "value" : "This turn failed: %1$@\n%2$@"
           }
         },
         "zh-Hans" : {
@@ -23041,7 +23025,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This agent session doesn't support that"
+            "value" : "This session doesn’t support that"
           }
         },
         "zh-Hans" : {
@@ -23073,7 +23057,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This agent session doesn't have that command (it may have been removed or only works in the terminal)"
+            "value" : "This session doesn’t have that command (removed, or Terminal-only)"
           }
         },
         "zh-Hans" : {
@@ -23089,7 +23073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This app doesn't include the command-line tool"
+            "value" : "This app doesn’t include the command-line tool"
           }
         },
         "zh-Hans" : {
@@ -23105,7 +23089,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This session no longer exists. Messages can't reach it."
+            "value" : "This session is gone. Messages can’t reach it."
           }
         },
         "zh-Hans" : {
@@ -23121,7 +23105,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This session is open elsewhere (like a terminal). Quit it there, then continue from CuePad."
+            "value" : "This session is open elsewhere (like Terminal). Quit it there, then continue in CuePad."
           }
         },
         "zh-Hans" : {
@@ -23137,7 +23121,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This session has no failed turn to retry (it is working, or its last turn did not fail)."
+            "value" : "Nothing to retry: the session is working, or its last turn didn’t fail."
           }
         },
         "zh-Hans" : {
@@ -23169,7 +23153,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This build has no iCloud entitlement (local development build) and won't sync"
+            "value" : "This local dev build has no iCloud entitlement and won’t sync"
           }
         },
         "zh-Hans" : {
@@ -23185,7 +23169,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This build doesn't include the command-line tool"
+            "value" : "This build has no command-line tool"
           }
         },
         "zh-Hans" : {
@@ -23201,7 +23185,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This model's provider isn't signed in or has no key on this Mac"
+            "value" : "This model’s provider isn’t signed in or has no key on this Mac"
           }
         },
         "zh-Hans" : {
@@ -23217,7 +23201,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This CuePad doesn't recognize the request type “%@” and didn't run it. It may come from a newer version; update CuePad on the Mac."
+            "value" : "This CuePad doesn’t recognize the request type “%@” and didn’t run it. It may come from a newer version; update CuePad on the Mac."
           }
         },
         "zh-Hans" : {
@@ -23233,7 +23217,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This port is in use on this device"
+            "value" : "Port in use on this device"
           }
         },
         "zh-Hans" : {
@@ -23265,7 +23249,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another app is using this shortcut"
+            "value" : "Another app uses this shortcut"
           }
         },
         "zh-Hans" : {
@@ -23281,7 +23265,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This question was already answered, or the agent is no longer waiting on it"
+            "value" : "Already answered, or the agent stopped waiting for it"
           }
         },
         "zh-Hans" : {
@@ -23313,7 +23297,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This project's AGENTS.md"
+            "value" : "This project’s AGENTS.md"
           }
         },
         "zh-Hans" : {
@@ -23329,7 +23313,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This project hasn't synced to this Mac yet. Try again later."
+            "value" : "This project hasn’t synced to this Mac yet. Try again later."
           }
         },
         "zh-Hans" : {
@@ -23377,7 +23361,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This no longer needs tidying"
+            "value" : "No longer needs tidying"
           }
         },
         "zh-Hans" : {
@@ -23393,7 +23377,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This reply has no text to read aloud."
+            "value" : "Nothing to read aloud in this reply."
           }
         },
         "zh-Hans" : {
@@ -23409,7 +23393,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This file no longer exists"
+            "value" : "This file is gone"
           }
         },
         "zh-Hans" : {
@@ -23425,7 +23409,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This library was created by a newer version of CuePad. Update CuePad to the latest version. Your content hasn't been changed."
+            "value" : "This library was made by a newer CuePad. Update CuePad first. Your content is untouched."
           }
         },
         "zh-Hans" : {
@@ -23441,7 +23425,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This library was created by an older version of CuePad that this version no longer upgrades. Your content hasn't been changed. Export diagnostics and send them to the developer."
+            "value" : "This library was made by an older CuePad that this version no longer upgrades. Your content is untouched. Export diagnostics and send them to the developer."
           }
         },
         "zh-Hans" : {
@@ -23489,7 +23473,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't start a session on this Mac: %@"
+            "value" : "Can’t start a session on this Mac: %@"
           }
         },
         "zh-Hans" : {
@@ -23505,7 +23489,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't find this session on this Mac (its file may have been deleted)"
+            "value" : "Session not found on this Mac (its file may have been deleted)"
           }
         },
         "zh-Hans" : {
@@ -23521,7 +23505,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ wasn't found on this Mac"
+            "value" : "%@ wasn’t found on this Mac"
           }
         },
         "zh-Hans" : {
@@ -23537,7 +23521,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No agents are connected on this Mac"
+            "value" : "No agents connected on this Mac"
           }
         },
         "zh-Hans" : {
@@ -23553,7 +23537,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad on this Mac doesn't recognize this send mode (%@). Update CuePad."
+            "value" : "CuePad on this Mac doesn’t know this send type (%@). Update it."
           }
         },
         "zh-Hans" : {
@@ -23585,7 +23569,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "UU Remote on this Mac doesn't allow remote control"
+            "value" : "UU Remote on this Mac doesn’t allow remote control"
           }
         },
         "zh-Hans" : {
@@ -23601,7 +23585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't record the agents available on this Mac: %@"
+            "value" : "Couldn’t record the agents available on this Mac: %@"
           }
         },
         "zh-Hans" : {
@@ -23617,7 +23601,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac can't send to “%@”"
+            "value" : "This Mac can’t send to “%@”"
           }
         },
         "zh-Hans" : {
@@ -23633,7 +23617,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't record that this Mac is online: %@"
+            "value" : "Couldn’t record that this Mac is online: %@"
           }
         },
         "zh-Hans" : {
@@ -23649,7 +23633,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't record the page open on this Mac: %@"
+            "value" : "Couldn’t record this Mac’s open page: %@"
           }
         },
         "zh-Hans" : {
@@ -23665,7 +23649,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't record this Mac's skills and rules: %@"
+            "value" : "Couldn’t record this Mac’s skills and rules: %@"
           }
         },
         "zh-Hans" : {
@@ -23681,7 +23665,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't record the page open on this phone: %@"
+            "value" : "Couldn’t record this phone’s open page: %@"
           }
         },
         "zh-Hans" : {
@@ -23729,7 +23713,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The library on this device had a read/write error. It will retry automatically."
+            "value" : "Library read/write error on this device. Retrying automatically."
           }
         },
         "zh-Hans" : {
@@ -23745,7 +23729,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The photo wasn’t saved. Take it again."
+            "value" : "Photo not saved. Take it again."
           }
         },
         "zh-Hans" : {
@@ -23761,7 +23745,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ideas have no status. Create a task for things to do, or add this idea to a task."
+            "value" : "Ideas have no status. Make a task for things to do, or add this idea to one."
           }
         },
         "zh-Hans" : {
@@ -23777,7 +23761,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This isn't a conflict copy"
+            "value" : "Not a conflict copy"
           }
         },
         "zh-Hans" : {
@@ -23793,7 +23777,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This note was changed elsewhere, so the unsaved text was added at the end"
+            "value" : "Changed elsewhere; your unsaved text was added at the end"
           }
         },
         "zh-Hans" : {
@@ -23825,7 +23809,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Some of what you said didn't reach Cue"
+            "value" : "Some of what you said didn’t reach Cue"
           }
         },
         "zh-Hans" : {
@@ -23841,7 +23825,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter Plan mode: clarify and plan before making changes"
+            "value" : "Plan mode: clarify and plan before changing anything"
           }
         },
         "zh-Hans" : {
@@ -23857,7 +23841,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ended by the system for holding a shared file lock (such as SQLite) while suspending in the background"
+            "value" : "Ended by the system for holding a shared file lock (like SQLite) while suspended"
           }
         },
         "zh-Hans" : {
@@ -23905,7 +23889,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't start handling sends from other devices: %@"
+            "value" : "Couldn’t start handling sends from other devices: %@"
           }
         },
         "zh-Hans" : {
@@ -23921,7 +23905,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't connect"
+            "value" : "Can’t connect"
           }
         },
         "zh-Hans" : {
@@ -23937,7 +23921,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't reach your Mac. This Wi-Fi may not let devices talk to each other"
+            "value" : "Can’t reach your Mac. This Wi-Fi may block device-to-device connections."
           }
         },
         "zh-Hans" : {
@@ -23969,7 +23953,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect an agent session to see subscription usage and API balances"
+            "value" : "Connect an agent to see plan usage and API balances here"
           }
         },
         "zh-Hans" : {
@@ -23985,7 +23969,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect To"
+            "value" : "Connect to"
           }
         },
         "zh-Hans" : {
@@ -24033,7 +24017,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Close Search"
+            "value" : "Close search"
           }
         },
         "zh-Hans" : {
@@ -24049,7 +24033,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Picking"
+            "value" : "Stop picking"
           }
         },
         "zh-Hans" : {
@@ -24097,7 +24081,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delivery is unconfirmed. The operation may already have run; it won’t be retried automatically."
+            "value" : "Delivery unconfirmed. It may have run already, so it won’t be retried."
           }
         },
         "zh-Hans" : {
@@ -24113,7 +24097,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delivery unconfirmed"
+            "value" : "Unconfirmed"
           }
         },
         "zh-Hans" : {
@@ -24161,7 +24145,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a Version to Keep"
+            "value" : "Choose one to keep"
           }
         },
         "zh-Hans" : {
@@ -24193,7 +24177,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Select text, then choose “Comment” in the menu"
+            "value" : "Select text, then choose “Comment”"
           }
         },
         "zh-Hans" : {
@@ -24225,7 +24209,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a time"
+            "value" : "Pick a time"
           }
         },
         "zh-Hans" : {
@@ -24257,7 +24241,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a Mac to Run On"
+            "value" : "Choose a Mac to run on"
           }
         },
         "zh-Hans" : {
@@ -24273,7 +24257,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Where"
+            "value" : "Choose project"
           }
         },
         "zh-Hans" : {
@@ -24321,7 +24305,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Thinking…"
+            "value" : "Choose thinking…"
           }
         },
         "zh-Hans" : {
@@ -24337,7 +24321,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Select Text"
+            "value" : "Select text"
           }
         },
         "zh-Hans" : {
@@ -24353,7 +24337,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Model…"
+            "value" : "Choose model…"
           }
         },
         "zh-Hans" : {
@@ -24369,7 +24353,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a folder for this project. Agent sessions running in it belong to this project, and new sessions start here."
+            "value" : "Pick this project’s folder. Agent sessions in it belong to the project, and new ones start here."
           }
         },
         "zh-Hans" : {
@@ -24433,7 +24417,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call protocols are incompatible. Update CuePad on this device and your Mac"
+            "value" : "Call versions don’t match. Update CuePad on this device and your Mac."
           }
         },
         "zh-Hans" : {
@@ -24481,7 +24465,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The call's control connection dropped"
+            "value" : "Call control dropped"
           }
         },
         "zh-Hans" : {
@@ -24497,7 +24481,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call action unconfirmed. Check the connection before trying again"
+            "value" : "Call action unconfirmed. Check the connection and try again."
           }
         },
         "zh-Hans" : {
@@ -24529,7 +24513,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call service error (%lld). Try again later"
+            "value" : "Call service error (%lld). Try again later."
           }
         },
         "zh-Hans" : {
@@ -24545,7 +24529,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call service error. Try again later"
+            "value" : "Call service error. Try again later."
           }
         },
         "zh-Hans" : {
@@ -24593,7 +24577,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The call's audio connection dropped"
+            "value" : "Call audio dropped"
           }
         },
         "zh-Hans" : {
@@ -24609,7 +24593,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call records are unavailable. Check the library on your Mac"
+            "value" : "Call history unavailable. Check the library on your Mac."
           }
         },
         "zh-Hans" : {
@@ -24641,7 +24625,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call request rejected (%lld). Check your account and voice access on your Mac"
+            "value" : "Call rejected (%lld). Check your account and voice access on your Mac."
           }
         },
         "zh-Hans" : {
@@ -24657,7 +24641,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call capacity reached. Try again later"
+            "value" : "Call capacity full. Try again later."
           }
         },
         "zh-Hans" : {
@@ -24673,7 +24657,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The call timed out"
+            "value" : "Call timed out"
           }
         },
         "zh-Hans" : {
@@ -24689,7 +24673,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't start a session on that Mac: %@"
+            "value" : "Can’t start a session on that Mac: %@"
           }
         },
         "zh-Hans" : {
@@ -24737,7 +24721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No reply from that Mac yet. If the message hasn’t gone out when it gets the withdrawal, it will be withdrawn."
+            "value" : "No reply from that Mac yet. If it hasn’t sent the message by then, it will be withdrawn."
           }
         },
         "zh-Hans" : {
@@ -24753,7 +24737,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "None of these? Write your answer in the reply box below."
+            "value" : "None of these? Write your answer below."
           }
         },
         "zh-Hans" : {
@@ -24769,7 +24753,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All Caught Up"
+            "value" : "All caught up"
           }
         },
         "zh-Hans" : {
@@ -24833,7 +24817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restart to Update"
+            "value" : "Restart to update"
           }
         },
         "zh-Hans" : {
@@ -24881,7 +24865,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rename Session"
+            "value" : "Rename session"
           }
         },
         "zh-Hans" : {
@@ -24913,7 +24897,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reopen CuePad to apply"
+            "value" : "Restart to apply"
           }
         },
         "zh-Hans" : {
@@ -24929,7 +24913,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retry handoff"
+            "value" : "Retry"
           }
         },
         "zh-Hans" : {
@@ -24977,7 +24961,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Log In Again"
+            "value" : "Log in again"
           }
         },
         "zh-Hans" : {
@@ -25009,7 +24993,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Mac Again"
+            "value" : "Choose Mac again"
           }
         },
         "zh-Hans" : {
@@ -25025,7 +25009,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Key Points"
+            "value" : "Pinned"
           }
         },
         "zh-Hans" : {
@@ -25041,7 +25025,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try Again"
+            "value" : "Try again"
           }
         },
         "zh-Hans" : {
@@ -25057,7 +25041,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retry Turn"
+            "value" : "Retry turn"
           }
         },
         "zh-Hans" : {
@@ -25073,7 +25057,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fill Width"
+            "value" : "Fill width"
           }
         },
         "zh-Hans" : {
@@ -25089,7 +25073,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The link did not return a readable image. Check the link and try again."
+            "value" : "The link didn’t return a readable image. Check it and try again."
           }
         },
         "zh-Hans" : {
@@ -25105,7 +25089,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lock Screen alerts aren’t arriving right now. CuePad retries when you return, or you can retry now."
+            "value" : "Lock Screen alerts aren’t arriving. CuePad retries when you come back, or retry now."
           }
         },
         "zh-Hans" : {
@@ -25137,7 +25121,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touch and hold to just save"
+            "value" : "Hold to just save"
           }
         },
         "zh-Hans" : {
@@ -25185,7 +25169,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "couldn't get its models (%@)"
+            "value" : "couldn’t get its models (%@)"
           }
         },
         "zh-Hans" : {
@@ -25204,13 +25188,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "couldn't get its models (no answer in %lld second)"
+                  "value" : "couldn’t get its models (no answer in %lld second)"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "couldn't get its models (no answer in %lld seconds)"
+                  "value" : "couldn’t get its models (no answer in %lld seconds)"
                 }
               }
             }
@@ -25229,7 +25213,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "couldn't get its models (quit without reporting one, exit code %d)"
+            "value" : "couldn’t get its models (quit without listing any, exit code %d)"
           }
         },
         "zh-Hans" : {
@@ -25245,7 +25229,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Didn't respond to the version check. Try again later."
+            "value" : "No answer to the version check. Try again later."
           }
         },
         "zh-Hans" : {
@@ -25277,7 +25261,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The attachment doesn't match its hash"
+            "value" : "Attachment doesn’t match its hash"
           }
         },
         "zh-Hans" : {
@@ -25293,7 +25277,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The attachment did not reach this Mac before the deadline"
+            "value" : "Attachment didn’t reach this Mac in time"
           }
         },
         "zh-Hans" : {
@@ -25309,7 +25293,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The attachment did not reach this Mac before the deadline. Nothing was sent; you can resend it."
+            "value" : "Attachment didn’t reach this Mac in time. Not sent; you can resend."
           }
         },
         "zh-Hans" : {
@@ -25325,7 +25309,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The attachment still isn't on this Mac after fetching it"
+            "value" : "Attachment still isn’t on this Mac after fetching"
           }
         },
         "zh-Hans" : {
@@ -25341,7 +25325,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The attachment still isn't on this Mac after fetching it. Nothing was sent; you can resend it."
+            "value" : "Attachment still isn’t on this Mac after fetching. Not sent; you can resend."
           }
         },
         "zh-Hans" : {
@@ -25357,7 +25341,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't delete attachment file: %@"
+            "value" : "Couldn’t delete attachment file: %@"
           }
         },
         "zh-Hans" : {
@@ -25373,7 +25357,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The attachment hash is malformed"
+            "value" : "Attachment hash is malformed"
           }
         },
         "zh-Hans" : {
@@ -25389,7 +25373,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attachment record has no file"
+            "value" : "Attachment has no file"
           }
         },
         "zh-Hans" : {
@@ -25469,7 +25453,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use at least one modifier plus a letter, number, Space, or function key"
+            "value" : "Use a modifier plus a letter, number, Space, or function key"
           }
         },
         "zh-Hans" : {
@@ -25581,7 +25565,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Audio was interrupted"
+            "value" : "Audio interrupted"
           }
         },
         "zh-Hans" : {
@@ -25645,7 +25629,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The project name can't be empty"
+            "value" : "Name the project"
           }
         },
         "zh-Hans" : {
@@ -25661,7 +25645,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A project's folder"
+            "value" : "A project’s folder"
           }
         },
         "zh-Hans" : {
@@ -25677,7 +25661,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Project Scope"
+            "value" : "Project scope"
           }
         },
         "zh-Hans" : {
@@ -25709,7 +25693,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Project scope: All Projects"
+            "value" : "Project scope: all projects"
           }
         },
         "zh-Hans" : {
@@ -25725,7 +25709,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Project Rules"
+            "value" : "Project rules"
           }
         },
         "zh-Hans" : {
@@ -25821,7 +25805,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usage observation expired. Waiting for an update"
+            "value" : "Usage reading expired, waiting for update"
           }
         },
         "zh-Hans" : {
@@ -25901,7 +25885,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Default Model"
+            "value" : "Default model"
           }
         },
         "zh-Hans" : {
@@ -25917,7 +25901,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Default Project can't be deleted"
+            "value" : "The Default project can’t be deleted"
           }
         },
         "zh-Hans" : {
@@ -25933,7 +25917,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(Table)"
+            "value" : "(table)"
           }
         },
         "zh-Hans" : {
@@ -25949,7 +25933,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(Code)"
+            "value" : "(code)"
           }
         },
         "zh-Hans" : {
