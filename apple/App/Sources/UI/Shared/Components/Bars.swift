@@ -4,10 +4,23 @@ enum Bars {
     static let contentGap = Spacing.group
 }
 
+extension EnvironmentValues {
+    /// 栏头的玻璃横着占满一整排时（Mac 右栏的 Cue 页头），玻璃上方到板顶只剩一道几点高的缝：对话滚过去，缝里露出被板顶裁掉的半行字。
+    /// 给了它（距板顶），对话的滚动区只画到这里（`ChatScroll`）：取玻璃的中线，对话滑进玻璃底下就到头，缝里只有底色。
+    /// 不取玻璃的上沿：胶囊两头是圆的，对话的纸比它平直的那段宽，会从圆角上方露出一角。别处的栏头只占一角，内容从它旁边一直滚到顶，不给。
+    @Entry var chatCeiling: CGFloat?
+}
+
 extension View {
     /// 盖在内容上的栏头让出的那一截：内容按它让位，滚上去时滑到栏头的玻璃下面。
     func underHead(_ height: CGFloat) -> some View {
         safeAreaPadding(.top, height).underGlass()
+    }
+
+    /// 滚动区只画到 `ceiling`（`chatCeiling`）为止：框顶放到那里、按框裁。`inset` 是让给栏头的那一整截（滚动区的顶部安全区）。
+    /// 不这样的话滚动区自己伸进整截安全区、一直画到板顶。静止时停的位置与滚动读数不变。
+    @ViewBuilder func scrollCeiling(_ ceiling: CGFloat?, inset: CGFloat) -> some View {
+        if let ceiling { clipped().padding(.top, ceiling - inset) } else { self }
     }
 
     /// 滚到浮着的玻璃下面的内容：玻璃是唯一的遮挡，不垫渐变，也关掉系统的滚动边缘效果（它只糊到名牌一半，名牌两侧的字仍清楚）。

@@ -47,22 +47,6 @@ extension View {
         #endif
     }
 
-    #if os(macOS)
-    /// `-CuePadStill`：Mac 右栏的对话只画到页头玻璃的上沿，玻璃上方那道缝（`CueTitle` 在 `band` 里上下各留的空）里不露滚过去的半行字。
-    /// 遮罩的框只到安全区（页头那一条 `band` 以下），用负的边距伸回去：上面伸到玻璃上沿，下面伸过回复框底下那一截
-    @ViewBuilder func debugStillClearsTitleGap() -> some View {
-        #if DEBUG
-        if DebugHooks.still {
-            mask { Rectangle().padding(.top, -(CueTitle.band + PlateStyle.column.height) / 2).padding(.bottom, -CueTitle.band * 8) }
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
-    }
-    #endif
-
     func debugExposesCuePanel(_ toggle: @escaping () -> Void) -> some View {
         #if DEBUG
         onAppear { if DebugHooks.scripted { DebugScene.toggleCuePanel = toggle } }
