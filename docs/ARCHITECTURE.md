@@ -38,9 +38,9 @@ flowchart TB
 | `CueSync` | all | iCloud sync through the user's private CloudKit database (`CloudSync`, `SyncCoordinator`), plus the shared secret the relay rooms are derived from (`RelaySecret`). `SimulatedCloud` stands in for CloudKit in tests. |
 | `CueEditor` | all | The text editor (AppKit and UIKit backends) and attachment files. |
 | `CueAgent` | all | Cue's tools and prompts, served to an agent over MCP by `cuepad mcp` (`CueMCPServer`, `CueTools`). |
-| `CueBridge` | macOS | Talks to the coding agents: discovers and installs them, starts and drives sessions, reads their history files, installs CuePad's hooks and skills into their config folders. One runtime per agent (`AgentKind`, facts in each `*+Facts.swift`). |
+| `CueBridge` | macOS | Talks to the coding agents: discovers and installs them, starts and drives sessions, reads their history files, and tidies shared skills and global rules across their config folders when you ask (Skills & rules page). One runtime per agent (`AgentKind`, facts in each `*+Facts.swift`). |
 | `CueScreen` | macOS | Turns a Simulator or app window into a local web page (`cuepad live`). |
-| `CueCLI` | macOS | The `cuepad` command that agents and hooks call to read and write the library. |
+| `CueCLI` | macOS | The `cuepad` command that agents call to read and write the library. |
 | `App/Sources/Services` | all | `AppServices` wires everything for one process: store, sync, relay, Cue, notifications, updates. |
 | `App/Sources/UI` | all | SwiftUI. `Workspace` is the UI-side state for one window. `UI/Debug` is compiled only into Debug builds (demo library, scripted scenes). |
 | `relay/` | Linux server | Bun service behind `relay.cue-pad.com`; protocol in `relay/server.ts`. |

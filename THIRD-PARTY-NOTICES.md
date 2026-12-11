@@ -1800,3 +1800,7 @@ the following restrictions:
 
 3. This notice may not be removed or altered from any source distribution.
 ```
+
+## Artwork made for CuePad
+
+Not third-party, listed here so its origin is on record. The sky images behind Cue (`apple/App/Sources/Assets.xcassets/CueStage`), and the widget, launch-screen and website skies derived from them, were generated with AI by the CuePad maintainers for this project. They contain no third-party photographs and are covered by the repository's Apache 2.0 license.
