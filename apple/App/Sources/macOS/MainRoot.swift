@@ -23,7 +23,7 @@ struct MainRoot: View {
     }
 
     private var content: some View {
-        DebugStage(workspace: workspace) { MainWindow(workspace: workspace) }
+        MainWindow(workspace: workspace).debugStage(workspace)
     }
 }
 #endif

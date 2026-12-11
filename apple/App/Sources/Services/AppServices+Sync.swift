@@ -23,7 +23,7 @@ extension AppServices {
     /// 这个进程连不连 iCloud（`makeSync` 的 `.iCloud`）；不连时交回原因。
     static func iCloudOff(_ location: LibraryLocation) -> String? {
         if location.isIsolated && !DebugHooks.syncsIsolatedLibrary { return String(localized: "开发用的隔离资料库，不连 iCloud") }
-        if !Entitlements.hasCloudKit && DebugHooks.args.sharedCloud == nil { return String(localized: "这个构建没有 iCloud 权限（本机开发构建），不会同步") }
+        if !Entitlements.hasCloudKit && !DebugHooks.sharedCloud { return String(localized: "这个构建没有 iCloud 权限（本机开发构建），不会同步") }
         return nil
     }
 
@@ -31,7 +31,7 @@ extension AppServices {
     /// 模拟云（`-CuePadSharedCloud`）总当登着；认不出账号的当没登。
     static func iCloudSignedIn(_ location: LibraryLocation) async -> Bool {
         guard iCloudOff(location) == nil else { return false }
-        if DebugHooks.args.sharedCloud != nil { return true }
+        if DebugHooks.sharedCloud { return true }
         return (try? await CKContainer(identifier: AppIdentity.iCloudContainer).accountStatus()) == .available
     }
 
@@ -53,7 +53,7 @@ extension AppServices {
 
     var pollingCadence: SyncPoller.Cadence? {
         #if os(macOS)
-        DebugHooks.args.syncBench == "remote"
+        DebugHooks.syncBenchRemote
             ? .phone(hasOpenDeliveries: hasOpenDeliveries, isWatching: true, doorbell: doorbellFallback)
             : .mac(waiting: hasOpenDeliveries || !bridge.slots.isEmpty || cue.onDuty, doorbellLive: relay?.isLive == true)
         #else

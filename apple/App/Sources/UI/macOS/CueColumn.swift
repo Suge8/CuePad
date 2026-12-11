@@ -22,7 +22,7 @@ struct CueTitle: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PageActive private var active
-    @State private var open = DebugHooks.args.layoutOpts.cuePanel
+    @State private var open = DebugHooks.cuePanel
     @State private var brain: AgentModelChoice?
 
     static let band: CGFloat = 64

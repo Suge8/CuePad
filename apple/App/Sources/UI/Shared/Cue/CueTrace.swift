@@ -3,7 +3,7 @@ import SwiftUI
 
 struct CueTrace: View {
     let touches: [CueActivity.Touch]
-    @State private var unfolded = DebugHooks.args.layoutOpts.toolsOpen
+    @State private var unfolded = DebugHooks.toolsOpen
     @Environment(Workspace.self) private var workspace
 
     static let rows = 3

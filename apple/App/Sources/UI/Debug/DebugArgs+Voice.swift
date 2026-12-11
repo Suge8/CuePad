@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 /// 与 Cue 通话的参数（Mac 发起见 `DebugScene+Voice`，手机发起见 `DebugScene+PhoneVoiceCall`）。
@@ -55,7 +56,6 @@ nonisolated struct VoiceArgs: Decodable, DebugArgGroup {
     let wireLog: String?
 }
 
-#if DEBUG
 extension DebugScene {
     static func dropRelay(note: @escaping (String) -> Void) -> Task<Void, Never>? {
         window(args.voiceOpts.dropRelay, "-CuePadVoiceDropRelay") { seconds in
