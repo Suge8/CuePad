@@ -42,7 +42,7 @@ cp "$update" "$site"
 "$APPLE_DIR/scripts/sparkle.sh" appcast release "$update" "$DOWNLOAD/v$version/" "$notes" >/dev/null
 appcast="$OUT/appcast.xml"
 "$APPLE_DIR/scripts/sparkle.sh" verify "$update" "$appcast"
-body="CuePad for Mac, signed with Developer ID and notarized by Apple. Requires macOS 26 or later.
+body="CuePad for Mac, signed with Developer ID and notarized by Apple. Requires macOS $(plist LSMinimumSystemVersion) or later.
 
 Download **[$DMG]($DOWNLOAD/v$version/$DMG)**, open it, and drag CuePad into Applications. The app keeps itself up to date.
 
