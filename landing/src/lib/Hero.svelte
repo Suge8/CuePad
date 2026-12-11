@@ -84,7 +84,8 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		justify-items: center;
-		padding: clamp(6.5rem, 12vh, 9rem) var(--gutter) 0;
+		--top: clamp(6.5rem, 12vh, 9rem);
+		padding: var(--top) var(--gutter) 0;
 		color: #fff;
 		background: #1a1a52;
 		overflow: clip;
@@ -112,18 +113,26 @@
 		max-width: 66rem;
 		text-align: center;
 	}
-	/* 字排在网点天上会发毛：字后面这一片把网点糊成它本来的颜色，往下到截图前渐渐还回网点 */
-	.intro::before {
+	/* 字排在网点天上会发毛：字后面这一片把网点糊回它本来的颜色，往下到截图前渐渐还回网点。
+	   分两层各糊一次（下面那层先糊掉最细的格子，上面那层再糊开）：一次大半径的模糊在 Chrome 里先降采样，和网点打出色斑；
+	   写成一层里串两个 blur()，Safari 27 只糊上面一截 */
+	.intro::before,
+	.intro::after {
 		content: '';
 		position: absolute;
 		z-index: -1;
-		top: -20rem;
+		top: calc(-1 * var(--top));
 		bottom: -5rem;
 		left: 50%;
 		width: 100vw;
 		translate: -50%;
-		backdrop-filter: blur(2px) blur(12px);
 		mask-image: linear-gradient(#000 calc(100% - 7rem), transparent);
+	}
+	.intro::before {
+		backdrop-filter: blur(2px);
+	}
+	.intro::after {
+		backdrop-filter: blur(12px);
 	}
 	h1 {
 		margin: 0;
