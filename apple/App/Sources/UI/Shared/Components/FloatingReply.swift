@@ -9,7 +9,7 @@ import SwiftUI
 /// 键盘只经系统的安全区让，两页同一套：对话与这一块的底边是安全区底边，键盘弹出时就是键盘顶（第三方键盘长高、换键盘、下拖收起都由系统跟着键盘的动画走），
 /// 这一块离键盘或安全区底边（Mac 是栏底）`Spacing.replyBottom`，各页不另加。键盘高在排版里量，不经焦点状态：外接键盘有焦点也没有软键盘。
 /// 软键盘开着时点对话收起它（往下拖对话也收，`scrollDismissesKeyboard`）：系统键盘自己没有收起键。只看软键盘，外接键盘时点对话焦点留在输入框里，同 Mac。
-/// 对话从回复框的玻璃底下透出来，到手机底栏为止淡掉（`NarrowFloor`）。对话顶上同一套：滑到页头的玻璃下面；状态栏那一条由窗口的模糊盖着（`StatusBarBlur`），手机上对话到那一条里再淡掉（`fadesAtNarrowBar`：只糊不淡的话字还叠在时间上），不垫系统的顶部淡出（别的页由导航栏垫，`RouteView`）。
+/// 对话从回复框的玻璃底下透出来，到手机底栏为止淡掉（`NarrowFloor`）。对话顶上同一套：滑到页头的玻璃下面；状态栏那一条由窗口的模糊盖着（`StatusBarBlur`），手机上对话到那一条里再淡掉（`fadesAtPageEnds`：只糊不淡的话字还叠在时间上），iPad 右侧面板里同一处实现、到面板的上沿淡完，不垫系统的顶部淡出（别的页由导航栏垫，`RouteView`）。
 struct FloatingReply<Chat: View, Reply: View>: View {
     @ViewBuilder let chat: Chat
     @ViewBuilder let reply: Reply
@@ -26,7 +26,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
             if let height {
                 chat.environment(\.chatBottomInset, height)
                     #if os(iOS)
-                    .fadesAtNarrowBar()
+                    .fadesAtPageEnds()
                     .scrollEdgeEffectHidden(true, for: .top)
                     .simultaneousGesture(TapGesture().onEnded {
                         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)

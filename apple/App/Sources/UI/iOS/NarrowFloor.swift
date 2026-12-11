@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 每一页的底边：底栏那一排的图形是裸放的，滚到这里的内容慢慢淡掉、到那排图形的中线淡完，不被一条直线切断，也不从图形底下清楚地穿过。
 /// 淡的只是滚过去的那一截，停着的内容不碰：列表的末尾停在底栏上方，从那里往下淡（这一个，盖一层页底色，`RouteView`）；
-/// 对话的最新一行停在回复框上方，从回复框的上沿就开始淡（`fadesAtNarrowBar`，遮罩，`FloatingReply`）：回复框是玻璃，内容照常从它底下透出来，只是越往下越淡。
+/// 对话的最新一行停在回复框上方，从回复框的上沿就开始淡（`fadesAtPageEnds`，遮罩，`FloatingReply`）：回复框是玻璃，内容照常从它底下透出来，只是越往下越淡。
 /// 否决过对话切在回复框半高处：玻璃是透的，那一刀看得见（被说"直接截断"）；淡的那一截短了也被说突然。
 /// 列表不用遮罩：遮罩要把整页连同页头的玻璃另画一遍。对话用不了盖颜色：盖在回复框上面会把它染了，Cue 页的底又是天空。
 struct NarrowFloor: View {
@@ -41,25 +41,30 @@ struct NarrowFloorCovered: PreferenceKey {
 }
 
 extension View {
-    /// 手机上对话两头淡掉：滚到回复框底下的那一截到底栏为止（见 `NarrowFloor`），滚过页头的到状态栏那一条里。
-    /// 不在手机的那几格里（`narrowBarClearance` 为 nil）什么都不做。
-    func fadesAtNarrowBar() -> some View { modifier(NarrowFloorFade()) }
+    /// 对话滚出页的那两头淡掉，不被一条直线切断：
+    /// 手机的那几格里，滚到回复框底下的那一截到底栏为止（见 `NarrowFloor`），滚过页头的到状态栏那一条里；
+    /// iPad 右侧的 Cue 面板里（`HeaderHost.panel`）只淡顶上：页头是一颗窄胶囊，对话从它两侧一直露到面板顶，到面板的上沿淡完（底下是回复框的玻璃，一直到面板底）。
+    /// 别处（宽屏主区的栏）什么都不做。
+    func fadesAtPageEnds() -> some View { modifier(PageEndsFade()) }
 }
 
-private struct NarrowFloorFade: ViewModifier {
-    @Environment(\.narrowBarClearance) private var clearance
-    @State private var statusBar: CGFloat = 0
+private struct PageEndsFade: ViewModifier {
+    @Environment(\.narrowBarClearance) private var narrowClearance
+    @Environment(\.headerHost) private var host
+    @State private var top: CGFloat = 0
 
     func body(content: Content) -> some View {
-        if let clearance {
+        // 面板里没有底栏：同手机上键盘起来、底栏不在时
+        if let clearance = narrowClearance ?? (host == .panel ? 0 : nil) {
             // 这里已经按底栏让过底边（`RouteView`）：遮罩的下沿从让出的那条线再往下探到图形的中线。键盘起来时底栏不在，不淡
             let shown = clearance > 0
             content.mask {
                 VStack(spacing: 0) {
-                    // 状态栏那一条里没有玻璃挡着：对话从页头上沿往上很快淡掉，到时间、电量那一行只剩两成。清楚地穿过去的话字与时间叠在一起，
-                    // Cue 页白天更糟：状态栏按天取白字，浅色的气泡滑到底下，白字压白底读不出
+                    // 顶上让给页头的那一截（手机上连同状态栏那一条）里没有整排的玻璃挡着：对话从停住的那条线往上很快淡掉，到页头上沿只剩两成、到顶淡完。
+                    // 清楚地穿过去的话，手机上字与时间叠在一起（Cue 页白天更糟：状态栏按天取白字，浅色的气泡滑到底下，白字压白底读不出），
+                    // 面板里则是半行字被面板的上沿切掉
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
-                        .frame(height: statusBar)
+                        .frame(height: top)
                     Color.black
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: shown ? NarrowFloor.rise + ComposerMetrics.slot : 0)
@@ -67,7 +72,7 @@ private struct NarrowFloorFade: ViewModifier {
                 .padding(.bottom, shown ? NarrowTabBar.middle - clearance : 0)
                 .ignoresSafeArea(edges: shown ? [.top, .horizontal] : .all)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusBar = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
         } else {
             content
         }
