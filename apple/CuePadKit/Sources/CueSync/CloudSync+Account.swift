@@ -172,8 +172,13 @@ extension CloudSync {
   func ensureAlertSubscriptions(_ cloud: any SyncCloud, _ generation: SyncGeneration) async {
     guard Self.subscribesToAlerts, !generation.isOver else { return }
     update(generation) { $0.alertsAttemptedAt = .now }
-    let muted = (try? await coordinator.store.pushAlertsMuted()) ?? []
-    let status = await AlertSubscriptions(zoneID: Self.zoneID).ensure(in: cloud, muted: muted)
+    let status: AlertSubscriptionStatus
+    do {
+      let muted = try await coordinator.store.pushAlertsMuted()
+      status = await AlertSubscriptions(zoneID: Self.zoneID).ensure(in: cloud, muted: muted)
+    } catch {
+      status = .failed(error.diagnosis)
+    }
     guard !generation.isOver else { return }
     await coordinator.setAlerts(status)
   }
