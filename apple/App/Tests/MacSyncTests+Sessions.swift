@@ -34,7 +34,7 @@ extension MacSyncTests {
         await phone.services.syncing.syncNow()
         let session = try #require(try await eventually(phone.services.store, { try $0.allSessionStates().first }, until: { $0?.sessionID == "fast" }))
 
-        let request = try await phone.services.configure(SessionConfig(fast: true), for: session)
+        let request = try await phone.services.configure(SessionConfig(fast: true), for: SessionAddress(session))
         await phone.services.upload(request.id)
         await mac.services.syncing.syncNow()
         let result = try #require(try await eventually(mac.services.store, { try $0.deliveryRequest(request.id) }, until: { $0?.isOpen == false }))
@@ -196,7 +196,7 @@ extension MacSyncTests {
         let catalogID = try #require(stored.catalogID)
         let catalog = try await services.store.agentCatalog(catalogID)
         #expect(catalog?.models.isEmpty ?? true)
-        #expect(Slash.line(of: ComposerDraft(text: "/default"), in: catalog?.commands ?? [], for: stored) == "/default")
+        #expect(Slash.line(of: ComposerDraft(text: "/default"), in: catalog?.commands ?? [], agent: stored.agent) == "/default")
     }
 }
 #endif

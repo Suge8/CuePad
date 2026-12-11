@@ -57,7 +57,7 @@ struct EditorHost: NSViewRepresentable {
             view.header = host
         }
         handle.textView = view.textView
-        if let range = DebugHooks.args.selection {
+        if let range = DebugHooks.selection {
             DebugHooks.later {
                 view.window?.makeFirstResponder(view.textView)
                 view.textView.setSelectedRange(range)

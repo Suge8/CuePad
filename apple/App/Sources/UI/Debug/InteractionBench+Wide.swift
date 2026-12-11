@@ -150,7 +150,7 @@ extension InteractionBench {
     private static func snapshot(_ workspace: Workspace, ids: [UUID]) -> Snapshot {
         let settings = workspace.services.settings
         return Snapshot(
-            rail: settings.railExpanded, cue: settings.cueOpen, pane: settings.navigationPane, project: settings.currentProject,
+            rail: settings.railExpanded, cue: settings.cueOpen, pane: settings.navigationPane, project: workspace.currentProject,
             main: workspace.mainRoute, beside: workspace.shownSessions.dropFirst().first?.id,
             drafts: ids.map { settings.replyDraft(for: $0).text } + [workspace.cue.draft.text])
     }

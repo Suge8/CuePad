@@ -51,7 +51,8 @@ public enum TurnEvent: Sendable, Equatable {
     case turnStarted
     case received(UUID)
     case speaking(LiveDraft?)
-    case context(used: Int, window: Int?)
+    /// `compactAt`：这家自己报的压缩线（Claude Code）；别家的按 `AgentFacts.compactsAt` 算
+    case context(used: Int, window: Int?, compactAt: Int? = nil)
     case tool(id: String, name: String, arguments: String)
     case toolDone(id: String, result: String, failed: Bool)
     case turnFinished

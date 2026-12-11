@@ -7,7 +7,6 @@ struct WideRail: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.pageActive) private var active
 
     private var shown: Bool { width > 0 }
 
@@ -23,7 +22,7 @@ struct WideRail: View {
             .rowContainer(.rect)
             .environment(\.rowSurface, palette.sidebar)
             .background { palette.sidebar.ignoresSafeArea() }
-            .environment(\.pageActive, active && shown)
+            .pageActive(shown)
             .frame(width: width, alignment: .leading)
             .allowsHitTesting(shown)
             .readerHidden(!shown)
@@ -111,7 +110,7 @@ struct RailTopTools: View {
 #endif
 
 private struct RailQuota: View {
-    @State private var detail = BubbleSwitch(open: DebugHooks.args.layoutOpts.quotaOpen)
+    @State private var detail = BubbleSwitch(open: DebugHooks.quotaOpen)
 
     var body: some View {
         QuotaGlance(open: detail.open, height: Chrome.control, cell: true) { detail.toggle() }

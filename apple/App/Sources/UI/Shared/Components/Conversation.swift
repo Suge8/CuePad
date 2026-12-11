@@ -160,14 +160,14 @@ private struct ChatSegment: View, Equatable {
         switch entry.role {
         case .user:
             UserBubble(stored: entry.text, look: .session, highlighted: entry.id == highlight, fromCue: entry.fromCue, fadesIn: entry.arrivesLate, said: entry.replaces) {
-                MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: session)
+                MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session))
             }
                 .padding(.top, Self.turnGap)
         case .outgoing(let request):
             outgoing(request, marksTransit: last).padding(.top, Self.turnGap)
         case .answer:
             AnswerBubble(answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session, highlighted: entry.id == highlight) {
-                MessageActions(text: entry.text, kind: .mine, session: session)
+                MessageActions(text: entry.text, kind: .mine, session: MessageSession(session))
             }
         case .pi:
             ReplyBlock(
@@ -196,7 +196,7 @@ extension ChatSegment {
                 Button(MessageMenu.Item.copy.title, icon: MessageMenu.Item.copy.icon) { workspace.copy(request.content) }
             } else {
                 MessageActions(
-                    text: request.content, kind: .outgoing(failed: trip.failure != nil), session: session,
+                    text: request.content, kind: .outgoing(failed: trip.failure != nil), session: MessageSession(session),
                     resend: { workspace.resend(said, restoringInto: box) }, remove: { workspace.remove(said) })
             }
         }

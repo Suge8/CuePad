@@ -82,6 +82,8 @@ public final class AgyRuntime: AgentRuntime {
         return try await configure(opened: id, name: nil, model: model, thinking: thinking, on: bridge)
     }
 
+    public func released(_ sessionID: String) async { await host.released(sessionID) }
+
     public func resume(_ session: IndexedSession) async throws -> Session.ID {
         if bridge.session(sessionID: session.id) == nil {
             live[session.id] = AgyHistory(sessionID: session.id, cwd: session.cwd, files: store.files)
@@ -115,7 +117,7 @@ public final class AgyRuntime: AgentRuntime {
 
     func launchable() async throws -> (URL, [String: String]) {
         guard let executable = await agy() else { throw AgentRuntimeError.notInstalled(.agy) }
-        return (executable, await locate().environment(launching: executable, overrides: paths.environment))
+        return (executable, await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: .agy)))
     }
 
     /// 托管着的会话报的一样：接着时的回放按列表的时刻记，之后的按到达的此刻

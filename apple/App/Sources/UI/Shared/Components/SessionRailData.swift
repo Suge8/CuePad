@@ -29,7 +29,7 @@ nonisolated struct SessionRailData: Equatable, Sendable {
 }
 
 struct SessionRailRows {
-    struct Item: Identifiable {
+    nonisolated struct Item: Identifiable, Equatable {
         let session: SessionState
         let name: String
         let task: SessionTask?

@@ -55,7 +55,7 @@ When you open the PR, a cloud check (`.github/workflows/pr.yml`) runs `check`, `
 ## Commits and PRs
 
 - Commit titles use [Conventional Commits](https://www.conventionalcommits.org) with a scope where it helps: `feat(mac): …`, `fix(ios): …`, `chore: …`. One logical change per commit.
-- The PR title and its first paragraph become the release note, so write them for users: what changes for them, not how. Then explain what changed in the code and how you verified it.
+- The PR title and its first paragraph become the note for the Mac beta build, so write them for users: what changes for them, not how. Official releases take their notes from `CHANGELOG.md`. Then explain what changed in the code and how you verified it.
 
 ## Issues
 

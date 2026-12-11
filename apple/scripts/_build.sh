@@ -72,21 +72,25 @@ wmo_build() {
   mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" all xcb -quiet build-for-testing
 }
 
-# check 的 Mac App 不带 DEBUG 的编译：别处（check、test、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
-# 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。按文件增量、不签名，产物目录自己一份。
-# 本机用 Debug 配置去掉 DEBUG（改一个文件快约半分钟）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）编正式版那一档（整模块、-O），只开优化才报的合并后就露出
+# check 的 App 不带 DEBUG 的编译（release_build mac|ios，iOS 编模拟器）：别处（check、test、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
+# 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。按文件增量、不签名，产物目录各平台一份（并行跑，共用一份会抢构建库）。
+# 本机用 Debug 配置去掉 DEBUG（改一个文件快约半分钟）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）让 Mac 那遍编正式版那一档（整模块、-O），只开优化才报的合并后就露出。
+# iOS 那遍两边都用 Debug 配置：它只为编到 #if DEBUG 的另一边，云端再加一遍整模块 -O 的编译，check 就从 33 分钟涨过 40 分钟的任务时限（#546 合并后那一遍红在这里）
 release_build() {
-  configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"
-  platform=mac; DERIVED="$APPLE_DIR/.derived-release"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app"
-  build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO)
+  platform="$1"; build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO)
+  case "$platform" in
+    mac) configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"; DERIVED="$APPLE_DIR/.derived-release"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app" ;;
+    ios) configuration=Debug; DERIVED="$APPLE_DIR/.derived-release-ios"; destination='generic/platform=iOS Simulator'; app="$DERIVED/Build/Products/$configuration-iphonesimulator/CuePad.app"
+      build_settings+=(ARCHS=arm64) ;;
+  esac
   mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" app xcb -quiet build
 }
 
-# no_warnings <iOS 那份记录>：check 的最后一道，Kit、Mac 整模块、Mac 不带 DEBUG 与 iOS 四处构建记下的自己源文件的警告，有一条就列出来、失败。
+# no_warnings <iOS 那份记录>：check 的最后一道，Kit、Mac 整模块、两端不带 DEBUG 与 iOS 五处构建记下的自己源文件的警告，有一条就列出来、失败。
 # 跳过了编译的那一处读的是上一次的记录：有警告的构建不记编过（`built`），跳得过的一定是没警告的那次
 no_warnings() {
   local warnings
-  warnings="$(cat "$APPLE_DIR/CuePadKit/.build/warnings" "$APPLE_DIR/.derived-wmo/warnings-mac" "$APPLE_DIR/.derived-release/warnings-mac" "$1" 2>/dev/null | sort -u || true)"
+  warnings="$(cat "$APPLE_DIR/CuePadKit/.build/warnings" "$APPLE_DIR/.derived-wmo/warnings-mac" "$APPLE_DIR/.derived-release/warnings-mac" "$APPLE_DIR/.derived-release-ios/warnings-ios" "$1" 2>/dev/null | sort -u || true)"
   [ -n "$warnings" ] || return 0
   printf '%s\n' "$warnings"
   echo "check 不过：上面 $(grep -c . <<<"$warnings") 条编译警告在本检出自己的源文件里，修掉再提交" >&2

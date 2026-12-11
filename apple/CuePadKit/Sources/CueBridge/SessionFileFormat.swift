@@ -24,6 +24,26 @@ struct SessionFileFormat: Sendable {
     }
 
     let ingest: Ingest
+
+    /// 一行一个 JSON 的会话文件：各家只写自己的行结构（`decode`、`time`）与读到一行记下什么（`read`）。
+    /// 行号、读不懂的行与时刻只在这里：每行（空行也算）占一个行号（`seq`）；解不开的记一笔、在对话里留一句（`History.Transcript.unreadable`）；
+    /// 带时刻的行更新最后活动时刻，不带的记在上一个时刻上（`read` 拿到的 `at`）。
+    /// `skim`：不解码就记完的行（Pi 占体积大头的工具结果行），记完了回 true。
+    static func lines<Line>(
+        decode: @escaping @Sendable (Data) -> Line?, time: @escaping @Sendable (Line) -> Date?,
+        skim: (@Sendable (UnsafeRawBufferPointer, inout HistoryCheckpoint) -> Bool)? = nil,
+        read: @escaping @Sendable (Line, _ at: Date, inout HistoryCheckpoint, inout History.Transcript) throws -> Void
+    ) -> Ingest {
+        { raw, cp, transcript in
+            cp.seq += 1
+            if let skim, skim(raw, &cp) { return }
+            guard let data = raw.borrowedData else { return }
+            guard let line = decode(data) else { return transcript.unreadable(&cp) }
+            let time = time(line)
+            if let time { cp.lastActivity = time }
+            try read(line, time ?? cp.lastActivity ?? .distantPast, &cp, &transcript)
+        }
+    }
     /// 会话文件在会话目录下第几层，与各家自己的会话列表一致：Pi 与 Claude Code 是 `<项目目录>/*.jsonl`（更深的，如子代理的
     /// `<项目目录>/…/subagents/*.jsonl`，不是会话列表里的会话）；Codex 是 `YYYY/MM/DD/rollout-*.jsonl`；dsh 是 `<项目目录>/<id>/session.v4.jsonl`；
     /// Grok 是 `<工作目录>/<id>/updates.jsonl`。

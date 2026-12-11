@@ -9,12 +9,12 @@ extension GrokRuntime {
     /// （1.0.70 实测，认字面的 ~/.claude、不看 CLAUDE_CONFIG_DIR；同一份内容只放一次）。
     nonisolated public static let facts = AgentFacts(
         command: "grok", homeVariable: "GROK_HOME", minimumVersion: AgentVersion(1, 0, 52),
-        installScript: "curl -fsSL https://x.ai/cli/install.sh | bash", installDirectory: ".grok/bin", upgradeCommand: "grok update", login: .arguments(["login"]),
+        installScript: "curl -fsSL https://x.ai/cli/install.sh | bash", installDirectory: ".grok/bin", upgradeCommand: "grok update", login: .arguments(["login"]), setsHome: true,
         sessionFiles: SessionFileFormat(ingest: GrokHistory.ingest, depth: 3, naming: .inDirectory(file: GrokHistory.fileName, cwdInPath: true),
             sidecar: GrokHistory.sidecar) {
             $0.home(of: .grok).appending(path: "sessions", directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: ask, brain: { ACPSession(dialect: GrokDialect()) }, projectFolder: ".grok", resume: { ["--resume", $0] }, compactsAt: compactsAt)
+        releasesIdleHosted: true, probe: ask, brain: { ACPSession(dialect: GrokDialect()) }, projectFolder: ".grok", resume: { id, _ in ["--resume", id] }, compactsAt: compactsAt)
 
     /// 用到窗口的 `[session] auto_compact_threshold_percent`（缺省 85）就压缩（官方文档 settings reference）。
     nonisolated private static func compactsAt(_ window: Int, _ model: ModelKey?, _ paths: AgentPaths) -> Int? {

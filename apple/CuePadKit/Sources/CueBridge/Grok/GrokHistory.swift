@@ -34,17 +34,20 @@ enum GrokHistory {
     }
     static let deliveryPrefix = "cuepad-"
 
-    static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
-        cp.seq += 1
-        guard let data = raw.borrowedData else { return }
-        guard let line = JSONValue.parse(data) else { return transcript.unreadable(&cp) }
+    static let ingest = SessionFileFormat.lines(decode: JSONValue.parse, time: time, read: read)
+
+    /// 不是通知的行（没有 `params.update`）不算活动
+    private static func time(_ line: JSONValue) -> Date? {
+        guard let params = line["params"], params["update"] != nil else { return nil }
+        return params["_meta"]?["agentTimestampMs"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) }
+            ?? line["timestamp"]?.number.map { Date(timeIntervalSince1970: $0) }
+    }
+
+    private static func read(_ line: JSONValue, at: Date, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
         guard let params = line["params"], let update = params["update"] else { return }
         if cp.sessionID == nil { cp.sessionID = params["sessionId"]?.string }
         let meta = params["_meta"]
-        let time = meta?["agentTimestampMs"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) }
-            ?? line["timestamp"]?.number.map { Date(timeIntervalSince1970: $0) }
-        if let time { cp.lastActivity = time }
-        let entry = History.Entry(id: meta?["eventId"]?.string ?? "\(cp.seq)", seq: cp.seq, at: time ?? cp.lastActivity ?? .distantPast)
+        let entry = History.Entry(id: meta?["eventId"]?.string ?? "\(cp.seq)", seq: cp.seq, at: at)
         let kind = update["sessionUpdate"]?.string
         if kind == "user_message_chunk" {
             guard update["_meta"]?["hideFromScrollback"]?.bool != true else { return }

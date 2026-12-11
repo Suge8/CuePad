@@ -2,10 +2,22 @@ import CueStore
 import CueText
 import SwiftUI
 
+/// 消息所在的会话里菜单要用的两项（存成灵感放进哪个项目、再改一次写回哪份草稿）：菜单不收整条会话记录，
+/// 流式输出时记录每一步都变，收整条的话挂着菜单的每一段话都跟着重建。
+nonisolated struct MessageSession: Equatable {
+    let id: UUID
+    let projectID: UUID?
+
+    init(_ session: SessionState) {
+        id = session.id
+        projectID = session.projectID
+    }
+}
+
 struct MessageActions: View {
     let text: String
     let kind: MessageMenu.Kind
-    var session: SessionState?
+    var session: MessageSession?
     var selectText: (() -> Void)?
     var annotate: (() -> Void)?
     var resend: (() -> Void)?
@@ -41,7 +53,7 @@ struct MessageActions: View {
         }
     }
 
-    private func editAgain(_ session: SessionState) {
+    private func editAgain(_ session: MessageSession) {
         let settings = workspace.services.settings
         var draft = settings.replyDraft(for: session.id)
         draft.append(stored: text)

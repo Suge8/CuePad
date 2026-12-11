@@ -80,7 +80,7 @@ private struct CardDrop: ViewModifier {
     let hover: (CGPoint?) -> Void
     let perform: (DraggedCard, CGPoint) -> Void
     @Environment(\.cardDrags) private var drags
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
 
     // 挂着不看的页（Mac 的 `PageStack`）不认任何类型：透明、点不到的页上的落点照样接拖放，叠在当前页的落点上把拖进来的抢走
     func body(content: Content) -> some View {

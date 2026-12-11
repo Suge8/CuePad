@@ -156,7 +156,7 @@ private struct AgentTile: View {
         _ status: AgentStatus?, login: SetupLogin?
     ) -> (StatusTone, Dotted?) {
         if case .failed(let message) = outcome { return (.failure, Dotted(message)) }
-        if case .installing(_, let line) = services.agents.jobs[kind] { return (.calm, Dotted(AgentLine.installing(line))) }
+        if case .installing(_, let stage) = services.agents.jobs[kind] { return (.calm, stage.map { Dotted(AgentLine.installing($0)) }) }
         if let login {
             if login.failed { return (.failure, login.line) }
             if login.inProgress { return (.calm, login.line) }
@@ -189,8 +189,14 @@ enum AgentLine {
         String(localized: "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。")
     }
 
-    /// 安装脚本最近说的那一行；还没说话时（下载那几分钟官方脚本多半一声不出）说它在做什么
-    static func installing(_ line: String?) -> String { line.map { String($0.prefix(120)) } ?? String(localized: "正在下载官方安装包，可能要几分钟") }
+    static func installing(_ stage: InstallStage) -> String {
+        switch stage {
+        case .downloading: String(localized: "正在下载")
+        case .verifying: String(localized: "正在校验")
+        case .unpacking: String(localized: "正在解包")
+        case .installing: String(localized: "正在安装")
+        }
+    }
     static func notInstalled(_ why: String) -> String { String(localized: "没装上：\(why)") }
 
     static func needs(_ prerequisite: InstallPrerequisite) -> String {

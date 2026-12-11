@@ -31,7 +31,7 @@ struct SearchPalette: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var query = PaletteQuery()
     @State private var data: PaletteData?
     @State private var selection: Hit?
@@ -50,7 +50,7 @@ struct SearchPalette: View {
         panel
             .onChange(of: active, initial: true) {
                 focused = active
-                if active, query.text.isEmpty { query.text = DebugHooks.args.search ?? "" }
+                if active, query.text.isEmpty { query.text = DebugHooks.search }
             }
             // 关上时原样收回（`Growth`），收完才清回空白：当场清的话结果先没了，外形跟着变矮
             .task(id: active) {

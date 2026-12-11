@@ -93,7 +93,7 @@ final class HostedProcesses {
         }
     }
 
-    private func vacate(_ sessionID: String) async {
+    func vacate(_ sessionID: String) async {
         for entry in entries.values where entry.sessionID == sessionID {
             if let leaving = entry.leaving { await leaving.value } else { await entry.process.stop() }
         }

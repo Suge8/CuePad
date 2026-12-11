@@ -1,6 +1,6 @@
 # Changelog
 
-Every Mac build carries its own notes in the update window and on the [release page](https://github.com/Suge8/CuePad/releases/latest), taken from the titles and first paragraphs of the pull requests merged since the previous build. This file summarizes the history from v0.1.0 to the first build with those notes. Every Mac build is tagged `mac/<build>` and every iPhone build `ios/<build>`, so `git log mac/<old>..mac/<new>` shows exactly what changed between two builds.
+Each official Mac release is one [GitHub release](https://github.com/Suge8/CuePad/releases) tagged `v<version>`, and its update window and release page show the section below whose heading ends with that version. Beta builds (Macs that opted in) carry notes taken from the titles and first paragraphs of the pull requests merged since the previous build. Every Mac build is tagged `mac/<build>` and every iPhone build `ios/<build>`, so `git log mac/<old>..mac/<new>` shows exactly what changed between two builds.
 
 ## December 2026 — 0.9
 
@@ -12,7 +12,7 @@ The app now reports version 0.9 everywhere; builds are numbered by date (`261210
 - **A new Cue**, drawn as a vector line figure with a short animation per state.
 - **Failures are reported.** Interrupted sessions, a stalled background, messages that couldn't be sent, conflicts and call errors now say what happened and what to do next.
 - **Sync safety.** Mixing app versions across devices no longer clears fields written by the newer one; records that fail to save are fetched again and shown as errors. A library too old to open can be set aside and downloaded again from iCloud.
-- **Trust.** Removed the Pi extension that billed Claude subscription usage as Claude Code. Live Activity requests to the relay must be signed. Third-party licenses ship inside the app. [SECURITY.md](.github/SECURITY.md) lists where data goes.
+- **Trust.** Removed the Pi extension that billed Claude subscription usage as Claude Code. Live Activity requests to the relay must be signed. Third-party licenses ship inside the app. [SECURITY.md](https://github.com/Suge8/CuePad/blob/main/.github/SECURITY.md) lists where data goes.
 - **English.** Interface copy rewritten in English as UI text, layouts fixed for long strings, large text and small windows. The `cuepad` command's help and output are in English.
 - **Keyboard and session actions** for heavier use, and handing a session to another agent when quota runs out.
 - **Faster**: session list reads, streaming in long conversations, Live Activities and widgets, and opening or closing Cue on the Mac.

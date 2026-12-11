@@ -123,10 +123,15 @@ final class AppServices {
 
     /// 后台某块没起来或停了：`text` 是给人看的那句（停了什么、你会碰到什么），`detail` 是原始错误，只在诊断里展开。
     /// `stopsWork` 的是你在等它干活的那几块（Cue 值班、执行手机发来的话、会话状态）：除了诊断，还在提示里说一次（`Workspace.followStoppedWork`）。
-    nonisolated struct StartupIssue: Equatable {
+    /// `restart`：停下的那一块能原样再起（`follow(stopping:restartable:)`），提示与诊断里给"重试"，不叫你重开整个 App。
+    nonisolated struct StartupIssue: Equatable, Identifiable {
+        let id = UUID()
         let text: String
         let detail: String?
         var stopsWork = false
+        var restart: (@MainActor @Sendable () -> Void)?
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 
         init(_ text: String, detail: String? = nil, stopsWork: Bool = false) {
             (self.text, self.detail, self.stopsWork) = (text, detail, stopsWork)
@@ -149,7 +154,7 @@ final class AppServices {
         let (engine, status) = Self.makeSync(sync, store: store, location: location)
         self.sync = engine
         relay = Self.makeRelay(sync, engine, device: mac.hostID)
-        speechClock = SpeechClock(localHost: mac.hostID, reachable: status.reachesMac, alwaysReachable: DebugHooks.args.alwaysReachable, timing: mac.timing)
+        speechClock = SpeechClock(localHost: mac.hostID, reachable: status.reachesMac, alwaysReachable: DebugHooks.alwaysReachable, timing: mac.timing)
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
@@ -193,7 +198,7 @@ final class AppServices {
         let device = UIDevice.current.identifierForVendor?.uuidString
         self.device = device
         relay = Self.makeRelay(sync, engine, device: device)
-        speechClock = SpeechClock(localHost: nil, reachable: status.reachesMac, alwaysReachable: DebugHooks.args.alwaysReachable, timing: timing)
+        speechClock = SpeechClock(localHost: nil, reachable: status.reachesMac, alwaysReachable: DebugHooks.alwaysReachable, timing: timing)
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
@@ -203,7 +208,7 @@ final class AppServices {
         self.pasteboard = pasteboard
         let activitySync: (any SyncControlling)? = if case .iCloud = sync, location.touchesRealWorld { self.sync } else { nil }
         viewer = ViewerKeeper(store: store, sync: self.sync, device: device)
-        if location.touchesRealWorld || DebugHooks.args.liveActivity {
+        if location.touchesRealWorld || DebugHooks.liveActivity {
             cueActivity = CueLiveActivity(
                 store: store, sync: activitySync, device: device, diagnostics: diagnostics, remoteKnown: { [weak self] in self?.knowsActivityState == true }
             ) { [weak self] in
@@ -240,5 +245,12 @@ final class AppServices {
     func reportIssue(_ issue: StartupIssue) {
         Self.log.error("\(issue.text, privacy: .public)：\(issue.detail ?? "", privacy: .public)")
         startupIssues.append(issue)
+    }
+
+    /// 再起停下的那一块：这一条先拿掉，再停就另报一条。
+    func restart(_ issue: StartupIssue) {
+        guard let restart = issue.restart, startupIssues.contains(issue) else { return }
+        startupIssues.removeAll { $0 == issue }
+        restart()
     }
 }

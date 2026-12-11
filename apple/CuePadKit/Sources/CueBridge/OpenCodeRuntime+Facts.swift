@@ -10,7 +10,7 @@ extension OpenCodeRuntime {
         home: home, minimumVersion: AgentVersion(2, 0, 0), installScript: "curl -fsSL https://opencode.ai/v2/install | bash",
         installDirectory: ".opencode/bin", probe: ask,
         brain: { OpenCodeBrain() },
-        skillFolders: ["skills", "skill"], projectFolder: ".opencode", resume: { ["--session", $0] }, compactsAt: compactsAt)
+        skillFolders: ["skills", "skill"], projectFolder: ".opencode", resume: { id, _ in ["--session", id] }, compactsAt: compactsAt)
 
     /// 窗口减预留：缺省一成五，窗口不小于 32K 时至少 16K（compaction.ts）；`compaction.auto` 关了不压缩。自定的预留不认，照缺省。
     nonisolated private static func compactsAt(_ window: Int, _ model: ModelKey?, _ paths: AgentPaths) -> Int? {
@@ -24,15 +24,16 @@ extension OpenCodeRuntime {
         paths.directory(facts.homeVariable) ?? paths.xdg("XDG_CONFIG_HOME", ".config").appending(path: "opencode", directoryHint: .isDirectory)
     }
 
-    /// 不开 MCP、不读工作目录配置、在临时目录里起服务（`OpenCodeClient.serve`）。免费模型不用登录，所以总有模型；一个都没有（用户关掉了免费模型、又没连提供方）是没登录，返回 nil。
+    /// 不开 MCP、不读工作目录配置、在临时目录里起服务（`OpenCodeClient.serve`）。免费模型不用登录，所以总有模型；加载完一个都没有（`OpenCodeClient.loadedModels`：
+    /// 用户关掉了免费模型、又没连提供方）是没登录，返回 nil。
     nonisolated private static func ask(_ executable: URL, _ probe: AgentProbe) async throws -> MacAgent? {
         let config = jsonString(["policies": [["action": "integration.use", "resource": "mcp:*", "effect": "deny"]]])
-        let overrides = probe.paths.environment.merging(["OPENCODE_CONFIG_CONTENT": config, "OPENCODE_DISABLE_PROJECT_CONFIG": "1"]) { $1 }
+        let overrides = probe.paths.launchEnvironment(of: .opencode).merging(["OPENCODE_CONFIG_CONTENT": config, "OPENCODE_DISABLE_PROJECT_CONFIG": "1"]) { $1 }
         let (process, client) = try await OpenCodeClient.serve(
             executable, environment: probe.locator.environment(launching: executable, overrides: overrides),
             directory: FileManager.default.temporaryDirectory)
         return try await withStopped(process, stop: { await $0.stop() }) { _ in
-            let models = try await client.get(OpenCodeData<[OpenCodeModel]>.self, "/api/model").data
+            let models = try await client.loadedModels(timing: probe.timing)
             let model = try await client.get(OpenCodeData<OpenCodeModel?>.self, "/api/model/default").data
             return models.isEmpty ? nil : MacAgent(kind: .opencode, model: model?.key, models: models.map(\.option))
         }

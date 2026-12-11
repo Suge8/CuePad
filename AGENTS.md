@@ -13,5 +13,5 @@ Native Swift app for macOS, iOS and iPadOS. Module map and glossary: [docs/ARCHI
 
 This section is for people with push access to Suge8/CuePad (`gh api repos/Suge8/CuePad --jq .permissions.push` prints `true`). Everyone else delivers a pull request as described in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) and skips this section: `xc.sh signoff`, `land`, `release`, `provision`, `real` and `diag` need the maintainer's credentials or data.
 
-- Delivery is merging to main: push, open a PR, `xc.sh signoff`, `xc.sh land`. Merging to main ships the Mac app; iOS and other public releases happen only when the user explicitly asks.
+- Delivery is merging to main: push, open a PR, `xc.sh signoff`, `xc.sh land`. Merging to main ships a Mac beta (to Macs that opted into beta updates); promoting a beta to everyone (`xc.sh release promote`), iOS and other public releases happen only when the user explicitly asks.
 - When the user corrects a matter of taste: if the pattern is recognizable in code, add a rule to `apple/scripts/lint_forbid.sh`; otherwise record it in apple/App/AGENTS.md. Each rule lives in one place.

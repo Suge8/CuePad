@@ -207,7 +207,7 @@ extension LoopLayer: NSViewRepresentable {
 /// 也不看窗口有没有焦点：人在别的 App 里瞟一眼，在做事的就该在动。出屏、iOS 进后台的层渲染服务本来不画。
 @propertyWrapper struct LoopsPlay: DynamicProperty {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageActive) private var pageActive
+    @PageActive private var pageActive
 
     var wrappedValue: Bool { pageActive && !reduceMotion && !LowPowerMode.shared.isOn }
 }

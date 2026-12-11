@@ -45,6 +45,6 @@ extension Workspace {
 
     func interrupt(focused: Column?) {
         guard let session = interruptible(focused: focused) else { return }
-        Task { await stop(session) }
+        Task { await stop(SessionAddress(session)) }
     }
 }

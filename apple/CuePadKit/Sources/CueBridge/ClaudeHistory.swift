@@ -5,16 +5,14 @@ import Foundation
 
 /// CuePad 送进去的话：托管进程的 stream-json 把投送请求 id 当作这条消息的 `uuid`（插进去的是 `source_uuid`）。
 enum ClaudeHistory {
-    static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
-        cp.seq += 1
-        guard let data = raw.borrowedData else { return }
-        guard let line = try? decoder.decode(Line.self, from: data) else { return transcript.unreadable(&cp) }
-        let time = line.timestamp.flatMap { try? Date($0, strategy: timestampStyle) }
-        if let time { cp.lastActivity = time }
+    static let ingest = SessionFileFormat.lines(
+        decode: { try? decoder.decode(Line.self, from: $0) }, time: { $0.timestamp.flatMap { try? Date($0, strategy: timestampStyle) } }, read: read)
+
+    private static func read(_ line: Line, at: Date, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
         if cp.sessionID == nil { cp.sessionID = line.sessionId }
         if cp.cwd == nil { cp.cwd = line.cwd }
         guard line.isSidechain != true else { return }
-        let entry = History.Entry(id: line.uuid ?? "\(cp.seq)", seq: cp.seq, at: time ?? cp.lastActivity ?? .distantPast)
+        let entry = History.Entry(id: line.uuid ?? "\(cp.seq)", seq: cp.seq, at: at)
         switch line.type {
         case "custom-title":
             cp.named(line.customTitle, byYou: true)

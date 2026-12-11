@@ -17,13 +17,10 @@ import Foundation
 enum DshHistory {
     static let fileName = "session.v4.jsonl"
 
-    static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
-        cp.seq += 1
-        guard let bytes = raw.borrowedData else { return }
-        guard let line = try? decoder.decode(Line.self, from: bytes) else { return transcript.unreadable(&cp) }
-        let time = (line.time ?? line.createdAt).map { Date(timeIntervalSince1970: $0 / 1000) }
-        if let time { cp.lastActivity = time }
-        let at = time ?? cp.lastActivity ?? .distantPast
+    static let ingest = SessionFileFormat.lines(
+        decode: { try? decoder.decode(Line.self, from: $0) }, time: { ($0.time ?? $0.createdAt).map { Date(timeIntervalSince1970: $0 / 1000) } }, read: read)
+
+    private static func read(_ line: Line, at: Date, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
         let data = line.data
         let entry = History.Entry(id: data?.id ?? data?.message?.id ?? "\(cp.seq)", seq: cp.seq, at: at)
         switch line.type {

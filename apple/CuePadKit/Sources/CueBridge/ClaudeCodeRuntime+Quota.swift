@@ -18,7 +18,7 @@ extension ClaudeCodeRuntime {
         var plan: String?
         do {
             guard let claude = await claude() else { throw AgentRuntimeError.notInstalled(.claudeCode) }
-            let environment = await locate().environment(launching: claude, overrides: paths.environment)
+            let environment = await locate().environment(launching: claude, overrides: paths.launchEnvironment(of: .claudeCode))
             let ran = await ChildProcess.attemptKeepingErrors(claude, ["auth", "status", "--json"], environment: environment, timeout: AgentTimeouts.probe)
             guard case .finished(_, let output) = ran.attempt, let auth = JSONValue.parse(Data(output.utf8)) else {
                 throw ClaudeQuotaError.unreadable(ran.errors.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")

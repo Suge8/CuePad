@@ -48,12 +48,21 @@ extension AppServices {
     }
 
     /// 跟着一件后台的事；它出错停下时按 `stopped` 那句报出来（`StartupIssue`），原始错误留给诊断。
-    func follow(stopping stopped: @escaping @MainActor () -> String, stopsWork: Bool = false, _ body: @escaping @MainActor () async throws -> Void) {
-        follow {
+    /// `restartable`：`body` 再跑一遍就是把这一块重新起来（每次自己订阅、自己建状态，不接着用上一遍留下的流），报出的那条带"重试"。
+    func follow(
+        stopping stopped: @escaping @MainActor () -> String, stopsWork: Bool = false, restartable: Bool = false,
+        _ body: @escaping @MainActor () async throws -> Void
+    ) {
+        follow { [weak self] in
             do {
                 try await body()
             } catch where !Task.isCancelled {
-                self.reportIssue(StartupIssue(stopped(), error, stopsWork: stopsWork))
+                guard let self else { return }
+                var issue = StartupIssue(stopped(), error, stopsWork: stopsWork)
+                if restartable {
+                    issue.restart = { [weak self] in self?.follow(stopping: stopped, stopsWork: stopsWork, restartable: true, body) }
+                }
+                self.reportIssue(issue)
             } catch {}
         }
     }

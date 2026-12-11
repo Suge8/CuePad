@@ -4,8 +4,8 @@ import SwiftUI
 /// 这个会话此刻做不到的不露出，规则同 `MacDelivery`。
 /// 等你确认时文字型问题它就是作答框（只收文字）；选择、确认型收成一行"先在上面作答"，这里答不了的写明要去哪回答——都不发自由文本（Pi 不答完题不会去看，消息会一直挂着）。
 /// 同步到不了 Mac 时照样发：写下就排着，恢复后自动发出，同对 Cue 说的话（为什么不通只在同步那一处说）；停止要当场生效，那时停用。按下就清空输入框，请求马上贴到对话末尾，不等上传。
-struct ReplyBar: View {
-    let session: SessionState
+struct ReplyBar: View, Equatable {
+    let session: ReplyFacts
     let config: ConfigShown?
     let catalog: AgentCatalog?
     let stopping: Bool
@@ -19,14 +19,20 @@ struct ReplyBar: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @Environment(\.sendFlight) private var flight
     @Environment(\.replyCompact) private var compact
     @State private var sentCount = 0
     @FocusState private var focused: Bool
-    @Environment(\.panelCovered) private var covered
+    @PanelCovered private var covered
     @State private var opening: ConfigPick?
     @State private var asleepNote = BubbleSwitch()
+
+    /// 两个动作只往页上递（跟随对话、记下发出），不参与比较。
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.session == b.session && a.config == b.config && a.catalog == b.catalog && a.stopping == b.stopping && a.commandProgress == b.commandProgress
+            && a.sending == b.sending && a.recall == b.recall && a.previews == b.previews && a.cache == b.cache
+    }
 
     private var draft: ComposerDraft {
         get { services.settings.replyDraft(for: session.id) }
@@ -47,7 +53,7 @@ struct ReplyBar: View {
 
     private var models: [ModelOption] { catalog?.models ?? [] }
 
-    private var reply: ReplyMode { MacDelivery.reply(to: session) }
+    private var reply: ReplyMode { session.reply }
 
     private var answering: Question? {
         if case .answer(let question) = reply { question } else { nil }
@@ -57,16 +63,13 @@ struct ReplyBar: View {
     private var commands: [SlashCommand] { answering == nil ? catalog?.commands ?? [] : [] }
     private var reachable: Bool { services.syncing.reachesHost }
     /// 发不到那台 Mac：关了手机遥控，或没开。
-    private var macOff: MacUnreachable? {
-        if let mac = session.remoteOff(at: services.speech) { return MacUnreachable(mac: mac, remoteOff: true) }
-        return session.macOff(at: services.speech).map { MacUnreachable(mac: $0, remoteOff: false) }
-    }
+    private var macOff: MacUnreachable? { session.off }
     private var hasDraft: Bool { !draft.isEmpty(accepting: accepts) }
     private var canSend: Bool { hasDraft }
     private var canStop: Bool { session.canStop }
-    private var shownSending: Bool { !hasDraft && !canStop && (workspace.launching.contains(SendingTarget(session)) || sending) }
+    private var shownSending: Bool { !hasDraft && !canStop && (workspace.launching.contains(SendingTarget(session.address)) || sending) }
     private var glyph: SendGlyph.Phase { canSend ? .ready : shownSending ? .sending : .idle }
-    private var commandLine: String? { commands.isEmpty ? nil : Slash.line(of: draft, in: commands, for: session) }
+    private var commandLine: String? { commands.isEmpty ? nil : Slash.line(of: draft, in: commands, agent: session.address.agent) }
     private var button: ReplyButton? { MacDelivery.button(for: session, hasDraft: hasDraft, command: commandLine != nil) }
 
     var body: some View {
@@ -81,7 +84,7 @@ struct ReplyBar: View {
                 }
             }
         }
-        .onAppear { focused = takesAsk() && composes && active && !covered || DebugHooks.args.layoutOpts.modelMenu }
+        .onAppear { focused = takesAsk() && composes && active && !covered || DebugHooks.modelMenu }
         .onChange(of: workspace.replyFocus) { if takesAsk(), composes { focused = true } }
     }
 
@@ -111,7 +114,7 @@ struct ReplyBar: View {
                     if !draft.notes.isEmpty { ReplyNoteStack(notes: draft.notes, previews: previews, reveal: revealNote, remove: removeNote) }
                 },
                 tools: {
-                    if hasTools, let config { SessionConfigControls(session: session, models: models, shown: config, cache: cache, opening: $opening) }
+                    if hasTools, let config { SessionConfigControls(session: session.address, working: session.working, models: models, shown: config, cache: cache, opening: $opening) }
                 },
                 send: { sendControl }
             )
@@ -205,7 +208,7 @@ struct ReplyBar: View {
         }
     }
 
-    private var interrupts: Bool { session.runtimeState.known?.isTurnRunning == true }
+    private var interrupts: Bool { session.turnRunning }
     private static let interruptNote = String(localized: "会打断这一轮，以这句接着做")
     private var sendNote: String { interrupts ? Self.interruptNote : "" }
 
@@ -221,19 +224,19 @@ struct ReplyBar: View {
         ended ? "唤醒会话" : "回复 \(session.title)"
     }
 
-    private var ended: Bool { session.state == .known(.ended) }
+    private var ended: Bool { session.ended }
     private var wakes: Bool { ended && answering == nil && (compact || draft.attachments.isEmpty && draft.files.isEmpty) }
 
     private func answer() {
         guard canSend, answering != nil else { return }
-        workspace.answer(session, from: box)
+        workspace.answer(session.address, from: box)
         didSend()
     }
 
     private var box: Binding<ComposerDraft> { services.settings.replyDraftBinding(for: session.id) }
 
     private func stop() {
-        Task { await workspace.stop(session) }
+        Task { await workspace.stop(session.address) }
     }
 
     private func removeNote(_ note: ReplyNote) { services.settings.removeReplyNote(note.id, in: session.id) }
@@ -242,12 +245,12 @@ struct ReplyBar: View {
         guard canSend else { return }
         let id = UUID()
         if commandLine == nil { flight?.depart(draft, as: id) }
-        workspace.reply(to: session, commands: commands, from: box, accepting: accepts, mode: mode, card: draft.attachments.first?.card, as: id)
+        workspace.reply(to: session.address, commands: commands, from: box, accepting: accepts, mode: mode, card: draft.attachments.first?.card, as: id)
         didSend()
     }
 }
 
-struct MacUnreachable {
+nonisolated struct MacUnreachable: Equatable {
     let mac: String
     let remoteOff: Bool
 

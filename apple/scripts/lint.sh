@@ -47,7 +47,7 @@ fi
 
 # 调试目录与产品同一个 target：文件不整个包在 DEBUG 里，Debug 构建与测试照过，Release 编不过或把调试代码发出去（350b9a47）。
 # DebugHooks*.swift 是两种构建共用的入口，例外
-for file in App/Sources/UI/Debug/*.swift; do
+for file in $(find App/Sources/UI/Debug -name '*.swift' | sort); do
   case "${file##*/}" in DebugHooks*.swift) continue ;; esac
   first="$(grep -m1 -E '^[[:space:]]*#if\b' "$file" || true)"
   [[ "$first" == *DEBUG* ]] && continue

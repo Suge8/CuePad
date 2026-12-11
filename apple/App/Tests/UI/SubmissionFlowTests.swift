@@ -24,7 +24,7 @@ struct SubmissionFlowTests {
         box.wrappedValue = ComposerDraft(text: "  咖啡\n", files: [file], attachments: [outbox], notes: [note])
         let workspace = Workspace(services: app.services)
 
-        let sending = workspace.answer(session, from: box)
+        let sending = workspace.answer(SessionAddress(session), from: box)
         #expect(box.wrappedValue.text.isEmpty)
         await sending.value
 
@@ -45,7 +45,7 @@ struct SubmissionFlowTests {
             .failed(.verbatim("Agent 拒绝停止"))
         }
         try await executor.start()
-        await workspace.stop(session)
+        await workspace.stop(SessionAddress(session))
         await executor.stop()
         #expect(workspace.notice?.isError == true)
         #expect(workspace.notice?.text.visible.contains("Agent 拒绝停止") == true)

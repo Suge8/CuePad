@@ -74,9 +74,8 @@ extension RealClaudeHostTests {
             #expect(!FileManager.default.fileExists(atPath: touched.path), "没答之前不跑")
             try await testbed.bridge.answer(.confirmed(true), to: try #require(permission.promptID), in: id)
 
-            try await eventually("命令跑成、这一轮做完") {
-                FileManager.default.fileExists(atPath: touched.path) && testbed.bridge.session(id: id)?.state == .settled
-            }
+            // 等事件流里收到歇下（下面数的是它），不等桥上的快照：快照先变，记事件的那一路在负载高时晚到
+            try await eventually("命令跑成、这一轮做完") { FileManager.default.fileExists(atPath: touched.path) && log.states.last == .settled }
             try await testbed.waitForDraftLanded(id)
             let said = try testbed.transcript(testbed.bridge.session(id: id)?.sessionFile).messages
             #expect(said.last?.text == "DONE", "\(said.map(\.text))")

@@ -117,7 +117,7 @@ extension View {
 
 private struct Reveals: ViewModifier {
     let ledger: RevealLedger
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
@@ -132,22 +132,44 @@ nonisolated struct RevealFrame {
     let t: Double
     let pen: Double
 
+    init(clock: RevealClock, t: Double, speaking: Bool, breathes: Bool) {
+        self.clock = clock
+        self.t = t
+        pen = Self.pen(clock, at: t, speaking: speaking, breathes: breathes)
+    }
+
     var head: Double { clock.head(t) }
+    /// 显影做完的位置：它之前的字都已冷却成墨，画法与不出字时一样。
+    var developed: Double { clock.head(t - Motion.Reveal.develop) }
+
+    private static func pen(_ clock: RevealClock, at t: Double, speaking: Bool, breathes: Bool) -> Double {
+        guard clock.head(t) >= Double(clock.length) else { return 1 }
+        if speaking { return breathes ? 0.55 + 0.45 * cos((t - clock.settles) * 4.2) : 1 }
+        return max(0, 1 - (t - clock.settles) / Motion.Reveal.penFade)
+    }
 }
 
-/// 一个 `Text` 的出字：它每一段（`\n` 隔开）在整段话里的起点，与它最后一个字之后的位置。
+/// 一个出字中的 `Text` 排好的有字的行，与每行所在那一段在整段话里的起点。
 /// 系统给字形的位置每段从 0 数起（Xcode 27 实测），一行的开头不比上一行的结尾靠后、或上一行是空行，就是新的一段。
-nonisolated struct RevealRenderer: TextRenderer {
-    let frame: RevealFrame
-    let starts: [Int]
-    let end: Int
-    let cell: CGFloat
-    let hot: Color
-    let warm: Color
+/// 由画定住那几行的那一层（`SettledLines`）每画一遍记下，出字那一层（`RevealingText`）逐帧照着画还在长的那几行。
+nonisolated final class RevealLines: @unchecked Sendable {
+    nonisolated struct Line {
+        let line: Text.Layout.Line
+        let base: Int
+        let low: Int
+        let high: Int
 
-    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        let t = frame.t, head = frame.head, developed = frame.clock.head(t - Motion.Reveal.develop)
-        var paragraph = -1, previous: Int?, tip: CGRect?
+        /// 这一行最后一个字之后的位置（整段话里）。
+        var end: Int { base + high + 1 }
+    }
+
+    private let lock = NSLock()
+    private var stored: [Line] = []
+
+    var lines: [Line] { lock.withLock { stored } }
+
+    func store(_ layout: Text.Layout, starts: [Int]) {
+        var lines: [Line] = [], paragraph = -1, previous: Int?
         for line in layout {
             guard let first = line.first?.characterIndices.first, let last = line.last?.characterIndices.last else {
                 paragraph += 1
@@ -157,16 +179,58 @@ nonisolated struct RevealRenderer: TextRenderer {
             let low = Self.offset(first), high = Self.offset(last)
             if previous.map({ low <= $0 }) ?? true { paragraph += 1 }
             previous = high
-            let base = starts[min(paragraph, starts.count - 1)]
-            if Double(base + low) >= head { continue }
-            if Double(base + high) < developed {
-                context.draw(line)
-                tip = line.last?.last?.typographicBounds.rect ?? tip
+            lines.append(Line(line: line, base: starts[min(paragraph, starts.count - 1)], low: low, high: high))
+        }
+        lock.withLock { stored = lines }
+    }
+
+    /// `CharacterIndex` 是包着一个整数的冻结结构，没有公开取值的口子。
+    private static func offset(_ index: Text.Layout.CharacterIndex) -> Int { unsafeBitCast(index, to: Int.self) }
+}
+
+/// 出字的 `Text` 本身：只画整行都在 `inked` 之前的行（画法同不出字），顺手记下排好的行（`RevealLines`）。
+/// `inked` 只在又有一行冷却下来时变，这一层一秒重画几次，不逐帧排版、重画整段。
+nonisolated struct SettledLines: TextRenderer {
+    let inked: Int
+    let starts: [Int]
+    let lines: RevealLines
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        lines.store(layout, starts: starts)
+        for line in lines.lines where line.end <= inked { context.draw(line.line) }
+    }
+}
+
+/// 还在长的那几行与笔尖：盖在 `Text` 上的一块画布逐帧画（`RevealingText`），用 `Text` 自己排好的行，与它画的同一处、同一套字形。
+nonisolated struct RevealPainter {
+    let frame: RevealFrame
+    /// 这个 `Text` 第一个字在整段话里的位置、最后一个字之后的位置。
+    let start: Int
+    let end: Int
+    let cell: CGFloat
+    let hot: Color
+    let warm: Color
+
+    /// 画到 `Text` 的框外多远：光晕（外扩 8、模糊 4）与笔尖。画布只画自己框里的，比 `Text` 大这一圈。
+    static let bleed: CGFloat = 12
+
+    /// 笔尖在这个 `Text` 里：出到了它、还没出过它的末尾，笔尖还没淡完。
+    var penHere: Bool { frame.pen > 0 && Double(start) < frame.head && frame.head <= Double(end) + 1 }
+
+    /// 画 `Text` 没画的那些行：有字在 `inked` 之后的。
+    func draw(_ lines: [RevealLines.Line], inked: Int, in context: inout GraphicsContext) {
+        let t = frame.t, head = frame.head, developed = frame.developed
+        var tip = lines.last { $0.end <= inked }?.line.last?.last?.typographicBounds.rect
+        for item in lines where item.end > inked {
+            if Double(item.base + item.low) >= head { continue }
+            if Double(item.base + item.high) < developed {
+                context.draw(item.line)
+                tip = item.line.last?.last?.typographicBounds.rect ?? tip
                 continue
             }
-            for run in line {
+            for run in item.line {
                 for slice in run {
-                    guard let index = slice.characterIndices.first.map({ base + Self.offset($0) }), let p = frame.clock.progress(index, at: t) else { continue }
+                    guard let index = slice.characterIndices.first.map({ item.base + Self.offset($0) }), let p = frame.clock.progress(index, at: t) else { continue }
                     tip = slice.typographicBounds.rect
                     if p >= 1 {
                         context.draw(slice)
@@ -177,7 +241,7 @@ nonisolated struct RevealRenderer: TextRenderer {
                 }
             }
         }
-        if let tip, frame.pen > 0, Double(starts[0]) < head, head <= Double(end) + 1 { pen(after: tip, in: &context) }
+        if let tip, penHere { pen(after: tip, in: &context) }
     }
 
     /// 浮上来、网点聚成实心、从玫红经紫冷却回字自己的颜色，刚落下那一下带一点光。
@@ -213,7 +277,6 @@ nonisolated struct RevealRenderer: TextRenderer {
         caret.fill(Capsule().path(in: bar), with: .color(warm))
     }
 
-    /// `CharacterIndex` 是包着一个整数的冻结结构，没有公开取值的口子。
     private static func offset(_ index: Text.Layout.CharacterIndex) -> Int { unsafeBitCast(index, to: Int.self) }
 
     private static func smooth(_ x: Double) -> Double {

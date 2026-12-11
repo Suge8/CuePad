@@ -28,8 +28,11 @@ public struct AgentPaths: Sendable, Equatable {
         xdg("XDG_STATE_HOME", ".local/state").appending(path: "opencode/service.json")
     }
 
+    /// 起这家 Agent 给它的环境，盖在 CuePad 自己的环境上（`ExecutableLocator.environment`）：托管、问模型、登录、在终端里接着都用这一份，
+    /// 各处起的它读写同一个配置目录。Pi 另带它连 CuePad 的环境（`PiPaths.launchEnvironment`）。
     func launchEnvironment(of kind: AgentKind) -> [String: String] {
-        environment.merging([kind.facts.homeVariable: home(of: kind).path]) { $1 }
+        let own = kind == .pi ? pi.launchEnvironment : kind.facts.setsHome ? [kind.facts.homeVariable: home(of: kind).path] : [:]
+        return environment.merging(own) { $1 }
     }
 
     func directory(_ variable: String) -> URL? {
@@ -71,6 +74,9 @@ public struct AgentFacts: Sendable {
     public var installPrerequisite: InstallPrerequisite?
     /// 没有的只能在它的终端界面里登录。
     public var login: AgentLogin?
+    /// 起它时把它的配置目录写进 `homeVariable`（没设时它自己的缺省也是这里，写明了与 CuePad 认的一定一致）。
+    /// Claude Code 不写：设了它就到那个目录里找 `.claude.json`，与没设时的 `~/.claude.json` 不是一份；OpenCode 的是在缺省之外再读的一处；Agy 的是 HOME。
+    var setsHome = false
     var homeMeansInstalled = true
     var sessionFiles: SessionFileFormat?
     var releasesIdleHosted = false
@@ -81,12 +87,16 @@ public struct AgentFacts: Sendable {
     var sharesLibrary = true
     var skillFolders = ["skills"]
     let projectFolder: String
-    /// 在终端里接着这个会话的参数（会话 id 是它自己的），工作目录是会话的
-    public let resume: @Sendable (_ session: String) -> [String]
+    /// 在终端里接着这个会话的参数，工作目录是会话的；托管时靠命令行接着的几家（Claude Code、Pi）起进程也用它。会话 id 是它自己的，文件是它的会话文件。
+    /// 没有终端界面的（dsh 只有网页与一次性的 headless）没有。
+    public let resume: Resume?
+    public typealias Resume = @Sendable (_ id: String, _ file: String) -> [String]
     var selfManagedSkills: String?
     var instructionsFile = "AGENTS.md"
     var globalReads = ["AGENTS.md"]
     var readsFirstOnly = true
+    /// 压缩线按上游的规则与用户的设置算（读它的配置文件，缺省是上游源码里的数）：这几家问不到它自己算好的那一个。
+    /// 问得到的（Claude Code 的 `get_context_usage`、Pi 桥扩展经 Pi 自己的设置解析）随上下文用量报来，没有这一项。
     var compactsAt: (@Sendable (_ window: Int, ModelKey?, AgentPaths) -> Int?)?
 }
 
@@ -117,6 +127,8 @@ public protocol AgentRuntime: AnyObject {
         in directory: URL, launchToken: String, name: String?, model: ModelKey?, thinking: ThinkingLevel?
     ) async throws -> Session.ID
     func resume(_ session: IndexedSession) async throws -> Session.ID
+    /// 这个会话在 CuePad 起的进程都退了才回：结束、让出时先下桥，进程还要收一会儿（`HostedProcesses`）。交给终端接着之前等它，两个进程不同时写一个会话
+    func released(_ sessionID: String) async
     func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
     /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）与侧栏里点项目、从项目开新会话时调：会话既不落文件、也没有事件可跟的家趁这时重列
@@ -130,6 +142,7 @@ public protocol AgentRuntime: AnyObject {
 
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
+    public func released(_ sessionID: String) async {}
     public func recheck() {}
     public func refreshQuota() async throws {}
     public var quotaSources: [String] { [] }

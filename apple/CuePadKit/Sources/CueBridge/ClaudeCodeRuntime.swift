@@ -60,16 +60,17 @@ public final class ClaudeCodeRuntime: AgentRuntime {
             // Claude Code 接着会话时用配置里的模型，不记得这个会话里换过的：带上 CuePad 记下的
             let model = try? await store.lastModel(ofSession: session.id)
             return try await launch(
-                sessionID: session.id, arguments: ["--resume", session.id] + (model.map { ["--model", $0.id] } ?? []), model: model,
+                sessionID: session.id, arguments: Self.resumeArguments(session.id, session.path) + (model.map { ["--model", $0.id] } ?? []), model: model,
                 in: directory, launchToken: nil, known: await remembered(session.id), admission: admission)
         }
     }
 
-    /// 不自己补 `CLAUDE_CONFIG_DIR`：设了它 Claude Code 就到那个目录里找 `.claude.json`，与没设时的 `~/.claude.json` 不是一份。
+    public func released(_ sessionID: String) async { await hosted.vacate(sessionID) }
+
     private func executable() async throws -> (url: URL, environment: [String: String]) {
         guard let claude = await claude() else { throw AgentRuntimeError.notInstalled(.claudeCode) }
         let locator = await locate()
-        return (claude, locator.environment(launching: claude, overrides: paths.environment))
+        return (claude, locator.environment(launching: claude, overrides: paths.launchEnvironment(of: .claudeCode)))
     }
 
     private func launch(

@@ -65,7 +65,7 @@ final class OpenCodeBrain: HostedSession {
             try await withDeadline(AgentTimeouts.launch, orThrow: HostedSessionError.rejected(String(localized: "CuePad 的 MCP 服务没有及时连上"))) {
                 try await self.mcpReady(client)
             }
-            models = try await client.get(OpenCodeData<[OpenCodeModel]>.self, "/api/model", directory: directory).data
+            models = try await client.loadedModels(directory: directory, timing: config.timing)
             let model = if let ref = config.model { try find(ref) } else {
                 try await client.get(OpenCodeData<OpenCodeModel?>.self, "/api/model/default", directory: directory).data
             }

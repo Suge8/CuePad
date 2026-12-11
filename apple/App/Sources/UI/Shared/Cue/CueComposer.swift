@@ -18,7 +18,7 @@ struct CueComposer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sendFlight) private var flight
     @FocusState private var focused: Bool
-    @Environment(\.panelCovered) private var covered
+    @PanelCovered private var covered
     @State private var launch = RelayLaunch()
     @State private var target = CueBarTarget.cue
     @State private var project = Project.defaultID
@@ -51,7 +51,7 @@ struct CueComposer: View {
             #endif
             .onChange(of: opens, initial: true) {
                 if !hasDraft { target = .cue }
-                if !covered, opens != nil || style == .page && DebugHooks.args.cueOpts.focus { focused = true }
+                if !covered, opens != nil || style == .page && DebugHooks.cueFocus { focused = true }
             }
             .onChange(of: takesFocusRequests && workspace.cueFocusPending, initial: true) { _, pending in
                 guard pending, !covered else { return }

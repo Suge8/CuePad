@@ -21,32 +21,37 @@ struct DiagnosticRows: View {
         #if os(iOS)
         if services.diagnostics.canSend { SendLogsRow() }
         #endif
-        ForEach(Array(services.startupIssues.enumerated()), id: \.offset) { _, issue in IssueRow(issue: issue) }
+        ForEach(services.startupIssues) { IssueRow(issue: $0) }
     }
 }
 
 /// 后台停了的一块：那句人话是名字，原始错误进问号气泡，发给开发者时能整段复制。
 private struct IssueRow: View {
     let issue: AppServices.StartupIssue
+    @Environment(AppServices.self) private var services
 
     var body: some View {
         if let detail = issue.detail {
-            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { EmptyView() } help: {
+            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { retry } help: {
                 SettingBubble(title: "详情") {
                     Text(detail).font(Typography.caption.monospaced()).alwaysSelectable()
                 }
             }
         } else {
-            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { EmptyView() }
+            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { retry }
         }
+    }
+
+    @ViewBuilder private var retry: some View {
+        if issue.restart != nil { Button("重试") { services.restart(issue) }.settingAction() }
     }
 }
 
 private struct CrashRow: View {
     let report: CrashReport
-    @State private var showing = BubbleSwitch(open: DebugHooks.args.crashSheet)
+    @State private var showing = BubbleSwitch(open: DebugHooks.crashSheet)
     #if os(iOS)
-    @State private var sheet = DebugHooks.args.crashSheet
+    @State private var sheet = DebugHooks.crashSheet
     #endif
 
     var body: some View {

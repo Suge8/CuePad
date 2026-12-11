@@ -1,12 +1,12 @@
 import CueSync
 import SwiftUI
 
-/// 更新钮：侧栏底下那排（手机在页头那一排）。有一版下好了、点了在等会断的会话做完、要你在 Sparkle 的窗里确认，
-/// 或这台旧到停了同步时才出现，点开挨着它长出气泡，主钮就是下一步。平时不占位，不弹窗。
+/// 更新钮：侧栏底下那排（手机在页头那一排）。Mac 上一开始下新版就出现、在原处转着，下好长成"新版已就绪"；
+/// 点了在等会断的会话做完、要你在 Sparkle 的窗里确认、没下成，或这台旧到停了同步时也在。点开挨着它长出气泡，主钮就是下一步。平时不占位，不弹窗。
 struct UpdateButton: View {
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var detail = BubbleSwitch()
+    @State private var detail = BubbleSwitch(open: DebugHooks.updateOpen)
 
     var body: some View {
         let offer = UpdateOffer(services)
@@ -28,9 +28,46 @@ private struct UpdateGlyph: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Label { Text(verbatim: String(localized: offer.title)) } icon: { Image(.updates).foregroundStyle(offer.blocksSync ? palette.waiting : palette.signature) }
+        Label { Text(verbatim: String(localized: offer.title)) } icon: {
+            ZStack {
+                switch offer {
+                #if os(macOS)
+                case .update(.downloading, _): DownloadMark().transition(Self.grows)
+                case .update(.failed, _): Image(.updates).foregroundStyle(palette.failure).transition(Self.grows)
+                #endif
+                default: Image(.updates).foregroundStyle(offer.blocksSync ? palette.waiting : palette.signature).transition(Self.grows)
+                }
+            }
+        }
+    }
+
+    /// 转着的圈收进徽章的圈里：下好那一刻是同一个圈长实了
+    private static let grows = AnyTransition.opacity.combined(with: .scale(scale: 0.7))
+}
+
+#if os(macOS)
+/// 在下：徽章的圈换成转着的圈，箭头留在里面（同一个图形的两半，下好时合回徽章）。字节进度 Sparkle 不报（`SparkleUpdater`），转圈不装作有进度。
+private struct DownloadMark: View {
+    @Environment(\.palette) private var palette
+    @LoopsPlay private var spins
+    private static let side: CGFloat = 16
+
+    var body: some View {
+        ZStack {
+            if spins {
+                LoopLayer(kind: .orbit, color: palette.signature)
+            } else {
+                let width = Self.side * 0.14
+                Circle().stroke(palette.track, lineWidth: width)
+                    .overlay { Circle().trim(from: 0, to: 0.3).stroke(palette.signature, style: StrokeStyle(lineWidth: width, lineCap: .round)) }
+                    .padding(width / 2)
+            }
+            Image(.toLatest).font(Glyph.at(Self.side * 0.56)).foregroundStyle(palette.signature)
+        }
+        .frame(width: Self.side, height: Self.side)
     }
 }
+#endif
 
 /// 更新钮此刻代表的事，从更新器（Mac）与同步状态推出来，不另存。
 enum UpdateOffer: Equatable {
@@ -64,6 +101,9 @@ enum UpdateOffer: Equatable {
     var title: LocalizedStringResource {
         switch self {
         #if os(macOS)
+        case .update(.downloading(_, false), _): "正在下载新版"
+        case .update(.downloading(_, true), _): "正在准备新版"
+        case .update(.failed, _): "新版没下载成"
         case .update(.waiting(_, let busy), _): "等 \(busy) 个 Agent 做完再装"
         case .update(.confirm, _): "有新版"
         case .update: "新版已就绪"
@@ -84,7 +124,10 @@ private struct UpdateDetail: View {
         VStack(alignment: .leading, spacing: Spacing.item) {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 Text(verbatim: String(localized: offer.title)).font(Typography.secondaryBold).foregroundStyle(palette.ink)
-                ForEach(lines, id: \.self) { Text($0).font(Typography.meta).foregroundStyle(palette.ink2) }
+                // 没下成的原因是系统的原话，可能很长：按这个宽折行，不撑宽气泡（气泡按理想尺寸量，`idealWidth` 让字在量的时候就按它折）
+                ForEach(lines, id: \.self) {
+                    Text($0).font(Typography.meta).foregroundStyle(palette.ink2).frame(idealWidth: 280, alignment: .leading)
+                }
             }
             if let step {
                 Button(step) {
@@ -103,6 +146,9 @@ private struct UpdateDetail: View {
         switch offer {
         #if os(macOS)
         case .update(.ready(let version), _), .update(.confirm(let version), _): lines.append("CuePad \(version.name)")
+        case .update(.downloading(let version, _), _):
+            lines += ["CuePad \(version.name)", String(localized: "下好了在这里装，不装就在退出时自动装")]
+        case .update(.failed(let version, let reason), _): lines += ["CuePad \(version.name)", reason]
         case .update(.waiting, _): lines.append(String(localized: "它们空下来就自动重启更新"))
         #endif
         case .behind: lines.append(String(localized: "别的设备已用新版，这台更新后接着同步"))
@@ -121,7 +167,8 @@ private struct UpdateDetail: View {
         case .update(.ready, _): "重启更新"
         case .update(.waiting, _): "现在就装"
         case .update(.confirm, _): "安装…"
-        case .behind: nil
+        case .update(.failed, _): "重试"
+        case .update(.downloading, _), .behind: nil
         #else
         case .behind: "在 TestFlight 里更新"
         #endif

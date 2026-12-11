@@ -14,7 +14,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
     private let words: (Item, EdgeIndexCell) -> Words
     private let overflow: ([Item.ID]) -> Overflow
     @Environment(\.palette) private var palette
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: Phase
     @State private var under: Item.ID?
@@ -47,7 +47,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
         self.mark = mark
         self.words = words
         self.overflow = overflow
-        _phase = State(initialValue: DebugHooks.args.indexEdge == edge ? .pinned : .shut)
+        _phase = State(initialValue: DebugHooks.indexEdge == edge ? .pinned : .shut)
     }
 
     private var expanded: Bool { phase != .shut }

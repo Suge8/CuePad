@@ -15,7 +15,7 @@ struct CaptureComposer: View {
     @Environment(\.palette) private var palette
     @State private var saving = false
     @FocusState private var focused: Bool
-    @Environment(\.panelCovered) private var covered
+    @PanelCovered private var covered
 
     private var project: UUID { state.project ?? defaultProject ?? Project.defaultID }
 

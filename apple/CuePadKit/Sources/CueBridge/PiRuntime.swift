@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 public final class PiRuntime: AgentRuntime {
     private let bridge: Bridge
-    private let paths: PiPaths
+    private let paths: AgentPaths
     private let brief: SessionBrief
     private let pi: @Sendable () async -> URL?
     private let locate: @Sendable () async -> ExecutableLocator
@@ -14,7 +14,7 @@ public final class PiRuntime: AgentRuntime {
     private let resumptions = Resumptions()
 
     public init(
-        bridge: Bridge, paths: PiPaths, brief: SessionBrief, pi: @escaping @Sendable () async -> URL?,
+        bridge: Bridge, paths: AgentPaths, brief: SessionBrief, pi: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system },
         idleLimit: Duration = AgentTimeouts.hostedIdle, timing: Timing = .system
     ) {
@@ -50,7 +50,7 @@ public final class PiRuntime: AgentRuntime {
 
     public func resume(_ session: IndexedSession) async throws -> Session.ID {
         try await resumptions.resume(session.id) { [self] in
-            try await launch(["--session", session.path], in: URL(filePath: session.cwd, directoryHint: .isDirectory), environment: [:]).id
+            try await launch(Self.resumeArguments(session.id, session.path), in: URL(filePath: session.cwd, directoryHint: .isDirectory), environment: [:]).id
         }
     }
 
@@ -61,7 +61,7 @@ public final class PiRuntime: AgentRuntime {
         let changes = bridge.changes()
         let environment = await locate().environment(
             launching: executable,
-            overrides: paths.launchEnvironment.merging(environment) { $1 }.merging([Self.hostedVariable: String(idleLimit.components.seconds)]) { $1 })
+            overrides: paths.launchEnvironment(of: .pi).merging(environment) { $1 }.merging([Self.hostedVariable: String(idleLimit.components.seconds)]) { $1 })
         // 脱离 App：新会话、标准输入是它自己握着两端的管道（RPC 模式读到 EOF 就收尾，这样永远读不到）；认领前 App 只握着看守的那根；
         // RPC 输出接空设备，只消费桥扩展的公开事件；标准错误只读到认领为止，留给起来就退出时的原因（`ChildProcess.release()`）。
         let process = try await ChildProcess(

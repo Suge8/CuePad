@@ -7,7 +7,8 @@ extension OpenCodeRuntime {
         let data = event.data
         switch event.type {
         case "model.updated", "command.updated":
-            guard let directory = event.location?.directory, catalogs[directory] != nil else { return }
+            guard let directory = event.location?.directory, catalogs[directory] != nil || sessions.values.contains(where: { $0.directory == directory })
+            else { return }
             _ = try? await catalog(directory, connection.client, reload: true)
             for (id, tracked) in sessions where tracked.directory == directory { publish(id) }
             return
@@ -86,7 +87,7 @@ extension OpenCodeRuntime {
             switch turn {
             case .speaking(let draft):
                 if tracked.online { bridge.setDraft(id, draft) }
-            case .context(let used, let window):
+            case .context(let used, let window, _):
                 tracked.context = window.map { ContextUsage(tokens: used, window: $0) }
                 changed = true
             case .turnFinished:

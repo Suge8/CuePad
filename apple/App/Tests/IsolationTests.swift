@@ -20,17 +20,17 @@ struct IsolationTests {
 
         let settings = AppSettings(defaults: location.makeDefaults())
         settings.theme = .dark
-        settings.currentProject = UUID()
+        settings.navigationPane = .progress
         settings.setWindowFrame("10 20 300 200 0 0 1440 900", for: "main")
 
         let reread = AppSettings(defaults: location.makeDefaults())
         #expect(reread.theme == .dark)
-        #expect(reread.currentProject == settings.currentProject)
+        #expect(reread.navigationPane == .progress)
         #expect(reread.windowFrame(for: "main") == "10 20 300 200 0 0 1440 900")
         let plist = directory.appending(path: "preferences.plist")
         try await eventually("隔离偏好落在库目录里") {
             let saved = NSDictionary(contentsOf: plist)
-            return saved?[AppSettings.Key.theme] != nil && saved?[AppSettings.Key.currentProject] != nil
+            return saved?[AppSettings.Key.theme] != nil && saved?[AppSettings.Key.navigationPane] != nil
         }
     }
 

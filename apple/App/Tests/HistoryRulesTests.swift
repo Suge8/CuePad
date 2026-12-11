@@ -61,7 +61,7 @@ struct HistoryRulesTests {
             }
 
             bridge = Bridge(socketDirectory: paths.socketDirectory)
-            host = PiRuntime(bridge: bridge, paths: paths, brief: SessionBrief(cuepad: helper), pi: { realPi })
+            host = PiRuntime(bridge: bridge, paths: agentPaths, brief: SessionBrief(cuepad: helper), pi: { realPi })
             let mac = MacDependencies(
                 bridge: bridge, hotkeys: InMemoryHotkeys(), paths: agentPaths, agents: AgentIntegrations(agents),
                 hostID: TestApp.hostID, workspaces: Workspaces(root: directory.appending(path: "CuePad", directoryHint: .isDirectory)),

@@ -15,11 +15,11 @@ extension DshRuntime {
         command: "dsh", homeVariable: "DSH_HOME", minimumVersion: AgentVersion(0, 2, 1, prerelease: "rc.2"),
         installScript: "npm install -g @deepseek-ai/dsh",
         installPrerequisite: .node,
-        login: .arguments(["web"]),
+        login: .arguments(["web"]), setsHome: true,
         sessionFiles: SessionFileFormat(ingest: DshHistory.ingest, depth: 3, naming: .inDirectory(file: DshHistory.fileName)) {
             $0.home(of: .dsh).appending(path: sessions, directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: askDsh, brain: { ACPSession(dialect: DshDialect()) }, sharedSkills: .topLevel, projectFolder: ".dsh", resume: { ["tui", "--resume", $0] })
+        releasesIdleHosted: true, probe: askDsh, brain: { ACPSession(dialect: DshDialect()) }, sharedSkills: .topLevel, projectFolder: ".dsh", resume: nil)
 
     nonisolated static let storage = "cuepad"
     nonisolated static let sessions = storage + "/sessions"

@@ -66,10 +66,10 @@ struct ReplyBlock: View {
     private var menu: some View {
         #if os(iOS)
         MessageActions(
-            text: text, kind: .reply, session: session,
+            text: text, kind: .reply, session: MessageSession(session),
             selectText: replyText.map { open in { open(id, .select) } }, annotate: replyText.map { open in { open(id, .annotate) } })
         #else
-        MessageActions(text: text, kind: .reply, session: session)
+        MessageActions(text: text, kind: .reply, session: MessageSession(session))
         #endif
     }
 }
@@ -125,7 +125,7 @@ struct LiveRound: View {
     let figure: FigureLive?
     let handoff: FigureHandoff
     let floating: CGFloat
-    @State private var rosterOpen = DebugHooks.args.layoutOpts.toolsOpen
+    @State private var rosterOpen = DebugHooks.toolsOpen
 
     var body: some View {
         let open = session.pendingTools.flatMap { Chat.landed($0, in: messages.last { $0.role == .known(.pi) }) ? nil : $0 }
