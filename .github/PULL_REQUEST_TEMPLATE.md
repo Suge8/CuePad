@@ -1,4 +1,4 @@
-<!-- The title and this first paragraph become the release note: say what changes for users. -->
+<!-- The title and this first paragraph become the Mac beta's release note: say what changes for users. -->
 
 ## Changes
 
