@@ -18072,22 +18072,6 @@
         }
       }
     },
-    "正在安装" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installing"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在安装"
-          }
-        }
-      }
-    },
     "正在导出…" : {
       "localizations" : {
         "en" : {

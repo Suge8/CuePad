@@ -194,7 +194,6 @@ enum AgentLine {
         case .downloading: String(localized: "正在下载")
         case .verifying: String(localized: "正在校验")
         case .unpacking: String(localized: "正在解包")
-        case .installing: String(localized: "正在安装")
         }
     }
     static func notInstalled(_ why: String) -> String { String(localized: "没装上：\(why)") }

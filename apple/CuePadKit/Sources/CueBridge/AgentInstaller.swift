@@ -21,16 +21,17 @@ public struct InstallPrerequisite: Sendable, Equatable {
     static let node = InstallPrerequisite(name: "Node.js", command: "node", minimum: AgentVersion(22, 19, 0), site: URL(string: "https://nodejs.org")!)
 }
 
-/// 安装脚本此刻在做的那一步。只认各家官方脚本输出里说得出的（2026-12 读过 Claude Code、Codex、OpenCode、Pi、Antigravity、Grok 的脚本），
-/// 认不出的不算：界面那时只转圈。脚本改了说法就退回只转圈，不会说错。
 /// 有字的各行：去掉终端的颜色与光标控制，进度条用回车（`\r`）就地改写的按行算
 private func lines(_ output: String) -> [String] {
     output.replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").split(whereSeparator: \.isNewline)
         .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
 }
 
+/// 安装脚本此刻在做的那一步：只认下载、校验、解包三种说法，认不出的行不算（界面只转圈，或停在上一次认出的那步）。
+/// 笼统的"安装"不认：Grok、OpenCode 的脚本在下载之前就打 "Installing …"，认了会在下载时说"正在安装"。
+/// 这三种说法在各家脚本里（2026-12-11 读过；dsh 走 npm，三种都不打）都是那一步开始时才打；脚本改了说法，可能说错一步。
 public enum InstallStage: Sendable, Equatable {
-    case downloading, verifying, unpacking, installing
+    case downloading, verifying, unpacking
 
     /// 先认校验与解包：\"Download complete and checksum verified\"、\"Verifying Node.js download\" 说的是校验
     init?(line: String) {
@@ -38,7 +39,6 @@ public enum InstallStage: Sendable, Equatable {
         if line.contains("checksum") || line.contains("verif") || line.contains("sha256") { self = .verifying }
         else if line.contains("extract") || line.contains("unpack") { self = .unpacking }
         else if line.contains("download") || line.contains("fetching") || line.contains(/\d%/) { self = .downloading }
-        else if line.contains("install") || line.contains("setting up") || line.contains("copying") || line.contains("configuring") { self = .installing }
         else { return nil }
     }
 

@@ -40,7 +40,7 @@ final class AgentIntegrations {
         }
     }
 
-    /// 装的时候跟着脚本说到哪一步（`AgentJob.installing` 的 `stage`）：慢的要好几分钟，认得出就说下载、校验、解包、安装。
+    /// 装的时候跟着脚本说到哪一步（`AgentJob.installing` 的 `stage`）：慢的要好几分钟，认得出就说下载、校验、解包。
     func installAgent(_ kind: AgentKind) async {
         let since = Date.now
         jobs[kind] = .installing(since: since, stage: nil)
