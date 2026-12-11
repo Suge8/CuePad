@@ -9,6 +9,8 @@ cd "$(dirname "$0")/../.."
 P=$PWD/apple/.derived/press
 X=apple/scripts/xc.sh
 W=(-CuePadWindowSize 1440x900)
+# 缩小了看读作漏出来的碎片的两处不画（手机 Cue 页贴左缘的会话条、Mac 右栏页头玻璃上方那道缝里的半行字）
+S=(-CuePadStill YES)
 mkdir -p $P/mac $P/ios $P/ipad
 
 for lang in zh en; do
@@ -16,15 +18,15 @@ for lang in zh en; do
   draft='把首页的 RSS 改成全文输出，改完跑一遍测试，没问题就发我看看'
   [[ $lang == en ]] && draft='Switch the homepage RSS feed to full text, run the tests, and show me when it passes'
   CUEPAD_SHOT_LIBRARY=$P/lib-mac-$lang $X shot mac \
-    $P/mac/board-$lang-light-dusk.png -- -CuePadDemo YES -CuePadScene progress -CuePadCueSky dusk $W -theme light $L , \
-    $P/mac/board-$lang-dark.png -- -CuePadDemo YES -CuePadScene progress $W -theme dark $L , \
-    $P/mac/atlas-$lang-light-dusk.png -- -CuePadDemo YES -CuePadScene session -CuePadSession atlas -CuePadCueSky dusk $W -theme light $L , \
-    $P/mac/atlas-$lang-dark.png -- -CuePadDemo YES -CuePadScene session -CuePadSession atlas $W -theme dark $L
+    $P/mac/board-$lang-light-dusk.png -- -CuePadDemo YES $S -CuePadScene progress -CuePadCueSky dusk $W -theme light $L , \
+    $P/mac/board-$lang-dark.png -- -CuePadDemo YES $S -CuePadScene progress $W -theme dark $L , \
+    $P/mac/atlas-$lang-light-dusk.png -- -CuePadDemo YES $S -CuePadScene session -CuePadSession atlas -CuePadCueSky dusk $W -theme light $L , \
+    $P/mac/atlas-$lang-dark.png -- -CuePadDemo YES $S -CuePadScene session -CuePadSession atlas $W -theme dark $L
   CUEPAD_SHOT_LIBRARY=$P/lib-ios-$lang $X shot ios \
-    $P/ios/cue-$lang-dusk.png -- -CuePadDemo YES -CuePadScene cue -CuePadCueSky dusk -theme light $L , \
-    $P/ios/cue-$lang-night.png -- -CuePadDemo YES -CuePadScene cue -CuePadCueSky night -theme dark $L , \
-    $P/ios/draft-$lang-dusk.png -- -CuePadDemo YES -CuePadScene cue -CuePadCueDraft "$draft" -CuePadCueSky dusk -theme light $L , \
-    $P/ios/draft-$lang-night.png -- -CuePadDemo YES -CuePadScene cue -CuePadCueDraft "$draft" -CuePadCueSky night -theme dark $L , \
+    $P/ios/cue-$lang-dusk.png -- -CuePadDemo YES $S -CuePadScene cue -CuePadCueSky dusk -theme light $L , \
+    $P/ios/cue-$lang-night.png -- -CuePadDemo YES $S -CuePadScene cue -CuePadCueSky night -theme dark $L , \
+    $P/ios/draft-$lang-dusk.png -- -CuePadDemo YES $S -CuePadScene cue -CuePadCueDraft "$draft" -CuePadCueSky dusk -theme light $L , \
+    $P/ios/draft-$lang-night.png -- -CuePadDemo YES $S -CuePadScene cue -CuePadCueDraft "$draft" -CuePadCueSky night -theme dark $L , \
     $P/ios/activity-$lang-light.png -- -CuePadDemo YES -CuePadScene activity -theme light $L , \
     $P/ios/widgets-$lang-light.png -- -CuePadDemo YES -CuePadScene widgets -theme light $L , \
     $P/ios/widgets-$lang-dark.png -- -CuePadDemo YES -CuePadScene widgets -theme dark $L
