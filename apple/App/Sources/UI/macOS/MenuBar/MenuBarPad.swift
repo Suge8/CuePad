@@ -8,7 +8,7 @@ struct MenuBarPad: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @State private var capture = CaptureState()
-    @State private var quotaOpen = DebugHooks.args.layoutOpts.quotaOpen
+    @State private var quotaOpen = DebugHooks.quotaOpen
 
     private static let blockPadding = Spacing.block
 

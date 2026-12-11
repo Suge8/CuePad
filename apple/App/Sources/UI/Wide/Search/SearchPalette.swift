@@ -50,7 +50,7 @@ struct SearchPalette: View {
         panel
             .onChange(of: active, initial: true) {
                 focused = active
-                if active, query.text.isEmpty { query.text = DebugHooks.args.search ?? "" }
+                if active, query.text.isEmpty { query.text = DebugHooks.search }
             }
             // 关上时原样收回（`Growth`），收完才清回空白：当场清的话结果先没了，外形跟着变矮
             .task(id: active) {

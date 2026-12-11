@@ -49,9 +49,9 @@ private struct IssueRow: View {
 
 private struct CrashRow: View {
     let report: CrashReport
-    @State private var showing = BubbleSwitch(open: DebugHooks.args.crashSheet)
+    @State private var showing = BubbleSwitch(open: DebugHooks.crashSheet)
     #if os(iOS)
-    @State private var sheet = DebugHooks.args.crashSheet
+    @State private var sheet = DebugHooks.crashSheet
     #endif
 
     var body: some View {

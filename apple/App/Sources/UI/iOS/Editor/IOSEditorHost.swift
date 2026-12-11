@@ -85,7 +85,7 @@ struct IOSEditorHost: UIViewRepresentable {
                 }
             }
         }
-        if let range = DebugHooks.args.selection {
+        if let range = DebugHooks.selection {
             DebugHooks.later(.milliseconds(500)) {
                 view.becomeFirstResponder()
                 view.selectedRange = range

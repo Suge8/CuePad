@@ -5,7 +5,9 @@ import AppKit
 #endif
 
 enum DebugHooks {
+    #if DEBUG
     nonisolated static let args = DebugArgs.launch
+    #endif
 
     /// 调试画面钉住的 Cue 此刻（`-CuePadCueNow` 起来就钉、`-CuePadCueCycle` 轮流换，`DebugScene.pinned`）：钉着就不随库变。
     static var cueNow: CueNow? {
@@ -30,10 +32,12 @@ enum DebugHooks {
     static var syncsIsolatedLibrary: Bool {
         #if DEBUG && os(macOS)
         args.sharedCloud != nil || DebugScene.syncsIsolatedLibrary
-        #elseif targetEnvironment(simulator)
+        #elseif DEBUG && targetEnvironment(simulator)
         args.sharedCloud != nil || args.cloudKit
-        #else
+        #elseif DEBUG
         args.sharedCloud != nil
+        #else
+        false
         #endif
     }
 

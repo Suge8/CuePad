@@ -6,7 +6,7 @@ import SwiftUI
 struct UpdateButton: View {
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var detail = BubbleSwitch(open: DebugHooks.args.updateOpen)
+    @State private var detail = BubbleSwitch(open: DebugHooks.updateOpen)
 
     var body: some View {
         let offer = UpdateOffer(services)

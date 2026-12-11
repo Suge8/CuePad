@@ -125,7 +125,7 @@ private struct EraseRow: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var confirming = DebugHooks.args.erase == "confirm"
+    @State private var confirming = DebugHooks.eraseConfirming
     @State private var phase = Phase.idle
 
     private enum Phase: Equatable {
