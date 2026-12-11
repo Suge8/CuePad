@@ -16,10 +16,10 @@ const zh = {
 	nav: { github: 'GitHub', privacy: '隐私' },
 	hero: {
 		title: ['别再盯着 Agent。', '说一句，Cue 替你盯到做完。'],
-		sub: 'CuePad 是 Mac、iPhone、iPad 上的原生 Agent 笔记本。对 Cue 说一句，它交给你已经装好的 Claude Code、Codex 等去做，卡住续上、做完核对，只把要你拿主意的事带回来。',
+		sub: ['CuePad 是 Mac、iPhone、iPad 上的原生 Agent 笔记本。', 'Cue 把事交给你装好的 Claude Code、Codex，只带回要你拿主意的事。'],
 		mac: '下载 Mac 版',
 		iphone: '加入 iPhone 公测',
-		requires: '需要 macOS 26 或 iOS 26。免费开源，不用注册。',
+		requires: ['需要 macOS 26 或 iOS 26。', '免费开源，不用注册。'],
 		shot: 'CuePad 的 Mac 主窗口：左边是在等你的事与项目，中间是任务看板，右边是 Cue 的栏'
 	},
 	film: { play: '播放 30 秒演示', label: '演示：在 iPhone 上对 Cue 说一句，Cue 建任务、派给 Agent、带着证据回报做完，最后在灵动岛和锁屏上看到' },
@@ -144,10 +144,10 @@ const en: Copy = {
 	nav: { github: 'GitHub', privacy: 'Privacy' },
 	hero: {
 		title: ['Stop babysitting your agents.', 'Say it once. Cue sees it through.'],
-		sub: 'CuePad is a native notebook for coding agents on Mac, iPhone and iPad. Tell Cue what you want: it hands the work to Claude Code, Codex or whichever agent you already use, keeps it moving, and only comes back for the calls that are yours.',
+		sub: ['CuePad is a native notebook for coding agents on Mac, iPhone and iPad.', 'Cue hands the work to Claude Code, Codex or whichever agent you already use, and only comes back for the calls that are yours.'],
 		mac: 'Download for Mac',
 		iphone: 'Join the iPhone beta',
-		requires: 'Requires macOS 26 or iOS 26. Free, open source, no sign-up.',
+		requires: ['Requires macOS 26 or iOS 26.', 'Free, open source, no sign-up.'],
 		shot: 'CuePad on the Mac: what needs you and your projects on the left, the task board in the middle, Cue’s panel on the right'
 	},
 	film: { play: 'Play the 30-second demo', label: 'Demo: telling Cue something on iPhone, Cue creating a task, handing it to an agent and reporting back with evidence, then the Dynamic Island and Lock Screen' },

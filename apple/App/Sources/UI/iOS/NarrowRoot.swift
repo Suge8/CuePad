@@ -179,15 +179,17 @@ private struct NarrowCue: View {
             .environment(\.headerHost, .page)
             .background(palette.desk.ignoresSafeArea())
             .overlay {
-                SessionSpine(rows: SessionRailRows(workspace.services.sessionFeed.rail, pulse: workspace.pulse)) { session in
-                    workspace.openSession(session.id, sessionID: session.sessionID)
+                if !DebugHooks.still {
+                    SessionSpine(rows: SessionRailRows(workspace.services.sessionFeed.rail, pulse: workspace.pulse)) { session in
+                        workspace.openSession(session.id, sessionID: session.sessionID)
+                    }
+                    .safeAreaPadding(.top, CueHeader.height + Bars.contentGap)
+                    .safeAreaPadding(.bottom, (barClearance ?? 0) + ComposerMetrics.slot + Spacing.block)
+                    .opacity(panelOpen ? 0 : 1)
+                    .allowsHitTesting(!panelOpen)
+                    .readerHidden(panelOpen)
+                    .animation(Motion.fade, value: panelOpen)
                 }
-                .safeAreaPadding(.top, CueHeader.height + Bars.contentGap)
-                .safeAreaPadding(.bottom, (barClearance ?? 0) + ComposerMetrics.slot + Spacing.block)
-                .opacity(panelOpen ? 0 : 1)
-                .allowsHitTesting(!panelOpen)
-                .readerHidden(panelOpen)
-                .animation(Motion.fade, value: panelOpen)
             }
     }
 }
