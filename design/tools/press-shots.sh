@@ -31,7 +31,7 @@ for lang in zh en; do
     $P/ios/widgets-$lang-light.png -- -CuePadDemo YES -CuePadScene widgets -theme light $L , \
     $P/ios/widgets-$lang-dark.png -- -CuePadDemo YES -CuePadScene widgets -theme dark $L
   CUEPAD_SHOT_LIBRARY=$P/lib-ipad-$lang $X shot ipad \
-    $P/ipad/board-$lang-light.png -- -CuePadDemo YES -CuePadScene progress -CuePadLandscape YES -theme light $L , \
+    $P/ipad/board-$lang-light.png -- -CuePadDemo YES -CuePadScene progress -CuePadLandscape YES -CuePadCueSky dusk -theme light $L , \
     $P/ipad/board-$lang-dark.png -- -CuePadDemo YES -CuePadScene progress -CuePadLandscape YES -theme dark $L
 done
 $X shot mac $P/mac/mascots-light.png -- -CuePadScene mascots $W -theme light
