@@ -4,7 +4,7 @@ import Foundation
 
 public struct AgentFileAccess: Sendable {
     public let paths: AgentPaths
-    private let isolated: Bool
+    let isolated: Bool
     private static let real = AgentPaths(pi: PiPaths(environment: [:]), environment: [:])
 
     public init(paths: AgentPaths, isolated: Bool) {

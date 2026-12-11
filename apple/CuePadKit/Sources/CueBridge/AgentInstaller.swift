@@ -78,21 +78,26 @@ extension AgentIntegration {
         }
     }
 
-    /// 在终端里起它的脚本（`.command`，系统交给用户默认的终端开）：环境是起它托管会话时给的那一份（`AgentPaths.launchEnvironment(of:)`）原样带上，
-    /// 盖住终端里登录 shell 设的（`~/.zshenv` 设了 XDG 目录时，隔离运行里接着的会话会去读写真实目录下的），只留终端与 shell 自己的几项（`ownedByTerminal`）。
+    /// 在终端里起它的脚本（`.command`，系统交给用户默认的终端开）：来源是起它托管会话时的那一份（`AgentPaths.launchEnvironment(of:)`），
+    /// 只带其中与 CuePad 自己的进程环境不同的项与算好的 PATH（正式版里是 Pi 的连接目录、这家的配置目录），别的照终端的：进程环境里可能有密钥，不落盘。
+    /// 隔离运行另把位置变量（HOME、`XDG_` 开头的、各家的配置目录变量）整组换成托管时的，托管时没有的先清掉：隔离目录常是起 CuePad 时就放进进程环境的
+    /// （`app_env.py`），与进程环境相同、上一条带不上；`~/.zshenv` 设的 XDG 目录不清掉，这家就去读写真实目录下的。
     /// 经 `env` 带而不是 `export`：环境里可能有 shell 不认的变量名，`sh` 遇到就整个退出。
     /// 不给目录是在家目录里起（终端默认的目录，隔离运行时是换走的那个）。Pi 只能在它的终端界面里 /login，登录用的也是它（不带参数）。
     public func terminalScript(_ kind: AgentKind, executable: URL, arguments: [String] = [], in directory: URL? = nil) async -> String {
-        let environment = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind)).filter { !Self.ownedByTerminal($0.key) }
-        let place = directory?.path ?? environment["HOME"] ?? paths.userHome.path
-        let command = ["exec /usr/bin/env"] + environment.sorted { $0.key < $1.key }.map { SessionBrief.shellQuoted("\($0.key)=\($0.value)") }
+        let own = ProcessInfo.processInfo.environment
+        let hosted = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind))
+        var carried = hosted.filter { $0.key == "PATH" || own[$0.key] != $0.value }
+        var clearing: [String] = []
+        if fileAccess.isolated {
+            let places = Set(["HOME"] + AgentKind.allCases.map(\.facts.homeVariable))
+            carried.merge(hosted.filter { places.contains($0.key) || $0.key.hasPrefix("XDG_") }) { $1 }
+            clearing = [#"unset $(env | sed -n 's/^\(XDG_[A-Za-z0-9_]*\)=.*/\1/p') "# + places.subtracting(hosted.keys).sorted().joined(separator: " ")]
+        }
+        let place = directory?.path ?? hosted["HOME"] ?? paths.userHome.path
+        let command = ["exec /usr/bin/env"] + carried.sorted { $0.key < $1.key }.map { SessionBrief.shellQuoted("\($0.key)=\($0.value)") }
             + ([executable.path] + arguments).map(SessionBrief.shellQuoted)
-        return ["#!/bin/sh", "clear", "cd \(SessionBrief.shellQuoted(place))", command.joined(separator: " \\\n  ")].joined(separator: "\n") + "\n"
-    }
-
-    /// 终端与 shell 给这一窗设、自己维护的：终端类型、起它的应用的标识（Claude Code 据 `__CFBundleIdentifier` 认在哪个终端里）、当前目录与层数。
-    private static func ownedByTerminal(_ name: String) -> Bool {
-        name.hasPrefix("TERM") || ["COLORTERM", "__CFBundleIdentifier", "PWD", "OLDPWD", "SHLVL", "_"].contains(name)
+        return (["#!/bin/sh", "clear"] + clearing + ["cd \(SessionBrief.shellQuoted(place))", command.joined(separator: " \\\n  ")]).joined(separator: "\n") + "\n"
     }
 
     /// 实测（2026-10）Claude Code 下载约 260 MB，慢的网络要七八分钟
