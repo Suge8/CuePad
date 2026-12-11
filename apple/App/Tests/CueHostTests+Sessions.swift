@@ -26,6 +26,21 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    @Test func 他叫Cue换模型重开_新会话只收到任务正文() async throws {
+        let rig = try await Rig()
+        try await rig.say("请建个任务并开工")
+        try await eventually("执行器开出会话") { rig.app.host.extensions.count == 1 }
+        let first = try #require(rig.app.host.extensions.values.first)
+        try await eventually("第一句送到") { first.messages.first != nil }
+        let opening = try #require(first.messages.first?.text)
+        try await rig.say("换个模型重发")
+        try await eventually("重开出第二个会话") { rig.app.host.extensions.count == 2 }
+        let second = try #require(rig.app.host.extensions.values.first { $0.sessionID != first.sessionID })
+        try await eventually("重开的第一句送到") { second.messages.first != nil }
+        #expect(second.messages.first?.text == opening, "说给 Cue 的「换个模型重发」不进会话")
+        await rig.stop()
+    }
+
     @Test func 会话歇下后Cue什么都没做_写明谁叫醒的() async throws {
         let rig = try await Rig()
         try await rig.settleTask(titled: "修好登录页 只看看")
