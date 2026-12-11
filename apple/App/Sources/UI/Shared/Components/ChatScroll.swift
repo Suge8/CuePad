@@ -24,6 +24,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     private let content: Content
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.chatBottomInset) var bottomInset
+    @Environment(\.chatCeiling) var ceiling
     @Environment(\.chatReading) var chatReading
     @State var anchor = ChatAnchor()
     @State var onScreen: Set<UUID> = []
@@ -170,6 +171,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             follow.wrappedValue.arrived(at: target)
                         }
                     }
+                    .scrollCeiling(ceiling, inset: proxy.safeAreaInsets.top)
             }
         }
         .overlay(alignment: .bottomTrailing) {

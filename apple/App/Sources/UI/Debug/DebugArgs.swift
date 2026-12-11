@@ -132,8 +132,7 @@ nonisolated struct DebugArgs: Decodable {
     let sharedCloud: URL?
     /// `-CuePadSession <会话名>`：session 画面整页打开这个演示会话（演示会话的 sessionID 与会话名相同），send 画面与接力、叫醒等驱动也认
     let session: String?
-    /// `-CuePadStill YES`（落地页的静图，`design/tools/press-shots.sh`）：缩小了看读作漏出来的碎片的两处不画——
-    /// 手机 Cue 页贴左缘的会话条，Mac 右栏页头玻璃上方那道缝里滚过去的字
+    /// `-CuePadStill YES`（落地页的静图，`design/tools/press-shots.sh`）：手机 Cue 页贴左缘的会话条不画（缩到三百来像素宽时读作漏出来的碎片）
     let still: Bool
     /// `-CuePadSync <noAccount|decide|erased|failed|restricted|conflicts|fullquota>`（erased：别的设备删除了全部数据，等你决定；fullquota：已同步、iCloud 空间满附件停着）：装上报这个状态的同步替身，设置里 iCloud 同步与 Mac 工具栏的同步提示按它显示
     let sync: String?

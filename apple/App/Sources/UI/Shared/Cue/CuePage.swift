@@ -32,7 +32,7 @@ struct CuePage: View {
     #if os(macOS)
     private var page: some View {
         FloatingReply {
-            chat.frame(maxWidth: .infinity, maxHeight: .infinity).debugStillClearsTitleGap()
+            chat.frame(maxWidth: .infinity, maxHeight: .infinity)
         } reply: {
             bottom()
                 .padding(.horizontal, Self.inset)
