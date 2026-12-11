@@ -25,6 +25,11 @@ final class SparkleUpdater: NSObject, AppUpdater, SPUUpdaterDelegate, SPUStandar
 
     func showUpdate() { controller.checkForUpdates(nil) }
 
+    /// 偏好 `betaUpdates` 开着才收测试通道（appcast 里 `sparkle:channel` 为 beta 的条目，sparkle.sh 写的频道名）；每次查都问，改了不用重启。
+    func allowedChannels(for updater: SPUUpdater) -> Set<String> {
+        UserDefaults.standard.bool(forKey: "betaUpdates") ? ["beta"] : []
+    }
+
     private static func version(_ item: SUAppcastItem) -> AppVersion { AppVersion(short: item.displayVersionString, build: item.versionString) }
 
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
