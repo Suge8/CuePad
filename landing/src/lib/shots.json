@@ -1,0 +1,94 @@
+{
+	"mac": {
+		"width": 2880,
+		"height": 1800,
+		"widths": [
+			1280,
+			2400
+		],
+		"lang": true,
+		"dark": true
+	},
+	"phone": {
+		"width": 1206,
+		"height": 2622,
+		"widths": [
+			400,
+			600,
+			800
+		],
+		"lang": true,
+		"dark": true
+	},
+	"say": {
+		"width": 1206,
+		"height": 2622,
+		"widths": [
+			400,
+			600,
+			800
+		],
+		"lang": true,
+		"dark": true
+	},
+	"session": {
+		"width": 1560,
+		"height": 1800,
+		"widths": [
+			800,
+			1560
+		],
+		"lang": true,
+		"dark": true
+	},
+	"cue": {
+		"width": 760,
+		"height": 1800,
+		"widths": [
+			480,
+			760
+		],
+		"lang": true,
+		"dark": true
+	},
+	"island": {
+		"width": 1088,
+		"height": 484,
+		"widths": [
+			544,
+			1088
+		],
+		"lang": true,
+		"dark": false
+	},
+	"activity": {
+		"width": 1088,
+		"height": 468,
+		"widths": [
+			544,
+			1088
+		],
+		"lang": true,
+		"dark": false
+	},
+	"widget": {
+		"width": 1090,
+		"height": 510,
+		"widths": [
+			545,
+			1090
+		],
+		"lang": true,
+		"dark": true
+	},
+	"ipad": {
+		"width": 2420,
+		"height": 1668,
+		"widths": [
+			1200,
+			2420
+		],
+		"lang": true,
+		"dark": true
+	}
+}
