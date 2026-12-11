@@ -28,8 +28,11 @@ public struct AgentPaths: Sendable, Equatable {
         xdg("XDG_STATE_HOME", ".local/state").appending(path: "opencode/service.json")
     }
 
+    /// 起这家 Agent 给它的环境，盖在 CuePad 自己的环境上（`ExecutableLocator.environment`）：托管、问模型、登录、在终端里接着都用这一份，
+    /// 各处起的它读写同一个配置目录。Pi 另带它连 CuePad 的环境（`PiPaths.launchEnvironment`）。
     func launchEnvironment(of kind: AgentKind) -> [String: String] {
-        environment.merging([kind.facts.homeVariable: home(of: kind).path]) { $1 }
+        let own = kind == .pi ? pi.launchEnvironment : kind.facts.setsHome ? [kind.facts.homeVariable: home(of: kind).path] : [:]
+        return environment.merging(own) { $1 }
     }
 
     func directory(_ variable: String) -> URL? {
@@ -71,6 +74,9 @@ public struct AgentFacts: Sendable {
     public var installPrerequisite: InstallPrerequisite?
     /// 没有的只能在它的终端界面里登录。
     public var login: AgentLogin?
+    /// 起它时把它的配置目录写进 `homeVariable`（没设时它自己的缺省也是这里，写明了与 CuePad 认的一定一致）。
+    /// Claude Code 不写：设了它就到那个目录里找 `.claude.json`，与没设时的 `~/.claude.json` 不是一份；OpenCode 的是在缺省之外再读的一处；Agy 的是 HOME。
+    var setsHome = false
     var homeMeansInstalled = true
     var sessionFiles: SessionFileFormat?
     var releasesIdleHosted = false

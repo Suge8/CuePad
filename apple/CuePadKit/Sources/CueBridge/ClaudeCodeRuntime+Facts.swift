@@ -39,7 +39,7 @@ extension ClaudeCodeRuntime {
         ]
         let stream = try await ClaudeStream(
             executable: executable, arguments: arguments, directory: FileManager.default.temporaryDirectory,
-            environment: probe.locator.environment(launching: executable, overrides: probe.paths.environment))
+            environment: probe.locator.environment(launching: executable, overrides: probe.paths.launchEnvironment(of: .claudeCode)))
         return try await withStopped(stream, stop: { await $0.process.stop() }, models)
     }
 

@@ -67,7 +67,7 @@ extension AgentIntegration {
     public static func lastLine(_ output: String) -> String? { lines(output).last }
 
     public func startLogin(_ kind: AgentKind, executable: URL) async throws -> ChildProcess {
-        let environment = await locate().environment(launching: executable, overrides: paths.environment)
+        let environment = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind))
         switch kind.facts.login {
         case .acp(let arguments, let method)?:
             return try await ACPConnection.authenticate(executable, arguments, environment: environment, method: method)
@@ -78,20 +78,26 @@ extension AgentIntegration {
         }
     }
 
-    /// 在终端里起它的脚本（`.command`，系统交给用户默认的终端开）：带上 CuePad 起它时的家目录、PATH（Node 在里面），
-    /// CuePad 给它换过配置目录时带上那个目录，Pi 另带它连 CuePad 的环境（`PiPaths.launchEnvironment`）。
-    /// 不给目录是在家目录里起（终端默认的目录，隔离运行时是换走的那个）。
-    /// Pi 只能在它的终端界面里 /login，登录用的也是它（不带参数）。
+    /// 在终端里起它的脚本（`.command`，系统交给用户默认的终端开）：来源是起它托管会话时的那一份（`AgentPaths.launchEnvironment(of:)`），
+    /// 只带其中与 CuePad 自己的进程环境不同的项与算好的 PATH（正式版里是 Pi 的连接目录、这家的配置目录），别的照终端的：进程环境里可能有密钥，不落盘。
+    /// 隔离运行另把位置变量（HOME、`XDG_` 开头的、各家的配置目录变量）整组换成托管时的，托管时没有的先清掉：隔离目录常是起 CuePad 时就放进进程环境的
+    /// （`app_env.py`），与进程环境相同、上一条带不上；`~/.zshenv` 设的 XDG 目录不清掉，这家就去读写真实目录下的。
+    /// 经 `env` 带而不是 `export`：环境里可能有 shell 不认的变量名，`sh` 遇到就整个退出。
+    /// 不给目录是在家目录里起（终端默认的目录，隔离运行时是换走的那个）。Pi 只能在它的终端界面里 /login，登录用的也是它（不带参数）。
     public func terminalScript(_ kind: AgentKind, executable: URL, arguments: [String] = [], in directory: URL? = nil) async -> String {
-        let launching = await locate().environment(launching: executable, overrides: paths.environment)
-        let home = kind.facts.homeVariable
-        let own = kind == .pi ? paths.pi.launchEnvironment
-            : home != "HOME" && !(paths.environment[home] ?? "").isEmpty ? [home: paths.home(of: kind).path] : [:]
-        let environment = own.merging(["HOME": launching["HOME"] ?? paths.userHome.path, "PATH": launching["PATH"] ?? ""]) { $1 }
-        let exports = environment.sorted { $0.key < $1.key }.map { "export \($0.key)=\(SessionBrief.shellQuoted($0.value))" }
-        let place = directory.map { "cd \(SessionBrief.shellQuoted($0.path))" } ?? "cd \"$HOME\""
-        let command = ([executable.path] + arguments).map(SessionBrief.shellQuoted).joined(separator: " ")
-        return (["#!/bin/sh", "clear"] + exports + [place, "exec \(command)"]).joined(separator: "\n") + "\n"
+        let own = ProcessInfo.processInfo.environment
+        let hosted = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind))
+        var carried = hosted.filter { $0.key == "PATH" || own[$0.key] != $0.value }
+        var clearing: [String] = []
+        if fileAccess.isolated {
+            let places = Set(["HOME"] + AgentKind.allCases.map(\.facts.homeVariable))
+            carried.merge(hosted.filter { places.contains($0.key) || $0.key.hasPrefix("XDG_") }) { $1 }
+            clearing = [#"unset $(env | sed -n 's/^\(XDG_[A-Za-z0-9_]*\)=.*/\1/p') "# + places.subtracting(hosted.keys).sorted().joined(separator: " ")]
+        }
+        let place = directory?.path ?? hosted["HOME"] ?? paths.userHome.path
+        let command = ["exec /usr/bin/env"] + carried.sorted { $0.key < $1.key }.map { SessionBrief.shellQuoted("\($0.key)=\($0.value)") }
+            + ([executable.path] + arguments).map(SessionBrief.shellQuoted)
+        return (["#!/bin/sh", "clear"] + clearing + ["cd \(SessionBrief.shellQuoted(place))", command.joined(separator: " \\\n  ")]).joined(separator: "\n") + "\n"
     }
 
     /// 实测（2026-10）Claude Code 下载约 260 MB，慢的网络要七八分钟

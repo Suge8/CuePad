@@ -67,11 +67,10 @@ public final class ClaudeCodeRuntime: AgentRuntime {
 
     public func released(_ sessionID: String) async { await hosted.vacate(sessionID) }
 
-    /// 不自己补 `CLAUDE_CONFIG_DIR`：设了它 Claude Code 就到那个目录里找 `.claude.json`，与没设时的 `~/.claude.json` 不是一份。
     private func executable() async throws -> (url: URL, environment: [String: String]) {
         guard let claude = await claude() else { throw AgentRuntimeError.notInstalled(.claudeCode) }
         let locator = await locate()
-        return (claude, locator.environment(launching: claude, overrides: paths.environment))
+        return (claude, locator.environment(launching: claude, overrides: paths.launchEnvironment(of: .claudeCode)))
     }
 
     private func launch(

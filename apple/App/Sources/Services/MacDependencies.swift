@@ -60,7 +60,7 @@ struct MacDependencies {
             commandLineTool: commandLineTool,
             updater: AppIdentity.isRelease ? SparkleUpdater() : DebugHooks.updater,
             runtimes: { store in [
-                .pi: PiRuntime(bridge: bridge, paths: paths.pi, brief: brief, pi: { await agents.executable(.pi) }),
+                .pi: PiRuntime(bridge: bridge, paths: paths, brief: brief, pi: { await agents.executable(.pi) }),
                 .claudeCode: ClaudeCodeRuntime(bridge: bridge, paths: paths, store: store, brief: brief, claude: { await agents.executable(.claudeCode) }),
                 .codex: CodexRuntime(bridge: bridge, paths: paths, brief: brief, codex: { await agents.executable(.codex) }),
                 .opencode: OpenCodeRuntime(

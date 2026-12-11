@@ -7,7 +7,8 @@ extension OpenCodeRuntime {
         let data = event.data
         switch event.type {
         case "model.updated", "command.updated":
-            guard let directory = event.location?.directory, catalogs[directory] != nil else { return }
+            guard let directory = event.location?.directory, catalogs[directory] != nil || sessions.values.contains(where: { $0.directory == directory })
+            else { return }
             _ = try? await catalog(directory, connection.client, reload: true)
             for (id, tracked) in sessions where tracked.directory == directory { publish(id) }
             return

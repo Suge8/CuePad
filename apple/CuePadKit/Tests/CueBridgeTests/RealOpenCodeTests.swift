@@ -79,6 +79,24 @@ struct RealOpenCodeTests {
         }
     }
 
+    /// 新用户接入的第一步：问一次就认出能用、报出模型。服务刚起时头一回问模型表它先答空表，这时不能记成没登录；
+    /// 一个模型都没有（没连提供方、免费模型关着）才是没登录。
+    @Test(.tags(.smoke), arguments: [true, false]) func theFirstProbeTellsUsableFromNotLoggedIn(withProvider: Bool) async throws {
+        let sandbox = try await OpenCodeSandbox()
+        if !withProvider {
+            try Data("{}".utf8).write(to: sandbox.paths.home(of: .opencode).appending(path: "opencode.json"))
+        }
+        let integration = AgentIntegration(paths: sandbox.paths, locate: { OpenCodeSandbox.pinned.locator })
+        let found = await integration.probe([.opencode: await integration.status(of: .opencode)])
+        try await sandbox.stop()
+        if withProvider {
+            #expect(found.problems.isEmpty, "\(found.problems)")
+            #expect(Set(found.agents.first?.models.map(\.key) ?? []) == [openCodeTestModel, openCodeOtherModel] && found.agents.first?.model == openCodeTestModel)
+        } else {
+            #expect(found.agents.isEmpty && found.problems == [MacAgentProblem(kind: .opencode, reason: .notLoggedIn)])
+        }
+    }
+
     @Test(arguments: [true, false]) func aCommandThatNeedsPermissionRunsWhenAllowedAndNotWhenDeclined(allow: Bool) async throws {
         try await withOpenCode { sandbox, store, bridge, runtime in
             let file = allow ? "approved.txt" : "declined.txt"

@@ -26,7 +26,7 @@ extension PiRuntime {
             "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files",
         ]
         let environment = probe.locator.environment(
-            launching: executable, overrides: probe.paths.pi.launchEnvironment.merging(["CUEPAD_PROBE": "1"]) { $1 })
+            launching: executable, overrides: probe.paths.launchEnvironment(of: .pi).merging(["CUEPAD_PROBE": "1"]) { $1 })
         guard let result = await ChildProcess.run(executable, arguments, environment: environment, timeout: AgentTimeouts.probe, timing: probe.timing)
         else { throw AgentProbe.ProbeError.timedOut }
         guard let reply = result.output.split(separator: "\n").lazy.compactMap({ AgentProbe.PluginReply(line: Data($0.utf8)) }).first
