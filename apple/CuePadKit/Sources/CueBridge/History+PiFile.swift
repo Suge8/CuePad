@@ -98,17 +98,16 @@ extension History {
     private static let headLength = 512
     private static let tailLength = 128
 
-    static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout Transcript) throws {
-        cp.seq += 1
-        if let result = toolResult(raw), !contains(raw, imageMarker) {
-            cp.toolFinished(id: result.id, failed: result.failed)
-            return
-        }
-        guard !raw.isEmpty else { return }
-        guard let line = decode(raw) else { return transcript.unreadable(&cp) }
-        let time = line.time
-        if let time { cp.lastActivity = time }
-        let entry = Entry(id: line.id ?? "\(cp.seq)", seq: cp.seq, at: time ?? cp.lastActivity ?? .distantPast)
+    static let ingest = SessionFileFormat.lines(decode: { try? decoder.decode(Line.self, from: $0) }, time: \.time, skim: skim, read: read)
+
+    private static func skim(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint) -> Bool {
+        guard let result = toolResult(raw), !contains(raw, imageMarker) else { return false }
+        cp.toolFinished(id: result.id, failed: result.failed)
+        return true
+    }
+
+    private static func read(_ line: Line, at: Date, _ cp: inout HistoryCheckpoint, _ transcript: inout Transcript) throws {
+        let entry = Entry(id: line.id ?? "\(cp.seq)", seq: cp.seq, at: at)
         switch line.type {
         case "session":
             cp.sessionID = line.id
@@ -171,11 +170,6 @@ extension History {
     ]
 
     private static let decoder = JSONDecoder()
-
-    private static func decode(_ raw: UnsafeRawBufferPointer) -> Line? {
-        guard let data = raw.borrowedData else { return nil }
-        return try? decoder.decode(Line.self, from: data)
-    }
 
     private static func contains(_ raw: UnsafeRawBufferPointer, _ marker: Data) -> Bool {
         guard let base = raw.baseAddress, !raw.isEmpty else { return false }

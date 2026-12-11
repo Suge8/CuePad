@@ -120,7 +120,7 @@ extension CueKeeper {
         case .speaking(let draft):
             updateShift { $0.turn?.speaking = draft }
             speech.offer(turn?.answersYou == true ? draft : nil)
-        case .context(let used, _):
+        case .context(let used, _, _):
             updateShift {
                 $0.context = CueContext(used: used)
                 $0.lastRequest = now

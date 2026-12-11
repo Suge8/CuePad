@@ -2,6 +2,7 @@
 import CueStore
 import CueText
 import Foundation
+import OSLog
 
 /// 没在跑时来的 `result`（大脑的 `/clear`、子代理交回时的空转）不报成一轮。后台任务落定后什么时候算歇下见 `ClaudeHostedTasks`。
 /// 上下文用量取模型回答带的 `usage`：为 0 的是 Claude Code 合成的回答（报错等），不算；`result` 的用量是整轮累加的、停在模型回话之前时全是 0，不用。
@@ -13,6 +14,7 @@ import Foundation
 /// 结束、空闲满时限、让出（桥决定）都经 `end` 下桥、收进程（`HostedProcesses`），后两者不算结束。
 @MainActor
 final class ClaudeHostedSession: SessionLink {
+    private static let log = Logger(subsystem: AppIdentity.id, category: "claude")
     private(set) weak var bridge: Bridge?
     private(set) weak var processes: HostedProcesses?
     let brain: BrainSession?
@@ -29,6 +31,9 @@ final class ClaudeHostedSession: SessionLink {
     /// 报过的上下文用量（`TurnEvent.context`）：用量随每条回答来，窗口到这一轮收尾（`result` 的 `modelUsage`）才知道
     private var contextUsed: Int?
     private var contextWindow: Int?
+    /// 压缩线：用户的设置、环境变量与模型怎么定的由它自己算好报出（`get_context_usage` 的 `autoCompactThreshold`，关了自动压缩就没有），
+    /// 每轮收尾问一次（`summary` 不调模型，就地估）
+    private var compactAt: Int?
     /// 模型目录里每项（别名，如 `haiku`）解析到的 id（`claude-haiku-5-5`）：每轮报的是后者，界面认前者
     private var resolved: [String: String] = [:]
 
@@ -112,7 +117,23 @@ final class ClaudeHostedSession: SessionLink {
         guard let used, used != contextUsed || window != contextWindow else { return }
         contextUsed = used
         contextWindow = window
-        emit(.context(used: used, window: window))
+        emit(.context(used: used, window: window, compactAt: compactAt))
+    }
+
+    private func askCompactAt() {
+        guard bridge != nil, let stream else { return }
+        Task { [weak self] in
+            let usage: JSONValue
+            do { usage = try await stream.request(["subtype": "get_context_usage", "detail": "summary"]) } catch {
+                Self.log.error("Claude Code 没报压缩线：\(String(describing: error), privacy: .public)")
+                return
+            }
+            guard let self else { return }
+            let at = usage["isAutoCompactEnabled"]?.bool == true ? usage["autoCompactThreshold"]?.int : nil
+            guard at != compactAt else { return }
+            compactAt = at
+            if let used = contextUsed { emit(.context(used: used, window: contextWindow, compactAt: at)) }
+        }
     }
 
     private func received(_ message: JSONValue) {
@@ -190,6 +211,7 @@ final class ClaudeHostedSession: SessionLink {
             if let reported = usage["contextWindow"]?.int { window = reported }
         }
         noteContext(used: contextUsed, window: window)
+        askCompactAt()
         let stopped = turns.stopping
         permission = nil
         // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
