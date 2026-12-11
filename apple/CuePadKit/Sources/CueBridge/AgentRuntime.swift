@@ -95,6 +95,8 @@ public struct AgentFacts: Sendable {
     var instructionsFile = "AGENTS.md"
     var globalReads = ["AGENTS.md"]
     var readsFirstOnly = true
+    /// 压缩线按上游的规则与用户的设置算（读它的配置文件，缺省是上游源码里的数）：这几家问不到它自己算好的那一个。
+    /// 问得到的（Claude Code 的 `get_context_usage`、Pi 桥扩展经 Pi 自己的设置解析）随上下文用量报来，没有这一项。
     var compactsAt: (@Sendable (_ window: Int, ModelKey?, AgentPaths) -> Int?)?
 }
 
