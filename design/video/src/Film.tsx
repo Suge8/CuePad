@@ -18,7 +18,7 @@ const T = {
 		glanceSub: "Dynamic Island, Lock Screen, widgets.",
 		end: ["Say it once.", "Cue sees it through."],
 		cta: "Download for Mac at cue-pad.com",
-		soon: "Free and open source · macOS 26 · iPhone beta soon",
+		note: "Free and open source · macOS 26 · iPhone beta on TestFlight",
 	},
 	zh: {
 		hook: ["别再盯着", "Agent。"],
@@ -31,7 +31,7 @@ const T = {
 		glanceSub: "灵动岛、锁屏实时活动、小组件。",
 		end: ["说一句，", "Cue 替你盯到做完。"],
 		cta: "在 cue-pad.com 下载 Mac 版",
-		soon: "免费开源 · macOS 26 · iPhone 公测即将开放",
+		note: "免费开源 · macOS 26 · iPhone 公测在 TestFlight",
 	},
 };
 
@@ -155,7 +155,7 @@ const End: React.FC<{ t: (typeof T)["en"] }> = ({ t }) => {
 			</div>
 			<div style={{ position: "absolute", top: "50%", width: "100%", textAlign: "center", opacity: rise(f, 44), translate: `0 ${(1 - rise(f, 44)) * 20}px` }}>
 				<div style={{ display: "inline-block", fontFamily: font, fontSize: 52, fontWeight: 650, color: "#141416", background: "#fff", padding: "26px 56px", borderRadius: 999, boxShadow: "0 20px 60px -20px rgba(0,0,0,.6)" }}>{t.cta}</div>
-				<div style={{ fontFamily: font, fontSize: 32, color: "rgba(255,255,255,.85)", marginTop: 34 }}>{t.soon}</div>
+				<div style={{ fontFamily: font, fontSize: 32, color: "rgba(255,255,255,.85)", marginTop: 34 }}>{t.note}</div>
 			</div>
 		</AbsoluteFill>
 	);
