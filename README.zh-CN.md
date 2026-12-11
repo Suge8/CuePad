@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip"><b>下载 Mac 版</b></a> ·
-  iPhone 公测（TestFlight）即将开放 ·
+  <a href="https://testflight.apple.com/join/JWSNdWyE"><b>加入 iPhone 公测</b></a>（TestFlight）·
   <a href="https://cue-pad.com/zh">cue-pad.com</a>
 </p>
 
@@ -43,7 +43,7 @@
 | | 怎么装 | 系统要求 |
 | --- | --- | --- |
 | Mac | 下载 [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip)，解压后拖进"应用程序"。之后自动更新。 | macOS 26 |
-| iPhone、iPad | TestFlight 公开测试，链接即将公布 | iOS 26、iPadOS 26 |
+| iPhone、iPad | [加入 TestFlight 公开测试](https://testflight.apple.com/join/JWSNdWyE) | iOS 26、iPadOS 26 |
 
 不用注册账号。几台设备之间经你自己的 iCloud 同步。
 
