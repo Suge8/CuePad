@@ -128,6 +128,11 @@
 		color: oklch(1 0 0 / 0.9);
 		text-wrap: pretty;
 	}
+	/* 中文副标题同标题一样只在空格与标点处断行，免得"说一/句"拆开；句子按逗号切得够短，手机宽也放得下 */
+	:global(:lang(zh-CN)) .sub {
+		word-break: keep-all;
+		text-wrap: balance;
+	}
 	.cta {
 		margin-top: 2rem;
 	}
