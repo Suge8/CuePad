@@ -12,6 +12,8 @@
 		shots[name].widths.map((w) => `/shots/${name}-${t.lang}-${theme}-${w}.webp ${w}w`).join(', ');
 	const macSizes = 'min(1180px, 90vw)';
 	const phoneSizes = 'min(300px, 66vw)';
+	/* 中文句号后不空格 */
+	const gap = $derived(t.lang === 'en' ? ' ' : '');
 </script>
 
 <section class="hero" aria-labelledby="hero-title">
@@ -27,7 +29,9 @@
 			<span>{t.hero.title[0]}</span>
 			<span>{t.hero.title[1]}</span>
 		</h1>
-		<p class="sub">{t.hero.sub}</p>
+		<p class="sub">
+			{#each t.hero.sub as sentence}<span>{sentence}</span>{gap}{/each}
+		</p>
 		<div class="cta">
 			<a class="primary" href={macDownload}>
 				<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
@@ -41,10 +45,15 @@
 				<a class="secondary" href={testflight}>{t.hero.iphone}</a>
 			{/if}
 		</div>
-		<p class="req">{t.hero.requires}</p>
+		<p class="req">
+			{#each t.hero.requires as sentence}<span>{sentence}</span>{gap}{/each}
+		</p>
 	</div>
 
-	<div class="product">
+	<div
+		class="product"
+		style="--phone-frame: {phoneSizes}; --phone: {shots.phone.height / shots.phone.width}; --mac-frame: {macSizes}; --mac: {shots.mac.height / shots.mac.width}"
+	>
 		<div class="perch"><Cue size={116} pose="welcome" eager /></div>
 		<picture class="device">
 			<source media="{dark} and {wide}" srcset={set('mac', 'dark')} sizes={macSizes} width={shots.mac.width} height={shots.mac.height} />
@@ -79,6 +88,8 @@
 		color: #fff;
 		background: #1a1a52;
 		overflow: clip;
+		/* 云海那张图 960×227 格：窄屏上一格一像素、只取中间一段，不往小里缩（缩了网点会丢格、花掉） */
+		--sea: max(227px, 100vw * 227 / 960);
 	}
 	.sky {
 		position: absolute;
@@ -94,11 +105,25 @@
 	}
 
 	.intro {
+		position: relative;
 		display: grid;
 		justify-items: center;
 		width: 100%;
 		max-width: 66rem;
 		text-align: center;
+	}
+	/* 字排在网点天上会发毛：字后面这一片把网点糊成它本来的颜色，往下到截图前渐渐还回网点 */
+	.intro::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		top: -20rem;
+		bottom: -5rem;
+		left: 50%;
+		width: 100vw;
+		translate: -50%;
+		backdrop-filter: blur(2px) blur(12px);
+		mask-image: linear-gradient(#000 calc(100% - 7rem), transparent);
 	}
 	h1 {
 		margin: 0;
@@ -111,27 +136,24 @@
 	h1 span {
 		display: block;
 	}
+	/* 字色都是实色：半透明的白会把底下的天色透上来，字就不干净 */
 	h1 span + span {
-		color: oklch(1 0 0 / 0.72);
-	}
-	.sub,
-	.req {
-		/* 网点天上细字会闪：一层贴字的暗影把字从网点里托出来 */
-		text-shadow: 0 1px 10px oklch(0.2 0.1 285 / 0.55);
+		color: oklch(0.87 0.045 285);
 	}
 	.sub {
 		margin: 1.5rem 0 0;
-		max-width: 40rem;
+		max-width: 52rem;
 		font-size: clamp(1rem, 1.4vw, 1.25rem);
 		font-weight: 500;
 		line-height: 1.6;
-		color: oklch(1 0 0 / 0.9);
-		text-wrap: pretty;
+		color: oklch(0.96 0.012 285);
+		text-wrap: balance;
 	}
 	/* 中文副标题同标题一样只在空格与标点处断行，免得"说一/句"拆开；句子按逗号切得够短，手机宽也放得下。
-	   不加 text-wrap: balance：Safari 27 在这种多行段落上一均衡就不认 keep-all，把"卡住"从中间断开（标题那种一两行的不受影响） */
+	   不用 balance：Safari 27 在多行段落上一均衡就不认 keep-all，把词从中间断开（标题那种一两行的不受影响） */
 	:global(:lang(zh-CN)) .sub {
 		word-break: keep-all;
+		text-wrap: pretty;
 	}
 	.cta {
 		margin-top: 2rem;
@@ -140,22 +162,31 @@
 		margin: 1rem 0 0;
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: oklch(1 0 0 / 0.8);
-		text-wrap: balance;
+		color: oklch(0.93 0.02 285);
+	}
+	/* 窄屏上那行要求一句一行，两边留得出空 */
+	.req span {
+		display: block;
 	}
 
 	.product {
 		position: relative;
 		/* 窄屏上 Cue 站在手机顶上、冒出约 90px：留够，不压到上面那行要求 */
 		margin-top: 6.5rem;
-		width: min(300px, 66vw);
-		/* 下半截沉进云海：云海盖住它，这一截不占首屏的高 */
-		margin-bottom: calc(-0.5 * var(--sink));
-		--sink: 230px;
+		--frame: var(--phone-frame);
+		--h: calc(var(--frame) * var(--phone));
+		/* 截图露在云海上面的那一截占它高的几成；剩下的沉进云海，不占首屏的高 */
+		--show: 0.6;
+		width: var(--frame);
+		margin-bottom: calc(var(--sea) - (1 - var(--show)) * var(--h));
 		animation: surface 900ms var(--ease-enter) both;
 	}
+	/* 截图在云海上沿之前就淡进天里，云海的网点落在天上：网点直接洒在白底的界面上像花屏。no-clip：遮罩不裁掉图外面那圈描边与影子 */
 	.device {
 		display: block;
+		--sea-top: calc(var(--show) * 100%);
+		mask-image: linear-gradient(#000 calc(var(--sea-top) - max(0.3 * var(--sea), 4rem)), transparent calc(var(--sea-top) + 0.08 * var(--sea)));
+		mask-clip: no-clip;
 	}
 	.device img {
 		display: block;
@@ -168,8 +199,9 @@
 	}
 	.perch {
 		position: absolute;
-		right: 6%;
-		bottom: calc(100% - 14px);
+		/* 脚踩在截图上沿，不压进去（图底下留着一点空）；手机的圆角上站不住，往里站 */
+		right: 17%;
+		bottom: calc(100% - 0.04 * clamp(84px, 9vw, 116px));
 		width: clamp(84px, 9vw, 116px);
 		--w: 100%;
 		animation: perch 520ms 520ms var(--ease-enter) both;
@@ -178,15 +210,22 @@
 	@media (min-width: 760px) {
 		.product {
 			margin-top: clamp(3rem, 7vh, 4.5rem);
-			width: min(1180px, 90vw);
-			--sink: 360px;
+			--frame: var(--mac-frame);
+			--h: calc(var(--frame) * var(--mac));
+			--show: 0.46;
 		}
 		.device img {
 			border-radius: 14px;
-			aspect-ratio: 2880 / 1800;
+			aspect-ratio: 1 / var(--mac);
 		}
 		.perch {
 			right: 11%;
+		}
+		.sub span {
+			display: block;
+		}
+		.req span {
+			display: inline;
 		}
 	}
 
@@ -195,13 +234,13 @@
 		z-index: 1;
 		width: 100vw;
 		margin-top: calc(-1 * var(--sea));
-		--sea: calc(100vw * 227 / 960);
 		pointer-events: none;
 	}
 	.sea img {
 		display: block;
 		width: 100%;
-		height: auto;
+		height: var(--sea);
+		object-fit: cover;
 		image-rendering: pixelated;
 	}
 
