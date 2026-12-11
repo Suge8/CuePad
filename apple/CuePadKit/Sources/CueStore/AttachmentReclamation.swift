@@ -4,38 +4,52 @@ import Foundation
 extension CueStore {
   func reclaimFiles(candidates: () -> Set<String>, onFailure: (String, any Error) throws -> Void) throws -> Int {
     try write {
-      var removed = 0
       var referenced: Set<String>?
-      for key in candidates().sorted() where try !hasAttachment(key) {
-        if referenced == nil { referenced = try referencedAttachments() }
-        guard referenced?.contains(key) == false else { continue }
-        do {
-          try files.remove(key)
-          removed += 1
-        } catch {
-          try onFailure(key, error)
-        }
+      let scan = {
+        if referenced == nil { referenced = try self.referencedAttachments() }
+        return referenced!
       }
-      return removed
+      return try removeFiles(candidates(), referenced: scan, onFailure: onFailure)
     }
   }
 
+  private func removeFiles(_ candidates: Set<String>, referenced: () throws -> Set<String>, onFailure: (String, any Error) throws -> Void) throws -> Int {
+    var removed = 0
+    for key in candidates.sorted() where try !hasAttachment(key) {
+      guard try !referenced().contains(key) else { continue }
+      do {
+        try files.remove(key)
+        removed += 1
+      } catch {
+        try onFailure(key, error)
+      }
+    }
+    return removed
+  }
+
+  /// 启动时的清扫。引用要扫全部正文：在写事务外扫，不占着写锁（别的进程，如命令行、分享扩展，这期间照写）；
+  /// 写事务里只在扫完之后没有别的连接提交过（`data_version` 没变）时照它删，变了就在写事务里重扫一遍——
+  /// 这期间别处新写的引用不会被当成没人引而删掉。本进程的写都排在这个 actor 上，扫与删之间插不进来。
   public func removeStrayFiles(drafts: [String]) throws -> Int {
     let drafted = Set(drafts.flatMap(CueFormat.attachmentKeys(in:)))
     var failed = try files.endFinishedRuns(keeping: drafted).map { "运行 \($0.run)：\($0.error)" }
+    let version = try dataVersion()
+    let scanned = try referencedAttachments()
     let kept = files.heldKeys().union(drafted)
-    try write {
+    let removed = try write {
+      let referenced = try dataVersion() == version ? scanned : referencedAttachments()
       let recorded = try db.query("SELECT hash, format FROM attachments WHERE registeredHere = 1") { AttachmentKey.make(hash: $0.text(0), format: $0.text(1)) }
-      let referenced = try referencedAttachments()
       for key in Set(recorded).subtracting(kept).subtracting(referenced) {
         guard let parts = AttachmentKey.parts(key) else { continue }
         try db.run("DELETE FROM attachments WHERE hash = ? AND format = ? AND registeredHere = 1", [parts.hash, parts.format])
       }
+      return try removeFiles(files.unheldKeys(), referenced: { referenced }) { key, error in failed.append("附件 \(key)：\(error)") }
     }
-    let removed = try reclaimFiles(candidates: files.unheldKeys) { key, error in failed.append("附件 \(key)：\(error)") }
     guard failed.isEmpty else { throw CueStoreError.strayFilesNotRemoved(removed: removed, failed: failed) }
     return removed
   }
+
+  private func dataVersion() throws -> Int64? { try db.first("PRAGMA data_version") { $0.int(0) } }
 
   /// 库里还引着的附件键，一遍读完各处原文求出（逐键各扫一遍全部正文时，上千个附件的老库启动要占住存储几秒）。
   /// 正文（卡片、发送记录、会话里他说的话、Cue 的对话）按 `CueFormat.reference(key:)`，工具结果与待定工具按带引号的键，

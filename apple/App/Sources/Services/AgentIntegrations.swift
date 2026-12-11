@@ -40,14 +40,14 @@ final class AgentIntegrations {
         }
     }
 
-    /// 装的时候脚本最近说的那一行跟着换（`AgentJob.installing` 的 `line`）：慢的要好几分钟，不让人对着转圈干等。
+    /// 装的时候跟着脚本说到哪一步（`AgentJob.installing` 的 `stage`）：慢的要好几分钟，认得出就说下载、校验、解包、安装。
     func installAgent(_ kind: AgentKind) async {
         let since = Date.now
-        jobs[kind] = .installing(since: since, line: nil)
-        let result = await integration.runInstaller(kind, statuses[kind]?.presence ?? .notFound) { [weak self] line in
+        jobs[kind] = .installing(since: since, stage: nil)
+        let result = await integration.runInstaller(kind, statuses[kind]?.presence ?? .notFound) { [weak self] stage in
             Task { @MainActor in
-                guard let self, case .installing(since, _)? = self.jobs[kind] else { return }
-                self.jobs[kind] = .installing(since: since, line: line)
+                guard let self, case .installing(since, let was)? = self.jobs[kind], was != stage else { return }
+                self.jobs[kind] = .installing(since: since, stage: stage)
             }
         }
         await detect(kind)
@@ -87,9 +87,9 @@ final class AgentIntegrations {
     }
 
     /// 在用户默认的终端里接着这个会话（各家的续接参数，`AgentFacts.resume`），在会话的工作目录里起。
-    func resumeInTerminal(_ session: SessionState, in directory: URL) async throws {
-        guard let kind = session.agent.known else { return }
-        try await openInTerminal(kind, arguments: kind.facts.resume(session.sessionID), in: directory, as: "resume")
+    func resumeInTerminal(_ kind: AgentKind, id: String, file: String, in directory: URL) async throws {
+        guard let resume = kind.facts.resume else { return }
+        try await openInTerminal(kind, arguments: resume(id, file), in: directory, as: "resume")
     }
 
     private func openInTerminal(_ kind: AgentKind, arguments: [String] = [], in directory: URL? = nil, as name: String) async throws {
@@ -130,7 +130,7 @@ extension AppServices {
 }
 
 enum AgentJob: Equatable {
-    case installing(since: Date, line: String?)
+    case installing(since: Date, stage: InstallStage?)
     case loggingIn
     case failed(String)
 }

@@ -7,7 +7,7 @@ import WebKit
 enum LiveAgentScript {
     static let world = WKContentWorld.world(name: "cuepad-agent")
 
-    static let hooks = "(() => {\n" + said + "\n" + hooksBody + "\n})();"
+    static let hooks = "(() => {\n" + hooksBody + "\n})();"
 
     private static let hooksBody = #"""
       const post = (level, text, source) => {
@@ -24,11 +24,11 @@ enum LiveAgentScript {
       }
       addEventListener("error", event => {
         const node = event.target;
-        if (node && node !== window && node.tagName) post("network", say("unloaded", node.tagName.toLowerCase(), node.currentSrc || node.src || node.href || ""));
-        else post("error", say("uncaught", event.error ? show(event.error) : event.message), event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null);
+        if (node && node !== window && node.tagName) post("network", `Failed to load <${node.tagName.toLowerCase()}> ${node.currentSrc || node.src || node.href || ""}`);
+        else post("error", `Uncaught: ${event.error ? show(event.error) : event.message}`, event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null);
       }, true);
-      addEventListener("unhandledrejection", event => post("error", say("rejection", show(event.reason))));
-      addEventListener("securitypolicyviolation", event => post("error", say("csp", event.blockedURI || say("inline"), event.violatedDirective)));
+      addEventListener("unhandledrejection", event => post("error", `Unhandled promise rejection: ${show(event.reason)}`));
+      addEventListener("securitypolicyviolation", event => post("error", `CSP blocked ${event.blockedURI || "inline script"} (${event.violatedDirective})`));
       const pending = delta => { try { webkit.messageHandlers.cuepadLog.postMessage({ level: "pending", text: String(delta) }); } catch {} };
       const originalFetch = window.fetch;
       window.fetch = async function (input, init) {
@@ -40,7 +40,7 @@ enum LiveAgentScript {
           if (response.status >= 400) post("network", `${method} ${url} → ${response.status} ${response.statusText}`.trim());
           return response;
         } catch (error) {
-          if (error?.name !== "AbortError") post("network", `${method} ${url} → ${say("failed", error?.message ?? error)}`);
+          if (error?.name !== "AbortError") post("network", `${method} ${url} → failed: ${error?.message ?? error}`);
           throw error;
         } finally {
           pending(-1);
@@ -53,51 +53,13 @@ enum LiveAgentScript {
         this.addEventListener("loadend", () => {
           pending(-1);
           if (this.status >= 400) post("network", `${this.__cuepad} → ${this.status}`);
-          else if (this.status === 0) post("network", `${this.__cuepad} → ${say("failedBare")}`);
+          else if (this.status === 0) post("network", `${this.__cuepad} → failed`);
         });
         return send.apply(this, arguments);
       };
     """#
 
-    static let agent = "(() => {\n" + said + "\n" + reading + "\n" + acting + "\n})();"
-
-    /// 两段脚本回给 Agent 的话跟界面语言走：模板里的 {0}、{1}… 由 `say` 依次填进参数。
-    private static let said = "const words = \(words);\n" + #"const say = (key, ...args) => words[key].replace(/\{(\d)\}/g, (_, i) => String(args[i]));"#
-
-    private static var words: String {
-        let (a, b, c) = ("{0}", "{1}", "{2}")
-        let table = [
-            "unloaded": "Failed to load <\(a)> \(b)",
-            "uncaught": "Uncaught: \(a)",
-            "rejection": "Unhandled promise rejection: \(a)",
-            "csp": "CSP blocked \(a) (\(b))",
-            "inline": "inline script",
-            "failed": "failed: \(a)",
-            "failedBare": "failed",
-            "disabledClick": "\(a) is disabled and can’t be clicked",
-            "noSize": "\(a) has no size and can’t be clicked",
-            "blocked": "\(a) is covered by <\(b)> and can’t be clicked: close what’s on top (popover, overlay) or wait for it to go away",
-            "characters": "\(a) characters",
-            "disabledFill": "\(a) is disabled and can’t be filled",
-            "readOnly": "\(a) is read-only and can’t be filled",
-            "noOption": "\(a) has no option “\(b)”. Options: \(c)",
-            "chose": "\(a) set to “\(b)”",
-            "notTextFile": "\(a) isn’t a text field: use cuepad live upload",
-            "notTextClick": "\(a) isn’t a text field: use cuepad live click",
-            "notInput": "\(a) isn’t an input",
-            "filled": "\(a) is now \(b)",
-            "submitted": ", submitted the form",
-            "clickedIt": ", clicked it",
-            "focused": ", focus moved to \(a)",
-            "page": "Page",
-            "listSeparator": ", ",
-            "pressed": "Pressed \(b) on \(a)",
-            "prevented": " (the page prevented the default action)",
-            "frameHidden": "This frame isn’t visible",
-            "notFile": "\(a) isn’t a file input (the one marked [file] in the snapshot is)",
-        ]
-        return String(decoding: try! JSONSerialization.data(withJSONObject: table, options: .sortedKeys), as: UTF8.self)
-    }
+    static let agent = "(() => {\n" + reading + "\n" + acting + "\n})();"
 
     private static let acting = #"""
       // 与快照里那一行同一个说法
@@ -140,14 +102,14 @@ enum LiveAgentScript {
       };
       const reachable = el => {
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-        if (el.disabled || el.getAttribute("aria-disabled") === "true") throw new Error(say("disabledClick", describe(el)));
+        if (el.disabled || el.getAttribute("aria-disabled") === "true") throw new Error(`${describe(el)} is disabled and can’t be clicked`);
         const rect = el.getBoundingClientRect();
-        if (!rect.width || !rect.height) throw new Error(say("noSize", describe(el)));
+        if (!rect.width || !rect.height) throw new Error(`${describe(el)} has no size and can’t be clicked`);
         const x = Math.min(Math.max(rect.left + rect.width / 2, 1), innerWidth - 1), y = Math.min(Math.max(rect.top + rect.height / 2, 1), innerHeight - 1);
         const hit = topmost(el, x, y);
         if (hit && !el.contains(hit) && !hit.contains(el) && !(el.labels && [...el.labels].some(label => label.contains(hit)))) {
           const blocker = hit.localName + (hit.id ? "#" + hit.id : hit.classList[0] ? "." + hit.classList[0] : "");
-          throw new Error(say("blocked", describe(el), blocker));
+          throw new Error(`${describe(el)} is covered by <${blocker}> and can’t be clicked: close what’s on top (popover, overlay) or wait for it to go away`);
         }
         return { x, y };
       };
@@ -199,27 +161,27 @@ enum LiveAgentScript {
 
       const held = el => {
         const value = el.isContentEditable ? el.innerText.replace(/\n$/, "") : el.value;
-        return { value, shown: el.type === "password" ? say("characters", value.length) : quote(clip(value, 80)) };
+        return { value, shown: el.type === "password" ? `${value.length} characters` : quote(clip(value, 80)) };
       };
 
       const fill = ({ n, text }) => {
         const el = resolve(n);
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-        if (el.disabled || el.getAttribute("aria-disabled") === "true") throw new Error(say("disabledFill", describe(el)));
-        if (el.readOnly) throw new Error(say("readOnly", describe(el)));
+        if (el.disabled || el.getAttribute("aria-disabled") === "true") throw new Error(`${describe(el)} is disabled and can’t be filled`);
+        if (el.readOnly) throw new Error(`${describe(el)} is read-only and can’t be filled`);
         if (el.localName === "select") {
           const option = [...el.options].find(o => o.value === text || o.label === text || o.text.trim() === text);
-          if (!option) throw new Error(say("noOption", describe(el), text, [...el.options].map(o => o.label).join(say("listSeparator"))));
+          if (!option) throw new Error(`${describe(el)} has no option “${text}”. Options: ${[...el.options].map(o => o.label).join(", ")}`);
           el.focus({ preventScroll: true });
           el.value = option.value;
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
-          return { did: say("chose", describe(el), option.label), chose: true };
+          return { did: `${describe(el)} set to “${option.label}”`, chose: true };
         }
         if (el.localName === "input" && ["checkbox", "radio", "file", "submit", "button", "reset", "image", "range", "color"].includes(el.type)) {
-          throw new Error(say(el.type === "file" ? "notTextFile" : "notTextClick", describe(el)));
+          throw new Error(`${describe(el)} isn’t a text field: use cuepad live ${el.type === "file" ? "upload" : "click"}`);
         }
-        if (!el.isContentEditable && !("value" in el && (el.localName === "input" || el.localName === "textarea"))) throw new Error(say("notInput", describe(el)));
+        if (!el.isContentEditable && !("value" in el && (el.localName === "input" || el.localName === "textarea"))) throw new Error(`${describe(el)} isn’t an input`);
         el.focus({ preventScroll: true });
         if (el.isContentEditable) document.getSelection().selectAllChildren(el);
         else el.select?.();
@@ -231,7 +193,7 @@ enum LiveAgentScript {
           el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
         }
         el.dispatchEvent(new Event("change", { bubbles: true }));
-        return { did: say("filled", describe(el), held(el).shown) };
+        return { did: `${describe(el)} is now ${held(el).shown}` };
       };
 
       // 输入框此刻的值（原生在 `fill` 之后、页面安定了再核对一遍）；下拉框与别的不算
@@ -252,13 +214,13 @@ enum LiveAgentScript {
         let effect = "";
         if (go) {
           const editable = el.isContentEditable || (["input", "textarea"].includes(el.localName) && "value" in el);
-          if (key === "Enter" && el.localName === "input" && el.form) { el.form.requestSubmit(); effect = say("submitted"); }
+          if (key === "Enter" && el.localName === "input" && el.form) { el.form.requestSubmit(); effect = ", submitted the form"; }
           else if (key === "Enter" && el.localName === "textarea") { document.execCommand("insertText", false, "\n"); }
-          else if (key === "Enter" && (el.localName === "button" || el.localName === "a" || roleOf(el) === "button" || roleOf(el) === "link")) { el.click(); effect = say("clickedIt"); }
+          else if (key === "Enter" && (el.localName === "button" || el.localName === "a" || roleOf(el) === "button" || roleOf(el) === "link")) { el.click(); effect = ", clicked it"; }
           else if (key === "Tab") {
             const all = focusable();
             all[(all.indexOf(el) + 1) % all.length]?.focus();
-            effect = say("focused", document.activeElement && document.activeElement !== document.body ? describe(document.activeElement) : say("page"));
+            effect = `, focus moved to ${document.activeElement && document.activeElement !== document.body ? describe(document.activeElement) : "Page"}`;
           } else if (key === "Backspace" && editable) document.execCommand("delete");
           else if (key.length === 1 && editable) {
             el.dispatchEvent(new KeyboardEvent("keypress", init));
@@ -266,7 +228,7 @@ enum LiveAgentScript {
           }
         }
         el.dispatchEvent(new KeyboardEvent("keyup", init));
-        return { did: say("pressed", describe(el), key) + (go ? effect : say("prevented")), mark: n !== null };
+        return { did: `Pressed ${key} on ${describe(el)}` + (go ? effect : " (the page prevented the default action)"), mark: n !== null };
       };
 
       const has = ({ text, selector }) => {
@@ -289,14 +251,14 @@ enum LiveAgentScript {
         const el = resolve(n);
         el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
         const box = el.getBoundingClientRect(), style = getComputedStyle(el);
-        if (!box.width || !box.height) throw new Error(say("frameHidden"));
+        if (!box.width || !box.height) throw new Error("This frame isn’t visible");
         return { x: box.left + el.clientLeft + parseFloat(style.paddingLeft), y: box.top + el.clientTop + parseFloat(style.paddingTop) };
       };
       const hitsFrame = ({ n, x, y }) => topmost(resolve(n), x, y) === resolve(n);
 
       const chooseFile = ({ n }) => {
         const el = resolve(n);
-        if (el.localName !== "input" || el.type !== "file") throw new Error(say("notFile", describe(el)));
+        if (el.localName !== "input" || el.type !== "file") throw new Error(`${describe(el)} isn’t a file input (the one marked [file] in the snapshot is)`);
         reachable(el);
         el.click();
         return { did: describe(el), multiple: el.multiple };

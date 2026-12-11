@@ -15,13 +15,17 @@ extension ClaudeCodeRuntime {
         sessionFiles: SessionFileFormat(ingest: ClaudeHistory.ingest, depth: 2, naming: .id) {
             $0.home(of: .claudeCode).appending(path: "projects", directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: askClaude, brain: { ClaudeHostedSession(timing: .system) }, sharedSkills: .none, projectFolder: ".claude", resume: { ["--resume", $0] }, selfManagedSkills: "synced",
+        releasesIdleHosted: true, probe: askClaude, brain: { ClaudeHostedSession(timing: .system) }, sharedSkills: .none, projectFolder: ".claude", resume: resumeArguments, selfManagedSkills: "synced",
         instructionsFile: "rules/AGENTS.md", globalReads: ["CLAUDE.md", "rules/AGENTS.md"], readsFirstOnly: false, compactsAt: compactsAt)
+
+    nonisolated static let resumeArguments: AgentFacts.Resume = { id, _ in ["--resume", id] }
 
     /// 托管会话的权限模式（同终端里 Claude Code 的内置默认）。
     nonisolated static let hostedMode = "auto"
     /// auto 模式的安全检查在这个会话里不跑时，被拒那一步的 `system/permission_denied` 带的原因码（`decision_reason_code`，它专给宿主程序认的）。
     /// 2.1.332 起这个检查只在 Anthropic 的服务端跑，模型地址是不转它的网关（自建网关、`ANTHROPIC_BASE_URL`）时，要检查的每一步（Bash 等）都拒。
+    /// 起会话时看不出会不会这样：`initialize` 不说（官方地址与网关逐字段相同，`supportsAutoMode` 都是 true），转发它的网关照样能用 auto，
+    /// 拒过之后检查还可能回来；所以照它逐条报的这个码换，不按模型地址猜。
     nonisolated static let autoModeUnchecked = "auto_mode_no_check_in_session"
     /// 那时换成的模式（`set_permission_mode`）：要批准的每一步经 `--permission-prompt-tool stdio` 问宿主，不再拒。
     nonisolated static let askingMode = "default"

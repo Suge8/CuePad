@@ -35,7 +35,7 @@ extension DebugScene {
         }
     }
 
-    /// 查一次就报下好了一版；装不真装，只记一笔 update-installed。
+    /// 查一次就照 `-CuePadUpdate` 走到那一步（默认下好了一版）；装不真装，只记一笔 update-installed。
     final class DemoUpdater: AppUpdater {
         weak var events: UpdaterEvents?
         var automaticallyChecksForUpdates = true
@@ -43,9 +43,32 @@ extension DebugScene {
         static let version = AppVersion(short: "2026.11.25", build: "2611250930")
 
         func checkInBackground() {
-            events?.checked(.found(Self.version))
-            events?.ready(Self.version) { [weak self] in
-                if self?.events?.relaunching(Self.version, install: Self.installed) != true { Self.installed() }
+            let version = Self.version
+            events?.checked(.found(version))
+            if args.update == "confirm" { return events?.needsConfirm(version) ?? () }
+            events?.downloading(version, preparing: false)
+            switch args.update {
+            case "downloading": return
+            case "preparing": return events?.downloading(version, preparing: true) ?? ()
+            // 同 Sparkle 报的（下载请求的系统错误，按界面语言说）
+            case "failed": return events?.downloadFailed(version, String(localized: "网络连接已中断。", table: "Demo")) ?? ()
+            case "grow":
+                Task { @MainActor [weak self] in
+                    await Task.wait(for: .seconds(5))
+                    self?.events?.downloading(version, preparing: true)
+                    await Task.wait(for: .seconds(3))
+                    self?.finish()
+                }
+                return
+            default: break
+            }
+            finish()
+        }
+
+        private func finish() {
+            let version = Self.version
+            events?.ready(version) { [weak self] in
+                if self?.events?.relaunching(version, install: Self.installed) != true { Self.installed() }
             }
         }
 

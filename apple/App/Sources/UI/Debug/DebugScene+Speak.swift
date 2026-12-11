@@ -9,8 +9,9 @@ extension DebugScene {
         await running("演示说话") { try await speakRounds(sessionID, services: services) }
     }
 
-    private final class Mute: SessionLink {}
-    private static let mute = Mute()
+    /// 演示会话挂上桥用的连接：什么都不做
+    final class Mute: SessionLink {}
+    static let mute = Mute()
 
     private static func speakRounds(_ sessionID: String, services: AppServices) async throws {
         let store = services.store

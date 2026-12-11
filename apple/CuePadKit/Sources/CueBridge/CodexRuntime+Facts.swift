@@ -10,7 +10,7 @@ extension CodexRuntime {
         sessionFiles: SessionFileFormat(ingest: CodexHistory.ingest, depth: 4, naming: .idSuffix, sidecar: CodexHistory.sidecar) {
             $0.home(of: .codex).appending(path: "sessions", directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: askCodex, brain: { CodexBrain() }, projectFolder: ".codex", resume: { ["resume", $0] }, selfManagedSkills: ".system",
+        releasesIdleHosted: true, probe: askCodex, brain: { CodexBrain() }, projectFolder: ".codex", resume: { id, _ in ["resume", id] }, selfManagedSkills: ".system",
         globalReads: ["AGENTS.override.md", "AGENTS.md"], compactsAt: compactsAt)
 
     /// 配置里的 `model_auto_compact_token_limit` 与窗口的九成取小（openai_models.rs）。模型自带的上限 app-server 不报，没配时按九成。

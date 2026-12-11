@@ -23,7 +23,7 @@ struct MenuBarPad: View {
                     .layoutPriority(-1)
             }
             if workspace.isLibraryReady {
-                CaptureComposer(state: $capture, defaultProject: services.settings.currentProject)
+                CaptureComposer(state: $capture, defaultProject: workspace.currentProject)
             } else if let failure = workspace.catalogFailure {
                 VStack(alignment: .leading, spacing: Spacing.item) {
                     Label { Text("读不出资料库") } icon: { FailureMark() }.font(Typography.secondaryBold)

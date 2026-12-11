@@ -11,8 +11,11 @@ extension PiRuntime {
         installPrerequisite: .node,
         homeMeansInstalled: false,
         sessionFiles: SessionFileFormat(ingest: History.ingest, depth: 2, naming: .idSuffix) { $0.pi.sessionsDirectory },
-        probe: askPi, brain: { PiBrain() }, projectFolder: ".pi", resume: { ["--session", $0] },
+        probe: askPi, brain: { PiBrain() }, projectFolder: ".pi", resume: resumeArguments,
         globalReads: ["AGENTS.override.md", "AGENTS.md", "CLAUDE.md"], compactsAt: compactsAt)
+
+    /// 认文件路径，也认 id（只在工作目录那一组里按 id 找；别的目录里找到时问要不要分叉一份过来）：给路径，不走查找
+    nonisolated static let resumeArguments: AgentFacts.Resume = { _, file in ["--session", file] }
 
     /// 用到窗口减预留就压缩（compaction.ts 的 shouldCompact）：预留先取这个模型的覆盖（`compaction.modelOverrides["提供方/模型"]`），
     /// 再取 `compaction.reserveTokens`，缺省 16384（settings-manager.ts）。不认项目里的设置。

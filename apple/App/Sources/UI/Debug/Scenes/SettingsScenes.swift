@@ -39,9 +39,16 @@ extension DebugSceneEntry {
         workspace.show(.progress)
     }
 
-    /// update：下好一版，侧栏底下出现更新钮。
+    /// update：侧栏底下出现更新钮，停在 `-CuePadUpdate` 那一步（默认下好一版）；配 `-CuePadUpdateOpen YES` 点开看气泡。
     static let update = DebugSceneEntry("update") { workspace, _ in
-        workspace.services.updates.checkInBackground()
+        let services = workspace.services
+        if DebugScene.args.update == "waiting" {
+            for name in ["update-a", "update-b"] {
+                services.bridge.attach(Session.demo(sessionID: name, agent: .claudeCode, cwd: URL(filePath: "/"), state: .thinking), via: DebugScene.mute)
+            }
+        }
+        services.updates.checkInBackground()
+        if DebugScene.args.update == "waiting" { services.updates.act() }
     }
     #endif
 }

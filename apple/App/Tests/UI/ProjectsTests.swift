@@ -14,19 +14,17 @@ struct ProjectsTests {
         Task { await workspace.follow() }
     }
 
-    @Test func 头一次启动主区是进展_重开回到上次那一页_失效设置清掉_数字键按当下顺序取() async throws {
+    @Test func 头一次启动主区是进展_重开摆回记下的布局_摆回的项目已删就退回项目列表_数字键按当下顺序取() async throws {
         _ = try await store.createProject(name: "A", color: "#000000")
         let pinned = try await store.createProject(name: "B", color: "#000000")
         try await store.updateProject(pinned.id) { $0.isPinned = true }
         services.settings.navigationPane = .projects
-        services.settings.currentProject = UUID()
         let workspace = Workspace(services: services)
         let catalog = observing(workspace)
         defer { await catalog.stop() }
-        try await eventually("目录读到三个项目，失效设置清掉") { workspace.catalog?.projects.count == 3 && services.settings.currentProject == nil }
+        try await eventually("目录读到三个项目") { workspace.catalog?.projects.count == 3 }
         #expect(workspace.mainRoute == .progress)
 
-        services.settings.currentProject = pinned.id
         let fresh = Workspace(services: services)
         let freshCatalog = observing(fresh)
         defer { await freshCatalog.stop() }
@@ -36,21 +34,22 @@ struct ProjectsTests {
         try await eventually("fresh.catalog?.projects.first?.id == last.id") { fresh.catalog?.projects.first?.id == last.id }
 
         fresh.showProject(number: 1)
-        #expect(fresh.mainRoute == .project(last.id) && fresh.shownPane == .projects && services.settings.currentProject == last.id)
+        #expect(fresh.mainRoute == .project(last.id) && fresh.shownPane == .projects && fresh.currentProject == last.id)
         fresh.showProject(number: 3)
         let third = try #require(fresh.catalog?.projects[2].id)
         #expect(fresh.mainRoute == .project(third) && third != last.id)
         fresh.showProject(number: 9)
         #expect(fresh.mainRoute == .project(third))
+        fresh.saveLayout()
+        #expect(Workspace(services: services).mainRoute == .project(third), "记下的布局，重开摆回")
         fresh.select(.shelf)
-        #expect(fresh.mainRoute == .shelf && services.settings.currentProject == third)
+        #expect(fresh.mainRoute == .shelf)
 
-        services.settings.currentProject = third
         for project in try await store.projects() where !project.isDefault { try await store.trashProject(project.id) }
         await #expect(throws: CueStoreError.defaultProjectUndeletable) { try await store.trashProject(Project.defaultID) }
         let only = Workspace(services: services)
         await only.reconcileCurrentProject()
-        #expect(only.mainRoute == .shelf && services.settings.currentProject == nil)
+        #expect(only.mainRoute == .shelf && only.currentProject == nil, "摆回的项目已删，退回项目列表")
     }
 
     @Test func 进展选了项目_全部归档只归档这个项目做完的_选全部才归档别的() async throws {
@@ -87,7 +86,7 @@ struct ProjectsTests {
         let target = workspace.currentProject
         try await store.trashProject(live.id)
         let card = try await workspace.createCard(body: "晚了一步", in: try #require(target))
-        #expect(card.projectID == Project.defaultID && services.settings.currentProject == nil && workspace.notice?.isError == true)
+        #expect(card.projectID == Project.defaultID && workspace.currentProject == nil && workspace.notice?.isError == true)
         workspace.notice = nil
         let doomed = try await store.createProject(name: "C", color: "#000000")
         try await store.trashProject(doomed.id)

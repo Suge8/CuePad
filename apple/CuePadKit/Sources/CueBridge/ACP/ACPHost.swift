@@ -40,6 +40,8 @@ final class ACPHost {
         }
     }
 
+    func released(_ sessionID: String) async { await processes.vacate(sessionID) }
+
     func resume(_ session: IndexedSession, admit: @escaping @MainActor () throws -> Void = {}) async throws -> Session.ID {
         if let live = bridge.session(sessionID: session.id) { return live.id }
         let directory = URL(filePath: session.cwd, directoryHint: .isDirectory)

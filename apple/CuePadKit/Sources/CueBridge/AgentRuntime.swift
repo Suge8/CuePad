@@ -81,8 +81,10 @@ public struct AgentFacts: Sendable {
     var sharesLibrary = true
     var skillFolders = ["skills"]
     let projectFolder: String
-    /// 在终端里接着这个会话的参数（会话 id 是它自己的），工作目录是会话的
-    public let resume: @Sendable (_ session: String) -> [String]
+    /// 在终端里接着这个会话的参数，工作目录是会话的；托管时靠命令行接着的几家（Claude Code、Pi）起进程也用它。会话 id 是它自己的，文件是它的会话文件。
+    /// 没有终端界面的（dsh 只有网页与一次性的 headless）没有。
+    public let resume: Resume?
+    public typealias Resume = @Sendable (_ id: String, _ file: String) -> [String]
     var selfManagedSkills: String?
     var instructionsFile = "AGENTS.md"
     var globalReads = ["AGENTS.md"]
@@ -117,6 +119,8 @@ public protocol AgentRuntime: AnyObject {
         in directory: URL, launchToken: String, name: String?, model: ModelKey?, thinking: ThinkingLevel?
     ) async throws -> Session.ID
     func resume(_ session: IndexedSession) async throws -> Session.ID
+    /// 这个会话在 CuePad 起的进程都退了才回：结束、让出时先下桥，进程还要收一会儿（`HostedProcesses`）。交给终端接着之前等它，两个进程不同时写一个会话
+    func released(_ sessionID: String) async
     func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
     /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）与侧栏里点项目、从项目开新会话时调：会话既不落文件、也没有事件可跟的家趁这时重列
@@ -130,6 +134,7 @@ public protocol AgentRuntime: AnyObject {
 
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
+    public func released(_ sessionID: String) async {}
     public func recheck() {}
     public func refreshQuota() async throws {}
     public var quotaSources: [String] { [] }

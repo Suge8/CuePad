@@ -153,8 +153,9 @@ extension DebugScene {
             try Data(DiagnosticSummary.text(diagnostics.reports).utf8).write(to: diagnostics.archive.directory.deletingLastPathComponent().appending(path: "summary.txt"))
             let failure = SQLiteSample()
             workspace.services.reportIssue(AppServices.StartupIssue(String(localized: "额度不再更新：看到的停在出错前"), failure))
-            workspace.services.reportIssue(AppServices.StartupIssue(
-                String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着，重开 CuePad 再试"), failure, stopsWork: true))
+            var stopped = AppServices.StartupIssue(String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着"), failure, stopsWork: true)
+            stopped.restart = {}
+            workspace.services.reportIssue(stopped)
         }
         #if os(macOS)
         if args.seed == "perf" { try await seedIfFresh(store, PerfLibrary.seed) }
