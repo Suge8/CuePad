@@ -14,7 +14,7 @@ struct SessionPlaceItems: View {
     var body: some View {
         if session.folder != nil, workspace.livesHere(session) {
             if let editor = FolderEditor.app {
-                Button(LocalizedStringResource("在 \(FileManager.default.displayName(atPath: editor.path)) 中打开", table: "Menu"), icon: .editFile) { workspace.openFolder(of: session, with: editor) }
+                Button(LocalizedStringResource("在 \(FolderEditor.name(editor)) 中打开", table: "Menu"), icon: .editFile) { workspace.openFolder(of: session, with: editor) }
             }
             if let kind = session.agent.known, kind.facts.resume != nil, services.agents.status(kind)?.executable != nil {
                 // 在跑时不给：接着之前要先让 CuePad 托管的那个进程歇下，两个进程不同时写一个会话
@@ -31,6 +31,12 @@ enum FolderEditor {
     static var app: URL? {
         let folders = Set(NSWorkspace.shared.urlsForApplications(toOpen: .folder))
         return [UTType.plainText, .sourceCode].lazy.compactMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }.first(where: folders.contains)
+    }
+
+    /// 访达设了"显示所有文件扩展名"时，系统给的显示名带着 .app
+    static func name(_ app: URL) -> String {
+        let shown = FileManager.default.displayName(atPath: app.path)
+        return shown.hasSuffix(".app") ? String(shown.dropLast(4)) : shown
     }
 }
 
