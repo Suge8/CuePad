@@ -144,7 +144,8 @@ struct SharedCloud: SyncCloud {
     let injected = Dictionary(uniqueKeysWithValues: (saving.map(\.recordID) + deleting).filter { _ in Double.random(in: 0..<1) < rate }.map { id in
       (id, Bool.random() ? CKError(.zoneBusy, userInfo: [CKErrorRetryAfterKey: 1]) : CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost)]))
     })
-    let gone = (try? database { try Self.zone($0) }) == nil
+    var gone = false
+    do { _ = try database(Self.zone) } catch CKError.zoneNotFound { gone = true }
     let failing = gone ? Dictionary(uniqueKeysWithValues: (saving.map(\.recordID) + deleting).map { ($0, CKError(.zoneNotFound)) }) : injected
     var (saved, deleted) = (saving.filter { failing[$0.recordID] == nil }, deleting.filter { failing[$0] == nil })
     await transfer(Latency.transfer(saved, rate: latency.assetUp), progress)
@@ -198,7 +199,7 @@ struct SharedCloud: SyncCloud {
     return Int(try db.double("SELECT value FROM meta WHERE key = 'epoch'") ?? 0)
   }
 
-  /// 令牌是"代数:序号"；早先只有序号的算第 0 代。
+  /// 令牌是"代数:序号"。
   private static func epoch(of token: Data?) -> Int {
     guard let token, let text = String(data: token, encoding: .utf8), let colon = text.firstIndex(of: ":") else { return 0 }
     return Int(text[..<colon]) ?? 0

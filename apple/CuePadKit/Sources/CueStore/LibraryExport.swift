@@ -1,8 +1,8 @@
 import CueText
 import Foundation
 
-/// 导出全部内容（设置里的"导出"，三端同一份写法）：一个文件夹，离开 CuePad 也读得懂——每个项目一个文件夹，任务是一份勾选清单（`任务.md`），
-/// 每条灵感一个 Markdown 文件（日期在开头的 front matter 里），附件是原文件，集中在 `附件/`，正文里的引用改成指向它的相对链接；Cue 记得的事与和 Cue 的对话各一份。
+/// 导出全部内容（设置里的"导出"，三端同一份写法）：一个文件夹，离开 CuePad 也读得懂——每个项目一个文件夹，任务是一份勾选清单，
+/// 每条灵感一个 Markdown 文件（日期在开头的 front matter 里），附件是原文件，集中在一个文件夹（`Writer.attachmentsName`），正文里的引用改成指向它的相对链接；Cue 记得的事与和 Cue 的对话各一份。
 /// 回收站里的不导出；会话的对话记录是各家 Agent 自己的文件（`~/.claude`、`~/.codex`…），不在这里。
 public struct LibraryExport: Sendable {
   let projects: [Project]
