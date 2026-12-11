@@ -105,13 +105,9 @@ extension OpenCodeRuntime {
         if model != nil || thinking != nil {
             let current = tracked.info.model
             guard let key = model ?? current.map({ ModelKey(provider: $0.providerID, id: $0.id) }) else { throw BridgeError.unknownModel(.opencode) }
-            // 服务刚起、头一回问到一个目录时模型表还在加载，先答空表（实测 2.0.25 约 0.2 秒；2.4.1 先答几次空表，约 3 秒后才有），
-            // 开会话紧接着配模型就会撞上：没找到隔一会儿重取，最多等 `AgentTimeouts.ack`
+            // 开会话紧接着配模型时这个目录的模型表可能还在加载（`OpenCodeClient.loadedModels`）
             var target = try await catalog(tracked.directory, connection.client).models.first { $0.key == key }
-            for _ in 0..<Self.catalogRetries where target == nil {
-                try await timing.sleep(Self.catalogRetry)
-                target = try await catalog(tracked.directory, connection.client, reload: true).models.first { $0.key == key }
-            }
+            if target == nil { target = try await connection.client.loadedModels(directory: tracked.directory, timing: timing).first { $0.key == key } }
             guard let target else { throw BridgeError.unknownModel(.opencode) }
             let variants = (target.variants ?? []).map(\.id)
             let variant: String? = if let thinking { target.variant(for: thinking) }

@@ -107,9 +107,6 @@ extension OpenCodeRuntime {
         return catalog
     }
 
-    static let catalogRetry: Duration = .milliseconds(250)
-    static var catalogRetries: Int { Int(AgentTimeouts.ack / catalogRetry) }
-
     static let compact = "compact"
 
     /// 不在线的会话这一刻（服务的时钟，与 CuePad 同机）有活动是否让它上线：在 CuePad 里结束过的，只认结束之后的。

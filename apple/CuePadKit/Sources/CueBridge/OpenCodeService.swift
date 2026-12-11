@@ -94,6 +94,32 @@ struct OpenCodeClient: Sendable {
         return all
     }
 
+    /// 这个目录（不给是服务的工作目录）加载完的模型表。服务按目录懒加载：头一回问到一个目录时先答空表，加载完发一声这个目录的 `model.updated`
+    /// （2.4.1 实测约 0.3～3 秒；它自己的终端界面也是收到这一声才重取），没有等得了的接口。所以先连上事件流再问，答了空表就等那一声再问：
+    /// 那时的才算数，还是空表就是真没有（没连提供方、免费模型关着）。加载早就完了、表又是空的，那一声不会再来：等 `AgentTimeouts.ack` 照空表算。
+    func loadedModels(directory: String? = nil, timing: Timing = .system) async throws -> [OpenCodeModel] {
+        struct Listed: Decodable, Sendable { var location: OpenCodeLocation; var data: [OpenCodeModel] }
+        struct Unloaded: Error {}
+        let events = events()
+        do {
+            return try await withDeadline(AgentTimeouts.ack, timing: timing, orThrow: Unloaded()) {
+                var updates = events.makeAsyncIterator()
+                let ended = OpenCodeAPIError(status: 0, tag: nil, message: "事件流断了")
+                guard try await updates.next()?.type == "server.connected" else { throw ended }
+                let listed = try await get(Listed.self, "/api/model", directory: directory)
+                guard listed.data.isEmpty else { return listed.data }
+                while let event = try await updates.next() {
+                    if event.type == "model.updated", event.location == listed.location {
+                        return try await get(Listed.self, "/api/model", directory: directory).data
+                    }
+                }
+                throw ended
+            }
+        } catch is Unloaded {
+            return []
+        }
+    }
+
     static func escaped(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value }
 
     /// 连上后第一条是 `server.connected`；服务不续传：断开期间的事件就丢了，重连后要重拉快照。连接断开或出错时流结束（抛错）。
