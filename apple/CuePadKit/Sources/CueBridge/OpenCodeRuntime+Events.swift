@@ -86,7 +86,7 @@ extension OpenCodeRuntime {
             switch turn {
             case .speaking(let draft):
                 if tracked.online { bridge.setDraft(id, draft) }
-            case .context(let used, let window):
+            case .context(let used, let window, _):
                 tracked.context = window.map { ContextUsage(tokens: used, window: $0) }
                 changed = true
             case .turnFinished:

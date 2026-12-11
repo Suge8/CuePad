@@ -87,7 +87,7 @@ export class Session {
 			question: null,
 			subagents: firecode.subagents,
 			model: null, thinking: null, fast: this.fast, models: [], proofs: [],
-			...contextInfo(ctx),
+			...contextInfo(pi, ctx),
 			...commandInfo(pi),
 		};
 		this.quota = new QuotaFetcher(ctx, (quota) => this.reportQuota(quota));
@@ -170,7 +170,7 @@ export class Session {
 	}
 
 	refreshContext() {
-		this.updateInfo(contextInfo(this.ctx));
+		this.updateInfo(contextInfo(this.pi, this.ctx));
 	}
 
 	/** 命令清单只会在会话载入（`session_start`，含重载）和资源扩展后变；后者发生在 `session_start`

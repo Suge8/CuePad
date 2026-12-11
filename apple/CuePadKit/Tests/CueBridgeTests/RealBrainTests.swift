@@ -97,7 +97,7 @@ struct RealBrainTests {
         }
         var replies: [String] { turns.compactMap(\.reply) }
         var failures: [String] { events.compactMap { if case .failed(let text) = $0 { text } else { nil } } }
-        var contexts: [Int] { events.compactMap { if case .context(let used, _) = $0 { used } else { nil } } }
+        var contexts: [Int] { events.compactMap { if case .context(let used, _, _) = $0 { used } else { nil } } }
         var echoed: [String] { ((try? String(contentsOf: echoLog, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
     }
 

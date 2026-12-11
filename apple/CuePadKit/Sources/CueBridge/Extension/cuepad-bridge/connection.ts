@@ -199,7 +199,7 @@ async function runBuiltin(session: Session, builtin: BuiltinCommand, args: strin
 			session.runInternal(builtin.name);
 			return;
 	}
-	session.updateInfo({ ...await modelInfo(pi, ctx), ...contextInfo(ctx) });
+	session.updateInfo({ ...await modelInfo(pi, ctx), ...contextInfo(pi, ctx) });
 }
 
 /** 只回一次真实压缩结果；超过桥的等待期限仍由公开压缩事件上报状态，不把未完成当成功。 */

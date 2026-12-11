@@ -1,4 +1,4 @@
-import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
+import { SettingsManager, type ExtensionAPI, type ExtensionContext, type SessionEntry } from "@earendil-works/pi-coding-agent";
 import { account, proofsOf, unresolvedAccount, type Account, type Proof } from "./account.ts";
 import { supportsFast } from "./fast.ts";
 
@@ -64,8 +64,8 @@ export type Info = {
 	model: ReturnType<typeof describeModel> | null; thinking: ThinkingLevel | null; fast: boolean; models: ReturnType<typeof describeModel>[];
 	/** 含模型范围外的、额度查询解析到的授权（`proofsOf`）：不进模型表、不同步 */
 	proofs: Proof[];
-	/** 已用 token 在压缩后到下一次回答前未知，为 null */
-	context: { tokens: number | null; window: number } | null;
+	/** 已用 token 在压缩后到下一次回答前未知，为 null；`compactAt` 是自动压缩线，关了自动压缩为 null */
+	context: { tokens: number | null; window: number; compactAt: number | null } | null;
 	commands: CommandInfo[];
 };
 type CommandInfo = { name: string; description: string | null; source: "builtin" | "extension" | "prompt" | "skill"; hint: string | null };
@@ -133,9 +133,20 @@ export async function modelInfo(pi: ExtensionAPI, ctx: ExtensionContext): Promis
 	};
 }
 
-export function contextInfo(ctx: ExtensionContext): Pick<Info, "context"> {
+export function contextInfo(pi: ExtensionAPI, ctx: ExtensionContext): Pick<Info, "context"> {
 	const usage = ctx.getContextUsage();
-	return { context: usage ? { tokens: usage.tokens, window: usage.contextWindow } : null };
+	return { context: usage ? { tokens: usage.tokens, window: usage.contextWindow, compactAt: compactAt(pi, ctx, usage.contextWindow) } : null };
+}
+
+/** Pi 自己的规则：用到窗口减预留就压缩（compaction.ts 的 shouldCompact）；预留经 Pi 自己的解析（这个模型的覆盖、一般设置、缺省）
+ * 取它合并好的设置（含项目里的）。设置写错时解析抛错，Pi 自己压缩时也报这个错，这里不报压缩线 */
+function compactAt(pi: ExtensionAPI, ctx: ExtensionContext, window: number): number | null {
+	try {
+		const compaction = SettingsManager.inMemory(pi.getSettings()).getCompactionSettings(ctx.model);
+		return compaction.enabled && window > compaction.reserveTokens ? window - compaction.reserveTokens : null;
+	} catch {
+		return null;
+	}
 }
 
 /** 内置先匹配（与 Pi 的终端一致），同名的扩展命令用不到，不列。 */
