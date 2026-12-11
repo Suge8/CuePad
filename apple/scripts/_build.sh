@@ -74,13 +74,13 @@ wmo_build() {
 
 # check 的 App 不带 DEBUG 的编译（release_build mac|ios，iOS 编模拟器）：别处（check、test、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
 # 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。按文件增量、不签名，产物目录各平台一份（并行跑，共用一份会抢构建库）。
-# 本机用 Debug 配置去掉 DEBUG（改一个文件快约半分钟）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）编正式版那一档（整模块、-O），只开优化才报的合并后就露出
+# 本机用 Debug 配置去掉 DEBUG（改一个文件快约半分钟）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）让 Mac 那遍编正式版那一档（整模块、-O），只开优化才报的合并后就露出。
+# iOS 那遍两边都用 Debug 配置：它只为编到 #if DEBUG 的另一边，云端再加一遍整模块 -O 的编译，check 就从 33 分钟涨过 40 分钟的任务时限（#546 合并后那一遍红在这里）
 release_build() {
-  configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"
   platform="$1"; build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO)
   case "$platform" in
-    mac) DERIVED="$APPLE_DIR/.derived-release"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app" ;;
-    ios) DERIVED="$APPLE_DIR/.derived-release-ios"; destination='generic/platform=iOS Simulator'; app="$DERIVED/Build/Products/$configuration-iphonesimulator/CuePad.app"
+    mac) configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"; DERIVED="$APPLE_DIR/.derived-release"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app" ;;
+    ios) configuration=Debug; DERIVED="$APPLE_DIR/.derived-release-ios"; destination='generic/platform=iOS Simulator'; app="$DERIVED/Build/Products/$configuration-iphonesimulator/CuePad.app"
       build_settings+=(ARCHS=arm64) ;;
   esac
   mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" app xcb -quiet build
