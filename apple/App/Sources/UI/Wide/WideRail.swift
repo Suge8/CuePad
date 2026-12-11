@@ -110,7 +110,7 @@ struct RailTopTools: View {
 #endif
 
 private struct RailQuota: View {
-    @State private var detail = BubbleSwitch(open: DebugHooks.args.layoutOpts.quotaOpen)
+    @State private var detail = BubbleSwitch(open: DebugHooks.quotaOpen)
 
     var body: some View {
         QuotaGlance(open: detail.open, height: Chrome.control, cell: true) { detail.toggle() }

@@ -84,7 +84,7 @@ struct ReplyBar: View, Equatable {
                 }
             }
         }
-        .onAppear { focused = takesAsk() && composes && active && !covered || DebugHooks.args.layoutOpts.modelMenu }
+        .onAppear { focused = takesAsk() && composes && active && !covered || DebugHooks.modelMenu }
         .onChange(of: workspace.replyFocus) { if takesAsk(), composes { focused = true } }
     }
 

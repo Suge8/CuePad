@@ -46,8 +46,8 @@ struct SettingsPage: View {
             .padding(.bottom, Spacing.section)
             .frame(maxWidth: .infinity)
         }
-        .defaultScrollAnchor(DebugHooks.args.settingsBottom ? .bottom : nil)
-        .defaultScrollAnchor(DebugHooks.args.settingsBottom ? .bottom : nil, for: .sizeChanges)
+        .defaultScrollAnchor(DebugHooks.settingsBottom ? .bottom : nil)
+        .defaultScrollAnchor(DebugHooks.settingsBottom ? .bottom : nil, for: .sizeChanges)
         .onGeometryChange(for: Bool.self) { $0.size.width >= SettingsLayout.wideFrom } action: { wide = $0 }
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)

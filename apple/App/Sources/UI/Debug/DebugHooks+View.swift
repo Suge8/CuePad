@@ -13,6 +13,40 @@ extension View {
         #endif
     }
 
+    #if os(macOS)
+    /// 调试预设（`-CuePadHover`，`DriveArgs.hoverPoints`）：这块盖住其中一点时画成指针停着的样子——后台截图里指针进不来；
+    /// 给了 `hoverSeconds` 时停那么久后移开。按钮、行与卡、提示条的悬停都经它，平时什么都不挂。
+    @ViewBuilder func presetHover(_ hovering: Binding<Bool>) -> some View {
+        #if DEBUG
+        let points = DebugHooks.args.driveOpts.hoverPoints
+        if !points.isEmpty {
+            onGeometryChange(for: Bool.self) { frame in points.contains { frame.frame(in: .global).contains($0) } } action: { hovering.wrappedValue = $0 }
+                .task {
+                    guard let seconds = DebugHooks.args.driveOpts.hoverSeconds, (try? await Task.sleep(for: .seconds(seconds))) != nil else { return }
+                    hovering.wrappedValue = false
+                }
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+    #endif
+
+    /// 验收时整个窗口按"减弱动态效果"、"降低透明度"、最大字号、增强对比度画（`-CuePadReduceMotion` 这几个）：不碰系统设置，Mac 上那是用户这台机器的全局设置。
+    func debugAccessibility() -> some View {
+        #if DEBUG
+        let layout = DebugHooks.args.layoutOpts
+        return transformEnvironment(\._accessibilityReduceMotion) { if layout.reduceMotion { $0 = true } }
+            .transformEnvironment(\._accessibilityReduceTransparency) { if layout.reduceTransparency { $0 = true } }
+            .transformEnvironment(\.dynamicTypeSize) { if layout.largestType { $0 = .accessibility5 } }
+            .transformEnvironment(\._colorSchemeContrast) { if layout.highContrast { $0 = .increased } }
+        #else
+        self
+        #endif
+    }
+
     func debugExposesCuePanel(_ toggle: @escaping () -> Void) -> some View {
         #if DEBUG
         onAppear { if DebugHooks.scripted { DebugScene.toggleCuePanel = toggle } }
@@ -149,6 +183,15 @@ extension View {
     }
 
     #if os(macOS)
+    /// 画面自己给了整窗的样子（`DebugScene.Entry.stage`）就换掉主窗口里的内容。
+    @ViewBuilder func debugStage(_ workspace: Workspace) -> some View {
+        #if DEBUG
+        if let stage = DebugScene.entry?.stage { stage(workspace) } else { self }
+        #else
+        self
+        #endif
+    }
+
     func debugScene(_ workspace: Workspace) -> some View {
         #if DEBUG
         overlay { DebugScene.entry?.overlay?(workspace) }
@@ -192,21 +235,6 @@ private struct DebugSettling: ViewModifier {
         content
             .onChange(of: busy, initial: true) { DebugScene.settling(id, busy ? place : nil) }
             .onDisappear { DebugScene.settling(id, nil) }
-    }
-}
-#endif
-
-#if os(macOS)
-struct DebugStage<Main: View>: View {
-    let workspace: Workspace
-    @ViewBuilder let main: () -> Main
-
-    var body: some View {
-        #if DEBUG
-        if let stage = DebugScene.entry?.stage { stage(workspace) } else { main() }
-        #else
-        main()
-        #endif
     }
 }
 #endif

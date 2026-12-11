@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         // 这台还没接 Agent：每次打开都请他接入并启用 Cue（主窗口里的浮层）。从 Xcode 编出来直接打开的也弹（克隆仓库自己编的人，开发库就是他的库）；
         // 脚本起的实例（截图、录屏、测量）不弹，免得盖住要拍的画面，验收这一次时给 -CuePadOfferSetup
-        if !DebugHooks.scripted || DebugHooks.args.offerSetup { workspace.offerSetup() }
+        if !DebugHooks.scripted || DebugHooks.offerSetup { workspace.offerSetup() }
         if let version = services.updates.updatedTo() { workspace.say("已更新到 CuePad \(version)") }
     }
 

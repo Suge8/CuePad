@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 nonisolated protocol DebugArgGroup: Decodable {
@@ -24,7 +25,7 @@ extension DebugArgs {
         let args: DebugArgs
         do { args = try DebugArgs(from: ArgDecoder(values: values, prefix: "", asked: asked)) } catch { fatalError("启动参数解不出来：\(error)") }
         let unknown = spelled.filter { !asked.names.contains($0.key) }.map { "-" + $0.value }.sorted()
-        if !unknown.isEmpty { fatalError("不认识的启动参数：\(unknown.joined(separator: "、"))（拼错了，或只在另一端认；登记表在 DebugHooks+Args*.swift）") }
+        if !unknown.isEmpty { fatalError("不认识的启动参数：\(unknown.joined(separator: "、"))（拼错了，或只在另一端认；登记表在 DebugArgs*.swift）") }
         return args
     }()
 
@@ -98,3 +99,4 @@ private nonisolated struct ArgDecoder: Decoder {
         func superDecoder(forKey key: Key) throws -> Decoder { fatalError("不用") }
     }
 }
+#endif
