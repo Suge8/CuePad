@@ -41,7 +41,8 @@
 #   xc.sh perf ab <旧检出> <新检出> <轮数> <perf 的参数…>   新旧交替跑同一条 perf（含 idle、launch），每轮一行、最后对比表，前台阻塞到结束（perf-ab.py）
 #   xc.sh perf soak <旧检出>                         长跑：流式输出两分钟新旧各量一次，指令数或内存峰值涨多了以 1 退出（perf-ab.py）
 #   xc.sh release <mac|ios> [提交] | device | provision  从主干云端全绿的提交发（在跑就等），两端各发一次；签名见 App/Config/AGENTS.md，描述文件那段全机排队。
-#     Mac 版合并后由云端自己发（release.yml）；本机发留给 iOS、续上公证（--resume）与重发。xc.sh release secrets 把发布凭据存进云端
+#     Mac 版合并后由云端自己发到测试通道（release.yml）；本机发留给 iOS、续上公证（--resume）与重发。xc.sh release secrets 把发布凭据存进云端
+#   xc.sh release promote <构建号>                      把测试通道里的这一版原样转正给所有人：叫云端发布流程去做并跟到结束（release-promote.sh）
 #     iOS 只发到 TestFlight 内部组；给外部公测组（公开链接）：testflight.py public 开链接，testflight.py beta <构建号> 送审（testflight.py 头注释）
 #   xc.sh diag [<设备> [all]] | ios crashes [all] | ips <文件…>
 #                                                   真机诊断，只读：读各台设备经 iCloud 送到 Mac 的诊断与日志、拉连着的手机的系统崩溃报告，按发布归档符号化（device_diag.py 头注释）

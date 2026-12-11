@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """发布入口（xc.sh release 经它进 release-<平台>.sh）：全机每个平台一把发布锁持有到发布结束，每次尝试一个新目录，源码取自固定提交。
 用法：release-context.py run <mac|ios> [提交] [--dry-run] [--resume <公证 id>]   拿锁、建或找回尝试目录（CUEPAD_RELEASE_OUT），再 exec 发布脚本；不给提交就发本检出的 HEAD
+      release-context.py run promote <构建号>                               把测试通道里的这一版转正（xc.sh release promote）：本机只是叫云端发布流程去转正并跟到结束，
+                                                                           转正在云端的发布环境里跑（release-promote.sh），本机不碰发布钥匙串
       release-context.py seal <尝试目录> <归档> <release_versions 的输出…>  归档与导出产物都要符合快照的 bundle id 与本次构建号，打印构建号
       release-context.py id <尝试目录>                                     打印 submission.json 里的公证 ID
       release-context.py run secrets                                      把发布凭据打成一包，存成 GitHub 发布环境 release 的机密 RELEASE_HOME（xc.sh release secrets；凭据或钥匙串换了就重跑）
@@ -18,7 +20,7 @@ import asc  # noqa: E402
 import provision  # noqa: E402
 
 RELEASES = Path(APPLE) / ".derived/release"
-USAGE = "用法：xc.sh release mac [提交] [--dry-run] [--resume <公证 id>] | xc.sh release ios [提交] | xc.sh release secrets"
+USAGE = "用法：xc.sh release mac [提交] [--dry-run] [--resume <公证 id>] | xc.sh release promote <构建号> | xc.sh release ios [提交] | xc.sh release secrets"
 
 
 def fail(message):
@@ -118,6 +120,29 @@ def run(platform, args):
     os.execve(script, [script, *(rest if platform == "mac" else ["testflight"])], dict(os.environ, CUEPAD_RELEASE_OUT=str(out)))
 
 
+def promote(args):
+    if len(args) != 1 or not args[0].isdigit():
+        fail(USAGE)
+    build = args[0]
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        hold("mac")
+        out = attempt("mac", None, uploads=False, commit=None)
+        print(f"转正尝试：{out}", file=sys.stderr, flush=True)
+        script = f"{APPLE}/scripts/release-promote.sh"
+        os.execve(script, [script, build], dict(os.environ, CUEPAD_RELEASE_OUT=str(out)))
+    # 发布环境只放行 main：从主干跑；与合并后的发布同一并发组，排着时来了新的合并会被顶掉，那时重跑这条命令
+    started = subprocess.run(["gh", "workflow", "run", "release.yml", "--ref", "main", "-f", f"promote={build}"],
+                             cwd=CHECKOUT, capture_output=True, text=True)
+    said = (started.stdout + started.stderr).strip()
+    if started.returncode:
+        fail(f"叫云端转正失败：{said}")
+    found = re.search(r"https://\S+/actions/runs/(\d+)", said)
+    if not found:
+        fail(f"已叫云端转正，但 gh 没给出运行地址（{said}）：gh run list --workflow release.yml 找到它，gh run watch 跟到结束")
+    print(f"云端转正：{found[0]}", file=sys.stderr, flush=True)
+    sys.exit(subprocess.run(["gh", "run", "watch", found[1], "--exit-status"], cwd=CHECKOUT).returncode)
+
+
 def info(path):
     if path.suffix == ".ipa":
         with zipfile.ZipFile(path) as package:
@@ -176,6 +201,8 @@ def main():
     command, *args = sys.argv[1:] or [""]
     if command == "run" and args and args[0] in ("mac", "ios"):
         run(args[0], args[1:])
+    elif command == "run" and args and args[0] == "promote":
+        promote(args[1:])
     elif command == "run" and args == ["secrets"]:  # xc.sh release secrets
         secrets()
     elif command == "seal":

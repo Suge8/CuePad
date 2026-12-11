@@ -1,44 +1,25 @@
 #!/usr/bin/env bash
-# macOS 分发：归档（带正式版标记）→ Developer ID 导出 → 核对身份、标记与资料库位置 → 公证 → 装订 → zip → 生成并签名 appcast → 核对线上版本 → 替换固定 GitHub Release 的资产 → 从公开地址回读校验。
-# 只经 xc.sh release mac [--dry-run] [--resume <公证 id>] 运行：release-context.py 拿全机发布锁、给这次尝试一个新目录（CUEPAD_RELEASE_OUT，日志第一行打印路径）。
+# macOS 测试版（xc.sh release mac [提交] [--dry-run] [--resume <公证 id>]，合并后云端 release.yml 自己跑）：
+#     归档（带正式版标记）→ Developer ID 导出 → 核对身份、标记与资料库位置 → 公证 → 装订 → zip → 测试版条目 → 更新源 = 它 + 线上正式条目的原文
+#     → 包传进预发布 Release $BETA、更新源传进此刻的 latest Release → 从公开地址回读校验。只开了测试版的 Mac 收到（appcast.py、SparkleUpdater 的 allowedChannels）
+#   转正给所有人是另一条路：release-promote.sh。共用的地址、凭据、判定与回读在 _release_mac.sh。
 #   --dry-run  停在尝试目录里的 zip 与 appcast.xml（已用 EdDSA 签名校验），不上传；照样提交公证
 #   --resume   找回 submission.json 记着这个公证 ID 的那次尝试，沿用它的提交与产物，接着等公证并发布
-# 下载位置只有一处：Release $TAG 的资产（官网包、带构建号的更新包、appcast），不新建 Release，每次发布原地替换；替换资产前在归档来源提交上打 mac/<构建号> 标签并推到远端（这一版源码的唯一记号）。
-# 回读按上限轮询 CDN；失败后 --resume 沿用已生成的 appcast 与更新包，线上已一致的资产不重传。
-# 线上的构建号（更新源声明的 sparkle:version 与 Release 里带构建号的包）比这一版新就不发：迟到的恢复不覆盖新版；同号是同一版的重入，标签已指向别的提交时推送被拒。
-# 更新源 SUFeedURL 直接是这里的 appcast.xml（releases/latest/download/appcast.xml），核对与回读都从 App 的 Info.plist 读这个地址。
+# 版本号（MARKETING_VERSION）是正在做的下一个正式版：它转正过（有 v<版本号> 标签）就不发测试版，抬号见 promoted 的报错。
+# 测试版传包前在归档来源提交上打 mac/<构建号> 标签并推到远端（这一版源码的唯一记号，转正的 Release 也指向它）。
+# 回读按上限轮询 CDN；失败后 --resume 沿用已生成的条目与更新包，线上已一致的资产不重传。
+# 线上的构建号（更新源里最新的 sparkle:version 与 Release $BETA 里带构建号的包）比这一版新就不发：迟到的恢复不覆盖新版；同号是同一版的重入，标签已指向别的提交时推送被拒。
 # 打包前先核对生产环境的 CloudKit 结构（ck-production.sh），缺字段就不发；待部署清单只拦 iOS（release-ios.sh）。
 # 也核对发版顺序（check_ios_floor）：现有测试组里的人都装得到一个下界够的 iOS 版。门铃中转打包前、导出后各核对一次（check_relay）。
-# 更新说明（release-notes.py：线上那一版以来合进主干的 PR）嵌进 appcast、写进 Release 正文，两处同一份。
-# 前提：apple/App/Config/AGENTS.md 里的一次性前置；gh 已登录且有仓库写权限。
-set -euo pipefail
+# 更新说明：测试版是线上那一版以来合进主干的 PR（release-notes.py prs），正式版是 CHANGELOG.md 里这个版本号那一节（release-notes.py changelog）；
+# 都是 appcast 里嵌的与 Release 正文同一份。
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$(cd "$SCRIPTS/../.." && pwd)"
-OUT="${CUEPAD_RELEASE_OUT:?只经 xc.sh release mac 运行}"
-source_commit="$(cat "$OUT/commit")"
-APPLE_DIR="$OUT/source/apple"
+# shellcheck source=_release_mac.sh source-path=SCRIPTDIR
+. "$SCRIPTS/_release_mac.sh"
 DERIVED="$OUT/build"
-context() { python3 "$SCRIPTS/release-context.py" "$@"; }
-
-REPO=Suge8/CuePad
-TAG=v0.1.0
-TITLE="CuePad for Mac"
-ASSET=CuePad-mac.zip
-NOTES="CuePad for Mac, signed with Developer ID and notarized by Apple. Requires macOS 26 or later.
-
-Download **[$ASSET](https://github.com/$REPO/releases/latest/download/$ASSET)**, unzip, and drag \`CuePad.app\` to Applications. The app keeps itself up to date from this page.
-
-Site: https://cue-pad.com"
-DOWNLOAD="https://github.com/$REPO/releases/latest/download"
-
+BETA_NOTES="Test builds of CuePad for Mac. Every merge to main lands here first; one build at a time is then promoted, unchanged, to the [latest release](https://github.com/$REPO/releases/latest) for everyone. Only Macs that turned on beta updates receive these automatically."
 dry_run=false
 [ "${1:-}" != --dry-run ] || dry_run=true
-# shellcheck source=_signing.sh source-path=SCRIPTDIR
-. "$SCRIPTS/_signing.sh"
-# shellcheck source=_lock.sh source-path=SCRIPTDIR
-. "$SCRIPTS/_lock.sh"
-require_asc
-notary=(--key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
 
 # 某个提交里的同步下界（Schema.peerFloor）。
 schema_floor() {
@@ -74,14 +55,16 @@ check_ios_floor() {
   esac
   exit 1
 }
-# 上传要 gh 能写这个 Release：打包要几分钟，先确认
-$dry_run || gh release view "$TAG" -R "$REPO" --json tagName >/dev/null
-# 线上更新源实际声明的那一版：构建号 live、它的 mac/<构建号> 标签指向的提交 live_commit
+# 版本号只认工程里的 MARKETING_VERSION（_signing.sh 头注释），App 与扩展共用一个值
+version="$(sed -n 's/^[[:space:]]*MARKETING_VERSION = \(.*\);$/\1/p' "$APPLE_DIR/CuePad.xcodeproj/project.pbxproj" | sort -u)"
+[ "$(wc -l <<<"$version")" -eq 1 ] && [ -n "$version" ] || { echo "project.pbxproj 里的 MARKETING_VERSION 不是唯一一个值：$version" >&2; exit 1; }
+if promoted "$version"; then
+  echo "$version 已经转正（https://github.com/$REPO/releases/tag/v$version），这一版不能再用这个版本号：开一个改动请求，把 apple/CuePad.xcodeproj/project.pbxproj 里的 MARKETING_VERSION（各处同值）抬到下一个正式版的版本号，在 CHANGELOG.md 给它开一节，合进主干；那次合并会把这次的改动一起发到测试通道，这次不用重跑" >&2
+  exit 1
+fi
+# 线上更新源里最新的那一版（不分通道）：构建号 live、它的 mac/<构建号> 标签指向的提交 live_commit
 live_release() {
-  local feed_url
-  feed_url="$(/usr/libexec/PlistBuddy -c "Print SUFeedURL" "$APPLE_DIR/App/Config/CuePad-macOS-Info.plist")"
-  live="$(curl -fsSL "$feed_url" | sed -nE 's/.*<sparkle:version>([0-9]+)<\/sparkle:version>.*/\1/p')"
-  [ -n "$live" ] || { echo "读不到线上更新源 $feed_url 声明的版本，不发布" >&2; exit 1; }
+  live="$(curl -fsSL "$FEED" | appcast newest /dev/stdin)" || { echo "读不到线上更新源 $FEED 里的版本，不发布" >&2; exit 1; }
   git -C "$REPO_DIR" fetch -q origin "refs/tags/mac/$live:refs/tags/mac/$live"
   live_commit="$(git -C "$REPO_DIR" rev-parse "mac/$live^{commit}")"
 }
@@ -124,7 +107,6 @@ signing_end
 context seal "$OUT" "$archive" "${versions[@]}" >/dev/null
 fi
 
-plist() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Contents/Info.plist"; }
 build_version="$(plist CFBundleVersion)"
 check_relay "$app/Contents/Info.plist"
 codesign --verify --deep --strict --verbose=2 "$app"
@@ -155,76 +137,66 @@ xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
 
-zip="$OUT/$ASSET"
-update="$OUT/${ASSET%.zip}-${build_version}.zip"
-appcast="$OUT/appcast.xml"
+update="$OUT/$ASSET-${build_version}.zip"
+item="$OUT/beta.xml"
 notes="$OUT/notes.md"
-# 更新说明与 appcast 一样一次尝试只生成一次，恢复时沿用；没有用户感得到的 PR 时是空文件，appcast 不嵌、Release 正文不加
+# 更新说明与测试版条目一样一次尝试只生成一次，恢复时沿用；没有用户感得到的 PR 时是空文件，appcast 不嵌、Release 正文不加
 if [ ! -e "$notes" ]; then
   live_release
-  (cd "$REPO_DIR" && python3 "$APPLE_DIR/scripts/release-notes.py" "$live_commit" "$source_commit") >"$notes.part"
+  (cd "$REPO_DIR" && python3 "$APPLE_DIR/scripts/release-notes.py" prs "$live_commit" "$source_commit") >"$notes.part"
   mv "$notes.part" "$notes"
 fi
-# appcast 最后生成：它在，zip 与更新包就是它签过名的那份。恢复时沿用，重新生成会换 pubDate 与签名，线上已有的资产就不再一致
-if [ ! -e "$appcast" ]; then
-  ditto -c -k --keepParent "$app" "$zip"
-  cp "$zip" "$update"
+# 测试版条目最后生成：它在，更新包就是它签过名的那份。恢复时沿用，重新生成会换 pubDate 与签名，线上已有的资产就不再一致
+if [ ! -e "$item" ]; then
+  ditto -c -k --keepParent "$app" "$update"
   embed=(); [ ! -s "$notes" ] || embed=("$notes")
-  "$APPLE_DIR/scripts/sparkle.sh" appcast "$update" "$DOWNLOAD/" "${embed[@]}" >/dev/null
+  "$APPLE_DIR/scripts/sparkle.sh" appcast beta "$update" "$DOWNLOAD/$BETA/" "${embed[@]}" >/dev/null
+  mv "$OUT/appcast.xml" "$item"
 fi
-"$APPLE_DIR/scripts/sparkle.sh" verify "$update" "$appcast"
-echo "$(plist CFBundleShortVersionString)（${build_version}）：$zip $update $appcast"
+"$APPLE_DIR/scripts/sparkle.sh" verify "$update" "$item"
+# 更新源 = 测试版条目 + 线上正式条目的原文。每次都按此刻线上的拼：恢复前若转正过，正式条目已换
+live="$OUT/live.xml"
+appcast="$OUT/appcast.xml"
+curl -fsSL -o "$live" "$FEED"
+appcast beta "$live" "$item" >"$appcast"
+echo "$(plist CFBundleShortVersionString)（${build_version}）：$update $appcast"
 if $dry_run; then exit 0; fi
 
-assets="$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[] | "\(.name) \(.digest)"')"
+gh release view "$BETA" -R "$REPO" --json tagName >/dev/null 2>&1 \
+  || gh release create "$BETA" -R "$REPO" --prerelease --latest=false --target "$source_commit" --title "CuePad for Mac (beta)" --notes "$BETA_NOTES"
+assets="$(gh release view "$BETA" -R "$REPO" --json assets --jq '.assets[] | "\(.name) \(.digest)"')"
 names="$(cut -d' ' -f1 <<<"$assets")"
-feed="$(curl -fsSL "$(plist SUFeedURL)")" || { echo "读不到线上的更新源 $(plist SUFeedURL)，不发布" >&2; exit 1; }
-declared="$(sed -nE 's/.*<sparkle:version>([0-9]+)<\/sparkle:version>.*/\1/p' <<<"$feed")"
-[ -n "$declared" ] || { echo "线上的更新源没有 sparkle:version，不发布" >&2; exit 1; }
-online="$( { echo "$declared"; sed -nE "s/^${ASSET%.zip}-([0-9]+)\.zip$/\1/p" <<<"$names"; } | sort -n | tail -1)"
-[ "${online:-0}" -le "$build_version" ] || { echo "拒绝发布旧版 ${build_version}：线上已是 ${online}" >&2; exit 1; }
+online="$( { appcast newest "$live"; sed -nE "s/^$ASSET-([0-9]+)\.zip$/\1/p" <<<"$names"; } | sort -n | tail -1)"
+[ "$online" -le "$build_version" ] || { echo "拒绝发布旧版 ${build_version}：线上已是 ${online}" >&2; exit 1; }
 release_tag mac "$build_version" "$source_commit"
 # 这一版的 dSYM 传进草稿发布 dsyms（只有仓库成员看得到）：在云端发的归档随 runner 消失，真机崩溃的栈靠它还原（diag_report.py 的 dsyms）
-dsyms="$OUT/${ASSET%.zip}-${build_version}-dSYMs.zip"
+dsyms="$OUT/$ASSET-${build_version}-dSYMs.zip"
 [ -e "$dsyms" ] || ditto -c -k --keepParent "$(cat "$OUT/archive")/dSYMs" "$dsyms"
 gh release upload dsyms "$dsyms" -R "$REPO" --clobber
-# 顺序：带构建号的新包 → appcast → 官网包 → 删上一版带构建号的包。GitHub 不能一次换多个资产，appcast 指向带构建号的包，
-# 才没有旧 appcast 配新包、落后的客户端验签失败的窗口
+# 顺序：新包 → 更新源 → 删上一版的包。GitHub 不能一次换多个资产，先有包再有指向它的更新源，才没有落后的客户端下不到的窗口。
 # 线上摘要（GitHub 算的 sha256）已与本地一致的不重传
-for path in "$update" "$appcast" "$zip"; do
-  grep -qxF "${path##*/} sha256:$(shasum -a 256 "$path" | cut -d' ' -f1)" <<<"$assets" || gh release upload "$TAG" "$path" -R "$REPO" --clobber
-done
-# 改名前的官网包 CuePad-mac-arm64.zip 不再更新、原样留着（直链旧地址的人装上后由 Sparkle 更新），到期删掉见 #534；改名前带构建号的更新包照删
+grep -qxF "${update##*/} sha256:$(shasum -a 256 "$update" | cut -d' ' -f1)" <<<"$assets" || gh release upload "$BETA" "$update" -R "$REPO" --clobber
+latest="$(gh release view -R "$REPO" --json tagName --jq .tagName)"
+gh release upload "$latest" "$appcast" -R "$REPO" --clobber
 for old in $names; do
   case "$old" in
     "${update##*/}") ;;
-    "${ASSET%.zip}-"[0-9]*.zip | CuePad-mac-arm64-[0-9]*.zip) gh release delete-asset "$TAG" "$old" -R "$REPO" -y ;;
+    "$ASSET-"[0-9]*.zip) gh release delete-asset "$BETA" "$old" -R "$REPO" -y ;;
   esac
 done
-body="$NOTES"
+body="$BETA_NOTES"
 [ ! -s "$notes" ] || body+="
 
 ## What's new in $(plist CFBundleShortVersionString) (${build_version})
 
 $(cat "$notes")"
-gh release edit "$TAG" -R "$REPO" --title "$TITLE" --notes "$body"
+gh release edit "$BETA" -R "$REPO" --notes "$body"
 
-# 回读校验：从 App 实际使用的更新源取 appcast，再按它的 enclosure 与官网地址取包，都与本地一致且签名通过。
-# GitHub 的 CDN 在上传后 1–2 分钟内仍可能返回旧内容（#124），所以每 10 秒轮询到一致，超过 READBACK_TIMEOUT 秒才失败
-check="$OUT/check"; mkdir -p "$check"
-READBACK_TIMEOUT=300
-wait_match() {
-  local url="$1" want="$2" got deadline=$((SECONDS + READBACK_TIMEOUT))
-  got="$check/${want##*/}"
-  until curl -fsSL -o "$got" "$url" 2>/dev/null && cmp -s "$got" "$want"; do
-    [ "$SECONDS" -lt "$deadline" ] || { echo "回读超时（${READBACK_TIMEOUT} 秒）：$url 一直读不到或不是本次上传的 ${want##*/}，多半是 CDN 缓存还没刷新；资产已上传，稍后用 --resume $notary_id 只回读" >&2; exit 1; }
-    sleep 10
-  done
-}
-wait_match "$(plist SUFeedURL)" "$appcast"
-wait_match "$(sed -n 's/.*enclosure url="\([^"]*\)".*/\1/p' "$appcast")" "$update"
-wait_match "$DOWNLOAD/$ASSET" "$zip"
+# 回读：更新源与本地一致、正式条目与传之前线上的逐字节相同，按测试版条目的下载地址取到的包与本地一致且签名通过
+wait_match "$FEED" "$appcast"
+appcast carried "$live" "$check/appcast.xml"
+wait_match "$(appcast enclosure "$check/appcast.xml" "$build_version")" "$update"
 "$APPLE_DIR/scripts/sparkle.sh" verify "$check/${update##*/}" "$check/appcast.xml"
-echo "已发布：$DOWNLOAD/${ASSET}（mac/${build_version}）"
-# 叫这台 Mac 上装着的正式版现在查一次，不等每小时一次的定期检查（云端发的没有这一步）：下好后侧栏出现更新钮，装与重启由它自己（UpdateService），脚本不替它退出、不替换它
+echo "已发到测试通道：$(plist CFBundleShortVersionString)（${build_version}）；转正：xc.sh release promote ${build_version}"
+# 叫这台 Mac 上装着的正式版现在查一次，不等每小时一次的定期检查（云端发的没有这一步）：开了测试版的才收到；下好后侧栏出现更新钮，装与重启由它自己（UpdateService），脚本不替它退出、不替换它
 notifyutil -p "$(plist CFBundleIdentifier).check-update"
