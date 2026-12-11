@@ -58,10 +58,6 @@ check_ios_floor() {
 # 版本号只认工程里的 MARKETING_VERSION（_signing.sh 头注释），App 与扩展共用一个值
 version="$(sed -n 's/^[[:space:]]*MARKETING_VERSION = \(.*\);$/\1/p' "$APPLE_DIR/CuePad.xcodeproj/project.pbxproj" | sort -u)"
 [ "$(wc -l <<<"$version")" -eq 1 ] && [ -n "$version" ] || { echo "project.pbxproj 里的 MARKETING_VERSION 不是唯一一个值：$version" >&2; exit 1; }
-if promoted "$version"; then
-  echo "$version 已经转正（https://github.com/$REPO/releases/tag/v$version），这一版不能再用这个版本号：开一个改动请求，把 apple/CuePad.xcodeproj/project.pbxproj 里的 MARKETING_VERSION（各处同值）抬到下一个正式版的版本号，在 CHANGELOG.md 给它开一节，合进主干；那次合并会把这次的改动一起发到测试通道，这次不用重跑" >&2
-  exit 1
-fi
 # 线上更新源里最新的那一版（不分通道）：构建号 live、它的 mac/<构建号> 标签指向的提交 live_commit
 live_release() {
   live="$(curl -fsSL "$FEED" | appcast newest /dev/stdin)" || { echo "读不到线上更新源 $FEED 里的版本，不发布" >&2; exit 1; }
@@ -80,6 +76,11 @@ if ! $dry_run && [ ! -e "$OUT/submission.json" ]; then
     echo "线上的 mac/$live 以来没动 apple/，不发"
     exit 0
   fi
+fi
+# 有要发的才看版本号：转正后、抬号之前只改文档或落地页的合并照样安静地不发
+if promoted "$version"; then
+  echo "$version 已经转正（https://github.com/$REPO/releases/tag/v$version），这一版不能再用这个版本号：开一个改动请求，把 apple/CuePad.xcodeproj/project.pbxproj 里的 MARKETING_VERSION（各处同值）抬到下一个正式版的版本号，在 CHANGELOG.md 给它开一节，合进主干；那次合并会把这次的改动一起发到测试通道，这次不用重跑" >&2
+  exit 1
 fi
 $dry_run || check_ios_floor
 "$APPLE_DIR/scripts/ck-production.sh"
