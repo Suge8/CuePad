@@ -59,7 +59,7 @@
 				<!-- svelte-ignore a11y_media_has_caption -->
 				<video src="/video/cuepad-demo-{t.lang}.mp4" poster="/video/poster-{t.lang}-1280.webp" autoplay muted controls playsinline aria-label={t.film.label}></video>
 			{:else}
-				<button onclick={() => (playing = true)} aria-label={t.film.play}>
+				<button onclick={() => (playing = true)}>
 					<img
 						src="/video/poster-{t.lang}-1280.webp"
 						srcset="/video/poster-{t.lang}-640.webp 640w, /video/poster-{t.lang}-960.webp 960w, /video/poster-{t.lang}-1280.webp 1280w"
@@ -70,8 +70,9 @@
 						loading="lazy"
 						fetchpriority="low"
 					/>
-					<span class="play" aria-hidden="true">
-						<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+					<span class="play">
+						<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
+						{t.film.play}
 					</span>
 				</button>
 			{/if}
@@ -284,23 +285,34 @@
 		background: none;
 		cursor: pointer;
 	}
+	/* 静帧左半是片里的字、右边是手机：播放钮放左下角，跟片里的字同一条左边线，不压字 */
 	.play {
 		position: absolute;
-		left: 50%;
-		top: 50%;
-		display: grid;
-		place-items: center;
-		width: 5rem;
-		height: 5rem;
-		border-radius: 50%;
-		translate: -50% -50%;
+		left: 5.3%;
+		bottom: 7%;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		height: 3rem;
+		padding: 0 1.4rem 0 1.1rem;
+		border-radius: 999px;
+		font: 600 1rem/1 var(--font-sans);
+		white-space: nowrap;
 		color: #141416;
 		background: #fff;
 		box-shadow: 0 12px 40px -10px oklch(0.15 0.08 280 / 0.6);
 		transition: scale 180ms var(--ease-state);
 	}
 	.film button:hover .play {
-		scale: 1.06;
+		scale: 1.04;
+	}
+	@media (max-width: 600px) {
+		.play {
+			left: 50%;
+			top: 50%;
+			bottom: auto;
+			translate: -50% -50%;
+		}
 	}
 	.film button:focus-visible {
 		outline: 3px solid var(--signature);
@@ -478,6 +490,19 @@
 	}
 	.switch button[aria-selected='true'] {
 		color: var(--signature);
+	}
+	/* 窄屏三格放不下图标加英文名：格子铺满一行，图标收起 */
+	@media (max-width: 480px) {
+		.switch {
+			--w: calc((100vw - 2 * var(--gutter) - 8px) / 3);
+		}
+		.switch button {
+			padding: 0 0.25rem;
+			font-size: 0.875rem;
+		}
+		.switch button :global(*) {
+			display: none;
+		}
 	}
 	.switch button:focus-visible {
 		outline: 2px solid var(--signature);
@@ -783,10 +808,6 @@
 	}
 
 	.cta {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0.75rem;
 		margin-top: 0.5rem;
 	}
 

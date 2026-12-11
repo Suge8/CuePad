@@ -39,8 +39,6 @@
 			</a>
 			{#if testflight}
 				<a class="secondary" href={testflight}>{t.hero.iphone}</a>
-			{:else}
-				<span class="secondary soon">{t.hero.iphoneSoon}</span>
 			{/if}
 		</div>
 		<p class="req">{t.hero.requires}</p>
@@ -116,30 +114,35 @@
 	h1 span + span {
 		color: oklch(1 0 0 / 0.72);
 	}
+	.sub,
+	.req {
+		/* 网点天上细字会闪：一层贴字的暗影把字从网点里托出来 */
+		text-shadow: 0 1px 10px oklch(0.2 0.1 285 / 0.55);
+	}
 	.sub {
 		margin: 1.5rem 0 0;
-		max-width: 42rem;
-		font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+		max-width: 40rem;
+		font-size: clamp(1rem, 1.4vw, 1.25rem);
+		font-weight: 500;
 		line-height: 1.6;
-		color: oklch(1 0 0 / 0.86);
+		color: oklch(1 0 0 / 0.9);
 		text-wrap: pretty;
 	}
 	.cta {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0.75rem;
 		margin-top: 2rem;
 	}
 	.req {
 		margin: 1rem 0 0;
 		font-size: 0.875rem;
-		color: oklch(1 0 0 / 0.72);
+		font-weight: 500;
+		color: oklch(1 0 0 / 0.8);
+		text-wrap: balance;
 	}
 
 	.product {
 		position: relative;
-		margin-top: clamp(3rem, 7vh, 4.5rem);
+		/* 窄屏上 Cue 站在手机顶上、冒出约 90px：留够，不压到上面那行要求 */
+		margin-top: 6.5rem;
 		width: min(300px, 66vw);
 		/* 下半截沉进云海：云海盖住它，这一截不占首屏的高 */
 		margin-bottom: calc(-0.5 * var(--sink));
@@ -169,6 +172,7 @@
 	}
 	@media (min-width: 760px) {
 		.product {
+			margin-top: clamp(3rem, 7vh, 4.5rem);
 			width: min(1180px, 90vw);
 			--sink: 360px;
 		}
