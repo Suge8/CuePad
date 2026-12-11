@@ -3559,6 +3559,22 @@
         }
       }
     },
+    "建任务「首页标题改短」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create task “Shorten the homepage title”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建任务「首页标题改短」"
+          }
+        }
+      }
+    },
     "开一个新会话" : {
       "localizations" : {
         "en" : {
@@ -7079,6 +7095,22 @@
         }
       }
     },
+    "记下了，排在待办里。要现在开工就说一声。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noted. It’s in To do. Say the word and I’ll start."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记下了，排在待办里。要现在开工就说一声。"
+          }
+        }
+      }
+    },
     "记下：README 截图要浅色深色各一张" : {
       "localizations" : {
         "en" : {
@@ -8387,6 +8419,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首页标题换成新文案"
+          }
+        }
+      }
+    },
+    "首页标题改短" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shorten the homepage title"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首页标题改短"
+          }
+        }
+      }
+    },
+    "首页的标题太长了，改短一点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The homepage title is too long. Make it shorter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首页的标题太长了，改短一点"
           }
         }
       }

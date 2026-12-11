@@ -26,6 +26,9 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     /// `-CuePadCueSays <秒>`：过这么久 Cue 说一句（配 `-CuePadVisitCue`、`-CuePadClosed`、`-CuePadReopen`）
     let cueSays: Double
     let cycle: Bool
+    /// `-CuePadFirstLook <秒>`（配新建的空库与 `-CuePadMac agents`）：就绪后这么久在「MacBook Pro」上启用 Cue（睡着的 Cue 醒来、说第一句），
+    /// 再过几秒你说一件事、它建出第一件任务（看板从空到有第一张卡）。录第一次打开的那几下用
+    let firstLook: Double
     /// `-CuePadFlightLog <路径>`：叫醒、交给前后各量一段（帧间隔、掉帧、主线程 CPU、指令数与能量），一段一行 JSON 追加到这个文件
     let flightLog: String?
     /// `-CuePadForeground YES`（仅 Mac）：允许占前台（本机构建默认在后台）
@@ -40,7 +43,7 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let importDelay: Double
     /// `-CuePadInteractOnly 项,项`：`-CuePadBench interact` 只量列出的几项
     let interactOnly: String?
-    /// `-CuePadNotice <文字>`：就绪后 5 秒弹一条带撤销的提示，按真实时长收
+    /// `-CuePadNotice <文字>`：就绪后 5 秒弹一条带撤销的提示，按真实时长收；写 `noagent` 弹没有可用 Agent 那条（带"接入"）
     let notice: String?
     /// `-CuePadPressAfter <秒>`（默认 3）：`-CuePadSpeech press` 在输入框出现这么久后按它的发送钮
     let pressAfter: Double?

@@ -62,6 +62,7 @@ public enum CloudOutage {
       try await timed("file-download") { try await now.downloadFile(id, progress: progress) }
     }
     func saveZone() async throws { try await timed("other") { try await now.saveZone() } }
+    func eraseAll() async throws { try await timed("other") { try await now.eraseAll() } }
     func diagnosticChanges(since token: Data?) async throws -> ZoneChangeBatch {
       try await timed("fetch") { try await now.diagnosticChanges(since: token) }
     }

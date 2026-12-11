@@ -69,8 +69,6 @@ APPLE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 . "$APPLE_DIR/scripts/_build.sh"
 # shellcheck source=_test.sh source-path=SCRIPTDIR
 . "$APPLE_DIR/scripts/_test.sh"
-# 模拟器机型的缺省只在这里：起的脚本（fleet.py 的专用模拟器）读这两个环境变量
-export CUEPAD_IOS_DEVICE="${CUEPAD_IOS_DEVICE:-iPhone 17}" CUEPAD_IPAD_DEVICE="${CUEPAD_IPAD_DEVICE:-iPad Pro 11-inch (M5)}"
 # 测试里条件等待的上限从这个时限推出（CueTestSupport 的 conditionBudget）：测试不另写短的墙钟上限
 export TEST_RUNNER_CUEPAD_TEST_TIME_LIMIT=$TEST_TIME_LIMIT
 # 测试里起的 Pi（连同 CuePad 托管起的，它们继承测试进程的环境）不联网查更新：Pi 只认这个环境变量，没有设置项

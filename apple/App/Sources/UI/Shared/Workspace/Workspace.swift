@@ -168,8 +168,9 @@ final class Workspace {
     var newSession: SessionStart? {
         didSet { if let oldValue, oldValue.id != newSession?.id { settleLaunch(.form) } }
     }
-    #if os(macOS)
+    /// ⌘K 的面板开着（Mac 与 iPad 宽屏；手机的搜索是一页，`Route.search`）
     var searching = false
+    #if os(macOS)
     var showsSetup = false
     var voice: VoiceCall? { services.voice.call }
     var hoveredProject: UUID?
@@ -245,13 +246,23 @@ final class Workspace {
     @ObservationIgnored var soundedNotice: UUID?
     @ObservationIgnored weak var undoManager: UndoManager?
 
+    #if os(iOS)
+    /// 旧版存下的宽屏布局里可能有搜索那一页；宽屏的搜索现在是面板（`searching`），读回时去掉。
+    private static func withoutSearchPane(_ navigation: Navigation) -> Navigation {
+        guard case .wide(var state) = navigation, state.panes.contains(.page(.search)) else { return navigation }
+        let kept = state.panes.filter { $0 != .page(.search) }
+        state.panes = kept.isEmpty ? [WideNavigation.empty] : kept
+        return .wide(state)
+    }
+    #endif
+
     init(services: AppServices) {
         self.services = services
         let saved = services.settings.layout
         #if os(macOS)
         navigation = saved?.navigation ?? .wide(WideNavigation())
         #else
-        navigation = saved?.navigation ?? .narrow(NarrowNavigation())
+        navigation = (saved?.navigation).map(Self.withoutSearchPane) ?? .narrow(NarrowNavigation())
         #endif
         paneShares = saved?.shares ?? WideMetrics.Shares()
         cue = CueWatch(services.cueFeed.latest()?.digest, at: services.speech, local: services.cueLocal)

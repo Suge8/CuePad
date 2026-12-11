@@ -105,6 +105,12 @@ final class Diagnostics {
         try RecentLogs.text(from: start, to: end, title: title)
     }
 
+    /// 删除全部数据时：存着的诊断与日志一并删掉（它们可能带着你的内容）。
+    func erase() throws {
+        do { try FileManager.default.removeItem(at: archive.directory) } catch CocoaError.fileNoSuchFile {}
+        reload(pushing: false)
+    }
+
     private func reload(pushing: Bool = true) {
         archive.tidy()
         reports = archive.reports()

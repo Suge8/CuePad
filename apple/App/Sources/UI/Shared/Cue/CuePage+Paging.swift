@@ -49,7 +49,7 @@ extension CuePage {
         case .cue(let message, _): bubble + answer(message.text) + (shots == 0 ? 0 : 8 + CueShots.floor(count: shots, width: width(CueBubble.cueWidth)))
         case .result(let message, _):
             bubble + answer(message.text) + 12 + CueShots.floor(count: shots, width: width(CueBubble.cueWidth)) + 12 + CueTaskLine.lineHeight
-        case .notes: CueNoteRows.height
+        case .notes: Note.lineHeight
         case .process: note
         }
         return above + body

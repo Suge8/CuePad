@@ -27,7 +27,7 @@ struct SessionDock: View {
                 Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
             } else {
                 ReplyBar(
-                    session: session, config: config, catalog: digest?.catalog,
+                    session: ReplyFacts(session, at: speech), config: config, catalog: digest?.catalog,
                     stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
                     commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
                     sending: chat.sending,
@@ -36,6 +36,7 @@ struct SessionDock: View {
                     cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
                     revealNote: revealNote,
                     sent: sent)
+                .equatable()
             }
         }
     }

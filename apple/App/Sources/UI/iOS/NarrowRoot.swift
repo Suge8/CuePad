@@ -16,6 +16,8 @@ struct NarrowRoot: View {
     @State private var keyboardUp = false
     @State private var firstFrameDrawn = false
     @State private var visited: Set<NarrowTab> = []
+    /// 哪几格的根页此刻把画铺到了底栏后面（`NarrowFloorCovered`）：几格都挂着，各报各的，底栏按眼前那一格取。
+    @State private var pictured: Set<NarrowTab> = []
 
     var body: some View {
         let open = workspace.sidebarOpen, progress = slide.progress
@@ -27,7 +29,7 @@ struct NarrowRoot: View {
                     // 天色那一层（`SidebarVeil`）与侧栏是一整张（`NarrowSlide.sheet`），从左边平移进来、收回去，软边一直领在侧栏那一列前面；侧栏压在它上面，没有自己的板。
                     // 否决过整屏原地淡入淡出：收回时底下那一页被整张盖着、等侧栏滑走大半才一下子淡出来，像重新载入了一遍（深色下这层近乎不透，最明显）。
                     // 点侧栏那一列右边空着的地方收回。
-                    SidebarVeil(period: CueSky.Period(dark: palette.dark), progress: progress)
+                    SidebarVeil(period: CueSky.period(dark: palette.dark), progress: progress)
                         .contentShape(.rect)
                         .onTapGesture { workspace.sidebarOpen = false }
                         .allowsHitTesting(open)
@@ -41,7 +43,7 @@ struct NarrowRoot: View {
                     .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width, lead: proxy.safeAreaInsets.leading)) }
                     .allowsHitTesting(progress == 1)
                     .readerHidden(!open)
-                    .environment(\.pageActive, open)
+                    .pageActive(open)
                     .environment(\.pagePrefetch, !open)
             }
         }
@@ -71,6 +73,9 @@ struct NarrowRoot: View {
                         .opacity(tab == current ? 1 : 0)
                         .allowsHitTesting(tab == current)
                         .readerHidden(tab != current)
+                        .onPreferenceChange(NarrowFloorCovered.self) { covered in
+                            if covered { pictured.insert(tab) } else { pictured.remove(tab) }
+                        }
                 }
             }
         }
@@ -81,7 +86,7 @@ struct NarrowRoot: View {
         }
         .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
         .overlay(alignment: .bottom) {
-            NarrowTabBar()
+            NarrowTabBar(overPicture: pictured.contains(current) && workspace.mainRoute == current.root)
                 .opacity(keyboardUp ? 0 : 1)
                 .animation(Motion.fade, value: keyboardUp)
                 // 键盘起来时留在原处被它盖住，不跟着顶到键盘上方
@@ -113,6 +118,14 @@ extension EnvironmentValues {
     @Entry fileprivate var sidebarVeils = false
 }
 
+private extension View {
+    /// `.statusBar` 这个位置 27 起才有。26 上给导航栏的（栏藏着，只剩状态栏跟着它）：拉开、收回侧栏时跟着翻（26.5 模拟器实测）；
+    /// 27 上也能用，但启动时侧栏就开着（调试场景 sidebar）那一下它不起作用、留着白字，所以 27 仍给 `.statusBar`。
+    @ViewBuilder func statusBarInk(dark: Bool) -> some View {
+        if #available(iOS 27, *) { toolbarColorScheme(dark ? .dark : .light, for: .statusBar) } else { toolbarColorScheme(dark ? .dark : .light, for: .navigationBar) }
+    }
+}
+
 private struct NarrowStack: View {
     let tab: NarrowTab
     @Environment(Workspace.self) private var workspace
@@ -124,11 +137,11 @@ private struct NarrowStack: View {
         NavigationStack(path: Binding(get: { workspace.narrowStack(tab) }, set: { workspace.setNarrowPath($0, on: tab) })) {
             root
                 // 要写在导航栈里面：写在栈外不起作用（iOS 27 实测）
-                .toolbarColorScheme(statusBarDark ? .dark : .light, for: .statusBar)
-                .environment(\.pageActive, shown && workspace.narrowStack(tab).isEmpty)
+                .statusBarInk(dark: statusBarDark)
+                .pageActive(workspace.narrowStack(tab).isEmpty)
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
-        .environment(\.pageActive, shown)
+        .pageActive(shown)
         // 换到这一格的同一下它那一摞也换了（从看板点开会话）：摞直接到位，看得见的只有换格那一下，不再叠一段推入
         .transaction(value: shown) { $0.disablesAnimations = true }
     }
@@ -139,7 +152,7 @@ private struct NarrowStack: View {
     /// 给过值再交还（nil）也回不到按内容取，落成按界面深浅（实测），所以一直明着给。
     /// 几格给的是同一个值（按眼前那一页，不按自己这一格）：几摞导航栈各给各的时，系统留着最后改过的那个，换回 Cue 那格还是上一格的黑字（实测）。
     private var statusBarDark: Bool {
-        workspace.mainRoute == .cue && !veiled ? CueSky.Period(dark: palette.dark).dimAtTop : palette.dark
+        workspace.mainRoute == .cue && !veiled ? CueSky.period(dark: palette.dark).dimAtTop : palette.dark
     }
 
     @ViewBuilder private var root: some View {

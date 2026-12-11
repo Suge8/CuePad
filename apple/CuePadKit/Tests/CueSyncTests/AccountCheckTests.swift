@@ -238,6 +238,7 @@ actor ScriptedCloud: SyncCloud {
     await inner.downloadFile(id, progress: progress)
   }
   func saveZone() async throws {}
+  func eraseAll() async throws {}
   func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { [:] }
   func save(_ subscription: CKSubscription) async throws {}
   func delete(_ id: CKSubscription.ID) async throws {}

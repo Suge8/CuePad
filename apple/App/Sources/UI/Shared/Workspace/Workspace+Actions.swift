@@ -1,7 +1,7 @@
 import CueStore
 
 extension Workspace {
-    func stop(_ session: SessionState) async {
+    func stop(_ session: SessionAddress) async {
         do {
             let request = try await services.stop(session)
             if let failure = try await services.store.outcome(of: request).failure { throw SendError.notDelivered(failure) }

@@ -30,6 +30,10 @@ actor SyncCoordinator {
   var fileUploads: Set<String> = []
   /// 碰到同步区不在的次数（`zoneMissing`）：发出时记下它的上传（`OutgoingBatch.zoneEpoch`），回来时区已换过就不记账（`sent`）。
   var zoneEpoch = 0
+  /// 上传时有条带着版本号的记录服务器说没有（unknownItem）：可能是区被删了又建（别处删除了全部数据），下一批先对一次区的生日（`RecordSender.ready`），
+  /// 对过才把它当新记录重传；否则这台会把旧数据传进别处刚清空的新区。
+  var zoneDoubted = false
+  var zoneCheck: (epoch: Int, doubted: Bool) { (zoneEpoch, zoneDoubted) }
   /// 收到上传回复的记录各是第几个回复（`ZonePuller.fresh`），拉取每发一个请求清一次。
   var replies: (count: Int, at: [String: Int]) = (0, [:])
   var quotaTimer: Task<Void, Never>?
@@ -109,8 +113,19 @@ actor SyncCoordinator {
     guard needsDecision != nil else { return }
     switch resolution {
     case .uploadLocal: try await store.resetSyncMetadata()
-    case .eraseLocal: try await store.eraseSyncedData()
+    case .eraseLocal: try await store.eraseContents()
     }
+    restarted()
+  }
+
+  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来，记过的问题与暂停都不再算。
+  func erased() async throws {
+    try await store.eraseContents()
+    facts.issues = []
+    restarted()
+  }
+
+  private func restarted() {
     unsendable = [:]
     drained = [:]
     clearHolds()
@@ -260,6 +275,7 @@ actor SyncCoordinator {
       try await store.setSyncState(Self.zoneBirthKey, nil)
     }
     try await noteZoneBirth(floor)
+    zoneDoubted = false
   }
 
   /// 拉到门槛时还没记下区的生日就记下：追赶之外也要记，本机第一次追赶时门槛可能还没建。

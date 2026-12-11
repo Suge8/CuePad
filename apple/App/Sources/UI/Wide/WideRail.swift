@@ -7,7 +7,6 @@ struct WideRail: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.pageActive) private var active
 
     private var shown: Bool { width > 0 }
 
@@ -23,7 +22,7 @@ struct WideRail: View {
             .rowContainer(.rect)
             .environment(\.rowSurface, palette.sidebar)
             .background { palette.sidebar.ignoresSafeArea() }
-            .environment(\.pageActive, active && shown)
+            .pageActive(shown)
             .frame(width: width, alignment: .leading)
             .allowsHitTesting(shown)
             .readerHidden(!shown)

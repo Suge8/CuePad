@@ -18,11 +18,6 @@ public enum SystemBoot {
 }
 
 extension SessionState {
-  public var runtimeState: Open<WorkState> {
-    if state == .known(.ended) || state == .known(.interrupted) { return state }
-    return runtimeUntil == nil ? .unknown("unconfirmed") : state
-  }
-
   public var runtimeSubagents: [SubagentState] {
     guard runtimeUntil == nil else { return subagents }
     return subagents.map { agent in
@@ -69,10 +64,14 @@ extension CueStore {
 
   func runtimeProjection(_ sessions: [SessionState]) throws -> [SessionState] {
     guard !sessions.isEmpty else { return [] }
-    let presences = try runtimePresences(), now = timing.now()
+    let presences = try runtimePresences(), now = timing.now(), remoteOff = try remoteOffHosts()
     var names: [String: String]?
     return try sessions.map { session in
       var session = session
+      if remoteOff.contains(session.hostID) {
+        if names == nil { names = try macNames() }
+        session.remoteOffMac = MacAgents.shownName(names?[session.hostID])
+      }
       session.runtimeUntil = runtimeDeadline(session, presences: presences, at: now)
       if session.runtimeUntil == nil, session.runtimeState.known == nil, presences[session.hostID]?.isOnline(at: now) != true {
         if names == nil { names = try macNames() }

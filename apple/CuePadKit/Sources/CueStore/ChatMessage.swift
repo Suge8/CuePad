@@ -78,30 +78,30 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
   }
 }
 
-extension ChatMessage: Record, SyncedColumns {
+/// arrival：读进这台的次序，删了也不复用（AUTOINCREMENT）：做梦听到哪了的书签记的是它（`CueStore.said(after:limit:)`），
+/// 隐含的 rowid 在最新的那批被删掉（清理过期对话、重置同步）后会从头再用，新说的话就落在书签之前、听不到。
+extension ChatMessage: Record {
   static let table = Table.piMessages
-  static let fields: [Field] = [
-    .plain("id"), .plain("sessionID"), .plain("seq"), .plain("role"), .encrypted("text"), .plain("at"), .encrypted("tools"),
-    .plain("roundStartedAt"), .plain("deliveryID"), .plain("createdAt"), .plain("modifiedAt"), .encrypted("question"),
-    .encrypted("shownText"),
-  ]
-  var bindings: [any SQLBindable] {
-    [id, sessionID, seq, role.rawValue, text, at, tools?.stored, roundStartedAt, deliveryID, createdAt, modifiedAt, question, shownText?.stored]
-  }
-  init(row: Row) {
-    id = row.uuid(0)
-    sessionID = row.text(1)
-    seq = row.int(2)
-    role = Open(rawValue: row.text(3))
-    text = row.text(4)
-    at = row.date(5)
-    tools = row.textOrNil(6).flatMap(Tools.init(stored:))
-    roundStartedAt = row.dateOrNil(7)
-    deliveryID = row.uuidOrNil(8)
-    createdAt = row.date(9)
-    modifiedAt = row.date(10)
-    question = row.textOrNil(11)
-    shownText = row.textOrNil(12).flatMap(ShownText.init(stored:))
+  static let columns = RecordColumns<ChatMessage>(
+    .maintained("arrival", "INTEGER PRIMARY KEY AUTOINCREMENT"), .id(\.id, "UNIQUE"), .plain("sessionID", \.sessionID), .plain("seq", \.seq),
+    .plain("role", \.role), .encrypted("text", \.text), .plain("at", \.at), .encrypted("tools", \.tools),
+    .plain("roundStartedAt", \.roundStartedAt), .plain("deliveryID", \.deliveryID), .plain("createdAt", \.createdAt),
+    .plain("modifiedAt", \.modifiedAt), .encrypted("question", \.question), .encrypted("shownText", \.shownText),
+  )
+  init(row: RecordRow<ChatMessage>) {
+    id = row[\.id]
+    sessionID = row[\.sessionID]
+    seq = row[\.seq]
+    role = row[\.role]
+    text = row[\.text]
+    at = row[\.at]
+    tools = row[\.tools]
+    roundStartedAt = row[\.roundStartedAt]
+    deliveryID = row[\.deliveryID]
+    createdAt = row[\.createdAt]
+    modifiedAt = row[\.modifiedAt]
+    question = row[\.question]
+    shownText = row[\.shownText]
   }
 
   public var shown: String { shownText?.text ?? text }

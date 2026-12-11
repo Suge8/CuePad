@@ -29,9 +29,11 @@ public struct MacAgents: Equatable, Sendable {
   /// 能当 Cue 的（`AgentKind.canBeCue`）
   public var brains: [AgentKind] { kinds.filter(\.canBeCue) }
 
-  public func preferred(_ last: AgentKind?) -> AgentKind? {
-    if let last, kinds.contains(last) { return last }
-    return kinds.first
+  /// 在这台 Mac 上开会话用哪家：上次用的那家还能用就是它，否则第一家能用的。一家都没有时抛 `CueStoreError.noAgent`，带着这台 Mac 与各家为什么用不了。
+  /// 开会话、Cue 派活、新会话框里的提示都只问这里
+  public func launchAgent(_ last: AgentKind?) throws -> MacAgent {
+    guard let agent = agents.first(where: { $0.kind == last }) ?? agents.first else { throw CueStoreError.noAgent(self) }
+    return agent
   }
 
   public var whyNone: String { Self.why(problems) }
@@ -87,13 +89,17 @@ public struct MacAgentProblem: Codable, Equatable, Sendable {
   }
 }
 
-extension MacAgents: Record, SyncedColumns {
+/// 每台 Mac 自己写、各端读：能用的 Agent 与各家的模型。
+extension MacAgents: Record {
   static let table = Table.macAgents
-  static let fields: [Field] = [
-    .plain("id"), .plain("hostID"), .encrypted("agents"), .encrypted("problems"), .plain("modifiedAt"), .encrypted("name"),
-  ]
-  var bindings: [any SQLBindable] {
-    [Self.recordID(host: hostID), hostID, JSONColumn.encodeList(agents), JSONColumn.encodeList(problems), modifiedAt, name]
+  static let columns = RecordColumns<MacAgents>(
+    .id(\.rowID), .plain("hostID", \.hostID), .encrypted("agents", \.agents), .encrypted("problems", \.problems),
+    .plain("modifiedAt", \.modifiedAt), .encrypted("name", \.name),
+  )
+  private var rowID: UUID { Self.recordID(host: hostID) }
+  init(row: RecordRow<MacAgents>) {
+    self.init(
+      hostID: row[\.hostID], name: row[\.name], agents: row.lenient(\.agents), problems: row.lenient(\.problems), modifiedAt: row[\.modifiedAt])
   }
   init(row: Row) {
     self.init(

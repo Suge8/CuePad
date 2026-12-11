@@ -115,19 +115,19 @@ public struct CueDuty: Equatable, Sendable {
   public func tier(of session: SessionState) -> CueTier { CueTier.of(session, chosen: tiers) }
 }
 
-extension CueState: Record, SyncedColumns {
+/// 此刻在做什么（round 是在跑的那一轮）。
+extension CueState: Record {
   static let table = Table.cueState
-  static let fields: [Field] = [
-    .plain("id"), .plain("state"), .encrypted("detail"), .plain("modifiedAt"), .plain("round"), .plain("context"),
-    .plain("leftToYou"), .encrypted("step"), .plain("hostID"), .plain("bootID"),
-  ]
-  var bindings: [any SQLBindable] {
-    [Self.recordID, state.rawValue, detail, modifiedAt, round, context?.stored, left.isEmpty ? nil : JSONColumn.encode(left), step.map(JSONColumn.encode), hostID, bootID]
-  }
-  init(row: Row) {
+  static let columns = RecordColumns<CueState>(
+    .id(\.rowID), .plain("state", \.state), .encrypted("detail", \.detail), .plain("modifiedAt", \.modifiedAt), .plain("round", \.round),
+    .plain("context", \.context), .plain("leftToYou", \.left), .encrypted("step", \.step), .plain("hostID", \.hostID), .plain("bootID", \.bootID),
+  )
+
+  private var rowID: UUID { Self.recordID }
+
+  init(row: RecordRow<CueState>) {
     self.init(
-      state: Open(rawValue: row.text(1)), detail: row.textOrNil(2), step: JSONColumn.decode(CueActivity.Touch.self, from: row.textOrNil(7)),
-      round: row.uuidOrNil(4), context: row.textOrNil(5).flatMap(CueContext.init(stored:)),
-      left: JSONColumn.decodeList(CueLeft.self, from: row.textOrNil(6)), modifiedAt: row.date(3), hostID: row.textOrNil(8), bootID: row.textOrNil(9))
+      state: row[\.state], detail: row[\.detail], step: row[\.step], round: row[\.round], context: row[\.context], left: row[\.left],
+      modifiedAt: row[\.modifiedAt], hostID: row[\.hostID], bootID: row[\.bootID])
   }
 }

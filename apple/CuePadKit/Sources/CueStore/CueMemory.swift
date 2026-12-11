@@ -46,18 +46,18 @@ public struct CueMemoryVersion: Equatable, Sendable {
   var stamps: Int64
 }
 
-extension CueMemoryLine: Record, SyncedColumns {
+/// 记忆；有 remindAt 的是定时（repeats 是重复规则，`CueRepeat.rule`；taskID 是挂在哪件任务上）
+extension CueMemoryLine: Record {
   static let table = Table.cueLines
-  static let fields: [Field] = [
-    .plain("id"), .encrypted("text"), .plain("pinned"), .plain("source"), .plain("remindAt"), .plain("createdAt"),
-    .plain("modifiedAt"), .plain("deletedAt"), .plain("repeats"), .plain("taskID"),
-  ]
-  var bindings: [any SQLBindable] { [id, text, pinned, source.rawValue, remindAt, createdAt, modifiedAt, deletedAt, repeats?.rule, task] }
-  init(row: Row) {
+  static let columns = RecordColumns<CueMemoryLine>(
+    .id(\.id), .encrypted("text", \.text), .plain("pinned", \.pinned), .plain("source", \.source), .plain("remindAt", \.remindAt),
+    .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt), .plain("deletedAt", \.deletedAt), .plain("repeats", \.repeats),
+    .plain("taskID", \.task),
+  )
+  init(row: RecordRow<CueMemoryLine>) {
     self.init(
-      id: row.uuid(0), text: row.text(1), pinned: row.bool(2), source: Open(rawValue: row.text(3)), remindAt: row.dateOrNil(4),
-      repeats: row.textOrNil(8).flatMap { CueRepeat(rule: $0) }, task: row.uuidOrNil(9),
-      createdAt: row.date(5), modifiedAt: row.date(6), deletedAt: row.dateOrNil(7))
+      id: row[\.id], text: row[\.text], pinned: row[\.pinned], source: row[\.source], remindAt: row[\.remindAt], repeats: row[\.repeats],
+      task: row[\.task], createdAt: row[\.createdAt], modifiedAt: row[\.modifiedAt], deletedAt: row[\.deletedAt])
   }
 }
 

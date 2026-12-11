@@ -41,7 +41,7 @@ struct ModelMenu {
 
 
 extension ModelMenu {
-    static func session(_ session: SessionState, models: [ModelOption], current: ModelKey?, in workspace: Workspace) -> ModelMenu {
+    static func session(_ session: SessionAddress, models: [ModelOption], current: ModelKey?, in workspace: Workspace) -> ModelMenu {
         ModelMenu(models: models, current: current) { model in
             workspace.attempt { _ = try await workspace.services.configure(SessionConfig(model: model.key), for: session) }
         }
@@ -192,7 +192,9 @@ nonisolated private struct ConfigGive: LayoutValueKey {
 
 
 struct SessionConfigControls: View {
-    let session: SessionState
+    let session: SessionAddress
+    /// Agent 在干活（缓存读数按它判断还热不热，`CacheNote`）
+    let working: Bool
     let models: [ModelOption]
     let shown: ConfigShown
     var cache: ChatMessage.Tools.Cache?
@@ -206,7 +208,7 @@ struct SessionConfigControls: View {
         }, chooseFast: {
             configure(SessionConfig(fast: $0))
         }) {
-            ContextGauge(session: session, meter: shown.context.flatMap(ContextMeter.init), cache: cache)
+            ContextGauge(session: session, working: working, meter: shown.context.flatMap(ContextMeter.init), cache: cache)
                 .layoutValue(key: ConfigGive.self, value: [.wording])
         }
     }

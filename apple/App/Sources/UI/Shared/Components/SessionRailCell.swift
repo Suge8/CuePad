@@ -12,12 +12,14 @@ extension UTType {
     nonisolated static let cuepadSession = UTType(exportedAs: "\(AppIdentity.id).session", conformingTo: .data)
 }
 
-struct SessionRailCell: View {
+struct SessionRailCell: View, Equatable {
     enum Opening { case primary, beside }
 
     let item: SessionRailRows.Item
     let selected: Bool
     var compact = false
+    /// 各调用处给的都只经工作区开会话、不随别的变，不参与比较（`==`）：换页、换会话时会话条整条随"哪一行亮"重算，
+    /// 每行拿到的都是新闭包，按闭包算每一行都变了。
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
@@ -27,13 +29,19 @@ struct SessionRailCell: View {
     @State private var hovering = false
     #endif
 
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.item == b.item && a.selected == b.selected && a.compact == b.compact }
+
     var body: some View {
         control
             .contextMenu { menu }
             .accessibilityActions { menu }
             .contentShape(.dragPreview, .rect(cornerRadius: Radius.row))
+            #if os(iOS)
+            .draggable(DragLift.carry(DraggedSession(sessionID: item.id), as: wide, workspace: workspace))
+            #else
             .draggable(DraggedSession(sessionID: item.id))
-            .reportsWideDrag(.pane(.session(SessionRoute(id: SessionState.recordID(sessionID: item.id), sessionID: item.id))))
+            .reportsWideDrag(wide)
+            #endif
             .padding(.leading, compact ? Self.indent : 0)
             #if os(macOS)
             .overlay(alignment: .topTrailing) {
@@ -55,7 +63,9 @@ struct SessionRailCell: View {
             .help(help)
     }
 
-    private var running: Bool { item.waiting == nil && item.pulse.isRunning }
+    private var wide: WideDrag { .pane(.session(SessionRoute(id: SessionState.recordID(sessionID: item.id), sessionID: item.id))) }
+
+    private var running: Bool { item.wait == nil && item.pulse.isRunning }
 
     private var live: Bool {
         #if os(macOS)
@@ -121,7 +131,7 @@ struct SessionRailCell: View {
 
     private var finishing: RowAction? {
         #if os(macOS)
-        guard hovering, !compact, item.waiting == .awaitsReply else { return nil }
+        guard hovering, !compact, item.shown.status == .awaitsReply else { return nil }
         return SessionActions.complete(item.session, task: item.task, in: workspace)
         #else
         return nil
@@ -146,7 +156,7 @@ struct SessionRailCell: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(alignment: .firstTextBaseline, spacing: gap) {
-                if let waiting = item.waiting { StateGlyph(status: waiting).font(Glyph.at(Self.mark)).frame(width: lead) }
+                if item.wait != nil { StateGlyph(status: item.shown.status).font(Glyph.at(Self.mark)).frame(width: lead) }
                 name.font(Typography.railTitle)
                 Spacer(minLength: 0)
                 SessionRailTime(item: item).font(Typography.railNote).fixedSize().opacity(finishing == nil ? 1 : 0)
@@ -226,16 +236,13 @@ private struct SessionRailTime: View {
 }
 
 extension SessionRailRows.Item {
-    var shown: SessionShown {
-        guard let waiting else { return pulse.shown ?? SessionShown(status: .unknown) }
-        return SessionShown(status: waiting, clock: pulse.shown?.clock)
-    }
+    var shown: SessionShown { pulse.shown ?? SessionShown(status: .unknown) }
 
-    var resting: Bool { waiting == nil && pulse.tier == .resting }
+    var resting: Bool { wait == nil && pulse.tier == .resting }
 
-    var ended: Bool { waiting == nil && shown.status == .ended }
+    var ended: Bool { wait == nil && shown.status == .ended }
 
-    var ask: String? { SessionProgress.firstLine(waiting == .asking ? session.question?.displayText ?? session.detail : session.lastReply) }
+    var ask: String? { SessionProgress.firstLine(wait == .asks ? session.question?.displayText ?? session.detail : session.lastReply) }
 
     var doing: String? { SessionProgress.firstLine(session.detail) ?? SessionProgress.firstLine(session.lastReply) }
 }

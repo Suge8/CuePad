@@ -157,7 +157,7 @@ struct TokenSheet: View {
 
     private static let motions = ([
         ("nudge", Motion.nudge), ("travel", Motion.travel), ("glide", Motion.glide), ("fade", Motion.fade),
-        ("yield", Motion.yield), ("press", Motion.press), ("release", Motion.release),
+        ("yield", Motion.yield), ("press", Motion.press), ("release", Motion.release), ("curtain", Motion.curtain),
     ] as [(String, Animation)]).map(\.0)
 }
 #endif

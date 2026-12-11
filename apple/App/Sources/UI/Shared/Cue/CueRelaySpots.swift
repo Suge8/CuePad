@@ -51,7 +51,7 @@ private struct SessionSpot: ViewModifier {
     let session: String?
     let row: EndSpot.Row
     @Environment(Workspace.self) private var workspace
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
 
     func body(content: Content) -> some View {
         let flying = session.flatMap { workspace.relays(session: $0) ? $0 : nil }
@@ -79,12 +79,11 @@ private struct TaskSpot: ViewModifier {
 private struct CueSpotMark: ViewModifier {
     let spot: CueSpot?
     @Environment(Workspace.self) private var workspace
-    @Environment(\.pageActive) private var active
 
     func body(content: Content) -> some View {
         let phase = CueOpening.shared.phase, hidden = spot.map(phase.hides) == true
         content.opacity(hidden ? 0 : 1)
-            .environment(\.pageActive, active && !hidden)
+            .pageActive(!hidden)
             .environment(\.cueHeld, spot.flatMap(phase.held))
             .background {
                 if let spot { RelayAnchor(role: .cue(spot, workspace.cue.beat)) }

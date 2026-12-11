@@ -7,8 +7,6 @@ nonisolated enum SendError: Error, Equatable {
     case unsupportedTarget(String)
     case unsupportedMode(String)
     case notDelivered(String)
-    /// 那台 Mac 上没有能用的 Agent：`mac` 是它的名字，这台 Mac 时为 nil
-    case noAgent(mac: String?)
     case unanswerable
     case sessionFileMissing
     case noCodeDirectory(String)
@@ -18,6 +16,7 @@ nonisolated enum SendError: Error, Equatable {
     case withdrawalPending
     case alreadyHeard
     case macOff(String)
+    case remoteOff(String)
     case noReply
 }
 
@@ -29,8 +28,6 @@ extension SendError: ShownError {
         case .unsupportedTarget(let name): "这台 Mac 不支持发送到「\(name)」"
         case .unsupportedMode(let raw): "这台 Mac 上的 CuePad 不认识这种发送方式（\(raw)），请更新"
         case .notDelivered(let reason): "没能送达：\(reason)"
-        case .noAgent(nil): "还没有能用的 Agent"
-        case .noAgent(let mac?): "「\(mac)」上还没有能用的 Agent，在那台 Mac 的 CuePad 里接入一个"
         case .unanswerable: "CuePad 答不了这类提问"
         case .sessionFileMissing: "这台 Mac 上找不到这个会话（会话文件可能已被删除）"
         case .noCodeDirectory(let project): "项目「\(project)」还没有绑定文件夹，不知道目录在哪"
@@ -40,6 +37,7 @@ extension SendError: ShownError {
         case .withdrawalPending: "那台 Mac 还没回音：它收到撤回时这句还没发出就会撤掉"
         case .alreadyHeard: "Cue 已经收到这句了，撤不回"
         case .macOff(let mac): "「\(mac)」没开，没有发出"
+        case .remoteOff(let mac): "「\(mac)」关了手机遥控，没有发出：在那台 Mac 的设置里打开后再发"
         case .noReply: "那台 Mac 没有回音"
         }
     }

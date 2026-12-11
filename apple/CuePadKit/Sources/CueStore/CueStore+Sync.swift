@@ -345,14 +345,17 @@ extension CueStore {
     }
   }
 
-  package func eraseSyncedData() throws {
+  /// 清空这台设备上的内容：同步的各表、只在本机的项目文件夹绑定与 Cue 记忆的摘要、同步记账，附件（备份与缓存）一并删；留一个空的默认项目，照新装的样子。
+  /// 删完整理库文件（VACUUM、截断 WAL）：删掉的行不留在空闲页与日志里。各家 Agent 的会话索引（`piSessions`）是从它们自己的文件读的，不在其中。
+  /// "删除全部数据"与"用云端数据替换本机"都走这里。
+  public func eraseContents() throws {
     try write {
       for table in Table.synced { try db.run("DELETE FROM \(table.rawValue)") }
-      try db.run("DELETE FROM projectDirectories")
-      try db.run("DELETE FROM syncRecords")
+      for table in [Table.projectDirectories, .cueSummaries, .syncRecords] { try db.run("DELETE FROM \(table.rawValue)") }
       try db.run("DELETE FROM syncState")
       try db.exec(Schema.defaultProject)
       try files.removeAll()
     }
+    try db.exec("INSERT INTO searchIndex(searchIndex) VALUES('optimize'); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
   }
 }

@@ -7,7 +7,7 @@ struct ProjectPage: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var data: ProjectPageData?
     @State private var board = WallBoard()
     @State private var position = ScrollPosition()

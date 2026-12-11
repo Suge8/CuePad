@@ -11,6 +11,7 @@ nonisolated protocol SyncControlling: Sendable {
     /// 回到前台：iOS 上再认一次账号（挂起期间换的账号可能没有通知），Mac 只提前等着退避的那次（`CloudSync.activated`）
     func activated() async
     func resolve(_ resolution: SyncResolution) async throws
+    func eraseEverything() async throws
     var fileTransfers: AsyncStream<[String: FileTransfer]> { get }
     func fetchFile(_ key: String) async throws -> URL
 }

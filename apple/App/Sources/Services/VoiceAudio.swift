@@ -268,12 +268,9 @@ final class VoiceAudio {
 }
 
 private extension AVAudioEngine {
-    /// iOS 27 起只留会抛错的连接；Mac 还要支持 26。
+    /// 27 起只留会抛错的连接，26 只有不抛错的那个。
     func link(_ source: AVAudioNode, to target: AVAudioNode, format: AVAudioFormat) throws {
-        #if os(iOS)
-        try connectNode(source, to: target, format: format)
-        #else
-        connect(source, to: target, format: format)
-        #endif
+        if #available(iOS 27, macOS 27, *) { try connectNode(source, to: target, format: format) }
+        else { connect(source, to: target, format: format) }
     }
 }

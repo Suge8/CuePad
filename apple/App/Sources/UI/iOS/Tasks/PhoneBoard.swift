@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PhoneBoard: View {
     let board: TaskBoard
+    @Environment(\.boardBlank) private var blank
 
     var body: some View {
         ScrollView {
@@ -12,6 +13,7 @@ struct PhoneBoard: View {
                 ForEach(TaskBoard.Column.allCases) { column in
                     BoardColumn(column: column, board: board, row: true)
                 }
+                if blank { BoardBlankWords().frame(maxWidth: .infinity).padding(.top, Spacing.vacant).transition(.opacity) }
             }
         }
         .scrollBounceBehavior(.basedOnSize)

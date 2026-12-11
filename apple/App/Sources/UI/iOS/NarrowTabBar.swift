@@ -6,6 +6,8 @@ import SwiftUI
 /// 选中的那格垫一块玻璃（`lens`），换格时它滑过去；按住横着拖，它跟着手指走，松手落在最近的一格。
 /// Cue 那一格是它的头像（接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
 struct NarrowTabBar: View {
+    /// 眼前这一页把自己的画铺到了底栏后面（空看板的云海，`NarrowFloorCovered`）。
+    let overPicture: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -85,9 +87,11 @@ struct NarrowTabBar: View {
         }
     }
 
-    /// 图形的墨色跟着它压着的底：Cue 的根页是天空，按那一截天的明暗取、不再降一档（天上有网点，淡了读不清）；别的页是页底，用界面的。
+    /// 图形的墨色跟着它压着的底：Cue 的根页是天空、空看板是云海，按压着的那一截的明暗取、不再降一档（上面有网点，淡了读不清）；别的页是页底，用界面的。
     private var sky: Palette? {
-        workspace.mainRoute == .cue ? Palette(dark: CueSky.Period(dark: palette.dark).dim, highContrast: palette.highContrast) : nil
+        let period = CueSky.period(dark: palette.dark)
+        let dim: Bool? = workspace.mainRoute == .cue ? period.dim : overPicture ? period.cloudsDim : nil
+        return dim.map { Palette(dark: $0, highContrast: palette.highContrast) }
     }
 
     /// 一格的墨按它压着的那一层取：选中的那格压在玻璃上，玻璃是界面的；没选中的裸放在页上，Cue 的根页是天。
@@ -109,6 +113,8 @@ struct NarrowTabBar: View {
             .frame(width: Self.lens.width, height: Self.lens.height)
             .contentShape(.rect)
             .animation(Motion.fade, value: on)
+            // 第一张卡来时换回页底的墨：底栏后面的云是被页底那层淡出盖掉的（`RouteView` 里同一个 `Motion.fade`），墨跟它一起换
+            .animation(Motion.fade, value: overPicture)
             .animation(Motion.fade, value: count > 0)
             .accessibilityElement()
             .accessibilityLabel(title)

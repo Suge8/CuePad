@@ -17,6 +17,7 @@ struct BoardRowLane<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardMoves) private var moves
+    @Environment(\.boardBlank) private var blank
     @State private var lead = 0
     /// 一格的高，量出来的（`BoardRowRuler`）：写死的数只对一种字——界面字取到圆体时行高一档，卡比格高，上下两排贴在一起（实测）。
     /// 量的那把尺不随这个数变，不成环；量到之前不排卡。
@@ -27,7 +28,7 @@ struct BoardRowLane<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             BoardColumnHeader(column: column, count: count, archives: archives, shelf: true)
                 .padding(.leading, BoardRowMetrics.margin + TaskMetrics.cardPadding).padding(.trailing, BoardRowMetrics.margin)
-            if cell > 0 { strip }
+            if cell > 0, !blank { strip }
         }
         .padding(.bottom, BoardRowMetrics.inset)
         .background { BoardLane(targeted: targeted).padding(.horizontal, BoardRowMetrics.inset) }

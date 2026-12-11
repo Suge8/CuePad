@@ -25,7 +25,7 @@ extension View {
             .environment(\.headerHost, .navigationBar)
             .environment(\.headerGivesWay, false)
             .environment(\.headerGrown, false)
-            .environment(\.pageActive, true)
+            .pageActive(true, inherits: false)
             .environment(\.pagePrefetch, false)
     }
 
@@ -86,7 +86,6 @@ private struct PanelHostModifier: ViewModifier {
     func body(content: Content) -> some View {
         let covered = modals.modal != nil
         content
-            .environment(\.escapeTaken, covered)
             .onChange(of: typeSize, initial: true) { host.typeSize = typeSize }
             .overlay { BubbleLayer(shown: host.shown).readerHidden(covered) }
             .modifier(ModalLayers(host: modals))

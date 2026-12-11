@@ -5,7 +5,7 @@ public enum AlertSubject: Hashable, Sendable {
   case cue
 }
 
-public enum AlertPush: Hashable, Sendable {
+public enum AlertPush: RawRepresentable, Hashable, Sendable {
   case alert(AlertKind)
   case wake
 

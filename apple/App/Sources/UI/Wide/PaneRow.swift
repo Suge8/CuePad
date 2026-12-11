@@ -60,7 +60,7 @@ struct PaneRow: View {
                         .environment(\.headInset, inset(item.index))
                         .environment(\.underCue, leading ? under : 0)
                         #if os(macOS)
-                        .environment(\.pageActive, !(leading && sizes.fill))
+                        .pageActive(!(leading && sizes.fill))
                         #endif
                 }
                 .frame(width: width)

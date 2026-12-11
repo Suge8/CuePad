@@ -23,14 +23,17 @@ public struct ActivityDestination: Equatable, Sendable {
   public static func starterID(device: String) -> UUID { DeterministicID.uuid("activity-starter/\(device)") }
 }
 
-extension ActivityDestination: Record, SyncedColumns {
+extension ActivityDestination: Record {
   static let table = Table.activityDestinations
-  static let fields: [Field] = [
-    .plain("id"), .plain("device"), .plain("activityID"), .encrypted("token"), .plain("environment"), .plain("startedAt"),
-    .plain("modifiedAt"),
-  ]
-  var bindings: [any SQLBindable] {
-    [isStarter ? Self.starterID(device: device) : Self.recordID(device: device), device, activityID, token, environment, startedAt, modifiedAt]
+  static let columns = RecordColumns<ActivityDestination>(
+    .id(\.rowID), .plain("device", \.device), .plain("activityID", \.activityID), .encrypted("token", \.token),
+    .plain("environment", \.environment), .plain("startedAt", \.startedAt), .plain("modifiedAt", \.modifiedAt),
+  )
+  private var rowID: UUID { isStarter ? Self.starterID(device: device) : Self.recordID(device: device) }
+  init(row: RecordRow<ActivityDestination>) {
+    self.init(
+      device: row[\.device], activityID: row[\.activityID], token: row[\.token], environment: row[\.environment], startedAt: row[\.startedAt],
+      modifiedAt: row[\.modifiedAt])
   }
   init(row: Row) {
     self.init(device: row.text(1), activityID: row.text(2), token: row.text(3), environment: row.text(4), startedAt: row.date(5), modifiedAt: row.date(6))

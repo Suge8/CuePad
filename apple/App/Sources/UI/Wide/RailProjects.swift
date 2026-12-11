@@ -32,7 +32,8 @@ enum RailInput {
     #endif
 }
 
-struct RailProjectRow: View {
+/// 动作只认这一个项目（`RailSessions.projectRow`），不参与比较：同 `SessionRailCell`。
+struct RailProjectRow: View, Equatable {
     let project: Project
     let running: Int
     let selected: Bool
@@ -42,6 +43,10 @@ struct RailProjectRow: View {
     let start: () -> Void
     @State private var hovering = false
     @Environment(\.palette) private var palette
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.project == b.project && a.running == b.running && a.selected == b.selected && a.open == b.open
+    }
 
     var body: some View {
         Button(action: show) {
@@ -124,7 +129,7 @@ struct RailProjectSessions: View {
         let hidden = (list?.endedTotal ?? 0) - ended.count
         let items = (live + ended).map { item in
             let pulse = workspace.pulse(of: item), session = pulse.session ?? item.state
-            return SessionRailRows.Item(session: session, name: item.task?.title.nonEmpty ?? session.title, task: item.task, pulse: pulse, waiting: nil)
+            return SessionRailRows.Item(session: session, name: item.task?.title.nonEmpty ?? session.title, task: item.task, pulse: pulse, wait: nil)
         }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         VStack(spacing: Spacing.hair) {

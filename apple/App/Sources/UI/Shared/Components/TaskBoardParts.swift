@@ -13,7 +13,8 @@ struct BoardColumn: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardMoves) private var moves
     @Environment(\.cardDrags) private var drags
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
+    @Environment(\.boardBlank) private var blank
     @State private var opened: PreviewOpening?
     #if os(iOS)
     @State private var listsEarlier = false
@@ -209,11 +210,13 @@ struct BoardColumn: View {
     private func glyph(_ project: Project?) -> Project? { workspace.scopedProject == nil ? project : nil }
 
     /// 空列只写一句现状：加一件的入口是列头那颗加号（`LaneAdd`），这里不再放第二个。
-    private func empty(_ text: LocalizedStringResource) -> some View {
-        Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
-            .padding(.horizontal, BoardCardMetrics.inset)
-            .frame(maxWidth: .infinity, minHeight: isRow ? nil : 64, maxHeight: isRow ? .infinity : nil)
-            .background(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(palette.hair, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+    @ViewBuilder private func empty(_ text: LocalizedStringResource) -> some View {
+        if !blank {
+            Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
+                .padding(.horizontal, BoardCardMetrics.inset)
+                .frame(maxWidth: .infinity, minHeight: isRow ? nil : 64, maxHeight: isRow ? .infinity : nil)
+                .background(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(palette.hair, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+        }
     }
 
     private func toggleEarlier() {

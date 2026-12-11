@@ -158,7 +158,7 @@ final class PanelHost {
 extension View {
     /// 盖上时交出 SwiftUI 的焦点：浮层弹出时窗口交出了第一响应者，焦点状态却还是真，SwiftUI 会照它把焦点要回下面的输入框
     /// （会话页的回复框盖在全屏页下面还接着 ⌘F 与打字，实测）。浮层收起时焦点由 `PanelHost.released` 交还。
-    /// 盖着时要焦点的地方（出现时的自动聚焦、焦点请求）先看 `panelCovered`，不设。
+    /// 盖着时要焦点的地方（出现时的自动聚焦、焦点请求）先看 `PanelCovered`，不设。
     func yieldsFocusWhenCovered(_ focus: FocusState<Bool>.Binding) -> some View {
         modifier(YieldsFocusWhenCovered(focus: focus))
     }
@@ -166,7 +166,7 @@ extension View {
 
 private struct YieldsFocusWhenCovered: ViewModifier {
     let focus: FocusState<Bool>.Binding
-    @Environment(\.panelCovered) private var covered
+    @PanelCovered private var covered
 
     func body(content: Content) -> some View {
         content.onChange(of: covered) { if covered { focus.wrappedValue = false } }
@@ -270,8 +270,6 @@ private struct PanelHostModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.panelCovered, host.covers(nil))
-            .environment(\.escapeTaken, host.shown.contains(where: \.open))
             .overlay { PanelLayer() }
             .background { WindowReader(host: host) }
             .environment(host)
@@ -308,7 +306,7 @@ private struct BareStage<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @State private var grown = false
 
     var body: some View {
@@ -368,9 +366,9 @@ private struct PanelLayer: View {
             .allowsHitTesting(shown.open)
             .disabled(!shown.open)
             .accessibilityHidden(!shown.open)
-            .environment(\.pageActive, shown.open)
+            .pageActive(shown.open)
             .environment(\.pagePrefetch, !shown.open)
-            .environment(\.panelCovered, host.covers(shown.id))
+            .environment(\.panelLayer, shown.id)
             .transition(transition(shown.style))
     }
 
@@ -388,7 +386,7 @@ private struct PanelLayer: View {
                 ForEach(host.shown) { shown in
                     if !shown.inPlace, case .bubble(let source, let width) = shown.style {
                         let placement = BubblePlacement(source: source, container: proxy.frame(in: .global), insets: Self.bubbleInsets, width: width)
-                        BubbleFrame(placement: placement) { PanelBody(content: shown.content).environment(\.panelCovered, host.covers(shown.id)) } area: { area(shown.id) }
+                        BubbleFrame(placement: placement) { PanelBody(content: shown.content).environment(\.panelLayer, shown.id) } area: { area(shown.id) }
                             .transition(placement.transition(reduceMotion: reduceMotion))
                     }
                 }

@@ -11,7 +11,7 @@ struct GrowPanel<Head: View, Panel: View>: View {
     @ViewBuilder let panel: Panel
     @Environment(\.headerGivesWay) private var givesWay
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageActive) private var active
+    @PageActive private var active
     @Environment(ModalHost.self) private var host: ModalHost?
     @State private var token = UUID()
     @State private var frame = Frame()

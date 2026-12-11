@@ -1,6 +1,6 @@
-#if os(macOS)
 import SwiftUI
 
+/// 回收站：Mac 与 iPad 宽屏同一页（页头的"清空"在栏头 `WideColumnHead`），手机是 `TrashScreen`。
 struct TrashPage: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
@@ -15,8 +15,6 @@ struct TrashPage: View {
             }
             .storedList()
         }
-        .safeAreaPadding(.top, Bars.contentGap)
-        .underGlass()
         .emptyTrashConfirmation(workspace)
         .observing(services.store, into: $data, animation: Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), onError: workspace.fail) { store in
             try TrashSummary.read(from: store)
@@ -83,5 +81,3 @@ private struct TrashRow<Mark: View>: View {
         ])
     }
 }
-
-#endif

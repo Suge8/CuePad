@@ -25,7 +25,7 @@ struct CueActivityViews {
     var compactTrailing: some View { CompactTrailing(now: now).island() }
     var minimal: some View { NarrowCount(now: now).island() }
     var expandedLeading: some View { Reading(now: now).frame(height: Self.head).padding(.leading, Self.inset).island() }
-    var expandedTrailing: some View { Clock(now: now).font(IslandType.clock).frame(height: Self.head).padding(.trailing, Self.inset).island() }
+    var expandedTrailing: some View { ClockReading(now: now).frame(height: Self.head).padding(.trailing, Self.inset).island() }
     var expandedBottom: some View { Details(now: now).island() }
     var expanded: some View { ActivityBody(now: now).island() }
     var keyline: Color { now.keyTone.color(Palette(dark: true)) }
@@ -108,11 +108,47 @@ private struct Clock: View {
     }
 }
 
+/// 大钟前写一个词说这是什么时间（读数直接写字，`apple/App/AGENTS.md`）：等你的那件是"已等"，在干活的是"已忙"。
+/// 词与数在同一段字里（`Text` 插值），语序跟着语言走、两个字号同一条基线。紧凑态的小钟放不下词，不写
+struct ElapsedReading: View {
+    let since: Date
+    let waiting: Bool
+    let word: Font
+    let number: Font
+    let tint: Color
+
+    var body: some View {
+        let time = ActivityElapsed.text(since: since).font(number).foregroundStyle(tint)
+        (waiting ? Text("已等 \(time)") : Text("已忙 \(time)")).font(word).lineLimit(1)
+    }
+}
+
+/// 展开态右上那只大钟：前面带"已等""已忙"
+private struct ClockReading: View {
+    let now: CueNow
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let since = now.clock {
+            let count = ActivityCount(now), tint = count.tone.color(palette)
+            ElapsedReading(since: since, waiting: count.waiting, word: IslandType.clockWord, number: IslandType.clock, tint: tint)
+                .foregroundStyle(palette.ink2).minimumScaleFactor(0.7)
+        }
+    }
+}
+
+private extension EnvironmentValues {
+    /// iOS 26 没有窄的紧凑位（系统给限宽的岛是 iOS 27 起：横屏、两个以上的实时活动），紧凑位总是整宽。
+    var islandLimitedInWidth: Bool {
+        if #available(iOS 27, *) { isDynamicIslandLimitedInWidth } else { false }
+    }
+}
+
 /// 系统的窄紧凑位与最小态最多容纳 28pt 圆：主读数放在左位，右位让系统收掉。
 private struct CompactLeading: View {
     let now: CueNow
     @Environment(\.palette) private var palette
-    @Environment(\.isDynamicIslandLimitedInWidth) private var narrow
+    @Environment(\.islandLimitedInWidth) private var narrow
 
     var body: some View {
         if narrow {
@@ -136,7 +172,7 @@ private struct CompactLeading: View {
 private struct CompactTrailing: View {
     let now: CueNow
     @Environment(\.palette) private var palette
-    @Environment(\.isDynamicIslandLimitedInWidth) private var narrow
+    @Environment(\.islandLimitedInWidth) private var narrow
 
     var body: some View {
         if narrow {
@@ -273,7 +309,7 @@ private struct ActivityBody: View {
             HStack(spacing: 12) {
                 Reading(now: now)
                 Spacer(minLength: 0)
-                Clock(now: now).font(IslandType.clock)
+                ClockReading(now: now)
             }
             Details(now: now)
         }

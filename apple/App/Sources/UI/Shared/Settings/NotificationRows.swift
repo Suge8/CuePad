@@ -4,10 +4,15 @@ import SwiftUI
 import AppKit
 #endif
 
-/// Mac 上是系统通知的权限与两类提示的开关；手机与 iPad 上是锁屏推送开没开通（权限、向系统注册、向 iCloud 登记）。
+/// 三端同一组：上面一行是能不能收（Mac 是系统通知的权限，手机与 iPad 是锁屏推送开没开通：权限、向系统注册、向 iCloud 登记），
+/// 下面两类提示各一个开关。Mac 的开关只管这台；手机与 iPad 的推送是 iCloud 的订阅、同一个账号共用，开关也共用（`CueStore.pushAlertsMuted`）。
 struct NotificationRows: View {
     let alerts: AlertCenter
     @Environment(AppServices.self) private var services
+    #if os(iOS)
+    @Environment(Workspace.self) private var workspace
+    @State private var muted: Set<AlertKind>?
+    #endif
 
     static func shown(_ services: AppServices) -> Bool {
         #if os(macOS)
@@ -20,10 +25,40 @@ struct NotificationRows: View {
     var body: some View {
         #if os(macOS)
         permission
-        alertRow("等你回答时", kind: .waitingForUser, note: "Agent 在等你回答，或 Cue 有急事")
-        alertRow("有新回复时", kind: .awaitsReply, note: "Agent 做完了、轮到你看；Cue 值班时只提示它留给你的")
         #else
         PushStatusRow(alerts: alerts)
+        #endif
+        alertRow("等你回答时", kind: .waitingForUser, note: "Agent 在等你回答，或 Cue 有急事")
+        #if os(iOS)
+            .observing(services.store, into: $muted, onError: workspace.fail) { try $0.pushAlertsMuted() }
+        #endif
+        alertRow("有新回复时", kind: .awaitsReply, note: "Agent 做完了、轮到你看；Cue 值班时只提示它留给你的")
+    }
+
+    private func alertRow(_ title: LocalizedStringResource, kind: AlertKind, note: LocalizedStringResource) -> some View {
+        SettingRow(title: title) {
+            Toggle(String(localized: title), isOn: isOn(kind)).labelsHidden()
+        } help: {
+            SettingBubble(title: title) {
+                Text(verbatim: String(localized: note))
+                #if os(iOS)
+                Text(verbatim: String(localized: "手机与 iPad 共用这个开关：推送经你的 iCloud 发来，同一个账号的一起收"))
+                #endif
+            }
+        }
+    }
+
+    private func isOn(_ kind: AlertKind) -> Binding<Bool> {
+        #if os(macOS)
+        @Bindable var settings = services.settings
+        return $settings.alerts[kind]
+        #else
+        Binding {
+            !(muted ?? []).contains(kind)
+        } set: { [store = services.store, workspace] on in
+            muted = on ? muted?.subtracting([kind]) : muted?.union([kind])
+            workspace.attempt { try await store.setPushAlerts(kind, on: on) }
+        }
         #endif
     }
 
@@ -40,15 +75,6 @@ struct NotificationRows: View {
             }
         default:
             EmptyView()
-        }
-    }
-
-    private func alertRow(_ title: LocalizedStringResource, kind: AlertKind, note: LocalizedStringResource) -> some View {
-        @Bindable var settings = services.settings
-        return SettingRow(title: title) {
-            Toggle(String(localized: title), isOn: $settings.alerts[kind]).labelsHidden().toggleStyle(.brandSwitch)
-        } help: {
-            SettingBubble(title: title) { Text(verbatim: String(localized: note)) }
         }
     }
 

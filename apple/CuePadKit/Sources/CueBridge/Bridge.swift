@@ -13,6 +13,9 @@ public final class Bridge {
         public internal(set) var session: Session
         public var draft: LiveDraft? { feed.latest }
         public var speaking: Bool { feed.speaking }
+        /// 做到一半进程没了（崩溃、被杀）：槽位留着，已经流出来、还没落进会话文件的那段（`draft`）给对话照原样摆着，
+        /// 这个会话再接上时换掉。只在这台 Mac 上、只到 CuePad 退出：说着的那段本来就只在桥上
+        public internal(set) var cutOff = false
         private let feed = LiveDraftFeed()
 
         init(_ session: Session) {
@@ -26,11 +29,12 @@ public final class Bridge {
         func turn(running: Bool) { if running { feed.turnStarted() } else { feed.turnStopped() } }
     }
 
-    public internal(set) var slots: [Slot] = []
+    /// 接着的会话，连同进程没了、留着那段话的（`Slot.cutOff`）
+    var kept: [Slot] = []
 
-    /// 做到一半进程没了（崩溃、被杀）的会话，已经流出来、还没落进会话文件的那段（`Bridge.detach`）：留着给对话照原样摆着，
-    /// 这个会话再接上时清掉。只在这台 Mac 上、只到 CuePad 退出：说着的那段本来就只在桥上
-    public internal(set) var cutOff: [String: LiveDraft] = [:]
+    public var slots: [Slot] { kept.filter { !$0.cutOff } }
+
+    public func cutOff(sessionID: String) -> Slot? { kept.first { $0.cutOff && $0.sessionID == sessionID } }
 
     public var sessions: [Session] { slots.map(\.session) }
 
@@ -72,7 +76,7 @@ public final class Bridge {
         controls = [:]
         for timer in idleTimers.values { timer.cancel() }
         idleTimers = [:]
-        slots = []
+        kept = []
         for continuation in subscribers.values { continuation.finish() }
         subscribers = [:]
     }

@@ -209,15 +209,16 @@ private extension MarkdownBlock {
 
 struct RunView: View {
     let run: MarkdownText.Run
-    var reveal: (frame: RevealFrame, offset: Int)?
     var paragraphs: Int?
+    /// 出字时整块淡入的表格、代码块、列表淡到几成。
+    var fade = 1.0
     @Environment(\.palette) private var palette
     @Environment(\.readingColumnBleeds) private var columnBleeds
 
     var body: some View {
         switch run {
         case .prose(let text):
-            Paragraphs(text, lineSpacing: Typography.readingLineSpacing, reveal: reveal, paragraphs: paragraphs)
+            Paragraphs(text, lineSpacing: Typography.readingLineSpacing, paragraphs: paragraphs)
         case .table(let block):
             if case .table(let table) = block.content {
                 ScrollView(.horizontal) { MarkdownBlockFrame(block: block) { MarkdownTableView(table: table).selectable() } }
@@ -244,7 +245,7 @@ struct RunView: View {
         }
     }
 
-    private var fadeIn: Double { reveal.map { $0.frame.clock.progress($0.offset, at: $0.frame.t) ?? 0 } ?? 1 }
+    private var fadeIn: Double { fade }
 }
 
 private struct ListRows: View {

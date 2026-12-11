@@ -31,89 +31,75 @@ extension Table {
 
   package static let notifyFlagged: Set<Table> = [.piSessionStates, .cueMessages]
 
-  package var columns: [String] {
-    switch self {
-    case .piSessions: IndexedSession.columns
-    case .projectDirectories: ["projectID", "directory"]
-    case .cueSummaries: ["lo", "hi", "text", "lineIDs", "createdAt"]
-    case .writeCounter: ["seq"]
-    case .syncRecords: ["recordName", "recordType", "systemFields", "pushedModifiedAt", "sentDigests"]
-    default: syncedFields.map(\.name)
-    }
-  }
+  /// 同步表进 CKRecord 的列（同步行 `SyncRow` 的键）。
+  package var columns: [String] { syncedFields.map(\.name) }
 
   package var syncedFields: [Field] { fields.filter { $0.storage != .local } }
 
-  package var localColumns: [String] {
-    let maintained: [String] =
-      switch self {
-      case .cards, .piSessionStates, .cueMessages, .marks: ["writeSeq"]
-      case .deliveryRequests: ["writeSeq", "cueToldAt"]
-      case .attachments: ["registeredHere"]
-      case .piMessages: ["arrival"]
-      case .accountQuotas: ["owners"]
-      default: []
-      }
-    return fields.filter { $0.storage == .local }.map(\.name) + maintained
+  /// 声明了列的记录类型（`Record.columns`）；其余本机表的建表语句写在 `Schema.create`，marks 的列声明在 `Mark` 上、读写不经记录类型。
+  var record: (any Record.Type)? {
+    switch self {
+    case .projects: Project.self
+    case .cards: Card.self
+    case .sendRecords: SendRecord.self
+    case .attachments: Attachment.self
+    case .piSessions: IndexedSession.self
+    case .piSessionStates: SessionState.self
+    case .agentCatalogs: AgentCatalog.self
+    case .deliveryRequests: DeliveryRequest.self
+    case .directoryBindings: DirectoryBinding.self
+    case .piMessages: ChatMessage.self
+    case .previews: PreviewItem.self
+    case .accountQuotas: AccountQuota.self
+    case .cueMessages: CueMessage.self
+    case .cueLines: CueMemoryLine.self
+    case .cueProfile: CueProfile.self
+    case .cueState: CueState.self
+    case .macPresence: MacPresence.self
+    case .macAgents: MacAgents.self
+    case .agentLibraries: AgentLibrary.self
+    case .agentLibraryFiles: LibraryFileText.self
+    case .sessionViewers: Viewer.self
+    case .activityDestinations: ActivityDestination.self
+    case .marks, .projectDirectories, .cueSummaries, .writeCounter, .syncRecords: nil
+    }
   }
 
-  private var fields: [Field] {
-    switch self {
-    case .projects: Project.fields
-    case .cards: Card.fields
-    case .sendRecords: SendRecord.fields
-    case .attachments: Attachment.fields
-    case .piSessionStates: SessionState.fields
-    case .agentCatalogs: AgentCatalog.fields
-    case .deliveryRequests: DeliveryRequest.fields
-    case .directoryBindings: DirectoryBinding.fields
-    case .piMessages: ChatMessage.fields
-    case .previews: PreviewItem.fields
-    case .accountQuotas: AccountQuota.fields
-    case .cueMessages: CueMessage.fields
-    case .cueLines: CueMemoryLine.fields
-    case .cueProfile: CueProfile.fields
-    case .cueState: CueState.fields
-    case .marks: Mark.fields
-    case .macPresence: MacPresence.fields
-    case .macAgents: MacAgents.fields
-    case .agentLibraries: AgentLibrary.fields
-    case .agentLibraryFiles: LibraryFileText.fields
-    case .sessionViewers: Viewer.fields
-    case .activityDestinations: ActivityDestination.fields
-    case .piSessions, .projectDirectories, .cueSummaries, .writeCounter, .syncRecords: []
-    }
+  var fields: [Field] { self == .marks ? Mark.columns.fields : record?.fields ?? [] }
+
+  var create: String {
+    let columns = fields
+    return "CREATE TABLE \(rawValue) (\n  \(columns.map { "\($0.name) \($0.definition)" }.joined(separator: ",\n  "))\n) STRICT;"
   }
 }
 
-/// 同步表的一列：进 CKRecord 的明文字段（结构性的：排序键、时间、引用、标志）、加密字段（用户内容，服务器看不见、不能查询），或只留本机。
-/// 没有默认值：加列时必须选，选错的内容以明文进 iCloud，生产环境改不回来。
+/// 表的一列，不带记录类型（`RecordColumn` 去掉键路径）：同步表的进 CKRecord 的明文字段（结构性的：排序键、时间、引用、标志）、
+/// 加密字段（用户内容，服务器看不见、不能查询），或只留本机。
+/// 记录上带的列声明时没有默认的去向：加列时必须选，选错的内容以明文进 iCloud，生产环境改不回来。
 package struct Field: Sendable {
   package enum Storage: Sendable { case plain, encrypted, local }
   package let name: String
   package let storage: Storage
-
-  static func plain(_ name: String) -> Field { Field(name: name, storage: .plain) }
-  static func encrypted(_ name: String) -> Field { Field(name: name, storage: .encrypted) }
-  static func local(_ name: String) -> Field { Field(name: name, storage: .local) }
-}
-
-protocol SyncedColumns {
-  static var fields: [Field] { get }
-}
-
-extension SyncedColumns {
-  static var columns: [String] { fields.map(\.name) }
+  let definition: String
 }
 
 protocol Record: Sendable {
   static var table: Table { get }
-  static var columns: [String] { get }
+  static var columns: RecordColumns<Self> { get }
   static var selection: String { get }
-  var bindings: [any SQLBindable] { get }
-  init(row: Row)
+  init(row: RecordRow<Self>)
 }
 
 extension Record {
-  static var selection: String { columns.joined(separator: ", ") }
+  static var selection: String { columns.names.joined(separator: ", ") }
+
+  init(row: Row) { self.init(row: RecordRow(row)) }
+
+  static var fields: [Field] { columns.fields }
+
+  /// 开库时把声明与 `init(row:)` 对一遍：每列取样本值读成一条记录，读了没声明的列、同一列声明两次，当场带着表名、列名停下，
+  /// 不等第一次读这张表。走不到的分支里读的列查不出（如 `turnOpener` 为空时不读 turnByCue）。
+  static func checkDeclaration() { _ = Self(row: RecordRow(samples: columns.samples)) }
+
+  var bindings: [SQLValue] { Self.columns.values(of: self) }
 }

@@ -31,7 +31,7 @@ struct SlashDeliveryTests {
 
         let box = app.services.settings.replyDraftBinding(for: session.id)
         box.wrappedValue = ComposerDraft(text: line)
-        await Workspace(services: app.services).reply(to: session, commands: Self.commands, from: box, accepting: .reply).value
+        await Workspace(services: app.services).reply(to: SessionAddress(session), commands: Self.commands, from: box, accepting: .reply).value
         let request = try #require(try await store.deliveryRequests(toSession: id).last)
         let said = !line.hasPrefix("/shout")
         #expect(request.mode == .known(said ? .send : .command))
@@ -69,7 +69,7 @@ struct SlashDeliveryTests {
         let box = app.services.settings.replyDraftBinding(for: session.id)
         let note = ReplyNote(entry: UUID(), run: 0, location: 0, quote: "登录按钮", note: "太小")
         box.wrappedValue = ComposerDraft(text: line, attachments: [Outbox(content: "卡片：登录页改版")], notes: [note])
-        await Workspace(services: app.services).reply(to: session, commands: Self.commands, from: box, accepting: .reply).value
+        await Workspace(services: app.services).reply(to: SessionAddress(session), commands: Self.commands, from: box, accepting: .reply).value
         try await app.services.executor.start()
         let request = try #require(try await store.deliveryRequests(toSession: id).last)
         _ = try await store.outcome(of: request)
@@ -91,7 +91,7 @@ struct SlashDeliveryTests {
 
         let box = app.services.settings.replyDraftBinding(for: session.id)
         box.wrappedValue = ComposerDraft(text: "/review 登录页")
-        await Workspace(services: app.services).reply(to: session, commands: [review], from: box, accepting: .reply).value
+        await Workspace(services: app.services).reply(to: SessionAddress(session), commands: [review], from: box, accepting: .reply).value
         let request = try #require(try await store.deliveryRequests(toSession: "claude").last)
         #expect(request.mode == .known(.command))
         try await app.services.executor.start()

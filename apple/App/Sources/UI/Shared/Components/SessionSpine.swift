@@ -48,5 +48,5 @@ struct SessionSpine: View {
         .padding(.leading, Spacing.tight)
     }
 
-    private func line(_ item: SessionRailRows.Item) -> String? { item.waiting == nil ? item.doing : item.ask ?? item.doing }
+    private func line(_ item: SessionRailRows.Item) -> String? { item.wait == nil ? item.doing : item.ask ?? item.doing }
 }

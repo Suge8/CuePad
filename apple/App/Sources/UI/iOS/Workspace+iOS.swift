@@ -25,17 +25,17 @@ extension Workspace {
         return handOff(card, fresh: true, draft: handOffDraft.retelling(card, as: opening))
     }
 
-    /// 宽屏上搜索是这一排里的那一页，不一定在最左。
-    var searching: Bool { (pageRoute ?? mainRoute) == .search }
+    /// 手机的搜索是一页；宽屏是浮在主区上的面板（`searching`），同 Mac。
+    var onSearchPage: Bool { layout == .narrow && (pageRoute ?? mainRoute) == .search }
 
     func openSearch() {
+        if layout == .wide { return searching = true }
         searchFocusRequests += 1
-        if !searching { push(.search) }
+        if !onSearchPage { push(.search) }
     }
 
     func closeSearch() {
-        guard searching else { return }
-        if layout == .wide { closeColumn(pageHost) } else { back() }
+        if searching { searching = false } else if onSearchPage { back() }
     }
 
     func showsAlert(about session: UUID) -> Bool { !shownSessions.contains { $0.id == session } }

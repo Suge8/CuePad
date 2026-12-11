@@ -145,12 +145,32 @@ public actor CloudSync {
         for await _ in accountChanged { await self?.recheck(generation) }
       },
     ]
+    if Self.subscribesToAlerts {
+      // 手机或 iPad 改了推送开关（本机改的，或别的设备改了同步过来）：照新的对一遍订阅
+      let muted = coordinator.store.observe { try $0.pushAlertsMuted() }
+      run.watchers.append(Task { [weak self] in
+        var first = true
+        do {
+          for try await _ in muted {
+            if first { first = false; continue }
+            await self?.realignAlerts(generation)
+          }
+        } catch {
+          Self.log.error("推送开关的变化不再跟着改订阅：\(String(describing: error), privacy: .public)")
+        }
+      })
+    }
     update(generation) { $0.watchers = run.watchers }
     answerStartWaiters(true)
     await connectNow()
   }
 
   public func stop() async { await stop(becoming: .stopped) }
+
+  private func realignAlerts(_ generation: SyncGeneration) {
+    guard let run = running, run.generation === generation, connected else { return }
+    spawn(generation) { await self.ensureAlertSubscriptions(run.cloud, generation) }
+  }
 
   private func stop(becoming next: Phase) async {
     let run = running
@@ -212,6 +232,23 @@ public actor CloudSync {
     await stop(becoming: .resolving)
     do {
       try await coordinator.resolve(resolution)
+    } catch {
+      await restartAfterResolving()
+      throw error
+    }
+    await restartAfterResolving()
+  }
+
+  /// 删除全部数据：先删 iCloud 里这个 App 的全部（`SyncCloud.eraseAll`），再清空本机（`SyncCoordinator.erased`），之后照新装的样子接着同步、由对门槛那一处重建同步区。
+  /// 云端没删成（断网、账号不可用）就不动本机，原样接着同步、可以再试；云端删了而本机没清成，再试一次照样走完（删不在的区不算错）。
+  /// 别的设备下次碰到同步区不在或换了（`SyncCoordinator.zoneMissing`）就停下等它的用户决定：跟着清空，或把它那份重新传上来。
+  public func eraseEverything() async throws {
+    await stop(becoming: .resolving)
+    do {
+      let cloud = connect()
+      guard try await cloud.accountStatus() == .available else { throw CKError(.notAuthenticated) }
+      try await cloud.eraseAll()
+      try await coordinator.erased()
     } catch {
       await restartAfterResolving()
       throw error

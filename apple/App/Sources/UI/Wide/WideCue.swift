@@ -62,7 +62,7 @@ struct CueDock<Column: View>: View {
             if open { DrawerCatcher { workspace.hideCue(fits: false) }.transition(.identity) }
             WideColumnHost(slot: .cue, focus: focus, origin: width - shown, width: WideMetrics.cue, shape: WideMetrics.Shape(rail: -1, cue: shown), hidden: shown == 0) {
                 column(sizes.cueFits)
-                    .environment(\.pageActive, shown > 0)
+                    .pageActive(shown > 0)
             }
             .frame(width: WideMetrics.cue)
             .reachesWindowBottom()

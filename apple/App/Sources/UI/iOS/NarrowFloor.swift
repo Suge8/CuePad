@@ -33,6 +33,13 @@ struct NarrowFloor: View {
     }
 }
 
+/// 这一页自己把画铺到了屏幕底边（空看板的云海，`boardBlank`）：底栏直接压在画上，不垫页底那层淡出（垫了是悬在半截的一道白雾），
+/// 图形的墨按画的明暗取（`NarrowTabBar.overPicture`）。
+struct NarrowFloorCovered: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 extension View {
     /// 手机上对话两头淡掉：滚到回复框底下的那一截到底栏为止（见 `NarrowFloor`），滚过页头的到状态栏那一条里。
     /// 不在手机的那几格里（`narrowBarClearance` 为 nil）什么都不做。

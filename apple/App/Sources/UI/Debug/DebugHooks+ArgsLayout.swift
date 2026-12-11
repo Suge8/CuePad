@@ -71,7 +71,7 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let sheetEnd: Bool
     /// `-CuePadShowsDone YES`：已完成列的"更早做完的"一开始就展开
     let showsDone: Bool
-    /// `-CuePadSidebar hidden`：宽屏会话条藏起（不给是正式版的默认：开着），`drawer`：窗口放不下会话条时拉出它的左缘抽屉（`-CuePadCue drawer` 同理拉出 Cue 的右缘抽屉）
+    /// `-CuePadSidebar hidden`：宽屏会话条藏起（不给是正式版的默认：开着），`drawer`：窗口放不下会话条时拉出它的左缘抽屉、手机拉出侧栏（`-CuePadCue drawer` 同理拉出 Cue 的右缘抽屉）
     let sidebar: String?
     /// `-CuePadSidebarCycle YES`（Mac、iPad 宽屏）：就绪后反复开合会话条（录开合的动效），`fast` 在动画中途反向
     let sidebarCycle: String?

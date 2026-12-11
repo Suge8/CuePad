@@ -112,14 +112,15 @@ struct WideEnvironment: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(PaletteProvider())
             .environment(workspace)
             .environment(workspace.services)
             .environment(\.colorScheme, values.colorScheme)
             .environment(\._colorSchemeContrast, values.colorSchemeContrast)
             .environment(\.locale, values.locale)
             .environment(\.dynamicTypeSize, values.dynamicTypeSize)
-            .environment(\.panelCovered, values.panelCovered)
-            .environment(\.pageActive, values.pageActive)
+            .environment(\.panelLayer, values.panelLayer)
+            .environment(\.pageActivity, values.pageActivity)
             .environment(\.relayStage, values.relayStage)
             .environment(\.openPreview, values.openPreview)
             #if os(macOS)

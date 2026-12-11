@@ -261,22 +261,6 @@
         }
       }
     },
-    "%@ 做完了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ finished"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 做完了"
-          }
-        }
-      }
-    },
     "%@ 停下不值班了：对它说的话、定时都没人接" : {
       "localizations" : {
         "en" : {
@@ -289,22 +273,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 停下不值班了：对它说的话、定时都没人接"
-          }
-        }
-      }
-    },
-    "%@ 停下了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ stopped"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 停下了"
           }
         }
       }
@@ -405,22 +373,6 @@
         }
       }
     },
-    "%@ 在等回答" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is waiting"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 在等回答"
-          }
-        }
-      }
-    },
     "%@ 在读" : {
       "localizations" : {
         "en" : {
@@ -449,22 +401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 太旧，需要 %2$@ 或更新"
-          }
-        }
-      }
-    },
-    "%@ 子代理卡住了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ has a stuck subagent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 子代理卡住了"
           }
         }
       }
@@ -561,34 +497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 新回复"
-          }
-        }
-      }
-    },
-    "%@ 有 %lld 条动静" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%2$lld update from %1$@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%2$lld updates from %1$@"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 有 %2$lld 条动静"
           }
         }
       }
@@ -797,22 +705,6 @@
         }
       }
     },
-    "%@ 等 %lld 处有动静" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld places changed, incl. %1$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 等 %2$lld 处有动静"
-          }
-        }
-      }
-    },
     "%@ 等 %lld 条" : {
       "localizations" : {
         "en" : {
@@ -901,6 +793,22 @@
         }
       }
     },
+    "%@ 被打断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was interrupted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 被打断"
+          }
+        }
+      }
+    },
     "%@ 记得什么" : {
       "localizations" : {
         "en" : {
@@ -913,22 +821,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 记得什么"
-          }
-        }
-      }
-    },
-    "%@ 话没送到" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ didn’t get it"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 话没送到"
           }
         }
       }
@@ -1588,6 +1480,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个附件"
+          }
+        }
+      }
+    },
+    "%lld 个附件不在这台设备上、也没能从 iCloud 取到，正文里的链接照留" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld attachment isn’t on this device and couldn’t be fetched from iCloud. Its link is kept in the text."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld attachments aren’t on this device and couldn’t be fetched from iCloud. Their links are kept in the text."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个附件不在这台设备上、也没能从 iCloud 取到，正文里的链接照留"
           }
         }
       }
@@ -3376,6 +3296,22 @@
         }
       }
     },
+    "Cue 记得的事" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What Cue remembers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue 记得的事"
+          }
+        }
+      }
+    },
     "Cue 记忆里的一条" : {
       "localizations" : {
         "en" : {
@@ -3458,6 +3394,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CuePad 开的会话都知道用 cuepad 把页面、文档和截图发到你手机上看。"
+          }
+        }
+      }
+    },
+    "CuePad 往系统里装的只有 cuepad 命令（%@）与登录项；各家 Agent 的配置它不改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad installs only the cuepad command (%@) and a login item. It doesn’t change any agent’s configuration."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad 往系统里装的只有 cuepad 命令（%@）与登录项；各家 Agent 的配置它不改"
           }
         }
       }
@@ -4152,6 +4104,22 @@
         }
       }
     },
+    "iCloud 没在同步，只删这台设备上的灵感、任务、项目、附件与 Cue 的记忆，删了找不回来。iCloud 里若还有，登录那个账号后再删一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud isn’t syncing, so only this device’s ideas, tasks, projects, attachments, and Cue’s memory are deleted, for good. If iCloud still has a copy, sign in to that account and delete again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 没在同步，只删这台设备上的灵感、任务、项目、附件与 Cue 的记忆，删了找不回来。iCloud 里若还有，登录那个账号后再删一次"
+          }
+        }
+      }
+    },
     "iCloud 没接受这次同步，会自动重试" : {
       "localizations" : {
         "en" : {
@@ -4248,34 +4216,34 @@
         }
       }
     },
-    "iCloud 里的 CuePad 数据被删除了" : {
+    "iCloud 账号这会儿不可用，什么都没删；稍后再试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad data in iCloud was deleted."
+            "value" : "Your iCloud account isn’t available right now. Nothing was deleted. Try again later."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud 里的 CuePad 数据被删除了"
+            "value" : "iCloud 账号这会儿不可用，什么都没删；稍后再试"
           }
         }
       }
     },
-    "iCloud 里的 CuePad 数据被重置了" : {
+    "iCloud 里的 CuePad 数据在 iCloud 设置里被删除了；这台的都还在，先不同步" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad data in iCloud was reset."
+            "value" : "CuePad’s data was deleted in iCloud settings. Everything on this device is kept; syncing is paused."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud 里的 CuePad 数据被重置了"
+            "value" : "iCloud 里的 CuePad 数据在 iCloud 设置里被删除了；这台的都还在，先不同步"
           }
         }
       }
@@ -4596,6 +4564,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%1$@」做完了\n\n%2$@"
+          }
+        }
+      }
+    },
+    "「%@」关了手机遥控" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” has remote control off"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」关了手机遥控"
+          }
+        }
+      }
+    },
+    "「%@」关了手机遥控，没有发出：在那台 Mac 的设置里打开后再发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” has remote control off. Not sent. Turn it on in that Mac’s settings, then send again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」关了手机遥控，没有发出：在那台 Mac 的设置里打开后再发"
           }
         }
       }
@@ -5588,22 +5588,6 @@
         }
       }
     },
-    "丢弃本机数据，改用云端的？" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace this device’s data with iCloud?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "丢弃本机数据，改用云端的？"
-          }
-        }
-      }
-    },
     "丢弃本机的灵感、任务、项目与图片，从当前账号的云端重新下载" : {
       "localizations" : {
         "en" : {
@@ -5865,7 +5849,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hand off to a new session"
+            "value" : "Hand off"
           }
         },
         "zh-Hans" : {
@@ -5904,6 +5888,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "什么时候用它"
+          }
+        }
+      }
+    },
+    "什么都没装" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing installed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "什么都没装"
           }
         }
       }
@@ -6432,6 +6432,38 @@
         }
       }
     },
+    "会话的对话记录在各家 Agent 自己的文件里（比如 ~/.claude、~/.codex），不在导出里；回收站里的也不导出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session transcripts live in each agent’s own files (like ~/.claude or ~/.codex) and aren’t exported. Neither is anything in the trash."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话的对话记录在各家 Agent 自己的文件里（比如 ~/.claude、~/.codex），不在导出里；回收站里的也不导出"
+          }
+        }
+      }
+    },
+    "会话的对话记录在各家 Agent 自己的文件里，不受影响" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session transcripts live in each agent’s own files and aren’t affected."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话的对话记录在各家 Agent 自己的文件里，不受影响"
+          }
+        }
+      }
+    },
     "会话的状态不再更新：看到的停在出错前" : {
       "localizations" : {
         "en" : {
@@ -6556,6 +6588,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "作答"
+          }
+        }
+      }
+    },
+    "你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你"
           }
         }
       }
@@ -7056,6 +7104,22 @@
         }
       }
     },
+    "停下了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停下了"
+          }
+        }
+      }
+    },
     "停止试听" : {
       "localizations" : {
         "en" : {
@@ -7136,6 +7200,22 @@
         }
       }
     },
+    "允许手机遥控" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow remote control"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许手机遥控"
+          }
+        }
+      }
+    },
     "先在 Mac 上打开 CuePad" : {
       "localizations" : {
         "en" : {
@@ -7180,6 +7260,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先在这台 Mac 上接一个吧。"
+          }
+        }
+      }
+    },
+    "先导出…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export first…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先导出…"
           }
         }
       }
@@ -7460,6 +7556,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关于「%1$@」：%2$@"
+          }
+        }
+      }
+    },
+    "关掉后这些都在这台 Mac 上拒收，正连着的通话与活预览随即断开；同步照常，手机上照样看得到会话与进展" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When off, this Mac refuses all of these, and any open call or live preview ends right away. Sync keeps working, so your phone still shows sessions and progress."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关掉后这些都在这台 Mac 上拒收，正连着的通话与活预览随即断开；同步照常，手机上照样看得到会话与进展"
           }
         }
       }
@@ -7789,7 +7901,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Error"
+            "value" : "Failed"
           }
         },
         "zh-Hans" : {
@@ -7992,6 +8104,22 @@
         }
       }
     },
+    "删掉这台设备上的资料库、附件与诊断日志，以及 iCloud 里 CuePad 的全部记录。设置（外观、快捷键、开关）留着" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletes the library, attachments, and diagnostic logs on this device, and every CuePad record in iCloud. Settings (appearance, shortcuts, toggles) stay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删掉这台设备上的资料库、附件与诊断日志，以及 iCloud 里 CuePad 的全部记录。设置（外观、快捷键、开关）留着"
+          }
+        }
+      }
+    },
     "删掉这条批注" : {
       "localizations" : {
         "en" : {
@@ -8020,6 +8148,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除"
+          }
+        }
+      }
+    },
+    "删除…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除…"
+          }
+        }
+      }
+    },
+    "删除全部数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete all data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除全部数据"
           }
         }
       }
@@ -8080,6 +8240,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "别的设备上的内容到了就会出现在这里"
+          }
+        }
+      }
+    },
+    "别的设备下次同步时会停下，问你是跟着清空，还是把它那一份传回 iCloud：不会自己清空，也不会自己传回去" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other devices pause at their next sync and ask whether to clear themselves too or upload their copy back to iCloud. They never do either on their own."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "别的设备下次同步时会停下，问你是跟着清空，还是把它那一份传回 iCloud：不会自己清空，也不会自己传回去"
           }
         }
       }
@@ -8320,6 +8496,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加速：未知"
+          }
+        }
+      }
+    },
+    "动作" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动作"
           }
         }
       }
@@ -8596,6 +8788,38 @@
         }
       }
     },
+    "去看看出了什么错" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See what went wrong"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去看看出了什么错"
+          }
+        }
+      }
+    },
+    "去看看它做到了哪" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See how far it got"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去看看它做到了哪"
+          }
+        }
+      }
+    },
     "去看看它在问什么" : {
       "localizations" : {
         "en" : {
@@ -8720,6 +8944,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发不进去：%@"
+          }
+        }
+      }
+    },
+    "发了一句" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messaged"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发了一句"
           }
         }
       }
@@ -9052,6 +9292,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另一个版本"
+          }
+        }
+      }
+    },
+    "另一台设备删除了全部数据，iCloud 里已清空；这台的都还在，先不同步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another device deleted all data and iCloud is now empty. Everything on this device is kept; syncing is paused."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备删除了全部数据，iCloud 里已清空；这台的都还在，先不同步"
           }
         }
       }
@@ -9564,6 +9820,22 @@
         }
       }
     },
+    "启动了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动了"
+          }
+        }
+      }
+    },
     "启用" : {
       "localizations" : {
         "en" : {
@@ -9644,6 +9916,22 @@
         }
       }
     },
+    "和 Cue 的对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat with Cue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和 Cue 的对话"
+          }
+        }
+      }
+    },
     "和 Cue 通话" : {
       "localizations" : {
         "en" : {
@@ -9672,6 +9960,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和 Mac 不在同一个网络"
+          }
+        }
+      }
+    },
+    "和另外 %lld 处" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld more"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和另外 %lld 处"
           }
         }
       }
@@ -10652,6 +10968,38 @@
         }
       }
     },
+    "在等回答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs an answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在等回答"
+          }
+        }
+      }
+    },
+    "在访达中显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达中显示"
+          }
+        }
+      }
+    },
     "在这台 Mac 上启用" : {
       "localizations" : {
         "en" : {
@@ -10696,6 +11044,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Mac 的 CuePad 里装好并登录一个 Agent，比如 Claude Code 或 Codex。"
+          }
+        }
+      }
+    },
+    "在那台 Mac 的设置里打开后再发，写好的先留着" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on in that Mac’s settings, then send. Your draft is kept."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Mac 的设置里打开后再发，写好的先留着"
           }
         }
       }
@@ -10952,6 +11316,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "子代理 %@"
+          }
+        }
+      }
+    },
+    "子代理卡住了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subagent stuck"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "子代理卡住了"
           }
         }
       }
@@ -11372,6 +11752,22 @@
         }
       }
     },
+    "对 Cue 说要做什么" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell Cue what to do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对 Cue 说要做什么"
+          }
+        }
+      }
+    },
     "对你回答的批注（「」里是原话摘录）：" : {
       "localizations" : {
         "en" : {
@@ -11416,6 +11812,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "对话目录"
+          }
+        }
+      }
+    },
+    "导出…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出…"
+          }
+        }
+      }
+    },
+    "导出全部内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export everything"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出全部内容"
+          }
+        }
+      }
+    },
+    "导出成一个文件夹，离开 CuePad 也读得懂：每个项目一个文件夹，任务是一份勾选清单，每条灵感一个 Markdown 文件，附件是原文件；另有 Cue 记得的事与你们的对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exports a folder you can read without CuePad: a folder per project, tasks as a checklist, each idea as a Markdown file, and attachments as the original files. Plus what Cue remembers and your chat with it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出成一个文件夹，离开 CuePad 也读得懂：每个项目一个文件夹，任务是一份勾选清单，每条灵感一个 Markdown 文件，附件是原文件；另有 Cue 记得的事与你们的对话"
           }
         }
       }
@@ -11560,22 +12004,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未观测到额度"
-          }
-        }
-      }
-    },
-    "尚未载入" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not loaded"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未载入"
           }
         }
       }
@@ -11880,6 +12308,22 @@
         }
       }
     },
+    "已删除，CuePad 回到了刚装好的样子" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted. CuePad is back to a fresh install."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已删除，CuePad 回到了刚装好的样子"
+          }
+        }
+      }
+    },
     "已加入朗读队列" : {
       "localizations" : {
         "en" : {
@@ -11988,6 +12432,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已存下，连上 iCloud 后自动发出"
+          }
+        }
+      }
+    },
+    "已存到 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存到 %@"
           }
         }
       }
@@ -12112,6 +12572,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已归档 %lld 项任务"
+          }
+        }
+      }
+    },
+    "已忙 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已忙 %@"
           }
         }
       }
@@ -12660,6 +13136,22 @@
         }
       }
     },
+    "建成任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Made a task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建成任务"
+          }
+        }
+      }
+    },
     "建议" : {
       "localizations" : {
         "en" : {
@@ -12912,6 +13404,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开着"
+          }
+        }
+      }
+    },
+    "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看活预览、和 Cue 通话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When on, iPhones and iPads signed in to the same Apple ID can start sessions on this Mac, send messages, approve agent requests, run slash commands, talk to Cue, watch live previews, and call Cue."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看活预览、和 Cue 通话"
           }
         }
       }
@@ -13300,6 +13808,22 @@
         }
       }
     },
+    "我的数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的数据"
+          }
+        }
+      }
+    },
     "我起不来了：%@\n我隔一阵会自己再试；你发条消息，我马上再试。" : {
       "localizations" : {
         "en" : {
@@ -13344,6 +13868,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所在页：%@"
+          }
+        }
+      }
+    },
+    "所有附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachments"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有附件"
           }
         }
       }
@@ -13408,6 +13948,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "手机上的灵动岛不再跟着更新"
+          }
+        }
+      }
+    },
+    "手机与 iPad 共用这个开关：推送经你的 iCloud 发来，同一个账号的一起收" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared by your iPhone and iPad: alerts come through your iCloud, so every device on the account gets the same ones."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机与 iPad 共用这个开关：推送经你的 iCloud 发来，同一个账号的一起收"
+          }
+        }
+      }
+    },
+    "手机与 iPad 只能看，不能让这台 Mac 做事" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone and iPad can watch but can’t act on this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机与 iPad 只能看，不能让这台 Mac 做事"
+          }
+        }
+      }
+    },
+    "手机与 iPad 可能不知道这台 Mac 的手机遥控开没开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone and iPad may not know whether remote control is on for this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机与 iPad 可能不知道这台 Mac 的手机遥控开没开"
           }
         }
       }
@@ -14016,6 +14604,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把这一行加进 shell 配置：%@"
+          }
+        }
+      }
+    },
+    "把这台的数据传回去" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload this device’s data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把这台的数据传回去"
           }
         }
       }
@@ -14988,6 +15592,22 @@
         }
       }
     },
+    "改过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改过"
+          }
+        }
+      }
+    },
     "放回 %@" : {
       "localizations" : {
         "en" : {
@@ -15444,6 +16064,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建任务"
+          }
+        }
+      }
+    },
+    "新建定时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建定时"
           }
         }
       }
@@ -16204,6 +16840,22 @@
         }
       }
     },
+    "有动静" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New activity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有动静"
+          }
+        }
+      }
+    },
     "有同名的" : {
       "localizations" : {
         "en" : {
@@ -16620,7 +17272,7 @@
         }
       }
     },
-    "本机的灵感、任务、项目与图片会被删除，无法撤销。" : {
+    "本机的灵感、任务、项目与图片会被删除，无法撤销" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16631,7 +17283,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本机的灵感、任务、项目与图片会被删除，无法撤销。"
+            "value" : "本机的灵感、任务、项目与图片会被删除，无法撤销"
           }
         }
       }
@@ -16760,6 +17412,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查询失败"
+          }
+        }
+      }
+    },
+    "标为做完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为做完"
           }
         }
       }
@@ -17228,6 +17896,22 @@
         }
       }
     },
+    "正在删除…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在删除…"
+          }
+        }
+      }
+    },
     "正在压缩上下文" : {
       "localizations" : {
         "en" : {
@@ -17400,6 +18084,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在安装"
+          }
+        }
+      }
+    },
+    "正在导出…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporting…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在导出…"
           }
         }
       }
@@ -17948,6 +18648,22 @@
         }
       }
     },
+    "没删成：%@。再试一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t delete: %@. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没删成：%@。再试一次"
+          }
+        }
+      }
+    },
     "没发出去" : {
       "localizations" : {
         "en" : {
@@ -17976,6 +18692,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没发出去：%@"
+          }
+        }
+      }
+    },
+    "没导出成：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t export: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没导出成：%@"
           }
         }
       }
@@ -18828,6 +19560,22 @@
         }
       }
     },
+    "清空这台" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear this device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空这台"
+          }
+        }
+      }
+    },
     "源码 %@" : {
       "localizations" : {
         "en" : {
@@ -19468,6 +20216,22 @@
         }
       }
     },
+    "登录项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login item"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录项"
+          }
+        }
+      }
+    },
     "目录不存在：%@" : {
       "localizations" : {
         "en" : {
@@ -19560,6 +20324,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "看 Agent 的近况"
+          }
+        }
+      }
+    },
+    "看了一眼" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看了一眼"
           }
         }
       }
@@ -19784,6 +20564,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移动"
+          }
+        }
+      }
+    },
+    "移除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
+    "移除 CuePad 装的东西" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove what CuePad installed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 CuePad 装的东西"
           }
         }
       }
@@ -20332,6 +21144,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "筛选"
+          }
+        }
+      }
+    },
+    "简介" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intro"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简介"
           }
         }
       }
@@ -21572,6 +22400,22 @@
         }
       }
     },
+    "话没送到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not delivered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话没送到"
+          }
+        }
+      }
+    },
     "详情" : {
       "localizations" : {
         "en" : {
@@ -22032,6 +22876,22 @@
         }
       }
     },
+    "资料库、附件与日志用下面的「删除全部数据」删。之后把 CuePad 拖进废纸篓即可" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use “Delete all data” below for the library, attachments, and logs. Then move CuePad to the Trash."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资料库、附件与日志用下面的「删除全部数据」删。之后把 CuePad 拖进废纸篓即可"
+          }
+        }
+      }
+    },
     "资料库是只读的，写不进去" : {
       "localizations" : {
         "en" : {
@@ -22152,6 +23012,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跟 %@ 说「每天早上 8 点汇总进展」，它就会到点去做"
+          }
+        }
+      }
+    },
+    "跟着清空这台…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear this device too…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟着清空这台…"
           }
         }
       }
@@ -22688,6 +23564,22 @@
         }
       }
     },
+    "还没有任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tasks yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有任务"
+          }
+        }
+      }
+    },
     "还没有全局规则" : {
       "localizations" : {
         "en" : {
@@ -22768,12 +23660,28 @@
         }
       }
     },
+    "还没有灵感" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ideas yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有灵感"
+          }
+        }
+      }
+    },
     "还没有能用的 Agent" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No agent ready yet"
+            "value" : "No agent yet"
           }
         },
         "zh-Hans" : {
@@ -23580,6 +24488,22 @@
         }
       }
     },
+    "这台 Mac 关了手机遥控，没有执行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote control is off on this Mac. Not run."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 关了手机遥控，没有执行"
+          }
+        }
+      }
+    },
     "这台 Mac 在不在线不再同步：手机与 iPad 可能把它当成没开" : {
       "localizations" : {
         "en" : {
@@ -23660,6 +24584,70 @@
         }
       }
     },
+    "这台的也删掉，与 iCloud 保持一致" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this device’s data too, to match iCloud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台的也删掉，与 iCloud 保持一致"
+          }
+        }
+      }
+    },
+    "这台的灵感、任务、项目、附件与 Cue 的记忆会被删掉，删了找不回来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device’s ideas, tasks, projects, attachments, and Cue’s memory will be deleted for good."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台的灵感、任务、项目、附件与 Cue 的记忆会被删掉，删了找不回来"
+          }
+        }
+      }
+    },
+    "这台的灵感、任务、项目与附件重新传到 iCloud，别的设备会再收到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploads this device’s ideas, tasks, projects, and attachments to iCloud again. Your other devices get them back."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台的灵感、任务、项目与附件重新传到 iCloud，别的设备会再收到"
+          }
+        }
+      }
+    },
+    "这台设备上的灵感、任务、项目、附件与 Cue 的记忆，连同 iCloud 里的这些都会删掉，删了找不回来。别的设备下次同步时会停下来问你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideas, tasks, projects, attachments, and Cue’s memory on this device and in iCloud will be deleted for good. Your other devices will pause and ask you at their next sync."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备上的灵感、任务、项目、附件与 Cue 的记忆，连同 iCloud 里的这些都会删掉，删了找不回来。别的设备下次同步时会停下来问你"
+          }
+        }
+      }
+    },
     "这台设备开着哪一页不再同步给 Mac" : {
       "localizations" : {
         "en" : {
@@ -23672,6 +24660,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台设备开着哪一页不再同步给 Mac"
+          }
+        }
+      }
+    },
+    "这台设备的临时空间写不进去" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t write to this device’s temporary storage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备的临时空间写不进去"
           }
         }
       }
@@ -23932,6 +24936,22 @@
         }
       }
     },
+    "连不上 iCloud，什么都没删；联网后再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach iCloud. Nothing was deleted. Try again when you’re online."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连不上 iCloud，什么都没删；联网后再试"
+          }
+        }
+      }
+    },
     "连接 Agent 会话后，这里显示订阅额度与 API 余额" : {
       "localizations" : {
         "en" : {
@@ -24104,6 +25124,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选一个会话"
+          }
+        }
+      }
+    },
+    "选一个文件夹，导出的内容放在里面新建的文件夹里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder. The export goes into a new folder inside it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选一个文件夹，导出的内容放在里面新建的文件夹里"
           }
         }
       }
@@ -24892,18 +25928,18 @@
         }
       }
     },
-    "重新选择 Mac" : {
+    "重新选择" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Mac again"
+            "value" : "Choose again"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新选择 Mac"
+            "value" : "重新选择"
           }
         }
       }
@@ -25957,23 +26993,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "，"
-          }
-        }
-      }
-    },
-    "，%@" : {
-      "comment" : "Cue 页醒来那一行：发生了什么之后接 Cue 定的去处",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ": %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "，%@"
           }
         }
       }

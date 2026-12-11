@@ -87,22 +87,22 @@ public struct PreviewItem: Identifiable, Equatable, Sendable {
   }
 }
 
-extension PreviewItem: Record, SyncedColumns {
+/// Agent 发到手机的预览。
+extension PreviewItem: Record {
   static let table = Table.previews
-  static let fields: [Field] = [
-    .plain("id"), .plain("sessionID"), .plain("hash"), .encrypted("name"), .encrypted("title"), .plain("byteCount"),
-    .plain("createdAt"), .plain("modifiedAt"),
-  ]
-  var bindings: [any SQLBindable] { [id, sessionID, hash, name, title, byteCount, createdAt, modifiedAt] }
-  init(row: Row) {
-    id = row.uuid(0)
-    sessionID = row.text(1)
-    hash = row.text(2)
-    name = row.text(3)
-    title = row.text(4)
-    byteCount = Int(row.int(5))
-    createdAt = row.date(6)
-    modifiedAt = row.date(7)
+  static let columns = RecordColumns<PreviewItem>(
+    .id(\.id), .plain("sessionID", \.sessionID), .plain("hash", \.hash), .encrypted("name", \.name), .encrypted("title", \.title),
+    .plain("byteCount", \.byteCount), .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt),
+  )
+  init(row: RecordRow<PreviewItem>) {
+    id = row[\.id]
+    sessionID = row[\.sessionID]
+    hash = row[\.hash]
+    name = row[\.name]
+    title = row[\.title]
+    byteCount = row[\.byteCount]
+    createdAt = row[\.createdAt]
+    modifiedAt = row[\.modifiedAt]
   }
 }
 

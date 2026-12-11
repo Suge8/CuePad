@@ -65,7 +65,7 @@ private struct CueTourStage: View {
                         }
                     }
                 }
-                .environment(\.pageShown, false)
+                .pageActive(false)
             } else if script == "cuestir" {
                 VStack(spacing: 16) {
                     HStack(alignment: .bottom, spacing: 40) {

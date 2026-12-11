@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import CuePad
 
-@Suite(.releasesLibraries)
+@Suite(.releasesLibraries, .pinnedPi)
 struct AuthIsolationTests {
     @Test func Claude授权未返回或已失效_GPT仍能发话换模型_主动查额度明确失败() async throws {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/auth-isolation.ts")
@@ -30,7 +30,7 @@ struct AuthIsolationTests {
         let state = try #require(try await store.allSessionStates().first)
         let next = ModelKey(provider: "openai", id: "echo-next")
 
-        workspace.attempt { _ = try await rig.services.configure(SessionConfig(model: next), for: state) }
+        workspace.attempt { _ = try await rig.services.configure(SessionConfig(model: next), for: SessionAddress(state)) }
         let configured = try await Self.withoutClaude(at: endpoint) {
             _ = try await eventually(store, { try $0.allSessionStates().first?.model?.key }) { $0 == next }
         }
@@ -48,7 +48,7 @@ struct AuthIsolationTests {
         let quota = Task { await rig.services.refreshQuota(.manual) }
         defer { await quota.stop() }
         try await Self.control("entered", at: endpoint)
-        workspace.attempt { _ = try await rig.services.configure(SessionConfig(model: ModelKey(provider: "openai", id: "echo")), for: current) }
+        workspace.attempt { _ = try await rig.services.configure(SessionConfig(model: ModelKey(provider: "openai", id: "echo")), for: SessionAddress(current)) }
         _ = try await eventually(store, { try $0.allSessionStates().first?.model?.key.id }) { $0 == "echo" }
         workspace.speak("/model openai/echo-next", to: .session(current, mode: .command))
         _ = try await eventually(store, { try $0.allSessionStates().first?.model?.key.id }) { $0 == "echo-next" }

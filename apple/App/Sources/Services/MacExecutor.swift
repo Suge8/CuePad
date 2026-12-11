@@ -60,6 +60,7 @@ final class MacExecutor {
 
     private func run(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async -> DeliveryOutcome {
         do {
+            if try await store.refusesRemote(request.id) { return .failed(RemoteControl.refusal) }
             guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
             return try await perform(request, access: access)
         } catch {

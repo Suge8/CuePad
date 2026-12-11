@@ -65,6 +65,8 @@ nonisolated struct DebugArgs: Decodable {
     let launch: Bool
     /// `-CuePadLaunchArt <目录>`：把 iOS 启动图（Cue 连字标，开门前那一幕）按 2x、3x 写成 launch-stage@2x.png、@3x.png 放进目录，拷进 `LaunchStage` 换掉
     let launchArt: String?
+    /// `-CuePadWidgetArt <目录>`（iOS）：把小组件的天（Cue 页那张天，四个时段 × 方、扁两种）按网点抖好、一格一像素写成 widget-sky-<时段>-<square|wide>.png 放进目录，拷进 `WidgetArt` 换掉
+    let widgetArt: String?
     /// `-CuePadLibraryTab skills`：技能与规则页一打开在技能那一段
     let libraryTab: String?
     /// `-CuePadLiveActivity YES`：隔离库下也开真的实时活动（配 `-CuePadDemo YES`，演示库里有推进中与等你），验收灵动岛；`xc.sh shot ios` 带它时拍系统的岛（收起与长按展开）
@@ -110,6 +112,10 @@ nonisolated struct DebugArgs: Decodable {
     let sampleCrash: Bool
     /// `-CuePadSampleCue <秒>`（仅 Mac）：过这么久写一条 Cue 的急事消息，经 Cue 的通知出口发出（隔离库里 Cue 不值班，不会自己推）
     let sampleCue: Double
+    /// `-CuePadSettingsBottom YES`：设置页一打开就在最底下（这台 Mac、我的数据）
+    let settingsBottom: Bool
+    /// `-CuePadErase confirm`：设置里"删除全部数据"那一行展开着确认
+    let erase: String?
     /// `-CuePadScene <画面>`：初始画面；画面名与摆法见各画面文件登记在 `DebugScene.entries` 里的那一条
     let scene: String?
     /// `-CuePadSearch <关键词>`：search 画面与卡片选择器（`-CuePadComposer cards`）的预填关键词
@@ -125,7 +131,7 @@ nonisolated struct DebugArgs: Decodable {
     let sharedCloud: URL?
     /// `-CuePadSession <会话名>`：session 画面整页打开这个演示会话（演示会话的 sessionID 与会话名相同），send 画面与接力、叫醒等驱动也认
     let session: String?
-    /// `-CuePadSync <noAccount|decide|failed|restricted|conflicts|fullquota>`（fullquota：已同步、iCloud 空间满附件停着）：装上报这个状态的同步替身，设置里 iCloud 同步与 Mac 工具栏的同步提示按它显示
+    /// `-CuePadSync <noAccount|decide|erased|failed|restricted|conflicts|fullquota>`（erased：别的设备删除了全部数据，等你决定；fullquota：已同步、iCloud 空间满附件停着）：装上报这个状态的同步替身，设置里 iCloud 同步与 Mac 工具栏的同步提示按它显示
     let sync: String?
     /// `-CuePadSyncBench <host|remote>`（配 `-CuePadCloudKit YES` 与各自的 `-CuePadHost`）：同一台 Mac 上两个隔离实例经 CloudKit 开发环境同步
     let syncBench: String?

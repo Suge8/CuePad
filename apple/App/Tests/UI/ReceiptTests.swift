@@ -65,6 +65,7 @@ struct ReceiptTests {
             return await inner.downloadFile(id, progress: progress)
         }
         func saveZone() async throws { try reachable() }
+        func eraseAll() async throws { try reachable() }
         func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { [:] }
         func save(_ subscription: CKSubscription) async throws {}
         func delete(_ id: CKSubscription.ID) async throws {}

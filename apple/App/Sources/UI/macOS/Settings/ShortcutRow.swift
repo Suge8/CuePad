@@ -32,7 +32,7 @@ private struct ShortcutRow: View {
     let title: LocalizedStringResource
     let hotkey: GlobalHotkey
     @Environment(AppServices.self) private var services
-    @Environment(\.pageActive) private var pageActive
+    @PageActive private var pageActive
     @State private var recording = false
     @State private var monitor: Any?
     @State private var error: String?

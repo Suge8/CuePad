@@ -16,8 +16,35 @@ struct ClosePanel: Equatable {
 
 extension EnvironmentValues {
     @Entry var closePanel = ClosePanel {}
-    @Entry var panelCovered = false
-    @Entry var escapeTaken = false
+    /// 这一处在哪一层浮层里（窗口本身是 nil）；一层的 ID 开合不变，盖没盖着由 `PanelCovered` 向浮层宿主问。
+    @Entry var panelLayer: UUID?
+}
+
+/// 这一处被上面一层模态浮层盖着（Mac 的窗口内浮层；iOS 的浮层是系统的 sheet 与 `ModalHost`，盖不到页里的输入框，总为假）。
+/// 开合在窗口根上，按值写进环境的话整窗的按钮、文字都跟着重算：⌘K 面板开、关的点击回合里大半是这个（主线程指令 181 → 113、116 → 53）。
+/// 所以经 Observation 向宿主问，只叫醒在视图体里读它的。
+@propertyWrapper struct PanelCovered: DynamicProperty {
+    #if os(macOS)
+    @Environment(PanelHost.self) private var host: PanelHost?
+    @Environment(\.panelLayer) private var layer
+
+    var wrappedValue: Bool { host?.covers(layer) == true }
+    #else
+    var wrappedValue: Bool { false }
+    #endif
+}
+
+/// 窗口里有浮出开着、Esc 归它（Mac 是 `PanelHost` 的按键监听，手机与 iPad 是 `ModalScrim`）。同 `PanelCovered`，经 Observation 问宿主、不走环境。
+@propertyWrapper struct EscapeTaken: DynamicProperty {
+    #if os(macOS)
+    @Environment(PanelHost.self) private var host: PanelHost?
+
+    var wrappedValue: Bool { host?.shown.contains(where: \.open) == true }
+    #else
+    @Environment(ModalHost.self) private var host: ModalHost?
+
+    var wrappedValue: Bool { host?.modal != nil }
+    #endif
 }
 
 enum PanelStyle: Equatable {
@@ -115,7 +142,7 @@ struct DrawerSurface: ViewModifier {
 /// 收给那一层（Mac 是 `PanelHost` 的按键监听，手机与 iPad 是 `ModalScrim`）；浮出收了才挂回来，再按一下收抽屉。两个同键的快捷键谁先响由系统定，不留给运气。
 struct DrawerCatcher: View {
     let close: () -> Void
-    @Environment(\.escapeTaken) private var escapeTaken
+    @EscapeTaken private var escapeTaken
 
     var body: some View {
         Color.clear.contentShape(.rect)

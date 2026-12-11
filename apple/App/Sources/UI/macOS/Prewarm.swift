@@ -37,12 +37,12 @@ struct Prewarm: View {
                     Conversation(
                         session: Self.session, items: Chat.entries(Self.messages), messages: Self.messages, window: ChatWindow(column: UUID(), count: Conversation.firstWindow, earlier: 0) {})
                 }
-            case .replyBar: ReplyBar(session: Self.session, config: nil, catalog: nil, stopping: false) {}
+            case .replyBar: ReplyBar(session: ReplyFacts(Self.session, at: workspace.services.speech), config: nil, catalog: nil, stopping: false) {}
             case .newSession: NewSessionInput(start: SessionStart())
             case .taskBubble:
                 if let warmTask {
                     BubbleFrame(placement: BubblePlacement(source: .unanchored, container: CGRect(origin: .zero, size: Self.size), insets: EdgeInsets())) {
-                        TaskBubble(request: warmTask).environment(\.pageActive, true)
+                        TaskBubble(request: warmTask)
                     } area: {
                         EmptyView()
                     }
@@ -54,7 +54,7 @@ struct Prewarm: View {
         .opacity(0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .environment(\.pageActive, false)
+        .pageActive(step == .taskBubble)
         .task(id: workspace.isLibraryReady) {
             guard workspace.isLibraryReady else { return }
             guard (try? await Task.sleep(for: Self.delay)) != nil else { return }

@@ -1,3 +1,4 @@
+import CueStore
 import SwiftUI
 
 extension Workspace {

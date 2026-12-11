@@ -73,10 +73,16 @@ extension AppServices {
         return try await write()
     }
 
+    /// 发给那台 Mac 之前：它关了手机遥控（`RemoteControl`）就不发；它没开就先拉一次，确认还没开才不发。
     func requireAwake(_ host: String) async throws {
+        try await requireRemote(host)
         guard try await store.macKnownOff(host, at: speech) != nil else { return }
         await syncing.syncNow()
         if let mac = try await store.macKnownOff(host, at: speech) { throw SendError.macOff(mac) }
+    }
+
+    func requireRemote(_ host: String) async throws {
+        if !speech.isLocal(host), let mac = try await store.remoteOffMac(host) { throw SendError.remoteOff(mac) }
     }
 
     func answer(_ value: AnswerValue, to session: SessionState) async throws -> DeliveryRequest {
@@ -88,22 +94,22 @@ extension AppServices {
         }
     }
 
-    func configure(_ config: SessionConfig, for session: SessionState) async throws -> DeliveryRequest {
-        try await request(on: session.hostID) { try await store.requestConfig(config, to: session.target, on: session.hostID) }
+    func configure(_ config: SessionConfig, for session: SessionAddress) async throws -> DeliveryRequest {
+        try await request(on: session.host) { try await store.requestConfig(config, to: session.target, on: session.host) }
     }
 
     @discardableResult
     func rename(_ session: SessionState, to name: String) async throws -> DeliveryRequest {
         guard let name = SessionRename.clean(name) else { throw CueStoreError.blankDeliveryContent }
-        return try await configure(SessionConfig(name: name), for: session)
+        return try await configure(SessionConfig(name: name), for: SessionAddress(session))
     }
 
     func end(_ session: SessionState) async throws -> DeliveryRequest {
         try await request(on: session.hostID) { try await store.requestEnd(of: session.target, on: session.hostID) }
     }
 
-    func stop(_ session: SessionState) async throws -> DeliveryRequest {
-        try await request(on: session.hostID) { try await store.requestStop(of: session.target, on: session.hostID) }
+    func stop(_ session: SessionAddress) async throws -> DeliveryRequest {
+        try await request(on: session.host) { try await store.requestStop(of: session.target, on: session.host) }
     }
 
     func retry(_ session: SessionState) async throws -> DeliveryRequest {

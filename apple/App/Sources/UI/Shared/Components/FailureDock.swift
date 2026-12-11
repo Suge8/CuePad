@@ -37,7 +37,7 @@ struct FailureDock: View {
         let rescue = SessionRescue.of(session)
         if case .usage(let url) = rescue {
             Callout(status, text: text, docked: true) {
-                HStack(spacing: Spacing.item) {
+                ActionRow {
                     Link("管理用量", destination: url).buttonStyle(ControlButtonStyle(kind: .primary))
                     handOver(session)
                 }
@@ -49,7 +49,7 @@ struct FailureDock: View {
             }
         } else if let menu = modelMenu(session) {
             Callout(status, text: text, docked: true) {
-                HStack(spacing: Spacing.item) {
+                ActionRow {
                     MenuButton(sections: menu.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "换个模型") {
                         Text("换个模型").modifier(ControlSurface(kind: .secondary))
                     }
@@ -71,6 +71,6 @@ struct FailureDock: View {
     private func modelMenu(_ session: SessionState) -> ModelMenu? {
         guard [.quota, .login].contains(session.failure?.known), let config,
               let models = catalog?.models, !models.isEmpty else { return nil }
-        return .session(session, models: models, current: config.model?.key, in: workspace)
+        return .session(SessionAddress(session), models: models, current: config.model?.key, in: workspace)
     }
 }
