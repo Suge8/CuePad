@@ -38,13 +38,10 @@ enum CodexHistory {
         }
     }
 
-    static func ingest(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
-        cp.seq += 1
-        guard let data = raw.borrowedData else { return }
-        guard let line = try? decoder.decode(Line.self, from: data) else { return transcript.unreadable(&cp) }
-        let time = line.timestamp.flatMap { try? Date($0, strategy: timestampStyle) }
-        if let time { cp.lastActivity = time }
-        let at = time ?? cp.lastActivity ?? .distantPast
+    static let ingest = SessionFileFormat.lines(
+        decode: { try? decoder.decode(Line.self, from: $0) }, time: { $0.timestamp.flatMap { try? Date($0, strategy: timestampStyle) } }, read: read)
+
+    private static func read(_ line: Line, at: Date, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {
         switch (line.type, line.payload.type) {
         case ("session_meta", _):
             cp.sessionID = line.payload.id
