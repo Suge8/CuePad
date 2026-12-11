@@ -20,7 +20,7 @@ struct RealHostTests {
     }
 
     private func host(_ pi: PiProcess, _ bridge: Bridge, idleLimit: Duration = .seconds(120)) -> PiRuntime {
-        PiRuntime(bridge: bridge, paths: pi.paths, brief: SessionBrief(cuepad: PiProcess.cuepad), pi: { pinnedPi.executable }, idleLimit: idleLimit, timing: noDeadline)
+        PiRuntime(bridge: bridge, paths: AgentPaths(pi: pi.paths), brief: SessionBrief(cuepad: PiProcess.cuepad), pi: { pinnedPi.executable }, idleLimit: idleLimit, timing: noDeadline)
     }
 
     private func resume(_ host: PiRuntime, _ file: URL, in pi: PiProcess, on bridge: Bridge) async throws -> Session {

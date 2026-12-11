@@ -28,7 +28,7 @@ extension OpenCodeRuntime {
     /// 用户关掉了免费模型、又没连提供方）是没登录，返回 nil。
     nonisolated private static func ask(_ executable: URL, _ probe: AgentProbe) async throws -> MacAgent? {
         let config = jsonString(["policies": [["action": "integration.use", "resource": "mcp:*", "effect": "deny"]]])
-        let overrides = probe.paths.environment.merging(["OPENCODE_CONFIG_CONTENT": config, "OPENCODE_DISABLE_PROJECT_CONFIG": "1"]) { $1 }
+        let overrides = probe.paths.launchEnvironment(of: .opencode).merging(["OPENCODE_CONFIG_CONTENT": config, "OPENCODE_DISABLE_PROJECT_CONFIG": "1"]) { $1 }
         let (process, client) = try await OpenCodeClient.serve(
             executable, environment: probe.locator.environment(launching: executable, overrides: overrides),
             directory: FileManager.default.temporaryDirectory)

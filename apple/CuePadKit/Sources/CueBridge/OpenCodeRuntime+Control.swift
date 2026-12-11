@@ -208,7 +208,7 @@ extension OpenCodeRuntime {
     private func launchService() async throws {
         guard let executable = await opencode() else { throw AgentRuntimeError.notInstalled(.opencode) }
         let locator = await locate()
-        let environment = locator.environment(launching: executable, overrides: paths.environment.merging(Self.serviceEnvironment(attachments: store.files.directory)) { $1 })
+        let environment = locator.environment(launching: executable, overrides: paths.launchEnvironment(of: .opencode).merging(Self.serviceEnvironment(attachments: store.files.directory)) { $1 })
         guard let result = await ChildProcess.run(executable, ["service", "start"], environment: environment, timeout: AgentTimeouts.launch, timing: timing, collect: false)
         else { throw AgentRuntimeError.launchTimedOut(.opencode) }
         guard result.status == 0 else { throw AgentRuntimeError.launchFailed(.opencode, String(localized: "opencode service start 退出码 \(result.status)")) }

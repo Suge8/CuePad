@@ -67,7 +67,7 @@ extension AgentIntegration {
     public static func lastLine(_ output: String) -> String? { lines(output).last }
 
     public func startLogin(_ kind: AgentKind, executable: URL) async throws -> ChildProcess {
-        let environment = await locate().environment(launching: executable, overrides: paths.environment)
+        let environment = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind))
         switch kind.facts.login {
         case .acp(let arguments, let method)?:
             return try await ACPConnection.authenticate(executable, arguments, environment: environment, method: method)
@@ -78,20 +78,21 @@ extension AgentIntegration {
         }
     }
 
-    /// 在终端里起它的脚本（`.command`，系统交给用户默认的终端开）：带上 CuePad 起它时的家目录、PATH（Node 在里面），
-    /// CuePad 给它换过配置目录时带上那个目录，Pi 另带它连 CuePad 的环境（`PiPaths.launchEnvironment`）。
-    /// 不给目录是在家目录里起（终端默认的目录，隔离运行时是换走的那个）。
-    /// Pi 只能在它的终端界面里 /login，登录用的也是它（不带参数）。
+    /// 在终端里起它的脚本（`.command`，系统交给用户默认的终端开）：环境是起它托管会话时给的那一份（`AgentPaths.launchEnvironment(of:)`）原样带上，
+    /// 盖住终端里登录 shell 设的（`~/.zshenv` 设了 XDG 目录时，隔离运行里接着的会话会去读写真实目录下的），只留终端与 shell 自己的几项（`ownedByTerminal`）。
+    /// 经 `env` 带而不是 `export`：环境里可能有 shell 不认的变量名，`sh` 遇到就整个退出。
+    /// 不给目录是在家目录里起（终端默认的目录，隔离运行时是换走的那个）。Pi 只能在它的终端界面里 /login，登录用的也是它（不带参数）。
     public func terminalScript(_ kind: AgentKind, executable: URL, arguments: [String] = [], in directory: URL? = nil) async -> String {
-        let launching = await locate().environment(launching: executable, overrides: paths.environment)
-        let home = kind.facts.homeVariable
-        let own = kind == .pi ? paths.pi.launchEnvironment
-            : home != "HOME" && !(paths.environment[home] ?? "").isEmpty ? [home: paths.home(of: kind).path] : [:]
-        let environment = own.merging(["HOME": launching["HOME"] ?? paths.userHome.path, "PATH": launching["PATH"] ?? ""]) { $1 }
-        let exports = environment.sorted { $0.key < $1.key }.map { "export \($0.key)=\(SessionBrief.shellQuoted($0.value))" }
-        let place = directory.map { "cd \(SessionBrief.shellQuoted($0.path))" } ?? "cd \"$HOME\""
-        let command = ([executable.path] + arguments).map(SessionBrief.shellQuoted).joined(separator: " ")
-        return (["#!/bin/sh", "clear"] + exports + [place, "exec \(command)"]).joined(separator: "\n") + "\n"
+        let environment = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind)).filter { !Self.ownedByTerminal($0.key) }
+        let place = directory?.path ?? environment["HOME"] ?? paths.userHome.path
+        let command = ["exec /usr/bin/env"] + environment.sorted { $0.key < $1.key }.map { SessionBrief.shellQuoted("\($0.key)=\($0.value)") }
+            + ([executable.path] + arguments).map(SessionBrief.shellQuoted)
+        return ["#!/bin/sh", "clear", "cd \(SessionBrief.shellQuoted(place))", command.joined(separator: " \\\n  ")].joined(separator: "\n") + "\n"
+    }
+
+    /// 终端与 shell 给这一窗设、自己维护的：终端类型、起它的应用的标识（Claude Code 据 `__CFBundleIdentifier` 认在哪个终端里）、当前目录与层数。
+    private static func ownedByTerminal(_ name: String) -> Bool {
+        name.hasPrefix("TERM") || ["COLORTERM", "__CFBundleIdentifier", "PWD", "OLDPWD", "SHLVL", "_"].contains(name)
     }
 
     /// 实测（2026-10）Claude Code 下载约 260 MB，慢的网络要七八分钟

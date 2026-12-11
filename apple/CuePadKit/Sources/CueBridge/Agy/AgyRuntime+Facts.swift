@@ -17,7 +17,7 @@ extension AgyRuntime {
     /// 只握手、列会话（不开会话：开了就落一个空会话进它的历史）。没登录时列会话回 ACP 的 `auth_required`。
     /// 模型与思考档不在握手里，会话开起来才报（配置项），这里不报。
     nonisolated private static func ask(_ executable: URL, _ probe: AgentProbe) async throws -> MacAgent? {
-        let environment = probe.locator.environment(launching: executable, overrides: probe.paths.environment)
+        let environment = probe.locator.environment(launching: executable, overrides: probe.paths.launchEnvironment(of: .agy))
         let connection = try await ACPConnection.launch(executable, AgyDialect.arguments, environment: environment)
         return try await withStopped(connection, stop: { await $0.shutdown() }) { connection in
             do {
