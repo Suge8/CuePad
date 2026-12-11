@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// 出字中的一条：跟着显示刷新逐帧画，显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停。
-/// 逐帧画的那一层盖在一份不出字、排到同一处（`Extent`）的占位上：SwiftUI 里逐帧换内容的视图会让它上面每一层重新量尺寸，
+/// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停。
+/// 出字那一层盖在一份不出字、排到同一处（`Extent`）的占位上：SwiftUI 里逐帧换内容的视图会让它上面每一层重新量尺寸，
 /// 直到整栏对话（三个会话流式输出时主线程四成花在这里）；盖在上面的那一层不参与量尺寸，占位只在来字、出到新的一块或新的一段时才变。
+/// 出到哪一块、哪一段（`reached`）由一个只算位置的逐帧时钟报；每块正文自己出字（`RevealingText`），逐帧的活只跟还在长的那几行有关，
+/// 已经显完的前面那些行定住不动——回答越长，逐帧排版、重画整段的那种开销越大。
 struct RevealedRuns: View {
     let runs: [MarkdownText.Run]
     let clock: RevealClock
@@ -28,15 +30,21 @@ struct RevealedRuns: View {
         .fixedSize(horizontal: false, vertical: true)
         .hidden()
         .overlay(alignment: .topLeading) {
-            TimelineView(.animation(paused: settledAt == still && !(speaking && breathes))) { context in
-                let frame = RevealFrame(clock: clock, t: context.date.timeIntervalSinceReferenceDate, pen: pen(at: context.date.timeIntervalSinceReferenceDate))
-                VStack(alignment: .leading, spacing: Spacing.item) {
-                    ForEach(Array(offsets.enumerated()), id: \.offset) { index, offset in
-                        if Double(offset) < frame.head { RunView(run: runs[index], reveal: (frame, offset)) }
+            VStack(alignment: .leading, spacing: Spacing.item) {
+                ForEach(0..<extent.runs, id: \.self) { index in
+                    let paragraphs = index == extent.runs - 1 ? extent.paragraphs : nil
+                    if case .prose(let text) = runs[index] {
+                        Paragraphs(text, lineSpacing: Typography.readingLineSpacing, revealing: .init(offset: offsets[index], clock: clock, speaking: speaking, breathes: breathes), paragraphs: paragraphs)
+                    } else {
+                        FadingRun(run: runs[index], offset: offsets[index], clock: clock)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .onChange(of: self.extent(offsets, head: frame.head), initial: true) { _, now in reached = now }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .background {
+            TimelineView(.animation(paused: settledAt == still && !(speaking && breathes))) { context in
+                Color.clear.onChange(of: self.extent(offsets, head: clock.head(context.date.timeIntervalSinceReferenceDate)), initial: true) { _, now in reached = now }
             }
         }
         .task(id: still) {
@@ -51,17 +59,88 @@ struct RevealedRuns: View {
         return Extent(runs: shown, paragraphs: Paragraphs.shown(text, from: offsets[shown - 1], head: head))
     }
 
-    private func pen(at t: Double) -> Double {
-        guard clock.head(t) >= Double(clock.length) else { return 1 }
-        if speaking { return breathes ? 0.55 + 0.45 * cos((t - clock.settles) * 4.2) : 1 }
-        return max(0, 1 - (t - clock.settles) / Motion.Reveal.penFade)
-    }
-
     private static func offsets(_ runs: [MarkdownText.Run]) -> [Int] {
         var at = 0
         return runs.map { run in
             defer { at += run.length }
             return at
+        }
+    }
+}
+
+/// 一个出字中的 `Text`：它本身只画已经冷却成墨的行（`SettledLines`），上面盖一块画布逐帧画还在长的行与笔尖（`RevealPainter`）。
+/// 两层按整段话里的位置分工（`inked`：它之前的字都已冷却），不按行数：宽度一变行就重排，按位置分不会缺字、也不会提前露字。
+/// 选字、读屏都在 `Text` 上，画布不接点按；这一块的字全冷却了、笔尖也不在这里了，画布的时钟就停。
+struct RevealingText: View {
+    let text: AttributedString
+    let lineSpacing: CGFloat
+    /// 每段的起点、最后一个字之后的位置，都按整段话数（UTF-16）。
+    let starts: [Int]
+    let end: Int
+    let source: RevealSource
+    @Environment(\.palette) private var palette
+    @Environment(\.displayScale) private var scale
+    @State private var lines = RevealLines()
+    @State private var inked = 0
+    @State private var stillAt: Still?
+
+    private struct Still: Equatable {
+        let settles: Double
+        let end: Int
+        let breathing: Bool
+    }
+
+    var body: some View {
+        let still = Still(settles: source.clock.settles, end: end, breathing: source.speaking && source.breathes)
+        Text(text).lineSpacing(lineSpacing).selectable()
+            .textRenderer(SettledLines(inked: inked, starts: starts, lines: lines))
+            .overlay(alignment: .topLeading) {
+                TimelineView(.animation(paused: stillAt == still)) { context in
+                    let painter = painter(at: context.date.timeIntervalSinceReferenceDate)
+                    let settled = lines.lines.prefix { Double($0.base + $0.high) < painter.frame.developed }
+                    Canvas { canvas, _ in
+                        canvas.translateBy(x: RevealPainter.bleed, y: RevealPainter.bleed)
+                        painter.draw(lines.lines, inked: inked, in: &canvas)
+                    }
+                    .padding(-RevealPainter.bleed)
+                    .onChange(of: settled.last?.end ?? 0, initial: true) { _, end in inked = end }
+                    .onChange(of: settled.count == lines.lines.count && !lines.lines.isEmpty && !painter.penHere, initial: true) { _, done in
+                        if done { stillAt = still }
+                    }
+                }
+                .allowsHitTesting(false)
+                .readerHidden(true)
+            }
+    }
+
+    private func painter(at t: Double) -> RevealPainter {
+        RevealPainter(
+            frame: RevealFrame(clock: source.clock, t: t, speaking: source.speaking, breathes: source.breathes), start: starts.first ?? end, end: end,
+            cell: Halftone.cell(scale: scale), hot: palette.thinkingHigh, warm: palette.thinkingMid)
+    }
+}
+
+/// 出字的那份话：这一块在整段话里从哪起，共用的时钟，在不在说、笔尖呼不呼吸。
+nonisolated struct RevealSource {
+    let offset: Int
+    let clock: RevealClock
+    let speaking: Bool
+    let breathes: Bool
+}
+
+/// 表格这类整块淡入的：淡完就停。
+private struct FadingRun: View {
+    let run: MarkdownText.Run
+    let offset: Int
+    let clock: RevealClock
+    @State private var shownAt: Double?
+
+    var body: some View {
+        TimelineView(.animation(paused: shownAt == clock.settles)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let progress = clock.progress(offset, at: t) ?? 0
+            RunView(run: run, fade: progress)
+                .onChange(of: progress >= 1, initial: true) { _, done in if done { shownAt = clock.settles } }
         }
     }
 }

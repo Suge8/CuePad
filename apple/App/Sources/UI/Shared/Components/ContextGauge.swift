@@ -2,7 +2,8 @@ import CueStore
 import SwiftUI
 
 struct ContextGauge: View {
-    let session: SessionState
+    let session: SessionAddress
+    let working: Bool
     let meter: ContextMeter?
     var cache: ChatMessage.Tools.Cache?
     @Environment(Workspace.self) private var workspace
@@ -11,13 +12,13 @@ struct ContextGauge: View {
 
     var body: some View {
         Moments(next: { cache?.nextTick(after: $0) }) { now in
-            let note = CacheNote(cache, working: session.runtimeState.isWorking, at: now)
+            let note = CacheNote(cache, working: working, at: now)
             if meter != nil || note != nil {
                 let help = (meter?.help ?? Dotted([])) + Dotted(note?.line)
                 Button { showsDetail.toggle() } label: { label(note) }
                     .buttonStyle(PressStyle())
                     .help(help.visible)
-                    .bubble($showsDetail) { ContextDetail(meter: meter, cache: cache, working: session.runtimeState.isWorking, compact: compact) }
+                    .bubble($showsDetail) { ContextDetail(meter: meter, cache: cache, working: working, compact: compact) }
                     .accessibilityLabel("上下文")
                     .accessibilityValue(help.spoken)
             }

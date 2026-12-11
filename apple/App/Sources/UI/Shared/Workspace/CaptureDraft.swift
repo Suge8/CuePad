@@ -25,7 +25,7 @@ struct CaptureDraft {
 }
 
 extension Workspace {
-    func saveReply(_ text: String, of session: SessionState) async throws {
+    func saveReply(_ text: String, of session: MessageSession) async throws {
         try await CaptureDraft(text: text, files: []).save(in: session.projectID ?? Project.defaultID, workspace: self)
     }
 }

@@ -13,7 +13,7 @@ nonisolated enum SessionRescue: Equatable {
 }
 
 extension Workspace {
-    func compact(_ session: SessionState) {
+    func compact(_ session: SessionAddress) {
         speak("/compact", to: .session(session, mode: .command))
     }
 }

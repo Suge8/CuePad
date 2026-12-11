@@ -58,6 +58,23 @@ nonisolated enum Listener: Equatable, Sendable {
     case session(SendTarget, host: String, mode: DeliveryMode, card: UUID?)
 
     static func session(_ session: SessionState, mode: DeliveryMode, card: UUID? = nil) -> Listener {
-        .session(session.target, host: session.hostID, mode: mode, card: card)
+        .session(SessionAddress(session), mode: mode, card: card)
+    }
+
+    static func session(_ address: SessionAddress, mode: DeliveryMode, card: UUID? = nil) -> Listener {
+        .session(address.target, host: address.host, mode: mode, card: card)
+    }
+}
+
+/// 往一个会话发东西要的全部：哪台 Mac、发给谁，与这家怎么认斜杠命令（`Slash.speaks`）。
+nonisolated struct SessionAddress: Equatable {
+    let host: String
+    let target: SendTarget
+    let agent: Open<AgentKind>
+
+    init(_ session: SessionState) {
+        host = session.hostID
+        target = session.target
+        agent = session.agent
     }
 }

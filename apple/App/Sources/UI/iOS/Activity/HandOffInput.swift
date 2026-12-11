@@ -76,7 +76,7 @@ struct HandOffInput: View {
             header: { header.padding(.horizontal, Spacing.group).padding(.top, Spacing.item) },
             tools: {
                 if let tools {
-                    SessionConfigControls(session: tools.session, models: tools.models, shown: tools.config)
+                    SessionConfigControls(session: SessionAddress(tools.session), working: tools.session.runtimeState.isWorking, models: tools.models, shown: tools.config)
                 } else if let launchTools {
                     LaunchControls(mac: launchTools, project: launchSpot?.project)
                 }
@@ -134,7 +134,7 @@ struct HandOffInput: View {
             return
         }
         let sent = workspace.reply(
-            to: session, commands: commands, from: box, accepting: .reply, card: outbox.card, saying: Dotted(String(localized: "已交给 \(session.title)")))
+            to: SessionAddress(session), commands: commands, from: box, accepting: .reply, card: outbox.card, saying: Dotted(String(localized: "已交给 \(session.title)")))
         workspace.answer { _ in await sent.value }
         focused = false
         workspace.outbox = nil
