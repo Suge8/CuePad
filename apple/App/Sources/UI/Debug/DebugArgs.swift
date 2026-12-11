@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 import CueStore
 
@@ -170,27 +171,5 @@ nonisolated struct DebugArgs: Decodable {
 
 extension DebugArgs {
     enum ActsAs: String, Decodable { case development, stranger }
-
-    var alwaysReachable: Bool { (demoMac || driveOpts.cueFlow || cueOpts.presence == "sending") && sync == nil }
-    var selection: NSRange? {
-        guard let parts = select?.split(separator: ":").compactMap({ Int($0) }), parts.count == 2 else { return nil }
-        return NSRange(location: parts[0], length: parts[1])
-    }
-    var indexEdge: HorizontalEdge? { indexOpen.flatMap { ["leading": .leading, "trailing": .trailing][$0] } }
-    var taskFold: TaskFold { layoutOpts.tasksOpen ? TaskFold(showsAll: true, showsDone: true) : TaskFold() }
-
-    #if os(iOS)
-    var searchListsSessions: Bool { searchScope == "sessions" || scene.map(["sessions", "cuerows"].contains) == true }
-    var pinnedAlerts: AlertStatus? {
-        switch alertStatus {
-        case "on": AlertStatus(authorization: .authorized, registration: .registered, subscription: .active, cue: CueProfile.defaultName)
-        case "pending": AlertStatus(authorization: .authorized, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
-        case "denied": AlertStatus(authorization: .denied, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
-        case "undetermined": AlertStatus(authorization: .notDetermined, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
-        case "registerFailed": AlertStatus(authorization: .authorized, registration: .failed(String(localized: "没有连接到 Apple 推送服务", table: "Demo")), subscription: .off, cue: CueProfile.defaultName)
-        case "subscribeFailed": AlertStatus(authorization: .authorized, registration: .registered, subscription: .failed(String(localized: "iCloud 账号不可用", table: "Demo")), cue: CueProfile.defaultName)
-        default: nil
-        }
-    }
-    #endif
 }
+#endif

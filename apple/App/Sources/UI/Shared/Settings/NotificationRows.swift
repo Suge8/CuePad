@@ -18,7 +18,7 @@ struct NotificationRows: View {
         #if os(macOS)
         true
         #else
-        services.sync != nil || DebugHooks.args.pinnedAlerts != nil
+        services.sync != nil || DebugHooks.pinnedAlerts != nil
         #endif
     }
 
@@ -95,7 +95,7 @@ private struct PushStatusRow: View {
     var body: some View {
         let live = AlertStatus(
             authorization: alerts.authorization, registration: alerts.registration, subscription: services.syncing.state.alerts, cue: workspace.cue.name)
-        let status = DebugHooks.args.pinnedAlerts ?? live
+        let status = DebugHooks.pinnedAlerts ?? live
         let tone: StatusTone = status.state == .problem ? .failure : .calm
         let detail = status.detail.map { Dotted($0) }
         if let diagnostics = status.diagnostics {

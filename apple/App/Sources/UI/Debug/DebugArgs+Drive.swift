@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 nonisolated struct DriveArgs: Decodable, DebugArgGroup {
@@ -83,3 +84,4 @@ extension DriveArgs {
         }
     }
 }
+#endif

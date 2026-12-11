@@ -86,7 +86,7 @@ extension CueSky {
     /// 此刻是哪一段。读它的几处（天空、手机侧栏底下的天色、状态栏的字、底栏的墨）看的是同一个钟（`Hour`），到整点一起换：
     /// 各取各的"现在"时，谁碰巧重算谁先换（天换暗了，状态栏还是黑字，等到下一次换页）。
     static func period(dark: Bool) -> SkyPeriod {
-        if let pinned = DebugHooks.args.cueOpts.sky.flatMap(SkyPeriod.init(rawValue:)) { return pinned }
+        if let pinned = DebugHooks.sky { return pinned }
         return SkyPeriod(dark: dark, hour: Hour.shared.now)
     }
 

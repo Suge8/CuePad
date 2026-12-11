@@ -125,7 +125,7 @@ struct LiveRound: View {
     let figure: FigureLive?
     let handoff: FigureHandoff
     let floating: CGFloat
-    @State private var rosterOpen = DebugHooks.args.layoutOpts.toolsOpen
+    @State private var rosterOpen = DebugHooks.toolsOpen
 
     var body: some View {
         let open = session.pendingTools.flatMap { Chat.landed($0, in: messages.last { $0.role == .known(.pi) }) ? nil : $0 }
