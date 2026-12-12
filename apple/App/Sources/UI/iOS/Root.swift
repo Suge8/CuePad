@@ -46,6 +46,7 @@ struct IOSRoot: View {
             .sheet(item: Binding(get: { workspace.folderPicker }, set: { workspace.folderPicker = $0 })) { FolderPickerSheet(project: $0) }
             .overlay { TaskBubbleSlot() }
             .overlay { CardMoreSlot() }
+            .overlay { Prewarm() }
             .sessionAsks(workspace)
         }
         .watchesTouches { [workspace] in workspace.pressed(at: $0) }

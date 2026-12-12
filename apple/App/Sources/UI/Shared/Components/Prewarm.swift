@@ -1,7 +1,9 @@
-#if os(macOS)
 import CueStore
 import SwiftUI
 
+/// 启动后空闲时（库就绪 2 秒后）把第一次用才现建的几样在看不见的地方逐帧各建一遍：对话、回复框、新会话的输入框、任务气泡、Cue 的面板。
+/// 第一次建一种视图要现做它的类型信息与属性图，比再建一次贵好几倍（iPhone 模拟器上进会话头一回 270 毫秒、换个会话再进 125 毫秒），
+/// 这一下不压在第一次点开的那一帧上。Mac 与手机、iPad 同一份，挂在窗口的根上（`MainWindow`、`IOSRoot`）。
 struct Prewarm: View {
     @Environment(Workspace.self) private var workspace
     @State private var step = Step.idle
@@ -11,7 +13,7 @@ struct Prewarm: View {
     static let delay: Duration = .seconds(2)
 
     private enum Step: CaseIterable {
-        case idle, conversation, replyBar, newSession, taskBubble, done
+        case idle, conversation, replyBar, newSession, taskBubble, cuePanel, done
     }
 
     private static let size = CGSize(width: 900, height: 560)
@@ -47,18 +49,21 @@ struct Prewarm: View {
                         EmptyView()
                     }
                 }
+            case .cuePanel: CueNowPanel(brain: nil) {}
             default: Color.clear
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .opacity(0)
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .readerHidden(true)
         .pageActive(step == .taskBubble)
         .task(id: workspace.isLibraryReady) {
             guard workspace.isLibraryReady else { return }
             guard (try? await Task.sleep(for: Self.delay)) != nil else { return }
+            #if os(macOS)
             workspace.pages.premount(.progress)
+            #endif
             let tasks = try? await workspace.services.store.tasks(.inProgress, .todo)
             if let task = tasks?.lazy.flatMap(\.tasks).first(where: { $0.parentID == nil }) {
                 warmTask = TaskBubble.Request(task: task.id, step: nil, source: .unanchored)
@@ -72,4 +77,3 @@ struct Prewarm: View {
         }
     }
 }
-#endif
