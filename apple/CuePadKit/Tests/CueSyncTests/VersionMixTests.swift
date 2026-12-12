@@ -51,7 +51,7 @@ import Testing
     #expect(seen.body == "又改了一次，还没发出去就拉了" && seen.archivedAt == archived)
   }
 
-  /// 旧版离线时改了一张、删了一张，都没发出去；升级后第一件事是拉取（这几张表要补列、按记录名全部重取）。
+  /// 旧版离线时改了一张、删了一张，都没发出去；升级后第一件事是拉取（要补列，全区从头扫一遍）。
   @Test(arguments: [true, false]) func offlineEditsAndDeletesFromTheOldBuildSurviveTheCatchUpAfterUpdating(oldBuildRecordedItsFields: Bool) async throws {
     let edited = try await mac.store.createCard(body: "手机离线时改")
     let deleted = try await mac.store.createCard(body: "手机离线时删")
@@ -83,29 +83,41 @@ import Testing
     #expect(try await phone.store.card(deleted.id) == nil)
   }
 
-  /// 更早的版本（没记过拉取时认得的字段）升级后，各表都要按记录名重取一遍。取到一半 App 被划掉：再打开接着取剩下的，不从头来。
-  @Test func aCatchUpCutShortAfterUpdatingPicksUpWhereItStopped() async throws {
-    for index in 0..<(CloudKitLimits.recordsPerRequest * 2 + 50) { _ = try await mac.store.createCard(body: "第 \(index) 张") }
+  /// 更早的版本（没记过拉取时认得的字段）升级后，全区要从头扫一遍。手机上每次只开几秒、只够取一页就被切走：
+  /// 一次次接着往下扫，不从头来，几成也接着上次的数；每次打开先拉到 Mac 刚写的，不排在扫描后面。
+  @Test func aScanAfterUpdatingAdvancesEvenWhenEachOpeningLastsOnlyOnePage() async throws {
+    for index in 0..<250 { _ = try await mac.store.createCard(body: "第 \(index) 张") }
     try await push(mac)
     try await pull(phone)
-    let cards = try await mac.store.modifiedAts(in: .cards).count
     try await phone.store.setSyncState(SyncCoordinator.pulledFieldsKey, nil)
+    await cloud.inject(pageSize: 100) { _ in nil }
 
-    let cut = Counted(cloud: cloud, failsAtRequest: 2)
-    await #expect(throws: Counted.Cut.self) { try await ZonePuller(source: cut, coordinator: phone.coordinator).pull() }
-    let first = await cut.requests
-    #expect(first.count == 2 && first[0].count == CloudKitLimits.recordsPerRequest)
+    var scanned: [Data?] = []
+    var shown: [Double] = []
+    var openings = 0
+    while openings < 6 {
+      openings += 1
+      let latest = try await mac.store.createCard(body: "第 \(openings) 次打开前 Mac 新写的")
+      try await push(mac)
+      let known = try await phone.store.syncState(ZonePuller.tokenKey)
+      let reopened = SyncCoordinator(store: phone.store, zoneID: testZone)
+      let opening = Opening(cloud: cloud, pages: 2) { await reopened.state.catchUpProgress }
+      let finished = await Result { try await ZonePuller(source: opening, coordinator: reopened).pull() }
+      #expect(try await phone.store.card(latest.id) != nil)
+      scanned += await opening.requests.map(\.token).filter { $0 != known }
+      shown += await opening.requests.compactMap(\.shown)
+      if case .success = finished { break }
+    }
 
-    let reopened = SyncCoordinator(store: phone.store, zoneID: testZone)
-    let rest = Counted(cloud: cloud)
-    try await ZonePuller(source: rest, coordinator: reopened).pull()
-    let second = await rest.requests.flatMap { $0 }
-    #expect(!second.isEmpty && Set(second).isDisjoint(with: first[0]))
-    #expect(try await phone.store.modifiedAts(in: .cards).count == cards)
+    #expect(openings == 3)
+    #expect(scanned.count == 3 && scanned.first == .some(nil) && Set(scanned).count == scanned.count)
+    #expect(shown.count == 2 && shown == shown.sorted() && shown[0] > 0.3 && shown[1] < 1)
+    #expect(try await phone.store.modifiedAts(in: .cards) == mac.store.modifiedAts(in: .cards))
+    #expect(try await phone.reconcileDelta().saves.isEmpty)
 
-    let after = Counted(cloud: cloud)
-    try await ZonePuller(source: after, coordinator: reopened).pull()
-    #expect(await after.requests.isEmpty)
+    let after = Opening(cloud: cloud, pages: .max) { nil }
+    try await ZonePuller(source: after, coordinator: SyncCoordinator(store: phone.store, zoneID: testZone)).pull()
+    #expect(await after.requests.count == 1)
   }
 
   private func push(_ rig: Rig) async throws {
@@ -143,23 +155,25 @@ private struct OldBuild: ZoneChangeSource {
   }
 }
 
-/// 数着按记录名取了哪些；`failsAtRequest`：第几次取时断掉（App 被结束、断网）。
-private actor Counted: ZoneChangeSource {
-  struct Cut: Error {}
+/// 手机打开一次：取满 `pages` 页变更就被切走（下一个请求断掉）。记下每个请求从哪个令牌起、发出时界面上写着几成。
+private actor Opening: ZoneChangeSource {
+  struct Left: Error {}
   let cloud: SimulatedCloud
-  let failsAtRequest: Int?
-  private(set) var requests: [[CKRecord.ID]] = []
+  let pages: Int
+  let shown: @Sendable () async -> Double?
+  private(set) var requests: [(token: Data?, shown: Double?)] = []
 
-  init(cloud: SimulatedCloud, failsAtRequest: Int? = nil) {
+  init(cloud: SimulatedCloud, pages: Int, shown: @escaping @Sendable () async -> Double?) {
     self.cloud = cloud
-    self.failsAtRequest = failsAtRequest
+    self.pages = pages
+    self.shown = shown
   }
 
-  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await cloud.changes(since: token, keys: keys) }
-
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
-    requests.append(ids)
-    if requests.count == failsAtRequest { throw Cut() }
-    return try await cloud.records(ids)
+  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
+    if requests.count == pages { throw Left() }
+    requests.append((token, await shown()))
+    return try await cloud.changes(since: token, keys: keys)
   }
+
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await cloud.records(ids) }
 }

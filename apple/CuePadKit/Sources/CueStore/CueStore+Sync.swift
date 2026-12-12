@@ -233,12 +233,27 @@ extension CueStore {
     return synced
   }
 
-  /// 服务器上已有的各条记录，本机记下的那一版的系统字段。
-  package func syncedSystemFields() throws -> [String: Data] {
-    var fields: [String: Data] = [:]
-    let rows = try db.query("SELECT recordName, systemFields FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") { ($0.text(0), $0.blobOrNil(1)) }
-    for (name, packed) in rows { fields[name] = packed.flatMap(SystemFields.unpack) }
-    return fields
+  /// 同步区从头扫一遍（CueSync 的 `ZonePuller.scan`）时，本机记着"云端有"的记录里哪些还没扫到，记在 `syncRecords.unseen`：
+  /// 扫描要跨多次启动才走得完，扫到过哪些得落盘。扫到一条（`markSeen`）、云端确认过一条（`setMetadata`：拉到的、自己发上去的）就清掉它的；
+  /// 扫完还标着的是云端已经没有的（`unseenRecords`）。
+  /// 开始一遍：`marking` 时把记着"云端有"的都标上，否则只清掉上一遍留下的。交回记着"云端有"的条数。
+  package func beginZoneScan(marking: Bool) throws -> Int {
+    try write {
+      try db.run("UPDATE syncRecords SET unseen = NULL WHERE unseen IS NOT NULL")
+      if marking { try db.run("UPDATE syncRecords SET unseen = 1 WHERE pushedModifiedAt IS NOT NULL") }
+      return try db.first("SELECT count(*) FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") { Int($0.int(0)) } ?? 0
+    }
+  }
+
+  package func markSeen(_ recordNames: [String]) throws {
+    try write {
+      try db.run("UPDATE syncRecords SET unseen = NULL WHERE unseen = 1 AND recordName IN (SELECT value FROM json_each(?))", [JSONColumn.encode(recordNames)])
+    }
+  }
+
+  package func unseenRecords() throws -> [SyncKey] {
+    try db.query("SELECT recordName, recordType FROM syncRecords WHERE unseen = 1 ORDER BY recordName") { ($0.text(0), $0.text(1)) }
+      .compactMap { name, type in Table(rawValue: type).map { SyncKey(table: $0, id: name) } }
   }
 
   package func reserveForUpload(_ versions: [SyncRow]) throws -> Set<String> {
@@ -328,12 +343,17 @@ extension CueStore {
     try db.first("SELECT value FROM syncState WHERE key = ?", [key]) { $0.blobOrNil(0) } ?? nil
   }
 
-  package func setSyncState(_ key: String, _ value: Data?) throws {
+  package func setSyncState(_ key: String, _ value: Data?) throws { try setSyncState([key: value]) }
+
+  /// 几项一起换：要么都换了，要么都没换。
+  package func setSyncState(_ values: [String: Data?]) throws {
     try write {
-      if let value {
-        try db.run("INSERT INTO syncState (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])
-      } else {
-        try db.run("DELETE FROM syncState WHERE key = ?", [key])
+      for (key, value) in values {
+        if let value {
+          try db.run("INSERT INTO syncState (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])
+        } else {
+          try db.run("DELETE FROM syncState WHERE key = ?", [key])
+        }
       }
     }
   }

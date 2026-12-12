@@ -107,8 +107,8 @@ public struct SyncState: Equatable, Sendable {
   public var issues: [SyncIssue]
   public var alerts: AlertSubscriptionStatus
   public var catchingUp: Bool
-  /// 追赶取到几成（0...1）：云端的记录里已和本机对上的占多少，每落一批涨一截。只在要按记录名分批取、且不止一批时有；
-  /// 列出同步区的那一段（还不知道要取多少）、一批取得完的（中间没有可报的）与平常一页页拉的没有。
+  /// 全区扫描走了几成（0..<1，`SyncCoordinator.show`）：落了的条数比开始时本机已有的条数，每落一页涨一截，打断后再来接着上次的数。
+  /// 只在扫描不止一页、且本机原来有内容时有：新设备第一遍不知道云端一共多少条，平常一页页拉新变更的也没有。
   public var catchUpProgress: Double?
   public var reconciled: Bool
   public var filesOverQuota: Bool
