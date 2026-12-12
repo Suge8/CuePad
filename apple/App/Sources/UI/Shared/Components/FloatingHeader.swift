@@ -80,6 +80,9 @@ extension EnvironmentValues {
     @Entry var headerTitleLimit: CGFloat?
     /// 页头自己画时在内容顶上让出的高。UIKit 的滚动视图只认系统导航栏，看不到 SwiftUI 的安全区，铺到页头底下的 UIKit 正文按它垫顶
     @Entry var headerClearance: CGFloat = 0
+    /// 页头挡着内容顶上那一截时，它的下沿在内容让出的那条线（顶部安全区的下沿）以上多远：滚上去的对话到它之前淡完（`fadesAtPageEnds`）。
+    /// nil 是此刻没有页头挡着：让开了（会话页往上翻时，`hidden`），或页头是面板里的一颗窄胶囊、挡不住（`HeaderHost.panel`）——对话一直淡到顶。
+    @Entry var headerLedge: CGFloat?
 }
 
 nonisolated enum FloatingHeaderLayout {
@@ -101,6 +104,9 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
     let trailing: Trailing
     @State private var grown = false
     @State private var pageWidth: CGFloat?
+    /// 系统导航栏里中间那一块的下沿、内容让出的那条线，都按屏幕算：栏比那一块高，高多少是系统的事，量出来。
+    @State private var barFloor: CGFloat = 0
+    @State private var contentTop: CGFloat = 0
     @Environment(\.headerHost) private var host
     @Environment(Workspace.self) private var workspace
     @Environment(ModalHost.self) private var modals: ModalHost?
@@ -135,13 +141,14 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
                 }
             case .navigationBar:
                 content
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+                    .onGeometryChange(for: [CGFloat].self) { [$0.size.width, $0.frame(in: .global).minY] } action: { (pageWidth, contentTop) = ($0[0], $0[1]) }
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         // 中间这一项一直在：不在时系统会把标题当普通文字摆回中间。
                         // 系统不给这一项限宽（内容多宽它多宽，长标题伸出屏外、压住两侧的钮）：按页宽让出两侧各一颗钮，放不下的标题截尾
                         ToolbarItem(placement: .principal) {
                             middle.environment(\.headerTitleLimit, pageWidth.map { max(0, $0 - 2 * (FloatingHeaderLayout.margin + FloatingHeaderLayout.slot + Spacing.block)) })
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { barFloor = $0 }
                         }
                             .sharedBackgroundVisibility(.hidden)
                         if Trailing.self != EmptyView.self {
@@ -156,6 +163,7 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
         }
         .navigationTitle(Text(verbatim: String(localized: title)))
         .environment(\.headerClearance, host == .navigationBar ? 0 : clearance)
+        .environment(\.headerLedge, ledge)
         .environment(\.headerGivesWay, host != .panel && host != .column && workspace.noticeOnHead)
         .animation(NoticeBanner.giveWay(workspace.noticeOnHead), value: workspace.noticeOnHead)
     }
@@ -163,6 +171,15 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
     private var row: CGFloat { host == .page ? max(height, FloatingHeaderLayout.root) : height }
 
     private var clearance: CGFloat { row + Bars.contentGap }
+
+    private var ledge: CGFloat? {
+        if hidden { return nil }
+        return switch host {
+        case .page: Bars.contentGap
+        case .navigationBar: max(0, contentTop - barFloor)
+        case .panel, .column: nil
+        }
+    }
 
     private var middle: some View {
         HStack(spacing: Spacing.item) { center }
@@ -178,61 +195,6 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
 struct Grown: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
-
-/// 否决过：藏返回钮（`navigationBarBackButtonHidden`、`hidesBackButton`）连带关掉左缘右滑返回；藏整条栏（`toolbarVisibility(.hidden)`）
-/// 改安全区、内容跳一下，左缘右滑也跟着停；返回钮的系统玻璃不认 `sharedBackgroundVisibility`，藏不掉，留一块空玻璃。
-/// 导航栏是整个栈共用的：这一页走开（推入下一页、返回，含左缘右滑的那一段）就放回不透明，转场取消回来再按 `hidden` 淡回去。
-/// 让开不淡到 0（`away`）：透明度正好是 0 的导航栏，系统当它不占位、把它那一截安全区收回去（iOS 27 实测，0.005 就不收），
-/// 页的可见区高出一截、滚动位置也被系统挪一下。会话页的页头跟着"贴没贴着最新"让开（`ChatFollow.showsHeader`），贴没贴着又按可见区算：
-/// 手指在最新处附近拖时，让开→可见区变高→又算贴着→回来→可见区变矮→又算离开，一次排版里来回翻、永不收敛，主线程卡死到被系统结束（真机 5 次）。
-private struct BarFade: UIViewControllerRepresentable {
-    let hidden: Bool
-
-    func makeUIViewController(context: Context) -> Controller { Controller() }
-
-    func updateUIViewController(_ controller: Controller, context: Context) { controller.hidden = hidden }
-
-    final class Controller: UIViewController {
-        var hidden = false {
-            didSet { if hidden != oldValue { apply(animated: true) } }
-        }
-        private var onTop = false
-        /// 让开时的透明度：不到 0.01 的视图系统不让它接点按（UIView 的文档），点让开的那一条落到内容上；不为 0，见上。
-        private static let away: CGFloat = 0.005
-
-        override func loadView() {
-            view = UIView()
-            view.isUserInteractionEnabled = false
-        }
-
-        override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated)
-            onTop = true
-            apply(animated: false)
-        }
-
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            onTop = false
-            guard let bar = navigationController?.navigationBar else { return }
-            bar.accessibilityElementsHidden = false
-            if let coordinator = transitionCoordinator {
-                coordinator.animate { _ in bar.alpha = 1 }
-            } else {
-                bar.alpha = 1
-            }
-        }
-
-        private func apply(animated: Bool) {
-            guard onTop, let bar = navigationController?.navigationBar else { return }
-            bar.accessibilityElementsHidden = hidden
-            let alpha: CGFloat = hidden ? Self.away : 1
-            DebugHooks.barFaded(hidden, navigation: navigationController)
-            guard animated else { return bar.alpha = alpha }
-            Motion.Fade.animate { bar.alpha = alpha }
-        }
-    }
 }
 
 private struct Yield: ViewModifier {
