@@ -147,7 +147,7 @@ actor ZonePuller {
     let unpulled = try await coordinator.unpulledColumns()
     if token == nil || !unpulled.isEmpty {
       await coordinator.setCatchingUp(true)
-      let caught = try await catchUp(refetching: Set(unpulled.keys))
+      let caught = try await catchUp(refetching: unpulled)
       (token, changed) = (caught.token, caught.changed)
       try live()
       try await coordinator.setToken(token)
@@ -183,8 +183,8 @@ actor ZonePuller {
     return !found.isEmpty || !gone.isEmpty
   }
 
-  /// 按记录名分批取当前版本落库，交回服务器上还在的。
-  private func fetch(_ wanted: [CKRecord.ID]) async throws -> [CKRecord] {
+  /// 按记录名分批取当前版本落库，交回服务器上还在的。`landed`：每批落库后交出这一批的最后一条。
+  private func fetch(_ wanted: [CKRecord.ID], landed: ((CKRecord.ID) async throws -> Void)? = nil) async throws -> [CKRecord] {
     var fetched: [CKRecord] = []
     for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
       let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
@@ -194,12 +194,16 @@ actor ZonePuller {
       try live()
       try await coordinator.pulled(records, [])
       fetched += records
+      if let last = ids.last { try await landed?(last) }
     }
     return fetched
   }
 
-  /// `refetching`：这几张表本机上次拉取时还有没拉到的列（`SyncCoordinator.unpulledColumns`），版本标签没变也按记录名全部重取。
-  private func catchUp(refetching: Set<Table>) async throws -> (token: Data, changed: Bool) {
+  /// `refetching`：这几张表本机上次拉取时还有没拉到的列（`SyncCoordinator.unpulledColumns`），版本标签没变也按记录名全部重取；
+  /// 取到哪了每批记一次（`SyncCoordinator.refetchedThrough`），被打断后再来接着取。列出同步区的那一遍（下面的循环）每次都重来：
+  /// 只要版本、不要内容，而它列到的名字定了哪些本机记录该删，隔一次启动再用会把其间新发上去的当成云端没有的。
+  private func catchUp(refetching: [Table: Set<String>]) async throws -> (token: Data, changed: Bool) {
+    let began = ContinuousClock.now
     let before = try await store.syncedRecords()
     var seen: [CKRecord.ID: (tag: String, table: Table)] = [:]
     var floor: CKRecord?
@@ -218,8 +222,17 @@ actor ZonePuller {
     } while batch.moreComing
     try await coordinator.confirmZone(floor: floor)
 
-    let wanted = try await differingOnServer(seen, refetching: refetching)
-    let found = Set(try await fetch(wanted).map(\.recordID))
+    var through = refetching.isEmpty ? nil : try await coordinator.refetchedThrough(refetching)
+    let wanted = try await differingOnServer(seen, refetching: Set(refetching.keys), through: through)
+    SyncCoordinator.syncLog.notice(
+      "追赶：列出 \(seen.count, privacy: .public) 条用了 \(ContinuousClock.now - began, privacy: .public)，要取 \(wanted.count, privacy: .public) 条；补列的表 \(refetching.count, privacy: .public) 张，上次取到 \(through ?? "（从头）", privacy: .public)")
+    let found = Set(try await fetch(wanted) { [coordinator] last in
+      guard !refetching.isEmpty else { return }
+      // 这一批里也有版本不同才取的、名字在上次取到的那条之前的：记下的那条只往后走
+      let reached = max(through ?? "", last.recordName)
+      through = reached
+      try await coordinator.noteRefetched(through: reached, of: refetching)
+    }.map(\.recordID))
     for id in wanted where !found.contains(id) { seen[id] = nil }
     let changed = !found.isEmpty
 
@@ -233,7 +246,7 @@ actor ZonePuller {
     return (batch.token, changed || !gone.isEmpty)
   }
 
-  private func differingOnServer(_ seen: [CKRecord.ID: (tag: String, table: Table)], refetching: Set<Table>) async throws -> [CKRecord.ID] {
+  private func differingOnServer(_ seen: [CKRecord.ID: (tag: String, table: Table)], refetching: Set<Table>, through: String?) async throws -> [CKRecord.ID] {
     var local = Set<String>()
     for table in Table.synced { local.formUnion(try await store.modifiedAts(in: table).keys) }
     let known = try await store.syncedSystemFields()
@@ -241,7 +254,8 @@ actor ZonePuller {
     // 本机也可能没记下自己发的那版已在服务器上（回复丢了的那次上传）。本机删了还没发出去的不取。
     // 认"同一版"用版本标签，不用 `modifiedAt`：两台在同一版上各改一次、钟都比它慢时都记成它 + 1，一台的那版被删后另一台的重建上去，时间戳一样、内容不同。
     return seen.sorted { $0.key.recordName < $1.key.recordName }.compactMap { id, seen in
-      guard !refetching.contains(seen.table), let fields = known[id.recordName] else { return id }
+      let refetched = through.map { id.recordName <= $0 } ?? false
+      guard !refetching.contains(seen.table) || refetched, let fields = known[id.recordName] else { return id }
       return local.contains(id.recordName) && RecordMapper.decodeSystemFields(fields)?.recordChangeTag != seen.tag ? id : nil
     }
   }

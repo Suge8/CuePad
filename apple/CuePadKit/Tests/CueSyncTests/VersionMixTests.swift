@@ -83,6 +83,31 @@ import Testing
     #expect(try await phone.store.card(deleted.id) == nil)
   }
 
+  /// 更早的版本（没记过拉取时认得的字段）升级后，各表都要按记录名重取一遍。取到一半 App 被划掉：再打开接着取剩下的，不从头来。
+  @Test func aCatchUpCutShortAfterUpdatingPicksUpWhereItStopped() async throws {
+    for index in 0..<(CloudKitLimits.recordsPerRequest * 2 + 50) { _ = try await mac.store.createCard(body: "第 \(index) 张") }
+    try await push(mac)
+    try await pull(phone)
+    let cards = try await mac.store.modifiedAts(in: .cards).count
+    try await phone.store.setSyncState(SyncCoordinator.pulledFieldsKey, nil)
+
+    let cut = Counted(cloud: cloud, failsAtRequest: 2)
+    await #expect(throws: Counted.Cut.self) { try await ZonePuller(source: cut, coordinator: phone.coordinator).pull() }
+    let first = await cut.requests
+    #expect(first.count == 2 && first[0].count == CloudKitLimits.recordsPerRequest)
+
+    let reopened = SyncCoordinator(store: phone.store, zoneID: testZone)
+    let rest = Counted(cloud: cloud)
+    try await ZonePuller(source: rest, coordinator: reopened).pull()
+    let second = await rest.requests.flatMap { $0 }
+    #expect(!second.isEmpty && Set(second).isDisjoint(with: first[0]))
+    #expect(try await phone.store.modifiedAts(in: .cards).count == cards)
+
+    let after = Counted(cloud: cloud)
+    try await ZonePuller(source: after, coordinator: reopened).pull()
+    #expect(await after.requests.isEmpty)
+  }
+
   private func push(_ rig: Rig) async throws {
     for lane in Lane.allCases {
       let batch = try await rig.coordinator.nextBatch(lane, limit: .max)
@@ -115,5 +140,26 @@ private struct OldBuild: ZoneChangeSource {
     let copy = record.copy() as! CKRecord
     copy[VersionMixTests.newColumn] = nil
     return copy
+  }
+}
+
+/// 数着按记录名取了哪些；`failsAtRequest`：第几次取时断掉（App 被结束、断网）。
+private actor Counted: ZoneChangeSource {
+  struct Cut: Error {}
+  let cloud: SimulatedCloud
+  let failsAtRequest: Int?
+  private(set) var requests: [[CKRecord.ID]] = []
+
+  init(cloud: SimulatedCloud, failsAtRequest: Int? = nil) {
+    self.cloud = cloud
+    self.failsAtRequest = failsAtRequest
+  }
+
+  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await cloud.changes(since: token, keys: keys) }
+
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+    requests.append(ids)
+    if requests.count == failsAtRequest { throw Cut() }
+    return try await cloud.records(ids)
   }
 }

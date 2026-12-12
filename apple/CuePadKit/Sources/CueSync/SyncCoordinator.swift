@@ -1,4 +1,5 @@
 import CloudKit
+import CryptoKit
 import CueStore
 import Foundation
 import os
@@ -10,6 +11,7 @@ actor SyncCoordinator {
   static let accountKey = "account"
   static let zoneBirthKey = "zoneBirth"
   static let pulledFieldsKey = "pulledFields"
+  static let refetchedKey = "refetchedThrough"
   static let unappliedKey = "unapplied"
   static let syncedFields = Table.synced.flatMap { table in table.syncedFields.map { "\(table.rawValue).\($0.name)" } }.sorted()
   static func encode(_ fields: [String]) -> Data { Data(fields.joined(separator: "\n").utf8) }
@@ -186,7 +188,29 @@ actor SyncCoordinator {
     return unpulled
   }
 
-  func notePulledFields() async throws { try await store.setSyncState(Self.pulledFieldsKey, Self.encode(Self.syncedFields)) }
+  func notePulledFields() async throws {
+    try await store.setSyncState(Self.pulledFieldsKey, Self.encode(Self.syncedFields))
+    try await store.setSyncState(Self.refetchedKey, nil)
+  }
+
+  /// 补列的重取（`ZonePuller.catchUp` 的 `refetching`）已经按记录名取到了哪一条：重取是按记录名的顺序一批批来的，取完一批记一次。
+  /// 追赶被打断（切到后台、被划掉、断网）后再来时，这几张表里名字不大于它的不再无条件重取，同别的记录一样只在版本不同时取：
+  /// 不记的话每次从头重取整个同步区，库大的在手机上一次前台取不完，就永远取不完。
+  /// 只对同一份要补的列算数（`mark`）：中途又升级、要补的列变了，之前取的那些没带新的列，从头再取。
+  func refetchedThrough(_ unpulled: [Table: Set<String>]) async throws -> String? {
+    guard let stored = try await store.syncState(Self.refetchedKey) else { return nil }
+    let parts = String(decoding: stored, as: UTF8.self).split(separator: "\n", maxSplits: 1)
+    return parts.count == 2 && parts[0] == Self.mark(unpulled) ? String(parts[1]) : nil
+  }
+
+  func noteRefetched(through name: String, of unpulled: [Table: Set<String>]) async throws {
+    try await store.setSyncState(Self.refetchedKey, Data("\(Self.mark(unpulled))\n\(name)".utf8))
+  }
+
+  private static func mark(_ unpulled: [Table: Set<String>]) -> String {
+    let columns = unpulled.flatMap { table, columns in columns.map { "\(table.rawValue).\($0)" } }.sorted()
+    return SHA256.hash(data: encode(columns)).map { String(format: "%02x", $0) }.joined()
+  }
 
   /// 落库失败的记录（`applyFetched`），记录名 → 表：令牌照样往前走，之后每次拉取按记录名重取（`ZonePuller.retryUnapplied`），落进去了才划掉。
   func unappliedRecords() async throws -> [String: Table] {
