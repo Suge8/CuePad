@@ -60,6 +60,13 @@ actor FakeUploader: RecordUploader {
 
 let testZone = CKRecordZone.ID(zoneName: "CuePadTest", ownerName: CKCurrentUserDefaultName)
 
+extension ZonePuller {
+  /// 一次拉取只把全区扫描往前走一页：接着拉到扫完，同 `CloudSync` 听着 `scanOwed` 接着叫。
+  func pullThroughScan(_ coordinator: SyncCoordinator) async throws {
+    repeat { try await pull() } while try await coordinator.scanInProgress() != nil
+  }
+}
+
 struct Rig {
   let fixture: Fixture
   let coordinator: SyncCoordinator
