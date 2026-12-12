@@ -16,6 +16,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
     @Environment(\.palette) private var palette
     @PageActive private var active
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.skyPage) private var skyPage
     @State private var phase: Phase
     @State private var under: Item.ID?
     @State private var pressed: Date?
@@ -51,6 +52,8 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
     }
 
     private var expanded: Bool { phase != .shut }
+    /// 收着的记号没垫玻璃、直接压在页底上：页底是天时照写在天上的画。
+    private var onSky: Bool { skyPage && shut != .capsule && !expanded }
     private var browsing: Bool { phase == .pinned || phase == .hovering }
 
     var body: some View {
@@ -92,6 +95,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
                         .font(Typography.caption2Bold)
                         .foregroundStyle(palette.ink2)
                         .frame(width: metrics.column, height: plan.rowHeight)
+                        .skyInked(onSky)
                         .background { overflow(plan.hidden) }
                         .readerHidden(true)
                 }
@@ -153,7 +157,7 @@ struct EdgeIndex<Item: Identifiable, Mark: View, Words: View, Overflow: View>: V
         return Button { pick(item) } label: {
             HStack(spacing: 0) {
                 if edge == .trailing { said }
-                mark(item, cell).frame(width: metrics.column)
+                mark(item, cell).frame(width: metrics.column).skyInked(onSky)
                 if edge == .leading { said }
             }
             .frame(height: plan.rowHeight, alignment: edge == .leading ? .leading : .trailing)

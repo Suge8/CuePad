@@ -42,7 +42,7 @@ struct NarrowFloorCovered: PreferenceKey {
 
 extension View {
     /// 对话滚出页的那两头淡掉，不被一条直线切断：
-    /// 手机的那几格里，滚到回复框底下的那一截到底栏为止（见 `NarrowFloor`），滚过页头的到状态栏那一条里；
+    /// 手机的那几格里，滚到回复框底下的那一截到底栏为止（见 `NarrowFloor`），往上滚的到页头下沿之前淡完；
     /// iPad 右侧的 Cue 面板里（`HeaderHost.panel`）只淡顶上：页头是一颗窄胶囊，对话从它两侧一直露到面板顶，到面板的上沿淡完（底下是回复框的玻璃，一直到面板底）。
     /// 别处（宽屏主区的栏）什么都不做。
     func fadesAtPageEnds() -> some View { modifier(PageEndsFade()) }
@@ -60,11 +60,13 @@ private struct PageEndsFade: ViewModifier {
             let shown = clearance > 0
             content.mask {
                 VStack(spacing: 0) {
-                    // 顶上让给页头的那一截（手机上连同状态栏那一条）里没有整排的玻璃挡着：对话从停住的那条线往上很快淡掉，到页头上沿只剩两成、到顶淡完。
-                    // 清楚地穿过去的话，手机上字与时间叠在一起（Cue 页白天更糟：状态栏按天取白字，浅色的气泡滑到底下，白字压白底读不出），
-                    // 面板里则是半行字被面板的上沿切掉
+                    // 顶上让给页头的那一截里没有整排的玻璃挡着。手机上页头是一颗胶囊加两颗圆钮：对话到页头下沿之前就淡完，从停着的第一行的上沿
+                    // （让出的那条线再往下 `ChatLayout.edge`）淡到页头下沿，停着的内容不碰。滑到页头底下的话，半行字从胶囊下沿露出来、
+                    // 钮与胶囊之间的缝里夹着字的碎片（被说“半行字压在页头底下露出来”）；再往上，状态栏按天取白字，浅色的气泡滑到底下白字压白底。
+                    // 面板里页头是一颗窄胶囊，对话从它两侧露到面板顶、到上沿淡完（不淡的话半行字被面板的上沿切掉）
+                    Color.clear.frame(height: head ?? 0)
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
-                        .frame(height: top)
+                        .frame(height: head.map { top - $0 + ChatLayout.edge } ?? top)
                     Color.black
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: shown ? NarrowFloor.rise + ComposerMetrics.slot : 0)
@@ -75,6 +77,15 @@ private struct PageEndsFade: ViewModifier {
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
         } else {
             content
+        }
+    }
+
+    /// 页头的下沿离屏幕顶多远；面板里是 nil（淡到面板顶）。页自己画的页头底下另让了 `Bars.contentGap`，系统导航栏的下沿就是让出的那条线。
+    private var head: CGFloat? {
+        switch host {
+        case .panel: nil
+        case .page: top - Bars.contentGap
+        case .navigationBar, .column: top
         }
     }
 }
