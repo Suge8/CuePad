@@ -3,14 +3,18 @@ import SwiftUI
 struct Palette {
     let dark: Bool
     let highContrast: Bool
+    /// 字直接写在 Cue 页的天上（`onSky`）：底下不是纸而是一张花的图，墨照增强对比度那一套（淡墨没那么淡、带色的字更亮），
+    /// 只有签名色另取：它是蓝的，暗的天也是蓝的、紫的。
+    let onSky: Bool
 
-    init(dark: Bool, highContrast: Bool = false) {
+    init(dark: Bool, highContrast: Bool = false, onSky: Bool = false) {
         self.dark = dark
-        self.highContrast = highContrast
+        self.highContrast = highContrast || onSky
+        self.onSky = onSky
     }
 
-    init(_ scheme: ColorScheme, contrast: ColorSchemeContrast = .standard) {
-        self.init(dark: scheme == .dark, highContrast: contrast == .increased)
+    init(_ scheme: ColorScheme, contrast: ColorSchemeContrast = .standard, onSky: Bool = false) {
+        self.init(dark: scheme == .dark, highContrast: contrast == .increased, onSky: onSky)
     }
 
 
@@ -63,7 +67,8 @@ struct Palette {
 
 
     var signature: Color {
-        switch (dark, highContrast) {
+        if onSky, dark { return Color(hex: 0x5CE6FF) }
+        return switch (dark, highContrast) {
         case (false, false): Color(hex: 0x2F4A9E)
         case (false, true): Color(hex: 0x243A80)
         case (true, false): Color(hex: 0x8FA8E2)
@@ -137,12 +142,13 @@ struct Palette {
         energy < 0.5 ? thinkingLow.mix(with: thinkingMid, by: energy * 2) : thinkingMid.mix(with: thinkingHigh, by: energy * 2 - 1)
     }
     func thinkingInk(_ energy: Double) -> Color { dark ? thinking(energy).mix(with: .white, by: 0.4) : thinking(energy) }
-    /// 写在这一段天上的字（`onSky`）用哪一套墨、字底下那一小片天往哪个色上靠。暗的天（白天的蓝、傍晚、夜里）用夜里那一套浅墨，
-    /// 垫天自己的一个深色（天抖成每通道四级，取的是图里本来就有、压得住白字的一格）；清晨的天是亮的，用白天那一套深墨，垫白（一层薄雾）。跟着图走，换图时对一遍。
-    func skyInk(_ period: SkyPeriod) -> (scheme: ColorScheme, shade: Color) {
+    /// 写在这一段天上的字（`onSky`）用哪一套墨、沿字形描的那一圈边是什么色。暗的天（白天的蓝、傍晚、夜里）用夜里那一套浅墨，
+    /// 边同这段天的主色一个色相、深一两格（天抖成每通道四级，边也取在这几级上：蓝天 0055AA 配 0000AA，傍晚 AA55AA 配 550055），在天上不显、压到云上才显；
+    /// 清晨的天是亮的，用白天那一套深墨，边是白。跟着图走，换图时对一遍。
+    func skyInk(_ period: SkyPeriod) -> (scheme: ColorScheme, edge: Color) {
         switch period {
         case .day: (.dark, Color(hex: 0x0000AA))
-        case .dusk: (.dark, Color(hex: 0x5500AA))
+        case .dusk: (.dark, Color(hex: 0x550055))
         case .night: (.dark, Color(hex: 0x000000))
         case .dawn: (.light, Color(hex: 0xFFFFFF))
         }
@@ -218,10 +224,12 @@ extension Color {
 }
 
 extension EnvironmentValues {
-    /// 环境里的配色：只由外观与对比度算出，不另存一份、不靠谁注入。系统把这两样带进每一层（sheet、全屏、窗口那一层的气泡与浮出、
+    /// 环境里的配色：只由外观、对比度、是不是写在天上算出，不另存一份、不靠谁注入。系统把这两样带进每一层（sheet、全屏、窗口那一层的气泡与浮出、
     /// 导航栏与菜单的预览、另起的托管视图、小组件与扩展），哪一层都拿到对的配色；要按某种外观画就改外观（`colorScheme`），不改配色。
     /// 否决过注入一份：注入点之外的层（窗口那一层的气泡挂在根视图外面）拿到默认的浅色，深色下浅纸上写着浅墨，整块发白读不出。
-    var palette: Palette { Palette(colorScheme, contrast: colorSchemeContrast) }
+    var palette: Palette { Palette(colorScheme, contrast: colorSchemeContrast, onSky: onSky) }
+    /// 这一块的字直接写在 Cue 页的天上（`onSky()` 设的）。
+    @Entry var onSky = false
 }
 
 extension View {

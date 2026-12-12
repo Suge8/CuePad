@@ -175,7 +175,7 @@ private struct CueNoteLine: View {
 }
 
 /// 轨上的一行（动静、Cue 经手的那几处）：图形是轨上的节点，后面一行字，名字（找它的锚）在前、发生了什么在后；行本身在触屏上够一指高。
-/// 时间靠在这一段的右沿；Mac 上悬停才出来。字底下那片天只跟着字走（`skyRow`），不铺满一行。
+/// 时间靠在这一段的右沿；Mac 上悬停才出来。
 struct CueNoteRow<Glyph: View, Title: View>: View {
     var time: Date?
     var tint: Color?
@@ -207,12 +207,11 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
                 }
             }
             .frame(minHeight: Rail.row)
-            .skyRow()
             .background(alignment: .leading) { RailStem(rail: rail).stroke(palette.ink3, lineWidth: 1).noteGlyph() }
             Spacer(minLength: 0)
             if let time, showsTime {
                 Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
-                    .foregroundStyle(palette.ink3).fixedSize().skyRow().transition(.opacity)
+                    .foregroundStyle(palette.ink3).fixedSize().transition(.opacity)
             }
         }
         .font(Typography.caption)
@@ -244,11 +243,12 @@ nonisolated struct Rail: Equatable {
     #else
     static let row: CGFloat = 36
     #endif
-    /// 轨到节点让出多少（从行的中线算）：图形的半高加一点空。
-    fileprivate static let gap: CGFloat = 10
+    /// 轨从行的上下沿各伸进来多长：相邻两行合起来是两个节点正中的一小截，不是一根通到节点的杠
+    /// （写在天上的东西都描着一圈边，长杠连边三个点宽，抢在字前面）。
+    fileprivate static let stub: CGFloat = 3
 }
 
-/// 轨在这一行里的那两截：从行的上沿到节点上面、从节点下面到行的下沿。节点处断开，线不从图形身上穿过。
+/// 轨在这一行里的那两截：贴着行的上沿、下沿各一小截（`Rail.stub`）。
 nonisolated private struct RailStem: Shape {
     let rail: Rail
 
@@ -256,10 +256,10 @@ nonisolated private struct RailStem: Shape {
         var path = Path()
         if rail.above {
             path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.midX, y: rect.midY - Rail.gap))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.minY + Rail.stub))
         }
         if rail.below {
-            path.move(to: CGPoint(x: rect.midX, y: rect.midY + Rail.gap))
+            path.move(to: CGPoint(x: rect.midX, y: rect.maxY - Rail.stub))
             path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
         }
         return path
