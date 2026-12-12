@@ -120,43 +120,66 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
     }
 }
 
-/// 原地换下另一块的（点另一个会话），胶囊从那一块胶囊的宽（`capsuleFrom`，`PaneRow` 给）走到自己的宽：变短就缩、变长就伸，不各自从头出现。
-/// 走的只是胶囊，内容从头就按自己的宽排在左边：多出的空在右边，还没长到的被胶囊裁掉。被换下的那一块撤掉之前（这一排落定，`Workspace.leaving`）
-/// 内容不接受更窄的宽（`fixedSize`）：外面是按胶囊此刻的宽来摆它的，照那个宽排的话名字先被压成省略号、再一点点放开。之后窄块里的长名字照常截断。
+/// 各块胶囊里的内容此刻多宽（`CapsuleSpan` 记，撤掉时清）；一个窗口一份（`WideFocus`）。交接的两颗胶囊各读对方的。
+@Observable final class PaneCapsules {
+    var widths: [WideNavigation.Pane: CGFloat] = [:]
+}
+
+/// 这一块的胶囊同哪一块的交接（`PaneRow` 按 `Workspace.leaving` 给）：它原地换下了那一块，或被那一块原地换下、还垫在底下。
+enum CapsuleHandoff: Equatable {
+    case replaces(WideNavigation.Pane)
+    case replacedBy(WideNavigation.Pane)
+}
+
+/// 原地换会话时两颗胶囊走同一条路：新的从旧的宽走到自己的宽，垫在底下的旧的从自己的宽走到新的宽，变短就缩、变长就伸。
+/// 新块是盖在旧块上淡入的（`WideSlide.fadeIn`），淡的那一会儿两颗都看得见：只让新的走，旧的轮廓留在原处，看着是两个框、像跳了一下；
+/// 一起走，两个轮廓一直重着，看到的是一颗胶囊在换宽、里面的字在换。
+/// 走的只是胶囊，内容照自己的宽排在左边：多出的空在右边，还没长到的被胶囊裁掉。交接期间内容不接受更窄的宽（`fixedSize`）：
+/// 外面是按胶囊此刻的宽来摆它的，照那个宽排的话名字先被压成省略号、再一点点放开；交接完窄块里的长名字照常截断。
+/// 走缓入缓出的定长曲线（`Motion.glide`），不用弹簧：弹簧起步就是最快的，头 50 毫秒走掉三成多，像被推了一把。
 private struct CapsuleSpan: ViewModifier {
     let pane: WideNavigation.Pane?
-    @State private var progress: CGFloat = 0
-    @Environment(\.capsuleFrom) private var from
-    @Environment(\.wideFocus) private var focus
+    @State private var arrived: CGFloat = 0
+    @State private var left: CGFloat = 0
+    @Environment(\.capsuleHandoff) private var handoff
+    @Environment(\.paneCapsules) private var capsules
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        SpanLayout(from: from, progress: progress) {
+        let from: CGFloat? = if case .replaces(let old)? = handoff { capsules?.widths[old] } else { nil }
+        let toward: CGFloat? = if case .replacedBy(let new)? = handoff { capsules?.widths[new] } else { nil }
+        let glide = Motion.spatial(Motion.glide, reduceMotion: reduceMotion)
+        SpanLayout(from: from, arrived: arrived, toward: toward, left: left) {
             content
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if let pane { focus?.capsuleWidths[pane] = $0 } }
-                .fixedSize(horizontal: from != nil, vertical: false)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if let pane { capsules?.widths[pane] = $0 } }
+                .fixedSize(horizontal: handoff != nil, vertical: false)
         }
         .clipShape(.capsule)
         .glass(in: .capsule)
-        .onAppear { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { progress = 1 } }
-        .onDisappear { if let pane { focus?.capsuleWidths[pane] = nil } }
+        .onAppear { withAnimation(glide) { arrived = 1 } }
+        // 新块的胶囊量出宽了才知道往哪走（比换块晚一帧）；点回这一块（又成了新的）就不再往别处走
+        .onChange(of: toward != nil) { _, leaving in withAnimation(leaving ? glide : nil) { left = leaving ? 1 : 0 } }
+        .onDisappear { if let pane { capsules?.widths[pane] = nil } }
     }
 }
 
-/// 只有一个子视图：这一层的宽从 `from` 走到它的宽（`progress`），不超过给的宽；没有 `from` 就是它自己。
+/// 只有一个子视图。这一层的宽：从 `from` 走到它的宽（`arrived`），再从那里走到 `toward`（`left`）；没有的那一头就是它自己的宽。不超过给的宽。
 private struct SpanLayout: Layout {
     let from: CGFloat?
-    var progress: CGFloat
+    var arrived: CGFloat
+    let toward: CGFloat?
+    var left: CGFloat
 
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(arrived, left) }
+        set { (arrived, left) = (newValue.first, newValue.second) }
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let size = subviews[0].sizeThatFits(proposal)
-        guard let from else { return size }
-        return CGSize(width: min(from + (size.width - from) * progress, proposal.width ?? .infinity), height: size.height)
+        var width = from.map { $0 + (size.width - $0) * arrived } ?? size.width
+        if let toward { width += (toward - width) * left }
+        return CGSize(width: min(width, proposal.width ?? .infinity), height: size.height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -254,9 +277,8 @@ struct HeadTool: View {
 extension EnvironmentValues {
     @Entry var headInset = EdgeInsets(top: 0, leading: Spacing.page, bottom: 0, trailing: Spacing.page)
     @Entry var underCue: CGFloat = 0
-    /// 这一块原地换下的那一块，胶囊多宽（`PaneRow` 给，`CapsuleSpan` 用）；不是换下别的块来的没有。
-    @Entry var capsuleFrom: CGFloat?
-    @Entry var wideFocus: WideFocus?
+    @Entry var capsuleHandoff: CapsuleHandoff?
+    @Entry var paneCapsules: PaneCapsules?
 }
 
 /// 点开盖在页上的规则、技能文件的栏头。名字后面那一行垫着最长的状态字：存着、存完来回换时胶囊不变宽。

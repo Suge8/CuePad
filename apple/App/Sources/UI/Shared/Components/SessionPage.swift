@@ -284,7 +284,7 @@ private struct SessionPaneMarks: View {
             let head: GitHead? = if let directory = try? await workspace.workingDirectory(of: session) { await GitHead.read(directory) } else { nil }
             let shown = GitHeads.shared.known[session.sessionID]
             guard head != shown else { return }
-            withAnimation(shown == nil ? nil : Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { GitHeads.shared.known[session.sessionID] = head }
+            withAnimation(shown == nil ? nil : Motion.spatial(Motion.glide, reduceMotion: reduceMotion)) { GitHeads.shared.known[session.sessionID] = head }
         }
         #endif
     }
