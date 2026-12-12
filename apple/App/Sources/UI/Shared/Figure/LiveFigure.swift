@@ -56,7 +56,7 @@ struct LiveFigure: View {
     let handoff: FigureHandoff
     /// 接在右边第一行末尾。它画在留在原处的那一层里（`Unlifted`），界面树上设的环境带不进那一层：开合、悬停都由这份值带进去
     var helpers: SubagentReadout?
-    /// 摆在 Cue 页的天上：说的那句垫一层玻璃（`onSky`），夜里与深色的天上也读得清。同 `helpers`，由值带进去
+    /// 摆在 Cue 页的天上：说的那句写在天上（`onSky`）。同 `helpers`，由值带进去
     var onSky = false
     @State private var stage = Stage.absent
     @State private var arrives = false
@@ -219,10 +219,10 @@ private struct FigureStatus: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if onSky { status.onSky() } else { status }
+        if onSky { OnSky { status($0) } } else { status(palette) }
     }
 
-    private var status: some View {
+    private func status(_ palette: Palette) -> some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 DoingLine(text: live.verb).font(Typography.bodyStrong).lineLimit(1)
