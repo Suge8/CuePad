@@ -346,22 +346,6 @@ private extension MarkdownTable.Alignment {
     }
 }
 
-/// 只有一个子视图：按它的理想宽度排，但不超过 `cap`（超过就在这个宽度里换行）。`.frame(maxWidth:)` 做不到：
-/// 表格不接受给的宽（`fixedSize`），格子量的时候没有建议宽度，它会把子视图按一整行排开再截断。
-private struct CappedWidth: Layout {
-    let cap: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let child = subviews.first else { return .zero }
-        let width = min(child.sizeThatFits(.unspecified).width, proposal.width ?? .infinity, cap)
-        return child.sizeThatFits(ProposedViewSize(width: width, height: nil))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
-    }
-}
-
 private struct MoreToTheRight: ViewModifier {
     var enabled = true
     @State private var more = false

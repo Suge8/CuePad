@@ -54,13 +54,13 @@ private struct SessionPageBody: View {
                             PaneHead {
                                 PaneTitle(
                                     crumb: .init(digest?.project, in: workspace), title: digest?.title(at: services.speech) ?? session.title,
-                                    handle: workspace.pane(in: column), close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
+                                    handle: pane, close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
                                     marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
                                     tools: { if let route = workspace.session(in: column) { LivePreviewTool(session: route) } })
                             }
                             .contextMenu { if secondary { menu(session, digest) } }
                         } else if stored != nil, workspace.isSplit {
-                            PaneHead { PaneTitle(title: String(localized: "会话"), handle: workspace.pane(in: column), close: { workspace.closeColumn(column) }) }
+                            PaneHead { PaneTitle(title: String(localized: "会话"), handle: pane, close: { workspace.closeColumn(column) }) }
                         }
                     }
             } else {
@@ -119,6 +119,9 @@ private struct SessionPageBody: View {
         return LiveWatch(sessionID: session.sessionID, host: session.hostID)
     }
     #endif
+
+    /// 这一页是哪一块。不按第几格去问：被原地换下、垫在新块底下的那一会儿，那一格已经是新的会话。
+    private var pane: WideNavigation.Pane { .session(SessionRoute(id: id, sessionID: sessionID)) }
 
     private func markSeen(_ session: SessionState) {
         let store = services.store, id = session.sessionID
@@ -246,7 +249,7 @@ private struct DigestKey: Equatable {
     var sessionID: String?
 }
 
-/// 会话胶囊里名字后面的记号：已休眠、交给 Cue 的那一档。
+/// 会话胶囊里名字后面的记号：工作目录的分支、已休眠、交给 Cue 的那一档。
 private struct SessionPaneMarks: View {
     let session: SessionState
     let ended: Bool
@@ -254,13 +257,13 @@ private struct SessionPaneMarks: View {
     @Environment(\.palette) private var palette
     #if os(macOS)
     @Environment(Workspace.self) private var workspace
-    @State private var head: GitHead?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
 
     var body: some View {
         Group {
             #if os(macOS)
-            if let head { branch(head).transition(.opacity) }
+            if let head = GitHeads.shared.known[session.sessionID] { branch(head).transition(.opacity) }
             #endif
             if ended {
                 HStack(spacing: Spacing.tight) {
@@ -275,10 +278,13 @@ private struct SessionPaneMarks: View {
         }
         .animation(Motion.fade, value: ended)
         #if os(macOS)
-        .animation(Motion.fade, value: head)
-        // 分支换了（终端里切走、Agent 开了 worktree）跟着会话的状态变化重读
+        // 分支换了（终端里切走、Agent 开了 worktree）跟着会话的状态变化重读。看着的时候换了，整颗胶囊一起动（显式的动画事务：
+        // 只让这几样记号自己动的话，胶囊的框与它右边的钮是跳过去的）；头一次读到时这一块还在淡入，直接到位，不让右边的小人从还在显影的分支名上滑过去
         .task(id: GitRead(session: session.sessionID, since: session.stateSince)) {
-            head = if let directory = try? await workspace.workingDirectory(of: session) { await GitHead.read(directory) } else { nil }
+            let head: GitHead? = if let directory = try? await workspace.workingDirectory(of: session) { await GitHead.read(directory) } else { nil }
+            let shown = GitHeads.shared.known[session.sessionID]
+            guard head != shown else { return }
+            withAnimation(shown == nil ? nil : Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { GitHeads.shared.known[session.sessionID] = head }
         }
         #endif
     }
@@ -291,12 +297,13 @@ private struct SessionPaneMarks: View {
 
     /// 工作目录在哪个分支，是 worktree 的跟着写明。
     private func branch(_ head: GitHead) -> some View {
-        HStack(spacing: Spacing.tight) {
-            Image(.branch).readerHidden(true)
-            Text(Dotted(head.branch, head.worktree ? "worktree" : nil)).lineLimit(1).truncationMode(.middle)
+        CappedWidth(cap: Self.branchWidth) {
+            HStack(spacing: Spacing.tight) {
+                Image(.branch).readerHidden(true)
+                Text(Dotted(head.branch, head.worktree ? "worktree" : nil)).lineLimit(1).truncationMode(.middle)
+            }
         }
         .font(Typography.caption).foregroundStyle(palette.ink3)
-        .frame(maxWidth: Self.branchWidth, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         .padding(.trailing, PaneCell.pad)
         .accessibilityElement(children: .combine)
     }

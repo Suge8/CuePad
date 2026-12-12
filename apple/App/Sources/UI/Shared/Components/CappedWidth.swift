@@ -1,0 +1,18 @@
+import SwiftUI
+
+/// 只有一个子视图：按它的理想宽度排，但不超过 `cap`（超过就在这个宽度里换行，只许一行的截断）。`.frame(maxWidth:)` 做不到：
+/// 地方够时它不管内容多短都占满 `cap`（会话胶囊里的分支名后面空出一大截）；表格不接受给的宽（`fixedSize`），格子量的时候没有建议宽度，
+/// 它会把子视图按一整行排开再截断。
+struct CappedWidth: Layout {
+    let cap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let width = min(child.sizeThatFits(.unspecified).width, proposal.width ?? .infinity, cap)
+        return child.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}

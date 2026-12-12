@@ -15,6 +15,8 @@ enum WideSlot: Hashable {
 final class WideFocus {
     let windowID = UUID()
     private var rows: (was: WideMetrics?, now: WideMetrics?)
+    /// 各块胶囊里的内容此刻多宽（`PaneTitle` 记，撤掉时清）：原地换下它的新块，胶囊从这个宽走起（`PaneRow`）。
+    var capsuleWidths: [WideNavigation.Pane: CGFloat] = [:]
 
     /// 这一排变成现在的样子之前（刚开窗时没有）。新摆出来的块没有自己的旧位置，照它定从哪儿进来（`WideColumnSlide.Arrival`）；滑走的块照它留着原来的宽。
     /// 样子没变（拖分隔线、视图体重算）问几次答的都是那一个。
