@@ -61,8 +61,8 @@ struct CueTrace: View {
 
 extension CueActivity.Touch {
     var target: CueWakeHeader.Target? {
-        if let task { return .task(task) }
-        return session.map { .session($0, sessionID: nil) }
+        if let session { return .session(session, sessionID: nil) }
+        return task.map(CueWakeHeader.Target.task)
     }
 }
 
