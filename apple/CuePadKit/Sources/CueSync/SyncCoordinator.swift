@@ -11,7 +11,7 @@ actor SyncCoordinator {
   static let accountKey = "account"
   static let zoneBirthKey = "zoneBirth"
   static let pulledFieldsKey = "pulledFields"
-  static let refetchedKey = "refetchedThrough"
+  static let scanKey = "zoneScan"
   static let unappliedKey = "unapplied"
   static let syncedFields = Table.synced.flatMap { table in table.syncedFields.map { "\(table.rawValue).\($0.name)" } }.sorted()
   static func encode(_ fields: [String]) -> Data { Data(fields.joined(separator: "\n").utf8) }
@@ -164,21 +164,21 @@ actor SyncCoordinator {
     facts = next
   }
 
-  func setCatchUpProgress(_ fraction: Double) { facts.catchUpProgress = fraction }
-
   func token() async throws -> Data? {
     let token = try await store.syncState(ZonePuller.tokenKey)
     facts.reconciled = token != nil
     return token
   }
 
+  /// 令牌没了（作废、同步区不在了）就得从头扫一遍，扫到一半的那一遍一起丢：它开始时没标过哪些还没扫到（`beginScan`），
+  /// 拿它接着扫，别处删了的就留在本机。
   func setToken(_ token: Data?) async throws {
-    try await store.setSyncState(ZonePuller.tokenKey, token)
+    try await store.setSyncState(token == nil ? [ZonePuller.tokenKey: nil, Self.scanKey: nil] : [ZonePuller.tokenKey: token])
     facts.reconciled = token != nil
   }
 
-  /// 这一版同步、而上次追赶完时（`notePulledFields`）还不认得的列，按表：新版加的列与表，旧版拉取时不要、不认，令牌照样往前走。
-  /// 有就要再追赶一遍、这几张表按记录名全部重取（`ZonePuller.catchUp`）；补齐之前上传不替这些列发空值（`record(for:unpulled:)`），
+  /// 这一版同步、而上次扫完全区时（`finishScan`）还不认得的列，按表：新版加的列与表，旧版拉取时不要、不认，令牌照样往前走。
+  /// 有就要把全区再扫一遍（`ZonePuller.scan`）；扫完之前上传不替这些列发空值（`record(for:unpulled:)`），
   /// 落库时本机为空的取服务器上的（`CueStore.applyRemote` 的 `filling`）：否则升级后一改，整条上传就把别台写的这几列清空。
   func unpulledColumns() async throws -> [Table: Set<String>] {
     let pulled: Set<String>
@@ -196,28 +196,56 @@ actor SyncCoordinator {
     return unpulled
   }
 
-  func notePulledFields() async throws {
-    try await store.setSyncState(Self.pulledFieldsKey, Self.encode(Self.syncedFields))
-    try await store.setSyncState(Self.refetchedKey, nil)
+  /// 全区扫描（`ZonePuller.scan`）走到哪了，每落一页存一次（`scanned`）：App 被切走、划掉、断网后再来接着下一页，不从头。
+  /// 手机上一次前台常常只有几秒，进度只能按"一个请求"存：攒到整遍走完才存的，库大了永远走不完。
+  struct ZoneScan: Codable {
+    /// 开始时这一版同步的全部列（`fieldsDigest`）。中途升级、列多了，之前落的页没带新的列：对不上就从头再扫。
+    var fields = SyncCoordinator.fieldsDigest
+    var token: Data?
+    var landed = 0
+    /// 开始时本机记着"云端有"的条数，拿来估走了几成：云端一共多少条问不到。新设备是 0，估不出。
+    var expected: Int
   }
 
-  /// 补列的重取（`ZonePuller.catchUp` 的 `refetching`）已经按记录名取到了哪一条：重取是按记录名的顺序一批批来的，取完一批记一次。
-  /// 追赶被打断（切到后台、被划掉、断网）后再来时，这几张表里名字不大于它的不再无条件重取，同别的记录一样只在版本不同时取：
-  /// 不记的话每次从头重取整个同步区，库大的在手机上一次前台取不完，就永远取不完。
-  /// 只对同一份要补的列算数（`mark`）：中途又升级、要补的列变了，之前取的那些没带新的列，从头再取。
-  func refetchedThrough(_ unpulled: [Table: Set<String>]) async throws -> String? {
-    guard let stored = try await store.syncState(Self.refetchedKey) else { return nil }
-    let parts = String(decoding: stored, as: UTF8.self).split(separator: "\n", maxSplits: 1)
-    return parts.count == 2 && parts[0] == Self.mark(unpulled) ? String(parts[1]) : nil
+  private static let fieldsDigest = SHA256.hash(data: encode(syncedFields)).map { String(format: "%02x", $0) }.joined()
+
+  /// 存下的那一遍读不出、或不是这一版的列开始的，都当没有，从头再扫。
+  func scanInProgress() async throws -> ZoneScan? {
+    guard let stored = try await store.syncState(Self.scanKey), let scan = try? JSONDecoder().decode(ZoneScan.self, from: stored) else { return nil }
+    return scan.fields == Self.fieldsDigest ? scan : nil
   }
 
-  func noteRefetched(through name: String, of unpulled: [Table: Set<String>]) async throws {
-    try await store.setSyncState(Self.refetchedKey, Data("\(Self.mark(unpulled))\n\(name)".utf8))
+  /// 从没拉过（或令牌作废了）的，本机记着"云端有"的先都标成还没扫到，扫完还标着的就是别处删了的（`finishScan`）。
+  /// 令牌还在的（升级后补列）不标：别处删的照常从变更里来。
+  func beginScan() async throws -> ZoneScan {
+    let scan = ZoneScan(expected: try await store.beginZoneScan(marking: try await store.syncState(ZonePuller.tokenKey) == nil))
+    try await store.setSyncState(Self.scanKey, try JSONEncoder().encode(scan))
+    return scan
   }
 
-  private static func mark(_ unpulled: [Table: Set<String>]) -> String {
-    let columns = unpulled.flatMap { table, columns in columns.map { "\(table.rawValue).\($0)" } }.sorted()
-    return SHA256.hash(data: encode(columns)).map { String(format: "%02x", $0) }.joined()
+  /// 扫到的一页落库之后：先划掉"还没扫到"再存走到哪。断在中间，下次从上一页的令牌重取这一页，不会有扫到了却没划掉的。
+  func scanned(_ page: ZoneChangeBatch, _ scan: ZoneScan) async throws {
+    try await store.markSeen(page.modifications.map(\.recordID.recordName))
+    try await store.setSyncState(Self.scanKey, try JSONEncoder().encode(scan))
+    if page.moreComing { show(scan) }
+  }
+
+  /// 走了几成：一页就扫完的中间没有可报的；没扫完不到 100%，同一条扫描途中又改过会再来一次，算出来可能过头。
+  func show(_ scan: ZoneScan) {
+    guard scan.expected > 0, scan.landed > 0 else { return }
+    facts.catchUpProgress = min(Double(scan.landed) / Double(scan.expected), 0.99)
+  }
+
+  /// 扫完：还标着没扫到的，云端已经没有，照别处删了落；从没拉过的从这里起有了令牌；这一版的列都拉过了，扫描不再欠着。
+  /// 交回删没删掉什么。断在删与记账之间，下次从存下的最后一页再走到这里，重做无害。
+  func finishScan(at token: Data) async throws -> Bool {
+    let gone = try await store.unseenRecords()
+    if !gone.isEmpty { try await pulled([], gone.map { (recordID($0.id), $0.table.rawValue) }) }
+    var settled: [String: Data?] = [Self.pulledFieldsKey: Self.encode(Self.syncedFields), Self.scanKey: nil]
+    if try await store.syncState(ZonePuller.tokenKey) == nil { settled[ZonePuller.tokenKey] = token }
+    try await store.setSyncState(settled)
+    facts.reconciled = true
+    return !gone.isEmpty
   }
 
   /// 落库失败的记录（`applyFetched`），记录名 → 表：令牌照样往前走，之后每次拉取按记录名重取（`ZonePuller.retryUnapplied`），落进去了才划掉。
@@ -279,7 +307,7 @@ actor SyncCoordinator {
   }
 
   /// 同步区不在了：任何一路（拉取、上传的回复、文件、门槛）先碰到都走这里。推过或拉过的本机停下等用户决定（`needsDecision`），
-  /// 不由碰到的那一路建区接着传：建了新区，别的设备的旧令牌只换来 changeTokenExpired，追赶会把"推过而新区里没有"的本机记录当成别处删的删掉。
+  /// 不由碰到的那一路建区接着传：建了新区，别的设备的旧令牌只换来 changeTokenExpired，全区扫描会把"推过而新区里没有"的本机记录当成别处删的删掉。
   /// 交回之后还能不能同步：从没同步过的能，下次对门槛时（`PeerFloor.settle`，`zoneEpoch` 变了的上传都先对）连门槛一起建区。
   @discardableResult
   func zoneMissing(deletedByUser: Bool) async -> Bool {
@@ -298,8 +326,8 @@ actor SyncCoordinator {
     return canSync
   }
 
-  /// 对一下区的生日（门槛记录 `PeerFloor` 的创建时刻，区删了再建就换了）：对门槛（每次开始上传前）与追赶列出全区时。
-  /// 别台在用户决定后建了新区，本机的旧令牌只换来 changeTokenExpired（CloudKit 开发环境 2026-12-04 核实），从这里进追赶。
+  /// 对一下区的生日（门槛记录 `PeerFloor` 的创建时刻，区删了再建就换了）：对门槛（每次开始上传前）与全区扫描开始前（`ZonePuller.scan`）。
+  /// 别台在用户决定后建了新区，本机的旧令牌只换来 changeTokenExpired（CloudKit 开发环境 2026-12-04 核实），从这里进全区扫描。
   /// 记下的对不上（或门槛没了）就是区被删过，同碰到区不在；没记下就记下这次的。
   func confirmZone(floor: CKRecord?) async throws {
     if let known = try await store.syncState(Self.zoneBirthKey), known != Self.birth(of: floor) {
@@ -310,7 +338,7 @@ actor SyncCoordinator {
     zoneDoubted = false
   }
 
-  /// 拉到门槛时还没记下区的生日就记下：追赶之外也要记，本机第一次追赶时门槛可能还没建。
+  /// 拉到门槛时还没记下区的生日就记下：扫描开始时之外也要记，本机第一次扫描时门槛可能还没建。
   private func noteZoneBirth(_ floor: CKRecord?) async throws {
     guard let birth = Self.birth(of: floor), try await store.syncState(Self.zoneBirthKey) == nil else { return }
     try await store.setSyncState(Self.zoneBirthKey, birth)

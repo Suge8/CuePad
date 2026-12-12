@@ -38,12 +38,14 @@ enum Schema {
     ALTER TABLE deliveryRequests ADD COLUMN arrived INTEGER;
     ALTER TABLE cueMessages ADD COLUMN arrived INTEGER;
     """,
+    // 109：同步区全区扫描时还没扫到的记录（`unseen`，`CueStore.beginZoneScan`），只在本机
+    "ALTER TABLE syncRecords ADD COLUMN unseen INTEGER;",
   ]
 
   static let syncRecordsTable = """
     CREATE TABLE syncRecords (
       recordName TEXT PRIMARY KEY NOT NULL, recordType TEXT NOT NULL, systemFields BLOB,
-      pushedModifiedAt INTEGER, sentDigests TEXT
+      pushedModifiedAt INTEGER, sentDigests TEXT, unseen INTEGER
     ) STRICT;
     """
   static let syncRecordsIndexes = """

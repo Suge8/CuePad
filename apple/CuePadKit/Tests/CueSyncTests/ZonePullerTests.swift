@@ -13,14 +13,7 @@ import Testing
     .success(ZoneChangeBatch(modifications: records, deletions: [], token: Data(token.utf8), moreComing: more))
   }
 
-  /// 追赶时列出的那一版：只带系统字段（含版本标签）与 `modifiedAt`。
-  private func version(of record: CKRecord) -> CKRecord {
-    let stub = RecordMapper.decodeSystemFields(RecordMapper.encodeSystemFields(record))!
-    stub["modifiedAt"] = record["modifiedAt"]
-    return stub
-  }
-
-  @Test func catchingUpFetchesOnlyWhatIsNewerAndThenPullsFromTheSavedToken() async throws {
+  @Test func theFirstPullScansTheWholeZoneAndLaterPullsStartWhereItEnded() async throws {
     let same = try await store.createCard(body: "已同步")
     let stale = try await store.createCard(body: "本机旧版")
     try await rig.simulatePush()
@@ -28,48 +21,54 @@ import Testing
     let home = try #require(try await rig.coordinator.record(for: rig.recordID(Project.defaultID)))
     let newer = remoteRecord(.cards, id: stale.id, cardFields(body: "别处改过", modifiedAt: 9_000_000_000_000)).stamped()
     let fresh = remoteRecord(.cards, cardFields(body: "别处新建", modifiedAt: 2_000)).stamped()
-    let zone = FakeZone(
-      [page("v1", [version(of: home), version(of: sameOnServer), version(of: newer)], more: true), page("v2", [version(of: fresh)]), page("t1")],
-      server: [home, sameOnServer, newer, fresh])
+    let zone = FakeZone([page("v1", [home, sameOnServer, newer], more: true), page("t1", [fresh]), page("t2")])
+    let puller = ZonePuller(source: zone, coordinator: rig.coordinator)
     #expect(await rig.coordinator.state.reconciled == false)
 
-    try await ZonePuller(source: zone, coordinator: rig.coordinator).pull()
+    try await puller.pull()
 
-    let keys = await zone.calls.map { Set($0.keys ?? []) }
-    #expect(keys.count == 3)
-    #expect(!keys[0].contains("body") && !keys[1].contains("body"))
-    #expect(keys[2].contains("body") && !keys[2].contains("file"))
-    #expect(await zone.calls.last?.token == Data("v2".utf8))
-    #expect(Set(await zone.fetches.flatMap { $0 }) == [newer.recordID, fresh.recordID])
+    #expect(await zone.calls.map(\.token) == [nil, Data("v1".utf8)])
+    #expect(await zone.calls.allSatisfy { Set($0.keys ?? []).contains("body") && !Set($0.keys ?? []).contains("file") })
     #expect(Set(try await store.cards(in: Project.defaultID).map(\.body)) == ["已同步", "别处改过", "别处新建"])
     #expect(try await store.syncState(ZonePuller.tokenKey) == Data("t1".utf8))
     #expect(await rig.coordinator.state.reconciled)
+
+    try await puller.pull()
+
+    #expect(await zone.calls.last?.token == Data("t1".utf8))
+    #expect(try await store.syncState(ZonePuller.tokenKey) == Data("t2".utf8))
   }
 
-  @Test func recordsPushedBeforeButGoneFromTheServerAreDeletedAndUnpushedOnesKept() async throws {
+  /// 扫到一半断了（切到后台、断网），下次接着扫：没扫完之前不删，扫完时前后两段都没扫到的才是别处删了的。
+  @Test func recordsPushedBeforeButGoneFromTheServerAreDeletedOnceAnInterruptedScanEndsAndUnpushedOnesKept() async throws {
     let kept = try await store.createCard(body: "还在")
     let goneElsewhere = try await store.createCard(body: "别处删了")
     try await rig.simulatePush()
     let unpushed = try await store.createCard(body: "本机新写的")
     let keptOnServer = try #require(try await rig.coordinator.record(for: rig.recordID(kept.id)))
     let home = try #require(try await rig.coordinator.record(for: rig.recordID(Project.defaultID)))
-    let zone = FakeZone([page("v1", [version(of: home), version(of: keptOnServer)]), page("t1")])
 
-    try await ZonePuller(source: zone, coordinator: rig.coordinator).pull()
+    let cut = FakeZone([page("v1", [home], more: true), .failure(CKError(.networkFailure))])
+    await #expect(throws: CKError.self) { try await ZonePuller(source: cut, coordinator: rig.coordinator).pull() }
+    #expect(Set(try await store.cards(in: Project.defaultID).map(\.id)) == [kept.id, goneElsewhere.id, unpushed.id])
 
+    let rest = FakeZone([page("t1", [keptOnServer])])
+    try await ZonePuller(source: rest, coordinator: SyncCoordinator(store: store, zoneID: testZone)).pull()
+
+    #expect(await rest.calls.map(\.token) == [Data("v1".utf8)])
     #expect(Set(try await store.cards(in: Project.defaultID).map(\.id)) == [kept.id, unpushed.id])
     #expect(!(try await rig.reconcileDelta().deletes.contains(rig.id(goneElsewhere.id))))
   }
 
-  @Test func anExpiredTokenIsDroppedAndTheZoneIsCaughtUpAgain() async throws {
+  @Test func anExpiredTokenIsDroppedAndTheZoneIsScannedAgain() async throws {
     try await store.setSyncState(ZonePuller.tokenKey, Data("old".utf8))
-    try await rig.coordinator.notePulledFields()
+    try await store.setSyncState(SyncCoordinator.pulledFieldsKey, SyncCoordinator.encode(SyncCoordinator.syncedFields))
     let fresh = remoteRecord(.cards, cardFields(body: "期间新建", modifiedAt: 2_000))
-    let zone = FakeZone([.failure(CKError(.changeTokenExpired)), page("v1", [version(of: fresh)]), page("t1")], server: [fresh])
+    let zone = FakeZone([.failure(CKError(.changeTokenExpired)), page("t1", [fresh])])
 
     try await ZonePuller(source: zone, coordinator: rig.coordinator).pull()
 
-    #expect(await zone.calls.first?.token == Data("old".utf8))
+    #expect(await zone.calls.map(\.token) == [Data("old".utf8), nil])
     #expect(try await store.cards(in: Project.defaultID).map(\.body) == ["期间新建"])
     #expect(try await store.syncState(ZonePuller.tokenKey) == Data("t1".utf8))
   }
@@ -78,8 +77,8 @@ import Testing
     let card = try await store.createCard(body: "翻的途中在别处删了")
     try await rig.simulatePush()
     let onServer = try #require(try await rig.coordinator.record(for: rig.recordID(card.id)))
-    let deleted = ZoneChangeBatch(modifications: [], deletions: [(onServer.recordID, "cards")], token: Data("v2".utf8), moreComing: false)
-    let zone = FakeZone([page("v1", [version(of: onServer)], more: true), .success(deleted), page("t1")])
+    let deleted = ZoneChangeBatch(modifications: [], deletions: [(onServer.recordID, "cards")], token: Data("t1".utf8), moreComing: false)
+    let zone = FakeZone([page("v1", [onServer], more: true), .success(deleted)])
 
     try await ZonePuller(source: zone, coordinator: rig.coordinator).pull()
 
@@ -91,7 +90,7 @@ import Testing
     await rig.coordinator.use(gate)
     await rig.coordinator.account("user-a", from: gate.begin(closing: false))
     try await store.setSyncState(ZonePuller.tokenKey, Data("t0".utf8))
-    try await rig.coordinator.notePulledFields()
+    try await store.setSyncState(SyncCoordinator.pulledFieldsKey, SyncCoordinator.encode(SyncCoordinator.syncedFields))
     let fresh = remoteRecord(.cards, cardFields(body: "别处新建", modifiedAt: 2_000))
     let zone = SwitchingZone(page: ZoneChangeBatch(modifications: [fresh], deletions: [], token: Data("t1".utf8), moreComing: false), coordinator: rig.coordinator, gate: gate)
 
@@ -103,7 +102,7 @@ import Testing
 
   @Test func concurrentPullsRunOneAfterAnother() async throws {
     try await store.setSyncState(ZonePuller.tokenKey, Data("0".utf8))
-    try await rig.coordinator.notePulledFields()
+    try await store.setSyncState(SyncCoordinator.pulledFieldsKey, SyncCoordinator.encode(SyncCoordinator.syncedFields))
     let zone = CountingZone()
     let puller = ZonePuller(source: zone, coordinator: rig.coordinator)
 

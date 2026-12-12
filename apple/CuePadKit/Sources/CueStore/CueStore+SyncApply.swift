@@ -49,16 +49,18 @@ extension CueStore {
     try db.run(
       """
       INSERT INTO syncRecords (recordName, recordType, systemFields, pushedModifiedAt) VALUES (?, ?, ?, ?)
-      ON CONFLICT(recordName) DO UPDATE SET systemFields = excluded.systemFields, pushedModifiedAt = excluded.pushedModifiedAt
+      ON CONFLICT(recordName) DO UPDATE SET systemFields = excluded.systemFields, pushedModifiedAt = excluded.pushedModifiedAt, unseen = NULL
       """, [id, table.rawValue, SystemFields.pack(systemFields), pushed])
   }
 
   private func fill(_ columns: Set<String>, from remote: SyncRow) throws {
     let given = columns.sorted().filter { (remote.fields[$0] ?? .null) != .null }
     guard !given.isEmpty else { return }
-    try db.run(
-      "UPDATE \(remote.table.rawValue) SET \(given.map { "\($0) = COALESCE(\($0), ?)" }.joined(separator: ", ")) WHERE id = ?",
-      given.map { remote.fields[$0] ?? .null } + [.text(remote.id)])
+    try copyingRemote {
+      try db.run(
+        "UPDATE \(remote.table.rawValue) SET \(given.map { "\($0) = COALESCE(\($0), ?)" }.joined(separator: ", ")) WHERE id = ?",
+        given.map { remote.fields[$0] ?? .null } + [.text(remote.id)])
+    }
   }
 
   private func overwrite(_ row: SyncRow) throws {
