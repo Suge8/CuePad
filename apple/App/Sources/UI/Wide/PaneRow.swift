@@ -41,6 +41,14 @@ struct PaneRow: View {
         return left.filter(\.inSlot) + (items + left.filter { !$0.inSlot }).sorted { $0.id < $1.id }
     }
 
+    /// 原地换块时新旧两块的胶囊互相交接（`CapsuleSpan`）：新块认它换下的那一块，垫在底下的旧块认换下它的那一块。
+    private func handoff(_ item: Item) -> CapsuleHandoff? {
+        if item.placed { return workspace.leaving.last { $0.under == item.index }.map { .replaces($0.pane) } }
+        // 不在这一排的还有挂着的页（`pane` 为 nil）与从右头滑走的（`inSlot` 为否），都不是被换下的
+        let panes = workspace.panes
+        return item.pane != nil && item.inSlot && panes.indices.contains(item.index) ? .replacedBy(panes[item.index]) : nil
+    }
+
     var body: some View {
         let before = focus.before(sizes)
         let under = sizes.split ? 0 : sizes.cue
@@ -59,8 +67,8 @@ struct PaneRow: View {
                     PaneColumn(pane: item.pane, index: item.index, placed: item.placed)
                         .environment(\.headInset, inset(item.index))
                         .environment(\.underCue, leading ? under : 0)
-                        .environment(\.capsuleFrom, item.placed ? workspace.leaving.last { $0.under == item.index }.flatMap { focus.capsuleWidths[$0.pane] } : nil)
-                        .environment(\.wideFocus, focus)
+                        .environment(\.capsuleHandoff, handoff(item))
+                        .environment(\.paneCapsules, focus.capsules)
                         #if os(macOS)
                         .pageActive(!(leading && sizes.fill))
                         #endif
