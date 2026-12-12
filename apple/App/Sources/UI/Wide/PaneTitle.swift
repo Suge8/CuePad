@@ -136,7 +136,6 @@ enum CapsuleHandoff: Equatable {
 /// 一起走，两个轮廓一直重着，看到的是一颗胶囊在换宽、里面的字在换。
 /// 走的只是胶囊，内容照自己的宽排在左边：多出的空在右边，还没长到的被胶囊裁掉。交接期间内容不接受更窄的宽（`fixedSize`）：
 /// 外面是按胶囊此刻的宽来摆它的，照那个宽排的话名字先被压成省略号、再一点点放开；交接完窄块里的长名字照常截断。
-/// 走缓入缓出的定长曲线（`Motion.glide`），不用弹簧：弹簧起步就是最快的，头 50 毫秒走掉三成多，像被推了一把。
 private struct CapsuleSpan: ViewModifier {
     let pane: WideNavigation.Pane?
     @State private var arrived: CGFloat = 0
@@ -146,20 +145,34 @@ private struct CapsuleSpan: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let own = pane.flatMap { capsules?.widths[$0] }
         let from: CGFloat? = if case .replaces(let old)? = handoff { capsules?.widths[old] } else { nil }
         let toward: CGFloat? = if case .replacedBy(let new)? = handoff { capsules?.widths[new] } else { nil }
-        let glide = Motion.spatial(Motion.glide, reduceMotion: reduceMotion)
         SpanLayout(from: from, arrived: arrived, toward: toward, left: left) {
             content
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if let pane { capsules?.widths[pane] = $0 } }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    guard let pane, let capsules else { return }
+                    let first = capsules.widths[pane] == nil
+                    capsules.widths[pane] = width
+                    // 量出自己的宽才知道是伸是缩
+                    if first { withAnimation(from.flatMap { pace(from: $0, to: width) }) { arrived = 1 } }
+                }
                 .fixedSize(horizontal: handoff != nil, vertical: false)
         }
         .clipShape(.capsule)
         .glass(in: .capsule)
-        .onAppear { withAnimation(glide) { arrived = 1 } }
         // 新块的胶囊量出宽了才知道往哪走（比换块晚一帧）；点回这一块（又成了新的）就不再往别处走
-        .onChange(of: toward != nil) { _, leaving in withAnimation(leaving ? glide : nil) { left = leaving ? 1 : 0 } }
+        .onChange(of: toward) { _, toward in
+            withAnimation(toward.flatMap { toward in own.flatMap { pace(from: $0, to: toward) } }) { left = toward == nil ? 0 : 1 }
+        }
         .onDisappear { if let pane { capsules?.widths[pane] = nil } }
+    }
+
+    /// 伸与缩各有各的走法，新旧两颗算出来是同一个。旧块上的字随新块淡入（`Motion.Fade.duration`）就被盖掉，这是定死的：
+    /// 伸：新字一直在，边跟在后面把它露出来，缓入缓出（`glide`）。
+    /// 缩：边得赶在旧字淡完前扫过去、把它裁掉，起步就快（`nudge`）；照缓入缓出走，字先整段淡没了，剩一颗空胶囊在收，看着是闪了一下。
+    private func pace(from: CGFloat, to: CGFloat) -> Animation? {
+        Motion.spatial(to < from ? Motion.nudge : Motion.glide, reduceMotion: reduceMotion)
     }
 }
 
