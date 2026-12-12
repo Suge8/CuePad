@@ -23,6 +23,8 @@ actor SyncCoordinator {
   private var gate = AccountGate()
   nonisolated let acceptances = Broadcast<Void>()
   nonisolated let retryDue = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
+  /// 全区扫描还欠着下一页（`ZonePuller` 每次拉取只走一页，交回时叫一声）。
+  nonisolated let scanOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   var backoff = Backoff()
   var retryTimer: Task<Void, Never>?
   var outage: (fault: SyncFault, began: ContinuousClock.Instant)?
@@ -64,7 +66,8 @@ actor SyncCoordinator {
     func state(accountUnconfirmed: Bool) -> SyncState {
       let shown = shown(accountUnconfirmed: accountUnconfirmed)
       return SyncState(
-        status: shown, busy: shown == .idle && (sending || catchingUp || holding?.server == true), issues: issues, alerts: alerts, catchingUp: catchingUp,
+        status: shown, busy: shown == .idle && (sending || catchingUp || catchUpProgress != nil || holding?.server == true), issues: issues, alerts: alerts,
+        catchingUp: catchingUp,
         catchUpProgress: catchUpProgress, reconciled: reconciled, filesOverQuota: filesHeldUntil != nil)
     }
   }
@@ -157,10 +160,13 @@ actor SyncCoordinator {
     return stale
   }
 
-  func setCatchingUp(_ busy: Bool) {
+  func setCatchingUp(_ busy: Bool) { facts.catchingUp = busy }
+
+  /// 一次拉取交回时：还在不在追积压；全区扫描不再往下走的（扫完了、出错了）收起几成。
+  func pullEnded(catchingUp: Bool, scanning: Bool) {
     var next = facts
-    next.catchingUp = busy
-    if !busy { next.catchUpProgress = nil }
+    next.catchingUp = catchingUp
+    if !scanning { next.catchUpProgress = nil }
     facts = next
   }
 

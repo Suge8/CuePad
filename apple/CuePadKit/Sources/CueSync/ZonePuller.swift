@@ -57,14 +57,14 @@ actor ZonePuller {
     }
     defer { if running?.id == id { running = nil } }
     guard !generation.isOver, await coordinator.canSync else { return .incomplete }
-    let changed: Bool
+    let pulled: Pulled
     do {
       do {
-        changed = try await drain()
+        pulled = try await drain()
       } catch let error as CKError where error.code == .changeTokenExpired {
         try live()
         try await coordinator.setToken(nil)
-        changed = try await drain()
+        pulled = try await drain()
       }
     } catch where generation.isOver {
       throw CancellationError()
@@ -85,7 +85,10 @@ actor ZonePuller {
     }
     try live()
     await coordinator.succeeded()
-    return changed ? .newData : .noData
+    // 扫描还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着
+    if pulled.scanning != nil { coordinator.scanOwed.yield(()) }
+    if pulled.scanning == .backlog { return .incomplete }
+    return pulled.changed ? .newData : .noData
   }
 
   func due() async {
@@ -105,16 +108,39 @@ actor ZonePuller {
     if generation.isOver { throw CancellationError() }
   }
 
-  private func drain() async throws -> Bool {
-    let changed: Bool
+  /// 一次拉取做了什么。`scanning`：全区扫描还没走完时它是哪一种（`drain`），走完了、不欠时为 nil。
+  private struct Pulled {
+    var changed = false
+    var scanning: Scan?
+  }
+
+  /// 全区扫描的两种。`backlog`：本机没有令牌（新设备、令牌作废），扫到的就是这台没见过的积压，扫完才算对上。
+  /// `refill`：令牌还在、升级后补上次没拉到的列，新变更照常从令牌来，扫描是后台的杂活，不算在追积压。
+  private enum Scan { case backlog, refill }
+
+  /// 一次拉取：先从令牌起把新变更拉到头，再把欠着的全区扫描往前走一页（`scanPage`），就交回。
+  /// 扫描一页就让一次，不一口气扫到头：扫完要几十上百个请求，占着这条路的话，别台刚写的（对方的回执、新消息）排在它后面到不了，
+  /// 等这次拉取的推送回调也拖过系统给的时限。
+  private func drain() async throws -> Pulled {
+    var pulled = Pulled()
     do {
-      changed = try await drainPages()
+      let token = try await coordinator.token()
+      if let token { pulled.changed = try await follow(token) }
+      let unpulled = try await coordinator.unpulledColumns()
+      if token == nil || !unpulled.isEmpty {
+        let scan: Scan = token == nil ? .backlog : .refill
+        if scan == .backlog { await coordinator.setCatchingUp(true) }
+        let page = try await scanPage()
+        pulled.changed = pulled.changed || page.changed
+        if page.more { pulled.scanning = scan }
+      }
+      pulled.changed = try await retryUnapplied() || pulled.changed
     } catch {
-      await coordinator.setCatchingUp(false)
+      await coordinator.pullEnded(catchingUp: false, scanning: false)
       throw error
     }
-    await coordinator.setCatchingUp(false)
-    return changed
+    await coordinator.pullEnded(catchingUp: pulled.scanning == .backlog, scanning: pulled.scanning != nil)
+    return pulled
   }
 
   private func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
@@ -140,47 +166,40 @@ actor ZonePuller {
     return fetched.map(\.record)
   }
 
-  /// 一次拉取两件事，先后有讲究。先从令牌起拉新的变更：别台刚写的最先到，不排在补旧账后面。
-  /// 再看全区要不要从头扫一遍（`scan`）：从没拉过、令牌作废了，或升级后有上次没拉到的列（`SyncCoordinator.unpulledColumns`）。
-  private func drainPages() async throws -> Bool {
-    var changed = false
-    let token = try await coordinator.token()
-    if let token { changed = try await follow(token) { try await self.coordinator.setToken($0.token) }.changed }
-    let unpulled = try await coordinator.unpulledColumns()
-    if token == nil || !unpulled.isEmpty { changed = try await scan() || changed }
-    return try await retryUnapplied() || changed
-  }
-
-  /// 从 `token` 起一页页取同步区的变更落库，取到头，交回最后的令牌。每落一页交给 `save` 记下走到哪：没落库的页不挪令牌。
-  /// `scanning`：认不出的记录类型跳过，不像平常拉取那样报成"更新的版本写的"（`applyFetched`）——全区里还留着早已下线的类型，从头扫每遍都会碰到。
-  private func follow(_ token: Data?, scanning: Bool = false, save: (ZoneChangeBatch) async throws -> Void) async throws -> (token: Data, changed: Bool) {
+  /// 从令牌起一页页把新变更拉到头。没落库的页不挪令牌。
+  private func follow(_ token: Data) async throws -> Bool {
     var token = token
     var changed = false
-    var batch: ZoneChangeBatch
+    var page: ZoneChangeBatch
     repeat {
-      let since = await coordinator.beginPullRequest()
-      batch = try await changes(since: token, keys: Self.fieldsWithoutFiles)
-      if scanning { batch.modifications.removeAll { $0.recordType != PeerFloor.recordType && RecordMapper.table(named: $0.recordType) == nil } }
-      if batch.moreComing { await coordinator.setCatchingUp(true) }
-      try live()
-      batch.modifications = try await fresh(batch.modifications, since: since)
-      try await coordinator.pulled(batch.modifications, batch.deletions)
-      changed = changed || !batch.modifications.isEmpty || !batch.deletions.isEmpty
-      try live()
-      if batch.token != token { try await save(batch) }
-      token = batch.token
-    } while batch.moreComing
-    return (batch.token, changed)
+      page = try await land(since: token)
+      if page.moreComing { await coordinator.setCatchingUp(true) }
+      changed = changed || !page.modifications.isEmpty || !page.deletions.isEmpty
+      if page.token != token { try await coordinator.setToken(page.token) }
+      token = page.token
+    } while page.moreComing
+    return changed
   }
 
-  /// 全区从头扫一遍：不带令牌起拉，云端现有的每条记录连内容一页页都来一次，落库走平常拉取的那一条路。
+  /// 取 `token` 之后的一页变更落库（平常拉取与全区扫描都走这里），交回这一页。
+  /// `scanning`：认不出的记录类型跳过，不像平常拉取那样报成"更新的版本写的"（`applyFetched`）——全区里还留着早已下线的类型，从头扫每遍都会碰到。
+  private func land(since token: Data?, scanning: Bool = false) async throws -> ZoneChangeBatch {
+    let since = await coordinator.beginPullRequest()
+    var page = try await changes(since: token, keys: Self.fieldsWithoutFiles)
+    if scanning { page.modifications.removeAll { $0.recordType != PeerFloor.recordType && RecordMapper.table(named: $0.recordType) == nil } }
+    try live()
+    page.modifications = try await fresh(page.modifications, since: since)
+    try await coordinator.pulled(page.modifications, page.deletions)
+    try live()
+    return page
+  }
+
+  /// 全区扫描往前走一页：不带令牌起拉，云端现有的每条记录连内容一页页都来一次，落库走平常拉取的那一条路。
   /// 走到哪每页存一次（`SyncCoordinator.ZoneScan`），打断了下次接着走；扫描用自己的令牌，不动平常拉取的那个。
   /// 开始前对一次区的生日（`confirmZone`）：区被删了重建过的不扫，等用户决定。途中才重建的，存下的令牌换来 changeTokenExpired，从头再来时对上。
   /// 否决先列出全区的名字与版本、再按记录名取不一样的：列名字那一遍没法存进度（列到的名字定了哪些本机记录该删，隔一次启动就不作数），
-  /// 一万多条要连续几十个请求，手机上一次前台走不完就永远卡在那里，其间连新的变更也拉不到。
-  private func scan() async throws -> Bool {
-    await coordinator.setCatchingUp(true)
-    let began = ContinuousClock.now
+  /// 一万多条要连续几十个请求，手机上一次前台走不完就永远卡在那里。
+  private func scanPage() async throws -> (changed: Bool, more: Bool) {
     var place: SyncCoordinator.ZoneScan
     if let reached = try await coordinator.scanInProgress() {
       place = reached
@@ -191,20 +210,18 @@ actor ZonePuller {
       try await coordinator.meet(floor)
       try await coordinator.confirmZone(floor: floor.first)
       place = try await coordinator.beginScan()
+      SyncCoordinator.syncLog.notice("全区扫描开始：本机记着 \(place.expected, privacy: .public) 条")
     }
-    let resumedAt = place.landed
-    SyncCoordinator.syncLog.notice("全区扫描：从第 \(resumedAt, privacy: .public) 条接着，开始时本机记着 \(place.expected, privacy: .public) 条")
     await coordinator.show(place)
-    let (token, changed) = try await follow(place.token, scanning: true) { [coordinator] page in
-      place.token = page.token
-      place.landed += page.modifications.count
-      try await coordinator.scanned(page, place)
-    }
-    try live()
-    let pruned = try await coordinator.finishScan(at: token)
-    SyncCoordinator.syncLog.notice(
-      "全区扫完：共 \(place.landed, privacy: .public) 条，这次取了 \(place.landed - resumedAt, privacy: .public) 条、用了 \(ContinuousClock.now - began, privacy: .public)")
-    return pruned || changed
+    let page = try await land(since: place.token, scanning: true)
+    place.token = page.token
+    place.landed += page.modifications.count
+    try await coordinator.scanned(page, place)
+    var changed = !page.modifications.isEmpty || !page.deletions.isEmpty
+    guard !page.moreComing else { return (changed, true) }
+    changed = try await coordinator.finishScan(at: page.token) || changed
+    SyncCoordinator.syncLog.notice("全区扫完：共 \(place.landed, privacy: .public) 条")
+    return (changed, false)
   }
 
   /// 之前落库失败的记录按记录名重取（`SyncCoordinator.unappliedRecords`）；服务器上已没有的照删除落。

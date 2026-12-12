@@ -106,9 +106,11 @@ public struct SyncState: Equatable, Sendable {
   public var busy: Bool
   public var issues: [SyncIssue]
   public var alerts: AlertSubscriptionStatus
+  /// 在追积压：这台没见过的内容正一页页地到（回到前台拉到的积压、新设备或令牌作废后的全区扫描）。对话先不跟到最新、不算看过、头像不反应。
+  /// 升级后补列的那一遍全区扫描不算：新变更照常到，它只是后台补旧记录里没拉到的列。
   public var catchingUp: Bool
   /// 全区扫描走了几成（0..<1，`SyncCoordinator.show`）：落了的条数比开始时本机已有的条数，每落一页涨一截，打断后再来接着上次的数。
-  /// 只在扫描不止一页、且本机原来有内容时有：新设备第一遍不知道云端一共多少条，平常一页页拉新变更的也没有。
+  /// 只在扫描不止一页、且本机原来有内容时有：新设备第一遍不知道云端一共多少条，平常一页页拉新变更的也没有。有它时算在忙（`busy`）。
   public var catchUpProgress: Double?
   public var reconciled: Bool
   public var filesOverQuota: Bool

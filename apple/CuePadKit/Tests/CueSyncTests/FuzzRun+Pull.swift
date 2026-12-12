@@ -20,9 +20,11 @@ extension FuzzRun {
   }
 
   /// 收尾时一次拉完（不再有故障，也就不会停在半路）。
+  /// 一次拉取只把全区扫描往前走一页：接着拉到扫完，同 `CloudSync` 听着 `scanOwed` 接着叫。
   func pullThrough(_ d: Int) async -> SyncPullResult? {
     while true {
-      if let result = await pull(d) { return result }
+      guard let result = await pull(d) else { continue }
+      if (try? await devices[d].coordinator.scanInProgress()) == nil { return result }
     }
   }
 }

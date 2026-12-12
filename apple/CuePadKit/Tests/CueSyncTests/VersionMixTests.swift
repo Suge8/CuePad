@@ -83,14 +83,10 @@ import Testing
     #expect(try await phone.store.card(deleted.id) == nil)
   }
 
-  /// 更早的版本（没记过拉取时认得的字段）升级后，全区要从头扫一遍。手机上每次只开几秒、只够取一页就被切走：
+  /// 更早的版本（没记过拉取时认得的字段）升级后，全区要从头扫一遍。手机上每次只开几秒、只够扫一页就被切走：
   /// 一次次接着往下扫，不从头来，几成也接着上次的数；每次打开先拉到 Mac 刚写的，不排在扫描后面。
   @Test func aScanAfterUpdatingAdvancesEvenWhenEachOpeningLastsOnlyOnePage() async throws {
-    for index in 0..<250 { _ = try await mac.store.createCard(body: "第 \(index) 张") }
-    try await push(mac)
-    try await pull(phone)
-    try await phone.store.setSyncState(SyncCoordinator.pulledFieldsKey, nil)
-    await cloud.inject(pageSize: 100) { _ in nil }
+    try await aPhoneThatJustUpdated()
 
     var scanned: [Data?] = []
     var shown: [Double] = []
@@ -102,7 +98,7 @@ import Testing
       let known = try await phone.store.syncState(ZonePuller.tokenKey)
       let reopened = SyncCoordinator(store: phone.store, zoneID: testZone)
       let opening = Opening(cloud: cloud, pages: 2) { await reopened.state.catchUpProgress }
-      let finished = await Result { try await ZonePuller(source: opening, coordinator: reopened).pull() }
+      let finished = await Result { try await ZonePuller(source: opening, coordinator: reopened).pullThroughScan(reopened) }
       #expect(try await phone.store.card(latest.id) != nil)
       scanned += await opening.requests.map(\.token).filter { $0 != known }
       shown += await opening.requests.compactMap(\.shown)
@@ -118,6 +114,36 @@ import Testing
     let after = Opening(cloud: cloud, pages: .max) { nil }
     try await ZonePuller(source: after, coordinator: SyncCoordinator(store: phone.store, zoneID: testZone)).pull()
     #expect(await after.requests.count == 1)
+  }
+
+  /// 停在 App 里不退出，升级后的扫描还要好多页才走完：每次拉取只扫一页就交回，其间 Mac 写的（回执、新消息）下一次拉取就到，
+  /// 不排到扫完；补列不算在追积压，对话照常跟着最新。
+  @Test func whatTheMacWritesDuringAScanAfterUpdatingArrivesWithoutWaitingForTheScan() async throws {
+    try await aPhoneThatJustUpdated()
+    let app = Opening(cloud: cloud, pages: .max) { nil }
+    let puller = ZonePuller(source: app, coordinator: phone.coordinator)
+
+    #expect(try await puller.pull() != .incomplete)
+    #expect(await app.requests.count == 2)
+    #expect(await phone.coordinator.state.catchingUp == false)
+
+    let receipt = try await mac.store.createCard(body: "扫描途中 Mac 写的")
+    try await push(mac)
+    try await puller.pull()
+    #expect(try await phone.store.card(receipt.id) != nil)
+    #expect(try await phone.coordinator.scanInProgress() != nil)
+
+    try await puller.pullThroughScan(phone.coordinator)
+    #expect(try await phone.store.modifiedAts(in: .cards) == mac.store.modifiedAts(in: .cards))
+  }
+
+  /// 两台同步好 250 张卡，手机从没记过拉取字段的旧版升上来；云一页给 100 条。
+  private func aPhoneThatJustUpdated() async throws {
+    for index in 0..<250 { _ = try await mac.store.createCard(body: "第 \(index) 张") }
+    try await push(mac)
+    try await pull(phone)
+    try await phone.store.setSyncState(SyncCoordinator.pulledFieldsKey, nil)
+    await cloud.inject(pageSize: 100) { _ in nil }
   }
 
   private func push(_ rig: Rig) async throws {

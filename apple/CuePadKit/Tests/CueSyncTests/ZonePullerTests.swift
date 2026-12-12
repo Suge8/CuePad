@@ -25,6 +25,9 @@ import Testing
     let puller = ZonePuller(source: zone, coordinator: rig.coordinator)
     #expect(await rig.coordinator.state.reconciled == false)
 
+    #expect(try await puller.pull() == .incomplete)
+    #expect(await zone.calls.count == 1)
+    #expect(await rig.coordinator.state.reconciled == false)
     try await puller.pull()
 
     #expect(await zone.calls.map(\.token) == [nil, Data("v1".utf8)])
@@ -49,7 +52,9 @@ import Testing
     let home = try #require(try await rig.coordinator.record(for: rig.recordID(Project.defaultID)))
 
     let cut = FakeZone([page("v1", [home], more: true), .failure(CKError(.networkFailure))])
-    await #expect(throws: CKError.self) { try await ZonePuller(source: cut, coordinator: rig.coordinator).pull() }
+    let puller = ZonePuller(source: cut, coordinator: rig.coordinator)
+    try await puller.pull()
+    await #expect(throws: CKError.self) { try await puller.pull() }
     #expect(Set(try await store.cards(in: Project.defaultID).map(\.id)) == [kept.id, goneElsewhere.id, unpushed.id])
 
     let rest = FakeZone([page("t1", [keptOnServer])])
@@ -80,9 +85,30 @@ import Testing
     let deleted = ZoneChangeBatch(modifications: [], deletions: [(onServer.recordID, "cards")], token: Data("t1".utf8), moreComing: false)
     let zone = FakeZone([page("v1", [onServer], more: true), .success(deleted)])
 
-    try await ZonePuller(source: zone, coordinator: rig.coordinator).pull()
+    try await ZonePuller(source: zone, coordinator: rig.coordinator).pullThroughScan(rig.coordinator)
 
     #expect(try await store.cards(in: Project.defaultID).isEmpty)
+  }
+
+  /// 新设备第一次同步，云端要好多页才给完：拉一次只扫一页就交回，剩下的同步自己接着拉完，不用再有人叫。
+  @Test func aNewDeviceKeepsScanningOnItsOwnAfterTheFirstPullReturns() async throws {
+    let cloud = SimulatedCloud()
+    let mac = CloudSync(store: store) { cloud }
+    await mac.start()
+    try await mac.syncNow()
+    var names = Set<String>()
+    for index in 0..<12 { names.insert(rig.id(try await store.createCard(body: "第 \(index) 张").id)) }
+    #expect(await mac.send(recordNames: names))
+    await mac.stop()
+    await cloud.inject(pageSize: 3) { _ in nil }
+
+    let phone = try Fixture()
+    let sync = CloudSync(store: phone.store) { cloud }
+    await sync.start()
+    #expect(try await sync.syncNow() == .incomplete)
+    try await eventually("剩下的自己扫完") { try await phone.store.cards(in: Project.defaultID).count == 12 }
+    try await eventually("扫完算对上了") { try await sync.syncNow() != .incomplete }
+    await sync.stop()
   }
 
   @Test func aPageThatWasNotAppliedDoesNotMoveTheToken() async throws {
