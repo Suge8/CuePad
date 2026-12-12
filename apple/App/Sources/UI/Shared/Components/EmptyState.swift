@@ -55,6 +55,7 @@ struct EmptyState<Action: View>: View {
             HStack(spacing: Spacing.glyph) {
                 if syncing { Spinner(.small) }
                 Text(verbatim: syncing ? String(localized: "正在从 iCloud 同步") : String(localized: title))
+                if syncing { SyncPercent() }
             }
             .font(Typography.emptyTitle)
             .foregroundStyle(palette.ink)

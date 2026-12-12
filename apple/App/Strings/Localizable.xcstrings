@@ -17992,6 +17992,22 @@
         }
       }
     },
+    "正在同步 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncing %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在同步 %@"
+          }
+        }
+      }
+    },
     "正在同步…" : {
       "localizations" : {
         "en" : {
