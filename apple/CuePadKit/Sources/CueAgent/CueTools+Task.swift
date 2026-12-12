@@ -156,14 +156,12 @@ extension CueTools {
     }
   }
 
-  /// 他这一轮说了好几件事时，Cue 用 said 挑出属于这件的几段：只能挑不能改，每段要原样在他的话里（空白不计）。
+  /// said 是 Cue 从他这一轮的原话里摘出的、属于这件的几段（不写是整轮）：只能摘不能改，每段要原样在原话里（空白不计）。
   static func excerpt(_ picked: [String]?, of said: [String]) throws -> [String] {
     guard let picked else { return said }
-    let parts = picked.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-    guard !parts.isEmpty else { return said }
-    guard !said.isEmpty else { throw Failure("他这一轮没有没答的话，said 不写；要交代的写进 body，什么都没建") }
     func bare(_ text: String) -> String { text.filter { !$0.isWhitespace } }
     let whole = bare(said.joined())
+    let parts = picked.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     if let stray = parts.first(where: { !whole.contains(bare($0)) }) {
       throw Failure("said 的「\(stray)」不在他这一轮的原话里，什么都没建：只摘抄原话，一字不改；你自己的话写进 body")
     }

@@ -84,7 +84,7 @@ extension CueStore {
       DeliveryRequest.self,
       where: """
         cardID IN (SELECT value FROM json_each(?))
-          AND sessionBindingRevision IS (SELECT sessionBindingRevision FROM cards WHERE id = deliveryRequests.cardID) AND (
+          AND \(Self.bindingCurrent("deliveryRequests")) AND (
           (mode = '\(DeliveryMode.start.rawValue)' AND status != '\(DeliveryStatus.failed.rawValue)'
             AND \(Self.launchUnclaimed) AND \(Self.latestHandoff("deliveryRequests")))
           OR (mode = '\(DeliveryMode.send.rawValue)' AND status NOT IN ('\(DeliveryStatus.failed.rawValue)', '\(DeliveryStatus.succeeded.rawValue)')))

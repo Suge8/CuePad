@@ -135,6 +135,11 @@ extension CueStore {
     "CASE WHEN json_valid(\(alias).content) THEN json_extract(\(alias).content, '$.token') END"
   }
 
+  /// 这条投送还是那张卡此刻的会话绑定：之后明说绑了别的或解了绑（`bindSession`、`unbindSession`）的，不再算这张卡交出去的会话。
+  static func bindingCurrent(_ alias: String) -> String {
+    "json_extract(\(alias).sessionBindingRevision, '$.id') IS (SELECT json_extract(sessionBindingRevision, '$.id') FROM cards WHERE id = \(alias).cardID)"
+  }
+
   static func latestHandoff(_ alias: String) -> String {
     "\(alias).createdAt = (SELECT MAX(q.createdAt) FROM deliveryRequests q WHERE q.cardID = \(alias).cardID)"
   }
