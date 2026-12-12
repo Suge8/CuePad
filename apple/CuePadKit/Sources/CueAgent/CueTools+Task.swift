@@ -134,7 +134,9 @@ extension CueTools {
       let unstarted = launch == nil ? "" : "，也没开工（它没开工就 start）"
       return .ok("已有没做完的「\(same.heading)」（\(same.id.shortID)），没再建\(dropped)\(unstarted)：同一件事接着用它。")
     }
-    let rest = session == nil ? Self.body(said: try await store.cueSaidInHand(), added: args.string("body"), by: try await store.cueProfile()?.name) : nil
+    let rest = session == nil
+      ? Self.body(said: try Self.excerpt(args.strings("said"), of: try await store.cueSaidInHand()), added: args.string("body"), by: try await store.cueProfile()?.name)
+      : nil
     let top = try await store.createTask(CueLines.joined(title: heading, rest: rest), in: projectID)
     var steps: [UUID] = []
     for step in names { steps.append(try await store.createTask(step, under: top.id).id) }
@@ -152,6 +154,20 @@ extension CueTools {
     } catch {
       return Result(text: text + "没开工：\(Self.message(error))（建好的任务照留，修好后 start）", isError: true)
     }
+  }
+
+  /// 他这一轮说了好几件事时，Cue 用 said 挑出属于这件的几段：只能挑不能改，每段要原样在他的话里（空白不计）。
+  static func excerpt(_ picked: [String]?, of said: [String]) throws -> [String] {
+    guard let picked else { return said }
+    let parts = picked.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    guard !parts.isEmpty else { return said }
+    guard !said.isEmpty else { throw Failure("他这一轮没有没答的话，said 不写；要交代的写进 body，什么都没建") }
+    func bare(_ text: String) -> String { text.filter { !$0.isWhitespace } }
+    let whole = bare(said.joined())
+    if let stray = parts.first(where: { !whole.contains(bare($0)) }) {
+      throw Failure("said 的「\(stray)」不在他这一轮的原话里，什么都没建：只摘抄原话，一字不改；你自己的话写进 body")
+    }
+    return parts
   }
 
   static func body(said: [String], added: String?, by name: String?) -> String? {
