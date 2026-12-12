@@ -11,6 +11,7 @@ struct ChatIndex: View {
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.chatBottomInset) private var bottomInset
+    @Environment(\.skyPage) private var skyPage
     @ScaledMetric(relativeTo: .body) private var row: CGFloat = 32
     @State private var lingering = false
     @State private var open = false
@@ -25,7 +26,9 @@ struct ChatIndex: View {
     static let room: CGFloat = Spacing.tight + width + Spacing.item
     private static let linger: Duration = .milliseconds(2500)
 
-    private var shown: Bool { !keyboard && (!crowded || scrolling || lingering || open) }
+    /// 页底是天时同挤着时一样，停着不显、滚起来才出来：天是花的，停着时淡的那几档记号读不出，只剩此刻那一条亮着，
+    /// 像落在页边的一道划痕（被当成画坏了的一条小横杠）。
+    private var shown: Bool { !keyboard && (!(crowded || skyPage) || scrolling || lingering || open) }
 
     var body: some View {
         EdgeIndex(
@@ -62,16 +65,27 @@ struct ChatIndex: View {
     }
 
     private func mark(_ mark: ChatMark, _ cell: EdgeIndexCell) -> some View {
-        let ink = cell.current ? palette.ink : mark.kind == .boundary ? palette.ink2 : palette.ink3
-        return Group {
-            if mark.kind == .boundary {
-                Circle().frame(width: Self.dot, height: Self.dot)
-            } else {
-                Capsule().frame(width: Self.dash, height: cell.current ? 2.5 : 1.5)
+        Mark(kind: mark.kind, current: cell.current, lit: cell.current || cell.expanded || scrolling || lingering)
+    }
+
+    /// 墨在这里取，不用外面那一层的：收着时压在 Cue 的天上，记号照天上的那一套（`EdgeIndex` 给换的）。
+    private struct Mark: View {
+        let kind: ChatMark.Kind
+        let current: Bool
+        let lit: Bool
+        @Environment(\.palette) private var palette
+
+        var body: some View {
+            Group {
+                if kind == .boundary {
+                    Circle().frame(width: ChatIndex.dot, height: ChatIndex.dot)
+                } else {
+                    Capsule().frame(width: ChatIndex.dash, height: current ? 2.5 : 1.5)
+                }
             }
+            .foregroundStyle(current ? palette.ink : kind == .boundary ? palette.ink2 : palette.ink3)
+            .opacity(lit ? 1 : ChatIndex.restOpacity)
         }
-        .foregroundStyle(ink)
-        .opacity(cell.current || cell.expanded || scrolling || lingering ? 1 : Self.restOpacity)
     }
 
     private func words(_ mark: ChatMark, _ cell: EdgeIndexCell) -> some View {

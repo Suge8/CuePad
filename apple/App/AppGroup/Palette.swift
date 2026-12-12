@@ -142,15 +142,16 @@ struct Palette {
         energy < 0.5 ? thinkingLow.mix(with: thinkingMid, by: energy * 2) : thinkingMid.mix(with: thinkingHigh, by: energy * 2 - 1)
     }
     func thinkingInk(_ energy: Double) -> Color { dark ? thinking(energy).mix(with: .white, by: 0.4) : thinking(energy) }
-    /// 写在这一段天上的字（`onSky`）用哪一套墨、沿字形描的那一圈边是什么色。暗的天（白天的蓝、傍晚、夜里）用夜里那一套浅墨，
-    /// 边同这段天的主色一个色相、深一两格（天抖成每通道四级，边也取在这几级上：蓝天 0055AA 配 0000AA，傍晚 AA55AA 配 550055），在天上不显、压到云上才显；
-    /// 清晨的天是亮的，用白天那一套深墨，边是白。跟着图走，换图时对一遍。
-    func skyInk(_ period: SkyPeriod) -> (scheme: ColorScheme, edge: Color) {
+    /// 写在这一段天上的字（`onSky`）用哪一套墨、沿字形描的那一圈边是什么色、多宽（点）。边只托字、不抢字：同这段天的主色一个色相、比它深，在天上不显。
+    /// 暗的天（白天的蓝、夜里）用夜里那一套浅墨，边一个点宽，压到云上字还是字；清晨的天是亮的，用白天那一套深墨，边是白。
+    /// 傍晚也是浅墨，可它的天从紫一路亮到粉、橙，边到哪都看得见：深紫红、一个点宽时把字吃粗了、锯齿明显，像描了边的贴纸字；所以收到半个点、颜色只比天深一档。
+    /// 跟着图走，换图时对一遍。
+    func skyInk(_ period: SkyPeriod) -> (scheme: ColorScheme, edge: Color, width: CGFloat) {
         switch period {
-        case .day: (.dark, Color(hex: 0x0000AA))
-        case .dusk: (.dark, Color(hex: 0x550055))
-        case .night: (.dark, Color(hex: 0x000000))
-        case .dawn: (.light, Color(hex: 0xFFFFFF))
+        case .day: (.dark, Color(hex: 0x0000AA), 1)
+        case .dusk: (.dark, Color(hex: 0x800080), 0.5)
+        case .night: (.dark, Color(hex: 0x000000), 1)
+        case .dawn: (.light, Color(hex: 0xFFFFFF), 1)
         }
     }
 
