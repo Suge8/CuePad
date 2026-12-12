@@ -125,8 +125,8 @@ extension Motion {
 
 #if os(iOS)
 extension Motion.Fade {
-    @MainActor static func animate(_ changes: @escaping () -> Void) {
-        UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], animations: changes)
+    @MainActor static func animate(delay: TimeInterval = 0, _ changes: @escaping () -> Void) {
+        UIView.animate(withDuration: duration, delay: delay, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], animations: changes)
     }
 }
 #endif

@@ -76,8 +76,9 @@ private struct PageEndsFade: ViewModifier {
                         .frame(height: clearance > 0 ? Spacing.replyBottom + bottom : 0)
                 }
                 .ignoresSafeArea()
-                // 页头让开、回来是淡的（`BarFade`），顶上这一截跟着它一起换
-                .animation(Motion.fade, value: ledge == nil)
+                // 页头让开、回来是淡的（`BarFade`、`Yield`），顶上这一截同它错开半拍，不一起换：页头回来时对话先让开（`yield`）、页头晚半拍进来，
+                // 页头让开时对话等它淡掉一半再露出来。一起换的话，中间那几帧半透明的字压在半透明的返回钮与胶囊上
+                .animation(ledge == nil ? Motion.fade.delay(Motion.Fade.yield) : Motion.yield, value: ledge == nil)
             }
             .onGeometryChange(for: [CGFloat].self) { [$0.safeAreaInsets.top, $0.safeAreaInsets.bottom] } action: { (top, bottom) = ($0[0], $0[1]) }
         } else {
