@@ -52,7 +52,8 @@ struct BarFade: UIViewControllerRepresentable {
             let alpha: CGFloat = hidden ? Self.away : 1
             DebugHooks.barFaded(hidden, navigation: navigationController)
             guard animated else { return bar.alpha = alpha }
-            Motion.Fade.animate { bar.alpha = alpha }
+            // 回来晚半拍：对话先从它底下让开（`fadesAtPageEnds`），不然头几帧半透明的字压在半透明的钮上
+            Motion.Fade.animate(delay: hidden ? 0 : Motion.Fade.yield) { bar.alpha = alpha }
         }
     }
 }

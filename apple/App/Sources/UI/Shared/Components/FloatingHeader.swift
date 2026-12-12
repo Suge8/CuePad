@@ -203,7 +203,8 @@ private struct Yield: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(hidden ? 0 : 1)
-            .animation(Motion.fade, value: hidden)
+            // 回来晚半拍，同 `BarFade`
+            .animation(hidden ? Motion.fade : Motion.fade.delay(Motion.Fade.yield), value: hidden)
             .allowsHitTesting(!hidden)
             .readerHidden(hidden)
     }
