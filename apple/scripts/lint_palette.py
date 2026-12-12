@@ -5,6 +5,8 @@
 # 用法（lint.sh 在 apple 目录里调）：lint_palette.py <Palette.swift> <landing base.css> <AccentColor 的 Contents.json>
 import json, re, sys
 palette, css, accent = (open(p).read() for p in sys.argv[1:])
+# 写在天上另取的那一档（`if onSky … { return … }` 的一行）落地页与色集都没有，不对
+palette = re.sub(r"^\s*if onSky.*\{ return .* \}\n", "", palette, flags=re.M)
 
 def side(expr, dark):
     "色板里一档的值：('#rrggbb', 1.0) 或 (底色令牌名, 透明度)；认不出返回 None"
