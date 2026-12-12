@@ -44,6 +44,7 @@ actor SyncCoordinator {
     var status = SyncStatus.starting
     var sending = false
     var catchingUp = false
+    var catchUpProgress: Double?
     var holding: Hold?
     var reconciled = false
     var issues: [SyncIssue] = []
@@ -64,7 +65,7 @@ actor SyncCoordinator {
       let shown = shown(accountUnconfirmed: accountUnconfirmed)
       return SyncState(
         status: shown, busy: shown == .idle && (sending || catchingUp || holding?.server == true), issues: issues, alerts: alerts, catchingUp: catchingUp,
-        reconciled: reconciled, filesOverQuota: filesHeldUntil != nil)
+        catchUpProgress: catchUpProgress, reconciled: reconciled, filesOverQuota: filesHeldUntil != nil)
     }
   }
 
@@ -156,7 +157,14 @@ actor SyncCoordinator {
     return stale
   }
 
-  func setCatchingUp(_ busy: Bool) { facts.catchingUp = busy }
+  func setCatchingUp(_ busy: Bool) {
+    var next = facts
+    next.catchingUp = busy
+    if !busy { next.catchUpProgress = nil }
+    facts = next
+  }
+
+  func setCatchUpProgress(_ fraction: Double) { facts.catchUpProgress = fraction }
 
   func token() async throws -> Data? {
     let token = try await store.syncState(ZonePuller.tokenKey)

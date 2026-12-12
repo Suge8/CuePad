@@ -183,8 +183,8 @@ actor ZonePuller {
     return !found.isEmpty || !gone.isEmpty
   }
 
-  /// 按记录名分批取当前版本落库，交回服务器上还在的。`landed`：每批落库后交出这一批的最后一条。
-  private func fetch(_ wanted: [CKRecord.ID], landed: ((CKRecord.ID) async throws -> Void)? = nil) async throws -> [CKRecord] {
+  /// 按记录名分批取当前版本落库，交回服务器上还在的。`landed`：每批落库后交出这一批要的那些。
+  private func fetch(_ wanted: [CKRecord.ID], landed: (([CKRecord.ID]) async throws -> Void)? = nil) async throws -> [CKRecord] {
     var fetched: [CKRecord] = []
     for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
       let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
@@ -194,7 +194,7 @@ actor ZonePuller {
       try live()
       try await coordinator.pulled(records, [])
       fetched += records
-      if let last = ids.last { try await landed?(last) }
+      try await landed?(ids)
     }
     return fetched
   }
@@ -226,8 +226,14 @@ actor ZonePuller {
     let wanted = try await differingOnServer(seen, refetching: Set(refetching.keys), through: through)
     SyncCoordinator.syncLog.notice(
       "追赶：列出 \(seen.count, privacy: .public) 条用了 \(ContinuousClock.now - began, privacy: .public)，要取 \(wanted.count, privacy: .public) 条；补列的表 \(refetching.count, privacy: .public) 张，上次取到 \(through ?? "（从头）", privacy: .public)")
-    let found = Set(try await fetch(wanted) { [coordinator] last in
-      guard !refetching.isEmpty else { return }
+    // 几成按云端的全部记录算，不按这一次要取的算：被打断后再来接着上次的数往上走，不从零开始
+    let reports = wanted.count > CloudKitLimits.recordsPerRequest
+    var left = wanted.count
+    if reports { await coordinator.setCatchUpProgress(1 - Double(left) / Double(seen.count)) }
+    let found = Set(try await fetch(wanted) { [coordinator] batch in
+      left -= batch.count
+      if reports { await coordinator.setCatchUpProgress(1 - Double(left) / Double(seen.count)) }
+      guard !refetching.isEmpty, let last = batch.last else { return }
       // 这一批里也有版本不同才取的、名字在上次取到的那条之前的：记下的那条只往后走
       let reached = max(through ?? "", last.recordName)
       through = reached

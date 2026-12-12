@@ -65,7 +65,9 @@ private struct SyncRow: View {
 
     /// 组标题已是"iCloud 同步"，行名直接写现状。
     private func title(_ summary: SyncSummary) -> String {
-        fix == .issues ? String(localized: "\(summary.title)，\(services.syncing.state.issues.count) 条记录没能同步") : summary.title
+        if fix == .issues { return String(localized: "\(summary.title)，\(services.syncing.state.issues.count) 条记录没能同步") }
+        if summary == .syncing, let fraction = services.syncing.state.catchUpProgress { return String(localized: "正在同步 \(SyncPercent.text(fraction))") }
+        return summary.title
     }
 
     private func status(_ summary: SyncSummary) -> Dotted? {

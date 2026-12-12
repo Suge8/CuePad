@@ -21,6 +21,7 @@ extension DebugScene {
     /// 这些替身都当已和 iCloud 对过。
     /// `-CuePadSync blips`：已同步，之后像一句句传上去那样反复报一小段同步中（`BlipSync`），看设置里同步那一行闪不闪；
     /// `-CuePadSync catchup`：反复像回到前台那样对一遍（长短各一次），看页头、空态的"正在同步"怎么进出；
+    /// `-CuePadSync refetch`：升级后补拉的那一遍，一直在追赶、几成一批批往上涨（约半分钟走完再从头来），看"正在同步"后面的百分比；
     /// `-CuePadSync flaky`：反复连不上 iCloud 又恢复（长短各一次），看同步到不了 Mac 的提醒点怎么进出。
     /// `-CuePadSync newmac`：换新 Mac 的第一遍同步，先报同步中、还没对过，`-CuePadReconcileSeconds`（默认 8）秒后带回 Cue 在「Mac Studio」上运行、
     /// 那台醒着，才报对过（`NewMacSync`）；秒数给得比实例活得久（如 3600）就一直在等。
@@ -54,6 +55,7 @@ extension DebugScene {
         case "arrive": .custom(ArrivingSync())
         case "blips": .custom(BlipSync(.upload))
         case "catchup": .custom(BlipSync(.catchup))
+        case "refetch": .custom(RefetchSync())
         case "flaky": .custom(BlipSync(.offline))
         case "newmac": .custom(NewMacSync(seconds: args.reconcileSeconds ?? 8))
         default: .iCloud
@@ -73,6 +75,29 @@ extension DebugScene {
                 let task = Task {
                     await Task.wait(for: .seconds(seconds))
                     continuation.yield(SyncState(status: .idle, issues: [], reconciled: true))
+                }
+                continuation.onTermination = { _ in task.cancel() }
+            }
+        }
+    }
+
+    nonisolated final class RefetchSync: StandInSyncing {
+        static let batches = 40
+        static let perBatch = Duration.milliseconds(700)
+
+        var stateUpdates: AsyncStream<SyncState> {
+            AsyncStream { continuation in
+                let task = Task {
+                    while !Task.isCancelled {
+                        continuation.yield(SyncState(status: .idle, busy: true, issues: [], catchingUp: true))
+                        await Task.wait(for: .seconds(3))
+                        for batch in 0..<Self.batches {
+                            continuation.yield(SyncState(status: .idle, busy: true, issues: [], catchingUp: true, catchUpProgress: Double(batch) / Double(Self.batches)))
+                            await Task.wait(for: Self.perBatch)
+                        }
+                        continuation.yield(SyncState(status: .idle, issues: [], reconciled: true))
+                        await Task.wait(for: .seconds(2))
+                    }
                 }
                 continuation.onTermination = { _ in task.cancel() }
             }
