@@ -4,8 +4,8 @@ import SwiftUI
 
 /// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、照常活着（不停、不重读），只是糊开，一片天色（`SidebarVeil`）连同侧栏从左边铺到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
-/// 几格都挂着、不在眼前的藏起（读屏读不到藏着的）：眼前那格先建，别的等第一帧上屏后逐格建好（同侧栏；冷启动时开门那一幕还盖着窗口，
-/// 它由 Core Animation 在进程外画，主线程忙着也不掉帧），第一次换过去不再当场建整页（进展页在模拟器上要 440 毫秒，压在点的那一下）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
+/// 几格都挂着、不在眼前的藏起（读屏读不到藏着的）：去过的那几格，与预热开始后（`Workspace.prewarmed`）全部；藏着时先读好数据（`pagePrefetch`），
+/// 第一次换过去只是露出来（进展页现建要 440 毫秒，模拟器）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
 /// 否决过系统的 `TabView`（藏掉它自己的栏）：窗口关掉后 UIKit 还攥着它那一层，连带整棵视图、工作区与资料库不放
 /// （iOS 27 模拟器，`leaks --traceTree`：库 ← 工作区 ← 回复框的文本视图 ← UIKit 的待更新集合；换成这样挂就放掉）。
@@ -15,8 +15,7 @@ struct NarrowRoot: View {
     @Environment(\.palette) private var palette
     @State private var slide = NarrowSlide()
     @State private var keyboardUp = false
-    @State private var firstFrameDrawn = false
-    @State private var mounted: Set<NarrowTab> = []
+    @State private var visited: Set<NarrowTab> = []
     /// 哪几格的根页此刻把画铺到了底栏后面（`NarrowFloorCovered`）：几格都挂着，各报各的，底栏按眼前那一格取。
     @State private var pictured: Set<NarrowTab> = []
 
@@ -37,9 +36,9 @@ struct NarrowRoot: View {
                         .readerHidden(true)
                 }
                 .readerHidden(open)
-            // 藏着的侧栏不进启动的第一帧：真机（17 Pro）冷启动排第一帧要 1.15 秒，它在里面；等第一页上屏再排，划出来时照样已经在。
+            // 藏着的侧栏不进启动的第一帧（真机 17 Pro 冷启动排第一帧要 1.15 秒），预热时再排，拉出来时已经在。
             // 藏着时先把展开的项目底下的会话读好（`pagePrefetch`）：不然第一次拉出来的那一帧在主线程上读库，起步卡一下、行在滑的半路冒出来
-            if open || firstFrameDrawn {
+            if open || progress > 0 || workspace.prewarmed {
                 NarrowSidebar()
                     .visualEffect { effect, proxy in effect.offset(x: NarrowSlide.shift(progress, in: proxy.size.width, lead: proxy.safeAreaInsets.leading)) }
                     .allowsHitTesting(progress == 1)
@@ -50,14 +49,6 @@ struct NarrowRoot: View {
         }
         .gesture(NarrowPan(slide: slide, workspace: workspace, reduceMotion: reduceMotion))
         .sensoryFeedback(.impact(weight: .light), trigger: open)
-        .task {
-            await NextFrame.drawn()
-            firstFrameDrawn = true
-            for tab in NarrowTab.allCases {
-                await NextFrame.drawn()
-                mounted.insert(tab)
-            }
-        }
         .onChange(of: open, initial: true) { old, open in
             slide.set(open: open, reduceMotion: reduceMotion)
             if open { Self.dropKeyboard() }
@@ -73,7 +64,7 @@ struct NarrowRoot: View {
         let current = workspace.narrowTab
         return ZStack {
             ForEach(NarrowTab.allCases, id: \.self) { tab in
-                if tab == current || mounted.contains(tab) {
+                if tab == current || visited.contains(tab) || workspace.prewarmed {
                     NarrowStack(tab: tab)
                         .opacity(tab == current ? 1 : 0)
                         .allowsHitTesting(tab == current)
@@ -85,10 +76,12 @@ struct NarrowRoot: View {
             }
         }
         .onChange(of: current, initial: true) {
-            mounted.insert(current)
+            visited.insert(current)
             // 藏起的那一格里不留着键盘
             Self.dropKeyboard()
         }
+        // 一直为真、不随换格翻：翻一次环境，两格里整页的文字、按钮、玻璃都跟着重算（换格从 44 涨到 60 毫秒，模拟器）
+        .environment(\.pagePrefetch, true)
         .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
         .overlay(alignment: .bottom) {
             NarrowTabBar(overPicture: pictured.contains(current) && workspace.mainRoute == current.root)

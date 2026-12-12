@@ -6,7 +6,7 @@ struct BoardTaskCard: View {
     let column: TaskBoard.Column
     let project: Project?
     var moves = true
-    var openShot: (PreviewOpening) -> Void = { _ in }
+    @Binding var opened: PreviewOpening?
     @State private var check = TaskCheck()
     @Environment(Workspace.self) private var workspace
     @Environment(\.boardRow) private var row
@@ -23,7 +23,7 @@ struct BoardTaskCard: View {
         let hero = column == .done && !row ? item.shot : nil
         framed {
             VStack(alignment: .leading, spacing: 0) {
-            if let hero { BoardShot(shot: hero, group: task.id.uuidString, hero: true, open: openShot).padding(.top, TaskMetrics.cardPadding) }
+            if let hero { BoardShot(shot: hero, group: task.id.uuidString, hero: true, open: { opened = $0 }).padding(.top, TaskMetrics.cardPadding) }
             BoardCardLayout(advancing: advancing, pulse: pulse, moves: moves, project: project, note: note, session: item.agent?.state, compact: column.light) {
                 if task.isPinned { BoardPin() }
                 title(resting: pulse.tier == .resting && advancing)
@@ -34,7 +34,7 @@ struct BoardTaskCard: View {
                 if column == .todo, let start = next.flatMap({ $0.starts ? $0 : nil }) { TaskNextMark(next: start) }
                 #endif
             } trailing: {
-                if hero == nil, let shot = item.shot { BoardShot(shot: shot, group: task.id.uuidString, open: openShot) }
+                if hero == nil, let shot = item.shot { BoardShot(shot: shot, group: task.id.uuidString, open: { opened = $0 }) }
             }
             }
             .boardCard(column, running: moves && pulse.isRunning)
@@ -98,7 +98,7 @@ struct BoardTaskCard: View {
     @ViewBuilder private var menu: some View {
         let session = item.agent?.state
         if let shot = item.shot {
-            Section { Button(LocalizedStringResource("看成果", table: "Menu"), icon: .looked) { openShot(BoardShot.opening(shot, group: task.id.uuidString)) } }.menuIcons()
+            Section { Button(LocalizedStringResource("看成果", table: "Menu"), icon: .looked) { opened = BoardShot.opening(shot, group: task.id.uuidString) } }.menuIcons()
         }
         CardActions(card: task, opens: session != nil, session: session)
     }
