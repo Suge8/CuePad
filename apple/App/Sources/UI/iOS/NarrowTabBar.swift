@@ -22,8 +22,6 @@ struct NarrowTabBar: View {
     /// 这一排的下沿探进安全区这么多：贴着安全区上沿摆的话离屏幕底边太远，像悬着（系统的底栏也探进去）
     private static let sink: CGFloat = 10
     static let clearance = lens.height + Spacing.tight * 2 - sink
-    /// 这一排图形的中线在安全区下沿以上多高：页的内容淡到这里为止（`NarrowFloor`）。
-    static let middle = clearance - Spacing.tight - lens.height / 2
 
     var body: some View {
         let tabs = NarrowTab.allCases

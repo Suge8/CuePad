@@ -1,32 +1,32 @@
 #if os(iOS)
 import SwiftUI
 
-/// 每一页的底边：底栏那一排的图形是裸放的，滚到这里的内容慢慢淡掉、到那排图形的中线淡完，不被一条直线切断，也不从图形底下清楚地穿过。
-/// 淡的只是滚过去的那一截，停着的内容不碰：列表的末尾停在底栏上方，从那里往下淡（这一个，盖一层页底色，`RouteView`）；
-/// 对话的最新一行停在回复框上方，从回复框的上沿就开始淡（`fadesAtPageEnds`，遮罩，`FloatingReply`）：回复框是玻璃，内容照常从它底下透出来，只是越往下越淡。
-/// 否决过对话切在回复框半高处：玻璃是透的，那一刀看得见（被说"直接截断"）；淡的那一截短了也被说突然。
+/// 每一页的底边：底栏那一排的图形是裸放的，滚到这里的内容不被一条直线切断，也不清楚地从图形底下穿过：从停着的内容的下沿起慢慢变透，
+/// 到图形的中线只剩一成半、往下淡完。列表与对话是同一条线、同一条曲线：
+/// 列表的末尾停在底栏上方，对话的回复框下沿也在那条线上（`start`）；回复框是玻璃，对话照常从它底下透出来，过了它的下沿才淡。
+/// 做法两种，画出来一样：列表盖一层页底色（这一个，`RouteView`），对话用遮罩（`fadesAtPageEnds`，`FloatingReply`）。
 /// 列表不用遮罩：遮罩要把整页连同页头的玻璃另画一遍。对话用不了盖颜色：盖在回复框上面会把它染了，Cue 页的底又是天空。
+/// 否决过的：对话从回复框的上沿就淡（回复框底下、它与底栏之间空着一截，和列表的那条线对不上）、切在回复框半高处（玻璃是透的，那一刀看得见）；
+/// 列表在图形的中线就盖满（短而急，看着是一条压在卡上的色带，不是内容自己变透）。
 struct NarrowFloor: View {
     let color: Color
 
     var body: some View {
-        VStack(spacing: 0) {
-            LinearGradient(stops: Self.fade(in: color, steep: 2), startPoint: .top, endPoint: .bottom).frame(height: Self.rise)
-            color.ignoresSafeArea(edges: .bottom)
-        }
-        .frame(height: Self.rise + NarrowTabBar.middle)
-        .allowsHitTesting(false)
-        .readerHidden(true)
+        LinearGradient(stops: Self.fade(in: color), startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: .bottom)
+            .frame(height: Self.start)
+            .allowsHitTesting(false)
+            .readerHidden(true)
     }
 
-    /// 列表淡掉的那一截多高：从底栏图形的中线到列表末尾停的那条线再上去一档。
-    static let rise = NarrowTabBar.clearance - NarrowTabBar.middle + Spacing.replyBottom
+    /// 淡掉的那一截从哪起：停着的内容的下沿，在安全区下沿以上这么高；往下到屏幕底边淡完。
+    static let start = NarrowTabBar.clearance + Spacing.replyBottom
 
     /// 从上到下淡掉的那一截，两头都是平的（看不出从哪一行开始淡）：`color` 从没有渐渐盖满（盖在内容上的页底色），`out` 时反过来、从盖满到没有（遮罩）。
-    /// `steep` 越大上半截淡掉得越多：2 是 smoothstep，列表的卡在图形后面慢慢化掉（急了像一层黑涂在卡上）；
-    /// 对话用 4，到回复框下沿只剩半成，字与卡的边线不拖到图形上。
-    static func fade(in color: Color, steep: Double, out: Bool = false) -> [Gradient.Stop] {
-        stride(from: 0.0, through: 1, by: 0.125).map { (t: Double) in
+    /// `steep` 越大上半截淡掉得越多。页底用 6：到底栏图形的上沿还有七成、中线一成半、下沿淡完，字与卡的边线不清楚地压在裸放的图形上；
+    /// 4 时中线还有三成，卡上的小字和图形叠在一起。页顶那一截短，用 4（`PageEndsFade`）。
+    static func fade(in color: Color, steep: Double = 6, out: Bool = false) -> [Gradient.Stop] {
+        stride(from: 0.0, through: 1, by: 0.0625).map { (t: Double) in
             let left: Double = pow(1 - t, steep) * (1 + steep * t)
             return Gradient.Stop(color: color.opacity(out ? left : 1 - left), location: t)
         }
@@ -42,7 +42,7 @@ struct NarrowFloorCovered: PreferenceKey {
 
 extension View {
     /// 对话滚出页的那两头淡掉，不被一条直线切断：
-    /// 手机的那几格里，滚到回复框底下的那一截到底栏为止（见 `NarrowFloor`），往上滚的到页头下沿之前淡完；
+    /// 手机的那几格里，滚过回复框下沿的那一截到屏幕底边淡完（见 `NarrowFloor`），往上滚的到页头下沿之前淡完；
     /// iPad 右侧的 Cue 面板里（`HeaderHost.panel`）只淡顶上：页头是一颗窄胶囊，对话从它两侧一直露到面板顶，到面板的上沿淡完（底下是回复框的玻璃，一直到面板底）。
     /// 别处（宽屏主区的栏）什么都不做。
     func fadesAtPageEnds() -> some View { modifier(PageEndsFade()) }
@@ -52,12 +52,11 @@ private struct PageEndsFade: ViewModifier {
     @Environment(\.narrowBarClearance) private var narrowClearance
     @Environment(\.headerHost) private var host
     @State private var top: CGFloat = 0
+    @State private var bottom: CGFloat = 0
 
     func body(content: Content) -> some View {
-        // 面板里没有底栏：同手机上键盘起来、底栏不在时
+        // 面板里没有底栏：同手机上键盘起来、底栏不在时，底下不淡
         if let clearance = narrowClearance ?? (host == .panel ? 0 : nil) {
-            // 这里已经按底栏让过底边（`RouteView`）：遮罩的下沿从让出的那条线再往下探到图形的中线。键盘起来时底栏不在，不淡
-            let shown = clearance > 0
             content.mask {
                 VStack(spacing: 0) {
                     // 顶上让给页头的那一截里没有整排的玻璃挡着。手机上页头是一颗胶囊加两颗圆钮：对话到页头下沿之前就淡完，从停着的第一行的上沿
@@ -68,13 +67,13 @@ private struct PageEndsFade: ViewModifier {
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
                         .frame(height: head.map { top - $0 + ChatLayout.edge } ?? top)
                     Color.black
-                    LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .top, endPoint: .bottom)
-                        .frame(height: shown ? NarrowFloor.rise + ComposerMetrics.slot : 0)
+                    // 这里已经按底栏让过底边（`RouteView`）：安全区下沿以上 `replyBottom` 是回复框的下沿，从那里淡到屏幕底边
+                    LinearGradient(stops: NarrowFloor.fade(in: .black, out: true), startPoint: .top, endPoint: .bottom)
+                        .frame(height: clearance > 0 ? Spacing.replyBottom + bottom : 0)
                 }
-                .padding(.bottom, shown ? NarrowTabBar.middle - clearance : 0)
-                .ignoresSafeArea(edges: shown ? [.top, .horizontal] : .all)
+                .ignoresSafeArea()
             }
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
+            .onGeometryChange(for: [CGFloat].self) { [$0.safeAreaInsets.top, $0.safeAreaInsets.bottom] } action: { (top, bottom) = ($0[0], $0[1]) }
         } else {
             content
         }
