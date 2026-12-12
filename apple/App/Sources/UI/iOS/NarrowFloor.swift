@@ -42,8 +42,8 @@ struct NarrowFloorCovered: PreferenceKey {
 
 extension View {
     /// 对话滚出页的那两头淡掉，不被一条直线切断：
-    /// 手机的那几格里，滚过回复框下沿的那一截到屏幕底边淡完（见 `NarrowFloor`），往上滚的到页头下沿之前淡完；
-    /// iPad 右侧的 Cue 面板里（`HeaderHost.panel`）只淡顶上：页头是一颗窄胶囊，对话从它两侧一直露到面板顶，到面板的上沿淡完（底下是回复框的玻璃，一直到面板底）。
+    /// 手机的那几格里，滚过回复框下沿的那一截到屏幕底边淡完（见 `NarrowFloor`），往上滚的到页头下沿之前淡完、页头让开时淡进状态栏那一条；
+    /// iPad 右侧的 Cue 面板里（`HeaderHost.panel`）只淡顶上，到面板的上沿淡完（底下是回复框的玻璃，一直到面板底）。
     /// 别处（宽屏主区的栏）什么都不做。
     func fadesAtPageEnds() -> some View { modifier(PageEndsFade()) }
 }
@@ -51,6 +51,7 @@ extension View {
 private struct PageEndsFade: ViewModifier {
     @Environment(\.narrowBarClearance) private var narrowClearance
     @Environment(\.headerHost) private var host
+    @Environment(\.headerLedge) private var ledge
     @State private var top: CGFloat = 0
     @State private var bottom: CGFloat = 0
 
@@ -59,32 +60,28 @@ private struct PageEndsFade: ViewModifier {
         if let clearance = narrowClearance ?? (host == .panel ? 0 : nil) {
             content.mask {
                 VStack(spacing: 0) {
-                    // 顶上让给页头的那一截里没有整排的玻璃挡着。手机上页头是一颗胶囊加两颗圆钮：对话到页头下沿之前就淡完，从停着的第一行的上沿
-                    // （让出的那条线再往下 `ChatLayout.edge`）淡到页头下沿，停着的内容不碰。滑到页头底下的话，半行字从胶囊下沿露出来、
-                    // 钮与胶囊之间的缝里夹着字的碎片（被说“半行字压在页头底下露出来”）；再往上，状态栏按天取白字，浅色的气泡滑到底下白字压白底。
-                    // 面板里页头是一颗窄胶囊，对话从它两侧露到面板顶、到上沿淡完（不淡的话半行字被面板的上沿切掉）
-                    Color.clear.frame(height: head ?? 0)
+                    // 顶上让给页头的那一截（`top`）里没有整排的玻璃挡着，往上滚的对话在这一截里淡掉。淡到哪由页头说（`headerLedge`）：
+                    // 页头挡着时（手机上是一颗胶囊加两颗圆钮）到它的下沿之前淡完，从停着的第一行的上沿（让出的那条线再往下 `ChatLayout.edge`）淡起，
+                    // 停着的内容不碰。滑到页头底下的话，半行字从胶囊下沿露出来、钮与胶囊之间的缝里夹着字的碎片（被说“半行字压在页头底下露出来”）。
+                    // 没有页头挡着时（会话页往上翻、页头让开了；面板里页头是一颗窄胶囊，对话从它两侧露到面板顶）一直淡到顶：
+                    // 手机上到状态栏那一行只剩两成，字不叠在时间上；面板里半行字不被上沿切掉。
+                    // 这两种不能混：页头让开了还按它在的时候裁，顶上那一整截是空的，对话像被一块黑挡住（真机上被说“顶部一大片是黑的”）。
+                    let clear = ledge.map { max(0, top - $0) } ?? 0
+                    Color.clear.frame(height: clear)
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
-                        .frame(height: head.map { top - $0 + ChatLayout.edge } ?? top)
+                        .frame(height: (ledge == nil ? top : top + ChatLayout.edge) - clear)
                     Color.black
                     // 这里已经按底栏让过底边（`RouteView`）：安全区下沿以上 `replyBottom` 是回复框的下沿，从那里淡到屏幕底边
                     LinearGradient(stops: NarrowFloor.fade(in: .black, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: clearance > 0 ? Spacing.replyBottom + bottom : 0)
                 }
                 .ignoresSafeArea()
+                // 页头让开、回来是淡的（`BarFade`），顶上这一截跟着它一起换
+                .animation(Motion.fade, value: ledge == nil)
             }
             .onGeometryChange(for: [CGFloat].self) { [$0.safeAreaInsets.top, $0.safeAreaInsets.bottom] } action: { (top, bottom) = ($0[0], $0[1]) }
         } else {
             content
-        }
-    }
-
-    /// 页头的下沿离屏幕顶多远；面板里是 nil（淡到面板顶）。页自己画的页头底下另让了 `Bars.contentGap`，系统导航栏的下沿就是让出的那条线。
-    private var head: CGFloat? {
-        switch host {
-        case .panel: nil
-        case .page: top - Bars.contentGap
-        case .navigationBar, .column: top
         }
     }
 }
