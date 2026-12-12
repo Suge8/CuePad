@@ -137,6 +137,17 @@ struct Palette {
         energy < 0.5 ? thinkingLow.mix(with: thinkingMid, by: energy * 2) : thinkingMid.mix(with: thinkingHigh, by: energy * 2 - 1)
     }
     func thinkingInk(_ energy: Double) -> Color { dark ? thinking(energy).mix(with: .white, by: 0.4) : thinking(energy) }
+    /// 写在这一段天上的字（`onSky`）用哪一套墨、字底下那一小片天往哪个色上靠。暗的天（白天的蓝、傍晚、夜里）用夜里那一套浅墨，
+    /// 垫天自己的一个深色（天抖成每通道四级，取的是图里本来就有、压得住白字的一格）；清晨的天是亮的，用白天那一套深墨，垫白（一层薄雾）。跟着图走，换图时对一遍。
+    func skyInk(_ period: SkyPeriod) -> (scheme: ColorScheme, shade: Color) {
+        switch period {
+        case .day: (.dark, Color(hex: 0x0000AA))
+        case .dusk: (.dark, Color(hex: 0x5500AA))
+        case .night: (.dark, Color(hex: 0x000000))
+        case .dawn: (.light, Color(hex: 0xFFFFFF))
+        }
+    }
+
     var failure: Color { dark ? Color(hex: 0xF0789E) : Color(hex: 0xAD2B5C) }
     var failureFill: Color { dark ? Color(hex: 0xB8325F) : Color(hex: 0xAD2B5C) }
     var replied: Color {

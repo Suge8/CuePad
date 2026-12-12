@@ -1,33 +1,41 @@
 import CueStore
 import SwiftUI
 
+/// Cue 回你的那一轮经手了哪几处：同动静一样一行一处、挂在轨上（`CueNoteRow`）。
 struct CueTrace: View {
     let touches: [CueActivity.Touch]
+    var stamp: Date?
     @State private var unfolded = DebugHooks.toolsOpen
     @Environment(Workspace.self) private var workspace
 
     static let rows = 3
 
     var body: some View {
-        if touches.count > Self.rows {
-            RisingFold(open: $unfolded, press: .row) {
-                CueNoteRow { DisclosureChevron(open: unfolded) } title: {
-                    if unfolded { Text("收起") } else { Text("还有 \(touches.count - Self.rows + 1) 处") }
+        VStack(alignment: .leading, spacing: 0) {
+            if let stamp { SkyStamp(date: stamp, rail: .below) }
+            if touches.count > Self.rows {
+                RisingFold(open: $unfolded, press: .row) {
+                    CueNoteRow(rail: Rail(above: true)) { DisclosureChevron(open: unfolded) } title: {
+                        if unfolded { Text("收起") } else { Text("还有 \(touches.count - Self.rows + 1) 处") }
+                    }
+                } content: { unfolded in
+                    lines(unfolded ? touches : Array(touches.prefix(Self.rows - 1)), more: true)
                 }
-            } content: { unfolded in
-                lines(unfolded ? touches : Array(touches.prefix(Self.rows - 1)))
+            } else {
+                lines(touches, more: false)
             }
-        } else {
-            VStack(alignment: .leading, spacing: 0) { lines(touches) }
         }
     }
 
-    private func lines(_ shown: [CueActivity.Touch]) -> some View {
-        ForEach(shown.indices, id: \.self) { index in line(shown[index]) }
+    /// `more`：这几行底下还接着展开、收起的那一行。
+    private func lines(_ shown: [CueActivity.Touch], more: Bool) -> some View {
+        ForEach(shown.indices, id: \.self) { index in
+            line(shown[index], rail: Rail(above: stamp != nil || index > 0, below: more || index < shown.count - 1))
+        }
     }
 
-    @ViewBuilder private func line(_ touch: CueActivity.Touch) -> some View {
-        let row = CueNoteRow { Image(Self.icon(touch.kind)) } title: { Text(touch.name) } detail: { touch.verb.map(Text.init) }
+    @ViewBuilder private func line(_ touch: CueActivity.Touch, rail: Rail) -> some View {
+        let row = CueNoteRow(rail: rail) { Image(Self.icon(touch.kind)) } title: { Text(touch.name) } detail: { touch.verb.map(Text.init) }
         if let target = touch.target {
             Button { workspace.open(target) } label: { row }.buttonStyle(.row)
         } else {

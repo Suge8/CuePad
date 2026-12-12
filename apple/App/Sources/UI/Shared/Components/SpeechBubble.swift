@@ -23,7 +23,7 @@ struct SpeechBubble<Menu: View>: View {
         VStack(alignment: .trailing, spacing: look.statusSpacing) {
             UserBubble(stored: said.content, look: look, trip: shown, highlighted: highlight == said.id, fromCue: fromCue, marksTransit: marksTransit, said: said.id) { menu(trip) }
             if case .preparing(let reason) = trip {
-                placed {
+                placed { palette in
                     VStack(alignment: .trailing, spacing: Spacing.tight) {
                         Text(verbatim: reason)
                         Button("撤回", action: remove).buttonStyle(PressStyle(.inline))
@@ -31,7 +31,7 @@ struct SpeechBubble<Menu: View>: View {
                     .font(Typography.caption).foregroundStyle(palette.ink3)
                 }
             } else if let reason = trip.unconfirmedReason {
-                placed {
+                placed { palette in
                     VStack(alignment: .trailing, spacing: Spacing.tight) {
                         Text(verbatim: reason)
                         Button("再说一次…") { confirmingAgain = true }.buttonStyle(PressStyle(.inline))
@@ -39,9 +39,9 @@ struct SpeechBubble<Menu: View>: View {
                     .font(Typography.caption).foregroundStyle(palette.ink3)
                 }
             } else if case .failed(let undelivered) = shown {
-                placed { failedLine(undelivered) }
+                placed { failedLine(undelivered, $0) }
             } else if trip.inTransit, services.speech.reachableSince(said.host) == nil {
-                placed { heldLine(services.syncing.state.status) }
+                placed { heldLine(services.syncing.state.status, $0) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -63,13 +63,13 @@ struct SpeechBubble<Menu: View>: View {
         }
     }
 
-    /// 气泡下面那几行：会话页挨着气泡的右沿；Cue 页压在天上，垫一层玻璃才读得清（`onSky`）
-    @ViewBuilder private func placed(@ViewBuilder _ line: () -> some View) -> some View {
-        if look == .session { line().padding(.trailing, look.statusInset) } else { line().onSky() }
+    /// 气泡下面那几行：会话页挨着气泡的右沿；Cue 页写在天上（`OnSky`），颜色照天上那一套
+    @ViewBuilder private func placed(@ViewBuilder _ line: @escaping (Palette) -> some View) -> some View {
+        if look == .session { line(palette).padding(.trailing, look.statusInset) } else { OnSky(content: line) }
     }
 
     /// 同步不通、到不了 Mac：这句停在“发送中”不会自己失败，说清为什么、怎么办。没开 iCloud 的给一个去设置的钮。
-    private func heldLine(_ status: SyncStatus) -> some View {
+    private func heldLine(_ status: SyncStatus, _ palette: Palette) -> some View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
             Text(verbatim: String(localized: "\(SyncSummary(status).title)：这句先留在这里，连上后自动发出"))
                 .multilineTextAlignment(.trailing)
@@ -81,7 +81,7 @@ struct SpeechBubble<Menu: View>: View {
         .font(Typography.caption).foregroundStyle(palette.ink2)
     }
 
-    private func failedLine(_ undelivered: Undelivered) -> some View {
+    private func failedLine(_ undelivered: Undelivered, _ palette: Palette) -> some View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
             Text(verbatim: undelivered.reason)
                 .multilineTextAlignment(.trailing)

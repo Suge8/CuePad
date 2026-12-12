@@ -44,8 +44,16 @@ struct CueRow: View, Equatable {
     /// 时间与内容排进同一个竖排：并列的两个视图在外面的修饰（`equatable()`、`benchSpot`、过渡）下会被叠到同一处。
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let stamp { ChatTimeMarker(date: stamp).padding(.top, CuePage.stampAbove) }
+            if let stamp, !railed { SkyStamp(date: stamp).onSky().padding(.top, CuePage.stampAbove) }
             item
+        }
+    }
+
+    /// 动静与经过挂在轨上，时间是它们那条轨的头一个节点（各自画，同下面的接上）；气泡前面的时间单独一行。
+    private var railed: Bool {
+        switch row {
+        case .notes, .process: true
+        case .you, .cue, .result: false
         }
     }
 
@@ -56,7 +64,7 @@ struct CueRow: View, Equatable {
                     straddlesDot ? $0[HorizontalAlignment.center] : $0[.trailing] + CueUnreadDot.gap
                 }
             }
-            .padding(.top, stamp != nil ? CuePage.stampBelow : CuePage.gap(before: row.speaker, joined: joined))
+            .padding(.top, stamp == nil ? CuePage.gap(before: row.speaker, joined: joined) : railed ? CuePage.stampAbove : CuePage.stampBelow)
             .background(alignment: .bottom) {
                 if unread {
                     CueEndProbe { visible in seen[row.id] = visible ? row.date : nil }
@@ -84,22 +92,13 @@ struct CueRow: View, Equatable {
         case .result(let message, let task):
             CueSays(message: message, task: task, shots: shots, open: { opened = $0 }, card: true)
         case .notes(let rounds):
-            CueNoteLog(rounds: rounds, settled: settled && !unread)
+            CueNoteLog(rounds: rounds, settled: settled && !unread, stamp: stamp)
         case .process(_, let touches):
-            BubbleWidth(fraction: CueBubble.cueWidth, edge: .leading) {
-                CueTrace(touches: touches).frame(maxWidth: .infinity, alignment: .leading).onSky()
-            }
+            CueTrace(touches: touches, stamp: stamp).frame(maxWidth: .infinity, alignment: .leading).onSky()
         }
     }
 
     private var straddlesDot: Bool { margin < CueUnreadDot.room }
-}
-
-extension View {
-    /// 天空上读不清的一块（经过、动静）垫一层玻璃；气泡自己有底，不再垫。
-    func onSky() -> some View {
-        padding(.vertical, Spacing.tight).padding(.horizontal, Spacing.item).glass(in: .rect(cornerRadius: Radius.sheet))
-    }
 }
 
 struct CueEnding: View {
