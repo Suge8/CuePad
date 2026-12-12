@@ -4,7 +4,8 @@ import SwiftUI
 
 /// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、照常活着（不停、不重读），只是糊开，一片天色（`SidebarVeil`）连同侧栏从左边铺到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
-/// 去过的几格都挂着、不在眼前的藏起（没去过的不建，读屏读不到藏着的）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
+/// 几格都挂着、不在眼前的藏起（读屏读不到藏着的）：眼前那格先建，别的等第一帧上屏后逐格建好（同侧栏；冷启动时开门那一幕还盖着窗口，
+/// 它由 Core Animation 在进程外画，主线程忙着也不掉帧），第一次换过去不再当场建整页（进展页在模拟器上要 440 毫秒，压在点的那一下）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
 /// 否决过系统的 `TabView`（藏掉它自己的栏）：窗口关掉后 UIKit 还攥着它那一层，连带整棵视图、工作区与资料库不放
 /// （iOS 27 模拟器，`leaks --traceTree`：库 ← 工作区 ← 回复框的文本视图 ← UIKit 的待更新集合；换成这样挂就放掉）。
@@ -15,7 +16,7 @@ struct NarrowRoot: View {
     @State private var slide = NarrowSlide()
     @State private var keyboardUp = false
     @State private var firstFrameDrawn = false
-    @State private var visited: Set<NarrowTab> = []
+    @State private var mounted: Set<NarrowTab> = []
     /// 哪几格的根页此刻把画铺到了底栏后面（`NarrowFloorCovered`）：几格都挂着，各报各的，底栏按眼前那一格取。
     @State private var pictured: Set<NarrowTab> = []
 
@@ -52,6 +53,10 @@ struct NarrowRoot: View {
         .task {
             await NextFrame.drawn()
             firstFrameDrawn = true
+            for tab in NarrowTab.allCases {
+                await NextFrame.drawn()
+                mounted.insert(tab)
+            }
         }
         .onChange(of: open, initial: true) { old, open in
             slide.set(open: open, reduceMotion: reduceMotion)
@@ -68,7 +73,7 @@ struct NarrowRoot: View {
         let current = workspace.narrowTab
         return ZStack {
             ForEach(NarrowTab.allCases, id: \.self) { tab in
-                if tab == current || visited.contains(tab) {
+                if tab == current || mounted.contains(tab) {
                     NarrowStack(tab: tab)
                         .opacity(tab == current ? 1 : 0)
                         .allowsHitTesting(tab == current)
@@ -80,7 +85,7 @@ struct NarrowRoot: View {
             }
         }
         .onChange(of: current, initial: true) {
-            visited.insert(current)
+            mounted.insert(current)
             // 藏起的那一格里不留着键盘
             Self.dropKeyboard()
         }
