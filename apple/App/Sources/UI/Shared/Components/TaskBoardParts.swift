@@ -13,7 +13,6 @@ struct BoardColumn: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardMoves) private var moves
     @Environment(\.cardDrags) private var drags
-    @PageActive private var active
     @Environment(\.boardBlank) private var blank
     @State private var opened: PreviewOpening?
     #if os(iOS)
@@ -51,7 +50,7 @@ struct BoardColumn: View {
     private var lift: BoardLift {
         let cards = board.draggables(column)
         func stage(_ point: CGPoint) -> CGPoint { moves.map { CGPoint(x: point.x - $0.origin.x, y: point.y - $0.origin.y) } ?? point }
-        return BoardLift(enabled: active, hits: { moves?.card(at: stage($0), among: cards) != nil }, began: { point in
+        return BoardLift(hits: { moves?.card(at: stage($0), among: cards) != nil }, began: { point in
             guard let moves, let hit = moves.card(at: stage(point), among: cards), let face = face(hit.flight) else { return false }
             return moves.lift(hit.card, id: hit.flight, at: stage(point), face: face, row: row)
         }, moved: { moves?.drag(to: stage($0), on: board, row: row) }, ended: { released in
@@ -188,7 +187,7 @@ struct BoardColumn: View {
     }
 
     private func taskFace(_ item: TaskBoard.Item, in column: TaskBoard.Column, moves: Bool) -> some View {
-        BoardTaskCard(item: item, column: column, project: glyph(item.project), moves: moves) { opened = $0 }.boardDim(project: item.task.projectID)
+        BoardTaskCard(item: item, column: column, project: glyph(item.project), moves: moves, opened: $opened).boardDim(project: item.task.projectID)
     }
 
     private func sessionFace(_ agent: SessionListItem, of work: TaskBoard.Work, moves: Bool) -> some View {

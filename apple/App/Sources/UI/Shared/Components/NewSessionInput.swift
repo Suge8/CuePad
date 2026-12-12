@@ -10,6 +10,8 @@ struct NewSessionInput: View {
     @State private var draft: ComposerDraft
     @State private var agents: MacAgents?
     @FocusState private var focused: Bool
+    /// 预热时（`Prewarm`）建在看不见的地方、不在前台：不接着上次开会话的进度，也不要键盘
+    @PageActive private var active
 
     init(start: SessionStart) {
         self.start = start
@@ -48,6 +50,7 @@ struct NewSessionInput: View {
         .disabled(launching.inFlight(at: services.speech))
         .confirmsLaunchAgain(launching)
         .onAppear {
+            guard active else { return }
             workspace.resume(.form, opened: Workspace.entering(start))
             #if os(iOS)
             focused = true
@@ -56,6 +59,7 @@ struct NewSessionInput: View {
         #if os(macOS)
         .task {
             // 浮层出现的那一帧文字区还没进窗口的响应链：下一帧再接键盘
+            guard active else { return }
             await NextFrame.wait()
             focused = true
         }

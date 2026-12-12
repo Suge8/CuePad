@@ -7,7 +7,7 @@ import UIKit.UIGestureRecognizerSubclass
 /// 比半秒短这么多仍不误触：手指落下就滑的归滚动（0.2 秒里挪出了容许范围，这里就不认了）。
 /// 垫在那一列底下的一个空视图，手势挂在窗口上。
 struct BoardLift: UIViewRepresentable {
-    let enabled: Bool
+    @PageActive private var enabled
     let hits: (CGPoint) -> Bool
     let began: (CGPoint) -> Bool
     let moved: (CGPoint) -> Void
