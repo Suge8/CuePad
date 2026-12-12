@@ -24,7 +24,7 @@ extension CueStore {
 
   public func handedSessions() throws -> [UUID: AgentHandoff] {
     let handOff = "r.cardID IS NOT NULL AND (r.mode = 'start' OR (r.targetRef IS NOT NULL AND r.mode IN (\(sqlList(DeliveryMode.toSession)))))"
-      + " AND \(Self.latestHandoff("r"))"
+      + " AND \(Self.latestHandoff("r")) AND \(Self.bindingCurrent("r"))"
     let rows = try db.query(
       """
       SELECT r.cardID, r.targetRef, NULL, 0 AS rank FROM deliveryRequests r WHERE \(handOff) AND r.mode != 'start' AND r.status IN (\(DeliveryStatus.openSQL))
