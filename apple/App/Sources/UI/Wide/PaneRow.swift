@@ -59,6 +59,8 @@ struct PaneRow: View {
                     PaneColumn(pane: item.pane, index: item.index, placed: item.placed)
                         .environment(\.headInset, inset(item.index))
                         .environment(\.underCue, leading ? under : 0)
+                        .environment(\.capsuleFrom, item.placed ? workspace.leaving.last { $0.under == item.index }.flatMap { focus.capsuleWidths[$0.pane] } : nil)
+                        .environment(\.wideFocus, focus)
                         #if os(macOS)
                         .pageActive(!(leading && sizes.fill))
                         #endif

@@ -70,6 +70,12 @@ nonisolated struct GitHead: Equatable {
     }
 }
 
+/// 各会话的工作目录上一次读到在哪个分支（会话胶囊读、画）：再点开同一个会话时胶囊一出来就带着分支，不先短一截再撑开。
+@Observable final class GitHeads {
+    static let shared = GitHeads()
+    var known: [String: GitHead] = [:]
+}
+
 extension Workspace {
     /// 会话的工作目录：在线的问桥，不在线的查这台 Mac 的会话索引（刚开的会话可能还没进索引）；会话不在这台 Mac 上时没有。
     func workingDirectory(of session: SessionState) async throws -> URL? {

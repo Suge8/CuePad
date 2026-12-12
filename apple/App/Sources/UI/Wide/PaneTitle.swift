@@ -80,7 +80,7 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
         .font(Typography.toolbarTitle)
         .padding(.horizontal, PaneCell.inset)
         .frame(height: Chrome.control)
-        .glass(in: .capsule)
+        .modifier(CapsuleSpan(pane: handle))
     }
 
     #if os(macOS)
@@ -117,6 +117,50 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
 
     private var label: some View {
         Text(verbatim: title).foregroundStyle(palette.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 原地换下另一块的（点另一个会话），胶囊从那一块胶囊的宽（`capsuleFrom`，`PaneRow` 给）走到自己的宽：变短就缩、变长就伸，不各自从头出现。
+/// 走的只是胶囊，内容从头就按自己的宽排在左边：多出的空在右边，还没长到的被胶囊裁掉。被换下的那一块撤掉之前（这一排落定，`Workspace.leaving`）
+/// 内容不接受更窄的宽（`fixedSize`）：外面是按胶囊此刻的宽来摆它的，照那个宽排的话名字先被压成省略号、再一点点放开。之后窄块里的长名字照常截断。
+private struct CapsuleSpan: ViewModifier {
+    let pane: WideNavigation.Pane?
+    @State private var progress: CGFloat = 0
+    @Environment(\.capsuleFrom) private var from
+    @Environment(\.wideFocus) private var focus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        SpanLayout(from: from, progress: progress) {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if let pane { focus?.capsuleWidths[pane] = $0 } }
+                .fixedSize(horizontal: from != nil, vertical: false)
+        }
+        .clipShape(.capsule)
+        .glass(in: .capsule)
+        .onAppear { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { progress = 1 } }
+        .onDisappear { if let pane { focus?.capsuleWidths[pane] = nil } }
+    }
+}
+
+/// 只有一个子视图：这一层的宽从 `from` 走到它的宽（`progress`），不超过给的宽；没有 `from` 就是它自己。
+private struct SpanLayout: Layout {
+    let from: CGFloat?
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(proposal)
+        guard let from else { return size }
+        return CGSize(width: min(from + (size.width - from) * progress, proposal.width ?? .infinity), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: proposal)
     }
 }
 
@@ -210,6 +254,9 @@ struct HeadTool: View {
 extension EnvironmentValues {
     @Entry var headInset = EdgeInsets(top: 0, leading: Spacing.page, bottom: 0, trailing: Spacing.page)
     @Entry var underCue: CGFloat = 0
+    /// 这一块原地换下的那一块，胶囊多宽（`PaneRow` 给，`CapsuleSpan` 用）；不是换下别的块来的没有。
+    @Entry var capsuleFrom: CGFloat?
+    @Entry var wideFocus: WideFocus?
 }
 
 /// 点开盖在页上的规则、技能文件的栏头。名字后面那一行垫着最长的状态字：存着、存完来回换时胶囊不变宽。
