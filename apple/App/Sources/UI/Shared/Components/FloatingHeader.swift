@@ -80,8 +80,8 @@ extension EnvironmentValues {
     @Entry var headerTitleLimit: CGFloat?
     /// 页头自己画时在内容顶上让出的高。UIKit 的滚动视图只认系统导航栏，看不到 SwiftUI 的安全区，铺到页头底下的 UIKit 正文按它垫顶
     @Entry var headerClearance: CGFloat = 0
-    /// 页头挡着内容顶上那一截时，它的下沿在内容让出的那条线（顶部安全区的下沿）以上多远：滚上去的对话到它之前淡完（`fadesAtPageEnds`）。
-    /// nil 是此刻没有页头挡着：让开了（会话页往上翻时，`hidden`），或页头是面板里的一颗窄胶囊、挡不住（`HeaderHost.panel`）——对话一直淡到顶。
+    /// 滚上去的对话要在页头下沿之前淡完时（手机的 Cue 页），页头的下沿在内容让出的那条线（顶部安全区的下沿）以上多远（`fadesAtPageEnds`）。
+    /// nil：对话从页头底下过去（会话页），或页头是面板里的一颗窄胶囊。
     @Entry var headerLedge: CGFloat?
 }
 
@@ -104,9 +104,6 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
     let trailing: Trailing
     @State private var grown = false
     @State private var pageWidth: CGFloat?
-    /// 系统导航栏里中间那一块的下沿、内容让出的那条线，都按屏幕算：栏比那一块高，高多少是系统的事，量出来。
-    @State private var barFloor: CGFloat = 0
-    @State private var contentTop: CGFloat = 0
     @Environment(\.headerHost) private var host
     @Environment(Workspace.self) private var workspace
     @Environment(ModalHost.self) private var modals: ModalHost?
@@ -141,14 +138,13 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
                 }
             case .navigationBar:
                 content
-                    .onGeometryChange(for: [CGFloat].self) { [$0.size.width, $0.frame(in: .global).minY] } action: { (pageWidth, contentTop) = ($0[0], $0[1]) }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         // 中间这一项一直在：不在时系统会把标题当普通文字摆回中间。
                         // 系统不给这一项限宽（内容多宽它多宽，长标题伸出屏外、压住两侧的钮）：按页宽让出两侧各一颗钮，放不下的标题截尾
                         ToolbarItem(placement: .principal) {
                             middle.environment(\.headerTitleLimit, pageWidth.map { max(0, $0 - 2 * (FloatingHeaderLayout.margin + FloatingHeaderLayout.slot + Spacing.block)) })
-                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { barFloor = $0 }
                         }
                             .sharedBackgroundVisibility(.hidden)
                         if Trailing.self != EmptyView.self {
@@ -172,14 +168,7 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
 
     private var clearance: CGFloat { row + Bars.contentGap }
 
-    private var ledge: CGFloat? {
-        if hidden { return nil }
-        return switch host {
-        case .page: Bars.contentGap
-        case .navigationBar: max(0, contentTop - barFloor)
-        case .panel, .column: nil
-        }
-    }
+    private var ledge: CGFloat? { host == .page ? Bars.contentGap : nil }
 
     private var middle: some View {
         HStack(spacing: Spacing.item) { center }
@@ -203,8 +192,7 @@ private struct Yield: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(hidden ? 0 : 1)
-            // 回来晚半拍，同 `BarFade`
-            .animation(hidden ? Motion.fade : Motion.fade.delay(Motion.Fade.yield), value: hidden)
+            .animation(Motion.fade, value: hidden)
             .allowsHitTesting(!hidden)
             .readerHidden(hidden)
     }
