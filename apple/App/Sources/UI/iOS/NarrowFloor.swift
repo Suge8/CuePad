@@ -42,7 +42,8 @@ struct NarrowFloorCovered: PreferenceKey {
 
 extension View {
     /// 对话滚出页的那两头淡掉，不被一条直线切断：
-    /// 手机的那几格里，滚过回复框下沿的那一截到屏幕底边淡完（见 `NarrowFloor`），往上滚的到页头下沿之前淡完、页头让开时淡进状态栏那一条；
+    /// 手机的那几格里，滚过回复框下沿的那一截到屏幕底边淡完（见 `NarrowFloor`）；往上滚的，会话页里从页头的玻璃底下照常过去、只在状态栏那一条里淡掉，
+    /// Cue 页里到名牌下沿之前淡完（`headerLedge`）；
     /// iPad 右侧的 Cue 面板里（`HeaderHost.panel`）只淡顶上，到面板的上沿淡完（底下是回复框的玻璃，一直到面板底）。
     /// 别处（宽屏主区的栏）什么都不做。
     func fadesAtPageEnds() -> some View { modifier(PageEndsFade()) }
@@ -52,6 +53,7 @@ private struct PageEndsFade: ViewModifier {
     @Environment(\.narrowBarClearance) private var narrowClearance
     @Environment(\.headerHost) private var host
     @Environment(\.headerLedge) private var ledge
+    @Environment(\.statusBarBottom) private var statusBar
     @State private var top: CGFloat = 0
     @State private var bottom: CGFloat = 0
 
@@ -60,30 +62,35 @@ private struct PageEndsFade: ViewModifier {
         if let clearance = narrowClearance ?? (host == .panel ? 0 : nil) {
             content.mask {
                 VStack(spacing: 0) {
-                    // 顶上让给页头的那一截（`top`）里没有整排的玻璃挡着，往上滚的对话在这一截里淡掉。淡到哪由页头说（`headerLedge`）：
-                    // 页头挡着时（手机上是一颗胶囊加两颗圆钮）到它的下沿之前淡完，从停着的第一行的上沿（让出的那条线再往下 `ChatLayout.edge`）淡起，
-                    // 停着的内容不碰。滑到页头底下的话，半行字从胶囊下沿露出来、钮与胶囊之间的缝里夹着字的碎片（被说“半行字压在页头底下露出来”）。
-                    // 没有页头挡着时（会话页往上翻、页头让开了；面板里页头是一颗窄胶囊，对话从它两侧露到面板顶）一直淡到顶：
-                    // 手机上到状态栏那一行只剩两成，字不叠在时间上；面板里半行字不被上沿切掉。
-                    // 这两种不能混：页头让开了还按它在的时候裁，顶上那一整截是空的，对话像被一块黑挡住（真机上被说“顶部一大片是黑的”）。
-                    let clear = ledge.map { max(0, top - $0) } ?? 0
-                    Color.clear.frame(height: clear)
+                    Color.clear.frame(height: head.clear)
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
-                        .frame(height: (ledge == nil ? top : top + ChatLayout.edge) - clear)
+                        .frame(height: head.fade)
                     Color.black
                     // 这里已经按底栏让过底边（`RouteView`）：安全区下沿以上 `replyBottom` 是回复框的下沿，从那里淡到屏幕底边
                     LinearGradient(stops: NarrowFloor.fade(in: .black, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: clearance > 0 ? Spacing.replyBottom + bottom : 0)
                 }
                 .ignoresSafeArea()
-                // 页头让开、回来是淡的（`BarFade`、`Yield`），顶上这一截同它错开半拍，不一起换：页头回来时对话先让开（`yield`）、页头晚半拍进来，
-                // 页头让开时对话等它淡掉一半再露出来。一起换的话，中间那几帧半透明的字压在半透明的返回钮与胶囊上
-                .animation(ledge == nil ? Motion.fade.delay(Motion.Fade.yield) : Motion.yield, value: ledge == nil)
             }
             .onGeometryChange(for: [CGFloat].self) { [$0.safeAreaInsets.top, $0.safeAreaInsets.bottom] } action: { (top, bottom) = ($0[0], $0[1]) }
         } else {
             content
         }
+    }
+
+    /// 顶上从屏幕（面板）上沿起：先空着多高、再淡多高。三种，别并成一种：
+    /// - 会话页（没有 `headerLedge`）：对话从页头底下照常过去，页头是玻璃、字透得过来，四周不留一截空的；只在状态栏那一条里淡掉
+    ///   （那一条没有玻璃挡着，不淡的话字叠在时间、电量上）。这是他定的，不是漏了：在页头下沿之前就淡完的那一版被说"遮住内容太多了"，
+    ///   他要的是"多留点空间、通透一点""我允许文字透过标题"。
+    /// - Cue 页（名牌给了 `headerLedge`）：到名牌下沿之前淡完，从停着的第一行的上沿（让出的那条线再往下 `ChatLayout.edge`）淡起，停着的内容不碰。
+    ///   名牌是一颗几乎占满一排的实心胶囊，底下是天：气泡滑进去，白卡压在白名牌底下、钮与名牌的缝里夹着碎字。
+    /// - iPad 面板：页头是一颗窄胶囊，对话从它两侧露到面板顶，整截淡到面板上沿（不淡的话半行字被上沿切掉）。
+    private var head: (clear: CGFloat, fade: CGFloat) {
+        if let ledge {
+            let clear = max(0, top - ledge)
+            return (clear, top + ChatLayout.edge - clear)
+        }
+        return (0, host == .panel ? top : statusBar)
     }
 }
 #endif
