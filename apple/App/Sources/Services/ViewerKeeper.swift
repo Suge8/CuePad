@@ -8,7 +8,7 @@ import CueStore
 import Foundation
 import os
 
-/// 这台设备此刻开着哪些页、他什么时候来到这台（`Viewer`，规则在它的头注释）的唯一来源：界面读 `viewing`（拉取节奏、Cue 的提示与涟漪），
+/// 这台设备此刻开着哪些页、他什么时候来到这台（`Viewer`，规则在它的头注释）的唯一来源：界面读 `viewing`（拉取节奏、Cue 的提示与涟漪、会话页记已读），
 /// 库里那条只由这里写，只在变了时写一次，写成立即上传；没有心跳。没有设备标识（手机读不到 `identifierForVendor`）时只在本机算、不写。
 /// 来到这台（`arrive`）：手机点开与每次回到前台（`AppServices.followFront` 报来）；Mac 读到他最近来到的是别的设备（`CueStore.leftFor`）就算人不在跟前（`Away.elsewhere`），回到这台的第一下键盘鼠标才回来、记下来到。
 /// 开着的页由界面报来：会话页（`show`）是各窗口导航最上面的会话页（`Workspace.shownSessions`），Mac 由 `follow` 报、手机由场景前台活跃时的 `SessionViewing` 报，

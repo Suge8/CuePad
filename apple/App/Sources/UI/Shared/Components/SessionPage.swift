@@ -32,6 +32,8 @@ private struct SessionPageBody: View {
     @State private var follow = ChatFollow()
     @State private var derived = ChatDerived()
     @State private var secondary = Self.dockAtOnce
+    /// 人看到过这一页（`seeing` 为真过）
+    @State private var watched = false
 
     init(_ route: SessionRoute, column: Workspace.Column) {
         id = route.id
@@ -102,9 +104,24 @@ private struct SessionPageBody: View {
         .debugDrivesHeader($follow)
         .task(id: liveWatch(session)) { if let watch = liveWatch(session) { await services.liveRemote.watch(watch.sessionID, on: watch.host) } }
         #endif
-        .task(id: session?.sessionID) { if let session { markSeen(session) } }
-        .task(id: session?.stateSince) { if let session, !session.runtimeState.isWorking { markSeen(session) } }
-        .onDisappear { if let session { markSeen(session) } }
+        .task(id: Seeing(key: session?.sessionID, seeing: seeing)) {
+            guard seeing, let session else { return }
+            watched = true
+            markSeen(session)
+        }
+        .task(id: Seeing(key: session?.stateSince, seeing: seeing)) { if seeing, let session, !session.runtimeState.isWorking { markSeen(session) } }
+        // 不再看着时记一次：页还在（换格、盖住、进后台）走 onChange，拆掉时走 onDisappear（拆掉那一下 `seeing` 可能已先变假）
+        .onChange(of: seeing) { was, _ in if was, let session { markSeen(session) } }
+        .onDisappear { if watched, let session { markSeen(session) } }
+    }
+
+    /// 人此刻看得见这一页，只按 `ViewerKeeper.viewing` 那一处：导航最上面的会话页、窗口看得见、人在跟前、手机在前台。
+    /// 已读只按它记，不按这一页建没建出来（预热时它建在看不见的地方）。
+    private var seeing: Bool { services.viewer.viewing.sessions.contains { $0.id == id } }
+
+    private struct Seeing<Key: Equatable>: Equatable {
+        let key: Key
+        let seeing: Bool
     }
 
     #if os(iOS)

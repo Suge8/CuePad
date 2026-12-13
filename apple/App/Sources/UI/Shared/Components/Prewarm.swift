@@ -5,15 +5,14 @@ import SwiftUI
 /// （iPhone 模拟器上进会话头一回 270 毫秒、换个会话再进 125 毫秒），这一下不压在第一次点开的那一帧上。
 /// 什么时候建只这里定：开门那一幕开始后（`CueOpening`：它由 Core Animation 在进程外画，主线程忙着也不掉帧，门也不等这里）。
 /// 先置 `Workspace.prewarmed`，各容器把藏着的页挂上、读好数据（手机另两格与侧栏、Mac 的进展页与 ⌘K 面板），
-/// 再在看不见的地方逐帧各建一遍对话、回复框、新会话输入框、任务气泡、项目页（手机、iPad）、Cue 面板。三端同一份，挂在窗口的根上（`MainWindow`、`IOSRoot`）。
+/// 再在看不见的地方逐帧各建一遍会话页、新会话输入框、任务气泡、项目页（手机、iPad）、Cue 面板。三端同一份，挂在窗口的根上（`MainWindow`、`IOSRoot`）。
 struct Prewarm: View {
     @Environment(Workspace.self) private var workspace
     @State private var step = Step.idle
-    @State private var follow = ChatFollow()
     @State private var warmTask: TaskBubble.Request?
 
     private enum Step: CaseIterable {
-        case idle, pages, conversation, replyBar, newSession, taskBubble, project, cuePanel, done
+        case idle, pages, session, newSession, taskBubble, project, cuePanel, done
 
         /// 要等数据读进来再排的那几样多等几帧
         var frames: Int { self == .taskBubble || self == .project ? 12 : 2 }
@@ -26,6 +25,11 @@ struct Prewarm: View {
         lastPrompt: nil, lastReply: nil, question: nil, notify: nil, stateSince: .distantPast, busySince: nil, createdAt: .distantPast,
         modifiedAt: .distantPast)
 
+    /// 带着现成的一份（`seed`）：页不去读库；不在前台，不记已读（`SessionPage.seeing`）
+    private static var route: SessionRoute {
+        SessionRoute(id: session.id, sessionID: session.sessionID, seed: SessionDigest(session: session, project: nil, deliveries: [], messages: messages))
+    }
+
     private static let messages = [
         ChatMessage(sessionID: "prewarm", entryID: "1", seq: 1, role: .user, text: "把这个函数改成异步的", at: .distantPast),
         ChatMessage(
@@ -36,12 +40,7 @@ struct Prewarm: View {
     var body: some View {
         ZStack {
             switch step {
-            case .conversation:
-                ChatScroll(followKey: 0, readingWidth: Spacing.reading, inset: Spacing.page, follow: $follow) {
-                    Conversation(
-                        session: Self.session, items: Chat.entries(Self.messages), messages: Self.messages, window: ChatWindow(column: UUID(), count: Conversation.firstWindow, earlier: 0) {})
-                }
-            case .replyBar: ReplyBar(session: ReplyFacts(Self.session, at: workspace.services.speech), config: nil, catalog: nil, stopping: false) {}
+            case .session: SessionPage(Self.route)
             case .newSession: NewSessionInput(start: SessionStart())
             case .taskBubble:
                 if let warmTask {
