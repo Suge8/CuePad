@@ -10,6 +10,9 @@ App 里的看守（MainThreadWatch：主线程一轮事件循环超过 1 秒）�
 """
 import glob, json, os, random, subprocess, sys, time
 
+sys.dont_write_bytecode = True
+from app_env import shot_library  # noqa: E402
+
 APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = f"{APPLE}/.derived/explore"
 W, H = 402, 874
@@ -107,7 +110,7 @@ def main(argv):
         sys.stderr.write(run.stdout + run.stderr)
         return run.returncode or 1
     pid, udid = lines[-1][0], lines[-1][1]
-    diag = os.path.join(os.environ.get("CUEPAD_SHOT_LIBRARY", f"{APPLE}/.derived/library-ios"), "Diagnostics")
+    diag = os.path.join(shot_library("ios"), "Diagnostics")
     print(f"实例 {pid}（模拟器 {udid}），记录在 {OUT}")
     deadline = time.time() + seconds
     while time.time() < deadline:

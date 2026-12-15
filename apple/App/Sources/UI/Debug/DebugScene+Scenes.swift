@@ -42,6 +42,11 @@ extension DebugScene {
         return Dictionary(all.flatMap { entry in entry.names.map { ($0, entry) } }, uniquingKeysWith: { _, _ in fatalError("画面名登记了两次") })
     }()
 
+    static let scene: String? = args.scene.map { name in
+        guard entries[name] == nil else { return name }
+        fatalError("不认识的画面 -CuePadScene \(name)（这一端认得：\(entries.keys.sorted().joined(separator: "、"))）")
+    }
+
     static var entry: DebugSceneEntry? { scene.flatMap { entries[$0] } }
 }
 #endif

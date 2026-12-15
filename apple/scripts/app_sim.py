@@ -9,7 +9,7 @@ import sys
 import time
 
 from _lock import Holder, live
-from app_env import BUNDLE_ID, CHECKOUT, HOLD, REC_SECONDS, RUN_ROLE, RUN_TTL, RUNTIME, die
+from app_env import BUNDLE_ID, CHECKOUT, HOLD, REC_SECONDS, RUN_ROLE, RUN_TTL, RUNTIME, die, library_env
 from app_proc import silence, wait_exit, wait_ready
 from app_shots import batch
 
@@ -74,7 +74,7 @@ class Sim:
         if os.path.exists(ready):
             os.remove(ready)
         self.orient(args)
-        env = dict(os.environ, SIMCTL_CHILD_CUEPAD_LIBRARY_DIR=os.path.abspath(library), SIMCTL_CHILD_CUEPAD_SHOT_READY=ready)
+        env = dict(os.environ, **{f"SIMCTL_CHILD_{k}": v for k, v in library_env(library).items()}, SIMCTL_CHILD_CUEPAD_SHOT_READY=ready)
         return int(self.run("launch", "--terminate-running-process", f"--stdout={self.log}", f"--stderr={self.log}", self.device, BUNDLE_ID, *args, env=env).rsplit(":", 1)[1])
 
     def island(self, out):

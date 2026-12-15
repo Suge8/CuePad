@@ -5,7 +5,6 @@ import SwiftUI
 
 enum DebugScene {
     nonisolated static var args: DebugArgs { DebugHooks.args }
-    static var scene: String? { args.scene }
     static var windowSize: CGSize? {
         let parts = args.layoutOpts.windowSize?.split(separator: "x").compactMap { Double($0) } ?? []
         return parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : nil

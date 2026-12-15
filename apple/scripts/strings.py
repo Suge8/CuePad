@@ -7,8 +7,11 @@ CuePadKit 的字查主程序这份，String(localized:) 默认就是 main bundle
                      缺英文的写进 apple/.derived/strings-todo.json（键 → 出处）
   strings.py set     从标准输入读 {"中文键": "English" | {"one": "…", "other": "…"}} 写进英文（复数按第一个数字参数分）；占位符要与键一致
   strings.py find <词>  列出键里含这个词的界面字与它们的英文：给新字定名词的英文前先查，同一个词只有一种译法
+  strings.py merge <祖先> <我们> <他们> <我们的名> <他们的名>
+                     git 合并这三份目录时调（合并驱动，设置见 apple/scripts/gitconfig）：按键、语言、复数变体三方合并，
+                     两边把同一处写成不同的才算冲突（一边删、一边改的也算），冲突的键两边各一份夹在冲突标记里、以 1 退出
   strings.py check   xc.sh check 在 iOS 构建后调：这次构建抽到的字都在目录里，每条都有英文且占位符对得上；
-                     界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）
+                     界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）；三份目录都挂着合并驱动
 """
 import json, os, re, subprocess, sys
 from glob import glob
@@ -44,10 +47,13 @@ def load(table):
 
 
 def save(table, catalog):
+    open(CATALOGS[table], "w").write(dump(catalog))
+
+
+def dump(catalog):
     """与 Xcode 写的格式逐字相同（键按码位排序、空对象占三行、末尾无换行），免得 Xcode 打开一次就改动整个文件。"""
     text = json.dumps(catalog, ensure_ascii=False, indent=2, separators=(",", " : "), sort_keys=True)
-    text = re.sub(r"^( *)(.*)\{\}", lambda m: f"{m.group(1)}{m.group(2)}{{\n\n{m.group(1)}}}", text, flags=re.M)
-    open(CATALOGS[table], "w").write(text)
+    return re.sub(r"^( *)(.*)\{\}", lambda m: f"{m.group(1)}{m.group(2)}{{\n\n{m.group(1)}}}", text, flags=re.M)
 
 
 def specs(text):
@@ -200,9 +206,69 @@ def check():
     bad = sorted(set(bad))
     if bad:
         bad.append("界面文字没对齐：xc.sh strings 收进目录，strings.py set 补英文（见头注释）")
-    if bad := bad + squeezed():
+    if bad := bad + squeezed() + unmerged_catalogs():
         sys.exit("\n".join(bad))
 
 
+def unmerged_catalogs():
+    """没在 .gitattributes 挂上合并驱动的目录：漏挂的那份合并时退回按行冲突，没有任何报错。"""
+    attrs = subprocess.run(["git", "check-attr", "merge", "--", *CATALOGS.values()], capture_output=True, text=True, check=True).stdout
+    return [f"{os.path.relpath(path, os.path.dirname(APPLE))} 没挂合并驱动：在 .gitattributes 加一行 merge=xcstrings"
+            for path, value in (line.split(": merge: ") for line in attrs.splitlines()) if value != "xcstrings"]
+
+
+GONE = object()
+
+
+class Clash(Exception):
+    pass
+
+
+def merged(base, ours, theirs):
+    """三方合并一个值：对象按键逐个合（键、语言、复数变体……），stringUnit 的状态与译文一起算一处；两边把同一处写成不同的才是冲突，
+    一边删、另一边改的也是（多半是一边改了中文原文、键换了，另一边重写了它的英文：要人把新译法带到新键上）。"""
+    if ours == theirs or theirs == base:
+        return ours
+    if ours == base:
+        return theirs
+    if GONE in (ours, theirs):
+        raise Clash
+    base = {} if base is GONE else base
+    if not all(isinstance(v, dict) for v in (base, ours, theirs)) or "state" in ours or "state" in theirs:
+        raise Clash
+    keys = sorted(set(base) | set(ours) | set(theirs))
+    out = {k: merged(base.get(k, GONE), ours.get(k, GONE), theirs.get(k, GONE)) for k in keys}
+    return {k: v for k, v in out.items() if v is not GONE}
+
+
+def merge():
+    """git 的合并驱动（apple/scripts/gitconfig 的 merge.xcstrings，.gitattributes 点名）：strings.py merge <祖先> <我们> <他们> <我们的名> <他们的名>。
+    结果写回 <我们>。冲突的键两边各写一份、夹在冲突标记里（文件这时不是合法 JSON，解决完删掉标记与不要的那份），以 1 退出。"""
+    base, ours, theirs = (json.load(open(f)) for f in sys.argv[2:5])
+    labels = sys.argv[5:7]
+    strings = {"base": base.pop("strings"), "ours": ours.pop("strings"), "theirs": theirs.pop("strings")}
+    catalog = merged(base, ours, theirs)
+    catalog["strings"], clashes = {}, []
+    for key in sorted(set().union(*strings.values())):
+        sides = [s.get(key, GONE) for s in strings.values()]
+        try:
+            entry = merged(*sides)
+        except Clash:
+            entry = f"strings.py merge 冲突 {len(clashes)}"
+            clashes.append(sides[1:])
+        if entry is not GONE:
+            catalog["strings"][key] = entry
+
+    def unmerged(m):
+        key, comma = m.group(1), m.group(3)
+        side = lambda e: [] if e is GONE else [f"    {key} : " + dump(e).replace("\n", "\n    ").replace("\n    \n", "\n\n") + comma]
+        ours, theirs = clashes[int(m.group(2))]
+        return "\n".join([f"<<<<<<< {labels[0]}", *side(ours), "=======", *side(theirs), f">>>>>>> {labels[1]}"])
+
+    text = re.sub(r'^    (".*") : "strings.py merge 冲突 (\d+)"(,?)$', unmerged, dump(catalog), flags=re.M)
+    open(sys.argv[3], "w").write(text)
+    sys.exit(1 if clashes else 0)
+
+
 if __name__ == "__main__":
-    {"sync": sync, "set": put, "find": find, "check": check}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()
+    {"sync": sync, "set": put, "find": find, "check": check, "merge": merge}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()
