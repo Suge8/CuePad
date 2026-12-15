@@ -16,9 +16,9 @@ CuePad builds from a fresh clone with no Apple developer account. Code comments 
 ## Build and run
 
 ```bash
-git config core.hooksPath apple/scripts/hooks   # pre-commit: lint and file-size gate
-apple/scripts/xc.sh build mac                   # builds, tests and screenshots all go through xc.sh
-apple/scripts/xc.sh run mac                     # an isolated instance (see below) that quits after 5 minutes
+git config include.path ../apple/scripts/gitconfig   # repo settings: pre-commit gate, per-key merge of string catalogs
+apple/scripts/xc.sh build mac                        # builds, tests and screenshots all go through xc.sh
+apple/scripts/xc.sh run mac                          # an isolated instance (see below) that quits after 5 minutes
 ```
 
 Opening `apple/CuePad.xcodeproj` and pressing ⌘R on the CuePad scheme with My Mac also works. `apple/scripts/xc.sh help` lists every command; the ones you need are `build`, `run`, `shot`, `check` and `test`.

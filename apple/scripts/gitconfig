@@ -1,0 +1,12 @@
+# 仓库级的 git 配置，入库、随主干变。每个仓库设置一次：git config include.path ../apple/scripts/gitconfig
+# 相对路径按写着它的 .git/config 解析：各个 worktree 都读主检出的这一份，改动合进主干、主检出拉下来就对所有 worktree 生效。
+
+[core]
+	# 相对路径按运行钩子的 worktree 根目录解析
+	hooksPath = apple/scripts/hooks
+
+[merge "xcstrings"]
+	name = 界面文字目录按条目合并（strings.py merge）
+	# git 在当前 worktree 的根目录运行驱动（git merge-tree 是在检出根），%O %A %B 是那里的临时文件，%X %Y 是两边的名字：
+	# 相对路径跑到的是这个 worktree 自己的 strings.py。没配这一段的仓库（.gitattributes 点名的驱动不存在）按行合并
+	driver = python3 apple/scripts/strings.py merge %O %A %B %X %Y
