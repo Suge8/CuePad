@@ -173,9 +173,24 @@ enum DebugHooks {
             fflush(stdout)
             exit(1)
         }
-        if scripted && !args.libraryFailure { DebugScene.abandon("资料库没能打开", DebugScene.Unmet(failure.diagnostics)) }
+        let kept = failure.olderLibrary && !disposableLibrary
+            ? "\n这份库是调用方给的（xc.sh 的 CUEPAD_SHOT_LIBRARY，或起实例的脚本自带的库），不是 xc.sh 的一次性默认库：不自动丢弃，原样没动" : ""
+        if scripted && !args.libraryFailure { DebugScene.abandon("资料库没能打开", DebugScene.Unmet(failure.diagnostics + kept)) }
         #endif
     }
+
+    /// 一次性库（`CUEPAD_LIBRARY_DISPOSABLE`：只有 xc.sh 本检出的默认库带，app_env.py 的 `library_env`）早于这个版本能开的最老结构时，
+    /// 连同附件丢掉、开新库，演示数据随后照常摆进去；别的库太旧照常报错（`libraryFailed`）。
+    static func discardOlderLibrary(_ location: LibraryLocation) throws {
+        #if DEBUG
+        guard disposableLibrary, LibraryFailure.isOlder(CueStore.schemaVersion(of: location.databaseURL)) else { return }
+        try FileManager.default.removeItem(at: CueStore.setAside(location, at: .now))
+        #endif
+    }
+
+    #if DEBUG
+    private static var disposableLibrary: Bool { ProcessInfo.processInfo.environment["CUEPAD_LIBRARY_DISPOSABLE"] != nil }
+    #endif
 
     /// 失败页摆好了（`-CuePadLibraryFailure YES` 时脚本等的就绪）。
     static func libraryFailureShown() async {

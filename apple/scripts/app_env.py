@@ -54,14 +54,33 @@ def disclaimed(argv):
     return [sys.executable, "-I", f"{APPLE}/scripts/disclaim.py", *argv]
 
 
+def shot_library(platform):
+    """xc.sh shot、rec、run 的库目录：CUEPAD_SHOT_LIBRARY 给的（如 xc.sh real copy 拷的真实库副本），没给用本检出这个平台的默认库。"""
+    return os.environ.get("CUEPAD_SHOT_LIBRARY") or default_library(platform)
+
+
+def default_library(platform):
+    return f"{APPLE}/.derived/library" + ("" if platform == "mac" else f"-{platform}")
+
+
+def library_env(library):
+    """App 认的库目录变量。本检出的默认库是一次性的、跨次沿用：结构早于 App 能开的最老版本时 App 丢掉重建（DebugHooks.discardOlderLibrary）；
+    别的库（CUEPAD_SHOT_LIBRARY 给的、脚本自带的）太旧照常报错，不动。"""
+    library = os.path.realpath(library)
+    disposable = library in {os.path.realpath(default_library(p)) for p in ("mac", "ios", "ipad")}
+    return {"CUEPAD_LIBRARY_DIR": library, **({"CUEPAD_LIBRARY_DISPOSABLE": "1"} if disposable else {})}
+
+
 def isolated_env(library, sockets=SOCKETS):
     library = os.path.realpath(library)
     if library == REAL_LIBRARY or library.startswith(REAL_LIBRARY + "/"):
         die(f"{library} 是真实资料库：本机构建一打开就升级结构、改写并同步出去。用它的副本（xc.sh real）")
     agents = f"{library}/agents"
     # 锁的内部变量不带进实例：实例里的 Agent 再调 xc.sh 要照常进锁
-    inherited = {k: v for k, v in os.environ.items() if k not in ("CUEPAD_SIM", "CUEPAD_LEASE", "CUEPAD_FAKE_HOME", "CUEPAD_INSERT_LIBRARIES")}
-    env = dict(inherited, CUEPAD_LIBRARY_DIR=library, CUEPAD_PI_SOCKET_DIR=sockets)
+    # 一次性库的标记也不带：实例里的 Agent 起的实例用别的库时，只按那个库自己算（library_env）
+    inherited = {k: v for k, v in os.environ.items()
+                 if k not in ("CUEPAD_SIM", "CUEPAD_LEASE", "CUEPAD_FAKE_HOME", "CUEPAD_INSERT_LIBRARIES", "CUEPAD_LIBRARY_DISPOSABLE")}
+    env = dict(inherited, **library_env(library), CUEPAD_PI_SOCKET_DIR=sockets)
     fake_home = os.environ.get("CUEPAD_FAKE_HOME")
     if fake_home:
         # 各家配置、~/.local/bin、~/CuePad 落在假家目录的缺省位置；连接目录照样另起，不抢正式版的

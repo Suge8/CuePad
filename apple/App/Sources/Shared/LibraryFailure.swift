@@ -20,7 +20,9 @@ struct LibraryFailure: Equatable, Sendable {
 
     var newerLibrary: Bool { version.map { $0 > CueStore.supportedSchemaVersions.upperBound } ?? false }
 
-    var olderLibrary: Bool { version.map { $0 > 0 && $0 < CueStore.supportedSchemaVersions.lowerBound } ?? false }
+    var olderLibrary: Bool { Self.isOlder(version) }
+
+    static func isOlder(_ version: Int?) -> Bool { version.map { $0 > 0 && $0 < CueStore.supportedSchemaVersions.lowerBound } ?? false }
 
     /// 太旧的库、这台登着 iCloud：内容在 iCloud 里有一份，可以把旧库挪开、重新下载（`setAside`）。
     func redownloadable() async -> Bool {

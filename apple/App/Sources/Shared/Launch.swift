@@ -14,6 +14,7 @@ enum Launch {
         do {
             let resolved = try LibraryLocation.resolve()
             location = resolved
+            try DebugHooks.discardOlderLibrary(resolved)
             return .ready(try open(resolved))
         } catch {
             let failure = LibraryFailure(error, location: location)
