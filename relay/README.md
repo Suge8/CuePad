@@ -7,7 +7,7 @@ Bun 服务，无第三方依赖。门铃让同一个人的几台设备即时知�
 正式版连作者的 `relay.cue-pad.com`。fork 可以用这台的门铃；实时活动要自己的中转与 APNs 密钥（作者的只认作者 App 的 topic）。以下是 Ubuntu 24.04：无特权 Bun 由 systemd 常驻，Caddy 在 443 终止 TLS、自动续证。
 
 1. 准备一台大陆直连线路好的服务器（香港 CN2/CMI 一类，1 核 1 GB 够用），开放 80 与 443，配一个域名（没有时可先用 `<IP 用横杠连起来>.sslip.io`）。不要放在 Cloudflare、Vercel 的默认域名后面：大陆遭 DNS 污染、按 SNI 阻断。
-2. 装 Bun（1.4.4 或更新）到 `/usr/local/bin/bun`：
+2. 装 Bun 到 `/usr/local/bin/bun`，版本不低于测试起中转用的那一版（[agents.json](../apple/CuePadKit/Tests/agents.json) 里 bun 那一条）：
 
    ```bash
    curl -fsSLO https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip
