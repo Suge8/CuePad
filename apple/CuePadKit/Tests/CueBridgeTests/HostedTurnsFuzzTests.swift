@@ -1,0 +1,367 @@
+#if os(macOS)
+import CueStore
+import CueTestSupport
+import Foundation
+import Testing
+@testable import CueBridge
+
+/// 重放或加量（xcodebuild 只把 TEST_RUNNER_ 前缀的变量带进测试进程）：
+/// `TEST_RUNNER_CUEPAD_TURN_FUZZ_SEEDS=1234`（一个）或 `=1-5000`（一段），`TEST_RUNNER_CUEPAD_TURN_FUZZ_STEPS=400`。
+@MainActor
+@Suite struct HostedTurnsFuzzTests {
+    static let environment = ProcessInfo.processInfo.environment
+    static let seeds: [UInt64] = {
+        let bounds = (environment["CUEPAD_TURN_FUZZ_SEEDS"] ?? "1-200").split(separator: "-").compactMap { UInt64($0) }
+        return bounds.count == 2 ? Array(bounds[0]...bounds[1]) : bounds
+    }()
+    static let steps = environment["CUEPAD_TURN_FUZZ_STEPS"].flatMap { Int($0) } ?? 120
+
+    @Test func sayingStoppingAndLateEventsInAnyOrderKeepTheTurnTrue() async {
+        for seed in Self.seeds {
+            let run = TurnFuzz(seed: seed)
+            await run.play(steps: Self.steps)
+            guard let broken = run.broken else { continue }
+            Issue.record("种子 \(seed)：\(broken)\n\(run.trace.suffix(40).joined(separator: "\n"))")
+            return
+        }
+    }
+}
+
+@MainActor
+private final class TurnFuzz {
+    enum Wire { case started, failed(String), finished }
+    enum Verdict { case accepted, rejected, handed, dropped, refused }
+
+    final class Call {
+        let id: Int
+        let opener: TurnOpener?
+        let shown: Int?
+        let agentTurn: Int?
+        let openerBefore: TurnOpener?
+        var alone: Bool
+        var parked = false
+        var handed = false
+        var disturbed = false
+        var settledMeanwhile = false
+        var done = false
+
+        init(id: Int, opener: TurnOpener?, shown: Int?, agentTurn: Int?, openerBefore: TurnOpener?, alone: Bool) {
+            (self.id, self.opener, self.shown, self.agentTurn, self.openerBefore, self.alone) = (id, opener, shown, agentTurn, openerBefore, alone)
+        }
+
+        var says: Bool { opener != nil }
+    }
+
+    struct Gate {
+        let call: Call
+        let stops: Bool
+        let pass: CheckedContinuation<Verdict, Never>
+    }
+
+    struct Stops {
+        var inFlight = 0
+        var accepted = false
+    }
+
+    private let clock = ManualTiming()
+    private let turns: HostedTurns
+    private var rng: UInt64
+    private var agentTurn: Int?
+    private var agentTurns = 0
+    private var agentFailure: String?
+    private var wire: [(turn: Int, event: Wire)] = []
+    private var shown: Int?
+    private var failures: [Int: String] = [:]
+    private var stops: [Int: Stops] = [:]
+    private var halted: Set<Int> = []
+    private var calls: [Call] = []
+    private var gates: [Gate] = []
+    private var refusals: [(turn: Int, said: CheckedContinuation<Void, Never>)] = []
+    private var justCalled = false
+    private var exited = false
+    private(set) var trace: [String] = []
+    private(set) var broken: String?
+
+    init(seed: UInt64) {
+        rng = seed
+        turns = HostedTurns(timing: clock.timing)
+    }
+
+    private func roll(_ n: Int) -> Int {
+        rng &+= 0x9E37_79B9_7F4A_7C15
+        var z = rng
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return Int((z ^ (z >> 31)) % UInt64(n))
+    }
+
+    private func fail(_ what: String) {
+        if broken == nil { broken = what }
+    }
+
+    private var open: [Call] { calls.filter { !$0.done } }
+
+    func play(steps: Int) async {
+        for _ in 0..<steps where broken == nil {
+            justCalled = false
+            step()
+            if justCalled, roll(2) == 0 {
+                await Task.yield()
+                while !wire.isEmpty, roll(3) != 0 { deliverEvent() }
+            }
+            await quiesce()
+            check()
+        }
+        exited = roll(2) == 0
+        if exited {
+            trace.append("Agent 进程没了")
+            (agentTurn, wire, shown) = (nil, [], nil)
+            turns.closed()
+            sayRefusals(through: agentTurns)
+            await quiesce()
+            check()
+        }
+        while broken == nil, !gates.isEmpty || !wire.isEmpty || agentTurn != nil {
+            if !gates.isEmpty {
+                pass(0, gates[0].stops ? (exited ? .rejected : .accepted) : (exited ? .dropped : .handed))
+            } else if !wire.isEmpty {
+                deliverEvent()
+            } else {
+                agentFinishes(failure: nil)
+            }
+            await quiesce()
+            check()
+        }
+        guard broken == nil else { return }
+        if !open.isEmpty { fail("都歇下了还有没返回的：\(open.map(\.id))") }
+        if turns.running || turns.handingOver || !exited && (turns.stopping || turns.facts.running) { fail("Agent 歇着，这边还没歇：\(turns.phase)") }
+    }
+
+    private func step() {
+        var moves: [(weight: Int, move: () -> Void)] = [(3, agentActs), (1, reconcile)]
+        if open.filter(\.says).count < 2 { moves.append((3, say)) }
+        if open.filter({ !$0.says }).isEmpty { moves.append((1, abort)) }
+        if !wire.isEmpty { moves.append((5, deliverEvent)) }
+        if !gates.isEmpty { moves.append((5, passAGate)) }
+        if !open.isEmpty { moves.append((1, tick)) }
+        var pick = roll(moves.reduce(0) { $0 + $1.weight })
+        for (weight, move) in moves {
+            if pick < weight { return move() }
+            pick -= weight
+        }
+    }
+
+    // MARK: 你这边
+
+    private func say() {
+        let opener = TurnOpener(delivery: UUID(), cue: false)
+        let others = open.filter(\.says)
+        for other in others { other.alone = false }
+        let call = begin(opener: opener, alone: others.isEmpty)
+        trace.append("说 #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")）")
+        Task {
+            do {
+                try await turns.send(opener: opener, stop: stop(for: call)) { [self] handed in
+                    if turns.facts.turnOpener != opener { fail("#\(call.id) 开始交出时开轮者还不是它") }
+                    switch await park(call, stops: false) {
+                    case .refused where agentTurn == nil:
+                        call.handed = true
+                        handed()
+                        agentStarts()
+                        let refusal = agentTurn!
+                        agentFinishes(failure: "出错")
+                        call.parked = true
+                        await withCheckedContinuation { refusals.append((refusal, $0)) }
+                        call.parked = false
+                        throw BridgeError.refused("没登录")
+                    case .handed, .refused:
+                        if agentTurn == nil { agentStarts() }
+                        call.handed = true
+                        handed()
+                    default:
+                        throw BridgeError.rejected("没交出")
+                    }
+                }
+                said(call, refused: false)
+            } catch {
+                said(call, refused: error as? BridgeError == .refused("没登录"))
+                trace.append("  #\(call.id) 没说成：\(error)")
+            }
+            call.done = true
+        }
+    }
+
+    private func said(_ call: Call, refused: Bool) {
+        let landed = call.handed && !refused
+        if call.alone, !landed, turns.facts.turnOpener != call.openerBefore { fail("#\(call.id) 没说成，开轮者没换回原来的") }
+        if call.alone, landed, turns.facts.turnOpener != call.opener { fail("#\(call.id) 说成了，开轮者不是它") }
+        if landed, call.shown != nil, !call.disturbed, call.settledMeanwhile { fail("#\(call.id) 在跑时说的一句：两轮之间多歇了一次") }
+    }
+
+    private func abort() {
+        let call = begin(opener: nil, alone: false)
+        for other in open { other.disturbed = true }
+        trace.append("停 #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")，Agent 的轮 \(agentTurn.map(String.init) ?? "无")）")
+        Task {
+            do {
+                try await turns.abort(stop: stop(for: call))
+                if let aimed = call.shown, shown == aimed { fail("#\(call.id) 停下报成了，那一轮还显示在跑") }
+                if call.shown == nil, let aimed = call.agentTurn, agentTurn == aimed { fail("#\(call.id) 停下报成了，Agent 那一轮照跑") }
+            } catch {
+                trace.append("  #\(call.id) 没停成：\(error)")
+            }
+            call.done = true
+        }
+    }
+
+    private func begin(opener: TurnOpener?, alone: Bool) -> Call {
+        let call = Call(id: calls.count, opener: opener, shown: shown, agentTurn: agentTurn, openerBefore: turns.facts.turnOpener, alone: alone)
+        calls.append(call)
+        justCalled = true
+        return call
+    }
+
+    private func stop(for call: Call) -> @MainActor () async throws -> Void {
+        { [self] in
+            if let aimed = call.shown, shown != aimed { fail("#\(call.id) 的停止发给了它之后的一轮") }
+            let during = shown
+            if let during { stops[during, default: Stops()].inFlight += 1 }
+            let verdict = await park(call, stops: true)
+            if let during {
+                stops[during]?.inFlight -= 1
+                if verdict == .accepted { stops[during]?.accepted = true }
+            }
+            guard verdict == .accepted else { throw BridgeError.rejected("停不了") }
+            if let turn = agentTurn {
+                if call.shown == turn { halted.insert(turn) }
+                agentFinishes(failure: roll(2) == 0 ? "被打断" : nil)
+            }
+        }
+    }
+
+    private func park(_ call: Call, stops: Bool) async -> Verdict {
+        call.parked = true
+        let verdict = await withCheckedContinuation { gates.append(Gate(call: call, stops: stops, pass: $0)) }
+        call.parked = false
+        return verdict
+    }
+
+    private func passAGate() {
+        let index = roll(gates.count)
+        let verdicts: [Verdict] = gates[index].stops ? [.accepted, .accepted, .accepted, .rejected] : [.handed, .handed, .handed, .dropped, .refused]
+        pass(index, verdicts[roll(verdicts.count)])
+    }
+
+    private func pass(_ index: Int, _ verdict: Verdict) {
+        let gate = gates.remove(at: index)
+        trace.append("#\(gate.call.id) 的\(gate.stops ? "停止" : "交出")：\(verdict)")
+        gate.pass.resume(returning: verdict)
+    }
+
+    private func tick() {
+        trace.append("过了停止时限")
+        clock.advance(AgentTimeouts.stop + .seconds(1))
+    }
+
+    // MARK: Agent 那边
+
+    private func agentActs() {
+        guard agentTurn != nil else {
+            if roll(3) == 0 { agentStarts() }
+            return
+        }
+        agentFinishes(failure: roll(2) == 0 ? "出错" : nil)
+    }
+
+    private func agentStarts() {
+        agentTurns += 1
+        agentTurn = agentTurns
+        wire.append((agentTurns, .started))
+    }
+
+    private func agentFinishes(failure: String?) {
+        let turn = agentTurn!
+        agentTurn = nil
+        agentFailure = failure.map { "第 \(turn) 轮\($0)" }
+        if let agentFailure { wire.append((turn, .failed(agentFailure))) }
+        wire.append((turn, .finished))
+    }
+
+    private func sayRefusals(through turn: Int) {
+        for refusal in refusals where refusal.turn <= turn { refusal.said.resume() }
+        refusals.removeAll { $0.turn <= turn }
+    }
+
+    private func started(_ turn: Int) -> Date { Date(timeIntervalSince1970: Double(turn)) }
+
+    private func deliverEvent() {
+        let (turn, event) = wire.removeFirst()
+        trace.append("事件到：第 \(turn) 轮 \(event)")
+        switch event {
+        case .started:
+            turns.apply(.turnStarted, at: started(turn))
+            shown = turn
+        case .failed(let text):
+            turns.apply(.failed(text))
+            failures[turn] = text
+        case .finished:
+            let quiet = !turns.handingOver
+            turns.apply(.turnFinished)
+            ended(turn, quiet: quiet)
+        }
+        watchSettle()
+    }
+
+    private func ended(_ turn: Int, quiet: Bool) {
+        shown = nil
+        sayRefusals(through: turn)
+        guard quiet else { return }
+        let asked = stops[turn].map { $0.accepted || $0.inFlight > 0 } ?? false
+        if !asked, turns.facts.failure != failures[turn] {
+            fail("第 \(turn) 轮没人叫停，收尾该显示 \(failures[turn] ?? "没出错")，显示的是 \(turns.facts.failure ?? "没出错")")
+        }
+        if halted.contains(turn), let shown = turns.facts.failure { fail("第 \(turn) 轮是被叫停的，收尾却显示出错：\(shown)") }
+    }
+
+    private func reconcile() {
+        trace.append("断线后按快照对齐（Agent 的轮 \(agentTurn.map(String.init) ?? "无")）")
+        for call in open { call.disturbed = true }
+        wire = []
+        let missed = shown.flatMap { $0 == agentTurn ? nil : $0 }
+        let quiet = !turns.handingOver
+        if let missed { failures[missed] = agentFailure }
+        turns.reconcile(runningSince: agentTurn.map(started), failure: agentTurn == nil ? agentFailure : nil)
+        if let missed, agentTurn == nil { ended(missed, quiet: quiet) }
+        sayRefusals(through: agentTurns)
+        shown = agentTurn
+    }
+
+    // MARK: 每步之后
+
+    private func watchSettle() {
+        guard !turns.facts.running else { return }
+        for call in open { call.settledMeanwhile = true }
+    }
+
+    private func quiesce() async {
+        var before = (-1, -1, -1)
+        while true {
+            for _ in 0..<8 { await Task.yield() }
+            let now = (gates.count, open.count, clock.sleeperCount)
+            if now == before { return }
+            before = now
+        }
+    }
+
+    private func check() {
+        watchSettle()
+        for call in open where !call.parked && (call.shown == nil || call.shown != shown) {
+            fail("#\(call.id) 没在等 Agent 答复、等的那一轮也收尾了，却没返回")
+        }
+        guard open.isEmpty, wire.isEmpty, !exited else { return }
+        if turns.running != (agentTurn != nil) || turns.facts.running != (agentTurn != nil) || turns.handingOver {
+            fail("Agent \(agentTurn == nil ? "歇着" : "在跑")，这边是 \(turns.phase)、\(turns.facts.running ? "显示在跑" : "显示歇着")")
+        }
+    }
+}
+#endif
