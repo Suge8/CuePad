@@ -17,8 +17,9 @@ import Testing
     static let steps = environment["CUEPAD_TURN_FUZZ_STEPS"].flatMap { Int($0) } ?? 120
 
     @Test func sayingStoppingAndLateEventsInAnyOrderKeepTheTurnTrue() async {
+        let deadline = ContinuousClock.now + conditionBudget
         for seed in Self.seeds {
-            let run = TurnFuzz(seed: seed)
+            let run = TurnFuzz(seed: seed, stuckAfter: deadline)
             await run.play(steps: Self.steps)
             guard let broken = run.broken else { continue }
             Issue.record("种子 \(seed)：\(broken)\n\(run.trace.suffix(40).joined(separator: "\n"))")
@@ -76,14 +77,17 @@ private final class TurnFuzz {
     private var halted: Set<Int> = []
     private var calls: [Call] = []
     private var gates: [Gate] = []
-    private var refusals: [(turn: Int, said: CheckedContinuation<Void, Never>)] = []
+    private var refusals: [(turn: Int, call: Call, said: CheckedContinuation<Void, Never>)] = []
     private var justCalled = false
+    private var racing = false
+    private let deadline: ContinuousClock.Instant
     private var exited = false
     private(set) var trace: [String] = []
     private(set) var broken: String?
 
-    init(seed: UInt64) {
+    init(seed: UInt64, stuckAfter deadline: ContinuousClock.Instant) {
         rng = seed
+        self.deadline = deadline
         turns = HostedTurns(timing: clock.timing)
     }
 
@@ -106,8 +110,11 @@ private final class TurnFuzz {
             justCalled = false
             step()
             if justCalled, roll(2) == 0 {
-                await Task.yield()
-                while !wire.isEmpty, roll(3) != 0 { deliverEvent() }
+                racing = true
+                Task {
+                    while !wire.isEmpty, roll(3) != 0 { deliverEvent() }
+                    racing = false
+                }
             }
             await quiesce()
             check()
@@ -171,8 +178,7 @@ private final class TurnFuzz {
                         let refusal = agentTurn!
                         agentFinishes(failure: "出错")
                         call.parked = true
-                        await withCheckedContinuation { refusals.append((refusal, $0)) }
-                        call.parked = false
+                        await withCheckedContinuation { refusals.append((refusal, call, $0)) }
                         throw BridgeError.refused("没登录")
                     case .handed, .refused:
                         if agentTurn == nil { agentStarts() }
@@ -241,9 +247,7 @@ private final class TurnFuzz {
 
     private func park(_ call: Call, stops: Bool) async -> Verdict {
         call.parked = true
-        let verdict = await withCheckedContinuation { gates.append(Gate(call: call, stops: stops, pass: $0)) }
-        call.parked = false
-        return verdict
+        return await withCheckedContinuation { gates.append(Gate(call: call, stops: stops, pass: $0)) }
     }
 
     private func passAGate() {
@@ -254,6 +258,7 @@ private final class TurnFuzz {
 
     private func pass(_ index: Int, _ verdict: Verdict) {
         let gate = gates.remove(at: index)
+        gate.call.parked = false
         trace.append("#\(gate.call.id) 的\(gate.stops ? "停止" : "交出")：\(verdict)")
         gate.pass.resume(returning: verdict)
     }
@@ -288,7 +293,10 @@ private final class TurnFuzz {
     }
 
     private func sayRefusals(through turn: Int) {
-        for refusal in refusals where refusal.turn <= turn { refusal.said.resume() }
+        for refusal in refusals where refusal.turn <= turn {
+            refusal.call.parked = false
+            refusal.said.resume()
+        }
         refusals.removeAll { $0.turn <= turn }
     }
 
@@ -343,21 +351,21 @@ private final class TurnFuzz {
         for call in open { call.settledMeanwhile = true }
     }
 
+    private var waitsOnItsTurn: (Call) -> Bool { { [shown] in $0.shown != nil && $0.shown == shown } }
+
+    /// 让出经主线程队列，不用 `Task.yield()`：它从主线程调要去全局线程池绕一圈，机器忙时一圈上毫秒（云端 64 个种子跑了 152 秒），
+    /// 绕回来的先后也不定。所以落定只按状态认：没返回的要么停在 Agent 的答复上，要么在等它看到的那一轮收尾（钟上各有一个到停止时限的等待）。
     private func quiesce() async {
-        var before = (-1, -1, -1)
-        while true {
-            for _ in 0..<8 { await Task.yield() }
-            let now = (gates.count, open.count, clock.sleeperCount)
-            if now == before { return }
-            before = now
+        while racing || !open.allSatisfy({ $0.parked || waitsOnItsTurn($0) }) || open.filter({ !$0.parked }).count != clock.sleeperCount {
+            guard ContinuousClock.now < deadline else {
+                return fail("没在等 Agent 答复、等的那一轮也收尾了，却没返回：\(open.filter { !$0.parked && !waitsOnItsTurn($0) }.map(\.id))")
+            }
+            await withCheckedContinuation { next in DispatchQueue.main.async { next.resume() } }
         }
     }
 
     private func check() {
         watchSettle()
-        for call in open where !call.parked && (call.shown == nil || call.shown != shown) {
-            fail("#\(call.id) 没在等 Agent 答复、等的那一轮也收尾了，却没返回")
-        }
         guard open.isEmpty, wire.isEmpty, !exited else { return }
         if turns.running != (agentTurn != nil) || turns.facts.running != (agentTurn != nil) || turns.handingOver {
             fail("Agent \(agentTurn == nil ? "歇着" : "在跑")，这边是 \(turns.phase)、\(turns.facts.running ? "显示在跑" : "显示歇着")")
