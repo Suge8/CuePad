@@ -69,7 +69,7 @@ extension DebugHooks {
     #endif
 
     #if os(iOS)
-    static var searchListsSessions: Bool { args.searchScope == "sessions" || args.scene.map(["sessions", "cuerows"].contains) == true }
+    static var searchListsSessions: Bool { args.searchScope == "sessions" || DebugScene.scene.map(["sessions", "cuerows"].contains) == true }
     static var pinnedAlerts: AlertStatus? {
         switch args.alertStatus {
         case "on": AlertStatus(authorization: .authorized, registration: .registered, subscription: .active, cue: CueProfile.defaultName)
