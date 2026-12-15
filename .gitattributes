@@ -1,4 +1,4 @@
-# 界面文字目录按条目三方合并（strings.py merge，驱动在 apple/scripts/gitconfig 里定义）。跟着 strings.py 的 CATALOGS 改：漏了的那份退回按行合并。
+# 界面文字目录按条目三方合并（strings.py merge，驱动在 apple/scripts/gitconfig 里定义）。strings.py 的 CATALOGS 里每份都要在这里（strings.py check 查）。
 apple/App/Strings/Localizable.xcstrings merge=xcstrings
 apple/App/Strings/Menu.xcstrings merge=xcstrings
 apple/App/Sources/UI/Debug/Demo.xcstrings merge=xcstrings

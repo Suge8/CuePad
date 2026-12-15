@@ -11,7 +11,7 @@ CuePadKit 的字查主程序这份，String(localized:) 默认就是 main bundle
                      git 合并这三份目录时调（合并驱动，设置见 apple/scripts/gitconfig）：按键、语言、复数变体三方合并，
                      两边把同一处写成不同的才算冲突（一边删、一边改的也算），冲突的键两边各一份夹在冲突标记里、以 1 退出
   strings.py check   xc.sh check 在 iOS 构建后调：这次构建抽到的字都在目录里，每条都有英文且占位符对得上；
-                     界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）
+                     界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）；三份目录都挂着合并驱动
 """
 import json, os, re, subprocess, sys
 from glob import glob
@@ -206,8 +206,15 @@ def check():
     bad = sorted(set(bad))
     if bad:
         bad.append("界面文字没对齐：xc.sh strings 收进目录，strings.py set 补英文（见头注释）")
-    if bad := bad + squeezed():
+    if bad := bad + squeezed() + unmerged_catalogs():
         sys.exit("\n".join(bad))
+
+
+def unmerged_catalogs():
+    """没在 .gitattributes 挂上合并驱动的目录：漏挂的那份合并时退回按行冲突，没有任何报错。"""
+    attrs = subprocess.run(["git", "check-attr", "merge", "--", *CATALOGS.values()], capture_output=True, text=True, check=True).stdout
+    return [f"{os.path.relpath(path, os.path.dirname(APPLE))} 没挂合并驱动：在 .gitattributes 加一行 merge=xcstrings"
+            for path, value in (line.split(": merge: ") for line in attrs.splitlines()) if value != "xcstrings"]
 
 
 GONE = object()
