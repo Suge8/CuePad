@@ -1,7 +1,7 @@
 #if os(macOS)
 import Foundation
 
-/// 测试连的真 Agent：`Tests/agents.json` 钉住的版本，由 `xc.sh agents install` 装进专用缓存（`apple/scripts/agents.py`），
+/// 测试连的真 Agent 与起中转的 bun：`Tests/agents.json` 钉住的版本，由 `xc.sh agents install` 装进专用缓存（`apple/scripts/agents.py`），
 /// 不用用户 PATH 上的版本。`bin` 里除了它的命令还有装它的 node：起它时 PATH 只给这个目录与系统目录。
 ///
 /// 装好的目录里的 spec.json 是装它时清单里的那一条（`agents.py` 写的）：与清单现在那一条不一样就不算装好
@@ -19,6 +19,7 @@ public struct PinnedAgent: Sendable {
   public static let grok = PinnedAgent("grok")
   public static let dsh = PinnedAgent("dsh")
   public static let opencode = PinnedAgent("opencode")
+  public static let bun = PinnedAgent("bun")
 
   public static let fullMatrix = ProcessInfo.processInfo.environment["CUEPAD_AGENT_MATRIX"] == "full"
 

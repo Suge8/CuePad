@@ -9,7 +9,7 @@
 #   xc.sh strings                                   编 mac 与 ios，把界面文字收进 String Catalog，列出缺英文的（strings.py 头注释）
 #   xc.sh test <mac|ios|ipad> [xcodebuild 参数…]     如 -only-testing:CuePadTests/SuiteName；ios、ipad 不带参数时连 CuePadKit 也在模拟器上跑
 #   xc.sh test kit [xcodebuild 参数…]               CuePadKit 在 macOS 上的测试，如 -only-testing:CueSyncTests/PendingTests
-#   xc.sh agents <status|install> [家…]              测试连的真 Agent：按 CuePadKit/Tests/agents.json 钉住的版本装进专用缓存（agents.py 头注释）。
+#   xc.sh agents <status|install> [家…]              测试连的真 Agent 与起中转的 bun：按 CuePadKit/Tests/agents.json 钉住的版本装进专用缓存（agents.py 头注释）。
 #                                                   没装的家，它的用例跳过，test 的结论页单列为「没跑、不算通过的」；TEST_RUNNER_CUEPAD_AGENT_MATRIX=full 时缺一家就失败。
 #                                                   真 Agent 用例默认只跑每家的冒烟（标签 smoke，CueBridgeTests/RealAgents.swift），其余同样列为没跑；
 #                                                   TEST_RUNNER_CUEPAD_AGENT_TESTS=all 跑全量，-only-testing 点名 CueBridgeTests/Real 开头的套件时自动全量

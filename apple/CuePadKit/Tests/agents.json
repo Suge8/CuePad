@@ -4,5 +4,6 @@
   "codex": { "version": "0.172.0", "npm": "@openai/codex", "bin": "codex" },
   "grok": { "version": "1.0.92", "url": "https://x.ai/cli/grok-1.0.92-macos-aarch64", "sha256": "8b5f67b24f2cc9a4341d8e2eb7f67e3228d7d647ed04752a4f932f7133e5ab08", "bin": "grok" },
   "dsh": { "version": "0.2.1-rc.5", "npm": "@deepseek-ai/dsh", "bin": "dsh" },
-  "opencode": { "version": "2.4.1", "npm": "@opencode/cli", "bin": "opencode" }
+  "opencode": { "version": "2.4.1", "npm": "@opencode/cli", "bin": "opencode" },
+  "bun": { "version": "1.4.4", "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-darwin-aarch64.zip", "sha256": "c240d7f0ccb90c263a849fcdb09b7ee62630d921348ed6aafda86b9d577bc510", "bin": "bun", "with": ["typescript@7.0.2", "bun-types@1.4.4", "@types/node@22.19.19"] }
 }
