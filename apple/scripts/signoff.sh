@@ -7,7 +7,7 @@
 # 云端只在合并进主干后跑一遍全量兜底（swift.yml），发布只认那一遍全绿的提交。
 # 签的是别人拿得到的那一份：提交已推送、工作区干净（连未跟踪的文件）、签的那一刻含最新的 origin/main。
 # 签完主干又前进了，这条状态照样算数（不要求重签：每合进一个 PR 其余的都得重跑）：与后来合进主干的改动合起来才坏的，由主干那一遍兜住。
-# 真 Agent 用例跑每家的冒烟、钉住的家缺一家就红（xc.sh 头注释），动了读会话与对话落库的代码就全量跑；没动 apple/ 的改动（文档、设计稿、落地页）只跑 lint。
+# 真 Agent 用例跑每家的冒烟、钉住的家缺一家就红（xc.sh 头注释），动了读会话与对话落库的代码就全量跑；没动 apple/ 与 relay/ 的改动（文档、设计稿、落地页）只跑 lint。
 set -euo pipefail
 xc="$1"
 scripts="$(cd "$(dirname "$0")" && pwd)"
@@ -24,9 +24,9 @@ report pending "本机在跑" || stop "记不上状态：这个提交还没推�
 
 outcome=failure note="本机没过"
 trap 'report "$outcome" "$note"' EXIT
-if git diff --quiet origin/main HEAD -- apple; then
+if git diff --quiet origin/main HEAD -- apple relay; then
   "$scripts/lint.sh"
-  passed="lint（没动 apple/）"
+  passed="lint（没动 apple/ 与 relay/）"
 else
   export TEST_RUNNER_CUEPAD_AGENT_MATRIX=full
   # 读会话与对话落库的代码动了就把真 Agent 的用例全量跑上（缺省只跑一小组）：云端 CI 全量跑，这里不跑就要等合并后才知道红

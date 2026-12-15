@@ -13,7 +13,7 @@
 //   登记还须签名绑定 room/challenge/device/本机新 lease；同设备新连接替换旧租约，观察者收到 departed，旧连接以 4409 关闭。
 // 心跳用 WebSocket 协议层的 ping：设备每 10 秒一次；IDLE_TIMEOUT_S 内什么都没收到的连接（设备睡了、断网、被挂起）由中转断开，不留死连接。
 //
-// 环境变量：PORT（默认 8080）；HOST 是监听地址（默认所有地址，放在反向代理后面时给 127.0.0.1）；
+// 环境变量：PORT（默认 8080；给 0 取空闲端口，标准输出的第一行 "cuepad relay listening on <端口>" 报实际端口，App 的测试按它连）；HOST 是监听地址（默认所有地址，放在反向代理后面时给 127.0.0.1）；
 // CERT、KEY 是 PEM 证书与私钥路径，给了就直接提供 TLS；回环 Caddy 代理另设 TRUST_PROXY=loopback（来源与限频在 ingress.ts）。
 import type { ServerWebSocket } from "bun";
 import { configuredAPNs } from "./apns";

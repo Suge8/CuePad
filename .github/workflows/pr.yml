@@ -1,7 +1,7 @@
 name: PR
 
 # 复刻来的改动请求的云端检查：维护者不用把陌生代码拉到有发布证书、真实资料库的机器上（signoff.sh）才知道能不能编、测试过不过。
-# 只跑不要机密的几段：check（lint 与全部编译）、test kit、test mac。真 Agent 不装（用例跳过，结论页列为没跑）；iOS 模拟器那一遍与长跑留给合并后的 swift.yml。
+# 只跑不要机密的几段：check（lint 与全部编译）、test kit、test mac。真 Agent 与 bun 不装（连它们的用例跳过，结论页列为没跑）；iOS 模拟器那一遍与长跑留给合并后的 swift.yml。
 # 单独一份、不并进 swift.yml：release.yml 与 red.yml 按工作流名 Swift、分支名 main 接力，复刻里叫 main 的分支提的请求也会被记成 main。
 # 本仓库自己的分支不跑：本机 signoff 已跑同样几项，而个人账号的 macOS runner 同时最多 5 台，留给主干那一遍。
 # 复刻来的 pull_request 拿不到机密、令牌只读；第一次来的贡献者要维护者在 PR 页点 Approve and run 才开跑（GitHub 对公开仓库的缺省）。
@@ -40,9 +40,9 @@ jobs:
       - uses: ./.github/actions/xcode
       - if: matrix.args == 'check'
         run: command -v rg || brew install ripgrep
-      # 没动 apple/ 的（文档、落地页）只跑 lint，同 signoff.sh 的口径；签出的是合并预演提交，第一个父提交是主干
+      # 没动 apple/、relay/ 的（文档、落地页）只跑 lint，同 signoff.sh 的口径；签出的是合并预演提交，第一个父提交是主干
       - id: scope
-        run: git diff --quiet HEAD^1 HEAD -- apple && echo "light=1" >> "$GITHUB_OUTPUT" || true
+        run: git diff --quiet HEAD^1 HEAD -- apple relay && echo "light=1" >> "$GITHUB_OUTPUT" || true
       - if: steps.scope.outputs.light == '1' && matrix.args == 'check'
         run: apple/scripts/lint.sh
       - if: steps.scope.outputs.light != '1'
