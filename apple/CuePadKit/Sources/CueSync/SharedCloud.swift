@@ -150,8 +150,8 @@ struct SharedCloud: SyncCloud {
     var (saved, deleted) = (saving.filter { failing[$0.recordID] == nil }, deleting.filter { failing[$0] == nil })
     await transfer(Latency.transfer(saved, rate: latency.assetUp), progress)
     saved = try database { db in
-      let born = try db.double("SELECT value FROM meta WHERE key = 'born'") ?? Date.now.timeIntervalSince1970
-      try db.run("INSERT OR IGNORE INTO meta (key, value) VALUES ('born', ?)", born)
+      try db.run("INSERT OR IGNORE INTO meta (key, value) VALUES ('born', ?)", Date.now.timeIntervalSince1970)
+      let born = try db.double("SELECT value FROM meta WHERE key = 'born'")!
       let stamped = saved.map { $0.recordType == PeerFloor.recordType ? $0.stamped(created: Date(timeIntervalSince1970: born)) : $0 }
       try Self.write(into: "records", saving: stamped, deleting: deleted, db)
       return stamped
