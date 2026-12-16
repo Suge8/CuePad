@@ -281,12 +281,17 @@ actor SyncCoordinator {
 
   /// 问一次门槛、对一下区的生日（门槛记录 `PeerFloor` 的创建时刻，区删了再建就换了）：对门槛（每次开始上传前）与全区扫描开始前（`ZonePuller.scan`）。
   /// 别台在用户决定后建了新区，本机的旧令牌只换来 changeTokenExpired（CloudKit 开发环境 2026-12-04 核实），从这里进全区扫描。
-  /// 问之前就记着的对不上（或门槛没了）就是区被删过，同碰到区不在；没记下就记下这次的。
-  /// 问的途中才记下的不拿来比：头一次同步时上传在建门槛、扫描在问门槛，问得早的那份回答里还没有门槛。
+  /// 记着的对不上（或门槛没了）就是区被删过，同碰到区不在；没记下就记下这次的。
+  /// 问的途中记着的生日变了，这份回答就分不出与它谁先谁后，不比、再问：上传与扫描各问各的，头一次同步时上传建好门槛、记下生日，
+  /// 扫描问得早的那份回答里还没有门槛；区真被删过时一路认了新区，另一路手里还是旧生日。
   @discardableResult
   func confirmZone(asking ask: @Sendable () async throws -> CKRecord?) async throws -> CKRecord? {
-    let known = try await store.syncState(Self.zoneBirthKey)
-    let floor = try await ask()
+    var known = try await store.syncState(Self.zoneBirthKey)
+    var floor = try await ask()
+    while case let now = try await store.syncState(Self.zoneBirthKey), now != known {
+      known = now
+      floor = try await ask()
+    }
     if let known, known != Self.birth(of: floor) {
       guard await zoneMissing(deletedByUser: false) else { throw SyncPaused() }
       try await store.setSyncState(Self.zoneBirthKey, nil)

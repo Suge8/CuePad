@@ -196,7 +196,9 @@ actor ZonePuller {
 
   /// 全区扫描往前走一页：不带令牌起拉，云端现有的每条记录连内容一页页都来一次，落库走平常拉取的那一条路。
   /// 走到哪每页存一次（`SyncCoordinator.ZoneScan`），打断了下次接着走；扫描用自己的令牌，不动平常拉取的那个。
-  /// 开始前对一次区的生日（`confirmZone`）：区被删了重建过的不扫，等用户决定。途中才重建的，存下的令牌换来 changeTokenExpired，从头再来时对上。
+  /// 开始前对一次区的生日（`confirmZone`）：区被删了重建过的不扫，等用户决定。扫完、照它删本机的之前再对一次：
+  /// 途中才重建的，存下的令牌换来 changeTokenExpired、从头再来时对上，可第一页还没落（令牌还空着，断网、被杀后能停很久）时重建的没有令牌可作废，
+  /// 接着扫到的是新区，本机推过的在那里都没有，会被当成别处删的删光。
   /// 否决先列出全区的名字与版本、再按记录名取不一样的：列名字那一遍没法存进度（列到的名字定了哪些本机记录该删，隔一次启动就不作数），
   /// 一万多条要连续几十个请求，手机上一次前台走不完就永远卡在那里。
   private func scanPage() async throws -> (changed: Bool, more: Bool) {
@@ -204,13 +206,7 @@ actor ZonePuller {
     if let reached = try await coordinator.scanInProgress() {
       place = reached
     } else {
-      try await admitted()
-      try await coordinator.confirmZone { [self] in
-        let floor = try await source.records([PeerFloor(zoneID: coordinator.zoneID).id])
-        try await live()
-        try await coordinator.meet(floor)
-        return floor.first
-      }
+      try await confirmZone()
       place = try await coordinator.beginScan()
       SyncCoordinator.syncLog.notice("全区扫描开始：本机记着 \(place.expected, privacy: .public) 条")
     }
@@ -221,9 +217,20 @@ actor ZonePuller {
     try await coordinator.scanned(page, place)
     var changed = !page.modifications.isEmpty || !page.deletions.isEmpty
     guard !page.moreComing else { return (changed, true) }
+    try await confirmZone()
     changed = try await coordinator.finishScan(at: page.token) || changed
     SyncCoordinator.syncLog.notice("全区扫完：共 \(place.landed, privacy: .public) 条")
     return (changed, false)
+  }
+
+  private func confirmZone() async throws {
+    try await admitted()
+    try await coordinator.confirmZone { [self] in
+      let floor = try await source.records([PeerFloor(zoneID: coordinator.zoneID).id])
+      try await live()
+      try await coordinator.meet(floor)
+      return floor.first
+    }
   }
 
   /// 之前落库失败的记录按记录名重取（`SyncCoordinator.unappliedRecords`）；服务器上已没有的照删除落。

@@ -41,8 +41,9 @@ extension FuzzRun {
         }
       }
       for d in devices.indices {
-        defer { try? observe(d) }
         if await pullThrough(d) != .noData { quiet = false }
+        try? observe(d)
+        await checkZoneMisses(d)
       }
     }
     return try await check()
@@ -115,7 +116,7 @@ extension FuzzRun {
       failures.append("多出冲突副本：cards \(copy.original.prefix(8)) 只有 \(devices[writer].name) 写过，却留了它自己的旧字「\(copy.body)」的副本 \(id.prefix(8))")
     }
     // 删后被别台的旧版重建（谁后到服务器谁留下）是真的回到旧版，不算。
-    failures += losses
+    failures += losses + strayMisses
     for revert in reverts where !deletedEver.contains(revert.key) { failures.append("退回：\(revert.note)") }
     let cloudNames = Set(try await cloud.records(final.values.flatMap { rows in rows.keys.map { CKRecord.ID(recordName: $0, zoneID: testZone) } }).map(\.recordID.recordName))
     let localNames = Set(final.values.flatMap(\.keys))
