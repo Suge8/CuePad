@@ -92,6 +92,8 @@ struct Device {
   var pulling: Task<Void, Never>?
   /// 对过门槛时的 `SyncCoordinator.zoneEpoch`（同 `RecordSender.ready`）：启动、用户决定之后与碰到过区不在都重对。
   var preparedEpoch: Int?
+  /// 对过门槛时云上那条门槛的创建时刻：区删了再建就换了（`FuzzRun.checkZoneMisses`）。
+  var preparedFloor: Date?
   var store: CueStore { rig.store }
   var coordinator: SyncCoordinator { rig.coordinator }
 }
@@ -152,6 +154,7 @@ final class FuzzRun {
   /// 各台各条记录此刻的时间戳；换成更早的一版记进 `reverts`（卡片闪回旧字、扔掉的又回来）。
   var shown: [Int: [SyncKey: Int64]] = [:]
   var reverts: [(key: SyncKey, note: String)] = []
+  var strayMisses: [String] = []
   var counter = 0
   var log: [String] = []
 
@@ -208,6 +211,7 @@ final class FuzzRun {
       }
       try await decideIfAsked(d)
       try observe(d)
+      await checkZoneMisses(d)
     }
     dice.calmDown()
     log.append("—— 收尾 ——")

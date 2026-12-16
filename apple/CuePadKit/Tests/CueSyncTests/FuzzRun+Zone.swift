@@ -48,11 +48,25 @@ extension FuzzRun {
     do {
       try await PeerFloor(zoneID: testZone).settle(cloud, coordinator: coordinator)
       devices[d].preparedEpoch = await coordinator.zoneEpoch
+      devices[d].preparedFloor = await floorBorn()
       note(d, "对过门槛")
     } catch {
       note(d, "对门槛没成：\(error)")
     }
     return devices[d].preparedEpoch == (await coordinator.zoneEpoch)
+  }
+
+  private func floorBorn() async -> Date? {
+    (try? await cloud.records([PeerFloor(zoneID: testZone).id]))?.first?.creationDate
+  }
+
+  /// 对过门槛的设备认了那时的区。云上还是那一个区（门槛的创建时刻没变），它就不该再把区当成不在（`zoneEpoch` 不该动）：
+  /// 动了就是拿分不出先后的回答错认的（晚到的"没有门槛"、问的途中才换的生日），同步过的那台会平白问用户"iCloud 数据被重置"。
+  func checkZoneMisses(_ d: Int) async {
+    guard let prepared = devices[d].preparedEpoch, let floor = devices[d].preparedFloor else { return }
+    guard await devices[d].coordinator.zoneEpoch != prepared, await floorBorn() == floor else { return }
+    strayMisses.append("\(devices[d].name) 对过门槛之后区没换过，却把它当成不在了（第 \(log.count) 条记录时）")
+    devices[d].preparedEpoch = nil
   }
 
   /// 区被删之后、这台的用户决定之前，本机知道在服务器上的记录（推过或拉到过的）除了自己删的一条不少：
