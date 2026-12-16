@@ -205,10 +205,12 @@ actor ZonePuller {
       place = reached
     } else {
       try await admitted()
-      let floor = try await source.records([PeerFloor(zoneID: coordinator.zoneID).id])
-      try live()
-      try await coordinator.meet(floor)
-      try await coordinator.confirmZone(floor: floor.first)
+      try await coordinator.confirmZone { [self] in
+        let floor = try await source.records([PeerFloor(zoneID: coordinator.zoneID).id])
+        try await live()
+        try await coordinator.meet(floor)
+        return floor.first
+      }
       place = try await coordinator.beginScan()
       SyncCoordinator.syncLog.notice("全区扫描开始：本机记着 \(place.expected, privacy: .public) 条")
     }
