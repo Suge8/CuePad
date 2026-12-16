@@ -68,8 +68,9 @@ struct SyncWiringTests {
         #expect(try await services.store.card(after.id)?.body == "停下之后写的")
     }
 
-    @Test(arguments: [SyncResolution.uploadLocal, .eraseLocal])
-    func 换了iCloud账号_停下等你决定(_ resolution: SyncResolution) async throws {
+    /// 通知晚到：系统换了账号、App 还没收到通知时发出的请求已经落在新账号上，那里没有 CuePad 的数据区。
+    @Test(arguments: [SyncResolution.uploadLocal, .eraseLocal], [false, true])
+    func 换了iCloud账号_停下等你决定(_ resolution: SyncResolution, 通知晚到 late: Bool) async throws {
         let cloud = SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)])
         let accountChanges = NotificationCenter()
         let app = TestApp(sync: .built { CloudSync(store: $0, accountChanges: accountChanges) { cloud } })
@@ -81,22 +82,29 @@ struct SyncWiringTests {
         try await services.store.upsertSession(IndexedSession(id: "s1", path: "/p", cwd: "/c", lastActivityAt: .now), host: "mac-a")
 
         await cloud.signIn("另一个账号")
+        var written = [before]
+        if late {
+            await cloud.deleteZone()
+            written.append(try await workspace.createCard(body: "通知到之前记的", in: Project.defaultID))
+            await services.upload(written[1].id)
+        }
         accountChanges.post(name: .CKAccountChanged, object: nil)
         try await eventually("要你决定") { services.syncing.state.status == .needsDecision(.accountSwitched) }
-        let waiting = try await workspace.createCard(body: "决定之前记的", in: Project.defaultID)
-        await services.upload(waiting.id)
-        #expect(await !cloud.saved.contains(waiting.id.uuidString.lowercased()))
+        written.append(try await workspace.createCard(body: "决定之前记的", in: Project.defaultID))
+        await services.upload(written.last!.id)
+        let saved = await cloud.saved
+        #expect(written.dropFirst().allSatisfy { !saved.contains($0.id.uuidString.lowercased()) })
 
         try await services.resolveSync(resolution)
-        let ids = [before.id, waiting.id].map { CKRecord.ID(recordName: $0.uuidString.lowercased(), zoneID: CloudSync.zoneID) }
+        let ids = written.map { CKRecord.ID(recordName: $0.id.uuidString.lowercased(), zoneID: CloudSync.zoneID) }
+        let inNewAccount = { (try? await cloud.records(ids)) ?? [] }
         switch resolution {
         case .uploadLocal:
-            try await eventually("本机的都传给新账号") { try await cloud.records(ids).count == 2 }
+            try await eventually("本机的都传给新账号") { await inNewAccount().count == written.count }
         case .eraseLocal:
-            #expect(try await services.store.card(before.id) == nil)
-            #expect(try await services.store.card(waiting.id) == nil)
+            for card in written { #expect(try await services.store.card(card.id) == nil) }
             #expect(try await services.store.indexedSessions().map(\.id) == ["s1"])
-            #expect(try await cloud.records(ids).isEmpty)
+            #expect(await inNewAccount().isEmpty)
         }
     }
 

@@ -241,12 +241,14 @@ actor SyncCoordinator {
     }
   }
 
+  /// 等着决定「区不在了」的照样认：换账号后新账号下没有这个区，通知到之前发出的请求先碰到的是区不在（`zoneMissing`），
+  /// 哪个先到都该落在「账号换了」。
   func account(_ name: String, from check: AccountGate.Check) async {
-    guard !stopped, gate.admits(check) else { return }
+    guard status != .outdated, gate.admits(check) else { return }
     let gate = gate
     do {
       let match = try await store.matchAccount(Data(name.utf8), key: Self.accountKey) { gate.admits(check) }
-      guard match == .switched, !stopped, gate.admits(check) else { return }
+      guard match == .switched, status != .outdated, gate.admits(check) else { return }
       facts.status = .needsDecision(.accountSwitched)
     } catch {
       guard gate.admits(check) else { return }
