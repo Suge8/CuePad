@@ -42,8 +42,8 @@ extension Command {
       }
       return reply(try await call.cardViews([task])[0])
     },
-    Command(path: ["task", "start"], summary: "start a task: mark it in progress; run from an agent session, it also records that this session is on it (shown in task list, so other sessions don't duplicate it)", arguments: "<task>",
-      notes: "A task already in progress in another session can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks is only marked in progress; claim one of its subtasks.\n"
+    Command(path: ["task", "start"], summary: "start a task: mark it in progress; run from an agent session, it also records that this session is on it (shown in task list, so other sessions don't duplicate it; once the session goes to sleep the list says asleep)", arguments: "<task>",
+      notes: "A task that belongs to another session, working or asleep, can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks is only marked in progress; claim one of its subtasks.\n"
         + Schema.output("the updated Card", Schema.card)) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
@@ -52,8 +52,9 @@ extension Command {
         return reply(try await call.freshView(task.id))
       }
       if task.status == .inProgress, let other = task.piSessionID, other != session {
-        let title = try await call.store.sessionState(other)?.title ?? other
-        throw CLIError.invalid("this task is already in progress in session \"\(title)\"; not claimed. To take it over, confirm with the user first, then rebind it with cuepad task bind")
+        let holder = try await call.store.sessionState(other)
+        let state = holder?.state == .known(.ended) ? "belongs to session \"%@\", which is asleep" : "is already in progress in session \"%@\""
+        throw CLIError.invalid("this task \(state.replacing("%@", with: holder?.title ?? other)); not claimed. To take it over, confirm with the user first, then rebind it with cuepad task bind")
       }
       var note = ""
       do {
