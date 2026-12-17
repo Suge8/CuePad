@@ -55,6 +55,17 @@ Your data is yours to take or erase at any time: export everything to plain Mark
 2. Tell Cue something, like “Switch the homepage RSS feed to full text, run the tests, and show me when it passes.”
 3. Open CuePad on an iPhone signed in to the same iCloud account and follow along from there.
 
+## How it compares
+
+| | CuePad | Orca, T3 Code and similar |
+| --- | --- | --- |
+| Centre of gravity | A manager agent watches your sessions and brings back only your calls | A workspace for watching many sessions side by side |
+| Git | Not managed. Use it next to the worktree tool you like | Worktree isolation, diff review, pull requests |
+| Client | Native Swift on Mac, iPhone and iPad | Mostly Electron; Windows and Linux too |
+| Platforms | Apple only, macOS 26 and iOS 26 or later | Mac, Windows, Linux, iOS, Android |
+
+If you want a dozen sessions on one screen and every diff in front of you, pick one of those. If you want to watch less, try CuePad. They work side by side.
+
 ## Before you try it
 
 **Will it get my subscription banned?** We can’t speak for the providers. CuePad does what you’d do in a terminal: it launches the official CLIs you installed and signed in to yourself (claude, codex, pi and the rest), and your sessions run inside them. It doesn’t read their login files, call model APIs behind their backs, or alter their requests. The one exception is voice calls with Cue: CuePad asks Codex for your ChatGPT sign-in token and connects straight to OpenAI’s realtime voice. No calls, no exception.

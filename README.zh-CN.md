@@ -55,6 +55,17 @@
 2. 对 Cue 说一句，比如"把首页的 RSS 改成全文输出，改完跑一遍测试，没问题就发我看看"。
 3. 在登着同一个 iCloud 账号的 iPhone 上打开 CuePad，在手机上看着它做完。
 
+## 和别家比
+
+| | CuePad | Orca、T3 Code 这一类 |
+| --- | --- | --- |
+| 重心 | 一个经理 Agent 替你看着会话，只带回该你定的事 | 一个并排看很多会话的工作台 |
+| Git | 不管。配你顺手的 worktree 工具一起用 | worktree 隔离、看改动、提 PR |
+| 客户端 | 原生 Swift，Mac、iPhone、iPad | 多为 Electron，也有 Windows 和 Linux |
+| 平台 | 只有 Apple 平台，macOS 26、iOS 26 起 | Mac、Windows、Linux、iOS、Android |
+
+要在一屏里并排盯着十几个会话、逐行看改动，选它们；想少盯一点，试试 CuePad。两类可以一起用。
+
 ## 用之前你会想问的
 
 **会不会让我的订阅被封？** 我们没法替各家服务商做保证。CuePad 做的事和你在终端里一样：启动你自己装好、自己登录的官方命令行（claude、codex、pi 这些），会话就在它们里面跑。它不读它们的登录文件，不绕过它们直接调模型接口，也不改它们发出去的请求。例外是和 Cue 语音通话：CuePad 向 Codex 要来你 ChatGPT 账号的登录令牌，直接连 OpenAI 的实时语音；不用通话就不会发生。

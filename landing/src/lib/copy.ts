@@ -88,6 +88,15 @@ const zh = {
 		title: '用之前你会想问的',
 		items: [
 			{
+				q: '和 Orca、T3 Code、Claude 自己的桌面端有什么不同？',
+				a: [
+					'它们给你一个同时看很多 Agent 的工作台，带 worktree 隔离、看改动、一键提 PR。这些 CuePad 都没有：它不管 git，你照常用自己的 worktree 工具。',
+					'CuePad 的重心是 Cue：一个替你看着这些会话的经理，每个会话单独定放多少权。会话被打断它续上，出错它重试或换模型，额度用完它等重置再接着做，做完它查一遍证据再告诉你结果。你只回答该你定的事。',
+					'另外两点：它是原生 Swift 写的，Mac、iPhone、iPad 是同一个应用，锁屏和灵动岛上看得到谁在等你；它不要账号，几台设备之间只经你自己的 iCloud。',
+					'要在一屏里并排盯着十几个会话、逐行看改动，选它们；想少盯一点，试试 CuePad。两类可以一起用。'
+				]
+			},
+			{
 				q: '用 CuePad 会不会让我的订阅被封？',
 				a: [
 					'我们没法替各家服务商做保证。CuePad 做的事和你在终端里做的一样：启动你自己装好、自己登录的官方命令行（claude、codex、pi 这些），会话就在它们里面跑。',
@@ -124,6 +133,7 @@ const zh = {
 		source: '源码',
 		build: '从源码构建',
 		releases: '更新记录',
+		discussions: '讨论区',
 		privacy: '隐私'
 	}
 };
@@ -216,6 +226,15 @@ const en: Copy = {
 		title: 'Before you try it',
 		items: [
 			{
+				q: 'How is it different from Orca, T3 Code or Claude’s own desktop app?',
+				a: [
+					'They give you a workspace for watching many agents at once, with worktree isolation, diff review and one-click pull requests. CuePad has none of that: it doesn’t manage git, and you keep using the worktree tool you like.',
+					'CuePad is built around Cue, a manager that watches those sessions for you, with a level of autonomy you set per session. It resumes a session that was interrupted, retries or switches model on errors, waits out a quota reset, checks the evidence when the work is done, and tells you the result. You answer only the calls that are yours.',
+					'Two more things: it’s native Swift, one app across Mac, iPhone and iPad, with the Lock Screen and Dynamic Island showing who’s waiting on you; and there’s no account, so your devices sync only through your own iCloud.',
+					'If you want a dozen sessions side by side and every diff in front of you, pick one of those. If you want to watch less, try CuePad. They work side by side.'
+				]
+			},
+			{
 				q: 'Will CuePad get my subscription banned?',
 				a: [
 					'We can’t speak for the providers. What CuePad does is what you’d do in a terminal: it launches the official CLIs you installed and signed in to yourself (claude, codex, pi and the rest), and your sessions run inside them.',
@@ -252,6 +271,7 @@ const en: Copy = {
 		source: 'Source',
 		build: 'Build from source',
 		releases: 'Releases',
+		discussions: 'Discussions',
 		privacy: 'Privacy'
 	}
 };
