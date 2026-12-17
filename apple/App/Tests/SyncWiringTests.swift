@@ -87,6 +87,7 @@ struct SyncWiringTests {
             await cloud.deleteZone()
             written.append(try await workspace.createCard(body: "通知到之前记的", in: Project.defaultID))
             await services.upload(written[1].id)
+            try await eventually("先碰到数据区不在") { services.syncing.state.status == .needsDecision(.cloudDataReset) }
         }
         accountChanges.post(name: .CKAccountChanged, object: nil)
         try await eventually("要你决定") { services.syncing.state.status == .needsDecision(.accountSwitched) }
