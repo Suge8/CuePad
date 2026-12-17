@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Copy } from './copy';
-	import { macDownload, testflight, repo, contributing } from './links';
+	import { macDownload, testflight, repo, contributing, discussions } from './links';
 	import { agents } from './agents';
 	import Shot from './Shot.svelte';
 	import Nav from './Nav.svelte';
@@ -219,6 +219,7 @@
 	<a href={repo}>{t.footer.source}</a>
 	<a href={contributing}>{t.footer.build}</a>
 	<a href="{repo}/releases">{t.footer.releases}</a>
+	<a href={discussions}>{t.footer.discussions}</a>
 	<a href={t.privacyPath}>{t.footer.privacy}</a>
 	<span>{t.footer.license}</span>
 </footer>

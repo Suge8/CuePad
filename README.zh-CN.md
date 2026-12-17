@@ -20,7 +20,7 @@
 ## 它做什么
 
 <p align="center">
-  <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4"><img src="design/readme/film-zh.webp" alt="演示视频的一帧：iPhone 上的 Cue 把一件事派给 Agent" width="720" /></a><br />
+  <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4"><img src="design/readme/film-zh.webp" alt="循环演示：在 iPhone 上对 Cue 说一句，Cue 派给 Agent，盯到做完" width="720" /></a><br />
   <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4">▶ 看 30 秒演示</a>
 </p>
 
@@ -54,6 +54,19 @@
 1. 在 Mac 上打开 CuePad，选一家给 Cue 用的 Agent。还没装的，CuePad 可以替你装好、登录。
 2. 对 Cue 说一句，比如"把首页的 RSS 改成全文输出，改完跑一遍测试，没问题就发我看看"。
 3. 在登着同一个 iCloud 账号的 iPhone 上打开 CuePad，在手机上看着它做完。
+
+[上手文档](docs/quickstart.zh-CN.md)里有三档放权、怎么和你自己的 worktree 工具搭着用、`cuepad` 命令，以及出问题时先查什么。
+
+## 和别家比
+
+| | CuePad | Orca、T3 Code 这一类 |
+| --- | --- | --- |
+| 重心 | 一个经理 Agent 替你看着会话，只带回该你定的事 | 一个并排看很多会话的工作台 |
+| Git | 不管。配你顺手的 worktree 工具一起用 | worktree 隔离、看改动、提 PR |
+| 客户端 | 原生 Swift，Mac、iPhone、iPad | 多为 Electron，也有 Windows 和 Linux |
+| 平台 | 只有 Apple 平台，macOS 26、iOS 26 起 | Mac、Windows、Linux、iOS、Android |
+
+要在一屏里并排盯着十几个会话、逐行看改动，选它们；想少盯一点，试试 CuePad。两类可以一起用。
 
 ## 用之前你会想问的
 

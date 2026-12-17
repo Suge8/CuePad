@@ -20,7 +20,7 @@
 ## What it does
 
 <p align="center">
-  <a href="https://cue-pad.com/video/cuepad-demo-en.mp4"><img src="design/readme/film-en.webp" alt="A frame from the demo: Cue on iPhone handing a task off to an agent" width="720" /></a><br />
+  <a href="https://cue-pad.com/video/cuepad-demo-en.mp4"><img src="design/readme/film-en.webp" alt="Looping demo: on iPhone you tell Cue something, Cue hands it off to an agent and sees it through" width="720" /></a><br />
   <a href="https://cue-pad.com/video/cuepad-demo-en.mp4">▶ Watch the 30-second demo</a>
 </p>
 
@@ -54,6 +54,19 @@ Your data is yours to take or erase at any time: export everything to plain Mark
 1. Open CuePad on your Mac and pick the agent Cue should use. If it isn’t installed yet, CuePad can install it and sign you in.
 2. Tell Cue something, like “Switch the homepage RSS feed to full text, run the tests, and show me when it passes.”
 3. Open CuePad on an iPhone signed in to the same iCloud account and follow along from there.
+
+The [quick start](docs/quickstart.md) covers the three levels, using CuePad next to your own worktree tool, the `cuepad` command, and what to check when something goes wrong.
+
+## How it compares
+
+| | CuePad | Orca, T3 Code and similar |
+| --- | --- | --- |
+| Centre of gravity | A manager agent watches your sessions and brings back only your calls | A workspace for watching many sessions side by side |
+| Git | Not managed. Use it next to the worktree tool you like | Worktree isolation, diff review, pull requests |
+| Client | Native Swift on Mac, iPhone and iPad | Mostly Electron; Windows and Linux too |
+| Platforms | Apple only, macOS 26 and iOS 26 or later | Mac, Windows, Linux, iOS, Android |
+
+If you want a dozen sessions on one screen and every diff in front of you, pick one of those. If you want to watch less, try CuePad. They work side by side.
 
 ## Before you try it
 
