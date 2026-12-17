@@ -1,4 +1,4 @@
-// 30 秒演示片，中英两版（Root.tsx 里两个 Composition）。素材与渲染、压缩都在 design/video/make.sh。
+// 30 秒横版演示片，中英两版（竖版在 Social.tsx，都登记在 Root.tsx）。字、天、标题这些两边共用的从这里导出。素材与渲染、压缩都在 design/video/make.sh。
 import React from "react";
 import { AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, Easing } from "remotion";
 
@@ -6,7 +6,7 @@ export type Lang = "en" | "zh";
 export const FPS = 30;
 export const DURATION = 32 * FPS;
 
-const T = {
+export const T = {
 	en: {
 		hook: ["Stop babysitting", "your agents."],
 		steps: [
@@ -35,25 +35,25 @@ const T = {
 	},
 };
 
-const font = '-apple-system, "SF Pro Display", "PingFang SC", system-ui, sans-serif';
+export const font = '-apple-system, "SF Pro Display", "PingFang SC", system-ui, sans-serif';
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
-const rise = (f: number, start: number, len = 18) => interpolate(f, [start, start + len], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+export const rise = (f: number, start: number, len = 18) => interpolate(f, [start, start + len], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
 
 /** 全片一直铺着的天：黄昏慢慢入夜，像这一晚过去了。 */
-const Sky: React.FC = () => {
+export const Sky: React.FC<{ shape: "wide" | "tall"; nightAt?: [number, number] }> = ({ shape, nightAt }) => {
 	const f = useCurrentFrame();
-	const night = interpolate(f, [16 * FPS, 21 * FPS], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-	const drift = interpolate(f, [0, DURATION], [0, -60]);
-	const style: React.CSSProperties = { position: "absolute", width: "100%", height: "100%", objectFit: "cover", imageRendering: "pixelated", translate: `0 ${drift}px`, scale: "1.08" };
+	const { durationInFrames } = useVideoConfig();
+	const drift = interpolate(f, [0, durationInFrames], [0, -60]);
+	const style: React.CSSProperties = { position: "absolute", width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 70%", imageRendering: "pixelated", translate: `0 ${drift}px`, scale: "1.08" };
 	return (
 		<AbsoluteFill style={{ background: "#14143a" }}>
-			<Img src={staticFile("dusk-hero-wide.png")} style={{ ...style, objectPosition: "50% 70%" }} />
-			<Img src={staticFile("night-hero-wide.png")} style={{ ...style, objectPosition: "50% 70%", opacity: night }} />
+			<Img src={staticFile(`dusk-hero-${shape}.png`)} style={style} />
+			{nightAt && <Img src={staticFile(`night-hero-${shape}.png`)} style={{ ...style, opacity: interpolate(f, nightAt, [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} />}
 		</AbsoluteFill>
 	);
 };
 
-const Headline: React.FC<{ lines: string[]; at: number; size?: number; dim?: boolean }> = ({ lines, at, size = 112, dim = true }) => {
+export const Headline: React.FC<{ lines: string[]; at: number; size?: number; dim?: boolean }> = ({ lines, at, size = 112, dim = true }) => {
 	const f = useCurrentFrame();
 	return (
 		<div style={{ fontFamily: font, fontWeight: 700, fontSize: size, lineHeight: 1.05, letterSpacing: "-0.02em", color: "#fff" }}>
@@ -165,7 +165,7 @@ export const Film: React.FC<{ lang: Lang }> = ({ lang }) => {
 	const t = T[lang];
 	return (
 		<AbsoluteFill style={{ background: "#000", textShadow: "0 2px 28px rgba(24,12,70,.5)" }}>
-			<Sky />
+			<Sky shape="wide" nightAt={[16 * FPS, 21 * FPS]} />
 			<Sequence durationInFrames={90}><Hook t={t} /></Sequence>
 			<Sequence from={78} durationInFrames={480}><Flow t={t} lang={lang} /></Sequence>
 			<Sequence from={545} durationInFrames={215}><Glance t={t} lang={lang} /></Sequence>
@@ -173,3 +173,4 @@ export const Film: React.FC<{ lang: Lang }> = ({ lang }) => {
 		</AbsoluteFill>
 	);
 };
+

@@ -20,7 +20,7 @@
 ## 它做什么
 
 <p align="center">
-  <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4"><img src="design/readme/film-zh.webp" alt="演示视频的一帧：iPhone 上的 Cue 把一件事派给 Agent" width="720" /></a><br />
+  <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4"><img src="design/readme/film-zh.webp" alt="循环演示：在 iPhone 上对 Cue 说一句，Cue 派给 Agent，盯到做完" width="720" /></a><br />
   <a href="https://cue-pad.com/video/cuepad-demo-zh.mp4">▶ 看 30 秒演示</a>
 </p>
 

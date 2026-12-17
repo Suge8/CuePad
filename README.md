@@ -20,7 +20,7 @@
 ## What it does
 
 <p align="center">
-  <a href="https://cue-pad.com/video/cuepad-demo-en.mp4"><img src="design/readme/film-en.webp" alt="A frame from the demo: Cue on iPhone handing a task off to an agent" width="720" /></a><br />
+  <a href="https://cue-pad.com/video/cuepad-demo-en.mp4"><img src="design/readme/film-en.webp" alt="Looping demo: on iPhone you tell Cue something, Cue hands it off to an agent and sees it through" width="720" /></a><br />
   <a href="https://cue-pad.com/video/cuepad-demo-en.mp4">▶ Watch the 30-second demo</a>
 </p>
 
