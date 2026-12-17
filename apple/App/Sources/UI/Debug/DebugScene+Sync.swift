@@ -19,6 +19,8 @@ extension DebugScene {
     /// `-CuePadSync <noAccount|decide|failed|restricted|conflicts>`：装上报这个状态的替身，设置里 iCloud 同步那一行、
     /// 要你决定的两个选择、立即同步与 Mac 工具栏的同步提示都按有同步时的样子出现；`failed` 带三条没能同步的记录（第三条是收到后没能落库的），`conflicts` 在演示库里造一份冲突副本。
     /// 这些替身都当已和 iCloud 对过。
+    /// `-CuePadSync idle`：只报已同步的替身，什么都不传：拍宣传图用，排着队的话底下不挂“没有在同步”那一行（隔离库本来没有同步）。
+    /// 不用 `simulated`：它把同步记账写进库，替身云每次启动是新的，同一个库再起一次就成了“iCloud 数据被重置，等你决定”。
     /// `-CuePadSync blips`：已同步，之后像一句句传上去那样反复报一小段同步中（`BlipSync`），看设置里同步那一行闪不闪；
     /// `-CuePadSync catchup`：反复像回到前台那样对一遍（长短各一次），看页头、空态的"正在同步"怎么进出；
     /// `-CuePadSync refetch`：升级后补拉的那一遍，一直在追赶、几成一批批往上涨（约半分钟走完再从头来），看"正在同步"后面的百分比；
@@ -41,7 +43,7 @@ extension DebugScene {
         }
         return switch args.sync {
         case "stalled": .custom(StandInSync(stalls: true))
-        case "conflicts": .custom(StandInSync())
+        case "conflicts", "idle": .custom(StandInSync())
         case "noAccount": .custom(StandInSync(.noAccount))
         case "decide": .custom(StandInSync(.needsDecision(.accountSwitched)))
         case "erased": .custom(StandInSync(.needsDecision(.cloudDataReset)))

@@ -42,7 +42,7 @@ Know who’s waiting without opening the app: a Live Activity in the Dynamic Isl
 
 | | How | Requires |
 | --- | --- | --- |
-| Mac | Download [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip), unzip, drag to Applications. It updates itself. | macOS 26 |
+| Mac | Download [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip), unzip, drag to Applications. Or `brew install --cask suge8/tap/cuepad`. Either way it updates itself. | macOS 26 |
 | iPhone, iPad | [Join the public TestFlight beta](https://testflight.apple.com/join/JWSNdWyE) | iOS 26, iPadOS 26 |
 
 No account to create. Your devices sync through your own iCloud.
