@@ -69,15 +69,13 @@ const phoneWidth = (height: number, [w, h]: [number, number]) => ((height - 2 * 
 
 const card: React.CSSProperties = { position: "absolute", filter: "drop-shadow(0 30px 50px rgba(0,0,0,.45))" };
 
-/** 竖版字窄，长句要折行：“ · ”隔开的每一段连着它后面的点不断开，网址不从连字符处断开。 */
-const Unbroken: React.FC<{ text: string }> = ({ text }) => {
-	const keep = (part: string, i: number) => <span key={i} style={{ whiteSpace: "nowrap" }}>{part}</span>;
-	if (text.includes(" · ")) return <>{text.split(" · ").map((seg, i, all) => <React.Fragment key={i}>{keep(i < all.length - 1 ? `${seg} ·` : seg, i)} </React.Fragment>)}</>;
-	return <>{text.split(/(cue-pad\.com)/).map((part, i) => (part === "cue-pad.com" ? keep(part, i) : part))}</>;
-};
+/** 竖版字窄，长句要折行：网址不从连字符处断开。 */
+const Unbroken: React.FC<{ text: string }> = ({ text }) => (
+	<>{text.split(/(cue-pad\.com)/).map((part, i) => (part === "cue-pad.com" ? <span key={i} style={{ whiteSpace: "nowrap" }}>{part}</span> : part))}</>
+);
 
 /** 竖版收尾：夜空，Cue 落在那朵小云上（night-tall 里云在 35%–38.5% 高处、横向 49%）。 */
-const TallEnd: React.FC<{ title: string[]; titleSize: number; action: string; actionSize: number; foot?: string }> = ({ title, titleSize, action, actionSize, foot }) => {
+const TallEnd: React.FC<{ title: string[]; titleSize: number; action: string; actionSize: number; foot?: string; note?: Lang }> = ({ title, titleSize, action, actionSize, foot, note }) => {
 	const f = useCurrentFrame();
 	const { fps } = useVideoConfig();
 	const land = spring({ frame: f - 8, fps, config: { damping: 11, stiffness: 120 } });
@@ -92,8 +90,24 @@ const TallEnd: React.FC<{ title: string[]; titleSize: number; action: string; ac
 			<div style={{ position: "absolute", left: 40, right: 40, top: 790, textAlign: "center", textWrap: "balance", opacity: act, translate: `0 ${(1 - act) * 20}px` }}>
 				<div style={{ display: "inline-block", fontFamily: font, fontSize: actionSize, fontWeight: 650, lineHeight: 1.2, color: "#141416", background: "#fff", padding: "24px 52px", borderRadius: 60, boxShadow: "0 20px 60px -20px rgba(0,0,0,.6)" }}><Unbroken text={action} /></div>
 				{foot && <div style={{ fontFamily: font, fontSize: SMALL, lineHeight: 1.3, color: "rgba(255,255,255,.88)", marginTop: 40 }}><Unbroken text={foot} /></div>}
+				{note && <Note lang={note} />}
 			</div>
 		</AbsoluteFill>
+	);
+};
+
+/** 收尾按钮下的两行小字；底下的云亮，垫一层夜空色的渐暗。横版那一行（Film.tsx 的 note）在竖屏按最小字号一行放不下，这里是它的短写。 */
+const NOTE: Record<Lang, [string, string]> = {
+	en: ["Free and open source", "macOS 26 · iPhone beta"],
+	zh: ["免费开源", "macOS 26 · iPhone 公测"],
+};
+const Note: React.FC<{ lang: Lang }> = ({ lang }) => {
+	const [first, second] = NOTE[lang];
+	return (
+		<div style={{ display: "inline-block", marginTop: 24, padding: "20px 40px 28px", borderRadius: 48, background: "radial-gradient(closest-side, rgba(16,18,62,.92), rgba(16,18,62,.78) 70%, rgba(16,18,62,0))", fontFamily: font, fontSize: SMALL, lineHeight: 1.3, color: "#fff", whiteSpace: "nowrap" }}>
+			<div>{first}</div>
+			<div>{second}</div>
+		</div>
 	);
 };
 
@@ -149,7 +163,7 @@ const Tall: React.FC<{ lang: Lang }> = ({ lang }) => {
 			<Sequence from={66} durationInFrames={480}><TallFlow t={t} lang={lang} /></Sequence>
 			<Sequence from={546} durationInFrames={189}><TallGlance t={t} lang={lang} /></Sequence>
 			<Sequence from={725}>
-				<TallEnd title={t.end} titleSize={96} action={t.cta} actionSize={SMALL} foot={t.note} />
+				<TallEnd title={t.end} titleSize={96} action={t.cta} actionSize={SMALL} note={lang} />
 			</Sequence>
 		</AbsoluteFill>
 	);
@@ -192,6 +206,10 @@ const TallFlow: React.FC<{ t: (typeof T)["en"]; lang: Lang }> = ({ t, lang }) =>
 	);
 };
 
+// 三张卡上下排开、同宽，宽度取刚好放进字下面到下沿安全线那一段的值。高宽比是 design/tools/landing-shots.py 裁岛、锁屏、小组件的尺寸，那边改了跟着改
+const STACK = { top: 650, gap: 28, ratios: [484 / 1088, 468 / 1088, 510 / 1090] };
+const stacked: React.CSSProperties = { width: Math.min(920, (SAFE.bottom - STACK.top - 2 * STACK.gap) / STACK.ratios.reduce((a, b) => a + b)), filter: card.filter };
+
 const TallGlance: React.FC<{ t: (typeof T)["en"]; lang: Lang }> = ({ t, lang }) => {
 	const f = useCurrentFrame();
 	const { fps } = useVideoConfig();
@@ -201,9 +219,11 @@ const TallGlance: React.FC<{ t: (typeof T)["en"]; lang: Lang }> = ({ t, lang }) 
 	return (
 		<AbsoluteFill style={{ opacity: fade(f, 171, 189) }}>
 			<Caption lines={t.glance} sub={t.glanceSub} at={4} size={80} />
-			<Img src={staticFile(`island-${lang}.webp`)} style={{ ...card, left: SAFE.side, top: 700, width: 760, borderRadius: "13.8% / 31%", translate: `${(drop - 1) * 1000}px 0` }} />
-			<Img src={staticFile(`lock-${lang}.webp`)} style={{ ...card, right: SAFE.side, top: 1025, width: 760, borderRadius: "6.5% / 15%", translate: `${(1 - up) * 1000}px 0` }} />
-			<Img src={staticFile(`widget-${lang}.webp`)} style={{ ...card, left: SAFE.side, top: 1330, width: 760, borderRadius: "7% / 15%", translate: `${(side - 1) * 1000}px 0` }} />
+			<div style={{ position: "absolute", left: 0, right: 0, top: STACK.top, display: "flex", flexDirection: "column", alignItems: "center", gap: STACK.gap }}>
+				<Img src={staticFile(`island-${lang}.webp`)} style={{ ...stacked, borderRadius: "13.8% / 31%", translate: `${(drop - 1) * 1000}px 0` }} />
+				<Img src={staticFile(`lock-${lang}.webp`)} style={{ ...stacked, borderRadius: "6.5% / 15%", translate: `${(1 - up) * 1000}px 0` }} />
+				<Img src={staticFile(`widget-${lang}.webp`)} style={{ ...stacked, borderRadius: "7% / 15%", translate: `${(side - 1) * 1000}px 0` }} />
+			</div>
 		</AbsoluteFill>
 	);
 };
