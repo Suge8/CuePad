@@ -25,7 +25,7 @@ import Testing
     let puller = ZonePuller(source: zone, coordinator: rig.coordinator)
     #expect(await rig.coordinator.state.reconciled == false)
 
-    #expect(try await puller.pull() == .incomplete)
+    #expect(try await puller.pull() == .catchingUp)
     #expect(await zone.calls.count == 1)
     #expect(await rig.coordinator.state.reconciled == false)
     try await puller.pull()
@@ -105,9 +105,9 @@ import Testing
     let phone = try Fixture()
     let sync = CloudSync(store: phone.store) { cloud }
     await sync.start()
-    #expect(try await sync.syncNow() == .incomplete)
+    #expect(try await sync.syncNow() == .catchingUp)
     try await eventually("剩下的自己扫完") { try await phone.store.cards(in: Project.defaultID).count == 12 }
-    try await eventually("扫完算对上了") { try await sync.syncNow() != .incomplete }
+    try await eventually("扫完算对上了") { try await sync.syncNow().caughtUp }
     await sync.stop()
   }
 
