@@ -1,0 +1,38 @@
+name: Metrics
+
+# 每天存一份仓库对外的数到 metrics 分支（.github/scripts/metrics.py，各张表是什么见它的头注释）：
+# GitHub 的访问数据只留 14 天，首发那几天不存，过后就看不到是哪个渠道带来的人。
+on:
+  schedule:
+    - cron: "17 16 * * *" # 北京时间每天 00:17
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metrics
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts/metrics.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: metrics
+          path: data
+      - env:
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
+        run: |
+          [ -n "$METRICS_TOKEN" ] || export TRAFFIC=skip
+          python3 .github/scripts/metrics.py data
+          cd data
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "$(date -u +%F)"
+          git push -q
