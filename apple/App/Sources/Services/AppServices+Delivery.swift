@@ -40,7 +40,7 @@ extension AppServices {
         follow { [store, syncing, timing] in
             while !Task.isCancelled {
                 let started = timing.now()
-                let pulled = (try? await syncing.engine?.syncNow()).map { $0 != .incomplete } ?? false
+                let pulled = (try? await syncing.engine?.syncNow())?.caughtUp ?? false
                 var wake = started.addingTimeInterval(pulled ? 86_400 : 3_600)
                 if pulled {
                     do {

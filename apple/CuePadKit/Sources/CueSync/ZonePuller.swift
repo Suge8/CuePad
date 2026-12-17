@@ -87,7 +87,7 @@ actor ZonePuller {
     await coordinator.succeeded()
     // 扫描还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着
     if pulled.scanning != nil { coordinator.scanOwed.yield(()) }
-    if pulled.scanning == .backlog { return .incomplete }
+    if pulled.scanning == .backlog { return .catchingUp }
     return pulled.changed ? .newData : .noData
   }
 

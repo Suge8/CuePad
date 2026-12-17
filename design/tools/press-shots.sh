@@ -11,6 +11,8 @@ X=apple/scripts/xc.sh
 W=(-CuePadWindowSize 1440x900)
 # 手机 Cue 页贴左缘的会话条不画：缩到三百来像素宽时读作漏出来的碎片
 S=(-CuePadStill YES)
+# 会话页装上报“已同步”的替身：隔离库没有 iCloud，排着队的那两句底下各挂一行“没有在同步：这句先留在这里”，像产品坏了
+Y=(-CuePadSync idle)
 mkdir -p $P/mac $P/ios $P/ipad
 
 for lang in zh en; do
@@ -20,8 +22,8 @@ for lang in zh en; do
   CUEPAD_SHOT_LIBRARY=$P/lib-mac-$lang $X shot mac \
     $P/mac/board-$lang-light-dusk.png -- -CuePadDemo YES -CuePadScene progress -CuePadCueSky dusk $W -theme light $L , \
     $P/mac/board-$lang-dark.png -- -CuePadDemo YES -CuePadScene progress $W -theme dark $L , \
-    $P/mac/atlas-$lang-light-dusk.png -- -CuePadDemo YES -CuePadScene session -CuePadSession atlas -CuePadCueSky dusk $W -theme light $L , \
-    $P/mac/atlas-$lang-dark.png -- -CuePadDemo YES -CuePadScene session -CuePadSession atlas $W -theme dark $L
+    $P/mac/atlas-$lang-light-dusk.png -- -CuePadDemo YES -CuePadScene session -CuePadSession atlas $Y -CuePadCueSky dusk $W -theme light $L , \
+    $P/mac/atlas-$lang-dark.png -- -CuePadDemo YES -CuePadScene session -CuePadSession atlas $Y $W -theme dark $L
   CUEPAD_SHOT_LIBRARY=$P/lib-ios-$lang $X shot ios \
     $P/ios/cue-$lang-dusk.png -- -CuePadDemo YES $S -CuePadScene cue -CuePadCueSky dusk -theme light $L , \
     $P/ios/cue-$lang-night.png -- -CuePadDemo YES $S -CuePadScene cue -CuePadCueSky night -theme dark $L , \

@@ -12,10 +12,15 @@ The app now reports version 0.9 everywhere; builds are numbered by date (`261210
 - **A new Cue**, drawn as a vector line figure with a short animation per state.
 - **Failures are reported.** Interrupted sessions, a stalled background, messages that couldn't be sent, conflicts and call errors now say what happened and what to do next.
 - **Sync safety.** Mixing app versions across devices no longer clears fields written by the newer one; records that fail to save are fetched again and shown as errors. A library too old to open can be set aside and downloaded again from iCloud.
+- **First sync on a new device** goes page by page and keeps its place when the app closes, so it moves forward even if you only open the app for a few seconds. While catching up, the sync status shows a percentage. New messages and delivery receipts no longer wait behind it.
+- **iCloud account changes.** Switching iCloud accounts, or erasing iCloud data from another device, no longer loses cards, asks twice, or names the wrong cause.
 - **Trust.** Removed the Pi extension that billed Claude subscription usage as Claude Code. Live Activity requests to the relay must be signed. Third-party licenses ship inside the app. [SECURITY.md](https://github.com/Suge8/CuePad/blob/main/.github/SECURITY.md) lists where data goes.
 - **English.** Interface copy rewritten in English as UI text, layouts fixed for long strings, large text and small windows. The `cuepad` command's help and output are in English.
+- **The Cue page** writes the time, what is going on and what happened straight on the sky, without glass cards.
+- **iPhone.** Lists and conversations fade out at the top and bottom of the page instead of stopping at an edge, and the first switch to a tab, a session or a panel no longer builds the page on the spot.
 - **Keyboard and session actions** for heavier use, and handing a session to another agent when quota runs out.
 - **Faster**: session list reads, streaming in long conversations, Live Activities and widgets, and opening or closing Cue on the Mac.
+- **Mac updates** go to a beta channel first; a chosen build is then released to everyone as it is, in daily batches. Install with the download or with `brew install --cask suge8/tap/cuepad`.
 - iPhone builds go to a TestFlight public beta. Daily MetricKit reports from iPhone and iPad reach your own Mac through iCloud diagnostics.
 
 ## November 2026

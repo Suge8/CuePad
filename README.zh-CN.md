@@ -42,7 +42,7 @@
 
 | | 怎么装 | 系统要求 |
 | --- | --- | --- |
-| Mac | 下载 [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip)，解压后拖进"应用程序"。之后自动更新。 | macOS 26 |
+| Mac | 下载 [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip)，解压后拖进"应用程序"；或者 `brew install --cask suge8/tap/cuepad`。之后都自动更新。 | macOS 26 |
 | iPhone、iPad | [加入 TestFlight 公开测试](https://testflight.apple.com/join/JWSNdWyE) | iOS 26、iPadOS 26 |
 
 不用注册账号。几台设备之间经你自己的 iCloud 同步。

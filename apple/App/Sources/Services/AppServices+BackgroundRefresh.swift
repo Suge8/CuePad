@@ -9,7 +9,8 @@ extension AppServices {
         let result: UIBackgroundFetchResult
         do {
             result = switch try await sync.syncNow() {
-            case .newData: .newData
+            // 追积压的那一页也是拉到了东西：报成失败，系统会少给这台后台的机会，而新设备头一遍同步正是最要它的时候
+            case .newData, .catchingUp: .newData
             case .noData: .noData
             case .incomplete: .failed
             }
