@@ -4,7 +4,13 @@ import CueStore
 public enum SyncPullResult: Equatable, Sendable {
   case newData
   case noData
+  /// 落了一页积压、后面还有（新设备或令牌作废后的全区扫描，`ZonePuller` 一次拉取只走一页）：拉到了东西，只是还没和 iCloud 对上。
+  case catchingUp
+  /// 没拉成：同步停着、被按住、账号还没认好。
   case incomplete
+
+  /// 这次拉完本机和 iCloud 对上了：云端那时有的，本机都有了。
+  public var caughtUp: Bool { self == .newData || self == .noData }
 }
 
 public enum SyncStatus: Equatable, Sendable {

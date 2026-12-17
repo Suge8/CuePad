@@ -123,7 +123,7 @@ import Testing
     let app = Opening(cloud: cloud, pages: .max) { nil }
     let puller = ZonePuller(source: app, coordinator: phone.coordinator)
 
-    #expect(try await puller.pull() != .incomplete)
+    #expect(try await puller.pull().caughtUp)
     #expect(await app.requests.count == 2)
     #expect(await phone.coordinator.state.catchingUp == false)
 
