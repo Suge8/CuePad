@@ -122,7 +122,8 @@ extension CueSettings {
         services.syncing.macAlert?.title ?? String(localized: "先在 Mac 上打开 CuePad")
     }
     #endif
-    static let macDownload = URL(string: "https://github.com/Suge8/CuePad/releases/latest")!
+    /// 发给电脑的是官网：GitHub 的发布页在中国大陆常打不开（2026-12 从广州实测三次成一次），官网直连快，也先讲清这是什么。
+    static var macDownload: URL { URL(string: AppLanguage.isChinese ? "https://cue-pad.com/zh" : "https://cue-pad.com")! }
 }
 
 extension CueSettings.Host {
