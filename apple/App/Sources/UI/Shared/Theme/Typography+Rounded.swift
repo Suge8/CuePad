@@ -33,7 +33,7 @@ enum RoundedFace {
     private nonisolated static let fileKey = "RoundedFaceFile"
 
     static let ready: Bool = {
-        guard Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true else { return false }
+        guard AppLanguage.isChinese else { return false }
         if installed { return true }
         if let path = UserDefaults.standard.string(forKey: fileKey) {
             CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: path) as CFURL, .process, nil)

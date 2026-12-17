@@ -41,7 +41,7 @@ import os
     }
 
     private static func sample(_ voice: CueVoice) -> URL {
-        let language = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? "zh" : "en"
+        let language = AppLanguage.isChinese ? "zh" : "en"
         return Bundle.main.url(forResource: "\(voice.rawValue)-\(language)", withExtension: "m4a")!
     }
 }
