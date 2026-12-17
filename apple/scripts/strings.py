@@ -11,7 +11,8 @@ CuePadKit 的字查主程序这份，String(localized:) 默认就是 main bundle
                      git 合并这三份目录时调（合并驱动，设置见 apple/scripts/gitconfig）：按键、语言、复数变体三方合并，
                      两边把同一处写成不同的才算冲突（一边删、一边改的也算），冲突的键两边各一份夹在冲突标记里、以 1 退出
   strings.py check   xc.sh check 在 iOS 构建后调：这次构建抽到的字都在目录里，每条都有英文且占位符对得上；
-                     界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）；三份目录都挂着合并驱动
+                     界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）；Menu 表的英文是标题式（lowercased）；
+                     三份目录都挂着合并驱动
 """
 import json, os, re, subprocess, sys
 from glob import glob
@@ -81,6 +82,17 @@ def problems(key, entry):
     if specs(variants[-1]) != want or any(not set(specs(v)) <= set(want) for v in variants):
         return f"占位符与键不一致：{variants}"
     return None
+
+
+# 标题式里句中小写的词（Apple 的写法：冠词、并列连词、四个字母以内的介词、不定式的 to）。
+# 它们当动词短语的一部分时大写（Hand Off、Turn On），从字面认不出，所以大写了的不拦
+MINOR = set("a an the and but or nor for so yet as at by from in into of off on onto out over to up with".split())
+
+
+def lowercased(text):
+    """英文菜单项里该大写却全小写的词：句首、句尾的，和句中不在 MINOR 里的。带大写字母的（iCloud、macOS）是专有名词，不算；占位符填进来的是名字，当一个词。"""
+    words = re.findall(r"[A-Za-z][A-Za-z'’-]*", SPEC.sub("X", text))
+    return [w for i, w in enumerate(words) if w.islower() and (w not in MINOR or i in (0, len(words) - 1))]
 
 
 def keep_source(key, entry):
@@ -203,6 +215,8 @@ def check():
            if s["key"] not in catalogs.get(t, {})]
     bad += [f"「{k}」{why}" for c in catalogs.values() for k, e in c.items() if (why := problems(k, e))]
     bad += [f"「{k}」写了{word}：{fix}" for k in catalogs["Localizable"] for word, fix in BANNED.items() if word in k]
+    bad += [f"「{k}」的英文菜单项“{v}”里 {'、'.join(low)} 要大写：菜单项用标题式（系统插进同一张菜单的项是标题式），句中只有冠词、连词、短介词小写"
+            for k, e in catalogs["Menu"].items() for v in english(e) if (low := lowercased(v))]
     bad = sorted(set(bad))
     if bad:
         bad.append("界面文字没对齐：xc.sh strings 收进目录，strings.py set 补英文（见头注释）")
