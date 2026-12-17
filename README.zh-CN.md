@@ -55,6 +55,8 @@
 2. 对 Cue 说一句，比如"把首页的 RSS 改成全文输出，改完跑一遍测试，没问题就发我看看"。
 3. 在登着同一个 iCloud 账号的 iPhone 上打开 CuePad，在手机上看着它做完。
 
+[上手文档](docs/quickstart.zh-CN.md)里有三档放权、怎么和你自己的 worktree 工具搭着用、`cuepad` 命令，以及出问题时先查什么。
+
 ## 和别家比
 
 | | CuePad | Orca、T3 Code 这一类 |

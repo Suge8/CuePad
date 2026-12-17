@@ -34,7 +34,7 @@ The level is set per session. A session you start yourself begins at Mine. A ses
 
 **Cue decides.** "Decides like you would, until done." Cue makes the calls: technical approach, trade-offs, which project, whether it is done, routine questions the session asks. It follows your rules and what it remembers about you. With no rule it follows industry practice and prefers the choice that is easy to undo. It writes its reason in what it says to the session, so you can read it later.
 
-**Left to you at every level.** Pushing to a remote, merging into a shared branch, releasing or deploying, deleting files, branches or data, touching anything outside the project, going over budget, and anything your rules say to ask about first. Also your passwords, verification codes and payments. Matters of taste (looks, colours, tone of copy) too: Cue asks the session to send pictures of the options to your phone and leaves the choice to you. All of these wait in "Needs you", one tap to answer. Cue answers one of them only if you said so this time, or a pinned memory says that kind needn't ask.
+**Left to you at every level.** Pushing to a remote, merging into a shared branch, releasing or deploying, deleting files, branches or data, touching anything outside the project, going over budget, and anything your rules say to ask about first. Also your passwords, verification codes and payments. Matters of taste (looks, colours, tone of copy) too: Cue asks the session to send pictures of the options to your phone and leaves the choice to you. All of these wait in "Needs you", one tap to answer.
 
 **Where to switch.**
 

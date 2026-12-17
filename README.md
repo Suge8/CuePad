@@ -55,6 +55,8 @@ Your data is yours to take or erase at any time: export everything to plain Mark
 2. Tell Cue something, like “Switch the homepage RSS feed to full text, run the tests, and show me when it passes.”
 3. Open CuePad on an iPhone signed in to the same iCloud account and follow along from there.
 
+The [quick start](docs/quickstart.md) covers the three levels, using CuePad next to your own worktree tool, the `cuepad` command, and what to check when something goes wrong.
+
 ## How it compares
 
 | | CuePad | Orca, T3 Code and similar |
