@@ -25,6 +25,7 @@ export TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="${CUEPAD_TEST
 USAGE="用法：$0 <check|signoff|land|build|strings|test|agents|shot|rec|sheet|run|stop|real|fleet|explore|perf|release|device|provision|diag> [mac|ios|ipad|kit] …（xc.sh help 看全部）"
 
 cmd="${1:-}"; platform="${2:-}"
+[ "$cmd $platform" != "shot ab" ] || exec python3 "$APPLE_DIR/scripts/shot-ab.py" "${@:3}"
 case "$cmd" in
   device) exec "$APPLE_DIR/scripts/release-ios.sh" device ;;
   strings) "$0" build mac; "$0" build ios; exec python3 "$APPLE_DIR/scripts/strings.py" sync ;;
