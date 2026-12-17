@@ -30,10 +30,11 @@ import Testing
   @Test func aNeverSyncedDeviceThatFindsTheZoneMissingPreparesAgainAndUploads() async throws {
     let server = ScriptedServer([{ _ in throw CKError(.zoneNotFound) }])
     let sender = RecordSender(uploader: server, coordinator: rig.coordinator) { await server.prepared() }
-    await sender.start()
+    // 卡先写下再开始，头一批里就有它。先开始再写时，发送器可能抢先把库里自带的默认项目单独传一批、吃掉那次「区不在」，这张卡就只传一次
     let card = try await rig.store.createCard(body: "新装后第一条")
+    await sender.start()
+    await sender.flush()
 
-    #expect(await sender.send([rig.id(card.id)]))
     #expect(await server.preparations == 2)
     #expect(await server.uploads.filter { $0.contains(rig.id(card.id)) }.count == 2)
     #expect(try await !rig.reconcileDelta().saves.contains(rig.id(card.id)))
