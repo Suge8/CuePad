@@ -51,12 +51,13 @@ extension CueStore {
   public func seed(projects: [SeedProject], cards: [SeedCard]) throws {
     let now = stamp
     try write {
-      let ids = try projects.map { project in
+      let ids = try projects.enumerated().map { index, project in
         let id = UUID()
+        let created = now.addingTimeInterval(-Double(index) / 1000)
         try insert(
           Project(
             id: id, name: project.name, icon: project.icon, color: project.color, isPinned: project.pinned, intro: nil, deletedAt: nil,
-            createdAt: now, modifiedAt: now))
+            createdAt: created, modifiedAt: created))
         return id
       }
       for kind in [SeedCard.Kind.idea, .task] {
