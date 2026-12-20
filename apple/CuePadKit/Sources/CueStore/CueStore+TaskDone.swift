@@ -88,8 +88,21 @@ extension CueStore {
     try write { try reopen([id]) }
   }
 
-  /// 他对会话再说话：它手上没有没做完的事时，重开它最近做完的那一件（只那一件）。
-  func reopenTasks(spokenToIn session: String, before: Date? = nil) throws {
+  /// 他对会话说的话重开哪件事：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的，会话手上没有没做完的事时重开它最近做完的那一件。
+  /// Cue 的话与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）。
+  func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
+    guard !request.isFromCue, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
+      let session = request.target.ref else { return }
+    if let card = request.cardID {
+      guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done < $0 }) ?? true else { return }
+      try reopen([card])
+      try beginTask(card, at: stamp)
+    } else {
+      try reopenTasks(spokenToIn: session, before: before)
+    }
+  }
+
+  private func reopenTasks(spokenToIn session: String, before: Date?) throws {
     guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil else { return }
     let done = try db.query(
       """
@@ -157,7 +170,7 @@ extension CueStore {
       guard let owner = try session.createdForTaskID ?? last.map(top(of:)) else { return }
       _ = try endWithItsTask(session, owner: owner, cue: false)
     case .waitingForUser:
-      if !session.waitsForCue(try cueDuty()) { try reopenTasks(spokenToIn: sessionID) }
+      if !session.waitsForCue(try cueDuty()) { try reopenTasks(spokenToIn: sessionID, before: nil) }
     case .awaitsReply: break
     }
   }

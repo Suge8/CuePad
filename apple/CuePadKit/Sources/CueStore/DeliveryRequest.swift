@@ -44,6 +44,9 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
 
   public static let toSession: Set<DeliveryMode> = [.send, .answer, .retry]
 
+  /// 对会话说的话（斜杠命令也算，改设置不算）：在路上时会话算在用，人说的会重开那件事（`reopenTasks(spokenBy:)`）。
+  public static let spoken: Set<DeliveryMode> = toSession.union([.command])
+
   public var landsAsMessage: Bool {
     switch self {
     case .send, .start: true

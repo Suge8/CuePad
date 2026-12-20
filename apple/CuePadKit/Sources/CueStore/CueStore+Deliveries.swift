@@ -51,13 +51,11 @@ extension CueStore {
       let leaf = try link(of: card)?.isTask == true ? homeLeaf(card) : card
       request.cardID = leaf
       request.sessionBindingRevision = try reviseSessionBinding(leaf, explicit: false)
-      try beginTask(leaf, at: now)
     }
+    try reopenTasks(spokenBy: request)
+    if let leaf = request.cardID, mode == .start || mode == .send || mode == .command { try beginTask(leaf, at: now) }
     try insert(request)
     for key in Set(request.attachmentKeys) { try registerAttachment(key) }
-    if !cue, DeliveryMode.toSession.contains(mode), target.kind == .known(.piSession), let session = target.ref {
-      try reopenTasks(spokenToIn: session)
-    }
     if let card, mode == .start || DeliveryMode.toSession.contains(mode), let leaf = try leaf(holding: card) {
       try endUnusedSessions(of: leaf, cue: cue)
     }
