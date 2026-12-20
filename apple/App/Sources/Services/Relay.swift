@@ -51,7 +51,7 @@ final class Relay {
     @ObservationIgnored private var owesRing = false
     @ObservationIgnored private var wanted = false
     private var downSince: ContinuousClock.Instant?
-    /// 连过、失败了，还在按退避重连：Mac 据此闲着也按节奏拉（`SyncPoller.Cadence.mac`）
+    /// 连接失败了（第一次就失败也算），还在按退避重连：Mac 据此闲着也按节奏拉（`SyncPoller.Cadence.mac`）
     var isDown: Bool { downSince != nil }
 
     nonisolated static let pingInterval = Duration.seconds(10)

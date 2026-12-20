@@ -72,9 +72,9 @@ public struct SyncPoller: Sendable {
 extension SyncPoller.Cadence {
   public enum MacDoorbell: Sendable {
     case live
-    /// 还没连上过，或没有门铃
+    /// 第一次连接还没出结果，或没有门铃
     case pending
-    /// 连过、失败了，在按退避重连（中转停了、被墙、断网）
+    /// 连接失败了（第一次就失败也算），在按退避重连（中转停了、被墙、断网）
     case unreachable
   }
 
