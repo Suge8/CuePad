@@ -62,19 +62,69 @@ extension CueStore {
       on: session.hostID, mode: .step)
   }
 
-  public func stepCalls(_ content: String) throws -> (session: String, calls: [String])? {
-    guard let step = StepRequest(stored: content), let message = try find(ChatMessage.self, step.message),
-          let items = message.tools?.items, items.indices.contains(step.item), let calls = items[step.item].calls else { return nil }
-    return (message.sessionID, calls)
+  public func requestStep(calls: [String], in session: SessionState) throws -> DeliveryRequest {
+    try requestDelivery(
+      LiveStepRequest(session: session.sessionID, calls: calls).stored,
+      to: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID), on: session.hostID, mode: .liveStep)
   }
 
-  public func fillStep(_ content: String, calls: [String], with detail: ToolCallDetail) throws {
-    try write {
-      guard let step = StepRequest(stored: content), var tools = try find(ChatMessage.self, step.message)?.tools,
-            tools.items.indices.contains(step.item), tools.items[step.item].calls == calls else { throw CueStoreError.notFound }
-      tools.items[step.item].detail = detail
-      try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [tools.stored, stamp, step.message])
+  public func stepCalls(_ step: StepAddress) throws -> (session: String, calls: [String])? {
+    switch step {
+    case .answered(let message, let item):
+      guard let message = try find(ChatMessage.self, message), let items = message.tools?.items, items.indices.contains(item),
+            let calls = items[item].calls else { return nil }
+      return (message.sessionID, calls)
+    case .running(let session, let calls):
+      guard let first = calls.first, let place = try liveStep(first, of: session), let current = place.tools.items[place.index].calls else { return nil }
+      return (session, current)
     }
+  }
+
+  public func fillStep(_ step: StepAddress, calls: [String], with detail: ToolCallDetail) throws -> StepWrite {
+    try write {
+      switch step {
+      case .answered(let message, let item):
+        guard var tools = try find(ChatMessage.self, message)?.tools, tools.items.indices.contains(item), tools.items[item].calls == calls else {
+          return .gone
+        }
+        tools.items[item].detail = detail
+        try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [tools.stored, stamp, message])
+      case .running(let session, _):
+        guard let first = calls.first, var place = try liveStep(first, of: session) else { return .gone }
+        guard place.tools.items[place.index].calls == calls else { return .changed }
+        place.tools.items[place.index].detail = detail
+        switch place.owner {
+        case .running:
+          try db.run(
+            "UPDATE piSessionStates SET pendingTools = ?1, modifiedAt = ?2 WHERE id = ?3",
+            [place.tools.stored, stamp, SessionState.recordID(sessionID: session)])
+        case .answer(let message):
+          try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [place.tools.stored, stamp, message])
+        }
+      }
+      return .written
+    }
+  }
+
+  private struct StepPlace {
+    enum Owner { case running, answer(UUID) }
+    var owner: Owner
+    var tools: ChatMessage.Tools
+    var index: Int
+  }
+
+  private func liveStep(_ call: String, of session: String) throws -> StepPlace? {
+    func place(_ owner: StepPlace.Owner, _ tools: ChatMessage.Tools?) -> StepPlace? {
+      guard let tools, let index = tools.items.firstIndex(where: { $0.calls?.contains(call) == true }) else { return nil }
+      return StepPlace(owner: owner, tools: tools, index: index)
+    }
+    let running = try db.first("SELECT pendingTools FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: session)]) { $0.textOrNil(0) }
+    if let found = place(.running, running?.flatMap(ChatMessage.Tools.init(stored:))) { return found }
+    let answers = try db.query(
+      "SELECT id, tools FROM piMessages WHERE sessionID = ? AND role = '\(ChatRole.pi.rawValue)' AND instr(tools, ?) > 0 ORDER BY seq DESC",
+      [session, JSONColumn.encode(call)]) { ($0.uuid(0), $0.text(1)) }
+    for (id, tools) in answers { if let found = place(.answer(id), ChatMessage.Tools(stored: tools)) { return found } }
+    return nil
   }
 
   public func writeTranscript(_ transcript: SessionTranscript) throws {
@@ -82,8 +132,12 @@ extension CueStore {
   }
 
   func applyTranscript(_ transcript: SessionTranscript) throws {
-    try applyMessages(transcript.messages, session: transcript.sessionID)
-    let recap = transcript.recap
+    let id = SessionState.recordID(sessionID: transcript.sessionID)
+    let opened = try db.first("SELECT pendingTools FROM piSessionStates WHERE id = ? AND instr(pendingTools, '\"detail\"') > 0", [id]) { $0.textOrNil(0) }
+    let running = opened?.flatMap(ChatMessage.Tools.init(stored:))
+    try applyMessages(transcript.messages, session: transcript.sessionID, running: running)
+    var recap = transcript.recap
+    recap.pendingTools = recap.pendingTools?.keepingDetails(of: running)
     for key in recap.pendingTools?.images ?? [] { try registerAttachment(key) }
     try db.run(
       """
@@ -91,7 +145,7 @@ extension CueStore {
       WHERE id = ?6 AND (lastPrompt IS NOT ?1 OR lastReply IS NOT ?2 OR pendingPrompt IS NOT ?3 OR pendingTools IS NOT ?4 OR answeredAt IS NOT ?7)
       """,
       [recap.lastPrompt, recap.lastReply, recap.pendingPrompt, recap.pendingTools?.stored, stamp,
-       SessionState.recordID(sessionID: transcript.sessionID), recap.answeredAt])
+       id, recap.answeredAt])
   }
 
   public func writeDeliveryReceipts(_ messages: [ChatMessage]) throws {
@@ -103,10 +157,11 @@ extension CueStore {
     }
   }
 
-  private func applyMessages(_ messages: [ChatMessage], session: String) throws {
-    for message in messages {
+  private func applyMessages(_ messages: [ChatMessage], session: String, running: ChatMessage.Tools? = nil) throws {
+    for var message in messages {
       try registerAttachments(in: message.text)
       for key in message.tools?.images ?? [] { try registerAttachment(key) }
+      message.tools = message.tools?.keepingDetails(of: running)
       if try insertMessage(message) { continue }
       let written = try db.first("SELECT tools FROM piMessages WHERE id = ? AND instr(tools, '\"detail\"') > 0", [message.id]) { $0.textOrNil(0) }
       let tools = message.tools?.keepingDetails(of: written?.flatMap(ChatMessage.Tools.init(stored:)))

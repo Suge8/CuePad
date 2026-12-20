@@ -75,7 +75,10 @@ final class MacExecutor {
         case .withdraw: preconditionFailure("撤回由 DeliveryExecutor 在库里办，不交给这里")
         case .start: return try await startSession(request)
         case .transcript: try await writeTranscript(of: request.content)
-        case .step: try await AppServices.fillStep(request.content, in: store, runtimes: runtimes)
+        case .step, .liveStep:
+            try await AppServices.fillStep(request, in: store) { [store, runtimes] calls, session in
+                try await AppServices.stepDetail(calls, of: session, in: store, runtimes: runtimes)
+            }
         case .bind: try await bindFolder(request)
         case .quota: if let failure = await refreshQuota() { return .failed(failure) }
         case .end: try await end(request)
