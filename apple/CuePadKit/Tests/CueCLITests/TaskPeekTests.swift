@@ -98,6 +98,10 @@ import Testing
     await nextMillisecond()
     _ = try await store.completeTask(home.id)
     try await store.linkCard(pricing.id, toSession: "s1")
+    try await say(sb, "s1", [("首页 3 个死链", first)])
+    let fresh = try array(try await sb.object("task", "peek", task.id.uuidString)["steps"] as Any)
+    #expect((fresh[0]["reply"] as? [String: Any])?.string("text") == "首页 3 个死链" && fresh[1]["reply"] is NSNull)
+    #expect((await sb.run("task", "peek", task.id.uuidString)).out.hasSuffix("\n  no reply yet\n"))
     let second = await moment()
     try await send(sb, "s1", "价格页死链")
     try await say(sb, "s1", [("首页 3 个死链", first), ("价格页查到一半", second)])
@@ -106,6 +110,8 @@ import Testing
     #expect(steps.map { ($0["reply"] as? [String: Any])?.string("text") } == ["首页 3 个死链", "价格页查到一半"])
     #expect(try steps.map { try array($0["previews"] as Any).compactMap { $0.string("title") } } == [["首页死链"], ["价格页死链"]])
     #expect(steps.map { ($0["session"] as? [String: Any])?.string("id") } == ["s1", "s1"])
+    let own = try await sb.jsonValue(["task", "peek"], environment: ["PI_SESSION_ID": "s1"]) as? [String: Any]
+    #expect((own?["task"] as? [String: Any])?.string("id") == task.id.uuidString.lowercased())
   }
 
   @Test func aTaskWithoutSubtasksIsItsOwnSingleStep() async throws {

@@ -96,10 +96,9 @@ extension Call {
     guard let session = Command.callingSession(self) else {
       throw CLIError.usage("give a <task>: without one, peek shows the task of the agent session it runs in, and none of \(AgentKind.sessionVariables.joined(separator: ", ")) is set")
     }
-    let bound = try await store.tasks(boundTo: session)
-    guard let mine = bound.last(where: { $0.task.completedAt == nil }) ?? bound.last else {
+    guard let owner = try await store.sessionOwners([session])[session] else {
       throw CLIError.usage("give a <task>: this session (\(session)) isn't on any task (cuepad task list shows who is on what)")
     }
-    return mine.task.id
+    return owner.task.id
   }
 }

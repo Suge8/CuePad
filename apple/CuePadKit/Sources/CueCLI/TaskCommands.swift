@@ -23,8 +23,8 @@ extension Command {
     Command(
       path: ["task", "peek"], summary: "read-only look at a whole task: each step's status, the session on it, that session's final reply for the step and the files it sent the user (wakes no one, changes nothing)", arguments: "[<task>]",
       notes: """
-        <task> can be any step of it; the top-level task and all its steps are shown (a task without subtasks is its own single step). Without <task>, run from an agent session, it shows the task this session is on (an open one first, else the one it worked on last); a session on no task is a usage error.
-        The reply is the step's session's final reply for that step: for a finished step its last reply up to the moment the step was finished, for an unfinished step its latest reply (so it can still be the one that finished an earlier step; compare reply.at with that step's completedAt). Replies over \(ReplyView.limit) characters keep the start and the end and say how much was cut from the middle (cut).
+        <task> can be any step of it; the top-level task and all its steps are shown (a task without subtasks is its own single step). Without <task>, run from an agent session, it shows the task this session belongs to (the same one the session list and Cue show for it); a session on no task is a usage error.
+        The reply is the step's session's final reply for that step: for a finished step its last reply up to the moment the step was finished, for an unfinished step its latest reply since the same session finished its previous step of this task (null until it has replied for this step). Replies over \(ReplyView.limit) characters keep the start and the end and say how much was cut from the middle (cut).
         Previews are the files the step's session sent the user for this task (cuepad show), each listed under one step: when one session did several steps, under the first step it finished after sending it, or the unfinished one. path is the file on this Mac, null until it has synced here.
         \(Schema.output(
           TaskPeekView.fields.description("TaskPeek"), "task: " + Schema.card,
