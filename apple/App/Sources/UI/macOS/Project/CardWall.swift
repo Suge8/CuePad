@@ -37,7 +37,7 @@ struct IdeaTile: View {
                 DeleteCardButton(card: card.id, onNote: true).padding(Spacing.item).transition(.opacity)
             }
         }
-        .cardFlightSource(card.id)
+        .cardFlightSource(card, face: IdeaTileFace(entry: entry, floated: floated))
         .cardPresence(card.id, in: workspace)
         .cardDraggable(.idea(card.id), shape: .rect(cornerRadius: Radius.card))
         .onHover { hovering = $0 }

@@ -70,6 +70,10 @@ extension Motion {
 
     nonisolated enum Glide {
         static let duration: TimeInterval = 0.28
+        /// 飞行的纸上换一份内容（`Flight` 的第二份）：这一趟的几成到几成之间，走的那份先淡掉、来的那份后淡出来，头尾各自停着。
+        /// 两段错开又搭着一点：同时露着时各自不过一成，认不出是两份；纸上的字合起来不低于两成，不空。
+        static let turnOut: ClosedRange<Double> = 0.2...0.45
+        static let turnIn: ClosedRange<Double> = 0.4...0.65
         fileprivate static let curve: (Double, Double, Double, Double) = (0.4, 0, 0.2, 1)
         static var timing: CAMediaTimingFunction {
             CAMediaTimingFunction(controlPoints: Float(curve.0), Float(curve.1), Float(curve.2), Float(curve.3))

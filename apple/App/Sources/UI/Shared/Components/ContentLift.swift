@@ -74,6 +74,7 @@ import SwiftUI
 
 #if os(iOS)
 typealias PlatformView = UIView
+typealias PlatformWindow = UIWindow
 extension ContentLift.Anchor: UIViewRepresentable {
     func makeUIView(context: Context) -> ContentLift.Probe {
         let probe = ContentLift.Probe()
@@ -86,6 +87,7 @@ extension ContentLift.Anchor: UIViewRepresentable {
 }
 #else
 typealias PlatformView = NSView
+typealias PlatformWindow = NSWindow
 extension ContentLift.Anchor: NSViewRepresentable {
     func makeNSView(context: Context) -> ContentLift.Probe {
         let probe = ContentLift.Probe()
