@@ -131,7 +131,7 @@ struct SendTargetTests {
 
         try await eventually("唤醒后话送到") { rig.host.extensions["a"]?.messages.isEmpty == false }
         let request = try #require(try await store.deliveryRequests().first)
-        #expect(request.target == SendTarget(kind: .piSession, name: "alpha", ref: "a") && request.mode == .known(.send))
+        #expect(request.target == SendTarget(kind: .piSession, name: "", ref: "a") && request.mode == .known(.send))
         #expect(rig.host.calls == [.resume(sessionFile: file, directory: folder.path)])
         #expect(rig.host.extensions["a"]?.messages == [SessionMessage(text: Self.text, deliveryID: request.id.uuidString)])
         #expect(workspace.notice != nil && workspace.notice?.isError == false)

@@ -43,7 +43,7 @@ struct SessionRailRows {
 
         init(_ value: SessionListItem, pulse: BoardPulse, wait: Wait?, cache: ChatMessage.Tools.Cache? = nil, at moment: Speech.Moment) {
             session = pulse.session ?? value.state
-            name = TaskName(value.task, session: session.title(renamedBy: value.rename, at: moment))
+            name = TaskName(value.task, session: session.title(renamedBy: value.rename, at: moment)).or(place: session.place(in: value.project))
             task = value.task
             self.pulse = pulse
             self.wait = wait

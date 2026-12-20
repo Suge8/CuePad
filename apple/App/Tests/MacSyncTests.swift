@@ -125,7 +125,7 @@ struct MacSyncTests {
     @Test func 会话显示名写进同步记录_改名后跟上() async throws {
         var named = session("s1", cwd: "/work/app")
         try await services.consumeSessionChanges(changes([.appeared(named)]))
-        #expect(try await services.store.allSessionStates().first?.title == "app")
+        #expect(try await services.store.allSessionStates().first?.title == "", "还没起名、没说话：标题空着，不拿目录名占位")
 
         named.name = "登录修复"
         try await services.consumeSessionChanges(changes([.infoChanged(named)]))
