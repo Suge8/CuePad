@@ -24967,6 +24967,22 @@
         }
       }
     },
+    "连不上中转服务器，稍后再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach the relay server. Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连不上中转服务器，稍后再试"
+          }
+        }
+      }
+    },
     "连接 Agent 会话后，这里显示订阅额度与 API 余额" : {
       "localizations" : {
         "en" : {

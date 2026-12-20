@@ -96,7 +96,7 @@ import os
         #if os(iOS)
         return switch availability {
         case .unsupported: .relayUnsupported
-        case .unavailable: .macUnavailable
+        case .unavailable: .relayUnreachable
         case .ready: nil
         }
         #else
