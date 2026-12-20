@@ -66,6 +66,7 @@ class EvalScript {
         let id = "s-\(UUID().uuidString.prefix(8).lowercased())", delivery = UUID()
         try await rig.store.recordSend(task.body, to: SendTarget(kind: .piSession, name: task.heading, ref: id), card: task.id, delivery: delivery, origin: .known(.cue))
         let fake = try await rig.app.host.connect(id, cwd: folder, busy: true)
+        try await rig.store.setTier(.full, of: id)
         fake.sendInfo(["name": task.heading])
         try rig.app.host.sessionFiles[id]!.user(task.body, delivery: delivery.uuidString)
         try await rig.read(task.body, in: id)
