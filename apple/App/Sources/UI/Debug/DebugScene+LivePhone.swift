@@ -47,11 +47,10 @@ extension DebugScene {
             _ = try await services.store.recordMacPresence(host: state.hostID) { true }
             let mac = LiveMac(host: state.hostID, pages: [url]) { [remote = services.liveRemote] in remote.receive($0) }
             let ticket = mac.ticket
-            let server = try LiveTunnel.Server(key: mac.key) { request in
+            let (server, port) = try await LiveTunnel.Server.open(key: mac.key) { request in
                 guard request.ticket == ticket else { return .ticket }
                 return request.port == 0 ? .probe : .open(host: "127.0.0.1", port: request.port)
             }
-            let port = try await server.start()
             let addresses = args.layoutOpts.liveApart ? [.init(host: "127.0.0.2", prefix: 32)] : LiveTunnel.localAddresses().filter { !$0.host.contains(":") }
             mac.door = LiveSignal.Door(entrance: .init(addresses: addresses.isEmpty ? [.init(host: "127.0.0.1", prefix: 8)] : addresses, port: port, ticket: ticket), ports: [url.port].compactMap(\.self))
             liveMac = (mac, server)

@@ -11,6 +11,7 @@ final class LiveRemote {
         var serving: [URL]
         var sent: LiveSignal.Sent?
         var door: LiveSignal.Door?
+        var doorFailed = false
     }
 
     private(set) var answers: [String: Pages] = [:]
@@ -206,11 +207,11 @@ final class LiveRemote {
     func receive(_ event: VoiceRelayEvent) {
         switch event {
         case .received(let received):
-            guard case .live(.pages(_, let sessionID, let pages, let serving, let sent, let door)) = received.payload,
+            guard case .live(.pages(_, let sessionID, let pages, let serving, let sent, let door, let doorFailed)) = received.payload,
                   let watch = watches[sessionID], received.header.sender.device == VoiceDeviceID(watch.host) else { return }
             watches[sessionID]?.answeredAt = .now
             offline.remove(sessionID)
-            let next = pages.isEmpty ? nil : Pages(pages: pages, serving: serving, sent: sent, door: door)
+            let next = pages.isEmpty ? nil : Pages(pages: pages, serving: serving, sent: sent, door: door, doorFailed: doorFailed == true)
             if answers[sessionID] != next { answers[sessionID] = next }
         case .peerClosed(let endpoint, _):
             for (sessionID, watch) in watches where VoiceDeviceID(watch.host) == endpoint.device { unreachable(sessionID) }

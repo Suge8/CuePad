@@ -31,6 +31,8 @@ final class AppServices {
     let cue: CueService
     /// 会话桥亲眼看到一个本机会话转成等你（true）或离开等你（false），交给头像（`CueWatch.sessionWaiting`）
     @ObservationIgnored var sessionWaiting: ((_ sessionID: String, _ waiting: Bool) -> Void)?
+    /// 开活预览的隧道口（手机远看的入口）
+    @ObservationIgnored var openLiveTunnel = LiveTunnel.Server.open
     #endif
 
     let settings: AppSettings

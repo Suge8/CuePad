@@ -248,6 +248,22 @@ struct LivePhoneFlowTests {
         }
     }
 
+    @Test func Mac开不了隧道口_预览说开不了而不是一直在连_Mac起得来了自己连上() async throws {
+        try await phone { workspace, mac, _, route, _ in
+            try await eventually("页头出现预览钮") { workspace.liveButton(route.id) != nil }
+            mac.doorFails = true
+            workspace.toggleLivePreview()
+            let preview = try #require(workspace.livePreviews[route.id])
+            let open = shown(preview, in: workspace)
+            try await eventually("说 Mac 开不了预览的入口") { preview.link?.trouble == .doorFailed }
+
+            mac.doorFails = false
+            app.services.liveRemote.renew("live")
+            try await eventually("Mac 起得来了，经隧道载出页面") { preview.link?.state == .ready && preview.phase == .live && preview.revealed }
+            await open.stop()
+        }
+    }
+
     @Test func 连不上Mac的口说可能是Wi_Fi不让设备互连_手机自己没连上中转不改口_Mac走了说不在线() async throws {
         try await phone { workspace, mac, _, route, _ in
             try await eventually("页头出现预览钮") { workspace.liveButton(route.id) != nil }
