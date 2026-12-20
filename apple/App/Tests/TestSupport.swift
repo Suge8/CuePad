@@ -128,7 +128,7 @@ final class TestApp {
     #else
     /// 整个测试进程共用这一块，不按实例建、也不删：建或删一块命名剪贴板会广播"剪贴板变了"，UIKit 随之重新同步它拿着的剪贴板，
     /// 本进程刚写进去、还没同步完的条目这时被作废，正在取内容的粘贴报 "Cannot load representation"（#589：上一条用例收尾删它那块就撞上）。
-    /// iOS 的用例逐个跑（scheme 不并行），共用不串；改成并行，写剪贴板的用例会互相覆盖。名字固定：命名剪贴板系统存盘，每次运行换名会越攒越多。
+    /// 共用不串靠用例逐个跑（lint.sh 拦着测试方案开并行）。名字固定：命名剪贴板系统存盘，每次运行换名会越攒越多。
     let pasteboard = TestApp.sharedPasteboard
     private static let sharedPasteboard = UIPasteboard(name: UIPasteboard.Name("cuepad-tests"), create: true)!
     #endif
