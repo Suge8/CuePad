@@ -93,8 +93,9 @@ struct RailMark: View {
     }
 }
 
-/// 会话条顶上等你的一张卡（`SessionRailRows.waitCards`）：一件任务一张。第一行是任务名与等了多久，下面每个在问的步骤一行：
-/// 步骤名与它问的那句（没有步骤的只写那句）。整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法。
+/// 会话条顶上等你的一张卡（`SessionRailRows.waitCards`）：一件任务一张。第一行是任务名与等了多久，下面每个在等你的步骤一行，
+/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
+/// 看板放得下，那里步骤名与问的那句都写。
 struct RailWaitCard: View, Equatable {
     let items: [SessionRailRows.Item]
     let marked: Set<String>
@@ -127,13 +128,13 @@ struct RailWaitCard: View, Equatable {
             .animation(Motion.fade, value: hovering)
             #endif
             .accessibilityLabel(Text(verbatim: Dotted(first.name.title, first.name.step).spoken))
-            .accessibilityValue(Dotted(first.shown.label, project?.shownName, first.ask, first.session.agentMark).spoken)
+            .accessibilityValue(Dotted(first.shown.label, project?.shownName, said(first), first.session.agentMark).spoken)
             .accessibilityActions {
                 ForEach(items.dropFirst()) { item in
                     Button(String(localized: "打开 \(item.name.step ?? item.name.title)")) { open(item.session, .primary) }
                 }
             }
-            .help(Dotted(first.name.title, first.name.step, project?.shownName, first.shown.label, first.ask ?? first.doing, first.session.model.map(ModelName.short), first.session.agentMark).visible)
+            .help(Dotted(first.name.title, first.name.step, project?.shownName, first.shown.label, said(first) ?? first.doing, first.session.model.map(ModelName.short), first.session.agentMark).visible)
     }
 
     private var project: Project? { workspace.catalog?.project(first.session.projectID ?? Project.defaultID) }
@@ -172,6 +173,9 @@ struct RailWaitCard: View, Equatable {
                 RailWaitPart(item: item, open: open) {
                     askLine(item) { StateGlyph(status: item.shown.status).font(Glyph.at(SessionRailCell.mark)) }
                 }
+                #if os(macOS)
+                .help(Dotted(item.name.step, item.shown.label, said(item)).visible)
+                #endif
             }
         }
         .padding(inset + outset)
@@ -183,11 +187,10 @@ struct RailWaitCard: View, Equatable {
         .contentShape(.rect)
     }
 
-    /// 一个在问的步骤一行：步骤名（次一档墨）接它问的那句（再淡一档）；两样都没有时写项目名，行不空着。
     private func askLine(_ item: SessionRailRows.Item, @ViewBuilder glyph: () -> some View) -> some View {
         HStack(spacing: gap) {
             glyph().frame(width: lead)
-            ask(item)
+            Text(verbatim: line(item)).foregroundStyle(palette.ink3)
             Spacer(minLength: Spacing.item)
             if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
         }
@@ -195,11 +198,12 @@ struct RailWaitCard: View, Equatable {
         .lineLimit(1)
     }
 
-    private func ask(_ item: SessionRailRows.Item) -> Text {
-        guard let step = item.name.step else { return Text(verbatim: item.ask ?? project?.shownName ?? "").foregroundStyle(palette.ink3) }
-        let named = Text(verbatim: step).foregroundStyle(palette.ink2)
-        guard let question = item.ask else { return named }
-        return Text("\(named)\(Text(verbatim: "  " + question).foregroundStyle(palette.ink3))")
+    /// 一步那一行：它问你的那句；没有话可写时（出错、中断）写步骤名，再没有写项目名，行不空着。
+    private func line(_ item: SessionRailRows.Item) -> String { said(item) ?? item.name.step ?? project?.shownName ?? "" }
+
+    /// 它问你的那句：在问的是问题，停下来留给你的是它最后那句回复；出错、中断的那句回复是出事之前的，不算。
+    private func said(_ item: SessionRailRows.Item) -> String? {
+        item.wait == .asks || item.session.runtimeState == .known(.settled) ? item.ask : nil
     }
 }
 
