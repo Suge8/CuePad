@@ -37,7 +37,7 @@ struct BoardWaitCard: View {
         }
         .accessibilityLabel(spoken)
         .accessibilityActions { menu }
-        .completionAsks(claiming: held.item?.task.id)
+        .completionAsks(claiming: held.item.task.id)
     }
 
     private var ask: String? {
@@ -45,11 +45,7 @@ struct BoardWaitCard: View {
     }
 
     @ViewBuilder private var menu: some View {
-        if let item = held.item {
-            CardActions(card: item.task, opens: true, session: held.session)
-        } else {
-            SessionActions(session: held.session)
-        }
+        CardActions(card: held.item.task, opens: true, session: held.session)
     }
 
     #if os(macOS)
@@ -74,7 +70,7 @@ private struct BoardWaitFace: View {
         VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                    if held.item?.task.isPinned == true { BoardPin() }
+                    if held.item.task.isPinned { BoardPin() }
                     BoardCardTitle(held.agent.name(at: workspace.services.speech)).foregroundStyle(palette.ink)
                 }
                 .font(Typography.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)

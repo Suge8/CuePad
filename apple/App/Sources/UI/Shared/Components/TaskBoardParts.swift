@@ -156,12 +156,7 @@ struct BoardColumn: View {
                 case .gap:
                     Color.clear.frame(height: 0)
                 case .work(let work, let moves):
-                    if let item = work.item {
-                        card(item, flight: work.id, moves: moves).boardDraggable(.task(item.id), flight: work.id, session: item.agent?.state.sessionID)
-                    } else if let agent = work.loose {
-                        let session = agent.state.sessionID
-                        sessionFace(agent, of: work, moves: moves).boardDraggable(.session(session), flight: work.id, session: session).boardFlight(work.id).benchSpot(work.id)
-                    }
+                    card(work.item, flight: work.id, moves: moves).boardDraggable(.task(work.item.id), flight: work.id, session: work.item.agent?.state.sessionID)
                 }
             }
             if board.advancing.isEmpty { empty("拖一件待办到这里开始") }
@@ -169,7 +164,7 @@ struct BoardColumn: View {
             ForEach(board.held) { held in
                 let session = held.session.sessionID
                 waitFace(held).boardFlight(held.id).benchSpot(held.id)
-                    .boardDraggable(held.item.map { .task($0.id) } ?? .session(session), flight: held.id, session: session)
+                    .boardDraggable(.task(held.item.id), flight: held.id, session: session)
             }
             if board.count(.waiting) == 0 { empty("没有等你的事") }
         case .done:
@@ -190,10 +185,6 @@ struct BoardColumn: View {
         BoardTaskCard(item: item, column: column, project: glyph(item.project), moves: moves, opened: $opened).boardDim(project: item.task.projectID)
     }
 
-    private func sessionFace(_ agent: SessionListItem, of work: TaskBoard.Work, moves: Bool) -> some View {
-        BoardSessionCard(agent: agent, project: glyph(workspace.catalog?.project(work.project)), moves: moves).boardDim(project: work.project)
-    }
-
     private func waitFace(_ held: TaskBoard.Held) -> some View {
         BoardWaitCard(held: held, project: glyph(workspace.catalog?.project(held.project)))
     }
@@ -201,7 +192,7 @@ struct BoardColumn: View {
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
         if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, in: .todo, moves: false)) }
         if let work = board.advancing.first(where: { $0.id == flight }) {
-            return work.item.map { AnyView(taskFace($0, in: .advancing, moves: false)) } ?? work.loose.map { AnyView(sessionFace($0, of: work, moves: false)) }
+            return AnyView(taskFace(work.item, in: .advancing, moves: false))
         }
         return board.held.first { $0.id == flight }.map { AnyView(waitFace($0)) }
     }

@@ -3,14 +3,11 @@ import Foundation
 
 extension CueStore {
   public func cueBoardActive() throws -> Bool {
-    try db.first("SELECT 1 FROM piSessionStates WHERE \(Self.isLoose("piSessionStates")) LIMIT 1") { _ in true } != nil
-      || boardItems(try topTasks(where: Self.onBoard)).contains(where: \.isActive)
+    try boardItems(try topTasks(where: Self.onBoard)).contains(where: \.isActive)
   }
 
   public func cueBoard() throws -> CueBoard {
-    CueBoard(
-      tasks: try boardItems(try topTasks(where: Self.onBoard)),
-      sessions: try select(SessionState.self, where: Self.isLoose("piSessionStates"), orderBy: "stateSince DESC, id", selection: SessionState.listed))
+    CueBoard(tasks: try boardItems(try topTasks(where: Self.onBoard)))
   }
 
   public func cueRecentlyDone(limit: Int) throws -> [(task: Card, session: SessionState)] {
@@ -18,7 +15,8 @@ extension CueStore {
       .compactMap { task in try latestSession(of: task.id).map { (task, $0) } }
   }
 
-  static func isLoose(_ alias: String) -> String {
+  /// 活着、手上却没有没做完的事的会话：它的事做完之后又醒了（他对它说话会重开那件事，所以多半是 Cue 叫醒的）。
+  static func awakePastItsTask(_ alias: String) -> String {
     """
     \(WorkState.outsideSQL([.ended], column: "\(alias).state"))
       AND NOT EXISTS (SELECT 1 FROM cards c WHERE \(usedSession("c", "\(alias).sessionID")) AND \(taskOpen))

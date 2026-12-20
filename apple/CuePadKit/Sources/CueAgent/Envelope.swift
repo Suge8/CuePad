@@ -81,12 +81,7 @@ public enum CueEnvelope {
 
     let active = input.board.active
     lines.append("在做 \(active.count) 件" + (active.isEmpty ? "" : "："))
-    lines += active.map { work in
-      switch work {
-      case .task(let item): "- \(boardLine(item, now: input.now, left: input.left, tiers: input.tiers, schedules: input.schedules))"
-      case .session(let session): "- \(sessionLine(session, now: input.now, left: input.left, tiers: input.tiers))"
-      }
-    }
+    lines += active.map { "- \(boardLine($0, now: input.now, left: input.left, tiers: input.tiers, schedules: input.schedules))" }
 
     lines += related(input.related)
 
@@ -197,10 +192,9 @@ public enum CueEnvelope {
     }).joined(separator: "\n")
   }
 
-  /// `titled` 为假时这一行前面已写着它归属的那件事的名字（`TaskName`），会话不再报自己的标题。
-  static func sessionLine(_ session: SessionState, titled: Bool = true, now: Date, left: [CueLeft], tiers: [String: CueTier]) -> String {
-    let named = titled ? sessionName(session) : "会话（\(session.shortID)）"
-    var parts = [named, tierNote(CueTier.of(session, chosen: tiers)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
+  /// 这一行前面已写着它归属的那件事的名字（`TaskName`），会话不再报自己的标题。
+  static func sessionLine(_ session: SessionState, now: Date, left: [CueLeft], tiers: [String: CueTier]) -> String {
+    var parts = ["会话（\(session.shortID)）", tierNote(CueTier.of(session, chosen: tiers)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
     if session.isLeftToYou(left, tiers: tiers) { parts.append(leftNote) }
     if let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts.joined(separator: " · ")

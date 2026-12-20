@@ -125,8 +125,8 @@ extension CueTools {
     if session != nil, args.string("body") != nil { throw Failure("带 session 时不写 body：会话已经在做，话用 say 对它说") }
     let launch = args.bool("start") == true ? try await Launch(args, tools: self) : nil
     if session != nil, launch != nil { throw Failure("带 session 时不写 start：会话已经在做，话用 say 对它说") }
-    if let session, let busy = try await store.tasks(boundTo: session.sessionID).first(where: { $0.task.piSessionID == session.sessionID && $0.task.status != .done }) {
-      throw Failure("会话「\(session.title)」正在做「\(busy.task.heading)」（\(busy.task.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
+    if let session, let busy = try await store.taskHolding(session.sessionID) {
+      throw Failure("会话「\(session.title)」正在做「\(busy.heading)」（\(busy.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
     }
     let projectID = try await references.addProject(args, session: session)
     if session == nil, let same = try await references.openTopTask(titled: heading, in: projectID) {

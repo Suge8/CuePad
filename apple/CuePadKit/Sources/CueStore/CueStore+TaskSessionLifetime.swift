@@ -9,47 +9,43 @@ extension CueStore {
     if request.isFromCue { try putMark(.tier(sessionID, .full), at: request.createdAt) }
   }
 
-  func noteRestored(_ sessionID: String) throws {
-    let now = stamp
-    try db.run(
-      """
-      UPDATE piSessionStates SET restoredAt = ?1, modifiedAt = ?1
-      WHERE sessionID = ?2 AND restoredAt IS NULL AND createdForTaskID IN (SELECT id FROM cards)
-        AND NOT EXISTS (SELECT 1 FROM cards c WHERE (c.id = piSessionStates.createdForTaskID OR c.piSessionID = ?2) AND \(Self.taskOpen))
-      """, [now, sessionID])
-  }
-
   func permitsTaskSessionEnd(_ request: DeliveryRequest) throws -> Bool {
     guard request.mode == .known(.end), request.end != .explicit else { return true }
-    guard case .task(let owner) = request.end, let sessionID = request.target.ref,
-      let session = try sessionState(sessionID), session.createdForTaskID == owner else { return false }
+    guard case .task = request.end, let sessionID = request.target.ref, let session = try sessionState(sessionID) else { return false }
     return try taskSessionCanEnd(session)
   }
 
   func requireSessionAvailable(_ sessionID: String) throws {
-    let ending = try db.first("""
+    if try sessionEnding(sessionID) { throw CueStoreError.sessionEnding }
+  }
+
+  /// 随任务休眠的那条结束请求已被 Mac 领去在做：这时不再给它新的话与绑定。
+  func sessionEnding(_ sessionID: String) throws -> Bool {
+    try db.first("""
       SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r")) AND NOT \(DeliveryRequest.explicitEndSQL("r"))
         AND r.status IN (\(DeliveryStatus.claimedSQL))
       """, [sessionID]) { _ in true } ?? false
-    if ending { throw CueStoreError.sessionEnding }
   }
 
+  /// 会话随它的任务休眠：绑着它的任务（或为之开它的那件）都收尾了、没有话在路上、同一件事的下一步也不会接着用它。
   func taskSessionCanEnd(_ session: SessionState) throws -> Bool {
-    guard session.endsWithTask, let owner = session.createdForTaskID, try find(Card.self, owner) != nil else { return false }
+    guard session.canEnd else { return false }
+    let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0)?.id }
+    let bound = try db.query("SELECT id FROM cards WHERE piSessionID = ?", [session.sessionID]) { $0.uuid(0) }
+    guard owner != nil || !bound.isEmpty else { return false }
     guard try !sessionInUse(session.sessionID) else { return false }
-    let bound = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND deletedAt IS NULL", [session.sessionID]) { $0.uuid(0) }
     let parents = try db.query(
-      "SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?)) AND parentID IS NOT NULL", [Self.idList(bound + [owner])]) { $0.uuid(0) }
+      "SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?)) AND parentID IS NOT NULL", [Self.idList(bound + [owner].compactMap(\.self))]) { $0.uuid(0) }
     guard try parents.allSatisfy({ try find(Card.self, $0) != nil }) else { return false }
-    let ownerTop = try top(of: owner)
-    for topID in Set(try bound.map(top(of:))).union([ownerTop]) {
+    let ownerTop = try owner.map(top(of:))
+    for topID in Set(try bound.map(top(of:))).union([ownerTop].compactMap(\.self)) {
       guard let top = try find(Card.self, topID) else { continue }
       let open = try select(Card.self,
         where: "id IN (SELECT value FROM json_each(?)) AND \(Self.taskOpen)", [Self.idList(try leaves(of: top).map(\.id))], orderBy: "sortKey, id")
       let launching = try launchingLeaves(open.map(\.id))
       if let next = open.first, next.id != top.id, next.piSessionID == nil, !launching.contains(next.id), try sendingLeaves([next.id]).isEmpty,
         try continuableSession(for: next.id, agent: nil, ignoringEndOf: session.sessionID)?.sessionID == session.sessionID { return false }
-      if topID == ownerTop, open.contains(where: { $0.id == owner && $0.piSessionID == nil }), !launching.contains(owner) { return false }
+      if let owner, topID == ownerTop, open.contains(where: { $0.id == owner && $0.piSessionID == nil }), !launching.contains(owner) { return false }
     }
     return true
   }

@@ -5,7 +5,7 @@
 /// - 每条记录有 `modifiedAt`（毫秒，取写入那台的钟）。合并按整条比它，后写的整条胜出（`CueStore.applyVersion`），不逐字段合：
 ///   两台差不多同时改同一条、或一台的钟快，另一台的改动整条被盖掉。例外：cards 正文分叉时落败的一段留成冲突副本、会话绑定另合
 ///   （`mergingSessionBinding`），deliveryRequests 的进度另合（`DeliveryRequest.mergingProgress`），piSessionStates 的
-///   createdForTaskID、restoredAt 哪边有留哪边；
+///   createdForTaskID、restoredAt 哪边有留哪边（restoredAt 只有旧版本还读写）；
 /// - 软删除只有 `deletedAt`；
 /// - 没有 FOREIGN KEY、UNIQUE：同步乱序送达记录，引用可能先于目标到达，
 ///   引用完整性由写入逻辑维护（同一事务内清理），同哈希附件的并发重复可容忍；

@@ -137,33 +137,6 @@ private extension Character {
     var isLetterOrDigit: Bool { isLetter || isNumber }
 }
 
-struct BoardSessionCard: View {
-    let agent: SessionListItem
-    let project: Project?
-    var moves = true
-    @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
-
-    private var session: SessionState { agent.state }
-
-    var body: some View {
-        let pulse = workspace.pulse(of: agent)
-        let resting = pulse.tier == .resting
-        let name = agent.name(at: workspace.services.speech)
-        BoardLink(to: session) {
-            BoardCardLayout(advancing: true, pulse: pulse, moves: moves, project: project, note: SessionProgress.said(of: session), session: session) {
-                BoardCardTitle(name).foregroundStyle(resting ? palette.ink2 : palette.ink)
-            }
-            .boardCard(.advancing, running: moves && pulse.isRunning)
-        }
-        .boardRescue(session)
-        .help(Dotted(project?.shownName, session.agentMark).visible)
-        .contextMenu { SessionActions(session: session) }
-        .accessibilityLabel(Dotted(name.title, name.step, pulse.fullContext.map { $0.help.spoken } ?? pulse.shown?.label, pulse.handoff?.waiting).spoken)
-        .accessibilityActions { SessionActions(session: session) }
-    }
-}
-
 struct BoardCardLayout<Title: View, Facts: View, Trailing: View>: View {
     let advancing: Bool
     var pulse = BoardPulse()

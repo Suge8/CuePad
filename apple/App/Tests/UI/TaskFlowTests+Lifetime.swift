@@ -21,13 +21,13 @@ extension TaskFlowTests {
         let step = next.id
         workspace.perform { try await $0.setStatus(step, .inProgress) }
         try await eventually("新的一步推进父任务") { try await store.card(id)?.status == .inProgress }
-        #expect(try await TaskBoard.read(from: store).advancing.compactMap(\.item?.id) == [id])
+        #expect(try await TaskBoard.read(from: store).advancing.map(\.item.id) == [id])
         #expect(try await CueDigest.read(from: store).advancing == 1)
         #expect(try await store.cueBoard().active.isEmpty)
     }
 
     @Test(arguments: ["complete", "archive", "trash"])
-    func 纯绑定借用托管会话_重复关联不写入_归档删除不结束_你点完成才休眠(action: String) async throws {
+    func 纯绑定的托管会话_重复关联不写入_任务完成归档删除都随之休眠(action: String) async throws {
         let workspace = Workspace(services: rig.services)
         let task = try await workspace.createTask("跟进语音", in: Project.defaultID)
         let recorder = try await rig.runtimeRecorder(on: "remote-mac")
@@ -38,19 +38,15 @@ extension TaskFlowTests {
         let first = try #require(try await store.card(id))
         try await store.bindSession("voice", to: id)
         #expect(try await store.card(id) == first)
-        #expect(try await store.deliveryRequests().isEmpty)
+        #expect(try await store.deliveryRequests().map(\.config?.name) == ["跟进语音"], "绑定不发正文，只把名字推给会话")
         #expect(try await TaskBoard.read(from: store).advancing.map(\.id) == [.task(id)])
         switch action {
         case "archive": try await workspace.archive(id)
         case "trash": try await workspace.trash(id)
         default: try await workspace.complete(id)
         }
-        let ends = try await store.deliveryRequests()
-        if action == "complete" {
-            #expect(ends.map(\.end) == [.explicit] && ends.first?.target.ref == "voice", "你亲手点的完成：会话休眠，是点名的")
-        } else {
-            #expect(ends.isEmpty)
-        }
+        let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) }
+        #expect(ends.map(\.target.ref) == ["voice"], "会话归这件事：它收尾，会话就休眠")
         #expect(try await store.sessionItems(sessionIDs: ["voice"])["voice"]?.state.state == .known(.thinking))
     }
 

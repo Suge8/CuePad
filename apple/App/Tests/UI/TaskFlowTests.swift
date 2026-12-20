@@ -60,7 +60,7 @@ struct TaskFlowTests {
     // MARK: 会话与任务
 
     #if os(macOS)
-    @Test func 自有会话再借给第二件事_绑定不发正文_都做完才结束会话() async throws {
+    @Test func 会话在做一件有名的事时绑不上第二件_绑定不发正文只推名字_做完那件就结束会话() async throws {
         let workspace = Workspace(services: rig.services)
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         try await rig.offersPi()
@@ -74,16 +74,16 @@ struct TaskFlowTests {
         rig.services.sessionFeed.apply(try await SessionFeed.Page.read(from: store), at: .always())
 
         try await store.bindSession("s1", to: first.id)
-        try await store.bindSession("s1", to: second.id)
-        #expect(try await store.deliveryRequests().isEmpty)
+        await #expect(throws: CueStoreError.sessionTaken("复现乱序")) { try await store.bindSession("s1", to: second.id) }
+        #expect(try await store.deliveryRequests().compactMap(\.config?.name) == ["复现乱序"], "会话的名字跟着任务")
+        #expect(try await store.deliveryRequests().allSatisfy { $0.mode == .known(.config) }, "绑定不发正文")
         #expect(try await store.card(first.id)?.rest == "先复现，别改代码")
-        #expect(try await Set(store.tasks(boundTo: "s1").map(\.task.id)) == [first.id, second.id])
+        #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id])
 
         let ends = { [store] in try await store.deliveryRequests().filter { $0.mode == .known(.end) }.map(\.target.ref) }
         try await workspace.complete(first.id)
-        #expect(try await ends().isEmpty)
-        try await workspace.complete(second.id)
         #expect(try await ends() == ["s1"])
+        _ = second
     }
 
     @Test func 分步做_下一步接着用上一步的会话_最后一步做完才结束() async throws {

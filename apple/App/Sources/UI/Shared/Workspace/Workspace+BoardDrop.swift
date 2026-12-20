@@ -15,8 +15,6 @@ extension Workspace {
             handOff(task)
             #endif
         case .finish(let item): answer { try await $0.confirmComplete(item.id, anchored: false) }
-        case .finishSession(let agent): answer { try await $0.finish(agent) }
-        case .endSession(let session): sleep(session)
         }
     }
 

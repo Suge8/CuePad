@@ -107,8 +107,10 @@ extension CueStore {
       let current = try find(Card.self, task)
       guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
       try requireSessionAvailable(sessionID)
+      try takeSession(sessionID, for: task)
       _ = try reviseSessionBinding(task, explicit: true)
       try linkCardInTransaction(task, toSession: sessionID, at: stamp)
+      try pushTaskName(to: sessionID)
     }
   }
 

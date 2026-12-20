@@ -20,11 +20,7 @@ extension CueTools {
       }
       lines.append(("- " + CueEnvelope.boardLine(item, now: now, left: left, tiers: tiers, schedules: schedules), true))
     }
-    if !board.sessions.isEmpty {
-      lines.append(("不归没做完的事的会话：", false))
-      lines += board.sessions.map { ("- " + CueEnvelope.sessionLine($0, now: now, left: left, tiers: tiers), true) }
-    }
-    let total = items.count + board.sessions.count
+    let total = items.count
     let room = Self.overviewLimit - 1 - (recent.isEmpty ? 0 : recent.count + 1)
     if lines.count > room {
       lines = Array(lines.prefix(room - 1))
@@ -35,7 +31,7 @@ extension CueTools {
       lines.append(("最近完成的（他接着交代其中一件的下一步：edit 加子任务再 start；在它的会话上做另一件事：add 带 session）：", false))
       lines += recent.map {
         let name = TaskName(task: $0.task, session: $0.session.title).title
-        return ("- \(name)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, titled: false, now: now, left: [], tiers: tiers), true)
+        return ("- \(name)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, now: now, left: [], tiers: tiers), true)
       }
     }
     return .ok(

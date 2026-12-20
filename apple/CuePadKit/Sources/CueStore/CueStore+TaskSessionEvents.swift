@@ -53,10 +53,16 @@ extension CueStore {
   private static let releasedHold = """
     INSERT INTO taskSessionEvents SELECT s.createdForTaskID FROM piSessionStates s
       WHERE s.sessionID = OLD.targetRef AND s.createdForTaskID IS NOT NULL AND EXISTS (
-        SELECT 1 FROM cards c WHERE (c.id = s.createdForTaskID OR c.piSessionID = s.sessionID)
-          AND MIN(COALESCE(c.completedAt, \(Int64.max)), COALESCE(c.archivedAt, \(Int64.max)), COALESCE(c.deletedAt, \(Int64.max)),
-            COALESCE((SELECT deletedAt FROM projects WHERE id = c.projectID), \(Int64.max))) >= OLD.createdAt);
+        SELECT 1 FROM cards c WHERE (c.id = s.createdForTaskID OR c.piSessionID = s.sessionID) AND \(closedSince("c")));
+    INSERT INTO taskSessionEvents SELECT c.id FROM cards c WHERE c.piSessionID = OLD.targetRef AND \(closedSince("c"));
     """
+
+  private static func closedSince(_ c: String) -> String {
+    """
+    MIN(COALESCE(\(c).completedAt, \(Int64.max)), COALESCE(\(c).archivedAt, \(Int64.max)), COALESCE(\(c).deletedAt, \(Int64.max)),
+      COALESCE((SELECT deletedAt FROM projects WHERE id = \(c).projectID), \(Int64.max))) >= OLD.createdAt
+    """
+  }
 
   func reconcileTaskSessionEvents() throws {
     let tasks = try db.query("SELECT DISTINCT id FROM taskSessionEvents") { $0.uuid(0) }

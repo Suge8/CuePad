@@ -25,7 +25,7 @@ extension DeliveryRecoveryTests {
             let row = try #require(try await store.syncRow(recordName: id.uuidString.lowercased()))
             #expect(try await remote.applyRemote([.save(row, systemFields: Data())]).isEmpty)
         }
-        try await StateRecorder(store: remote, hostID: TestApp.hostID).update(sessionID: "chosen-session", state: .thinking)
+        try await StateRecorder(store: remote, hostID: TestApp.hostID).update(sessionID: "chosen-session", state: .thinking, title: "检查发布")
         let phoneWorkspace = Workspace(services: phone.services)
         let taskID = task.id
         phoneWorkspace.perform { try await $0.bindSession("chosen-session", to: taskID) }

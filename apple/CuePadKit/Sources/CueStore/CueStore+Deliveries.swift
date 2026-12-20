@@ -31,6 +31,7 @@ extension CueStore {
     guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankDeliveryContent }
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
       try requireSessionAvailable(session)
+      if let card, try link(of: card)?.isTask == true { try takeSession(session, for: card) } else { try ensureSessionTask(session) }
     }
     let now = stamp
     var request = DeliveryRequest(
@@ -47,7 +48,6 @@ extension CueStore {
     for key in Set(request.attachmentKeys) { try registerAttachment(key) }
     if !cue, DeliveryMode.toSession.contains(mode), target.kind == .known(.piSession), let session = target.ref {
       try reopenTasks(spokenToIn: session)
-      try noteRestored(session)
     }
     if let card, mode == .start || DeliveryMode.toSession.contains(mode), let leaf = try leaf(holding: card) {
       try endUnusedSessions(of: leaf, cue: cue)
@@ -93,10 +93,10 @@ extension CueStore {
   ) throws -> DeliveryRequest {
     try write {
       let previous: UUID? = if case .replacing(let id) = intent { id } else { nil }
+      let owner = try card ?? previous.flatMap { try deliveryRequest($0)?.cardID }
       switch intent {
       case .repeatingConfirmed: break
       case .new, .replacing:
-        let owner = try card ?? previous.flatMap { try deliveryRequest($0)?.cardID }
         if let owner, try unresolvedLaunches(for: owner).contains(where: { $0.id != previous }) {
           throw CueStoreError.deliveryAlreadyHanded
         }
@@ -104,9 +104,10 @@ extension CueStore {
       if let previous, try !removeFailedDelivery(previous), try !removeUnstartedDelivery(previous, locallyOn: nil) {
         throw CueStoreError.deliveryAlreadyHanded
       }
+      let card = try owner ?? insertEmptyTask(in: launch.project).id
       var launch = launch
-      launch.name = try card.flatMap(sessionName(forCard:))
-      if let card, try link(of: card)?.isTask == true { launch.createdForTaskID = try homeLeaf(card) }
+      launch.name = try sessionName(forCard: card)
+      if try link(of: card)?.isTask == true { launch.createdForTaskID = try homeLeaf(card) }
       return try insertDelivery(
         launch.stored, to: SendTarget(kind: .piSession, name: title, ref: nil), on: host, mode: .start, card: card, cue: cue)
     }
@@ -124,9 +125,12 @@ extension CueStore {
   private static let unresolvedLaunch =
     "mode = '\(DeliveryMode.start.rawValue)' AND status != '\(DeliveryStatus.failed.rawValue)' AND \(launchUnclaimed)"
 
+  /// 为这张任务卡开的会话叫什么：它那件事（顶层任务）的名字（`TaskName`），没起名的不起。
   func sessionName(forCard card: UUID) throws -> String? {
-    guard let card = try find(Card.self, card), card.isTask, !card.heading.isEmpty else { return nil }
-    return CueName.clipped(card.heading)
+    guard let card = try find(Card.self, card), card.isTask else { return nil }
+    let top = card.parentID == nil ? card : try find(Card.self, try top(of: card.id)) ?? card
+    let title = CueSummary.plainTitle(of: top.body)
+    return title.isEmpty ? nil : CueName.clipped(title)
   }
 
   static let launchUnclaimed = "NOT EXISTS (SELECT 1 FROM piSessionStates s WHERE s.launchToken = \(launchToken("deliveryRequests")))"
@@ -248,7 +252,12 @@ extension CueStore {
   }
 
   public func withdrawDelivery(_ id: UUID, locallyOn host: String? = nil) throws -> Bool {
-    try write { try removeUnstartedDelivery(id, locallyOn: host) }
+    try write {
+      let launched = try find(DeliveryRequest.self, id).flatMap { $0.mode == .known(.start) ? $0.cardID : nil }
+      guard try removeUnstartedDelivery(id, locallyOn: host) else { return false }
+      if let launched { try discardUnusedEmptyTask(launched) }
+      return true
+    }
   }
 
   func removeUnstartedDelivery(_ id: UUID, locallyOn host: String?) throws -> Bool {

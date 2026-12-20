@@ -30,6 +30,7 @@ import Testing
     try at("UPDATE cards SET modifiedAt = 3000 WHERE id = '\(note.id.uuidString.lowercased())'")
     try at("UPDATE cards SET todoAt = 2000, modifiedAt = 2000 WHERE id = '\(task.id.uuidString.lowercased())'")
     try at("UPDATE piSessionStates SET turnStartedAt = 1500, answeredAt = NULL, stateSince = 1500, modifiedAt = 1500")
+    try at("UPDATE cards SET todoAt = 1500, startedAt = 1500, modifiedAt = 1500 WHERE piSessionID = 's1'")
     func order() async throws -> [String] { try await store.projects().map(\.name).filter { $0 != "默认" } }
     #expect(try await order() == ["置顶", "灵感", "任务", "会话", "收拾"])
 

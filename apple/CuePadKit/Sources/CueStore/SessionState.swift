@@ -94,7 +94,6 @@ public struct SessionState: Identifiable, Equatable, Sendable {
 
   public var capabilities: AgentCapabilities { agent.known.map { .of($0, model: model) } ?? [] }
 
-  public var endsWithTask: Bool { createdForTaskID != nil && restoredAt == nil && canEnd }
 
   public var canEnd: Bool { state != .known(.ended) }
 

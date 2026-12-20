@@ -33,6 +33,7 @@ extension CueStore {
           "INSERT OR REPLACE INTO piProcesses (sessionID, pid, startedAt) VALUES (?, ?, ?)", [sessionID, Int64(process.pid), process.startedAt])
       }
       if content.launchToken != nil { try claimLaunchedCards() }
+      if record.canEnd { try ensureSessionTask(sessionID, sparingLaunch: true) }
       try dropUnusedCatalogs(host: hostID)
     }
   }

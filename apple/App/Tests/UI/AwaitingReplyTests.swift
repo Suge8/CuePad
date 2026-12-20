@@ -28,26 +28,26 @@ struct AwaitingReplyTests {
         let idle = try await store.createTask("还没开始的")
 
         var board = try await TaskBoard.read(from: store)
-        #expect(board.held.map(\.session.sessionID) == ["billing"] && board.held.first?.item?.id == parent.id)
-        #expect(board.held.first?.item?.agent?.state.sessionID == "billing")
+        #expect(board.held.map(\.session.sessionID) == ["billing"] && board.held.first?.item.id == parent.id)
+        #expect(board.held.first?.item.agent?.state.sessionID == "billing")
 
-        let session = try #require(board.held.first?.item?.agent?.state)
+        let session = try #require(board.held.first?.item.agent?.state)
         let box = rig.services.settings.replyDraftBinding(for: session.id)
         box.wrappedValue = ComposerDraft(text: "网络好了，接着做")
         await workspace.speak(to: .session(session, mode: .send), from: box) { $0.text }.value
 
         board = try await TaskBoard.read(from: store)
         #expect(board.held.isEmpty && board.count(.waiting) == 0)
-        let work = try #require(board.advancing.first { $0.item?.id == parent.id })
+        let work = try #require(board.advancing.first { $0.item.id == parent.id })
         var pulse = workspace.pulse(of: work.agent)
         #expect(pulse.tier == .running && pulse.word == nil)
 
         try await recorder.update(sessionID: "billing", state: .thinking, times: SessionTimes(stateSince: .now, busySince: .now))
         board = try await TaskBoard.read(from: store)
-        pulse = workspace.pulse(of: try #require(board.advancing.first { $0.item?.id == parent.id }).agent)
+        pulse = workspace.pulse(of: try #require(board.advancing.first { $0.item.id == parent.id }).agent)
         #expect(pulse.shown?.status == .working(.thinking))
 
-        let item = try #require(board.advancing.first { $0.item?.id == parent.id }?.item)
+        let item = try #require(board.advancing.first { $0.item.id == parent.id }?.item)
         workspace.enter(item.task, session: item.agent?.state)
         #expect(workspace.shownSessions.map(\.sessionID) == ["billing"] && workspace.openTask == nil)
         let todo = try #require(board.todo.first { $0.id == idle.id })
