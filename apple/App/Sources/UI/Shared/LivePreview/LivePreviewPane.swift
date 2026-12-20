@@ -199,7 +199,7 @@ extension Workspace {
 }
 
 nonisolated enum LiveTrouble: Equatable, Sendable {
-    case starting, asking, offline, noWiFi, apart, isolated, denied, gone, taken
+    case starting, asking, offline, noWiFi, apart, isolated, denied, gone, taken, doorFailed
 
     var title: LocalizedStringResource {
         switch self {
@@ -212,6 +212,7 @@ nonisolated enum LiveTrouble: Equatable, Sendable {
         case .denied: "没有本地网络权限，看不到 Mac 上的网页"
         case .gone: "服务停了，等它回来"
         case .taken: "这个端口在这台设备上被占着"
+        case .doorFailed: "Mac 开不了预览的入口，稍后自动再试"
         }
     }
 
