@@ -15,6 +15,8 @@ public actor CueStore {
   public nonisolated let timing: Timing
   /// 这台 Mac 开没开手机遥控：同一个库的读写各实例共用一份（`RemoteControl`）。
   public nonisolated let remote: RemoteControl
+  /// 这个库所在的 Mac（手机、命令行为 nil）：`hostID` 是它的会话，由这里补任务、收空任务、请休眠、对齐标题，别的设备只改卡与发话。
+  public nonisolated let host: String?
   var readExpiry: Date?
   var readScopes: [Table: [RowScope]]?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
@@ -25,7 +27,7 @@ public actor CueStore {
   private let changeListener: ChangeListener?
   private var seenVersions: [Table: Int64]
 
-  public init(location: LibraryLocation, timing: Timing = .system) throws {
+  public init(location: LibraryLocation, timing: Timing = .system, host: String? = nil) throws {
     for table in Table.allCases { table.record?.checkDeclaration() }
     let url = location.databaseURL
     try FileManager.default.createDirectory(
@@ -48,6 +50,7 @@ public actor CueStore {
     rereader = try CueStore(reading: location, timing: timing, remote: remote, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
     db = connection
     self.timing = timing
+    self.host = host
     files = Self.files(of: location)
     libraryDirectory = location.directory
     databasePath = location.databaseURL.path
@@ -87,6 +90,7 @@ public actor CueStore {
     reader = nil
     rereader = nil
     self.remote = remote
+    host = nil
     db = connection
     self.timing = timing
     files = Self.files(of: location)

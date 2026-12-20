@@ -140,7 +140,7 @@ struct TaskFlowTests {
         _ = try await eventually(store, { try $0.deliveryRequest(request.id)?.status }) { $0 == .known(.failed) }
         await executor.stop()
         #expect(try await next(task) == .start(leaf: task))
-        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.card(task.id)?.status == .todo, "没开成的会话就是一件还没开始的任务")
         try await eventually("没开成的原因留在任务上") {
             workspace.sessionLaunching(.card(task.id)).outcome(at: rig.services.speech)?.text == "这台 Mac 上开不了会话"
         }

@@ -32,6 +32,7 @@ extension CueStore {
         return UUID(uuidString: row.id)
       })
       try reconcileDeliveredCards(cards: cards, deliveries: deliveries)
+      try revertFailedLaunches(of: cards)
       if !cards.isEmpty {
         try collapseEmptyHolders(of: Set(try db.query(
           "SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND id IN (SELECT value FROM json_each(?))", [Self.idList(cards)]) { $0.text(0) }))

@@ -48,7 +48,9 @@ extension CueStore {
   func settleWithdrawal(_ request: DeliveryRequest, on host: String) throws {
     try write {
       guard try find(DeliveryRequest.self, request.id)?.status == request.status else { return }
-      let removed = try UUID(uuidString: request.content).map { try removeUnstartedDelivery($0, locallyOn: host) || removeFailedDelivery($0) } ?? false
+      let removed = try UUID(uuidString: request.content).map {
+        try removeUnstartedDelivery($0, locallyOn: host, withdrawn: true) || removeFailedDelivery($0, withdrawn: true)
+      } ?? false
       try applyDeliveryOutcome(request, removed ? .succeeded : .failed(DeliveryRequest.withdrawRefused), at: timing.now())
     }
   }
@@ -65,7 +67,9 @@ extension CueStore {
       UPDATE deliveryRequests SET status = ?, failure = ?, completedAt = ?, deadlineAt = ?, modifiedAt = MAX(modifiedAt + 1, ?)
       WHERE id = ? AND status = ? AND status != ?
       """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, stamp, id, request.status.rawValue, status.rawValue])
-    guard db.changes > 0, status == .succeeded else { return }
+    guard db.changes > 0 else { return }
+    if status == .failed { try revertLaunch(request) }
+    guard status == .succeeded else { return }
     try reconcileDeliveredCards(deliveries: [id])
     guard let request = try find(DeliveryRequest.self, id), !request.isFromCue, let answer = request.answer, let session = request.target.ref
     else { return }

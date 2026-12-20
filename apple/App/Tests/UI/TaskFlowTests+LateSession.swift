@@ -14,6 +14,8 @@ extension TaskFlowTests {
         let borrower = try await workspace.createTask("继续语音", in: Project.defaultID)
         workspace.handOff(task.id, fresh: true)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
+        _ = try await store.actionableDeliveries(for: launch.hostID)
+        _ = try #require(try await store.claimDelivery(launch.id, host: launch.hostID, until: .now.addingTimeInterval(600)), "Mac 已领走：删卡撤不回，会话照常开出来")
         switch action {
         case "archive": try await workspace.archive(task.id)
         case "trash": try await workspace.trash(task.id)
