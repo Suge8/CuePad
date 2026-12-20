@@ -32,9 +32,11 @@ extension AppServices {
     }
     #endif
 
-    func fetchStep(_ item: Int, of message: UUID, in session: SessionState) async throws {
+    func fetchStep(_ item: Int, calls: [String], of message: UUID?, in session: SessionState) async throws {
         let result = try await awaitOutcome(onTimeout: SendError.noReply) {
-            try await request(on: session.hostID) { try await store.requestStep(item, of: message, in: session) }
+            try await request(on: session.hostID) {
+                if let message { try await store.requestStep(item, of: message, in: session) } else { try await store.requestStep(calls: calls, in: session) }
+            }
         }
         if let failure = result.failure { throw SendError.notDelivered(failure) }
     }

@@ -59,6 +59,11 @@ struct StepRequest: StoredJSON {
   var item: Int
 }
 
+struct LiveStepRequest: StoredJSON {
+  var session: String
+  var calls: [String]
+}
+
 public enum DeliveryOrigin: String, Sendable, CaseIterable {
   case cue
 }
