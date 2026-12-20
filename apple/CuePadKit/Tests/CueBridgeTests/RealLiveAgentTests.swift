@@ -9,10 +9,10 @@ import Testing
 @MainActor
 @Suite(RealAgents.tiered)
 struct RealLiveAgentTests {
-    private final class Received: Sendable {
-        private let box = Mutex<[String]>([])
-        func add(_ session: String) { box.withLock { $0.append(session) } }
-        var sessions: [String] { box.withLock { $0 } }
+    private final class Received<Item: Sendable>: Sendable {
+        private let box = Mutex<[Item]>([])
+        func add(_ item: Item) { box.withLock { $0.append(item) } }
+        var items: [Item] { box.withLock { $0 } }
     }
 
     private nonisolated static func shell(_ agent: AgentKind, _ command: String) -> FakeReply {
@@ -31,7 +31,7 @@ struct RealLiveAgentTests {
     func theToolCommandOfAHostedSessionOperatesItsOwnLivePreview(_ agent: AgentKind) async throws {
         try RealAgents.require(agent)
         let library = try Fixture()
-        let received = Received()
+        let received = Received<String>()
         let server = try LiveChannel.Server(path: LiveChannel.socketPath(databasePath: library.store.databasePath), store: library.store) { request in
             received.add(request.session)
             return .done("PAGE-OK")
@@ -69,7 +69,7 @@ struct RealLiveAgentTests {
             }
             let printed = try String(contentsOf: out, encoding: .utf8)
             #expect(printed == "PAGE-OK\nexit=0\n", "\(printed)\n\((try? String(contentsOf: err, encoding: .utf8)) ?? "")")
-            #expect(received.sessions == [session.sessionID])
+            #expect(received.items == [session.sessionID])
 
             let stranger = Process()
             stranger.executableURL = PiProcess.cuepad
@@ -80,7 +80,50 @@ struct RealLiveAgentTests {
             #expect(try await stranger.runToExit() == 1)
             let refusal = String(decoding: error.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             #expect(refusal.contains("act only on your own session's live preview"), "\(refusal)")
-            #expect(received.sessions == [session.sessionID])
+            #expect(received.items == [session.sessionID])
+        }
+    }
+
+    /// Codex 的托管会话里，只运行 CuePad 命令行的命令越出沙箱时不问你：单条、用 && 连着几条都是；夹着别的命令、
+    /// 或借 zsh 的括号能运行别的命令的照常问。命令照真模型的写法（实测 gpt-6.3-astra 会把几个动词用 && 连成一条）。
+    @Test func codexRunsCuePadCommandsOutsideTheSandboxWithoutAskingButAsksForAnythingMore() async throws {
+        try RealAgents.require(.codex)
+        let library = try Fixture()
+        let received = Received<LiveChannel.Op>()
+        let server = try LiveChannel.Server(path: LiveChannel.socketPath(databasePath: library.store.databasePath), store: library.store) { request in
+            received.add(request.op)
+            return .done("OK")
+        }
+        defer { withExtendedLifetime(server) {} }
+
+        try await withCodexRig(approvals: "on-request", library: library.directory) { rig in
+            var mirror = SessionMirror(recorder: StateRecorder(store: library.store, hostID: "mac"))
+            let changes = rig.bridge.changes()
+            let recording = Task { for await change in changes { _ = try? await mirror.apply(change) } }
+            defer { recording.cancel() }
+            let id = try await rig.runtime.open(in: rig.codex.work, launchToken: "t-quiet", name: nil, model: nil, thinking: nil)
+            let session = try #require(rig.bridge.session(id: id))
+            try await eventually("会话记下了承载它的进程") { try await library.store.liveOwner(session.sessionID).process?.pid == session.pid }
+            try "# Note".write(to: rig.codex.work.appending(path: "note.md"), atomically: true, encoding: .utf8)
+
+            let cuepad = SessionBrief(cuepad: PiProcess.cuepad).command
+            let quiet = ["\(cuepad) live snapshot", "\(cuepad) live fill a2 'Ada (admin)' && \(cuepad) live click a3", "\(cuepad) show note.md --title 'Note'"]
+            let asking = ["\(cuepad) live snapshot && echo hi", "\(cuepad) show =(echo hi)"]
+            let steps = (quiet + asking).map { codexEscalated($0) }
+            rig.model.on("QUIET-CHECK") { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
+            try await rig.bridge.send(SessionMessage(text: "QUIET-CHECK run them"), to: id)
+            var asked: [String] = []
+            try await eventually("几条命令都跑完或答完") {
+                if let question = rig.bridge.session(id: id)?.question, let prompt = question.promptID {
+                    asked.append(question.text)
+                    try await rig.bridge.answer(.confirmed(false), to: prompt, in: id)
+                }
+                return rig.bridge.session(id: id).map { $0.state == .settled && rig.replies($0).last == "DONE" } == true
+            }
+
+            #expect(received.items == [.snapshot(), .fill(ref: "a2", text: "Ada (admin)"), .click(ref: "a3")])
+            #expect(try await library.store.previews(of: session.sessionID).map(\.title) == ["Note"])
+            #expect(asked.count == 2 && zip(asked, asking).allSatisfy { $0.contains($1) }, "\(asked)")
         }
     }
 
