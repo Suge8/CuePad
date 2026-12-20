@@ -16,6 +16,8 @@ final class LiveRemote {
 
     private(set) var answers: [String: Pages] = [:]
     private(set) var offline: Set<String> = []
+    /// 还没问到过 Mac、这台又没连上中转的：远看说中转连不上，不一直说"正在连 Mac"。问到过的照旧留着上一次的回答（`held`）
+    private(set) var relayless: Set<String> = []
 
     private struct Watch {
         let host: String
@@ -64,6 +66,7 @@ final class LiveRemote {
             watch.waiting?.resume()
             answers[sessionID] = nil
             offline.remove(sessionID)
+            reached(sessionID)
         } else {
             watches[sessionID] = watch
             if open { renew(sessionID) }
@@ -112,6 +115,7 @@ final class LiveRemote {
     private func send(_ sessionID: String, _ round: UUID, channel: VoiceSessionID) async {
         guard let watch = watches[sessionID] else { return }
         guard let signaling = signaling(), case .ready = signaling.voiceAvailability else { return held(sessionID) }
+        reached(sessionID)
         let online = (try? await store.macOnline(watch.host)) == true
         guard current(sessionID, round) else { return }
         guard online else { return unreachable(sessionID) }
@@ -130,7 +134,15 @@ final class LiveRemote {
     }
 
     private func held(_ sessionID: String) {
-        if watches[sessionID]?.answeredAt != nil { watches[sessionID]?.answeredAt = .now }
+        if watches[sessionID]?.answeredAt != nil {
+            watches[sessionID]?.answeredAt = .now
+        } else if !relayless.contains(sessionID) {
+            relayless.insert(sessionID)
+        }
+    }
+
+    private func reached(_ sessionID: String) {
+        if relayless.contains(sessionID) { relayless.remove(sessionID) }
     }
 
     /// 请 Mac 把这个会话亮在最前（`LiveSignal.show`），接着要拉起 UU 远程：最多等 `showWait`，发不出、中转没连上都不拦。
