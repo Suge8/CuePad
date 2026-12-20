@@ -43,10 +43,7 @@ import SwiftUI
     /// 离最早那头仍不到一屏、不再排开更早的，停在"更早的 N 条"上；按底边锚定（`defaultScrollAnchor(_:for: .sizeChanges)`）正滚着时系统不管。
     func scroll(by height: CGFloat) {
         #if os(iOS)
-        var view = probe?.superview
-        while let current = view, !(current is UIScrollView) { view = current.superview }
-        guard let scroll = view as? UIScrollView else { return }
-        scroll.contentOffset.y += height
+        scrollView?.contentOffset.y += height
         #else
         guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return }
         let clip = scroll.contentView
@@ -89,6 +86,18 @@ import SwiftUI
     #endif
 
     #if os(iOS)
+    /// 滚动区的安全区边距变了时（改宽：阅读栏两侧的留白跟着变），UIKit 按边距之差把横向偏移也挪一截；
+    /// SwiftUI 只在底边锚定（贴着最新）时把偏移整个重算回来。没贴着最新时这一截留着、每改一次宽再叠一截，对话整段往一侧滑出可见区。挪回来。
+    func level(by width: CGFloat) {
+        scrollView?.contentOffset.x -= width
+    }
+
+    private var scrollView: UIScrollView? {
+        var view = probe?.superview
+        while let current = view, !(current is UIScrollView) { view = current.superview }
+        return view as? UIScrollView
+    }
+
     private var content: UIView? { sequence(first: probe, next: \.?.superview).first { $0?.superview is UIScrollView } ?? nil }
     #else
     private var content: NSView? { probe?.enclosingScrollView?.documentView }
