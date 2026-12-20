@@ -55,7 +55,7 @@ enum InteractionBench {
     ]
 
     private static let turns = TurnLog()
-    static let locatesRows = DebugScene.args.driveOpts.bench == "interact"
+    static let locatesRows = DebugScene.args.driveOpts.bench == "interact" || DebugScene.args.driveOpts.readingLog
     static var rows: [AnyHashable: CGRect] = [:]
 
     static func run(_ workspace: Workspace) async {
@@ -198,7 +198,9 @@ enum InteractionBench {
             }
         }
         await measureBoard(workspace, sessions: sessions, only: only, step: step)
-        try await measureWide(workspace, in: window, sessions: sessions, only: only, foreground: foreground)
+        // 宽屏那几项的主区开长会话（大库里最长的那条；`-CuePadSession <sessionID>` 指定，如真实库副本上的一条）：短的对话离两头都近，读的那一行挪不出多远
+        let wideMain = DebugScene.args.session ?? longest?.state.sessionID
+        try await measureWide(workspace, in: window, sessions: (wideMain.map { [$0] } ?? []) + sessions, only: only, foreground: foreground)
         try await measureRelayout(workspace, in: window, sessions: sessions, only: only)
         NSApp.terminate(nil)
     }

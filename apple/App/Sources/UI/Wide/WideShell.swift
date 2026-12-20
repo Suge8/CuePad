@@ -109,6 +109,8 @@ private struct CardCover: View {
     /// 这一次是飞来的：到了当场露出，纸在上面淡掉。
     @State private var flew = false
     @State private var shown = false
+    /// 关上时正文交给了飞回去的纸：同一帧撤掉，不随盖层淡。
+    @State private var handedOff = false
     @State private var settled = false
     @State private var faded = false
 
@@ -120,7 +122,7 @@ private struct CardCover: View {
                 IdeaPane(cardID: cardID, covers: true, close: { workspace.close(.card(cardID)) }, ready: {
                     ready = true
                     reveal()
-                })
+                }, handedOff: handedOff)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -155,6 +157,7 @@ private struct CardCover: View {
         #if os(macOS)
         workspace.presses.opened(cardID)
         #endif
+        handedOff = false
         guard flew else { return withAnimation(Motion.fade) { shown = true } completion: { settled = true } }
         withTransaction(Transaction(animation: nil)) { shown = true }
         workspace.cardFlight.land(cardID)
@@ -167,6 +170,7 @@ private struct CardCover: View {
     private func collapse() {
         // 放到旁边并排的不缩回墙上：它在旁边那一块接着开着
         let landing = workspace.cardFlight.home(cardID, flies: !reduceMotion && !workspace.panes.contains(.card(cardID)))
+        if landing != nil { withTransaction(Transaction(animation: nil)) { handedOff = true } }
         withAnimation(Motion.fade) { shown = false } completion: { if landing == nil { finish() } }
         guard let landing else { return }
         Task {

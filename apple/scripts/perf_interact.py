@@ -66,12 +66,12 @@ def mac_table(rows):
         unseen = "，未见变化" if not all(r["seen"] for r in samples) else ""
         print(f"{key[0]:6}{key[1]:14}{click:12.1f}{budget_click:7.0f}{m('clickInstructionsM'):10.0f}{m('clickGHz'):6.2f}{m('totalMs'):9.0f}{m('instructionsM'):8.0f}"
               f"{m('maxTurnMs'):9.1f}{hitches:6.0f}{budget_hitches:6d}{max(r['worstMs'] for r in samples):10.1f}  {('ok' if ok else '超预算') if foreground else '-'}{unseen}")
-    # 宽屏自动阈值的几项另有正确性（InteractionBench+Wide.swift）；大库的列与对话都长到能滚，那里页面验不了不算通过，演示库上只标出来
+    # 宽屏自动阈值与开合 Cue 的几项另有正确性（InteractionBench+Wide.swift）；大库的列与对话都长到能滚，那里页面验不了不算通过，演示库上只标出来
     wide = [r for r in rows if "railOK" in r]
     page_ok = lambda r: r["page"] == "ok" if r["库"] == "大库" else r["page"] != "broken"
     broken = [r for r in wide if not (r["crossed"] and r["seen"] and r["railOK"] and r["stateOK"] and page_ok(r))]
     if wide:
-        print(f"\n{'库':6}{'宽屏':18}{'静置主线程 M':>12}{'静置进程 M':>11}{'每帧位移':>9}{'漏采帧':>7}{'停下差':>7}  状态")
+        print(f"\n{'库':6}{'宽屏':18}{'静置主线程 M':>12}{'静置进程 M':>11}{'每帧位移':>9}{'漏采帧':>7}{'停下差':>7}{'读的行跳':>9}  状态")
         for key in order:
             samples = [r for r in wide if (r["库"], r["name"]) == key]
             if not samples:
@@ -81,8 +81,10 @@ def mac_table(rows):
                       if slide else f"{'-':>9}{'-':>7}{'-':>7}")
             bad = [k for k in ("crossed", "seen", "railOK", "stateOK") if not all(r[k] for r in samples)] + (["page"] if any(not page_ok(r) for r in samples) else [])
             untested = sorted({c for r in samples for c in r["pageUntested"]})
+            drifts = [abs(p["drift"]) for r in samples for p in r["pages"] if p.get("drift") is not None]
+            drift = f"{max(drifts):9.0f}" if drifts else f"{'-':>9}"
             status = "不符：" + ",".join(bad) if bad else f"页面验不了：{','.join(untested)}" if untested else "ok"
-            print(f"{key[0]:6}{key[1]:18}{st.median(r['idleMainM'] for r in samples):12.1f}{st.median(r['idleProcessM'] for r in samples):11.1f}{motion}  {status}")
+            print(f"{key[0]:6}{key[1]:18}{st.median(r['idleMainM'] for r in samples):12.1f}{st.median(r['idleProcessM'] for r in samples):11.1f}{motion}{drift}  {status}")
     return 1 if over or broken else 0
 
 
