@@ -4,7 +4,8 @@ import Foundation
 public enum SessionLaunchIntent: Sendable {
     case new
     case replacing(UUID)
-    case repeatingConfirmed
+    /// 确认过后再开一次：上一次（`UUID`）不知道开没开，留着它；这一次接着用它那件任务。
+    case repeatingConfirmed(UUID)
 }
 
 extension CueStore {
@@ -93,28 +94,42 @@ extension CueStore {
   ) throws -> DeliveryRequest {
     try write {
       let previous: UUID? = if case .replacing(let id) = intent { id } else { nil }
-      let owner = try card ?? previous.flatMap { try deliveryRequest($0)?.cardID }
-      switch intent {
-      case .repeatingConfirmed: break
-      case .new, .replacing:
-        if let owner, try unresolvedLaunches(for: owner).contains(where: { $0.id != previous }) {
-          throw CueStoreError.deliveryAlreadyHanded
-        }
+      let earlier: UUID? = switch intent {
+      case .new: nil
+      case .replacing(let id), .repeatingConfirmed(let id): id
       }
-      if let previous, try !removeFailedDelivery(previous), try !removeUnstartedDelivery(previous, locallyOn: nil) {
+      let owner = try card ?? earlier.flatMap { try deliveryRequest($0)?.cardID }
+      if case .repeatingConfirmed = intent {} else if let owner, try unresolvedLaunches(for: owner).contains(where: { $0.id != previous }) {
         throw CueStoreError.deliveryAlreadyHanded
       }
       let card = try owner ?? insertEmptyTask(in: launch.project).id
       var launch = launch
       launch.name = try sessionName(forCard: card)
       if try link(of: card)?.isTask == true { launch.createdForTaskID = try homeLeaf(card) }
-      return try insertDelivery(
+      let request = try insertDelivery(
         launch.stored, to: SendTarget(kind: .piSession, name: title, ref: nil), on: host, mode: .start, card: card, cue: cue)
+      if let previous, try !removeFailedDelivery(previous), try !removeUnstartedDelivery(previous, locallyOn: nil) {
+        throw CueStoreError.deliveryAlreadyHanded
+      }
+      return request
     }
   }
 
   public func unresolvedLaunches(for card: UUID) throws -> [DeliveryRequest] {
     try select(DeliveryRequest.self, where: "cardID = ? AND \(Self.unresolvedLaunch)", [card], orderBy: "createdAt DESC, rowid DESC")
+  }
+
+  /// 这些任务还没开成会话时要说的那句（最近一次开新会话请求的提示词首行，没开成的也算）：没起名的事在会话起来之前叫这个。
+  public func launchPrompts(of cards: [UUID]) throws -> [UUID: String] {
+    guard !cards.isEmpty else { return [:] }
+    let requests = try select(
+      DeliveryRequest.self, where: "cardID IN (SELECT value FROM json_each(?)) AND mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchUnclaimed)",
+      [Self.idList(cards)], orderBy: "createdAt DESC, rowid DESC")
+    return requests.reduce(into: [:]) { prompts, request in
+      guard let card = request.cardID, prompts[card] == nil, let prompt = request.launch?.prompt else { return }
+      let said = CueSummary.plainTitle(of: prompt)
+      if !said.isEmpty { prompts[card] = said }
+    }
   }
 
   public func latestUnresolvedLaunches() throws -> [UUID: DeliveryRequest] {
@@ -241,32 +256,33 @@ extension CueStore {
   }
 
   func removeFailedDelivery(_ id: UUID) throws -> Bool {
-    try db.run("DELETE FROM deliveryRequests WHERE id = ? AND status = '\(DeliveryStatus.failed.rawValue)'", [id])
-    return db.changes > 0
+    try removeDeliveries(where: "id = ? AND status = '\(DeliveryStatus.failed.rawValue)'", [id])
   }
 
   public func deleteDelivery(_ id: UUID) throws {
-    try write {
-      try db.run("DELETE FROM deliveryRequests WHERE id = ?", [id])
-    }
+    try write { _ = try removeDeliveries(where: "id = ?", [id]) }
   }
 
   public func withdrawDelivery(_ id: UUID, locallyOn host: String? = nil) throws -> Bool {
-    try write {
-      let launched = try find(DeliveryRequest.self, id).flatMap { $0.mode == .known(.start) ? $0.cardID : nil }
-      guard try removeUnstartedDelivery(id, locallyOn: host) else { return false }
-      if let launched { try discardUnusedEmptyTask(launched) }
-      return true
-    }
+    try write { try removeUnstartedDelivery(id, locallyOn: host) }
   }
 
   func removeUnstartedDelivery(_ id: UUID, locallyOn host: String?) throws -> Bool {
-    try db.run(
-      """
-      DELETE FROM deliveryRequests WHERE id = ?1 AND status IN (\(DeliveryStatus.waitingSQL)) AND handledBy IS NULL
-        AND (hostID = ?2 OR NOT EXISTS (
-          SELECT 1 FROM syncRecords WHERE recordName = ?1 AND (sentDigests IS NOT NULL OR pushedModifiedAt IS NOT NULL)))
-      """, [id, host])
-    return db.changes > 0
+    try removeDeliveries(
+      where: """
+        id = ?1 AND status IN (\(DeliveryStatus.waitingSQL)) AND handledBy IS NULL
+          AND (hostID = ?2 OR NOT EXISTS (
+            SELECT 1 FROM syncRecords WHERE recordName = ?1 AND (sentDigests IS NOT NULL OR pushedModifiedAt IS NOT NULL)))
+        """, [id, host])
+  }
+
+  /// 投送请求了结（撤回、划掉、过期清掉）都经这里删：删的是开新会话的请求时，为它建的空任务没用上会话就一起删（`discardUnusedEmptyTask`），
+  /// 不留没名字也没会话的孤儿。
+  func removeDeliveries(where clause: String, _ arguments: [any SQLBindable]) throws -> Bool {
+    let launched = try db.query(
+      "DELETE FROM deliveryRequests WHERE \(clause) RETURNING CASE WHEN mode = '\(DeliveryMode.start.rawValue)' THEN cardID END", arguments
+    ) { $0.uuidOrNil(0) }
+    for card in Set(launched.compactMap(\.self)) { try discardUnusedEmptyTask(card) }
+    return !launched.isEmpty
   }
 }

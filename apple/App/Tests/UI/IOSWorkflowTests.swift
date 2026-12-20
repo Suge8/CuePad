@@ -78,7 +78,7 @@ struct IOSWorkflowTests {
         default:
             #expect(progress.phase(at: app.services.speech).submission == .confirm)
             _ = try await app.services.launchSession(in: task.projectID, prompt: first.launch?.prompt, title: task.heading,
-                                                 on: "mac-z", card: task.id, agent: .pi, intent: .repeatingConfirmed)
+                                                 on: "mac-z", card: task.id, agent: .pi, intent: .repeatingConfirmed(first.id))
             #expect(try await store.deliveryRequests().count == 2)
             #expect(try await store.deliveryRequest(first.id)?.status == .known(.unconfirmed))
         }

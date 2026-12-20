@@ -25,6 +25,19 @@ extension CueStore {
     return task.id
   }
 
+  /// 两台设备各给同一条会话补了一件空任务时收成一件：手机写投送时建的那件与这句话分两次上传（投送走实时通道、卡走后台通道），
+  /// 宿主 Mac 先收到这句话、叫醒会话时卡还没到，会自己再补一件。卡到了之后（`applyRemote`）按同一条规则收：
+  /// 占着这条会话的没做完的顶层任务里有起了名或有子任务的，空的都删；全是空的，留 id 最小的那件。两边按同一份数据算出同一件，各删各的不打架。
+  func collapseEmptyHolders(of sessionIDs: Set<String>) throws {
+    for sessionID in sessionIDs.sorted() {
+      let holders = try holders(of: sessionID)
+      guard holders.count > 1 else { continue }
+      let empty = try holders.filter(isEmptyTask)
+      let dropped = empty.count == holders.count ? Array(empty.dropFirst()) : empty
+      for task in dropped { _ = try purgeCards(where: "id = ?", [task.id]) }
+    }
+  }
+
   /// 空正文的顶层任务，排在项目最前；项目已不在时进默认项目。
   func insertEmptyTask(in project: UUID?) throws -> Card {
     let live = try project.flatMap { id in try db.first("SELECT 1 FROM projects WHERE id = ? AND deletedAt IS NULL", [id]) { _ in id } }
@@ -41,6 +54,12 @@ extension CueStore {
     return nil
   }
 
+  /// 交不了 `task` 的会话：正在做别的有名任务（`taskHolding`），挂上去必然被拒。
+  public func sessionsTaken(besides task: UUID) throws -> Set<String> {
+    let sessions = try db.query("SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND \(Self.taskOpen)") { $0.text(0) }
+    return Set(try sessions.filter { try taskHolding($0, besides: task) != nil })
+  }
+
   /// 会话要挂到 `task` 上之前：占着它的别的顶层任务是空的就并入（删掉那件空任务）；有名字的就拒绝，出路是先做完它或开新会话。
   func takeSession(_ sessionID: String, for task: UUID) throws {
     let target = try top(of: task)
@@ -50,7 +69,7 @@ extension CueStore {
     }
   }
 
-  /// 撤回了开新会话的那句：为它建的空任务没用上会话、也没别的投送指着它，就一起删掉。
+  /// 开新会话的请求了结了（`removeDeliveries`）：为它建的空任务没用上会话、也没别的投送指着它，就一起删掉。
   func discardUnusedEmptyTask(_ id: UUID) throws {
     guard let task = try find(Card.self, id), task.parentID == nil, task.piSessionID == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
       try db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [id], { _ in true }) == nil else { return }
@@ -59,7 +78,7 @@ extension CueStore {
 
   private func holders(of sessionID: String) throws -> [Card] {
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [sessionID]) { $0.uuid(0) }
-    return try Set(open.map(top(of:))).sorted { $0.uuidString < $1.uuidString }.compactMap { try find(Card.self, $0) }
+    return try Set(open.map(top(of:))).sorted { $0.uuidString.lowercased() < $1.uuidString.lowercased() }.compactMap { try find(Card.self, $0) }
   }
 
   private func isEmptyTask(_ task: Card) throws -> Bool {
