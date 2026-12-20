@@ -48,12 +48,42 @@ import SwiftUI
         guard let scroll = view as? UIScrollView else { return }
         scroll.contentOffset.y += height
         #else
-        guard let scroll = probe?.enclosingScrollView else { return }
+        guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return }
         let clip = scroll.contentView
-        clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: clip.bounds.origin.y + height))
+        let target = NSPoint(x: clip.bounds.origin.x, y: clip.bounds.origin.y + height)
+        clip.scroll(to: target)
         scroll.reflectScrolledClipView(clip)
+        owe(target, in: scroll, document: document)
         #endif
     }
+
+    #if os(macOS)
+    private var owed: (any NSObjectProtocol)?
+
+    /// 内容变高时 SwiftUI 的读数先报新高，文档视图的框晚一步才长：这时挪过去的偏移越过了旧文档的底，下一次排版被裁回旧底
+    /// （改窄、读的地方离最新不到一屏时，正在读的那一行被一下推出去上千点）。所以越过了的那次，等文档长到够得着再挪一次；
+    /// 其间偏移已不在被裁到的那一处（用户滚走了）就不挪。
+    private func owe(_ target: NSPoint, in scroll: NSScrollView, document: NSView) {
+        if let owed { NotificationCenter.default.removeObserver(owed) }
+        owed = nil
+        let clip = scroll.contentView
+        let clamped = clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin.y
+        guard clamped < target.y else { return }
+        document.postsFrameChangedNotifications = true
+        owed = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: document, queue: .main) { [weak self, weak scroll] _ in
+            MainActor.assumeIsolated {
+                guard let self, let scroll else { return }
+                let clip = scroll.contentView
+                guard clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin.y >= target.y else { return }
+                if let owed = self.owed { NotificationCenter.default.removeObserver(owed) }
+                self.owed = nil
+                guard abs(clip.bounds.origin.y - clamped) < 1 else { return }
+                clip.scroll(to: target)
+                scroll.reflectScrolledClipView(clip)
+            }
+        }
+    }
+    #endif
 
     #if os(iOS)
     private var content: UIView? { sequence(first: probe, next: \.?.superview).first { $0?.superview is UIScrollView } ?? nil }
