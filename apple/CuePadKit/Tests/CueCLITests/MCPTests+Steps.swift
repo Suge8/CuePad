@@ -18,7 +18,7 @@ extension MCPTests {
     let opening = try await store.requestLaunch(LaunchRequest(project: project.id, prompt: first.body, token: "first-step"), title: first.heading, on: "mac-a", card: first.id)
     try await store.recordMacPresence(host: "mac-a") { true }
     try await StateRecorder(store: store, hostID: "mac-a").update(
-      sessionID: "s1", state: .settled, title: "调研", projectID: project.id, launchToken: opening.launch?.token, hosted: true)
+      sessionID: "s1", state: .settled, title: "重写发布脚本", projectID: project.id, launchToken: opening.launch?.token, hosted: true)
     try await store.deleteDelivery(opening.id)
     try await Server.run(library: sandbox.directory) { server in
       _ = try await server.call("task", ["action": "done", "task": first.id.uuidString, "evidence": ["看完了"]])
@@ -101,7 +101,7 @@ extension MCPTests {
       #expect(try await ends() == ["s1"])
 
       _ = try await server.call("task", ["action": "done", "task": docs.id.uuidString, "evidence": ["说明写好了"]])
-      #expect(try await ends() == ["s1", "s2"])
+      #expect(try await ends() == ["s1", "s2", "s3"], "整件事做完，用过它的会话都休眠")
     }
   }
 }

@@ -43,7 +43,8 @@ extension Command {
       return reply(try await call.cardViews([task])[0])
     },
     Command(path: ["task", "start"], summary: "start a task: mark it in progress; run from an agent session, it also records that this session is on it (shown in task list, so other sessions don't duplicate it; once the session goes to sleep the list says asleep)", arguments: "<task>",
-      notes: "A task that belongs to another session, working or asleep, can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks is only marked in progress; claim one of its subtasks.\n"
+      notes: "A task that belongs to another session, working or asleep, can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks is only marked in progress; claim one of its subtasks. "
+        + "A session works on one top-level task at a time: while its current task is unfinished, claiming a task under another top-level task is refused, unless the current one is still unnamed (it is then merged into the claimed task).\n"
         + Schema.output("the updated Card", Schema.card)) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
@@ -67,19 +68,22 @@ extension Command {
         note = "CuePad doesn't know this session: only marked in progress, without recording who is on it\n"
       } catch CueStoreError.invalidProject {
         throw CLIError.invalid("this task and this session are in different projects; not claimed")
+      } catch CueStoreError.sessionTaken(let current) {
+        throw CLIError.invalid("this session is working on \"\(current)\"; not claimed. Finish that task first, or start this one in a new session")
       }
       let view = try await call.freshView(task.id)
       return Reply(text: view.line + "\n" + note, json: view.json)
     },
     Command(path: ["task", "bind"], summary: "link an existing task to a session (sends nothing)", arguments: "<task> <session>",
-      notes: "Give the full session id.\n" + Schema.output("the updated Card", Schema.card)) { call in
+      notes: "Give the full session id. A session belongs to one unfinished top-level task at a time: if it is on an unnamed task, that task is merged into this one; "
+        + "if it is on a named one, binding is refused. The session is renamed after the task.\n" + Schema.output("the updated Card", Schema.card)) { call in
       try call.args.expect("task", "session")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.bindSession(call.args.positionals[1], to: task.id)
       return reply(try await call.freshView(task.id))
     },
     Command(path: ["task", "unbind"], summary: "unlink a task from its session", arguments: "<task>",
-      notes: Schema.output("the updated Card", Schema.card)) { call in
+      notes: "A session that is still running gets a new unnamed task of its own the next time it reports in.\n" + Schema.output("the updated Card", Schema.card)) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.unbindSession(from: task.id)

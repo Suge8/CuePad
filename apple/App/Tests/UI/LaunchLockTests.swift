@@ -66,7 +66,7 @@ struct LaunchLockTests {
         #expect(before == (status == "missing" ? [] : [first.request]))
         let second = try await phone.services.launchSession(
             in: Project.defaultID, prompt: "hi", title: "CuePad", on: "mac-gone", card: nil, agent: .pi,
-            intent: .repeatingConfirmed)
+            intent: .repeatingConfirmed(first.request))
         #expect(Set(try await phone.services.store.deliveryRequests().map(\.id)) == Set(before + [second.request]))
     }
 

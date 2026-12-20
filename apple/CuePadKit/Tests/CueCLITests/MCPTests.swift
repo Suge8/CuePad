@@ -103,7 +103,7 @@ import Testing
       _ = try await server.call("task", ["action": "start", "task": String(task.uuidString.prefix(6)), "model": "anthropic/claude-x", "effort": "high"])
       let launch = try #require(try await store.deliveryRequests().first)
       let step = try #require(try await store.children(of: task).first)
-      #expect(launch.hostID == "mac-a" && launch.isFromCue && launch.target.name == "调研")
+      #expect(launch.hostID == "mac-a" && launch.isFromCue && launch.target.name == "重写发布脚本", "会话的名字是那件事的")
       #expect(launch.launch?.project == project.id && launch.launch?.prompt == "重写发布脚本\n\n调研\n先读 release.sh")
       #expect(launch.launch?.model == ModelKey(provider: "anthropic", id: "claude-x") && launch.launch?.thinking == .high)
       #expect(try await store.workingLeaf(of: task).id == step.id)

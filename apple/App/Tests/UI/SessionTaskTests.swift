@@ -13,7 +13,7 @@ struct SessionTaskTests {
     var services: AppServices { rig.services }
     var store: CueStore { services.store }
 
-    @Test func 不经任务开的会话_不长任务_Cue的信封里看得到_能对它说话_也能为它建任务() async throws {
+    @Test func 不经任务开的会话_一出现就有没起名的任务_Cue看得到能说话_为它建任务时并进去() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         try await store.setDirectory("/work/x", for: project.id)
         try await enableCue()
@@ -25,11 +25,13 @@ struct SessionTaskTests {
         session.name = "修登录"
         try await bridge(.appeared(session))
 
+        let own = try #require(try await store.sessionOwners(["s1"])["s1"]?.task)
+        #expect(own.heading.isEmpty && own.projectID == project.id)
         let empty = try await TaskBoard.read(from: store)
-        #expect(empty.todo.isEmpty && empty.advancing.map(\.id) == [.session("s1")])
+        #expect(empty.todo.isEmpty && empty.advancing.map(\.id) == [.task(own.id)])
         let envelope = CueEnvelope.render(try await CueEnvelope.read(
             from: store, wake: .idle, changes: [], now: .now, host: TestApp.hostID, language: nil, retrying: nil, related: []))
-        #expect(envelope.contains("在做 1 件：\n- 会话「修登录」（s1） · 他自己来 · 空闲"))
+        #expect(envelope.contains("在做 1 件：\n- 修登录（\(own.id.shortID)）"), "没起名的任务写会话的名字")
 
         let cue = CueTools(store: store, wait: 0)
         let said = try #require(await cue.call("task", ["action": "say", "session": "修登录", "text": "补上登录的测试"]))
@@ -45,7 +47,8 @@ struct SessionTaskTests {
         #expect(!added.isError)
         let row = try #require(try await TaskBoard.read(from: store).advancing.first?.item)
         #expect(row.task.title == "修好登录" && row.project?.id == project.id && row.task.piSessionID == "s1")
-        #expect(try await store.cueBoard().sessions.isEmpty)
+        #expect(try await store.card(own.id) == nil, "没起名的那件并进了新任务")
+        #expect(try await store.tasks(.todo, .inProgress, .done).flatMap(\.tasks).count == 1)
     }
 
     @Test func 对已完成任务的会话说话_你的话让它回到进行中_Cue的话不改() async throws {
@@ -110,12 +113,11 @@ struct SessionTaskTests {
         try await workspace.complete(old.id)
         #expect(try await store.cueChanges(after: CueMarks(mark)).filter { $0.kind == .settled }.map(\.task?.id) == [old.id])
 
-        #expect(try await store.cueBoard().sessions.isEmpty, "随完成的事收起")
+        #expect(try await store.cueBoard().tasks.isEmpty, "随完成的事收起")
         let later = try #require(try await store.card(old.id)?.completedAt).addingTimeInterval(1)
         try await recorder.update(sessionID: "s1", state: .thinking, times: SessionTimes(stateSince: later, busySince: later))
         try await recorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: later.addingTimeInterval(1), busySince: nil))
-        let board = try await store.cueBoard()
-        #expect(board.sessions.map(\.sessionID) == ["s1"])
+        #expect(try await store.cueBoard().tasks.isEmpty, "Cue 叫醒问一句不算重开，不回看板")
         let stepped = try await store.createTask("加语言参数", in: project.id)
         let first = try await store.createTask("加 --lang", under: stepped.id)
         let second = try await store.createTask("写 README", under: stepped.id)
@@ -126,17 +128,15 @@ struct SessionTaskTests {
         try await workspace.complete(stepped.id)
         let cue = CueTools(store: store, wait: 0)
         let peek = try #require(await cue.call("task", ["action": "peek"]))
-        #expect(peek.text.contains("- 会话「修登录」（s1） · 全权 · 空闲"))
         #expect(peek.text.contains("最近完成的") && peek.text.contains("- 修登录（\(old.id.shortID)） · 会话（s1） · 全权 · 空闲"))
         #expect(peek.text.contains("- 加语言参数（\(stepped.id.shortID)） · 会话（s2） · 他自己来 · 空闲"))
 
         let added = try #require(await cue.call("task", ["action": "add", "title": "补注册页", "session": "s1"]))
         #expect(!added.isError)
-        let fresh = try #require(try await TaskBoard.read(from: store).advancing.first?.item?.task)
+        let fresh = try #require(try await TaskBoard.read(from: store).advancing.first?.item.task)
         #expect(fresh.title == "补注册页" && fresh.piSessionID == "s1")
         let kept = try #require(try await store.card(old.id))
         #expect(kept.status == .done && kept.piSessionID == "s1")
-        #expect(try await store.cueBoard().sessions.isEmpty, "s2 随做完的事收起，s1 归了新任务")
         let taken = try #require(await cue.call("task", ["action": "add", "title": "再补一处", "session": "s1"]))
         #expect(taken.isError && taken.text.contains("正在做「补注册页」"))
     }
@@ -145,14 +145,12 @@ struct SessionTaskTests {
         try await enableCue()
         let task = try await store.createTask("修登录")
         let recorder = StateRecorder(store: store, hostID: services.hostID)
-        for (id, title) in [("s1", "修登录"), ("s2", "随便问问")] {
-            try await recorder.update(sessionID: id, state: .settled, title: title, hosted: true, agent: .pi)
-        }
+        try await recorder.update(sessionID: "s2", state: .settled, title: "随便问问", hosted: true, agent: .pi)
         let workspace = Workspace(services: services)
         try await rig.offersPi()
         workspace.handOff(task.id, fresh: true)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
-        try await recorder.update(sessionID: "s1", state: .settled, launchToken: launch.launch?.token)
+        try await recorder.update(sessionID: "s1", state: .settled, title: "修登录", launchToken: launch.launch?.token, hosted: true, agent: .pi)
         let executor = DeliveryExecutor(store: store, hostID: services.hostID, onIssue: { Issue.record("\($0)") }) { request, _ in
             if request.mode == .known(.end), let id = request.target.ref { _ = try? await recorder.update(sessionID: id, state: .ended) }
             return .succeeded
@@ -179,17 +177,18 @@ struct SessionTaskTests {
         let later = try #require(try await store.card(task.id)?.completedAt).addingTimeInterval(1)
         try await recorder.update(sessionID: "s1", state: .thinking, times: SessionTimes(stateSince: later, busySince: later))
         try await recorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: later.addingTimeInterval(1), busySince: nil))
-        #expect(Set(try await store.cueBoard().sessions.map(\.sessionID)) == ["s1", "s2"])
 
         let again = try #require(await cue.call("task", ["action": "done", "task": task.id.uuidString]))
         #expect(!again.isError && again.text.contains("已请 1 个会话结束"))
         #expect(try await ended("s1"))
         #expect(try await store.cueMessages().count(where: { $0.taskID == task.id }) == 1)
 
-        let closed = try #require(await cue.call("task", ["action": "done", "session": "随便问问"]))
-        #expect(!closed.isError && closed.text.contains("已请会话「随便问问」结束"))
+        let own = try #require(try await store.sessionOwners(["s2"])["s2"]?.task)
+        let inUse = try #require(await cue.call("task", ["action": "done", "session": "随便问问"]))
+        #expect(inUse.isError && inUse.text.contains("还在用"), "它有自己的任务：会话随那件事收尾")
+        let closed = try #require(await cue.call("task", ["action": "done", "task": own.id.uuidString, "evidence": ["问完了"]]))
+        #expect(!closed.isError && closed.text.contains("已请 1 个会话结束"))
         #expect(try await ended("s2"))
-        #expect(try await store.cueBoard().sessions.isEmpty)
     }
 
     @Test func 叶子开新会话又改绑_换下来的会话留在原叶子下() async throws {

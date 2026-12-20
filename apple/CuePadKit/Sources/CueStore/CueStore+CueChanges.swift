@@ -10,7 +10,7 @@ extension CueStore {
     var changes: [CueChange] = []
     let leaves = try tasks.flatMap { task in try leaves(of: task).map { (task: task, leaf: $0) } }
     var sessions = try sessionStates(leaves.compactMap(\.leaf.piSessionID))
-    for session in try select(SessionState.self, where: Self.isLoose("piSessionStates"), orderBy: "stateSince DESC, id") {
+    for session in try select(SessionState.self, where: Self.awakePastItsTask("piSessionStates"), orderBy: "stateSince DESC, id") {
       sessions[session.sessionID] = session
     }
     let owners = try sessionOwners(Array(sessions.keys))

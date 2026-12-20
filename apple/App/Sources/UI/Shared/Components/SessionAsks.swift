@@ -5,7 +5,6 @@ import SwiftUI
 private struct RenameSheet: View {
     let target: SessionState
     let shown: String
-    let adopts: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.closePanel) private var close
     @Environment(\.palette) private var palette
@@ -68,8 +67,8 @@ private struct RenameSheet: View {
 
     private func commit() {
         guard let name = changed else { return }
-        let target = target, adopts = adopts, workspace = workspace
-        workspace.attempt { try await workspace.rename(target, to: name, adopts: adopts) }
+        let target = target, workspace = workspace
+        workspace.attempt { try await workspace.rename(target, to: name) }
         close()
     }
 }
@@ -84,7 +83,7 @@ private struct SessionAsks: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .panel(item: renaming) { RenameSheet(target: $0.session, shown: $0.shown, adopts: $0.adopts) }
+            .panel(item: renaming) { RenameSheet(target: $0.session, shown: $0.shown) }
             .modifier(CompletionAsks(workspace: workspace, spot: .window))
         #if os(macOS)
             .dialog(Self.title, item: asked { if case .end(let session) = $0 { session } else { nil } }, message: Self.message) { session in
@@ -106,13 +105,12 @@ private struct SessionAsks: ViewModifier {
     private struct Renaming: Identifiable {
         let session: SessionState
         let shown: String
-        let adopts: Bool
         var id: UUID { session.id }
     }
 
     private var renaming: Binding<Renaming?> {
         Binding {
-            if case .rename(let session, let shown, let adopts) = workspace.sessionAsk { Renaming(session: session, shown: shown, adopts: adopts) } else { nil }
+            if case .rename(let session, let shown) = workspace.sessionAsk { Renaming(session: session, shown: shown) } else { nil }
         } set: {
             if $0 == nil, case .rename = workspace.sessionAsk { workspace.sessionAsk = nil }
         }

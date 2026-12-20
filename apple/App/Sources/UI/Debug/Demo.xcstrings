@@ -4023,6 +4023,22 @@
         }
       }
     },
+    "把登录页的报错文案改成中文" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate the login page error messages into Chinese"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把登录页的报错文案改成中文"
+          }
+        }
+      }
+    },
     "把登录页的新样子、手机上的截图和评审结论发给我看看，样子参考这张" : {
       "localizations" : {
         "en" : {

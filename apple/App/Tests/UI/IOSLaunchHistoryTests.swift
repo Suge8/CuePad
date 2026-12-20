@@ -27,7 +27,7 @@ struct IOSLaunchHistoryTests {
         }
         let first = try await launch(.new)
         try await receipt(first, status: .unconfirmed)
-        let second = try await launch(.repeatingConfirmed)
+        let second = try await launch(.repeatingConfirmed(first.request))
         try await receipt(second, status: .failed)
 
         let inPlace = try store.snapshot { try second.progress(from: $0) }.value
@@ -45,7 +45,7 @@ struct IOSLaunchHistoryTests {
         #expect(progress.submission(at: app.services.speech) == .confirm)
         await #expect(throws: CueStoreError.deliveryAlreadyHanded) { try await launch(.new) }
         #expect(Set(try await store.deliveryRequests().map(\.id)) == [first.request, second.request])
-        let third = try await launch(.repeatingConfirmed)
+        let third = try await launch(.repeatingConfirmed(first.request))
         #expect(Set(try await store.deliveryRequests().map(\.id)) == [first.request, second.request, third.request])
         #expect(try await store.deliveryRequest(first.request)?.status == .known(.unconfirmed))
     }

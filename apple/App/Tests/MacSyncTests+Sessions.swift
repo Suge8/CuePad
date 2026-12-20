@@ -81,7 +81,7 @@ extension MacSyncTests {
         #expect(try RawDB(services.location.databaseURL).count("sendRecords") == 0)
     }
 
-    @Test func 新会话_以步骤命名_开场的话带原图与文件路径_没有开场的话不发() async throws {
+    @Test func 新会话_以它那件事命名_开场的话带原图与文件路径_没有开场的话不发() async throws {
         let directory = try folder("proj")
         let project = try await services.store.createProject(name: "App", color: "#000000")
         try await services.store.setDirectory(directory.path, for: project.id)
@@ -94,7 +94,7 @@ extension MacSyncTests {
             Issue.record("没有开新会话")
             return
         }
-        #expect(name == "备份数据库")
+        #expect(name == "上线", "会话的名字是它那件事（顶层任务）的")
 
         let png = pngData()
         let hash = try services.store.files.store(png)

@@ -14,27 +14,10 @@ public struct HandOffPlan: Equatable, Sendable {
 
 public struct CueBoard: Equatable, Sendable {
   public var tasks: [CueBoardItem]
-  public var sessions: [SessionState]
 
-  public var inProgress: [CueWork] { tasks.filter { $0.task.status == .inProgress }.map(CueWork.task) + sessions.map(CueWork.session) }
+  public var inProgress: [CueBoardItem] { tasks.filter { $0.task.status == .inProgress } }
 
-  public var active: [CueWork] { tasks.filter(\.isActive).map(CueWork.task) + sessions.map(CueWork.session) }
-}
-
-public enum CueWork: Identifiable, Equatable, Sendable {
-  case task(CueBoardItem)
-  case session(SessionState)
-
-  public var id: String {
-    switch self {
-    case .task(let item): "task/\(item.id.uuidString)"
-    case .session(let state): "session/\(state.sessionID)"
-    }
-  }
-
-  public var task: Card? { if case .task(let item) = self { item.task } else { nil } }
-
-  public var sessions: [SessionState] { CueAgents.sessions(in: [self]) }
+  public var active: [CueBoardItem] { tasks.filter(\.isActive) }
 }
 
 public struct CueBoardItem: Identifiable, Equatable, Sendable {
@@ -45,6 +28,7 @@ public struct CueBoardItem: Identifiable, Equatable, Sendable {
   public var isActive: Bool { leaves.contains(where: \.isActive) }
   public var session: SessionState? { leaves.lazy.compactMap(\.session).first }
   public var reaching: Bool { leaves.contains { $0.launching || $0.sending } }
+  public var sessions: [SessionState] { CueAgents.sessions(in: [self]) }
 }
 
 public struct CueBoardLeaf: Equatable, Sendable {

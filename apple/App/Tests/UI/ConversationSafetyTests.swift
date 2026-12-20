@@ -15,7 +15,7 @@ struct ConversationSafetyTests {
         let task = try await workspace.createTask("来源未确认", in: Project.defaultID)
         let session = UUID().uuidString.lowercased()
         _ = try await store.recordMacPresence(host: TestApp.hostID) { true }
-        try await StateRecorder(store: store, hostID: TestApp.hostID).update(sessionID: session, state: .thinking)
+        try await StateRecorder(store: store, hostID: TestApp.hostID).update(sessionID: session, state: .thinking, title: "来源未确认")
         try await store.bindSession(session, to: task.id)
         let delivery = UUID(), at = Date.now
         try await store.writeTranscript(SessionTranscript(

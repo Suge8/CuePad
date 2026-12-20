@@ -209,7 +209,7 @@ extension CueKeeper {
 
     private func handsEmpty() async throws -> Bool {
         let board = try await store.cueBoard()
-        return board.tasks.isEmpty && board.sessions.isEmpty
+        return board.tasks.isEmpty
     }
 
     private func patrolDue(idleSince: Date, lastRequest: Date?, now: Date) -> (at: Date, warm: Bool)? {

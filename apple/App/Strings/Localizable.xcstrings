@@ -23899,6 +23899,22 @@
         }
       }
     },
+    "这个会话正在做「%@」：先把它做完，或给这件事开个新会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This session is working on “%@”: finish that first, or start a new session for this task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个会话正在做「%@」：先把它做完，或给这件事开个新会话"
+          }
+        }
+      }
+    },
     "这个会话正开在别处（如终端里），先在那里退出再从 CuePad 接着说" : {
       "localizations" : {
         "en" : {

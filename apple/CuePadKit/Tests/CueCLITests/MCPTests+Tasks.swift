@@ -22,8 +22,8 @@ extension MCPTests {
       #expect(try await store.tasks(.todo).flatMap(\.tasks).filter { $0.heading == "同名任务" }.count == 2)
       #expect(try await server.refused("task", ["action": "done", "session": a.id.uuidString]).contains("做完任务给 task"))
       #expect(try await store.card(a.id)?.status == .todo)
-      #expect(try await server.call("task", ["action": "done", "session": "free-session"]).contains("结束"))
-      #expect(try await store.deliveryRequests().contains { $0.mode == .known(.end) && $0.target.ref == "free-session" })
+      #expect(try await server.refused("task", ["action": "done", "session": "free-session"]).contains("还在用"), "它有自己的任务：会话随那件事收尾")
+      #expect(try await store.deliveryRequests().isEmpty)
       _ = try await server.call("task", ["action": "done", "task": a.id.uuidString, "evidence": ["完成"]])
       #expect(try await store.card(a.id)?.status == .done)
       #expect(try await store.card(b.id)?.status == .todo)
@@ -62,13 +62,13 @@ extension MCPTests {
       _ = try await server.call("task", args)
       #expect(try await store.card(task.id)?.piSessionID == "session-one")
       #expect(try await store.card(task.id)?.startedAt == started)
-      #expect(try await store.deliveryRequests().isEmpty)
+      #expect(try await store.deliveryRequests().map(\.config?.name) == ["已有任务"], "不发正文，只把名字推给会话")
       #expect(try await server.refused("task", ["action": "start", "task": task.id.uuidString, "session": "session-one"]).contains("session"))
       _ = try await server.refused("task", ["action": "bind", "task": task.id.uuidString, "session": "missing-session"])
       _ = try await server.refused("task", ["action": "unbind", "task": UUID().uuidString])
       _ = try await server.call("task", ["action": "unbind", "task": task.id.uuidString])
       #expect(try await store.card(task.id)?.piSessionID == nil)
-      #expect(try await store.deliveryRequests().isEmpty)
+      #expect(try await store.deliveryRequests().count == 1)
     }
   }
 
@@ -98,7 +98,7 @@ extension MCPTests {
       try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "s9", state: .settled, projectID: project.id)
       try await store.bindSession("s9", to: step.id)
       #expect(try await server.refused("task", ["action": "start", "task": taskID]).contains("say"))
-      #expect(try await store.deliveryRequests().count == 1)
+      #expect(try await store.deliveryRequests().filter { $0.mode != .known(.config) }.count == 1)
     }
   }
 

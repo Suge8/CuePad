@@ -89,7 +89,7 @@ extension Workspace {
                 throw error
             }
             try await store.dropIfBlank(id)
-            if let card = try await store.card(id), card.isTask, card.heading != heading { try await self.pushName(of: id) }
+            if let card = try await store.card(id), card.isTask, card.heading != heading { try await store.pushTaskNames(of: id) }
         }
     }
 

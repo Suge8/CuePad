@@ -26,7 +26,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case done, donePending, picked
     case syncStarting, synced, syncing, syncOff, syncRestricted, syncTrouble, syncPaused, uploadLocal, replaceWithCloud, syncNow
     case alertsPending, alertsOn, alertsOff
-    case complete, reopen, restore, undo, start, add, indent, outdent, link, unlink
+    case complete, reopen, restore, undo, start, add, indent, outdent, link
     case projects, folder, unbindFolder, pin, unpin, emptyTrash
     case copy, share, saveAsIdea, write, rename, close, remove, clear, more
     case forward, back, expand, collapse, choose, conflict
@@ -111,7 +111,6 @@ nonisolated enum Icon: Hashable, Sendable {
         case .indent: .ink("indent")
         case .outdent: .ink("outdent")
         case .link: .ink("link")
-        case .unlink: .ink("unlink")
         case .folder, .projects: .ink("folder")
         case .unbindFolder: .ink("folder.remove")
         case .pin: .ink("pin")

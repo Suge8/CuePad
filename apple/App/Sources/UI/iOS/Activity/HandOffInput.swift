@@ -15,7 +15,7 @@ struct HandOffInput: View {
     @FocusState private var focused: Bool
 
     private var sessions: [SessionListItem] {
-        HandOffTargets.sessions(services.sessionFeed.live, project: outbox.project, bound: planned?.bound, at: services.speech)
+        HandOffTargets.sessions(services.sessionFeed.live, project: outbox.project, bound: planned?.bound, taken: planned?.taken ?? [], at: services.speech)
     }
     private var chosen: SessionListItem? {
         guard !fresh else { return nil }

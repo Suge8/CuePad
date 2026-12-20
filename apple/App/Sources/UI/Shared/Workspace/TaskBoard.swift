@@ -9,7 +9,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
         static func of(_ task: Card, in tally: CueTally) -> Column {
             if tally.held.contains(task.id) { return .waiting }
-            if tally.advancing.contains(where: { $0.task?.id == task.id }) { return .advancing }
+            if tally.advancing.contains(where: { $0.id == task.id }) { return .advancing }
             switch task.status {
             case .done: return .done
             case .inProgress: return .advancing
@@ -38,32 +38,20 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var leaf: Card?
         var agent: SessionListItem?
         var reaching = false
+        /// 会话还没开成时要说的那句（`launchPrompts`）：没起名的事在会话起来之前用它当名字。
+        var said: String?
         var shot: CueShown?
         var id: UUID { task.id }
         var flight: Flight { .task(id) }
     }
 
+    /// 进行中的一张卡：一件任务一张；它在等你时整件在等你列，别的还在跑的步骤写在那张卡里（`Held.running`），不在这里另占一张。
     struct Work: Identifiable, Sendable, Equatable {
-        var work: CueWork
-        var item: Item?
-        var loose: SessionListItem?
-        var id: Flight {
-            switch work {
-            case .task(let board): .task(board.id)
-            case .session(let session): .session(session.sessionID)
-            }
-        }
-        var agent: SessionListItem? { item?.agent ?? loose }
-
-        var project: UUID {
-            switch work {
-            case .task(let board): board.task.projectID
-            case .session(let session): item?.task.projectID ?? TaskBoard.home(session)
-            }
-        }
+        var item: Item
+        var id: Flight { item.flight }
+        var agent: SessionListItem? { item.agent }
+        var project: UUID { item.task.projectID }
     }
-
-    static func home(_ session: SessionState) -> UUID { session.projectID ?? Project.defaultID }
 
     /// 等你的一张卡：一件任务一张，它在问你的每一步各一块（`asks`，先等的在前），别的还在跑的步骤（`running`）在卡里写一行。
     struct Held: Identifiable, Sendable, Equatable {
@@ -74,14 +62,14 @@ nonisolated struct TaskBoard: Sendable, Equatable {
             var id: String { session.sessionID }
         }
 
-        var id: Flight
         var asks: [Ask]
-        var item: Item?
+        var item: Item
         var running: [SessionListItem] = []
 
+        var id: Flight { item.flight }
         var agent: SessionListItem { asks[0].agent }
         var session: SessionState { agent.state }
-        var project: UUID { item?.task.projectID ?? TaskBoard.home(session) }
+        var project: UUID { item.task.projectID }
     }
 
     private(set) var todo: [Item]
@@ -92,24 +80,19 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], earlier: [])
 
-    /// 一件一张卡（`CueTally.waitingWorks`）：在问你的那几步在前，停下来留给你的在后；这件任务别的步骤还在跑的会话（`CueWork` 里没在等你的）
-    /// 在卡里写一行，不再另占进行中的一张。
+    /// 一件一张卡（`CueTally.waitingWorks`）：在问你的那几步在前，停下来留给你的在后；这件任务别的步骤还在跑的会话在卡里写一行。
     private static func heldCards(
         _ tally: CueTally, from store: isolated CueStore, item: (Card) throws -> Item
     ) throws -> [Held] {
         let works = tally.waitingWorks
         let held = Set(works.flatMap(\.sessions).map(\.sessionID))
-        let running = Dictionary(tally.works.compactMap { work in
-            work.task.map { ($0.id, work.sessions.filter { $0.state.isWorking && !held.contains($0.sessionID) }) }
-        }) { first, _ in first }
+        let running = Dictionary(tally.works.map { ($0.id, $0.sessions.filter { $0.state.isWorking && !held.contains($0.sessionID) }) }) { first, _ in first }
         let agents = try store.sessionItems(sessionIDs: Array(held) + running.values.joined().map(\.sessionID))
         func agent(_ session: SessionState) -> SessionListItem { agents[session.sessionID] ?? SessionListItem(state: session) }
-        return try works.map { work in
+        return try works.compactMap { work in
+            guard let card = try store.card(work.id) else { return nil }
             let asks = work.asking.map { Held.Ask(agent: agent($0), deciding: true) } + work.replies.map { Held.Ask(agent: agent($0), deciding: false) }
-            guard case .task(let task) = work.id, let card = try store.card(task) else {
-                return Held(id: .session(asks[0].session.sessionID), asks: asks)
-            }
-            return Held(id: .task(task), asks: asks, item: try item(card), running: running[task].map { $0.map(agent) } ?? [])
+            return Held(asks: asks, item: try item(card), running: running[work.id].map { $0.map(agent) } ?? [])
         }
     }
 
@@ -123,7 +106,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     func renamed(_ id: Flight, from before: TaskBoard) -> (id: Flight, from: Column, to: Column)? {
         let now = columns, was = before.columns
         guard case .session(let session) = id, now[id] == nil, let old = was[id] else { return nil }
-        let new = (todo + advancing.compactMap(\.item) + held.compactMap(\.item) + done + earlier).first {
+        let new = (todo + advancing.map(\.item) + held.map(\.item) + done + earlier).first {
             was[$0.flight] == nil && ($0.task.piSessionID == session || $0.task.formerSessionIDs.contains(session))
         }
         return new.flatMap { new in now[new.flight].map { (new.flight, old, $0) } }
@@ -151,8 +134,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     func draggables(_ column: Column) -> [(flight: Flight, card: DraggedCard)] {
         switch column {
         case .todo: todo.map { ($0.flight, .task($0.id)) }
-        case .advancing: advancing.map { ($0.id, $0.item.map { .task($0.id) } ?? .session($0.loose?.state.sessionID ?? "")) }
-        case .waiting: held.map { ($0.id, $0.item.map { .task($0.id) } ?? .session($0.session.sessionID)) }
+        case .advancing: advancing.map { ($0.id, .task($0.item.id)) }
+        case .waiting: held.map { ($0.id, .task($0.item.id)) }
         case .done: []
         }
     }
@@ -179,9 +162,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     }
 
     /// 进行中里任务自己的卡。
-    private var started: [Item] {
-        advancing.compactMap { if case .task = $0.work { $0.item } else { nil } }
-    }
+    private var started: [Item] { advancing.map(\.item) }
 
     private func placeable(_ id: UUID) -> Card? {
         let card = todo.first { $0.id == id }?.task ?? started.first { $0.id == id }?.task
@@ -212,13 +193,11 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         case backToTodo(UUID, TaskMove?)
         case start(Card)
         case finish(Item)
-        case finishSession(SessionListItem)
-        case endSession(SessionState)
     }
 
     func drop(_ card: DraggedCard, into column: Column, at slot: Int?) -> Drop? {
         switch (column, card) {
-        case (.waiting, _), (_, .idea), (.advancing, .session): return nil
+        case (.waiting, _), (_, .idea), (_, .session): return nil
         case (.todo, .task(let id)):
             let move = slot.flatMap { move(id, before: todo.indices.contains($0) ? todo[$0].id : nil) }
             if started.contains(where: { $0.id == id }) { return .backToTodo(id, move) }
@@ -227,20 +206,12 @@ nonisolated struct TaskBoard: Sendable, Equatable {
             return todo.first { $0.id == id }.map { .start($0.task) }
         case (.done, .task(let id)):
             return item(id).flatMap { $0.task.status == .done ? nil : .finish($0) }
-        case (.todo, .session(let id)):
-            return loose(id).flatMap { $0.state.canEnd ? .endSession($0.state) : nil }
-        case (.done, .session(let id)):
-            return loose(id).map(Drop.finishSession)
         }
     }
 
     func item(_ id: UUID) -> Item? {
-        todo.first { $0.id == id } ?? advancing.lazy.compactMap(\.item).first { $0.id == id } ?? held.lazy.compactMap(\.item).first { $0.id == id }
+        todo.first { $0.id == id } ?? advancing.lazy.map(\.item).first { $0.id == id } ?? held.lazy.map(\.item).first { $0.id == id }
             ?? done.first { $0.id == id } ?? earlier.first { $0.id == id }
-    }
-
-    private func loose(_ session: String) -> SessionListItem? {
-        (advancing.compactMap(\.loose) + held.filter { $0.item == nil }.map { SessionListItem(state: $0.session) }).first { $0.state.sessionID == session }
     }
 
     static func read(from store: isolated CueStore, now: Date = .now) throws -> TaskBoard {
@@ -250,19 +221,19 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let tally = try store.cueTally()
         let finished = try store.tasksDone().filter { Column.of($0, in: tally) == .done }
         let todo = open.roots.compactMap(open.task).filter { Column.of($0, in: tally) == .todo }
-        let working = tally.advancing.compactMap { if case .task(let board) = $0 { board } else { nil } }
+        let working = tally.advancing
         let held = try tally.held.compactMap { try store.card($0) }
         let others = try store.boardItems(todo + finished + held)
         let boards = Dictionary((working + others).map { ($0.id, $0) }) { first, _ in first }
-        let loose = tally.advancing.compactMap { if case .session(let state) = $0 { state } else { nil } }
-        let agents = try store.sessionItems(sessionIDs: boards.values.compactMap(\.session?.sessionID) + loose.map(\.sessionID))
+        let agents = try store.sessionItems(sessionIDs: boards.values.compactMap(\.session?.sessionID))
+        let said = try store.launchPrompts(of: (todo + working.map(\.task)).filter { $0.piSessionID == nil }.map(\.id))
         func item(_ task: Card) throws -> Item {
             let progress = steps[task.id]
             let leaf = progress == nil ? task : task.status == .inProgress ? try store.workingLeaf(of: task.id) : nil
             let board = boards[task.id]
             return Item(
                 task: task, project: projects[task.projectID], steps: progress, leaf: leaf, agent: board?.session.flatMap { agents[$0.sessionID] },
-                reaching: board?.reaching ?? false)
+                reaching: board?.reaching ?? false, said: said[task.id])
         }
         let pinned = finished.filter(\.isPinned), rest = finished.filter { !$0.isPinned }
         let today = Calendar.current.startOfDay(for: now)
@@ -276,12 +247,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
         return TaskBoard(
             todo: try todo.map(item),
-            advancing: try tally.advancing.map { work in
-                switch work {
-                case .task(let board): Work(work: work, item: try item(board.task))
-                case .session(let state): Work(work: work, loose: agents[state.sessionID] ?? SessionListItem(state: state))
-                }
-            },
+            advancing: try tally.advancing.map { Work(item: try item($0.task)) },
             held: try heldCards(tally, from: store, item: item),
             done: try (pinned + rest[..<split]).map(finishedItem),
             earlier: try rest[split...].map(finishedItem))

@@ -68,12 +68,3 @@ extension CueBoardItem {
     TaskName(task: task, step: task.completedAt == nil ? leaves.first?.leaf : nil, session: session?.title)
   }
 }
-
-extension CueWork {
-  public var name: TaskName {
-    switch self {
-    case .task(let item): item.name
-    case .session(let state): TaskName(title: nil, session: state.title)
-    }
-  }
-}

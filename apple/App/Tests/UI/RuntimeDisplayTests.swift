@@ -183,7 +183,8 @@ struct RuntimeDisplayTests {
             SubagentState(name: "builder", role: "工程师", phase: .known(.running)),
         ])
         try await store.bindSession("shared", to: sharedLeaf.id)
-        try await store.bindSession("shared", to: secondShared.id)
+        // 一条会话同时归两件事只会来自两台设备离线时各绑一件（`bindSession` 会拒绝）：这里直接写下另一台的那一笔
+        try await store.linkCard(secondShared.id, toSession: "shared")
         func now() async throws -> CueNow {
             CueNow(try await CueDigest.read(from: store), at: .always(at: clock.now), local: .init(waiting: nil, here: nil))
         }

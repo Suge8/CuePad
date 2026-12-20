@@ -102,16 +102,10 @@ nonisolated struct RuntimeTimeline {
         for work in source.works {
             let index = works.count
             let states = work.sessions
-            let name = CueNow.title(work.name), since: Date, handoffs: [DeliveryRequest]
-            switch work {
-            case .task(let item):
-                since = states.map(\.stateSince).max() ?? item.leaves.map(\.since).min() ?? item.task.modifiedAt
-                handoffs = item.leaves.flatMap(\.handoffs)
-            case .session(let session):
-                since = session.stateSince
-                handoffs = []
-            }
-            var entry = Work(id: work.id, name: name, since: since)
+            let name = CueNow.title(work.name)
+            let since = states.map(\.stateSince).max() ?? work.leaves.map(\.since).min() ?? work.task.modifiedAt
+            let handoffs = work.leaves.flatMap(\.handoffs)
+            var entry = Work(id: "task/\(work.id.uuidString)", name: name, since: since)
             for request in handoffs {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
@@ -154,7 +148,7 @@ nonisolated struct RuntimeTimeline {
             works.append(entry)
         }
         func owner(_ task: UUID?, _ session: SessionState) -> Int? {
-            source.works.firstIndex { CueTally.holds($0, task: task, session: session.sessionID) }
+            source.works.firstIndex { $0.id == task }
         }
         for waiting in source.waiting {
             let session = waiting.session, index = owner(waiting.task, session)

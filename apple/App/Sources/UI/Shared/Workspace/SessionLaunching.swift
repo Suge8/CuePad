@@ -93,7 +93,7 @@ extension Workspace {
             launching.confirmingAgain = true
             return nil
         }
-        let intent: SessionLaunchIntent = launching.launch.map { confirmedAgain ? .repeatingConfirmed : .replacing($0.request) } ?? .new
+        let intent: SessionLaunchIntent = launching.launch.map { confirmedAgain ? .repeatingConfirmed($0.request) : .replacing($0.request) } ?? .new
         launching.sending = true
         launching.error = nil
         return Task {

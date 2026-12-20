@@ -7,6 +7,7 @@ extension CueStore {
     try write {
       let now = stamp
       var record = SessionState(content, over: nil, hostID: hostID, bootID: bootID, at: now)
+      let wasAsleep = try db.first("SELECT state FROM piSessionStates WHERE id = ?", [record.id]) { $0.text(0) } == WorkState.ended.rawValue
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       if let notify {
@@ -33,6 +34,10 @@ extension CueStore {
           "INSERT OR REPLACE INTO piProcesses (sessionID, pid, startedAt) VALUES (?, ?, ?)", [sessionID, Int64(process.pid), process.startedAt])
       }
       if content.launchToken != nil { try claimLaunchedCards() }
+      if record.canEnd {
+        try ensureSessionTask(sessionID, sparingLaunch: true)
+        if wasAsleep { try pushTaskName(to: sessionID) }
+      }
       try dropUnusedCatalogs(host: hostID)
     }
   }

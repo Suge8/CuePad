@@ -134,7 +134,7 @@ extension TaskFlowTests {
         if path == "promote" {
             #expect(ends.isEmpty)
         } else {
-            #expect(ends.map(\.end) == [.explicit], "你亲手点的完成：会话休眠，是点名的，不靠任务的结束权限")
+            #expect(ends.count == 1, "并进来的那件做完，会话随之休眠")
         }
         await rig.services.executor.beginStop()()
     }

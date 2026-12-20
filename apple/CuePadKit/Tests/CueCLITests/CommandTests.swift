@@ -160,7 +160,7 @@ import Testing
     #expect(try await sb.store.card(task.id)?.piSessionID == "session-one")
     #expect((await sb.run("task", "bind", id, "session-one")).code == 0)
     #expect(try await sb.store.card(task.id)?.startedAt == started)
-    #expect(try await sb.store.deliveryRequests().isEmpty)
+    #expect(try await sb.store.deliveryRequests().map(\.config?.name) == ["关联已有会话"], "不发正文，只把名字推给会话")
     #expect((await sb.run("task", "unbind", id)).code == 0)
     #expect(try await sb.store.card(task.id)?.piSessionID == nil)
     #expect((await sb.run("task", "unbind", UUID().uuidString)).code != 0)

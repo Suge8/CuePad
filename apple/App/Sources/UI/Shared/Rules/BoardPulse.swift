@@ -72,14 +72,12 @@ extension Workspace {
     typealias Attention = (pinned: Bool, tier: BoardPulse.Tier, work: [(work: TaskBoard.Work, running: Bool)])
 
     func byAttention(_ work: [TaskBoard.Work]) -> [Attention] {
-        let loose = work.compactMap { work in work.loose.map { (work, $0.state) } }
-            .sorted { ($1.1.createdAt, $0.1.sessionID) < ($0.1.createdAt, $1.1.sessionID) }.map(\.0)
-        let tiered = (work.filter { $0.loose == nil } + loose).map { work in
+        let tiered = work.map { work in
             let pulse = pulse(of: work.agent)
             return (work: work, tier: pulse.steadyTier, running: pulse.isRunning)
         }
         return [true, false].flatMap { pinned -> [Attention] in
-            let tiers = Dictionary(grouping: tiered.filter { ($0.work.item?.task.isPinned == true) == pinned }, by: \.tier)
+            let tiers = Dictionary(grouping: tiered.filter { $0.work.item.task.isPinned == pinned }, by: \.tier)
             return BoardPulse.Tier.allCases.compactMap { tier in tiers[tier].map { (pinned, tier, $0.map { ($0.work, $0.running) }) } }
         }
     }

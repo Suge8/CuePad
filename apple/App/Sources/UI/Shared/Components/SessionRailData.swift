@@ -4,7 +4,7 @@ import Foundation
 nonisolated struct SessionRailData: Equatable, Sendable {
     struct Waiting: Equatable, Sendable {
         let agent: SessionListItem
-        let work: CueTally.WaitingWork.ID
+        let work: UUID
         let deciding: Bool
         let cache: ChatMessage.Tools.Cache?
     }
@@ -65,7 +65,7 @@ struct SessionRailRows {
     let waitCards: [WaitCard]
 
     struct WaitCard: Identifiable, Equatable {
-        let id: CueTally.WaitingWork.ID
+        let id: UUID
         var items: [Item]
     }
 

@@ -51,6 +51,14 @@ struct SendTargetTests {
         return try await store.createTask(Self.text, under: task.id)
     }
 
+    /// 同一件事里接着第一步的两步：一条会话同一时刻只做一件顶层任务，要接着用它的几步得在同一件里。
+    private func nextSteps(in project: Project, session: String) async throws -> (Card, Card) {
+        let task = try await store.createTask("修乱序", in: project.id)
+        let first = try await store.createTask("复现", under: task.id)
+        try await store.linkCard(first.id, toSession: session)
+        return (try await store.createTask(Self.text, under: task.id), try await store.createTask(Self.text, under: task.id))
+    }
+
     private static let text = "修乱序\n按首次加入时间排"
 
     private func remoteSession(_ id: String, title: String, state: WorkState = .settled) async throws {
@@ -179,7 +187,7 @@ struct SendTargetTests {
 
     @Test func Mac开始与Cue开工_交到同一个地方_别的Mac上的会话正忙也不先问() async throws {
         try await remoteSession("r", title: "atlas", state: .thinking)
-        let (forMac, forCue) = (try await leaf(in: project, session: "r"), try await leaf(in: project, session: "r"))
+        let (forMac, forCue) = try await nextSteps(in: project, session: "r")
         try await eventually("sessionFeed.live == [r]") { rig.services.sessionFeed.live.map(\.state.sessionID) == ["r"] }
         workspace.handOff(forMac)
         let mac = try #require(try await eventually(store, { try $0.deliveryRequests().first }) { $0 != nil })
@@ -193,7 +201,7 @@ struct SendTargetTests {
         #expect(cue.target.ref == "r" && cue.hostID == mac.hostID)
 
         try await remoteSession("gone", title: "relic", state: .ended)
-        let (endedForMac, endedForCue) = (try await leaf(in: project, session: "gone"), try await leaf(in: project, session: "gone"))
+        let (endedForMac, endedForCue) = try await nextSteps(in: project, session: "gone")
         workspace.handOff(endedForMac)
         let macWake = try await eventually(store, { try $0.deliveryRequests().first { $0.target.ref == "gone" } }) { $0 != nil }!
         let cueWake = try await store.startLeaf(endedForCue.id, host: TestApp.hostID, cue: true)

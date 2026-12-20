@@ -81,11 +81,11 @@ flowchart LR
 | 正式版 / 本机构建 | released app / local build | release builds open the real library; local builds open `CuePad Dev` |
 | 隔离实例 | isolated instance | an app started by `xc.sh run|shot|test` on a throwaway library |
 | 项目 | project | Projects |
-| 任务 | task | Tasks; a card with a status (`Card`) |
+| 任务 | task | Tasks; a card with a status (`Card`). The owner of the work: its top-level title is the name shown everywhere (`TaskName`), and its sessions open and close with it |
 | 灵感 | idea | Ideas; a card not yet turned into a task |
 | 看板 | board | Board |
 | 进展 | progress | Progress (iPhone tab) |
-| 会话 | session | Sessions; one agent conversation |
+| 会话 | session | Sessions; one agent conversation working on a task. A running session always has a task (an untitled one named after the session if you just opened it), belongs to one unfinished top-level task at a time, and goes to sleep when that task is done (`CueStore+SessionTask`) |
 | 托管 | hosted | a session CuePad started and keeps alive in the background |
 | 派活 / 投送 | dispatch / delivery | sending a prompt or card to a session (`DeliveryRequest`) |
 | 等你 | needs you | Needs you; a session waiting on your answer |

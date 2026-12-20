@@ -88,13 +88,23 @@ extension CueStore {
     try write { try reopen([id]) }
   }
 
+  /// 他对会话再说话：它手上没有没做完的事时，重开它最近做完的那一件（只那一件）。
   func reopenTasks(spokenToIn session: String, before: Date? = nil) throws {
+    guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil else { return }
     let done = try db.query(
-      "SELECT id FROM cards WHERE piSessionID = ?1 AND completedAt IS NOT NULL AND (?2 IS NULL OR completedAt < ?2) AND \(Self.cardVisible)",
-      [session, before]) { $0.uuid(0) }
+      """
+      SELECT id FROM cards WHERE piSessionID = ?1 AND completedAt IS NOT NULL AND (?2 IS NULL OR completedAt < ?2) AND \(Self.cardVisible)
+      ORDER BY completedAt DESC, startedAt DESC, id LIMIT 1
+      """, [session, before]) { $0.uuid(0) }
     try reopen(done)
     let now = stamp
     for task in done { try beginTask(task, at: now) }
+  }
+
+  private func explicitlyEnding(_ sessionID: String) throws -> Bool {
+    try db.first(
+      "SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r")) AND \(DeliveryRequest.explicitEndSQL("r"))", [sessionID]
+    ) { _ in true } ?? false
   }
 
   func reopen(_ tasks: [UUID]) throws {
@@ -120,7 +130,8 @@ extension CueStore {
     ) { $0.text(0) }
     var ended: [DeliveryRequest] = []
     for sessionID in sessions {
-      guard let state = try sessionState(sessionID), try taskSessionCanEnd(state), let owner = state.createdForTaskID else { continue }
+      guard let state = try sessionState(sessionID), try !explicitlyEnding(sessionID), try taskSessionCanEnd(state) else { continue }
+      let owner = try state.createdForTaskID ?? top(of: task)
       ended.append(try requestControl(.end, of: SendTarget(kind: .piSession, name: state.title, ref: sessionID), on: state.hostID, cue: cue,
         content: DeliveryRequest.EndKind.task(createdFor: owner).stored))
     }

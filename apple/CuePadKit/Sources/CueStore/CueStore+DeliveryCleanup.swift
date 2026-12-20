@@ -26,7 +26,7 @@ extension CueStore {
       }
       if at <= until { removable.append(request.id) } else { next = min(next ?? at, at) }
     }
-    if !removable.isEmpty { try db.run("DELETE FROM deliveryRequests WHERE id IN (SELECT value FROM json_each(?))", [Self.idList(removable)]) }
+    if !removable.isEmpty { _ = try removeDeliveries(where: "id IN (SELECT value FROM json_each(?))", [Self.idList(removable)]) }
     return next
   }
 

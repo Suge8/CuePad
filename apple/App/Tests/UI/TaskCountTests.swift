@@ -42,7 +42,7 @@ struct TaskCountTests {
         #expect(Set(page.tasks.roots) == Set(open))
         #expect(catalog.openTasks[project] == open.count)
         #expect(Set(board.todo.map(\.id)) == [closed.id, orphan.id])
-        #expect(board.advancing.compactMap(\.item?.id) == [release.id])
+        #expect(board.advancing.map(\.item.id) == [release.id])
         let done = [fix.id, shipped.id]
         #expect(board.done.map(\.id) == [shipped.id, fix.id] && page.doneCount == done.count)
     }
@@ -67,7 +67,7 @@ struct TaskCountTests {
         let token = try #require(launch?.launch?.token)
         try await (rig.runtimeRecorder(on: TestApp.hostID)).update(sessionID: "s1", state: .thinking, title: "修发言乱序", launchToken: token)
         var columns = try await board()
-        #expect(columns.advancing.map(\.item?.id) == [task.id] && columns.todo.map(\.id) == [other.id])
+        #expect(columns.advancing.map(\.item.id) == [task.id] && columns.todo.map(\.id) == [other.id])
         try await expectCountsMatchCue(columns)
 
         try await workspace.complete(task.id)
@@ -88,18 +88,19 @@ struct TaskCountTests {
         let live = try await store.createTask("修登录")
         try await recorder.update(sessionID: "login", state: .thinking, title: "修登录")
         try await store.bindSession("login", to: live.id)
-        try await recorder.update(sessionID: "term", state: .settled, title: "无主的")
+        try await recorder.update(sessionID: "term", state: .settled, title: "没起名的")
+        let term = try #require(try await store.sessionOwners(["term"])["term"]?.task.id, "会话一出现就有它的任务")
         func inEnvelope() async throws -> Int { try await store.cueBoard().active.count }
 
         var board = try await TaskBoard.read(from: store)
-        #expect(Set(board.advancing.map(\.id)) == [.task(card.id), .task(live.id), .session("term")])
+        #expect(Set(board.advancing.map(\.id)) == [.task(card.id), .task(live.id), .task(term)])
         #expect(board.todo.isEmpty)
         #expect(try await CueDigest.read(from: store).advancing == 3)
         #expect(try await inEnvelope() == 2)
 
         try await recorder.update(sessionID: "kyc", state: .thinking)
         board = try await TaskBoard.read(from: store)
-        #expect(Set(board.advancing.map(\.id)) == [.task(card.id), .task(live.id), .session("term")] && board.todo.isEmpty)
+        #expect(Set(board.advancing.map(\.id)) == [.task(card.id), .task(live.id), .task(term)] && board.todo.isEmpty)
         #expect(try await inEnvelope() == 3)
     }
 }

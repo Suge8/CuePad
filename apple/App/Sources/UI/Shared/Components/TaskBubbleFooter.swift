@@ -200,9 +200,12 @@ private struct HandOffChoice: View {
     let leaf: Card
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
+    @State private var taken: Set<String>?
 
     var body: some View {
-        let sessions = services.sessionFeed.live.filter { ($0.state.projectID ?? Project.defaultID) == leaf.projectID }
+        let sessions = services.sessionFeed.live.filter {
+            ($0.state.projectID ?? Project.defaultID) == leaf.projectID && taken?.contains($0.state.sessionID) != true
+        }
         let bound = sessions.first { $0.state.sessionID == leaf.piSessionID }
         let name = { (item: SessionListItem) in item.name(at: services.speech).title }
         MenuButton(sections: [
@@ -216,6 +219,7 @@ private struct HandOffChoice: View {
             DestinationChip(title: Text(verbatim: String(localized: bound.map { "交给 \(name($0))" } ?? "交给 新会话"))) { EmptyView() }
         }
         .layoutPriority(1)
+        .observing(services.store, id: leaf.id, into: $taken, onError: workspace.fail) { [id = leaf.id] store in try store.sessionsTaken(besides: id) }
     }
 
     private func bind(_ sessionID: String) {
