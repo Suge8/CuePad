@@ -24,6 +24,7 @@ extension DebugScene {
         }
         try await send(String(localized: "复现乱序", table: "Demo"), to: "piwork")
         try await send(String(localized: "投送队列超时报错不发键", table: "Demo"), to: "notes")
+        try await send(String(localized: "导入旧数据时保留回收站", table: "Demo"), to: "billing")
         try await send(String(localized: "改成按首次加入时间排序", table: "Demo"), to: "atlas")
         try await send(String(localized: "部署到预发环境", table: "Demo"), to: "deploy")
         try await send(String(localized: "挪到新分支", table: "Demo"), to: "rename")
