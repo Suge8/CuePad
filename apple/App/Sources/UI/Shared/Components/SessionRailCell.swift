@@ -166,13 +166,9 @@ struct RailWaitCard: View, Equatable {
                 Spacer(minLength: 0)
                 SessionRailTime(item: first).font(Typography.railNote).fixedSize().opacity(finishing == nil ? 1 : 0)
             }
-            askLine(first) {
-                if let project { ProjectGlyph(project: project, size: Glyph.railCard) }
-            }
+            askLine(first, project: true)
             ForEach(items.dropFirst()) { item in
-                RailWaitPart(item: item, open: open) {
-                    askLine(item) { StateGlyph(status: item.shown.status).font(Glyph.at(SessionRailCell.mark)) }
-                }
+                RailWaitPart(item: item, open: open) { askLine(item, project: false) }
                 #if os(macOS)
                 .help(Dotted(item.name.step, item.shown.label, said(item)).visible)
                 #endif
@@ -187,9 +183,10 @@ struct RailWaitCard: View, Equatable {
         .contentShape(.rect)
     }
 
-    private func askLine(_ item: SessionRailRows.Item, @ViewBuilder glyph: () -> some View) -> some View {
+    /// 项目图标只在第一行（同只有一步的卡），其余几行行首空着、问话与第一行左对齐；在不在等由标题那一行的图标说，不逐行再画。
+    private func askLine(_ item: SessionRailRows.Item, project shown: Bool) -> some View {
         HStack(spacing: gap) {
-            glyph().frame(width: lead)
+            ZStack { if shown, let project { ProjectGlyph(project: project, size: Glyph.railCard) } }.frame(width: lead)
             Text(verbatim: line(item)).foregroundStyle(palette.ink3)
             Spacer(minLength: Spacing.item)
             if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
