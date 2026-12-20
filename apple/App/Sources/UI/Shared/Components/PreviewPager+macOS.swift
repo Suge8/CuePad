@@ -96,6 +96,7 @@ private struct PreviewPager: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .trailing) {
                 HStack(spacing: Spacing.item) {
+                    copyActions
                     if paged { stepper }
                     Button("关闭", icon: .close) { close() }
                         .labelStyle(.iconOnly)
@@ -104,6 +105,17 @@ private struct PreviewPager: View {
                 }
             }
             .padding(.horizontal, Self.edge).padding(.top, Self.edge)
+    }
+
+    /// 打开与显示的都是附件目录里那份副本：用户眼前看的就是它，Agent 发来的原路径可能已改或已删。
+    private var copyActions: some View {
+        let copy = file(of: preview)
+        let open = LocalizedStringResource("打开"), reveal = LocalizedStringResource("在访达中显示", table: "Menu")
+        return HStack(spacing: Spacing.item) {
+            Button(open, icon: .external) { if let copy { NSWorkspace.shared.open(copy) } }.help(Text(open))
+            Button(reveal, icon: .folder) { if let copy { NSWorkspace.shared.activateFileViewerSelecting([copy]) } }.help(Text(reveal))
+        }
+        .labelStyle(.iconOnly).buttonStyle(ControlButtonStyle(kind: .circular)).disabled(copy == nil)
     }
 
     private var stepper: some View {
