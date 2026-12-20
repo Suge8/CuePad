@@ -9,6 +9,7 @@ nonisolated enum SendError: Error, Equatable {
     case notDelivered(String)
     case unanswerable
     case sessionFileMissing
+    case stepGone
     case noCodeDirectory(String)
     case projectNotHere
     case directoryMissing(String)
@@ -30,6 +31,7 @@ extension SendError: ShownError {
         case .notDelivered(let reason): "没能送达：\(reason)"
         case .unanswerable: "CuePad 答不了这类提问"
         case .sessionFileMissing: "这台 Mac 上找不到这个会话（会话文件可能已被删除）"
+        case .stepGone: "这一步在 Mac 上已经不在了（这一轮被重读改写过）"
         case .noCodeDirectory(let project): "项目「\(project)」还没有绑定文件夹，不知道目录在哪"
         case .projectNotHere: "这个项目还没同步到这台 Mac，稍后再开"
         case .directoryMissing(let folder): "目录不存在：\(folder)"

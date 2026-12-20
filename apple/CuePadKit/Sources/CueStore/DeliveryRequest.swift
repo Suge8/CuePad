@@ -28,6 +28,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   case start
   case transcript
   case step
+  case liveStep
   case config
   case end
   case stop
@@ -47,7 +48,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   public var landsAsMessage: Bool {
     switch self {
     case .send, .start: true
-    case .withdraw, .answer, .transcript, .step, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit: false
+    case .withdraw, .answer, .transcript, .step, .liveStep, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit: false
     }
   }
 
@@ -62,6 +63,17 @@ struct StepRequest: StoredJSON {
 struct LiveStepRequest: StoredJSON {
   var session: String
   var calls: [String]
+}
+
+public enum StepAddress: Equatable, Sendable {
+  case answered(message: UUID, item: Int)
+  case running(session: String, calls: [String])
+}
+
+public enum StepWrite: Equatable, Sendable {
+  case written
+  case changed
+  case gone
 }
 
 public enum DeliveryOrigin: String, Sendable, CaseIterable {
@@ -132,6 +144,14 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
   public var libraryEdit: LibraryEdit? { mode == .known(.libraryEdit) ? LibraryEdit(stored: content) : nil }
 
   public var answer: Answer? { mode == .known(.answer) ? Answer(stored: content) : nil }
+
+  public var step: StepAddress? {
+    switch mode {
+    case .known(.step): StepRequest(stored: content).map { .answered(message: $0.message, item: $0.item) }
+    case .known(.liveStep): LiveStepRequest(stored: content).map { .running(session: $0.session, calls: $0.calls) }
+    default: nil
+    }
+  }
 
   public var config: SessionConfig? { mode == .known(.config) ? SessionConfig(stored: content) : nil }
 

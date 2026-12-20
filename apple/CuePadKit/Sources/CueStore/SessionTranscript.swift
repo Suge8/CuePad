@@ -65,38 +65,44 @@ extension CueStore {
   public func requestStep(calls: [String], in session: SessionState) throws -> DeliveryRequest {
     try requestDelivery(
       LiveStepRequest(session: session.sessionID, calls: calls).stored,
-      to: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID), on: session.hostID, mode: .step)
+      to: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID), on: session.hostID, mode: .liveStep)
   }
 
-  public func stepCalls(_ content: String) throws -> (session: String, calls: [String])? {
-    if let live = LiveStepRequest(stored: content), let first = live.calls.first {
-      guard let place = try liveStep(first, of: live.session, where: { $0.contains(first) }), let calls = place.tools.items[place.index].calls else { return nil }
-      return (live.session, calls)
+  public func stepCalls(_ step: StepAddress) throws -> (session: String, calls: [String])? {
+    switch step {
+    case .answered(let message, let item):
+      guard let message = try find(ChatMessage.self, message), let items = message.tools?.items, items.indices.contains(item),
+            let calls = items[item].calls else { return nil }
+      return (message.sessionID, calls)
+    case .running(let session, let calls):
+      guard let first = calls.first, let place = try liveStep(first, of: session), let current = place.tools.items[place.index].calls else { return nil }
+      return (session, current)
     }
-    guard let step = StepRequest(stored: content), let message = try find(ChatMessage.self, step.message),
-          let items = message.tools?.items, items.indices.contains(step.item), let calls = items[step.item].calls else { return nil }
-    return (message.sessionID, calls)
   }
 
-  public func fillStep(_ content: String, calls: [String], with detail: ToolCallDetail) throws {
+  public func fillStep(_ step: StepAddress, calls: [String], with detail: ToolCallDetail) throws -> StepWrite {
     try write {
-      if let live = LiveStepRequest(stored: content) {
-        guard let first = calls.first, var place = try liveStep(first, of: live.session, where: { $0 == calls }) else { throw CueStoreError.notFound }
+      switch step {
+      case .answered(let message, let item):
+        guard var tools = try find(ChatMessage.self, message)?.tools, tools.items.indices.contains(item), tools.items[item].calls == calls else {
+          return .gone
+        }
+        tools.items[item].detail = detail
+        try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [tools.stored, stamp, message])
+      case .running(let session, _):
+        guard let first = calls.first, var place = try liveStep(first, of: session) else { return .gone }
+        guard place.tools.items[place.index].calls == calls else { return .changed }
         place.tools.items[place.index].detail = detail
         switch place.owner {
         case .running:
           try db.run(
             "UPDATE piSessionStates SET pendingTools = ?1, modifiedAt = ?2 WHERE id = ?3",
-            [place.tools.stored, stamp, SessionState.recordID(sessionID: live.session)])
+            [place.tools.stored, stamp, SessionState.recordID(sessionID: session)])
         case .answer(let message):
           try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [place.tools.stored, stamp, message])
         }
-        return
       }
-      guard let step = StepRequest(stored: content), var tools = try find(ChatMessage.self, step.message)?.tools,
-            tools.items.indices.contains(step.item), tools.items[step.item].calls == calls else { throw CueStoreError.notFound }
-      tools.items[step.item].detail = detail
-      try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [tools.stored, stamp, step.message])
+      return .written
     }
   }
 
@@ -107,9 +113,9 @@ extension CueStore {
     var index: Int
   }
 
-  private func liveStep(_ call: String, of session: String, where matches: ([String]) -> Bool) throws -> StepPlace? {
+  private func liveStep(_ call: String, of session: String) throws -> StepPlace? {
     func place(_ owner: StepPlace.Owner, _ tools: ChatMessage.Tools?) -> StepPlace? {
-      guard let tools, let index = tools.items.firstIndex(where: { $0.calls.map(matches) ?? false }) else { return nil }
+      guard let tools, let index = tools.items.firstIndex(where: { $0.calls?.contains(call) == true }) else { return nil }
       return StepPlace(owner: owner, tools: tools, index: index)
     }
     let running = try db.first("SELECT pendingTools FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: session)]) { $0.textOrNil(0) }

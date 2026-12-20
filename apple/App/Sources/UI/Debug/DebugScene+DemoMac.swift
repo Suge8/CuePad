@@ -64,13 +64,14 @@ extension DebugScene {
             switch mode {
             case .send:
                 _ = try await store.recordSend(request.content, to: request.target, card: request.cardID, delivery: request.id, origin: request.origin)
-            case .step:
-                #if os(macOS)
-                try await AppServices.fillStep(request.content, in: store, runtimes: [:])
-                #else
-                guard let step = try await store.stepCalls(request.content) else { return .failed(ShownText(CueStoreError.notFound)) }
-                try await store.fillStep(request.content, calls: step.calls, with: demoStepDetail(step.calls))
-                #endif
+            case .step, .liveStep:
+                try await AppServices.fillStep(request, in: store) { calls, session in
+                    #if os(macOS)
+                    try await AppServices.stepDetail(calls, of: session, in: store, runtimes: [:])
+                    #else
+                    demoStepDetail(calls)
+                    #endif
+                }
             case .quota:
                 if quotaFails { return .failed(ShownText("这台 Mac 上没有接入的 Agent")) }
             case .tidy, .libraryEdit:
