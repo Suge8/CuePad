@@ -128,14 +128,38 @@ extension CueStore {
       UNION SELECT sessionID FROM piSessionStates WHERE createdForTaskID IN (\(Self.subtree(from: "SELECT ?2", includingDeleted: true)))
       """, [task, try top(of: task)]
     ) { $0.text(0) }
-    var ended: [DeliveryRequest] = []
-    for sessionID in sessions {
-      guard let state = try sessionState(sessionID), try !explicitlyEnding(sessionID), try taskSessionCanEnd(state) else { continue }
-      let owner = try state.createdForTaskID ?? top(of: task)
-      ended.append(try requestControl(.end, of: SendTarget(kind: .piSession, name: state.title, ref: sessionID), on: state.hostID, cue: cue,
-        content: DeliveryRequest.EndKind.task(createdFor: owner).stored))
+    return try sessions.compactMap { sessionID in
+      guard let state = try sessionState(sessionID) else { return nil }
+      return try endWithItsTask(state, owner: try state.createdForTaskID ?? top(of: task), cue: cue)
     }
-    return ended
+  }
+
+  /// 请会话随它的任务休眠（`EndKind.task`）：判定是 `taskSessionCanEnd`，Mac 执行前再按它判一次（`permitsTaskSessionEnd`）；已在点名结束的不另请。
+  private func endWithItsTask(_ state: SessionState, owner: UUID, cue: Bool) throws -> DeliveryRequest? {
+    guard try !explicitlyEnding(state.sessionID), try taskSessionCanEnd(state) else { return nil }
+    return try requestControl(.end, of: SendTarget(kind: .piSession, name: state.title, ref: state.sessionID), on: state.hostID, cue: cue,
+      content: DeliveryRequest.EndKind.task(createdFor: owner).stored)
+  }
+
+  /// 宿主写下 Cue 发起的一轮了结（`alert`）之后，规则 4 在这里守，不靠 Cue 记得收：
+  /// - 答完了，它手上的事都已收尾（Cue 叫醒了做完的事的会话）：随任务休眠；
+  /// - 停下来问他（不是留给 Cue 答的），手上却没有没做完的事：要他处理，这件事就没做完，重开它最近做完的那一件，进等你。
+  /// 他自己说的话在写投送时已重开了那件事（`reopenTasks`）；已有结束请求在路上的不动。
+  func concludeRound(of sessionID: String, _ alert: AlertKind) throws {
+    guard let session = try sessionState(sessionID), session.turnOpener?.cue == true,
+      try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r"))", [sessionID], { _ in true }) == nil
+    else { return }
+    switch alert {
+    case .settled:
+      let last = try db.first(
+        "SELECT id FROM cards WHERE piSessionID = ? AND completedAt IS NOT NULL AND \(Self.cardVisible) ORDER BY completedAt DESC LIMIT 1", [sessionID]
+      ) { $0.uuid(0) }
+      guard let owner = try session.createdForTaskID ?? last.map(top(of:)) else { return }
+      _ = try endWithItsTask(session, owner: owner, cue: false)
+    case .waitingForUser:
+      if !session.waitsForCue(try cueDuty()) { try reopenTasks(spokenToIn: sessionID) }
+    case .awaitsReply: break
+    }
   }
 
   public func workingLeaf(of task: UUID) throws -> Card {

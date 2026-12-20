@@ -37,6 +37,7 @@ extension CueStore {
       if record.canEnd {
         try ensureSessionTask(sessionID, sparingLaunch: true)
         if wasAsleep { try pushTaskName(to: sessionID) }
+        if let notify { try concludeRound(of: sessionID, notify) }
       }
       try dropUnusedCatalogs(host: hostID)
     }

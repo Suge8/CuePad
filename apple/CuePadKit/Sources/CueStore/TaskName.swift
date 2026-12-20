@@ -2,22 +2,24 @@ import CueText
 import Foundation
 
 /// 一件事显示的名字，看板、会话条、会话页、Cue、灵动岛、通知、`cuepad task list` 都读这一处：
-/// 顶层任务的标题；任务没起名（标题那一行是空的）时用会话的标题；在做（做过）的是其中一步时，那一步的标题是副标题。
+/// 顶层任务的标题；任务没起名（标题那一行是空的）时用会话的标题；还没开成会话时用那条没了结的开新会话请求里要说的那句（`pendingLaunches`）；
+/// 在做（做过）的是其中一步时，那一步的标题是副标题。
 public struct TaskName: Sendable, Equatable {
   public var title: String
   public var step: String?
 
-  /// `title` 是顶层任务的标题（`CueSummary.plainTitle`），`step` 是那一步的。
-  public init(title: String?, step: String? = nil, session: String?) {
-    self.title = title.flatMap { $0.isEmpty ? nil : $0 } ?? session ?? ""
+  /// `title` 是顶层任务的标题（`CueSummary.plainTitle`），`step` 是那一步的，`launch` 是这件事还没了结的开新会话请求。
+  public init(title: String?, step: String? = nil, session: String?, launch: DeliveryRequest? = nil) {
+    let said = launch?.launch?.prompt.map { CueSummary.plainTitle(of: $0) }
+    self.title = [title, session, said].lazy.compactMap { $0 }.first { !$0.isEmpty } ?? ""
     self.step = step.flatMap { $0.isEmpty ? nil : $0 }
   }
 
   /// `task` 是顶层任务，`step` 是会话做的那一张（叶子）：是顶层自己时没有副标题。
-  public init(task: Card?, step: Card? = nil, session: String?) {
+  public init(task: Card?, step: Card? = nil, session: String?, launch: DeliveryRequest? = nil) {
     self.init(
       title: task.map { CueSummary.plainTitle(of: $0.body) },
-      step: step.flatMap { $0.id == task?.id ? nil : CueSummary.plainTitle(of: $0.body) }, session: session)
+      step: step.flatMap { $0.id == task?.id ? nil : CueSummary.plainTitle(of: $0.body) }, session: session, launch: launch)
   }
 
   public init(_ task: SessionTask?, session: String) {
@@ -36,11 +38,12 @@ extension CueStore {
     return Dictionary(sessions.map { ($0.sessionID, TaskName(owner: owners[$0.sessionID], session: $0.title)) }) { first, _ in first }
   }
 
-  /// 一张任务卡（顶层或其中一步）的名字；任务没起名时用这一步的会话，没有就用这件事最近的会话的标题。
+  /// 一张任务卡（顶层或其中一步）的名字；任务没起名时用这一步的会话，没有就用这件事最近的会话的标题，再没有就用它没了结的开新会话请求。
   public func name(of task: Card) throws -> TaskName {
     let top = task.parentID == nil ? task : try find(Card.self, try top(of: task.id)) ?? task
     let session = try task.piSessionID.flatMap(sessionState) ?? latestSession(of: top.id)
-    return TaskName(task: top, step: task, session: session?.title)
+    let launch = try session == nil ? pendingLaunches(of: [task.id])[task.id] : nil
+    return TaskName(task: top, step: task, session: session?.title, launch: launch)
   }
 }
 
@@ -65,6 +68,6 @@ extension SessionListItem {
 extension CueBoardItem {
   /// 看板上这件事的名字：副标题是正在做的那一步（几步同时在做时取第一步），做完了的事不带。
   public var name: TaskName {
-    TaskName(task: task, step: task.completedAt == nil ? leaves.first?.leaf : nil, session: session?.title)
+    TaskName(task: task, step: task.completedAt == nil ? leaves.first?.leaf : nil, session: session?.title, launch: launch)
   }
 }

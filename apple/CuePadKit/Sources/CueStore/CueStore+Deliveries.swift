@@ -6,6 +6,14 @@ public enum SessionLaunchIntent: Sendable {
     case replacing(UUID)
     /// 确认过后再开一次：上一次（`UUID`）不知道开没开，留着它；这一次接着用它那件任务。
     case repeatingConfirmed(UUID)
+
+    /// 这一次接着的上一次请求。
+    public var earlier: UUID? {
+        switch self {
+        case .new: nil
+        case .replacing(let id), .repeatingConfirmed(let id): id
+        }
+    }
 }
 
 extension CueStore {
@@ -89,21 +97,22 @@ extension CueStore {
     return try insertDelivery(content, to: target, on: host, mode: mode, cue: cue)
   }
 
+  /// 开新会话。接着上一次（`intent`）的、或这件任务上一次没开成还挂着的（`pendingLaunches`），就是重试那一条：同一件任务，
+  /// 这次没给要说的话时沿用那一句，那一条随之撤掉。
   public func requestLaunch(
     _ launch: LaunchRequest, title: String, on host: String, card: UUID? = nil, cue: Bool = false, intent: SessionLaunchIntent = .new
   ) throws -> DeliveryRequest {
     try write {
-      let previous: UUID? = if case .replacing(let id) = intent { id } else { nil }
-      let earlier: UUID? = switch intent {
-      case .new: nil
-      case .replacing(let id), .repeatingConfirmed(let id): id
-      }
-      let owner = try card ?? earlier.flatMap { try deliveryRequest($0)?.cardID }
-      if case .repeatingConfirmed = intent {} else if let owner, try unresolvedLaunches(for: owner).contains(where: { $0.id != previous }) {
+      let earlier = try intent.earlier.flatMap(deliveryRequest)
+      let owner = card ?? earlier?.cardID
+      if case .repeatingConfirmed = intent {} else if let owner, try unresolvedLaunches(for: owner).contains(where: { $0.id != intent.earlier }) {
         throw CueStoreError.deliveryAlreadyHanded
       }
+      let failed = try intent.earlier == nil ? owner.flatMap { try pendingLaunches(of: [$0])[$0] }.flatMap { $0.status == .known(.failed) ? $0 : nil } : nil
+      let previous: UUID? = if case .replacing(let id) = intent { id } else { failed?.id }
       let card = try owner ?? insertEmptyTask(in: launch.project).id
       var launch = launch
+      if launch.prompt?.isEmpty != false { launch.prompt = (earlier ?? failed)?.launch?.prompt }
       launch.name = try sessionName(forCard: card)
       if try link(of: card)?.isTask == true { launch.createdForTaskID = try homeLeaf(card) }
       let request = try insertDelivery(
@@ -119,17 +128,23 @@ extension CueStore {
     try select(DeliveryRequest.self, where: "cardID = ? AND \(Self.unresolvedLaunch)", [card], orderBy: "createdAt DESC, rowid DESC")
   }
 
-  /// 这些任务还没开成会话时要说的那句（最近一次开新会话请求的提示词首行，没开成的也算）：没起名的事在会话起来之前叫这个。
-  public func launchPrompts(of cards: [UUID]) throws -> [UUID: String] {
+  /// 这些任务各自还没了结的那条开新会话请求：没收尾的（在路上、不知道开没开）取最近一条，没有就取最近一条没开成、还挂着的。
+  /// 卡上的"开始"接着它（同一件任务、同一句话），没起名也没开成会话的事用它那句话当名字（`TaskName`），删卡时一起撤回。
+  public func pendingLaunches(of cards: [UUID]) throws -> [UUID: DeliveryRequest] {
     guard !cards.isEmpty else { return [:] }
     let requests = try select(
       DeliveryRequest.self, where: "cardID IN (SELECT value FROM json_each(?)) AND mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchUnclaimed)",
       [Self.idList(cards)], orderBy: "createdAt DESC, rowid DESC")
-    return requests.reduce(into: [:]) { prompts, request in
-      guard let card = request.cardID, prompts[card] == nil, let prompt = request.launch?.prompt else { return }
-      let said = CueSummary.plainTitle(of: prompt)
-      if !said.isEmpty { prompts[card] = said }
+    return requests.reduce(into: [:]) { pending, request in
+      guard let card = request.cardID else { return }
+      if pending[card] == nil || pending[card]?.status == .known(.failed) && request.status != .known(.failed) { pending[card] = request }
     }
+  }
+
+  /// 删掉任务卡时撤回它没开成、还挂着的开新会话请求。还在路上的照常开，开出来的会话随任务收尾。
+  func withdrawFailedLaunches(of card: UUID) throws {
+    _ = try removeDeliveries(
+      where: "cardID = ? AND mode = '\(DeliveryMode.start.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND \(Self.launchUnclaimed)", [card])
   }
 
   public func latestUnresolvedLaunches() throws -> [UUID: DeliveryRequest] {

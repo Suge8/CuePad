@@ -40,6 +40,7 @@ extension CueStore {
     let sessions = try sessionStates(all.compactMap(\.piSessionID), selection: SessionState.listed)
     let progress = try subtaskProgress(of: tasks.map(\.id))
     let handoffs = try handoffRequests(for: all.map(\.id))
+    let launches = try pendingLaunches(of: tasks.map(\.id))
     return zip(tasks, candidates).map { task, candidates in
       let leaves = candidates.map { leaf in
         let session = leaf.piSessionID.flatMap { sessions[$0] }
@@ -48,7 +49,7 @@ extension CueStore {
           since: session?.stateSince ?? leaf.startedAt ?? task.startedAt ?? task.todoAt ?? task.createdAt, at: .always(at: timing.now()))
       }
       let open = leaves.dropLast().filter(\.isActive)
-      return CueBoardItem(task: task, progress: progress[task.id], leaves: open.isEmpty ? [leaves.last!] : Array(open))
+      return CueBoardItem(task: task, progress: progress[task.id], leaves: open.isEmpty ? [leaves.last!] : Array(open), launch: launches[task.id])
     }
   }
 

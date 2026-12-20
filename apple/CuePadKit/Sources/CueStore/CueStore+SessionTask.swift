@@ -69,9 +69,9 @@ extension CueStore {
     }
   }
 
-  /// 开新会话的请求了结了（`removeDeliveries`）：为它建的空任务没用上会话、也没别的投送指着它，就一起删掉。
+  /// 开新会话的请求了结了（`removeDeliveries`）：为它建的空任务没用上会话、也没别的投送指着它，就一起删掉。已在回收站的留着（还能撤销）。
   func discardUnusedEmptyTask(_ id: UUID) throws {
-    guard let task = try find(Card.self, id), task.parentID == nil, task.piSessionID == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
+    guard let task = try find(Card.self, id), task.parentID == nil, task.deletedAt == nil, task.piSessionID == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
       try db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [id], { _ in true }) == nil else { return }
     _ = try purgeCards(where: "id = ?", [id])
   }

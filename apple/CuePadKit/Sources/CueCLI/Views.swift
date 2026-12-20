@@ -64,10 +64,11 @@ struct CardView {
   let card: Card
   let project: String
   var session: SessionState?
+  var launch: DeliveryRequest?
 
   private var asleep: Bool { session?.state == .known(.ended) }
   private var working: SessionState? { card.status == .inProgress ? session : nil }
-  private var title: String { card.isTask ? TaskName(task: card, session: session?.title).title : CueSummary.title(of: card.body) }
+  private var title: String { card.isTask ? TaskName(task: card, session: session?.title, launch: launch).title : CueSummary.title(of: card.body) }
 
   private static let mark: [TaskStatus: String] = [.todo: "[ ] ", .inProgress: "[~] ", .done: "[x] "]
 
@@ -119,7 +120,10 @@ extension Call {
     for id in Set(cards.filter { $0.status == .inProgress || $0.isTask && CueSummary.plainTitle(of: $0.body).isEmpty }.compactMap(\.piSessionID)) {
       sessions[id] = try await store.sessionState(id)
     }
-    return cards.map { CardView(card: $0, project: names[$0.projectID] ?? "", session: $0.piSessionID.flatMap { sessions[$0] }) }
+    let launches = try await store.pendingLaunches(of: cards.filter { $0.isTask && $0.piSessionID == nil }.map(\.id))
+    return cards.map {
+      CardView(card: $0, project: names[$0.projectID] ?? "", session: $0.piSessionID.flatMap { sessions[$0] }, launch: launches[$0.id])
+    }
   }
 
   func freshView(_ id: UUID) async throws -> CardView {

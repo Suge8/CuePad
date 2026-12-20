@@ -38,8 +38,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var leaf: Card?
         var agent: SessionListItem?
         var reaching = false
-        /// 会话还没开成时要说的那句（`launchPrompts`）：没起名的事在会话起来之前用它当名字。
-        var said: String?
+        /// 这件事还没了结的开新会话请求（`pendingLaunches`），只给名字用（`TaskName`）。
+        var launch: DeliveryRequest?
         var shot: CueShown?
         var id: UUID { task.id }
         var flight: Flight { .task(id) }
@@ -227,14 +227,13 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let boards = Dictionary((working + others).map { ($0.id, $0) }) { first, _ in first }
         let siblings = siblingsRunning(tally)
         let agents = try store.sessionItems(sessionIDs: boards.values.compactMap(\.session?.sessionID) + siblings.map(\.session.sessionID))
-        let said = try store.launchPrompts(of: (todo + working.map(\.task)).filter { $0.piSessionID == nil }.map(\.id))
         func item(_ task: Card) throws -> Item {
             let progress = steps[task.id]
             let leaf = progress == nil ? task : task.status == .inProgress ? try store.workingLeaf(of: task.id) : nil
             let board = boards[task.id]
             return Item(
                 task: task, project: projects[task.projectID], steps: progress, leaf: leaf, agent: board?.session.flatMap { agents[$0.sessionID] },
-                reaching: board?.reaching ?? false, said: said[task.id])
+                reaching: board?.reaching ?? false, launch: board?.launch)
         }
         let pinned = finished.filter(\.isPinned), rest = finished.filter { !$0.isPinned }
         let today = Calendar.current.startOfDay(for: now)
