@@ -23771,18 +23771,18 @@
         }
       }
     },
-    "这一步在 Mac 上已经不在了（这一轮被重读改写过）" : {
+    "这一步在 Mac 上已经不在了" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This step is no longer on the Mac (the round was reread and rewritten)"
+            "value" : "This step is no longer on the Mac"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这一步在 Mac 上已经不在了（这一轮被重读改写过）"
+            "value" : "这一步在 Mac 上已经不在了"
           }
         }
       }
