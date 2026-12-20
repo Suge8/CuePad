@@ -23771,6 +23771,22 @@
         }
       }
     },
+    "这一步在 Mac 上已经不在了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This step is no longer on the Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步在 Mac 上已经不在了"
+          }
+        }
+      }
+    },
     "这一步没有更多内容" : {
       "localizations" : {
         "en" : {

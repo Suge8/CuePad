@@ -15,7 +15,7 @@ struct StepRow: View {
     enum Opened: Equatable { case loading, ready(ToolCallDetail), missing(String) }
 
     var body: some View {
-        if item.calls != nil, services.holdsSteps(of: session) || message != nil {
+        if let calls = item.calls {
             Fold(open: Binding { opened != nil } set: { $0 ? open() : close() }) {
                 row(open: opened != nil)
             } content: {
@@ -27,7 +27,7 @@ struct StepRow: View {
                 }
             }
             .task {
-                guard message != nil, DebugHooks.stepOpen == index, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+                guard DebugHooks.stepOpen == calls.first, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
                 open()
             }
             .onChange(of: item.detail) { if let detail = item.detail { land(.ready(detail), over: .missing(Self.late)) } }
@@ -91,8 +91,7 @@ struct StepRow: View {
                 return
             }
             #endif
-            guard let message else { return }
-            try await services.fetchStep(index, of: message, in: session)
+            try await services.fetchStep(index, calls: item.calls ?? [], of: message, in: session)
             try await Task.sleep(for: .seconds(10))
             land(.missing(Self.late))
         } catch is CancellationError {

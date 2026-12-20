@@ -13,12 +13,21 @@ extension AppServices {
         #endif
     }
 
-    #if os(macOS)
-    static func fillStep(_ content: String, in store: CueStore, runtimes: [AgentKind: any AgentRuntime]) async throws {
-        guard let step = try await store.stepCalls(content) else { throw SendError.sessionFileMissing }
-        try await store.fillStep(content, calls: step.calls, with: try await stepDetail(step.calls, of: step.session, in: store, runtimes: runtimes))
+    static func fillStep(
+        _ request: DeliveryRequest, in store: CueStore, detail: (_ calls: [String], _ session: String) async throws -> ToolCallDetail
+    ) async throws {
+        guard let step = request.step else { throw SendError.unsupportedMode(request.mode.rawValue) }
+        while true {
+            guard let found = try await store.stepCalls(step) else { throw SendError.stepGone }
+            switch try await store.fillStep(step, calls: found.calls, with: try await detail(found.calls, found.session)) {
+            case .written: return
+            case .changed: continue
+            case .gone: throw SendError.stepGone
+            }
+        }
     }
 
+    #if os(macOS)
     static func stepDetail(
         _ calls: [String], of sessionID: String, in store: CueStore, runtimes: [AgentKind: any AgentRuntime]
     ) async throws -> ToolCallDetail {
@@ -32,9 +41,11 @@ extension AppServices {
     }
     #endif
 
-    func fetchStep(_ item: Int, of message: UUID, in session: SessionState) async throws {
+    func fetchStep(_ item: Int, calls: [String], of message: UUID?, in session: SessionState) async throws {
         let result = try await awaitOutcome(onTimeout: SendError.noReply) {
-            try await request(on: session.hostID) { try await store.requestStep(item, of: message, in: session) }
+            try await request(on: session.hostID) {
+                if let message { try await store.requestStep(item, of: message, in: session) } else { try await store.requestStep(calls: calls, in: session) }
+            }
         }
         if let failure = result.failure { throw SendError.notDelivered(failure) }
     }
