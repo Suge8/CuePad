@@ -67,13 +67,13 @@ extension DemoLibrary {
 
     static let tasks: [DemoTask] = [
         ("CuePad", String(localized: "投送队列超时报错不发键", table: "Demo"), nil),
-        ("CuePad", String(localized: "发版 1.5", table: "Demo"), nil),
-        ("CuePad", String(localized: "钥匙串读不到令牌", table: "Demo"), nil),
         ("CuePad", String(localized: "导入旧数据时保留回收站", table: "Demo"), nil),
         ("CuePad", String(localized: "菜单栏面板 ↩ 直接发出", table: "Demo"), nil),
         ("CuePad", String(localized: "小组件显示进行中的任务", table: "Demo"), nil),
         ("CuePad", String(localized: "分享扩展支持多张图片", table: "Demo"), nil),
         ("CuePad", String(localized: "设置页加快捷键冲突提示", table: "Demo"), nil),
+        ("CuePad", String(localized: "发版 1.5", table: "Demo"), nil),
+        ("CuePad", String(localized: "钥匙串读不到令牌", table: "Demo"), nil),
         ("CuePad", String(localized: "首次启动引导绑定文件夹", table: "Demo"), 1),
         ("CuePad", String(localized: "深色模式下纸色偏灰", table: "Demo"), 3),
         (String(localized: "圆桌", table: "Demo"), String(localized: "发言轮次乱序", table: "Demo"), nil),

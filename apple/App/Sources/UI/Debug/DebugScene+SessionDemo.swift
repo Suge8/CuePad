@@ -26,6 +26,7 @@ extension DebugScene {
         guard !live.contains(where: { $0.state.hostID == "demo-mac" }) else { return }
         let projects = try await store.projects()
         func project(_ name: String) -> UUID? { projects.first { $0.name == name }?.id }
+        let tasks = try await seedTaskSessions(store)
         let recorder = demoRecorder(store)
         let sessions: [(String, WorkState, String?, String?, DemoRecap)] = [
             ("atlas", .tool, "bash · pnpm test -- scheduler", String(localized: "圆桌", table: "Demo"), DemoRecap(
@@ -66,16 +67,14 @@ extension DebugScene {
             ("weekly", nil, Recap(lastPrompt: String(localized: "汇总这周的提交", table: "Demo"), lastReply: String(localized: "这周 23 个提交，主要是同步和 Agent 页。", table: "Demo"))),
             ("pricing", String(localized: "个人网站", table: "Demo"), Recap(lastPrompt: String(localized: "重做定价区，三档在窄屏别挤成两行", table: "Demo"), lastReply: String(localized: "改好了，网页、对比表、宽屏截图和改动说明都发给你了。", table: "Demo"))),
         ]
+        // 历史会话直接写成已结束：先写活着再结束的话，宿主补任务那一处（`ensureSessionTask`）会给每条各建一件空任务，演示里就没有"没任务的历史会话"了
         for index in 1...3 {
-            let id = "flow-\(index)"
-            _ = try await recorder.update(sessionID: id, state: .settled, detail: nil, title: "flow \(index)", directory: "flow", projectID: nil)
-            try await recorder.end(sessionID: id)
+            _ = try await recorder.update(sessionID: "flow-\(index)", state: .ended, detail: nil, title: "flow \(index)", directory: "flow", projectID: nil)
         }
         for (id, name, recap) in history {
             _ = try await recorder.update(
-                sessionID: id, state: .settled, detail: nil, title: id, directory: id, projectID: name.flatMap(project), agent: demoAgents[id])
+                sessionID: id, state: .ended, detail: nil, title: id, directory: id, projectID: name.flatMap(project), agent: demoAgents[id])
             try await store.writeTranscript(SessionTranscript(sessionID: id, messages: [], recap: recap))
-            try await recorder.end(sessionID: id)
         }
         let since: [String: TimeInterval] = [
             "deploy": 21, "rename": 14, "homepage": 9, "notes-edit": 4, "atlas": 3, "cuepad": 5, "review": 4.5, "migrate": 9, "billing": 19, "gateway": 7, "keychain": 26, "scratch": 2, "docs": 6,
@@ -144,7 +143,7 @@ extension DebugScene {
         if args.driveOpts.command, let atlas = states.first(where: { $0.sessionID == "atlas" }) {
             _ = try await services.store.requestDelivery("/compact", to: atlas.target, on: atlas.hostID, mode: .command)
         }
-        try await seedTaskStates(store, projects: projects)
+        try await seedTaskStates(store, projects: projects, tasks: tasks)
         if let relay = states.first(where: { $0.sessionID == "relay" }) {
             _ = try await services.store.requestDelivery(String(localized: "顺便备份一下线上数据库", table: "Demo"), to: relay.target, on: relay.hostID, mode: .send)
             try await relayLaterTurn(store)
