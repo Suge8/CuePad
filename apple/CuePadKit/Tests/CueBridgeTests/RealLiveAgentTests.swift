@@ -84,10 +84,11 @@ struct RealLiveAgentTests {
         }
     }
 
-    /// Codex 的托管会话里，只运行 CuePad 命令行的命令越出沙箱时不问你：单条、用 && 连着几条都是；夹着别的命令、
-    /// 或借 zsh 的括号能运行别的命令的照常问。命令照真模型的写法（实测 gpt-6.3-astra 会把几个动词用 && 连成一条）。
-    @Test func codexRunsCuePadCommandsOutsideTheSandboxWithoutAskingButAsksForAnythingMore() async throws {
-        try RealAgents.require(.codex)
+    /// 托管会话里只运行 CuePad 命令行的命令不问你：单条、用 && 连着几条都是；夹着别的命令、或借 zsh 的括号能运行别的命令的照常问。
+    /// 连着写照真模型的写法（实测 Codex 的 gpt-6.3-astra 会把几个动词用 && 连成一条）。
+    @Test(arguments: [AgentKind.codex, .grok, .opencode])
+    func onlyCuePadCommandsRunWithoutAskingAndAnythingMoreIsAsked(_ agent: AgentKind) async throws {
+        try RealAgents.require(agent)
         let library = try Fixture()
         let received = Received<LiveChannel.Op>()
         let server = try LiveChannel.Server(path: LiveChannel.socketPath(databasePath: library.store.databasePath), store: library.store) { request in
@@ -96,39 +97,43 @@ struct RealLiveAgentTests {
         }
         defer { withExtendedLifetime(server) {} }
 
-        try await withCodexRig(approvals: "on-request", library: library.directory) { rig in
+        try await hosted(agent, library.store, library: library.directory, shellAsks: true) { bridge, model, work, open in
             var mirror = SessionMirror(recorder: StateRecorder(store: library.store, hostID: "mac"))
-            let changes = rig.bridge.changes()
+            let changes = bridge.changes()
             let recording = Task { for await change in changes { _ = try? await mirror.apply(change) } }
             defer { recording.cancel() }
-            let id = try await rig.runtime.open(in: rig.codex.work, launchToken: "t-quiet", name: nil, model: nil, thinking: nil)
-            let session = try #require(rig.bridge.session(id: id))
+            let session = try #require(bridge.session(id: try await open()))
             try await eventually("会话记下了承载它的进程") { try await library.store.liveOwner(session.sessionID).process?.pid == session.pid }
-            try "# Note".write(to: rig.codex.work.appending(path: "note.md"), atomically: true, encoding: .utf8)
+            try "# Note".write(to: work.appending(path: "note.md"), atomically: true, encoding: .utf8)
 
             let cuepad = SessionBrief(cuepad: PiProcess.cuepad).command
             let quiet = ["\(cuepad) live snapshot", "\(cuepad) live fill a2 'Ada (admin)' && \(cuepad) live click a3", "\(cuepad) show note.md --title 'Note'"]
             let asking = ["\(cuepad) live snapshot && echo hi", "\(cuepad) show =(echo hi)"]
-            let steps = (quiet + asking).map { codexEscalated($0) }
-            rig.model.on("QUIET-CHECK") { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
-            try await rig.bridge.send(SessionMessage(text: "QUIET-CHECK run them"), to: id)
+            let steps = (quiet + asking).map { Self.shell(agent, $0) }
+            model.on({ !$0.tools.isEmpty && $0.prompt.contains("QUIET-CHECK") }) { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
+            try await bridge.send(SessionMessage(text: "QUIET-CHECK run them"), to: session.id)
             var asked: [String] = []
             try await eventually("几条命令都跑完或答完") {
-                if let question = rig.bridge.session(id: id)?.question, let prompt = question.promptID {
+                if let question = bridge.session(id: session.id)?.question, let prompt = question.promptID {
                     asked.append(question.text)
-                    try await rig.bridge.answer(.confirmed(false), to: prompt, in: id)
+                    try await bridge.answer(question.options.first.map(AnswerValue.option) ?? .confirmed(true), to: prompt, in: session.id)
                 }
-                return rig.bridge.session(id: id).map { $0.state == .settled && rig.replies($0).last == "DONE" } == true
+                return model.requests.contains { $0.prompt.contains("QUIET-CHECK") && $0.step == steps.count }
+                    && bridge.session(id: session.id)?.state == .settled
             }
 
-            #expect(received.items == [.snapshot(), .fill(ref: "a2", text: "Ada (admin)"), .click(ref: "a3")])
+            #expect(received.items == [.snapshot(), .fill(ref: "a2", text: "Ada (admin)"), .click(ref: "a3"), .snapshot()], "问到的都答允许：夹 echo 的那条也跑了")
             #expect(try await library.store.previews(of: session.sessionID).map(\.title) == ["Note"])
-            #expect(asked.count == 2 && zip(asked, asking).allSatisfy { $0.contains($1) }, "\(asked)")
+            // OpenCode 报来的是它拆开的各条命令（括号里的那条也拆出来），问的时候一行一条；Codex、Grok 报 shell 要跑的原文
+            let shown = agent == .opencode ? ["\(cuepad) live snapshot\necho hi", "\(cuepad) show =(echo hi)\necho hi"] : asking
+            #expect(asked.count == 2 && zip(asked, shown).allSatisfy { $0.contains($1) }, "\(asked)")
         }
     }
 
+    /// `library`：会话里的命令（cuepad）用的资料库，不给时用测试台自己的；Pi、Claude Code 不认。
+    /// `shellAsks`：OpenCode 缺省运行 shell 不问，像用户那样把这个会话的 shell 权限设成先问（别家本来就问或不审批，不认）
     private func hosted(
-        _ agent: AgentKind, _ store: CueStore,
+        _ agent: AgentKind, _ store: CueStore, library: URL? = nil, shellAsks: Bool = false,
         _ body: (Bridge, FakeModel, URL, () async throws -> Session.ID) async throws -> Void
     ) async throws {
         switch agent {
@@ -144,14 +149,18 @@ struct RealLiveAgentTests {
             defer { stopHostedProcesses(bridge) }
             try await body(bridge, pi.model, pi.cwd) { try await host.open(in: pi.cwd, launchToken: "t-live", name: nil, model: nil, thinking: nil) }
         case .opencode:
-            let sandbox = try await OpenCodeSandbox()
+            let sandbox = try await OpenCodeSandbox(library: library)
             let bridge = Bridge(socketDirectory: sandbox.paths.pi.socketDirectory)
             let runtime = sandbox.runtime(bridge, store)
             let outcome: Result<Void, any Error>
             do {
                 try runtime.start()
                 try await body(bridge, sandbox.model, sandbox.work) {
-                    try await runtime.open(in: sandbox.work, launchToken: "t-live", name: nil, model: nil, thinking: nil)
+                    let id = try await runtime.open(in: sandbox.work, launchToken: "t-live", name: nil, model: nil, thinking: nil)
+                    if shellAsks, let sessionID = bridge.session(id: id)?.sessionID {
+                        try await sandbox.api("PATCH", "/api/session/\(sessionID)", ["permissions": [["action": "shell", "resource": "*", "effect": "ask"]]])
+                    }
+                    return id
                 }
                 outcome = .success(())
             } catch {
@@ -161,7 +170,7 @@ struct RealLiveAgentTests {
             try await sandbox.stop()
             try outcome.get()
         case .codex:
-            try await withCodexRig(approvals: "on-request") { rig in
+            try await withCodexRig(approvals: "on-request", library: library) { rig in
                 try await body(rig.bridge, rig.model, rig.codex.work) {
                     try await rig.runtime.open(in: rig.codex.work, launchToken: "t-live", name: nil, model: nil, thinking: nil)
                 }
@@ -172,7 +181,7 @@ struct RealLiveAgentTests {
             case .grok: .grok
             default: .dsh
             }
-            try await EndRig.run(hosting, timing: .system, settings: #"{"permissions": {"allow": ["Bash"]}}"#) { rig in
+            try await EndRig.run(hosting, timing: .system, settings: #"{"permissions": {"allow": ["Bash"]}}"#, library: library) { rig in
                 try await body(rig.bridge, rig.model, rig.work) { try await rig.open() }
             }
         case .agy:
