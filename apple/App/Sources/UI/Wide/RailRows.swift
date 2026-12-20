@@ -171,11 +171,11 @@ struct RailSessions: View, Equatable {
                 if !rows.waiting.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
-                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: rows.waiting.count, countInk: TaskBoard.Column.waiting.countInk(palette))
+                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: data.waitingCount, countInk: TaskBoard.Column.waiting.countInk(palette))
                             .railGroupHeader()
                         ForEach(cards.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
                         if let cap {
-                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : cards.dropFirst(cap).reduce(0) { $0 + $1.items.count }, lead: Chrome.icon) {
+                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : cards.count - cap, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
                             }
                         }

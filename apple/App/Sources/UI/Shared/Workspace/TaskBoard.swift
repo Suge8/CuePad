@@ -92,32 +92,25 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], earlier: [])
 
-    /// 一件任务一张卡，按它最先等你的那一步排；它别的步骤还在跑的会话（`CueWork` 里没在等你的）在卡里写一行，不再另占进行中的一张。
+    /// 一件一张卡（`CueTally.waitingWorks`）：在问你的那几步在前，停下来留给你的在后；这件任务别的步骤还在跑的会话（`CueWork` 里没在等你的）
+    /// 在卡里写一行，不再另占进行中的一张。
     private static func heldCards(
         _ tally: CueTally, from store: isolated CueStore, item: (Card) throws -> Item
     ) throws -> [Held] {
-        let asking = tally.waiting.map { ($0.session, $0.task) }
-            .sorted { ($0.0.stateSince, $0.0.sessionID) < ($1.0.stateSince, $1.0.sessionID) }
-        let waiting = asking.map { ($0.0, $0.1, true) } + tally.replies.map { ($0.session, $0.task, false) }
-        let held = Set(waiting.map(\.0.sessionID))
+        let works = tally.waitingWorks
+        let held = Set(works.flatMap(\.sessions).map(\.sessionID))
         let running = Dictionary(tally.works.compactMap { work in
             work.task.map { ($0.id, work.sessions.filter { $0.state.isWorking && !held.contains($0.sessionID) }) }
         }) { first, _ in first }
-        let agents = try store.sessionItems(sessionIDs: waiting.map(\.0.sessionID) + running.values.joined().map(\.sessionID))
+        let agents = try store.sessionItems(sessionIDs: Array(held) + running.values.joined().map(\.sessionID))
         func agent(_ session: SessionState) -> SessionListItem { agents[session.sessionID] ?? SessionListItem(state: session) }
-        var cards: [Held] = []
-        for (session, task, deciding) in waiting {
-            let ask = Held.Ask(agent: agent(session), deciding: deciding)
-            if let task, let index = cards.firstIndex(where: { $0.item?.id == task }) {
-                cards[index].asks.append(ask)
-                continue
+        return try works.map { work in
+            let asks = work.asking.map { Held.Ask(agent: agent($0), deciding: true) } + work.replies.map { Held.Ask(agent: agent($0), deciding: false) }
+            guard case .task(let task) = work.id, let card = try store.card(task) else {
+                return Held(id: .session(asks[0].session.sessionID), asks: asks)
             }
-            let item = try task.flatMap { try store.card($0) }.map(item)
-            cards.append(Held(
-                id: item?.flight ?? .session(session.sessionID), asks: [ask], item: item,
-                running: task.flatMap { running[$0] }.map { $0.map(agent) } ?? []))
+            return Held(id: .task(task), asks: asks, item: try item(card), running: running[task].map { $0.map(agent) } ?? [])
         }
-        return cards
     }
 
     func moved(from before: TaskBoard) -> [Flight: Column] {
@@ -168,7 +161,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         switch column {
         case .todo: todo.count
         case .advancing: advancing.count
-        case .waiting: held.reduce(0) { $0 + $1.asks.count }
+        case .waiting: held.count
         case .done: done.count
         }
     }
