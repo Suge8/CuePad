@@ -5,7 +5,8 @@ import WidgetKit
 /// 锁屏卡与桌面小组件说的是同一件：等你的 > 新回复 > 在忙几件 > 刚做完的 > 一句现状。
 struct Poster {
     enum Head {
-        case wait(CueNow.Wait)
+        /// 等你的那一问与它的那一件等了多久起算的时刻：锁屏在问题底下写的“已等”是这一问的，不是最早那件等你的。
+        case wait(CueNow.Wait, since: Date?)
         case item(CueNow.Item)
         case count(Int)
         case line(String)
@@ -25,8 +26,7 @@ struct Poster {
         var step: String?
         var tone = now.keyTone
         if let first = now.first {
-            _ = take(.asks)
-            head = .wait(first)
+            head = .wait(first, since: take(.asks)?.since)
         } else if let reply = take(.reply) {
             head = .item(reply)
         } else if now.tally.moving > 0 {
@@ -67,7 +67,7 @@ struct Poster {
     /// 这件写成一句（桌面小组件里 Cue 说的那句）与它说的是哪一处：等你回答的，那一句是问你的话、底下一小行是哪个会话
     var said: (line: String, about: String?) {
         switch head {
-        case .wait(let wait): wait.detail.map { ($0, wait.title) } ?? (wait.title, nil)
+        case .wait(let wait, _): wait.detail.map { ($0, wait.title) } ?? (wait.title, nil)
         case .item(let item): (item.name, nil)
         case .count(let count): (String(localized: "\(count) 工作中"), step)
         case .line(let line): (line, nil)
@@ -145,7 +145,7 @@ struct CueLockScreen: View {
 
     @ViewBuilder private func title(_ poster: Poster, _ signal: Palette.Signal) -> some View {
         switch poster.head {
-        case .wait(let wait):
+        case .wait(let wait, _):
             Link(destination: wait.open) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(wait.title).font(wait.detail == nil ? IslandType.posterQuestion : IslandType.posterTitle).foregroundStyle(signal.ink)
@@ -170,8 +170,8 @@ struct CueLockScreen: View {
 
     @ViewBuilder private func under(_ poster: Poster, _ signal: Palette.Signal) -> some View {
         switch poster.head {
-        case .wait:
-            if let since = now.clock { big(since, waiting: true, signal) }
+        case .wait(_, let since):
+            if let since = since ?? now.clock { big(since, waiting: true, signal) }
         case .item(let item):
             if item.kind != .done { big(item.since, waiting: item.kind.tone == .asks || item.kind.tone == .reply, signal) }
         case .count:

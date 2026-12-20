@@ -65,9 +65,9 @@ struct CueDock<Column: View>: View {
                     .pageActive(shown > 0)
             }
             .frame(width: WideMetrics.cue)
-            .reachesWindowBottom()
             .padding(.trailing, shown - WideMetrics.cue)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .ignoresSafeArea([.container, .keyboard], edges: .bottom)
     }
 }
