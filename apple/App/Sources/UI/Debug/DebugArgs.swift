@@ -107,6 +107,9 @@ nonisolated struct DebugArgs: Decodable {
     let indexOpen: String?
     /// `-CuePadReconcileSeconds <秒>`（默认 8，配 `-CuePadSync newmac`）：这么久后带回 Cue 在「Mac Studio」上运行
     let reconcileSeconds: Double?
+    /// `-CuePadRelayDown YES`：门铃连到本机一个没人听的口（`DebugRelayDrop.endpoint`），看中转连不上时同步、通话、远看怎么说；
+    /// 隔离库本来没有门铃，配 `-CuePadSharedCloud`（`xc.sh fleet up … -- -CuePadRelayDown YES`）才有
+    let relayDown: Bool
     /// `-CuePadReplies <N>`：Cue 把歇着的会话留给你回（待回复：会话条与看板的等你组，`seedReplies`）
     let replies: Int
     /// `-CuePadSampleCrash YES`：存几份样例诊断，设置里出现"上次崩溃"；另报两条后台停了的（一条是你在等它干活的，提示里也说）
