@@ -46,6 +46,7 @@ private struct SearchLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mounted = false
     @State private var grown = false
+    @State private var from: CGRect?
 
     var body: some View {
         let open = workspace.searching
@@ -63,7 +64,7 @@ private struct SearchLayer: View {
                         .padding(.horizontal, Spacing.page)
                         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                 }
-                .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: nil))
+                .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: from))
                 .opacity(open || !reduceMotion ? 1 : 0)
                 .allowsHitTesting(open)
                 .readerHidden(!open)
@@ -73,7 +74,8 @@ private struct SearchLayer: View {
         }
         .animation(Motion.fade, value: open)
         .onChange(of: open, initial: true) {
-            if open { mounted = true }
+            // 起点在开的那一刻记下，收起时原路回到那颗钮，不回到点幕的那一下；⌘K 开的没有按下处，从上沿正中长
+            if open { mounted = true; from = workspace.press.source.rect }
             withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { grown = open }
         }
     }

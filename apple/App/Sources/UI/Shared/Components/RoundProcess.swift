@@ -18,6 +18,7 @@ struct RoundProcess: View {
     var fadesIn = true
     @Environment(\.palette) private var palette
     @Environment(\.roundFolds) private var folds
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flippedHere = false
 
     private var fold: Binding<Bool> {
@@ -54,7 +55,7 @@ struct RoundProcess: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(Motion.nudge, value: newest)
+            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: newest)
         }
     }
 
