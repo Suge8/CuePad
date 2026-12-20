@@ -16,6 +16,7 @@ struct BoardWaitCard: View {
                 BoardWaitFoot(held: held, project: project)
             }
             .padding(.vertical, BoardCardMetrics.pad).boardCard(.waiting)
+            .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
         }
         .contextMenu { menu }
         .boardDim(project: held.project)

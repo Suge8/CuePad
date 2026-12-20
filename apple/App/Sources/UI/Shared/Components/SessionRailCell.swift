@@ -176,6 +176,7 @@ struct RailWaitCard: View, Equatable {
         }
         .padding(inset + outset)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .rowContainer(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), padding: inset + outset)
         .modifier(CardSurface(afloat: afloat))
         .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
         .padding(.horizontal, -outset)
