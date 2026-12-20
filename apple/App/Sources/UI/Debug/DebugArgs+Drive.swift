@@ -51,6 +51,8 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let relay: Double
     /// `-CuePadRelayKind say|start`：`-CuePadRelay` 只做其中一种
     let relayKind: String?
+    /// `-CuePadReadingLog YES`（仅 Mac）：每次开合 Cue 往标准输出打一行 `READING {json}`：各块读到的那一行跳了多少点（`DebugScene+ReadingLog.swift`）
+    let readingLog: Bool
     /// `-CuePadReopen <秒>`：关上这么久后再打开（真的显示，会到前台），关着的这段中途把 Cue 此刻的状态写成用工具
     let reopen: Double
     let replyBlink: Double

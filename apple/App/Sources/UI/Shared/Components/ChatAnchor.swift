@@ -8,6 +8,8 @@ import SwiftUI
 /// 排版给的 `bounds` 原点不可靠（同一列有时按父视图的坐标、有时从 0 起），所以各层只记相对自己上沿的位置。
 /// 记录在排版里写、在读数闭包（主线程）里读；排版不保证在主线程（动画由 SwiftUI 的渲染线程推进时，排版就在那条线程上跑），
 /// 所以带锁，排版的回调也只捕获能跨线程的值；它不是状态，写它不触发更新。
+/// 宽为 0 的排版不记：系统排滚动区的边时会按 0 宽问最小尺寸，整段对话一字一行地排一遍、摆一遍（各段上万点高），那不是读者看到的，
+/// 记下的话量过的段高、各条在段里的位置都按它算。现在由 `ZeroWidthSkip` 拦在外面，这里不靠它。
 nonisolated final class ChatAnchor: Sendable {
     struct Span: Equatable {
         let id: UUID
@@ -56,6 +58,7 @@ nonisolated final class ChatAnchor: Sendable {
     private let state = Mutex(State())
 
     func laid(runs: [Span], real: Set<UUID>, width: CGFloat) {
+        guard width > 0 else { return }
         state.withLock { state in
             for run in runs where real.contains(run.id) { state.segments[run.id, default: Segment()].height = run.height }
             guard runs != state.runs || real != state.real || width != state.width else { return }
@@ -66,8 +69,8 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    func laid(rows: [Span], of ids: [UUID]) {
-        guard let run = ids.first else { return }
+    func laid(rows: [Span], of ids: [UUID], width: CGFloat) {
+        guard width > 0, let run = ids.first else { return }
         state.withLock { state in
             guard state.segments[run]?.ids != ids || state.segments[run]?.rows != rows else { return }
             for (index, row) in rows.enumerated() { state.extents[row.id] = index + 1 < rows.count ? rows[index + 1].top - row.top : row.height }
@@ -105,9 +108,10 @@ nonisolated final class ChatAnchor: Sendable {
 
     /// 滚动区要跟过去的距离（取走就清掉）：按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
     /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。
+    /// 按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
     func take() -> CGFloat {
         state.withLock { state in
-            let shift = state.pending.rounded()
+            let shift = Self.whole(state.pending)
             state.pending -= shift
             state.inFlight += shift
             return shift
@@ -126,11 +130,13 @@ nonisolated final class ChatAnchor: Sendable {
             state.seen = state.layout
             state.mark = Self.mark(at: top, height: height, in: state)
             var tracked = Tracked(
-                shift: (state.inFlight + state.pending).rounded(), onScreen: Self.onScreen(top, height, state), reading: Self.row(at: top + height / 3, in: state))
+                shift: Self.whole(state.inFlight + state.pending), onScreen: Self.onScreen(top, height, state), reading: Self.row(at: top + height / 3, in: state))
             if tracked.shift != 0 { tracked.layout = state.layout }
             return tracked
         }
     }
+
+    private static func whole(_ distance: CGFloat) -> CGFloat { distance.rounded(.toNearestOrEven) }
 
     private static func onScreen(_ top: CGFloat, _ height: CGFloat, _ state: State) -> Set<UUID> {
         Set(state.runs.lazy.filter { $0.top < top + height && $0.top + $0.height > top }.map(\.id))
@@ -190,8 +196,8 @@ struct ChatRows<Content: View>: View {
     @Environment(\.chatAnchor) private var anchor
 
     var body: some View {
-        RecordingStack(spacing: spacing, laid: { [ids, anchor] placed, _ in
-            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height) }, of: ids)
+        RecordingStack(spacing: spacing, laid: { [ids, anchor] placed, width in
+            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height) }, of: ids, width: width)
         }) {
             content
         }

@@ -109,6 +109,7 @@ extension DebugScene {
             { await saysIfAsked(services, visit: { workspace.show(.cue) }, back: { workspace.show(from) }) },
             { await awayIfAsked(services.store) },
             { await closeIfAsked(workspace) },
+            { logReadingIfAsked(workspace) },
             { await openMenuIfAsked(workspace) },
         ]
         #else
