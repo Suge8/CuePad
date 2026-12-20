@@ -169,7 +169,7 @@ struct SessionTaskTests {
         #expect(try await store.deliveryRequests(toSession: "s1").isEmpty)
 
         let done = try #require(await cue.call("task", ["action": "done", "task": task.id.uuidString, "evidence": ["登录不再白屏"]]))
-        #expect(done.text.contains("已请 1 个会话结束"))
+        #expect(done.text.contains("1 个会话随它休眠"))
         #expect(try await ended("s1"))
 
         let said = try #require(await cue.call("task", ["action": "say", "task": task.id.uuidString, "text": "白屏的根因是什么？"]))
@@ -178,16 +178,16 @@ struct SessionTaskTests {
         try await recorder.update(sessionID: "s1", state: .thinking, times: SessionTimes(stateSince: later, busySince: later))
         try await recorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: later.addingTimeInterval(1), busySince: nil))
 
+        #expect(try await ended("s1"), "Cue 叫醒做完的事的会话问一句，答完宿主就让它随任务休眠，不靠 Cue 再 done")
         let again = try #require(await cue.call("task", ["action": "done", "task": task.id.uuidString]))
-        #expect(!again.isError && again.text.contains("已请 1 个会话结束"))
-        #expect(try await ended("s1"))
+        #expect(!again.isError && again.text.contains("早已完成"))
         #expect(try await store.cueMessages().count(where: { $0.taskID == task.id }) == 1)
 
         let own = try #require(try await store.sessionOwners(["s2"])["s2"]?.task)
         let inUse = try #require(await cue.call("task", ["action": "done", "session": "随便问问"]))
         #expect(inUse.isError && inUse.text.contains("还在用"), "它有自己的任务：会话随那件事收尾")
         let closed = try #require(await cue.call("task", ["action": "done", "task": own.id.uuidString, "evidence": ["问完了"]]))
-        #expect(!closed.isError && closed.text.contains("已请 1 个会话结束"))
+        #expect(!closed.isError && closed.text.contains("1 个会话随它休眠"))
         #expect(try await ended("s2"))
     }
 

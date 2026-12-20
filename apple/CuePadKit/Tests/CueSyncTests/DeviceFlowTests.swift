@@ -13,7 +13,7 @@ import Testing
 
   init() throws {
     mac = try Rig()
-    phone = try Rig()
+    phone = try Rig(host: nil)
     cloud = Loopback(a: mac, b: phone)
   }
 

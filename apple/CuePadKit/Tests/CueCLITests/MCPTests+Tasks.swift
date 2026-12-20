@@ -132,7 +132,7 @@ extension MCPTests {
       #expect(report.taskID == task.id)
       #expect(report.text == "「修好登录页」做完了\n\n- 登录测试 12 个全过\n- 截图里错误提示对上了")
       let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) }
-      #expect(ends.compactMap(\.target.ref) == ["s1"] && ends.allSatisfy { $0.isFromCue && $0.hostID == "mac-a" })
+      #expect(ends.compactMap(\.target.ref) == ["s1"] && ends.allSatisfy { $0.hostID == "mac-a" }, "宿主请它随任务休眠")
     }
   }
 }

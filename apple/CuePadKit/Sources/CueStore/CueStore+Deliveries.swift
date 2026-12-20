@@ -56,15 +56,7 @@ extension CueStore {
     if let leaf = request.cardID, mode == .start || mode == .send || mode == .command { try beginTask(leaf, at: now) }
     try insert(request)
     for key in Set(request.attachmentKeys) { try registerAttachment(key) }
-    if let card, mode == .start || DeliveryMode.toSession.contains(mode), let leaf = try leaf(holding: card) {
-      try endUnusedSessions(of: leaf, cue: cue)
-    }
     return request
-  }
-
-  private func leaf(holding card: UUID) throws -> UUID? {
-    guard try link(of: card)?.isTask == true else { return nil }
-    return try homeLeaf(card)
   }
 
   public func requestAnswer(_ answer: Answer, to target: SendTarget, on host: String, cue: Bool = false) throws -> DeliveryRequest {

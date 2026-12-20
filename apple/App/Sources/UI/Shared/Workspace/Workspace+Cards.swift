@@ -24,18 +24,11 @@ extension Workspace {
 
     func complete(_ id: UUID) async throws {
         let store = services.store
-        let (status, undo, unreached) = try await store.completing(id, at: services.speech)
+        let (status, undo, stays) = try await store.completing(id)
         guard status == .done else { return }
         if let undo { undoable("完成", undo) }
         let archiving = NoticeAction(title: String(localized: "归档")) { try await $0.archive(id) }
-        let away = Set(unreached.map(\.sessionID))
-        let stays = try await store.sessionsKept(afterCompleting: id).contains { !away.contains($0.sessionID) }
         say(stays ? "已完成，会话还在用，没有休眠" : "已完成", action: archiving, sound: .check)
-        var failure: (any Error)?
-        for session in unreached {
-            do { _ = try await services.end(session) } catch { failure = failure ?? error }
-        }
-        if let failure { throw failure }
     }
 
     func confirmComplete(
@@ -43,7 +36,7 @@ extension Workspace {
         then proceed: @escaping @MainActor (Workspace) async throws -> Void
     ) async throws {
         var sleeps = true
-        if let task, let busy { sleeps = try await services.store.sessionsEnding(byCompleting: task, at: services.speech).contains(busy.sessionID) }
+        if let task, let busy { sleeps = try await services.store.sessionsFreed(byCompleting: task).contains { $0.sessionID == busy.sessionID } }
         if let ask = CompletionAsk(subtasks: subtasks, busy: busy, sleeps: sleeps) {
             let claimer = anchored ? task.flatMap { completionClaims[$0]?.last } : nil
             return sessionAsk = .complete(ask, claimer: claimer, then: proceed)
@@ -54,8 +47,7 @@ extension Workspace {
     func confirmComplete(_ task: UUID, anchored: Bool = true, then proceed: (@MainActor (Workspace) async throws -> Void)? = nil) async throws {
         let store = services.store
         let subtasks = try await store.subtaskProgress(of: [task])[task]
-        let busy = try await store.sessionsKept(afterCompleting: task).sorted { $0.sessionID < $1.sessionID }
-            .first { pulse(of: SessionListItem(state: $0)).shown?.agentBusy == true }
+        let busy = try await store.sessionsBound(to: task).first { pulse(of: SessionListItem(state: $0)).shown?.agentBusy == true }
         try await confirmComplete(task, subtasks: subtasks, busy: busy, anchored: anchored, then: proceed ?? { try await $0.complete(task) })
     }
 

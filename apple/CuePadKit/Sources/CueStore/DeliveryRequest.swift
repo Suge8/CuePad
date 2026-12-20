@@ -137,12 +137,13 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public enum EndKind: Equatable, Sendable {
     case explicit
-    case task(createdFor: UUID)
+    /// 随任务休眠（宿主按规则 A 发）：`createdFor` 是它最近那件事，没有任务的会话为 nil。
+    case task(createdFor: UUID?)
 
     static let explicitContent = "end"
 
     private struct TaskContent: StoredJSON {
-      let createdForTaskID: UUID
+      let createdForTaskID: UUID?
     }
 
     var stored: String {

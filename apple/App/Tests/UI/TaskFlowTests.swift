@@ -97,7 +97,7 @@ struct TaskFlowTests {
         let third = try await store.createTask("发版\n打 tag 再发", under: task.id)
         workspace.handOff(first.id, fresh: true)
         let opening = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
-        try await StateRecorder(store: store, hostID: "mac-other").update(
+        try await StateRecorder(store: store, hostID: TestApp.hostID).update(
             sessionID: "s1", state: .settled, title: "atlas", projectID: project.id, launchToken: opening.launch?.token, hosted: true)
         try await store.deleteDelivery(opening.id)
         rig.services.sessionFeed.apply(try await SessionFeed.Page.read(from: store), at: .always())

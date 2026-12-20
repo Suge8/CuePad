@@ -26,11 +26,7 @@ extension CueStore {
           AND \(DeliveryRequest.dispatchDeadlineSQL("r")) > ?
           AND NOT (\(Self.abandonedDelivery))
         """, [host, deadline, stamp, id, timing.now()])
-      guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id) else { return nil }
-      guard try permitsTaskSessionEnd(claimed) else {
-        try applyDeliveryOutcome(claimed, .failed(ShownText(CueStoreError.sessionInUse(claimed.target.name))), at: timing.now())
-        return nil
-      }
+      guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id), try stillSleeps(claimed) else { return nil }
       try reopenTasks(spokenBy: claimed, before: claimed.createdAt)
       if claimed.mode == .known(.end) {
         claimed.coveredEndRequests = [claimed.id]
@@ -80,10 +76,11 @@ extension CueStore {
         deliveryID: id, question: answer.question, shownText: answer.value.shown))
   }
 
+  /// 点名结束作废排在它前面、还没执行的话；随任务休眠不作废任何话（有话在路上时宿主不请它）。
   private static let endedLater = """
     r.mode IN (\(sqlList(DeliveryMode.requiresReadySession.sorted { $0.rawValue < $1.rawValue }))) AND
       EXISTS (SELECT 1 FROM deliveryRequests AS e WHERE e.hostID = r.hostID AND e.targetKind = r.targetKind
-        AND e.targetRef = r.targetRef AND e.mode = 'end' AND e.status <> '\(DeliveryStatus.failed.rawValue)' AND e.rowid > r.rowid)
+        AND e.targetRef = r.targetRef AND \(DeliveryRequest.explicitEndSQL("e")) AND e.status <> '\(DeliveryStatus.failed.rawValue)' AND e.rowid > r.rowid)
     """
 
   private static let abandonedDelivery = """

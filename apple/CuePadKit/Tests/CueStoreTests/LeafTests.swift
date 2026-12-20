@@ -36,7 +36,8 @@ import Testing
     let codex = try await store.createTask("改文案")
     try await store.linkCard(codex.id, toSession: "codex-1")
     try await recorder.update(sessionID: "codex-1", state: .settled, agent: .codex)
-    #expect(try await store.finishTask(codex.id, evidence: ["文案改好了"]).ended.compactMap(\.target.ref) == ["codex-1"], "做完的事，它的会话随之休眠")
+    #expect(try await store.finishTask(codex.id, evidence: ["文案改好了"]).sleeping.map(\.sessionID) == ["codex-1"], "做完的事，它的会话随之休眠")
+    #expect(try await store.deliveryRequests(toSession: "codex-1").contains { $0.mode == .known(.end) })
     #expect(try await store.card(codex.id)?.status == .done)
   }
 

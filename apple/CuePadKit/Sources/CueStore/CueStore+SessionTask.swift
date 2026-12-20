@@ -14,9 +14,9 @@ extension CueStore {
     guard let session = try sessionState(sessionID), !(sparingLaunch && session.createdForTaskID != nil) else { return nil }
     let held = try db.first(
       """
-      SELECT 1 FROM cards c WHERE c.piSessionID = ?1 AND c.todoAt IS NOT NULL AND c.deletedAt IS NULL
-        AND c.projectID IN (SELECT id FROM projects WHERE deletedAt IS NULL)
+      SELECT 1 FROM cards c WHERE c.piSessionID = ?1 AND c.todoAt IS NOT NULL
       UNION ALL SELECT 1 FROM deliveryRequests r WHERE r.targetRef = ?1 AND \(DeliveryRequest.endingSQL("r"))
+        AND (\(DeliveryRequest.explicitEndSQL("r")) OR r.status IN (\(DeliveryStatus.claimedSQL)))
       LIMIT 1
       """, [sessionID]) { _ in true } ?? false
     guard !held else { return nil }

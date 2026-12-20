@@ -6,10 +6,14 @@ import Testing
 
 @Suite(.releasesLibraries)
 struct SessionBoardTests {
+    static let mac = "mac-a"
+    #if os(macOS)
+    let rig = TestApp(host: SessionBoardTests.mac)
+    #else
     let rig = TestApp()
+    #endif
     var services: AppServices { rig.services }
     var store: CueStore { services.store }
-    static let mac = "mac-a"
 
     private func session(
         _ id: String, title: String
@@ -47,6 +51,16 @@ struct SessionBoardTests {
         return [item.task.name(step: item.leaf, session: item.agent?.sessionTitle(at: services.speech)).title, row.name(at: services.speech).title]
     }
 
+    /// 休眠由会话的宿主 Mac 判：Mac 上这台就是宿主，请它休眠；手机只改卡，不写结束请求。
+    private func expectSleeping(_ sessions: Set<String>) async throws {
+        let ends = Set(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.compactMap(\.target.ref))
+        #if os(macOS)
+        #expect(ends == sessions)
+        #else
+        #expect(ends.isEmpty)
+        #endif
+    }
+
     private func task(of sessionID: String) async throws -> Card {
         try #require(try await store.sessionOwners([sessionID])[sessionID]?.task)
     }
@@ -70,8 +84,7 @@ struct SessionBoardTests {
         #expect(workspace.sessionAsk == nil, "歇着的会话不问")
         #expect(try await tasks().allSatisfy { $0.status == .done })
         #expect(try await TaskBoard.read(from: store).advancing.isEmpty)
-        let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) }
-        #expect(Set(ends.compactMap(\.target.ref)) == ["s1", "s2"], "做完那件事，它的会话就休眠")
+        try await expectSleeping(["s1", "s2"])
 
         let s1 = try await task(of: "s1").id
         try await macAnswersEnds()
@@ -115,7 +128,7 @@ struct SessionBoardTests {
 
         try await confirm(workspace)
         #expect(try await task(of: "q1").status == .done)
-        #expect(try await store.deliveryRequests(toSession: "q1").contains { $0.mode == .known(.end) }, "做完就休眠")
+        try await expectSleeping(["q1"])
         #expect(try await TaskBoard.read(from: store).held.isEmpty, "点了完成就不再等你，不等那台 Mac 真歇下")
     }
 

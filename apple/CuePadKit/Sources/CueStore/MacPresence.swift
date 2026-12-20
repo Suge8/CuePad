@@ -48,6 +48,7 @@ extension CueStore {
     return try queue!.sync {
       try assumeIsolated { store in
         let open = try store.reconcileSessionStates(host: host, bootID: bootID, running: running, at: now)
+        try store.write { try store.settleHostedSessions() }
         try store.recordMacPresence(host: host, bootID: bootID) { true }
         return open
       }
