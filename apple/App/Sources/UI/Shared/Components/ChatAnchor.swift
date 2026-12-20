@@ -108,9 +108,10 @@ nonisolated final class ChatAnchor: Sendable {
 
     /// 滚动区要跟过去的距离（取走就清掉）：按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
     /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。
+    /// 按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
     func take() -> CGFloat {
         state.withLock { state in
-            let shift = state.pending.rounded()
+            let shift = Self.whole(state.pending)
             state.pending -= shift
             state.inFlight += shift
             return shift
@@ -129,11 +130,13 @@ nonisolated final class ChatAnchor: Sendable {
             state.seen = state.layout
             state.mark = Self.mark(at: top, height: height, in: state)
             var tracked = Tracked(
-                shift: (state.inFlight + state.pending).rounded(), onScreen: Self.onScreen(top, height, state), reading: Self.row(at: top + height / 3, in: state))
+                shift: Self.whole(state.inFlight + state.pending), onScreen: Self.onScreen(top, height, state), reading: Self.row(at: top + height / 3, in: state))
             if tracked.shift != 0 { tracked.layout = state.layout }
             return tracked
         }
     }
+
+    private static func whole(_ distance: CGFloat) -> CGFloat { distance.rounded(.toNearestOrEven) }
 
     private static func onScreen(_ top: CGFloat, _ height: CGFloat, _ state: State) -> Set<UUID> {
         Set(state.runs.lazy.filter { $0.top < top + height && $0.top + $0.height > top }.map(\.id))
