@@ -100,20 +100,24 @@ extension Workspace {
 /// 拉丁词按词断——词里的连字符换成不断行的（U+2011），"notes-edit"不拆成"notes- / edit"；
 /// 整个标题只是一个拉丁词（没有空格、没有汉字）时只排一行，放不下先收字距、再截断，不按字母折行。中文照常按字折，至多两行（辅助字号三行）；手机的行里一行（辅助字号两行）。
 /// 几个拉丁词里有一个比一行还长时系统仍会在词中间折：标题里少见，不为它另排。
-/// `lines` 给 1 是这张卡第二行非写旁注不可（等你的那句提问）。
+/// `lines` 给 1 是这张卡第二行非写旁注不可（等你的那句提问）。做的是其中一步时，步骤接在名字后面（`TaskName`）。
 struct BoardCardTitle: View {
-    let text: String
+    let name: TaskName
     var lines: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.boardRow) private var row
+    @Environment(\.palette) private var palette
 
-    init(_ text: String, lines: Int? = nil) {
-        self.text = text
+    init(_ name: TaskName, lines: Int? = nil) {
+        self.name = name
         self.lines = lines
     }
 
     var body: some View {
-        Text(Self.joined(text)).lineLimit(Self.oneWord(text) ? 1 : row ? BoardCardMetrics.rowLines(typeSize) : lines ?? BoardCardMetrics.lines(typeSize)).allowsTightening(true)
+        let text = name.title.textGlyphs
+        Text(name: Self.joined(text), step: name.step?.textGlyphs, font: TaskMetrics.caption, ink: palette.ink3)
+            .lineLimit(Self.oneWord(text) && name.step == nil ? 1 : row ? BoardCardMetrics.rowLines(typeSize) : lines ?? BoardCardMetrics.lines(typeSize))
+            .allowsTightening(true)
     }
 
     private static func joined(_ text: String) -> String {
@@ -155,7 +159,7 @@ struct BoardSessionCard: View {
         .boardRescue(session)
         .help(Dotted(project?.shownName, session.agentMark).visible)
         .contextMenu { SessionActions(session: session) }
-        .accessibilityLabel(Dotted(name, pulse.fullContext.map { $0.help.spoken } ?? pulse.shown?.label, pulse.handoff?.waiting).spoken)
+        .accessibilityLabel(Dotted(name.title, name.step, pulse.fullContext.map { $0.help.spoken } ?? pulse.shown?.label, pulse.handoff?.waiting).spoken)
         .accessibilityActions { SessionActions(session: session) }
     }
 }

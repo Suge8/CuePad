@@ -229,6 +229,7 @@ extension Conversation {
 /// 页头又只在滚到最新时才出现（`ChatFollow.showsHeader`），正是那几处都看得见的时候。一轮收尾的那一下震动仍从这里发。
 struct SessionSubtitle: View {
     let session: SessionState
+    var step: String?
     let delivery: DeliveryRequest?
     var tier: CueTier?
     var ending = false
@@ -236,10 +237,10 @@ struct SessionSubtitle: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
 
-    private enum Fact: Hashable { case agent, handed(CueTier), ending, ended, syncing }
+    private enum Fact: Hashable { case step(String), agent, handed(CueTier), ending, ended, syncing }
 
     private var facts: [Fact] {
-        var facts: [Fact] = []
+        var facts: [Fact] = step.map { [.step($0)] } ?? []
         if session.agentMark != nil { facts.append(.agent) }
         if let tier, tier != .yours { facts.append(.handed(tier)) }
         if ending { facts.append(.ending) } else if session.staysEnded(by: delivery, at: services.speech) { facts.append(.ended) }
@@ -253,6 +254,7 @@ struct SessionSubtitle: View {
             ForEach(Array(facts.enumerated()), id: \.element) { index, fact in
                 if index > 0 { Dot().foregroundStyle(palette.ink3) }
                 switch fact {
+                case .step(let step): Text(verbatim: step).foregroundStyle(palette.ink2)
                 case .agent: AgentMark(session: session, font: Self.font)
                 case .handed(let tier): Text("\(Image(Icon.cue)) \(Text(verbatim: String(localized: tier.title(workspace.cue.name))))").foregroundStyle(palette.signature)
                 case .ending: Text("正在休眠…").foregroundStyle(palette.ink3)

@@ -7,7 +7,7 @@ struct SessionRow: View {
     let delivery: DeliveryRequest?
     var end: Speech.Trip?
     var rename: DeliveryRequest?
-    var task: String?
+    var task: SessionTask?
     let undelivered: Int
     var style = Style.compact
     @Environment(AppServices.self) private var services
@@ -107,10 +107,13 @@ struct SessionRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var name: TaskName { TaskName(task, session: session.title(renamedBy: rename, at: services.speech)) }
+
     private func headline(shown: SessionShown) -> some View {
-        MetaLine(spacing: Spacing.item, gap: 0) {
+        let name = name
+        return MetaLine(spacing: Spacing.item, gap: 0) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
-                Text(Highlight.matches(task?.nonEmpty ?? SessionRename.title(of: session, request: rename, at: services.speech), highlight))
+                Text(name: Text(Highlight.matches(name.title, highlight)), step: name.step, font: style.meta, ink: palette.ink3)
                     .font(style.name).emphasis(shown.isNewReply ? .bold : nil)
                     .foregroundStyle(style.card && ended ? palette.ink2 : palette.ink).lineLimit(1)
                 if session.agentMark != nil { AgentMark(session: session, font: style.meta, named: false).fixedSize() }
@@ -131,7 +134,7 @@ struct SessionRow: View {
     private var searchHit: String? {
         let terms = highlight.split(whereSeparator: \.isWhitespace)
         let hits = { (text: String?) in text.map { text in terms.contains { text.localizedCaseInsensitiveContains($0) } } ?? false }
-        guard !terms.isEmpty, !hits(session.title), !hits(project?.shownName ?? session.folder),
+        guard !terms.isEmpty, !hits(name.title), !hits(project?.shownName ?? session.folder),
               let prompt = (session.pendingPrompt ?? session.lastPrompt)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
               let hit = terms.lazy.compactMap({ prompt.range(of: $0, options: .caseInsensitive) }).first else { return nil }
         let start = prompt.index(hit.lowerBound, offsetBy: -Self.leadIn, limitedBy: prompt.startIndex) ?? prompt.startIndex

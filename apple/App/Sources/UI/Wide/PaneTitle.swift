@@ -30,6 +30,7 @@ enum PaneCell {
 struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
     private let crumb: PaneCrumb?
     private let title: String
+    private let step: String?
     private let handle: WideNavigation.Pane?
     private let close: (() -> Void)?
     private let menu: Items
@@ -42,11 +43,12 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
     #endif
 
     init(
-        crumb: PaneCrumb? = nil, title: String, handle: WideNavigation.Pane? = nil, close: (() -> Void)? = nil,
+        crumb: PaneCrumb? = nil, title: String, step: String? = nil, handle: WideNavigation.Pane? = nil, close: (() -> Void)? = nil,
         @ViewBuilder menu: () -> Items = { EmptyView() }, @ViewBuilder marks: () -> Marks = { EmptyView() }, @ViewBuilder tools: () -> Tools = { EmptyView() }
     ) {
         self.crumb = crumb
         self.title = title
+        self.step = step
         self.handle = handle
         self.close = close
         self.menu = menu()
@@ -115,8 +117,9 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
     }
     #endif
 
+    /// 名字是一件事的（`TaskName`）时，做的那一步接在后面。
     private var label: some View {
-        Text(verbatim: title).foregroundStyle(palette.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+        Text(name: title, step: step, font: Typography.secondary, ink: palette.ink3).foregroundStyle(palette.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
     }
 }
 

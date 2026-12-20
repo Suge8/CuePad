@@ -79,16 +79,19 @@ public struct SessionListItem: Identifiable, Sendable, Equatable {
   public func undelivered(at moment: Speech.Moment) -> Int { Speech.undelivered(unsettled, at: moment) }
 }
 
+/// 会话归属的那件事（`sessionOwners`）：`id`、`isPinned`、`title` 是顶层任务的，`step` 与 `isDone` 是会话做的那一步（叶子）的。
 public struct SessionTask: Sendable, Equatable {
   public var id: UUID
   public var isPinned: Bool
   public var title: String
+  public var step: String?
   public var isDone: Bool
 
-  public init(id: UUID, isPinned: Bool, title: String, isDone: Bool = false) {
+  public init(id: UUID, isPinned: Bool, title: String, step: String? = nil, isDone: Bool = false) {
     self.id = id
     self.isPinned = isPinned
     self.title = title
+    self.step = step
     self.isDone = isDone
   }
 }

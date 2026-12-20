@@ -7,6 +7,7 @@ nonisolated struct SessionSearchData: Sendable, Equatable {
     var endedTotal: Int
     var deliveries: [String: DeliveryRequest]
     var undelivered: [String: Int]
+    var tasks: [String: SessionTask]
 
     var total: Int { live.count + endedTotal }
 
@@ -16,6 +17,7 @@ nonisolated struct SessionSearchData: Sendable, Equatable {
         return SessionSearchData(
             live: live.items.map(\.listed), ended: ended.items.map(\.listed), endedTotal: ended.total,
             deliveries: Dictionary((live.items + ended.items).compactMap { item in item.delivery.map { (item.state.sessionID, $0) } }) { first, _ in first },
-            undelivered: SessionListItem.undelivered(live.items + ended.items, at: moment))
+            undelivered: SessionListItem.undelivered(live.items + ended.items, at: moment),
+            tasks: Dictionary((live.items + ended.items).compactMap { item in item.task.map { (item.state.sessionID, $0) } }) { first, _ in first })
     }
 }

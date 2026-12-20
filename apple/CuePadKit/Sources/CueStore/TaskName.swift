@@ -1,0 +1,79 @@
+import CueText
+import Foundation
+
+/// 一件事显示的名字，看板、会话条、会话页、Cue、灵动岛、通知、`cuepad task list` 都读这一处：
+/// 顶层任务的标题；任务没起名（标题那一行是空的）时用会话的标题；在做（做过）的是其中一步时，那一步的标题是副标题。
+public struct TaskName: Sendable, Equatable {
+  public var title: String
+  public var step: String?
+
+  /// `title` 是顶层任务的标题（`CueSummary.plainTitle`），`step` 是那一步的。
+  public init(title: String?, step: String? = nil, session: String?) {
+    self.title = title.flatMap { $0.isEmpty ? nil : $0 } ?? session ?? ""
+    self.step = step.flatMap { $0.isEmpty ? nil : $0 }
+  }
+
+  /// `task` 是顶层任务，`step` 是会话做的那一张（叶子）：是顶层自己时没有副标题。
+  public init(task: Card?, step: Card? = nil, session: String?) {
+    self.init(
+      title: task.map { CueSummary.plainTitle(of: $0.body) },
+      step: step.flatMap { $0.id == task?.id ? nil : CueSummary.plainTitle(of: $0.body) }, session: session)
+  }
+
+  public init(_ task: SessionTask?, session: String) {
+    self.init(title: task?.title, step: task?.step, session: session)
+  }
+
+  init(owner: (task: Card, leaf: Card)?, session: String) {
+    self.init(task: owner?.task, step: owner?.leaf, session: session)
+  }
+}
+
+extension CueStore {
+  /// 这些会话各自的名字：按它归属的那件事（`sessionOwners`），不归哪件事的是会话自己的标题。
+  public func names(of sessions: [SessionState]) throws -> [String: TaskName] {
+    let owners = try sessionOwners(sessions.map(\.sessionID))
+    return Dictionary(sessions.map { ($0.sessionID, TaskName(owner: owners[$0.sessionID], session: $0.title)) }) { first, _ in first }
+  }
+
+  /// 一张任务卡（顶层或其中一步）的名字；任务没起名时用这一步的会话，没有就用这件事最近的会话的标题。
+  public func name(of task: Card) throws -> TaskName {
+    let top = task.parentID == nil ? task : try find(Card.self, try top(of: task.id)) ?? task
+    let session = try task.piSessionID.flatMap(sessionState) ?? latestSession(of: top.id)
+    return TaskName(task: top, step: task, session: session?.title)
+  }
+}
+
+extension SessionState {
+  /// 会话自己的标题，改名在途时按改名算：发出到送达之间显示新名字；送达后会话报上来的标题若已不是改名前那个，以它为准。
+  public func title(renamedBy request: DeliveryRequest?, at moment: Speech.Moment) -> String {
+    guard let request, let name = request.config?.name else { return title }
+    switch Speech.trip(request, at: moment) {
+    case .sending, .sent: return name
+    case .delivered: return title != request.target.name ? title : name
+    case .preparing, .failed, .unconfirmed: return title
+    }
+  }
+}
+
+extension SessionListItem {
+  public func sessionTitle(at moment: Speech.Moment) -> String { state.title(renamedBy: rename, at: moment) }
+
+  public func name(at moment: Speech.Moment) -> TaskName { TaskName(task, session: sessionTitle(at: moment)) }
+}
+
+extension CueBoardItem {
+  /// 看板上这件事的名字：副标题是正在做的那一步（几步同时在做时取第一步），做完了的事不带。
+  public var name: TaskName {
+    TaskName(task: task, step: task.completedAt == nil ? leaves.first?.leaf : nil, session: session?.title)
+  }
+}
+
+extension CueWork {
+  public var name: TaskName {
+    switch self {
+    case .task(let item): item.name
+    case .session(let state): TaskName(title: nil, session: state.title)
+    }
+  }
+}

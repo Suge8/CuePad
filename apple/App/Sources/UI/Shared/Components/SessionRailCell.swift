@@ -57,7 +57,7 @@ struct SessionRailCell: View, Equatable {
             #endif
             .relaySpot(session: item.id, row: .rail)
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityLabel(live ? Text("\(item.name)，有活预览") : Text(verbatim: item.name))
+            .accessibilityLabel(live ? Text("\(spokenName)，有活预览") : Text(verbatim: spokenName))
             .accessibilityValue(Dotted(item.shown.label, project?.shownName, item.session.agentMark, item.pulse.fullContext?.help.spoken).spoken)
             .accessibilityIdentifier("session-rail-\(item.id)")
             .help(help)
@@ -78,7 +78,9 @@ struct SessionRailCell: View, Equatable {
     static let indent: CGFloat = Chrome.icon / 2 + Spacing.tight + RowMetrics.bleed
     static let mark = Glyph.railMark
 
-    private var help: String { Dotted(item.name, project?.shownName, item.shown.label, item.ask ?? item.doing, item.session.agentMark).visible }
+    private var help: String { Dotted(item.name.title, item.name.step, project?.shownName, item.shown.label, item.ask ?? item.doing, item.session.agentMark).visible }
+
+    private var spokenName: String { Dotted(item.name.title, item.name.step).spoken }
 
     private var project: Project? { workspace.catalog?.project(item.session.projectID ?? Project.defaultID) }
 
@@ -116,7 +118,7 @@ struct SessionRailCell: View, Equatable {
                     .animation(Motion.fade, value: running)
                     .animation(Motion.fade, value: item.ended)
                 } rest: {
-                    name.font(Typography.railChild)
+                    name(step: true).font(Typography.railChild)
                     Spacer(minLength: Spacing.item)
                     if live { Image(.livePreview).font(Glyph.small).foregroundStyle(palette.ink3).readerHidden(true).transition(.opacity) }
                     SessionRailReadout(item: item)
@@ -138,8 +140,9 @@ struct SessionRailCell: View, Equatable {
         #endif
     }
 
-    private var name: some View {
-        Text(verbatim: item.name)
+    /// 单行（项目底下）里步骤接在名字后面；卡里步骤写在第二行（`card`）。
+    private func name(step: Bool) -> some View {
+        Text(name: item.name.title, step: step ? item.name.step : nil, font: Typography.railNote, ink: palette.ink3)
             .emphasis(selected ? .bold : nil)
             .foregroundStyle(item.ended ? palette.ink3 : item.resting ? palette.ink2 : palette.ink)
             .lineLimit(1)
@@ -157,15 +160,13 @@ struct SessionRailCell: View, Equatable {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(alignment: .firstTextBaseline, spacing: gap) {
                 if item.wait != nil { StateGlyph(status: item.shown.status).font(Glyph.at(Self.mark)).frame(width: lead) }
-                name.font(Typography.railTitle)
+                name(step: false).font(Typography.railTitle)
                 Spacer(minLength: 0)
                 SessionRailTime(item: item).font(Typography.railNote).fixedSize().opacity(finishing == nil ? 1 : 0)
             }
             HStack(spacing: gap) {
-                if let project {
-                    ProjectGlyph(project: project, size: Glyph.railCard).frame(width: lead)
-                    Text(verbatim: project.shownName).foregroundStyle(palette.ink3)
-                }
+                if let project { ProjectGlyph(project: project, size: Glyph.railCard).frame(width: lead) }
+                if let place = Dotted(project?.shownName, item.name.step).nonEmpty { Text(verbatim: place.visible).foregroundStyle(palette.ink3) }
                 Spacer(minLength: Spacing.item)
                 if let model = item.session.model { Text(verbatim: ModelName.short(model)).foregroundStyle(palette.ink3).layoutPriority(1) }
                 if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }

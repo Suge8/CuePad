@@ -29,8 +29,8 @@ final class SendState {
     }
 
     private func sessionName(_ sessionID: String) -> String {
-        hostedSession(sessionID)?.displayName
-            ?? services.sessionFeed.items.first { $0.state.sessionID == sessionID }?.state.title
+        services.sessionFeed.items.first { $0.state.sessionID == sessionID }?.name(at: services.speech).title
+            ?? hostedSession(sessionID)?.displayName
             ?? services.sessionFeed.recentlyEnded.first { $0.sessionID == sessionID }?.title ?? "Agent"
     }
 

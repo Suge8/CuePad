@@ -127,10 +127,7 @@ struct RailProjectSessions: View {
         let live = ((list?.pinned ?? []) + (list?.now ?? [])).filter { !waiting.contains($0.state.sessionID) }
         let ended = (list?.ended ?? []).prefix(max(0, Self.cap - live.count) + extra)
         let hidden = (list?.endedTotal ?? 0) - ended.count
-        let items = (live + ended).map { item in
-            let pulse = workspace.pulse(of: item), session = pulse.session ?? item.state
-            return SessionRailRows.Item(session: session, name: item.task?.title.nonEmpty ?? session.title, task: item.task, pulse: pulse, wait: nil)
-        }
+        let items = (live + ended).map { SessionRailRows.Item($0, pulse: workspace.pulse(of: $0), wait: nil, at: services.speech) }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         VStack(spacing: Spacing.hair) {
             VStack(spacing: Spacing.hair) {

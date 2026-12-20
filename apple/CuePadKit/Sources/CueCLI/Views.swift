@@ -34,8 +34,7 @@ private func minutes(_ date: Date) -> String {
       timeZone: .current, calendar: .current))
 }
 
-private func title(_ body: String) -> String {
-  let title = CueSummary.title(of: body)
+private func clipped(_ title: String) -> String {
   guard !title.isEmpty else { return "(empty)" }
   return title.count > 60 ? title.prefix(60) + "…" : title
 }
@@ -60,12 +59,15 @@ struct ProjectView {
   }
 }
 
+/// `session` 是这张卡自己的会话：在做的卡标出它在不在做；名字（`TaskName`）也按它，卡没起名时用它的标题。
 struct CardView {
   let card: Card
   let project: String
   var session: SessionState?
 
   private var asleep: Bool { session?.state == .known(.ended) }
+  private var working: SessionState? { card.status == .inProgress ? session : nil }
+  private var title: String { card.isTask ? TaskName(task: card, session: session?.title).title : CueSummary.title(of: card.body) }
 
   private static let mark: [TaskStatus: String] = [.todo: "[ ] ", .inProgress: "[~] ", .done: "[x] "]
 
@@ -76,14 +78,14 @@ struct CardView {
     ("startedAt", { iso($0.card.startedAt) }), ("completedAt", { iso($0.card.completedAt) }),
     ("archivedAt", { iso($0.card.archivedAt) }), ("deletedAt", { iso($0.card.deletedAt) }),
     ("createdAt", { iso($0.card.createdAt) }), ("modifiedAt", { iso($0.card.modifiedAt) }),
-    ("sessionId", { nullable($0.card.piSessionID) }), ("session", { nullable($0.asleep ? nil : $0.session?.title) }),
+    ("sessionId", { nullable($0.card.piSessionID) }), ("session", { nullable($0.asleep ? nil : $0.working?.title) }),
   ])
 
   var json: JSONObject { Self.fields.json(self) }
 
   var line: String {
-    "\(card.status.flatMap { Self.mark[$0] } ?? "")\(card.id.shortID)  \(project)  \(card.isPinned ? "★ " : "")\(title(card.body))"
-      + (card.parentID.map { "  ↳ \($0.shortID)" } ?? "") + (session.map { "  ← session \"\($0.title)\" \(asleep ? "asleep" : "on it")" } ?? "")
+    "\(card.status.flatMap { Self.mark[$0] } ?? "")\(card.id.shortID)  \(project)  \(card.isPinned ? "★ " : "")\(clipped(title))"
+      + (card.parentID.map { "  ↳ \($0.shortID)" } ?? "") + (working.map { _ in "  ← session \(asleep ? "asleep" : "on it")" } ?? "")
   }
 
   var detail: String {
@@ -114,10 +116,10 @@ extension Call {
   func cardViews(_ cards: [Card]) async throws -> [CardView] {
     let names = try await projectNames()
     var sessions: [String: SessionState] = [:]
-    for id in Set(cards.filter { $0.status == .inProgress }.compactMap(\.piSessionID)) {
+    for id in Set(cards.filter { $0.status == .inProgress || $0.isTask && CueSummary.plainTitle(of: $0.body).isEmpty }.compactMap(\.piSessionID)) {
       sessions[id] = try await store.sessionState(id)
     }
-    return cards.map { CardView(card: $0, project: names[$0.projectID] ?? "", session: $0.status == .inProgress ? $0.piSessionID.flatMap { sessions[$0] } : nil) }
+    return cards.map { CardView(card: $0, project: names[$0.projectID] ?? "", session: $0.piSessionID.flatMap { sessions[$0] }) }
   }
 
   func freshView(_ id: UUID) async throws -> CardView {

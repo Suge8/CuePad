@@ -31,7 +31,7 @@ nonisolated struct SessionRailData: Equatable, Sendable {
 struct SessionRailRows {
     nonisolated struct Item: Identifiable, Equatable {
         let session: SessionState
-        let name: String
+        let name: TaskName
         let task: SessionTask?
         let pulse: BoardPulse
         let wait: Wait?
@@ -40,6 +40,15 @@ struct SessionRailRows {
 
         /// 等你一组里的：在问你，或停下来留给你
         enum Wait { case asks, left }
+
+        init(_ value: SessionListItem, pulse: BoardPulse, wait: Wait?, cache: ChatMessage.Tools.Cache? = nil, at moment: Speech.Moment) {
+            session = pulse.session ?? value.state
+            name = TaskName(value.task, session: session.title(renamedBy: value.rename, at: moment))
+            task = value.task
+            self.pulse = pulse
+            self.wait = wait
+            self.cache = cache
+        }
     }
 
     let waiting: [Item]
@@ -53,14 +62,9 @@ struct SessionRailRows {
         return waiting + projects.flatMap { byProject[$0.id] ?? [] }
     }
 
-    init(_ data: SessionRailData, pulse: (SessionListItem) -> BoardPulse) {
-        func item(_ value: SessionListItem, wait: Item.Wait?, cache: ChatMessage.Tools.Cache? = nil) -> Item {
-            let pulse = pulse(value)
-            let session = pulse.session ?? value.state
-            return Item(session: session, name: value.task?.title.nonEmpty ?? session.title, task: value.task, pulse: pulse, wait: wait, cache: cache)
-        }
-        waiting = data.waiting.map { item($0.agent, wait: $0.deciding ? .asks : .left, cache: $0.cache) }
-        advancing = data.advancing.map { item($0, wait: nil) }.enumerated().sorted {
+    init(_ data: SessionRailData, pulse: (SessionListItem) -> BoardPulse, at moment: Speech.Moment) {
+        waiting = data.waiting.map { Item($0.agent, pulse: pulse($0.agent), wait: $0.deciding ? .asks : .left, cache: $0.cache, at: moment) }
+        advancing = data.advancing.map { Item($0, pulse: pulse($0), wait: nil, at: moment) }.enumerated().sorted {
             let left = $0.element.pulse, right = $1.element.pulse
             return (left.tier, left.shown?.rank ?? 0, $0.offset) < (right.tier, right.shown?.rank ?? 0, $1.offset)
         }.map(\.element)

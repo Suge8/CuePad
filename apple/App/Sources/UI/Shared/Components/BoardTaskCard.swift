@@ -13,7 +13,7 @@ struct BoardTaskCard: View {
     @Environment(\.palette) private var palette
 
     private var task: Card { item.task }
-    private var title: String { task.title(session: item.agent?.shownTitle(at: workspace.services.speech)) }
+    private var name: TaskName { task.name(step: item.leaf, session: item.agent?.sessionTitle(at: workspace.services.speech)) }
     private var advancing: Bool { column == .advancing }
 
     var body: some View {
@@ -41,14 +41,14 @@ struct BoardTaskCard: View {
             .boardRescue(advancing ? item.agent?.state : nil)
         }
         .help(tip)
-        .taskSpoken(task, title: title, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
+        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
         .completionAsks(claiming: task.id)
         .taskBubbleAnchor(task.id, column: column)
     }
 
     private func title(resting: Bool) -> some View {
         let ink = check.phase != .idle ? palette.ink3 : resting ? palette.ink2 : column.titleInk(palette)
-        return BoardCardTitle(title.textGlyphs).emphasis(column.titleWeight)
+        return BoardCardTitle(name).emphasis(column.titleWeight)
             .strikethrough(check.phase != .idle, color: palette.ink3).foregroundStyle(ink)
             .relaySpot(task: task.id)
     }

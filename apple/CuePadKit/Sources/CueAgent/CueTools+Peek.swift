@@ -33,7 +33,10 @@ extension CueTools {
     }
     if !recent.isEmpty {
       lines.append(("最近完成的（他接着交代其中一件的下一步：edit 加子任务再 start；在它的会话上做另一件事：add 带 session）：", false))
-      lines += recent.map { ("- \($0.task.heading)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, now: now, left: [], tiers: tiers), true) }
+      lines += recent.map {
+        let name = TaskName(task: $0.task, session: $0.session.title).title
+        return ("- \(name)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, titled: false, now: now, left: [], tiers: tiers), true)
+      }
     }
     return .ok(
       (total == 0 ? "没有没做完的事。" : "没做完的 \(total) 件，在做 \(board.active.count) 件：")

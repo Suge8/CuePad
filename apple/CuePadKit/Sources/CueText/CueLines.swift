@@ -97,6 +97,11 @@ public struct CueSummary: Equatable, Sendable {
         return title(from: &lines)
     }
 
+    /// 标题那一行去掉 Markdown 记号后的字（引用、列表的行首记号，行内的强调、代码、链接）：名字按它显示（`TaskName`）。
+    public static func plainTitle(of stored: String) -> String {
+        title(of: stored).replacing(/^(>\s*|[-*+]\s+(\[[ xX]?\]\s*)?|\d+[.)]\s+)+/, with: "").inlinePlain.trimmingCharacters(in: .whitespaces)
+    }
+
     private static func title(from lines: inout Lines) -> String {
         while let line = lines.next() {
             if !line.isEmpty { return stripHeading(line) }

@@ -99,14 +99,12 @@ nonisolated struct RuntimeTimeline {
         for work in source.works {
             let index = works.count
             let states = work.sessions
-            let name: String, since: Date, handoffs: [DeliveryRequest]
+            let name = CueNow.title(work.name), since: Date, handoffs: [DeliveryRequest]
             switch work {
             case .task(let item):
-                name = item.task.title
                 since = states.map(\.stateSince).max() ?? item.leaves.map(\.since).min() ?? item.task.modifiedAt
                 handoffs = item.leaves.flatMap(\.handoffs)
             case .session(let session):
-                name = session.title.isEmpty ? String(localized: "会话") : session.title
                 since = session.stateSince
                 handoffs = []
             }

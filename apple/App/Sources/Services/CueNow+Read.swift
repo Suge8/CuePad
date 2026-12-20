@@ -20,7 +20,7 @@ nonisolated extension CueNow {
         }
         let host = digest.hostName ?? MacAgents.unnamed
         let agentCount = runtime.agentCount
-        let finished = digest.tally.replies.map(\.session.stateSince) + digest.done.compactMap(\.completedAt)
+        let finished = digest.tally.replies.map(\.session.stateSince) + digest.done.compactMap(\.task.completedAt)
         self.init(
             name: digest.name, cue: Self.brain(presence, digest: digest, local: local, at: moment.now),
             tally: runtime.tally, advancing: runtime.advancing, subagents: runtime.subagents, items: items,
@@ -54,12 +54,12 @@ nonisolated extension CueNow {
     }
 
     private static func items(_ digest: CueDigest, works: [Item], at now: Date) -> [Item] {
-        let asks = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.session), since: $0.session.stateSince, subagents: 0) }
+        let asks = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.name), since: $0.session.stateSince, subagents: 0) }
         let replies = digest.tally.replies.map { reply in
-            Item(id: reply.id, kind: .reply, name: title(reply.session), since: reply.session.stateSince, subagents: 0)
+            Item(id: reply.id, kind: .reply, name: title(reply.name), since: reply.session.stateSince, subagents: 0)
         }
-        let done = digest.done.compactMap { task in
-            task.completedAt.map { Item(id: "done/\(task.id.uuidString)", kind: .done, name: task.title, since: $0, subagents: 0) }
+        let done = digest.done.compactMap { item in
+            item.task.completedAt.map { Item(id: "done/\(item.id.uuidString)", kind: .done, name: title(item.name), since: $0, subagents: 0) }
         }.filter { $0.isFresh(at: now) }
         return Item.Kind.allCases.flatMap { kind in (asks + replies + works + done).filter { $0.kind == kind } }
     }
@@ -69,12 +69,13 @@ nonisolated extension CueNow {
         return items.filter { $0.kind != .done }.prefix(itemLimit - 1) + [done]
     }
 
-    private static func title(_ state: SessionState) -> String { state.title.isEmpty ? String(localized: "会话") : state.title }
+    /// 灵动岛、小组件、锁屏卡的行里只写名字（`TaskName`）的标题：行窄，步骤不接在后面。
+    static func title(_ name: TaskName) -> String { name.title.isEmpty ? String(localized: "会话") : name.title }
 
     static func wait(_ wait: CueTally.Wait) -> Wait {
         let state = wait.session
         let question = state.question?.text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
         return Wait(
-            title: title(state), detail: question.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "在等你回答"), open: DeepLink.session(state.id).url)
+            title: title(wait.name), detail: question.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "在等你回答"), open: DeepLink.session(state.id).url)
     }
 }

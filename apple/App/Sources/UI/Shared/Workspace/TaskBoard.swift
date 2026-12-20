@@ -72,7 +72,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var deciding: Bool
 
         var session: SessionState { agent.state }
-        var title: String { item?.task.title(session: session.title) ?? session.title }
         var project: UUID { item?.task.projectID ?? TaskBoard.home(session) }
     }
 

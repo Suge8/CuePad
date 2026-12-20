@@ -21,7 +21,10 @@ struct BoardWaitCard: View {
 
     private var shown: SessionShown { workspace.shown(held.agent) }
 
-    private var spoken: String { Dotted(held.title, shown.label, ask).spoken }
+    private var spoken: String {
+        let name = held.agent.name(at: workspace.services.speech)
+        return Dotted(name.title, name.step, shown.label, ask).spoken
+    }
 
     private func link(@ViewBuilder _ label: () -> some View) -> some View {
         let label = label()
@@ -63,6 +66,7 @@ private struct BoardWaitFace: View {
     let held: TaskBoard.Held
     let shown: SessionShown
     let ask: String?
+    @Environment(Workspace.self) private var workspace
     @Environment(\.boardRow) private var row
     @Environment(\.palette) private var palette
 
@@ -71,7 +75,7 @@ private struct BoardWaitFace: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                     if held.item?.task.isPinned == true { BoardPin() }
-                    BoardCardTitle(held.title).foregroundStyle(palette.ink)
+                    BoardCardTitle(held.agent.name(at: workspace.services.speech)).foregroundStyle(palette.ink)
                 }
                 .font(Typography.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
                 AgentMark(session: held.session, font: TaskMetrics.caption, named: false)

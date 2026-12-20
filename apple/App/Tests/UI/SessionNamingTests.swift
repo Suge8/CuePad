@@ -59,7 +59,7 @@ struct SessionNamingTests {
     }
 
     private func shown() async throws -> String? {
-        try await store.sessionItems(sessionIDs: ["p1"])["p1"]?.name(at: app.services.speech)
+        try await store.sessionItems(sessionIDs: ["p1"])["p1"]?.name(at: app.services.speech).title
     }
 
     @Test func 会话有了第一句话_起好的短名成了会话名() async throws {

@@ -18,8 +18,8 @@ nonisolated struct SessionDigest: Sendable, Equatable {
         deliveries.contains { $0.mode == .known(.transcript) && Speech.trip($0, at: moment).inTransit }
     }
 
-    func title(at moment: Speech.Moment) -> String? {
-        session.map { SessionRename.title(of: $0, request: DeliveryRequest.latestRename(in: deliveries), at: moment) }
+    func name(at moment: Speech.Moment) -> TaskName? {
+        session.map { TaskName(task, session: $0.title(renamedBy: DeliveryRequest.latestRename(in: deliveries), at: moment)) }
     }
 
     var delivery: DeliveryRequest? { deliveries.last { $0.mode.known.map(DeliveryMode.toSession.contains) == true } }

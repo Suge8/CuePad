@@ -25,27 +25,29 @@ extension Workspace {
         try await services.store.updateCard(task) { $0.isPinned = true }
     }
 
+    /// 改的是显示出来的那个名字（`TaskName`）：写进会话归属的那件事（顶层任务）的标题再推给会话；不归哪件事的只改会话自己的名字。
     func rename(_ session: SessionState, to name: String, adopts: Bool) async throws {
         guard let name = SessionRename.clean(name) else { throw CueStoreError.blankDeliveryContent }
         let store = services.store
-        let owner = try await store.sessionOwners([session.sessionID])[session.sessionID]?.leaf
-        var leaf = owner?.completedAt == nil ? owner?.id : nil
-        if leaf == nil { leaf = adopts ? try await adopt(session) : owner?.id }
-        guard let leaf else {
+        let owner = try await store.sessionOwners([session.sessionID])[session.sessionID]
+        var task = owner?.leaf.completedAt == nil ? owner?.task.id : nil
+        if task == nil { task = adopts ? try await adopt(session) : owner?.task.id }
+        guard let task else {
             _ = try await services.rename(session, to: name)
             return
         }
-        try await store.updateCard(leaf) { $0.body = CueLines.joined(title: name, rest: $0.rest) }
-        try await pushName(of: leaf)
+        try await store.updateCard(task) { $0.body = CueLines.joined(title: name, rest: $0.rest) }
+        try await pushName(of: task, to: session.sessionID)
     }
 
-    func pushName(of leaf: UUID) async throws {
+    /// 卡的标题推给会话当名字：没给 `sessionID` 时推给卡自己的会话。
+    func pushName(of card: UUID, to sessionID: String? = nil) async throws {
         let store = services.store
-        guard let card = try await store.card(leaf), card.isTask, !card.heading.isEmpty, let sessionID = card.piSessionID,
+        guard let card = try await store.card(card), card.isTask, !card.heading.isEmpty, let sessionID = sessionID ?? card.piSessionID,
             let session = try await store.sessionItems(sessionIDs: [sessionID])[sessionID]
         else { return }
         let name = CueName.clipped(card.heading)
-        guard name != session.shownTitle(at: services.speech) else { return }
+        guard name != session.sessionTitle(at: services.speech) else { return }
         _ = try await services.rename(session.state, to: name)
     }
 }

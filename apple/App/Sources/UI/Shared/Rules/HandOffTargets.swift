@@ -35,7 +35,7 @@ enum HandOffTargets {
         return [bound] + sorted
     }
 
-    static func title(_ item: SessionListItem, project: Project?, shown: SessionShown) -> Dotted {
-        Dotted(item.state.title, item.state.agentMark, SessionPlace.name(of: item.state, project: project), shown.label)
+    static func title(_ item: SessionListItem, project: Project?, shown: SessionShown, at moment: Speech.Moment) -> Dotted {
+        Dotted(item.name(at: moment).title, item.state.agentMark, SessionPlace.name(of: item.state, project: project), shown.label)
     }
 }

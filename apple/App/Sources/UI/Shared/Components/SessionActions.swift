@@ -42,7 +42,7 @@ struct SessionActions: View {
     private static func owned(_ task: SessionTask?) -> Bool { task?.isDone == false }
 
     static func rename(_ session: SessionState, task: SessionTask? = nil, in workspace: Workspace) -> RowAction {
-        let ask = SessionAsk.rename(session, shown: task?.title.nonEmpty ?? session.title, adopts: !owned(task) && session.canEnd)
+        let ask = SessionAsk.rename(session, shown: TaskName(task, session: session.title).title, adopts: !owned(task) && session.canEnd)
         #if os(macOS)
         return RowAction("重命名…", menu: LocalizedStringResource("重命名…", table: "Menu"), icon: .rename) { workspace.sessionAsk = ask }
         #else

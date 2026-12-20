@@ -29,20 +29,20 @@ struct AgentDot: View {
                 .accessibilityLabel("正在开会话")
                 .help("正在开会话")
         } else if let item = agents.items[card] {
-            let shown = workspace.shown(item)
+            let shown = workspace.shown(item), name = item.name(at: workspace.services.speech).title
             #if os(iOS)
             Button { workspace.openSession(item.state.id, sessionID: item.state.sessionID) } label: {
                 StateDot(shown: shown, size: 8).relaySpot(session: item.state.sessionID, row: .task)
                     .frame(width: ControlSize.target, height: ControlSize.target).contentShape(.rect)
             }
             .buttonStyle(PressStyle(.inline))
-            .accessibilityLabel("\(item.state.title) \(shown.presence)")
+            .accessibilityLabel("\(name) \(shown.presence)")
             .accessibilityHint("看 Agent 的会话")
             #else
             StateDot(shown: shown, size: 7)
                 .relaySpot(session: item.state.sessionID, row: .task)
                 .sessionLink(item.state.sessionID, press: .control)
-                .help("交给了 Agent 会话「\(item.state.title)」：\(shown.presence)，点开看近况")
+                .help("交给了 Agent 会话「\(name)」：\(shown.presence)，点开看近况")
             #endif
         }
     }

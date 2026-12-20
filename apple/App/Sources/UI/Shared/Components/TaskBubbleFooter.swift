@@ -204,15 +204,16 @@ private struct HandOffChoice: View {
     var body: some View {
         let sessions = services.sessionFeed.live.filter { ($0.state.projectID ?? Project.defaultID) == leaf.projectID }
         let bound = sessions.first { $0.state.sessionID == leaf.piSessionID }
+        let name = { (item: SessionListItem) in item.name(at: services.speech).title }
         MenuButton(sections: [
             ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("新会话", table: "Menu"), image: .icon(.add), checked: leaf.piSessionID == nil) { unbind() }]),
             ChoiceMenu.Section(title: "本项目开着的会话", choices: sessions.isEmpty
                 ? [ChoiceMenu.Choice(title: LocalizedStringResource("本项目没有开着的会话", table: "Menu"), disabled: true) {}]
                 : sessions.map { item in
-                    ChoiceMenu.Choice(title: .verbatim(item.state.title), checked: item.state.sessionID == leaf.piSessionID) { bind(item.state.sessionID) }
+                    ChoiceMenu.Choice(title: .verbatim(name(item)), checked: item.state.sessionID == leaf.piSessionID) { bind(item.state.sessionID) }
                 }),
-        ], accessibilityLabel: "交给谁", value: bound?.state.title ?? String(localized: "新会话")) {
-            DestinationChip(title: Text(verbatim: String(localized: bound.map { "交给 \($0.state.title)" } ?? "交给 新会话"))) { EmptyView() }
+        ], accessibilityLabel: "交给谁", value: bound.map(name) ?? String(localized: "新会话")) {
+            DestinationChip(title: Text(verbatim: String(localized: bound.map { "交给 \(name($0))" } ?? "交给 新会话"))) { EmptyView() }
         }
         .layoutPriority(1)
     }

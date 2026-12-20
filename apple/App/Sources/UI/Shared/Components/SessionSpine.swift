@@ -19,7 +19,7 @@ struct SessionSpine: View {
         EdgeIndex(
             groups: [rows.waiting, rows.advancing], edge: .leading,
             metrics: .init(width: Self.width, pitch: pitch, tall: tall, short: short, panel: 300), shut: .capsule, label: "会话",
-            spoken: { ($0.name, Dotted($0.shown.label, line($0)).spoken) }, choose: { open($0.session) },
+            spoken: { (Dotted($0.name.title, $0.name.step).spoken, Dotted($0.shown.label, line($0)).spoken) }, choose: { open($0.session) },
             mark: { item, _ in mark(item) }, words: { item, cell in words(item, twoLines: cell.twoLines) },
             overflow: { hidden in ForEach(hidden, id: \.self) { Color.clear.relaySpot(session: $0, row: .rail) } })
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -34,7 +34,7 @@ struct SessionSpine: View {
     }
 
     private func words(_ item: SessionRailRows.Item, twoLines: Bool) -> some View {
-        let name = Text(verbatim: item.name).font(Typography.secondaryBold)
+        let name = Text(name: item.name.title, step: item.name.step, font: Typography.caption, ink: palette.ink3).font(Typography.secondaryBold)
             .foregroundStyle(item.resting ? palette.ink2 : palette.ink)
         let said = line(item).map { Text(verbatim: $0).font(Typography.caption).foregroundStyle(palette.ink3) }
         return Group {

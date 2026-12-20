@@ -84,7 +84,7 @@ struct HandOffInput: View {
             send: {
                 Button(action: send) { SendGlyph(canSend ? .ready : .idle) }
                     .buttonStyle(PressStyle(.button)).disabled(!canSend)
-                    .accessibilityLabel(chosen.map { String(localized: "交给 \($0.state.title)") } ?? String(localized: "开新会话交给它"))
+                    .accessibilityLabel(chosen.map { String(localized: "交给 \(name($0))") } ?? String(localized: "开新会话交给它"))
             })
         .composerNotice(launchStatus != nil || config?.failure != nil) {
             if let launchStatus { LaunchStatusLine(status: launchStatus) } else { MacInputNotice(noMac: false, failure: config?.failure) }
@@ -114,8 +114,8 @@ struct HandOffInput: View {
                         fresh = false
                     }
                 }),
-            ], accessibilityLabel: chosen.map { "交给 \($0.state.title)，点开换会话" } ?? "交给新会话") {
-                DestinationChip(title: Text(verbatim: String(localized: chosen.map { "交给 \($0.state.title)" } ?? "交给 新会话"))) {
+            ], accessibilityLabel: chosen.map { "交给 \(name($0))，点开换会话" } ?? "交给新会话") {
+                DestinationChip(title: Text(verbatim: String(localized: chosen.map { "交给 \(name($0))" } ?? "交给 新会话"))) {
                     if let chosen { StateDot(shown: workspace.shown(chosen), size: 7) }
                 }
             }
@@ -123,18 +123,20 @@ struct HandOffInput: View {
         }
     }
 
+    private func name(_ item: SessionListItem) -> String { item.name(at: services.speech).title }
+
     private func title(_ item: SessionListItem) -> Dotted {
-        HandOffTargets.title(item, project: workspace.catalog?.project(item.state.projectID), shown: workspace.shown(item))
+        HandOffTargets.title(item, project: workspace.catalog?.project(item.state.projectID), shown: workspace.shown(item), at: services.speech)
     }
 
     private func send() {
         guard canSend else { return }
-        guard let session = chosen?.state else {
+        guard let chosen else {
             workspace.launchHandOff(outbox, opening: planned?.opening)
             return
         }
         let sent = workspace.reply(
-            to: SessionAddress(session), commands: commands, from: box, accepting: .reply, card: outbox.card, saying: Dotted(String(localized: "已交给 \(session.title)")))
+            to: SessionAddress(chosen.state), commands: commands, from: box, accepting: .reply, card: outbox.card, saying: Dotted(String(localized: "已交给 \(name(chosen))")))
         workspace.answer { _ in await sent.value }
         focused = false
         workspace.outbox = nil

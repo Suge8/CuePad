@@ -44,7 +44,7 @@ struct SessionBoardTests {
         let board = try await TaskBoard.read(from: store)
         let item = try #require(board.item(task))
         let row = try #require(try await store.sessionItems(sessionIDs: [sessionID])[sessionID])
-        return [item.task.title(session: item.agent?.shownTitle(at: services.speech)), row.name(at: services.speech)]
+        return [item.task.name(step: item.leaf, session: item.agent?.sessionTitle(at: services.speech)).title, row.name(at: services.speech).title]
     }
 
     @Test func 无主会话拖到已完成_当场建卡绑上_任务完成_会话休眠() async throws {

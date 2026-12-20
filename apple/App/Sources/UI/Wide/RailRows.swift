@@ -161,7 +161,7 @@ struct RailSessions: View, Equatable {
     }
 
     var body: some View {
-        let rows = SessionRailRows(data, pulse: workspace.pulse)
+        let rows = SessionRailRows(data, pulse: workspace.pulse, at: workspace.services.speech)
         let byProject = rows.byProject
         let cap = waitingCap.flatMap { rows.waiting.count > $0 + 1 ? $0 : nil }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
@@ -202,7 +202,7 @@ struct RailSessions: View, Equatable {
             if case .project(let id)? = route, !expanded.contains(id) { expand { $0.insert(id) } }
         }
         .onChange(of: marked) { old, new in
-            let opened = new.subtracting(old).subtracting(SessionRailRows(data, pulse: workspace.pulse).waiting.map(\.id))
+            let opened = new.subtracting(old).subtracting(SessionRailRows(data, pulse: workspace.pulse, at: workspace.services.speech).waiting.map(\.id))
             guard !opened.isEmpty else { return }
             let store = services.store
             workspace.attempt {

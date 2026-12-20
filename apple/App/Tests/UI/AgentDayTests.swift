@@ -107,7 +107,7 @@ struct AgentDayTests {
         try await recorder.update(sessionID: "delta", state: .settled, title: "delta")
         func title() async throws -> String {
             let item = try await item("delta")
-            return SessionRename.title(of: item.state, request: item.rename, at: .always())
+            return item.sessionTitle(at: .always())
         }
 
         let request = try await app.services.rename(try await item("delta").state, to: "  排队调度\n")
@@ -117,7 +117,7 @@ struct AgentDayTests {
 
         try await macAnswers(request, host: "mac-d", .failed(.verbatim("Pi 已经退出")))
         let failed = try await item("delta")
-        #expect(SessionRename.title(of: failed.state, request: failed.rename, at: .always()) == "delta")
+        #expect(failed.sessionTitle(at: .always()) == "delta")
         #expect(note(failed) == .renameFailed)
         try await app.see(failed.state)
         #expect(note(failed) == nil)

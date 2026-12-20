@@ -127,8 +127,8 @@ struct SessionTaskTests {
         let cue = CueTools(store: store, wait: 0)
         let peek = try #require(await cue.call("task", ["action": "peek"]))
         #expect(peek.text.contains("- 会话「修登录」（s1） · 全权 · 空闲"))
-        #expect(peek.text.contains("最近完成的") && peek.text.contains("- 修登录（\(old.id.shortID)） · 会话「修登录」（s1） · 全权 · 空闲"))
-        #expect(peek.text.contains("- 加语言参数（\(stepped.id.shortID)） · 会话「加 --lang」（s2） · 他自己来 · 空闲"))
+        #expect(peek.text.contains("最近完成的") && peek.text.contains("- 修登录（\(old.id.shortID)） · 会话（s1） · 全权 · 空闲"))
+        #expect(peek.text.contains("- 加语言参数（\(stepped.id.shortID)） · 会话（s2） · 他自己来 · 空闲"))
 
         let added = try #require(await cue.call("task", ["action": "add", "title": "补注册页", "session": "s1"]))
         #expect(!added.isError)

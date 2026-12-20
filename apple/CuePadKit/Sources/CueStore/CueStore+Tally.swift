@@ -4,10 +4,12 @@ public struct CueTally: Equatable, Sendable {
   public struct Wait: Identifiable, Equatable, Sendable {
     public var session: SessionState
     public var task: UUID?
+    public var name: TaskName
 
-    public init(session: SessionState, task: UUID?) {
+    init(session: SessionState, owner: (task: Card, leaf: Card)?) {
       self.session = session
-      self.task = task
+      task = owner?.task.id
+      name = TaskName(owner: owner, session: session.title)
     }
 
     public var id: String { "session/\(session.sessionID)" }
@@ -16,10 +18,12 @@ public struct CueTally: Equatable, Sendable {
   public struct Reply: Identifiable, Equatable, Sendable {
     public var session: SessionState
     public var task: UUID?
+    public var name: TaskName
 
-    public init(session: SessionState, task: UUID?) {
+    init(session: SessionState, owner: (task: Card, leaf: Card)?) {
       self.session = session
-      self.task = task
+      task = owner?.task.id
+      name = TaskName(owner: owner, session: session.title)
     }
 
     public var id: String { "reply/\(session.sessionID)" }
@@ -61,13 +65,13 @@ extension CueStore {
     let owners = try sessionOwners(replying.map(\.sessionID))
     let board = try cueBoard()
     return CueTally(
-      works: CueBoard(tasks: board.tasks, sessions: try notEnding(board.sessions)).inProgress, waiting: waiting, replies: replying.map { CueTally.Reply(session: $0, task: owners[$0.sessionID]?.task.id) })
+      works: CueBoard(tasks: board.tasks, sessions: try notEnding(board.sessions)).inProgress, waiting: waiting, replies: replying.map { CueTally.Reply(session: $0, owner: owners[$0.sessionID]) })
   }
 
   public func cueWaiting() throws -> [CueTally.Wait] {
     let sessions = try sessionsAskingYou()
     let owners = try sessionOwners(sessions.map(\.sessionID))
-    return sessions.map { CueTally.Wait(session: $0, task: owners[$0.sessionID]?.task.id) }
+    return sessions.map { CueTally.Wait(session: $0, owner: owners[$0.sessionID]) }
   }
 
   public func sessionOwners(_ sessionIDs: [String]) throws -> [String: (task: Card, leaf: Card)] {
