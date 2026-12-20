@@ -23,6 +23,10 @@ extension DebugScene {
         try await send(String(localized: "投送队列超时报错不发键", table: "Demo"), to: "notes")
         try await send(String(localized: "改成按首次加入时间排序", table: "Demo"), to: "atlas")
         try await send(String(localized: "部署到预发环境", table: "Demo"), to: "deploy")
+        try await send(String(localized: "挪到新分支", table: "Demo"), to: "rename")
+        try await send(String(localized: "写提交说明", table: "Demo"), to: "notes-edit")
+        try await send(String(localized: "钥匙串读不到令牌", table: "Demo"), to: "keychain-old")
+        try await send(String(localized: "钥匙串读不到令牌", table: "Demo"), to: "keychain")
         if let reproduce = tasks.first(where: { $0.body.hasPrefix(String(localized: "复现乱序", table: "Demo")) }) { try await store.setStatus(reproduce.id, .done) }
         await Task.wait(for: .milliseconds(5))
         _ = try await demoRecorder(store).update(

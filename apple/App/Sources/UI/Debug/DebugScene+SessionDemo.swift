@@ -38,13 +38,13 @@ extension DebugScene {
                     promptID: "demo-prompt", kind: .select, text: String(localized: "要覆盖 public/feed.xml 吗？", table: "Demo"), options: [String(localized: "覆盖", table: "Demo"), String(localized: "另存为 feed-full.xml", table: "Demo"), String(localized: "取消", table: "Demo")]))),
             ("cuepad", .thinking, nil, "CuePad", DemoRecap(
                 lastPrompt: String(localized: "先跑一遍全部测试", table: "Demo"), lastReply: String(localized: "全部通过，共 214 个。", table: "Demo"), pendingPrompt: String(localized: "看看投送队列超时的那个 bug", table: "Demo"))),
-            ("notes-edit", .waitingForUser, String(localized: "编辑提交说明", table: "Demo"), nil, DemoRecap(
+            ("notes-edit", .waitingForUser, String(localized: "编辑提交说明", table: "Demo"), "CuePad", DemoRecap(
                 lastPrompt: String(localized: "写一段提交说明", table: "Demo"),
                 question: Question(promptID: nil, kind: .unknown("editor"), text: String(localized: "编辑提交说明\n在编辑器里改好后保存", table: "Demo")))),
             ("rename", .waitingForUser, String(localized: "新分支叫什么？", table: "Demo"), "CuePad", DemoRecap(
                 lastPrompt: String(localized: "把这批改动挪到新分支上", table: "Demo"),
                 question: Question(promptID: "demo-text", kind: .text, text: String(localized: "新分支叫什么？", table: "Demo")))),
-            ("deploy", .waitingForUser, String(localized: "部署到生产吗？", table: "Demo"), nil, DemoRecap(
+            ("deploy", .waitingForUser, String(localized: "部署到生产吗？", table: "Demo"), String(localized: "圆桌", table: "Demo"), DemoRecap(
                 lastPrompt: String(localized: "测试都过了就部署", table: "Demo"),
                 question: Question(promptID: "demo-confirm", kind: .confirm, text: String(localized: "部署到生产吗？\n会替换当前线上的 1.4.2", table: "Demo")))),
             ("review", .delegating, nil, nil, DemoRecap(lastPrompt: String(localized: "让子代理分头审查这两个分支", table: "Demo"))),
@@ -62,6 +62,7 @@ extension DebugScene {
         ]
         let history: [(String, String?, Recap)] = [
             ("landing-copy", String(localized: "旅行", table: "Demo"), Recap(lastPrompt: String(localized: "把首页标题换成新文案", table: "Demo"), lastReply: String(localized: "改好了，首页标题现在是「把想法写成卡片」。", table: "Demo"))),
+            ("keychain-old", "CuePad", Recap(lastPrompt: String(localized: "钥匙串读不到令牌，先查日志", table: "Demo"), lastReply: String(localized: "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。", table: "Demo"))),
             ("weekly", nil, Recap(lastPrompt: String(localized: "汇总这周的提交", table: "Demo"), lastReply: String(localized: "这周 23 个提交，主要是同步和 Agent 页。", table: "Demo"))),
             ("pricing", String(localized: "个人网站", table: "Demo"), Recap(lastPrompt: String(localized: "重做定价区，三档在窄屏别挤成两行", table: "Demo"), lastReply: String(localized: "改好了，网页、对比表、宽屏截图和改动说明都发给你了。", table: "Demo"))),
         ]

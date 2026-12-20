@@ -163,7 +163,8 @@ struct RailSessions: View, Equatable {
     var body: some View {
         let rows = SessionRailRows(data, pulse: workspace.pulse, at: workspace.services.speech)
         let byProject = rows.byProject
-        let cap = waitingCap.flatMap { rows.waiting.count > $0 + 1 ? $0 : nil }
+        let cards = rows.waitCards
+        let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         ScrollView {
             VStack(spacing: Chrome.groupGap) {
@@ -172,9 +173,9 @@ struct RailSessions: View, Equatable {
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
                         SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: rows.waiting.count, countInk: TaskBoard.Column.waiting.countInk(palette))
                             .railGroupHeader()
-                        ForEach(rows.waiting.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
+                        ForEach(cards.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
                         if let cap {
-                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : rows.waiting.count - cap, lead: Chrome.icon) {
+                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : cards.dropFirst(cap).reduce(0) { $0 + $1.items.count }, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
                             }
                         }
@@ -214,8 +215,8 @@ struct RailSessions: View, Equatable {
         }
     }
 
-    private func cell(_ item: SessionRailRows.Item) -> some View {
-        SessionRailCell(item: item, selected: marked.contains(item.id), open: open)
+    private func cell(_ card: SessionRailRows.WaitCard) -> some View {
+        RailWaitCard(items: card.items, marked: marked, open: open)
             .transition(.asymmetric(insertion: Motion.surface(from: .top, reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield)))
     }
 

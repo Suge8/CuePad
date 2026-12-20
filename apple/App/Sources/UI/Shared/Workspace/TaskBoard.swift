@@ -65,12 +65,21 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     static func home(_ session: SessionState) -> UUID { session.projectID ?? Project.defaultID }
 
+    /// 等你的一张卡：一件任务一张，它在问你的每一步各一块（`asks`，先等的在前），别的还在跑的步骤（`running`）在卡里写一行。
     struct Held: Identifiable, Sendable, Equatable {
-        var id: Flight
-        var agent: SessionListItem
-        var item: Item?
-        var deciding: Bool
+        struct Ask: Identifiable, Sendable, Equatable {
+            var agent: SessionListItem
+            var deciding: Bool
+            var session: SessionState { agent.state }
+            var id: String { session.sessionID }
+        }
 
+        var id: Flight
+        var asks: [Ask]
+        var item: Item?
+        var running: [SessionListItem] = []
+
+        var agent: SessionListItem { asks[0].agent }
         var session: SessionState { agent.state }
         var project: UUID { item?.task.projectID ?? TaskBoard.home(session) }
     }
@@ -83,18 +92,32 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], earlier: [])
 
+    /// 一件任务一张卡，按它最先等你的那一步排；它别的步骤还在跑的会话（`CueWork` 里没在等你的）在卡里写一行，不再另占进行中的一张。
     private static func heldCards(
         _ tally: CueTally, from store: isolated CueStore, item: (Card) throws -> Item
     ) throws -> [Held] {
         let asking = tally.waiting.map { ($0.session, $0.task) }
             .sorted { ($0.0.stateSince, $0.0.sessionID) < ($1.0.stateSince, $1.0.sessionID) }
         let waiting = asking.map { ($0.0, $0.1, true) } + tally.replies.map { ($0.session, $0.task, false) }
-        let agents = try store.sessionItems(sessionIDs: waiting.map(\.0.sessionID))
-        return try waiting.map { session, task, deciding in
+        let held = Set(waiting.map(\.0.sessionID))
+        let running = Dictionary(tally.works.compactMap { work in
+            work.task.map { ($0.id, work.sessions.filter { $0.state.isWorking && !held.contains($0.sessionID) }) }
+        }) { first, _ in first }
+        let agents = try store.sessionItems(sessionIDs: waiting.map(\.0.sessionID) + running.values.joined().map(\.sessionID))
+        func agent(_ session: SessionState) -> SessionListItem { agents[session.sessionID] ?? SessionListItem(state: session) }
+        var cards: [Held] = []
+        for (session, task, deciding) in waiting {
+            let ask = Held.Ask(agent: agent(session), deciding: deciding)
+            if let task, let index = cards.firstIndex(where: { $0.item?.id == task }) {
+                cards[index].asks.append(ask)
+                continue
+            }
             let item = try task.flatMap { try store.card($0) }.map(item)
-            let id = item.flatMap { $0.agent?.state.sessionID == session.sessionID ? $0.flight : nil } ?? .session(session.sessionID)
-            return Held(id: id, agent: agents[session.sessionID] ?? SessionListItem(state: session), item: item, deciding: deciding)
+            cards.append(Held(
+                id: item?.flight ?? .session(session.sessionID), asks: [ask], item: item,
+                running: task.flatMap { running[$0] }.map { $0.map(agent) } ?? []))
         }
+        return cards
     }
 
     func moved(from before: TaskBoard) -> [Flight: Column] {
@@ -145,7 +168,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         switch column {
         case .todo: todo.count
         case .advancing: advancing.count
-        case .waiting: held.count
+        case .waiting: held.reduce(0) { $0 + $1.asks.count }
         case .done: done.count
         }
     }
@@ -162,7 +185,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         return board
     }
 
-    /// 进行中里任务自己的卡；等你任务在跑的会话（`siblingsRunning`）卡面也是任务，但任务在等你，不能从这里排回待办。
+    /// 进行中里任务自己的卡。
     private var started: [Item] {
         advancing.compactMap { if case .task = $0.work { $0.item } else { nil } }
     }
@@ -227,15 +250,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         (advancing.compactMap(\.loose) + held.filter { $0.item == nil }.map { SessionListItem(state: $0.session) }).first { $0.state.sessionID == session }
     }
 
-    /// 任务有会话在等你时整件在等你（Cue 的计数也这么数）；看板另把它别的还在跑的会话各以会话留在进行中，卡面是这件任务。
-    /// 一条会话只出一张：同一条会话绑在两件都在等你的任务上时卡面取先到的那件，飞行身份（会话）不重。
-    private static func siblingsRunning(_ tally: CueTally) -> [(session: SessionState, task: Card)] {
-        var seen = Set<String>()
-        return tally.works.filter { tally.held(of: $0) > 0 }.flatMap { work in
-            work.task.map { task in work.sessions.filter(\.state.isWorking).map { (session: $0, task: task) } } ?? []
-        }.filter { seen.insert($0.session.sessionID).inserted }
-    }
-
     static func read(from store: isolated CueStore, now: Date = .now) throws -> TaskBoard {
         let projects = Dictionary(uniqueKeysWithValues: try store.projects().map { ($0.id, $0) })
         let steps = try store.subtaskProgress()
@@ -248,8 +262,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let others = try store.boardItems(todo + finished + held)
         let boards = Dictionary((working + others).map { ($0.id, $0) }) { first, _ in first }
         let loose = tally.advancing.compactMap { if case .session(let state) = $0 { state } else { nil } }
-        let siblings = siblingsRunning(tally)
-        let agents = try store.sessionItems(sessionIDs: boards.values.compactMap(\.session?.sessionID) + (loose + siblings.map(\.session)).map(\.sessionID))
+        let agents = try store.sessionItems(sessionIDs: boards.values.compactMap(\.session?.sessionID) + loose.map(\.sessionID))
         func item(_ task: Card) throws -> Item {
             let progress = steps[task.id]
             let leaf = progress == nil ? task : task.status == .inProgress ? try store.workingLeaf(of: task.id) : nil
@@ -275,10 +288,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
                 case .task(let board): Work(work: work, item: try item(board.task))
                 case .session(let state): Work(work: work, loose: agents[state.sessionID] ?? SessionListItem(state: state))
                 }
-            } + siblings.map { sibling in
-                var running = try item(sibling.task)
-                running.agent = agents[sibling.session.sessionID] ?? SessionListItem(state: sibling.session)
-                return Work(work: .session(sibling.session), item: running)
             },
             held: try heldCards(tally, from: store, item: item),
             done: try (pinned + rest[..<split]).map(finishedItem),

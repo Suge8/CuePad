@@ -41,6 +41,9 @@ struct SessionRailRows {
         /// 等你一组里的：在问你，或停下来留给你
         enum Wait { case asks, left }
 
+        /// 会话条上合成一行（一张卡）的单位：归一件任务的按任务，没有任务的是它自己。
+        var key: String { task.map { "task/\($0.id)" } ?? "session/\(session.sessionID)" }
+
         init(_ value: SessionListItem, pulse: BoardPulse, wait: Wait?, cache: ChatMessage.Tools.Cache? = nil, at moment: Speech.Moment) {
             session = pulse.session ?? value.state
             name = TaskName(value.task, session: session.title(renamedBy: value.rename, at: moment))
@@ -53,6 +56,18 @@ struct SessionRailRows {
 
     let waiting: [Item]
     let advancing: [Item]
+
+    /// 顶上等你的卡：一件任务一张，几步都在问你时同一张里各一行（`RailWaitCard`），按最先等你的那一步排。
+    struct WaitCard: Identifiable, Equatable {
+        var items: [Item]
+        var id: String { items[0].key }
+    }
+
+    var waitCards: [WaitCard] {
+        waiting.reduce(into: []) { cards, item in
+            if let index = cards.firstIndex(where: { $0.id == item.key }) { cards[index].items.append(item) } else { cards.append(WaitCard(items: [item])) }
+        }
+    }
 
     var byProject: [UUID: [Item]] { Dictionary(grouping: advancing) { $0.session.projectID ?? Project.defaultID } }
 

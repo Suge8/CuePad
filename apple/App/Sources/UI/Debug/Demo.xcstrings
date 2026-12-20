@@ -1687,6 +1687,38 @@
         }
       }
     },
+    "写提交说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the commit message"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写提交说明"
+          }
+        }
+      }
+    },
+    "写提交说明\n按改动写一段提交说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the commit message\nDescribe the changes in a commit message"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写提交说明\n按改动写一段提交说明"
+          }
+        }
+      }
+    },
     "写给 Agent 读的文档" : {
       "localizations" : {
         "en" : {
@@ -1955,6 +1987,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原型：三个视觉方向\n\n桌面、看板、流。"
+          }
+        }
+      }
+    },
+    "发版 1.5" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release 1.5"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发版 1.5"
           }
         }
       }
@@ -3799,6 +3847,22 @@
         }
       }
     },
+    "打 1.5 的标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag 1.5"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打 1.5 的标签"
+          }
+        }
+      }
+    },
     "打磨手机 Cue 顶栏" : {
       "localizations" : {
         "en" : {
@@ -4231,6 +4295,22 @@
         }
       }
     },
+    "按指针位置算缩放锚点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compute the zoom anchor from the pointer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按指针位置算缩放锚点"
+          }
+        }
+      }
+    },
     "按提交记录写更新说明" : {
       "localizations" : {
         "en" : {
@@ -4275,6 +4355,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按首次加入时间排序，把断言也改了，再跑一遍"
+          }
+        }
+      }
+    },
+    "挪到新分支" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to a new branch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挪到新分支"
+          }
+        }
+      }
+    },
+    "挪到新分支\n把这批改动挪到新分支上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to a new branch\nMove these changes onto a new branch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挪到新分支\n把这批改动挪到新分支上"
           }
         }
       }
@@ -5091,6 +5203,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日志.txt"
+          }
+        }
+      }
+    },
+    "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The log shows errSecItemNotFound: the token was written to a different access group. Context is nearly full, so continue in a new session."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。"
           }
         }
       }
@@ -6839,6 +6967,22 @@
         }
       }
     },
+    "补触控板捏合的用例" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add trackpad pinch cases"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补触控板捏合的用例"
+          }
+        }
+      }
+    },
     "补超时重试的用例" : {
       "localizations" : {
         "en" : {
@@ -8147,6 +8291,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重连过 · 位置没变"
+          }
+        }
+      }
+    },
+    "钥匙串读不到令牌" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keychain can’t read the token"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串读不到令牌"
+          }
+        }
+      }
+    },
+    "钥匙串读不到令牌，先查日志" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The keychain can’t read the token. Check the logs first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串读不到令牌，先查日志"
           }
         }
       }

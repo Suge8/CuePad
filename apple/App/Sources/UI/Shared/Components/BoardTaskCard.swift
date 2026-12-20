@@ -24,9 +24,13 @@ struct BoardTaskCard: View {
         framed {
             VStack(alignment: .leading, spacing: 0) {
             if let hero { BoardShot(shot: hero, group: task.id.uuidString, hero: true, open: { opened = $0 }).padding(.top, TaskMetrics.cardPadding) }
-            BoardCardLayout(advancing: advancing, pulse: pulse, moves: moves, project: project, note: note, session: item.agent?.state, compact: column.light) {
+            let ink = titleInk(resting: pulse.tier == .resting && advancing)
+            BoardCardLayout(
+                advancing: advancing, pulse: pulse, moves: moves, project: project, note: note, session: item.agent?.state, compact: column.light,
+                step: name.step.map { ($0, ink) }
+            ) {
                 if task.isPinned { BoardPin() }
-                title(resting: pulse.tier == .resting && advancing)
+                title(ink: ink)
             } facts: {
                 if let steps = item.steps { Text(verbatim: "\(steps.done)/\(steps.total)").foregroundStyle(palette.ink3) }
                 if let finished { Text(verbatim: finished).foregroundStyle(palette.ink3) }
@@ -46,9 +50,12 @@ struct BoardTaskCard: View {
         .taskBubbleAnchor(task.id, column: column)
     }
 
-    private func title(resting: Bool) -> some View {
-        let ink = check.phase != .idle ? palette.ink3 : resting ? palette.ink2 : column.titleInk(palette)
-        return BoardCardTitle(name).emphasis(column.titleWeight)
+    private func titleInk(resting: Bool) -> Color {
+        check.phase != .idle ? palette.ink3 : resting ? palette.ink2 : column.titleInk(palette)
+    }
+
+    private func title(ink: Color) -> some View {
+        BoardCardTitle(name.title).emphasis(column.titleWeight)
             .strikethrough(check.phase != .idle, color: palette.ink3).foregroundStyle(ink)
             .relaySpot(task: task.id)
     }

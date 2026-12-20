@@ -58,6 +58,7 @@ private struct SessionPageBody: View {
                                 PaneTitle(
                                     crumb: .init(digest?.project, in: workspace), title: name.title, step: name.step,
                                     handle: pane, close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
+                                    menu: { if secondary { menu(session, digest) } },
                                     marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
                                     tools: { if let route = workspace.session(in: column) { LivePreviewTool(session: route) } })
                             }

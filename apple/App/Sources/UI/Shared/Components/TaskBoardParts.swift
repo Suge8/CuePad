@@ -62,7 +62,7 @@ struct BoardColumn: View {
     @ViewBuilder private var lane: some View {
         #if os(iOS)
         if row {
-            BoardRowLane(column: column, count: board.count(column), archives: archives, targeted: lit) { content }
+            BoardRowLane(column: column, count: board.count(column), archives: archives, targeted: lit, extra: rowExtra) { content }
         } else {
             columnLane
         }
@@ -97,6 +97,17 @@ struct BoardColumn: View {
     }
 
     private var archives: Bool { column == .done && !(board.done.isEmpty && board.earlier.isEmpty) }
+
+    #if os(iOS)
+    private var rowExtra: BoardRowExtra {
+        switch column {
+        case .advancing:
+            BoardRowExtra(lines: board.advancing.contains { $0.item.map { $0.task.name(step: $0.leaf, session: nil).step != nil } ?? false } ? 1 : 0)
+        case .waiting: BoardRowExtra.most(board.held.map { $0.rowExtra(at: workspace.services.speech) })
+        case .todo, .done: BoardRowExtra()
+        }
+    }
+    #endif
 
     private var lit: Bool { moves?.over == column }
 

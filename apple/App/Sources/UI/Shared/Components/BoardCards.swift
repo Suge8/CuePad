@@ -100,23 +100,18 @@ extension Workspace {
 /// 拉丁词按词断——词里的连字符换成不断行的（U+2011），"notes-edit"不拆成"notes- / edit"；
 /// 整个标题只是一个拉丁词（没有空格、没有汉字）时只排一行，放不下先收字距、再截断，不按字母折行。中文照常按字折，至多两行（辅助字号三行）；手机的行里一行（辅助字号两行）。
 /// 几个拉丁词里有一个比一行还长时系统仍会在词中间折：标题里少见，不为它另排。
-/// `lines` 给 1 是这张卡第二行非写旁注不可（等你的那句提问）。做的是其中一步时，步骤接在名字后面（`TaskName`）。
+/// 只写任务的标题（`TaskName.title`）：做的是其中一步时，步骤在标题下面自己一行（`BoardStep`），不接在标题后面一起折行。
 struct BoardCardTitle: View {
-    let name: TaskName
-    var lines: Int?
+    let title: String
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.boardRow) private var row
-    @Environment(\.palette) private var palette
 
-    init(_ name: TaskName, lines: Int? = nil) {
-        self.name = name
-        self.lines = lines
-    }
+    init(_ title: String) { self.title = title }
 
     var body: some View {
-        let text = name.title.textGlyphs
-        Text(name: Self.joined(text), step: name.step?.textGlyphs, font: TaskMetrics.caption, ink: palette.ink3)
-            .lineLimit(Self.oneWord(text) && name.step == nil ? 1 : row ? BoardCardMetrics.rowLines(typeSize) : lines ?? BoardCardMetrics.lines(typeSize))
+        let text = title.textGlyphs
+        Text(verbatim: Self.joined(text))
+            .lineLimit(Self.oneWord(text) ? 1 : row ? BoardCardMetrics.rowLines(typeSize) : BoardCardMetrics.lines(typeSize))
             .allowsTightening(true)
     }
 
@@ -130,6 +125,30 @@ struct BoardCardTitle: View {
 
     private static func oneWord(_ text: String) -> Bool {
         !text.isEmpty && text.allSatisfy { !$0.isWhitespace && !$0.unicodeScalars.contains { $0.properties.isIdeographic } }
+    }
+}
+
+/// 卡上做的那一步：标题下面一行，比标题小一档、与标题同墨（是名字，不是旁注），放不下截断。
+struct BoardStep: View {
+    let step: String
+    let ink: Color
+
+    init(_ step: String, ink: Color) {
+        self.step = step
+        self.ink = ink
+    }
+
+    var body: some View {
+        Text(verbatim: step.textGlyphs).font(TaskMetrics.caption).foregroundStyle(ink).lineLimit(1)
+    }
+}
+
+/// 卡里分块的发丝线（等你卡里一步一块）。
+struct BoardRule: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Rectangle().fill(palette.hair).frame(height: 1).readerHidden(true)
     }
 }
 
@@ -152,7 +171,7 @@ struct BoardSessionCard: View {
         let name = agent.name(at: workspace.services.speech)
         BoardLink(to: session) {
             BoardCardLayout(advancing: true, pulse: pulse, moves: moves, project: project, note: SessionProgress.said(of: session), session: session) {
-                BoardCardTitle(name).foregroundStyle(resting ? palette.ink2 : palette.ink)
+                BoardCardTitle(name.title).foregroundStyle(resting ? palette.ink2 : palette.ink)
             }
             .boardCard(.advancing, running: moves && pulse.isRunning)
         }
@@ -172,6 +191,8 @@ struct BoardCardLayout<Title: View, Facts: View, Trailing: View>: View {
     var note: String?
     var session: SessionState?
     var compact = false
+    /// 做的那一步与它的墨（同标题）：标题下面自己一行；手机行里一行排完的卡（`strip`）不写。
+    var step: (name: String, ink: Color)?
     let title: Title
     let facts: Facts
     let trailing: Trailing
@@ -179,7 +200,7 @@ struct BoardCardLayout<Title: View, Facts: View, Trailing: View>: View {
     @Environment(\.palette) private var palette
 
     init(advancing: Bool, pulse: BoardPulse = BoardPulse(), moves: Bool = true, project: Project?, note: String? = nil, session: SessionState? = nil, compact: Bool = false,
-         @ViewBuilder title: () -> Title,
+         step: (name: String, ink: Color)? = nil, @ViewBuilder title: () -> Title,
          @ViewBuilder facts: () -> Facts = { EmptyView() }, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
         self.advancing = advancing
         self.pulse = pulse
@@ -188,6 +209,7 @@ struct BoardCardLayout<Title: View, Facts: View, Trailing: View>: View {
         self.note = note
         self.session = session
         self.compact = compact
+        self.step = step
         self.title = title()
         self.facts = facts()
         self.trailing = trailing()
@@ -213,6 +235,7 @@ struct BoardCardLayout<Title: View, Facts: View, Trailing: View>: View {
                 HStack(alignment: compact ? .top : .firstTextBaseline, spacing: Spacing.item) {
                     VStack(alignment: .leading, spacing: Spacing.hair) {
                         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) { title }.font(compact ? TaskMetrics.lineFont : Typography.bodyStrong)
+                        if let step { BoardStep(step.name, ink: step.ink) }
                         if compact, let note { noteLine(note) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

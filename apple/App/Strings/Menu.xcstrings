@@ -1233,6 +1233,22 @@
         }
       }
     },
+    "更早的会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier Sessions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更早的会话"
+          }
+        }
+      }
+    },
     "最小化" : {
       "localizations" : {
         "en" : {

@@ -2,7 +2,17 @@ import CueStore
 import SwiftUI
 
 struct BoardLink<Label: View>: View {
+    enum Role {
+        /// 整张卡点进这个会话
+        case card
+        /// 卡里还有点进别的会话的块（`part`）：卡本身不做成钮（钮里的钮点不到，点下去是外面那颗），点空处进这个会话
+        case holder
+        /// 卡里的一块（等你卡里别的步骤）：悬停、按下是那一块的底，不是整张卡
+        case part
+    }
+
     let to: SessionState
+    var role = Role.card
     @ViewBuilder let label: Label
     @Environment(Workspace.self) private var workspace
 
@@ -14,18 +24,47 @@ struct BoardLink<Label: View>: View {
     }
 
     @ViewBuilder private var control: some View {
-        #if os(macOS)
-        Button { open(NSApp.currentEvent?.modifierFlags.contains(.command) == true) } label: { label }
-            .buttonStyle(PressStyle(.card))
-        #else
-        if workspace.layout == .wide {
+        switch role {
+        case .part:
+            Button { open(beside) } label: { label }.buttonStyle(RowStyle())
+        case .holder:
+            // 读屏把整张卡当一颗钮念，卡里那几块由卡的动作打开（`BoardWaitCard`）
+            #if os(macOS)
             label.contentShape(.rect)
-                .gesture(SessionTap(action: open))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { open(false) }
-        } else {
-            Button { open(false) } label: { label }.buttonStyle(PressStyle(.card))
+                .modifier(PressFeedback(pressed: false, kind: .card))
+                .onTapGesture { open(beside) }
+                .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction { open(false) }
+            #else
+            Group {
+                if workspace.layout == .wide {
+                    label.contentShape(.rect).gesture(SessionTap(action: open))
+                } else {
+                    label.contentShape(.rect).onTapGesture { open(false) }
+                }
+            }
+            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction { open(false) }
+            #endif
+        case .card:
+            #if os(macOS)
+            Button { open(beside) } label: { label }.buttonStyle(PressStyle(.card))
+            #else
+            if workspace.layout == .wide {
+                label.contentShape(.rect)
+                    .gesture(SessionTap(action: open))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { open(false) }
+            } else {
+                Button { open(false) } label: { label }.buttonStyle(PressStyle(.card))
+            }
+            #endif
         }
+    }
+
+    private var beside: Bool {
+        #if os(macOS)
+        NSApp.currentEvent?.modifierFlags.contains(.command) == true
+        #else
+        false
         #endif
     }
 

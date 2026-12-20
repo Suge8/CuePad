@@ -67,6 +67,8 @@ extension DemoLibrary {
 
     static let tasks: [DemoTask] = [
         ("CuePad", String(localized: "投送队列超时报错不发键", table: "Demo"), nil),
+        ("CuePad", String(localized: "发版 1.5", table: "Demo"), nil),
+        ("CuePad", String(localized: "钥匙串读不到令牌", table: "Demo"), nil),
         ("CuePad", String(localized: "导入旧数据时保留回收站", table: "Demo"), nil),
         ("CuePad", String(localized: "菜单栏面板 ↩ 直接发出", table: "Demo"), nil),
         ("CuePad", String(localized: "小组件显示进行中的任务", table: "Demo"), nil),
