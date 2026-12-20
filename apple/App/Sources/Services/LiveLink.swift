@@ -104,6 +104,7 @@ final class LiveLink {
         }
         proxy.mirror(Set((answer.door?.ports ?? []).compactMap { UInt16(exactly: $0) }.filter { $0 != 0 }))
         previews.follow(preview, answer, showing: true)
+        if answer.doorFailed { return lose(.doorFailed, preview) }
         if state == .ready { preview.serve(served) }
         guard let next = answer.door?.entrance, next != entrance else { return }
         entrance = next

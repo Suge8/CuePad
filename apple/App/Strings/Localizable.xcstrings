@@ -3701,6 +3701,22 @@
         }
       }
     },
+    "Mac 开不了预览的入口，稍后自动再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac can’t open the preview. Retrying soon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 开不了预览的入口，稍后自动再试"
+          }
+        }
+      }
+    },
     "Mac 正在开 Agent 会话…" : {
       "localizations" : {
         "en" : {
@@ -14715,6 +14731,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按你的习惯判断，直到做完"
+          }
+        }
+      }
+    },
+    "换不了模型：大脑已经不在了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t switch models: Cue’s model is gone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换不了模型：大脑已经不在了"
           }
         }
       }
