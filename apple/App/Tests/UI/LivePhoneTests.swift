@@ -310,6 +310,27 @@ struct LivePhoneTests {
         }
     }
 
+    @Test func 隧道口起不来_门关着_手机看到开不了而不是一直在连_起得来了再问就给入口() async throws {
+        try await paired { workspace, remote, _ in
+        flow.services.openLiveTunnel = { _, _ in throw LiveTunnelError.closed }
+        let directory = try flow.folder()
+        _ = try await flow.session("live", .settled, in: directory)
+        let (server, url) = try await flow.serve(in: directory)
+        defer { server.terminate() }
+
+        let watching = Task { await remote.watch("live", on: flow.services.hostID, open: true) }
+        try await eventually("手机收到 Mac 开不了入口") { remote.answers["live"]?.doorFailed == true }
+        #expect(remote.answers["live"]?.pages == [url] && remote.answers["live"]?.door == nil)
+        #expect(workspace.liveServer == nil && workspace.liveServerStarting == nil, "门关着，也没有起到一半的")
+
+        flow.services.openLiveTunnel = LiveTunnel.Server.open
+        remote.renew("live")
+        _ = try await awaited("再问一次拿到入口") { remote.answers["live"]?.door }
+        #expect(remote.answers["live"]?.doorFailed == false && workspace.liveServer != nil)
+        await watching.stop()
+        }
+    }
+
     @Test func 手机走了_票据作废_连着的也断_没人开着预览时隧道口关上() async throws {
         try await paired { workspace, remote, pair in
         let directory = try flow.folder()

@@ -151,6 +151,8 @@ private struct BubbleLayer: View {
     @State private var height: CGFloat = 0
     @State private var leaving: Animation?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.palette) private var palette
 
     var body: some View {
         let source = shown?.source ?? .unanchored
@@ -177,7 +179,9 @@ private struct BubbleLayer: View {
                         placement.sheet
                             ? Motion.spatial(
                                 source.origin.map {
-                                    AnyTransition(SheetGrow(origin: $0, left: container.minX + placement.minX, radius: placement.radius, reach: Elevation.panel.reach))
+                                    AnyTransition(SheetGrow(
+                                        origin: $0, left: container.minX + placement.minX, radius: placement.radius, reach: Elevation.panel.reach,
+                                        standIn: Growth.standIn(palette, reduceTransparency: reduceTransparency)))
                                 } ?? .move(edge: .bottom),
                                 reduceMotion: reduceMotion)
                             : placement.transition(reduceMotion: reduceMotion))
@@ -215,7 +219,9 @@ private struct BubbleLayer: View {
 }
 
 /// 纸从被点的那一行长出（`SheetOrigin`）：起点把纸往上挪到它离顶一个圆角处对着那一行、只露出那一行那么大一块，长开时挪回原位、露出的那块长成整张纸，
-/// 字一路按纸的大小排好、只平移不缩放（`Motion.surface`），内容随着淡入；收回那一行反着走一遍；那一行已不在屏上、或下拉收起时整张往下收。
+/// 字一路按纸的大小排好、只平移不缩放（`Motion.surface`）；收回那一行反着走一遍；那一行已不在屏上、或下拉收起时整张往下收。
+/// 字与玻璃同 `Growth` 的口径：外形先是纸色的实底，长过 `textFrom` 才淡出纸上的内容。纸上的标题按终位排、比那一行低一截，
+/// 跟着外形一起淡入、底下又不垫实底的话，开合的头几帧它半透着压在下一行的字上，同一个标题叠两份（录屏可见）。
 /// 不是从一行点开的纸照旧整张从底边升起（`.move(edge: .bottom)`）：这里逐帧重算，收一次的指令数多三成多，没有那一行时不必付。
 /// 露出的那块在不动时也留着一圈影子那么宽，不裁掉纸的影子。
 nonisolated private struct SheetGrow: Transition {
@@ -223,9 +229,11 @@ nonisolated private struct SheetGrow: Transition {
     let left: CGFloat
     let radius: CGFloat
     let reach: CGFloat
+    let standIn: Color
 
     nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
-        content.modifier(SheetGrowth(origin: origin, leaving: phase == .didDisappear, open: phase.isIdentity ? 1 : 0, left: left, radius: radius, reach: reach))
+        content.modifier(SheetGrowth(
+            origin: origin, leaving: phase == .didDisappear, open: phase.isIdentity ? 1 : 0, left: left, radius: radius, reach: reach, standIn: standIn))
     }
 }
 
@@ -238,6 +246,7 @@ nonisolated private struct SheetGrowth: ViewModifier, Animatable {
     let left: CGFloat
     let radius: CGFloat
     let reach: CGFloat
+    let standIn: Color
 
     nonisolated var animatableData: CGFloat {
         get { open }
@@ -246,15 +255,20 @@ nonisolated private struct SheetGrowth: ViewModifier, Animatable {
 
     nonisolated func body(content: Content) -> some View {
         let row = leaving ? origin.to : origin.from
+        let outline = SheetOutline(row: row.map { CGRect(x: $0.minX - left, y: radius, width: $0.width, height: $0.height) }, open: open, radius: radius, reach: reach)
+        // 没有那一行（整张往下收）时外形就是整张纸，不垫实底、不淡
+        let growth = Growth(progress: row == nil ? 1 : open, source: nil)
+        // 实底垫在内容底下，字露出时已不透：半透的字压在纸上，不压在底下那页的行上。字露出之前实底也半透，贴着那一行时不把它盖成一块白；
+        // 玻璃是透的，实底在最后同长出玻璃那么一段里淡掉，不在长成那一帧从纸色跳成透出底下的玻璃（`BubbleGrow` 说的那一跳）
+        let paper = min(growth.clamped / Growth.textFrom, (1 - growth.clamped) / Growth.glassFrom, 1)
         return content
-            .mask {
-                SheetOutline(row: row.map { CGRect(x: $0.minX - left, y: radius, width: $0.width, height: $0.height) }, open: open, radius: radius, reach: reach)
-            }
+            .opacity(growth.textOpacity)
+            .background { outline.fill(standIn).opacity(paper) }
+            .mask { outline }
             .visualEffect { [row, open, radius] effect, proxy in
                 let own = proxy.frame(in: .global)
                 return effect.offset(y: (1 - open) * (row.map { $0.minY - radius - own.minY } ?? own.height))
             }
-            .opacity(row == nil ? 1 : open)
     }
 }
 

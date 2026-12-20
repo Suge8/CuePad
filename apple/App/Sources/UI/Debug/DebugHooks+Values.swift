@@ -14,7 +14,7 @@ extension DebugHooks {
     static var scheduleOpen: Bool { args.layoutOpts.scheduleOpen }
     static var modelMenu: Bool { args.layoutOpts.modelMenu }
     static var showsDone: Bool { args.layoutOpts.showsDone }
-    static var stepOpen: Int? { args.layoutOpts.stepOpen }
+    static var stepOpen: String? { args.layoutOpts.stepOpen }
     static var mergePreview: Bool { args.layoutOpts.mergePreview }
     static var noticeHeld: Bool { args.layoutOpts.reader }
     static var quiet: Bool { args.layoutOpts.quiet }
@@ -90,7 +90,7 @@ extension DebugHooks {
     static var scheduleOpen: Bool { false }
     static var modelMenu: Bool { false }
     static var showsDone: Bool { false }
-    static var stepOpen: Int? { nil }
+    static var stepOpen: String? { nil }
     static var mergePreview: Bool { false }
     static var noticeHeld: Bool { false }
     static var quiet: Bool { false }

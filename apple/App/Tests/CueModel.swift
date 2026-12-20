@@ -15,6 +15,7 @@ nonisolated final class CueModel: Sendable {
     private let errorCount = Mutex(0)
     var errors: Int { errorCount.withLock { $0 } }
     private let failingOnce: [String]
+    private let chaos = Mutex(Chaos?.none)
     private let asksOnEnable: Bool
     private let finishedAfter = Mutex<[String]>([])
     private let quotaBlocked = Mutex((left: 0, containing: String?.none))
@@ -55,7 +56,26 @@ nonisolated final class CueModel: Sendable {
         return .fail("bad things happened")
     }
 
+    /// 按种子在任一次请求上失败：每次请求按种子掷一次，四分之一失败，失败里四成是额度用完（不可重试、会换大脑），其余是可重试的出错。
+    /// 同一个种子、同样先后的请求，失败落在同样的位置。`nil` 停下。
+    func failing(seed: UInt64?) {
+        chaos.withLock { $0 = seed.map { Chaos(random: SeededRandom(seed: $0)) } }
+    }
+
+    private struct Chaos {
+        var random: SeededRandom
+
+        mutating func draw() -> Reply? {
+            guard Double.random(in: 0..<1, using: &random) < 0.25 else { return nil }
+            return Double.random(in: 0..<1, using: &random) < 0.4 ? .fail("You have hit your usage limit.") : .fail("bad things happened")
+        }
+    }
+
     private func script(_ fake: FakeRequest) -> Reply {
+        if let failure = chaos.withLock({ $0?.draw() }) {
+            errorCount.withLock { $0 += 1 }
+            return failure
+        }
         let request = fake.json
         func call(_ name: String, _ arguments: [String: any Sendable]) -> Reply { .call(name, arguments) }
         func say(_ text: String) -> Reply { .say(text) }

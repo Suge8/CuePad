@@ -1,7 +1,15 @@
 import Foundation
 
-/// 调试断中转（`-CuePadVoiceDropRelay`，`DebugRelayDrop`）伸进 `Relay` 的钩子；Release 里什么都不做。
+/// 调试断中转（`-CuePadVoiceDropRelay`、`-CuePadRelayDown`，`DebugRelayDrop`）伸进 `Relay` 的钩子；Release 里什么都不做。
 extension DebugHooks {
+    static func relayEndpoint(_ endpoint: URL) -> URL {
+        #if DEBUG
+        args.relayDown ? DebugRelayDrop.endpoint : endpoint
+        #else
+        endpoint
+        #endif
+    }
+
     static func relaySocket(_ socket: URLSessionWebSocketTask) {
         #if DEBUG
         DebugRelayDrop.socket = socket
@@ -17,6 +25,8 @@ extension DebugHooks {
 
 #if DEBUG
 enum DebugRelayDrop {
+    /// discard 口：本机没人听，连上去立刻被拒（同中转的主机在、服务没起）
+    static let endpoint = URL(string: "ws://127.0.0.1:9/v1")!
     static weak var socket: URLSessionWebSocketTask?
     private static var heldUntil: ContinuousClock.Instant?
 

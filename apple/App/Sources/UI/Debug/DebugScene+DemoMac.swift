@@ -64,10 +64,14 @@ extension DebugScene {
             switch mode {
             case .send:
                 _ = try await store.recordSend(request.content, to: request.target, card: request.cardID, delivery: request.id, origin: request.origin)
-            case .step:
-                #if os(macOS)
-                try await AppServices.fillStep(request.content, in: store, runtimes: [:])
-                #endif
+            case .step, .liveStep:
+                try await AppServices.fillStep(request, in: store) { calls, session in
+                    #if os(macOS)
+                    try await AppServices.stepDetail(calls, of: session, in: store, runtimes: [:])
+                    #else
+                    demoStepDetail(calls)
+                    #endif
+                }
             case .quota:
                 if quotaFails { return .failed(ShownText("这台 Mac 上没有接入的 Agent")) }
             case .tidy, .libraryEdit:
@@ -132,7 +136,7 @@ extension DebugScene {
     /// 送达后回一轮。画面摆好后才发出的（按发送钮、手打的）像真的 Agent 那样：这句落进会话、想一下、跑几步工具（中间说一句）、回答落下、歇下；
     /// 演示预置的只想一下就歇（`preparedAt`），不往别的会话里写对话。
     private static func playRound(for request: UUID, store: CueStore, host: String) async throws {
-        guard let asked = try await store.deliveryRequest(request), asked.mode != .known(.end), let ref = asked.target.ref else { return }
+        guard let asked = try await store.deliveryRequest(request), asked.mode.known?.landsAsMessage == true, let ref = asked.target.ref else { return }
         let recorder = demoRecorder(store, host: host, minInterval: .zero)
         func current() async throws -> SessionState? {
             try await store.sessionPage(SessionQuery(id: SessionState.recordID(sessionID: ref))).items.first.map(\.state).flatMap { $0.state == .known(.ended) ? nil : $0 }

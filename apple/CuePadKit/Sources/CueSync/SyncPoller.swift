@@ -70,9 +70,22 @@ public struct SyncPoller: Sendable {
 }
 
 extension SyncPoller.Cadence {
+  public enum MacDoorbell: Sendable {
+    case live
+    /// 第一次连接还没出结果，或没有门铃
+    case pending
+    /// 连接失败了（第一次就失败也算），在按退避重连（中转停了、被墙、断网）
+    case unreachable
+  }
+
   /// Mac 不收推送：门铃通着时别的设备写来的东西靠门铃叫醒（听到门铃与每次入房都拉一次），不按节奏拉；门铃不通时有等的就每 2 秒拉。
-  public static func mac(waiting: Bool, doorbellLive: Bool) -> Self? {
-    waiting && !doorbellLive ? Self(every: .seconds(2)) : nil
+  /// 中转连不上时闲着也每 30 秒拉：没有门铃叫醒，手机写的灵感、从手机开的新会话要等下次点开或唤醒 Mac 才到。
+  public static func mac(waiting: Bool, doorbell: MacDoorbell) -> Self? {
+    switch doorbell {
+    case .live: nil
+    case .pending: waiting ? Self(every: .seconds(2)) : nil
+    case .unreachable: Self(every: waiting ? .seconds(2) : .seconds(30))
+    }
   }
 
   public static func phone(hasOpenDeliveries: Bool, isWatching: Bool, doorbell: Duration?) -> Self? {
