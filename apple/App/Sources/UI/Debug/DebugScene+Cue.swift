@@ -39,7 +39,7 @@ extension DebugScene {
                 try await store.markCueMessagesDelivered([message.id])
             }
             try await store.seed(cueLines: demoMemory)
-            if args.longChat { try await seedLongCueChat(you: you, store: store) }
+            if args.longChat { try await seedLongCueChat(store: store) }
             try await you(String(localized: "圆桌那个 5 人以上乱序的 bug 交给你，修好之后部署到预发", table: "Demo"))
             try await store.recordCueRound(nil, startedAt: .now, answersYou: true, tools: process(
                 step(.read, String(localized: "看板", table: "Demo")), step(.add, String(localized: "建任务「发言轮次乱序」", table: "Demo"), order), step(.other, String(localized: "改「发言轮次乱序」", table: "Demo"), order), step(.start, String(localized: "开工「发言轮次乱序」", table: "Demo"), order),

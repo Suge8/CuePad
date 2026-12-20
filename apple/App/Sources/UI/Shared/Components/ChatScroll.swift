@@ -91,8 +91,12 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         let distance = max(0, (geometry.contentSize.height - settled - geometry.containerSize.height).rounded())
                         return Reading(
                             nearNewest: distance <= ChatFollow.slack, beyondScreen: distance > screen, nearOldest: settled < screen,
-                            height: (geometry.contentSize.height - padding).rounded(), floating: padding, anchor: tracked)
+                            height: (geometry.contentSize.height - padding).rounded(), floating: padding, anchor: tracked,
+                            sideways: (geometry.contentOffset.x + geometry.contentInsets.leading).rounded())
                     } action: { previous, reading in
+                        #if os(iOS)
+                        if reading.sideways != 0 { lift.level(by: reading.sideways) }
+                        #endif
                         let delivered = offset.deliver(reading)
                         let last = delivered.reading ?? previous
                         // 钮在底边的折叠在开合（`RisingFold`）：这一段的高不是在末尾长出来的，它底下的留在原处，不滑、不留白。

@@ -98,6 +98,28 @@ struct LivePhoneFlowTests {
         }
     }
 
+    @Test func 回来时这台没连上中转_预览说中转连不上而不是一直在连Mac_中转连回来自己连上() async throws {
+        try await phone { workspace, mac, _, route, _ in
+            try await eventually("页头出现预览钮") { workspace.liveButton(route.id) != nil }
+            workspace.toggleLivePreview()
+            let preview = try #require(workspace.livePreviews[route.id])
+            var open = shown(preview, in: workspace)
+            try await eventually("页面载出") { preview.phase == .live && preview.revealed }
+
+            await open.stop()
+            await page.task?.stop()
+            mac.connected = false
+            open = shown(preview, in: workspace)
+            try await eventually("说连不上中转服务器") { preview.link?.trouble == .relayDown }
+            #expect(preview.link.map { String(localized: $0.trouble!.title) } == "连不上中转服务器，稍后再试")
+
+            mac.connected = true
+            app.services.liveRemote.receive(.availability(.ready(endpoint: mac.local)))
+            try await eventually("中转连回来，经隧道载出页面") { preview.link?.state == .ready && preview.phase == .live && preview.revealed }
+            await open.stop()
+        }
+    }
+
     @Test func 断过再通_整页重新载入一次() async throws {
         try await phone { workspace, mac, _, route, page in
             try await eventually("页头出现预览钮") { workspace.liveButton(route.id) != nil }

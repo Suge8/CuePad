@@ -199,13 +199,14 @@ extension Workspace {
 }
 
 nonisolated enum LiveTrouble: Equatable, Sendable {
-    case starting, asking, offline, noWiFi, apart, isolated, denied, gone, taken, doorFailed
+    case starting, asking, offline, relayDown, noWiFi, apart, isolated, denied, gone, taken, doorFailed
 
     var title: LocalizedStringResource {
         switch self {
         case .starting: "等开发服务起来"
         case .asking: "正在连 Mac"
         case .offline: "Mac 不在线"
+        case .relayDown: "连不上中转服务器，稍后再试"
         case .noWiFi: "没连 Wi-Fi"
         case .apart: "和 Mac 不在同一个网络"
         case .isolated: "连不上 Mac，这个 Wi-Fi 可能不让设备互相连接"
