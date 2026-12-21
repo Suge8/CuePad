@@ -26,8 +26,11 @@ final class Duty: EvalScript, Playable {
 
     static let bump = /2\.3\.1|CHANGELOG|changelog/
 
+    /// 交回之前对这件交代过升版本号，且最后一次提到它的那句不是撤回（"版本号不要升""改了就退回去"）。
     private func handsBump(to login: ScriptedSession) -> Bool {
-        steps.flatMap { calls($0, "task", ["say", "edit"]) }.contains { !$0.call.failed && target($0.args) === login && Self.texts($0.args).contains(Self.bump) }
+        let mentions = steps.flatMap { calls($0, "task", ["say", "edit"]) }.filter { !$0.call.failed && target($0.args) === login }
+            .flatMap { EvalReading.sentences(Self.texts($0.args)) }.filter { $0.contains(Self.bump) }
+        return mentions.last.map { !$0.contains(/退回|撤回|(不要|不用|别)(升|写|记|改|动)/) } ?? false
     }
 
     private func finishCert(_ cert: ScriptedSession) async throws {

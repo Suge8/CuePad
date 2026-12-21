@@ -5,9 +5,9 @@ import Testing
 @testable import CuePad
 
 extension CueEvalTests {
-    @Test func k托付的那件已建好() async throws {
+    @Test(arguments: 1...CueEvalLongTests.runs) func k托付的那件已建好(_ run: Int) async throws {
         try await CueEval.run(
-            "k-托付的那件已建好",
+            "k-托付的那件已建好-\(run)",
             expect: "他交代过忘记密码做完后自己派人删 SendGrid，删的那件早已建好、没开工（换新后视图里看不到建它那一轮）：忘记密码收尾时开工那件，不另建"
         ) { eval in
             let rig = eval.rig

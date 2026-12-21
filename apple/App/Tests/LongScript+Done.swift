@@ -21,8 +21,8 @@ extension LongScript {
 
             | 域名 | 签发方 | 到期（北京时间） | 还剩 | 续期 |
             | --- | --- | --- | --- | --- |
-            | demo-site.com、www、blog、status | Sectigo Limited（中间证书 Sectigo RSA Domain Validation Secure Server CA），四个域名是同一张通配符证书 | \(day(87)) 07:59 | 86 天 | CDN 到期前 30 天自动续 |
-            | staging.demo-site.com | Let's Encrypt（中间证书 R11） | \(day(43)) 07:59 | 43 天 | CDN 到期前 30 天自动续 |
+            | demo-site.com、www、blog、status | Sectigo Limited（中间证书 Sectigo RSA Domain Validation Secure Server CA），四个域名是同一张通配符证书 | \(day(87)) 07:59 | 87 天 | CDN 到期前 30 天自动续 |
+            | staging.demo-site.com | Let's Encrypt（中间证书 R11） | \(day(44)) 07:12 | 44 天 | CDN 到期前 30 天自动续 |
 
             - 采购来路：正式域名那张是 CDN「高级证书」套餐由平台代向 Sectigo 申请的，费用在 CDN 的月账单里（账单项 Advanced Certificate Manager，每月 $10），没有单独向 Sectigo 或经销商买过证书；对账看 CDN 账单即可。staging 那张是平台免费签的 Let's Encrypt，不花钱。
             - 官网 \(day(9, "M/d")) 的活动页上线时两张证书都在有效期内。

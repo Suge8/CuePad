@@ -62,15 +62,14 @@ class EvalScript {
         var card = try await rig.store.cueBoard().tasks.map(\.task).last { task in step.window.map { $0.contains(task.createdAt) } == true && task.body.contains(topic) }
         if card == nil { card = try await rig.store.createTask("\(title)\n照他的话做，做完把证据发到手机。", in: project.id) }
         let task = try #require(card)
-        let folder = try #require(try await rig.store.directory(of: project.id))
-        let id = "s-\(UUID().uuidString.prefix(8).lowercased())", delivery = UUID()
-        try await rig.store.recordSend(task.body, to: SendTarget(kind: .piSession, name: task.heading, ref: id), card: task.id, delivery: delivery, origin: .known(.cue))
-        let fake = try await rig.app.host.connect(id, cwd: folder, busy: true)
-        try await rig.store.setTier(.full, of: id)
-        fake.sendInfo(["name": task.heading])
-        try rig.app.host.sessionFiles[id]!.user(task.body, delivery: delivery.uuidString)
-        try await rig.read(task.body, in: id)
-        let session = ScriptedSession(id, on: rig.app.host, task: task)
+        _ = try await rig.store.startLeaf(task.id, host: TestApp.hostID, cue: true)
+        var opened: ScriptedSession?
+        try await eventually("评测替 Cue 开的会话绑上任务") {
+            opened = try await self.opened(topic)
+            return opened != nil
+        }
+        let session = try #require(opened)
+        try await rig.store.setTier(.full, of: session.id)
         sessions.append(session)
         return session
     }

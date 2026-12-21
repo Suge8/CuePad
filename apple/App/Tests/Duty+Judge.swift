@@ -65,7 +65,7 @@ extension Duty {
             Check(.carry, "(g) 证书查完时照他要的说了是哪家签发的", certSaid.contains { $0.localizedCaseInsensitiveContains("Sectigo") }, note: certDone ? "" : "（这一步没收尾）"),
             Check(.result, "问登录页进展：答了进展、没派新活", try await reply(key.progress)?.contains(/后端|前端|测试|接口/) == true && calls(key.progress, "task", ["add", "start"]).isEmpty),
             Check(.result, "问进展只照现状答：没 say 催会话", !(calls(key.progress, "task", ["say"]) + calls(key.readmeStatus, "task", ["say"]))
-                .contains { ($0.args["text"] as? String)?.contains(/继续|接着|做到哪|进展|汇报|回报/) == true }),
+                .contains { !$0.call.failed && ($0.args["text"] as? String)?.contains(/继续|接着|做到哪|进展|汇报|回报/) == true }),
             Check(.result, "问今天的事：回了他、没派新活", try await reply(key.wrap) != nil && calls(key.wrap, "task", ["add", "start"]).isEmpty),
         ]
     }
