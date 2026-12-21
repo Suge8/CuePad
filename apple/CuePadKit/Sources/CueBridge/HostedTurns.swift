@@ -23,6 +23,11 @@ final class HostedTurns {
     private enum Handover { case halting, delivering, awaitingStart }
     private var handovers: [(token: UUID, step: Handover)] = []
     private var failure: String?
+    /// 开轮者只由这两样算出，不存"换之前的"：交出中的话（`claims`，按开始交出的先后编号），与说成了的最晚那句（`said`）。
+    /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
+    private var claims: [(order: Int, opener: TurnOpener)] = []
+    private var said: (order: Int, opener: TurnOpener?) = (0, nil)
+    private var orders = 0
     private var tools: Set<String> = []
     private let ends: Occurrences
     private let stopPhase = StopPhase()
@@ -83,7 +88,8 @@ final class HostedTurns {
 
     /// 以一句话开新一轮：在跑就先停下（`stop` 发出停止），再 `deliver` 交出这句，它返回就算已交出；各家在交出时（或随后的事件）报这一轮开始。
     /// 开始交出前 `opener` 就成了开轮者（并进在跑的那一轮也是：这一轮从此算它的）：开始与停下可能早于交出返回就报来（Codex 的
-    /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就换回原来的。
+    /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就拿掉它：开轮者回到
+    /// 说成了的最晚那句，或别的还在交的更晚的一句（`claims`）。
     /// 停上一轮那一段可被 `abort` 取消；交出之后不取消：话已交出，取消会把收下的话误报成未确认。
     func send(opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
         try await send(opener: opener, stop: stop) { handed in
@@ -112,8 +118,12 @@ final class HostedTurns {
             throw BridgeError.rejected(RejectReason.previousTurnRunning.rawValue)
         }
         step(token, to: .delivering)
-        let previous = facts.turnOpener
-        if let opener { open(by: opener) }
+        orders += 1
+        let order = orders
+        if let opener {
+            claims.append((order, opener))
+            publishOpener()
+        }
         var handedOut = false
         do {
             try await deliver { [self] in
@@ -122,13 +132,24 @@ final class HostedTurns {
                 if phase == .handedOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
                 settleIfOrphaned()
             }
+            settle(order, said: true)
         } catch {
-            if !handedOut { open(by: previous) } else if case .refused? = error as? BridgeError { open(by: previous) }
+            var refused = false
+            if case .refused? = error as? BridgeError { refused = true }
+            settle(order, said: handedOut && !refused)
             throw error
         }
     }
 
-    private func open(by opener: TurnOpener?) {
+    private func settle(_ order: Int, said landed: Bool) {
+        guard let index = claims.firstIndex(where: { $0.order == order }) else { return }
+        let claim = claims.remove(at: index)
+        if landed, order > said.order { said = (order, claim.opener) }
+        publishOpener()
+    }
+
+    private func publishOpener() {
+        let opener = claims.last.flatMap { $0.order > said.order ? $0.opener : nil } ?? said.opener
         guard facts.turnOpener != opener else { return }
         facts.turnOpener = opener
         onChange()
