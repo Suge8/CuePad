@@ -137,7 +137,7 @@ extension CueTools {
     var head = "\(agentName(session))会话「\(session.title)」\(CueEnvelope.state(session.state)) \(CueEnvelope.duration(now.timeIntervalSince(session.stateSince)))"
     if session.isLeftToYou(left, tiers: tiers) { head += " · " + CueEnvelope.leftNote }
     if let question = session.question {
-      head += " · 提问：\(CueEnvelope.clip(question.text, 120))" + (question.options.isEmpty ? "" : "（\(question.options.joined(separator: " / "))）")
+      head += " · 提问：\(CueEnvelope.asked(question, 120))" + (question.options.isEmpty ? "" : "（\(question.options.joined(separator: " / "))）")
     }
     return head
   }

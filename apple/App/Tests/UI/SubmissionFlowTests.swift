@@ -24,7 +24,7 @@ struct SubmissionFlowTests {
         box.wrappedValue = ComposerDraft(text: "  咖啡\n", files: [file], attachments: [outbox], notes: [note])
         let workspace = Workspace(services: app.services)
 
-        let sending = workspace.answer(SessionAddress(session), from: box)
+        let sending = workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "question") { _ in Issue.record("问的没换") }, from: box)
         #expect(box.wrappedValue.text.isEmpty)
         await sending.value
 

@@ -20,7 +20,7 @@ nonisolated struct SyncSummary: Equatable {
             (title, detail, icon, tone) = (String(localized: "iCloud 没有开启"), Self.turnOnICloud, .syncOff, .notice)
         case .accountRestricted:
             (title, detail, icon, tone) = (String(localized: "iCloud 账号受限"), String(localized: "家长控制或设备管理限制了 iCloud，本机数据照常可用"), .syncRestricted, .notice)
-        case .accountUnavailable:
+        case .accountUnavailable, .accountUnconfirmed:
             (title, detail, icon, tone) = (String(localized: "iCloud 暂时不可用"), String(localized: "稍后会自动重试"), .syncTrouble, .notice)
         case .quotaExceeded:
             (title, detail, icon, tone) = (String(localized: "iCloud 空间不足"), String(localized: "本机改动都已保留，空间释放后自动上传"), .syncTrouble, .notice)

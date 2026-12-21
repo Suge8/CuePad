@@ -38,11 +38,18 @@ extension AppServices {
     func startSync() {
         guard sync != nil else { return }
         syncing.startSync()
+        followNetwork()
         #if os(macOS)
         startWakeSync()
-        followNetwork()
         holdActivityWhilePolling()
         #endif
+    }
+
+    private func followNetwork() {
+        let online = NetworkReturns.online()
+        follow {
+            for await online in online where online != self.online { self.online = online }
+        }
     }
 
     func handleActivation() async {

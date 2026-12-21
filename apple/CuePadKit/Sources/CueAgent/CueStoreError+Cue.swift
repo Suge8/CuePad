@@ -20,6 +20,11 @@ extension CueStoreError {
     case .sessionInUse: "那件事做完时 \(TaskAction.done.rawValue) 那件事"
     case .sessionTaken: "同一件事接着做用 \(TaskAction.say.rawValue) 或给它 \(TaskAction.edit.rawValue) 加子任务；别的事用 \(TaskAction.start.rawValue) 开新会话"
     case .notStopped: "留给他回只用在它空闲、在等回答、出错或被打断时"
+    case .questionChanged(_, let now?):
+      "现在的这一问是 \(CueEnvelope.asked(now, 200))"
+        + (now.options.isEmpty ? "" : "（\(now.options.joined(separator: " / "))）")
+        + "。这一问你还没看过，不要照原来的答案答：重新判断，要答就带 question 写它的标识再 \(TaskAction.say.rawValue)；拿不准就 \(TaskAction.leave.rawValue) 留给他"
+    case .questionChanged(_, nil): "用 \(TaskAction.peek.rawValue) 看它现在在做什么"
     case .questionIsHis: "\(TaskAction.leave.rawValue) 留给他；他明说交给你全权，先 \(TaskAction.tier.rawValue) 换成 full 再答"
     case .cueNotEnabled: "不能派活：等用户在 CuePad 里重新启用"
     case .shots: "show 只挑回答问题必须看的、证明结论的最终成果"

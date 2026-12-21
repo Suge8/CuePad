@@ -47,6 +47,7 @@ public enum CueStoreError: Error, Equatable {
   case staleMemoryRange
   case cueNotEnabled
   case questionIsHis(String)
+  case questionChanged(String, now: Question?)
   case phrase(field: String, hint: String, limit: Int)
   case shots(limit: Int)
   case shotMissing(String)
@@ -103,6 +104,7 @@ extension CueStoreError: LocalizedError {
     case .staleMemoryRange: "记忆区间的输入已变化，请读取新视图后重新整理或展开"
     case .cueNotEnabled: "Cue 没有启用"
     case .questionIsHis(let title): "会话「\(title)」在问他，这个会话没交给你全权：它问的由他自己回，没答"
+    case .questionChanged(let title, let now): now == nil ? String(localized: "会话「\(title)」那一问已经不在了，没答") : String(localized: "会话「\(title)」现在问的是另一问，没答")
     case .phrase(let field, let hint, let limit): "\(field)：\(hint)，一行、不超过 \(limit) 字"
     case .shots(let limit): "点名的图至多 \(limit) 张、不能重复"
     case .shotMissing(let id): "发到手机的里没有 \(id)"

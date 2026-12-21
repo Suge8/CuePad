@@ -608,6 +608,22 @@
         }
       }
     },
+    "%@ 现在用不了：%@\n改用默认模型。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is no longer available: %2$@\nSwitched to the default model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 现在用不了：%2$@\n改用默认模型。"
+          }
+        }
+      }
+    },
     "%@ 用完" : {
       "localizations" : {
         "en" : {
@@ -3925,6 +3941,22 @@
         }
       }
     },
+    "OpenCode 的模型表没读到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode’s model list couldn’t be read"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode 的模型表没读到"
+          }
+        }
+      }
+    },
     "Pi 的模型要写成 提供方/模型：%@" : {
       "localizations" : {
         "en" : {
@@ -6335,6 +6367,38 @@
         }
       }
     },
+    "会话「%@」现在问的是另一问，没答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is asking something else now, so this wasn’t answered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话「%@」现在问的是另一问，没答"
+          }
+        }
+      }
+    },
+    "会话「%@」那一问已经不在了，没答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That question in “%@” is gone, so this wasn’t answered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话「%@」那一问已经不在了，没答"
+          }
+        }
+      }
+    },
     "会话休眠了" : {
       "localizations" : {
         "en" : {
@@ -6491,6 +6555,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话正在休眠，确认结果后才能关联或发送"
+          }
+        }
+      }
+    },
+    "会话现在问的是上面这一问，这句没发出：看过再发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: the session is now asking the question above. Read it, then send."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话现在问的是上面这一问，这句没发出：看过再发"
           }
         }
       }
@@ -9783,6 +9863,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后退"
+          }
+        }
+      }
+    },
+    "后面还有 %lld 条" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more after this"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more after this"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后面还有 %lld 条"
           }
         }
       }
@@ -18839,18 +18947,34 @@
         }
       }
     },
-    "没换成 %@：%@\n我还用原来的。" : {
+    "没换成 %@：%@\n改回 %@。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t switch to %1$@: %2$@\nKeeping the current one."
+            "value" : "Couldn’t switch to %1$@: %2$@\nSwitched back to %3$@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没换成 %1$@：%2$@\n我还用原来的。"
+            "value" : "没换成 %1$@：%2$@\n改回 %3$@。"
+          }
+        }
+      }
+    },
+    "没换成 %@：%@\n改回默认模型。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t switch to %1$@: %2$@\nSwitched back to the default model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没换成 %1$@：%2$@\n改回默认模型。"
           }
         }
       }
@@ -18867,22 +18991,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没换成：%@"
-          }
-        }
-      }
-    },
-    "没换成：%@\n我还用原来的。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t switch: %@\nKeeping the current one."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没换成：%@\n我还用原来的。"
           }
         }
       }
@@ -24763,6 +24871,16 @@
         }
       }
     },
+    "这台设备没联网，连不上 Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device is offline, so it can’t reach your Mac."
+          }
+        }
+      }
+    },
     "这台设备的 iCloud 不可用，连不上 Mac" : {
       "localizations" : {
         "en" : {
@@ -25767,6 +25885,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话连接超时"
+          }
+        }
+      }
+    },
+    "那一问已经不在了，这句没发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: that question is gone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那一问已经不在了，这句没发出"
           }
         }
       }

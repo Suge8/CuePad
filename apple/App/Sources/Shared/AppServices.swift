@@ -60,7 +60,9 @@ final class AppServices {
     @ObservationIgnored lazy var liveSignaling: (any VoiceSignaling)? = relay
     @ObservationIgnored let liveEvents = AsyncStream<VoiceRelayEvent>.makeStream()
     #if os(iOS)
-    @ObservationIgnored private(set) lazy var liveRemote = LiveRemote(store: store, settings: settings, cloud: { [weak self] in self?.syncing.state.status ?? .idle }) { [weak self] in
+    @ObservationIgnored private(set) lazy var liveRemote = LiveRemote(
+        store: store, settings: settings, cloud: { [weak self] in self?.syncing.state.status ?? .idle }, online: { [weak self] in self?.online ?? true }
+    ) { [weak self] in
         self?.liveSignaling
     }
     #endif
@@ -88,10 +90,9 @@ final class AppServices {
 
     @ObservationIgnored let tasks: Followers
     var hasOpenDeliveries = false
-    #if os(macOS)
-    /// 有没有网（`NetworkReturns.online`，`followNetwork` 跟着）：没网时中转连不上也不按节奏拉（`SyncPoller.Cadence.mac`）
+    /// 有没有网（`NetworkReturns.online`，`followNetwork` 跟着）：Mac 没网时中转连不上也不按节奏拉（`SyncPoller.Cadence.mac`）；
+    /// 手机远看照它说问不到 Mac 的原因（`LiveRemote.unreached`）
     var online = true
-    #endif
     @ObservationIgnored let viewer: ViewerKeeper
     @ObservationIgnored var backgroundFlushes: [UUID: @MainActor () async -> Void] = [:]
 

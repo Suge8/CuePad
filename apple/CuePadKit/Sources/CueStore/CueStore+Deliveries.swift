@@ -45,6 +45,9 @@ extension CueStore {
       try requireSessionAvailable(session)
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
     }
+    if mode == .answer, let session = target.ref {
+      _ = try stillAsked(Answer(stored: content)?.promptID, in: sessionTarget(session, name: target.name).state)
+    }
     let now = stamp
     if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
       if !cue { try putMark(.spokenTo(session), at: now) }
