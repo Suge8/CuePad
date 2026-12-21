@@ -105,7 +105,7 @@ extension CueStore {
   }
 
   /// 有话在路上，或刚送到、会话还没跟上（`caughtUp`）：等它接着这句话跑完这一轮再判。
-  private func talking(to session: SessionState) throws -> Bool {
+  func talking(to session: SessionState) throws -> Bool {
     try select(
       DeliveryRequest.self,
       where: """

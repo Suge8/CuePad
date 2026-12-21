@@ -127,6 +127,10 @@ extension SendTests {
         target.sendInfo(["question": NSNull()])
         try answers("用 A", in: "target")
         try await eventually("对方歇下") { try await services.store.sessionState("target")?.state == .known(.settled) }
+        await Workspace(services: services).send("先别动", to: AgentTarget(session: "target")).value
+        try await eventually("他的话刚送到，那一轮还没开") { try await services.store.deliveryRequests(toSession: "target").last?.status == .known(.succeeded) }
+        let landing = try await agentRuns("ask", "target", "现在呢？", in: "asker").result()
+        #expect(landing.code == 1 && landing.err.contains("just landed"), "\(landing)")
         _ = try await services.store.requestEnd(of: SendTarget(kind: .piSession, name: "target", ref: "target"), on: TestApp.hostID)
         try await eventually("对方休眠了") { try await services.store.sessionState("target")?.state == .known(.ended) }
         let asleep = try await agentRuns("ask", "target", "醒醒", in: "asker").result()
@@ -136,7 +140,7 @@ extension SendTests {
         #expect(elsewhere.code == 1 && elsewhere.err.contains("another project"), "\(elsewhere)")
 
         #expect(try await asks.isEmpty, "拒了就没有投送，不排队")
-        #expect(target.messages.isEmpty && rig.host.extensions["elsewhere"]?.messages.isEmpty == true)
+        #expect(target.messages.map(\.text) == ["先别动"] && rig.host.extensions["elsewhere"]?.messages.isEmpty == true, "只收到他那句")
     }
 
     @Test func 答同伴的那一轮不能再问别人_一轮只问一次() async throws {

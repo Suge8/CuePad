@@ -62,7 +62,7 @@ extension CLIError {
     case .unconfirmed(let name): "can't confirm \"\(name)\"'s state (its Mac is offline or CuePad isn't running there); not asked"
     case .busy(let name): "\"\(name)\" is working; not interrupted, not queued. Ask again once it's idle"
     case .asking(let name): "\"\(name)\" is waiting for its user's answer (your question would be taken as the answer); not asked"
-    case .talking(let name): "a message is on its way to \"\(name)\"; not queued. Ask again once it's idle"
+    case .talking(let name): "a message to \"\(name)\" is on its way or has just landed and its turn hasn't started; not queued. Ask again once it's idle"
     }
   }
 
