@@ -36,6 +36,9 @@ extension Command {
       let id: UUID
       do { id = try await call.store.askRequest(matching: ref, by: reader, caller: getpid()) } catch CueStoreError.notFound {
         throw CLIError.notFound("no ask \(ref) from this session: give the request id cuepad ask printed (or a unique prefix of at least 4 characters)")
+      } catch AskRefusal.notInSession(let session) {
+        throw CLIError.invalid(
+          "this command isn't running inside session \(session)'s agent (the session variable names it, the process doesn't): only the session that asked can read the answer, from a command its agent runs; not read")
       }
       return Self.reply(try await call.answer(to: id, waiting: wait))
     }

@@ -194,6 +194,8 @@ struct AskTests {
         #expect(byThird.code == 1 && byThird.err.contains("isn't running inside session asker"), "\(byThird)")
         let fromTerminal = try await agentRuns("ask", "target", "冒名的话", in: "asker", from: "terminal").result()
         #expect(fromTerminal.code == 1 && fromTerminal.err.contains("isn't running inside session asker"), "\(fromTerminal)")
+        let reading = try await agentRuns("ask", "--reply", "abcd", in: "asker", from: "third").result()
+        #expect(reading.code == 1 && reading.err.contains("can read the answer") && !reading.err.contains("not asked"), "读回答时说读的事：\(reading)")
         #expect(sessions["target"]?.messages.isEmpty == true)
         #expect(try await asks.isEmpty)
     }
