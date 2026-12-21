@@ -61,17 +61,23 @@ public struct ErrorSummary: Sendable, Equatable {
         }
     }
 
-    /// 提供方或 Agent 明说这个模型用不了（不存在、不支持、这个账号用不了）：原文点了这个模型，且是不认模型的说法、
-    /// 归为模型用不了的错，或 400、404。就地换模型（Claude Code 的 set_model）、起大脑（Pi 报错退出）、回合里的出错都按这一处认。
-    /// 各家说法（实测）：Claude Code "Model 'X' not found / isn't available for your account"、回合里 "issue with the selected model (X)… may not exist"；
+    /// 提供方或 Agent 明说这个模型用不了（不存在、找不到、这个账号用不了）：原文点了这个模型，并且是 404、归为模型用不了的错，
+    /// 或带着不认这个模型的说法。只点了名的 400 不算：强度取值、参数、输出上限、上下文超长的错也会点模型名
+    /// （OpenAI "'minimal' is not supported with the 'X' model"、xAI "Model X does not support parameter…"、
+    /// Anthropic "max_tokens: … for X"），该改的不是模型。就地换模型（Claude Code 的 set_model）、起大脑（Pi 报错退出）、回合里的出错都按这一处认。
+    /// 各家说法（实测）：Claude Code "Model 'X' not found / isn't available for your account"、回合里 "issue with the selected model (X)… may not have access"；
     /// OpenAI 式提供方 "The model `X` does not exist or you do not have access to it."；Codex 用 ChatGPT 账号 "The 'X' model is not supported…"；
-    /// Pi 起不来时 `Model "X" not found`。
+    /// DeepSeek 兼容网关 "…but you passed X"；Pi 起不来时 `Model "X" not found`。
     public func refuses(model ref: String) -> Bool {
+        guard [.modelUnavailable, .rejected, .other].contains(kind) else { return false }
         let text = raw.lowercased(), ref = ref.lowercased()
         let id = ref.split(separator: "/").last.map(String.init) ?? ref
-        guard [.modelUnavailable, .rejected, .other].contains(kind), !id.isEmpty, text.contains(ref) || text.contains(id) else { return false }
-        return kind == .modelUnavailable || [400, 404].contains(status)
-            || ["not found", "does not exist", "not exist", "not available", "isn't available", "unsupported", "not supported", "unknown model", "invalid model", "have access", "restricted"]
+        guard !id.isEmpty, text.contains(ref) || text.contains(id) else { return false }
+        // Codex、Grok 把状态码写成 "unexpected status 404 Not Found" / "status 404"
+        let status = status ?? text.firstMatch(of: /status (\d{3})\b/).flatMap { Int($0.1) }
+        return kind == .modelUnavailable || status == 404
+            || ["not found", "does not exist", "have access", "isn't available for your account", "not available for your account",
+                "model is not supported", "unsupported model", "unknown model", "invalid model", "restricted by your organization", "but you passed"]
                 .contains { text.contains($0) }
     }
 
