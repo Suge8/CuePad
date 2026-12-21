@@ -102,7 +102,7 @@ extension CueStore {
       if try talking(to: to) { throw AskRefusal.talking(name) }
       return try insertDelivery(
         content, to: SendTarget(kind: .piSession, name: to.title, ref: target), on: to.hostID, mode: .send,
-        origin: .session(asker, turn: turn, over: to.yourStop))
+        origin: .session(asker, turn: turn, over: to.yourStop, loan: Loan(from: try owner(of: to))))
     }
   }
 
@@ -140,9 +140,9 @@ extension CueStore {
     return state
   }
 
-  /// 开这一轮的那条投送（一轮的号）：是他说的才行。这台 Mac 上查不到的也算他的：桥只在他在 CuePad 之外说了一句（OpenCode 的别的客户端），
-  /// 或同伴那一段歇下、会话在桥那边还没有过开轮者时给一个新的轮号（`HostedTurns`、Pi 扩展的 `beginRun`）；这台 Mac 交出的投送都在库里，
-  /// Cue 的带着 `cue`，斜杠命令的请求清掉后只剩他的查不到。
+  /// 开这一轮的那条投送（一轮的号）：是他说的才行。没有就是认不出谁开的（同伴借用完还给的那位问时就不知道，也是这样）。
+  /// 这台 Mac 上查不到的算他的：桥只在他在 CuePad 之外说了一句时给一个新的轮号（OpenCode 的别的客户端，`HostedTurns`）；
+  /// 这台 Mac 交出的投送都在库里，Cue 的带着 `cue`，斜杠命令的请求清掉后只剩他的查不到。
   private func yourTurn(of session: SessionState) throws -> UUID {
     guard let opener = session.turnOpener else { throw AskRefusal.unconfirmedTurn }
     if opener.cue { throw AskRefusal.cueTurn }
@@ -153,7 +153,7 @@ extension CueStore {
     switch found {
     case nil: return opener.delivery
     case .known(.cue)?: throw AskRefusal.cueTurn
-    case .known(.session(let other, _, _))?: throw AskRefusal.askedTurn(by: try sessionState(other).map { try shownName(of: $0) } ?? other)
+    case .known(.session(let other, _, _, _))?: throw AskRefusal.askedTurn(by: try sessionState(other).map { try shownName(of: $0) } ?? other)
     case .unknown?: throw AskRefusal.unconfirmedTurn
     }
   }
@@ -165,7 +165,8 @@ extension CueStore {
   public func askReply(_ id: UUID) throws -> AskReply {
     let request = try deliveryRequest(id)
     let record = request == nil ? try select(SendRecord.self, where: "deliveryID = ?", [id]).first : nil
-    guard (request?.origin ?? record?.origin)?.known?.asker != nil, let target = request?.target.ref ?? record?.targetRef else {
+    let origin = (request?.origin ?? record?.origin)?.known
+    guard origin?.asker != nil, let target = request?.target.ref ?? record?.targetRef else {
       throw CueStoreError.notFound
     }
     let session = try sessionState(target)
@@ -194,7 +195,9 @@ extension CueStore {
     }
     // 状态晚于这句落进对话，或这句开的那一轮已经开工（开轮投送交出时就记下，要看开工时刻）：同一毫秒里落下、开工、答完、歇下时只认得后一条
     let started = session?.turnOpener?.delivery == id && (session?.turnStartedAt ?? .distantPast) >= landed.at
-    guard let session, started || session.stateSince > landed.at, let state = session.state.known else {
+    // 会话已把这一轮还给问之前那位（`Loan`）：这一段停在那次歇下，此刻在跑的不是它
+    let returned = origin?.loan?.returned == true
+    guard let session, returned || started || session.stateSince > landed.at, let state = returned ? .settled : session.state.known else {
       reply.stage = .working
       return reply
     }

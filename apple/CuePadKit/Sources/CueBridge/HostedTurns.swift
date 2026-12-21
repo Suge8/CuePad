@@ -8,9 +8,8 @@ import Foundation
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
-/// - 开轮者只在 CuePad 交的话说成、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端）时换。Agent 自己开的轮
-///   （Claude Code 后台的活做完、CuePad 补话重做、Codex 叫醒父会话、ACP 里 Agent 自己开跑的一句、接上时还在跑的一轮）不换：
-///   它们在接着做先前交下的事。别的会话问的那句只借用到会话下一次歇下（`asked`），之后再开的一轮回到会话的那位。
+/// - 开轮者只在 CuePad 交的话说成（别的会话问的也是）、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
+///   新的轮号）时换；Agent 自己开的轮不换。同伴那句借用到哪一轮为止由库认（`CueStore.turnOwner`），这里只报最后落成的那句。
 @MainActor
 final class HostedTurns {
     enum Phase {
@@ -26,21 +25,10 @@ final class HostedTurns {
     private enum Handover { case halting, delivering, awaitingStart }
     private var handovers: [(token: UUID, step: Handover)] = []
     private var failure: String?
-    /// 开轮者只由这几样算出，不存"换之前的"：交出中的话（`claims`，按开始交出的先后编号）、会话是谁的（`owner`）、
-    /// 别的会话问的那一段（`asked`），取编号最大的。没交出、被拒收的从交出中拿掉就回到后两样，盖不到别的还在交的话上；
-    /// 同伴那一段拿掉就是归还，会话的那位一直没被盖过。
-    private struct Claim {
-        let order: Int
-        let opener: TurnOpener
-        let asked: Bool
-        /// 交出中见到过一轮开始（开始可能早于交出返回就报来）
-        var started = false
-    }
-    private var claims: [Claim] = []
-    /// 他或 Cue：说成了的话里开始交出最晚的那句，或他在 CuePad 之外说的那句。
-    private var owner: (order: Int, opener: TurnOpener?) = (0, nil)
-    /// 别的会话问的那句说成了起，到会话下一次歇下之后再开一轮为止（`ran`：这一段里开过轮，之后的歇下算这一段的）。
-    private var asked: (order: Int, opener: TurnOpener, ran: Bool)?
+    /// 开轮者只由这两样算出，不存"换之前的"：交出中的话（`claims`，按开始交出的先后编号），与说成了的最晚那句（`said`）。
+    /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
+    private var claims: [(order: Int, opener: TurnOpener)] = []
+    private var said: (order: Int, opener: TurnOpener?) = (0, nil)
     private var orders = 0
     private var tools: Set<String> = []
     private let ends: Occurrences
@@ -65,7 +53,6 @@ final class HostedTurns {
             failure = nil
             tools = []
             handovers.removeAll { $0.step == .awaitingStart }
-            beginTurn(settledBefore: facts.state.state == .settled)
             facts.startTurn(at: time)
         case .tool(let id, let name, let arguments):
             guard phase == .running else { return false }
@@ -83,27 +70,12 @@ final class HostedTurns {
             finish()
         case .saidElsewhere:
             orders += 1
-            owner = (orders, TurnOpener(delivery: UUID(), cue: false))
-            asked = nil
+            said = (orders, TurnOpener(delivery: UUID(), cue: false))
             updateOpener()
         case .speaking, .context, .received, .exited:
             break
         }
         return true
-    }
-
-    /// 一轮开始：同伴那一段开过轮、在这之前歇下了就拿掉。会话这里还没有过那位的（CuePad 开出、接上之后没交过话）算他的、
-    /// 给一个新的轮号：留空的话 CuePad 沿用库里的同伴那句，他之后的活都不推。
-    private func beginTurn(settledBefore: Bool) {
-        for index in claims.indices { claims[index].started = true }
-        guard let current = asked else { return }
-        if current.ran, settledBefore {
-            asked = nil
-            if owner.opener == nil { owner.opener = TurnOpener(delivery: UUID(), cue: false) }
-        } else {
-            asked?.ran = true
-        }
-        updateOpener()
     }
 
     private func finish() {
@@ -125,11 +97,8 @@ final class HostedTurns {
     /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就拿掉它：开轮者回到
     /// 说成了的最晚那句，或别的还在交的更晚的一句（`claims`）。
     /// 停上一轮那一段可被 `abort` 取消；交出之后不取消：话已交出，取消会把收下的话误报成未确认。
-    /// `asked`：这句是别的会话问的（`SendPolicy.peer`），只借用到会话下一次歇下。
-    func send(
-        opener: TurnOpener?, asked: Bool = false, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void
-    ) async throws {
-        try await send(opener: opener, asked: asked, stop: stop) { handed in
+    func send(opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
+        try await send(opener: opener, stop: stop) { handed in
             try await deliver()
             handed()
         }
@@ -138,8 +107,7 @@ final class HostedTurns {
     /// 同上，交出之后还要等别的（Claude Code 等确认收下要等这一轮做完）：写出这句的那一刻调 `handed`。
     /// 停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`：这句确定没交出。
     func send(
-        opener: TurnOpener?, asked: Bool = false, stop: @escaping @MainActor () async throws -> Void,
-        deliver: (_ handed: () -> Void) async throws -> Void
+        opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: (_ handed: () -> Void) async throws -> Void
     ) async throws {
         let turn = runningTurn
         let token = UUID()
@@ -159,7 +127,7 @@ final class HostedTurns {
         orders += 1
         let order = orders
         if let opener {
-            claims.append(Claim(order: order, opener: opener, asked: asked))
+            claims.append((order, opener))
             publishOpener()
         }
         var handedOut = false
@@ -182,13 +150,7 @@ final class HostedTurns {
     private func settle(_ order: Int, said landed: Bool) {
         guard let index = claims.firstIndex(where: { $0.order == order }) else { return }
         let claim = claims.remove(at: index)
-        if landed, order > max(owner.order, asked?.order ?? 0) {
-            if claim.asked {
-                asked = (order, claim.opener, ran: claim.started)
-            } else {
-                (owner, asked) = ((order, claim.opener), nil)
-            }
-        }
+        if landed, order > said.order { said = (order, claim.opener) }
         publishOpener()
     }
 
@@ -196,11 +158,10 @@ final class HostedTurns {
         if updateOpener() { onChange() }
     }
 
-    /// 编号最大的那个（交出中的、同伴那一段、会话的那位）。改了交回 true；`apply` 里改的随它的返回值发出，不另发。
+    /// 改了交回 true；`apply` 里改的随它的返回值发出，不另发。
     @discardableResult
     private func updateOpener() -> Bool {
-        let held = [claims.last.map { ($0.order, $0.opener) }, asked.map { ($0.order, $0.opener) }, owner.opener.map { (owner.order, $0) }]
-        let opener = held.compactMap(\.self).max { $0.0 < $1.0 }?.1
+        let opener = claims.last.flatMap { $0.order > said.order ? $0.opener : nil } ?? said.opener
         guard facts.turnOpener != opener else { return false }
         facts.turnOpener = opener
         return true

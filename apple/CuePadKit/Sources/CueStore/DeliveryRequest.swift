@@ -66,9 +66,10 @@ struct StepRequest: StoredJSON {
 public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
   case cue
   /// 别的会话问的（`cuepad ask`）：`session` 是发问的会话，`turn` 是开了它那一轮的投送（一轮只许问一次按它认），
-  /// `over` 是被问那一刻他眼里收件会话的那一停（`SessionState.yourStop`）。
-  /// 存成 `session:<turn>:<over>:<session>`，`over` 是那一停的毫秒数，跟他说过话的后跟 `s`、那一轮还答过的后跟 `a`；没有时空着。
-  case session(String, turn: UUID, over: YourStop?)
+  /// `over` 是被问那一刻他眼里收件会话的那一停（`SessionState.yourStop`），`loan` 是这句借用收件会话的那一段（`CueStore.turnOwner`）。
+  /// 存成 `session:<turn>:<over>:<loan>:<session>`，`over` 是那一停的毫秒数，跟他说过话的后跟 `s`、那一轮还答过的后跟 `a`；
+  /// `loan` 是借之前的那条开轮投送（没有时空着），Cue 的后跟 `c`，还回去了后跟 `r`。
+  case session(String, turn: UUID, over: YourStop?, loan: Loan = Loan())
 
   private static let sessionPrefix = "session:"
 
@@ -78,21 +79,21 @@ public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
       return
     }
     guard rawValue.hasPrefix(Self.sessionPrefix) else { return nil }
-    let parts = rawValue.dropFirst(Self.sessionPrefix.count).split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
-    guard parts.count == 3, let turn = UUID(uuidString: String(parts[0])), !parts[2].isEmpty else { return nil }
+    let parts = rawValue.dropFirst(Self.sessionPrefix.count).split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
+    guard parts.count == 4, let turn = UUID(uuidString: String(parts[0])), !parts[3].isEmpty, let loan = Loan(parts[2]) else { return nil }
     let over = parts[1], answered = over.hasSuffix("a"), started = answered || over.hasSuffix("s")
     let ms = Int64(started ? over.dropLast() : over)
     guard ms != nil || over.isEmpty else { return nil }
     self = .session(
-      String(parts[2]), turn: turn,
-      over: ms.map { YourStop(since: Date(timeIntervalSince1970: Double($0) / 1000), started: started, answered: answered) })
+      String(parts[3]), turn: turn,
+      over: ms.map { YourStop(since: Date(timeIntervalSince1970: Double($0) / 1000), started: started, answered: answered) }, loan: loan)
   }
 
   public var rawValue: String {
     switch self {
     case .cue: "cue"
-    case .session(let session, let turn, let over):
-      "\(Self.turnPrefix(turn))\(over.map { "\($0.since.stored)\($0.answered ? "a" : $0.started ? "s" : "")" } ?? ""):\(session)"
+    case .session(let session, let turn, let over, let loan):
+      "\(Self.turnPrefix(turn))\(over.map { "\($0.since.stored)\($0.answered ? "a" : $0.started ? "s" : "")" } ?? ""):\(loan.stored):\(session)"
     }
   }
 
@@ -100,14 +101,46 @@ public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
   static func turnPrefix(_ turn: UUID) -> String { "\(sessionPrefix)\(turn.uuidString.lowercased()):" }
 
   public var asker: String? {
-    if case .session(let session, _, _) = self { session } else { nil }
+    if case .session(let session, _, _, _) = self { session } else { nil }
   }
 
   var over: YourStop? {
-    if case .session(_, _, let over) = self { over } else { nil }
+    if case .session(_, _, let over, _) = self { over } else { nil }
+  }
+
+  var loan: Loan? {
+    if case .session(_, _, _, let loan) = self { loan } else { nil }
   }
 
   static let askedSQL = "'\(sessionPrefix)%'"
+}
+
+/// 别的会话问的那句借用收件会话的那一段（`CueStore.turnOwner`）：借之前它是谁的（开轮者；没有就是认不出谁开的），还回去了没有。
+public struct Loan: Hashable, Sendable {
+  public var from: TurnOpener?
+  public var returned: Bool
+
+  public init(from: TurnOpener? = nil, returned: Bool = false) {
+    self.from = from
+    self.returned = returned
+  }
+
+  /// 投送编号定长，后面是记号：`c` 那条是 Cue 的，`r` 还回去了。
+  init?(_ stored: Substring) {
+    let id = stored.prefix(36), marks = stored.dropFirst(id.count)
+    guard marks.allSatisfy({ $0 == "c" || $0 == "r" }) else { return nil }
+    if id.isEmpty {
+      from = nil
+    } else {
+      guard let delivery = UUID(uuidString: String(id)) else { return nil }
+      from = TurnOpener(delivery: delivery, cue: marks.contains("c"))
+    }
+    returned = marks.contains("r")
+  }
+
+  var stored: String {
+    (from.map { "\($0.delivery.uuidString.lowercased())\($0.cue ? "c" : "")" } ?? "") + (returned ? "r" : "")
+  }
 }
 
 public struct DeliveryRequest: Identifiable, Equatable, Sendable {

@@ -114,7 +114,7 @@ extension Bridge {
             guard !peer.upgrading, peer.state != .ended, peer.state != .interrupted else { throw BridgeError.rejected("unconfirmed_turn") }
             if peer.state.hasPendingWork {
                 guard let opener = peer.turnOpener else { throw BridgeError.rejected("unconfirmed_turn") }
-                guard opener.cue else { throw BridgeError.rejected("user_turn") }
+                guard opener.cue || opener.delivery == message.cueOver else { throw BridgeError.rejected("user_turn") }
             }
         case .peer(let askedAt):
             guard !peer.upgrading, peer.state == .settled else { throw BridgeError.rejected(RejectReason.notIdle.rawValue) }

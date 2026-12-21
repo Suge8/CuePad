@@ -7,7 +7,10 @@ extension CueStore {
     try write {
       let now = stamp
       var record = SessionState(content, over: nil, hostID: hostID, bootID: bootID, at: now)
-      let previous = try db.first("SELECT state FROM piSessionStates WHERE id = ?", [record.id]) { WorkState(rawValue: $0.text(0)) } ?? nil
+      let stored = try sessionState(sessionID)
+      let previous = stored?.state.known
+      let owner = try turnOwner(of: content, stored: stored)
+      if case .set(let opener) = owner { record.turnOpener = opener } else { record.turnOpener = nil }
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       let assignments = SessionState.columns.names.dropFirst()
@@ -24,6 +27,9 @@ extension CueStore {
             WHEN piSessionStates.notify IS NOT NULL AND piSessionStates.state = excluded.state THEN piSessionStates.notify
           END
         """, record.bindings)
+      if owner == .set(nil) {
+        try db.run("UPDATE piSessionStates SET turnDelivery = NULL, turnByCue = NULL WHERE id = ?", [record.id])
+      }
       // 推不推看写进去之后的这一行：这一轮是谁开的（`askedBy`）要连同库里留着的开轮投送一起认（`turnDelivery` 缺省时沿用旧值）
       if let notify, var event = try find(SessionState.self, record.id) {
         event.runtimeUntil = now

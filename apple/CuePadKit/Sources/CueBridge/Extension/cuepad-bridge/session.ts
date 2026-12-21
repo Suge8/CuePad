@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type net from "node:net";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { account } from "./account.ts";
@@ -11,12 +10,12 @@ import { QuotaFetcher, type Quota, type QuotaWindow } from "./quota.ts";
 
 type UserContent = Parameters<ExtensionAPI["sendUserMessage"]>[0];
 export type Ack = (fields: object) => void;
-/** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。`peer`：别的会话问的（`cuepad ask`）。 */
-type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean; peer: boolean };
-/** 开这一轮的那句（`Session.turnOpener`）。Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
+/** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。`peer`：别的会话问的（`cuepad ask`）。
+ * `over`：Cue 的话，CuePad 认定这一轮已从这句别的会话问的话还给了 Cue；开轮者仍是它就照 Cue 开的一轮放行（`rejectSend`）。 */
+type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean; peer: boolean; over?: string };
+/** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），之后不经 CuePad 开的轮（FireCode 交回、重试）沿用。
+ * Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
 export type Opener = { delivery: string; cue: boolean };
-/** 别的会话问的那一段：`settled` 是这一段里会话歇下过（`commit` 发出的状态是歇着），之后再开的一轮不再算它的。 */
-export type Asked = { opener: Opener; settled: boolean };
 export type Firecode = { waiting: string | null; subagents: Subagent[] };
 type Identity = { extensionVersion: number; launchToken: string | null };
 
@@ -28,12 +27,7 @@ export class Session {
 	/** 主会话最后一次模型回合开始的时间（`turn_start` 的时刻）：CuePad 据此认出歇下时这一轮的回答读到没有。
 	 * 取每个回合而不取 agent_start：一次运行里接着处理排队的话，最后的回答出自最后一个回合 */
 	turnSince: number | null = null;
-	/** 会话是谁的（他或 Cue）：只在 CuePad 交的他或 Cue 的话落成消息时换（`openBy`）。Agent 自己接着开的轮（FireCode 交回子代理结果、
-	 * 别的扩展的消息开轮、CuePad 与 Pi 的重跑）不换：它们是在接着做先前交下的事。 */
 	opener: Opener | null = null;
-	/** 别的会话问的那一段（`cuepad ask`）：问的话落成消息起，到会话下一次歇下为止，开轮者是它；歇下之后再开的一轮把它拿掉（`beginRun`），
-	 * 会话回到 `opener`。单独记，不盖 `opener`：拿掉就是归还，没有要换回的东西。 */
-	asked: Asked | null = null;
 	private lastKey: string;
 	phase: Phase;
 	since: number;
@@ -81,10 +75,9 @@ export class Session {
 			this.tracker.outcome = kept.outcome;
 			this.turnSince = kept.turnSince;
 			this.opener = kept.opener;
-			this.asked = kept.asked ?? null;
 		}
 		const initial = this.state();
-		this.lastKey = JSON.stringify([initial, this.turnSince, this.turnOpener]);
+		this.lastKey = JSON.stringify([initial, this.turnSince, this.opener]);
 		this.phase = phaseOf(initial);
 		const clock = kept?.clock.phase === this.phase ? kept.clock : null;
 		this.since = clock?.since ?? Date.now();
@@ -134,8 +127,7 @@ export class Session {
 	/** 没有客户端时只维护状态与计时，不做任何 I/O。 */
 	commit(resume?: Clock) {
 		const current = this.state();
-		if (this.asked && current.kind === "idle") this.asked.settled = true;
-		const key = JSON.stringify([current, this.turnSince, this.turnOpener]);
+		const key = JSON.stringify([current, this.turnSince, this.opener]);
 		if (key === this.lastKey) return;
 		this.lastKey = key;
 		const next = phaseOf(current);
@@ -152,16 +144,13 @@ export class Session {
 	}
 
 	private wireState(current = this.state()) {
-		return { ...current, since: this.since, busySince: this.busySince, turnSince: this.turnSince, opener: this.turnOpener };
+		return { ...current, since: this.since, busySince: this.busySince, turnSince: this.turnSince, opener: this.opener };
 	}
 
 	/** 重新载入时交给下一个实例的（`carryOver`）。 */
 	carried(): Carried {
 		const { settled, outcome } = this.tracker;
-		return {
-			settled, outcome, turnSince: this.turnSince, opener: this.opener, asked: this.asked,
-			clock: { phase: this.phase, since: this.since, busySince: this.busySince },
-		};
+		return { settled, outcome, turnSince: this.turnSince, opener: this.opener, clock: { phase: this.phase, since: this.since, busySince: this.busySince } };
 	}
 
 	private canReload() {
@@ -309,27 +298,6 @@ export class Session {
 		for (const said of this.pending.splice(0)) said.ack?.({ ok: false, error: "failed: aborted before it started" });
 	}
 
-	/** 开这一轮的：同伴那一段里是问的那句，其余是会话的。 */
-	get turnOpener(): Opener | null {
-		return this.asked?.opener ?? this.opener;
-	}
-
-	/** CuePad 交的话落成了消息：别的会话问的借用到下一次歇下，他或 Cue 的从此是会话的（同伴那一段随之结束）。 */
-	openBy(delivery: string, said: Pick<Said, "cue" | "peer">) {
-		const opener = { delivery, cue: said.cue };
-		if (said.peer) this.asked = { opener, settled: false };
-		else [this.opener, this.asked] = [opener, null];
-		this.commit();
-	}
-
-	/** 一次运行开始（`agent_start`，之后的话落成才换开轮者）：同伴那一段歇下过就拿掉。会话在这里还没有过开轮者的
-	 * （CuePad 开出、接上之后没交过话）算他的、给一个新的轮号：留空的话 CuePad 沿用库里的同伴那句，他之后的活都不推。 */
-	beginRun() {
-		if (!this.asked?.settled) return;
-		this.asked = null;
-		this.opener ??= { delivery: randomUUID(), cue: false };
-	}
-
 	/** 先交的先认，文字要整句相同：带图的 Pi 把图缩小或转格式时在原文后空一行附上说明（`原文\n\n[Image: …]`，Pi 的 `_normalizePromptImages`）；模板与 skill 落成的是展开后的文字，认不出原话，
 	 * 取最早的（它们只经 `submit` 在歇着时交出，交出后的第一条你的消息就当是它）。
 	 * 排在它前面的没认到的就是没落成（别的扩展在 input 里接走、交出后被拒收），不再等：回未知，CuePad 不重发。 */
@@ -355,8 +323,9 @@ export class Session {
 			said.ack?.({ ok: false, error: "unconfirmed_turn" });
 			return true;
 		}
-		if (this.ctx.isIdle() || this.turnOpener?.cue) return false;
-		said.ack?.({ ok: false, error: this.turnOpener ? "user_turn" : "unconfirmed_turn" });
+		const handedBack = said.over !== undefined && this.opener?.delivery.toLowerCase() === said.over.toLowerCase();
+		if (this.ctx.isIdle() || this.opener?.cue || handedBack) return false;
+		said.ack?.({ ok: false, error: this.opener ? "user_turn" : "unconfirmed_turn" });
 		return true;
 	}
 

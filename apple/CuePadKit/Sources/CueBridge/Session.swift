@@ -154,11 +154,15 @@ public struct SessionMessage: Sendable, Equatable {
     public var images: [MessageImage]
     public var deliveryID: String?
     public var policy: SendPolicy
-    public init(text: String, images: [MessageImage] = [], deliveryID: String? = nil, policy: SendPolicy = .user) {
+    /// Cue 的话：库认定在跑的这一轮已从这句别的会话问的话还给了 Cue（`CueStore.cueTakesOver`），桥手里却仍记着它。
+    /// 开轮者仍是这句（其间没有新话落进来）就照 Cue 开的一轮放它插话（`Bridge.deliver`、扩展的 `rejectSend`）。
+    public var cueOver: UUID?
+    public init(text: String, images: [MessageImage] = [], deliveryID: String? = nil, policy: SendPolicy = .user, cueOver: UUID? = nil) {
         self.text = text
         self.images = images
         self.deliveryID = deliveryID
         self.policy = policy
+        self.cueOver = cueOver
     }
 
     var opener: TurnOpener? { deliveryID.flatMap(UUID.init(uuidString:)).map { TurnOpener(delivery: $0, cue: policy == .cue) } }

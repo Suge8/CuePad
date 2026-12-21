@@ -50,5 +50,69 @@ struct RealAskTests {
             try await eventually("\(asker) 这一轮答完") { try await rig.store.sessionState(asker)?.state == .known(.settled) }
         }
     }
+
+    /// 别的扩展在歇着的会话里用自定义消息开一轮（同 FireCode 交回、定时提醒），不经 CuePad：写 `<agent 目录>/wake-<会话>` 时开。
+    static let wakeExtension = #"""
+        import { existsSync, rmSync } from "node:fs";
+        import { join } from "node:path";
+        export default function (pi: any) {
+            pi.on("session_start", (_event: unknown, ctx: any) => {
+                const path = join(process.env.PI_CODING_AGENT_DIR!, `wake-${ctx.sessionManager.getSessionId()}`);
+                const tick = setInterval(() => {
+                    if (!existsSync(path)) return;
+                    rmSync(path);
+                    pi.sendMessage({ customType: "test-wake", content: "WAKE: the background job finished", display: true }, { triggerTurn: true });
+                }, 10);
+                tick.unref();
+            });
+        }
+        """#
+
+    /// 同伴问出的一轮真的歇下之后，别的扩展在这条会话里自己开一轮：库把它还给问之前那位（他那句，原来的轮号），照常推。
+    /// 桥手里仍是同伴那句（扩展不知道还了），归还只在库里认（`CueStore.turnOwner`）。
+    @Test func 同伴问出的一轮歇下之后_别的扩展开的一轮回到他那句_照常推() async throws {
+        let rig = try await HistoryRulesTests.Rig()
+        defer { rig.shutdown() }
+        let wake = rig.agentDirectory.appending(path: "extensions/test-wake")
+        try FileManager.default.createDirectory(at: wake, withIntermediateDirectories: true)
+        try Data(Self.wakeExtension.utf8).write(to: wake.appending(path: "index.ts"))
+        let project = try await rig.store.createProject(name: "Work", color: "blue")
+        try await rig.store.setDirectory(rig.cwd.path, for: project.id)
+        let a = try #require(rig.bridge.session(id: try await rig.host.open(in: rig.cwd, launchToken: "ask-a", name: nil, model: nil, thinking: nil))).sessionID
+        let b = try #require(rig.bridge.session(id: try await rig.host.open(in: rig.cwd, launchToken: "ask-b", name: nil, model: nil, thinking: nil))).sessionID
+        for id in [a, b] {
+            try await eventually("\(id) 进了这个项目") { try await rig.store.sessionState(id)?.projectID == project.id }
+        }
+        let cuepad = "'\(Bundle.main.bundleURL.appending(path: "Contents/Helpers/cuepad").path)'"
+        let library = "'\(rig.services.location.directory.path)'"
+        rig.model.on("HELLO-B", .say("HI-B"))
+        rig.model.on("ASK-B") { request in
+            request.step == 0
+                ? .call("bash", ["command": "CUEPAD_LIBRARY_DIR=\(library) \(cuepad) ask \(b) PEER-QUESTION --wait 120 --json"])
+                : .say(request.results.last ?? "NO RESULT")
+        }
+        rig.model.on("PEER-QUESTION", .say("PEER-ANSWER"))
+        rig.model.on("WAKE:", .say("WOKE-DONE"))
+
+        Workspace(services: rig.services).send("HELLO-B", to: AgentTarget(session: b))
+        let mine = try #require(try await eventually(rig.store, { try $0.sessionState(b) }) {
+            $0?.state == .known(.settled) && $0?.lastReply == "HI-B" && $0?.answered == true
+        }?.turnOpener)
+        Workspace(services: rig.services).send("ASK-B", to: AgentTarget(session: a))
+        try await eventually("a 读到 b 的回答") { try await rig.replies(of: a).last?.contains("PEER-ANSWER") == true }
+        let asked = try #require(try await eventually(rig.store, { try $0.sessionState(b) }) {
+            $0?.state == .known(.settled) && $0?.lastReply == "PEER-ANSWER" && $0?.answered == true
+        })
+        #expect(asked.askedBy == a && asked.notify == nil, "同伴问出的一轮歇下：\(String(describing: asked.askedBy)) \(String(describing: asked.notify))")
+
+        try Data().write(to: rig.agentDirectory.appending(path: "wake-\(b)"))
+        let woke = try #require(try await eventually(rig.store, { try $0.sessionState(b) }) {
+            $0?.state == .known(.settled) && $0?.lastReply == "WOKE-DONE" && $0?.answered == true
+                && ($0?.turnStartedAt ?? .distantPast) > (asked.turnStartedAt ?? .distantPast)
+        })
+        #expect(woke.turnOpener == mine && woke.askedBy == nil, "别的扩展开的一轮：\(String(describing: woke.turnOpener))，问之前是 \(mine)")
+        #expect(woke.notify != nil, "这一轮做完了不推")
+        #expect(rig.bridge.sessions.first { $0.sessionID == b }?.turnOpener?.delivery != mine.delivery, "桥手里仍是同伴那句")
+    }
 }
 #endif

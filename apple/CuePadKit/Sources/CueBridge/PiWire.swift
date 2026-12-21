@@ -5,10 +5,9 @@ import Foundation
 enum PiWire {
     static let oldestExtension = 70
 
-    /// 从这一版起扩展收到别的会话问的话（`peer`）时自己再判一次空闲，判断与交出之间不让出（`session.ts` 的 `rejectSend`），
-    /// 问的那句只借用到会话下一次歇下（`Session.asked`）。不给更早的发：76 及以前不认这个字段、会当成他的话交出去；
-    /// 77 把问的那句当成会话的开轮者一直沿用，之后 Agent 自己接着开的轮（别的扩展的消息开轮）都当成在答同伴，做完不推、不算新回复。
-    static let checksPeers = 78
+    /// 从这一版起扩展收到别的会话问的话（`peer`）时自己再判一次空闲，判断与交出之间不让出（`session.ts` 的 `rejectSend`）；
+    /// 更早的扩展不认这个字段、会当成他的话交出去，不给它们发。
+    static let checksPeers = 77
 
     static func reads(extensionVersion version: Int) -> Bool { (oldestExtension...PiExtensionBundle.version).contains(version) }
 
@@ -254,13 +253,15 @@ enum PiWire {
         var deliveryId: String?
         var cue: Bool?
         var peer: Bool?
+        var cueOver: String?
     }
 
     static func sendCommand(id: String, _ message: SessionMessage) throws -> Data {
         try encodeLine(Command(
             t: "send", id: id, text: message.text,
             images: message.images.isEmpty ? nil : message.images.map { .init(mimeType: $0.mimeType, data: $0.data.base64EncodedString()) },
-            deliveryId: message.deliveryID, cue: message.policy == .cue ? true : nil, peer: message.policy.isPeer ? true : nil))
+            deliveryId: message.deliveryID, cue: message.policy == .cue ? true : nil, peer: message.policy.isPeer ? true : nil,
+            cueOver: message.cueOver?.uuidString))
     }
 
     static func slashCommand(id: String, line: String) throws -> Data {

@@ -111,7 +111,8 @@ final class MacExecutor {
     }
 
     private func send(_ content: String, of request: DeliveryRequest, to session: CueBridge.Session) async throws -> DeliveryOutcome {
-        let outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, asker: try await store.askerName(of: request))
+        var outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, asker: try await store.askerName(of: request))
+        if request.isFromCue { outgoing.cueOver = try await store.cueTakesOver(session.sessionID, reported: bridge.session(id: session.id)?.turnOpener) }
         guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
         try Task.checkCancellation()
         do { try await bridge.send(outgoing, to: session.id) }

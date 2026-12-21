@@ -53,7 +53,8 @@ export function follow(session: Session): (() => void)[] {
 			if (!said) return;
 			if (said.id) {
 				Object.assign(event.message, { cuepadDelivery: said.id });
-				session.openBy(said.id, said);
+				session.opener = { delivery: said.id, cue: said.cue };
+				session.commit();
 			}
 			said.ack?.({ ok: true });
 		}),
@@ -66,7 +67,6 @@ export function follow(session: Session): (() => void)[] {
 			session.commit();
 		}),
 		pi.on("agent_start", () => {
-			session.beginRun();
 			tracker.active = true;
 			tracker.settled = null;
 			tracker.outcome = { kind: "idle" };

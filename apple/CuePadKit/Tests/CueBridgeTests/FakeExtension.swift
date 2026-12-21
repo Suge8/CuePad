@@ -52,11 +52,9 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         var commands: [(connection: Int, line: Data)] = []
         var state = Data(#"{"kind":"idle"}"#.utf8)
         var turnSince: Int?
-        var opener: [String: Any]? { (asked?.opener ?? owner).map(FakeExtension.object) }
-        /// 同真扩展（`session.ts` 的 `opener`、`asked`）：会话的那位只在他或 Cue 的话落成时换；别的会话问的那句借用到下一次歇下，
-        /// 之后再开的一轮拿掉它。假扩展收到就算落成（不等开轮），所以多记一项 `ran`：这一段开过轮之后的歇下才算。
-        var owner: Data?
-        var asked: (opener: Data, ran: Bool, settled: Bool)?
+        /// 同真扩展：最后落成的那句 CuePad 交的话（别的会话问的也是），Agent 自己开的轮不换。假扩展收到就算落成
+        var opener: [String: Any]? { openerData.map(FakeExtension.object) }
+        var openerData: Data?
     }
     private let shared = Mutex(Shared())
     private var source: DispatchSourceRead?
@@ -193,7 +191,7 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         let state = shared.withLock { shared in
             shared.commands.append((index, line))
             guard let opener else { return nil as [String: Any]? }
-            if json["peer"] as? Bool == true { shared.asked = (opener, false, false) } else { (shared.owner, shared.asked) = (opener, nil) }
+            shared.openerData = opener
             return Self.object(shared.state)
         }
         if let state { setState(state) }
@@ -258,19 +256,7 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         let turnSince = shared.withLock { shared -> Int? in
             let running = ["thinking", "tool"]
             let was = Self.object(shared.state)["kind"] as? String ?? ""
-            let kind = s["kind"] as? String ?? ""
-            if running.contains(kind), !running.contains(was) {
-                shared.turnSince = Self.nowMillis
-                if shared.asked?.settled == true {
-                    shared.asked = nil
-                    if shared.owner == nil {
-                        shared.owner = try! JSONSerialization.data(withJSONObject: ["delivery": UUID().uuidString.lowercased(), "cue": false])
-                    }
-                } else {
-                    shared.asked?.ran = true
-                }
-            }
-            if kind == "idle", shared.asked?.ran == true { shared.asked?.settled = true }
+            if let kind = s["kind"] as? String, running.contains(kind), !running.contains(was) { shared.turnSince = Self.nowMillis }
             return shared.turnSince
         }
         s["turnSince"] = turnSince ?? NSNull()

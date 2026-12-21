@@ -38,8 +38,7 @@ private final class TurnFuzz {
         let opener: TurnOpener?
         let shown: Int?
         let agentTurn: Int?
-        /// 别的会话问的（`cuepad ask`）：只借用到会话下一次歇下
-        var asked = false
+        let openerBefore: TurnOpener?
         var alone: Bool
         var parked = false
         var handed = false
@@ -48,11 +47,9 @@ private final class TurnFuzz {
         var done = false
         /// 第几个开始交出的（停完上一轮、进到交出这一步的先后）
         var order: Int?
-        /// 交出中见到过一轮开始
-        var sawStart = false
 
-        init(id: Int, opener: TurnOpener?, shown: Int?, agentTurn: Int?, alone: Bool) {
-            (self.id, self.opener, self.shown, self.agentTurn, self.alone) = (id, opener, shown, agentTurn, alone)
+        init(id: Int, opener: TurnOpener?, shown: Int?, agentTurn: Int?, openerBefore: TurnOpener?, alone: Bool) {
+            (self.id, self.opener, self.shown, self.agentTurn, self.openerBefore, self.alone) = (id, opener, shown, agentTurn, openerBefore, alone)
         }
 
         var says: Bool { opener != nil }
@@ -84,11 +81,8 @@ private final class TurnFuzz {
     private var gates: [Gate] = []
     private var refusals: [(turn: Int, call: Call, said: CheckedContinuation<Void, Never>)] = []
     private var justCalled = false
-    /// 这边自己记、不读被测的：会话是谁的（说成了的他的话里开始交出最晚的那句；`nil` 的开轮者是同伴那一段歇下时会话还没有过的，
-    /// 被测的给一个新的，第一次见到时记下），与别的会话问的那一段（`ran`：开过轮）。没有话在交时开始的一轮归 `expected`。
-    private var owner: (order: Int, opener: TurnOpener?)?
-    private var asked: (order: Int, opener: TurnOpener, ran: Bool)?
-    private var expected: TurnOpener? { asked?.opener ?? owner?.opener }
+    /// 会话此刻是谁的：说成了的话里开始交出最晚的那句（这边自己记，不读被测的）；没有话在交时开始的一轮归它
+    private var owner: (order: Int, opener: TurnOpener)?
     private var delivering = 0
     /// 交出了一句、它的那一轮还没开始：下一次开始是它的
     private var owed = false
@@ -178,11 +172,10 @@ private final class TurnFuzz {
         let others = open.filter(\.says)
         for other in others { other.alone = false }
         let call = begin(opener: opener, alone: others.isEmpty)
-        call.asked = roll(4) == 0
-        trace.append("\(call.asked ? "别的会话问" : "说") #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")）")
+        trace.append("说 #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")）")
         Task {
             do {
-                try await turns.send(opener: opener, asked: call.asked, stop: stop(for: call)) { [self] handed in
+                try await turns.send(opener: opener, stop: stop(for: call)) { [self] handed in
                     if turns.facts.turnOpener != opener { fail("#\(call.id) 开始交出时开轮者还不是它") }
                     delivering += 1
                     call.order = delivering
@@ -217,12 +210,8 @@ private final class TurnFuzz {
 
     private func said(_ call: Call, refused: Bool) {
         let landed = call.handed && !refused
-        if landed, let order = call.order, let opener = call.opener, order > max(owner?.order ?? 0, asked?.order ?? 0) {
-            if call.asked { asked = (order, opener, call.sawStart) } else { (owner, asked) = ((order, opener), nil) }
-        }
-        if call.alone, !landed, owner?.opener != nil || asked != nil, turns.facts.turnOpener != expected {
-            fail("#\(call.id) 没说成，开轮者没回到会话那时的那位：该是 \(name(expected))，却是 \(name(turns.facts.turnOpener))")
-        }
+        if landed, let order = call.order, let opener = call.opener, order > owner?.order ?? 0 { owner = (order, opener) }
+        if call.alone, !landed, turns.facts.turnOpener != call.openerBefore { fail("#\(call.id) 没说成，开轮者没换回原来的") }
         if call.alone, landed, turns.facts.turnOpener != call.opener { fail("#\(call.id) 说成了，开轮者不是它") }
         if landed, call.shown != nil, !call.disturbed, call.settledMeanwhile { fail("#\(call.id) 在跑时说的一句：两轮之间多歇了一次") }
     }
@@ -244,7 +233,7 @@ private final class TurnFuzz {
     }
 
     private func begin(opener: TurnOpener?, alone: Bool) -> Call {
-        let call = Call(id: calls.count, opener: opener, shown: shown, agentTurn: agentTurn, alone: alone)
+        let call = Call(id: calls.count, opener: opener, shown: shown, agentTurn: agentTurn, openerBefore: turns.facts.turnOpener, alone: alone)
         calls.append(call)
         justCalled = true
         return call
@@ -330,9 +319,12 @@ private final class TurnFuzz {
         trace.append("事件到：第 \(turn) 轮 \(event)")
         switch event {
         case .started:
-            let settledBefore = turns.facts.state.state == .settled
             let began = turns.apply(.turnStarted, at: started(turn))
-            if began { turnBegan(turn, settledBefore: settledBefore) }
+            if began, !owed, open.filter(\.says).isEmpty, turns.facts.turnOpener != owner?.opener {
+                let now = calls.first { $0.opener != nil && $0.opener == turns.facts.turnOpener }
+                fail("第 \(turn) 轮是 Agent 自己开的，开轮者该是 \(owner == nil ? "空的" : "最后说成的那句")，却是\(now.map { "#\($0.id)" } ?? "别的")")
+            }
+            owed = false
             shown = turn
         case .failed(let text):
             turns.apply(.failed(text))
@@ -363,46 +355,11 @@ private final class TurnFuzz {
         let missed = shown.flatMap { $0 == agentTurn ? nil : $0 }
         let quiet = !turns.handingOver
         if let missed { failures[missed] = agentFailure }
-        // 快照里在跑的是新的一轮：之前在跑的那一轮算收尾了（没交出在等的就歇下，快照不带出错），再开这一轮
-        let newTurn = agentTurn.map(started).map { $0 > turns.facts.turnStartedAt ?? .distantPast } ?? false
-        let settledBefore = switch turns.phase {
-        case .running: !turns.handingOver
-        case .idle: true
-        case .handedOver: false
-        }
-        let began = agentTurn != nil && (turns.phase != .running || newTurn)
         turns.reconcile(runningSince: agentTurn.map(started), failure: agentTurn == nil ? agentFailure : nil)
-        if began { turnBegan(agentTurns, settledBefore: settledBefore) }
+        if agentTurn != nil { owed = false }
         if let missed, agentTurn == nil { ended(missed, quiet: quiet) }
         sayRefusals(through: agentTurns)
         shown = agentTurn
-    }
-
-    /// 一轮开始了：同伴那一段开过轮、之后歇下了就还给会话的那位；没有话在交、也不是交出了在等它的，这一轮是 Agent 自己开的，归 `expected`。
-    private func turnBegan(_ turn: Int, settledBefore: Bool) {
-        for call in open where call.order != nil { call.sawStart = true }
-        if let current = asked {
-            if current.ran, settledBefore {
-                asked = nil
-                if owner == nil { owner = (0, nil) }
-            } else {
-                asked?.ran = true
-            }
-        }
-        defer { owed = false }
-        guard !owed, open.filter(\.says).isEmpty else { return }
-        let now = turns.facts.turnOpener
-        if let owner, owner.opener == nil, asked == nil {
-            guard let now, !now.cue, !calls.contains(where: { $0.opener == now }) else { return fail("第 \(turn) 轮：同伴那一段歇下后会话没有那位，该给他一个新的轮号，却是 \(String(describing: now))") }
-            self.owner = (owner.order, now)
-            return
-        }
-        guard now != expected else { return }
-        fail("第 \(turn) 轮是 Agent 自己开的，开轮者该是 \(name(expected))，却是 \(name(now))")
-    }
-
-    private func name(_ opener: TurnOpener?) -> String {
-        calls.first { $0.opener != nil && $0.opener == opener }.map { "#\($0.id)\($0.asked ? "（同伴问的）" : "")" } ?? (opener == nil ? "空的" : "别的")
     }
 
     // MARK: 每步之后
