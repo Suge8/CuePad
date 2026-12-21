@@ -111,7 +111,7 @@ struct RailProjectSessions: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var list: SessionListData?
+    @State private var data: RailProjectData?
     @State private var extra = 0
 
     private static let cap = 5
@@ -124,41 +124,32 @@ struct RailProjectSessions: View {
     }
 
     var body: some View {
-        let live = ((list?.pinned ?? []) + (list?.now ?? [])).filter { !waiting.contains($0.state.sessionID) }
-        let ended = (list?.ended ?? []).prefix(max(0, Self.cap - live.count) + extra)
-        let hidden = (list?.endedTotal ?? 0) - ended.count
-        let items = (live + ended).map { SessionRailRows.Item($0, pulse: workspace.pulse(of: $0), wait: nil, at: services.speech) }
+        let list = data?.list
+        let item = { (value: SessionListItem) in SessionRailRows.Item(value, pulse: workspace.pulse(of: value), wait: nil, at: services.speech) }
+        let live = ((list?.pinned ?? []) + (list?.now ?? [])).map(item)
+        let shown = RailTaskRow.rows(live: live, ended: (list?.ended ?? []).map(item), waiting: waiting, cap: Self.cap, extra: extra)
+        let hidden = (list?.endedTotal ?? 0) - shown.endedUsed
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         VStack(spacing: Spacing.hair) {
             VStack(spacing: Spacing.hair) {
-                ForEach(items) { item in
-                    SessionRailCell(item: item, selected: marked.contains(item.id), compact: true, open: open)
+                ForEach(shown.rows) { row in
+                    RailTaskLine(row: row, progress: row.task.flatMap { data?.steps[$0] }, marked: marked, open: open)
                         .transition(Motion.appear(reduceMotion: reduceMotion))
                 }
             }
             .mask { Rectangle().padding(.horizontal, -RowMetrics.bleed) }
             // Mac 悬停行尾有加号，这一行只在项目底下空着时出；触屏没有悬停，一直在
-            if list != nil, RailInput.touch || items.isEmpty && hidden == 0 { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
+            if list != nil, RailInput.touch || shown.rows.isEmpty && hidden == 0 { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
             if hidden > 0 { fold(.expand, Text("更早的会话"), count: hidden) { withAnimation(motion) { extra += Self.step } } }
             if extra > 0 { fold(.collapse, Text("收起")) { withAnimation(motion) { extra = 0 } } }
         }
-        .overlay(alignment: .leading) {
-            Capsule().fill(palette.hair).frame(width: 1).padding(.leading, Chrome.icon / 2).padding(.vertical, Spacing.tight)
-        }
+        .overlay(alignment: .leading) { RailThread(x: Chrome.icon / 2) }
         // 触屏上每个展开的项目底下都有"新会话"那一行，一行接一行分不出哪里换了项目：展开的这一组后面空一档
         .padding(.bottom, RailInput.touch ? Spacing.item : 0)
-        .transition(Motion.spatial(.modifier(active: Curtain(open: false), identity: Curtain(open: true)).combined(with: .opacity), reduceMotion: reduceMotion))
-        .observing(services.store, id: Reading(project: project, limit: Self.cap + extra, moment: services.speech), into: $list, animation: motion, onError: workspace.fail) {
+        .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity), reduceMotion: reduceMotion))
+        .observing(services.store, id: Reading(project: project, limit: Self.cap + extra, moment: services.speech), into: $data, animation: motion, onError: workspace.fail) {
             [project, limit = Self.cap + extra, moment = services.speech] store in
-            try SessionListData.read(text: "", project: project, historyLimit: limit, at: moment, from: store)
-        }
-    }
-
-    private struct Curtain: ViewModifier {
-        let open: Bool
-
-        func body(content: Content) -> some View {
-            content.mask { Rectangle().padding(.horizontal, -RowMetrics.bleed).scaleEffect(y: open ? 1 : 0, anchor: .top) }
+            try RailProjectData.read(project: project, limit: limit, at: moment, from: store)
         }
     }
 
@@ -166,6 +157,140 @@ struct RailProjectSessions: View {
         RailFold(icon: icon, title: title, count: count, action: action)
             .padding(.leading, SessionRailCell.indent)
             .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .identity))
+    }
+}
+
+/// 项目底下列的会话（`SessionListData`）与其中各件任务做到第几步。
+nonisolated struct RailProjectData: Equatable, Sendable {
+    var list: SessionListData
+    var steps: [UUID: TaskProgress]
+
+    static func read(project: UUID, limit: Int, at moment: Speech.Moment, from store: isolated CueStore) throws -> Self {
+        let list = try SessionListData.read(text: "", project: project, historyLimit: limit, at: moment, from: store)
+        let tasks = Set((list.pinned + list.now).compactMap(\.task?.id))
+        return Self(list: list, steps: tasks.isEmpty ? [:] : try store.subtaskProgress(of: tasks))
+    }
+}
+
+/// 项目底下的一行（`RailTaskLine`）是什么：一件任务，或一条没有任务的会话。
+/// 一件任务此刻只有一条会话活着时是那一条；两条以上是一组，子行是活着的那几条（等你的也在里面，顶上那张卡只是它的一部分），按开出来的先后；
+/// 活着的全在顶上等你时这里不再列；都结束了是最近结束的那条。
+struct RailTaskRow: Identifiable, Equatable {
+    let id: String
+    let items: [SessionRailRows.Item]
+
+    var grouped: Bool { items.count > 1 }
+    var task: UUID? { items[0].task?.id }
+
+    /// 活着的会话合成的行，按第一次出现的次序。
+    static func rows(live: [SessionRailRows.Item], waiting: Set<String>) -> [RailTaskRow] {
+        var order: [String] = [], byKey: [String: [SessionRailRows.Item]] = [:]
+        for item in live {
+            if byKey[item.key] == nil { order.append(item.key) }
+            byKey[item.key, default: []].append(item)
+        }
+        return order.compactMap { key in
+            let all = byKey[key]!
+            let alive = all.filter { !$0.ended }
+            if alive.isEmpty { return RailTaskRow(id: key, items: [all[0]]) }
+            if alive.allSatisfy({ waiting.contains($0.id) }) { return nil }
+            return RailTaskRow(id: key, items: alive.sorted { ($0.session.createdAt, $0.id) < ($1.session.createdAt, $1.id) })
+        }
+    }
+
+    /// 活着的那些行，再用最近结束的补到 `cap` 行，点过"更早的会话"再多 `extra` 行：已经有行的任务、补过的任务，它结束的会话不再另起一行。
+    /// `endedUsed` 是结束的会话里看过的条数（补上的与并进已有行的），"更早的会话"数剩下的。
+    static func rows(live: [SessionRailRows.Item], ended: [SessionRailRows.Item], waiting: Set<String>, cap: Int, extra: Int) -> (rows: [RailTaskRow], endedUsed: Int) {
+        var rows = rows(live: live, waiting: waiting)
+        let room = max(0, cap - rows.count) + extra
+        var taken = Set(live.map(\.key)), added = 0, used = 0
+        for item in ended {
+            guard added < room else { break }
+            used += 1
+            guard taken.insert(item.key).inserted else { continue }
+            rows.append(RailTaskRow(id: item.key, items: [item]))
+            added += 1
+        }
+        return (rows, used)
+    }
+}
+
+/// 项目底下的一行：一件任务只有一条会话活着时就是那条会话的一行（点了进它）；两条以上时同一处长成一组：
+/// 组头是任务名与做到第几步（不是按钮、不收放），下面每条会话一行写步骤名。回到一条时这一组原地收回成一行。
+private struct RailTaskLine: View {
+    let row: RailTaskRow
+    let progress: TaskProgress?
+    let marked: Set<String>
+    let open: (SessionState, SessionRailCell.Opening) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: Spacing.hair) {
+            // 组头与那一行叠在同一处换：名字原地不动，只换行首的记号与行尾
+            ZStack {
+                if row.grouped {
+                    RailTaskHead(items: row.items, progress: progress).transition(.opacity)
+                } else {
+                    SessionRailCell(item: row.items[0], selected: marked.contains(row.items[0].id), open: open).transition(.opacity)
+                }
+            }
+            if row.grouped {
+                VStack(spacing: Spacing.hair) {
+                    ForEach(row.items) { item in
+                        SessionRailCell(item: item, selected: marked.contains(item.id), step: true, open: open)
+                            .padding(.leading, RailTaskHead.childIndent)
+                            .transition(Motion.appear(reduceMotion: reduceMotion))
+                    }
+                }
+                .overlay(alignment: .leading) { RailThread(x: RailTaskHead.thread) }
+                .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity), reduceMotion: reduceMotion))
+            }
+        }
+    }
+}
+
+/// 一组的组头：同那一行一样的字、一样的位置（`SessionRailCell`），行首是其中有一条在跑的记号，行尾是这件任务做完了几步。
+private struct RailTaskHead: View {
+    let items: [SessionRailRows.Item]
+    let progress: TaskProgress?
+    @Environment(\.palette) private var palette
+
+    /// 子行的连线在组头行首记号的正中，子行从连线往里同项目底下的行一样缩进（线、一小截空、行底伸出的那一圈）。
+    static let thread = SessionRailCell.indent + SessionRailCell.mark / 2
+    static let childIndent = thread + Spacing.tight + RowMetrics.bleed - SessionRailCell.indent
+
+    var body: some View {
+        RailLine(leadWidth: SessionRailCell.mark) {
+            RailMark(running: items.contains { $0.wait == nil && $0.pulse.isRunning }, ended: false)
+        } rest: {
+            Text(verbatim: items[0].name.title).foregroundStyle(palette.ink).lineLimit(1).font(Typography.railChild)
+            Spacer(minLength: Spacing.item)
+            if let progress { Text(verbatim: "\(progress.done)/\(progress.total)").font(Typography.railNote).foregroundStyle(palette.ink3).fixedSize() }
+        }
+        .padding(.leading, SessionRailCell.indent)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: items[0].name.title))
+        .accessibilityValue(progress.map { Text("子任务 \($0.done)/\($0.total)") } ?? Text(verbatim: ""))
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 一组底下的那条竖线：挂在上一级行首图形的正中。
+private struct RailThread: View {
+    let x: CGFloat
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Capsule().fill(palette.hair).frame(width: 1).padding(.leading, x).padding(.vertical, Spacing.tight)
+    }
+}
+
+/// 一组长开、收回：从上沿往下露出、往上收进去（遮罩从上沿缩放），左右多留出行底伸出的那一圈。
+private struct RailCurtain: ViewModifier {
+    let open: Bool
+
+    func body(content: Content) -> some View {
+        content.mask { Rectangle().padding(.horizontal, -RowMetrics.bleed).scaleEffect(y: open ? 1 : 0, anchor: .top) }
     }
 }
 

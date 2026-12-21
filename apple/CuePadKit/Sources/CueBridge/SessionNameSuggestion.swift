@@ -24,7 +24,7 @@ extension Bridge {
 
     public func suggestName(for id: Session.ID) async throws -> String {
         guard let link = controls[id], let first = session(id: id)?.firstMessage else { throw BridgeError.unknownSession(id) }
-        return try await link.suggestName(from: SessionName.display(name: nil, firstMessage: first, folder: ""), in: id)
+        return try await link.suggestName(from: SessionName.display(name: nil, firstMessage: first), in: id)
     }
 }
 #endif

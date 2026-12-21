@@ -4,7 +4,7 @@
 /// - 主键是 TEXT UUID（小写），由 Swift 侧生成；
 /// - 每条记录有 `modifiedAt`（毫秒，取写入那台的钟）。合并按整条比它，后写的整条胜出（`CueStore.applyVersion`），不逐字段合：
 ///   两台差不多同时改同一条、或一台的钟快，另一台的改动整条被盖掉。例外：cards 正文分叉时落败的一段留成冲突副本、会话绑定另合
-///   （`mergingSessionBinding`），deliveryRequests 的进度另合（`DeliveryRequest.mergingProgress`），piSessionStates 的
+///   （`mergingSessionBinding`）、一边删掉的空卡对另一边有正文的，有正文的赢（`keepingContent`），deliveryRequests 的进度另合（`DeliveryRequest.mergingProgress`），piSessionStates 的
 ///   createdForTaskID、restoredAt 哪边有留哪边（restoredAt 只有旧版本还读写）；
 /// - 软删除只有 `deletedAt`；
 /// - 没有 FOREIGN KEY、UNIQUE：同步乱序送达记录，引用可能先于目标到达，
@@ -40,12 +40,24 @@ enum Schema {
     """,
     // 109：同步区全区扫描时还没扫到的记录（`unseen`，`CueStore.beginZoneScan`），只在本机
     "ALTER TABLE syncRecords ADD COLUMN unseen INTEGER;",
+    // 110：Mac 上这一轮里点开过的步骤详情只留在本机（`openedSteps`），不再随在跑的那条会话记录每步重传；会话停下时清掉（`openedStepsCleared`）。
+    // 在跑的经过里已有的详情不搬：升级步骤分不出这台是 Mac 还是手机，手机上抄的那份永远没人清；不搬只少了升级那一刻正在跑的一轮里
+    // 点开过的几份（那一轮的回答上不带，再点会重取）
+    "ALTER TABLE piSessionStates ADD COLUMN openedSteps TEXT;\n" + openedStepsCleared,
+    // 111：卡在服务器上那一版的内容（`syncedBody`、`syncedPinned`），认"真的改过内容"（`CueStore.contentChangedHere`），只在本机。
+    // 推出去之后本机没再改过的卡，服务器上那一版就是本机现在的，当场填上；升级那一刻有没推出去的改动的留空，按整条记录认
+    """
+    ALTER TABLE syncRecords ADD COLUMN syncedBody TEXT;
+    ALTER TABLE syncRecords ADD COLUMN syncedPinned INTEGER;
+    UPDATE syncRecords SET (syncedBody, syncedPinned) = (SELECT body, isPinned FROM cards WHERE cards.id = syncRecords.recordName)
+      WHERE recordType = 'cards' AND pushedModifiedAt >= (SELECT modifiedAt FROM cards WHERE cards.id = syncRecords.recordName);
+    """,
   ]
 
   static let syncRecordsTable = """
     CREATE TABLE syncRecords (
       recordName TEXT PRIMARY KEY NOT NULL, recordType TEXT NOT NULL, systemFields BLOB,
-      pushedModifiedAt INTEGER, sentDigests TEXT, unseen INTEGER
+      pushedModifiedAt INTEGER, sentDigests TEXT, unseen INTEGER, syncedBody TEXT, syncedPinned INTEGER
     ) STRICT;
     """
   static let syncRecordsIndexes = """

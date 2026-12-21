@@ -104,6 +104,83 @@ struct SendTargetTests {
         #expect(workspace.notice == nil)
     }
 
+    /// 规则 C：任务改名、绑定都不动会话；宿主把下一句交给会话之前，先把它的标题对齐到任务名。
+    @Test func 任务改名时不动会话_下一句交给它之前先对齐标题() async throws {
+        let alpha = try await open("a", in: "/work/alpha")
+        let task = try await store.createTask("修乱序", in: project.id)
+        try await store.linkCard(task.id, toSession: "a")
+        try await store.updateCard(task.id) { $0.body = "登录页白屏\n先查缓存" }
+        let renames = { alpha.commands.compactMap { $0.json["t"] as? String == "config" ? $0.json["name"] as? String : nil } }
+        #expect(renames().isEmpty, "改名与绑定不发改名")
+
+        try await rig.services.executor.start()
+        _ = try await store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "a", ref: "a"), on: TestApp.hostID)
+        try await eventually("话送到") { alpha.messages.map(\.text) == ["接着做"] }
+        let kinds = alpha.commands.compactMap { $0.json["t"] as? String }.filter { $0 == "config" || $0 == "send" }
+        #expect(renames() == ["登录页白屏"] && kinds == ["config", "send"], "先改名，再交这句：\(kinds)")
+    }
+
+    /// 规则 C：接上一条会话的进程时，把它的标题对齐到任务名。
+    @Test func 接上会话的进程时对齐标题() async throws {
+        let task = try await store.createTask("修乱序", in: project.id)
+        try await rig.runtimeRecorder(on: TestApp.hostID).update(sessionID: "b", state: .ended, title: "b")
+        try await store.linkCard(task.id, toSession: "b")
+        let beta = try await open("b", in: "/work/beta")
+        try await eventually("接上时改名") {
+            beta.commands.contains { $0.json["t"] as? String == "config" && $0.json["name"] as? String == "修乱序" }
+        }
+    }
+
+    /// 规则 C：一轮停下时，记下停下（与发通知）之前先把标题对齐到任务名：这一轮中途任务改了名（别的设备改的卡这时才到），停下记下时已改过名。
+    /// 审查 review-sync 第五轮指出只在开始时对齐，这一轮结束时的通知仍是旧名。
+    @Test func 一轮停下时先对齐标题_再记下停下() async throws {
+        let task = try await store.createTask("修乱序", in: project.id)
+        let alpha = try await open("a", in: "/work/alpha")
+        alpha.onCommand = { [weak alpha] _, command in
+            if command["t"] as? String == "config", let name = command["name"] as? String { alpha?.sendInfo(["name": name]) }
+            return ["ok": true]
+        }
+        try await store.linkCard(task.id, toSession: "a")
+        let renames = { alpha.commands.compactMap { $0.json["t"] as? String == "config" ? $0.json["name"] as? String : nil } }
+        alpha.setState(["kind": "thinking"])
+        try await eventually("在跑") { try await store.sessionState("a")?.state == .known(.thinking) }
+        try await store.updateCard(task.id) { $0.body = "登录页白屏\n先查缓存" }
+        #expect(!renames().contains("登录页白屏"), "改任务名不动会话")
+        alpha.setState(["kind": "idle"])
+        try await eventually("停下") { try await store.sessionState("a")?.state == .known(.settled) }
+        #expect(renames().last == "登录页白屏", "记下停下时已经请过改名：\(renames())")
+        try await eventually("标题跟上") { try await store.sessionState("a")?.title == "登录页白屏" }
+    }
+
+    /// 审查 review-sync 第七轮 S4、review-life L4：停下时的改名原来挡在所有会话的变化前面，Agent 不回改名时所有会话的状态与通知一起等
+    /// （Pi 10 秒，别家 60 秒）；等的时候这条会话又开了一轮，这次停下就不记。现在只压后这一条会话、至多两秒，这次停下照样记下。
+    @Test func 一轮停下时改名没回音_别的会话照常记下_这次停下至多等两秒也记下() async throws {
+        let task = try await store.createTask("修乱序", in: project.id)
+        let alpha = try await open("a", in: "/work/alpha")
+        let beta = try await open("b", in: "/work/beta")
+        alpha.onCommand = { _, command in command["t"] as? String == "config" ? nil : ["ok": true] }
+        try await store.linkCard(task.id, toSession: "a")
+        var waits: [Bool] = []
+        rig.services.sessionWaiting = { sessionID, waiting in if sessionID == "a" { waits.append(waiting) } }
+        alpha.setState(["kind": "thinking"])
+        beta.setState(["kind": "thinking"])
+        try await eventually("都在跑") {
+            let (a, b) = (try await store.sessionState("a")?.state, try await store.sessionState("b")?.state)
+            return a == .known(.thinking) && b == .known(.thinking)
+        }
+
+        let stopped = ContinuousClock.now
+        alpha.setState(["kind": "waiting_user", "title": "要运行 npm test，允许吗？"])
+        try await eventually("请了改名") { alpha.commands.contains { $0.json["t"] as? String == "config" } }
+        beta.setState(["kind": "idle"])
+        try await eventually("别的会话照常记下") { try await store.sessionState("b")?.state == .known(.settled) }
+        #expect(try await store.sessionState("a")?.state == .known(.thinking), "a 的停下压着等改名")
+        alpha.setState(["kind": "thinking"])
+        try await eventually("a 的那次停下照样记下，接着是新的一轮") { waits == [true, false] }
+        #expect(ContinuousClock.now - stopped < .seconds(5), "至多等两秒，不等到 Agent 超时")
+        try await eventually("新的一轮") { try await store.sessionState("a")?.state == .known(.thinking) }
+    }
+
     @Test func 上一步绑着会话_开始时接着发进那个会话_送达后这一步绑上_不开新会话() async throws {
         let alpha = try await open("a", in: "/work/alpha")
         try await rig.services.executor.start()
@@ -131,7 +208,7 @@ struct SendTargetTests {
 
         try await eventually("唤醒后话送到") { rig.host.extensions["a"]?.messages.isEmpty == false }
         let request = try #require(try await store.deliveryRequests().first)
-        #expect(request.target == SendTarget(kind: .piSession, name: "alpha", ref: "a") && request.mode == .known(.send))
+        #expect(request.target == SendTarget(kind: .piSession, name: "", ref: "a") && request.mode == .known(.send))
         #expect(rig.host.calls == [.resume(sessionFile: file, directory: folder.path)])
         #expect(rig.host.extensions["a"]?.messages == [SessionMessage(text: Self.text, deliveryID: request.id.uuidString)])
         #expect(workspace.notice != nil && workspace.notice?.isError == false)

@@ -61,13 +61,17 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         let turns: HostedTurns
         var threads: [String: Owner] = [:]
         var naming: [String: CodexNamingTurn] = [:]
-        var reply: Reply?
+        /// 挂着的提问各自怎么回 Codex，按提问的 `promptID`；提问本身按到达先后排在 `turns.facts.questions`，一条条答。
+        /// Codex 并行调工具时会同时发来几条批准，后来的不能盖掉前一条：那条永远等不到回答，这一轮就卡住。
+        var replies: [String: Reply] = [:]
         var unread: [String: Bool] = [:]
         var lastWords: [String: String] = [:]
         /// CuePad 发出 `turn/start` 前的时刻：它开出的一轮从这里算起。收到开始通知的时刻在负载高时可能晚于这一轮在会话文件里的回答（实测）
         var sentAt: Date?
         var ending: Task<Void, Never>?
         var skills: [(name: String, path: String)] = []
+        /// 沙箱里不经批准就能写的目录（`CodexRuntime.writable`）
+        var writable: [URL] = []
 
         init(id: Session.ID, threadID: String, driver: CodexDriver, timing: Timing) {
             self.id = id
@@ -97,7 +101,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
     public func stop() -> @concurrent @Sendable () async -> Void {
         stopped = true
         for session in tracked.values {
-            session.reply = nil
+            session.replies = [:]
             session.ending?.cancel()
         }
         let waits = tracked.values.compactMap(\.driver.rpc).map { rpc in Task { await rpc.shutdown() } }
@@ -175,6 +179,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         session.launchToken = launchToken
         processes.adopt(rpc.process, as: session.sessionID)
         attach(session, driver: driver)
+        tracked[session.id]?.writable = Self.writable(result)
         return session.id
     }
 }

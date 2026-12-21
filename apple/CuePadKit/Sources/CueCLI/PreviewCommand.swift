@@ -43,7 +43,8 @@ extension Command {
       Sendable: \(PreviewKind.supportedList); at most \(PreviewItem.maxBytes / 1_000_000) MB each. Markdown is typeset as a document; diff and patch show additions and deletions.
       Web pages are read-only, offline, and can't read other files; outsideReferences lists addresses the page refers to that are therefore missing in the preview. Delivered through iCloud sync; CuePad.app must be running.
       \(Schema.output("[\(PreviewOutput.fields.description("Preview"))]", "kind: \(PreviewKind.allCases.map(\.rawValue).joined(separator: ", "))"))
-      """
+      """,
+    preapproved: true
   ) { call in
     let paths = call.args.positionals
     guard !paths.isEmpty else { throw CLIError.usage("needs at least one <file>") }

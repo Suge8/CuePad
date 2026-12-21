@@ -329,8 +329,13 @@ final class ACPSession {
         guard params["sessionId"]?.string == sessionID else { return false }
         let isPermission = method == "session/request_permission"
         guard let ask = isPermission ? ACPAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
-        if brain != nil || isPermission && runsOnlyCuePad(params) {
-            connection?.respond(to: request, result: isPermission ? ACPAsk.allowed(params) : ask.withdrawn)
+        if brain != nil {
+            connection?.respond(to: request, result: isPermission ? ACPAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
+            return true
+        }
+        // 替你放行的 cuepad 命令只答“这一次”：对方只给“总是允许”时照常问你，那一项可能让往后别的命令也不再问
+        if isPermission, preapproves(params), let once = ACPAsk.allowed(params, always: false) {
+            connection?.respond(to: request, result: once)
             return true
         }
         decline()
@@ -338,10 +343,13 @@ final class ACPSession {
         return true
     }
 
-    /// CuePad 自己的命令行不用你批准（`SessionBrief.runsOnlyCuePad`）。命令取工具调用原始参数里的 `command`（Grok 实测如此）；不这样报的照常问。
-    private func runsOnlyCuePad(_ params: JSONValue) -> Bool {
-        guard let command = dialect.tool(params["toolCall"] ?? [:]).input["command"]?.string else { return false }
-        return brief?.runsOnlyCuePad(command) == true
+    /// CuePad 命令行里不用批准的命令（`SessionBrief.preapproves`）。只认跑命令的工具（ACP 的 `kind` 是 `execute`），命令取它原始参数里的 `command`
+    /// （Grok 1.0.92 实测：`run_terminal_command` 如此报）。不经 `dialect.tool` 取：它把 Grok 经 `use_tool` 调的 MCP 工具换成那个工具与它的参数，
+    /// 用户装的哪个 MCP 工具有个叫 `command` 的参数，就会被当成命令。不这样报的照常问。
+    private func preapproves(_ params: JSONValue) -> Bool {
+        let call = params["toolCall"] ?? [:]
+        guard call["kind"]?.string == "execute", let command = call["rawInput"]?["command"]?.string, let brief, let cwd else { return false }
+        return brief.preapproves(command, writable: SessionBrief.writable(in: cwd))
     }
 
     private func ended() {

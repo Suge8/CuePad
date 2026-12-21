@@ -29,6 +29,7 @@ flowchart TB
   Services --> CueStore & CueSync & CueBridge & CueEditor
   Extensions --> CueStore
   CueCLI --> CueStore & CueAgent & CueScreen
+  CueBridge --> CueCLI
 ```
 
 | Module | Platforms | What it owns |
@@ -40,7 +41,7 @@ flowchart TB
 | `CueAgent` | all | Cue's tools and prompts, served to an agent over MCP by `cuepad mcp` (`CueMCPServer`, `CueTools`). |
 | `CueBridge` | macOS | Talks to the coding agents: discovers and installs them, starts and drives sessions, reads their history files, and tidies shared skills and global rules across their config folders when you ask (Skills & rules page). One runtime per agent (`AgentKind`, facts in each `*+Facts.swift`). |
 | `CueScreen` | macOS | Turns a Simulator or app window into a local web page (`cuepad live`). |
-| `CueCLI` | macOS | The `cuepad` command that agents call to read and write the library. |
+| `CueCLI` | macOS | The `cuepad` command that agents call to read and write the library (`Sources/cuepad` is only its entry point). Each command says whether an agent in a hosted session may run it without asking the user (`Command.preapproved`); `CueBridge` reads that to answer for the user. |
 | `App/Sources/Services` | all | `AppServices` wires everything for one process: store, sync, relay, Cue, notifications, updates. |
 | `App/Sources/UI` | all | SwiftUI. `Workspace` is the UI-side state for one window. `UI/Debug` is compiled only into Debug builds (demo library, scripted scenes). |
 | `relay/` | Linux server | Bun service behind `relay.cue-pad.com`; protocol in `relay/server.ts`. |
@@ -72,6 +73,7 @@ flowchart LR
 - **Agents run on the Mac.** `CueBridge` starts each agent as a child process and speaks its native protocol: Pi through a bundled extension over a Unix socket (`PiWire`, see `apple/CuePadKit/Sources/CueBridge/README.md`), Claude Code through its stream-JSON mode, Codex through its app-server JSON-RPC (`CodexRPC`), OpenCode through its local HTTP server, and Grok Build, dsh and Antigravity through the Agent Client Protocol (`ACPConnection`). Agents write back through the `cuepad` command and the MCP tools. The phone never talks to an agent directly; it edits the library, and the Mac acts on the change.
 - **Cue** is the assistant that watches sessions for you. It runs on one of the agents (its "brain", `BrainSession`) with CuePad's tools only; `CueKeeper` decides when to wake it, and `CueTier` is how much a session hands over to it.
 - **Live preview** shows a Mac dev server or window on the phone over the local network through an encrypted tunnel (`LiveTunnel`, `ScreenServer`).
+- **Live preview and the sandbox.** An agent in a hosted session opens and drives its preview without asking you (`cuepad live`, `live eval`, `live click` …; `Command.preapproved`). `cuepad live` opens only addresses on this Mac or the local network, read the way the web engine reads them (`LiveAddress.isLocal`). But the preview follows redirects, and scripts on a local page can request any URL, so "local addresses only" doesn't stop traffic leaving the Mac: for a Codex sandbox with networking off, the preview is a way out that nobody is asked about. The preview is a browser; that is what it is for. What it won't do is hand anything but web addresses to the system (no `file://`, no schemes an app claims), so a page can't start a program the agent built. The web addresses it does hand over open as any link would: in your default browser, signed in as you, or straight in an installed app that claims that domain (universal links).
 
 ## Glossary
 

@@ -31,12 +31,20 @@ final class AppServices {
     let cue: CueService
     /// 会话桥亲眼看到一个本机会话转成等你（true）或离开等你（false），交给头像（`CueWatch.sessionWaiting`）
     @ObservationIgnored var sessionWaiting: ((_ sessionID: String, _ waiting: Bool) -> Void)?
+    /// 开活预览的隧道口（手机远看的入口）
+    @ObservationIgnored var openLiveTunnel = LiveTunnel.Server.open
     #endif
 
     let settings: AppSettings
     private(set) var startupIssues: [StartupIssue] = []
 
     @ObservationIgnored let location: LibraryLocation
+    /// 在跑的步最近向 Mac 取回的详情（`fetchStep`）
+    @ObservationIgnored let fetchedSteps = {
+        let cache = NSCache<NSString, FetchedStep>()
+        cache.totalCostLimit = 8 << 20
+        return cache
+    }()
     let diagnostics: Diagnostics
 
     enum SyncSource {
@@ -52,7 +60,11 @@ final class AppServices {
     @ObservationIgnored lazy var liveSignaling: (any VoiceSignaling)? = relay
     @ObservationIgnored let liveEvents = AsyncStream<VoiceRelayEvent>.makeStream()
     #if os(iOS)
-    @ObservationIgnored private(set) lazy var liveRemote = LiveRemote(store: store, settings: settings) { [weak self] in self?.liveSignaling }
+    @ObservationIgnored private(set) lazy var liveRemote = LiveRemote(
+        store: store, settings: settings, cloud: { [weak self] in self?.syncing.state.status ?? .idle }, online: { [weak self] in self?.online ?? true }
+    ) { [weak self] in
+        self?.liveSignaling
+    }
     #endif
     @ObservationIgnored private(set) lazy var syncing = SyncDriver(
         engine: sync, status: syncStart, store: store, timing: timing, speechClock: speechClock, localHost: speechClock.moment.localHost, tasks: tasks,
@@ -78,6 +90,9 @@ final class AppServices {
 
     @ObservationIgnored let tasks: Followers
     var hasOpenDeliveries = false
+    /// 有没有网（`NetworkReturns.online`，`followNetwork` 跟着）：Mac 没网时中转连不上也不按节奏拉（`SyncPoller.Cadence.mac`）；
+    /// 手机远看照它说问不到 Mac 的原因（`LiveRemote.unreached`）
+    var online = true
     @ObservationIgnored let viewer: ViewerKeeper
     @ObservationIgnored var backgroundFlushes: [UUID: @MainActor () async -> Void] = [:]
 
@@ -144,7 +159,7 @@ final class AppServices {
 
     #if os(macOS)
     init(location: LibraryLocation, defaults: UserDefaults, sync: SyncSource, mac: MacDependencies) throws {
-        let store = try CueStore(location: location, timing: mac.timing)
+        let store = try CueStore(location: location, timing: mac.timing, host: mac.hostID)
         try Self.launch(store, on: mac.hostID, bridge: mac.bridge)
         self.store = store
         settings = AppSettings(defaults: defaults)

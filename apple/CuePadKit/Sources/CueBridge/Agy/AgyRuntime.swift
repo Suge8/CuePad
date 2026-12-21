@@ -196,7 +196,7 @@ public final class AgyRuntime: AgentRuntime {
                 guard let id = info["sessionId"]?.string, let cwd = info["cwd"]?.string,
                       let updated = info["updatedAt"]?.string.flatMap(Self.date) else { return nil }
                 let title = info["title"]?.string
-                let shown = SessionName.display(name: title, firstMessage: nil, folder: URL(filePath: cwd).lastPathComponent)
+                let shown = SessionName.display(name: title, firstMessage: nil)
                 return (IndexedSession(id: id, path: Self.path(id), cwd: cwd, title: shown, lastActivityAt: updated, agent: .agy), title)
             }
             cursor = page["nextCursor"]?.string

@@ -11,27 +11,32 @@ struct StepRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var opened: Opened?
     @State private var fetching: UUID?
+    /// 这一步同时只有一个取详情的请求在路上：在路上时调用又变了只记下，回来后再按最新的调用取一次（`refresh`）
+    @State private var asking: UUID?
+    @State private var behind = false
 
-    enum Opened: Equatable { case loading, ready(ToolCallDetail), missing(String) }
+    /// refreshing：Agent 往展开着的这一步又并进了调用，照旧显示并进前的详情，等按新调用取回的换上
+    enum Opened: Equatable { case loading, ready(ToolCallDetail), refreshing(ToolCallDetail), missing(String) }
 
     var body: some View {
-        if item.calls != nil, services.holdsSteps(of: session) || message != nil {
+        if let calls = item.calls {
             Fold(open: Binding { opened != nil } set: { $0 ? open() : close() }) {
                 row(open: opened != nil)
             } content: {
                 switch opened {
-                case .ready(let detail): if beyondTitle(detail).isEmpty { note(Text("这一步没有更多内容")) } else { StepDetail(detail: beyondTitle(detail)) }
+                case .ready(let detail), .refreshing(let detail): if beyondTitle(detail).isEmpty { note(Text("这一步没有更多内容")) } else { StepDetail(detail: beyondTitle(detail)) }
                 case .missing(let why): note(Text(why))
                 case .loading: if !services.holdsSteps(of: session) { note(Text("正在从 Mac 取").shimmering()) }
                 case nil: EmptyView()
                 }
             }
             .task {
-                guard message != nil, DebugHooks.stepOpen == index, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+                guard DebugHooks.stepOpen == calls.first, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
                 open()
             }
             .onChange(of: item.detail) { if let detail = item.detail { land(.ready(detail), over: .missing(Self.late)) } }
-            .task(id: fetching) { if fetching != nil { await fetch() } }
+            .onChange(of: item.calls) { if opened != nil { refresh() } }
+            .task(id: fetching) { if let fetching { await fetch(fetching) } }
         } else {
             row(open: nil)
         }
@@ -54,18 +59,28 @@ struct StepRow: View {
     }
 
     private func open() {
-        if let detail = item.detail { return opened = .ready(detail) }
+        if let detail = atHand { return opened = .ready(detail) }
         opened = .loading
         fetching = UUID()
     }
 
+    private func refresh() {
+        if let detail = atHand, let shown = opened { return land(.ready(detail), over: shown) }
+        opened = opened?.shown.map(Opened.refreshing) ?? .loading
+        if asking != nil { behind = true } else { fetching = UUID() }
+    }
+
+    /// 不用再向 Mac 要的：记录上带着的，或这几次调用上次取回、还留在内存里的
+    private var atHand: ToolCallDetail? { item.detail ?? item.calls.flatMap { services.fetchedStep($0, of: session) } }
+
     private func close() {
         fetching = nil
+        behind = false
         opened = nil
     }
 
     private var titleIsCommand: Bool {
-        if case .ready(let detail) = opened { detail.command?.trimmingCharacters(in: .whitespacesAndNewlines) == item.target } else { false }
+        opened?.shown?.command?.trimmingCharacters(in: .whitespacesAndNewlines) == item.target
     }
 
     private func beyondTitle(_ detail: ToolCallDetail) -> ToolCallDetail {
@@ -77,29 +92,51 @@ struct StepRow: View {
     private static var late: String { String(localized: "详情没同步过来，再点一次") }
 
     private func land(_ fetched: Opened, over waited: Opened = .loading) {
-        guard opened == .loading || opened == waited else { return }
+        guard opened == .loading || opened?.refreshing == true || opened == waited else { return }
         withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { opened = fetched }
     }
 
-    private func fetch() async {
-        do {
-            #if os(macOS)
-            if services.holdsSteps(of: session) {
-                let detail = try await AppServices.stepDetail(item.calls ?? [], of: session.sessionID, in: services.store, runtimes: services.runtimes)
-                try Task.checkCancellation()
-                land(.ready(detail))
-                return
-            }
-            #endif
-            guard let message else { return }
-            try await services.fetchStep(index, of: message, in: session)
-            try await Task.sleep(for: .seconds(10))
+    private func fetch(_ id: UUID) async {
+        asking = id
+        let fetched: Result<ToolCallDetail?, any Error>
+        do { fetched = .success(try await ask()) } catch { fetched = .failure(error) }
+        if asking == id { asking = nil }
+        if Task.isCancelled { return }
+        if behind {
+            behind = false
+            if case .success(let detail?) = fetched { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { opened = .refreshing(detail) } }
+            fetching = UUID()
+            return
+        }
+        switch fetched {
+        case .success(let detail?): land(.ready(detail))
+        case .success(nil):
+            guard (try? await Task.sleep(for: .seconds(10))) != nil else { return }
             land(.missing(Self.late))
-        } catch is CancellationError {
-        } catch {
-            land(.missing(ShownText(error).text))
+        case .failure(let error): land(.missing(ShownText(error).text))
         }
     }
+
+    /// 回答上的一步（与会话所在的 Mac 还是旧版时）交回空：详情随那条记录同步过来，在 `item.detail` 上落下
+    private func ask() async throws -> ToolCallDetail? {
+        #if os(macOS)
+        if services.holdsSteps(of: session) {
+            return try await AppServices.stepDetail(item.calls ?? [], of: session.sessionID, in: services.store, runtimes: services.runtimes)
+        }
+        #endif
+        return try await services.fetchStep(index, calls: item.calls ?? [], of: message, in: session)
+    }
+}
+
+extension StepRow.Opened {
+    var shown: ToolCallDetail? {
+        switch self {
+        case .ready(let detail), .refreshing(let detail): detail
+        case .loading, .missing: nil
+        }
+    }
+
+    var refreshing: Bool { if case .refreshing = self { true } else { false } }
 }
 
 private struct StepDetail: View {

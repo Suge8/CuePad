@@ -17,6 +17,7 @@ extension DebugScene {
         await running("演示 Pi 会话") {
             try await keepDemoPresence(services.store)
             try await seedSessions(services)
+            try await seedApprovals(services)
         }
     }
 
@@ -26,6 +27,7 @@ extension DebugScene {
         guard !live.contains(where: { $0.state.hostID == "demo-mac" }) else { return }
         let projects = try await store.projects()
         func project(_ name: String) -> UUID? { projects.first { $0.name == name }?.id }
+        let tasks = try await seedTaskSessions(store)
         let recorder = demoRecorder(store)
         let sessions: [(String, WorkState, String?, String?, DemoRecap)] = [
             ("atlas", .tool, "bash · pnpm test -- scheduler", String(localized: "圆桌", table: "Demo"), DemoRecap(
@@ -38,13 +40,13 @@ extension DebugScene {
                     promptID: "demo-prompt", kind: .select, text: String(localized: "要覆盖 public/feed.xml 吗？", table: "Demo"), options: [String(localized: "覆盖", table: "Demo"), String(localized: "另存为 feed-full.xml", table: "Demo"), String(localized: "取消", table: "Demo")]))),
             ("cuepad", .thinking, nil, "CuePad", DemoRecap(
                 lastPrompt: String(localized: "先跑一遍全部测试", table: "Demo"), lastReply: String(localized: "全部通过，共 214 个。", table: "Demo"), pendingPrompt: String(localized: "看看投送队列超时的那个 bug", table: "Demo"))),
-            ("notes-edit", .waitingForUser, String(localized: "编辑提交说明", table: "Demo"), nil, DemoRecap(
+            ("notes-edit", .waitingForUser, String(localized: "编辑提交说明", table: "Demo"), "CuePad", DemoRecap(
                 lastPrompt: String(localized: "写一段提交说明", table: "Demo"),
                 question: Question(promptID: nil, kind: .unknown("editor"), text: String(localized: "编辑提交说明\n在编辑器里改好后保存", table: "Demo")))),
             ("rename", .waitingForUser, String(localized: "新分支叫什么？", table: "Demo"), "CuePad", DemoRecap(
                 lastPrompt: String(localized: "把这批改动挪到新分支上", table: "Demo"),
                 question: Question(promptID: "demo-text", kind: .text, text: String(localized: "新分支叫什么？", table: "Demo")))),
-            ("deploy", .waitingForUser, String(localized: "部署到生产吗？", table: "Demo"), nil, DemoRecap(
+            ("deploy", .waitingForUser, String(localized: "部署到生产吗？", table: "Demo"), String(localized: "圆桌", table: "Demo"), DemoRecap(
                 lastPrompt: String(localized: "测试都过了就部署", table: "Demo"),
                 question: Question(promptID: "demo-confirm", kind: .confirm, text: String(localized: "部署到生产吗？\n会替换当前线上的 1.4.2", table: "Demo")))),
             ("review", .delegating, nil, nil, DemoRecap(lastPrompt: String(localized: "让子代理分头审查这两个分支", table: "Demo"))),
@@ -62,19 +64,18 @@ extension DebugScene {
         ]
         let history: [(String, String?, Recap)] = [
             ("landing-copy", String(localized: "旅行", table: "Demo"), Recap(lastPrompt: String(localized: "把首页标题换成新文案", table: "Demo"), lastReply: String(localized: "改好了，首页标题现在是「把想法写成卡片」。", table: "Demo"))),
+            ("keychain-old", "CuePad", Recap(lastPrompt: String(localized: "钥匙串读不到令牌，先查日志", table: "Demo"), lastReply: String(localized: "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。", table: "Demo"))),
             ("weekly", nil, Recap(lastPrompt: String(localized: "汇总这周的提交", table: "Demo"), lastReply: String(localized: "这周 23 个提交，主要是同步和 Agent 页。", table: "Demo"))),
             ("pricing", String(localized: "个人网站", table: "Demo"), Recap(lastPrompt: String(localized: "重做定价区，三档在窄屏别挤成两行", table: "Demo"), lastReply: String(localized: "改好了，网页、对比表、宽屏截图和改动说明都发给你了。", table: "Demo"))),
         ]
+        // 历史会话直接写成已结束：先写活着再结束的话，宿主补任务那一处（`ensureSessionTask`）会给每条各建一件空任务，演示里就没有"没任务的历史会话"了
         for index in 1...3 {
-            let id = "flow-\(index)"
-            _ = try await recorder.update(sessionID: id, state: .settled, detail: nil, title: "flow \(index)", directory: "flow", projectID: nil)
-            try await recorder.end(sessionID: id)
+            _ = try await recorder.update(sessionID: "flow-\(index)", state: .ended, detail: nil, title: "flow \(index)", directory: "flow", projectID: nil)
         }
         for (id, name, recap) in history {
             _ = try await recorder.update(
-                sessionID: id, state: .settled, detail: nil, title: id, directory: id, projectID: name.flatMap(project), agent: demoAgents[id])
+                sessionID: id, state: .ended, detail: nil, title: id, directory: id, projectID: name.flatMap(project), agent: demoAgents[id])
             try await store.writeTranscript(SessionTranscript(sessionID: id, messages: [], recap: recap))
-            try await recorder.end(sessionID: id)
         }
         let since: [String: TimeInterval] = [
             "deploy": 21, "rename": 14, "homepage": 9, "notes-edit": 4, "atlas": 3, "cuepad": 5, "review": 4.5, "migrate": 9, "billing": 19, "gateway": 7, "keychain": 26, "scratch": 2, "docs": 6,
@@ -133,6 +134,9 @@ extension DebugScene {
         _ = try await demoRecorder(store, host: "demo-mini").update(
             sessionID: "relay", state: .settled, title: "relay", directory: "relay", times: SessionTimes(stateSince: .now.addingTimeInterval(-32 * 60), busySince: nil))
         try await seedChats(store)
+        if args.layoutOpts.stepAgain {
+            Task { await running("演示 Agent 又跑一次类型检查") { try await runTypeCheckAgain(store) } }
+        }
         if args.longChat { try await seedLongChat(store, project: project("CuePad")) }
         try await store.writeTranscript(SessionTranscript(
             sessionID: "notes",
@@ -143,7 +147,8 @@ extension DebugScene {
         if args.driveOpts.command, let atlas = states.first(where: { $0.sessionID == "atlas" }) {
             _ = try await services.store.requestDelivery("/compact", to: atlas.target, on: atlas.hostID, mode: .command)
         }
-        try await seedTaskStates(store, projects: projects)
+        try await seedTaskStates(store, projects: projects, tasks: tasks)
+        try await settleDemoHosts(services)
         if let relay = states.first(where: { $0.sessionID == "relay" }) {
             _ = try await services.store.requestDelivery(String(localized: "顺便备份一下线上数据库", table: "Demo"), to: relay.target, on: relay.hostID, mode: .send)
             try await relayLaterTurn(store)
@@ -161,6 +166,7 @@ extension DebugScene {
                     ? .failed(ShownText(SendError.sessionNotOnThisMac(request.target.name))) : .succeeded
             }
             try await relayExecutor?.start()
+            try await seedDepartures(store, services: services, projects: projects)
         }
         if let atlas = states.first(where: { $0.sessionID == "atlas" }) {
             _ = try await services.store.requestDelivery(String(localized: "改完再看看登录回调那个超时", table: "Demo"), to: atlas.target, on: atlas.hostID)

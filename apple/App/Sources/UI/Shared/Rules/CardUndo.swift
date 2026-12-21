@@ -26,11 +26,11 @@ extension CueStore {
         }
     }
 
-    func completing(_ id: UUID, at moment: Speech.Moment) async throws -> (status: TaskStatus, undo: Undo?, unreached: [SessionState]) {
+    func completing(_ id: UUID) async throws -> (status: TaskStatus, undo: Undo?, stays: Bool) {
         let done = try card(id)?.completedAt != nil
-        let (status, unreached) = try completeTask(id, sleepingAt: moment)
-        guard !done, status == .done, let time = try card(id)?.completedAt else { return (status, nil, unreached) }
-        return (status, { try await self.uncompleteTask(id, completedAt: time) }, unreached)
+        let (status, stays) = try completeTask(id, stoppingBusy: true)
+        guard !done, status == .done, let time = try card(id)?.completedAt else { return (status, nil, stays) }
+        return (status, { try await self.uncompleteTask(id, completedAt: time) }, stays)
     }
 
     func trashing(_ ids: [UUID]) async throws -> Undo {

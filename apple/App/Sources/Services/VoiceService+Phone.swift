@@ -23,9 +23,9 @@ import UIKit
 extension VoiceService {
     func start() async throws {
         guard canStart else { throw VoiceIssue.busy }
-        guard let signaling else { issue = .relayUnsupported; throw VoiceIssue.relayUnsupported }
+        guard let signaling else { issue = .relayUnreachable; throw VoiceIssue.relayUnreachable }
         guard case .ready(let local) = signaling.voiceAvailability else {
-            let reason: VoiceIssue = signaling.voiceAvailability == .unsupported ? .relayUnsupported : .macUnavailable
+            let reason: VoiceIssue = signaling.voiceAvailability == .unsupported ? .relayUnsupported : .relayUnreachable
             issue = reason
             throw reason
         }
@@ -241,7 +241,8 @@ extension VoiceService {
         switch error {
         case VoicePeerError.microphoneDenied: .ended(.permissionDenied)
         case VoiceSignalError.unsupported: .relayUnsupported
-        case VoiceSignalError.peerUnavailable, VoiceSignalError.unavailable: .macUnavailable
+        case VoiceSignalError.peerUnavailable: .macUnavailable
+        case VoiceSignalError.unavailable: .relayUnreachable
         case VoiceSignalError.expired: .ended(.timedOut)
         default: .ended(.mediaFailed)
         }

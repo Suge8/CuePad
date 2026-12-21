@@ -9,7 +9,7 @@ extension AppServices {
     static func makeRelay(_ source: SyncSource, _ sync: (any SyncControlling)?, device: String?) -> Relay? {
         let endpoint: URL
         switch source {
-        case .iCloud where !DebugHooks.relayOff: endpoint = URL(string: "wss://\(relayHost)/v1")!
+        case .iCloud where !DebugHooks.relayOff: endpoint = DebugHooks.relayEndpoint(URL(string: "wss://\(relayHost)/v1")!)
         case .built(_, let relay?): endpoint = relay
         default: return nil
         }

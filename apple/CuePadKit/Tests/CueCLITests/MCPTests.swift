@@ -16,7 +16,7 @@ import Testing
     private init(library: URL, arguments: [String]) throws {
       process.executableURL = try cuepadBinary()
       process.arguments = arguments
-      process.environment = ["CUEPAD_LIBRARY_DIR": library.path]
+      process.environment = [LibraryLocation.environmentKey: library.path, CueStore.hostEnvironmentKey: "mac-a"]
       process.standardInput = input
       process.standardOutput = output
       let (replies, reply) = AsyncStream<String>.makeStream()

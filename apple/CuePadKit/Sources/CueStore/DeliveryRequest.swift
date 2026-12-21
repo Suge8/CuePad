@@ -28,12 +28,13 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   case start
   case transcript
   case step
+  case liveStep
   case config
   case end
   case stop
   case retry
   case bind
-  /// 斜杠命令：正文是以 / 开头的整行，由 Agent 执行；以 Agent 可证实的受理为送达（Pi 执行了扩展命令、压缩做完；OpenCode 的模板经它的命令端点，端点执行完才回，`Slash.speaks`）。
+  /// 斜杠命令：正文是以 / 开头的整行，由 Agent 执行；以 Agent 可证实的受理为送达（Pi 执行了扩展命令、压缩做完；OpenCode 的模板经它的命令端点，端点在这一轮开始之后、跑完之前回（2.4.1 实测），`Slash.speaks`）。
   /// 不是“你说的话”：不在对话里挂气泡，带着卡片时只把卡片关联到会话；结果若在会话文件里（压缩）对话里自然有
   case command
   case quota
@@ -44,10 +45,13 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
 
   public static let toSession: Set<DeliveryMode> = [.send, .answer, .retry]
 
+  /// 对会话说的话（斜杠命令也算，改设置不算）：在路上时会话算在用，人说的会重开那件事（`reopenTasks(spokenBy:)`）。
+  public static let spoken: Set<DeliveryMode> = toSession.union([.command])
+
   public var landsAsMessage: Bool {
     switch self {
     case .send, .start: true
-    case .withdraw, .answer, .transcript, .step, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit: false
+    case .withdraw, .answer, .transcript, .step, .liveStep, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit: false
     }
   }
 
@@ -57,6 +61,25 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
 struct StepRequest: StoredJSON {
   var message: UUID
   var item: Int
+}
+
+/// `reply`：会话所在的 Mac 取回的详情，办成时写回这条请求（`DeliveryOutcome.fetched`），要它的那台从自己的请求上读；
+/// 不放进在跑的那条会话记录：那条这一轮每走一步都改、都整条重传。
+struct LiveStepRequest: StoredJSON {
+  var session: String
+  var calls: [String]
+  var reply: ToolCallDetail? = nil
+}
+
+public enum StepAddress: Equatable, Sendable {
+  case answered(message: UUID, item: Int)
+  case running(session: String, calls: [String])
+}
+
+public enum StepWrite: Equatable, Sendable {
+  case written
+  case changed
+  case gone
 }
 
 public enum DeliveryOrigin: String, Sendable, CaseIterable {
@@ -86,6 +109,9 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
   public internal(set) var coveredEndRequests: Set<UUID> = []
 
   public var isFromCue: Bool { origin == .known(.cue) }
+
+  /// 斜杠命令送到之后等会话开工的最长时间（`SessionState.caughtUp`）：不开新一轮的命令（/name）永远等不到开工；说的话不用它。
+  public static let startGrace: TimeInterval = 30
 
   public var isOpen: Bool { status.known.map(DeliveryStatus.open.contains) ?? false }
 
@@ -128,18 +154,30 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public var answer: Answer? { mode == .known(.answer) ? Answer(stored: content) : nil }
 
+  public var step: StepAddress? {
+    switch mode {
+    case .known(.step): StepRequest(stored: content).map { .answered(message: $0.message, item: $0.item) }
+    case .known(.liveStep): LiveStepRequest(stored: content).map { .running(session: $0.session, calls: $0.calls) }
+    default: nil
+    }
+  }
+
+  /// 在跑的那一步取回的详情；会话所在的 Mac 还是旧版时没有，它照旧写进在跑的那条会话记录
+  public var stepReply: ToolCallDetail? { mode == .known(.liveStep) ? LiveStepRequest(stored: content)?.reply : nil }
+
   public var config: SessionConfig? { mode == .known(.config) ? SessionConfig(stored: content) : nil }
 
   public var isRename: Bool { config?.name != nil }
 
   public enum EndKind: Equatable, Sendable {
     case explicit
-    case task(createdFor: UUID)
+    /// 随任务休眠（宿主按规则 A 发）：`createdFor` 是它最近那件事，没有任务的会话为 nil。
+    case task(createdFor: UUID?)
 
     static let explicitContent = "end"
 
     private struct TaskContent: StoredJSON {
-      let createdForTaskID: UUID
+      let createdForTaskID: UUID?
     }
 
     var stored: String {
@@ -177,6 +215,8 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
 public enum DeliveryOutcome: Sendable {
   case succeeded
+  /// 办成了，取回的在跑那一步的详情随这次办成写回请求（`DeliveryRequest.stepReply`）
+  case fetched(ToolCallDetail)
   case confirming(@Sendable (DeliveryRequest) async -> DeliveryOutcome)
   case failed(ShownText)
   case unconfirmed(ShownText)

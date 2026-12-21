@@ -111,12 +111,15 @@ extension CueStore {
     }
   }
 
+  /// 交了没答的话。一句话答了 = 交出之后，有一轮在收尾时把它记成自己答的（`answeredRequests`）：记在答复上，
+  /// 或者这一轮没说话时记在它的经过那一行（round）上。没说话的一轮记不记由值班收尾时判：做了他看得到的事才记，
+  /// 不然写一条出错的答复来答。值班认领、混沌用例的判定都读这里。
   public func cueMessagesUnanswered() throws -> [UUID] {
     try db.query(
       """
       WITH answered AS (
         SELECT lower(j.value) AS id, max(r.modifiedAt) AS at FROM cueMessages r, json_each(r.answeredRequests) j
-        WHERE r.author = 'cue' AND r.answeredRequests IS NOT NULL GROUP BY lower(j.value))
+        WHERE r.author IN ('cue', 'round') AND r.answeredRequests IS NOT NULL GROUP BY lower(j.value))
       SELECT m.id FROM cueMessages m LEFT JOIN answered a ON a.id = m.id
       WHERE m.deliveredAt IS NOT NULL AND (a.at IS NULL OR a.at < m.deliveredAt)
         AND m.author = 'you'

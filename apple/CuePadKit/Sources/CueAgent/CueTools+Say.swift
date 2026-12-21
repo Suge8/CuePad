@@ -11,10 +11,19 @@ extension CueTools {
     let config = try await config(args, of: target.session, host: host)
     let switched = config.map { "先换成 " + [$0.model.map { "\($0.provider)/\($0.id)" }, $0.thinking?.rawValue].compactMap { $0 }.joined(separator: " ") + "，再" } ?? ""
     let text = try args.required("text")
-    let request = try await store.speak(text, to: target.session, card: target.card, config: config, host: host, cue: true)
+    let request = try await store.speak(
+      text, to: target.session, card: target.card, config: config, host: host, answering: try await answering(args, in: target.session), cue: true)
     var what = request.mode == .known(.answer) ? "\(switched)回答\(target.label)的提问" : "\(switched)对\(target.label)说"
     if case .option(let option)? = request.answer?.value, Self.saidMore(text, than: option) { what += "（按开头的选项「\(option)」作答，后面的话没送）" }
     return try await spoken(request, what, tail: target.short, from: host)
+  }
+
+  /// Cue 带回的是它看过的那一问的短标识（`Question.tag`）：正是会话此刻这一问就换成它的 `promptID`，
+  /// 否则原样交给 `CueStore.speak`，对不上由它拒绝并给出现在的这一问。
+  private func answering(_ args: Args, in session: String) async throws -> String? {
+    guard let tag = args.string("question") else { return nil }
+    let current = try await store.sessionItems(sessionIDs: [session])[session]?.state.answerableQuestion
+    return current?.tag == tag ? current?.promptID : tag
   }
 
   private static func saidMore(_ text: String, than option: String) -> Bool {

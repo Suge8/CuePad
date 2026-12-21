@@ -20,7 +20,7 @@ extension CueStore {
   func trashRow(_ card: Card, at now: Date) throws -> CardChange {
     let lifted = try liftChildren(of: card, at: now)
     try db.run("UPDATE cards SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [now, card.id])
-    try withdrawFailedLaunches(of: card.id)
+    try withdrawUnclaimedLaunches(of: card.id)
     let schedules = try endCueSchedules(onTasksIn: "SELECT ?2", card.id, at: now)
     if let parent = card.parentID { try settle(around: [parent]) }
     return .trash(id: card.id, lifted: lifted, schedules: schedules)
@@ -98,14 +98,24 @@ extension CueStore {
     }
   }
 
+  /// 宿主清掉进回收站超过 `collectedEmptyLifetime` 的空任务（`collectedEmptyTask`）。之后还有设备带着对它的改动回来，按同步当成新记录存回，不丢。
+  public func purgeCollectedEmptyTasks() throws {
+    guard host != nil else { return }
+    try write {
+      _ = try purgeCards(
+        where: "deletedAt IS NOT NULL AND deletedAt < ? AND \(Self.collectedEmptyTask("cards"))", [timing.now().addingTimeInterval(-Self.collectedEmptyLifetime)])
+    }
+  }
+
   public func purgeCard(_ id: UUID) throws {
     try removingFiles { try write { try reclaimAttachments(purgeCards(where: "id = ?", [id])) } }
   }
 
+  /// 清空回收站：清的是列表里看得见的（`trashedCards`）与删掉的项目里的卡；宿主自动收的空任务不在列表里，不随它清。
   public func emptyTrash() throws {
     try removingFiles { try write {
       let orphaned = try purgeCards(
-        where: "deletedAt IS NOT NULL OR projectID IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL)")
+        where: "(deletedAt IS NOT NULL AND NOT \(Self.collectedEmptyTask("cards"))) OR projectID IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL)")
       try dropProjects(db.query("SELECT id FROM projects WHERE deletedAt IS NOT NULL") { $0.uuid(0) })
       return try reclaimAttachments(orphaned)
     } }

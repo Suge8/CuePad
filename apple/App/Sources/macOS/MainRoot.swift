@@ -9,6 +9,8 @@ struct MainRoot: View {
     var body: some View {
         content
             .modifier(CueRelayStage(workspace: workspace))
+            // 调试画面盖的那一层也在 PaletteProvider 里面：配色与验收开关（`-CuePadReduceMotion` 这些）从那里传下去，挂在外面它们收不到
+            .debugScene(workspace)
             .modifier(PaletteProvider())
             .onChange(of: services.settings.theme, initial: true) { _, theme in
                 NSApp.appearance = switch theme {
@@ -17,7 +19,6 @@ struct MainRoot: View {
                 case .dark: NSAppearance(named: .darkAqua)
                 }
             }
-            .debugScene(workspace)
             .cueOpening()
             .pageActive(!services.viewer.covered)
     }

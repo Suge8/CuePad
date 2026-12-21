@@ -53,7 +53,7 @@ struct SyncAccountTests {
 
         await cloud.setAccount(.couldNotDetermine)
         accountChanges.post(name: .CKAccountChanged, object: nil)
-        try await eventually("提示暂不可用") { services.syncing.state.status == .accountUnavailable }
+        try await eventually("提示认不清") { services.syncing.state.status == .accountUnconfirmed }
         let waiting = try await workspace.createCard(body: "认不清时记的", in: Project.defaultID)
         await services.upload(waiting.id)
         #expect(await !cloud.saved.contains(name(waiting)))

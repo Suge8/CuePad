@@ -19,8 +19,11 @@ extension LivePhoneFlowTests {
         var sent: LiveSignal.Sent?
         var door: (addresses: [LiveTunnel.Address], port: UInt16)?
         var opened = false
+        var doorFails = false
         var present = true
         var connected = true
+        var isDown = false
+        var supported = true
         var drops = false
         var revealed: [String] = []
         var returned: [String] = []
@@ -42,19 +45,19 @@ extension LivePhoneFlowTests {
             server?.cancel()
             let ticket = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
             let shown = shown
-            let server = try LiveTunnel.Server(key: key) { request in
+            let (server, entrance) = try await LiveTunnel.Server.open(key: key) { request in
                 guard request.ticket == ticket else { return .ticket }
                 if request.port == 0 { return .probe }
                 return shown.withLock { $0.contains(request.port) } ? .open(host: "127.0.0.1", port: port) : .refused
             }
-            door = ([.init(host: "127.0.0.1", prefix: 8)], try await server.start())
+            door = ([.init(host: "127.0.0.1", prefix: 8)], entrance)
             self.ticket = ticket
             self.server = server
         }
 
         func close() { server?.cancel() }
         var answer: (VoiceRelayEvent) -> Void = { _ in }
-        var voiceAvailability: VoiceRelayAvailability { connected ? .ready(endpoint: local) : .unavailable }
+        var voiceAvailability: VoiceRelayAvailability { !supported ? .unsupported : connected ? .ready(endpoint: local) : .unavailable }
         var voiceEvents: AsyncStream<VoiceRelayEvent> { AsyncStream { _ in } }
         var liveTunnelKey: SymmetricKey? { key }
 
@@ -88,8 +91,9 @@ extension LivePhoneFlowTests {
                 throw VoiceSignalError.peerUnavailable
             }
             opened = open
-            let door = open ? door.map { LiveSignal.Door(entrance: .init(addresses: $0.addresses, port: $0.port, ticket: ticket), ports: pages.compactMap(\.port)) } : nil
-            let reply = VoiceSignalPayload.live(signal: .pages(request: request, session: sessionID, pages: pages, serving: found ?? pages, sent: sent, door: door))
+            let door = open && !doorFails ? door.map { LiveSignal.Door(entrance: .init(addresses: $0.addresses, port: $0.port, ticket: ticket), ports: pages.compactMap(\.port)) } : nil
+            let reply = VoiceSignalPayload.live(signal: .pages(
+                request: request, session: sessionID, pages: pages, serving: found ?? pages, sent: sent, door: door, doorFailed: open && doorFails))
             answer(.received(.init(header: header(reply, from: endpoint, to: local), payload: reply)))
         }
     }

@@ -19,7 +19,10 @@ extension ACPSession: HostedSession {
                 config.executable, environment: config.launchEnvironment(adding: setup.environment), directory: config.workingDirectory, timing: config.timing)
             brainSetup = (config, setup)
             try await openBrain()
-            try await configure(model: config.model, effort: config.effort)
+            do { try await configure(model: config.model, effort: nil) } catch HostedSessionError.rejected(let message) {
+                throw HostedSessionError.modelUnusable(message)
+            }
+            try await configure(model: nil, effort: config.effort)
         } catch {
             await brain.abandon(stop())
             throw error
@@ -58,6 +61,12 @@ extension ACPSession: HostedSession {
         try await openBrain()
         let (model, effort) = configured
         if model != nil || effort != nil { try await configure(model: model, effort: effort) }
+    }
+
+    func configure(model: String?, effort: ThinkingLevel?) async throws {
+        do { try await choose(model: model, effort: effort) } catch ACPError.server(ACPError.invalidParams, let message) {
+            throw HostedSessionError.rejected(message)
+        }
     }
 
     func stop() -> @concurrent @Sendable () async -> Void {

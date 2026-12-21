@@ -35,7 +35,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case cold, warm
     case declined, mac, yourAnswer, above, floated, earlier, recent
     case reply, remoteMac
-    case livePreview, phoneWidth, openInBrowser, pickElement, enlarge, shrink
+    case livePreview, phoneWidth, external, pickElement, enlarge, shrink
     case call, microphone, muted
     case fast
     case attachment
@@ -156,7 +156,7 @@ nonisolated enum Icon: Hashable, Sendable {
         case .remoteMac: .ink("mac")
         case .livePreview: .ink("window.play")
         case .phoneWidth: .ink("phone")
-        case .openInBrowser: .ink("external")
+        case .external: .ink("external")
         case .pickElement: .ink("pointer")
         case .enlarge: .ink("enlarge")
         case .shrink: .ink("shrink")

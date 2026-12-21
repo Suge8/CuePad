@@ -3,7 +3,7 @@ import Foundation
 
 extension CueStore {
   static let lineOrder = "createdAt, id"
-  private static let scheduled = "remindAt IS NOT NULL AND deletedAt IS NULL"
+  static let scheduled = "remindAt IS NOT NULL AND deletedAt IS NULL"
   private static let kept = "remindAt IS NULL AND deletedAt IS NULL"
 
   @discardableResult

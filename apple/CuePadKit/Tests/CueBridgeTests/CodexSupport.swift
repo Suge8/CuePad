@@ -32,6 +32,8 @@ struct CodexHome {
     let model: FakeModel
     /// 会话用的模型：缺省 gpt-5.5（工具是普通的函数 `exec_command`），gpt-6-luna 一档走代码模式的 `exec`
     let modelName: String
+    /// 会话里的命令（cuepad）用的资料库：缺省是这个目录下的 library
+    let library: URL
     var home: URL { root.appending(path: "codex", directoryHint: .isDirectory) }
     var work: URL { root.appending(path: "work", directoryHint: .isDirectory) }
     var sockets: URL { root.appending(path: "s", directoryHint: .isDirectory) }
@@ -44,7 +46,7 @@ struct CodexHome {
         return pinnedCodex.environment(home: root.appending(path: "user"), [
             "XDG_CONFIG_HOME": path("xdg/config"), "XDG_DATA_HOME": path("xdg/data"),
             "XDG_STATE_HOME": path("xdg/state"), "XDG_CACHE_HOME": path("xdg/cache"), "CLAUDE_CONFIG_DIR": path("claude"),
-            "OPENCODE_CONFIG_DIR": path("opencode"), "PI_CODING_AGENT_DIR": path("pi"), "CUEPAD_LIBRARY_DIR": path("library"),
+            "OPENCODE_CONFIG_DIR": path("opencode"), "PI_CODING_AGENT_DIR": path("pi"), "CUEPAD_LIBRARY_DIR": library.path,
             "CODEX_HOME": home.path, "CUEPAD_PI_SOCKET_DIR": sockets.path, Self.keyVariable: "fake",
         ].merging(Self.deadProxy) { $1 })
     }
@@ -58,11 +60,12 @@ struct CodexHome {
     }()
     static let keyVariable = "CUEPAD_FAKE_MODEL_KEY"
 
-    init(model: FakeModel, modelName: String = codexTestModel) throws {
+    init(model: FakeModel, modelName: String = codexTestModel, library: URL? = nil) throws {
         try pinnedCodex.require()
         root = try makeTempDirectory()
         self.model = model
         self.modelName = modelName
+        self.library = library ?? root.appending(path: "library")
         for directory in [home, work, root.appending(path: "user")] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
@@ -130,10 +133,10 @@ struct CodexHome {
 
 @MainActor
 func withCodexRig(
-    approvals: String = "never", model: String = codexTestModel, readFault: CodexReadFault.Mode? = nil, timing: Timing = noDeadline,
+    approvals: String = "never", model: String = codexTestModel, readFault: CodexReadFault.Mode? = nil, library: URL? = nil, timing: Timing = noDeadline,
     _ body: (CodexRig) async throws -> Void
 ) async throws {
-    let rig = try await CodexRig(approvals: approvals, model: model, readFault: readFault, timing: timing)
+    let rig = try await CodexRig(approvals: approvals, model: model, readFault: readFault, library: library, timing: timing)
     do {
         try await body(rig)
     } catch {
@@ -162,9 +165,9 @@ final class CodexRig {
     var model: FakeModel { codex.model }
 
     init(
-        approvals: String = "never", model: String = codexTestModel, readFault: CodexReadFault.Mode? = nil, timing: Timing = noDeadline
+        approvals: String = "never", model: String = codexTestModel, readFault: CodexReadFault.Mode? = nil, library: URL? = nil, timing: Timing = noDeadline
     ) async throws {
-        let codex = try CodexHome(model: try await FakeModel(), modelName: model)
+        let codex = try CodexHome(model: try await FakeModel(), modelName: model, library: library)
         let bridge = Bridge(socketDirectory: codex.sockets)
         let locator = codex.locator
         let fault = try readFault.map { try CodexReadFault(around: pinnedCodex.executable, in: codex.root, mode: $0) }

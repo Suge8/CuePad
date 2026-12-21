@@ -50,7 +50,9 @@ final class Relay {
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var owesRing = false
     @ObservationIgnored private var wanted = false
-    @ObservationIgnored private var downSince: ContinuousClock.Instant?
+    private var downSince: ContinuousClock.Instant?
+    /// 连接失败了（第一次就失败也算），还在按退避重连：Mac 据此闲着也按节奏拉（`SyncPoller.Cadence.mac`），手机远看据此说连不上中转（`LiveRemote.unreached`）
+    var isDown: Bool { downSince != nil }
 
     nonisolated static let pingInterval = Duration.seconds(10)
     nonisolated static let pongLimit = Duration.seconds(5)

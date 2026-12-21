@@ -26,30 +26,6 @@ extension TaskFlowTests {
         #expect(try await store.cueBoard().active.isEmpty)
     }
 
-    @Test(arguments: ["complete", "archive", "trash"])
-    func 纯绑定的托管会话_重复关联不写入_任务完成归档删除都随之休眠(action: String) async throws {
-        let workspace = Workspace(services: rig.services)
-        let task = try await workspace.createTask("跟进语音", in: Project.defaultID)
-        let recorder = try await rig.runtimeRecorder(on: "remote-mac")
-        try await recorder.update(sessionID: "voice", state: .thinking, hosted: true)
-        let id = task.id
-        workspace.perform { try await $0.bindSession("voice", to: id) }
-        try await eventually("纯关联完成") { try await store.card(id)?.piSessionID == "voice" }
-        let first = try #require(try await store.card(id))
-        try await store.bindSession("voice", to: id)
-        #expect(try await store.card(id) == first)
-        #expect(try await store.deliveryRequests().map(\.config?.name) == ["跟进语音"], "绑定不发正文，只把名字推给会话")
-        #expect(try await TaskBoard.read(from: store).advancing.map(\.id) == [.task(id)])
-        switch action {
-        case "archive": try await workspace.archive(id)
-        case "trash": try await workspace.trash(id)
-        default: try await workspace.complete(id)
-        }
-        let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) }
-        #expect(ends.map(\.target.ref) == ["voice"], "会话归这件事：它收尾，会话就休眠")
-        #expect(try await store.sessionItems(sessionIDs: ["voice"])["voice"]?.state.state == .known(.thinking))
-    }
-
     #if os(macOS)
     @Test func 自己创建的会话_清理投送并重开后仍收尾_执行前新借用阻止自动结束_明确结束仍有效() async throws {
         try await rig.offersPi()
@@ -76,15 +52,14 @@ extension TaskFlowTests {
             #expect(try await phone.services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
         }
         try await phoneWorkspace.complete(task.id)
-        let end = try #require(try await phone.services.store.deliveryRequests().first { $0.mode == .known(.end) })
-        for id in [task.id, end.id] {
-            let row = try #require(try await phone.services.store.syncRow(recordName: id.uuidString.lowercased()))
-            #expect(try await services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
-        }
+        #expect(try await phone.services.store.deliveryRequests().allSatisfy { $0.mode != .known(.end) }, "手机只改卡，休眠由宿主判")
+        let row = try #require(try await phone.services.store.syncRow(recordName: task.id.uuidString.lowercased()))
+        #expect(try await services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
+        let end = try #require(try await services.store.deliveryRequests().first { $0.mode == .known(.end) }, "宿主收到完成的卡，请它随任务休眠")
         let borrowed = try await reopened.createTask("继续处理语音", in: Project.defaultID)
         try await services.store.bindSession(sessionID, to: borrowed.id)
+        #expect(try await services.store.deliveryRequest(end.id) == nil, "执行前又被借去用：随任务休眠作罢，不记失败")
         try await services.executor.start()
-        #expect(try await services.store.outcome(of: end).status == .known(.failed))
         #expect(!ext.commands.contains { $0.json["t"] as? String == "end" })
         let session = try #require(try await services.store.sessionItems(sessionIDs: [sessionID])[sessionID]?.state)
         await reopened.end(session)

@@ -3,15 +3,16 @@ import CueStore
 import CueTestSupport
 import Foundation
 import Testing
+import UIKit
 @testable import CuePad
 
 @MainActor @Suite(.releasesLibraries)
 struct LivePhoneFlowTests {
     let app = TestApp()
     static let mac = "mac-live"
-    private let page = Asking()
+    let page = Asking()
 
-    private final class Asking {
+    final class Asking {
         var task: Task<Void, Never>?
     }
 
@@ -219,10 +220,13 @@ struct LivePhoneFlowTests {
             #expect(opened.count == 2 && opened.last?.revealed == 1 && opened.last?.url.query()?.contains("anonymous_device_id=enc-x") == true, "选完接着远控，拉起前请求已发出")
 
             mac.bounces = 1
+            let backStarted = ContinuousClock.now
             await workspace.returnFromMac()
-            #expect(mac.returned == ["live"] && mac.bounces == 0, "回到 CuePad：请 Mac 把铺满的预览放回去；中转退回来的那一句不算，再请一次")
+            let state = "用时 \(ContinuousClock.now - backStarted)，还记着在看 \(app.services.settings.remoteViewing)，应用状态 \(UIApplication.shared.applicationState.rawValue)"
+            #expect(mac.bounces == 0, "中转退回来的那一句没发出去：\(state)")
+            #expect(mac.returned == ["live"], "回到 CuePad：请 Mac 把铺满的预览放回去；中转退回来的那一句不算，再请一次：\(state)")
             await workspace.returnFromMac()
-            #expect(mac.returned == ["live"], "只请一次")
+            #expect(mac.returned.count == 1, "只请一次：\(mac.returned.count) 次")
 
             await workspace.viewOnMac(preview)
             mac.present = false
@@ -244,6 +248,22 @@ struct LivePhoneFlowTests {
             #expect(opened.count == 6 && .now - started < .seconds(2), "挂住不回的不久等")
             app.services.settings.remoteViewing = [:]
             mac.letGo()
+            await open.stop()
+        }
+    }
+
+    @Test func Mac开不了隧道口_预览说开不了而不是一直在连_Mac起得来了自己连上() async throws {
+        try await phone { workspace, mac, _, route, _ in
+            try await eventually("页头出现预览钮") { workspace.liveButton(route.id) != nil }
+            mac.doorFails = true
+            workspace.toggleLivePreview()
+            let preview = try #require(workspace.livePreviews[route.id])
+            let open = shown(preview, in: workspace)
+            try await eventually("说 Mac 开不了预览的入口") { preview.link?.trouble == .doorFailed }
+
+            mac.doorFails = false
+            app.services.liveRemote.renew("live")
+            try await eventually("Mac 起得来了，经隧道载出页面") { preview.link?.state == .ready && preview.phase == .live && preview.revealed }
             await open.stop()
         }
     }

@@ -115,8 +115,8 @@ final class TestApp {
     let directory = TestLibraries.makeDirectory()
     let preferences = TempDefaults()
     let sync = FakeSync()
-    #if os(macOS)
     static let hostID = "mac-test"
+    #if os(macOS)
     let wakeCenter = NotificationCenter()
     let hotkeys = InMemoryHotkeys()
     let pasteboard = NSPasteboard(name: .init("cuepad-tests-\(UUID().uuidString)"))
@@ -126,7 +126,11 @@ final class TestApp {
     lazy var host = RecordingHost(bridge: bridge, socketDirectory: socketDirectory, sessions: piPaths.sessionsDirectory)
     lazy var claude = PipedHostedAgent(bridge: bridge, agent: .claudeCode)
     #else
-    let pasteboardName = UIPasteboard.Name("cuepad-tests-\(UUID().uuidString)")
+    /// 整个测试进程共用这一块，不按实例建、也不删：建或删一块命名剪贴板会广播"剪贴板变了"，UIKit 随之重新同步它拿着的剪贴板，
+    /// 本进程刚写进去、还没同步完的条目这时被作废，正在取内容的粘贴报 "Cannot load representation"（#589：上一条用例收尾删它那块就撞上）。
+    /// 共用不串靠用例逐个跑（lint.sh 拦着测试方案开并行）。名字固定：命名剪贴板系统存盘，每次运行换名会越攒越多。
+    let pasteboard = TestApp.sharedPasteboard
+    private static let sharedPasteboard = UIPasteboard(name: UIPasteboard.Name("cuepad-tests"), create: true)!
     #endif
     private(set) var services: AppServices!
 
@@ -167,8 +171,6 @@ final class TestApp {
         #if os(macOS)
         pasteboard.releaseGlobally()
         try? FileManager.default.removeItem(at: socketDirectory)
-        #else
-        UIPasteboard.remove(withName: pasteboardName)
         #endif
     }
 
@@ -185,8 +187,27 @@ final class TestApp {
     }
 
     func runtimeRecorder(on host: String, boot: String = TestBoot.id) async throws -> StateRecorder {
-        try await services.store.runtimeRecorder(on: host, boot: boot, minInterval: .zero, timing: timing)
+        #if os(macOS)
+        let store = services.store
+        #else
+        let store = try hostStore(host)
+        #endif
+        return try await store.runtimeRecorder(on: host, boot: boot, minInterval: .zero, timing: timing)
     }
+
+    #if os(iOS)
+    private var hostStores: [String: CueStore] = [:]
+
+    /// 会话的状态由它的宿主 Mac 写，宿主随之补任务、请休眠（`CueStore.host`）。手机不是宿主：用一个以那台为宿主、开着同一个库的 CueStore 代写，
+    /// 手机这边读到的就是同步过来的样子。
+    private func hostStore(_ host: String) throws -> CueStore {
+        if let store = hostStores[host] { return store }
+        let store = try CueStore(location: isolatedLocation, timing: timing, host: host)
+        ledger?.track(store, createdAt: createdAt)
+        hostStores[host] = store
+        return store
+    }
+    #endif
 
     func syncs(reconciled: Bool = true) async throws {
         sync.emit(SyncState(status: .idle, issues: [], reconciled: reconciled))
@@ -342,8 +363,6 @@ final class TestApp {
         return services
     }
     #else
-    var pasteboard: UIPasteboard { UIPasteboard(name: pasteboardName, create: true)! }
-
     private func makeServices() -> AppServices {
         let services = try! AppServices(
             location: isolatedLocation, defaults: preferences.defaults, sync: syncSource ?? .custom(sync), pasteboard: pasteboard, timing: timing)

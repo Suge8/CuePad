@@ -25,12 +25,10 @@ final class CardEditing {
     init(_ card: Card, titled: Bool = false, workspace: Workspace) {
         cardID = card.id
         let unsaved = workspace.unsavedBodies[card.id]
-        var restored = unsaved?.text
         if let found = unsaved, let base = found.base, card.body != base {
-            restored = [card.body, found.text].joined(separator: "\n\n")
             workspace.say(Dotted(String(localized: "这条在别处改过，没能保存的字接在了后面")), tone: .failure)
         }
-        initialText = restored ?? (titled && card.rest == nil ? CueLines.split(card.body).title + "\n" : card.body)
+        initialText = Self.initialText(card, titled: titled, unsaved: unsaved)
         text = initialText
         self.workspace = workspace
         let store = workspace.services.store, id = card.id
@@ -47,6 +45,15 @@ final class CardEditing {
             do { try await autosave.flush() } catch { workspace.fail(error) }
         }
         #endif
+    }
+
+    /// 编辑器一打开写着的字：没能保存的那段在就接着它（卡在别处改过就接在后面），否则是卡上的正文。盖层飞来时屏外先按它画一帧（`CardFlight`）。
+    static func initialText(_ card: Card, titled: Bool = false, unsaved: UnsavedBody?) -> String {
+        if let unsaved {
+            guard let base = unsaved.base, card.body != base else { return unsaved.text }
+            return [card.body, unsaved.text].joined(separator: "\n\n")
+        }
+        return titled && card.rest == nil ? CueLines.split(card.body).title + "\n" : card.body
     }
 
     #if os(iOS)
@@ -69,7 +76,7 @@ final class CardEditing {
     }
 
     func leave() {
-        workspace.leaveEditing(cardID, flush: autosave, heading: CueSummary.title(of: initialText))
+        workspace.leaveEditing(cardID, flush: autosave)
         #if os(iOS)
         if let flushToken { workspace.services.removeBackgroundFlush(flushToken) }
         flushToken = nil

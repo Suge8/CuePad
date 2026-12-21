@@ -36,6 +36,7 @@ final class RecordingHost: AgentRuntime {
     var writesMessages = true
     var behaviors: [String: (FakeExtension) -> Void] = [:]
     var resumeFailures: [any Error] = []
+    var beforeStepDetail: [@MainActor () async throws -> Void] = []
     private let bridge: Bridge
     private let socketDirectory: URL
     private let sessions: URL
@@ -49,6 +50,12 @@ final class RecordingHost: AgentRuntime {
     func start() {}
     func stop() -> @concurrent @Sendable () async -> Void { {} }
     var hostedSessionsOutliveApp: Bool { true }
+
+    func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail {
+        if !beforeStepDetail.isEmpty { try await beforeStepDetail.removeFirst()() }
+        return try await ToolCallDetail.read(file: URL(filePath: session.path), calls: calls)
+    }
+
     func refreshQuota() async throws { try await bridge.refreshPiQuota() }
     var quotaSources: [String] { bridge.piQuotaSources }
 
@@ -67,7 +74,8 @@ final class RecordingHost: AgentRuntime {
         try Task.checkCancellation()
         if let openFailure { throw PiHostError.exited(openFailure) }
         let id = "new-\(launchToken)"
-        let ext = try await connect(id, cwd: directory.path, sessionFile: sessions.appending(path: "--demo--/\(id).jsonl").path, launchToken: launchToken)
+        let ext = try await connect(
+            id, cwd: directory.path, sessionFile: sessions.appending(path: "--demo--/\(id).jsonl").path, launchToken: launchToken, name: name)
         if let openingRejection {
             let previous = ext.onCommand
             ext.onCommand = { connection, command in
@@ -82,10 +90,11 @@ final class RecordingHost: AgentRuntime {
     func connect(
         _ sessionID: String, cwd: String, busy: Bool = false, since: Date? = nil,
         extensionVersion: Int = PiExtensionBundle.version, sessionFile: String? = nil, seesImages: Bool = true, supportsFast: Bool = false,
-        launchToken: String? = nil
+        launchToken: String? = nil, name: String? = nil
     ) async throws -> FakeExtension {
         var options = FakeExtension.Options(extensionVersion: extensionVersion, cwd: cwd)
         options.launchToken = launchToken
+        options.name = name
         options.commands = ["compact", "greet", "shout"].map { FakeExtension.WireCommand(name: $0, description: nil) }
         if !seesImages { options.model?.images = false }
         options.model?.supportsFast = supportsFast

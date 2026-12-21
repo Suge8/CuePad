@@ -31,6 +31,21 @@ public struct TaskName: Sendable, Equatable {
   }
 }
 
+extension TaskName {
+  /// 显示一条会话时：这件事与这条会话都还没名字，用它所在的地方（`SessionState.place`）顶上。只在显示处用，不进库。
+  public func or(place: String?) -> TaskName {
+    guard title.isEmpty, let place else { return self }
+    var shown = self
+    shown.title = place
+    return shown
+  }
+}
+
+extension SessionState {
+  /// 显示没名字的会话用的地方：它所在的项目，认不出项目时用目录名。
+  public func place(in project: Project?) -> String? { project?.shownName ?? folder }
+}
+
 extension CueStore {
   /// 这些会话各自的名字：按它归属的那件事（`sessionOwners`），不归哪件事的是会话自己的标题。
   public func names(of sessions: [SessionState]) throws -> [String: TaskName] {
@@ -62,7 +77,7 @@ extension SessionState {
 extension SessionListItem {
   public func sessionTitle(at moment: Speech.Moment) -> String { state.title(renamedBy: rename, at: moment) }
 
-  public func name(at moment: Speech.Moment) -> TaskName { TaskName(task, session: sessionTitle(at: moment)) }
+  public func name(at moment: Speech.Moment) -> TaskName { TaskName(task, session: sessionTitle(at: moment)).or(place: state.place(in: project)) }
 }
 
 extension CueBoardItem {

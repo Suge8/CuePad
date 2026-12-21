@@ -16,6 +16,7 @@ struct ProjectScreen: View {
     @State private var pane = Pane.work
     @State private var sessions: SessionListData?
     @State private var moreSessions = 0
+    @State private var doneShown = ProjectPageData.donePage
 
     private enum Pane { case work, sessions }
 
@@ -53,8 +54,8 @@ struct ProjectScreen: View {
         .taskFoldScroll(anchor)
         .modifier(Head(project: project, panes: sizeClass == .compact && project != nil ? AnyView(panes) : nil))
         .compactFocus(open: data?.tasks.roots.count ?? 0, shown: sizeClass == .regular && data?.tasks.isEmpty == false, position: $position)
-        .observing(services.store, id: projectID, into: dataBinding, onError: workspace.fail) {
-            [projectID] store in try ProjectPageData.read(projectID, from: store)
+        .observing(services.store, id: ProjectPageData.Reading(project: projectID, doneShown: doneShown), into: dataBinding, onError: workspace.fail) {
+            [projectID, doneShown] store in try ProjectPageData.read(projectID, doneShown: doneShown, from: store)
         }
         .observing(services.store, id: SessionListData.Key(filter: .init(text: "", project: projectID), limit: sessionLimit, moment: services.speech),
                    into: $sessions, onError: workspace.fail) { [projectID, limit = sessionLimit, moment = services.speech] store in
@@ -80,7 +81,7 @@ struct ProjectScreen: View {
                         .transition(Motion.turn(from: .trailing, reduceMotion: reduceMotion))
                 } else {
                     ProjectSplit(project: paned ? nil : data.project, gap: Spacing.section) {
-                        if data.project != nil { ProjectTasks(data: data, position: $position, anchor: anchor) }
+                        if data.project != nil { ProjectTasks(data: data, position: $position, doneShown: $doneShown, anchor: anchor) }
                         ProjectWallSections(data: data, board: board)
                     }
                     .transition(Motion.turn(from: .leading, reduceMotion: reduceMotion))

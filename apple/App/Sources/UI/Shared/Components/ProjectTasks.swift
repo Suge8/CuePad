@@ -4,11 +4,11 @@ import SwiftUI
 struct ProjectTasks: View {
     let data: ProjectPageData
     @Binding var position: ScrollPosition
+    @Binding var doneShown: Int
     let anchor: TaskFoldAnchor
     @State private var fold = DebugHooks.taskFold
     @State private var collapses = 0
     @State private var lane: ClosedRange<CGFloat>?
-    @State private var doneShown = donePage
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
@@ -22,7 +22,6 @@ struct ProjectTasks: View {
     /// 没做完的任务（含子任务）有这么多时，折起时列出的那几行之后的行按需建：全展开时普通栈要在点开的那一圈把每行都建出、量一遍（150 条约 130ms，Release）。
     /// 按总数定、不按开合定：换栈会让一直在的那几行也跟着重建、淡出再淡入。
     private static let lazyFrom = 20
-    private static let donePage = 5
 
     var body: some View {
         let roots = data.tasks.roots
@@ -54,9 +53,9 @@ struct ProjectTasks: View {
                 if data.doneCount > 0 {
                     if fold.showsDone {
                         ForEach(data.done.prefix(doneShown)) { TaskLine(task: $0) }
-                        if data.done.count > doneShown {
-                            FoldRow(title: TaskCopy.more(hidden: data.done.count - doneShown, expanded: false), open: nil) {
-                                doneShown += Self.donePage
+                        if data.doneCount > doneShown {
+                            FoldRow(title: TaskCopy.more(hidden: data.doneCount - doneShown, expanded: false), open: nil) {
+                                doneShown += ProjectPageData.donePage
                             }
                         }
                     }
@@ -82,7 +81,7 @@ struct ProjectTasks: View {
             collapses += 1
             return anchor.collapse($fold, scrolling: $position)
         }
-        if key == \.showsDone { doneShown = Self.donePage }
+        if key == \.showsDone { doneShown = ProjectPageData.donePage }
         #if os(macOS)
         withTransaction(\.disablesAnimations, true) { fold[keyPath: key].toggle() }
         #else

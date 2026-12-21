@@ -127,6 +127,19 @@ extension SessionState {
   /// Cue 值班时停下来留给你的（歇下的、出错的、被打断的；`CueTally.replies`）。
   public func awaitsReply(_ cue: CueDuty?) -> Bool { runtimeConfirmed && state != .known(.waitingForUser) && cue?.leftToYou(self) == true }
 
+  /// 送到了的话（与斜杠命令）什么时候算了结，只有这一处：会话在干活、送到之后状态变过、这句话写下之后答过一轮、
+  /// 这句话开的那一轮已经开始了（送达记在这一轮跑完之后也算：OpenCode 的模板命令、Claude Code 等一轮做完才确认收下）；
+  /// 斜杠命令另有送到之后过了 `DeliveryRequest.startGrace` 还没动静（不开新一轮的命令，如 /name）。说的话一定开一轮，不按时间猜：
+  /// Agent 在送到与开工之间死掉，状态会变（进程不在），同样算了结。
+  /// 没了结的算"刚送到、还没开工"：界面上标送达（只有说的话、回答与重试标，不看时间），会话算在用、不休眠（`CueStore.talking`），
+  /// 命令的宽限由宿主到期再判（`followHostedSessions`）。
+  public func caughtUp(with request: DeliveryRequest, at now: Date) -> Bool {
+    let delivered = request.completedAt ?? request.createdAt
+    return runtimeState.isWorking || stateSince > delivered || answered(since: request.createdAt)
+      || (turnOpener?.delivery == request.id && (turnStartedAt ?? .distantPast) > request.createdAt)
+      || (request.mode == .known(.command) && now >= delivered.addingTimeInterval(DeliveryRequest.startGrace))
+  }
+
   public func isWaking(by delivery: DeliveryRequest?, at moment: Speech.Moment) -> Bool {
     DeliveryShown.phase(of: delivery, for: self, at: moment) == .inTransit(.waking)
   }
@@ -166,9 +179,7 @@ public enum DeliveryShown: Hashable, Sendable {
       if session.runtimeState.isWorking && session.stateSince > request.createdAt { return nil }
       return .inTransit(.of(request, session: session, trip: trip))
     case .delivered:
-      let caughtUp = session.runtimeState.isWorking || session.stateSince > (request.completedAt ?? request.createdAt)
-        || session.answered(since: request.createdAt)
-      return caughtUp ? nil : .delivered
+      return session.caughtUp(with: request, at: moment.now) ? nil : .delivered
     case .failed(let failure):
       return (seen ?? .distantPast) > (Speech.failedAt(request, at: moment) ?? moment.now) ? nil : .failed(failure)
     }

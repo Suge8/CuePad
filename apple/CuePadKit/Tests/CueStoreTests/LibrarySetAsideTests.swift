@@ -9,11 +9,18 @@ import Testing
   let moment = Date(timeIntervalSince1970: 1_900_000_000)
 
   /// 一份用过的库：一张卡引用一个附件，库里有 WAL 与 SHM；然后标成比起点还旧的结构。交回附件键与它在库里的两处文件。
+  /// 库在另一个目录里用 `CueStore` 建好、拷过来：App 只在打不开时才挪，那时没有实例开着它。建库的实例放掉最后一个引用后不当场释放
+  /// （它自己提交的变更通知回到它的监听，处理时攥着它），在原处建就会开着被挪：SQLite 报 "vnode renamed while in use"，之后读这份库报 disk I/O error。
   private func oldLibrary(_ body: String) async throws -> (key: String, cached: URL, kept: URL) {
-    let store = try CueStore(location: location)
+    let staging = TestLibraries.makeDirectory()
+    let store = try CueStore(location: .isolated(staging))
     let key = try store.files.store(pngData(shade: .random(in: 0...1)))
     _ = try await store.createCard(body: "\(body) ![](cuepad://file/\(key))")
-    let cached = try #require(store.files.fileURL(for: key))
+    try RawDB(LibraryLocation.isolated(staging).databaseURL).exec("VACUUM INTO '\(location.databaseURL.path)'")
+    let built = try #require(store.files.fileURL(for: key))
+    let cached = directory.appending(path: String(built.path.dropFirst(staging.path.count)))
+    try FileManager.default.createDirectory(at: cached.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.copyItem(at: built, to: cached)
     let backup = directory.appending(path: "Attachments/\(key)")
     try FileManager.default.createDirectory(at: backup.deletingLastPathComponent(), withIntermediateDirectories: true)
     if !FileManager.default.fileExists(atPath: backup.path) { try FileManager.default.linkItem(at: cached, to: backup) }
@@ -50,16 +57,16 @@ import Testing
     #expect(FileManager.default.fileExists(atPath: keptAttachment.path))
     #expect(try RawDB(kept.appending(path: "cuepad.db")).rows("SELECT body FROM cards WHERE body LIKE '离线时记的%'").count == 1)
 
-    let fresh = try CueStore(location: location)
-    #expect(try await fresh.cards(in: Project.defaultID).isEmpty)
-    _ = try await fresh.removeStrayFiles(drafts: [])
-    #expect(FileManager.default.fileExists(atPath: keptAttachment.path), "新库的回收碰不到挪走的附件")
-
     let second = try await oldLibrary("又一份旧库")
     let again = try CueStore.setAside(location, at: moment)
     #expect(again.lastPathComponent == kept.lastPathComponent + "-2")
     #expect(FileManager.default.fileExists(atPath: again.appending(path: "Attachments/\(second.key)").path))
     #expect(FileManager.default.fileExists(atPath: keptAttachment.path))
+
+    let fresh = try CueStore(location: location)
+    #expect(try await fresh.cards(in: Project.defaultID).isEmpty)
+    _ = try await fresh.removeStrayFiles(drafts: [])
+    #expect(FileManager.default.fileExists(atPath: keptAttachment.path), "新库的回收碰不到挪走的附件")
   }
 
   @Test func whenAMoveFailsHalfwayEverythingMovedGoesBackAndTheOldLibraryIsAsItWas() async throws {

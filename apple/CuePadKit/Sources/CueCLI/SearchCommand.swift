@@ -30,7 +30,8 @@ extension Command {
       With no words and no filters, lists every idea and task (most recently modified first). Projects whose names match are in projects (first page only, with words and no filters);
       total is the number of matches regardless of --limit.
 
-      """ + Schema.output(Schema.search, Schema.card, Schema.project)
+      """ + Schema.output(Schema.search, Schema.card, Schema.project),
+    preapproved: true
   ) { call in
     try await runSearch(call)
   }

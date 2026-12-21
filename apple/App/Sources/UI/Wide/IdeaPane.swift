@@ -10,6 +10,8 @@ struct IdeaPane: View {
     let close: () -> Void
     /// 编辑器挂上后的下一帧报一次：盖上来的那一层等它再淡入。
     var ready: (() -> Void)?
+    /// 正文已交给飞回卡上的纸（`CardFlight.home`）：这里不再画，只剩栏头随盖层淡掉。
+    var handedOff = false
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @State private var card: Card?
@@ -19,7 +21,7 @@ struct IdeaPane: View {
     var body: some View {
         ZStack(alignment: .top) {
             if let card, let editing {
-                editor(card, editing).padding(.top, Chrome.band + Spacing.item)
+                editor(card, editing).padding(.top, Self.editorTop).opacity(handedOff ? 0 : 1)
             }
             head
         }
@@ -29,14 +31,37 @@ struct IdeaPane: View {
         .ideaEditing(cardID, card: $card, editing: $editing, made: { editing in
             Task {
                 await NextFrame.wait()
-                if covers, editing.initialText.isEmpty { editing.handle.focus() }
+                if covers {
+                    if editing.initialText.isEmpty { editing.handle.focus() }
+                    workspace.cardFlight.opened(cardID) { [weak handle = editing.handle] in handle?.face() }
+                }
                 ready?()
             }
         }, gone: close)
     }
 
+    private static let editorTop = Chrome.band + Spacing.item
+
+    /// 盖在 `cover`（窗口坐标）上时编辑器挂上后的第一屏：正文那一块的框、字从哪起，和屏外画它的那一步（`CardFlight` 飞来时纸上换成它）。
+    static func firstScreen(_ card: Card, cover: CGRect, in window: PlatformWindow, palette: Palette, workspace: Workspace)
+        -> (page: CGRect, text: CGPoint, draw: () -> FlightFace?)
+    {
+        let text = CardEditing.initialText(card, unsaved: workspace.unsavedBodies[card.id]), files = workspace.services.store.files
+        #if os(macOS)
+        let page = CGRect(x: cover.minX, y: cover.minY, width: cover.width, height: cover.height - editorTop)
+        #else
+        let page = CGRect(x: cover.minX, y: cover.minY + editorTop, width: cover.width, height: cover.height - editorTop)
+        #endif
+        let screen = CardEditing.Handle.firstScreen(text, theme: theme(palette), files: files, frame: page, in: window)
+        return (page, screen.text, screen.draw)
+    }
+
+    private static func theme(_ palette: Palette) -> CueEditorTheme {
+        CueEditorTheme.inspiration(palette, horizontalInset: Spacing.page, maxTextWidth: InspirationPaper.textWidth)
+    }
+
     @ViewBuilder private func editor(_ card: Card, _ editing: CardEditing) -> some View {
-        let theme = CueEditorTheme.inspiration(palette, horizontalInset: Spacing.page, maxTextWidth: InspirationPaper.textWidth)
+        let theme = Self.theme(palette)
         #if os(macOS)
         editing.field(card, theme: theme)
         #else

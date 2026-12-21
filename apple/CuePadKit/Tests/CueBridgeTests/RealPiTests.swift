@@ -76,7 +76,7 @@ struct RealPiTests {
     @Test func displayNameFollowsPisSessionListAndUpdatesOnRename() async throws {
         try await withRig { pi, bridge, s in
             let log = ChangeLog(bridge)
-            #expect(s.displayName == pi.cwd.lastPathComponent)
+            #expect(s.displayName.isEmpty, "还没起名、没说话：没有名字，不拿目录名占位")
 
             try pi.prompt("修好登录\n顺便看看日志")
             try await eventually("首条消息成为显示名") {

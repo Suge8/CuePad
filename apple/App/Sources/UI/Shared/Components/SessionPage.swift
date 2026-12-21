@@ -47,7 +47,7 @@ private struct SessionPageBody: View {
         let digest = shown
         let session = digest?.session ?? lastSeen
         let chat = derived.refresh(stored == nil ? nil : digest, at: services.speech)
-        let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title)
+        let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title).or(place: session?.folder)
         Group {
             if workspace.layout == .wide {
                 reply(session, digest, chat)
@@ -58,6 +58,7 @@ private struct SessionPageBody: View {
                                 PaneTitle(
                                     crumb: .init(digest?.project, in: workspace), title: name.title, step: name.step,
                                     handle: pane, close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
+                                    menu: { if secondary { menu(session, digest) } },
                                     marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
                                     tools: { if let route = workspace.session(in: column) { LivePreviewTool(session: route) } })
                             }

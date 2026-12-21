@@ -19,11 +19,11 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var busySince: Date? = nil
     public internal(set) var turnStartedAt: Date? = nil
     public internal(set) var turnOpener: TurnOpener? = nil
-    public internal(set) var name: String? = nil { didSet { named = SessionName.display(name: name, firstMessage: firstMessage, folder: cwd.lastPathComponent) } }
+    public internal(set) var name: String? = nil { didSet { named = SessionName.display(name: name, firstMessage: firstMessage) } }
     public internal(set) var firstMessage: String? = nil {
         didSet {
             if let firstMessage, firstMessage.count > SessionName.firstMessageLimit { self.firstMessage = SessionName.clipped(firstMessage) }
-            named = SessionName.display(name: name, firstMessage: firstMessage, folder: cwd.lastPathComponent)
+            named = SessionName.display(name: name, firstMessage: firstMessage)
         }
     }
     private var named: String?
@@ -70,7 +70,7 @@ public struct Session: Identifiable, Sendable, Equatable {
         return snapshot
     }
 
-    public var displayName: String { named ?? cwd.lastPathComponent }
+    public var displayName: String { named ?? "" }
 }
 
 extension Session {
@@ -82,9 +82,11 @@ public enum SessionName {
 
     static func clipped(_ text: String) -> String { String(text.prefix(firstMessageLimit)) }
 
-    public static func display(name: String?, firstMessage: String?, folder: String) -> String {
+    /// 会话名：Agent 或他起的名字，没有就用第一句话；都没有是空的（还没起名），不拿目录名、项目名占位：
+    /// 库里存的是名字，没名字的会话显示什么由显示它的那一处定。
+    public static func display(name: String?, firstMessage: String?) -> String {
         [name, firstMessage.map { SkillCall.shown(withoutImageNotes($0)) }].lazy
-            .compactMap { $0.map { singleLine(AttachmentFiles.namingAgentLines(in: $0)) } }.first { !$0.isEmpty } ?? folder
+            .compactMap { $0.map { singleLine(AttachmentFiles.namingAgentLines(in: $0)) } }.first { !$0.isEmpty } ?? ""
     }
 
     public static func firstMessage(_ text: String) -> String? {
@@ -118,6 +120,15 @@ public enum SessionEndReason: Sendable, Equatable {
     case closed(reason: String)
 
     public static let reload = SessionEndReason.closed(reason: "reload")
+}
+
+extension Session {
+    /// 同一刻的它，名字换成 `name`：一轮停下压到标题对齐之后才记下时，带上对齐后的名字（App 的 `aligningTitlesAtStop`）。
+    public func renamed(_ name: String?) -> Session {
+        var copy = self
+        copy.name = name
+        return copy
+    }
 }
 
 public enum SessionChange: Sendable, Equatable {

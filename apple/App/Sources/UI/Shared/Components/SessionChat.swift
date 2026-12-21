@@ -27,7 +27,7 @@ struct SessionChat: View {
             conversation(window: window).equatable()
         }
         .overlay {
-            BlankChat(shown: items.isEmpty && digest.deliveries.isEmpty && !session.hasStarted && session.state != .known(.ended)
+            BlankChat(shown: items.isEmpty && !digest.deliveries.contains { $0.mode.known?.landsAsMessage == true } && !session.hasStarted && session.state != .known(.ended)
                 && session.pendingPrompt == nil && session.lastPrompt == nil, readingWidth: readingWidth, inset: inset)
         }
     }

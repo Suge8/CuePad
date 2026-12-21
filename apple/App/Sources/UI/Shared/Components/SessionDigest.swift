@@ -19,7 +19,7 @@ nonisolated struct SessionDigest: Sendable, Equatable {
     }
 
     func name(at moment: Speech.Moment) -> TaskName? {
-        session.map { TaskName(task, session: $0.title(renamedBy: DeliveryRequest.latestRename(in: deliveries), at: moment)) }
+        session.map { TaskName(task, session: $0.title(renamedBy: DeliveryRequest.latestRename(in: deliveries), at: moment)).or(place: $0.place(in: project)) }
     }
 
     var delivery: DeliveryRequest? { deliveries.last { $0.mode.known.map(DeliveryMode.toSession.contains) == true } }
@@ -139,17 +139,6 @@ private struct CalloutSurface: ViewModifier {
             content.dockedPaper().containerShape(.rect(cornerRadius: Radius.field))
         } else {
             content.paper().containerShape(.rect(cornerRadius: Radius.card))
-        }
-    }
-}
-
-struct QuestionCard: View {
-    let session: SessionState
-    let question: Question
-
-    var body: some View {
-        Callout(.asking, text: question.text, docked: true) {
-            WaitAnswer(session: session)
         }
     }
 }
