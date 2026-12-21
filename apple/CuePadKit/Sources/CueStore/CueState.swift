@@ -99,8 +99,10 @@ public struct CueLeft: StoredJSON, Hashable, Sendable {
     self.init(sessionID: session.sessionID, since: session.yourStop.since)
   }
 
+  /// 他眼里那一停还是这一停。同伴问出的一轮出错、被打断、停下来问它的用户时，此刻这一停照常报，问之前那一停也还算：
+  /// 他重跑这一轮答完就回到它，Cue 这时改名单（`putLeft` 清掉不再成立的）不能把它清掉。
   public func holds(for session: SessionState) -> Bool {
-    session.sessionID == sessionID && session.yourStop.since.stored == since.stored
+    session.sessionID == sessionID && [session.yourStop.since, session.askedOver?.since].contains { $0?.stored == since.stored }
   }
 }
 

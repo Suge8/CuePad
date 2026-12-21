@@ -195,6 +195,8 @@ nonisolated final class FakeExtension: @unchecked Sendable {
             }
             setState(state)
         }
+        // 重跑接着原来那一轮，不换开轮者（同真扩展）
+        if json["t"] as? String == "retry" { shared.withLock { $0.claimed = true } }
         guard let id = json["id"] as? String, var ack = onCommand(index, json) else { return }
         ack["t"] = "ack"
         ack["id"] = id

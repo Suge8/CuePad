@@ -95,6 +95,7 @@ struct AskTests {
         #expect(sessions["asker"]?.messages.count == 1, "答完不向发问方投话")
         let after = try #require(try await services.store.sessionState("target"))
         #expect(!after.isUnread(try await services.store.sessionMarks()["target"], at: .now), "同伴问出的一轮答完不算他的新回复")
+        #expect(try await looks("target").status == .fresh, "从没跟他说过话的会话被问过仍是新的，不是读过")
 
         let id = try #require(answer["id"] as? String)
         let later = try await agentRuns("ask", "--reply", String(id.prefix(8)), "--json", in: "asker").json()

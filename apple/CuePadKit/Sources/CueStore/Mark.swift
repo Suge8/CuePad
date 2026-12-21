@@ -68,10 +68,7 @@ extension SessionState {
 
   public func unreadUntil(_ marks: SessionMarks?) -> Date { unreadSince(marks).addingTimeInterval(Self.unreadWindow) }
 
-  /// 那一停他还没跟它说过话（只有同伴问出的一轮里说的）时没有可读的，他标的没读照算。
-  private func unreadSince(_ marks: SessionMarks?) -> Date {
-    max(yourStop.started ? yourStop.since : .distantPast, marks?.unread ?? .distantPast)
-  }
+  private func unreadSince(_ marks: SessionMarks?) -> Date { max(yourStop.since, marks?.unread ?? .distantPast) }
 
   public func canMarkUnread(_ marks: SessionMarks?, at now: Date) -> Bool { isSettledReply && !isUnread(marks, at: now) }
 
@@ -79,7 +76,8 @@ extension SessionState {
 
   public var hasStarted: Bool { lastPrompt != nil || lastReply != nil || pendingPrompt != nil }
 
-  private var isSettledReply: Bool { runtimeState == .known(.settled) && hasStarted }
+  /// 他眼里那一停跟他说过话：只有同伴问出的一轮里说过的会话没有可读的，也标不了没读（`yourStop`）
+  private var isSettledReply: Bool { runtimeState == .known(.settled) && yourStop.started }
 }
 
 extension CueStore {

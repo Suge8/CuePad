@@ -42,6 +42,38 @@ extension AskTests {
         #expect(try await looks("target").status == .unread, "照样能标成没读")
     }
 
+    @Test func Cue留给你的那条被问_那一轮出错时Cue改名单也不丢_重跑答完仍留给你() async throws {
+        _ = try await services.store.updateCueProfile {
+            $0.hostID = "mac-cue"
+            $0.enabledAt = .now
+        }
+        try await services.store.recordMacPresence(host: "mac-cue") { true }
+        let sessions = try await hosted("asker", "handed", "other")
+        for session in ["handed", "other"] {
+            try await services.store.setTier(.push, of: session)
+            try await userTalks("你说说", to: session)
+            try answers("说完了", in: session)
+            _ = try await eventually(services.store, { try $0.sessionState(session) }) { $0?.state == .known(.settled) && $0?.answered == true }
+        }
+        try await services.store.leaveToYou("handed")
+
+        try await userTalks("问问 handed", to: "asker")
+        _ = try await agentRuns("ask", "handed", "你那边呢？", "--json", in: "asker").json()
+        let handed = try #require(sessions["handed"])
+        try await eventually("handed 收到") { handed.messages.count == 2 }
+        handed.setState(["kind": "thinking"])
+        handed.setState(["kind": "error", "error": "模型挂了"])
+        let failed = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.state == .known(.error) && $0?.askedBy == "asker" }
+        try await services.store.leaveToYou("other")
+        let stopped = try #require(failed)
+        _ = await Workspace(services: services).retry(stopped).value
+        try await eventually("重跑交到 handed") { handed.commands.contains { $0.json["t"] as? String == "retry" } }
+        try answers("好了", in: "handed")
+        _ = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.askedBy == "asker" && $0?.state == .known(.settled) }
+        let waiting = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
+        #expect(waiting == ["handed", "other"], "Cue 留给他的那条丢了：\(waiting)")
+    }
+
     @Test func Cue值班时留给你的回复_同伴问过答完后仍留给你_不再推一次() async throws {
         _ = try await services.store.updateCueProfile {
             $0.hostID = "mac-cue"
