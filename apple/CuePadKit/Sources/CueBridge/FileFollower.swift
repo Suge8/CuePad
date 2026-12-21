@@ -95,7 +95,7 @@ final class FileFollower: Sendable {
             source.setRegistrationHandler { [self] in
                 let now = Self.watchable(path)
                 defer { close(now.descriptor) }
-                if now.descriptor >= 0 && !isSameFile(now.descriptor, descriptor) { descend(path) }
+                if now.descriptor >= 0 && !isSameFile(now.descriptor, descriptor) { descend(path) } else if isFile { continuation.yield(path) }
             }
             source.setCancelHandler { close(descriptor) }
             files[path] = source
