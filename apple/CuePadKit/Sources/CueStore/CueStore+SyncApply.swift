@@ -51,25 +51,30 @@ extension CueStore {
     }
   }
 
-  /// `server`：服务器上现在的那一版（拉到的、或本机推上去被收下的），它的内容记成 `syncedContent`。
+  /// `server`：服务器上现在的那一版（拉到的、或本机推上去被收下的），它的内容记成 `syncedBody`、`syncedPinned`。
   func setMetadata(_ server: SyncRow, _ systemFields: Data, pushed: Int64) throws {
+    let content = server.cardContent
     try db.run(
       """
-      INSERT INTO syncRecords (recordName, recordType, systemFields, pushedModifiedAt, syncedContent) VALUES (?, ?, ?, ?, ?)
+      INSERT INTO syncRecords (recordName, recordType, systemFields, pushedModifiedAt, syncedBody, syncedPinned) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(recordName) DO UPDATE SET systemFields = excluded.systemFields, pushedModifiedAt = excluded.pushedModifiedAt, unseen = NULL,
-        syncedContent = excluded.syncedContent
-      """, [server.id, server.table.rawValue, SystemFields.pack(systemFields), pushed, server.contentDigest])
+        syncedBody = excluded.syncedBody, syncedPinned = excluded.syncedPinned
+      """, [server.id, server.table.rawValue, SystemFields.pack(systemFields), pushed, content?.body, content?.pinned])
   }
 
-  /// 本机真的改过这张卡的内容、还没推出去：它自己的正文、置顶与服务器上那一版（`syncedContent`）不同，或在它下面新建了一步、挂了 Cue 定时
-  /// 还没推上去过（子卡与定时是各自的记录，按它们自己有没有推过认）。调顺序、换项目、标完成、绑定或解绑会话这些不算。
-  /// 不知道服务器上那一版的（升级前就有、还没再同步过的），按整条记录有没有没推出去的改动认。
-  func contentChangedHere(_ local: SyncRow) throws -> Bool {
-    let known = try db.first("SELECT pushedModifiedAt, syncedContent FROM syncRecords WHERE recordName = ?", [local.id]) {
-      (pushed: $0.intOrNil(0), content: $0.intOrNil(1))
+  private func syncedContent(of id: String) throws -> (pushed: Int64?, content: CardContent?)? {
+    try db.first("SELECT pushedModifiedAt, syncedBody, syncedPinned FROM syncRecords WHERE recordName = ?", [id]) { row in
+      (pushed: row.intOrNil(0), content: row.textOrNil(1).map { CardContent(body: $0, pinned: row.intOrNil(2) == 1) })
     }
+  }
+
+  /// 本机真的改过这张卡的内容、还没推出去：它自己的正文、置顶与服务器上那一版（`syncedBody`、`syncedPinned`）不同，或在它下面新建了一步、
+  /// 挂了 Cue 定时还没推上去过（子卡与定时是各自的记录，按它们自己有没有推过认）。调顺序、换项目、标完成、绑定或解绑会话这些不算。
+  /// 不知道服务器上那一版的（升级那一刻本机还有没推出去的改动的），按整条记录有没有没推出去的改动认。
+  func contentChangedHere(_ local: SyncRow) throws -> Bool {
+    let known = try syncedContent(of: local.id)
     guard let synced = known?.content else { return known?.pushed.map { local.modifiedAt > $0 } ?? true }
-    if local.contentDigest != synced { return true }
+    if local.cardContent != synced { return true }
     let unpushed = "NOT EXISTS (SELECT 1 FROM syncRecords s WHERE s.recordName = x.id AND s.pushedModifiedAt IS NOT NULL)"
     return try db.first(
       """
@@ -78,12 +83,10 @@ extension CueStore {
       """, [local.id]) { _ in true } ?? false
   }
 
-  /// 服务器上这一版的内容与本机上次知道的（`syncedContent`）不同：别处真的改过内容。不知道上次的当改过。
+  /// 服务器上这一版的内容与本机上次知道的（`syncedBody`、`syncedPinned`）不同：别处真的改过内容。不知道上次的当改过。
   func contentChangedThere(_ remote: SyncRow) throws -> Bool {
-    guard let synced = try db.first("SELECT syncedContent FROM syncRecords WHERE recordName = ?", [remote.id], { $0.intOrNil(0) }) ?? nil else {
-      return true
-    }
-    return remote.contentDigest != synced
+    guard let synced = try syncedContent(of: remote.id)?.content else { return true }
+    return remote.cardContent != synced
   }
 
   private func fill(_ columns: Set<String>, from remote: SyncRow) throws {
