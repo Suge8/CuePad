@@ -93,6 +93,8 @@ struct ErrorSummaryTests {
         [(#"退出码 1：Error: Model "nosuchprovider/x" not found. Use --list-models to see available models."#, "nosuchprovider/x", true),
          (#"API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-nope"}}"#, "claude-nope", true),
          (#"API Error: 400 {"error":{"message":"The supported API model names are deepseek-chat or deepseek-reasoner, but you passed deepseek-x.","type":"invalid_request_error"}}"#, "deepseek-x", true)],
+        // DeepSeek 官方不点名的模型不存在（inferenceapis.com、pyvideotrans 论坛转述）
+        forms(400, "Bad Request", openAI("Model Not Exist", code: "invalid_request_error")).map { ($0, "deepseek-official/deepseek-chat", true) },
         // OpenAI 式 404 模型不存在
         forms(404, "Not Found", openAI("The model `gpt-9` does not exist or you do not have access to it.", code: "model_not_found")).map { ($0, "openai/gpt-9", true) },
     ].flatMap { $0 } as [(String, String, Bool)])
