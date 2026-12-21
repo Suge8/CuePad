@@ -10,7 +10,7 @@ enum DeliveryMessage {
         let text = try content.agentText(from: files, imagesAsFiles: !seesImages).trimmingCharacters(in: .whitespacesAndNewlines)
         return SessionMessage(
             text: asker.map { AskNote.line(from: $0) + "\n" + text } ?? text, images: seesImages ? try content.messageImages(from: files) : [],
-            deliveryID: request.id.uuidString, policy: request.isFromCue ? .cue : request.asker != nil ? .peer : .user)
+            deliveryID: request.id.uuidString, policy: request.isFromCue ? .cue : request.asker != nil ? .peer(askedAt: request.createdAt) : .user)
     }
 }
 #endif

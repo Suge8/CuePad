@@ -10,7 +10,7 @@ extension RealPiTests {
     @Test func 审3_同伴的话开的一轮之后_他在终端里开的一轮_开轮的不再是同伴那句() async throws {
         try await withRig { pi, bridge, s in
             let peer = UUID()
-            try await bridge.send(SessionMessage(text: "同伴问的", deliveryID: peer.uuidString, policy: .peer), to: s.id)
+            try await bridge.send(SessionMessage(text: "同伴问的", deliveryID: peer.uuidString, policy: .peer(askedAt: .now)), to: s.id)
             try await eventually("同伴那一轮歇下、由它开") {
                 bridge.sessions.first?.state == .settled && bridge.sessions.first?.turnOpener?.delivery == peer
             }

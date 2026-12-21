@@ -26199,6 +26199,22 @@
         }
       }
     },
+    "问了之后会话又开了一轮，别的会话问的话没有发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session started another turn after the question was asked, so the other session's question wasn't sent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "问了之后会话又开了一轮，别的会话问的话没有发出"
+          }
+        }
+      }
+    },
     "问版本没有回应，稍后再试" : {
       "localizations" : {
         "en" : {

@@ -260,7 +260,7 @@ enum PiWire {
         try encodeLine(Command(
             t: "send", id: id, text: message.text,
             images: message.images.isEmpty ? nil : message.images.map { .init(mimeType: $0.mimeType, data: $0.data.base64EncodedString()) },
-            deliveryId: message.deliveryID, cue: message.policy == .cue ? true : nil, peer: message.policy == .peer ? true : nil))
+            deliveryId: message.deliveryID, cue: message.policy == .cue ? true : nil, peer: message.policy.isPeer ? true : nil))
     }
 
     static func slashCommand(id: String, line: String) throws -> Data {

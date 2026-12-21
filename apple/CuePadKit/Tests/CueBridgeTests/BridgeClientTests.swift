@@ -128,6 +128,24 @@ struct BridgeClientTests {
         await #expect(throws: BridgeError.sessionEnded) { try await pending.value }
     }
 
+    // MARK: 别的会话问的话
+
+    @Test func aPeerQuestionIsNotHandedToASessionThatStartedATurnAfterItWasAsked() async throws {
+        let ext = FakeExtension(directory: dir)
+        try ext.start()
+        try bridge.start()
+        try await eventually("appeared") { session(ext.id) != nil }
+        let asked = Date.now.addingTimeInterval(-60)
+        ext.setState(["kind": "thinking"])
+        ext.setState(["kind": "idle"])
+        try await eventually("问之后跑完一轮歇下") { session(ext.id)?.state == .settled && (session(ext.id)?.turnStartedAt ?? .distantPast) > asked }
+        let question = { (at: Date) in SessionMessage(text: "在吗？", deliveryID: UUID().uuidString, policy: .peer(askedAt: at)) }
+        await #expect(throws: BridgeError.rejected("moved_on")) { try await bridge.send(question(asked), to: ext.id) }
+        #expect(!ext.commands.contains { $0.json["t"] as? String == "send" }, "没交给扩展")
+        try await bridge.send(question(.now), to: ext.id)
+        #expect(ext.commands.contains { $0.json["t"] as? String == "send" }, "问在这一轮之后的照常交出")
+    }
+
     // MARK: 分格观察
 
     @Test func lookingUpOneSessionIsNotNotifiedByAnotherSessionsChanges() async throws {
