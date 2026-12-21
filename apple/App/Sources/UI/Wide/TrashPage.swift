@@ -16,7 +16,8 @@ struct TrashPage: View {
             .storedList()
         }
         .emptyTrashConfirmation(workspace)
-        .observing(services.store, into: $data, animation: Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), onError: workspace.fail) { store in
+        // 恢复、删掉一行：那一行（或只剩它的那一组）先在原处淡掉让开（`Motion.yield`），下面的再平移上来；同时走的话移上来的压在正淡出的字上
+        .observing(services.store, into: $data, animation: Motion.spatial(Motion.nudge.delay(Motion.Fade.yield), reduceMotion: reduceMotion), onError: workspace.fail) { store in
             try TrashSummary.read(from: store)
         }
     }
@@ -32,7 +33,7 @@ struct TrashPage: View {
                     TrashRow(item: item, restore: { workspace.restore(item) }, purge: { workspace.purge(item) }) {
                         ProjectGlyph(project: item.project)
                     }
-                    .transition(Motion.appear(reduceMotion: reduceMotion))
+                    .transition(stored)
                 }
             }
         }
@@ -42,10 +43,14 @@ struct TrashPage: View {
                     TrashRow(item: item, restore: { workspace.restore(item) }, purge: { workspace.purge(item) }) {
                         if let card = item.card { CardKindMark(card: card) }
                     }
-                    .transition(Motion.appear(reduceMotion: reduceMotion))
+                    .transition(stored)
                 }
             }
         }
+    }
+
+    private var stored: AnyTransition {
+        .asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield))
     }
 
     private func group(@ViewBuilder header: () -> some View, @ViewBuilder rows: () -> some View) -> some View {
@@ -53,7 +58,7 @@ struct TrashPage: View {
             header()
             VStack(spacing: 0) { rows() }
         }
-        .transition(Motion.appear(reduceMotion: reduceMotion))
+        .transition(stored)
     }
 }
 

@@ -30,6 +30,7 @@ struct MenuBarLive: View {
             ForEach(shown) { row($0) }
             if hidden > 0 { LiveMoreFold(hidden: hidden, expanded: $showsAll, style: Self.style) }
         }
+        .padding(.bottom, MenuBarPad.blockPadding)
         .animation(Motion.fade, value: showsAll)
     }
 

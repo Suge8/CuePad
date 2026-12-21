@@ -12,12 +12,16 @@ public enum Mark: Hashable, Sendable {
   /// 一件事离开了这条会话：被解绑（`own`，会话自成一件事），或交给了别的会话。由解绑、交走的那台在同一次写入里记，两种各一条、记最近一次；
   /// 与它挂着的、关掉了的事的时间比，定"最近离开它的那件是怎么离开的"（`departure(of:)`）。
   case sessionLeft(String, own: Bool)
+  /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
+  /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
+  case spokenTo(String)
 
   static let tierPrefix = "tier."
   static let remoteOn = "remote.on"
   static let remoteOff = "remote.off"
   static func pushAlerts(_ kind: AlertKind, on: Bool) -> String { "alerts.\(kind.rawValue).\(on ? "on" : "off")" }
   static func sessionLeft(own: Bool) -> String { own ? "sessionLeft.own" : "sessionLeft.handed" }
+  static let spokenToKind = "sessionSpokenTo"
 
   var kind: String {
     switch self {
@@ -28,13 +32,14 @@ public enum Mark: Hashable, Sendable {
     case .remote(_, let allowed): allowed ? Self.remoteOn : Self.remoteOff
     case .pushAlerts(let kind, let on): Self.pushAlerts(kind, on: on)
     case .sessionLeft(_, let own): Self.sessionLeft(own: own)
+    case .spokenTo: Self.spokenToKind
     }
   }
 
   var subject: String {
     switch self {
     case .cueRead: ""
-    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _): session
+    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session): session
     case .remote(let host, _): host
     case .pushAlerts: ""
     }

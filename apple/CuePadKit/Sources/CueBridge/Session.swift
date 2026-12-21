@@ -122,6 +122,15 @@ public enum SessionEndReason: Sendable, Equatable {
     public static let reload = SessionEndReason.closed(reason: "reload")
 }
 
+extension Session {
+    /// 同一刻的它，名字换成 `name`：一轮停下压到标题对齐之后才记下时，带上对齐后的名字（App 的 `aligningTitlesAtStop`）。
+    public func renamed(_ name: String?) -> Session {
+        var copy = self
+        copy.name = name
+        return copy
+    }
+}
+
 public enum SessionChange: Sendable, Equatable {
     case appeared(Session)
     case stateChanged(Session, from: WorkState)

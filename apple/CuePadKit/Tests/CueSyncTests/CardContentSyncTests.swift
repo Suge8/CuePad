@@ -122,4 +122,92 @@ import Testing
       #expect(card?.deletedAt != nil, "用户删掉的任务被救回来了")
     }
   }
+
+  /// 审查 review-sync 第七轮发现 1：Mac 上清空一件任务的标题再删掉，手机离线时只拖动过它的顺序（没碰内容），之后先拉。
+  /// 原来"本机有没推出去的改动"按整条记录认，手机算"真冲突"，旧名字赢，删掉的任务带着清掉的名字回来。现在只有本机真的改过内容才算。
+  @Test func 清空标题再删掉_另一台离线时只调过它的顺序_手机先拉_删掉的任务不复活() async throws {
+    let task = try await mac.store.createTask("草稿")
+    let other = try await mac.store.createTask("别的")
+    try await devices.sync()
+
+    try await phone.store.moveCard(task.id, to: .top(project: task.projectID), after: other.id)
+    await nextMillisecond()
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await mac.store.trashCard(task.id)
+    try await devices.push(mac)
+    try await devices.pull(phone)
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(task.id)
+      #expect(card?.deletedAt != nil, "删掉的任务回来了：\(String(describing: card?.body))")
+    }
+  }
+
+  /// 同上，手机的顺序先推上去，Mac 推删除时冲突：手机那一版只是还留着旧名字，不是改过内容，用户在 Mac 上的删除留着。
+  @Test func 清空标题再删掉_另一台离线时只调过它的顺序_顺序先到服务器_删掉的任务不复活() async throws {
+    let task = try await mac.store.createTask("草稿")
+    let other = try await mac.store.createTask("别的")
+    try await devices.sync()
+
+    try await phone.store.moveCard(task.id, to: .top(project: task.projectID), after: other.id)
+    try await devices.push(phone)
+    await nextMillisecond()
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await mac.store.trashCard(task.id)
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(task.id)
+      #expect(card?.deletedAt != nil, "删掉的任务回来了：\(String(describing: card?.body))")
+    }
+  }
+
+  /// 审查 review-sync 第七轮发现 2：第五轮发现 5 的先后之后，服务器上那一步仍指着删掉的父任务（手机那一版赢）。一台从没见过这两条的设备
+  /// （新装、或离线很久）第一次拉：两条对它都是"新来的"，删掉的父任务被救回来，推上去，别的设备也跟着回来。
+  /// 现在收到那一步的设备把它再提到上层、推出去，服务器上不再有指着删掉的父任务的一步。
+  @Test func 删掉没标题带一步的任务_另一台改了那一步_新装的设备第一次同步时也不复活() async throws {
+    let parent = try await mac.store.createTask("草稿")
+    let step = try await mac.store.createTask("先复现", under: parent.id)
+    try await mac.store.updateCard(parent.id) { $0.body = "" }
+    try await devices.sync()
+
+    try await mac.store.trashCard(parent.id)
+    try await devices.push(mac)
+    await nextMillisecond()
+    try await phone.store.updateCard(step.id) { $0.body = "先复现（手机上改）" }
+    try await devices.sync()
+    #expect(try await mac.store.card(parent.id)?.deletedAt != nil, "前提：两台都没救回")
+
+    let ipad = try Rig(timing: .system, host: nil)
+    try await devices.pull(ipad)
+    try await devices.push(ipad)
+    try await devices.sync()
+    try await devices.pull(ipad)
+
+    for (name, rig) in [("mac", mac), ("phone", phone), ("ipad", ipad)] {
+      let card = try await rig.store.card(parent.id)
+      #expect(card?.deletedAt != nil, "\(name)：用户删掉的任务被救回来了")
+    }
+  }
+
+  /// 同一先后：那一步没被救回的父任务带走，两台上都看得见（不因为父任务删了而藏起来）。
+  @Test func 删掉没标题带一步的任务_另一台改了那一步_那一步两台都看得见() async throws {
+    let parent = try await mac.store.createTask("草稿")
+    let step = try await mac.store.createTask("先复现", under: parent.id)
+    try await mac.store.updateCard(parent.id) { $0.body = "" }
+    try await devices.sync()
+
+    try await mac.store.trashCard(parent.id)
+    try await devices.push(mac)
+    await nextMillisecond()
+    try await phone.store.updateCard(step.id) { $0.body = "先复现（手机上改）" }
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let shown = try await rig.store.tasks(.todo, .inProgress).flatMap(\.tasks).map(\.id)
+      let card = try await rig.store.card(step.id)
+      #expect(shown.contains(step.id), "那一步看不见了：\(String(describing: card))")
+    }
+  }
 }

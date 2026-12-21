@@ -10,8 +10,7 @@ import Testing
 
     private func server(key: SymmetricKey) async throws -> (LiveTunnel.Server, UInt16) {
         let ticket = ticket
-        let server = try LiveTunnel.Server(key: key) { request in request.ticket == ticket ? .probe : .ticket }
-        return (server, try await server.start())
+        return try await LiveTunnel.Server.open(key: key) { request in request.ticket == ticket ? .probe : .ticket }
     }
 
     private func probe(port: UInt16, key: SymmetricKey, ticket: Data) async throws -> (LiveTunnel.Answer?, UInt16?) {
@@ -36,13 +35,12 @@ import Testing
 
     @Test func 验票之后_登记之前票据作废_这条不放行() async throws {
         let holder = Holder(), ticket = ticket
-        let server = try LiveTunnel.Server(key: key) { request in
+        let (server, port) = try await LiveTunnel.Server.open(key: key) { request in
             guard request.ticket == ticket else { return .ticket }
             holder.server?.keep([])
             return .open(host: "127.0.0.1", port: holder.port)
         }
-        holder.server = server
-        holder.port = try await server.start()
+        (holder.server, holder.port) = (server, port)
         defer { server.cancel() }
         let connection = NWConnection(host: "127.0.0.1", port: .init(rawValue: holder.port)!, using: LiveTunnel.parameters(key: key))
         defer { connection.cancel() }

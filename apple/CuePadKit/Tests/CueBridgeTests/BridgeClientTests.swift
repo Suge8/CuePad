@@ -88,12 +88,15 @@ struct BridgeClientTests {
         #expect(throws: BridgeError.self) { try bridge.start() }
     }
 
-    @Test func doesNotConnectToASocketOthersCouldWriteTo() throws {
+    @Test func doesNotConnectToASocketOthersCouldWriteTo() async throws {
         let path = dir.appending(path: "\(UUID().uuidString.lowercased()).\(getpid()).sock").path
         let listener = try UnixSocket.listen(path)
         defer { close(listener) }
         chmod(path, 0o666)
+        let marker = dir.appending(path: "\(UUID().uuidString.lowercased()).\(try await deadPid()).sock")
+        try FakeExtension.makeStaleSocket(at: marker)
         try bridge.start()
+        try await eventually("扫描已发生：属主已死的残留被删") { fileGone(marker) }
         var pending = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
         #expect(poll(&pending, 1, 0) == 0)
     }

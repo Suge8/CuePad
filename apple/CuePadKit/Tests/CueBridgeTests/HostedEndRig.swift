@@ -45,10 +45,11 @@ final class EndRig {
     private let modelKey: ModelKey?
     private let claude: ClaudeTestbed?
 
+    /// `library`：会话里的命令（cuepad）用的资料库；Claude Code 的测试台不认
     static func run(
-        _ hosting: Hosting, timing: Timing, settings: String? = nil, _ body: (EndRig) async throws -> Void
+        _ hosting: Hosting, timing: Timing, settings: String? = nil, library: URL? = nil, _ body: (EndRig) async throws -> Void
     ) async throws {
-        let rig = try await EndRig(hosting, timing: timing, settings: settings)
+        let rig = try await EndRig(hosting, timing: timing, settings: settings, library: library)
         do { try await body(rig) } catch {
             await rig.stop()
             throw error
@@ -56,7 +57,7 @@ final class EndRig {
         await rig.stop()
     }
 
-    private init(_ hosting: Hosting, timing: Timing, settings: String?) async throws {
+    private init(_ hosting: Hosting, timing: Timing, settings: String?, library: URL?) async throws {
         self.hosting = hosting
         let idle = ManualTiming()
         self.idle = idle
@@ -97,6 +98,7 @@ final class EndRig {
         let bridge = Bridge(socketDirectory: sockets, hostedIdle: Self.idleLimit, timing: idle.timing)
         self.bridge = bridge
         try bridge.start()
+        let commands = library.map { ["CUEPAD_LIBRARY_DIR": $0.path] } ?? [:]
         switch hosting {
         case .codex:
             let home = root.appending(path: "codex", directoryHint: .isDirectory)
@@ -104,7 +106,7 @@ final class EndRig {
             let environment = hosting.pinned.environment(home: root.appending(path: "user"), [
                 "CODEX_HOME": home.path, "CUEPAD_PI_SOCKET_DIR": sockets.path, "CUEPAD_FAKE_MODEL_KEY": "fake",
                 "XDG_CONFIG_HOME": root.appending(path: "xdg/config").path, "XDG_STATE_HOME": root.appending(path: "xdg/state").path,
-            ])
+            ].merging(commands) { $1 })
             makeRuntime = { [bridge] in
                 let codex = CodexRuntime(
                     bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: PiProcess.cuepad), codex: { executable }, locate: { locator }, timing: timing)
@@ -119,7 +121,7 @@ final class EndRig {
                 "HOME": root.appending(path: "user").path, "GROK_HOME": home.path, "GROK_XAI_API_BASE_URL": "\(model.baseURL)/v1",
                 "XAI_API_KEY": "fake-xai-key", "GROK_AUTH_PATH": home.appending(path: "no-login.json").path, "GROK_DISABLE_AUTOUPDATER": "1",
                 "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost", "CUEPAD_PI_SOCKET_DIR": sockets.path,
-            ]
+            ].merging(commands) { $1 }
             makeRuntime = { [bridge] in
                 let grok = GrokRuntime(
                     bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: PiProcess.cuepad), grok: { executable }, locate: { locator },
@@ -132,7 +134,7 @@ final class EndRig {
             let environment = hosting.pinned.environment(home: root.appending(path: "home"), [
                 "DSH_HOME": root.appending(path: "dsh").path, "DEEPSEEK_API_KEY": "fake-key", "DEEPSEEK_BASE_URL": model.baseURL,
                 "DEEPSEEK_SEARCH_BASE_URL": model.baseURL, "DSH_TELEMETRY_DISABLED": "1",
-            ])
+            ].merging(commands) { $1 })
             makeRuntime = { [bridge] in
                 DshRuntime(bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: PiProcess.cuepad), dsh: { executable }, locate: { locator }, timing: timing)
             }

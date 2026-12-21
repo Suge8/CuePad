@@ -32,6 +32,55 @@ final class IOSEditorHandle {
     }
 }
 
+extension IOSEditorHandle {
+    /// 正文此刻露出的那一块，原样画成一张图，连同它在窗口里的框：盖层收起时纸带着它飞回卡上（`CardFlight`）。
+    func face() -> (face: FlightFace, page: CGRect)? {
+        guard let view, let window = view.window else { return nil }
+        let image = UIGraphicsImageRenderer(bounds: view.bounds, format: Self.format(window)).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }
+        guard let cgImage = image.cgImage else { return nil }
+        let inset = view.textContainerInset, offset = view.contentOffset
+        let text = CGPoint(x: inset.left - offset.x, y: inset.top - offset.y)
+        return (FlightFace(image: cgImage, scale: image.scale, text: text), view.convert(view.bounds, to: nil))
+    }
+
+    /// 编辑器挂在 `frame`（它在窗口里的框）上之后的第一帧，在屏外照 `IOSEditorHost` 的设置另建一个文本视图画出来：盖层从卡飞来时纸上换成它，
+    /// 落地时与真的那个逐像素一样，原位换上（`CardFlight`）。字从哪起不用等画就知道（`text`），画（`draw`）可以晚一帧。
+    /// 外观与字号档跟着窗口（主题按字号档放大，`CueEditorTheme.scaled`）；框顶上压着安全区时系统把真的那个的正文往下让出那截，屏外这个照着让。
+    static func firstScreen(_ text: String, theme: CueEditorTheme, files: any CueFileStore, frame: CGRect, in window: UIWindow)
+        -> (text: CGPoint, draw: () -> FlightFace?)
+    {
+        let traits = window.traitCollection, scaled = theme.scaled(for: traits)
+        let top = max(0, window.safeAreaInsets.top - frame.minY)
+        let side = scaled.horizontalInset(forWidth: frame.width)
+        let origin = CGPoint(x: side, y: scaled.verticalInset + top)
+        return (origin, {
+            let copy = CueTextView(files: files, theme: theme)
+            copy.traitOverrides.userInterfaceStyle = traits.userInterfaceStyle
+            copy.traitOverrides.preferredContentSizeCategory = traits.preferredContentSizeCategory
+            copy.frame = CGRect(origin: .zero, size: frame.size)
+            copy.storedText = text
+            // 不在窗口里的文本视图也按屏幕的安全区自动让出顶上那截（实测让了 32 点），这里关掉、照真的那个自己让
+            copy.contentInsetAdjustmentBehavior = .never
+            copy.contentInset.top = top
+            copy.contentOffset.y = -top
+            copy.layoutIfNeeded()
+            // 不用 drawHierarchy(afterScreenUpdates: true)：它要等一次上屏，主线程卡一百多毫秒，起飞那一趟跟着晚出去（实测）
+            let image = UIGraphicsImageRenderer(bounds: copy.bounds, format: format(window)).image { context in
+                copy.layer.render(in: context.cgContext)
+            }
+            return image.cgImage.map { FlightFace(image: $0, scale: image.scale, text: origin) }
+        })
+    }
+
+    private static func format(_ window: UIWindow) -> UIGraphicsImageRendererFormat {
+        let format = UIGraphicsImageRendererFormat(for: window.traitCollection)
+        format.opaque = false
+        return format
+    }
+}
+
 struct IOSEditorHost: UIViewRepresentable {
     let initialText: String
     let theme: CueEditorTheme

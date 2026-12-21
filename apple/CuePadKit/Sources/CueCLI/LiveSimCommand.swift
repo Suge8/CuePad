@@ -13,7 +13,8 @@ extension Command {
       What the user can do: tap, drag, scroll (wheel and trackpad become finger drags), and swipe up from the bottom edge to go home; on a Mac, click the screen once and type on the keyboard; on a phone, use the Simulator's on-screen keyboard. Landscape shows sideways.
       Simulators use a lot of memory (several GB each); when this Mac runs short, simslim (github.com/MobAI-App/simslim) can stop system services the Simulator doesn't need. Keep what this app uses (push, iCloud, widgets, and the like); stopping is persistent, so ask the user first.
       \(Schema.output(LiveOutput.fields.description("Live"), "found is always false"))
-      """
+      """,
+    preapproved: true
   ) { call in
     let session = try agentSession(call, "live sim runs only from a command the agent executes; the preview opens next to that session")
     guard call.args.positionals.count <= 1 else { throw CLIError.usage("at most one device (got \(call.args.positionals.count))") }

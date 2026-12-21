@@ -43,19 +43,61 @@ import SwiftUI
     /// 离最早那头仍不到一屏、不再排开更早的，停在"更早的 N 条"上；按底边锚定（`defaultScrollAnchor(_:for: .sizeChanges)`）正滚着时系统不管。
     func scroll(by height: CGFloat) {
         #if os(iOS)
-        var view = probe?.superview
-        while let current = view, !(current is UIScrollView) { view = current.superview }
-        guard let scroll = view as? UIScrollView else { return }
-        scroll.contentOffset.y += height
+        scrollView?.contentOffset.y += height
         #else
-        guard let scroll = probe?.enclosingScrollView else { return }
+        guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return }
         let clip = scroll.contentView
-        clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: clip.bounds.origin.y + height))
+        let target = NSPoint(x: clip.bounds.origin.x, y: clip.bounds.origin.y + height)
+        clip.scroll(to: target)
         scroll.reflectScrolledClipView(clip)
+        owe(target, in: scroll, document: document)
         #endif
     }
 
+    #if os(macOS)
+    /// 等文档长上来的那次登记：换一次就注销上一次，这一层没了（页关了、文档一直没长到）跟着注销。
+    private var owed: (any NSObjectProtocol)? {
+        didSet { oldValue.map(NotificationCenter.default.removeObserver) }
+    }
+
+    isolated deinit { owed.map(NotificationCenter.default.removeObserver) }
+
+    /// 内容变高时 SwiftUI 的读数先报新高，文档视图的框晚一步才长：这时挪过去的偏移越过了旧文档的底，下一次排版被裁回旧底
+    /// （改窄、读的地方离最新不到一屏时，正在读的那一行被一下推出去上千点）。所以越过了的那次，等文档长到够得着再挪一次；
+    /// 其间偏移已不在被裁到的那一处（用户滚走了）就不挪。
+    private func owe(_ target: NSPoint, in scroll: NSScrollView, document: NSView) {
+        owed = nil
+        let clip = scroll.contentView
+        let clamped = clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin.y
+        guard clamped < target.y else { return }
+        document.postsFrameChangedNotifications = true
+        owed = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: document, queue: .main) { [weak self, weak scroll] _ in
+            MainActor.assumeIsolated {
+                guard let self, let scroll else { return }
+                let clip = scroll.contentView
+                guard clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin.y >= target.y else { return }
+                self.owed = nil
+                guard abs(clip.bounds.origin.y - clamped) < 1 else { return }
+                clip.scroll(to: target)
+                scroll.reflectScrolledClipView(clip)
+            }
+        }
+    }
+    #endif
+
     #if os(iOS)
+    /// 滚动区的安全区边距变了时（改宽：阅读栏两侧的留白跟着变），UIKit 按边距之差把横向偏移也挪一截；
+    /// SwiftUI 只在底边锚定（贴着最新）时把偏移整个重算回来。没贴着最新时这一截留着、每改一次宽再叠一截，对话整段往一侧滑出可见区。挪回来。
+    func level(by width: CGFloat) {
+        scrollView?.contentOffset.x -= width
+    }
+
+    private var scrollView: UIScrollView? {
+        var view = probe?.superview
+        while let current = view, !(current is UIScrollView) { view = current.superview }
+        return view as? UIScrollView
+    }
+
     private var content: UIView? { sequence(first: probe, next: \.?.superview).first { $0?.superview is UIScrollView } ?? nil }
     #else
     private var content: NSView? { probe?.enclosingScrollView?.documentView }
@@ -74,6 +116,7 @@ import SwiftUI
 
 #if os(iOS)
 typealias PlatformView = UIView
+typealias PlatformWindow = UIWindow
 extension ContentLift.Anchor: UIViewRepresentable {
     func makeUIView(context: Context) -> ContentLift.Probe {
         let probe = ContentLift.Probe()
@@ -86,6 +129,7 @@ extension ContentLift.Anchor: UIViewRepresentable {
 }
 #else
 typealias PlatformView = NSView
+typealias PlatformWindow = NSWindow
 extension ContentLift.Anchor: NSViewRepresentable {
     func makeNSView(context: Context) -> ContentLift.Probe {
         let probe = ContentLift.Probe()

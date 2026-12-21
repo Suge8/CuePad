@@ -10,12 +10,19 @@ nonisolated struct ProjectPageData: Sendable, Equatable {
     var subtasks: [UUID: TaskProgress]
     var entries: [UUID: CardEntry]
 
-    static let doneLimit = 30
+    /// 已完成一次多露几件（`ProjectTasks` 的「还有 N 条」）；库里多读一页，点开时下一页已在手上
+    static let donePage = 5
+
+    /// 认这一页读到哪：换项目或已完成多露一页都重读
+    struct Reading: Equatable {
+        let project: UUID
+        let doneShown: Int
+    }
 
     var stamps: [CardStamp] { cards.map { CardStamp(id: $0.id, modifiedAt: $0.modifiedAt, isPinned: $0.isPinned) } }
 
-    static func read(_ project: UUID, from store: isolated CueStore) throws -> ProjectPageData {
-        let tasks = try store.projectTasks(in: project, doneLimit: doneLimit)
+    static func read(_ project: UUID, doneShown: Int = donePage, from store: isolated CueStore) throws -> ProjectPageData {
+        let tasks = try store.projectTasks(in: project, doneLimit: doneShown + donePage)
         let cards = try store.cards(in: project)
         return ProjectPageData(
             project: try store.project(project),

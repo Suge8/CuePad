@@ -38,7 +38,7 @@ struct MainWindow: View {
             if !workspace.cueShown(sizes) {
                 CueButton(fits: sizes.cueFits).padding(.trailing, Spacing.page).frame(height: Chrome.band).frame(maxWidth: .infinity, alignment: .trailing)
             }
-        } cue: { fits, _ in
+        } cue: { fits in
             CueColumn(fits: fits)
         }
     }

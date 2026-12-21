@@ -67,11 +67,18 @@ extension CueStore {
   private func applyDeliveryOutcome(_ request: DeliveryRequest, _ outcome: DeliveryOutcome, at completed: Date, resuming: Bool = false) throws {
     let id = request.id
     let (status, reason, deadline) = request.progress(after: outcome, at: completed, resuming: resuming)
+    var replied: String?
+    if case .fetched(let detail) = outcome, var asked = LiveStepRequest(stored: request.content) {
+      asked.reply = detail
+      replied = asked.stored
+    }
     try db.run(
       """
-      UPDATE deliveryRequests SET status = ?, failure = ?, completedAt = ?, deadlineAt = ?, modifiedAt = MAX(modifiedAt + 1, ?)
+      UPDATE deliveryRequests SET status = ?, failure = ?, completedAt = ?, deadlineAt = ?, content = COALESCE(?, content),
+        modifiedAt = MAX(modifiedAt + 1, ?)
       WHERE id = ? AND status = ? AND status != ?
-      """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, stamp, id, request.status.rawValue, status.rawValue])
+      """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, replied, stamp, id, request.status.rawValue,
+            status.rawValue])
     guard db.changes > 0 else { return }
     if status == .failed { try revertLaunch(request) }
     guard status == .succeeded else { return }

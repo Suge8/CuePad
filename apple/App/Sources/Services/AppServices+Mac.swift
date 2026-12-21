@@ -2,6 +2,7 @@
 import AppKit
 import CueBridge
 import CueStore
+import CueSync
 import Foundation
 import os
 

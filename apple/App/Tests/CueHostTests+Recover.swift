@@ -37,6 +37,108 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    @Test func 回你的这一轮既没说话也没调工具_算出错答你_值班空闲不欠着() async throws {
+        let rig = try await Rig()
+        let said = try await rig.store.addCueMessage(.you, text: "请什么都别说").id
+        let answer = try await rig.message(.cue, containing: "这一轮出错了")
+        #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
+        try await rig.reconciled()
+        let keeper = try #require(rig.services.cue.keeper)
+        #expect(keeper.snapshot.state == .idle && keeper.setbacks.isEmpty && keeper.owed.isEmpty && keeper.shift?.unanswered == [])
+        #expect(try await rig.store.cueMessagesUnanswered().isEmpty)
+        #expect(try await rig.store.cueMessagesToDeliver().isEmpty)
+        await rig.stop()
+    }
+
+    @Test func 提供方每句都不认_每句话各有一条出错的答复() async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.model == "fake-model-2" }) { _ in .fail("Invalid request: the conversation could not be processed.", status: 400) }
+        try await rig.services.updateCue { $0.model = "fake/fake-model-2" }
+        for text in ["在吗", "还在吗", "第三句"] {
+            let said = try await rig.store.addCueMessage(.you, text: text).id
+            try await eventually("「\(text)」有出错的答复") {
+                try await rig.store.cueMessages().contains { $0.author == .known(.cue) && $0.text.contains("这一轮出错了") && $0.answeredRequests?.contains(said) == true }
+            }
+        }
+        await rig.stop()
+    }
+
+    @Test func 回你的这一轮只读了个文件就不说话_算出错答你() async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.prompt.contains("进展怎么样") }) { $0.step == 0 ? .call("read", ["path": "/nonexistent/progress.md"]) : .say("") }
+        let said = try await rig.store.addCueMessage(.you, text: "进展怎么样").id
+        let answer = try await rig.message(.cue, containing: "这一轮出错了")
+        #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
+        try await rig.reconciled()
+        #expect(try await rig.store.cueMessagesUnanswered().isEmpty)
+        await rig.stop()
+    }
+
+    @Test func 回你的这一轮只顺手记了一笔自己的记忆就不说话_算出错答你() async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.prompt.contains("进展怎么样") }) { $0.step == 0 ? .call("memory", ["action": "note", "text": "登录页的测试要先起模拟器"]) : .say("") }
+        let said = try await rig.store.addCueMessage(.you, text: "进展怎么样").id
+        let answer = try await rig.message(.cue, containing: "这一轮出错了")
+        #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
+        #expect(try await rig.store.cueMemory().lines.contains { $0.text.contains("登录页的测试") })
+        await rig.stop()
+    }
+
+    @Test func 只做了你看得到的事不说话的一轮_算答了_值班重启后不再做一遍() async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.prompt.contains("只调工具") }) { $0.step == 0 ? .call("memory", ["action": "note", "text": "他喜欢安静", "his": true]) : .say("") }
+        func settled() async throws -> Bool {
+            guard rig.services.cue.keeper?.snapshot.state == .idle, try await rig.store.cueMessagesToDeliver().isEmpty else { return false }
+            return try await rig.store.cueMessagesUnanswered().isEmpty
+        }
+        _ = try await rig.store.addCueMessage(.you, text: "只调工具别说话")
+        try await eventually("这一轮做完、这句算答了") { try await settled() }
+        let asked = rig.model.server.requests.count { $0.prompt.contains("只调工具") }
+
+        try await rig.services.updateCue { $0.hostID = "mac-b" }
+        try await eventually("这台的值班停下") { rig.services.cue.keeper == nil }
+        let here = TestApp.hostID
+        try await rig.services.updateCue { $0.hostID = here }
+        try await eventually("这台的值班重新起来") { rig.services.cue.keeper != nil }
+        try await rig.reconciled()
+        try await eventually("新值班对完账") { try await settled() }
+        #expect(rig.model.server.requests.count { $0.prompt.contains("只调工具") } == asked)
+        #expect(try await rig.count("这一轮出错了") == 0)
+        await rig.stop()
+    }
+
+    @Test func 恢复之后额度又用完落在你的话上_当场告诉你() async throws {
+        let rig = try await Rig()
+        try await rig.store.recordMacAgents(host: TestApp.hostID, name: "测试 Mac", [MacAgent(kind: .pi, model: nil, models: [])])
+        rig.model.blockQuota(times: 1, containing: "定时到点")
+        _ = try await rig.store.noteCueLine("第一次额度", source: .you, remindAt: rig.clock.now)
+        try await rig.message(.cue, containing: "又能干活了", skippingBackoff: true)
+        #expect(try await rig.count("达到用量限制") == 1)
+
+        rig.model.blockQuota(times: 1, containing: "在吗")
+        let said = try await rig.store.addCueMessage(.you, text: "在吗").id
+        try await eventually("不等重试就告诉你额度又用完了") { try await rig.count("达到用量限制") == 2 }
+        try await rig.message(.cue, containing: "收到：在吗", skippingBackoff: true)
+        #expect(try await rig.store.cueMessagesUnanswered().contains(said) == false)
+        await rig.stop()
+    }
+
+    @Test func 插话进一轮_那一轮随后出错_两句都有答复() async throws {
+        let rig = try await Rig()
+        let gate = rig.model.server.gate()
+        rig.model.server.on({ $0.prompt.contains("先慢后错") }) { _ in .held(gate, then: .fail("bad things happened")) }
+        let first = try await rig.store.addCueMessage(.you, text: "先慢后错").id
+        try await eventually("请求卡住了") { gate.waiting > 0 }
+        let second = try await rig.store.addCueMessage(.you, text: "插一句").id
+        try await eventually("插话交给了大脑") { try await rig.store.cueMessagesToDeliver().isEmpty }
+        gate.openForever()
+        for said in [first, second] {
+            try await eventually("两句都有答复") { rig.skipBackoff(); return try await !rig.store.cueMessagesUnanswered().contains(said) }
+            #expect(try await rig.store.cueMessages().contains { $0.author == .known(.cue) && $0.answeredRequests?.contains(said) == true })
+        }
+        await rig.stop()
+    }
+
     @Test func 起不来时你发消息_马上再试() async throws {
         let rig = try await Rig(timing: { $0.slowRestarts = [.seconds(3600)] })
         let first = try #require(rig.brainPIDs.first)

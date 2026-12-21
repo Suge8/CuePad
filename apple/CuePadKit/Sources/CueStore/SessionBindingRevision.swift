@@ -47,20 +47,32 @@ extension CueStore {
     try sessionBindingDisposition(request) == .applicable
   }
 
-  /// 真冲突（本机对这张卡有还没推出去的改动）时，一边是删掉的空卡、另一边留着且有内容（`hasContent`：正文、置顶、子卡、定时）：有内容的赢，不删，
-  /// 与谁后写无关。删的那台按它当时的数据判"空"（自动收空任务），另一台随后起的名字、置顶不该被盖掉；有内容的那台推上去时冲突，在它那里赢、
-  /// 带着更新的修改时间推回去。不是冲突（本机没改过它，只是还留着旧样子）照常后写的赢：别处先清空再删掉的就是删了。
+  /// 真冲突（本机对这张卡有还没推出去的改动）时，一边是删掉的空卡、另一边留着且有内容（`hasContent`：正文、置顶、子卡、定时），
+  /// 而且这一边真的改过内容（本机的：`contentChangedHere`；对端的：`contentChangedThere`）：有内容的赢，不删，与谁后写无关。
+  /// 删的那台按它当时的数据判"空"（自动收空任务），另一台随后起的名字、置顶不该被盖掉；有内容的那台推上去时冲突，在它那里赢、
+  /// 带着更新的修改时间推回去。另一边只是还留着旧内容（只调过顺序、换过项目、标过完成、绑过会话）照常后写的赢：别处先清空再删掉的就是删了。
   /// 子卡与定时另走一条通道，那一半见 `restoreEmptiedParents`。
   func keepingContent(local: SyncRow, remote: SyncRow) throws -> SyncRow? {
-    func blank(_ row: SyncRow) throws -> Bool {
-      try db.first(
-        "SELECT \(Self.hasContent(id: "?1", body: "?2", pinned: "?3"))", [SQLValue.text(row.id), row.fields["body"] ?? .null, row.fields["isPinned"] ?? .null]
-      ) { $0.int(0) != 1 } ?? true
-    }
     func deleted(_ row: SyncRow) -> Bool { (row.fields["deletedAt"] ?? .null) != .null }
-    if deleted(local), try blank(local), !deleted(remote), try !blank(remote) { return remote }
-    if deleted(remote), try blank(remote), !deleted(local), try !blank(local) { return local }
+    if deleted(local), try !hasContent(local), !deleted(remote), try hasContent(remote), try contentChangedThere(remote) { return remote }
+    if deleted(remote), try !hasContent(remote), !deleted(local), try hasContent(local), try contentChangedHere(local) { return local }
     return nil
+  }
+
+  /// 同步来的删除（服务器上这张卡没了：别处清除了它）遇到本机有没推出去的内容改动（`contentChangedHere`）、卡还在且有内容：不删，
+  /// 丢掉它的同步记录，当新记录重推。与本机先推的那一种先后结果一样（服务器回"已没有"，同样当新记录存回）。对所有卡一样。
+  func keepsAgainstRemoteDelete(_ id: String) throws -> Bool {
+    guard let local = try readSyncRow(.cards, id), (local.fields["deletedAt"] ?? .null) == .null, try hasContent(local),
+      try contentChangedHere(local) else { return false }
+    try db.run("DELETE FROM syncRecords WHERE recordName = ?", [id])
+    return true
+  }
+
+  /// 这一版的卡有没有内容（`hasContent`）：子卡与定时看本机库里挂着它的。
+  private func hasContent(_ row: SyncRow) throws -> Bool {
+    try db.first(
+      "SELECT \(Self.hasContent(id: "?1", body: "?2", pinned: "?3"))", [SQLValue.text(row.id), row.fields["body"] ?? .null, row.fields["isPinned"] ?? .null]
+    ) { $0.int(0) == 1 } ?? false
   }
 
   static func mergingSessionBinding(local: SyncRow, remote: SyncRow, into winner: SyncRow) -> SyncRow {

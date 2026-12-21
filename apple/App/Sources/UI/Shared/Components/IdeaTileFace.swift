@@ -3,6 +3,9 @@ import SwiftUI
 /// 灵感墙上一张卡的面，三端同一份；手机窄屏的墙列窄，字与留白小一号。外面的按钮、悬停、轻扫、放大转场由各端的壳加。
 struct IdeaTileFace: View {
     private static let dotTuck: CGFloat = 6
+    /// 宽屏卡上的字离卡边多远（窄屏的小卡另算）：卡上的字飞到编辑器时按字的起点对齐（`CardFlight`）。
+    private static let inset = Spacing.block
+    static let text = CGPoint(x: inset, y: inset)
     let entry: CardEntry
     let floated: Bool
     @Environment(\.palette) private var palette
@@ -40,7 +43,7 @@ struct IdeaTileFace: View {
                 CardMeta(card: card, text: text, floated: floated, font: small ? Typography.caption2 : Typography.meta)
             }
             .multilineTextAlignment(.leading)
-            .padding(small ? Spacing.group : Spacing.block)
+            .padding(small ? Spacing.group : Self.inset)
         }
         .frame(maxWidth: .infinity, alignment: .leading).frame(height: height)
         .clipShape(.rect(cornerRadius: Radius.card))

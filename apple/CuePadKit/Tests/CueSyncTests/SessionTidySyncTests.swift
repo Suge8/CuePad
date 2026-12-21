@@ -84,6 +84,50 @@ import Testing
     }
   }
 
+  /// 第八轮 1：会话一活起来宿主就补了空任务；手机离线时把有名任务挂上、马上做完，两件事一起到宿主。有名的那件已做完，空的照样被它盖住：
+  /// 手机上当场不出卡，宿主收进回收站（会话活着、结束了都收），会话按"最近离开它的是做完的那件"归位：停下问他时重开的是做完的那件。
+  @Test(arguments: [false, true]) func 手机离线挂上有名任务又做完_一起到宿主_空的照收(ended: Bool) async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    if ended { try await recorder.end(sessionID: "s1") }
+    try await devices.sync()
+
+    let named = try await phone.store.createTask("修登录页")
+    try await phone.store.bindSession("s1", to: named.id)
+    _ = try await phone.store.completeTask(named.id, stoppingBusy: false)
+    #expect(try await devices.openTasks(of: "s1", on: phone).isEmpty, "有名的那件做完了，空的仍被它盖住")
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let open = try await devices.openTasks(of: "s1", on: rig).map(\.id)
+      #expect(open.isEmpty, "盖住的空任务还在：\(open)")
+    }
+    #expect(try await mac.store.card(empty)?.deletedAt != nil, "宿主把空的收进回收站")
+    guard !ended else { return }
+    let sleeping = try await mac.store.deliveryRequests().contains { $0.mode == .known(.end) && $0.target.ref == "s1" }
+    #expect(sleeping, "手上只有做完的事，随之休眠")
+    try await recorder.update(sessionID: "s1", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "还要改吗？"))
+    #expect(try await devices.openTasks(of: "s1", on: mac).map(\.id) == [named.id], "收掉的空任务不算离开它的那件：重开做完的那件")
+  }
+
+  /// 第八轮 1，"挂过"那一半：手机离线时把有名任务挂上、又交给别的会话，一起到宿主：原会话上的空任务照收，会话随交走休眠。
+  @Test func 手机离线挂上有名任务又交给别的会话_一起到宿主_原会话的空任务照收() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    _ = try await devices.sessionWithItsTask("s2", timing: clock)
+    let named = try await phone.store.createTask("修登录页")
+    try await phone.store.bindSession("s1", to: named.id)
+    try await phone.store.bindSession("s2", to: named.id)
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let open = try await devices.openTasks(of: "s1", on: rig).map(\.id)
+      #expect(open.isEmpty, "交走之后原会话上的空任务还在：\(open)")
+    }
+    #expect(try await mac.store.card(empty)?.deletedAt != nil)
+    let sleeping = try await mac.store.deliveryRequests().contains { $0.mode == .known(.end) && $0.target.ref == "s1" }
+    #expect(sleeping, "那件交走了，原会话随之休眠")
+  }
+
   /// 审查 review-sync 第五轮发现 8：两件都空（开会话那件与宿主补的那件都挂上了，例如旧版本写来的）：读取处不盖住任何一件，会话出两张卡。
   @Test func 一条会话挂着两件空任务_读取处只出一张() async throws {
     let empty = try await devices.sessionWithItsTask(timing: clock)

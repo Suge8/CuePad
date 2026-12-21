@@ -49,6 +49,54 @@ struct RealBrainProcessTests {
         }
     }
 
+    /// 大脑进程刚死、值班还没处理这次退出时他换了模型（杀掉紧接着换；进程没了再等 2 秒，大脑对象已看到退出）：这家不能报成"不认这个模型"，
+    /// 否则值班把他选的模型改回去；值班按大脑出了问题重起，重起的大脑用他选的模型。
+    @Test(arguments: RealAgents.kinds, [true, false]) func switchingModelJustAfterTheBrainDiedIsNotARejection(_ runtime: AgentKind, immediately: Bool) async throws {
+        try RealAgents.require(runtime)
+        let other = try #require(otherBrainModel(runtime))
+        let rig = try await RealBrainTests.Rig(runtime)
+        try await rig.brain.send("Reply with the single word OK.")
+        try await rig.finished()
+
+        let tree = try processTree(containing: rig.marker)
+        for pid in tree { kill(pid, SIGKILL) }
+        if !immediately {
+            try await eventually("大脑的进程都没了") { tree.allSatisfy { kill($0, 0) != 0 } }
+            try await Task.sleep(for: .seconds(2))
+        }
+        var thrown: (any Error)?
+        do { try await rig.brain.configure(model: other, effort: nil) } catch { thrown = error }
+        await rig.brain.stop()()
+        try await rig.sandbox?.stop()
+        if case .rejected = thrown as? HostedSessionError { Issue.record("大脑死后换模型报成了不认这个模型：\(String(reflecting: thrown))") }
+
+        let restarted = try await RealBrainTests.Rig(runtime, model: other)
+        try await restarted.brain.send("Reply with the single word OK.")
+        try await restarted.finished()
+        await restarted.brain.stop()()
+        try await restarted.sandbox?.stop()
+        let used = try #require(restarted.model?.requests.last?.model)
+        #expect(used.contains(try #require(other.split(separator: "/").last)), "重起的大脑请求的是 \(used)")
+    }
+
+    /// 一轮中途大脑被杀（不是报错）：只报退出，不报这一轮出错或收尾——值班按大脑出了问题退回这一轮收下的话重交（`CueKeeper.broke`），
+    /// 不会当成出错的一轮就此答复（那只在收到收尾时）。
+    @Test(arguments: RealAgents.kinds) func killedMidTurnReportsOnlyTheExit(_ runtime: AgentKind) async throws {
+        try RealAgents.require(runtime)
+        let rig = try await RealBrainTests.Rig(runtime)
+        let gate = FakeGate()
+        rig.model?.on("Think slowly") { _ in .held(gate, then: .say("late")) }
+        try await rig.brain.send("Think slowly.")
+        try await eventually("请求挂在模型那里") { gate.held > 0 }
+
+        for pid in try processTree(containing: rig.marker) { kill(pid, SIGKILL) }
+        try await eventually("报告退出") { rig.events.contains { if case .exited = $0 { true } else { false } } }
+        await rig.brain.stop()()
+        try await rig.sandbox?.stop()
+        let turn = rig.events.drop { $0 != .turnStarted }
+        #expect(!turn.contains(.turnFinished) && !turn.contains { if case .failed = $0 { true } else { false } }, "\(rig.events)")
+    }
+
     private func openCodeSessions(in directory: URL, _ sandbox: OpenCodeSandbox) async throws -> [Any] {
         try await sandbox.api("GET", "/api/session?directory=" + OpenCodeClient.escaped(directory.path))["data"] as? [Any] ?? []
     }

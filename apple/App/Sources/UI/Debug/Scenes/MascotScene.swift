@@ -3,13 +3,7 @@ import SwiftUI
 
 /// 空态插图的验收台：mascots 七幅按空态里的实际大小（104pt）一排，下面放大到 192pt 两排
 extension DebugSceneEntry {
-    static let mascots = DebugSceneEntry("mascots", overlay: { _ in
-        #if os(macOS)
-        AnyView(MascotSheet().withPalette())
-        #else
-        AnyView(MascotSheet())
-        #endif
-    })
+    static let mascots = DebugSceneEntry("mascots", overlay: { _ in AnyView(MascotSheet()) })
 }
 
 private struct MascotSheet: View {

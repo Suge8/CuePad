@@ -186,7 +186,8 @@ extension CueKeeper {
         }
     }
 
-    static func retryable(_ summary: ErrorSummary) -> Bool { summary.failure.retries }
+    /// 额度、登录这类：马上再试也不会好，要等它解开（Cue 卡住、慢速重来）
+    static func blocking(_ summary: ErrorSummary) -> Bool { !summary.failure.retries }
 
     static func firstLine(_ raw: String) -> String {
         String((raw.split(whereSeparator: \.isNewline).first ?? "").prefix(200))

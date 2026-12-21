@@ -23,7 +23,7 @@ extension DebugScene {
 
 /// `-CuePadSyncBench <host|remote>`（配 `-CuePadCloudKit YES` 与各自的 `-CuePadHost`）：同一台 Mac 上两个隔离实例经 CloudKit 开发环境同步，
 /// 由 `apple/scripts/sync-bench.py` 驱动与统计（场景与口径见它与 _sync_scenes.py）。
-/// - host：有在线会话的 Mac（会话由脚本的假扩展给），Cue 在这台值班（大脑是 `-CuePadCueBrain` 的替身，回"知道了。"）。
+/// - host：有在线会话的 Mac（会话由脚本的假扩展给），Cue 在这台值班（`-CuePadCueBrain` 的替身大脑，回"知道了。"）。
 /// - remote：代替手机，拉取节奏按手机开着 Agent 页那档（`DebugHooks.args.syncBench == "remote"`）。
 /// 两端都只做脚本经标准输入给的命令（`command`），自己不按时做任何事：节奏只在脚本一处。
 /// 打点是标准输出里的一行 `SYNCBENCH {json}`（`e` 事件、`t` 墙钟秒，同一台机器跨进程可直接相减），事件见 `SyncBench.Watch` 与 `command`。
@@ -42,7 +42,6 @@ enum SyncBench {
         mark("ready", ["role": role, "pid": Int(getpid()), "relay": services.relay != nil])
         Watch.start(services)
         Files.start(services)
-        if role == "host" { await enableCue(services) }
         do {
             for try await line in FileHandle.standardInput.bytes.lines {
                 await command(line.split(separator: " ").map(String.init), workspace)
@@ -65,27 +64,14 @@ enum SyncBench {
         }
     }
 
-    private static func enableCue(_ services: AppServices) async {
-        let host = services.hostID
-        do {
-            try await services.store.updateCueProfile {
-                $0.hostID = host
-                $0.enabledAt = .now
-                $0.runtime = .known(.pi)
-            }
-        } catch {
-            log.error("bench-error 启用 Cue：\(error.localizedDescription, privacy: .public)")
-        }
-    }
-
     /// 脚本的命令，一行一条：
     /// - `say <标记>`：对 Cue 说一句（`Workspace.speak`，与输入框同一条路）；`send <标记> <Mac>`：对那台 Mac 上的一个在线会话说一句
     ///   （开发区里还有别的调试数据同步来的演示会话，所以点名是哪台）。
     /// - `cue <条数> [间隔秒]`：以 Cue 的身份对你说几句、每句马上传，传完记 `msg-sent ok=`（Cue 的话被收下不叫醒说的话的订阅，`Watch` 看不到已发出）。
     /// - `sync`：立即同步，记 `sync-now took=`（计到拉完：界面那层最多等 5 秒，量不出完成时长）。
     /// - `stats`：这个进程到此刻发给云的请求数与每种请求的每次用时（`CloudOutage`），记 `stats requests= timings=`。
-    /// - `offline`：这个实例连 iCloud 的请求都以没有网络失败（`CloudOutage`），门铃断开；`online [path]`：恢复，门铃重连，
-    ///   给了 path 再替路径监视器报一次网络回来（真断网的恢复；不给是路径一直可用、只是 iCloud 连不上）。
+    /// - `offline [path]`：这个实例连 iCloud 的请求都以没有网络失败（`CloudOutage`），门铃断开；`online [path]`：恢复，门铃重连。
+    ///   给了 path 是真断网：路径监视器跟着报没网、恢复时报一次网络回来（不给是路径一直可用、只是 iCloud 连不上）。
     /// - `card-new`：建一张卡记 `card id=`；`churn <卡片 id>`：紧循环改它的正文，`churn-stop` 停下并记 `churned writes=`（撞版本探针，`sync-bench.py versions`）。
     /// - 带文件的那几条（`burst`、`watch-file`）见 `Files.command`，随机长跑的（`write`、`edit`、`trash`、`purge`、`attach`）见 `Soak.command`。
     /// - `bg`、`fg`：像手机那样进后台的收尾（`prepareForBackground`）、回前台（`handleActivation`）；`hide`、`activate`：Mac 隐藏、回到前台。
@@ -128,12 +114,12 @@ enum SyncBench {
             await services.handleActivation()
             mark("fg-done")
         case "offline":
-            CloudOutage.set(true)
+            CloudOutage.set(true, path: tag == "path")
             services.relay?.pause()
             await services.relay?.settle()
             mark("offline")
         case "online":
-            CloudOutage.set(false, pathReturns: tag == "path")
+            CloudOutage.set(false, path: tag == "path")
             services.relay?.resume()
             mark("online")
         case "stats":
