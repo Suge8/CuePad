@@ -71,8 +71,9 @@ public struct ErrorSummary: Sendable, Equatable {
     public func refuses(model ref: String) -> Bool {
         guard [.modelUnavailable, .rejected, .other].contains(kind) else { return false }
         let text = raw.lowercased(), ref = ref.lowercased()
-        // 不点名、只说模型不存在的：DeepSeek 官方（dsh 连的就是它）回 400 "Model Not Exist"
-        if text.contains(/\bmodel (does )?not exist|\bmodel not found|\bno such model/) { return true }
+        // 不点名、只说模型不存在的：DeepSeek 官方（dsh 连的就是它）回 400 "Model Not Exist"。后面跟冒号的点的是哪个模型
+        // （"Model not found: <别的模型>"，如辅助模型），是不是他选的这个交给下面点名的那条认
+        if text.contains(/\bmodel (does )?not exist\b(?!\s*:)|\bmodel not found\b(?!\s*:)|\bno such model\b(?!\s*:)/) { return true }
         let id = ref.split(separator: "/").last.map(String.init) ?? ref
         guard !id.isEmpty, text.contains(ref) || text.contains(id) else { return false }
         // Codex、Grok 把状态码写成 "unexpected status 404 Not Found" / "status 404"

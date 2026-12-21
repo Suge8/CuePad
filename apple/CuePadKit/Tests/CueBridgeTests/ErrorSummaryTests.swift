@@ -100,6 +100,10 @@ struct ErrorSummaryTests {
             .map { ($0, "openrouter/deepseek/deepseek-r1:free", true) },
         // 按能力筛掉、不点名的（aider#2444）：不是这个模型的事
         forms(404, "Not Found", #"{"error":{"message":"No endpoints found for this model.","code":404}}"#).map { ($0, "openrouter/deepseek/deepseek-r1:free", false) },
+        // 不点名的模型不在（Fireworks）；冒号后点的是别的模型（构造：网关上没有辅助模型）、点的正是他选的
+        forms(404, "Not Found", #"{"error":{"message":"Model not found, inaccessible, and/or not deployed","code":404}}"#).map { ($0, "fireworks/llama-v3p1-8b", true) },
+        forms(404, "Not Found", #"{"error":{"message":"Model not found: claude-3-5-haiku-20241022","code":404}}"#).map { ($0, "openai/gpt-5", false) },
+        forms(404, "Not Found", #"{"error":{"message":"Model not found: gpt-5","code":404}}"#).map { ($0, "openai/gpt-5", true) },
         // OpenAI 式 404 模型不存在
         forms(404, "Not Found", openAI("The model `gpt-9` does not exist or you do not have access to it.", code: "model_not_found")).map { ($0, "openai/gpt-9", true) },
     ].flatMap { $0 } as [(String, String, Bool)])
