@@ -5,9 +5,10 @@ import Foundation
 enum PiWire {
     static let oldestExtension = 70
 
-    /// 从这一版起扩展收到别的会话问的话（`peer`）时自己再判一次空闲，判断与交出之间不让出（`session.ts` 的 `rejectSend`）；
-    /// 更早的扩展不认这个字段、会当成他的话交出去，不给它们发。
-    static let checksPeers = 77
+    /// 从这一版起扩展收到别的会话问的话（`peer`）时自己再判一次空闲，判断与交出之间不让出（`session.ts` 的 `rejectSend`），
+    /// 每一轮都换开轮者（不经 CuePad 开的算他的，`openOwn`）：更早的扩展会把问的话当成他的话交出去，或把问过之后他自己开的轮
+    /// 一直记成同伴问出的，不给它们发。
+    static let checksPeers = 78
 
     static func reads(extensionVersion version: Int) -> Bool { (oldestExtension...PiExtensionBundle.version).contains(version) }
 

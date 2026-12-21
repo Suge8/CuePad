@@ -38,7 +38,8 @@ private final class TurnFuzz {
         let opener: TurnOpener?
         let shown: Int?
         let agentTurn: Int?
-        let openerBefore: TurnOpener?
+        /// 没说成时开轮者该回到的：它开始前的，或它换上自己之前 Agent 自己开了一轮时那一轮的（算他的，`HostedTurns`）
+        var openerBefore: TurnOpener?
         var alone: Bool
         var parked = false
         var handed = false
@@ -309,6 +310,7 @@ private final class TurnFuzz {
         case .started:
             turns.apply(.turnStarted, at: started(turn))
             shown = turn
+            agentOpenedOnItsOwn()
         case .failed(let text):
             turns.apply(.failed(text))
             failures[turn] = text
@@ -339,9 +341,15 @@ private final class TurnFuzz {
         let quiet = !turns.handingOver
         if let missed { failures[missed] = agentFailure }
         turns.reconcile(runningSince: agentTurn.map(started), failure: agentTurn == nil ? agentFailure : nil)
+        agentOpenedOnItsOwn()
         if let missed, agentTurn == nil { ended(missed, quiet: quiet) }
         sayRefusals(through: agentTurns)
         shown = agentTurn
+    }
+
+    /// 一轮开始时开轮者不是在说的那句的：这一轮不归它（Agent 自己开的算他的），它没说成时换回的是这个
+    private func agentOpenedOnItsOwn() {
+        for call in open where call.says && turns.facts.turnOpener != call.opener { call.openerBefore = turns.facts.turnOpener }
     }
 
     // MARK: 每步之后

@@ -8,6 +8,8 @@ import Foundation
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
+/// - 每一轮开始都定开轮者：交出过一句、它的那一轮还没开始（`claimed`）就归那一句；否则是 Agent 自己接着开的（Claude Code 后台命令跑完）
+///   或他在别处说的，算他的，换一个 CuePad 查不到的新轮号。不沿用上一轮的：上一轮是 Cue 或别的会话开的，这一轮就会被当成它们的。
 @MainActor
 final class HostedTurns {
     enum Phase {
@@ -23,6 +25,7 @@ final class HostedTurns {
     private enum Handover { case halting, delivering, awaitingStart }
     private var handovers: [(token: UUID, step: Handover)] = []
     private var failure: String?
+    private var claimed = false
     private var tools: Set<String> = []
     private let ends: Occurrences
     private let stopPhase = StopPhase()
@@ -46,6 +49,7 @@ final class HostedTurns {
             failure = nil
             tools = []
             handovers.removeAll { $0.step == .awaitingStart }
+            if claimed { claimed = false } else { facts.turnOpener = TurnOpener(delivery: UUID(), cue: false) }
             facts.startTurn(at: time)
         case .tool(let id, let name, let arguments):
             guard phase == .running else { return false }
@@ -83,7 +87,7 @@ final class HostedTurns {
 
     /// 以一句话开新一轮：在跑就先停下（`stop` 发出停止），再 `deliver` 交出这句，它返回就算已交出；各家在交出时（或随后的事件）报这一轮开始。
     /// 开始交出前 `opener` 就成了开轮者（并进在跑的那一轮也是：这一轮从此算它的）：开始与停下可能早于交出返回就报来（Codex 的
-    /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就换回原来的。
+    /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就换回原来的（这期间又有一轮开始、换过开轮者的不换）。
     /// 停上一轮那一段可被 `abort` 取消；交出之后不取消：话已交出，取消会把收下的话误报成未确认。
     func send(opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
         try await send(opener: opener, stop: stop) { handed in
@@ -112,18 +116,32 @@ final class HostedTurns {
             throw BridgeError.rejected(RejectReason.previousTurnRunning.rawValue)
         }
         step(token, to: .delivering)
-        let previous = facts.turnOpener
+        var previous = facts.turnOpener
+        let wasClaimed = claimed
         if let opener { open(by: opener) }
+        claimed = true
         var handedOut = false
         do {
             try await deliver { [self] in
                 handedOut = true
+                // 交出的那一刻在跑的一轮并进这句、从此算它的，歇着就等它开的那一轮：其间 Agent 自己开过一轮的，把开轮者与认领拿回来
+                if let opener, facts.turnOpener != opener {
+                    previous = facts.turnOpener
+                    open(by: opener)
+                }
+                claimed = phase != .running
                 guard handovers.contains(where: { $0.token == token && $0.step == .delivering }) else { return }
                 if phase == .handedOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
                 settleIfOrphaned()
             }
         } catch {
-            if !handedOut { open(by: previous) } else if case .refused? = error as? BridgeError { open(by: previous) }
+            var refused = false
+            if case .refused? = error as? BridgeError { refused = true }
+            if !handedOut || refused {
+                // 之后又开了别的一轮（Agent 自己开的已换成他的）就不换回
+                if let opener, facts.turnOpener == opener { open(by: previous) }
+                claimed = wasClaimed
+            }
             throw error
         }
     }
