@@ -4,6 +4,7 @@ import CueStore
 import CueTestSupport
 import Darwin
 import Foundation
+import Synchronization
 import Testing
 @testable import CuePad
 
@@ -29,7 +30,9 @@ extension CueHostTests {
     }
 
     static let chaosSeeds: UInt64 = 200
-    /// 并排几个值班（各自一个库、一个 Pi）：一个种子多半要重起 Pi，一个值班挨个跑约半秒一个，二百个要一分半。
+    /// 这批种子分几段、一段一条用例，各在自己的时限与库的释放检查之内：整批放一条，CI 那台三核的机器上要 80–130 秒，压着时限。
+    nonisolated static let chaosParts: UInt64 = 3
+    /// 一段里并排几个值班（各自一个库、一个 Pi）：一个种子多半要重起 Pi，一个值班挨个跑约半秒一个，二百个要一分半。
     static let chaosLanes: UInt64 = 8
 
     /// 一个种子一段：按种子排几步（你说话、杀掉大脑、重启值班、改名换大脑、就地换模型、定时到点、跳到重试时刻、停一下），
@@ -37,25 +40,37 @@ extension CueHostTests {
     /// 你的每句话都交出、答上且有回应、只答一次（交给大脑的话任何时候都在某一格里：在答、待重试或退回），到点的定时都做完，
     /// 你选的能用的模型没被改回过（含改回默认），选了用不了的就改回能用的、说了没换成它，只剩一个大脑进程。每个值班挨个跑分到的种子，
     /// 第一个不对的种子停下并写进失败信息。单跑一个（每个值班各跑一遍，时序各不相同）：TEST_RUNNER_CUEPAD_CUE_SEED=<种子>。
-    @Test func 任一轮按种子出错_与重启换大脑自醒重试新消息交错_每次回到空闲每句话都有着落() async throws {
+    @Test(arguments: 0..<chaosParts)
+    func 任一轮按种子出错_与重启换大脑自醒重试新消息交错_每次回到空闲每句话都有着落(part: UInt64) async throws {
         let single = ProcessInfo.processInfo.environment["CUEPAD_CUE_SEED"].flatMap(UInt64.init)
+        let seeds = single.map { $0 % Self.chaosParts == part ? [$0] : [] } ?? Array(stride(from: part, to: Self.chaosSeeds, by: Int(Self.chaosParts)))
+        guard !seeds.isEmpty else { return }
         let lanes: [[UInt64]] = single.map { seed in Array(repeating: [seed], count: Int(Self.chaosLanes)) }
-            ?? (0..<Self.chaosLanes).map { Array(stride(from: $0, to: Self.chaosSeeds, by: Int(Self.chaosLanes))) }
+            ?? (0..<Int(Self.chaosLanes)).map { lane in stride(from: lane, to: seeds.count, by: Int(Self.chaosLanes)).map { seeds[$0] } }
         let drawn = try await withThrowingTaskGroup(of: [CueModel.Draw: Int].self) { group in
             for seeds in lanes { group.addTask { try await Self.chaos(seeds) } }
             var total: [CueModel.Draw: Int] = [:]
             for try await lane in group { total.merge(lane, uniquingKeysWith: +) }
             return total
         }
-        // 每种回法都真碰到过：出错窗口或抽签一变窄，这里先红，免得整个用例悄悄什么都没测
-        guard single == nil else { return }
+        // 每种回法都真碰到过：出错窗口或抽签一变窄，这里先红，免得整个用例悄悄什么都没测。
+        // 一段的种子少，单看一段会偶发不够：各段加起来，最后跑完的那段查整批
+        guard single == nil, let total = Self.chaosDrawn.withLock({ state -> [CueModel.Draw: Int]? in
+            state.parts.insert(part)
+            state.drawn.merge(drawn, uniquingKeysWith: +)
+            guard state.parts.count == Int(Self.chaosParts) else { return nil }
+            defer { state = ([], [:]) }
+            return state.drawn
+        }) else { return }
         for draw in CueModel.Draw.allCases {
-            #expect(drawn[draw, default: 0] >= Self.chaosLeast, "\(draw) 只出现 \(drawn[draw, default: 0]) 次：\(drawn)")
+            #expect(total[draw, default: 0] >= Self.chaosLeast, "\(draw) 只出现 \(total[draw, default: 0]) 次：\(total)")
         }
     }
 
     /// 每种回法在默认这批种子里至少出现的次数
     static let chaosLeast = 8
+    /// 跑完的各段与它们碰到的回法；凑齐一批就交出并清空（同一个进程里再跑一遍从头算）
+    private static let chaosDrawn = Mutex<(parts: Set<UInt64>, drawn: [CueModel.Draw: Int])>(([], [:]))
 
     private static func chaos(_ seeds: [UInt64]) async throws -> [CueModel.Draw: Int] {
         let rig = try await Rig(timing: { $0.slowRestarts = [.seconds(60)] })
@@ -119,13 +134,19 @@ extension CueHostTests {
         /// 推到值班停下。`holding`：还在出错，到 15 秒没停下就不等了，交给停止出错后的那一遍
         func settle(holding: Bool = false) async throws -> String? {
             let deadline = ContinuousClock.now + .seconds(holding ? 15 : 20)
-            while let left = try await unsettled(rig) {
+            while true {
+                guard let left = try await unsettled(rig) else {
+                    // 看着停下了：先让值班把手上的过完再看一遍，它此刻的样子可能还没跟上刚到的事
+                    try await rig.reconciled()
+                    if try await unsettled(rig) == nil { return nil }
+                    continue
+                }
                 if let lost = try await dropped(rig) { return "步子 \(moves.map(\.rawValue))，交给大脑的话没答、也不在任何一轮里、没排重试：\(lost)" }
                 guard ContinuousClock.now < deadline else { return holding ? nil : "步子 \(moves.map(\.rawValue))，20 秒内没停下：\(left)" }
                 rig.skipBackoff()
-                try await rig.reconciled()
+                // 等它变一下再看，不空转：八个值班共用主线程，空转逼着它们一遍遍对账，把真在干活的 Pi 与值班挤慢
+                await rig.changed()
             }
-            return nil
         }
         // 出错一直持续到值班头一回停下：步子之后那几轮（重试、换大脑后重放、新消息）都可能出错，不只步子发出后的几毫秒
         if let broken = try await settle(holding: true) { return broken }
