@@ -33,19 +33,31 @@ extension CueHostTests {
     static let chaosLanes: UInt64 = 8
 
     /// 一个种子一段：按种子排几步（你说话、杀掉大脑、重启值班、改名换大脑、就地换模型、定时到点、跳到重试时刻、停一下），
-    /// 换到提供方没有的模型，同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来）。停止出错后推到底，断言回到空闲、
+    /// 换到提供方没有的模型，同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来），一直到值班头一回停下；再停止出错推到底，断言回到空闲、
     /// 你的每句话都交出、答上且有回应、只答一次（交给大脑的话任何时候都在某一格里：在答、待重试或退回），到点的定时都做完，
     /// 你选的能用的模型没被改回过（含改回默认），选了用不了的就改回能用的、说了没换成它，只剩一个大脑进程。每个值班挨个跑分到的种子，
     /// 第一个不对的种子停下并写进失败信息。单跑一个（每个值班各跑一遍，时序各不相同）：TEST_RUNNER_CUEPAD_CUE_SEED=<种子>。
     @Test func 任一轮按种子出错_与重启换大脑自醒重试新消息交错_每次回到空闲每句话都有着落() async throws {
-        let lanes: [[UInt64]] = ProcessInfo.processInfo.environment["CUEPAD_CUE_SEED"].flatMap(UInt64.init).map { seed in Array(repeating: [seed], count: Int(Self.chaosLanes)) }
+        let single = ProcessInfo.processInfo.environment["CUEPAD_CUE_SEED"].flatMap(UInt64.init)
+        let lanes: [[UInt64]] = single.map { seed in Array(repeating: [seed], count: Int(Self.chaosLanes)) }
             ?? (0..<Self.chaosLanes).map { Array(stride(from: $0, to: Self.chaosSeeds, by: Int(Self.chaosLanes))) }
-        try await withThrowingDiscardingTaskGroup { group in
+        let drawn = try await withThrowingTaskGroup(of: [CueModel.Draw: Int].self) { group in
             for seeds in lanes { group.addTask { try await Self.chaos(seeds) } }
+            var total: [CueModel.Draw: Int] = [:]
+            for try await lane in group { total.merge(lane, uniquingKeysWith: +) }
+            return total
+        }
+        // 每种回法都真碰到过：出错窗口或抽签一变窄，这里先红，免得整个用例悄悄什么都没测
+        guard single == nil else { return }
+        for draw in CueModel.Draw.allCases {
+            #expect(drawn[draw, default: 0] >= Self.chaosLeast, "\(draw) 只出现 \(drawn[draw, default: 0]) 次：\(drawn)")
         }
     }
 
-    private static func chaos(_ seeds: [UInt64]) async throws {
+    /// 每种回法在默认这批种子里至少出现的次数
+    static let chaosLeast = 8
+
+    private static func chaos(_ seeds: [UInt64]) async throws -> [CueModel.Draw: Int] {
         let rig = try await Rig(timing: { $0.slowRestarts = [.seconds(60)] })
         try await rig.store.recordMacAgents(
             host: TestApp.hostID, name: "测试 Mac", [MacAgent(kind: .pi, model: nil, models: []), MacAgent(kind: .claudeCode, model: nil, models: [])])
@@ -58,11 +70,13 @@ extension CueHostTests {
             }
         }
         await rig.stop()
+        return rig.model.drawn
     }
 
     private static func chaos(_ rig: Rig, seed: UInt64) async throws -> String? {
         var random = SeededRandom(seed: seed)
-        let since = rig.clock.now
+        // 按写入先后圈出这个种子的话，不按时间：值班按跳过的钟记时间，工具服务（tell）按真钟，跳过退避后两边对不上
+        let since = try await rig.store.lastWrite()
         rig.model.failing(seed: seed)
         var said: [(id: UUID, text: String)] = [], moves: [Move] = [], model: String?, unusable: Set<String> = []
         for step in 0..<Int.random(in: 3...6, using: &random) {
@@ -89,7 +103,7 @@ extension CueHostTests {
                 try await rig.services.updateCue { $0.model = chosen }
                 model = chosen
             case .vanish:
-                let chosen = "fake/no-such-model-\(step)"
+                let chosen = "fake/no-such-model-\(seed)-\(step)"
                 try await rig.services.updateCue { $0.model = chosen }
                 model = chosen
                 unusable.insert(chosen)
@@ -101,18 +115,21 @@ extension CueHostTests {
                 try await Task.sleep(for: .milliseconds(Int.random(in: 0...50, using: &random)))
             }
         }
-        rig.model.failing(seed: nil)
 
-        func settle() async throws -> String? {
-            let deadline = ContinuousClock.now + .seconds(20)
+        /// 推到值班停下。`holding`：还在出错，到 15 秒没停下就不等了，交给停止出错后的那一遍
+        func settle(holding: Bool = false) async throws -> String? {
+            let deadline = ContinuousClock.now + .seconds(holding ? 15 : 20)
             while let left = try await unsettled(rig) {
                 if let lost = try await dropped(rig) { return "步子 \(moves.map(\.rawValue))，交给大脑的话没答、也不在任何一轮里、没排重试：\(lost)" }
-                guard ContinuousClock.now < deadline else { return "步子 \(moves.map(\.rawValue))，20 秒内没停下：\(left)" }
+                guard ContinuousClock.now < deadline else { return holding ? nil : "步子 \(moves.map(\.rawValue))，20 秒内没停下：\(left)" }
                 rig.skipBackoff()
                 try await rig.reconciled()
             }
             return nil
         }
+        // 出错一直持续到值班头一回停下：步子之后那几轮（重试、换大脑后重放、新消息）都可能出错，不只步子发出后的几毫秒
+        if let broken = try await settle(holding: true) { return broken }
+        rig.model.failing(seed: nil)
         if let broken = try await settle() { return broken }
         // 没有一次请求用上那个模型就没有提供方的明确信号，设置照旧；他再说一句，那一轮提供方说不存在，才改回
         if let model, unusable.contains(model), try await rig.store.cueProfile()?.model == model {
@@ -120,7 +137,11 @@ extension CueHostTests {
             said.append((try await rig.store.addCueMessage(.you, text: text).id, text))
             if let broken = try await settle() { return broken }
         }
-        let talk = try await rig.store.cueMessages().filter { $0.createdAt >= since }
+        var talk: [CueMessage] = [], cursor = since
+        while case let page = try await rig.store.cueMessagePage(after: cursor), !page.entries.isEmpty {
+            talk += page.entries.map(\.message)
+            cursor = page.through
+        }
         func shown() -> String { "\(talk.map { "\($0.author.rawValue)：\($0.text.suffix(40))" })" }
         let kept = try await rig.store.cueProfile()?.model
         if let model, !unusable.contains(model), kept != model {
@@ -146,7 +167,8 @@ extension CueHostTests {
         }
         for (id, text) in said {
             if talk.count(where: { $0.author == .known(.cue) && $0.text.contains("收到：\(text)") }) > 1 { return "步子 \(moves.map(\.rawValue))，「\(text)」答了不止一次：\(shown())" }
-            if !talk.contains(where: { $0.answeredRequests?.contains(id) == true && (!$0.text.isEmpty || $0.tools != nil) }) {
+            // 假模型不说话时只读文件（他看不到）或 tell（有字），所以他看得到的回应都有字
+            if !talk.contains(where: { $0.answeredRequests?.contains(id) == true && !$0.text.isEmpty }) {
                 return "步子 \(moves.map(\.rawValue))，「\(text)」算答上了却没有回应：\(shown())"
             }
         }
