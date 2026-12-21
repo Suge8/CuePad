@@ -60,9 +60,12 @@ struct StepRequest: StoredJSON {
   var item: Int
 }
 
+/// `reply`：会话所在的 Mac 取回的详情，办成时写回这条请求（`DeliveryOutcome.fetched`），要它的那台从自己的请求上读；
+/// 不放进在跑的那条会话记录：那条这一轮每走一步都改、都整条重传。
 struct LiveStepRequest: StoredJSON {
   var session: String
   var calls: [String]
+  var reply: ToolCallDetail? = nil
 }
 
 public enum StepAddress: Equatable, Sendable {
@@ -153,6 +156,9 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
     }
   }
 
+  /// 在跑的那一步取回的详情；会话所在的 Mac 还是旧版时没有，它照旧写进在跑的那条会话记录
+  public var stepReply: ToolCallDetail? { mode == .known(.liveStep) ? LiveStepRequest(stored: content)?.reply : nil }
+
   public var config: SessionConfig? { mode == .known(.config) ? SessionConfig(stored: content) : nil }
 
   public var isRename: Bool { config?.name != nil }
@@ -202,6 +208,8 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
 public enum DeliveryOutcome: Sendable {
   case succeeded
+  /// 办成了，取回的在跑那一步的详情随这次办成写回请求（`DeliveryRequest.stepReply`）
+  case fetched(ToolCallDetail)
   case confirming(@Sendable (DeliveryRequest) async -> DeliveryOutcome)
   case failed(ShownText)
   case unconfirmed(ShownText)

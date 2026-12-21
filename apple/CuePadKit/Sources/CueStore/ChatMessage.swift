@@ -189,13 +189,13 @@ extension ChatMessage {
     static let itemLimit = 30
     public static let targetLimit = 120
 
-    /// 一条记录（会话的在跑经过、一条回答）带着的点开详情合计不超过这么多字节（存下的 JSON）。详情随这条记录每次上传，
-    /// 而 iCloud 单条记录不能过 1MB，超了这条就传不上、手机停在旧内容。取 1MB 的四分之一：剩下的够回答正文（至多约 24KB）与经过的各行；
+    /// 一条回答（与 Mac 本机记着的这一轮点开过的，落成回答时带过去）带着的点开详情合计不超过这么多字节（存下的 JSON）。
+    /// iCloud 单条记录不能过 1MB，超了这条就传不上、手机停在旧内容。取 1MB 的四分之一：剩下的够回答正文（至多约 24KB）与经过的各行；
     /// 一份详情截断后（`ToolCallDetail.fitted`）常见的几 KB，放得下上百份，最坏的（命令、改动、输出各 8000 个中文字）约 72KB，也放得下三份。
     public static let detailBudget = 256 * 1024
 
     /// 点开第 `index` 步、写下它的详情；合计过了 `detailBudget` 就丢最早写下的，被丢的那步再点开时重取。
-    /// 详情只经这里进记录，别处只按调用带着已有的，所以一条记录不会超预算。
+    /// 详情只经这里进记录，别处只按调用带着已有的，所以一条记录不会超预算；单独一份本身不过预算（`ToolCallDetail.fitted`）。
     mutating func open(_ index: Int, with detail: ToolCallDetail, at time: Date) {
       var detail = detail
       detail.openedAt = time

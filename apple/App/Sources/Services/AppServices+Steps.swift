@@ -13,14 +13,16 @@ extension AppServices {
         #endif
     }
 
+    /// 在跑那一步的详情随办成写回请求（`DeliveryOutcome.fetched`），回答上的写进回答
     static func fillStep(
         _ request: DeliveryRequest, in store: CueStore, detail: (_ calls: [String], _ session: String) async throws -> ToolCallDetail
-    ) async throws {
+    ) async throws -> DeliveryOutcome {
         guard let step = request.step else { throw SendError.unsupportedMode(request.mode.rawValue) }
         while true {
             guard let found = try await store.stepCalls(step) else { throw SendError.stepGone }
-            switch try await store.fillStep(step, calls: found.calls, with: try await detail(found.calls, found.session)) {
-            case .written: return
+            let fetched = try await detail(found.calls, found.session)
+            switch try await store.fillStep(step, calls: found.calls, with: fetched) {
+            case .written: if case .running = step { return .fetched(fetched) } else { return .succeeded }
             case .changed: continue
             case .gone: throw SendError.stepGone
             }
@@ -41,12 +43,14 @@ extension AppServices {
     }
     #endif
 
-    func fetchStep(_ item: Int, calls: [String], of message: UUID?, in session: SessionState) async throws {
+    /// 在跑的一步交回 Mac 取回的详情；回答上的一步交回空，详情随回答那条记录同步过来
+    func fetchStep(_ item: Int, calls: [String], of message: UUID?, in session: SessionState) async throws -> ToolCallDetail? {
         let result = try await awaitOutcome(onTimeout: SendError.noReply) {
             try await request(on: session.hostID) {
                 if let message { try await store.requestStep(item, of: message, in: session) } else { try await store.requestStep(calls: calls, in: session) }
             }
         }
         if let failure = result.failure { throw SendError.notDelivered(failure) }
+        return result.stepReply
     }
 }

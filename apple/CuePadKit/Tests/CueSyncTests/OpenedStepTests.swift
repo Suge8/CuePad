@@ -1,0 +1,93 @@
+import CloudKit
+import CueStore
+import Foundation
+import Testing
+
+@testable import CueSync
+
+/// Mac 上点开（别的设备要来）的步骤详情，跟着哪条记录、上传多少次。
+@Suite struct OpenedStepTests {
+  let clock = ManualTiming()
+
+  /// 一台 Mac 开着会话 s1 的一轮，每次推送都推到这朵云
+  private struct Walk {
+    let mac: Rig
+    let cloud = SimulatedCloud()
+
+    /// 推一遍本机的改动，交回这一遍上传了多少字节（各条记录改过的字段的值）
+    func push() async throws -> Int {
+      var bytes = 0
+      for lane in Lane.allCases {
+        let batch = try await mac.coordinator.nextBatch(lane, limit: .max)
+        guard !batch.isEmpty else { continue }
+        bytes += batch.saves.map(Self.bytes).reduce(0, +)
+        _ = await mac.coordinator.sent(await cloud.upload(saving: batch.saves, deleting: batch.deletes), for: batch)
+      }
+      return bytes
+    }
+
+    private static func bytes(_ record: CKRecord) -> Int {
+      record.changedKeys().map { key in
+        (record.encryptedValues[key] as String?)?.utf8.count ?? (record[key] as? String)?.utf8.count ?? 8
+      }.reduce(0, +)
+    }
+
+    func running(_ steps: Int) async throws {
+      let items = (0..<steps).map { index in
+        var item = ChatMessage.Tools.Item(kind: .command, target: "cat log-\(index).txt")
+        item.calls = ["c\(index)"]
+        return item
+      }
+      try await mac.store.writeTranscript(
+        SessionTranscript(sessionID: "s1", messages: [], recap: Recap(pendingPrompt: "把日志都打出来", pendingTools: ChatMessage.Tools(steps: steps, items: items))))
+    }
+  }
+
+  /// 满的一份：40 行、8000 个中文字，约 24KB
+  private func fullOutput(_ index: Int) -> String {
+    (0..<40).map { _ in String(repeating: "第\(index % 10)份", count: 100) }.joined(separator: "\n")
+  }
+
+  /// 点开 `opening` 个满输出的步，再走 20 步，交回这 20 步一共上传的字节数
+  private func walk(opening: Int) async throws -> Int {
+    let walk = Walk(mac: try Rig())
+    try await StateRecorder(store: walk.mac.store, hostID: "mac", timing: clock.timing).update(sessionID: "s1", state: .thinking, title: "会话")
+    try await walk.running(10)
+    for index in 0..<opening {
+      _ = try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c\(index)"]), calls: ["c\(index)"], with: ToolCallDetail(output: fullOutput(index)).fitted())
+    }
+    _ = try await walk.push()
+    var sent = 0
+    for steps in 11...30 {
+      try await walk.running(steps)
+      sent += try await walk.push()
+    }
+    return sent
+  }
+
+  /// 详情只在取回的那一次随答复上传；这一轮后面每走一步，在跑的那条会话记录照旧只带经过，不带点开过的详情
+  @Test func 点开十个满输出的步之后再走二十步_上传的字节与没点开时同一量级() async throws {
+    let quiet = try await walk(opening: 0)
+    let opened = try await walk(opening: 10)
+    #expect(opened < quiet * 2, "没点开时这 20 步上传 \(quiet) 字节；点开 10 份之后 \(opened) 字节")
+  }
+
+  /// 一个字符可以带任意多个组合符：按字符数截，这样的一份自己就过 1MB
+  @Test func 一份详情自己就很大时_回答那条记录带的详情仍不超过预算() async throws {
+    let walk = Walk(mac: try Rig())
+    var item = ChatMessage.Tools.Item(kind: .command, target: "cat accents.txt")
+    item.calls = ["c0"]
+    let answer = ChatMessage(
+      sessionID: "s1", entryID: "a1", seq: 1, role: .pi, text: "打出来了", at: Date(timeIntervalSince1970: 1_000),
+      tools: ChatMessage.Tools(steps: 1, items: [item]))
+    try await walk.mac.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [answer], recap: Recap()))
+    let heavy = String(repeating: "a" + String(repeating: "\u{0301}", count: 60), count: 8_000)
+    let detail = ToolCallDetail(command: heavy, diff: heavy, output: heavy).fitted()
+    #expect(try await walk.mac.store.fillStep(.answered(message: answer.id, item: 0), calls: ["c0"], with: detail) == .written)
+    _ = try await walk.push()
+    let record = try #require(try await walk.cloud.records([walk.mac.recordID(answer.id)]).first)
+    let tools = try #require(record.encryptedValues["tools"] as String?)
+    #expect(tools.utf8.count <= ChatMessage.Tools.detailBudget, "云上那条回答的经过 \(tools.utf8.count) 字节")
+    #expect(tools.contains("\u{0301}"), "截短了，没整份丢掉")
+  }
+}

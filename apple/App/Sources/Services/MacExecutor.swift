@@ -76,7 +76,7 @@ final class MacExecutor {
         case .start: return try await startSession(request)
         case .transcript: try await writeTranscript(of: request.content)
         case .step, .liveStep:
-            try await AppServices.fillStep(request, in: store) { [store, runtimes] calls, session in
+            return try await AppServices.fillStep(request, in: store) { [store, runtimes] calls, session in
                 try await AppServices.stepDetail(calls, of: session, in: store, runtimes: runtimes)
             }
         case .bind: try await bindFolder(request)

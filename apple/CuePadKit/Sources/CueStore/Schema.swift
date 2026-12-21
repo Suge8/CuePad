@@ -40,6 +40,11 @@ enum Schema {
     """,
     // 109：同步区全区扫描时还没扫到的记录（`unseen`，`CueStore.beginZoneScan`），只在本机
     "ALTER TABLE syncRecords ADD COLUMN unseen INTEGER;",
+    // 110：Mac 上这一轮里点开过的步骤详情只留在本机（`openedSteps`），不再随在跑的那条会话记录每步重传；在跑的经过里已有的搬过来
+    """
+    ALTER TABLE piSessionStates ADD COLUMN openedSteps TEXT;
+    UPDATE piSessionStates SET openedSteps = pendingTools WHERE instr(pendingTools, '"detail"') > 0;
+    """,
   ]
 
   static let syncRecordsTable = """
