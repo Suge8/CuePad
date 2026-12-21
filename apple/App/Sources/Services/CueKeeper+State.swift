@@ -52,6 +52,8 @@ extension CueKeeper {
         var warmedIdle: Date?
         var greeted: Date?
         var heard: Int64?
+        /// 每一家上一个确实跑成过一轮的模型（按 `AgentKind` 的原名；用默认跑成的不记）：模型用不了时改回它（`revertUnusable`）
+        var worked: [String: String]?
     }
 
     nonisolated struct Detour: Equatable, Sendable {

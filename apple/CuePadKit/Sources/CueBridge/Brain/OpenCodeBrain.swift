@@ -66,8 +66,13 @@ final class OpenCodeBrain: HostedSession {
                 try await self.mcpReady(client)
             }
             models = try await client.loadedModels(directory: directory, timing: config.timing)
-            let model = if let ref = config.model { try find(ref) } else {
-                try await client.get(OpenCodeData<OpenCodeModel?>.self, "/api/model/default", directory: directory).data
+            // 模型表没读到（`loadedModels` 到时给空表）不算它不认这个模型
+            if config.model != nil, models.isEmpty { throw HostedSessionError.rejected(String(localized: "OpenCode 的模型表没读到")) }
+            let model: OpenCodeModel?
+            if let ref = config.model {
+                do { model = try find(ref) } catch HostedSessionError.rejected(let message) { throw HostedSessionError.modelUnusable(message) }
+            } else {
+                model = try await client.get(OpenCodeData<OpenCodeModel?>.self, "/api/model/default", directory: directory).data
             }
             guard let model else { throw HostedSessionError.rejected(String(localized: "OpenCode 没有可用的模型")) }
             self.model = model

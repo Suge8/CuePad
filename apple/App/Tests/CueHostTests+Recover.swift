@@ -52,7 +52,7 @@ extension CueHostTests {
 
     @Test func 提供方每句都不认_每句话各有一条出错的答复() async throws {
         let rig = try await Rig()
-        rig.model.server.on({ $0.model == "fake-model-2" }) { _ in .fail("The model `fake-model-2` does not exist or you do not have access to it.", status: 404) }
+        rig.model.server.on({ $0.model == "fake-model-2" }) { _ in .fail("Invalid request: the conversation could not be processed.", status: 400) }
         try await rig.services.updateCue { $0.model = "fake/fake-model-2" }
         for text in ["在吗", "还在吗", "第三句"] {
             let said = try await rig.store.addCueMessage(.you, text: text).id
@@ -63,9 +63,30 @@ extension CueHostTests {
         await rig.stop()
     }
 
-    @Test func 只调工具不说话的一轮_算答了_值班重启后不再做一遍() async throws {
+    @Test func 回你的这一轮只读了个文件就不说话_算出错答你() async throws {
         let rig = try await Rig()
-        rig.model.server.on({ $0.prompt.contains("只调工具") }) { $0.step == 0 ? .call("read", ["path": "/etc/hosts"]) : .say("") }
+        rig.model.server.on({ $0.prompt.contains("进展怎么样") }) { $0.step == 0 ? .call("read", ["path": "/nonexistent/progress.md"]) : .say("") }
+        let said = try await rig.store.addCueMessage(.you, text: "进展怎么样").id
+        let answer = try await rig.message(.cue, containing: "这一轮出错了")
+        #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
+        try await rig.reconciled()
+        #expect(try await rig.store.cueMessagesUnanswered().isEmpty)
+        await rig.stop()
+    }
+
+    @Test func 回你的这一轮只顺手记了一笔自己的记忆就不说话_算出错答你() async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.prompt.contains("进展怎么样") }) { $0.step == 0 ? .call("memory", ["action": "note", "text": "登录页的测试要先起模拟器"]) : .say("") }
+        let said = try await rig.store.addCueMessage(.you, text: "进展怎么样").id
+        let answer = try await rig.message(.cue, containing: "这一轮出错了")
+        #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
+        #expect(try await rig.store.cueMemory().lines.contains { $0.text.contains("登录页的测试") })
+        await rig.stop()
+    }
+
+    @Test func 只做了你看得到的事不说话的一轮_算答了_值班重启后不再做一遍() async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.prompt.contains("只调工具") }) { $0.step == 0 ? .call("memory", ["action": "note", "text": "他喜欢安静", "his": true]) : .say("") }
         func settled() async throws -> Bool {
             guard rig.services.cue.keeper?.snapshot.state == .idle, try await rig.store.cueMessagesToDeliver().isEmpty else { return false }
             return try await rig.store.cueMessagesUnanswered().isEmpty
