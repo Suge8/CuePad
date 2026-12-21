@@ -139,7 +139,7 @@ extension AppServices {
     /// 建界面时调（`Workspace`）：会话、看板、Cue 的起点是库此刻的样子。
     func catchUpSessionFeed() { sessionFeed.catchUp(store, at: speechClock.moment) }
 
-    /// 只起一份：启动时起，`cueUpdates` 也要它（没走启动、只跟着 Cue 的那几处，如测试）；出错停下后由报出的那条"重试"再起。
+    /// 只起一份：启动时起，`cueUpdates` 与 `CueWatch.follow` 也要它（没走启动、只跟着 Cue 的那几处，如测试）；出错停下后由报出的那条"重试"再起。
     func startSessionFeed() {
         guard !sessionFeed.following else { return }
         sessionFeed.following = true
