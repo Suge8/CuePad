@@ -29,6 +29,7 @@ flowchart TB
   Services --> CueStore & CueSync & CueBridge & CueEditor
   Extensions --> CueStore
   CueCLI --> CueStore & CueAgent & CueScreen
+  CueBridge --> CueCLI
 ```
 
 | Module | Platforms | What it owns |
@@ -40,7 +41,7 @@ flowchart TB
 | `CueAgent` | all | Cue's tools and prompts, served to an agent over MCP by `cuepad mcp` (`CueMCPServer`, `CueTools`). |
 | `CueBridge` | macOS | Talks to the coding agents: discovers and installs them, starts and drives sessions, reads their history files, and tidies shared skills and global rules across their config folders when you ask (Skills & rules page). One runtime per agent (`AgentKind`, facts in each `*+Facts.swift`). |
 | `CueScreen` | macOS | Turns a Simulator or app window into a local web page (`cuepad live`). |
-| `CueCLI` | macOS | The `cuepad` command that agents call to read and write the library. |
+| `CueCLI` | macOS | The `cuepad` command that agents call to read and write the library (`Sources/cuepad` is only its entry point). Each command says whether an agent in a hosted session may run it without asking the user (`Command.preapproved`); `CueBridge` reads that to answer for the user. |
 | `App/Sources/Services` | all | `AppServices` wires everything for one process: store, sync, relay, Cue, notifications, updates. |
 | `App/Sources/UI` | all | SwiftUI. `Workspace` is the UI-side state for one window. `UI/Debug` is compiled only into Debug builds (demo library, scripted scenes). |
 | `relay/` | Linux server | Bun service behind `relay.cue-pad.com`; protocol in `relay/server.ts`. |

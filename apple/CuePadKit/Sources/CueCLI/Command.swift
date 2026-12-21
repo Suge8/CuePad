@@ -24,6 +24,11 @@ struct Command: Sendable {
   var arguments = ""
   var options: [Opt] = []
   var notes = ""
+  /// CuePad 托管的会话里 Agent 运行它，不用用户批准（`CLI.preapproved`：各家的放行都从这里来）。在 Codex、Grok 里放行就是到沙箱外跑，
+  /// 所以按它在沙箱外能做什么来定。缺省要批准：新命令要有人对照下面的标准标上才不问。
+  /// - 不问：只读写 CuePad 自己的数据，只操作 CuePad 托管的预览。
+  /// - 问：会起别的程序，往工作目录与临时目录之外写文件，把本机文件送到用户自己的设备之外。
+  var preapproved = false
   let run: @Sendable (Call) async throws -> Reply
 
   var name: String { path.joined(separator: " ") }

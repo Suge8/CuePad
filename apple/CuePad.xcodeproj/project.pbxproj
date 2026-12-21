@@ -29,10 +29,7 @@
 		D1000000000000000000A00C /* CueSync in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000A002 /* CueSync */; };
 		E1000000000000000000000A /* cuepad in Embed CLI */ = {isa = PBXBuildFile; fileRef = E10000000000000000000001 /* cuepad */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		E2000000000000000000000A /* CueScreenHost.dylib in Embed Screen Host */ = {isa = PBXBuildFile; fileRef = E20000000000000000000001 /* CueScreenHost.dylib */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		E1000000000000000000000F /* CueStore in Frameworks */ = {isa = PBXBuildFile; productRef = E1000000000000000000000D /* CueStore */; };
-		E10000000000000000000010 /* CueText in Frameworks */ = {isa = PBXBuildFile; productRef = E1000000000000000000000E /* CueText */; };
-		E10000000000000000000012 /* CueAgent in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000011 /* CueAgent */; };
-		E10000000000000000000015 /* CueScreen in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000016 /* CueScreen */; };
+		E1000000000000000000000F /* CueCLI in Frameworks */ = {isa = PBXBuildFile; productRef = E1000000000000000000000D /* CueCLI */; };
 		E10000000000000000000014 /* CueAgent in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = E10000000000000000000013 /* CueAgent */; };
 		F1000000000000000000A003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = F1000000000000000000A002 /* Sparkle */; };
 		F2000000000000000000A003 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = F2000000000000000000A002 /* WebRTC */; };
@@ -197,7 +194,7 @@
 		C10000000000000000000001 /* AppGroup */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (C1000000000000000000E0A1 /* Exceptions for "AppGroup" folder in "CuePadShare" target */, ); path = App/AppGroup; sourceTree = "<group>"; };
 		C10000000000000000000002 /* ShareExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A1000000000000000000E0A4 /* Exceptions for "ShareExtension" folder in "CuePad" target */, ); path = App/ShareExtension; sourceTree = "<group>"; };
 		C10000000000000000000003 /* Widget */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A1000000000000000000E0A3 /* Exceptions for "Widget" folder in "CuePad" target */, ); path = App/Widget; sourceTree = "<group>"; };
-		E10000000000000000000002 /* CueCLI */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CuePadKit/Sources/CueCLI; sourceTree = "<group>"; };
+		E10000000000000000000002 /* cuepad */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CuePadKit/Sources/cuepad; sourceTree = "<group>"; };
 		E20000000000000000000002 /* CueScreen */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CuePadKit/Sources/CueScreen; sourceTree = "<group>"; };
 		E2000000000000000000000D /* CueScreenHost */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CuePadKit/Sources/CueScreenHost; sourceTree = "<group>"; };
 		D20000000000000000000001 /* NotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App/NotificationService; sourceTree = "<group>"; };
@@ -263,10 +260,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E1000000000000000000000F /* CueStore in Frameworks */,
-				E10000000000000000000010 /* CueText in Frameworks */,
-				E10000000000000000000012 /* CueAgent in Frameworks */,
-				E10000000000000000000015 /* CueScreen in Frameworks */,
+				E1000000000000000000000F /* CueCLI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,7 +282,7 @@
 				A10000000000000000000022 /* Strings */,
 				A10000000000000000000F02 /* FakeExtension.swift */,
 				A10000000000000000000F03 /* THIRD-PARTY-NOTICES.md */,
-				E10000000000000000000002 /* CueCLI */,
+				E10000000000000000000002 /* cuepad */,
 				E20000000000000000000002 /* CueScreen */,
 				E2000000000000000000000D /* CueScreenHost */,
 				C10000000000000000000001 /* AppGroup */,
@@ -495,14 +489,11 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				E10000000000000000000002 /* CueCLI */,
+				E10000000000000000000002 /* cuepad */,
 			);
 			name = CuePadCLI;
 			packageProductDependencies = (
-				E1000000000000000000000D /* CueStore */,
-				E1000000000000000000000E /* CueText */,
-				E10000000000000000000011 /* CueAgent */,
-				E10000000000000000000016 /* CueScreen */,
+				E1000000000000000000000D /* CueCLI */,
 			);
 			productName = CuePadCLI;
 			productReference = E10000000000000000000001 /* cuepad */;
@@ -1208,30 +1199,15 @@
 			package = B10000000000000000000001 /* XCLocalSwiftPackageReference "CuePadKit" */;
 			productName = CueSync;
 		};
-		E1000000000000000000000D /* CueStore */ = {
+		E1000000000000000000000D /* CueCLI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B10000000000000000000001 /* XCLocalSwiftPackageReference "CuePadKit" */;
-			productName = CueStore;
-		};
-		E10000000000000000000011 /* CueAgent */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B10000000000000000000001 /* XCLocalSwiftPackageReference "CuePadKit" */;
-			productName = CueAgent;
-		};
-		E10000000000000000000016 /* CueScreen */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B10000000000000000000001 /* XCLocalSwiftPackageReference "CuePadKit" */;
-			productName = CueScreen;
+			productName = CueCLI;
 		};
 		E10000000000000000000013 /* CueAgent */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B10000000000000000000001 /* XCLocalSwiftPackageReference "CuePadKit" */;
 			productName = CueAgent;
-		};
-		E1000000000000000000000E /* CueText */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B10000000000000000000001 /* XCLocalSwiftPackageReference "CuePadKit" */;
-			productName = CueText;
 		};
 		F1000000000000000000A002 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;

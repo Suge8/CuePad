@@ -11,7 +11,7 @@ extension CodexRuntime {
         case "item/tool/requestUserInput":
             return userInput(params, id: id, on: rpc, in: session)
         case "item/commandExecution/requestApproval":
-            if runsOnlyCuePad(params) {
+            if preapproves(params, in: session) {
                 rpc.respond(to: id, result: accept)
                 return true
             }
@@ -30,14 +30,37 @@ extension CodexRuntime {
         return true
     }
 
-    /// CuePad 自己的命令行不用你批准（沙箱挡着它连 CuePad，Codex 要越出沙箱跑）。Codex 没有不落进用户配置的放行规则，就在这里替你答。
+    /// CuePad 命令行里不用批准的命令（`SessionBrief.preapproves`；沙箱挡着它连 CuePad，Codex 要越出沙箱跑）。Codex 没有不落进用户配置的放行规则，就在这里替你答。
     /// 命令认 `commandActions`：Codex 拆出的几步里只要有一步它不认得（cuepad 就是），就只报一项 `unknown`，内容是 shell 要跑的那段原文
-    /// （`zsh -lc` 后面那段；codex-rs 的 `parse_command`）。`command` 是整个 argv 用 shlex 拼回的，引号被改写过，比不了。
-    private func runsOnlyCuePad(_ params: JSONValue) -> Bool {
+    /// （`zsh -lc` 后面那段；codex-rs 的 `parse_command`）。`command` 是整个 argv 用 shlex 拼回的，引号被改写过，比不了脚本；
+    /// 只拿它的开头认解释器（`<shell> -lc|-c <脚本>`，`Shell::derive_exec_args`）：模型能自己挑 shell（exec_command 的 `shell`），
+    /// PowerShell 把弯引号也当引号，同一段字按它读会多跑命令，所以只认 zsh、bash、sh。
+    /// 命令要在会话的工作目录里跑：模型能另给目录（`workdir`），越出沙箱的 cuepad 往它的当前目录写（`live screenshot --out`）。
+    private func preapproves(_ params: JSONValue, in session: Tracked) -> Bool {
         guard params["kind"]?.string ?? "command" == "command", let actions = params["commandActions"]?.array, actions.count == 1,
-            actions[0]["type"]?.string == "unknown", let script = actions[0]["command"]?.string
+            actions[0]["type"]?.string == "unknown", let script = actions[0]["command"]?.string,
+            let argv = params["command"]?.string?.split(separator: " ", maxSplits: 2), argv.count == 3,
+            ["zsh", "bash", "sh"].contains(URL(filePath: String(argv[0])).lastPathComponent), ["-c", "-lc"].contains(argv[1]),
+            let cwd = params["cwd"]?.string, let directory = bridge.session(id: session.id)?.cwd,
+            SessionBrief.isInside([directory], URL(filePath: cwd, directoryHint: .isDirectory))
         else { return false }
-        return brief.runsOnlyCuePad(script)
+        return brief.preapproves(script, writable: session.writable)
+    }
+
+    /// 沙箱里不经批准就能写的目录（`thread/start`、`thread/resume` 回的 `sandbox`）：工作区写权限下是工作目录、配置加的 `writableRoots` 与临时目录；
+    /// 只读时没有；不设沙箱（`dangerFullAccess`、`externalSandbox`）时哪里都能写。
+    static func writable(_ opened: JSONValue) -> [URL] {
+        let sandbox = opened["sandbox"]
+        switch sandbox?["type"]?.string {
+        case "readOnly":
+            return []
+        case "workspaceWrite":
+            let roots = (sandbox?["writableRoots"]?.array ?? []).compactMap { $0.string.map { URL(filePath: $0, directoryHint: .isDirectory) } }
+            guard let cwd = opened["cwd"]?.string else { return [URL(filePath: "/")] }
+            return SessionBrief.writable(in: URL(filePath: cwd, directoryHint: .isDirectory)) + roots
+        default:
+            return [URL(filePath: "/")]
+        }
     }
 
     private func ask(_ session: Tracked, _ action: String, _ details: [String?], _ reply: Tracked.Reply) {

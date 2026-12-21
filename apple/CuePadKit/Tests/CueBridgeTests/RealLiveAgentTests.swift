@@ -84,8 +84,8 @@ struct RealLiveAgentTests {
         }
     }
 
-    /// 托管会话里只运行 CuePad 命令行的命令不问你：单条、用 && 连着几条都是；夹着别的命令、或借 zsh 的括号能运行别的命令的照常问。
-    /// 连着写照真模型的写法（实测 Codex 的 gpt-6.3-astra 会把几个动词用 && 连成一条）。
+    /// 托管会话里只运行 CuePad 命令行里不用批准的命令不问你：单条、用 && 连着几条都是；夹着别的命令、借 zsh 的括号能运行别的命令的照常问，
+    /// `live app`（起一个 .app，Agent 自己就能做一个）也问。连着写照真模型的写法（实测 Codex 的 gpt-6.3-astra 会把几个动词用 && 连成一条）。
     @Test(arguments: [AgentKind.codex, .grok, .opencode])
     func onlyCuePadCommandsRunWithoutAskingAndAnythingMoreIsAsked(_ agent: AgentKind) async throws {
         try RealAgents.require(agent)
@@ -108,7 +108,7 @@ struct RealLiveAgentTests {
 
             let cuepad = SessionBrief(cuepad: PiProcess.cuepad).command
             let quiet = ["\(cuepad) live snapshot", "\(cuepad) live fill a2 'Ada (admin)' && \(cuepad) live click a3", "\(cuepad) show note.md --title 'Note'"]
-            let asking = ["\(cuepad) live snapshot && echo hi", "\(cuepad) show =(echo hi)"]
+            let asking = ["\(cuepad) live snapshot && echo hi", "\(cuepad) show =(echo hi)", "\(cuepad) live app Probe.app"]
             let steps = (quiet + asking).map { Self.shell(agent, $0) }
             model.on({ !$0.tools.isEmpty && $0.prompt.contains("QUIET-CHECK") }) { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
             try await bridge.send(SessionMessage(text: "QUIET-CHECK run them"), to: session.id)
@@ -122,11 +122,38 @@ struct RealLiveAgentTests {
                     && bridge.session(id: session.id)?.state == .settled
             }
 
-            #expect(received.items == [.snapshot(), .fill(ref: "a2", text: "Ada (admin)"), .click(ref: "a3"), .snapshot()], "问到的都答允许：夹 echo 的那条也跑了")
+            #expect(received.items == [.snapshot(), .fill(ref: "a2", text: "Ada (admin)"), .click(ref: "a3"), .snapshot()], "问到的都答允许：夹 echo 的那条也跑了（没有 Probe.app，live app 起不来）")
             #expect(try await library.store.previews(of: session.sessionID).map(\.title) == ["Note"])
             // OpenCode 报来的是它拆开的各条命令（括号里的那条也拆出来），问的时候一行一条；Codex、Grok 报 shell 要跑的原文
-            let shown = agent == .opencode ? ["\(cuepad) live snapshot\necho hi", "\(cuepad) show =(echo hi)\necho hi"] : asking
-            #expect(asked.count == 2 && zip(asked, shown).allSatisfy { $0.contains($1) }, "\(asked)")
+            let shown = agent == .opencode ? ["\(cuepad) live snapshot\necho hi", "\(cuepad) show =(echo hi)\necho hi", asking[2]] : asking
+            #expect(asked.count == 3 && zip(asked, shown).allSatisfy { $0.contains($1) }, "\(asked)")
+        }
+    }
+
+    /// Codex 让模型自己挑 shell：PowerShell 把弯引号也当引号，按 POSIX 读只是一条 cuepad 的这段，在它那里 `;` 落在引号外、多跑一条 touch。
+    /// 解释器不是 zsh、bash、sh 的照常问；这里答拒绝，什么都不跑。测试台里的 Codex 只在 /usr/local/bin 找得到 pwsh（PATH 里没有 Homebrew 的目录），
+    /// 找不到时它改用 sh 跑，这条不成立，跳过。
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: "/usr/local/bin/pwsh")))
+    func codexAsksForCuePadRunByPowerShell() async throws {
+        try RealAgents.require(.codex)
+        let library = try Fixture()
+        try await hosted(.codex, library.store, library: library.directory) { bridge, model, work, open in
+            let session = try #require(bridge.session(id: try await open()))
+            let marker = work.appending(path: "MARKER")
+            let script = "\(SessionBrief(cuepad: PiProcess.cuepad).command) show note.md \u{201C}'\u{201D} ; touch '\(marker.path)' ; \u{201C}'\u{201D}"
+            let call = FakeReply.call("exec_command", ["cmd": script, "shell": "pwsh", "sandbox_permissions": "require_escalated", "justification": "test"])
+            model.on({ !$0.tools.isEmpty && $0.prompt.contains("PWSH-CHECK") }) { $0.step == 0 ? call : .say("DONE") }
+            try await bridge.send(SessionMessage(text: "PWSH-CHECK run it"), to: session.id)
+            var asked: [String] = []
+            try await eventually("问到了、答了拒绝，这一轮结束") {
+                if let question = bridge.session(id: session.id)?.question, let prompt = question.promptID {
+                    asked.append(question.text)
+                    try await bridge.answer(.confirmed(false), to: prompt, in: session.id)
+                }
+                return model.requests.contains { $0.prompt.contains("PWSH-CHECK") && $0.step == 1 } && bridge.session(id: session.id)?.state == .settled
+            }
+            #expect(asked.count == 1, "\(asked)")
+            #expect(!FileManager.default.fileExists(atPath: marker.path))
         }
     }
 
