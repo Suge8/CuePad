@@ -137,4 +137,34 @@ import Testing
     #expect(back?.body == "修登录页" && back?.deletedAt == nil, "名字：\(String(describing: back))")
     #expect(open.count == 1, "会话挂着 \(open.map(\.body))；存回的那件挂着 \(String(describing: back?.piSessionID))")
   }
+
+  /// 审查 review-sync 第九轮发现 5：盖住它的有名那件随后做完归档、或删掉，宿主早先收掉的空任务原来会冒进回收站（名字与那件一样）、不再到期清：
+  /// 回收站看的是"会话现在归不归另一件"，宿主收它时看的是另一个判断，两处会分叉。现在收的那一刻记下（`Mark.collected`），回收站只认它。
+  @Test(arguments: ["archive", "trash"])
+  func 宿主收的空任务_盖住它的那件随后归档或删掉_回收站里仍不列_到期照清(leave: String) async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    let named = try await devices.hostBindsNamedTask()
+    try await devices.sync()
+    #expect(try await mac.store.card(empty)?.deletedAt != nil, "前提：宿主收了空的那件")
+    #expect(try await mac.store.trashedCards().map(\.id).contains(empty) == false, "前提：回收站不列")
+
+    if leave == "archive" {
+      _ = try await phone.store.completeTask(named, stoppingBusy: false)
+      _ = try await phone.store.archive(named)
+    } else {
+      try await phone.store.trashCard(named)
+    }
+    try await devices.sync()
+
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let listed = try await rig.store.trashedCards().map { $0.body.isEmpty ? "（空）" + $0.id.uuidString.prefix(4) : $0.body }
+      #expect(try await rig.store.trashedCards().map(\.id).contains(empty) == false, "\(name)：收掉的空任务冒出来了，回收站列着 \(listed)")
+    }
+    clock.advance(.seconds(CueStore.collectedEmptyLifetime + 1))
+    try await mac.store.purgeCollectedEmptyTasks()
+    #expect(try await mac.store.card(empty) == nil, "到期没清")
+  }
 }
