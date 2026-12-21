@@ -82,6 +82,8 @@ public enum CueEnvelope {
     let active = input.board.active
     lines.append("在做 \(active.count) 件" + (active.isEmpty ? "" : "："))
     lines += active.map { "- \(boardLine($0, now: input.now, left: input.left, tiers: input.tiers, schedules: input.schedules))" }
+    let unstarted = input.board.unstarted
+    if !unstarted.isEmpty { lines.append("没开工的（他的清单）：" + CueTools.named(unstarted)) }
 
     lines += related(input.related)
 

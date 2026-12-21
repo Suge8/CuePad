@@ -91,10 +91,13 @@ extension CueTools {
   }
 
   private func waiting(beside card: Card) async throws -> String {
-    let todo = try await store.cueBoard().tasks.filter { $0.task.projectID == card.projectID && $0.task.status == .todo && !$0.isActive }
+    let todo = try await store.cueBoard().unstarted.filter { $0.task.projectID == card.projectID }
     guard !todo.isEmpty else { return "" }
-    let named = todo.prefix(Self.waitingLimit).map { "「\($0.task.heading)」（\($0.task.id.shortID)）" }.joined(separator: "、")
-    return "\n同项目里还没开工的：\(named)\(todo.count > Self.waitingLimit ? " 等 \(todo.count) 件" : "")；要接着做的是其中一件就 start 它，不另建。"
+    return "\n同项目里还没开工的：\(Self.named(todo))；要接着做的是其中一件就 start 它，不另建。"
+  }
+
+  static func named(_ items: [CueBoardItem]) -> String {
+    items.prefix(waitingLimit).map { "「\($0.name.title)」（\($0.task.id.shortID)）" }.joined(separator: "、") + (items.count > waitingLimit ? " 等 \(items.count) 件" : "")
   }
 
   static let waitingLimit = 5
