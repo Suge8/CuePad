@@ -49,9 +49,7 @@ final class SessionFeed {
     /// 还没跟上库（`follow` 没起）而库又提交过：当场重读一份当起点。界面建起时要的是库此刻的样子，不是建服务时那一份
     /// （Mac 启动时先建界面、后起跟随；测试里先写库、再建界面）。读不出就留着原来的起点：同一份读取跟随起来时照样报出来。
     fileprivate func catchUp(_ store: CueStore, at moment: Speech.Moment) {
-        guard !following, store.commits != start.version,
-            let next = try? store.snapshot({ [since = launchedAt, host, widget] in try Page.read(from: $0, endedOn: host, since: since, widget: widget) })
-        else { return }
+        guard !following, store.commits != start.version, let next = try? snapshot(store) else { return }
         start = next
         seen = start.value.relays.latest
         cueFeed.restart(start.value.cueRead)
@@ -95,15 +93,28 @@ final class SessionFeed {
         let since = launchedAt, host = host, widget = widget, clock = services.speechClock
         let ticking = Task { for await moment in Observations({ clock.moment }) { self.apply(self.page, at: moment) } }
         defer { ticking.cancel() }
-        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
-            apply(page.value, at: clock.moment)
-            cueFeed.receive(page.value.cueRead, commit: page.commit)
-            if let next = page.value.relays.flight(after: seen) {
-                seen = page.value.relays.latest
-                flightCommit = page.commit
-                flight = next
-            }
+        // 重试再起时起点是启动（或开窗口）时那一份，画面可能已换过更新的：库比起点新就当场读一份，否则库回到起点那份的样子时跟随当没变、画面停在出错前
+        if services.store.commits != start.version {
+            start = try snapshot(services.store)
+            take(start.value, commit: 0, at: clock.moment)
         }
+        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
+            take(page.value, commit: page.commit, at: clock.moment)
+        }
+    }
+
+    private func take(_ page: Page, commit: Int, at moment: Speech.Moment) {
+        apply(page, at: moment)
+        cueFeed.receive(page.cueRead, commit: commit)
+        if let next = page.relays.flight(after: seen) {
+            seen = page.relays.latest
+            flightCommit = commit
+            flight = next
+        }
+    }
+
+    private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {
+        try store.snapshot { [since = launchedAt, host, widget] in try Page.read(from: $0, endedOn: host, since: since, widget: widget) }
     }
 
     func apply(_ page: Page, at moment: Speech.Moment) {
