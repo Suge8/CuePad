@@ -39,6 +39,8 @@ struct RealBrainTests {
         let model: FakeModel?
         let chain = FakeGate()
         let brain: any HostedSession
+        /// 这个大脑起时用的模型
+        let configuredModel: String?
         private(set) var events: [TurnEvent] = []
 
         init(_ runtime: AgentKind, executable: URL? = nil, model chosen: String? = nil) async throws {
@@ -70,6 +72,7 @@ struct RealBrainTests {
                 workingDirectory: directory,
                 mcp: [try #require(ExecutableLocator.standard.candidates("node").first).path, echoServer.path, marker],
                 environment: ["MCP_ECHO_LOG": echoLog.path, "PI_CODING_AGENT_SESSION_DIR": sessions.path].merging(sandbox?.environment ?? agentHome) { $1 })
+            configuredModel = config.model
             brain = try await config.startBrain()
             let events = brain.events
             Task { [weak self] in for await event in events { self?.events.append(event) } }
