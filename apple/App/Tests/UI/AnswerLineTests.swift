@@ -12,7 +12,7 @@ struct AnswerLineTests {
     private func thread() async throws -> CueThread { try await CueThread.read(from: store) }
 
     @Test func 会话的提问_答完在答的那一刻留下你的回答() async throws {
-        let recorder = StateRecorder(store: store, hostID: "mac")
+        let recorder = try await app.runtimeRecorder(on: "mac")
         let question = Question(promptID: "p-1", kind: .select, text: "要覆盖 public/feed.xml 吗？", options: ["覆盖", "另存为 feed-full.xml"])
         try await recorder.update(sessionID: "s", state: .waitingForUser, title: "homepage", question: question)
         let session = try #require(try await store.allSessionStates().first)

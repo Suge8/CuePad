@@ -29,6 +29,14 @@ public struct Question: Sendable, Equatable, StoredJSON {
 
   public var isAnswerable: Bool { promptID != nil && kind.known != nil }
 
+  /// 给 Cue 看、由它在作答时带回的短标识（Agent 给的 `promptID` 有几十个字符）：同一问每次算出来都一样（FNV-1a，不用随进程变的 `hashValue`）。
+  public var tag: String? {
+    promptID.map { id in
+      let hash = id.utf8.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
+      return String(String(hash, radix: 36).suffix(6))
+    }
+  }
+
   public var acceptsText: Bool { kind == .known(.text) || (kind == .known(.select) && allowsOther) }
 
   public init?(stored: String) {
