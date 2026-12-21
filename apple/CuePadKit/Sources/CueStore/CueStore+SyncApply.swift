@@ -27,7 +27,10 @@ extension CueStore {
       try reconcileDeliveryReceipts(changes)
       let cards = Set(changes.compactMap(\.cardID))
       if !arriving.isEmpty { try restoreEmptiedParents(adding: arriving) }
-      if !cards.isEmpty { try repairCardTree(touching: cards) }
+      if !cards.isEmpty {
+        try liftStepsOfDeletedParents(touching: cards)
+        try repairCardTree(touching: cards)
+      }
       if changes.contains(where: \.touchesLaunches) { try claimLaunchedCards() }
       let deliveries = Set(changes.compactMap { change -> UUID? in
         guard case .save(let row, _, _) = change, row.table == .deliveryRequests else { return nil }
@@ -250,6 +253,19 @@ extension CueStore {
         AND (id IN (SELECT parentID FROM cards WHERE deletedAt IS NULL AND id IN (SELECT value FROM json_each(?2)))
           OR id IN (SELECT taskID FROM cueLines WHERE \(Self.scheduled) AND id IN (SELECT value FROM json_each(?2))))
       """, [stamp, Self.idList(arriving)])
+  }
+
+  /// 同步来的一步仍挂在删掉的父任务下（删父任务时它被提到上层，另一台同时改了它、那一版还指着父任务，后写的赢；或对端在它下面新建、
+  /// 父任务自己有内容不救）：在本机再提一次、推出去（`liftChildren`，同删父任务时那样），让服务器上的树与删除一致。不然从没见过这两条的设备
+  /// （新装的、离线很久的）第一次同步时把它当"对端新建的"，救回删掉的父任务（`restoreEmptiedParents`）。几台各写一次是同一个结果。
+  private func liftStepsOfDeletedParents(touching cards: Set<UUID>) throws {
+    let parents = try select(
+      Card.self,
+      where: """
+        deletedAt IS NOT NULL AND id IN (
+          SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?)) AND deletedAt IS NULL AND parentID IS NOT NULL)
+        """, [Self.idList(cards)], orderBy: "id")
+    for parent in parents { _ = try liftChildren(of: parent, at: stamp) }
   }
 
   private func repairCardTree(touching changed: Set<UUID>) throws {
