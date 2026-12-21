@@ -123,7 +123,8 @@ extension Command {
       var text = reply.text, saved: String?
       if let file = reply.file, let saves {
         let url = saves(call)
-        let directory = try await call.store.indexedSession(session)?.cwd
+        let owner = try await call.store.liveOwner(session)
+        let directory = owner.hosts(getpid()) ? owner.directory : nil
         try save(file, to: url, within: (directory.map { [$0] } ?? []) + savedUnder)
         saved = url.path
         text = "saved to \(url.path) (\(reply.text))"
@@ -143,7 +144,8 @@ extension Command {
   private static let savedUnder = [URL.temporaryDirectory.path, "/tmp"]
 
   /// 只写进 `roots` 里：Agent 运行它不用批准（`Command.preapproved`），在 Codex、Grok 里就是到沙箱外跑。
-  /// 会话的那一个取库里登记的工作目录，不取进程的当前目录：Agent 能给 shell 另指目录（OpenCode 的 workdir），库里没有这条会话就只剩临时目录。
+  /// 会话的那一个取库里登记的工作目录，不取进程的当前目录：Agent 能给 shell 另指目录（OpenCode 的 workdir）。
+  /// 只在这条命令挂在那条会话登记的 Agent 进程下面时才给：会话取自环境变量，命令前面带上别的会话的变量，就成了那一条。认不出时只剩临时目录。
   /// 认的是真打开的那个目录（`F_GETPATH`），在里面写好再换名到位：路径里的符号链接、指向外面文件的硬链接，都改不到外面的文件。
   private static func save(_ data: Data, to url: URL, within roots: [String]) throws {
     func failed(_ step: String) -> CLIError { CLIError.invalid("can't save to \(url.path): \(step): \(String(cString: strerror(errno)))") }
@@ -155,7 +157,7 @@ extension Command {
     let directory = opened.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
     let allowed = roots.compactMap { root in realpath(root, nil).map { defer { free($0) }; return String(cString: $0) } }
     guard allowed.contains(where: { directory == $0 || directory.hasPrefix($0 == "/" ? $0 : $0 + "/") }) else {
-      throw CLIError.invalid("not saved: \(url.path) is outside this session's working directory and the temporary directories (\(allowed.joined(separator: ", "))). Give --out a path under one of them, or leave it out to save to a new file in the temporary directory")
+      throw CLIError.invalid("not saved: \(url.path) is outside the directories a screenshot can be saved to (\(allowed.joined(separator: ", "))): the session's working directory, when this command runs under that session's agent, and the temporary directories. Give --out a path under one of them, or leave it out to save to a new file in the temporary directory")
     }
     let name = url.lastPathComponent, staged = ".\(url.lastPathComponent).\(UUID().uuidString)"
     let file = openat(folder, staged, O_WRONLY | O_CREAT | O_EXCL, 0o644)

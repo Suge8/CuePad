@@ -61,7 +61,7 @@ extension CodexRuntime {
     }
 
     private func ask(_ session: Tracked, _ action: String, _ details: [String?], _ reply: Tracked.Reply) {
-        queue(Question(promptID: UUID().uuidString, kind: .confirm, text: PermissionWording.question(.codex, action, details)), reply, in: session)
+        queue(PermissionWording.question(.codex, action, details, promptID: UUID().uuidString), reply, in: session)
     }
 
     private func userInput(_ params: JSONValue, id: JSONValue, on rpc: CodexRPC, in session: Tracked) -> Bool {

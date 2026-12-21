@@ -14,6 +14,8 @@ extension LivePreviewFlowTests {
             "2130706433", "0x7f000001", "0177.0.0.1", "0x7f.1", "127.1", "127.0.1", "127.0.0.1.", "3232235521", "0300.0250.0.1", "0xc0.0xa8.0.1", "0", "0x",
             "16843009", "0x01010101", "134744072", "0x08080808", "010.8.8.8", "1.1", "0x100000000", "4294967296", "08.0.0.1", "1.2.3.4.5", "1..1", "%31%32%37.0.0.1",
             "evilhost", "localhost", "a.local", "[::1]", "[::ffff:7f00:1]", "[::ffff:127.0.0.1]", "[::ffff:8.8.8.8]", "[fe80::1]", "[64:ff9b::808:808]",
+            "localhost.", "LocalHost.", "foo.localhost.", "a.local.", "localhost..", "100.64.0.1", "100.127.255.254", "100.63.255.255", "100.128.0.1",
+            "myhost.lan", "router.home.arpa", "[fe80::1%25en0]", "127.0.0.1%2e",
         ]
         let web = WKWebView()
         web.loadHTMLString("<!doctype html>", baseURL: nil)
@@ -29,6 +31,23 @@ extension LivePreviewFlowTests {
         #expect(read[hosts.firstIndex(of: "16843009")!] == "1.1.1.1" && read[hosts.firstIndex(of: "evilhost")!] == "evilhost")
     }
 
+    /// 末尾带点的 `localhost.` 与 `localhost` 是同一个名字：这样写也开得出本机的页（照不带点的交出去，带点的明文 http 被 ATS 拦下）
+    @Test func 末尾带点的localhost开得出本机的页() async throws {
+        let workspace = wide()
+        let following = Task { await workspace.follow() }
+        defer { await following.stop() }
+        let directory = try folder()
+        try "<!doctype html><title>dotted</title>".write(to: directory.appending(path: "index.html"), atomically: true, encoding: .utf8)
+        let (server, url) = try await serve(in: directory)
+        defer { server.terminate() }
+        let port = try #require(url.port)
+        let dotted = try #require(LiveAddress.url(from: "localhost.:\(port)"))
+        #expect(dotted.absoluteString == "http://localhost:\(port)")
+        open("b", workspace)
+        _ = try await live(dotted.absoluteString, for: "a", in: workspace)
+        try await eventually("预览载出了本机的页") { workspace.livePreviews[id("a")].map { $0.web.title == "dotted" && !$0.web.isLoading } ?? false }
+    }
+
     /// App 照同一个规则再查一遍交来的地址：连上通道的不一定是命令行。
     @Test func 交来的公网地址App也不开() async throws {
         let workspace = wide()
@@ -36,7 +55,7 @@ extension LivePreviewFlowTests {
         defer { await following.stop() }
         open("b", workspace)
         let reply = await workspace.answerLive(.init(session: "a", op: .open(URL(string: "https://16843009/")!)))
-        #expect(reply.failed && reply.text.hasPrefix("https://16843009/ isn’t a local address"), "\(reply.text)")
+        #expect(reply.failed && reply.text == LiveAddress.notLocal("https://16843009/"), "\(reply.text)")
         #expect(workspace.livePreviews[id("a")] == nil)
     }
 

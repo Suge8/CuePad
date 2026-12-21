@@ -172,7 +172,7 @@ struct RealLiveAgentTests {
             if agent == .opencode {
                 #expect(asked.isEmpty, "\(asked)")
                 let said = model.requests.filter { $0.prompt.contains("CWD-CHECK") }.flatMap(\.results).joined()
-                #expect(said.contains("victim.txt is outside this session's working directory"), "\(said)")
+                #expect(said.contains("victim.txt is outside the directories a screenshot can be saved to"), "\(said)")
             }
         }
         #expect(try String(contentsOf: victim, encoding: .utf8) == "ORIGINAL")
