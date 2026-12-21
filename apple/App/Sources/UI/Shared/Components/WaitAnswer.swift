@@ -74,13 +74,11 @@ struct WaitAnswer: View {
         }
         .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
         #if os(macOS)
-        .contentShape(.rect)
-        .simultaneousGesture(TapGesture().onEnded { arm() })
         .focusable()
         .focusEffectDisabled()
         .focused($keyboard)
         .yieldsFocusWhenCovered($keyboard)
-        .background { WindowAnchor(handle: host) }
+        .background { CardAnchor(handle: host) { if !covered { arm() } } }
         .overlay { RoundedRectangle(cornerRadius: Radius.field).strokeBorder(palette.signature, lineWidth: 2).opacity(keyboard && armed ? 1 : 0) }
         .task { await takeKeyboard() }
         .onChange(of: keyboard) { _, now in
@@ -186,21 +184,55 @@ struct WaitAnswer: View {
 }
 
 #if os(macOS)
-/// 卡所在的那扇窗口：焦点、是不是 key 要问它自己，不问此刻在前台的那扇
 private final class WindowHandle {
     weak var view: NSView?
     var window: NSWindow? { view?.window }
 }
 
-private struct WindowAnchor: NSViewRepresentable {
+/// 垫在卡下面的一块 AppKit 视图：焦点、是不是 key 问它所在的那扇窗口，不问此刻在前台的那扇（App 在后台时没有 key 窗口）；
+/// 卡上哪里点一下都交键盘，在 AppKit 分发前看（同 `CardPressMonitor`）：题目是可选的字，点在字上由文字选择接走，SwiftUI 的点按收不到。
+/// 松开、事件分发完才交，按下时交会被随后的文字选择拿走焦点；拖着选字、双击选词的不交，焦点留给他复制。
+private struct CardAnchor: NSViewRepresentable {
     let handle: WindowHandle
+    let pressed: () -> Void
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+    func makeNSView(context: Context) -> PressView {
+        let view = PressView()
         handle.view = view
+        view.pressed = pressed
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) {}
+    func updateNSView(_ view: PressView, context: Context) { view.pressed = pressed }
+
+    final class PressView: NSView {
+        var pressed: () -> Void = {}
+        private var monitor: Any?
+        private var down: NSPoint?
+        private static let slop: CGFloat = 4
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+                MainActor.assumeIsolated { self?.saw(event) }
+                return event
+            }
+        }
+
+        private func saw(_ event: NSEvent) {
+            guard event.window === window else { return }
+            let point = convert(event.locationInWindow, from: nil)
+            guard event.type == .leftMouseUp else {
+                down = bounds.contains(point) && event.clickCount == 1 ? point : nil
+                return
+            }
+            guard let down, hypot(point.x - down.x, point.y - down.y) < Self.slop else { return }
+            self.down = nil
+            Task { @MainActor [pressed] in pressed() }
+        }
+    }
 }
 #endif
