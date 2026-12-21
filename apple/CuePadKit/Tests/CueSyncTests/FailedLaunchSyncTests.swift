@@ -94,4 +94,48 @@ import Testing
       #expect(try await store.card(task)?.deletedAt == nil, "宿主给的\(content == "pin" ? "置顶" : "定时")被手机按旧数据删掉")
     }
   }
+
+  /// 审查 review-life 第七轮（复核）：撤回在 Mac 领走开会话之后才到：会话已开出来，照规则 A 随删掉的事收（这一轮停下后休眠），不再开第二条；
+  /// 卡留在回收站。
+  @Test func 撤回在Mac领走开会话之后才到_会话照规则A收() async throws {
+    let phone = devices.phone.store, mac = devices.mac.store
+    let project = try await phone.createProject(name: "圆桌", color: "#111")
+    try await devices.sync()
+    let launch = try await phone.requestLaunch(LaunchRequest(project: project.id, prompt: "删掉旧的迁移脚本", token: "t1"), title: "圆桌", on: "mac")
+    let task = try #require(launch.cardID)
+    try await devices.sync()
+
+    let handled = Mutex<[String]>([])
+    let recorder = StateRecorder(store: mac, hostID: "mac")
+    let executor = DeliveryExecutor(store: mac, hostID: "mac", onIssue: { Issue.record("\($0)") }) { request, _ in
+      handled.withLock { $0.append(request.mode.rawValue) }
+      if request.mode == .known(.start) {
+        _ = try? await recorder.update(sessionID: "s1", state: .thinking, title: "圆桌", projectID: project.id, launchToken: "t1", hosted: true)
+      }
+      return .succeeded
+    }
+    try await executor.start()
+    _ = try await eventually(mac, { try $0.deliveryRequest(launch.id)?.status }) { $0 == .known(.succeeded) }
+    #expect(try await mac.card(task)?.piSessionID == "s1", "前提：会话开出来、挂上那件")
+
+    try await phone.trashCard(task)
+    let withdraws = try await phone.deliveryRequests().filter { $0.mode == .known(.withdraw) }
+    try await devices.sync()
+    try await eventually("Mac 办了撤回") {
+      try await mac.deliveryRequests().contains { $0.mode == .known(.withdraw) && !$0.isOpen }
+    }
+    try await recorder.update(sessionID: "s1", state: .settled)
+    try await eventually("这一轮停下后随删掉的事休眠") { handled.withLock { $0.contains("end") } }
+    await executor.stop()
+    try await devices.sync()
+    var lines = ["Mac 办过的：\(handled.withLock { $0 })", "手机删卡时发的撤回：\(withdraws.count) 条"]
+    for (name, store) in [("Mac", mac), ("手机", phone)] {
+      let card = try await store.card(task)
+      let withdraw = try await store.deliveryRequests().first { $0.mode == .known(.withdraw) }
+      lines.append("\(name)：卡 deletedAt=\(card?.deletedAt != nil) piSessionID=\(String(describing: card?.piSessionID)) startedAt=\(card?.startedAt != nil) 正文「\(card?.body ?? "")」；撤回 \(String(describing: withdraw?.status)) \(withdraw?.failure.map { "\($0)" } ?? "")")
+    }
+    #expect(handled.withLock { $0.filter { $0 == "start" }.count } == 1, "只开一条")
+    let macCard = try await mac.card(task), phoneCard = try await phone.card(task)
+    #expect(macCard?.deletedAt != nil && phoneCard?.deletedAt != nil, "卡留在回收站：\(lines)")
+  }
 }

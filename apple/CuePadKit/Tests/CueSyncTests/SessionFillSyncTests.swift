@@ -129,4 +129,21 @@ import Testing
     #expect(ending, "任务删了、话也送完了，会话该随任务休眠")
     await executor.stop()
   }
+
+  /// 审查 review-sync 第七轮（复核）：旧数据的手机并入有名任务，宿主解绑多出来的一件：会话仍挂着留下的那件，不因为"被解绑"再补一件空任务，
+  /// 几轮同步后卡数不变。
+  @Test func 宿主解绑多出来的有名任务之后_不补空任务_几轮同步后不来回() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    try await mac.store.updateCard(empty) { $0.body = "重构登录" }
+    try await devices.push(mac)
+    let other = try await phone.store.createTask("修登录页")
+    try await phone.store.bindSession("s1", to: other.id)
+    try await devices.sync()
+    let settled = try await mac.store.tasks(.todo, .inProgress).flatMap(\.tasks).count
+
+    for _ in 0..<3 { try await devices.sync() }
+    let open = try await devices.openTasks(of: "s1", on: mac)
+    let all = try await mac.store.tasks(.todo, .inProgress).flatMap(\.tasks)
+    #expect(open.count == 1 && all.count == settled && all.count == 2, "会话挂着 \(open.map(\.body))，看板上 \(all.map(\.body))")
+  }
 }
