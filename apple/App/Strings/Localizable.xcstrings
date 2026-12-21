@@ -6255,6 +6255,22 @@
         }
       }
     },
+    "会话「%@」问的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asked by session “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话「%@」问的"
+          }
+        }
+      }
+    },
     "会话休眠了" : {
       "localizations" : {
         "en" : {
@@ -6299,6 +6315,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话回复框的文字与批注会保留；其他未发送内容请先保存或发出"
+          }
+        }
+      }
+    },
+    "会话已经不空闲（工作中、在等回答或已休眠），别的会话问的话没有发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session is no longer idle (working, waiting for an answer, or asleep), so the other session’s question wasn’t sent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话已经不空闲（工作中、在等回答或已休眠），别的会话问的话没有发出"
           }
         }
       }
@@ -17299,6 +17331,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本项目开着的会话"
+          }
+        }
+      }
+    },
+    "来自「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自「%@」"
           }
         }
       }

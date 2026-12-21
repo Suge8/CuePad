@@ -85,7 +85,7 @@ public enum SessionName {
     /// 会话名：Agent 或他起的名字，没有就用第一句话；都没有是空的（还没起名），不拿目录名、项目名占位：
     /// 库里存的是名字，没名字的会话显示什么由显示它的那一处定。
     public static func display(name: String?, firstMessage: String?) -> String {
-        [name, firstMessage.map { SkillCall.shown(withoutImageNotes($0)) }].lazy
+        [name, firstMessage.map { SkillCall.shown(AskNote.removed(from: withoutImageNotes($0))) }].lazy
             .compactMap { $0.map { singleLine(AttachmentFiles.namingAgentLines(in: $0)) } }.first { !$0.isEmpty } ?? ""
     }
 
@@ -142,6 +142,8 @@ public struct MessageImage: Sendable, Equatable {
 public enum SendPolicy: Sendable, Equatable {
     case user
     case cue
+    /// 别的会话问的（`cuepad ask`）：只交给空闲、活着的会话，不打断、不叫醒（`Bridge.deliver`）。
+    case peer
 }
 
 public struct SessionMessage: Sendable, Equatable {
@@ -182,6 +184,7 @@ enum RejectReason: String {
     case nothingToRetry = "nothing_to_retry"
     case unconfirmedTurn = "unconfirmed_turn", userTurn = "user_turn"
     case previousTurnRunning = "previous_turn_running"
+    case notIdle = "not_idle"
 
     var shown: String.LocalizationValue? {
         switch self {
@@ -189,6 +192,7 @@ enum RejectReason: String {
         case .userTurn: "会话已进入另一轮，Cue 没有打断"
         case .unconfirmedTurn: "当前轮次的来源尚未确认，Cue 没有打断"
         case .previousTurnRunning: "正在做的那一轮没能停下，这句没有发出"
+        case .notIdle: "会话已经不空闲（工作中、在等回答或已休眠），别的会话问的话没有发出"
         case .noPrompt, .stalePrompt: "这个问题已经答过了，或 Agent 已经不在等这个问题"
         case .badAnswer: "答案和问题对不上（选项不在列表里，或类型不对）"
         case .noAuth: "这个模型的提供方在这台 Mac 上还没有登录或配置密钥"

@@ -73,6 +73,16 @@ extension CueStore {
     }
   }
 
+  /// 演示：会话 `asker` 问 `target` 的一句已经送到（`cuepad ask` 的投送，不经发问方进程与那一轮的检查）。对话里那句带上返回的编号才认得出是谁问的。
+  public func seedAsked(_ content: String, to target: String, on host: String, from asker: String) throws -> UUID {
+    try write {
+      let request = try insertDelivery(
+        content, to: SendTarget(kind: .piSession, name: target, ref: target), on: host, mode: .send, origin: .session(asker, turn: UUID()))
+      try db.run("UPDATE deliveryRequests SET status = '\(DeliveryStatus.succeeded.rawValue)', completedAt = ?1 WHERE id = ?2", [stamp, request.id])
+      return request.id
+    }
+  }
+
   public func seedAgeCueMessages(by seconds: TimeInterval) throws {
     let ms = Int64(seconds * 1000)
     try write {

@@ -8,7 +8,8 @@ nonisolated struct SessionDigest: Sendable, Equatable {
     var deliveries: [DeliveryRequest]
     var messages: [ChatMessage] = []
     var previews: [PreviewItem] = []
-    var cueSent: Set<UUID> = []
+    var origins: [UUID: DeliveryOrigin] = [:]
+    var askers: [String: String] = [:]
     var catalog: AgentCatalog?
     var defaultModel: ModelOption?
     var task: SessionTask?
@@ -52,13 +53,16 @@ nonisolated struct SessionDigest: Sendable, Equatable {
         let session = item?.state
         let ref = session?.sessionID ?? sessionID
         let messages = try ref.map { try store.chatMessages(of: $0) } ?? []
+        let deliveries = try ref.map { try store.deliveryRequests(toSession: $0) } ?? []
+        let origins = try messages.isEmpty ? [:] : store.deliveryOrigins(among: messages.compactMap(\.deliveryID))
         return SessionDigest(
             session: session,
             project: try session?.projectID.flatMap { try store.project($0) },
-            deliveries: try ref.map { try store.deliveryRequests(toSession: $0) } ?? [],
+            deliveries: deliveries,
             messages: messages,
             previews: try ref.map { try store.previews(of: $0) } ?? [],
-            cueSent: try messages.isEmpty ? [] : store.cueSentDeliveries(among: messages.compactMap(\.deliveryID)),
+            origins: origins,
+            askers: try store.sessionNames(Set(origins.values.compactMap(\.asker) + deliveries.compactMap(\.asker))),
             catalog: try session.flatMap { try store.catalog(of: $0) },
             defaultModel: try session.flatMap { try $0.model == nil ? store.defaultModel(of: $0) : nil },
             task: item?.task,

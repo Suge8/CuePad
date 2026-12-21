@@ -62,8 +62,39 @@ struct StepRequest: StoredJSON {
   var item: Int
 }
 
-public enum DeliveryOrigin: String, Sendable, CaseIterable {
+/// 一句话是谁说的，不是他（他说的没有来源）。存成一个字符串列：旧版本读到不认识的当他说的。
+public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
   case cue
+  /// 别的会话问的（`cuepad ask`）：`session` 是发问的会话，`turn` 是开了它那一轮的投送（一轮只许问一次按它认）。
+  case session(String, turn: UUID)
+
+  private static let sessionPrefix = "session:"
+
+  public init?(rawValue: String) {
+    if rawValue == "cue" {
+      self = .cue
+      return
+    }
+    guard rawValue.hasPrefix(Self.sessionPrefix) else { return nil }
+    let rest = rawValue.dropFirst(Self.sessionPrefix.count)
+    guard let colon = rest.firstIndex(of: ":"), let turn = UUID(uuidString: String(rest[..<colon])) else { return nil }
+    let session = String(rest[rest.index(after: colon)...])
+    guard !session.isEmpty else { return nil }
+    self = .session(session, turn: turn)
+  }
+
+  public var rawValue: String {
+    switch self {
+    case .cue: "cue"
+    case .session(let session, let turn): "\(Self.sessionPrefix)\(turn.uuidString.lowercased()):\(session)"
+    }
+  }
+
+  public var asker: String? {
+    if case .session(let session, _) = self { session } else { nil }
+  }
+
+  static let askedSQL = "'\(sessionPrefix)%'"
 }
 
 public struct DeliveryRequest: Identifiable, Equatable, Sendable {
@@ -89,6 +120,9 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
   public internal(set) var coveredEndRequests: Set<UUID> = []
 
   public var isFromCue: Bool { origin == .known(.cue) }
+
+  /// 别的会话问的（`cuepad ask`）：发问的那条会话。
+  public var asker: String? { origin?.known?.asker }
 
   public var isOpen: Bool { status.known.map(DeliveryStatus.open.contains) ?? false }
 

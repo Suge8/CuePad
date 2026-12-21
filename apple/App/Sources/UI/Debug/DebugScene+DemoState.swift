@@ -74,13 +74,12 @@ extension DebugScene {
         try await store.writeTranscript(SessionTranscript(
             sessionID: "notes", messages: messages,
             recap: Recap(lastPrompt: messages[0].text, lastReply: messages.last?.text)))
-        for (id, minutes) in [("notes-edit", 9.0), ("docs", 42)] {
-            guard let state = try await store.sessionItems(sessionIDs: [id])[id]?.state else { continue }
-            try await store.writeTranscript(SessionTranscript(
-                sessionID: id,
-                messages: [ChatMessage(sessionID: id, entryID: "p1", seq: 1, role: .pi, text: state.lastReply ?? "", at: now, tools: .init(steps: 0, items: [], cache: .init(context: 48_000, warmUntil: now.addingTimeInterval(minutes * 60))))],
-                recap: Recap(lastPrompt: state.lastPrompt, lastReply: state.lastReply, pendingPrompt: state.pendingPrompt, pendingTools: state.pendingTools, answeredAt: state.answeredAt)))
-        }
+        let id = "notes-edit"
+        guard let state = try await store.sessionItems(sessionIDs: [id])[id]?.state else { return }
+        try await store.writeTranscript(SessionTranscript(
+            sessionID: id,
+            messages: [ChatMessage(sessionID: id, entryID: "p1", seq: 1, role: .pi, text: state.lastReply ?? "", at: now, tools: .init(steps: 0, items: [], cache: .init(context: 48_000, warmUntil: now.addingTimeInterval(9 * 60))))],
+            recap: Recap(lastPrompt: state.lastPrompt, lastReply: state.lastReply, pendingPrompt: state.pendingPrompt, pendingTools: state.pendingTools, answeredAt: state.answeredAt)))
     }
 
 }

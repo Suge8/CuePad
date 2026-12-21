@@ -159,12 +159,15 @@ private struct ChatSegment: View, Equatable {
     @ViewBuilder private func row(_ entry: ChatEntry, last: Bool) -> some View {
         switch entry.role {
         case .user:
-            UserBubble(stored: entry.text, look: .session, highlighted: entry.id == highlight, fromCue: entry.fromCue, fadesIn: entry.arrivesLate, said: entry.replaces) {
+            UserBubble(
+                stored: entry.text, look: .session, highlighted: entry.id == highlight, fromCue: entry.fromCue, asked: entry.asked, fadesIn: entry.arrivesLate,
+                said: entry.replaces
+            ) {
                 MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session))
             }
                 .padding(.top, Self.turnGap)
         case .outgoing(let request):
-            outgoing(request, marksTransit: last).padding(.top, Self.turnGap)
+            outgoing(request, asked: entry.asked, marksTransit: last).padding(.top, Self.turnGap)
         case .answer:
             AnswerBubble(answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session, highlighted: entry.id == highlight) {
                 MessageActions(text: entry.text, kind: .mine, session: MessageSession(session))
@@ -189,9 +192,9 @@ private struct ChatSegment: View, Equatable {
 
 
 extension ChatSegment {
-    private func outgoing(_ request: DeliveryRequest, marksTransit: Bool) -> some View {
+    private func outgoing(_ request: DeliveryRequest, asked: ChatAsked?, marksTransit: Bool) -> some View {
         let session = session, said = Said.request(request), box = services.settings.replyDraftBinding(for: session.id)
-        return SpeechBubble(said: said, box: box, session: session, fromCue: request.isFromCue, marksTransit: marksTransit, look: .session) { trip in
+        return SpeechBubble(said: said, box: box, session: session, fromCue: request.isFromCue, asked: asked, marksTransit: marksTransit, look: .session) { trip in
             if trip.unconfirmedReason != nil {
                 Button(MessageMenu.Item.copy.title, icon: MessageMenu.Item.copy.icon) { workspace.copy(request.content) }
             } else {

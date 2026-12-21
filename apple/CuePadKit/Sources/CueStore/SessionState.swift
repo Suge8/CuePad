@@ -9,6 +9,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var offlineMac: String?
   /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
   public internal(set) var remoteOffMac: String?
+  /// 这一轮是别的会话问出来的（`cuepad ask`）：发问的会话。由开这一轮的那条投送的来源认（`CueStore.runtimeProjection` 盖上），收起了的会话不认。
+  public internal(set) var askedBy: String?
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>

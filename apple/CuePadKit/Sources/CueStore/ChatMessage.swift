@@ -108,7 +108,12 @@ extension ChatMessage: Record {
 }
 
 extension ChatMessage {
-  public func saidByCue(_ cueSent: Set<UUID>) -> Bool { role == .known(.user) && deliveryID.map(cueSent.contains) == true }
+  /// 这句你的话其实是谁说的（`CueStore.deliveryOrigins`）：他自己说的为 nil。
+  public func origin(_ origins: [UUID: DeliveryOrigin]) -> DeliveryOrigin? {
+    role == .known(.user) ? deliveryID.flatMap { origins[$0] } : nil
+  }
+
+  public func saidByCue(_ origins: [UUID: DeliveryOrigin]) -> Bool { origin(origins) == .cue }
 }
 
 extension ChatMessage {

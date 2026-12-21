@@ -65,9 +65,11 @@ extension CueStore {
   func runtimeProjection(_ sessions: [SessionState]) throws -> [SessionState] {
     guard !sessions.isEmpty else { return [] }
     let presences = try runtimePresences(), now = timing.now(), remoteOff = try remoteOffHosts()
+    let askers = try deliveryOrigins(among: sessions.compactMap { $0.state != .known(.ended) && $0.turnOpener?.cue == false ? $0.turnOpener?.delivery : nil })
     var names: [String: String]?
     return try sessions.map { session in
       var session = session
+      session.askedBy = session.state == .known(.ended) ? nil : session.turnOpener.flatMap { askers[$0.delivery]?.asker }
       if remoteOff.contains(session.hostID) {
         if names == nil { names = try macNames() }
         session.remoteOffMac = MacAgents.shownName(names?[session.hostID])

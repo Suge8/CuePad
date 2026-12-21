@@ -160,7 +160,7 @@ extension CueTools {
   }
 
   private static func conversation(_ detail: CueSessionDetail, opening: String? = nil) -> [String] {
-    var lines: [String] = [], listed = Set(detail.recent.filter { $0.saidByCue(detail.cueSent) }.map { flat(CueFormat.plainText($0.text)) })
+    var lines: [String] = [], listed = Set(detail.recent.filter { $0.saidByCue(detail.origins) }.map { flat(CueFormat.plainText($0.text)) })
     let earlier = detail.earlier.map { CueFormat.plainText($0.text) }.filter { listed.insert(flat($0)).inserted }
     if !earlier.isEmpty {
       lines.append("  你更早对它说过的（交回时逐件核对做到没有，没做到的不算做完）：")
@@ -171,8 +171,9 @@ extension CueTools {
     for (index, message) in detail.recent.enumerated() {
       let text = CueFormat.plainText(message.text)
       guard index == latest else {
-        let byCue = message.role != .known(.pi) && message.saidByCue(detail.cueSent)
-        let who = message.role == .known(.pi) ? agent : byCue ? "你" : "他"
+        let byCue = message.role != .known(.pi) && message.saidByCue(detail.origins)
+        let asker = message.origin(detail.origins)?.asker
+        let who = message.role == .known(.pi) ? agent : byCue ? "你" : asker.map { "会话 \($0.prefix(8)) 问它" } ?? "他"
         let opens = byCue && opening.map { same(text, $0) } == true
         lines.append("  \(who)\(opens ? "（开工的第一句，即标题与正文）" : "")：\(byCue ? flat(text) : CueEnvelope.clip(text, 300))")
         continue
@@ -193,7 +194,7 @@ extension CueTools {
   }
 
   private static func opening(in detail: CueSessionDetail, body: String) -> Bool {
-    (detail.earlier + detail.recent).contains { $0.role != .known(.pi) && $0.saidByCue(detail.cueSent) && same(CueFormat.plainText($0.text), body) }
+    (detail.earlier + detail.recent).contains { $0.role != .known(.pi) && $0.saidByCue(detail.origins) && same(CueFormat.plainText($0.text), body) }
   }
 
   private static func same(_ said: String, _ body: String) -> Bool { flat(said) == flat(CueFormat.plainText(body)) }

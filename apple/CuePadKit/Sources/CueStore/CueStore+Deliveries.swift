@@ -21,7 +21,7 @@ extension CueStore {
   public func requestDelivery(
     _ content: String, to target: SendTarget, on host: String, mode: DeliveryMode = .send, card: UUID? = nil, cue: Bool = false, id: UUID = UUID()
   ) throws -> DeliveryRequest {
-    try write { try insertDelivery(content, to: target, on: host, mode: mode, card: card, cue: cue, id: id) }
+    try write { try insertDelivery(content, to: target, on: host, mode: mode, card: card, origin: cue ? .cue : nil, id: id) }
   }
 
   public func requestDeliveryWithdrawal(_ id: UUID) throws -> DeliveryRequest? {
@@ -30,12 +30,12 @@ extension CueStore {
       if let existing = try select(DeliveryRequest.self, where: "mode = 'withdraw' AND content = ? AND status IN (\(DeliveryStatus.openSQL))", [id.uuidString.lowercased()]).first {
         return existing
       }
-      return try insertDelivery(id.uuidString.lowercased(), to: original.target, on: original.hostID, mode: .withdraw, cue: false)
+      return try insertDelivery(id.uuidString.lowercased(), to: original.target, on: original.hostID, mode: .withdraw, origin: nil)
     }
   }
 
   func insertDelivery(
-    _ content: String, to target: SendTarget, on host: String, mode: DeliveryMode, card: UUID? = nil, cue: Bool, id: UUID = UUID()
+    _ content: String, to target: SendTarget, on host: String, mode: DeliveryMode, card: UUID? = nil, origin: DeliveryOrigin?, id: UUID = UUID()
   ) throws -> DeliveryRequest {
     guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankDeliveryContent }
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
@@ -46,7 +46,7 @@ extension CueStore {
     var request = DeliveryRequest(
       id: id, content: content, target: target, hostID: host, mode: .known(mode), cardID: card,
       status: .known(.pending), reason: nil, handledBy: nil, createdAt: now, completedAt: nil, modifiedAt: now,
-      resultReceivedAt: nil, origin: cue ? .known(.cue) : nil)
+      resultReceivedAt: nil, origin: origin.map(Open.known))
     if let card, mode == .start || mode == .send || mode == .command {
       let leaf = try link(of: card)?.isTask == true ? homeLeaf(card) : card
       request.cardID = leaf
@@ -84,7 +84,7 @@ extension CueStore {
     if let ref = target.ref, let open = try deliveryRequests(toSession: ref).last(where: { $0.mode == .known(mode) && $0.content == content && Speech.trip($0, at: .always(at: timing.now())).awaitingResult }) {
       return open
     }
-    return try insertDelivery(content, to: target, on: host, mode: mode, cue: cue)
+    return try insertDelivery(content, to: target, on: host, mode: mode, origin: cue ? .cue : nil)
   }
 
   /// 开新会话。接着上一次（`intent`）的就是重试那一条：同一件任务，这次没给要说的话时沿用那一句；换下的那一条（`replacing`）随之撤掉。
@@ -103,7 +103,7 @@ extension CueStore {
       launch.name = try sessionName(forCard: card)
       if try link(of: card)?.isTask == true { launch.createdForTaskID = try homeLeaf(card) }
       let request = try insertDelivery(
-        launch.stored, to: SendTarget(kind: .piSession, name: title, ref: nil), on: host, mode: .start, card: card, cue: cue)
+        launch.stored, to: SendTarget(kind: .piSession, name: title, ref: nil), on: host, mode: .start, card: card, origin: cue ? .cue : nil)
       if case .replacing(let previous) = intent, try !removeFailedDelivery(previous), try !removeUnstartedDelivery(previous, locallyOn: nil) {
         throw CueStoreError.deliveryAlreadyHanded
       }
