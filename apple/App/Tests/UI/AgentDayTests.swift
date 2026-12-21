@@ -118,6 +118,34 @@ struct AgentDayTests {
         #expect(lost.id == waking.id && lost.agent.map { workspace.shown($0).label } == "没能送达")
     }
 
+    /// 对没任务的已结束会话说一句没送到，点"重发"：先撤回那句（为它建的那件没用上，一起删：进回收站、不列），再照原样发一句，原样里带着
+    /// 那件的编号。原来新的一句挂在已删掉的卡上、不再建任务，这件事从看板与侧栏上消失；现在带的卡已不在（回收站里的也算）就当没带，
+    /// 新的一句再建一件。另一种先后："再说一次"（原请求保留，新的一句带着还在的那件），之后划掉没送到的那句：那件有新的一句指着，不删。
+    @Test(arguments: ["重发", "再说一次后划掉"])
+    func 对没任务的已结束会话说话没送到_重发_看板上仍有这件事且只一件(path: String) async throws {
+        try await (app.runtimeRecorder(on: "mac-c")).update(sessionID: "gone", state: .ended, title: "gone")
+        let said = try await say("接着做", to: "gone")
+        try await macAnswers(said, host: "mac-c", .failed(.verbatim("Pi 已经退出")))
+        let failed = Said.request(try #require(try await store.deliveryRequest(said.id)))
+        let workspace = workspace
+        let box = settings.replyDraftBinding(for: try await item("gone").state.id)
+        if path == "重发" {
+            await workspace.resend(failed, restoringInto: box).value
+        } else {
+            await workspace.sayAgain(failed, restoringInto: box).value
+            try await app.services.withdraw(failed)
+        }
+        #expect(workspace.notice?.isError != true, "\(String(describing: workspace.notice))")
+
+        let open = try await store.tasks(.todo, .inProgress).flatMap(\.tasks).filter { $0.piSessionID == "gone" }
+        #expect(open.count == 1, "这条会话名下有 \(open.count) 件")
+        let task = try #require(open.first)
+        #expect(try await TaskBoard.read(from: store).item(task.id) != nil, "看板上有这件事")
+        let again = try await store.deliveryRequests(toSession: "gone").filter { $0.id != said.id }
+        #expect(again.map(\.cardID) == [task.id], "新的一句带着它")
+        #expect(try await store.trashedCards().isEmpty, "回收站里不多出一件")
+    }
+
     @Test func 改会话名_在路上是新名_没改成回到旧名并写没能改名_Pi改好以会话记录为准() async throws {
         let recorder = try await app.runtimeRecorder(on: "mac-d")
         try await recorder.update(sessionID: "delta", state: .settled, title: "delta")
