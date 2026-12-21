@@ -1,7 +1,7 @@
 import Foundation
 
 extension CueStore {
-  /// 卡与投送的变化记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）。
+  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）。
   /// 不设主键靠 `INSERT OR IGNORE` 去重：外层语句是 upsert（同步写入）时，触发器里的 OR IGNORE 让位给外层的冲突处理，重复就报错。
   static let taskSessionEvents = """
     CREATE TEMP TABLE taskSessionEvents (task TEXT, session TEXT);
@@ -31,6 +31,10 @@ extension CueStore {
     WHEN NEW.createdForTaskID IS NOT NULL AND (
       OLD.createdForTaskID IS NOT NEW.createdForTaskID OR OLD.hosted IS NOT NEW.hosted OR OLD.agent IS NOT NEW.agent)
     BEGIN INSERT INTO taskSessionEvents VALUES (NEW.createdForTaskID, NEW.sessionID); END;
+    CREATE TEMP TRIGGER sessionRecapChanged AFTER UPDATE OF lastPrompt, lastReply, pendingPrompt, answeredAt ON main.piSessionStates
+    WHEN OLD.lastPrompt IS NOT NEW.lastPrompt OR OLD.lastReply IS NOT NEW.lastReply OR OLD.pendingPrompt IS NOT NEW.pendingPrompt
+      OR OLD.answeredAt IS NOT NEW.answeredAt
+    BEGIN INSERT INTO taskSessionEvents VALUES (NULL, NEW.sessionID); END;
     CREATE TEMP TRIGGER sessionRequestInserted AFTER INSERT ON main.deliveryRequests
     WHEN NEW.mode IN (\(sessionModes))
     BEGIN INSERT INTO taskSessionEvents VALUES (CASE WHEN NEW.mode = 'start' THEN NEW.cardID END, NEW.targetRef); END;

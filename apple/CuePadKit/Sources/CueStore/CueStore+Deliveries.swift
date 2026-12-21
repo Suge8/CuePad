@@ -40,7 +40,7 @@ extension CueStore {
     guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankDeliveryContent }
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
       try requireSessionAvailable(session)
-      if let card, try link(of: card)?.isTask == true { try takeSession(session, for: card) } else { try ensureSessionTask(session) }
+      if let card, try link(of: card)?.isTask == true { try takeSession(session, for: card) }
     }
     let now = stamp
     var request = DeliveryRequest(

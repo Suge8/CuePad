@@ -56,7 +56,9 @@ import Testing
     #expect(try await store.card(first.id)?.piSessionID == "s3")
     #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id], "换下来的会话留作用过的")
     try await store.unbindSession(from: second.id)
-    #expect(try await store.tasks(boundTo: "s2").isEmpty)
+    #expect(try await store.tasks(boundTo: "s2").map(\.task.id) == [second.id], "解绑同改绑：解下来的会话留作用过的")
+    #expect(try await store.card(second.id)?.piSessionID == nil)
+    #expect(try await store.deliveryRequests(toSession: "s2").contains { $0.mode == .known(.end) }, "解下来的会话闲着：随之休眠")
     #expect(try await store.card(second.id)?.status == .inProgress)
 
     let step = try await store.createTask("复现", under: second.id)

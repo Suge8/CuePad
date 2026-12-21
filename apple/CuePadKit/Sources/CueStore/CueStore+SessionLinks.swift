@@ -89,9 +89,9 @@ extension CueStore {
     """
     formerSessionIDs = CASE WHEN cards.todoAt IS NULL THEN cards.formerSessionIDs ELSE (
       SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE json_group_array(sid) END FROM (
-        SELECT f.value AS sid FROM json_each(COALESCE(cards.formerSessionIDs, '[]')) f WHERE f.value <> \(new)
+        SELECT f.value AS sid FROM json_each(COALESCE(cards.formerSessionIDs, '[]')) f WHERE f.value IS NOT \(new)
         UNION ALL
-        SELECT cards.piSessionID WHERE cards.piSessionID <> \(new)
+        SELECT cards.piSessionID WHERE cards.piSessionID IS NOT NULL AND cards.piSessionID IS NOT \(new)
           AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(cards.formerSessionIDs, '[]')) f WHERE f.value = cards.piSessionID)))
     END
     """
@@ -119,7 +119,7 @@ extension CueStore {
       let card = try requireLeaf(task)
       guard card.piSessionID != nil || card.sessionBindingRevision?.explicit != true else { return }
       _ = try reviseSessionBinding(task, explicit: true)
-      try db.run("UPDATE cards SET piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, task])
+      try db.run("UPDATE cards SET \(Self.keepingFormerSession("NULL")), piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, task])
     }
   }
 

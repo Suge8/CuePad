@@ -185,8 +185,27 @@ final class TestApp {
     }
 
     func runtimeRecorder(on host: String, boot: String = TestBoot.id) async throws -> StateRecorder {
-        try await services.store.runtimeRecorder(on: host, boot: boot, minInterval: .zero, timing: timing)
+        #if os(macOS)
+        let store = services.store
+        #else
+        let store = try hostStore(host)
+        #endif
+        return try await store.runtimeRecorder(on: host, boot: boot, minInterval: .zero, timing: timing)
     }
+
+    #if os(iOS)
+    private var hostStores: [String: CueStore] = [:]
+
+    /// 会话的状态由它的宿主 Mac 写，宿主随之补任务、请休眠（`CueStore.host`）。手机不是宿主：用一个以那台为宿主、开着同一个库的 CueStore 代写，
+    /// 手机这边读到的就是同步过来的样子。
+    private func hostStore(_ host: String) throws -> CueStore {
+        if let store = hostStores[host] { return store }
+        let store = try CueStore(location: isolatedLocation, timing: timing, host: host)
+        ledger?.track(store, createdAt: createdAt)
+        hostStores[host] = store
+        return store
+    }
+    #endif
 
     func syncs(reconciled: Bool = true) async throws {
         sync.emit(SyncState(status: .idle, issues: [], reconciled: reconciled))

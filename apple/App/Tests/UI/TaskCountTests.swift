@@ -81,15 +81,20 @@ struct TaskCountTests {
         let card = try await store.createTask("开 U 卡")
         let bitget = try await store.createTask("bitget", under: card.id)
         _ = try await store.createTask("KYC", under: card.id)
+        #if os(macOS)
+        let recorder = try await rig.runtimeRecorder(on: TestApp.hostID)
+        #else
         let recorder = try await rig.runtimeRecorder(on: "mac-a")
+        #endif
         try await recorder.update(sessionID: "kyc", state: .settled, title: "bitget")
         try await store.bindSession("kyc", to: bitget.id)
         try await recorder.update(sessionID: "kyc", state: .ended)
         let live = try await store.createTask("修登录")
         try await recorder.update(sessionID: "login", state: .thinking, title: "修登录")
         try await store.bindSession("login", to: live.id)
+        try await recorder.update(sessionID: "term", state: .thinking, title: "没起名的")
         try await recorder.update(sessionID: "term", state: .settled, title: "没起名的")
-        let term = try #require(try await store.sessionOwners(["term"])["term"]?.task.id, "会话一出现就有它的任务")
+        let term = try #require(try await store.sessionOwners(["term"])["term"]?.task.id, "会话干过活就有它的任务")
         func inEnvelope() async throws -> Int { try await store.cueBoard().active.count }
 
         var board = try await TaskBoard.read(from: store)

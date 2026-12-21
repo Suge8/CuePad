@@ -13,7 +13,7 @@ struct SessionTaskTests {
     var services: AppServices { rig.services }
     var store: CueStore { services.store }
 
-    @Test func 不经任务开的会话_一出现就有没起名的任务_Cue看得到能说话_为它建任务时并进去() async throws {
+    @Test func 不经任务开的会话_一干活就有没起名的任务_Cue看得到能说话_为它建任务时并进去() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         try await store.setDirectory("/work/x", for: project.id)
         try await enableCue()
@@ -21,9 +21,11 @@ struct SessionTaskTests {
         var session = CueBridge.Session(
             id: "s1.100", sessionID: "s1", agent: .pi, sessionFile: URL(filePath: "/tmp/never-\(UUID().uuidString).jsonl"), pid: 100,
             cwd: URL(filePath: "/work/x", directoryHint: .isDirectory), 
-            state: .settled, stateSince: .now)
+            state: .thinking, stateSince: .now)
         session.name = "修登录"
         try await bridge(.appeared(session))
+        session.state = .settled
+        try await bridge(.stateChanged(session, from: .thinking))
 
         let own = try #require(try await store.sessionOwners(["s1"])["s1"]?.task)
         #expect(own.heading.isEmpty && own.projectID == project.id)
@@ -145,6 +147,7 @@ struct SessionTaskTests {
         try await enableCue()
         let task = try await store.createTask("修登录")
         let recorder = StateRecorder(store: store, hostID: services.hostID)
+        try await recorder.update(sessionID: "s2", state: .thinking, title: "随便问问", hosted: true, agent: .pi)
         try await recorder.update(sessionID: "s2", state: .settled, title: "随便问问", hosted: true, agent: .pi)
         let workspace = Workspace(services: services)
         try await rig.offersPi()

@@ -19,9 +19,10 @@ import Testing
       return .succeeded
     }
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
-    try await recorder.update(sessionID: "s1", state: .settled, title: "会话")
+    try await recorder.update(sessionID: "s1", state: .thinking, title: "会话")
     let task = try #require(try await mac.store.sessionOwners(["s1"])["s1"]?.task.id)
     try await mac.store.updateCard(task) { $0.body = "修登录页" }
+    try await recorder.update(sessionID: "s1", state: .settled)
     try await devices.sync()
     try await executor.start()
 

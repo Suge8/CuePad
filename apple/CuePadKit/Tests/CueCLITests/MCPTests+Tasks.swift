@@ -5,12 +5,14 @@ import Testing
 
 extension MCPTests {
   @Test func taskReferencesRespectProjectsAndDistinguishFinishingFromEnding() async throws {
-    let sandbox = try Fixture()
+    let sandbox = try Fixture(host: "mac-a")
     let store = sandbox.store
     let alpha = try await sandbox.project("甲")
     let beta = try await sandbox.project("乙")
     try await store.updateCueProfile { $0.hostID = "mac-a"; $0.enabledAt = .now }
-    try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "free-session", state: .settled, title: "空闲会话", hosted: true)
+    let recorder = StateRecorder(store: store, hostID: "mac-a")
+    try await recorder.update(sessionID: "free-session", state: .thinking, title: "空闲会话", hosted: true)
+    try await recorder.update(sessionID: "free-session", state: .settled)
     try await Server.run(library: sandbox.directory) { server in
       let first = try await server.call("task", ["action": "add", "title": "同名任务", "project": "甲"])
       let second = try await server.call("task", ["action": "add", "title": "同名任务", "project": "乙"])

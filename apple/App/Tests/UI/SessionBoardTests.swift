@@ -19,6 +19,7 @@ struct SessionBoardTests {
         _ id: String, title: String
     ) async throws -> SessionState {
         let recorder = try await rig.runtimeRecorder(on: Self.mac)
+        try await recorder.update(sessionID: id, state: .thinking, title: title, hosted: true)
         try await recorder.update(sessionID: id, state: .settled, title: title, hosted: true)
         return try #require(try await store.sessionItems(sessionIDs: [id])[id]?.state)
     }
@@ -51,21 +52,18 @@ struct SessionBoardTests {
         return [item.task.name(step: item.leaf, session: item.agent?.sessionTitle(at: services.speech)).title, row.name(at: services.speech).title]
     }
 
-    /// 休眠由会话的宿主 Mac 判：Mac 上这台就是宿主，请它休眠；手机只改卡，不写结束请求。
+    /// 休眠由会话的宿主 Mac 判：Mac 上这台就是宿主，当场请；手机上是那台 Mac 收到卡的变化后请（`runtimeRecorder` 代它写）。
     private func expectSleeping(_ sessions: Set<String>) async throws {
-        let ends = Set(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.compactMap(\.target.ref))
-        #if os(macOS)
-        #expect(ends == sessions)
-        #else
-        #expect(ends.isEmpty)
-        #endif
+        try await eventually("宿主请这几条随任务休眠：\(sessions.sorted())") {
+            Set(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.compactMap(\.target.ref)) == sessions
+        }
     }
 
     private func task(of sessionID: String) async throws -> Card {
         try #require(try await store.sessionOwners([sessionID])[sessionID]?.task)
     }
 
-    @Test func 会话一出现就有它的空任务_完成就是做完那件_会话随任务休眠_再说话才回进行中() async throws {
+    @Test func 会话一干活就有它的空任务_完成就是做完那件_会话随任务休眠_再说话才回进行中() async throws {
         let first = try await session("s1", title: "修登录")
         let second = try await session("s2", title: "补测试")
         let workspace = Workspace(services: services)
@@ -99,6 +97,7 @@ struct SessionBoardTests {
         let workspace = Workspace(services: services)
         let project = try await store.createProject(name: "回收", color: "#000000")
         let archived = try await session("s1", title: "修登录")
+        try await rig.runtimeRecorder(on: Self.mac).update(sessionID: "s2", state: .thinking, title: "补测试", projectID: project.id)
         try await rig.runtimeRecorder(on: Self.mac).update(sessionID: "s2", state: .settled, title: "补测试", projectID: project.id)
         let trashed = try #require(try await store.sessionItems(sessionIDs: ["s2"])["s2"]?.state)
         try await workspace.finish(SessionListItem(state: archived))
@@ -159,7 +158,7 @@ struct SessionBoardTests {
         #expect(try await store.sessionOwners(["h1"])["h1"] == nil, "休眠着、没在 CuePad 里说过话的历史会话没有任务")
         try await workspace.rename(history, to: "早先的排查")
         #expect(try await store.deliveryRequests(toSession: "h1").compactMap(\.config?.name) == ["早先的排查"])
-        #expect(try await task(of: "h1").heading.isEmpty, "改名会叫醒它：随之有了一件没起名的任务，名字随会话")
+        #expect(try await store.sessionOwners(["h1"])["h1"] == nil, "改名是改设置、不算在用：不为它补任务")
     }
 
     @Test func 做完的任务的会话又醒了_再改名_改的是那件任务() async throws {

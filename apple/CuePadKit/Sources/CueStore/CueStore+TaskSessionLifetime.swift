@@ -8,7 +8,7 @@ extension CueStore {
   enum SessionNeed: Equatable {
     /// 手上有没做完的事（或同一件事的下一步、为它开的那件马上要接着用它）：留着，正要的随任务休眠作罢。
     case keep
-    /// 手上只有关掉了的事，但在干活、有话在路上、Cue 正要答它、或数据还没到齐：先不动，停下来再判。
+    /// 手上只有关掉了的事，但在干活、有话在路上、Cue 正要答它、或数据还没到齐：先不动，停下来再判。从没挂过任务、也不在用的（他自己在终端里开的）也不动。
     case wait
     /// 随任务休眠。
     case sleep
@@ -37,7 +37,7 @@ extension CueStore {
   func need(of session: SessionState) throws -> SessionNeed {
     guard session.canEnd else { return .keep }
     let id = session.sessionID
-    let bound = try select(Card.self, where: "piSessionID = ? AND todoAt IS NOT NULL", [id], orderBy: "id")
+    let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
     if try open.count > launchingLeaves(open).count { return .keep }
     let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0) }
@@ -52,10 +52,25 @@ extension CueStore {
       if let next = steps.first, next.id != top.id, next.piSessionID == nil, try launchingLeaves([next.id]).isEmpty, try sendingLeaves([next.id]).isEmpty,
         try continuableSession(for: next.id, agent: nil, ignoringEndOf: id)?.sessionID == id { return .keep }
     }
-    // 宿主自己写的状态就是事实，不看在线记录（`runtimeState` 是给别的设备看的）
-    let busy = try session.state.isWorking || session.waitsForCue(cueDuty()) || talking(to: session)
-    if bound.isEmpty { return try busy || needsYou(session) ? .keep : .sleep }
-    return busy ? .wait : .sleep
+    if try !ownsTask(session), try inUse(session) { return .keep }
+    if bound.isEmpty && owner == nil { return .wait }
+    return try busy(session) ? .wait : .sleep
+  }
+
+  /// 手上有自己的任务（没做完的或关掉了的）：挂着它的，或为它开、还没挂上（含已删）的那件。挂过的都交走、解除了的不算，
+  /// 在用时宿主给它补一件（`fillTask`）。
+  func ownsTask(_ session: SessionState) throws -> Bool {
+    try db.first(
+      "SELECT 1 FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = ?1 OR (id = ?2 AND piSessionID IS NULL))",
+      [session.sessionID, session.createdForTaskID]) { _ in true } ?? false
+  }
+
+  /// 在用：在干活，或有东西等他看。
+  func inUse(_ session: SessionState) throws -> Bool { try busy(session) || needsYou(session) }
+
+  /// 在干活、有话在路上或刚送到、Cue 正要答它。宿主自己写的状态就是事实，不看在线记录（`runtimeState` 是给别的设备看的）。
+  private func busy(_ session: SessionState) throws -> Bool {
+    try session.state.isWorking || session.waitsForCue(cueDuty()) || talking(to: session)
   }
 
   /// 有话在路上，或刚送到、会话还没报上开工（送到在它这一状态之后）：等它接着这句话跑完这一轮再判。
@@ -73,7 +88,7 @@ extension CueStore {
     return try session.isUnread(sessionMarks(session.sessionID), at: timing.now()) || session.awaitsReply(cueDuty())
   }
 
-  /// 宿主按 `need` 让会话归位：该休眠的请随任务休眠，又有事做的把正要的随任务休眠作罢。不是这台 Mac 的会话不碰。
+  /// 宿主让会话归位：按 `need` 请随任务休眠、或把又有事做的那条作罢；不在休眠路上的，在用却没任务就补一件（`fillTask`）。不是这台 Mac 的会话不碰。
   func settleSession(_ sessionID: String) throws {
     guard let host, let session = try sessionState(sessionID), session.hostID == host, session.canEnd else { return }
     switch try need(of: session) {
@@ -81,6 +96,12 @@ extension CueStore {
     case .keep: try dropTaskSleeps(of: sessionID)
     case .wait: break
     }
+    guard try !ending(sessionID) else { return }
+    try fillTask(of: session)
+  }
+
+  private func ending(_ sessionID: String) throws -> Bool {
+    try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r"))", [sessionID]) { _ in true } ?? false
   }
 
   /// 这台 Mac 上所有活着的会话各判一次：启动时，与本机别的进程（命令行、Cue 的工具）改了卡或投送之后。
@@ -92,8 +113,7 @@ extension CueStore {
   }
 
   private func requestTaskSleep(_ session: SessionState) throws {
-    guard try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r"))", [session.sessionID], { _ in true }) == nil
-    else { return }
+    guard try !ending(session.sessionID) else { return }
     let last = try db.first(
       "SELECT id FROM cards WHERE piSessionID = ? AND todoAt IS NOT NULL ORDER BY COALESCE(completedAt, archivedAt, deletedAt, 0) DESC, id LIMIT 1",
       [session.sessionID]) { $0.uuid(0) }

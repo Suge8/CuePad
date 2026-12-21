@@ -221,30 +221,4 @@ import Testing
     try await cloud.exchange()
     #expect(try await phone.store.agentCatalog(shared) == nil)
   }
-
-  /// 手机对一条还没有任务的会话说话：空任务与这句话在手机上是同一次写入，但投送走实时通道、任务卡走后台通道，分两次上传。
-  /// Mac 先拉到这句话、叫醒会话写下活着的状态时卡还没到，会自己再补一件；两件都到齐后两边收成同一件。
-  @Test func aSessionWokenBeforeThePhonesTaskArrivesEndsUpWithOneTask() async throws {
-    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
-    try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
-    try await cloud.exchange()
-
-    _ = try await phone.store.requestDelivery("再看看", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac")
-    let fromPhone = try #require(try await phone.store.sessionOwners(["s1"])["s1"]?.task.id, "手机说话时就建了任务")
-    try await cloud.deliver(from: phone, to: mac, lanes: [.live])
-    #expect(try await mac.store.sessionOwners(["s1"])["s1"] == nil, "话先到，卡还没到")
-
-    try await recorder.update(sessionID: "s1", state: .thinking)
-    let fromMac = try #require(try await mac.store.sessionOwners(["s1"])["s1"]?.task.id, "Mac 叫醒它时自己补了一件")
-    #expect(fromMac != fromPhone)
-
-    try await cloud.exchange()
-    try await cloud.exchange()
-    let kept = [fromMac, fromPhone].min { $0.uuidString.lowercased() < $1.uuidString.lowercased() }
-    for rig in [mac, phone] {
-      let open = try await rig.store.tasks(.todo, .inProgress).flatMap(\.tasks).filter { $0.piSessionID == "s1" }
-      #expect(open.map(\.id) == [kept], "两边收成同一件")
-      #expect(try await rig.store.deliveryRequests().allSatisfy { $0.mode != .known(.end) }, "收掉多的那件不让会话休眠")
-    }
-  }
 }

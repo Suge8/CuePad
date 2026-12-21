@@ -2,40 +2,30 @@ import CueText
 import Foundation
 
 /// 任务是主体，会话是做它的那段对话：
-/// - 活着的会话一定有任务（`ensureSessionTask`）；
+/// - 在用的会话一定有任务（`fillTask`，只由宿主补）；
 /// - 一条会话同一时刻只属于一件顶层任务（`takeSession`）；
 /// - 会话的标题跟着任务的名字（`pushTaskName`）。
 extension CueStore {
-  /// 会话还没有任务时，在它所在的项目里建一件空正文的顶层任务绑上它（名字回退到会话标题），交回建的那件。
-  /// 写投送（对它说话、改它的设置）时经这里；宿主 Mac 写下活着的状态时也经这里（`sparingLaunch`），兜住旧版本与别的设备
-  /// 没建任务就叫醒的、升级前就活着的——为某件任务开的（`createdForTaskID`）那件还没挂上卡时不建，它随那件任务收尾。
-  @discardableResult
-  func ensureSessionTask(_ sessionID: String, sparingLaunch: Bool = false) throws -> UUID? {
-    guard let session = try sessionState(sessionID), !(sparingLaunch && session.createdForTaskID != nil) else { return nil }
-    let held = try db.first(
-      """
-      SELECT 1 FROM cards c WHERE c.piSessionID = ?1 AND c.todoAt IS NOT NULL
-      UNION ALL SELECT 1 FROM deliveryRequests r WHERE r.targetRef = ?1 AND \(DeliveryRequest.endingSQL("r"))
-        AND (\(DeliveryRequest.explicitEndSQL("r")) OR r.status IN (\(DeliveryStatus.claimedSQL)))
-      LIMIT 1
-      """, [sessionID]) { _ in true } ?? false
-    guard !held else { return nil }
+  /// 宿主为在用（`inUse`）、手上却没有自己的任务（`ownsTask`）的会话在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）：
+  /// 从没挂过的，与挂过的都交走、解除了的。只有关掉了的事（做完、删了、归档）的不补，它按 `need` 收；
+  /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）也不补，那件到了就挂上。
+  /// 补的那件不算进展：待办与开始的时间取会话自己最近一轮的时间（项目先后已经算过它），不把项目往前挪。
+  func fillTask(of session: SessionState) throws {
+    guard try !ownsTask(session), try inUse(session), try !awaitsLaunchCard(session) else { return }
     let task = try insertEmptyTask(in: session.projectID)
-    try db.run("UPDATE cards SET piSessionID = ?1, startedAt = ?2, modifiedAt = ?2 WHERE id = ?3", [sessionID, stamp, task.id])
-    return task.id
+    let round = [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
+    try db.run(
+      "UPDATE cards SET piSessionID = ?1, todoAt = ?2, startedAt = ?2, modifiedAt = ?3 WHERE id = ?4", [session.sessionID, round, stamp, task.id])
   }
 
-  /// 两台设备各给同一条会话补了一件空任务时收成一件：手机写投送时建的那件与这句话分两次上传（投送走实时通道、卡走后台通道），
-  /// 宿主 Mac 先收到这句话、叫醒会话时卡还没到，会自己再补一件。卡到了之后（`applyRemote`）按同一条规则收：
-  /// 占着这条会话的没做完的顶层任务里有起了名或有子任务的，空的都删；全是空的，留 id 最小的那件。两边按同一份数据算出同一件，各删各的不打架。
-  func collapseEmptyHolders(of sessionIDs: Set<String>) throws {
-    for sessionID in sessionIDs.sorted() {
-      let holders = try holders(of: sessionID)
-      guard holders.count > 1 else { continue }
-      let empty = try holders.filter(isEmptyTask)
-      let dropped = empty.count == holders.count ? Array(empty.dropFirst()) : empty
-      for task in dropped { _ = try purgeCards(where: "id = ?", [task.id]) }
-    }
+  /// 开出这条会话的请求带着一件任务，那张卡还没到这台：卡与请求分两条通道同步，到了由 `claimLaunchedCards` 挂上。
+  private func awaitsLaunchCard(_ session: SessionState) throws -> Bool {
+    guard let token = session.launchToken else { return false }
+    return try db.first(
+      """
+      SELECT 1 FROM deliveryRequests r WHERE r.mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchToken("r")) = ?
+        AND r.status != '\(DeliveryStatus.failed.rawValue)' AND r.cardID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.id = r.cardID)
+      """, [token]) { _ in true } ?? false
   }
 
   /// 空正文的顶层任务，排在项目最前；项目已不在时进默认项目。
