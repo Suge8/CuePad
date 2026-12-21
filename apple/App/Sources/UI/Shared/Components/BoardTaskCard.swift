@@ -13,7 +13,7 @@ struct BoardTaskCard: View {
     @Environment(\.palette) private var palette
 
     private var task: Card { item.task }
-    private var title: String { task.title(session: item.agent?.shownTitle(at: workspace.services.speech)) }
+    private var name: TaskName { task.name(step: item.leaf, session: item.agent?.sessionTitle(at: workspace.services.speech), launch: item.launch) }
     private var advancing: Bool { column == .advancing }
 
     var body: some View {
@@ -24,9 +24,13 @@ struct BoardTaskCard: View {
         framed {
             VStack(alignment: .leading, spacing: 0) {
             if let hero { BoardShot(shot: hero, group: task.id.uuidString, hero: true, open: { opened = $0 }).padding(.top, TaskMetrics.cardPadding) }
-            BoardCardLayout(advancing: advancing, pulse: pulse, moves: moves, project: project, note: note, session: item.agent?.state, compact: column.light) {
+            let ink = titleInk(resting: pulse.tier == .resting && advancing)
+            BoardCardLayout(
+                advancing: advancing, pulse: pulse, moves: moves, project: project, note: note, session: item.agent?.state, compact: column.light,
+                step: name.step.map { ($0, ink) }
+            ) {
                 if task.isPinned { BoardPin() }
-                title(resting: pulse.tier == .resting && advancing)
+                title(ink: ink)
             } facts: {
                 if let steps = item.steps { Text(verbatim: "\(steps.done)/\(steps.total)").foregroundStyle(palette.ink3) }
                 if let finished { Text(verbatim: finished).foregroundStyle(palette.ink3) }
@@ -41,14 +45,17 @@ struct BoardTaskCard: View {
             .boardRescue(advancing ? item.agent?.state : nil)
         }
         .help(tip)
-        .taskSpoken(task, title: title, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
+        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
         .completionAsks(claiming: task.id)
         .taskBubbleAnchor(task.id, column: column)
     }
 
-    private func title(resting: Bool) -> some View {
-        let ink = check.phase != .idle ? palette.ink3 : resting ? palette.ink2 : column.titleInk(palette)
-        return BoardCardTitle(title.textGlyphs).emphasis(column.titleWeight)
+    private func titleInk(resting: Bool) -> Color {
+        check.phase != .idle ? palette.ink3 : resting ? palette.ink2 : column.titleInk(palette)
+    }
+
+    private func title(ink: Color) -> some View {
+        BoardCardTitle(name.title).emphasis(column.titleWeight)
             .strikethrough(check.phase != .idle, color: palette.ink3).foregroundStyle(ink)
             .relaySpot(task: task.id)
     }

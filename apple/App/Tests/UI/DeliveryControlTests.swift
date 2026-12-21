@@ -21,7 +21,7 @@ struct DeliveryControlTests {
         let host = "mac-delivery"
         try await store.recordMacAgents(host: host, name: "测试 Mac", [MacAgent(kind: .pi, model: nil, models: [])])
         let recorder = try await app.runtimeRecorder(on: host)
-        try await recorder.update(sessionID: "atlas", state: .settled)
+        try await recorder.update(sessionID: "atlas", state: .settled, title: "发布")
         let parent = try await store.createTask("发布")
         let first = try await store.createTask("准备", under: parent.id)
         try await store.bindSession("atlas", to: first.id)

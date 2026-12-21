@@ -77,6 +77,7 @@ extension CueStore {
 
   private func linkExactCardInTransaction(_ id: UUID, toSession session: String, at now: Date) throws {
     guard let card = try find(Card.self, id), card.piSessionID != session else { return }
+    if let former = card.piSessionID, card.isTask { try putMark(.sessionLeft(former, own: false), at: now) }
     try db.run(
       """
       UPDATE cards SET \(Self.keepingFormerSession("?1")), piSessionID = ?1, modifiedAt = ?2
@@ -89,9 +90,9 @@ extension CueStore {
     """
     formerSessionIDs = CASE WHEN cards.todoAt IS NULL THEN cards.formerSessionIDs ELSE (
       SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE json_group_array(sid) END FROM (
-        SELECT f.value AS sid FROM json_each(COALESCE(cards.formerSessionIDs, '[]')) f WHERE f.value <> \(new)
+        SELECT f.value AS sid FROM json_each(COALESCE(cards.formerSessionIDs, '[]')) f WHERE f.value IS NOT \(new)
         UNION ALL
-        SELECT cards.piSessionID WHERE cards.piSessionID <> \(new)
+        SELECT cards.piSessionID WHERE cards.piSessionID IS NOT NULL AND cards.piSessionID IS NOT \(new)
           AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(cards.formerSessionIDs, '[]')) f WHERE f.value = cards.piSessionID)))
     END
     """
@@ -107,6 +108,7 @@ extension CueStore {
       let current = try find(Card.self, task)
       guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
       try requireSessionAvailable(sessionID)
+      try requireSessionFree(sessionID, for: task)
       _ = try reviseSessionBinding(task, explicit: true)
       try linkCardInTransaction(task, toSession: sessionID, at: stamp)
     }
@@ -117,7 +119,8 @@ extension CueStore {
       let card = try requireLeaf(task)
       guard card.piSessionID != nil || card.sessionBindingRevision?.explicit != true else { return }
       _ = try reviseSessionBinding(task, explicit: true)
-      try db.run("UPDATE cards SET piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, task])
+      if let former = card.piSessionID { try putMark(.sessionLeft(former, own: true), at: stamp) }
+      try db.run("UPDATE cards SET \(Self.keepingFormerSession("NULL")), piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, task])
     }
   }
 

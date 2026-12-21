@@ -83,6 +83,8 @@ nonisolated struct DebugArgs: Decodable {
     let liveActivity: Bool
     /// `-CuePadLongChat YES`：演示对话前面多 110 轮更早的来回（比 Cue 页读得到的 `CueThread.limit` 条多：来一句新的，最早那条就掉出去，同真实库）（看 Cue 页往上翻与对话目录）
     let longChat: Bool
+    /// `-CuePadDepartures YES`（配 `-CuePadDemo YES`）：再摆出任务与会话的三种卡：事归档后又对原会话说话的、回收站里会话自己那件没写字的、被有名任务盖住空任务的（`seedDepartures`）
+    let departures: Bool
     /// `-CuePadMac agents|bare|signedout`：库里写下一台 Mac「MacBook Pro」，接了 Claude Code 与 Codex，或一家都没接（bare），
     /// 或只有当不了 Cue 的 Antigravity 能用、别家都没登录（signedout）
     let mac: String?
@@ -157,7 +159,8 @@ nonisolated struct DebugArgs: Decodable {
     let task: String?
     /// `-CuePadLongTask YES`（配 task 画面）：打开的那条任务写一段长正文、挂上十二个子任务，气泡停在滚到一半处，看钉在底下那一排盖住滚过的字
     let longTask: Bool
-    /// `-CuePadLaunchFailed YES`（配 task 画面，仅 Mac）：打开的那条任务要开的那一步上一次没开成，看原因写在哪、"开始"换成"重试"
+    /// `-CuePadLaunchFailed YES`（配 task 画面，仅 Mac）：打开的那条任务要开的那一步上一次没开成，看原因写在哪、"开始"换成"重试"；
+    /// 配 progress 画面：从输入框开的一条新会话没开成（Mac 回了失败），看看板上为它建的那件任务
     let launchFailed: Bool
     /// `-CuePadLibraryFailure YES`：资料库打不开时停在失败页，页面出来就算就绪（脚本起的实例默认以 1 退出，`DebugHooks.libraryFailed`）：
     /// 拍失败页、走一遍"挪开旧库，从 iCloud 重新下载"

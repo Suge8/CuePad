@@ -1,4 +1,5 @@
 import CoreText
+import CueText
 import Foundation
 
 /// 一段字排在一栏里至少多高（Cue 页打开时按它数铺满一屏要排几格，`CuePage.paging`）：只能数少、不能数多，数多了第一帧铺不满。
@@ -51,7 +52,7 @@ enum TextFloor {
 
     private static func markdownLines(_ source: String) -> [Line] {
         func prose(_ text: String, lead: String = "") -> [Line] {
-            text.split(separator: "\n", omittingEmptySubsequences: false).map { .prose(Font.prose.width(of: lead + MarkdownBlock.plainInline(String($0)))) }
+            text.split(separator: "\n", omittingEmptySubsequences: false).map { .prose(Font.prose.width(of: lead + String($0).inlinePlain)) }
         }
         return MarkdownBlock.parse(source).flatMap { block -> [Line] in
             switch block.content {

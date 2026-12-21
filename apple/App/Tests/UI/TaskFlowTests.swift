@@ -60,7 +60,7 @@ struct TaskFlowTests {
     // MARK: 会话与任务
 
     #if os(macOS)
-    @Test func 自有会话再借给第二件事_绑定不发正文_都做完才结束会话() async throws {
+    @Test func 会话在做一件有名的事时绑不上第二件_绑定不发正文只推名字_做完那件就结束会话() async throws {
         let workspace = Workspace(services: rig.services)
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         try await rig.offersPi()
@@ -74,16 +74,15 @@ struct TaskFlowTests {
         rig.services.sessionFeed.apply(try await SessionFeed.Page.read(from: store), at: .always())
 
         try await store.bindSession("s1", to: first.id)
-        try await store.bindSession("s1", to: second.id)
-        #expect(try await store.deliveryRequests().isEmpty)
+        await #expect(throws: CueStoreError.sessionTaken("复现乱序")) { try await store.bindSession("s1", to: second.id) }
+        #expect(try await store.deliveryRequests().isEmpty, "绑定不发正文，也不发改名：会话的名字在宿主下一轮开始时对齐")
         #expect(try await store.card(first.id)?.rest == "先复现，别改代码")
-        #expect(try await Set(store.tasks(boundTo: "s1").map(\.task.id)) == [first.id, second.id])
+        #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id])
 
         let ends = { [store] in try await store.deliveryRequests().filter { $0.mode == .known(.end) }.map(\.target.ref) }
         try await workspace.complete(first.id)
-        #expect(try await ends().isEmpty)
-        try await workspace.complete(second.id)
         #expect(try await ends() == ["s1"])
+        _ = second
     }
 
     @Test func 分步做_下一步接着用上一步的会话_最后一步做完才结束() async throws {
@@ -97,7 +96,7 @@ struct TaskFlowTests {
         let third = try await store.createTask("发版\n打 tag 再发", under: task.id)
         workspace.handOff(first.id, fresh: true)
         let opening = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
-        try await StateRecorder(store: store, hostID: "mac-other").update(
+        try await StateRecorder(store: store, hostID: TestApp.hostID).update(
             sessionID: "s1", state: .settled, title: "atlas", projectID: project.id, launchToken: opening.launch?.token, hosted: true)
         try await store.deleteDelivery(opening.id)
         rig.services.sessionFeed.apply(try await SessionFeed.Page.read(from: store), at: .always())
@@ -140,7 +139,7 @@ struct TaskFlowTests {
         _ = try await eventually(store, { try $0.deliveryRequest(request.id)?.status }) { $0 == .known(.failed) }
         await executor.stop()
         #expect(try await next(task) == .start(leaf: task))
-        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.card(task.id)?.status == .todo, "没开成的会话就是一件还没开始的任务")
         try await eventually("没开成的原因留在任务上") {
             workspace.sessionLaunching(.card(task.id)).outcome(at: rig.services.speech)?.text == "这台 Mac 上开不了会话"
         }

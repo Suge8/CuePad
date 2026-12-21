@@ -12,8 +12,11 @@ public struct CuePlace: Codable, Equatable, Sendable {
 
   static func key(session: String) -> String { "session:" + session }
   static func key(task: UUID) -> String { "task:" + task.uuidString.lowercased() }
+}
 
-  static func capture(task: UUID?, wake: CueWake?, in db: SQLite) throws -> [String: CuePlace] {
+extension CueStore {
+  /// 记下这条消息提到的会话与任务此刻叫什么（`TaskName`）、任务做到哪：之后改名、删掉，这条消息仍按当时的说。
+  func places(task: UUID?, wake: CueWake?) throws -> [String: CuePlace] {
     var sessions: [String] = [], tasks: [UUID] = task.map { [$0] } ?? []
     if case .sessionActivity(let stirs)? = wake {
       for stir in stirs {
@@ -21,16 +24,15 @@ public struct CuePlace: Codable, Equatable, Sendable {
       }
     }
     var places: [String: CuePlace] = [:]
-    for session in sessions {
-      let title = try db.first("SELECT title FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: session)]) { $0.text(0) }
-      if let title { places[key(session: session)] = CuePlace(name: title.isEmpty ? nil : title) }
+    for (session, name) in try names(of: Array(sessionStates(sessions).values)) {
+      places[CuePlace.key(session: session)] = CuePlace(name: name.title.isEmpty ? nil : name.title)
     }
     for id in tasks {
-      guard let card = try db.first("SELECT \(Card.selection) FROM cards WHERE id = ?", [id], { Card(row: $0) }) else { continue }
+      guard let card = try find(Card.self, id) else { continue }
       let steps = try CueStore.subtaskProgress(scope: "AND parentID = ?", [id], in: db)[id]
-      places[key(task: id)] = CuePlace(
-        name: card.heading.isEmpty ? nil : card.heading, status: card.status.map(Open.known),
-        steps: steps.map { Steps(done: $0.done, total: $0.total) })
+      let name = try name(of: card).title
+      places[CuePlace.key(task: id)] = CuePlace(
+        name: name.isEmpty ? nil : name, status: card.status.map(Open.known), steps: steps.map { CuePlace.Steps(done: $0.done, total: $0.total) })
     }
     return places
   }

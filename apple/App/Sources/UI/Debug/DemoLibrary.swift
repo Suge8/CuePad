@@ -92,6 +92,14 @@ enum DemoLibrary {
         if let timeout = tasks.first(where: { $0.body.hasPrefix(String(localized: "投送队列超时报错不发键", table: "Demo")) }) {
             try await store.updateCard(timeout.id) { $0.rest = String(localized: "投送超时时先重试一次，还失败再报错，并在提示里写明原因", table: "Demo") }
         }
+        if let release = tasks.first(where: { $0.body.hasPrefix(String(localized: "发版 1.5", table: "Demo")) }) {
+            for step in [
+                String(localized: "挪到新分支\n把这批改动挪到新分支上", table: "Demo"), String(localized: "写提交说明\n按改动写一段提交说明", table: "Demo"),
+                String(localized: "打 1.5 的标签", table: "Demo"),
+            ] {
+                _ = try await store.createTask(step, under: release.id)
+            }
+        }
         guard let order = tasks.first(where: { $0.body.hasPrefix(String(localized: "发言轮次乱序", table: "Demo")) }) else { return }
         for (step, rest) in [
             (String(localized: "复现乱序", table: "Demo"), String(localized: "跑一下 scheduler 的测试，找出 5 人以上时谁被排到了最前\n先别改代码，告诉我原因和改法", table: "Demo")),

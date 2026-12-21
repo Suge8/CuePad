@@ -21,7 +21,7 @@ nonisolated struct MarkdownBlock: Equatable, Sendable {
 
     static func firstPlainLine(_ source: String) -> String? {
         func first(_ text: String) -> String? {
-            text.split(whereSeparator: \.isNewline).lazy.map { plainInline(String($0)).trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+            text.split(whereSeparator: \.isNewline).lazy.map { String($0).inlinePlain.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
         }
         var line: String?, heading: String?
         _ = parse(source) { block in
@@ -35,19 +35,14 @@ nonisolated struct MarkdownBlock: Equatable, Sendable {
         return line ?? heading
     }
 
-    static func plainInline(_ text: String) -> String {
-        guard text.contains(where: inlineMarks.contains) else { return text }
-        return String(AttributedString(inlineMarkdown: text).characters)
-    }
-    private static let inlineMarks: Set<Character> = ["*", "_", "`", "[", "]", "\\", "<", "&", "~", "!"]
 
     static func plainText(_ source: String) -> String {
         parse(source).map { block in
             switch block.content {
-            case .paragraph(let text), .heading(_, let text): plainInline(text)
+            case .paragraph(let text), .heading(_, let text): text.inlinePlain
             case .quote(let text): plainText(text)
             case .code(let text): text
-            case .table(let table): ([table.header] + table.rows).map { $0.map(plainInline).joined(separator: " ") }.joined(separator: "\n")
+            case .table(let table): ([table.header] + table.rows).map { $0.map(\.inlinePlain).joined(separator: " ") }.joined(separator: "\n")
             case .rule: ""
             }
         }.joined(separator: "\n")

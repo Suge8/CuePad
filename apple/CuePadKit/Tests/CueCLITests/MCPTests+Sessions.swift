@@ -89,7 +89,7 @@ extension MCPTests {
       _ = try await server.call("task", ["action": "start", "task": claude.id.uuidString, "agent": "claude", "model": "opus", "fresh": true])
       let launch = try #require(try await store.deliveryRequests().first { $0.mode == .known(.start) })
       #expect(launch.launch?.agent == .claudeCode && launch.launch?.model == ModelKey(provider: "claude", id: "opus"))
-      #expect(try await store.deliveryRequests(toSession: "c1").allSatisfy { $0.mode != .known(.end) })
+      #expect(try await store.deliveryRequests(toSession: "c1").contains { $0.mode == .known(.end) }, "fresh 开新会话，原来的会话随之休眠")
     }
   }
 }

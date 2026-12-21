@@ -115,8 +115,9 @@ extension CueActivity {
       }
       self.task = task?.id
       session = found?.id
+      let named = if let task { try? await store.name(of: task) } else if let found { try? await store.names(of: [found])[found.sessionID] } else { TaskName?.none }
       let written = args.line("task") ?? args.line("session")
-      name = task?.heading ?? (found == nil ? args.line("task") : nil) ?? args.line("title") ?? found?.title ?? written
+      name = named.flatMap { $0.title.isEmpty ? nil : $0.title } ?? (found == nil ? args.line("task") : nil) ?? args.line("title") ?? written
     }
 
     func added(_ args: Parsed, store: CueStore) async -> Named {
@@ -125,7 +126,7 @@ extension CueActivity {
         let project = try? await refs.addProject(Args(args.raw)),
         let card = try? await refs.openTopTask(titled: title, in: project)
       else { return self }
-      return Named(task: card.id, session: session, name: card.heading)
+      return Named(task: card.id, session: session, name: TaskName(task: card, session: nil).title)
     }
   }
 

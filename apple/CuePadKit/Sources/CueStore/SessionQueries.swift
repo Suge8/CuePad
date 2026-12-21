@@ -1,4 +1,3 @@
-import CueText
 import Foundation
 
 extension CueStore {
@@ -94,7 +93,10 @@ extension CueStore {
     let renames = try latestRenames(to: ids)
     let answers = try latestDeliveries(to: ids, modes: [.answer])
     let unsettled = try unsettledTalk(to: ids)
-    let tasks = try sessionOwners(ids).mapValues { SessionTask(id: $0.task.id, isPinned: $0.task.isPinned, title: CueSummary.title(of: $0.leaf.body), isDone: $0.leaf.completedAt != nil) }
+    let tasks = try sessionOwners(ids).mapValues { owner in
+      let name = TaskName(task: owner.task, step: owner.leaf, session: nil)
+      return SessionTask(id: owner.task.id, isPinned: owner.task.isPinned, title: name.title, step: name.step, isDone: owner.leaf.completedAt != nil)
+    }
     return states.map {
       SessionListItem(
         state: $0, project: $0.projectID.flatMap { projects[$0] }, delivery: deliveries[$0.sessionID], rename: renames[$0.sessionID],
@@ -112,7 +114,8 @@ extension CueStore {
     let asking = try narrow(.piSessionStates, column: "state", candidates: "state = '\(waiting)'", to: { $0 == waiting }) { rows in
       try sessions(rows).filter { $0.asksYou(cue) }
     }
-    return try notEnding(asking)
+    // 手上的事都收尾了、要随任务休眠的不再等他：别的设备上宿主还没来得及请（`need`）
+    return try notEnding(asking).filter { try need(of: $0) != .sleep }
   }
 
   func notEnding(_ sessions: [SessionState]) throws -> [SessionState] {

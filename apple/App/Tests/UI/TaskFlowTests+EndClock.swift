@@ -43,7 +43,7 @@ extension TaskFlowTests {
         #expect(try await store.applyRemote([.save(success, systemFields: Data())]).isEmpty)
         await services.executor.beginStop()()
         clock.advance(.seconds(1))
-        try await recorder.update(sessionID: "audit-clock", state: .thinking, projectID: Project.defaultID, hosted: true)
+        try await recorder.update(sessionID: "audit-clock", state: automatic ? .settled : .thinking, projectID: Project.defaultID, hosted: true)
         try await store.bindSession("audit-clock", to: borrower.id)
         let late = try await peer.services.store.requestEnd(of: ended.target, on: TestApp.hostID)
         let remoteExecutor = DeliveryExecutor(store: peer.services.store, hostID: TestApp.hostID, onIssue: { Issue.record("\($0)") }) { _, _ in

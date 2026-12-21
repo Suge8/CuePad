@@ -26,7 +26,7 @@ struct TaskLine: View {
             .taskSpoken(task, title: title, subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, check: $check, open: open) { start(next) }
     }
 
-    private var title: String { task.title(session: agents.items[task.id]?.shownTitle(at: workspace.services.speech)) }
+    private var title: String { task.name(session: agents.items[task.id]?.sessionTitle(at: workspace.services.speech)).title }
 
     private func line(next: TaskNext?, done: Bool) -> some View {
         let name = Text(title.textGlyphs)

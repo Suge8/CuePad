@@ -18,6 +18,7 @@ extension CueStoreError {
     case .sessionUnconfirmed: "等它报了再说；要看它最后在做什么用 task \(TaskAction.peek.rawValue)"
     case .turnSourceUnconfirmed: "等它歇下（会叫醒你）再说"
     case .sessionInUse: "那件事做完时 \(TaskAction.done.rawValue) 那件事"
+    case .sessionTaken: "同一件事接着做用 \(TaskAction.say.rawValue) 或给它 \(TaskAction.edit.rawValue) 加子任务；别的事用 \(TaskAction.start.rawValue) 开新会话"
     case .notStopped: "留给他回只用在它空闲、在等回答、出错或被打断时"
     case .questionChanged(_, let now?):
       "现在的这一问是 \(CueEnvelope.asked(now, 200))"

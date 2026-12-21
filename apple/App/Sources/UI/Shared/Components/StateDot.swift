@@ -127,6 +127,9 @@ extension SessionShown {
         }
     }
 
+    /// 空闲、歇着时什么都不画：`StateDot` 照样占着那一格，好让一列行里的字对齐；单独跟在一个名字前面时（交给谁的药丸）不放它，免得名字前空一格。
+    var drawsMark: Bool { ink != .hidden }
+
     var flies: Bool {
         switch status {
         case .delivery(.preparing), .delivery(.failed), .delivery(.inTransit(.unconfirmed)): false

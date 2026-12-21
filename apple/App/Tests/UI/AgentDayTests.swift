@@ -102,12 +102,65 @@ struct AgentDayTests {
         #expect(list.now.contains { $0.state.sessionID == "gone" } && !list.historyRuns.flatMap(\.items).contains { $0.state.sessionID == "gone" })
     }
 
+    /// 第八轮 2：对一条没有任务的已结束会话说话，Mac 不在线时看板上当场就有这件事、写正在唤醒；没送到写没能送达，卡还在。
+    @Test func 对没任务的已结束会话说话_看板上当场有这件事_正在唤醒_没送到写没能送达() async throws {
+        try await (app.runtimeRecorder(on: "mac-c")).update(sessionID: "gone", state: .ended, title: "gone")
+        let said = try await say("接着做", to: "gone")
+        func card() async throws -> TaskBoard.Item? {
+            let board = try await TaskBoard.read(from: store)
+            return try await store.sessionOwners(["gone"])["gone"].flatMap { board.item($0.task.id) }
+        }
+        let waking = try #require(try await card(), "看板上当场有这件事")
+        #expect(waking.agent.map { workspace.shown($0).label } == "正在唤醒")
+
+        try await macAnswers(said, host: "mac-c", .failed(.verbatim("Pi 已经退出")))
+        let lost = try #require(try await card(), "没送到，卡还在")
+        #expect(lost.id == waking.id && lost.agent.map { workspace.shown($0).label } == "没能送达")
+    }
+
+    /// 对没任务的已结束会话说一句没送到，点"重发"：先撤回那句（为它建的那件没用上，一起删：进回收站、不列），再照原样发一句，原样里带着
+    /// 那件的编号。原来新的一句挂在已删掉的卡上、不再建任务，这件事从看板与侧栏上消失；现在带的卡已不在（回收站里的也算）就当没带，
+    /// 新的一句再建一件。另一种先后："再说一次"（原请求保留，新的一句带着还在的那件），之后划掉没送到的那句：那件有新的一句指着，不删。
+    /// `sameMoment`：App 的钟停住，撤回与再说落在同一毫秒（"重发"一个动作里两步挨着，系统时钟下约三分之一如此）。原来同一毫秒时新的一句
+    /// 被当成事离开之前说的，不建那件，这件事又从看板上消失。
+    @Test(arguments: ["重发", "再说一次后划掉"], [false, true])
+    func 对没任务的已结束会话说话没送到_重发_看板上仍有这件事且只一件(path: String, sameMoment: Bool) async throws {
+        let app = sameMoment ? TestApp(timing: ManualTiming().timing) : app
+        let store = app.services.store, workspace = Workspace(services: app.services)
+        try await (app.runtimeRecorder(on: "mac-c")).update(sessionID: "gone", state: .ended, title: "gone")
+        let said = try await store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "gone", ref: "gone"), on: "mac-c")
+        let executor = DeliveryExecutor(store: store, hostID: "mac-c", onIssue: { Issue.record("执行器意外上报：\($0)") }) { _, _ in
+            .failed(.verbatim("Pi 已经退出"))
+        }
+        try await executor.start()
+        _ = try await eventually(store, { try $0.deliveryRequest(said.id)?.isOpen }) { $0 == false }
+        await executor.stop()
+        let failed = Said.request(try #require(try await store.deliveryRequest(said.id)))
+        let session = try #require(try await store.sessionPage(SessionQuery(limit: .max)).items.first { $0.state.sessionID == "gone" })
+        let box = app.services.settings.replyDraftBinding(for: session.state.id)
+        if path == "重发" {
+            await workspace.resend(failed, restoringInto: box).value
+        } else {
+            await workspace.sayAgain(failed, restoringInto: box).value
+            try await app.services.withdraw(failed)
+        }
+        #expect(workspace.notice?.isError != true, "\(String(describing: workspace.notice))")
+
+        let open = try await store.tasks(.todo, .inProgress).flatMap(\.tasks).filter { $0.piSessionID == "gone" }
+        #expect(open.count == 1, "这条会话名下有 \(open.count) 件")
+        let task = try #require(open.first)
+        #expect(try await TaskBoard.read(from: store).item(task.id) != nil, "看板上有这件事")
+        let again = try await store.deliveryRequests(toSession: "gone").filter { $0.id != said.id }
+        #expect(again.map(\.cardID) == [task.id], "新的一句带着它")
+        #expect(try await store.trashedCards().isEmpty, "回收站里不多出一件")
+    }
+
     @Test func 改会话名_在路上是新名_没改成回到旧名并写没能改名_Pi改好以会话记录为准() async throws {
         let recorder = try await app.runtimeRecorder(on: "mac-d")
         try await recorder.update(sessionID: "delta", state: .settled, title: "delta")
         func title() async throws -> String {
             let item = try await item("delta")
-            return SessionRename.title(of: item.state, request: item.rename, at: .always())
+            return item.sessionTitle(at: .always())
         }
 
         let request = try await app.services.rename(try await item("delta").state, to: "  排队调度\n")
@@ -117,7 +170,7 @@ struct AgentDayTests {
 
         try await macAnswers(request, host: "mac-d", .failed(.verbatim("Pi 已经退出")))
         let failed = try await item("delta")
-        #expect(SessionRename.title(of: failed.state, request: failed.rename, at: .always()) == "delta")
+        #expect(failed.sessionTitle(at: .always()) == "delta")
         #expect(note(failed) == .renameFailed)
         try await app.see(failed.state)
         #expect(note(failed) == nil)

@@ -43,7 +43,6 @@ enum InkSymbols {
         "cue.indent",
         "cue.outdent",
         "cue.link",
-        "cue.unlink",
         "cue.folder.remove",
         "cue.pin",
         "cue.unpin",

@@ -81,7 +81,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
     var lastYou: LastYou?
     var state: CueState?
     var woke: Woke?
-    var done: [Card]
+    var done: [CueBoardItem]
 
     static let empty = CueDigest(
         name: CueProfile.defaultName, enabled: false, hostID: nil, hostName: nil, tally: .empty, unread: 0, hostUntil: nil,
@@ -121,7 +121,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
                 } else { nil }
                 return Woke(at: row.createdAt, text: Self.woke(row), sessions: sessions)
             },
-            done: try store.tasksDone(since: Calendar.current.startOfDay(for: store.timing.now())).filter { TaskBoard.Column.of($0, in: tally) == .done })
+            done: try store.boardItems(store.tasksDone(since: Calendar.current.startOfDay(for: store.timing.now())).filter { TaskBoard.Column.of($0, in: tally) == .done }))
     }
 
     private static func woke(_ row: CueMessage) -> String {

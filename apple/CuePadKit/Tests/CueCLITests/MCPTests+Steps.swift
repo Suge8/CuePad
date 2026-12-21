@@ -5,7 +5,7 @@ import Testing
 
 extension MCPTests {
   @Test func stepsOfATaskContinueInTheSameSession() async throws {
-    let sandbox = try Fixture()
+    let sandbox = try Fixture(host: "mac-a")
     let store = sandbox.store
     let project = try await sandbox.project("演示")
     try await store.setDirectory("/tmp/demo", for: project.id)
@@ -17,8 +17,8 @@ extension MCPTests {
     let first = try await store.createTask("调研", under: task.id), second = try await store.createTask("改脚本", under: task.id)
     let opening = try await store.requestLaunch(LaunchRequest(project: project.id, prompt: first.body, token: "first-step"), title: first.heading, on: "mac-a", card: first.id)
     try await store.recordMacPresence(host: "mac-a") { true }
-    try await StateRecorder(store: store, hostID: "mac-a").update(
-      sessionID: "s1", state: .settled, title: "调研", projectID: project.id, launchToken: opening.launch?.token, hosted: true)
+    let recorder = StateRecorder(store: store, hostID: "mac-a")
+    try await recorder.update(sessionID: "s1", state: .settled, title: "重写发布脚本", projectID: project.id, launchToken: opening.launch?.token, hosted: true)
     try await store.deleteDelivery(opening.id)
     try await Server.run(library: sandbox.directory) { server in
       _ = try await server.call("task", ["action": "done", "task": first.id.uuidString, "evidence": ["看完了"]])
@@ -49,6 +49,8 @@ extension MCPTests {
       #expect(said.contains("已送达"), "\(said)")
       _ = try await eventually(store, { try $0.card(second.id)?.piSessionID }) { $0 == "s1" }
       await executor.stop()
+      try await recorder.update(sessionID: "s1", state: .thinking)
+      try await recorder.update(sessionID: "s1", state: .settled)
 
       let ends = { try await store.deliveryRequests().filter { $0.mode == .known(.end) }.compactMap(\.target.ref) }
       _ = try await server.call("task", ["action": "done", "task": second.id.uuidString, "evidence": ["改好了"]])
@@ -60,7 +62,7 @@ extension MCPTests {
   }
 
   @Test func aLeftBehindSessionEnds() async throws {
-    let sandbox = try Fixture()
+    let sandbox = try Fixture(host: "mac-a")
     let store = sandbox.store
     let project = try await sandbox.project("演示")
     try await store.setDirectory("/tmp/demo", for: project.id)
@@ -98,10 +100,10 @@ extension MCPTests {
       _ = try await server.call("task", ["action": "done", "task": settings.id.uuidString, "evidence": ["开关能用"]])
       #expect(try await ends() == ["s1"])
       try await store.bindSession("s3", to: docs.id)
-      #expect(try await ends() == ["s1"])
+      #expect(try await ends() == ["s1", "s2"], "下一步交给了 s3：s2 手上没事了，随之休眠")
 
       _ = try await server.call("task", ["action": "done", "task": docs.id.uuidString, "evidence": ["说明写好了"]])
-      #expect(try await ends() == ["s1", "s2"])
+      #expect(try await ends() == ["s1", "s2", "s3"], "整件事做完，用过它的会话都休眠")
     }
   }
 }

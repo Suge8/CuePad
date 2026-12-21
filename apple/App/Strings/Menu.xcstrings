@@ -817,6 +817,22 @@
         }
       }
     },
+    "并入已有任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge into Existing Task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "并入已有任务"
+          }
+        }
+      }
+    },
     "并排打开" : {
       "localizations" : {
         "en" : {
@@ -1233,6 +1249,22 @@
         }
       }
     },
+    "更早的会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier Sessions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更早的会话"
+          }
+        }
+      }
+    },
     "最小化" : {
       "localizations" : {
         "en" : {
@@ -1249,18 +1281,18 @@
         }
       }
     },
-    "本项目没有可绑定的任务" : {
+    "本项目没有可并入的任务" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Tasks to Link in This Project"
+            "value" : "No Tasks to Merge Into in This Project"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本项目没有可绑定的任务"
+            "value" : "本项目没有可并入的任务"
           }
         }
       }
@@ -1597,22 +1629,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "粘贴"
-          }
-        }
-      }
-    },
-    "绑定到任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link to Task"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绑定到任务"
           }
         }
       }

@@ -54,13 +54,14 @@ final class CueEval {
         try await eventually("Cue 做完被叫醒的那一轮") { self.round?.finishedAt != nil }
     }
 
-    func settle(_ wake: () async throws -> Void) async throws -> ClosedRange<Date>? {
+    /// Cue 在 `wakingWithin` 之内没醒就交回 nil（没醒也算一种结果）。
+    func settle(wakingWithin limit: Duration = conditionBudget, _ wake: () async throws -> Void) async throws -> ClosedRange<Date>? {
         let from = mark()
         try await wake()
-        do {
-            try await eventually("Cue 醒来") { self.rig.rounds.contains { $0.startedAt >= from } }
-        } catch {
-            return nil
+        let deadline = ContinuousClock.now + limit
+        while !rig.rounds.contains(where: { $0.startedAt >= from }) {
+            guard ContinuousClock.now < deadline else { return nil }
+            try await Task.sleep(for: .milliseconds(100))
         }
         while true {
             try await eventually("Cue 做完这次醒来引起的") { try await self.idle(since: from) }

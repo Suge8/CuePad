@@ -32,11 +32,11 @@ nonisolated struct ReplyFacts: Equatable {
     let reply: ReplyMode
     let off: MacUnreachable?
 
-    init(_ session: SessionState, at moment: Speech.Moment) {
+    init(_ session: SessionState, title: String, at moment: Speech.Moment) {
         id = session.id
         address = SessionAddress(session)
         projectID = session.projectID
-        title = session.title
+        self.title = title
         ended = session.state == .known(.ended)
         turnRunning = session.runtimeState.known?.isTurnRunning == true
         canStop = session.canStop

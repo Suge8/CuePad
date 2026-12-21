@@ -17,9 +17,6 @@ struct SessionActions: View {
                 if let task {
                     let item: CardMenu.Item = task.isPinned ? .unpin : .pin
                     Button(item.menuTitle, icon: item.icon) { workspace.setPinned(task.id, !task.isPinned) }
-                } else if session.canEnd {
-                    let session = session
-                    Button(CardMenu.Item.pin.menuTitle, icon: CardMenu.Item.pin.icon) { workspace.attempt { try await workspace.pin(session) } }
                 }
                 RowActionButtons(actions: [Self.rename(session, task: task, in: workspace)], place: .menu)
                 MarkUnreadButton(session: session)
@@ -42,7 +39,7 @@ struct SessionActions: View {
     private static func owned(_ task: SessionTask?) -> Bool { task?.isDone == false }
 
     static func rename(_ session: SessionState, task: SessionTask? = nil, in workspace: Workspace) -> RowAction {
-        let ask = SessionAsk.rename(session, shown: task?.title.nonEmpty ?? session.title, adopts: !owned(task) && session.canEnd)
+        let ask = SessionAsk.rename(session, shown: TaskName(task, session: session.title).title)
         #if os(macOS)
         return RowAction("重命名…", menu: LocalizedStringResource("重命名…", table: "Menu"), icon: .rename) { workspace.sessionAsk = ask }
         #else
@@ -80,7 +77,7 @@ struct MarkUnreadButton: View {
 }
 
 enum SessionAsk {
-    case rename(SessionState, shown: String, adopts: Bool)
+    case rename(SessionState, shown: String)
     case end(SessionState)
     case complete(CompletionAsk, claimer: UUID?, then: @MainActor (Workspace) async throws -> Void)
 }

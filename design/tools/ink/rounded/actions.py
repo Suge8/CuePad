@@ -6,7 +6,7 @@ from .shared import box, moved, ring, smooth
 
 NAMES = (
     "settings", "sidebar.right", "clear", "sweep", "chevron.up", "chevron.right", "chevron.down", "chevron.left",
-    "done.pre", "reopen", "restore", "clock", "indent", "outdent", "link", "unlink", "folder.remove", "pin", "unpin",
+    "done.pre", "reopen", "restore", "clock", "indent", "outdent", "link", "folder.remove", "pin", "unpin",
     "conflict", "deck", "share", "save", "pencil", "write", "choose", "puzzle", "tick", "plane.done",
     "arrow.up", "arrow.down", "ring.down", "ring.stop", "ring.play", "ring.plus", "badge.down",
     "hand", "mac", "photo", "photos", "select", "window.play", "doc.blank", "wrench",
@@ -74,16 +74,11 @@ def centerlines(name):
         for y in (-8,0,8): line((1,y),(10,y))
         direction = 1 if name == "indent" else -1
         opened.append(moved(poly([(-2,-4),(2,0),(-2,4)]),x=-7,angle=0 if direction==1 else 180))
-    elif name in ("link","unlink"):
-        # 两枚开口链环，断开态缩短两端并以两道短划明确断裂。
-        if name == "link":
-            opened.append(moved(arcs((0,0),4.5,90,270)+poly([(4.5,0),(4.5,4)]),x=-3,y=3,angle=45))
-            opened.append(moved(arcs((0,0),4.5,90,270)+poly([(4.5,0),(4.5,4)]),x=3,y=-3,angle=225))
-            line((-3,3),(3,-3))
-        else:
-            opened.append(moved(arcs((0,0),4.5,30,270),x=-5,y=5))
-            opened.append(moved(arcs((0,0),4.5,210,270),x=5,y=-5))
-            line((-6,-5),(-3,-2)); line((3,2),(6,5))
+    elif name == "link":
+        # 两枚开口链环。
+        opened.append(moved(arcs((0,0),4.5,90,270)+poly([(4.5,0),(4.5,4)]),x=-3,y=3,angle=45))
+        opened.append(moved(arcs((0,0),4.5,90,270)+poly([(4.5,0),(4.5,4)]),x=3,y=-3,angle=225))
+        line((-3,3),(3,-3))
     elif name == "folder.remove":
         opened,closed = base.centerlines("folder"); line((-3,3),(3,3))
     elif name in ("pin","unpin"):

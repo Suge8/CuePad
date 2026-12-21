@@ -20,11 +20,7 @@ extension CueTools {
       }
       lines.append(("- " + CueEnvelope.boardLine(item, now: now, left: left, tiers: tiers, schedules: schedules), true))
     }
-    if !board.sessions.isEmpty {
-      lines.append(("不归没做完的事的会话：", false))
-      lines += board.sessions.map { ("- " + CueEnvelope.sessionLine($0, now: now, left: left, tiers: tiers), true) }
-    }
-    let total = items.count + board.sessions.count
+    let total = items.count
     let room = Self.overviewLimit - 1 - (recent.isEmpty ? 0 : recent.count + 1)
     if lines.count > room {
       lines = Array(lines.prefix(room - 1))
@@ -33,7 +29,10 @@ extension CueTools {
     }
     if !recent.isEmpty {
       lines.append(("最近完成的（他接着交代其中一件的下一步：edit 加子任务再 start；在它的会话上做另一件事：add 带 session）：", false))
-      lines += recent.map { ("- \($0.task.heading)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, now: now, left: [], tiers: tiers), true) }
+      lines += recent.map {
+        let name = TaskName(task: $0.task, session: $0.session.title).title
+        return ("- \(name)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, now: now, left: [], tiers: tiers), true)
+      }
     }
     return .ok(
       (total == 0 ? "没有没做完的事。" : "没做完的 \(total) 件，在做 \(board.active.count) 件：")
@@ -112,9 +111,9 @@ extension CueTools {
     let bound = try await store.tasks(boundTo: session.sessionID)
     let left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
     var lines = ["会话「\(session.title)」（\(session.shortID)）· " + Self.sessionHead(detail.session, now: Date(), left: left, tiers: tiers)]
-    lines.append(
-      bound.isEmpty ? "没绑任务（要为它的结果负责时用 add 带 session）"
-        : "绑着：" + bound.map { "「\($0.task.heading)」（\($0.task.id.shortID)）\(status($0.task))" }.joined(separator: "、"))
+    if !bound.isEmpty {
+      lines.append("绑着：" + bound.map { "「\($0.task.heading)」（\($0.task.id.shortID)）\(status($0.task))" }.joined(separator: "、"))
+    }
     lines += Self.subagentLines(detail.session, now: Date())
     lines += Self.conversation(detail)
     lines += deliveredLines(try await store.previews(of: session.sessionID))

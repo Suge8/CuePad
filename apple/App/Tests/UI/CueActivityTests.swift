@@ -29,7 +29,7 @@ struct CueActivityTests {
         var cue = try await now()
         #expect(kinds(cue) == [.asks, .running, .done] && cue.advancing == 1 && cue.isLive)
         #expect(cue.items[1].name == "发布 v1.4")
-        #expect(cue.first == CueNow.Wait(title: "canvas-zoom", detail: "改锚点？", open: DeepLink.session(SessionState.recordID(sessionID: "zoom")).url))
+        #expect(cue.first == CueNow.Wait(title: "画布缩放", detail: "改锚点？", open: DeepLink.session(SessionState.recordID(sessionID: "zoom")).url))
 
         try await recorder.update(sessionID: "zoom", state: .thinking)
         cue = try await now()

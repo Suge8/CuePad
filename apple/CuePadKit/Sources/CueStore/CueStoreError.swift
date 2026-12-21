@@ -34,6 +34,7 @@ public enum CueStoreError: Error, Equatable {
   case invalidModel(String)
   case cannotStop(String)
   case sessionInUse(String)
+  case sessionTaken(String)
   case cannotSpeakNow(String, String)
   case macOffline(String, String)
   case sessionUnconfirmed(String)
@@ -96,6 +97,7 @@ extension CueStoreError: LocalizedError {
     case .turnSourceUnconfirmed(let title): "会话「\(title)」正在跑的这一轮查不到是谁开的：现在说会打断它，没说出去"
     case .sessionEnding: String(localized: "会话正在休眠，确认结果后才能关联或发送")
     case .sessionInUse(let title): "会话「\(title)」还在用（没做完的事绑着它，或有话正送进去），没结束"
+    case .sessionTaken(let task): String(localized: "这个会话正在做「\(task)」：先把它做完，或给这件事开个新会话")
     case .notStopped(let title): "会话「\(title)」没停着（在跑或已结束）"
     case .invalidAnswer(let options): "会话在等提问的回答，答案要是其中之一（原文或从 1 起的序号）：\(options.joined(separator: " / "))"
     case .memoryLineTooLong(let limit): String(localized: "一条记忆最多 \(limit) 字节（UTF-8）")

@@ -78,10 +78,10 @@ extension CueTools {
     let evidence = reports ? try Self.evidence(args) : []
     let shots = try CueShot.checked(try await shots(args.raw["show"]))
     if !reports, !shots.isEmpty { throw Failure("show 只跟着做完顶层任务：子任务与已完成的不写结果，没写") }
-    let (report, ends) = try await store.finishTask(card.id, evidence: evidence, shots: shots, answeredRequests: nil)
-    let ended = ends.isEmpty ? "" : "，已请 \(ends.count) 个会话结束"
+    let (report, sleeping) = try await store.finishTask(card.id, evidence: evidence, shots: shots, answeredRequests: nil)
+    let ended = sleeping.isEmpty ? "" : "，\(sleeping.count) 个会话随它休眠（在干活的干完这一轮）"
     if card.status == .done {
-      return .ok("「\(card.heading)」（\(card.id.shortID)）早已完成" + (ends.isEmpty ? "，没有要结束的会话（还在用的、已结束的不动）。" : "\(ended)。"))
+      return .ok("「\(card.heading)」（\(card.id.shortID)）早已完成" + (sleeping.isEmpty ? "，没有要休眠的会话（还在用的、已结束的不动）。" : "\(ended)。"))
     }
     return .ok(
       "「\(card.heading)」（\(card.id.shortID)）完成了" + ended
@@ -125,8 +125,8 @@ extension CueTools {
     if session != nil, args.string("body") != nil { throw Failure("带 session 时不写 body：会话已经在做，话用 say 对它说") }
     let launch = args.bool("start") == true ? try await Launch(args, tools: self) : nil
     if session != nil, launch != nil { throw Failure("带 session 时不写 start：会话已经在做，话用 say 对它说") }
-    if let session, let busy = try await store.tasks(boundTo: session.sessionID).first(where: { $0.task.piSessionID == session.sessionID && $0.task.status != .done }) {
-      throw Failure("会话「\(session.title)」正在做「\(busy.task.heading)」（\(busy.task.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
+    if let session, let busy = try await store.taskHolding(session.sessionID) {
+      throw Failure("会话「\(session.title)」正在做「\(busy.heading)」（\(busy.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
     }
     let projectID = try await references.addProject(args, session: session)
     if session == nil, let same = try await references.openTopTask(titled: heading, in: projectID) {

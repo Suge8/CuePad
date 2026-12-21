@@ -7,7 +7,7 @@ struct SessionRow: View {
     let delivery: DeliveryRequest?
     var end: Speech.Trip?
     var rename: DeliveryRequest?
-    var task: String?
+    var task: SessionTask?
     let undelivered: Int
     var style = Style.compact
     @Environment(AppServices.self) private var services
@@ -107,10 +107,13 @@ struct SessionRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var name: TaskName { TaskName(task, session: session.title(renamedBy: rename, at: services.speech)).or(place: session.place(in: project)) }
+
     private func headline(shown: SessionShown) -> some View {
-        MetaLine(spacing: Spacing.item, gap: 0) {
+        let name = name
+        return MetaLine(spacing: Spacing.item, gap: 0) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
-                Text(Highlight.matches(task?.nonEmpty ?? SessionRename.title(of: session, request: rename, at: services.speech), highlight))
+                Text(name: Text(Highlight.matches(name.title, highlight)), step: name.step, font: style.meta, ink: palette.ink3)
                     .font(style.name).emphasis(shown.isNewReply ? .bold : nil)
                     .foregroundStyle(style.card && ended ? palette.ink2 : palette.ink).lineLimit(1)
                 if session.agentMark != nil { AgentMark(session: session, font: style.meta, named: false).fixedSize() }
@@ -131,7 +134,7 @@ struct SessionRow: View {
     private var searchHit: String? {
         let terms = highlight.split(whereSeparator: \.isWhitespace)
         let hits = { (text: String?) in text.map { text in terms.contains { text.localizedCaseInsensitiveContains($0) } } ?? false }
-        guard !terms.isEmpty, !hits(session.title), !hits(project?.shownName ?? session.folder),
+        guard !terms.isEmpty, !hits(name.title), !hits(project?.shownName ?? session.folder),
               let prompt = (session.pendingPrompt ?? session.lastPrompt)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
               let hit = terms.lazy.compactMap({ prompt.range(of: $0, options: .caseInsensitive) }).first else { return nil }
         let start = prompt.index(hit.lowerBound, offsetBy: -Self.leadIn, limitedBy: prompt.startIndex) ?? prompt.startIndex
@@ -201,14 +204,22 @@ private struct StatusLine: View {
     }
 }
 
+/// 一行里的上下文读数：圆弧加百分数（同输入框旁的 `ContextGauge`），宽不过一个"19 分钟"；"上下文"这几个字只在悬停提示与读屏里。
+/// 圆弧跟着这一行的字号。
 struct ContextFact: View {
     let meter: ContextMeter
     @Environment(\.palette) private var palette
+    @Environment(\.font) private var font
+    @Environment(\.fontResolutionContext) private var fonts
 
     var body: some View {
-        let tint = meter.level == .critical ? palette.failure : palette.ink
-        Text("\(Text("上下文").foregroundStyle(palette.ink3)) \(Text(meter.percent).foregroundStyle(tint).emphasis(.bold))")
-            .accessibilityLabel(meter.help.spoken)
+        HStack(spacing: Spacing.hair) {
+            ContextArc(meter: meter, side: (font ?? .body).resolve(in: fonts).pointSize)
+            Text(verbatim: meter.percent).foregroundStyle(meter.level == .critical ? palette.failure : palette.ink).emphasis(.bold)
+        }
+        .help(meter.help.visible)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(meter.help.spoken)
     }
 }
 

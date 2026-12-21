@@ -47,7 +47,7 @@ extension CueHostTests {
         func woke(_ count: Int) -> Bool { rig.rounds.filter { $0.wake.isSessionActivity && $0.finishedAt != nil }.count == count }
         try await eventually("被叫醒的那一轮做完") { woke(1) }
         let session = try #require(rig.app.host.extensions.values.first)
-        let title = try #require(try await rig.store.sessions(matching: session.sessionID).first?.title)
+        let title = "修好登录页 只看看"
         func notes() async throws -> [CueNoteRound] {
             let rows = try await CueThread.read(from: rig.store).rows
             guard case .notes(let rounds)? = rows.last else { return [] }

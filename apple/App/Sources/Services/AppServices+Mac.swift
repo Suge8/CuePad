@@ -29,6 +29,10 @@ extension AppServices {
             try await self.executor.start()
         }
         follow(stopping: { String(localized: "项目绑定的文件夹不再同步给手机与 iPad") }) { try await self.startDirectoryBindings() }
+        follow(stopping: { String(localized: "会话的去向不再按时重判：Cue 不再答的问题不会回到等你，做完的事的会话可能不休眠，重开 CuePad 再试") }) {
+            [store, hostID] in
+            try await store.followHostedSessions(from: store.hostWatch(on: hostID))
+        }
         follow(stopping: { String(localized: "这台 Mac 在不在线不再同步：手机与 iPad 可能把它当成没开") }) { [presence, wakeNotifications] in
             try await presence.keep(notifications: wakeNotifications)
         }

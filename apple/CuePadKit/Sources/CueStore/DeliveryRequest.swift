@@ -34,7 +34,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   case stop
   case retry
   case bind
-  /// 斜杠命令：正文是以 / 开头的整行，由 Agent 执行；以 Agent 可证实的受理为送达（Pi 执行了扩展命令、压缩做完；OpenCode 的模板经它的命令端点，端点执行完才回，`Slash.speaks`）。
+  /// 斜杠命令：正文是以 / 开头的整行，由 Agent 执行；以 Agent 可证实的受理为送达（Pi 执行了扩展命令、压缩做完；OpenCode 的模板经它的命令端点，端点在这一轮开始之后、跑完之前回（2.4.1 实测），`Slash.speaks`）。
   /// 不是“你说的话”：不在对话里挂气泡，带着卡片时只把卡片关联到会话；结果若在会话文件里（压缩）对话里自然有
   case command
   case quota
@@ -44,6 +44,9 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   public static let requiresReadySession: Set<DeliveryMode> = [.send, .answer, .command, .config, .retry]
 
   public static let toSession: Set<DeliveryMode> = [.send, .answer, .retry]
+
+  /// 对会话说的话（斜杠命令也算，改设置不算）：在路上时会话算在用，人说的会重开那件事（`reopenTasks(spokenBy:)`）。
+  public static let spoken: Set<DeliveryMode> = toSession.union([.command])
 
   public var landsAsMessage: Bool {
     switch self {
@@ -107,6 +110,9 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public var isFromCue: Bool { origin == .known(.cue) }
 
+  /// 斜杠命令送到之后等会话开工的最长时间（`SessionState.caughtUp`）：不开新一轮的命令（/name）永远等不到开工；说的话不用它。
+  public static let startGrace: TimeInterval = 30
+
   public var isOpen: Bool { status.known.map(DeliveryStatus.open.contains) ?? false }
 
   public var isWithdrawable: Bool { status.known.map(DeliveryStatus.waiting.contains) == true }
@@ -165,12 +171,13 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public enum EndKind: Equatable, Sendable {
     case explicit
-    case task(createdFor: UUID)
+    /// 随任务休眠（宿主按规则 A 发）：`createdFor` 是它最近那件事，没有任务的会话为 nil。
+    case task(createdFor: UUID?)
 
     static let explicitContent = "end"
 
     private struct TaskContent: StoredJSON {
-      let createdForTaskID: UUID
+      let createdForTaskID: UUID?
     }
 
     var stored: String {

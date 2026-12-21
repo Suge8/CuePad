@@ -9,6 +9,36 @@ extension DebugScene {
         await running("看板导览") { try await boardTour(store) }
     }
 
+    static func stepTourIfAsked(_ store: CueStore) async {
+        guard args.driveOpts.stepTour else { return }
+        await running("两步并行") { try await stepTour(store) }
+    }
+
+    /// 一件任务的第二步隔一会儿起一条会话、又结束：会话条上那一行长成一组、收回一行。会话起来前先绑上那一步（同 CuePad 开新会话做一步时）。
+    private static func stepTour(_ store: CueStore) async throws {
+        guard let flow = try await store.projects().first(where: { $0.name == "Flow" }),
+              let task = try await store.tasks(in: flow.id, .inProgress, .todo).first(where: { $0.body.hasPrefix(String(localized: "画布缩放锚点跟随指针", table: "Demo")) })
+        else { return }
+        let steps = try await store.tasks(in: flow.id, .inProgress, .todo).filter { $0.parentID == task.id }
+        func step(_ title: String) async throws -> Card {
+            if let made = steps.first(where: { $0.body == title }) { return made }
+            return try await store.createTask(title, under: task.id)
+        }
+        let anchor = try await step(String(localized: "按指针位置算缩放锚点", table: "Demo"))
+        let pinch = try await step(String(localized: "补触控板捏合的用例", table: "Demo"))
+        let recorder = demoRecorder(store)
+        _ = try await recorder.update(sessionID: "canvas", state: .tool, detail: "bash · pnpm test -- zoom", title: "canvas", directory: "flow", projectID: flow.id)
+        try await store.linkCard(anchor.id, toSession: "canvas")
+        func pause() async { await Task.wait(for: .seconds(2.5)) }
+        while !Task.isCancelled {
+            await pause()
+            try await store.linkCard(pinch.id, toSession: "pinch")
+            _ = try await recorder.update(sessionID: "pinch", state: .thinking, title: "pinch", directory: "flow", projectID: flow.id)
+            await pause()
+            try await recorder.end(sessionID: "pinch")
+        }
+    }
+
     private static func boardTour(_ store: CueStore) async throws {
         guard let task = try await TaskBoard.read(from: store).todo.first?.task else { return }
         let recorder = demoRecorder(store)

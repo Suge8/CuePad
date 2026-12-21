@@ -37,9 +37,11 @@ nonisolated struct CardText: Equatable, Sendable {
 nonisolated extension Card {
     var title: String { CardText.label(of: body) }
 
-    func title(session: String?) -> String {
-        guard isTask, heading.isEmpty, let session = session?.nonEmpty else { return title }
-        return session
+    /// 任务卡的名字（`TaskName`）；任务与会话都没有名字（只有图、附件，还没交给会话）时，按正文说它是什么。
+    func name(step: Card? = nil, session: String?, launch: DeliveryRequest? = nil) -> TaskName {
+        var name = TaskName(task: self, step: step, session: session, launch: launch)
+        if name.title.isEmpty { name.title = title }
+        return name
     }
 }
 

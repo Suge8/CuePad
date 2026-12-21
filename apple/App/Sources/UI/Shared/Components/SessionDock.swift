@@ -33,7 +33,7 @@ struct SessionDock: View {
                 Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
             } else {
                 ReplyBar(
-                    session: ReplyFacts(session, at: speech), config: config, catalog: digest?.catalog,
+                    session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog,
                     stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
                     commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
                     sending: chat.sending,

@@ -3,14 +3,11 @@ import Foundation
 
 extension CueStore {
   public func cueBoardActive() throws -> Bool {
-    try db.first("SELECT 1 FROM piSessionStates WHERE \(Self.isLoose("piSessionStates")) LIMIT 1") { _ in true } != nil
-      || boardItems(try topTasks(where: Self.onBoard)).contains(where: \.isActive)
+    try boardItems(try topTasks(where: Self.onBoard)).contains(where: \.isActive)
   }
 
   public func cueBoard() throws -> CueBoard {
-    CueBoard(
-      tasks: try boardItems(try topTasks(where: Self.onBoard)),
-      sessions: try select(SessionState.self, where: Self.isLoose("piSessionStates"), orderBy: "stateSince DESC, id", selection: SessionState.listed))
+    CueBoard(tasks: try boardItems(try topTasks(where: Self.onBoard)))
   }
 
   public func cueRecentlyDone(limit: Int) throws -> [(task: Card, session: SessionState)] {
@@ -18,7 +15,8 @@ extension CueStore {
       .compactMap { task in try latestSession(of: task.id).map { (task, $0) } }
   }
 
-  static func isLoose(_ alias: String) -> String {
+  /// 活着、手上却没有没做完的事的会话：它的事做完之后又醒了（他对它说话会重开那件事，所以多半是 Cue 叫醒的）。
+  static func awakePastItsTask(_ alias: String) -> String {
     """
     \(WorkState.outsideSQL([.ended], column: "\(alias).state"))
       AND NOT EXISTS (SELECT 1 FROM cards c WHERE \(usedSession("c", "\(alias).sessionID")) AND \(taskOpen))
@@ -42,6 +40,7 @@ extension CueStore {
     let sessions = try sessionStates(all.compactMap(\.piSessionID), selection: SessionState.listed)
     let progress = try subtaskProgress(of: tasks.map(\.id))
     let handoffs = try handoffRequests(for: all.map(\.id))
+    let launches = try pendingLaunches(of: tasks.map(\.id))
     return zip(tasks, candidates).map { task, candidates in
       let leaves = candidates.map { leaf in
         let session = leaf.piSessionID.flatMap { sessions[$0] }
@@ -50,7 +49,7 @@ extension CueStore {
           since: session?.stateSince ?? leaf.startedAt ?? task.startedAt ?? task.todoAt ?? task.createdAt, at: .always(at: timing.now()))
       }
       let open = leaves.dropLast().filter(\.isActive)
-      return CueBoardItem(task: task, progress: progress[task.id], leaves: open.isEmpty ? [leaves.last!] : Array(open))
+      return CueBoardItem(task: task, progress: progress[task.id], leaves: open.isEmpty ? [leaves.last!] : Array(open), launch: launches[task.id])
     }
   }
 
@@ -130,7 +129,7 @@ extension CueStore {
       """
       SELECT \(Card.selection(as: "t")) FROM cards t LEFT JOIN projects p ON p.id = t.projectID
       WHERE t.parentID IS NULL AND t.todoAt IS NOT NULL AND t.deletedAt IS NULL AND (p.id IS NULL OR p.deletedAt IS NULL)
-        AND \(condition)
+        AND t.id NOT IN (\(Self.shadowedEmptyTasks)) AND \(condition)
       ORDER BY \(orderBy ?? "\(Self.taskProjectOrder), t.sortKey, t.id") LIMIT ?
       """, arguments + [limit ?? -1]
     ) { Card(row: $0) }

@@ -31,6 +31,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     }
 
     struct Tally: Codable, Hashable, Sendable {
+        /// 等你的件数（`CueTally.waitingWorks`）：里面还有会话在问你的几件、只剩留给你的回复的几件
         var asks = 0
         var reply = 0
         var moving = 0

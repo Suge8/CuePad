@@ -81,12 +81,7 @@ public enum CueEnvelope {
 
     let active = input.board.active
     lines.append("在做 \(active.count) 件" + (active.isEmpty ? "" : "："))
-    lines += active.map { work in
-      switch work {
-      case .task(let item): "- \(boardLine(item, now: input.now, left: input.left, tiers: input.tiers, schedules: input.schedules))"
-      case .session(let session): "- \(sessionLine(session, now: input.now, left: input.left, tiers: input.tiers))"
-      }
-    }
+    lines += active.map { "- \(boardLine($0, now: input.now, left: input.left, tiers: input.tiers, schedules: input.schedules))" }
 
     lines += related(input.related)
 
@@ -181,7 +176,8 @@ public enum CueEnvelope {
   }
 
   static func boardLine(_ item: CueBoardItem, now: Date, left: [CueLeft], tiers: [String: CueTier], schedules: [CueMemoryLine]) -> String {
-    var parts = ["\(item.task.heading)（\(item.task.id.shortID)）"]
+    let name = item.name
+    var parts = ["\(name.title)（\(item.task.id.shortID)）"]
     if let line = schedules.first(where: { $0.task == item.task.id }) {
       if let repeats = line.repeats {
         parts.append("定时 \(CueScheduleWords.repeats(repeats))（做完这一次不 done）")
@@ -192,7 +188,7 @@ public enum CueEnvelope {
     if let progress = item.progress { parts.append("子任务 \(progress.done)/\(progress.total)") }
     guard item.leaves.count > 1 else {
       let leaf = item.leaves[0]
-      return (parts + leafParts(leaf, named: leaf.leaf.id == item.task.id ? nil : leaf.leaf.heading, now: now, left: left, tiers: tiers)).joined(separator: " · ")
+      return (parts + leafParts(leaf, named: name.step, now: now, left: left, tiers: tiers)).joined(separator: " · ")
     }
     parts.append("同时在做 \(item.leaves.count) 步：")
     return ([parts.joined(separator: " · ")] + item.leaves.map { leaf in
@@ -200,8 +196,9 @@ public enum CueEnvelope {
     }).joined(separator: "\n")
   }
 
+  /// 这一行前面已写着它归属的那件事的名字（`TaskName`），会话不再报自己的标题。
   static func sessionLine(_ session: SessionState, now: Date, left: [CueLeft], tiers: [String: CueTier]) -> String {
-    var parts = [sessionName(session), tierNote(CueTier.of(session, chosen: tiers)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
+    var parts = ["会话（\(session.shortID)）", tierNote(CueTier.of(session, chosen: tiers)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
     if session.isLeftToYou(left, tiers: tiers) { parts.append(leftNote) }
     if let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts.joined(separator: " · ")
@@ -250,9 +247,9 @@ public enum CueEnvelope {
 
   private static func where_(_ change: CueChange) -> String {
     guard let task = change.task else { return change.session.map(sessionName) ?? "" }
-    let base = "\(task.heading)（\(task.id.shortID)）" + (task.status == .done ? "（已完成）" : "")
-    guard let leaf = change.leaf, leaf.id != task.id else { return base }
-    return "\(base) › \(leaf.heading)"
+    let name = TaskName(task: task, step: change.leaf, session: change.session?.title)
+    let base = "\(name.title)（\(task.id.shortID)）" + (task.status == .done ? "（已完成）" : "")
+    return name.step.map { "\(base) › \($0)" } ?? base
   }
 
   /// 一问在 Cue 眼里的样子：能答的带上标识（`Question.tag`），say 作答时照抄回来，答的就是它看过的这一问。

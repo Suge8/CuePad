@@ -47,6 +47,7 @@ private struct SessionPageBody: View {
         let digest = shown
         let session = digest?.session ?? lastSeen
         let chat = derived.refresh(stored == nil ? nil : digest, at: services.speech)
+        let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title).or(place: session?.folder)
         Group {
             if workspace.layout == .wide {
                 reply(session, digest, chat)
@@ -55,8 +56,9 @@ private struct SessionPageBody: View {
                         if let session {
                             PaneHead {
                                 PaneTitle(
-                                    crumb: .init(digest?.project, in: workspace), title: digest?.title(at: services.speech) ?? session.title,
+                                    crumb: .init(digest?.project, in: workspace), title: name.title, step: name.step,
                                     handle: pane, close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
+                                    menu: { if secondary { menu(session, digest) } },
                                     marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
                                     tools: { if let route = workspace.session(in: column) { LivePreviewTool(session: route) } })
                             }
@@ -69,9 +71,9 @@ private struct SessionPageBody: View {
                 #if os(iOS)
                 reply(session, digest, chat)
                     .modifier(SessionHeader(
-                        follow: $follow, title: digest?.title(at: services.speech) ?? session?.title ?? "",
+                        follow: $follow, title: name.title,
                         menu: session.map { menu($0, digest, tier: digest?.tier) },
-                        detail: session.map { SessionSubtitle(session: $0, delivery: digest?.delivery, tier: digest?.tier, ending: ending(digest)) },
+                        detail: session.map { SessionSubtitle(session: $0, step: name.step, delivery: digest?.delivery, tier: digest?.tier, ending: ending(digest)) },
                         trailing: LivePhoneTool(session: id, zoom: zoom)))
                     .livePhoneCover(id, zoom: zoom)
                 #endif

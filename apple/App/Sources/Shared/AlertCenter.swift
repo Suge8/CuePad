@@ -103,6 +103,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         guard isAuthorized else { return }
         let content = UNMutableNotificationContent()
         content.title = alert.title
+        if let subtitle = alert.subtitle { content.subtitle = subtitle }
         content.body = alert.body
         content.userInfo = alert.route.userInfo
         content.threadIdentifier = alert.thread
@@ -203,12 +204,15 @@ struct AlertMessage {
     var route: AlertRoute
     var thread: String
     var title: String
+    /// 会话做的是一件事里的一步时，那一步（`TaskName.step`）
+    var subtitle: String?
     var body: String
 
     init(_ alert: SessionAlert) {
         let tap = AlertTap(kind: alert.kind, sessionState: alert.session)
         route = .session(tap)
         thread = tap.thread
+        subtitle = alert.name.step
         (title, body) = alert.content
     }
 

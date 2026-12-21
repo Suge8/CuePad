@@ -35,7 +35,7 @@ public enum WorkState: String, Sendable, CaseIterable {
 
   public var hasPendingWork: Bool { isWorking || self == .waitingForUser }
 
-  var isStopped: Bool { self == .settled || self == .waitingForUser || self == .error || self == .interrupted }
+  public var isStopped: Bool { self == .settled || self == .waitingForUser || self == .error || self == .interrupted }
 }
 
 extension WorkState {

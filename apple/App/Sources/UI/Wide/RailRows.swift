@@ -161,20 +161,21 @@ struct RailSessions: View, Equatable {
     }
 
     var body: some View {
-        let rows = SessionRailRows(data, pulse: workspace.pulse)
+        let rows = SessionRailRows(data, pulse: workspace.pulse, at: workspace.services.speech)
         let byProject = rows.byProject
-        let cap = waitingCap.flatMap { rows.waiting.count > $0 + 1 ? $0 : nil }
+        let cards = rows.waitCards
+        let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }
         let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
         ScrollView {
             VStack(spacing: Chrome.groupGap) {
                 if !rows.waiting.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
-                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: rows.waiting.count, countInk: TaskBoard.Column.waiting.countInk(palette))
+                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: data.waitingCount, countInk: TaskBoard.Column.waiting.countInk(palette))
                             .railGroupHeader()
-                        ForEach(rows.waiting.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
+                        ForEach(cards.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
                         if let cap {
-                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : rows.waiting.count - cap, lead: Chrome.icon) {
+                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : cards.count - cap, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
                             }
                         }
@@ -202,7 +203,7 @@ struct RailSessions: View, Equatable {
             if case .project(let id)? = route, !expanded.contains(id) { expand { $0.insert(id) } }
         }
         .onChange(of: marked) { old, new in
-            let opened = new.subtracting(old).subtracting(SessionRailRows(data, pulse: workspace.pulse).waiting.map(\.id))
+            let opened = new.subtracting(old).subtracting(SessionRailRows(data, pulse: workspace.pulse, at: workspace.services.speech).waiting.map(\.id))
             guard !opened.isEmpty else { return }
             let store = services.store
             workspace.attempt {
@@ -214,8 +215,8 @@ struct RailSessions: View, Equatable {
         }
     }
 
-    private func cell(_ item: SessionRailRows.Item) -> some View {
-        SessionRailCell(item: item, selected: marked.contains(item.id), open: open)
+    private func cell(_ card: SessionRailRows.WaitCard) -> some View {
+        RailWaitCard(items: card.items, marked: marked, open: open)
             .transition(.asymmetric(insertion: Motion.surface(from: .top, reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield)))
     }
 

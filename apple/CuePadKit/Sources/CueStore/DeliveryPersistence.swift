@@ -26,15 +26,8 @@ extension CueStore {
           AND \(DeliveryRequest.dispatchDeadlineSQL("r")) > ?
           AND NOT (\(Self.abandonedDelivery))
         """, [host, deadline, stamp, id, timing.now()])
-      guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id) else { return nil }
-      guard try permitsTaskSessionEnd(claimed) else {
-        try applyDeliveryOutcome(claimed, .failed(ShownText(CueStoreError.sessionInUse(claimed.target.name))), at: timing.now())
-        return nil
-      }
-      if !claimed.isFromCue, let mode = claimed.mode.known, DeliveryMode.toSession.contains(mode),
-        claimed.target.kind == .known(.piSession), let session = claimed.target.ref {
-        try reopenTasks(spokenToIn: session, before: claimed.createdAt)
-      }
+      guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id), try stillSleeps(claimed) else { return nil }
+      try reopenTasks(spokenBy: claimed, before: claimed.createdAt)
       if claimed.mode == .known(.end) {
         claimed.coveredEndRequests = [claimed.id]
         if claimed.end == .explicit, let session = claimed.target.ref {
@@ -48,10 +41,20 @@ extension CueStore {
     }
   }
 
+  /// 他撤回或划掉的：删掉那条请求，为它建的空任务没用上会话就一起删。带着卡的是删卡时撤的开会话请求（`withdrawUnclaimedLaunches`）：
+  /// 只撤请求。那句话删卡的那台在删的同一次写入里已写回卡上、随卡同步过来；这里再写一次会晚于删卡，后写的赢，删掉的那件回到看板。
   func settleWithdrawal(_ request: DeliveryRequest, on host: String) throws {
     try write {
       guard try find(DeliveryRequest.self, request.id)?.status == request.status else { return }
-      let removed = try UUID(uuidString: request.content).map { try removeUnstartedDelivery($0, locallyOn: host) || removeFailedDelivery($0) } ?? false
+      let target = try UUID(uuidString: request.content).flatMap { try find(DeliveryRequest.self, $0) }
+      let removed: Bool
+      if request.cardID != nil, let launch = target, launch.mode == .known(.start) {
+        removed = try removeUnstartedDelivery(launch.id, locallyOn: host)
+      } else {
+        removed = try target.map {
+          try removeUnstartedDelivery($0.id, locallyOn: host, withdrawn: true) || removeFailedDelivery($0.id, withdrawn: true)
+        } ?? false
+      }
       try applyDeliveryOutcome(request, removed ? .succeeded : .failed(DeliveryRequest.withdrawRefused), at: timing.now())
     }
   }
@@ -75,7 +78,9 @@ extension CueStore {
       WHERE id = ? AND status = ? AND status != ?
       """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, replied, stamp, id, request.status.rawValue,
             status.rawValue])
-    guard db.changes > 0, status == .succeeded else { return }
+    guard db.changes > 0 else { return }
+    if status == .failed { try revertLaunch(request) }
+    guard status == .succeeded else { return }
     try reconcileDeliveredCards(deliveries: [id])
     guard let request = try find(DeliveryRequest.self, id), !request.isFromCue, let answer = request.answer, let session = request.target.ref
     else { return }
@@ -86,10 +91,11 @@ extension CueStore {
         deliveryID: id, question: answer.question, shownText: answer.value.shown))
   }
 
+  /// 点名结束作废排在它前面、还没执行的话；随任务休眠不作废任何话（有话在路上时宿主不请它）。
   private static let endedLater = """
     r.mode IN (\(sqlList(DeliveryMode.requiresReadySession.sorted { $0.rawValue < $1.rawValue }))) AND
       EXISTS (SELECT 1 FROM deliveryRequests AS e WHERE e.hostID = r.hostID AND e.targetKind = r.targetKind
-        AND e.targetRef = r.targetRef AND e.mode = 'end' AND e.status <> '\(DeliveryStatus.failed.rawValue)' AND e.rowid > r.rowid)
+        AND e.targetRef = r.targetRef AND \(DeliveryRequest.explicitEndSQL("e")) AND e.status <> '\(DeliveryStatus.failed.rawValue)' AND e.rowid > r.rowid)
     """
 
   private static let abandonedDelivery = """

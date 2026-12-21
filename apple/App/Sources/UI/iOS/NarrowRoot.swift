@@ -178,7 +178,7 @@ private struct NarrowCue: View {
             .background(palette.desk.ignoresSafeArea())
             .overlay {
                 if !DebugHooks.still {
-                    SessionSpine(rows: SessionRailRows(workspace.services.sessionFeed.rail, pulse: workspace.pulse)) { session in
+                    SessionSpine(rows: SessionRailRows(workspace.services.sessionFeed.rail, pulse: workspace.pulse, at: workspace.services.speech)) { session in
                         workspace.openSession(session.id, sessionID: session.sessionID)
                     }
                     .safeAreaPadding(.top, CueHeader.height + Bars.contentGap)

@@ -18,7 +18,17 @@ extension AttributedString {
     }
 }
 
+extension String {
+    /// 行内 Markdown 去掉记号后的字；没有记号的原样返回，不用解析。
+    public var inlinePlain: String {
+        guard contains(where: InlineMarkdown.marks.contains) else { return self }
+        return String(AttributedString(inlineMarkdown: self).characters)
+    }
+}
+
 enum InlineMarkdown {
+    static let marks: Set<Character> = ["*", "_", "`", "[", "]", "\\", "<", "&", "~", "!"]
+
     /// 私用区字符：cmark 眼里既不是标点也不是空白，回复里也不会出现。
     static let filler: Unicode.Scalar = "\u{E000}"
 

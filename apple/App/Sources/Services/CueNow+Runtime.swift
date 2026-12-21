@@ -48,8 +48,11 @@ nonisolated struct RuntimeTimeline {
         var running = 0
         var delegating = 0
         var agents = 0
+        /// 等你的件数里少的（`CueNow.Tally`）；负的是多出来的：一件里在问的那步不算了、留给你的还在，它从"在问"挪到"新回复"
         var asks = 0
         var reply = 0
+        /// 这件事里不再等你的会话（`Work.held`）
+        var held = 0
         var pending = 0
         var visible: String?
         var unknown = 0
@@ -90,7 +93,7 @@ nonisolated struct RuntimeTimeline {
 
     init(_ digest: CueDigest, at moment: Speech.Moment) {
         let source = digest.tally
-        tally = CueNow.Tally(asks: source.waiting.count, reply: source.replies.count)
+        tally = CueNow.Tally()
         advancing = source.advancing.count
         subagents = 0
         agentCount = CueAgents.count(in: source.works)
@@ -99,18 +102,10 @@ nonisolated struct RuntimeTimeline {
         for work in source.works {
             let index = works.count
             let states = work.sessions
-            let name: String, since: Date, handoffs: [DeliveryRequest]
-            switch work {
-            case .task(let item):
-                name = item.task.title
-                since = states.map(\.stateSince).max() ?? item.leaves.map(\.since).min() ?? item.task.modifiedAt
-                handoffs = item.leaves.flatMap(\.handoffs)
-            case .session(let session):
-                name = session.title.isEmpty ? String(localized: "会话") : session.title
-                since = session.stateSince
-                handoffs = []
-            }
-            var entry = Work(id: work.id, name: name, since: since)
+            let name = CueNow.title(work.name)
+            let since = states.map(\.stateSince).max() ?? work.leaves.map(\.since).min() ?? work.task.modifiedAt
+            let handoffs = work.leaves.flatMap(\.handoffs)
+            var entry = Work(id: "task/\(work.id.uuidString)", name: name, since: since)
             for request in handoffs {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
@@ -153,22 +148,23 @@ nonisolated struct RuntimeTimeline {
             works.append(entry)
         }
         func owner(_ task: UUID?, _ session: SessionState) -> Int? {
-            source.works.firstIndex { CueTally.holds($0, task: task, session: session.sessionID) }
+            source.works.firstIndex { $0.id == task }
         }
         for waiting in source.waiting {
             let session = waiting.session, index = owner(waiting.task, session)
             if let index { works[index].held += 1 }
             if let due = session.runtimeUntil {
-                events[due, default: []].append(Removal(work: index, asks: 1, visible: waiting.id))
+                events[due, default: []].append(Removal(work: index, held: 1, visible: waiting.id))
             }
         }
         for reply in source.replies {
             let index = owner(reply.task, reply.session)
             if let index { works[index].held += 1 }
             if let due = reply.session.runtimeUntil {
-                events[due, default: []].append(Removal(work: index, reply: 1, visible: reply.id))
+                events[due, default: []].append(Removal(work: index, held: 1, visible: reply.id))
             }
         }
+        for work in source.waitingWorks { count(work) }
         for work in works {
             tally.moving += work.moving
             tally.delegating += work.delegated
@@ -181,6 +177,20 @@ nonisolated struct RuntimeTimeline {
         waiting = source.waiting.map { ($0.session.runtimeUntil, CueNow.wait($0)) }
         dates = events.keys.sorted()[...]
         freezeTimes()
+    }
+
+    /// 等你按件数（`CueTally.waitingWorks`）：一件里还有会话在问就算"在问"，只剩留给你的算"新回复"；会话的在线记录到期就不算它（`runtimeUntil`），
+    /// 一件的会话都到期了这件才少一件。
+    private mutating func count(_ work: CueTally.WaitingWork) {
+        func until(_ sessions: [SessionState]) -> Date { sessions.map { $0.runtimeUntil ?? .distantFuture }.max() ?? .distantPast }
+        let asks = until(work.asking), replies = until(work.replies)
+        if asks > .distantPast {
+            tally.asks += 1
+            if asks < .distantFuture { events[asks, default: []].append(Removal(asks: 1, reply: replies > asks ? -1 : 0)) }
+        } else {
+            tally.reply += 1
+        }
+        if replies > asks, replies < .distantFuture { events[replies, default: []].append(Removal(reply: 1)) }
     }
 
     private mutating func freezeTimes() {
@@ -243,7 +253,7 @@ nonisolated struct RuntimeTimeline {
             works[index].running -= removal.running
             works[index].delegating -= removal.delegating
             works[index].agents -= removal.agents
-            works[index].held -= removal.asks + removal.reply
+            works[index].held -= removal.held
             works[index].pending -= removal.pending
             works[index].unknown += removal.unknown
             if removal.unknown > 0 {

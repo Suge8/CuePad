@@ -14,7 +14,7 @@ public struct SessionHistory: Sendable, Equatable {
     public var thinking: String?
 
     public var displayName: String {
-        SessionName.display(name: name, firstMessage: firstMessage, folder: cwd.map { URL(filePath: $0).lastPathComponent } ?? "")
+        SessionName.display(name: name, firstMessage: firstMessage)
     }
 }
 

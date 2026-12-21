@@ -97,8 +97,8 @@ extension CueStore {
             }),
             home: DefaultProjectSnapshot(
                 name: home?.name ?? "",
-                cards: latest.map {
-                    DefaultProjectSnapshot.Card(id: $0.id, title: $0.heading, modifiedAt: $0.modifiedAt)
+                cards: try latest.map {
+                    DefaultProjectSnapshot.Card(id: $0.id, title: $0.isTask ? try name(of: $0).title : $0.heading, modifiedAt: $0.modifiedAt)
                 },
                 total: cards.count,
                 cover: home.map { ProjectCover(ProjectIcon(stored: $0.icon)).rawValue }))

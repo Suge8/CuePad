@@ -79,7 +79,7 @@ public enum CLI {
         kind: .noLibrary,
         message: "no CuePad library at \(location.databaseURL.path): open CuePad.app once first, or point \(LibraryLocation.environmentKey) at an isolated directory")
     }
-    do { return try CueStore(location: location) } catch {
+    do { return try CueStore(location: location, host: environment[CueStore.hostEnvironmentKey]) } catch {
       throw CLIError(kind: .store, message: "can't open the library at \(location.databaseURL.path): \(error)")
     }
   }

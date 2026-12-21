@@ -36,32 +36,36 @@ import Testing
     let codex = try await store.createTask("改文案")
     try await store.linkCard(codex.id, toSession: "codex-1")
     try await recorder.update(sessionID: "codex-1", state: .settled, agent: .codex)
-    #expect(try await store.finishTask(codex.id, evidence: ["文案改好了"]).ended.isEmpty)
+    #expect(try await store.finishTask(codex.id, evidence: ["文案改好了"]).sleeping.map(\.sessionID) == ["codex-1"], "做完的事，它的会话随之休眠")
+    #expect(try await store.deliveryRequests(toSession: "codex-1").contains { $0.mode == .known(.end) })
     #expect(try await store.card(codex.id)?.status == .done)
   }
 
-  @Test func 绑定_只绑叶子_改绑后原来的会话留作用过的_解绑不改任务状态() async throws {
+  @Test func 绑定_只绑叶子_会话在做有名的事时绑不上别的_改绑后原来的会话留作用过的_解绑不改任务状态() async throws {
     let project = try await store.createProject(name: "圆桌", color: "#111")
     let first = try await store.createTask("修乱序", in: project.id)
     let second = try await store.createTask("改文案", in: project.id)
     let recorder = StateRecorder(store: store, hostID: "mac")
-    for session in ["s1", "s2", "s3"] { try await recorder.update(sessionID: session, state: .settled, projectID: project.id) }
+    for session in ["s1", "s2", "s3", "s4"] { try await recorder.update(sessionID: session, state: .settled, projectID: project.id) }
     try await store.bindSession("s1", to: first.id)
-    try await store.bindSession("s1", to: second.id)
+    await #expect(throws: CueStoreError.sessionTaken("修乱序")) { try await store.bindSession("s1", to: second.id) }
+    try await store.bindSession("s2", to: second.id)
     #expect(try await store.card(second.id)?.status == .inProgress)
 
-    try await store.bindSession("s2", to: first.id)
-    #expect(try await store.card(first.id)?.piSessionID == "s2")
-    #expect(Set(try await store.tasks(boundTo: "s1").map(\.task.id)) == [first.id, second.id])
+    try await store.bindSession("s3", to: first.id)
+    #expect(try await store.card(first.id)?.piSessionID == "s3")
+    #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id], "换下来的会话留作用过的")
     try await store.unbindSession(from: second.id)
-    #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id])
+    #expect(try await store.tasks(boundTo: "s2").map(\.task.id) == [second.id], "解绑同改绑：解下来的会话留作用过的")
+    #expect(try await store.card(second.id)?.piSessionID == nil)
+    #expect(try await store.deliveryRequests(toSession: "s2").contains { $0.mode == .known(.end) }, "解下来的会话闲着：随之休眠")
     #expect(try await store.card(second.id)?.status == .inProgress)
 
     let step = try await store.createTask("复现", under: second.id)
-    await #expect(throws: CueStoreError.notALeaf) { try await store.bindSession("s3", to: second.id) }
-    await #expect(throws: CueStoreError.notATask) { try await store.bindSession("s3", to: try await store.createCard(body: "灵感").id) }
-    try await store.bindSession("s3", to: step.id)
-    #expect(try await store.tasks(boundTo: "s3").map { [$0.task.id, $0.parent?.id] } == [[step.id, second.id]])
+    await #expect(throws: CueStoreError.notALeaf) { try await store.bindSession("s4", to: second.id) }
+    await #expect(throws: CueStoreError.notATask) { try await store.bindSession("s4", to: try await store.createCard(body: "灵感").id) }
+    try await store.bindSession("s4", to: step.id)
+    #expect(try await store.tasks(boundTo: "s4").map { [$0.task.id, $0.parent?.id] } == [[step.id, second.id]])
   }
 
   @Test func 能绑的叶子_没完成_没绑会话_子任务带上级() async throws {

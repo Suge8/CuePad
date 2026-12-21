@@ -119,7 +119,7 @@ nonisolated private struct ScheduleShown: Equatable, Sendable {
     static func read(_ store: isolated CueStore) throws -> ScheduleShown {
         let schedules = try store.cueSchedules()
         var tasks: [UUID: String] = [:]
-        for id in Set(schedules.compactMap(\.line.task)) { tasks[id] = try store.card(id)?.heading }
+        for id in Set(schedules.compactMap(\.line.task)) { tasks[id] = try store.card(id).map { try store.name(of: $0).title } }
         return ScheduleShown(schedules: schedules, tasks: tasks)
     }
 }

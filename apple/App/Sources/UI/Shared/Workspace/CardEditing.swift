@@ -76,7 +76,7 @@ final class CardEditing {
     }
 
     func leave() {
-        workspace.leaveEditing(cardID, flush: autosave, heading: CueSummary.title(of: initialText))
+        workspace.leaveEditing(cardID, flush: autosave)
         #if os(iOS)
         if let flushToken { workspace.services.removeBackgroundFlush(flushToken) }
         flushToken = nil

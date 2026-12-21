@@ -106,6 +106,7 @@ extension StateRecorder {
     agent: AgentKind? = nil, process: SessionProcess? = nil
   ) async throws -> AlertKind? {
     var snapshot = latest(sessionID) ?? SessionSnapshot(sessionID: sessionID, state: state, times: SessionTimes(stateSince: timing.now(), busySince: nil))
+    if snapshot.state != state { snapshot.times.stateSince = timing.now() }
     snapshot.state = state
     snapshot.detail = detail
     snapshot.failure = failure

@@ -1623,6 +1623,22 @@
         }
       }
     },
+    "再加一段开源经历" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a section on open-source work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再加一段开源经历"
+          }
+        }
+      }
+    },
     "再把评审计费额度拆成两步" : {
       "localizations" : {
         "en" : {
@@ -1683,6 +1699,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写一段提交说明"
+          }
+        }
+      }
+    },
+    "写提交说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the commit message"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写提交说明"
+          }
+        }
+      }
+    },
+    "写提交说明\n按改动写一段提交说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the commit message\nDescribe the changes in a commit message"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写提交说明\n按改动写一段提交说明"
           }
         }
       }
@@ -1955,6 +2003,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原型：三个视觉方向\n\n桌面、看板、流。"
+          }
+        }
+      }
+    },
+    "发版 1.5" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release 1.5"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发版 1.5"
           }
         }
       }
@@ -3639,6 +3703,22 @@
         }
       }
     },
+    "开源经历放在项目经历前面吗？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put open-source work before projects?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开源经历放在项目经历前面吗？"
+          }
+        }
+      }
+    },
     "录屏.mov" : {
       "localizations" : {
         "en" : {
@@ -3799,6 +3879,22 @@
         }
       }
     },
+    "打 1.5 的标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag 1.5"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打 1.5 的标签"
+          }
+        }
+      }
+    },
     "打磨手机 Cue 顶栏" : {
       "localizations" : {
         "en" : {
@@ -3955,6 +4051,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把登录回调改走统一网关，改完跑一遍集成测试"
+          }
+        }
+      }
+    },
+    "把登录页的报错文案改成中文" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate the login page error messages into Chinese"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把登录页的报错文案改成中文"
           }
         }
       }
@@ -4231,6 +4343,22 @@
         }
       }
     },
+    "按指针位置算缩放锚点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compute the zoom anchor from the pointer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按指针位置算缩放锚点"
+          }
+        }
+      }
+    },
     "按提交记录写更新说明" : {
       "localizations" : {
         "en" : {
@@ -4275,6 +4403,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按首次加入时间排序，把断言也改了，再跑一遍"
+          }
+        }
+      }
+    },
+    "挪到新分支" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to a new branch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挪到新分支"
+          }
+        }
+      }
+    },
+    "挪到新分支\n把这批改动挪到新分支上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to a new branch\nMove these changes onto a new branch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挪到新分支\n把这批改动挪到新分支上"
           }
         }
       }
@@ -5095,6 +5255,22 @@
         }
       }
     },
+    "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The log shows errSecItemNotFound: the token was written to a different access group. Context is nearly full, so continue in a new session."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。"
+          }
+        }
+      }
+    },
     "旧方案：轮询会话状态" : {
       "localizations" : {
         "en" : {
@@ -5683,6 +5859,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "测试都过了就部署到预发环境"
+          }
+        }
+      }
+    },
+    "海报换成横版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make the poster landscape"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海报换成横版"
           }
         }
       }
@@ -6487,6 +6679,22 @@
         }
       }
     },
+    "简历压成一页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit the résumé on one page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简历压成一页"
+          }
+        }
+      }
+    },
     "类型检查" : {
       "localizations" : {
         "en" : {
@@ -6835,6 +7043,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "补了「6 人同时重连顺序不变」，在跑"
+          }
+        }
+      }
+    },
+    "补触控板捏合的用例" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add trackpad pinch cases"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补触控板捏合的用例"
           }
         }
       }
@@ -8147,6 +8371,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重连过 · 位置没变"
+          }
+        }
+      }
+    },
+    "钥匙串读不到令牌" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keychain can’t read the token"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串读不到令牌"
+          }
+        }
+      }
+    },
+    "钥匙串读不到令牌，先查日志" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The keychain can’t read the token. Check the logs first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串读不到令牌，先查日志"
           }
         }
       }

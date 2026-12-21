@@ -233,7 +233,7 @@ struct SearchPalette: View {
         let hit = Hit.session(session.sessionID), isSelected = selection == hit
         return SessionRow(
             session: session, project: workspace.catalog?.project(session.projectID), delivery: sessions.deliveries[session.sessionID],
-            undelivered: sessions.undelivered[session.sessionID] ?? 0).equatable()
+            task: sessions.tasks[session.sessionID], undelivered: sessions.undelivered[session.sessionID] ?? 0).equatable()
             .padding(.vertical, Spacing.item)
             .contentShape(.rect)
             .row(selected: isSelected)
@@ -332,7 +332,9 @@ struct SearchPalette: View {
             .frame(maxHeight: .infinity, alignment: .top)
         } else if let session = selectedSession {
             VStack(alignment: .leading, spacing: Spacing.group) {
-                Text(SessionRename.title(of: session, request: nil, at: services.speech)).font(Typography.previewTitle).foregroundStyle(palette.ink)
+                let name = TaskName(sessions?.tasks[session.sessionID], session: session.title)
+                    .or(place: session.place(in: workspace.catalog?.project(session.projectID)))
+                Text(name: name.title, step: name.step, font: Typography.meta, ink: palette.ink3).font(Typography.previewTitle).foregroundStyle(palette.ink)
                 Text(Dotted(workspace.catalog?.project(session.projectID)?.shownName, DateLabel.short(session.stateSince)))
                     .font(Typography.meta).foregroundStyle(palette.ink3)
                 if let prompt = session.pendingPrompt ?? session.lastPrompt {

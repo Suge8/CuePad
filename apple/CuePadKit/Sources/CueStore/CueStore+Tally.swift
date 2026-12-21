@@ -4,10 +4,12 @@ public struct CueTally: Equatable, Sendable {
   public struct Wait: Identifiable, Equatable, Sendable {
     public var session: SessionState
     public var task: UUID?
+    public var name: TaskName
 
-    public init(session: SessionState, task: UUID?) {
+    init(session: SessionState, owner: (task: Card, leaf: Card)?) {
       self.session = session
-      self.task = task
+      task = owner?.task.id
+      name = TaskName(owner: owner, session: session.title)
     }
 
     public var id: String { "session/\(session.sessionID)" }
@@ -16,28 +18,22 @@ public struct CueTally: Equatable, Sendable {
   public struct Reply: Identifiable, Equatable, Sendable {
     public var session: SessionState
     public var task: UUID?
+    public var name: TaskName
 
-    public init(session: SessionState, task: UUID?) {
+    init(session: SessionState, owner: (task: Card, leaf: Card)?) {
       self.session = session
-      self.task = task
+      task = owner?.task.id
+      name = TaskName(owner: owner, session: session.title)
     }
 
     public var id: String { "reply/\(session.sessionID)" }
   }
 
-  public var works: [CueWork]
-  public var advancing: [CueWork] { works.filter { held(of: $0) == 0 } }
+  public var works: [CueBoardItem]
+  public var advancing: [CueBoardItem] { works.filter { held(of: $0) == 0 } }
 
-  public func held(of work: CueWork) -> Int {
-    waiting.count { Self.holds(work, task: $0.task, session: $0.session.sessionID) }
-      + replies.count { Self.holds(work, task: $0.task, session: $0.session.sessionID) }
-  }
-
-  public static func holds(_ work: CueWork, task: UUID?, session: String) -> Bool {
-    switch work {
-    case .task(let item): item.id == task
-    case .session(let state): state.sessionID == session
-    }
+  public func held(of work: CueBoardItem) -> Int {
+    waiting.count { $0.task == work.id } + replies.count { $0.task == work.id }
   }
   public var waiting: [Wait]
   public var replies: [Reply]
@@ -45,7 +41,7 @@ public struct CueTally: Equatable, Sendable {
     Set(waiting.compactMap(\.task) + replies.compactMap(\.task))
   }
 
-  public init(works: [CueWork], waiting: [Wait], replies: [Reply]) {
+  public init(works: [CueBoardItem], waiting: [Wait], replies: [Reply]) {
     self.works = works
     self.waiting = waiting
     self.replies = replies
@@ -61,13 +57,13 @@ extension CueStore {
     let owners = try sessionOwners(replying.map(\.sessionID))
     let board = try cueBoard()
     return CueTally(
-      works: CueBoard(tasks: board.tasks, sessions: try notEnding(board.sessions)).inProgress, waiting: waiting, replies: replying.map { CueTally.Reply(session: $0, task: owners[$0.sessionID]?.task.id) })
+      works: board.inProgress, waiting: waiting, replies: replying.map { CueTally.Reply(session: $0, owner: owners[$0.sessionID]) })
   }
 
   public func cueWaiting() throws -> [CueTally.Wait] {
     let sessions = try sessionsAskingYou()
     let owners = try sessionOwners(sessions.map(\.sessionID))
-    return sessions.map { CueTally.Wait(session: $0, task: owners[$0.sessionID]?.task.id) }
+    return sessions.map { CueTally.Wait(session: $0, owner: owners[$0.sessionID]) }
   }
 
   public func sessionOwners(_ sessionIDs: [String]) throws -> [String: (task: Card, leaf: Card)] {
