@@ -23,7 +23,7 @@ struct AnswerLineTests {
         let executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
         defer { await executor.stop() }
 
-        let request = try await app.services.answer(.option("另存为 feed-full.xml"), to: session)
+        let request = try await app.services.answer(.option("另存为 feed-full.xml"), to: question, in: session)
         _ = try await store.requestAnswer(Answer(promptID: "p-1", value: .option("覆盖"), question: question.text), to: session.target, on: "mac", cue: true)
         try await store.writeTranscript(SessionTranscript(
             sessionID: "s", messages: [ChatMessage(sessionID: "s", entryID: "u2", seq: 2, role: .user, text: "顺便把 Atom 也输出", at: .now.addingTimeInterval(30))],

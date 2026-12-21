@@ -149,7 +149,7 @@ struct QuestionCard: View {
 
     var body: some View {
         Callout(.asking, text: question.text, docked: true) {
-            WaitAnswer(session: session)
+            WaitAnswer(session: session, question: question)
         }
     }
 }

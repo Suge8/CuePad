@@ -14,6 +14,8 @@ nonisolated struct DebugArgs: Decodable {
     /// 它的 AGENTS.md 是一份目录地图，Pi 自己写了全局规则，Claude Code 没有，Codex 的是空文件
     let agentLibrary: String?
     let alertStatus: String?
+    /// `-CuePadApprovals YES`（配 `-CuePadDemo YES -CuePadDemoMac YES`）：approvals 会话挂着两条连着的批准（`DebugScene+Approvals.swift`）
+    let approvals: Bool
     /// `-CuePadAllKinds YES|<批数>`（配 `-CuePadDemo YES -CuePadScene session -CuePadSession scratch`）：scratch 会话里发每种类型各一份的交付物、一个 3D 模型与一张"下载中"，两份一批
     let allKinds: String?
     /// `-CuePadAtlas <WorkState>`：atlas 会话此刻的状态

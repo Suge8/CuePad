@@ -15,7 +15,7 @@ struct AnswerSurvivesTests {
         try await recorder.update(sessionID: "s", state: .waitingForUser, title: "homepage", question: question)
         let session = try #require(try await store.cueWaiting().first).session
 
-        let request = try await app.services.answer(.option("另存"), to: session)
+        let request = try await app.services.answer(.option("另存"), to: question, in: session)
         try await store.requestDelivery("顺便把 Atom 也输出", to: session.target, on: "mac")
         #expect(try await store.deliveryRequests(toSession: "s").map(\.mode.known) == [.answer, .send])
         app.services.sessionFeed.apply(try await SessionFeed.Page.read(from: store), at: .always())

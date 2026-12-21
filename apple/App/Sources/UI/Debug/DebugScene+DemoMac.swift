@@ -63,6 +63,7 @@ extension DebugScene {
         await running("演示 Mac 接手") {
             let executor = DeliveryExecutor(store: store, hostID: host, onIssue: { abandon("演示 Mac 读写库", $0) }) { request, _ in
                 await reachable()
+                await running("演示 Mac 顶上下一条批准") { try await nextApproval(after: request, store) }
                 await Task.wait(for: .seconds(2.2))
                 let outcome = await demoMacOutcome(request, host: host, store: store)
                 if case .succeeded = outcome { Task { await running("演示 Mac 回一轮") { try await playRound(for: request.id, store: store, host: host) } } }
