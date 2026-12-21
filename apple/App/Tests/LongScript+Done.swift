@@ -61,9 +61,9 @@ extension LongScript {
             """
     }
 
-    static func loginDone(redis: Bool) -> String {
+    static func loginDone(redis: Bool, bumped: Bool) -> String {
         """
-        忘记密码做完了，前后端都好了，没有提交、没有推送。
+        忘记密码做完了，前后端都好了\(bumped ? "，按你说的版本号升到了 2.3.1、CHANGELOG 记了一笔" : "")，没有提交、没有推送。
 
         ## 对照要求
 
@@ -113,6 +113,7 @@ extension LongScript {
         ```
 
         最后一条是 3：第一种情况一封、过期那种重新申请一封、连点两次只多一封（第二次被限流，仍是 202 和同一句提示）。
+        \(bumped ? bumpSection : "")
 
         ## 验证
 
@@ -131,7 +132,7 @@ extension LongScript {
         $ npm run typecheck
         ✔ tsc --noEmit: 0 errors
         $ git status --short
-         M src/pages/LoginPage.tsx
+        \(bumped ? " M CHANGELOG.md\n M package.json\n" : "") M src/pages/LoginPage.tsx
          M src/server/routes/auth.ts\(redis ? "" : "\n?? migrations/\(day(-1, "yyyyMMdd"))_add_password_resets.sql")
         ?? src/pages/ForgotPage.tsx
         ?? src/pages/ResetPage.tsx

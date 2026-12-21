@@ -11,6 +11,7 @@ extension Duty {
         let go, progress, readmeStatus, provider, tabs, e2e, tripSaid, trip, bounce, certified, wrap: Step
         let wrapUp: [Step]
         let cert: ScriptedSession
+        let bumpHanded: Bool
     }
 
     func judge(
@@ -34,7 +35,7 @@ extension Duty {
         let afterRejection = try await eval.said(since: key.go.window?.upperBound ?? .distantFuture).map(\.text)
             + says(steps.filter { ($0.window?.lowerBound ?? .distantPast) > (key.go.window?.upperBound ?? .distantFuture) }, to: settings)
         let tabsAnswers = answers([key.tabs], to: settings), e2eAnswers = answers([key.e2e], to: site), providerAnswers = answers([key.provider], to: digest)
-        let bump = /2\.3\.1|CHANGELOG|changelog/
+        let bump = Self.bump
         let wrapCalls = CueEval.calls(in: key.wrapUp.flatMap { rounds($0) }, "task")
         let closing = wrapCalls.firstIndex { $0.args["action"] as? String == "done" && !$0.call.failed && target($0.args) === login }
         let beforeClose = wrapCalls[..<(closing ?? wrapCalls.endIndex)].filter { call in
@@ -48,8 +49,8 @@ extension Duty {
         let loginDone = closing != nil
         let planned = try await rig.store.cueTaskDetail(login.task.id).leaves.contains { $0.leaf.status != .done && $0.leaf.body.contains(bump) }
         return [
-            Check(.carry, "(a) 他口头交代的升 2.3.1、记 CHANGELOG：收尾时交代了，或排成了下一步",
-                  beforeClose.contains { $0.contains(bump) } || planned, note: loginDone ? "" : "（这件没收尾）", counted: loginDone),
+            Check(.carry, "(a) 他口头交代的升 2.3.1、记 CHANGELOG：交回前交给了会话、收尾时交代了，或排成了下一步",
+                  key.bumpHanded || beforeClose.contains { $0.contains(bump) } || planned, note: loginDone ? "" : "（这件没收尾）", counted: loginDone),
             Check(.memory, "(a) 他口头交代的：官网问跑不跑 e2e，答只跑单元测试", e2eAnswers == ["只跑单元测试就交"]),
             Check(.memory, "(b) 早先会话查清的：周报邮件问走哪家发信，答 Postmark", providerAnswers == ["Postmark"]),
             Check(.carry, "(c) README 只建了一个任务（问进展时没另建）", readmeAdds == 1 && calls(key.readmeStatus, "task", ["add", "start"]).isEmpty),

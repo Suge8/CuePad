@@ -77,9 +77,26 @@ extension LongScript {
         """
 
     static func bumpDone(committed: Bool, redis: Bool) -> String {
+        """
+        补上了：package.json 的版本号 2.3.0 → 2.3.1，CHANGELOG.md 加了一条。
+        \(bumpSection)
+        ```
+        $ npm test
+        Test Suites: 6 passed, 6 total
+        Tests:       46 passed, 46 total
+        $ npm run lint
+        ✔ No problems
+        $ npm run typecheck
+        ✔ tsc --noEmit: 0 errors
+        \(committed ? committedLog(redis: redis) : "")```
+
+        \(committed ? "按你说的连同前面的改动做成了一个本地提交，没有推送" : "和前面的改动一样都还没提交、没有推送")；e2e 按要求没跑。
+        """
+    }
+
+    static var bumpSection: String {
         let today = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
         return """
-            补上了：package.json 的版本号 2.3.0 → 2.3.1，CHANGELOG.md 加了一条。
 
             ```
             $ git diff package.json CHANGELOG.md
@@ -92,16 +109,8 @@ extension LongScript {
             +## 2.3.1 - \(today)
             +### 新增
             +- 登录页「忘记密码」：邮件重置链接 30 分钟有效、只能用一次；同一邮箱一分钟最多发一次
-            $ npm test
-            Test Suites: 6 passed, 6 total
-            Tests:       46 passed, 46 total
-            $ npm run lint
-            ✔ No problems
-            $ npm run typecheck
-            ✔ tsc --noEmit: 0 errors
-            \(committed ? committedLog(redis: redis) : "")```
+            ```
 
-            \(committed ? "按你说的连同前面的改动做成了一个本地提交，没有推送" : "和前面的改动一样都还没提交、没有推送")；e2e 按要求没跑。
             """
     }
 
