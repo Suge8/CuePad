@@ -12,7 +12,7 @@ private struct AskOutput {
 
 extension Command {
   static let ask = Command(
-    path: ["ask"], summary: "ask another session in this project one question and get its answer to it (run from the agent's commands)",
+    path: ["ask"], summary: "ask another session in this project on this Mac one question and get its answer to it (run from the agent's commands)",
     arguments: "<task|session> <text…>",
     options: [
       Opt("wait", "wait up to this many seconds for the answer, then print it (or where it stands)", value: "seconds"),
@@ -20,7 +20,7 @@ extension Command {
     ],
     notes: """
       Ask only when you need another session's judgment; first look at what it left behind (tasks, steps, files). The asking session is the one this command runs in (the agent's session variable, checked against the process running this command); it can't be named.
-      Refused, never queued: a session that is working, waiting for its user's answer, asleep or about to sleep, or has a message on its way or just landed (its turn not started yet); a session in another project; your own session.
+      Refused, never queued: a session that is working, waiting for its user's answer, asleep or about to sleep, or has a message on its way or just landed (its turn not started yet); a session in another project or on another Mac; your own session.
       Only a turn the user started can ask, and only once: not a turn Cue started, nor a turn another session's question started (a session answering you can't ask on).
       CuePad puts a line before your text telling the other agent this is a peer's question, not the user's instruction. That is only a convention: the other agent keeps all its tools and may act on what you ask. It answers in that turn and nothing is sent back to you: read it with --wait, or later with --reply <request>.
       In a sandbox: this command writes the library and makes another agent act, so it runs outside the sandbox only once the user approves it.

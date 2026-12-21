@@ -28,7 +28,10 @@ public enum AskRefusal: Error, Equatable {
   case unconfirmedTurn
   case alreadyAsked
   case otherProject(String)
+  /// 收件会话不在发问的这台 Mac 上：来源说明那一行、只交给空闲的、不叫醒都在执行投送的那台 Mac 上做，那台是旧版时一样都不做
+  case otherMac(String)
   case asleep(String)
+  /// 这台 Mac 上的 CuePad 没在跑（在线记录过期），或会话报的状态这一版不认得
   case unconfirmed(String)
   case busy(String)
   case asking(String)
@@ -64,7 +67,7 @@ public struct AskReply: Equatable, Sendable {
 
 #if os(macOS)
 extension CueStore {
-  /// 会话 `asker` 里的 Agent 问同一项目里的会话 `target` 一句话：一条来源是 `asker` 的投送（mode send）。
+  /// 会话 `asker` 里的 Agent 问同一项目、同一台 Mac 上的会话 `target` 一句话：一条来源是 `asker` 的投送（mode send）。
   /// 发问的是哪条会话由调用的进程认（`caller` 要在那条会话的 Agent 进程之下）；只有他开的一轮能问、一轮只问一次；
   /// 只送给空闲的会话（在跑、在等回答、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
   public func ask(_ content: String, to target: String, from asker: String, caller: Int32) throws -> DeliveryRequest {
@@ -78,6 +81,7 @@ extension CueStore {
       guard let to = try sessionState(target) else { throw CueStoreError.notFound }
       let name = try shownName(of: to)
       guard let project = from.projectID, to.projectID == project else { throw AskRefusal.otherProject(name) }
+      guard to.hostID == from.hostID else { throw AskRefusal.otherMac(name) }
       if try to.state == .known(.ended) || ending(target) { throw AskRefusal.asleep(name) }
       guard to.state.known != nil, try runtimeIsConfirmed(to) else { throw AskRefusal.unconfirmed(name) }
       if to.state.isWorking { throw AskRefusal.busy(name) }

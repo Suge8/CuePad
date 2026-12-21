@@ -58,8 +58,10 @@ extension CLIError {
     case .unconfirmedTurn: "CuePad can't tell who started this turn (it didn't come through CuePad): only a turn the user started can ask; not asked"
     case .alreadyAsked: "this turn has already asked once: one question per turn; read that answer with cuepad ask --reply, or tell the user"
     case .otherProject(let name): "\"\(name)\" is in another project: only sessions in this project can be asked"
+    case .otherMac(let name):
+      "\"\(name)\" runs on another Mac: only sessions on this Mac can be asked (CuePad there might be an older version that would hand your question over as the user's words); not asked"
     case .asleep(let name): "\"\(name)\" is asleep or about to sleep; not woken, not asked. Look at what it left (cuepad task list, cuepad search) instead"
-    case .unconfirmed(let name): "can't confirm \"\(name)\"'s state (its Mac is offline or CuePad isn't running there); not asked"
+    case .unconfirmed(let name): "can't confirm \"\(name)\"'s state (CuePad isn't running on this Mac, or the session reports a state this version doesn't know); not asked"
     case .busy(let name): "\"\(name)\" is working; not interrupted, not queued. Ask again once it's idle"
     case .asking(let name): "\"\(name)\" is waiting for its user's answer (your question would be taken as the answer); not asked"
     case .talking(let name): "a message to \"\(name)\" is on its way or has just landed and its turn hasn't started; not queued. Ask again once it's idle"

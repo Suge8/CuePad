@@ -94,10 +94,13 @@ struct AskTests {
         #expect(later["status"] as? String == "answered" && later["reply"] as? String == "要分页，每页 50 条")
     }
 
-    @Test func 对方在干活_在等它的用户回答_在休眠_在别的项目时都不问_也不排队() async throws {
+    @Test func 对方在干活_在等它的用户回答_在休眠_在别的项目或别的Mac上时都不问_也不排队() async throws {
         let sessions = try await hosted("asker", "target")
         _ = try await rig.host.connect("elsewhere", cwd: "/other", pid: try shells.shell(of: "elsewhere").pid)
         try await eventually("elsewhere 进了库") { try await services.store.sessionState("elsewhere") != nil }
+        let project = try #require(try await services.store.sessionState("asker")?.projectID)
+        try await StateRecorder(store: services.store, hostID: "mac-other").update(
+            sessionID: "remote", state: .settled, title: "remote", projectID: project, hosted: true)
         try await userTalks("问问它们", to: "asker")
         let target = try #require(sessions["target"])
 
@@ -126,6 +129,8 @@ struct AskTests {
 
         let elsewhere = try await agentRuns("ask", "elsewhere", "你那边呢？", in: "asker").result()
         #expect(elsewhere.code == 1 && elsewhere.err.contains("another project"), "\(elsewhere)")
+        let remote = try await agentRuns("ask", "remote", "你那边呢？", in: "asker").result()
+        #expect(remote.code == 1 && remote.err.contains("another Mac"), "\(remote)")
 
         #expect(try await asks.isEmpty, "拒了就没有投送，不排队")
         #expect(target.messages.map(\.text) == ["先别动"] && rig.host.extensions["elsewhere"]?.messages.isEmpty == true, "只收到他那句")
