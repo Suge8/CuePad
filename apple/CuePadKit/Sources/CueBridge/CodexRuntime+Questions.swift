@@ -35,14 +35,11 @@ extension CodexRuntime {
     /// （`zsh -lc` 后面那段；codex-rs 的 `parse_command`）。`command` 是整个 argv 用 shlex 拼回的，引号被改写过，比不了脚本；
     /// 只拿它的开头认解释器（`<shell> -lc|-c <脚本>`，`Shell::derive_exec_args`）：模型能自己挑 shell（exec_command 的 `shell`），
     /// PowerShell 把弯引号也当引号，同一段字按它读会多跑命令，所以只认 zsh、bash、sh。
-    /// 命令要在会话的工作目录里跑：模型能另给目录（`workdir`），越出沙箱的 cuepad 往它的当前目录写（`live screenshot --out`）。
     private func preapproves(_ params: JSONValue, in session: Tracked) -> Bool {
         guard params["kind"]?.string ?? "command" == "command", let actions = params["commandActions"]?.array, actions.count == 1,
             actions[0]["type"]?.string == "unknown", let script = actions[0]["command"]?.string,
             let argv = params["command"]?.string?.split(separator: " ", maxSplits: 2), argv.count == 3,
-            ["zsh", "bash", "sh"].contains(URL(filePath: String(argv[0])).lastPathComponent), ["-c", "-lc"].contains(argv[1]),
-            let cwd = params["cwd"]?.string, let directory = bridge.session(id: session.id)?.cwd,
-            SessionBrief.isInside([directory], URL(filePath: cwd, directoryHint: .isDirectory))
+            ["zsh", "bash", "sh"].contains(URL(filePath: String(argv[0])).lastPathComponent), ["-c", "-lc"].contains(argv[1])
         else { return false }
         return brief.preapproves(script, writable: session.writable)
     }

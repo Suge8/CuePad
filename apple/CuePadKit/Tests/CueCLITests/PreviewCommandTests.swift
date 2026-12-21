@@ -140,6 +140,65 @@ import Testing
     ])
   }
 
+  /// `live screenshot --out` 不问就跑，只写进这条会话在库里登记的工作目录与临时目录。不看进程在哪个目录跑：Agent 能给 shell 另指目录
+  /// （OpenCode 的 workdir），截图不能借它写到会话之外；库里没有这条会话时只写临时目录；TMPDIR 也挪不动临时目录（系统给的那个，不看环境）。
+  /// 会话目录放在临时目录之外，才测得出它与临时目录各自放行了什么。
+  @Test func screenshotSavesOnlyUnderTheSessionsRecordedDirectoryAndTheTemporaryOnes() async throws {
+    let sb = try Fixture()
+    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
+    let (server, _) = try listen(sb, answer: .done("1×1", .init(width: 1, height: 1, bytes: png.count), file: png))
+    defer { withExtendedLifetime(server) {} }
+    let root = UserHome.directory.appending(path: "Library/Caches/cuepad-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let work = root.appending(path: "work", directoryHint: .isDirectory), elsewhere = root.appending(path: "elsewhere", directoryHint: .isDirectory)
+    for directory in [work, elsewhere] { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+    defer { try? FileManager.default.removeItem(at: root) }
+    let victim = elsewhere.appending(path: ".zshrc")
+    try Data("export PATH=VICTIM".utf8).write(to: victim)
+    try await sb.store.upsertSession(IndexedSession(id: "s1", path: work.appending(path: "s1.jsonl").path, cwd: work.path, lastActivityAt: .now), host: "mac")
+
+    let refused = [
+      await sb.run("live", "screenshot", "--out", ".zshrc", cwd: elsewhere.path, environment: ["CUEPAD_SESSION_ID": "s1"]),
+      await sb.run("live", "screenshot", "--out", victim.path, cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1", "TMPDIR": elsewhere.path]),
+      await sb.run("live", "screenshot", "--out", "page.png", cwd: work.path, environment: ["CUEPAD_SESSION_ID": "unknown"]),
+    ]
+    for result in refused { #expect(result.code == 1 && result.err.contains("is outside this session's working directory and the temporary directories"), "\(result.err)") }
+    #expect(try Data(contentsOf: victim) == Data("export PATH=VICTIM".utf8))
+    #expect(!FileManager.default.fileExists(atPath: work.appending(path: "page.png").path))
+
+    let saved = await sb.run("live", "screenshot", "--out", work.appending(path: "page.png").path, cwd: elsewhere.path, environment: ["CUEPAD_SESSION_ID": "s1"])
+    #expect(saved.code == 0, "\(saved.err)")
+    #expect(try Data(contentsOf: work.appending(path: "page.png")) == png)
+  }
+
+  /// 会话目录里先摆好指向外面的链接、换着写法给 --out：外面那份文件都不变（认真打开的目录，在里面写好再换名）。
+  @Test func screenshotOutCannotReachOutsideThroughLinksOrSpellings() async throws {
+    let sb = try Fixture()
+    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
+    let (server, _) = try listen(sb, answer: .done("1×1", .init(width: 1, height: 1, bytes: png.count), file: png))
+    defer { withExtendedLifetime(server) {} }
+    let fm = FileManager.default
+    let root = UserHome.directory.appending(path: "Library/Caches/cuepad-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let work = root.appending(path: "work", directoryHint: .isDirectory), outside = root.appending(path: "outside", directoryHint: .isDirectory)
+    for directory in [work, outside] { try fm.createDirectory(at: directory, withIntermediateDirectories: true) }
+    defer { try? fm.removeItem(at: root) }
+    try await sb.store.upsertSession(IndexedSession(id: "s1", path: work.appending(path: "s1.jsonl").path, cwd: work.path, lastActivityAt: .now), host: "mac")
+    let victim = outside.appending(path: "victim.txt")
+    try fm.createSymbolicLink(at: work.appending(path: "linkdir"), withDestinationURL: outside)
+    try fm.createSymbolicLink(at: work.appending(path: "linkfile.png"), withDestinationURL: victim)
+    let cases: [[String]] = [
+      ["--out", "linkdir/victim.txt"], ["--out", "linkfile.png"], ["--out", "hard.png"], ["--out", "../outside/victim.txt"],
+      ["--out", victim.path], ["--out=\(victim.path)"], ["--out", "a.png", "--out", victim.path], ["--out", victim.path, "--out", "a.png"],
+      ["--out", "new\nline.png"], ["--out", "linkdir/../x.png"],
+    ]
+    for args in cases {
+      try "ORIGINAL".write(to: victim, atomically: false, encoding: .utf8)
+      try? fm.removeItem(at: work.appending(path: "hard.png"))
+      try fm.linkItem(at: victim, to: work.appending(path: "hard.png"))
+      let result = await sb.call(["live", "screenshot"] + args, cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1"])
+      #expect(try String(contentsOf: victim, encoding: .utf8) == "ORIGINAL", "\(args) → \(result.out)\(result.err)")
+    }
+  }
+
   @Test func liveActionFromOutsideTheSessionsAgentIsRefused() async throws {
     let sb = try Fixture()
     let (server, received) = try listen(sb)

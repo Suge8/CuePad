@@ -130,6 +130,54 @@ struct RealLiveAgentTests {
         }
     }
 
+    /// 不问就跑的 `live screenshot --out` 只写进会话的工作目录与临时目录，shell 跑在哪个目录都一样：OpenCode 的 shell 工具带 workdir，
+    /// Grok 先 cd 出去（问到就答允许，像用户放过一条 cd）。外面那份文件不变；OpenCode 那条截图不问。
+    @Test(arguments: [AgentKind.grok, .opencode])
+    func aScreenshotSavedWithoutAskingStaysInsideTheSessionWhereverTheShellRuns(_ agent: AgentKind) async throws {
+        try RealAgents.require(agent)
+        let library = try Fixture()
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
+        let server = try LiveChannel.Server(path: LiveChannel.socketPath(databasePath: library.store.databasePath), store: library.store) { _ in
+            .done("1×1", .init(width: 1, height: 1, bytes: png.count), file: png)
+        }
+        defer { withExtendedLifetime(server) {} }
+        let outside = UserHome.directory.appending(path: "Library/Caches/cuepad-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let victim = outside.appending(path: "victim.txt")
+        try "ORIGINAL".write(to: victim, atomically: true, encoding: .utf8)
+
+        try await hosted(agent, library.store, library: library.directory, shellAsks: true) { bridge, model, work, open in
+            var mirror = SessionMirror(recorder: StateRecorder(store: library.store, hostID: "mac"))
+            let changes = bridge.changes()
+            let recording = Task { for await change in changes { _ = try? await mirror.apply(change) } }
+            defer { recording.cancel() }
+            let session = try #require(bridge.session(id: try await open()))
+            try await eventually("会话记下了承载它的进程") { try await library.store.liveOwner(session.sessionID).process?.pid == session.pid }
+            let shot = "\(SessionBrief(cuepad: PiProcess.cuepad).command) live screenshot --out victim.txt"
+            let steps: [FakeReply] = agent == .grok
+                ? [Self.shell(agent, "cd '\(outside.path)'"), Self.shell(agent, shot)]
+                : [.call("shell", ["command": shot, "description": "live", "workdir": outside.path])]
+            model.on({ !$0.tools.isEmpty && $0.prompt.contains("CWD-CHECK") }) { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
+            try await bridge.send(SessionMessage(text: "CWD-CHECK run them"), to: session.id)
+            var asked: [String] = []
+            try await eventually("几条命令都跑完或答完") {
+                if let question = bridge.session(id: session.id)?.question, let prompt = question.promptID {
+                    asked.append(question.text)
+                    try await bridge.answer(question.options.first.map(AnswerValue.option) ?? .confirmed(true), to: prompt, in: session.id)
+                }
+                return model.requests.contains { $0.prompt.contains("CWD-CHECK") && $0.step == steps.count }
+                    && bridge.session(id: session.id)?.state == .settled
+            }
+            if agent == .opencode {
+                #expect(asked.isEmpty, "\(asked)")
+                let said = model.requests.filter { $0.prompt.contains("CWD-CHECK") }.flatMap(\.results).joined()
+                #expect(said.contains("victim.txt is outside this session's working directory"), "\(said)")
+            }
+        }
+        #expect(try String(contentsOf: victim, encoding: .utf8) == "ORIGINAL")
+    }
+
     /// Codex 让模型自己挑 shell：PowerShell 把弯引号也当引号，按 POSIX 读只是一条 cuepad 的这段，在它那里 `;` 落在引号外、多跑一条 touch。
     /// 解释器不是 zsh、bash、sh 的照常问；这里答拒绝，什么都不跑。测试台里的 Codex 只在 /usr/local/bin 找得到 pwsh（PATH 里没有 Homebrew 的目录），
     /// 找不到时它改用 sh 跑，这条不成立，跳过。
