@@ -34,7 +34,7 @@ extension CueHostTests {
 
     /// 一个种子一段：按种子排几步（你说话、杀掉大脑、重启值班、改名换大脑、就地换模型、定时到点、跳到重试时刻、停一下），
     /// 同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来）。停止出错后推到底，断言回到空闲、
-    /// 你的每句话都交出、答上且有回应、只答一次，到点的定时都做完，你选的模型没被改回过（含改回默认），只剩一个大脑进程。每个值班挨个跑分到的种子，
+    /// 你的每句话都交出、答上且有回应、只答一次（交给大脑的话任何时候都在某一格里：在答、待重试或退回），到点的定时都做完，你选的模型没被改回过（含改回默认），只剩一个大脑进程。每个值班挨个跑分到的种子，
     /// 第一个不对的种子停下并写进失败信息。单跑一个（每个值班各跑一遍，时序各不相同）：TEST_RUNNER_CUEPAD_CUE_SEED=<种子>。
     @Test func 任一轮按种子出错_与重启换大脑自醒重试新消息交错_每次回到空闲每句话都有着落() async throws {
         let lanes: [[UInt64]] = ProcessInfo.processInfo.environment["CUEPAD_CUE_SEED"].flatMap(UInt64.init).map { seed in Array(repeating: [seed], count: Int(Self.chaosLanes)) }
@@ -97,6 +97,7 @@ extension CueHostTests {
 
         let deadline = ContinuousClock.now + .seconds(20)
         while let left = try await unsettled(rig) {
+            if let lost = try await dropped(rig) { return "步子 \(moves.map(\.rawValue))，交给大脑的话没答、也不在任何一轮里、没排重试：\(lost)" }
             guard ContinuousClock.now < deadline else { return "步子 \(moves.map(\.rawValue))，20 秒内没停下：\(left)" }
             rig.skipBackoff()
             try await rig.reconciled()
@@ -123,6 +124,21 @@ extension CueHostTests {
             }
         }
         return nil
+    }
+
+    /// 交给了大脑、没答上，却哪一格都不在的话：不在这一轮、不在等大脑收下（`Shift.unanswered`）、没排重试、没在退回（`owed`），之后也没有谁再碰它。
+    /// 先读值班再读资料库，期间刚交出去的话会被误认，所以隔一次对账再看一遍，两遍都在才算。
+    private static func dropped(_ rig: Rig) async throws -> [UUID]? {
+        func lost() async throws -> Set<UUID> {
+            guard let keeper = rig.services.cue.keeper else { return [] }
+            let held = Set(keeper.shift?.unanswered ?? []).union(keeper.setbacks.flatMap(\.held)).union(keeper.owed)
+            return Set(try await rig.store.cueMessagesUnanswered()).subtracting(held)
+        }
+        let first = try await lost()
+        guard !first.isEmpty else { return nil }
+        try await rig.reconciled()
+        let still = first.intersection(try await lost())
+        return still.isEmpty ? nil : Array(still)
     }
 
     private static func unsettled(_ rig: Rig) async throws -> String? {

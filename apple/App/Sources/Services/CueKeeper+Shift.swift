@@ -140,17 +140,21 @@ extension CueKeeper {
             }
             let summary = ErrorSummary(raw)
             if let woke = turn?.selfStarted, firstError(woke), Self.retryable(summary) { return }
+            if let turn, !Self.retries(turn, after: raw) { return }
             guard !stuck, summary.line != toldFailure else { return }
             toldFailure = summary.line
             if !Self.retryable(summary) { outage = .down }
-            let text = summary.kind == .other ? ShownText("这一轮出错了：\(raw)") : ShownText("这一轮出错了：\(summary.shownTitle.embedded)\n\(raw)")
-            if let turn, turn.answersYou { await reply(text, in: turn) } else { await say(.cue, text) }
+            if let turn, turn.answersYou { await reply(Self.failed(raw), in: turn) } else { await say(.cue, Self.failed(raw)) }
         case .turnFinished:
             await leaveUnattended()
             guard var finished = turn else { return }
             let reply = finished.writesReply ? finished.speaking?.text : nil
             if reply?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false { toldFailure = nil }
-            let retried = finished.round.failure.map { finished.replay || finished.selfStarted != nil || !Self.retryable(ErrorSummary($0)) } ?? false
+            let retried = finished.round.failure.map { Self.retries(finished, after: $0) } ?? false
+            if let failure = finished.round.failure, !retried {
+                toldFailure = ErrorSummary(failure).line
+                await self.reply(Self.failed(failure), in: finished)
+            }
             do {
                 finished.round.row = try await finish(finished, reply: reply, answered: !retried)
             } catch {
@@ -191,6 +195,17 @@ extension CueKeeper {
         case .exited(let reason):
             await broke(reason.map { ShownText("大脑退出了（\($0.embedded)）") } ?? ShownText("大脑退出了"))
         }
+    }
+
+    /// 出错的一轮里你的话怎么落：退回重来（换了大脑重放、自己醒来的、不可重试的错），或者就此答你——出错的话就是答复，
+    /// 在收尾时连同这一轮最终收下的话一起写，不因同一个错说过而省掉（省掉了这些话就没有答复，也不会再试）。
+    static func retries(_ turn: Turn, after failure: String) -> Bool {
+        turn.replay || turn.selfStarted != nil || !retryable(ErrorSummary(failure))
+    }
+
+    static func failed(_ raw: String) -> ShownText {
+        let summary = ErrorSummary(raw)
+        return summary.kind == .other ? ShownText("这一轮出错了：\(raw)") : ShownText("这一轮出错了：\(summary.shownTitle.embedded)\n\(raw)")
     }
 
     func began(_ id: String, _ name: String, _ arguments: String) async {
