@@ -1,9 +1,9 @@
 import CueStore
 import SwiftUI
 
-/// 一问的答案钮：点按与数字键只答画出来的这一问（`question`），这一问刚出现的一小会儿不认点按（`settle`）。
-/// Mac 上数字键只在卡"接着键盘"时作答（`armed`，卡上画一圈）：凭空出现的一问自己接；用户正在打字、或它顶替这里刚答掉的那一问（`answered`）时不接，
-/// 要用户点一下卡或按 Tab。打着字的人、连按的人，下一下数字都不该替他批准一条没看过的命令。
+/// 一问的卡与答案钮：点按与数字键只答画出来的这一问（`question`），这一问刚出现的一小会儿不认点按（`settle`）。
+/// Mac 上数字键只在卡"接着键盘"时作答（`armed`，卡上画一圈）：凭空出现的一问自己接；用户正在打字、App 不在前台、或它顶替这里刚答掉的那一问
+/// （`answered`）时不接，要用户点一下卡（哪里都行）或按 Tab。打着字的人、连按的人、切回来的人，下一下数字都不该替他批准一条没看过的命令。
 struct WaitAnswer: View {
     let session: SessionState
     let question: Question
@@ -20,6 +20,7 @@ struct WaitAnswer: View {
     /// 焦点是这里替用户放上来的（没接键盘，只为按键不落空、不响），不是用户 Tab 过来的
     @State private var placed = false
     @PanelCovered private var covered
+    @State private var host = WindowHandle()
     #endif
 
     private struct Pending {
@@ -59,37 +60,28 @@ struct WaitAnswer: View {
     private var answering: Bool { tapped != nil && writeError == nil && sent?.failure == nil }
     private var failure: String? { writeError ?? sent?.failure?.text }
 
-    var body: some View {
+    private var values: [AnswerValue] {
         switch question.kind.known {
-        case .confirm: answers([.confirmed(false), .confirmed(true)])
-        case .select: answers(question.options.map(AnswerValue.option), other: question.allowsOther)
-        case .text, nil: EmptyView()
+        case .confirm: [.confirmed(false), .confirmed(true)]
+        case .select: question.options.map(AnswerValue.option)
+        case .text, nil: []
         }
     }
 
-    private func answers(_ values: [AnswerValue], other: Bool = false) -> some View {
-        VStack(alignment: .trailing, spacing: Spacing.tight) {
-            ChipFlow {
-                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
-                    chip(value, number: index < 9 ? index + 1 : nil)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .disabled(answering)
-            if other { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
-            Text(note?.text ?? " ").font(Typography.meta).foregroundStyle(note?.failed == true ? palette.failure : palette.ink3).lineLimit(1)
-                .opacity(note == nil ? 0 : 1).readerHidden(note == nil)
+    var body: some View {
+        Callout(.asking, text: question.text, docked: true) {
+            if !values.isEmpty { answers }
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
         .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
         #if os(macOS)
         .contentShape(.rect)
-        .onTapGesture { arm() }
+        .simultaneousGesture(TapGesture().onEnded { arm() })
         .focusable()
         .focusEffectDisabled()
         .focused($keyboard)
         .yieldsFocusWhenCovered($keyboard)
-        .preference(key: AnswerArmed.self, value: keyboard && armed)
+        .background { WindowAnchor(handle: host) }
+        .overlay { RoundedRectangle(cornerRadius: Radius.field).strokeBorder(palette.signature, lineWidth: 2).opacity(keyboard && armed ? 1 : 0) }
         .task { await takeKeyboard() }
         .onChange(of: keyboard) { _, now in
             if !now { armed = false } else if placed { placed = false } else { armed = true }
@@ -108,19 +100,43 @@ struct WaitAnswer: View {
         #endif
     }
 
+    private var answers: some View {
+        VStack(alignment: .trailing, spacing: Spacing.tight) {
+            ChipFlow {
+                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                    chip(value, number: index < 9 ? index + 1 : nil)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .disabled(answering)
+            if question.allowsOther { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
+            Text(note?.text ?? " ").font(Typography.meta).foregroundStyle(note?.failed == true ? palette.failure : palette.ink3).lineLimit(1)
+                .opacity(note == nil ? 0 : 1).readerHidden(note == nil)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
     #if os(macOS)
     private func arm() {
         armed = true
         keyboard = true
     }
 
-    /// 出现后等一拍再定：回复框在同一次更新里让位，等它交出焦点，才看得出用户是不是在别的输入框里打字。
+    /// 出现时看卡所在那扇窗口自己的焦点（App 在后台时没有 key 窗口，看它什么都看不出）：输入框拿着键盘就是在打字。
+    /// 回复框让位时它的文字区要等退场动画走完才交出键盘（实测 0.15–0.4 秒），等它交出再接，否则按下的键落进正在消失的回复框或响一声；
+    /// 过了 1 秒还拿着键盘的是他在别处打字的输入框，不抢。在打字、App 不在前台、它顶替刚答掉的那一问时只接住键盘、不接数字键。
     private func takeKeyboard() async {
         await Task.yield()
-        guard !covered, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
-        let typing = !services.settings.replyDraft(for: session.id).isEmpty(accepting: .reply)
+        var typing = false
+        for _ in 0..<20 {
+            guard host.window?.firstResponder is NSText else { break }
+            typing = true
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard !Task.isCancelled, !covered, let window = host.window, !(window.firstResponder is NSText) else { return }
+        typing = typing || !services.settings.replyDraft(for: session.id).isEmpty(accepting: .reply)
         let follows = answered != nil && answered != question.promptID
-        if typing || follows { placed = true } else { armed = true }
+        if typing || follows || !NSApp.isActive || !window.isKeyWindow { placed = true } else { armed = true }
         keyboard = true
     }
     #endif
@@ -168,8 +184,22 @@ struct WaitAnswer: View {
     }
 }
 
-/// 答案卡接着键盘（数字键作答）时，卡外画一圈（`QuestionCard`）
-struct AnswerArmed: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+#if os(macOS)
+/// 卡所在的那扇窗口：焦点、是不是 key 要问它自己，不问此刻在前台的那扇
+private final class WindowHandle {
+    weak var view: NSView?
+    var window: NSWindow? { view?.window }
 }
+
+private struct WindowAnchor: NSViewRepresentable {
+    let handle: WindowHandle
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        handle.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+#endif

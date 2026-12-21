@@ -310,7 +310,7 @@ struct QuestionDock: View {
     var body: some View {
         DockedCard(session.runtimeState == .known(.waitingForUser) ? session : nil) { asked in
             if let question = asked.answerableQuestion {
-                QuestionCard(session: asked, question: question, answered: $answered).id(question.promptID)
+                WaitAnswer(session: asked, question: question, answered: $answered).id(question.promptID)
             } else {
                 Callout(.asking, text: asked.question?.displayText ?? asked.detail ?? "", docked: true)
             }
