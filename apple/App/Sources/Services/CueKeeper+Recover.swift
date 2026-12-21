@@ -98,6 +98,26 @@ extension CueKeeper {
     }
 
 
+    /// 这个模型在这家用不了（起大脑时这家明说不认，或回合里提供方明说不存在、用不了）：设置改回上一个确实跑成过一轮的模型
+    /// （`Progress.worked`；没有、或用不了的正是它，就用这一家的默认），返回要对他说的“没换成哪个、改回哪个”。
+    /// 设置已被他改走、或绕行到了别家时不动，返回 nil（按大脑出了问题处理）。没有明确信号的失败不走这里，不动他的设置。
+    func revertUnusable(_ failing: BrainSettings, why: String) async -> ShownText? {
+        guard let model = failing.model else { return nil }
+        let back = progress.worked.flatMap { $0.runtime == failing.runtime && $0.model != model ? $0.model : nil }
+        do {
+            let after = try await store.updateCueProfile { profile in
+                guard profile.runtime == failing.runtime, profile.model == model else { return }
+                profile.model = back
+            }
+            guard after.runtime == failing.runtime, after.model == back else { return nil }
+        } catch {
+            Self.log.error("Cue 的设置没能改回能用的模型：\(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+        Self.log.notice("Cue 的模型 \(model, privacy: .public) 用不了，改回 \(back ?? "默认", privacy: .public)")
+        return back.map { ShownText("没换成 \(model)：\(why)\n改回 \($0)。") } ?? ShownText("没换成 \(model)：\(why)\n改回默认模型。")
+    }
+
     func tellDown(_ reason: ShownText) async {
         guard outage != .down else { return }
         outage = .down

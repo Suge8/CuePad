@@ -3893,6 +3893,22 @@
         }
       }
     },
+    "OpenCode 的模型表没读到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode’s model list couldn’t be read"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode 的模型表没读到"
+          }
+        }
+      }
+    },
     "Pi 的模型要写成 提供方/模型：%@" : {
       "localizations" : {
         "en" : {
@@ -18791,18 +18807,34 @@
         }
       }
     },
-    "没换成 %@：%@\n我还用原来的。" : {
+    "没换成 %@：%@\n改回 %@。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t switch to %1$@: %2$@\nKeeping the current one."
+            "value" : "Couldn’t switch to %1$@: %2$@\nSwitched back to %3$@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没换成 %1$@：%2$@\n我还用原来的。"
+            "value" : "没换成 %1$@：%2$@\n改回 %3$@。"
+          }
+        }
+      }
+    },
+    "没换成 %@：%@\n改回默认模型。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t switch to %1$@: %2$@\nSwitched back to the default model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没换成 %1$@：%2$@\n改回默认模型。"
           }
         }
       }
@@ -18819,22 +18851,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没换成：%@"
-          }
-        }
-      }
-    },
-    "没换成：%@\n我还用原来的。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t switch: %@\nKeeping the current one."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没换成：%@\n我还用原来的。"
           }
         }
       }

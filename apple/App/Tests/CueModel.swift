@@ -83,7 +83,13 @@ nonisolated final class CueModel: Sendable {
         }
     }
 
+    /// 提供方有的模型：别的像真提供方一样回 404、点名这个模型
+    static let served: Set = ["fake-model", "fake-model-2", "fake-model-3"]
+
     private func script(_ fake: FakeRequest) -> Reply {
+        guard fake.api != .chat || Self.served.contains(fake.model) else {
+            return .fail("The model `\(fake.model)` does not exist or you do not have access to it.", status: 404)
+        }
         let afterTool = ((fake.json["messages"] as? [[String: Any]])?.last?["role"] as? String) == "tool"
         if let drawn = chaos.withLock({ $0?.draw(afterTool: afterTool) }) {
             if case .fail = drawn { errorCount.withLock { $0 += 1 } }

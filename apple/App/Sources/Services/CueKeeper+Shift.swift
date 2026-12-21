@@ -38,6 +38,10 @@ extension CueKeeper {
                 id: id, brain: brain, pinned: memory.pinned.map(\.id), startedAt: now, failures: failures))
             Task { for await event in brain.events { input.yield(.brain(id, event)) } }
             Self.log.notice("Cue 第 \(id) 个班次开始（\(runtime.rawValue, privacy: .public)）")
+        } catch HostedSessionError.modelUnusable(let why) {
+            guard let settings = brainSettings, let reverted = await revertUnusable(settings, why: why) else { return await broke(ShownText.verbatim(why)) }
+            await say(.cue, reverted)
+            await startShift(failures: failures)
         } catch {
             await broke(ShownText(error))
         }
@@ -130,6 +134,13 @@ extension CueKeeper {
         case .failed(let raw):
             updateShift { $0.turn?.round.failure = raw }
             trouble = CueHealth.Failure(at: now, text: raw)
+            let summary = ErrorSummary(raw)
+            if let settings = brainSettings, let model = settings.model, summary.refuses(model: model),
+               let reverted = await revertUnusable(settings, why: summary.line) {
+                updateShift { $0.turn?.replay = true }
+                if let turn, turn.answersYou { await reply(reverted, in: turn) } else { await say(.cue, reverted) }
+                return
+            }
             if let switched = await failOver(raw) {
                 updateShift {
                     $0.retiring = true
@@ -138,7 +149,6 @@ extension CueKeeper {
                 if let turn, turn.answersYou { await reply(switched, in: turn) } else { await say(.cue, switched) }
                 return
             }
-            let summary = ErrorSummary(raw)
             if let woke = turn?.selfStarted, firstError(woke), !Self.blocking(summary) { return }
             if let turn, !Self.retriesLater(turn, after: raw) { return }
             guard !stuck, summary.line != toldFailure else { return }
@@ -191,6 +201,7 @@ extension CueKeeper {
                     save()
                 }
                 await recovered(!stuck)
+                if let settings = brainSettings { progress.worked = Progress.Worked(runtime: settings.runtime, model: settings.model) }
                 await markTold(finished.round)
                 await advanceBaseline(from: finished.mark, seen: finished.round.startedAt)
             }

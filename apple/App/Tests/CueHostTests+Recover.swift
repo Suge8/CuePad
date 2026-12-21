@@ -52,7 +52,7 @@ extension CueHostTests {
 
     @Test func 提供方每句都不认_每句话各有一条出错的答复() async throws {
         let rig = try await Rig()
-        rig.model.server.on({ $0.model == "fake-model-2" }) { _ in .fail("The model `fake-model-2` does not exist or you do not have access to it.", status: 404) }
+        rig.model.server.on({ $0.model == "fake-model-2" }) { _ in .fail("Invalid request: the conversation could not be processed.", status: 400) }
         try await rig.services.updateCue { $0.model = "fake/fake-model-2" }
         for text in ["在吗", "还在吗", "第三句"] {
             let said = try await rig.store.addCueMessage(.you, text: text).id

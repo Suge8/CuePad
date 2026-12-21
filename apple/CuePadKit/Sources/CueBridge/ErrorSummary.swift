@@ -61,6 +61,20 @@ public struct ErrorSummary: Sendable, Equatable {
         }
     }
 
+    /// 提供方或 Agent 明说这个模型用不了（不存在、不支持、这个账号用不了）：原文点了这个模型，且是不认模型的说法、
+    /// 归为模型用不了的错，或 400、404。就地换模型（Claude Code 的 set_model）、起大脑（Pi 报错退出）、回合里的出错都按这一处认。
+    /// 各家说法（实测）：Claude Code "Model 'X' not found / isn't available for your account"、回合里 "issue with the selected model (X)… may not exist"；
+    /// OpenAI 式提供方 "The model `X` does not exist or you do not have access to it."；Codex 用 ChatGPT 账号 "The 'X' model is not supported…"；
+    /// Pi 起不来时 `Model "X" not found`。
+    public func refuses(model ref: String) -> Bool {
+        let text = raw.lowercased(), ref = ref.lowercased()
+        let id = ref.split(separator: "/").last.map(String.init) ?? ref
+        guard [.modelUnavailable, .rejected, .other].contains(kind), !id.isEmpty, text.contains(ref) || text.contains(id) else { return false }
+        return kind == .modelUnavailable || [400, 404].contains(status)
+            || ["not found", "does not exist", "not exist", "not available", "isn't available", "unsupported", "not supported", "unknown model", "invalid model", "have access", "restricted"]
+                .contains { text.contains($0) }
+    }
+
     public var line: String {
         if kind == .quota, let providerMessage { return providerMessage }
         return [title, providerMessage].compactMap { $0 }.joined(separator: "：")

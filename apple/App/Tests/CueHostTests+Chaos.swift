@@ -24,8 +24,8 @@ nonisolated struct SeededRandom: RandomNumberGenerator, Sendable {
 
 extension CueHostTests {
     private enum Move: String {
-        case say, kill, restart, rename, model, remind, retry, breathe
-        static let deck: [Move] = [.say, .say, .say, .kill, .restart, .rename, .model, .remind, .retry, .breathe, .breathe]
+        case say, kill, restart, rename, model, vanish, remind, retry, breathe
+        static let deck: [Move] = [.say, .say, .say, .kill, .restart, .rename, .model, .vanish, .remind, .retry, .breathe, .breathe]
     }
 
     static let chaosSeeds: UInt64 = 200
@@ -33,8 +33,9 @@ extension CueHostTests {
     static let chaosLanes: UInt64 = 8
 
     /// 一个种子一段：按种子排几步（你说话、杀掉大脑、重启值班、改名换大脑、就地换模型、定时到点、跳到重试时刻、停一下），
-    /// 同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来）。停止出错后推到底，断言回到空闲、
-    /// 你的每句话都交出、答上且有回应、只答一次（交给大脑的话任何时候都在某一格里：在答、待重试或退回），到点的定时都做完，你选的模型没被改回过（含改回默认），只剩一个大脑进程。每个值班挨个跑分到的种子，
+    /// 换到提供方没有的模型，同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来）。停止出错后推到底，断言回到空闲、
+    /// 你的每句话都交出、答上且有回应、只答一次（交给大脑的话任何时候都在某一格里：在答、待重试或退回），到点的定时都做完，
+    /// 你选的能用的模型没被改回过（含改回默认），选了用不了的就改回能用的、说了没换成它，只剩一个大脑进程。每个值班挨个跑分到的种子，
     /// 第一个不对的种子停下并写进失败信息。单跑一个（每个值班各跑一遍，时序各不相同）：TEST_RUNNER_CUEPAD_CUE_SEED=<种子>。
     @Test func 任一轮按种子出错_与重启换大脑自醒重试新消息交错_每次回到空闲每句话都有着落() async throws {
         let lanes: [[UInt64]] = ProcessInfo.processInfo.environment["CUEPAD_CUE_SEED"].flatMap(UInt64.init).map { seed in Array(repeating: [seed], count: Int(Self.chaosLanes)) }
@@ -63,7 +64,7 @@ extension CueHostTests {
         var random = SeededRandom(seed: seed)
         let since = rig.clock.now
         rig.model.failing(seed: seed)
-        var said: [(id: UUID, text: String)] = [], moves: [Move] = [], model: String?
+        var said: [(id: UUID, text: String)] = [], moves: [Move] = [], model: String?, unusable: Set<String> = []
         for step in 0..<Int.random(in: 3...6, using: &random) {
             let move = Move.deck.randomElement(using: &random)!
             moves.append(move)
@@ -87,6 +88,11 @@ extension CueHostTests {
                 let chosen = try await rig.store.cueProfile()?.model == "fake/fake-model-2" ? "fake/fake-model" : "fake/fake-model-2"
                 try await rig.services.updateCue { $0.model = chosen }
                 model = chosen
+            case .vanish:
+                let chosen = "fake/no-such-model-\(step)"
+                try await rig.services.updateCue { $0.model = chosen }
+                model = chosen
+                unusable.insert(chosen)
             case .remind:
                 _ = try await rig.store.noteCueLine("种子 \(seed) 第 \(step) 个定时", source: .you, remindAt: rig.clock.now)
             case .retry:
@@ -97,21 +103,40 @@ extension CueHostTests {
         }
         rig.model.failing(seed: nil)
 
-        let deadline = ContinuousClock.now + .seconds(20)
-        while let left = try await unsettled(rig) {
-            if let lost = try await dropped(rig) { return "步子 \(moves.map(\.rawValue))，交给大脑的话没答、也不在任何一轮里、没排重试：\(lost)" }
-            guard ContinuousClock.now < deadline else { return "步子 \(moves.map(\.rawValue))，20 秒内没停下：\(left)" }
-            rig.skipBackoff()
-            try await rig.reconciled()
+        func settle() async throws -> String? {
+            let deadline = ContinuousClock.now + .seconds(20)
+            while let left = try await unsettled(rig) {
+                if let lost = try await dropped(rig) { return "步子 \(moves.map(\.rawValue))，交给大脑的话没答、也不在任何一轮里、没排重试：\(lost)" }
+                guard ContinuousClock.now < deadline else { return "步子 \(moves.map(\.rawValue))，20 秒内没停下：\(left)" }
+                rig.skipBackoff()
+                try await rig.reconciled()
+            }
+            return nil
+        }
+        if let broken = try await settle() { return broken }
+        // 没有一次请求用上那个模型就没有提供方的明确信号，设置照旧；他再说一句，那一轮提供方说不存在，才改回
+        if let model, unusable.contains(model), try await rig.store.cueProfile()?.model == model {
+            let text = "种子 \(seed) 换完模型再说一句"
+            said.append((try await rig.store.addCueMessage(.you, text: text).id, text))
+            if let broken = try await settle() { return broken }
         }
         let talk = try await rig.store.cueMessages().filter { $0.createdAt >= since }
         func shown() -> String { "\(talk.map { "\($0.author.rawValue)：\($0.text.suffix(40))" })" }
-        if let model, let kept = try await rig.store.cueProfile().map(\.model), kept != model {
+        let kept = try await rig.store.cueProfile()?.model
+        if let model, !unusable.contains(model), kept != model {
             return "步子 \(moves.map(\.rawValue))，选的 \(model) 被改回 \(kept ?? "默认")：\(shown())"
         }
-        // Pi 认这两个模型：说过"没换成"就是中途改回过（之后又被下一次换模型盖住，最后的设置看不出来）
-        if talk.contains(where: { $0.author == .known(.cue) && ($0.text.contains("没换成") || $0.text.contains("Couldn’t switch")) }) {
-            return "步子 \(moves.map(\.rawValue))，换模型中途被改回过：\(shown())"
+        if let kept, !CueModel.served.contains(String(kept.dropFirst("fake/".count))) {
+            return "步子 \(moves.map(\.rawValue))，停下时的模型 \(kept) 用不了：\(shown())"
+        }
+        if let model, unusable.contains(model), !talk.contains(where: { $0.author == .known(.cue) && $0.text.contains("没换成 \(model)") }) {
+            return "步子 \(moves.map(\.rawValue))，选的 \(model) 用不了被改回却没说：\(shown())"
+        }
+        // 提供方有的模型：说过"没换成"它就是中途改回过（之后又被下一次换模型盖住，最后的设置看不出来）
+        if let wrong = talk.first(where: { line in
+            line.author == .known(.cue) && (line.text.contains("Couldn’t switch") || line.text.contains("没换成") && !unusable.contains { line.text.contains("没换成 \($0)") })
+        }) {
+            return "步子 \(moves.map(\.rawValue))，能用的模型中途被改回过（\(wrong.text)）：\(shown())"
         }
         // 重启值班、杀掉重起、换大脑之后，旧的大脑都该停掉
         let brainsGone = ContinuousClock.now + .seconds(3)
