@@ -2,7 +2,7 @@ import Foundation
 
 extension CueStore {
   /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）；
-  /// 挂着会话的卡被永久删除记 `purged`（`endPurgedSessions`）。
+  /// 挂着会话、有内容的卡被永久删除记 `purged`（`endPurgedSessions`；空任务到期清掉、宿主清掉从没上传过的空任务不算）。
   /// 不设主键靠 `INSERT OR IGNORE` 去重：外层语句是 upsert（同步写入）时，触发器里的 OR IGNORE 让位给外层的冲突处理，重复就报错。
   static let taskSessionEvents = """
     CREATE TEMP TABLE taskSessionEvents (task TEXT, session TEXT, purged INTEGER);
@@ -18,7 +18,9 @@ extension CueStore {
     END;
     CREATE TEMP TRIGGER taskSessionCardRemoved AFTER DELETE ON main.cards
     WHEN OLD.todoAt IS NOT NULL
-    BEGIN INSERT INTO taskSessionEvents VALUES (OLD.parentID, OLD.piSessionID, OLD.piSessionID IS NOT NULL); END;
+    BEGIN INSERT INTO taskSessionEvents VALUES (
+      OLD.parentID, OLD.piSessionID, OLD.piSessionID IS NOT NULL AND (OLD.parentID IS NOT NULL OR \(ownContent(body: "OLD.body", pinned: "OLD.isPinned"))));
+    END;
     CREATE TEMP TRIGGER taskSessionProjectInserted AFTER INSERT ON main.projects
     WHEN NEW.deletedAt IS NOT NULL
     BEGIN INSERT INTO taskSessionEvents SELECT id, piSessionID, NULL FROM cards WHERE projectID = NEW.id AND todoAt IS NOT NULL; END;

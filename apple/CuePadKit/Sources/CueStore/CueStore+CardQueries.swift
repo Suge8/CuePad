@@ -7,9 +7,14 @@ extension CueStore {
   }
 
   public func trashedCards() throws -> [Card] {
-    // 自动收掉的空任务（`emptyTask`）没有可恢复的东西，不列，随回收站清掉
-    try select(Card.self, where: "deletedAt IS NOT NULL AND NOT (todoAt IS NOT NULL AND \(Self.emptyTask("cards")))", orderBy: "deletedAt DESC, id")
+    try select(Card.self, where: "deletedAt IS NOT NULL AND NOT \(Self.collectedEmptyTask("cards"))", orderBy: "deletedAt DESC, id")
   }
+
+  /// 回收站里的空任务（`emptyTask`，多是宿主自动收的）：没有可恢复的东西，回收站不列、"清空"不清（他不知道自己在清它，别的设备可能正给它起名），
+  /// 进回收站超过 `collectedEmptyLifetime` 由宿主清掉（`purgeCollectedEmptyTasks`）。
+  static func collectedEmptyTask(_ alias: String) -> String { "(\(alias).todoAt IS NOT NULL AND \(emptyTask(alias)))" }
+
+  public static let collectedEmptyLifetime: TimeInterval = 7 * 86_400
 
   public func card(_ id: UUID) throws -> Card? { try find(Card.self, id) }
 

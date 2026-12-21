@@ -48,6 +48,11 @@ extension AppServices {
                     } catch {
                         Self.log.error("到期的投送请求没能清掉：\(error.localizedDescription, privacy: .public)")
                     }
+                    do {
+                        try await store.purgeCollectedEmptyTasks()
+                    } catch {
+                        Self.log.error("回收站里到期的空任务没能清掉：\(error.localizedDescription, privacy: .public)")
+                    }
                 }
                 guard (try? await timing.sleepUntil(wake)) != nil else { return }
             }
