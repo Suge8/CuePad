@@ -68,33 +68,39 @@ struct WaitAnswer: View {
         }
     }
 
-    var body: some View {
-        Callout(.asking, text: question.text, docked: true) {
+    @ViewBuilder var body: some View {
+        let card = Callout(.asking, text: question.text, docked: true) {
             if !values.isEmpty { answers }
         }
-        .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
+        if values.isEmpty { card } else { takesAnswers(card) }
+    }
+
+    /// 有答案钮的卡才记出现时刻、接键盘：文字题在回复框里答，卡拿了键盘只会吞掉他打的字
+    private func takesAnswers(_ card: some View) -> some View {
+        card
+            .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
         #if os(macOS)
-        .focusable()
-        .focusEffectDisabled()
-        .focused($keyboard)
-        .yieldsFocusWhenCovered($keyboard)
-        .background { CardAnchor(handle: host) { if !covered { arm() } } }
-        .overlay { RoundedRectangle(cornerRadius: Radius.field).strokeBorder(palette.signature, lineWidth: 2).opacity(keyboard && armed ? 1 : 0) }
-        .task { await takeKeyboard() }
-        .onChange(of: keyboard) { _, now in
-            if !now { armed = false } else if placed { placed = false } else { armed = true }
-        }
-        .onKeyPress(.tab, phases: .down) { _ in
-            guard !armed else { return .ignored }
-            arm()
-            return .handled
-        }
-        .onKeyPress(characters: .decimalDigits, phases: .down) { press in
-            guard armed else { return .handled }
-            guard let number = Int(press.characters), values.indices.contains(number - 1) else { return .ignored }
-            answer(values[number - 1])
-            return .handled
-        }
+            .focusable()
+            .focusEffectDisabled()
+            .focused($keyboard)
+            .yieldsFocusWhenCovered($keyboard)
+            .background { CardAnchor(handle: host) { if !covered { arm() } } }
+            .overlay { RoundedRectangle(cornerRadius: Radius.field).strokeBorder(palette.signature, lineWidth: 2).opacity(keyboard && armed ? 1 : 0) }
+            .task { await takeKeyboard() }
+            .onChange(of: keyboard) { _, now in
+                if !now { armed = false } else if placed { placed = false } else { armed = true }
+            }
+            .onKeyPress(.tab, phases: .down) { _ in
+                guard !armed else { return .ignored }
+                arm()
+                return .handled
+            }
+            .onKeyPress(characters: .decimalDigits, phases: .down) { press in
+                guard armed else { return .handled }
+                guard let number = Int(press.characters), values.indices.contains(number - 1) else { return .ignored }
+                answer(values[number - 1])
+                return .handled
+            }
         #endif
     }
 
