@@ -115,7 +115,10 @@ extension CueStore {
       if key.table == .attachments {
         attachment = try db.first("SELECT hash, format FROM attachments WHERE id = ?", [key.id]) { AttachmentKey.make(hash: $0.text(0), format: $0.text(1)) }
       }
-      if key.table == .cards, let id = UUID(uuidString: key.id) { try releaseDeliveryBindings(of: [id]) }
+      if key.table == .cards, let id = UUID(uuidString: key.id) {
+        try releaseDeliveryBindings(of: [id])
+        if let card = try find(Card.self, id) { _ = try liftChildren(of: card, at: stamp) }
+      }
       if key.table == .projects, let id = UUID(uuidString: key.id) { try dropProjects([id]) }
       try db.run("DELETE FROM \(key.table.rawValue) WHERE id = ?", [key.id])
       try db.run("DELETE FROM syncRecords WHERE recordName = ?", [key.id])
@@ -255,6 +258,7 @@ extension CueStore {
 
   /// 父任务删了，挂在它下面的一步一律提到上层（`liftChildren`，同删父任务时那样），推出去：同步来的一步还指着删掉的父任务（对端在它下面
   /// 新建的；删时提上去了、另一台同时改了它、那一版还指着父任务），或父任务的删除同步来时本机下面还有一步（本机新建、还没推出去的）。
+  /// 父任务被清除（同步来的永久删除）时那一行已不在库里，这里认不出，在删那一行之前先提（`apply` 的 `.delete`）。
   /// 那一步从不丢，删除也算数，谁先上线结果一样；服务器上不留指着删掉的父任务的一步。几台各写一次是同一个结果。
   private func liftStepsOfDeletedParents(touching cards: Set<UUID>) throws {
     let parents = try select(

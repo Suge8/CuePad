@@ -176,4 +176,27 @@ import Testing
       #expect(try await rig.store.card(step.id)?.parentID == nil, "\(name)：那一步没在上层")
     }
   }
+
+  /// 审查 review-sync 第十一轮发现 2（改前就有）：父任务不是进回收站、而是被永久删掉（清空回收站）时，手机离线时在它下面加的那一步。
+  /// 原来"提到上层"只认还在库里的已删父任务，清除之后那一步一直指着没有的父任务，服务器上也留着。现在同步来的删除先把下面的卡提上去再删。
+  @Test(arguments: [true, false])
+  func 父任务被清空回收站时手机离线加的一步_两台看板上都在_在上层(phonePullsFirst: Bool) async throws {
+    let task = try await mac.store.createTask("草稿")
+    try await devices.sync()
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    await nextMillisecond()
+    try await mac.store.trashCard(task.id)
+    try await mac.store.emptyTrash()
+    try await devices.push(mac)
+    if phonePullsFirst { try await devices.pull(phone) }
+    try await devices.sync()
+    try await devices.sync()
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let s = try await rig.store.card(step.id)
+      let shown = try await rig.store.tasks(.todo, .inProgress).flatMap(\.tasks).contains { $0.id == step.id }
+      let parentGone = try await rig.store.card(task.id) == nil
+      #expect(s != nil && s?.deletedAt == nil && shown, "\(name)：那一步 \(s == nil ? "没了" : "在库里")、看板上 \(shown)、挂在 \(String(describing: s?.parentID))；那件 \(parentGone ? "已清除" : "还在")")
+      #expect(s?.parentID == nil, "\(name)：那一步还指着清除了的任务")
+    }
+  }
 }
