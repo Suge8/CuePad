@@ -55,6 +55,23 @@ extension RealPiTests {
         }
     }
 
+    /// 他开的一轮里先后调两次工具：Pi 每回请求模型前都换开工时刻（`turnSince`），会话却一直在忙，做完才歇下。
+    /// Mac 的会话页只在歇下时忘掉刚答掉的那一问（`SessionDock`），这一轮里调完工具再来的批准才不会自己接数字键
+    @Test func aRunWithTwoToolCallsStaysBusyUntilItsLastRound() async throws {
+        try await withRig { pi, bridge, _ in
+            pi.model.on("跑两步", .call("bash", ["command": "sleep 1"]), .call("bash", ["command": "sleep 1"]), .say("DONE"))
+            try pi.prompt("跑两步")
+            var states: [WorkState] = []
+            try await eventually("两次工具都跑过、这一轮做完") {
+                guard let state = bridge.sessions.first?.state else { return false }
+                if states.last != state { states.append(state) }
+                return states.filter { $0 == .tool }.count == 2 && state == .settled
+            }
+            let rested = states.drop { $0 != .tool }.dropLast().filter { !$0.hasPendingWork }
+            #expect(rested.isEmpty, "\(states)")
+        }
+    }
+
     @Test func abortDuringAToolIsAStop() async throws {
         try await withRig { pi, bridge, s in
             pi.model.on("跑个慢命令", .call("bash", ["command": "sleep 30"]), .say("TOOL_DONE"))
