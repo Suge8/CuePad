@@ -119,13 +119,19 @@ extension CueHostTests {
         /// 推到值班停下。`holding`：还在出错，到 15 秒没停下就不等了，交给停止出错后的那一遍
         func settle(holding: Bool = false) async throws -> String? {
             let deadline = ContinuousClock.now + .seconds(holding ? 15 : 20)
-            while let left = try await unsettled(rig) {
+            while true {
+                guard let left = try await unsettled(rig) else {
+                    // 看着停下了：先让值班把手上的过完再看一遍，它此刻的样子可能还没跟上刚到的事
+                    try await rig.reconciled()
+                    if try await unsettled(rig) == nil { return nil }
+                    continue
+                }
                 if let lost = try await dropped(rig) { return "步子 \(moves.map(\.rawValue))，交给大脑的话没答、也不在任何一轮里、没排重试：\(lost)" }
                 guard ContinuousClock.now < deadline else { return holding ? nil : "步子 \(moves.map(\.rawValue))，20 秒内没停下：\(left)" }
                 rig.skipBackoff()
-                try await rig.reconciled()
+                // 等它变一下再看，不空转：八个值班共用主线程，空转逼着它们一遍遍对账，把真在干活的 Pi 与值班挤慢
+                await rig.changed()
             }
-            return nil
         }
         // 出错一直持续到值班头一回停下：步子之后那几轮（重试、换大脑后重放、新消息）都可能出错，不只步子发出后的几毫秒
         if let broken = try await settle(holding: true) { return broken }
