@@ -206,7 +206,7 @@ extension LiveTunnel {
         }
         private let admit: @Sendable (Request) async -> Admission
 
-        init(key: SymmetricKey, admit: @escaping @Sendable (Request) async -> Admission) throws {
+        private init(key: SymmetricKey, admit: @escaping @Sendable (Request) async -> Admission) throws {
             listener = try NWListener(using: LiveTunnel.parameters(key: key))
             self.admit = admit
             listener.newConnectionHandler = { [weak self] connection in
@@ -236,7 +236,18 @@ extension LiveTunnel {
 
         var connections: Int { open.withLock { $0.splices.values.reduce(0) { $0 + $1.count } } }
 
-        func start() async throws -> UInt16 {
+        /// 起一个隧道口，交回它与听着的端口；起不来就关掉，不留一个起到一半的监听。
+        static func open(key: SymmetricKey, admit: @escaping @Sendable (Request) async -> Admission) async throws -> (Server, UInt16) {
+            let server = try Server(key: key, admit: admit)
+            do {
+                return (server, try await server.start())
+            } catch {
+                server.cancel()
+                throw error
+            }
+        }
+
+        private func start() async throws -> UInt16 {
             let listener = listener
             return try await withCheckedThrowingContinuation { ready in
                 let once = Mutex(Optional(ready))

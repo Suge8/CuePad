@@ -27,7 +27,10 @@ extension CueStore {
       try reconcileDeliveryReceipts(changes)
       let cards = Set(changes.compactMap(\.cardID))
       if !arriving.isEmpty { try restoreEmptiedParents(adding: arriving) }
-      if !cards.isEmpty { try repairCardTree(touching: cards) }
+      if !cards.isEmpty {
+        try liftStepsOfDeletedParents(touching: cards)
+        try repairCardTree(touching: cards)
+      }
       if changes.contains(where: \.touchesLaunches) { try claimLaunchedCards() }
       let deliveries = Set(changes.compactMap { change -> UUID? in
         guard case .save(let row, _, _) = change, row.table == .deliveryRequests else { return nil }
@@ -48,12 +51,39 @@ extension CueStore {
     }
   }
 
-  func setMetadata(_ table: Table, _ id: String, _ systemFields: Data, pushed: Int64) throws {
+  /// `server`：服务器上现在的那一版（拉到的、或本机推上去被收下的），它的内容记成 `syncedContent`。
+  func setMetadata(_ server: SyncRow, _ systemFields: Data, pushed: Int64) throws {
     try db.run(
       """
-      INSERT INTO syncRecords (recordName, recordType, systemFields, pushedModifiedAt) VALUES (?, ?, ?, ?)
-      ON CONFLICT(recordName) DO UPDATE SET systemFields = excluded.systemFields, pushedModifiedAt = excluded.pushedModifiedAt, unseen = NULL
-      """, [id, table.rawValue, SystemFields.pack(systemFields), pushed])
+      INSERT INTO syncRecords (recordName, recordType, systemFields, pushedModifiedAt, syncedContent) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(recordName) DO UPDATE SET systemFields = excluded.systemFields, pushedModifiedAt = excluded.pushedModifiedAt, unseen = NULL,
+        syncedContent = excluded.syncedContent
+      """, [server.id, server.table.rawValue, SystemFields.pack(systemFields), pushed, server.contentDigest])
+  }
+
+  /// 本机真的改过这张卡的内容、还没推出去：它自己的正文、置顶与服务器上那一版（`syncedContent`）不同，或在它下面新建了一步、挂了 Cue 定时
+  /// 还没推上去过（子卡与定时是各自的记录，按它们自己有没有推过认）。调顺序、换项目、标完成、绑定或解绑会话这些不算。
+  /// 不知道服务器上那一版的（升级前就有、还没再同步过的），按整条记录有没有没推出去的改动认。
+  func contentChangedHere(_ local: SyncRow) throws -> Bool {
+    let known = try db.first("SELECT pushedModifiedAt, syncedContent FROM syncRecords WHERE recordName = ?", [local.id]) {
+      (pushed: $0.intOrNil(0), content: $0.intOrNil(1))
+    }
+    guard let synced = known?.content else { return known?.pushed.map { local.modifiedAt > $0 } ?? true }
+    if local.contentDigest != synced { return true }
+    let unpushed = "NOT EXISTS (SELECT 1 FROM syncRecords s WHERE s.recordName = x.id AND s.pushedModifiedAt IS NOT NULL)"
+    return try db.first(
+      """
+      SELECT 1 WHERE EXISTS (SELECT 1 FROM cards x WHERE x.parentID = ?1 AND \(unpushed))
+        OR EXISTS (SELECT 1 FROM cueLines x WHERE x.taskID = ?1 AND \(Self.scheduled) AND \(unpushed))
+      """, [local.id]) { _ in true } ?? false
+  }
+
+  /// 服务器上这一版的内容与本机上次知道的（`syncedContent`）不同：别处真的改过内容。不知道上次的当改过。
+  func contentChangedThere(_ remote: SyncRow) throws -> Bool {
+    guard let synced = try db.first("SELECT syncedContent FROM syncRecords WHERE recordName = ?", [remote.id], { $0.intOrNil(0) }) ?? nil else {
+      return true
+    }
+    return remote.contentDigest != synced
   }
 
   private func fill(_ columns: Set<String>, from remote: SyncRow) throws {
@@ -74,6 +104,7 @@ extension CueStore {
   private func apply(_ change: RemoteChange, filling: [Table: Set<String>]) throws -> String? {
     switch change {
     case .delete(let key):
+      if key.table == .cards, try keepsAgainstRemoteDelete(key.id) { return nil }
       var attachment: String?
       if key.table == .attachments {
         attachment = try db.first("SELECT hash, format FROM attachments WHERE id = ?", [key.id]) { AttachmentKey.make(hash: $0.text(0), format: $0.text(1)) }
@@ -105,21 +136,21 @@ extension CueStore {
     let sent = try sentDigests(of: remote.id)
     if sent.contains(digest) {
       try confirmSent(table, remote.id, digest: digest, among: sent)
-      if remote.modifiedAt > (pushed ?? .min) { try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
+      if remote.modifiedAt > (pushed ?? .min) { try setMetadata(remote, systemFields, pushed: remote.modifiedAt) }
       return
     }
     guard let local = try readSyncRow(table, remote.id) else {
       // 本机推过或发出过、又已删掉：别处在服务器上那一版之上改的，删接着发出去盖掉它。
-      if pushed != nil || !sent.isEmpty { return try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt) }
+      if pushed != nil || !sent.isEmpty { return try setMetadata(remote, systemFields, pushed: remote.modifiedAt) }
       try overwrite(remote)
       try markArrived(table, remote.id)
-      try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
+      try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
       return
     }
 
     if table == .deliveryRequests, let repaired = DeliveryRequest.mergingProgress(local: local, remote: remote) {
       try overwrite(repaired)
-      try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
+      try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
       return
     }
 
@@ -135,7 +166,7 @@ extension CueStore {
         }
         if merged != remote { merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1) }
         try overwrite(merged)
-        try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
+        try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
         return
       }
     }
@@ -148,19 +179,19 @@ extension CueStore {
       if merged != winner {
         merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1)
         try overwrite(merged)
-        try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
+        try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
         return
       }
     }
 
     guard unpushed else {
       try overwrite(remote)
-      try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
+      try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
       return
     }
 
     // 服务器上这版不比已知的新（删后被旧版重建、对方时钟慢）：本机照样胜出，但要换上它的系统字段，否则推送永远以版本冲突被拒。
-    if let pushed, remote.modifiedAt <= pushed { return try setMetadata(table, remote.id, systemFields, pushed: pushed) }
+    if let pushed, remote.modifiedAt <= pushed { return try setMetadata(remote, systemFields, pushed: pushed) }
 
     let remoteWins = remote.modifiedAt >= local.modifiedAt
     if table == .cards, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody {
@@ -168,11 +199,11 @@ extension CueStore {
     }
     if remoteWins {
       try overwrite(remote)
-      try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
+      try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
     } else {
       // 本机版本留下并继续待推送，但要带上服务器最新的系统字段，否则推送会再次冲突；
       // 记下已比过的服务器版本，同一版再到（重复投递、下一次推送又冲突）就不再比、不再多留一份冲突副本。
-      try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
+      try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
     }
   }
 
@@ -222,6 +253,19 @@ extension CueStore {
         AND (id IN (SELECT parentID FROM cards WHERE deletedAt IS NULL AND id IN (SELECT value FROM json_each(?2)))
           OR id IN (SELECT taskID FROM cueLines WHERE \(Self.scheduled) AND id IN (SELECT value FROM json_each(?2))))
       """, [stamp, Self.idList(arriving)])
+  }
+
+  /// 同步来的一步仍挂在删掉的父任务下（删父任务时它被提到上层，另一台同时改了它、那一版还指着父任务，后写的赢；或对端在它下面新建、
+  /// 父任务自己有内容不救）：在本机再提一次、推出去（`liftChildren`，同删父任务时那样），让服务器上的树与删除一致。不然从没见过这两条的设备
+  /// （新装的、离线很久的）第一次同步时把它当"对端新建的"，救回删掉的父任务（`restoreEmptiedParents`）。几台各写一次是同一个结果。
+  private func liftStepsOfDeletedParents(touching cards: Set<UUID>) throws {
+    let parents = try select(
+      Card.self,
+      where: """
+        deletedAt IS NOT NULL AND id IN (
+          SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?)) AND deletedAt IS NULL AND parentID IS NOT NULL)
+        """, [Self.idList(cards)], orderBy: "id")
+    for parent in parents { _ = try liftChildren(of: parent, at: stamp) }
   }
 
   private func repairCardTree(touching changed: Set<UUID>) throws {

@@ -10,9 +10,16 @@ extension CueStore {
     try select(Card.self, where: "deletedAt IS NOT NULL AND NOT \(Self.collectedEmptyTask("cards"))", orderBy: "deletedAt DESC, id")
   }
 
-  /// 回收站里的空任务（`emptyTask`，多是宿主自动收的）：没有可恢复的东西，回收站不列、"清空"不清（他不知道自己在清它，别的设备可能正给它起名），
-  /// 进回收站超过 `collectedEmptyLifetime` 由宿主清掉（`purgeCollectedEmptyTasks`）。
-  static func collectedEmptyTask(_ alias: String) -> String { "(\(alias).todoAt IS NOT NULL AND \(emptyTask(alias)))" }
+  /// 回收站里不归哪条会话的空任务（`emptyTask`）：没挂会话的（撤回开会话时删的），或挂的会话现在归另一件任务的（被盖住、宿主收的；
+  /// 归谁与读取处同一处认，`sessionOwnerRows`）。没有可恢复的东西，回收站不列、"清空"不清（他不知道自己在清它，别的设备可能正给它起名），
+  /// 进回收站超过 `collectedEmptyLifetime` 由宿主清掉（`purgeCollectedEmptyTasks`）。一条会话自己的那件，没写字也照列、不到期清：
+  /// 界面上它用会话的标题当名字（`Card.name`），删了要能从回收站找回。
+  static func collectedEmptyTask(_ alias: String) -> String {
+    """
+    (\(alias).todoAt IS NOT NULL AND \(emptyTask(alias))
+      AND (\(alias).piSessionID IS NULL OR \(alias).piSessionID IN (SELECT sessionID FROM (\(sessionOwnerRows(where: "1"))))))
+    """
+  }
 
   public static let collectedEmptyLifetime: TimeInterval = 7 * 86_400
 

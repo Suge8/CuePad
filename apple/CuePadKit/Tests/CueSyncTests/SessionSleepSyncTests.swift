@@ -51,4 +51,59 @@ import Testing
     #expect(try await mac.store.card(task) == nil)
     #expect(try await mac.store.deliveryRequests(toSession: "s1").compactMap(\.end) == [.explicit])
   }
+
+  /// 审查 review-life 第七轮发现 2 的跨设备那一种：手机把项目放进回收站、马上清除，宿主一次收到（卡直接没了）。那条只挂着宿主补的空任务、
+  /// 闲着的会话原来被当成"从没挂过任务"，补一件到默认项目、留着。现在当场点名结束，不补。
+  @Test func 手机清除项目_宿主一次收到_只挂着补的空任务的会话点名结束_不补到默认项目() async throws {
+    let project = try await mac.store.createProject(name: "发布", color: "#000000")
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .settled, title: "会话", projectID: project.id, hosted: true)
+    #expect(try await mac.store.sessionOwners(["s1"])["s1"] != nil, "前提：宿主补了一件空任务")
+    try await devices.sync()
+    try await phone.store.trashProject(project.id)
+    try await phone.store.purgeProject(project.id)
+    try await devices.push(phone)
+    try await devices.pull(mac)
+    #expect(try await mac.store.deliveryRequests(toSession: "s1").compactMap(\.end) == [.explicit])
+    #expect(try await mac.store.sessionOwners(["s1"])["s1"] == nil, "不补到默认项目")
+  }
+
+  /// 第九轮 L1，说话的那台数据旧：手机还不知道那件事已交给别的会话（以为 x 还挂着它），对 x 不带卡说话、不建任务。
+  /// 宿主收到后按"交走之后他又说过话"判它自成一件事：在用（有话在路上）就补一件，作罢正要的随任务休眠。
+  @Test func 手机数据旧_交走之后对原会话说话没建任务_宿主按他说过话补一件() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    let task = try await mac.store.createTask("修登录")
+    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await mac.store.bindSession("x", to: task.id)
+    try await devices.sync()
+    try await mac.store.bindSession("y", to: task.id)
+    #expect(try await mac.store.deliveryRequests(toSession: "x").contains { $0.mode == .known(.end) }, "前提：交走后 x 闲着，宿主请它休眠")
+    await nextMillisecond()
+
+    let said = try await phone.store.requestDelivery("顺便看下注册页", to: SendTarget(kind: .piSession, name: "x", ref: "x"), on: "mac")
+    #expect(said.cardID == nil, "手机以为 x 还挂着那件：不建")
+    try await devices.sync()
+    let own = try await mac.store.sessionOwners(["x"])["x"]?.task
+    #expect(own?.body.isEmpty == true && own?.id != task.id, "宿主补一件")
+    #expect(try await mac.store.deliveryRequests(toSession: "x").filter { $0.mode == .known(.end) }.isEmpty, "正要的随任务休眠作罢")
+  }
+
+  /// 审查 review-life 第七轮（复核）：手机上解绑（"离开"的记号随同一次写入同步过去）：宿主那条会话早先做完过旧事、正在问他：补一件，不休眠。
+  @Test func 手机解绑_宿主那条会话正在问他_它早先做完过旧事_补一件不休眠() async throws {
+    let phone = devices.phone.store, mac = devices.mac.store
+    let recorder = StateRecorder(store: mac, hostID: "mac")
+    let old = try await mac.createTask("旧事")
+    let task = try await mac.createTask("修登录")
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
+    try await mac.bindSession("x", to: old.id)
+    try await mac.setStatus(old.id, .done)
+    try await mac.bindSession("x", to: task.id)
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: Question(promptID: "p-1", kind: .confirm, text: "先修哪一个？"))
+    try await devices.sync()
+    try await phone.unbindSession(from: task.id)
+    try await devices.sync()
+    let ends = try await mac.deliveryRequests(toSession: "x").filter { $0.mode == .known(.end) }
+    #expect(ends.isEmpty, "x 正在问他，被请随任务休眠")
+    #expect(try await mac.sessionOwners(["x"])["x"]?.task.body.isEmpty == true, "在用：补一件")
+  }
 }

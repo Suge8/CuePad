@@ -10,7 +10,30 @@ struct CLIResult {
 
 typealias StdinReader = @Sendable () -> String?
 
-enum CLI {
+public enum CLI {
+  /// `cuepad` 进程的入口
+  public static func main() async -> Never {
+    let arguments = Array(CommandLine.arguments.dropFirst())
+    #if os(macOS)
+    if arguments.first == SimServe.entry { await SimServe.run(Array(arguments.dropFirst())) }
+    #endif
+    let result = await run(
+      arguments,
+      environment: ProcessInfo.processInfo.environment,
+      directory: FileManager.default.currentDirectoryPath,
+      stdin: {
+        guard isatty(STDIN_FILENO) == 0 else { return nil }
+        return String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
+      })
+    emit(Data(result.out.utf8), to: .standardOutput)
+    emit(Data(result.err.utf8), to: .standardError)
+    exit(result.code)
+  }
+
+  /// 输出写进调用方的管道：调用方先退了（Agent 关掉钩子、大脑退出）就写不进去，此时已无人可告，结果只剩退出码。
+  /// 不用 `write(_: Data)`：它对断了的管道抛 ObjC 异常，整个进程崩掉并留下崩溃报告。
+  private static func emit(_ data: Data, to handle: FileHandle) { try? handle.write(contentsOf: data) }
+
   private enum Route {
     case help(String)
     case command(Command, [String])
@@ -78,6 +101,24 @@ enum CLI {
     }
     return .command(verb, Array(tokens.dropFirst(2)))
   }
+
+  /// cuepad 后面这几个词（shell 展开后的样子）运行的命令用不用用户批准：命令标了 `Command.preapproved` 的、只打印帮助的不用。
+  /// 跑哪个命令看第一个词，它下面还有命令时再看第二个（`route`）；这几个词里有展开后是什么说不准的（`nil`）就要批准。
+  /// 带 `--help` 的只打印那个命令的帮助（`run`）：要每个词都看得准，照它的参数读出来是这样才算。
+  public static func preapproved(_ words: [String?]) -> Bool {
+    let branches = Command.all.contains { $0.path.count == 2 && $0.path[0] == words.first }
+    let head = words.prefix(branches ? 2 : 1)
+    guard !head.contains(nil), let route = try? route(head.compactMap(\.self)) else { return false }
+    switch route {
+    case .help: return true
+    case .command(let command, _):
+      let rest = words.dropFirst(command.path.count)
+      return command.preapproved || !rest.contains(nil) && (try? Arguments(rest.compactMap(\.self), options: command.options))?.help == true
+    }
+  }
+
+  /// 各命令的词（`task list`、`live` …）与它用不用批准
+  public static let verbs: [(path: [String], preapproved: Bool)] = Command.all.map { ($0.path, $0.preapproved) }
 
   private static func render(_ reply: Reply, json: Bool) throws -> String {
     guard json else { return reply.text }

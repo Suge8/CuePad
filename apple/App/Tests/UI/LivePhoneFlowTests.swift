@@ -9,9 +9,9 @@ import Testing
 struct LivePhoneFlowTests {
     let app = TestApp()
     static let mac = "mac-live"
-    private let page = Asking()
+    let page = Asking()
 
-    private final class Asking {
+    final class Asking {
         var task: Task<Void, Never>?
     }
 
@@ -244,6 +244,22 @@ struct LivePhoneFlowTests {
             #expect(opened.count == 6 && .now - started < .seconds(2), "挂住不回的不久等")
             app.services.settings.remoteViewing = [:]
             mac.letGo()
+            await open.stop()
+        }
+    }
+
+    @Test func Mac开不了隧道口_预览说开不了而不是一直在连_Mac起得来了自己连上() async throws {
+        try await phone { workspace, mac, _, route, _ in
+            try await eventually("页头出现预览钮") { workspace.liveButton(route.id) != nil }
+            mac.doorFails = true
+            workspace.toggleLivePreview()
+            let preview = try #require(workspace.livePreviews[route.id])
+            let open = shown(preview, in: workspace)
+            try await eventually("说 Mac 开不了预览的入口") { preview.link?.trouble == .doorFailed }
+
+            mac.doorFails = false
+            app.services.liveRemote.renew("live")
+            try await eventually("Mac 起得来了，经隧道载出页面") { preview.link?.state == .ready && preview.phase == .live && preview.revealed }
             await open.stop()
         }
     }

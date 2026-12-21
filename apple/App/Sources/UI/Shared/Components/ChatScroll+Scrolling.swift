@@ -68,6 +68,8 @@ extension ChatScroll {
         var height: CGFloat
         var floating: CGFloat
         var anchor: ChatAnchor.Tracked
+        /// 可见区横着偏开了多少（对话只竖着滚，应当总是 0）
+        var sideways: CGFloat
     }
 
     /// 用定长的 `Motion.glide`，不用弹簧：弹簧最后那段一两像素的尾巴

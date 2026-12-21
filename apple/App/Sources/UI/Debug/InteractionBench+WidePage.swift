@@ -3,8 +3,12 @@ import AppKit
 
 /// 宽屏跨阈值时主区与 Cue 的页面保住了没有（`InteractionBench+Wide` 的 `page`：ok、untested、broken）。
 /// - 块视图与块里原来的每个滚动视图都还在（宽了多露出的不算，窄了挤出块外的还算在；只认能滚的，`objects`）：页面没被重建，内容随路由与会话一起由 `Snapshot` 比；收起的 Cue 藏着时不比，露出来那一下再比；
-/// - 每栏里每个能滚的滚动视图（看板的每一列、对话）都像用户那样滚到中段（`scrollToMiddle`），各记下可视区正中的那一条（看板卡、对话里的一条，按它们自己报的位置认，`benchSpot`）；
+/// - 每栏里每个能滚的滚动视图（看板的每一列、对话）都像用户那样滚到读着的地方（`scrollToReading`：离底下那头半屏，短的滚到中段），各记下可视区正中的那一条（看板卡、对话里的一条，按它们自己报的位置认，`benchSpot`）；
+///   离底下那头近，是因为改窄时上面的内容长高、可见区要跟着往下挪，挪过旧内容的底才露得出挪不到的问题（`ContentLift.owe`）；从最新处往上翻一点读也是最常见的位置。
 ///   跨阈值后每一条都还在它那个滚动视图的可视区里，且没被滚回顶或底。栏宽变了内容会重新折行，离两端的距离跟着变，所以认那一条、不比距离。
+/// - 读着的那一行（可视区上沿让出的边底下那一行，同 `ChatAnchor` 记的那一处）留在原处：记下它落在哪一条的几成处（压在两条之间就记下面那条离它多远），
+///   之后同一条的同一成处离上沿多远就是跳了多少（`drift`，点）；折行后同一成处大致还是同一行，超过 `driftLimit` 判没保住。
+///   只认对话（滚动区里挂着 `ContentLift.Probe` 的，`ChatScroll`）：保住读着的那一行是对话的约定，看板的列改宽时卡片照常重排、不保哪一行。
 ///   读屏树认不了：没有辅助功能客户端连着时 SwiftUI 不在进程里建它。
 struct WidePage {
     private let views: [ObjectIdentifier: [ObjectIdentifier]]
@@ -21,31 +25,40 @@ struct WidePage {
         let bottom: CGFloat
         let frame: CGRect?
         let visible: CGRect
+        let line: Line?
+    }
+
+    private struct Line {
+        let id: AnyHashable
+        let fraction: CGFloat?
+        let offset: CGFloat
     }
 
     enum Verdict: String { case ok, untested, broken }
 
-    enum Reason: String { case kept, scrollGone, atEnd, cardGone }
+    enum Reason: String { case kept, scrollGone, atEnd, cardGone, moved }
 
     private static let minimumTravel: CGFloat = 200
 
-    static func scrollToMiddle(_ columns: [WideColumnView]) async {
+    /// 约两行字：折行后按几成处认的那一行与真的那一行差不过这么多。
+    private static let driftLimit: CGFloat = 40
+
+    static func scrollToReading(_ columns: [WideColumnView]) async {
         for scroll in columns.flatMap(scrollables) {
-            guard let document = scroll.documentView else { continue }
-            let clip = scroll.contentView
-            NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scroll)
-            await NextFrame.wait()
-            await NextFrame.wait()
-            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: (document.frame.height - clip.bounds.height) / 2))
-            scroll.reflectScrolledClipView(clip)
-            await NextFrame.wait()
-            await NextFrame.wait()
-            NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scroll)
+            await liveScroll(scroll) { document, clip in
+                let travel = document.frame.height - clip.bounds.height, fromTop = max(travel / 2, travel - clip.bounds.height / 2)
+                return document.isFlipped ? fromTop : travel - fromTop
+            }
         }
-        func settled() -> Bool { columns.allSatisfy { column in scrollables(in: column).allSatisfy { !items(in: column, shownBy: $0).isEmpty } } }
+        // 各条报的位置晚一两帧才跟上滚动：跳过去之后认得出一条还不够，要等它们连着两帧不再变，记下的才是此刻的位置（不然读着的那一行按旧位置记，差一次跳的距离）
+        var last = InteractionBench.rows
+        func settled() -> Bool {
+            defer { last = InteractionBench.rows }
+            return InteractionBench.rows == last && columns.allSatisfy { column in scrollables(in: column).allSatisfy { !items(in: column, shownBy: $0).isEmpty } }
+        }
         for _ in 0..<settleFrames {
-            if settled() { return }
             await NextFrame.wait()
+            if settled() { return }
         }
         // 实测（大库、一个会话加 Cue）：一下跳到中段后到时限那一屏还没有一条报位置，再滚一下就报了（原因没查清：只有这里是一下跳过去的，人滚与跳去某一条都有后续的滚动读数）。
         // 往上挪半屏再认，到认得出一条或快到顶为止
@@ -62,6 +75,20 @@ struct WidePage {
             for _ in 0..<20 { await NextFrame.wait() }
             if settled() { return }
         }
+    }
+
+    /// 当成用户滚的（前后发滚动开始、结束的通知）：不这样的话贴着最新的对话把可见区当场拉回最新处。
+    private static func liveScroll(_ scroll: NSScrollView, to y: (NSView, NSClipView) -> CGFloat) async {
+        guard let document = scroll.documentView else { return }
+        let clip = scroll.contentView
+        NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+        await NextFrame.wait()
+        await NextFrame.wait()
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y(document, clip)))
+        scroll.reflectScrolledClipView(clip)
+        await NextFrame.wait()
+        await NextFrame.wait()
+        NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scroll)
     }
 
     private static let nudges = 6
@@ -93,7 +120,7 @@ struct WidePage {
                     continue
                 }
                 readings.append(Reading(column: ObjectIdentifier(column), name: Self.name(column), scroll: ObjectIdentifier(scroll), anchor: anchor, top: top, bottom: bottom,
-                                        frame: InteractionBench.rows[anchor.id], visible: Self.visible(scroll, in: column)))
+                                        frame: InteractionBench.rows[anchor.id], visible: Self.visible(scroll, in: column), line: Self.line(in: column, shownBy: scroll)))
             }
         }
         if readings.isEmpty && untested.isEmpty { untested.append("这一排没有看得见的块") }
@@ -111,11 +138,14 @@ struct WidePage {
             let scroll = column.flatMap { Self.held(in: $0).first { ObjectIdentifier($0) == reading.scroll } }
             let ends = scroll.flatMap(Self.ends)
             let shown = column.flatMap { column in scroll.flatMap { Self.items(in: column, shownBy: $0).first { $0.id == reading.anchor.id } } }
-            let reason: Reason = scroll == nil ? .scrollGone : !(ends.map { $0.top > 1 && $0.bottom > 1 } ?? false) ? .atEnd : shown == nil ? .cardGone : .kept
+            let drift = column.flatMap { column in scroll.flatMap { Self.drift(of: reading.line, in: column, shownBy: $0) } }
+            let reason: Reason = scroll == nil ? .scrollGone : !(ends.map { $0.top > 1 && $0.bottom > 1 } ?? false) ? .atEnd : shown == nil ? .cardGone
+                : reading.line != nil && abs(drift ?? .infinity) > Self.driftLimit ? .moved : .kept
             let verdict: Verdict = reason == .kept ? .ok : .broken
             let frame = InteractionBench.rows[reading.anchor.id]
             return [
                 "column": reading.name, "anchor": "\(reading.anchor.id.base)", "verdict": verdict.rawValue, "reason": reason.rawValue,
+                "drift": drift.map { Self.round($0) as Any } ?? NSNull(), "line": reading.line.map(Self.describe) ?? NSNull(),
                 "ends": [[Self.round(reading.top), Self.round(reading.bottom)], ends.map { [Self.round($0.top), Self.round($0.bottom)] } ?? []],
                 "anchorOffset": [Self.round(reading.anchor.offset), shown.map { Self.round($0.offset) as Any } ?? NSNull()],
                 "anchorFrame": [Self.json(reading.frame), Self.json(frame)],
@@ -182,6 +212,37 @@ struct WidePage {
         guard let root = scroll.window?.contentView else { return .zero }
         let rect = scroll.contentView.convert(scroll.contentView.bounds, to: root)
         return root.isFlipped ? rect : CGRect(x: rect.minX, y: root.bounds.height - rect.maxY, width: rect.width, height: rect.height)
+    }
+
+    /// 可视区上沿压着的那一条与压在它几成处；上沿落在两条之间时记下面那条离上沿多远。不是对话的滚动区没有这一行。
+    private static func line(in column: WideColumnView, shownBy scroll: NSScrollView) -> Line? {
+        guard scroll.documentView.map(holdsChat) == true else { return nil }
+        let visible = visible(scroll, in: column), top = readingTop(scroll, in: column)
+        let rows = InteractionBench.rows.filter { (visible.minX...visible.maxX).contains($0.value.midX) && $0.value.maxY > top && $0.value.minY < visible.maxY }
+        if let (id, frame) = rows.first(where: { $0.value.minY <= top && $0.value.height > 0 }) {
+            return Line(id: id, fraction: (top - frame.minY) / frame.height, offset: frame.minY - top)
+        }
+        return rows.min { $0.value.minY < $1.value.minY }.map { Line(id: $0.key, fraction: nil, offset: $0.value.minY - top) }
+    }
+
+    /// 读的那一行在可视区上沿让出的边（页头底下）之下，同 `ChatScroll` 给 `ChatAnchor` 的读数（偏移加上沿的内容边距）。
+    private static func readingTop(_ scroll: NSScrollView, in column: WideColumnView) -> CGFloat {
+        visible(scroll, in: column).minY + scroll.contentInsets.top
+    }
+
+    private static func holdsChat(_ view: NSView) -> Bool {
+        view is ContentLift.Probe || view.subviews.contains(where: holdsChat)
+    }
+
+    private static func describe(_ line: Line) -> Any {
+        "\(line.id.base) " + (line.fraction.map { "\(round($0 * 100))%" } ?? "上沿下 \(round(line.offset))")
+    }
+
+    /// 那一行现在离可视区上沿多远（正是往下挪了）；那一条不在了是 nil。
+    private static func drift(of line: Line?, in column: WideColumnView, shownBy scroll: NSScrollView) -> CGFloat? {
+        guard let line, let frame = InteractionBench.rows[line.id] else { return nil }
+        let top = readingTop(scroll, in: column)
+        return line.fraction.map { frame.minY + $0 * frame.height - top } ?? frame.minY - top - line.offset
     }
 
     private static func items(in column: WideColumnView, shownBy scroll: NSScrollView) -> [(id: AnyHashable, offset: CGFloat)] {

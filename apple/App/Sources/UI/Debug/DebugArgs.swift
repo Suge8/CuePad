@@ -79,6 +79,9 @@ nonisolated struct DebugArgs: Decodable {
     let mac: String?
     /// `-CuePadManyTasks <条数>`：给 `-CuePadProject` 那个项目再加这么多条待办（没做完的还不到这么多时），量任务多时的项目页（`xc.sh perf ios 3 -CuePadManyTasks 150 -CuePadProject CuePad`）
     let manyTasks: Int
+    /// `-CuePadNetworkDown <秒>`（配 `-CuePadSharedCloud`）：起来后这么久当没网，到点网络回来：连云的请求以没有网络失败、路径监视器报没网（`CloudOutage` 的 path）。
+    /// 门铃不经它，配 `-CuePadRelayDown YES` 才同真断网（`xc.sh fleet up mac -- -CuePadRelayDown YES -CuePadNetworkDown 120`）
+    let networkDown: Double?
     /// `-CuePadNoAsks YES`（配 `-CuePadDemo YES`）：演示库里等你回答的会话都改成歇着、Cue 还没结束的提问都由它撤回（同 Cue 的 withdraw）
     let noAsks: Bool
     /// `-CuePadNoIdeas YES`：`-CuePadProject` 那个项目的灵感都移到回收站，看项目页没有灵感时的空态（改的是库本身，之后的画面也没有这些灵感：配一个新的 `CUEPAD_SHOT_LIBRARY`）
@@ -107,6 +110,9 @@ nonisolated struct DebugArgs: Decodable {
     let indexOpen: String?
     /// `-CuePadReconcileSeconds <秒>`（默认 8，配 `-CuePadSync newmac`）：这么久后带回 Cue 在「Mac Studio」上运行
     let reconcileSeconds: Double?
+    /// `-CuePadRelayDown YES`：门铃连到本机一个没人听的口（`DebugRelayDrop.endpoint`），看中转连不上时同步、通话、远看怎么说；
+    /// 隔离库本来没有门铃，配 `-CuePadSharedCloud`（`xc.sh fleet up … -- -CuePadRelayDown YES`）才有
+    let relayDown: Bool
     /// `-CuePadReplies <N>`：Cue 把歇着的会话留给你回（待回复：会话条与看板的等你组，`seedReplies`）
     let replies: Int
     /// `-CuePadSampleCrash YES`：存几份样例诊断，设置里出现"上次崩溃"；另报两条后台停了的（一条是你在等它干活的，提示里也说）

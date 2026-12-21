@@ -187,7 +187,7 @@ private struct QuotaName: View {
                 HStack(spacing: Spacing.tight) {
                     Text(verbatim: meter.product).font(Typography.bodyBold).foregroundStyle(tone)
                     if let url = meter.usageURL {
-                        Link(destination: url) { Label("管理用量", icon: .openInBrowser).labelStyle(.iconOnly) }
+                        Link(destination: url) { Label("管理用量", icon: .external).labelStyle(.iconOnly) }
                             .font(Glyph.small).foregroundStyle(palette.ink3)
                             .buttonStyle(PressStyle(.mark))
                             .help(Text("管理用量"))

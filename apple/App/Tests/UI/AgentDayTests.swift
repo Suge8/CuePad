@@ -102,6 +102,22 @@ struct AgentDayTests {
         #expect(list.now.contains { $0.state.sessionID == "gone" } && !list.historyRuns.flatMap(\.items).contains { $0.state.sessionID == "gone" })
     }
 
+    /// 第八轮 2：对一条没有任务的已结束会话说话，Mac 不在线时看板上当场就有这件事、写正在唤醒；没送到写没能送达，卡还在。
+    @Test func 对没任务的已结束会话说话_看板上当场有这件事_正在唤醒_没送到写没能送达() async throws {
+        try await (app.runtimeRecorder(on: "mac-c")).update(sessionID: "gone", state: .ended, title: "gone")
+        let said = try await say("接着做", to: "gone")
+        func card() async throws -> TaskBoard.Item? {
+            let board = try await TaskBoard.read(from: store)
+            return try await store.sessionOwners(["gone"])["gone"].flatMap { board.item($0.task.id) }
+        }
+        let waking = try #require(try await card(), "看板上当场有这件事")
+        #expect(waking.agent.map { workspace.shown($0).label } == "正在唤醒")
+
+        try await macAnswers(said, host: "mac-c", .failed(.verbatim("Pi 已经退出")))
+        let lost = try #require(try await card(), "没送到，卡还在")
+        #expect(lost.id == waking.id && lost.agent.map { workspace.shown($0).label } == "没能送达")
+    }
+
     @Test func 改会话名_在路上是新名_没改成回到旧名并写没能改名_Pi改好以会话记录为准() async throws {
         let recorder = try await app.runtimeRecorder(on: "mac-d")
         try await recorder.update(sessionID: "delta", state: .settled, title: "delta")

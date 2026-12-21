@@ -21,7 +21,7 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let closed: Double
     /// `-CuePadCommand YES`：从标准输入读命令（同步测量的实例用）
     let command: Bool
-    /// `-CuePadCueBrain <可执行文件>`（仅 Mac）：Cue 的大脑换成这个替身（如 `scripts/cue-brain-stub.py`），量值班开销用
+    /// `-CuePadCueBrain <可执行文件>`（仅 Mac）：Cue 在这台值班（运行时 Pi），大脑换成这个替身（如 `scripts/cue-brain-stub.py`），量值班开销与值班时的拉取节奏用
     let cueBrain: URL?
     /// `-CuePadCueFlow YES`：走一遍从发送到回话的流程（量法见 `-CuePadCueFlowLog`）
     let cueFlow: Bool
@@ -54,6 +54,8 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let relay: Double
     /// `-CuePadRelayKind say|start`：`-CuePadRelay` 只做其中一种
     let relayKind: String?
+    /// `-CuePadReadingLog YES`（仅 Mac）：每次开合 Cue 往标准输出打一行 `READING {json}`：各块读到的那一行跳了多少点（`DebugScene+ReadingLog.swift`）
+    let readingLog: Bool
     /// `-CuePadReopen <秒>`：关上这么久后再打开（真的显示，会到前台），关着的这段中途把 Cue 此刻的状态写成用工具
     let reopen: Double
     let replyBlink: Double

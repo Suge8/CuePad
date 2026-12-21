@@ -152,6 +152,35 @@ struct SendTargetTests {
         try await eventually("标题跟上") { try await store.sessionState("a")?.title == "登录页白屏" }
     }
 
+    /// 审查 review-sync 第七轮 S4、review-life L4：停下时的改名原来挡在所有会话的变化前面，Agent 不回改名时所有会话的状态与通知一起等
+    /// （Pi 10 秒，别家 60 秒）；等的时候这条会话又开了一轮，这次停下就不记。现在只压后这一条会话、至多两秒，这次停下照样记下。
+    @Test func 一轮停下时改名没回音_别的会话照常记下_这次停下至多等两秒也记下() async throws {
+        let task = try await store.createTask("修乱序", in: project.id)
+        let alpha = try await open("a", in: "/work/alpha")
+        let beta = try await open("b", in: "/work/beta")
+        alpha.onCommand = { _, command in command["t"] as? String == "config" ? nil : ["ok": true] }
+        try await store.linkCard(task.id, toSession: "a")
+        var waits: [Bool] = []
+        rig.services.sessionWaiting = { sessionID, waiting in if sessionID == "a" { waits.append(waiting) } }
+        alpha.setState(["kind": "thinking"])
+        beta.setState(["kind": "thinking"])
+        try await eventually("都在跑") {
+            let (a, b) = (try await store.sessionState("a")?.state, try await store.sessionState("b")?.state)
+            return a == .known(.thinking) && b == .known(.thinking)
+        }
+
+        let stopped = ContinuousClock.now
+        alpha.setState(["kind": "waiting_user", "title": "要运行 npm test，允许吗？"])
+        try await eventually("请了改名") { alpha.commands.contains { $0.json["t"] as? String == "config" } }
+        beta.setState(["kind": "idle"])
+        try await eventually("别的会话照常记下") { try await store.sessionState("b")?.state == .known(.settled) }
+        #expect(try await store.sessionState("a")?.state == .known(.thinking), "a 的停下压着等改名")
+        alpha.setState(["kind": "thinking"])
+        try await eventually("a 的那次停下照样记下，接着是新的一轮") { waits == [true, false] }
+        #expect(ContinuousClock.now - stopped < .seconds(5), "至多等两秒，不等到 Agent 超时")
+        try await eventually("新的一轮") { try await store.sessionState("a")?.state == .known(.thinking) }
+    }
+
     @Test func 上一步绑着会话_开始时接着发进那个会话_送达后这一步绑上_不开新会话() async throws {
         let alpha = try await open("a", in: "/work/alpha")
         try await rig.services.executor.start()

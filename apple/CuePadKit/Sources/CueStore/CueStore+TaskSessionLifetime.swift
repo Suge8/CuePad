@@ -71,29 +71,46 @@ extension CueStore {
     }
   }
 
-  /// 手上没有没做完的事时，最近离开它的那件是怎么离开的；从没挂过任务的为 nil。比的是：它挂着的（或为它开的）关掉了的事关掉的时间，
-  /// 与自成一件事、交走各自最近一次的记号（`Mark.sessionLeft`）。没有这几样、只记在卡上用过它的（旧数据）按那张卡现在的样子算。
+  /// 手上没有没做完的事时，最近离开它的那件是怎么离开的（`latestDeparture`）；从没挂过任务的为 nil。空任务只在会话自成一件事
+  /// （`sessionOwnsItself`）时算：被有名的事盖住、由宿主收掉的不算。没有这几样、只记在卡上用过它的（旧数据）按那张卡现在的样子算。
   func departure(of session: SessionState) throws -> Departure? {
-    let closed = try db.first(
-      """
-      SELECT id, completedAt IS NOT NULL AND archivedAt IS NULL AND \(Self.cardVisible),
-        MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0)) AS at
-      FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = ?1 OR (id = ?2 AND piSessionID IS NULL))
-        AND (completedAt IS NOT NULL OR archivedAt IS NOT NULL OR NOT (\(Self.cardVisible)))
-      ORDER BY at DESC, id LIMIT 1
-      """, [session.sessionID, session.createdForTaskID]) { (at: $0.date(2), departure: $0.int(1) == 1 ? Departure.done($0.uuid(0)) : .away) }
-    let left = try db.query(
-      "SELECT kind, modifiedAt FROM marks WHERE kind IN (?, ?) AND subject = ?",
-      [Mark.sessionLeft(own: true), Mark.sessionLeft(own: false), session.sessionID]
-    ) { (at: $0.date(1), departure: $0.text(0) == Mark.sessionLeft(own: true) ? Departure.unbound : .away) }
-    var held = [closed].compactMap(\.self) + left
-    if held.isEmpty, let former = try db.first(
-      "SELECT piSessionID IS NULL FROM cards WHERE \(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL ORDER BY modifiedAt DESC LIMIT 1",
-      [session.sessionID], { $0.int(0) == 1 ? Departure.unbound : .away }) {
-      held = [(at: .distantPast, departure: former)]
+    if let latest = try db.first(
+      "SELECT id, kind FROM (\(Self.latestDeparture("?1", createdFor: "?2", empties: Self.sessionOwnsItself("?1"))))",
+      [session.sessionID, session.createdForTaskID], { row -> Departure in
+        switch row.text(1) {
+        case "done": .done(row.uuid(0))
+        case "unbound": .unbound
+        default: .away
+        }
+      }) {
+      return latest
     }
-    guard !held.isEmpty else { return nil }
-    return held.max { $0.at < $1.at }?.departure
+    guard let unbound = try db.first(
+      "SELECT piSessionID IS NULL FROM cards WHERE \(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL ORDER BY modifiedAt DESC LIMIT 1",
+      [session.sessionID], { $0.int(0) == 1 }) else { return nil }
+    let spoken = try db.first("SELECT 1 FROM marks WHERE kind = ? AND subject = ?", [Mark.spokenToKind, session.sessionID]) { _ in true } ?? false
+    return unbound || spoken ? .unbound : .away
+  }
+
+  /// 最近离开这条会话的那件（一行：卡的 id、kind、at），去向只在这里定：挂着它（或为它开的 `createdFor`）、关掉了的事——做完的（done），
+  /// 删掉、归档、项目进回收站的（away，时间取这几样里最晚的）；解绑（unbound）、交走（away）的记号（`Mark.sessionLeft`，由动手的那台在同一次写入里记）。
+  /// 离开的是交走、删、归档，他之后又不带卡对它说过话（`Mark.spokenTo`）的，它自成一件事，同被解绑。`empties`：空任务算不算（SQL 条件）。
+  /// 同一刻的，卡先于记号。
+  static func latestDeparture(_ session: String, createdFor: String, empties: String) -> String {
+    """
+    SELECT d.id, CASE WHEN d.kind = 'away' AND (SELECT modifiedAt FROM marks WHERE kind = '\(Mark.spokenToKind)' AND subject = \(session)) > d.at
+        THEN 'unbound' ELSE d.kind END AS kind
+    FROM (
+      SELECT id, CASE WHEN completedAt IS NOT NULL AND archivedAt IS NULL AND \(cardVisible) THEN 'done' ELSE 'away' END AS kind,
+        MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0),
+          COALESCE((SELECT p.deletedAt FROM projects p WHERE p.id = cards.projectID), 0)) AS at, 0 AS mark
+      FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = \(session) OR (id = \(createdFor) AND piSessionID IS NULL))
+        AND (completedAt IS NOT NULL OR archivedAt IS NOT NULL OR NOT (\(cardVisible))) AND (NOT \(emptyTask("cards")) OR \(empties))
+      UNION ALL
+      SELECT NULL, CASE kind WHEN '\(Mark.sessionLeft(own: true))' THEN 'unbound' ELSE 'away' END, modifiedAt, 1
+      FROM marks WHERE kind IN ('\(Mark.sessionLeft(own: true))', '\(Mark.sessionLeft(own: false))') AND subject = \(session)
+    ) d ORDER BY d.at DESC, d.mark, d.id LIMIT 1
+    """
   }
 
   /// 在用：在干活，或有东西等他看。
@@ -192,7 +209,7 @@ extension CueStore {
 
   /// 宿主的会话里，判定随别的东西变、却没有写入它们的：
   /// - 在问他、题归 Cue 答的（`waitsForCue`，读当下的值班状态与档位）：规则 A 的"Cue 正要答，先不动"。
-  /// - 话刚送到、还在等它开工的（`caughtUp`）：等过了宽限就算了结。
+  /// - 斜杠命令刚送到、还在等它开工的（`caughtUp`）：等过了宽限就算了结。说的话等的是状态变化，那是写入，不用跟。
   public struct HostWatch: Equatable, Sendable {
     public var waitingForCue: Set<String> = []
     public var catchingUp: Set<String> = []
@@ -218,7 +235,7 @@ extension CueStore {
     let asking = try select(SessionState.self, where: "+hostID = ? AND state = '\(WorkState.waitingForUser.rawValue)'", [host])
     let delivered = try select(
       DeliveryRequest.self,
-      where: "hostID = ? AND mode IN (\(sqlList(DeliveryMode.spoken))) AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",
+      where: "hostID = ? AND mode = '\(DeliveryMode.command.rawValue)' AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",
       [host, now.addingTimeInterval(-DeliveryRequest.startGrace)])
     let sessions = try sessionStates(delivered.compactMap(\.target.ref))
     var watch = HostWatch(waitingForCue: Set(asking.filter { $0.waitsForCue(duty) }.map(\.sessionID)))

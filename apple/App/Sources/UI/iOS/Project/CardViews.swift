@@ -21,7 +21,7 @@ struct IdeaTile: View {
             }
         }
         .buttonStyle(PressStyle(.card))
-        .cardFlightSource(card.id)
+        .cardFlightSource(card, face: IdeaTileFace(entry: entry, floated: floated))
         .zoomSource(card.id, in: zoom)
         .rowSwipes(.card(card, workspace: workspace), clipped: false)
         .contextMenu { CardActions(card: card) }

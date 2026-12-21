@@ -29,6 +29,16 @@ struct SharedPagesTests {
         #expect(try await store.cards(in: project.id).isEmpty)
     }
 
+    /// 会话自己的那件任务没写字：看板上用会话的标题当名字，删了回收站里列着它、同一个名字。
+    @Test func 删掉会话自己那件没写字的任务_回收站里用会话的标题当名字() async throws {
+        let recorder = try await app.runtimeRecorder(on: TestApp.hostID)
+        try await recorder.update(sessionID: "s1", state: .thinking, title: "修登录页")
+        try await recorder.update(sessionID: "s1", state: .settled)
+        let own = try #require(try await eventually(store, { try $0.sessionOwners(["s1"])["s1"]?.task }) { $0 != nil })
+        try await store.trashCard(own.id)
+        #expect(try await TrashSummary.read(from: store).cards.map(\.title) == ["修登录页"])
+    }
+
     @Test func 回收站恢复后提示落点_点它过去() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         let card = try await store.createCard(in: project.id, body: "项目里的一条")

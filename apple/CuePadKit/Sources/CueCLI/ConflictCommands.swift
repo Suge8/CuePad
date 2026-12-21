@@ -23,7 +23,8 @@ extension Command {
     Command(
       path: ["conflicts", "list"], summary: "list unresolved text conflicts (two devices edited the same card while offline)",
       notes: "original is the card itself (newer text), copy is the conflict copy (older text); newest first.\n"
-        + Schema.output("[Conflict]", Schema.conflict, Schema.card)
+        + Schema.output("[Conflict]", Schema.conflict, Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect()
       var lines: [String] = []
@@ -39,7 +40,8 @@ extension Command {
       path: ["conflicts", "resolve"], summary: "pick the version to keep and delete the copy", arguments: "<copy>",
       options: [Opt("keep", "original (keep the card's text) or copy (replace it with the copy's text)", value: "version")],
       notes: "<copy> is the copy id from conflicts list.\n"
-        + Schema.output(ResolutionOutput.fields.description(""), Schema.card) + "\n  resolved is the copy id; card is the one that stays."
+        + Schema.output(ResolutionOutput.fields.description(""), Schema.card) + "\n  resolved is the copy id; card is the one that stays.",
+      preapproved: true
     ) { call in
       try call.args.expect("copy")
       guard let choice = call.args.value("keep") else { throw CLIError.usage("needs --keep original|copy") }

@@ -67,7 +67,7 @@ extension Workspace {
                 if let port { door = LiveSignal.Door(entrance: .init(addresses: LiveTunnel.localAddresses(), port: port, ticket: ticket), ports: allowed.keys.sorted()) }
             }
             let answer = LiveSignal.pages(request: phone.request, session: key.sessionID, pages: here ? livePages(id) : [], serving: here ? livePreviews.entries[id]?.found ?? [] : [],
-                                          sent: here ? livePreviews.entries[id]?.sent : nil, door: here ? door : nil)
+                                          sent: here ? livePreviews.entries[id]?.sent : nil, door: here ? door : nil, doorFailed: here && phone.ticket != nil && door == nil)
             guard answer != phone.answered, livePhones[key] != nil else { continue }
             livePhones[key]?.answered = answer
             do {
@@ -104,10 +104,9 @@ extension Workspace {
         if let liveServer { return liveServer.port }
         if let starting = liveServerStarting { return await starting.value }
         guard let key = services.liveSignaling?.liveTunnelKey else { return nil }
-        let starting = Task<UInt16?, Never> { [weak self] in
+        let starting = Task<UInt16?, Never> { [weak self, open = services.openLiveTunnel] in
             do {
-                let server = try LiveTunnel.Server(key: key) { [weak self] request in await self?.admitLive(request) ?? .refused }
-                let port = try await server.start()
+                let (server, port) = try await open(key) { [weak self] request in await self?.admitLive(request) ?? .refused }
                 self?.liveServer = (server, port)
                 self?.syncLiveDoor()
                 return self?.liveServer?.port

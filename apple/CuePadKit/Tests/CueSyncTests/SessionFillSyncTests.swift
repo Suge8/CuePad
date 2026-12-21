@@ -4,33 +4,106 @@ import Testing
 
 @testable import CueSync
 
-/// 规则 2 跨设备：没任务的会话只由宿主补任务，别的设备对它说话不建任务。
+/// 规则 2 跨设备：活着、没任务的会话由宿主补任务；对一条没有任务的已结束会话说话，说话的那台在同一次写入里建那件（与开新会话同一个例外）。
 @Suite struct SessionFillSyncTests {
   let clock = ManualTiming()
   let devices = try! HostAndPhone()
   var mac: Rig { devices.mac }
   var phone: Rig { devices.phone }
 
-  /// 审查 review-sync 发现 2 原来的写法假定手机说话时也建一件、两边各按自己的数据收掉多余的，窗口里一件不剩、起的名字也没了。
-  /// 单一写者下同一个意图：手机对它说话不建任务，宿主叫醒时补唯一的一件；手机给这件起名，两边都只有这一件、名字留着。
-  @Test func 手机对没任务的会话说话不建任务_宿主叫醒时补一件_两边只有这一件且名字留着() async throws {
+  /// 审查 review-sync 发现 2：两边各建一件、各按自己的数据收掉多余的，窗口里一件不剩、起的名字也没了。
+  /// 第八轮 2 之后：手机对没有任务的已结束会话说话，同一次写入建一件、挂这条会话；宿主叫醒它时不再补。手机给这件起名，两边都只有这一件、名字留着。
+  @Test func 手机对没任务的已结束会话说话_同次写入建一件_宿主叫醒时不再补_两边只有这一件且名字留着() async throws {
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
     try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
     try await devices.sync()
 
-    _ = try await phone.store.requestDelivery("再看看", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac")
-    #expect(try await phone.store.sessionOwners(["s1"]).isEmpty, "手机只发话，不建任务")
-    try await devices.push(phone, [.live])
-    try await devices.pull(mac)
-    try await recorder.update(sessionID: "s1", state: .thinking)
-    let task = try #require(try await mac.store.sessionOwners(["s1"])["s1"]?.task.id, "宿主叫醒时补一件")
+    let said = try await phone.store.requestDelivery("再看看", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac")
+    let task = try #require(try await phone.store.sessionOwners(["s1"])["s1"]?.task.id, "说话的那台同次写入建一件")
+    #expect(said.cardID == task)
     try await devices.sync()
+    try await recorder.update(sessionID: "s1", state: .thinking)
+    #expect(try await devices.openTasks(of: "s1", on: mac).map(\.id) == [task], "宿主叫醒时不再补")
 
     try await phone.store.updateCard(task) { $0.body = "修登录页" }
     try await devices.sync()
     for rig in [mac, phone] {
       #expect(try await devices.openTasks(of: "s1", on: rig).map(\.body) == ["修登录页"])
     }
+  }
+
+  /// 第八轮 2：Mac 不在线时对一条没有任务的已结束会话说话，看板与侧栏上当场有这件事（进行中、项目里计一件）；话没送到，它仍在，是那句话的落点。
+  /// 最近那件做完、仍挂着它的（可重开：重开那件）、带卡说话的不建。
+  @Test func Mac不在线时对没任务的已结束会话说话_看板与侧栏上当场有这件事_没送到仍在() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
+    try await recorder.update(sessionID: "had", state: .thinking, title: "有过任务")
+    let former = try #require(try await mac.store.sessionOwners(["had"])["had"]?.task.id)
+    try await mac.store.updateCard(former) { $0.body = "迁移脚本" }
+    try await mac.store.setStatus(former, .done)
+    try await recorder.end(sessionID: "had")
+    let named = try await mac.store.createTask("修登录页")
+    try await devices.sync()
+
+    let said = try await phone.store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac")
+    let open = try await devices.openTasks(of: "s1", on: phone)
+    #expect(open.count == 1 && open.first?.status == .inProgress, "看板上当场有这件事：\(open.map(\.id))")
+    #expect(try await phone.store.taskCounts(in: Project.defaultID).inProgress == 1, "侧栏里项目计这一件")
+    _ = try await phone.store.requestDelivery("再试", to: SendTarget(kind: .piSession, name: "有过任务", ref: "had"), on: "mac")
+    _ = try await phone.store.requestDelivery("用这件", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac", card: named.id)
+    #expect(try await devices.openTasks(of: "had", on: phone).map(\.id) == [former], "最近那件做完、仍挂着：重开它，不建")
+    #expect(try await devices.openTasks(of: "s1", on: phone).map(\.id) == open.map(\.id), "带卡说话的不再建")
+
+    try await devices.sync()
+    let executor = DeliveryExecutor(store: mac.store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(ShownText("Pi 已经退出")) }
+    try await executor.start()
+    let saidID = said.id
+    _ = try await eventually(mac.store, { try $0.deliveryRequest(saidID)?.status }) { $0 == .known(.failed) }
+    await executor.stop()
+    try await devices.sync()
+    for rig in [mac, phone] {
+      #expect(try await devices.openTasks(of: "s1", on: rig).map(\.id).contains(try #require(open.first?.id)), "没送到，这件仍在")
+    }
+  }
+
+  /// 第八轮 2：两台各对同一条没有任务的已结束会话说话（各建了一件），宿主留一件收一件。
+  @Test func 两台各对没任务的已结束会话说话_各建一件_宿主留一件() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
+    try await devices.sync()
+
+    let target = SendTarget(kind: .piSession, name: "旧会话", ref: "s1")
+    _ = try await phone.store.requestDelivery("看看日志", to: target, on: "mac")
+    _ = try await mac.store.requestDelivery("跑一下测试", to: target, on: "mac")
+    try await devices.sync()
+    try await devices.sync()
+    for rig in [mac, phone] {
+      #expect(try await devices.openTasks(of: "s1", on: rig).count == 1)
+    }
+  }
+
+  /// 第八轮 2：没送到的那句被划掉，为它建的空任务一起删；再说一句，再建一件。
+  @Test func 划掉没送到的那句_为它建的空任务一起删_再说再建() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
+    try await devices.sync()
+    let target = SendTarget(kind: .piSession, name: "旧会话", ref: "s1")
+    let said = try await phone.store.requestDelivery("接着做", to: target, on: "mac")
+    let task = try #require(said.cardID)
+    try await devices.sync()
+    let executor = DeliveryExecutor(store: mac.store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(ShownText("Pi 已经退出")) }
+    try await executor.start()
+    let saidID = said.id
+    _ = try await eventually(mac.store, { try $0.deliveryRequest(saidID)?.status }) { $0 == .known(.failed) }
+    await executor.stop()
+    try await devices.sync()
+
+    #expect(try await phone.store.withdrawFailedDelivery(said.id))
+    #expect(try await phone.store.card(task)?.deletedAt != nil, "没用上，一起删")
+    #expect(try await devices.openTasks(of: "s1", on: phone).isEmpty)
+    let again = try await phone.store.requestDelivery("再试一次", to: target, on: "mac")
+    #expect(again.cardID != nil && again.cardID != task)
+    #expect(try await devices.openTasks(of: "s1", on: phone).map(\.id) == [again.cardID].compactMap(\.self))
   }
 
   /// 审查 review-sync 发现 3：删掉任务时会话正有一句话在路上，删掉的事不能以一件没名字的任务换个编号回到进行中；话送完、这一轮答完就随任务休眠。
@@ -55,5 +128,22 @@ import Testing
     let ending = try await mac.store.deliveryRequests().contains { $0.mode == .known(.end) && $0.target.ref == "s1" }
     #expect(ending, "任务删了、话也送完了，会话该随任务休眠")
     await executor.stop()
+  }
+
+  /// 审查 review-sync 第七轮（复核）：旧数据的手机并入有名任务，宿主解绑多出来的一件：会话仍挂着留下的那件，不因为"被解绑"再补一件空任务，
+  /// 几轮同步后卡数不变。
+  @Test func 宿主解绑多出来的有名任务之后_不补空任务_几轮同步后不来回() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    try await mac.store.updateCard(empty) { $0.body = "重构登录" }
+    try await devices.push(mac)
+    let other = try await phone.store.createTask("修登录页")
+    try await phone.store.bindSession("s1", to: other.id)
+    try await devices.sync()
+    let settled = try await mac.store.tasks(.todo, .inProgress).flatMap(\.tasks).count
+
+    for _ in 0..<3 { try await devices.sync() }
+    let open = try await devices.openTasks(of: "s1", on: mac)
+    let all = try await mac.store.tasks(.todo, .inProgress).flatMap(\.tasks)
+    #expect(open.count == 1 && all.count == settled && all.count == 2, "会话挂着 \(open.map(\.body))，看板上 \(all.map(\.body))")
   }
 }

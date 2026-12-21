@@ -26,9 +26,9 @@ nonisolated struct SessionFile: Sendable {
         try append(["role": "assistant", "stopReason": "toolUse", "content": [["type": "text", "text": text]]], at: date)
     }
 
-    func tool(_ name: String, id: String, arguments: [String: Any], images: [Data] = [], at date: Date = .now) throws {
+    func tool(_ name: String, id: String, arguments: [String: Any], images: [Data] = [], output: String = "Read image file [image/png]", at date: Date = .now) throws {
         try append(["role": "assistant", "stopReason": "toolUse", "content": [["type": "toolCall", "id": id, "name": name, "arguments": arguments]]], at: date)
-        let blocks: [[String: Any]] = [["type": "text", "text": "Read image file [image/png]"]]
+        let blocks: [[String: Any]] = [["type": "text", "text": output]]
             + images.map { ["type": "image", "data": $0.base64EncodedString(), "mimeType": "image/png"] }
         try append(["role": "toolResult", "toolCallId": id, "toolName": name, "content": blocks, "isError": false], at: date)
     }

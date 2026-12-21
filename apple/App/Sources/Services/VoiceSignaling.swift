@@ -79,6 +79,8 @@ nonisolated enum VoiceLink: Equatable, Sendable {
 
 @MainActor protocol VoiceSignaling: AnyObject {
     var voiceAvailability: VoiceRelayAvailability { get }
+    /// 连接失败了、在按退避重连（`Relay.isDown`）：`voiceAvailability` 是 `.unavailable` 时分清是连不上，还是第一次连接还没出结果
+    var isDown: Bool { get }
     var voiceEvents: AsyncStream<VoiceRelayEvent> { get }
 
     func resolveVoicePeer(_ device: VoiceDeviceID) async throws -> VoiceEndpoint

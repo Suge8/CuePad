@@ -114,7 +114,7 @@ extension MacSyncTests {
     }
 
     @Test
-    func 主动拉取的条件_Cue在这台值班时也拉() async throws {
+    func 主动拉取的条件_Cue在这台值班时也拉_没网时不拉() async throws {
         #expect(services.pollingCadence == nil)
         try await services.store.updateCueProfile { [hostID = TestApp.hostID] in
             $0.hostID = hostID
@@ -124,6 +124,9 @@ extension MacSyncTests {
         try await eventually("Cue 在这台值班") { services.cue.onDuty }
         #expect(services.bridge.slots.isEmpty && !services.hasOpenDeliveries)
         #expect(services.pollingCadence != nil)
+
+        services.online = false
+        #expect(services.pollingCadence == nil, "Cue 值班、没网：\(String(describing: services.pollingCadence?.interval))")
     }
 
     @Test func 旧版本写来的发到应用请求按失败写回() async throws {

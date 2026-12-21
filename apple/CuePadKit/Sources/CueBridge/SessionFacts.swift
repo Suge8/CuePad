@@ -149,12 +149,46 @@ enum ToolDetail {
 
 enum PermissionWording {
     static let allowed = "用户在 CuePad 里允许了", denied = "用户在 CuePad 里拒绝了"
+    /// 批准问题的按钮：“允许”只这一次；“总是允许”是对方记住这个选择，同样的请求以后不再问
+    static let allowOnce = String(localized: "允许"), allowAlways = String(localized: "总是允许"), reject = String(localized: "拒绝")
 
-    static func question(_ agent: AgentKind, _ action: String, _ details: [String?]) -> String {
-        let lines = ([String(localized: "允许 \(agent.name) \(action)？")] + details.compactMap { $0 }).reduce(into: [String]()) { lines, line in
-            if !line.isEmpty, !lines.contains(line) { lines.append(line) }
+    /// 对方给的允许有哪几种
+    enum Allows {
+        /// 只这一次：问“是/否”
+        case once
+        /// 这一次与总是都给：列“允许、总是允许、拒绝”
+        case both
+        /// 只给总是（`said` 是对方自己对这一项的说法）：列“总是允许、拒绝”，问题里写明允许就是以后都允许。点下去的是什么，按钮上就写什么
+        case alwaysOnly(said: String?)
+    }
+
+    enum Decision { case once, always, reject }
+
+    /// 各家 Agent 的批准问题都从这里出
+    static func question(_ agent: AgentKind, _ action: String, _ details: [String?], promptID: String?, allows: Allows = .once) -> Question {
+        var lines = [String(localized: "允许 \(agent.name) \(action)？")]
+        if case .alwaysOnly(let said) = allows {
+            lines.append(String(localized: "\(agent.name) 没给“只允许这一次”：选“总是允许”，它以后不再问"))
+            if let said, !said.isEmpty { lines.append(String(localized: "\(agent.name) 对这一项的说法：“\(said)”")) }
         }
-        return lines.joined(separator: "\n").clipped(500)
+        let text = (lines + details.compactMap { $0 }).reduce(into: [String]()) { lines, line in
+            if !line.isEmpty, !lines.contains(line) { lines.append(line) }
+        }.joined(separator: "\n").clipped(500)
+        switch allows {
+        case .once: return Question(promptID: promptID, kind: .confirm, text: text)
+        case .both: return Question(promptID: promptID, kind: .select, text: text, options: [allowOnce, allowAlways, reject])
+        case .alwaysOnly: return Question(promptID: promptID, kind: .select, text: text, options: [allowAlways, reject])
+        }
+    }
+
+    /// 用户答的是哪一种；不是批准问题的答案时 nil
+    static func decision(_ answer: AnswerValue) -> Decision? {
+        switch answer {
+        case .confirmed(true), .option(allowOnce): .once
+        case .option(allowAlways): .always
+        case .confirmed(false), .option(reject): .reject
+        default: nil
+        }
     }
 }
 #endif

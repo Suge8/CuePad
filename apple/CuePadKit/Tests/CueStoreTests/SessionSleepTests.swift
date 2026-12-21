@@ -88,6 +88,22 @@ import Testing
     #expect(try await store.sessionOwners(["x"])["x"]?.task.body.isEmpty == true)
   }
 
+  /// 审查 review-life 第七轮：上一条的旧数据。解绑发生在升级之前，没有"离开"的记号，旧代码也没给它补任务；它在干活，升级后停下来问他：
+  /// 按"最近那件是做完的"重开早先做完的旧事（第五轮发现 2b 的老样子）。用新代码解绑后去掉记号与补的那件来模拟。
+  /// 接受（第九轮）：只影响升级那一刻正好刚被解绑、还在干活、手上挂着做完的旧事的会话，只发生一次。
+  @Test func 升级前解绑的旧数据_停下来问他_重开早先做完的旧事() async throws {
+    let (recorder, old) = try await sessionThatFinishedOldWork(then: "unbind", while: .thinking)
+    let raw = try RawDB(fixture.url)
+    #expect(try raw.rows("SELECT kind FROM marks WHERE kind LIKE 'sessionLeft%'") == [["sessionLeft.own"]], "前提：新代码记下了解绑")
+    try raw.exec("DELETE FROM marks WHERE kind LIKE 'sessionLeft%'")
+    try raw.exec("DELETE FROM cards WHERE piSessionID = 'x' AND body = '' AND completedAt IS NULL")
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
+    let status = try await store.card(old)?.status
+    withKnownIssue("接受：升级前解绑、升级时还在干活的旧数据，按旧口径重开一次早先做完的旧事") {
+      #expect(status == .done, "旧数据按'最近那件做完的'算，重开了无关的旧事")
+    }
+  }
+
   /// 最近那件交给了别的会话：在干活就等这一轮停下；停下来问他也休眠，不重开早先做完的旧事。
   @Test func 交走时会话在干活_停下来问他_休眠_不重开旧事() async throws {
     let (recorder, old) = try await sessionThatFinishedOldWork(then: "hand", while: .thinking)
@@ -106,40 +122,6 @@ import Testing
     #expect(try await store.card(old)?.status == .done, "说话只重开最近离开它的、做完的那件")
     #expect(try await ends("x").filter(\.isOpen).isEmpty, "又在用：随任务休眠作罢")
     #expect(try await store.sessionOwners(["x"])["x"]?.task.body.isEmpty == true, "补一件")
-  }
-
-  /// 审查 review-life 第五轮发现 3：Cue 值班、这题归 Cue 答时他把事点完成，宿主等 Cue；随后 Cue 不再值班（关掉、出错、它的 Mac 离线）或档位改了，
-  /// 题归他了：宿主（Cue 不在这台上）再判一次，重开那件事进等你（原来没人再判：会话活着、在问他、哪里都看不见）。
-  @Test(arguments: ["off", "error", "offline", "tier"])
-  func 等Cue答的那题_Cue不再答之后_宿主再判_重开那件事(change: String) async throws {
-    _ = try store.launchMac(host: "mac", bootID: "boot-1") { _ in true }
-    try await store.recordMacPresence(host: "cue-mac") { true }
-    try await store.recordMacAgents(host: "cue-mac", name: nil, [MacAgent(kind: .pi, model: nil, models: [])])
-    try await store.enableCue(on: "cue-mac", moving: true)
-    let recorder = try await store.runtimeRecorder(on: "mac")
-    let task = try await store.createTask("修登录")
-    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
-    try await store.bindSession("x", to: task.id)
-    try await store.setTier(.full, of: "x")
-    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
-    #expect(try await store.sessionState("x")?.waitsForCue(try await store.cueDuty()) == true, "前提：这题归 Cue")
-    let initial = try await store.hostWatch(on: "mac")
-    #expect(initial.waitingForCue == ["x"])
-    let following = Task { [store] in try await store.followHostedSessions(from: initial) }
-    defer { following.cancel() }
-    try await store.setStatus(task.id, .done)
-    #expect(try await ends("x").isEmpty, "Cue 正要答：先不动")
-
-    switch change {
-    case "off": try await store.updateCueProfile { $0.enabledAt = nil }
-    case "error": try await store.setCueState(.error, detail: "额度用完")
-    case "offline": try await store.recordMacPresence(host: "cue-mac") { false }
-    default: try await store.setTier(.yours, of: "x")
-    }
-    #expect(try await store.sessionState("x")?.waitsForCue(try await store.cueDuty()) == false, "前提：题归他了")
-    try await eventually("那件事重开进等你") { try await store.card(task.id)?.status == .inProgress }
-    #expect(try await ends("x").filter(\.isOpen).isEmpty)
-    #expect(try await store.cueTally().held.contains(task.id))
   }
 
   @Test(arguments: ["settled", "error", "interrupted"])

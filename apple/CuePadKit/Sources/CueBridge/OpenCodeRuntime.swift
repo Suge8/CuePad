@@ -11,7 +11,6 @@ import OSLog
 @MainActor
 public final class OpenCodeRuntime: AgentRuntime, SessionLink {
     static let log = Logger(subsystem: AppIdentity.id, category: "opencode")
-    static let allowOnce = String(localized: "允许"), allowAlways = String(localized: "总是允许"), reject = String(localized: "拒绝")
 
     let bridge: Bridge
     let paths: AgentPaths
