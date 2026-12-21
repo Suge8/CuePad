@@ -155,4 +155,25 @@ import Testing
       #expect(try await rig.store.card(step.id)?.parentID == nil, "\(name)：那一步没在上层")
     }
   }
+
+  /// 审查 review-sync 第十轮补的反向用例：删的那台删时把那一步提到上层；另一台的库里那一步还挂在它下面，只调过它的顺序：删除赢
+  /// （不因为本机挂着旧的一步就算"有内容的改过"），那一步两台都在上层。
+  @Test func 删掉没标题带一步的任务_另一台只调过它的顺序_手机先拉_删掉的不复活_那一步两台都在() async throws {
+    let parent = try await mac.store.createTask("草稿")
+    let other = try await mac.store.createTask("别的")
+    let step = try await mac.store.createTask("先复现", under: parent.id)
+    try await devices.sync()
+    try await phone.store.moveCard(parent.id, to: .top(project: parent.projectID), after: other.id)
+    await nextMillisecond()
+    try await mac.store.updateCard(parent.id) { $0.body = "" }
+    try await mac.store.trashCard(parent.id)
+    try await devices.push(mac)
+    try await devices.pull(phone)
+    try await devices.sync()
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let card = try await rig.store.card(parent.id)
+      #expect(card?.deletedAt != nil, "\(name)：删掉的任务回来了")
+      #expect(try await rig.store.card(step.id)?.parentID == nil, "\(name)：那一步没在上层")
+    }
+  }
 }

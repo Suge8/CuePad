@@ -136,4 +136,23 @@ extension SessionSleepTests {
     #expect(owner == nil, "撤回的话让 x 自成一件事、补了一件：\(String(describing: owner?.task.id))")
     #expect(try await ends("x").filter(\.isOpen).count == 1, "停下来问他：照规则 7 随任务休眠")
   }
+
+  /// 第十轮接受的那一条（审查 review-life 第十轮补的用例），按已知问题钉住：事交走后，他对还在干活的原会话发一条不开新一轮的斜杠命令
+  /// （/compact），它就自成一件事：发的那台建一件空任务，这一轮停下不休眠。应当：不开新一轮的斜杠命令不算他说过话。哪天改了口径，它会报"已知问题没出现"。
+  @Test func 接受_事交走后对原会话发不开新一轮的斜杠命令_它自成一件事() async throws {
+    let clock = ManualTiming()
+    let store = try Fixture(timing: clock.timing).store
+    let recorder = try await store.runtimeRecorder(on: "mac", timing: clock.timing)
+    let task = try await store.createTask("修登录")
+    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await store.bindSession("x", to: task.id)
+    try await recorder.update(sessionID: "x", state: .thinking)
+    try await store.bindSession("y", to: task.id)
+    clock.advance(.milliseconds(5))
+    let compact = try await store.requestDelivery("/compact", to: SendTarget(kind: .piSession, name: "x", ref: "x"), on: "mac", mode: .command)
+    let built = compact.cardID
+    withKnownIssue("接受：不开新一轮的斜杠命令也算他说过话，让事已离开的会话自成一件事") {
+      #expect(built == nil, "发 /compact 建了一件空任务")
+    }
+  }
 }
