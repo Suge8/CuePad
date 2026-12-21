@@ -80,13 +80,13 @@ extension SyncPoller.Cadence {
 
   /// Mac 不收推送：门铃通着时别的设备写来的东西靠门铃叫醒（听到门铃与每次入房都拉一次），不按节奏拉；门铃不通时有等的就每 2 秒拉。
   /// 有网而中转连不上时闲着也每 30 秒拉：没有门铃叫醒，手机写的灵感、从手机开的新会话要等下次点开或唤醒 Mac 才到。
-  /// 没网（`online`，`NetworkReturns`）时闲着不拉：拉了也必失败，还一直不让进 App Nap；网一回来切到 30 秒那档当场拉一次，门铃重连入房也拉。
+  /// 没网（`online`，`NetworkReturns`）时有等的也不拉：拉了也必失败，还一直不让进 App Nap；网一回来按那时的节奏当场拉一次，门铃重连入房也拉。
   public static func mac(waiting: Bool, doorbell: MacDoorbell, online: Bool) -> Self? {
     switch doorbell {
-    case .live: nil
+    case _ where !online, .live: nil
     case _ where waiting: Self(every: .seconds(2))
-    case .unreachable where online: Self(every: .seconds(30))
-    case .pending, .unreachable: nil
+    case .unreachable: Self(every: .seconds(30))
+    case .pending: nil
     }
   }
 
