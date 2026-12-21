@@ -13551,6 +13551,22 @@
         }
       }
     },
+    "当前连接不支持活预览，请更新手机和 Mac 上的 CuePad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This connection doesn’t support live previews. Update CuePad on this device and your Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前连接不支持活预览，请更新手机和 Mac 上的 CuePad"
+          }
+        }
+      }
+    },
     "当前连接不支持通话，请更新手机和 Mac 上的 CuePad" : {
       "localizations" : {
         "en" : {
@@ -24707,6 +24723,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台设备开着哪一页不再同步给 Mac"
+          }
+        }
+      }
+    },
+    "这台设备的 iCloud 不可用，连不上 Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud isn’t available on this device, so it can’t reach your Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备的 iCloud 不可用，连不上 Mac"
           }
         }
       }

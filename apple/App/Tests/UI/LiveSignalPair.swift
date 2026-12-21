@@ -11,6 +11,7 @@ import Foundation
         var deliver: (VoiceRelayEvent) async -> Void = { _ in }
         var sequence: UInt32 = 0
         var voiceAvailability: VoiceRelayAvailability { .ready(endpoint: local) }
+        var isDown: Bool { false }
         var voiceEvents: AsyncStream<VoiceRelayEvent> { AsyncStream { _ in } }
         var liveTunnelKey: SymmetricKey? { key }
 
