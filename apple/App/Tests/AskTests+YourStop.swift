@@ -111,5 +111,48 @@ extension AskTests {
             #expect(try await services.store.sessionState(session)?.notify == nil)
         }
     }
+
+    /// Cue 面板（灵动岛、小组件读同一份）里留给他回的那一项，时刻按他眼里那一停：同伴问过、答完，不挪到同伴歇下那一刻。
+    @Test func Cue留给他回的那条被问过_Cue面板那一项的时刻仍是问之前那一停() async throws {
+        try await cueOnDuty()
+        let sessions = try await hosted("asker", "handed")
+        try await services.store.setTier(.push, of: "handed")
+        try await userTalks("你说说", to: "handed")
+        try answers("说完了", in: "handed")
+        let stopped = try #require(try await eventually(services.store, { try $0.sessionState("handed") }) {
+            $0?.state == .known(.settled) && $0?.answered == true
+        })
+        try await services.store.leaveToYou("handed")
+        func shown() async throws -> CueNow.Item? {
+            CueNow(try await CueDigest.read(from: services.store), at: .always(), local: .init(waiting: nil, here: nil)).items.first { $0.kind == .reply }
+        }
+        #expect(try await shown()?.since == stopped.stateSince, "前提：留给他回的那一项")
+        try await Task.sleep(for: .milliseconds(5))
+        try await askedOnce(sessions, target: "handed")
+        let item = try await shown()
+        #expect(item?.since == stopped.stateSince, "那一项的时刻：\(String(describing: item?.since))，问之前那一停 \(stopped.stateSince)")
+    }
+
+    /// Cue 把这条会话停下的事交给了别处（近况那一行写"等「X」做完"，`CueHandoff`）：同伴随后来问、答完，那一行仍在，
+    /// 按问之前那一停找到交出去的那一轮。
+    @Test func Cue把这一停交给别处之后被问过_等别处做完那一行仍在() async throws {
+        let sessions = try await hosted("asker", "handed", "worker")
+        try await userTalks("你说说", to: "handed")
+        try answers("说完了", in: "handed")
+        let stopped = try #require(try await eventually(services.store, { try $0.sessionState("handed") }) {
+            $0?.state == .known(.settled) && $0?.answered == true
+        })
+        try await userTalks("接着做", to: "worker")
+        let worker = try #require(try await services.store.sessionState("worker"))
+        try await Task.sleep(for: .milliseconds(5))
+        try await services.store.recordCueRound(nil, startedAt: .now, answersYou: false, tools: ChatMessage.Tools(steps: 2, items: [
+            .init(kind: .read, target: "handed", name: "handed", session: stopped.id),
+            .init(kind: .talk, target: "worker", name: "worker", session: worker.id),
+        ]))
+        func handoff() async throws -> CueHandoff? { try await SessionFeed.Page.read(from: services.store).handoffs["handed"] }
+        #expect(try await handoff()?.place == worker.id, "前提：Cue 把它交给了 worker")
+        try await askedOnce(sessions, target: "handed")
+        #expect(try await handoff()?.place == worker.id, "同伴问过之后，等 worker 做完那一行没了")
+    }
 }
 #endif
