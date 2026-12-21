@@ -104,9 +104,9 @@ extension CueTools {
     let bound = try await store.tasks(boundTo: session.sessionID)
     let left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
     var lines = ["会话「\(session.title)」（\(session.shortID)）· " + Self.sessionHead(detail.session, now: Date(), left: left, tiers: tiers)]
-    lines.append(
-      bound.isEmpty ? "没绑任务（要为它的结果负责时用 add 带 session）"
-        : "绑着：" + bound.map { "「\($0.task.heading)」（\($0.task.id.shortID)）\(status($0.task))" }.joined(separator: "、"))
+    if !bound.isEmpty {
+      lines.append("绑着：" + bound.map { "「\($0.task.heading)」（\($0.task.id.shortID)）\(status($0.task))" }.joined(separator: "、"))
+    }
     lines += Self.subagentLines(detail.session, now: Date())
     lines += Self.conversation(detail)
     lines += deliveredLines(try await store.previews(of: session.sessionID))
