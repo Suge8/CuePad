@@ -105,7 +105,7 @@ extension CueStore {
   }
 
   /// 作答只给仍挂着的那一问：看着的那一问（`promptID`）就是会话此刻问的，返回它；没看着哪一问、会话也没在问，返回 nil；
-  /// 其余都是看着的和此刻问的对不上，不答。
+  /// 其余都是看着的和此刻问的对不上，不答。写作答的都经过 `insertDelivery`，它对每一条作答都核一遍。
   func stillAsked(_ promptID: String?, in state: SessionState?) throws -> Question? {
     let current = state?.answerableQuestion
     guard current?.promptID == promptID else { throw CueStoreError.questionChanged(state?.title ?? "", now: current) }
