@@ -52,6 +52,8 @@ public struct AskReply: Equatable, Sendable {
     /// 这一轮停下来问它的用户（`detail` 是问题）
     case waitingForUser
     case answered
+    /// 这一轮停下了，一句回答也没有
+    case noAnswer
     /// 这一轮出错了（`detail` 是原因）
     case failed
     case interrupted
@@ -67,6 +69,10 @@ public struct AskReply: Equatable, Sendable {
 
   /// 等不来更多的了：答完、停下、没送到，或停下来问它的用户（他什么时候答说不准）。
   public var isSettled: Bool { stage != .sending && stage != .working }
+
+  /// 歇下早于回答读到：状态由 Agent 报，回答由 Mac 读会话文件写，两路先后不定（`CueStore.sessionChange` 的头注释）。
+  /// 停下这么久还没读到回答，这一轮就算没回答；之后才读到的，再读回的是那句回答。
+  static let replyLag: TimeInterval = 5
 }
 
 #if os(macOS)
@@ -173,9 +179,9 @@ extension CueStore {
       orderBy: "seq")
     let window = after.prefix { $0.role != .known(.user) }
     reply.reply = window.map { CueFormat.plainText($0.text) }.joined(separator: "\n\n")
-    // 下一句他的话收住这一段，但要读到这一段里的回答才算答完：他的话会先于前面的回答写进对话（`writeDeliveryReceipts`）。一句回答都没有的等这一轮停下
-    if window.count < after.count, !window.isEmpty {
-      reply.stage = .answered
+    // 下一句他的话收住这一段。他的话会先于前面的回答写进对话（`writeDeliveryReceipts`），所以这一段空着时等一会儿才认没回答
+    if let next = after.first(where: { $0.role == .known(.user) }) {
+      reply.stage = !window.isEmpty ? .answered : waitedForReply(since: next.at) ? .noAnswer : .working
       return reply
     }
     guard let session, session.stateSince > landed.at, let state = session.state.known else {
@@ -183,7 +189,7 @@ extension CueStore {
       return reply
     }
     switch state {
-    case .settled: reply.stage = session.answered ? .answered : .working
+    case .settled: reply.stage = session.answered || waitedForReply(since: session.stateSince) ? (window.isEmpty ? .noAnswer : .answered) : .working
     case .waitingForUser: (reply.stage, reply.detail) = (.waitingForUser, session.question?.text ?? session.detail)
     case .error: (reply.stage, reply.detail) = (.failed, session.detail)
     case .interrupted: reply.stage = .interrupted
@@ -191,6 +197,14 @@ extension CueStore {
     case .thinking, .tool, .delegating, .reviewing, .compacting: reply.stage = .working
     }
     return reply
+  }
+
+  /// 停下（或被他的下一句收住）过了 `AskReply.replyLag` 还没读到回答；没到时让盯着的读出到时重读。
+  private func waitedForReply(since: Date) -> Bool {
+    let due = since.addingTimeInterval(AskReply.replyLag)
+    guard timing.now() < due else { return true }
+    expire(at: due)
+    return false
   }
 
   /// 等到这次询问的回答停下（`AskReply.isSettled`），最多 `seconds` 秒；到时还没停下就交回此刻的。

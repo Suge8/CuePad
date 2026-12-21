@@ -26,7 +26,7 @@ extension Command {
       Only a turn the user started can ask, and only once: not a turn Cue started, nor a turn another session's question started (a session answering you can't ask on).
       CuePad puts a line before your text telling the other agent this is a peer's question, not the user's instruction. That is only a convention: the other agent keeps all its tools and may act on what you ask. It answers in that turn and nothing is sent back to you: read it with --wait, or later with --reply <request>.
       In a sandbox: this command writes the library and makes another agent act, so it runs outside the sandbox only once the user approves it.
-      \(Schema.output(AskOutput.fields.description("Ask"), "status: \(AskReply.Stage.allCases.map(\.rawValue).joined(separator: ", ")) (waitingForUser: detail is its question; failed, notDelivered: detail is the reason)"))
+      \(Schema.output(AskOutput.fields.description("Ask"), "status: \(AskReply.Stage.allCases.map(\.rawValue).joined(separator: ", ")) (noAnswer: the turn ended without saying anything; waitingForUser: detail is its question; failed, notDelivered: detail is the reason)"))
       """
   ) { call in
     let wait = try call.args.integer("wait", minimum: 0)
@@ -61,6 +61,7 @@ extension Command {
     case .working: "still working on it"
     case .waitingForUser: "stopped to ask its user: \(answer.detail ?? "")"
     case .answered: "answered"
+    case .noAnswer: "the turn ended without an answer"
     case .failed: "the turn failed: \(answer.detail ?? "")"
     case .interrupted: "the turn was stopped"
     case .ended: "the session ended"

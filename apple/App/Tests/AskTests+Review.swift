@@ -63,5 +63,22 @@ extension AskTests {
             #expect(after?.state == .known(.error), "问完之后出错不见了：\(String(describing: after?.state))")
         }
     }
+
+    /// 被问的那一轮一句话没说就停下（只跑了工具、或模型空回）：--wait 应当拿到"停下了"，而不是等满再报"还在做"
+    @Test func 审_对方这一轮没说话就停下_wait拿到停下() async throws {
+        let sessions = try await hosted("asker", "target")
+        try await userTalks("问问它", to: "asker")
+        let id = try #require(try await agentRuns("ask", "target", "在吗？", "--json", in: "asker").json()["id"] as? String)
+        let target = try #require(sessions["target"])
+        try await eventually("对方收到") { target.messages.count == 1 }
+        target.setState(["kind": "thinking"])
+        try await eventually("对方开工") { try await services.store.sessionState("target")?.state.isWorking == true }
+        target.setState(["kind": "idle"])
+        try await eventually("对方停下") { try await services.store.sessionState("target")?.state == .known(.settled) }
+        let started = ContinuousClock.now
+        let answer = try await agentRuns("ask", "--reply", id, "--wait", "8", "--json", in: "asker").json()
+        let waited = ContinuousClock.now - started
+        #expect(answer["status"] as? String != "working", "停下了却报还在做，等了 \(waited)：\(answer)")
+    }
 }
 #endif
