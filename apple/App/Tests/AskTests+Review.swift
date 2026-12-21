@@ -8,6 +8,20 @@ import Testing
 
 /// 复核 feat/ask：越权、并发、副作用与读回。用 AskTests 的那套（真命令行、假扩展、每条会话一个 Agent 进程）。
 extension AskTests {
+    /// `--reply` 不认是谁在读：别的会话（或任何带着某个会话变量的进程）拿请求号、甚至 4 位前缀，就读到别人问到的回答。
+    @Test func 审_别的会话拿请求号读不到不是自己问的回答() async throws {
+        let sessions = try await hosted("asker", "target", "third")
+        try await userTalks("问问它", to: "asker")
+        let id = try #require(try await agentRuns("ask", "target", "密钥放哪了？", "--json", in: "asker").json()["id"] as? String)
+        try await eventually("对方收到") { sessions["target"]?.messages.count == 1 }
+        try answers("在 ~/.secrets/prod.env", in: "target")
+
+        let byThird = try await agentRuns("ask", "--reply", String(id.prefix(4)), "--wait", "30", "--json", in: "third").result()
+        #expect(byThird.code != 0, "third 没问过，却读到了：\(byThird.out)")
+        let byNobody = try await agentRuns("ask", "--reply", id, "--json", in: "no-such-session").result()
+        #expect(byNobody.code != 0, "不在任何会话里的进程也读到了：\(byNobody.out)")
+    }
+
     /// 同一轮里同时起两个 cuepad ask（问两条不同的会话）：BEGIN IMMEDIATE 下只成一条
     @Test func 审_同一轮并发起两个ask_只成一条() async throws {
         let sessions = try await hosted("asker", "one", "two")

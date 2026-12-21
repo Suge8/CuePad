@@ -70,11 +70,11 @@ public struct AskReply: Equatable, Sendable {
 #if os(macOS)
 extension CueStore {
   /// 会话 `asker` 里的 Agent 问同一项目、同一台 Mac 上的会话 `target` 一句话：一条来源是 `asker` 的投送（mode send）。
-  /// 发问的是哪条会话由调用的进程认（`caller` 要在那条会话的 Agent 进程之下）；只有他开的一轮能问、一轮只问一次；
+  /// 发问的是哪条会话由调用的进程认（`askingSession`）；只有他开的一轮能问、一轮只问一次；
   /// 只送给空闲的会话（在跑、在等回答、有东西等它的用户看、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
   public func ask(_ content: String, to target: String, from asker: String, caller: Int32) throws -> DeliveryRequest {
     try write {
-      guard let from = try sessionState(asker), try runs(caller, inside: asker) else { throw AskRefusal.notInSession(asker) }
+      let from = try askingSession(asker, caller: caller)
       guard target != asker else { throw AskRefusal.askingItself }
       let origin = DeliveryOrigin.session(asker, turn: try yourTurn(of: from))
       guard try db.first(
@@ -95,12 +95,30 @@ extension CueStore {
     }
   }
 
-  /// 进程 `caller` 是会话的 Agent 进程本身或它的后代（这台 Mac 上记着的那个进程，`piProcesses`）。
-  private func runs(_ caller: Int32, inside session: String) throws -> Bool {
-    guard let process = try db.first("SELECT pid, startedAt FROM piProcesses WHERE sessionID = ?", [session], {
-      SessionProcess(pid: Int32($0.int(0)), startedAt: $0.int(1))
-    }), process.pid > 1 else { return false }
-    return caller == process.pid ? process.isRunning : LiveServers.descends(caller, from: process)
+  /// 会话 `reader` 问过的那一次（按编号或至少 4 位前缀）：读者同发问方一样按进程认，别的会话问的认不出。
+  public func askRequest(matching ref: String, by reader: String, caller: Int32) throws -> UUID {
+    _ = try askingSession(reader, caller: caller)
+    let key = ref.trimmingCharacters(in: .whitespaces).lowercased()
+    guard key.count >= 4 else { throw CueStoreError.notFound }
+    let asked = try db.query(
+      """
+      SELECT id, origin FROM deliveryRequests WHERE id >= ?1 AND id < ?1 || '~' AND origin LIKE \(DeliveryOrigin.askedSQL)
+      UNION SELECT deliveryID, origin FROM sendRecords WHERE deliveryID >= ?1 AND deliveryID < ?1 || '~' AND origin LIKE \(DeliveryOrigin.askedSQL)
+      """, [key]) { (id: $0.uuid(0), asker: DeliveryOrigin(rawValue: $0.text(1))?.asker) }
+    let hits = Set(asked.filter { $0.asker == reader }.map(\.id))
+    guard hits.count == 1, let id = hits.first else { throw CueStoreError.notFound }
+    return id
+  }
+
+  /// 跑这条命令的进程替哪条会话说话：要在会话 `session` 记着的 Agent 进程本身或它的后代里跑（这台 Mac 上的，`piProcesses`）。
+  private func askingSession(_ session: String, caller: Int32) throws -> SessionState {
+    guard let state = try sessionState(session),
+      let process = try db.first("SELECT pid, startedAt FROM piProcesses WHERE sessionID = ?", [session], {
+        SessionProcess(pid: Int32($0.int(0)), startedAt: $0.int(1))
+      }), process.pid > 1,
+      caller == process.pid ? process.isRunning : LiveServers.descends(caller, from: process)
+    else { throw AskRefusal.notInSession(session) }
+    return state
   }
 
   /// 开这一轮的那条投送：是他说的才行。
@@ -181,20 +199,6 @@ extension CueStore {
     }
     if let settled { return settled }
     return try await askReply(id)
-  }
-
-  /// 按编号或前缀（至少 4 位）认出一次询问。
-  public func askRequest(matching ref: String) throws -> UUID {
-    let key = ref.trimmingCharacters(in: .whitespaces).lowercased()
-    if let id = UUID(uuidString: key) { return id }
-    guard key.count >= 4 else { throw CueStoreError.notFound }
-    let hits = Set(try db.query(
-      """
-      SELECT id FROM deliveryRequests WHERE id >= ?1 AND id < ?1 || '~' AND origin LIKE \(DeliveryOrigin.askedSQL)
-      UNION SELECT deliveryID FROM sendRecords WHERE deliveryID >= ?1 AND deliveryID < ?1 || '~' AND origin LIKE \(DeliveryOrigin.askedSQL)
-      """, [key]) { $0.uuid(0) })
-    guard hits.count == 1, let id = hits.first else { throw CueStoreError.notFound }
-    return id
   }
 
   /// 别的会话问的这句话是哪条会话问的，按摆给人看的名字（交给收件的 Agent 时写进来源说明，`AskNote`）。
