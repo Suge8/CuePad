@@ -70,6 +70,7 @@ extension TaskFlowTests {
         await rig.services.executor.beginStop()()
     }
 
+    /// 做完的：重开它。删掉、归档、项目进回收站的：之后他又说的这句让会话自成一件事（说话时建一件），答完不休眠。
     @Test(arguments: ["done", "archive", "trash", "project"])
     func 任务收尾后再对它的会话说话_送达后会话留着(action: String) async throws {
         let workspace = Workspace(services: rig.services)
@@ -107,13 +108,47 @@ extension TaskFlowTests {
             try await recorder.update(sessionID: ext.sessionID, state: .thinking)
             #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "答这句话的这一轮在跑")
             try await recorder.update(sessionID: ext.sessionID, state: .settled)
-            #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.count == 1, "答完了，事已收起：随任务休眠")
+            #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "事收起之后他又说了话：它自成一件事，答完不休眠")
+            #expect(try await store.sessionOwners([ext.sessionID])[ext.sessionID]?.task.body.isEmpty == true, "挂着说话时建的那件")
         }
         await rig.services.executor.beginStop()()
     }
 
+    /// 上一条的另一种先后：话是在事收起之前写下的、之后才送到。这一轮是事还在时开的，跑完就随任务休眠。
+    @Test(arguments: ["archive", "trash", "project"])
+    func 事收起之前写下的话_之后才送到_这一轮跑完就休眠(action: String) async throws {
+        let workspace = Workspace(services: rig.services)
+        try await rig.offersPi()
+        let project = try await store.createProject(name: "发布", color: "#000000")
+        let task = try await workspace.createTask("准备发布", in: project.id)
+        workspace.handOff(task.id, fresh: true)
+        let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
+        let ext = try await rig.host.connect("resumed", cwd: rig.directory.path, launchToken: launch.launch?.token)
+        defer { ext.close(bye: "quit") }
+        let recorder = try await rig.runtimeRecorder(on: TestApp.hostID)
+        try await recorder.update(sessionID: ext.sessionID, state: .settled, launchToken: launch.launch?.token, hosted: true)
+        try await store.deleteDelivery(launch.id)
+        let target = SendTarget(kind: .piSession, name: "发布", ref: ext.sessionID)
+        await workspace.speak("再改一处", to: .session(target, host: TestApp.hostID, mode: .send, card: nil)).value
+        let request = try #require(try await store.deliveryRequests().first { $0.mode == .known(.send) })
+        try await Task.sleep(for: .milliseconds(5))
+        switch action {
+        case "archive": try await workspace.archive(task.id)
+        case "trash": try await workspace.trash(task.id)
+        default: try await store.trashProject(project.id)
+        }
+        #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "有话在路上：先不动")
+        try await rig.services.executor.start()
+        try await eventually("送达") { try await store.deliveryRequest(request.id)?.status == .known(.succeeded) }
+        await rig.services.executor.beginStop()()
+        try await recorder.update(sessionID: ext.sessionID, state: .thinking)
+        try await recorder.update(sessionID: ext.sessionID, state: .settled)
+        #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.count == 1, "这一轮跑完：随任务休眠")
+        #expect(try await store.sessionOwners([ext.sessionID])[ext.sessionID] == nil, "不建、不补")
+    }
+
     @Test(arguments: ["promote", "borrow"])
-    func 你恢复使用的会话_那件已交给别的会话_答完就休眠_借给的那件你点完成才休眠(path: String) async throws {
+    func 你恢复使用的会话_那件已交给别的会话后你又对它说话_它自成一件事_借给的那件你点完成才休眠(path: String) async throws {
         let workspace = Workspace(services: rig.services)
         try await rig.offersPi()
         let parent = try await workspace.createTask("准备发布", in: Project.defaultID)
@@ -146,7 +181,8 @@ extension TaskFlowTests {
         }
         let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) && $0.target.ref == ext.sessionID }
         if path == "promote" {
-            #expect(ends.count == 1, "它的那件交给了 s2：他接着说的这句答完就随之休眠，不等别的任务删除")
+            #expect(ends.isEmpty, "它的那件交给 s2 之后他又对它说话：它自成一件事，挂着说话时建的那件，答完不休眠")
+            #expect(try await store.sessionOwners([ext.sessionID])[ext.sessionID]?.task.body.isEmpty == true)
         } else {
             #expect(ends.count == 1, "并进来的那件做完，会话随之休眠")
         }

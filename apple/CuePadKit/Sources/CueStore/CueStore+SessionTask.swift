@@ -3,7 +3,7 @@ import Foundation
 
 /// 任务是主体，会话是做它的那段对话：
 /// - 活着的会话一定有任务（`fillTask`，由宿主补；挂过任务、手上只剩关掉了的事的随任务休眠）；要叫醒一条没有任务的会话的那台自己建：
-///   开新会话（`requestLaunch`）、对没有任务的已结束会话说话（`taskForWaking`），都在同一次写入里；
+///   开新会话（`requestLaunch`）、对手上没有可重开的事的会话说话（`taskForWaking`），都在同一次写入里；
 /// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，多出来的由宿主收，`tidyTasks`）；
 /// - 会话的标题跟着任务的名字（`titling`，只由宿主在接上进程、一轮开始、一轮停下时对齐）。
 extension CueStore {
@@ -11,7 +11,7 @@ extension CueStore {
   /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。待办与开始的时间：
   /// - 宿主为要补任务的会话（`need` 判 `.fill`）补（`at` 为 nil）：不算进展，取会话自己最近一轮的时间（没有就取它开出来的时间），
   ///   且不晚于项目现在的进展（`projectProgress`），项目先后不动；
-  /// - 对没有任务的已结束会话说话时（`taskForWaking`）：这句话的时间。
+  /// - 说话的那台建的（`taskForWaking`）：这句话的时间。
   @discardableResult
   func fillTask(of session: SessionState, at moment: Date? = nil) throws -> UUID? {
     guard try !awaitsLaunchCard(session) else { return nil }
@@ -27,17 +27,17 @@ extension CueStore {
     return task.id
   }
 
-  /// 对一条没有任务的已结束会话说话（不带卡）：这句话会叫醒它，宿主不在、或这句话没送到时，没人给它补任务，看板与侧栏上都看不到。
-  /// 与开新会话同一种情形，说话的那台在同一次写入里建那件空任务、挂这条会话（`fillTask`），这句话带着它：没送到时它就是这句话的落点，
-  /// 撤回、划掉时它没用上就一起删（`discardUnusedEmptyTask`）。两台各建了一件的，宿主留一件收一件（`tidyTasks`）。
-  /// 没有任务：没有任务挂过它、也不是为哪件开的（回收站里的空任务不算，看不见）。有过的按规则 B 重开最近那件，不建。
+  /// 对一条手上没有可重开的事的会话说一句不带卡的话：从没挂过任务，或最近那件是解绑、交走、删、归档离开的（他这句话之后它自成一件事，
+  /// `departure` 为 nil 或 `.unbound`；Cue 说的不让交走、删、归档过的会话自成一件事）。这句话会叫醒或用上它，宿主不在、或这句话没送到时，
+  /// 没人给它补任务，看板与侧栏上都看不到。与开新会话同一种情形：说话的那台在同一次写入里建那件空任务、挂这条会话（`fillTask`），
+  /// 这句话带着它：没送到时它就是这句话的落点，撤回、划掉时它没用上就一起删（`discardUnusedEmptyTask`）。两台各建了一件的，宿主留一件
+  /// 收一件（`tidyTasks`）；说话的那台数据旧、没建的，宿主按同一个去向补（`need` 的 `.fill`）。可重开的只有最近完成、仍挂着它的那件（规则 B）。
   func taskForWaking(_ sessionID: String, at moment: Date) throws -> UUID? {
-    guard let session = try sessionState(sessionID), session.state == .known(.ended), try db.first(
-      """
-      SELECT 1 FROM cards c WHERE (\(Self.usedSession("c", "?1")) OR c.id = ?2) AND c.todoAt IS NOT NULL
-        AND NOT (c.deletedAt IS NOT NULL AND \(Self.emptyTask("c")))
-      """, [sessionID, session.createdForTaskID], { _ in true }) == nil else { return nil }
-    return try fillTask(of: session, at: moment)
+    guard let session = try sessionState(sessionID), try holders(of: sessionID).isEmpty else { return nil }
+    switch try departure(of: session) {
+    case nil, .unbound?: return try fillTask(of: session, at: moment)
+    case .done?, .away?: return nil
+    }
   }
 
   /// 开出这条会话的请求带着一件任务，那张卡还没到这台：卡与请求分两条通道同步，到了由 `claimLaunchedCards` 挂上。
@@ -99,21 +99,18 @@ extension CueStore {
       AND e.archivedAt IS NULL AND \(emptyTask("e")) AND NOT \(sessionOwnsItself("e.piSessionID"))
     """
 
-  /// 这条会话自成一件事，挂着它的空任务就是它那件事：没有有名的事（空任务之外的，含步骤）挂着它没做完，自它最近一次被解绑
-  /// （`Mark.sessionLeft` own）以来也没有有名的事离开它（挂着它做完、删掉、归档，或交给了别的会话）。
+  /// 这条会话自成一件事，挂着它的空任务就是它那件事：没有有名的事（空任务之外的，含步骤）挂着它没做完，最近离开它的有名的事
+  /// （`latestDeparture`，不算空任务）没有、或是被解绑（含交走、删、归档之后他又对它说过话）。
   /// 不是时，它名下的空任务被盖住（`shadowedEmptyTasks`，宿主收），收掉的也不算离开它的那件（`departure`）；
-  /// 解绑之后补的那件（`fillTask`）不会被更早离开的有名任务盖住，补了不会再收。
+  /// 自成一件事之后补的、说话时建的那件不会被更早离开的有名任务盖住，补了不会再收。
   static func sessionOwnsItself(_ session: String) -> String {
-    let unbound = "(SELECT modifiedAt FROM marks WHERE kind = '\(Mark.sessionLeft(own: true))' AND subject = \(session))"
-    return """
-      (NOT EXISTS (
-        SELECT 1 FROM cards n WHERE n.piSessionID = \(session) AND n.todoAt IS NOT NULL AND NOT \(emptyTask("n"))
-          AND ((n.completedAt IS NULL AND n.deletedAt IS NULL AND n.archivedAt IS NULL) OR \(unbound) IS NULL
-            OR MAX(COALESCE(n.completedAt, 0), COALESCE(n.archivedAt, 0), COALESCE(n.deletedAt, 0)) > \(unbound)))
-        AND NOT EXISTS (
-          SELECT 1 FROM marks h WHERE h.kind = '\(Mark.sessionLeft(own: false))' AND h.subject = \(session)
-            AND (\(unbound) IS NULL OR h.modifiedAt > \(unbound))))
-      """
+    """
+    (NOT EXISTS (
+      SELECT 1 FROM cards n WHERE n.piSessionID = \(session) AND n.todoAt IS NOT NULL AND NOT \(emptyTask("n"))
+        AND n.completedAt IS NULL AND n.deletedAt IS NULL AND n.archivedAt IS NULL
+        AND n.projectID NOT IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL))
+      AND COALESCE((SELECT kind FROM (\(latestDeparture(session, createdFor: "NULL", empties: "0")))), 'unbound') = 'unbound')
+    """
   }
 
   /// 宿主让一条会话同一时刻只挂一件没做完的顶层任务（规则 3），按它手上的数据收（会话活着、结束了都收）：
@@ -169,14 +166,13 @@ extension CueStore {
   }
 
   /// 他撤回或划掉了为一件空任务发的请求（`removeDeliveries`）：那件没用上、也没别的投送指着它，就一起删掉。已在回收站的留着（还能撤销）。
-  /// 没用上：开新会话的（`waking` 为 nil）没挂上会话；对已结束会话说话的（`taskForWaking`，`waking` 是那条会话）挂着的会话此后没再醒过。
+  /// 没用上：开新会话的（`waking` 为 nil）没挂上会话；说话时建的（`taskForWaking`，`waking` 是那条会话）挂着的会话此后状态没变过（没醒、没开工）。
   /// 他自己带的空卡说话不删：送到之前它还没挂这条会话。
   func discardUnusedEmptyTask(_ id: UUID, waking session: String? = nil) throws {
     guard let task = try find(Card.self, id), task.deletedAt == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
       try db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [id], { _ in true }) == nil else { return }
     if let session {
-      guard task.piSessionID == session, let state = try sessionState(session), state.state == .known(.ended), state.stateSince <= task.createdAt
-      else { return }
+      guard task.piSessionID == session, let state = try sessionState(session), state.stateSince <= task.createdAt else { return }
     } else {
       guard task.piSessionID == nil else { return }
     }

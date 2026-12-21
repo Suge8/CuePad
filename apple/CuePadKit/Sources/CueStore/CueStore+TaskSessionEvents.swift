@@ -1,7 +1,8 @@
 import Foundation
 
 extension CueStore {
-  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）、事离开会话的记号（`Mark.sessionLeft`，同步来的卡可能不带原来挂着的会话）
+  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）、事离开会话与他对会话说话的记号（`Mark.sessionLeft`、`Mark.spokenTo`：
+  /// 去向读它们，同步来的卡可能不带原来挂着的会话）
   /// 记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）；
   /// 挂着会话的卡被永久删除记 `purged`（`endPurgedSessions`），有没有内容都算：宿主补的空任务所在的项目被清除，会话也不该换一件接着活。
   /// 不设主键靠 `INSERT OR IGNORE` 去重：外层语句是 upsert（同步写入）时，触发器里的 OR IGNORE 让位给外层的冲突处理，重复就报错。
@@ -57,7 +58,7 @@ extension CueStore {
     BEGIN INSERT INTO taskSessionEvents VALUES (CASE WHEN OLD.mode = 'start' THEN OLD.cardID END, OLD.targetRef, NULL); END;
     """
 
-  private static let sessionLeftKinds = "'\(Mark.sessionLeft(own: true))', '\(Mark.sessionLeft(own: false))'"
+  private static let sessionLeftKinds = "'\(Mark.sessionLeft(own: true))', '\(Mark.sessionLeft(own: false))', '\(Mark.spokenToKind)'"
 
   /// 送进会话的（话、命令、改设置）与开新会话的请求：在路上与了结都牵动会话要不要休眠。
   private static let sessionModes = sqlList(DeliveryMode.requiresReadySession.union([.start]).sorted { $0.rawValue < $1.rawValue })

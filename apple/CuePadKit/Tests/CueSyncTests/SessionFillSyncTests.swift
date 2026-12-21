@@ -33,14 +33,14 @@ import Testing
   }
 
   /// 第八轮 2：Mac 不在线时对一条没有任务的已结束会话说话，看板与侧栏上当场有这件事（进行中、项目里计一件）；话没送到，它仍在，是那句话的落点。
-  /// 有过任务的会话（这里是删掉了）、带卡说话的不建。
+  /// 最近那件做完、仍挂着它的（可重开：重开那件）、带卡说话的不建。
   @Test func Mac不在线时对没任务的已结束会话说话_看板与侧栏上当场有这件事_没送到仍在() async throws {
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
     try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
     try await recorder.update(sessionID: "had", state: .thinking, title: "有过任务")
     let former = try #require(try await mac.store.sessionOwners(["had"])["had"]?.task.id)
     try await mac.store.updateCard(former) { $0.body = "迁移脚本" }
-    try await mac.store.trashCard(former)
+    try await mac.store.setStatus(former, .done)
     try await recorder.end(sessionID: "had")
     let named = try await mac.store.createTask("修登录页")
     try await devices.sync()
@@ -51,7 +51,7 @@ import Testing
     #expect(try await phone.store.taskCounts(in: Project.defaultID).inProgress == 1, "侧栏里项目计这一件")
     _ = try await phone.store.requestDelivery("再试", to: SendTarget(kind: .piSession, name: "有过任务", ref: "had"), on: "mac")
     _ = try await phone.store.requestDelivery("用这件", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac", card: named.id)
-    #expect(try await devices.openTasks(of: "had", on: phone).isEmpty, "有过任务的不建")
+    #expect(try await devices.openTasks(of: "had", on: phone).map(\.id) == [former], "最近那件做完、仍挂着：重开它，不建")
     #expect(try await devices.openTasks(of: "s1", on: phone).map(\.id) == open.map(\.id), "带卡说话的不再建")
 
     try await devices.sync()

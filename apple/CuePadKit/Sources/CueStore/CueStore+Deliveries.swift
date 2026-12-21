@@ -44,8 +44,9 @@ extension CueStore {
     }
     let now = stamp
     var card = card
-    if card == nil, mode == .send || mode == .command, let session = target.ref, target.kind == .known(.piSession) {
-      card = try taskForWaking(session, at: now)
+    if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
+      if !cue { try putMark(.spokenTo(session), at: now) }
+      if mode == .send || mode == .command { card = try taskForWaking(session, at: now) }
     }
     var request = DeliveryRequest(
       id: id, content: content, target: target, hostID: host, mode: .known(mode), cardID: card,
