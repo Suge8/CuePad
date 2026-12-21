@@ -64,7 +64,8 @@ extension AskTests {
         }
     }
 
-    /// 被问的那一轮一句话没说就停下（只跑了工具、或模型空回）：--wait 应当拿到"停下了"，而不是等满再报"还在做"
+    /// 被问的那一轮一句话没说就停下（只跑了工具、或模型空回）：--wait 应当拿到"停下了"，而不是等满再报"还在做"。
+    /// 真 Pi 这样的一轮也以一条空的助手消息收尾，读进来才算收尾；之前读到的是"停下了，回答还没读进来"
     @Test func 审_对方这一轮没说话就停下_wait拿到停下() async throws {
         let sessions = try await hosted("asker", "target")
         try await userTalks("问问它", to: "asker")
@@ -75,10 +76,13 @@ extension AskTests {
         try await eventually("对方开工") { try await services.store.sessionState("target")?.state.isWorking == true }
         target.setState(["kind": "idle"])
         try await eventually("对方停下") { try await services.store.sessionState("target")?.state == .known(.settled) }
+        let pending = try await agentRuns("ask", "--reply", id, "--json", in: "asker").json()
+        #expect(pending["status"] as? String == "answerPending", "停下了、收尾那条还没读进来：\(pending)")
+        try #require(rig.host.sessionFiles["target"]).reply("")
         let started = ContinuousClock.now
         let answer = try await agentRuns("ask", "--reply", id, "--wait", "8", "--json", in: "asker").json()
         let waited = ContinuousClock.now - started
-        #expect(answer["status"] as? String != "working", "停下了却报还在做，等了 \(waited)：\(answer)")
+        #expect(answer["status"] as? String == "noAnswer", "收尾是一条空的助手消息（真 Pi 的空回答），等了 \(waited)：\(answer)")
     }
 
     /// Cue 不值班：同伴问出的一轮歇下照样给他推"做完了"（notify），他没开这一轮
