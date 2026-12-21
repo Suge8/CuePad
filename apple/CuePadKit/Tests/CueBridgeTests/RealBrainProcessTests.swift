@@ -79,6 +79,24 @@ struct RealBrainProcessTests {
         #expect(used.contains(try #require(other.split(separator: "/").last)), "重起的大脑请求的是 \(used)")
     }
 
+    /// 一轮中途大脑被杀（不是报错）：只报退出，不报这一轮出错或收尾——值班按大脑出了问题退回这一轮收下的话重交（`CueKeeper.broke`），
+    /// 不会当成出错的一轮就此答复（那只在收到收尾时）。
+    @Test(arguments: RealAgents.kinds) func killedMidTurnReportsOnlyTheExit(_ runtime: AgentKind) async throws {
+        try RealAgents.require(runtime)
+        let rig = try await RealBrainTests.Rig(runtime)
+        let gate = FakeGate()
+        rig.model?.on("Think slowly") { _ in .held(gate, then: .say("late")) }
+        try await rig.brain.send("Think slowly.")
+        try await eventually("请求挂在模型那里") { gate.held > 0 }
+
+        for pid in try processTree(containing: rig.marker) { kill(pid, SIGKILL) }
+        try await eventually("报告退出") { rig.events.contains { if case .exited = $0 { true } else { false } } }
+        await rig.brain.stop()()
+        try await rig.sandbox?.stop()
+        let turn = rig.events.drop { $0 != .turnStarted }
+        #expect(!turn.contains(.turnFinished) && !turn.contains { if case .failed = $0 { true } else { false } }, "\(rig.events)")
+    }
+
     private func openCodeSessions(in directory: URL, _ sandbox: OpenCodeSandbox) async throws -> [Any] {
         try await sandbox.api("GET", "/api/session?directory=" + OpenCodeClient.escaped(directory.path))["data"] as? [Any] ?? []
     }

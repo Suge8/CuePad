@@ -56,8 +56,8 @@ nonisolated final class CueModel: Sendable {
         return .fail("bad things happened")
     }
 
-    /// 按种子在任一次请求上失败：每次请求按种子掷一次，四分之一失败，失败里四成是额度用完（不可重试、会换大脑），其余是可重试的出错。
-    /// 同一个种子、同样先后的请求，失败落在同样的位置。`nil` 停下。
+    /// 按种子在任一次请求上失败或空着收尾：每次请求按种子掷一次，四分之一失败，失败里四成是额度用完（不可重试、会换大脑），其余是可重试的出错；
+    /// 另有十分之一既不说话也不调工具就收尾。同一个种子、同样先后的请求，落在同样的位置。`nil` 停下。
     func failing(seed: UInt64?) {
         chaos.withLock { $0 = seed.map { Chaos(random: SeededRandom(seed: $0)) } }
     }
@@ -66,15 +66,16 @@ nonisolated final class CueModel: Sendable {
         var random: SeededRandom
 
         mutating func draw() -> Reply? {
-            guard Double.random(in: 0..<1, using: &random) < 0.25 else { return nil }
+            let roll = Double.random(in: 0..<1, using: &random)
+            guard roll < 0.25 else { return roll < 0.35 ? .say("") : nil }
             return Double.random(in: 0..<1, using: &random) < 0.4 ? .fail("You have hit your usage limit.") : .fail("bad things happened")
         }
     }
 
     private func script(_ fake: FakeRequest) -> Reply {
-        if let failure = chaos.withLock({ $0?.draw() }) {
-            errorCount.withLock { $0 += 1 }
-            return failure
+        if let drawn = chaos.withLock({ $0?.draw() }) {
+            if case .fail = drawn { errorCount.withLock { $0 += 1 } }
+            return drawn
         }
         let request = fake.json
         func call(_ name: String, _ arguments: [String: any Sendable]) -> Reply { .call(name, arguments) }
@@ -140,6 +141,7 @@ nonisolated final class CueModel: Sendable {
             return .fail("You have hit your usage limit.")
         }
         if text.contains("请慢慢想"), once("hang") { return .held(hang, then: .say("")) }
+        if text.contains("请什么都别说") { return say("") }
         if let block = text.firstMatch(of: /<merge>\n#\d+-\d+ range=([^\n]+)\n/) {
             return call("merge", ["range": String(block.1), "text": "合起来的偏好"])
         }

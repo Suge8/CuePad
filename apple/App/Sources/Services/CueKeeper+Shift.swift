@@ -149,7 +149,9 @@ extension CueKeeper {
             await leaveUnattended()
             guard var finished = turn else { return }
             let reply = finished.writesReply ? finished.speaking?.text : nil
-            if reply?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false { toldFailure = nil }
+            let said = reply?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            if said { toldFailure = nil }
+            if finished.round.failure == nil, !said, finished.round.calls.isEmpty, !finished.delivered.isEmpty { finished.round.failure = Self.noAnswer }
             let retried = finished.round.failure.map { Self.retries(finished, after: $0) } ?? false
             if let failure = finished.round.failure, !retried {
                 toldFailure = ErrorSummary(failure).line
@@ -202,6 +204,9 @@ extension CueKeeper {
     static func retries(_ turn: Turn, after failure: String) -> Bool {
         turn.replay || turn.selfStarted != nil || !retryable(ErrorSummary(failure))
     }
+
+    /// 收下了他的话、却既没说话也没调工具就收尾：算这一轮出错（调了工具没说话的是用做事答了；没收下他的话的醒来什么都不说是正常的）
+    static let noAnswer = ShownText("没有给出回答").embedded
 
     static func failed(_ raw: String) -> ShownText {
         let summary = ErrorSummary(raw)

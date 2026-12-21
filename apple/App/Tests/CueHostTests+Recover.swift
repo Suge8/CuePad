@@ -37,6 +37,19 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    @Test func 回你的这一轮既没说话也没调工具_算出错答你_值班空闲不欠着() async throws {
+        let rig = try await Rig()
+        let said = try await rig.store.addCueMessage(.you, text: "请什么都别说").id
+        let answer = try await rig.message(.cue, containing: "这一轮出错了")
+        #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
+        try await rig.reconciled()
+        let keeper = try #require(rig.services.cue.keeper)
+        #expect(keeper.snapshot.state == .idle && keeper.setbacks.isEmpty && keeper.owed.isEmpty && keeper.shift?.unanswered == [])
+        #expect(try await rig.store.cueMessagesUnanswered().isEmpty)
+        #expect(try await rig.store.cueMessagesToDeliver().isEmpty)
+        await rig.stop()
+    }
+
     @Test func 起不来时你发消息_马上再试() async throws {
         let rig = try await Rig(timing: { $0.slowRestarts = [.seconds(3600)] })
         let first = try #require(rig.brainPIDs.first)
