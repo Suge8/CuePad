@@ -12,7 +12,8 @@ struct StepRow: View {
     @State private var opened: Opened?
     @State private var fetching: UUID?
 
-    enum Opened: Equatable { case loading, ready(ToolCallDetail), missing(String) }
+    /// refreshing：Agent 往展开着的这一步又并进了调用，照旧显示并进前的详情，等按新调用取回的换上
+    enum Opened: Equatable { case loading, ready(ToolCallDetail), refreshing(ToolCallDetail), missing(String) }
 
     var body: some View {
         if let calls = item.calls {
@@ -20,7 +21,7 @@ struct StepRow: View {
                 row(open: opened != nil)
             } content: {
                 switch opened {
-                case .ready(let detail): if beyondTitle(detail).isEmpty { note(Text("这一步没有更多内容")) } else { StepDetail(detail: beyondTitle(detail)) }
+                case .ready(let detail), .refreshing(let detail): if beyondTitle(detail).isEmpty { note(Text("这一步没有更多内容")) } else { StepDetail(detail: beyondTitle(detail)) }
                 case .missing(let why): note(Text(why))
                 case .loading: if !services.holdsSteps(of: session) { note(Text("正在从 Mac 取").shimmering()) }
                 case nil: EmptyView()
@@ -31,6 +32,7 @@ struct StepRow: View {
                 open()
             }
             .onChange(of: item.detail) { if let detail = item.detail { land(.ready(detail), over: .missing(Self.late)) } }
+            .onChange(of: item.calls) { if opened != nil { refresh() } }
             .task(id: fetching) { if fetching != nil { await fetch() } }
         } else {
             row(open: nil)
@@ -59,13 +61,19 @@ struct StepRow: View {
         fetching = UUID()
     }
 
+    private func refresh() {
+        if let detail = item.detail, let shown = opened { return land(.ready(detail), over: shown) }
+        opened = opened?.shown.map(Opened.refreshing) ?? .loading
+        fetching = UUID()
+    }
+
     private func close() {
         fetching = nil
         opened = nil
     }
 
     private var titleIsCommand: Bool {
-        if case .ready(let detail) = opened { detail.command?.trimmingCharacters(in: .whitespacesAndNewlines) == item.target } else { false }
+        opened?.shown?.command?.trimmingCharacters(in: .whitespacesAndNewlines) == item.target
     }
 
     private func beyondTitle(_ detail: ToolCallDetail) -> ToolCallDetail {
@@ -77,7 +85,7 @@ struct StepRow: View {
     private static var late: String { String(localized: "详情没同步过来，再点一次") }
 
     private func land(_ fetched: Opened, over waited: Opened = .loading) {
-        guard opened == .loading || opened == waited else { return }
+        guard opened == .loading || opened?.refreshing == true || opened == waited else { return }
         withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { opened = fetched }
     }
 
@@ -99,6 +107,17 @@ struct StepRow: View {
             land(.missing(ShownText(error).text))
         }
     }
+}
+
+extension StepRow.Opened {
+    var shown: ToolCallDetail? {
+        switch self {
+        case .ready(let detail), .refreshing(let detail): detail
+        case .loading, .missing: nil
+        }
+    }
+
+    var refreshing: Bool { if case .refreshing = self { true } else { false } }
 }
 
 private struct StepDetail: View {
