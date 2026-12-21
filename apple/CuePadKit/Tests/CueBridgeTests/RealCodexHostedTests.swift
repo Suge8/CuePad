@@ -152,7 +152,8 @@ struct RealCodexHostedTests {
         }
     }
 
-    /// 并行调两个要批准的命令，Codex 同时发来两条批准：一条条问，后来的不盖掉前一条（盖掉的那条永远等不到回答，这一轮卡住）。
+    /// 并行调两个要批准的命令，Codex 同时发来两条批准：一条条问，后来的不盖掉前一条（盖掉的那条永远等不到回答，这一轮卡住）；
+    /// 问第一条时卡上写着后面还有 1 条，答掉后第二条不写。
     @Test func twoApprovalsAtOnceAreAskedOneAfterTheOther() async throws {
         try await withCodexRig(approvals: "on-request") { rig in
             rig.model.on("Make both files") { $0.step == 0 ? .calls([codexEscalated("echo a > a.txt"), codexEscalated("echo b > b.txt")]) : .say("FINISHED") }
@@ -161,7 +162,9 @@ struct RealCodexHostedTests {
             var asked: [String] = []
             for _ in 0..<2 {
                 try await eventually("等你确认下一条") { rig.bridge.session(id: id)?.question.map { !asked.contains($0.promptID ?? "") } == true }
+                if asked.isEmpty { try await eventually("第一条的卡上写着后面还有 1 条") { rig.bridge.session(id: id)?.question?.behind == 1 } }
                 let question = try #require(rig.bridge.session(id: id)?.question)
+                #expect(question.behind == (asked.isEmpty ? 1 : nil))
                 asked.append(try #require(question.promptID))
                 try await rig.bridge.answer(.confirmed(true), to: try #require(question.promptID), in: id)
             }
