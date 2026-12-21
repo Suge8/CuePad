@@ -11,7 +11,8 @@ struct SessionDock: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     /// 这一页最近答掉的那一问：顶替它冒出来的下一问不自己接数字键（`WaitAnswer`）。回复框里写字作答的也算；
-    /// 他自己说了话、这一轮做完或开了新的一轮就清掉。两条批准之间 Agent 常跑一下工具，不按"离开等回答"清，否则连按的口子又开了
+    /// 只在他自己说了话、会话歇下时清（别处开新的一轮前会话先歇下）。两条批准之间 Agent 常跑一下工具，不按"离开等回答"清；
+    /// 也不按开工时刻（`turnStartedAt`）清：Pi 的开工时刻是模型每一回的，一轮里调完工具再请求一次就变，清了连按的口子又开了
     @State private var answered: String?
 
     private var resting: Bool { !session.runtimeState.isWorking && session.runtimeState != .known(.waitingForUser) }
@@ -47,7 +48,6 @@ struct SessionDock: View {
                 .equatable()
             }
         }
-        .onChange(of: session.turnStartedAt) { answered = nil }
         .onChange(of: resting) { if resting { answered = nil } }
     }
     private var recoverEnd: some View {
