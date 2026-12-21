@@ -3,12 +3,15 @@ import CueTestSupport
 import Foundation
 import Testing
 
-/// 审查 review-life 第九轮的随机走查：把"自成一件事"（第八轮）与"事离开之后他又说话"（L1）放在一起走。一条会话 x 上按随机先后挂有名任务、做完、
-/// 交给别的会话、删、归档、解绑、他说话、Cue 说话、自己开工、问他、歇下、给空任务起名；每步之后等宿主归位、执行器办完投送，查：
+/// 随机走查（审查 review-life 第九轮起，第十轮加了撤回、清空、全推上去）：把"自成一件事"、"事离开之后他又说话"、自动删的空任务放在一起走。
+/// 一条会话 x 上按随机先后挂有名任务、做完、交给别的会话、删、归档、解绑、他说话、Cue 说话、自己开工、问他、歇下、给空任务起名、
+/// 他说一句没送到再划掉（撤回连带删那件；x 干活时也做）、清空回收站、全推上去过（没上传过与上传过两支都走）；每步之后等宿主归位、执行器办完投送，查：
 /// 1. 挂着 x 的、没做完的顶层任务，看板上至多一件；
 /// 2. 挂着 x、没做完、没删的空任务都在看板上（被盖住的宿主当场收，不留读取处藏着、宿主不收的）；
 /// 3. x 活着、停着、没有话在路上：手上有一件没做完的事（否则该已休眠，不卡在"活着、没事、也不休眠"）；
-/// 4. 他刚对 x 说过话、x 接着停下来问他：x 不被结束（不论之前事怎么离开它）。
+/// 4. 他刚对 x 说过话、x 接着停下来问他：x 不被结束（不论之前事怎么离开它）；
+/// 5. 回收站只列他删过的（宿主收的、划掉连带删的不列）；
+/// 6. 除了他清空回收站那一步，x 不被点名结束（自动删的不当永久删除）。
 /// 重放或加量：`TEST_RUNNER_REVIEW_WALK_SEEDS=17` 或 `=1-400`，`TEST_RUNNER_REVIEW_WALK_STEPS=14`。
 @MainActor
 @Suite(.serialized) struct SessionWalkTests {
@@ -34,7 +37,7 @@ import Testing
 
 @MainActor
 private final class Walk {
-  enum Op: CaseIterable { case bindNamed, complete, handAway, trash, archive, unbind, hisSpeak, cueSpeak, work, ask, settle, nameIt }
+  enum Op: CaseIterable { case bindNamed, complete, handAway, trash, archive, unbind, hisSpeak, cueSpeak, work, ask, settle, nameIt, strike, emptyTrash, upload }
 
   let fixture: Fixture
   var store: CueStore { fixture.store }
@@ -43,6 +46,7 @@ private final class Walk {
   var rng: UInt64
   var trace: [String] = []
   var made = 0
+  var userDeleted: Set<UUID> = []
   let x = SendTarget(kind: .piSession, name: "x", ref: "x")
 
   init(seed: UInt64) async throws {
@@ -53,7 +57,7 @@ private final class Walk {
     self.recorder = recorder
     executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { _ in }) { request, _ in
       if request.mode == .known(.end), let ref = request.target.ref { try? await recorder.end(sessionID: ref, confirming: request.coveredEndRequests) }
-      return .succeeded
+      return request.content.hasPrefix("没送到") ? .failed(ShownText("Pi 已经退出")) : .succeeded
     }
     try await executor.start()
     try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
@@ -76,10 +80,14 @@ private final class Walk {
   func play(steps: Int) async throws -> String? {
     for _ in 0..<steps {
       await nextMillisecond()
-      let weighted = Op.allCases + [.hisSpeak, .hisSpeak, .cueSpeak, .bindNamed]
+      let weighted = Op.allCases + [.hisSpeak, .hisSpeak, .cueSpeak, .bindNamed, .strike, .strike, .work]
       let op = weighted[roll(weighted.count)]
+      let explicitBefore = try await explicitEnds()
       let spoke = try await apply(op)
       if let issue = try await settleAndCheck(afterHisAsk: spoke) { return issue }
+      if op != .emptyTrash, try await explicitEnds() > explicitBefore { return "他没清除什么，x 被点名结束（\(op)）" }
+      let listed = try await store.trashedCards().map(\.id).filter { !userDeleted.contains($0) }
+      if !listed.isEmpty { return "回收站列出他没删过的：\(listed)" }
     }
     return nil
   }
@@ -108,6 +116,7 @@ private final class Walk {
       case .trash:
         guard let owned else { return false }
         _ = try await store.trashCard(owned.id)
+        userDeleted.insert(owned.id)
         trace.append("删 \(owned.body.isEmpty ? "空的那件" : owned.body)")
       case .archive:
         guard let owned else { return false }
@@ -143,6 +152,19 @@ private final class Walk {
         guard live else { return false }
         try await recorder.update(sessionID: "x", state: .settled)
         trace.append("x 歇下")
+      case .strike:
+        guard try await state != nil else { return false }
+        let said = try await store.requestDelivery("没送到 \(made)", to: x, on: "mac")
+        _ = try await eventually(store, { try $0.deliveryRequest(said.id)?.status }) { $0 == .known(.failed) }
+        let struck = try await store.withdrawFailedDelivery(said.id)
+        trace.append("他说一句（\(said.cardID == nil ? "没建" : "建了一件")），没送到，划掉\(struck ? "" : "（没划掉）")")
+      case .emptyTrash:
+        try await store.emptyTrash()
+        userDeleted = []
+        trace.append("他清空回收站")
+      case .upload:
+        try RawDB(fixture.url).exec("INSERT OR IGNORE INTO syncRecords (recordName, recordType) SELECT id, 'Card' FROM cards")
+        trace.append("全推上去过")
       case .nameIt:
         guard let owned, owned.completedAt == nil, owned.body.isEmpty else { return false }
         let name = "起名 \(made)"
@@ -153,6 +175,10 @@ private final class Walk {
       trace.append("\(op) 被拒：\(error)")
     }
     return false
+  }
+
+  private func explicitEnds() async throws -> Int {
+    try await store.deliveryRequests(toSession: "x").filter { $0.end == .explicit }.count
   }
 
   private func settleAndCheck(afterHisAsk spoke: Bool) async throws -> String? {

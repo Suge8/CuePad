@@ -42,7 +42,7 @@ extension CueStore {
   }
 
   /// 他撤回或划掉的：删掉那条请求，为它建的空任务没用上会话就一起删。带着卡的是删卡时撤的开会话请求（`withdrawUnclaimedLaunches`）：
-  /// 只撤请求，那句话写回卡上，卡留在回收站。
+  /// 只撤请求。那句话删卡的那台在删的同一次写入里已写回卡上、随卡同步过来；这里再写一次会晚于删卡，后写的赢，删掉的那件回到看板。
   func settleWithdrawal(_ request: DeliveryRequest, on host: String) throws {
     try write {
       guard try find(DeliveryRequest.self, request.id)?.status == request.status else { return }
@@ -50,7 +50,6 @@ extension CueStore {
       let removed: Bool
       if request.cardID != nil, let launch = target, launch.mode == .known(.start) {
         removed = try removeUnstartedDelivery(launch.id, locallyOn: host)
-        if removed { try revertLaunch(launch) }
       } else {
         removed = try target.map {
           try removeUnstartedDelivery($0.id, locallyOn: host, withdrawn: true) || removeFailedDelivery($0.id, withdrawn: true)
