@@ -101,6 +101,7 @@ extension CueStore {
   private func apply(_ change: RemoteChange, filling: [Table: Set<String>]) throws -> String? {
     switch change {
     case .delete(let key):
+      if key.table == .cards, try keepsAgainstRemoteDelete(key.id) { return nil }
       var attachment: String?
       if key.table == .attachments {
         attachment = try db.first("SELECT hash, format FROM attachments WHERE id = ?", [key.id]) { AttachmentKey.make(hash: $0.text(0), format: $0.text(1)) }
