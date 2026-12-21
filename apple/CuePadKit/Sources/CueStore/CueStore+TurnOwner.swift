@@ -4,32 +4,36 @@ import Foundation
 /// - 桥报的是最后落进会话的那句 CuePad 交的话（他、Cue 或别的会话问的），或他在 CuePad 之外说的一句（OpenCode 的别的客户端）；
 ///   Agent 自己开的轮（交回子代理结果、后台的活做完、重跑、叫醒）桥不换。他或 Cue 的话一报上来就是这一轮的。
 /// - 别的会话问的那句借用会话一段（借之前是谁的，问时记进来源，`Loan`）：从它开的那一轮开始算起（落进来时会话还歇着不算，
-///   那时的歇下是问之前的），到会话真的歇下（settled；停下来问他、等子代理、审查、压缩、出错、被打断都不算）之后又离开歇着、
-///   而不是 CuePad 交的话开的一轮为止。离开歇着多是又开了一轮；他或 Cue 在它歇着时发的 /compact 也会，没开新一轮也还
-///   （那条命令算对它说过话，接受这样还）。歇下那一条仍是它的（发问方读回；不推、不算新回复）。
+///   那时的歇下是问之前的），到这一段收尾（`loanEnds`：歇下、出错、被打断；停下来问他、等子代理、审查、压缩都还在这一段里）
+///   之后会话又离开那一停、而不是 CuePad 交的话开的一轮为止。离开那一停多是又开了一轮（出错之后他在失败卡上点的重跑也是，
+///   推给他正合适）；他或 Cue 在它歇着时发的 /compact 也会，没开新一轮也还（那条命令算对它说过话，接受这样还）。
+///   收尾那一停仍是它的（歇下时发问方读回；不推、不算新回复）。
 /// - 还的时候开轮者回到借之前那一条，轮号不变："一轮只问一次"、Cue 能不能插话都回到那时。借之前认不出谁开的就仍认不出。
 ///   借用期间落进来他或 Cue 的话，这一轮从此是那句的，不再还。
-/// - 还了在那句的来源里记下同伴那一段歇下的时刻（`Loan.until`）：桥不知道库还了，之后仍报那句，库认出来不再当新落进来的；
-///   发问方读回答截到这一刻，之后那一轮说的不给它。
+/// - 还了在那句的来源里记下同伴那一段停在哪一停（`Loan.stop`）：桥不知道库还了，之后仍报那句，库认出来不再当新落进来的；
+///   发问方读回答截到这一停、按它报，之后那一轮说的不给它。
 extension CueStore {
   enum TurnChange: Equatable {
     case keep
     case set(TurnOpener?)
   }
 
+  /// 同伴那一段收尾的停。
+  static let loanEnds: Set<WorkState> = [.settled, .error, .interrupted]
+
   func turnOwner(of content: SessionSnapshot, stored: SessionState?) throws -> TurnChange {
     let current = stored?.turnOpener
-    // 库里那一次之后会话离开过歇着：此刻不在歇着（开工，或歇着时压缩），或这一轮的开始更晚（开工、做完、歇下落在一次写入里）。
+    // 库里那一次之后会话离开过那一停：此刻的状态不同（开工，或歇着时压缩），或这一轮的开始更晚（开工、做完、又停下落在一次写入里）。
     // Pi 先报开工、开始时刻在下一次才到，所以只看开始时刻会漏掉
-    let moved = content.state != .settled || content.turnStartedAt.map { $0 > (stored?.turnStartedAt ?? .distantPast) } ?? false
+    let moved = content.state != stored?.state.known || content.turnStartedAt.map { $0 > (stored?.turnStartedAt ?? .distantPast) } ?? false
     if let reported = content.turnOpener, reported != current {
       guard let loan = try askOrigin(reported.delivery)?.loan else { return .set(reported) }
       if !loan.returned { return moved ? .set(reported) : .keep }
     }
-    guard let current, let stored, let origin = try askOrigin(current.delivery), case .session(let asker, let turn, let over, var loan) = origin,
-      !loan.returned, stored.state == .known(.settled), moved
+    guard let current, let stored, let ended = stored.state.known, Self.loanEnds.contains(ended), moved,
+      let origin = try askOrigin(current.delivery), case .session(let asker, let turn, let over, var loan) = origin, !loan.returned
     else { return .keep }
-    loan.until = stored.stateSince
+    loan.stop = Loan.Stop(since: stored.stateSince, state: ended)
     let returned = DeliveryOrigin.session(asker, turn: turn, over: over, loan: loan).rawValue
     try db.run("UPDATE deliveryRequests SET origin = ?1, modifiedAt = MAX(modifiedAt + 1, ?2) WHERE id = ?3", [returned, stamp, current.delivery])
     try db.run("UPDATE sendRecords SET origin = ?1, modifiedAt = ?2 WHERE deliveryID = ?3", [returned, stamp, current.delivery])

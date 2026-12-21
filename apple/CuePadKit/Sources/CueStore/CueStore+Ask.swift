@@ -183,9 +183,9 @@ extension CueStore {
     let after = try select(
       ChatMessage.self, where: "sessionID = ? AND seq > ? AND role IN ('\(ChatRole.user.rawValue)', '\(ChatRole.pi.rawValue)')", [target, landed.seq],
       orderBy: "seq")
-    // 还回去了截到同伴那一段歇下：之后那一轮（交回后台的活、别的扩展开的）起头不是他的话，不截会一直连下去
-    let until = origin?.loan?.until ?? .distantFuture
-    let window = after.prefix { $0.role != .known(.user) && $0.at.stored <= until.stored }
+    // 还回去了截到同伴那一段停下：之后那一轮（交回后台的活、别的扩展开的）起头不是他的话，不截会一直连下去
+    let ended = origin?.loan?.stop
+    let window = after.prefix { $0.role != .known(.user) && $0.at.stored <= (ended?.since ?? .distantFuture).stored }
     reply.reply = window.map { CueFormat.plainText($0.text) }.joined(separator: "\n\n")
     // 问之后有一轮收尾的那条消息读进来了（各家的会话文件读到一轮说完或被中止时记 answeredAt；Pi 每一轮都以一条助手消息收尾，空回答、中止也是）。
     // 认这个不认时间：歇下由 Agent 报、回答由 Mac 读会话文件写，两路先后不定，隔多久都可能
@@ -197,16 +197,15 @@ extension CueStore {
     }
     // 状态晚于这句落进对话，或这句开的那一轮已经开工（开轮投送交出时就记下，要看开工时刻）：同一毫秒里落下、开工、答完、歇下时只认得后一条
     let started = session?.turnOpener?.delivery == id && (session?.turnStartedAt ?? .distantPast) >= landed.at
-    // 会话已把这一轮还给问之前那位（`Loan`）：这一段停在那次歇下，此刻在跑的不是它
-    let returned = origin?.loan?.returned == true
-    guard let session, returned || started || session.stateSince > landed.at, let state = returned ? .settled : session.state.known else {
+    // 会话已把这一轮还给问之前那位（`Loan`）：这一段停在记下的那一停，此刻的不是它
+    guard let session, ended != nil || started || session.stateSince > landed.at, let state = ended?.state ?? session.state.known else {
       reply.stage = .working
       return reply
     }
     switch state {
     case .settled: reply.stage = !closed ? .answerPending : window.isEmpty ? .noAnswer : .answered
     case .waitingForUser: (reply.stage, reply.detail) = (.waitingForUser, session.question?.text ?? session.detail)
-    case .error: (reply.stage, reply.detail) = (.failed, session.detail)
+    case .error: (reply.stage, reply.detail) = (.failed, ended == nil ? session.detail : nil)
     case .interrupted: reply.stage = .interrupted
     case .ended: reply.stage = .ended
     case .thinking, .tool, .delegating, .reviewing, .compacting: reply.stage = .working

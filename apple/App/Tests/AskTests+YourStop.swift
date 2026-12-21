@@ -42,16 +42,19 @@ extension AskTests {
         #expect(try await looks("target").status == .unread, "照样能标成没读")
     }
 
-    @Test func Cue留给你的那条被问_那一轮出错时Cue改名单也不丢_重跑答完仍留给你() async throws {
+    /// Cue 留给他的那条被问、同伴那一轮出错：Cue 这时改名单不清掉它（仍按问之前那一停认）。他在失败卡上点重跑：出错结束了同伴那一段，
+    /// 重跑的一轮还给他那句，答完是他的新一停，同他自己的一轮一样报给 Cue。
+    @Test func Cue留给你的那条被问_那一轮出错时Cue改名单也不丢_他点重跑的一轮还给他() async throws {
         _ = try await services.store.updateCueProfile {
             $0.hostID = "mac-cue"
             $0.enabledAt = .now
         }
         try await services.store.recordMacPresence(host: "mac-cue") { true }
         let sessions = try await hosted("asker", "handed", "other")
+        var mine: [String: DeliveryRequest] = [:]
         for session in ["handed", "other"] {
             try await services.store.setTier(.push, of: session)
-            try await userTalks("你说说", to: session)
+            mine[session] = try await userTalks("你说说", to: session)
             try answers("说完了", in: session)
             _ = try await eventually(services.store, { try $0.sessionState(session) }) { $0?.state == .known(.settled) && $0?.answered == true }
         }
@@ -65,13 +68,19 @@ extension AskTests {
         handed.setState(["kind": "error", "error": "模型挂了"])
         let failed = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.state == .known(.error) && $0?.askedBy == "asker" }
         try await services.store.leaveToYou("other")
+        let waiting = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
+        #expect(waiting == ["handed", "other"], "出错时 Cue 改名单把留给他的那条清掉了：\(waiting)")
+
         let stopped = try #require(failed)
         _ = await Workspace(services: services).retry(stopped).value
         try await eventually("重跑交到 handed") { handed.commands.contains { $0.json["t"] as? String == "retry" } }
         try answers("好了", in: "handed")
-        _ = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.askedBy == "asker" && $0?.state == .known(.settled) }
-        let waiting = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
-        #expect(waiting == ["handed", "other"], "Cue 留给他的那条丢了：\(waiting)")
+        let done = try #require(try await eventually(services.store, { try $0.sessionState("handed") }) {
+            $0?.state == .known(.settled) && $0?.lastReply == "好了" && $0?.answered == true
+        })
+        #expect(done.askedBy == nil && done.turnOpener?.delivery == mine["handed"]?.id, "重跑的一轮：\(String(describing: done.turnOpener))")
+        let reported = try await services.store.cueChanges(after: CueMarks(0)).filter { $0.session?.sessionID == "handed" && $0.kind == .settled }
+        #expect(reported.map(\.at) == [done.stateSince], "重跑答完没像他自己的一轮那样报给 Cue：\(reported.map(\.at))")
     }
 
     @Test func Cue值班时留给你的回复_同伴问过答完后仍留给你_不再推一次() async throws {

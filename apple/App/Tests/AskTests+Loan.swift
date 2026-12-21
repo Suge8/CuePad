@@ -151,6 +151,21 @@ extension AskTests {
         #expect(asked.first?.asked?.session == "asker", "对话里不再标着是 asker 问的")
     }
 
+    /// 同伴那一轮出错停着、又报了一次出错（原因变了，没开新的一轮）：仍在同伴那一段里，到下一轮开始才还。
+    @Test func 借用_同伴那一轮出错停着_再报一次出错不算开了新一轮() async throws {
+        let sessions = try await hosted("asker", "target")
+        let target = try #require(sessions["target"])
+        try await userTalks("问问 target", to: "asker")
+        _ = try await agentRuns("ask", "target", "日志放哪了？", "--json", in: "asker").json()
+        try await eventually("target 收到这句") { target.messages.count == 1 }
+        target.setState(["kind": "thinking"])
+        target.setState(["kind": "error", "error": "构建挂了：磁盘满"])
+        _ = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.state == .known(.error) && $0?.askedBy == "asker" }
+        target.setState(["kind": "error", "error": "构建又挂了：权限不够"])
+        let again = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.detail?.contains("权限不够") == true }
+        #expect(again?.askedBy == "asker", "再报一次出错就还掉了：\(String(describing: again?.turnOpener))")
+    }
+
     /// 5. 借之前是谁的记在库里：问完之后 App 重开过，Agent 自己开的一轮照样还给他那句；桥仍报着同伴那句，
     /// 这一轮之后每一步的写入都不再算回同伴。
     @Test func 借用5_同伴那一轮歇下后App重开_Agent自己开的一轮仍还给他() async throws {

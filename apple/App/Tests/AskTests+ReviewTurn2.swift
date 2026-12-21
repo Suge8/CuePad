@@ -6,7 +6,7 @@ import Foundation
 import Testing
 @testable import CuePad
 
-/// 审查 327fcee7d（借用由库认）：借之前认不出谁开的会话还回去、还回去之后读回、投送请求清掉之后、连着被两条会话问。
+/// 审查 327fcee7d（借用由库认）：借之前认不出谁开的会话还回去、还回去之后读回、投送请求清掉之后、连着被两条会话问、出错之后。
 extension AskTests {
     /// 从没跟他说过话的会话（开轮者认不出，`Loan.from` 为空）被问、答完，Agent 自己又开一轮：还回去之后那句问话仍认得出，
     /// 发问方照样读回、对话里仍标着是谁问的，之后每一步都不再算回同伴那句。
@@ -83,6 +83,30 @@ extension AskTests {
         #expect(own?.turnOpener?.delivery == mine.id && own?.askedBy == nil && own?.notify != nil, "开轮者：\(String(describing: own?.turnOpener))")
         let read = try await agentRuns("ask", "--reply", first.uuidString, "--json", in: "asker").json()
         #expect(read["status"] as? String == "answered" && read["reply"] as? String == "在 /var/log", "\(read)")
+    }
+
+    /// 同伴那一轮出错停下，之后 Agent 自己开的一轮（不是重跑：后台的活做完、定时醒来）做完：出错也结束同伴那一段，
+    /// 这一轮还给他那句，照常推。
+    @Test func 审4_同伴那一轮出错之后_Agent自己开的一轮不是重跑_照常推() async throws {
+        let sessions = try await hosted("asker", "target")
+        let target = try #require(sessions["target"])
+        let mine = try await userTalks("看看日志", to: "target")
+        try answers("日志没问题", in: "target")
+        _ = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.state == .known(.settled) && $0?.answered == true }
+        try await userReads("target")
+        try await userTalks("问问 target", to: "asker")
+        let asking = try agentRuns("ask", "target", "日志放哪了？", "--wait", "60", "--json", in: "asker")
+        try await eventually("target 收到这句") { target.messages.count == 2 }
+        target.setState(["kind": "thinking"])
+        target.setState(["kind": "error", "error": "rate limited"])
+        _ = try await asking.result()
+        _ = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.state == .known(.error) }
+        let own = try await agentOwnTurn(in: "target", says: "后台的清理做完了")
+        #expect(own?.turnOpener?.delivery == mine.id && own?.askedBy == nil && own?.notify != nil,
+                "出错之后 Agent 自己开的一轮：\(String(describing: own?.turnOpener)) \(String(describing: own?.askedBy))")
+        let id = try #require(try await asks.last?.id)
+        let read = try await agentRuns("ask", "--reply", id.uuidString, "--json", in: "asker").json()
+        #expect(read["status"] as? String == "failed" && read["reply"] as? String == "", "还回去之后读回仍是那一段出错停下：\(read)")
     }
 }
 #endif
