@@ -23,7 +23,7 @@ extension DebugScene {
 
 /// `-CuePadSyncBench <host|remote>`（配 `-CuePadCloudKit YES` 与各自的 `-CuePadHost`）：同一台 Mac 上两个隔离实例经 CloudKit 开发环境同步，
 /// 由 `apple/scripts/sync-bench.py` 驱动与统计（场景与口径见它与 _sync_scenes.py）。
-/// - host：有在线会话的 Mac（会话由脚本的假扩展给），Cue 在这台值班（大脑是 `-CuePadCueBrain` 的替身，回"知道了。"）。
+/// - host：有在线会话的 Mac（会话由脚本的假扩展给），Cue 在这台值班（`-CuePadCueBrain` 的替身大脑，回"知道了。"）。
 /// - remote：代替手机，拉取节奏按手机开着 Agent 页那档（`DebugHooks.args.syncBench == "remote"`）。
 /// 两端都只做脚本经标准输入给的命令（`command`），自己不按时做任何事：节奏只在脚本一处。
 /// 打点是标准输出里的一行 `SYNCBENCH {json}`（`e` 事件、`t` 墙钟秒，同一台机器跨进程可直接相减），事件见 `SyncBench.Watch` 与 `command`。
@@ -42,7 +42,6 @@ enum SyncBench {
         mark("ready", ["role": role, "pid": Int(getpid()), "relay": services.relay != nil])
         Watch.start(services)
         Files.start(services)
-        if role == "host" { await enableCue(services) }
         do {
             for try await line in FileHandle.standardInput.bytes.lines {
                 await command(line.split(separator: " ").map(String.init), workspace)
@@ -62,19 +61,6 @@ enum SyncBench {
             fflush(stdout)
         } catch {
             DebugScene.abandon("同步测量的打点写不出", error)
-        }
-    }
-
-    private static func enableCue(_ services: AppServices) async {
-        let host = services.hostID
-        do {
-            try await services.store.updateCueProfile {
-                $0.hostID = host
-                $0.enabledAt = .now
-                $0.runtime = .known(.pi)
-            }
-        } catch {
-            log.error("bench-error 启用 Cue：\(error.localizedDescription, privacy: .public)")
         }
     }
 

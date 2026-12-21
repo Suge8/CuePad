@@ -137,5 +137,15 @@ extension DebugScene {
             abandon("Cue 演示数据没写成", error)
         }
     }
+
+    #if os(macOS)
+    static func dutyHere(_ services: AppServices) async throws {
+        try await services.store.updateCueProfile { [host = services.hostID] in
+            $0.hostID = host
+            $0.enabledAt = .now
+            $0.runtime = .known(.pi)
+        }
+    }
+    #endif
 }
 #endif

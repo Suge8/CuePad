@@ -20,6 +20,7 @@ extension DebugScene {
         if args.demoMac { Task { await runDemoMac(services) } }
         #if os(macOS)
         if args.sampleCue > 0 { Task { await cueSample(after: .seconds(args.sampleCue), services: services) } }
+        if DebugHooks.cueBrain != nil { await running("Cue 在这台值班") { try await dutyHere(services) } }
         Task { await SyncBench.run(workspace) }
         Task { await voiceCallIfAsked(workspace) }
         #else
