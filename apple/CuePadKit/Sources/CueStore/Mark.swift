@@ -70,7 +70,7 @@ extension SessionState {
 
   /// 那一停他还没跟它说过话（只有同伴问出的一轮里说的）时没有可读的，他标的没读照算。
   private func unreadSince(_ marks: SessionMarks?) -> Date {
-    max(yourStop.flatMap { $0.started ? $0.since : nil } ?? .distantPast, marks?.unread ?? .distantPast)
+    max(yourStop.started ? yourStop.since : .distantPast, marks?.unread ?? .distantPast)
   }
 
   public func canMarkUnread(_ marks: SessionMarks?, at now: Date) -> Bool { isSettledReply && !isUnread(marks, at: now) }

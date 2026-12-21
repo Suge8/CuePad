@@ -84,5 +84,40 @@ extension AskTests {
         _ = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.askedBy == "asker" && $0?.answered == true }
         #expect(try await looks("target").status == .idle)
     }
+
+    func cueOnDuty() async throws {
+        _ = try await services.store.updateCueProfile {
+            $0.hostID = "mac-cue"
+            $0.enabledAt = .now
+        }
+        try await services.store.recordMacPresence(host: "mac-cue") { true }
+    }
+
+    /// Cue 亲手留给他的那条，同伴那一轮还在跑时 Cue 又把别的会话留给他：问完那条仍留给他。
+    @Test func 审3_Cue留给他的会话被问时_Cue又留了一条别的_问完那条仍留给他() async throws {
+        try await cueOnDuty()
+        let sessions = try await hosted("asker", "handed", "other")
+        try await services.store.setTier(.push, of: "handed")
+        try await services.store.setTier(.push, of: "other")
+        for session in ["handed", "other"] {
+            try await userTalks("你说说", to: session)
+            try answers("说完了", in: session)
+            _ = try await eventually(services.store, { try $0.sessionState(session) }) { $0?.state == .known(.settled) && $0?.answered == true }
+        }
+        try await services.store.leaveToYou("handed")
+        _ = try await eventually(services.store, { try Set($0.sessionsAwaitingReply().map(\.sessionID)) }) { $0 == ["handed"] }
+
+        try await userTalks("问问 handed", to: "asker")
+        let asking = try agentRuns("ask", "handed", "你那边呢？", "--wait", "60", "--json", in: "asker")
+        try await eventually("handed 收到") { sessions["handed"]?.messages.count == 2 }
+        sessions["handed"]?.setState(["kind": "thinking"])
+        try await eventually("handed 在跑") { try await services.store.sessionState("handed")?.state.isWorking == true }
+        try await services.store.leaveToYou("other")
+        try answers("好了", in: "handed")
+        #expect(try await asking.json()["status"] as? String == "answered")
+        _ = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.askedBy == "asker" && $0?.answered == true }
+        let waiting = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
+        #expect(waiting == ["handed", "other"], "Cue 留给他的那条丢了：\(waiting)")
+    }
 }
 #endif

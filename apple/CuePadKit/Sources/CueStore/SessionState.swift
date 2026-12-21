@@ -127,10 +127,13 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   /// 他眼里还是问之前那一停（`yourStop`）。这一轮停下来问它的用户、出错、被打断照常报。
   var settledForAsker: Bool { askedBy != nil && state == .known(.settled) }
 
-  /// 他眼里的这一停：没读、留给你、"等你"按它认。别的会话问出的一轮正常歇下时仍是问之前那一停（同伴那一轮的回答不算进去），
-  /// 其余就是此刻这一停。
-  public var yourStop: YourStop? {
-    settledForAsker ? askedOver : YourStop(since: stateSince, started: hasStarted, answered: answered)
+  /// 他眼里的这一停：没读、留给你、"等你"里的先后与等了多久都按它认。别的会话问出的一轮在跑或正常歇下时仍是问之前那一停
+  /// （问时记在来源里，`DeliveryOrigin.session`；同伴那一轮的回答不算进去，在跑时 Cue 改留给你的名单也不清掉它）；
+  /// 这一轮停下来问它的用户、出错、被打断时是此刻这一停（照常报给他）。
+  public var yourStop: YourStop {
+    let current = YourStop(since: stateSince, started: hasStarted, answered: answered)
+    guard askedBy != nil, state.isWorking || state == .known(.settled) else { return current }
+    return askedOver ?? current
   }
 
   public func answered(since requestedAt: Date) -> Bool {

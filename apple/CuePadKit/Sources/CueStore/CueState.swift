@@ -95,13 +95,12 @@ public struct CueLeft: StoredJSON, Hashable, Sendable {
   }
 
   /// 他眼里的那一停（`SessionState.yourStop`）。
-  public init?(stopOf session: SessionState) {
-    guard let stop = session.yourStop else { return nil }
-    self.init(sessionID: session.sessionID, since: stop.since)
+  public init(stopOf session: SessionState) {
+    self.init(sessionID: session.sessionID, since: session.yourStop.since)
   }
 
   public func holds(for session: SessionState) -> Bool {
-    session.sessionID == sessionID && session.yourStop?.since.stored == since.stored
+    session.sessionID == sessionID && session.yourStop.since.stored == since.stored
   }
 }
 
