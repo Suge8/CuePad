@@ -63,11 +63,12 @@ public enum TurnEvent: Sendable, Equatable {
 @MainActor
 public protocol HostedSession: AnyObject {
     var events: AsyncStream<TurnEvent> { get }
+    /// 这一家起大脑时明说不认配的模型抛 `HostedSessionError.modelUnusable`（值班据此改回设置）；别的错都算大脑出了问题。
     func start(_ config: CueBrainConfig) async throws
     var seesImages: Bool { get }
     func send(_ text: String, images: [MessageImage], id: UUID) async throws
     func newSession() async throws
-    /// 只有这一家明确不认这个模型或强度时抛 `HostedSessionError.rejected`（值班据此改回设置）；别的错都算大脑出了问题。
+    /// 这一家就地换不了这个模型或强度时抛 `HostedSessionError.rejected`（值班换个大脑、用这个设置起，起时再不认才改回）；别的错都算大脑出了问题。
     func configure(model: String?, effort: ThinkingLevel?) async throws
     func stop() -> @concurrent @Sendable () async -> Void
 }
@@ -75,7 +76,9 @@ public protocol HostedSession: AnyObject {
 public enum HostedSessionError: Error, Equatable {
     case notRunning
     case rejected(String)
+    case modelUnusable(String)
     case timedOut
+    case exited(ShownText)
 }
 
 extension HostedSessionError: LocalizedError {
@@ -83,7 +86,9 @@ extension HostedSessionError: LocalizedError {
         switch self {
         case .notRunning: String(localized: "Cue 没在运行")
         case .rejected(let message): String(localized: "Cue 的运行时拒绝了请求：\(message)")
+        case .modelUnusable(let message): message
         case .timedOut: String(localized: "Cue 没有及时回应")
+        case .exited(let reason): String(localized: "大脑退出了（\(reason.text)）")
         }
     }
 }
