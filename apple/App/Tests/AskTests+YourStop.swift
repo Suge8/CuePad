@@ -154,5 +154,33 @@ extension AskTests {
         try await askedOnce(sessions, target: "handed")
         #expect(try await handoff()?.place == worker.id, "同伴问过之后，等 worker 做完那一行没了")
     }
+
+    /// Cue 醒来时这条停着、这一轮没给它去处；收尾时（`leaveUnattended`）同伴问出的一轮正在跑。替他留下的那一条按问之前那一停记，
+    /// 同伴那一轮答完它仍留给他。
+    @Test func Cue这一轮没给去处的那条_收尾时同伴那一轮在跑_问完仍留给他() async throws {
+        try await cueOnDuty()
+        let sessions = try await hosted("asker", "handed")
+        try await services.store.setTier(.push, of: "handed")
+        try await userTalks("你说说", to: "handed")
+        try answers("说完了", in: "handed")
+        let stopped = try #require(try await eventually(services.store, { try $0.sessionState("handed") }) {
+            $0?.state == .known(.settled) && $0?.answered == true
+        })
+        #expect(try await !services.store.sessionsAwaitingReply().map(\.sessionID).contains("handed"), "前提：还没留给他")
+        let stop = CueLeft(stopOf: stopped)
+        try await userTalks("问问 handed", to: "asker")
+        let asking = try agentRuns("ask", "handed", "你那边呢？", "--wait", "60", "--json", in: "asker")
+        try await eventually("handed 收到") { sessions["handed"]?.messages.count == 2 }
+        sessions["handed"]?.setState(["kind": "thinking"])
+        try await eventually("handed 在答同伴") { try await services.store.sessionState("handed")?.askedBy == "asker" }
+        #expect(try await services.store.leaveUnattended(stop, given: []) != nil, "收尾时替他留下")
+        try answers("好了", in: "handed")
+        #expect(try await asking.json()["status"] as? String == "answered")
+        _ = try await eventually(services.store, { try $0.sessionState("handed") }) {
+            $0?.state == .known(.settled) && $0?.askedBy == "asker" && $0?.answered == true
+        }
+        let waiting = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID))
+        #expect(waiting.contains("handed"), "替他留下的那条问完没了：\(waiting)")
+    }
 }
 #endif

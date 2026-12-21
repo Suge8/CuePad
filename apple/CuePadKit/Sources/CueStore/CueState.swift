@@ -94,15 +94,14 @@ public struct CueLeft: StoredJSON, Hashable, Sendable {
     self.since = since
   }
 
-  /// 他眼里的那一停（`SessionState.yourStop`）。
+  /// 这条会话此刻的那一停（`SessionState.leftSince`）。
   public init(stopOf session: SessionState) {
-    self.init(sessionID: session.sessionID, since: session.yourStop.since)
+    self.init(sessionID: session.sessionID, since: session.leftSince)
   }
 
-  /// 他眼里那一停还是这一停。同伴问出的一轮出错、被打断、停下来问它的用户时，此刻这一停照常报，问之前那一停也还算：
-  /// 他重跑这一轮答完就回到它，Cue 这时改名单（`putLeft` 清掉不再成立的）不能把它清掉。
+  /// 那一停还是这一停（`SessionState.leftSince`）：Cue 改名单（`putLeft` 清掉不再成立的）、收尾替他留下（`leaveUnattended`）都按它认。
   public func holds(for session: SessionState) -> Bool {
-    session.sessionID == sessionID && [session.yourStop.since, session.askedOver?.since].contains { $0?.stored == since.stored }
+    session.sessionID == sessionID && session.leftSince.stored == since.stored
   }
 }
 
