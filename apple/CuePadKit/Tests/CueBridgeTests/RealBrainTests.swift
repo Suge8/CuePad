@@ -203,6 +203,22 @@ struct RealBrainTests {
         }
     }
 
+    /// 值班在一轮收尾时才答出错那一轮收下的话（`CueKeeper.retries`）：每家报了这一轮出错之后都要接着报收尾，不能只报错或就此退出。
+    @Test(arguments: RealAgents.kinds) func aFailedTurnIsStillFinished(_ runtime: AgentKind) async throws {
+        try RealAgents.require(runtime)
+        try await withRig(runtime) { rig in
+        rig.model?.on("Fail this turn") { _ in .fail("bad things happened", status: 400) }
+        let id = UUID()
+        try await rig.brain.send("Fail this turn.", images: [], id: id)
+        try await rig.finished()
+
+        let failed = try #require(rig.events.firstIndex { if case .failed = $0 { true } else { false } }, "\(rig.events)")
+        let finished = try #require(rig.events.firstIndex(of: .turnFinished))
+        #expect(failed < finished && rig.events.contains(.received(id)), "\(rig.events)")
+        #expect(!rig.events.contains { if case .exited = $0 { true } else { false } }, "\(rig.events)")
+        }
+    }
+
     @Test(arguments: RealAgents.kinds) func itCannotWriteFiles(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)
         try await withRig(runtime) { rig in

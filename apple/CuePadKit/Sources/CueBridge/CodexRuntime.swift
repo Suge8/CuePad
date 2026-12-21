@@ -70,6 +70,8 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         var sentAt: Date?
         var ending: Task<Void, Never>?
         var skills: [(name: String, path: String)] = []
+        /// 沙箱里不经批准就能写的目录（`CodexRuntime.writable`）
+        var writable: [URL] = []
 
         init(id: Session.ID, threadID: String, driver: CodexDriver, timing: Timing) {
             self.id = id
@@ -177,6 +179,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         session.launchToken = launchToken
         processes.adopt(rpc.process, as: session.sessionID)
         attach(session, driver: driver)
+        tracked[session.id]?.writable = Self.writable(result)
         return session.id
     }
 }
