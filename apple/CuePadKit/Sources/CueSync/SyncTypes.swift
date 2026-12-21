@@ -19,7 +19,11 @@ public enum SyncStatus: Equatable, Sendable {
   case offline
   case noAccount
   case accountRestricted
+  /// iCloud 确定答了账号暂时不可用（`CKAccountStatus.temporarilyUnavailable`、`CKError.accountTemporarilyUnavailable`）：
+  /// 登着、但还不能用 CloudKit，等它报账号变了
   case accountUnavailable
+  /// 账号还没认成：认的时候出错、超时（没网时必然），或认到一半
+  case accountUnconfirmed
   case quotaExceeded
   case needsDecision(SyncDecision)
   case outdated

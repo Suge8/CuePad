@@ -16,7 +16,7 @@ struct LivePhoneTests {
         let workspace = flow.wide()
         let pair = LiveSignalPair(macHost: flow.services.hostID)
         flow.services.liveSignaling = pair.mac
-        let remote = LiveRemote(store: phoneApp.services.store, settings: phoneApp.services.settings, cloud: { .idle }) { pair.phone }
+        let remote = LiveRemote(store: phoneApp.services.store, settings: phoneApp.services.settings, cloud: { .idle }, online: { true }) { pair.phone }
         pair.phone.deliver = { do { try await workspace.receiveLive($0) } catch { Issue.record(error) } }
         pair.mac.deliver = { remote.receive($0) }
         try await phoneApp.services.store.recordMacPresence(host: flow.services.hostID) { true }

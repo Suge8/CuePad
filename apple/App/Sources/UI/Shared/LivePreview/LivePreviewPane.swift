@@ -199,13 +199,14 @@ extension Workspace {
 }
 
 nonisolated enum LiveTrouble: Equatable, Sendable {
-    case starting, asking, offline, relayDown, relayUnsupported, noICloud, noWiFi, apart, isolated, denied, gone, taken, doorFailed
+    case starting, asking, offline, noNetwork, relayDown, relayUnsupported, noICloud, noWiFi, apart, isolated, denied, gone, taken, doorFailed
 
     var title: LocalizedStringResource {
         switch self {
         case .starting: "等开发服务起来"
         case .asking: "正在连 Mac"
         case .offline: "Mac 不在线"
+        case .noNetwork: "这台设备没联网，连不上 Mac"
         case .relayDown: "连不上中转服务器，稍后再试"
         case .relayUnsupported: "当前连接不支持活预览，请更新手机和 Mac 上的 CuePad"
         case .noICloud: "这台设备的 iCloud 不可用，连不上 Mac"
@@ -221,7 +222,7 @@ nonisolated enum LiveTrouble: Equatable, Sendable {
 
     var reachesByRemote: Bool { [.noWiFi, .apart, .isolated, .denied].contains(self) }
     /// 问不出去的那几种（`LiveRemote.unreached`）：原因没了就回到"正在连 Mac"
-    var keepsFromAsking: Bool { [.relayDown, .relayUnsupported, .noICloud].contains(self) }
+    var keepsFromAsking: Bool { [.noNetwork, .relayDown, .relayUnsupported, .noICloud].contains(self) }
 
     var message: LocalizedStringResource? { reachesByRemote && self != .denied ? "用 UU 远程看 Mac 上的这一页" : nil }
 }

@@ -24883,6 +24883,16 @@
         }
       }
     },
+    "这台设备没联网，连不上 Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device is offline, so it can’t reach your Mac."
+          }
+        }
+      }
+    },
     "这台设备的 iCloud 不可用，连不上 Mac" : {
       "localizations" : {
         "en" : {

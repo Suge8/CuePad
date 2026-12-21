@@ -41,20 +41,27 @@ final class LiveRemote {
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let signaling: () -> (any VoiceSignaling)?
     @ObservationIgnored private let cloud: () -> SyncStatus
+    @ObservationIgnored private let online: () -> Bool
 
-    init(store: CueStore, settings: AppSettings, cloud: @escaping () -> SyncStatus, signaling: @escaping () -> (any VoiceSignaling)?) {
+    init(
+        store: CueStore, settings: AppSettings, cloud: @escaping () -> SyncStatus, online: @escaping () -> Bool,
+        signaling: @escaping () -> (any VoiceSignaling)?
+    ) {
         self.store = store
         self.settings = settings
         self.cloud = cloud
+        self.online = online
         self.signaling = signaling
     }
 
     /// 还没问到过 Mac 的这个会话为什么问不出去；`.asking` 是中转还在连（第一次连接还没出结果、在取密钥），nil 是问出去了或问到过。
-    /// 中转要这个 iCloud 账号的密钥才连得上：没登录、受限时取密钥一直等着，先说 iCloud。认账号没成（没网、超时，`.accountUnavailable`）不算：
-    /// iOS 每次回前台都重新认一遍，没网时这一认必失败，按中转的实情说。
+    /// 中转要这个 iCloud 账号的密钥才连得上：没登录、受限、iCloud 确定答了暂时不可用时取密钥一直等着，先说 iCloud。
+    /// 账号没认成（`.accountUnconfirmed`）不算：iOS 每次回前台都重新认一遍，没网时这一认必失败。
+    /// 没网时中转取密钥前就在等账号，一次都没连、也就没失败过：不等它，直接说没网。
     func unreached(_ sessionID: String) -> LiveTrouble? {
         guard unasked.contains(sessionID) else { return nil }
-        if [.noAccount, .accountRestricted].contains(cloud()) { return .noICloud }
+        if [.noAccount, .accountRestricted, .accountUnavailable].contains(cloud()) { return .noICloud }
+        guard online() else { return .noNetwork }
         guard let signaling = signaling() else { return .relayDown }
         return switch signaling.voiceAvailability {
         case .ready: .asking

@@ -86,19 +86,57 @@ extension LivePhoneFlowTests {
         }
     }
 
-    /// iOS 每次回前台都重新认 iCloud 账号，没网时这一认必失败（`.accountUnavailable`）：按中转的实情说，不说 iCloud 不可用
-    @Test func 回来时没网_认账号没成_说连不上中转_不说iCloud不可用() async throws {
+    /// iOS 每次回前台都重新认 iCloud 账号，认不成（`.accountUnconfirmed`，超时、出错）时按中转的实情说，不说 iCloud 不可用
+    @Test func 回来时认账号没成_说连不上中转_不说iCloud不可用() async throws {
         try await phone { workspace, mac, _, route, _ in
             let preview = try await cameBack(workspace, route)
             (mac.connected, mac.isDown) = (false, true)
             app.services.startSync()
-            app.sync.emit(SyncState(status: .accountUnavailable, issues: []))
+            app.sync.emit(SyncState(status: .accountUnconfirmed, issues: []))
             let open = shown(preview, in: workspace)
             try await eventually("说连不上中转服务器") { preview.link?.trouble == .relayDown }
             await quietPeriod(.milliseconds(300))
             #expect(says(preview) == "连不上中转服务器，稍后再试")
 
             (mac.connected, mac.isDown) = (true, false)
+            try await reconnects(preview, mac)
+            await open.stop()
+        }
+    }
+
+    /// 没网时冷启动：中转取密钥前在等账号认成，一次都没连、也没失败过（`isDown` 不为真）；照实说没网，网回来自己连上。
+    /// 不起同步：它跟着的是这台真的网络（`followNetwork`），会把这里设的没网盖掉
+    @Test func 没网_中转还没失败过_说这台没联网_网回来自己载出() async throws {
+        try await phone { workspace, mac, _, route, _ in
+            let preview = try await cameBack(workspace, route)
+            mac.connected = false
+            app.services.online = false
+            let open = shown(preview, in: workspace)
+            try await eventually("说这台没联网") { preview.link?.trouble == .noNetwork }
+            #expect(says(preview) == "这台设备没联网，连不上 Mac")
+
+            app.services.online = true
+            try await eventually("网回来，回到正在连 Mac") { preview.link?.trouble == .asking }
+            mac.connected = true
+            try await reconnects(preview, mac)
+            await open.stop()
+        }
+    }
+
+    /// iCloud 确定答了账号暂时不可用（`CKAccountStatus.temporarilyUnavailable`）：取不到中转的密钥，照旧说 iCloud；好了回到正在连 Mac
+    @Test func iCloud答账号暂时不可用_说iCloud不可用_好了回到正在连Mac() async throws {
+        try await phone { workspace, mac, _, route, _ in
+            let preview = try await cameBack(workspace, route)
+            mac.connected = false
+            app.services.startSync()
+            app.sync.emit(SyncState(status: .accountUnavailable, issues: []))
+            let open = shown(preview, in: workspace)
+            try await eventually("说这台的 iCloud 不可用") { preview.link?.trouble == .noICloud }
+            #expect(says(preview) == "这台设备的 iCloud 不可用，连不上 Mac")
+
+            app.sync.emit(SyncState(status: .idle, issues: []))
+            try await eventually("好了之后说正在连 Mac") { preview.link?.trouble == .asking }
+            mac.connected = true
             try await reconnects(preview, mac)
             await open.stop()
         }

@@ -3,6 +3,7 @@ import CueStore
 import CueTestSupport
 import Foundation
 import Testing
+import UIKit
 @testable import CuePad
 
 @MainActor @Suite(.releasesLibraries)
@@ -219,10 +220,13 @@ struct LivePhoneFlowTests {
             #expect(opened.count == 2 && opened.last?.revealed == 1 && opened.last?.url.query()?.contains("anonymous_device_id=enc-x") == true, "选完接着远控，拉起前请求已发出")
 
             mac.bounces = 1
+            let backStarted = ContinuousClock.now
             await workspace.returnFromMac()
-            #expect(mac.returned == ["live"] && mac.bounces == 0, "回到 CuePad：请 Mac 把铺满的预览放回去；中转退回来的那一句不算，再请一次")
+            let state = "用时 \(ContinuousClock.now - backStarted)，还记着在看 \(app.services.settings.remoteViewing)，应用状态 \(UIApplication.shared.applicationState.rawValue)"
+            #expect(mac.bounces == 0, "中转退回来的那一句没发出去：\(state)")
+            #expect(mac.returned == ["live"], "回到 CuePad：请 Mac 把铺满的预览放回去；中转退回来的那一句不算，再请一次：\(state)")
             await workspace.returnFromMac()
-            #expect(mac.returned == ["live"], "只请一次")
+            #expect(mac.returned.count == 1, "只请一次：\(mac.returned.count) 次")
 
             await workspace.viewOnMac(preview)
             mac.present = false
