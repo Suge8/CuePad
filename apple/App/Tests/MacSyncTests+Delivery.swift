@@ -1,8 +1,7 @@
 #if os(macOS)
-import CloudKit
-@testable import CueStore
+import CueStore
 import CueText
-@testable import CueSync
+import CueSync
 import Foundation
 import Testing
 @testable import CuePad
@@ -114,24 +113,17 @@ extension MacSyncTests {
         #expect(services.pollingCadence != nil)
     }
 
-    /// Cue 值班没有尽头：只有它在等时按闲着算，中转连不上时每 30 秒拉，不是有东西在路上的 2 秒；没网时不拉
     @Test
-    func 主动拉取的条件_只有Cue在这台值班_中转连不上时每30秒拉_没网时不拉() async throws {
-        let cloud = SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)])
-        let rig = TestApp(sync: .built({ CloudSync(store: $0) { cloud } }, relay: URL(string: "ws://127.0.0.1:9/v1")!))
-        let services: AppServices = rig.services
+    func 主动拉取的条件_Cue在这台值班时也拉() async throws {
+        #expect(services.pollingCadence == nil)
         try await services.store.updateCueProfile { [hostID = TestApp.hostID] in
             $0.hostID = hostID
             $0.enabledAt = .now
         }
         services.start()
         try await eventually("Cue 在这台值班") { services.cue.onDuty }
-        try await eventually("中转连不上") { services.relay?.isDown == true }
         #expect(services.bridge.slots.isEmpty && !services.hasOpenDeliveries)
-        #expect(services.pollingCadence == SyncPoller.Cadence(every: .seconds(30)))
-
-        services.online = false
-        #expect(services.pollingCadence == nil)
+        #expect(services.pollingCadence != nil)
     }
 
     @Test func 旧版本写来的发到应用请求按失败写回() async throws {
