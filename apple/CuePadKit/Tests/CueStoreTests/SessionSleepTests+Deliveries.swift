@@ -98,6 +98,21 @@ extension SessionSleepTests {
     #expect(try await store.sessionOwners(["x"])["x"] == nil, "不补空任务")
   }
 
+  /// 审查 review-life 第七轮发现 2：会话只挂着宿主补的空任务、在干活时清除它所在的项目：原来空卡被清除不算"永久删除"，宿主当它从没挂过任务，
+  /// 在默认项目里补一件新的空任务、接着跑，这一轮停下后也不休眠。永久删除挂着会话的卡，不论有没有内容，都当场点名结束。
+  @Test func 会话只挂着补的空任务时清除它所在的项目_宿主当场点名结束它_不补() async throws {
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let project = try await store.createProject(name: "发布", color: "#000000")
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project.id, hosted: true)
+    #expect(try await store.sessionOwners(["x"])["x"] != nil, "前提：宿主补了一件空任务")
+    try await recorder.update(sessionID: "x", state: .thinking)
+    try await store.trashProject(project.id)
+    #expect(try await ends("x").isEmpty, "放进回收站：等它干完这一轮")
+    try await store.purgeProject(project.id)
+    #expect(try await ends("x").map(\.end) == [.explicit], "永久删除：当场点名结束")
+    #expect(try await store.sessionOwners(["x"])["x"] == nil, "不在默认项目里补一件")
+  }
+
   /// 宿主清掉一件从没上传过的空任务（被有名的盖住）不是他不要那条会话：会话手上还有有名的事，不结束。
   @Test func 宿主清掉会话上从没上传过的空任务_会话不结束() async throws {
     let recorder = try await store.runtimeRecorder(on: "mac")

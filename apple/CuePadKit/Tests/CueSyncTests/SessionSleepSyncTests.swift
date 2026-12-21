@@ -51,4 +51,20 @@ import Testing
     #expect(try await mac.store.card(task) == nil)
     #expect(try await mac.store.deliveryRequests(toSession: "s1").compactMap(\.end) == [.explicit])
   }
+
+  /// 审查 review-life 第七轮发现 2 的跨设备那一种：手机把项目放进回收站、马上清除，宿主一次收到（卡直接没了）。那条只挂着宿主补的空任务、
+  /// 闲着的会话原来被当成"从没挂过任务"，补一件到默认项目、留着。现在当场点名结束，不补。
+  @Test func 手机清除项目_宿主一次收到_只挂着补的空任务的会话点名结束_不补到默认项目() async throws {
+    let project = try await mac.store.createProject(name: "发布", color: "#000000")
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .settled, title: "会话", projectID: project.id, hosted: true)
+    #expect(try await mac.store.sessionOwners(["s1"])["s1"] != nil, "前提：宿主补了一件空任务")
+    try await devices.sync()
+    try await phone.store.trashProject(project.id)
+    try await phone.store.purgeProject(project.id)
+    try await devices.push(phone)
+    try await devices.pull(mac)
+    #expect(try await mac.store.deliveryRequests(toSession: "s1").compactMap(\.end) == [.explicit])
+    #expect(try await mac.store.sessionOwners(["s1"])["s1"] == nil, "不补到默认项目")
+  }
 }
