@@ -19,5 +19,23 @@ extension AskTests {
         try await Task.sleep(for: .seconds(1))
         #expect((sessions["one"]?.messages.count ?? 0) + (sessions["two"]?.messages.count ?? 0) <= 1)
     }
+
+    /// 出错停下的会话有东西等他看（`needsYou`），不是空闲：同伴的一轮开在它上面，出错就被盖掉
+    @Test func 审_对方出错停下时不问() async throws {
+        let sessions = try await hosted("asker", "target")
+        let target = try #require(sessions["target"])
+        try await userTalks("跑个构建", to: "target")
+        target.setState(["kind": "error", "error": "构建挂了：磁盘满"])
+        try await eventually("对方出错停下") { try await services.store.sessionState("target")?.state == .known(.error) }
+        try await userTalks("问问 target", to: "asker")
+        let asking = try await agentRuns("ask", "target", "你那边怎么样？", in: "asker").result()
+        #expect(asking.code != 0, "出错停下的会话照样被问：\(asking)")
+        if asking.code == 0 {
+            try await eventually("对方收到") { target.messages.count == 2 }
+            try answers("还行", in: "target")
+            let after = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.answered == true }
+            #expect(after?.state == .known(.error), "问完之后出错不见了：\(String(describing: after?.state))")
+        }
+    }
 }
 #endif

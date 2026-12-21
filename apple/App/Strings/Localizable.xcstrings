@@ -6271,6 +6271,22 @@
         }
       }
     },
+    "会话不空闲（工作中、在等回答、出错或被打断停下、已休眠），别的会话问的话没有发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session isn't idle (working, waiting for an answer, stopped by an error or interruption, or asleep), so the other session's question wasn't sent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话不空闲（工作中、在等回答、出错或被打断停下、已休眠），别的会话问的话没有发出"
+          }
+        }
+      }
+    },
     "会话休眠了" : {
       "localizations" : {
         "en" : {
@@ -6315,22 +6331,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话回复框的文字与批注会保留；其他未发送内容请先保存或发出"
-          }
-        }
-      }
-    },
-    "会话已经不空闲（工作中、在等回答或已休眠），别的会话问的话没有发出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The session is no longer idle (working, waiting for an answer, or asleep), so the other session’s question wasn’t sent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话已经不空闲（工作中、在等回答或已休眠），别的会话问的话没有发出"
           }
         }
       }

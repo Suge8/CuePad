@@ -57,6 +57,11 @@ struct AskTests {
         ext.setState(["kind": "idle"])
     }
 
+    /// 他看过这条会话（打开了它的页面）：它的新回复不再算没读。
+    func userReads(_ session: String) async throws {
+        try await services.store.mark(.sessionSeen(session))
+    }
+
     /// 会话 `session` 的 Agent 在 bash 里跑的一条 `cuepad`：环境里带着它的会话 id，库是这个隔离实例的。
     /// `from` 是实际跑它的那条会话的 Agent 进程（冒用别人的会话变量），不是任何会话的就是终端里的一个 shell。
     func agentRuns(_ arguments: String..., in session: String, from shellOf: String? = nil) throws -> AgentCommand {
@@ -94,7 +99,7 @@ struct AskTests {
         #expect(later["status"] as? String == "answered" && later["reply"] as? String == "要分页，每页 50 条")
     }
 
-    @Test func 对方在干活_在等它的用户回答_在休眠_在别的项目或别的Mac上时都不问_也不排队() async throws {
+    @Test func 对方在干活_在等它的用户回答_有回复他没看_在休眠_在别的项目或别的Mac上时都不问_也不排队() async throws {
         let sessions = try await hosted("asker", "target")
         _ = try await rig.host.connect("elsewhere", cwd: "/other", pid: try shells.shell(of: "elsewhere").pid)
         try await eventually("elsewhere 进了库") { try await services.store.sessionState("elsewhere") != nil }
@@ -118,6 +123,10 @@ struct AskTests {
         target.sendInfo(["question": NSNull()])
         try answers("用 A", in: "target")
         try await eventually("对方歇下") { try await services.store.sessionState("target")?.state == .known(.settled) }
+        let unread = try await agentRuns("ask", "target", "定了哪个？", in: "asker").result()
+        #expect(unread.code == 1 && unread.err.contains("hasn't seen yet"), "他还没看它的回答：\(unread)")
+
+        try await userReads("target")
         await Workspace(services: services).send("先别动", to: AgentTarget(session: "target")).value
         try await eventually("他的话刚送到，那一轮还没开") { try await services.store.deliveryRequests(toSession: "target").last?.status == .known(.succeeded) }
         let landing = try await agentRuns("ask", "target", "现在呢？", in: "asker").result()

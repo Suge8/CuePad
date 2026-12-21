@@ -117,7 +117,7 @@ extension Bridge {
                 guard opener.cue else { throw BridgeError.rejected("user_turn") }
             }
         case .peer:
-            guard !peer.upgrading, peer.state != .ended, !peer.state.hasPendingWork else { throw BridgeError.rejected(RejectReason.notIdle.rawValue) }
+            guard !peer.upgrading, peer.state == .settled else { throw BridgeError.rejected(RejectReason.notIdle.rawValue) }
         }
         do { try await link.send(message, in: id) }
         catch BridgeError.upgradingExtension {

@@ -35,6 +35,8 @@ public enum AskRefusal: Error, Equatable {
   case unconfirmed(String)
   case busy(String)
   case asking(String)
+  /// 有东西等它的用户看（出错、被打断、新回复没读、Cue 留给他回，`CueStore.needsYou`）：同伴的一轮会把它盖掉
+  case needsUser(String)
   case talking(String)
 }
 
@@ -69,7 +71,7 @@ public struct AskReply: Equatable, Sendable {
 extension CueStore {
   /// 会话 `asker` 里的 Agent 问同一项目、同一台 Mac 上的会话 `target` 一句话：一条来源是 `asker` 的投送（mode send）。
   /// 发问的是哪条会话由调用的进程认（`caller` 要在那条会话的 Agent 进程之下）；只有他开的一轮能问、一轮只问一次；
-  /// 只送给空闲的会话（在跑、在等回答、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
+  /// 只送给空闲的会话（在跑、在等回答、有东西等它的用户看、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
   public func ask(_ content: String, to target: String, from asker: String, caller: Int32) throws -> DeliveryRequest {
     try write {
       guard let from = try sessionState(asker), try runs(caller, inside: asker) else { throw AskRefusal.notInSession(asker) }
@@ -86,6 +88,7 @@ extension CueStore {
       guard to.state.known != nil, try runtimeIsConfirmed(to) else { throw AskRefusal.unconfirmed(name) }
       if to.state.isWorking { throw AskRefusal.busy(name) }
       if to.state == .known(.waitingForUser) { throw AskRefusal.asking(name) }
+      if try needsYou(to) { throw AskRefusal.needsUser(name) }
       if try talking(to: to) { throw AskRefusal.talking(name) }
       return try insertDelivery(
         content, to: SendTarget(kind: .piSession, name: to.title, ref: target), on: to.hostID, mode: .send, origin: origin)
