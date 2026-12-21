@@ -62,7 +62,7 @@ extension CodexRuntime {
     func detach(_ id: Session.ID) {
         guard let session = tracked.removeValue(forKey: id) else { return }
         session.ending?.cancel()
-        session.reply = nil
+        session.replies = [:]
         session.turns.closed()
         bridge.detach(id, reason: .closed(reason: "quit"))
     }

@@ -152,6 +152,24 @@ struct RealCodexHostedTests {
         }
     }
 
+    /// 并行调两个要批准的命令，Codex 同时发来两条批准：一条条问，后来的不盖掉前一条（盖掉的那条永远等不到回答，这一轮卡住）。
+    @Test func twoApprovalsAtOnceAreAskedOneAfterTheOther() async throws {
+        try await withCodexRig(approvals: "on-request") { rig in
+            rig.model.on("Make both files") { $0.step == 0 ? .calls([codexEscalated("echo a > a.txt"), codexEscalated("echo b > b.txt")]) : .say("FINISHED") }
+            let id = try await open(rig, "token-both")
+            try await rig.bridge.send(SessionMessage(text: "Make both files."), to: id)
+            var asked: [String] = []
+            for _ in 0..<2 {
+                try await eventually("等你确认下一条") { rig.bridge.session(id: id)?.question.map { !asked.contains($0.promptID ?? "") } == true }
+                let question = try #require(rig.bridge.session(id: id)?.question)
+                asked.append(try #require(question.promptID))
+                try await rig.bridge.answer(.confirmed(true), to: try #require(question.promptID), in: id)
+            }
+            try await eventually("两条都批了、这一轮做完") { rig.bridge.session(id: id)?.state == .settled }
+            #expect(["a.txt", "b.txt"].allSatisfy { FileManager.default.fileExists(atPath: rig.codex.work.appending(path: $0).path) })
+        }
+    }
+
     // MARK: 停止
 
     @Test func stoppingATurnLeavesTheSessionReadyForTheNextMessage() async throws {

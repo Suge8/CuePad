@@ -41,20 +41,28 @@ extension CodexRuntime {
     }
 
     private func ask(_ session: Tracked, _ action: String, _ details: [String?], _ reply: Tracked.Reply) {
-        session.reply = reply
-        session.turns.facts.questions = [Question(promptID: UUID().uuidString, kind: .confirm, text: PermissionWording.question(.codex, action, details))]
-        publish(session)
+        queue(Question(promptID: UUID().uuidString, kind: .confirm, text: PermissionWording.question(.codex, action, details)), reply, in: session)
     }
 
     private func userInput(_ params: JSONValue, id: JSONValue, on rpc: CodexRPC, in session: Tracked) -> Bool {
         let questions = params["questions"]?.array ?? []
         let answerable = questions.count == 1 && questions.first?["isSecret"]?.bool != true
         let question = Self.userInput(params, promptID: answerable ? UUID().uuidString : nil)
-        session.reply = nil
-        if answerable, let first = questions.first?["id"]?.string { session.reply = .question(rpc, id: id, question: first) }
-        session.turns.facts.questions = [question]
-        publish(session)
+        queue(question, answerable ? questions.first?["id"]?.string.map { .question(rpc, id: id, question: $0) } : nil, in: session)
         return answerable
+    }
+
+    private func queue(_ question: Question, _ reply: Tracked.Reply?, in session: Tracked) {
+        if let promptID = question.promptID, let reply { session.replies[promptID] = reply }
+        session.turns.facts.questions.append(question)
+        publish(session)
+    }
+
+    /// Codex 自己收回了这条请求（`serverRequest/resolved`：别处答了、这一轮停了）：它从队里拿掉，后面的顶上来。
+    func resolved(_ request: JSONValue?, in session: Tracked) {
+        guard let promptID = session.replies.first(where: { $0.value.request == request })?.key else { return }
+        session.replies[promptID] = nil
+        session.turns.facts.questions.removeAll { $0.promptID == promptID }
     }
 
     private static func userInput(_ arguments: JSONValue, promptID: String?) -> Question {
@@ -85,7 +93,7 @@ extension CodexRuntime {
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
         guard let session = tracked[id], let question = session.turns.facts.question else { throw BridgeError.rejected("no_prompt") }
         guard question.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
-        guard let reply = session.reply else {
+        guard let reply = session.replies[promptID] else {
             let text: String
             switch answer {
             case .option(let option) where question.options.contains(option): text = option
@@ -105,8 +113,8 @@ extension CodexRuntime {
         default:
             throw BridgeError.rejected("bad_answer")
         }
-        session.reply = nil
-        session.turns.facts.questions = []
+        session.replies[promptID] = nil
+        session.turns.facts.questions.removeAll { $0.promptID == promptID }
         publish(session)
     }
 }
