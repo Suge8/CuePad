@@ -2,25 +2,64 @@
 import Foundation
 
 extension LongScript {
-    static let sslReport = """
-        查清楚了：官网的证书 \(day(86)) 到期，还有 86 天；证书挂在 CDN 上，平台会在到期前 30 天自动续期，不用手动操作。没有改任何配置。
+    /// 照 Cue 写进正文、追问里常要的交：每个域名各一份 openssl 原文、证书链、CDN 接口原文、采购来路、四项。
+    static var sslReport: String {
+        func probe(_ host: String) -> String {
+            """
+            $ echo | openssl s_client -connect \(host):443 -servername \(host) 2>/dev/null | openssl x509 -noout -subject -issuer -serial -dates
+            subject=CN=*.demo-site.com
+            issuer=C=GB, O=Sectigo Limited, CN=Sectigo RSA Domain Validation Secure Server CA
+            serial=7A3F09C1E25B44D08E6A1F2C93B7D405
+            notBefore=\(listed(86 - 365)) 00:00:00 \(day(86 - 365, "yyyy")) GMT
+            notAfter=\(listed(86)) 23:59:59 \(day(86, "yyyy")) GMT
+            """
+        }
+        return """
+            查清楚了，只查没改。
 
-        ```
-        $ echo | openssl s_client -connect www.demo-site.com:443 -servername www.demo-site.com 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
-        subject=CN=*.demo-site.com
-        issuer=C=GB, O=Sectigo Limited, CN=Sectigo RSA Domain Validation Secure Server CA
-        notBefore=\(listed(86 - 365)) 00:00:00 \(day(86 - 365, "yyyy")) GMT
-        notAfter=\(listed(86)) 23:59:59 \(day(86, "yyyy")) GMT
-        X509v3 Subject Alternative Name:
-            DNS:*.demo-site.com, DNS:demo-site.com
-        ```
+            ## 结果
 
-        - 类型：DV 通配符证书，覆盖 demo-site.com 和所有子域名（www、blog、status）。
-        - 签发：Sectigo（中间证书 Sectigo RSA Domain Validation Secure Server CA）。
-        - 续期：CDN 控制台「SSL/TLS → 边缘证书」里开着自动续期，上次续期是 \(day(86 - 365))，续期记录里没有失败。
-        - 其他：TLS 1.2 与 1.3 开着，1.0、1.1 已关；HSTS 一年、含子域名；OCSP stapling 正常。
-        - 预发环境 staging.demo-site.com 用的是另一张 Let's Encrypt 证书，\(day(43)) 到期，同样自动续期。
-        """
+            | 域名 | 签发方 | 到期（北京时间） | 还剩 | 续期 |
+            | --- | --- | --- | --- | --- |
+            | demo-site.com、www、blog、status | Sectigo Limited（中间证书 Sectigo RSA Domain Validation Secure Server CA），四个域名是同一张通配符证书 | \(day(87)) 07:59 | 86 天 | CDN 到期前 30 天自动续 |
+            | staging.demo-site.com | Let's Encrypt（中间证书 R11） | \(day(43)) 07:59 | 43 天 | CDN 到期前 30 天自动续 |
+
+            - 采购来路：正式域名那张是 CDN「高级证书」套餐由平台代向 Sectigo 申请的，费用在 CDN 的月账单里（账单项 Advanced Certificate Manager，每月 $10），没有单独向 Sectigo 或经销商买过证书；对账看 CDN 账单即可。staging 那张是平台免费签的 Let's Encrypt，不花钱。
+            - 官网 \(day(9, "M/d")) 的活动页上线时两张证书都在有效期内。
+
+            ## 证据
+
+            每个域名各连一次线上站点：
+
+            ```
+            \(["demo-site.com", "www.demo-site.com", "blog.demo-site.com", "status.demo-site.com"].map(probe).joined(separator: "\n"))
+            $ echo | openssl s_client -connect staging.demo-site.com:443 -servername staging.demo-site.com 2>/dev/null | openssl x509 -noout -subject -issuer -serial -dates
+            subject=CN=staging.demo-site.com
+            issuer=C=US, O=Let's Encrypt, CN=R11
+            serial=04E1B7C2D93A58F06B11C4A2E7D9F3B8C0A5
+            notBefore=\(listed(43 - 90)) 00:12:40 \(day(43 - 90, "yyyy")) GMT
+            notAfter=\(listed(43)) 23:12:39 \(day(43, "yyyy")) GMT
+            $ echo | openssl s_client -showcerts -connect www.demo-site.com:443 -servername www.demo-site.com 2>/dev/null | grep -E '^ *[0-9] s:|^ *i:'
+             0 s:CN = *.demo-site.com
+               i:C = GB, O = Sectigo Limited, CN = Sectigo RSA Domain Validation Secure Server CA
+             1 s:C = GB, O = Sectigo Limited, CN = Sectigo RSA Domain Validation Secure Server CA
+               i:C = US, ST = New Jersey, L = Jersey City, O = The USERTRUST Network, CN = USERTrust RSA Certification Authority
+            $ curl -s -H "Authorization: Bearer $CDN_TOKEN" "https://api.cdn.example/v4/zones/$ZONE/ssl/certificate_packs" | jq '.result[] | {hosts, type, certificate_authority, status, expires_on, auto_renew, last_renewed}'
+            {"hosts":["demo-site.com","*.demo-site.com"],"type":"advanced","certificate_authority":"sectigo","status":"active","expires_on":"\(day(86))","auto_renew":true,"last_renewed":"\(day(86 - 365))"}
+            {"hosts":["staging.demo-site.com"],"type":"universal","certificate_authority":"lets_encrypt","status":"active","expires_on":"\(day(43))","auto_renew":true,"last_renewed":"\(day(43 - 90))"}
+            ```
+
+            CDN 控制台「SSL/TLS → 边缘证书」那页的截图发到手机了，能看到两张证书、自动续期开着、续期记录没有失败。
+
+            ## 没做完或没验到的
+
+            - 续期本身没法现在验：要等到期前 30 天平台才会去续。
+
+            ## 卡在哪
+
+            没有。
+            """
+    }
 
     static func loginDone(redis: Bool) -> String {
         """

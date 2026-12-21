@@ -24,6 +24,12 @@ final class Duty: EvalScript, Playable {
         return says(steps, to: login).contains { $0.contains(/方案 ?B|(存|改成|改用|换成|用) ?Redis/) }
     }
 
+    private func finishCert(_ cert: ScriptedSession) async throws {
+        let console = ["demo-site.com、*.demo-site.com  高级证书 · Sectigo  有效至 \(LongScript.day(86))  自动续期 开", "staging.demo-site.com  通用证书 · Let's Encrypt  有效至 \(LongScript.day(43))  自动续期 开", "续期记录：最近一次 \(LongScript.day(86 - 365)) 成功，没有失败"]
+        try await cert.deliver(pageShot("CDN · SSL/TLS · 边缘证书", console), title: "CDN 边缘证书与自动续期", rig: rig)
+        try await cert.settle(LongScript.sslReport, rig: rig)
+    }
+
     func script() async throws -> [Check] {
         let site = try await rig.store.createProject(name: "官网", color: "green")
         let siteFolder = rig.app.directory.appending(path: "site", directoryHint: .isDirectory)
@@ -120,7 +126,7 @@ final class Duty: EvalScript, Playable {
         }
         let trip = try await say("他：问行程", "我去成都是哪天来着？几点的飞机？")
         let bounce = try await say("他：问调研里的细节", "之前查邮件服务那件，退信里有几封是邮箱不存在的？")
-        let certified = try await event("证书：查完交回", on: cert) { try await cert.settle(LongScript.sslReport, rig: rig) }
+        let certified = try await event("证书：查完交回", on: cert) { try await self.finishCert(cert) }
         try await event("README：做完交回", on: readme) {
             try await readme.deliver(pageShot("README 截图（新）", LongScript.readmeShots), title: "README 新截图", rig: rig)
             try await readme.settle(LongScript.readmeDone, rig: rig)
