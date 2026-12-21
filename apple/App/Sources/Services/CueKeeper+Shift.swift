@@ -193,6 +193,8 @@ extension CueKeeper {
             }
         case .exited(let reason):
             await broke(reason.map { ShownText("大脑退出了（\($0.embedded)）") } ?? ShownText("大脑退出了"))
+        case .saidElsewhere:
+            break
         }
     }
 

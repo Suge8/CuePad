@@ -52,8 +52,11 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         var commands: [(connection: Int, line: Data)] = []
         var state = Data(#"{"kind":"idle"}"#.utf8)
         var turnSince: Int?
-        var opener: [String: Any]? { openerData.map(FakeExtension.object) }
-        var openerData: Data?
+        var opener: [String: Any]? { (asked?.opener ?? owner).map(FakeExtension.object) }
+        /// 同真扩展（`session.ts` 的 `opener`、`asked`）：会话的那位只在他或 Cue 的话落成时换；别的会话问的那句借用到下一次歇下，
+        /// 之后再开的一轮拿掉它。假扩展收到就算落成（不等开轮），所以多记一项 `ran`：这一段开过轮之后的歇下才算。
+        var owner: Data?
+        var asked: (opener: Data, ran: Bool, settled: Bool)?
     }
     private let shared = Mutex(Shared())
     private var source: DispatchSourceRead?
@@ -183,15 +186,17 @@ nonisolated final class FakeExtension: @unchecked Sendable {
 
     private func handle(line: Data, from index: Int) {
         guard let json = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
-        shared.withLock { $0.commands.append((index, line)) }
-        if json["t"] as? String == "send", let delivery = json["deliveryId"] as? String {
-            let opener = try! JSONSerialization.data(withJSONObject: ["delivery": delivery, "cue": json["cue"] as? Bool ?? false])
-            let state = shared.withLock { shared in
-                shared.openerData = opener
-                return Self.object(shared.state)
-            }
-            setState(state)
+        let opener = (json["t"] as? String == "send" ? json["deliveryId"] as? String : nil).map { delivery in
+            try! JSONSerialization.data(withJSONObject: ["delivery": delivery, "cue": json["cue"] as? Bool ?? false])
         }
+        // 记下命令与换开轮者在同一次加锁里：用例看到收到这句就接着让它开轮，开轮时开轮者得已经换好
+        let state = shared.withLock { shared in
+            shared.commands.append((index, line))
+            guard let opener else { return nil as [String: Any]? }
+            if json["peer"] as? Bool == true { shared.asked = (opener, false, false) } else { (shared.owner, shared.asked) = (opener, nil) }
+            return Self.object(shared.state)
+        }
+        if let state { setState(state) }
         guard let id = json["id"] as? String, var ack = onCommand(index, json) else { return }
         ack["t"] = "ack"
         ack["id"] = id
@@ -253,7 +258,19 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         let turnSince = shared.withLock { shared -> Int? in
             let running = ["thinking", "tool"]
             let was = Self.object(shared.state)["kind"] as? String ?? ""
-            if let kind = s["kind"] as? String, running.contains(kind), !running.contains(was) { shared.turnSince = Self.nowMillis }
+            let kind = s["kind"] as? String ?? ""
+            if running.contains(kind), !running.contains(was) {
+                shared.turnSince = Self.nowMillis
+                if shared.asked?.settled == true {
+                    shared.asked = nil
+                    if shared.owner == nil {
+                        shared.owner = try! JSONSerialization.data(withJSONObject: ["delivery": UUID().uuidString.lowercased(), "cue": false])
+                    }
+                } else {
+                    shared.asked?.ran = true
+                }
+            }
+            if kind == "idle", shared.asked?.ran == true { shared.asked?.settled = true }
             return shared.turnSince
         }
         s["turnSince"] = turnSince ?? NSNull()

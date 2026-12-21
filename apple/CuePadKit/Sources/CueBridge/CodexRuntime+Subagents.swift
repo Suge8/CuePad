@@ -74,7 +74,7 @@ extension CodexRuntime {
             session.turns.apply(event)
         case .speaking, .context:
             return bridge.show(event, in: session.id)
-        case .exited, .received:
+        case .exited, .received, .saidElsewhere:
             return
         }
         publish(session)

@@ -8,7 +8,7 @@ extension ACPSession: SessionLink {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected("empty")
         }
-        try await turns.send(opener: message.opener, stop: { [self] in try cancel() }) {
+        try await turns.send(opener: message.opener, asked: message.policy.isPeer, stop: { [self] in try cancel() }) {
             try prompt(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID)
         }
         if !message.text.isEmpty, let id {

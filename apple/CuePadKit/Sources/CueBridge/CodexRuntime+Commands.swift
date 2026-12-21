@@ -6,7 +6,8 @@ import Foundation
 extension CodexRuntime {
     public func send(_ message: SessionMessage, in id: Session.ID) async throws {
         guard let session = tracked[id] else { throw BridgeError.unknownSession(id) }
-        try await deliver(Self.input(message.text, images: message.images, skills: session.skills), clientID: CodexHistory.clientID(for: message.deliveryID), opener: message.opener, to: session)
+        try await deliver(Self.input(message.text, images: message.images, skills: session.skills), clientID: CodexHistory.clientID(for: message.deliveryID), opener: message.opener,
+            asked: message.policy.isPeer, to: session)
     }
 
     static func input(_ text: String, images: [MessageImage], skills: [(name: String, path: String)]) -> [JSONValue] {
@@ -20,8 +21,8 @@ extension CodexRuntime {
 
     /// 以这句开新一轮（`HostedTurns.send`）：停下等这一轮真的中止了才回（`CodexDriver.interrupt`），
     /// 所以紧接着的 `turn/start` 开的是新一轮——它碰上还在跑的一轮会变成插话（压缩那一轮则拒收）。
-    func deliver(_ input: [JSONValue], clientID: String, opener: TurnOpener?, to session: Tracked) async throws {
-        try await session.turns.send(opener: opener, stop: { [self] in try await interrupt(session) }) {
+    func deliver(_ input: [JSONValue], clientID: String, opener: TurnOpener?, asked: Bool = false, to session: Tracked) async throws {
+        try await session.turns.send(opener: opener, asked: asked, stop: { [self] in try await interrupt(session) }) {
             try await turnStart(session, input, options: ["clientUserMessageId": .string(clientID)])
         }
     }
