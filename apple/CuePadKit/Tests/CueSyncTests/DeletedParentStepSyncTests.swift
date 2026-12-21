@@ -176,4 +176,119 @@ import Testing
       #expect(try await rig.store.card(step.id)?.parentID == nil, "\(name)：那一步没在上层")
     }
   }
+
+  /// 审查 review-sync 第十一轮发现 2（改前就有）：父任务不是进回收站、而是被永久删掉（清空回收站）时，手机离线时在它下面加的那一步。
+  /// 原来"提到上层"只认还在库里的已删父任务，清除之后那一步一直指着没有的父任务，服务器上也留着。现在同步来的删除先把下面的卡提上去再删。
+  @Test(arguments: [true, false])
+  func 父任务被清空回收站时手机离线加的一步_两台看板上都在_在上层(phonePullsFirst: Bool) async throws {
+    let task = try await mac.store.createTask("草稿")
+    try await devices.sync()
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    await nextMillisecond()
+    try await mac.store.trashCard(task.id)
+    try await mac.store.emptyTrash()
+    try await devices.push(mac)
+    if phonePullsFirst { try await devices.pull(phone) }
+    try await devices.sync()
+    try await devices.sync()
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let s = try await rig.store.card(step.id)
+      let shown = try await rig.store.tasks(.todo, .inProgress).flatMap(\.tasks).contains { $0.id == step.id }
+      let parentGone = try await rig.store.card(task.id) == nil
+      #expect(s != nil && s?.deletedAt == nil && shown, "\(name)：那一步 \(s == nil ? "没了" : "在库里")、看板上 \(shown)、挂在 \(String(describing: s?.parentID))；那件 \(parentGone ? "已清除" : "还在")")
+      #expect(s?.parentID == nil, "\(name)：那一步还指着清除了的任务")
+    }
+  }
+
+  /// 审查 review-sync 第十一轮：提上去的那一步落在哪：删掉的任务原来的项目、原来的位置（它前后的两件之间），两台一样。
+  @Test func 提上去的那一步落在删掉的任务原来的项目与位置_两台一样() async throws {
+    let project = try await mac.store.createProject(name: "圆桌", color: "#111")
+    _ = try await mac.store.createTask("后一件", in: project.id)
+    let task = try await mac.store.createTask("草稿", in: project.id)
+    _ = try await mac.store.createTask("前一件", in: project.id)
+    try await devices.sync()
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    await nextMillisecond()
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await mac.store.trashCard(task.id)
+    try await devices.push(mac)
+    try await devices.pull(phone)
+    try await devices.sync()
+    try await devices.sync()
+    var orders: [[String]] = []
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let s = try await rig.store.card(step.id)
+      #expect(s?.projectID == project.id, "\(name)：那一步不在原来的项目里")
+      let rows = try RawDB(rig.fixture.url).rows(
+        "SELECT body FROM cards WHERE projectID = '\(project.id.uuidString.lowercased())' AND parentID IS NULL AND deletedAt IS NULL ORDER BY sortKey, id")
+      orders.append(rows.map { $0[0] })
+      #expect(rows.map { $0[0] } == ["前一件", "先复现", "后一件"], "\(name)：顺序 \(rows.map { $0[0] })")
+    }
+    #expect(orders[0] == orders[1])
+  }
+
+  /// 审查 review-sync 第十一轮：三台：Mac 删掉没标题、带一步的任务（删时把那一步提上去）；手机随后改了那一步的字（它那一版还指着父任务，后写的赢）；
+  /// 这一版到了 Mac 与 iPad，手机自己又拉到删除，三台各提一次。几轮之后三台一样、不再来回写、没有"两个版本"。
+  @Test func 三台各把同一步提到上层_几轮之后一样且不再来回写() async throws {
+    let ipad = try Rig(timing: .system, host: nil)
+    let task = try await mac.store.createTask("草稿")
+    let step = try await mac.store.createTask("先复现", under: task.id)
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await devices.sync()
+    try await devices.pull(ipad)
+
+    try await mac.store.trashCard(task.id)
+    await nextMillisecond()
+    try await phone.store.updateCard(step.id) { $0.body = "先复现（手机上改）" }
+    try await devices.push(mac)
+    try await devices.push(phone)
+    try await devices.pull(ipad)
+    try await devices.pull(mac)
+    try await devices.pull(phone)
+    for _ in 0..<3 {
+      try await devices.push(ipad)
+      try await devices.sync()
+      try await devices.pull(ipad)
+    }
+    var keys: [String] = []
+    for (name, rig) in [("mac", mac), ("phone", phone), ("ipad", ipad)] {
+      let s = try await rig.store.card(step.id)
+      keys.append(s?.sortKey ?? "?")
+      #expect(s?.parentID == nil && s?.body == "先复现（手机上改）", "\(name)：\(String(describing: s?.parentID)) \(String(describing: s?.body))")
+      #expect(try await rig.store.card(task.id)?.deletedAt != nil, "\(name)：删掉的任务回来了")
+      let copies = try RawDB(rig.fixture.url).rows("SELECT body FROM cards WHERE conflictOf IS NOT NULL AND deletedAt IS NULL")
+      #expect(copies.isEmpty, "\(name)：多出两个版本 \(copies)")
+      let left = try await pending(rig)
+      #expect(left == 0, "\(name)：几轮之后还有 \(left) 条要推")
+    }
+    #expect(Set(keys).count == 1, "三台的位置不一样：\(keys)")
+  }
+
+  /// 审查 review-sync 第十一轮，接受、按现状钉住：用户随后把删掉的任务从回收站恢复，提上去的那一步不回到它下面，恢复出来的是一件空白任务。
+  /// 与本机"删掉再从回收站恢复"一样：只有撤销会把那一步收回去。
+  @Test func 接受_删掉的任务被恢复_提上去的那一步不回去_恢复的是一件空白任务() async throws {
+    let task = try await mac.store.createTask("草稿")
+    try await devices.sync()
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    await nextMillisecond()
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await mac.store.trashCard(task.id)
+    try await devices.sync()
+    try await mac.store.restoreCard(task.id)
+    try await devices.sync()
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let (t, s) = (try await rig.store.card(task.id), try await rig.store.card(step.id))
+      #expect(t?.deletedAt == nil, "\(name)：恢复后还在回收站")
+      #expect(s?.parentID == nil, "\(name)：那一步回到了它下面")
+    }
+  }
+
+  private func pending(_ rig: Rig) async throws -> Int {
+    var count = 0
+    for lane in Lane.allCases {
+      let batch = try await rig.coordinator.nextBatch(lane, limit: .max)
+      count += batch.saves.count + batch.deletes.count
+    }
+    return count
+  }
 }
