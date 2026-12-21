@@ -26,7 +26,7 @@ final class PiBrain: HostedSession {
     private let session = BrainSession(agent: .pi)
     var events: AsyncStream<TurnEvent> { session.events }
     private var process: ChildProcess?
-    private let replies = PendingReplies<String, JSONValue>(timeout: AgentTimeouts.reply, timeoutError: HostedSessionError.rejected(String(localized: "没有及时回应")))
+    private let replies = PendingReplies<String, JSONValue>(timeout: AgentTimeouts.reply, timeoutError: HostedSessionError.timedOut)
     private var nextID = 0
     private(set) var seesImages = false
     private var window: Int?

@@ -3017,6 +3017,22 @@
         }
       }
     },
+    "Claude Code 没有模型 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code has no model %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 没有模型 %@"
+          }
+        }
+      }
+    },
     "Claude Code 没有登录" : {
       "localizations" : {
         "en" : {
@@ -3243,6 +3259,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cue 没在运行"
+          }
+        }
+      }
+    },
+    "Cue 没有及时回应" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue didn’t respond in time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue 没有及时回应"
           }
         }
       }
@@ -14751,18 +14783,18 @@
         }
       }
     },
-    "换不了模型：大脑已经不在了" : {
+    "换不了模型：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t switch models: Cue’s model is gone"
+            "value" : "Couldn’t switch models: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "换不了模型：大脑已经不在了"
+            "value" : "换不了模型：%@"
           }
         }
       }
@@ -18835,22 +18867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有删掉的东西"
-          }
-        }
-      }
-    },
-    "没有及时回应" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "didn’t respond in time"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有及时回应"
           }
         }
       }
