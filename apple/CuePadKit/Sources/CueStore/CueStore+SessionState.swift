@@ -49,8 +49,9 @@ extension CueStore {
 
   func loseSessionState(host: String, sessionID: String, bootID: String?, at now: Date) throws {
     try write {
-      let previous = try sessionState(sessionID)?.state.known
+      let stored = try sessionState(sessionID), previous = stored?.state.known
       try close(where: "id = ?", [SessionState.recordID(sessionID: sessionID)], boot: bootID, at: now)
+      if let stored { try returnLoan(left: stored) }
       try concludeRound(of: sessionID, after: previous)
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try dropUnusedCatalogs(host: host)
@@ -59,9 +60,11 @@ extension CueStore {
 
   func endSessionState(host: String, sessionID: String, bootID: String?, at now: Date, confirming requests: Set<UUID>) throws {
     try write {
+      let stored = try sessionState(sessionID)
       try db.run(
         "UPDATE piSessionStates SET state = ?, bootID = ?, \(Self.cleared), stateSince = ?, modifiedAt = ? WHERE id = ? AND state != ?",
         [WorkState.ended.rawValue, bootID, now, stamp, SessionState.recordID(sessionID: sessionID), WorkState.ended.rawValue])
+      if let stored { try returnLoan(left: stored) }
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try db.run("""
         UPDATE deliveryRequests SET status = 'succeeded', failure = NULL, completedAt = ?1, modifiedAt = MAX(modifiedAt + 1, ?1)
@@ -102,7 +105,9 @@ extension CueStore {
       }) { $1 }
       guard !gone.isEmpty else { return open }
       let among = "(SELECT value FROM json_each(?))", goneList = JSONColumn.encode(gone.sorted())
+      let closing = try gone.compactMap(sessionState)
       try close(where: "hostID = ? AND sessionID IN \(among)", [host, goneList], boot: bootID, at: now)
+      for stored in closing { try returnLoan(left: stored) }
       for record in before where gone.contains(record.id) { try concludeRound(of: record.id, after: record.state) }
       try db.run("DELETE FROM piProcesses WHERE sessionID IN \(among)", [goneList])
       try dropUnusedCatalogs(host: host)
