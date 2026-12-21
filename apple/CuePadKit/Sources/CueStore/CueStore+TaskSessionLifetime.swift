@@ -231,10 +231,13 @@ extension CueStore {
     }
   }
 
-  /// `host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。
+  /// `host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。只认停下来问他的那几行（`narrow`）：别的会话一轮里每一步改状态不叫它重读。
   public func hostWatch(on host: String) throws -> HostWatch {
     let duty = try cueDuty(), now = timing.now()
-    let asking = try select(SessionState.self, where: "+hostID = ? AND state = '\(WorkState.waitingForUser.rawValue)'", [host])
+    let waiting = WorkState.waitingForUser.rawValue
+    let asking = try narrow(.piSessionStates, column: "state", candidates: "+hostID = ? AND state = '\(waiting)'", arguments: [host], to: { $0 == waiting }) {
+      try sessions($0)
+    }
     let delivered = try select(
       DeliveryRequest.self,
       where: "hostID = ? AND mode = '\(DeliveryMode.command.rawValue)' AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",
