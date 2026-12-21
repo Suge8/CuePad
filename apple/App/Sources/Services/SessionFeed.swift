@@ -95,20 +95,14 @@ final class SessionFeed {
         let since = launchedAt, host = host, widget = widget, clock = services.speechClock
         let ticking = Task { for await moment in Observations({ clock.moment }) { self.apply(self.page, at: moment) } }
         defer { ticking.cancel() }
-        cueFeed.resume()
-        do {
-            for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
-                apply(page.value, at: clock.moment)
-                cueFeed.receive(page.value.cueRead, commit: page.commit)
-                if let next = page.value.relays.flight(after: seen) {
-                    seen = page.value.relays.latest
-                    flightCommit = page.commit
-                    flight = next
-                }
+        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
+            apply(page.value, at: clock.moment)
+            cueFeed.receive(page.value.cueRead, commit: page.commit)
+            if let next = page.value.relays.flight(after: seen) {
+                seen = page.value.relays.latest
+                flightCommit = page.commit
+                flight = next
             }
-        } catch {
-            cueFeed.fail(error)
-            throw error
         }
     }
 
@@ -141,11 +135,21 @@ extension AppServices {
     /// 建界面时调（`Workspace`）：会话、看板、Cue 的起点是库此刻的样子。
     func catchUpSessionFeed() { sessionFeed.catchUp(store, at: speechClock.moment) }
 
-    /// 只起一份：启动时起，`cueUpdates` 与 `CueWatch.follow` 也要它（没走启动、只跟着 Cue 的那几处，如测试）；出错停下后由报出的那条"重试"再起。
+    private var sessionFeedStopped: String {
+        let cue = cueFeed.read.digest.name
+        #if os(iOS)
+        return String(localized: "会话、看板、\(cue)、小组件与灵动岛不再更新：看到的停在出错前")
+        #else
+        return String(localized: "会话、看板与 \(cue) 不再更新：看到的停在出错前")
+        #endif
+    }
+
+    /// 只起一份：启动时起，`cueUpdates` 与 `CueWatch.follow` 也要它（没走启动、只跟着 Cue 的那几处，如测试）。
+    /// 出错停下时只报这一条（跟着 Cue 的各处、小组件、实时活动不另报，等它再起来接着收），由它的"重试"再起。
     func startSessionFeed() {
         guard !sessionFeed.following else { return }
         sessionFeed.following = true
-        follow(stopping: { String(localized: "会话的状态不再更新：看到的停在出错前") }, stopsWork: true, restartable: true) {
+        follow(stopping: { self.sessionFeedStopped }, stopsWork: true, restartable: true) {
             try await self.sessionFeed.follow(self)
         }
         follow { for await marks in Observations({ self.sessionFeed.marks }) { await self.alerts?.dismissSeen(marks) } }

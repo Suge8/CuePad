@@ -58,7 +58,7 @@ final class ActivityPublisher {
         defer { session.invalidateAndCancel() }
         let (changes, changed) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let reading: @MainActor @Sendable () async throws -> Void = {
-            for try await _ in services.cueUpdates() { changed.yield() }
+            for await _ in services.cueUpdates() { changed.yield() }
             changed.finish()
         }
         let availability: @MainActor @Sendable () async throws -> Void = {

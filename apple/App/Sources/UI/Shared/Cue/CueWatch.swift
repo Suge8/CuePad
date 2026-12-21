@@ -54,7 +54,7 @@ final class CueWatch {
 
     /// 读出当场交来（`CueFeed.watch`），钟面与本机的情形变了再按手上这份读出重算。
     /// commit：比上一份读出多出的变化来自号不小于它的提交（`Observed.commit`）；跟上之前到的那几份没见过各自的号，按最早算，宁可当成追赶来的。
-    func follow(_ services: AppServices, launching: Launching) async throws {
+    func follow(_ services: AppServices, launching: Launching) async {
         #if os(macOS)
         services.sessionWaiting = { [weak self] sessionID, waiting in self?.sessionWaiting(sessionID, waiting) }
         #endif
@@ -70,8 +70,7 @@ final class CueWatch {
             take(read.digest, at: services.speech, local: services.cueLocal)
         }
         defer { feed.unwatch(token) }
-        for await (moment, local, failure, _) in Observations({ (services.speech, services.cueLocal, feed.failure, DebugHooks.cueNow) }) {
-            if let failure { throw failure }
+        for await (moment, local, _) in Observations({ (services.speech, services.cueLocal, DebugHooks.cueNow) }) {
             take(feed.read.digest, at: moment, local: local)
         }
     }
