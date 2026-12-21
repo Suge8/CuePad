@@ -52,8 +52,9 @@ extension ACPAsk {
         }, withdrawn: ["outcome": ["outcome": "cancelled"]])
     }
 
-    static func allowed(_ params: JSONValue) -> JSONValue {
-        selected(params["options"]?.array ?? [], ["allow_once", "allow_always"]) ?? ["outcome": ["outcome": "cancelled"]]
+    /// 替用户答允许：选“允许这一次”；`always` 时没有它就选“总是允许”。都没有时 nil。
+    static func allowed(_ params: JSONValue, always: Bool) -> JSONValue? {
+        selected(params["options"]?.array ?? [], always ? ["allow_once", "allow_always"] : ["allow_once"])
     }
 
     private static func selected(_ options: [JSONValue], _ kinds: [String]) -> JSONValue? {
