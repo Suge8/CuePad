@@ -64,6 +64,8 @@ extension CueStore {
   func keepsAgainstRemoteDelete(_ id: String) throws -> Bool {
     guard let local = try readSyncRow(.cards, id), (local.fields["deletedAt"] ?? .null) == .null, try keepsOwnEdit(local) else { return false }
     try db.run("DELETE FROM syncRecords WHERE recordName = ?", [id])
+    // 增量推送只取上次推完之后本机写过的行；只挂了定时的那台没写过这张卡，不刷一下它要等下次全量扫描（App 重启）才推出去
+    try db.run("UPDATE cards SET modifiedAt = ? WHERE id = ?", [stamp, id])
     return true
   }
 
