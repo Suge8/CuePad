@@ -72,6 +72,28 @@ import Testing
     #expect(opened < quiet * 2, "没点开时这 20 步上传 \(quiet) 字节；点开 10 份之后 \(opened) 字节")
   }
 
+  enum Stop: CaseIterable { case ended, interrupted, otherMac }
+
+  /// Mac 本机记的点开详情只在这一轮落成回答时并过去：这一轮没落成、会话就停了（之后这台不再读到它的新记录），那一栏要跟着清掉
+  @Test(arguments: Stop.allCases) func 这一轮没落成回答会话就停了_Mac本机记的点开详情清掉(_ stop: Stop) async throws {
+    let link = Loopback(a: try Rig(), b: try Rig())
+    let mac = StateRecorder(store: link.a.store, hostID: "mac", timing: clock.timing)
+    try await mac.update(sessionID: "s1", state: .tool, title: "会话")
+    try await Walk(mac: link.a).running(1)
+    _ = try await link.a.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: fullOutput(0)).fitted())
+    func opened() throws -> String? { try RawDB(link.a.fixture.url).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's1'").first?[0] }
+    #expect(try opened() != "NULL", "前提：Mac 本机记下了点开的那份")
+
+    switch stop {
+    case .ended: try await mac.end(sessionID: "s1")
+    case .interrupted: try await mac.exited(sessionID: "s1", spoke: true)
+    case .otherMac:
+      try await StateRecorder(store: link.b.store, hostID: "mac2", timing: clock.timing).update(sessionID: "s1", state: .thinking, title: "会话")
+      try await link.deliver(from: link.b, to: link.a)
+    }
+    #expect(try opened() == "NULL")
+  }
+
   /// 一个字符可以带任意多个组合符：按字符数截，这样的一份自己就过 1MB
   @Test func 一份详情自己就很大时_回答那条记录带的详情仍不超过预算() async throws {
     let walk = Walk(mac: try Rig())

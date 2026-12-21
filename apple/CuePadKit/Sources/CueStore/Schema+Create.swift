@@ -64,6 +64,7 @@ extension Schema {
     ) STRICT;
 
     \(writeSeq)
+    \(openedStepsCleared)
 
     -- trigram 分词：中文等无空格文本可子串匹配；LIKE 在其上对任意长度关键字都正确（3 字符以上走索引）。
     CREATE VIRTUAL TABLE searchIndex USING fts5(text, refID, kind UNINDEXED, tokenize = 'trigram');
