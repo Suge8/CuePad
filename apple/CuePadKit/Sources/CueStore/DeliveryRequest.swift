@@ -110,7 +110,7 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public var isFromCue: Bool { origin == .known(.cue) }
 
-  /// 送到之后等会话开工的最长时间（`SessionState.caughtUp`）：会话开工的消息晚于送达回执，各家多在一两秒内；不开新一轮的命令永远等不到。
+  /// 斜杠命令送到之后等会话开工的最长时间（`SessionState.caughtUp`）：不开新一轮的命令（/name）永远等不到开工；说的话不用它。
   public static let startGrace: TimeInterval = 30
 
   public var isOpen: Bool { status.known.map(DeliveryStatus.open.contains) ?? false }

@@ -194,7 +194,7 @@ extension CueStore {
 
   /// 宿主的会话里，判定随别的东西变、却没有写入它们的：
   /// - 在问他、题归 Cue 答的（`waitsForCue`，读当下的值班状态与档位）：规则 A 的"Cue 正要答，先不动"。
-  /// - 话刚送到、还在等它开工的（`caughtUp`）：等过了宽限就算了结。
+  /// - 斜杠命令刚送到、还在等它开工的（`caughtUp`）：等过了宽限就算了结。说的话等的是状态变化，那是写入，不用跟。
   public struct HostWatch: Equatable, Sendable {
     public var waitingForCue: Set<String> = []
     public var catchingUp: Set<String> = []
@@ -220,7 +220,7 @@ extension CueStore {
     let asking = try select(SessionState.self, where: "+hostID = ? AND state = '\(WorkState.waitingForUser.rawValue)'", [host])
     let delivered = try select(
       DeliveryRequest.self,
-      where: "hostID = ? AND mode IN (\(sqlList(DeliveryMode.spoken))) AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",
+      where: "hostID = ? AND mode = '\(DeliveryMode.command.rawValue)' AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",
       [host, now.addingTimeInterval(-DeliveryRequest.startGrace)])
     let sessions = try sessionStates(delivered.compactMap(\.target.ref))
     var watch = HostWatch(waitingForCue: Set(asking.filter { $0.waitsForCue(duty) }.map(\.sessionID)))
