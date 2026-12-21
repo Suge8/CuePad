@@ -94,8 +94,10 @@ extension CueStore {
 
   /// 被盖住的空任务（`emptyTask`）：挂着的会话不是自成一件事（`sessionOwnsItself`），它的事是那件有名的。宿主还没收（`tidyTasks`）、
   /// 宿主不在线时，各台都只认有名的那件，空的不出卡、不计数、不算归属（`taskOnBoard`）。
+  // INDEXED BY：emptyTask 里的 parentID IS NULL 在 SQLite 看来是等值条件，不指定就沿 cards_parentID 翻全部顶层卡（5000 张卡约 2 ms，
+  // taskOnBoard 每次读取要算好几遍），挂会话的卡只有几张
   static let shadowedEmptyTasks = """
-    SELECT e.id FROM cards e WHERE e.piSessionID IS NOT NULL AND e.todoAt IS NOT NULL AND e.completedAt IS NULL AND e.deletedAt IS NULL
+    SELECT e.id FROM cards e INDEXED BY cards_piSessionID WHERE e.piSessionID IS NOT NULL AND e.todoAt IS NOT NULL AND e.completedAt IS NULL AND e.deletedAt IS NULL
       AND e.archivedAt IS NULL AND \(emptyTask("e")) AND NOT \(sessionOwnsItself("e.piSessionID"))
     """
 
