@@ -126,9 +126,10 @@ extension CueStore {
       return
     }
 
+    let unpushed = pushed.map { local.modifiedAt > $0 } ?? true
     if table == .cards {
-      let newer = remote.modifiedAt >= local.modifiedAt || pushed.map({ local.modifiedAt <= $0 }) == true ? remote : local
-      let content = try keepingContent(local: local, remote: remote)
+      let newer = remote.modifiedAt >= local.modifiedAt || !unpushed ? remote : local
+      let content = unpushed ? try keepingContent(local: local, remote: remote) : nil
       let winner = content ?? newer
       var merged = Self.mergingSessionBinding(local: local, remote: remote, into: winner)
       if merged != newer || content != nil {
@@ -155,7 +156,6 @@ extension CueStore {
       }
     }
 
-    let unpushed = pushed.map { local.modifiedAt > $0 } ?? true
     guard unpushed else {
       try overwrite(remote)
       try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
