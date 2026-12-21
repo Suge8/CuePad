@@ -126,4 +126,30 @@ extension SessionSleepTests {
     await executor.stop()
     #expect(await seen.modes.isEmpty, "手上又有没做完的事：不结束，也不留一条失败")
   }
+
+  /// 审查 review-life 第五轮的对照（头上就绿）：随任务休眠还挂着（没被领走）时他又对它说话，按规则 B 重开那件事，挂着的那条作罢；
+  /// 带着别的卡说话时那张卡要等送达才挂上，写入时不作罢，Mac 领取时按"有话在路上"作罢（stillSleeps）。两样都不该真的结束它。
+  @Test(arguments: [false, true])
+  func 正要休眠时他又说话_随任务休眠作罢(withCard: Bool) async throws {
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let task = try await store.createTask("修登录")
+    let other = try await store.createTask("登录页白屏")
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
+    try await store.bindSession("x", to: task.id)
+    try await store.setStatus(task.id, .done)
+    #expect(try await ends("x").filter(\.isOpen).count == 1)
+    let said = try await store.requestDelivery("还有个问题", to: target("x"), on: "mac", card: withCard ? other.id : nil)
+    if !withCard { #expect(try await ends("x").filter(\.isOpen).isEmpty, "他又说话了：挂着的随任务休眠该作罢") }
+
+    let seen = Seen()
+    let executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { request, _ in
+      await seen.add(request)
+      return .succeeded
+    }
+    try await executor.start()
+    _ = try await eventually(store, { try $0.deliveryRequest(said.id)?.status }) { $0 == .known(.succeeded) }
+    await executor.stop()
+    #expect(await seen.modes == ["send"], "挂着的随任务休眠没作罢，Mac 先结束了它")
+    #expect(try await store.card(withCard ? other.id : task.id)?.status == .inProgress)
+  }
 }
