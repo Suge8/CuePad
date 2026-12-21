@@ -149,6 +149,44 @@ extension CueStore {
     ) { Card(row: $0) }
   }
 
+  /// 看板做完那一列按天分：今天零点起做完的与置顶的整张读出（次序同 `tasksDone`），更早做完的只读身份与项目（收着时只要个数，不解正文）。
+  /// 今天有做完的（没置顶）时，读它的订阅在下一个零点被叫醒重读：今天做完的挪进更早做完的由读取自己定，不靠界面盯着日子；今天没有就没有要挪的。
+  public func tasksDoneByDay() throws -> DoneByDay {
+    let today = Calendar.current.startOfDay(for: timing.now())
+    let recent = try db.query(
+      """
+      SELECT \(Card.selection(as: "t")) \(Self.taskWithParent)
+      WHERE \(Self.topDone) AND (t.completedAt >= ?1 OR t.isPinned)
+      ORDER BY \(Self.recentlyDone)
+      """, [today]
+    ) { Card(row: $0) }
+    if recent.contains(where: { !$0.isPinned }) { expire(after: today) }
+    let earlier = try db.query(
+      "SELECT t.id, t.projectID \(Self.taskWithParent) WHERE \(Self.topDone) AND \(Self.doneEarlier)", [today]
+    ) { (id: $0.uuid(0), project: $0.uuid(1)) }
+    return DoneByDay(today: today, recent: recent, earlier: earlier)
+  }
+
+  /// "更早做完的"整张读出（`project` 为 nil 是全部项目），次序同 `tasksDone`：展开它时才读，过了零点重读。
+  public func tasksDoneEarlier(in project: UUID?) throws -> [Card] {
+    let today = Calendar.current.startOfDay(for: timing.now())
+    expire(after: today)
+    var arguments: [any SQLBindable] = [today]
+    if let project { arguments.append(project) }
+    return try db.query(
+      """
+      SELECT \(Card.selection(as: "t")) \(Self.taskWithParent)
+      WHERE \(Self.topDone) AND \(Self.doneEarlier) \(project == nil ? "" : "AND t.projectID = ?2")
+      ORDER BY \(Self.recentlyDone)
+      """, arguments
+    ) { Card(row: $0) }
+  }
+
+  private static let topDone = "\(taskOnBoard("t")) AND t.completedAt IS NOT NULL AND \(topLevel)"
+  private static let doneEarlier = "t.completedAt < ?1 AND NOT t.isPinned"
+
+  private func expire(after today: Date) { expire(at: Calendar.current.date(byAdding: .day, value: 1, to: today)!) }
+
   public func subtaskProgress() throws -> [UUID: TaskProgress] { try subtaskProgress(scope: "", []) }
 
   public func subtaskProgress(of parents: some Sequence<UUID>) throws -> [UUID: TaskProgress] {
@@ -170,4 +208,13 @@ extension CueStore {
     ) { (parent: $0.uuid(0), progress: TaskProgress(done: Int($0.int(2)), total: Int($0.int(1)), stepTime: $0.intOrNil(3).map { Double($0) / 1000 })) }
     return Dictionary(uniqueKeysWithValues: rows.map { ($0.parent, $0.progress) })
   }
+}
+
+public struct DoneByDay: Sendable {
+  /// 今天零点：分开的那一刻
+  public let today: Date
+  /// 今天做完的与置顶的
+  public let recent: [Card]
+  /// 更早做完、没置顶的
+  public let earlier: [(id: UUID, project: UUID)]
 }

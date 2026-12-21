@@ -71,7 +71,7 @@ final class AppServices {
     let speechClock: SpeechClock
     @ObservationIgnored let timing: Timing
     let sessionFeed: SessionFeed
-    let cueFeed: CueFeed
+    var cueFeed: CueFeed { sessionFeed.cueFeed }
     let accountQuotas = AccountQuotas()
 
     var pendingDeepLink: DeepLink?
@@ -158,8 +158,7 @@ final class AppServices {
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
-        sessionFeed = try SessionFeed(store: store, endedOn: mac.hostID, at: speechClock.moment)
-        cueFeed = CueFeed(store: store, widget: false)
+        sessionFeed = try SessionFeed(store: store, endedOn: mac.hostID, widget: false, at: speechClock.moment)
         timing = mac.timing
         hostID = mac.hostID
         workspaces = mac.workspaces
@@ -202,8 +201,7 @@ final class AppServices {
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
-        sessionFeed = try SessionFeed(store: store, endedOn: nil, at: speechClock.moment)
-        cueFeed = CueFeed(store: store, widget: true)
+        sessionFeed = try SessionFeed(store: store, endedOn: nil, widget: true, at: speechClock.moment)
         self.timing = timing
         self.pasteboard = pasteboard
         let activitySync: (any SyncControlling)? = if case .iCloud = sync, location.touchesRealWorld { self.sync } else { nil }

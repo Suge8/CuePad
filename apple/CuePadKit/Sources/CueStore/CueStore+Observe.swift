@@ -162,7 +162,8 @@ public struct Snapshot<Value: Sendable>: Sendable {
   public let value: Value
   let reads: Reads
   let scopes: [Table: [RowScope]]
-  let version: Int
+  /// 读的那一刻本进程数到的提交号（`commits`）
+  public let version: Int
   let expiry: Date?
 }
 

@@ -99,7 +99,7 @@ extension AppServices {
         }
     }
 
-    private var cueName: String { cueFeed.read?.digest.name ?? CueProfile.defaultName }
+    private var cueName: String { cueFeed.read.digest.name }
 
     private func startCue() {
         follow(stopping: { String(localized: "\(self.cueName) 停下不值班了：对它说的话、定时都没人接") }, stopsWork: true, restartable: true) {

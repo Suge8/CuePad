@@ -2,6 +2,7 @@ import CueStore
 import Foundation
 import Observation
 
+/// Cue 此刻的样子：是共用的那次读取（`SessionFeed.Page`）里 Cue 的那一份，不另读库；`CueWatch` 与小组件经 `cueUpdates` 跟着它。
 @Observable
 final class CueFeed {
     typealias Read = CueReading.Read
@@ -14,44 +15,33 @@ final class CueFeed {
         var commit: Int
     }
 
-    private(set) var read: Read?
+    private(set) var read: Read
     /// `read` 是第几份读出
     @ObservationIgnored private var serial = 0
     /// 最近几份读出各自的 `Observed.commit`：几份读出在同一次 `Observations` 之前到，流只见到最后一份，要取其中最早的
     @ObservationIgnored private var commits: [(serial: Int, commit: Int)] = []
     private static let commitsKept = 64
-    fileprivate(set) var failure: (any Error)?
-    @ObservationIgnored fileprivate var following = false
-    @ObservationIgnored private var start: Snapshot<Read>?
-    @ObservationIgnored private let store: CueStore
-    private let widget: Bool
+    private(set) var failure: (any Error)?
 
-    init(store: CueStore, widget: Bool) {
-        self.store = store
-        self.widget = widget
+    init(_ start: Read) {
+        read = start
     }
 
-    func latest() -> Read? {
-        if let read { return read }
-        start = try? store.snapshot { [widget] in try Read.read(from: $0, widget: widget) }
-        return start?.value
+    /// 共用读取的这一份里 Cue 那部分变了才算一份新的读出（同原来自己跟着库时：读出没变不交）。
+    func receive(_ next: Read, commit: Int) {
+        guard next != read else { return }
+        serial += 1
+        commits.append((serial, commit))
+        if commits.count > Self.commitsKept { commits.removeFirst() }
+        read = next
     }
 
-    fileprivate func follow() async {
-        defer { following = false }
-        let read: @Sendable (isolated CueStore) throws -> Read = { [widget] in try Read.read(from: $0, widget: widget) }
-        if let start, self.read == nil { self.read = start.value }
-        do {
-            for try await next in store.observeCommits(from: start, read) {
-                serial += 1
-                commits.append((serial, next.commit))
-                if commits.count > Self.commitsKept { commits.removeFirst() }
-                self.read = next.value
-            }
-        } catch {
-            failure = error
-        }
-    }
+    /// 跟随起来之前换一份起点（`SessionFeed.catchUp`）：还没有谁在跟，不算一份新的读出。
+    func restart(_ start: Read) { read = start }
+
+    func fail(_ error: any Error) { failure = error }
+
+    func resume() { failure = nil }
 
     fileprivate func updates(_ services: AppServices) -> AsyncThrowingStream<Seen, any Error> {
         AsyncThrowingStream { continuation in
@@ -64,7 +54,7 @@ final class CueFeed {
                     if let failure { return continuation.finish(throwing: failure) }
                     if serial > seen { commit = earliest(after: seen, through: serial) }
                     seen = serial
-                    if let read { continuation.yield(Seen(read: read, moment: moment, local: local, commit: commit)) }
+                    continuation.yield(Seen(read: read, moment: moment, local: local, commit: commit))
                 }
                 continuation.finish()
             }
@@ -81,11 +71,7 @@ final class CueFeed {
 
 extension AppServices {
     func cueUpdates() -> AsyncThrowingStream<CueFeed.Seen, any Error> {
-        if !cueFeed.following {
-            cueFeed.following = true
-            cueFeed.failure = nil
-            follow { await self.cueFeed.follow() }
-        }
+        startSessionFeed()
         return cueFeed.updates(self)
     }
 }

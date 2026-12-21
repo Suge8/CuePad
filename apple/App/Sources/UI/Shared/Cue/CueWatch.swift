@@ -22,8 +22,8 @@ final class CueWatch {
     var showsMemory = false
     var showsSchedules = false
 
-    init(_ digest: CueDigest?, at moment: Speech.Moment, local: CueNow.Local) {
-        if let digest { apply(digest, at: moment, local: local) }
+    init(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local) {
+        apply(digest, at: moment, local: local)
     }
 
     var beat: CueBeat {

@@ -2,6 +2,8 @@ import CueStore
 import Foundation
 import Observation
 
+/// 会话、会话条、看板与 Cue 此刻的样子是同一次读取（`Page`）：每次提交读一遍，个数出自同一份 `CueTally`，
+/// 会话条的分组、看板的列头与 Cue 的页头在同一次换上（Cue 那份经 `cueFeed` 交给 `CueWatch` 与小组件）。看板不另读，不在眼前时也跟着换。
 @Observable
 final class SessionFeed {
     private(set) var items: [SessionListItem] = []
@@ -20,19 +22,38 @@ final class SessionFeed {
     /// 带来 `flight` 的那份读出新反映的最早一次提交（`Observed.commit`）
     @ObservationIgnored private(set) var flightCommit = 0
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
+    private(set) var board = TaskBoard.empty
+    let cueFeed: CueFeed
     private(set) var marks: [String: SessionMarks] = [:]
+    @ObservationIgnored fileprivate var following = false
     @ObservationIgnored private var seen: Date?
     private let launchedAt = Date()
     private let host: String?
-    @ObservationIgnored private let start: Snapshot<Page>
+    @ObservationIgnored private var start: Snapshot<Page>
     @ObservationIgnored private var page: Page
     private nonisolated static let endedWindow = 20
 
-    init(store: CueStore, endedOn host: String?, at moment: Speech.Moment) throws {
+    private let widget: Bool
+
+    init(store: CueStore, endedOn host: String?, widget: Bool, at moment: Speech.Moment) throws {
         self.host = host
-        start = try store.snapshot { [since = launchedAt] in try Page.read(from: $0, endedOn: host, since: since) }
+        self.widget = widget
+        start = try store.snapshot { [since = launchedAt] in try Page.read(from: $0, endedOn: host, since: since, widget: widget) }
         page = start.value
+        cueFeed = CueFeed(start.value.cueRead)
         seen = start.value.relays.latest
+        apply(start.value, at: moment)
+    }
+
+    /// 还没跟上库（`follow` 没起）而库又提交过：当场重读一份当起点。界面建起时要的是库此刻的样子，不是建服务时那一份
+    /// （Mac 启动时先建界面、后起跟随；测试里先写库、再建界面）。读不出就留着原来的起点：同一份读取跟随起来时照样报出来。
+    fileprivate func catchUp(_ store: CueStore, at moment: Speech.Moment) {
+        guard !following, store.commits != start.version,
+            let next = try? store.snapshot({ [since = launchedAt, host, widget] in try Page.read(from: $0, endedOn: host, since: since, widget: widget) })
+        else { return }
+        start = next
+        seen = start.value.relays.latest
+        cueFeed.restart(start.value.cueRead)
         apply(start.value, at: moment)
     }
 
@@ -53,29 +74,40 @@ final class SessionFeed {
         var handoffs: [String: CueHandoff]
         var relays: CueFlight.Facts
         var rail: SessionRailData
+        var board: TaskBoard
+        var cueRead: CueFeed.Read
         var marks: [String: SessionMarks]
 
-        static func read(from store: isolated CueStore, endedOn host: String? = nil, since: Date = .now) throws -> Page {
+        static func read(from store: isolated CueStore, endedOn host: String? = nil, since: Date = .now, widget: Bool = false) throws -> Page {
             let items = try store.sessionPage(.current).items
+            let tally = try store.cueTally(), done = try store.tasksDoneByDay()
             return Page(
                 items: items, total: try store.sessionCount(),
                 ended: try host.map { try store.endedSessions(on: $0, since: since, limit: SessionFeed.endedWindow) } ?? [],
-                cue: try store.cueDuty(), handoffs: try store.handoffs(items.map(\.state)), relays: try CueFlight.Facts.read(from: store), rail: try SessionRailData.read(from: store),
-                marks: try store.sessionMarks())
+                cue: try store.cueDuty(), handoffs: try store.handoffs(items.map(\.state)), relays: try CueFlight.Facts.read(from: store),
+                rail: try SessionRailData.read(from: store, tally: tally), board: try TaskBoard.read(from: store, tally: tally, done: done),
+                cueRead: try CueFeed.Read.read(from: store, widget: widget, tally: tally, done: done), marks: try store.sessionMarks())
         }
     }
 
     func follow(_ services: AppServices) async throws {
-        let since = launchedAt, host = host, clock = services.speechClock
+        let since = launchedAt, host = host, widget = widget, clock = services.speechClock
         let ticking = Task { for await moment in Observations({ clock.moment }) { self.apply(self.page, at: moment) } }
         defer { ticking.cancel() }
-        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since) }) {
-            apply(page.value, at: clock.moment)
-            if let next = page.value.relays.flight(after: seen) {
-                seen = page.value.relays.latest
-                flightCommit = page.commit
-                flight = next
+        cueFeed.resume()
+        do {
+            for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
+                apply(page.value, at: clock.moment)
+                cueFeed.receive(page.value.cueRead, commit: page.commit)
+                if let next = page.value.relays.flight(after: seen) {
+                    seen = page.value.relays.latest
+                    flightCommit = page.commit
+                    flight = next
+                }
             }
+        } catch {
+            cueFeed.fail(error)
+            throw error
         }
     }
 
@@ -94,6 +126,7 @@ final class SessionFeed {
         set(\.handoffs, page.handoffs)
         set(\.cue, page.cue)
         set(\.rail, page.rail)
+        set(\.board, page.board)
         set(\.marks, page.marks)
     }
 
@@ -103,7 +136,13 @@ final class SessionFeed {
 }
 
 extension AppServices {
+    /// 建界面时调（`Workspace`）：会话、看板、Cue 的起点是库此刻的样子。
+    func catchUpSessionFeed() { sessionFeed.catchUp(store, at: speechClock.moment) }
+
+    /// 只起一份：启动时起，`cueUpdates` 也要它（没走启动、只跟着 Cue 的那几处，如测试）；出错停下后由报出的那条"重试"再起。
     func startSessionFeed() {
+        guard !sessionFeed.following else { return }
+        sessionFeed.following = true
         follow(stopping: { String(localized: "会话的状态不再更新：看到的停在出错前") }, stopsWork: true, restartable: true) {
             try await self.sessionFeed.follow(self)
         }
