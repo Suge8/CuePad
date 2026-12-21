@@ -8,6 +8,11 @@ import os
 import Testing
 @testable import CuePad
 
+/// 偏好里"还记着在看"的每一次改写（KVO 按键名认）：用例失败时分清是没清（判成没送到）还是清了又被写回。
+extension UserDefaults {
+    @objc nonisolated dynamic var remoteViewing: NSDictionary? { dictionary(forKey: "remoteViewing") as NSDictionary? }
+}
+
 extension LivePhoneFlowTests {
     final class Mac: VoiceSignaling {
         let local = VoiceEndpoint(device: .init("phone-live"), lease: UUID())
@@ -28,6 +33,9 @@ extension LivePhoneFlowTests {
         var revealed: [String] = []
         var returned: [String] = []
         var bounces = 0
+        /// 每一句放回到这里时的样子（第几秒、退回还是记下、偏好里此刻记着在看什么、应用状态）：用例失败时说出放回走了几轮、每轮为什么接着发
+        var backs: [String] = []
+        var peek: () -> String = { "" }
         var showing = Showing.sends
         enum Showing { case sends, fails, hangs }
         private var held: [CheckedContinuation<Void, Never>] = []
@@ -79,7 +87,8 @@ extension LivePhoneFlowTests {
                 VoiceSignalHeader(version: VoiceSignalFormat.version, sender: sender, recipient: recipient, session: session, sequence: 1,
                                   expiresAtMilliseconds: Int64(Date.now.timeIntervalSince1970 * 1000) + 30_000, purpose: payload.purpose)
             }
-            if case .live(.back(_, let sessionID)) = payload {
+            if case .live(.back(let request, let sessionID)) = payload {
+                backs.append("\(bounces > 0 ? "退回" : "记下") \(request.uuidString.prefix(4)) \(peek())")
                 guard bounces > 0 else { return returned.append(sessionID) }
                 bounces -= 1
                 // 回执当场交：手机按时限认它（退回只在 `LiveRemote.bounceWait` 那一秒里算），另排一个任务交，机器忙时主线程轮到它已过了时限
