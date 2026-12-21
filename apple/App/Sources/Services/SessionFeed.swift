@@ -15,6 +15,7 @@ final class SessionFeed {
     private(set) var renames: [String: DeliveryRequest] = [:]
     private(set) var answers: [String: DeliveryRequest] = [:]
     private(set) var undelivered: [String: Int] = [:]
+    private(set) var tasks: [String: SessionTask] = [:]
     private(set) var handoffs: [String: CueHandoff] = [:]
     private(set) var cue: CueDuty?
     private(set) var recentlyEnded: [SessionState] = []
@@ -123,6 +124,7 @@ final class SessionFeed {
         set(\.renames, Dictionary(current.compactMap { item in item.rename.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.answers, Dictionary(current.compactMap { item in item.answer.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.undelivered, SessionListItem.undelivered(live, at: moment))
+        set(\.tasks, Dictionary(live.compactMap { item in item.task.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.handoffs, page.handoffs)
         set(\.cue, page.cue)
         set(\.rail, page.rail)

@@ -37,7 +37,7 @@ struct MenuBarLive: View {
         SessionRow(
             session: session, project: workspace.catalog?.project(session.projectID),
             delivery: services.sessionFeed.deliveries[session.sessionID], rename: services.sessionFeed.renames[session.sessionID],
-            task: services.sessionFeed.live.first { $0.state.sessionID == session.sessionID }?.task,
+            task: services.sessionFeed.tasks[session.sessionID],
             undelivered: services.sessionFeed.undelivered[session.sessionID] ?? 0).equatable()
             .contentShape(.rect)
             .row()
