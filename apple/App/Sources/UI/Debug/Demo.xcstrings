@@ -1623,6 +1623,22 @@
         }
       }
     },
+    "再加一段开源经历" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a section on open-source work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再加一段开源经历"
+          }
+        }
+      }
+    },
     "再把评审计费额度拆成两步" : {
       "localizations" : {
         "en" : {
@@ -3683,6 +3699,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开工「登录回调超时」"
+          }
+        }
+      }
+    },
+    "开源经历放在项目经历前面吗？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put open-source work before projects?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开源经历放在项目经历前面吗？"
           }
         }
       }
@@ -5831,6 +5863,22 @@
         }
       }
     },
+    "海报换成横版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make the poster landscape"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海报换成横版"
+          }
+        }
+      }
+    },
     "深色模式下纸色偏灰" : {
       "localizations" : {
         "en" : {
@@ -6627,6 +6675,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "签名、公证、发布新版本"
+          }
+        }
+      }
+    },
+    "简历压成一页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit the résumé on one page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简历压成一页"
           }
         }
       }

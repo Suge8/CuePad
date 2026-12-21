@@ -165,6 +165,7 @@ extension DebugScene {
                     ? .failed(ShownText(SendError.sessionNotOnThisMac(request.target.name))) : .succeeded
             }
             try await relayExecutor?.start()
+            try await seedDepartures(store, services: services, projects: projects)
         }
         if let atlas = states.first(where: { $0.sessionID == "atlas" }) {
             _ = try await services.store.requestDelivery(String(localized: "改完再看看登录回调那个超时", table: "Demo"), to: atlas.target, on: atlas.hostID)
