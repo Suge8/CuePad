@@ -67,7 +67,7 @@ public struct ErrorSummary: Sendable, Equatable {
     /// Anthropic "max_tokens: … for X"），该改的不是模型。就地换模型（Claude Code 的 set_model）、起大脑（Pi 报错退出）、回合里的出错都按这一处认。
     /// 各家说法（实测）：Claude Code "Model 'X' not found / isn't available for your account"、回合里 "issue with the selected model (X)… may not have access"；
     /// OpenAI 式提供方 "The model `X` does not exist or you do not have access to it."；Codex 用 ChatGPT 账号 "The 'X' model is not supported…"；
-    /// DeepSeek 兼容网关 "…but you passed X"；Pi 起不来时 `Model "X" not found`。不点名时只认明说模型不存在的（DeepSeek 官方 "Model Not Exist"）。
+    /// DeepSeek 兼容网关 "…but you passed X"；OpenRouter "No endpoints found for X."（这个模型对这个账号现在没有可用通道）；Pi 起不来时 `Model "X" not found`。不点名时只认明说模型不存在的（DeepSeek 官方 "Model Not Exist"）。
     public func refuses(model ref: String) -> Bool {
         guard [.modelUnavailable, .rejected, .other].contains(kind) else { return false }
         let text = raw.lowercased(), ref = ref.lowercased()
@@ -79,7 +79,8 @@ public struct ErrorSummary: Sendable, Equatable {
         let status = status ?? text.firstMatch(of: /status (\d{3})\b/).flatMap { Int($0.1) }
         return kind == .modelUnavailable || status == 404
             || ["not found", "does not exist", "have access", "isn't available for your account", "not available for your account",
-                "model is not supported", "unsupported model", "unknown model", "invalid model", "restricted by your organization", "but you passed"]
+                "model is not supported", "unsupported model", "unknown model", "invalid model", "restricted by your organization", "but you passed",
+                "no endpoints found for"]
                 .contains { text.contains($0) }
     }
 

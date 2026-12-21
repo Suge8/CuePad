@@ -95,6 +95,11 @@ struct ErrorSummaryTests {
          (#"API Error: 400 {"error":{"message":"The supported API model names are deepseek-chat or deepseek-reasoner, but you passed deepseek-x.","type":"invalid_request_error"}}"#, "deepseek-x", true)],
         // DeepSeek 官方不点名的模型不存在（inferenceapis.com、pyvideotrans 论坛转述）
         forms(400, "Bad Request", openAI("Model Not Exist", code: "invalid_request_error")).map { ($0, "deepseek-official/deepseek-chat", true) },
+        // OpenRouter 这个模型对这个账号没有可用通道（openclaw#61411、goose#13027）：只给原文的 OpenCode、dsh 也认
+        forms(404, "Not Found", #"{"error":{"message":"No endpoints found for deepseek/deepseek-r1:free.","code":404}}"#)
+            .map { ($0, "openrouter/deepseek/deepseek-r1:free", true) },
+        // 按能力筛掉、不点名的（aider#2444）：不是这个模型的事
+        forms(404, "Not Found", #"{"error":{"message":"No endpoints found for this model.","code":404}}"#).map { ($0, "openrouter/deepseek/deepseek-r1:free", false) },
         // OpenAI 式 404 模型不存在
         forms(404, "Not Found", openAI("The model `gpt-9` does not exist or you do not have access to it.", code: "model_not_found")).map { ($0, "openai/gpt-9", true) },
     ].flatMap { $0 } as [(String, String, Bool)])
