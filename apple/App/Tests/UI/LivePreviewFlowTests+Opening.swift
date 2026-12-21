@@ -3,9 +3,43 @@ import CoreServices
 import CueStore
 import Foundation
 import Testing
+import WebKit
 @testable import CuePad
 
 extension LivePreviewFlowTests {
+    /// 本机地址照网页引擎的读法认：同一个主机名，`LiveAddress.isLocal` 对它与对 WebKit 读出来的地址（`new URL().hostname`）判得一样，
+    /// WebKit 读不出（打不开）的不算本机。数字写法的 IPv4（十进制、十六进制、八进制、省略段）`inet_pton` 读的与它不同。
+    @Test func 本机地址照网页引擎的读法认_数字写法的公网地址不算本机() async throws {
+        let hosts = [
+            "2130706433", "0x7f000001", "0177.0.0.1", "0x7f.1", "127.1", "127.0.1", "127.0.0.1.", "3232235521", "0300.0250.0.1", "0xc0.0xa8.0.1", "0", "0x",
+            "16843009", "0x01010101", "134744072", "0x08080808", "010.8.8.8", "1.1", "0x100000000", "4294967296", "08.0.0.1", "1.2.3.4.5", "1..1", "%31%32%37.0.0.1",
+            "evilhost", "localhost", "a.local", "[::1]", "[::ffff:7f00:1]", "[::ffff:127.0.0.1]", "[::ffff:8.8.8.8]", "[fe80::1]", "[64:ff9b::808:808]",
+        ]
+        let web = WKWebView()
+        web.loadHTMLString("<!doctype html>", baseURL: nil)
+        try await eventually("空页载完") { !web.isLoading }
+        let read = try #require(try await web.callAsyncJavaScript(
+            "return hosts.map(host => { try { return new URL('http://' + host + '/').hostname } catch { return '' } })", arguments: ["hosts": hosts],
+            contentWorld: .page) as? [String])
+        for (host, engine) in zip(hosts, read) {
+            let ours = URL(string: "http://\(host)/").map(LiveAddress.isLocal) ?? false
+            let theirs = !engine.isEmpty && LiveAddress.isLocal(URL(string: "http://\(engine)/")!)
+            #expect(ours == theirs, "\(host)：WebKit 读成 \(engine.isEmpty ? "打不开" : engine)")
+        }
+        #expect(read[hosts.firstIndex(of: "16843009")!] == "1.1.1.1" && read[hosts.firstIndex(of: "evilhost")!] == "evilhost")
+    }
+
+    /// App 照同一个规则再查一遍交来的地址：连上通道的不一定是命令行。
+    @Test func 交来的公网地址App也不开() async throws {
+        let workspace = wide()
+        let following = Task { await workspace.follow() }
+        defer { await following.stop() }
+        open("b", workspace)
+        let reply = await workspace.answerLive(.init(session: "a", op: .open(URL(string: "https://16843009/")!)))
+        #expect(reply.failed && reply.text.hasPrefix("https://16843009/ isn’t a local address"), "\(reply.text)")
+        #expect(workspace.livePreviews[id("a")] == nil)
+    }
+
     enum Opening: String, CaseIterable {
         case popupApp, clickApp, popupCommand, popupScheme, navigateScheme, frameScheme, navigateApp, navigateCommand, download, downloadLink
 

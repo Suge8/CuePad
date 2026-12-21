@@ -27,6 +27,8 @@ struct Command: Sendable {
   /// CuePad 托管的会话里 Agent 运行它，不用用户批准（`CLI.preapproved`：各家的放行都从这里来）。在 Codex、Grok 里放行就是到沙箱外跑，
   /// 所以按它在沙箱外能做什么来定。缺省要批准：新命令要有人对照下面的标准标上才不问。
   /// - 不问：只读写 CuePad 自己的数据，只操作 CuePad 托管的预览。
+  ///   预览会跟随重定向，本机页面上的脚本也能请求任意网址，所以“只开本机地址”管不住出网；对关了网络的 Codex 沙箱来说，预览是一条不问的出网通道。
+  ///   预览就是一个浏览器，这是它的本意。
   /// - 问：会起别的程序，往工作目录与临时目录之外写文件，把本机文件送到用户自己的设备之外。
   var preapproved = false
   let run: @Sendable (Call) async throws -> Reply

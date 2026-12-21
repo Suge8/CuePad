@@ -59,7 +59,12 @@ import Testing
     #expect(result.code == 1 && result.err.contains("CuePad isn't open") && result.out.isEmpty)
   }
 
-  @Test(arguments: ["https://example.com", "http://8.8.8.8:3000", "github.com/login"])
+  /// 网页引擎读成公网地址的数字写法（十进制、十六进制、八进制、省略段）、没有点的主机名（经搜索域、顶级域能解析到公网）都不算本机
+  @Test(arguments: [
+    "https://example.com", "http://8.8.8.8:3000", "github.com/login", "https://16843009/", "https://0x01010101/", "http://134744072/", "http://0x08080808/",
+    "http://010.8.8.8/", "http://1.1/", "http://evilhost/", "devbox:8000", "http://localhost@8.8.8.8/", "http://[::ffff:8.8.8.8]/", "http://[64:ff9b::808:808]/",
+    "http://08.0.0.1/", "http://4294967296/",
+  ])
   func liveRefusesAnAddressOffThisMac(address: String) async throws {
     let sb = try Fixture()
     let (server, received) = try listen(sb)
@@ -69,7 +74,10 @@ import Testing
     #expect(received.all.isEmpty)
   }
 
-  @Test(arguments: ["localhost:3000", "192.168.1.20:5173", "myapp.local:8080", "http://[::1]:3000", "devbox:8000"])
+  @Test(arguments: [
+    "localhost:3000", "192.168.1.20:5173", "myapp.local:8080", "http://[::1]:3000", "http://2130706433:3000", "http://0x7f000001/", "http://0177.0.0.1/",
+    "http://127.1/", "http://0300.0250.1.20/", "http://user@127.0.0.1:8080/", "http://[::ffff:192.168.1.20]/",
+  ])
   func liveTakesTheLocalAddressesOfThisMac(address: String) async throws {
     let sb = try Fixture()
     let url = try #require(LiveAddress.url(from: address))
