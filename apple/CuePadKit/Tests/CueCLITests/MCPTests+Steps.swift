@@ -89,11 +89,15 @@ extension MCPTests {
       _ = try await server.call("task", ["action": "start", "task": settings.id.uuidString, "fresh": true])
       let launch = try #require(try await store.deliveryRequests().first { $0.mode == .known(.start) })
       #expect(try await ends() == ["s1"])
-      let executor = DeliveryExecutor(store: store, hostID: "mac-a", onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
+      let executor = DeliveryExecutor(store: store, hostID: "mac-a", onIssue: { Issue.record("\($0)") }) { request, _ in
+        guard request.mode == .known(.end), let ref = request.target.ref else { return .succeeded }
+        do { try await recorder.end(sessionID: ref, confirming: request.coveredEndRequests) } catch { Issue.record(error) }
+        return .succeeded
+      }
       try await executor.start()
-      _ = try await eventually(store, { try $0.deliveryRequest(launch.id)?.status }) { $0 == .known(.succeeded) }
+      _ = try await eventually(store, { try $0.deliveryRequests().map(\.status) }) { $0.allSatisfy { $0 == .known(.succeeded) } }
       await executor.stop()
-      _ = try await recorder.update(sessionID: "s1", state: .ended)
+      #expect(try await store.sessionState("s1")?.state == .known(.ended), "这件事换了新会话接着做，s1 落在后面，随之休眠")
       _ = try await recorder.update(sessionID: "s2", state: .settled, title: "设置里加开关", launchToken: launch.launch?.token, hosted: true)
       #expect(try await store.card(settings.id)?.piSessionID == "s2")
 

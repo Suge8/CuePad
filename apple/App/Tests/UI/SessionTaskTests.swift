@@ -54,6 +54,9 @@ struct SessionTaskTests {
         #expect(try await store.tasks(.todo, .inProgress, .done).flatMap(\.tasks).count == 1)
     }
 
+    /// 事做完、它排上随任务休眠之后他对它说话，这句话写下时 Mac 还没领走那条休眠：这句话重开那件，休眠当场作罢。
+    /// Mac 先领走的那种先后（休眠已在做，这句被明确拒掉、字退回框里）由 `TaskFlowTests` 的「自动结束已受理但尚未交出」守着；
+    /// 执行器先跑着时两种先后看谁先写下，所以这里等他的话写下再起执行器。
     @Test func 对已完成任务的会话说话_你的话让它回到进行中_Cue的话不改() async throws {
         try await enableCue()
         let task = try await store.createTask("修登录")
@@ -63,15 +66,17 @@ struct SessionTaskTests {
         try await store.bindSession("s1", to: task.id)
         try await workspace.complete(task.id)
         #expect(try await store.card(task.id)?.status == .done)
+        #expect(try await store.deliveryRequests(toSession: "s1").map(\.mode) == [.known(.end)], "事做完了，它排上随任务休眠")
+
+        try await reply("登录后还是白屏", to: "s1", in: workspace)
+        let requests = try await store.deliveryRequests(toSession: "s1")
+        #expect(requests.map(\.mode) == [.known(.send)], "他的话重开那件，休眠作罢：\(requests.map(\.mode))")
+        let sent = try #require(requests.last)
+        #expect(try await store.card(task.id)?.status == .inProgress)
         let executor = DeliveryExecutor(store: store, hostID: services.hostID, onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
         try await executor.start()
         defer { await executor.stop() }
-
-        try await reply("登录后还是白屏", to: "s1", in: workspace)
-        let sent = try #require(try await store.deliveryRequests(toSession: "s1").last)
-        #expect(sent.mode == .known(.send))
         #expect(try await store.outcome(of: sent).status == .known(.succeeded))
-        #expect(try await store.card(task.id)?.status == .inProgress)
 
         let question = Question(promptID: "p1", kind: .select, text: "旧数据怎么办？", options: ["覆盖", "跳过"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)

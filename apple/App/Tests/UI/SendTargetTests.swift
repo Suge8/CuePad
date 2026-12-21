@@ -105,19 +105,27 @@ struct SendTargetTests {
     }
 
     /// 规则 C：任务改名、绑定都不动会话；宿主把下一句交给会话之前，先把它的标题对齐到任务名。
+    /// 接上进程时那一次对齐（`.appeared` 之后另起，读到任务名的时刻不定）先等它做完，改名与绑定都落在它之后：
+    /// 不然它晚到、读到刚绑上的任务名，照规则发出的这次改名会被当成绑定发的。
     @Test func 任务改名时不动会话_下一句交给它之前先对齐标题() async throws {
-        let alpha = try await open("a", in: "/work/alpha")
         let task = try await store.createTask("修乱序", in: project.id)
-        try await store.linkCard(task.id, toSession: "a")
-        try await store.updateCard(task.id) { $0.body = "登录页白屏\n先查缓存" }
+        let first = try await store.createTask("复现", under: task.id)
+        try await store.linkCard(first.id, toSession: "a")
+        let alpha = try await open("a", in: "/work/alpha")
         let renames = { alpha.commands.compactMap { $0.json["t"] as? String == "config" ? $0.json["name"] as? String : nil } }
-        #expect(renames().isEmpty, "改名与绑定不发改名")
+        try await eventually("接上时对齐到任务名") { renames() == ["修乱序"] }
+        let attached = alpha.commands.count
+
+        try await store.updateCard(task.id) { $0.body = "登录页白屏\n先查缓存" }
+        let next = try await store.createTask("查缓存", under: task.id)
+        try await store.linkCard(next.id, toSession: "a")
+        #expect(renames() == ["修乱序"], "改名与绑定不发改名")
 
         try await rig.services.executor.start()
         _ = try await store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "a", ref: "a"), on: TestApp.hostID)
         try await eventually("话送到") { alpha.messages.map(\.text) == ["接着做"] }
-        let kinds = alpha.commands.compactMap { $0.json["t"] as? String }.filter { $0 == "config" || $0 == "send" }
-        #expect(renames() == ["登录页白屏"] && kinds == ["config", "send"], "先改名，再交这句：\(kinds)")
+        let kinds = alpha.commands.dropFirst(attached).compactMap { $0.json["t"] as? String }.filter { $0 == "config" || $0 == "send" }
+        #expect(renames() == ["修乱序", "登录页白屏"] && kinds == ["config", "send"], "先改名，再交这句：\(kinds)")
     }
 
     /// 规则 C：接上一条会话的进程时，把它的标题对齐到任务名。
