@@ -6339,6 +6339,22 @@
         }
       }
     },
+    "会话、看板、%@ 与手机上的灵动岛不再更新：看到的停在出错前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions, the board, %@, and Live Activities on iPhone stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话、看板、%@ 与手机上的灵动岛不再更新：看到的停在出错前"
+          }
+        }
+      }
+    },
     "会话、看板、%@、小组件与灵动岛不再更新：看到的停在出错前" : {
       "localizations" : {
         "en" : {
