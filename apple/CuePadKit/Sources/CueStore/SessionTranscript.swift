@@ -87,12 +87,12 @@ extension CueStore {
         guard var tools = try find(ChatMessage.self, message)?.tools, tools.items.indices.contains(item), tools.items[item].calls == calls else {
           return .gone
         }
-        tools.items[item].detail = detail
+        tools.open(item, with: detail, at: stamp)
         try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [tools.stored, stamp, message])
       case .running(let session, _):
         guard let first = calls.first, var place = try liveStep(first, of: session) else { return .gone }
         guard place.tools.items[place.index].calls == calls else { return .changed }
-        place.tools.items[place.index].detail = detail
+        place.tools.open(place.index, with: detail, at: stamp)
         switch place.owner {
         case .running:
           try db.run(

@@ -5,6 +5,8 @@ public struct ToolCallDetail: Codable, Equatable, Sendable {
   public var diff: String?
   public var output: String
   public var clipped: Bool
+  /// 写进记录的那一刻（`ChatMessage.Tools.open`）；超了详情预算先丢最早的
+  public var openedAt: Date? = nil
 
   public init(command: String? = nil, diff: String? = nil, output: String = "", clipped: Bool = false) {
     self.command = command
