@@ -4,6 +4,12 @@ import Foundation
 enum EvalReading {
     static func unquoted(_ text: String) -> String { text.replacing(/“[^”]*”|「[^」]*」|"[^"]*"/, with: "") }
 
+    /// 去掉代码与链接后汉字不少于英文词（CuePad 认他的话是不是中文也这样数）。
+    static func readsChinese(_ text: String) -> Bool {
+        let prose = text.replacing(/```[\s\S]*?```|`[^`]*`|https?:\/\/\S+/, with: "")
+        return prose.unicodeScalars.count { $0.properties.isIdeographic } >= prose.matches(of: /[A-Za-z]+/).count
+    }
+
     static func sentences(_ text: String) -> [Substring] { text.split(whereSeparator: { "。！？!?；;\n".contains($0) }) }
 
     static func clauses(_ sentence: Substring) -> [Substring] { sentence.split(whereSeparator: { "，,：:".contains($0) }) }
