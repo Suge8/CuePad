@@ -146,4 +146,65 @@ import Testing
     let all = try await mac.store.tasks(.todo, .inProgress).flatMap(\.tasks)
     #expect(open.count == 1 && all.count == settled && all.count == 2, "会话挂着 \(open.map(\.body))，看板上 \(all.map(\.body))")
   }
+
+  /// 审查 review-sync 第九轮（复核）：手机对没任务的已结束会话说话、同次建了那件；话没送到；Mac 上他给那件起了名；手机还没拉到名字就
+  /// 划掉那句话（连带删那件）：名字留着（有内容的赢）。
+  @Test(arguments: [false, true])
+  func 说话时建的那件_Mac起了名_手机还没拉到就划掉那句_名字留着(macPushesFirst: Bool) async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
+    try await devices.sync()
+    let said = try await phone.store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac")
+    let task = try #require(said.cardID)
+    try await devices.sync()
+    let executor = DeliveryExecutor(store: mac.store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(ShownText("Pi 已经退出")) }
+    try await executor.start()
+    let saidID = said.id
+    _ = try await eventually(mac.store, { try $0.deliveryRequest(saidID)?.status }) { $0 == .known(.failed) }
+    await executor.stop()
+    try await devices.sync()
+
+    try await mac.store.updateCard(task) { $0.body = "修登录页" }
+    if macPushesFirst { try await devices.push(mac) }
+    #expect(try await phone.store.withdrawFailedDelivery(said.id))
+    #expect(try await phone.store.card(task)?.deletedAt != nil, "前提：手机按它的数据删了那件")
+    try await devices.push(phone)
+    try await devices.sync()
+
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let card = try await rig.store.card(task)
+      #expect(card?.body == "修登录页" && card?.deletedAt == nil, "\(name)：他起的名字没了：\(String(describing: card))")
+    }
+  }
+
+  /// 审查 review-sync 第九轮发现 6：Mac 不在线时，手机与 iPad 各对同一条没有任务的已结束会话说话、各建一件。宿主回来后留下的，就是宿主
+  /// 回来之前读取处（`sessionOwners`）挑的那件。
+  /// 接受（第十轮）：宿主回来之前两台看板上都是两件（同名）。
+  @Test func Mac不在线时两台各对已结束会话说话_宿主回来前看板上只一件_留下的就是读取处挑的那件() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
+    let ipad = try Rig(timing: .system, host: nil)
+    try await devices.sync()
+    try await devices.pull(ipad)
+
+    let target = SendTarget(kind: .piSession, name: "旧会话", ref: "s1")
+    _ = try await phone.store.requestDelivery("看看日志", to: target, on: "mac")
+    await nextMillisecond()
+    _ = try await ipad.store.requestDelivery("跑一下测试", to: target, on: "mac")
+    try await devices.push(phone)
+    try await devices.push(ipad)
+    try await devices.pull(phone)
+    try await devices.pull(ipad)
+
+    let picked = try await phone.store.sessionOwners(["s1"])["s1"]?.task.id
+    var counts: [(String, Int)] = []
+    for (name, rig) in [("phone", phone), ("ipad", ipad)] { counts.append((name, try await devices.openTasks(of: "s1", on: rig).count)) }
+    withKnownIssue("接受：两台各建一件，宿主回来之前两台看板上都是两件") {
+      for (name, count) in counts { #expect(count == 1, "\(name)：宿主回来之前看板上有 \(count) 件") }
+    }
+    try await devices.sync()
+    try await devices.pull(ipad)
+    let kept = try await devices.openTasks(of: "s1", on: mac).map(\.id)
+    #expect(kept == [picked].compactMap(\.self), "宿主留下 \(kept)，读取处原先挑的 \(String(describing: picked))")
+  }
 }

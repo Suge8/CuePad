@@ -137,4 +137,83 @@ import Testing
     #expect(back?.body == "修登录页" && back?.deletedAt == nil, "名字：\(String(describing: back))")
     #expect(open.count == 1, "会话挂着 \(open.map(\.body))；存回的那件挂着 \(String(describing: back?.piSessionID))")
   }
+
+  /// 审查 review-sync 第九轮发现 5：盖住它的有名那件随后做完归档、或删掉，宿主早先收掉的空任务原来会冒进回收站（名字与那件一样）、不再到期清：
+  /// 回收站看的是"会话现在归不归另一件"，宿主收它时看的是另一个判断，两处会分叉。现在收的那一刻记下（`Mark.collected`），回收站只认它。
+  @Test(arguments: ["archive", "trash"])
+  func 宿主收的空任务_盖住它的那件随后归档或删掉_回收站里仍不列_到期照清(leave: String) async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    let named = try await devices.hostBindsNamedTask()
+    try await devices.sync()
+    #expect(try await mac.store.card(empty)?.deletedAt != nil, "前提：宿主收了空的那件")
+    #expect(try await mac.store.trashedCards().map(\.id).contains(empty) == false, "前提：回收站不列")
+
+    if leave == "archive" {
+      _ = try await phone.store.completeTask(named, stoppingBusy: false)
+      _ = try await phone.store.archive(named)
+    } else {
+      try await phone.store.trashCard(named)
+    }
+    try await devices.sync()
+
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let listed = try await rig.store.trashedCards().map { $0.body.isEmpty ? "（空）" + $0.id.uuidString.prefix(4) : $0.body }
+      #expect(try await rig.store.trashedCards().map(\.id).contains(empty) == false, "\(name)：收掉的空任务冒出来了，回收站列着 \(listed)")
+    }
+    clock.advance(.seconds(CueStore.collectedEmptyLifetime + 1))
+    try await mac.store.purgeCollectedEmptyTasks()
+    #expect(try await mac.store.card(empty) == nil, "到期没清")
+  }
+
+  /// 审查 review-sync 第九轮（复核）：S3 修好的那种先后（到期清掉之后，离线时起过名的手机先拉）：两台上只有一张、都在看板上，不在回收站里。
+  @Test func 到期清掉之后_起过名的手机先拉_两台各只有一张且不在回收站() async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    _ = try await devices.hostBindsNamedTask()
+    try await devices.push(mac)
+    try await phone.store.updateCard(empty) { $0.body = "修登录页" }
+    clock.advance(.seconds(CueStore.collectedEmptyLifetime + 1))
+    try await mac.store.purgeCollectedEmptyTasks()
+    try await devices.push(mac)
+    try await devices.pull(phone)
+    try await devices.push(phone)
+    try await devices.sync()
+
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let rows = try RawDB(rig.fixture.url).rows("SELECT id, quote(deletedAt) FROM cards WHERE body = '修登录页'")
+      #expect(rows.count == 1 && rows.first?[1] == "NULL", "\(name)：\(rows)")
+      #expect(try await rig.store.trashedCards().map(\.id).contains(empty) == false, "\(name)：回收站里列着")
+    }
+  }
+
+  /// 审查 review-sync 第九轮发现 2：S3 的另一种先后。清空回收站的那台离线时清的，另一台离线时给它改过名；改名的那台先上线、先推上去，
+  /// 清的那台随后上线、先拉：本机永久删了，同步来的保存不能把它救回（主干的规矩，RemoteApplyTests localPermanentDeletionIsNotResurrected…），
+  /// 照删，删除接着推出去，名字丢了。
+  /// 接受（第十轮）：他亲手清空回收站是比改名更强的表态；把规矩反过来，清的那台先推时也一样丢（云端的删除不比版本）。要两边一致得把
+  /// "永久删除"做成带版本的记号。
+  @Test func 离线时清空回收站_另一台离线时改过名且先上线_清的那台先拉_名字留着() async throws {
+    let task = try await mac.store.createTask("草稿")
+    try await devices.sync()
+
+    try await mac.store.trashCard(task.id)
+    _ = try await mac.store.emptyTrash()
+    try await phone.store.updateCard(task.id) { $0.body = "终稿" }
+    try await devices.push(phone)
+    try await devices.pull(mac)
+    try await devices.push(mac)
+    try await devices.sync()
+
+    var cards: [(String, Card?)] = []
+    for (name, rig) in [("mac", mac), ("phone", phone)] { cards.append((name, try await rig.store.card(task.id))) }
+    withKnownIssue("接受：离线清空回收站的那台后上线、先拉，另一台离线时改的名字随永久删除丢掉") {
+      for (name, card) in cards {
+        #expect(card?.body == "终稿" && card?.deletedAt == nil, "\(name)：另一台离线时改的名字没了：\(String(describing: card))")
+      }
+    }
+  }
 }

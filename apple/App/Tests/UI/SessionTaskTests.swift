@@ -49,7 +49,8 @@ struct SessionTaskTests {
         #expect(!added.isError)
         let row = try #require(try await TaskBoard.read(from: store).advancing.first?.item)
         #expect(row.task.title == "修好登录" && row.project?.id == project.id && row.task.piSessionID == "s1")
-        #expect(try await store.card(own.id) == nil, "没起名的那件并进了新任务")
+        #expect(try await store.card(own.id)?.deletedAt != nil, "没起名的那件并进了新任务")
+        #expect(try await !store.trashedCards().contains { $0.id == own.id }, "不是他删的：回收站不列")
         #expect(try await store.tasks(.todo, .inProgress, .done).flatMap(\.tasks).count == 1)
     }
 
