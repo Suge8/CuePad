@@ -4,7 +4,7 @@ import type { ExtensionUIContext, ExtensionUIDialogOptions } from "@earendil-wor
 import { heardReply } from "./account.ts";
 import { clip, messageText, modelInfo, preview, type Question } from "./info.ts";
 import { supportsFast } from "./fast.ts";
-import { isRetryMessage, omitFromContext, landed, settleRetry, stripFromRequest } from "./retry.ts";
+import { omitFromContext, landed, settleRetry, stripFromRequest } from "./retry.ts";
 import { claudeHeaderWindows, codexWindows, record } from "./quota.ts";
 import type { Session } from "./session.ts";
 
@@ -22,12 +22,7 @@ export function follow(session: Session): (() => void)[] {
 			refreshContext();
 		}),
 		pi.on("thinking_level_select", () => session.updateInfo({ thinking: ctx.model ? pi.getThinkingLevel() : null })),
-		pi.on("before_agent_start", (event) => {
-			session.refreshCommands();
-			// 歇着时别的扩展交的消息开的一轮（FireCode 交回子代理结果）不经 CuePad，算他的；CuePad 的重跑接着原来那一轮，不换。
-			// Pi 自己的自动重试、溢出后续跑不发这个事件，也不换
-			if (event.messageType === "custom" && !isRetryMessage(event.message)) session.openOwn();
-		}),
+		pi.on("before_agent_start", () => session.refreshCommands()),
 		pi.on("turn_end", refreshContext),
 		pi.on("context", stripFromRequest),
 		pi.on("turn_end", omitFromContext),
@@ -54,14 +49,14 @@ export function follow(session: Session): (() => void)[] {
 			// 交出到开轮之间（预检、Pi 查登录）别的扩展抢先开轮会认错：落成的消息不带来源，input 事件的 source 对各扩展都是
 			// extension、又早于展开，Pi 没有能精确区分的字段。
 			// 扩展先收到 message_end、Pi 再把同一个消息对象写进会话文件，所以 id 随消息落盘，对话（读会话文件）据此认出它
-			// 不是 CuePad 带投送交出的（他在终端里打的、RPC 与别的扩展交的、CuePad 交的斜杠模板）：这一轮从此算他的
 			const said = session.landed(messageText(event.message));
-			if (said?.id) {
+			if (!said) return;
+			if (said.id) {
 				Object.assign(event.message, { cuepadDelivery: said.id });
 				session.opener = { delivery: said.id, cue: said.cue };
 				session.commit();
-			} else session.openOwn();
-			said?.ack?.({ ok: true });
+			}
+			said.ack?.({ ok: true });
 		}),
 
 		// FireCode 交回子代理结果、审查交回发现时，它在等的在这之后、agent_start 之前就没了，从这里接上，连续处理才不会在交接处断开。

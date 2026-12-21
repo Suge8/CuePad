@@ -27,39 +27,6 @@ extension AskTests {
         return sessions
     }
 
-    /// 他在 target 的终端里打一句，它跑起来、答完歇下（不经 CuePad，扩展不换开轮者）。
-    func terminalTurn(_ sessions: [String: FakeExtension]) async throws -> SessionState? {
-        try #require(rig.host.sessionFiles["target"]).user("把日志清一下")
-        sessions["target"]?.setState(["kind": "thinking"])
-        try await eventually("target 在跑") { try await services.store.sessionState("target")?.state.isWorking == true }
-        try answers("清好了", in: "target")
-        return try await eventually(services.store, { try $0.sessionState("target") }) {
-            $0?.state == .known(.settled) && $0?.lastReply == "清好了" && $0?.answered == true
-        }
-    }
-
-    /// 真 Pi 的扩展只在 CuePad 交出的话落成消息时换开轮者（终端里打的、子代理交回开的一轮都不换，见 RealPiTests 那条审3），
-    /// 假扩展同样：这里在终端里打一句、它答完，开轮者仍是同伴那句。
-    @Test func 审3_同伴问过之后_他在终端里自己开的一轮_照常算他的() async throws {
-        let sessions = try await unreadTarget()
-        try await userReads("target")
-        try await askedOnce(sessions)
-        let state = try await terminalTurn(sessions)
-        #expect(state?.askedBy == nil, "他在终端里开的一轮记成了同伴问出的：askedBy=\(String(describing: state?.askedBy))")
-        let looks = try await looks("target")
-        #expect(looks.status == .unread, "他这一轮的回复不算新回复：\(looks)")
-        #expect(state?.notify != nil, "他这一轮做完了不推")
-    }
-
-    /// 对照：没被问过时，他在终端里开的一轮算新回复、推"做完了"。
-    @Test func 审3_对照_没被问过_他在终端里开的一轮算他的() async throws {
-        let sessions = try await unreadTarget()
-        try await userReads("target")
-        let state = try await terminalTurn(sessions)
-        let looks = try await looks("target")
-        #expect(looks.status == .unread && state?.notify != nil, "\(looks) notify=\(String(describing: state?.notify))")
-    }
-
     /// 连着被两条会话问：第二次记下的仍是他眼里那一停（问之前那条没读的）。
     @Test func 审3_连着被两条会话问_没读的那条仍没读_到期不变() async throws {
         let sessions = try await unreadTarget()

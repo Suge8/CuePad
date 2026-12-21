@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type net from "node:net";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { account } from "./account.ts";
@@ -13,8 +12,8 @@ type UserContent = Parameters<ExtensionAPI["sendUserMessage"]>[0];
 export type Ack = (fields: object) => void;
 /** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。`peer`：别的会话问的（`cuepad ask`）。 */
 type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean; peer: boolean };
-/** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`）；别的话落成、别的扩展在歇着时开轮时换成他开的（`openOwn`），
- * 只有 CuePad 的重跑与 Pi 自己的续跑沿用。没有空值：CuePad 收到空的开轮者沿用旧值。Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
+/** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），之后不经 CuePad 开的轮（FireCode 交回、重试）沿用。
+ * Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
 export type Opener = { delivery: string; cue: boolean };
 export type Firecode = { waiting: string | null; subagents: Subagent[] };
 type Identity = { extensionVersion: number; launchToken: string | null };
@@ -296,12 +295,6 @@ export class Session {
 	/** 普通停止清空尚未交出的整队，包含正在预检的队首；按回合停止不调用它。 */
 	abortQueued() {
 		for (const said of this.pending.splice(0)) said.ack?.({ ok: false, error: "failed: aborted before it started" });
-	}
-
-	/** 不经 CuePad 投送开的一轮算他的：换一个新的轮号，CuePad 查不到这个投送（一轮只问一次按它认）。 */
-	openOwn() {
-		this.opener = { delivery: randomUUID(), cue: false };
-		this.commit();
 	}
 
 	/** 先交的先认，文字要整句相同：带图的 Pi 把图缩小或转格式时在原文后空一行附上说明（`原文\n\n[Image: …]`，Pi 的 `_normalizePromptImages`）；模板与 skill 落成的是展开后的文字，认不出原话，

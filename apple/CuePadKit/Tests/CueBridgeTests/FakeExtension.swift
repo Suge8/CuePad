@@ -54,8 +54,6 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         var turnSince: Int?
         var opener: [String: Any]? { openerData.map(FakeExtension.object) }
         var openerData: Data?
-        /// 交出了一句、它的那一轮还没开始：同真扩展，开始时归它，否则这一轮算他的（`openOwn`）
-        var claimed = false
     }
     private let shared = Mutex(Shared())
     private var source: DispatchSourceRead?
@@ -190,13 +188,10 @@ nonisolated final class FakeExtension: @unchecked Sendable {
             let opener = try! JSONSerialization.data(withJSONObject: ["delivery": delivery, "cue": json["cue"] as? Bool ?? false])
             let state = shared.withLock { shared in
                 shared.openerData = opener
-                shared.claimed = true
                 return Self.object(shared.state)
             }
             setState(state)
         }
-        // 重跑接着原来那一轮，不换开轮者（同真扩展）
-        if json["t"] as? String == "retry" { shared.withLock { $0.claimed = true } }
         guard let id = json["id"] as? String, var ack = onCommand(index, json) else { return }
         ack["t"] = "ack"
         ack["id"] = id
@@ -258,14 +253,7 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         let turnSince = shared.withLock { shared -> Int? in
             let running = ["thinking", "tool"]
             let was = Self.object(shared.state)["kind"] as? String ?? ""
-            if let kind = s["kind"] as? String, running.contains(kind), !running.contains(was) {
-                shared.turnSince = Self.nowMillis
-                if shared.claimed {
-                    shared.claimed = false
-                } else {
-                    shared.openerData = try! JSONSerialization.data(withJSONObject: ["delivery": UUID().uuidString.lowercased(), "cue": false])
-                }
-            }
+            if let kind = s["kind"] as? String, running.contains(kind), !running.contains(was) { shared.turnSince = Self.nowMillis }
             return shared.turnSince
         }
         s["turnSince"] = turnSince ?? NSNull()

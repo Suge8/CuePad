@@ -13,7 +13,7 @@ export const NOTHING_TO_RETRY = "nothing_to_retry";
 
 type Message = ContextEvent["messages"][number];
 
-export const isRetryMessage = (message: Message) => message.role === "custom" && message.customType === RETRY_TYPE;
+const isRetryMessage = (message: Message) => message.role === "custom" && message.customType === RETRY_TYPE;
 const isFailedAnswer = (message: Message | undefined) => message?.role === "assistant" && (message.stopReason === "error" || message.stopReason === "length");
 
 /** 返回拒绝原因，受理返回 undefined。确认只表示观察到隐藏消息事件，不是落盘或模型成功。

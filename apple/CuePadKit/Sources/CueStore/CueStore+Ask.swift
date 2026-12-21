@@ -140,15 +140,14 @@ extension CueStore {
     return state
   }
 
-  /// 开这一轮的那条投送（一轮的号）：是他说的才行。这台 Mac 上查不到的是不经 CuePad 开的一轮（他在终端里打的、Agent 自己接着开的），
-  /// 桥给它一个新的轮号（`HostedTurns`、Pi 扩展的 `openOwn`），也算他的：这台 Mac 交出的投送都在库里，Cue 与别的会话的不会查不到。
+  /// 开这一轮的那条投送：是他说的才行。
   private func yourTurn(of session: SessionState) throws -> UUID {
     guard let opener = session.turnOpener else { throw AskRefusal.unconfirmedTurn }
     if opener.cue { throw AskRefusal.cueTurn }
     let found = try db.first(
       "SELECT origin FROM deliveryRequests WHERE id = ?1 UNION ALL SELECT origin FROM sendRecords WHERE deliveryID = ?1", [opener.delivery]
     ) { $0.textOrNil(0).map(Open<DeliveryOrigin>.init(rawValue:)) }
-    guard let found else { return opener.delivery }
+    guard let found else { throw AskRefusal.unconfirmedTurn }
     switch found {
     case nil: return opener.delivery
     case .known(.cue)?: throw AskRefusal.cueTurn

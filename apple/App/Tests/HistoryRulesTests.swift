@@ -15,11 +15,9 @@ struct HistoryRulesTests {
         let bridge: Bridge
         let services: AppServices
         let model: FakeModel
-        /// Pi 的 agent 目录（`PI_CODING_AGENT_DIR`）
-        let piHome: URL
         var store: CueStore { services.store }
 
-        init(providerFixture: URL? = nil, oauth: Bool = true, otherOAuthProviders: [String] = [], piExecutable: URL = realPi) async throws {
+        init(providerFixture: URL? = nil, oauth: Bool = true, otherOAuthProviders: [String] = []) async throws {
             let directory = TestLibraries.makeDirectory()
             cwd = directory.appending(path: "work", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: cwd, withIntermediateDirectories: true)
@@ -33,7 +31,6 @@ struct HistoryRulesTests {
                 "XDG_STATE_HOME": directory.appending(path: "state").path, "CUEPAD_AGENTS_DIR": directory.appending(path: "agents").path,
                 "DSH_HOME": directory.appending(path: "dsh").path,
             ])
-            piHome = paths.agentDirectory
             let agents = AgentIntegration(paths: agentPaths, locate: { ExecutableLocator(searchDirectories: [realPi.deletingLastPathComponent()]) })
             let helper = directory.appending(path: "CuePad.app/Contents/Helpers/cuepad")
             let extensions = paths.agentDirectory.appending(path: "extensions")
@@ -64,7 +61,7 @@ struct HistoryRulesTests {
             }
 
             bridge = Bridge(socketDirectory: paths.socketDirectory)
-            host = PiRuntime(bridge: bridge, paths: agentPaths, brief: SessionBrief(cuepad: helper), pi: { piExecutable })
+            host = PiRuntime(bridge: bridge, paths: agentPaths, brief: SessionBrief(cuepad: helper), pi: { realPi })
             let mac = MacDependencies(
                 bridge: bridge, hotkeys: InMemoryHotkeys(), paths: agentPaths, agents: AgentIntegrations(agents),
                 hostID: TestApp.hostID, workspaces: Workspaces(root: directory.appending(path: "CuePad", directoryHint: .isDirectory)),

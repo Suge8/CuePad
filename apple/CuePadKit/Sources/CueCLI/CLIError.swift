@@ -57,7 +57,7 @@ extension CLIError {
     case .askingItself: "that is this session; ask another one"
     case .cueTurn: "Cue started this turn, not the user: only a turn the user started can ask another session; not asked"
     case .askedTurn(let by): "this turn answers a question from \"\(by)\": a session answering a peer can't ask on; answer it from what you have; not asked"
-    case .unconfirmedTurn: "CuePad can't tell who started this turn: only a turn the user started can ask; not asked"
+    case .unconfirmedTurn: "CuePad can't tell who started this turn (it didn't come through CuePad): only a turn the user started can ask; not asked"
     case .alreadyAsked: "this turn has already asked once: one question per turn; read that answer with cuepad ask --reply, or tell the user"
     case .otherProject(let name): "\"\(name)\" is in another project: only sessions in this project can be asked"
     case .otherMac(let name):
