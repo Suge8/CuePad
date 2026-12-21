@@ -2,22 +2,42 @@ import CueText
 import Foundation
 
 /// 任务是主体，会话是做它的那段对话：
-/// - 活着的会话一定有任务（`fillTask`，只由宿主补；挂过任务、手上只剩关掉了的事的随任务休眠）；
+/// - 活着的会话一定有任务（`fillTask`，由宿主补；挂过任务、手上只剩关掉了的事的随任务休眠）；要叫醒一条没有任务的会话的那台自己建：
+///   开新会话（`requestLaunch`）、对没有任务的已结束会话说话（`taskForWaking`），都在同一次写入里；
 /// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，多出来的由宿主收，`tidyTasks`）；
 /// - 会话的标题跟着任务的名字（`titling`，只由宿主在接上进程、一轮开始、一轮停下时对齐）。
 extension CueStore {
-  /// 宿主为要补任务的会话（`need` 判 `.fill`）在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）。
-  /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。
-  /// 补的那件不算进展：待办与开始的时间取会话自己最近一轮的时间（没有就取它开出来的时间），且不晚于项目现在的进展（`projectProgress`），
-  /// 项目先后不动。
-  func fillTask(of session: SessionState) throws {
-    guard try !awaitsLaunchCard(session) else { return }
+  /// 在会话所在的项目里补一件空正文的顶层任务、挂上它（名字回退到会话标题），交回这件的编号。
+  /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。待办与开始的时间：
+  /// - 宿主为要补任务的会话（`need` 判 `.fill`）补（`at` 为 nil）：不算进展，取会话自己最近一轮的时间（没有就取它开出来的时间），
+  ///   且不晚于项目现在的进展（`projectProgress`），项目先后不动；
+  /// - 对没有任务的已结束会话说话时（`taskForWaking`）：这句话的时间。
+  @discardableResult
+  func fillTask(of session: SessionState, at moment: Date? = nil) throws -> UUID? {
+    guard try !awaitsLaunchCard(session) else { return nil }
     let project = try liveProject(session.projectID)
-    let round = [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
-    let progress = try db.first("SELECT \(Self.projectProgress("projects")) FROM projects WHERE id = ?", [project]) { $0.date(0) } ?? round
+    var time = moment
+    if time == nil {
+      let round = [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
+      let progress = try db.first("SELECT \(Self.projectProgress("projects")) FROM projects WHERE id = ?", [project]) { $0.date(0) } ?? round
+      time = min(round, progress)
+    }
     let task = try insertEmptyTask(in: project)
-    try db.run(
-      "UPDATE cards SET piSessionID = ?1, todoAt = ?2, startedAt = ?2, modifiedAt = ?3 WHERE id = ?4", [session.sessionID, min(round, progress), stamp, task.id])
+    try db.run("UPDATE cards SET piSessionID = ?1, todoAt = ?2, startedAt = ?2, modifiedAt = ?3 WHERE id = ?4", [session.sessionID, time, stamp, task.id])
+    return task.id
+  }
+
+  /// 对一条没有任务的已结束会话说话（不带卡）：这句话会叫醒它，宿主不在、或这句话没送到时，没人给它补任务，看板与侧栏上都看不到。
+  /// 与开新会话同一种情形，说话的那台在同一次写入里建那件空任务、挂这条会话（`fillTask`），这句话带着它：没送到时它就是这句话的落点，
+  /// 撤回、划掉时它没用上就一起删（`discardUnusedEmptyTask`）。两台各建了一件的，宿主留一件收一件（`tidyTasks`）。
+  /// 没有任务：没有任务挂过它、也不是为哪件开的（回收站里的空任务不算，看不见）。有过的按规则 B 重开最近那件，不建。
+  func taskForWaking(_ sessionID: String, at moment: Date) throws -> UUID? {
+    guard let session = try sessionState(sessionID), session.state == .known(.ended), try db.first(
+      """
+      SELECT 1 FROM cards c WHERE (\(Self.usedSession("c", "?1")) OR c.id = ?2) AND c.todoAt IS NOT NULL
+        AND NOT (c.deletedAt IS NOT NULL AND \(Self.emptyTask("c")))
+      """, [sessionID, session.createdForTaskID], { _ in true }) == nil else { return nil }
+    return try fillTask(of: session, at: moment)
   }
 
   /// 开出这条会话的请求带着一件任务，那张卡还没到这台：卡与请求分两条通道同步，到了由 `claimLaunchedCards` 挂上。
@@ -148,10 +168,18 @@ extension CueStore {
     if let holder = try taskHolding(sessionID, besides: task) { throw CueStoreError.sessionTaken(TaskName(task: holder, session: nil).title) }
   }
 
-  /// 他撤回或划掉了开新会话的请求（`removeDeliveries`）：为它建的空任务没用上会话、也没别的投送指着它，就一起删掉。已在回收站的留着（还能撤销）。
-  func discardUnusedEmptyTask(_ id: UUID) throws {
-    guard let task = try find(Card.self, id), task.deletedAt == nil, task.piSessionID == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
+  /// 他撤回或划掉了为一件空任务发的请求（`removeDeliveries`）：那件没用上、也没别的投送指着它，就一起删掉。已在回收站的留着（还能撤销）。
+  /// 没用上：开新会话的（`waking` 为 nil）没挂上会话；对已结束会话说话的（`taskForWaking`，`waking` 是那条会话）挂着的会话此后没再醒过。
+  /// 他自己带的空卡说话不删：送到之前它还没挂这条会话。
+  func discardUnusedEmptyTask(_ id: UUID, waking session: String? = nil) throws {
+    guard let task = try find(Card.self, id), task.deletedAt == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
       try db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [id], { _ in true }) == nil else { return }
+    if let session {
+      guard task.piSessionID == session, let state = try sessionState(session), state.state == .known(.ended), state.stateSince <= task.createdAt
+      else { return }
+    } else {
+      guard task.piSessionID == nil else { return }
+    }
     try dropEmptyTask(id)
   }
 

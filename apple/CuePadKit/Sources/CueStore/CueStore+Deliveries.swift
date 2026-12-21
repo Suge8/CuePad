@@ -43,6 +43,10 @@ extension CueStore {
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
     }
     let now = stamp
+    var card = card
+    if card == nil, mode == .send || mode == .command, let session = target.ref, target.kind == .known(.piSession) {
+      card = try taskForWaking(session, at: now)
+    }
     var request = DeliveryRequest(
       id: id, content: content, target: target, hostID: host, mode: .known(mode), cardID: card,
       status: .known(.pending), reason: nil, handledBy: nil, createdAt: now, completedAt: nil, modifiedAt: now,
@@ -313,13 +317,18 @@ extension CueStore {
         """, [id, host], withdrawn: withdrawn)
   }
 
-  /// 删投送请求，交回删没删。`withdrawn`：是他撤回或划掉的；删的是开新会话的请求时，为它建的空任务没用上会话就一起删（`discardUnusedEmptyTask`）。
-  /// 重试换下旧的、过期清掉、删卡时撤回的不删任务。
+  /// 删投送请求，交回删没删。`withdrawn`：是他撤回或划掉的；为它建的空任务（开新会话的、对没有任务的已结束会话说话的）没用上就一起删
+  /// （`discardUnusedEmptyTask`）。重试换下旧的、过期清掉、删卡时撤回的不删任务。
   func removeDeliveries(where clause: String, _ arguments: [any SQLBindable], withdrawn: Bool = false) throws -> Bool {
-    let launched = try db.query(
-      "DELETE FROM deliveryRequests WHERE \(clause) RETURNING CASE WHEN mode = '\(DeliveryMode.start.rawValue)' THEN cardID END", arguments
-    ) { $0.uuidOrNil(0) }
-    if withdrawn { for card in Set(launched.compactMap(\.self)) { try discardUnusedEmptyTask(card) } }
-    return !launched.isEmpty
+    let removed = try db.query(
+      """
+      DELETE FROM deliveryRequests WHERE \(clause)
+      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END
+      """, arguments
+    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1)) }
+    if withdrawn {
+      for (card, waking) in removed { if let card { try discardUnusedEmptyTask(card, waking: waking) } }
+    }
+    return !removed.isEmpty
   }
 }
