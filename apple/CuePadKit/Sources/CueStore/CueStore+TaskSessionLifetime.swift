@@ -104,13 +104,15 @@ extension CueStore {
     try session.state.isWorking || session.waitsForCue(cueDuty()) || talking(to: session)
   }
 
-  /// 有话在路上，或刚送到、会话还没报上开工（送到在它这一状态之后）：等它接着这句话跑完这一轮再判。
+  /// 有话在路上，或刚送到、会话还没跟上（`caughtUp`）：等它接着这句话跑完这一轮再判。
   private func talking(to session: SessionState) throws -> Bool {
-    try db.first(
-      """
-      SELECT 1 FROM deliveryRequests WHERE targetRef = ? AND mode IN (\(sqlList(DeliveryMode.spoken)))
-        AND (status IN (\(DeliveryStatus.openSQL)) OR (status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt >= ?))
-      """, [session.sessionID, session.stateSince]) { _ in true } ?? false
+    try select(
+      DeliveryRequest.self,
+      where: """
+        targetRef = ? AND mode IN (\(sqlList(DeliveryMode.spoken)))
+          AND (status IN (\(DeliveryStatus.openSQL)) OR (status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt >= ?))
+        """, [session.sessionID, session.stateSince]
+    ).contains { $0.isOpen || !session.caughtUp(with: $0, at: timing.now()) }
   }
 
   /// 有东西等他看：在问他、出错、被打断、新回复没读、Cue 留给他回。
@@ -187,35 +189,54 @@ extension CueStore {
     try settleSession(sessionID)
   }
 
-  /// 规则 A 的"Cue 正要答，先不动"由这里接着判：在问他、题归 Cue 答的会话（`waitsForCue`，读的是当下的值班状态与档位）里，
-  /// Cue 不再答的（他关掉 Cue、Cue 出错、Cue 的 Mac 离线、档位改了）宿主当场再判：题归他了，按一轮停下来问他那样重开（`reopenForYou`）再归位。
-  /// 宿主 Mac 上的 App 起它，一直跟着；离线按在线记录到期算，到期时重读。从 `initial`（之前读到的 `sessionsWaitingForCue`）比起；
-  /// App 没开时发生的变化不在其中（那时 Mac 没开，启动时按 `need` 归位）。
-  public nonisolated func followCueDuty(from initial: Set<String>) async throws {
+  /// 宿主的会话里，判定随别的东西变、却没有写入它们的：
+  /// - 在问他、题归 Cue 答的（`waitsForCue`，读当下的值班状态与档位）：规则 A 的"Cue 正要答，先不动"。
+  /// - 话刚送到、还在等它开工的（`caughtUp`）：等过了宽限就算了结。
+  public struct HostWatch: Equatable, Sendable {
+    public var waitingForCue: Set<String> = []
+    public var catchingUp: Set<String> = []
+  }
+
+  /// 宿主 Mac 上的 App 起它，一直跟着 `HostWatch`（Cue 的 Mac 离线、送到之后的宽限都按到期时刻重读）：
+  /// 掉出"题归 Cue 答"、还在问他的（他关掉 Cue、Cue 出错、Cue 的 Mac 离线、档位改了），题归他了，按一轮停下来问他那样重开（`reopenForYou`）再归位；
+  /// 掉出"刚送到"的再归位。从 `initial`（之前读到的 `hostWatch`）比起；App 没开时发生的变化不在其中（那时这台 Mac 不在，启动时按 `need` 归位）。
+  public nonisolated func followHostedSessions(from initial: HostWatch) async throws {
     guard let host else { return }
-    var waiting = initial
-    for try await now in observe(after: initial, { try $0.sessionsWaitingForCue(on: host) }) {
-      let handed = waiting.subtracting(now)
-      waiting = now
-      if !handed.isEmpty { try await handOverFromCue(handed) }
+    var watched = initial
+    for try await now in observe(after: initial, { try $0.hostWatch(on: host) }) {
+      let handed = watched.waitingForCue.subtracting(now.waitingForCue)
+      let caught = watched.catchingUp.subtracting(now.catchingUp)
+      watched = now
+      if !handed.isEmpty || !caught.isEmpty { try await rejudge(handedFromCue: handed, caughtUp: caught) }
     }
   }
 
-  /// 宿主上在问他、题归 Cue 答的会话。`host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。
-  public func sessionsWaitingForCue(on host: String) throws -> Set<String> {
-    let duty = try cueDuty()
+  /// `host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。
+  public func hostWatch(on host: String) throws -> HostWatch {
+    let duty = try cueDuty(), now = timing.now()
     let asking = try select(SessionState.self, where: "+hostID = ? AND state = '\(WorkState.waitingForUser.rawValue)'", [host])
-    return Set(asking.filter { $0.waitsForCue(duty) }.map(\.sessionID))
+    let delivered = try select(
+      DeliveryRequest.self,
+      where: "hostID = ? AND mode IN (\(sqlList(DeliveryMode.spoken))) AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",
+      [host, now.addingTimeInterval(-DeliveryRequest.startGrace)])
+    let sessions = try sessionStates(delivered.compactMap(\.target.ref))
+    var watch = HostWatch(waitingForCue: Set(asking.filter { $0.waitsForCue(duty) }.map(\.sessionID)))
+    for request in delivered {
+      guard let id = request.target.ref, let session = sessions[id], session.hostID == host, !session.caughtUp(with: request, at: now) else { continue }
+      watch.catchingUp.insert(id)
+      expire(at: (request.completedAt ?? request.createdAt).addingTimeInterval(DeliveryRequest.startGrace))
+    }
+    return watch
   }
 
-  private func handOverFromCue(_ sessions: Set<String>) throws {
+  private func rejudge(handedFromCue handed: Set<String>, caughtUp caught: Set<String>) throws {
     try write {
       let duty = try cueDuty()
-      for id in sessions.sorted() {
+      for id in handed.sorted() {
         guard let session = try sessionState(id), session.state == .known(.waitingForUser), !session.waitsForCue(duty) else { continue }
         try reopenForYou(id)
-        try settleSession(id)
       }
+      for id in handed.union(caught).sorted() { try settleSession(id) }
     }
   }
 
