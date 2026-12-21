@@ -19,8 +19,13 @@ struct SessionBoardTests {
         _ id: String, title: String
     ) async throws -> SessionState {
         let recorder = try await rig.runtimeRecorder(on: Self.mac)
-        try await recorder.update(sessionID: id, state: .thinking, title: title, hosted: true)
-        try await recorder.update(sessionID: id, state: .settled, title: title, hosted: true)
+        #if os(macOS)
+        let process = SessionProcess.running(pid: getpid())
+        #else
+        let process = SessionProcess(pid: 1, startedAt: 1)
+        #endif
+        try await recorder.update(sessionID: id, state: .thinking, title: title, hosted: true, process: process)
+        try await recorder.update(sessionID: id, state: .settled, title: title, hosted: true, process: process)
         return try #require(try await store.sessionItems(sessionIDs: [id])[id]?.state)
     }
 
@@ -56,6 +61,13 @@ struct SessionBoardTests {
     private func expectSleeping(_ sessions: Set<String>) async throws {
         try await eventually("宿主请这几条随任务休眠：\(sessions.sorted())") {
             Set(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.compactMap(\.target.ref)) == sessions
+        }
+    }
+
+    /// 会话标题跟任务名由宿主对齐：Mac 上这台就是宿主，当场请；手机上是那台 Mac 收到卡的变化后请。
+    private func expectRenames(_ sessionID: String, _ names: [String]) async throws {
+        try await eventually("宿主把会话 \(sessionID) 改名成 \(names)") {
+            try await store.deliveryRequests(toSession: sessionID).compactMap(\.config?.name) == names
         }
     }
 
@@ -138,20 +150,17 @@ struct SessionBoardTests {
         let own = try await task(of: "s1")
         #expect(try await tasks().count == 1 && own.heading == "登录页白屏")
         #expect(try await names(own.id, "s1") == ["登录页白屏", "登录页白屏"])
-        #expect(try await store.deliveryRequests(toSession: "s1").compactMap(\.config?.name) == ["登录页白屏"])
+        try await expectRenames("s1", ["登录页白屏"])
 
         try await store.updateCard(own.id) { $0.body = "登录页白屏（Safari）\n先查缓存" }
-        workspace.leaveEditing(own.id, flush: nil, heading: "登录页白屏")
-        try await eventually("改名请求发出") {
-            try await store.deliveryRequests(toSession: "s1").compactMap(\.config?.name) == ["登录页白屏", "登录页白屏（Safari）"]
-        }
+        try await expectRenames("s1", ["登录页白屏", "登录页白屏（Safari）"])
         #expect(try await names(own.id, "s1") == ["登录页白屏（Safari）", "登录页白屏（Safari）"])
 
         let other = try await session("s2", title: "随便问问")
         try await workspace.rename(other, to: "问问部署")
         #expect(try await task(of: "s2").heading == "问问部署")
         #expect(try await tasks().count == 2)
-        #expect(try await store.deliveryRequests(toSession: "s2").compactMap(\.config?.name) == ["问问部署"])
+        try await expectRenames("s2", ["问问部署"])
 
         try await rig.runtimeRecorder(on: Self.mac).update(sessionID: "h1", state: .ended, title: "很早以前的")
         let history = try #require(try await store.sessionItems(sessionIDs: ["h1"])["h1"]?.state)

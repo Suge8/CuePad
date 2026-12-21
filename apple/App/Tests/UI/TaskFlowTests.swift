@@ -68,8 +68,9 @@ struct TaskFlowTests {
         let second = try await store.createTask("补重连用例", in: project.id)
         workspace.handOff(first.id, fresh: true)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
-        try await StateRecorder(store: store, hostID: "mac-other").update(
-            sessionID: "s1", state: .thinking, title: "atlas", projectID: project.id, launchToken: launch.launch?.token, hosted: true)
+        try await StateRecorder(store: store, hostID: TestApp.hostID).update(
+            sessionID: "s1", state: .thinking, title: "atlas", projectID: project.id, launchToken: launch.launch?.token, hosted: true,
+            process: SessionProcess.running(pid: getpid()))
         try await store.deleteDelivery(launch.id)
         rig.services.sessionFeed.apply(try await SessionFeed.Page.read(from: store), at: .always())
 

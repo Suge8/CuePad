@@ -154,11 +154,13 @@ import Testing
     let task = try await sb.store.createTask("关联已有会话")
     try await sb.store.setStatus(task.id, .inProgress)
     let started = try #require(try await sb.store.card(task.id)?.startedAt)
-    try await StateRecorder(store: sb.store, hostID: "mac-a").update(sessionID: "session-one", state: .thinking, title: "已有会话", hosted: true)
+    try await StateRecorder(store: sb.store, hostID: "mac-a").update(
+      sessionID: "session-one", state: .thinking, title: "已有会话", hosted: true, process: SessionProcess.running(pid: getpid()))
     let id = task.id.uuidString
-    #expect((await sb.run("task", "bind", id, "session-one")).code == 0)
+    let onHost = [CueStore.hostEnvironmentKey: "mac-a"]
+    #expect((await sb.run("task", "bind", id, "session-one", environment: onHost)).code == 0)
     #expect(try await sb.store.card(task.id)?.piSessionID == "session-one")
-    #expect((await sb.run("task", "bind", id, "session-one")).code == 0)
+    #expect((await sb.run("task", "bind", id, "session-one", environment: onHost)).code == 0)
     #expect(try await sb.store.card(task.id)?.startedAt == started)
     #expect(try await sb.store.deliveryRequests().map(\.config?.name) == ["关联已有会话"], "不发正文，只把名字推给会话")
     #expect((await sb.run("task", "unbind", id)).code == 0)

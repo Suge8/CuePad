@@ -110,7 +110,6 @@ extension CueStore {
       try requireSessionFree(sessionID, for: task)
       _ = try reviseSessionBinding(task, explicit: true)
       try linkCardInTransaction(task, toSession: sessionID, at: stamp)
-      try pushTaskName(to: sessionID)
     }
   }
 

@@ -86,9 +86,11 @@ public struct AgentCapabilities: OptionSet, Sendable, Hashable {
 
   public static let images = AgentCapabilities(rawValue: 1 << 0)
   public static let retry = AgentCapabilities(rawValue: 1 << 1)
+  /// 能给会话改名（`SessionConfig.name`）：Antigravity 的 ACP 没有改名。
+  public static let rename = AgentCapabilities(rawValue: 1 << 2)
 
   public static func of(_ agent: AgentKind, model: ModelOption?) -> AgentCapabilities {
-    var capabilities: AgentCapabilities = agent == .pi ? [.images, .retry] : .images
+    var capabilities: AgentCapabilities = agent == .pi ? [.images, .retry, .rename] : agent == .agy ? .images : [.images, .rename]
     if model?.acceptsImages == false { capabilities.remove(.images) }
     return capabilities
   }

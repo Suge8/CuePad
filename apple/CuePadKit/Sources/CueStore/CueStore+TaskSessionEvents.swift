@@ -1,16 +1,18 @@
 import Foundation
 
 extension CueStore {
-  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）。
+  /// 卡与投送的变化（含顶层任务改名：会话标题跟着）、会话读到的新一轮（有了新回复就是在用）记下牵涉的任务（`task`）与会话（`session`），
+  /// 写完时由宿主对这些会话重新判（`settleSession`）。
   /// 不设主键靠 `INSERT OR IGNORE` 去重：外层语句是 upsert（同步写入）时，触发器里的 OR IGNORE 让位给外层的冲突处理，重复就报错。
   static let taskSessionEvents = """
     CREATE TEMP TABLE taskSessionEvents (task TEXT, session TEXT);
     CREATE TEMP TRIGGER taskSessionCardInserted AFTER INSERT ON main.cards
     WHEN NEW.todoAt IS NOT NULL
     BEGIN INSERT INTO taskSessionEvents VALUES (NEW.id, NEW.piSessionID); END;
-    CREATE TEMP TRIGGER taskSessionCardChanged AFTER UPDATE OF completedAt, archivedAt, deletedAt, parentID, projectID, sortKey, piSessionID ON main.cards
+    CREATE TEMP TRIGGER taskSessionCardChanged AFTER UPDATE OF completedAt, archivedAt, deletedAt, parentID, projectID, sortKey, piSessionID, body, isPinned ON main.cards
     WHEN NEW.todoAt IS NOT NULL AND (OLD.completedAt IS NOT NEW.completedAt OR OLD.archivedAt IS NOT NEW.archivedAt OR OLD.deletedAt IS NOT NEW.deletedAt
-      OR OLD.parentID IS NOT NEW.parentID OR OLD.projectID IS NOT NEW.projectID OR OLD.sortKey IS NOT NEW.sortKey OR OLD.piSessionID IS NOT NEW.piSessionID)
+      OR OLD.parentID IS NOT NEW.parentID OR OLD.projectID IS NOT NEW.projectID OR OLD.sortKey IS NOT NEW.sortKey OR OLD.piSessionID IS NOT NEW.piSessionID
+      OR (NEW.parentID IS NULL AND (OLD.body IS NOT NEW.body OR OLD.isPinned IS NOT NEW.isPinned)))
     BEGIN
       INSERT INTO taskSessionEvents VALUES (NEW.id, NEW.piSessionID);
       INSERT INTO taskSessionEvents VALUES (OLD.parentID, OLD.piSessionID);

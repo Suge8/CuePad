@@ -35,7 +35,6 @@ extension CueStore {
       }
       if content.launchToken != nil { try claimLaunchedCards() }
       try concludeRound(of: sessionID, after: previous)
-      if record.canEnd, previous == .ended { try pushTaskName(to: sessionID) }
       try dropUnusedCatalogs(host: hostID)
     }
   }
