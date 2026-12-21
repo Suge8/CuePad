@@ -3,7 +3,7 @@ import Foundation
 
 /// 任务是主体，会话是做它的那段对话：
 /// - 活着的会话一定有任务（`fillTask`，只由宿主补；挂过任务、手上只剩关掉了的事的随任务休眠）；
-/// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，它那件空的由宿主收，`dropShadowedEmptyTasks`）；
+/// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，多出来的由宿主收，`tidyTasks`）；
 /// - 会话的标题跟着任务的名字（`alignedTitle`，只由宿主在接上进程、一轮开始时对齐）。
 extension CueStore {
   /// 宿主为要补任务的会话（`need` 判 `.fill`）在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）。
@@ -72,7 +72,7 @@ extension CueStore {
     "(\(alias).parentID IS NULL AND NOT \(hasContent(id: "\(alias).id", body: "\(alias).body", pinned: "\(alias).isPinned")))"
   }
 
-  /// 被同一条会话上一件有名的没做完任务盖住的空任务（`emptyTask`）：宿主还没收（`dropShadowedEmptyTasks`）、宿主不在线时，
+  /// 被同一条会话上一件有名的没做完任务盖住的空任务（`emptyTask`）：宿主还没收（`tidyTasks`）、宿主不在线时，
   /// 各台都只认有名的那件，空的不出卡、不计数、不算归属（`taskOnBoard`）。
   static let shadowedEmptyTasks = """
     SELECT e.id FROM cards e WHERE e.piSessionID IS NOT NULL AND e.todoAt IS NOT NULL AND e.completedAt IS NULL AND e.deletedAt IS NULL
@@ -81,12 +81,34 @@ extension CueStore {
           AND n.deletedAt IS NULL AND n.archivedAt IS NULL AND NOT \(emptyTask("n")))
     """
 
-  /// 宿主收掉被有名任务盖住的空任务（`shadowedEmptyTasks`）。
-  func dropShadowedEmptyTasks(of sessionID: String) throws {
+  /// 宿主让一条会话同一时刻只挂一件没做完的顶层任务（规则 3），按它手上的数据收：
+  /// - 被有名任务盖住的空任务（`shadowedEmptyTasks`）收进回收站；
+  /// - 还挂着几件有名的（内容赢之后救回来的那件仍挂着会话；数据没同步的设备并入、带卡说话，宿主照挂不再判占用）：留下归属的那一件
+  ///   （与读取处 `sessionOwners` 挑的同一件），其余解绑，卡还在、只是不再挂这条会话；
+  /// - 还挂着几件空的（只来自旧数据）：留归属的那件，其余收走。
+  func tidyTasks(of sessionID: String) throws {
     let shadowed = try db.query("SELECT id FROM (\(Self.shadowedEmptyTasks)) WHERE id IN (SELECT id FROM cards WHERE piSessionID = ?)", [sessionID]) {
       $0.uuid(0)
     }
     for id in shadowed { try dropEmptyTask(id) }
+    let holders = try holders(of: sessionID)
+    guard holders.count > 1, let kept = try sessionOwners([sessionID])[sessionID]?.task.id else { return }
+    for holder in holders where holder.id != kept {
+      if try isEmptyTask(holder) {
+        try dropEmptyTask(holder.id)
+      } else {
+        try releaseSession(sessionID, from: holder.id)
+      }
+    }
+  }
+
+  /// `task`（连同子任务）不再挂这条会话：会话记进用过的（`formerSessionIDs`），绑定换一版，压过别处旧的绑定。
+  private func releaseSession(_ sessionID: String, from task: UUID) throws {
+    let leaves = try db.query("SELECT id FROM cards WHERE piSessionID = ?1 AND id IN (\(Self.subtree(from: "SELECT ?2")))", [sessionID, task]) { $0.uuid(0) }
+    for leaf in leaves {
+      _ = try reviseSessionBinding(leaf, explicit: true)
+      try db.run("UPDATE cards SET \(Self.keepingFormerSession("NULL")), piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, leaf])
+    }
   }
 
   /// 自动删空任务一律走回收站（`trashRow`），不清除：别的设备可能正给它起名、加步骤，合并时有内容的一边赢（`keepingContent`）。
@@ -106,7 +128,7 @@ extension CueStore {
     return Set(try sessions.filter { try taskHolding($0, besides: task) != nil })
   }
 
-  /// 会话要挂到 `task` 上之前：占着它的是别的有名任务就拒绝，出路是先做完它或开新会话；占着的是空任务就照挂，那件由宿主收（`dropShadowedEmptyTasks`）。
+  /// 会话要挂到 `task` 上之前：占着它的是别的有名任务就拒绝，出路是先做完它或开新会话；占着的是空任务就照挂，那件由宿主收（`tidyTasks`）。
   func requireSessionFree(_ sessionID: String, for task: UUID) throws {
     if let holder = try taskHolding(sessionID, besides: task) { throw CueStoreError.sessionTaken(TaskName(task: holder, session: nil).title) }
   }

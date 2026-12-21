@@ -121,11 +121,12 @@ extension CueStore {
     return try session.isUnread(sessionMarks(session.sessionID), at: timing.now()) || session.awaitsReply(cueDuty())
   }
 
-  /// 宿主让会话归位：收掉被有名任务盖住的空任务（规则 3）；按 `need` 请随任务休眠、或把又有事做的那条作罢（规则 A）、
+  /// 宿主让会话归位：一条会话只留一件事（`tidyTasks`，规则 3，结束了的会话也收）；活着的按 `need` 请随任务休眠、或把又有事做的那条作罢（规则 A）、
   /// 或补一件任务（`fillTask`，规则 2）。不是这台 Mac 的会话不碰。
   func settleSession(_ sessionID: String) throws {
-    guard let host, let session = try sessionState(sessionID), session.hostID == host, session.canEnd else { return }
-    try dropShadowedEmptyTasks(of: sessionID)
+    guard let host, let session = try sessionState(sessionID), session.hostID == host else { return }
+    try tidyTasks(of: sessionID)
+    guard session.canEnd else { return }
     switch try need(of: session) {
     case .sleep: try requestTaskSleep(session)
     case .keep: try dropTaskSleeps(of: sessionID)
