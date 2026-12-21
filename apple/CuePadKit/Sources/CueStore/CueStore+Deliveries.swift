@@ -130,13 +130,21 @@ extension CueStore {
     return Dictionary(requests.compactMap { request in request.cardID.map { ($0, request) } }, uniquingKeysWith: { newer, _ in newer })
   }
 
-  /// 删掉任务卡时，为它开会话的请求还没被 Mac 领走、撤得回的一并撤回（那句话先写回卡上，撤销删除时还在）；
-  /// 撤不回的照常开，开出来的会话随任务收尾。
+  /// 删掉任务卡时，为它开会话的请求还没被 Mac 领走的一并撤回，那句话写回卡上（撤销删除时还在）。这台撤不掉的（已传上去、不在这台执行）
+  /// 发一条带着这张卡的撤回（`settleWithdrawal`）：Mac 先办撤回再领开会话的请求；撤回到时已被领走、会话已开出来的，随任务收尾（规则 A）。
   func withdrawUnclaimedLaunches(of card: UUID) throws {
     let launches = try select(
       DeliveryRequest.self, where: "cardID = ? AND mode = '\(DeliveryMode.start.rawValue)' AND status IN (\(DeliveryStatus.waitingSQL)) AND handledBy IS NULL",
       [card])
-    for launch in launches where try removeUnstartedDelivery(launch.id, locallyOn: host) { try revertLaunch(launch) }
+    for launch in launches {
+      let removed = try removeUnstartedDelivery(launch.id, locallyOn: host)
+      try revertLaunch(launch)
+      let content = launch.id.uuidString.lowercased()
+      guard !removed, try select(
+        DeliveryRequest.self, where: "mode = '\(DeliveryMode.withdraw.rawValue)' AND content = ? AND status IN (\(DeliveryStatus.openSQL))", [content]
+      ).isEmpty else { continue }
+      _ = try insertDelivery(content, to: launch.target, on: launch.hostID, mode: .withdraw, card: card, cue: false)
+    }
   }
 
   /// 开会话的请求没开出会话（没开成、或删卡时撤回）：为它开的那件任务回到待办（撤掉这次开工记的开始时间），

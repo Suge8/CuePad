@@ -1,19 +1,24 @@
 import CueText
 import Foundation
 
-extension CueStore {
-  public func wantsSuggestedName(_ sessionID: String) throws -> Bool {
-    guard try latestRenames(to: [sessionID]).isEmpty else { return false }
-    return try !tasks(boundTo: sessionID).contains { $0.task.piSessionID == sessionID && !$0.task.heading.isEmpty }
-  }
+/// 这条会话的标题该从哪来（`CueStore.titling`）。
+public enum SessionTitling: Equatable, Sendable {
+  /// 它那件事（顶层任务）有名字：对齐到它（`Bridge.alignTitle`），不自动起名。
+  case task(String)
+  /// 那件事还没起名、也没人请过改名：由 Agent 按第一句话起名（`SessionNamer`），不对齐。
+  case suggested
+}
 
-  /// 宿主对齐会话标题时它该叫的名字：它那件事（顶层任务）的名字。只在两个时机问，都在宿主的 Mac 上直接改：接上或恢复它的进程时、
-  /// 把一句话交给它之前（一轮开始）；任务改名本身不触发，Agent 那边的标题到下一轮才跟上（界面上的名字本来就取任务名）。
-  /// 不是这台的会话、正要休眠、这家不能改名（`AgentCapabilities.rename`）、事没起名时为 nil。
-  public func alignedTitle(of sessionID: String) throws -> String? {
+extension CueStore {
+  /// 这条会话该叫什么，只在这一处定，对齐标题与自动起名都问它、按条件互斥，不靠谁先跑完。宿主在三个时机对齐，都在它的 Mac 上直接改：
+  /// 接上或恢复它的进程时、把一句话交给它之前（一轮开始）、一轮停下时（记下停下、发通知之前：这一轮中途才到的改名，通知里已是新名字）；
+  /// 任务改名本身不触发，Agent 那边的标题到下一次才跟上（界面上的名字本来就取任务名）。
+  /// 不是这台的会话、正要休眠、这家不能改名（`AgentCapabilities.rename`）时为 nil。
+  public func titling(of sessionID: String) throws -> SessionTitling? {
     guard let host, let session = try sessionState(sessionID), session.hostID == host, session.capabilities.contains(.rename),
-      try !ending(sessionID), let owner = try sessionOwners([sessionID])[sessionID] else { return nil }
-    let title = CueSummary.plainTitle(of: owner.task.body)
-    return title.isEmpty ? nil : CueName.clipped(title)
+      try !ending(sessionID) else { return nil }
+    let title = try sessionOwners([sessionID])[sessionID].map { CueSummary.plainTitle(of: $0.task.body) } ?? ""
+    if !title.isEmpty { return .task(CueName.clipped(title)) }
+    return try latestRenames(to: [sessionID]).isEmpty ? .suggested : nil
   }
 }

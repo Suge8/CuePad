@@ -113,7 +113,7 @@ extension TaskFlowTests {
     }
 
     @Test(arguments: ["promote", "borrow"])
-    func 你恢复使用的会话_别的任务删除时不结束_借给的那件你点完成才休眠(path: String) async throws {
+    func 你恢复使用的会话_那件已交给别的会话_答完就休眠_借给的那件你点完成才休眠(path: String) async throws {
         let workspace = Workspace(services: rig.services)
         try await rig.offersPi()
         let parent = try await workspace.createTask("准备发布", in: Project.defaultID)
@@ -146,7 +146,7 @@ extension TaskFlowTests {
         }
         let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) && $0.target.ref == ext.sessionID }
         if path == "promote" {
-            #expect(ends.isEmpty)
+            #expect(ends.count == 1, "它的那件交给了 s2：他接着说的这句答完就随之休眠，不等别的任务删除")
         } else {
             #expect(ends.count == 1, "并进来的那件做完，会话随之休眠")
         }

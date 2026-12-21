@@ -77,6 +77,7 @@ extension CueStore {
 
   private func linkExactCardInTransaction(_ id: UUID, toSession session: String, at now: Date) throws {
     guard let card = try find(Card.self, id), card.piSessionID != session else { return }
+    if let former = card.piSessionID, card.isTask { try putMark(.sessionLeft(former, own: false), at: now) }
     try db.run(
       """
       UPDATE cards SET \(Self.keepingFormerSession("?1")), piSessionID = ?1, modifiedAt = ?2
@@ -118,6 +119,7 @@ extension CueStore {
       let card = try requireLeaf(task)
       guard card.piSessionID != nil || card.sessionBindingRevision?.explicit != true else { return }
       _ = try reviseSessionBinding(task, explicit: true)
+      if let former = card.piSessionID { try putMark(.sessionLeft(former, own: true), at: stamp) }
       try db.run("UPDATE cards SET \(Self.keepingFormerSession("NULL")), piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, task])
     }
   }

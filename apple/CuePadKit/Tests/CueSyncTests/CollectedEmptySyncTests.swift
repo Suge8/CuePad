@@ -1,0 +1,73 @@
+import CueStore
+import Foundation
+import Testing
+
+@testable import CueSync
+
+/// 回收站与宿主自动收的空卡：回收站不列它们，"清空"不清它们，它们进回收站七天后由宿主清掉。
+@Suite struct CollectedEmptySyncTests {
+  let clock = ManualTiming()
+  let devices = try! HostAndPhone()
+  var mac: Rig { devices.mac }
+  var phone: Rig { devices.phone }
+
+  /// 审查 review-sync 第五轮发现 2：宿主收进回收站之后，用户在 Mac 上清空回收站（回收站列表里看不到这件，但照样清除）；手机还没拉到，给它起了名。
+  /// 手机先拉：墓碑无条件删掉本机没推出去的改动，名字没了。
+  @Test func 清空回收站时手机正给收掉的空任务起名_先拉_名字留着() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    _ = try await devices.hostBindsNamedTask()
+    #expect(try await mac.store.trashedCards().allSatisfy { $0.id != empty }, "回收站不列它")
+    try await mac.store.emptyTrash()
+    try await devices.push(mac)
+
+    try await phone.store.updateCard(empty) { $0.body = "修登录页" }
+    try await devices.pull(phone)
+    try await devices.push(phone)
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(empty)
+      #expect(card?.body == "修登录页", "刚起的名字被清除盖掉了：\(String(describing: card))")
+    }
+  }
+
+  /// 同上，手机先推：服务器回 unknownItem，手机丢掉元数据当新记录重建，那件带着会话的绑定回来，会话又挂两件。
+  @Test func 清空回收站时手机正给收掉的空任务起名_先推_会话只挂一件() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    _ = try await devices.hostBindsNamedTask()
+    try await mac.store.emptyTrash()
+    try await devices.push(mac)
+
+    try await phone.store.updateCard(empty) { $0.body = "修登录页" }
+    try await devices.push(phone)
+    try await devices.push(phone)
+    try await devices.sync()
+
+    let kept = try await mac.store.card(empty)
+    let open = try await devices.openTasks(of: "s1", on: mac)
+    let bodies = open.map(\.body)
+    #expect(open.count == 1, "名字 \(String(describing: kept?.body))，会话挂着 \(bodies)")
+  }
+
+  /// 回收站里看不见的空任务（宿主自动收的）自己到期清：宿主在每天的清理里清掉进回收站超过 7 天的，不到期的留着；手机上不清。
+  @Test func 宿主自动收的空任务_进回收站七天后由宿主清掉() async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    _ = try await devices.hostBindsNamedTask()
+    #expect(try await mac.store.card(empty)?.deletedAt != nil)
+    try await devices.sync()
+    try await phone.store.purgeCollectedEmptyTasks()
+    try await mac.store.purgeCollectedEmptyTasks()
+    #expect(try await mac.store.card(empty) != nil, "不到七天：留着")
+    clock.advance(.seconds(CueStore.collectedEmptyLifetime + 1))
+    try await phone.store.purgeCollectedEmptyTasks()
+    #expect(try await phone.store.card(empty) != nil, "手机上不清")
+    try await mac.store.purgeCollectedEmptyTasks()
+    #expect(try await mac.store.card(empty) == nil)
+    try await devices.sync()
+    #expect(try await phone.store.card(empty) == nil, "清除随同步到手机")
+    #expect(try await devices.openTasks(of: "s1", on: mac).count == 1, "会话照旧挂着有名的那件")
+  }
+}
