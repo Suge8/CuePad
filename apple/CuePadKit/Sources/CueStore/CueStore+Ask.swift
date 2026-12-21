@@ -18,6 +18,7 @@ public enum AskNote {
 }
 
 /// `cuepad ask` 不发的原因。安全边界在这里，不在收件方的自觉上：收件的 Agent 有完整的工具，它照不照做只是约定。
+/// 发问方这一侧同样只是约定：同一用户的任何进程都能直接写资料库，这些检查只拦得住走 `cuepad ask` 的 Agent。
 public enum AskRefusal: Error, Equatable {
   /// 这条命令不在它说的那条会话的 Agent 进程之下跑（会话的环境变量可以改，进程认不错）
   case notInSession(String)
