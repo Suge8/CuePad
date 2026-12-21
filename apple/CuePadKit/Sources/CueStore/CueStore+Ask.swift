@@ -189,7 +189,9 @@ extension CueStore {
       reply.stage = !window.isEmpty ? .answered : waitedForReply(since: next.at) ? .noAnswer : .working
       return reply
     }
-    guard let session, session.stateSince > landed.at, let state = session.state.known else {
+    // 状态晚于这句落进对话，或这句开的那一轮已经开工（开轮投送交出时就记下，要看开工时刻）：同一毫秒里落下、开工、答完、歇下时只认得后一条
+    let started = session?.turnOpener?.delivery == id && (session?.turnStartedAt ?? .distantPast) >= landed.at
+    guard let session, started || session.stateSince > landed.at, let state = session.state.known else {
       reply.stage = .working
       return reply
     }
