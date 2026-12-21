@@ -19,7 +19,10 @@ extension ACPSession: HostedSession {
                 config.executable, environment: config.launchEnvironment(adding: setup.environment), directory: config.workingDirectory, timing: config.timing)
             brainSetup = (config, setup)
             try await openBrain()
-            try await configure(model: config.model, effort: config.effort)
+            do { try await configure(model: config.model, effort: nil) } catch HostedSessionError.rejected(let message) {
+                throw HostedSessionError.modelUnusable(message)
+            }
+            try await configure(model: nil, effort: config.effort)
         } catch {
             await brain.abandon(stop())
             throw error
