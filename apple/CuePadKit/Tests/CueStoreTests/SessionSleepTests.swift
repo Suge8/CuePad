@@ -55,6 +55,59 @@ import Testing
     #expect(try await ends("x").count == 1)
   }
 
+  private let asking = Question(promptID: "p-1", kind: .confirm, text: "先修哪一个？")
+
+  /// 会话做完过一件旧事，之后挂上修登录（`how` 决定修登录怎么离开它：解绑，或交给另一条会话 y）。
+  private func sessionThatFinishedOldWork(then how: String, while state: WorkState) async throws -> (recorder: StateRecorder, old: UUID) {
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let old = try await store.createTask("旧事")
+    let task = try await store.createTask("修登录")
+    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await store.bindSession("x", to: old.id)
+    try await store.setStatus(old.id, .done)
+    try await store.bindSession("x", to: task.id)
+    #expect(try await ends("x").isEmpty)
+    try await recorder.update(sessionID: "x", state: state, question: state == .waitingForUser ? asking : nil)
+    if how == "unbind" { try await store.unbindSession(from: task.id) } else { try await store.bindSession("y", to: task.id) }
+    return (recorder, old.id)
+  }
+
+  /// 审查 review-life 第五轮发现 2a：最近那件被解绑、它正在问他：会话自成一件事，补一件，不休眠。
+  @Test func 解绑时会话正在问他_它早先做完过别的事_不该随之休眠() async throws {
+    _ = try await sessionThatFinishedOldWork(then: "unbind", while: .waitingForUser)
+    #expect(try await ends("x").isEmpty, "x 正在问他，被请随任务休眠")
+    let own = try #require(try await store.sessionOwners(["x"])["x"]?.task, "x 在用（在问他），却没有任务")
+    #expect(own.body.isEmpty)
+  }
+
+  /// 审查 review-life 第五轮发现 2b：最近那件被解绑、它在干活：当场补一件；停下来问他时进等你的是补的那件，不重开早先做完的旧事。
+  @Test func 解绑时会话在干活_停下来问他_不该重开它早先做完的另一件事() async throws {
+    let (recorder, old) = try await sessionThatFinishedOldWork(then: "unbind", while: .thinking)
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
+    #expect(try await store.card(old)?.status == .done, "问的是修登录那件的事，早先做完的旧事被重开、进了等你")
+    #expect(try await store.sessionOwners(["x"])["x"]?.task.body.isEmpty == true)
+  }
+
+  /// 最近那件交给了别的会话：在干活就等这一轮停下；停下来问他也休眠，不重开早先做完的旧事。
+  @Test func 交走时会话在干活_停下来问他_休眠_不重开旧事() async throws {
+    let (recorder, old) = try await sessionThatFinishedOldWork(then: "hand", while: .thinking)
+    #expect(try await ends("x").isEmpty, "在干活：等这一轮停下")
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
+    #expect(try await store.card(old)?.status == .done)
+    #expect(try await ends("x").count == 1, "这件事已经不归它：停下来要人看也休眠")
+    #expect(try await store.sessionOwners(["x"])["x"]?.task.id == old, "不补，它名下只有做完的旧事")
+  }
+
+  /// 最近那件被解绑、它闲着：休眠；他随后不带卡对它说话，不重开早先做完的旧事（会话又在用了，宿主给它补一件）。
+  @Test func 解绑后闲着的会话休眠_他再对它说话_不重开旧事() async throws {
+    let (_, old) = try await sessionThatFinishedOldWork(then: "unbind", while: .settled)
+    #expect(try await ends("x").count == 1)
+    _ = try await store.requestDelivery("还有个问题", to: target("x"), on: "mac")
+    #expect(try await store.card(old)?.status == .done, "说话只重开最近离开它的、做完的那件")
+    #expect(try await ends("x").filter(\.isOpen).isEmpty, "又在用：随任务休眠作罢")
+    #expect(try await store.sessionOwners(["x"])["x"]?.task.body.isEmpty == true, "补一件")
+  }
+
   @Test(arguments: ["settled", "error", "interrupted"])
   func Cue叫醒做完的事的会话_这一轮不论怎么收场都有人收(ending: String) async throws {
     let recorder = try await store.runtimeRecorder(on: "mac")

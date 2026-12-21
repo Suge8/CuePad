@@ -6,12 +6,12 @@ import Foundation
 /// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，它那件空的由宿主收，`dropShadowedEmptyTasks`）；
 /// - 会话的标题跟着任务的名字（`alignedTitle`，只由宿主在接上进程、一轮开始时对齐）。
 extension CueStore {
-  /// 宿主为要补任务的会话（`needsTask`）在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）。
+  /// 宿主为要补任务的会话（`need` 判 `.fill`）在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）。
   /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。
   /// 补的那件不算进展：待办与开始的时间取会话自己最近一轮的时间（没有就取它开出来的时间），且不晚于项目现在的进展（`projectProgress`），
   /// 项目先后不动。
   func fillTask(of session: SessionState) throws {
-    guard try needsTask(session), try !awaitsLaunchCard(session) else { return }
+    guard try !awaitsLaunchCard(session) else { return }
     let project = try liveProject(session.projectID)
     let round = [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
     let progress = try db.first("SELECT \(Self.projectProgress("projects")) FROM projects WHERE id = ?", [project]) { $0.date(0) } ?? round
