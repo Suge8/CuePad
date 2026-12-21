@@ -3,7 +3,7 @@ import Foundation
 
 /// 任务是主体，会话是做它的那段对话：
 /// - 在用的会话一定有任务（`fillTask`，只由宿主补）；
-/// - 一条会话同一时刻只属于一件顶层任务（`takeSession`）；
+/// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，它那件空的由宿主收，`dropShadowedEmptyTasks`）；
 /// - 会话的标题跟着任务的名字（`pushTaskName`）。
 extension CueStore {
   /// 宿主为在用（`inUse`）、手上却没有自己的任务（`ownsTask`）的会话在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）：
@@ -44,26 +44,59 @@ extension CueStore {
     return nil
   }
 
+  /// "空任务"只有这一个定义：没做完、正文去掉空白后为空（只有一张图不算空）、没有任何子卡（含回收站里的、灵感）、没置顶、没有 Cue 定时的顶层任务。
+  static func emptyTask(_ alias: String) -> String {
+    """
+    (\(alias).parentID IS NULL AND \(alias).isPinned = 0 AND TRIM(\(alias).body, char(32, 9, 10, 13)) = ''
+      AND NOT EXISTS (SELECT 1 FROM cards k WHERE k.parentID = \(alias).id)
+      AND NOT EXISTS (SELECT 1 FROM cueLines WHERE taskID = \(alias).id AND \(scheduled)))
+    """
+  }
+
+  /// 被同一条会话上一件有名的没做完任务盖住的空任务（`emptyTask`）：宿主还没收（`dropShadowedEmptyTasks`）、宿主不在线时，
+  /// 各台都只认有名的那件，空的不出卡、不计数、不算归属（`taskOnBoard`）。
+  static let shadowedEmptyTasks = """
+    SELECT e.id FROM cards e WHERE e.piSessionID IS NOT NULL AND e.todoAt IS NOT NULL AND e.completedAt IS NULL AND e.deletedAt IS NULL
+      AND e.archivedAt IS NULL AND \(emptyTask("e")) AND EXISTS (
+        SELECT 1 FROM cards n WHERE n.piSessionID = e.piSessionID AND n.id <> e.id AND n.todoAt IS NOT NULL AND n.completedAt IS NULL
+          AND n.deletedAt IS NULL AND n.archivedAt IS NULL AND NOT \(emptyTask("n")))
+    """
+
+  /// 宿主收掉被有名任务盖住的空任务（`shadowedEmptyTasks`）。
+  func dropShadowedEmptyTasks(of sessionID: String) throws {
+    let shadowed = try db.query("SELECT id FROM (\(Self.shadowedEmptyTasks)) WHERE id IN (SELECT id FROM cards WHERE piSessionID = ?)", [sessionID]) {
+      $0.uuid(0)
+    }
+    for id in shadowed { try dropEmptyTask(id) }
+  }
+
+  /// 自动删空任务一律走回收站（`trashRow`），不清除：别的设备可能正给它起名、加步骤，合并时有内容的一边赢（`keepingContent`）。
+  /// 只有从没上传过的直接清除（别处没有它）。回收站列表不列空任务（`trashedCards`）。
+  private func dropEmptyTask(_ id: UUID) throws {
+    guard let task = try find(Card.self, id), task.deletedAt == nil else { return }
+    if try db.first("SELECT 1 FROM syncRecords WHERE recordName = ?", [id], { _ in true }) == nil {
+      _ = try purgeCards(where: "id = ?", [id])
+    } else {
+      _ = try trashRow(task, at: stamp)
+    }
+  }
+
   /// 交不了 `task` 的会话：正在做别的有名任务（`taskHolding`），挂上去必然被拒。
   public func sessionsTaken(besides task: UUID) throws -> Set<String> {
     let sessions = try db.query("SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND \(Self.taskOpen)") { $0.text(0) }
     return Set(try sessions.filter { try taskHolding($0, besides: task) != nil })
   }
 
-  /// 会话要挂到 `task` 上之前：占着它的别的顶层任务是空的就并入（删掉那件空任务）；有名字的就拒绝，出路是先做完它或开新会话。
-  func takeSession(_ sessionID: String, for task: UUID) throws {
-    let target = try top(of: task)
-    for holder in try holders(of: sessionID) where holder.id != target {
-      guard try isEmptyTask(holder) else { throw CueStoreError.sessionTaken(TaskName(task: holder, session: nil).title) }
-      _ = try purgeCards(where: "id = ?", [holder.id])
-    }
+  /// 会话要挂到 `task` 上之前：占着它的是别的有名任务就拒绝，出路是先做完它或开新会话；占着的是空任务就照挂，那件由宿主收（`dropShadowedEmptyTasks`）。
+  func requireSessionFree(_ sessionID: String, for task: UUID) throws {
+    if let holder = try taskHolding(sessionID, besides: task) { throw CueStoreError.sessionTaken(TaskName(task: holder, session: nil).title) }
   }
 
   /// 他撤回或划掉了开新会话的请求（`removeDeliveries`）：为它建的空任务没用上会话、也没别的投送指着它，就一起删掉。已在回收站的留着（还能撤销）。
   func discardUnusedEmptyTask(_ id: UUID) throws {
-    guard let task = try find(Card.self, id), task.parentID == nil, task.deletedAt == nil, task.piSessionID == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
+    guard let task = try find(Card.self, id), task.deletedAt == nil, task.piSessionID == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
       try db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [id], { _ in true }) == nil else { return }
-    _ = try purgeCards(where: "id = ?", [id])
+    try dropEmptyTask(id)
   }
 
   private func holders(of sessionID: String) throws -> [Card] {
@@ -72,8 +105,7 @@ extension CueStore {
   }
 
   private func isEmptyTask(_ task: Card) throws -> Bool {
-    guard CueSummary.plainTitle(of: task.body).isEmpty else { return false }
-    return try db.first("SELECT 1 FROM cards WHERE parentID = ? AND todoAt IS NOT NULL AND deletedAt IS NULL", [task.id]) { _ in true } == nil
+    try db.first("SELECT 1 FROM cards c WHERE c.id = ? AND \(Self.emptyTask("c"))", [task.id]) { _ in true } ?? false
   }
 
   /// 把会话归属的那件事的名字推给会话当标题：一样（含在途的改名）就不推；事没起名、会话已休眠或正要休眠时不推（不为改名叫醒它）。
