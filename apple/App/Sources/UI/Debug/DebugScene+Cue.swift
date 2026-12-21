@@ -27,7 +27,6 @@ extension DebugScene {
             let tasks = try await store.tasks(.todo, .inProgress, .done).flatMap(\.tasks)
             func task(_ prefix: String) -> Card? { tasks.first { $0.parentID == nil && $0.body.hasPrefix(prefix) } }
             let order = task(String(localized: "发言轮次乱序", table: "Demo")), importing = task(String(localized: "导入旧数据时保留回收站", table: "Demo")), panel = task(String(localized: "README 截图换成 Swift 版", table: "Demo"))
-            if let importing { try await store.linkCard(importing.id, toSession: "billing") }
             if let panel { try await store.linkCard(panel.id, toSession: "notes") }
             let evidence = try await seedEvidence(store, session: "notes", title: String(localized: "README 截图（浅色）", table: "Demo"), png: readmePNG())
             _ = try await store.requestDelivery(
@@ -39,7 +38,7 @@ extension DebugScene {
                 try await store.markCueMessagesDelivered([message.id])
             }
             try await store.seed(cueLines: demoMemory)
-            if args.longChat { try await seedLongCueChat(you: you, store: store) }
+            if args.longChat { try await seedLongCueChat(store: store) }
             try await you(String(localized: "圆桌那个 5 人以上乱序的 bug 交给你，修好之后部署到预发", table: "Demo"))
             try await store.recordCueRound(nil, startedAt: .now, answersYou: true, tools: process(
                 step(.read, String(localized: "看板", table: "Demo")), step(.add, String(localized: "建任务「发言轮次乱序」", table: "Demo"), order), step(.other, String(localized: "改「发言轮次乱序」", table: "Demo"), order), step(.start, String(localized: "开工「发言轮次乱序」", table: "Demo"), order),
@@ -137,5 +136,15 @@ extension DebugScene {
             abandon("Cue 演示数据没写成", error)
         }
     }
+
+    #if os(macOS)
+    static func dutyHere(_ services: AppServices) async throws {
+        try await services.store.updateCueProfile { [host = services.hostID] in
+            $0.hostID = host
+            $0.enabledAt = .now
+            $0.runtime = .known(.pi)
+        }
+    }
+    #endif
 }
 #endif

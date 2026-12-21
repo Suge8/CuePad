@@ -38,11 +38,22 @@ extension CueStore {
     _ content: String, to target: SendTarget, on host: String, mode: DeliveryMode, card: UUID? = nil, origin: DeliveryOrigin?, id: UUID = UUID()
   ) throws -> DeliveryRequest {
     guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankDeliveryContent }
+    // 对会话说的话带的卡已不在（删了、清了）就当没带："重发"先撤回没送到的那句，为它建的空任务随之删掉，新的一句照旧带着那张卡的编号。
+    // 撤回不在此列：删卡时撤开会话请求的那条撤回带的正是刚删的这张（`settleWithdrawal`）
+    var card = DeliveryMode.spoken.contains(mode) ? try card.flatMap { id in try find(Card.self, id).flatMap { $0.deletedAt == nil ? id : nil } } : card
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
       try requireSessionAvailable(session)
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
     }
+    if mode == .answer, let session = target.ref {
+      _ = try stillAsked(Answer(stored: content)?.promptID, in: sessionTarget(session, name: target.name).state)
+    }
     let now = stamp
+    if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
+      // 只记他自己说的（没有来源）：Cue 的、别的会话问的不算他说过话，问一句不让一条事已交走的会话自成一件事（`departure`）
+      if origin == nil { try putMark(.spokenTo(session), at: now) }
+      if mode == .send || mode == .command { card = try taskForWaking(session, at: now) }
+    }
     var request = DeliveryRequest(
       id: id, content: content, target: target, hostID: host, mode: .known(mode), cardID: card,
       status: .known(.pending), reason: nil, handledBy: nil, createdAt: now, completedAt: nil, modifiedAt: now,
@@ -313,13 +324,18 @@ extension CueStore {
         """, [id, host], withdrawn: withdrawn)
   }
 
-  /// 删投送请求，交回删没删。`withdrawn`：是他撤回或划掉的；删的是开新会话的请求时，为它建的空任务没用上会话就一起删（`discardUnusedEmptyTask`）。
-  /// 重试换下旧的、过期清掉、删卡时撤回的不删任务。
+  /// 删投送请求，交回删没删。`withdrawn`：是他撤回或划掉的；为它建的空任务（开新会话的、对没有任务的已结束会话说话的）没用上就一起删
+  /// （`discardUnusedEmptyTask`）。重试换下旧的、过期清掉、删卡时撤回的不删任务。
   func removeDeliveries(where clause: String, _ arguments: [any SQLBindable], withdrawn: Bool = false) throws -> Bool {
-    let launched = try db.query(
-      "DELETE FROM deliveryRequests WHERE \(clause) RETURNING CASE WHEN mode = '\(DeliveryMode.start.rawValue)' THEN cardID END", arguments
-    ) { $0.uuidOrNil(0) }
-    if withdrawn { for card in Set(launched.compactMap(\.self)) { try discardUnusedEmptyTask(card) } }
-    return !launched.isEmpty
+    let removed = try db.query(
+      """
+      DELETE FROM deliveryRequests WHERE \(clause)
+      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END
+      """, arguments
+    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1)) }
+    if withdrawn {
+      for (card, waking) in removed { if let card { try discardUnusedEmptyTask(card, waking: waking) } }
+    }
+    return !removed.isEmpty
   }
 }

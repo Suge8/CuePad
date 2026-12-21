@@ -9,9 +9,9 @@ struct HostAndPhone {
   let phone: Rig
   let cloud = SimulatedCloud()
 
-  init() throws {
-    mac = try Rig(host: "mac")
-    phone = try Rig(host: nil)
+  init(timing: Timing = .system) throws {
+    mac = try Rig(timing: timing, host: "mac")
+    phone = try Rig(timing: timing, host: nil)
   }
 
   func push(_ rig: Rig, _ lanes: [Lane] = Lane.allCases) async throws {

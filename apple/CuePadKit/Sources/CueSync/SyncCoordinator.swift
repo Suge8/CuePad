@@ -55,8 +55,8 @@ actor SyncCoordinator {
     /// 「同步出错」不存：连得上、没有更具体的状态要说时，问题清单里有没发出去的就是它。
     func shown(accountUnconfirmed: Bool) -> SyncStatus {
       switch status {
-      case .needsDecision, .outdated, .noAccount, .accountRestricted: status
-      case _ where accountUnconfirmed: .accountUnavailable
+      case .needsDecision, .outdated, .noAccount, .accountRestricted, .accountUnavailable: status
+      case _ where accountUnconfirmed: .accountUnconfirmed
       case .starting, .idle: issues.contains(where: \.isFailure) ? .failed : status
       default: status
       }
@@ -233,11 +233,12 @@ actor SyncCoordinator {
     guard !stopped, gate.admits(check) else { return }
     switch account {
     case .available:
-      if [.noAccount, .accountRestricted, .accountUnavailable].contains(status) { facts.status = .starting }
+      if [.noAccount, .accountRestricted, .accountUnavailable, .accountUnconfirmed].contains(status) { facts.status = .starting }
     case .noAccount: facts.status = .noAccount
     case .restricted: facts.status = .accountRestricted
-    case .temporarilyUnavailable, .couldNotDetermine: facts.status = .accountUnavailable
-    @unknown default: facts.status = .accountUnavailable
+    case .temporarilyUnavailable: facts.status = .accountUnavailable
+    case .couldNotDetermine: facts.status = .accountUnconfirmed
+    @unknown default: facts.status = .accountUnconfirmed
     }
   }
 
@@ -317,7 +318,7 @@ actor SyncCoordinator {
     guard !stopped else { return }
     var next = facts
     next.issues.removeAll { $0.kind == .request }
-    if [.starting, .offline, .accountUnavailable].contains(next.status) { next.status = .idle }
+    if [.starting, .offline, .accountUnavailable, .accountUnconfirmed].contains(next.status) { next.status = .idle }
     facts = next
   }
 

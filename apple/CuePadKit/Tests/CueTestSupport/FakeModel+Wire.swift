@@ -79,6 +79,10 @@ struct Wire: Sendable {
   func close() { connection.cancel() }
 }
 
+extension FakeReply {
+  var parallel: [FakeReply]? { if case .calls(let calls) = self { calls } else { nil } }
+}
+
 func jsonText(_ object: Any) -> String {
   String(decoding: (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8), as: UTF8.self)
 }
@@ -108,7 +112,7 @@ struct Encoder {
       await wire.json(status: status, jsonText(error))
     case .held(_, let next):
       await send(next)
-    case .say, .call, .stream, .search, .custom, .commentary:
+    case .say, .call, .calls, .stream, .search, .custom, .commentary:
       guard streaming else {
         if case .stream(_, let gate?) = reply { guard await gate.pass(unless: wire.disconnected) else { return } }
         return await wire.json(status: 200, jsonText(whole(reply)))
@@ -182,17 +186,17 @@ struct Encoder {
       return ["type": "message", "id": message, "role": "assistant", "status": "completed", "content": [["type": "output_text", "text": text, "annotations": []]]]
         .merging(phased) { $1 }
     }
-    func output(_ reply: FakeReply, index: Int, phase: String?) async -> [[String: Any]]? {
+    func output(_ reply: FakeReply, index: Int, phase: String?, suffix: String = "") async -> [[String: Any]]? {
       let item: [String: Any]
       switch reply {
       case .call(let name, let input):
         let json = arguments(input)
         let resolved = request.tool(name)
-        item = ["type": "function_call", "id": "fc_\(id)", "call_id": "call_\(id)", "name": resolved, "arguments": json, "status": "completed"]
+        item = ["type": "function_call", "id": "fc_\(id)\(suffix)", "call_id": "call_\(id)\(suffix)", "name": resolved, "arguments": json, "status": "completed"]
           .merging(request.found[resolved].map { ["namespace": $0] } ?? [:]) { $1 }
         guard await event("response.output_item.added", ["output_index": index, "item": item.merging(["arguments": "", "status": "in_progress"]) { $1 }]),
-              await event("response.function_call_arguments.delta", ["output_index": index, "item_id": "fc_\(id)", "delta": json]),
-              await event("response.function_call_arguments.done", ["output_index": index, "item_id": "fc_\(id)", "arguments": json])
+              await event("response.function_call_arguments.delta", ["output_index": index, "item_id": "fc_\(id)\(suffix)", "delta": json]),
+              await event("response.function_call_arguments.done", ["output_index": index, "item_id": "fc_\(id)\(suffix)", "arguments": json])
         else { return nil }
       case .say(let text):
         guard let said = await message("msg_\(id)", [text], phase: phase, index: index) else { return nil }
@@ -222,7 +226,11 @@ struct Encoder {
       guard await event("response.output_item.done", ["output_index": index, "item": item]) else { return nil }
       return [item]
     }
-    guard let items = await output(reply, index: 0, phase: nil) else { return }
+    var items: [[String: Any]] = []
+    for (index, part) in (reply.parallel ?? [reply]).enumerated() {
+      guard let made = await output(part, index: index, phase: nil, suffix: reply.parallel == nil ? "" : "_\(index)") else { return }
+      items += made
+    }
     let usage: [String: Any] = ["input_tokens": usage, "output_tokens": 5, "total_tokens": usage + 5,
                                 "input_tokens_details": ["cached_tokens": 0], "output_tokens_details": ["reasoning_tokens": 0]]
     _ = await event("response.completed", ["response": base.merging(["status": "completed", "output": items, "usage": usage]) { $1 }])
@@ -246,11 +254,15 @@ struct Encoder {
             await event("content_block_stop", ["index": 0])
       else { return }
       stop = "end_turn"
-    case .call(let name, let input):
-      guard await event("content_block_start", ["index": 0, "content_block": ["type": "tool_use", "id": "toolu_\(id)", "name": request.tool(name), "input": [:]]]),
-            await event("content_block_delta", ["index": 0, "delta": ["type": "input_json_delta", "partial_json": arguments(input)]]),
-            await event("content_block_stop", ["index": 0])
-      else { return }
+    case .call, .calls:
+      for (index, part) in (reply.parallel ?? [reply]).enumerated() {
+        guard case .call(let name, let input) = part else { return }
+        let block = reply.parallel == nil ? "toolu_\(id)" : "toolu_\(id)_\(index)"
+        guard await event("content_block_start", ["index": index, "content_block": ["type": "tool_use", "id": block, "name": request.tool(name), "input": [:]]]),
+              await event("content_block_delta", ["index": index, "delta": ["type": "input_json_delta", "partial_json": arguments(input)]]),
+              await event("content_block_stop", ["index": index])
+        else { return }
+      }
       stop = "tool_use"
     case .stream(let parts, let gate):
       guard await event("content_block_start", ["index": 0, "content_block": ["type": "text", "text": ""]]) else { return }

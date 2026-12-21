@@ -27,6 +27,10 @@ struct ReplyBar: View, Equatable {
     @PanelCovered private var covered
     @State private var opening: ConfigPick?
     @State private var asleepNote = BubbleSwitch()
+    /// 框里的字在答哪一问：框摆出来时上面的那一问；之后问的换了（包括从没在问到在问），框里没写字才跟着换，写着的字仍算答原来那一问。
+    @State private var asked: String?
+    /// 上一次按发送时问的已经换了，字退回框里没发：现在的这一问（没在问是 nil）
+    @State private var moved: Question??
 
     /// 两个动作只往页上递（跟随对话、记下发出），不参与比较。
     nonisolated static func == (a: Self, b: Self) -> Bool {
@@ -86,6 +90,14 @@ struct ReplyBar: View, Equatable {
         }
         .onAppear { focused = takesAsk() && composes && active && !covered || DebugHooks.modelMenu }
         .onChange(of: workspace.replyFocus) { if takesAsk(), composes { focused = true } }
+        .onChange(of: answering?.promptID, initial: true) { old, new in
+            if old == new || !hasDraft { asked = new }
+            if old != new { moved = nil }
+        }
+    }
+
+    private static func movedNote(_ now: Question?) -> String {
+        now == nil ? String(localized: "那一问已经不在了，这句没发出") : String(localized: "会话现在问的是上面这一问，这句没发出：看过再发")
     }
 
     /// 点名要这一条接焦点的请求（`Workspace.replyFocus`）。只在提出那一下认（这一条摆出来、摆着时被点名）：
@@ -108,9 +120,13 @@ struct ReplyBar: View, Equatable {
     private var composer: some View {
             Composer(
                 draft: box, prompt: prompt, promptIcon: wakes ? .wakeSession : nil, label: "回复", focus: $focused, accepts: accepts,
-                cardsFrom: session.projectID, form: form, submitsEmpty: canStop, showsSendEmpty: shownSending || macOff != nil, keepsHeader: !draft.notes.isEmpty, tooled: hasTools,
+                cardsFrom: session.projectID, form: form, submitsEmpty: canStop, showsSendEmpty: shownSending || macOff != nil, keepsHeader: !draft.notes.isEmpty || moved != nil, tooled: hasTools,
                 commands: commands, submit: submit, picks: picks, recall: recall,
                 header: {
+                    if let moved {
+                        Text(Self.movedNote(moved)).font(Typography.caption).foregroundStyle(palette.failure)
+                            .padding(.horizontal, Spacing.block).padding(.top, ComposerMetrics.inset)
+                    }
                     if !draft.notes.isEmpty { ReplyNoteStack(notes: draft.notes, previews: previews, reveal: revealNote, remove: removeNote) }
                 },
                 tools: {
@@ -229,7 +245,11 @@ struct ReplyBar: View, Equatable {
 
     private func answer() {
         guard canSend, answering != nil else { return }
-        workspace.answer(session.address, from: box)
+        moved = nil
+        workspace.answer(session.address, Workspace.Answering(promptID: asked) { now in
+            moved = .some(now)
+            asked = now?.promptID
+        }, from: box)
         didSend()
     }
 
@@ -243,6 +263,7 @@ struct ReplyBar: View, Equatable {
 
     private func send(_ mode: DeliveryMode) {
         guard canSend else { return }
+        moved = nil
         let id = UUID()
         if commandLine == nil { flight?.depart(draft, as: id) }
         workspace.reply(to: session.address, commands: commands, from: box, accepting: accepts, mode: mode, card: draft.attachments.first?.card, as: id)

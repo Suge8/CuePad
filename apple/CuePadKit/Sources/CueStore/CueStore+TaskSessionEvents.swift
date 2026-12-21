@@ -1,8 +1,11 @@
 import Foundation
 
 extension CueStore {
-  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）；
-  /// 挂着会话的卡被永久删除记 `purged`（`endPurgedSessions`）。
+  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）、事离开会话与他对会话说话的记号（`Mark.sessionLeft`、`Mark.spokenTo`：
+  /// 去向读它们，同步来的卡可能不带原来挂着的会话）
+  /// 记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）；
+  /// 挂着会话的卡被永久删除记 `purged`（`endPurgedSessions`），有没有内容都算：宿主补的空任务所在的项目被清除，会话也不该换一件接着活。
+  /// 不是他删的空任务（`collectedEmptyTask`）被清除不算：到期清、别的 Mac 清了同步来、旧版手机清空回收站，都不是他要结束会话。
   /// 不设主键靠 `INSERT OR IGNORE` 去重：外层语句是 upsert（同步写入）时，触发器里的 OR IGNORE 让位给外层的冲突处理，重复就报错。
   static let taskSessionEvents = """
     CREATE TEMP TABLE taskSessionEvents (task TEXT, session TEXT, purged INTEGER);
@@ -18,7 +21,9 @@ extension CueStore {
     END;
     CREATE TEMP TRIGGER taskSessionCardRemoved AFTER DELETE ON main.cards
     WHEN OLD.todoAt IS NOT NULL
-    BEGIN INSERT INTO taskSessionEvents VALUES (OLD.parentID, OLD.piSessionID, OLD.piSessionID IS NOT NULL); END;
+    BEGIN INSERT INTO taskSessionEvents VALUES (
+      OLD.parentID, OLD.piSessionID, OLD.piSessionID IS NOT NULL AND NOT \(collectedEmptyTask("OLD")));
+    END;
     CREATE TEMP TRIGGER taskSessionProjectInserted AFTER INSERT ON main.projects
     WHEN NEW.deletedAt IS NOT NULL
     BEGIN INSERT INTO taskSessionEvents SELECT id, piSessionID, NULL FROM cards WHERE projectID = NEW.id AND todoAt IS NOT NULL; END;
@@ -36,6 +41,12 @@ extension CueStore {
     WHEN OLD.lastPrompt IS NOT NEW.lastPrompt OR OLD.lastReply IS NOT NEW.lastReply OR OLD.pendingPrompt IS NOT NEW.pendingPrompt
       OR OLD.answeredAt IS NOT NEW.answeredAt
     BEGIN INSERT INTO taskSessionEvents VALUES (NULL, NEW.sessionID, NULL); END;
+    CREATE TEMP TRIGGER sessionLeftMarked AFTER INSERT ON main.marks
+    WHEN NEW.kind IN (\(sessionLeftKinds))
+    BEGIN INSERT INTO taskSessionEvents VALUES (NULL, NEW.subject, NULL); END;
+    CREATE TEMP TRIGGER sessionLeftRemarked AFTER UPDATE OF modifiedAt ON main.marks
+    WHEN NEW.kind IN (\(sessionLeftKinds)) AND OLD.modifiedAt IS NOT NEW.modifiedAt
+    BEGIN INSERT INTO taskSessionEvents VALUES (NULL, NEW.subject, NULL); END;
     CREATE TEMP TRIGGER sessionRequestInserted AFTER INSERT ON main.deliveryRequests
     WHEN NEW.mode IN (\(sessionModes))
     BEGIN INSERT INTO taskSessionEvents VALUES (CASE WHEN NEW.mode = 'start' THEN NEW.cardID END, NEW.targetRef, NULL); END;
@@ -47,6 +58,8 @@ extension CueStore {
     WHEN OLD.mode IN (\(sessionModes)) AND OLD.status IN (\(DeliveryStatus.openSQL))
     BEGIN INSERT INTO taskSessionEvents VALUES (CASE WHEN OLD.mode = 'start' THEN OLD.cardID END, OLD.targetRef, NULL); END;
     """
+
+  private static let sessionLeftKinds = "'\(Mark.sessionLeft(own: true))', '\(Mark.sessionLeft(own: false))', '\(Mark.spokenToKind)'"
 
   /// 送进会话的（话、命令、改设置）与开新会话的请求：在路上与了结都牵动会话要不要休眠。
   private static let sessionModes = sqlList(DeliveryMode.requiresReadySession.union([.start]).sorted { $0.rawValue < $1.rawValue })
@@ -67,9 +80,9 @@ extension CueStore {
     }
   }
 
-  /// 挂着它的任务被永久删除（清空回收站、在回收站里删、到期清除、项目被清除，或别的设备这样做了同步来）、手上再没有没做完的事的活会话：
+  /// 挂着它的任务被他永久删除（清空回收站、在回收站里删、项目被清除，或别的设备这样做了同步来）、手上再没有没做完的事的活会话：
   /// 宿主当场点名结束（会停下正在跑的一轮）。永久删除是他明确不要了；放进回收站时仍等它干完这一轮（规则 A）。
-  /// 手上还有别的没做完的事的不结束（如宿主清掉一件从没上传过的空任务，`dropEmptyTask`）。
+  /// 手上还有别的没做完的事的不结束。自动删的空任务走回收站（`dropEmptyTask`），到期清掉时不算他删的（触发器排除带记号的），不到这里。
   private func endPurgedSessions(_ sessions: Set<String>) throws {
     for id in sessions.sorted() {
       guard let session = try sessionState(id), session.hostID == host, session.canEnd,

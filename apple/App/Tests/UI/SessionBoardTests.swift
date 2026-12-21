@@ -63,7 +63,7 @@ struct SessionBoardTests {
     private func expectAligned(_ sessionID: String, to name: String) async throws {
         #expect(try await store.deliveryRequests(toSession: sessionID).allSatisfy { $0.config == nil })
         #if os(macOS)
-        #expect(try await store.alignedTitle(of: sessionID) == name)
+        #expect(try await store.titling(of: sessionID) == .task(name))
         #endif
     }
 

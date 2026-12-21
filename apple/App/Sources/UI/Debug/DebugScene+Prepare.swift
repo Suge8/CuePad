@@ -20,6 +20,7 @@ extension DebugScene {
         if args.demoMac { Task { await runDemoMac(services) } }
         #if os(macOS)
         if args.sampleCue > 0 { Task { await cueSample(after: .seconds(args.sampleCue), services: services) } }
+        if DebugHooks.cueBrain != nil { await running("Cue 在这台值班") { try await dutyHere(services) } }
         Task { await SyncBench.run(workspace) }
         Task { await voiceCallIfAsked(workspace) }
         #else
@@ -37,6 +38,7 @@ extension DebugScene {
         }
         #endif
         presetColumns(services.settings)
+        await presetRail(workspace)
         if let prepare = entry?.prepare { await running("摆画面") { try await prepare(workspace, project) } }
         await presetBeside(workspace)
         presetDrawers(workspace)
@@ -67,6 +69,14 @@ extension DebugScene {
     static func presetColumns(_ settings: AppSettings) {
         settings.railExpanded = args.layoutOpts.sidebar != "hidden"
         settings.cueOpen = args.cue != "shut"
+    }
+
+    static func presetRail(_ workspace: Workspace) async {
+        guard let names = args.layoutOpts.railOpen?.split(separator: ",").map(String.init) else { return }
+        await running("展开会话条上的项目") {
+            let projects = try await workspace.services.store.projects().filter { names.contains($0.shownName) || names.contains($0.name) }
+            workspace.services.settings.railOpenProjects.formUnion(projects.map(\.id))
+        }
     }
 
     static func presetBeside(_ workspace: Workspace) async {
@@ -100,6 +110,7 @@ extension DebugScene {
             { await cueNowTourIfAsked(workspace) },
             { await firstLookIfAsked(workspace.services.store) },
             { await boardTourIfAsked(services.store) },
+            { await stepTourIfAsked(services.store) },
             { await cycleIfAsked(services) },
             { launchArtIfAsked() },
         ]
@@ -109,6 +120,7 @@ extension DebugScene {
             { await saysIfAsked(services, visit: { workspace.show(.cue) }, back: { workspace.show(from) }) },
             { await awayIfAsked(services.store) },
             { await closeIfAsked(workspace) },
+            { logReadingIfAsked(workspace) },
             { await openMenuIfAsked(workspace) },
         ]
         #else

@@ -18,6 +18,7 @@ struct RoundProcess: View {
     var fadesIn = true
     @Environment(\.palette) private var palette
     @Environment(\.roundFolds) private var folds
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flippedHere = false
 
     private var fold: Binding<Bool> {
@@ -54,7 +55,7 @@ struct RoundProcess: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(Motion.nudge, value: newest)
+            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: newest)
         }
     }
 
@@ -109,7 +110,7 @@ struct RoundProcess: View {
     @ViewBuilder private func list(_ items: ArraySlice<ChatMessage.Tools.Item>) -> some View {
         ForEach(Chat.rows(items, settled: message != nil), id: \.self) { row in
             switch row {
-            case .step(let index): StepRow(item: items[index], session: session, message: message, index: index)
+            case .step(let index): StepRow(item: items[index], session: session, message: message, index: index).id(items[index].calls?.first)
             case .looks(let range): LooksRow(range: range, items: items, session: session, message: message)
             }
         }
@@ -164,7 +165,7 @@ private struct LooksRow: View {
         } content: {
             if open {
                 NoteThread {
-                    ForEach(Array(range), id: \.self) { index in StepRow(item: items[index], session: session, message: message, index: index) }
+                    ForEach(Array(range), id: \.self) { index in StepRow(item: items[index], session: session, message: message, index: index).id(items[index].calls?.first) }
                 }
             }
         }

@@ -13,7 +13,9 @@ extension DebugScene {
         for id in others { if let directory = directories[id] { try await store.setDirectory(directory, for: id) } }
     }
 
-    static func seedTaskStates(_ store: CueStore, projects: [Project]) async throws {
+    /// 演示会话做的是哪件事：在宿主判之前（`settleDemoHosts`）挂上，宿主补任务那一处（`fillTask`）就不再给它们各补一件空的。
+    /// 交回挂之前的待办，`seedTaskStates` 按它挑哪几件改状态。
+    static func seedTaskSessions(_ store: CueStore) async throws -> [Card] {
         let tasks = try await store.tasks(.todo).flatMap(\.tasks)
         func send(_ prefix: String, to session: String) async throws {
             guard let task = tasks.first(where: { $0.body.hasPrefix(prefix) }) else { return }
@@ -21,8 +23,17 @@ extension DebugScene {
         }
         try await send(String(localized: "复现乱序", table: "Demo"), to: "piwork")
         try await send(String(localized: "投送队列超时报错不发键", table: "Demo"), to: "notes")
+        try await send(String(localized: "导入旧数据时保留回收站", table: "Demo"), to: "billing")
         try await send(String(localized: "改成按首次加入时间排序", table: "Demo"), to: "atlas")
         try await send(String(localized: "部署到预发环境", table: "Demo"), to: "deploy")
+        try await send(String(localized: "挪到新分支", table: "Demo"), to: "rename")
+        try await send(String(localized: "写提交说明", table: "Demo"), to: "notes-edit")
+        try await send(String(localized: "钥匙串读不到令牌", table: "Demo"), to: "keychain-old")
+        try await send(String(localized: "钥匙串读不到令牌", table: "Demo"), to: "keychain")
+        return tasks
+    }
+
+    static func seedTaskStates(_ store: CueStore, projects: [Project], tasks: [Card]) async throws {
         if let reproduce = tasks.first(where: { $0.body.hasPrefix(String(localized: "复现乱序", table: "Demo")) }) { try await store.setStatus(reproduce.id, .done) }
         await Task.wait(for: .milliseconds(5))
         _ = try await demoRecorder(store).update(

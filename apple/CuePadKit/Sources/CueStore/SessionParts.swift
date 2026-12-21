@@ -13,6 +13,9 @@ public struct Question: Sendable, Equatable, StoredJSON {
   public var options: [String]
   /// 选择题也能自己填（Agent 本身就给"其他"的：Claude Code 的提问、Codex 带 `isOther` 的、OpenCode 带 `custom` 的）
   public var allowsOther: Bool
+  /// 这一问后面还排着几问（Agent 并行调工具时一次来几条批准，一条条问）；没有排着的是 nil，存下的 JSON 里不出这一项，
+  /// 不认得它的旧版本照旧读得出这一问
+  public var behind: Int?
 
   public init(promptID: String?, kind: Open<QuestionKind>, text: String, options: [String] = [], allowsOther: Bool = false) {
     self.promptID = promptID
@@ -28,6 +31,14 @@ public struct Question: Sendable, Equatable, StoredJSON {
   }
 
   public var isAnswerable: Bool { promptID != nil && kind.known != nil }
+
+  /// 给 Cue 看、由它在作答时带回的短标识（Agent 给的 `promptID` 有几十个字符）：同一问每次算出来都一样（FNV-1a，不用随进程变的 `hashValue`）。
+  public var tag: String? {
+    promptID.map { id in
+      let hash = id.utf8.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
+      return String(String(hash, radix: 36).suffix(6))
+    }
+  }
 
   public var acceptsText: Bool { kind == .known(.text) || (kind == .known(.select) && allowsOther) }
 

@@ -26,12 +26,13 @@ final class PiBrain: HostedSession {
     private let session = BrainSession(agent: .pi)
     var events: AsyncStream<TurnEvent> { session.events }
     private var process: ChildProcess?
-    private let replies = PendingReplies<String, JSONValue>(timeout: AgentTimeouts.reply, timeoutError: HostedSessionError.rejected(String(localized: "没有及时回应")))
+    private let replies = PendingReplies<String, JSONValue>(timeout: AgentTimeouts.reply, timeoutError: HostedSessionError.timedOut)
     private var nextID = 0
     private(set) var seesImages = false
     private var window: Int?
     static let tools = Bundle.module.url(forResource: "cue-tools", withExtension: "ts")!
     private var configured: (model: String?, effort: ThinkingLevel?) = (nil, nil)
+    private var exitReason: ShownText?
     private var turn: Turn?
     private var unreceived: [UUID] = []
     private struct Turn {
@@ -64,6 +65,12 @@ final class PiBrain: HostedSession {
             }
             let state = try await command(["type": "get_state"])
             adopt(state["data"]?["model"])
+        } catch HostedSessionError.notRunning {
+            // 配的模型或提供方它不认时，Pi 在错误输出里说一句就退出（`Model "X" not found`），等不到回应
+            await session.abandon(stop())
+            guard let reason = exitReason else { throw HostedSessionError.notRunning }
+            throw config.model.map { ErrorSummary(reason.text).refuses(model: $0) } == true
+                ? HostedSessionError.modelUnusable(reason.text) : HostedSessionError.exited(reason)
         } catch {
             await session.abandon(stop())
             throw error
@@ -126,6 +133,7 @@ final class PiBrain: HostedSession {
     }
 
     private func ended(_ reason: ShownText?) {
+        exitReason = reason
         replies.closeAll(HostedSessionError.notRunning)
         session.exited(reason)
     }

@@ -58,13 +58,20 @@ extension CueTools {
 
   static let recentlyDone = 5
 
-  static let latestReplyLimit = 4000
+  public static let latestReplyLimit = 4000
   static let latestReplyHead = 1000
   static let latestSaidLimit = 300
 
   static let overviewLimit = 60
 
-  static func agentName(_ session: SessionState) -> String { session.agent.known?.name ?? "Agent" }
+  public static func agentName(_ session: SessionState) -> String { session.agent.known?.name ?? "Agent" }
+
+  /// 超过 `latestReplyLimit` 的回答留开头与结尾、截掉中间，截掉处换成 `note(截掉的字数)` 一行。
+  public static func clippedReply(_ text: String, note: (Int) -> String) -> String {
+    let cut = text.count - latestReplyLimit
+    guard cut > 0 else { return text }
+    return "\(text.prefix(latestReplyHead))\n\(note(cut))\n\(text.suffix(latestReplyLimit - latestReplyHead))"
+  }
 
   func peek(_ card: Card) async throws -> Result {
     let detail = try await store.cueTaskDetail(card.id)
@@ -130,7 +137,7 @@ extension CueTools {
     var head = "\(agentName(session))会话「\(session.title)」\(CueEnvelope.state(session.state)) \(CueEnvelope.duration(now.timeIntervalSince(session.stateSince)))"
     if session.isLeftToYou(left, tiers: tiers) { head += " · " + CueEnvelope.leftNote }
     if let question = session.question {
-      head += " · 提问：\(CueEnvelope.clip(question.text, 120))" + (question.options.isEmpty ? "" : "（\(question.options.joined(separator: " / "))）")
+      head += " · 提问：\(CueEnvelope.asked(question, 120))" + (question.options.isEmpty ? "" : "（\(question.options.joined(separator: " / "))）")
     }
     return head
   }
@@ -178,9 +185,7 @@ extension CueTools {
         lines.append("  \(who)\(opens ? "（开工的第一句，即标题与正文）" : "")：\(byCue ? flat(text) : CueEnvelope.clip(text, 300))")
         continue
       }
-      let cut = text.count - latestReplyLimit
-      let full = cut > 0
-        ? "\(text.prefix(latestReplyHead))\n（中间截掉 \(cut) 字；要找其中的话用 memory recall 查那里的词）\n\(text.suffix(latestReplyLimit - latestReplyHead))" : text
+      let full = clippedReply(text) { "（中间截掉 \($0) 字；要找其中的话用 memory recall 查那里的词）" }
       lines.append("  \(agent)（最新的回答）：\n" + indented(full))
     }
     if let said = detail.session.pendingTools?.lastSaid?.target {

@@ -23,6 +23,15 @@ struct SessionMenuItems: View {
                 if open.isEmpty, let complete = SessionActions.complete(session, task: pin, in: workspace) { RowActionButtons(actions: [complete], place: .menu) }
                 if let sleep = SessionActions.sleep(session, task: pin, ending: ending, in: workspace) { RowActionButtons(actions: [sleep], place: .menu) }
             }
+            if let former = task?.former, !former.isEmpty {
+                Section {
+                    Menu(LocalizedStringResource("更早的会话", table: "Menu"), icon: .recent) {
+                        ForEach(former, id: \.sessionID) { old in
+                            Button(Dotted(old.title, DateLabel.short(old.stateSince)).visible) { workspace.openSession(old.id, sessionID: old.sessionID) }
+                        }
+                    }
+                }
+            }
             Section {
                 RowActionButtons(actions: [SessionActions.rename(session, task: pin, in: workspace)], place: .menu)
                 if let link = task { SessionTaskBindItems(session: session, link: link) }

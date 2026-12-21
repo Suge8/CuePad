@@ -58,15 +58,24 @@ import Testing
     #expect(delta.saves.isEmpty && delta.deletes.isEmpty)
   }
 
-  @Test(arguments: [false, true])
-  func remoteDeletionRemovesTheRowItsMetadataAndIndexEntry(editedLocally: Bool) async throws {
+  @Test func remoteDeletionRemovesTheRowItsMetadataAndIndexEntry() async throws {
     let card = try await pushedCard(body: "findme")
-    if editedLocally { _ = try await editCard(card, body: "findme unpushed") }
     try await rig.coordinator.pulled([], [(rig.recordID(card.id), "cards")])
 
     #expect(try await store.card(card.id) == nil)
     #expect(try await store.search("findme").cards.isEmpty)
     #expect(try await rig.reconcileDelta().deletes.isEmpty)
+  }
+
+  /// 本机改过内容、还没推出去时别处清除了它：不删他刚写的字，当新记录重推（与本机先推、服务器回"已没有"的那一种结果一样）。
+  @Test func remoteDeletionKeepsAnUnpushedContentEditAndPushesItAsNew() async throws {
+    let card = try await pushedCard(body: "findme")
+    _ = try await editCard(card, body: "findme unpushed")
+    try await rig.coordinator.pulled([], [(rig.recordID(card.id), "cards")])
+
+    #expect(try await store.card(card.id)?.body == "findme unpushed")
+    let delta = try await rig.reconcileDelta()
+    #expect(delta.saves.contains(rig.id(card.id)) && delta.deletes.isEmpty)
   }
 
   @Test func localPermanentDeletionIsNotResurrectedByAnIncomingSave() async throws {

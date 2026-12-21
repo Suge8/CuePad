@@ -2,14 +2,16 @@ import CueText
 import Foundation
 
 extension CueStore {
+  /// `answering` 是说话的人看着的那一问（`Question.promptID`）：会话此刻问的正是它，这句就是答案；
+  /// 问的已经换了（或那一问已不在、或没看着哪一问却在问）就不发，报 `questionChanged`，带上现在的这一问（`stillAsked`）。
   public func speak(
     _ content: String, to sessionID: String, name: String = "", card: UUID? = nil, config: SessionConfig? = nil,
-    host: String, cue: Bool = false, id: UUID = UUID()
+    host: String, answering: String? = nil, cue: Bool = false, id: UUID = UUID()
   ) throws -> DeliveryRequest {
     try write {
       let session = try sessionTarget(sessionID, name: name)
       var answer: Answer?
-      if let state = session.state, let question = state.answerableQuestion, let promptID = question.promptID, let kind = question.kind.known {
+      if let state = session.state, let question = try stillAsked(answering, in: state), let promptID = question.promptID, let kind = question.kind.known {
         if cue, CueTier.of(state, chosen: try chosenTiers()) != .full { throw CueStoreError.questionIsHis(state.title) }
         let value = CueFormat.plainText(content).trimmingCharacters(in: .whitespacesAndNewlines)
         answer = Answer(promptID: promptID, value: try Self.answerValue(value, kind: kind, options: question.options, allowsOther: question.allowsOther, leading: cue))
@@ -100,6 +102,14 @@ extension CueStore {
 
     func host(or initiator: String?) -> String? { state?.hostID ?? initiator }
     func host(or initiator: String) -> String { state?.hostID ?? initiator }
+  }
+
+  /// 作答只给仍挂着的那一问：看着的那一问（`promptID`）就是会话此刻问的，返回它；没看着哪一问、会话也没在问，返回 nil；
+  /// 其余都是看着的和此刻问的对不上，不答。写作答的都经过 `insertDelivery`，它对每一条作答都核一遍。
+  func stillAsked(_ promptID: String?, in state: SessionState?) throws -> Question? {
+    let current = state?.answerableQuestion
+    guard current?.promptID == promptID else { throw CueStoreError.questionChanged(state?.title ?? "", now: current) }
+    return current
   }
 
   func sessionTarget(_ sessionID: String, name: String) throws -> SessionTarget {

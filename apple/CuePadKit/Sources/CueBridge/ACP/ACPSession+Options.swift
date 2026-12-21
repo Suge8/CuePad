@@ -29,7 +29,7 @@ extension ACPSession {
         if let updated = result["configOptions"]?.array { adopt(options: updated) }
     }
 
-    func configure(model: String?, effort: ThinkingLevel?) async throws {
+    func choose(model: String?, effort: ThinkingLevel?) async throws {
         if let model { try await set("model", to: model) }
         if let effort { try await set("thought_level", to: effort.clamped(to: levels).rawValue) }
         configured = (model ?? configured.model, effort ?? configured.effort)

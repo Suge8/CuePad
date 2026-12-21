@@ -9,6 +9,7 @@ struct ContextGauge: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @State private var showsDetail = BubbleSwitch()
+    @ScaledMetric(relativeTo: .footnote) private var arc: CGFloat = 17
 
     var body: some View {
         Moments(next: { cache?.nextTick(after: $0) }) { now in
@@ -39,7 +40,7 @@ struct ContextGauge: View {
         HStack(spacing: Spacing.item) {
             if let meter {
                 HStack(spacing: Spacing.tight) {
-                    ContextArc(meter: meter)
+                    ContextArc(meter: meter, side: arc)
                     Text(verbatim: meter.percent)
                         .foregroundStyle(meter.level == .roomy ? palette.ink2 : palette.ink)
                         .rolling(.numericText(value: meter.fraction))
@@ -94,10 +95,11 @@ private struct ContextDetail: View {
     }
 }
 
-private struct ContextArc: View {
+/// 上下文用了几成的圆弧：输入框旁的读数（`ContextGauge`）与各行里的（`ContextFact`）同一个。
+struct ContextArc: View {
     let meter: ContextMeter
+    let side: CGFloat
     @Environment(\.palette) private var palette
-    @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 17
 
     private static let sweep = 0.75
     private static let least = 0.05

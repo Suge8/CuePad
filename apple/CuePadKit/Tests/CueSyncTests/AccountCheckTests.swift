@@ -47,13 +47,13 @@ import Testing
     try await eventually("第一次在认") { await cloud.nameCalls == 1 }
     let first = try #require(await sync.running?.checking)
     changeAccount()
-    try await eventually("第二次认不清") { await sync.coordinator.state.status == .accountUnavailable }
+    try await eventually("第二次认不清") { await sync.coordinator.state.status == .accountUnconfirmed }
     late.resolve(.success(()))
     _ = await first.value
 
     let card = try await store.createCard(body: "认不清时记的")
     #expect(await !sync.send(recordNames: [name(card)]))
-    #expect(await sync.coordinator.state.status == .accountUnavailable)
+    #expect(await sync.coordinator.state.status == .accountUnconfirmed)
     await sync.stop()
   }
 

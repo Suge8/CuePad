@@ -29,7 +29,6 @@ final class PiConnections {
     private func watch() throws {
         try SocketDirectory.prepare(directory)
         watcher = try DirectoryWatcher(directory) { [weak self] gone in self?.directoryChanged(gone: gone) }
-        scan()
     }
 
     /// 目录在 /tmp 下，系统每天清一次（`/usr/libexec/tmp_cleaner`）：空着超过 3 天的目录会被删，扩展起来时再建的是另一个目录，得改盯它。

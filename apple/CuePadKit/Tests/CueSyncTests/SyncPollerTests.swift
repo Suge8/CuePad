@@ -87,4 +87,10 @@ struct SyncPollerTests {
     #expect(count.current == 1)
   }
 
+  @Test func 没网时有在等的事也不按节奏拉() {
+    let unreachable = SyncPoller.Cadence.mac(waiting: true, doorbell: .unreachable, online: false)
+    let pending = SyncPoller.Cadence.mac(waiting: true, doorbell: .pending, online: false)
+    #expect(unreachable == nil, "门铃连不上、没网、有在等的：\(String(describing: unreachable?.interval))")
+    #expect(pending == nil, "门铃还没出结果、没网、有在等的：\(String(describing: pending?.interval))")
+  }
 }

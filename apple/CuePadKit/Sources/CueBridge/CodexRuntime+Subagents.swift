@@ -30,9 +30,7 @@ extension CodexRuntime {
             guard let item = params["item"] else { return }
             self.item(item, started: method == "item/started", in: session)
         case "serverRequest/resolved":
-            guard session.reply?.request == params["requestId"] else { return }
-            session.reply = nil
-            session.turns.facts.questions = []
+            resolved(params["requestId"], in: session)
         case "thread/closed":
             return detach(session.id)
         default:
@@ -81,7 +79,7 @@ extension CodexRuntime {
     }
 
     func endTurn(_ session: Tracked) {
-        session.reply = nil
+        session.replies = [:]
         session.sentAt = nil
         guard !session.turns.handingOver else { session.turns.apply(.turnFinished); return }
         guard session.ending == nil else { return }

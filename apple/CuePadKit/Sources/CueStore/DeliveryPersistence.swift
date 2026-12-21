@@ -42,7 +42,7 @@ extension CueStore {
   }
 
   /// 他撤回或划掉的：删掉那条请求，为它建的空任务没用上会话就一起删。带着卡的是删卡时撤的开会话请求（`withdrawUnclaimedLaunches`）：
-  /// 只撤请求，那句话写回卡上，卡留在回收站。
+  /// 只撤请求。那句话删卡的那台在删的同一次写入里已写回卡上、随卡同步过来；这里再写一次会晚于删卡，后写的赢，删掉的那件回到看板。
   func settleWithdrawal(_ request: DeliveryRequest, on host: String) throws {
     try write {
       guard try find(DeliveryRequest.self, request.id)?.status == request.status else { return }
@@ -50,7 +50,6 @@ extension CueStore {
       let removed: Bool
       if request.cardID != nil, let launch = target, launch.mode == .known(.start) {
         removed = try removeUnstartedDelivery(launch.id, locallyOn: host)
-        if removed { try revertLaunch(launch) }
       } else {
         removed = try target.map {
           try removeUnstartedDelivery($0.id, locallyOn: host, withdrawn: true) || removeFailedDelivery($0.id, withdrawn: true)
@@ -67,11 +66,18 @@ extension CueStore {
   private func applyDeliveryOutcome(_ request: DeliveryRequest, _ outcome: DeliveryOutcome, at completed: Date, resuming: Bool = false) throws {
     let id = request.id
     let (status, reason, deadline) = request.progress(after: outcome, at: completed, resuming: resuming)
+    var replied: String?
+    if case .fetched(let detail) = outcome, var asked = LiveStepRequest(stored: request.content) {
+      asked.reply = detail
+      replied = asked.stored
+    }
     try db.run(
       """
-      UPDATE deliveryRequests SET status = ?, failure = ?, completedAt = ?, deadlineAt = ?, modifiedAt = MAX(modifiedAt + 1, ?)
+      UPDATE deliveryRequests SET status = ?, failure = ?, completedAt = ?, deadlineAt = ?, content = COALESCE(?, content),
+        modifiedAt = MAX(modifiedAt + 1, ?)
       WHERE id = ? AND status = ? AND status != ?
-      """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, stamp, id, request.status.rawValue, status.rawValue])
+      """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, replied, stamp, id, request.status.rawValue,
+            status.rawValue])
     guard db.changes > 0 else { return }
     if status == .failed { try revertLaunch(request) }
     guard status == .succeeded else { return }

@@ -72,7 +72,7 @@ struct NarrowTabBar: View {
     }
 
     @ViewBuilder private func face(_ tab: NarrowTab) -> some View {
-        let waiting = workspace.services.sessionFeed.rail.waiting.count, moving = workspace.cue.now.tally.moving
+        let waiting = workspace.services.sessionFeed.rail.waitingCount, moving = workspace.cue.now.tally.moving
         switch tab {
         case .cue:
             cell(tab, title: Text(verbatim: workspace.cue.name), count: waiting, column: .waiting, value: waiting > 0 ? Text("\(waiting) 等你") : nil) {

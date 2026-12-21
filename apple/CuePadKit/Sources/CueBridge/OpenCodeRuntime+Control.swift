@@ -68,23 +68,39 @@ extension OpenCodeRuntime {
         try await connection.client.call("POST", "/api/session/\(sessionID)/permission/\(permission)/reply", body: Reply(decision: decision))
     }
 
+    /// 答过的这一问随即收起：它的 `permission.replied`、`form.replied` 走事件流，与这次回复不在一条连接上，会晚到；
+    /// 在那之前再答一次，服务已不认这一问（404/409）。服务说它已了结的，同样收起，报“问题已不在等”。
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
-        let (connection, tracked, _) = try await live(id)
+        let (connection, tracked, sessionID) = try await live(id)
         guard let question = tracked.facts.questions.first(where: { $0.promptID == promptID }), let target = Self.parse(promptID) else {
             throw BridgeError.rejected("stale_prompt")
         }
+        let pending: Bool
+        do {
+            pending = try await deliver(answer, to: question, target, connection)
+        } catch let error as OpenCodeAPIError where Self.settled.contains(error.tag ?? "") {
+            pending = false
+        }
+        await change(sessionID, connection) { $0.facts.questions.removeAll { $0.promptID == promptID } }
+        guard pending else { throw BridgeError.rejected("stale_prompt") }
+    }
+
+    private static let settled: Set = ["PermissionNotFoundError", "FormNotFoundError", "FormAlreadySettledError"]
+
+    /// 服务已不在等这一问时返回 false。
+    private func deliver(_ answer: AnswerValue, to question: Question, _ target: (kind: PromptKind, sessionID: String, id: String), _ connection: Connection) async throws -> Bool {
         if target.kind == .permission {
-            let decision: String
-            switch answer {
-            case .option(Self.allowOnce), .confirmed(true): decision = "once"
-            case .option(Self.allowAlways): decision = "always"
-            case .option(Self.reject), .confirmed(false): decision = "reject"
-            default: throw BridgeError.rejected("bad_answer")
+            let decision = switch PermissionWording.decision(answer) {
+            case .once: "once"
+            case .always: "always"
+            case .reject: "reject"
+            case nil: throw BridgeError.rejected("bad_answer")
             }
-            return try await reply(decision, to: target.id, in: target.sessionID, connection)
+            try await reply(decision, to: target.id, in: target.sessionID, connection)
+            return true
         }
         let forms = try await connection.client.get(OpenCodeData<[OpenCodeForm]>.self, "/api/session/\(target.sessionID)/form").data
-        guard let field = forms.first(where: { $0.id == target.id })?.fields.first else { throw BridgeError.rejected("stale_prompt") }
+        guard let field = forms.first(where: { $0.id == target.id })?.fields.first else { return false }
         let value: OpenCodeAnswer
         switch (question.kind.known, answer) {
         case (.select, .option(let label)):
@@ -96,6 +112,7 @@ extension OpenCodeRuntime {
         }
         struct Reply: Encodable { var answer: [String: OpenCodeAnswer] }
         try await connection.client.call("POST", "/api/session/\(target.sessionID)/form/\(target.id)/reply", body: Reply(answer: [field.key: value]))
+        return true
     }
 
     public func configure(_ config: SessionConfig, in id: Session.ID) async throws {

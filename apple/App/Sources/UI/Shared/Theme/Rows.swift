@@ -7,7 +7,8 @@ import SwiftUI
 ///
 /// 形状只有一条规则：同心圆角矩形（系统的 `ConcentricRectangle`），四角与最近的行容器（`rowContainer`）同心。容器只分两种：
 /// - 浮着的行（默认：面板、侧栏、Mac 的列表）：底比行左右各宽出 `bleed`（行里的字仍与本栏的字对齐，底向两边让出一截），下限是 `Radius.row`；
-///   行在容器里至少让出 `bleed`，底才不越出容器；
+///   行在容器里至少让出 `bleed`，底才不越出容器；内边距让不出一整份的容器（卡里一行行能点的字）声明底宽出多少（`reach`），
+///   底与卡边之间留一道 `Spacing.tight`；
 /// - 铺满的行（`rowContainer(_:flush: true)`，手机的分组纸，同系统的分组列表）：底就是行的框，下限是直角——中间的行是直角，首尾两行的外角跟着纸。
 ///   行要贴到纸边：纸的首尾要多留白时放进首尾两行里，不给纸加内边距（不然底与纸边之间留一道缝，圆角也不同心）。
 /// 只有图标的格与会话条上的行（`Chrome`：行首一格、收起时整行就是这一格）是第三种：底就是这一格见方的框，不向两边让出（`RowStyle(cell: true)`、`row(selected:cell:)`），
@@ -86,6 +87,11 @@ extension View {
     func rowContainer(_ shape: some RoundedRectangularShape, flush: Bool = false) -> some View {
         containerShape(shape).environment(\.rowFit, RowFit(flush: flush))
     }
+
+    /// 卡里能点的行：卡的内边距是 `padding`，行的底向两边宽出到离卡边 `Spacing.tight` 处，四角与卡同心。
+    func rowContainer(_ shape: some RoundedRectangularShape, padding: CGFloat) -> some View {
+        containerShape(shape).environment(\.rowFit, RowFit(reach: padding - Spacing.tight))
+    }
 }
 
 extension View {
@@ -140,10 +146,11 @@ private struct HoverReveal<Actions: View>: View {
 
 private struct RowFit {
     var flush = false
+    var reach = RowMetrics.bleed
 
     func bleed(_ sign: CGFloat = 1, cell: Bool = false) -> EdgeInsets {
         guard !flush, !cell else { return EdgeInsets() }
-        let side = RowMetrics.bleed * sign
+        let side = reach * sign
         return EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side)
     }
 

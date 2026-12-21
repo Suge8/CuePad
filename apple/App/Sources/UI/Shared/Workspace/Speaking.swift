@@ -5,17 +5,23 @@ extension Workspace {
     @discardableResult
     func speak(
         to listener: Listener, from box: Binding<ComposerDraft>, keeping: (ComposerDraft) -> ComposerDraft = { _ in ComposerDraft() },
-        saying: Dotted? = nil, as id: UUID = UUID(), content: @escaping (ComposerDraft) -> String
+        saying: Dotted? = nil, as id: UUID = UUID(), answering: Answering? = nil, content: @escaping (ComposerDraft) -> String
     ) -> Task<Void, Never> {
         let taken = box.wrappedValue
         let kept = keeping(taken)
         let claim = claimImports(taken.withImports(notIn: kept))
         box.wrappedValue = kept
         if let saying { say(saying) }
-        return write(to: listener, as: id, taking: {
+        return write(to: listener, as: id, answering: answering, taking: {
             let sent = await claim.settled()
             return (sent, content(sent))
         }, restore: { sent in box.wrappedValue = sent.followed(by: box.wrappedValue, keeping: kept) })
+    }
+
+    /// 回复框里的答案答的是哪一问（`promptID`）；会话问的已经换了，这句不发、退回框里，`moved` 拿到现在的这一问（没在问是 nil）。
+    struct Answering {
+        let promptID: String?
+        let moved: (Question?) -> Void
     }
 
     @discardableResult
@@ -33,8 +39,8 @@ extension Workspace {
     }
 
     @discardableResult
-    func answer(_ session: SessionAddress, from box: Binding<ComposerDraft>) -> Task<Void, Never> {
-        speak(to: .session(session, mode: .send), from: box, keeping: { var kept = $0; kept.text = ""; return kept }) {
+    func answer(_ session: SessionAddress, _ answering: Answering, from box: Binding<ComposerDraft>) -> Task<Void, Never> {
+        speak(to: .session(session, mode: .send), from: box, keeping: { var kept = $0; kept.text = ""; return kept }, answering: answering) {
             $0.text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
@@ -74,23 +80,24 @@ extension Workspace {
     }
 
     private func write(_ stored: String, to listener: Listener, restore: @escaping () -> Void) -> Task<Void, Never> {
-        write(to: listener, as: UUID(), taking: { (ComposerDraft(), stored) }, restore: { _ in restore() })
+        write(to: listener, as: UUID(), answering: nil, taking: { (ComposerDraft(), stored) }, restore: { _ in restore() })
     }
 
     private func write(
-        to listener: Listener, as id: UUID, taking: @escaping () async -> (draft: ComposerDraft, body: String), restore: @escaping (ComposerDraft) -> Void
+        to listener: Listener, as id: UUID, answering: Answering?, taking: @escaping () async -> (draft: ComposerDraft, body: String),
+        restore: @escaping (ComposerDraft) -> Void
     ) -> Task<Void, Never> {
         let services = services
         if listener.says { launching.begin(id, to: listener.orderKey) }
         return services.sendOrder.enqueue(listener.orderKey) { [self] in
             let (sent, body) = await taking()
             do {
-                try await services.recordSpeech(body, to: listener, as: id)
+                try await services.recordSpeech(body, to: listener, as: id, answering: answering?.promptID)
                 if listener.says { releaseWhenGone(id) }
             } catch {
                 restore(sent)
                 launching.release(id)
-                fail(error)
+                if case CueStoreError.questionChanged(_, let now) = error, let answering { answering.moved(now) } else { fail(error) }
             }
         }
     }

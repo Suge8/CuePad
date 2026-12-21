@@ -166,7 +166,11 @@ public enum CueEnvelope {
       case .stalled: "等子代理 \(Int(SessionState.stallAfter / 60)) 分钟没动静"
       }
     var text = "[\(label)] \(where_(change))" + (change.tier.map { "（\(tierNote($0))）" } ?? "")
-    if let detail = change.detail, !detail.isEmpty { text += "：\(clip(detail, 120))" }
+    if change.kind == .waitingForUser, let question = change.session?.answerableQuestion {
+      text += "：\(asked(question, 120))"
+    } else if let detail = change.detail, !detail.isEmpty {
+      text += "：\(clip(detail, 120))"
+    }
     if reply, let reply = change.recap?.lastReply { text += " · 回复：\(clip(reply, 160))" }
     return text
   }
@@ -222,7 +226,7 @@ public enum CueEnvelope {
   }
 
   private static func recent(_ session: SessionState) -> String? {
-    if session.state == .known(.waitingForUser), let question = session.question { return question.text }
+    if session.state == .known(.waitingForUser), let question = session.question { return asked(question, 80) }
     if session.state.isWorking, let detail = session.detail { return detail }
     return session.pendingPrompt.map { "在处理：\($0)" }
   }
@@ -246,6 +250,11 @@ public enum CueEnvelope {
     let name = TaskName(task: task, step: change.leaf, session: change.session?.title)
     let base = "\(name.title)（\(task.id.shortID)）" + (task.status == .done ? "（已完成）" : "")
     return name.step.map { "\(base) › \($0)" } ?? base
+  }
+
+  /// 一问在 Cue 眼里的样子：能答的带上标识（`Question.tag`），say 作答时照抄回来，答的就是它看过的这一问。
+  static func asked(_ question: Question, _ limit: Int) -> String {
+    (question.isAnswerable ? question.tag.map { "[问题 \($0)] " } ?? "" : "") + clip(question.text, limit)
   }
 
   static func clip(_ text: String, _ limit: Int) -> String {

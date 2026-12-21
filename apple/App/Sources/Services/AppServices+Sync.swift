@@ -38,10 +38,18 @@ extension AppServices {
     func startSync() {
         guard sync != nil else { return }
         syncing.startSync()
+        followNetwork()
         #if os(macOS)
         startWakeSync()
         holdActivityWhilePolling()
         #endif
+    }
+
+    private func followNetwork() {
+        let online = NetworkReturns.online()
+        follow {
+            for await online in online where online != self.online { self.online = online }
+        }
     }
 
     func handleActivation() async {
@@ -55,7 +63,8 @@ extension AppServices {
         #if os(macOS)
         DebugHooks.syncBenchRemote
             ? .phone(hasOpenDeliveries: hasOpenDeliveries, isWatching: true, doorbell: doorbellFallback)
-            : .mac(waiting: hasOpenDeliveries || !bridge.slots.isEmpty || cue.onDuty, doorbellLive: relay?.isLive == true)
+            : .mac(waiting: hasOpenDeliveries || !bridge.slots.isEmpty || cue.onDuty,
+                   doorbell: relay.map { $0.isLive ? .live : $0.isDown ? .unreachable : .pending } ?? .pending, online: online)
         #else
         .phone(hasOpenDeliveries: hasOpenDeliveries, isWatching: !viewer.viewing.isEmpty, doorbell: doorbellFallback)
         #endif

@@ -1,8 +1,9 @@
 #if os(macOS)
+import CueCLI
 import Foundation
 
 /// CuePad 托管的会话里交给 Agent 的那段说明（`text`），与它教 Agent 用的 CuePad 命令行（`command`，CuePad 包里那份的绝对路径）。
-/// 只是运行这个命令行的命令各家都不用你批准（`runsOnlyCuePad`）。
+/// 只运行这个命令行里不用批准的命令（`CLI.preapproved`）时各家都替你放行（`preapproves`，Claude Code 是 `claudeRules`）。
 public struct SessionBrief: Sendable {
     public let cuepad: URL
 
@@ -12,19 +13,122 @@ public struct SessionBrief: Sendable {
 
     /// 跟界面语言走：Agent 照着系统提示的语言回话，中文的指引让英文用户的会话也回中文。
     public var text: String {
-        String(localized: "用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他看的文件用 `\(command) show <file…> --title <title>…` 发到 CuePad，两边都能看；第一次用前先看 `\(command) show --help`。本机起的网页服务要他看，用 `\(command) live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `\(command) live --help`。iOS 模拟器里跑着的应用要他看、上手试，用 `\(command) live sim`；你在做的 Mac 应用用 `\(command) live app`。别的会话可能也在这个项目里干活：动手前用 `\(command) task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `\(command) task start <id>` 认领。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `\(command) search` 查。")
+        String(localized: "用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他看的文件用 `\(command) show <file…> --title <title>…` 发到 CuePad，两边都能看；第一次用前先看 `\(command) show --help`。本机起的网页服务要他看，用 `\(command) live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `\(command) live --help`。iOS 模拟器里跑着的应用要他看、上手试，用 `\(command) live sim`；你在做的 Mac 应用用 `\(command) live app`。别的会话可能也在这个项目里干活：动手前用 `\(command) task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `\(command) task start <id>` 认领。同一件任务里别的步骤做到哪、交了什么，先用 `\(command) task peek` 看，不必去问做那一步的会话。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `\(command) search` 查。这些 cuepad 命令单独跑，或只拿 && 连几条 cuepad，同一条里不夹别的命令、管道、重定向与变量，就不用他批准；\(asking) 除外，它们每次都要他批准。")
     }
 
-    /// 这条命令只运行 CuePad 包里的命令行：以它的绝对路径打头（换成工作区里同名的脚本认不出来），而且是单独一条（`isSingle`）。
-    func runsOnlyCuePad(_ line: String) -> Bool {
-        (line == command || line.hasPrefix(command + " ")) && Self.isSingle(line)
+    /// 要批准的命令，照 Agent 该写的样子列出
+    private var asking: String {
+        CLI.verbs.filter { !$0.preapproved }.map { "`\(command) \($0.path.joined(separator: " "))`" }.formatted(.list(type: .and))
     }
 
-    /// 没有接别的命令、重定向、替换与换行的符号（引号里的也算，宁可多问一次）。
-    static func isSingle(_ line: String) -> Bool { !line.contains { ";&|<>$`\n\r".contains($0) } }
+    /// 这段命令只运行不用批准的 cuepad 命令（`CLI.preapproved`）：一条，或用 `&&`、`;`、换行连着的几条，每条都以它的绝对路径打头（换成工作区里同名的脚本认不出来）。
+    /// 按 POSIX shell 的规则读（Codex 让模型自己挑解释器，它那边先认准是 zsh、bash 或 sh）。
+    /// `writable` 是这条会话不经批准就能写的目录：cuepad 落在里面（本机开发构建、会话就在这个仓库里干活）时 Agent 能先改写它，一律要批准。
+    /// 用户自己 shell 配置里的全局别名（zsh 的 `alias -g`）能在参数里展开出别的命令，这里看不到；不防：那些文件 Agent 不经批准写不了。
+    func preapproves(_ script: String, writable: [URL]) -> Bool {
+        guard !Self.isInside(writable, cuepad), let commands = Self.commands(script), !commands.isEmpty else { return false }
+        let prefix = Array(command.unicodeScalars)
+        return commands.allSatisfy { line in
+            let scalars = Array(line.unicodeScalars)
+            guard scalars.starts(with: prefix), scalars.count == prefix.count || " \t".unicodeScalars.contains(scalars[prefix.count]) else { return false }
+            return CLI.preapproved(Self.words(scalars[prefix.count...]))
+        }
+    }
 
-    /// Claude Code 的放行规则（`--allowedTools`）：它自己把连着的几条命令拆开逐条认，不会让 `cuepad … && 别的` 整条过。
-    var claudeRule: String { "Bash(\(command):*)" }
+    /// 会话目录与临时目录：Agent 在这些地方写文件一般不用批准。知道确切可写目录的那家（Codex）报它自己的。
+    static func writable(in directory: URL) -> [URL] {
+        [directory, URL.temporaryDirectory, URL(filePath: "/tmp", directoryHint: .isDirectory)]
+    }
+
+    static func isInside(_ roots: [URL], _ file: URL) -> Bool {
+        func real(_ url: URL) -> String { realpath(url.path, nil).map { defer { free($0) }; return String(cString: $0) } ?? url.standardizedFileURL.path }
+        let path = real(file)
+        return roots.map(real).contains { path == $0 || path.hasPrefix($0 == "/" ? $0 : $0 + "/") }
+    }
+
+    /// 按引号外的 `&&`、`;`、换行切开的各条命令；引号外还有别的 shell 语法、引号没合上时是 nil，宁可多问一次。
+    /// 替换（`$`、反引号）在双引号里也会运行；括号要拦：zsh 的 `=(…)` 与 glob 限定符 `(e:…:)` 不带 `$` 也运行别的命令；
+    /// `#` 起注释，能把后面一行藏进看着没合上的引号里。
+    static func commands(_ script: String) -> [String]? {
+        let scalars = Array(script.unicodeScalars)
+        var commands: [String] = [], start = 0, index = 0, quote: Unicode.Scalar?
+        func cut(_ end: Int) {
+            let text = String(String.UnicodeScalarView(scalars[start..<end])).trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
+            if !text.isEmpty { commands.append(text) }
+        }
+        while index < scalars.count {
+            let scalar = scalars[index]
+            switch (quote, scalar) {
+            case ("'", "'"), ("\"", "\""): quote = nil
+            case ("'", _): break
+            case (_, "\\"): index += 1
+            case (_, "$"), (_, "`"): return nil
+            case ("\"", _): break
+            case (nil, "'"), (nil, "\""): quote = scalar
+            case (nil, ";"), (nil, "\n"):
+                cut(index)
+                start = index + 1
+            case (nil, "&") where index + 1 < scalars.count && scalars[index + 1] == "&":
+                cut(index)
+                index += 1
+                start = index + 1
+            case (nil, _) where "&|<>()#\r".unicodeScalars.contains(scalar): return nil
+            default: break
+            }
+            index += 1
+        }
+        guard quote == nil else { return nil }
+        cut(scalars.count)
+        return commands
+    }
+
+    /// `commands` 切出的一条命令里的各个词，去掉引号与转义后的样子；引号外有会被 shell 展开的字（通配、花括号、`~`、`=` 之类）的词说不准展开成什么，是 nil。
+    static func words(_ scalars: ArraySlice<Unicode.Scalar>) -> [String?] {
+        var words: [String?] = [], word = String.UnicodeScalarView(), known = true, started = false, quote: Unicode.Scalar?
+        func end() {
+            if started { words.append(known ? String(word) : nil) }
+            (word, known, started) = (String.UnicodeScalarView(), true, false)
+        }
+        var index = scalars.startIndex
+        while index < scalars.endIndex {
+            let scalar = scalars[index], next = index + 1 < scalars.endIndex ? scalars[index + 1] : nil
+            switch (quote, scalar) {
+            case ("'", "'"), ("\"", "\""): quote = nil
+            case ("'", _): word.append(scalar)
+            case ("\"", "\\") where next.map { "$`\"\\\n".unicodeScalars.contains($0) } == true:
+                index += 1
+                if next != "\n" { word.append(next!) }
+            case ("\"", _): word.append(scalar)
+            case (nil, " "), (nil, "\t"): end()
+            case (nil, "'"), (nil, "\""): (quote, started) = (scalar, true)
+            case (nil, "\\"):
+                index += 1
+                guard let next else { (known, started) = (false, true); break }
+                if next != "\n" {
+                    word.append(next)
+                    started = true
+                }
+            default:
+                word.append(scalar)
+                started = true
+                if !(scalar.properties.isAlphabetic || scalar.properties.numericType != nil || "-_./:@%+,".unicodeScalars.contains(scalar)) { known = false }
+            }
+            index += 1
+        }
+        end()
+        return words
+    }
+
+    /// Claude Code 的放行规则（`--allowedTools`），不用批准的命令一条一条：它自己把连着的几条命令拆开逐条认，按写出来的字头比。
+    /// 下面还有命令的（`live` 下有 `live app`）只放不带参数的那一种：“后面跟的不是 app”这样的规则写不出来。
+    func claudeRules(writable: [URL]) -> [String] {
+        guard !Self.isInside(writable, cuepad) else { return [] }
+        let verbs = CLI.verbs
+        return verbs.filter(\.preapproved).map { verb in
+            let words = ([command] + verb.path).joined(separator: " ")
+            return verbs.contains { $0.path.count > verb.path.count && $0.path.starts(with: verb.path) } ? "Bash(\(words))" : "Bash(\(words) *)"
+        }
+    }
 
     static func shellQuoted(_ path: String) -> String {
         path.allSatisfy { $0.isLetter || $0.isNumber || "/._-+".contains($0) } ? path : "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"

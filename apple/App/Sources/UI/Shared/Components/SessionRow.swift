@@ -204,14 +204,22 @@ private struct StatusLine: View {
     }
 }
 
+/// 一行里的上下文读数：圆弧加百分数（同输入框旁的 `ContextGauge`），宽不过一个"19 分钟"；"上下文"这几个字只在悬停提示与读屏里。
+/// 圆弧跟着这一行的字号。
 struct ContextFact: View {
     let meter: ContextMeter
     @Environment(\.palette) private var palette
+    @Environment(\.font) private var font
+    @Environment(\.fontResolutionContext) private var fonts
 
     var body: some View {
-        let tint = meter.level == .critical ? palette.failure : palette.ink
-        Text("\(Text("上下文").foregroundStyle(palette.ink3)) \(Text(meter.percent).foregroundStyle(tint).emphasis(.bold))")
-            .accessibilityLabel(meter.help.spoken)
+        HStack(spacing: Spacing.hair) {
+            ContextArc(meter: meter, side: (font ?? .body).resolve(in: fonts).pointSize)
+            Text(verbatim: meter.percent).foregroundStyle(meter.level == .critical ? palette.failure : palette.ink).emphasis(.bold)
+        }
+        .help(meter.help.visible)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(meter.help.spoken)
     }
 }
 

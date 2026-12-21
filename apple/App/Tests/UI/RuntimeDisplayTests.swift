@@ -178,12 +178,13 @@ struct RuntimeDisplayTests {
         let second = try await workspace.createTask("第二件", in: Project.defaultID)
         let secondShared = try await store.createTask("共用会话", under: second.id)
         let secondGate = try await store.createTask("另一处确认", under: second.id)
-        let recorder = try await app.runtimeRecorder(on: "worker", boot: "test-boot")
+        // 那台宿主 Mac 这里不在跑：在跑的宿主会把同一会话上多出来的那件解绑（规则 3），这里看的是它收之前各台怎么数
+        let recorder = try await store.runtimeRecorder(on: "worker", boot: "test-boot", minInterval: .zero, timing: clock.timing)
         try await recorder.update(sessionID: "shared", state: .thinking, title: "共享会话", subagents: [
             SubagentState(name: "builder", role: "工程师", phase: .known(.running)),
         ])
         try await store.bindSession("shared", to: sharedLeaf.id)
-        // 一条会话同时归两件事只会来自两台设备离线时各绑一件（`bindSession` 会拒绝）：这里直接写下另一台的那一笔
+        // 一条会话同时归两件事只会来自两台设备离线时各绑一件（`bindSession` 会拒绝），宿主收到后解绑多出来的：这里直接写下另一台的那一笔
         try await store.linkCard(secondShared.id, toSession: "shared")
         func now() async throws -> CueNow {
             CueNow(try await CueDigest.read(from: store), at: .always(at: clock.now), local: .init(waiting: nil, here: nil))

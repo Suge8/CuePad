@@ -79,8 +79,9 @@ import Testing
     #expect(try await devices.openTasks(of: "s1", on: mac).map(\.id) == [named.id])
   }
 
-  /// 手机在那件空的下面加了一步（还没传到），宿主随后把它收进回收站：有内容的一边赢，那件回来，那一步留在它下面。
-  @Test func 宿主收空任务时手机正给它加一步_那件回来() async throws {
+  /// 手机在那件空的下面加了一步（还没传到），宿主随后把它收进回收站。原来"下面新建了一步"算那件有内容，那件回来、那一步留在它下面；
+  /// 现在一件任务有没有内容只看它自己的，父任务删了下面的一步提到上层：那件留在回收站（不是他删的，不列），那一步单独成一件。
+  @Test func 宿主收空任务时手机正给它加一步_那一步提到上层_那件留在回收站() async throws {
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
     let empty = try await sessionWithItsTask(recorder)
     try await devices.sync()
@@ -92,8 +93,10 @@ import Testing
     try await devices.sync()
 
     for rig in [mac, phone] {
-      #expect(try await rig.store.card(empty)?.deletedAt == nil, "那件该回来")
-      #expect(try await rig.store.card(step.id)?.parentID == empty, "那一步留在它下面")
+      let lifted = try await rig.store.card(step.id)
+      #expect(try await rig.store.card(empty)?.deletedAt != nil, "那件回来了")
+      #expect(try await !rig.store.trashedCards().contains { $0.id == empty }, "回收站列出宿主收的那件")
+      #expect(lifted?.deletedAt == nil && lifted?.parentID == nil, "那一步没在上层")
     }
   }
 

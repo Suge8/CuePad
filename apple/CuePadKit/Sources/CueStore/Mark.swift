@@ -9,15 +9,24 @@ public enum Mark: Hashable, Sendable {
   case remote(String, allowed: Bool)
   /// 手机与 iPad 收不收这一类推送（`pushAlertsMuted`）：推送是 iCloud 的订阅，同一个账号的手机与 iPad 共用，所以开关也共用；两种各一条，后写的算。
   case pushAlerts(AlertKind, on: Bool)
-  /// 一件事离开了这条会话：被解绑（`own`，会话自成一件事），或交给了别的会话。由解绑、交走的那台在同一次写入里记，两种各一条、记最近一次；
+  /// 一件事离开了这条会话：被解绑（`own`，会话自成一件事），或交给了别的会话、他撤回划掉时连带删了为那句话建的那件（`discardUnusedEmptyTask`）。
+  /// 由动手的那台在同一次写入里记，两种各一条、记最近一次；
   /// 与它挂着的、关掉了的事的时间比，定"最近离开它的那件是怎么离开的"（`departure(of:)`）。
   case sessionLeft(String, own: Bool)
+  /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
+  /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
+  case spokenTo(String)
+  /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
+  /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
+  case collected(UUID)
 
   static let tierPrefix = "tier."
   static let remoteOn = "remote.on"
   static let remoteOff = "remote.off"
   static func pushAlerts(_ kind: AlertKind, on: Bool) -> String { "alerts.\(kind.rawValue).\(on ? "on" : "off")" }
   static func sessionLeft(own: Bool) -> String { own ? "sessionLeft.own" : "sessionLeft.handed" }
+  static let spokenToKind = "sessionSpokenTo"
+  static let collectedKind = "cardCollected"
 
   var kind: String {
     switch self {
@@ -28,15 +37,18 @@ public enum Mark: Hashable, Sendable {
     case .remote(_, let allowed): allowed ? Self.remoteOn : Self.remoteOff
     case .pushAlerts(let kind, let on): Self.pushAlerts(kind, on: on)
     case .sessionLeft(_, let own): Self.sessionLeft(own: own)
+    case .spokenTo: Self.spokenToKind
+    case .collected: Self.collectedKind
     }
   }
 
   var subject: String {
     switch self {
     case .cueRead: ""
-    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _): session
+    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session): session
     case .remote(let host, _): host
     case .pushAlerts: ""
+    case .collected(let card): card.uuidString.lowercased()
     }
   }
 

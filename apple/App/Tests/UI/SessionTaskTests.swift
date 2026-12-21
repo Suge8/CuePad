@@ -49,7 +49,8 @@ struct SessionTaskTests {
         #expect(!added.isError)
         let row = try #require(try await TaskBoard.read(from: store).advancing.first?.item)
         #expect(row.task.title == "修好登录" && row.project?.id == project.id && row.task.piSessionID == "s1")
-        #expect(try await store.card(own.id) == nil, "没起名的那件并进了新任务")
+        #expect(try await store.card(own.id)?.deletedAt != nil, "没起名的那件并进了新任务")
+        #expect(try await !store.trashedCards().contains { $0.id == own.id }, "不是他删的：回收站不列")
         #expect(try await store.tasks(.todo, .inProgress, .done).flatMap(\.tasks).count == 1)
     }
 
@@ -74,13 +75,13 @@ struct SessionTaskTests {
 
         let question = Question(promptID: "p1", kind: .select, text: "旧数据怎么办？", options: ["覆盖", "跳过"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)
-        try await reply("2", to: "s1", in: workspace)
+        try await reply("2", to: "s1", answering: "p1", in: workspace)
         #expect(try await store.deliveryRequests(toSession: "s1").last?.answer == Answer(promptID: "p1", value: .option("跳过")))
         try await workspace.complete(task.id)
 
         let cue = CueTools(store: store, wait: 0)
         try await store.setTier(.full, of: "s1")
-        let answered = try #require(await cue.call("task", ["action": "say", "task": task.id.uuidString, "text": "覆盖"]))
+        let answered = try #require(await cue.call("task", ["action": "say", "task": task.id.uuidString, "question": question.tag ?? "", "text": "覆盖"]))
         #expect(!answered.isError && answered.text.contains("回答"))
         let answer = try #require(try await store.deliveryRequests(toSession: "s1").last)
         #expect(answer.answer == Answer(promptID: "p1", value: .option("覆盖")))
@@ -225,11 +226,15 @@ struct SessionTaskTests {
         }
     }
 
-    func reply(_ text: String, to sessionID: String, in workspace: Workspace) async throws {
+    func reply(_ text: String, to sessionID: String, answering promptID: String? = nil, in workspace: Workspace) async throws {
         let session = try #require(try await store.sessionItems(sessionIDs: [sessionID])[sessionID]?.state)
         let box = services.settings.replyDraftBinding(for: session.id)
         box.wrappedValue = ComposerDraft(text: text)
-        await workspace.speak(to: .session(session, mode: .send), from: box) { $0.text }.value
+        if let promptID {
+            await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: promptID) { _ in Issue.record("问的没换") }, from: box).value
+        } else {
+            await workspace.speak(to: .session(session, mode: .send), from: box) { $0.text }.value
+        }
     }
 
     func enableCue() async throws {

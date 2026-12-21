@@ -3,7 +3,8 @@ import Foundation
 
 nonisolated enum LiveSignal: Equatable, Codable, Sendable {
     case watch(request: UUID, session: String, open: Bool)
-    case pages(request: UUID, session: String, pages: [URL], serving: [URL], sent: Sent?, door: Door?)
+    /// `doorFailed`：手机要了入口（`watch` 的 `open`），Mac 开不了隧道口。旧版 Mac 不发这一项，所以是可选的。
+    case pages(request: UUID, session: String, pages: [URL], serving: [URL], sent: Sent?, door: Door?, doorFailed: Bool? = nil)
     case show(request: UUID, session: String)
     case back(request: UUID, session: String)
 
@@ -31,7 +32,7 @@ nonisolated enum LiveSignal: Equatable, Codable, Sendable {
 
     var request: UUID {
         switch self {
-        case .watch(let request, _, _), .pages(let request, _, _, _, _, _), .show(let request, _), .back(let request, _): request
+        case .watch(let request, _, _), .pages(let request, _, _, _, _, _, _), .show(let request, _), .back(let request, _): request
         }
     }
 

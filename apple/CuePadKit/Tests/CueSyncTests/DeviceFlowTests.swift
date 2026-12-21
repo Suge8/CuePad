@@ -135,6 +135,10 @@ import Testing
       store: mac.store, hostID: "mac", timing: clock.timing, onIssue: { Issue.record("\($0)") }
     ) { _, _ in .succeeded }
     try await executor.start()
+    try await mac.store.runtimeRecorder(on: "mac", boot: "boot", minInterval: .zero, timing: clock.timing).update(
+      sessionID: "s1", state: .waitingForUser, title: "fix bug",
+      question: Question(promptID: "p-1", kind: .select, text: "要覆盖 public/feed.xml 吗？", options: ["覆盖", "另存为 feed-full.xml"]))
+    try await cloud.exchange()
     let target = SendTarget(kind: .piSession, name: "fix bug", ref: "s1")
     let mine = try await phone.store.requestAnswer(Answer(promptID: "p-1", value: .option("另存为 feed-full.xml"), question: "要覆盖 public/feed.xml 吗？"), to: target, on: "mac")
     try await cloud.exchange()

@@ -48,6 +48,11 @@ extension AppServices {
                     } catch {
                         Self.log.error("到期的投送请求没能清掉：\(error.localizedDescription, privacy: .public)")
                     }
+                    do {
+                        try await store.purgeCollectedEmptyTasks()
+                    } catch {
+                        Self.log.error("回收站里到期的空任务没能清掉：\(error.localizedDescription, privacy: .public)")
+                    }
                 }
                 guard (try? await timing.sleepUntil(wake)) != nil else { return }
             }
@@ -85,8 +90,8 @@ extension AppServices {
         if !speech.isLocal(host), let mac = try await store.remoteOffMac(host) { throw SendError.remoteOff(mac) }
     }
 
-    func answer(_ value: AnswerValue, to session: SessionState) async throws -> DeliveryRequest {
-        guard let question = session.question, question.isAnswerable, let promptID = question.promptID else {
+    func answer(_ value: AnswerValue, to question: Question, in session: SessionState) async throws -> DeliveryRequest {
+        guard question.isAnswerable, let promptID = question.promptID else {
             throw SendError.unanswerable
         }
         return try await request(on: session.hostID) {

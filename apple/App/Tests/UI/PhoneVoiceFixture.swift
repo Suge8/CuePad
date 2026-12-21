@@ -28,6 +28,7 @@ import Testing
     let local = VoiceEndpoint(device: .init("phone-audit"), lease: UUID())
     var peer = VoiceEndpoint(device: .init("mac-audit"), lease: UUID())
     var voiceAvailability: VoiceRelayAvailability { .ready(endpoint: local) }
+    var isDown: Bool { false }
     var voiceEvents: AsyncStream<VoiceRelayEvent> { AsyncStream { _ in } }
     var liveTunnelKey: SymmetricKey? { nil }
     var sent: [VoiceSignalPayload] = []

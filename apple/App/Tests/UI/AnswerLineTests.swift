@@ -12,7 +12,7 @@ struct AnswerLineTests {
     private func thread() async throws -> CueThread { try await CueThread.read(from: store) }
 
     @Test func 会话的提问_答完在答的那一刻留下你的回答() async throws {
-        let recorder = StateRecorder(store: store, hostID: "mac")
+        let recorder = try await app.runtimeRecorder(on: "mac")
         let question = Question(promptID: "p-1", kind: .select, text: "要覆盖 public/feed.xml 吗？", options: ["覆盖", "另存为 feed-full.xml"])
         try await recorder.update(sessionID: "s", state: .waitingForUser, title: "homepage", question: question)
         let session = try #require(try await store.allSessionStates().first)
@@ -23,7 +23,7 @@ struct AnswerLineTests {
         let executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
         defer { await executor.stop() }
 
-        let request = try await app.services.answer(.option("另存为 feed-full.xml"), to: session)
+        let request = try await app.services.answer(.option("另存为 feed-full.xml"), to: question, in: session)
         _ = try await store.requestAnswer(Answer(promptID: "p-1", value: .option("覆盖"), question: question.text), to: session.target, on: "mac", cue: true)
         try await store.writeTranscript(SessionTranscript(
             sessionID: "s", messages: [ChatMessage(sessionID: "s", entryID: "u2", seq: 2, role: .user, text: "顺便把 Atom 也输出", at: .now.addingTimeInterval(30))],

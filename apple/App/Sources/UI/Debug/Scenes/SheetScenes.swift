@@ -2,21 +2,9 @@
 import SwiftUI
 
 extension DebugSceneEntry {
-    static let stateIcons = DebugSceneEntry("stateicons", overlay: { _ in
-        #if os(macOS)
-        return AnyView(StateGlyphSheet().withPalette())
-        #else
-        return AnyView(StateGlyphSheet())
-        #endif
-    })
+    static let stateIcons = DebugSceneEntry("stateicons", overlay: { _ in AnyView(StateGlyphSheet()) })
 
-    static let tokens = DebugSceneEntry("tokens", overlay: { _ in
-        #if os(macOS)
-        return AnyView(TokenSheet().withPalette())
-        #else
-        return AnyView(TokenSheet())
-        #endif
-    })
+    static let tokens = DebugSceneEntry("tokens", overlay: { _ in AnyView(TokenSheet()) })
 
     #if os(iOS)
     static let sheets = DebugSceneEntry("style", "icons", "widgets", "activity", "share", overlay: { workspace in

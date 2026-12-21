@@ -10,7 +10,7 @@ from app_env import isolated_env
 
 def scene_offline(run, args):
     """M5 断网恢复：offline [断网秒=30] [次数=2] [path|nopath]。只有手机（B）连 iCloud 的请求失败、门铃断开（CloudOutage）；
-    断着时手机对 Cue 说 3 句（积压待发）、Mac 的 Cue 说 3 句（积压待收）。恢复（path：同真断网，路径监视器报一次网络回来）后量
+    断着时手机对 Cue 说 3 句（积压待发）、Mac 的 Cue 说 3 句（积压待收）。恢复（path：同真断网，断着时路径监视器报没网、恢复时报一次网络回来）后量
     第一次成功（同步状态离开离线）、积压发完（3 句都已发出）、收完（3 句都入库、上屏）、说的 3 句都有回执。"""
     down, times = float(args[0]) if args else 30, int(args[1]) if len(args) > 1 else 2
     path = (args[2] if len(args) > 2 else "path") == "path"
@@ -18,7 +18,7 @@ def scene_offline(run, args):
     label = f"断网 {down:g} 秒{'' if path else '（路径不变）'}"
     m = run.metrics
     for i in range(times):
-        t = b.send("offline"); b.wait(kind("offline"), 30, after=t)
+        t = b.send("offline path" if path else "offline"); b.wait(kind("offline"), 30, after=t)
         began = time.time()
         said = writes(b, [f"say off{i}-{k}" for k in range(3)], 3, "you", sent=False)
         told = writes(a, ["cue 3"], 3, "cue")

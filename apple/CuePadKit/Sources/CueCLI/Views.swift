@@ -16,18 +16,18 @@ struct OutputFields<Value>: Sendable {
   }
 }
 
-private func nullable<T: Sendable>(_ value: T?) -> any Sendable {
+func nullable<T: Sendable>(_ value: T?) -> any Sendable {
   guard let value else { return NSNull() }
   return value
 }
 
-private func uuid(_ id: UUID?) -> any Sendable { nullable(id?.uuidString.lowercased()) }
+func uuid(_ id: UUID?) -> any Sendable { nullable(id?.uuidString.lowercased()) }
 
-private func iso(_ date: Date?) -> any Sendable {
+func iso(_ date: Date?) -> any Sendable {
   nullable(date?.ISO8601Format(.init(includingFractionalSeconds: true)))
 }
 
-private func minutes(_ date: Date) -> String {
+func minutes(_ date: Date) -> String {
   date.formatted(
     .verbatim(
       "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
@@ -70,7 +70,7 @@ struct CardView {
   private var working: SessionState? { card.status == .inProgress ? session : nil }
   private var title: String { card.isTask ? TaskName(task: card, session: session?.title, launch: launch).title : CueSummary.title(of: card.body) }
 
-  private static let mark: [TaskStatus: String] = [.todo: "[ ] ", .inProgress: "[~] ", .done: "[x] "]
+  static let mark: [TaskStatus: String] = [.todo: "[ ] ", .inProgress: "[~] ", .done: "[x] "]
 
   static let fields = OutputFields<CardView>(fields: [
     ("id", { uuid($0.card.id) }), ("kind", { $0.card.isTask ? "task" : "idea" }), ("status", { nullable($0.card.status?.rawValue) }),

@@ -147,17 +147,6 @@ private struct CalloutSurface: ViewModifier {
     }
 }
 
-struct QuestionCard: View {
-    let session: SessionState
-    let question: Question
-
-    var body: some View {
-        Callout(.asking, text: question.text, docked: true) {
-            WaitAnswer(session: session)
-        }
-    }
-}
-
 struct SessionElapsed: View {
     let shown: SessionShown
     var font: Font = Typography.meta

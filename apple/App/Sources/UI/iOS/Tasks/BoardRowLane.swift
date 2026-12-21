@@ -14,6 +14,8 @@ struct BoardRowLane<Content: View>: View {
     let count: Int
     let archives: Bool
     let targeted: Bool
+    /// 这一行里最高的那种卡比基本的多出的行（做的是其中一步、等你卡里几步一起问）：一行的卡一样高，按最高的量。
+    var extra = BoardRowExtra()
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardMoves) private var moves
@@ -32,7 +34,7 @@ struct BoardRowLane<Content: View>: View {
         }
         .padding(.bottom, BoardRowMetrics.inset)
         .background { BoardLane(targeted: targeted).padding(.horizontal, BoardRowMetrics.inset) }
-        .background { BoardRowRuler(light: column.light).hidden().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 } }
+        .background { BoardRowRuler(light: column.light, extra: extra).hidden().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 } }
         .background { BoardRowRuler(light: true).hidden().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { slim = $0 } }
         .layoutValue(key: BoardRowFlex.self, value: flex)
     }
@@ -102,6 +104,7 @@ struct BoardRowLane<Content: View>: View {
 
 private struct BoardRowRuler: View {
     let light: Bool
+    var extra = BoardRowExtra()
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -112,7 +115,8 @@ private struct BoardRowRuler: View {
             } else {
                 VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
                     title.font(Typography.bodyStrong)
-                    Text(verbatim: "国").font(TaskMetrics.caption)
+                    ForEach(0..<(1 + extra.lines), id: \.self) { _ in Text(verbatim: "国").font(TaskMetrics.caption) }
+                    ForEach(0..<extra.rules, id: \.self) { _ in BoardRule() }
                     Color.clear.frame(width: 0).boardFootHeight(BoardCardMetrics.vitals)
                 }
                 .padding(.vertical, BoardCardMetrics.pad)

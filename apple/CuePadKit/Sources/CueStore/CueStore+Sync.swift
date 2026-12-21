@@ -39,6 +39,17 @@ package struct SyncRow: Codable, Equatable, Sendable {
     let hash = SHA256.hash(data: try encoder.encode(fields))
     return hash.withUnsafeBytes { $0.loadUnaligned(as: Int64.self) }
   }
+
+  /// 卡自己的内容（正文、置顶），别的列不算；不是卡的为 nil。`syncRecords.syncedBody`、`syncedPinned` 记服务器上那一版的，与本机现在的比。
+  var cardContent: CardContent? {
+    guard table == .cards else { return nil }
+    return CardContent(body: text("body") ?? "", pinned: fields["isPinned"] == .int(1))
+  }
+}
+
+struct CardContent: Equatable {
+  var body: String
+  var pinned: Bool
 }
 
 package enum RemoteChange: Sendable {
@@ -318,7 +329,7 @@ extension CueStore {
         try confirmSent(row.table, row.id, digest: row.digest(), among: sentDigests(of: row.id))
         // 回复晚于拉取：拉取已记下服务器上更新的一版（别处改的），不退回这一版的系统字段，否则本机那行又成了待推送、推了必冲突。
         let known = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [row.id]) { $0.intOrNil(0) } ?? nil
-        if known.map({ $0 <= row.modifiedAt }) ?? true { try setMetadata(row.table, row.id, systemFields, pushed: row.modifiedAt) }
+        if known.map({ $0 <= row.modifiedAt }) ?? true { try setMetadata(row, systemFields, pushed: row.modifiedAt) }
         if row.table == .deliveryRequests, let serverAt {
           try db.run("UPDATE deliveryRequests SET serverAt = ? WHERE id = ? AND serverAt IS NULL", [serverAt, row.id])
         }

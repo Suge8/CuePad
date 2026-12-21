@@ -36,6 +36,7 @@ final class RecordingHost: AgentRuntime {
     var writesMessages = true
     var behaviors: [String: (FakeExtension) -> Void] = [:]
     var resumeFailures: [any Error] = []
+    var beforeStepDetail: [@MainActor () async throws -> Void] = []
     private let bridge: Bridge
     private let socketDirectory: URL
     private let sessions: URL
@@ -49,6 +50,12 @@ final class RecordingHost: AgentRuntime {
     func start() {}
     func stop() -> @concurrent @Sendable () async -> Void { {} }
     var hostedSessionsOutliveApp: Bool { true }
+
+    func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail {
+        if !beforeStepDetail.isEmpty { try await beforeStepDetail.removeFirst()() }
+        return try await ToolCallDetail.read(file: URL(filePath: session.path), calls: calls)
+    }
+
     func refreshQuota() async throws { try await bridge.refreshPiQuota() }
     var quotaSources: [String] { bridge.piQuotaSources }
 
