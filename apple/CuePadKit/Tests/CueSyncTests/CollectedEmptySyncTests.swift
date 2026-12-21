@@ -216,4 +216,54 @@ import Testing
       }
     }
   }
+
+  /// 审查 review-life 第十轮发现 3(a)、review-sync 第十轮：记号"不早于删的时刻"那一比原来没有用例守着（去掉它全套照绿）。宿主收了那件（记号），
+  /// 手机起的名字赢、那件回来；之后他在手机上删掉这件有名字的任务：是他删的，回收站列出它，七天后不清。
+  @Test func 宿主收掉的空任务被起名救回_之后他删掉它_回收站列出_到期不清() async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let empty = try await devices.sessionWithItsTask("s1", timing: clock)
+    try await phone.store.updateCard(empty) { $0.body = "修登录页" }
+    clock.advance(.seconds(1))
+    let named = try await mac.store.createTask("登录页白屏")
+    try await mac.store.bindSession("s1", to: named.id)
+    #expect(try await mac.store.card(empty)?.deletedAt != nil, "前提：宿主收进回收站")
+    try await devices.sync()
+    #expect(try await phone.store.card(empty)?.deletedAt == nil, "前提：名字赢，那件回来")
+
+    clock.advance(.seconds(5))
+    _ = try await phone.store.trashCard(empty)
+    try await devices.sync()
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      #expect(try await rig.store.trashedCards().contains { $0.id == empty }, "\(name)：他删的修登录页回收站里没有")
+    }
+    clock.advance(.seconds(CueStore.collectedEmptyLifetime + 1))
+    try await mac.store.purgeCollectedEmptyTasks()
+    #expect(try await mac.store.card(empty) != nil, "他删的那件到期被清了")
+  }
+
+  /// 审查 review-sync 第十轮发现 4，接受、按已知问题钉住：宿主收空任务那一批里卡的删除先到、记号后到（一批超过 400 条被拆开时才会；这里一条一条推、
+  /// 手机每条之后拉一次）。应当：手机回收站在记号到之前也不列那件。哪天修了，它会报"已知问题没出现"。
+  @Test func 接受_宿主收的空任务_删除先到记号后到_手机回收站不先冒出来() async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    _ = try await devices.hostBindsNamedTask()
+    let batch = try await mac.coordinator.nextBatch(.bulk, limit: .max)
+    let cardName = empty.uuidString.lowercased()
+    let ordered = batch.saves.filter { $0.recordID.recordName == cardName } + batch.saves.filter { $0.recordID.recordName != cardName }
+    var ghost: [String] = []
+    for record in ordered {
+      let one = OutgoingBatch(saves: [record], deletes: [], drains: nil)
+      _ = await mac.coordinator.sent(await devices.cloud.upload(saving: [record], deleting: []), for: one)
+      try await devices.pull(phone)
+      if try await phone.store.trashedCards().contains(where: { $0.id == empty }) { ghost.append(record.recordType) }
+    }
+    try await devices.sync()
+    withKnownIssue("接受：记号比卡的删除晚到时，别台的回收站先列一下那件") {
+      #expect(ghost.isEmpty, "记号到之前手机回收站列着那件（列着时刚到的记录类型：\(ghost)）")
+    }
+  }
 }

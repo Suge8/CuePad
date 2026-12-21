@@ -143,4 +143,46 @@ import Testing
       #expect(open.count == 1 && counted == 1, "会话出了 \(open.count) 张卡、计 \(counted) 件：\(ids)，原来那件 \(empty)")
     }
   }
+
+  /// 审查 review-life 第十轮发现 1："不是他删的"原来两处在认：回收站认收的那一刻记下的 Mark.collected；去向（`latestDeparture`）认此刻
+  /// 会话是不是自成一件事。手机挂上有名任务、推上去，随即解绑（或交走后又对原会话说话），后两步还没推上去，宿主先收到挂上、收了补的那件；
+  /// 后两步到了，会话又自成一件事，收掉的那件成了"最近离开它的、他删的那件"：没补，停下来问他时被请休眠。现在去向也认那个记号。
+  /// 会话在干活：解绑的按规则 5 补一件；交走后他又说话的按 7b 补一件；停下来问他不休眠。`beforeCollect` 为 false 是对照（后两步晚于宿主收）。
+  @Test(arguments: ["解绑", "交走后又对它说话"], [true, false])
+  func 手机挂上有名任务又马上解绑或交走后说话_宿主收空任务夹在中间_会话照旧自成一件事(how: String, beforeCollect: Bool) async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .thinking, title: "会话")
+    let empty = try #require(try await mac.store.sessionOwners(["s1"])["s1"]?.task.id, "前提：宿主补了一件")
+    try await recorder.update(sessionID: "s2", state: .settled, title: "另一条")
+    try await devices.sync()
+
+    let named = try await phone.store.createTask("修登录页")
+    try await phone.store.bindSession("s1", to: named.id)
+    try await devices.push(phone)
+    let phoneSteps = {
+      await nextMillisecond()
+      if how == "解绑" {
+        try await phone.store.unbindSession(from: named.id)
+      } else {
+        try await phone.store.bindSession("s2", to: named.id)
+        await nextMillisecond()
+        _ = try await phone.store.requestDelivery("顺便看下注册页", to: SendTarget(kind: .piSession, name: "会话", ref: "s1"), on: "mac")
+      }
+      await nextMillisecond()
+    }
+    if beforeCollect { try await phoneSteps() }
+    try await devices.pull(mac)
+    #expect(try await mac.store.card(empty)?.deletedAt != nil, "前提：宿主收到挂上，把补的那件收进回收站")
+    #expect(try await !mac.store.trashedCards().contains { $0.id == empty }, "前提：回收站认它不是他删的")
+    if !beforeCollect { try await phoneSteps() }
+    try await devices.push(phone)
+    try await devices.pull(mac)
+
+    let open = try await devices.openTasks(of: "s1", on: mac)
+    #expect(open.count == 1, "s1 在干活、自成一件事：该补一件；收掉的那件被当成最近离开它的、他删的那件，没补")
+    try await recorder.update(
+      sessionID: "s1", state: .waitingForUser, question: Question(promptID: "p-r10", kind: .confirm, text: "要运行 npm test，允许吗？"))
+    let sleeping = try await mac.store.deliveryRequests(toSession: "s1").filter { $0.mode == .known(.end) && $0.isOpen }
+    #expect(sleeping.isEmpty, "停下来问他：被请随任务休眠")
+  }
 }

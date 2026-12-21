@@ -40,6 +40,47 @@ import Testing
     }
   }
 
+  /// 同一件事另一种先后：撤回走实时通道先到 Mac，删卡还在后台通道上。审查 review-sync 第十轮发现 1：摘过来的"带的卡已不在当没带"
+  /// 让撤回丢了这张卡，Mac 当成"他撤回了一句话"，把他删的那件当没用上的空任务收了（回收站不列、七天后清），那句话只留在一张"两个版本"上；
+  /// 摘之前 Mac 办撤回时又把那句话写回卡上，晚于删卡、后写的赢，删掉的那件回到看板。现在撤回带着卡，Mac 只撤请求，那句话随删卡同步过来。
+  @Test func 手机删卡时开会话请求已传上去_撤回先到Mac删卡后到_那件留在回收站_那句话在上面() async throws {
+    let phone = devices.phone.store, mac = devices.mac.store
+    let project = try await phone.createProject(name: "圆桌", color: "#111")
+    try await devices.sync()
+    let launch = try await phone.requestLaunch(LaunchRequest(project: project.id, prompt: "删掉旧的迁移脚本", token: "t1"), title: "圆桌", on: "mac")
+    let task = try #require(launch.cardID)
+    try await devices.push(devices.phone)
+    try await devices.pull(devices.mac)
+
+    await nextMillisecond()
+    try await phone.trashCard(task)
+    let withdraw = try await phone.deliveryRequests().first { $0.mode == .known(.withdraw) }
+    #expect(withdraw?.cardID == task, "撤回带着这张卡：\(String(describing: withdraw?.cardID))")
+    try await devices.push(devices.phone, [.live])
+    try await devices.pull(devices.mac)
+    let handled = Mutex<[String]>([])
+    let executor = DeliveryExecutor(store: mac, hostID: "mac", onIssue: { Issue.record("\($0)") }) { request, _ in
+      handled.withLock { $0.append(request.mode.rawValue) }
+      return .succeeded
+    }
+    try await executor.start()
+    try await eventually("Mac 办完撤回") {
+      try await mac.deliveryRequests().contains { $0.mode == .known(.withdraw) && !$0.isOpen }
+    }
+    await executor.stop()
+    #expect(handled.withLock { $0 }.isEmpty, "开出了会话")
+    try await devices.sync()
+
+    for (name, rig) in [("mac", devices.mac), ("phone", devices.phone)] {
+      let card = try await rig.store.card(task)
+      let copies = try RawDB(rig.fixture.url).rows("SELECT body, quote(deletedAt) FROM cards WHERE conflictOf = '\(task.uuidString.lowercased())'")
+      #expect(card?.deletedAt != nil, "\(name)：他删的那件回到了看板上")
+      #expect(card?.body == "删掉旧的迁移脚本", "\(name)：那句话没写在卡上：\(String(describing: card?.body))")
+      #expect(try await rig.store.trashedCards().contains { $0.id == task }, "\(name)：回收站里没列他删的那件")
+      #expect(copies.isEmpty, "\(name)：多出冲突副本 \(copies)")
+    }
+  }
+
   /// 审查 review-sync 第五轮（头上绿，去掉"内容赢"变红）：没开成的开会话：宿主在同一次写入里判失败、把那句话写进卡。请求走实时通道先到手机，卡还在后台通道上；
   /// 手机看到失败就撤回，按它手上的空卡删掉为它建的那件（非宿主按旧数据删）。靠合并时的"内容赢"把那句话留住。
   @Test func 失败先到卡后到_手机撤回_宿主写进卡的那句话留着() async throws {

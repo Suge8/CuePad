@@ -1,0 +1,127 @@
+import CueStore
+import CueTestSupport
+import Foundation
+import Testing
+
+@testable import CueSync
+
+/// 提到上层的那一步带着会话：在挂着会话的任务下面加一步时，会话的绑定交给那一步（`settle` 的交接）。父任务删了、那一步提上去之后，
+/// 会话只挂一件没做完的事，归属与他挂上的那件一致。
+@Suite struct LiftedStepSessionSyncTests {
+  let clock = ManualTiming()
+  let devices = try! HostAndPhone()
+  var mac: Rig { devices.mac }
+  var phone: Rig { devices.phone }
+
+  /// 审查 review-sync 第十一轮：那一步带着会话：会话挂在有名任务上，手机离线时在它下面加了一步（会话交给那一步），Mac 上他删了这件任务。
+  /// 提上去之后会话只挂一件没做完的事，两台看到的是同一件。
+  @Test func 会话的任务被删_手机在它下面加的一步带着会话_提上去后会话只挂一件且两台一样() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .thinking, title: "会话")
+    let task = try await mac.store.createTask("修登录页")
+    try await mac.store.bindSession("s1", to: task.id)
+    try await recorder.update(sessionID: "s1", state: .settled)
+    try await devices.sync()
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    let handed = try await phone.store.card(step.id)?.piSessionID
+    await nextMillisecond()
+    try await mac.store.trashCard(task.id)
+    try await devices.push(mac)
+    try await devices.pull(phone)
+    try await devices.sync()
+    try await devices.sync()
+    var owners: [UUID?] = []
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let open = try await devices.openTasks(of: "s1", on: rig).map(\.id)
+      owners.append(try await rig.store.sessionOwners(["s1"])["s1"]?.task.id)
+      #expect(open.count <= 1, "\(name)：会话挂着 \(open.count) 件没做完的事")
+      #expect(try await rig.store.card(step.id)?.parentID == nil, "\(name)：那一步不在上层")
+    }
+    #expect(owners[0] == owners[1], "两台认的会话归属不同：\(owners)；手机加一步时会话交给了它：\(handed == "s1")")
+  }
+
+  /// 审查 review-sync 第十一轮：宿主收空任务时手机正在它下面加一步（规则收口后那一步提到上层，不再救回那件）。那一步带着会话（加一步时会话交给了它），
+  /// 宿主绑上的有名任务是用户刚交给会话的：会话仍归用户交的那件，不被提上来的那一步顶掉。
+  @Test func 宿主收空任务时手机正给它加一步_提上来的那一步不顶掉用户刚交给会话的那件() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .thinking, title: "会话")
+    try await recorder.update(sessionID: "s1", state: .settled)
+    let empty = try #require(try await mac.store.sessionOwners(["s1"])["s1"]?.task.id)
+    try await devices.sync()
+    let step = try await phone.store.createTask("先复现", under: empty)
+    await nextMillisecond()
+    let named = try await mac.store.createTask("登录页白屏")
+    try await mac.store.bindSession("s1", to: named.id)
+    try await devices.sync()
+    try await devices.sync()
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let owner = try await rig.store.sessionOwners(["s1"])["s1"]?.task.id
+      let namedCard = try await rig.store.card(named.id), stepCard = try await rig.store.card(step.id)
+      #expect(owner == named.id, "\(name)：会话归 \(owner == step.id ? "提上来的那一步" : String(describing: owner))；登录页白屏挂着 \(String(describing: namedCard?.piSessionID))、那一步挂着 \(String(describing: stepCard?.piSessionID))")
+    }
+  }
+
+  /// 审查 review-life 第十一轮发现 1(a)：宿主因为他挂上有名任务把补的那件收进回收站，手机在那件下面加一步（会话的绑定随之交给那一步，
+  /// 手机改了那件自己那一行）。`stepAfterCollect` 为 false：手机先加、宿主后收；true：宿主先收、手机还没拉到才加。
+  /// 应当：两种先后一样——那件在回收站（不列）、那一步在上层，看板上没有空白任务；会话做他挂上的有名任务，不被请休眠、不多补一件。
+  /// 接受（这一轮不修，另开工单）：宿主先收的那一例，手机那一版改得比删晚，按"后写的赢"那件以空白任务连同那一步回到看板。会话那几句照样过。
+  @Test(arguments: [false, true])
+  func 宿主收空任务时手机正给它加一步_会话照旧做他挂上的那件_那件不以空白任务回来(stepAfterCollect: Bool) async throws {
+    let empty = try await devices.sessionWithItsTask("s1", timing: clock)
+    var step: Card?
+    if !stepAfterCollect { step = try await phone.store.createTask("先复现", under: empty) }
+    await nextMillisecond()
+    let named = try await mac.store.createTask("登录页白屏")
+    try await mac.store.bindSession("s1", to: named.id)
+    #expect(try await mac.store.card(empty)?.deletedAt != nil, "前提：宿主收进回收站")
+    if stepAfterCollect {
+      try await devices.push(mac)
+      await nextMillisecond()
+      step = try await phone.store.createTask("先复现", under: empty)
+    }
+    let stepID = try #require(step?.id)
+    #expect(try await phone.store.card(stepID)?.piSessionID == "s1", "前提：手机上会话的绑定交给了那一步")
+    try await devices.sync()
+
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let parent = try await rig.store.card(empty)
+      let lifted = try await rig.store.card(stepID)
+      withKnownIssue("接受：挂着会话的任务被删之后另一台在它下面加一步，绑定交给那一步改了任务那一行，后写的赢，任务回来") {
+        #expect(parent?.deletedAt != nil, "\(name)：那件以空白任务回来了（\(String(describing: parent?.body))，下面挂着那一步）")
+        #expect(lifted?.deletedAt == nil && lifted?.parentID == nil, "\(name)：那一步没在上层（parent \(String(describing: lifted?.parentID))）")
+      } when: { stepAfterCollect }
+      #expect(try await rig.store.sessionOwners(["s1"])["s1"]?.task.id == named.id, "\(name)：s1 做的不是他挂上的登录页白屏")
+      let open = try await devices.openTasks(of: "s1", on: rig).map(\.body)
+      #expect(open == ["登录页白屏"], "\(name)：挂着 s1 的没做完的：\(open)")
+    }
+    #expect(try await mac.store.deliveryRequests(toSession: "s1").filter { $0.mode == .known(.end) }.isEmpty, "s1 被请休眠")
+  }
+
+  /// 审查 review-life 第十一轮发现 1(b)，同一个根换成他自己删的有名任务：Mac 上他删掉"修登录页"；手机还没拉到，在它下面加了一步。
+  /// 应当：挂没挂会话一样，任务留在回收站、那一步提到上层（状态表 21b）。
+  /// 接受（这一轮不修，另开工单）：挂着会话的，加一步时会话的绑定交给那一步、手机改了父任务那一行，改得比删晚，后写的赢（状态表 20 的
+  /// "绑过会话"），他删掉的任务连同那一步回到看板。
+  @Test(arguments: [false, true])
+  func 他删掉的任务_另一台随后在它下面加一步_挂没挂会话结果一样(bound: Bool) async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .settled, title: "会话", hosted: true)
+    let task = try await mac.store.createTask("修登录页")
+    if bound { try await mac.store.bindSession("s1", to: task.id) }
+    try await devices.sync()
+    await nextMillisecond()
+    _ = try await mac.store.trashCard(task.id)
+    try await devices.push(mac)
+    await nextMillisecond()
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    try await devices.sync()
+
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let parent = try await rig.store.card(task.id)
+      let lifted = try await rig.store.card(step.id)
+      withKnownIssue("接受：挂着会话的任务被删之后另一台在它下面加一步，绑定交给那一步改了任务那一行，后写的赢，任务回来") {
+        #expect(parent?.deletedAt != nil, "\(name)：他删掉的修登录页回来了（挂着会话：\(bound)）")
+        #expect(lifted?.deletedAt == nil && lifted?.parentID == nil, "\(name)：那一步没在上层")
+      } when: { bound }
+    }
+  }
+}

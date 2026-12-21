@@ -148,6 +148,7 @@ extension SessionSleepTests {
     let empty = try #require(try await store.sessionOwners(["x"])["x"]?.task.id)
     let named = try await store.createTask("修登录")
     try await store.bindSession("x", to: named.id)
+    #expect(try await store.card(empty)?.deletedAt != nil, "宿主收了补的那件")
     #expect(try await store.sessionOwners(["x"])["x"]?.task.id == named.id, "看板上 x 做的是修登录")
     #expect(try await !store.trashedCards().contains { $0.id == empty }, "不是他删的：回收站不列")
     #expect(try await ends("x").isEmpty)

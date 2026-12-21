@@ -94,18 +94,20 @@ extension CueStore {
 
   /// 最近离开这条会话的那件（一行：卡的 id、kind、at），去向只在这里定：挂着它（或为它开的 `createdFor`）、关掉了的事——做完的（done），
   /// 删掉、归档、项目进回收站的（away，时间取这几样里最晚的）；解绑（unbound）、交走（away）的记号（`Mark.sessionLeft`，由动手的那台在同一次写入里记）。
-  /// 离开的是交走、删、归档，他之后又不带卡对它说过话（`Mark.spokenTo`）的，它自成一件事，同被解绑。`empties`：空任务算不算（SQL 条件）。
+  /// 离开的是交走、删、归档，他之后又不带卡对它说过话（`Mark.spokenTo`）的，它自成一件事，同被解绑。同一毫秒的算之后：一个动作里先撤回、
+  /// 再说（"重发"）两步会落在同一毫秒，反过来（先说、同一毫秒里交走或删掉）人做不到；同步来的记号也只有时刻可比。`empties`：空任务算不算（SQL 条件）；
+  /// 不是他删的空任务（`collectedEmptyTask`，与回收站同一个认法）不算，撤回、划掉连带删的那件另记了交走。
   /// 同一刻的，卡先于记号。
   static func latestDeparture(_ session: String, createdFor: String, empties: String) -> String {
     """
-    SELECT d.id, CASE WHEN d.kind = 'away' AND (SELECT modifiedAt FROM marks WHERE kind = '\(Mark.spokenToKind)' AND subject = \(session)) > d.at
+    SELECT d.id, CASE WHEN d.kind = 'away' AND (SELECT modifiedAt FROM marks WHERE kind = '\(Mark.spokenToKind)' AND subject = \(session)) >= d.at
         THEN 'unbound' ELSE d.kind END AS kind
     FROM (
       SELECT id, CASE WHEN completedAt IS NOT NULL AND archivedAt IS NULL AND \(cardVisible) THEN 'done' ELSE 'away' END AS kind,
         MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0),
           COALESCE((SELECT p.deletedAt FROM projects p WHERE p.id = cards.projectID), 0)) AS at, 0 AS mark
       FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = \(session) OR (id = \(createdFor) AND piSessionID IS NULL))
-        AND (completedAt IS NOT NULL OR archivedAt IS NOT NULL OR NOT (\(cardVisible))) AND (NOT \(emptyTask("cards")) OR \(empties))
+        AND (completedAt IS NOT NULL OR archivedAt IS NOT NULL OR NOT (\(cardVisible))) AND (NOT \(emptyTask("cards")) OR (\(empties) AND NOT \(collectedEmptyTask("cards"))))
       UNION ALL
       SELECT NULL, CASE kind WHEN '\(Mark.sessionLeft(own: true))' THEN 'unbound' ELSE 'away' END, modifiedAt, 1
       FROM marks WHERE kind IN ('\(Mark.sessionLeft(own: true))', '\(Mark.sessionLeft(own: false))') AND subject = \(session)

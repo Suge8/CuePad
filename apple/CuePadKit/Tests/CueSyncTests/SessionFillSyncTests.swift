@@ -82,8 +82,14 @@ import Testing
     }
   }
 
-  /// 第八轮 2：没送到的那句被划掉，为它建的空任务一起删；再说一句，再建一件。
-  @Test func 划掉没送到的那句_为它建的空任务一起删_再说再建() async throws {
+  /// 第八轮 2：没送到的那句被划掉，为它建的空任务一起删；再说一句，再建一件。`sameMoment`：划掉与再说落在同一毫秒（界面上"重发"就是
+  /// 一个动作里先撤回、再说）。原来"他在事离开之后说的"要说话的时刻严格晚于离开的时刻，同一毫秒时这句被当成离开之前的，不建那件；
+  /// 用系统时钟跑约三分之一落在同一毫秒。两台用同一只手动的钟，两种都是确定的。
+  @Test(arguments: [false, true])
+  func 划掉没送到的那句_为它建的空任务一起删_再说再建(sameMoment: Bool) async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
     try await recorder.update(sessionID: "s1", state: .ended, title: "旧会话")
     try await devices.sync()
@@ -101,9 +107,37 @@ import Testing
     #expect(try await phone.store.withdrawFailedDelivery(said.id))
     #expect(try await phone.store.card(task)?.deletedAt != nil, "没用上，一起删")
     #expect(try await devices.openTasks(of: "s1", on: phone).isEmpty)
+    if !sameMoment { clock.advance(.milliseconds(1)) }
     let again = try await phone.store.requestDelivery("再试一次", to: target, on: "mac")
     #expect(again.cardID != nil && again.cardID != task)
     #expect(try await devices.openTasks(of: "s1", on: phone).map(\.id) == [again.cardID].compactMap(\.self))
+  }
+
+  /// Mac 上点了完成，手机还没拉到就不带卡对会话说话，两步落在同一毫秒：Mac 领取这句话时重开那件（只重开说话之前做完的，同一毫秒算之前，
+  /// 与上面"划掉之后再说"同一个认法）。`sameMoment` 为 false 是对照：完成晚一毫秒，是他说完话又点的完成，不重开。
+  @Test(arguments: [true, false])
+  func Mac完成与手机对会话说话落在同一毫秒_Mac领取时重开那件(sameMoment: Bool) async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .settled, title: "修登录")
+    let task = try await mac.store.createTask("修登录")
+    try await mac.store.bindSession("s1", to: task.id)
+    try await devices.sync()
+
+    let said = try await phone.store.requestDelivery("登录后还是白屏", to: SendTarget(kind: .piSession, name: "修登录", ref: "s1"), on: "mac")
+    if !sameMoment { clock.advance(.milliseconds(1)) }
+    try await mac.store.setStatus(task.id, .done)
+    try await devices.push(phone)
+    try await devices.pull(mac)
+    let executor = DeliveryExecutor(store: mac.store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
+    try await executor.start()
+    let saidID = said.id
+    _ = try await eventually(mac.store, { try $0.deliveryRequest(saidID)?.status }) { $0 == .known(.succeeded) }
+    await executor.stop()
+    let status = try await mac.store.card(task.id)?.status
+    #expect(status == (sameMoment ? .inProgress : .done), "\(String(describing: status))")
   }
 
   /// 审查 review-sync 发现 3：删掉任务时会话正有一句话在路上，删掉的事不能以一件没名字的任务换个编号回到进行中；话送完、这一轮答完就随任务休眠。

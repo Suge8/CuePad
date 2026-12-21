@@ -71,7 +71,7 @@ extension CueStore {
 
   /// 一张卡"有内容"只有这一个定义：它自己的（`ownContent`：正文去掉空白后不空，只有一张图也算；置顶），
   /// 或挂在它上面的（`attachedContent`：任何子卡，含回收站里的、灵感；有效的 Cue 定时）。
-  /// 判空任务（`emptyTask`）、合并时有内容的一边赢（`keepingContent`）、救回删掉的空父任务（`restoreEmptiedParents`）、回收站列表都读它。
+  /// 判空任务（`emptyTask`）、回收站列表读它。跨设备合并时只看这件自己的（`keepingContent`）：下面的一步是单独的记录，父任务删了就提到上层。
   /// 参数是 SQL 表达式：表里的列，或合并时绑定的另一版的值。
   static func hasContent(id: String, body: String, pinned: String) -> String {
     "(\(ownContent(body: body, pinned: pinned)) OR \(attachedContent(id: id)))"
@@ -173,7 +173,8 @@ extension CueStore {
 
   /// 他撤回或划掉了为一件空任务发的请求（`removeDeliveries`）：那件没用上、也没别的投送指着它，就一起删掉。已在回收站的留着（还能撤销）。
   /// 没用上：开新会话的（`waking` 为 nil）没挂上会话；说话时建的（`taskForWaking`，`waking` 是那条会话）挂着的会话此后状态没变过（没醒、没开工）。
-  /// 他自己带的空卡说话不删：送到之前它还没挂这条会话。
+  /// 他自己带的空卡说话不删：送到之前它还没挂这条会话。删掉的那件不是他删的（`Mark.collected`）；挂着会话的，这件事离开了它，
+  /// 同一次写入里记一次"交走"（`Mark.sessionLeft`），去向按它算。
   func discardUnusedEmptyTask(_ id: UUID, waking session: String? = nil) throws {
     guard let task = try find(Card.self, id), task.deletedAt == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
       try db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [id], { _ in true }) == nil else { return }
@@ -183,6 +184,7 @@ extension CueStore {
       guard task.piSessionID == nil else { return }
     }
     try dropEmptyTask(id)
+    if let session { try putMark(.sessionLeft(session, own: false), at: stamp) }
   }
 
   private func holders(of sessionID: String) throws -> [Card] {
