@@ -74,7 +74,8 @@ extension Workspace {
         #else
         let speaking = false
         #endif
-        return SessionShown(session, delivery: delivery, marks: marks, cue: cueDuty, speaking: speaking, at: services.speech)
+        return SessionShown(
+            session, delivery: delivery, failed: services.sessionFeed.lastFailed[session.sessionID], marks: marks, cue: cueDuty, speaking: speaking, at: services.speech)
     }
 }
 

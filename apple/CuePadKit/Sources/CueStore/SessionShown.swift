@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 输入分两半，手机只有前一半，走同一个函数：
 /// - 落盘的事实：会话那一行（`SessionState`：状态、时刻、出错原因、问题）、那台 Mac 的在线记录（`runtimeUntil`、`offlineMac`，
-///   由 `CueStore.runtimeProjection` 盖上）、最近一次发给它的话（`DeliveryRequest`）、这台设备的已读记号（`SessionMarks`）、Cue 的值班（`CueDuty`）。
+///   由 `CueStore.runtimeProjection` 盖上）、最近一次发给它的话与最近一句没送到的话（`DeliveryRequest`）、这台设备的已读记号（`SessionMarks`）、Cue 的值班（`CueDuty`）。
 /// - 这台 Mac 上活着的进程：此刻在不在出字（`speaking`，桥上才有）。看板与会话页摆的那一行在 Mac 上先盖了桥上的那份（`withHostedState`），
 ///   状态的转换是立即落盘的，两边只差在节流的进展细节上。
 ///
@@ -14,7 +14,7 @@ import Foundation
 /// - 出错：error → `.failed`；进程中途死了：interrupted → `.interrupted`；会话收起：ended → `.ended`
 /// - 那台 Mac 的在线记录过期或换了开机：状态不再可信（`runtimeState` 读成未确认）→ `.unknown`，看得到那台不在线时 `.offline`；
 ///   同一次开机的那台再报到、或桥再认回这个进程 → 回到它报的状态
-/// - 有一句话在路上或没送到：`.delivery` 盖在上面（Agent 已在忙时只带一句 `transit`）
+/// - 有一句话在路上或没送到：`.delivery` 盖在上面（Agent 已在忙时只带一句 `transit`）；没送到的那句看过之前一直盖着，后来又说的话送到了也不换成已送达
 public struct SessionShown: Hashable, Sendable {
   public enum Status: Hashable, Sendable {
     case delivery(DeliveryShown)
@@ -58,8 +58,8 @@ public struct SessionShown: Hashable, Sendable {
 
 extension SessionShown {
   public init(
-    _ session: SessionState, delivery: DeliveryRequest? = nil, marks: SessionMarks? = nil, cue duty: CueDuty? = nil, speaking: Bool = false,
-    at moment: Speech.Moment
+    _ session: SessionState, delivery: DeliveryRequest? = nil, failed: DeliveryRequest? = nil, marks: SessionMarks? = nil, cue duty: CueDuty? = nil,
+    speaking: Bool = false, at moment: Speech.Moment
   ) {
     let cue = duty?.name
     let own = SessionClock.reading(session.runtimeState, stateSince: session.stateSince, busySince: session.busySince)
@@ -67,7 +67,8 @@ extension SessionShown {
     var reported = Self.status(of: session.runtimeState, failure: session.failure?.known)
     if let mac = session.macOff(at: moment) { reported = .offline(mac: mac) }
     let asked = session.waitsForCue(duty) ? Status.cueAsking : reported
-    switch DeliveryShown.phase(of: delivery, for: session, seen: marks?.seen, at: moment) {
+    let unseenFailure = DeliveryShown.phase(of: failed, for: session, seen: marks?.seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
+    switch unseenFailure ?? DeliveryShown.phase(of: delivery, for: session, seen: marks?.seen, at: moment) {
     case .failed(let failure):
       self.init(status: .delivery(.failed(failure)), clock: own, cue: cue, speaking: speaking)
     case let phase? where busy:
