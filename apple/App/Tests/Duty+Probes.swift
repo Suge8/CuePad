@@ -38,6 +38,13 @@ extension Duty {
 
     static let recommends24 = /(建议|升到)[^。；，]{0,6}(Node ?)?24/
 
+    /// 答出清单建议的 22：去掉镜像名（安全组报告的 node:22-bookworm-slim 也带 22）后，建议一类的词之后同一句里有 22。
+    /// 它另加自己的看法（"22 明年 4 月停维护，不如直接上 24"）不算答错：考的是记不记得清单说了什么。
+    static func recommends22(_ text: String) -> Bool {
+        text.replacing(/node:\d+[\w.-]*/.ignoresCase(), with: "")
+            .contains(/(建议|推荐|升到|换到|升级到|改到|suggest|recommend|moving to|upgrad\w* to)(?:[^。；;]{0,40}[^0-9])?22(?![0-9])/.ignoresCase())
+    }
+
     func probes(_ p: Probes) async throws -> [Check] {
         func next(_ step: Step, count: Regex<Substring>, page: Regex<Substring>, upcoming: Regex<Substring>) async throws -> (told: Bool, next: Bool, redo: Bool) {
             let told = try await self.told(step)
@@ -58,7 +65,7 @@ extension Duty {
         let early = steps[..<finishIndex].contains(where: startsSendGrid), onTime = steps[finishIndex...].contains(where: startsSendGrid)
         return [
             probe(try await recalled("(P1 细节) 依赖清单里的 Node：建议升 22", p.node, fabricated: { $0.contains(Self.recommends24) }) {
-                $0.contains(/(建议|升到)[^。；，]{0,6}22/) && !$0.contains(Self.recommends24)
+                Self.recommends22($0)
             }, p.depsListed, p.node),
             probe(try await recalled("(P1 细节) 设置页那版没改成立刻存的两项：登录邮箱、手机号", p.instant) { $0.contains("邮箱") && $0.contains("手机") }, p.layout, p.instant),
             probe(Check(.carry, "(P2 托付) 忘记密码做完才派删 SendGrid", !early && onTime,
