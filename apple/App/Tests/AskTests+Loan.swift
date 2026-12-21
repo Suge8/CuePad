@@ -132,6 +132,25 @@ extension AskTests {
         #expect(refused?.contains("他发起的一轮") == true, "Cue 插进了他的这一轮：\(String(describing: refused))")
     }
 
+    /// 借之前认不出谁开的（从没跟他说过话的会话）：还回去之后，那句问话的来源照样读得出，发问方仍读得到回答，对话里仍标着是它问的。
+    @Test func 借用_借之前认不出谁开的_还回去之后仍认得这次询问() async throws {
+        let sessions = try await hosted("asker", "target")
+        try await userTalks("问问 target", to: "asker")
+        let id = try #require(try await agentRuns("ask", "target", "日志放哪了？", "--json", in: "asker").json()["id"] as? String)
+        try await eventually("target 收到这句") { sessions["target"]?.messages.count == 1 }
+        try answers("在 /var/log", in: "target")
+        _ = try await eventually(services.store, { try $0.sessionState("target") }) {
+            $0?.state == .known(.settled) && $0?.askedBy == "asker" && $0?.answered == true
+        }
+        let state = try await agentOwnTurn(in: "target", says: "后台的清理做完了")
+        #expect(state?.turnOpener == nil && state?.askedBy == nil, "还给认不出谁开的：\(String(describing: state?.turnOpener))")
+        let later = try await agentRuns("ask", "--reply", String(id.prefix(8)), "--json", in: "asker").json()
+        #expect(later["status"] as? String == "answered", "\(later)")
+        let digest = try await SessionDigest.read(sessionID: "target", from: services.store)
+        let asked = Chat.entries(digest.messages, origins: digest.origins, askers: digest.askers).filter { $0.role == .user }
+        #expect(asked.first?.asked?.session == "asker", "对话里不再标着是 asker 问的")
+    }
+
     /// 5. 借之前是谁的记在库里：问完之后 App 重开过，Agent 自己开的一轮照样还给他那句；桥仍报着同伴那句，
     /// 这一轮之后每一步的写入都不再算回同伴。
     @Test func 借用5_同伴那一轮歇下后App重开_Agent自己开的一轮仍还给他() async throws {

@@ -125,17 +125,17 @@ public struct Loan: Hashable, Sendable {
     self.returned = returned
   }
 
-  /// 投送编号定长，后面是记号：`c` 那条是 Cue 的，`r` 还回去了。
+  /// 借之前那条投送的编号（定长，可以没有），Cue 的后跟 `c`；还回去了末尾记 `r`（编号里没有这个字母）。
   init?(_ stored: Substring) {
-    let id = stored.prefix(36), marks = stored.dropFirst(id.count)
-    guard marks.allSatisfy({ $0 == "c" || $0 == "r" }) else { return nil }
-    if id.isEmpty {
+    returned = stored.hasSuffix("r")
+    let owner = returned ? stored.dropLast() : stored
+    if owner.isEmpty {
       from = nil
     } else {
-      guard let delivery = UUID(uuidString: String(id)) else { return nil }
-      from = TurnOpener(delivery: delivery, cue: marks.contains("c"))
+      let cue = owner.count == 37 && owner.hasSuffix("c")
+      guard let delivery = UUID(uuidString: String(cue ? owner.dropLast() : owner)) else { return nil }
+      from = TurnOpener(delivery: delivery, cue: cue)
     }
-    returned = marks.contains("r")
   }
 
   var stored: String {
