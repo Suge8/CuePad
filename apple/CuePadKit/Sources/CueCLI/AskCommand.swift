@@ -1,3 +1,4 @@
+#if os(macOS)
 import CueStore
 import Darwin
 import Foundation
@@ -90,3 +91,4 @@ extension Call {
     return session.sessionID
   }
 }
+#endif
