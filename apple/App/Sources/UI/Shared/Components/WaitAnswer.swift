@@ -134,7 +134,7 @@ struct WaitAnswer: View {
         guard !Task.isCancelled, !covered, let window = host.window, !(window.firstResponder is NSText) else { return }
         typing = typing || !services.settings.replyDraft(for: session.id).isEmpty(accepting: .reply)
         let follows = answered != nil && answered != question.promptID
-        if typing || follows || !NSApp.isActive || !window.isKeyWindow { placed = true } else { armed = true }
+        if typing || follows || !DebugHooks.inFront(window) { placed = true } else { armed = true }
         keyboard = true
     }
     #endif

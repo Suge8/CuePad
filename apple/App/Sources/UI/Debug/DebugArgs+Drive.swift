@@ -32,6 +32,8 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let firstLook: Double
     /// `-CuePadFlightLog <路径>`：叫醒、交给前后各量一段（帧间隔、掉帧、主线程 CPU、指令数与能量），一段一行 JSON 追加到这个文件
     let flightLog: String?
+    /// `-CuePadActsFront YES`（仅 Mac）：后台实例的窗口当作 App 在前台、它是 key（`DebugHooks.inFront`）：录人在前台用着时问题卡接不接数字键，不占前台
+    let actsFront: Bool
     /// `-CuePadForeground YES`（仅 Mac）：允许占前台（本机构建默认在后台）
     let foreground: Bool
     /// `-CuePadFreeze <秒>`：就绪后把主线程堵住这么久，核对卡住的记录
