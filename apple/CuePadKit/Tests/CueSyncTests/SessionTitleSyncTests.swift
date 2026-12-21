@@ -12,8 +12,8 @@ import Testing
   var phone: Rig { devices.phone }
 
   /// 审查 review-sync 发现 6：会话休眠时在手机上给任务改名、接着对它说话：话走实时通道先到，Mac 叫醒会话时按手上的旧名字比，不推；
-  /// 改名的卡随后到，没人再推。现在宿主收到卡的变化就对齐。
-  @Test func 休眠时在手机上改任务名再说话_话先到卡后到_宿主收到卡就对齐() async throws {
+  /// 改名的卡随后到，没人再推，标题停在旧名上直到下一次休眠再醒。现在宿主每一轮开始时都按手上的卡对齐：卡到了之后的下一轮就是新名字。
+  @Test func 休眠时在手机上改任务名再说话_话先到卡后到_卡到了之后宿主下一轮用新名字() async throws {
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
     try await recorder.update(sessionID: "s1", state: .thinking, title: "旧名")
     try await recorder.update(sessionID: "s1", state: .settled)
@@ -28,10 +28,11 @@ import Testing
     try await devices.push(phone, [.live])
     try await devices.pull(mac)
     try await recorder.update(sessionID: "s1", state: .thinking, title: "旧名")
+    #expect(try await mac.store.alignedTitle(of: "s1") == "旧名", "卡还没到：这一轮按手上的旧名字")
     try await devices.push(phone)
     try await devices.pull(mac)
     #expect(try await mac.store.card(task)?.body == "新名")
-    let renames = try await mac.store.deliveryRequests().compactMap { $0.config?.name }
-    #expect(renames == ["新名"], "会话的名字没跟上任务的新名字：\(renames)")
+    #expect(try await mac.store.alignedTitle(of: "s1") == "新名", "卡到了：下一轮开始时改成新名字")
+    #expect(try await mac.store.deliveryRequests().allSatisfy { $0.config == nil }, "改名不写成请求，宿主在 Mac 上直接改")
   }
 }

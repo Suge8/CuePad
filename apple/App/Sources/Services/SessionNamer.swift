@@ -6,7 +6,7 @@ import OSLog
 
 @MainActor
 final class SessionNamer {
-    private static let log = Logger(subsystem: AppIdentity.id, category: "session-name")
+    static let log = Logger(subsystem: AppIdentity.id, category: "session-name")
     private let bridge: Bridge
     private let store: CueStore
     private var tried: Set<String> = []
@@ -30,6 +30,20 @@ final class SessionNamer {
             try await bridge.configure(SessionConfig(name: name), in: id)
         } catch {
             Self.log.notice("没给会话起名：\(String(describing: error))")
+        }
+    }
+}
+
+extension Bridge {
+    /// 把会话的标题对齐到它那件事的名字（`CueStore.alignedTitle`）：接上或恢复它的进程时（`consumeSessionChanges`）、
+    /// 把一句话交给它之前（`MacExecutor`）。没改成也照常往下走，下一轮再对。
+    func alignTitle(of id: Session.ID, store: CueStore) async {
+        guard let session = session(id: id) else { return }
+        do {
+            guard let name = try await store.alignedTitle(of: session.sessionID), name != session.name else { return }
+            try await configure(SessionConfig(name: name), in: id)
+        } catch {
+            SessionNamer.log.notice("没把会话标题对齐到任务名：\(String(describing: error))")
         }
     }
 }

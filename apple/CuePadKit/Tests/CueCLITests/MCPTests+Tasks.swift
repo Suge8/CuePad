@@ -57,21 +57,20 @@ extension MCPTests {
     let task = try await store.createTask("已有任务")
     try await store.setStatus(task.id, .inProgress)
     let started = try #require(try await store.card(task.id)?.startedAt)
-    try await StateRecorder(store: store, hostID: "mac-a").update(
-      sessionID: "session-one", state: .thinking, title: "已有会话", hosted: true, process: SessionProcess.running(pid: getpid()))
+    try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "session-one", state: .thinking, title: "已有会话", hosted: true)
     try await Server.run(library: sandbox.directory) { server in
       let args = ["action": "bind", "task": task.id.uuidString, "session": "session-one"]
       _ = try await server.call("task", args)
       _ = try await server.call("task", args)
       #expect(try await store.card(task.id)?.piSessionID == "session-one")
       #expect(try await store.card(task.id)?.startedAt == started)
-      #expect(try await store.deliveryRequests().map(\.config?.name) == ["已有任务"], "不发正文，只把名字推给会话")
+      #expect(try await store.deliveryRequests().isEmpty, "不发正文，也不发改名：会话的名字在宿主下一轮开始时对齐")
       #expect(try await server.refused("task", ["action": "start", "task": task.id.uuidString, "session": "session-one"]).contains("session"))
       _ = try await server.refused("task", ["action": "bind", "task": task.id.uuidString, "session": "missing-session"])
       _ = try await server.refused("task", ["action": "unbind", "task": UUID().uuidString])
       _ = try await server.call("task", ["action": "unbind", "task": task.id.uuidString])
       #expect(try await store.card(task.id)?.piSessionID == nil)
-      #expect(try await store.deliveryRequests().count == 1)
+      #expect(try await store.deliveryRequests().isEmpty)
     }
   }
 
@@ -101,7 +100,7 @@ extension MCPTests {
       try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "s9", state: .settled, projectID: project.id)
       try await store.bindSession("s9", to: step.id)
       #expect(try await server.refused("task", ["action": "start", "task": taskID]).contains("say"))
-      #expect(try await store.deliveryRequests().filter { $0.mode != .known(.config) }.count == 1)
+      #expect(try await store.deliveryRequests().count == 1)
     }
   }
 

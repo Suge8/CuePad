@@ -4,7 +4,7 @@ import Foundation
 /// 任务是主体，会话是做它的那段对话：
 /// - 在用的会话一定有任务（`fillTask`，只由宿主补）；
 /// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，它那件空的由宿主收，`dropShadowedEmptyTasks`）；
-/// - 会话的标题跟着任务的名字（`alignTitle`，只由宿主对齐）。
+/// - 会话的标题跟着任务的名字（`alignedTitle`，只由宿主在接上进程、一轮开始时对齐）。
 extension CueStore {
   /// 宿主为在用（`inUse`）、手上却没有自己的任务（`ownsTask`）的会话在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）：
   /// 从没挂过的，与挂过的都交走、解除了的。只有关掉了的事（做完、删了、归档）的不补，它按 `need` 收；
@@ -106,33 +106,5 @@ extension CueStore {
 
   private func isEmptyTask(_ task: Card) throws -> Bool {
     try db.first("SELECT 1 FROM cards c WHERE c.id = ? AND \(Self.emptyTask("c"))", [task.id]) { _ in true } ?? false
-  }
-
-  /// 宿主把会话的标题对齐到它那件事的名字：接上或恢复进程时、事改了名字时（含同步来的，`settleSession`）。
-  /// 只在进程接着时改（`attached`，不为改名把闲置退出的拉起来）、这家能改名（`AgentCapabilities.rename`）、事有名字、
-  /// 和会话现在的标题不一样、也还没为这个名字请过（改名或开会话时带的名字；请过没改成的不反复请）。
-  func alignTitle(of session: SessionState) throws {
-    guard session.capabilities.contains(.rename), try attached(session),
-      let owner = try sessionOwners([session.sessionID])[session.sessionID] else { return }
-    let title = CueSummary.plainTitle(of: owner.task.body)
-    guard !title.isEmpty else { return }
-    let name = CueName.clipped(title)
-    guard name != session.title, try latestRenames(to: [session.sessionID])[session.sessionID]?.config?.name != name,
-      try launchName(of: session) != name else { return }
-    _ = try insertDelivery(
-      SessionConfig(name: name).stored, to: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID), on: session.hostID,
-      mode: .config, cue: false)
-  }
-
-  private func launchName(of session: SessionState) throws -> String? {
-    guard let token = session.launchToken else { return nil }
-    return try select(DeliveryRequest.self, where: "mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchToken("deliveryRequests")) = ?", [token])
-      .first?.launch?.name
-  }
-
-  /// 进程接着：托管的会话闲置退出后记录仍是活着的（`StateRecorder.exited`），进程在不在看本机的 piProcesses；没托管的活着就是进程在。
-  private func attached(_ session: SessionState) throws -> Bool {
-    guard session.hosted else { return true }
-    return try db.first("SELECT 1 FROM piProcesses WHERE sessionID = ?", [session.sessionID]) { _ in true } ?? false
   }
 }

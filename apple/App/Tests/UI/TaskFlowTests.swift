@@ -68,16 +68,14 @@ struct TaskFlowTests {
         let second = try await store.createTask("补重连用例", in: project.id)
         workspace.handOff(first.id, fresh: true)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
-        try await StateRecorder(store: store, hostID: TestApp.hostID).update(
-            sessionID: "s1", state: .thinking, title: "atlas", projectID: project.id, launchToken: launch.launch?.token, hosted: true,
-            process: SessionProcess.running(pid: getpid()))
+        try await StateRecorder(store: store, hostID: "mac-other").update(
+            sessionID: "s1", state: .thinking, title: "atlas", projectID: project.id, launchToken: launch.launch?.token, hosted: true)
         try await store.deleteDelivery(launch.id)
         rig.services.sessionFeed.apply(try await SessionFeed.Page.read(from: store), at: .always())
 
         try await store.bindSession("s1", to: first.id)
         await #expect(throws: CueStoreError.sessionTaken("复现乱序")) { try await store.bindSession("s1", to: second.id) }
-        #expect(try await store.deliveryRequests().compactMap(\.config?.name) == ["复现乱序"], "会话的名字跟着任务")
-        #expect(try await store.deliveryRequests().allSatisfy { $0.mode == .known(.config) }, "绑定不发正文")
+        #expect(try await store.deliveryRequests().isEmpty, "绑定不发正文，也不发改名：会话的名字在宿主下一轮开始时对齐")
         #expect(try await store.card(first.id)?.rest == "先复现，别改代码")
         #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id])
 

@@ -19,13 +19,8 @@ struct SessionBoardTests {
         _ id: String, title: String
     ) async throws -> SessionState {
         let recorder = try await rig.runtimeRecorder(on: Self.mac)
-        #if os(macOS)
-        let process = SessionProcess.running(pid: getpid())
-        #else
-        let process = SessionProcess(pid: 1, startedAt: 1)
-        #endif
-        try await recorder.update(sessionID: id, state: .thinking, title: title, hosted: true, process: process)
-        try await recorder.update(sessionID: id, state: .settled, title: title, hosted: true, process: process)
+        try await recorder.update(sessionID: id, state: .thinking, title: title, hosted: true)
+        try await recorder.update(sessionID: id, state: .settled, title: title, hosted: true)
         return try #require(try await store.sessionItems(sessionIDs: [id])[id]?.state)
     }
 
@@ -64,11 +59,12 @@ struct SessionBoardTests {
         }
     }
 
-    /// 会话标题跟任务名由宿主对齐：Mac 上这台就是宿主，当场请；手机上是那台 Mac 收到卡的变化后请。
-    private func expectRenames(_ sessionID: String, _ names: [String]) async throws {
-        try await eventually("宿主把会话 \(sessionID) 改名成 \(names)") {
-            try await store.deliveryRequests(toSession: sessionID).compactMap(\.config?.name) == names
-        }
+    /// 改它的任务名不写改名请求：会话标题由宿主在下一轮开始、接上进程时对齐（Mac 上这台就是宿主，问得出那个名字）。
+    private func expectAligned(_ sessionID: String, to name: String) async throws {
+        #expect(try await store.deliveryRequests(toSession: sessionID).allSatisfy { $0.config == nil })
+        #if os(macOS)
+        #expect(try await store.alignedTitle(of: sessionID) == name)
+        #endif
     }
 
     private func task(of sessionID: String) async throws -> Card {
@@ -143,24 +139,24 @@ struct SessionBoardTests {
         #expect(try await TaskBoard.read(from: store).held.isEmpty, "点了完成就不再等你，不等那台 Mac 真歇下")
     }
 
-    @Test func 改名_改的是它的任务_看板与会话行同名_并让Agent跟着改() async throws {
+    @Test func 改名_改的是它的任务_看板与会话行同名_Agent下一轮跟着改() async throws {
         let live = try await session("s1", title: "修登录")
         let workspace = Workspace(services: services)
         try await workspace.rename(live, to: "登录页白屏")
         let own = try await task(of: "s1")
         #expect(try await tasks().count == 1 && own.heading == "登录页白屏")
         #expect(try await names(own.id, "s1") == ["登录页白屏", "登录页白屏"])
-        try await expectRenames("s1", ["登录页白屏"])
+        try await expectAligned("s1", to: "登录页白屏")
 
         try await store.updateCard(own.id) { $0.body = "登录页白屏（Safari）\n先查缓存" }
-        try await expectRenames("s1", ["登录页白屏", "登录页白屏（Safari）"])
+        try await expectAligned("s1", to: "登录页白屏（Safari）")
         #expect(try await names(own.id, "s1") == ["登录页白屏（Safari）", "登录页白屏（Safari）"])
 
         let other = try await session("s2", title: "随便问问")
         try await workspace.rename(other, to: "问问部署")
         #expect(try await task(of: "s2").heading == "问问部署")
         #expect(try await tasks().count == 2)
-        try await expectRenames("s2", ["问问部署"])
+        try await expectAligned("s2", to: "问问部署")
 
         try await rig.runtimeRecorder(on: Self.mac).update(sessionID: "h1", state: .ended, title: "很早以前的")
         let history = try #require(try await store.sessionItems(sessionIDs: ["h1"])["h1"]?.state)

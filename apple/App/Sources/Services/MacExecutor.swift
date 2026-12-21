@@ -98,6 +98,7 @@ final class MacExecutor {
 
     private func deliver(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws -> DeliveryOutcome {
         let (_, id, resumed) = try await connect(request.target, access: access)
+        await bridge.alignTitle(of: id, store: store)
         guard let session = bridge.session(id: id) else { throw BridgeError.unknownSession(id) }
         do {
             let result = try await send(request.content, of: request, to: session)
@@ -155,6 +156,7 @@ final class MacExecutor {
     private func runCommand(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws {
         let content = SendContent(stored: request.content)
         let (ref, id, _) = try await connect(request.target, access: access)
+        await bridge.alignTitle(of: id, store: store)
         let line = try content.agentText(from: store.files, imagesAsFiles: true).trimmingCharacters(in: .whitespacesAndNewlines)
         try await bridge.command(line, opener: TurnOpener(delivery: request.id, cue: request.isFromCue), in: id)
         do { try await store.linkDeliveredCard(request, toSession: ref) } catch {

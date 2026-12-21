@@ -89,7 +89,7 @@ extension CueStore {
   }
 
   /// 宿主让会话归位：收掉被有名任务盖住的空任务（规则 3）；按 `need` 请随任务休眠、或把又有事做的那条作罢（规则 A）；
-  /// 不在休眠路上的，在用却没任务就补一件（`fillTask`，规则 2），标题对齐到任务名（`alignTitle`，规则 C）。不是这台 Mac 的会话不碰。
+  /// 不在休眠路上的，在用却没任务就补一件（`fillTask`，规则 2）。不是这台 Mac 的会话不碰。
   func settleSession(_ sessionID: String) throws {
     guard let host, let session = try sessionState(sessionID), session.hostID == host, session.canEnd else { return }
     try dropShadowedEmptyTasks(of: sessionID)
@@ -100,10 +100,9 @@ extension CueStore {
     }
     guard try !ending(sessionID) else { return }
     try fillTask(of: session)
-    try alignTitle(of: session)
   }
 
-  private func ending(_ sessionID: String) throws -> Bool {
+  func ending(_ sessionID: String) throws -> Bool {
     try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r"))", [sessionID]) { _ in true } ?? false
   }
 

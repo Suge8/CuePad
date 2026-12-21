@@ -2,14 +2,13 @@ import CueStore
 import Foundation
 import Testing
 
-/// 规则 C：会话标题跟任务名，只由宿主对齐。
+/// 规则 C：会话标题跟任务名，只由宿主在接上进程、一轮开始时对齐（`alignedTitle` 给名字，Mac 上直接改）；任务改名本身不触发。
 @Suite struct SessionTitleAlignTests {
   let fixture = try! Fixture()
   var store: CueStore { fixture.store }
-  let process: SessionProcess? = SessionProcess(pid: 1, startedAt: 1)
 
-  private func renames(_ session: String) async throws -> [String] {
-    try await store.deliveryRequests(toSession: session).compactMap(\.config?.name)
+  private func configs(_ session: String) async throws -> [DeliveryRequest] {
+    try await store.deliveryRequests(toSession: session).filter { $0.mode == .known(.config) }
   }
 
   private actor Seen {
@@ -21,13 +20,14 @@ import Testing
   @Test func 正要休眠时改任务名_不排改名_不把它叫醒() async throws {
     let recorder = try await store.runtimeRecorder(on: "mac")
     let task = try await store.createTask("旧名")
-    try await recorder.update(sessionID: "x", state: .settled, title: "旧名", hosted: true, process: process)
+    try await recorder.update(sessionID: "x", state: .settled, title: "旧名", hosted: true)
     try await store.bindSession("x", to: task.id)
     try await store.setStatus(task.id, .done)
     #expect(try await store.deliveryRequests(toSession: "x").count { $0.mode == .known(.end) } == 1)
 
     try await store.updateCard(task.id) { $0.body = "新名" }
-    #expect(try await renames("x").isEmpty, "正要休眠的会话不对齐标题")
+    #expect(try await configs("x").isEmpty, "任务改名不排改名")
+    #expect(try await store.alignedTitle(of: "x") == nil, "正要休眠的不对齐")
 
     let seen = Seen()
     let executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { request, _ in
@@ -41,40 +41,37 @@ import Testing
     #expect(await seen.modes == ["end"], "只结束，没有改名把它叫醒")
   }
 
-  /// 审查 review-life 发现 11：托管会话的进程闲置退出后记录仍是活着的，改任务名、绑定都会让 Mac 为改个名把进程拉起来。
-  @Test func 托管会话闲置退出后改任务名_不为改名拉起来_接上进程时对齐() async throws {
+  /// 审查 review-life 发现 11 一并没了：改任务名、绑定都不写改名，闲置退出的托管会话不会为改个名被拉起来；它下一轮开始或接上进程时用新名字。
+  @Test func 任务改名与绑定都不写改名_宿主下一轮用新名字() async throws {
     let recorder = try await store.runtimeRecorder(on: "mac")
     let task = try await store.createTask("修登录")
-    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true, process: process)
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
     try await store.bindSession("x", to: task.id)
-    #expect(try await renames("x") == ["修登录"], "进程接着：挂上有名任务就对齐")
-
     try await recorder.exited(sessionID: "x", spoke: true)
-    try await store.updateCard(task.id) { $0.body = "登录页白屏" }
-    #expect(try await renames("x") == ["修登录"], "进程不在：不为改名拉起来")
-
-    try await recorder.update(sessionID: "x", state: .thinking, process: process)
-    #expect(try await renames("x") == ["修登录", "登录页白屏"], "接上进程时对齐一次")
+    try await store.updateCard(task.id) { $0.body = "登录页白屏\n先查缓存" }
+    #expect(try await configs("x").isEmpty)
+    #expect(try await store.alignedTitle(of: "x") == "登录页白屏")
   }
 
-  /// 审查 review-life 发现 10：Antigravity 不能改名，每次绑定、醒来、改任务名都推一条注定失败的改名。
+  /// 审查 review-life 发现 10：Antigravity 不能改名，不对齐。
   @Test func 这家不能改名就不对齐() async throws {
     let recorder = try await store.runtimeRecorder(on: "mac")
     let task = try await store.createTask("修登录")
-    try await recorder.update(sessionID: "agy", state: .settled, title: "agy", agent: .agy, process: process)
+    try await recorder.update(sessionID: "agy", state: .settled, title: "agy", agent: .agy)
     try await store.bindSession("agy", to: task.id)
-    try await store.updateCard(task.id) { $0.body = "登录页白屏" }
-    #expect(try await renames("agy").isEmpty)
+    #expect(try await store.alignedTitle(of: "agy") == nil)
   }
 
-  /// 别的设备不推名字：手机改任务名只改卡，对齐等宿主收到卡。
-  @Test func 不是宿主的这台改任务名_不写改名() async throws {
+  /// 别的设备不对齐：手机上问不出名字，改任务名也只改卡。
+  @Test func 不是宿主的这台不对齐() async throws {
     let phone = try Fixture(directory: fixture.directory, host: nil).store
     let recorder = try await store.runtimeRecorder(on: "mac")
     let task = try await store.createTask("修登录")
-    try await recorder.update(sessionID: "x", state: .settled, title: "修登录", process: process)
+    try await recorder.update(sessionID: "x", state: .settled, title: "x")
     try await store.bindSession("x", to: task.id)
     try await phone.updateCard(task.id) { $0.body = "登录页白屏" }
-    #expect(try await phone.deliveryRequests(toSession: "x").compactMap(\.config?.name).isEmpty)
+    #expect(try await phone.alignedTitle(of: "x") == nil)
+    #expect(try await phone.deliveryRequests(toSession: "x").filter { $0.mode == .known(.config) }.isEmpty)
+    #expect(try await store.alignedTitle(of: "x") == "登录页白屏")
   }
 }
