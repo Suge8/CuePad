@@ -77,7 +77,7 @@ extension CueStore {
   public func seedAsked(_ content: String, to target: String, on host: String, from asker: String) throws -> UUID {
     try write {
       let request = try insertDelivery(
-        content, to: SendTarget(kind: .piSession, name: target, ref: target), on: host, mode: .send, origin: .session(asker, turn: UUID()))
+        content, to: SendTarget(kind: .piSession, name: target, ref: target), on: host, mode: .send, origin: .session(asker, turn: UUID(), over: nil))
       try db.run("UPDATE deliveryRequests SET status = '\(DeliveryStatus.succeeded.rawValue)', completedAt = ?1 WHERE id = ?2", [stamp, request.id])
       return request.id
     }

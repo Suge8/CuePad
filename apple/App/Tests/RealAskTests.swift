@@ -6,7 +6,7 @@ import Foundation
 import Testing
 @testable import CuePad
 
-/// 真 Pi 冒烟：同一项目里两条托管的真 Pi 会话（假模型），各由他开一轮、各问对方一次（问之前他看过对方的回答：有回复他没看的会话不让问）。模型在 bash 里跑 App 包里的 `cuepad ask … --wait`：
+/// 真 Pi 冒烟：同一项目里两条托管的真 Pi 会话（假模型），各由他开一轮、各问对方一次。模型在 bash 里跑 App 包里的 `cuepad ask … --wait`：
 /// 会话认的是 Pi 给命令带的环境变量与 Pi 进程，问出去的话由这台 Mac 的执行器交给对方，对方答完，发问的那条在同一轮里读到回答。
 @Suite(.releasesLibraries, .pinnedPi, .timeLimit(.minutes(4)))
 struct RealAskTests {
@@ -34,7 +34,6 @@ struct RealAskTests {
         asks(a, "PEER-QUESTION-2", answer: "PEER-ANSWER-2", on: "ASK-A")
 
         for (asker, peer, start, question, answer) in [(a, b, "ASK-B", "PEER-QUESTION-1", "PEER-ANSWER-1"), (b, a, "ASK-A", "PEER-QUESTION-2", "PEER-ANSWER-2")] {
-            try await rig.store.mark(.sessionSeen(peer))
             Workspace(services: rig.services).send(start, to: AgentTarget(session: asker))
             try await eventually("\(asker) 这一轮在同一轮里读到 \(peer) 的回答") {
                 try await rig.replies(of: asker).last?.contains(answer) == true

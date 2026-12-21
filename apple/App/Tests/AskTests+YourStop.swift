@@ -1,0 +1,83 @@
+#if os(macOS)
+import CueStore
+import CueTestSupport
+import Foundation
+import Testing
+@testable import CuePad
+
+/// 被问的会话他眼里的那一停（`SessionState.yourStop`）：他没读的、留给他的，同伴问过答完照旧，同伴那一轮的回答不算进去。
+extension AskTests {
+    /// 他眼里的这条会话：状态、没读到什么时候（读过了是空）、它的任务在看板上排在哪一档。
+    func looks(_ session: String) async throws -> (status: SessionShown.Status, unreadUntil: Date?, tier: BoardPulse.Tier) {
+        let state = try #require(try await services.store.sessionState(session))
+        let marks = try await services.store.sessionMarks()[session]
+        let shown = SessionShown(state, marks: marks, cue: try await services.store.cueDuty(), at: .always())
+        let tier = await MainActor.run { BoardPulse(shown: shown, session: state).tier }
+        return (shown.status, state.isUnread(marks, at: .now) ? state.unreadUntil(marks) : nil, tier)
+    }
+
+    @Test func 他没读的回复_同伴问过答完后仍没读_看板上位置不变_他读过之后同没被问过一样() async throws {
+        let sessions = try await hosted("asker", "target")
+        try await userTalks("看看日志", to: "target")
+        try answers("日志没问题", in: "target")
+        _ = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.state == .known(.settled) && $0?.answered == true }
+        let before = try await looks("target")
+        #expect(before.status == .unread && before.unreadUntil != nil && before.tier == .needsYou, "\(before)")
+
+        try await userTalks("问问 target", to: "asker")
+        let asking = try agentRuns("ask", "target", "日志放哪了？", "--wait", "60", "--json", in: "asker")
+        try await eventually("对方收到这句") { sessions["target"]?.messages.count == 2 }
+        try answers("在 /var/log", in: "target")
+        let answer = try await asking.json()
+        #expect(answer["status"] as? String == "answered" && answer["reply"] as? String == "在 /var/log", "\(answer)")
+        _ = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.askedBy == "asker" && $0?.answered == true }
+
+        let after = try await looks("target")
+        #expect(after.status == before.status && after.unreadUntil == before.unreadUntil && after.tier == before.tier, "同伴的回答不算进去：\(after)")
+
+        try await userReads("target")
+        let read = try await looks("target")
+        #expect(read.status == .idle && read.unreadUntil == nil && read.tier == .resting, "\(read)")
+        try await services.store.mark(.sessionUnread("target"), at: .now.addingTimeInterval(1))
+        #expect(try await looks("target").status == .unread, "照样能标成没读")
+    }
+
+    @Test func Cue值班时留给你的回复_同伴问过答完后仍留给你_不再推一次() async throws {
+        _ = try await services.store.updateCueProfile {
+            $0.hostID = "mac-cue"
+            $0.enabledAt = .now
+        }
+        try await services.store.recordMacPresence(host: "mac-cue") { true }
+        let sessions = try await hosted("asker", "mine", "handed")
+        try await services.store.setTier(.push, of: "handed")
+        try await userTalks("你说说", to: "mine")
+        try answers("说完了", in: "mine")
+        try await userTalks("你也说说", to: "handed")
+        try answers("也说完了", in: "handed")
+        _ = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.state == .known(.settled) && $0?.answered == true }
+        try await services.store.leaveToYou("handed")
+        let waiting = try await eventually(services.store, { try Set($0.sessionsAwaitingReply().map(\.sessionID)) }) { $0 == ["mine", "handed"] }
+        let left = try await services.store.sessionsLeftToYou()
+
+        for (session, question) in [("mine", "你那边好了吗？"), ("handed", "你那边呢？")] {
+            try await userTalks("问问 \(session)", to: "asker")
+            let asking = try agentRuns("ask", session, question, "--wait", "60", "--json", in: "asker")
+            try await eventually("\(session) 收到") { sessions[session]?.messages.count == 2 }
+            try answers("好了", in: session)
+            #expect(try await asking.json()["status"] as? String == "answered")
+            _ = try await eventually(services.store, { try $0.sessionState(session) }) { $0?.askedBy == "asker" && $0?.answered == true }
+            try answers("问完了", in: "asker")
+        }
+
+        let mineNow = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
+        #expect(mineNow == waiting, "仍留给你")
+        #expect(try await services.store.sessionsLeftToYou().filter { waiting.contains($0.sessionID) } == left, "还是问之前那一停")
+        for session in waiting {
+            #expect(try await looks(session).status == .awaitsReply)
+            let entry = try #require(left.first { $0.sessionID == session })
+            #expect(try await services.store.flagLeftToYou(entry, host: TestApp.hostID) == nil, "那一停报过了，不再推")
+            #expect(try await services.store.sessionState(session)?.notify == nil)
+        }
+    }
+}
+#endif

@@ -50,7 +50,7 @@ extension CueStore {
   public func sessionsLeftToYou() throws -> Set<CueLeft> {
     let tiers = try chosenTiers()
     let stopped = try select(SessionState.self, where: "state IN (\(sqlList(SessionState.leftStops)))")
-    let derived = stopped.filter { $0.isLeftToYou([], tiers: tiers) }.map { CueLeft(sessionID: $0.sessionID, since: $0.stateSince) }
+    let derived = stopped.filter { $0.isLeftToYou([], tiers: tiers) }.compactMap(CueLeft.init(stopOf:))
     return Set((try cueState()?.left ?? []) + derived)
   }
 
@@ -87,7 +87,7 @@ extension CueStore {
     let replaced = Set(sessions.map(\.sessionID) + removing)
     let others = current?.left.filter { !replaced.contains($0.sessionID) } ?? []
     let live = try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(others.map(\.sessionID))])
-    let left = others.filter { entry in live.contains(where: entry.holds) } + sessions.map { CueLeft(sessionID: $0.sessionID, since: $0.stateSince) }
+    let left = others.filter { entry in live.contains(where: entry.holds) } + sessions.compactMap(CueLeft.init(stopOf:))
     guard Set(left) != Set(current?.left ?? []) else { return false }
     for session in sessions { try reopenForYou(session.sessionID) }
     let next = CueState(

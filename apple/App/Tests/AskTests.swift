@@ -101,7 +101,7 @@ struct AskTests {
         #expect(later["status"] as? String == "answered" && later["reply"] as? String == "要分页，每页 50 条")
     }
 
-    @Test func 对方在干活_在等它的用户回答_有回复他没看_在休眠_在别的项目或别的Mac上时都不问_也不排队() async throws {
+    @Test func 对方在干活_在等它的用户回答_在休眠_在别的项目或别的Mac上时都不问_也不排队() async throws {
         let sessions = try await hosted("asker", "target")
         _ = try await rig.host.connect("elsewhere", cwd: "/other", pid: try shells.shell(of: "elsewhere").pid)
         try await eventually("elsewhere 进了库") { try await services.store.sessionState("elsewhere") != nil }
@@ -125,10 +125,6 @@ struct AskTests {
         target.sendInfo(["question": NSNull()])
         try answers("用 A", in: "target")
         try await eventually("对方歇下") { try await services.store.sessionState("target")?.state == .known(.settled) }
-        let unread = try await agentRuns("ask", "target", "定了哪个？", in: "asker").result()
-        #expect(unread.code == 1 && unread.err.contains("hasn't seen yet"), "他还没看它的回答：\(unread)")
-
-        try await userReads("target")
         await Workspace(services: services).send("先别动", to: AgentTarget(session: "target")).value
         try await eventually("他的话刚送到，那一轮还没开") { try await services.store.deliveryRequests(toSession: "target").last?.status == .known(.succeeded) }
         let landing = try await agentRuns("ask", "target", "现在呢？", in: "asker").result()
@@ -238,82 +234,6 @@ struct AskTests {
         }
         _ = try await eventually(services.store, { try $0.sessionsAwaitingReply().map(\.sessionID) }) { $0.contains("mine") }
         #expect(try await settledChanges(of: "pushed") == 1, "他开的一轮照常交给 Cue")
-    }
-}
-
-/// 每条会话一个 Agent 进程（`AgentShell`）：会话记着它，命令是它的子进程。几条会话可以记着同一个（`share`，同 OpenCode 的服务进程）。
-nonisolated final class AgentShells {
-    private let directory = FileManager.default.temporaryDirectory.appending(path: "ask-shells-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
-    private var shells: [String: AgentShell] = [:]
-
-    func shell(of session: String) throws -> AgentShell {
-        if let shell = shells[session] { return shell }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let shell = try AgentShell(directory: directory)
-        shells[session] = shell
-        return shell
-    }
-
-    func share(_ shell: AgentShell, with session: String) { shells[session] = shell }
-
-    deinit {
-        for shell in shells.values { shell.stop() }
-        try? FileManager.default.removeItem(at: directory)
-    }
-}
-
-/// 一个从标准输入读命令的 `/bin/sh`：每条命令放到后台跑（几条可以同时在跑），输出与退出码写进文件。
-nonisolated final class AgentShell {
-    let pid: Int32
-    private let process = Process()
-    private let input = Pipe()
-    private let directory: URL
-
-    init(directory: URL) throws {
-        self.directory = directory
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.environment = ["PATH": "/usr/bin:/bin"]
-        process.standardInput = input
-        try process.run()
-        pid = process.processIdentifier
-    }
-
-    func run(_ arguments: [String], environment: [String: String]) throws -> AgentCommand {
-        let command = AgentCommand(directory: directory)
-        let cuepad = Bundle.main.bundleURL.appending(path: "Contents/Helpers/cuepad").path
-        let line = environment.sorted { $0.key < $1.key }.map { "\($0.key)=\(Self.quoted($0.value))" } + ([cuepad] + arguments).map(Self.quoted)
-        let code = Self.quoted(command.code.path)
-        let script = "( \(line.joined(separator: " ")) >\(Self.quoted(command.out.path)) 2>\(Self.quoted(command.err.path)); echo $? >\(code).tmp; mv \(code).tmp \(code) ) &\n"
-        try input.fileHandleForWriting.write(contentsOf: Data(script.utf8))
-        return command
-    }
-
-    func stop() {
-        try? input.fileHandleForWriting.close()
-        process.terminate()
-    }
-
-    private static func quoted(_ text: String) -> String { "'" + text.replacing("'", with: "'\\''") + "'" }
-}
-
-nonisolated final class AgentCommand {
-    let out: URL, err: URL, code: URL
-
-    init(directory: URL) {
-        let id = UUID().uuidString
-        (out, err, code) = (directory.appending(path: "\(id).out"), directory.appending(path: "\(id).err"), directory.appending(path: "\(id).code"))
-    }
-
-    func result() async throws -> (code: Int32, out: String, err: String) {
-        while !FileManager.default.fileExists(atPath: code.path) { try await Task.sleep(for: .milliseconds(50)) }
-        let read = { (url: URL) in (try? String(contentsOf: url, encoding: .utf8)) ?? "" }
-        return (Int32(read(code).trimmingCharacters(in: .whitespacesAndNewlines)) ?? -1, read(out), read(err))
-    }
-
-    func json() async throws -> [String: Any] {
-        let result = try await result()
-        #expect(result.code == 0, "\(result.err)")
-        return try #require(try JSONSerialization.jsonObject(with: Data(result.out.utf8)) as? [String: Any])
     }
 }
 #endif

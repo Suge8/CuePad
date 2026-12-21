@@ -38,8 +38,8 @@ public enum AskRefusal: Error, Equatable {
   case unconfirmed(String)
   case busy(String)
   case asking(String)
-  /// 有东西等它的用户看（出错、被打断、新回复没读、Cue 留给他回，`CueStore.needsYou`）：同伴的一轮会把它盖掉
-  case needsUser(String)
+  /// 出错停下或被打断：同伴的一轮歇下会把它盖成歇下，他还没看见。新回复没读、Cue 留给他回的照问（`SessionState.yourStop` 留着那一停）
+  case stopped(String)
   case talking(String)
 }
 
@@ -80,14 +80,17 @@ public struct AskReply: Equatable, Sendable {
 extension CueStore {
   /// 会话 `asker` 里的 Agent 问同一项目、同一台 Mac 上的会话 `target` 一句话：一条来源是 `asker` 的投送（mode send）。
   /// 发问的是哪条会话由调用的进程认（`askingSession`）；只有他开的一轮能问、一轮只问一次；
-  /// 只送给空闲的会话（在跑、在等回答、有东西等它的用户看、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
+  /// 只送给空闲的会话（在跑、在等回答、出错或被打断停下、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
   public func ask(_ content: String, to target: String, from asker: String, caller: Int32) throws -> DeliveryRequest {
     try write {
       let from = try askingSession(asker, caller: caller)
       guard target != asker else { throw AskRefusal.askingItself }
-      let origin = DeliveryOrigin.session(asker, turn: try yourTurn(of: from))
+      let turn = try yourTurn(of: from)
       guard try db.first(
-        "SELECT 1 FROM deliveryRequests WHERE origin = ?1 UNION ALL SELECT 1 FROM sendRecords WHERE origin = ?1", [origin.rawValue], { _ in true }
+        """
+        SELECT 1 FROM deliveryRequests WHERE origin >= ?1 AND origin < ?1 || '~'
+        UNION ALL SELECT 1 FROM sendRecords WHERE origin >= ?1 AND origin < ?1 || '~'
+        """, [DeliveryOrigin.turnPrefix(turn)], { _ in true }
       ) == nil else { throw AskRefusal.alreadyAsked }
       guard let to = try sessionState(target) else { throw CueStoreError.notFound }
       let name = try shownName(of: to)
@@ -97,10 +100,11 @@ extension CueStore {
       guard to.state.known != nil, try runtimeIsConfirmed(to) else { throw AskRefusal.unconfirmed(name) }
       if to.state.isWorking { throw AskRefusal.busy(name) }
       if to.state == .known(.waitingForUser) { throw AskRefusal.asking(name) }
-      if try needsYou(to) { throw AskRefusal.needsUser(name) }
+      guard to.state == .known(.settled) else { throw AskRefusal.stopped(name) }
       if try talking(to: to) { throw AskRefusal.talking(name) }
       return try insertDelivery(
-        content, to: SendTarget(kind: .piSession, name: to.title, ref: target), on: to.hostID, mode: .send, origin: origin)
+        content, to: SendTarget(kind: .piSession, name: to.title, ref: target), on: to.hostID, mode: .send,
+        origin: .session(asker, turn: turn, over: to.yourStop))
     }
   }
 
@@ -149,7 +153,7 @@ extension CueStore {
     switch found {
     case nil: return opener.delivery
     case .known(.cue)?: throw AskRefusal.cueTurn
-    case .known(.session(let other, _))?: throw AskRefusal.askedTurn(by: try sessionState(other).map { try shownName(of: $0) } ?? other)
+    case .known(.session(let other, _, _))?: throw AskRefusal.askedTurn(by: try sessionState(other).map { try shownName(of: $0) } ?? other)
     case .unknown?: throw AskRefusal.unconfirmedTurn
     }
   }

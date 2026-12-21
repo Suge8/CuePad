@@ -116,7 +116,7 @@ extension CueStore {
   }
 
   /// 有东西等他看：在问他、出错、被打断、新回复没读、Cue 留给他回。
-  func needsYou(_ session: SessionState) throws -> Bool {
+  private func needsYou(_ session: SessionState) throws -> Bool {
     if let state = session.state.known, state == .waitingForUser || state == .error || state == .interrupted { return true }
     return try session.isUnread(sessionMarks(session.sessionID), at: timing.now()) || session.awaitsReply(cueDuty())
   }

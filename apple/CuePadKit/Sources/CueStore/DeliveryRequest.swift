@@ -65,8 +65,10 @@ struct StepRequest: StoredJSON {
 /// 一句话是谁说的，不是他（他说的没有来源）。存成一个字符串列：旧版本读到不认识的当他说的。
 public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
   case cue
-  /// 别的会话问的（`cuepad ask`）：`session` 是发问的会话，`turn` 是开了它那一轮的投送（一轮只许问一次按它认）。
-  case session(String, turn: UUID)
+  /// 别的会话问的（`cuepad ask`）：`session` 是发问的会话，`turn` 是开了它那一轮的投送（一轮只许问一次按它认），
+  /// `over` 是被问那一刻他眼里收件会话的那一停（`SessionState.yourStop`）。
+  /// 存成 `session:<turn>:<over>:<session>`，`over` 是那一停的毫秒数，跟他说过话的后跟 `s`、那一轮还答过的后跟 `a`；没有时空着。
+  case session(String, turn: UUID, over: YourStop?)
 
   private static let sessionPrefix = "session:"
 
@@ -76,22 +78,33 @@ public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
       return
     }
     guard rawValue.hasPrefix(Self.sessionPrefix) else { return nil }
-    let rest = rawValue.dropFirst(Self.sessionPrefix.count)
-    guard let colon = rest.firstIndex(of: ":"), let turn = UUID(uuidString: String(rest[..<colon])) else { return nil }
-    let session = String(rest[rest.index(after: colon)...])
-    guard !session.isEmpty else { return nil }
-    self = .session(session, turn: turn)
+    let parts = rawValue.dropFirst(Self.sessionPrefix.count).split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+    guard parts.count == 3, let turn = UUID(uuidString: String(parts[0])), !parts[2].isEmpty else { return nil }
+    let over = parts[1], answered = over.hasSuffix("a"), started = answered || over.hasSuffix("s")
+    let ms = Int64(started ? over.dropLast() : over)
+    guard ms != nil || over.isEmpty else { return nil }
+    self = .session(
+      String(parts[2]), turn: turn,
+      over: ms.map { YourStop(since: Date(timeIntervalSince1970: Double($0) / 1000), started: started, answered: answered) })
   }
 
   public var rawValue: String {
     switch self {
     case .cue: "cue"
-    case .session(let session, let turn): "\(Self.sessionPrefix)\(turn.uuidString.lowercased()):\(session)"
+    case .session(let session, let turn, let over):
+      "\(Self.turnPrefix(turn))\(over.map { "\($0.since.stored)\($0.answered ? "a" : $0.started ? "s" : "")" } ?? ""):\(session)"
     }
   }
 
+  /// 同一轮问出的都以它开头（一轮只许问一次按它认）。
+  static func turnPrefix(_ turn: UUID) -> String { "\(sessionPrefix)\(turn.uuidString.lowercased()):" }
+
   public var asker: String? {
-    if case .session(let session, _) = self { session } else { nil }
+    if case .session(let session, _, _) = self { session } else { nil }
+  }
+
+  var over: YourStop? {
+    if case .session(_, _, let over) = self { over } else { nil }
   }
 
   static let askedSQL = "'\(sessionPrefix)%'"

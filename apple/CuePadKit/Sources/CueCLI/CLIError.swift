@@ -66,8 +66,8 @@ extension CLIError {
     case .unconfirmed(let name): "can't confirm \"\(name)\"'s state (CuePad isn't running on this Mac, or the session reports a state this version doesn't know); not asked"
     case .busy(let name): "\"\(name)\" is working; not interrupted, not queued. Ask again once it's idle"
     case .asking(let name): "\"\(name)\" is waiting for its user's answer (your question would be taken as the answer); not asked"
-    case .needsUser(let name):
-      "\"\(name)\" has something its user hasn't seen yet (an error, a stopped turn, an unread reply, or a reply Cue left to them); asking now would bury it, not asked"
+    case .stopped(let name):
+      "\"\(name)\" stopped on an error or was interrupted and its user hasn't moved on yet; your question would cover that up, not asked"
     case .talking(let name): "a message to \"\(name)\" is on its way or has just landed and its turn hasn't started; not queued. Ask again once it's idle"
     }
   }

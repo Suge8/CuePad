@@ -94,8 +94,14 @@ public struct CueLeft: StoredJSON, Hashable, Sendable {
     self.since = since
   }
 
+  /// 他眼里的那一停（`SessionState.yourStop`）。
+  public init?(stopOf session: SessionState) {
+    guard let stop = session.yourStop else { return nil }
+    self.init(sessionID: session.sessionID, since: stop.since)
+  }
+
   public func holds(for session: SessionState) -> Bool {
-    session.sessionID == sessionID && session.stateSince.stored == since.stored
+    session.sessionID == sessionID && session.yourStop?.since.stored == since.stored
   }
 }
 
