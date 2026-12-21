@@ -59,16 +59,19 @@ struct StepRow: View {
     }
 
     private func open() {
-        if let detail = item.detail { return opened = .ready(detail) }
+        if let detail = atHand { return opened = .ready(detail) }
         opened = .loading
         fetching = UUID()
     }
 
     private func refresh() {
-        if let detail = item.detail, let shown = opened { return land(.ready(detail), over: shown) }
+        if let detail = atHand, let shown = opened { return land(.ready(detail), over: shown) }
         opened = opened?.shown.map(Opened.refreshing) ?? .loading
         if asking != nil { behind = true } else { fetching = UUID() }
     }
+
+    /// 不用再向 Mac 要的：记录上带着的，或这几次调用上次取回、还留在内存里的
+    private var atHand: ToolCallDetail? { item.detail ?? item.calls.flatMap { services.fetchedStep($0, of: session) } }
 
     private func close() {
         fetching = nil

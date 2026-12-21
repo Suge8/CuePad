@@ -43,7 +43,7 @@ extension AppServices {
     }
     #endif
 
-    /// 在跑的一步交回 Mac 取回的详情；回答上的一步交回空，详情随回答那条记录同步过来
+    /// 在跑的一步交回 Mac 取回的详情，并按会话与调用留在内存里（`fetchedStep`）；回答上的一步交回空，详情随回答那条记录同步过来
     func fetchStep(_ item: Int, calls: [String], of message: UUID?, in session: SessionState) async throws -> ToolCallDetail? {
         let result = try await awaitOutcome(onTimeout: SendError.noReply) {
             try await request(on: session.hostID) {
@@ -51,6 +51,24 @@ extension AppServices {
             }
         }
         if let failure = result.failure { throw SendError.notDelivered(failure) }
-        return result.stepReply
+        guard let reply = result.stepReply else { return nil }
+        let size = [reply.command, reply.diff, reply.output].compactMap { $0?.utf8.count }.reduce(0, +)
+        fetchedSteps.setObject(FetchedStep(detail: reply), forKey: Self.stepKey(calls, of: session) as NSString, cost: size)
+        return reply
     }
+
+    /// 这几次调用上次取回的详情：收起再展开、滚出屏再滚回来不再向 Mac 要一遍（Mac 再传一份、各台设备各下一份）。
+    /// 调用变了键就变了，照旧重取；只在内存里，内存紧张时系统清掉
+    func fetchedStep(_ calls: [String], of session: SessionState) -> ToolCallDetail? {
+        fetchedSteps.object(forKey: Self.stepKey(calls, of: session) as NSString)?.detail
+    }
+
+    private static func stepKey(_ calls: [String], of session: SessionState) -> String {
+        ([session.sessionID] + calls).joined(separator: "\u{1F}")
+    }
+}
+
+final class FetchedStep {
+    let detail: ToolCallDetail
+    init(detail: ToolCallDetail) { self.detail = detail }
 }

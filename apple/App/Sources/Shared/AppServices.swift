@@ -39,6 +39,12 @@ final class AppServices {
     private(set) var startupIssues: [StartupIssue] = []
 
     @ObservationIgnored let location: LibraryLocation
+    /// 在跑的步最近向 Mac 取回的详情（`fetchStep`）
+    @ObservationIgnored let fetchedSteps = {
+        let cache = NSCache<NSString, FetchedStep>()
+        cache.totalCostLimit = 8 << 20
+        return cache
+    }()
     let diagnostics: Diagnostics
 
     enum SyncSource {
