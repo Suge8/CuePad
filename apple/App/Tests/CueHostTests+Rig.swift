@@ -215,20 +215,30 @@ extension CueHostTests {
             return found!
         }
 
-        /// 这个 Rig 的 Cue 的大脑：工作目录是这个库的 Cue 工作目录的进程（别的测试也在起 Pi）里，父进程不在其中的那个
-        /// （大脑起的工具服务也在这个目录）。在全部进程里找：CuePad 起的进程经中转挂到 launchd 下（`ChildProcess`），不是测试进程的子进程。
+        /// 这个 Rig 的 Cue 的大脑：工作目录是这个库的 Cue 工作目录的进程（别的测试也在起 Pi）里，父进程不在其中的那个。
+        /// 在全部进程里找：CuePad 起的进程经中转挂到 launchd 下（`ChildProcess`），不是测试进程的子进程。同在这个目录、不是大脑的不算：
+        /// 中转的外层 shell（测试进程的子进程，起一个大脑时活十几毫秒）；大脑起的工具服务（`cuepad`），大脑退出那一刻它的父进程一时换成 launchd；
+        /// 列出之后、查完之前已经退出的。不然扫到一半碰上就多算（起不来的模型让大脑一起就退，换几次模型就容易碰上）。
         var brainPIDs: [pid_t] {
-            let inWork = workPIDs
-            return inWork.filter { !inWork.contains(Self.parent(of: $0)) }
+            let inWork = workPIDs, relay = getpid()
+            return inWork.filter { pid in
+                guard let executable = Self.executable(of: pid), executable != Self.toolServer else { return false }
+                let parent = Self.parent(of: pid)
+                return parent != 0 && parent != relay && !inWork.contains(parent)
+            }
         }
 
         var toolServerPIDs: [pid_t] {
             let brains = brainPIDs
-            return workPIDs.filter { pid in
-                var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-                guard brains.contains(Self.parent(of: pid)), proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
-                return URL(filePath: String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)).lastPathComponent == "cuepad"
-            }
+            return workPIDs.filter { brains.contains(Self.parent(of: $0)) && Self.executable(of: $0) == Self.toolServer }
+        }
+
+        private static let toolServer = "cuepad"
+
+        private static func executable(of pid: pid_t) -> String? {
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+            return URL(filePath: String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)).lastPathComponent
         }
 
         private static func parent(of pid: pid_t) -> pid_t {
