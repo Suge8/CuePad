@@ -2,20 +2,22 @@ import CueText
 import Foundation
 
 /// 任务是主体，会话是做它的那段对话：
-/// - 在用的会话一定有任务（`fillTask`，只由宿主补）；
+/// - 活着的会话一定有任务（`fillTask`，只由宿主补；挂过任务、手上只剩关掉了的事的随任务休眠）；
 /// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，它那件空的由宿主收，`dropShadowedEmptyTasks`）；
 /// - 会话的标题跟着任务的名字（`alignedTitle`，只由宿主在接上进程、一轮开始时对齐）。
 extension CueStore {
-  /// 宿主为在用（`inUse`）、手上却没有自己的任务（`ownsTask`）的会话在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）：
-  /// 从没挂过的，与挂过的都交走、解除了的。只有关掉了的事（做完、删了、归档）的不补，它按 `need` 收；
-  /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）也不补，那件到了就挂上。
-  /// 补的那件不算进展：待办与开始的时间取会话自己最近一轮的时间（项目先后已经算过它），不把项目往前挪。
+  /// 宿主为要补任务的会话（`needsTask`）在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）。
+  /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。
+  /// 补的那件不算进展：待办与开始的时间取会话自己最近一轮的时间（没有就取它开出来的时间），且不晚于项目现在的进展（`projectProgress`），
+  /// 项目先后不动。
   func fillTask(of session: SessionState) throws {
-    guard try !ownsTask(session), try inUse(session), try !awaitsLaunchCard(session) else { return }
-    let task = try insertEmptyTask(in: session.projectID)
+    guard try needsTask(session), try !awaitsLaunchCard(session) else { return }
+    let project = try liveProject(session.projectID)
     let round = [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
+    let progress = try db.first("SELECT \(Self.projectProgress("projects")) FROM projects WHERE id = ?", [project]) { $0.date(0) } ?? round
+    let task = try insertEmptyTask(in: project)
     try db.run(
-      "UPDATE cards SET piSessionID = ?1, todoAt = ?2, startedAt = ?2, modifiedAt = ?3 WHERE id = ?4", [session.sessionID, round, stamp, task.id])
+      "UPDATE cards SET piSessionID = ?1, todoAt = ?2, startedAt = ?2, modifiedAt = ?3 WHERE id = ?4", [session.sessionID, min(round, progress), stamp, task.id])
   }
 
   /// 开出这条会话的请求带着一件任务，那张卡还没到这台：卡与请求分两条通道同步，到了由 `claimLaunchedCards` 挂上。
@@ -30,9 +32,12 @@ extension CueStore {
 
   /// 空正文的顶层任务，排在项目最前；项目已不在时进默认项目。
   func insertEmptyTask(in project: UUID?) throws -> Card {
-    let live = try project.flatMap { id in try db.first("SELECT 1 FROM projects WHERE id = ? AND deletedAt IS NULL", [id]) { _ in id } }
-    let project = live ?? Project.defaultID
+    let project = try liveProject(project)
     return try insertCard("", project: project, parent: nil, todo: true, sortKey: SortKey.before(firstTopKey(in: project)))
+  }
+
+  private func liveProject(_ project: UUID?) throws -> UUID {
+    try project.flatMap { id in try db.first("SELECT 1 FROM projects WHERE id = ? AND deletedAt IS NULL", [id]) { _ in id } } ?? Project.defaultID
   }
 
   /// 正占着这条会话、有名字（或有子任务）的那件没做完的顶层任务；会话空着、或占着它的是没起名的空任务时为 nil。

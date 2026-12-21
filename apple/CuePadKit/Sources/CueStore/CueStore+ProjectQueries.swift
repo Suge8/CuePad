@@ -7,10 +7,15 @@ extension CueStore {
   }
 
   static func projectOrder(_ alias: String) -> String {
+    "\(alias).isPinned DESC, \(projectProgress(alias)) DESC, \(alias).id"
+  }
+
+  /// 项目的进展：建它、任务与灵感的最近一动、会话最近一轮，取最晚的。项目按它排先后。
+  static func projectProgress(_ alias: String) -> String {
     """
-    \(alias).isPinned DESC, MAX(\(alias).createdAt,
+    MAX(\(alias).createdAt,
       COALESCE((SELECT MAX(\(cardProgress)) FROM cards WHERE projectID = \(alias).id), 0),
-      COALESCE((SELECT MAX(\(turnProgress)) FROM piSessionStates WHERE projectID = \(alias).id), 0)) DESC, \(alias).id
+      COALESCE((SELECT MAX(\(turnProgress)) FROM piSessionStates WHERE projectID = \(alias).id), 0))
     """
   }
 

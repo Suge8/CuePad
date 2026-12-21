@@ -6,9 +6,9 @@ import Foundation
 /// Mac 领取随任务休眠的请求时再判一次，判不过就作罢（删掉这条），不记失败。
 extension CueStore {
   enum SessionNeed: Equatable {
-    /// 手上有没做完的事（或同一件事的下一步、为它开的那件马上要接着用它）：留着，正要的随任务休眠作罢。
+    /// 手上有没做完的事（或同一件事的下一步、为它开的那件马上要接着用它、宿主正要给它补一件）：留着，正要的随任务休眠作罢。
     case keep
-    /// 手上只有关掉了的事，但在干活、有话在路上、Cue 正要答它、或数据还没到齐：先不动，停下来再判。从没挂过任务、也不在用的（他自己在终端里开的）也不动。
+    /// 手上只有关掉了的事，但在干活、有话在路上、Cue 正要答它、或数据还没到齐：先不动，停下来再判。
     case wait
     /// 随任务休眠。
     case sleep
@@ -52,13 +52,20 @@ extension CueStore {
       if let next = steps.first, next.id != top.id, next.piSessionID == nil, try launchingLeaves([next.id]).isEmpty, try sendingLeaves([next.id]).isEmpty,
         try continuableSession(for: next.id, agent: nil, ignoringEndOf: id)?.sessionID == id { return .keep }
     }
-    if try !ownsTask(session), try inUse(session) { return .keep }
+    if try needsTask(session) { return .keep }
     if bound.isEmpty && owner == nil { return .wait }
     return try busy(session) ? .wait : .sleep
   }
 
-  /// 手上有自己的任务（没做完的或关掉了的）：挂着它的，或为它开、还没挂上（含已删）的那件。挂过的都交走、解除了的不算，
-  /// 在用时宿主给它补一件（`fillTask`）。
+  /// 宿主要给它补一件任务（`fillTask`，规则 2）：活着、手上没有自己的任务（`ownsTask`），且从没挂过任务（不论在不在用：
+  /// 他刚开、还没说话的也算），或挂过的都交走、解除了而它还在用。挂过任务、手上只剩关掉了的事的不补，按规则 A 收。
+  func needsTask(_ session: SessionState) throws -> Bool {
+    guard try !ownsTask(session) else { return false }
+    let used = try db.first("SELECT 1 FROM cards WHERE \(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [session.sessionID]) { _ in true } ?? false
+    return try (!used && session.createdForTaskID == nil) || inUse(session)
+  }
+
+  /// 手上有自己的任务（没做完的或关掉了的）：挂着它的，或为它开、还没挂上（含已删）的那件。挂过的都交走、解除了的不算。
   func ownsTask(_ session: SessionState) throws -> Bool {
     try db.first(
       "SELECT 1 FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = ?1 OR (id = ?2 AND piSessionID IS NULL))",
