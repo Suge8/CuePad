@@ -63,9 +63,20 @@ extension CueHostTests {
         await rig.stop()
     }
 
-    @Test func 只调工具不说话的一轮_算答了_值班重启后不再做一遍() async throws {
+    @Test func 回你的这一轮只读了个文件就不说话_算出错答你() async throws {
         let rig = try await Rig()
-        rig.model.server.on({ $0.prompt.contains("只调工具") }) { $0.step == 0 ? .call("read", ["path": "/etc/hosts"]) : .say("") }
+        rig.model.server.on({ $0.prompt.contains("进展怎么样") }) { $0.step == 0 ? .call("read", ["path": "/nonexistent/progress.md"]) : .say("") }
+        let said = try await rig.store.addCueMessage(.you, text: "进展怎么样").id
+        let answer = try await rig.message(.cue, containing: "这一轮出错了")
+        #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
+        try await rig.reconciled()
+        #expect(try await rig.store.cueMessagesUnanswered().isEmpty)
+        await rig.stop()
+    }
+
+    @Test func 只做了你看得到的事不说话的一轮_算答了_值班重启后不再做一遍() async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.prompt.contains("只调工具") }) { $0.step == 0 ? .call("memory", ["action": "note", "text": "他喜欢安静"]) : .say("") }
         func settled() async throws -> Bool {
             guard rig.services.cue.keeper?.snapshot.state == .idle, try await rig.store.cueMessagesToDeliver().isEmpty else { return false }
             return try await rig.store.cueMessagesUnanswered().isEmpty

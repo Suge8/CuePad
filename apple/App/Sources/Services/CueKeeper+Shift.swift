@@ -160,7 +160,9 @@ extension CueKeeper {
             guard var finished = turn else { return }
             let reply = finished.writesReply ? finished.speaking?.text : nil
             let said = reply?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-            if finished.round.failure == nil, !said, finished.round.calls.isEmpty, !finished.delivered.isEmpty { finished.round.failure = Self.noAnswer }
+            // 没说话时，收下的每句话都要有一次在它之后、成功、他看得到的调用（`CueTools.shows`）才算答了
+            let shown = Set(finished.round.calls.filter { !$0.failed && CueTools.shows(tool: $0.name, arguments: $0.arguments) }.flatMap(\.requests))
+            if finished.round.failure == nil, !said, !finished.delivered.allSatisfy(shown.contains) { finished.round.failure = Self.noAnswer }
             let later = finished.round.failure.map { Self.retriesLater(finished, after: $0) } ?? false
             if let failure = finished.round.failure, !later,
                !finished.delivered.isEmpty || !stuck && ErrorSummary(failure).line != toldFailure {
