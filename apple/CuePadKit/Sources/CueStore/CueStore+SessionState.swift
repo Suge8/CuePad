@@ -7,7 +7,7 @@ extension CueStore {
     try write {
       let now = stamp
       var record = SessionState(content, over: nil, hostID: hostID, bootID: bootID, at: now)
-      let wasAsleep = try db.first("SELECT state FROM piSessionStates WHERE id = ?", [record.id]) { $0.text(0) } == WorkState.ended.rawValue
+      let previous = try db.first("SELECT state FROM piSessionStates WHERE id = ?", [record.id]) { WorkState(rawValue: $0.text(0)) } ?? nil
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       if let notify {
@@ -34,17 +34,16 @@ extension CueStore {
           "INSERT OR REPLACE INTO piProcesses (sessionID, pid, startedAt) VALUES (?, ?, ?)", [sessionID, Int64(process.pid), process.startedAt])
       }
       if content.launchToken != nil { try claimLaunchedCards() }
-      if record.canEnd {
-        try ensureSessionTask(sessionID, sparingLaunch: true)
-        if wasAsleep { try pushTaskName(to: sessionID) }
-      }
+      try concludeRound(of: sessionID, after: previous)
       try dropUnusedCatalogs(host: hostID)
     }
   }
 
   func loseSessionState(host: String, sessionID: String, bootID: String?, at now: Date) throws {
     try write {
+      let previous = try sessionState(sessionID)?.state.known
       try close(where: "id = ?", [SessionState.recordID(sessionID: sessionID)], boot: bootID, at: now)
+      try concludeRound(of: sessionID, after: previous)
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try dropUnusedCatalogs(host: host)
     }
@@ -96,6 +95,7 @@ extension CueStore {
       guard !gone.isEmpty else { return open }
       let among = "(SELECT value FROM json_each(?))", goneList = JSONColumn.encode(gone.sorted())
       try close(where: "hostID = ? AND sessionID IN \(among)", [host, goneList], boot: bootID, at: now)
+      for record in before where gone.contains(record.id) { try concludeRound(of: record.id, after: record.state) }
       try db.run("DELETE FROM piProcesses WHERE sessionID IN \(among)", [goneList])
       try dropUnusedCatalogs(host: host)
       return open

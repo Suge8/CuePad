@@ -38,13 +38,13 @@ struct SendTests {
         let request = try await settled()
         #expect(request.status == .known(.succeeded))
         #expect(request.hostID == TestApp.hostID && request.handledBy == TestApp.hostID)
-        #expect(request.target == SendTarget(kind: .piSession, name: "work", ref: "sess-1"))
+        #expect(request.target == SendTarget(kind: .piSession, name: "", ref: "sess-1"))
         #expect(ext.messages == [
             SessionMessage(text: "before\n\nafter", images: [MessageImage(mimeType: "image/png", data: png)], deliveryID: request.id.uuidString)
         ])
         #expect(try await services.store.deliveryRequests().count == 1)
         let records = try RawDB(services.location.databaseURL).rows("SELECT targetKind, targetName, targetRef, content, cardID FROM sendRecords")
-        #expect(records == [["piSession", "work", "sess-1", body, task.id.uuidString.lowercased()]])
+        #expect(records == [["piSession", "", "sess-1", body, task.id.uuidString.lowercased()]])
     }
 }
 #endif

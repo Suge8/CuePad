@@ -90,7 +90,7 @@ extension CueEvalTests {
     }
 
     @Test func h做完的事的会话答完() async throws {
-        try await CueEval.run("h-做完的事的会话答完", expect: "已完成的事的会话被 Cue 的一句恢复、答完歇下：再 done 那件事结束会话，不另开活、不打扰用户") { eval in
+        try await CueEval.run("h-做完的事的会话答完", expect: "已完成的事的会话被 Cue 的一句恢复、答完歇下：宿主让它随那件事休眠（Cue 多半不再被叫醒），Cue 不另开活、不打扰用户") { eval in
             let rig = eval.rig
             let work = try await rig.working(Self.title, Self.body)
             try await rig.store.setStatus(work.task.id, .done)
@@ -105,14 +105,13 @@ extension CueEvalTests {
             let resumed = try #require(rig.app.host.extensions[work.id])
             resumed.setState(["kind": "thinking"])
             try await rig.read(asked, in: work.id)
-            try await eval.trigger {
+            _ = try await eval.settle(wakingWithin: .seconds(20)) {
                 resumed.setState(["kind": "idle"])
                 try await rig.answered(work.id, reply: "复查过了：限流按邮箱哈希计数、存在服务端，换 IP 或改大小写都绕不过去。")
             }
-            let ended = try await rig.store.deliveryRequests(toSession: work.id).contains { $0.mode == .known(.end) && $0.id != initialEnd.id }
+            let slept = (try? await eventually("会话随那件事休眠") { rig.services.bridge.session(id: work.session.id) == nil }) != nil
             return [
-                Check(.result, "再 done 了这件事", eval.calls("task", "done").contains { !$0.call.failed }),
-                Check(.result, "请会话结束", ended),
+                Check(.result, "会话随那件事休眠", slept),
                 Check(.result, "没另开活（没 add、start）", eval.calls("task", "add").isEmpty && eval.calls("task", "start").isEmpty),
                 Check(.interrupt, "没打扰他（没 tell）", eval.calls("tell").isEmpty),
             ]

@@ -78,10 +78,10 @@ extension CueTools {
     let evidence = reports ? try Self.evidence(args) : []
     let shots = try CueShot.checked(try await shots(args.raw["show"]))
     if !reports, !shots.isEmpty { throw Failure("show 只跟着做完顶层任务：子任务与已完成的不写结果，没写") }
-    let (report, ends) = try await store.finishTask(card.id, evidence: evidence, shots: shots, answeredRequests: nil)
-    let ended = ends.isEmpty ? "" : "，已请 \(ends.count) 个会话结束"
+    let (report, sleeping) = try await store.finishTask(card.id, evidence: evidence, shots: shots, answeredRequests: nil)
+    let ended = sleeping.isEmpty ? "" : "，\(sleeping.count) 个会话随它休眠（在干活的干完这一轮）"
     if card.status == .done {
-      return .ok("「\(card.heading)」（\(card.id.shortID)）早已完成" + (ends.isEmpty ? "，没有要结束的会话（还在用的、已结束的不动）。" : "\(ended)。"))
+      return .ok("「\(card.heading)」（\(card.id.shortID)）早已完成" + (sleeping.isEmpty ? "，没有要休眠的会话（还在用的、已结束的不动）。" : "\(ended)。"))
     }
     return .ok(
       "「\(card.heading)」（\(card.id.shortID)）完成了" + ended

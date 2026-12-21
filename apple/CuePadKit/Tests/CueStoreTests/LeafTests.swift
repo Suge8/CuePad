@@ -36,7 +36,8 @@ import Testing
     let codex = try await store.createTask("改文案")
     try await store.linkCard(codex.id, toSession: "codex-1")
     try await recorder.update(sessionID: "codex-1", state: .settled, agent: .codex)
-    #expect(try await store.finishTask(codex.id, evidence: ["文案改好了"]).ended.compactMap(\.target.ref) == ["codex-1"], "做完的事，它的会话随之休眠")
+    #expect(try await store.finishTask(codex.id, evidence: ["文案改好了"]).sleeping.map(\.sessionID) == ["codex-1"], "做完的事，它的会话随之休眠")
+    #expect(try await store.deliveryRequests(toSession: "codex-1").contains { $0.mode == .known(.end) })
     #expect(try await store.card(codex.id)?.status == .done)
   }
 
@@ -55,7 +56,9 @@ import Testing
     #expect(try await store.card(first.id)?.piSessionID == "s3")
     #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id], "换下来的会话留作用过的")
     try await store.unbindSession(from: second.id)
-    #expect(try await store.tasks(boundTo: "s2").isEmpty)
+    #expect(try await store.tasks(boundTo: "s2").map(\.task.id) == [second.id], "解绑同改绑：解下来的会话留作用过的")
+    #expect(try await store.card(second.id)?.piSessionID == nil)
+    #expect(try await store.deliveryRequests(toSession: "s2").contains { $0.mode == .known(.end) }, "解下来的会话闲着：随之休眠")
     #expect(try await store.card(second.id)?.status == .inProgress)
 
     let step = try await store.createTask("复现", under: second.id)

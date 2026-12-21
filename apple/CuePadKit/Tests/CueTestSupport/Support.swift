@@ -12,10 +12,10 @@ public final class Fixture: @unchecked Sendable {
   public var url: URL { directory.appending(path: "cuepad.db") }
   public let store: CueStore
 
-  /// 给了 `directory` 就重开那里已有的库，同 App 重启后打开上次的库。
-  public init(timing: Timing = .system, directory: URL = TestLibraries.makeDirectory()) throws {
+  /// 给了 `directory` 就重开那里已有的库，同 App 重启后打开上次的库。`host`：库所在的 Mac（`CueStore.host`），手机给 nil。
+  public init(timing: Timing = .system, directory: URL = TestLibraries.makeDirectory(), host: String? = "mac") throws {
     self.directory = directory
-    store = try CueStore(location: .isolated(directory), timing: timing)
+    store = try CueStore(location: .isolated(directory), timing: timing, host: host)
   }
 }
 

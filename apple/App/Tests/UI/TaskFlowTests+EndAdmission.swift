@@ -32,7 +32,7 @@ extension TaskFlowTests {
         workspace.handOff(task.id, fresh: true)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         try await StateRecorder(store: store, hostID: TestApp.hostID).update(
-            sessionID: "interleaved", state: .thinking, projectID: Project.defaultID, launchToken: launch.launch?.token, hosted: true)
+            sessionID: "interleaved", state: .settled, projectID: Project.defaultID, launchToken: launch.launch?.token, hosted: true)
         try await store.deleteDelivery(launch.id)
         try await workspace.complete(task.id)
         let end = try #require(try await store.deliveryRequests().first { $0.mode == .known(.end) })

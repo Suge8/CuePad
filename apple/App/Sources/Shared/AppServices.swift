@@ -144,7 +144,7 @@ final class AppServices {
 
     #if os(macOS)
     init(location: LibraryLocation, defaults: UserDefaults, sync: SyncSource, mac: MacDependencies) throws {
-        let store = try CueStore(location: location, timing: mac.timing)
+        let store = try CueStore(location: location, timing: mac.timing, host: mac.hostID)
         try Self.launch(store, on: mac.hostID, bridge: mac.bridge)
         self.store = store
         settings = AppSettings(defaults: defaults)

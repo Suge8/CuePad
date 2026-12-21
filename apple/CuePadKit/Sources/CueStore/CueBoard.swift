@@ -24,6 +24,8 @@ public struct CueBoardItem: Identifiable, Equatable, Sendable {
   public var task: Card
   public var progress: TaskProgress?
   public var leaves: [CueBoardLeaf]
+  /// 这件事还没了结的开新会话请求（`pendingLaunches`），只给名字用（`TaskName`）。
+  public var launch: DeliveryRequest?
   public var id: UUID { task.id }
   public var isActive: Bool { leaves.contains(where: \.isActive) }
   public var session: SessionState? { leaves.lazy.compactMap(\.session).first }

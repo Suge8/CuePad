@@ -15,7 +15,7 @@ import Testing
 
   init() throws {
     mac = try Rig()
-    phone = try Rig()
+    phone = try Rig(host: nil)
   }
 
   /// `oldBuildRecordedItsFields`：旧版已会记下拉取时认得的字段；为假时是更早的版本，什么也没记，只留着令牌。

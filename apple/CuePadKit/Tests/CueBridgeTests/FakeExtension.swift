@@ -38,6 +38,8 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         var commands: [WireCommand] = []
         var sessionFile: String? = "/work/session.jsonl"
         var launchToken: String?
+        /// 起进程时给的会话名（Pi 按它起名，在 hello 里报回来）
+        var name: String?
     }
 
     let sessionID: String
@@ -211,6 +213,7 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         msg["context"] = Self.contextJSON(options.context)
         msg["commands"] = options.commands.map(\.json)
         if let token = options.launchToken { msg["launchToken"] = token }
+        if let name = options.name { msg["name"] = name }
         return msg
     }
 

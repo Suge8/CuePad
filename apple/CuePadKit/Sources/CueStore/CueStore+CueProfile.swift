@@ -90,6 +90,7 @@ extension CueStore {
     let live = try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(others.map(\.sessionID))])
     let left = others.filter { entry in live.contains(where: entry.holds) } + sessions.map { CueLeft(sessionID: $0.sessionID, since: $0.stateSince) }
     guard Set(left) != Set(current?.left ?? []) else { return false }
+    for session in sessions { try reopenForYou(session.sessionID) }
     let next = CueState(
       state: current?.state ?? .known(.settled), detail: current?.detail, step: current?.step, round: current?.round, context: current?.context,
       left: left, modifiedAt: stamp)
