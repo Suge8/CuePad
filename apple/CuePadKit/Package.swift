@@ -14,7 +14,8 @@ let package = Package(
         .library(name: "CueSync", targets: ["CueSync"]),
         .library(name: "CueAgent", targets: ["CueAgent"]),
         .library(name: "CueScreen", targets: ["CueScreen"]),
-        .executable(name: "cuepad", targets: ["CueCLI"]),
+        .library(name: "CueCLI", targets: ["CueCLI"]),
+        .executable(name: "cuepad", targets: ["cuepad"]),
         // 测试共用的支撑：Kit 的测试目标与 App 的测试目标都用它（App 的测试目标经工程里的产品依赖链接）
         .library(name: "CueTestSupport", targets: ["CueTestSupport"]),
     ],
@@ -23,7 +24,7 @@ let package = Package(
         .target(name: "CueStore", dependencies: ["CueText"]),
         .target(name: "CueEditor", dependencies: ["CueText"]),
         // 仅 macOS，iOS 目标不依赖。
-        .target(name: "CueBridge", dependencies: ["CueStore", "CueText", "CueAgent"], exclude: ["README.md"], resources: [.copy("Extension"), .copy("Brain/cue-tools.ts"), .copy("Dsh/dsh-cuepad.mjs")]),
+        .target(name: "CueBridge", dependencies: ["CueStore", "CueText", "CueAgent", "CueCLI"], exclude: ["README.md"], resources: [.copy("Extension"), .copy("Brain/cue-tools.ts"), .copy("Dsh/dsh-cuepad.mjs")]),
         .target(name: "CueSync", dependencies: ["CueStore", "CueText"]),
         .target(name: "CueAgent", dependencies: ["CueStore", "CueText"]),
         .target(name: "CueTestSupport", dependencies: ["CueStore"], path: "Tests/CueTestSupport"),
@@ -31,11 +32,13 @@ let package = Package(
         // 把一块屏变成本机网页（`cuepad live sim`、`cuepad live app`）。仅 macOS。
         // Sources/CueScreenHost 不是包的目标：工程的 CuePadScreenHost 目标把它与 CueScreen 的源码编成一个库，载进别的应用里取它的窗口。
         .target(name: "CueScreen"),
-        .executableTarget(name: "CueCLI", dependencies: ["CueStore", "CueText", "CueAgent", "CueScreen"]),
-        .testTarget(name: "CueCLITests", dependencies: ["CueCLI", "CueScreen", "CueTestSupport"]),
+        .target(name: "CueCLI", dependencies: ["CueStore", "CueText", "CueAgent", "CueScreen"]),
+        .executableTarget(name: "cuepad", dependencies: ["CueCLI"]),
+        // CueCLITests 与 CueBridgeTests 依赖 cuepad：用例运行它（`cuepadBinary`、`PiProcess.cuepad`），只跑其中一个目标时也要编出来
+        .testTarget(name: "CueCLITests", dependencies: ["CueCLI", "CueScreen", "CueTestSupport", "cuepad"]),
         .testTarget(name: "CueStoreTests", dependencies: ["CueStore", "CueText", "CueTestSupport"]),
         .testTarget(name: "CueEditorTests", dependencies: ["CueEditor", "CueTestSupport"]),
-        .testTarget(name: "CueBridgeTests", dependencies: ["CueBridge", "CueStore", "CueTestSupport"], exclude: ["Fixtures"]),
+        .testTarget(name: "CueBridgeTests", dependencies: ["CueBridge", "CueStore", "CueTestSupport", "cuepad"], exclude: ["Fixtures"]),
     ]
 )
 

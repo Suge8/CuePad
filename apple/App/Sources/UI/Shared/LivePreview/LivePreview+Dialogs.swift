@@ -50,7 +50,13 @@ extension LivePreview: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = navigationAction.request.url else { return nil }
-        if LiveAddress.isLocal(url) { webView.load(navigationAction.request) } else { Self.openOutside(url) }
+        if LiveAddress.isLocal(url) {
+            webView.load(navigationAction.request)
+        } else if !Self.openOutside(url) {
+            #if os(macOS)
+            record.note("network", "The page asked to open \(url.absoluteString) in a new window: only web addresses open from the preview (in the user’s browser), so it wasn’t opened")
+            #endif
+        }
         return nil
     }
 
@@ -70,11 +76,15 @@ extension LivePreview: WKUIDelegate {
         }
     }
 
-    static func openOutside(_ url: URL) {
+    /// 交给系统打开的只有网页地址（进用户的浏览器）。别的协议系统照类型起程序：file:// 指着的 .app、.command，某个 App 认领的协议；
+    /// 页面脚本不问就能跑（`live eval`、`live click`），那个程序可以是 Agent 自己做的。
+    @discardableResult static func openOutside(_ url: URL) -> Bool {
+        guard ["http", "https"].contains(url.scheme?.lowercased()) else { return false }
         #if os(macOS)
         NSWorkspace.shared.open(url)
         #else
         UIApplication.shared.open(url)
         #endif
+        return true
     }
 }
