@@ -14,8 +14,10 @@ nonisolated struct DebugArgs: Decodable {
     /// 它的 AGENTS.md 是一份目录地图，Pi 自己写了全局规则，Claude Code 没有，Codex 的是空文件
     let agentLibrary: String?
     let alertStatus: String?
-    /// `-CuePadApprovals YES`（配 `-CuePadDemo YES -CuePadDemoMac YES`）：approvals 会话挂着两条连着的批准（`DebugScene+Approvals.swift`）
-    let approvals: Bool
+    /// `-CuePadApprovals YES|one|always`（配 `-CuePadDemo YES -CuePadDemoMac YES`）：approvals 会话挂着两条连着的批准、只一条、只给总是允许的一条（`DebugScene+Approvals.swift`）
+    let approvals: String?
+    /// `-CuePadApprovalsDraft <文字>`（配 `-CuePadApprovals`）：批准出现前回复框里已写着这句
+    let approvalsDraft: String?
     /// `-CuePadApprovalsDelay <秒>`、`-CuePadApprovalsGap <秒>`（配 `-CuePadApprovals YES`）：第一条晚到、两条之间隔一阵（`DebugScene+Approvals.swift`）
     let approvalsDelay: Double
     let approvalsGap: Double

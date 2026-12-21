@@ -17,7 +17,7 @@ extension DebugScene {
         await running("演示 Pi 会话") {
             try await keepDemoPresence(services.store)
             try await seedSessions(services)
-            try await seedApprovals(services.store)
+            try await seedApprovals(services)
         }
     }
 
