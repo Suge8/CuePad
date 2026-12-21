@@ -89,7 +89,7 @@ private struct AgentStrip: View {
             #else
             let state = item.state
             #endif
-            let shown = workspace.shown(state, delivery: item.delivery)
+            let shown = workspace.shown(state, talk: item.talk)
             let look = TaskAgentLook(shown, line: SessionProgress.note(of: state, failure: shown.undelivered?.text))
             Button { workspace.openSession(state.id, sessionID: state.sessionID) } label: { strip(look, shown: shown, session: state) }
                 .buttonStyle(PressStyle(.wide))

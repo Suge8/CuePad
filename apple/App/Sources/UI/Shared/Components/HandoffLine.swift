@@ -5,7 +5,7 @@ extension Workspace {
     func handoff(of session: SessionState, shown: SessionShown? = nil) -> CueHandoff? {
         let id = session.sessionID
         guard let handoff = services.sessionFeed.handoffs[id],
-              (shown ?? self.shown(session, delivery: services.sessionFeed.deliveries[id])).status == .resting else { return nil }
+              (shown ?? self.shown(session, talk: services.sessionFeed.talks[id])).status == .resting else { return nil }
         return handoff
     }
 }

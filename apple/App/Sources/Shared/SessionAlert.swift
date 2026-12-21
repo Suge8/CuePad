@@ -20,7 +20,7 @@ struct SessionAlert: Equatable, Identifiable {
         question = SessionProgress.firstLine(state.question?.text)
         reply = state.answered ? SessionProgress.firstSentence(state.lastReply) : nil
         failure = state.state == .known(.error) ? SessionProgress.firstLine(state.detail) : nil
-        status = SessionShown(state, delivery: item.delivery, cue: cue, at: .always()).status
+        status = SessionShown(state, talk: item.talk, cue: cue, at: .always()).status
     }
 
     var content: (title: String, body: String) {

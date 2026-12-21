@@ -164,7 +164,7 @@ struct HistoryRulesTests {
         let current = try await rig.store.sessionPage(.current).items.map(\.state)
         let state = try #require(current.first { $0.sessionID == sessionID }, "仍在现在")
         #expect(state.hosted && state.runtimeState == .known(.settled), "托管、歇着")
-        let shown = Workspace(services: rig.services).shown(state, delivery: nil)
+        let shown = Workspace(services: rig.services).shown(state, talk: nil)
         #expect([.idle, .unread, .resting, .awaitsReply].contains(shown.status), "界面写的是「\(shown.label)」")
         #expect(try await rig.records(.ended).isEmpty, "不进历史")
         return state

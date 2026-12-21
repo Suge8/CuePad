@@ -237,7 +237,7 @@ struct RuntimeDisplayTests {
         #expect(alive.state == .known(.compacting))
         let unknown = try #require(try await store.sessionItems(sessionIDs: ["unknown"])["unknown"]?.state)
         #expect(try await !store.runtimeIsConfirmed(unknown))
-        #expect(unknown.state == .known(.compacting) && workspace.shown(unknown, delivery: nil).status == .unknown)
+        #expect(unknown.state == .known(.compacting) && workspace.shown(unknown, talk: nil).status == .unknown)
     }
     #endif
 }

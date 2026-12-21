@@ -35,8 +35,8 @@ nonisolated struct SessionListData: Sendable, Equatable {
         let shown = Set(pinned.map(\.id))
         let live = try store.sessionPage(SessionQuery(scope: .current, text: text, project: project, limit: .max)).items
             .filter { !shown.contains($0.id) && $0.isCurrent(at: moment) }
-        let deliveries = Dictionary(live.compactMap { item in item.delivery.map { (item.state.sessionID, $0) } }) { first, _ in first }
-        let now = SessionState.inListOrder(live, state: \.state, deliveries: deliveries, cue: try store.cueDuty(), at: moment)
+        let marks = try store.sessionMarks(), cue = try store.cueDuty()
+        let now = SessionState.inListOrder(live, state: \.state) { SessionShown($0.state, talk: $0.talk, marks: marks[$0.state.sessionID], cue: cue, at: moment) }
         // 置顶的、还在"现在"那段里的（已结束、正被叫醒）不在"更早"里再出现一次。
         let ended = try store.sessionPage(
             SessionQuery(scope: .ended, text: text, project: project, limit: historyLimit, excluding: pinned.map(\.id) + live.map(\.id)))

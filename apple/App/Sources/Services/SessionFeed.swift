@@ -11,12 +11,10 @@ final class SessionFeed {
     private(set) var live: [SessionListItem] = []
     private(set) var current: [SessionListItem] = []
     private(set) var recorded: [String: SessionState] = [:]
-    private(set) var deliveries: [String: DeliveryRequest] = [:]
+    private(set) var talks: [String: SessionTalk] = [:]
     private(set) var renames: [String: DeliveryRequest] = [:]
     private(set) var answers: [String: DeliveryRequest] = [:]
     private(set) var undelivered: [String: Int] = [:]
-    /// 各会话最近一句没送到的话（`SessionShown` 的 failed）
-    private(set) var lastFailed: [String: DeliveryRequest] = [:]
     private(set) var tasks: [String: SessionTask] = [:]
     private(set) var handoffs: [String: CueHandoff] = [:]
     private(set) var cue: CueDuty?
@@ -122,13 +120,10 @@ final class SessionFeed {
         set(\.live, page.items.filter { $0.state.state != .known(.ended) })
         set(\.current, page.items.filter { $0.isCurrent(at: moment) })
         set(\.recorded, Dictionary(live.map { ($0.state.sessionID, $0.state) }) { first, _ in first })
-        set(\.deliveries, Dictionary(current.compactMap { item in item.delivery.map { (item.state.sessionID, $0) } }) { first, _ in first })
+        set(\.talks, Dictionary(current.map { ($0.state.sessionID, $0.talk) }) { first, _ in first })
         set(\.renames, Dictionary(current.compactMap { item in item.rename.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.answers, Dictionary(current.compactMap { item in item.answer.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.undelivered, SessionListItem.undelivered(live, at: moment))
-        set(\.lastFailed, Dictionary(page.items.compactMap { item in
-            item.unsettled.last { Speech.failedAt($0, at: moment) != nil }.map { (item.state.sessionID, $0) }
-        }) { first, _ in first })
         set(\.tasks, Dictionary(live.compactMap { item in item.task.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.handoffs, page.handoffs)
         set(\.cue, page.cue)
