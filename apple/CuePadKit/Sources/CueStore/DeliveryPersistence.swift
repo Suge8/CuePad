@@ -41,12 +41,21 @@ extension CueStore {
     }
   }
 
+  /// 他撤回或划掉的：删掉那条请求，为它建的空任务没用上会话就一起删。带着卡的是删卡时撤的开会话请求（`withdrawUnclaimedLaunches`）：
+  /// 只撤请求，那句话写回卡上，卡留在回收站。
   func settleWithdrawal(_ request: DeliveryRequest, on host: String) throws {
     try write {
       guard try find(DeliveryRequest.self, request.id)?.status == request.status else { return }
-      let removed = try UUID(uuidString: request.content).map {
-        try removeUnstartedDelivery($0, locallyOn: host, withdrawn: true) || removeFailedDelivery($0, withdrawn: true)
-      } ?? false
+      let target = try UUID(uuidString: request.content).flatMap { try find(DeliveryRequest.self, $0) }
+      let removed: Bool
+      if request.cardID != nil, let launch = target, launch.mode == .known(.start) {
+        removed = try removeUnstartedDelivery(launch.id, locallyOn: host)
+        if removed { try revertLaunch(launch) }
+      } else {
+        removed = try target.map {
+          try removeUnstartedDelivery($0.id, locallyOn: host, withdrawn: true) || removeFailedDelivery($0.id, withdrawn: true)
+        } ?? false
+      }
       try applyDeliveryOutcome(request, removed ? .succeeded : .failed(DeliveryRequest.withdrawRefused), at: timing.now())
     }
   }
