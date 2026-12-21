@@ -26,6 +26,10 @@ struct RealBrainModelTests {
         }),
         ("DeepSeek 不点名的模型不存在", 400, true, { _ in "Model Not Exist" }),
         ("OpenAI 模型不存在", 404, true, { "The model `\($0)` does not exist or you do not have access to it." }),
+        ("OpenRouter 没有端点", 404, true, { "No endpoints found for \($0)." }),
+        ("OpenRouter 不点名的没有端点", 404, false, { _ in "No endpoints found for this model." }),
+        ("Fireworks 不点名的模型不在", 404, true, { _ in "Model not found, inaccessible, and/or not deployed" }),
+        ("另一个模型不在（构造：网关上没有辅助模型）", 404, false, { _ in "Model not found: claude-3-5-haiku-20241022" }),
     ]
 
     @Test(arguments: RealAgents.kinds) func 回合里只有模型本身用不了才算_就地换不认_起大脑不认或回合里报不存在(_ runtime: AgentKind) async throws {
@@ -41,8 +45,10 @@ struct RealBrainModelTests {
             try await rig.finished(index + 1)
             let failures = rig.events.dropFirst(before).compactMap { event -> String? in if case .failed(let text) = event { text } else { nil } }
             #expect(!failures.isEmpty, "\(item.name)：没报出错 \(rig.events.dropFirst(before))")
+            // Claude Code 把提供方的每个 404 都报成 "issue with the selected model (X)"，分不出是不是这个模型的事，只能照它说的办
+            let refused = item.refused || runtime == .claudeCode && item.status == 404
             for failure in failures {
-                #expect(ErrorSummary(failure).refuses(model: configured) == item.refused, "\(item.name)（设置 \(configured)）：\(failure)")
+                #expect(ErrorSummary(failure).refuses(model: configured) == refused, "\(item.name)（设置 \(configured)）：\(failure)")
             }
         }
 
