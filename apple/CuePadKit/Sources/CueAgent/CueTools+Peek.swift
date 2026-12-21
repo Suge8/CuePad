@@ -78,12 +78,12 @@ extension CueTools {
     let now = store.timing.now(), left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
     let project = try await store.projects().first { $0.id == detail.task.projectID }?.name
     var lines = [
-      "「\(detail.task.heading)」（\(detail.task.id.shortID)）" + (project.map { " · 项目「\($0)」" } ?? "")
+      "\(try await quoted(detail.task))（\(detail.task.id.shortID)）" + (project.map { " · 项目「\($0)」" } ?? "")
         + (detail.progress.map { " · 子任务 \($0.done)/\($0.total)" } ?? "") + " · " + status(detail.task)
     ]
     let lastUse = Dictionary(detail.leaves.enumerated().compactMap { index, leaf in leaf.session.map { ($0.session.sessionID, index) } }) { _, later in later }
     for (index, leaf) in detail.leaves.enumerated() {
-      var head = leaf.leaf.id == detail.task.id ? "-" : "- 「\(leaf.leaf.heading)」（\(leaf.leaf.id.shortID)）\(status(leaf.leaf))"
+      var head = leaf.leaf.id == detail.task.id ? "-" : "- \(try await quoted(leaf.leaf))（\(leaf.leaf.id.shortID)）\(status(leaf.leaf))"
       if let session = leaf.session, lastUse[session.session.sessionID] != index {
         lines.append(head + " · 会话同后面的一步")
         if let rest = leaf.leaf.rest { lines.append("  正文：\(CueEnvelope.clip(CueFormat.plainText(rest), 200))") }
@@ -112,7 +112,9 @@ extension CueTools {
     let left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
     var lines = ["会话「\(session.title)」（\(session.shortID)）· " + Self.sessionHead(detail.session, now: Date(), left: left, tiers: tiers)]
     if !bound.isEmpty {
-      lines.append("绑着：" + bound.map { "「\($0.task.heading)」（\($0.task.id.shortID)）\(status($0.task))" }.joined(separator: "、"))
+      var named: [String] = []
+      for item in bound { named.append("\(try await quoted(item.task))（\(item.task.id.shortID)）\(status(item.task))") }
+      lines.append("绑着：" + named.joined(separator: "、"))
     }
     lines += Self.subagentLines(detail.session, now: Date())
     lines += Self.conversation(detail)

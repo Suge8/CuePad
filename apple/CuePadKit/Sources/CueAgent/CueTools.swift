@@ -99,6 +99,9 @@ public struct CueTools: Sendable {
 
   var references: CueReferences { CueReferences(store: store) }
 
+  /// 结果里提到一张任务卡都写「它的名字」（`CueStore.label(of:)`），跟信封、看板同一个名字
+  func quoted(_ card: Card) async throws -> String { "「\(try await store.label(of: card))」" }
+
   func iso(_ date: Date) -> String { date.formatted(.iso8601) }
 }
 

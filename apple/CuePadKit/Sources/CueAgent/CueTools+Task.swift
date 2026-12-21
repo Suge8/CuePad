@@ -29,11 +29,11 @@ extension CueTools {
       let ref = try args.required("session")
       guard case .session(let session) = try await references.sessionRef(ref) else { throw Failure("bind 的 session 要写会话 id 或会话名") }
       try await store.bindSession(session.sessionID, to: card.id)
-      return .ok("已把「\(card.heading)」关联到会话「\(session.title)」。（\(card.id.shortID)）")
+      return .ok("已把\(try await quoted(card))关联到会话「\(session.title)」。（\(card.id.shortID)）")
     case .unbind:
       let card = try await references.task(args.required("task"))
       try await store.unbindSession(from: card.id)
-      return .ok("已解除「\(card.heading)」的会话关联。（\(card.id.shortID)）")
+      return .ok("已解除\(try await quoted(card))的会话关联。（\(card.id.shortID)）")
     case .say: return try await say(args)
     case .peek:
       switch try await references.place(args) {
@@ -81,10 +81,10 @@ extension CueTools {
     let (report, sleeping) = try await store.finishTask(card.id, evidence: evidence, shots: shots, answeredRequests: nil)
     let ended = sleeping.isEmpty ? "" : "，\(sleeping.count) 个会话随它休眠（在干活的干完这一轮）"
     if card.status == .done {
-      return .ok("「\(card.heading)」（\(card.id.shortID)）早已完成" + (sleeping.isEmpty ? "，没有要休眠的会话（还在用的、已结束的不动）。" : "\(ended)。"))
+      return .ok("\(try await quoted(card))（\(card.id.shortID)）早已完成" + (sleeping.isEmpty ? "，没有要休眠的会话（还在用的、已结束的不动）。" : "\(ended)。"))
     }
     return .ok(
-      "「\(card.heading)」（\(card.id.shortID)）完成了" + ended
+      "\(try await quoted(card))（\(card.id.shortID)）完成了" + ended
         + (report.map { "；结果已告诉用户（\($0.id.shortID)）" + (shots.isEmpty ? "，没挂图。" : "，挂着你点名的 \(shots.count) 张。") } ?? "。")
         + (reports ? try await waiting(beside: card) : "")
         + (report.map { "\n" + CueToolReceipt(.reply, $0.id).mark } ?? ""))
@@ -129,13 +129,13 @@ extension CueTools {
     let launch = args.bool("start") == true ? try await Launch(args, tools: self) : nil
     if session != nil, launch != nil { throw Failure("带 session 时不写 start：会话已经在做，话用 say 对它说") }
     if let session, let busy = try await store.taskHolding(session.sessionID) {
-      throw Failure("会话「\(session.title)」正在做「\(busy.heading)」（\(busy.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
+      throw Failure("会话「\(session.title)」正在做\(try await quoted(busy))（\(busy.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
     }
     let projectID = try await references.addProject(args, session: session)
     if session == nil, let same = try await references.openTopTask(titled: heading, in: projectID) {
       let dropped = args.string("body") != nil || !names.isEmpty ? "，这次的正文与子任务也没写（要改用 edit）" : ""
       let unstarted = launch == nil ? "" : "，也没开工（它没开工就 start）"
-      return .ok("已有没做完的「\(same.heading)」（\(same.id.shortID)），没再建\(dropped)\(unstarted)：同一件事接着用它。")
+      return .ok("已有没做完的\(try await quoted(same))（\(same.id.shortID)），没再建\(dropped)\(unstarted)：同一件事接着用它。")
     }
     let rest = session == nil
       ? Self.body(said: try Self.excerpt(args.strings("said"), of: try await store.cueSaidInHand()), added: args.string("body"), by: try await store.cueProfile()?.name)
@@ -143,11 +143,11 @@ extension CueTools {
     let top = try await store.createTask(CueLines.joined(title: heading, rest: rest), in: projectID)
     var steps: [UUID] = []
     for step in names { steps.append(try await store.createTask(step, under: top.id).id) }
-    var text = "建好了「\(top.heading)」（\(top.id.shortID)）" + (steps.isEmpty ? "" : "，\(steps.count) 个子任务")
+    var text = "建好了\(try await quoted(top))（\(top.id.shortID)）" + (steps.isEmpty ? "" : "，\(steps.count) 个子任务")
     if let session {
       let leaf = try await store.workingLeaf(of: top.id)
       try await store.bindSession(session.sessionID, to: leaf.id)
-      text += "，" + (leaf.id == top.id ? "" : "「\(leaf.heading)」") + "绑上了会话「\(session.title)」"
+      text += "，" + (leaf.id == top.id ? "" : try await quoted(leaf)) + "绑上了会话「\(session.title)」"
     }
     text += "，在项目「\(try await store.project(projectID)?.name ?? "")」里。"
     guard let launch else { return .ok(text) }
@@ -185,7 +185,7 @@ extension CueTools {
     let steps = try args.strings("steps").map { try $0.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { try Self.name($0, "子任务") } }
     if steps != nil, card.parentID != nil { throw Failure("子任务只能加在顶层任务上：task 写它的顶层任务") }
     let reopen = args.bool("reopen") == true
-    if reopen, card.status != .done { throw Failure("「\(card.heading)」没完成，不用改回") }
+    if reopen, card.status != .done { throw Failure("\(try await quoted(card))没完成，不用改回") }
     var done: [String] = []
     if reopen {
       try await store.reopenTask(card.id)
@@ -216,7 +216,7 @@ extension CueTools {
       done.append("连同子任务挪到了项目「\(project.name)」")
     }
     guard !done.isEmpty else { throw Failure("edit 至少给 title、body、steps、project、reopen 之一") }
-    return .ok("「\(card.heading)」（\(card.id.shortID)）：\(done.joined(separator: "，"))。")
+    return .ok("\(try await quoted(try await store.card(card.id) ?? card))（\(card.id.shortID)）：\(done.joined(separator: "，"))。")
   }
 
   private struct Launch {
@@ -247,8 +247,8 @@ extension CueTools {
     let host = launch.host
     let request = try await store.startLeaf(
       leaf.id, agent: launch.agent, fresh: launch.fresh, model: launch.model, thinking: launch.thinking, host: host, cue: true, said: said)
-    if request.mode == .known(.start) { return .ok("已请 Mac 为「\(leaf.heading)」开新会话，正文作为第一句。（\(leaf.id.shortID)）\n\(CueToolReceipt(.request, request.id).mark)") }
-    return try await spoken(request, "已请求「\(leaf.heading)」沿用上一步的会话，正文作为下一句", tail: leaf.id.shortID, from: host)
+    if request.mode == .known(.start) { return .ok("已请 Mac 为\(try await quoted(leaf))开新会话，正文作为第一句。（\(leaf.id.shortID)）\n\(CueToolReceipt(.request, request.id).mark)") }
+    return try await spoken(request, "已请求\(try await quoted(leaf))沿用上一步的会话，正文作为下一句", tail: leaf.id.shortID, from: host)
   }
 
   static func effort(_ args: Args) throws -> ThinkingLevel? {
