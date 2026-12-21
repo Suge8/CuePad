@@ -21,7 +21,7 @@ extension Command {
         value: "request"),
     ],
     notes: """
-      Ask only when you need another session's judgment; first look at what it left behind (tasks, steps, files). The asking session is the one this command runs in (the agent's session variable, checked against the process running this command); it can't be named, and only it can read the answer.
+      Ask only when you need another session's judgment; first look at what it left behind (tasks, steps, files). The asking session is the one this command runs in (the agent's session variable, checked against the process running this command); it can't be named, and only it can read the answer. Agents whose sessions share one process (OpenCode) can't ask: CuePad can't tell which session is asking.
       Refused, never queued: a session that is working, waiting for its user's answer, stopped with something its user hasn't seen (an error, a stopped turn, an unread reply, a reply Cue left to them), asleep or about to sleep, or has a message on its way or just landed (its turn not started yet); a session in another project or on another Mac; your own session.
       Only a turn the user started can ask, and only once: not a turn Cue started, nor a turn another session's question started (a session answering you can't ask on).
       CuePad puts a line before your text telling the other agent this is a peer's question, not the user's instruction. That is only a convention: the other agent keeps all its tools and may act on what you ask. It answers in that turn and nothing is sent back to you: read it with --wait, or later with --reply <request>.

@@ -21,6 +21,8 @@ public enum AskNote {
 public enum AskRefusal: Error, Equatable {
   /// 这条命令不在它说的那条会话的 Agent 进程之下跑（会话的环境变量可以改，进程认不错）
   case notInSession(String)
+  /// 那条会话记着的 Agent 进程同时是别的活会话的（OpenCode 的会话共用一个服务进程）：认不出是哪一条在问。值是这一家的名字
+  case sharedProcess(String)
   case askingItself
   /// 发问方这一轮是 Cue 开的、别的会话问出来的、或认不出是谁开的：只有他开的一轮能问别人
   case cueTurn
@@ -111,6 +113,8 @@ extension CueStore {
   }
 
   /// 跑这条命令的进程替哪条会话说话：要在会话 `session` 记着的 Agent 进程本身或它的后代里跑（这台 Mac 上的，`piProcesses`）。
+  /// 那个进程同时记着别的活会话时认不出是哪一条：OpenCode 的会话共用一个服务进程，它给命令设的 `OPENCODE_SESSION_ID`
+  /// 命令自己改得掉（连它所在的 shell 也能 `exec env` 换掉），进程链上没有 Agent 改不了的会话标识，所以拒。
   private func askingSession(_ session: String, caller: Int32) throws -> SessionState {
     guard let state = try sessionState(session),
       let process = try db.first("SELECT pid, startedAt FROM piProcesses WHERE sessionID = ?", [session], {
@@ -118,6 +122,12 @@ extension CueStore {
       }), process.pid > 1,
       caller == process.pid ? process.isRunning : LiveServers.descends(caller, from: process)
     else { throw AskRefusal.notInSession(session) }
+    let shared = try db.first(
+      """
+      SELECT 1 FROM piProcesses p JOIN piSessionStates s ON s.sessionID = p.sessionID
+      WHERE p.pid = ? AND p.startedAt = ? AND p.sessionID != ? AND \(WorkState.outsideSQL([.ended], column: "s.state"))
+      """, [Int64(process.pid), process.startedAt, session]) { _ in true } ?? false
+    if shared { throw AskRefusal.sharedProcess(state.agent.known?.name ?? state.agent.rawValue) }
     return state
   }
 

@@ -22,6 +22,18 @@ extension AskTests {
         #expect(byNobody.code != 0, "不在任何会话里的进程也读到了：\(byNobody.out)")
     }
 
+    /// 两条会话记着同一个 Agent 进程（OpenCode 的所有会话都记着同一个服务进程：OpenCodeRuntime 只有一个 connection，
+    /// 会话的 pid 都是 connection.pid）：进程认不出是哪一条在问，任何一条都能以另一条的名义问、用掉它这一轮的那一次。
+    @Test func 审_两条会话记着同一个进程时_一条不能冒用另一条的名义问() async throws {
+        let sessions = try await hosted("real-asker", "target")
+        try await connect("impostor", processOf: "real-asker")
+        try await userTalks("问问 target", to: "real-asker")
+        // 命令实际是 impostor 的 Agent 跑的（同一个进程），把会话变量改成 real-asker
+        let forged = try await agentRuns("ask", "target", "以别人名义的话", in: "real-asker", from: "impostor").result()
+        #expect(forged.code != 0 && forged.err.contains("share one process"), "进程认不出是谁，以 real-asker 的名义问出去了：\(forged)")
+        if forged.code == 0 { try await eventually("target 收到冒名的话") { sessions["target"]?.messages.count == 1 } }
+    }
+
     /// 同一轮里同时起两个 cuepad ask（问两条不同的会话）：BEGIN IMMEDIATE 下只成一条
     @Test func 审_同一轮并发起两个ask_只成一条() async throws {
         let sessions = try await hosted("asker", "one", "two")

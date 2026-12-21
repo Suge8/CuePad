@@ -52,6 +52,8 @@ extension CLIError {
     switch refusal {
     case .notInSession(let session):
       "this command isn't running inside session \(session)'s agent (the session variable names it, the process doesn't): ask from a command that session's agent runs; not asked"
+    case .sharedProcess(let agent):
+      "\(agent)'s sessions share one process, so CuePad can't tell which session runs this command; asking isn't supported for \(agent) yet"
     case .askingItself: "that is this session; ask another one"
     case .cueTurn: "Cue started this turn, not the user: only a turn the user started can ask another session; not asked"
     case .askedTurn(let by): "this turn answers a question from \"\(by)\": a session answering a peer can't ask on; answer it from what you have; not asked"
