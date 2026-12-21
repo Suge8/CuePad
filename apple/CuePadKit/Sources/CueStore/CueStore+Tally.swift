@@ -89,7 +89,7 @@ extension CueStore {
 
   static func sessionOwnerTops(where condition: String) -> String {
     """
-    WITH owner(sessionID, leaf) AS (\(sessionOwnerRows(where: condition)))
+    WITH owner(sessionID, leaf) AS MATERIALIZED (\(sessionOwnerRows(where: condition)))
     SELECT o.sessionID, o.leaf, up.top FROM owner o JOIN (\(tops(of: "SELECT leaf FROM owner"))) up ON up.start = o.leaf
     """
   }

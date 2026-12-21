@@ -101,6 +101,13 @@ extension CueStore {
       AND e.archivedAt IS NULL AND \(emptyTask("e")) AND NOT \(sessionOwnsItself("e.piSessionID"))
     """
 
+  /// 不是被盖住的空任务。先看这一行自己能不能是（挂着会话、顶层、自己没字没钉）：不能的不必算那一组，SQLite 到第一次用到才算
+  /// `shadowedEmptyTasks`，读一条会话、一件有名的事时多半用不上它。
+  static func notShadowed(_ alias: String?) -> String {
+    let c = alias.map { "\($0)." } ?? ""
+    return "(\(c)piSessionID IS NULL OR \(c)parentID IS NOT NULL OR \(ownContent(body: "\(c)body", pinned: "\(c)isPinned")) OR \(c)id NOT IN (\(shadowedEmptyTasks)))"
+  }
+
   /// 这条会话自成一件事，挂着它的空任务就是它那件事：没有有名的事（空任务之外的，含步骤）挂着它没做完，最近离开它的有名的事
   /// （`latestDeparture`，不算空任务）没有、或是被解绑（含交走、删、归档之后他又对它说过话）。
   /// 不是时，它名下的空任务被盖住（`shadowedEmptyTasks`，宿主收），收掉的也不算离开它的那件（`departure`）；
