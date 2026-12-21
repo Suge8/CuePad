@@ -127,4 +127,26 @@ import Testing
     try await recorder.update(sessionID: "s1", state: .settled)
     #expect(try await ends().count == 1, "这一轮跑完：随做完的那件休眠")
   }
+
+  /// 审查 review-sync 第九轮指出没有用例守着：他说过话的记号（`Mark.spokenTo`）同步来时，宿主再判那条会话。事交走后会话停下来问他，
+  /// 宿主按"事已离开、他没再说过话"请它休眠；随后记号到了（与那句话分两批到、话那一批先办完的那种先后，这里只同步记号）：
+  /// 它自成一件事，在问他、在用，补一件，随任务休眠作罢。
+  @Test func 他说过话的记号同步来_宿主再判_事交走后在问他的会话不休眠() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    let task = try await mac.store.createTask("修登录页")
+    for id in ["s1", "s2"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await mac.store.bindSession("s1", to: task.id)
+    try await recorder.update(sessionID: "s1", state: .thinking)
+    try await mac.store.bindSession("s2", to: task.id)
+    try await recorder.update(sessionID: "s1", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "要运行 npm test，允许吗？"))
+    let ends = { try await self.mac.store.deliveryRequests().filter { $0.mode == .known(.end) && $0.target.ref == "s1" && $0.isOpen } }
+    #expect(try await ends().count == 1, "前提：事已交走、他没再说过话，停下来问他也休眠")
+    try await devices.sync()
+
+    clock.advance(.seconds(1))
+    try await phone.store.mark(.spokenTo("s1"))
+    try await devices.sync()
+    #expect(try await ends().isEmpty, "他说过话：它自成一件事，在问他，不休眠")
+    #expect(try await mac.store.sessionOwners(["s1"])["s1"]?.task.body.isEmpty == true, "补一件")
+  }
 }
