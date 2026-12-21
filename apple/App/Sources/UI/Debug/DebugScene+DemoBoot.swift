@@ -24,6 +24,13 @@ extension DebugScene {
         }
     }
 
+    /// 演示会话的宿主是演示用的 Mac，不是这台：替它们各照宿主启动时判一次（补任务、收空任务、请随任务休眠，`launchMac`），
+    /// 看板与侧栏上才有宿主补的那几件，同手机读到的宿主写下的样子。`launchMac` 顺带把它记成在线，之后按 `-CuePadPresence` 记回去。
+    static func settleDemoHosts(_ services: AppServices) async throws {
+        for host in demoHosts { _ = try CueStore(location: services.location, host: host).launchMac(host: host, bootID: demoBoot) { _ in true } }
+        try await refreshDemoPresence(services.store)
+    }
+
     private static func refreshDemoPresence(_ store: CueStore) async throws {
         let asleep = args.cueOpts.presence == "asleep"
         for host in demoHosts {

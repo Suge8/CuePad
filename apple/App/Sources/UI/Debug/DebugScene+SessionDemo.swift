@@ -144,6 +144,7 @@ extension DebugScene {
             _ = try await services.store.requestDelivery("/compact", to: atlas.target, on: atlas.hostID, mode: .command)
         }
         try await seedTaskStates(store, projects: projects, tasks: tasks)
+        try await settleDemoHosts(services)
         if let relay = states.first(where: { $0.sessionID == "relay" }) {
             _ = try await services.store.requestDelivery(String(localized: "顺便备份一下线上数据库", table: "Demo"), to: relay.target, on: relay.hostID, mode: .send)
             try await relayLaterTurn(store)

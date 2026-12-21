@@ -13,8 +13,7 @@ extension DebugScene {
         for id in others { if let directory = directories[id] { try await store.setDirectory(directory, for: id) } }
     }
 
-    /// 演示会话做的是哪件事：在写下它们活着的状态之前挂上，宿主补任务那一处（`ensureSessionTask`）就不再给它们各建一件空的；
-    /// 先写状态再挂，一条会话就被空任务与这件事同时占着（正式的绑定经 `bindSession` 会先删掉空的那件）。
+    /// 演示会话做的是哪件事：在宿主判之前（`settleDemoHosts`）挂上，宿主补任务那一处（`fillTask`）就不再给它们各补一件空的。
     /// 交回挂之前的待办，`seedTaskStates` 按它挑哪几件改状态。
     static func seedTaskSessions(_ store: CueStore) async throws -> [Card] {
         let tasks = try await store.tasks(.todo).flatMap(\.tasks)
