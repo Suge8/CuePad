@@ -75,6 +75,7 @@ extension DebugScene {
                 "", "12   return [...queue].sort((a, b) => a.firstJoinedAt - b.firstJoinedAt)", "                                     ~~~~~~~~~~~~~~~", "",
                 "Found 1 error in scheduler/queue.ts:12",
             ].joined(separator: "\n")),
+            ("demo-live-4", ["command": "pnpm tsc --noEmit"], "Found 0 errors."),
         ]
     }
 
