@@ -112,7 +112,11 @@ struct RealAskTests {
         })
         #expect(woke.turnOpener == mine && woke.askedBy == nil, "别的扩展开的一轮：\(String(describing: woke.turnOpener))，问之前是 \(mine)")
         #expect(woke.notify != nil, "这一轮做完了不推")
-        #expect(rig.bridge.sessions.first { $0.sessionID == b }?.turnOpener?.delivery != mine.delivery, "桥手里仍是同伴那句")
+        let question = try #require(rig.bridge.sessions.first { $0.sessionID == b }?.turnOpener?.delivery)
+        #expect(question != mine.delivery, "桥手里仍是同伴那句")
+        try await eventually("b 这一轮的回答读进对话") { try await rig.replies(of: b).last == "WOKE-DONE" }
+        let reply = try await rig.store.askReply(question)
+        #expect(reply.stage == .answered && reply.reply == "PEER-ANSWER", "发问方再读回答连着了还回去之后那一轮：\(reply)")
     }
 }
 #endif

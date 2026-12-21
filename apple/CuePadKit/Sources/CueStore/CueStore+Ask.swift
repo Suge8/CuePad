@@ -183,7 +183,9 @@ extension CueStore {
     let after = try select(
       ChatMessage.self, where: "sessionID = ? AND seq > ? AND role IN ('\(ChatRole.user.rawValue)', '\(ChatRole.pi.rawValue)')", [target, landed.seq],
       orderBy: "seq")
-    let window = after.prefix { $0.role != .known(.user) }
+    // 还回去了截到同伴那一段歇下：之后那一轮（交回后台的活、别的扩展开的）起头不是他的话，不截会一直连下去
+    let until = origin?.loan?.until ?? .distantFuture
+    let window = after.prefix { $0.role != .known(.user) && $0.at.stored <= until.stored }
     reply.reply = window.map { CueFormat.plainText($0.text) }.joined(separator: "\n\n")
     // 问之后有一轮收尾的那条消息读进来了（各家的会话文件读到一轮说完或被中止时记 answeredAt；Pi 每一轮都以一条助手消息收尾，空回答、中止也是）。
     // 认这个不认时间：歇下由 Agent 报、回答由 Mac 读会话文件写，两路先后不定，隔多久都可能

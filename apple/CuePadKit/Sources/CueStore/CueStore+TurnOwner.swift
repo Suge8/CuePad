@@ -8,7 +8,8 @@ import Foundation
 ///   而这一轮不是 CuePad 交的话开的为止。歇下那一条仍是它的（发问方读回；不推、不算新回复）。
 /// - 还的时候开轮者回到借之前那一条，轮号不变："一轮只问一次"、Cue 能不能插话都回到那时。借之前认不出谁开的就仍认不出。
 ///   借用期间落进来他或 Cue 的话，这一轮从此是那句的，不再还。
-/// - 还了记进那句的来源（`Loan.returned`）：桥不知道库还了，之后仍报那句，库认出来不再当新落进来的。
+/// - 还了在那句的来源里记下同伴那一段歇下的时刻（`Loan.until`）：桥不知道库还了，之后仍报那句，库认出来不再当新落进来的；
+///   发问方读回答截到这一刻，之后那一轮说的不给它。
 extension CueStore {
   enum TurnChange: Equatable {
     case keep
@@ -24,10 +25,10 @@ extension CueStore {
       guard let loan = try askOrigin(reported.delivery)?.loan else { return .set(reported) }
       if !loan.returned { return ran ? .set(reported) : .keep }
     }
-    guard let current, let origin = try askOrigin(current.delivery), case .session(let asker, let turn, let over, var loan) = origin,
-      !loan.returned, stored?.state == .known(.settled), ran
+    guard let current, let stored, let origin = try askOrigin(current.delivery), case .session(let asker, let turn, let over, var loan) = origin,
+      !loan.returned, stored.state == .known(.settled), ran
     else { return .keep }
-    loan.returned = true
+    loan.until = stored.stateSince
     let returned = DeliveryOrigin.session(asker, turn: turn, over: over, loan: loan).rawValue
     try db.run("UPDATE deliveryRequests SET origin = ?1, modifiedAt = MAX(modifiedAt + 1, ?2) WHERE id = ?3", [returned, stamp, current.delivery])
     try db.run("UPDATE sendRecords SET origin = ?1, modifiedAt = ?2 WHERE deliveryID = ?3", [returned, stamp, current.delivery])

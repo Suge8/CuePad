@@ -68,7 +68,7 @@ public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
   /// 别的会话问的（`cuepad ask`）：`session` 是发问的会话，`turn` 是开了它那一轮的投送（一轮只许问一次按它认），
   /// `over` 是被问那一刻他眼里收件会话的那一停（`SessionState.yourStop`），`loan` 是这句借用收件会话的那一段（`CueStore.turnOwner`）。
   /// 存成 `session:<turn>:<over>:<loan>:<session>`，`over` 是那一停的毫秒数，跟他说过话的后跟 `s`、那一轮还答过的后跟 `a`；
-  /// `loan` 是借之前的那条开轮投送（没有时空着），Cue 的后跟 `c`，还回去了后跟 `r`。
+  /// `loan` 是借之前的那条开轮投送（没有时空着），Cue 的后跟 `c`；还回去了后跟 `r` 与同伴那一段歇下的毫秒数。
   case session(String, turn: UUID, over: YourStop?, loan: Loan = Loan())
 
   private static let sessionPrefix = "session:"
@@ -118,17 +118,26 @@ public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
 /// 别的会话问的那句借用收件会话的那一段（`CueStore.turnOwner`）：借之前它是谁的（开轮者；没有就是认不出谁开的），还回去了没有。
 public struct Loan: Hashable, Sendable {
   public var from: TurnOpener?
-  public var returned: Bool
+  /// 还回去了：这一段停在同伴那一段歇下的这一刻，之后的一轮不是它的（发问方读回答截到这里，`askReply`）。没还是 nil。
+  public var until: Date?
 
-  public init(from: TurnOpener? = nil, returned: Bool = false) {
+  public init(from: TurnOpener? = nil, until: Date? = nil) {
     self.from = from
-    self.returned = returned
+    self.until = until
   }
 
-  /// 借之前那条投送的编号（定长，可以没有），Cue 的后跟 `c`；还回去了末尾记 `r`（编号里没有这个字母）。
+  var returned: Bool { until != nil }
+
+  /// 借之前那条投送的编号（定长，可以没有），Cue 的后跟 `c`；还回去了接着 `r` 与毫秒数（编号里没有这个字母）。
   init?(_ stored: Substring) {
-    returned = stored.hasSuffix("r")
-    let owner = returned ? stored.dropLast() : stored
+    let mark = stored.firstIndex(of: "r")
+    let owner = stored[..<(mark ?? stored.endIndex)]
+    if let mark {
+      guard let ms = Int64(stored[stored.index(after: mark)...]) else { return nil }
+      until = Date(timeIntervalSince1970: Double(ms) / 1000)
+    } else {
+      until = nil
+    }
     if owner.isEmpty {
       from = nil
     } else {
@@ -139,7 +148,7 @@ public struct Loan: Hashable, Sendable {
   }
 
   var stored: String {
-    (from.map { "\($0.delivery.uuidString.lowercased())\($0.cue ? "c" : "")" } ?? "") + (returned ? "r" : "")
+    (from.map { "\($0.delivery.uuidString.lowercased())\($0.cue ? "c" : "")" } ?? "") + (until.map { "r\($0.stored)" } ?? "")
   }
 }
 
