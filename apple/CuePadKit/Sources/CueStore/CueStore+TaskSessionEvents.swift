@@ -1,7 +1,8 @@
 import Foundation
 
 extension CueStore {
-  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）；
+  /// 卡与投送的变化、会话读到的新一轮（有了新回复就是在用）、事离开会话的记号（`Mark.sessionLeft`，同步来的卡可能不带原来挂着的会话）
+  /// 记下牵涉的任务（`task`）与会话（`session`），写完时由宿主对这些会话重新判（`settleSession`）；
   /// 挂着会话、有内容的卡被永久删除记 `purged`（`endPurgedSessions`；空任务到期清掉、宿主清掉从没上传过的空任务不算）。
   /// 不设主键靠 `INSERT OR IGNORE` 去重：外层语句是 upsert（同步写入）时，触发器里的 OR IGNORE 让位给外层的冲突处理，重复就报错。
   static let taskSessionEvents = """
@@ -38,6 +39,12 @@ extension CueStore {
     WHEN OLD.lastPrompt IS NOT NEW.lastPrompt OR OLD.lastReply IS NOT NEW.lastReply OR OLD.pendingPrompt IS NOT NEW.pendingPrompt
       OR OLD.answeredAt IS NOT NEW.answeredAt
     BEGIN INSERT INTO taskSessionEvents VALUES (NULL, NEW.sessionID, NULL); END;
+    CREATE TEMP TRIGGER sessionLeftMarked AFTER INSERT ON main.marks
+    WHEN NEW.kind IN (\(sessionLeftKinds))
+    BEGIN INSERT INTO taskSessionEvents VALUES (NULL, NEW.subject, NULL); END;
+    CREATE TEMP TRIGGER sessionLeftRemarked AFTER UPDATE OF modifiedAt ON main.marks
+    WHEN NEW.kind IN (\(sessionLeftKinds)) AND OLD.modifiedAt IS NOT NEW.modifiedAt
+    BEGIN INSERT INTO taskSessionEvents VALUES (NULL, NEW.subject, NULL); END;
     CREATE TEMP TRIGGER sessionRequestInserted AFTER INSERT ON main.deliveryRequests
     WHEN NEW.mode IN (\(sessionModes))
     BEGIN INSERT INTO taskSessionEvents VALUES (CASE WHEN NEW.mode = 'start' THEN NEW.cardID END, NEW.targetRef, NULL); END;
@@ -49,6 +56,8 @@ extension CueStore {
     WHEN OLD.mode IN (\(sessionModes)) AND OLD.status IN (\(DeliveryStatus.openSQL))
     BEGIN INSERT INTO taskSessionEvents VALUES (CASE WHEN OLD.mode = 'start' THEN OLD.cardID END, OLD.targetRef, NULL); END;
     """
+
+  private static let sessionLeftKinds = "'\(Mark.sessionLeft(own: true))', '\(Mark.sessionLeft(own: false))'"
 
   /// 送进会话的（话、命令、改设置）与开新会话的请求：在路上与了结都牵动会话要不要休眠。
   private static let sessionModes = sqlList(DeliveryMode.requiresReadySession.union([.start]).sorted { $0.rawValue < $1.rawValue })

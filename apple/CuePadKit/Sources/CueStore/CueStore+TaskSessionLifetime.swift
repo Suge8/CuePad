@@ -72,7 +72,8 @@ extension CueStore {
   }
 
   /// 手上没有没做完的事时，最近离开它的那件是怎么离开的；从没挂过任务的为 nil。比的是：它挂着的（或为它开的）关掉了的事关掉的时间，
-  /// 与自成一件事、交走各自最近一次的记号（`Mark.sessionLeft`）。没有这几样、只记在卡上用过它的（旧数据）按那张卡现在的样子算。
+  /// 与自成一件事、交走各自最近一次的记号（`Mark.sessionLeft`）。空任务只在会话自成一件事（`sessionOwnsItself`）时算：
+  /// 被有名的事盖住、由宿主收掉的不算。没有这几样、只记在卡上用过它的（旧数据）按那张卡现在的样子算。
   func departure(of session: SessionState) throws -> Departure? {
     let closed = try db.first(
       """
@@ -80,6 +81,7 @@ extension CueStore {
         MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0)) AS at
       FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = ?1 OR (id = ?2 AND piSessionID IS NULL))
         AND (completedAt IS NOT NULL OR archivedAt IS NOT NULL OR NOT (\(Self.cardVisible)))
+        AND (NOT \(Self.emptyTask("cards")) OR \(Self.sessionOwnsItself("?1")))
       ORDER BY at DESC, id LIMIT 1
       """, [session.sessionID, session.createdForTaskID]) { (at: $0.date(2), departure: $0.int(1) == 1 ? Departure.done($0.uuid(0)) : .away) }
     let left = try db.query(

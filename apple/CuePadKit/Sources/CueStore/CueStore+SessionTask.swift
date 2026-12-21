@@ -72,17 +72,32 @@ extension CueStore {
     "(\(alias).parentID IS NULL AND NOT \(hasContent(id: "\(alias).id", body: "\(alias).body", pinned: "\(alias).isPinned")))"
   }
 
-  /// 被同一条会话上一件有名的没做完任务盖住的空任务（`emptyTask`）：宿主还没收（`tidyTasks`）、宿主不在线时，
-  /// 各台都只认有名的那件，空的不出卡、不计数、不算归属（`taskOnBoard`）。
+  /// 被盖住的空任务（`emptyTask`）：挂着的会话不是自成一件事（`sessionOwnsItself`），它的事是那件有名的。宿主还没收（`tidyTasks`）、
+  /// 宿主不在线时，各台都只认有名的那件，空的不出卡、不计数、不算归属（`taskOnBoard`）。
   static let shadowedEmptyTasks = """
     SELECT e.id FROM cards e WHERE e.piSessionID IS NOT NULL AND e.todoAt IS NOT NULL AND e.completedAt IS NULL AND e.deletedAt IS NULL
-      AND e.archivedAt IS NULL AND \(emptyTask("e")) AND EXISTS (
-        SELECT 1 FROM cards n WHERE n.piSessionID = e.piSessionID AND n.id <> e.id AND n.todoAt IS NOT NULL AND n.completedAt IS NULL
-          AND n.deletedAt IS NULL AND n.archivedAt IS NULL AND NOT \(emptyTask("n")))
+      AND e.archivedAt IS NULL AND \(emptyTask("e")) AND NOT \(sessionOwnsItself("e.piSessionID"))
     """
 
-  /// 宿主让一条会话同一时刻只挂一件没做完的顶层任务（规则 3），按它手上的数据收：
-  /// - 被有名任务盖住的空任务（`shadowedEmptyTasks`）收进回收站；
+  /// 这条会话自成一件事，挂着它的空任务就是它那件事：没有有名的事（空任务之外的，含步骤）挂着它没做完，自它最近一次被解绑
+  /// （`Mark.sessionLeft` own）以来也没有有名的事离开它（挂着它做完、删掉、归档，或交给了别的会话）。
+  /// 不是时，它名下的空任务被盖住（`shadowedEmptyTasks`，宿主收），收掉的也不算离开它的那件（`departure`）；
+  /// 解绑之后补的那件（`fillTask`）不会被更早离开的有名任务盖住，补了不会再收。
+  static func sessionOwnsItself(_ session: String) -> String {
+    let unbound = "(SELECT modifiedAt FROM marks WHERE kind = '\(Mark.sessionLeft(own: true))' AND subject = \(session))"
+    return """
+      (NOT EXISTS (
+        SELECT 1 FROM cards n WHERE n.piSessionID = \(session) AND n.todoAt IS NOT NULL AND NOT \(emptyTask("n"))
+          AND ((n.completedAt IS NULL AND n.deletedAt IS NULL AND n.archivedAt IS NULL) OR \(unbound) IS NULL
+            OR MAX(COALESCE(n.completedAt, 0), COALESCE(n.archivedAt, 0), COALESCE(n.deletedAt, 0)) > \(unbound)))
+        AND NOT EXISTS (
+          SELECT 1 FROM marks h WHERE h.kind = '\(Mark.sessionLeft(own: false))' AND h.subject = \(session)
+            AND (\(unbound) IS NULL OR h.modifiedAt > \(unbound))))
+      """
+  }
+
+  /// 宿主让一条会话同一时刻只挂一件没做完的顶层任务（规则 3），按它手上的数据收（会话活着、结束了都收）：
+  /// - 被盖住的空任务（`shadowedEmptyTasks`：有名的那件还挂着，做没做完都算；或交给了别的会话）收进回收站；
   /// - 还挂着几件有名的（内容赢之后救回来的那件仍挂着会话；数据没同步的设备并入、带卡说话，宿主照挂不再判占用）：留下归属的那一件
   ///   （与读取处 `sessionOwners` 挑的同一件），其余解绑，卡还在、只是不再挂这条会话；
   /// - 还挂着几件空的（只来自旧数据）：留归属的那件，其余收走。
