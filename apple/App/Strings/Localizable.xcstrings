@@ -576,6 +576,22 @@
         }
       }
     },
+    "%@ 现在用不了：%@\n改用默认模型。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is no longer available: %2$@\nSwitched to the default model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 现在用不了：%2$@\n改用默认模型。"
+          }
+        }
+      }
+    },
     "%@ 用完" : {
       "localizations" : {
         "en" : {
