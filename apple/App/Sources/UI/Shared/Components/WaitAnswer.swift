@@ -144,7 +144,8 @@ struct WaitAnswer: View {
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
         if answering, sent == .delivered { return (String(localized: "已答，等 Mac 上的 Agent 继续"), false) }
-        return failure.map { ($0, true) }
+        if let failure { return (failure, true) }
+        return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
     private func chip(_ value: AnswerValue, number: Int?) -> some View {

@@ -74,7 +74,11 @@ struct SessionFacts {
         return (.settled, nil)
     }
 
-    var question: Question? { questions.first ?? standingQuestion }
+    var question: Question? {
+        guard var first = questions.first else { return standingQuestion }
+        first.behind = questions.count > 1 ? questions.count - 1 : nil
+        return first
+    }
 
     mutating func publish(to session: inout Session, at now: Date = .now) {
         let (state, detail) = state
