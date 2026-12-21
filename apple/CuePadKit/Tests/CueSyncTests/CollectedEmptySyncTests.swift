@@ -71,6 +71,24 @@ import Testing
     #expect(try await devices.openTasks(of: "s1", on: mac).count == 1, "会话照旧挂着有名的那件")
   }
 
+  /// 审查 review-sync 第七轮 S5：会话自己的那件任务没写字（界面上用会话的标题当名字），他删掉它：原来回收站不列、七天后被宿主清掉，
+  /// 只能靠删掉那一刻的撤销救回。现在只藏被别的任务盖住的那件；会话自己的那件照列、不到期清，清空回收站时一起清。
+  @Test func 删掉会话自己那件没写字的任务_回收站列着_七天后宿主不清() async throws {
+    let clock = ManualTiming()
+    let devices = try HostAndPhone(timing: clock.timing)
+    let (mac, phone) = (devices.mac, devices.phone)
+    let own = try await devices.sessionWithItsTask(timing: clock)
+    try await phone.store.trashCard(own)
+    try await devices.sync()
+    for rig in [mac, phone] { #expect(try await rig.store.trashedCards().map(\.id) == [own]) }
+    clock.advance(.seconds(CueStore.collectedEmptyLifetime + 1))
+    try await mac.store.purgeCollectedEmptyTasks()
+    #expect(try await mac.store.card(own) != nil, "不到期清")
+    try await phone.store.emptyTrash()
+    try await devices.sync()
+    #expect(try await mac.store.card(own) == nil, "清空回收站时一起清")
+  }
+
   /// 审查 review-sync 第七轮发现 3：宿主收进回收站的空任务，手机离线时给它起了名；七天后宿主清掉它。手机回来先拉：原来墓碑无条件删掉本机
   /// 没推出去的改动，名字没了。现在同步来的删除遇到本机改过的内容不删，当新记录重推，与先推的那一种结果一样。
   @Test func 到期清掉之后_离线时给它起过名的手机先拉_名字留着() async throws {

@@ -115,8 +115,8 @@ final class TestApp {
     let directory = TestLibraries.makeDirectory()
     let preferences = TempDefaults()
     let sync = FakeSync()
-    #if os(macOS)
     static let hostID = "mac-test"
+    #if os(macOS)
     let wakeCenter = NotificationCenter()
     let hotkeys = InMemoryHotkeys()
     let pasteboard = NSPasteboard(name: .init("cuepad-tests-\(UUID().uuidString)"))

@@ -18,10 +18,11 @@ nonisolated struct TrashItem: Identifiable, Sendable, Equatable {
         card = nil
     }
 
-    init(_ card: Card) {
+    /// 任务的名字同看板上的（`Card.name`）：没写字的那件用它会话的标题（`session`）。
+    init(_ card: Card, session: String? = nil) {
         let text = CardText(card.body)
         id = card.id
-        title = text.label
+        title = card.isTask ? card.name(session: session).title : text.label
         detail = text.preview
         deletedAt = card.deletedAt
         project = nil
@@ -58,9 +59,11 @@ nonisolated struct TrashSummary: Sendable, Equatable {
 
     static func read(from store: isolated CueStore) throws -> TrashSummary {
         let counts = try store.trashedProjectCardCounts()
+        let cards = try store.trashedCards()
+        let sessions = try store.sessionItems(sessionIDs: cards.compactMap { $0.isTask ? $0.piSessionID : nil })
         return TrashSummary(
             projects: try store.trashedProjects().map { TrashItem($0, cards: counts[$0.id] ?? 0) },
-            cards: try store.trashedCards().map(TrashItem.init))
+            cards: cards.map { TrashItem($0, session: $0.piSessionID.flatMap { sessions[$0]?.state.title }) })
     }
 }
 
