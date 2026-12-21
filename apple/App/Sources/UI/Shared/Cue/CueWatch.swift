@@ -65,11 +65,11 @@ final class CueWatch {
             apply(digest, at: moment, local: local) { services.syncing.fromCatchUp(commit, on: $0) }
             if let said = digest.lastYou?.id { launching.observed(.cue) { $0 == said } }
         }
-        feed.watch = { read, at in
+        let token = feed.watch { read, at in
             commit = at
             take(read.digest, at: services.speech, local: services.cueLocal)
         }
-        defer { feed.watch = nil }
+        defer { feed.unwatch(token) }
         for await (moment, local, failure, _) in Observations({ (services.speech, services.cueLocal, feed.failure, DebugHooks.cueNow) }) {
             if let failure { throw failure }
             take(feed.read.digest, at: moment, local: local)

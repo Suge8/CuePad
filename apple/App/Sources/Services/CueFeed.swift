@@ -2,7 +2,7 @@ import CueStore
 import Foundation
 import Observation
 
-/// Cue 此刻的样子：是共用的那次读取（`SessionFeed.Page`）里 Cue 的那一份，不另读库；`CueWatch` 经 `watch`、小组件与实时活动经 `cueUpdates` 跟着它。
+/// Cue 此刻的样子：是共用的那次读取（`SessionFeed.Page`）里 Cue 的那一份，不另读库；`CueWatch` 经 `watch` 登记、小组件与实时活动经 `cueUpdates` 跟着它。
 @Observable
 final class CueFeed {
     typealias Read = CueReading.Read
@@ -15,9 +15,18 @@ final class CueFeed {
 
     private(set) var read: Read
     private(set) var failure: (any Error)?
-    /// 界面上跟着 Cue 的那一处（`CueWatch`）：每份新的读出连同它来自的提交（`Observed.commit`）当场交给它，Cue 的页头、头像同会话条、看板在同一帧变。
+    /// 界面上跟着 Cue 的各处（`CueWatch`，一个窗口一处）：每份新的读出连同它来自的提交（`Observed.commit`）当场交给它，Cue 的页头、头像同会话条、看板在同一帧变。
     /// 不经 `cueUpdates`：`Observations` 与流各隔一跳、各排在一帧之后，头像为这次变化烘的反应动画正落在看板换列飞的头几帧之间，换了列的卡在原处停一下才飞。
-    @ObservationIgnored var watch: ((Read, Int) -> Void)?
+    @ObservationIgnored private var watchers: [UUID: (Read, Int) -> Void] = [:]
+
+    /// 每个跟着 Cue 的工作区（一个窗口一个）各登记一份，退出时拿掉自己那份。
+    func watch(_ body: @escaping (Read, Int) -> Void) -> UUID {
+        let id = UUID()
+        watchers[id] = body
+        return id
+    }
+
+    func unwatch(_ id: UUID) { watchers[id] = nil }
 
     init(_ start: Read) {
         read = start
@@ -27,7 +36,7 @@ final class CueFeed {
     func receive(_ next: Read, commit: Int) {
         guard next != read else { return }
         read = next
-        watch?(next, commit)
+        for watcher in watchers.values { watcher(next, commit) }
     }
 
     /// 跟随起来之前换一份起点（`SessionFeed.catchUp`）：还没有谁在跟，不算一份新的读出。
