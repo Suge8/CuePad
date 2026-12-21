@@ -5,7 +5,6 @@ import SwiftUI
 nonisolated enum WidgetIcon: String, Sendable {
     case waiting
     case mail
-    case agent
     case done
     case session
     case relay

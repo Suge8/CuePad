@@ -1411,34 +1411,6 @@
         }
       }
     },
-    "%lld 个活跃 Agent" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld active agent"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld active agents"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个活跃 Agent"
-          }
-        }
-      }
-    },
     "%lld 个空文件夹" : {
       "localizations" : {
         "en" : {
@@ -19379,22 +19351,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没连 Wi-Fi"
-          }
-        }
-      }
-    },
-    "活跃 Agent 数未知" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Active agents unknown"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活跃 Agent 数未知"
           }
         }
       }
