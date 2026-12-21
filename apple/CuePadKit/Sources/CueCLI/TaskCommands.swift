@@ -8,7 +8,8 @@ extension Command {
         .project("only tasks in this project"), .allProjects, Opt("done", "only finished tasks (most recently finished first)"),
         Opt("all", "open and finished tasks"),
       ],
-      notes: Schema.defaultScope(otherwise: "lists tasks in all projects") + "\n" + Schema.output("[Card]", Schema.card)
+      notes: Schema.defaultScope(otherwise: "lists tasks in all projects") + "\n" + Schema.output("[Card]", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect()
       let args = call.args
@@ -32,7 +33,8 @@ extension Command {
           StepView.sessionFields.description("Session") + " (state: \(WorkState.allCases.map(\.rawValue).joined(separator: ", ")); ended means asleep; agent: \(AgentKind.allCases.map(\.rawValue).joined(separator: ", ")))",
           ReplyView.fields.description("Reply") + " (cut: characters cut from the middle, 0 when whole)",
           PreviewView.fields.description("Preview") + " (kind: \(PreviewKind.allCases.map(\.rawValue).joined(separator: ", ")))"))
-        """
+        """,
+      preapproved: true
     ) { call in
       guard call.args.positionals.count <= 1 else { throw CLIError.usage("takes at most one <task>, got \(call.args.positionals.count)") }
       let peek = try await call.taskPeek(call.args.positionals.first)
@@ -46,7 +48,8 @@ extension Command {
       ],
       notes: Schema.defaultScope(otherwise: Schema.defaultTarget) + " --parent and --project can't be used together.\n"
         + "The text is all positional arguments joined by spaces: the first line is the title, the rest is its body (Cue sends both to the agent when the task starts).\n"
-        + Schema.output("the new Card", Schema.card)
+        + Schema.output("the new Card", Schema.card),
+      preapproved: true
     ) { call in
       let args = call.args
       guard !args.positionals.isEmpty else { throw CLIError.usage("needs <text...>") }
@@ -62,7 +65,7 @@ extension Command {
     },
     Command(path: ["task", "start"], summary: "start a task: mark it in progress; run from an agent session, it also records that this session is on it (shown in task list, so other sessions don't duplicate it; once the session goes to sleep the list says asleep)", arguments: "<task>",
       notes: "A task that belongs to another session, working or asleep, can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks is only marked in progress; claim one of its subtasks.\n"
-        + Schema.output("the updated Card", Schema.card)) { call in
+        + Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       guard let session = callingSession(call) else {
@@ -90,14 +93,14 @@ extension Command {
       return Reply(text: view.line + "\n" + note, json: view.json)
     },
     Command(path: ["task", "bind"], summary: "link an existing task to a session (sends nothing)", arguments: "<task> <session>",
-      notes: "Give the full session id.\n" + Schema.output("the updated Card", Schema.card)) { call in
+      notes: "Give the full session id.\n" + Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task", "session")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.bindSession(call.args.positionals[1], to: task.id)
       return reply(try await call.freshView(task.id))
     },
     Command(path: ["task", "unbind"], summary: "unlink a task from its session", arguments: "<task>",
-      notes: Schema.output("the updated Card", Schema.card)) { call in
+      notes: Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.unbindSession(from: task.id)
@@ -107,7 +110,7 @@ extension Command {
   ]
 
   private static func setStatus(_ verb: String, _ summary: String, _ status: TaskStatus) -> Command {
-    Command(path: ["task", verb], summary: summary, arguments: "<task>", notes: Schema.output("the updated Card", Schema.card)) { call in
+    Command(path: ["task", verb], summary: summary, arguments: "<task>", notes: Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.setStatus(task.id, status)

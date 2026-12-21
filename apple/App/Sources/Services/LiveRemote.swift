@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import Foundation
 #if os(iOS)
 import UIKit
@@ -16,8 +17,8 @@ final class LiveRemote {
 
     private(set) var answers: [String: Pages] = [:]
     private(set) var offline: Set<String> = []
-    /// 还没问到过 Mac、这台又没连上中转的：远看说中转连不上，不一直说"正在连 Mac"。问到过的照旧留着上一次的回答（`held`）
-    private(set) var relayless: Set<String> = []
+    /// 还没问到过 Mac、这一问又没发出去的（中转没就绪）：远看照实说为什么（`unreached`），不一直说"正在连 Mac"。问到过的照旧留着上一次的回答（`held`）
+    private(set) var unasked: Set<String> = []
 
     private struct Watch {
         let host: String
@@ -39,11 +40,26 @@ final class LiveRemote {
     @ObservationIgnored private let store: CueStore
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let signaling: () -> (any VoiceSignaling)?
+    @ObservationIgnored private let cloud: () -> SyncStatus
 
-    init(store: CueStore, settings: AppSettings, signaling: @escaping () -> (any VoiceSignaling)?) {
+    init(store: CueStore, settings: AppSettings, cloud: @escaping () -> SyncStatus, signaling: @escaping () -> (any VoiceSignaling)?) {
         self.store = store
         self.settings = settings
+        self.cloud = cloud
         self.signaling = signaling
+    }
+
+    /// 还没问到过 Mac 的这个会话为什么问不出去；`.asking` 是中转还在连（第一次连接还没出结果、在取密钥），nil 是问出去了或问到过。
+    /// 中转要这个 iCloud 账号的密钥才连得上：账号不可用时取密钥一直等着，先说 iCloud。
+    func unreached(_ sessionID: String) -> LiveTrouble? {
+        guard unasked.contains(sessionID) else { return nil }
+        if [.noAccount, .accountRestricted, .accountUnavailable].contains(cloud()) { return .noICloud }
+        guard let signaling = signaling() else { return .relayUnsupported }
+        return switch signaling.voiceAvailability {
+        case .ready: .asking
+        case .unsupported: .relayUnsupported
+        case .unavailable: signaling.isDown ? .relayDown : .asking
+        }
     }
 
     func watch(_ sessionID: String, on host: String, open: Bool = false) async {
@@ -136,13 +152,13 @@ final class LiveRemote {
     private func held(_ sessionID: String) {
         if watches[sessionID]?.answeredAt != nil {
             watches[sessionID]?.answeredAt = .now
-        } else if !relayless.contains(sessionID) {
-            relayless.insert(sessionID)
+        } else if !unasked.contains(sessionID) {
+            unasked.insert(sessionID)
         }
     }
 
     private func reached(_ sessionID: String) {
-        if relayless.contains(sessionID) { relayless.remove(sessionID) }
+        if unasked.contains(sessionID) { unasked.remove(sessionID) }
     }
 
     /// 请 Mac 把这个会话亮在最前（`LiveSignal.show`），接着要拉起 UU 远程：最多等 `showWait`，发不出、中转没连上都不拦。

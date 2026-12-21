@@ -9,7 +9,8 @@ extension Command {
         .project("only this project"), .allProjects, Opt("pinned", "only pinned ideas (long-term references)"),
         Opt("archived", "list archived ideas and tasks"), Opt("trash", "list ideas and tasks deleted on their own, in Trash"),
       ],
-      notes: Schema.defaultScope(otherwise: "lists all projects") + "\n" + Schema.output("[Card]", Schema.card)
+      notes: Schema.defaultScope(otherwise: "lists all projects") + "\n" + Schema.output("[Card]", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect()
       let scope = try await call.scope()
@@ -22,7 +23,8 @@ extension Command {
     Command(
       path: ["card", "show"], summary: "show one idea or task", arguments: "<card>",
       options: [Opt("body", "print only the text, verbatim (for pipes)")],
-      notes: Schema.output("Card", Schema.card) + "\n--body with --json still prints JSON."
+      notes: Schema.output("Card", Schema.card) + "\n--body with --json still prints JSON.",
+      preapproved: true
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
@@ -34,7 +36,8 @@ extension Command {
       options: [.project("put it in this project"), .body],
       notes: Schema.defaultScope(otherwise: Schema.defaultTarget) + "\n"
         + "The text is Markdown; images are ![](cuepad://file/<key>), other files [name](cuepad://file/<key>). Example: printf 'first part\\n---\\nsecond part' | cuepad card add\n"
-        + Schema.output("the new Card", Schema.card)
+        + Schema.output("the new Card", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect()
       let scope = try await call.scope()
@@ -44,7 +47,8 @@ extension Command {
     },
     Command(
       path: ["card", "edit"], summary: "replace the text", arguments: "<card>",
-      options: [.body], notes: Schema.output("the updated Card", Schema.card)
+      options: [.body], notes: Schema.output("the updated Card", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
@@ -57,7 +61,8 @@ extension Command {
       options: [
         .project("target project"), Opt("after", "place it after this card (must be in the target project); top when omitted", value: "card"),
       ],
-      notes: "--project is required (move never guesses the target).\n" + Schema.output("the moved Card", Schema.card)
+      notes: "--project is required (move never guesses the target).\n" + Schema.output("the moved Card", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect("card")
       let scope = try await call.scope(implicit: false)
@@ -71,7 +76,8 @@ extension Command {
     Command(
       path: ["card", "archive"], summary: "archive it with everything under it: off the lists, still searchable; --off brings it back", arguments: "<card>",
       options: [Opt("off", "unarchive; it returns to where it was with everything under it")],
-      notes: Schema.output("the updated Card (archivedAt set means archived)", Schema.card)
+      notes: Schema.output("the updated Card (archivedAt set means archived)", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
@@ -80,7 +86,8 @@ extension Command {
     },
     Command(
       path: ["card", "trash"], summary: "move to Trash (what was under it moves up into its place)", arguments: "<card>",
-      notes: Schema.output("Card (deletedAt set)", Schema.card)
+      notes: Schema.output("Card (deletedAt set)", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
@@ -89,7 +96,8 @@ extension Command {
     },
     Command(
       path: ["card", "restore"], summary: "restore from Trash (into the default project if its project is still in Trash)", arguments: "<card>",
-      notes: Schema.output("the restored Card", Schema.card)
+      notes: Schema.output("the restored Card", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
