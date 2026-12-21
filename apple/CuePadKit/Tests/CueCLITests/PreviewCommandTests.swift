@@ -63,20 +63,21 @@ import Testing
   @Test(arguments: [
     "https://example.com", "http://8.8.8.8:3000", "github.com/login", "https://16843009/", "https://0x01010101/", "http://134744072/", "http://0x08080808/",
     "http://010.8.8.8/", "http://1.1/", "http://evilhost/", "devbox:8000", "http://localhost@8.8.8.8/", "http://[::ffff:8.8.8.8]/", "http://[64:ff9b::808:808]/",
-    "http://08.0.0.1/", "http://4294967296/",
+    "http://08.0.0.1/", "http://4294967296/", "http://100.128.0.1/", "http://100.63.255.255/", "http://myhost.lan/", "http://router.home.arpa/",
   ])
   func liveRefusesAnAddressOffThisMac(address: String) async throws {
     let sb = try Fixture()
     let (server, received) = try listen(sb)
     defer { withExtendedLifetime(server) {} }
     let result = await sb.run("live", address, environment: ["PI_SESSION_ID": "s1"])
-    #expect(result.code == 2 && result.err.contains("isn't a local address"))
+    #expect(result.code == 2 && result.err.contains("isn't a local address") && result.err.contains("use its IP address or its .local name"))
     #expect(received.all.isEmpty)
   }
 
   @Test(arguments: [
     "localhost:3000", "192.168.1.20:5173", "myapp.local:8080", "http://[::1]:3000", "http://2130706433:3000", "http://0x7f000001/", "http://0177.0.0.1/",
-    "http://127.1/", "http://0300.0250.1.20/", "http://user@127.0.0.1:8080/", "http://[::ffff:192.168.1.20]/",
+    "http://127.1/", "http://0300.0250.1.20/", "http://user@127.0.0.1:8080/", "http://[::ffff:192.168.1.20]/", "localhost.:3000", "http://myapp.local./",
+    "http://100.64.0.1:8080/", "100.101.102.103:5173",
   ])
   func liveTakesTheLocalAddressesOfThisMac(address: String) async throws {
     let sb = try Fixture()

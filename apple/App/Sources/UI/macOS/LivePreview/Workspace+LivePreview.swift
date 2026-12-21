@@ -20,9 +20,7 @@ extension Workspace {
         let id = SessionState.recordID(sessionID: sessionID)
         let url: URL
         if let given {
-            guard LiveAddress.isLocal(given) else {
-                throw LiveRefusal("\(given.absoluteString) isn’t a local address: the preview opens only dev servers on this Mac or the local network (localhost, 127.0.0.1, LAN IPs, .local)")
-            }
+            guard LiveAddress.isLocal(given) else { throw LiveRefusal(LiveAddress.notLocal(given.absoluteString)) }
             url = given
         } else {
             try await scanLive(only: [sessionID])
