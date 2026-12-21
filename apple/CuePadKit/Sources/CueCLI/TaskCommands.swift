@@ -83,7 +83,8 @@ extension Command {
       return reply(try await call.freshView(task.id))
     },
     Command(path: ["task", "unbind"], summary: "unlink a task from its session", arguments: "<task>",
-      notes: "The session goes to sleep once it has nothing else left to do.\n" + Schema.output("the updated Card", Schema.card)) { call in
+      notes: "The Mac running the session then decides for it: a session still in use (working, a message on its way, something waiting for you) "
+        + "gets a new unnamed task of its own; an idle one goes to sleep.\n" + Schema.output("the updated Card", Schema.card)) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.unbindSession(from: task.id)

@@ -47,13 +47,19 @@ extension CueStore {
     try sessionBindingDisposition(request) == .applicable
   }
 
-  /// 一边是删掉的空卡、另一边留着且有正文：有正文的赢，不删，与谁后写无关。删的那台按它当时的数据判"空"（自动收空任务），
-  /// 另一台随后起的名字不该被盖掉；子卡那一半见 `restoreEmptiedParents`。
-  static func keepingContent(local: SyncRow, remote: SyncRow) -> SyncRow? {
-    func blank(_ row: SyncRow) -> Bool { (row.text("body") ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  /// 真冲突（本机对这张卡有还没推出去的改动）时，一边是删掉的空卡、另一边留着且有内容（`hasContent`：正文、置顶、子卡、定时）：有内容的赢，不删，
+  /// 与谁后写无关。删的那台按它当时的数据判"空"（自动收空任务），另一台随后起的名字、置顶不该被盖掉；有内容的那台推上去时冲突，在它那里赢、
+  /// 带着更新的修改时间推回去。不是冲突（本机没改过它，只是还留着旧样子）照常后写的赢：别处先清空再删掉的就是删了。
+  /// 子卡与定时另走一条通道，那一半见 `restoreEmptiedParents`。
+  func keepingContent(local: SyncRow, remote: SyncRow) throws -> SyncRow? {
+    func blank(_ row: SyncRow) throws -> Bool {
+      try db.first(
+        "SELECT \(Self.hasContent(id: "?1", body: "?2", pinned: "?3"))", [SQLValue.text(row.id), row.fields["body"] ?? .null, row.fields["isPinned"] ?? .null]
+      ) { $0.int(0) != 1 } ?? true
+    }
     func deleted(_ row: SyncRow) -> Bool { (row.fields["deletedAt"] ?? .null) != .null }
-    if deleted(local), blank(local), !deleted(remote), !blank(remote) { return remote }
-    if deleted(remote), blank(remote), !deleted(local), !blank(local) { return local }
+    if deleted(local), try blank(local), !deleted(remote), try !blank(remote) { return remote }
+    if deleted(remote), try blank(remote), !deleted(local), try !blank(local) { return local }
     return nil
   }
 

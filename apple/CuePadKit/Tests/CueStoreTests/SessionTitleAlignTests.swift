@@ -2,7 +2,7 @@ import CueStore
 import Foundation
 import Testing
 
-/// 规则 C：会话标题跟任务名，只由宿主在接上进程、一轮开始时对齐（`alignedTitle` 给名字，Mac 上直接改）；任务改名本身不触发。
+/// 规则 C：会话标题跟任务名，只由宿主在接上进程、一轮开始时对齐（`titling` 给名字，Mac 上直接改）；任务改名本身不触发。
 @Suite struct SessionTitleAlignTests {
   let fixture = try! Fixture()
   var store: CueStore { fixture.store }
@@ -27,7 +27,7 @@ import Testing
 
     try await store.updateCard(task.id) { $0.body = "新名" }
     #expect(try await configs("x").isEmpty, "任务改名不排改名")
-    #expect(try await store.alignedTitle(of: "x") == nil, "正要休眠的不对齐")
+    #expect(try await store.titling(of: "x") == nil, "正要休眠的不对齐")
 
     let seen = Seen()
     let executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { request, _ in
@@ -50,7 +50,7 @@ import Testing
     try await recorder.exited(sessionID: "x", spoke: true)
     try await store.updateCard(task.id) { $0.body = "登录页白屏\n先查缓存" }
     #expect(try await configs("x").isEmpty)
-    #expect(try await store.alignedTitle(of: "x") == "登录页白屏")
+    #expect(try await store.titling(of: "x") == .task("登录页白屏"))
   }
 
   /// 审查 review-life 发现 10：Antigravity 不能改名，不对齐。
@@ -59,7 +59,7 @@ import Testing
     let task = try await store.createTask("修登录")
     try await recorder.update(sessionID: "agy", state: .settled, title: "agy", agent: .agy)
     try await store.bindSession("agy", to: task.id)
-    #expect(try await store.alignedTitle(of: "agy") == nil)
+    #expect(try await store.titling(of: "agy") == nil)
   }
 
   /// 别的设备不对齐：手机上问不出名字，改任务名也只改卡。
@@ -70,8 +70,8 @@ import Testing
     try await recorder.update(sessionID: "x", state: .settled, title: "x")
     try await store.bindSession("x", to: task.id)
     try await phone.updateCard(task.id) { $0.body = "登录页白屏" }
-    #expect(try await phone.alignedTitle(of: "x") == nil)
+    #expect(try await phone.titling(of: "x") == nil)
     #expect(try await phone.deliveryRequests(toSession: "x").filter { $0.mode == .known(.config) }.isEmpty)
-    #expect(try await store.alignedTitle(of: "x") == "登录页白屏")
+    #expect(try await store.titling(of: "x") == .task("登录页白屏"))
   }
 }
