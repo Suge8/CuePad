@@ -191,6 +191,17 @@ final class LivePreview: NSObject, WKNavigationDelegate {
         }
     }
 
+    /// 要去的地址 WebKit 自己载不了（某个 App 认领的协议）时，没有这个方法它就交给系统：主框跳过去、iframe 指过去，系统都起认领那个协议的程序。
+    /// 页面脚本不问就能跑（`live eval`、`live click`），那个程序可以是 Agent 自己做的，所以一律不开。
+    /// file:// 不用在这里拦：网页去本机文件 WebKit 自己不许。下载没有去处：这里不接 `WKDownload`。
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = navigationAction.request.url, !WKWebView.handlesURLScheme(url.scheme ?? "") else { return .allow }
+        #if os(macOS)
+        record.note("network", "The page tried to open \(url.absoluteString): the preview loads only web pages and doesn’t hand other links to the system, so it wasn’t opened")
+        #endif
+        return .cancel
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
         #if os(macOS)
         if let http = navigationResponse.response as? HTTPURLResponse, http.statusCode >= 400 {

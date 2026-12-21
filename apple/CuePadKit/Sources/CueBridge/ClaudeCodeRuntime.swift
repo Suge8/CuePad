@@ -79,8 +79,11 @@ public final class ClaudeCodeRuntime: AgentRuntime {
     ) async throws -> Session.ID {
         let claude = try await executable()
         let session = ClaudeHostedSession(bridge: bridge, processes: hosted, timing: timing)
+        let allowed = brief.claudeRules(writable: SessionBrief.writable(in: directory))
         let process = try await session.host(
-            executable: claude.url, arguments: arguments + ["--add-dir", store.files.directory.path(percentEncoded: false), "--append-system-prompt", brief.text, "--allowedTools", brief.claudeRule],
+            executable: claude.url,
+            arguments: arguments + ["--add-dir", store.files.directory.path(percentEncoded: false), "--append-system-prompt", brief.text]
+                + (allowed.isEmpty ? [] : ["--allowedTools", allowed.joined(separator: ",")]),
             directory: directory,
             environment: claude.environment)
         try await hosted.admit(process, for: sessionID, admission)

@@ -36,6 +36,7 @@ final class CueKeeper {
     var brainSettings: BrainSettings?
     var shifts = 0
     @ObservationIgnored var detour: Detour?
+    /// 这次停摆里告诉过你的那个错：同一次停摆里一轮轮重复（如额度）只说一次；一轮做成就清掉（`recovered`）
     var toldFailure: String?
     var setbacks: [Setback] = []
     var setback: Setback? { setbacks.min { ($0.retryAt ?? .distantFuture) < ($1.retryAt ?? .distantFuture) } }
