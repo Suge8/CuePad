@@ -24,8 +24,8 @@ nonisolated struct SeededRandom: RandomNumberGenerator, Sendable {
 
 extension CueHostTests {
     private enum Move: String {
-        case say, kill, restart, rename, model, vanish, remind, retry, breathe
-        static let deck: [Move] = [.say, .say, .say, .kill, .restart, .rename, .model, .vanish, .remind, .retry, .breathe, .breathe]
+        case say, kill, restart, rename, model, vanish, refuse, remind, retry, breathe
+        static let deck: [Move] = [.say, .say, .say, .kill, .restart, .rename, .model, .vanish, .refuse, .remind, .retry, .breathe, .breathe]
     }
 
     static let chaosSeeds: UInt64 = 200
@@ -33,7 +33,7 @@ extension CueHostTests {
     static let chaosLanes: UInt64 = 8
 
     /// 一个种子一段：按种子排几步（你说话、杀掉大脑、重启值班、改名换大脑、就地换模型、定时到点、跳到重试时刻、停一下），
-    /// 换到提供方没有的模型，同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来），一直到值班头一回停下；再停止出错推到底，断言回到空闲、
+    /// 换到提供方没有的模型（回合里才被拒）或 Pi 不认的提供方（起大脑时就被拒），同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来），一直到值班头一回停下；再停止出错推到底，断言回到空闲、
     /// 你的每句话都交出、答上且有回应、只答一次（交给大脑的话任何时候都在某一格里：在答、待重试或退回），到点的定时都做完，
     /// 你选的能用的模型没被改回过（含改回默认），选了用不了的就改回能用的、说了没换成它，只剩一个大脑进程。每个值班挨个跑分到的种子，
     /// 第一个不对的种子停下并写进失败信息。单跑一个（每个值班各跑一遍，时序各不相同）：TEST_RUNNER_CUEPAD_CUE_SEED=<种子>。
@@ -102,8 +102,8 @@ extension CueHostTests {
                 let chosen = try await rig.store.cueProfile()?.model == "fake/fake-model-2" ? "fake/fake-model" : "fake/fake-model-2"
                 try await rig.services.updateCue { $0.model = chosen }
                 model = chosen
-            case .vanish:
-                let chosen = "fake/no-such-model-\(seed)-\(step)"
+            case .vanish, .refuse:
+                let chosen = move == .vanish ? "fake/no-such-model-\(seed)-\(step)" : "nosuchprovider-\(seed)/x\(step)"
                 try await rig.services.updateCue { $0.model = chosen }
                 model = chosen
                 unusable.insert(chosen)
@@ -147,7 +147,7 @@ extension CueHostTests {
         if let model, !unusable.contains(model), kept != model {
             return "步子 \(moves.map(\.rawValue))，选的 \(model) 被改回 \(kept ?? "默认")：\(shown())"
         }
-        if let kept, !CueModel.served.contains(String(kept.dropFirst("fake/".count))) {
+        if let kept, !(kept.hasPrefix("fake/") && CueModel.served.contains(String(kept.dropFirst("fake/".count)))) {
             return "步子 \(moves.map(\.rawValue))，停下时的模型 \(kept) 用不了：\(shown())"
         }
         if let model, unusable.contains(model), !talk.contains(where: { $0.author == .known(.cue) && $0.text.contains("没换成 \(model)") }) {
