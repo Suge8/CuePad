@@ -54,7 +54,9 @@ final class AppServices {
     @ObservationIgnored lazy var liveSignaling: (any VoiceSignaling)? = relay
     @ObservationIgnored let liveEvents = AsyncStream<VoiceRelayEvent>.makeStream()
     #if os(iOS)
-    @ObservationIgnored private(set) lazy var liveRemote = LiveRemote(store: store, settings: settings) { [weak self] in self?.liveSignaling }
+    @ObservationIgnored private(set) lazy var liveRemote = LiveRemote(store: store, settings: settings, cloud: { [weak self] in self?.syncing.state.status ?? .idle }) { [weak self] in
+        self?.liveSignaling
+    }
     #endif
     @ObservationIgnored private(set) lazy var syncing = SyncDriver(
         engine: sync, status: syncStart, store: store, timing: timing, speechClock: speechClock, localHost: speechClock.moment.localHost, tasks: tasks,

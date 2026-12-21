@@ -22,6 +22,8 @@ extension LivePhoneFlowTests {
         var doorFails = false
         var present = true
         var connected = true
+        var isDown = false
+        var supported = true
         var drops = false
         var revealed: [String] = []
         var returned: [String] = []
@@ -55,7 +57,7 @@ extension LivePhoneFlowTests {
 
         func close() { server?.cancel() }
         var answer: (VoiceRelayEvent) -> Void = { _ in }
-        var voiceAvailability: VoiceRelayAvailability { connected ? .ready(endpoint: local) : .unavailable }
+        var voiceAvailability: VoiceRelayAvailability { !supported ? .unsupported : connected ? .ready(endpoint: local) : .unavailable }
         var voiceEvents: AsyncStream<VoiceRelayEvent> { AsyncStream { _ in } }
         var liveTunnelKey: SymmetricKey? { key }
 
