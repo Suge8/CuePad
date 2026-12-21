@@ -119,5 +119,22 @@ extension AskTests {
         let waiting = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
         #expect(waiting == ["handed", "other"], "Cue 留给他的那条丢了：\(waiting)")
     }
+
+    /// "等你"里（Cue 面板、侧栏、看板的那一组）按他眼里那一停排：先停的在前，被问过不挪到最后。
+    @Test func 审3_等你里先停的那条被问过_仍排在前面() async throws {
+        try await cueOnDuty()
+        let sessions = try await hosted("asker", "first", "second")
+        for session in ["first", "second"] {
+            try await userTalks("你说说", to: session)
+            try answers("说完了", in: session)
+            _ = try await eventually(services.store, { try $0.sessionState(session) }) { $0?.state == .known(.settled) && $0?.answered == true }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let order = try await eventually(services.store, { try $0.sessionsAwaitingReply().map(\.sessionID) }) { $0 == ["first", "second"] }
+        try await askedOnce(sessions, target: "first")
+        try answers("问完了", in: "asker")
+        let after = try await eventually(services.store, { try $0.sessionsAwaitingReply().map(\.sessionID).filter { $0 != "asker" } }) { $0.count == 2 }
+        #expect(after == order, "\(String(describing: order)) → \(String(describing: after))")
+    }
 }
 #endif

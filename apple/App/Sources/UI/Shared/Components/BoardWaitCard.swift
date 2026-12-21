@@ -30,7 +30,7 @@ struct BoardWaitCard: View {
         let label = label()
         return BoardLink(to: held.session) {
             #if os(macOS)
-            Moments(next: SessionClock.Waited(since: held.session.stateSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
+            Moments(next: SessionClock.Waited(since: held.session.yourStop.since).discreteInput(after:)) { now in label.help(tip(at: now)) }
             #else
             label
             #endif
@@ -52,7 +52,7 @@ struct BoardWaitCard: View {
     private func tip(at now: Date) -> String {
         Dotted(
             workspace.catalog?.project(held.project)?.shownName, held.deciding ? held.session.asked.line : shown.label,
-            SessionClock.Waited(since: held.session.stateSince).format(now)
+            SessionClock.Waited(since: held.session.yourStop.since).format(now)
         ).visible
     }
     #endif
@@ -101,7 +101,7 @@ private struct BoardWaitFoot: View {
     var body: some View {
         BoardFoot(glyph: BoardCardMetrics.footGlyph) {
             if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
-            HStack { Spacer(minLength: 0); TimeSpent(clock: .waiting(since: held.session.stateSince)).lineLimit(1).fixedSize() }
+            HStack { Spacer(minLength: 0); TimeSpent(clock: .waiting(since: held.session.yourStop.since)).lineLimit(1).fixedSize() }
         }
         .font(TaskMetrics.caption)
         .boardFootHeight(BoardCardMetrics.vitals)
