@@ -140,15 +140,16 @@ extension SessionSleepTests {
     #expect(try await store.sessionOwners(["x"])["x"] == nil, "不在默认项目里补一件")
   }
 
-  /// 宿主清掉一件从没上传过的空任务（被有名的盖住）不是他不要那条会话：会话手上还有有名的事，不结束。
-  @Test func 宿主清掉会话上从没上传过的空任务_会话不结束() async throws {
+  /// 宿主收掉一件从没上传过的空任务（被有名的盖住）不是他不要那条会话：那件离开看板、回收站不列，会话不结束。
+  @Test func 宿主收掉会话上从没上传过的空任务_会话不结束() async throws {
     let recorder = try await store.runtimeRecorder(on: "mac")
     try await recorder.update(sessionID: "x", state: .thinking, title: "x", hosted: true)
     try await recorder.update(sessionID: "x", state: .settled)
     let empty = try #require(try await store.sessionOwners(["x"])["x"]?.task.id)
     let named = try await store.createTask("修登录")
     try await store.bindSession("x", to: named.id)
-    #expect(try await store.card(empty) == nil, "从没上传过：直接清除")
+    #expect(try await store.sessionOwners(["x"])["x"]?.task.id == named.id, "看板上 x 做的是修登录")
+    #expect(try await !store.trashedCards().contains { $0.id == empty }, "不是他删的：回收站不列")
     #expect(try await ends("x").isEmpty)
   }
 

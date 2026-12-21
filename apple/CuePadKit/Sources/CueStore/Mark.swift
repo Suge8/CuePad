@@ -15,6 +15,9 @@ public enum Mark: Hashable, Sendable {
   /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
   /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
   case spokenTo(String)
+  /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
+  /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
+  case collected(UUID)
 
   static let tierPrefix = "tier."
   static let remoteOn = "remote.on"
@@ -22,6 +25,7 @@ public enum Mark: Hashable, Sendable {
   static func pushAlerts(_ kind: AlertKind, on: Bool) -> String { "alerts.\(kind.rawValue).\(on ? "on" : "off")" }
   static func sessionLeft(own: Bool) -> String { own ? "sessionLeft.own" : "sessionLeft.handed" }
   static let spokenToKind = "sessionSpokenTo"
+  static let collectedKind = "cardCollected"
 
   var kind: String {
     switch self {
@@ -33,6 +37,7 @@ public enum Mark: Hashable, Sendable {
     case .pushAlerts(let kind, let on): Self.pushAlerts(kind, on: on)
     case .sessionLeft(_, let own): Self.sessionLeft(own: own)
     case .spokenTo: Self.spokenToKind
+    case .collected: Self.collectedKind
     }
   }
 
@@ -42,6 +47,7 @@ public enum Mark: Hashable, Sendable {
     case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session): session
     case .remote(let host, _): host
     case .pushAlerts: ""
+    case .collected(let card): card.uuidString.lowercased()
     }
   }
 

@@ -40,13 +40,16 @@ package struct SyncRow: Codable, Equatable, Sendable {
     return hash.withUnsafeBytes { $0.loadUnaligned(as: Int64.self) }
   }
 
-  /// 卡自己的内容（正文、置顶）的指纹，别的列不算；不是卡的为 nil。`syncRecords.syncedContent` 记服务器上那一版的，与本机现在的比。
-  var contentDigest: Int64? {
+  /// 卡自己的内容（正文、置顶），别的列不算；不是卡的为 nil。`syncRecords.syncedBody`、`syncedPinned` 记服务器上那一版的，与本机现在的比。
+  var cardContent: CardContent? {
     guard table == .cards else { return nil }
-    let pinned = if case .int(let value)? = fields["isPinned"] { value == 1 } else { false }
-    let hash = SHA256.hash(data: Data(((text("body") ?? "") + (pinned ? "\u{1}1" : "\u{1}0")).utf8))
-    return hash.withUnsafeBytes { $0.loadUnaligned(as: Int64.self) }
+    return CardContent(body: text("body") ?? "", pinned: fields["isPinned"] == .int(1))
   }
+}
+
+struct CardContent: Equatable {
+  var body: String
+  var pinned: Bool
 }
 
 package enum RemoteChange: Sendable {

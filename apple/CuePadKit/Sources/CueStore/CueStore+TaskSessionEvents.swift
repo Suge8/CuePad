@@ -81,7 +81,7 @@ extension CueStore {
 
   /// 挂着它的任务被永久删除（清空回收站、在回收站里删、到期清除、项目被清除，或别的设备这样做了同步来）、手上再没有没做完的事的活会话：
   /// 宿主当场点名结束（会停下正在跑的一轮）。永久删除是他明确不要了；放进回收站时仍等它干完这一轮（规则 A）。
-  /// 手上还有别的没做完的事的不结束（如宿主清掉一件从没上传过的空任务，`dropEmptyTask`）。
+  /// 手上还有别的没做完的事的不结束。自动删的空任务挂着会话的不清除、走回收站（`dropEmptyTask`），不到这里。
   private func endPurgedSessions(_ sessions: Set<String>) throws {
     for id in sessions.sorted() {
       guard let session = try sessionState(id), session.hostID == host, session.canEnd,

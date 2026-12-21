@@ -6339,6 +6339,38 @@
         }
       }
     },
+    "会话「%@」现在问的是另一问，没答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is asking something else now, so this wasn’t answered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话「%@」现在问的是另一问，没答"
+          }
+        }
+      }
+    },
+    "会话「%@」那一问已经不在了，没答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That question in “%@” is gone, so this wasn’t answered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话「%@」那一问已经不在了，没答"
+          }
+        }
+      }
+    },
     "会话休眠了" : {
       "localizations" : {
         "en" : {
@@ -6495,6 +6527,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话正在休眠，确认结果后才能关联或发送"
+          }
+        }
+      }
+    },
+    "会话现在问的是上面这一问，这句没发出：看过再发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: the session is now asking the question above. Read it, then send."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话现在问的是上面这一问，这句没发出：看过再发"
           }
         }
       }
@@ -9803,6 +9851,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后退"
+          }
+        }
+      }
+    },
+    "后面还有 %lld 条" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more after this"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more after this"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后面还有 %lld 条"
           }
         }
       }
@@ -25781,6 +25857,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话连接超时"
+          }
+        }
+      }
+    },
+    "那一问已经不在了，这句没发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: that question is gone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那一问已经不在了，这句没发出"
           }
         }
       }

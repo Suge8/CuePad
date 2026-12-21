@@ -14,7 +14,8 @@ final class SendOrder {
 
 extension AppServices {
     /// `id` 是这句在库里的编号，按下发送时就定好：飞出去的那句按它认出自己落成的气泡（`SendFlight`）。
-    func recordSpeech(_ stored: String, to listener: Listener, as id: UUID) async throws {
+    /// `answering`：这句是在答哪一问（`CueStore.speak`）。
+    func recordSpeech(_ stored: String, to listener: Listener, as id: UUID, answering: String? = nil) async throws {
         switch listener {
         case .cue:
             if let host = try await store.cueProfile()?.activeHost { try await requireRemote(host) }
@@ -22,7 +23,7 @@ extension AppServices {
         case .session(let target, let host, let mode, let card):
             try await requireAwake(host)
             if let session = target.ref, mode == .send {
-                _ = try await store.speak(stored, to: session, name: target.name, card: card, host: host, id: id)
+                _ = try await store.speak(stored, to: session, name: target.name, card: card, host: host, answering: answering, id: id)
             } else {
                 try await store.requestDelivery(stored, to: target, on: host, mode: mode, card: card, id: id)
             }

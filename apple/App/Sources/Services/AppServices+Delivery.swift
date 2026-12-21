@@ -90,8 +90,8 @@ extension AppServices {
         if !speech.isLocal(host), let mac = try await store.remoteOffMac(host) { throw SendError.remoteOff(mac) }
     }
 
-    func answer(_ value: AnswerValue, to session: SessionState) async throws -> DeliveryRequest {
-        guard let question = session.question, question.isAnswerable, let promptID = question.promptID else {
+    func answer(_ value: AnswerValue, to question: Question, in session: SessionState) async throws -> DeliveryRequest {
+        guard question.isAnswerable, let promptID = question.promptID else {
             throw SendError.unanswerable
         }
         return try await request(on: session.hostID) {
