@@ -104,6 +104,33 @@ struct SendTargetTests {
         #expect(workspace.notice == nil)
     }
 
+    /// 规则 C：任务改名、绑定都不动会话；宿主把下一句交给会话之前，先把它的标题对齐到任务名。
+    @Test func 任务改名时不动会话_下一句交给它之前先对齐标题() async throws {
+        let alpha = try await open("a", in: "/work/alpha")
+        let task = try await store.createTask("修乱序", in: project.id)
+        try await store.linkCard(task.id, toSession: "a")
+        try await store.updateCard(task.id) { $0.body = "登录页白屏\n先查缓存" }
+        let renames = { alpha.commands.compactMap { $0.json["t"] as? String == "config" ? $0.json["name"] as? String : nil } }
+        #expect(renames().isEmpty, "改名与绑定不发改名")
+
+        try await rig.services.executor.start()
+        _ = try await store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "a", ref: "a"), on: TestApp.hostID)
+        try await eventually("话送到") { alpha.messages.map(\.text) == ["接着做"] }
+        let kinds = alpha.commands.compactMap { $0.json["t"] as? String }.filter { $0 == "config" || $0 == "send" }
+        #expect(renames() == ["登录页白屏"] && kinds == ["config", "send"], "先改名，再交这句：\(kinds)")
+    }
+
+    /// 规则 C：接上一条会话的进程时，把它的标题对齐到任务名。
+    @Test func 接上会话的进程时对齐标题() async throws {
+        let task = try await store.createTask("修乱序", in: project.id)
+        try await rig.runtimeRecorder(on: TestApp.hostID).update(sessionID: "b", state: .ended, title: "b")
+        try await store.linkCard(task.id, toSession: "b")
+        let beta = try await open("b", in: "/work/beta")
+        try await eventually("接上时改名") {
+            beta.commands.contains { $0.json["t"] as? String == "config" && $0.json["name"] as? String == "修乱序" }
+        }
+    }
+
     @Test func 上一步绑着会话_开始时接着发进那个会话_送达后这一步绑上_不开新会话() async throws {
         let alpha = try await open("a", in: "/work/alpha")
         try await rig.services.executor.start()
@@ -131,7 +158,7 @@ struct SendTargetTests {
 
         try await eventually("唤醒后话送到") { rig.host.extensions["a"]?.messages.isEmpty == false }
         let request = try #require(try await store.deliveryRequests().first)
-        #expect(request.target == SendTarget(kind: .piSession, name: "alpha", ref: "a") && request.mode == .known(.send))
+        #expect(request.target == SendTarget(kind: .piSession, name: "", ref: "a") && request.mode == .known(.send))
         #expect(rig.host.calls == [.resume(sessionFile: file, directory: folder.path)])
         #expect(rig.host.extensions["a"]?.messages == [SessionMessage(text: Self.text, deliveryID: request.id.uuidString)])
         #expect(workspace.notice != nil && workspace.notice?.isError == false)

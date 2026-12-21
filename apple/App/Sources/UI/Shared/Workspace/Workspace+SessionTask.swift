@@ -11,7 +11,7 @@ extension Workspace {
         try await confirmComplete(owner.task.id)
     }
 
-    /// 改的是显示出来的那个名字（`TaskName`）：写进会话归属的那件事（顶层任务）的标题，会话的名字由 CueStore 跟着推过去；
+    /// 改的是显示出来的那个名字（`TaskName`）：写进会话归属的那件事（顶层任务）的标题，会话的名字由它的宿主 Mac 跟着改；
     /// 还不归哪件事的（没在 CuePad 里说过话的历史会话）只改会话自己的名字。
     func rename(_ session: SessionState, to name: String) async throws {
         guard let name = SessionRename.clean(name) else { throw CueStoreError.blankDeliveryContent }
@@ -21,6 +21,5 @@ extension Workspace {
             return
         }
         try await store.updateCard(owner.task.id) { $0.body = CueLines.joined(title: name, rest: $0.rest) }
-        try await store.pushTaskNames(of: owner.task.id)
     }
 }

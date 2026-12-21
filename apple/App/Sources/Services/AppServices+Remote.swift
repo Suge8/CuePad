@@ -16,7 +16,10 @@ extension AppServices {
             if case .quota(let report) = change, !isConnected(report.reporter) { continue }
             if let turn = try await mirror.apply(change) { sessionWaiting?(turn.sessionID, turn.waiting) }
             switch change {
-            case .appeared(let session), .stateChanged(let session, _), .infoChanged(let session): namer.consider(session)
+            case .appeared(let session):
+                namer.consider(session)
+                Task { [bridge, store] in await bridge.alignTitle(of: session.id, store: store) }
+            case .stateChanged(let session, _), .infoChanged(let session): namer.consider(session)
             default: break
             }
         }

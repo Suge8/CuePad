@@ -14,6 +14,8 @@ extension TaskFlowTests {
         let borrower = try await workspace.createTask("继续语音", in: Project.defaultID)
         workspace.handOff(task.id, fresh: true)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
+        _ = try await store.actionableDeliveries(for: launch.hostID)
+        _ = try #require(try await store.claimDelivery(launch.id, host: launch.hostID, until: .now.addingTimeInterval(600)), "Mac 已领走：删卡撤不回，会话照常开出来")
         switch action {
         case "archive": try await workspace.archive(task.id)
         case "trash": try await workspace.trash(task.id)
@@ -53,16 +55,21 @@ extension TaskFlowTests {
             #expect(try await peer.services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
         }
         try await workspace.complete(task.id)
-        try await StateRecorder(store: peer.services.store, hostID: "other-mac").update(
-            sessionID: "cloud-late", state: .thinking, projectID: Project.defaultID, launchToken: launch.launch?.token, hosted: true)
+        let completed = try #require(try await store.syncRow(recordName: task.id.uuidString.lowercased()))
+        #expect(try await peer.services.store.applyRemote([.save(completed, systemFields: Data())]).isEmpty)
+        let recorder = StateRecorder(store: peer.services.store, hostID: "other-mac")
+        try await recorder.update(sessionID: "cloud-late", state: .thinking, projectID: Project.defaultID, launchToken: launch.launch?.token, hosted: true)
         let session = try #require(try await peer.services.store.sessionItems(sessionIDs: ["cloud-late"])["cloud-late"]?.state)
         let row = try #require(try await peer.services.store.syncRow(recordName: session.id.uuidString.lowercased()))
         #expect(try await store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
         #expect(try await store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
-        let requests = try await store.deliveryRequests()
+        #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "不是这台 Mac 的会话：休眠由它的宿主判")
+        #expect(try await peer.services.store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "开工那一轮还在跑")
+        try await recorder.update(sessionID: "cloud-late", state: .settled)
+        let requests = try await peer.services.store.deliveryRequests()
         #expect(requests.filter { $0.mode == .known(.start) }.count == 1)
         #expect(requests.filter { $0.mode == .known(.send) }.isEmpty)
-        #expect(requests.filter { $0.mode == .known(.end) && $0.target.ref == "cloud-late" }.count == 1)
+        #expect(requests.filter { $0.mode == .known(.end) && $0.target.ref == "cloud-late" }.count == 1, "这一轮干完，宿主让它随已完成的任务休眠")
     }
 
     @Test(arguments: ["done", "archive", "trash"], [false, true])
@@ -83,8 +90,8 @@ extension TaskFlowTests {
         case "trash": try await workspace.trash(task.id)
         default: try await workspace.complete(task.id)
         }
-        try await StateRecorder(store: peer.services.store, hostID: "other-mac").update(
-            sessionID: "source-first", state: .thinking, projectID: Project.defaultID, launchToken: launch.launch?.token, hosted: true)
+        let recorder = StateRecorder(store: peer.services.store, hostID: "other-mac")
+        try await recorder.update(sessionID: "source-first", state: .thinking, projectID: Project.defaultID, launchToken: launch.launch?.token, hosted: true)
         #expect(try await peer.services.store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty)
         var closed = try #require(try await store.syncRow(recordName: task.id.uuidString.lowercased()))
         let acknowledged = try #require(try await peer.services.store.syncRow(recordName: task.id.uuidString.lowercased()))
@@ -97,6 +104,8 @@ extension TaskFlowTests {
             let row = try #require(try await store.syncRow(recordName: parent.id.uuidString.lowercased()))
             #expect(try await peer.services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
         }
+        #expect(try await peer.services.store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "开工那一轮还在跑：干完再休眠")
+        try await recorder.update(sessionID: "source-first", state: .settled)
         let requests = try await peer.services.store.deliveryRequests()
         #expect(requests.filter { $0.mode == .known(.end) && $0.target.ref == "source-first" }.count == 1)
         #expect(requests.filter { $0.mode == .known(.start) }.count == 1)

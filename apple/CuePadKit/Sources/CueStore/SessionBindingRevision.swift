@@ -47,6 +47,16 @@ extension CueStore {
     try sessionBindingDisposition(request) == .applicable
   }
 
+  /// 一边是删掉的空卡、另一边留着且有正文：有正文的赢，不删，与谁后写无关。删的那台按它当时的数据判"空"（自动收空任务），
+  /// 另一台随后起的名字不该被盖掉；子卡那一半见 `restoreEmptiedParents`。
+  static func keepingContent(local: SyncRow, remote: SyncRow) -> SyncRow? {
+    func blank(_ row: SyncRow) -> Bool { (row.text("body") ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    func deleted(_ row: SyncRow) -> Bool { (row.fields["deletedAt"] ?? .null) != .null }
+    if deleted(local), blank(local), !deleted(remote), !blank(remote) { return remote }
+    if deleted(remote), blank(remote), !deleted(local), !blank(local) { return local }
+    return nil
+  }
+
   static func mergingSessionBinding(local: SyncRow, remote: SyncRow, into winner: SyncRow) -> SyncRow {
     let localRevision = local.text("sessionBindingRevision").flatMap(SessionBindingRevision.init(stored:))
     let remoteRevision = remote.text("sessionBindingRevision").flatMap(SessionBindingRevision.init(stored:))

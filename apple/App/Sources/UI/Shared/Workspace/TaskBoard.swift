@@ -38,8 +38,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var leaf: Card?
         var agent: SessionListItem?
         var reaching = false
-        /// 会话还没开成时要说的那句（`launchPrompts`）：没起名的事在会话起来之前用它当名字。
-        var said: String?
+        /// 这件事还没了结的开新会话请求（`pendingLaunches`），只给名字用（`TaskName`）。
+        var launch: DeliveryRequest?
         var shot: CueShown?
         var id: UUID { task.id }
         var flight: Flight { .task(id) }
@@ -224,7 +224,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let todo = open.roots.compactMap(open.task).filter { Column.of($0, in: tally) == .todo }
         let finished = done.recent.filter { Column.of($0, in: tally) == .done }
         let held = try tally.held.compactMap { try store.card($0) }
-        let parts = try ItemParts(store, tally: tally, cards: todo + finished + held, finished: finished, launching: todo)
+        let parts = try ItemParts(store, tally: tally, cards: todo + finished + held, finished: finished)
         let away = Self.away(tally)
         return TaskBoard(
             todo: todo.map(parts.item),
@@ -243,7 +243,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     static func earlierItems(from store: isolated CueStore, in project: UUID?) throws -> [Item] {
         let tally = try store.cueTally(), away = Self.away(tally)
         let cards = try store.tasksDoneEarlier(in: project).filter { !away.contains($0.id) }
-        let parts = try ItemParts(store, tally: tally, cards: cards, finished: cards, launching: [])
+        let parts = try ItemParts(store, tally: tally, cards: cards, finished: cards)
         return cards.map(parts.finished)
     }
 

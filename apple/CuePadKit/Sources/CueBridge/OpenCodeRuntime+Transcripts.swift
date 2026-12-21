@@ -58,7 +58,7 @@ extension OpenCodeRuntime {
     private func indexed(_ info: OpenCodeSessionInfo, firstMessage: String?) -> IndexedSession {
         IndexedSession(
             id: info.id, path: Self.path(info.id), cwd: info.location.directory,
-            title: SessionName.display(name: info.title, firstMessage: firstMessage, folder: URL(filePath: info.location.directory).lastPathComponent),
+            title: SessionName.display(name: info.title, firstMessage: firstMessage),
             lastActivityAt: info.updatedAt, agent: .opencode)
     }
 

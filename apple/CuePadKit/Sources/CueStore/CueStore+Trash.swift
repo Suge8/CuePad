@@ -20,6 +20,7 @@ extension CueStore {
   func trashRow(_ card: Card, at now: Date) throws -> CardChange {
     let lifted = try liftChildren(of: card, at: now)
     try db.run("UPDATE cards SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [now, card.id])
+    try withdrawUnclaimedLaunches(of: card.id)
     let schedules = try endCueSchedules(onTasksIn: "SELECT ?2", card.id, at: now)
     if let parent = card.parentID { try settle(around: [parent]) }
     return .trash(id: card.id, lifted: lifted, schedules: schedules)

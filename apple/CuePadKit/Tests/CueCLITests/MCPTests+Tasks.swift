@@ -5,12 +5,14 @@ import Testing
 
 extension MCPTests {
   @Test func taskReferencesRespectProjectsAndDistinguishFinishingFromEnding() async throws {
-    let sandbox = try Fixture()
+    let sandbox = try Fixture(host: "mac-a")
     let store = sandbox.store
     let alpha = try await sandbox.project("甲")
     let beta = try await sandbox.project("乙")
     try await store.updateCueProfile { $0.hostID = "mac-a"; $0.enabledAt = .now }
-    try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "free-session", state: .settled, title: "空闲会话", hosted: true)
+    let recorder = StateRecorder(store: store, hostID: "mac-a")
+    try await recorder.update(sessionID: "free-session", state: .thinking, title: "空闲会话", hosted: true)
+    try await recorder.update(sessionID: "free-session", state: .settled)
     try await Server.run(library: sandbox.directory) { server in
       let first = try await server.call("task", ["action": "add", "title": "同名任务", "project": "甲"])
       let second = try await server.call("task", ["action": "add", "title": "同名任务", "project": "乙"])
@@ -62,13 +64,13 @@ extension MCPTests {
       _ = try await server.call("task", args)
       #expect(try await store.card(task.id)?.piSessionID == "session-one")
       #expect(try await store.card(task.id)?.startedAt == started)
-      #expect(try await store.deliveryRequests().map(\.config?.name) == ["已有任务"], "不发正文，只把名字推给会话")
+      #expect(try await store.deliveryRequests().isEmpty, "不发正文，也不发改名：会话的名字在宿主下一轮开始时对齐")
       #expect(try await server.refused("task", ["action": "start", "task": task.id.uuidString, "session": "session-one"]).contains("session"))
       _ = try await server.refused("task", ["action": "bind", "task": task.id.uuidString, "session": "missing-session"])
       _ = try await server.refused("task", ["action": "unbind", "task": UUID().uuidString])
       _ = try await server.call("task", ["action": "unbind", "task": task.id.uuidString])
       #expect(try await store.card(task.id)?.piSessionID == nil)
-      #expect(try await store.deliveryRequests().count == 1)
+      #expect(try await store.deliveryRequests().isEmpty)
     }
   }
 
@@ -98,7 +100,7 @@ extension MCPTests {
       try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "s9", state: .settled, projectID: project.id)
       try await store.bindSession("s9", to: step.id)
       #expect(try await server.refused("task", ["action": "start", "task": taskID]).contains("say"))
-      #expect(try await store.deliveryRequests().filter { $0.mode != .known(.config) }.count == 1)
+      #expect(try await store.deliveryRequests().count == 1)
     }
   }
 
@@ -132,7 +134,7 @@ extension MCPTests {
       #expect(report.taskID == task.id)
       #expect(report.text == "「修好登录页」做完了\n\n- 登录测试 12 个全过\n- 截图里错误提示对上了")
       let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) }
-      #expect(ends.compactMap(\.target.ref) == ["s1"] && ends.allSatisfy { $0.isFromCue && $0.hostID == "mac-a" })
+      #expect(ends.compactMap(\.target.ref) == ["s1"] && ends.allSatisfy { $0.hostID == "mac-a" }, "宿主请它随任务休眠")
     }
   }
 }

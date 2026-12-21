@@ -56,6 +56,12 @@ extension TaskFlowTests {
             if outcome == "succeeded" { _ = accept(command.connection, command.json) }
             ext.sendRaw("{\"t\":\"ack\",\"id\":\"\(id)\",\"ok\":\(outcome == "succeeded"),\"error\":\"no_auth\"}")
             try await eventually("最后一条发送得到明确结果") { try await store.deliveryRequest(request.id)?.status == .known(outcome == "succeeded" ? .succeeded : .failed) }
+            if outcome == "succeeded" {
+                #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "刚送到、会话还没开工：等它答完")
+                await rig.services.executor.beginStop()()
+                try await recorder.update(sessionID: ext.sessionID, state: .thinking)
+                try await recorder.update(sessionID: ext.sessionID, state: .settled)
+            }
         }
         let end = try #require(try await store.deliveryRequests().first { $0.mode == .known(.end) && $0.target.ref == ext.sessionID })
         try await rig.services.executor.start()
@@ -96,6 +102,12 @@ extension TaskFlowTests {
             #expect(try await store.card(task.id)?.status == .inProgress)
             try await store.moveCard(task.id, to: .top(project: Project.defaultID), after: nil)
             #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty)
+        } else {
+            await rig.services.executor.beginStop()()
+            try await recorder.update(sessionID: ext.sessionID, state: .thinking)
+            #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "答这句话的这一轮在跑")
+            try await recorder.update(sessionID: ext.sessionID, state: .settled)
+            #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.count == 1, "答完了，事已收起：随任务休眠")
         }
         await rig.services.executor.beginStop()()
     }
@@ -122,6 +134,8 @@ extension TaskFlowTests {
         let request = try #require(try await store.deliveryRequests().first { $0.mode == .known(.send) })
         try await rig.services.executor.start()
         try await eventually("送达") { try await store.deliveryRequest(request.id)?.status == .known(.succeeded) }
+        try await recorder.update(sessionID: ext.sessionID, state: .thinking)
+        try await recorder.update(sessionID: ext.sessionID, state: .settled)
         #expect(try await store.card(step.id)?.status == .done)
         if path == "promote" {
             try await workspace.trash(parent.id)

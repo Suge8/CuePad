@@ -20,10 +20,11 @@ import Testing
     await #expect(throws: CueStoreError.stepsRemaining(1)) { try await store.finishTask(task.id, evidence: ["脚本改好了"]) }
 
     try await store.setStatus(steps[1].id, .done)
-    let ends = try await store.finishTask(task.id, evidence: ["检查都过了"]).ended
+    let sleeping = try await store.finishTask(task.id, evidence: ["检查都过了"]).sleeping
     #expect(try await store.card(task.id)?.status == .done)
-    #expect(ends.compactMap(\.target.ref).sorted() == ["s1", "s2"] && ends.allSatisfy { $0.mode == .known(.end) }, "整件事做完，用过它的会话都在休眠")
-    #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.count == 2, "第一步的会话在第一步做完时就请它休眠了，不重复请")
+    #expect(sleeping.map(\.sessionID) == ["s1", "s2"], "整件事做完，用过它的会话都随它休眠")
+    let ends = try await store.deliveryRequests().filter { $0.mode == .known(.end) }
+    #expect(ends.compactMap(\.target.ref).sorted() == ["s1", "s2"], "第一步的会话在第一步做完时就请它休眠了，不重复请")
   }
 
   @Test func aSessionBelongsToItsOpenTaskBeforeADoneOne() async throws {

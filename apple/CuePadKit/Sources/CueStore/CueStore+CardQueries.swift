@@ -7,7 +7,8 @@ extension CueStore {
   }
 
   public func trashedCards() throws -> [Card] {
-    try select(Card.self, where: "deletedAt IS NOT NULL", orderBy: "deletedAt DESC, id")
+    // 自动收掉的空任务（`emptyTask`）没有可恢复的东西，不列，随回收站清掉
+    try select(Card.self, where: "deletedAt IS NOT NULL AND NOT (todoAt IS NOT NULL AND \(Self.emptyTask("cards")))", orderBy: "deletedAt DESC, id")
   }
 
   public func card(_ id: UUID) throws -> Card? { try find(Card.self, id) }

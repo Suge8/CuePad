@@ -107,7 +107,7 @@ struct SessionRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var name: TaskName { TaskName(task, session: session.title(renamedBy: rename, at: services.speech)) }
+    private var name: TaskName { TaskName(task, session: session.title(renamedBy: rename, at: services.speech)).or(place: session.place(in: project)) }
 
     private func headline(shown: SessionShown) -> some View {
         let name = name

@@ -40,6 +40,7 @@ extension CueStore {
     let sessions = try sessionStates(all.compactMap(\.piSessionID), selection: SessionState.listed)
     let progress = try subtaskProgress(of: tasks.map(\.id))
     let handoffs = try handoffRequests(for: all.map(\.id))
+    let launches = try pendingLaunches(of: tasks.map(\.id))
     return zip(tasks, candidates).map { task, candidates in
       let leaves = candidates.map { leaf in
         let session = leaf.piSessionID.flatMap { sessions[$0] }
@@ -48,7 +49,7 @@ extension CueStore {
           since: session?.stateSince ?? leaf.startedAt ?? task.startedAt ?? task.todoAt ?? task.createdAt, at: .always(at: timing.now()))
       }
       let open = leaves.dropLast().filter(\.isActive)
-      return CueBoardItem(task: task, progress: progress[task.id], leaves: open.isEmpty ? [leaves.last!] : Array(open))
+      return CueBoardItem(task: task, progress: progress[task.id], leaves: open.isEmpty ? [leaves.last!] : Array(open), launch: launches[task.id])
     }
   }
 
@@ -128,7 +129,7 @@ extension CueStore {
       """
       SELECT \(Card.selection(as: "t")) FROM cards t LEFT JOIN projects p ON p.id = t.projectID
       WHERE t.parentID IS NULL AND t.todoAt IS NOT NULL AND t.deletedAt IS NULL AND (p.id IS NULL OR p.deletedAt IS NULL)
-        AND \(condition)
+        AND t.id NOT IN (\(Self.shadowedEmptyTasks)) AND \(condition)
       ORDER BY \(orderBy ?? "\(Self.taskProjectOrder), t.sortKey, t.id") LIMIT ?
       """, arguments + [limit ?? -1]
     ) { Card(row: $0) }

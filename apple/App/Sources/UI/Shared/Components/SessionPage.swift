@@ -47,7 +47,7 @@ private struct SessionPageBody: View {
         let digest = shown
         let session = digest?.session ?? lastSeen
         let chat = derived.refresh(stored == nil ? nil : digest, at: services.speech)
-        let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title)
+        let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title).or(place: session?.folder)
         Group {
             if workspace.layout == .wide {
                 reply(session, digest, chat)

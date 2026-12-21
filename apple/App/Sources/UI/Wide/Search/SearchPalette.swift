@@ -333,6 +333,7 @@ struct SearchPalette: View {
         } else if let session = selectedSession {
             VStack(alignment: .leading, spacing: Spacing.group) {
                 let name = TaskName(sessions?.tasks[session.sessionID], session: session.title)
+                    .or(place: session.place(in: workspace.catalog?.project(session.projectID)))
                 Text(name: name.title, step: name.step, font: Typography.meta, ink: palette.ink3).font(Typography.previewTitle).foregroundStyle(palette.ink)
                 Text(Dotted(workspace.catalog?.project(session.projectID)?.shownName, DateLabel.short(session.stateSince)))
                     .font(Typography.meta).foregroundStyle(palette.ink3)

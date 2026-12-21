@@ -2,17 +2,19 @@ import CueText
 import Foundation
 
 extension CueStore {
+  /// Cue 做完一件事。`sleeping`：随它休眠的会话（宿主按规则 A 收，在干活的干完这一轮）。
   @discardableResult
-  public func finishTask(_ task: UUID, evidence: [String], shots: [CueShot] = [], answeredRequests: [UUID]? = []) throws -> (report: CueMessage?, ended: [DeliveryRequest]) {
+  public func finishTask(_ task: UUID, evidence: [String], shots: [CueShot] = [], answeredRequests: [UUID]? = []) throws -> (report: CueMessage?, sleeping: [SessionState]) {
     try write {
       try checkStepsDone(task)
       try checkShots(shots)
       guard let card = try find(Card.self, task) else { throw CueStoreError.notFound }
       let finished = card.status != .done
+      let sleeping = try sessionsFreed(byCompleting: task)
       _ = try applyStatus(task, .done)
-      let ended = try endUnusedSessions(of: task, cue: true)
-      guard finished, card.parentID == nil else { return (nil, ended) }
-      return (try insertCueMessage(.cue, shown: CueReport.text(task: card.heading, evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests), ended)
+      guard finished, card.parentID == nil else { return (nil, sleeping) }
+      let report = try insertCueMessage(.cue, shown: CueReport.text(task: card.heading, evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests)
+      return (report, sleeping)
     }
   }
 
@@ -32,41 +34,23 @@ extension CueStore {
     }
   }
 
-  public func completeTask(_ id: UUID, sleepingAt moment: Speech.Moment) throws -> (status: TaskStatus, unreached: [SessionState]) {
-    try write { try completeSleeping(id, at: moment) }
-  }
-
-  private func completeSleeping(_ id: UUID, at moment: Speech.Moment) throws -> (status: TaskStatus, unreached: [SessionState]) {
-    guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
-    guard let current = card.status else { throw CueStoreError.notATask }
-    let status = current == .done ? .done : try applyStatus(id, .done)
-    guard status == .done else { return (status, []) }
-    try reconcileTaskSessionEvents()
-    var unreached: [SessionState] = []
-    for session in try sessionsFreed(byCompleting: id) {
-      if try macKnownOff(session.hostID, at: moment) != nil {
-        unreached.append(session)
-      } else {
+  /// 他在界面上点完成：随它休眠的会话由宿主收（规则 A）；其中正在干活的，他在"Agent 还在做这件事"那一问里确认过，当场点名结束。
+  /// `stays`：这件事绑着的会话里有还在用的（手上还有别的事），完成后不休眠。
+  public func completeTask(_ id: UUID, stoppingBusy: Bool) throws -> (status: TaskStatus, stays: Bool) {
+    try write {
+      guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
+      guard let current = card.status else { throw CueStoreError.notATask }
+      let bound = try sessionsBound(to: id)
+      let freed = try sessionsFreed(byCompleting: id)
+      let status = current == .done ? .done : try applyStatus(id, .done)
+      guard status == .done else { return (status, false) }
+      for session in freed where stoppingBusy && session.state.isWorking {
         _ = try requestControl(
           .end, of: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID), on: session.hostID, cue: false,
           content: DeliveryRequest.EndKind.explicit.stored)
       }
+      return (status, bound.contains { session in !freed.contains { $0.sessionID == session.sessionID } })
     }
-    return (status, unreached)
-  }
-
-  public func sessionsEnding(byCompleting task: UUID, at moment: Speech.Moment) throws -> Set<String> {
-    struct Rehearsed: Error { let sessions: Set<String> }
-    do {
-      _ = try db.transaction {
-        let unreached = try completeSleeping(task, at: moment).unreached
-        let ending = try db.query("SELECT DISTINCT r.targetRef FROM deliveryRequests AS r WHERE \(DeliveryRequest.endingSQL("r"))") { $0.text(0) }
-        throw Rehearsed(sessions: Set(ending).union(unreached.map(\.sessionID)))
-      }
-    } catch let rehearsed as Rehearsed {
-      return rehearsed.sessions
-    }
-    return []
   }
 
   public func uncompleteTask(_ id: UUID, completedAt time: Date) throws {
@@ -88,8 +72,21 @@ extension CueStore {
     try write { try reopen([id]) }
   }
 
-  /// 他对会话再说话：它手上没有没做完的事时，重开它最近做完的那一件（只那一件）。
-  func reopenTasks(spokenToIn session: String, before: Date? = nil) throws {
+  /// 他对会话说的话重开哪件事：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的，会话手上没有没做完的事时重开它最近做完的那一件。
+  /// Cue 的话与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）。
+  func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
+    guard !request.isFromCue, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
+      let session = request.target.ref else { return }
+    if let card = request.cardID {
+      guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done < $0 }) ?? true else { return }
+      try reopen([card])
+      try beginTask(card, at: stamp)
+    } else {
+      try reopenTasks(spokenToIn: session, before: before)
+    }
+  }
+
+  private func reopenTasks(spokenToIn session: String, before: Date?) throws {
     guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil else { return }
     let done = try db.query(
       """
@@ -99,12 +96,6 @@ extension CueStore {
     try reopen(done)
     let now = stamp
     for task in done { try beginTask(task, at: now) }
-  }
-
-  private func explicitlyEnding(_ sessionID: String) throws -> Bool {
-    try db.first(
-      "SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r")) AND \(DeliveryRequest.explicitEndSQL("r"))", [sessionID]
-    ) { _ in true } ?? false
   }
 
   func reopen(_ tasks: [UUID]) throws {
@@ -117,25 +108,6 @@ extension CueStore {
     try db.run(
       "UPDATE cards SET completedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(reopened)])
     try setArchived(chains.filter { !reopened.isDisjoint(with: $0) }.map { $0.last! }, at: nil)
-  }
-
-  @discardableResult
-  func endUnusedSessions(of task: UUID, cue: Bool) throws -> [DeliveryRequest] {
-    guard let card = try find(Card.self, task), card.isTask else { return [] }
-    let sessions = try db.query(
-      """
-      SELECT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND (id = ?1 OR id IN (\(Self.subtree(from: "SELECT ?2"))))
-      UNION SELECT sessionID FROM piSessionStates WHERE createdForTaskID IN (\(Self.subtree(from: "SELECT ?2", includingDeleted: true)))
-      """, [task, try top(of: task)]
-    ) { $0.text(0) }
-    var ended: [DeliveryRequest] = []
-    for sessionID in sessions {
-      guard let state = try sessionState(sessionID), try !explicitlyEnding(sessionID), try taskSessionCanEnd(state) else { continue }
-      let owner = try state.createdForTaskID ?? top(of: task)
-      ended.append(try requestControl(.end, of: SendTarget(kind: .piSession, name: state.title, ref: sessionID), on: state.hostID, cue: cue,
-        content: DeliveryRequest.EndKind.task(createdFor: owner).stored))
-    }
-    return ended
   }
 
   public func workingLeaf(of task: UUID) throws -> Card {

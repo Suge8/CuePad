@@ -26,15 +26,8 @@ extension CueStore {
           AND \(DeliveryRequest.dispatchDeadlineSQL("r")) > ?
           AND NOT (\(Self.abandonedDelivery))
         """, [host, deadline, stamp, id, timing.now()])
-      guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id) else { return nil }
-      guard try permitsTaskSessionEnd(claimed) else {
-        try applyDeliveryOutcome(claimed, .failed(ShownText(CueStoreError.sessionInUse(claimed.target.name))), at: timing.now())
-        return nil
-      }
-      if !claimed.isFromCue, let mode = claimed.mode.known, DeliveryMode.toSession.contains(mode),
-        claimed.target.kind == .known(.piSession), let session = claimed.target.ref {
-        try reopenTasks(spokenToIn: session, before: claimed.createdAt)
-      }
+      guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id), try stillSleeps(claimed) else { return nil }
+      try reopenTasks(spokenBy: claimed, before: claimed.createdAt)
       if claimed.mode == .known(.end) {
         claimed.coveredEndRequests = [claimed.id]
         if claimed.end == .explicit, let session = claimed.target.ref {
@@ -51,7 +44,9 @@ extension CueStore {
   func settleWithdrawal(_ request: DeliveryRequest, on host: String) throws {
     try write {
       guard try find(DeliveryRequest.self, request.id)?.status == request.status else { return }
-      let removed = try UUID(uuidString: request.content).map { try removeUnstartedDelivery($0, locallyOn: host) || removeFailedDelivery($0) } ?? false
+      let removed = try UUID(uuidString: request.content).map {
+        try removeUnstartedDelivery($0, locallyOn: host, withdrawn: true) || removeFailedDelivery($0, withdrawn: true)
+      } ?? false
       try applyDeliveryOutcome(request, removed ? .succeeded : .failed(DeliveryRequest.withdrawRefused), at: timing.now())
     }
   }
@@ -68,7 +63,9 @@ extension CueStore {
       UPDATE deliveryRequests SET status = ?, failure = ?, completedAt = ?, deadlineAt = ?, modifiedAt = MAX(modifiedAt + 1, ?)
       WHERE id = ? AND status = ? AND status != ?
       """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, stamp, id, request.status.rawValue, status.rawValue])
-    guard db.changes > 0, status == .succeeded else { return }
+    guard db.changes > 0 else { return }
+    if status == .failed { try revertLaunch(request) }
+    guard status == .succeeded else { return }
     try reconcileDeliveredCards(deliveries: [id])
     guard let request = try find(DeliveryRequest.self, id), !request.isFromCue, let answer = request.answer, let session = request.target.ref
     else { return }
@@ -79,10 +76,11 @@ extension CueStore {
         deliveryID: id, question: answer.question, shownText: answer.value.shown))
   }
 
+  /// 点名结束作废排在它前面、还没执行的话；随任务休眠不作废任何话（有话在路上时宿主不请它）。
   private static let endedLater = """
     r.mode IN (\(sqlList(DeliveryMode.requiresReadySession.sorted { $0.rawValue < $1.rawValue }))) AND
       EXISTS (SELECT 1 FROM deliveryRequests AS e WHERE e.hostID = r.hostID AND e.targetKind = r.targetKind
-        AND e.targetRef = r.targetRef AND e.mode = 'end' AND e.status <> '\(DeliveryStatus.failed.rawValue)' AND e.rowid > r.rowid)
+        AND e.targetRef = r.targetRef AND \(DeliveryRequest.explicitEndSQL("e")) AND e.status <> '\(DeliveryStatus.failed.rawValue)' AND e.rowid > r.rowid)
     """
 
   private static let abandonedDelivery = """

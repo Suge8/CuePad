@@ -25,17 +25,17 @@ extension CueStore {
       }
       try reconcileDeliveryReceipts(changes)
       let cards = Set(changes.compactMap(\.cardID))
-      if !cards.isEmpty { try repairCardTree(touching: cards) }
+      if !cards.isEmpty {
+        try restoreEmptiedParents(touching: cards)
+        try repairCardTree(touching: cards)
+      }
       if changes.contains(where: \.touchesLaunches) { try claimLaunchedCards() }
       let deliveries = Set(changes.compactMap { change -> UUID? in
         guard case .save(let row, _, _) = change, row.table == .deliveryRequests else { return nil }
         return UUID(uuidString: row.id)
       })
       try reconcileDeliveredCards(cards: cards, deliveries: deliveries)
-      if !cards.isEmpty {
-        try collapseEmptyHolders(of: Set(try db.query(
-          "SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND id IN (SELECT value FROM json_each(?))", [Self.idList(cards)]) { $0.text(0) }))
-      }
+      try revertFailedLaunches(of: cards)
     }
     return failures + (try removeFiles(of: removedKeys))
   }
@@ -125,13 +125,15 @@ extension CueStore {
     }
 
     if table == .cards {
-      let winner = remote.modifiedAt >= local.modifiedAt || pushed.map({ local.modifiedAt <= $0 }) == true ? remote : local
+      let newer = remote.modifiedAt >= local.modifiedAt || pushed.map({ local.modifiedAt <= $0 }) == true ? remote : local
+      let content = Self.keepingContent(local: local, remote: remote)
+      let winner = content ?? newer
       var merged = Self.mergingSessionBinding(local: local, remote: remote, into: winner)
-      if merged != winner {
-        if let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody {
+      if merged != newer || content != nil {
+        if content == nil, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody {
           try insertConflictCopy(of: winner == remote ? local : remote, keeping: winner)
         }
-        merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1)
+        if merged != remote { merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1) }
         try overwrite(merged)
         try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
         return
@@ -195,6 +197,17 @@ extension CueStore {
     for (session, messages) in Dictionary(grouping: messages, by: \.sessionID) {
       try confirmDeliveries(among: Set(messages.compactMap(\.deliveryID)), session: session)
     }
+  }
+
+  /// 一边删了空卡（按它当时的数据判空）、另一边同时在它下面加了一步：内容赢，删掉的那件回来，那一步留在它下面（同 `keepingContent`）。
+  private func restoreEmptiedParents(touching changed: Set<UUID>) throws {
+    try db.run(
+      """
+      UPDATE cards SET deletedAt = NULL, modifiedAt = ?1
+      WHERE deletedAt IS NOT NULL AND todoAt IS NOT NULL AND TRIM(body, char(32, 9, 10, 13)) = ''
+        AND (id IN (SELECT value FROM json_each(?2)) OR id IN (SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?2))))
+        AND EXISTS (SELECT 1 FROM cards k WHERE k.parentID = cards.id AND k.deletedAt IS NULL)
+      """, [stamp, Self.idList(changed)])
   }
 
   private func repairCardTree(touching changed: Set<UUID>) throws {

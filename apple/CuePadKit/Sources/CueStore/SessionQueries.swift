@@ -114,7 +114,8 @@ extension CueStore {
     let asking = try narrow(.piSessionStates, column: "state", candidates: "state = '\(waiting)'", to: { $0 == waiting }) { rows in
       try sessions(rows).filter { $0.asksYou(cue) }
     }
-    return try notEnding(asking)
+    // 手上的事都收尾了、要随任务休眠的不再等他：别的设备上宿主还没来得及请（`need`）
+    return try notEnding(asking).filter { try need(of: $0) != .sleep }
   }
 
   func notEnding(_ sessions: [SessionState]) throws -> [SessionState] {
