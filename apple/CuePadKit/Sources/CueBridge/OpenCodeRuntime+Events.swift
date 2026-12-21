@@ -177,10 +177,9 @@ extension OpenCodeRuntime {
     }
 
     static func question(_ permission: OpenCodePermission) -> Question {
-        let text = PermissionWording.question(.opencode, String(localized: "使用 \(permission.action)"), permission.resources)
-        return Question(
-            promptID: prompt(.permission, permission.sessionID, permission.id), kind: .select, text: text,
-            options: [allowOnce, allowAlways, reject])
+        PermissionWording.question(
+            .opencode, String(localized: "使用 \(permission.action)"), permission.resources, promptID: prompt(.permission, permission.sessionID, permission.id),
+            allows: .both)
     }
 
     static func question(_ form: OpenCodeForm) -> Question {
