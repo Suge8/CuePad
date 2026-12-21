@@ -305,7 +305,8 @@ extension View {
 
 struct QuestionDock: View {
     let session: SessionState
-    @State private var answered: String?
+    /// 这一页最近答掉的那一问（`WaitAnswer`）：页（`SessionDock`）记着，一轮做完、他自己说了话就清掉
+    @Binding var answered: String?
 
     var body: some View {
         DockedCard(session.runtimeState == .known(.waitingForUser) ? session : nil) { asked in
