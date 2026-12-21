@@ -106,4 +106,25 @@ import Testing
     #expect(ends.isEmpty, "x 正在问他，被请随任务休眠")
     #expect(try await mac.sessionOwners(["x"])["x"]?.task.body.isEmpty == true, "在用：补一件")
   }
+
+  /// 审查 review-life 第九轮发现 1 的另一条路：手机把有名任务挂到正在干活的 s1 上并做完，宿主补的那件空任务还没推出去（这台没开 iCloud、
+  /// 或推送前那几秒；这里去掉它的同步记录来模拟）。宿主拉到后收那件空的：原来从没上传过的直接清除，被当成他永久删除，当场点名结束
+  /// 正在干活的 s1。现在走回收站：不打断这一轮，这一轮跑完按"最近离开它的是做完的那件"休眠。
+  @Test func 手机挂上有名任务并做完_宿主补的那件还没推出去_收它不打断正在干活的会话() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    try RawDB(mac.fixture.url).exec("DELETE FROM syncRecords WHERE recordName = '\(empty.uuidString.lowercased())'")
+    try await recorder.update(sessionID: "s1", state: .thinking)
+    let named = try await phone.store.createTask("修登录页")
+    try await phone.store.bindSession("s1", to: named.id)
+    _ = try await phone.store.completeTask(named.id, stoppingBusy: false)
+    try await devices.push(phone)
+    try await devices.pull(mac)
+    let ends = { try await self.mac.store.deliveryRequests().filter { $0.mode == .known(.end) && $0.target.ref == "s1" } }
+    #expect(try await mac.store.card(empty)?.deletedAt != nil, "宿主收了空的那件")
+    #expect(try await !mac.store.trashedCards().contains { $0.id == empty }, "不是他删的：回收站不列")
+    #expect(try await ends().isEmpty, "在干活：不当场结束")
+    try await recorder.update(sessionID: "s1", state: .settled)
+    #expect(try await ends().count == 1, "这一轮跑完：随做完的那件休眠")
+  }
 }

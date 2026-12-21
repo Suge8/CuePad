@@ -145,10 +145,11 @@ extension CueStore {
 
   /// 自动删空任务一律走回收站（`trashRow`），不清除：别的设备可能正给它起名、加步骤，合并时有内容的一边赢（`keepingContent`）。
   /// 同一次写入里记下它是自动收的（`Mark.collected`）：回收站不列它、"清空"不清它、七天后由宿主清（`collectedEmptyTask`）。
-  /// 只有从没上传过的直接清除（别处没有它）。
+  /// 只有没挂会话、从没上传过的直接清除（别处没有它）。挂着会话的从没上传过也走回收站：清除挂着会话的卡算他永久删除，宿主当场点名结束
+  /// 那条会话（`endPurgedSessions`），清除也不留它离开会话的记录（`departure`）。
   private func dropEmptyTask(_ id: UUID) throws {
     guard let task = try find(Card.self, id), task.deletedAt == nil else { return }
-    if try db.first("SELECT 1 FROM syncRecords WHERE recordName = ?", [id], { _ in true }) == nil {
+    if task.piSessionID == nil, try db.first("SELECT 1 FROM syncRecords WHERE recordName = ?", [id], { _ in true }) == nil {
       _ = try purgeCards(where: "id = ?", [id])
     } else {
       let now = stamp

@@ -61,4 +61,79 @@ extension SessionSleepTests {
     try await recorder.update(sessionID: "x", state: .settled)
     #expect(try await ends("x").filter(\.isOpen).isEmpty, "答完：手上有自己的那件，不休眠")
   }
+
+  /// 审查 review-life 第九轮（复核）：第七轮发现 1 的原走法，交走后他对原会话说两句，每次它停下来问他。原来被结束 3 次；现在只在交走时那一次。
+  @Test func 交走后他对原会话说两句_每次停下来问他_只在交走时结束一次() async throws {
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let task = try await store.createTask("修登录")
+    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await store.bindSession("x", to: task.id)
+    try await store.bindSession("y", to: task.id)
+    let executor = executor(ending: recorder)
+    try await executor.start()
+    _ = try await eventually(store, { try $0.sessionState("x")?.state }) { $0 == .known(.ended) }
+    for round in 1...2 {
+      await nextMillisecond()
+      let said = try await store.requestDelivery(round == 1 ? "顺便看下注册页" : "可以，跑吧", to: target("x"), on: "mac")
+      _ = try await eventually(store, { try $0.deliveryRequest(said.id)?.status }) { $0 == .known(.succeeded) }
+      try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: said.id, cue: false))
+      try await recorder.update(
+        sessionID: "x", state: .waitingForUser, question: Question(promptID: "p-\(round)", kind: .confirm, text: "要运行 npm test，允许吗？"))
+      await quietPeriod(.milliseconds(300))
+      #expect(try await store.sessionState("x")?.state == .known(.waitingForUser), "第 \(round) 次他说话后停下来问他：被结束了")
+    }
+    #expect(try await ends("x").count == 1, "只有交走时那一次")
+    await executor.stop()
+  }
+
+  /// 审查 review-life 第九轮发现 1：事交走时会话在干活（规则 7：等这一轮停下）。他对它说一句（同一次写入建了一件空任务），没交出去就撤回：
+  /// 那件没用上、一起删。原来删的是一件从没上传过的空任务（这台是宿主、还没推出去），直接清除，被当成他永久删除，宿主当场点名结束会话、
+  /// 停下正在跑的一轮；清除也不留它离开会话的记录，停下来问他时又自成一件事。现在挂着会话的空任务一律走回收站。
+  @Test func 交走时会话在干活_他说一句又撤回_这一轮不被当场结束() async throws {
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let task = try await store.createTask("修登录")
+    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await store.bindSession("x", to: task.id)
+    try await recorder.update(sessionID: "x", state: .thinking)
+    try await store.bindSession("y", to: task.id)
+    #expect(try await ends("x").isEmpty, "前提：x 在干活，等这一轮停下")
+    await nextMillisecond()
+    let said = try await store.requestDelivery("顺便看下注册页", to: target("x"), on: "mac")
+    let own = try #require(try await store.sessionOwners(["x"])["x"]?.task, "前提：他说的这句建了一件")
+    #expect(said.cardID == own.id && own.body.isEmpty)
+    #expect(try await store.withdrawDelivery(said.id))
+    #expect(try await store.sessionOwners(["x"])["x"] == nil, "前提：那件没用上，一起删了")
+    let ending = try await ends("x")
+    #expect(ending.isEmpty, "撤回一句话，x 正在跑的这一轮被当场点名结束：\(ending.map(\.content))")
+
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
+    #expect(try await store.sessionOwners(["x"])["x"] == nil, "撤回的话他没说成：x 不该自成一件事、补一件")
+    #expect(try await ends("x").filter(\.isOpen).count == 1, "停下来问他：照规则 7 随任务休眠")
+  }
+
+  /// 审查 review-life 第九轮（复核）：同上，那件已经推出去过（回收站里留着，不算永久删除）。撤回之后"他说过话"的记号仍在，但删掉的那件
+  /// 离开得更晚：撤回的话他没说成，按规则 7 照旧，这一轮停下就随任务休眠。
+  @Test func 交走时会话在干活_他说一句又撤回_停下来问他照旧随任务休眠() async throws {
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let task = try await store.createTask("修登录")
+    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await store.bindSession("x", to: task.id)
+    try await recorder.update(sessionID: "x", state: .thinking)
+    try await store.bindSession("y", to: task.id)
+    await nextMillisecond()
+    let said = try await store.requestDelivery("顺便看下注册页", to: target("x"), on: "mac")
+    let own = try #require(try await store.sessionOwners(["x"])["x"]?.task)
+    let raw = try RawDB(fixture.url)
+    let stored = try raw.rows("SELECT id FROM cards WHERE piSessionID = 'x' AND body = '' AND completedAt IS NULL AND deletedAt IS NULL")
+    try #require(stored.count == 1)
+    try raw.exec("INSERT INTO syncRecords (recordName, recordType) VALUES ('\(stored[0][0])', 'Card')")
+    #expect(try await store.withdrawDelivery(said.id))
+    #expect(try await store.card(own.id)?.deletedAt != nil, "前提：那件进了回收站")
+    #expect(try await ends("x").isEmpty, "前提：没有当场点名结束")
+
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
+    let owner = try await store.sessionOwners(["x"])["x"]
+    #expect(owner == nil, "撤回的话让 x 自成一件事、补了一件：\(String(describing: owner?.task.id))")
+    #expect(try await ends("x").filter(\.isOpen).count == 1, "停下来问他：照规则 7 随任务休眠")
+  }
 }
