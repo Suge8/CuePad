@@ -92,6 +92,10 @@ extension ChatMessage.Tools {
         return items.compactMap(\.detail).map { (try? encoder.encode($0).count) ?? 0 }.reduce(0, +)
     }
     fileprivate var opened: [Int] { items.indices.filter { items[$0].detail != nil } }
+    /// 各步带着的详情，去掉写进记录的时刻：答复上没有这一项
+    fileprivate var details: [ToolCallDetail?] {
+        items.map { item in item.detail.map { detail in var shown = detail; shown.openedAt = nil; return shown } }
+    }
 }
 
 extension MacSyncTests {
@@ -125,7 +129,7 @@ extension MacSyncTests {
         try log.reply("测试全过")
         try await macReads.read()
         let answer = try await rig.answer { $0.text == "测试全过" }
-        #expect(answer.tools?.items.map(\.detail?.output) == [all.output, ran.output], "这一轮结束时这一轮点开过的详情带到了那条回答上，并进前取的那份不带")
+        #expect(answer.tools?.details == [all, ran], "这一轮结束时这一轮点开过的详情带到了那条回答上，并进前取的那份不带")
 
         try log.user("再跑一遍")
         try log.tool("bash", id: "b2", arguments: ["command": "swift test --parallel"], output: "并行跑也全过")
@@ -133,7 +137,35 @@ extension MacSyncTests {
         let again = try await rig.open(0, in: "第二轮在跑") { $0.items.first?.calls == ["b2"] }
         #expect(again.command == "swift test --parallel" && again.output == "并行跑也全过")
         let kept = try await rig.phone.services.store.chatMessages(of: "s").last { $0.role == .known(.pi) }
-        #expect(kept?.tools?.items.map(\.detail?.output) == [all.output, ran.output], "上一轮的回答照旧是它自己的详情")
+        #expect(kept?.tools?.details == [all, ran], "上一轮的回答照旧是它自己的详情")
+
+        try log.reply("并行也过了")
+        try await macReads.read()
+        let next = try await rig.answer { $0.text == "并行也过了" }
+        #expect(next.tools?.details == [again], "下一轮的回答只带下一轮点开的")
+        let first = try await rig.phone.services.store.chatMessages(of: "s").first { $0.text == "测试全过" }
+        #expect(first?.tools?.details == [all, ran])
+    }
+
+    @Test func 没等回话就又说了一句_落成的回答上点开过的各在各的步上_Mac本机那一栏清空() async throws {
+        let rig = try await StepRig()
+        defer { await rig.stop() }
+        try rig.log.user("跑一遍测试")
+        try rig.log.tool("bash", id: "b1", arguments: ["command": "swift test"], output: "第一句之后的输出")
+        try await rig.macReads.read()
+        let first = try await rig.open(0, in: "说了第一句") { $0.items.count == 1 }
+
+        try rig.log.user("算了，换个跑法")
+        try rig.log.tool("bash", id: "b2", arguments: ["command": "swift test --parallel"], output: "第二句之后的输出")
+        try rig.log.tool("bash", id: "b3", arguments: ["command": "swift build"], output: "第二句之后的构建")
+        try await rig.macReads.read()
+        let second = try await rig.open(2, in: "又说了一句") { $0.items.map(\.calls) == [["b1"], ["b2"], ["b3"]] }
+        try rig.log.reply("跑完了")
+        try await rig.macReads.read()
+        let answer = try await rig.answer { $0.text == "跑完了" }
+        #expect(answer.tools?.details == [first, nil, second], "点开过的各在各的步上，没点开的不带")
+        let left = try RawDB(rig.mac.services.location.databaseURL).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's'").first?[0]
+        #expect(left == "NULL", "这一轮落成后 Mac 本机那一栏清空")
     }
 
     @Test func 手机连着点开很多大输出的步_每份随答复回来_会话记录不带_落成回答时带着最近点开的且不超预算() async throws {

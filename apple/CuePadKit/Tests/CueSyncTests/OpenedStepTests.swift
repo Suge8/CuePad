@@ -66,10 +66,10 @@ import Testing
   }
 
   /// 详情只在取回的那一次随答复上传；这一轮后面每走一步，在跑的那条会话记录照旧只带经过，不带点开过的详情
-  @Test func 点开十个满输出的步之后再走二十步_上传的字节与没点开时同一量级() async throws {
+  @Test func 点开十个满输出的步之后再走二十步_上传的字节与没点开时一样多() async throws {
     let quiet = try await walk(opening: 0)
     let opened = try await walk(opening: 10)
-    #expect(opened < quiet * 2, "没点开时这 20 步上传 \(quiet) 字节；点开 10 份之后 \(opened) 字节")
+    #expect(opened == quiet, "没点开时这 20 步上传 \(quiet) 字节；点开 10 份之后 \(opened) 字节")
   }
 
   enum Stop: CaseIterable { case ended, interrupted, otherMac }
