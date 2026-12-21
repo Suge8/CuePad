@@ -307,11 +307,13 @@ extension View {
 
 struct QuestionDock: View {
     let session: SessionState
+    /// 这一页最近答掉的那一问（`WaitAnswer`）：页（`SessionDock`）记着，一轮做完、他自己说了话就清掉
+    @Binding var answered: String?
 
     var body: some View {
         DockedCard(session.runtimeState == .known(.waitingForUser) ? session : nil) { asked in
             if let question = asked.answerableQuestion {
-                QuestionCard(session: asked, question: question).id(question.promptID)
+                WaitAnswer(session: asked, question: question, answered: $answered).id(question.promptID)
             } else {
                 Callout(.asking, text: asked.question?.displayText ?? asked.detail ?? "", docked: true)
             }

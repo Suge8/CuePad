@@ -14,7 +14,7 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     /// `-CuePadStepTour YES`（配 `-CuePadDemo YES`）：Flow 的「画布缩放锚点跟随指针」拆成两步、第一步在跑，之后每隔几秒第二步的会话起来、结束：
     /// 会话条上这件任务从一行长成一组、再收回一行（配 `-CuePadRailOpen Flow` 录屏）
     let stepTour: Bool
-    /// `-CuePadClick x,y[;x,y|esc|return|type:文字|cmd:键…]`（仅 Mac）：就绪后在主窗口里按顺序左键点几下，`esc`、`return`、`tab` 是按那个键，`cmd:键` 是按主菜单的快捷键（双击、拖、捏合等见 `DebugGestures+Mac.swift`）
+    /// `-CuePadClick x,y[;x,y|esc|return|type:文字|cmd:键…]`（仅 Mac）：就绪后在主窗口里按顺序左键点几下，`esc`、`return`、`tab`、`1`–`9` 是按那个键（数字键：答案卡的数字作答），`cmd:键` 是按主菜单的快捷键（双击、拖、捏合等见 `DebugGestures+Mac.swift`）
     let click: String?
     /// `-CuePadClickGap <秒>`（默认 1.5）：`-CuePadClick` 几下之间的间隔
     let clickGap: Double?
@@ -35,6 +35,8 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let firstLook: Double
     /// `-CuePadFlightLog <路径>`：叫醒、交给前后各量一段（帧间隔、掉帧、主线程 CPU、指令数与能量），一段一行 JSON 追加到这个文件
     let flightLog: String?
+    /// `-CuePadActsFront YES`（仅 Mac）：后台实例的窗口当作 App 在前台、它是 key（`DebugHooks.inFront`）：录人在前台用着时问题卡接不接数字键，不占前台
+    let actsFront: Bool
     /// `-CuePadForeground YES`（仅 Mac）：允许占前台（本机构建默认在后台）
     let foreground: Bool
     /// `-CuePadFreeze <秒>`：就绪后把主线程堵住这么久，核对卡住的记录
