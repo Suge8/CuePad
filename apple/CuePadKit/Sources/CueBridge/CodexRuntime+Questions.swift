@@ -62,7 +62,7 @@ extension CodexRuntime {
 
     private func ask(_ session: Tracked, _ action: String, _ details: [String?], _ reply: Tracked.Reply) {
         session.reply = reply
-        session.turns.facts.questions = [Question(promptID: UUID().uuidString, kind: .confirm, text: PermissionWording.question(.codex, action, details))]
+        session.turns.facts.questions = [PermissionWording.question(.codex, action, details, promptID: UUID().uuidString)]
         publish(session)
     }
 

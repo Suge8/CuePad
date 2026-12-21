@@ -39,16 +39,23 @@ extension ACPAsk {
 
     static func text(_ lines: [String]) -> String { String(lines.joined(separator: "\n").prefix(500)) }
 
-    /// 作废回 `cancelled`（协议要求）。
+    /// 作废回 `cancelled`（协议要求）。对方没给“只允许这一次”时，允许只能是 `allow_always`（对方记住，往后同样的请求不再问）：问题照实写成“总是允许”。
     static func permission(_ params: JSONValue, agent: AgentKind, dialect: any ACPDialect) -> ACPAsk {
         let options = params["options"]?.array ?? []
         let call = params["toolCall"] ?? [:]
         let tool = dialect.tool(call).name, title = call["title"]?.string
-        let text = PermissionWording.question(
-            agent, String(localized: "使用 \(ToolDetail.name(tool))"), [ToolDetail.target(call["rawInput"]), title == tool ? nil : title])
-        return ACPAsk(question: Question(promptID: nil, kind: .confirm, text: text), answer: { answer in
-            guard case .confirmed(let allowed) = answer else { return nil }
-            return selected(options, allowed ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"]).map(ACPReply.result)
+        let always = options.first { $0["kind"]?.string == "allow_always" }
+        let allows: PermissionWording.Allows = options.contains { $0["kind"]?.string == "allow_once" } || always == nil ? .once : .alwaysOnly(said: always?["name"]?.string)
+        let question = PermissionWording.question(
+            agent, String(localized: "使用 \(ToolDetail.name(tool))"), [ToolDetail.target(call["rawInput"]), title == tool ? nil : title], promptID: nil, allows: allows)
+        return ACPAsk(question: question, answer: { answer in
+            let kinds = switch PermissionWording.decision(answer) {
+            case .once: ["allow_once"]
+            case .always: ["allow_always"]
+            case .reject: ["reject_once", "reject_always"]
+            case nil: [String]()
+            }
+            return selected(options, kinds).map(ACPReply.result)
         }, withdrawn: ["outcome": ["outcome": "cancelled"]])
     }
 

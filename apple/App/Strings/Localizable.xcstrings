@@ -432,6 +432,22 @@
         }
       }
     },
+    "%@ 对这一项的说法：“%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %1$@'s words: “%2$@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 对这一项的说法：“%2$@”"
+          }
+        }
+      }
+    },
     "%@ 已经被别的文件或链接占用，没有覆盖；确认不需要后请自行删除再安装" : {
       "localizations" : {
         "en" : {
@@ -540,6 +556,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 没有及时启动"
+          }
+        }
+      }
+    },
+    "%@ 没给“只允许这一次”：选“总是允许”，它以后不再问" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ doesn't offer “Allow once”: with “Always allow” it won't ask again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没给“只允许这一次”：选“总是允许”，它以后不再问"
           }
         }
       }

@@ -4,29 +4,27 @@ public enum LiveAddress {
   public static func url(from text: String) -> URL? {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if let port = Int(text) { return (1...65_535).contains(port) ? URL(string: "http://localhost:\(port)") : nil }
-    let full: String
-    if text.contains("://") {
-      full = text
-    } else {
-      let host = text.prefix { !":/?#".contains($0) }
-      let local = !host.contains(".") || host.hasSuffix(".local") || host.allSatisfy { $0.isNumber || $0 == "." }
-      full = (local ? "http://" : "https://") + text
-    }
+    let full = text.contains("://") ? text : (URL(string: "http://" + text).map(isLocal) == true ? "http://" : "https://") + text
     guard let url = URL(string: full), url.host?.isEmpty == false, ["http", "https"].contains(url.scheme?.lowercased()),
       url.port.map({ (1...65_535).contains($0) }) ?? true
     else { return nil }
-    return url
+    // 末尾带点的名字（localhost.）与不带点的是同一个，照不带点的交出去：带点的不算 ATS 放过的本机名，明文 http 载不出（实测 -1022）
+    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false), let host = parts.host, host.count > 1, host.hasSuffix(".") else { return url }
+    parts.host = String(host.dropLast())
+    return parts.url
   }
 
-  /// 网页引擎打开它时连的是本机或局域网：localhost、.local、回环、私有与链路本地地址。拿不准的都不算：没有点的主机名经 DNS 的搜索域
-  /// 甚至顶级域就能解析到公网（本机代理的假地址也是），IPv4 照网页引擎的读法解析（`ipv4`），读不出的不算。
+  /// 网页引擎打开它时连的是本机或局域网：localhost、.local、回环、私有、链路本地与运营商级 NAT（100.64/10，Tailscale 用它）地址；
+  /// 末尾一个点是同一个名字（`localhost.`）。拿不准的都不算：别的名字（没有点的、.lan、.home.arpa）解析到哪由本机的 DNS 与代理决定，
+  /// 经搜索域甚至顶级域就能到公网（本机代理的假地址也是）；IPv4 照网页引擎的读法解析（`ipv4`），读不出的不算。
   public static func isLocal(_ url: URL) -> Bool {
     guard ["http", "https"].contains(url.scheme?.lowercased()), var host = url.host(percentEncoded: false)?.lowercased(), !host.isEmpty else { return false }
     if host.hasPrefix("[") { host = String(host.dropFirst().dropLast()) }
+    if host.hasSuffix(".") { host.removeLast() }
     if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") { return true }
     var v6 = in6_addr()
     if host.contains(":") {
-      guard inet_pton(AF_INET6, host, &v6) == 1 else { return false }
+      guard !host.contains("%"), inet_pton(AF_INET6, host, &v6) == 1 else { return false }
       let bytes = withUnsafeBytes(of: &v6) { Array($0) }
       if bytes == Array(repeating: 0, count: 15) + [1] { return true }
       if bytes[0] == 0xfe && bytes[1] & 0xc0 == 0x80 { return true }
@@ -40,7 +38,13 @@ public enum LiveAddress {
   private static func isLocal(ipv4 a: UInt32) -> Bool {
     let (first, second) = (a >> 24, (a >> 16) & 0xff)
     return first == 127 || first == 10 || a == 0 || (first == 172 && (16...31).contains(second)) || (first == 192 && second == 168)
-      || (first == 169 && second == 254)
+      || (first == 169 && second == 254) || (first == 100 && second & 0xc0 == 64)
+  }
+
+  /// 交来的地址不是本机或局域网时给 Agent 的话（命令行与 App 都用它）
+  public static func notLocal(_ given: String) -> String {
+    "\"\(given)\" isn't a local address: live previews open only addresses on this Mac or the local network (localhost, 127.0.0.1, LAN IPs including Tailscale's 100.64.0.0/10, .local names). "
+      + "Other names (.lan, a name without dots) resolve wherever this Mac's DNS and proxy send them, so for a machine on your network use its IP address or its .local name"
   }
 
   /// 照 WHATWG URL 标准的 IPv4 解析（WebKit 就这样读主机）：最后一段是数（含 0x 开头的）的主机名都按 IPv4 读，每段十进制、0x 十六进制、
