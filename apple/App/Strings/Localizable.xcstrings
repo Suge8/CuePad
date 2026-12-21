@@ -19047,6 +19047,22 @@
         }
       }
     },
+    "没有给出回答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no answer was given"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有给出回答"
+          }
+        }
+      }
+    },
     "没有网络或 iCloud 暂时不通；本机改动都在，连上后自动上传" : {
       "localizations" : {
         "en" : {
