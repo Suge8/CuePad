@@ -1,5 +1,6 @@
 #if os(macOS)
 import CueStore
+import Darwin
 import Foundation
 import SwiftUI
 import Testing
@@ -28,6 +29,38 @@ struct CueBrainSwitchTests {
 
         let used = try #require(rig.model.requests.last)
         #expect(used.model == "fake-model-2" && used.effort == "high", "\(rig.model.requests)")
+        await rig.stop()
+    }
+
+    /// 大脑进程刚死、值班还没处理这次退出时换模型（各家这时报什么见 CueBridgeTests 的 RealBrainProcessTests）
+    @Test(arguments: [true, false]) func 大脑刚被杀就换模型_设置不改回_重起的大脑用新的(immediately: Bool) async throws {
+        let rig = try await CueHostTests.Rig()
+        let first = try #require(rig.brainPIDs.first)
+        try await say("暗号是 PAPAYA", to: rig, expecting: "收到：暗号是 PAPAYA")
+
+        kill(first, SIGKILL)
+        if !immediately { try await Task.sleep(for: .seconds(2)) }
+        try await rig.services.updateCue { $0.model = "fake/fake-model-2" }
+        try await eventually("重起了大脑") { rig.brainPIDs.count == 1 && rig.brainPIDs.first != first }
+        try await say("在吗", to: rig, expecting: "收到：在吗")
+
+        #expect(try await rig.store.cueProfile()?.model == "fake/fake-model-2")
+        #expect(rig.model.requests.last?.model == "fake-model-2", "\(rig.model.requests)")
+        #expect(try await rig.count("没换成") == 0)
+        await rig.stop()
+    }
+
+    @Test func 换到大脑不认的模型_设置改回_Cue说没换成_接着用原来的() async throws {
+        let rig = try await CueHostTests.Rig()
+        let first = try #require(rig.brainPIDs.first)
+        try await say("暗号是 PAPAYA", to: rig, expecting: "收到：暗号是 PAPAYA")
+
+        try await rig.services.updateCue { $0.model = "fake/no-such-model" }
+        try await rig.message(.cue, containing: "没换成 fake/no-such-model")
+        #expect(try await rig.store.cueProfile()?.model == nil)
+        try await say("暗号是什么？", to: rig, expecting: "记得，暗号是 PAPAYA")
+        #expect(rig.brainPIDs == [first])
+        #expect(rig.model.requests.last?.model == "fake-model", "\(rig.model.requests)")
         await rig.stop()
     }
 

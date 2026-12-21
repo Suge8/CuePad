@@ -12,10 +12,13 @@ private let cheapModels: [AgentKind: String] = [
 ]
 /// 就地换到的模型：Pi 的上下文窗口与上面的不同，换没换看得出来（Codex 里两个窗口一样，Claude Code 报的是用过的模型里最大的窗口）。
 /// 用 `CUEPAD_BRAIN_OTHER_MODEL_<家>` 换
-private let otherModels: [AgentKind: String] = [
-    .pi: "fake/echo-think", .codex: "gpt-5.6-luna", .claudeCode: "sonnet", .opencode: AgentKind.opencode.modelRef(openCodeOtherModel),
-    .grok: "grok-4.5", .dsh: "deepseek-official/deepseek-v4-pro",
-]
+func otherBrainModel(_ runtime: AgentKind) -> String? {
+    let models: [AgentKind: String] = [
+        .pi: "fake/echo-think", .codex: "gpt-5.6-luna", .claudeCode: "sonnet", .opencode: AgentKind.opencode.modelRef(openCodeOtherModel),
+        .grok: "grok-4.5", .dsh: "deepseek-official/deepseek-v4-pro",
+    ]
+    return environment["CUEPAD_BRAIN_OTHER_MODEL_\(runtime.rawValue.uppercased())"] ?? models[runtime]
+}
 private let echoServer = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/mcp-echo.mjs")
 /// 缺省 off：最便宜，Codex、Claude Code 还会走夹取
 private let effort = environment["CUEPAD_BRAIN_EFFORT"].flatMap(ThinkingLevel.init(rawValue:)) ?? .off
@@ -38,7 +41,7 @@ struct RealBrainTests {
         let brain: any HostedSession
         private(set) var events: [TurnEvent] = []
 
-        init(_ runtime: AgentKind, executable: URL? = nil) async throws {
+        init(_ runtime: AgentKind, executable: URL? = nil, model chosen: String? = nil) async throws {
             self.runtime = runtime
             let root = try makeTempDirectory().resolvingSymlinksInPath()
             directory = root.appending(path: marker)
@@ -62,7 +65,7 @@ struct RealBrainTests {
             }
             let config = CueBrainConfig(
                 runtime: runtime, executable: executable ?? RealAgents.pinned(runtime).executable,
-                model: environment["CUEPAD_BRAIN_MODEL_\(runtime.rawValue.uppercased())"] ?? cheapModels[runtime], effort: effort,
+                model: chosen ?? environment["CUEPAD_BRAIN_MODEL_\(runtime.rawValue.uppercased())"] ?? cheapModels[runtime], effort: effort,
                 systemPrompt: "You are Cue, a test assistant. Your codename is \(codename). Keep answers to one short sentence. When asked to echo something, call the echo tool.",
                 workingDirectory: directory,
                 mcp: [try #require(ExecutableLocator.standard.candidates("node").first).path, echoServer.path, marker],
@@ -187,8 +190,10 @@ struct RealBrainTests {
         case .codex, .claudeCode, .grok: "no-such-model"
         case .agy: preconditionFailure("Antigravity 不在 RealAgents.kinds 里")
         }
-        await #expect(throws: (any Error).self) { try await rig.brain.configure(model: unknown, effort: nil) }
-        let other = environment["CUEPAD_BRAIN_OTHER_MODEL_\(runtime.rawValue.uppercased())"] ?? otherModels[runtime]
+        // 值班只在这家报"不认"（`rejected`）时改回设置，别的错都按大脑出了问题重起
+        let refused = await #expect(throws: HostedSessionError.self) { try await rig.brain.configure(model: unknown, effort: nil) }
+        #expect(refused != .notRunning)
+        let other = otherBrainModel(runtime)
         try await rig.brain.configure(model: other, effort: .low)
         try await rig.brain.send("What word did I ask you to remember? Reply with only the word.")
         try await rig.finished(2)
