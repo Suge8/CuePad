@@ -15,11 +15,12 @@ extension Workspace {
     static func liveHosts(_ services: AppServices) -> [String] { [services.hostID] + DebugHooks.liveHosts }
 
     /// Agent 交来的地址（`cuepad live`、`live app`、`live sim`；不给地址时用这里认出的这个会话的服务）：后台照开着的载入，照此刻的排布滑开或只亮钮，
-    /// 回执说的是实际是哪一种、开的是哪个地址。
+    /// 回执说的是实际是哪一种、开的是哪个地址。交来的只开本机与局域网的：命令行查过，这里照同一个规则再查（连上通道的不一定是命令行）。
     func openLive(_ sessionID: String, url given: URL?) async throws -> LiveChannel.Reply {
         let id = SessionState.recordID(sessionID: sessionID)
         let url: URL
         if let given {
+            guard LiveAddress.isLocal(given) else { throw LiveRefusal(LiveAddress.notLocal(given.absoluteString)) }
             url = given
         } else {
             try await scanLive(only: [sessionID])

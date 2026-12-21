@@ -71,7 +71,9 @@ final class LiveLink {
             group.addTask { await remote.watch(sessionID, on: host, open: true) }
             group.addTask { await self.mend(broken, preview, sessionID: sessionID, remote: remote, key: key) }
             group.addTask { await self.remirror(preview) }
-            for await seen in Observations({ Seen(answer: remote.answers[sessionID], offline: remote.offline.contains(sessionID)) }) {
+            for await seen in Observations({
+                Seen(answer: remote.answers[sessionID], offline: remote.offline.contains(sessionID), unreached: remote.unreached(sessionID))
+            }) {
                 follow(seen, preview, previews, key: key)
             }
         }
@@ -94,16 +96,19 @@ final class LiveLink {
     private struct Seen: Equatable, Sendable {
         let answer: LiveRemote.Pages?
         let offline: Bool
+        let unreached: LiveTrouble?
     }
 
     private func follow(_ seen: Seen, _ preview: LivePreview, _ previews: LivePreviews, key: () -> SymmetricKey?) {
         if seen.offline { return lose(.offline, preview) }
         guard let answer = seen.answer else {
-            if entrance != nil { lose(.gone, preview) }
+            if let unreached = seen.unreached, unreached != .asking { return lose(unreached, preview) }
+            if entrance != nil { lose(.gone, preview) } else if case .trouble(let trouble) = state, trouble.keepsFromAsking { state = .asking }
             return
         }
         proxy.mirror(Set((answer.door?.ports ?? []).compactMap { UInt16(exactly: $0) }.filter { $0 != 0 }))
         previews.follow(preview, answer, showing: true)
+        if answer.doorFailed { return lose(.doorFailed, preview) }
         if state == .ready { preview.serve(served) }
         guard let next = answer.door?.entrance, next != entrance else { return }
         entrance = next

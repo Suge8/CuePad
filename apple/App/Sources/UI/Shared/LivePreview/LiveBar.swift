@@ -38,7 +38,7 @@ struct LiveBar: View {
             tool(preview.viewport == .phone ? "铺满" : "手机宽度", icon: .phoneWidth, on: preview.viewport == .phone) {
                 withAnimation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion)) { preview.viewport = preview.viewport == .phone ? .fill : .phone }
             }
-            tool("在浏览器里打开", icon: .openInBrowser) { LivePreview.openOutside(preview.shownAddress) }
+            tool("在浏览器里打开", icon: .external) { LivePreview.openOutside(preview.shownAddress) }
             #endif
             if !narrow { PaneClose { workspace.toggleLivePreview() } }
         }

@@ -78,8 +78,10 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let sidebarCycle: String?
     /// `-CuePadSoftKeyboard YES`（iOS）：模拟器里聚焦也弹出系统键盘
     let softKeyboard: Bool
-    /// `-CuePadStepOpen <序号>`（配会话画面）：做完的各轮清单里第几步（从 0 数）一出现就点开
-    let stepOpen: Int?
+    /// `-CuePadStepOpen <调用 id>`（配会话画面）：经过里这次调用的那一步一出现就点开
+    let stepOpen: String?
+    /// `-CuePadStepAgain YES`（手机，配 `-CuePadDemoMac YES -CuePadStepOpen demo-live-3`）：点开的那一步取回详情 3 秒后，atlas 在跑的那一轮又跑一次类型检查，并进这一步
+    let stepAgain: Bool
     /// `-CuePadTasksOpen YES`：项目页任务区的"还有 N 条"与"已完成 M"一开始就展开
     let tasksOpen: Bool
     /// `-CuePadToolsOpen YES`：每一轮的经过、子代理名册与 Cue 页折起的醒来记录与经过一开始就全部展开

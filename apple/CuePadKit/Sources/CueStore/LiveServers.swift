@@ -21,6 +21,9 @@ public struct LiveServers: Sendable {
       self.process = process
       self.directory = directory
     }
+
+    /// `pid` 挂在这条会话登记的 Agent 进程下面（是它的后代）。没登记进程、进程已退出的不算。
+    public func hosts(_ pid: pid_t) -> Bool { process.map { LiveServers.descends(pid, from: $0) } ?? false }
   }
 
   struct Listener: Hashable {

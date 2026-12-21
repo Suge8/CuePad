@@ -13,6 +13,7 @@ struct ProjectPage: View {
     @State private var position = ScrollPosition()
     @State private var anchor = TaskFoldAnchor()
     @State private var stage = Stage.header
+    @State private var doneShown = ProjectPageData.donePage
 
     private enum Stage: Int, CaseIterable, Comparable {
         case header, focus, wall, older
@@ -33,8 +34,8 @@ struct ProjectPage: View {
         .onChange(of: SelectableKey(active: active, ids: board.arrangement.map { $0.pinned + $0.wall + $0.older }), initial: true) { _, key in
             if key.active, let ids = key.ids { workspace.presses.selectable = ids }
         }
-        .observing(services.store, id: projectID, into: dataBinding, onError: workspace.fail) { [projectID] store in
-            try ProjectPageData.read(projectID, from: store)
+        .observing(services.store, id: ProjectPageData.Reading(project: projectID, doneShown: doneShown), into: dataBinding, onError: workspace.fail) {
+            [projectID, doneShown] store in try ProjectPageData.read(projectID, doneShown: doneShown, from: store)
         }
         .onDayChange { rearrange() }
         .task(id: board.arrangement != nil) {
@@ -58,7 +59,7 @@ struct ProjectPage: View {
 
     @ViewBuilder
     private func page(_ data: ProjectPageData) -> some View {
-        if stage >= .focus { ProjectTasks(data: data, position: $position, anchor: anchor) }
+        if stage >= .focus { ProjectTasks(data: data, position: $position, doneShown: $doneShown, anchor: anchor) }
         if stage >= .wall { ProjectWallSections(data: data, board: board, showsOlder: stage >= .older) }
     }
 

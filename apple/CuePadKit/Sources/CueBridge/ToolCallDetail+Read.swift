@@ -8,7 +8,8 @@ extension ToolCallDetail {
     }
 
     /// 按调用 id 在会话的原文里找它的参数与结果。不按各家的行格式解：一行当 JSON 树，认四种形状——
-    /// 带这个 id 与参数的对象、指着这个 id 的结果对象（Pi 的 `toolCall`/`toolCallId`、Claude Code 的 `tool_use`/`tool_use_id`）；
+    /// 带这个 id 与参数的对象、指着这个 id 的结果对象（Pi 的 `toolCall`/`toolCallId`、Claude Code 的 `tool_use`/`tool_use_id`、
+    /// dsh 的 `tool/call` 的 `callId`、ACP 的 `tool_call` 的 `toolCallId` 与 `rawInput`）；
     /// Codex 做完的一项（同一个对象里带着命令与输出，或各文件的改动；改文件的一步 id 后面接着路径，`CodexHistory.changeCall`）；
     /// OpenCode 的一次工具调用（参数与结果都在它的 `state` 里；会话在它的库里，原文是接口给的各页消息，`OpenCodeRuntime.stepDetail`）。
     /// 读到了却没有这次调用的命令、改动与文字输出（看了一张图、搜了一下网）是一份空的。
@@ -25,8 +26,9 @@ extension ToolCallDetail {
                 for line in hits {
                     guard let tree = try? JSONSerialization.jsonObject(with: line) else { continue }
                     visit(tree) { object in
-                        if !called, object["id"] as? String == id {
-                            if let input = (object["arguments"] ?? object["input"]) as? [String: Any] {
+                        if !called, object["id"] as? String == id
+                            || (object["toolCallId"] ?? object["callId"]) as? String == id && (object["rawInput"] ?? object["arguments"]) != nil {
+                            if let input = arguments(object["arguments"] ?? object["input"] ?? object["rawInput"]) {
                                 called = true
                                 if let command = input["command"] as? String { commands.append(command) }
                                 diffs += changes(input)
@@ -79,9 +81,17 @@ extension ToolCallDetail {
         return (deleted ? rows(new, "-") : rows(old, "-") + rows(new, "+")).joined(separator: "\n")
     }
 
+    /// dsh 的参数是一段 JSON 字符串；ACP（Grok、Antigravity）的在 `rawInput` 里
+    private static func arguments(_ value: Any?) -> [String: Any]? {
+        if let input = value as? [String: Any] { return input }
+        guard let text = value as? String else { return nil }
+        return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
+    }
+
+    /// ACP 的结果块多包一层：`{"type": "content", "content": {"type": "text", …}}`
     private static func text(_ content: Any) -> String {
         if let text = content as? String { return text }
-        return (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined(separator: "\n")
+        return (content as? [[String: Any]] ?? []).compactMap { ($0["text"] ?? ($0["content"] as? [String: Any])?["text"]) as? String }.joined(separator: "\n")
     }
 
     private static func visit(_ node: Any, _ found: ([String: Any]) -> Void) {

@@ -12,11 +12,7 @@ import SwiftUI
 /// cuetour、cuepairs、cuewalk、cuelife 循环放，录屏从哪一刻起都录得到一整圈。
 extension DebugSceneEntry {
     static let cueTour = DebugSceneEntry("cuetour", "cuepairs", "cuelife", "cuecast", "cuesheet", "cuewalk", "cuewalk3", "cuestir", "cuemoves", "cuemoves48", "cuemoves32", "cuemoves16", overlay: { workspace in
-        #if os(macOS)
-        AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue).modifier(PaletteProvider()))
-        #else
         AnyView(CueTourStage(script: DebugScene.scene ?? "", cue: workspace.cue))
-        #endif
     })
 }
 

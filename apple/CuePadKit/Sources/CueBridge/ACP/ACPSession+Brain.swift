@@ -60,6 +60,12 @@ extension ACPSession: HostedSession {
         if model != nil || effort != nil { try await configure(model: model, effort: effort) }
     }
 
+    func configure(model: String?, effort: ThinkingLevel?) async throws {
+        do { try await choose(model: model, effort: effort) } catch ACPError.server(ACPError.invalidParams, let message) {
+            throw HostedSessionError.rejected(message)
+        }
+    }
+
     func stop() -> @concurrent @Sendable () async -> Void {
         let process = connection?.process
         return { await process?.stop() }

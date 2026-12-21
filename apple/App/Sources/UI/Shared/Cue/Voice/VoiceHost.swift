@@ -204,6 +204,7 @@ extension VoiceIssue {
             "请先在 Mac 上启用并配置 Cue"
             #endif
         case .macUnavailable: "无法连接 Mac，请确认 Mac 已开机并联网"
+        case .relayUnreachable: "连不上中转服务器，稍后再试"
         case .relayUnsupported: "当前连接不支持通话，请更新手机和 Mac 上的 CuePad"
         case .busy: "通话正忙，请稍后再试"
         case .notAllowed(429): "ChatGPT 账号的通话次数到上限了，过一会儿再打"
@@ -224,7 +225,7 @@ extension VoiceIssue {
         case .server(let status?) where !Self.interfaceChanged(status): .start
         case .server: nil
         case .ended, .codexUnresponsive: .start
-        case .codexNotInstalled, .signedOut, .cueUnavailable, .macUnavailable, .relayUnsupported, .busy, .notAllowed, .storageUnavailable: nil
+        case .codexNotInstalled, .signedOut, .cueUnavailable, .macUnavailable, .relayUnreachable, .relayUnsupported, .busy, .notAllowed, .storageUnavailable: nil
         }
     }
 }

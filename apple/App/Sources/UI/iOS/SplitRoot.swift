@@ -16,8 +16,13 @@ struct SplitRoot: View {
             WideRail(width: width, sizes: sizes)
         } tools: { sizes in
             if !sizes.fill, !workspace.railShown(sizes) { RailTopTools(sizes: sizes, floating: true) }
-        } cue: { _, geometry in
-            cue(bottom: geometry.safeAreaInsets.bottom)
+        } cue: { _ in
+            // 读的是 Cue 这一块自己的下安全区（横条或键盘，跟着键盘的动画变），玻璃往下伸到块底、里面按它让：
+            // 不用 ignoresSafeArea 伸：键盘那一截它伸不过去（实测只伸出几十点，里面挤成一团）
+            GeometryReader { proxy in
+                let bottom = proxy.safeAreaInsets.bottom
+                cue(bottom: bottom).frame(height: proxy.size.height + bottom)
+            }
         }
         .background(palette.desk)
         .overlay { SearchLayer() }
@@ -34,7 +39,6 @@ struct SplitRoot: View {
             .safeAreaPadding(.bottom, max(0, bottom - CuePanel.float))
             .clipShape(.rect(cornerRadius: CuePanel.radius))
             .cuePanel()
-            .ignoresSafeArea(.container, edges: .bottom)
     }
 }
 
@@ -46,6 +50,7 @@ private struct SearchLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mounted = false
     @State private var grown = false
+    @State private var from: CGRect?
 
     var body: some View {
         let open = workspace.searching
@@ -63,7 +68,7 @@ private struct SearchLayer: View {
                         .padding(.horizontal, Spacing.page)
                         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                 }
-                .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: nil))
+                .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: from))
                 .opacity(open || !reduceMotion ? 1 : 0)
                 .allowsHitTesting(open)
                 .readerHidden(!open)
@@ -73,7 +78,8 @@ private struct SearchLayer: View {
         }
         .animation(Motion.fade, value: open)
         .onChange(of: open, initial: true) {
-            if open { mounted = true }
+            // 起点在开的那一刻记下，收起时原路回到那颗钮，不回到点幕的那一下；⌘K 开的没有按下处，从上沿正中长
+            if open { mounted = true; from = workspace.press.source.rect }
             withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { grown = open }
         }
     }

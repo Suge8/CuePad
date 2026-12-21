@@ -114,7 +114,9 @@ extension CueKeeper {
                 Self.log.error("Cue 读设置失败，绕行照旧：\(error.localizedDescription, privacy: .public)")
             }
         }
-        guard resolved, outage != nil, let kind else { return }
+        guard resolved else { return }
+        toldFailure = nil
+        guard outage != nil, let kind else { return }
         outage = nil
         await say(.cue, ShownText("又能干活了，用的是 \(kind.name)。"))
     }

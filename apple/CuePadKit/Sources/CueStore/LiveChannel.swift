@@ -186,7 +186,7 @@ public enum LiveChannel {
     let owner: LiveServers.Owner
     do { owner = try await store.liveOwner(request.session) } catch { return "can't read session \(request.session): \(error)" }
     guard let process = owner.process, process.isRunning else { return nil }
-    guard let peer, LiveServers.descends(peer, from: process) else {
+    guard let peer, owner.hosts(peer) else {
       return "this command isn't running under session \(request.session)'s agent process (pid \(process.pid)): the session in the environment isn't the one sending this command, and you can act only on your own session's live preview"
     }
     return nil

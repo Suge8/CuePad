@@ -8,7 +8,8 @@ extension Command {
         .project("only tasks in this project"), .allProjects, Opt("done", "only finished tasks (most recently finished first)"),
         Opt("all", "open and finished tasks"),
       ],
-      notes: Schema.defaultScope(otherwise: "lists tasks in all projects") + "\n" + Schema.output("[Card]", Schema.card)
+      notes: Schema.defaultScope(otherwise: "lists tasks in all projects") + "\n" + Schema.output("[Card]", Schema.card),
+      preapproved: true
     ) { call in
       try call.args.expect()
       let args = call.args
@@ -21,6 +22,25 @@ extension Command {
       return listReply(views.map(\.line), json: views.map(\.json))
     },
     Command(
+      path: ["task", "peek"], summary: "read-only look at a whole task: each step's status, the session on it, that session's final reply for the step and the files it sent the user (wakes no one, changes nothing)", arguments: "[<task>]",
+      notes: """
+        <task> can be any step of it; the top-level task and all its steps are shown (a task without subtasks is its own single step). Without <task>, run from an agent session, it shows the task this session belongs to (the same one the session list and Cue show for it); a session on no task is a usage error.
+        The reply is the step's session's final reply for that step: for a finished step its last reply up to the moment the step was finished, for an unfinished step its latest reply since the same session finished its previous step of this task (null until it has replied for this step). Replies over \(ReplyView.limit) characters keep the start and the end and say how much was cut from the middle (cut).
+        Previews are the files the step's session sent the user for this task (cuepad show), each listed under one step: when one session did several steps, under the first step it finished after sending it, or the unfinished one. path is the file on this Mac, null until it has synced here.
+        \(Schema.output(
+          TaskPeekView.fields.description("TaskPeek"), "task: " + Schema.card,
+          StepView.fields.description("Step") + " (title is the step's first line; status as in Card)",
+          StepView.sessionFields.description("Session") + " (state: \(WorkState.allCases.map(\.rawValue).joined(separator: ", ")); ended means asleep; agent: \(AgentKind.allCases.map(\.rawValue).joined(separator: ", ")))",
+          ReplyView.fields.description("Reply") + " (cut: characters cut from the middle, 0 when whole)",
+          PreviewView.fields.description("Preview") + " (kind: \(PreviewKind.allCases.map(\.rawValue).joined(separator: ", ")))"))
+        """,
+      preapproved: true
+    ) { call in
+      guard call.args.positionals.count <= 1 else { throw CLIError.usage("takes at most one <task>, got \(call.args.positionals.count)") }
+      let peek = try await call.taskPeek(call.args.positionals.first)
+      return Reply(text: peek.text, json: peek.json)
+    },
+    Command(
       path: ["task", "add"], summary: "add a task (top-level ones at the top of the project, subtasks last under their parent)", arguments: "<text...>",
       options: [
         .project("put it in this project"),
@@ -28,7 +48,8 @@ extension Command {
       ],
       notes: Schema.defaultScope(otherwise: Schema.defaultTarget) + " --parent and --project can't be used together.\n"
         + "The text is all positional arguments joined by spaces: the first line is the title, the rest is its body (Cue sends both to the agent when the task starts).\n"
-        + Schema.output("the new Card", Schema.card)
+        + Schema.output("the new Card", Schema.card),
+      preapproved: true
     ) { call in
       let args = call.args
       guard !args.positionals.isEmpty else { throw CLIError.usage("needs <text...>") }
@@ -45,7 +66,7 @@ extension Command {
     Command(path: ["task", "start"], summary: "start a task: mark it in progress; run from an agent session, it also records that this session is on it (shown in task list, so other sessions don't duplicate it; once the session goes to sleep the list says asleep)", arguments: "<task>",
       notes: "A task that belongs to another session, working or asleep, can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks is only marked in progress; claim one of its subtasks. "
         + "A session works on one top-level task at a time: while its current task is unfinished, claiming a task under another top-level task is refused, unless the current one is still unnamed (it is then merged into the claimed task).\n"
-        + Schema.output("the updated Card", Schema.card)) { call in
+        + Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       guard let session = callingSession(call) else {
@@ -76,7 +97,7 @@ extension Command {
     },
     Command(path: ["task", "bind"], summary: "link an existing task to a session (sends nothing)", arguments: "<task> <session>",
       notes: "Give the full session id. A session belongs to one unfinished top-level task at a time: if it is on an unnamed task, that task is merged into this one; "
-        + "if it is on a named one, binding is refused. The session is renamed after the task.\n" + Schema.output("the updated Card", Schema.card)) { call in
+        + "if it is on a named one, binding is refused. The session is renamed after the task.\n" + Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task", "session")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.bindSession(call.args.positionals[1], to: task.id)
@@ -84,7 +105,7 @@ extension Command {
     },
     Command(path: ["task", "unbind"], summary: "unlink a task from its session", arguments: "<task>",
       notes: "The Mac running the session then decides for it: a session still in use (working, a message on its way, something waiting for you) "
-        + "gets a new unnamed task of its own; an idle one goes to sleep.\n" + Schema.output("the updated Card", Schema.card)) { call in
+        + "gets a new unnamed task of its own; an idle one goes to sleep.\n" + Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.unbindSession(from: task.id)
@@ -94,7 +115,7 @@ extension Command {
   ]
 
   private static func setStatus(_ verb: String, _ summary: String, _ status: TaskStatus) -> Command {
-    Command(path: ["task", verb], summary: summary, arguments: "<task>", notes: Schema.output("the updated Card", Schema.card)) { call in
+    Command(path: ["task", verb], summary: summary, arguments: "<task>", notes: Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       try await call.store.setStatus(task.id, status)

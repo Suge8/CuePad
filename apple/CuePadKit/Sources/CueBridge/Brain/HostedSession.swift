@@ -67,6 +67,7 @@ public protocol HostedSession: AnyObject {
     var seesImages: Bool { get }
     func send(_ text: String, images: [MessageImage], id: UUID) async throws
     func newSession() async throws
+    /// 只有这一家明确不认这个模型或强度时抛 `HostedSessionError.rejected`（值班据此改回设置）；别的错都算大脑出了问题。
     func configure(model: String?, effort: ThinkingLevel?) async throws
     func stop() -> @concurrent @Sendable () async -> Void
 }
@@ -74,6 +75,7 @@ public protocol HostedSession: AnyObject {
 public enum HostedSessionError: Error, Equatable {
     case notRunning
     case rejected(String)
+    case timedOut
 }
 
 extension HostedSessionError: LocalizedError {
@@ -81,6 +83,7 @@ extension HostedSessionError: LocalizedError {
         switch self {
         case .notRunning: String(localized: "Cue 没在运行")
         case .rejected(let message): String(localized: "Cue 的运行时拒绝了请求：\(message)")
+        case .timedOut: String(localized: "Cue 没有及时回应")
         }
     }
 }

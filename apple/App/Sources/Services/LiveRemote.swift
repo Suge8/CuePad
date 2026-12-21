@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import Foundation
 #if os(iOS)
 import UIKit
@@ -11,10 +12,13 @@ final class LiveRemote {
         var serving: [URL]
         var sent: LiveSignal.Sent?
         var door: LiveSignal.Door?
+        var doorFailed = false
     }
 
     private(set) var answers: [String: Pages] = [:]
     private(set) var offline: Set<String> = []
+    /// 还没问到过 Mac、这一问又没发出去的（中转没就绪）：远看照实说为什么（`unreached`），不一直说"正在连 Mac"。问到过的照旧留着上一次的回答（`held`）
+    private(set) var unasked: Set<String> = []
 
     private struct Watch {
         let host: String
@@ -36,11 +40,27 @@ final class LiveRemote {
     @ObservationIgnored private let store: CueStore
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let signaling: () -> (any VoiceSignaling)?
+    @ObservationIgnored private let cloud: () -> SyncStatus
 
-    init(store: CueStore, settings: AppSettings, signaling: @escaping () -> (any VoiceSignaling)?) {
+    init(store: CueStore, settings: AppSettings, cloud: @escaping () -> SyncStatus, signaling: @escaping () -> (any VoiceSignaling)?) {
         self.store = store
         self.settings = settings
+        self.cloud = cloud
         self.signaling = signaling
+    }
+
+    /// 还没问到过 Mac 的这个会话为什么问不出去；`.asking` 是中转还在连（第一次连接还没出结果、在取密钥），nil 是问出去了或问到过。
+    /// 中转要这个 iCloud 账号的密钥才连得上：没登录、受限时取密钥一直等着，先说 iCloud。认账号没成（没网、超时，`.accountUnavailable`）不算：
+    /// iOS 每次回前台都重新认一遍，没网时这一认必失败，按中转的实情说。
+    func unreached(_ sessionID: String) -> LiveTrouble? {
+        guard unasked.contains(sessionID) else { return nil }
+        if [.noAccount, .accountRestricted].contains(cloud()) { return .noICloud }
+        guard let signaling = signaling() else { return .relayDown }
+        return switch signaling.voiceAvailability {
+        case .ready: .asking
+        case .unsupported: .relayUnsupported
+        case .unavailable: signaling.isDown ? .relayDown : .asking
+        }
     }
 
     func watch(_ sessionID: String, on host: String, open: Bool = false) async {
@@ -63,6 +83,7 @@ final class LiveRemote {
             watch.waiting?.resume()
             answers[sessionID] = nil
             offline.remove(sessionID)
+            reached(sessionID)
         } else {
             watches[sessionID] = watch
             if open { renew(sessionID) }
@@ -111,6 +132,7 @@ final class LiveRemote {
     private func send(_ sessionID: String, _ round: UUID, channel: VoiceSessionID) async {
         guard let watch = watches[sessionID] else { return }
         guard let signaling = signaling(), case .ready = signaling.voiceAvailability else { return held(sessionID) }
+        reached(sessionID)
         let online = (try? await store.macOnline(watch.host)) == true
         guard current(sessionID, round) else { return }
         guard online else { return unreachable(sessionID) }
@@ -129,7 +151,15 @@ final class LiveRemote {
     }
 
     private func held(_ sessionID: String) {
-        if watches[sessionID]?.answeredAt != nil { watches[sessionID]?.answeredAt = .now }
+        if watches[sessionID]?.answeredAt != nil {
+            watches[sessionID]?.answeredAt = .now
+        } else if !unasked.contains(sessionID) {
+            unasked.insert(sessionID)
+        }
+    }
+
+    private func reached(_ sessionID: String) {
+        if unasked.contains(sessionID) { unasked.remove(sessionID) }
     }
 
     /// 请 Mac 把这个会话亮在最前（`LiveSignal.show`），接着要拉起 UU 远程：最多等 `showWait`，发不出、中转没连上都不拦。
@@ -206,11 +236,11 @@ final class LiveRemote {
     func receive(_ event: VoiceRelayEvent) {
         switch event {
         case .received(let received):
-            guard case .live(.pages(_, let sessionID, let pages, let serving, let sent, let door)) = received.payload,
+            guard case .live(.pages(_, let sessionID, let pages, let serving, let sent, let door, let doorFailed)) = received.payload,
                   let watch = watches[sessionID], received.header.sender.device == VoiceDeviceID(watch.host) else { return }
             watches[sessionID]?.answeredAt = .now
             offline.remove(sessionID)
-            let next = pages.isEmpty ? nil : Pages(pages: pages, serving: serving, sent: sent, door: door)
+            let next = pages.isEmpty ? nil : Pages(pages: pages, serving: serving, sent: sent, door: door, doorFailed: doorFailed == true)
             if answers[sessionID] != next { answers[sessionID] = next }
         case .peerClosed(let endpoint, _):
             for (sessionID, watch) in watches where VoiceDeviceID(watch.host) == endpoint.device { unreachable(sessionID) }

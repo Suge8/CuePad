@@ -10,7 +10,7 @@ struct MenuBarPad: View {
     @State private var capture = CaptureState()
     @State private var quotaOpen = DebugHooks.quotaOpen
 
-    private static let blockPadding = Spacing.block
+    static let blockPadding = Spacing.block
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
@@ -19,7 +19,7 @@ struct MenuBarPad: View {
             let rows = workspace.openWork
             if !rows.isEmpty {
                 MenuBarLive(rows: rows, open: open)
-                    .modifier(Block())
+                    .modifier(Block(scrolls: true))
                     .layoutPriority(-1)
             }
             if workspace.isLibraryReady {
@@ -47,10 +47,13 @@ struct MenuBarPad: View {
         .modifier(Block())
     }
 
+    /// `scrolls`：里面是滚动的列表，底边距由列表自己留在滚动内容里（`MenuBarLive`），放不下时行滚到卡的圆角边上才裁掉，不在卡底空着的那一截里被一刀切断。
     private struct Block: ViewModifier {
+        var scrolls = false
+
         func body(content: Content) -> some View {
             content
-                .padding(MenuBarPad.blockPadding)
+                .padding(scrolls ? [.top, .horizontal] : .all, MenuBarPad.blockPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glass(in: .rect(cornerRadius: Radius.sheet))
         }

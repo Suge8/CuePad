@@ -56,9 +56,19 @@ final class ClaudeStream {
         }
     }
 
-    /// 换模型，下一次请求模型起生效；Claude Code 先向服务端核对，不认的模型回错误。
+    /// 换模型，下一次请求模型起生效。Claude Code 先向服务端核对：只有"不支持这个模型"才是模型表里没有（抛 `unknownModel`），
+    /// 别的（网络、限流、认证、余额）照原话报（`rejected("failed: …")`）。
+    /// 兼容网关不认的模型常只回 400/404 而没有上面的短语（DeepSeek 400："…but you passed <id>"；官方 404："model: <id>"），
+    /// 但 400 也可能是别的原因（官方余额不足："Your credit balance is too low…"），所以 400/404 还要原文里点了这次的模型 id 才算
     func setModel(_ id: String) async throws {
-        _ = try await request(["subtype": "set_model", "model": .string(id)])
+        do {
+            _ = try await request(["subtype": "set_model", "model": .string(id)])
+        } catch BridgeError.rejected(let reason) {
+            let text = reason.lowercased()
+            let unknown = ["unsupported model", "not found", "unknown model", "invalid model"].contains { text.contains($0) }
+                || (["api error: 400", "api error: 404"].contains { text.contains($0) } && text.contains(id.lowercased()))
+            throw unknown ? BridgeError.unknownModel(.claudeCode) : BridgeError.rejected("failed: \(reason)")
+        }
     }
 
     @discardableResult

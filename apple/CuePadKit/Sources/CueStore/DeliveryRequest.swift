@@ -28,6 +28,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   case start
   case transcript
   case step
+  case liveStep
   case config
   case end
   case stop
@@ -50,7 +51,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   public var landsAsMessage: Bool {
     switch self {
     case .send, .start: true
-    case .withdraw, .answer, .transcript, .step, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit: false
+    case .withdraw, .answer, .transcript, .step, .liveStep, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit: false
     }
   }
 
@@ -60,6 +61,25 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
 struct StepRequest: StoredJSON {
   var message: UUID
   var item: Int
+}
+
+/// `reply`：会话所在的 Mac 取回的详情，办成时写回这条请求（`DeliveryOutcome.fetched`），要它的那台从自己的请求上读；
+/// 不放进在跑的那条会话记录：那条这一轮每走一步都改、都整条重传。
+struct LiveStepRequest: StoredJSON {
+  var session: String
+  var calls: [String]
+  var reply: ToolCallDetail? = nil
+}
+
+public enum StepAddress: Equatable, Sendable {
+  case answered(message: UUID, item: Int)
+  case running(session: String, calls: [String])
+}
+
+public enum StepWrite: Equatable, Sendable {
+  case written
+  case changed
+  case gone
 }
 
 public enum DeliveryOrigin: String, Sendable, CaseIterable {
@@ -134,6 +154,17 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public var answer: Answer? { mode == .known(.answer) ? Answer(stored: content) : nil }
 
+  public var step: StepAddress? {
+    switch mode {
+    case .known(.step): StepRequest(stored: content).map { .answered(message: $0.message, item: $0.item) }
+    case .known(.liveStep): LiveStepRequest(stored: content).map { .running(session: $0.session, calls: $0.calls) }
+    default: nil
+    }
+  }
+
+  /// 在跑的那一步取回的详情；会话所在的 Mac 还是旧版时没有，它照旧写进在跑的那条会话记录
+  public var stepReply: ToolCallDetail? { mode == .known(.liveStep) ? LiveStepRequest(stored: content)?.reply : nil }
+
   public var config: SessionConfig? { mode == .known(.config) ? SessionConfig(stored: content) : nil }
 
   public var isRename: Bool { config?.name != nil }
@@ -184,6 +215,8 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
 public enum DeliveryOutcome: Sendable {
   case succeeded
+  /// 办成了，取回的在跑那一步的详情随这次办成写回请求（`DeliveryRequest.stepReply`）
+  case fetched(ToolCallDetail)
   case confirming(@Sendable (DeliveryRequest) async -> DeliveryOutcome)
   case failed(ShownText)
   case unconfirmed(ShownText)

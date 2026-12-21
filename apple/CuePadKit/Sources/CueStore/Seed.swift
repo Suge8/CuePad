@@ -73,6 +73,18 @@ extension CueStore {
     }
   }
 
+  /// 一段和 Cue 的来回在一次写入里落库：按给的顺序一毫秒一条、排到此刻为止，你说的都算已交给 Cue。
+  public func seed(cueChat: [(author: CueAuthor, text: String)]) throws {
+    let start = stamp.addingTimeInterval(-Double(cueChat.count) / 1000)
+    try write {
+      for (index, line) in cueChat.enumerated() {
+        let at = start.addingTimeInterval(Double(index) / 1000)
+        let message = try insertCueMessage(line.author, text: line.text, at: at)
+        if line.author == .you { try db.run("UPDATE cueMessages SET deliveredAt = ? WHERE id = ?", [at, message.id]) }
+      }
+    }
+  }
+
   public func seedAgeCueMessages(by seconds: TimeInterval) throws {
     let ms = Int64(seconds * 1000)
     try write {

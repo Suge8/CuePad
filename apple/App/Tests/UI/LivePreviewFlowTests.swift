@@ -16,7 +16,7 @@ struct LivePreviewFlowTests {
         return workspace
     }
 
-    private func open(_ sessionID: String, in column: Workspace.Column = .main, _ workspace: Workspace) {
+    func open(_ sessionID: String, in column: Workspace.Column = .main, _ workspace: Workspace) {
         workspace.openSession(SessionState.recordID(sessionID: sessionID), sessionID: sessionID, in: column)
     }
 

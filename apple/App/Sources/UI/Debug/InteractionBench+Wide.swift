@@ -11,6 +11,7 @@ import CueStore
 /// - 反向那一项（`宽屏反向·…`）：收窄后 50ms（滑动刚起头）就拉回，滑动途中逐帧取主栏图层的呈现偏移（呈现层树里的左缘，即屏上的位置），`perFramePt` 是平均到每帧的最大位移（取样在主线程，主线程忙的那几帧取不到，两次取样之间按隔了几帧摊开；`gapFrames` 是隔得最多的一次）、`restPt` 是停下时离终点多远；`samples` 保留原始时刻与位置。
 ///   漏采的那几帧里有没有跳，这里证明不了：逐帧看屏上的样子录 `-CuePadWideReverse`（`DebugScene+Wide.swift`）。
 /// 没被 `-CuePadInteractOnly` 选中的步骤照样改窗口宽、只是不量，选中的那一步总是从阈值另一侧跨过来。
+/// 不并排时最后在 `toggleWidth` 宽的窗口里按会话条上的 Cue 格（同 ⌃⌘I）收起、放回 Cue（`Cue 收起·…`、`Cue 放回·…`）：窗口不变、只有主区换宽，页面从这里重新滚到读着的地方记一次。
 extension InteractionBench {
     private static var wideBudget: (clickMs: Double, hitches: Int) { budgets["侧栏收起"]! }
 
@@ -18,6 +19,8 @@ extension InteractionBench {
         let name: String
         let sessions: Int
     }
+
+    private static let toggleWidth: CGFloat = 1440
 
     static let wideCases = [
         WideCase(name: "看板+Cue", sessions: 0),
@@ -39,6 +42,8 @@ extension InteractionBench {
         let selected = wideCases.filter { item in only.map({ names(item).contains(where: $0.contains) }) ?? true }
         guard !selected.isEmpty else { return }
         guard sessions.count >= 2, let view = window.contentView else { throw DebugScene.Unmet("宽屏测量需要两份会话与已上屏的窗口") }
+        // Cue 从没启用过时放不下的右栏会自己拉成抽屉（`Workspace.fit`），收成钮的那一下就量不到：只量这几项时演示库里 Cue 也得先启用（整套流程里由"发送·Cue 页"那项写好）
+        if DebugScene.args.demo { await DebugScene.seedCue(workspace.services) }
         let settings = workspace.services.settings
         let ids = sessions.prefix(2).map { SessionState.recordID(sessionID: $0) }
         for (index, id) in ids.enumerated() { settings.setReplyDraft(ComposerDraft(text: "宽屏草稿 \(index)"), for: id) }
@@ -56,14 +61,17 @@ extension InteractionBench {
             let threshold = WideMetrics.railThreshold(of: workspace.panes), cueThreshold = threshold + WideMetrics.cue
             resize(cueThreshold)
             await Task.wait(for: .seconds(1))
-            await WidePage.scrollToMiddle(wideColumns(in: view))
+            await WidePage.scrollToReading(wideColumns(in: view))
             let before = snapshot(workspace, ids: ids)
-            let page = WidePage(wideColumns(in: view))
+            var page = WidePage(wideColumns(in: view))
             resize(threshold)
             await Task.wait(for: .seconds(1))
             func step(_ name: String, width: CGFloat, rail: CGFloat, cue: Bool, reverse: Bool = false) async {
+                await step(name, rail: rail, cue: cue, reverse: reverse) { resize(width) }
+            }
+            func step(_ name: String, rail: CGFloat, cue: Bool, reverse: Bool = false, toggled: Bool = false, _ action: () -> Void) async {
                 guard only?.contains(name) ?? true else {
-                    if !reverse { resize(width) }
+                    if !reverse { action() }
                     return
                 }
                 let slide = reverse ? SlideSampler(columns(in: view)) : nil
@@ -78,7 +86,7 @@ extension InteractionBench {
                     railBefore = columns(in: view).main?.windowFrame.minX ?? -1
                     cueBefore = columns(in: view).cue?.isHidden == false
                     start = CACurrentMediaTime()
-                    resize(width)
+                    action()
                     mark("改宽后")
                     slide?.start(in: view)
                     if reverse { pullBack = Task { await Task.wait(for: .milliseconds(50)); resize(threshold) } }
@@ -96,7 +104,7 @@ extension InteractionBench {
                 row["idleProcessM"] = ((instructionsMillions() - idle.process) * 10).rounded() / 10
                 mark("静置后")
                 row["timeline"] = timeline
-                row["widthAsked"] = Double(width)
+                row["widthAsked"] = Double(window.contentLayoutRect.width)
                 let shown = columns(in: view)
                 let railPt = shown.main.map(\.windowFrame.minX) ?? -1
                 let cueShown = shown.cue?.isHidden == false
@@ -104,7 +112,7 @@ extension InteractionBench {
                 row["cue"] = cueShown
                 row["railOK"] = railPt == rail && cueShown == cue
                 row["crossed"] = reverse ? moved : railBefore != railPt || cueBefore != cueShown
-                row["stateOK"] = snapshot(workspace, ids: ids) == before
+                row["stateOK"] = snapshot(workspace, ids: ids) == before.opening(cue: toggled ? cue : before.cue)
                 let shownPage = page.compare(wideColumns(in: view))
                 row["page"] = shownPage.verdict.rawValue
                 row["pageUntested"] = page.untested
@@ -130,21 +138,36 @@ extension InteractionBench {
                 await step("Cue 收钮·\(item.name)", width: cueThreshold - 1, rail: wide, cue: false)
                 await step("Cue 露出·\(item.name)", width: cueThreshold, rail: wide, cue: true)
             }
+            resize(toggleWidth)
+            await Task.wait(for: .seconds(1))
+            await WidePage.scrollToReading(wideColumns(in: view))
+            page = WidePage(wideColumns(in: view))
+            let toggle = { _ = NSApp.sendAction(#selector(AppDelegate.toggleCueColumn(_:)), to: nil, from: nil) }
+            for _ in 0..<2 {
+                await step("Cue 收起·\(item.name)", rail: wide, cue: false, toggled: true, toggle)
+                await step("Cue 放回·\(item.name)", rail: wide, cue: true, toggled: true, toggle)
+            }
         }
     }
 
     private static func names(_ item: WideCase) -> [String] {
-        ["宽屏收窄", "宽屏展开", "宽屏反向", "Cue 收钮", "Cue 露出"].map { "\($0)·\(item.name)" }
+        ["宽屏收窄", "宽屏展开", "宽屏反向", "Cue 收钮", "Cue 露出", "Cue 收起", "Cue 放回"].map { "\($0)·\(item.name)" }
     }
 
     private struct Snapshot: Equatable {
         let rail: Bool
-        let cue: Bool
+        var cue: Bool
         let pane: NavigationPane
         let project: UUID?
         let main: Route
         let beside: UUID?
         let drafts: [String]
+
+        func opening(cue: Bool) -> Snapshot {
+            var expected = self
+            expected.cue = cue
+            return expected
+        }
     }
 
     private static func snapshot(_ workspace: Workspace, ids: [UUID]) -> Snapshot {

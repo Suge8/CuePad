@@ -136,8 +136,7 @@ extension CueHostTests {
         func skipBackoff() {
             guard let keeper = services.cue.keeper else { return }
             let snapshot = keeper.snapshot
-            var due = snapshot.setbacks.compactMap(\.retryAt).min()
-            if case .restarting(let at) = snapshot.state { due = [due, at].compactMap(\.self).min() }
+            let due: Date? = if case .restarting(let at) = snapshot.state { at } else { snapshot.setbacks.compactMap(\.retryAt).min() }
             if let due { jump(to: due) }
         }
 
