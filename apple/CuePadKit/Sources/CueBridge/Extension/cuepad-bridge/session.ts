@@ -10,8 +10,8 @@ import { QuotaFetcher, type Quota, type QuotaWindow } from "./quota.ts";
 
 type UserContent = Parameters<ExtensionAPI["sendUserMessage"]>[0];
 export type Ack = (fields: object) => void;
-/** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。 */
-type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean };
+/** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。`peer`：别的会话问的（`cuepad ask`）。 */
+type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean; peer: boolean };
 /** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），之后不经 CuePad 开的轮（FireCode 交回、重试）沿用。
  * Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
 export type Opener = { delivery: string; cue: boolean };
@@ -309,6 +309,13 @@ export class Session {
 	}
 
 	private rejectSend(said: Said) {
+		// 别的会话问的话只交给上一轮正常歇下、手上什么都没有的会话：CuePad 那边看到的状态会晚（他在终端里刚回车、还没报上去），
+		// 这里与交出之间没有 await（`dispatchNext`），判了就算
+		if (said.peer) {
+			if (!this.starting.length && !this.ctx.hasPendingMessages() && this.ctx.isIdle() && this.state().kind === "idle") return false;
+			said.ack?.({ ok: false, error: "not_idle" });
+			return true;
+		}
 		if (!said.cue) return false;
 		// isIdle 不含 SDK 队列；交出了还没落成的（starting）与 SDK 排着的都还说不出开轮的是谁，不能抢到它们前面停下这一轮。
 		if (this.starting.length || this.ctx.hasPendingMessages()) {

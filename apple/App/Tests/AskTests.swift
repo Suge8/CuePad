@@ -1,5 +1,5 @@
 #if os(macOS)
-import CueBridge
+@testable import CueBridge
 import CueStore
 import CueTestSupport
 import Foundation
@@ -143,6 +143,15 @@ struct AskTests {
 
         #expect(try await asks.isEmpty, "拒了就没有投送，不排队")
         #expect(target.messages.map(\.text) == ["先别动"] && rig.host.extensions["elsewhere"]?.messages.isEmpty == true, "只收到他那句")
+    }
+
+    @Test func 对方的扩展还是旧版时_问的话不发出_读回说明没送到() async throws {
+        try await hosted("asker")
+        let old = try await connect("old", extensionVersion: PiWire.checksPeers - 1)
+        try await userTalks("问问旧的那条", to: "asker")
+        let answer = try await agentRuns("ask", "old", "在吗？", "--wait", "30", "--json", in: "asker").json()
+        #expect(answer["status"] as? String == "notDelivered" && (answer["detail"] as? String)?.contains("旧版") == true, "\(answer)")
+        #expect(old.messages.isEmpty)
     }
 
     @Test func 答同伴的那一轮不能再问别人_一轮只问一次() async throws {

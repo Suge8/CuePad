@@ -13,6 +13,8 @@ final class PiConnection: SessionLink {
     var bye: PiWire.Bye?
     var rejected = false
     var exitWatcher: ProcessExitWatcher?
+    /// 握手时报的扩展版本
+    var extensionVersion = 0
     init(connection: SocketConnection, file: SocketDirectory.FileIdentity, bridge: Bridge) {
         self.connection = connection
         self.file = file
@@ -22,7 +24,10 @@ final class PiConnection: SessionLink {
 
     var session: Session? { id.flatMap { bridge?.session(id: $0) } }
 
-    func send(_ message: SessionMessage, in _: Session.ID) async throws { _ = try await request { try PiWire.sendCommand(id: $0, message) } }
+    func send(_ message: SessionMessage, in _: Session.ID) async throws {
+        if message.policy == .peer, extensionVersion < PiWire.checksPeers { throw BridgeError.rejected(RejectReason.outdatedExtension.rawValue) }
+        _ = try await request { try PiWire.sendCommand(id: $0, message) }
+    }
 
     func command(_ line: String, opener _: TurnOpener?, in _: Session.ID) async throws { _ = try await request { try PiWire.slashCommand(id: $0, line: line) } }
 

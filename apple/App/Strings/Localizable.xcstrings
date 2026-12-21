@@ -6527,6 +6527,22 @@
         }
       }
     },
+    "会话里的 CuePad 扩展还是旧版，认不准它此刻空不空闲，别的会话问的话没有发出（会话歇下后会自动换上新版）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session is still running an older CuePad extension that can't confirm it's idle, so the other session's question wasn't sent (it switches to the new version once the session rests)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话里的 CuePad 扩展还是旧版，认不准它此刻空不空闲，别的会话问的话没有发出（会话歇下后会自动换上新版）"
+          }
+        }
+      }
+    },
     "低" : {
       "localizations" : {
         "en" : {

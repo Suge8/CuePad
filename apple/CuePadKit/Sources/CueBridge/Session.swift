@@ -142,7 +142,8 @@ public struct MessageImage: Sendable, Equatable {
 public enum SendPolicy: Sendable, Equatable {
     case user
     case cue
-    /// 别的会话问的（`cuepad ask`）：只交给上一轮正常歇下的会话，不打断、不叫醒、不盖掉出错和被打断（`Bridge.deliver`）。
+    /// 别的会话问的（`cuepad ask`）：只交给上一轮正常歇下的会话，不打断、不叫醒、不盖掉出错和被打断（`Bridge.deliver`）；
+    /// Pi 的扩展在交出前再原子地判一次（`PiWire.checksPeers`）。
     case peer
 }
 
@@ -185,6 +186,7 @@ enum RejectReason: String {
     case unconfirmedTurn = "unconfirmed_turn", userTurn = "user_turn"
     case previousTurnRunning = "previous_turn_running"
     case notIdle = "not_idle"
+    case outdatedExtension = "outdated_extension"
 
     var shown: String.LocalizationValue? {
         switch self {
@@ -193,6 +195,7 @@ enum RejectReason: String {
         case .unconfirmedTurn: "当前轮次的来源尚未确认，Cue 没有打断"
         case .previousTurnRunning: "正在做的那一轮没能停下，这句没有发出"
         case .notIdle: "会话不空闲（工作中、在等回答、出错或被打断停下、已休眠），别的会话问的话没有发出"
+        case .outdatedExtension: "会话里的 CuePad 扩展还是旧版，认不准它此刻空不空闲，别的会话问的话没有发出（会话歇下后会自动换上新版）"
         case .noPrompt, .stalePrompt: "这个问题已经答过了，或 Agent 已经不在等这个问题"
         case .badAnswer: "答案和问题对不上（选项不在列表里，或类型不对）"
         case .noAuth: "这个模型的提供方在这台 Mac 上还没有登录或配置密钥"

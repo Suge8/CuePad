@@ -20,6 +20,42 @@ extension RealPiTests {
         }
     }
 
+    /// 别的会话问的话（`peer`）由扩展在交出前自己再判一次空闲：他在终端里刚回车、CuePad 看到的状态还没跟上时，这句也不会并进他的那一轮。
+    /// 直接连扩展的 socket 发，绕过 CuePad 那一侧（`Bridge.deliver`）的判断。
+    @Test func aPeerMessageIsRefusedByTheExtensionWhileATurnRuns() async throws {
+        try await withRig { pi, _, s in
+            let gate = pi.hold("他在终端里开的一轮")
+            try pi.prompt("他在终端里开的一轮")
+            try await gate.reached()
+
+            let fd = try UnixSocket.connect(pi.paths.socketDirectory.appending(path: "\(s.id).sock").path)
+            defer { close(fd) }
+            var timeout = timeval(tv_sec: 10, tv_usec: 0)
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+            let send = #"{"t":"send","id":"peer-1","text":"同伴的话","deliveryId":"\#(UUID().uuidString)","peer":true}"# + "\n"
+            #expect(send.utf8CString.withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count - 1) } == send.utf8.count)
+            var pending = Data(), ack: [String: Any]?
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while ack == nil {
+                let count = read(fd, &buffer, buffer.count)
+                try #require(count > 0, "扩展没回 ack")
+                pending.append(contentsOf: buffer[0..<count])
+                while let end = pending.firstIndex(of: UInt8(ascii: "\n")) {
+                    let line = pending[pending.startIndex..<end]
+                    pending = Data(pending[(end + 1)...])
+                    if let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any], object["t"] as? String == "ack", object["id"] as? String == "peer-1" {
+                        ack = object
+                    }
+                }
+            }
+            #expect(ack?["ok"] as? Bool == false && ack?["error"] as? String == "not_idle", "\(String(describing: ack))")
+
+            gate.open()
+            _ = try await pi.waitForEvent("他那一轮结束") { $0["type"] as? String == "agent_end" }
+            #expect(!pi.model.requests.contains { $0.said.contains { $0.contains("同伴的话") } }, "同伴的话没交给模型")
+        }
+    }
+
     @Test func abortStopsTheRunningTurnAndTheSessionTakesTheNextMessage() async throws {
         try await withRig { pi, bridge, s in
             try await bridge.abort(s.id)
