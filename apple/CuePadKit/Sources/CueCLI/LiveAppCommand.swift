@@ -25,6 +25,9 @@ extension Command {
     let app = URL(fileURLWithPath: path, relativeTo: URL(fileURLWithPath: call.directory, isDirectory: true)).standardizedFileURL
     guard let bundle = Bundle(url: app), let executable = bundle.executableURL else { throw CLIError.invalid("\"\(path)\" isn't a Mac app (.app)") }
     let name = app.deletingPathExtension().lastPathComponent
+    guard FileManager.default.fileExists(atPath: AppServe.library) else {
+      throw CLIError.invalid("can't show \"\(name)\" in a preview: this cuepad is a build without the screen capture library (\(AppServe.library) isn't there; it ships only inside CuePad.app). Run the cuepad inside an installed CuePad.app (CuePad.app/Contents/Helpers/cuepad) instead")
+    }
     guard !AppServe.refusesLibraries(app) else {
       throw CLIError.invalid("\"\(name)\" has Hardened Runtime on (or is a system app), so the screen capture library can't load: use your own debug build (Xcode Debug has it off; in build scripts it's ENABLE_HARDENED_RUNTIME=NO)")
     }
@@ -37,6 +40,8 @@ extension Command {
 }
 
 enum AppServe {
+  /// 取画面的库，起应用时注入进去（`DYLD_INSERT_LIBRARIES`）：在 CuePad.app 里挨着 cuepad（`Contents/Helpers` 旁边的 `Frameworks`）。
+  /// 开发构建的 cuepad 旁边没有它：注入载不到，dyld 当场中止那个应用
   static let library = URL(fileURLWithPath: Bundle.main.executablePath ?? "").resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
     .appending(path: "Frameworks/CueScreenHost.dylib").path
 
