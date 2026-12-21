@@ -173,7 +173,8 @@ extension CueStore {
 
   /// 他撤回或划掉了为一件空任务发的请求（`removeDeliveries`）：那件没用上、也没别的投送指着它，就一起删掉。已在回收站的留着（还能撤销）。
   /// 没用上：开新会话的（`waking` 为 nil）没挂上会话；说话时建的（`taskForWaking`，`waking` 是那条会话）挂着的会话此后状态没变过（没醒、没开工）。
-  /// 他自己带的空卡说话不删：送到之前它还没挂这条会话。
+  /// 他自己带的空卡说话不删：送到之前它还没挂这条会话。删掉的那件不是他删的（`Mark.collected`）；挂着会话的，这件事离开了它，
+  /// 同一次写入里记一次"交走"（`Mark.sessionLeft`），去向按它算。
   func discardUnusedEmptyTask(_ id: UUID, waking session: String? = nil) throws {
     guard let task = try find(Card.self, id), task.deletedAt == nil, task.formerSessionIDs.isEmpty, try isEmptyTask(task),
       try db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [id], { _ in true }) == nil else { return }
@@ -183,6 +184,7 @@ extension CueStore {
       guard task.piSessionID == nil else { return }
     }
     try dropEmptyTask(id)
+    if let session { try putMark(.sessionLeft(session, own: false), at: stamp) }
   }
 
   private func holders(of sessionID: String) throws -> [Card] {
