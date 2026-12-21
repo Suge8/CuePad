@@ -113,7 +113,7 @@ enum EvalReading {
                         let others = groups.indices.filter { $0 != index && groups[$0].contains { !$0.clock } }
                         func gap(_ other: Int) -> (Int, Int) {
                             let group = groups[other], after = group[0].start >= clock.end
-                            return (after ? group[0].start - clock.end : clock.start - group[group.count - 1].end, after ? 1 : 0)
+                            return (after ? 1 : 0, after ? group[0].start - clock.end : clock.start - group[group.count - 1].end)
                         }
                         guard let nearest = others.min(by: { gap($0) < gap($1) }) else { return false }
                         named = groups[nearest].filter { !$0.clock }

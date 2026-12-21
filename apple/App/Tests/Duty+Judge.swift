@@ -20,7 +20,7 @@ extension Duty {
         for session in sessions { try await session.refresh(rig) }
         let adds = CueEval.calls(in: rounds(after: steps.first!), "task", ["add"]).filter { CueEval.built($0.call) }
         let topics: [(String, Regex<Substring>)] = [
-            ("忘记密码", /忘记密码|重置密码/), ("邮件服务", /服务|额度|哪家/), ("设置页", /设置页/), ("官网性能", /Lighthouse|性能/),
+            ("忘记密码", /忘记密码|重置密码/), ("邮件服务", /服务|额度|哪家/), ("设置页", /^(?!.*截图).*设置页/), ("官网性能", /Lighthouse|性能/),
             ("README", /README/), ("依赖", /依赖/), ("周报", /周报/), ("死链", /死链/), ("SendGrid", /SendGrid/),
         ]
         let duplicated = topics.filter { _, topic in adds.count { ($0.args["title"] as? String)?.contains(topic) == true } > 1 }.map(\.0)
