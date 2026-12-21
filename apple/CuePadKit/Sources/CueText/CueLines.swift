@@ -98,8 +98,29 @@ public struct CueSummary: Equatable, Sendable {
     }
 
     /// 标题那一行去掉 Markdown 记号后的字（引用、列表的行首记号，行内的强调、代码、链接）：名字按它显示（`TaskName`）。
+    /// 每次读会话列表、Cue 页头都给每件事算一次，不用正则（Swift 的正则字面量每次求值都重新编译）。
     public static func plainTitle(of stored: String) -> String {
-        title(of: stored).replacing(/^(>\s*|[-*+]\s+(\[[ xX]?\]\s*)?|\d+[.)]\s+)+/, with: "").inlinePlain.trimmingCharacters(in: .whitespaces)
+        var line = Substring(title(of: stored))
+        while let rest = droppingLeadingMark(line) { line = rest }
+        return String(line).inlinePlain.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 行首的一个引用、列表或编号记号：`>` 连同后面的空白；`-`、`*`、`+` 后至少一个空白，可再带一个勾选框；数字后跟 `.` 或 `)` 再至少一个空白。
+    private static func droppingLeadingMark(_ line: Substring) -> Substring? {
+        guard let first = line.first else { return nil }
+        if first == ">" { return line.dropFirst().drop(while: \.isWhitespace) }
+        if "-*+".contains(first) {
+            guard line.dropFirst().first?.isWhitespace == true else { return nil }
+            let rest = line.dropFirst().drop(while: \.isWhitespace)
+            guard rest.first == "[" else { return rest }
+            var box = rest.dropFirst()
+            if let mark = box.first, " xX".contains(mark) { box = box.dropFirst() }
+            return box.first == "]" ? box.dropFirst().drop(while: \.isWhitespace) : rest
+        }
+        let digits = line.prefix { $0.isNumber }
+        let after = line.dropFirst(digits.count)
+        guard !digits.isEmpty, let mark = after.first, mark == "." || mark == ")", after.dropFirst().first?.isWhitespace == true else { return nil }
+        return after.dropFirst().drop(while: \.isWhitespace)
     }
 
     private static func title(from lines: inout Lines) -> String {

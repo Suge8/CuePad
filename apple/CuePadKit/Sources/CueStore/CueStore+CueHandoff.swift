@@ -32,7 +32,7 @@ extension CueStore {
     let sessions = touches.compactMap { $0.task == nil ? $0.session : nil }, tasks = touches.compactMap(\.task)
     var names: [UUID: String] = [:]
     if !sessions.isEmpty {
-      let pending = try select(SessionState.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(sessions)])
+      let pending = try select(SessionState.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(sessions)], selection: SessionState.listed)
         .filter { $0.state.known?.hasPendingWork == true }
       let named = try self.names(of: pending)
       for state in pending { names[state.id] = named[state.sessionID]?.title }

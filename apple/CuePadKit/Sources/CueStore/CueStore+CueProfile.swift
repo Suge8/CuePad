@@ -49,8 +49,10 @@ extension CueStore {
 
   public func sessionsLeftToYou() throws -> Set<CueLeft> {
     let tiers = try chosenTiers()
-    let stopped = try db.query(
-      "SELECT \(SessionState.selection) FROM piSessionStates WHERE state IN (\(sqlList(SessionState.leftStops)))") { SessionState(row: $0) }
+    let stops = Set(SessionState.leftStops.map(\.rawValue))
+    let stopped = try narrow(.piSessionStates, column: "state", candidates: "state IN (\(sqlList(SessionState.leftStops)))", to: { stops.contains($0) }) {
+      try sessions($0)
+    }
     let derived = stopped.filter { $0.isLeftToYou([], tiers: tiers) }.map { CueLeft(sessionID: $0.sessionID, since: $0.stateSince) }
     return Set((try cueState()?.left ?? []) + derived)
   }
