@@ -102,4 +102,24 @@ import Testing
       #expect(card?.deletedAt != nil, "用户删掉的又回来了：\(String(describing: card))")
     }
   }
+
+  /// 审查 review-sync 第五轮发现 5：用户在 Mac 上删掉一件没写标题、带一步的任务（那一步被提到上层）；手机还没拉到，改了那一步的字：
+  /// 那一步按手机那一版回到删掉的任务下面，`restoreEmptiedParents` 把用户删掉的任务救回来。
+  @Test func 用户删掉没标题带一步的任务_另一台改了那一步_删掉的任务不复活() async throws {
+    let parent = try await mac.store.createTask("草稿")
+    let step = try await mac.store.createTask("先复现", under: parent.id)
+    try await mac.store.updateCard(parent.id) { $0.body = "" }
+    try await devices.sync()
+
+    try await mac.store.trashCard(parent.id)
+    try await devices.push(mac)
+    await nextMillisecond()
+    try await phone.store.updateCard(step.id) { $0.body = "先复现（手机上改）" }
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(parent.id)
+      #expect(card?.deletedAt != nil, "用户删掉的任务被救回来了")
+    }
+  }
 }

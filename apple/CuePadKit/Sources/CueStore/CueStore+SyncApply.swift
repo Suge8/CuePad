@@ -8,6 +8,7 @@ extension CueStore {
     var failures: [RemoteFailure] = []
     var removedKeys: [String] = []
     try write {
+      let arriving = try newContentRows(among: changes)
       for change in changes {
         try db.exec("SAVEPOINT remote")
         do {
@@ -25,11 +26,7 @@ extension CueStore {
       }
       try reconcileDeliveryReceipts(changes)
       let cards = Set(changes.compactMap(\.cardID))
-      let lines = Set(changes.compactMap { change -> UUID? in
-        guard case .save(let row, _, _) = change, row.table == .cueLines else { return nil }
-        return UUID(uuidString: row.id)
-      })
-      if !cards.isEmpty || !lines.isEmpty { try restoreEmptiedParents(touching: cards.union(lines)) }
+      if !arriving.isEmpty { try restoreEmptiedParents(adding: arriving) }
       if !cards.isEmpty { try repairCardTree(touching: cards) }
       if changes.contains(where: \.touchesLaunches) { try claimLaunchedCards() }
       let deliveries = Set(changes.compactMap { change -> UUID? in
@@ -201,18 +198,30 @@ extension CueStore {
     }
   }
 
-  /// 一边删了空卡（按它当时的数据判空）、另一边同时在它下面加了一步或挂了 Cue 定时：内容赢（`hasContent`），删掉的那件回来，
-  /// 那一步留在它下面、定时接着挂着（同 `keepingContent`）。它自己有内容的（他删的有名任务）不在此列。
-  private func restoreEmptiedParents(touching changed: Set<UUID>) throws {
+  /// 这批里本机原来没有的卡与 Cue 记忆（对端新建的）。
+  private func newContentRows(among changes: [RemoteChange]) throws -> Set<UUID> {
+    let saved = changes.compactMap { change -> UUID? in
+      guard case .save(let row, _, _) = change, row.table == .cards || row.table == .cueLines else { return nil }
+      return UUID(uuidString: row.id)
+    }
+    guard !saved.isEmpty else { return [] }
+    let known = try db.query(
+      "SELECT id FROM cards WHERE id IN (SELECT value FROM json_each(?1)) UNION SELECT id FROM cueLines WHERE id IN (SELECT value FROM json_each(?1))",
+      [Self.idList(saved)]) { $0.uuid(0) }
+    return Set(saved).subtracting(known)
+  }
+
+  /// 一边删了空卡（按它当时的数据判空）、另一边同时在它下面新建了一步或挂了 Cue 定时（`arriving`：本机原来没有的）：内容赢（`hasContent`），
+  /// 删掉的那件回来，那一步留在它下面、定时接着挂着（同 `keepingContent`）。它自己有内容的（他删的有名任务）不在此列；
+  /// 本机已有的子卡被别处改了不算（他删掉一件没写标题、带一步的任务，另一台随后改那一步，删掉的不回来）。
+  private func restoreEmptiedParents(adding arriving: Set<UUID>) throws {
     try db.run(
       """
       UPDATE cards SET deletedAt = NULL, modifiedAt = ?1
       WHERE deletedAt IS NOT NULL AND todoAt IS NOT NULL AND NOT \(Self.ownContent(body: "body", pinned: "isPinned"))
-        AND (id IN (SELECT value FROM json_each(?2)) OR id IN (SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?2)))
-          OR id IN (SELECT taskID FROM cueLines WHERE id IN (SELECT value FROM json_each(?2))))
-        AND (EXISTS (SELECT 1 FROM cards k WHERE k.parentID = cards.id AND k.deletedAt IS NULL)
-          OR EXISTS (SELECT 1 FROM cueLines WHERE taskID = cards.id AND \(Self.scheduled)))
-      """, [stamp, Self.idList(changed)])
+        AND (id IN (SELECT parentID FROM cards WHERE deletedAt IS NULL AND id IN (SELECT value FROM json_each(?2)))
+          OR id IN (SELECT taskID FROM cueLines WHERE \(Self.scheduled) AND id IN (SELECT value FROM json_each(?2))))
+      """, [stamp, Self.idList(arriving)])
   }
 
   private func repairCardTree(touching changed: Set<UUID>) throws {
