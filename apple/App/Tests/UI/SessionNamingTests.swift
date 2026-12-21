@@ -67,7 +67,22 @@ struct SessionNamingTests {
         try await live(link) {
             _ = try await eventually(store, { try $0.sessionItems(sessionIDs: ["p1"])["p1"]?.state.title }) { $0 == Self.suggested }
             #expect(link.asked == [Self.first])
+            #expect(link.renamed == [Self.suggested], "它那件事没起名：只起名，不对齐")
             #expect(try await shown() == Self.suggested)
+        }
+    }
+
+    /// 接上时它那件事已有名字：只对齐到任务名，不自动起名（对齐与起名按"这条会话该叫什么"一处判定互斥，不靠谁先跑完）。
+    @Test func 接上时它那件事有名字_只对齐_不起名() async throws {
+        let task = try await Workspace(services: app.services).createTask("登录白屏", in: Project.defaultID)
+        try await app.runtimeRecorder(on: TestApp.hostID).update(sessionID: "p1", state: .settled, title: "p1", directory: app.directory.path)
+        try await store.bindSession("p1", to: task.id)
+        let link = NamingLink()
+        try await live(link) {
+            try await eventually("对齐到任务名") { link.renamed == ["登录白屏"] }
+            await quietPeriod(.milliseconds(300))
+            #expect(link.asked.isEmpty, "有名字的事不再让 Agent 起名")
+            #expect(link.renamed == ["登录白屏"])
         }
     }
 

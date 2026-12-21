@@ -28,12 +28,12 @@ import Testing
     #expect(try await phone.store.deliveryRequests().allSatisfy { $0.config == nil }, "手机不推名字")
     try await devices.push(phone, [.live])
     try await devices.pull(mac)
-    #expect(try await mac.store.alignedTitle(of: "s1") == "旧名", "卡还没到：这一轮开始时按手上的旧名字")
+    #expect(try await mac.store.titling(of: "s1") == .task("旧名"), "卡还没到：这一轮开始时按手上的旧名字")
     try await recorder.update(sessionID: "s1", state: .thinking, title: "旧名")
     try await devices.push(phone)
     try await devices.pull(mac)
     #expect(try await mac.store.card(task)?.body == "新名", "卡在这一轮中途到了")
-    #expect(try await mac.store.alignedTitle(of: "s1") == "新名", "这一轮停下时对齐到新名字")
+    #expect(try await mac.store.titling(of: "s1") == .task("新名"), "这一轮停下时对齐到新名字")
     #expect(try await mac.store.deliveryRequests().allSatisfy { $0.config == nil }, "改名不写成请求，宿主在 Mac 上直接改")
   }
 }
