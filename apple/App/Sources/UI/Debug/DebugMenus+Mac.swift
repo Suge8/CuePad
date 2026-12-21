@@ -65,6 +65,7 @@ extension DebugScene {
     }
 
     private static let keys: [String: (code: UInt16, character: String)] = ["esc": (53, "\u{1b}"), "return": (36, "\r"), "tab": (48, "\t")]
+        .merging(zip("123456789", [18, 19, 20, 21, 23, 22, 26, 28, 25]).map { (String($0), ($1, String($0))) }) { $1 }
 
     /// 后台窗口不是 key，菜单的快捷键与校验都找不到接收者，所以不经菜单分派，直接从焦点沿响应链发。
     private static func perform(menuKey key: String, in window: NSWindow) {

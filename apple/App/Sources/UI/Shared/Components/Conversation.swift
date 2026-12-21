@@ -305,11 +305,12 @@ extension View {
 
 struct QuestionDock: View {
     let session: SessionState
+    @State private var answered: String?
 
     var body: some View {
         DockedCard(session.runtimeState == .known(.waitingForUser) ? session : nil) { asked in
             if let question = asked.answerableQuestion {
-                QuestionCard(session: asked, question: question).id(question.promptID)
+                QuestionCard(session: asked, question: question, answered: $answered).id(question.promptID)
             } else {
                 Callout(.asking, text: asked.question?.displayText ?? asked.detail ?? "", docked: true)
             }

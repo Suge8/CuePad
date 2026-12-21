@@ -146,10 +146,15 @@ private struct CalloutSurface: ViewModifier {
 struct QuestionCard: View {
     let session: SessionState
     let question: Question
+    @Binding var answered: String?
+    @Environment(\.palette) private var palette
 
     var body: some View {
         Callout(.asking, text: question.text, docked: true) {
-            WaitAnswer(session: session, question: question)
+            WaitAnswer(session: session, question: question, answered: $answered)
+        }
+        .overlayPreferenceValue(AnswerArmed.self) { armed in
+            RoundedRectangle(cornerRadius: Radius.field).strokeBorder(palette.signature, lineWidth: 2).opacity(armed ? 1 : 0)
         }
     }
 }

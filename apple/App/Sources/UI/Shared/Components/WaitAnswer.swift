@@ -1,10 +1,14 @@
 import CueStore
 import SwiftUI
 
-/// 一问的答案钮：点按与数字键只答画出来的这一问（`question`），这一问刚出现的一小会儿不认（`settle`）。
+/// 一问的答案钮：点按与数字键只答画出来的这一问（`question`），这一问刚出现的一小会儿不认点按（`settle`）。
+/// Mac 上数字键只在卡"接着键盘"时作答（`armed`，卡上画一圈）：凭空出现的一问自己接；用户正在打字、或它顶替这里刚答掉的那一问（`answered`）时不接，
+/// 要用户点一下卡或按 Tab。打着字的人、连按的人，下一下数字都不该替他批准一条没看过的命令。
 struct WaitAnswer: View {
     let session: SessionState
     let question: Question
+    /// 这个会话在这里最近答掉的那一问
+    @Binding var answered: String?
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
@@ -12,6 +16,9 @@ struct WaitAnswer: View {
     @State private var arrival: Arrival?
     #if os(macOS)
     @FocusState private var keyboard: Bool
+    @State private var armed = false
+    /// 焦点是这里替用户放上来的（没接键盘，只为按键不落空、不响），不是用户 Tab 过来的
+    @State private var placed = false
     @PanelCovered private var covered
     #endif
 
@@ -76,18 +83,47 @@ struct WaitAnswer: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
         #if os(macOS)
+        .contentShape(.rect)
+        .onTapGesture { arm() }
         .focusable()
         .focusEffectDisabled()
         .focused($keyboard)
         .yieldsFocusWhenCovered($keyboard)
-        .onAppear { keyboard = !covered }
+        .preference(key: AnswerArmed.self, value: keyboard && armed)
+        .task { await takeKeyboard() }
+        .onChange(of: keyboard) { _, now in
+            if !now { armed = false } else if placed { placed = false } else { armed = true }
+        }
+        .onKeyPress(.tab, phases: .down) { _ in
+            guard !armed else { return .ignored }
+            arm()
+            return .handled
+        }
         .onKeyPress(characters: .decimalDigits, phases: .down) { press in
+            guard armed else { return .handled }
             guard let number = Int(press.characters), values.indices.contains(number - 1) else { return .ignored }
             answer(values[number - 1])
             return .handled
         }
         #endif
     }
+
+    #if os(macOS)
+    private func arm() {
+        armed = true
+        keyboard = true
+    }
+
+    /// 出现后等一拍再定：回复框在同一次更新里让位，等它交出焦点，才看得出用户是不是在别的输入框里打字。
+    private func takeKeyboard() async {
+        await Task.yield()
+        guard !covered, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
+        let typing = !services.settings.replyDraft(for: session.id).isEmpty(accepting: .reply)
+        let follows = answered != nil && answered != question.promptID
+        if typing || follows { placed = true } else { armed = true }
+        keyboard = true
+    }
+    #endif
 
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
@@ -119,6 +155,7 @@ struct WaitAnswer: View {
 
     private func answer(_ value: AnswerValue) {
         guard let promptID = question.promptID, !answering, let arrival, arrival.promptID == promptID, arrival.at.duration(to: .now) >= Self.settle else { return }
+        answered = promptID
         withAnimation(Motion.fade) { pending = Pending(promptID: promptID, value: value) }
         Task {
             do {
@@ -129,4 +166,10 @@ struct WaitAnswer: View {
             }
         }
     }
+}
+
+/// 答案卡接着键盘（数字键作答）时，卡外画一圈（`QuestionCard`）
+struct AnswerArmed: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
