@@ -211,6 +211,31 @@ import Testing
     }
   }
 
+  /// 审查 review-sync 第九轮发现 4：上面那两种先后里原卡留在回收站，但两台各多出一张写着旧名字、标着"两个版本"的灵感卡：两边正文不同就建
+  /// 冲突副本，不管输的那一边是真改过还是只拿着旧内容。现在只给真改过内容的那一边留副本。
+  @Test(arguments: [false, true])
+  func 清空标题再删掉_另一台只调过顺序_旧名字不以冲突副本出现(orderFirst: Bool) async throws {
+    let task = try await mac.store.createTask("草稿")
+    let other = try await mac.store.createTask("别的")
+    try await devices.sync()
+
+    try await phone.store.moveCard(task.id, to: .top(project: task.projectID), after: other.id)
+    if orderFirst { try await devices.push(phone) }
+    await nextMillisecond()
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await mac.store.trashCard(task.id)
+    try await devices.push(mac)
+    try await devices.pull(phone)
+    try await devices.sync()
+
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let original = try await rig.store.card(task.id)
+      let copies = try RawDB(rig.fixture.url).rows("SELECT id, quote(conflictOf), quote(todoAt) FROM cards WHERE body = '草稿' AND deletedAt IS NULL")
+      #expect(original?.deletedAt != nil, "\(name)：原卡回来了")
+      #expect(copies.isEmpty, "\(name)：多出 \(copies.count) 张写着旧名字的卡（id, conflictOf, todoAt）：\(copies)")
+    }
+  }
+
   /// 卡在升到第 111 步之前就同步过：去掉第 111 步加的两列、退回第 110 版，重开库，升级照真的那样跑一遍。
   private func upgradedFrom110(_ rigs: [Rig]) throws {
     for rig in rigs {

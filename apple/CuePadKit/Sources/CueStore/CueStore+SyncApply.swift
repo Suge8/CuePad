@@ -164,9 +164,7 @@ extension CueStore {
       let winner = content ?? newer
       var merged = Self.mergingSessionBinding(local: local, remote: remote, into: winner)
       if merged != newer || content != nil {
-        if content == nil, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody {
-          try insertConflictCopy(of: winner == remote ? local : remote, keeping: winner)
-        }
+        if content == nil { try keepLosingEdit(local: local, remote: remote, remoteWins: winner == remote) }
         if merged != remote { merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1) }
         try overwrite(merged)
         try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
@@ -197,9 +195,7 @@ extension CueStore {
     if let pushed, remote.modifiedAt <= pushed { return try setMetadata(remote, systemFields, pushed: pushed) }
 
     let remoteWins = remote.modifiedAt >= local.modifiedAt
-    if table == .cards, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody {
-      try insertConflictCopy(of: remoteWins ? local : remote, keeping: remoteWins ? remote : local)
-    }
+    if table == .cards { try keepLosingEdit(local: local, remote: remote, remoteWins: remoteWins) }
     if remoteWins {
       try overwrite(remote)
       try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
@@ -273,6 +269,14 @@ extension CueStore {
 
   private func repairCardTree(touching changed: Set<UUID>) throws {
     try apply(try CardLinks(db).repairs(touching: changed))
+  }
+
+  /// 后写的赢、两边正文不同时，输的那一边真的改过内容（本机的：`contentChangedHere`；拉到的：`contentChangedThere`，与"有内容的赢"同一个认法）
+  /// 才给它留一份冲突副本（"两个版本"）；只拿着旧内容的那一边（只调过顺序、换过项目、标过完成）没有东西会丢。
+  private func keepLosingEdit(local: SyncRow, remote: SyncRow, remoteWins: Bool) throws {
+    guard let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody,
+      try remoteWins ? contentChangedHere(local) : contentChangedThere(remote) else { return }
+    try insertConflictCopy(of: remoteWins ? local : remote, keeping: remoteWins ? remote : local)
   }
 
   private func insertConflictCopy(of loser: SyncRow, keeping winner: SyncRow) throws {
