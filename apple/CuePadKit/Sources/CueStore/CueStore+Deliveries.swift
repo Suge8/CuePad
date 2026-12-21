@@ -38,8 +38,9 @@ extension CueStore {
     _ content: String, to target: SendTarget, on host: String, mode: DeliveryMode, card: UUID? = nil, cue: Bool, id: UUID = UUID()
   ) throws -> DeliveryRequest {
     guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankDeliveryContent }
-    // 带的卡已不在（删了、清了）就当没带："重发"先撤回没送到的那句，为它建的空任务随之删掉，新的一句照旧带着那张卡的编号
-    var card = try card.flatMap { id in try find(Card.self, id).flatMap { $0.deletedAt == nil ? id : nil } }
+    // 对会话说的话带的卡已不在（删了、清了）就当没带："重发"先撤回没送到的那句，为它建的空任务随之删掉，新的一句照旧带着那张卡的编号。
+    // 撤回不在此列：删卡时撤开会话请求的那条撤回带的正是刚删的这张（`settleWithdrawal`）
+    var card = DeliveryMode.spoken.contains(mode) ? try card.flatMap { id in try find(Card.self, id).flatMap { $0.deletedAt == nil ? id : nil } } : card
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
       try requireSessionAvailable(session)
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
