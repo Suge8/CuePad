@@ -49,13 +49,27 @@ extension CueStore {
     return nil
   }
 
-  /// "空任务"只有这一个定义：没做完、正文去掉空白后为空（只有一张图不算空）、没有任何子卡（含回收站里的、灵感）、没置顶、没有 Cue 定时的顶层任务。
+  /// 一张卡"有内容"只有这一个定义：它自己的（`ownContent`：正文去掉空白后不空，只有一张图也算；置顶），
+  /// 或挂在它上面的（`attachedContent`：任何子卡，含回收站里的、灵感；有效的 Cue 定时）。
+  /// 判空任务（`emptyTask`）、合并时有内容的一边赢（`keepingContent`）、救回删掉的空父任务（`restoreEmptiedParents`）、回收站列表都读它。
+  /// 参数是 SQL 表达式：表里的列，或合并时绑定的另一版的值。
+  static func hasContent(id: String, body: String, pinned: String) -> String {
+    "(\(ownContent(body: body, pinned: pinned)) OR \(attachedContent(id: id)))"
+  }
+
+  static func ownContent(body: String, pinned: String) -> String {
+    "(TRIM(COALESCE(\(body), ''), char(32, 9, 10, 13)) <> '' OR COALESCE(\(pinned), 0) = 1)"
+  }
+
+  static func attachedContent(id: String) -> String {
+    """
+    (EXISTS (SELECT 1 FROM cards k WHERE k.parentID = \(id)) OR EXISTS (SELECT 1 FROM cueLines WHERE taskID = \(id) AND \(scheduled)))
+    """
+  }
+
+  /// 空任务：没有内容（`hasContent`）的顶层任务。
   static func emptyTask(_ alias: String) -> String {
-    """
-    (\(alias).parentID IS NULL AND \(alias).isPinned = 0 AND TRIM(\(alias).body, char(32, 9, 10, 13)) = ''
-      AND NOT EXISTS (SELECT 1 FROM cards k WHERE k.parentID = \(alias).id)
-      AND NOT EXISTS (SELECT 1 FROM cueLines WHERE taskID = \(alias).id AND \(scheduled)))
-    """
+    "(\(alias).parentID IS NULL AND NOT \(hasContent(id: "\(alias).id", body: "\(alias).body", pinned: "\(alias).isPinned")))"
   }
 
   /// 被同一条会话上一件有名的没做完任务盖住的空任务（`emptyTask`）：宿主还没收（`dropShadowedEmptyTasks`）、宿主不在线时，

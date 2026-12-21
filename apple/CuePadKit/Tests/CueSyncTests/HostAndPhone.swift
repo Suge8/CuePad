@@ -35,6 +35,23 @@ struct HostAndPhone {
     }
   }
 
+  /// 宿主上一条干过活、有一件自己的空任务的会话，两边都已同步。
+  func sessionWithItsTask(_ id: String = "s1", timing: ManualTiming) async throws -> UUID {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: timing.timing)
+    try await recorder.update(sessionID: id, state: .thinking, title: "会话")
+    try await recorder.update(sessionID: id, state: .settled)
+    guard let empty = try await mac.store.sessionOwners([id])[id]?.task.id else { throw CueStoreError.notFound }
+    try await sync()
+    return empty
+  }
+
+  /// 宿主把一件有名任务挂到会话上，随即把那件空的收进回收站。
+  func hostBindsNamedTask(_ id: String = "s1") async throws -> UUID {
+    let named = try await mac.store.createTask("登录页白屏")
+    try await mac.store.bindSession(id, to: named.id)
+    return named.id
+  }
+
   func openTasks(of session: String, on rig: Rig) async throws -> [Card] {
     try await rig.store.tasks(.todo, .inProgress).flatMap(\.tasks).filter { $0.piSessionID == session }
   }
