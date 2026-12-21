@@ -41,9 +41,10 @@ extension Schema {
   static let markWrites = stamped("marks", when: ["modifiedAt"])
 
   /// Mac 本机记的这一轮点开过的详情（`openedSteps`）只有这一轮落成回答时用得上：会话结束、被打断收尾、换到另一台 Mac 之后
-  /// 这台不再读到它的新记录，那一栏也就没人清。不论哪条路径（本机收尾、同步来的别台那一版）改了状态或所在的 Mac，都经过这里。
+  /// 这台不再读到它的新记录，那一栏也就没人清。不论哪条路径（本机收尾、同步来的别台那一版）改了状态或所在的 Mac，都经过这里；
+  /// 写这一栏时也看一次：已结束的会话上，没落成回答的那一轮照样摆着、照样能点开。
   static let openedStepsCleared = """
-    CREATE TRIGGER piSessionStates_openedSteps_cleared AFTER UPDATE OF state, hostID ON piSessionStates
+    CREATE TRIGGER piSessionStates_openedSteps_cleared AFTER UPDATE OF state, hostID, openedSteps ON piSessionStates
       WHEN new.openedSteps IS NOT NULL AND (new.state IN (\(sqlList(WorkState.closed))) OR new.hostID IS NOT old.hostID)
       BEGIN UPDATE piSessionStates SET openedSteps = NULL WHERE rowid = new.rowid; END;
     """

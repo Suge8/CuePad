@@ -21,7 +21,7 @@ extension AppServices {
         while true {
             guard let found = try await store.stepCalls(step) else { throw SendError.stepGone }
             let fetched = try await detail(found.calls, found.session)
-            switch try await store.fillStep(step, calls: found.calls, with: fetched) {
+            switch try await store.fillStep(step, calls: found.calls, with: fetched, on: request.hostID) {
             case .written: if case .running = step { return .fetched(fetched) } else { return .succeeded }
             case .changed: continue
             case .gone: throw SendError.stepGone

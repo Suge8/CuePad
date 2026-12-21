@@ -80,7 +80,9 @@ extension CueStore {
     }
   }
 
-  public func fillStep(_ step: StepAddress, calls: [String], with detail: ToolCallDetail) throws -> StepWrite {
+  /// `host`：办这次请求的 Mac。在跑的一步只在会话就在它上面时记进本机那一栏（`openedSteps`）：手机按旧数据发给会话原来那台时，
+  /// 那台记下的没人清（`Schema.openedStepsCleared` 只认得出状态与所在的 Mac 变了）
+  public func fillStep(_ step: StepAddress, calls: [String], with detail: ToolCallDetail, on host: String) throws -> StepWrite {
     try write {
       switch step {
       case .answered(let message, let item):
@@ -99,7 +101,8 @@ extension CueStore {
           if index == opened.items.count { opened.items.append(place.tools.items[place.index]) }
           opened.open(index, with: detail, at: stamp)
           opened.items.removeAll { $0.detail == nil }
-          try db.run("UPDATE piSessionStates SET openedSteps = ? WHERE id = ?", [opened.stored, SessionState.recordID(sessionID: session)])
+          try db.run(
+            "UPDATE piSessionStates SET openedSteps = ? WHERE id = ? AND hostID = ?", [opened.stored, SessionState.recordID(sessionID: session), host])
         case .answer(let message):
           place.tools.open(place.index, with: detail, at: stamp)
           try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [place.tools.stored, stamp, message])

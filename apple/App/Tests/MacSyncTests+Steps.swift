@@ -31,7 +31,7 @@ import Testing
     let mac: TestApp
     let phone: TestApp
     let log: SessionFile
-    let macReads: MacReading
+    var macReads: MacReading
     private var pulling: Task<Void, Never>?
 
     init() async throws {
@@ -166,6 +166,23 @@ extension MacSyncTests {
         #expect(answer.tools?.details == [first, nil, second], "点开过的各在各的步上，没点开的不带")
         let left = try RawDB(rig.mac.services.location.databaseURL).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's'").first?[0]
         #expect(left == "NULL", "这一轮落成后 Mac 本机那一栏清空")
+    }
+
+    @Test func Mac在这一轮中途重启_点开过的照样并到回答上() async throws {
+        let rig = try await StepRig()
+        defer { await rig.stop() }
+        try rig.log.user("跑一遍测试")
+        try rig.log.tool("bash", id: "b1", arguments: ["command": "swift test"], output: "12 个用例全过")
+        try await rig.macReads.read()
+        let ran = try await rig.open(0, in: "在跑") { $0.items.count == 1 }
+
+        rig.macReads = MacReading(rig.mac, file: rig.log.url)
+        try rig.log.reply("测试全过")
+        try await rig.macReads.read()
+        let answer = try await rig.answer { $0.text == "测试全过" }
+        #expect(answer.tools?.details == [ran], "从头重新读这个会话文件，本机那一栏还在，照样并到回答上")
+        let left = try RawDB(rig.mac.services.location.databaseURL).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's'").first?[0]
+        #expect(left == "NULL")
     }
 
     @Test func 手机连着点开很多大输出的步_每份随答复回来_会话记录不带_落成回答时带着最近点开的且不超预算() async throws {

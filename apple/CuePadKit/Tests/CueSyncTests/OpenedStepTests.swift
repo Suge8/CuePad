@@ -54,7 +54,7 @@ import Testing
     try await StateRecorder(store: walk.mac.store, hostID: "mac", timing: clock.timing).update(sessionID: "s1", state: .thinking, title: "会话")
     try await walk.running(10)
     for index in 0..<opening {
-      _ = try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c\(index)"]), calls: ["c\(index)"], with: ToolCallDetail(output: fullOutput(index)).fitted())
+      _ = try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c\(index)"]), calls: ["c\(index)"], with: ToolCallDetail(output: fullOutput(index)).fitted(), on: "mac")
     }
     _ = try await walk.push()
     var sent = 0
@@ -80,7 +80,7 @@ import Testing
     let mac = StateRecorder(store: link.a.store, hostID: "mac", timing: clock.timing)
     try await mac.update(sessionID: "s1", state: .tool, title: "会话")
     try await Walk(mac: link.a).running(1)
-    _ = try await link.a.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: fullOutput(0)).fitted())
+    _ = try await link.a.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: fullOutput(0)).fitted(), on: "mac")
     func opened() throws -> String? { try RawDB(link.a.fixture.url).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's1'").first?[0] }
     #expect(try opened() != "NULL", "前提：Mac 本机记下了点开的那份")
 
@@ -94,6 +94,17 @@ import Testing
     #expect(try opened() == "NULL")
   }
 
+  /// 已结束、最后一轮没落成回答的会话：那一轮在手机上照样摆着、照样能点开，Mac 照样取；状态与所在的 Mac 都不再变，记下的就没人清
+  @Test func 已结束的会话上点开没落成的那一轮里的一步_本机那一栏不留东西() async throws {
+    let walk = Walk(mac: try Rig())
+    let recorder = StateRecorder(store: walk.mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .tool, title: "会话")
+    try await walk.running(1)
+    try await recorder.end(sessionID: "s1")
+    #expect(try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: "输出"), on: "mac") == .written)
+    #expect(try RawDB(walk.mac.fixture.url).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's1'").first?[0] == "NULL")
+  }
+
   /// 一个字符可以带任意多个组合符：按字符数截，这样的一份自己就过 1MB
   @Test func 一份详情自己就很大时_回答那条记录带的详情仍不超过预算() async throws {
     let walk = Walk(mac: try Rig())
@@ -105,7 +116,7 @@ import Testing
     try await walk.mac.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [answer], recap: Recap()))
     let heavy = String(repeating: "a" + String(repeating: "\u{0301}", count: 60), count: 8_000)
     let detail = ToolCallDetail(command: heavy, diff: heavy, output: heavy).fitted()
-    #expect(try await walk.mac.store.fillStep(.answered(message: answer.id, item: 0), calls: ["c0"], with: detail) == .written)
+    #expect(try await walk.mac.store.fillStep(.answered(message: answer.id, item: 0), calls: ["c0"], with: detail, on: "mac") == .written)
     _ = try await walk.push()
     let record = try #require(try await walk.cloud.records([walk.mac.recordID(answer.id)]).first)
     let tools = try #require(record.encryptedValues["tools"] as String?)
