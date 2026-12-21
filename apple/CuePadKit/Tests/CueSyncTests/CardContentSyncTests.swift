@@ -310,4 +310,33 @@ import Testing
       #expect(card?.deletedAt != nil, "\(name)：删掉的任务回来了：\(String(describing: card?.body))")
     }
   }
+
+  /// 审查 review-sync 第九轮发现 3：S2 的另一种先后。手机改那一步后先推、还没拉到删除（回到网上时推与拉各走各的），这时一台新装的设备
+  /// 第一次同步：它拉到"删掉的空父任务 + 指着它的一步"，先救回、后提上层，删掉的父任务在三台上被救回。
+  /// 接受（第十轮）：窗口是从手机推上去到任何一台已知删除的设备拉到那一步为止，通常几秒。
+  @Test func 删掉没标题带一步的任务_手机改了那一步先推后拉_新装的设备这时第一次同步_不复活() async throws {
+    let parent = try await mac.store.createTask("草稿")
+    let step = try await mac.store.createTask("先复现", under: parent.id)
+    try await mac.store.updateCard(parent.id) { $0.body = "" }
+    try await devices.sync()
+
+    try await mac.store.trashCard(parent.id)
+    try await devices.push(mac)
+    await nextMillisecond()
+    try await phone.store.updateCard(step.id) { $0.body = "先复现（手机上改）" }
+    try await devices.push(phone)
+    try await devices.push(phone)
+
+    let ipad = try Rig(timing: .system, host: nil)
+    try await devices.pull(ipad)
+    try await devices.push(ipad)
+    try await devices.sync()
+    try await devices.pull(ipad)
+
+    var cards: [(String, Card?)] = []
+    for (name, rig) in [("mac", mac), ("phone", phone), ("ipad", ipad)] { cards.append((name, try await rig.store.card(parent.id))) }
+    withKnownIssue("接受：新设备第一次同步正好落在手机推了那一步、还没拉到删除的几秒里，删掉的父任务被救回") {
+      for (name, card) in cards { #expect(card?.deletedAt != nil, "\(name)：用户删掉的任务被救回来了") }
+    }
+  }
 }
