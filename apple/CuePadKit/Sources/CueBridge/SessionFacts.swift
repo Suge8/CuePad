@@ -74,7 +74,11 @@ struct SessionFacts {
         return (.settled, nil)
     }
 
-    var question: Question? { questions.first ?? standingQuestion }
+    var question: Question? {
+        guard var first = questions.first else { return standingQuestion }
+        first.behind = questions.count > 1 ? questions.count - 1 : nil
+        return first
+    }
 
     mutating func publish(to session: inout Session, at now: Date = .now) {
         let (state, detail) = state
@@ -158,7 +162,8 @@ enum PermissionWording {
         case once
         /// 这一次与总是都给：列“允许、总是允许、拒绝”
         case both
-        /// 只给总是（`said` 是对方自己对这一项的说法）：列“总是允许、拒绝”，问题里写明允许就是以后都允许。点下去的是什么，按钮上就写什么
+        /// 只给总是（`said` 是对方自己对这一项的说法）：列“拒绝、总是允许”，问题里写明允许就是以后都允许。点下去的是什么，按钮上就写什么；
+        /// 拒绝在前，同是否题（数字键 1 是拒绝）：不假思索按下的 1 不该让同类请求以后都不再问
         case alwaysOnly(said: String?)
     }
 
@@ -177,7 +182,7 @@ enum PermissionWording {
         switch allows {
         case .once: return Question(promptID: promptID, kind: .confirm, text: text)
         case .both: return Question(promptID: promptID, kind: .select, text: text, options: [allowOnce, allowAlways, reject])
-        case .alwaysOnly: return Question(promptID: promptID, kind: .select, text: text, options: [allowAlways, reject])
+        case .alwaysOnly: return Question(promptID: promptID, kind: .select, text: text, options: [reject, allowAlways])
         }
     }
 

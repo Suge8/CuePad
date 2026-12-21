@@ -31,6 +31,10 @@ extension MacSyncTests {
         ]
         for c in cases {
             let ext = try await rig.host.connect(c.ref, cwd: "/work/app", busy: true)
+            if c.ref == "answer" {
+                try await rig.runtimeRecorder(on: host).update(
+                    sessionID: "answer", state: .waitingForUser, title: "app", question: Question(promptID: "p-1", kind: .select, text: "要覆盖吗？", options: ["覆盖"]))
+            }
             let done = try await awaitFinished(try await c.request().id)
             #expect(done.status == .known(.succeeded), "\(c.ref)")
             #expect(ext.received == [c.received], "\(c.ref)")

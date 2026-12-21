@@ -253,6 +253,14 @@ enum DebugHooks {
         #endif
     }
 
+    /// 窗口在人眼前、接着键盘：App 在前台且它是 key。本机构建一律在后台（`keepsBehind`），`-CuePadActsFront YES` 时当它在前台
+    static func inFront(_ window: NSWindow) -> Bool {
+        #if DEBUG
+        if args.driveOpts.actsFront { return true }
+        #endif
+        return NSApp.isActive && window.isKeyWindow
+    }
+
     /// 隔离模式下的更新器：`-CuePadScene update` 给一个演示用的（下好一版，点了不真装），其余没有。
     static var updater: (any AppUpdater)? {
         #if DEBUG

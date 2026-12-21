@@ -10,12 +10,18 @@ struct SessionDock: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    /// 这一页最近答掉的那一问：顶替它冒出来的下一问不自己接数字键（`WaitAnswer`）。回复框里写字作答的也算；
+    /// 只在他自己说了话、会话歇下时清（别处开新的一轮前会话先歇下）。两条批准之间 Agent 常跑一下工具，不按"离开等回答"清；
+    /// 也不按开工时刻（`turnStartedAt`）清：Pi 的开工时刻是模型每一回的，一轮里调完工具再请求一次就变，清了连按的口子又开了
+    @State private var answered: String?
+
+    private var resting: Bool { !session.runtimeState.isWorking && session.runtimeState != .known(.waitingForUser) }
 
     var body: some View {
         let deliveries = digest?.deliveries ?? [], messages = digest?.messages ?? [], speech = services.speech
         let endIssue = MacDelivery.endProgress(deliveries, at: speech), config = digest?.config(at: speech)
         VStack(spacing: 0) {
-            QuestionDock(session: session)
+            QuestionDock(session: session, answered: $answered)
             FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
             DockedCard(endIssue?.unconfirmedReason) { reason in
                 Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)"), docked: true) { recoverEnd }
@@ -35,10 +41,14 @@ struct SessionDock: View {
                     previews: digest?.previews ?? [],
                     cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
                     revealNote: revealNote,
-                    sent: sent)
+                    sent: {
+                        answered = session.answerableQuestion?.promptID
+                        sent()
+                    })
                 .equatable()
             }
         }
+        .onChange(of: resting) { if resting { answered = nil } }
     }
     private var recoverEnd: some View {
         Group {
