@@ -102,7 +102,7 @@ extension OpenCodeRuntime {
         if changed { publish(sessionID) }
     }
 
-    private func change(
+    func change(
         _ sessionID: String, _ connection: Connection, activeAt: Date? = nil, publishing: Bool = true, _ body: (inout Tracked) -> Void
     ) async {
         guard var tracked = sessions[sessionID] else { return }

@@ -31,9 +31,10 @@ final class WideColumnController: UIHostingController<AnyView> {
         self.focus = focus
         self.workspace = workspace
         super.init(rootView: AnyView(EmptyView()))
-        // 只认容器的安全区(键盘不认:块排在窗口的键盘安全区里,键盘升起时整块变矮)。块的下沿伸到窗口下缘（`reachesWindowBottom`），
-        // 横条那一截照它在窗口里盖住多少算成页的下安全区：回复框停在横条上方，对话滚到窗口下缘、在横条后面透出来（同手机）
-        safeAreaRegions = .container
+        // 主区的块只认容器的安全区(键盘不认:块排在窗口的键盘安全区里,键盘升起时整块变矮)。块的下沿伸到窗口下缘（`reachesWindowBottom`），
+        // 横条那一截照它在窗口里盖住多少算成页的下安全区：回复框停在横条上方，对话滚到窗口下缘、在横条后面透出来（同手机）。
+        // Cue 那一块连键盘也认，自己不变高（`CueDock`）：块变高是另一个托管视图里的事，带不过键盘的动画，玻璃一帧跳到位；在这里认，回复框跟着键盘走
+        safeAreaRegions = pane ? .container : .all
     }
     @MainActor required dynamic init?(coder: NSCoder) { nil }
 

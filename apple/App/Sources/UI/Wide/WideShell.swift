@@ -9,7 +9,7 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
     let inset: (_ sizes: WideMetrics, _ index: Int) -> EdgeInsets
     @ViewBuilder let rail: (_ sizes: WideMetrics, _ width: CGFloat) -> Rail
     @ViewBuilder let tools: (WideMetrics) -> Tools
-    @ViewBuilder let cue: (_ fits: Bool, _ geometry: GeometryProxy) -> Cue
+    @ViewBuilder let cue: (_ fits: Bool) -> Cue
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -35,9 +35,7 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
             }
             .readerHidden(covered)
             .overlay {
-                CueDock(sizes: sizes, width: geometry.size.width, focus: focus) {
-                    cue($0, geometry)
-                }
+                CueDock(sizes: sizes, width: geometry.size.width, focus: focus, column: cue)
             }
             .reportsWideFits(sizes, to: workspace)
         }
