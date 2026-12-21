@@ -105,7 +105,7 @@ extension SessionProcess {
 }
 
 /// 盯一个目录里的增删改名（kqueue），在主线程回调；`gone` 为 true 是目录本身被删或挪走了，这个盯着的不会再有事件。
-/// 盯上（kqueue 注册生效，晚于 init，见 `FileFollower` 的 `arm`）时也回调一次：之前的变化没有事件，要从这里起看一遍目录。
+/// 盯上（kqueue 注册生效：resume 之后异步完成，见 `FileFollower` 的 `arm`）时也回调一次：注册生效前的变化没有事件，要从这里起看一遍目录。
 /// 不用 FSEvents：fseventsd 转发的事件实测晚到 0.4 到 20 多秒，后台起的、唤醒的会话都要等它才上桥。
 @MainActor
 final class DirectoryWatcher {

@@ -90,8 +90,9 @@ final class FileFollower: Sendable {
             source.setEventHandler { [self, unowned source] in
                 if isFile && source.data.isDisjoint(with: [.delete, .rename]) { continuation.yield(path) } else { descend(path) }
             }
-            // resume 之后 kqueue 的注册是异步的，排在这个队列上当前这块之后才做；注册前打开的这一层被删、换掉，
-            // 或底下建出了更深的一层，都没有事件，丢了就一直盯着一个已经不在的目录。注册生效时再看一遍，不是此刻最深的那个文件就重盯
+            // kqueue 的注册在 resume 之后由别的线程异步完成，何时完成不保证；注册生效前打开的这一层被删、换掉，底下建出了更深的一层，
+            // 或文件被追加，都没有事件：会一直盯着一个已经不在的目录，追加的那段读不到。能保证的只是注册回调在注册之后才跑：在那里再看一遍，
+            // 不是此刻最深的那个文件就重盯，盯的是文件就报一次
             source.setRegistrationHandler { [self] in
                 let now = Self.watchable(path)
                 defer { close(now.descriptor) }
