@@ -236,6 +236,27 @@ import Testing
     }
   }
 
+  /// S1 的另一支（审查 review-sync 第九轮指出没有用例守着）：Mac 上清空标题再删掉，手机离线时调过它的顺序、又在它下面加了一步，先拉。
+  /// 本机在它下面新建、还没推出去的一步也算改过内容：手机上那件当场留着、那一步就在它下面，不先删掉、等那一步推上去再被救回。
+  @Test func 清空标题再删掉_另一台离线时调过顺序又在它下面加了一步_手机先拉_当场留着() async throws {
+    let task = try await mac.store.createTask("草稿")
+    let other = try await mac.store.createTask("别的")
+    try await devices.sync()
+    try await phone.store.moveCard(task.id, to: .top(project: task.projectID), after: other.id)
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    await nextMillisecond()
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await mac.store.trashCard(task.id)
+    try await devices.push(mac)
+    try await devices.pull(phone)
+    #expect(try await phone.store.card(task.id)?.deletedAt == nil, "手机上刚在它下面加了一步，那件被删了")
+    try await devices.sync()
+    for (name, rig) in [("mac", mac), ("phone", phone)] {
+      let (kept, child) = (try await rig.store.card(task.id), try await rig.store.card(step.id))
+      #expect(kept?.deletedAt == nil && child?.parentID == task.id, "\(name)：那一步不在它下面")
+    }
+  }
+
   /// 卡在升到第 111 步之前就同步过：去掉第 111 步加的两列、退回第 110 版，重开库，升级照真的那样跑一遍。
   private func upgradedFrom110(_ rigs: [Rig]) throws {
     for rig in rigs {
