@@ -124,8 +124,8 @@ final class DirectoryWatcher {
         }
         source.setRegistrationHandler {
             let now = open(directory.path, O_EVTONLY)
-            defer { close(now) }
-            let gone = !isSameFile(now, descriptor)
+            let gone = now >= 0 ? !isSameFile(now, descriptor) : isMissing(errno)
+            close(now)
             MainActor.assumeIsolated { onChange(gone) }
         }
         source.setCancelHandler { close(descriptor) }
