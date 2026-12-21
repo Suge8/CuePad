@@ -38,6 +38,10 @@ extension CueKeeper {
                 id: id, brain: brain, pinned: memory.pinned.map(\.id), startedAt: now, failures: failures))
             Task { for await event in brain.events { input.yield(.brain(id, event)) } }
             Self.log.notice("Cue 第 \(id) 个班次开始（\(runtime.rawValue, privacy: .public)）")
+        } catch HostedSessionError.modelUnusable(let why) {
+            guard let settings = brainSettings, let reverted = await revertUnusable(settings, why: why) else { return await broke(ShownText.verbatim(why)) }
+            await say(.cue, reverted)
+            await startShift(failures: failures)
         } catch {
             await broke(ShownText(error))
         }
@@ -133,6 +137,13 @@ extension CueKeeper {
         case .failed(let raw):
             updateShift { $0.turn?.round.failure = raw }
             trouble = CueHealth.Failure(at: now, text: raw)
+            let summary = ErrorSummary(raw)
+            if let settings = brainSettings, let model = settings.model, summary.refuses(model: model),
+               let reverted = await revertUnusable(settings, why: summary.line) {
+                updateShift { $0.turn?.replay = true }
+                if let turn, turn.answersYou { await reply(reverted, in: turn) } else { await say(.cue, reverted) }
+                return
+            }
             if let switched = await failOver(raw) {
                 updateShift {
                     $0.retiring = true
@@ -141,7 +152,6 @@ extension CueKeeper {
                 if let turn, turn.answersYou { await reply(switched, in: turn) } else { await say(.cue, switched) }
                 return
             }
-            let summary = ErrorSummary(raw)
             if let woke = turn?.selfStarted, firstError(woke), !Self.blocking(summary) { return }
             if let turn, !Self.retriesLater(turn, after: raw) { return }
             guard !stuck, summary.line != toldFailure else { return }
@@ -153,7 +163,9 @@ extension CueKeeper {
             guard var finished = turn else { return }
             let reply = finished.writesReply ? finished.speaking?.text : nil
             let said = reply?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-            if finished.round.failure == nil, !said, finished.round.calls.isEmpty, !finished.delivered.isEmpty { finished.round.failure = Self.noAnswer }
+            // 没说话时，收下的每句话都要有一次在它之后、成功、他看得到的调用（`CueTools.shows`）才算答了
+            let shown = Set(finished.round.calls.filter { !$0.failed && CueTools.shows(tool: $0.name, arguments: $0.arguments) }.flatMap(\.requests))
+            if finished.round.failure == nil, !said, !finished.delivered.allSatisfy(shown.contains) { finished.round.failure = Self.noAnswer }
             let later = finished.round.failure.map { Self.retriesLater(finished, after: $0) } ?? false
             if let failure = finished.round.failure, !later,
                !finished.delivered.isEmpty || !stuck && ErrorSummary(failure).line != toldFailure {
@@ -194,6 +206,11 @@ extension CueKeeper {
                     save()
                 }
                 await recovered(!stuck)
+                if let settings = brainSettings {
+                    var worked = progress.worked ?? [:]
+                    worked[settings.runtime.rawValue] = settings.model
+                    progress.worked = worked
+                }
                 await markTold(finished.round)
                 await advanceBaseline(from: finished.mark, seen: finished.round.startedAt)
             }

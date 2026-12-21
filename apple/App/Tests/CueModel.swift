@@ -57,36 +57,54 @@ nonisolated final class CueModel: Sendable {
     }
 
     /// 按种子在任一次请求上失败或空着收尾：每次请求按种子掷一次，四分之一失败，失败里四成是额度用完（不可重试、会换大脑），其余是可重试的出错；
-    /// 另有十分之一既不说话也不调工具就收尾，百分之七只调一次工具（读文件）、拿到结果后不说话就收尾。同一个种子、同样先后的请求，落在同样的位置。`nil` 停下。
+    /// 另有十分之一既不说话也不调工具就收尾，百分之七只读一个文件（他看不到）、百分之五只 tell 一句（他看得到），拿到结果后都不说话就收尾。
+    /// 同一个种子、同样先后的请求，落在同样的位置。`nil` 停下。每种回法出现的次数记在 `drawn`。
     func failing(seed: UInt64?) {
         chaos.withLock { $0 = seed.map { Chaos(random: SeededRandom(seed: $0)) } }
     }
+
+    enum Draw: String, CaseIterable {
+        case quota, error, empty, readSilent, tellSilent
+    }
+
+    private let draws = Mutex<[Draw: Int]>([:])
+    var drawn: [Draw: Int] { draws.withLock { $0 } }
 
     private struct Chaos {
         var random: SeededRandom
         var silentAfterTool = false
 
-        mutating func draw(afterTool: Bool) -> Reply? {
+        mutating func draw(afterTool: Bool) -> (Reply, Draw?)? {
             if afterTool, silentAfterTool {
                 silentAfterTool = false
-                return .say("")
+                return (.say(""), nil)
             }
             let roll = Double.random(in: 0..<1, using: &random)
             switch roll {
-            case ..<0.25: return Double.random(in: 0..<1, using: &random) < 0.4 ? .fail("You have hit your usage limit.") : .fail("bad things happened")
-            case ..<0.35: return .say("")
+            case ..<0.25: return Double.random(in: 0..<1, using: &random) < 0.4 ? (.fail("You have hit your usage limit."), .quota) : (.fail("bad things happened"), .error)
+            case ..<0.35: return (.say(""), .empty)
             case ..<0.42:
                 silentAfterTool = true
-                return .call("read", ["path": "/etc/hosts"])
+                return (.call("read", ["path": "/etc/hosts"]), .readSilent)
+            case ..<0.47:
+                silentAfterTool = true
+                return (.call("tell", ["text": "我先看一眼，晚点说"]), .tellSilent)
             default: return nil
             }
         }
     }
 
+    /// 提供方有的模型：别的像真提供方一样回 404、点名这个模型
+    static let served: Set = ["fake-model", "fake-model-2", "fake-model-3"]
+
     private func script(_ fake: FakeRequest) -> Reply {
+        guard fake.api != .chat || Self.served.contains(fake.model) else {
+            return .fail("The model `\(fake.model)` does not exist or you do not have access to it.", status: 404)
+        }
         let afterTool = ((fake.json["messages"] as? [[String: Any]])?.last?["role"] as? String) == "tool"
-        if let drawn = chaos.withLock({ $0?.draw(afterTool: afterTool) }) {
+        if let (drawn, kind) = chaos.withLock({ $0?.draw(afterTool: afterTool) }) {
             if case .fail = drawn { errorCount.withLock { $0 += 1 } }
+            if let kind { draws.withLock { $0[kind, default: 0] += 1 } }
             return drawn
         }
         let request = fake.json

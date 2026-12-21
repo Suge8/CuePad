@@ -74,13 +74,6 @@ extension AppServices {
         }
     }
 
-    func followNetwork() {
-        let online = NetworkReturns.online()
-        follow {
-            for await online in online where online != self.online { self.online = online }
-        }
-    }
-
     /// 主线程上的部分（后台任务、Pi 连接、全局快捷键）在这里同步做完；返回的等待只涉及不在主线程上的组件
     /// （远程投送执行器、同步），整体最多等 `limit`，自身不需要主线程：退出可能发生在主线程被占住时
     /// （在主线程上的任务里调用 terminate，系统在嵌套的事件循环里等回复，主线程上排队的任务轮不到）。
