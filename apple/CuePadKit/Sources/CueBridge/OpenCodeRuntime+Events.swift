@@ -15,8 +15,9 @@ extension OpenCodeRuntime {
         case "permission.asked":
             guard let sessionID = data.sessionID, let id = data.id else { return }
             let permission = OpenCodePermission(id: id, sessionID: sessionID, action: data.action ?? "", resources: data.resources ?? [])
-            // CuePad 自己的命令行不用你批准（`SessionBrief.runsOnlyCuePad`）：命令是这条权限要的资源，连着几条时各是一项
-            if permission.action == "shell", !permission.resources.isEmpty, permission.resources.allSatisfy(brief.runsOnlyCuePad),
+            // CuePad 命令行里不用批准的命令（`SessionBrief.preapproves`）：命令是这条权限要的资源，连着几条时各是一项
+            if permission.action == "shell", !permission.resources.isEmpty, let directory = sessions[topLevel(sessionID)]?.directory,
+               permission.resources.allSatisfy({ brief.preapproves($0, writable: SessionBrief.writable(in: URL(filePath: directory, directoryHint: .isDirectory))) }),
                (try? await reply("once", to: id, in: sessionID, connection)) != nil { return }
             let question = Self.question(permission)
             await change(topLevel(sessionID), connection, activeAt: event.at) { $0.facts.questions.append(question) }
