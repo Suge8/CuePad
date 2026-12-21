@@ -10,11 +10,6 @@ extension CueStore {
       let previous = try db.first("SELECT state FROM piSessionStates WHERE id = ?", [record.id]) { WorkState(rawValue: $0.text(0)) } ?? nil
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
-      if let notify {
-        var event = record
-        event.runtimeUntil = now
-        record.notify = try push(notify, event)
-      }
       let assignments = SessionState.columns.names.dropFirst()
         .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
         .map { ["turnStartedAt", "turnDelivery", "turnByCue"].contains($0) ? "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))" : "\($0) = excluded.\($0)" }
@@ -29,6 +24,13 @@ extension CueStore {
             WHEN piSessionStates.notify IS NOT NULL AND piSessionStates.state = excluded.state THEN piSessionStates.notify
           END
         """, record.bindings)
+      // 推不推看写进去之后的这一行：这一轮是谁开的（`askedBy`）要连同库里留着的开轮投送一起认（`turnDelivery` 缺省时沿用旧值）
+      if let notify, var event = try find(SessionState.self, record.id) {
+        event.runtimeUntil = now
+        if let push = try push(notify, event) {
+          try db.run("UPDATE piSessionStates SET notify = ?1, modifiedAt = ?2 WHERE id = ?3", [push.rawValue, now, record.id])
+        }
+      }
       if let process = content.process {
         try db.run(
           "INSERT OR REPLACE INTO piProcesses (sessionID, pid, startedAt) VALUES (?, ?, ?)", [sessionID, Int64(process.pid), process.startedAt])

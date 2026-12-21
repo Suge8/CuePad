@@ -68,7 +68,7 @@ extension SessionState {
 
   public func unreadUntil(_ marks: SessionMarks?) -> Date { unreadSince(marks).addingTimeInterval(Self.unreadWindow) }
 
-  private func unreadSince(_ marks: SessionMarks?) -> Date { max(stateSince, marks?.unread ?? .distantPast) }
+  private func unreadSince(_ marks: SessionMarks?) -> Date { max(settledForAsker ? .distantPast : stateSince, marks?.unread ?? .distantPast) }
 
   public func canMarkUnread(_ marks: SessionMarks?, at now: Date) -> Bool { isSettledReply && !isUnread(marks, at: now) }
 

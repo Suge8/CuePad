@@ -121,6 +121,10 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     return answeredAt >= turnStartedAt
   }
 
+  /// 别的会话问出来的那一轮正常歇下：这一停归发问方读回（`cuepad ask --reply`），不论 Cue 值不值班，都不留给你、不推"做完了"、
+  /// 不算新回复、不叫 Cue 接着推。这一轮停下来问它的用户、出错、被打断照常报。
+  var settledForAsker: Bool { askedBy != nil && state == .known(.settled) }
+
   public func answered(since requestedAt: Date) -> Bool {
     guard let turnStartedAt else { return false }
     return turnStartedAt > requestedAt && answered

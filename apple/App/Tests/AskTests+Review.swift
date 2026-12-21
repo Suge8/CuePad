@@ -80,5 +80,16 @@ extension AskTests {
         let waited = ContinuousClock.now - started
         #expect(answer["status"] as? String != "working", "停下了却报还在做，等了 \(waited)：\(answer)")
     }
+
+    /// Cue 不值班：同伴问出的一轮歇下照样给他推"做完了"（notify），他没开这一轮
+    @Test func 审_Cue不值班时_同伴问出的一轮歇下不给他推做完了() async throws {
+        let sessions = try await hosted("asker", "target")
+        try await userTalks("问问它", to: "asker")
+        _ = try await agentRuns("ask", "target", "好了吗？", "--json", in: "asker").json()
+        try await eventually("对方收到") { sessions["target"]?.messages.count == 1 }
+        try answers("好了", in: "target")
+        let state = try #require(try await eventually(services.store, { try $0.sessionState("target") }) { $0?.answered == true && $0?.askedBy == "asker" })
+        #expect(state.notify == nil, "同伴问出的一轮歇下推给了他：\(String(describing: state.notify))")
+    }
 }
 #endif

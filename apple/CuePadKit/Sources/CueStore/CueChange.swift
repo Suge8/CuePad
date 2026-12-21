@@ -36,9 +36,8 @@ extension SessionState {
     left.contains { $0.holds(for: self) } || stopsWithYou(CueTier.of(self, chosen: tiers))
   }
 
-  /// 别的会话问出来的那一轮停下归发问方读回（`cuepad ask --reply`），不留给你。
   private func stopsWithYou(_ tier: CueTier) -> Bool {
-    guard askedBy == nil, let stop = state.known, Self.leftStops.contains(stop), !reachesCue(tier) else { return false }
+    guard !settledForAsker, let stop = state.known, Self.leftStops.contains(stop), !reachesCue(tier) else { return false }
     return stop != .settled || answered
   }
 

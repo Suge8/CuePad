@@ -65,7 +65,6 @@ extension CueStore {
   /// 报告事件不替当前运行背书：presence 可以晚于新报告到，`session.runtimeState` 仍保留未确认。
   /// 歇下要等最后一轮的回答读到才算（`SessionState.answered`）：状态由 Agent 报，问答由 Mac 读会话文件写，两路先后不定
   /// （Claude Code 的轮末标记写在报歇下的钩子之后）。读到时收尾时刻一变，这一行盖上新序号，变化随之出现。
-  /// 别的会话问出来的那一轮（`askedBy`）停下归发问方读回，不叫 Cue 接着推；它停下来问他照常报。
   private func sessionChange(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) -> CueChange? {
     let (kind, detail): (CueChange.Kind?, String?) =
       switch session.state.known {
@@ -75,7 +74,7 @@ extension CueStore {
       case .error: (.failed, session.detail)
       default: (nil, nil)
       }
-    guard let kind, session.reachesCue(tier), session.askedBy == nil || kind == .waitingForUser else { return nil }
+    guard let kind, session.reachesCue(tier), !session.settledForAsker else { return nil }
     return CueChange(
       kind: kind, task: task, leaf: leaf, session: session, at: session.stateSince, seq: seq,
       detail: detail, recap: session.recap, interrupted: session.state == .known(.interrupted), tier: tier)
