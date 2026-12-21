@@ -117,7 +117,7 @@ public struct CueSummary: Equatable, Sendable {
             if let mark = box.first, " xX".contains(mark) { box = box.dropFirst() }
             return box.first == "]" ? box.dropFirst().drop(while: \.isWhitespace) : rest
         }
-        let digits = line.prefix { $0.unicodeScalars.allSatisfy { $0.properties.generalCategory == .decimalNumber } }
+        let digits = line.prefix { $0.isNumber }
         let after = line.dropFirst(digits.count)
         guard !digits.isEmpty, let mark = after.first, mark == "." || mark == ")", after.dropFirst().first?.isWhitespace == true else { return nil }
         return after.dropFirst().drop(while: \.isWhitespace)
