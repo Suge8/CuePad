@@ -209,9 +209,7 @@ extension View {
     #if os(iOS)
     func debugScene(_ workspace: Workspace) -> some View {
         #if DEBUG
-        overlay {
-            if let sheet = DebugScene.entry?.overlay?(workspace) { sheet.withPalette() }
-        }
+        overlay { DebugScene.entry?.overlay?(workspace) }
             .task {
                 guard await DebugScene.signalReady(workspace.services, { await DebugScene.prepare(workspace) }) else { return }
                 await withTaskGroup { group in
