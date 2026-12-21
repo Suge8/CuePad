@@ -103,7 +103,7 @@ extension CueKeeper {
     /// 设置已被他改走、或绕行到了别家时不动，返回 nil（按大脑出了问题处理）。没有明确信号的失败不走这里，不动他的设置。
     func revertUnusable(_ failing: BrainSettings, why: String) async -> ShownText? {
         guard let model = failing.model else { return nil }
-        let back = progress.worked.flatMap { $0.runtime == failing.runtime && $0.model != model ? $0.model : nil }
+        let back = progress.worked?[failing.runtime.rawValue].flatMap { $0 != model ? $0 : nil }
         do {
             let after = try await store.updateCueProfile { profile in
                 guard profile.runtime == failing.runtime, profile.model == model else { return }

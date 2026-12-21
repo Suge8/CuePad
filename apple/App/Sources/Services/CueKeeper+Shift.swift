@@ -203,7 +203,11 @@ extension CueKeeper {
                     save()
                 }
                 await recovered(!stuck)
-                if let settings = brainSettings { progress.worked = Progress.Worked(runtime: settings.runtime, model: settings.model) }
+                if let settings = brainSettings {
+                    var worked = progress.worked ?? [:]
+                    worked[settings.runtime.rawValue] = settings.model
+                    progress.worked = worked
+                }
                 await markTold(finished.round)
                 await advanceBaseline(from: finished.mark, seen: finished.round.startedAt)
             }
