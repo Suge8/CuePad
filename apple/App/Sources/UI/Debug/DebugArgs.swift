@@ -79,6 +79,9 @@ nonisolated struct DebugArgs: Decodable {
     let mac: String?
     /// `-CuePadManyTasks <条数>`：给 `-CuePadProject` 那个项目再加这么多条待办（没做完的还不到这么多时），量任务多时的项目页（`xc.sh perf ios 3 -CuePadManyTasks 150 -CuePadProject CuePad`）
     let manyTasks: Int
+    /// `-CuePadNetworkDown <秒>`（配 `-CuePadSharedCloud`）：起来后这么久当没网，到点网络回来：连云的请求以没有网络失败、路径监视器报没网（`CloudOutage` 的 path）。
+    /// 门铃不经它，配 `-CuePadRelayDown YES` 才同真断网（`xc.sh fleet up mac -- -CuePadRelayDown YES -CuePadNetworkDown 120`）
+    let networkDown: Double?
     /// `-CuePadNoAsks YES`（配 `-CuePadDemo YES`）：演示库里等你回答的会话都改成歇着、Cue 还没结束的提问都由它撤回（同 Cue 的 withdraw）
     let noAsks: Bool
     /// `-CuePadNoIdeas YES`：`-CuePadProject` 那个项目的灵感都移到回收站，看项目页没有灵感时的空态（改的是库本身，之后的画面也没有这些灵感：配一个新的 `CUEPAD_SHOT_LIBRARY`）

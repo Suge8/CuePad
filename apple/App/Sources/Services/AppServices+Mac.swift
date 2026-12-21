@@ -2,6 +2,7 @@
 import AppKit
 import CueBridge
 import CueStore
+import CueSync
 import Foundation
 import os
 
@@ -66,6 +67,13 @@ extension AppServices {
         let wakes = wakeNotifications.notifications(named: NSWorkspace.didWakeNotification)
         follow {
             for await _ in wakes { await self.syncing.syncNow() }
+        }
+    }
+
+    func followNetwork() {
+        let online = NetworkReturns.online()
+        follow {
+            for await online in online where online != self.online { self.online = online }
         }
     }
 

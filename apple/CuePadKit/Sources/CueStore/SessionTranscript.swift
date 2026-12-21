@@ -80,7 +80,9 @@ extension CueStore {
     }
   }
 
-  public func fillStep(_ step: StepAddress, calls: [String], with detail: ToolCallDetail) throws -> StepWrite {
+  /// `host`：办这次请求的 Mac。在跑的一步只在会话就在它上面时记进本机那一栏（`openedSteps`）：手机按旧数据发给会话原来那台时，
+  /// 那台记下的没人清（`Schema.openedStepsCleared` 只认得出状态与所在的 Mac 变了）
+  public func fillStep(_ step: StepAddress, calls: [String], with detail: ToolCallDetail, on host: String) throws -> StepWrite {
     try write {
       switch step {
       case .answered(let message, let item):
@@ -92,13 +94,17 @@ extension CueStore {
       case .running(let session, _):
         guard let first = calls.first, var place = try liveStep(first, of: session) else { return .gone }
         guard place.tools.items[place.index].calls == calls else { return .changed }
-        place.tools.open(place.index, with: detail, at: stamp)
         switch place.owner {
         case .running:
+          var opened = try openedSteps(of: session) ?? ChatMessage.Tools()
+          let index = opened.items.firstIndex { $0.calls == calls } ?? opened.items.count
+          if index == opened.items.count { opened.items.append(place.tools.items[place.index]) }
+          opened.open(index, with: detail, at: stamp)
+          opened.items.removeAll { $0.detail == nil }
           try db.run(
-            "UPDATE piSessionStates SET pendingTools = ?1, modifiedAt = ?2 WHERE id = ?3",
-            [place.tools.stored, stamp, SessionState.recordID(sessionID: session)])
+            "UPDATE piSessionStates SET openedSteps = ? WHERE id = ? AND hostID = ?", [opened.stored, SessionState.recordID(sessionID: session), host])
         case .answer(let message):
+          place.tools.open(place.index, with: detail, at: stamp)
           try db.run("UPDATE piMessages SET tools = ?1, modifiedAt = ?2 WHERE id = ?3", [place.tools.stored, stamp, message])
         }
       }
@@ -131,13 +137,23 @@ extension CueStore {
     try write { try applyTranscript(transcript) }
   }
 
+  /// Mac 上这一轮里点开过的步骤与详情，只在本机：这一轮落成回答时带到回答的同一步上（`applyTranscript`）。
+  /// 合计受 `ChatMessage.Tools.detailBudget` 管，带到回答上也就不超预算。
+  private func openedSteps(of session: String) throws -> ChatMessage.Tools? {
+    let stored = try db.first("SELECT openedSteps FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: session)]) { $0.textOrNil(0) }
+    return (stored ?? nil).flatMap(ChatMessage.Tools.init(stored:))
+  }
+
   func applyTranscript(_ transcript: SessionTranscript) throws {
     let id = SessionState.recordID(sessionID: transcript.sessionID)
-    let opened = try db.first("SELECT pendingTools FROM piSessionStates WHERE id = ? AND instr(pendingTools, '\"detail\"') > 0", [id]) { $0.textOrNil(0) }
-    let running = opened?.flatMap(ChatMessage.Tools.init(stored:))
-    try applyMessages(transcript.messages, session: transcript.sessionID, running: running)
-    var recap = transcript.recap
-    recap.pendingTools = recap.pendingTools?.keepingDetails(of: running)
+    let opened = try openedSteps(of: transcript.sessionID)
+    try applyMessages(transcript.messages, session: transcript.sessionID, opened: opened)
+    let recap = transcript.recap
+    if let opened {
+      var still = recap.pendingTools?.keepingDetails(of: opened)
+      still?.items.removeAll { $0.detail == nil }
+      try db.run("UPDATE piSessionStates SET openedSteps = ? WHERE id = ?", [still.flatMap { $0.items.isEmpty ? nil : $0.stored }, id])
+    }
     for key in recap.pendingTools?.images ?? [] { try registerAttachment(key) }
     try db.run(
       """
@@ -157,11 +173,11 @@ extension CueStore {
     }
   }
 
-  private func applyMessages(_ messages: [ChatMessage], session: String, running: ChatMessage.Tools? = nil) throws {
+  private func applyMessages(_ messages: [ChatMessage], session: String, opened: ChatMessage.Tools? = nil) throws {
     for var message in messages {
       try registerAttachments(in: message.text)
       for key in message.tools?.images ?? [] { try registerAttachment(key) }
-      message.tools = message.tools?.keepingDetails(of: running)
+      message.tools = message.tools?.keepingDetails(of: opened)
       if try insertMessage(message) { continue }
       let written = try db.first("SELECT tools FROM piMessages WHERE id = ? AND instr(tools, '\"detail\"') > 0", [message.id]) { $0.textOrNil(0) }
       let tools = message.tools?.keepingDetails(of: written?.flatMap(ChatMessage.Tools.init(stored:)))

@@ -87,12 +87,11 @@ extension OpenCodeRuntime {
     /// 服务已不在等这一问时返回 false。
     private func deliver(_ answer: AnswerValue, to question: Question, _ target: (kind: PromptKind, sessionID: String, id: String), _ connection: Connection) async throws -> Bool {
         if target.kind == .permission {
-            let decision: String
-            switch answer {
-            case .option(Self.allowOnce), .confirmed(true): decision = "once"
-            case .option(Self.allowAlways): decision = "always"
-            case .option(Self.reject), .confirmed(false): decision = "reject"
-            default: throw BridgeError.rejected("bad_answer")
+            let decision = switch PermissionWording.decision(answer) {
+            case .once: "once"
+            case .always: "always"
+            case .reject: "reject"
+            case nil: throw BridgeError.rejected("bad_answer")
             }
             try await reply(decision, to: target.id, in: target.sessionID, connection)
             return true

@@ -59,17 +59,26 @@ import Testing
     #expect(result.code == 1 && result.err.contains("CuePad isn't open") && result.out.isEmpty)
   }
 
-  @Test(arguments: ["https://example.com", "http://8.8.8.8:3000", "github.com/login"])
+  /// 网页引擎读成公网地址的数字写法（十进制、十六进制、八进制、省略段）、没有点的主机名（经搜索域、顶级域能解析到公网）都不算本机
+  @Test(arguments: [
+    "https://example.com", "http://8.8.8.8:3000", "github.com/login", "https://16843009/", "https://0x01010101/", "http://134744072/", "http://0x08080808/",
+    "http://010.8.8.8/", "http://1.1/", "http://evilhost/", "devbox:8000", "http://localhost@8.8.8.8/", "http://[::ffff:8.8.8.8]/", "http://[64:ff9b::808:808]/",
+    "http://08.0.0.1/", "http://4294967296/", "http://100.128.0.1/", "http://100.63.255.255/", "http://myhost.lan/", "http://router.home.arpa/",
+  ])
   func liveRefusesAnAddressOffThisMac(address: String) async throws {
     let sb = try Fixture()
     let (server, received) = try listen(sb)
     defer { withExtendedLifetime(server) {} }
     let result = await sb.run("live", address, environment: ["PI_SESSION_ID": "s1"])
-    #expect(result.code == 2 && result.err.contains("isn't a local address"))
+    #expect(result.code == 2 && result.err.contains("isn't a local address") && result.err.contains("use its IP address or its .local name"))
     #expect(received.all.isEmpty)
   }
 
-  @Test(arguments: ["localhost:3000", "192.168.1.20:5173", "myapp.local:8080", "http://[::1]:3000", "devbox:8000"])
+  @Test(arguments: [
+    "localhost:3000", "192.168.1.20:5173", "myapp.local:8080", "http://[::1]:3000", "http://2130706433:3000", "http://0x7f000001/", "http://0177.0.0.1/",
+    "http://127.1/", "http://0300.0250.1.20/", "http://user@127.0.0.1:8080/", "http://[::ffff:192.168.1.20]/", "localhost.:3000", "http://myapp.local./",
+    "http://100.64.0.1:8080/", "100.101.102.103:5173",
+  ])
   func liveTakesTheLocalAddressesOfThisMac(address: String) async throws {
     let sb = try Fixture()
     let url = try #require(LiveAddress.url(from: address))
@@ -138,6 +147,78 @@ import Testing
       LiveChannel.Request(session: "s1", op: .screenshot()),
       LiveChannel.Request(session: "s1", op: .upload(ref: "a3", files: [.init(name: "avatar.png", data: Data("头像".utf8))])),
     ])
+  }
+
+  /// 库里登记一条会话（工作目录、承载它的 Agent 进程）
+  private func register(_ sb: Fixture, _ session: String, in directory: URL, process: SessionProcess?) async throws {
+    try await sb.store.upsertSession(IndexedSession(id: session, path: directory.appending(path: "\(session).jsonl").path, cwd: directory.path, lastActivityAt: .now), host: "mac")
+    if let process { try RawDB(sb.url).exec("INSERT INTO piProcesses (sessionID, pid, startedAt) VALUES ('\(session)', \(process.pid), \(process.startedAt))") }
+  }
+
+  /// 命令行在测试进程里跑：它是父进程的后代，父进程当作承载会话的 Agent
+  private var agent: SessionProcess? { SessionProcess.running(pid: getppid()) }
+
+  /// `live screenshot --out` 不问就跑，只写进这条会话在库里登记的工作目录与临时目录；会话目录只给挂在那条会话的 Agent 进程下面的命令。
+  /// 不看进程在哪个目录跑：Agent 能给 shell 另指目录（OpenCode 的 workdir）。会话取自环境变量：换成库里另一条会话（它的 Agent 没在跑，通道不查来路）
+  /// 也写不进那一条的目录。库里没有这条会话时只写临时目录；TMPDIR 挪不动临时目录（系统给的那个，不看环境）。
+  /// 会话目录放在临时目录之外，才测得出它与临时目录各自放行了什么。
+  @Test func screenshotSavesOnlyUnderTheCallersSessionDirectoryAndTheTemporaryOnes() async throws {
+    let sb = try Fixture()
+    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
+    let (server, _) = try listen(sb, answer: .done("1×1", .init(width: 1, height: 1, bytes: png.count), file: png))
+    defer { withExtendedLifetime(server) {} }
+    let root = UserHome.directory.appending(path: "Library/Caches/cuepad-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let work = root.appending(path: "work", directoryHint: .isDirectory), other = root.appending(path: "other", directoryHint: .isDirectory)
+    let elsewhere = root.appending(path: "elsewhere", directoryHint: .isDirectory)
+    for directory in [work, other, elsewhere] { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+    defer { try? FileManager.default.removeItem(at: root) }
+    let victims = [elsewhere.appending(path: ".zshrc"), other.appending(path: "notes.md")]
+    for victim in victims { try "ORIGINAL".write(to: victim, atomically: true, encoding: .utf8) }
+    try await register(sb, "s1", in: work, process: try #require(agent))
+    try await register(sb, "s2", in: other, process: nil)
+
+    let refused = [
+      await sb.run("live", "screenshot", "--out", ".zshrc", cwd: elsewhere.path, environment: ["CUEPAD_SESSION_ID": "s1"]),
+      await sb.run("live", "screenshot", "--out", victims[0].path, cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1", "TMPDIR": elsewhere.path]),
+      await sb.run("live", "screenshot", "--out", "page.png", cwd: work.path, environment: ["CUEPAD_SESSION_ID": "unknown"]),
+      await sb.run("live", "screenshot", "--out", victims[1].path, cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s2", "PI_SESSION_ID": "s1"]),
+    ]
+    for result in refused { #expect(result.code == 1 && result.err.contains("is outside the directories a screenshot can be saved to"), "\(result.err)") }
+    for victim in victims { #expect(try String(contentsOf: victim, encoding: .utf8) == "ORIGINAL") }
+    #expect(!FileManager.default.fileExists(atPath: work.appending(path: "page.png").path))
+
+    let saved = await sb.run("live", "screenshot", "--out", work.appending(path: "page.png").path, cwd: elsewhere.path, environment: ["CUEPAD_SESSION_ID": "s1"])
+    #expect(saved.code == 0, "\(saved.err)")
+    #expect(try Data(contentsOf: work.appending(path: "page.png")) == png)
+  }
+
+  /// 会话目录里先摆好指向外面的链接、换着写法给 --out：外面那份文件都不变（认真打开的目录，在里面写好再换名）。
+  @Test func screenshotOutCannotReachOutsideThroughLinksOrSpellings() async throws {
+    let sb = try Fixture()
+    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
+    let (server, _) = try listen(sb, answer: .done("1×1", .init(width: 1, height: 1, bytes: png.count), file: png))
+    defer { withExtendedLifetime(server) {} }
+    let fm = FileManager.default
+    let root = UserHome.directory.appending(path: "Library/Caches/cuepad-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let work = root.appending(path: "work", directoryHint: .isDirectory), outside = root.appending(path: "outside", directoryHint: .isDirectory)
+    for directory in [work, outside] { try fm.createDirectory(at: directory, withIntermediateDirectories: true) }
+    defer { try? fm.removeItem(at: root) }
+    try await register(sb, "s1", in: work, process: try #require(agent))
+    let victim = outside.appending(path: "victim.txt")
+    try fm.createSymbolicLink(at: work.appending(path: "linkdir"), withDestinationURL: outside)
+    try fm.createSymbolicLink(at: work.appending(path: "linkfile.png"), withDestinationURL: victim)
+    let cases: [[String]] = [
+      ["--out", "linkdir/victim.txt"], ["--out", "linkfile.png"], ["--out", "hard.png"], ["--out", "../outside/victim.txt"],
+      ["--out", victim.path], ["--out=\(victim.path)"], ["--out", "a.png", "--out", victim.path], ["--out", victim.path, "--out", "a.png"],
+      ["--out", "new\nline.png"], ["--out", "linkdir/../x.png"],
+    ]
+    for args in cases {
+      try "ORIGINAL".write(to: victim, atomically: false, encoding: .utf8)
+      try? fm.removeItem(at: work.appending(path: "hard.png"))
+      try fm.linkItem(at: victim, to: work.appending(path: "hard.png"))
+      let result = await sb.call(["live", "screenshot"] + args, cwd: work.path, environment: ["CUEPAD_SESSION_ID": "s1"])
+      #expect(try String(contentsOf: victim, encoding: .utf8) == "ORIGINAL", "\(args) → \(result.out)\(result.err)")
+    }
   }
 
   @Test func liveActionFromOutsideTheSessionsAgentIsRefused() async throws {

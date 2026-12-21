@@ -16,7 +16,9 @@ extension DebugScene {
     /// `-CuePadStepAgain`：点开的类型检查那一步这次取回详情 3 秒后（隔离库跨次留着，上次取回的不算），Agent 又跑一次类型检查，同一条命令并进在跑那一轮的同一步
     static func runTypeCheckAgain(_ store: CueStore) async throws {
         let since = Date.now
-        let filled = store.observe { try $0.sessionState("atlas")?.pendingTools?.items.contains { $0.calls == ["demo-live-3"] && $0.detail?.openedAt ?? .distantPast > since } == true }
+        let filled = store.observe {
+            try $0.deliveryRequests(toSession: "atlas").contains { $0.step == .running(session: "atlas", calls: ["demo-live-3"]) && $0.stepReply != nil && $0.createdAt > since }
+        }
         for try await done in filled where done { break }
         try await Task.sleep(for: .seconds(3))
         guard let state = try await store.sessionState("atlas"), var tools = state.pendingTools,
@@ -80,7 +82,7 @@ extension DebugScene {
             case .send:
                 _ = try await store.recordSend(request.content, to: request.target, card: request.cardID, delivery: request.id, origin: request.origin)
             case .step, .liveStep:
-                try await AppServices.fillStep(request, in: store) { calls, session in
+                return try await AppServices.fillStep(request, in: store) { calls, session in
                     #if os(macOS)
                     try await AppServices.stepDetail(calls, of: session, in: store, runtimes: [:])
                     #else

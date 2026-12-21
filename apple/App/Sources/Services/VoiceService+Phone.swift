@@ -23,7 +23,7 @@ import UIKit
 extension VoiceService {
     func start() async throws {
         guard canStart else { throw VoiceIssue.busy }
-        guard let signaling else { issue = .relayUnsupported; throw VoiceIssue.relayUnsupported }
+        guard let signaling else { issue = .relayUnreachable; throw VoiceIssue.relayUnreachable }
         guard case .ready(let local) = signaling.voiceAvailability else {
             let reason: VoiceIssue = signaling.voiceAvailability == .unsupported ? .relayUnsupported : .relayUnreachable
             issue = reason
