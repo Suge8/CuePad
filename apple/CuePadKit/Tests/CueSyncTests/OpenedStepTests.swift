@@ -43,6 +43,13 @@ import Testing
     }
   }
 
+  /// 手机要会话 s1 在跑的那几次调用的详情：请求发给它看到的会话所在的那台 Mac（`seen` 是手机还按旧数据看到的那台）
+  private func asking(_ calls: [String], in store: CueStore, seen host: String? = nil) async throws -> DeliveryRequest.ID {
+    var session = try #require(try await store.sessionState("s1"))
+    if let host { session.hostID = host }
+    return try await store.requestStep(calls: calls, in: session).id
+  }
+
   /// 满的一份：40 行、8000 个中文字，约 24KB
   private func fullOutput(_ index: Int) -> String {
     (0..<40).map { _ in String(repeating: "第\(index % 10)份", count: 100) }.joined(separator: "\n")
@@ -54,7 +61,8 @@ import Testing
     try await StateRecorder(store: walk.mac.store, hostID: "mac", timing: clock.timing).update(sessionID: "s1", state: .thinking, title: "会话")
     try await walk.running(10)
     for index in 0..<opening {
-      _ = try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c\(index)"]), calls: ["c\(index)"], with: ToolCallDetail(output: fullOutput(index)).fitted(), on: "mac")
+      let request = try await asking(["c\(index)"], in: walk.mac.store)
+      _ = try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c\(index)"]), calls: ["c\(index)"], with: ToolCallDetail(output: fullOutput(index)).fitted(), for: request)
     }
     _ = try await walk.push()
     var sent = 0
@@ -80,7 +88,8 @@ import Testing
     let mac = StateRecorder(store: link.a.store, hostID: "mac", timing: clock.timing)
     try await mac.update(sessionID: "s1", state: .tool, title: "会话")
     try await Walk(mac: link.a).running(1)
-    _ = try await link.a.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: fullOutput(0)).fitted(), on: "mac")
+    let request = try await asking(["c0"], in: link.a.store)
+    _ = try await link.a.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: fullOutput(0)).fitted(), for: request)
     func opened() throws -> String? { try RawDB(link.a.fixture.url).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's1'").first?[0] }
     #expect(try opened() != "NULL", "前提：Mac 本机记下了点开的那份")
 
@@ -101,8 +110,24 @@ import Testing
     try await recorder.update(sessionID: "s1", state: .tool, title: "会话")
     try await walk.running(1)
     try await recorder.end(sessionID: "s1")
-    #expect(try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: "输出"), on: "mac") == .written)
+    let request = try await asking(["c0"], in: walk.mac.store)
+    #expect(try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: "输出"), for: request) == .written)
     #expect(try RawDB(walk.mac.fixture.url).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's1'").first?[0] == "NULL")
+  }
+
+  /// 手机按旧数据把请求发给会话原来那台 Mac：照样取、照样答复，但不记进那台的本机那一栏（触发器认不出哪台是本机，记下的没人清）；
+  /// 会话就在办请求的这台时照样记
+  @Test func 会话已不在这台Mac上_点开在跑的一步照样答复_本机那一栏不记() async throws {
+    let walk = Walk(mac: try Rig())
+    try await StateRecorder(store: walk.mac.store, hostID: "mac2", timing: clock.timing).update(sessionID: "s1", state: .tool, title: "会话")
+    try await walk.running(1)
+    func opened() throws -> String? { try RawDB(walk.mac.fixture.url).rows("SELECT openedSteps FROM piSessionStates WHERE sessionID = 's1'").first?[0] }
+    let stale = try await asking(["c0"], in: walk.mac.store, seen: "mac")
+    #expect(try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: "输出"), for: stale) == .written)
+    #expect(try opened() == "NULL", "会话在 mac2 上，mac 不记")
+    let current = try await asking(["c0"], in: walk.mac.store)
+    #expect(try await walk.mac.store.fillStep(.running(session: "s1", calls: ["c0"]), calls: ["c0"], with: ToolCallDetail(output: "输出"), for: current) == .written)
+    #expect(try opened() != "NULL", "会话就在办请求的这台上，照样记")
   }
 
   /// 一个字符可以带任意多个组合符：按字符数截，这样的一份自己就过 1MB
@@ -113,10 +138,12 @@ import Testing
     let answer = ChatMessage(
       sessionID: "s1", entryID: "a1", seq: 1, role: .pi, text: "打出来了", at: Date(timeIntervalSince1970: 1_000),
       tools: ChatMessage.Tools(steps: 1, items: [item]))
+    try await StateRecorder(store: walk.mac.store, hostID: "mac", timing: clock.timing).update(sessionID: "s1", state: .settled, title: "会话")
     try await walk.mac.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [answer], recap: Recap()))
     let heavy = String(repeating: "a" + String(repeating: "\u{0301}", count: 60), count: 8_000)
     let detail = ToolCallDetail(command: heavy, diff: heavy, output: heavy).fitted()
-    #expect(try await walk.mac.store.fillStep(.answered(message: answer.id, item: 0), calls: ["c0"], with: detail, on: "mac") == .written)
+    let request = try await walk.mac.store.requestStep(0, of: answer.id, in: try #require(try await walk.mac.store.sessionState("s1"))).id
+    #expect(try await walk.mac.store.fillStep(.answered(message: answer.id, item: 0), calls: ["c0"], with: detail, for: request) == .written)
     _ = try await walk.push()
     let record = try #require(try await walk.cloud.records([walk.mac.recordID(answer.id)]).first)
     let tools = try #require(record.encryptedValues["tools"] as String?)
