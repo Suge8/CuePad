@@ -12,8 +12,15 @@ final class SnapshotPublisher {
     private let directory: URL
     private let present: @MainActor (_ digest: CueDigest, _ first: Bool, _ resend: Bool) async throws -> CueNow
     private var published: WidgetSnapshots?
-    private var ticket = 0
+    /// 手上最新的那份读出与它至少反映到的提交号：共用读取交来的、自己另读的，谁新留谁，落盘的总是它
+    private var latest: (read: CueReading.Read, version: Int)?
+    private var tickets = Tickets()
     private var turn: Task<Bool, any Error>?
+
+    private struct Tickets {
+        var any = 0
+        var reading = 0
+    }
 
     init(store: CueStore, directory: URL, present: @escaping @MainActor (_ digest: CueDigest, _ first: Bool, _ resend: Bool) async throws -> CueNow) {
         self.store = store
@@ -21,25 +28,45 @@ final class SnapshotPublisher {
         self.present = present
     }
 
-    /// 也是观察的落点：进入后台前（`resend`：岛按此刻重发一次，过时时刻从这时算）、推送叫醒拉完之后（回调一返回系统就可能挂起 App，`IOSAppDelegate`）也直接调，不等那条异步的观察。
-    ///
-    /// 读库、发布活动与角标、落盘是一个单元，按到达先后串行（活动与角标会让出主线程）。读在轮到自己时才做：
-    /// 每个单元读到的都不比前一个单元更旧，最后一个单元写下的就是最新一次读取，旧读取不会晚于新读取写回。
-    /// 后面还排着更新的请求时，前面的（不要重发的）直接跳过，由最后那个读最新的；要重发的不跳。
-    /// 被跳过的也等到队尾那一份做完才返回：调用方（后台推送叫醒后的收尾、回到前台）返回时快照已按最新落盘，之后系统挂起 App 也不缺。
+    /// 观察的落点：共用读取交来的那份（`cueUpdates`）直接用，不另读库；共用读取出错停着时，这里也不会因为自己读不出而停。
+    /// 钟面、本机情形变了而读出没变，也按手上最新那份重发一次。
+    func write(_ read: CueReading.Read, version: Int) async throws {
+        keep(read, version)
+        try await enqueue(reading: false, resend: false)
+    }
+
+    /// 等不到观察的几处直接调，自己读库：进入后台前（`resend`：岛按此刻重发一次，过时时刻从这时算）、推送叫醒拉完之后（回调一返回系统就可能挂起 App，`IOSAppDelegate`）。
     func writeSnapshots(resend: Bool = false) async throws {
-        ticket += 1
-        let ticket = ticket
+        try await enqueue(reading: true, resend: resend)
+    }
+
+    /// 读库、发布活动与角标、落盘是一个单元，按到达先后串行（活动与角标会让出主线程）。读在轮到自己时才做，读出比手上那份新才换上。
+    /// 后面还排着更新的请求时，前面的（不要重发的）直接跳过，由最后那个写手上最新的：
+    /// 自己读库的只让后面同样读库的顶掉（交来的那份可能还没跟上库），交来的那份在排队时已收进 `latest`，谁排在后面都会写到它。
+    /// 被跳过的也等到队尾那一份做完才返回：调用方（后台推送叫醒后的收尾、回到前台）返回时快照已按最新落盘，之后系统挂起 App 也不缺。
+    private func enqueue(reading: Bool, resend: Bool) async throws {
+        tickets.any += 1
+        if reading { tickets.reading += 1 }
+        let mine = tickets
         let previous = turn
         let turn = Task {
             _ = await previous?.result
-            guard resend || ticket == self.ticket else { return false }
-            let read = try await CueReading.Read.read(from: store, widget: true)
+            let superseded = reading ? mine.reading != self.tickets.reading : mine.any != self.tickets.any
+            guard resend || !superseded else { return false }
+            if reading {
+                let version = store.commits
+                keep(try await CueReading.Read.read(from: store, widget: true), version)
+            }
+            let read = latest!.read
             try await render(read.widget!, read.digest, resend: resend)
             return true
         }
         self.turn = turn
         guard try await turn.value else { return await latestSnapshot(after: turn) }
+    }
+
+    private func keep(_ read: CueReading.Read, _ version: Int) {
+        if version >= latest?.version ?? .min { latest = (read, version) }
     }
 
     private func latestSnapshot(after skipped: Task<Bool, any Error>) async {

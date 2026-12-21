@@ -41,7 +41,7 @@ final class SessionFeed {
         self.widget = widget
         start = try store.snapshot { [since = launchedAt] in try Page.read(from: $0, endedOn: host, since: since, widget: widget) }
         page = start.value
-        cueFeed = CueFeed(start.value.cueRead)
+        cueFeed = CueFeed(start.value.cueRead, version: start.version)
         seen = start.value.relays.latest
         apply(start.value, at: moment)
     }
@@ -52,7 +52,7 @@ final class SessionFeed {
         guard !following, store.commits != start.version, let next = try? snapshot(store) else { return }
         start = next
         seen = start.value.relays.latest
-        cueFeed.restart(start.value.cueRead)
+        cueFeed.restart(start.value.cueRead, version: start.version)
         apply(start.value, at: moment)
     }
 
@@ -96,16 +96,16 @@ final class SessionFeed {
         // 重试再起时起点是启动（或开窗口）时那一份，画面可能已换过更新的：库比起点新就当场读一份，否则库回到起点那份的样子时跟随当没变、画面停在出错前
         if services.store.commits != start.version {
             start = try snapshot(services.store)
-            take(start.value, commit: 0, at: clock.moment)
+            take(start.value, commit: 0, version: start.version, at: clock.moment)
         }
         for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
-            take(page.value, commit: page.commit, at: clock.moment)
+            take(page.value, commit: page.commit, version: page.version, at: clock.moment)
         }
     }
 
-    private func take(_ page: Page, commit: Int, at moment: Speech.Moment) {
+    private func take(_ page: Page, commit: Int, version: Int, at moment: Speech.Moment) {
         apply(page, at: moment)
-        cueFeed.receive(page.cueRead, commit: commit)
+        cueFeed.receive(page.cueRead, commit: commit, version: version)
         if let next = page.relays.flight(after: seen) {
             seen = page.relays.latest
             flightCommit = commit

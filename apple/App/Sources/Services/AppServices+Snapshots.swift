@@ -9,7 +9,7 @@ extension AppServices {
         follow(stopping: { String(localized: "小组件与灵动岛不再更新") }) {
             for await seen in self.cueUpdates() {
                 guard seen.read.widget != nil else { continue }
-                try await self.snapshots.writeSnapshots()
+                try await self.snapshots.write(seen.read, version: seen.version)
             }
         }
     }

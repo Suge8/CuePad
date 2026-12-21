@@ -1,5 +1,6 @@
 import CueStore
 import Foundation
+import SQLite3
 import Testing
 @testable import CuePad
 
@@ -39,6 +40,35 @@ struct WidgetDataTests {
             Snapshots.read(ProjectsSnapshot.self, from: snapshots)?.projects.map(\.name).contains("新项目") == true
                 && Snapshots.read(DefaultProjectSnapshot.self, from: snapshots)?.cards.map(\.title) == ["默认项目里的"]
         }
+    }
+
+    /// 共用读取出错停着时，网络通断让钟面变了、叫醒小组件这一路：它用交来的那份，不另读库，不另报停；点那一条"重试"后小组件接着更新。
+    /// 造一次读库失败：另开一条连接把小组件与共用读取都读的 projects 表改名，改回来就好。
+    @Test func 共用读取出错时钟面变了_小组件不另报停_重试后接着更新() async throws {
+        services.startSnapshots()
+        _ = try await services.store.createCard(body: "出错前")
+        try await eventually("快照里有出错前") { Snapshots.read(DefaultProjectSnapshot.self, from: snapshots)?.cards.map(\.title) == ["出错前"] }
+
+        try exec("ALTER TABLE projects RENAME TO projects_gone")
+        _ = try await services.store.updateCueProfile { $0.name = "阿二" }
+        try await eventually("共用读取报出一条") { !services.startupIssues.isEmpty }
+        services.speechClock.setReachable(services.speech.reachableSince == nil)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(services.startupIssues.map(\.text).count == 1, "\(services.startupIssues.map(\.text))")
+
+        try exec("ALTER TABLE projects_gone RENAME TO projects")
+        services.restart(try #require(services.startupIssues.first))
+        _ = try await services.store.createCard(body: "重试后")
+        try await eventually("重试后快照接着更新") { Snapshots.read(DefaultProjectSnapshot.self, from: snapshots)?.cards.first?.title == "重试后" }
+        #expect(services.startupIssues.isEmpty, "\(services.startupIssues.map(\.text))")
+    }
+
+    private func exec(_ sql: String) throws {
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(services.location.databaseURL.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { throw CocoaError(.fileReadUnknown) }
+        defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 5000)
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw CocoaError(.fileWriteUnknown) }
     }
     #endif
 
