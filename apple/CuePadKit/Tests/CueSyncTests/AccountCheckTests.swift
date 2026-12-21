@@ -119,6 +119,38 @@ import Testing
     await sync.stop()
   }
 
+  /// 换了账号、新账号下没有数据区：通知到之前发出的拉取先碰到区不在。「区不在」那一处要读写资料库，会让出去，
+  /// 核对账号正好在这当中认出换了账号。谁先落下都该停在「账号换了」（`SyncWiringTests.换了iCloud账号_停下等你决定` 的规则）。
+  /// 先后用占住资料库定：拉取的回复到时资料库被占，「区不在」停在读令牌；核对账号随后也排在资料库上，放开后两边各自走完。
+  @Test func 区不在的结论落下之前核对出换了账号_停在账号换了() async throws {
+    let sync = try await connected()
+    let card = try await store.createCard(body: "换账号前记的")
+    #expect(await sync.send(recordNames: [name(card)]))
+    let reply = Promise<Void>()
+    await cloud.script(pull: { _ in try await reply.value() })
+    await cloud.inner.signIn("B")
+    await cloud.inner.deleteZone()
+    let pulling = Task { try await sync.syncNow() }
+    try await eventually("拉取发出") { await cloud.pullCalls == 1 }
+
+    let hold = StoreHold()
+    let blocker = Task.detached { [store] in await store.occupy(hold) }
+    try await eventually("资料库被占住") { hold.holding.load(ordering: .relaxed) }
+    reply.resolve(.success(()))
+    try await eventually("区不在那一处在等资料库") { await sync.coordinator.zoneCheck.epoch == 1 }
+    changeAccount()
+    try await eventually("认完名字") { await cloud.nameCalls == 1 }
+    await quietPeriod(.milliseconds(200))
+    hold.busy.store(false, ordering: .relaxed)
+    await blocker.value
+
+    _ = try await pulling.value
+    _ = await sync.running?.checking?.value
+    let status = await sync.coordinator.status
+    #expect(status == .needsDecision(.accountSwitched))
+    await sync.stop()
+  }
+
   @Test func 停在要你决定时_立即同步不再认账号() async throws {
     await rememberAccount()
     await cloud.script(name: { _ in "B" })
@@ -195,8 +227,11 @@ actor ScriptedCloud: SyncCloud {
   private(set) var statusCalls = 0
   private(set) var nameCalls = 0
   private(set) var inFlight = 0
+  private(set) var pullCalls = 0
   private var status: (@Sendable (Int) async throws -> CKAccountStatus)?
   private var name: (@Sendable (Int) async throws -> String)?
+  /// 拉取的请求（拉变更、按名取记录）先过它（第几次），过了照替身回
+  private var pull: (@Sendable (Int) async throws -> Void)?
 
   init() {
     let floor = CKRecord(recordType: PeerFloor.recordType, recordID: PeerFloor(zoneID: CloudSync.zoneID).id)
@@ -204,8 +239,11 @@ actor ScriptedCloud: SyncCloud {
     inner = SimulatedCloud([floor])
   }
 
-  func script(status: (@Sendable (Int) async throws -> CKAccountStatus)? = nil, name: (@Sendable (Int) async throws -> String)? = nil) {
-    (self.status, self.name, statusCalls, nameCalls) = (status, name, 0, 0)
+  func script(
+    status: (@Sendable (Int) async throws -> CKAccountStatus)? = nil, name: (@Sendable (Int) async throws -> String)? = nil,
+    pull: (@Sendable (Int) async throws -> Void)? = nil
+  ) {
+    (self.status, self.name, self.pull, statusCalls, nameCalls, pullCalls) = (status, name, pull, 0, 0, 0)
   }
 
   func accountStatus() async throws -> CKAccountStatus {
@@ -227,8 +265,18 @@ actor ScriptedCloud: SyncCloud {
   func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
     await inner.uploadDiagnostics(saving: saving, deleting: deleting)
   }
-  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await inner.changes(since: token, keys: keys) }
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await inner.records(ids) }
+  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
+    try await pulling()
+    return try await inner.changes(since: token, keys: keys)
+  }
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+    try await pulling()
+    return try await inner.records(ids)
+  }
+  private func pulling() async throws {
+    pullCalls += 1
+    try await pull?(pullCalls)
+  }
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords { await inner.upload(saving: saving, deleting: deleting) }
   func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
     await inner.uploadFile(record, progress: progress)
