@@ -30,9 +30,11 @@ final class SnapshotPublisher {
 
     /// 观察的落点：共用读取交来的那份（`cueUpdates`）直接用，不另读库；共用读取出错停着时，这里也不会因为自己读不出而停。
     /// 钟面、本机情形变了而读出没变，也按手上最新那份重发一次。
+    /// 号比手上那份小时内容未必更旧（号只是下限，见 `keep`），不拿它比，这一轮自己读一次库。
     func write(_ read: CueReading.Read, version: Int) async throws {
+        let behind = version < latest?.version ?? .min
         keep(read, version)
-        try await enqueue(reading: false, resend: false)
+        try await enqueue(reading: behind, resend: false)
     }
 
     /// 等不到观察的几处直接调，自己读库：进入后台前（`resend`：岛按此刻重发一次，过时时刻从这时算）、推送叫醒拉完之后（回调一返回系统就可能挂起 App，`IOSAppDelegate`）。
@@ -65,6 +67,9 @@ final class SnapshotPublisher {
         guard try await turn.value else { return await latestSnapshot(after: turn) }
     }
 
+    /// 提交号是本进程内存里的计数（`CueStore.commits`），每个进程从 0 起：本进程写入落库后当场数，别的进程改库要等通知到了才数。
+    /// 所以号只是"至少反映到这里"：共用读取取号后排队读，能读到号之后落库的；号相同的两份内容也可能不同。
+    /// 相同时后到的留下，偶尔旧的会顶掉新的：那次改库的通知一数号，共用读取重读出不同的一份再交来，自己会好。
     private func keep(_ read: CueReading.Read, _ version: Int) {
         if version >= latest?.version ?? .min { latest = (read, version) }
     }
