@@ -187,6 +187,38 @@ extension CueStore {
     try settleSession(sessionID)
   }
 
+  /// 规则 A 的"Cue 正要答，先不动"由这里接着判：在问他、题归 Cue 答的会话（`waitsForCue`，读的是当下的值班状态与档位）里，
+  /// Cue 不再答的（他关掉 Cue、Cue 出错、Cue 的 Mac 离线、档位改了）宿主当场再判：题归他了，按一轮停下来问他那样重开（`reopenForYou`）再归位。
+  /// 宿主 Mac 上的 App 起它，一直跟着；离线按在线记录到期算，到期时重读。从 `initial`（之前读到的 `sessionsWaitingForCue`）比起；
+  /// App 没开时发生的变化不在其中（那时 Mac 没开，启动时按 `need` 归位）。
+  public nonisolated func followCueDuty(from initial: Set<String>) async throws {
+    guard let host else { return }
+    var waiting = initial
+    for try await now in observe(after: initial, { try $0.sessionsWaitingForCue(on: host) }) {
+      let handed = waiting.subtracting(now)
+      waiting = now
+      if !handed.isEmpty { try await handOverFromCue(handed) }
+    }
+  }
+
+  /// 宿主上在问他、题归 Cue 答的会话。`host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。
+  public func sessionsWaitingForCue(on host: String) throws -> Set<String> {
+    let duty = try cueDuty()
+    let asking = try select(SessionState.self, where: "+hostID = ? AND state = '\(WorkState.waitingForUser.rawValue)'", [host])
+    return Set(asking.filter { $0.waitsForCue(duty) }.map(\.sessionID))
+  }
+
+  private func handOverFromCue(_ sessions: Set<String>) throws {
+    try write {
+      let duty = try cueDuty()
+      for id in sessions.sorted() {
+        guard let session = try sessionState(id), session.state == .known(.waitingForUser), !session.waitsForCue(duty) else { continue }
+        try reopenForYou(id)
+        try settleSession(id)
+      }
+    }
+  }
+
   /// 要他看这条会话（一轮停下来问他、出错、被打断，或 Cue 留给他回），它手上却没有没做完的事：最近离开它的那件是做完的（`departure`）就重开它，进等你；
   /// 被解绑的不重开（宿主随后补一件）；交走、删了、归档的不重开（随后休眠）。
   func reopenForYou(_ sessionID: String) throws {

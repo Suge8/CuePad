@@ -108,6 +108,40 @@ import Testing
     #expect(try await store.sessionOwners(["x"])["x"]?.task.body.isEmpty == true, "补一件")
   }
 
+  /// 审查 review-life 第五轮发现 3：Cue 值班、这题归 Cue 答时他把事点完成，宿主等 Cue；随后 Cue 不再值班（关掉、出错、它的 Mac 离线）或档位改了，
+  /// 题归他了：宿主（Cue 不在这台上）再判一次，重开那件事进等你（原来没人再判：会话活着、在问他、哪里都看不见）。
+  @Test(arguments: ["off", "error", "offline", "tier"])
+  func 等Cue答的那题_Cue不再答之后_宿主再判_重开那件事(change: String) async throws {
+    _ = try store.launchMac(host: "mac", bootID: "boot-1") { _ in true }
+    try await store.recordMacPresence(host: "cue-mac") { true }
+    try await store.recordMacAgents(host: "cue-mac", name: nil, [MacAgent(kind: .pi, model: nil, models: [])])
+    try await store.enableCue(on: "cue-mac", moving: true)
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let task = try await store.createTask("修登录")
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
+    try await store.bindSession("x", to: task.id)
+    try await store.setTier(.full, of: "x")
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
+    #expect(try await store.sessionState("x")?.waitsForCue(try await store.cueDuty()) == true, "前提：这题归 Cue")
+    let initial = try await store.sessionsWaitingForCue(on: "mac")
+    #expect(initial == ["x"])
+    let following = Task { [store] in try await store.followCueDuty(from: initial) }
+    defer { following.cancel() }
+    try await store.setStatus(task.id, .done)
+    #expect(try await ends("x").isEmpty, "Cue 正要答：先不动")
+
+    switch change {
+    case "off": try await store.updateCueProfile { $0.enabledAt = nil }
+    case "error": try await store.setCueState(.error, detail: "额度用完")
+    case "offline": try await store.recordMacPresence(host: "cue-mac") { false }
+    default: try await store.setTier(.yours, of: "x")
+    }
+    #expect(try await store.sessionState("x")?.waitsForCue(try await store.cueDuty()) == false, "前提：题归他了")
+    try await eventually("那件事重开进等你") { try await store.card(task.id)?.status == .inProgress }
+    #expect(try await ends("x").filter(\.isOpen).isEmpty)
+    #expect(try await store.cueTally().held.contains(task.id))
+  }
+
   @Test(arguments: ["settled", "error", "interrupted"])
   func Cue叫醒做完的事的会话_这一轮不论怎么收场都有人收(ending: String) async throws {
     let recorder = try await store.runtimeRecorder(on: "mac")
