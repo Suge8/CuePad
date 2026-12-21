@@ -6,12 +6,12 @@ import Foundation
 /// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，它那件空的由宿主收，`dropShadowedEmptyTasks`）；
 /// - 会话的标题跟着任务的名字（`alignedTitle`，只由宿主在接上进程、一轮开始时对齐）。
 extension CueStore {
-  /// 宿主为要补任务的会话（`needsTask`）在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）。
+  /// 宿主为要补任务的会话（`need` 判 `.fill`）在它所在的项目里补一件空正文的顶层任务（名字回退到会话标题）。
   /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。
   /// 补的那件不算进展：待办与开始的时间取会话自己最近一轮的时间（没有就取它开出来的时间），且不晚于项目现在的进展（`projectProgress`），
   /// 项目先后不动。
   func fillTask(of session: SessionState) throws {
-    guard try needsTask(session), try !awaitsLaunchCard(session) else { return }
+    guard try !awaitsLaunchCard(session) else { return }
     let project = try liveProject(session.projectID)
     let round = [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
     let progress = try db.first("SELECT \(Self.projectProgress("projects")) FROM projects WHERE id = ?", [project]) { $0.date(0) } ?? round
@@ -49,13 +49,27 @@ extension CueStore {
     return nil
   }
 
-  /// "空任务"只有这一个定义：没做完、正文去掉空白后为空（只有一张图不算空）、没有任何子卡（含回收站里的、灵感）、没置顶、没有 Cue 定时的顶层任务。
+  /// 一张卡"有内容"只有这一个定义：它自己的（`ownContent`：正文去掉空白后不空，只有一张图也算；置顶），
+  /// 或挂在它上面的（`attachedContent`：任何子卡，含回收站里的、灵感；有效的 Cue 定时）。
+  /// 判空任务（`emptyTask`）、合并时有内容的一边赢（`keepingContent`）、救回删掉的空父任务（`restoreEmptiedParents`）、回收站列表都读它。
+  /// 参数是 SQL 表达式：表里的列，或合并时绑定的另一版的值。
+  static func hasContent(id: String, body: String, pinned: String) -> String {
+    "(\(ownContent(body: body, pinned: pinned)) OR \(attachedContent(id: id)))"
+  }
+
+  static func ownContent(body: String, pinned: String) -> String {
+    "(TRIM(COALESCE(\(body), ''), char(32, 9, 10, 13)) <> '' OR COALESCE(\(pinned), 0) = 1)"
+  }
+
+  static func attachedContent(id: String) -> String {
+    """
+    (EXISTS (SELECT 1 FROM cards k WHERE k.parentID = \(id)) OR EXISTS (SELECT 1 FROM cueLines WHERE taskID = \(id) AND \(scheduled)))
+    """
+  }
+
+  /// 空任务：没有内容（`hasContent`）的顶层任务。
   static func emptyTask(_ alias: String) -> String {
-    """
-    (\(alias).parentID IS NULL AND \(alias).isPinned = 0 AND TRIM(\(alias).body, char(32, 9, 10, 13)) = ''
-      AND NOT EXISTS (SELECT 1 FROM cards k WHERE k.parentID = \(alias).id)
-      AND NOT EXISTS (SELECT 1 FROM cueLines WHERE taskID = \(alias).id AND \(scheduled)))
-    """
+    "(\(alias).parentID IS NULL AND NOT \(hasContent(id: "\(alias).id", body: "\(alias).body", pinned: "\(alias).isPinned")))"
   }
 
   /// 被同一条会话上一件有名的没做完任务盖住的空任务（`emptyTask`）：宿主还没收（`dropShadowedEmptyTasks`）、宿主不在线时，

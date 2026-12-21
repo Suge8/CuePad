@@ -1,0 +1,105 @@
+import CueStore
+import Foundation
+import Testing
+
+@testable import CueSync
+
+/// "有内容"只有一个定义（`hasContent`：正文、置顶、子卡、Cue 定时），跨设备合并、救回删掉的空任务都读它。
+@Suite struct CardContentSyncTests {
+  let clock = ManualTiming()
+  let devices = try! HostAndPhone()
+  var mac: Rig { devices.mac }
+  var phone: Rig { devices.phone }
+
+  /// 审查 review-sync 第五轮发现 1：手机先置顶了那件空任务（置顶不算空），宿主随后（还没收到置顶）把它收进回收站：合并只看正文，删的那一版更新，置顶的那件没了，回收站里也不列。
+  @Test func 宿主收空任务时手机已置顶它_置顶的那件留着() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    try await phone.store.updateCard(empty) { $0.isPinned = true }
+    await nextMillisecond()
+    _ = try await devices.hostBindsNamedTask()
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(empty)
+      let listed = try await rig.store.trashedCards().contains { $0.id == empty }
+      #expect(card?.deletedAt == nil, "置顶的那件被收掉了（回收站里列着：\(listed)）")
+    }
+  }
+
+  /// 审查 review-sync 第五轮发现 3：手机给那件空任务挂了 Cue 定时（有定时不算空），宿主随后（还没收到定时）把它收进回收站：卡这一行手机没改，删的那一版直接盖过来，
+  /// 定时挂在一件删掉的卡上照样到点。
+  @Test func 宿主收空任务时手机已给它挂定时_那件留着() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    _ = try await phone.store.noteCueLine("明早看一眼登录页", source: .you, remindAt: Date().addingTimeInterval(3600), task: empty)
+    await nextMillisecond()
+    _ = try await devices.hostBindsNamedTask()
+    try await devices.sync()
+
+    let card = try await mac.store.card(empty)
+    let live = try await mac.store.cueScheduleLines(task: empty).count
+    #expect(card?.deletedAt == nil, "挂了定时的那件被收进回收站，定时还有 \(live) 条挂在它上面")
+  }
+
+  /// 审查 review-sync 第五轮发现 4：不是冲突也走"内容赢"：用户在 Mac 上先清空一件任务的标题、再删掉它，两步一起推上去（推的是这一行最后的样子）。
+  /// 手机本机没有没推的改动，只是还留着旧名字：`keepingContent` 让旧名字赢、改写修改时间推回去，删掉的任务带着清掉的旧名字回来。
+  @Test func 清空标题再删掉_另一台没改过它_删掉的任务不复活() async throws {
+    let task = try await mac.store.createTask("草稿")
+    try await devices.sync()
+
+    try await mac.store.updateCard(task.id) { $0.body = "" }
+    try await mac.store.trashCard(task.id)
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(task.id)
+      #expect(card?.deletedAt != nil, "删掉的任务回来了：\(String(describing: card?.body))")
+    }
+  }
+
+  /// 只有一张图：合并时正文不空，内容赢。
+  @Test func 宿主收空任务时手机给它贴了一张图_那件留着() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    let picture = "![](cuepad://file/" + String(repeating: "b", count: 64) + ".png)"
+    try await phone.store.updateCard(empty) { $0.body = picture }
+    await nextMillisecond()
+    _ = try await devices.hostBindsNamedTask()
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(empty)
+      #expect(card?.body == picture && card?.deletedAt == nil, "只有一张图的那件没留住：\(String(describing: card))")
+    }
+  }
+
+  /// 手机的名字先落到服务器，宿主随后按旧数据收（宿主这边推的时候冲突）：名字留着。
+  @Test func 手机的名字先到服务器_宿主推删除时冲突_名字留着() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    try await phone.store.updateCard(empty) { $0.body = "修登录页" }
+    try await devices.push(phone)
+    _ = try await devices.hostBindsNamedTask()
+    try await devices.push(mac)
+    try await devices.sync()
+
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(empty)
+      #expect(card?.body == "修登录页" && card?.deletedAt == nil, "名字没留住：\(String(describing: card))")
+    }
+  }
+
+  /// 内容赢、那件回来之后，用户在手机上真的删掉它：删除赢，不被"内容赢"复活。
+  @Test func 内容赢之后用户真的删掉它_删除赢() async throws {
+    let empty = try await devices.sessionWithItsTask(timing: clock)
+    try await phone.store.updateCard(empty) { $0.body = "修登录页" }
+    await nextMillisecond()
+    _ = try await devices.hostBindsNamedTask()
+    try await devices.sync()
+    #expect(try await phone.store.card(empty)?.deletedAt == nil)
+
+    try await phone.store.trashCard(empty)
+    try await devices.sync()
+    for rig in [mac, phone] {
+      let card = try await rig.store.card(empty)
+      #expect(card?.deletedAt != nil, "用户删掉的又回来了：\(String(describing: card))")
+    }
+  }
+}

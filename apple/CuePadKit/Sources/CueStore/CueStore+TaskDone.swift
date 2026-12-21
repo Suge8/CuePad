@@ -86,16 +86,14 @@ extension CueStore {
     }
   }
 
+  /// 不带卡对会话说话，它手上没有没做完的事：最近离开它的那件是做完的（`departure`），且在这句话写下之前就做完了，重开那一件；
+  /// 被解绑、交走、删了的不重开。
   private func reopenTasks(spokenToIn session: String, before: Date?) throws {
-    guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil else { return }
-    let done = try db.query(
-      """
-      SELECT id FROM cards WHERE piSessionID = ?1 AND completedAt IS NOT NULL AND (?2 IS NULL OR completedAt < ?2) AND \(Self.cardVisible)
-      ORDER BY completedAt DESC, startedAt DESC, id LIMIT 1
-      """, [session, before]) { $0.uuid(0) }
-    try reopen(done)
-    let now = stamp
-    for task in done { try beginTask(task, at: now) }
+    guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil,
+      let state = try sessionState(session), case .done(let task) = try departure(of: state),
+      let done = try find(Card.self, task)?.completedAt, before.map({ done < $0 }) ?? true else { return }
+    try reopen([task])
+    try beginTask(task, at: stamp)
   }
 
   func reopen(_ tasks: [UUID]) throws {

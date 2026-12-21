@@ -6,12 +6,24 @@ import Foundation
 /// Mac 领取随任务休眠的请求时再判一次，判不过就作罢（删掉这条），不记失败。
 extension CueStore {
   enum SessionNeed: Equatable {
-    /// 手上有没做完的事（或同一件事的下一步、为它开的那件马上要接着用它、宿主正要给它补一件）：留着，正要的随任务休眠作罢。
+    /// 手上有没做完的事（或同一件事的下一步、为它开的那件马上要接着用它）：留着，正要的随任务休眠作罢。
     case keep
+    /// 手上没有事、要宿主补一件（规则 2）：从没挂过任务的，与最近那件被解绑、它还在用的。正要的随任务休眠作罢。
+    case fill
     /// 手上只有关掉了的事，但在干活、有话在路上、Cue 正要答它、或数据还没到齐：先不动，停下来再判。
     case wait
     /// 随任务休眠。
     case sleep
+  }
+
+  /// 最近离开这条会话的那件事是怎么离开的（`departure(of:)`）。
+  enum Departure: Equatable {
+    /// 做完了、仍挂着它：答完就休眠，停下来要人看就重开这一件（`reopenForYou`）。
+    case done(UUID)
+    /// 被解绑：会话自成一件事，在用就补一件，闲着就休眠。
+    case unbound
+    /// 交给了别的会话、被删、被归档：休眠（在干活就等这一轮停下；停下来要人看也休眠，这件事已不归它或已被他关掉）。
+    case away
   }
 
   func recordSessionCreationInTransaction(_ sessionID: String, from request: DeliveryRequest) throws {
@@ -52,24 +64,36 @@ extension CueStore {
       if let next = steps.first, next.id != top.id, next.piSessionID == nil, try launchingLeaves([next.id]).isEmpty, try sendingLeaves([next.id]).isEmpty,
         try continuableSession(for: next.id, agent: nil, ignoringEndOf: id)?.sessionID == id { return .keep }
     }
-    if try needsTask(session) { return .keep }
-    if bound.isEmpty && owner == nil { return .wait }
-    return try busy(session) ? .wait : .sleep
+    switch try departure(of: session) {
+    case nil: return .fill
+    case .unbound: return try inUse(session) ? .fill : .sleep
+    case .done, .away: return try busy(session) ? .wait : .sleep
+    }
   }
 
-  /// 宿主要给它补一件任务（`fillTask`，规则 2）：活着、手上没有自己的任务（`ownsTask`），且从没挂过任务（不论在不在用：
-  /// 他刚开、还没说话的也算），或挂过的都交走、解除了而它还在用。挂过任务、手上只剩关掉了的事的不补，按规则 A 收。
-  func needsTask(_ session: SessionState) throws -> Bool {
-    guard try !ownsTask(session) else { return false }
-    let used = try db.first("SELECT 1 FROM cards WHERE \(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [session.sessionID]) { _ in true } ?? false
-    return try (!used && session.createdForTaskID == nil) || inUse(session)
-  }
-
-  /// 手上有自己的任务（没做完的或关掉了的）：挂着它的，或为它开、还没挂上（含已删）的那件。挂过的都交走、解除了的不算。
-  func ownsTask(_ session: SessionState) throws -> Bool {
-    try db.first(
-      "SELECT 1 FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = ?1 OR (id = ?2 AND piSessionID IS NULL))",
-      [session.sessionID, session.createdForTaskID]) { _ in true } ?? false
+  /// 手上没有没做完的事时，最近离开它的那件是怎么离开的；从没挂过任务的为 nil。比的是：它挂着的（或为它开的）关掉了的事关掉的时间，
+  /// 与自成一件事、交走各自最近一次的记号（`Mark.sessionLeft`）。没有这几样、只记在卡上用过它的（旧数据）按那张卡现在的样子算。
+  func departure(of session: SessionState) throws -> Departure? {
+    let closed = try db.first(
+      """
+      SELECT id, completedAt IS NOT NULL AND archivedAt IS NULL AND \(Self.cardVisible),
+        MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0)) AS at
+      FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = ?1 OR (id = ?2 AND piSessionID IS NULL))
+        AND (completedAt IS NOT NULL OR archivedAt IS NOT NULL OR NOT (\(Self.cardVisible)))
+      ORDER BY at DESC, id LIMIT 1
+      """, [session.sessionID, session.createdForTaskID]) { (at: $0.date(2), departure: $0.int(1) == 1 ? Departure.done($0.uuid(0)) : .away) }
+    let left = try db.query(
+      "SELECT kind, modifiedAt FROM marks WHERE kind IN (?, ?) AND subject = ?",
+      [Mark.sessionLeft(own: true), Mark.sessionLeft(own: false), session.sessionID]
+    ) { (at: $0.date(1), departure: $0.text(0) == Mark.sessionLeft(own: true) ? Departure.unbound : .away) }
+    var held = [closed].compactMap(\.self) + left
+    if held.isEmpty, let former = try db.first(
+      "SELECT piSessionID IS NULL FROM cards WHERE \(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL ORDER BY modifiedAt DESC LIMIT 1",
+      [session.sessionID], { $0.int(0) == 1 ? Departure.unbound : .away }) {
+      held = [(at: .distantPast, departure: former)]
+    }
+    guard !held.isEmpty else { return nil }
+    return held.max { $0.at < $1.at }?.departure
   }
 
   /// 在用：在干活，或有东西等他看。
@@ -80,13 +104,15 @@ extension CueStore {
     try session.state.isWorking || session.waitsForCue(cueDuty()) || talking(to: session)
   }
 
-  /// 有话在路上，或刚送到、会话还没报上开工（送到在它这一状态之后）：等它接着这句话跑完这一轮再判。
+  /// 有话在路上，或刚送到、会话还没跟上（`caughtUp`）：等它接着这句话跑完这一轮再判。
   private func talking(to session: SessionState) throws -> Bool {
-    try db.first(
-      """
-      SELECT 1 FROM deliveryRequests WHERE targetRef = ? AND mode IN (\(sqlList(DeliveryMode.spoken)))
-        AND (status IN (\(DeliveryStatus.openSQL)) OR (status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt >= ?))
-      """, [session.sessionID, session.stateSince]) { _ in true } ?? false
+    try select(
+      DeliveryRequest.self,
+      where: """
+        targetRef = ? AND mode IN (\(sqlList(DeliveryMode.spoken)))
+          AND (status IN (\(DeliveryStatus.openSQL)) OR (status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt >= ?))
+        """, [session.sessionID, session.stateSince]
+    ).contains { $0.isOpen || !session.caughtUp(with: $0, at: timing.now()) }
   }
 
   /// 有东西等他看：在问他、出错、被打断、新回复没读、Cue 留给他回。
@@ -95,18 +121,20 @@ extension CueStore {
     return try session.isUnread(sessionMarks(session.sessionID), at: timing.now()) || session.awaitsReply(cueDuty())
   }
 
-  /// 宿主让会话归位：收掉被有名任务盖住的空任务（规则 3）；按 `need` 请随任务休眠、或把又有事做的那条作罢（规则 A）；
-  /// 不在休眠路上的，在用却没任务就补一件（`fillTask`，规则 2）。不是这台 Mac 的会话不碰。
+  /// 宿主让会话归位：收掉被有名任务盖住的空任务（规则 3）；按 `need` 请随任务休眠、或把又有事做的那条作罢（规则 A）、
+  /// 或补一件任务（`fillTask`，规则 2）。不是这台 Mac 的会话不碰。
   func settleSession(_ sessionID: String) throws {
     guard let host, let session = try sessionState(sessionID), session.hostID == host, session.canEnd else { return }
     try dropShadowedEmptyTasks(of: sessionID)
     switch try need(of: session) {
     case .sleep: try requestTaskSleep(session)
     case .keep: try dropTaskSleeps(of: sessionID)
+    case .fill:
+      try dropTaskSleeps(of: sessionID)
+      guard try !ending(sessionID) else { return }
+      try fillTask(of: session)
     case .wait: break
     }
-    guard try !ending(sessionID) else { return }
-    try fillTask(of: session)
   }
 
   func ending(_ sessionID: String) throws -> Bool {
@@ -161,18 +189,64 @@ extension CueStore {
     try settleSession(sessionID)
   }
 
-  /// 要他看这条会话（一轮停下来问他、出错、被打断，或 Cue 留给他回），它手上却没有没做完的事：最近收尾的那件是"已完成"的就重开它，进等你；
-  /// 已删、已归档、没有可重开的不重开（随后按 `need` 休眠）。
+  /// 宿主的会话里，判定随别的东西变、却没有写入它们的：
+  /// - 在问他、题归 Cue 答的（`waitsForCue`，读当下的值班状态与档位）：规则 A 的"Cue 正要答，先不动"。
+  /// - 话刚送到、还在等它开工的（`caughtUp`）：等过了宽限就算了结。
+  public struct HostWatch: Equatable, Sendable {
+    public var waitingForCue: Set<String> = []
+    public var catchingUp: Set<String> = []
+  }
+
+  /// 宿主 Mac 上的 App 起它，一直跟着 `HostWatch`（Cue 的 Mac 离线、送到之后的宽限都按到期时刻重读）：
+  /// 掉出"题归 Cue 答"、还在问他的（他关掉 Cue、Cue 出错、Cue 的 Mac 离线、档位改了），题归他了，按一轮停下来问他那样重开（`reopenForYou`）再归位；
+  /// 掉出"刚送到"的再归位。从 `initial`（之前读到的 `hostWatch`）比起；App 没开时发生的变化不在其中（那时这台 Mac 不在，启动时按 `need` 归位）。
+  public nonisolated func followHostedSessions(from initial: HostWatch) async throws {
+    guard let host else { return }
+    var watched = initial
+    for try await now in observe(after: initial, { try $0.hostWatch(on: host) }) {
+      let handed = watched.waitingForCue.subtracting(now.waitingForCue)
+      let caught = watched.catchingUp.subtracting(now.catchingUp)
+      watched = now
+      if !handed.isEmpty || !caught.isEmpty { try await rejudge(handedFromCue: handed, caughtUp: caught) }
+    }
+  }
+
+  /// `host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。
+  public func hostWatch(on host: String) throws -> HostWatch {
+    let duty = try cueDuty(), now = timing.now()
+    let asking = try select(SessionState.self, where: "+hostID = ? AND state = '\(WorkState.waitingForUser.rawValue)'", [host])
+    let delivered = try select(
+      DeliveryRequest.self,
+      where: "hostID = ? AND mode IN (\(sqlList(DeliveryMode.spoken))) AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",
+      [host, now.addingTimeInterval(-DeliveryRequest.startGrace)])
+    let sessions = try sessionStates(delivered.compactMap(\.target.ref))
+    var watch = HostWatch(waitingForCue: Set(asking.filter { $0.waitsForCue(duty) }.map(\.sessionID)))
+    for request in delivered {
+      guard let id = request.target.ref, let session = sessions[id], session.hostID == host, !session.caughtUp(with: request, at: now) else { continue }
+      watch.catchingUp.insert(id)
+      expire(at: (request.completedAt ?? request.createdAt).addingTimeInterval(DeliveryRequest.startGrace))
+    }
+    return watch
+  }
+
+  private func rejudge(handedFromCue handed: Set<String>, caughtUp caught: Set<String>) throws {
+    try write {
+      let duty = try cueDuty()
+      for id in handed.sorted() {
+        guard let session = try sessionState(id), session.state == .known(.waitingForUser), !session.waitsForCue(duty) else { continue }
+        try reopenForYou(id)
+      }
+      for id in handed.union(caught).sorted() { try settleSession(id) }
+    }
+  }
+
+  /// 要他看这条会话（一轮停下来问他、出错、被打断，或 Cue 留给他回），它手上却没有没做完的事：最近离开它的那件是做完的（`departure`）就重开它，进等你；
+  /// 被解绑的不重开（宿主随后补一件）；交走、删了、归档的不重开（随后休眠）。
   func reopenForYou(_ sessionID: String) throws {
     guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [sessionID], { _ in true }) == nil,
-      let latest = try db.first(
-        """
-        SELECT id, completedAt IS NOT NULL AND archivedAt IS NULL AND \(Self.cardVisible) FROM cards WHERE piSessionID = ? AND todoAt IS NOT NULL
-        ORDER BY MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0)) DESC, id LIMIT 1
-        """, [sessionID], { (id: $0.uuid(0), done: $0.int(1) == 1) }),
-      latest.done else { return }
-    try reopen([latest.id])
-    try beginTask(latest.id, at: stamp)
+      let session = try sessionState(sessionID), case .done(let task) = try departure(of: session) else { return }
+    try reopen([task])
+    try beginTask(task, at: stamp)
   }
 
   /// 完成这件（或这一步）之后手上没有别的没做完的事、也没有话正送进去、会随它休眠的活会话（宿主之后按 `need` 收）。

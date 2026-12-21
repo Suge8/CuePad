@@ -33,7 +33,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   case stop
   case retry
   case bind
-  /// 斜杠命令：正文是以 / 开头的整行，由 Agent 执行；以 Agent 可证实的受理为送达（Pi 执行了扩展命令、压缩做完；OpenCode 的模板经它的命令端点，端点执行完才回，`Slash.speaks`）。
+  /// 斜杠命令：正文是以 / 开头的整行，由 Agent 执行；以 Agent 可证实的受理为送达（Pi 执行了扩展命令、压缩做完；OpenCode 的模板经它的命令端点，端点在这一轮开始之后、跑完之前回（2.4.1 实测），`Slash.speaks`）。
   /// 不是“你说的话”：不在对话里挂气泡，带着卡片时只把卡片关联到会话；结果若在会话文件里（压缩）对话里自然有
   case command
   case quota
@@ -123,6 +123,9 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   /// 别的会话问的（`cuepad ask`）：发问的那条会话。
   public var asker: String? { origin?.known?.asker }
+
+  /// 送到之后等会话开工的最长时间（`SessionState.caughtUp`）：会话开工的消息晚于送达回执，各家多在一两秒内；不开新一轮的命令永远等不到。
+  public static let startGrace: TimeInterval = 30
 
   public var isOpen: Bool { status.known.map(DeliveryStatus.open.contains) ?? false }
 

@@ -25,10 +25,12 @@ extension CueStore {
       }
       try reconcileDeliveryReceipts(changes)
       let cards = Set(changes.compactMap(\.cardID))
-      if !cards.isEmpty {
-        try restoreEmptiedParents(touching: cards)
-        try repairCardTree(touching: cards)
-      }
+      let lines = Set(changes.compactMap { change -> UUID? in
+        guard case .save(let row, _, _) = change, row.table == .cueLines else { return nil }
+        return UUID(uuidString: row.id)
+      })
+      if !cards.isEmpty || !lines.isEmpty { try restoreEmptiedParents(touching: cards.union(lines)) }
+      if !cards.isEmpty { try repairCardTree(touching: cards) }
       if changes.contains(where: \.touchesLaunches) { try claimLaunchedCards() }
       let deliveries = Set(changes.compactMap { change -> UUID? in
         guard case .save(let row, _, _) = change, row.table == .deliveryRequests else { return nil }
@@ -124,9 +126,10 @@ extension CueStore {
       return
     }
 
+    let unpushed = pushed.map { local.modifiedAt > $0 } ?? true
     if table == .cards {
-      let newer = remote.modifiedAt >= local.modifiedAt || pushed.map({ local.modifiedAt <= $0 }) == true ? remote : local
-      let content = Self.keepingContent(local: local, remote: remote)
+      let newer = remote.modifiedAt >= local.modifiedAt || !unpushed ? remote : local
+      let content = unpushed ? try keepingContent(local: local, remote: remote) : nil
       let winner = content ?? newer
       var merged = Self.mergingSessionBinding(local: local, remote: remote, into: winner)
       if merged != newer || content != nil {
@@ -153,7 +156,6 @@ extension CueStore {
       }
     }
 
-    let unpushed = pushed.map { local.modifiedAt > $0 } ?? true
     guard unpushed else {
       try overwrite(remote)
       try setMetadata(table, remote.id, systemFields, pushed: remote.modifiedAt)
@@ -199,14 +201,17 @@ extension CueStore {
     }
   }
 
-  /// 一边删了空卡（按它当时的数据判空）、另一边同时在它下面加了一步：内容赢，删掉的那件回来，那一步留在它下面（同 `keepingContent`）。
+  /// 一边删了空卡（按它当时的数据判空）、另一边同时在它下面加了一步或挂了 Cue 定时：内容赢（`hasContent`），删掉的那件回来，
+  /// 那一步留在它下面、定时接着挂着（同 `keepingContent`）。它自己有内容的（他删的有名任务）不在此列。
   private func restoreEmptiedParents(touching changed: Set<UUID>) throws {
     try db.run(
       """
       UPDATE cards SET deletedAt = NULL, modifiedAt = ?1
-      WHERE deletedAt IS NOT NULL AND todoAt IS NOT NULL AND TRIM(body, char(32, 9, 10, 13)) = ''
-        AND (id IN (SELECT value FROM json_each(?2)) OR id IN (SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?2))))
-        AND EXISTS (SELECT 1 FROM cards k WHERE k.parentID = cards.id AND k.deletedAt IS NULL)
+      WHERE deletedAt IS NOT NULL AND todoAt IS NOT NULL AND NOT \(Self.ownContent(body: "body", pinned: "isPinned"))
+        AND (id IN (SELECT value FROM json_each(?2)) OR id IN (SELECT parentID FROM cards WHERE id IN (SELECT value FROM json_each(?2)))
+          OR id IN (SELECT taskID FROM cueLines WHERE id IN (SELECT value FROM json_each(?2))))
+        AND (EXISTS (SELECT 1 FROM cards k WHERE k.parentID = cards.id AND k.deletedAt IS NULL)
+          OR EXISTS (SELECT 1 FROM cueLines WHERE taskID = cards.id AND \(Self.scheduled)))
       """, [stamp, Self.idList(changed)])
   }
 
