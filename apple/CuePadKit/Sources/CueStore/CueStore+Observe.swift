@@ -63,6 +63,12 @@ extension CueStore {
           }
         }
         schedule(firstExpiry)
+        // 到期计时按时长睡：系统改了钟、换了时区或日子，原定的那一觉对不上墙钟，叫醒重读一遍（读取会按新的此刻交回新的到期）
+        let clockChanges = [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange].map { name in
+          let posted = NotificationCenter.default.notifications(named: name)
+          return Task { for await _ in posted { signal.yield() } }
+        }
+        defer { for change in clockChanges { change.cancel() } }
         var backoff = Self.firstRetry
         do {
           var last = initial
