@@ -139,26 +139,26 @@ extension CueKeeper {
                 return
             }
             let summary = ErrorSummary(raw)
-            if let woke = turn?.selfStarted, firstError(woke), Self.retryable(summary) { return }
-            if let turn, !Self.retries(turn, after: raw) { return }
+            if let woke = turn?.selfStarted, firstError(woke), !Self.blocking(summary) { return }
+            if let turn, !Self.retriesLater(turn, after: raw) { return }
             guard !stuck, summary.line != toldFailure else { return }
             toldFailure = summary.line
-            if !Self.retryable(summary) { outage = .down }
+            if Self.blocking(summary) { outage = .down }
             if let turn, turn.answersYou { await reply(Self.failed(raw), in: turn) } else { await say(.cue, Self.failed(raw)) }
         case .turnFinished:
             await leaveUnattended()
             guard var finished = turn else { return }
             let reply = finished.writesReply ? finished.speaking?.text : nil
             let said = reply?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-            if said { toldFailure = nil }
             if finished.round.failure == nil, !said, finished.round.calls.isEmpty, !finished.delivered.isEmpty { finished.round.failure = Self.noAnswer }
-            let retried = finished.round.failure.map { Self.retries(finished, after: $0) } ?? false
-            if let failure = finished.round.failure, !retried {
+            let later = finished.round.failure.map { Self.retriesLater(finished, after: $0) } ?? false
+            if let failure = finished.round.failure, !later,
+               !finished.delivered.isEmpty || !stuck && ErrorSummary(failure).line != toldFailure {
                 toldFailure = ErrorSummary(failure).line
                 await self.reply(Self.failed(failure), in: finished)
             }
             do {
-                finished.round.row = try await finish(finished, reply: reply, answered: !retried)
+                finished.round.row = try await finish(finished, reply: reply, answered: !later)
             } catch {
                 Self.log.error("Cue 这一轮的收尾没能写进资料库：\(error.localizedDescription, privacy: .public)")
                 await giveBack(finished.delivered)
@@ -171,7 +171,7 @@ extension CueKeeper {
             if let failure = finished.round.failure {
                 if finished.replay {
                     await replay(finished, failure: failure)
-                } else if retried {
+                } else if later {
                     if let woke = finished.selfStarted { await setBack(failure, retrying: woke, stops: finished.stops) }
                     if !finished.delivered.isEmpty { await setBack(failure, retrying: .message, holding: finished.delivered) }
                     await giveBack(finished.delivered)
@@ -199,10 +199,11 @@ extension CueKeeper {
         }
     }
 
-    /// 出错的一轮里你的话怎么落：退回重来（换了大脑重放、自己醒来的、不可重试的错），或者就此答你——出错的话就是答复，
-    /// 在收尾时连同这一轮最终收下的话一起写，不因同一个错说过而省掉（省掉了这些话就没有答复，也不会再试）。
-    static func retries(_ turn: Turn, after failure: String) -> Bool {
-        turn.replay || turn.selfStarted != nil || !retryable(ErrorSummary(failure))
+    /// 出错的一轮里收下的话怎么落：退回、稍后重来（换了大脑重放、自己醒来的、额度登录这类卡住的错）为真；
+    /// 否则就此答复——出错的话就是答复，在收尾时连同这一轮最终收下的话一起写，收下了话就不因同一个错说过而省掉
+    /// （省掉了这些话就没有答复，也不会再试）；一句没收下的照旧去重。
+    static func retriesLater(_ turn: Turn, after failure: String) -> Bool {
+        turn.replay || turn.selfStarted != nil || blocking(ErrorSummary(failure))
     }
 
     /// 收下了他的话、却既没说话也没调工具就收尾：算这一轮出错（调了工具没说话的是用做事答了；没收下他的话的醒来什么都不说是正常的）
@@ -297,7 +298,7 @@ extension CueKeeper {
         }
         let stalls = setbacks.first { $0.wake == wake }?.stalls ?? 0
         let stage: Setback.Stage =
-            if stuck || !Self.retryable(ErrorSummary(failure)) {
+            if stuck || Self.blocking(ErrorSummary(failure)) {
                 now ? .slow(at: at, stalls: stalls, stuck: true) : .slow(at: at + setup.timing.slowDelay(after: stalls + 1).seconds, stalls: stalls + 1, stuck: true)
             } else if now {
                 .again(at: at)

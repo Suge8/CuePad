@@ -57,23 +57,35 @@ nonisolated final class CueModel: Sendable {
     }
 
     /// 按种子在任一次请求上失败或空着收尾：每次请求按种子掷一次，四分之一失败，失败里四成是额度用完（不可重试、会换大脑），其余是可重试的出错；
-    /// 另有十分之一既不说话也不调工具就收尾。同一个种子、同样先后的请求，落在同样的位置。`nil` 停下。
+    /// 另有十分之一既不说话也不调工具就收尾，百分之七只调一次工具（读文件）、拿到结果后不说话就收尾。同一个种子、同样先后的请求，落在同样的位置。`nil` 停下。
     func failing(seed: UInt64?) {
         chaos.withLock { $0 = seed.map { Chaos(random: SeededRandom(seed: $0)) } }
     }
 
     private struct Chaos {
         var random: SeededRandom
+        var silentAfterTool = false
 
-        mutating func draw() -> Reply? {
+        mutating func draw(afterTool: Bool) -> Reply? {
+            if afterTool, silentAfterTool {
+                silentAfterTool = false
+                return .say("")
+            }
             let roll = Double.random(in: 0..<1, using: &random)
-            guard roll < 0.25 else { return roll < 0.35 ? .say("") : nil }
-            return Double.random(in: 0..<1, using: &random) < 0.4 ? .fail("You have hit your usage limit.") : .fail("bad things happened")
+            switch roll {
+            case ..<0.25: return Double.random(in: 0..<1, using: &random) < 0.4 ? .fail("You have hit your usage limit.") : .fail("bad things happened")
+            case ..<0.35: return .say("")
+            case ..<0.42:
+                silentAfterTool = true
+                return .call("read", ["path": "/etc/hosts"])
+            default: return nil
+            }
         }
     }
 
     private func script(_ fake: FakeRequest) -> Reply {
-        if let drawn = chaos.withLock({ $0?.draw() }) {
+        let afterTool = ((fake.json["messages"] as? [[String: Any]])?.last?["role"] as? String) == "tool"
+        if let drawn = chaos.withLock({ $0?.draw(afterTool: afterTool) }) {
             if case .fail = drawn { errorCount.withLock { $0 += 1 } }
             return drawn
         }

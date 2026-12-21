@@ -74,6 +74,8 @@ extension CueHostTests {
             case .kill:
                 if let brain = rig.brainPIDs.first { kill(brain, SIGKILL) }
             case .restart:
+                // 新值班起来会认领交了没答的话重交：丢了的话要在重启前查，不然被认领盖住
+                if let lost = try await dropped(rig) { return "步子 \(moves.map(\.rawValue))，重启值班前交给大脑的话没答、也不在任何一轮里、没排重试：\(lost)" }
                 try await rig.services.updateCue { $0.hostID = "mac-b" }
                 try await eventually("这台的值班停下") { rig.services.cue.keeper == nil }
                 let here = TestApp.hostID
