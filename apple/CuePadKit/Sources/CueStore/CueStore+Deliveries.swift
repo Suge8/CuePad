@@ -38,12 +38,13 @@ extension CueStore {
     _ content: String, to target: SendTarget, on host: String, mode: DeliveryMode, card: UUID? = nil, cue: Bool, id: UUID = UUID()
   ) throws -> DeliveryRequest {
     guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankDeliveryContent }
+    // 带的卡已不在（删了、清了）就当没带："重发"先撤回没送到的那句，为它建的空任务随之删掉，新的一句照旧带着那张卡的编号
+    var card = try card.flatMap { id in try find(Card.self, id).flatMap { $0.deletedAt == nil ? id : nil } }
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
       try requireSessionAvailable(session)
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
     }
     let now = stamp
-    var card = card
     if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
       if !cue { try putMark(.spokenTo(session), at: now) }
       if mode == .send || mode == .command { card = try taskForWaking(session, at: now) }
