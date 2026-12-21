@@ -189,9 +189,7 @@ extension CueKeeper {
                 brainSettings = wanted
                 Self.log.notice("Cue 就地换了模型或强度：\(Dotted(wanted.model ?? "默认", wanted.effort?.rawValue ?? "默认").visible, privacy: .public)")
                 input.yield(.kick)
-            } catch HostedSessionError.notRunning {
-                await broke(ShownText("换不了模型：大脑已经不在了"))
-            } catch {
+            } catch HostedSessionError.rejected(let reason) {
                 do {
                     _ = try await store.updateCueProfile { [detour] profile in
                         guard BrainSettings(profile, detour) == wanted else { return }
@@ -201,8 +199,10 @@ extension CueKeeper {
                 } catch {
                     Self.log.error("Cue 的设置没能改回在用的：\(error.localizedDescription, privacy: .public)")
                 }
-                let why = ShownText(error).embedded
+                let why = ShownText(HostedSessionError.rejected(reason)).embedded
                 await say(.cue, wanted.model.map { ShownText("没换成 \($0)：\(why)\n我还用原来的。") } ?? ShownText("没换成：\(why)\n我还用原来的。"))
+            } catch {
+                await broke(ShownText("换不了模型：\(ShownText(error).embedded)"))
             }
         case .starting, .running:
             break

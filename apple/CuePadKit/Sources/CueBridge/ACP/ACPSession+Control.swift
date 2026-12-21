@@ -45,7 +45,7 @@ extension ACPSession: SessionLink {
     func configure(_ config: SessionConfig, in _: Session.ID) async throws {
         let model = config.model, thinking = config.thinking, name = config.name
         do {
-            try await configure(model: model.map(agent.modelRef), effort: thinking)
+            try await choose(model: model.map(agent.modelRef), effort: thinking)
         } catch ACPError.server(ACPError.invalidParams, _) where model != nil {
             throw BridgeError.unknownModel(agent)
         }

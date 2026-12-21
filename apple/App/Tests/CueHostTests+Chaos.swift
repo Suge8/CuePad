@@ -34,7 +34,7 @@ extension CueHostTests {
 
     /// 一个种子一段：按种子排几步（你说话、杀掉大脑、重启值班、改名换大脑、就地换模型、定时到点、跳到重试时刻、停一下），
     /// 同时模型按同一个种子在任一次请求上出错（含额度用完：换到起不来的另一家再轮回来）。停止出错后推到底，断言回到空闲、
-    /// 你的每句话都交出、答上且有回应、只答一次，到点的定时都做完，你选的模型没被改回。每个值班挨个跑分到的种子，
+    /// 你的每句话都交出、答上且有回应、只答一次，到点的定时都做完，你选的模型没被改回过（含改回默认），只剩一个大脑进程。每个值班挨个跑分到的种子，
     /// 第一个不对的种子停下并写进失败信息。单跑一个（每个值班各跑一遍，时序各不相同）：TEST_RUNNER_CUEPAD_CUE_SEED=<种子>。
     @Test func 任一轮按种子出错_与重启换大脑自醒重试新消息交错_每次回到空闲每句话都有着落() async throws {
         let lanes: [[UInt64]] = ProcessInfo.processInfo.environment["CUEPAD_CUE_SEED"].flatMap(UInt64.init).map { seed in Array(repeating: [seed], count: Int(Self.chaosLanes)) }
@@ -103,7 +103,19 @@ extension CueHostTests {
         }
         let talk = try await rig.store.cueMessages().filter { $0.createdAt >= since }
         func shown() -> String { "\(talk.map { "\($0.author.rawValue)：\($0.text.suffix(40))" })" }
-        if let model, let kept = try await rig.store.cueProfile()?.model, kept != model { return "步子 \(moves.map(\.rawValue))，选的 \(model) 被改回 \(kept)：\(shown())" }
+        if let model, let kept = try await rig.store.cueProfile().map(\.model), kept != model {
+            return "步子 \(moves.map(\.rawValue))，选的 \(model) 被改回 \(kept ?? "默认")：\(shown())"
+        }
+        // Pi 认这两个模型：说过"没换成"就是中途改回过（之后又被下一次换模型盖住，最后的设置看不出来）
+        if talk.contains(where: { $0.author == .known(.cue) && ($0.text.contains("没换成") || $0.text.contains("Couldn’t switch")) }) {
+            return "步子 \(moves.map(\.rawValue))，换模型中途被改回过：\(shown())"
+        }
+        // 重启值班、杀掉重起、换大脑之后，旧的大脑都该停掉
+        let brainsGone = ContinuousClock.now + .seconds(3)
+        while rig.brainPIDs.count > 1 {
+            guard ContinuousClock.now < brainsGone else { return "步子 \(moves.map(\.rawValue))，停下 3 秒后还有 \(rig.brainPIDs.count) 个大脑进程 \(rig.brainPIDs)" }
+            try await Task.sleep(for: .milliseconds(100))
+        }
         for (id, text) in said {
             if talk.count(where: { $0.author == .known(.cue) && $0.text.contains("收到：\(text)") }) > 1 { return "步子 \(moves.map(\.rawValue))，「\(text)」答了不止一次：\(shown())" }
             if !talk.contains(where: { $0.answeredRequests?.contains(id) == true && (!$0.text.isEmpty || $0.tools != nil) }) {

@@ -13,6 +13,21 @@ extension DebugScene {
         #endif
     }
 
+    /// `-CuePadStepAgain`：点开的类型检查那一步这次取回详情 3 秒后（隔离库跨次留着，上次取回的不算），Agent 又跑一次类型检查，同一条命令并进在跑那一轮的同一步
+    static func runTypeCheckAgain(_ store: CueStore) async throws {
+        let since = Date.now
+        let filled = store.observe { try $0.sessionState("atlas")?.pendingTools?.items.contains { $0.calls == ["demo-live-3"] && $0.detail?.openedAt ?? .distantPast > since } == true }
+        for try await done in filled where done { break }
+        try await Task.sleep(for: .seconds(3))
+        guard let state = try await store.sessionState("atlas"), var tools = state.pendingTools,
+              let index = tools.items.firstIndex(where: { $0.calls == ["demo-live-3"] }) else { throw Unmet("atlas 在跑的一轮里没有类型检查那一步") }
+        tools.items[index].calls?.append("demo-live-4")
+        tools.steps += 1
+        var recap = state.recap
+        recap.pendingTools = tools
+        try await store.writeTranscript(SessionTranscript(sessionID: "atlas", messages: [], recap: recap))
+    }
+
     static func runDemoMac(_ services: AppServices) async {
         let store = services.store, host = "demo-mac"
         if quotaFails {

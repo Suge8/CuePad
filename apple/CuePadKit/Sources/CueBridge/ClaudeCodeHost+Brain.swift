@@ -88,7 +88,11 @@ extension ClaudeHostedSession: HostedSession {
 
     func configure(model: String?, effort: ThinkingLevel?) async throws {
         let stream = try live
-        if let model { try await stream.setModel(model) }
+        if let model {
+            do { try await stream.setModel(model) } catch BridgeError.unknownModel {
+                throw HostedSessionError.rejected(String(localized: "Claude Code 没有模型 \(model)"))
+            }
+        }
         if let effort { try await stream.setEffort(effort) }
     }
 
