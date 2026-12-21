@@ -73,12 +73,13 @@ extension CueStore {
   }
 
   /// 他对会话说的话重开哪件事：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的，会话手上没有没做完的事时重开它最近做完的那一件。
-  /// Cue 的话与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）。
+  /// Cue 的话与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）；同一毫秒的算之前，
+  /// 与去向里"说话在离开之后"同一个认法（`latestDeparture`）。
   func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
     guard !request.isFromCue, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
       let session = request.target.ref else { return }
     if let card = request.cardID {
-      guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done < $0 }) ?? true else { return }
+      guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done <= $0 }) ?? true else { return }
       try reopen([card])
       try beginTask(card, at: stamp)
     } else {
@@ -91,7 +92,7 @@ extension CueStore {
   private func reopenTasks(spokenToIn session: String, before: Date?) throws {
     guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil,
       let state = try sessionState(session), case .done(let task) = try departure(of: state),
-      let done = try find(Card.self, task)?.completedAt, before.map({ done < $0 }) ?? true else { return }
+      let done = try find(Card.self, task)?.completedAt, before.map({ done <= $0 }) ?? true else { return }
     try reopen([task])
     try beginTask(task, at: stamp)
   }
