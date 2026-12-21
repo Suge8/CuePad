@@ -6,6 +6,7 @@ extension DebugSceneEntry {
             await DebugScene.running("归档演示") { try await DebugScene.archiveSome(workspace.services.store) }
         }
         #if os(macOS)
+        await DebugScene.seedDemo(workspace.services)
         workspace.show(DebugScene.scene == "trash" ? .trash : .archive)
         #else
         workspace.select(DebugScene.scene == "trash" ? .trash : .archive)
