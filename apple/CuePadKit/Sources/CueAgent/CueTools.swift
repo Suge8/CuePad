@@ -55,7 +55,8 @@ public struct CueTools: Sendable {
         Tool(name: "tell", gist: "对他说话", definition: { tellDefinition }, run: { try await $0.tell($1) }, shows: { _ in true }),
         Tool(
           name: "memory", gist: "记忆与定时", definition: { memoryDefinition }, run: { try await $0.memory($1) },
-          shows: { ["note", "forget", "pin", "remind"].contains($0.string("action")) }),
+          // Cue 自己顺手记的（工作里学到的）他在对话里看不到；记的是他的话（his）才算
+          shows: { ["forget", "pin", "remind"].contains($0.string("action")) || $0.string("action") == "note" && $0.bool("his") == true }),
         Tool(
           name: "setup", gist: "你自己与这台 Mac：设置、额度、Agent、技能与规则、项目", definition: { setupDefinition }, run: { try await $0.setup($1) },
           shows: { ["set", "project", "tidy"].contains($0.string("action")) }),
@@ -69,7 +70,7 @@ public struct CueTools: Sendable {
     }
   }
 
-  /// 这次调用（成功时）留下了他看得到的东西：建或改任务、对会话说话、告诉他、记灵感、记忆与定时、改设置。
+  /// 这次调用（成功时）留下了他看得到的东西：建或改任务、对会话说话、告诉他、记灵感、记下他的话、改记忆与定时、改设置。
   /// 回他的那一轮没说话时，只有这样的调用才算答了他。不是 Cue 的工具（Agent 自带的读文件、搜索）不算。
   public static func shows(tool: String, arguments: String) -> Bool {
     let parsed = (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) as? [String: Any] ?? [:]
