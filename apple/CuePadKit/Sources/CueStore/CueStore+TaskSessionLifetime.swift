@@ -124,7 +124,7 @@ extension CueStore {
   }
 
   /// 有话在路上，或刚送到、会话还没跟上（`caughtUp`）：等它接着这句话跑完这一轮再判。
-  private func talking(to session: SessionState) throws -> Bool {
+  func talking(to session: SessionState) throws -> Bool {
     try select(
       DeliveryRequest.self,
       where: """
@@ -177,7 +177,7 @@ extension CueStore {
     let owner = try session.createdForTaskID ?? last.map(top(of:))
     _ = try insertDelivery(
       DeliveryRequest.EndKind.task(createdFor: owner).stored, to: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID),
-      on: session.hostID, mode: .end, cue: false)
+      on: session.hostID, mode: .end, origin: nil)
   }
 
   private func dropTaskSleeps(of sessionID: String) throws {

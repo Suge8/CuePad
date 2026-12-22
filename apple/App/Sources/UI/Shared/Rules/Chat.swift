@@ -17,6 +17,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     var previews: [PreviewItem] = []
     var question: String?
     var fromCue = false
+    /// 别的会话问的（`cuepad ask`）：气泡上标出是谁问的，点过去。
+    var asked: ChatAsked?
     /// 你说的这句在途时已经作为请求（`outgoing`）摆在对话里：落库后换成的这一条接在同一处，不再淡入一遍；还在飞的话按请求的编号接着认领（`SendFlight`）。
     var replaces: UUID?
 
@@ -30,9 +32,22 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     }
 }
 
+nonisolated struct ChatAsked: Equatable, Sendable {
+    let session: String
+    let name: String
+
+    init?(_ origin: DeliveryOrigin?, names: [String: String]) {
+        guard let session = origin?.asker else { return nil }
+        self.session = session
+        name = names[session] ?? String(session.prefix(8))
+    }
+}
+
 private nonisolated extension ChatEntry {
-    static func outgoing(_ request: DeliveryRequest) -> ChatEntry {
-        ChatEntry(id: request.id, role: .outgoing(request), text: request.content, took: nil, fromCue: request.isFromCue)
+    static func outgoing(_ request: DeliveryRequest, askers: [String: String]) -> ChatEntry {
+        ChatEntry(
+            id: request.id, role: .outgoing(request), text: request.content, took: nil, fromCue: request.isFromCue,
+            asked: ChatAsked(request.origin?.known, names: askers))
     }
 }
 
@@ -65,15 +80,18 @@ private nonisolated enum Timed {
 
 nonisolated enum Chat {
     static func entries(
-        _ messages: [ChatMessage], previews: [PreviewItem] = [], deliveries: [DeliveryRequest] = [], cueSent: Set<UUID> = [],
-        at moment: Speech.Moment = .always()
+        _ messages: [ChatMessage], previews: [PreviewItem] = [], deliveries: [DeliveryRequest] = [], origins: [UUID: DeliveryOrigin] = [:],
+        askers: [String: String] = [:], at moment: Speech.Moment = .always()
     ) -> [ChatEntry] {
-        entries(messages, previews: previews, deliveries: deliveries, outgoing: outgoing(deliveries, messages: messages), cueSent: cueSent, at: moment)
+        entries(
+            messages, previews: previews, deliveries: deliveries, outgoing: outgoing(deliveries, messages: messages), origins: origins, askers: askers,
+            at: moment)
     }
 
+    /// `origins`：你的话里不是他说的那几句是谁说的（`CueStore.deliveryOrigins`）；`askers`：问话的会话叫什么。
     static func entries(
-        _ messages: [ChatMessage], previews: [PreviewItem], deliveries: [DeliveryRequest], outgoing: [DeliveryRequest], cueSent: Set<UUID>,
-        at moment: Speech.Moment
+        _ messages: [ChatMessage], previews: [PreviewItem], deliveries: [DeliveryRequest], outgoing: [DeliveryRequest], origins: [UUID: DeliveryOrigin],
+        askers: [String: String], at moment: Speech.Moment
     ) -> [ChatEntry] {
         let tail = outgoing.firstIndex { Speech.trip($0, at: moment).failure == nil } ?? outgoing.endIndex
         let answers = messages.filter { $0.role == .known(.answer) }.map { (at: $0.at, key: $0.id.uuidString, item: Timed.answer($0)) }
@@ -94,7 +112,7 @@ nonisolated enum Chat {
                     entries.append(ChatEntry(id: first.id, role: .preview, text: first.title, took: nil, previews: batch))
                     waiting.removeFirst(batch.count)
                 case .stranded(let request):
-                    entries.append(.outgoing(request))
+                    entries.append(.outgoing(request, askers: askers))
                     waiting.removeFirst()
                 }
             }
@@ -102,12 +120,13 @@ nonisolated enum Chat {
         for message in messages where message.role != .known(.answer) {
             guard let role = ChatEntry.Role(message) else { continue }
             place(before: message.at)
+            let origin = message.origin(origins)
             entries.append(ChatEntry(
                 id: message.id, role: role, text: message.text, took: took(message), tools: message.tools,
-                fromCue: message.saidByCue(cueSent), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
+                fromCue: origin == .cue, asked: ChatAsked(origin, names: askers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
         }
         place(before: nil)
-        entries += outgoing[tail...].map(ChatEntry.outgoing)
+        entries += outgoing[tail...].map { .outgoing($0, askers: askers) }
         return entries
     }
 

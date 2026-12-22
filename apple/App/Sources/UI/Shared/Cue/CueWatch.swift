@@ -22,8 +22,8 @@ final class CueWatch {
     var showsMemory = false
     var showsSchedules = false
 
-    init(_ digest: CueDigest?, at moment: Speech.Moment, local: CueNow.Local) {
-        if let digest { apply(digest, at: moment, local: local) }
+    init(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local) {
+        apply(digest, at: moment, local: local)
     }
 
     var beat: CueBeat {
@@ -52,13 +52,26 @@ final class CueWatch {
         hold(event.beat, until: event.at.addingTimeInterval(RelayFlight.launchLanding))
     }
 
-    func follow(_ services: AppServices, launching: Launching) async throws {
+    /// 读出当场交来（`CueFeed.watch`），钟面与本机的情形变了再按手上这份读出重算。
+    /// commit：比上一份读出多出的变化来自号不小于它的提交（`Observed.commit`）；跟上之前到的那几份没见过各自的号，按最早算，宁可当成追赶来的。
+    func follow(_ services: AppServices, launching: Launching) async {
         #if os(macOS)
         services.sessionWaiting = { [weak self] sessionID, waiting in self?.sessionWaiting(sessionID, waiting) }
         #endif
-        for try await seen in services.cueUpdates() {
-            apply(seen.read.digest, at: seen.moment, local: seen.local) { services.syncing.fromCatchUp(seen.commit, on: $0) }
-            if let said = seen.read.digest.lastYou?.id { launching.observed(.cue) { $0 == said } }
+        services.startSessionFeed()
+        var commit = Int.min
+        let feed = services.cueFeed
+        func take(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local) {
+            apply(digest, at: moment, local: local) { services.syncing.fromCatchUp(commit, on: $0) }
+            if let said = digest.lastYou?.id { launching.observed(.cue) { $0 == said } }
+        }
+        let token = feed.watch { read, at in
+            commit = at
+            take(read.digest, at: services.speech, local: services.cueLocal)
+        }
+        defer { feed.unwatch(token) }
+        for await (moment, local, _) in Observations({ (services.speech, services.cueLocal, DebugHooks.cueNow) }) {
+            take(feed.read.digest, at: moment, local: local)
         }
     }
 

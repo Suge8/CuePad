@@ -83,13 +83,16 @@ extension AlertKind {
 
 extension SessionState {
   public func alert(since previous: SessionState?) -> AlertKind? {
-    guard let previous, let state = state.known else { return nil }
+    guard let previous, let state = state.known, !settledForAsker else { return nil }
     let missedRound = previous.state.known == state && stateSince > previous.stateSince
     let before = missedRound ? .thinking : previous.state.known
     return AlertKind.entering(state, since: stateSince, from: before.map { ($0, previous.stateSince) })
   }
 
-  public var leftAlert: AlertKind { state == .known(.waitingForUser) ? .waitingForUser : .awaitsReply }
+  /// 留给你时报哪一类。问出的一轮正常歇下时留给你的是问之前那一停，那时报过了，不再报。
+  public var leftAlert: AlertKind? {
+    settledForAsker ? nil : state == .known(.waitingForUser) ? .waitingForUser : .awaitsReply
+  }
 }
 
 public struct SessionTimes: Sendable, Equatable {

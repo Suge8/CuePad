@@ -15,6 +15,8 @@ struct HistoryRulesTests {
         let bridge: Bridge
         let services: AppServices
         let model: FakeModel
+        /// Pi 的 agent 目录（`PI_CODING_AGENT_DIR`）：`extensions/` 里的扩展托管的 Pi 都载入
+        let agentDirectory: URL
         var store: CueStore { services.store }
 
         init(providerFixture: URL? = nil, oauth: Bool = true, otherOAuthProviders: [String] = []) async throws {
@@ -33,6 +35,7 @@ struct HistoryRulesTests {
             ])
             let agents = AgentIntegration(paths: agentPaths, locate: { ExecutableLocator(searchDirectories: [realPi.deletingLastPathComponent()]) })
             let helper = directory.appending(path: "CuePad.app/Contents/Helpers/cuepad")
+            agentDirectory = paths.agentDirectory
             let extensions = paths.agentDirectory.appending(path: "extensions")
             try FileManager.default.createDirectory(at: extensions, withIntermediateDirectories: true)
             if let providerFixture {
@@ -164,7 +167,7 @@ struct HistoryRulesTests {
         let current = try await rig.store.sessionPage(.current).items.map(\.state)
         let state = try #require(current.first { $0.sessionID == sessionID }, "仍在现在")
         #expect(state.hosted && state.runtimeState == .known(.settled), "托管、歇着")
-        let shown = Workspace(services: rig.services).shown(state, delivery: nil)
+        let shown = Workspace(services: rig.services).shown(state, talk: nil)
         #expect([.idle, .unread, .resting, .awaitsReply].contains(shown.status), "界面写的是「\(shown.label)」")
         #expect(try await rig.records(.ended).isEmpty, "不进历史")
         return state

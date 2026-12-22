@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 输入分两半，手机只有前一半，走同一个函数：
 /// - 落盘的事实：会话那一行（`SessionState`：状态、时刻、出错原因、问题）、那台 Mac 的在线记录（`runtimeUntil`、`offlineMac`，
-///   由 `CueStore.runtimeProjection` 盖上）、最近一次发给它的话（`DeliveryRequest`）、这台设备的已读记号（`SessionMarks`）、Cue 的值班（`CueDuty`）。
+///   由 `CueStore.runtimeProjection` 盖上）、发给它的话（`SessionTalk`）、这台设备的已读记号（`SessionMarks`）、Cue 的值班（`CueDuty`）。
 /// - 这台 Mac 上活着的进程：此刻在不在出字（`speaking`，桥上才有）。看板与会话页摆的那一行在 Mac 上先盖了桥上的那份（`withHostedState`），
 ///   状态的转换是立即落盘的，两边只差在节流的进展细节上。
 ///
@@ -14,7 +14,7 @@ import Foundation
 /// - 出错：error → `.failed`；进程中途死了：interrupted → `.interrupted`；会话收起：ended → `.ended`
 /// - 那台 Mac 的在线记录过期或换了开机：状态不再可信（`runtimeState` 读成未确认）→ `.unknown`，看得到那台不在线时 `.offline`；
 ///   同一次开机的那台再报到、或桥再认回这个进程 → 回到它报的状态
-/// - 有一句话在路上或没送到：`.delivery` 盖在上面（Agent 已在忙时只带一句 `transit`）
+/// - 有一句话在路上或没送到：`.delivery` 盖在上面（Agent 已在忙时只带一句 `transit`）；没送到的那句看过之前一直盖着，后来又说的话送到了也不换成已送达
 public struct SessionShown: Hashable, Sendable {
   public enum Status: Hashable, Sendable {
     case delivery(DeliveryShown)
@@ -56,18 +56,39 @@ public struct SessionShown: Hashable, Sendable {
   }
 }
 
+/// 推一个会话显示成什么要看的、发给它的话：最近一句（在路上、送到了没有），与最近一句没送到的（看过之前盖在状态上）。
+/// 没送到的那句只在这里认：列表、看板、搜索、排序、会话页都从这里拿，不各认各的。
+public struct SessionTalk: Sendable, Equatable {
+  public let latest: DeliveryRequest?
+  public let failed: DeliveryRequest?
+
+  public static let none = SessionTalk(latest: nil, among: [])
+
+  /// among：发给这个会话的话里可能没送到的那些（`SessionListItem.unsettled`，或会话页上的全部）。
+  public init(latest: DeliveryRequest?, among requests: [DeliveryRequest]) {
+    self.latest = latest
+    failed = requests.filter { $0.mode == .known(.send) && $0.status == .known(.failed) }.max { $0.createdAt < $1.createdAt }
+  }
+}
+
+extension SessionListItem {
+  public var talk: SessionTalk { SessionTalk(latest: delivery, among: unsettled) }
+}
+
 extension SessionShown {
   public init(
-    _ session: SessionState, delivery: DeliveryRequest? = nil, marks: SessionMarks? = nil, cue duty: CueDuty? = nil, speaking: Bool = false,
+    _ session: SessionState, talk: SessionTalk = .none, marks: SessionMarks? = nil, cue duty: CueDuty? = nil, speaking: Bool = false,
     at moment: Speech.Moment
   ) {
+    let delivery = talk.latest
     let cue = duty?.name
     let own = SessionClock.reading(session.runtimeState, stateSince: session.stateSince, busySince: session.busySince)
     let busy = session.runtimeState.isWorking || session.runtimeState == .known(.waitingForUser)
     var reported = Self.status(of: session.runtimeState, failure: session.failure?.known)
     if let mac = session.macOff(at: moment) { reported = .offline(mac: mac) }
     let asked = session.waitsForCue(duty) ? Status.cueAsking : reported
-    switch DeliveryShown.phase(of: delivery, for: session, seen: marks?.seen, at: moment) {
+    let unseenFailure = DeliveryShown.phase(of: talk.failed, for: session, seen: marks?.seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
+    switch unseenFailure ?? DeliveryShown.phase(of: delivery, for: session, seen: marks?.seen, at: moment) {
     case .failed(let failure):
       self.init(status: .delivery(.failed(failure)), clock: own, cue: cue, speaking: speaking)
     case let phase? where busy:
@@ -78,7 +99,7 @@ extension SessionShown {
       self.init(status: .delivery(phase), clock: clock, cue: cue, speaking: speaking)
     case nil where session.runtimeState == .known(.settled):
       let rest: Status = session.awaitsReply(duty) ? .awaitsReply : duty != nil ? .resting : session.isUnread(marks, at: moment.now) ? .unread : .idle
-      self.init(status: session.hasStarted ? rest : .fresh, clock: own, cue: cue, speaking: speaking)
+      self.init(status: session.yourStop.started ? rest : .fresh, clock: own, cue: cue, speaking: speaking)
     case nil:
       self.init(status: asked, clock: own, cue: cue, speaking: speaking)
     }

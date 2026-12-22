@@ -8,6 +8,8 @@ import Foundation
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
+/// - 开轮者只在 CuePad 交的话说成（别的会话问的也是）、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
+///   新的轮号）时换；Agent 自己开的轮不换。同伴那句借用到哪一轮为止由库认（`CueStore.turnOwner`），这里只报最后落成的那句。
 @MainActor
 final class HostedTurns {
     enum Phase {
@@ -23,6 +25,11 @@ final class HostedTurns {
     private enum Handover { case halting, delivering, awaitingStart }
     private var handovers: [(token: UUID, step: Handover)] = []
     private var failure: String?
+    /// 开轮者只由这两样算出，不存"换之前的"：交出中的话（`claims`，按开始交出的先后编号），与说成了的最晚那句（`said`）。
+    /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
+    private var claims: [(order: Int, opener: TurnOpener)] = []
+    private var said: (order: Int, opener: TurnOpener?) = (0, nil)
+    private var orders = 0
     private var tools: Set<String> = []
     private let ends: Occurrences
     private let stopPhase = StopPhase()
@@ -61,6 +68,10 @@ final class HostedTurns {
         case .turnFinished:
             guard phase == .running else { return false }
             finish()
+        case .saidElsewhere:
+            orders += 1
+            said = (orders, TurnOpener(delivery: UUID(), cue: false))
+            updateOpener()
         case .speaking, .context, .received, .exited:
             break
         }
@@ -83,7 +94,8 @@ final class HostedTurns {
 
     /// 以一句话开新一轮：在跑就先停下（`stop` 发出停止），再 `deliver` 交出这句，它返回就算已交出；各家在交出时（或随后的事件）报这一轮开始。
     /// 开始交出前 `opener` 就成了开轮者（并进在跑的那一轮也是：这一轮从此算它的）：开始与停下可能早于交出返回就报来（Codex 的
-    /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就换回原来的。
+    /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就拿掉它：开轮者回到
+    /// 说成了的最晚那句，或别的还在交的更晚的一句（`claims`）。
     /// 停上一轮那一段可被 `abort` 取消；交出之后不取消：话已交出，取消会把收下的话误报成未确认。
     func send(opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
         try await send(opener: opener, stop: stop) { handed in
@@ -112,8 +124,12 @@ final class HostedTurns {
             throw BridgeError.rejected(RejectReason.previousTurnRunning.rawValue)
         }
         step(token, to: .delivering)
-        let previous = facts.turnOpener
-        if let opener { open(by: opener) }
+        orders += 1
+        let order = orders
+        if let opener {
+            claims.append((order, opener))
+            publishOpener()
+        }
         var handedOut = false
         do {
             try await deliver { [self] in
@@ -122,16 +138,33 @@ final class HostedTurns {
                 if phase == .handedOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
                 settleIfOrphaned()
             }
+            settle(order, said: true)
         } catch {
-            if !handedOut { open(by: previous) } else if case .refused? = error as? BridgeError { open(by: previous) }
+            var refused = false
+            if case .refused? = error as? BridgeError { refused = true }
+            settle(order, said: handedOut && !refused)
             throw error
         }
     }
 
-    private func open(by opener: TurnOpener?) {
-        guard facts.turnOpener != opener else { return }
+    private func settle(_ order: Int, said landed: Bool) {
+        guard let index = claims.firstIndex(where: { $0.order == order }) else { return }
+        let claim = claims.remove(at: index)
+        if landed, order > said.order { said = (order, claim.opener) }
+        publishOpener()
+    }
+
+    private func publishOpener() {
+        if updateOpener() { onChange() }
+    }
+
+    /// 改了交回 true；`apply` 里改的随它的返回值发出，不另发。
+    @discardableResult
+    private func updateOpener() -> Bool {
+        let opener = claims.last.flatMap { $0.order > said.order ? $0.opener : nil } ?? said.opener
+        guard facts.turnOpener != opener else { return false }
         facts.turnOpener = opener
-        onChange()
+        return true
     }
 
     func open(_ deliver: () async throws -> Void) async -> Bool {

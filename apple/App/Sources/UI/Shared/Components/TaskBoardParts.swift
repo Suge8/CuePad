@@ -15,6 +15,8 @@ struct BoardColumn: View {
     @Environment(\.cardDrags) private var drags
     @Environment(\.boardBlank) private var blank
     @State private var opened: PreviewOpening?
+    /// "更早做完的"展开着时它的列表（`EarlierReading`）；收着时看板只有个数
+    @State private var earlierItems: [TaskBoard.Item]?
     #if os(iOS)
     @State private var listsEarlier = false
     #endif
@@ -43,6 +45,7 @@ struct BoardColumn: View {
             .background { lift }
             #endif
             .modifier(ShotPresenter(column: column, opened: $opened))
+            .background { if column == .done && earlier.wrappedValue { EarlierReading(items: $earlierItems) } }
             .zIndex(moves?.lands(in: board.flights(column)) == true ? 1 : 0)
     }
 
@@ -96,7 +99,7 @@ struct BoardColumn: View {
         #endif
     }
 
-    private var archives: Bool { column == .done && !(board.done.isEmpty && board.earlier.isEmpty) }
+    private var archives: Bool { column == .done && !(board.done.isEmpty && board.earlierCount == 0) }
 
     #if os(iOS)
     private var rowExtra: BoardRowExtra {
@@ -180,11 +183,11 @@ struct BoardColumn: View {
             if board.count(.waiting) == 0 { empty("没有等你的事") }
         case .done:
             ForEach(board.done) { card($0) }
-            if board.done.isEmpty && board.earlier.isEmpty { empty("今天还没做完的") }
-            if !board.earlier.isEmpty {
-                if earlier.wrappedValue { earlierToggle } else { BoardPile(count: board.earlier.count, action: toggleEarlier) }
+            if board.done.isEmpty && board.earlierCount == 0 { empty("今天还没做完的") }
+            if board.earlierCount > 0 {
+                if earlier.wrappedValue { earlierToggle } else { BoardPile(count: board.earlierCount, action: toggleEarlier) }
             }
-            if earlier.wrappedValue { ForEach(board.earlier) { card($0) } }
+            if earlier.wrappedValue { ForEach(earlierItems ?? []) { card($0) } }
         }
     }
 
@@ -231,7 +234,7 @@ struct BoardColumn: View {
         HStack(spacing: Spacing.group) {
             Button(action: toggleEarlier) {
                 HStack(spacing: Spacing.tight) {
-                    Text("更早做完的 \(board.earlier.count)")
+                    Text("更早做完的 \(board.earlierCount)")
                     Chevron(.forward).rotationEffect(.degrees(earlier.wrappedValue ? 90 : 0))
                 }
                 .frame(minHeight: TaskMetrics.chipTarget).contentShape(.rect)
@@ -248,17 +251,35 @@ struct BoardColumn: View {
     private var earlierList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: BoardCardMetrics.gap) {
-                Text("更早做完的 \(board.earlier.count)").font(Typography.bodyStrong)
+                Text("更早做完的 \(board.earlierCount)").font(Typography.bodyStrong)
                     .padding(.vertical, Spacing.item)
-                ForEach(board.earlier) { card($0) }
+                ForEach(earlierItems ?? []) { card($0) }
             }
             .padding(Spacing.inset)
         }
+        .background { EarlierReading(items: $earlierItems) }
         .background(palette.desk)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
     #endif
+}
+
+/// "更早做完的"展开着（手机是那一页列表开着）时才读它的列表，收起就放掉。第一份在后台读、到了淡入：
+/// 真实库里几百件要几十毫秒，不压在点开那一下的主线程上。
+private struct EarlierReading: View {
+    @Binding var items: [TaskBoard.Item]?
+    @Environment(AppServices.self) private var services
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        let scope = workspace.scopedProject
+        Color.clear
+            .observing(services.store, id: scope, into: $items, animation: Motion.fade, waits: true, onError: workspace.fail) {
+                try TaskBoard.earlierItems(from: $0, in: scope)
+            }
+            .onDisappear { items = nil }
+    }
 }
 
 private struct ShotPresenter: ViewModifier {

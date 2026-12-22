@@ -57,9 +57,8 @@ final class ActivityPublisher {
     func run(_ services: AppServices) async throws {
         defer { session.invalidateAndCancel() }
         let (changes, changed) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let source = CueReading(store: services.store, widget: false)
-        let reading: @isolated(any) @Sendable () async throws -> Void = {
-            for try await _ in source.updates() { changed.yield() }
+        let reading: @MainActor @Sendable () async throws -> Void = {
+            for await _ in services.cueUpdates() { changed.yield() }
             changed.finish()
         }
         let availability: @MainActor @Sendable () async throws -> Void = {
@@ -112,7 +111,7 @@ final class ActivityPublisher {
     }
 
     private func current(_ services: AppServices) throws -> Publication? {
-        let read = try services.store.snapshot { try CueReading.Read.read(from: $0, widget: false) }.value
+        let read = services.cueFeed.read
         guard let activity = read.activity, activity.publisher == services.hostID, let state = try services.activityState(read.digest) else { return nil }
         return Publication(destinations: activity.destinations, state: state, newest: services.activityNewest(read.digest))
     }

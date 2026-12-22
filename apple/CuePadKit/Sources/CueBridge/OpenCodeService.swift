@@ -179,7 +179,8 @@ struct OpenCodeEvent: Decodable, Sendable {
         /// 这一步开始的时刻（ms，`session.step.started`），就是这条回答消息的建立时刻
         var started: Double?
 
-        struct Item: Decodable, Sendable { var payload: OpenCodePrompt? }
+        /// `type` 是 `user` 的是一句用户的话（CuePad 交的带 `metadata.cuepadDelivery`，别的客户端说的不带）
+        struct Item: Decodable, Sendable { var type: String?; var payload: OpenCodePrompt? }
     }
 
     var at: Date { created.map { Date(timeIntervalSince1970: $0 / 1000) } ?? .now }

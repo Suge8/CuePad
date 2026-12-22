@@ -50,6 +50,8 @@ public enum CueToolsDown {
 public enum TurnEvent: Sendable, Equatable {
     case turnStarted
     case received(UUID)
+    /// 他在 CuePad 之外对会话说的一句被它收下（OpenCode 的别的客户端）：会话从这一句起是他的（`HostedTurns`）。
+    case saidElsewhere
     case speaking(LiveDraft?)
     /// `compactAt`：这家自己报的压缩线（Claude Code）；别家的按 `AgentFacts.compactsAt` 算
     case context(used: Int, window: Int?, compactAt: Int? = nil)

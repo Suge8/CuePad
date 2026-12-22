@@ -94,8 +94,14 @@ public struct CueLeft: StoredJSON, Hashable, Sendable {
     self.since = since
   }
 
+  /// 这条会话此刻的那一停（`SessionState.leftSince`）。
+  public init(stopOf session: SessionState) {
+    self.init(sessionID: session.sessionID, since: session.leftSince)
+  }
+
+  /// 那一停还是这一停（`SessionState.leftSince`）：Cue 改名单（`putLeft` 清掉不再成立的）、收尾替他留下（`leaveUnattended`）都按它认。
   public func holds(for session: SessionState) -> Bool {
-    session.sessionID == sessionID && session.stateSince.stored == since.stored
+    session.sessionID == sessionID && session.leftSince.stored == since.stored
   }
 }
 

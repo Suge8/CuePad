@@ -9,10 +9,10 @@ struct ProgressScreen: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.underCue) private var under
     @Environment(\.headInset) private var inset
-    @State private var board: TaskBoard?
+    @State private var shown: TaskBoard?
 
     var body: some View {
-        page.observingBoard(into: $board, store: services.store, onError: workspace.fail)
+        page.showingBoard($shown)
     }
 
     @ViewBuilder private var page: some View {
@@ -40,18 +40,20 @@ struct ProgressScreen: View {
 
     private var boardView: some View {
         let scope = workspace.scopedProject
-        let shown = (board ?? .empty).only(scope)
+        let board = self.board.only(scope)
         return Group {
             if rows {
-                PhoneBoard(board: shown)
+                PhoneBoard(board: board)
             } else {
-                BoardColumns(board: shown, margin: workspace.layout == .wide ? 0 : 12, tail: under)
+                BoardColumns(board: board, margin: workspace.layout == .wide ? 0 : 12, tail: under)
             }
         }
         .transaction(value: scope) { $0.disablesAnimations = true }
     }
 
-    private var blank: Bool { board?.isBlank == true }
+    private var board: TaskBoard { shown ?? services.sessionFeed.board }
+
+    private var blank: Bool { board.isBlank }
 
     /// 手机竖屏：四列排成四行（`PhoneBoard`）。
     private var rows: Bool { verticalSizeClass != .compact && sizeClass != .regular }

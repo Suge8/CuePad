@@ -99,8 +99,9 @@ final class MacExecutor {
     }
 
 
+    /// 别的会话问的话不叫醒在休眠的会话（`cuepad ask` 只问空闲、活着的；在跑、在等回答的由桥拒，`SendPolicy.peer`）。
     private func deliver(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws -> DeliveryOutcome {
-        let (_, id, resumed) = try await connect(request.target, access: access)
+        let (_, id, resumed) = try await connect(request.target, access: request.asker == nil ? access : .existingOnly)
         await bridge.alignTitle(of: id, store: store)
         guard let session = bridge.session(id: id) else { throw BridgeError.unknownSession(id) }
         do {
@@ -113,7 +114,8 @@ final class MacExecutor {
     }
 
     private func send(_ content: String, of request: DeliveryRequest, to session: CueBridge.Session) async throws -> DeliveryOutcome {
-        let outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files)
+        var outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, asker: try await store.askerName(of: request))
+        if request.isFromCue { outgoing.cueOver = try await store.cueTakesOver(session.sessionID, reported: bridge.session(id: session.id)?.turnOpener) }
         guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
         try Task.checkCancellation()
         do { try await bridge.send(outgoing, to: session.id) }

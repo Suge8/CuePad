@@ -42,9 +42,12 @@ extension OpenCodeRuntime {
         }
         struct Command: Encodable { var name: String; var text: String }
         try await tracked.turns.send(opener: opener, stop: { [self] in try await interrupt(sessionID, connection) }) {
+            sessions[sessionID]?.parser.awaitCommand()
             do {
                 try await connection.client.call("POST", "/api/session/\(sessionID)/command", body: Command(name: name, text: arguments))
-            } catch let error as OpenCodeAPIError {
+            } catch {
+                sessions[sessionID]?.parser.commandFailed()
+                guard let error = error as? OpenCodeAPIError else { throw error }
                 throw BridgeError.rejected(error.tag == "CommandNotFoundError" ? "unknown_command" : "failed: \(error.message)")
             }
         }

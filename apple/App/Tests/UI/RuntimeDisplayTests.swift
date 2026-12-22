@@ -101,7 +101,7 @@ struct RuntimeDisplayTests {
         clock.advance(.seconds(360))
         let fresh = try await now()
         #expect(fresh.tally == onlyB.tally && fresh.subagents == onlyB.subagents)
-        var expiration = CueReading(store: store, widget: false).updates().makeAsyncIterator()
+        var expiration = store.observe { try CueReading.Read.read(from: $0, widget: false) }.makeAsyncIterator()
         _ = try #require(try await expiration.next())
         try await clock.waitForSleeper()
         clock.advance(.seconds(601))
@@ -238,7 +238,7 @@ struct RuntimeDisplayTests {
         #expect(alive.state == .known(.compacting))
         let unknown = try #require(try await store.sessionItems(sessionIDs: ["unknown"])["unknown"]?.state)
         #expect(try await !store.runtimeIsConfirmed(unknown))
-        #expect(unknown.state == .known(.compacting) && workspace.shown(unknown, delivery: nil).status == .unknown)
+        #expect(unknown.state == .known(.compacting) && workspace.shown(unknown, talk: nil).status == .unknown)
     }
     #endif
 }

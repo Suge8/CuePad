@@ -267,7 +267,8 @@ final class Workspace {
         navigation = (saved?.navigation).map(Self.withoutSearchPane) ?? .narrow(NarrowNavigation())
         #endif
         paneShares = saved?.shares ?? WideMetrics.Shares()
-        cue = CueWatch(services.cueFeed.latest()?.digest, at: services.speech, local: services.cueLocal)
+        services.catchUpSessionFeed()
+        cue = CueWatch(services.cueFeed.read.digest, at: services.speech, local: services.cueLocal)
         #if os(macOS)
         sendState = SendState(services: services)
         livePreviews = LivePreviews()

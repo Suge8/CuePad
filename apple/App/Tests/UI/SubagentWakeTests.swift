@@ -21,7 +21,7 @@ struct SubagentWakeTests {
         let task = try #require(try await store.cueBoard().tasks.first?.task)
         try await store.linkCard(task.id, toSession: session.sessionID)
         try await store.updateCard(task.id) { $0.body = "修好登录页 派子代理" }
-        try await eventually("开工的第一句发进会话") { !session.messages.isEmpty }
+        try await eventually("开工的第一句读进库") { try await store.sessions(matching: session.sessionID).first?.pendingPrompt != nil }
         let file = try #require(rig.app.host.sessionFiles[session.sessionID])
         session.setState(["kind": "thinking"])
         try file.reply("派了 ui 去跑测试")

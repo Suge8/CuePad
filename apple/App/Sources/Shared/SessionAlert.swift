@@ -20,7 +20,7 @@ struct SessionAlert: Equatable, Identifiable {
         question = SessionProgress.firstLine(state.question?.text)
         reply = state.answered ? SessionProgress.firstSentence(state.lastReply) : nil
         failure = state.state == .known(.error) ? SessionProgress.firstLine(state.detail) : nil
-        status = SessionShown(state, delivery: item.delivery, cue: cue, at: .always()).status
+        status = SessionShown(state, talk: item.talk, cue: cue, at: .always()).status
     }
 
     var content: (title: String, body: String) {
@@ -44,7 +44,7 @@ struct SessionAlertTracker {
         return live.compactMap { item -> SessionAlert? in
             guard let previous = seen[item.id] else { return nil }
             if nowLeft.contains(item.id), !left.contains(item.id) {
-                return SessionAlert(item, item.state.leftAlert, cue: cue)
+                return item.state.leftAlert.map { SessionAlert(item, $0, cue: cue) }
             }
             var kind = item.state.stateSince >= active ? item.state.alert(since: previous) : nil
             let settled = item.state.state == .known(.settled)

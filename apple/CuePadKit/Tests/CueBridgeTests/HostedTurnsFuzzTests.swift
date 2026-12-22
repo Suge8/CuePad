@@ -45,6 +45,8 @@ private final class TurnFuzz {
         var disturbed = false
         var settledMeanwhile = false
         var done = false
+        /// 第几个开始交出的（停完上一轮、进到交出这一步的先后）
+        var order: Int?
 
         init(id: Int, opener: TurnOpener?, shown: Int?, agentTurn: Int?, openerBefore: TurnOpener?, alone: Bool) {
             (self.id, self.opener, self.shown, self.agentTurn, self.openerBefore, self.alone) = (id, opener, shown, agentTurn, openerBefore, alone)
@@ -79,6 +81,11 @@ private final class TurnFuzz {
     private var gates: [Gate] = []
     private var refusals: [(turn: Int, call: Call, said: CheckedContinuation<Void, Never>)] = []
     private var justCalled = false
+    /// 会话此刻是谁的：说成了的话里开始交出最晚的那句（这边自己记，不读被测的）；没有话在交时开始的一轮归它
+    private var owner: (order: Int, opener: TurnOpener)?
+    private var delivering = 0
+    /// 交出了一句、它的那一轮还没开始：下一次开始是它的
+    private var owed = false
     private var racing = false
     private let deadline: ContinuousClock.Instant
     private var exited = false
@@ -170,9 +177,12 @@ private final class TurnFuzz {
             do {
                 try await turns.send(opener: opener, stop: stop(for: call)) { [self] handed in
                     if turns.facts.turnOpener != opener { fail("#\(call.id) 开始交出时开轮者还不是它") }
+                    delivering += 1
+                    call.order = delivering
                     switch await park(call, stops: false) {
                     case .refused where agentTurn == nil:
                         call.handed = true
+                        owed = true
                         handed()
                         agentStarts()
                         let refusal = agentTurn!
@@ -183,6 +193,7 @@ private final class TurnFuzz {
                     case .handed, .refused:
                         if agentTurn == nil { agentStarts() }
                         call.handed = true
+                        owed = true
                         handed()
                     default:
                         throw BridgeError.rejected("没交出")
@@ -199,6 +210,7 @@ private final class TurnFuzz {
 
     private func said(_ call: Call, refused: Bool) {
         let landed = call.handed && !refused
+        if landed, let order = call.order, let opener = call.opener, order > owner?.order ?? 0 { owner = (order, opener) }
         if call.alone, !landed, turns.facts.turnOpener != call.openerBefore { fail("#\(call.id) 没说成，开轮者没换回原来的") }
         if call.alone, landed, turns.facts.turnOpener != call.opener { fail("#\(call.id) 说成了，开轮者不是它") }
         if landed, call.shown != nil, !call.disturbed, call.settledMeanwhile { fail("#\(call.id) 在跑时说的一句：两轮之间多歇了一次") }
@@ -307,7 +319,12 @@ private final class TurnFuzz {
         trace.append("事件到：第 \(turn) 轮 \(event)")
         switch event {
         case .started:
-            turns.apply(.turnStarted, at: started(turn))
+            let began = turns.apply(.turnStarted, at: started(turn))
+            if began, !owed, open.filter(\.says).isEmpty, turns.facts.turnOpener != owner?.opener {
+                let now = calls.first { $0.opener != nil && $0.opener == turns.facts.turnOpener }
+                fail("第 \(turn) 轮是 Agent 自己开的，开轮者该是 \(owner == nil ? "空的" : "最后说成的那句")，却是\(now.map { "#\($0.id)" } ?? "别的")")
+            }
+            owed = false
             shown = turn
         case .failed(let text):
             turns.apply(.failed(text))
@@ -339,6 +356,7 @@ private final class TurnFuzz {
         let quiet = !turns.handingOver
         if let missed { failures[missed] = agentFailure }
         turns.reconcile(runningSince: agentTurn.map(started), failure: agentTurn == nil ? agentFailure : nil)
+        if agentTurn != nil { owed = false }
         if let missed, agentTurn == nil { ended(missed, quiet: quiet) }
         sayRefusals(through: agentTurns)
         shown = agentTurn

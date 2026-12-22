@@ -2,7 +2,7 @@
 import SwiftUI
 import WidgetKit
 
-/// 紧凑态左位是 Cue 与一个读数（等你优先，否则活跃 Agent，不是任务数；旧快照没有读数时写破折号，不猜），右位是一只系统自己走的钟（`CueNow.clock`）。
+/// 紧凑态左位是 Cue 与一个读数（等你的件数优先，否则工作中的件数：同锁屏那张卡、小组件与名牌，`CueNow.counts`），右位是一只系统自己走的钟（`CueNow.clock`）。
 /// 岛上持续在动的只有这只钟：循环动画系统不保证播，为了动而重发同一份内容会吃掉推送预算。其余的动是内容更新时系统做的短过渡。
 /// 最小态与窄紧凑位（横屏）只有 28pt 圆：图形加至多 9+ 的读数，不缩字号；完整数在展开态与读屏名称里。
 /// 展开态最高 160pt：头像、读数与钟排在摄像头两侧，下面是 `Details.room` 行；全放在摄像头下面那一块时，头一排就占掉三成高。
@@ -50,22 +50,19 @@ extension CueNow {
 }
 
 private struct ActivityCount {
-    let now: CueNow
-    init(_ now: CueNow) { self.now = now }
-    var waiting: Bool { now.needsYou > 0 }
-    var value: Int? { waiting ? now.needsYou : now.agentCount }
+    /// 等你的有就是它，否则工作中的（都没有时是 0 件工作中）
+    let entry: CueNow.Entry
+    init(_ now: CueNow) { entry = now.counts.first ?? CueNow.Entry(kind: .working, count: 0, tone: .moving) }
+    var waiting: Bool { entry.kind == .waiting }
+    var value: Int { entry.count }
     func digits(upTo limit: Int? = nil) -> String {
-        guard let value else { return "—" }
         if let limit, value > limit { return "\(limit)+" }
         return value.formatted(.number.grouping(.never))
     }
-    var line: String {
-        if waiting { return String(localized: "\(now.needsYou) 等你") }
-        if let agents = now.agentCount { return String(localized: "\(agents) 个活跃 Agent") }
-        return String(localized: "活跃 Agent 数未知")
-    }
-    var tone: CueNow.Tone { waiting ? (now.tally.asks > 0 ? .asks : .reply) : .moving }
-    var glyph: Image { (now.tally.asks > 0 ? WidgetIcon.waiting : waiting ? .mail : .agent).image }
+    var line: String { entry.words }
+    var tone: CueNow.Tone { entry.tone }
+    /// 说它数的是什么：工作中用岛上工作中那几行同一个图形（`Item.Kind.glyph`）
+    var glyph: Image { (entry.tone == .asks ? WidgetIcon.waiting : waiting ? .mail : .session).image }
 }
 
 private struct Digits: View {
@@ -159,7 +156,7 @@ private struct CompactLeading: View {
                 CueNowFace(now: now, size: 28, rim: .black, disc: false)
                 HStack(spacing: 3) {
                     // 一位数时前面带说它数的是什么的图形；两位数起系统给的这一侧排不下，只写数
-                    if let value = count.value, value < 10 { count.glyph.font(IslandType.marker) }
+                    if count.value < 10 { count.glyph.font(IslandType.marker) }
                     Digits(now: now, limit: 99).font(IslandType.count)
                 }
                 .foregroundStyle(count.tone.color(palette))

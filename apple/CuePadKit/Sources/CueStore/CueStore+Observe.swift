@@ -4,16 +4,16 @@ extension CueStore {
   public nonisolated func observe<T: Sendable & Equatable>(
     after initial: T? = nil, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: [:], scopes: [:], since: nil, last: initial, expiry: nil) { value, _ in value }
+    observe(read, reading: [:], scopes: [:], since: nil, last: initial, expiry: nil) { value, _, _ in value }
   }
 
   public nonisolated func observe<T: Sendable & Equatable>(
     from snapshot: Snapshot<T>, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: snapshot.reads, scopes: snapshot.scopes, since: snapshot.version, last: snapshot.value, expiry: snapshot.expiry) { value, _ in value }
+    observe(read, reading: snapshot.reads, scopes: snapshot.scopes, since: snapshot.version, last: snapshot.value, expiry: snapshot.expiry) { value, _, _ in value }
   }
 
-  /// 同 `observe`，每次读出带上它新反映的最早一次提交（`Observed.commit`）。
+  /// 同 `observe`，每次读出带上它新反映的最早一次提交（`Observed.commit`）与读之前数到的提交号（`Observed.version`）。
   public nonisolated func observeCommits<T: Sendable & Equatable>(
     from snapshot: Snapshot<T>?, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<Observed<T>, Error> {
@@ -34,7 +34,7 @@ extension CueStore {
 
   private nonisolated func observe<T: Sendable & Equatable, Delivery: Sendable>(
     _ read: @escaping @Sendable (isolated CueStore) throws -> T, reading reads: Reads, scopes: [Table: [RowScope]], since: Int?, last initial: T?,
-    expiry firstExpiry: Date?, deliver: @escaping @Sendable (T, Int) -> Delivery
+    expiry firstExpiry: Date?, deliver: @escaping @Sendable (T, Int, Int) -> Delivery
   ) -> AsyncThrowingStream<Delivery, Error> {
     AsyncThrowingStream { continuation in
       let (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -63,6 +63,12 @@ extension CueStore {
           }
         }
         schedule(firstExpiry)
+        // 到期计时按时长睡：系统改了钟、换了时区或日子，原定的那一觉对不上墙钟，叫醒重读一遍（读取会按新的此刻交回新的到期）
+        let clockChanges = [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange].map { name in
+          let posted = NotificationCenter.default.notifications(named: name)
+          return Task { for await _ in posted { signal.yield() } }
+        }
+        defer { for change in clockChanges { change.cancel() } }
         var backoff = Self.firstRetry
         do {
           var last = initial
@@ -87,7 +93,7 @@ extension CueStore {
             schedule(expiry)
             if next == last { continue }
             last = next
-            continuation.yield(deliver(next, commit))
+            continuation.yield(deliver(next, commit, before))
           }
           continuation.finish()
         } catch {
@@ -156,13 +162,16 @@ extension CueStore {
 public struct Observed<Value: Sendable>: Sendable {
   public let value: Value
   public let commit: Int
+  /// 读之前本进程数到的提交号：这份读出至少反映到这里（同 `Snapshot.version`）
+  public let version: Int
 }
 
 public struct Snapshot<Value: Sendable>: Sendable {
   public let value: Value
   let reads: Reads
   let scopes: [Table: [RowScope]]
-  let version: Int
+  /// 读的那一刻本进程数到的提交号（`commits`）
+  public let version: Int
   let expiry: Date?
 }
 
