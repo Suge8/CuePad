@@ -38,7 +38,7 @@ extension CueTools {
     case .task(let card)?: leaf = try await store.workingLeaf(of: card.id)
     case nil: throw Failure("要给 task 或 session")
     }
-    return (try await store.leafSession(leaf.id), leaf.id, "「\(leaf.heading)」的会话", leaf.id.shortID)
+    return (try await store.leafSession(leaf.id), leaf.id, "\(try await quoted(leaf))的会话", leaf.id.shortID)
   }
 
   func spoken(_ request: DeliveryRequest, _ what: String, tail short: String, from host: String) async throws -> Result {

@@ -56,7 +56,7 @@ struct CueReferences {
     case .session(let session): return session
     case .task(let card):
       let id = try await store.leafSession(try await store.workingLeaf(of: card.id).id)
-      guard let session = try await store.sessions(matching: id).first else { throw Failure("找不到「\(card.heading)」的会话：用 task peek 看看") }
+      guard let session = try await store.sessions(matching: id).first else { throw Failure("找不到「\(try await store.label(of: card))」的会话：用 task peek 看看") }
       return session
     }
   }

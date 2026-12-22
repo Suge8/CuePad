@@ -274,7 +274,8 @@ actor SyncCoordinator {
       let pushedAny = try await !store.syncedRecords().isEmpty
       let synced = hadToken || pushedAny
       try await setToken(nil)
-      if synced { facts.status = .needsDecision(deletedByUser ? .cloudDataDeleted : .cloudDataReset) }
+      // 上面几次读写资料库都会让出去：途中已停下的（核对账号认出换了账号 `account`、拉到更高的门槛 `meet`）不盖掉，那才是真因
+      if synced, !stopped { facts.status = .needsDecision(deletedByUser ? .cloudDataDeleted : .cloudDataReset) }
     } catch {
       failed(error)
       return false

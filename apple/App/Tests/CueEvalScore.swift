@@ -32,6 +32,15 @@ enum EvalSuite: String {
     case long = "长程"
     case days = "多日"
     case bench = "记忆基准"
+
+    /// 一遍最长跑多久：大脑拿的访问令牌要撑过这么久（`ClaudeLogin.lasting`）。
+    var lasts: Duration {
+        switch self {
+        case .short: .seconds(5 * 60)
+        case .long: .seconds(20 * 60)
+        case .days, .bench: .seconds(30 * 60)
+        }
+    }
 }
 
 enum CallFailure: String, CaseIterable {

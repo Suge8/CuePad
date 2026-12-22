@@ -13,7 +13,7 @@ extension CueStore {
       let sleeping = try sessionsFreed(byCompleting: task)
       _ = try applyStatus(task, .done)
       guard finished, card.parentID == nil else { return (nil, sleeping) }
-      let report = try insertCueMessage(.cue, shown: CueReport.text(task: card.heading, evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests)
+      let report = try insertCueMessage(.cue, shown: CueReport.text(task: try label(of: card), evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests)
       return (report, sleeping)
     }
   }

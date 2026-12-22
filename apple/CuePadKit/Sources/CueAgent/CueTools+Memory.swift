@@ -48,7 +48,7 @@ extension CueTools {
       let words = CueStore.recallWords(query)
       var lines = found.lines.map { $0.shown() + ($0.deletedAt == nil ? "" : "（已忘掉）") }
       lines += found.messages.map { "对话 \(iso($0.createdAt)) \($0.author.rawValue)：\(Self.excerpt(CueFormat.plainText($0.text), around: words))" }
-      lines += found.cards.map { "\($0.isTask ? "任务" : "灵感")「\($0.heading)」（\($0.id.shortID)）" }
+      for card in found.cards { lines.append("\(card.isTask ? "任务" : "灵感")\(try await quoted(card))（\(card.id.shortID)）") }
       lines += found.replies.map { replyLine($0, around: words) }
       let more = found.unlisted
       let unlisted = [("记忆", more.lines), ("对话", more.messages), ("任务", more.cards), ("会话回复", more.replies)].filter { $0.1 > 0 }
@@ -77,11 +77,12 @@ extension CueTools {
       }
       let task = try await args.string("task").asyncMap { try await self.references.task($0) }
       if let task, task.completedAt != nil || task.archivedAt != nil {
-        throw Failure("「\(task.heading)」已完成或已归档：定时只挂在没完成的任务上")
+        throw Failure("\(try await quoted(task))已完成或已归档：定时只挂在没完成的任务上")
       }
       let line = try await store.noteCueLine(try args.required("text"), source: .cue, remindAt: at, repeats: repeats, task: task?.id)
       let kind = line.repeats.map(CueScheduleWords.repeats) ?? "一次"
-      return .ok("定好了 \(line.id.uuidString.lowercased())（\(kind)\(task.map { "，挂在「\($0.heading)」上" } ?? "")），\(iso(at)) 第一次叫醒你；不再定时就 forget 它。")
+      let on = if let task { "，挂在\(try await quoted(task))上" } else { "" }
+      return .ok("定好了 \(line.id.uuidString.lowercased())（\(kind)\(on)），\(iso(at)) 第一次叫醒你；不再定时就 forget 它。")
     case "schedules":
       let lines = try await store.cueScheduleLines()
       guard !lines.isEmpty else { return .ok("没有定时。") }
@@ -90,7 +91,7 @@ extension CueTools {
       for line in lines {
         var parts = ["\(line.id.uuidString.lowercased()) \(line.text)", "下一次 \(line.remindAt.map { CueScheduleWords.time($0, now: now) } ?? "")"]
         parts.append(line.repeats.map(CueScheduleWords.repeats) ?? "一次")
-        if let id = line.task, let card = try await store.card(id) { parts.append("挂在「\(card.heading)」（\(card.id.shortID)）") }
+        if let id = line.task, let card = try await store.card(id) { parts.append("挂在\(try await quoted(card))（\(card.id.shortID)）") }
         out.append(parts.joined(separator: " · "))
       }
       return .ok(out.joined(separator: "\n"))

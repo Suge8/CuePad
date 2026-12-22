@@ -27,9 +27,9 @@ extension CueStore {
   public func leafSession(_ leaf: UUID) throws -> String {
     let card = try requireLeaf(leaf)
     guard let sessionID = card.piSessionID else {
-      if try !launchingLeaves([leaf]).isEmpty { throw CueStoreError.launching(card.heading) }
-      if try !sendingLeaves([leaf]).isEmpty { throw CueStoreError.sending(card.heading) }
-      throw CueStoreError.noSession(card.heading)
+      if try !launchingLeaves([leaf]).isEmpty { throw CueStoreError.launching(try label(of: card)) }
+      if try !sendingLeaves([leaf]).isEmpty { throw CueStoreError.sending(try label(of: card)) }
+      throw CueStoreError.noSession(try label(of: card))
     }
     return sessionID
   }
