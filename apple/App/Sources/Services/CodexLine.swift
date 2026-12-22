@@ -23,6 +23,11 @@ final class CodexLine: VoiceLine {
     private var connecting: Task<Void, Never>?
     private var prepared: (call: VoiceWire.Call, access: CodexAccess)?
     private var control: (any VoiceControl)?
+    /// 你开口了、还没交过来的那一回
+    private var unhanded: String?
+    private var handed: AsyncStream<Void>.Continuation?
+    /// 话音刚落就挂断，实测 0.4–1.5 秒交到
+    private static let lastWords: Duration = .milliseconds(2500)
 
     init(_ dependencies: Dependencies, session: UUID, media: any VoiceMedia, profile: @escaping () async throws -> CueProfile) {
         self.dependencies = dependencies
@@ -58,13 +63,29 @@ final class CodexLine: VoiceLine {
         guard event == .connected else { return received(.sound(event)) }
         guard control == nil, let prepared else { return }
         received(.mark("media"))
-        control = dependencies.control(prepared.call.id, prepared.access, session) { [received] result in
+        control = dependencies.control(prepared.call.id, prepared.access, session) { [weak self, received] result in
             switch result {
-            case .success(let event): received(event)
-            case .failure(let closed): received(.failed(.closed(closed.reason)))
+            case .success(let event):
+                self?.follow(event)
+                received(event)
+            case .failure(let closed):
+                self?.unhanded = nil
+                self?.handed?.finish()
+                received(.failed(.closed(closed.reason)))
             }
         }
     }
+
+    private func follow(_ event: VoiceLineEvent) {
+        switch event {
+        case .turn(let id, assistant: false, let done, _): if !done { unhanded = id } else if unhanded == id { unhanded = nil }
+        case .delegation: unhanded = nil
+        default: return
+        }
+        if unhanded == nil { handed?.finish() }
+    }
+
+    func ready(sounds: Bool) { media.ready(sounds: sounds) }
 
     func send(_ readout: VoiceReadout) async throws {
         guard let control else { throw CancellationError() }
@@ -73,10 +94,16 @@ final class CodexLine: VoiceLine {
 
     func setMuted(_ muted: Bool) async throws { try await media.setMuted(muted) }
 
+    /// 挂断：声音当即关掉。刚说的那句对方还没交过来时，留着控制连接等它，不再收声也会交（实测）
     func close() async {
         connecting?.cancel()
-        control?.close()
         await media.close()
+        if unhanded != nil {
+            let (stream, continuation) = AsyncStream<Void>.makeStream()
+            handed = continuation
+            _ = try? await VoiceOperationScope().perform(within: Self.lastWords) { for await _ in stream {} }
+        }
+        control?.close()
     }
 
     private static func failure(_ error: Error) -> VoiceCall.Failure {

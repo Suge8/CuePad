@@ -74,12 +74,12 @@ extension VoiceFlowTests {
         #expect(fixture.call.isLive)
         #expect(try fixture.details().active)
         let requests = fixture.voiceRecord.requests.count
-        oldEvent?(.success(.delegation(.init(id: "late", turn: nil, text: "迟到请求"))))
+        oldEvent?(.success(.delegation(.init(id: "late", turn: nil, text: "挂断前刚说的那句"))))
         oldEvent?(.success(.started))
         gate.continuation.finish()
         try await eventually("关闭真正完成") { !fixture.call.isLive }
         #expect(fixture.call.phase.isFailure == (kind == "failure"))
-        #expect(fixture.voiceRecord.requests.count == requests)
+        #expect(fixture.voiceRecord.requests.count == requests + (kind == "connecting" ? 0 : 1), "关的时候才交到的，是挂断前说的，照样给 Cue")
         if kind != "connecting" { #expect(fixture.voiceRecord.replies.first?.text == "清单已整理") }
         fixture.media.closeGate = nil
         fixture.access = access

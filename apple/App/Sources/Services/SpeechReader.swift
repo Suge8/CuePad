@@ -46,16 +46,6 @@ final class SpeechReader {
     /// 只在念着时停得住：念完或停下就放开（`ended`），不留到下一段
     func hold(_ held: Bool) { port.hold(held && isReading) }
 
-    /// 一声提示音，同样从通话的引擎放（系统界面音在手机录音中的会话里不响，也不进回声消除）
-    func chime(_ sound: Sound) {
-        do {
-            let file = try AVAudioFile(forReading: sound.bundled), resampler = Resampler()
-            guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else { return }
-            try file.read(into: buffer)
-            if let samples = resampler.samples(buffer) { port.play(samples) }
-        } catch { VoiceAudio.log.error("chime not played: \(String(describing: error), privacy: .public)") }
-    }
-
     func stop() {
         guard isReading else { return }
         watching?.cancel()

@@ -116,6 +116,7 @@ extension VoiceService {
             defer { send.end() }
             do {
                 try await send.perform(within: VoiceTiming.send) {
+                    try await owner.leg.flush(to: peer, signaling: signaling)
                     try await signaling.sendVoice(.media(signal: .hangup(reason: reason)), session: owner.id, to: peer)
                 }
             } catch { AppServices.log.error("Voice hangup not sent: \(error.localizedDescription, privacy: .public)") }
@@ -129,6 +130,7 @@ extension VoiceService {
             leftover.append { [weak self] in
                 var sent = false
                 await VoiceLeg.reach(mac, until: until, signaling: signaling, done: { sent }) { signaling, peer in
+                    try await owner.leg.flush(to: peer, signaling: signaling)
                     try await signaling.sendVoice(.media(signal: .hangup(reason: reason)), session: owner.id, to: peer)
                     sent = true
                     guard let self, self.session == owner.id, case .ready(let local) = signaling.voiceAvailability else { return }
@@ -186,7 +188,7 @@ extension VoiceService {
         switch received.payload {
         case .projection(let value):
             guard value.session == owner.id else { return }
-            projection = value
+            show(value)
             switch value.phase {
             case .failed(let reason): await end(reason: .controlFailed, notify: false); issue = reason
             case .ended(let reason): await end(reason: reason, notify: false)

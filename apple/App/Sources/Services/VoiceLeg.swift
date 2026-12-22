@@ -64,10 +64,18 @@ nonisolated enum VoiceTiming {
         let before = speaking
         speaking = scope.spawn { [session] in
             await before?.value
-            do {
-                for item in speeches { try await signaling.sendVoice(.media(signal: .speech(number: item.number, value: item.speech)), session: session, to: peer) }
-            } catch { AppServices.log.info("Speech held until relinked: \(String(describing: error), privacy: .public)") }
+            do { try await Self.send(speeches, session: session, to: peer, signaling: signaling) } catch { AppServices.log.info("Speech held until relinked: \(String(describing: error), privacy: .public)") }
         }
+    }
+
+    /// 挂断前把可能还没送到的都送出去
+    func flush(to peer: VoiceEndpoint, signaling: any VoiceSignaling) async throws {
+        try await Self.send(spoken[...], session: session, to: peer, signaling: signaling)
+    }
+
+    private static func send(_ speeches: ArraySlice<(number: Int, at: ContinuousClock.Instant, speech: VoiceSpeech)>, session: VoiceSessionID, to peer: VoiceEndpoint,
+                             signaling: any VoiceSignaling) async throws {
+        for item in speeches { try await signaling.sendVoice(.media(signal: .speech(number: item.number, value: item.speech)), session: session, to: peer) }
     }
 
     private func relink(_ peer: VoiceDeviceID, reason: VoiceEndReason, signaling: any VoiceSignaling) {

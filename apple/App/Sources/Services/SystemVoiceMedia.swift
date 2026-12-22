@@ -36,6 +36,7 @@ final class SystemVoiceMedia: VoiceMedia {
         onEvent(.connected)
     }
 
+    func ready(sounds: Bool) { voice.ready(sounds: sounds) }
     func say(_ text: String) { voice.say(text) }
     func setMuted(_ muted: Bool) async throws { voice.setMuted(muted) }
     func close() async { await voice.close() }

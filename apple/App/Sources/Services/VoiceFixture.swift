@@ -24,8 +24,8 @@ final class VoiceFixture {
         clock?.cancel()
     }
 
-    func start(link: VoiceAudioLink, levels: VoiceLevels) {
-        clock = feed.clock(link: link, levels: levels, downlink: downlink)
+    func start(link: VoiceAudioLink, levels: VoiceLevels, tones: VoiceTones) {
+        clock = feed.clock(link: link, levels: levels, tones: tones, downlink: downlink)
     }
 
     /// 返回时最后一拍也已走完：之后 WebRTC 的音频设备随 `VoicePeer` 释放，不能还有一拍在取下行
@@ -102,17 +102,17 @@ final class VoiceFixture {
 
         func recorded() -> [Int16] { state.withLock { $0.recorded } }
 
-        func clock(link: VoiceAudioLink, levels: VoiceLevels, downlink: Downlink) -> any DispatchSourceTimer {
+        func clock(link: VoiceAudioLink, levels: VoiceLevels, tones: VoiceTones, downlink: Downlink) -> any DispatchSourceTimer {
             let clock = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
             clock.setEventHandler { [weak clock] in
-                for _ in 0..<max(1, Int(clock?.data ?? 1)) { self.tick(link: link, levels: levels, downlink: downlink) }
+                for _ in 0..<max(1, Int(clock?.data ?? 1)) { self.tick(link: link, levels: levels, tones: tones, downlink: downlink) }
             }
             clock.schedule(deadline: .now(), repeating: .milliseconds(10), leeway: .milliseconds(1))
             clock.resume()
             return clock
         }
 
-        private func tick(link: VoiceAudioLink, levels: VoiceLevels, downlink: Downlink) {
+        private func tick(link: VoiceAudioLink, levels: VoiceLevels, tones: VoiceTones, downlink: Downlink) {
             let frames = UInt32(Self.frames)
             time.mSampleTime += Double(frames)
             time.mHostTime = mach_absolute_time()
@@ -120,8 +120,7 @@ final class VoiceFixture {
             var flags = AudioUnitRenderActionFlags()
             var list = Self.list(output)
             if downlink != .speaker {
-                _ = link.playout(&flags, &time, frames, &list)
-                levels.output.record(UnsafeBufferPointer(output))
+                _ = tones.render(link, levels: levels, flags: &flags, timestamp: &time, frames: frames, buffers: &list)
             }
             state.withLock { state in
                 if downlink == .record {
@@ -133,6 +132,7 @@ final class VoiceFixture {
                 for index in input.indices { input[index] = index < take ? state.pcm[state.at + index] : 0 }
                 state.at += max(0, take)
             }
+            guard !tones.isClosing else { return }
             levels.input.record(UnsafeBufferPointer(input))
             list = Self.list(input)
             flags = []

@@ -50,15 +50,19 @@ final class SystemVoice {
     /// 你说着话时到的，只会是你开口前刚交出来、还在路上的那句（开口后通话不再交，`VoiceCall.drain`）：和停下的那段一样不念
     func say(_ text: String) { if !speaking { reader.say(text) } }
 
+    func ready(sounds: Bool) { audio.ready(sounds: sounds) }
+
     func setMuted(_ muted: Bool) { port.setMuted(muted) }
 
+    /// 挂断：不再念；说到这里的那句定稿交出去，再收场
     func close() async {
-        events = { _ in }
         reader.changed = { _ in }
         holding?.cancel()
         reader.stop()
-        audio.stop()
-        await listener.stop()
+        async let closed: Void = audio.close()
+        await listener.close()
+        events = { _ in }
+        await closed
     }
 
     private func heard(_ event: SpeechListener.Event) {
@@ -81,12 +85,12 @@ final class SystemVoice {
             if !speaking {
                 guard !text.isEmpty else { return }
                 // 从头到尾都是它正在念的字：漏进麦克风的回声。短的可能正是你在答它刚问的那几个字，算你说的
-                guard !echoes(text) || Self.bare(text).count < 6 else { return }
+                guard !echoes(text) || text.bareWords.count < 6 else { return }
                 begin()
             }
-            let hushed = text.isEmpty || interrupted && Self.hushes.contains(Self.bare(text))
+            let hushed = text.isEmpty || interrupted && Self.hushes.contains(text.bareWords)
             (speaking, interrupted) = (false, false)
-            if !hushed { reader.chime(.send) }
+            if !hushed { audio.play(.send) }
             events(hushed ? .hushed : .said(text))
         }
     }
@@ -100,12 +104,15 @@ final class SystemVoice {
         events(.began)
     }
 
-    private func echoes(_ text: String) -> Bool { (reader.isReading || overlapping) && Self.bare(reader.reading).contains(Self.bare(text)) }
-
-    private static func bare(_ text: String) -> String { String(text.lowercased().filter { $0.isLetter || $0.isNumber }) }
+    private func echoes(_ text: String) -> Bool { (reader.isReading || overlapping) && reader.reading.bareWords.contains(text.bareWords) }
 
     private static let hushes: Set<String> = [
         "停", "停停", "停下", "停一下", "别说了", "别念了", "不用说了", "不用念了", "好", "好的", "好了", "行", "行了", "可以", "可以了", "嗯", "知道了", "我知道了", "明白了",
         "stop", "stopit", "ok", "okay", "enough", "gotit", "thanks", "alright",
     ]
+}
+
+extension String {
+    /// 只留字与数，比两句话是不是同一句用：听写的标点、空格每次不一样
+    var bareWords: String { String(lowercased().filter { $0.isLetter || $0.isNumber }) }
 }

@@ -24,7 +24,7 @@ final class SpeechListener {
     private var events: (Event) -> Void = { _ in }
     private var analyzer: SpeechAnalyzer?
     private var pump: SpeechPump?
-    private var working: [Task<Void, Never>] = []
+    private var sounding: Task<Void, Never>?, transcribing: Task<Void, Never>?
     private var ending: Task<Void, Never>?
     private var finals = "", volatile = ""
     private var spoke = false, reported = false
@@ -35,7 +35,7 @@ final class SpeechListener {
     func start(_ events: @escaping (Event) -> Void) async throws {
         self.events = events
         let (gates, gate) = AsyncStream<Bool>.makeStream()
-        working = [Task { [weak self] in for await loud in gates { self?.sounded(loud) } }]
+        sounding = Task { [weak self] in for await loud in gates { self?.sounded(loud) } }
         if DebugHooks.voiceTranscript != nil {
             let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true)!
             pump = SpeechPump(port: port, format: format, input: AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingNewest(1)).continuation, gate: gate)
@@ -50,19 +50,32 @@ final class SpeechListener {
         try Task.checkCancellation()
         self.analyzer = analyzer
         pump = SpeechPump(port: port, format: format, input: input, gate: gate)
-        working.append(Task { [weak self] in
+        transcribing = Task { [weak self] in
             do { for try await result in transcriber.results { self?.heard(String(result.text.characters), final: result.isFinal) } }
             catch { if !Task.isCancelled { self?.events(.failed(error)) } }
-        })
+        }
     }
 
-    func stop() async {
-        working.forEach { $0.cancel() }
+    /// 说到一半或刚说完还没定稿的，当一句交出再关
+    func close() async {
+        sounding?.cancel()
         ending?.cancel()
         pump?.stop()
+        if spoke {
+            do {
+                try await VoiceOperationScope().perform(within: Self.closing) { [analyzer, transcribing] in
+                    try await analyzer?.finalizeAndFinishThroughEndOfInput()
+                    await transcribing?.value
+                }
+            } catch { Self.log.error("last words not finalized: \(String(describing: error), privacy: .public)") }
+            finish()
+        }
+        transcribing?.cancel()
         await analyzer?.cancelAndFinishNow()
-        (analyzer, pump, working) = (nil, nil, [])
+        (analyzer, pump) = (nil, nil)
     }
+    /// 定稿实测几十毫秒；等不到就交已经听出的字
+    private static let closing: Duration = .seconds(1)
 
     private func sounded(_ loud: Bool) {
         if loud {

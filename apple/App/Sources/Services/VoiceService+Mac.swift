@@ -213,7 +213,7 @@ extension VoiceService {
                     continue
                 }
                 guard self.call === call else { return }
-                self.projection = value
+                self.show(value)
                 for (device, reader) in self.projectionReaders where reader.session == value.session { self.pushProjection(to: device) }
             }
         }

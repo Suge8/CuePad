@@ -21,11 +21,14 @@ protocol VoiceMedia: AnyObject {
     var onEvent: (VoiceSound.Event) -> Void { get set }
     func offer() async throws -> String
     func accept(answer: String) async throws
+    /// 对方开始听了，可以说话。声音不在这台的（手机打来的，Mac 这头）不用管
+    func ready(sounds: Bool)
     func setMuted(_ muted: Bool) async throws
     func close() async
 }
 
 extension VoiceMedia {
     var supportsMute: Bool { true }
+    func ready(sounds: Bool) {}
     var version: UInt8 { VoiceSignalFormat.callVersion }
 }

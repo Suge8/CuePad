@@ -57,13 +57,15 @@ final class VoicePeer: NSObject, VoiceMedia {
         try await connection.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer))
     }
 
+    func ready(sounds: Bool) { audio.ready(sounds: sounds) }
+
     func setMuted(_ muted: Bool) async throws { track?.isEnabled = !muted }
 
     func close() async {
         guard !closed else { return }
         closed = true
         reconnecting?.cancel()
-        audio.stop()
+        await audio.close()
         connection?.close()
         connection = nil
         track = nil

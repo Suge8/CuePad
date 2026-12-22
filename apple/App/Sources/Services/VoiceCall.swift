@@ -186,12 +186,14 @@ final class VoiceCall {
     private func finish(_ end: Phase) async {
         if case .failed(let failure) = end { Self.log.error("voice call failed: \(String(describing: failure), privacy: .public)") }
         connection = .closing(end)
-        inputs.continuation.finish()
         muting?.cancel()
         deadline?.cancel()
         outgoing?.task.cancel()
         record.interrupted()
         await line.close()
+        // 挂断前说的、关的时候才定稿的那句照样交给 Cue
+        inputs.continuation.finish()
+        for await input in inputs.stream { if case .line(.delegation(let last)) = input { record.submit(last, origin: VoiceSessionID(session)) } }
         connection = .finished(end)
         muting = nil
         deadline = nil

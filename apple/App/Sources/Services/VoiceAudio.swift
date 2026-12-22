@@ -21,6 +21,8 @@ final class VoiceAudio {
     private let device: any VoiceAudioPort
     private let fixture: VoiceFixture?
     private let levels = VoiceLevels()
+    private let tones = VoiceTones()
+    private var sounds = false, ready = false
     private var engine: AVAudioEngine?
     private var microphone: AVAudioSinkNode?
     private static let restartLimit = (count: 5, within: Duration.seconds(2))
@@ -57,7 +59,28 @@ final class VoiceAudio {
         }
     }
 
-    func stop() {
+    /// 对方开始听了，可以说话：响一声接通。`sounds` 是设置里的音效，关着就一路不响
+    func ready(sounds: Bool) {
+        guard !ready else { return }
+        (ready, self.sounds) = (true, sounds)
+        play(.connect)
+    }
+
+    func play(_ sound: Sound) { if sounds { tones.play(sound.samples) } }
+
+    /// 挂断：声音当即停住。响过接通的响一声结束，放完才关引擎
+    func close() async {
+        if sounds, engine?.isRunning ?? (fixture != nil) {
+            let samples = Sound.hangup.samples
+            tones.close(with: samples)
+            try? await Task.sleep(for: .seconds(Double(samples.count) / Self.rate) + Self.closingTail)
+        }
+        stop()
+    }
+    /// 最后一段交给硬件到真的响完
+    private static let closingTail: Duration = .milliseconds(60)
+
+    private func stop() {
         watching.forEach { $0.cancel() }
         watching = []
         metering?.cancel()
@@ -77,10 +100,10 @@ final class VoiceAudio {
     private func run(_ link: VoiceAudioLink) throws {
         if let fixture, fixture.downlink != .speaker {
             device.reconfigured(inputRate: Self.rate)
-            return fixture.start(link: link, levels: levels)
+            return fixture.start(link: link, levels: levels, tones: tones)
         }
         try build(link)
-        fixture?.start(link: link, levels: levels)
+        fixture?.start(link: link, levels: levels, tones: tones)
         let changes = NotificationCenter.default.notifications(named: .AVAudioEngineConfigurationChange)
         watching.append(Task {
             var restarts: [ContinuousClock.Instant] = []
@@ -155,7 +178,7 @@ final class VoiceAudio {
         } else {
             engine.mainMixerNode.outputVolume = 0
         }
-        let output = Self.speaker(link: link, levels: levels)
+        let output = Self.speaker(link: link, levels: levels, tones: tones)
         engine.attach(output)
         try engine.link(output, to: engine.mainMixerNode, format: Self.format)
         self.engine = engine
@@ -178,7 +201,7 @@ final class VoiceAudio {
             try engine.link(engine.mainMixerNode, to: engine.outputNode, format: speaker)
             #endif
             if let microphone { engine.detach(microphone) }
-            let sink = Self.microphone(format: format, link: link, levels: levels)
+            let sink = Self.microphone(format: format, link: link, levels: levels, tones: tones)
             engine.attach(sink)
             try engine.link(input, to: sink, format: format)
             microphone = sink
@@ -236,22 +259,20 @@ final class VoiceAudio {
 
     nonisolated private static let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true)!
 
-    nonisolated private static func speaker(link: VoiceAudioLink, levels: VoiceLevels) -> AVAudioSourceNode {
+    nonisolated private static func speaker(link: VoiceAudioLink, levels: VoiceLevels, tones: VoiceTones) -> AVAudioSourceNode {
         AVAudioSourceNode(format: format) { silence, timestamp, frames, buffers in
             var flags = AudioUnitRenderActionFlags()
-            let status = link.playout(&flags, timestamp, frames, buffers)
-            guard status == noErr, let data = buffers.pointee.mBuffers.mData else { return status }
-            levels.output.record(UnsafeBufferPointer(start: data.assumingMemoryBound(to: Int16.self), count: Int(frames)))
+            let status = tones.render(link, levels: levels, flags: &flags, timestamp: timestamp, frames: frames, buffers: buffers)
             silence.pointee = ObjCBool(flags.contains(.unitRenderAction_OutputIsSilence))
-            return noErr
+            return status
         }
     }
 
-    nonisolated private static func microphone(format: AVAudioFormat, link: VoiceAudioLink, levels: VoiceLevels) -> AVAudioSinkNode {
+    nonisolated private static func microphone(format: AVAudioFormat, link: VoiceAudioLink, levels: VoiceLevels, tones: VoiceTones) -> AVAudioSinkNode {
         let scratch = Scratch()
         let stride = format.isInterleaved ? Int(format.channelCount) : 1
         return AVAudioSinkNode { timestamp, frames, buffers in
-            guard let data = buffers.pointee.mBuffers.mData else { return noErr }
+            guard !tones.isClosing, let data = buffers.pointee.mBuffers.mData else { return noErr }
             let samples = data.assumingMemoryBound(to: Float.self)
             let count = min(Int(frames), scratch.samples.count)
             for index in 0..<count { scratch.samples[index] = Int16(max(-1, min(1, samples[index * stride])) * Float(Int16.max)) }

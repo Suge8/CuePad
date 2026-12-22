@@ -32,6 +32,7 @@ final class SystemLine: VoiceLine {
         }
     }
 
+    func ready(sounds: Bool) { voice.ready(sounds: sounds) }
     func send(_ readout: VoiceReadout) async throws { voice.say(readout.text) }
     func setMuted(_ muted: Bool) async throws { voice.setMuted(muted) }
     func close() async {
@@ -92,6 +93,8 @@ final class RemoteSystemLine: VoiceLine {
             catch { if !Task.isCancelled { received(.failed(VoiceCall.failure(error))) } }
         }
     }
+
+    func ready(sounds: Bool) { phone.ready(sounds: sounds) }
 
     func send(_ readout: VoiceReadout) async throws {
         phone.leg.speak(.say(text: readout.text), signaling: phone.signaling)

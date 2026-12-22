@@ -77,7 +77,7 @@ import Observation
 
     @discardableResult
     func submit(_ delegation: VoiceDelegation, origin: VoiceSessionID) -> Bool {
-        guard !requests.contains(where: { $0.id == delegation.id }),
+        guard !requests.contains(where: { delegation.repeats($0.delegation) }),
               !delegation.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         requests.append(Request(delegation: delegation, origin: origin))
         write(delegation.id, command: UUID())

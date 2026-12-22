@@ -118,6 +118,17 @@ import os
         return settings.profile.callVoice(on: settings.callMac(services)) == .system
     }
 
+    /// 通话走到的这一步：界面照它画，声音在这台的那一端第一次能说话时响一声
+    func show(_ value: VoiceCallProjection) {
+        projection = value
+        guard value.phase == .listening else { return }
+        #if os(macOS)
+        call?.line.ready(sounds: services.settings.sounds)
+        #else
+        phone?.media.ready(sounds: services.settings.sounds)
+        #endif
+    }
+
     var canPreview: Bool { canStart && !isLive }
 
     func playPreview(_ voice: CueVoice) throws {
