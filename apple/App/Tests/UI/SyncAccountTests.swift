@@ -174,6 +174,27 @@ struct SyncAccountTests {
         #expect(after - checks == 1)
     }
 
+    /// 审读：后台头一次传（实时活动的推送地址）碰到过期，等认完再传、当场答传成（`CloudSync.renewIfLapsed`）；
+    /// 不等的话当场答没传成，叫它的收尾结束、后台时间交还，App 可能在认完之前就被挂起。
+    @Test
+    func 审读_离开前台久了_后台头一次传_等认完当场答传成() async throws {
+        let clock = ManualInstant()
+        let foreground = Foreground(away: false, now: clock.now)
+        let app = start(foreground)
+        let (services, workspace) = (app.services!, Workspace(services: app.services))
+        let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
+        try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
+        foreground.left()
+        clock.advance(by: .seconds(60))
+        let checks = await cloud.accountChecks
+        let pending = try await workspace.createCard(body: "推送地址", in: Project.defaultID)
+
+        let accepted = await services.sync?.send(recordNames: [name(pending)])
+        #expect(accepted == true)
+        #expect(await cloud.saved.contains(name(pending)))
+        #expect(await cloud.accountChecks == checks + 1)
+    }
+
     /// 推送订阅建在当前账号的私有库里，和数据一样等账号认好再动：离开前台久了回来改推送开关，先认账号再改订阅；
     /// 闸门关着时改的不丢，认好后照最新的开关改。
     @Test
