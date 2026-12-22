@@ -17,7 +17,7 @@ extension CloudSync {
         guard (try? await run.generation.outcome(of: Task<Bool, any Error> { await checking.value })) != nil else { return false }
         continue
       }
-      if connected { return true }
+      if connected, run.gate.current != .lapsed { return true }
       switch run.account {
       case .waiting(.retry(let at, _)) where ContinuousClock.now >= at: startCheck(run.generation)
       case .waiting: return false
@@ -69,6 +69,12 @@ extension CloudSync {
     }
   }
 
+  /// 认下的账号过期了（`AccountGate.opens` 叫的）：连着、没在认就起一次认，认好由 `checkAccount` 叫被挡下的各路接着走。
+  func recheckIfLapsed(_ generation: SyncGeneration) {
+    guard let run = running, run.generation === generation, run.isConnected, run.checking == nil, run.gate.current == .lapsed else { return }
+    startCheck(generation)
+  }
+
   @discardableResult
   func startCheck(_ generation: SyncGeneration) -> Task<Bool, Never>? {
     update(generation) { run in
@@ -105,7 +111,12 @@ extension CloudSync {
     }
     guard isLatest(check) else { return false }
     guard await !coordinator.stopped else { return await conclude(check, generation, .paused) }
-    if connected { return await conclude(check, generation, .confirmed) }
+    if connected {
+      guard await conclude(check, generation, .confirmed) else { return false }
+      // 认的那阵闸门关着（`AccountGate.begin(closing:)`），被挡下的上传、文件与欠着的拉取照等待结束接着走
+      coordinator.retryDue.yield(())
+      return true
+    }
     guard isLatest(check) else { return false }
     let parts = makeParts(cloud, generation)
     update(generation) { $0.link = .connected(parts) }
@@ -124,7 +135,8 @@ extension CloudSync {
   @discardableResult
   private func conclude(_ check: AccountGate.Check, _ generation: SyncGeneration, _ outcome: Outcome) async -> Bool {
     let concluded = update(generation) { run -> Bool in
-      guard run.gate.end(check, verdict: run.isConnected ? (outcome == .confirmed ? .open : .unconfirmed) : nil) else { return false }
+      guard run.gate.end(check, verdict: run.isConnected ? (outcome == .confirmed ? .open : .unconfirmed) : nil, confirmed: outcome == .confirmed)
+      else { return false }
       switch outcome {
       case .confirmed, .paused:
         if !run.backoff.isFresh { Self.log.notice("认好 iCloud 账号") }

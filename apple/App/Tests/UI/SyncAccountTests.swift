@@ -2,6 +2,7 @@ import CloudKit
 import CueStore
 @testable import CueSync
 import Foundation
+import Synchronization
 import Testing
 @testable import CuePad
 
@@ -106,6 +107,45 @@ struct SyncAccountTests {
         #expect(await !cloud.saved.contains(name(pending)))
     }
 
+    /// 挂起期间换了账号（系统的通知不一定有、有也和推送回调谁先谁后不定），新账号在别的设备上用过 CuePad，它的提醒推到这台、把 App 在后台叫醒：
+    /// 这一拉先认账号。换了就停下等你决定，本机没传过的不进新账号、新账号的也不并进本机；没换就认一次，照常收、照常传。
+    @Test(arguments: [true, false])
+    func 离开前台久了被后台推送叫醒_先认账号再收再传(换了账号 switched: Bool) async throws {
+        let clock = ManualInstant()
+        let foreground = Foreground(away: false, now: clock.now)
+        let app = start(foreground)
+        let (services, workspace) = (app.services!, Workspace(services: app.services))
+        let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
+        try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
+        await cloud.setUploadsFail(true)
+        let pending = try await workspace.createCard(body: "离线时记的", in: Project.defaultID)
+        await services.upload(pending.id)
+
+        foreground.left()
+        clock.advance(by: .seconds(60))
+        if switched { await cloud.signIn("另一个账号") }
+        let other = TestApp(sync: .built { [cloud] in CloudSync(store: $0) { cloud } })
+        other.services.startSync()
+        let theirs = try await Workspace(services: other.services).createCard(body: "另一台上记的", in: Project.defaultID)
+        await cloud.setUploadsFail(false)
+        try await eventually("另一台的传上去") { await cloud.saved.contains(name(theirs)) }
+        let checks = await cloud.accountChecks
+
+        let result = await services.refreshFromPush()
+        if switched {
+            #expect(services.syncing.state.status == .needsDecision(.accountSwitched))
+            #expect(result == .failed)
+            #expect(try await services.store.card(theirs.id) == nil, "新账号的并进了本机")
+            await services.upload(pending.id)
+            #expect(await !cloud.saved.contains(name(pending)), "本机没传过的传进了新账号")
+        } else {
+            #expect(result == .newData)
+            #expect(try await services.store.card(theirs.id)?.body == "另一台上记的")
+            try await eventually("离线时记的传出") { await cloud.saved.contains(name(pending)) }
+            #expect(await cloud.accountChecks == checks + 1)
+        }
+    }
+
     @Test
     func 挂起前的认账号还在路上_回到前台另认一次() async throws {
         let app = start()
@@ -129,11 +169,18 @@ struct SyncAccountTests {
     }
     #endif
 
-    private func start() -> TestApp {
-        let app = TestApp(sync: .built { [cloud, accountChanges] in CloudSync(store: $0, accountChanges: accountChanges) { cloud } })
+    private func start(_ foreground: Foreground = Foreground(away: false)) -> TestApp {
+        let app = TestApp(sync: .built { [cloud, accountChanges] in CloudSync(store: $0, accountChanges: accountChanges, foreground: foreground) { cloud } })
         app.services.startSync()
         return app
     }
 
     private func name(_ card: Card) -> String { card.id.uuidString.lowercased() }
+}
+
+/// 只给 `Foreground` 用的钟：离开前台多久由用例拨，不真等。
+nonisolated final class ManualInstant: Sendable {
+    private let current = Mutex(ContinuousClock.now)
+    var now: @Sendable () -> ContinuousClock.Instant { { self.current.withLock { $0 } } }
+    func advance(by duration: Duration) { current.withLock { $0 += duration } }
 }

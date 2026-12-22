@@ -19,6 +19,7 @@ public actor CloudSync {
   /// 连上 iCloud（`SyncCloud`）：`start()` 里才连，没有 entitlement 的进程一建容器就崩。
   private let connect: @Sendable () -> any SyncCloud
   private let accountChanges: NotificationCenter
+  private let foreground: Foreground
   enum Phase {
     case idle
     case running(Run)
@@ -40,12 +41,17 @@ public actor CloudSync {
   #endif
 
   public init(store: CueStore) {
-    self.init(store: store) { CloudDatabase(container: CKContainer(identifier: Self.containerIdentifier), zoneID: Self.zoneID) }
+    self.init(store: store, foreground: .app()) { CloudDatabase(container: CKContainer(identifier: Self.containerIdentifier), zoneID: Self.zoneID) }
   }
 
-  init(store: CueStore, accountChanges: NotificationCenter = .default, connect: @escaping @Sendable () -> any SyncCloud) {
+  /// `foreground` 默认一直在前台（测试）；App 用的是 `Foreground.app()`。
+  init(
+    store: CueStore, accountChanges: NotificationCenter = .default, foreground: Foreground = Foreground(away: false),
+    connect: @escaping @Sendable () -> any SyncCloud
+  ) {
     coordinator = SyncCoordinator(store: store, zoneID: Self.zoneID)
     self.accountChanges = accountChanges
+    self.foreground = foreground
     self.connect = connect
   }
 
@@ -126,13 +132,13 @@ public actor CloudSync {
     await stopping?.value
     if case .running = phase { return }
     let generation = SyncGeneration()
-    var run = Run(generation: generation, cloud: connect())
+    var run = Run(generation: generation, cloud: connect(), foreground: foreground)
     phase = .running(run)
     await coordinator.use(run.gate)
     await coordinator.loadToken()
     guard !generation.isOver else { return }
     let due = coordinator.retryDue.stream(), scanOwed = coordinator.scanOwed.stream(), network = NetworkReturns.stream()
-    let accountChanged = accountChanges.notifications(named: .CKAccountChanged)
+    let accountChanged = accountChanges.notifications(named: .CKAccountChanged), lapses = run.gate.lapses
     run.watchers = [
       Task { [coordinator] in
         for await _ in network {
@@ -144,6 +150,9 @@ public actor CloudSync {
       Task { for await _ in scanOwed { _ = try? await self.parts?.puller.pull() } },
       Task { [weak self] in
         for await _ in accountChanged { await self?.recheck(generation) }
+      },
+      Task { [weak self] in
+        for await _ in lapses { await self?.recheckIfLapsed(generation) }
       },
     ]
     if Self.subscribesToAlerts {
@@ -221,12 +230,20 @@ public actor CloudSync {
 
   @discardableResult
   public func send(recordNames: Set<String>) async -> Bool {
+    await renewIfLapsed()
     guard let sender = parts?.sender else { return false }
     return await sender.send(recordNames)
   }
 
   public func push() async {
+    await renewIfLapsed()
     await parts?.sender.flush()
+  }
+
+  /// 认下的账号过期了（`AccountGate`）就先等认完再传：后台被叫醒后的头一次传（实时活动的推送地址、进后台前的收尾）不当场报没传成。
+  /// 别的原因在认（账号变了的通知）照旧：传的当场 false，认好后照常重试。
+  private func renewIfLapsed() async {
+    if running?.gate.current == .lapsed { _ = await connectNow() }
   }
 
   public func resolve(_ resolution: SyncResolution) async throws {
