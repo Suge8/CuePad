@@ -11,7 +11,7 @@ struct SessionTaskBindItems: View {
         Menu(LocalizedStringResource("并入已有任务", table: "Menu"), icon: .link) {
             ForEach(using) { item in
                 let name = TaskName(task: item.parent ?? item.task, step: item.task, session: session.title)
-                Toggle(Dotted(name.title, name.step).visible, isOn: .constant(true))
+                MenuCheck(isOn: .constant(true)) { Text(verbatim: Dotted(name.title, name.step).visible) }
             }
             ForEach(link.bindable) { item in
                 Button(Dotted(item.parent?.title, item.task.title).visible) {

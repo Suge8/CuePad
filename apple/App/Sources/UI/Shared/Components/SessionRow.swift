@@ -23,8 +23,8 @@ struct SessionRow: View {
         var spacing: CGFloat
         var card = false
 
-        static let page = Style(name: Typography.bodyStrong, line: Typography.secondary, meta: Typography.meta, dot: 11, spacing: Spacing.tight, card: true)
-        static let compact = Style(name: Typography.body, line: Typography.meta, meta: Typography.meta, dot: 6, spacing: 1)
+        static let page = Style(name: Typography.bodyStrong, line: Typography.secondary, meta: Typography.meta, dot: 18, spacing: Spacing.tight, card: true)
+        static let compact = Style(name: Typography.body, line: Typography.meta, meta: Typography.meta, dot: 10, spacing: 1)
     }
 
     var body: some View {
@@ -44,7 +44,7 @@ struct SessionRow: View {
 
     private func card(shown: SessionShown, facts: RowFacts) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            if !ended { StateDot(shown: shown, size: style.dot, announces: shown.isQuiet).relaySpot(session: session.sessionID) }
+            if !ended { StateDot(shown: shown, side: style.dot, announces: shown.isQuiet).relaySpot(session: session.sessionID) }
             VStack(alignment: .leading, spacing: style.spacing) {
                 headline(shown: shown)
                 MetaLine(spacing: Spacing.item, gap: 0) {
@@ -85,8 +85,8 @@ struct SessionRow: View {
     }
 
     private func compact(shown: SessionShown, facts: RowFacts) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: style.dot + Spacing.hair) {
-            StateDot(shown: shown, size: style.dot, announces: shown.isQuiet).relaySpot(session: session.sessionID)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+            StateDot(shown: shown, side: style.dot, announces: shown.isQuiet).relaySpot(session: session.sessionID)
             VStack(alignment: .leading, spacing: style.spacing) {
                 headline(shown: shown)
                 MetaLine(alignment: .center, spacing: Spacing.item, gap: 0) {
@@ -121,7 +121,7 @@ struct SessionRow: View {
         } meta: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
                 if shown.undelivered == nil, let unsent = Chat.undeliveredNote(undelivered) {
-                    StateGlyph.undelivered.font(style.meta).emphasis(.bold).iconLabel(unsent)
+                    UndeliveredMark().font(style.meta).emphasis(.bold).iconLabel(unsent)
                 }
                 if style.card, let project { ProjectGlyph(project: project, size: Self.placeIcon).iconLabel("在 \(project.shownName)") }
                 SessionElapsed(shown: shown, font: style.meta, style: .span)

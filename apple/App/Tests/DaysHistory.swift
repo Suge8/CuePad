@@ -120,7 +120,7 @@ extension CueStore {
         try write {
             for entry in log {
                 let tools = entry.tools.isEmpty ? nil : ChatMessage.Tools(steps: entry.tools.count, items: entry.tools)
-                let message = try insertCueMessage(entry.author, text: entry.text, tools: tools, at: entry.at)
+                let message = try insertCueMessage(entry.author, text: entry.text, tools: tools, at: entry.at, answeredRequests: nil)
                 if entry.author == .you { try db.run("UPDATE cueMessages SET deliveredAt = ? WHERE id = ?", [entry.at, message.id]) }
             }
         }

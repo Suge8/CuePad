@@ -7,7 +7,7 @@ extension DebugHooks {
     }
 
     /// 手机通话的声源：调试时 `-CuePadVoice <音频文件>` 换成文件（`DebugScene.phoneVoiceCallIfAsked`）。
-    static var phoneVoiceSource: VoicePeer.Source {
+    static var phoneVoiceSource: VoiceSound.Source {
         #if DEBUG
         if let fixture = DebugScene.phoneVoiceFixture { return .fixture(fixture) }
         #endif

@@ -122,7 +122,7 @@ struct CueLockScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             if let kind = poster.eyebrow {
                 HStack(spacing: 5) {
-                    kind.glyph?.image
+                    KindMark(kind: kind, side: IslandType.rowMark)
                     Text(kind.label)
                 }
                 .font(IslandType.posterWord).foregroundStyle(signal.soft).padding(.bottom, 2)
@@ -193,7 +193,7 @@ private struct PosterRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            item.kind.glyph?.image.font(IslandType.posterGlyph).foregroundStyle(signal.soft)
+            KindMark(kind: item.kind, side: IslandType.rowMark).foregroundStyle(signal.soft)
             Text(item.name).font(IslandType.posterRow).lineLimit(1)
             Spacer(minLength: 4)
             if item.kind.tone == .moving {

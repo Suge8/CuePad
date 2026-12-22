@@ -6,7 +6,7 @@ import os
 @Observable final class VoiceService {
     @ObservationIgnored unowned let services: AppServices
     @ObservationIgnored let signaling: (any VoiceSignaling)?
-    private(set) var projection: VoiceCallProjection?
+    var projection: VoiceCallProjection?
     var availability: VoiceRelayAvailability
     var commandResults: [VoiceCommand.ID: VoiceCommandResult.Outcome] = [:]
     let preview = VoicePreview()
@@ -19,7 +19,8 @@ import os
     }
     #if os(macOS)
     var call: VoiceCall?
-    @ObservationIgnored var makeCall: @MainActor (VoiceCall.Dependencies, VoiceRecord) -> VoiceCall = DebugHooks.makeVoiceCall
+    /// 测试与调试在这里换掉 Codex 那头的外部边界
+    @ObservationIgnored var codex: @MainActor (inout CodexLine.Dependencies, VoiceRecord) -> Void = DebugHooks.codexLine
     var session: VoiceSessionID? { call.map { VoiceSessionID($0.session) } }
     @ObservationIgnored var projectionReaders: [VoiceDeviceID: VoiceSignalHeader] = [:]
     @ObservationIgnored var remote: VoiceRemoteMedia?
@@ -112,6 +113,22 @@ import os
         #endif
     }
 
+    func usesSystemVoice() throws -> Bool {
+        let settings = try services.store.snapshot { try CueSettings.read(from: $0) }.value
+        return settings.profile.callVoice(on: settings.callMac(services)) == .system
+    }
+
+    /// 通话走到的这一步：界面照它画，声音在这台的那一端第一次能说话时响一声
+    func show(_ value: VoiceCallProjection) {
+        projection = value
+        guard value.phase == .listening else { return }
+        #if os(macOS)
+        call?.line.ready(sounds: services.settings.sounds)
+        #else
+        phone?.media.ready(sounds: services.settings.sounds)
+        #endif
+    }
+
     var canPreview: Bool { canStart && !isLive }
 
     func playPreview(_ voice: CueVoice) throws {
@@ -163,19 +180,6 @@ import os
         #else
         phone?.leg.connected == true && !closing && phone?.id == projection?.session && projection?.canRepeat == true
         #endif
-    }
-
-    /// Mac 本地通话的每一步投影与手机收到的投影都从这里过，通话的结局只在这一处记进 `voiceBlock`。
-    func setProjection(_ value: VoiceCallProjection?) {
-        projection = value
-        let settings = services.settings
-        let block: VoiceBlock? = switch value?.phase {
-        case .failed(.codexNotInstalled): .codexNotInstalled
-        case .failed(.signedOut): .signedOut
-        case .listening: nil
-        default: settings.voiceBlock
-        }
-        if block != settings.voiceBlock { settings.voiceBlock = block }
     }
 
     func receive(_ event: VoiceRelayEvent) async {

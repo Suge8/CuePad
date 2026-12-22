@@ -4,31 +4,83 @@ import CueStore
 import Foundation
 
 extension VoiceService {
-    func startLocal(source: VoicePeer.Source) {
+    func startLocal(source: VoiceSound.Source) throws {
         guard call?.isLive != true, remote == nil else { return }
-        let call = newCall(source: source)
+        let session = UUID(), system = try usesSystemVoice()
+        let call = newCall(session: session, readAhead: system) { record in
+            if system { return SystemLine(source: source) }
+            return codexLine(session: session, record: record) { $0.media(source) }
+        }
         projectionReaders.removeAll()
         call.start()
         observeCall(call)
     }
 
-    private func newCall(host: String? = nil, source: VoicePeer.Source = .microphone) -> VoiceCall {
+    private func newCall(session: UUID, host: String? = nil, readAhead: Bool, line: (VoiceRecord) -> any VoiceLine) -> VoiceCall {
         preview.stop()
         let services = services
-        let tell: (String, UUID) async throws -> UUID = { [weak services] text, command in
+        let record = VoiceRecord(store: services.store) { [weak services] text, command in
             guard let services else { throw CancellationError() }
-            return try await services.recordVoiceSpeech(text, command: command, host: host)
+            return try await services.recordVoiceSpeech(text, command: command, host: host, readAhead: readAhead)
         }
-        let value = makeCall(.init(
-            access: { [weak services] in
-                guard let services else { throw CancellationError() }
-                if let access = try DebugHooks.voiceAccess() { return access }
-                let codex = if let debug = DebugHooks.voiceCodex { debug } else { await services.agents.executable(.codex) }
-                return try await services.agents.integration.codexAccess(executable: codex)
-            },
-            source: source), VoiceRecord(store: services.store, tell: tell))
+        let value = VoiceCall(line(record), record: record, session: session)
         call = value
         return value
+    }
+
+    private func codexLine(session: UUID, record: VoiceRecord, media: (CodexLine.Dependencies) -> any VoiceMedia) -> CodexLine {
+        let services = services
+        var dependencies = CodexLine.Dependencies(access: { [weak services] in
+            guard let services else { throw CancellationError() }
+            return try await Self.codexAccess(services)
+        })
+        codex(&dependencies, record)
+        return CodexLine(dependencies, session: session, media: media(dependencies)) { [store = services.store] in try await store.cueProfile() ?? CueProfile() }
+    }
+
+    private static func codexAccess(_ services: AppServices) async throws -> CodexAccess {
+        if let access = try DebugHooks.voiceAccess() { return access }
+        let codex = if let debug = DebugHooks.voiceCodex { debug } else { await services.agents.executable(.codex) }
+        do { return try await services.agents.integration.codexAccess(executable: codex) } catch {
+            // 记着能用、其实拿不到凭证：重查一遍，下一通就知道
+            if !Task.isCancelled { recheck(services.macAgents) }
+            throw error
+        }
+    }
+
+    private static func recheck(_ agents: MacAgentsRecorder) {
+        Task {
+            do { try await agents.record(redetecting: true) }
+            catch { AppServices.log.error("Agents not rechecked after a failed call: \(String(describing: error), privacy: .public)") }
+        }
+    }
+
+    /// Cue 正在写的回答一句句交给这通念，直到挂断。`latest` 说完也留着，所以这一轮开始前写的不算。
+    private func readAhead(_ call: VoiceCall) {
+        guard call.line.readsAhead else { return }
+        Task { [weak self, weak call] in
+            for await writing in Observations.untilFinished({ [weak self, weak call] () -> Observations<Writing?, Never>.Iteration in
+                guard let self, call?.isLive == true else { return .finish }
+                return .next(services.cue.keeper.flatMap(Writing.init))
+            }) {
+                if let call, let writing { call.writing(writing.text, round: writing.round, done: writing.done, answering: writing.requests) }
+            }
+        }
+    }
+
+    private struct Writing: Equatable {
+        let text: String
+        let round: Date
+        let done: Bool
+        let requests: [UUID]
+
+        init?(_ keeper: CueKeeper) {
+            guard let turn = keeper.turn, let latest = keeper.speech.latest, latest.since >= turn.round.startedAt else { return nil }
+            text = latest.text
+            round = turn.round.startedAt
+            done = keeper.speech.draft == nil
+            requests = turn.delivered
+        }
     }
 
     func receiveSignal(_ received: VoiceReceivedSignal) async {
@@ -47,6 +99,7 @@ extension VoiceService {
         }
         guard let remote, remote.leg.session == header.session, remote.leg.link == .bound(local: header.recipient, peer: header.sender) else { return }
         switch received.payload {
+        case .media(.speech(let number, let speech)): if remote.leg.hears(number) { remote.onSpeech(speech) }
         case .media(.event(.connected)):
             remote.leg.connected = true
             remote.onEvent(.connected)
@@ -61,7 +114,7 @@ extension VoiceService {
         var changed = false
         if let remote, remote.leg.session == header.session {
             guard remote.leg.link?.peerDevice == device else { return }
-            if remote.leg.rebind(header) {
+            if remote.leg.rebind(header, signaling: signaling) {
                 changed = true
                 call.mark("relinked by \(header.purpose)")
                 for (id, outcome) in remote.results {
@@ -101,10 +154,13 @@ extension VoiceService {
 
     private func acceptOffer(_ offer: VoiceOffer, header: VoiceSignalHeader) async {
         guard let signaling else { return }
-        guard offer.version == VoiceSignalFormat.callVersion else {
+        let speech = offer.version == VoiceSignalFormat.speechVersion
+        guard speech || offer.version == VoiceSignalFormat.callVersion else {
             AppServices.log.notice("Voice offer from signal version \(offer.version), this Mac speaks \(VoiceSignalFormat.callVersion)")
             return await rejectOffer(header, issue: .relayUnsupported)
         }
+        // 上一通挂了、还在等最后一句交过来：等它收完，不回"正忙"
+        if call?.phase == .closing { for await live in Observations({ [weak self] in self?.call?.isLive == true }) where !live { break } }
         guard call?.isLive != true, remote == nil else {
             await rejectOffer(header, issue: .busy)
             return
@@ -120,10 +176,13 @@ extension VoiceService {
                 await rejectOffer(header, issue: .cueUnavailable)
                 return
             }
-            let call = newCall(host: services.hostID)
+            let call = newCall(session: header.session.rawValue, host: services.hostID, readAhead: speech) { record in
+                if speech { return RemoteSystemLine(phone: media) }
+                return codexLine(session: header.session.rawValue, record: record) { _ in media }
+            }
             projectionReaders = [header.sender.device: header]
             call.ended = { [weak self, weak media] in if let media { self?.release(media) } }
-            call.start(session: header.session.rawValue, media: media)
+            call.start()
             observeCall(call)
         } catch {
             release(media)
@@ -143,6 +202,7 @@ extension VoiceService {
     }
 
     private func observeCall(_ call: VoiceCall) {
+        readAhead(call)
         observing?.cancel()
         observing = Task { [weak self] in
             for await result in Observations({ [weak self] in self.map { service in Result { try service.fullProjection(call) } } }) {
@@ -155,7 +215,7 @@ extension VoiceService {
                     continue
                 }
                 guard self.call === call else { return }
-                self.setProjection(value)
+                self.show(value)
                 for (device, reader) in self.projectionReaders where reader.session == value.session { self.pushProjection(to: device) }
             }
         }

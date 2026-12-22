@@ -51,7 +51,7 @@ struct CueTrace: View {
         case .start: .started
         case .stop: .endSession
         case .done: .complete
-        case .leave: SessionShown(status: .awaitsReply).icon
+        case .leave: .replied
         case .schedule: .schedule
         case .edit: .write
         case .command, .search, .other, .said, .ask: .tool

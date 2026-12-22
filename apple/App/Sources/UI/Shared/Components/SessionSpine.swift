@@ -12,8 +12,6 @@ struct SessionSpine: View {
     static let width: CGFloat = 34
     /// 它贴着屏的左沿占的宽：Cue 页的对话让出这么多（`CuePage`）。
     static let reach = Spacing.tight + width
-    private static let mark: CGFloat = 12
-    private static let quietDot: CGFloat = 5
 
     var body: some View {
         EdgeIndex(
@@ -26,11 +24,7 @@ struct SessionSpine: View {
     }
 
     private func mark(_ item: SessionRailRows.Item) -> some View {
-        ZStack {
-            if item.shown.isQuiet { Circle().fill(palette.track).frame(width: Self.quietDot, height: Self.quietDot) }
-            StateDot(shown: item.shown, size: Self.mark)
-        }
-        .relaySpot(session: item.id, row: .rail)
+        StateDot(shown: item.shown).relaySpot(session: item.id, row: .rail)
     }
 
     private func words(_ item: SessionRailRows.Item, twoLines: Bool) -> some View {

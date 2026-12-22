@@ -43,16 +43,15 @@ struct CueHostSetting: View {
     let hosts: [CueSettings.Host]
     let model: CueSettingsModel
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
+
+    private static var title: LocalizedStringResource { "运行在" }
 
     var body: some View {
-        CueHostMenu(hosts: hosts, use: .setting(running: running) { model.choose($0, services) }, accessibilityLabel: CueSettings.hostTitle) {
-            HStack(spacing: Spacing.tight) {
-                Text(CueSettings.shown(running, in: hosts)).lineLimit(1)
-                Chevron(.expand)
+        SettingRow(title: Self.title, busy: model.enabling != nil) {
+            CueHostMenu(hosts: hosts, use: .setting(running: running) { model.choose($0, services) }, accessibilityLabel: String(localized: Self.title)) {
+                SettingPick(value: CueSettings.shown(running, in: hosts))
             }
-            .foregroundStyle(palette.ink2)
+            .disabled(model.enabling != nil)
         }
-        .disabled(model.enabling != nil)
     }
 }

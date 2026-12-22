@@ -6,14 +6,25 @@ import os
 @Observable final class VoicePreview: NSObject, AVAudioPlayerDelegate {
     private(set) var playing: CueVoice?
     @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private var speaker: (synthesizer: AVSpeechSynthesizer, finish: SpeechFinish)?
 
     func play(_ voice: CueVoice) throws {
         stop()
-        let player = try AVAudioPlayer(contentsOf: Self.sample(voice))
         #if os(iOS)
         try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try AVAudioSession.sharedInstance().setActive(true)
         #endif
+        if voice == .system {
+            let text = String(localized: "登录页的白屏修好了，三项检查都过了。要我现在合并吗？")
+            let synthesizer = AVSpeechSynthesizer(), finish = SpeechFinish(), utterance = AVSpeechUtterance(string: text)
+            utterance.voice = SpeechVoice.best(for: text)
+            finish.finished = { [weak self] _ in if self?.speaker?.synthesizer === synthesizer { self?.finished() } }
+            synthesizer.delegate = finish
+            speaker = (synthesizer, finish)
+            playing = voice
+            return synthesizer.speak(utterance)
+        }
+        let player = try AVAudioPlayer(contentsOf: Self.sample(voice))
         player.delegate = self
         player.play()
         self.player = player
@@ -22,6 +33,7 @@ import os
 
     func stop() {
         player?.stop()
+        speaker?.synthesizer.stopSpeaking(at: .immediate)
         finished()
     }
 
@@ -31,8 +43,9 @@ import os
     }
 
     private func finished() {
-        guard player != nil else { return }
+        guard playing != nil else { return }
         player = nil
+        speaker = nil
         playing = nil
         #if os(iOS)
         do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }

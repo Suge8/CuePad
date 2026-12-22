@@ -5,7 +5,7 @@
 apple/CuePadKit/Tests/CueBridgeTests/Fixtures/opencode/imageToolResult.json
 # String Catalog：由 xcstringstool 与 strings.py 维护
 **/*.xcstrings
-# 状态标的几何：由 design/tools/cue-symbols.py 导出
+# 看板列头那几条线的几何：由 design/tools/cue-symbols.py 导出
 apple/App/Sources/UI/Shared/Theme/InkStateGeometry.swift
 # 第三方许可原文（逐字照抄上游，按组件一节），随包整份显示，不拆
 THIRD-PARTY-NOTICES.md

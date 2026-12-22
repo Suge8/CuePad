@@ -10,17 +10,9 @@ import os
 /// 到期仍没回来按 mediaFailed 结束；`closed` 立刻结束。不等 WebRTC 自己报 failed：M157 断开后约 65 秒才报，
 /// `iceInactiveTimeout` 改不了这个时刻（对端静默或关闭，配不配都在断开后约 73 秒 failed，实测）。
 final class VoicePeer: NSObject, VoiceMedia {
-    static let sampleCount = 36
-    enum Source { case microphone, fixture(VoiceFixture) }
-    enum Side: String { case input, output }
-    enum Event: Equatable {
-        case connected
-        case ended(VoiceEndReason)
-        case level(Side, loud: Bool, peak: Double)
-        case sample(Side, peak: Double)
-    }
-    var onEvent: (Event) -> Void = { _ in }
-    private let source: Source
+    var onEvent: (VoiceSound.Event) -> Void = { _ in }
+    private let source: VoiceSound.Source
+    private let device = VoiceAudioDevice()
     private let audio: VoiceAudio
     private let factory: RTCPeerConnectionFactory
     private var connection: RTCPeerConnection?
@@ -32,20 +24,20 @@ final class VoicePeer: NSObject, VoiceMedia {
     static let grace: Duration = .seconds(8)
     nonisolated private static let log = Logger(subsystem: AppIdentity.id, category: "voice")
 
-    init(source: Source = .microphone) {
+    init(source: VoiceSound.Source = .microphone) {
         self.source = source
-        audio = VoiceAudio(source: source)
-        factory = RTCPeerConnectionFactory(encoderFactory: nil, decoderFactory: nil, audioDevice: audio.device)
+        audio = VoiceAudio(source: source, port: device)
+        factory = RTCPeerConnectionFactory(encoderFactory: nil, decoderFactory: nil, audioDevice: device)
     }
 
     func offer() async throws -> String {
-        if case .microphone = source, !(await AVAudioApplication.requestRecordPermission()) { throw VoicePeerError.microphoneDenied }
+        if case .microphone = source, !(await AVAudioApplication.requestRecordPermission()) { throw VoiceSoundError.microphoneDenied }
         guard !closed else { throw CancellationError() }
         let config = RTCConfiguration()
         config.sdpSemantics = .unifiedPlan
         config.continualGatheringPolicy = .gatherContinually
         let none = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
-        guard let connection = factory.peerConnection(with: config, constraints: none, delegate: self) else { throw VoicePeerError.unavailable }
+        guard let connection = factory.peerConnection(with: config, constraints: none, delegate: self) else { throw VoiceSoundError.unavailable }
         self.connection = connection
         try audio.start { [weak self] event in self?.emit(event) }
         // 回声消除、降噪、增益已由系统的语音处理做过（文件声源不需要），WebRTC 再做一遍只会互相打架
@@ -65,19 +57,21 @@ final class VoicePeer: NSObject, VoiceMedia {
         try await connection.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer))
     }
 
+    func ready(sounds: Bool) { audio.ready(sounds: sounds) }
+
     func setMuted(_ muted: Bool) async throws { track?.isEnabled = !muted }
 
     func close() async {
         guard !closed else { return }
         closed = true
         reconnecting?.cancel()
-        audio.stop()
+        await audio.close()
         connection?.close()
         connection = nil
         track = nil
     }
 
-    private func emit(_ event: Event) {
+    private func emit(_ event: VoiceSound.Event) {
         guard !closed else { return }
         onEvent(event)
     }
@@ -149,5 +143,3 @@ private extension RTCIceConnectionState {
         }
     }
 }
-
-enum VoicePeerError: Error { case microphoneDenied, unavailable }

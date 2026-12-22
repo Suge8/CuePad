@@ -14,8 +14,8 @@ extension AgyRuntime {
         let requestedAt = Date.now
         var errors = ""
         do {
-            let (executable, environment) = try await launchable()
-            let ran = await ChildProcess.attemptKeepingErrors(executable, ["usage", "--json"], environment: environment, timeout: AgentTimeouts.probe)
+            let (executable, arguments, environment) = try await launchable(["usage", "--json"])
+            let ran = await ChildProcess.attemptKeepingErrors(executable, arguments, environment: environment, timeout: AgentTimeouts.probe)
             errors = ran.errors
             guard case .finished(let status, let output) = ran.attempt else { throw AgyQuotaError.unreadable(String(localized: "agy usage 没有回应")) }
             let windows = try Self.windows(output, status: status)

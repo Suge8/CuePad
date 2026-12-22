@@ -61,8 +61,8 @@ private struct ActivityCount {
     }
     var line: String { entry.words }
     var tone: CueNow.Tone { entry.tone }
-    /// 说它数的是什么：工作中用岛上工作中那几行同一个图形（`Item.Kind.glyph`）
-    var glyph: Image { (entry.tone == .asks ? WidgetIcon.waiting : waiting ? .mail : .session).image }
+    /// 说它数的是什么：同岛上那几行的记号
+    func mark(_ side: CGFloat) -> KindMark { KindMark(kind: entry.tone == .asks ? .asks : waiting ? .reply : .running, side: side) }
 }
 
 private struct Digits: View {
@@ -156,7 +156,7 @@ private struct CompactLeading: View {
                 CueNowFace(now: now, size: 28, rim: .black, disc: false)
                 HStack(spacing: 3) {
                     // 一位数时前面带说它数的是什么的图形；两位数起系统给的这一侧排不下，只写数
-                    if count.value < 10 { count.glyph.font(IslandType.marker) }
+                    if count.value < 10 { count.mark(IslandType.marker) }
                     Digits(now: now, limit: 99).font(IslandType.count)
                 }
                 .foregroundStyle(count.tone.color(palette))
@@ -183,7 +183,7 @@ private struct CompactTrailing: View {
             Clock(now: now).font(IslandType.count).minimumScaleFactor(0.7).frame(width: IslandType.clockWidth, alignment: .trailing)
         } else {
             let count = ActivityCount(now)
-            count.glyph.font(IslandType.marker).foregroundStyle(count.tone.color(palette))
+            count.mark(IslandType.marker).foregroundStyle(count.tone.color(palette))
         }
     }
 }
@@ -196,7 +196,7 @@ private struct NarrowCount: View {
         let count = ActivityCount(now)
         let signal = palette.signal(count.tone)
         VStack(spacing: 0) {
-            count.glyph.resizable().scaledToFit().frame(width: IslandType.narrowMarker, height: IslandType.narrowMarker)
+            count.mark(IslandType.narrowMarker)
             Digits(now: now, limit: 9).font(IslandType.count).frame(height: IslandType.narrowNumberHeight)
         }
         .frame(width: IslandType.narrowSide, height: IslandType.narrowSide)
@@ -213,7 +213,7 @@ private struct Reading: View {
     var body: some View {
         let count = ActivityCount(now)
         HStack(spacing: 6) {
-            count.glyph.font(IslandType.readingGlyph)
+            count.mark(IslandType.readingMark)
             Digits(now: now).font(IslandType.reading)
         }
         .foregroundStyle(count.tone.color(palette))
@@ -263,7 +263,7 @@ private struct Details: View {
                     Text(item.name).font(IslandType.row).foregroundStyle(palette.ink).lineLimit(1)
                     Spacer(minLength: 0)
                     HStack(spacing: 4) {
-                        item.kind.glyph?.image
+                        KindMark(kind: item.kind, side: IslandType.rowMark)
                         if item.kind.tone == .moving {
                             ActivityElapsed(since: item.since).minimumScaleFactor(0.8).frame(width: IslandType.rowClockWidth, alignment: .trailing)
                         } else if let label = item.label {
@@ -281,19 +281,6 @@ private struct Details: View {
         .overlay(alignment: .bottomTrailing) {
             CueLineFace(now.beat).frame(width: Self.height, height: Self.height)
                 .padding(.trailing, CueActivityViews.inset)
-        }
-    }
-}
-
-extension CueNow.Item.Kind {
-    var glyph: WidgetIcon? {
-        switch self {
-        case .asks: .waiting
-        case .reply: .mail
-        case .running: .session
-        case .delegating: .relay
-        case .done: .done
-        case .resting, .unconfirmed: nil
         }
     }
 }

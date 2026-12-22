@@ -137,6 +137,9 @@ extension Workspace {
         case .recover(let reference): return try await voice.command(.recover(request: reference))
         case .repeatReply(let message): return try await voice.command(.repeatReply(message: message))
         case .microphoneSettings: try await openMicrophoneSettings()
+        case .useSystemVoice:
+            try await services.updateCue { $0.voice = .known(.system) }
+            return try await performVoice(.start)
         }
         return nil
     }
@@ -213,6 +216,8 @@ extension VoiceIssue {
         case .server(let status?): "OpenAI 的通话服务出错（\(status)），稍后再试"
         case .server(nil): "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新"
         case .storageUnavailable: "通话记录暂不可用，请检查 Mac 上的资料库"
+        case .speechUnsupported: "这台设备没有你这种语言的系统听写，换用 Codex 的声音"
+        case .speechDownloading: "听写要用的语言包还没下好，联网等一会儿再打"
         }
     }
 
@@ -223,9 +228,9 @@ extension VoiceIssue {
         switch self {
         case .ended(.permissionDenied): .microphoneSettings
         case .server(let status?) where !Self.interfaceChanged(status): .start
-        case .server: nil
-        case .ended, .codexUnresponsive: .start
-        case .codexNotInstalled, .signedOut, .cueUnavailable, .macUnavailable, .relayUnreachable, .relayUnsupported, .busy, .notAllowed, .storageUnavailable: nil
+        case .ended, .codexUnresponsive, .speechDownloading: .start
+        case .codexNotInstalled, .signedOut, .notAllowed, .server: .useSystemVoice
+        case .cueUnavailable, .macUnavailable, .relayUnreachable, .relayUnsupported, .busy, .storageUnavailable, .speechUnsupported: nil
         }
     }
 }

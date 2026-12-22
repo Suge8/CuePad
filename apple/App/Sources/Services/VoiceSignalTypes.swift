@@ -31,6 +31,16 @@ nonisolated enum VoiceMediaSignal: Equatable, Codable, Sendable {
     case event(value: VoiceMediaEvent)
     case hangup(reason: VoiceEndReason)
     case resume(ask: Bool)
+    case speech(number: Int, value: VoiceSpeech)
+}
+
+/// 手机打来的系统语音里来回的字：前四种是手机报的（开口了、说完一句、只是叫停、在不在念），`say` 是 Mac 交去念的。
+nonisolated enum VoiceSpeech: Equatable, Codable, Sendable {
+    case began
+    case said(text: String)
+    case hushed
+    case reading(Bool)
+    case say(text: String)
 }
 
 nonisolated struct VoiceSignalHeader: Equatable, Codable, Sendable {
@@ -58,6 +68,8 @@ nonisolated struct VoiceReceivedSignal: Equatable, Sendable {
 nonisolated enum VoiceSignalFormat {
     static let version: UInt8 = 1
     static let callVersion: UInt8 = 3
+    /// 系统语音的那种通话：不带 SDP，声音不出手机。版本号另取一个，只会接 `callVersion` 的旧版 Mac 因此回"请更新"，不拿空 SDP 去建连
+    static let speechVersion: UInt8 = 4
     static let maximumWireBytes = 64 * 1024
     static let maximumPlaintextBytes = 32 * 1024
     static let maximumDeviceIDBytes = 128

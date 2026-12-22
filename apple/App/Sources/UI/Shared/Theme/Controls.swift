@@ -215,7 +215,7 @@ struct ControlSurface: ViewModifier {
 }
 
 /// 全 App 的开关：在根上挂一次（`PaletteProvider`），调用处只写 `Toggle`。开着的底是品牌靛蓝，同会话页、Cue 栏里开着的图标钮一个颜色；
-/// 不用根上的 `tint`（墨色）：深色下墨色是白，开着的白底配白钮看着像关着。菜单里的 `Toggle` 由系统画成勾，不经这里。
+/// 不用根上的 `tint`（墨色）：深色下墨色是白，开着的白底配白钮看着像关着。菜单里打勾的项用 `MenuCheck`，不直接写 `Toggle`。
 /// Mac 的窗口不在前台时系统把开关画成灰的、开与关只差钮的位置，同系统设置一样，不另画。
 struct BrandSwitch: ToggleStyle {
     @Environment(\.palette) private var palette

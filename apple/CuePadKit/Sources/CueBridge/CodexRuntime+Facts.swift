@@ -30,11 +30,12 @@ extension CodexRuntime {
 
     private static func models(_ rpc: CodexRPC) async throws -> MacAgent? {
         let auth = try await rpc.call("getAuthStatus", ["includeToken": false, "refreshToken": false])
-        guard auth["authMethod"]?.string != nil || auth["requiresOpenaiAuth"]?.bool == false else { return nil }
+        let method = auth["authMethod"]?.string
+        guard method != nil || auth["requiresOpenaiAuth"]?.bool == false else { return nil }
         let configured = try await rpc.call("config/read", [:])["config"]?["model"]?.string
         let models = try await CodexModel.list(rpc)
         let model = (configured ?? models.first(where: \.isDefault)?.id).map { ModelKey(provider: CodexModel.provider, id: $0) }
-        return MacAgent(kind: .codex, model: model, models: models.map(\.option))
+        return MacAgent(kind: .codex, model: model, models: models.map { $0.option(on: method == "chatgpt" ? AgentKind.codex.quotaAccount : ModelAccount(kind: .apiKey)) })
     }
 }
 #endif

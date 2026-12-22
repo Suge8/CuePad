@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 设置页的一行（三端同一个）：左边名字，名字下面只写现状（按 `tone` 着色，`busy` 时句前一个小转圈）；行尾是控件，说明进名字后的问号气泡。
-/// 行尾控件只有四种：开关、带箭头的选择菜单（`MenuButton`）、小按钮（`ControlButtonStyle(size: .compact)`）、键帽；明细进气泡（`bubble`）。
+/// 行尾控件只有四种：开关、选择菜单（`MenuButton` 套 `SettingPick`）、小按钮（`ControlButtonStyle(size: .compact)`）、键帽；明细进气泡（`bubble`）。
 /// 行名本身就是现状时（同步行）给 `titleIsState`：着色与转圈落在名字上，下面那句是说明。`icon` 只给接入面板那种带品牌图形的行，设置页的行不带。
 struct SettingRow<Control: View, Help: View>: View {
     let title: LocalizedStringResource
@@ -152,6 +152,19 @@ struct SettingBubble<Content: View>: View {
         .lineLimit(nil)
         .padding(Spacing.block)
         .frame(width: width, alignment: .leading)
+    }
+}
+
+/// 行尾选择菜单的样子：现在选的那个加展开箭头，同旁边的小按钮一样大。
+struct SettingPick: View {
+    let value: String
+
+    var body: some View {
+        HStack(spacing: Spacing.tight) {
+            Text(verbatim: value).lineLimit(1)
+            Chevron(.expand)
+        }
+        .modifier(ControlSurface(size: .compact))
     }
 }
 

@@ -20,6 +20,6 @@ extension Workspace {
             _ = try await services.rename(session, to: name)
             return
         }
-        try await store.updateCard(owner.task.id) { $0.body = CueLines.joined(title: name, rest: $0.rest) }
+        try await store.updateCard(owner.task.id) { $0.body = CueLines.renamed($0.body, to: name) }
     }
 }

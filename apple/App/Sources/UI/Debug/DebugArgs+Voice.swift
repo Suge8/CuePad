@@ -11,6 +11,8 @@ nonisolated struct VoiceArgs: Decodable, DebugArgGroup {
     let codex: URL?
     /// `-CuePadVoiceDropRelay <在听后秒>,<断多久秒>`：像网络断了一样断掉这台的中转连接（`DebugRelayDrop`），核对通话等对端以新租约回来（`VoiceLink`）
     let dropRelay: String?
+    /// `-CuePadVoiceEffort <强度>`：Cue 的思考强度，配 `-CuePadVoiceModel`
+    let effort: String?
     /// `-CuePadVoiceFailProjection <在听后秒>,<多久秒>`（Mac）：这段时间里发给手机的投影一律当发送失败，核对 Mac 不因此当链路断
     let failProjection: String?
     /// `-CuePadVoiceHangUpAfterReply YES`：结果送出后观察到实际输出、模型回合结束且音轨安静才挂断
@@ -50,8 +52,12 @@ nonisolated struct VoiceArgs: Decodable, DebugArgGroup {
     let scenario: String?
     /// `-CuePadVoiceSeconds <秒>`（默认 60）：通话这么久后挂断；Mac 等手机来电时给了才挂（从接通算）
     let seconds: Double?
+    /// `-CuePadVoiceSystem YES`：不给 Codex 令牌也打，按没有 Codex 走系统语音（`SystemLine`）
+    let system: Bool
     /// `-CuePadVoiceToken <文件>` 读（`scripts/voice-token.py` 经本机 Codex app-server 获取，续期语义见 CodexAccess）：隔离目录里的 Codex 没登录
     let token: URL?
+    /// `-CuePadVoiceTranscript <文字>`：系统语音不真听写，声源响过一阵又静下来就当你说了这句。模拟器上没有系统听写，手机端的其余各步靠它验
+    let transcript: String?
     /// `-CuePadVoiceWireLog <文件>`：通话协议的收发日志
     let wireLog: String?
 }

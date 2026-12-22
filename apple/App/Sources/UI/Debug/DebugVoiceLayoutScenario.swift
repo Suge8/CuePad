@@ -15,7 +15,7 @@ final class DebugVoiceLayoutScenario {
         if kind == "recovery", !recorded { throw CocoaError(.fileWriteNoPermission) }
     }
 
-    func send(_ outgoing: VoiceWire.Outgoing) throws {
+    func send(_ outgoing: VoiceReadout) throws {
         let partial = kind == "partial" && !sent
         sent = true
         let messages = partial ? Array(outgoing.messages.prefix(1)) : outgoing.messages
@@ -30,7 +30,7 @@ final class DebugVoiceLayoutScenario {
         guard let kind = DebugScene.args.voiceOpts.scenario else { return }
         let store = workspace.services.store
         let text = String(localized: "检查发布事项 \(1)", table: "Demo")
-        call.inputs.continuation.yield(.wire(.success(.delegation(.init(id: "layout-request", turn: nil, text: text)))))
+        call.inputs.continuation.yield(.line(.delegation(.init(id: "layout-request", turn: nil, text: text))))
         for await ready in Observations({ call.record.requests.first.map { !$0.isRecording } == true }) where ready { break }
         if kind == "recovery" { return }
         guard let request = call.record.requests.first?.message else { throw CueStoreError.notFound }

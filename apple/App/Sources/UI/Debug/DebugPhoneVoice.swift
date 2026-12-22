@@ -36,7 +36,7 @@ enum DebugPhoneVoice {
         DebugPhoneVoiceReplay.attach(voice, workspace: workspace, session: session)
         voice.muted = name == "muted"
         if let phase {
-            voice.setProjection(.init(session: session, phase: phase, requests: requests, replies: [], response: response))
+            voice.projection = .init(session: session, phase: phase, requests: requests, replies: [], response: response)
         }
         do {
             let store = workspace.services.store

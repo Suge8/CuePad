@@ -3,7 +3,7 @@ import CueStore
 import Foundation
 import OSLog
 
-/// 起的是用户机器上未改动的官方 `agy acp`，全走 ACP 标准：不传它的目录参数、不定义 Agent、不碰它的凭证与库。
+/// 起的是用户机器上未改动的官方 `agy acp`，全走 ACP 标准：不定义 Agent、不碰它的凭证与库。
 /// 指引（`SessionBrief`）经 `session/new` 的 `_meta.antigravity.systemPrompt.append` 追加在它的系统提示之后（握手报 `_meta.antigravity.systemPrompt.append`；
 /// 标准的 `systemPrompt` 字段它不认，1.5.22 实测）：接着的会话（`session/load`）不带，与 Grok 一样，在终端开、在 CuePad 接着的会话没有它。
 /// 它报的模型配置项是一个模型配上思考档（`thought_level`），另报的 `models` 是按档拆开的旧式清单，不用。
@@ -42,9 +42,9 @@ public final class AgyRuntime: AgentRuntime {
         self.transcriptWindow = transcriptWindow
         host = ACPHost(.agy, bridge: bridge, brief: brief, timing: timing, launching: { [weak self] _ in
             guard let self else { throw AgentRuntimeError.notInstalled(.agy) }
-            let (executable, environment) = try await self.launchable()
+            let (executable, arguments, environment) = try await self.launchable(AgyDialect.arguments)
             return ACPHost.Launching(
-                executable: executable, environment: environment, dialect: AgyDialect(),
+                executable: executable, environment: environment, dialect: AgyDialect(arguments: arguments),
                 meta: ["antigravity": ["systemPrompt": ["append": .string(brief.text)]]])
         }, sessionFile: { _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) })
     }
@@ -115,9 +115,9 @@ public final class AgyRuntime: AgentRuntime {
 
     static func path(_ sessionID: String) -> String { "agy:\(sessionID)" }
 
-    func launchable() async throws -> (URL, [String: String]) {
+    func launchable(_ arguments: [String]) async throws -> (URL, [String], [String: String]) {
         guard let executable = await agy() else { throw AgentRuntimeError.notInstalled(.agy) }
-        return (executable, await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: .agy)))
+        return (executable, paths.launchArguments(of: .agy, arguments), await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: .agy)))
     }
 
     /// 托管着的会话报的一样：接着时的回放按列表的时刻记，之后的按到达的此刻
@@ -224,8 +224,8 @@ public final class AgyRuntime: AgentRuntime {
     }
 
     private func withAgy<T>(_ body: (ACPConnection) async throws -> T) async throws -> T {
-        let (executable, environment) = try await launchable()
-        let connection = try await ACPConnection.launch(executable, AgyDialect.arguments, environment: environment)
+        let (executable, arguments, environment) = try await launchable(AgyDialect.arguments)
+        let connection = try await ACPConnection.launch(executable, arguments, environment: environment)
         return try await withStopped(connection, stop: { await $0.shutdown() }, body)
     }
 }
@@ -234,7 +234,7 @@ struct AgyDialect: ACPDialect {
     static let arguments = ["acp"]
 
     var agent: AgentKind { .agy }
-    var arguments: [String] { Self.arguments }
+    var arguments: [String] = Self.arguments
     var account: ModelAccount? { AgyRuntime.account }
 
     func brain(_ config: CueBrainConfig, directory: URL) throws -> ACPBrainSetup {

@@ -112,8 +112,11 @@ private struct BoardWaitAsk: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             if let step = ask.agent.name(at: workspace.services.speech).step { BoardStep(step, ink: palette.ink) }
-            Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                .lineLimit(row ? 1 : Self.lines).multilineTextAlignment(.leading)
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                StateDot(shown: workspace.shown(ask.agent))
+                Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
+                    .lineLimit(row ? 1 : Self.lines).multilineTextAlignment(.leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -123,7 +126,7 @@ private struct BoardWaitAsk: View {
         let shown = workspace.shown(ask.agent)
         var status = AttributedString(shown.label)
         status.font = TaskMetrics.captionBold
-        status.foregroundColor = palette.waiting
+        status.foregroundColor = shown.labelTint(palette)
         guard let question = Self.question(of: ask) else { return status }
         return status + AttributedString("  " + question)
     }
@@ -144,7 +147,7 @@ private struct BoardWaitAside: View {
     var body: some View {
         let pulse = workspace.pulse(of: agent)
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-            if let shown = pulse.shown { StateDot(shown: shown, size: Self.mark) }
+            if let shown = pulse.shown { StateDot(shown: shown) }
             Text(verbatim: Self.step(of: agent, at: workspace.services.speech)).foregroundStyle(palette.ink2)
             Spacer(minLength: Spacing.item)
             BoardWord(pulse: pulse).fixedSize()
@@ -159,8 +162,6 @@ private struct BoardWaitAside: View {
         let name = agent.name(at: moment)
         return name.step ?? name.title
     }
-
-    private static let mark: CGFloat = 8
 }
 
 private struct BoardWaitFoot: View {

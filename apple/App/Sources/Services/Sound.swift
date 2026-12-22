@@ -1,3 +1,4 @@
+import AVFoundation
 import AudioToolbox
 import CueStore
 
@@ -9,6 +10,8 @@ nonisolated enum Sound: String, Sendable {
     case undo
     case fail
     case drop
+    /// 只从通话自己的引擎放（`VoiceAudio.play`）
+    case connect, hangup
 
     init(_ tone: AlertTone) {
         switch tone {
@@ -18,6 +21,14 @@ nonisolated enum Sound: String, Sendable {
     }
 
     var bundled: URL { Bundle.main.url(forResource: rawValue, withExtension: "caf")! }
+
+    /// 按通话引擎的格式取：全部声音都是 48 kHz 单声道（`design/tools/sounds.py`）
+    var samples: [Int16] {
+        let file = try! AVAudioFile(forReading: bundled, commonFormat: .pcmFormatInt16, interleaved: true)
+        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
+        try! file.read(into: buffer)
+        return Array(UnsafeBufferPointer(start: buffer.int16ChannelData![0], count: Int(buffer.frameLength)))
+    }
 
     @MainActor private static var loaded: [Sound: SystemSoundID] = [:]
 

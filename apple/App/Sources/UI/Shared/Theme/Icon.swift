@@ -21,7 +21,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case rightColumn
     case agent, all, filter, extensionNote
     case skill, instruction
-    case waiting, failure, undelivered, onTheWay, replied, fresh, ended, interrupted, unknown, gone
+    case waiting, failure, undelivered, onTheWay, replied, ended, unknown, gone
     case compacting
     case done, donePending, picked
     case syncStarting, synced, syncing, syncOff, syncRestricted, syncTrouble, syncPaused, uploadLocal, replaceWithCloud, syncNow
@@ -85,11 +85,9 @@ nonisolated enum Icon: Hashable, Sendable {
         case .undelivered: .ink("undelivered")
         case .replied: .ink("mail")
         case .alertsPending: .ink("bell")
-        case .fresh: .ink("sparkle")
         case .ended: .ink("ended")
         case .gone: .ink("gone")
         case .compacting: .ink("spring")
-        case .interrupted: .ink("interrupted")
         case .unknown: .ink("unknown")
         case .picked: .filled("picked")
         case .syncStarting: .ink("cloud")

@@ -268,7 +268,7 @@ struct SessionSubtitle: View {
                 case .agent: AgentMark(session: session, font: Self.font)
                 case .handed(let tier): Text("\(Image(Icon.cue)) \(Text(verbatim: String(localized: tier.title(workspace.cue.name))))").foregroundStyle(palette.signature)
                 case .ending: Text("正在休眠…").foregroundStyle(palette.ink3)
-                case .ended: Text("\(Image(.ended)) \(SessionShown(status: .ended).label)").foregroundStyle(palette.ink3)
+                case .ended: EndedNote()
                 case .syncing: SyncingLabel()
                 }
             }
@@ -282,6 +282,18 @@ struct SessionSubtitle: View {
     private static let font = Typography.toolbarSubtitle
 }
 
+struct EndedNote: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let shown = SessionShown(status: .ended)
+        HStack(spacing: Spacing.tight) {
+            StateDot(shown: shown, side: 10)
+            Text(shown.label).foregroundStyle(shown.labelTint(palette))
+        }
+    }
+}
+
 struct SessionShownLabel: View {
     let shown: SessionShown
     @Environment(\.palette) private var palette
@@ -289,7 +301,7 @@ struct SessionShownLabel: View {
     var body: some View {
         HStack(spacing: Spacing.tight) {
             #if os(iOS)
-            StateDot(shown: shown, size: 6)
+            StateDot(shown: shown, side: 10)
             #endif
             Text(shown.label).emphasis(shown.needsYou ? .bold : nil).foregroundStyle(shown.labelTint(palette))
                 .contentTransition(.opacity)
