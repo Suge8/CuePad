@@ -19,8 +19,9 @@ extension VoiceFlowTests {
         fixture.start()
         try await eventually("显示连接失败") { !fixture.call.isLive && fixture.call.phase.isFailure }
         try await eventually("详情说出原因") { try fixture.details().issues.contains { $0.id == .connection } }
-        let recovers = try fixture.details().issues.contains { $0.id == .connection && $0.recovery != nil }
-        #expect(recovers == ["permission", "codex"].contains(kind), "登录与额度要先在 Mac 上处理，详情不给重连钮")
+        let recovery = try fixture.details().issues.first { $0.id == .connection }?.recovery
+        let expected: [String: VoiceAction] = ["permission": .microphoneSettings, "codex": .start, "login": .useSystemVoice, "quota": .useSystemVoice]
+        #expect(recovery == expected[kind], "登录与额度要先在 Mac 上处理，重拨没用，给换系统语音的钮")
         let said = try fixture.details().issues.map { String(localized: $0.message) }
         if kind == "codex" { #expect(said.contains("Codex 没响应，看看 Mac 上的提示")) }
         fixture.media.denied = false

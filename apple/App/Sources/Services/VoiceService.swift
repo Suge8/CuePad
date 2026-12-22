@@ -6,7 +6,7 @@ import os
 @Observable final class VoiceService {
     @ObservationIgnored unowned let services: AppServices
     @ObservationIgnored let signaling: (any VoiceSignaling)?
-    private(set) var projection: VoiceCallProjection?
+    var projection: VoiceCallProjection?
     var availability: VoiceRelayAvailability
     var commandResults: [VoiceCommand.ID: VoiceCommandResult.Outcome] = [:]
     let preview = VoicePreview()
@@ -113,12 +113,9 @@ import os
         #endif
     }
 
-    var usesSystemVoice: Bool {
-        do { return try services.store.snapshot { try $0.cueProfile() }.value?.callVoice == .system }
-        catch {
-            AppServices.log.error("Voice choice not read, using Codex: \(String(describing: error), privacy: .public)")
-            return false
-        }
+    func usesSystemVoice() throws -> Bool {
+        let settings = try services.store.snapshot { try CueSettings.read(from: $0) }.value
+        return settings.profile.callVoice(on: settings.callMac(services)) == .system
     }
 
     var canPreview: Bool { canStart && !isLive }
@@ -172,19 +169,6 @@ import os
         #else
         phone?.leg.connected == true && !closing && phone?.id == projection?.session && projection?.canRepeat == true
         #endif
-    }
-
-    /// Mac 本地通话的每一步投影与手机收到的投影都从这里过，通话的结局只在这一处记进 `voiceBlock`。
-    func setProjection(_ value: VoiceCallProjection?) {
-        projection = value
-        let settings = services.settings
-        let block: VoiceBlock? = switch value?.phase {
-        case .failed(.codexNotInstalled): .codexNotInstalled
-        case .failed(.signedOut): .signedOut
-        case .listening: nil
-        default: settings.voiceBlock
-        }
-        if block != settings.voiceBlock { settings.voiceBlock = block }
     }
 
     func receive(_ event: VoiceRelayEvent) async {

@@ -29,7 +29,7 @@ extension VoiceService {
             issue = reason
             throw reason
         }
-        let owner = VoicePhoneSession(id: VoiceSessionID(UUID()), local: local, media: usesSystemVoice ? SystemVoiceMedia(source: DebugHooks.phoneVoiceSource) : makeMedia())
+        let owner = VoicePhoneSession(id: VoiceSessionID(UUID()), local: local, media: try usesSystemVoice() ? SystemVoiceMedia(source: DebugHooks.phoneVoiceSource) : makeMedia())
         adopt(owner)
         do {
             let profile = try await owner.scope.perform { try await self.services.store.cueProfile() }
@@ -59,7 +59,7 @@ extension VoiceService {
         phoneEnd = nil
         session = owner.id
         issue = nil
-        setProjection(nil)
+        projection = nil
         muted = false
         inputSamples = []
         outputSamples = []
@@ -178,7 +178,7 @@ extension VoiceService {
                   binding.local == received.header.recipient, binding.peer == received.header.sender else { return }
         }
         if phone == nil, case .projection(let value) = received.payload, value.session == session {
-            setProjection(value)
+            projection = value
             return
         }
         guard let owner = phone, owner.id == received.header.session,
@@ -186,7 +186,7 @@ extension VoiceService {
         switch received.payload {
         case .projection(let value):
             guard value.session == owner.id else { return }
-            setProjection(value)
+            projection = value
             switch value.phase {
             case .failed(let reason): await end(reason: .controlFailed, notify: false); issue = reason
             case .ended(let reason): await end(reason: reason, notify: false)

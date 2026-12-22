@@ -8,7 +8,7 @@ import Foundation
 ///   配了 `-CuePadCueBrain apple/scripts/cue-brain-stub.py` 时运行时是 Pi、大脑是替身（回 `CUE_STUB_REPLY` 那句）；没配时是真的 Claude Code，
 ///   `-CuePadVoiceRuntime <pi|codex|claude>`、`-CuePadVoiceModel <模型>` 可指定其他已在隔离目录登录的运行时。
 ///   登录在起实例前交给它：`CLAUDE_CODE_OAUTH_TOKEN` 设成 `ClaudeLogin.tokenCommand` 的输出、`ANTHROPIC_API_KEY` 置空（只读钥匙串里的令牌，不刷新）。
-/// - `-CuePadVoiceSystem YES`：走系统语音，不要 Codex 令牌。
+/// - `-CuePadVoiceSystem YES`：不给 Codex 令牌也打：隔离目录里 Codex 没登录，照真实规则（`CueProfile.callVoice`）走系统语音。
 /// - `-CuePadVoice mic`：Cue 能听了就开始通话，声音走麦克风与扬声器（人工验收）。
 ///   `-CuePadVoice <音频文件>`：接通后把这个文件当你说的话送进上行（`VoiceFixture`，不碰麦克风）；
 ///   `-CuePadVoice <目录>`：按节点送 first.wav（接通后）、interrupt.wav（Cue 的结果送出、模型开口时）、stop.wav（这一轮落库且说完后），再说完就挂断。
@@ -38,8 +38,14 @@ extension DebugScene {
             $0.enabledAt = .now
             $0.runtime = .known(runtime)
             $0.model = model
-            $0.voice = .known(args.voiceOpts.system ? .system : .default)
+            $0.voice = .known(.default)
             if let effort = args.voiceOpts.effort.flatMap(ThinkingLevel.init(rawValue:)) { $0.effort = .known(effort) }
+        }
+        let found = try await workspace.services.macAgents.record()
+        // 隔离目录里没有 Codex 的登录，令牌是另给的：把这台记成能用 Codex
+        if !args.voiceOpts.system {
+            try await workspace.services.store.recordMacAgents(
+                host: host, name: found.name, found.agents.filter { $0.kind != .codex } + [MacAgent(kind: .codex, model: nil, models: [])], problems: found.problems.filter { $0.kind != .codex })
         }
         let log = DebugVoiceLog()
         let note = log.note

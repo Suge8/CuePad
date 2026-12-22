@@ -24,6 +24,9 @@ public struct MacAgents: Equatable, Sendable {
 
   public func problem(_ kind: AgentKind) -> MacAgentProblem.Reason? { problems.first { $0.kind == kind }?.reason }
 
+  /// 这台 Mac 上能不能用 Codex 实时语音：Codex 查得能用，登的是 ChatGPT 账号（API Key 不行）
+  public var callsWithCodex: Bool { agent(.codex)?.models.contains { $0.account?.kind == .apiKey } == false }
+
   public var kinds: [AgentKind] { agents.map(\.kind) }
 
   /// 能当 Cue 的（`AgentKind.canBeCue`）

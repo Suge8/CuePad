@@ -10043,6 +10043,22 @@
         }
       }
     },
+    "听写要用的语言包还没下好，联网等一会儿再打" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The language pack for dictation isn’t ready yet. Stay online and call again in a moment"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听写要用的语言包还没下好，联网等一会儿再打"
+          }
+        }
+      }
+    },
     "启动" : {
       "localizations" : {
         "en" : {
@@ -10755,6 +10771,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Mac 上操作"
+          }
+        }
+      }
+    },
+    "在 Mac 上装好 Codex、登录 ChatGPT 后可选" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Codex on your Mac and sign in with ChatGPT to use these"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 上装好 Codex、登录 ChatGPT 后可选"
           }
         }
       }
@@ -15131,6 +15163,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "换模型，看它刚记下的，去记忆与设置"
+          }
+        }
+      }
+    },
+    "换系统语音" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use system voice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换系统语音"
           }
         }
       }
@@ -21487,22 +21535,6 @@
         }
       }
     },
-    "系统正在下载听写要用的语言包，下完再打就好" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your device is downloading the language pack for dictation. Call again when it’s done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系统正在下载听写要用的语言包，下完再打就好"
-          }
-        }
-      }
-    },
     "系统语音" : {
       "localizations" : {
         "en" : {
@@ -25943,22 +25975,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话正忙，请稍后再试"
-          }
-        }
-      }
-    },
-    "通话用的是 Codex（OpenAI）的实时语音：在 Mac 上装好 Codex，用 ChatGPT 账号登录，API Key 不行；不想用 Codex 就选系统语音" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This voice is OpenAI realtime voice through Codex. Install Codex on your Mac and sign in with ChatGPT; an API key won’t work. To call without Codex, pick System voice"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话用的是 Codex（OpenAI）的实时语音：在 Mac 上装好 Codex，用 ChatGPT 账号登录，API Key 不行；不想用 Codex 就选系统语音"
           }
         }
       }

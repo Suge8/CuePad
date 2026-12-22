@@ -11,7 +11,7 @@ extension Workspace {
         showCue()
         guard voice?.isLive != true else { return }
         if let block = voiceStartBlock { return say(block.message, tone: .failure) }
-        services.voice.startLocal(source: source)
+        do { try services.voice.startLocal(source: source) } catch { fail(error) }
     }
 }
 #endif

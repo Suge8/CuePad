@@ -45,7 +45,7 @@ final class CueSettingsModel {
     }
 
     func chooseVoice(_ voice: CueVoice, _ services: AppServices) {
-        guard voice != settings?.profile.callVoice else { return }
+        guard settings?.profile.voice != .known(voice) else { return }
         run(.voice) { try await services.updateCue { $0.voice = .known(voice) } } finished: {}
     }
 

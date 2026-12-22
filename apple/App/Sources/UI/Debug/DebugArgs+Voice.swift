@@ -52,7 +52,7 @@ nonisolated struct VoiceArgs: Decodable, DebugArgGroup {
     let scenario: String?
     /// `-CuePadVoiceSeconds <秒>`（默认 60）：通话这么久后挂断；Mac 等手机来电时给了才挂（从接通算）
     let seconds: Double?
-    /// `-CuePadVoiceSystem YES`：通话走系统语音（`SystemLine`），不用 Codex
+    /// `-CuePadVoiceSystem YES`：不给 Codex 令牌也打，按没有 Codex 走系统语音（`SystemLine`）
     let system: Bool
     /// `-CuePadVoiceToken <文件>` 读（`scripts/voice-token.py` 经本机 Codex app-server 获取，续期语义见 CodexAccess）：隔离目录里的 Codex 没登录
     let token: URL?

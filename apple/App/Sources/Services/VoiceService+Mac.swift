@@ -4,9 +4,9 @@ import CueStore
 import Foundation
 
 extension VoiceService {
-    func startLocal(source: VoiceSound.Source) {
+    func startLocal(source: VoiceSound.Source) throws {
         guard call?.isLive != true, remote == nil else { return }
-        let session = UUID(), system = usesSystemVoice
+        let session = UUID(), system = try usesSystemVoice()
         let call = newCall(session: session, readAhead: system) { record in
             if system { return SystemLine(source: source) }
             return codexLine(session: session, record: record) { $0.media(source) }
@@ -32,12 +32,27 @@ extension VoiceService {
         let services = services
         var dependencies = CodexLine.Dependencies(access: { [weak services] in
             guard let services else { throw CancellationError() }
-            if let access = try DebugHooks.voiceAccess() { return access }
-            let codex = if let debug = DebugHooks.voiceCodex { debug } else { await services.agents.executable(.codex) }
-            return try await services.agents.integration.codexAccess(executable: codex)
+            return try await Self.codexAccess(services)
         })
         codex(&dependencies, record)
         return CodexLine(dependencies, session: session, media: media(dependencies)) { [store = services.store] in try await store.cueProfile() ?? CueProfile() }
+    }
+
+    private static func codexAccess(_ services: AppServices) async throws -> CodexAccess {
+        if let access = try DebugHooks.voiceAccess() { return access }
+        let codex = if let debug = DebugHooks.voiceCodex { debug } else { await services.agents.executable(.codex) }
+        do { return try await services.agents.integration.codexAccess(executable: codex) } catch {
+            // 记着能用、其实拿不到凭证：重查一遍，下一通就知道
+            if !Task.isCancelled { recheck(services.macAgents) }
+            throw error
+        }
+    }
+
+    private static func recheck(_ agents: MacAgentsRecorder) {
+        Task {
+            do { try await agents.record(redetecting: true) }
+            catch { AppServices.log.error("Agents not rechecked after a failed call: \(String(describing: error), privacy: .public)") }
+        }
     }
 
     /// Cue 正在写的回答一句句交给这通念，直到挂断。`latest` 说完也留着，所以这一轮开始前写的不算。
@@ -198,7 +213,7 @@ extension VoiceService {
                     continue
                 }
                 guard self.call === call else { return }
-                self.setProjection(value)
+                self.projection = value
                 for (device, reader) in self.projectionReaders where reader.session == value.session { self.pushProjection(to: device) }
             }
         }

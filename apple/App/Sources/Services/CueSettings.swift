@@ -11,6 +11,16 @@ nonisolated struct CueSettings: Equatable, Sendable {
         CueSettings(profile: try store.cueProfile() ?? CueProfile(), macs: try store.allMacAgents())
     }
 
+    /// 从这台设备打电话时通话由哪台 Mac 建：Mac 自己建，手机找运行 Cue 的那台
+    @MainActor func callMac(_ services: AppServices) -> MacAgents? {
+        #if os(macOS)
+        let host: String? = services.hostID
+        #else
+        let host = profile.hostID
+        #endif
+        return macs.first { $0.hostID == host }
+    }
+
     var isOn: Bool { profile.activeHost != nil }
 
     struct Host: Identifiable, Equatable {

@@ -16,8 +16,10 @@ struct CodexModel {
     /// 模型的提供方写成 Codex 自己（`AgentKind.modelProvider`），不用线程上的 `modelProvider`（openai 等）：Codex 的模型 id 在它自己的命名空间里。
     static let provider = AgentKind.codex.modelProvider!
 
-    var option: ModelOption {
-        ModelOption(key: ModelKey(provider: Self.provider, id: id), name: name, thinkingLevels: efforts, acceptsImages: seesImages, account: AgentKind.codex.quotaAccount, supportsFast: supportsFast)
+    var option: ModelOption { option(on: AgentKind.codex.quotaAccount) }
+
+    func option(on account: ModelAccount?) -> ModelOption {
+        ModelOption(key: ModelKey(provider: Self.provider, id: id), name: name, thinkingLevels: efforts, acceptsImages: seesImages, account: account, supportsFast: supportsFast)
     }
 
     static func thinking(_ effort: String) -> Open<ThinkingLevel> { Open(rawValue: effort == "none" ? "off" : effort) }

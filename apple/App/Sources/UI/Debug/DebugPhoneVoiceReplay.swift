@@ -29,9 +29,9 @@ enum DebugPhoneVoiceReplay {
     private static func run(_ mode: String, voice: VoiceService, owner: VoicePhoneSession) async throws {
         guard let initial = voice.projection else { return }
         @MainActor func show(_ phase: VoiceCallProjection.Phase, response: VoiceCallProjection.Response = .none) {
-            voice.setProjection(.init(session: initial.session, phase: phase, requests: initial.requests,
+            voice.projection = .init(session: initial.session, phase: phase, requests: initial.requests,
                                       replies: initial.replies, response: response,
-                                      omitted: initial.omitted, canRepeat: false))
+                                      omitted: initial.omitted, canRepeat: false)
         }
         try await Task.sleep(for: .seconds(2))
         owner.leg.connected = false
@@ -73,7 +73,7 @@ enum DebugPhoneVoiceReplay {
 
     static func show(_ voice: VoiceService, _ phase: VoiceCallProjection.Phase, response: VoiceCallProjection.Response = .none) {
         guard let session = voice.session else { return }
-        voice.setProjection(.init(session: session, phase: phase, requests: [], replies: [], response: response))
+        voice.projection = .init(session: session, phase: phase, requests: [], replies: [], response: response)
     }
 
     private static func cycle(_ voice: VoiceService, workspace: Workspace) async throws {

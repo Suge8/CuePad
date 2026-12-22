@@ -103,10 +103,12 @@ final class SpeechListener {
         if reported { events(.utterance(said)) }
     }
 
-    private static var downloading: Task<Void, Never>?
+    private static var downloading: Task<Void, any Error>?
+    /// 语言包在"连接中"里等它下这么久，比接通的时限短一截
+    private static let downloadWait: Duration = .seconds(20)
     private static let log = Logger(subsystem: AppIdentity.id, category: "voice")
 
-    /// 按系统的语言顺序取第一种能听写的；语言包没装就开始下，这一通先不接（下完系统留着，以后不再等）。
+    /// 按系统的语言顺序取第一种能听写的。语言包没装就下，下好接着打这一通；没等到就请他稍后再打，接着下（下完系统留着，以后不再等）。
     private static func transcriber() async throws -> SpeechTranscriber {
         guard SpeechTranscriber.isAvailable else { throw VoiceIssue.speechUnsupported }
         var locale: Locale?
@@ -117,15 +119,18 @@ final class SpeechListener {
         let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
         // 装着的也要问这一次：问了系统才登记这个 App 在用它，没登记时 `status` 报没装（实测）。装着就没有要下的
         guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else { return transcriber }
-        if downloading == nil {
+        let download = downloading ?? Task {
+            defer { downloading = nil }
             log.notice("speech model for \(locale.identifier, privacy: .public) downloading")
-            downloading = Task {
-                do { try await request.downloadAndInstall() }
-                catch { log.error("speech model not installed: \(String(describing: error), privacy: .public)") }
-                downloading = nil
-            }
+            try await request.downloadAndInstall()
         }
-        throw VoiceIssue.speechDownloading
+        downloading = download
+        do { try await VoiceOperationScope().perform(within: downloadWait) { try await download.value } } catch {
+            try Task.checkCancellation()
+            log.error("speech model not ready: \(String(describing: error), privacy: .public)")
+            throw VoiceIssue.speechDownloading
+        }
+        return transcriber
     }
 }
 
