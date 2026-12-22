@@ -80,7 +80,7 @@ extension DebugScene {
         }
     }
 
-    /// 隔离实例里真跑 Cue 派活要有绑了文件夹的项目，而系统的选文件夹面板读写正式版的偏好域（同一个 bundle id），在后台也点不动。
+    /// 隔离实例里真跑 Cue 派活要有绑了文件夹的项目，而系统的选文件夹面板读写本机构建共用的偏好域（各检出同一个 bundle id），在后台也点不动。
     static func bindFolderIfAsked(_ store: CueStore) async {
         guard let path = args.folder else { return }
         let name = URL(filePath: path).lastPathComponent

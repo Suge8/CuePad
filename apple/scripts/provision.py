@@ -15,7 +15,7 @@
   unlock                        解锁专用钥匙串并加入搜索列表，打印它的路径（发布脚本用）
   profiles-dir                  打印描述文件目录（建好）：签名锁锁的就是它（_lock.sh 规则 3）
   export-options <ios|mac> <文件>  写 xcodebuild -exportArchive 的导出选项（手动签名，描述文件名同 profiles 建的）
-  resign <CuePad.app>           本机构建换成团队签名：嵌入 macOS Development 描述文件，
+  resign <CuePad.app>           本机构建换成团队签名：包标识换回前缀（去掉 .dev）、嵌入 macOS Development 描述文件，
                                 带 iCloud 的完整权限、iCloud 连开发环境，用专用钥匙串里的证书签主程序；内嵌的框架与命令行工具仍是 ad-hoc
   all                           ids → identity distribution → profiles
 凭据见 asc.py；私钥只存在专用钥匙串（~/.appstoreconnect/cuepad-signing.keychain-db），不落盘明文。
@@ -300,6 +300,8 @@ def resign(app):
         plistlib.dump(entitlements, f)
         f.flush()
         subprocess.run(["cp", path, os.path.join(app, "Contents/embedded.provisionprofile")], check=True)
+        # 本机构建的包标识带 .dev（Signing.xcconfig）；描述文件与 iCloud 容器绑在前缀上，对不上系统不让它起
+        subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string", APP_ID, os.path.join(app, "Contents/Info.plist")], check=True)
         # 证书只认专用钥匙串里那份（描述文件按它建）；登录钥匙串里可能有同名的另一张
         subprocess.run(["codesign", "--force", "--keychain", KEYCHAIN, "--sign", identity, "--entitlements", f.name, app], check=True)
 

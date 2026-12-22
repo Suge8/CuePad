@@ -810,7 +810,9 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				"OTHER_CODE_SIGN_FLAGS[sdk=macosx*]" = "$(CUEPAD_MAC_SIGN_FLAGS_$(CUEPAD_RELEASE))";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(CUEPAD_APP_ID)";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = "$(CUEPAD_MAC_BUNDLE_ID_$(CUEPAD_RELEASE))";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
@@ -849,7 +851,9 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				"OTHER_CODE_SIGN_FLAGS[sdk=macosx*]" = "$(CUEPAD_MAC_SIGN_FLAGS_$(CUEPAD_RELEASE))";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(CUEPAD_APP_ID)";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = "$(CUEPAD_MAC_BUNDLE_ID_$(CUEPAD_RELEASE))";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;

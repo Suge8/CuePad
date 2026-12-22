@@ -8,6 +8,18 @@
 // 正式版已按这个值发布：改它就是另一个 App（偏好、资料库容器与同步数据都不通）。fork 换成自己的见 apple/App/Config/AGENTS.md。
 CUEPAD_APP_ID = com.sugeh.cuepad
 
+// 本机的 Mac 构建（CUEPAD_RELEASE = NO：Xcode、xc.sh、测试宿主、perf）的包标识是 <前缀>.dev，ad-hoc 签名的指定要求只认这个标识；
+// 正式版（YES）照旧是前缀本身、指定要求由证书定。按 CUEPAD_RELEASE 取，主 App target 的 macOS 设置引用这两项。
+// 为什么：隐私授权（文稿、麦克风……）按包标识只存一份并核对签名。与正式版同标识时，调试实例得到的回答顶掉正式版的、正式版再问；
+// ad-hoc 默认的指定要求是内容哈希，每编一次就对不上、已给的授权又问一遍。
+// 跟着包标识走的只有系统按它记的东西（隐私授权、通知设置、登录项、标准偏好域）；App 读的身份 CuePadAppID 仍是前缀（App Group、iCloud 容器、日志 subsystem、库变更通知）。
+// 要 iCloud 的开发签名（provision.py resign）把包标识换回前缀：描述文件与 iCloud 容器绑在它上面。
+CUEPAD_MAC_BUNDLE_ID_NO = $(CUEPAD_APP_ID).dev
+CUEPAD_MAC_BUNDLE_ID_YES = $(CUEPAD_APP_ID)
+// Xcode 给包里内嵌的框架、命令行工具、dylib 签名时也带上这串参数：它们包里没有 CuePadAppID，靠后一半满足各自的指定要求（不然整个包验不过）。
+CUEPAD_MAC_SIGN_FLAGS_NO = "-r=designated => identifier \"$(CUEPAD_MAC_BUNDLE_ID_NO)\" or !info [CuePadAppID] exists"
+CUEPAD_MAC_SIGN_FLAGS_YES =
+
 CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =

@@ -18,7 +18,7 @@ CUEPAD_SHOT_LIBRARY="$(apple/scripts/xc.sh real copy)" apple/scripts/xc.sh shot 
 
 ## 共用的东西
 
-- 机器上常开着正式版和别的检出的实例：bcu、xctrace 只按 PID 认，按名字或 bundle id 会认到正式版。
+- 机器上常开着正式版和别的检出的实例：bcu、xctrace 只按 PID 认：按名字会认到正式版，按 bundle id 会认到别的检出的实例（本机构建共用 `<前缀>.dev`）。
 - 模拟器槽位全机共用：在里面改过的系统设置（旁白、语言、减少动态效果）验完还原再 `xc.sh stop`，否则下一个任务接着带着。
 - 真机日志（`xc.sh diag`）里可能有用户的内容：只在本机读，回给用户与写进报告的只放条数和脱敏后的样子。
 

@@ -19,6 +19,60 @@
         }
       }
     },
+    "NSDesktopFolderUsageDescription" : {
+      "comment" : "Mac：桌面的访问授权说明（Agent 在 CuePad 里读写那里的文件时系统弹的那一问）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents running in CuePad read and write files here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+          }
+        }
+      }
+    },
+    "NSDocumentsFolderUsageDescription" : {
+      "comment" : "Mac：文稿的访问授权说明（Agent 在 CuePad 里读写那里的文件时系统弹的那一问）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents running in CuePad read and write files here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+          }
+        }
+      }
+    },
+    "NSDownloadsFolderUsageDescription" : {
+      "comment" : "Mac：下载的访问授权说明（Agent 在 CuePad 里读写那里的文件时系统弹的那一问）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents running in CuePad read and write files here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "comment" : "iOS：本地网络授权说明（同一网络里看 Mac 上的活预览，点开预览时才问）",
       "extractionState" : "manual",
@@ -51,6 +105,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和 Cue 通话时，CuePad 要听你说话。"
+          }
+        }
+      }
+    },
+    "NSNetworkVolumesUsageDescription" : {
+      "comment" : "Mac：网络宗卷的访问授权说明（Agent 在 CuePad 里读写那里的文件时系统弹的那一问）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents running in CuePad read and write files here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+          }
+        }
+      }
+    },
+    "NSRemovableVolumesUsageDescription" : {
+      "comment" : "Mac：外接盘（可移除宗卷）的访问授权说明（Agent 在 CuePad 里读写那里的文件时系统弹的那一问）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents running in CuePad read and write files here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
           }
         }
       }
