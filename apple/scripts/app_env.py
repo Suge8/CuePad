@@ -80,7 +80,8 @@ def isolated_env(library, sockets=SOCKETS):
     # 一次性库的标记也不带：实例里的 Agent 起的实例用别的库时，只按那个库自己算（library_env）
     inherited = {k: v for k, v in os.environ.items()
                  if k not in ("CUEPAD_SIM", "CUEPAD_LEASE", "CUEPAD_FAKE_HOME", "CUEPAD_INSERT_LIBRARIES", "CUEPAD_LIBRARY_DISPOSABLE")}
-    env = dict(inherited, **library_env(library), CUEPAD_PI_SOCKET_DIR=sockets)
+    # agy 问额度时在后台升级自己：新的隔离目录里没有上次检查的记录，每次都会换掉真实的 ~/.local/bin/agy。只认小写的 true（1.5.22 实测；1.6.1 上 1 不认）
+    env = dict(inherited, **library_env(library), CUEPAD_PI_SOCKET_DIR=sockets, AGY_CLI_DISABLE_AUTO_UPDATE="true")
     fake_home = os.environ.get("CUEPAD_FAKE_HOME")
     if fake_home:
         # 各家配置、~/.local/bin、~/CuePad 落在假家目录的缺省位置；连接目录照样另起，不抢正式版的
@@ -98,7 +99,8 @@ def isolated_env(library, sockets=SOCKETS):
 
 # 各家配置目录的变量 → 隔离库里的目录名；XDG 两项是 OpenCode 的服务登记（XDG_STATE_HOME）与会话数据（XDG_DATA_HOME），
 # 不换的话隔离实例会连上用户在跑的 OpenCode 服务、或把拉起的服务落在真实目录；CUEPAD_AGENTS_DIR 是几家共读的 ~/.agents（技能），
+# CUEPAD_GEMINI_DIR 是 Antigravity 的 ~/.gemini（它不认环境变量，CuePad 起它时转成参数），
 # CUEPAD_AGENTS_CONFIG_DIR 是全局规则共享那份所在的 ~/.config/agents（不换 XDG_CONFIG_HOME：实例里起的 git、gh 还要读真实的配置）
 AGENT_HOMES = {"PI_CODING_AGENT_DIR": "pi", "CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "OPENCODE_CONFIG_DIR": "opencode",
-               "GROK_HOME": "grok", "DSH_HOME": "dsh", "XDG_STATE_HOME": "state", "XDG_DATA_HOME": "data", "CUEPAD_AGENTS_DIR": "shared",
+               "GROK_HOME": "grok", "DSH_HOME": "dsh", "CUEPAD_GEMINI_DIR": "gemini", "XDG_STATE_HOME": "state", "XDG_DATA_HOME": "data", "CUEPAD_AGENTS_DIR": "shared",
                "CUEPAD_AGENTS_CONFIG_DIR": "agents-config"}

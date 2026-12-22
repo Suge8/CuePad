@@ -35,6 +35,12 @@ public struct AgentPaths: Sendable, Equatable {
         return environment.merging(own) { $1 }
     }
 
+    /// 起这家 Agent 的命令行参数，与 `launchEnvironment(of:)` 一起给。
+    func launchArguments(of kind: AgentKind, _ arguments: [String]) -> [String] {
+        guard let option = kind.facts.homeOption, let home = directory(kind.facts.homeVariable) else { return arguments }
+        return ["\(option)=\(home.path)"] + arguments
+    }
+
     func directory(_ variable: String) -> URL? {
         environment[variable].flatMap { $0.isEmpty ? nil : URL(filePath: UserHome.expanding($0), directoryHint: .isDirectory) }
     }
@@ -75,8 +81,10 @@ public struct AgentFacts: Sendable {
     /// 没有的只能在它的终端界面里登录。
     public var login: AgentLogin?
     /// 起它时把它的配置目录写进 `homeVariable`（没设时它自己的缺省也是这里，写明了与 CuePad 认的一定一致）。
-    /// Claude Code 不写：设了它就到那个目录里找 `.claude.json`，与没设时的 `~/.claude.json` 不是一份；OpenCode 的是在缺省之外再读的一处；Agy 的是 HOME。
+    /// Claude Code 不写：设了它就到那个目录里找 `.claude.json`，与没设时的 `~/.claude.json` 不是一份；OpenCode 的是在缺省之外再读的一处；Agy 自己不认，走 `homeOption`。
     var setsHome = false
+    /// 只认参数、不认环境变量的（Agy）：指定了 `homeVariable` 时用这个参数把目录告诉它（`AgentPaths.launchArguments`），没指定就不带。
+    var homeOption: String?
     var homeMeansInstalled = true
     var sessionFiles: SessionFileFormat?
     var releasesIdleHosted = false
