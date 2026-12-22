@@ -31,6 +31,7 @@ struct CueSays: View {
     var open: (PreviewOpening) -> Void = { _ in }
     var card = false
     var joined = false
+    var bar: BarReveal?
     var reveal = RevealRole.landed
     @ScaledMetric(relativeTo: .body) private var readingSpacing = Typography.readingLineSpacing
     @Environment(\.palette) private var palette
@@ -44,12 +45,15 @@ struct CueSays: View {
                 if let task { CueTaskLine(task: task, message: message) }
             }
             .modifier(CueSaysSurface(card: card, joined: joined))
-            .contextMenu { MessageActions(text: message.text, kind: .cue, selectText: { selecting = true }) }
+            .contextMenu { if Acts.platform == .menu || bar == nil { actions } }
         }
+        .roundBar(actions, bar, newest: reveal == .newest)
         #if os(iOS)
         .sheet(isPresented: $selecting) { SelectableTextSheet(text: message.text) }
         #endif
     }
+
+    private var actions: MessageActions { MessageActions(text: message.text, kind: .cue, selectText: { selecting = true }) }
 
     @ViewBuilder private var said: some View {
         let parts: (title: String?, body: String) = card ? Self.headline(message.text) : (nil, message.text)
