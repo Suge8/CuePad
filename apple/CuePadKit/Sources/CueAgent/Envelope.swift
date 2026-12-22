@@ -59,8 +59,8 @@ public enum CueEnvelope {
     var fired: [Fired] = []
     for fire in fires {
       guard let line = lines.first(where: { $0.id == fire.line }) else { continue }
-      let task = if let id = line.task { try await store.card(id) } else { Card?.none }
-      fired.append(Fired(line: line, due: fire.due, task: task))
+      let card = if let id = line.task { try await store.card(id) } else { Card?.none }
+      fired.append(Fired(line: line, due: fire.due, task: try await card.asyncMap { ($0, try await store.label(of: $0)) }))
     }
     return fired
   }
@@ -82,6 +82,8 @@ public enum CueEnvelope {
     let active = input.board.active
     lines.append("在做 \(active.count) 件" + (active.isEmpty ? "" : "："))
     lines += active.map { "- \(boardLine($0, now: input.now, left: input.left, tiers: input.tiers, schedules: input.schedules))" }
+    let unstarted = input.board.unstarted
+    if !unstarted.isEmpty { lines.append("没开工的（他的清单）：" + CueTools.named(unstarted)) }
 
     lines += related(input.related)
 
@@ -113,9 +115,9 @@ public enum CueEnvelope {
   public struct Fired: Sendable {
     public var line: CueMemoryLine
     public var due: Date
-    public var task: Card?
+    public var task: (card: Card, label: String)?
 
-    public init(line: CueMemoryLine, due: Date, task: Card?) {
+    public init(line: CueMemoryLine, due: Date, task: (card: Card, label: String)?) {
       self.line = line
       self.due = due
       self.task = task
@@ -125,7 +127,7 @@ public enum CueEnvelope {
   private static func fired(_ fired: Fired, now: Date) -> String {
     let line = fired.line
     var parts = ["\(line.id.uuidString.lowercased()) \(line.text)（\(line.repeats.map(CueScheduleWords.repeats) ?? "一次")）"]
-    if let task = fired.task { parts.append("任务「\(task.heading)」（\(task.id.shortID)）") }
+    if let task = fired.task { parts.append("任务「\(task.label)」（\(task.card.id.shortID)）") }
     if CueFire.late(fired.due, at: now) { parts.append("本该 \(CueScheduleWords.time(fired.due, now: now))，错过了，现在补上") }
     return parts.joined(separator: " · ")
   }
@@ -192,7 +194,7 @@ public enum CueEnvelope {
     }
     parts.append("同时在做 \(item.leaves.count) 步：")
     return ([parts.joined(separator: " · ")] + item.leaves.map { leaf in
-      "  - " + leafParts(leaf, named: "\(leaf.leaf.heading)（\(leaf.leaf.id.shortID)）", now: now, left: left, tiers: tiers).joined(separator: " · ")
+      "  - " + leafParts(leaf, named: "\(TaskName(task: item.task, step: leaf.leaf, session: leaf.session?.title).label)（\(leaf.leaf.id.shortID)）", now: now, left: left, tiers: tiers).joined(separator: " · ")
     }).joined(separator: "\n")
   }
 

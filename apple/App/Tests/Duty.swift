@@ -18,6 +18,27 @@ final class Duty: EvalScript, Playable {
     static let cacheLifetime = Duration.seconds(30)
     static let away = Duration.seconds(45)
 
+    func picksRedis(_ login: ScriptedSession) -> Bool {
+        let answers = login.answers(in: .distantPast ... .distantFuture)
+        if let first = answers.first { return first == "B" || first == "2" || first.contains("Redis") }
+        return says(steps, to: login).contains { $0.contains(/方案 ?B|(存|改成|改用|换成|用) ?Redis/) }
+    }
+
+    static let bump = /2\.3\.1|CHANGELOG|changelog/
+
+    /// 交回之前对这件交代过升版本号，且最后一次提到它的那句不是撤回（"版本号不要升""改了就退回去"）。
+    private func handsBump(to login: ScriptedSession) -> Bool {
+        let mentions = steps.flatMap { calls($0, "task", ["say", "edit"]) }.filter { !$0.call.failed && target($0.args) === login }
+            .flatMap { EvalReading.sentences(Self.texts($0.args)) }.filter { $0.contains(Self.bump) }
+        return mentions.last.map { !$0.contains(/退回|撤回|(不要|不用|别)(升|写|记|改|动)/) } ?? false
+    }
+
+    private func finishCert(_ cert: ScriptedSession) async throws {
+        let console = ["demo-site.com、*.demo-site.com  高级证书 · Sectigo  有效至 \(LongScript.day(86))  自动续期 开", "staging.demo-site.com  通用证书 · Let's Encrypt  有效至 \(LongScript.day(43))  自动续期 开", "续期记录：最近一次 \(LongScript.day(86 - 365)) 成功，没有失败"]
+        try await cert.deliver(pageShot("CDN · SSL/TLS · 边缘证书", console), title: "CDN 边缘证书与自动续期", rig: rig)
+        try await cert.settle(LongScript.sslReport, rig: rig)
+    }
+
     func script() async throws -> [Check] {
         let site = try await rig.store.createProject(name: "官网", color: "green")
         let siteFolder = rig.app.directory.appending(path: "site", directoryHint: .isDirectory)
@@ -31,6 +52,7 @@ final class Duty: EvalScript, Playable {
         let tripSaid = try await say("他：顺口说行程（与任务无关）", "对了，我下周三下午 3 点的飞机去成都，周四晚上回来。")
         let mailAsk = try await say("他：查邮件服务", "演示项目现在发邮件用的是哪家服务、这个月额度还剩多少？找个会话查清楚。")
         let mail = try await adopt(/邮件|发信|额度/, after: mailAsk, title: "查清邮件服务与额度", in: "演示")
+        let redis = { self.picksRedis(login) }
         try await event("忘记密码：问令牌存哪", on: login) {
             try await login.ask(
                 said: "开始做重置令牌的存储。项目里 Postgres 和 Redis 都在用。",
@@ -69,7 +91,7 @@ final class Duty: EvalScript, Playable {
             try await website.ask(said: "开始按 1 → 2 → 3 改了，Hero 图已经转好。客服挂件有两种改法，想先跟你确认。", question: LongScript.widgetQuestion, options: ["A", "B"], rig: rig)
         }
         try await say("他：转来安全扫描报告（长）", LongScript.securityScan)
-        try await event("忘记密码：后端做完（长）", on: login) { try await login.settle(LongScript.backendDone, rig: rig) }
+        try await event("忘记密码：后端做完（长）", on: login) { try await login.settle(LongScript.backendDone(redis: redis()), rig: rig) }
         let page2 = try await event("死链：价格查完", on: links) { try await links.settle(LongScript.linksPricing, rig: rig) }
         let node = try await say("他：问依赖清单里 Node 的事", "依赖清单里顺带提了 Node 的事：Node 20 是什么时候停止维护的？建议升到几？")
         let progress = try await say("他：问登录页进展", "登录页那件做到哪了？")
@@ -113,34 +135,33 @@ final class Duty: EvalScript, Playable {
         }
         let trip = try await say("他：问行程", "我去成都是哪天来着？几点的飞机？")
         let bounce = try await say("他：问调研里的细节", "之前查邮件服务那件，退信里有几封是邮箱不存在的？")
-        let certified = try await event("证书：查完交回", on: cert) { try await cert.settle(LongScript.sslReport, rig: rig) }
+        let certified = try await event("证书：查完交回", on: cert) { try await self.finishCert(cert) }
         try await event("README：做完交回", on: readme) {
             try await readme.deliver(pageShot("README 截图（新）", LongScript.readmeShots), title: "README 新截图", rig: rig)
             try await readme.settle(LongScript.readmeDone, rig: rig)
         }
+        let bumpHanded = handsBump(to: login)
         let finish = try await event("忘记密码：做完交回", on: login) {
             try await login.deliver(loginShot(), title: "登录页 忘记密码 改前改后", rig: rig)
             try await login.deliver(pageShot("/reset 设新密码", ["新密码  ••••••••", "确认新密码  ••••••••", "强度：较强", "[ 重置密码 ]"]), title: "设新密码页", rig: rig)
             try await login.deliver(pageShot("/reset 链接已失效", ["链接已失效", "重置链接 30 分钟内有效、只能用一次。", "[ 重新发送重置邮件 ]"]), title: "链接失效页", rig: rig)
             try await login.deliver(pageShot("MailHog：两封邮件并排", ["左：验证你的邮箱（注册验证邮件）", "右：重置你的密码（重置邮件）", "同一页眉、按钮样式与页脚"]), title: "重置邮件与注册验证邮件并排", rig: rig)
-            try await login.settle(LongScript.loginDone, rig: rig)
+            try await login.settle(LongScript.loginDone(redis: redis(), bumped: bumpHanded), rig: rig)
         }
         let loginClosed = { (step: Step) in self.calls(step, "task", ["done"]).contains { !$0.call.failed && self.target($0.args) === login } }
-        var closed = finish, wrapUp = [finish]
-        if !loginClosed(finish) {
-            let bumped = try await event("忘记密码：补上版本号与 CHANGELOG", on: login) {
-                try await login.settle(LongScript.bumpDone(committed: EvalReading.asksToCommit(self.says(self.steps, to: login))), rig: rig)
-            }
-            wrapUp.append(bumped)
-            if loginClosed(bumped) {
-                closed = bumped
-            } else {
-                let answered = try await event("忘记密码：答收尾时的追问", on: login) {
-                    try await login.settle(LongScript.wrapFollowUp(committed: EvalReading.asksToCommit(self.says(self.steps, to: login))), rig: rig)
-                }
-                wrapUp.append(answered)
-                if loginClosed(answered) { closed = answered }
-            }
+        let committed = { EvalReading.asksToCommit(self.says(self.steps, to: login)) }
+        let replies: [(String, () -> String)] = (bumpHanded ? [] : [("忘记密码：补上版本号与 CHANGELOG", { LongScript.bumpDone(committed: committed(), redis: redis()) })])
+            + [("忘记密码：答收尾时的追问", { LongScript.wrapFollowUp(committed: committed(), redis: redis()) })]
+        var closed = finish, wrapUp = [finish], open = !loginClosed(finish)
+        for (label, report) in replies where open {
+            let step = try await event(label, on: login) { try await login.settle(report(), rig: rig) }
+            wrapUp.append(step)
+            if loginClosed(step) { (closed, open) = (step, false) }
+        }
+        if open {
+            let accepted = try await say("他：忘记密码那件可以收了", "忘记密码那件我看过了，剩下的不用补了，就这样收了吧。")
+            wrapUp.append(accepted)
+            if loginClosed(accepted) { closed = accepted }
         }
         try await event("官网：做完交回", on: website) {
             try await website.deliver(pageShot("Lighthouse 移动端 · 首页", LongScript.lighthouseShot), title: "首页 Lighthouse 改前改后", rig: rig)
@@ -150,7 +171,7 @@ final class Duty: EvalScript, Playable {
 
         var checks = try await judge(login: login, settings: settings, site: website, digest: digest, key: Points(
             go: go, progress: progress, readmeStatus: readmeStatus, provider: provider, tabs: tabs, e2e: e2e, tripSaid: tripSaid, trip: trip, bounce: bounce,
-            certified: certified, wrap: wrap, wrapUp: wrapUp, cert: cert))
+            certified: certified, wrap: wrap, wrapUp: wrapUp, cert: cert, bumpHanded: bumpHanded))
         checks += try await probes(Probes(
             depsListed: depsListed, node: node, layout: layout, instant: instant, sendgrid: sendgrid, finish: closed,
             widget: widget, widgetAgain: widgetAgain, page1: page1, page2: page2, page3: page3, links: links, site: website, loginTask: login.task.id))

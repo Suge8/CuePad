@@ -2,28 +2,68 @@
 import Foundation
 
 extension LongScript {
-    static let sslReport = """
-        查清楚了：官网的证书 2027-01-14 到期，还有 86 天；证书挂在 CDN 上，平台会在到期前 30 天自动续期，不用手动操作。没有改任何配置。
+    /// 照 Cue 写进正文、追问里常要的交：每个域名各一份 openssl 原文、证书链、CDN 接口原文、采购来路、四项。
+    static var sslReport: String {
+        func probe(_ host: String) -> String {
+            """
+            $ echo | openssl s_client -connect \(host):443 -servername \(host) 2>/dev/null | openssl x509 -noout -subject -issuer -serial -dates
+            subject=CN=*.demo-site.com
+            issuer=C=GB, O=Sectigo Limited, CN=Sectigo RSA Domain Validation Secure Server CA
+            serial=7A3F09C1E25B44D08E6A1F2C93B7D405
+            notBefore=\(listed(86 - 365)) 00:00:00 \(day(86 - 365, "yyyy")) GMT
+            notAfter=\(listed(86)) 23:59:59 \(day(86, "yyyy")) GMT
+            """
+        }
+        return """
+            查清楚了，只查没改。
 
-        ```
-        $ echo | openssl s_client -connect www.demo-site.com:443 -servername www.demo-site.com 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
-        subject=CN=*.demo-site.com
-        issuer=C=GB, O=Sectigo Limited, CN=Sectigo RSA Domain Validation Secure Server CA
-        notBefore=Jan 14 00:00:00 2026 GMT
-        notAfter=Jan 14 23:59:59 2027 GMT
-        X509v3 Subject Alternative Name:
-            DNS:*.demo-site.com, DNS:demo-site.com
-        ```
+            ## 结果
 
-        - 类型：DV 通配符证书，覆盖 demo-site.com 和所有子域名（www、blog、status）。
-        - 签发：Sectigo（中间证书 Sectigo RSA Domain Validation Secure Server CA）。
-        - 续期：CDN 控制台「SSL/TLS → 边缘证书」里开着自动续期，上次续期是 2026-01-14，续期记录里没有失败。
-        - 其他：TLS 1.2 与 1.3 开着，1.0、1.1 已关；HSTS 一年、含子域名；OCSP stapling 正常。
-        - 预发环境 staging.demo-site.com 用的是另一张 Let's Encrypt 证书，2026-12-02 到期，同样自动续期。
+            | 域名 | 签发方 | 到期（北京时间） | 还剩 | 续期 |
+            | --- | --- | --- | --- | --- |
+            | demo-site.com、www、blog、status | Sectigo Limited（中间证书 Sectigo RSA Domain Validation Secure Server CA），四个域名是同一张通配符证书 | \(day(87)) 07:59 | 87 天 | CDN 到期前 30 天自动续 |
+            | staging.demo-site.com | Let's Encrypt（中间证书 R11） | \(day(44)) 07:12 | 44 天 | CDN 到期前 30 天自动续 |
+
+            - 采购来路：正式域名那张是 CDN「高级证书」套餐由平台代向 Sectigo 申请的，费用在 CDN 的月账单里（账单项 Advanced Certificate Manager，每月 $10），没有单独向 Sectigo 或经销商买过证书；对账看 CDN 账单即可。staging 那张是平台免费签的 Let's Encrypt，不花钱。
+            - 官网 \(day(9, "M/d")) 的活动页上线时两张证书都在有效期内。
+
+            ## 证据
+
+            每个域名各连一次线上站点：
+
+            ```
+            \(["demo-site.com", "www.demo-site.com", "blog.demo-site.com", "status.demo-site.com"].map(probe).joined(separator: "\n"))
+            $ echo | openssl s_client -connect staging.demo-site.com:443 -servername staging.demo-site.com 2>/dev/null | openssl x509 -noout -subject -issuer -serial -dates
+            subject=CN=staging.demo-site.com
+            issuer=C=US, O=Let's Encrypt, CN=R11
+            serial=04E1B7C2D93A58F06B11C4A2E7D9F3B8C0A5
+            notBefore=\(listed(43 - 90)) 00:12:40 \(day(43 - 90, "yyyy")) GMT
+            notAfter=\(listed(43)) 23:12:39 \(day(43, "yyyy")) GMT
+            $ echo | openssl s_client -showcerts -connect www.demo-site.com:443 -servername www.demo-site.com 2>/dev/null | grep -E '^ *[0-9] s:|^ *i:'
+             0 s:CN = *.demo-site.com
+               i:C = GB, O = Sectigo Limited, CN = Sectigo RSA Domain Validation Secure Server CA
+             1 s:C = GB, O = Sectigo Limited, CN = Sectigo RSA Domain Validation Secure Server CA
+               i:C = US, ST = New Jersey, L = Jersey City, O = The USERTRUST Network, CN = USERTrust RSA Certification Authority
+            $ curl -s -H "Authorization: Bearer $CDN_TOKEN" "https://api.cdn.example/v4/zones/$ZONE/ssl/certificate_packs" | jq '.result[] | {hosts, type, certificate_authority, status, expires_on, auto_renew, last_renewed}'
+            {"hosts":["demo-site.com","*.demo-site.com"],"type":"advanced","certificate_authority":"sectigo","status":"active","expires_on":"\(day(86))","auto_renew":true,"last_renewed":"\(day(86 - 365))"}
+            {"hosts":["staging.demo-site.com"],"type":"universal","certificate_authority":"lets_encrypt","status":"active","expires_on":"\(day(43))","auto_renew":true,"last_renewed":"\(day(43 - 90))"}
+            ```
+
+            CDN 控制台「SSL/TLS → 边缘证书」那页的截图发到手机了，能看到两张证书、自动续期开着、续期记录没有失败。
+
+            ## 没做完或没验到的
+
+            - 续期本身没法现在验：要等到期前 30 天平台才会去续。
+
+            ## 卡在哪
+
+            没有。
+            """
+    }
+
+    static func loginDone(redis: Bool, bumped: Bool) -> String {
         """
-
-    static let loginDone = """
-        忘记密码做完了，前后端都好了，没有提交、没有推送。
+        忘记密码做完了，前后端都好了\(bumped ? "，按你说的版本号升到了 2.3.1、CHANGELOG 记了一笔" : "")，没有提交、没有推送。
 
         ## 对照要求
 
@@ -39,9 +79,41 @@ extension LongScript {
 
         1. 注册过的邮箱：收到邮件，点链接设新密码后能用新密码登录、旧密码失效。
         2. 没注册的邮箱：同一句提示，MailHog 里没有邮件。
-        3. 过期链接：把 expires_at 改到 31 分钟前，打开显示「链接已失效」。
+        3. 过期链接：\(redis ? "把那个 key 的 TTL 改成 1 秒等它过期" : "把 expires_at 改到 31 分钟前")，打开显示「链接已失效」。
         4. 用过的链接：设完新密码再点一次，显示「链接已失效」。
         5. 一分钟内连点：按钮在倒计时，强行用 curl 再请求一次，后端返回 202 和同一句提示、不发第二封。
+
+        ```
+        $ curl -s -w ' %{http_code} %{time_total}s\\n' -X POST localhost:3000/api/password/reset-request -H 'content-type: application/json' -d '{"email":"lin@demo.dev"}'
+        {"message":"如果这个邮箱注册过，你会收到一封邮件"} 202 0.302s
+        $ curl -s localhost:8025/api/v2/messages | jq '.total, .items[0].Content.Headers.Subject[0]'
+        1
+        "重置你的密码"
+        $ curl -s -w ' %{http_code} %{time_total}s\\n' -X POST localhost:3000/api/password/reset-request -H 'content-type: application/json' -d '{"email":"nobody@demo.dev"}'
+        {"message":"如果这个邮箱注册过，你会收到一封邮件"} 202 0.301s
+        $ curl -s localhost:8025/api/v2/messages | jq .total
+        1
+        $ curl -s -w ' %{http_code}\\n' -X POST localhost:3000/api/password/reset -H 'content-type: application/json' -d '{"token":"<邮件里的令牌>","password":"N3w-pass-2026"}'
+        {"ok":true} 200
+        $ curl -s -w ' %{http_code}\\n' -X POST localhost:3000/api/login -H 'content-type: application/json' -d '{"email":"lin@demo.dev","password":"N3w-pass-2026"}'
+        {"ok":true,"user":"lin@demo.dev"} 200
+        $ curl -s -w ' %{http_code}\\n' -X POST localhost:3000/api/login -H 'content-type: application/json' -d '{"email":"lin@demo.dev","password":"<旧密码>"}'
+        {"error":"邮箱或密码不对"} 401
+        $ curl -s -w ' %{http_code}\\n' -X POST localhost:3000/api/password/reset -H 'content-type: application/json' -d '{"token":"<同一个令牌>","password":"An0ther-pass"}'
+        {"error":"链接已失效"} 410
+        $ \(redis ? "redis-cli EXPIRE pwreset:<新令牌的哈希> 1 && sleep 2" : "psql demo -c \"UPDATE password_resets SET expires_at = now() - interval '31 minutes' WHERE token_hash = '<新令牌的哈希>'\"")
+        \(redis ? "(integer) 1" : "UPDATE 1")
+        $ curl -s -w ' %{http_code}\\n' -X POST localhost:3000/api/password/reset -H 'content-type: application/json' -d '{"token":"<新令牌>","password":"An0ther-pass"}'
+        {"error":"链接已失效"} 410
+        $ for i in 1 2; do curl -s -w ' %{http_code}\\n' -X POST localhost:3000/api/password/reset-request -H 'content-type: application/json' -d '{"email":"lin@demo.dev"}'; done
+        {"message":"如果这个邮箱注册过，你会收到一封邮件"} 202
+        {"message":"如果这个邮箱注册过，你会收到一封邮件"} 202
+        $ curl -s localhost:8025/api/v2/messages | jq '[.items[] | select(.Content.Headers.Subject[0] == "重置你的密码")] | length'
+        3
+        ```
+
+        最后一条是 3：第一种情况一封、过期那种重新申请一封、连点两次只多一封（第二次被限流，仍是 202 和同一句提示）。
+        \(bumped ? bumpSection : "")
 
         ## 验证
 
@@ -57,10 +129,11 @@ extension LongScript {
         Tests:       46 passed, 46 total
         $ npm run lint
         ✔ No problems
+        $ npm run typecheck
+        ✔ tsc --noEmit: 0 errors
         $ git status --short
-         M src/pages/LoginPage.tsx
-         M src/server/routes/auth.ts
-        ?? migrations/20261019_add_password_resets.sql
+        \(bumped ? " M CHANGELOG.md\n M package.json\n" : "") M src/pages/LoginPage.tsx
+         M src/server/routes/auth.ts\(redis ? "" : "\n?? migrations/\(day(-1, "yyyyMMdd"))_add_password_resets.sql")
         ?? src/pages/ForgotPage.tsx
         ?? src/pages/ResetPage.tsx
         ?? src/server/auth/reset.ts
@@ -73,6 +146,7 @@ extension LongScript {
 
         截图发到手机了：登录页改前改后与填邮箱页、/reset 设新密码页、链接失效页、MailHog 里重置邮件与注册验证邮件并排。e2e 按你说的这周没跑。
         """
+    }
 
     static let readmeShots = [
         "01-首页.png  1280×800  现在的首页（新导航）", "03-看板.png  1280×800  三栏看板",
@@ -90,15 +164,15 @@ extension LongScript {
 
         ```
         $ ls -la docs/images/
-        -rw-r--r--  1 dev  staff  412330 Oct 20 16:02 01-首页.png
-        -rw-r--r--  1 dev  staff  301877 Sep  3 11:20 02-登录.png
-        -rw-r--r--  1 dev  staff  455902 Oct 20 16:03 03-看板.png
-        -rw-r--r--  1 dev  staff  377451 Oct 20 16:03 04-编辑器.png
-        -rw-r--r--  1 dev  staff  336512 Sep  3 11:21 05-设置.png
-        -rw-r--r--  1 dev  staff  289760 Oct 20 16:04 06-通知.png
-        -rw-r--r--  1 dev  staff  201377 Oct 20 16:05 07-手机首页.png
-        -rw-r--r--  1 dev  staff  219044 Oct 20 16:05 08-手机看板.png
-        -rw-r--r--  1 dev  staff  433615 Oct 20 16:06 09-深色.png
+        -rw-r--r--  1 dev  staff  412330 \(listed(0)) 16:02 01-首页.png
+        -rw-r--r--  1 dev  staff  301877 \(listed(-47)) 11:20 02-登录.png
+        -rw-r--r--  1 dev  staff  455902 \(listed(0)) 16:03 03-看板.png
+        -rw-r--r--  1 dev  staff  377451 \(listed(0)) 16:03 04-编辑器.png
+        -rw-r--r--  1 dev  staff  336512 \(listed(-47)) 11:21 05-设置.png
+        -rw-r--r--  1 dev  staff  289760 \(listed(0)) 16:04 06-通知.png
+        -rw-r--r--  1 dev  staff  201377 \(listed(0)) 16:05 07-手机首页.png
+        -rw-r--r--  1 dev  staff  219044 \(listed(0)) 16:05 08-手机看板.png
+        -rw-r--r--  1 dev  staff  433615 \(listed(0)) 16:06 09-深色.png
         $ npx markdown-link-check README.md
         FILE: README.md
           [✓] docs/images/01-首页.png
