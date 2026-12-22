@@ -49,9 +49,9 @@ extension CueStore {
   func need(of session: SessionState) throws -> SessionNeed {
     guard session.canEnd else { return .keep }
     let id = session.sessionID
-    let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
     if try open.count > launchingLeaves(open).count { return .keep }
+    let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0) }
     if let owner, owner.piSessionID == nil, try db.first("SELECT 1 FROM cards WHERE id = ? AND \(Self.taskOpen)", [owner.id], { _ in true }) != nil,
       try launchingLeaves([owner.id]).isEmpty { return .keep }
@@ -231,10 +231,13 @@ extension CueStore {
     }
   }
 
-  /// `host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。
+  /// `host` 显式传：订阅重读走的是另一个不带宿主身份的读连接。只认停下来问他的那几行（`narrow`）：别的会话一轮里每一步改状态不叫它重读。
   public func hostWatch(on host: String) throws -> HostWatch {
     let duty = try cueDuty(), now = timing.now()
-    let asking = try select(SessionState.self, where: "+hostID = ? AND state = '\(WorkState.waitingForUser.rawValue)'", [host])
+    let waiting = WorkState.waitingForUser.rawValue
+    let asking = try narrow(.piSessionStates, column: "state", candidates: "+hostID = ? AND state = '\(waiting)'", arguments: [host], to: { $0 == waiting }) {
+      try sessions($0)
+    }
     let delivered = try select(
       DeliveryRequest.self,
       where: "hostID = ? AND mode = '\(DeliveryMode.command.rawValue)' AND status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt > ?",

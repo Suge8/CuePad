@@ -144,7 +144,7 @@ extension CueStore {
     .sorted { ($0.yourStop.since, $0.sessionID) < ($1.yourStop.since, $1.sessionID) }
   }
 
-  private func sessions(_ rows: Set<Int64>) throws -> [SessionState] {
+  func sessions(_ rows: Set<Int64>) throws -> [SessionState] {
     rows.isEmpty ? [] : try select(SessionState.self, where: "rowid IN (SELECT value FROM json_each(?))", [JSONColumn.encode(rows.sorted())])
   }
 

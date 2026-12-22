@@ -145,6 +145,19 @@ extension CueHostTests {
             for _ in 0..<2 { await withCheckedContinuation { keeper.input.yield(.settle($0)) } }
         }
 
+        /// 等值班此刻的样子变一下（开工、一轮做完、排上或清掉重试、重起），最多等 `limit`：话答上、交出这类只在库里的变化不一定改它的样子。
+        func changed(within limit: Duration = .milliseconds(100)) async {
+            guard let keeper = services.cue.keeper else { return }
+            func seen() -> (CueKeeper.Snapshot.State, [CueKeeper.Setback], UUID?) {
+                let snapshot = keeper.snapshot
+                return (snapshot.state, snapshot.setbacks, snapshot.turn?.id)
+            }
+            let before = seen(), deadline = ContinuousClock.now + limit
+            while services.cue.keeper === keeper, seen() == before, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+
         func chose(model: String, effort: ThinkingLevel) async throws {
             try await services.updateCue {
                 $0.model = model
