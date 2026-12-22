@@ -5,8 +5,7 @@ import CueBridge
 #endif
 
 extension DebugSceneEntry {
-    /// settings：设置页。配 `-CuePadDemo YES` 时 Cue 运行在演示的 Mac Studio 上；Mac 上配 `-CuePadConnected YES` 先把各家接进隔离目录
-    /// （Antigravity 的目录跟着 HOME，隔离目录要连 `-CuePadAgentHome` 一起给才接得上）。
+    /// settings：设置页。配 `-CuePadDemo YES` 时 Cue 运行在演示的 Mac Studio 上；Mac 上配 `-CuePadConnected YES` 先把各家接进隔离目录。
     static let settings = DebugSceneEntry("settings") { workspace, _ in
         #if os(macOS)
         await DebugScene.seedDemo(workspace.services)
