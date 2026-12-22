@@ -156,7 +156,7 @@ extension DeliveryConfirmationTests {
         try await eventually("常规真实历史订阅纠正超时") { try await store.deliveryRequest(request.id)?.status == .known(.succeeded) }
         #expect(try await store.leafSession(taskID) == "later-session")
         let digest = try await SessionDigest.read(target.id, sessionID: target.sessionID, from: store)
-        #expect(digest.cueSent == [request.id] && digest.messages.map(\.text) == ["核实发布结果"])
+        #expect(digest.origins == [request.id: .cue] && digest.messages.map(\.text) == ["核实发布结果"])
         #expect(try await store.deliveryRequest(request.id)?.deadlineAt == due)
         #expect(ext.messages.count == 1)
         await app.services.executor.beginStop()()

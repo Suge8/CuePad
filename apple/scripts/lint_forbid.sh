@@ -122,3 +122,5 @@ forbid "可选中的文字用 selectable()、alwaysSelectable()（Selectable.swi
 # 例外：系统弹窗（alert）里只认系统输入框，它的颜色由 UIKit 那条管（IOSAppDelegate）
 forbid "系统输入框用 Field（Components/Field.swift）：直接写 TextField 的选区是根上的墨色（看着像没拿到键盘），占位字是系统灰" \
   '(?<![\w.])(TextField|SecureField)\(' '**/Components/Field.swift' '**/Components/Dialog+iOS.swift' 'App/Sources/UI/Debug/**'
+FORBID_IN="CuePadKit/Sources/CueAgent CuePadKit/Sources/CueStore" forbid "Cue 看到的字（工具结果、信封、出错）与交回里任务卡的名字只经 CueStore.label(of:)（CueTools.quoted）：名字只在 TaskName 一处推导，宿主补的空任务没有标题、名字随会话，直接写 heading 就成了「」" \
+  '(?:\\\(|[(:,]\s*)(?:[$\w]+\.)+heading\s*[),]'

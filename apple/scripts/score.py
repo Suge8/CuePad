@@ -98,8 +98,8 @@ def total(scores: list) -> dict:
 
 
 def checks(scores: list) -> dict:
-    """{(场景, 判定): (类别, 结果)}；结果 True/False，不计的为 None"""
-    return {(s["name"], c["label"]): (c["kind"], c["passed"] if c["counted"] else None) for s in scores for c in s["checks"]}
+    """{(场景, 判定): (类别, 结果)}；结果 True/False，不计的为 None；出错（含作废）的那遍不计"""
+    return {(s["name"], c["label"]): (c["kind"], c["passed"] if c["counted"] and not s["error"] else None) for s in scores for c in s["checks"]}
 
 
 def fmt(x, digits=2) -> str:

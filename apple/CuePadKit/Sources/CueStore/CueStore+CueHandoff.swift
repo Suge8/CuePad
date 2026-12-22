@@ -14,12 +14,12 @@ extension CueStore {
 
   public func handoffs(_ states: [SessionState]) throws -> [String: CueHandoff] {
     let settled = states.filter { $0.state == .known(.settled) }
-    guard let since = settled.map(\.stateSince).min() else { return [:] }
+    guard let since = settled.map(\.yourStop.since).min() else { return [:] }
     let rounds = try select(
       CueMessage.self, where: "createdAt >= ? AND author IN ('note', 'round') AND text = ''", [since], orderBy: "createdAt DESC, rowid DESC",
       limit: Self.handoffWindow)
     let away: [String: CueActivity.Touch] = settled.reduce(into: [:]) { away, session in
-      guard let round = rounds.first(where: { $0.createdAt >= session.stateSince && $0.concerns(session) }) else { return }
+      guard let round = rounds.first(where: { $0.createdAt >= session.yourStop.since && $0.concerns(session) }) else { return }
       away[session.sessionID] = CueActivity.touches(round.tools).first { Self.handing.contains($0.kind) && $0.session != session.id }
     }
     let pending = try pendingNames(Array(away.values))

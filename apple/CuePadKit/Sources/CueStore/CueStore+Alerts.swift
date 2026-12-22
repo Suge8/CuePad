@@ -38,7 +38,7 @@ extension CueStore {
     let yours = switch alert {
     case .waitingForUser: try state.asksYou(cue) && !notEnding([state]).isEmpty
     case .awaitsReply: try state.awaitsReply(cue) && !notEnding([state]).isEmpty
-    case .settled: cue == nil
+    case .settled: cue == nil && !state.settledForAsker
     }
     guard yours else { return nil }
     return try watchedOnMac { $0.sessionIDs.contains(state.sessionID) } ? .wake : .alert(alert)
@@ -49,7 +49,7 @@ extension CueStore {
     try write {
       guard var state = try sessionState(left.sessionID), state.hostID == host, left.holds(for: state) else { return nil }
       state.runtimeUntil = stamp
-      guard let push = try push(state.leftAlert, state) else { return nil }
+      guard let alert = state.leftAlert, let push = try push(alert, state) else { return nil }
       try db.run(
         "UPDATE piSessionStates SET notify = ?1, modifiedAt = ?2 WHERE id = ?3 AND notify IS NULL",
         [push.rawValue, stamp, state.id])

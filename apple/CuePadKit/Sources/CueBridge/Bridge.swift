@@ -108,12 +108,18 @@ extension Bridge {
         try Task.checkCancellation()
         let link = try control(id, needs: message.images.isEmpty ? [] : .images)
         guard let peer = session(id: id) else { throw BridgeError.sessionEnded }
-        if message.policy == .cue {
+        switch message.policy {
+        case .user: break
+        case .cue:
             guard !peer.upgrading, peer.state != .ended, peer.state != .interrupted else { throw BridgeError.rejected("unconfirmed_turn") }
             if peer.state.hasPendingWork {
                 guard let opener = peer.turnOpener else { throw BridgeError.rejected("unconfirmed_turn") }
-                guard opener.cue else { throw BridgeError.rejected("user_turn") }
+                guard opener.cue || opener.delivery == message.cueOver else { throw BridgeError.rejected("user_turn") }
             }
+        case .peer(let askedAt):
+            guard !peer.upgrading, peer.state == .settled else { throw BridgeError.rejected(RejectReason.notIdle.rawValue) }
+            // 问到送达之间他跑完了一整轮：问时记下的那一停（未读、留给你按它认）已不是此刻这一停，这句也不再是问那时的样子
+            guard (peer.turnStartedAt ?? .distantPast) <= askedAt else { throw BridgeError.rejected(RejectReason.movedOn.rawValue) }
         }
         do { try await link.send(message, in: id) }
         catch BridgeError.upgradingExtension {

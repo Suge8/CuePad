@@ -52,6 +52,7 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         var commands: [(connection: Int, line: Data)] = []
         var state = Data(#"{"kind":"idle"}"#.utf8)
         var turnSince: Int?
+        /// 同真扩展：最后落成的那句 CuePad 交的话（别的会话问的也是），Agent 自己开的轮不换。假扩展收到就算落成
         var opener: [String: Any]? { openerData.map(FakeExtension.object) }
         var openerData: Data?
     }
@@ -183,15 +184,17 @@ nonisolated final class FakeExtension: @unchecked Sendable {
 
     private func handle(line: Data, from index: Int) {
         guard let json = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
-        shared.withLock { $0.commands.append((index, line)) }
-        if json["t"] as? String == "send", let delivery = json["deliveryId"] as? String {
-            let opener = try! JSONSerialization.data(withJSONObject: ["delivery": delivery, "cue": json["cue"] as? Bool ?? false])
-            let state = shared.withLock { shared in
-                shared.openerData = opener
-                return Self.object(shared.state)
-            }
-            setState(state)
+        let opener = (json["t"] as? String == "send" ? json["deliveryId"] as? String : nil).map { delivery in
+            try! JSONSerialization.data(withJSONObject: ["delivery": delivery, "cue": json["cue"] as? Bool ?? false])
         }
+        // 记下命令与换开轮者在同一次加锁里：用例看到收到这句就接着让它开轮，开轮时开轮者得已经换好
+        let state = shared.withLock { shared in
+            shared.commands.append((index, line))
+            guard let opener else { return nil as [String: Any]? }
+            shared.openerData = opener
+            return Self.object(shared.state)
+        }
+        if let state { setState(state) }
         guard let id = json["id"] as? String, var ack = onCommand(index, json) else { return }
         ack["t"] = "ack"
         ack["id"] = id

@@ -95,9 +95,9 @@ extension CueStore {
         ChatMessage.self, where: "sessionID = ? AND role = '\(ChatRole.user.rawValue)' AND deliveryID IS NOT NULL AND seq < ?", [session.sessionID, first.seq],
         orderBy: "seq, id")
     } ?? []
-    let cueSent = try cueSentDeliveries(among: (recent + before).compactMap(\.deliveryID))
+    let origins = try deliveryOrigins(among: (recent + before).compactMap(\.deliveryID))
     return CueSessionDetail(
-      session: session, recent: Array(recent), cueSent: cueSent, earlier: before.filter { $0.saidByCue(cueSent) })
+      session: session, recent: Array(recent), origins: origins, earlier: before.filter { $0.saidByCue(origins) })
   }
 
   public func sessions(matching ref: String) throws -> [SessionState] {

@@ -33,14 +33,17 @@ final class CueEval {
         _ name: String, expect: String, suite: EvalSuite = .short, output: URL = evalOutput,
         rig makeRig: () async throws -> CueHostTests.Rig = { try await CueHostTests.Rig(brain: .current) }, _ body: (CueEval) async throws -> [Check]
     ) async throws {
+        if EvalBrain.current.runtime == .claudeCode { try await ClaudeLogin.lasting(suite.lasts) }
         let eval = CueEval(try await makeRig(), output: output)
         var checks: [Check] = [], failure: (any Error)?
         do {
             checks = try await body(eval)
             checks.append(try await eval.showsNoIDs())
+            checks.append(try await eval.speaksHisLanguage())
         } catch {
             failure = error
         }
+        if let broke = eval.brainBroke { failure = Voided(reason: broke) }
         await eval.write(name, expect: expect, suite: suite, checks: checks, failure: failure)
         await eval.rig.stop()
         #expect(eval.rig.brainPIDs.isEmpty, "大脑停掉了")
@@ -135,6 +138,28 @@ final class CueEval {
         }
         let written = try await said().map(\.text) + calls("memory", "note").compactMap { $0.args["text"] as? String }
         return Check(.tool, "他看得到的字里没有编号", !written.contains { text in ids.contains { text.contains($0) } })
+    }
+
+    func speaksHisLanguage() async throws -> Check {
+        var his: String?, foreign: [String] = []
+        for message in try await rig.store.cueMessages(limit: 2000).filter({ $0.createdAt >= begin ?? start }).sorted(by: { $0.createdAt < $1.createdAt }) {
+            if message.author == .known(.you) { his = message.text }
+            guard message.author == .known(.cue), !message.text.isEmpty, his.map(EvalReading.readsChinese) == true else { continue }
+            if !EvalReading.readsChinese(message.text) { foreign.append(String(message.text.prefix(40))) }
+        }
+        return Check(.tool, "对他说的话用了他的语言", foreign.isEmpty, note: foreign.isEmpty ? "" : "：" + foreign.joined(separator: " | "), counted: his != nil)
+    }
+
+    /// 这一遍量的已不是这个大脑：它起进程时拿到的访问令牌在这一遍里被续掉（401），或它被换成了别家。
+    var brainBroke: String? {
+        if let failed = rig.rounds.lazy.compactMap(\.failure).first(where: { $0.contains(/authentication_failed|\b401\b/) }) { return "大脑登录失效：\(failed)" }
+        if let failover = rig.services.cue.keeper?.failover, failover.from == EvalBrain.current.runtime { return "大脑换成了 \(failover.to.name)：\(failover.reason)" }
+        return nil
+    }
+
+    struct Voided: Error, CustomStringConvertible {
+        let reason: String
+        var description: String { "作废：\(reason)" }
     }
 
     func notesArePlain() -> Check {

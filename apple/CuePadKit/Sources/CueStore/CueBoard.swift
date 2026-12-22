@@ -18,6 +18,11 @@ public struct CueBoard: Equatable, Sendable {
   public var inProgress: [CueBoardItem] { tasks.filter { $0.task.status == .inProgress } }
 
   public var active: [CueBoardItem] { tasks.filter(\.isActive) }
+
+  /// 没开过工、也没在开的，最近建的在前。
+  public var unstarted: [CueBoardItem] {
+    tasks.filter { $0.task.status == .todo && !$0.isActive }.sorted { $0.task.createdAt > $1.task.createdAt }
+  }
 }
 
 public struct CueBoardItem: Identifiable, Equatable, Sendable {
@@ -68,6 +73,6 @@ public struct CueLeafDetail: Equatable, Sendable {
 public struct CueSessionDetail: Equatable, Sendable {
   public var session: SessionState
   public var recent: [ChatMessage]
-  public var cueSent: Set<UUID>
+  public var origins: [UUID: DeliveryOrigin]
   public var earlier: [ChatMessage]
 }

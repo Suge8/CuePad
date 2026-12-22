@@ -18,7 +18,7 @@ extension CueStore {
       }
       try requestConfig(config, in: session, host: host, cue: cue)
       if let answer {
-        return try insertDelivery(answer.stored, to: session.target, on: session.host(or: host), mode: .answer, card: card, cue: cue, id: id)
+        return try insertDelivery(answer.stored, to: session.target, on: session.host(or: host), mode: .answer, card: card, origin: cue ? .cue : nil, id: id)
       }
       return try say(content, to: session, card: card, host: host, cue: cue, id: id)
     }
@@ -27,9 +27,9 @@ extension CueStore {
   public func leafSession(_ leaf: UUID) throws -> String {
     let card = try requireLeaf(leaf)
     guard let sessionID = card.piSessionID else {
-      if try !launchingLeaves([leaf]).isEmpty { throw CueStoreError.launching(card.heading) }
-      if try !sendingLeaves([leaf]).isEmpty { throw CueStoreError.sending(card.heading) }
-      throw CueStoreError.noSession(card.heading)
+      if try !launchingLeaves([leaf]).isEmpty { throw CueStoreError.launching(try label(of: card)) }
+      if try !sendingLeaves([leaf]).isEmpty { throw CueStoreError.sending(try label(of: card)) }
+      throw CueStoreError.noSession(try label(of: card))
     }
     return sessionID
   }
@@ -37,7 +37,7 @@ extension CueStore {
   private func requestConfig(_ config: SessionConfig?, in session: SessionTarget, host: String, cue: Bool) throws {
     guard let config else { return }
     guard session.state != nil else { throw CueStoreError.cannotChangeModel(session.target.name) }
-    _ = try insertDelivery(config.stored, to: session.target, on: session.host(or: host), mode: .config, cue: cue)
+    _ = try insertDelivery(config.stored, to: session.target, on: session.host(or: host), mode: .config, origin: cue ? .cue : nil)
   }
 
   func say(_ content: String, to session: SessionTarget, card: UUID?, host: String, cue: Bool, id: UUID = UUID()) throws -> DeliveryRequest {
@@ -45,7 +45,7 @@ extension CueStore {
       guard let state = session.state else { throw CueStoreError.sessionUnconfirmed(session.target.name) }
       try checkCueCanSpeak(in: state)
     }
-    return try insertDelivery(content, to: session.target, on: session.host(or: host), mode: .send, card: card, cue: cue, id: id)
+    return try insertDelivery(content, to: session.target, on: session.host(or: host), mode: .send, card: card, origin: cue ? .cue : nil, id: id)
   }
 
   private static func answerValue(_ value: String, kind: QuestionKind, options: [String], allowsOther: Bool, leading: Bool) throws -> AnswerValue {

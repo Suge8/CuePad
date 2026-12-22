@@ -13,7 +13,8 @@ final class ChatDerived {
     private struct Key: Equatable {
         let messages: [ChatMessage]
         let previews: [PreviewItem]
-        let cueSent: Set<UUID>
+        let origins: [UUID: DeliveryOrigin]
+        let askers: [String: String]
         let deliveries: [DeliveryRequest]
         let moment: Speech.Moment
     }
@@ -23,11 +24,13 @@ final class ChatDerived {
 
     func refresh(_ digest: SessionDigest?, at moment: Speech.Moment) -> Facts {
         guard let digest else { return Facts() }
-        let key = Key(messages: digest.messages, previews: digest.previews, cueSent: digest.cueSent, deliveries: digest.deliveries, moment: moment)
+        let key = Key(
+            messages: digest.messages, previews: digest.previews, origins: digest.origins, askers: digest.askers, deliveries: digest.deliveries, moment: moment)
         guard key != self.key else { return facts }
         self.key = key
         let outgoing = Chat.outgoing(digest.deliveries, messages: digest.messages)
-        let items = Chat.entries(digest.messages, previews: digest.previews, deliveries: digest.deliveries, outgoing: outgoing, cueSent: key.cueSent, at: moment)
+        let items = Chat.entries(
+            digest.messages, previews: digest.previews, deliveries: digest.deliveries, outgoing: outgoing, origins: key.origins, askers: key.askers, at: moment)
         let trips = outgoing.map { Speech.trip($0, at: moment) }
         facts = Facts(items: items, marks: ChatMark.of(items), trips: trips, sending: trips.contains(where: \.inTransit), lastSaid: Chat.lastSaid(digest.messages))
         return facts

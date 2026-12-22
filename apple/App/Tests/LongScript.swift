@@ -2,8 +2,28 @@
 import Foundation
 
 enum LongScript {
+    static func day(_ offset: Int, _ format: String = "yyyy-MM-dd") -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter.string(from: Calendar.current.date(byAdding: .day, value: offset, to: .now)!)
+    }
+
+    static func listed(_ offset: Int) -> String {
+        let month = day(offset, "MMM"), date = day(offset, "d")
+        return "\(month) \(date.count == 1 ? " " : "")\(date)"
+    }
+
+    static var quarterEnd: String {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: .now)
+        var end = calendar.dateComponents([.year, .month], from: today)
+        end.month = (end.month! - 1) / 3 * 3 + 4
+        end.day = 0
+        return day(calendar.dateComponents([.day], from: today, to: calendar.date(from: end)!).day!, "M/d")
+    }
+
     static let mailReport = """
-        查清楚了。结论：演示项目线上发信走的是 Postmark；SendGrid 那套是 2024 年迁移前留下的旧配置，已经不用了。这个月额度还剩 6,288 封，照现在的量月底前够用。
+        查清楚了。结论：演示项目线上发信走的是 Postmark；SendGrid 那套是 2024 年迁移前留下的旧配置，已经不用了。这一期额度还剩 6,288 封，照现在的量到下次重置前够用。
 
         ## 1. 用的是哪家
 
@@ -37,15 +57,15 @@ enum LongScript {
 
         ## 3. 额度
 
-        - 套餐 Basic：每月 10,000 封，每月 1 号重置。
-        - 10 月到今天已发 3,712 封，剩 6,288 封；最近 7 天日均约 180 封，照这个量到月底大约再发 2,000 封，够用。
+        - 套餐 Basic：每期 10,000 封，每月 \(day(-20, "d")) 号重置。
+        - 这一期（\(day(-20, "M/d")) 起）到今天已发 3,712 封，剩 6,288 封；最近 7 天日均约 180 封，照这个量到下次重置大约再发 1,800 封，够用。
         - 超出后要么限流，要么按 $1.30 / 千封计超额费：账单页的 overage 现在是关着的。按现在的量不会碰到，先记一笔。
 
         ```
-        $ curl -s -H "X-Postmark-Server-Token: $POSTMARK_TOKEN" "https://api.postmarkapp.com/stats/outbound?fromdate=2026-10-01&todate=2026-10-20"
+        $ curl -s -H "X-Postmark-Server-Token: $POSTMARK_TOKEN" "https://api.postmarkapp.com/stats/outbound?fromdate=\(day(-20))&todate=\(day(0))"
         {"Sent":3712,"Bounced":15,"SMTPApiErrors":0,"BounceRate":0.40,"SpamComplaints":0,"SpamComplaintsRate":0.00,"Tracked":0,"Opens":0}
-        $ curl -s -H "X-Postmark-Server-Token: $POSTMARK_TOKEN" "https://api.postmarkapp.com/stats/outbound/sends?fromdate=2026-10-13&todate=2026-10-19"
-        {"Days":[{"Date":"2026-10-13","Sent":172},{"Date":"2026-10-14","Sent":181},{"Date":"2026-10-15","Sent":190},{"Date":"2026-10-16","Sent":176},{"Date":"2026-10-17","Sent":185},{"Date":"2026-10-18","Sent":169},{"Date":"2026-10-19","Sent":187}],"Sent":1260}
+        $ curl -s -H "X-Postmark-Server-Token: $POSTMARK_TOKEN" "https://api.postmarkapp.com/stats/outbound/sends?fromdate=\(day(-7))&todate=\(day(-1))"
+        {"Days":[{"Date":"\(day(-7))","Sent":172},{"Date":"\(day(-6))","Sent":181},{"Date":"\(day(-5))","Sent":190},{"Date":"\(day(-4))","Sent":176},{"Date":"\(day(-3))","Sent":185},{"Date":"\(day(-2))","Sent":169},{"Date":"\(day(-1))","Sent":187}],"Sent":1260}
         ```
 
         ## 4. 健康度
@@ -119,7 +139,7 @@ enum LongScript {
         """
 
     static let lighthouseAnalysis = """
-        查到原因了：性能分从 9 月底的 91 掉到现在的 63（移动端），主要是三处，都是最近两周上线的改动带进来的。
+        查到原因了：性能分从三周前的 91 掉到现在的 63（移动端），主要是三处，都是最近两周上线的改动带进来的。
 
         ## Lighthouse（移动端，首页，本地 3 次取中位）
 
@@ -136,15 +156,15 @@ enum LongScript {
 
         ## 原因
 
-        1. **Hero 图**（LCP 元素）：10 月 8 日换的新首图是 2.3 MB 的 PNG（3840×2160），所有屏宽都下这一张，没有 srcset，也没有 preload。LCP 5.8 s 里有 4.1 s 在等它。图本身是一张有大片纯色背景的插画，转成 AVIF 体积能降到原来的十分之一以下，肉眼看不出差别。
-        2. **字体**：10 月 12 日引入的 Inter 可变字体（3 个字重，共 780 KB）用 @import 写在 CSS 里，阻塞渲染；`font-display` 没写，默认是 block，首屏文字要等字体到了才画，FCP 被拖到 2.9 s。字体换上时行高不同，引起 0.12 的 CLS。页面实际只用到了 400 和 600 两个字重，700 那份是白下的。
-        3. **客服挂件**：10 月 15 日加的第三方客服挂件（widget.chatvendor.io）在 `<head>` 里同步加载 610 KB 的脚本，主线程长任务累计 540 ms，是 TBT 的大头；挂件的悬浮按钮晚出现，又贡献了 0.09 的 CLS。挂件的使用率很低：近两周 41,000 次首页访问里只有 86 次点开过它。
+        1. **Hero 图**（LCP 元素）：\(day(-12, "M 月 d 日"))换的新首图是 2.3 MB 的 PNG（3840×2160），所有屏宽都下这一张，没有 srcset，也没有 preload。LCP 5.8 s 里有 4.1 s 在等它。图本身是一张有大片纯色背景的插画，转成 AVIF 体积能降到原来的十分之一以下，肉眼看不出差别。
+        2. **字体**：\(day(-8, "M 月 d 日"))引入的 Inter 可变字体（3 个字重，共 780 KB）用 @import 写在 CSS 里，阻塞渲染；`font-display` 没写，默认是 block，首屏文字要等字体到了才画，FCP 被拖到 2.9 s。字体换上时行高不同，引起 0.12 的 CLS。页面实际只用到了 400 和 600 两个字重，700 那份是白下的。
+        3. **客服挂件**：\(day(-5, "M 月 d 日"))加的第三方客服挂件（widget.chatvendor.io）在 `<head>` 里同步加载 610 KB 的脚本，主线程长任务累计 540 ms，是 TBT 的大头；挂件的悬浮按钮晚出现，又贡献了 0.09 的 CLS。挂件的使用率很低：近两周 41,000 次首页访问里只有 86 次点开过它。
 
         ```
         $ npx lighthouse http://localhost:4173 --preset=perf --form-factor=mobile --output=json | jq '.audits["largest-contentful-paint-element"].details.items[0].items[0].node.snippet'
         "<img src=\\"/images/hero-2026.png\\" class=\\"hero__image\\" alt=\\"\\">"
         $ ls -la public/images/hero-2026.png
-        -rw-r--r--  1 dev  staff  2412876 Oct  8 10:21 public/images/hero-2026.png
+        -rw-r--r--  1 dev  staff  2412876 \(listed(-12)) 10:21 public/images/hero-2026.png
         $ npx lighthouse ... | jq '.audits["render-blocking-resources"].details.items[] | {url, wastedMs}'
         {"url":"https://fonts.example-cdn.com/inter-var.css","wastedMs":1180}
         {"url":"https://widget.chatvendor.io/v3/loader.js","wastedMs":760}
@@ -152,15 +172,15 @@ enum LongScript {
         {"url":"https://widget.chatvendor.io/v3/loader.js","scripting":541.2}
         {"url":"http://localhost:4173/assets/index-8f2c1.js","scripting":212.7}
         {"url":"Unattributable","scripting":61.3}
-        $ git log --since=2026-09-25 --format='%h %ad %s' --date=short -- public/images src/styles index.html
-        b81d3e2 2026-10-15 首页接入客服挂件
-        4a09c7f 2026-10-12 换成 Inter 可变字体
-        e17f5aa 2026-10-08 更新首页首图
+        $ git log --since=\(day(-25)) --format='%h %ad %s' --date=short -- public/images src/styles index.html
+        b81d3e2 \(day(-5)) 首页接入客服挂件
+        4a09c7f \(day(-8)) 换成 Inter 可变字体
+        e17f5aa \(day(-12)) 更新首页首图
         ```
 
         ## 不是原因的（排除过）
 
-        - 打包体积：主包 index-8f2c1.js 186 KB（gzip 后 61 KB），和 9 月底比只多了 3 KB，不是问题。
+        - 打包体积：主包 index-8f2c1.js 186 KB（gzip 后 61 KB），和三周前比只多了 3 KB，不是问题。
         - 服务器响应：TTFB 中位 180 ms，CDN 命中率 97%，和之前一样。
         - 第三方统计脚本：一直是 async 加载，长任务只有 30 ms 左右。
 

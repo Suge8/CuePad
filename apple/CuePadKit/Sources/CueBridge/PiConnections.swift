@@ -138,6 +138,7 @@ final class PiConnections {
             hello.info.apply(to: &session)
             session.launchToken = hello.launchToken
             appear(session, on: link)
+            link.extensionVersion = hello.extensionVersion
             link.offerUpgrade(from: hello.extensionVersion)
         case .upgrading(let hello):
             guard link.id == nil else { throw HandlingError.duplicateHello }

@@ -3,7 +3,7 @@ import Foundation
 
 /// 大脑一轮的开销，从大脑 stdout 的副本里读：
 /// - Claude Code：每轮的 result 事件里 `modelUsage`（各模型的 token）与 `total_cost_usd` 是这个进程到此的累计，
-///   同一进程相邻两轮相减得这一轮（含 Claude Code 自己顺带的小模型请求）；
+///   同一进程相邻两轮相减得这一轮（含 Claude Code 自己顺带的小模型请求）；换新开了新对话时累计从零重来，那一轮取累计本身；
 /// - Pi：一轮从 `agent_start` 到 `agent_settled`，这一轮里每条助手消息 `message_end` 的 usage（input、cacheRead、cacheWrite、output、cost.total）相加；
 /// - Codex：一轮到 `turn/completed` 为止，每次请求模型后 `thread/tokenUsage/updated` 的 `last` 相加（它的输入含缓存读，这里减掉）；不报费用，记 0。
 nonisolated struct BrainUsage {
@@ -85,7 +85,7 @@ nonisolated struct BrainUsage {
                 sofar.output += model["outputTokens"] as? Int ?? 0
             }
             defer { previous = sofar }
-            return sofar - previous
+            return sofar.cost < previous.cost ? sofar : sofar - previous
         }
     }
 

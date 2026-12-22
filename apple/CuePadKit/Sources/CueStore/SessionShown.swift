@@ -99,7 +99,7 @@ extension SessionShown {
       self.init(status: .delivery(phase), clock: clock, cue: cue, speaking: speaking)
     case nil where session.runtimeState == .known(.settled):
       let rest: Status = session.awaitsReply(duty) ? .awaitsReply : duty != nil ? .resting : session.isUnread(marks, at: moment.now) ? .unread : .idle
-      self.init(status: session.hasStarted ? rest : .fresh, clock: own, cue: cue, speaking: speaking)
+      self.init(status: session.yourStop.started ? rest : .fresh, clock: own, cue: cue, speaking: speaking)
     case nil:
       self.init(status: asked, clock: own, cue: cue, speaking: speaking)
     }

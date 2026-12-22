@@ -20,7 +20,7 @@ nonisolated extension CueNow {
         }
         let host = digest.hostName ?? MacAgents.unnamed
         let agentCount = runtime.agentCount
-        let finished = digest.tally.replies.map(\.session.stateSince) + digest.done.compactMap(\.task.completedAt)
+        let finished = digest.tally.replies.map(\.session.yourStop.since) + digest.done.compactMap(\.task.completedAt)
         self.init(
             name: digest.name, cue: Self.brain(presence, digest: digest, local: local, at: moment.now),
             tally: runtime.tally, advancing: runtime.advancing, subagents: runtime.subagents, items: items,
@@ -54,9 +54,9 @@ nonisolated extension CueNow {
     }
 
     private static func items(_ digest: CueDigest, works: [Item], at now: Date) -> [Item] {
-        let asks = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.name), since: $0.session.stateSince, subagents: 0) }
+        let asks = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.name), since: $0.session.yourStop.since, subagents: 0) }
         let replies = digest.tally.replies.map { reply in
-            Item(id: reply.id, kind: .reply, name: title(reply.name), since: reply.session.stateSince, subagents: 0)
+            Item(id: reply.id, kind: .reply, name: title(reply.name), since: reply.session.yourStop.since, subagents: 0)
         }
         let done = digest.done.compactMap { item in
             item.task.completedAt.map { Item(id: "done/\(item.id.uuidString)", kind: .done, name: title(item.name), since: $0, subagents: 0) }

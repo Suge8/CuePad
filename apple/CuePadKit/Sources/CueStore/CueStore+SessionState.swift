@@ -7,14 +7,12 @@ extension CueStore {
     try write {
       let now = stamp
       var record = SessionState(content, over: nil, hostID: hostID, bootID: bootID, at: now)
-      let previous = try db.first("SELECT state FROM piSessionStates WHERE id = ?", [record.id]) { WorkState(rawValue: $0.text(0)) } ?? nil
+      let stored = try sessionState(sessionID)
+      let previous = stored?.state.known
+      let owner = try turnOwner(of: content, stored: stored)
+      if case .set(let opener) = owner { record.turnOpener = opener } else { record.turnOpener = nil }
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
-      if let notify {
-        var event = record
-        event.runtimeUntil = now
-        record.notify = try push(notify, event)
-      }
       let assignments = SessionState.columns.names.dropFirst()
         .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
         .map { ["turnStartedAt", "turnDelivery", "turnByCue"].contains($0) ? "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))" : "\($0) = excluded.\($0)" }
@@ -29,6 +27,16 @@ extension CueStore {
             WHEN piSessionStates.notify IS NOT NULL AND piSessionStates.state = excluded.state THEN piSessionStates.notify
           END
         """, record.bindings)
+      if owner == .set(nil) {
+        try db.run("UPDATE piSessionStates SET turnDelivery = NULL, turnByCue = NULL WHERE id = ?", [record.id])
+      }
+      // 推不推看写进去之后的这一行：这一轮是谁开的（`askedBy`）要连同库里留着的开轮投送一起认（`turnDelivery` 缺省时沿用旧值）
+      if let notify, var event = try find(SessionState.self, record.id) {
+        event.runtimeUntil = now
+        if let push = try push(notify, event) {
+          try db.run("UPDATE piSessionStates SET notify = ?1, modifiedAt = ?2 WHERE id = ?3", [push.rawValue, now, record.id])
+        }
+      }
       if let process = content.process {
         try db.run(
           "INSERT OR REPLACE INTO piProcesses (sessionID, pid, startedAt) VALUES (?, ?, ?)", [sessionID, Int64(process.pid), process.startedAt])
@@ -41,8 +49,9 @@ extension CueStore {
 
   func loseSessionState(host: String, sessionID: String, bootID: String?, at now: Date) throws {
     try write {
-      let previous = try sessionState(sessionID)?.state.known
+      let stored = try sessionState(sessionID), previous = stored?.state.known
       try close(where: "id = ?", [SessionState.recordID(sessionID: sessionID)], boot: bootID, at: now)
+      if let stored { try returnLoan(left: stored) }
       try concludeRound(of: sessionID, after: previous)
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try dropUnusedCatalogs(host: host)
@@ -51,9 +60,11 @@ extension CueStore {
 
   func endSessionState(host: String, sessionID: String, bootID: String?, at now: Date, confirming requests: Set<UUID>) throws {
     try write {
+      let stored = try sessionState(sessionID)
       try db.run(
         "UPDATE piSessionStates SET state = ?, bootID = ?, \(Self.cleared), stateSince = ?, modifiedAt = ? WHERE id = ? AND state != ?",
         [WorkState.ended.rawValue, bootID, now, stamp, SessionState.recordID(sessionID: sessionID), WorkState.ended.rawValue])
+      if let stored { try returnLoan(left: stored) }
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try db.run("""
         UPDATE deliveryRequests SET status = 'succeeded', failure = NULL, completedAt = ?1, modifiedAt = MAX(modifiedAt + 1, ?1)
@@ -94,7 +105,9 @@ extension CueStore {
       }) { $1 }
       guard !gone.isEmpty else { return open }
       let among = "(SELECT value FROM json_each(?))", goneList = JSONColumn.encode(gone.sorted())
+      let closing = try gone.compactMap(sessionState)
       try close(where: "hostID = ? AND sessionID IN \(among)", [host, goneList], boot: bootID, at: now)
+      for stored in closing { try returnLoan(left: stored) }
       for record in before where gone.contains(record.id) { try concludeRound(of: record.id, after: record.state) }
       try db.run("DELETE FROM piProcesses WHERE sessionID IN \(among)", [goneList])
       try dropUnusedCatalogs(host: host)

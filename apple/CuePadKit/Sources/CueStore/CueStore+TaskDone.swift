@@ -13,7 +13,7 @@ extension CueStore {
       let sleeping = try sessionsFreed(byCompleting: task)
       _ = try applyStatus(task, .done)
       guard finished, card.parentID == nil else { return (nil, sleeping) }
-      let report = try insertCueMessage(.cue, shown: CueReport.text(task: card.heading, evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests)
+      let report = try insertCueMessage(.cue, shown: CueReport.text(task: try label(of: card), evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests)
       return (report, sleeping)
     }
   }
@@ -73,10 +73,10 @@ extension CueStore {
   }
 
   /// 他对会话说的话重开哪件事：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的，会话手上没有没做完的事时重开它最近做完的那一件。
-  /// Cue 的话与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）；同一毫秒的算之前，
-  /// 与去向里"说话在离开之后"同一个认法（`latestDeparture`）。
+  /// Cue 的话、别的会话问的话（`cuepad ask`）与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）；
+  /// 同一毫秒的算之前，与去向里"说话在离开之后"同一个认法（`latestDeparture`）。
   func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
-    guard !request.isFromCue, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
+    guard !request.isFromCue, request.asker == nil, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
       let session = request.target.ref else { return }
     if let card = request.cardID {
       guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done <= $0 }) ?? true else { return }

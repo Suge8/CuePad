@@ -59,7 +59,7 @@ extension SessionTaskTests {
         try await recorder.update(sessionID: "s1", state: .thinking, turnOpener: TurnOpener(delivery: byPad, cue: false))
 
         let digest = try await SessionDigest.read(SessionState.recordID(sessionID: "s1"), sessionID: "s1", from: store)
-        #expect(Chat.entries(digest.messages, cueSent: digest.cueSent).filter { $0.role == .user }.map(\.fromCue) == [true, false])
+        #expect(Chat.entries(digest.messages, origins: digest.origins).filter { $0.role == .user }.map(\.fromCue) == [true, false])
         let cue = CueTools(store: store, wait: 0)
         let peek = try #require(await cue.call("task", ["action": "peek", "task": task.id.uuidString]))
         #expect(peek.text.contains("你：先跑测试") && peek.text.contains("他：别动登录页样式"))
