@@ -178,8 +178,8 @@ public actor CloudSync {
   public func stop() async { await stop(becoming: .stopped) }
 
   private func realignAlerts(_ generation: SyncGeneration) {
-    guard let run = running, run.generation === generation, connected else { return }
-    spawn(generation) { await self.ensureAlertSubscriptions(run.cloud, generation) }
+    guard running?.generation === generation, connected else { return }
+    spawn(generation) { await self.ensureAlertSubscriptions(generation) }
   }
 
   private func stop(becoming next: Phase) async {
@@ -218,11 +218,12 @@ public actor CloudSync {
       return .incomplete
     }
     let generation = run.generation
-    if Self.subscribesToAlerts, await coordinator.alertSubscription != .active, !generation.isOver,
+    // 只是补没建成的订阅：不能同步（停下等决定）时不补，不然每过一阵就多一个等着闸门的
+    if Self.subscribesToAlerts, await coordinator.alertSubscription != .active, await coordinator.canSync, !generation.isOver,
       running?.alertsAttemptedAt.map({ ContinuousClock.now - $0 >= Self.alertRetryInterval }) ?? true
     {
       update(generation) { $0.alertsAttemptedAt = .now }
-      spawn(generation) { await self.ensureAlertSubscriptions(run.cloud, generation) }
+      spawn(generation) { await self.ensureAlertSubscriptions(generation) }
     }
     await parts.sender.kick()
     return try await parts.puller.pull()

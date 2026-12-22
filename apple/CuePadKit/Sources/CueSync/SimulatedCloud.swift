@@ -15,6 +15,11 @@ actor SimulatedCloud: SyncCloud {
   private var account = "simulated"
   private var status: CKAccountStatus? = .available
   private(set) var accountChecks = 0
+  private(set) var namesAsked = 0
+  /// 这个账号私有库里的订阅（`AlertSubscriptions`），换账号清空
+  private(set) var alertSubscriptions: [CKSubscription.ID: CKSubscription] = [:]
+  /// 每次列订阅时，认账号已问到用户名几次：用例拿它看动订阅之前认没认账号
+  private(set) var subscriptionsListed: [Int] = []
   private var accountDelay: Duration?
   func setAccountDelay(_ delay: Duration?) { accountDelay = delay }
   private var uploadsFail = false
@@ -64,6 +69,7 @@ actor SimulatedCloud: SyncCloud {
 
   func signIn(_ account: String) {
     self.account = account
+    alertSubscriptions = [:]
     zoneExists = true
     zone = [:]
     tombstones = [:]
@@ -83,7 +89,10 @@ actor SimulatedCloud: SyncCloud {
     }
     return status
   }
-  func accountName() -> String { account }
+  func accountName() -> String {
+    namesAsked += 1
+    return account
+  }
   func relaySecret() -> Data { Data(repeating: 7, count: RelaySecret.length) }
 
   func changes(since token: Data?, keys: [String]) throws -> ZoneChangeBatch {
@@ -254,9 +263,12 @@ actor SimulatedCloud: SyncCloud {
     }
   }
 
-  func subscriptions() -> [CKSubscription.ID: CKSubscription] { [:] }
-  func save(_ subscription: CKSubscription) {}
-  func delete(_ id: CKSubscription.ID) {}
+  func subscriptions() -> [CKSubscription.ID: CKSubscription] {
+    subscriptionsListed.append(namesAsked)
+    return alertSubscriptions
+  }
+  func save(_ subscription: CKSubscription) { alertSubscriptions[subscription.subscriptionID] = subscription }
+  func delete(_ id: CKSubscription.ID) { alertSubscriptions[id] = nil }
 }
 
 extension CloudSync {

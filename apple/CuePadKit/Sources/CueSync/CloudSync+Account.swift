@@ -29,16 +29,16 @@ extension CloudSync {
 
   func recheck(_ generation: SyncGeneration) {
     let wasConnected = connected
-    guard let task = startCheck(generation), let cloud = running?.cloud else { return }
+    guard let task = startCheck(generation) else { return }
     spawn(generation) {
       guard await task.value else { return }
-      await self.pullAfterRecheck(wasConnected: wasConnected, cloud, generation)
+      await self.pullAfterRecheck(wasConnected: wasConnected, generation)
     }
   }
 
-  private func pullAfterRecheck(wasConnected: Bool, _ cloud: any SyncCloud, _ generation: SyncGeneration) {
+  private func pullAfterRecheck(wasConnected: Bool, _ generation: SyncGeneration) {
     guard !generation.isOver, let puller = parts?.puller else { return }
-    if wasConnected { spawn(generation) { await self.ensureAlertSubscriptions(cloud, generation) } }
+    if wasConnected { spawn(generation) { await self.ensureAlertSubscriptions(generation) } }
     spawn(generation) { _ = try? await puller.pull() }
   }
 
@@ -131,7 +131,7 @@ extension CloudSync {
       await parts.fileSender.start()
     }
     update(generation) { $0.alertsAttemptedAt = .now }
-    spawn(generation) { await self.ensureAlertSubscriptions(cloud, generation) }
+    spawn(generation) { await self.ensureAlertSubscriptions(generation) }
     return true
   }
 
@@ -169,6 +169,13 @@ extension CloudSync {
   }
 
   func usableCloud(for request: SyncCoordinator.Request) async throws -> any SyncCloud {
+    let cloud = try await accountCloud()
+    guard await coordinator.admits(request) else { throw RetryHeld() }
+    return cloud
+  }
+
+  /// 账号闸门开着时的云：关着（在认、过期、停下等决定）就等到哪次认完开了；停了或被取消就抛。
+  private func accountCloud() async throws -> any SyncCloud {
     let checks = accountChecks.stream()
     if !stopped, await !accountUsable() {
       for await _ in checks {
@@ -178,15 +185,17 @@ extension CloudSync {
     }
     try Task.checkCancellation()
     guard let cloud = running?.cloud else { throw CancellationError() }
-    guard await coordinator.admits(request) else { throw RetryHeld() }
     return cloud
   }
 
   private func accountUsable() async -> Bool { connected ? await coordinator.canSync : false }
 
-  func ensureAlertSubscriptions(_ cloud: any SyncCloud, _ generation: SyncGeneration) async {
+  /// 订阅建在当前账号的私有库里：等账号闸门开着再对（`accountCloud`），推送开关在对的那一刻读。
+  /// 不在闸门关着时跳过：那时改的开关就丢了（状态还是 `.active`，之后不会再对）；停下等决定的那段里等着的这次随这一代停掉，决定后新的一代连上时照最新的对。
+  func ensureAlertSubscriptions(_ generation: SyncGeneration) async {
     guard Self.subscribesToAlerts, !generation.isOver else { return }
     update(generation) { $0.alertsAttemptedAt = .now }
+    guard let cloud = try? await accountCloud(), !generation.isOver else { return }
     let status: AlertSubscriptionStatus
     do {
       let muted = try await coordinator.store.pushAlertsMuted()

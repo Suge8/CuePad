@@ -174,6 +174,27 @@ struct SyncAccountTests {
         #expect(after - checks == 1)
     }
 
+    /// 推送订阅建在当前账号的私有库里，和数据一样等账号认好再动：离开前台久了回来改推送开关，先认账号再改订阅；
+    /// 闸门关着时改的不丢，认好后照最新的开关改。
+    @Test
+    func 离开前台久了改推送开关_先认账号再改订阅_改的不丢() async throws {
+        let clock = ManualInstant()
+        let foreground = Foreground(away: false, now: clock.now)
+        let app = start(foreground)
+        try await eventually("订阅建好") { await !cloud.alertSubscriptions.isEmpty }
+        let before = Set(await cloud.alertSubscriptions.keys)
+        foreground.left()
+        clock.advance(by: .seconds(60))
+        foreground.returned()
+        await cloud.setAccountDelay(.seconds(1))
+        let (listed, names) = (await cloud.subscriptionsListed.count, await cloud.namesAsked)
+
+        try await app.services.store.setPushAlerts(.waitingForUser, on: false)
+        try await eventually("订阅照新开关改好") { Set(await cloud.alertSubscriptions.keys) != before }
+        let asked = await cloud.subscriptionsListed[listed]
+        #expect(asked > names, "改订阅之前没认账号")
+    }
+
     @Test
     func 挂起前的认账号还在路上_回到前台另认一次() async throws {
         let clock = ManualInstant()
