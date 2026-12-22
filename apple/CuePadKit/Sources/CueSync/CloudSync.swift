@@ -41,10 +41,10 @@ public actor CloudSync {
   #endif
 
   public init(store: CueStore) {
-    self.init(store: store, foreground: .app()) { CloudDatabase(container: CKContainer(identifier: Self.containerIdentifier), zoneID: Self.zoneID) }
+    self.init(store: store, foreground: .app) { CloudDatabase(container: CKContainer(identifier: Self.containerIdentifier), zoneID: Self.zoneID) }
   }
 
-  /// `foreground` 默认一直在前台（测试）；App 用的是 `Foreground.app()`。
+  /// `foreground` 默认一直在前台（测试）；App 用的是 `Foreground.app`。
   init(
     store: CueStore, accountChanges: NotificationCenter = .default, foreground: Foreground = Foreground(away: false),
     connect: @escaping @Sendable () -> any SyncCloud

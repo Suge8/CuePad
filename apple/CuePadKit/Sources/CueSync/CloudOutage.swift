@@ -19,7 +19,7 @@ public enum CloudOutage {
   }
 
   public static func cloudSync(store: CueStore, shared: URL?, budget: Int?) -> CloudSync {
-    CloudSync(store: store, foreground: .app()) {
+    CloudSync(store: store, foreground: .app) {
       if let shared { return Cut(base: SharedCloud(directory: shared), budget: nil) }
       return Cut(base: CloudDatabase(container: CKContainer(identifier: AppIdentity.iCloudContainer), zoneID: CloudSync.zoneID), budget: budget)
     }

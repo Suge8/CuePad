@@ -60,7 +60,7 @@ extension CloudSync {
 /// App 在不在前台。iOS 上离开前台后可能被挂起：挂起期间换了 iCloud 账号，回来时系统补发的通知（UIKit「Processing queued notifications」只保证排在触摸事件之前）
 /// 与推送回调、接着跑的上传谁先谁后不定。所以离开前台超过 `lapse`，这之前认下的账号就不作数（`AccountGate`），要用云先再认一次。
 /// `lapse` 取 30 秒：这条规则靠它短于在系统设置里退出一个 Apple 账号再登上另一个（要输密码、验证码）；后台被叫醒一次（推送给约 30 秒）认一次就够。
-/// Mac 不挂起 App：一直算在前台（`app()`）。
+/// Mac 不挂起 App：一直算在前台（`app`）。
 final class Foreground: Sendable {
   static let lapse = Duration.seconds(30)
 
@@ -106,9 +106,10 @@ final class Foreground: Sendable {
 }
 
 extension Foreground {
-  /// 这个 App 的。iOS 上跟着进出前台，要随 App 的代理一起建（`AppServices` 在代理里建）：冷启动到前台那次的 willEnterForeground 才收得到；
-  /// 推送在后台拉起的冷启动没有这一声，从建起就算不在前台。观察当场在发通知的线程上改，不排队：离开前台那一声不会落到挂起之后。
-  static func app() -> Foreground {
+  /// 这个 App 的，进程里只一份：iOS 上跟着进出前台，头一次用到要在 App 的代理里（`AppServices` 在代理里建）：冷启动到前台那次的 willEnterForeground 才收得到；
+  /// 推送在后台拉起的冷启动没有这一声，从建起就算不在前台。资料库打不开、点重试时新建的 `AppServices` 沿用这份：在前台另建一份会一直算不在前台。
+  /// 观察当场在发通知的线程上改，不排队：离开前台那一声不会落到挂起之后。
+  static let app: Foreground = {
     #if os(iOS)
     let foreground = Foreground(away: true)
     let center = NotificationCenter.default
@@ -118,7 +119,7 @@ extension Foreground {
     #else
     Foreground(away: false)
     #endif
-  }
+  }()
 }
 
 /// 账号闸门：同步的各路（拉、传、文件、门铃密钥）用云之前都问它（`SyncCoordinator.canSync`）。认账号时关上，认下了才开；
