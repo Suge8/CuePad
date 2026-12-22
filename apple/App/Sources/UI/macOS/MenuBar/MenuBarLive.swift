@@ -56,7 +56,7 @@ private struct LiveMoreFold: View {
 
     var body: some View {
         Button { expanded.toggle() } label: {
-            HStack(spacing: style.dot + Spacing.hair) {
+            HStack(spacing: Spacing.item) {
                 Text(expanded ? "收起" : "还有 \(hidden) 个")
                 Image(.expand).font(style.line).emphasis(.bold)
                     .rotationEffect(.degrees(expanded ? 180 : 0))
@@ -64,7 +64,7 @@ private struct LiveMoreFold: View {
                 Spacer(minLength: 0)
             }
             .font(style.line).emphasis(.bold).foregroundStyle(palette.ink3)
-            .padding(.leading, style.dot * 1.8 + style.dot + Spacing.hair)
+            .padding(.leading, style.dot + Spacing.item)
             .frame(minHeight: 28)
             .contentShape(.rect)
         }

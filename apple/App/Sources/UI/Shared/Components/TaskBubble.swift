@@ -167,7 +167,7 @@ enum BubbleMetrics {
     static let gap = Spacing.item
     static let brand: CGFloat = 20
     static let markSlot: CGFloat = 26
-    static let dot: CGFloat = 8
+    static let dot: CGFloat = 14
     static let capsule: CGFloat = 28
     static let width: CGFloat = 480
     static let stripPadding = EdgeInsets(top: Spacing.item, leading: Spacing.item, bottom: Spacing.item, trailing: Spacing.item)
@@ -180,7 +180,7 @@ enum BubbleMetrics {
     static let gap = Spacing.item
     static let brand: CGFloat = 24
     static let markSlot: CGFloat = 32
-    static let dot: CGFloat = 9
+    static let dot: CGFloat = 16
     static let capsule: CGFloat = 36
     static let width = BubblePlacement.maxWidth
     static let stripPadding = EdgeInsets(top: Spacing.item, leading: Spacing.item, bottom: Spacing.item, trailing: Spacing.item)

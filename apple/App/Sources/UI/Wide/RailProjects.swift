@@ -57,7 +57,7 @@ struct RailProjectRow: View, Equatable {
                 Spacer(minLength: Spacing.item)
                 if running > 0 {
                     HStack(spacing: Spacing.glyph) {
-                        BoardLaneMark(column: .advancing, size: Glyph.railMark)
+                        StateDot(shown: SessionShown(status: .working(.thinking)), side: Glyph.railMark)
                         Text(running, format: .number).font(Typography.railNote).foregroundStyle(palette.ink3)
                     }
                     .opacity(RailInput.touch || !hovering ? 1 : 0)
@@ -254,6 +254,7 @@ private struct RailTaskHead: View {
     let items: [SessionRailRows.Item]
     let progress: TaskProgress?
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 子行的连线在组头行首记号的正中，子行从连线往里同项目底下的行一样缩进（线、一小截空、行底伸出的那一圈）。
     static let thread = SessionRailCell.indent + SessionRailCell.mark / 2
@@ -261,7 +262,11 @@ private struct RailTaskHead: View {
 
     var body: some View {
         RailLine(leadWidth: SessionRailCell.mark) {
-            RailMark(running: items.contains { $0.wait == nil && $0.pulse.isRunning }, ended: false)
+            let running = items.first { $0.wait == nil && $0.pulse.isRunning }
+            ZStack {
+                if let running { StateDot(shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop(reduceMotion: reduceMotion)) }
+            }
+            .animation(Motion.fade, value: running == nil)
         } rest: {
             Text(verbatim: items[0].name.title).foregroundStyle(palette.ink).lineLimit(1).font(Typography.railChild)
             Spacer(minLength: Spacing.item)
