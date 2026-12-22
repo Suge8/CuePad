@@ -1,16 +1,21 @@
 import CueStore
 import Foundation
 
-nonisolated struct CueReading: Sendable {
+nonisolated enum CueReading {
     struct Read: Equatable, Sendable {
         let digest: CueDigest
         let widget: WidgetContent?
         let activity: ActivityRead?
 
         static func read(from store: isolated CueStore, widget: Bool) throws -> Read {
+            try read(from: store, widget: widget, tally: try store.cueTally(), done: try store.tasksDoneByDay())
+        }
+
+        /// 个数与做完的那几件取传进来的那份（共用的那次读取，`SessionFeed.Page`），不另读。
+        static func read(from store: isolated CueStore, widget: Bool, tally: CueTally, done: DoneByDay) throws -> Read {
             let destinations = widget ? [] : try store.activityDestinations()
             return Read(
-                digest: try CueDigest.read(from: store), widget: widget ? try store.widgetContent() : nil,
+                digest: try CueDigest.read(from: store, tally: tally, done: done), widget: widget ? try store.widgetContent() : nil,
                 activity: destinations.isEmpty ? nil : ActivityRead(destinations: destinations, publisher: try store.activityPublisher()))
         }
     }
@@ -19,13 +24,4 @@ nonisolated struct CueReading: Sendable {
         let destinations: [ActivityDestination]
         let publisher: String?
     }
-
-    let store: CueStore
-    let widget: Bool
-
-    func updates() -> AsyncThrowingStream<Read, any Error> {
-        store.observe { [widget] in try Read.read(from: $0, widget: widget) }
-    }
-
-    func read() async throws -> Read { try await Read.read(from: store, widget: widget) }
 }

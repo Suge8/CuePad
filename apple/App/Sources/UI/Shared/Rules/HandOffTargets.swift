@@ -30,10 +30,10 @@ enum HandOffTargets {
 
     /// 能交给的开着的会话：去掉正在做别的有名任务的（`taken`），选了必然被拒。
     static func sessions(
-        _ live: [SessionListItem], project: UUID?, bound: SessionListItem? = nil, taken: Set<String> = [], at moment: Speech.Moment
+        _ live: [SessionListItem], project: UUID?, bound: SessionListItem? = nil, taken: Set<String> = [], shown: (SessionListItem) -> SessionShown
     ) -> [SessionListItem] {
         func key(_ item: SessionListItem) -> (Int, Int) {
-            (item.state.projectID == project && project != nil ? 1 : 0, SessionShown(item.state, delivery: item.delivery, at: moment).urgency)
+            (item.state.projectID == project && project != nil ? 1 : 0, shown(item).urgency)
         }
         let sorted = live.filter { !taken.contains($0.state.sessionID) }.sorted { key($0) > key($1) }
         guard let bound, !sorted.contains(where: { $0.state.sessionID == bound.state.sessionID }) else { return sorted }

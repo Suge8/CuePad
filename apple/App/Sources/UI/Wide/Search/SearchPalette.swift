@@ -151,7 +151,7 @@ struct SearchPalette: View {
         #else
         let shown = sessions.live
         #endif
-        let live = SessionState.inListOrder(shown, state: \.self, cue: services.sessionFeed.cue, at: services.speech)
+        let live = SessionState.inListOrder(shown, state: \.self) { workspace.shown($0, talk: sessions.talks[$0.sessionID]) }
         let all = live + sessions.ended
         return query.kind == .sessions ? all : Array(all.prefix(PaletteQuery.sessionPeek))
     }
@@ -232,7 +232,7 @@ struct SearchPalette: View {
     private func row(_ session: SessionState, in sessions: SessionSearchData) -> some View {
         let hit = Hit.session(session.sessionID), isSelected = selection == hit
         return SessionRow(
-            session: session, project: workspace.catalog?.project(session.projectID), delivery: sessions.deliveries[session.sessionID],
+            session: session, project: workspace.catalog?.project(session.projectID), talk: sessions.talks[session.sessionID],
             task: sessions.tasks[session.sessionID], undelivered: sessions.undelivered[session.sessionID] ?? 0).equatable()
             .padding(.vertical, Spacing.item)
             .contentShape(.rect)

@@ -101,8 +101,11 @@ nonisolated struct CueDigest: Equatable, Sendable {
     }
 
     static func read(from store: isolated CueStore) throws -> CueDigest {
+        try read(from: store, tally: try store.cueTally(), done: try store.tasksDoneByDay())
+    }
+
+    static func read(from store: isolated CueStore, tally: CueTally, done: DoneByDay) throws -> CueDigest {
         let profile = try store.cueProfile()
-        let tally = try store.cueTally()
         return CueDigest(
             name: profile?.name ?? CueProfile.defaultName,
             enabled: profile?.activeHost != nil,
@@ -121,7 +124,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
                 } else { nil }
                 return Woke(at: row.createdAt, text: Self.woke(row), sessions: sessions)
             },
-            done: try store.boardItems(store.tasksDone(since: Calendar.current.startOfDay(for: store.timing.now())).filter { TaskBoard.Column.of($0, in: tally) == .done }))
+            done: try store.boardItems(done.recent.filter { ($0.completedAt ?? .distantPast) >= done.today && TaskBoard.Column.of($0, in: tally) == .done }))
     }
 
     private static func woke(_ row: CueMessage) -> String {

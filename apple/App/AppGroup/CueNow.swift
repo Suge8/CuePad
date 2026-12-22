@@ -13,6 +13,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     var decay: [Decay] = []
     var unconfirmed = false
     var cueUntil: Date? = nil
+    /// 在跑的 Agent 数（子代理也算）：只判活动还在不在（`hasConfirmedActivity`），不显示；岛与卡上报的是件数（`counts`）
     var agentCount: Int? = nil
     /// 刚完的（做完、新回复）让已有的实时活动再留到的时刻：两轮之间不收了又开，远程开一只要亮屏提醒、还占系统的额度。
     /// 从没截过的全量里取（`items` 只列得下几行，旧的未读回复会把刚到的挤出去）。

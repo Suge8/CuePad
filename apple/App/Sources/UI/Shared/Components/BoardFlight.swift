@@ -109,7 +109,7 @@ nonisolated final class BoardDepartures: Sendable {
 }
 
 extension View {
-    /// 卡换列是这一列删一张、那一列添一张，两张同一个身份（`TaskBoard.Flight`，换列不换），在同一个动画事务里（`observingBoard`）：旧的当场撤掉，新的在原处接上、平移到新处，只留一张在飞。
+    /// 卡换列是这一列删一张、那一列添一张，两张同一个身份（`TaskBoard.Flight`，换列不换），在同一个动画事务里（`showingBoard`）：旧的当场撤掉，新的在原处接上、平移到新处，只留一张在飞。
     /// 它按这一列的终态排好，一路不重排、不缩放，只是渲染时的位移：插值整个框的话每帧按插值的宽高重排一遍字，字逐帧挪动，主线程也跟不上；从旧的大小缩放过来的话，两列宽高比不同，字被横着拉宽。
     /// 不让旧的那张淡出、与新的交叉淡：懒加载栈里撤掉的那张从第二帧起排在栈顶，淡着的旧样子在列顶闪一下。
     /// 飞行要越过所在列、行的边，所以列与行的滚动区不裁内容（`scrollClipDisabled`；超出窗口的照样被窗口裁掉）。
@@ -245,27 +245,30 @@ nonisolated private struct BoardDrop: Transition {
 }
 
 extension View {
-    func observingBoard(into board: Binding<TaskBoard?>, store: CueStore, onError: @escaping (any Error) -> Void) -> some View {
-        modifier(BoardReading(board: board, store: store, onError: onError))
-    }
+    /// 看板画的是共用的那次读取（`SessionFeed.board`），不另读。`shown` 是页上画着的那一份：在眼前时新的一份连同换列的飞行一起换上
+    /// （换上之前 `BoardMoves.read` 记好谁从哪飞）；不在眼前时留着不动、页不跟着重画，回到眼前的那一下直接换成最新的，不重读、不飞：
+    /// 离开期间的变化直接显示，同会话里离开期间到的字（`Reveal`）。
+    func showingBoard(_ shown: Binding<TaskBoard?>) -> some View { modifier(BoardShowing(shown: shown)) }
 }
 
-private struct BoardReading: ViewModifier {
-    @Binding var board: TaskBoard?
-    let store: CueStore
-    let onError: (any Error) -> Void
-    @State private var day = 0
+private struct BoardShowing: ViewModifier {
+    @Binding var shown: TaskBoard?
+    @Environment(AppServices.self) private var services
+    @PageActive private var active
     @State private var moves = BoardMoves()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .environment(\.boardMoves, moves)
-            .observing(store, id: day, into: Binding { board } set: { read in
-                guard let board, let read else { return board = read }
-                moves.read(read, from: board)
-                withAnimation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion)) { self.board = read }
-            }, onError: onError) { try TaskBoard.read(from: $0) }
-            .onDayChange { day += 1 }
+            .onChange(of: active, initial: true) {
+                guard active || shown == nil else { return }
+                withTransaction(\.disablesAnimations, true) { shown = services.sessionFeed.board }
+            }
+            .onChange(of: services.sessionFeed.board) { _, next in
+                guard active, let shown else { return }
+                moves.read(next, from: shown)
+                withAnimation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion)) { self.shown = next }
+            }
     }
 }

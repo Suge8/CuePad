@@ -11,9 +11,9 @@ extension Workspace {
         #else
         let live: [SessionState] = []
         #endif
-        let shown = Set(live.map(\.sessionID))
-        let recorded = sessions.current.map(\.listed).filter { !shown.contains($0.sessionID) }
-        return SessionState.inListOrder(live + recorded, state: \.self, deliveries: sessions.deliveries, cue: sessions.cue, at: services.speech)
+        let hosted = Set(live.map(\.sessionID))
+        let recorded = sessions.current.map(\.listed).filter { !hosted.contains($0.sessionID) }
+        return SessionState.inListOrder(live + recorded, state: \.self) { shown($0, talk: sessions.talks[$0.sessionID]) }
     }
 }
 

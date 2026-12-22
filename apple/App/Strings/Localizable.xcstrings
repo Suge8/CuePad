@@ -1459,34 +1459,6 @@
         }
       }
     },
-    "%lld 个活跃 Agent" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld active agent"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld active agents"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个活跃 Agent"
-          }
-        }
-      }
-    },
     "%lld 个空文件夹" : {
       "localizations" : {
         "en" : {
@@ -6367,6 +6339,54 @@
         }
       }
     },
+    "会话、看板、%@ 与手机上的灵动岛不再更新：看到的停在出错前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions, the board, %@, and Live Activities on iPhone stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话、看板、%@ 与手机上的灵动岛不再更新：看到的停在出错前"
+          }
+        }
+      }
+    },
+    "会话、看板、%@、小组件与灵动岛不再更新：看到的停在出错前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions, the board, %@, widgets, and Live Activities stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话、看板、%@、小组件与灵动岛不再更新：看到的停在出错前"
+          }
+        }
+      }
+    },
+    "会话、看板与 %@ 不再更新：看到的停在出错前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions, the board, and %@ stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话、看板与 %@ 不再更新：看到的停在出错前"
+          }
+        }
+      }
+    },
     "会话「%@」现在问的是另一问，没答" : {
       "localizations" : {
         "en" : {
@@ -6651,22 +6671,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话的对话记录在各家 Agent 自己的文件里，不受影响"
-          }
-        }
-      }
-    },
-    "会话的状态不再更新：看到的停在出错前" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session status stopped updating"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话的状态不再更新：看到的停在出错前"
           }
         }
       }
@@ -19683,22 +19687,6 @@
         }
       }
     },
-    "活跃 Agent 数未知" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Active agents unknown"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活跃 Agent 数未知"
-          }
-        }
-      }
-    },
     "浅色" : {
       "localizations" : {
         "en" : {
@@ -24957,6 +24945,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This device is offline, so it can’t reach your Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备没联网，连不上 Mac"
           }
         }
       }

@@ -16,8 +16,7 @@ nonisolated struct SessionRailData: Equatable, Sendable {
     /// 等你的件数：会话条等你分组的标题、手机底栏的角标写它，同看板的列头、Cue 的页头
     var waitingCount: Int { Set(waiting.map(\.work)).count }
 
-    static func read(from store: isolated CueStore) throws -> Self {
-        let tally = try store.cueTally()
+    static func read(from store: isolated CueStore, tally: CueTally) throws -> Self {
         let waiting = tally.waitingWorks.flatMap { work in work.asking.map { (work.id, $0, true) } + work.replies.map { (work.id, $0, false) } }
         var seen = Set(waiting.map(\.1.sessionID))
         let advancing = tally.works.flatMap(\.sessions)

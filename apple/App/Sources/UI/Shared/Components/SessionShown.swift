@@ -15,14 +15,12 @@ nonisolated extension SessionListItem {
 }
 
 nonisolated extension SessionState {
-    static func inListOrder<Item>(
-        _ items: [Item], state: KeyPath<Item, SessionState>, deliveries: [String: DeliveryRequest] = [:], cue: CueDuty? = nil,
-        at moment: Speech.Moment
-    ) -> [Item] {
+    /// shown：这一行显示成什么，传显示它的那一处用的同一个推导（`Workspace.shown`），排的就是看到的。
+    static func inListOrder<Item>(_ items: [Item], state: KeyPath<Item, SessionState>, shown: (Item) -> SessionShown) -> [Item] {
         items.enumerated()
             .map { index, item in
                 let session = item[keyPath: state]
-                let shown = SessionShown(session, delivery: deliveries[session.sessionID], cue: cue, at: moment)
+                let shown = shown(item)
                 let waited = shown.status == .awaitsReply ? session.yourStop.since : .distantPast
                 return (rank: shown.rank, waited: waited, offset: index, item: item)
             }
@@ -55,26 +53,26 @@ nonisolated extension DeliveryShown.Transit {
 
 extension Workspace {
     /// 界面各处读会话状态的入口：落盘的那一行加上这台 Mac 上活着的进程此刻在不在出字，走 `SessionShown` 那一个推导。
-    func shown(_ session: SessionState, delivery: DeliveryRequest?) -> SessionShown {
-        shown(session, delivery: delivery, marks: services.sessionFeed.marks[session.sessionID])
+    func shown(_ session: SessionState, talk: SessionTalk?) -> SessionShown {
+        shown(session, talk: talk ?? .none, marks: services.sessionFeed.marks[session.sessionID])
     }
 
-    /// 会话在它自己那一页上的状态：人正看着，没有"没读过"这回事。
+    /// 会话在它自己那一页上的状态：人正看着，没有"没读过"这回事，没送到的话也算看过了，只看最近一句。
     func shownOnPage(_ session: SessionState, delivery: DeliveryRequest?) -> SessionShown {
-        shown(session, delivery: delivery, marks: SessionMarks(seen: .distantFuture))
+        shown(session, talk: SessionTalk(latest: delivery, among: []), marks: SessionMarks(seen: .distantFuture))
     }
 
-    func shown(_ item: SessionListItem) -> SessionShown { shown(item.state, delivery: item.delivery) }
+    func shown(_ item: SessionListItem) -> SessionShown { shown(item.state, talk: item.talk) }
 
     var cueDuty: CueDuty? { services.sessionFeed.cue }
 
-    private func shown(_ session: SessionState, delivery: DeliveryRequest?, marks: SessionMarks?) -> SessionShown {
+    private func shown(_ session: SessionState, talk: SessionTalk, marks: SessionMarks?) -> SessionShown {
         #if os(macOS)
         let speaking = services.bridge.slot(sessionID: session.sessionID)?.speaking ?? false
         #else
         let speaking = false
         #endif
-        return SessionShown(session, delivery: delivery, marks: marks, cue: cueDuty, speaking: speaking, at: services.speech)
+        return SessionShown(session, talk: talk, marks: marks, cue: cueDuty, speaking: speaking, at: services.speech)
     }
 }
 

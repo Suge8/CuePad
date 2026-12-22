@@ -4,7 +4,7 @@ import SwiftUI
 struct SessionRow: View {
     let session: SessionState
     let project: Project?
-    let delivery: DeliveryRequest?
+    let talk: SessionTalk?
     var end: Speech.Trip?
     var rename: DeliveryRequest?
     var task: SessionTask?
@@ -28,7 +28,7 @@ struct SessionRow: View {
     }
 
     var body: some View {
-        let shown = workspace.shown(session, delivery: delivery)
+        let shown = workspace.shown(session, talk: talk)
         let facts = workspace.facts(session, shown: shown, end: end, rename: rename, at: services.speech)
         Group {
             if style.card {
@@ -40,7 +40,7 @@ struct SessionRow: View {
         .relayArrival(session: session.sessionID)
     }
 
-    private var ended: Bool { session.staysEnded(by: delivery, at: services.speech) }
+    private var ended: Bool { session.staysEnded(by: talk?.latest, at: services.speech) }
 
     private func card(shown: SessionShown, facts: RowFacts) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
@@ -146,7 +146,7 @@ struct SessionRow: View {
 
 extension SessionRow: Equatable {
     static func == (a: Self, b: Self) -> Bool {
-        a.session == b.session && a.project == b.project && a.delivery == b.delivery && a.end == b.end && a.rename == b.rename && a.task == b.task
+        a.session == b.session && a.project == b.project && a.talk == b.talk && a.end == b.end && a.rename == b.rename && a.task == b.task
             && a.undelivered == b.undelivered && a.style.card == b.style.card && a.style.dot == b.style.dot
     }
 }

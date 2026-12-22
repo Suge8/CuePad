@@ -7,7 +7,7 @@ struct TaskBoardPage: View {
     @Environment(\.palette) private var palette
     @Environment(\.headInset) private var inset
     @Environment(\.underCue) private var under
-    @State private var board: TaskBoard?
+    @State private var shown: TaskBoard?
 
     private var trailing: CGFloat {
         let alert = SyncAlertSlot.needed(services) ? Spacing.item + ControlMetrics.height : 0
@@ -15,8 +15,8 @@ struct TaskBoardPage: View {
     }
 
     var body: some View {
-        let scope = workspace.scopedProject
-        BoardColumns(board: (board ?? .empty).only(scope), margin: 0, tail: under > 0 ? under + trailing : 0)
+        let scope = workspace.scopedProject, board = shown ?? services.sessionFeed.board
+        BoardColumns(board: board.only(scope), margin: 0, tail: under > 0 ? under + trailing : 0)
             .padding(.trailing, under > 0 ? 0 : trailing)
             .padding(.leading, WideMetrics.boardLead(inset))
             .environment(\.boardBand, Chrome.band)
@@ -24,9 +24,9 @@ struct TaskBoardPage: View {
             // `animation = nil` 挡不住里层的 `.animation(_:value:)`，只有 `disablesAnimations` 挡得住
             .transaction(value: scope) { $0.disablesAnimations = true }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .boardBlank(board?.isBlank == true, trailing: under)
+            .boardBlank(board.isBlank, trailing: under)
             .background(palette.desk)
-            .observingBoard(into: $board, store: services.store, onError: workspace.fail)
+            .showingBoard($shown)
     }
 }
 #endif
