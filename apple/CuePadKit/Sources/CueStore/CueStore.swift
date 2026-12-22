@@ -37,6 +37,7 @@ public actor CueStore {
     let connection = try SQLite(path: url.path)
     try connection.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL")
     if try Self.userVersion(connection) != Schema.version { try Self.migrate(connection) }
+    try connection.exec(Self.shadowedEmptyTasks)
     try connection.exec(Self.guards)
     try connection.exec(Self.taskSessionEvents)
     try connection.exec(Self.conflictCopyChecks)
@@ -86,6 +87,7 @@ public actor CueStore {
 
   private init(reading location: LibraryLocation, timing: Timing, remote: RemoteControl, on queue: DispatchSerialQueue?) throws {
     let connection = try SQLite(path: location.databaseURL.path)
+    try connection.exec(Self.shadowedEmptyTasks)
     try connection.exec("PRAGMA query_only = ON")
     self.queue = queue
     executor = queue?.asUnownedSerialExecutor() ?? MainActor.sharedUnownedExecutor
