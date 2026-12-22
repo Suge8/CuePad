@@ -119,16 +119,16 @@ import Testing
     await sync.stop()
   }
 
-  /// 换了账号、新账号下没有数据区：通知到之前发出的拉取先碰到区不在。「区不在」那一处要读写资料库，会让出去，
-  /// 核对账号正好在这当中认出换了账号。谁先落下都该停在「账号换了」（`SyncWiringTests.换了iCloud账号_停下等你决定` 的规则）。
-  /// 先后用占住资料库定：拉取的回复到时资料库被占，「区不在」停在读令牌；核对账号随后也排在资料库上，放开后两边各自走完。
-  @Test func 区不在的结论落下之前核对出换了账号_停在账号换了() async throws {
+  /// 「区不在」那一处（`zoneMissing`）要读写资料库，会让出去：这当中别处已停下的（核对账号认出换了账号、拉到更高的门槛）不盖掉，停下的原因才是真因
+  /// （换账号那一种：`SyncWiringTests.换了iCloud账号_停下等你决定` 在 CI 上红过）。
+  /// 先后用占住资料库定：拉取碰到区不在时资料库被占，「区不在」停在读令牌；这当中拉到更高的门槛（`meet` 不碰资料库，当场停下）；放开后「区不在」走完。
+  /// 不用核对账号来造：它也要排资料库，排没排上从外面看不见，只能等一段时间赌它排上了，机器忙时造不出、不带修法也绿。
+  @Test func 区不在的结论落下之前别处已停下_不盖掉停下的原因() async throws {
     let sync = try await connected()
-    let card = try await store.createCard(body: "换账号前记的")
+    let card = try await store.createCard(body: "区没了之前记的")
     #expect(await sync.send(recordNames: [name(card)]))
     let reply = Promise<Void>()
     await cloud.script(pull: { _ in try await reply.value() })
-    await cloud.inner.signIn("B")
     await cloud.inner.deleteZone()
     let pulling = Task { try await sync.syncNow() }
     try await eventually("拉取发出") { await cloud.pullCalls == 1 }
@@ -138,16 +138,15 @@ import Testing
     try await eventually("资料库被占住") { hold.holding.load(ordering: .relaxed) }
     reply.resolve(.success(()))
     try await eventually("区不在那一处在等资料库") { await sync.coordinator.zoneCheck.epoch == 1 }
-    changeAccount()
-    try await eventually("认完名字") { await cloud.nameCalls == 1 }
-    await quietPeriod(.milliseconds(200))
+    let higher = CKRecord(recordType: PeerFloor.recordType, recordID: PeerFloor(zoneID: CloudSync.zoneID).id)
+    higher[PeerFloor.field] = (CueStore.supportedSchemaVersions.upperBound + 1) as NSNumber
+    await #expect(throws: SyncPaused.self) { try await sync.coordinator.meet([higher]) }
     hold.busy.store(false, ordering: .relaxed)
     await blocker.value
 
     _ = try await pulling.value
-    _ = await sync.running?.checking?.value
     let status = await sync.coordinator.status
-    #expect(status == .needsDecision(.accountSwitched))
+    #expect(status == .outdated)
     await sync.stop()
   }
 
