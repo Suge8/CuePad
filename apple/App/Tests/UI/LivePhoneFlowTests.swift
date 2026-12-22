@@ -47,6 +47,8 @@ struct LivePhoneFlowTests {
         app.services.liveSignaling = nil
     }
 
+    final class Writes { var lines: [String] = [] }
+
     func shown(_ preview: LivePreview, in workspace: Workspace) -> Task<Void, Never> {
         Task { await workspace.connectLive(preview) }
     }
@@ -221,8 +223,18 @@ struct LivePhoneFlowTests {
 
             mac.bounces = 1
             let backStarted = ContinuousClock.now
+            mac.peek = { [settings = app.services.settings] in
+                "\(ContinuousClock.now - backStarted) 在看 \(settings.remoteViewing) 应用 \(UIApplication.shared.applicationState.rawValue)"
+            }
+            let writes = Writes()
+            let watching = app.services.settings.defaults.observe(\.remoteViewing, options: [.new]) { [writes] _, change in
+                let line = "\(ContinuousClock.now - backStarted) 写成 \(change.newValue.map { "\($0 ?? [:])" } ?? "?")"
+                MainActor.assumeIsolated { writes.lines.append(line) }
+            }
             await workspace.returnFromMac()
-            let state = "用时 \(ContinuousClock.now - backStarted)，还记着在看 \(app.services.settings.remoteViewing)，应用状态 \(UIApplication.shared.applicationState.rawValue)"
+            watching.invalidate()
+            let state = "用时 \(ContinuousClock.now - backStarted)，还记着在看 \(app.services.settings.remoteViewing)，应用状态 \(UIApplication.shared.applicationState.rawValue)；"
+                + "每一句放回：\(mac.backs)；偏好的改写：\(writes.lines)"
             #expect(mac.bounces == 0, "中转退回来的那一句没发出去：\(state)")
             #expect(mac.returned == ["live"], "回到 CuePad：请 Mac 把铺满的预览放回去；中转退回来的那一句不算，再请一次：\(state)")
             await workspace.returnFromMac()

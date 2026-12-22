@@ -10,7 +10,7 @@ extension CueStore {
     return """
       \(c)todoAt IS NOT NULL AND \(c)deletedAt IS NULL AND \(c)archivedAt IS NULL
         AND \(c)projectID NOT IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL)
-        AND \(c)id NOT IN (\(shadowedEmptyTasks))
+        AND \(notShadowed(alias))
       """
   }
 
