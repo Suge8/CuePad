@@ -34,7 +34,7 @@ struct SessionChat: View {
 
     private func conversation(window: ChatWindow) -> Conversation {
         var conversation = Conversation(
-            session: session, items: chat.items, messages: digest.messages, window: window,
+            session: session, items: chat.items, rounds: chat.rounds, messages: digest.messages, window: window,
             fetching: digest.fetchingTranscript(at: services.speech))
         #if os(macOS)
         conversation.slot = slot

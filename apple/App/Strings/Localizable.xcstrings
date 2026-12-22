@@ -21767,6 +21767,22 @@
         }
       }
     },
+    "编辑后重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit and resend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑后重发"
+          }
+        }
+      }
+    },
     "编辑项目" : {
       "localizations" : {
         "en" : {

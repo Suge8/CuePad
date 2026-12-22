@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// 里面有话还在出字（`RevealedRuns`）
+nonisolated struct StillRevealing: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停。
 /// 出字那一层盖在一份不出字、排到同一处（`Extent`）的占位上：SwiftUI 里逐帧换内容的视图会让它上面每一层重新量尺寸，
 /// 直到整栏对话（三个会话流式输出时主线程四成花在这里）；盖在上面的那一层不参与量尺寸，占位只在来字、出到新的一块或新的一段时才变。
@@ -48,6 +54,7 @@ struct RevealedRuns: View {
                 Color.clear.onChange(of: self.extent(offsets, head: clock.head(context.date.timeIntervalSinceReferenceDate)), initial: true) { _, now in reached = now }
             }
         }
+        .preference(key: StillRevealing.self, value: settledAt != still && Date.now.timeIntervalSinceReferenceDate < still)
         .task(id: still) {
             guard (try? await Task.sleep(for: .seconds(max(0, still - Date.now.timeIntervalSinceReferenceDate)))) != nil else { return }
             settledAt = still

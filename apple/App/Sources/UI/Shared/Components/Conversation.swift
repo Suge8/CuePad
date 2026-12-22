@@ -8,6 +8,7 @@ import CueBridge
 struct Conversation: View, Equatable {
     let session: SessionState
     let items: [ChatEntry]
+    let rounds: RoundEnds
     let messages: [ChatMessage]
     let window: ChatWindow
     var fetching = false
@@ -26,14 +27,16 @@ struct Conversation: View, Equatable {
     var body: some View {
         let all = items
         let notes = services.settings.replyNotes(for: session.id)
-        let newest = all.last { $0.role == .pi }?.id
+        let newest = all.last { $0.role == .pi }?.id, last = all.last?.id, resting = resting
         ChatStack(spacing: Self.spacing) {
             if fetching {
                 Label("正在从 Mac 取对话…", icon: .fetching).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity)
             }
             if all.allSatisfy(\.role.isOutgoing), let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
             ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: \.arrivesLate) { items in
-                ChatSegment(items: Array(items), session: session, highlight: highlight, newest: newest, notes: notes, swapsInPlace: swapsInPlace, opened: $opened)
+                ChatSegment(
+                    items: Array(items), session: session, highlight: highlight, newest: newest, notes: notes, swapsInPlace: swapsInPlace, opened: $opened
+                ) { rounds.bar(under: $0, resting: resting, last: last) }
                     .equatable()
             }
             ending
@@ -60,6 +63,9 @@ struct Conversation: View, Equatable {
     static let firstWindow = 4, segment = 5
     static let paging = ChatPaging.fixed(first: firstWindow, step: segment)
 
+    /// 最末那一轮收尾了：没有角色在跑（`FigureLive`），也没停在等你回答的半路上
+    private var resting: Bool { FigureLive(session: session) == nil && session.runtimeState != .known(.waitingForUser) }
+
     private var swapsInPlace: Bool {
         #if os(macOS)
         slot != nil
@@ -71,9 +77,9 @@ struct Conversation: View, Equatable {
     @ViewBuilder private var ending: some View {
         #if os(macOS)
         if let slot {
-            SessionDraft(slot: slot, session: session, messages: messages, floating: floating)
+            SessionDraft(slot: slot, session: session, messages: messages, floating: floating, taken: taken)
         } else if session.state == .known(.interrupted), let cutOff = services.bridge.cutOff(sessionID: session.sessionID)?.draft {
-            LiveRound(session: session, messages: messages, draft: cutOff.text, figure: nil, handoff: FigureHandoff(reply: nil), floating: floating)
+            LiveRound(session: session, messages: messages, draft: cutOff.text, figure: nil, handoff: FigureHandoff(reply: nil), floating: floating, taken: taken)
         } else {
             liveRound
         }
@@ -82,10 +88,13 @@ struct Conversation: View, Equatable {
         #endif
     }
 
+    private var taken: CGFloat { rounds.latest != nil && rounds.latest == items.last?.id ? MessageBar.taken : 0 }
     private var floating: CGFloat { ComposerMetrics.noticeClearance(textHeight: noticeText) }
 
     private var liveRound: some View {
-        LiveRound(session: session, messages: messages, figure: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at), floating: floating)
+        LiveRound(
+            session: session, messages: messages, figure: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at), floating: floating,
+            taken: taken)
     }
 }
 
@@ -99,6 +108,7 @@ struct SessionDraft: View {
     let session: SessionState
     let messages: [ChatMessage]
     let floating: CGFloat
+    let taken: CGFloat
 
     var body: some View {
         let draft = slot.draft, newestReply = messages.last { $0.role == .known(.pi) }
@@ -112,7 +122,7 @@ struct SessionDraft: View {
         let speaking = slot.speaking && shown != nil
         LiveRound(
             session: session, messages: messages, draft: shown?.text, speaking: speaking, swapsInPlace: true,
-            figure: speaking || answered && running ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking), floating: floating)
+            figure: speaking || answered && running ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking), floating: floating, taken: taken)
     }
 }
 #endif
@@ -124,13 +134,15 @@ private struct ChatSegment: View, Equatable {
     let highlight: UUID?
     let newest: UUID?
     let notes: [ReplyNote]
+    let bars: [UUID: BarReveal]
     let swapsInPlace: Bool
     @Binding var opened: PreviewOpening?
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
 
     init(
-        items: [ChatEntry], session: SessionState, highlight: UUID?, newest: UUID?, notes: [ReplyNote], swapsInPlace: Bool, opened: Binding<PreviewOpening?>
+        items: [ChatEntry], session: SessionState, highlight: UUID?, newest: UUID?, notes: [ReplyNote], swapsInPlace: Bool, opened: Binding<PreviewOpening?>,
+        bar: (UUID) -> BarReveal?
     ) {
         self.items = items
         self.session = session
@@ -138,11 +150,12 @@ private struct ChatSegment: View, Equatable {
         self.highlight = highlight.flatMap { id in items.contains { $0.id == id } ? id : nil }
         self.newest = newest.flatMap { id in items.contains { $0.id == id } ? id : nil }
         self.notes = notes.filter { note in items.contains { $0.id == note.entry } }
+        bars = Dictionary(uniqueKeysWithValues: items.compactMap { item in bar(item.id).map { (item.id, $0) } })
         _opened = opened
     }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.items == rhs.items && lhs.highlight == rhs.highlight && lhs.newest == rhs.newest && lhs.notes == rhs.notes && lhs.swapsInPlace == rhs.swapsInPlace
+        lhs.items == rhs.items && lhs.highlight == rhs.highlight && lhs.newest == rhs.newest && lhs.notes == rhs.notes && lhs.bars == rhs.bars && lhs.swapsInPlace == rhs.swapsInPlace
             && lhs.session.id == rhs.session.id && lhs.session.projectID == rhs.session.projectID
     }
 
@@ -161,21 +174,19 @@ private struct ChatSegment: View, Equatable {
         case .user:
             UserBubble(
                 stored: entry.text, look: .session, highlighted: entry.id == highlight, fromCue: entry.fromCue, asked: entry.asked, fadesIn: entry.arrivesLate,
-                said: entry.replaces
-            ) {
-                MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session))
-            }
+                said: entry.replaces, actions: MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session))
+            )
                 .padding(.top, Self.turnGap)
         case .outgoing(let request):
             outgoing(request, asked: entry.asked, marksTransit: last).padding(.top, Self.turnGap)
         case .answer:
-            AnswerBubble(answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session, highlighted: entry.id == highlight) {
-                MessageActions(text: entry.text, kind: .mine, session: MessageSession(session))
-            }
+            AnswerBubble(
+                answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session, highlighted: entry.id == highlight,
+                actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
             ReplyBlock(
                 id: entry.id, text: entry.text, took: entry.took, tools: entry.tools, session: session, notes: notes.filter { $0.entry == entry.id },
-                newest: entry.id == newest, fadesIn: !swapsInPlace)
+                newest: entry.id == newest, bar: bars[entry.id], fadesIn: !swapsInPlace)
         case .notice(let notice) where notice.changesContext:
             ContextBoundary(title: notice.label, highlighted: entry.id == highlight)
         case .notice(let notice):
@@ -195,13 +206,9 @@ extension ChatSegment {
     private func outgoing(_ request: DeliveryRequest, asked: ChatAsked?, marksTransit: Bool) -> some View {
         let session = session, said = Said.request(request), box = services.settings.replyDraftBinding(for: session.id)
         return SpeechBubble(said: said, box: box, session: session, fromCue: request.isFromCue, asked: asked, marksTransit: marksTransit, look: .session) { trip in
-            if trip.unconfirmedReason != nil {
-                Button(MessageMenu.Item.copy.title, icon: MessageMenu.Item.copy.icon) { workspace.copy(request.content) }
-            } else {
-                MessageActions(
-                    text: request.content, kind: .outgoing(failed: trip.failure != nil), session: MessageSession(session),
-                    resend: { workspace.resend(said, restoringInto: box) }, remove: { workspace.remove(said) })
-            }
+            MessageActions(
+                text: request.content, kind: trip.unconfirmedReason == nil ? .outgoing(failed: trip.failure != nil) : .unconfirmed, session: MessageSession(session),
+                resend: { workspace.resend(said, restoringInto: box) }, remove: { workspace.remove(said) })
         }
     }
 }

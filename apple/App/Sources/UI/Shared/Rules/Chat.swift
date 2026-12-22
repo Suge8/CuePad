@@ -7,6 +7,14 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
         case outgoing(DeliveryRequest)
 
         var isOutgoing: Bool { if case .outgoing = self { true } else { false } }
+
+        var speaker: RoundEnds.Speaker? {
+            switch self {
+            case .user, .answer, .outgoing: .you
+            case .pi: .reply
+            case .notice, .machine, .preview: nil
+            }
+        }
     }
 
     let id: UUID
