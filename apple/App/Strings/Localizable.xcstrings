@@ -3117,6 +3117,22 @@
         }
       }
     },
+    "Codex 实时语音要先在 Mac 上装好 Codex，并登录 ChatGPT" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For Codex realtime voices, install Codex on your Mac and sign in with ChatGPT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 实时语音要先在 Mac 上装好 Codex，并登录 ChatGPT"
+          }
+        }
+      }
+    },
     "Codex 拒绝了：%@" : {
       "localizations" : {
         "en" : {
@@ -10775,22 +10791,6 @@
         }
       }
     },
-    "在 Mac 上装好 Codex、登录 ChatGPT 后可选" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install Codex on your Mac and sign in with ChatGPT to use these"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Mac 上装好 Codex、登录 ChatGPT 后可选"
-          }
-        }
-      }
-    },
     "在 Mac 上装好 CuePad、登同一个 iCloud，我就来了。" : {
       "localizations" : {
         "en" : {
@@ -11075,22 +11075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在哪台 Mac 上操作"
-          }
-        }
-      }
-    },
-    "在哪台 Mac 上运行" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runs on"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在哪台 Mac 上运行"
           }
         }
       }
@@ -21551,6 +21535,22 @@
         }
       }
     },
+    "系统语音用苹果的听写和朗读，不需要 Codex" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System voice uses Apple’s dictation and speech, no Codex needed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统语音用苹果的听写和朗读，不需要 Codex"
+          }
+        }
+      }
+    },
     "系统通知" : {
       "localizations" : {
         "en" : {
@@ -23543,6 +23543,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "运行命令"
+          }
+        }
+      }
+    },
+    "运行在" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运行在"
           }
         }
       }

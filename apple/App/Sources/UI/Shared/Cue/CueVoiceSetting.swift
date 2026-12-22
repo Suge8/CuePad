@@ -6,30 +6,27 @@ struct CueVoiceSetting: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
 
-    static var title: LocalizedStringResource { "通话声音" }
+    private static var title: LocalizedStringResource { "通话声音" }
 
     var body: some View {
         let settings = model.settings ?? .empty
         let mac = settings.callMac(services), current = settings.profile.callVoice(on: mac)
-        let preview = services.voice.preview
-        let label: LocalizedStringResource = preview.playing == nil ? "试听" : "停止试听"
-        HStack(spacing: Spacing.tight) {
-            Button(label, icon: preview.playing == nil ? .play : .stop) {
-                if preview.playing == nil { play(current) } else { preview.stop() }
-            }
-            .labelStyle(.iconOnly)
-            .foregroundStyle(palette.ink2)
-            // 裸图标只有字那么大：点按区四周放宽到一档控件高，排版不动（与标签左对齐）
-            .padding(Spacing.item).contentShape(.rect).padding(-Spacing.item)
-            .buttonStyle(PressStyle(.inline))
-            .disabled(!services.voice.canPreview)
-            MenuButton(sections: [section([.system], nil, current), mac?.callsWithCodex == false ? Self.codexMissing : section(CueVoice.codex, Self.codex, current)],
-                       accessibilityLabel: Self.title, value: String(localized: current.title)) {
-                HStack(spacing: Spacing.tight) {
-                    Text(current.title).lineLimit(1)
-                    Chevron(.expand)
+        let name = String(localized: current.title)
+        SettingRow(title: Self.title) {
+            HStack(spacing: Spacing.tight) {
+                preview(current)
+                if mac?.callsWithCodex == false {
+                    Text(verbatim: name).font(Typography.meta).foregroundStyle(palette.ink2)
+                } else {
+                    MenuButton(sections: [section([.system], nil, current), section(CueVoice.codex, "Codex 实时语音", current)], accessibilityLabel: Self.title, value: name) {
+                        SettingPick(value: name)
+                    }
                 }
-                .foregroundStyle(palette.ink2)
+            }
+        } help: {
+            SettingBubble(title: Self.title) {
+                Text(verbatim: String(localized: "系统语音用苹果的听写和朗读，不需要 Codex"))
+                Text(verbatim: String(localized: "Codex 实时语音要先在 Mac 上装好 Codex，并登录 ChatGPT"))
             }
         }
         #if os(macOS)
@@ -48,9 +45,15 @@ struct CueVoiceSetting: View {
     }
     #endif
 
-    private static var codex: LocalizedStringResource { "Codex 实时语音" }
-    private static var codexMissing: ChoiceMenu.Section {
-        .init(title: codex, choices: [.init(title: "在 Mac 上装好 Codex、登录 ChatGPT 后可选", disabled: true) {}])
+    private func preview(_ voice: CueVoice) -> some View {
+        let playing = services.voice.preview.playing != nil
+        let label: LocalizedStringResource = playing ? "停止试听" : "试听"
+        return Button(label, icon: playing ? .stop : .play) {
+            if playing { services.voice.preview.stop() } else { play(voice) }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(ControlButtonStyle(kind: .icon, size: .compact))
+        .disabled(!services.voice.canPreview)
     }
 
     private func section(_ voices: [CueVoice], _ title: LocalizedStringResource?, _ current: CueVoice) -> ChoiceMenu.Section {

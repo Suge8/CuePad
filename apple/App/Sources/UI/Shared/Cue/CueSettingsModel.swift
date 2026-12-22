@@ -115,8 +115,6 @@ private struct CueSettingsReader: ViewModifier {
 
 extension CueSettings {
     static func shown(_ running: String, in hosts: [Host]) -> String { hosts.first { $0.id == running }?.name ?? MacAgents.unnamed }
-
-    static var hostTitle: String { String(localized: "在哪台 Mac 上运行") }
     #if os(iOS)
     @MainActor static func noHost(_ services: AppServices) -> String {
         services.syncing.macAlert?.title ?? String(localized: "先在 Mac 上打开 CuePad")

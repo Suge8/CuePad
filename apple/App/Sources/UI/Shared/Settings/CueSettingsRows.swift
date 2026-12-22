@@ -1,12 +1,11 @@
 import SwiftUI
 
 /// 设置页顶上的 Cue：这一页唯一的主角。大头像放在页面底上（不垫圆底）、能改的名字、开关；名字下一句只在有话说时出现（没开成的原因、被挡住时等的是什么）。
-/// 下面并排两项：通话声音，与运行在哪台 Mac（开着、且有别的 Mac 可换时才有）。宽处头像占标题那一栏，名字与下面几组的行对齐。
+/// 下面两行：通话声音，与运行在哪台 Mac（开着、且有别的 Mac 可换时才有）。宽处头像占标题那一栏，名字与下面几组的行对齐。
 struct CueHero: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.settingsWide) private var wide
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model = CueSettingsModel()
 
     var body: some View {
@@ -22,19 +21,12 @@ struct CueHero: View {
         #endif
         let blocked = settings.gate(services).waitingReason ?? noHost
         let note = model.failure ?? (model.isOn ? nil : blocked)
-        let stacks = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.block)) : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.part))
-        let properties = stacks {
-            property(CueVoiceSetting.title) {
-                CueVoiceSetting(model: model)
-            }
+        let rows = VStack(spacing: Spacing.group) {
+            CueVoiceSetting(model: model)
             if let running = settings.profile.activeHost, model.isOn, Self.canMove(from: running, among: hosts) {
-                property(.verbatim(CueSettings.hostTitle), busy: model.enabling != nil) {
-                    CueHostSetting(running: running, hosts: hosts, model: model)
-                }
-                .transition(.opacity)
+                CueHostSetting(running: running, hosts: hosts, model: model).transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         VStack(alignment: .leading, spacing: Spacing.block) {
             HStack(alignment: .center, spacing: Spacing.block) {
                 CueAvatar(beat, size: wide ? .heroLarge : .hero, plate: false)
@@ -55,29 +47,18 @@ struct CueHero: View {
                                 .transition(.opacity)
                         }
                     }
-                    if wide { properties }
+                    if wide { rows }
                 }
                 .frame(maxWidth: SettingsLayout.rows, alignment: .leading)
             }
-            if !wide { properties }
+            if !wide { rows }
         }
         .cueSettings(model)
         .animation(Motion.fade, value: model.isOn)
         .animation(Motion.fade, value: note)
     }
 
-    private func property(_ title: LocalizedStringResource, busy: Bool = false, @ViewBuilder _ control: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.hair) {
-            HStack(spacing: Spacing.glyph) {
-                Text(verbatim: String(localized: title)).font(Typography.meta).foregroundStyle(palette.ink3)
-                if busy { Spinner(.mini) }
-            }
-            control().frame(minHeight: ControlSize.compact.height)
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// 有得选才出"在哪台 Mac 上运行"：除了正在跑的那台，还有别的可选的 Mac。只有一台时它是个只有一项的菜单。
+    /// 有得选才出"运行在"：除了正在跑的那台，还有别的可选的 Mac。只有一台时它是个只有一项的菜单。
     private static func canMove(from running: String, among hosts: [CueSettings.Host]) -> Bool {
         hosts.contains { $0.selectable && $0.id != running }
     }
