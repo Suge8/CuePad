@@ -9,6 +9,10 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var offlineMac: String?
   /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
   public internal(set) var remoteOffMac: String?
+  /// 这一轮是别的会话问出来的（`cuepad ask`）：发问的会话。由开这一轮的那条投送的来源认（`CueStore.runtimeProjection` 盖上），收起了的会话不认。
+  public internal(set) var askedBy: String?
+  /// 被问那一刻他眼里的那一停，与 `askedBy` 出自同一条来源（`DeliveryOrigin.session`）。
+  var askedOver: YourStop?
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>
@@ -119,6 +123,23 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     return answeredAt >= turnStartedAt
   }
 
+  /// 别的会话问出来的那一轮正常歇下：这一停归发问方读回（`cuepad ask --reply`），不论 Cue 值不值班，都不推、不提醒、不叫 Cue 接着推，
+  /// 他眼里还是问之前那一停（`yourStop`）。这一轮停下来问它的用户、出错、被打断照常报。
+  var settledForAsker: Bool { askedBy != nil && state == .known(.settled) }
+
+  /// 他眼里的这一停：没读、"等你"里的先后与等了多久都按它认。别的会话问出的一轮正常歇下时仍是问之前那一停
+  /// （问时记在来源里，`DeliveryOrigin.session`；同伴那一轮的回答不算进去）；
+  /// 这一轮停下来问它的用户、出错、被打断时是此刻这一停（照常报给他）。
+  public var yourStop: YourStop {
+    let current = YourStop(since: stateSince, started: hasStarted, answered: answered)
+    guard settledForAsker else { return current }
+    return askedOver ?? current
+  }
+
+  /// Cue 留给他的那一条按哪一停记、认（`CueLeft`）：别的会话问出的一轮还占着它时，不论在跑、歇下、停下来问它的用户、出错、被打断，
+  /// 都是问之前那一停（同伴那一段歇下或重跑答完都回到它，其间 Cue 记下、改名单不能记成或清成别的）；其余是他眼里那一停。
+  var leftSince: Date { askedOver?.since ?? yourStop.since }
+
   public func answered(since requestedAt: Date) -> Bool {
     guard let turnStartedAt else { return false }
     return turnStartedAt > requestedAt && answered
@@ -131,6 +152,13 @@ public struct SessionState: Identifiable, Equatable, Sendable {
 
 extension SessionState {
   public var shortID: String { String(sessionID.prefix(8)) }
+}
+
+/// 会话停下来的一停：从何时起、那时跟他说过话没有、那一轮答没答（`SessionState.yourStop`）。
+public struct YourStop: Hashable, Sendable {
+  public var since: Date
+  public var started: Bool
+  public var answered: Bool
 }
 
 /// 按会话一条；notify 是明文通知标志，服务端订阅按它触发手机通知。

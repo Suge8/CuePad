@@ -38,7 +38,7 @@ extension SessionState {
 
   private func stopsWithYou(_ tier: CueTier) -> Bool {
     guard let stop = state.known, Self.leftStops.contains(stop), !reachesCue(tier) else { return false }
-    return stop != .settled || answered
+    return stop != .settled || yourStop.answered
   }
 
   static let leftStops: [WorkState] = [.settled, .error, .interrupted]

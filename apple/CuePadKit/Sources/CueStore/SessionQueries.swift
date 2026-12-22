@@ -136,11 +136,12 @@ extension CueStore {
       to: { WorkState(rawValue: $0).map(resting.contains) == true }
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
     let said = try latestDeliveries(to: left.map(\.sessionID))
+    // 他回过话没有看此刻这一停：同伴问的那句早于同伴那一轮的歇下。先后看他眼里那一停（`yourStop`）
     return try notEnding(left).filter { session in
       guard let request = said[session.sessionID] else { return true }
       return request.createdAt <= session.stateSince || request.status == .known(.failed)
     }
-    .sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
+    .sorted { ($0.yourStop.since, $0.sessionID) < ($1.yourStop.since, $1.sessionID) }
   }
 
   func sessions(_ rows: Set<Int64>) throws -> [SessionState] {

@@ -6399,6 +6399,38 @@
         }
       }
     },
+    "会话「%@」问的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asked by session “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话「%@」问的"
+          }
+        }
+      }
+    },
+    "会话不空闲（工作中、在等回答、出错或被打断停下、已休眠），别的会话问的话没有发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session isn't idle (working, waiting for an answer, stopped by an error or interruption, or asleep), so the other session's question wasn't sent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话不空闲（工作中、在等回答、出错或被打断停下、已休眠），别的会话问的话没有发出"
+          }
+        }
+      }
+    },
     "会话休眠了" : {
       "localizations" : {
         "en" : {
@@ -6667,6 +6699,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话记录：%@"
+          }
+        }
+      }
+    },
+    "会话里的 CuePad 扩展还是旧版，认不准它此刻空不空闲，别的会话问的话没有发出（会话歇下后会自动换上新版）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session is still running an older CuePad extension that can't confirm it's idle, so the other session's question wasn't sent (it switches to the new version once the session rests)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话里的 CuePad 扩展还是旧版，认不准它此刻空不空闲，别的会话问的话没有发出（会话歇下后会自动换上新版）"
           }
         }
       }
@@ -17539,6 +17587,22 @@
         }
       }
     },
+    "来自「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自「%@」"
+          }
+        }
+      }
+    },
     "查找" : {
       "localizations" : {
         "en" : {
@@ -26441,6 +26505,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "问不出模型（没报模型就退出了，退出码 %d）"
+          }
+        }
+      }
+    },
+    "问了之后会话又开了一轮，别的会话问的话没有发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session started another turn after the question was asked, so the other session's question wasn't sent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "问了之后会话又开了一轮，别的会话问的话没有发出"
           }
         }
       }

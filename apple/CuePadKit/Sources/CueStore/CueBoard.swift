@@ -73,6 +73,6 @@ public struct CueLeafDetail: Equatable, Sendable {
 public struct CueSessionDetail: Equatable, Sendable {
   public var session: SessionState
   public var recent: [ChatMessage]
-  public var cueSent: Set<UUID>
+  public var origins: [UUID: DeliveryOrigin]
   public var earlier: [ChatMessage]
 }

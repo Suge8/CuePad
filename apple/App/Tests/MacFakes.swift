@@ -90,7 +90,7 @@ final class RecordingHost: AgentRuntime {
     func connect(
         _ sessionID: String, cwd: String, busy: Bool = false, since: Date? = nil,
         extensionVersion: Int = PiExtensionBundle.version, sessionFile: String? = nil, seesImages: Bool = true, supportsFast: Bool = false,
-        launchToken: String? = nil, name: String? = nil
+        launchToken: String? = nil, name: String? = nil, pid: Int32 = getpid()
     ) async throws -> FakeExtension {
         var options = FakeExtension.Options(extensionVersion: extensionVersion, cwd: cwd)
         options.launchToken = launchToken
@@ -100,7 +100,7 @@ final class RecordingHost: AgentRuntime {
         options.model?.supportsFast = supportsFast
         let file = SessionFile(url: sessionFile.map { URL(filePath: $0) } ?? sessions.appending(path: "--demo--/\(sessionID).jsonl"), sessionID: sessionID, cwd: cwd)
         options.sessionFile = file.url.path
-        let ext = FakeExtension(directory: socketDirectory, sessionID: sessionID, options: options)
+        let ext = FakeExtension(directory: socketDirectory, sessionID: sessionID, pid: pid, options: options)
         if busy || since != nil {
             ext.setState(["kind": busy ? "thinking" : "idle"].merging(since.map { ["since": Int($0.stored)] } ?? [:]) { $1 })
         }

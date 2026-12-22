@@ -83,7 +83,7 @@ extension CueKeeper {
     private static func stops(in wake: CueWake, _ due: [CueChange]) -> [CueLeft] {
         guard case .sessionActivity = wake else { return [] }
         return due.filter { [.settled, .waitingForUser, .failed].contains($0.kind) }
-            .compactMap { $0.session.map { CueLeft(sessionID: $0.sessionID, since: $0.stateSince) } }
+            .compactMap { $0.session.map(CueLeft.init(stopOf:)) }
     }
 
     /// 这次醒来要先开新会话（换新，唯一规则；只在一次醒来开始时判断，不在一轮中途换）：上下文到了换新线，或距上一次模型请求超过提示缓存的时长（缓存已过期，接着用要把整段原价重写；

@@ -85,7 +85,7 @@ public enum SessionName {
     /// 会话名：Agent 或他起的名字，没有就用第一句话；都没有是空的（还没起名），不拿目录名、项目名占位：
     /// 库里存的是名字，没名字的会话显示什么由显示它的那一处定。
     public static func display(name: String?, firstMessage: String?) -> String {
-        [name, firstMessage.map { SkillCall.shown(withoutImageNotes($0)) }].lazy
+        [name, firstMessage.map { SkillCall.shown(AskNote.removed(from: withoutImageNotes($0))) }].lazy
             .compactMap { $0.map { singleLine(AttachmentFiles.namingAgentLines(in: $0)) } }.first { !$0.isEmpty } ?? ""
     }
 
@@ -151,6 +151,11 @@ public struct MessageImage: Sendable, Equatable {
 public enum SendPolicy: Sendable, Equatable {
     case user
     case cue
+    /// 别的会话问的（`cuepad ask`，`askedAt` 是问的时刻）：只交给上一轮正常歇下、问了之后没再开过一轮的会话，不打断、不叫醒、
+    /// 不盖掉出错和被打断（`Bridge.deliver`）；Pi 的扩展在交出前再原子地判一次空闲（`PiWire.checksPeers`）。
+    case peer(askedAt: Date)
+
+    var isPeer: Bool { if case .peer = self { true } else { false } }
 }
 
 public struct SessionMessage: Sendable, Equatable {
@@ -158,11 +163,15 @@ public struct SessionMessage: Sendable, Equatable {
     public var images: [MessageImage]
     public var deliveryID: String?
     public var policy: SendPolicy
-    public init(text: String, images: [MessageImage] = [], deliveryID: String? = nil, policy: SendPolicy = .user) {
+    /// Cue 的话：库认定在跑的这一轮已从这句别的会话问的话还给了 Cue（`CueStore.cueTakesOver`），桥手里却仍记着它。
+    /// 开轮者仍是这句（其间没有新话落进来）就照 Cue 开的一轮放它插话（`Bridge.deliver`、扩展的 `rejectSend`）。
+    public var cueOver: UUID?
+    public init(text: String, images: [MessageImage] = [], deliveryID: String? = nil, policy: SendPolicy = .user, cueOver: UUID? = nil) {
         self.text = text
         self.images = images
         self.deliveryID = deliveryID
         self.policy = policy
+        self.cueOver = cueOver
     }
 
     var opener: TurnOpener? { deliveryID.flatMap(UUID.init(uuidString:)).map { TurnOpener(delivery: $0, cue: policy == .cue) } }
@@ -191,6 +200,9 @@ enum RejectReason: String {
     case nothingToRetry = "nothing_to_retry"
     case unconfirmedTurn = "unconfirmed_turn", userTurn = "user_turn"
     case previousTurnRunning = "previous_turn_running"
+    case notIdle = "not_idle"
+    case movedOn = "moved_on"
+    case outdatedExtension = "outdated_extension"
 
     var shown: String.LocalizationValue? {
         switch self {
@@ -198,6 +210,9 @@ enum RejectReason: String {
         case .userTurn: "会话已进入另一轮，Cue 没有打断"
         case .unconfirmedTurn: "当前轮次的来源尚未确认，Cue 没有打断"
         case .previousTurnRunning: "正在做的那一轮没能停下，这句没有发出"
+        case .notIdle: "会话不空闲（工作中、在等回答、出错或被打断停下、已休眠），别的会话问的话没有发出"
+        case .movedOn: "问了之后会话又开了一轮，别的会话问的话没有发出"
+        case .outdatedExtension: "会话里的 CuePad 扩展还是旧版，认不准它此刻空不空闲，别的会话问的话没有发出（会话歇下后会自动换上新版）"
         case .noPrompt, .stalePrompt: "这个问题已经答过了，或 Agent 已经不在等这个问题"
         case .badAnswer: "答案和问题对不上（选项不在列表里，或类型不对）"
         case .noAuth: "这个模型的提供方在这台 Mac 上还没有登录或配置密钥"
