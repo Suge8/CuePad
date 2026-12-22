@@ -21,7 +21,7 @@ struct TaskNextMark: View {
         HStack(spacing: Spacing.glyph) {
             switch next {
             case .agent(let shown, let session):
-                StateDot(shown: shown, size: Self.dot).relaySpot(session: session.sessionID, row: .task)
+                StateDot(shown: shown, side: Self.dot).relaySpot(session: session.sessionID, row: .task)
                 if shown.speaksOnTask { Text(shown.label).foregroundStyle(shown.labelTint(palette)) }
             case .start where primary:
                 Image(retry ? .retry : .start).font(Self.glyph).foregroundStyle(palette.onAction)
@@ -43,7 +43,7 @@ struct TaskNextMark: View {
 
     #if os(macOS)
     private var edge: Alignment { .leading }
-    private static let dot: CGFloat = 6
+    private static let dot: CGFloat = 10
     static let glyph = Glyph.mark
     static let target: CGFloat = 20
     static let disc: CGFloat = 20
@@ -51,7 +51,7 @@ struct TaskNextMark: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     private var edge: Alignment { !primary && (sizeClass == .regular || typeSize.isAccessibilitySize) ? .leading : .trailing }
-    private static let dot: CGFloat = 7
+    private static let dot: CGFloat = 12
     static let glyph = Typography.caption2Bold
     static let target: CGFloat = TaskMetrics.chipTarget
     static let disc: CGFloat = 28

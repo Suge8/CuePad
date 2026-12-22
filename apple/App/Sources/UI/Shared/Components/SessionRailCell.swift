@@ -25,7 +25,6 @@ struct SessionRailCell: View, Equatable {
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.item == b.item && a.selected == b.selected && a.step == b.step }
 
@@ -45,8 +44,6 @@ struct SessionRailCell: View, Equatable {
 
     private var spoken: String { step ? Dotted(item.name.title, item.name.step).spoken : item.name.title }
 
-    private var running: Bool { item.wait == nil && item.pulse.isRunning }
-
     private var live: Bool {
         #if os(macOS)
         workspace.hasLivePage(item.session.id)
@@ -59,7 +56,7 @@ struct SessionRailCell: View, Equatable {
 
     private var label: some View {
         RailLine(leadWidth: Self.mark) {
-            RailMark(running: running, ended: item.ended)
+            StateDot(shown: item.shown, side: Self.mark)
         } rest: {
             Text(verbatim: title)
                 .emphasis(selected ? .bold : nil)
@@ -71,25 +68,6 @@ struct SessionRailCell: View, Equatable {
             SessionRailReadout(item: item)
         }
         .animation(Motion.fade, value: live)
-    }
-}
-
-/// 项目底下一行的行首记号：在跑、结束了，歇着的不画。
-struct RailMark: View {
-    let running: Bool
-    let ended: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            if running {
-                BoardLaneMark(column: .advancing, size: SessionRailCell.mark).transition(Motion.pop(reduceMotion: reduceMotion))
-            } else if ended {
-                StateGlyph(status: .ended).font(Glyph.at(SessionRailCell.mark)).transition(Motion.pop(reduceMotion: reduceMotion))
-            }
-        }
-        .animation(Motion.fade, value: running)
-        .animation(Motion.fade, value: ended)
     }
 }
 
@@ -159,7 +137,7 @@ struct RailWaitCard: View, Equatable {
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(alignment: .firstTextBaseline, spacing: gap) {
-                StateGlyph(status: first.shown.status).font(Glyph.at(SessionRailCell.mark)).frame(width: lead)
+                StateDot(shown: first.shown, side: SessionRailCell.mark).frame(width: lead)
                 Text(verbatim: first.name.title)
                     .emphasis(selected ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
                     .font(Typography.railTitle)

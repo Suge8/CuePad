@@ -30,7 +30,7 @@ extension UpgradePreparationTests {
         guard case .preparing(let reason) = trip else { Issue.record("手机应显示准备，而不是发送中或失败"); return }
         #expect(reason.contains("尚未派发") && reason.contains("升级"))
         let shown = SessionShown(target, talk: SessionTalk(latest: received, among: [received]), at: phone.services.speech)
-        #expect(!shown.isRunning && shown.ink == nil && !shown.flies && !shown.agentBusy)
+        #expect(!shown.isRunning && !shown.isColored && !shown.agentBusy)
         if action == "end" {
             await workspace.end(target)
             try #require(try await phone.services.store.deliveryRequest(request.id)?.status == .known(.preparing))

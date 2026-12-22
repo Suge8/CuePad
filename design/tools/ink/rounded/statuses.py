@@ -6,7 +6,7 @@ from . import base
 from .shared import box, contours, ring, smooth
 
 NAMES = (
-    "waiting", "failure", "undelivered", "unknown", "question", "picked", "ended", "gone", "interrupted", "spring",
+    "waiting", "failure", "undelivered", "unknown", "question", "picked", "ended", "gone", "spring",
     "relay", "relay.stalled", "cursor", "agent", "reload", "cloud", "cloud.done", "cloud.sync", "cloud.alert",
     "cloud.pause", "cloud.up", "cloud.down", "cloud.off", "cloud.lock", "bell", "bell.on", "bell.off", "cold",
 )
@@ -61,7 +61,7 @@ def centerlines(name):
     def circle(x,y,r): closed.append(arcs((x,y),r,-90,360))
     if name == "question": opened.append(question())
     elif name == "waiting":
-        # 在问：气泡里一个问号（等你确认是赭黄，等 Cue 回答是墨色，同一个形状）
+        # 在问：气泡里一个问号
         closed.append(bubble()); opened.append(question(0, -1.2, .58, 2.2))
     elif name == "unknown":
         # 说不准：一圈虚线
@@ -81,12 +81,6 @@ def centerlines(name):
         # 那一处已经没有了：断开的圈加一道斜线
         opened.extend([arcs((0,0),9,65,140),arcs((0,0),9,245,140)])
         line((-7,-7),(7,7))
-    elif name == "interrupted":
-        # 拔掉的插头：做到一半进程没了，说一句就插回去接着做。两半各一根线，插头那半带两根插脚
-        closed.append(smooth([(0,6),(-6,0),(-10,4),(-4,10)],[0,0,2.4,2.4],True))
-        closed.append(smooth([(0,-6),(6,0),(10,-4),(4,-10)],[0,0,2.4,2.4],True))
-        line((-4.5,1.5),(-2,-1)); line((-1.5,4.5),(1,2))
-        line((-10,10),(-7,7)); line((7,-7),(10,-10))
     elif name == "spring":
         # 压缩上下文：两块板夹着一段弹簧
         line((-10.6,-7),(-10.6,7)); line((10.6,-7),(10.6,7))

@@ -12,9 +12,9 @@ forbid "常驻循环动效只用 LoopLayer（Core Animation）：SwiftUI 的 rep
 forbid "动画曲线只用 Motion 的几种（AppGroup/Motion.swift；UIKit 视图上经 Motion.Fade.animate）：另写的是又一套手感，减弱动态效果也各管各的。软糖换拍子（Jelly）是按进度走的编排" \
   '(?:(?:(?<![\w.])|\bAnimation)\.(?:spring|easeOut|easeIn|easeInOut|timingCurve|smooth|snappy|bouncy|interactiveSpring|interpolatingSpring|linear)|\bUIView\.animate)\(' \
   'App/AppGroup/Motion.swift' '**/Theme/Jelly.swift'
-forbid "Core Animation 的时长与弹簧参数也只经 Motion（Motion.Glide.timing、Motion.Fade.timing 与几档时长）：直接写数是又一套手感，SwiftUI 那条规则看不见它们。常驻的循环（LoopLayer、StateInk）与开门（OpeningCurtain）是编排，节奏在它们自己那里" \
+forbid "Core Animation 的时长与弹簧参数也只经 Motion（Motion.Glide.timing、Motion.Fade.timing 与几档时长）：直接写数是又一套手感，SwiftUI 那条规则看不见它们。常驻的循环（LoopLayer）与开门（OpeningCurtain）是编排，节奏在它们自己那里" \
   '\.(?:duration|stiffness|damping|mass|initialVelocity|settlingDuration|speed)\s*=\s*[\d.]' \
-  'App/AppGroup/Motion.swift' '**/Theme/LoopLayer*.swift' '**/Theme/StateInk.swift' '**/Cue/OpeningCurtain.swift'
+  'App/AppGroup/Motion.swift' '**/Theme/LoopLayer*.swift' '**/Cue/OpeningCurtain.swift'
 forbid "自定义转场的 body 写成 nonisolated func：协议标的是主线程，iOS 上 SwiftUI 却在渲染线程求值，body 继承来的主线程隔离让里面的闭包一调就崩；只在类型上写 nonisolated 不够（理由在 BoardFlight.swift 的 board）" \
   '(?<!nonisolated )func body\(content: Content, phase: TransitionPhase\)'
 # 例外：实时活动的视图画完就被系统存档，LiveText 的定时重画不会跑，只有系统时间文本自己走

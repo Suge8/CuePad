@@ -71,6 +71,8 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let speak: Bool
     /// `-CuePadSpeech press`：输入框出现 3 秒后按一下它的发送钮，录发出的那一下
     let speech: String?
+    /// `-CuePadStateTour <会话名>`：这条会话每 2.5 秒换一次状态，工作中 → 等你回答 → 空闲，一直循环
+    let stateTour: String?
     /// `-CuePadStream YES`（配 session 画面，或 progress 画面加 `-CuePadSession`）：打开会话后像真的 Agent 那样一轮一轮追加：看新内容到达时跟随最新
     let stream: Bool
     /// `-CuePadTraceWait YES`（perf.py 带着 CUEPAD_TRACE 时）：写 `AWAIT trace <PID>` 停着，等脚本按 PID 开录了发来 SIGUSR1

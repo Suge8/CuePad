@@ -156,6 +156,8 @@
 				CueLine.swift,
 				CueLineFace.swift,
 				CueNowViews.swift,
+				DotField.swift,
+				Halftone.swift,
 				Motion.swift,
 				UsageLevel.swift,
 			);
