@@ -68,6 +68,30 @@ import Testing
     }
   }
 
+  @Test func 改标题只换字_标题行里的图和文件都留着() async throws {
+    let sandbox = try Fixture()
+    let key = String(repeating: "a", count: 64)
+    let picture = "![](cuepad://file/\(key).png)", file = "[需求.pdf](cuepad://file/\(key).pdf)"
+    try await sandbox.store.updateCueProfile {
+      $0.hostID = "mac-a"
+      $0.enabledAt = .now
+    }
+    try await Server.run(library: sandbox.directory) { server in
+      for (body, renamed) in [
+        (picture, "修登录\n\(picture)"),
+        ("\(picture)\n\(picture)", "修登录\n\(picture)\n\(picture)"),
+        ("照这个改 \(picture)\n先复现", "修登录\n\(picture)\n先复现"),
+        (file, "修登录\n\(file)"),
+        ("旧名字\n先复现", "修登录\n先复现"),
+        ("旧名字", "修登录"),
+      ] {
+        let task = try await sandbox.store.createTask(body)
+        try await server.call("task", ["action": "edit", "task": task.id.uuidString, "title": "修登录"])
+        #expect(try await sandbox.store.card(task.id)?.body == renamed)
+      }
+    }
+  }
+
   @Test func cueDispatchesATaskTellsAndRemembersThroughMCP() async throws {
     let sandbox = try Fixture()
     let store = sandbox.store

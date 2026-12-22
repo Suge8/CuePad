@@ -192,7 +192,7 @@ extension CueTools {
       done.append("改回了没做完")
     }
     if let heading {
-      try await store.updateCard(card.id) { $0.body = CueLines.joined(title: heading, rest: $0.rest) }
+      try await store.updateCard(card.id) { $0.body = CueLines.renamed($0.body, to: heading) }
       done.append("改了标题")
     }
     if let body = args.string("body") {

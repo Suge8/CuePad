@@ -33,6 +33,15 @@ public enum CueLines {
         return title + "\n" + rest
     }
 
+    /// 改名：只换标题那一行的字。那一行里的图和文件不是名字，留在正文最前面；一行字都没有（只有图）时，名字加在它上面。
+    public static func renamed(_ stored: String, to title: String) -> String {
+        let (heading, rest) = split(stored)
+        let kept = CueFormat.serialize(CueFormat.parse(heading).map { token in
+            if case .text(let text) = token { .text(text.filter(\.isNewline)) } else { token }
+        })
+        return joined(title: title, rest: [kept, rest ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
+    }
+
     private static func stripListMarker(_ line: String) -> String {
         line.replacing(/^(?:[-*•]|\d+[.)])\s+/, with: "", maxReplacements: 1)
             .replacing(/^\[[ xX]?\]\s*/, with: "", maxReplacements: 1)
