@@ -36,18 +36,20 @@ struct MessageBar: View {
 private struct BarButton: ButtonStyle {
     let height: CGFloat
 
-    #if os(iOS)
-    /// iOS 把点按区再往外放宽 10 点（模拟器上量的）：往下让到放宽后也不碰上面最后一行字，不然按那行字成了按钮。底下本来就空着
-    private static let lowered = (ControlSize.target - MessageBar.height) / 2 + 10 - MessageBar.above
-    #else
-    private static let lowered: CGFloat = 0
-    #endif
+    /// iOS 把点按区上下各再放宽约 12 点（iOS 27.0 模拟器上量的）：钮矮到放宽后正好占满这一排自己的地方，不碰上面最后一行字，也不进下一条
+    private var reach: CGFloat {
+        #if os(iOS)
+        height - 2 * (12 - MessageBar.above)
+        #else
+        height
+        #endif
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: ControlSize.target, height: ControlSize.target + height - MessageBar.height)
+            .frame(width: ControlSize.target, height: reach)
             .modifier(PressFeedback(pressed: configuration.isPressed, kind: .button))
-            .contentShape(Rectangle().offset(y: Self.lowered))
+            .contentShape(.rect)
     }
 }
 
