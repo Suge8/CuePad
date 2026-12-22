@@ -17,7 +17,7 @@ extension CloudSync {
         guard (try? await run.generation.outcome(of: Task<Bool, any Error> { await checking.value })) != nil else { return false }
         continue
       }
-      if connected { return true }
+      if connected, run.gate.current != .lapsed { return true }
       switch run.account {
       case .waiting(.retry(let at, _)) where ContinuousClock.now >= at: startCheck(run.generation)
       case .waiting: return false
@@ -29,23 +29,24 @@ extension CloudSync {
 
   func recheck(_ generation: SyncGeneration) {
     let wasConnected = connected
-    guard let task = startCheck(generation), let cloud = running?.cloud else { return }
+    guard let task = startCheck(generation) else { return }
     spawn(generation) {
       guard await task.value else { return }
-      await self.pullAfterRecheck(wasConnected: wasConnected, cloud, generation)
+      await self.pullAfterRecheck(wasConnected: wasConnected, generation)
     }
   }
 
-  private func pullAfterRecheck(wasConnected: Bool, _ cloud: any SyncCloud, _ generation: SyncGeneration) {
+  private func pullAfterRecheck(wasConnected: Bool, _ generation: SyncGeneration) {
     guard !generation.isOver, let puller = parts?.puller else { return }
-    if wasConnected { spawn(generation) { await self.ensureAlertSubscriptions(cloud, generation) } }
+    if wasConnected { spawn(generation) { await self.ensureAlertSubscriptions(generation) } }
     spawn(generation) { _ = try? await puller.pull() }
   }
 
-  /// 回到前台（App 的唯一入口）：等着按退避再认的当场再认。iOS 上没登录、受限的，已连上的，与在认的也再认（连着的同账号变化一样先关闸门；
-  /// 在认的那次可能是挂起前发出的，答复是挂起前的账号，作废另认）：
-  /// App 被挂起期间换的账号，回来时不保证还收得到 `CKAccountChanged`（Apple 只说 App 在跑时用它察觉变化），连着的不认就会把挂起前没传出去的
-  /// 传进新账号。代价是每次回前台两个认账号的请求、首拉晚一个来回。
+  /// 回到前台（App 的唯一入口）：等着按退避再认的当场再认。iOS 上没登录、受限的也再认；在认的那次是离开太久之前发出的也作废另认（答复是挂起前的账号，或一直不回），
+  /// 回来之后才发出的（回前台那一声之后、变活跃之前别处用云起的）照常等它；
+  /// 连着的认下的账号过期了（`AccountGate`，离开前台超过 `Foreground.lapse`）就当场认，不等头一次用云：
+  /// App 被挂起期间换的账号，回来时补发的 `CKAccountChanged` 与别的活谁先谁后不定，不认就会把挂起前没传出去的传进新账号。
+  /// 没过期的不认：那么短的时间里换不了账号，回前台少两个请求。
   public func activated() {
     guard let generation = running?.generation else { return }
     recheckIfWaiting(generation, for: .activated)
@@ -63,10 +64,18 @@ extension CloudSync {
     guard let run = running, run.generation === generation else { return }
     switch (run.account, trigger) {
     case (.waiting(.retry), _): recheck(generation)
-    case (.waiting(.accountChange), .activated), (.idle, .activated), (.checking, .activated):
+    case (.idle, .activated) where run.gate.current == .lapsed: recheck(generation)
+    case (.waiting(.accountChange), .activated):
       if Self.missesAccountChangesWhileInBackground { recheck(generation) }
-    case (.waiting(.accountChange), .networkReturned), (.waiting(.paused), _), (.idle, .networkReturned), (.checking, .networkReturned): break
+    case (.checking, .activated) where run.gate.checkingSinceLapse: recheck(generation)
+    case (.waiting(.accountChange), .networkReturned), (.waiting(.paused), _), (.idle, _), (.checking, _): break
     }
+  }
+
+  /// 认下的账号过期了（`AccountGate.opens` 叫的）：连着、没在认就起一次认，认好由 `checkAccount` 叫被挡下的各路接着走。
+  func recheckIfLapsed(_ generation: SyncGeneration) {
+    guard let run = running, run.generation === generation, run.isConnected, run.checking == nil, run.gate.current == .lapsed else { return }
+    startCheck(generation)
   }
 
   @discardableResult
@@ -105,7 +114,12 @@ extension CloudSync {
     }
     guard isLatest(check) else { return false }
     guard await !coordinator.stopped else { return await conclude(check, generation, .paused) }
-    if connected { return await conclude(check, generation, .confirmed) }
+    if connected {
+      guard await conclude(check, generation, .confirmed) else { return false }
+      // 认的那阵闸门关着（`AccountGate.begin(closing:)`），被挡下的上传、文件与欠着的拉取照等待结束接着走
+      coordinator.retryDue.yield(())
+      return true
+    }
     guard isLatest(check) else { return false }
     let parts = makeParts(cloud, generation)
     update(generation) { $0.link = .connected(parts) }
@@ -117,14 +131,15 @@ extension CloudSync {
       await parts.fileSender.start()
     }
     update(generation) { $0.alertsAttemptedAt = .now }
-    spawn(generation) { await self.ensureAlertSubscriptions(cloud, generation) }
+    spawn(generation) { await self.ensureAlertSubscriptions(generation) }
     return true
   }
 
   @discardableResult
   private func conclude(_ check: AccountGate.Check, _ generation: SyncGeneration, _ outcome: Outcome) async -> Bool {
     let concluded = update(generation) { run -> Bool in
-      guard run.gate.end(check, verdict: run.isConnected ? (outcome == .confirmed ? .open : .unconfirmed) : nil) else { return false }
+      guard run.gate.end(check, verdict: run.isConnected ? (outcome == .confirmed ? .open : .unconfirmed) : nil, confirmed: outcome == .confirmed)
+      else { return false }
       switch outcome {
       case .confirmed, .paused:
         if !run.backoff.isFresh { Self.log.notice("认好 iCloud 账号") }
@@ -154,6 +169,13 @@ extension CloudSync {
   }
 
   func usableCloud(for request: SyncCoordinator.Request) async throws -> any SyncCloud {
+    let cloud = try await accountCloud()
+    guard await coordinator.admits(request) else { throw RetryHeld() }
+    return cloud
+  }
+
+  /// 账号闸门开着时的云：关着（在认、过期、停下等决定）就等到哪次认完开了；停了或被取消就抛。
+  private func accountCloud() async throws -> any SyncCloud {
     let checks = accountChecks.stream()
     if !stopped, await !accountUsable() {
       for await _ in checks {
@@ -163,15 +185,17 @@ extension CloudSync {
     }
     try Task.checkCancellation()
     guard let cloud = running?.cloud else { throw CancellationError() }
-    guard await coordinator.admits(request) else { throw RetryHeld() }
     return cloud
   }
 
   private func accountUsable() async -> Bool { connected ? await coordinator.canSync : false }
 
-  func ensureAlertSubscriptions(_ cloud: any SyncCloud, _ generation: SyncGeneration) async {
+  /// 订阅建在当前账号的私有库里：等账号闸门开着再对（`accountCloud`），推送开关在对的那一刻读。
+  /// 不在闸门关着时跳过：那时改的开关就丢了（状态还是 `.active`，之后不会再对）；停下等决定的那段里等着的这次随这一代停掉，决定后新的一代连上时照最新的对。
+  func ensureAlertSubscriptions(_ generation: SyncGeneration) async {
     guard Self.subscribesToAlerts, !generation.isOver else { return }
     update(generation) { $0.alertsAttemptedAt = .now }
+    guard let cloud = try? await accountCloud(), !generation.isOver else { return }
     let status: AlertSubscriptionStatus
     do {
       let muted = try await coordinator.store.pushAlertsMuted()

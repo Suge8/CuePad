@@ -86,7 +86,7 @@ extension LivePhoneFlowTests {
         }
     }
 
-    /// iOS 每次回前台都重新认 iCloud 账号，认不成（`.accountUnconfirmed`，超时、出错）时按中转的实情说，不说 iCloud 不可用
+    /// iOS 离开前台久了再回来要重新认 iCloud 账号，认不成（`.accountUnconfirmed`，超时、出错）时按中转的实情说，不说 iCloud 不可用
     @Test func 回来时认账号没成_说连不上中转_不说iCloud不可用() async throws {
         try await phone { workspace, mac, _, route, _ in
             let preview = try await cameBack(workspace, route)

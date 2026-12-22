@@ -106,7 +106,7 @@ actor SyncCoordinator {
   nonisolated var stateUpdates: AsyncStream<SyncState> { states.stream() }
 
   var canSync: Bool {
-    !stopped && gate.current == .open && ![.noAccount, .accountRestricted].contains(status)
+    !stopped && gate.opens() && ![.noAccount, .accountRestricted].contains(status)
   }
 
   var stopped: Bool { needsDecision != nil || status == .outdated }
