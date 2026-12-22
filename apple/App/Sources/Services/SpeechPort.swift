@@ -71,5 +71,5 @@ nonisolated final class SpeechPort: VoiceAudioPort {
     /// 停在原处，放开就从那里接着念
     func hold(_ held: Bool) { state.withLock { $0.held = held } }
 
-    func silence() { state.withLock { ($0.speech, $0.at, $0.held) = ([], 0, false) } }
+    func silence() { state.withLock { ($0.speech, $0.at) = ([], 0) } }
 }

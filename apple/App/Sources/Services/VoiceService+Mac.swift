@@ -44,9 +44,11 @@ extension VoiceService {
     private func readAhead(_ call: VoiceCall) {
         guard call.line.readsAhead else { return }
         Task { [weak self, weak call] in
-            for await writing in Observations({ [weak self] in self?.services.cue.keeper.flatMap(Writing.init) }) {
-                guard let call, call.isLive else { return }
-                if let writing { call.writing(writing.text, round: writing.round, done: writing.done, answering: writing.requests) }
+            for await writing in Observations.untilFinished({ [weak self, weak call] () -> Observations<Writing?, Never>.Iteration in
+                guard let self, call?.isLive == true else { return .finish }
+                return .next(services.cue.keeper.flatMap(Writing.init))
+            }) {
+                if let call, let writing { call.writing(writing.text, round: writing.round, done: writing.done, answering: writing.requests) }
             }
         }
     }

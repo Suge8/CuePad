@@ -46,6 +46,8 @@ final class VoiceCall {
     @ObservationIgnored private var outgoing: (attempt: UUID, message: UUID?, task: Task<Void, Never>)?
     @ObservationIgnored private var ahead = VoiceReadAhead()
     @ObservationIgnored private var early: [String] = []
+    /// 念过或跳过一次的回复：再来就是"再说一遍"，整条念
+    @ObservationIgnored private var landed: Set<UUID> = []
     @ObservationIgnored private var delegations: Set<String> = []
     @ObservationIgnored private var inputPeak = 0.0
     @ObservationIgnored private var started = false
@@ -226,7 +228,8 @@ final class VoiceCall {
     }
 
     func drain() {
-        guard ready, outgoing == nil else { return }
+        // 自己念的那种，你说着话时先不交：这时到的回答等你说完再念
+        guard ready, outgoing == nil, !(line.readsAhead && userTurn != nil) else { return }
         if !early.isEmpty {
             let text = early.removeFirst()
             return send(.say(text), message: nil, note: "cue-ahead \(text)")
@@ -236,7 +239,10 @@ final class VoiceCall {
         var text = next.text
         if line.readsAhead {
             // App 自己写的话（出错了）第一行说是什么，下面是原文，念出来没用
-            text = next.message.shownText == nil ? ahead.rest(of: text) : text.components(separatedBy: "\n")[0]
+            let first = landed.insert(id).inserted
+            text = if next.message.shownText != nil { text.components(separatedBy: "\n")[0] }
+                else if first { ahead.rest(of: text) }
+                else { VoiceReadAhead.speakable(text) }
             if text.isEmpty {
                 record.submitted(id)
                 mark("cue-sent \(id)")

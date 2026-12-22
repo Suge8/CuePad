@@ -12,6 +12,7 @@ final class SpeechListener {
         /// 有响声了，还不知道是不是话
         case stirred
         case partial(String)
+        /// 说完一句；报过 `partial` 就一定有，定稿时字被收回了就是空的
         case utterance(String)
         case failed(any Error)
     }
@@ -26,7 +27,7 @@ final class SpeechListener {
     private var working: [Task<Void, Never>] = []
     private var ending: Task<Void, Never>?
     private var finals = "", volatile = ""
-    private var spoke = false
+    private var spoke = false, reported = false
     private var text: String { finals + volatile }
 
     init(port: SpeechPort) { self.port = port }
@@ -66,7 +67,8 @@ final class SpeechListener {
     private func sounded(_ loud: Bool) {
         if loud {
             spoke = true
-            ending?.cancel()
+            // 已经有字了又响：接着说的会有新字往后推，只是环境声就按字停了算
+            if text.isEmpty { ending?.cancel() } else { end(after: Self.stall) }
             events(.stirred)
         } else if spoke {
             if let text = DebugHooks.voiceTranscript { heard(text, final: true) }
@@ -78,6 +80,7 @@ final class SpeechListener {
         guard spoke else { return }
         if final { finals += part; volatile = "" } else { volatile = part }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        reported = true
         events(.partial(text))
         if pump?.isLoud == true { end(after: Self.stall) }
     }
@@ -95,9 +98,9 @@ final class SpeechListener {
     }
 
     private func finish() {
-        let said = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        (finals, volatile, spoke) = ("", "", pump?.isLoud == true)
-        if !said.isEmpty { events(.utterance(said)) }
+        let said = text.trimmingCharacters(in: .whitespacesAndNewlines), reported = reported
+        (finals, volatile, spoke, self.reported) = ("", "", pump?.isLoud == true, false)
+        if reported { events(.utterance(said)) }
     }
 
     private static var downloading: Task<Void, Never>?

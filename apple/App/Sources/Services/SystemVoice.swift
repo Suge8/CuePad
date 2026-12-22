@@ -23,6 +23,8 @@ final class SystemVoice {
     private let reader: SpeechReader
     private var events: (Event) -> Void = { _ in }
     private var speaking = false, interrupted = false
+    /// 这阵响声是它念着的时候起的：字要到念完之后才认出来，仍可能是话尾的回声
+    private var overlapping = false
     private var holding: Task<Void, Never>?
     private var falseHolds = 0
     private static let hold: Duration = .milliseconds(1200), falseHoldLimit = 2
@@ -45,7 +47,8 @@ final class SystemVoice {
         reader.warm()
     }
 
-    func say(_ text: String) { reader.say(text) }
+    /// 你说着话时到的，只会是你开口前刚交出来、还在路上的那句（开口后通话不再交，`VoiceCall.drain`）：和停下的那段一样不念
+    func say(_ text: String) { if !speaking { reader.say(text) } }
 
     func setMuted(_ muted: Bool) { port.setMuted(muted) }
 
@@ -62,6 +65,7 @@ final class SystemVoice {
         switch event {
         case .failed(let error): events(.failed(error))
         case .stirred:
+            overlapping = reader.isReading
             guard reader.isReading, !speaking, holding == nil, falseHolds < Self.falseHoldLimit else { return }
             reader.hold(true)
             holding = Task { [weak self] in
@@ -75,11 +79,12 @@ final class SystemVoice {
             begin()
         case .utterance(let text):
             if !speaking {
+                guard !text.isEmpty else { return }
                 // 从头到尾都是它正在念的字：漏进麦克风的回声。短的可能正是你在答它刚问的那几个字，算你说的
                 guard !echoes(text) || Self.bare(text).count < 6 else { return }
                 begin()
             }
-            let hushed = interrupted && Self.hushes.contains(Self.bare(text))
+            let hushed = text.isEmpty || interrupted && Self.hushes.contains(Self.bare(text))
             (speaking, interrupted) = (false, false)
             if !hushed { reader.chime(.send) }
             events(hushed ? .hushed : .said(text))
@@ -95,7 +100,7 @@ final class SystemVoice {
         events(.began)
     }
 
-    private func echoes(_ text: String) -> Bool { reader.isReading && Self.bare(reader.reading).contains(Self.bare(text)) }
+    private func echoes(_ text: String) -> Bool { (reader.isReading || overlapping) && Self.bare(reader.reading).contains(Self.bare(text)) }
 
     private static func bare(_ text: String) -> String { String(text.lowercased().filter { $0.isLetter || $0.isNumber }) }
 

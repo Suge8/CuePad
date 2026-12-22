@@ -9,7 +9,7 @@ final class SpeechReader {
     private var waiting: [String] = []
     private var writing: AVSpeechUtterance?
     private var watching: Task<Void, Never>?
-    /// 正在念的这一段里已经交来的全部文字，念完或停下清空
+    /// 这一段里已经交来的全部文字；念完也留着，到下一段开始
     private(set) var reading = ""
     var changed: (_ reading: Bool) -> Void = { _ in }
 
@@ -30,7 +30,7 @@ final class SpeechReader {
 
     func say(_ text: String) {
         guard !text.isEmpty else { return }
-        reading += text
+        reading = isReading ? reading + text : text
         waiting.append(text)
         next()
         guard watching == nil else { return }
@@ -43,7 +43,8 @@ final class SpeechReader {
         changed(true)
     }
 
-    func hold(_ held: Bool) { port.hold(held) }
+    /// 只在念着时停得住：念完或停下就放开（`ended`），不留到下一段
+    func hold(_ held: Bool) { port.hold(held && isReading) }
 
     /// 一声提示音，同样从通话的引擎放（系统界面音在手机录音中的会话里不响，也不进回声消除）
     func chime(_ sound: Sound) {
@@ -67,7 +68,7 @@ final class SpeechReader {
 
     private func ended() {
         watching = nil
-        reading = ""
+        port.hold(false)
         changed(false)
     }
 
