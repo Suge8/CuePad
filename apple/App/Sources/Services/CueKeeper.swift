@@ -108,6 +108,8 @@ final class CueKeeper {
             state: state, setbacks: setbacks, turn: turn?.round, greeted: progress.greeted != nil)
     }
     let speech = LiveDraftFeed()
+    /// 通话里说的、回复要边写边念的那几句（`CueEnvelope.spokenNote`）。只在内存：通话断了就不用念了
+    @ObservationIgnored var spoken: Set<UUID> = []
 
     var work: (state: WorkState, detail: String?, step: CueActivity.Touch?, row: UUID?) {
         switch phase {

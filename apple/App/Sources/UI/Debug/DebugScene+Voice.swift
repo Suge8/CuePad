@@ -8,6 +8,7 @@ import Foundation
 ///   配了 `-CuePadCueBrain apple/scripts/cue-brain-stub.py` 时运行时是 Pi、大脑是替身（回 `CUE_STUB_REPLY` 那句）；没配时是真的 Claude Code，
 ///   `-CuePadVoiceRuntime <pi|codex|claude>`、`-CuePadVoiceModel <模型>` 可指定其他已在隔离目录登录的运行时。
 ///   登录在起实例前交给它：`CLAUDE_CODE_OAUTH_TOKEN` 设成 `ClaudeLogin.tokenCommand` 的输出、`ANTHROPIC_API_KEY` 置空（只读钥匙串里的令牌，不刷新）。
+/// - `-CuePadVoiceSystem YES`：不给 Codex 令牌也打：隔离目录里 Codex 没登录，照真实规则（`CueProfile.callVoice`）走系统语音。
 /// - `-CuePadVoice mic`：Cue 能听了就开始通话，声音走麦克风与扬声器（人工验收）。
 ///   `-CuePadVoice <音频文件>`：接通后把这个文件当你说的话送进上行（`VoiceFixture`，不碰麦克风）；
 ///   `-CuePadVoice <目录>`：按节点送 first.wav（接通后）、interrupt.wav（Cue 的结果送出、模型开口时）、stop.wav（这一轮落库且说完后），再说完就挂断。
@@ -23,7 +24,7 @@ import Foundation
 ///   （`session.input_audio.append`、`session.output_audio.delta`）：与本机的 `input-loud`、`output-loud` 对齐即上下行各自的媒体时延。
 extension DebugScene {
     static func voiceCallIfAsked(_ workspace: Workspace) async {
-        guard args.voiceOpts.token != nil || args.voiceOpts.codex != nil else { return }
+        guard args.voiceOpts.token != nil || args.voiceOpts.codex != nil || args.voiceOpts.system else { return }
         await running("语音通话") { try await voiceCall(workspace) }
     }
 
@@ -37,6 +38,14 @@ extension DebugScene {
             $0.enabledAt = .now
             $0.runtime = .known(runtime)
             $0.model = model
+            $0.voice = .known(.default)
+            if let effort = args.voiceOpts.effort.flatMap(ThinkingLevel.init(rawValue:)) { $0.effort = .known(effort) }
+        }
+        let found = try await workspace.services.macAgents.record()
+        // 隔离目录里没有 Codex 的登录，令牌是另给的：把这台记成能用 Codex
+        if !args.voiceOpts.system {
+            try await workspace.services.store.recordMacAgents(
+                host: host, name: found.name, found.agents.filter { $0.kind != .codex } + [MacAgent(kind: .codex, model: nil, models: [])], problems: found.problems.filter { $0.kind != .codex })
         }
         let log = DebugVoiceLog()
         let note = log.note
@@ -119,9 +128,9 @@ extension DebugScene {
                         let delegation = request.delegation
                         note("replay-after-result \(delegation.id)")
                         if let turn = delegation.turn {
-                            call.inputs.continuation.yield(.wire(.success(.turn(id: turn, assistant: false, done: true, text: delegation.text))))
+                            call.inputs.continuation.yield(.line(.turn(id: turn, assistant: false, done: true, text: delegation.text)))
                         }
-                        call.inputs.continuation.yield(.wire(.success(.delegation(delegation))))
+                        call.inputs.continuation.yield(.line(.delegation(delegation)))
                     }
                 }
             }
@@ -147,7 +156,7 @@ extension DebugScene {
             do { try fixture.write(to: URL(filePath: record)); note("recorded \(record)") }
             catch { note("record-error \(error)") }
         }
-        note("end \(call.phase) audioMs=\(call.audioMs) usedPercent=\(call.usedPercent.map { "\($0)" } ?? "-")")
+        note("end \(call.phase) audioMs=\(call.audioMs)")
         if !args.voiceOpts.keepOpen { Task { NSApp.terminate(nil) } }
     }
 

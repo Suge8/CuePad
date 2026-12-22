@@ -58,36 +58,7 @@ enum VoiceWire {
     }
 
 
-    struct Delegation: Equatable {
-        let id: String
-        let turn: String?
-        let text: String
-    }
-
-    enum Event: Equatable {
-        case started
-        case turn(id: String, assistant: Bool, done: Bool, text: String)
-        case delegation(Delegation)
-        case context(delegation: String?, endMs: Int)
-        case usage(audioMs: Int)
-        case error(String)
-    }
-
-    enum Outgoing {
-        case reply(delegation: String, text: String)
-        case say(String)
-
-        var messages: [[String: Any]] {
-            switch self {
-            case .reply(let id, let text):
-                chunks(text).map { ["type": "delegation.context.append", "delegation_item_id": id, "channel": "speakable", "content": [["type": "input_text", "text": $0]]] }
-            case .say(let text):
-                chunks(text).map { ["type": "session.context.append", "channel": "speakable", "content": [["type": "input_text", "text": $0]]] }
-            }
-        }
-    }
-
-    static func event(_ text: String) -> Event? {
+    static func event(_ text: String) -> VoiceLineEvent? {
         guard let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any], let type = json["type"] as? String else { return nil }
         DebugHooks.voiceWire(text)
         switch type {
@@ -99,13 +70,13 @@ enum VoiceWire {
             guard let item = json["item"] as? [String: Any], item["target"] as? String == "client", let id = item["id"] as? String else { return nil }
             let content = item["content"] as? [[String: Any]] ?? []
             let text = content.compactMap { $0["text"] as? String }.joined(separator: "\n")
-            return .delegation(Delegation(id: id, turn: item["user_bidi_turn_id"] as? String, text: text))
+            return .delegation(VoiceDelegation(id: id, turn: item["user_bidi_turn_id"] as? String, text: text))
         case "delegation.context.appended", "session.context.appended":
-            return .context(delegation: json["delegation_item_id"] as? String, endMs: json["end_ms"] as? Int ?? 0)
+            return .mark("context-accepted \(json["delegation_item_id"] as? String ?? "session") end=\(json["end_ms"] as? Int ?? 0)")
         case "session.usage.updated":
             return ((json["usage"] as? [String: Any])?["audio_duration_ms"] as? Int).map { .usage(audioMs: $0) }
         case "error":
-            return .error(((json["error"] as? [String: Any])?["message"] as? String) ?? text)
+            return .failed(.server(((json["error"] as? [String: Any])?["message"] as? String) ?? text))
         default: return nil
         }
     }
@@ -123,7 +94,7 @@ enum VoiceWire {
         private let socket: URLSessionWebSocketTask
         private var reader: Task<Void, Never>?
 
-        init(call: String, access: CodexAccess, session: UUID, received: @escaping (Result<Event, SidebandClosed>) -> Void) {
+        init(call: String, access: CodexAccess, session: UUID, received: @escaping (Result<VoiceLineEvent, SidebandClosed>) -> Void) {
             var request = URLRequest(url: URL(string: sidebandBase + call)!)
             for (key, value) in headers(access, session: session) { request.setValue(value, forHTTPHeaderField: key) }
             let socket = URLSession.shared.webSocketTask(with: request)
@@ -142,7 +113,7 @@ enum VoiceWire {
             }
         }
 
-        func send(_ outgoing: Outgoing) async throws {
+        func send(_ outgoing: VoiceReadout) async throws {
             for message in outgoing.messages {
                 try Task.checkCancellation()
                 let data = try JSONSerialization.data(withJSONObject: message)
@@ -160,6 +131,18 @@ enum VoiceWire {
     struct SidebandClosed: Error, Equatable {
         let reason: String
         let status: Int?
+    }
+}
+
+extension VoiceReadout {
+    /// 控制连接上的那几条消息：一条正文有字节上限，长的切开
+    var messages: [[String: Any]] {
+        switch self {
+        case .reply(let id, let text):
+            VoiceWire.chunks(text).map { ["type": "delegation.context.append", "delegation_item_id": id, "channel": "speakable", "content": [["type": "input_text", "text": $0]]] }
+        case .say(let text):
+            VoiceWire.chunks(text).map { ["type": "session.context.append", "channel": "speakable", "content": [["type": "input_text", "text": $0]]] }
+        }
     }
 }
 #endif

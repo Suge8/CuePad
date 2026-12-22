@@ -9,14 +9,14 @@ import Testing
 @MainActor
 final class VoiceFlowFixture {
     final class Media: VoiceMedia {
-        var onEvent: (VoicePeer.Event) -> Void = { _ in }
+        var onEvent: (VoiceSound.Event) -> Void = { _ in }
         var denied = false
         var muted = false
         var closed = false
         var closeGate: AsyncStream<Void>?
         var closing = false
         func offer() async throws -> String {
-            if denied { throw VoicePeerError.microphoneDenied }
+            if denied { throw VoiceSoundError.microphoneDenied }
             return "offer"
         }
         func accept(answer: String) async throws { onEvent(.connected) }
@@ -29,10 +29,10 @@ final class VoiceFlowFixture {
     }
 
     final class Control: VoiceControl {
-        var sends: [VoiceWire.Outgoing] = []
+        var sends: [VoiceReadout] = []
         var failedAfterFirstFragment = false
         var fragments: [[String: Any]] = []
-        func send(_ outgoing: VoiceWire.Outgoing) async throws {
+        func send(_ outgoing: VoiceReadout) async throws {
             sends.append(outgoing)
             if failedAfterFirstFragment {
                 fragments += outgoing.messages.prefix(1)
@@ -46,7 +46,7 @@ final class VoiceFlowFixture {
     let workspace: Workspace
     let media = Media()
     var controls: [Control] = []
-    var received: ((Result<VoiceWire.Event, VoiceWire.SidebandClosed>) -> Void)?
+    var received: ((Result<VoiceLineEvent, VoiceWire.SidebandClosed>) -> Void)?
     var connectError: VoiceWire.Failure?
     var voices: [CueVoice] = []
     var access: () async throws -> CodexAccess = {
@@ -91,8 +91,7 @@ final class VoiceFlowFixture {
     }
 
     private func prepare() {
-        workspace.services.voice.makeCall = { [weak self] dependencies, record in
-            var dependencies = dependencies
+        workspace.services.voice.codex = { [weak self] dependencies, _ in
             dependencies.access = { [weak self] in
                 guard let self else { throw CancellationError() }
                 return try await self.access()
@@ -111,7 +110,6 @@ final class VoiceFlowFixture {
                 received(.success(.started))
                 return control
             }
-            return VoiceCall(dependencies, record: record)
         }
     }
 

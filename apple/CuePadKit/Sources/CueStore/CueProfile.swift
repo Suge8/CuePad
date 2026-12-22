@@ -13,7 +13,14 @@ public struct CueProfile: Equatable, Sendable {
 
   public var activeHost: String? { enabledAt == nil ? nil : hostID }
 
-  public var callVoice: CueVoice { voice.known ?? .default }
+  /// 经 `mac` 打电话用什么声音：选了系统语音，或那台 Mac 用不了 Codex，是系统语音；其余是选的音色，认不出的按默认。
+  /// Mac、手机、设置页都问这里。
+  public func callVoice(on mac: MacAgents?) -> CueVoice {
+    if voice.known == .system || mac?.callsWithCodex == false { .system } else { codexVoice }
+  }
+
+  /// 走 Codex 时的音色。选了系统语音还走到这里的是旧版手机打来的，用默认音色
+  public var codexVoice: CueVoice { voice.known.flatMap { $0 == .system ? nil : $0 } ?? .default }
 
   public func onDuty(_ state: CueState?, hostOnline: Bool) -> Bool { activeHost != nil && hostOnline && state?.state != .known(.error) }
 

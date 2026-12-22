@@ -101,14 +101,14 @@ const zh = {
 				a: [
 					'我们没法替各家服务商做保证。CuePad 做的事和你在终端里做的一样：启动你自己装好、自己登录的官方命令行（claude、codex、pi 这些），会话就在它们里面跑。',
 					'CuePad 不读它们的登录文件，不绕过它们直接调模型接口，也不改它们发出去的请求。',
-					'有一个例外：和 Cue 语音通话时，CuePad 向 Codex 要来你 ChatGPT 账号的登录令牌，直接连 OpenAI 的实时语音。不用通话就不会发生。'
+					'有一个例外：用 Codex 的声音和 Cue 通话时，CuePad 向 Codex 要来你 ChatGPT 账号的登录令牌，直接连 OpenAI 的实时语音。用系统语音，或者不通话，就不会发生。'
 				]
 			},
 			{
 				q: '我的数据去哪了？',
 				a: [
 					'在你的设备上，和你自己的 iCloud 私有库里。没有 CuePad 账号，我们也没有存你数据的服务器。笔记、对话、记忆这些正文在设备上加密后才进 iCloud。',
-					`除了进你自己的 iCloud，平时离开设备的只有这些：门铃（一台设备有了改动，经我们的中转告诉你的其他设备"有新东西了"，不带内容，它们自己去 iCloud 拉）；锁屏和灵动岛要显示的内容（会话名、等你回答的那句话），由 Mac 经中转交给苹果推送服务，只转不存；语音通话的声音，直接到 OpenAI；Mac 版每小时去 GitHub 查一次更新。中转的代码<a href="${relaySource}">在仓库里</a>，可以自己架一个。另外几样只在你用到时才发生：在 CuePad 里安装 Agent、显示内容里的网络图片、用 UU 远程打开 Mac、点"反馈问题"。`,
+					`除了进你自己的 iCloud，平时离开设备的只有这些：门铃（一台设备有了改动，经我们的中转告诉你的其他设备"有新东西了"，不带内容，它们自己去 iCloud 拉）；锁屏和灵动岛要显示的内容（会话名、等你回答的那句话），由 Mac 经中转交给苹果推送服务，只转不存；用 Codex 的声音通话时你的声音，直接到 OpenAI（用系统语音时不出设备）；Mac 版每小时去 GitHub 查一次更新。中转的代码<a href="${relaySource}">在仓库里</a>，可以自己架一个。另外几样只在你用到时才发生：在 CuePad 里安装 Agent、显示内容里的网络图片、用 UU 远程打开 Mac、点"反馈问题"。`,
 					'你的 Agent 照常把对话发给它们各自的模型服务商，这一段和你不用 CuePad 时一样。',
 					`数据随时拿得走、删得净：设置 › 我的数据 ›"导出…"把全部内容写成普通文件夹（Markdown 和原附件）；"删除…"清掉这台设备和你 iCloud 里 CuePad 的全部记录。不想让手机遥控这台 Mac，在 Mac 的设置里关掉"允许手机遥控"，手机就只能看、不能让它做事。<a href="${yourData.zh}">怎么导出、删除和卸载</a>。`
 				]
@@ -239,14 +239,14 @@ const en: Copy = {
 				a: [
 					'We can’t speak for the providers. What CuePad does is what you’d do in a terminal: it launches the official CLIs you installed and signed in to yourself (claude, codex, pi and the rest), and your sessions run inside them.',
 					'CuePad doesn’t read their login files, doesn’t call model APIs behind their backs, and doesn’t alter the requests they send.',
-					'One exception: voice calls with Cue ask Codex for your ChatGPT sign-in token and connect straight to OpenAI’s realtime voice. If you never start a call, that never happens.'
+					'One exception: voice calls with Cue in a Codex voice ask Codex for your ChatGPT sign-in token and connect straight to OpenAI’s realtime voice. With the system voice, or if you never start a call, that never happens.'
 				]
 			},
 			{
 				q: 'Where does my data go?',
 				a: [
 					'It stays on your devices and in your own private iCloud database. There’s no CuePad account and no server of ours holding your data. Notes, chats and memories are encrypted on the device before they go to iCloud.',
-					`Besides your own iCloud, this is all that normally leaves your devices: doorbells (when one device changes something, our relay tells your other devices “there’s something new”, with no content, and they fetch it from iCloud themselves); what the Lock Screen and Dynamic Island show (session names, the question waiting for you), which the Mac hands to Apple’s push service through the relay, passed on and never stored; your voice during calls, which goes straight to OpenAI; and an hourly update check against GitHub from the Mac app. The relay’s code is <a href="${relaySource}">in the repo</a> if you’d rather run your own. A few more things happen only when you use them: installing an agent from CuePad, showing a web image in your content, opening your Mac with UU Remote, and “Send feedback”.`,
+					`Besides your own iCloud, this is all that normally leaves your devices: doorbells (when one device changes something, our relay tells your other devices “there’s something new”, with no content, and they fetch it from iCloud themselves); what the Lock Screen and Dynamic Island show (session names, the question waiting for you), which the Mac hands to Apple’s push service through the relay, passed on and never stored; your voice during calls in a Codex voice, which goes straight to OpenAI (with the system voice it never leaves the device); and an hourly update check against GitHub from the Mac app. The relay’s code is <a href="${relaySource}">in the repo</a> if you’d rather run your own. A few more things happen only when you use them: installing an agent from CuePad, showing a web image in your content, opening your Mac with UU Remote, and “Send feedback”.`,
 					'Your agents still send your conversations to their own model providers, exactly as they would without CuePad.',
 					`Your data is yours to take or erase at any time. Settings › My data › “Export…” writes everything to a plain folder (Markdown and the original attachments); “Delete…” wipes CuePad’s records from this device and your iCloud. To stop your phone from driving your Mac, turn off “Allow remote control” in the Mac’s settings; the phone can still look, but not act. <a href="${yourData.en}">How to export, delete and uninstall</a>.`
 				]

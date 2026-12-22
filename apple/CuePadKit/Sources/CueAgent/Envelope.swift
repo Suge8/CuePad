@@ -97,13 +97,19 @@ public enum CueEnvelope {
     return lines.joined(separator: "\n")
   }
 
-  public static func delivered(_ pending: [CueMessage], files: AttachmentFiles, imagesAsFiles: Bool) -> String {
+  /// 通话里说的、回复要念出来的那几句后面跟的话。先应一声：边写边念，这一声就是他等的时候听到的第一句。
+  static let spokenNote = """
+    （这是他在通话里说的，听写会有错字，按意思理解。你写的字会边写边念给他听：要动手就先写一个短句应一声再调工具，如「我看一下。」；\
+    做完用一两个口语短句说结论。不列条目，不写链接、代码和括号里的编号。）
+    """
+
+  public static func delivered(_ pending: [CueMessage], spoken: Set<UUID> = [], files: AttachmentFiles, imagesAsFiles: Bool) -> String {
     pending.map { message in
       let paths = CueFormat.parse(message.text).compactMap { token in
         AttachmentFiles.agentFile(token, imagesAsFiles: imagesAsFiles).flatMap { files.agentLine(key: $0.key, name: $0.name) }
       }
       return ([message.text] + paths).joined(separator: "\n")
-    }.joined(separator: "\n\n")
+    }.joined(separator: "\n\n") + (pending.contains { spoken.contains($0.id) } ? "\n" + spokenNote : "")
   }
 
   public static func asked(_ pending: [CueMessage]) -> [String] { pending.map(\.text) }

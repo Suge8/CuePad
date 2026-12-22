@@ -19,7 +19,7 @@ enum CueVoiceActivity {
 }
 
 enum VoiceAction: Equatable {
-    case start, hangUp, microphoneSettings
+    case start, hangUp, microphoneSettings, useSystemVoice
     case setMuted(Bool)
     case recover(VoiceRequestReference)
     case repeatReply(UUID)
@@ -32,6 +32,7 @@ enum VoiceAction: Equatable {
         case .recover: "重新交给 Cue"
         case .repeatReply: "再说一遍"
         case .microphoneSettings: "设置"
+        case .useSystemVoice: "换系统语音"
         }
     }
 }

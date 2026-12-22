@@ -2,16 +2,16 @@
 import Foundation
 
 extension Workspace {
-    func toggleVoiceCall(source: VoicePeer.Source = .microphone) {
+    func toggleVoiceCall(source: VoiceSound.Source = .microphone) {
         if let voice, voice.isLive { return voice.hangUp() }
         startVoiceCall(source: source)
     }
 
-    func startVoiceCall(source: VoicePeer.Source = .microphone) {
+    func startVoiceCall(source: VoiceSound.Source = .microphone) {
         showCue()
         guard voice?.isLive != true else { return }
         if let block = voiceStartBlock { return say(block.message, tone: .failure) }
-        services.voice.startLocal(source: source)
+        do { try services.voice.startLocal(source: source) } catch { fail(error) }
     }
 }
 #endif

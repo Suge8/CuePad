@@ -1,5 +1,4 @@
 #if os(macOS)
-import CueBridge
 import CueStore
 import Foundation
 import Observation
@@ -14,28 +13,14 @@ final class VoiceCall {
     }
 
     enum Failure: Error, Equatable {
-        case codex(CodexAccessError)
-        case wire(VoiceWire.Failure)
+        case issue(VoiceIssue)
         case microphoneDenied, timedOut
         case media(VoiceEndReason)
         case closed(String), server(String), other(String)
     }
 
-    struct Dependencies {
-        var access: () async throws -> CodexAccess
-        var source: VoicePeer.Source = .microphone
-        var media: (VoicePeer.Source) -> any VoiceMedia = { VoicePeer(source: $0) }
-        var createCall = VoiceWire.createCall
-        var control: (String, CodexAccess, UUID, @escaping (Result<VoiceWire.Event, VoiceWire.SidebandClosed>) -> Void) -> any VoiceControl = {
-            VoiceWire.Channel(call: $0, access: $1, session: $2, received: $3)
-        }
-    }
-
-    enum Connection {
-        case connecting
-        case media(VoiceWire.Call, CodexAccess)
-        case starting(any VoiceControl)
-        case ready(any VoiceControl)
+    private enum Connection {
+        case connecting, ready
         case closing(Phase), finished(Phase)
     }
 
@@ -50,40 +35,41 @@ final class VoiceCall {
     let record: VoiceRecord
     private(set) var isMuted = false
     private(set) var audioMs = 0
-    private(set) var usedPercent: Double?
     @ObservationIgnored var mark: (String) -> Void = { _ in }
     @ObservationIgnored var ended: () -> Void = {}
-    @ObservationIgnored let dependencies: Dependencies
-    @ObservationIgnored private var peer: (any VoiceMedia)?
-    @ObservationIgnored private(set) var session = UUID()
+    @ObservationIgnored let line: any VoiceLine
+    @ObservationIgnored let session: UUID
     @ObservationIgnored let inputs = AsyncStream<Input>.makeStream()
-    @ObservationIgnored private var connecting: Task<Void, Never>?
     @ObservationIgnored private var muting: Task<Void, Never>?
     @ObservationIgnored private var deadline: Task<Void, Never>?
-    @ObservationIgnored private var outgoing: (attempt: UUID, message: UUID, task: Task<Void, Never>)?
+    /// `message` 为 nil 的是还没落库、先念的一句
+    @ObservationIgnored private var outgoing: (attempt: UUID, message: UUID?, task: Task<Void, Never>)?
+    @ObservationIgnored private var ahead = VoiceReadAhead()
+    @ObservationIgnored private var early: [String] = []
+    /// 念过或跳过一次的回复：再来就是"再说一遍"，整条念
+    @ObservationIgnored private var landed: Set<UUID> = []
     @ObservationIgnored private var delegations: Set<String> = []
     @ObservationIgnored private var inputPeak = 0.0
     @ObservationIgnored private var started = false
 
     enum Input {
-        case prepared(VoiceWire.Call, CodexAccess)
+        case line(VoiceLineEvent)
         case failed(Failure)
         case deadline
-        case peer(VoicePeer.Event)
-        case wire(Result<VoiceWire.Event, VoiceWire.SidebandClosed>)
         case sent(UUID, Failure?)
         case muted(Bool)
         case hangUp
     }
 
-    init(_ dependencies: Dependencies, record: VoiceRecord) {
-        self.dependencies = dependencies
+    init(_ line: any VoiceLine, record: VoiceRecord, session: UUID = UUID()) {
+        self.line = line
         self.record = record
+        self.session = session
     }
 
     var phase: Phase {
         switch connection {
-        case .connecting, .media, .starting: return .connecting
+        case .connecting: return .connecting
         case .closing: return .closing
         case .finished(let end): return end
         case .ready: break
@@ -91,27 +77,23 @@ final class VoiceCall {
         return assistantTurns.isEmpty ? .listening : .speaking
     }
 
-    var channel: (any VoiceControl)? {
-        if case .ready(let channel) = connection { channel } else { nil }
-    }
+    private var ready: Bool { if case .ready = connection { true } else { false } }
     var isLive: Bool { if case .finished = connection { false } else { true } }
-    var canMute: Bool { channel != nil && muting == nil && peer?.supportsMute == true }
-    var canRepeat: Bool { channel != nil }
+    var canMute: Bool { ready && muting == nil && line.supportsMute }
+    var canRepeat: Bool { ready }
     func hangUp() { inputs.continuation.yield(.hangUp) }
 
-    func start(session: UUID = UUID(), media: (any VoiceMedia)? = nil) {
+    func start() {
         guard !started else { return }
         started = true
-        peer = media
         connection = .connecting
-        self.session = session
         Task { await run() }
     }
 
     func setMuted(_ muted: Bool) {
-        guard canMute, let peer else { return }
-        muting = Task { [inputs] in
-            do { try await peer.setMuted(muted); inputs.continuation.yield(.muted(muted)) }
+        guard canMute else { return }
+        muting = Task { [inputs, line] in
+            do { try await line.setMuted(muted); inputs.continuation.yield(.muted(muted)) }
             catch { if !Task.isCancelled { inputs.continuation.yield(.failed(Self.failure(error))) } }
         }
     }
@@ -120,27 +102,11 @@ final class VoiceCall {
         record.call = self
         do { try record.begin() }
         catch { await finish(.failed(Self.failure(error))); return }
-        let peer = self.peer ?? dependencies.media(dependencies.source)
-        self.peer = peer
-        peer.onEvent = { [inputs] in inputs.continuation.yield(.peer($0)) }
         deadline = Task { [inputs] in
             do { try await Task.sleep(for: VoiceTiming.connection); inputs.continuation.yield(.deadline) }
             catch { }
         }
-        connecting = Task { [inputs, dependencies, session, store = record.store] in
-            do {
-                let access = try await dependencies.access()
-                try Task.checkCancellation()
-                let offer = try await peer.offer()
-                try Task.checkCancellation()
-                let cue = try await store.cueProfile() ?? CueProfile()
-                try Task.checkCancellation()
-                let call = try await dependencies.createCall(offer, Self.identity(name: cue.name), cue.callVoice, access, session)
-                try Task.checkCancellation()
-                inputs.continuation.yield(.prepared(call, access))
-                try await peer.accept(answer: call.answer)
-            } catch { if !Task.isCancelled { inputs.continuation.yield(.failed(Self.failure(error))) } }
-        }
+        line.connect { [inputs] in inputs.continuation.yield(.line($0)) }
         for await input in inputs.stream {
             if let end = handle(input) { await finish(end); return }
             drain()
@@ -151,46 +117,31 @@ final class VoiceCall {
         switch input {
         case .hangUp: return .ended
         case .failed(let failure): return .failed(failure)
-        case .deadline: if case .ready = connection { break } else { return .failed(.timedOut) }
-        case .prepared(let call, let access):
-            usedPercent = call.usedPercent
-            connection = .media(call, access)
-            mark("call")
-        case .peer(.connected):
-            if case .media(let call, let access) = connection {
-                mark("media")
-                connection = .starting(dependencies.control(call.id, access, session) { [inputs] in inputs.continuation.yield(.wire($0)) })
-            }
-        case .peer(.ended(let reason)): return reason == .hungUp ? .ended : .failed(.media(reason))
-        case .peer(.sample(let side, let peak)):
-            let value = min(1, max(0, peak))
-            if side == .input { inputSamples = Array((inputSamples + [value]).suffix(VoicePeer.sampleCount)) }
-            else { outputSamples = Array((outputSamples + [value]).suffix(VoicePeer.sampleCount)) }
-        case .peer(.level(let side, let loud, let peak)):
-            if side == .input { inputPeak = max(inputPeak, peak) }
-            else { outputActive = loud }
-            mark(loud ? "\(side.rawValue)-loud" : String(format: "%@-quiet peak=%.3f", side.rawValue, peak))
-        case .wire(.failure(let closed)): return .failed(.closed(closed.reason))
-        case .wire(.success(let event)): return handle(event)
+        case .deadline: if !ready { return .failed(.timedOut) }
+        case .line(let event): return handle(event)
         case .sent(let attempt, let failure):
             guard let sent = outgoing, sent.attempt == attempt else { break }
             if let failure { return .failed(failure) }
             outgoing = nil
-            record.submitted(sent.message)
-            mark("cue-sent \(sent.message)")
+            guard let message = sent.message else { break }
+            record.submitted(message)
+            mark("cue-sent \(message)")
         case .muted(let muted): isMuted = muted; muting = nil
         }
         return nil
     }
 
-    private func handle(_ event: VoiceWire.Event) -> Phase? {
+    private func handle(_ event: VoiceLineEvent) -> Phase? {
         switch event {
         case .started:
-            if case .starting(let channel) = connection {
-                connection = .ready(channel)
+            if case .connecting = connection {
+                connection = .ready
                 deadline?.cancel(); deadline = nil
                 mark("listening")
             }
+        case .sound(let event): return handle(event)
+        case .failed(let failure): return .failed(failure)
+        case .mark(let node): mark(node)
         case .delegation(let delegation):
             if record.submit(delegation, origin: VoiceSessionID(session)) {
                 delegations.insert(delegation.id)
@@ -204,39 +155,51 @@ final class VoiceCall {
                 waitingForResponse = false
             } else {
                 waitingForResponse = done
-                if !done { userTurn = id }
+                if !done {
+                    userTurn = id
+                    ahead.drop()
+                    early = []
+                }
                 else if userTurn == id { userTurn = nil }
             }
-        case .context(let delegation, let endMs): mark("context-accepted \(delegation ?? "session") end=\(endMs)")
         case .usage(let ms): audioMs = ms
-        case .error(let message): return .failed(.server(message))
+        }
+        return nil
+    }
+
+    private func handle(_ event: VoiceSound.Event) -> Phase? {
+        switch event {
+        case .connected: break
+        case .ended(let reason): return reason == .hungUp ? .ended : .failed(.media(reason))
+        case .sample(let side, let peak):
+            let value = min(1, max(0, peak))
+            if side == .input { inputSamples = Array((inputSamples + [value]).suffix(VoiceSound.sampleCount)) }
+            else { outputSamples = Array((outputSamples + [value]).suffix(VoiceSound.sampleCount)) }
+        case .level(let side, let loud, let peak):
+            if side == .input { inputPeak = max(inputPeak, peak) }
+            else { outputActive = loud }
+            mark(loud ? "\(side.rawValue)-loud" : String(format: "%@-quiet peak=%.3f", side.rawValue, peak))
         }
         return nil
     }
 
     private func finish(_ end: Phase) async {
         if case .failed(let failure) = end { Self.log.error("voice call failed: \(String(describing: failure), privacy: .public)") }
-        let previous = connection
         connection = .closing(end)
-        inputs.continuation.finish()
-        connecting?.cancel()
         muting?.cancel()
         deadline?.cancel()
         outgoing?.task.cancel()
         record.interrupted()
-        switch previous {
-        case .starting(let channel), .ready(let channel): channel.close()
-        default: break
-        }
-        await peer?.close()
+        await line.close()
+        // 挂断前说的、关的时候才定稿的那句照样交给 Cue
+        inputs.continuation.finish()
+        for await input in inputs.stream { if case .line(.delegation(let last)) = input { record.submit(last, origin: VoiceSessionID(session)) } }
         connection = .finished(end)
-        peer = nil
-        connecting = nil
         muting = nil
         deadline = nil
         outgoing = nil
         outputActive = false
-        if case .microphone = dependencies.source { mark(String(format: "input-max %.3f", inputPeak)) }
+        mark(String(format: "input-max %.3f", inputPeak))
         mark("end")
         ended()
     }
@@ -258,33 +221,64 @@ final class VoiceCall {
         return outcome
     }
 
+    /// Cue 正在写的回答（答的是这通里的请求）。
+    func writing(_ draft: String, round: Date, done: Bool, answering requests: [UUID]) {
+        guard line.readsAhead, record.requests.contains(where: { $0.message.map(requests.contains) == true }),
+              let text = ahead.next(draft, round: round, done: done) else { return }
+        early.append(text)
+        drain()
+    }
+
     func drain() {
-        guard let channel, outgoing == nil, let next = record.takeQueued(delegations: delegations) else { return }
-        let outgoingMessage: VoiceWire.Outgoing = next.delegation.map { .reply(delegation: $0, text: next.text) } ?? .say(next.text)
+        // 自己念的那种，你说着话时先不交：这时到的回答等你说完再念
+        guard ready, outgoing == nil, !(line.readsAhead && userTurn != nil) else { return }
+        if !early.isEmpty {
+            let text = early.removeFirst()
+            return send(.say(text), message: nil, note: "cue-ahead \(text)")
+        }
+        guard let next = record.takeQueued(delegations: delegations) else { return }
+        let id = next.message.id
+        var text = next.text
+        if line.readsAhead {
+            // App 自己写的话（出错了）第一行说是什么，下面是原文，念出来没用
+            let first = landed.insert(id).inserted
+            text = if next.message.shownText != nil { text.components(separatedBy: "\n")[0] }
+                else if first { ahead.rest(of: text) }
+                else { VoiceReadAhead.speakable(text) }
+            if text.isEmpty {
+                record.submitted(id)
+                mark("cue-sent \(id)")
+                return drain()
+            }
+        }
+        send(next.delegation.map { .reply(delegation: $0, text: text) } ?? .say(text), message: id,
+             note: "cue-forward \(id) delegation=\(next.delegation ?? "session") \(text)")
+    }
+
+    private func send(_ readout: VoiceReadout, message: UUID?, note: String) {
         let attempt = UUID()
-        let task = Task { [inputs, mark] in
+        let task = Task { [inputs, mark, line] in
             let timeout = Task {
                 do { try await Task.sleep(for: .seconds(Speech.sendLimit)); inputs.continuation.yield(.sent(attempt, .timedOut)) }
                 catch { }
             }
             defer { timeout.cancel() }
             do {
-                mark("cue-forward \(next.message) delegation=\(next.delegation ?? "session") \(next.text)")
-                try await channel.send(outgoingMessage)
+                mark(note)
+                try await line.send(readout)
                 try Task.checkCancellation()
                 inputs.continuation.yield(.sent(attempt, nil))
             } catch {
                 if !Task.isCancelled { inputs.continuation.yield(.sent(attempt, .closed(error.localizedDescription))) }
             }
         }
-        outgoing = (attempt, next.message, task)
+        outgoing = (attempt, message, task)
     }
 
-    private static func failure(_ error: Error) -> Failure {
+    static func failure(_ error: Error) -> Failure {
         switch error {
-        case let error as CodexAccessError: .codex(error)
-        case let error as VoiceWire.Failure: .wire(error)
-        case VoicePeerError.microphoneDenied: .microphoneDenied
+        case let issue as VoiceIssue: .issue(issue)
+        case VoiceSoundError.microphoneDenied: .microphoneDenied
         default: .other(error.localizedDescription)
         }
     }

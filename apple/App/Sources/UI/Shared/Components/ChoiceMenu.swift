@@ -78,6 +78,17 @@ struct MenuButton<Label: View>: View {
     #endif
 }
 
+/// 菜单里打勾的一项。根上的开关样式（`BrandSwitch`）会传进菜单，Mac 上任何开关样式（系统的 `.switch` 也是）都让这一项变灰、
+/// 名字、副标题、图标拆成三行（macOS 27.3 实测），所以在这里换回菜单自己的样式。
+struct MenuCheck<Label: View>: View {
+    @Binding var isOn: Bool
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Toggle(isOn: $isOn, label: label).toggleStyle(.automatic)
+    }
+}
+
 struct ChoiceMenuItems: View {
     let sections: [ChoiceMenu.Section]
 
@@ -97,7 +108,7 @@ struct ChoiceMenuItems: View {
 
     @ViewBuilder private func item(_ choice: ChoiceMenu.Choice) -> some View {
         if let checked = choice.checked {
-            Toggle(isOn: Binding(get: { checked }, set: { if $0 { choice.choose() } })) { content(choice) }.disabled(choice.disabled)
+            MenuCheck(isOn: Binding(get: { checked }, set: { if $0 { choice.choose() } })) { content(choice) }.disabled(choice.disabled)
         } else {
             Button(role: choice.destructive ? .destructive : nil, action: choice.choose) { content(choice) }.disabled(choice.disabled)
         }

@@ -150,7 +150,7 @@ private struct SearchFilterMenu: View {
                     }
                 } label: { Text(LocalizedStringResource("项目", table: "Menu")) }
                 .pickerStyle(.menu)
-                Toggle(LocalizedStringResource("含附件", table: "Menu"), isOn: $query.withAttachments)
+                MenuCheck(isOn: $query.withAttachments) { Text(LocalizedStringResource("含附件", table: "Menu")) }
                 Picker(selection: $query.period) {
                     ForEach(PaletteQuery.Period.allCases, id: \.self) { Text($0.menuLabel).tag($0) }
                 } label: { Text(LocalizedStringResource("时间", table: "Menu")) }

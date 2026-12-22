@@ -8,7 +8,7 @@ import Observation
     struct Request: Identifiable {
         enum Submission { case recording, recorded(UUID), returned(UUID), failed(String) }
         let rowID = UUID()
-        let delegation: VoiceWire.Delegation
+        let delegation: VoiceDelegation
         let origin: VoiceSessionID
         fileprivate(set) var submission: Submission = .recording
         var id: String { delegation.id }
@@ -76,8 +76,8 @@ import Observation
     }
 
     @discardableResult
-    func submit(_ delegation: VoiceWire.Delegation, origin: VoiceSessionID) -> Bool {
-        guard !requests.contains(where: { $0.id == delegation.id }),
+    func submit(_ delegation: VoiceDelegation, origin: VoiceSessionID) -> Bool {
+        guard !requests.contains(where: { delegation.repeats($0.delegation) }),
               !delegation.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         requests.append(Request(delegation: delegation, origin: origin))
         write(delegation.id, command: UUID())
@@ -211,13 +211,13 @@ import Observation
         return .readbackQueued(message: id)
     }
 
-    func takeQueued(delegations: Set<String>) -> (message: UUID, delegation: String?, text: String)? {
+    func takeQueued(delegations: Set<String>) -> (message: CueMessage, delegation: String?, text: String)? {
         guard !isWriting, let index = replies.firstIndex(where: { $0.delivery == .queued }) else { return nil }
         let message = replies[index].message
         let answered = Set(message.answeredRequests ?? [])
         let delegation = requests.last { $0.message.map(answered.contains) == true && delegations.contains($0.id) }?.id
         replies[index].delivery = .sending
-        return (message.id, delegation, replies[index].text)
+        return (message, delegation, replies[index].text)
     }
 
     func submitted(_ message: UUID) {

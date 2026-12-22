@@ -24,33 +24,33 @@ enum DebugVoiceMotion {
             guard let call = workspace.voice else { throw CocoaError(.coderValueNotFound) }
             for await phase in Observations({ call.phase }) where phase == .listening { break }
             mark("listen")
-            call.inputs.continuation.yield(.wire(.success(.turn(id: "motion-user", assistant: false, done: false, text: ""))))
+            call.inputs.continuation.yield(.line(.turn(id: "motion-user", assistant: false, done: false, text: "")))
             try await sound(call, side: .input, count: 30)
             mark("process")
             let request = String(localized: "检查发布事项 \(1)", table: "Demo")
-            call.inputs.continuation.yield(.wire(.success(.turn(id: "motion-user", assistant: false, done: true, text: request))))
-            call.inputs.continuation.yield(.wire(.success(.delegation(.init(id: "motion-request", turn: "motion-user", text: request)))))
+            call.inputs.continuation.yield(.line(.turn(id: "motion-user", assistant: false, done: true, text: request)))
+            call.inputs.continuation.yield(.line(.delegation(.init(id: "motion-request", turn: "motion-user", text: request))))
             try await Task.sleep(for: responseDelay)
             mark("speak")
-            call.inputs.continuation.yield(.wire(.success(.turn(id: "motion-assistant", assistant: true, done: false, text: ""))))
-            call.inputs.continuation.yield(.peer(.level(.output, loud: true, peak: 0.7)))
+            call.inputs.continuation.yield(.line(.turn(id: "motion-assistant", assistant: true, done: false, text: "")))
+            call.inputs.continuation.yield(.line(.sound(.level(.output, loud: true, peak: 0.7))))
             try await sound(call, side: .output, count: 15)
-            call.inputs.continuation.yield(.peer(.level(.output, loud: false, peak: 0)))
+            call.inputs.continuation.yield(.line(.sound(.level(.output, loud: false, peak: 0))))
             try await Task.sleep(for: .milliseconds(350))
             mark("quiet-within-turn")
             guard workspace.voiceViewState.presentation().activity == .speaking else { throw CocoaError(.coderInvalidValue) }
-            call.inputs.continuation.yield(.peer(.level(.output, loud: true, peak: 0.7)))
+            call.inputs.continuation.yield(.line(.sound(.level(.output, loud: true, peak: 0.7))))
             try await sound(call, side: .output, count: 20)
             mark("interrupt")
-            call.inputs.continuation.yield(.wire(.success(.turn(id: "motion-assistant", assistant: true, done: true, text: ""))))
-            call.inputs.continuation.yield(.peer(.level(.output, loud: false, peak: 0)))
+            call.inputs.continuation.yield(.line(.turn(id: "motion-assistant", assistant: true, done: true, text: "")))
+            call.inputs.continuation.yield(.line(.sound(.level(.output, loud: false, peak: 0))))
             try await sound(call, side: .input, count: 20)
             if DebugScene.args.voiceOpts.motion == "rapid" {
                 for index in 0..<12 {
                     mark("reverse-\(index)")
-                    call.inputs.continuation.yield(.wire(.success(.turn(
-                        id: "motion-reverse-\(index / 2)", assistant: true, done: !index.isMultiple(of: 2), text: ""))))
-                    call.inputs.continuation.yield(.peer(.level(.output, loud: index.isMultiple(of: 2), peak: 0.8)))
+                    call.inputs.continuation.yield(.line(.turn(
+                        id: "motion-reverse-\(index / 2)", assistant: true, done: !index.isMultiple(of: 2), text: "")))
+                    call.inputs.continuation.yield(.line(.sound(.level(.output, loud: index.isMultiple(of: 2), peak: 0.8))))
                     call.setMuted(index.isMultiple(of: 2))
                     try await Task.sleep(for: .milliseconds(90))
                 }
@@ -82,10 +82,10 @@ enum DebugVoiceMotion {
         }
     }
 
-    private static func sound(_ call: VoiceCall, side: VoicePeer.Side, count: Int) async throws {
+    private static func sound(_ call: VoiceCall, side: VoiceSound.Side, count: Int) async throws {
         for index in 0..<count {
             let peak = 0.12 + 0.65 * abs(sin(Double(index) * 0.47))
-            call.inputs.continuation.yield(.peer(.sample(side, peak: peak)))
+            call.inputs.continuation.yield(.line(.sound(.sample(side, peak: peak))))
             try await Task.sleep(for: .milliseconds(50))
         }
     }

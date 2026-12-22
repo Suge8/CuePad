@@ -54,7 +54,7 @@ extension DebugScene {
 }
 
 final class DebugVoiceLayoutMedia: VoiceMedia {
-    var onEvent: (VoicePeer.Event) -> Void = { _ in }
+    var onEvent: (VoiceSound.Event) -> Void = { _ in }
     func offer() async throws -> String {
         if DebugVoiceMotion.enabled { try await Task.sleep(for: DebugVoiceMotion.connectionDelay) }
         return "layout-offer"
@@ -70,7 +70,7 @@ final class DebugVoiceLayoutMedia: VoiceMedia {
 final class DebugVoiceLayoutControl: VoiceControl {
     let scenario: DebugVoiceLayoutScenario
     init(scenario: DebugVoiceLayoutScenario) { self.scenario = scenario }
-    func send(_ outgoing: VoiceWire.Outgoing) async throws { try scenario.send(outgoing) }
+    func send(_ outgoing: VoiceReadout) async throws { try scenario.send(outgoing) }
     func close() {}
 }
 #endif

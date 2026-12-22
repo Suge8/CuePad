@@ -34,7 +34,7 @@ CuePad installs no hooks and writes nothing into your agents' config folders on 
 Source in `relay/`; the app connects to the host in `App/Config/Signing.xcconfig` (`CUEPAD_RELAY_HOST`).
 
 - **Doorbell**: "new changes are in iCloud". Carries no content. (`App/Sources/Services/Relay.swift`)
-- **Voice call signaling** between your devices, end-to-end encrypted with a key from your iCloud; the relay can't read it. (`App/Sources/Services/Relay+Voice.swift`, `relay/voice.ts`)
+- **Voice call signaling** between your devices, end-to-end encrypted with a key from your iCloud; the relay can't read it. With the system voice, a call from an iPhone or iPad also carries what you said and what Cue answers this way, as text. (`App/Sources/Services/Relay+Voice.swift`, `relay/voice.ts`)
 - **Live Activity updates**: the Mac sends the Lock Screen and Dynamic Island content (session names, the question waiting for you) through the relay to Apple Push Notification service. This content passes through the relay unencrypted; requests must be signed with your room key. (`App/Sources/Services/ActivityPublisher.swift`, `relay/activity.ts`, `relay/apns.ts`)
 - **What the relay sees**: your devices' IP addresses, a room ID derived from your iCloud key (it links your own devices to each other), connection times, and the Live Activity content above while forwarding it.
 - **How long**: nothing is written to disk. The service logs only its startup line (`relay/server.ts`), and the documented reverse-proxy setup has no access log (`relay/README.md`). Content exists in memory only while it is being forwarded.
@@ -43,7 +43,8 @@ Source in `relay/`; the app connects to the host in `App/Config/Signing.xcconfig
 
 | When | Who | What | Code |
 |---|---|---|---|
-| Voice call with Cue | OpenAI, under your own ChatGPT/Codex login | Your voice and the call transcript. The audio goes straight from the device you talk on (Mac, iPhone or iPad) to OpenAI over WebRTC; the Mac sets up the call with your Codex login, and an iPhone or iPad reaches the Mac for that through the relay's encrypted signaling | `App/Sources/Services/VoiceWire.swift`, `VoicePeer.swift`, `VoiceRemoteMedia.swift` |
+| Voice call with Cue, using one of the Codex voices | OpenAI, under your own ChatGPT/Codex login | Your voice and the call transcript. The audio goes straight from the device you talk on (Mac, iPhone or iPad) to OpenAI over WebRTC; the Mac sets up the call with your Codex login, and an iPhone or iPad reaches the Mac for that through the relay's encrypted signaling | `App/Sources/Services/CodexLine.swift`, `VoiceWire.swift`, `VoicePeer.swift`, `VoiceRemoteMedia.swift` |
+| Voice call with Cue, using the system voice | Apple | A download request for the dictation language pack, the first time. Dictation and speech run on the device you talk on; the audio never leaves it | `App/Sources/Services/SpeechListener.swift`, `SpeechReader.swift` |
 | Sessions you start | The agent you chose (Claude Code, Codex, Pi, OpenCode, Grok Build, dsh, Antigravity), each under your own login or API key | Your prompts, attachments and the files the agent reads in your project | `CuePadKit/Sources/CueBridge/` |
 | Installing an agent from CuePad | The agent's official install script host (claude.ai, chatgpt.com, opencode.ai, pi.dev, x.ai, antigravity.google, nodejs.org) | A download request | each `*+Facts.swift` in `CuePadKit/Sources/CueBridge/`, `AgentInstaller.swift` |
 | Mac update check, hourly, and update download | GitHub | IP address, app version in the request | `App/Config/CuePad-macOS-Info.plist` (`SUFeedURL`, `SUScheduledCheckInterval`) |
