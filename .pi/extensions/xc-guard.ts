@@ -23,9 +23,11 @@ const FOREGROUND =
 	"调试实例的前台测量只经 -CuePadForeground YES（DebugForeground：用户键鼠静止 60 秒以上才借，apple/scripts/AGENTS.md「占前台」）。";
 const ACTIVATING = /\b(?:activate|reopen|keystroke|key\s+code|click|perform\s+action|AXRaise)\b|\bset\b[^\n]*\bfrontmost\b/i;
 // 指向 CuePad 本身：名字、bundle id 或 .app 包（不含路径里的 CuePad 检出目录名）
-// bundle id 是 Signing.xcconfig 的 CUEPAD_APP_ID（唯一定义）
-const APP_ID = readFileSync(new URL("../../apple/App/Config/Signing.xcconfig", import.meta.url), "utf8").match(/^CUEPAD_APP_ID *= *(\S+)/m)![1];
-const CUEPAD = new RegExp(`^(?:CuePad|${APP_ID.replaceAll(".", "\\.")})$|(?:^|/)CuePad\\.app(?:/|$)`, "i");
+// bundle id 是 Signing.xcconfig 的 CUEPAD_APP_ID（唯一定义）；本机的 Mac 构建是它带同文件 CUEPAD_MAC_BUNDLE_ID_NO 的后缀
+const SIGNING = readFileSync(new URL("../../apple/App/Config/Signing.xcconfig", import.meta.url), "utf8");
+const APP_ID = SIGNING.match(/^CUEPAD_APP_ID *= *(\S+)/m)![1];
+const DEV_SUFFIX = SIGNING.match(/^CUEPAD_MAC_BUNDLE_ID_NO *= *\$\(CUEPAD_APP_ID\)(\S+)/m)![1];
+const CUEPAD = new RegExp(`^(?:CuePad|${APP_ID.replaceAll(".", "\\.")}(?:${DEV_SUFFIX.replaceAll(".", "\\.")})?)$|(?:^|/)CuePad\\.app(?:/|$)`, "i");
 
 /** 只留 shell 真正执行的结构：去掉 heredoc 正文（单独给出，喂给 osascript 这类读标准输入的程序）；单引号里全是字面量，双引号里只有 $( 与反引号还会执行，其余分隔符都不切。 */
 function structure(command: string): { text: string; heredocs: string } {

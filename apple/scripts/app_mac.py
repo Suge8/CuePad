@@ -112,7 +112,7 @@ class Mac:
 
 def notify_copy(app):
     """产物目录里的构建拿不到通知权限（日志 `Failed to find or validate client`）：复制到 ~/Applications、换掉 bundle id
-    （不和正式版共用通知设置，点通知也不激活正式版）再 ad-hoc 重签名，起这份；看守收掉实例时删副本，系统设置的通知列表里会留下这个 bundle id。"""
+    （不和正式版、别的本机构建共用通知设置，点通知也不激活它们）再 ad-hoc 重签名，起这份；看守收掉实例时删副本，系统设置的通知列表里会留下这个 bundle id。"""
     shutil.rmtree(NOTIFY_APP, ignore_errors=True)
     subprocess.run(["ditto", app, NOTIFY_APP], check=True)
     subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string", f"{BUNDLE_ID}.notify-check", f"{NOTIFY_APP}/Contents/Info.plist"], check=True)

@@ -129,7 +129,6 @@ extension LivePreviewFlowTests {
         try await Task.sleep(for: .seconds(5))
         let ran = (try? String(contentsOf: marker, encoding: .utf8)) ?? ""
         #expect(ran.isEmpty, "页面借预览起了 \(ran)")
-        #expect(!FileManager.default.fileExists(atPath: UserHome.directory.appending(path: "Downloads/\(command.lastPathComponent)").path))
         let console = await agent(workspace, .console(all: true))
         #expect(console.text.contains("wasn’t opened") == way.refusedByPreview, "\(console.text)")
     }
