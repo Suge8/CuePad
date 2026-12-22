@@ -159,6 +159,8 @@ extension VoiceService {
             AppServices.log.notice("Voice offer from signal version \(offer.version), this Mac speaks \(VoiceSignalFormat.callVersion)")
             return await rejectOffer(header, issue: .relayUnsupported)
         }
+        // 上一通挂了、还在等最后一句交过来：等它收完，不回"正忙"
+        if call?.phase == .closing { for await live in Observations({ [weak self] in self?.call?.isLive == true }) where !live { break } }
         guard call?.isLive != true, remote == nil else {
             await rejectOffer(header, issue: .busy)
             return

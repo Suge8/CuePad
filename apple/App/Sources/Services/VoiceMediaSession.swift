@@ -15,6 +15,8 @@ nonisolated enum VoiceMediaEvent: Equatable, Codable, Sendable {
 }
 
 protocol VoiceMedia: AnyObject {
+    /// 声音在这台设备上
+    var isHere: Bool { get }
     var supportsMute: Bool { get }
     /// 这种声音的通话用的信令版本
     var version: UInt8 { get }
@@ -28,6 +30,7 @@ protocol VoiceMedia: AnyObject {
 }
 
 extension VoiceMedia {
+    var isHere: Bool { true }
     var supportsMute: Bool { true }
     func ready(sounds: Bool) {}
     var version: UInt8 { VoiceSignalFormat.callVersion }

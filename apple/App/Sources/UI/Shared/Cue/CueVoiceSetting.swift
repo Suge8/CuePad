@@ -32,7 +32,21 @@ struct CueVoiceSetting: View {
                 .foregroundStyle(palette.ink2)
             }
         }
+        #if os(macOS)
+        .task(id: mac?.callsWithCodex) { if mac?.callsWithCodex == false { await recheckCodex() } }
+        #endif
     }
+
+    #if os(macOS)
+    /// 他可能刚去终端装好、登好：打开设置时查一遍，切回来再查，能用了选项当场亮起
+    private func recheckCodex() async {
+        let returns = NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification)
+        do {
+            try await services.macAgents.record(redetecting: true)
+            for await _ in returns { try await services.macAgents.record(redetecting: true) }
+        } catch { if !Task.isCancelled { model.fail(error) } }
+    }
+    #endif
 
     private static var codex: LocalizedStringResource { "Codex 实时语音" }
     private static var codexMissing: ChoiceMenu.Section {

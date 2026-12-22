@@ -10,6 +10,7 @@ final class VoiceRemoteMedia: VoiceMedia {
     var onSpeech: (VoiceSpeech) -> Void = { _ in }
     var available = true
     var supportsMute: Bool { false }
+    var isHere: Bool { false }
 
     init(header: VoiceSignalHeader, offer: VoiceOffer, signaling: any VoiceSignaling) {
         leg = VoiceLeg(session: header.session, link: .bound(local: header.recipient, peer: header.sender))

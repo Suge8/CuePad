@@ -23,10 +23,12 @@ final class CodexLine: VoiceLine {
     private var connecting: Task<Void, Never>?
     private var prepared: (call: VoiceWire.Call, access: CodexAccess)?
     private var control: (any VoiceControl)?
-    /// 你开口了、还没交过来的那一回
-    private var unhanded: String?
+    /// 上次交过来之后你又出过声：照本机听到的响声记，服务端要晚 1 秒多才报开口（实测），等它报就漏掉说完就挂的短句
+    private var unhanded = false
+    private var loud = false
+    private var latest: VoiceDelegation?
     private var handed: AsyncStream<Void>.Continuation?
-    /// 话音刚落就挂断，实测 0.4–1.5 秒交到
+    /// 话音刚落就挂断，实测 0.4–1.8 秒交到
     private static let lastWords: Duration = .milliseconds(2500)
 
     init(_ dependencies: Dependencies, session: UUID, media: any VoiceMedia, profile: @escaping () async throws -> CueProfile) {
@@ -60,6 +62,10 @@ final class CodexLine: VoiceLine {
     }
 
     private func heard(_ event: VoiceSound.Event) {
+        if case .level(.input, let loud, _) = event {
+            self.loud = loud
+            if loud { unhanded = true }
+        }
         guard event == .connected else { return received(.sound(event)) }
         guard control == nil, let prepared else { return }
         received(.mark("media"))
@@ -69,7 +75,6 @@ final class CodexLine: VoiceLine {
                 self?.follow(event)
                 received(event)
             case .failure(let closed):
-                self?.unhanded = nil
                 self?.handed?.finish()
                 received(.failed(.closed(closed.reason)))
             }
@@ -78,11 +83,14 @@ final class CodexLine: VoiceLine {
 
     private func follow(_ event: VoiceLineEvent) {
         switch event {
-        case .turn(let id, assistant: false, let done, _): if !done { unhanded = id } else if unhanded == id { unhanded = nil }
-        case .delegation: unhanded = nil
+        case .turn(_, assistant: false, let done, _): unhanded = !done || loud
+        case .delegation(let delegation):
+            // 旧的又交一遍，不是在等的那句
+            if let latest, delegation.repeats(latest) { return }
+            (latest, unhanded) = (delegation, loud)
         default: return
         }
-        if unhanded == nil { handed?.finish() }
+        if !unhanded { handed?.finish() }
     }
 
     func ready(sounds: Bool) { media.ready(sounds: sounds) }
@@ -94,11 +102,13 @@ final class CodexLine: VoiceLine {
 
     func setMuted(_ muted: Bool) async throws { try await media.setMuted(muted) }
 
-    /// 挂断：声音当即关掉。刚说的那句对方还没交过来时，留着控制连接等它，不再收声也会交（实测）
+    /// 挂断：声音当即关掉。刚说的那句对方还没交过来时，留着控制连接等它，不再收声也会交（实测）。
+    /// 手机打来的声音不经这台，不知道有没有刚说的，一律等
     func close() async {
         connecting?.cancel()
         await media.close()
-        if unhanded != nil {
+        loud = false
+        if control != nil, unhanded || !media.isHere {
             let (stream, continuation) = AsyncStream<Void>.makeStream()
             handed = continuation
             _ = try? await VoiceOperationScope().perform(within: Self.lastWords) { for await _ in stream {} }

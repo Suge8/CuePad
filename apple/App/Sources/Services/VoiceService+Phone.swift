@@ -114,35 +114,49 @@ extension VoiceService {
         if notify, case .bound(_, let peer)? = owner.leg.link, let signaling {
             let send = VoiceOperationScope()
             defer { send.end() }
-            do {
-                try await send.perform(within: VoiceTiming.send) {
-                    try await owner.leg.flush(to: peer, signaling: signaling)
-                    try await signaling.sendVoice(.media(signal: .hangup(reason: reason)), session: owner.id, to: peer)
-                }
-            } catch { AppServices.log.error("Voice hangup not sent: \(error.localizedDescription, privacy: .public)") }
+            do { try await send.perform(within: VoiceTiming.send) { try await self.farewell(owner, reason: reason, to: peer, signaling: signaling) } }
+            catch { AppServices.log.error("Voice hangup not sent: \(error.localizedDescription, privacy: .public)") }
         }
         guard phone === owner else { return }
         phone = nil
         muting = false
         phoneEnd = .ended(reason: reason)
         var leftover: [@MainActor () async -> Void] = []
-        if notify, case .relinking(let mac, let until, _)? = owner.leg.link, let signaling {
-            leftover.append { [weak self] in
-                var sent = false
-                await VoiceLeg.reach(mac, until: until, signaling: signaling, done: { sent }) { signaling, peer in
-                    try await owner.leg.flush(to: peer, signaling: signaling)
-                    try await signaling.sendVoice(.media(signal: .hangup(reason: reason)), session: owner.id, to: peer)
-                    sent = true
-                    guard let self, self.session == owner.id, case .ready(let local) = signaling.voiceAvailability else { return }
-                    self.phoneBinding = (owner.id, local, peer)
-                }
-            }
-        }
+        if notify, let mac = owner.leg.link?.peerDevice, let signaling { leftover.append { await self.confirmFarewell(owner, reason: reason, to: mac, signaling: signaling) } }
         if UIApplication.shared.applicationState == .background {
             leftover.append { await self.services.prepareForBackground() }
         }
         guard !leftover.isEmpty else { return }
         Task { await BackgroundWork.run { for work in leftover { await work() } } }
+    }
+
+    /// 当场送的那次，Mac 的回音平常几百毫秒就到
+    private static let replyWait: Duration = .seconds(1)
+
+    private func farewell(_ owner: VoicePhoneSession, reason: VoiceEndReason, to peer: VoiceEndpoint, signaling: any VoiceSignaling) async throws {
+        try await owner.leg.flush(to: peer, signaling: signaling)
+        try await signaling.sendVoice(.media(signal: .hangup(reason: reason)), session: owner.id, to: peer)
+    }
+
+    /// 看到 Mac 也收了尾才算完：写进连接不等于送到，等不到回音就在换到的新连接上重送，重复的由 Mac 按编号丢掉。
+    private func confirmFarewell(_ owner: VoicePhoneSession, reason: VoiceEndReason, to mac: VoiceDeviceID, signaling: any VoiceSignaling) async {
+        var resent = false
+        let over = { [weak self] in
+            guard let self, session == owner.id else { return resent }
+            return switch projection?.phase {
+            case .closing, .ended, .failed: true
+            default: false
+            }
+        }
+        if owner.leg.link?.isBound == true { try? await Task.sleep(for: Self.replyWait) }
+        await VoiceLeg.reach(mac, until: .now + VoiceTiming.resend, signaling: signaling, done: over) { [weak self] signaling, peer in
+            if let self, session == owner.id, case .ready(let local) = signaling.voiceAvailability { phoneBinding = (owner.id, local, peer) }
+            try await self?.farewell(owner, reason: reason, to: peer, signaling: signaling)
+            resent = true
+        }
+        guard !over() else { return }
+        AppServices.log.error("Voice hangup not confirmed by the Mac")
+        if owner.leg.holdsWords, session == owner.id { issue = .ended(.networkFailed) }
     }
 
     func connectionClosed(local: VoiceEndpoint?, peer: VoiceEndpoint?, reason: VoiceEndReason) async {
