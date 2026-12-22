@@ -70,9 +70,9 @@ extension AgentIntegration {
         let environment = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind))
         switch kind.facts.login {
         case .acp(let arguments, let method)?:
-            return try await ACPConnection.authenticate(executable, arguments, environment: environment, method: method)
+            return try await ACPConnection.authenticate(executable, paths.launchArguments(of: kind, arguments), environment: environment, method: method)
         case .arguments(let arguments)?:
-            return try await ChildProcess(executable, arguments, environment: environment, placement: .group, keepErrors: false)
+            return try await ChildProcess(executable, paths.launchArguments(of: kind, arguments), environment: environment, placement: .group, keepErrors: false)
         case nil:
             preconditionFailure("\(kind.name) 只能在它的终端界面里登录")
         }
@@ -96,7 +96,7 @@ extension AgentIntegration {
         }
         let place = directory?.path ?? hosted["HOME"] ?? paths.userHome.path
         let command = ["exec /usr/bin/env"] + carried.sorted { $0.key < $1.key }.map { SessionBrief.shellQuoted("\($0.key)=\($0.value)") }
-            + ([executable.path] + arguments).map(SessionBrief.shellQuoted)
+            + ([executable.path] + paths.launchArguments(of: kind, arguments)).map(SessionBrief.shellQuoted)
         return (["#!/bin/sh", "clear"] + clearing + ["cd \(SessionBrief.shellQuoted(place))", command.joined(separator: " \\\n  ")]).joined(separator: "\n") + "\n"
     }
 
