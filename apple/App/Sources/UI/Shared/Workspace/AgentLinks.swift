@@ -30,6 +30,7 @@ struct AgentDot: View {
             StateDot(shown: SessionShown(status: .delivery(.inTransit(.waking))), side: Self.side)
                 .relaySpot(task: card)
                 .frame(width: 28, height: 28)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("正在开会话")
                 .help("正在开会话")
         } else if let item = agents.items[card] {
