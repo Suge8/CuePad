@@ -151,9 +151,34 @@ struct SyncAccountTests {
         }
     }
 
+    /// 审读：离开前台久了回来，回前台那一声之后、变活跃之前别处先用云（记下他来到这台、门铃接上）碰到过期、起了一次认；
+    /// 变活跃时（`activated`）这次认是回来之后才发的，不该作废另认。
+    @Test
+    func 审读_过期后回前台_变活跃前别处已起了认_变活跃时不另认() async throws {
+        let clock = ManualInstant()
+        let foreground = Foreground(away: false, now: clock.now)
+        let app = start(foreground)
+        let (services, workspace) = (app.services!, Workspace(services: app.services))
+        let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
+        try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
+        foreground.left()
+        clock.advance(by: .seconds(60))
+        foreground.returned()
+        let checks = await cloud.accountChecks
+        await cloud.setAccountDelay(.milliseconds(500))
+        let arrived = try await workspace.createCard(body: "回来时记的", in: Project.defaultID)
+        try await eventually("别处起了认") { await cloud.accountChecks == checks + 1 }
+        await services.handleActivation()
+        try await eventually("传出") { await cloud.saved.contains(name(arrived)) }
+        let after = await cloud.accountChecks
+        #expect(after - checks == 1)
+    }
+
     @Test
     func 挂起前的认账号还在路上_回到前台另认一次() async throws {
-        let app = start()
+        let clock = ManualInstant()
+        let foreground = Foreground(away: false, now: clock.now)
+        let app = start(foreground)
         let (services, workspace) = (app.services!, Workspace(services: app.services))
         let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
         try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
@@ -165,6 +190,9 @@ struct SyncAccountTests {
         await cloud.signIn("另一个账号")
         await cloud.setAccount(.available)
 
+        foreground.left()
+        clock.advance(by: .seconds(60))
+        foreground.returned()
         let began = ContinuousClock.now
         await services.handleActivation()
         #expect(ContinuousClock.now - began < .seconds(5))

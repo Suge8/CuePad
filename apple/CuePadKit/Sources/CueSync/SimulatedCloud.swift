@@ -15,6 +15,8 @@ actor SimulatedCloud: SyncCloud {
   private var account = "simulated"
   private var status: CKAccountStatus? = .available
   private(set) var accountChecks = 0
+  private var accountDelay: Duration?
+  func setAccountDelay(_ delay: Duration?) { accountDelay = delay }
   private var uploadsFail = false
   private var fault: @Sendable (Request) -> Fault? = { _ in nil }
   private var pageSize = Int.max
@@ -74,6 +76,7 @@ actor SimulatedCloud: SyncCloud {
 
   func accountStatus() async -> CKAccountStatus {
     accountChecks += 1
+    if let accountDelay { try? await Task.sleep(for: accountDelay) }
     guard let status else {
       try? await Task.sleep(for: .seconds(3600))
       return .couldNotDetermine

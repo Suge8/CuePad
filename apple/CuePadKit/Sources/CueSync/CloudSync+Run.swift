@@ -142,7 +142,8 @@ final class AccountGate: Sendable {
   private struct State {
     var verdict = Verdict.open
     var issued = 0
-    var latest: Int?
+    /// 在认的那次（最新发出、还没认完的）是第几次、什么时候发出
+    var latest: (seq: Int, began: ContinuousClock.Instant)?
     /// 认下当前账号的那次认在什么时刻发出；还没认下过是 nil（那时还没连上，各路本就不用云）
     var confirmedAt: ContinuousClock.Instant?
     /// 过期之后起的认还没认完：这期间仍算过期，等它的（`CloudSync.renewIfLapsed`）照样等
@@ -178,20 +179,25 @@ final class AccountGate: Sendable {
     let began = foreground.now()
     return state.withLock { state in
       state.issued += 1
-      state.latest = state.issued
+      state.latest = (state.issued, began)
       if closing, state.current(foreground) == .lapsed { state.renewing = true }
       if closing, state.verdict == .open { state.verdict = .checking }
       return Check(gate: self, seq: state.issued, began: began)
     }
   }
 
-  func admits(_ check: Check) -> Bool { check.gate === self && state.withLock { $0.latest == check.seq } }
+  func admits(_ check: Check) -> Bool { check.gate === self && state.withLock { $0.latest?.seq == check.seq } }
+
+  /// 在认的那次是离开前台太久之前发出的（`Foreground.trusts`）：答复是挂起前的账号，或一直不回。回来之后才发出的照常等它。
+  var checkingSinceLapse: Bool {
+    state.withLock { state in state.latest.map { !foreground.trusts(since: $0.began) } ?? false }
+  }
 
   /// `confirmed`：这次认下了账号（还是原来那个、能同步），从它发出的时刻起作数。
   func end(_ check: Check, verdict: Verdict?, confirmed: Bool) -> Bool {
     guard check.gate === self else { return false }
     return state.withLock { state in
-      guard state.latest == check.seq else { return false }
+      guard state.latest?.seq == check.seq else { return false }
       state.latest = nil
       state.renewing = false
       if let verdict { state.verdict = verdict }

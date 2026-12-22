@@ -42,7 +42,8 @@ extension CloudSync {
     spawn(generation) { _ = try? await puller.pull() }
   }
 
-  /// 回到前台（App 的唯一入口）：等着按退避再认的当场再认。iOS 上没登录、受限的与在认的也再认（在认的那次可能是挂起前发出的，答复是挂起前的账号，作废另认）；
+  /// 回到前台（App 的唯一入口）：等着按退避再认的当场再认。iOS 上没登录、受限的也再认；在认的那次是离开太久之前发出的也作废另认（答复是挂起前的账号，或一直不回），
+  /// 回来之后才发出的（回前台那一声之后、变活跃之前别处用云起的）照常等它；
   /// 连着的认下的账号过期了（`AccountGate`，离开前台超过 `Foreground.lapse`）就当场认，不等头一次用云：
   /// App 被挂起期间换的账号，回来时补发的 `CKAccountChanged` 与别的活谁先谁后不定，不认就会把挂起前没传出去的传进新账号。
   /// 没过期的不认：那么短的时间里换不了账号，回前台少两个请求。
@@ -64,9 +65,10 @@ extension CloudSync {
     switch (run.account, trigger) {
     case (.waiting(.retry), _): recheck(generation)
     case (.idle, .activated) where run.gate.current == .lapsed: recheck(generation)
-    case (.waiting(.accountChange), .activated), (.checking, .activated):
+    case (.waiting(.accountChange), .activated):
       if Self.missesAccountChangesWhileInBackground { recheck(generation) }
-    case (.waiting(.accountChange), .networkReturned), (.waiting(.paused), _), (.idle, _), (.checking, .networkReturned): break
+    case (.checking, .activated) where run.gate.checkingSinceLapse: recheck(generation)
+    case (.waiting(.accountChange), .networkReturned), (.waiting(.paused), _), (.idle, _), (.checking, _): break
     }
   }
 
