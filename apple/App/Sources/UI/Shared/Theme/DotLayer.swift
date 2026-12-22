@@ -39,16 +39,16 @@ struct DotLayer {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            page = sequence(first: superview, next: { $0?.superview }).lazy.compactMap { $0 as? UIScrollView }.first
             keepTide()
             setNeedsLayout()
         }
 
         private var displayScale: CGFloat { traitCollection.displayScale }
+        /// 所在的滚动视图，进窗口时找一次：高度每圈都读，每次沿视图树找一遍占到滚动一帧的 6%
+        private weak var page: UIScrollView?
         /// 在所在那一页内容里的高：滚动视图的坐标就是内容坐标
-        private var height: CGFloat {
-            let scroll = sequence(first: superview, next: { $0?.superview }).lazy.compactMap { $0 as? UIScrollView }.first
-            return convert(bounds.origin, to: scroll).y
-        }
+        private var height: CGFloat { convert(CGPoint.zero, to: page).y }
         #else
         override var isFlipped: Bool { true }
 
