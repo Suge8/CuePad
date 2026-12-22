@@ -45,7 +45,7 @@ def inbox(wanted, full):
     files = sorted((f for f in os.listdir(folder) if f != ACTIVITY and not f.endswith(SUMMARY)), reverse=True)
     reports = [r for f in files if f.endswith(".json") and not f.endswith(USAGE) for r in metrickit(f"{folder}/{f}")]
     print(f"{shown(folder)}：诊断 {len(reports)} 份")
-    # 本机的调试与测试实例和正式版同一个 bundle id，系统把它们的崩溃一并送给正式版：没发布过的构建号（没有 mac/、ios/ 标签）只报个数
+    # iOS 上本机的调试与测试实例和正式版同一个 bundle id（Mac 的本机构建在换成 <前缀>.dev 之前也是），系统把它们的崩溃一并送给正式版：没发布过的构建号（没有 mac/、ios/ 标签）只报个数
     released = {t.split("/", 1)[1] for t in subprocess.run(["git", "tag", "-l", "mac/*", "ios/*"], capture_output=True, text=True, cwd=CHECKOUT).stdout.split()}
     build = lambda r: (re.search(r"（(.+?)）", r["app"] or "") or [None, None])[1]
     unreleased = [r for r in reports if build(r) not in released | {None}]
