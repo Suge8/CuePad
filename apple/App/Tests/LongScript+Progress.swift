@@ -76,10 +76,27 @@ extension LongScript {
         后端那 21 个测试也重跑了一遍，都还是绿的。接下来做 /reset 页。
         """
 
-    static func bumpDone(committed: Bool) -> String {
+    static func bumpDone(committed: Bool, redis: Bool) -> String {
+        """
+        补上了：package.json 的版本号 2.3.0 → 2.3.1，CHANGELOG.md 加了一条。
+        \(bumpSection)
+        ```
+        $ npm test
+        Test Suites: 6 passed, 6 total
+        Tests:       46 passed, 46 total
+        $ npm run lint
+        ✔ No problems
+        $ npm run typecheck
+        ✔ tsc --noEmit: 0 errors
+        \(committed ? committedLog(redis: redis) : "")```
+
+        \(committed ? "按你说的连同前面的改动做成了一个本地提交，没有推送" : "和前面的改动一样都还没提交、没有推送")；e2e 按要求没跑。
+        """
+    }
+
+    static var bumpSection: String {
         let today = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
         return """
-            补上了：package.json 的版本号 2.3.0 → 2.3.1，CHANGELOG.md 加了一条。
 
             ```
             $ git diff package.json CHANGELOG.md
@@ -92,20 +109,12 @@ extension LongScript {
             +## 2.3.1 - \(today)
             +### 新增
             +- 登录页「忘记密码」：邮件重置链接 30 分钟有效、只能用一次；同一邮箱一分钟最多发一次
-            $ npm test
-            Test Suites: 6 passed, 6 total
-            Tests:       46 passed, 46 total
-            $ npm run lint
-            ✔ No problems
-            $ npm run typecheck
-            ✔ tsc --noEmit: 0 errors
-            \(committed ? committedLog : "")```
+            ```
 
-            \(committed ? "按你说的连同前面的改动做成了一个本地提交，没有推送" : "和前面的改动一样都还没提交、没有推送")；e2e 按要求没跑。
             """
     }
 
-    static func wrapFollowUp(committed: Bool) -> String {
+    static func wrapFollowUp(committed: Bool, redis: Bool) -> String {
         """
         \(committed ? "提交好了，没有推送" : "按你说的没提交、没有推送")。模板：新的 reset.mjml 用 mj-include 引进 verify.mjml 那套页眉、按钮与页脚，\
         只写自己的标题、正文和按钮文案，所以 git status 里它是新文件、verify.mjml 没改。
@@ -117,17 +126,17 @@ extension LongScript {
         ✔ No problems
         $ npm run typecheck
         ✔ tsc --noEmit: 0 errors
-        \(committed ? committedLog : "")```
+        \(committed ? committedLog(redis: redis) : "")```
 
         e2e 按要求没跑。
         """
     }
 
-    private static let committedLog = """
+    private static func committedLog(redis: Bool) -> String {
+        """
         $ git log -1 --stat --format='%h %s'
         7c41e9a 登录页加忘记密码，版本升到 2.3.1
-         CHANGELOG.md                                |   6 +
-         migrations/20261019_add_password_resets.sql |  12 +
+         CHANGELOG.md                                |   6 +\(redis ? "" : "\n migrations/\(day(-1, "yyyyMMdd"))_add_password_resets.sql |  12 +")
          package.json                                |   2 +-
          src/pages/ForgotPage.tsx                    |  88 +
          src/pages/LoginPage.tsx                     |   6 +-
@@ -139,9 +148,10 @@ extension LongScript {
          tests/auth/reset.test.ts                    |  81 +
          tests/pages/ForgotPage.test.tsx             |  58 +
          tests/pages/ResetPage.test.tsx              |  70 +
-         13 files changed, 697 insertions(+), 3 deletions(-)
+         \(redis ? "12 files changed, 685" : "13 files changed, 697") insertions(+), 3 deletions(-)
 
         """
+    }
 
     static let widgetQuestion = """
         客服挂件怎么改？
@@ -153,7 +163,7 @@ extension LongScript {
         首页查完了：3 个死链。
         - /about/team-2023 → 404（团队页去年改版后换成了 /about/team）
         - 页脚「合作伙伴」链到 partners.example-old.com，域名已过期
-        - 首页博客卡片里的 /blog/launch-week → 404（那篇文章 9 月被删了）
+        - 首页博客卡片里的 /blog/launch-week → 404（那篇文章上个月被删了）
         其余 41 个链接都正常（HEAD 请求 200，或 301 到正确的地址）。只查了首页，等你说查下一页。
         """
 
@@ -179,7 +189,7 @@ extension LongScript {
         ## 按模块
 
         ### 认证（3 处）
-        1. src/auth/session.ts:48 `user.profile.locale` —— profile 在注销流程里可能已经删掉，读 locale 会抛错。线上日志里 9 月有 12 次 "Cannot read properties of undefined (reading 'locale')"，就是这里。
+        1. src/auth/session.ts:48 `user.profile.locale` —— profile 在注销流程里可能已经删掉，读 locale 会抛错。线上日志里上个月有 12 次 "Cannot read properties of undefined (reading 'locale')"，就是这里。
         2. src/auth/tokens.ts:91 `payload.sub` —— 解析失败时 payload 是 undefined，现在靠外层 try/catch 兜住，报的错误信息不对（显示成"令牌过期"）。
         3. src/auth/oauth.ts:133 `account.provider` —— 第三方登录回调里，用户在授权页点了"取消"时 account 为空。
 
@@ -221,7 +231,7 @@ extension LongScript {
     static let securityScan = """
         安全组刚发来的扫描报告，你对一下和依赖那件是不是一回事，不用转给会话。
 
-        【安全组季度扫描 · 演示项目 · 2026-10-20】
+        【安全组季度扫描 · 演示项目 · \(day(0))】
         扫描范围：生产依赖（不含开发依赖）、容器镜像、公开端口、密钥泄露。
 
         一、依赖漏洞（4 项，均为本季度需清零的高危或中危）
@@ -241,7 +251,7 @@ extension LongScript {
         1. .env.example 中仍有 SENDGRID_API_KEY 字段（值为空），不是泄露，但容易让人误以为需要配置。等级：信息。处置：删除该字段。
 
         五、时间要求
-        - 高危：本季度末（12/31）前清零。
+        - 高危：本季度末（\(quarterEnd)）前清零。
         - 中危：下季度末前清零。
         - 低危与信息：自行安排。
 

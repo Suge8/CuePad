@@ -11,7 +11,7 @@ extension CueStore {
 
   private func destination(of leaf: Card, host: String?, fresh: Bool, agent: AgentKind?) throws -> HandOffPlan.Destination {
     if !fresh, let sessionID = leaf.piSessionID {
-      let session = try sessionTarget(sessionID, name: leaf.heading)
+      let session = try sessionTarget(sessionID, name: try label(of: leaf))
       return .session(id: sessionID, title: session.target.name, host: session.host(or: host))
     }
     if !fresh, let session = try continuableSession(for: leaf.id, agent: agent) {
@@ -27,15 +27,15 @@ extension CueStore {
   ) throws -> DeliveryRequest {
     let plan = try handOffPlan(leaf, host: host, fresh: fresh, agent: agent)
     let card = try requireLeaf(plan.leaf)
-    if !fresh, card.piSessionID != nil { throw CueStoreError.alreadyStarted(card.heading) }
+    if !fresh, card.piSessionID != nil { throw CueStoreError.alreadyStarted(try label(of: card)) }
     let said = try handedOff(card) ? [] : said
     let content = (said + [try opening(of: plan.leaf, plan.opensSession)]).filter { !$0.isEmpty }.joined(separator: "\n\n")
     let handoffs = try handoffRequests(for: [plan.leaf])[plan.leaf] ?? []
-    if handoffs.contains(where: { $0.mode == .known(.send) }) { throw CueStoreError.sending(card.heading) }
-    if handoffs.contains(where: { $0.mode == .known(.start) }) { throw CueStoreError.launching(card.heading) }
+    if handoffs.contains(where: { $0.mode == .known(.send) }) { throw CueStoreError.sending(try label(of: card)) }
+    if handoffs.contains(where: { $0.mode == .known(.start) }) { throw CueStoreError.launching(try label(of: card)) }
     switch plan.destination {
     case .session(let sessionID, _, _):
-      return try write { try say(content, to: try sessionTarget(sessionID, name: card.heading), card: card.id, host: host, cue: cue) }
+      return try write { try say(content, to: try sessionTarget(sessionID, name: try label(of: card)), card: card.id, host: host, cue: cue) }
     case .launch(let project, let host):
       let kind = try launchAgent(agent, on: host)
       let key = try model.map { try cueModelKey($0, of: kind, host: host) }

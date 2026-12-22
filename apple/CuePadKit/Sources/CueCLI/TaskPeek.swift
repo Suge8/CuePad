@@ -61,7 +61,7 @@ struct ReplyView {
 
   init(_ message: ChatMessage) {
     let plain = CueFormat.plainText(message.text)
-    text = CueTools.clippedReply(plain) { "(\($0) characters cut from the middle)" }
+    text = CueTools.clippedLong(plain) { "(\($0) characters cut from the middle)" }
     cut = max(0, plain.count - Self.limit)
     at = message.at
   }

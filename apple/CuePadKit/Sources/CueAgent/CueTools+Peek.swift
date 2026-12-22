@@ -66,8 +66,8 @@ extension CueTools {
 
   public static func agentName(_ session: SessionState) -> String { session.agent.known?.name ?? "Agent" }
 
-  /// 超过 `latestReplyLimit` 的回答留开头与结尾、截掉中间，截掉处换成 `note(截掉的字数)` 一行。
-  public static func clippedReply(_ text: String, note: (Int) -> String) -> String {
+  /// 超过 `latestReplyLimit` 的长文（回答、任务正文）留开头与结尾、截掉中间，截掉处换成 `note(截掉的字数)` 一行。
+  public static func clippedLong(_ text: String, note: (Int) -> String) -> String {
     let cut = text.count - latestReplyLimit
     guard cut > 0 else { return text }
     return "\(text.prefix(latestReplyHead))\n\(note(cut))\n\(text.suffix(latestReplyLimit - latestReplyHead))"
@@ -78,15 +78,15 @@ extension CueTools {
     let now = store.timing.now(), left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
     let project = try await store.projects().first { $0.id == detail.task.projectID }?.name
     var lines = [
-      "「\(detail.task.heading)」（\(detail.task.id.shortID)）" + (project.map { " · 项目「\($0)」" } ?? "")
+      "\(try await quoted(detail.task))（\(detail.task.id.shortID)）" + (project.map { " · 项目「\($0)」" } ?? "")
         + (detail.progress.map { " · 子任务 \($0.done)/\($0.total)" } ?? "") + " · " + status(detail.task)
     ]
     let lastUse = Dictionary(detail.leaves.enumerated().compactMap { index, leaf in leaf.session.map { ($0.session.sessionID, index) } }) { _, later in later }
     for (index, leaf) in detail.leaves.enumerated() {
-      var head = leaf.leaf.id == detail.task.id ? "-" : "- 「\(leaf.leaf.heading)」（\(leaf.leaf.id.shortID)）\(status(leaf.leaf))"
+      var head = leaf.leaf.id == detail.task.id ? "-" : "- \(try await quoted(leaf.leaf))（\(leaf.leaf.id.shortID)）\(status(leaf.leaf))"
       if let session = leaf.session, lastUse[session.session.sessionID] != index {
         lines.append(head + " · 会话同后面的一步")
-        if let rest = leaf.leaf.rest { lines.append("  正文：\(CueEnvelope.clip(CueFormat.plainText(rest), 200))") }
+        if let rest = leaf.leaf.rest { lines.append("  正文：\(Self.body(rest))") }
         continue
       }
       if let session = leaf.session {
@@ -99,7 +99,7 @@ extension CueTools {
       lines.append(head)
       if let session = leaf.session { lines += Self.subagentLines(session.session, now: now) }
       let opened = leaf.session.map { Self.opening(in: $0, body: leaf.leaf.body) } ?? false
-      if !opened, let rest = leaf.leaf.rest { lines.append("  正文：\(CueEnvelope.clip(CueFormat.plainText(rest), 200))") }
+      if !opened, let rest = leaf.leaf.rest { lines.append("  正文：\(Self.body(rest))") }
       if let session = leaf.session { lines += Self.conversation(session, opening: opened ? leaf.leaf.body : nil) }
     }
     lines += deliveredLines(try await store.deliverables(of: detail.task.id))
@@ -112,7 +112,9 @@ extension CueTools {
     let left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
     var lines = ["会话「\(session.title)」（\(session.shortID)）· " + Self.sessionHead(detail.session, now: Date(), left: left, tiers: tiers)]
     if !bound.isEmpty {
-      lines.append("绑着：" + bound.map { "「\($0.task.heading)」（\($0.task.id.shortID)）\(status($0.task))" }.joined(separator: "、"))
+      var named: [String] = []
+      for item in bound { named.append("\(try await quoted(item.task))（\(item.task.id.shortID)）\(status(item.task))") }
+      lines.append("绑着：" + named.joined(separator: "、"))
     }
     lines += Self.subagentLines(detail.session, now: Date())
     lines += Self.conversation(detail)
@@ -184,7 +186,7 @@ extension CueTools {
         lines.append("  \(who)\(opens ? "（开工的第一句，即标题与正文）" : "")：\(byCue ? flat(text) : CueEnvelope.clip(text, 300))")
         continue
       }
-      let full = clippedReply(text) { "（中间截掉 \($0) 字；要找其中的话用 memory recall 查那里的词）" }
+      let full = clippedLong(text) { "（中间截掉 \($0) 字；要找其中的话用 memory recall 查那里的词）" }
       lines.append("  \(agent)（最新的回答）：\n" + indented(full))
     }
     if let said = detail.session.pendingTools?.lastSaid?.target {
@@ -195,6 +197,11 @@ extension CueTools {
 
   private static func indented(_ text: String) -> String {
     text.split(separator: "\n", omittingEmptySubsequences: false).map { "    " + $0 }.joined(separator: "\n")
+  }
+
+  /// 正文是之后对照着验收的清单：整段给出，超过 `latestReplyLimit` 才截掉中间并写明截了多少。
+  private static func body(_ rest: String) -> String {
+    clippedLong(CueFormat.plainText(rest)) { "（正文中间截掉 \($0) 字）" }
   }
 
   private static func opening(in detail: CueSessionDetail, body: String) -> Bool {

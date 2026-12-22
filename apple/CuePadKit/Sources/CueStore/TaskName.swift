@@ -29,6 +29,9 @@ public struct TaskName: Sendable, Equatable {
   init(owner: (task: Card, leaf: Card)?, session: String) {
     self.init(task: owner?.task, step: owner?.leaf, session: session)
   }
+
+  /// 照一张卡取的名字（`CueStore.label(of:)`）在字里怎么写：是一步写那一步，是整件事写事的名字，都没有写"没起名的任务"。
+  public var label: String { step ?? (title.isEmpty ? "没起名的任务" : title) }
 }
 
 extension TaskName {
@@ -60,6 +63,9 @@ extension CueStore {
     let launch = try session == nil ? pendingLaunches(of: [task.id])[task.id] : nil
     return TaskName(task: top, step: task, session: session?.title, launch: launch)
   }
+
+  /// Cue 看到的字（工具结果、信封、出错）与交回里一张卡的名字：宿主补的空任务没有标题，名字随会话，不能直接写 `heading`。
+  public func label(of task: Card) throws -> String { try name(of: task).label }
 }
 
 extension SessionState {
