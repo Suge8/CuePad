@@ -5,7 +5,7 @@ import Testing
 
 @Suite(.releasesLibraries, .serialized) @MainActor struct VoiceAudioLifecycleTests {
     final class Media: VoiceMedia {
-        var onEvent: (VoicePeer.Event) -> Void = { _ in }
+        var onEvent: (VoiceSound.Event) -> Void = { _ in }
         var offerGate: VoiceGate?
         var closeGate: VoiceGate?
         var failure: (any Error)?
@@ -84,7 +84,7 @@ import Testing
         var denied = true
         let fixture = try await Fixture(makeMedia: {
             let media = Media()
-            if denied { media.failure = VoicePeerError.microphoneDenied }
+            if denied { media.failure = VoiceSoundError.microphoneDenied }
             return media
         })
         for _ in 0..<2 {

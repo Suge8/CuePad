@@ -21,10 +21,16 @@ nonisolated final class VoiceLevels: Sendable {
         func take() -> Double { Double(value.exchange(0, ordering: .relaxed)) / Double(Int16.max) }
     }
 
-    struct Gate {
+    nonisolated struct Gate {
         static let interval = Duration.milliseconds(50)
-        private static let threshold = 0.02, quietMs = 300
+        /// 静够这么久才报静
+        static let quietMs = 300
+        private static let threshold = 0.02
+        private let step: Int
         private var loud = false, quietFor = 0, span = 0.0
+
+        /// `interval` 是多少毫秒来一次读数
+        init(interval: Int = 50) { step = interval }
 
         mutating func update(_ peak: Double) -> (loud: Bool, peak: Double)? {
             if peak > Self.threshold {
@@ -35,7 +41,7 @@ nonisolated final class VoiceLevels: Sendable {
                 return (true, peak)
             }
             guard loud else { return nil }
-            quietFor += 50
+            quietFor += step
             guard quietFor >= Self.quietMs else { return nil }
             loud = false
             defer { span = 0 }

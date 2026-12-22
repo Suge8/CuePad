@@ -24,7 +24,7 @@ final class VoiceFixture {
         clock?.cancel()
     }
 
-    func start(link: VoiceAudioDevice.Link, levels: VoiceLevels) {
+    func start(link: VoiceAudioLink, levels: VoiceLevels) {
         clock = feed.clock(link: link, levels: levels, downlink: downlink)
     }
 
@@ -59,7 +59,7 @@ final class VoiceFixture {
 
     private static func decode(_ url: URL) throws -> [Int16] {
         let file = try AVAudioFile(forReading: url)
-        let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: VoiceAudioDevice.rate, channels: 1, interleaved: true)!
+        let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: VoiceAudio.rate, channels: 1, interleaved: true)!
         let source = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
         try file.read(into: source)
         guard let converter = AVAudioConverter(from: file.processingFormat, to: target) else { throw CocoaError(.fileReadCorruptFile) }
@@ -78,7 +78,7 @@ final class VoiceFixture {
     }
 
     private nonisolated final class Feed: Sendable {
-        static let frames = Int(VoiceAudioDevice.rate / 100)
+        static let frames = Int(VoiceAudio.rate / 100)
         private struct State {
             var pcm: [Int16] = []
             var at = 0
@@ -102,7 +102,7 @@ final class VoiceFixture {
 
         func recorded() -> [Int16] { state.withLock { $0.recorded } }
 
-        func clock(link: VoiceAudioDevice.Link, levels: VoiceLevels, downlink: Downlink) -> any DispatchSourceTimer {
+        func clock(link: VoiceAudioLink, levels: VoiceLevels, downlink: Downlink) -> any DispatchSourceTimer {
             let clock = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
             clock.setEventHandler { [weak clock] in
                 for _ in 0..<max(1, Int(clock?.data ?? 1)) { self.tick(link: link, levels: levels, downlink: downlink) }
@@ -112,7 +112,7 @@ final class VoiceFixture {
             return clock
         }
 
-        private func tick(link: VoiceAudioDevice.Link, levels: VoiceLevels, downlink: Downlink) {
+        private func tick(link: VoiceAudioLink, levels: VoiceLevels, downlink: Downlink) {
             let frames = UInt32(Self.frames)
             time.mSampleTime += Double(frames)
             time.mHostTime = mach_absolute_time()
@@ -120,7 +120,7 @@ final class VoiceFixture {
             var flags = AudioUnitRenderActionFlags()
             var list = Self.list(output)
             if downlink != .speaker {
-                _ = link.playout(&flags, &time, 0, frames, &list)
+                _ = link.playout(&flags, &time, frames, &list)
                 levels.output.record(UnsafeBufferPointer(output))
             }
             state.withLock { state in
@@ -136,7 +136,7 @@ final class VoiceFixture {
             levels.input.record(UnsafeBufferPointer(input))
             list = Self.list(input)
             flags = []
-            _ = link.deliver(&flags, &time, 1, frames, &list, nil, nil)
+            _ = link.deliver(&flags, &time, frames, &list)
         }
 
         private static func list(_ buffer: UnsafeMutableBufferPointer<Int16>) -> AudioBufferList {

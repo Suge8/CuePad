@@ -12,7 +12,7 @@ import Testing
 }
 
 @MainActor final class FakeVoiceMedia: VoiceMedia {
-    var onEvent: (VoicePeer.Event) -> Void = { _ in }
+    var onEvent: (VoiceSound.Event) -> Void = { _ in }
     var offerGate: VoiceGate?
     var closeGate: VoiceGate?
     var offered = false

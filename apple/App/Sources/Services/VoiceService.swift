@@ -19,7 +19,8 @@ import os
     }
     #if os(macOS)
     var call: VoiceCall?
-    @ObservationIgnored var makeCall: @MainActor (VoiceCall.Dependencies, VoiceRecord) -> VoiceCall = DebugHooks.makeVoiceCall
+    /// 测试与调试在这里换掉 Codex 那头的外部边界
+    @ObservationIgnored var codex: @MainActor (inout CodexLine.Dependencies, VoiceRecord) -> Void = DebugHooks.codexLine
     var session: VoiceSessionID? { call.map { VoiceSessionID($0.session) } }
     @ObservationIgnored var projectionReaders: [VoiceDeviceID: VoiceSignalHeader] = [:]
     @ObservationIgnored var remote: VoiceRemoteMedia?
@@ -110,6 +111,14 @@ import os
         #else
         phone != nil
         #endif
+    }
+
+    var usesSystemVoice: Bool {
+        do { return try services.store.snapshot { try $0.cueProfile() }.value?.callVoice == .system }
+        catch {
+            AppServices.log.error("Voice choice not read, using Codex: \(String(describing: error), privacy: .public)")
+            return false
+        }
     }
 
     var canPreview: Bool { canStart && !isLive }

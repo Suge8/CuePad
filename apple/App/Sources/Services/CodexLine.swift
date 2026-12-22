@@ -1,0 +1,111 @@
+#if os(macOS)
+import CueBridge
+import CueStore
+import Foundation
+
+/// Codex 实时语音：声音走 WebRTC（`VoicePeer`；手机打来的由手机自己连，这边是 `VoiceRemoteMedia`），委派与朗读走控制连接（`VoiceWire`）。
+/// 依次取凭证、建通话、接声音、接控制连接，控制连接说开始了才算接通。
+final class CodexLine: VoiceLine {
+    struct Dependencies {
+        var access: () async throws -> CodexAccess
+        var media: (VoiceSound.Source) -> any VoiceMedia = { VoicePeer(source: $0) }
+        var createCall = VoiceWire.createCall
+        var control: (String, CodexAccess, UUID, @escaping (Result<VoiceLineEvent, VoiceWire.SidebandClosed>) -> Void) -> any VoiceControl = {
+            VoiceWire.Channel(call: $0, access: $1, session: $2, received: $3)
+        }
+    }
+
+    private let dependencies: Dependencies
+    private let media: any VoiceMedia
+    private let session: UUID
+    private let profile: () async throws -> CueProfile
+    private var received: (VoiceLineEvent) -> Void = { _ in }
+    private var connecting: Task<Void, Never>?
+    private var prepared: (call: VoiceWire.Call, access: CodexAccess)?
+    private var control: (any VoiceControl)?
+
+    init(_ dependencies: Dependencies, session: UUID, media: any VoiceMedia, profile: @escaping () async throws -> CueProfile) {
+        self.dependencies = dependencies
+        self.session = session
+        self.media = media
+        self.profile = profile
+    }
+
+    var supportsMute: Bool { media.supportsMute }
+    let readsAhead = false
+
+    func connect(_ received: @escaping (VoiceLineEvent) -> Void) {
+        self.received = received
+        media.onEvent = { [weak self] in self?.heard($0) }
+        connecting = Task { [weak self, dependencies, media, session, profile] in
+            do {
+                let access = try await dependencies.access()
+                try Task.checkCancellation()
+                let offer = try await media.offer()
+                try Task.checkCancellation()
+                let cue = try await profile()
+                try Task.checkCancellation()
+                let call = try await dependencies.createCall(offer, Self.identity(name: cue.name), cue.codexVoice, access, session)
+                try Task.checkCancellation()
+                self?.prepared = (call, access)
+                received(.mark("call usedPercent=\(call.usedPercent.map { "\($0)" } ?? "-")"))
+                try await media.accept(answer: call.answer)
+            } catch { if !Task.isCancelled { received(.failed(Self.failure(error))) } }
+        }
+    }
+
+    private func heard(_ event: VoiceSound.Event) {
+        guard event == .connected else { return received(.sound(event)) }
+        guard control == nil, let prepared else { return }
+        received(.mark("media"))
+        control = dependencies.control(prepared.call.id, prepared.access, session) { [received] result in
+            switch result {
+            case .success(let event): received(event)
+            case .failure(let closed): received(.failed(.closed(closed.reason)))
+            }
+        }
+    }
+
+    func send(_ readout: VoiceReadout) async throws {
+        guard let control else { throw CancellationError() }
+        try await control.send(readout)
+    }
+
+    func setMuted(_ muted: Bool) async throws { try await media.setMuted(muted) }
+
+    func close() async {
+        connecting?.cancel()
+        control?.close()
+        await media.close()
+    }
+
+    private static func failure(_ error: Error) -> VoiceCall.Failure {
+        VoiceCall.log.error("codex voice not connected: \(String(describing: error), privacy: .public)")
+        return switch error {
+        case CodexAccessError.notInstalled: .issue(.codexNotInstalled)
+        case CodexAccessError.signedOut, VoiceWire.Failure.signedOut: .issue(.signedOut)
+        case CodexAccessError.unresponsive: .issue(.codexUnresponsive)
+        case VoiceWire.Failure.notAllowed(let status): .issue(.notAllowed(status: status))
+        case VoiceWire.Failure.server(let status, _): .issue(.server(status: status))
+        case VoiceWire.Failure.malformed: .issue(.server(status: nil))
+        default: VoiceCall.failure(error)
+        }
+    }
+
+    /// 实时模型唯一的一条开发者消息（`initial_items`）：会话的 `instructions` 字段实测不生效（要它只说法语照样说中文、自称 ChatGPT），所以不发。
+    /// 委派与播报靠服务端默认行为；往开发者消息里加规则（#105）或任务、灵感标题作背景（#109）都会让英文建任务不再委派并谎称已办好，背景越长越重，不要加。
+    /// 不给头衔：写成 the user's assistant 时它自称“助手”；把三种问法与 answer as name 换成 when asked about yourself 时，“能做什么”会自称 ChatGPT（#128 对照）。
+    static func identity(name: String) -> String {
+        """
+        You are \(name) in CuePad: you capture the user's ideas, manage their tasks and direct the agents on their Mac. \
+        When asked who you are, your name or what you can do, answer as \(name) with this role, never as an assistant. \
+        Never say you are ChatGPT, OpenAI or any underlying model, and never mention a backend.
+        """
+    }
+}
+
+protocol VoiceControl: AnyObject {
+    func send(_ outgoing: VoiceReadout) async throws
+    func close()
+}
+#endif

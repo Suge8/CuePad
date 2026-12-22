@@ -24,7 +24,7 @@ struct CueHero: View {
         let note = model.failure ?? (model.isOn ? nil : blocked)
         let stacks = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.block)) : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.part))
         let properties = stacks {
-            property(CueVoiceSetting.title, mark: CueVoiceSetting.block(services).map { VoiceBlockDot(issue: $0) }) {
+            property(CueVoiceSetting.title, mark: CueVoiceSetting.block(services, voice: settings.profile.callVoice).map { VoiceBlockDot(issue: $0) }) {
                 CueVoiceSetting(model: model)
             }
             if let running = settings.profile.activeHost, model.isOn, Self.canMove(from: running, among: hosts) {

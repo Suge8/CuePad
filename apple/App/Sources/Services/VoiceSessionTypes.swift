@@ -66,4 +66,6 @@ nonisolated enum VoiceIssue: Error, Equatable, Codable, Sendable {
     /// OpenAI 的通话服务回了错误码；nil 是回了读不懂的内容（`VoiceWire.Failure.malformed`）
     case server(status: Int?)
     case storageUnavailable
+    /// 系统语音：这台设备或这种语言没有系统听写；语言包还在下
+    case speechUnsupported, speechDownloading
 }

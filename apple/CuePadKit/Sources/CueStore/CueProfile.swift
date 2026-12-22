@@ -15,6 +15,9 @@ public struct CueProfile: Equatable, Sendable {
 
   public var callVoice: CueVoice { voice.known ?? .default }
 
+  /// 选了系统语音而对方仍要走 Codex 的（旧版手机打来的）用默认音色
+  public var codexVoice: CueVoice { callVoice == .system ? .default : callVoice }
+
   public func onDuty(_ state: CueState?, hostOnline: Bool) -> Bool { activeHost != nil && hostOnline && state?.state != .known(.error) }
 
   public static let defaultName = "Cue"

@@ -35,15 +35,10 @@ extension VoiceService {
 
     static func issue(for failure: VoiceCall.Failure) -> VoiceIssue {
         switch failure {
-        case .codex(.notInstalled): .codexNotInstalled
-        case .codex(.signedOut), .wire(.signedOut): .signedOut
-        case .codex(.unresponsive): .codexUnresponsive
-        case .wire(.notAllowed(let status)): .notAllowed(status: status)
-        case .wire(.server(let status, _)): .server(status: status)
+        case .issue(let issue): issue
         case .microphoneDenied: .ended(.permissionDenied)
         case .timedOut: .ended(.timedOut)
         case .media(let reason): .ended(reason)
-        case .wire(.malformed): .server(status: nil)
         case .closed, .server, .other: .ended(.controlFailed)
         }
     }

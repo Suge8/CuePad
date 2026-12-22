@@ -29,7 +29,7 @@ extension VoiceService {
             issue = reason
             throw reason
         }
-        let owner = VoicePhoneSession(id: VoiceSessionID(UUID()), local: local, media: makeMedia())
+        let owner = VoicePhoneSession(id: VoiceSessionID(UUID()), local: local, media: usesSystemVoice ? SystemVoiceMedia(source: DebugHooks.phoneVoiceSource) : makeMedia())
         adopt(owner)
         do {
             let profile = try await owner.scope.perform { try await self.services.store.cueProfile() }
@@ -40,7 +40,7 @@ extension VoiceService {
             phoneBinding = (owner.id, local, peer)
             let offer = try await owner.scope.perform { try await owner.media.offer() }
             try await owner.scope.perform {
-                try await signaling.sendVoice(.media(signal: .offer(value: VoiceOffer(sdp: offer))), session: owner.id, to: peer)
+                try await signaling.sendVoice(.media(signal: .offer(value: VoiceOffer(sdp: offer, version: owner.media.version))), session: owner.id, to: peer)
             }
         } catch {
             guard phone === owner, !owner.scope.ended else { return }
@@ -67,6 +67,9 @@ extension VoiceService {
         owner.media.onEvent = { [weak self, weak owner] event in
             guard let self, let owner, self.phone === owner, !owner.scope.ended else { return }
             self.mediaEvent(event, owner: owner)
+        }
+        (owner.media as? SystemVoiceMedia)?.onSpeech = { [weak self, weak owner] speech in
+            owner?.leg.speak(speech, signaling: self?.signaling)
         }
         owner.leg.depart = { [weak self, weak owner] reason in
             guard let self, let owner, self.phone === owner else { return }
@@ -151,7 +154,7 @@ extension VoiceService {
     }
 
     func rebind(_ header: VoiceSignalHeader) {
-        guard let owner = phone, !owner.scope.ended, owner.leg.rebind(header) else { return }
+        guard let owner = phone, !owner.scope.ended, owner.leg.rebind(header, signaling: signaling) else { return }
         phoneBinding = (owner.id, header.recipient, header.sender)
         for (id, wait) in pending where wait.session == owner.id {
             pending[id] = Pending(session: wait.session, peer: header.sender, local: header.recipient, finish: wait.finish)
@@ -191,7 +194,7 @@ extension VoiceService {
             }
         case .media(.answer(let answer)):
             guard !owner.answered else { await end(reason: .protocolRejected); return }
-            guard answer.version == VoiceSignalFormat.callVersion else { return await otherVersion(owner.id) }
+            guard answer.version == owner.media.version else { return await otherVersion(owner.id) }
             owner.answered = true
             do { try await owner.scope.perform { try await owner.media.accept(answer: answer.sdp) } }
             catch {
@@ -199,6 +202,7 @@ extension VoiceService {
                 AppServices.log.error("Voice answer not applied: \(String(describing: error), privacy: .public)")
                 await end(reason: .mediaFailed)
             }
+        case .media(.speech(let number, .say(let text))): if owner.leg.hears(number) { (owner.media as? SystemVoiceMedia)?.say(text) }
         case .media(.hangup(let reason)): await end(reason: reason, notify: false)
         case .media(.resume(let ask)):
             guard ask else { return }
@@ -217,7 +221,7 @@ extension VoiceService {
         issue = .relayUnsupported
     }
 
-    private func mediaEvent(_ event: VoicePeer.Event, owner: VoicePhoneSession) {
+    private func mediaEvent(_ event: VoiceSound.Event, owner: VoicePhoneSession) {
         switch event {
         case .connected:
             owner.leg.connected = true
@@ -231,15 +235,15 @@ extension VoiceService {
             AppServices.log.error("Voice media ended: \(reason.rawValue, privacy: .public)")
             _ = beginEnd(owner, reason: reason)
         case .sample(let side, let peak):
-            if side == .input { inputSamples = Array((inputSamples + [peak]).suffix(VoicePeer.sampleCount)) }
-            else { outputSamples = Array((outputSamples + [peak]).suffix(VoicePeer.sampleCount)) }
+            if side == .input { inputSamples = Array((inputSamples + [peak]).suffix(VoiceSound.sampleCount)) }
+            else { outputSamples = Array((outputSamples + [peak]).suffix(VoiceSound.sampleCount)) }
         case .level(let side, let loud, _): if side == .output { outputActive = loud }
         }
     }
 
     private static func phoneIssue(_ error: Error) -> VoiceIssue {
         switch error {
-        case VoicePeerError.microphoneDenied: .ended(.permissionDenied)
+        case VoiceSoundError.microphoneDenied: .ended(.permissionDenied)
         case VoiceSignalError.unsupported: .relayUnsupported
         case VoiceSignalError.peerUnavailable: .macUnavailable
         case VoiceSignalError.unavailable: .relayUnreachable

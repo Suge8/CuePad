@@ -5,7 +5,7 @@ import { relaySource, issues, securityAdvisory, yourData } from './links';
 type Section = { title: string; body: string[] };
 export type Privacy = { title: string; updated: string; intro: string; sections: Section[]; back: string };
 
-const updated = '2026-12-10';
+const updated = '2026-12-22';
 const facts = 'https://github.com/Suge8/CuePad/blob/main/docs/privacy-facts.md';
 
 export const privacy: Record<Lang, Privacy> = {
@@ -34,13 +34,14 @@ export const privacy: Record<Lang, Privacy> = {
 					`开发者运行一台中转服务器 relay.cue-pad.com，代码<a href="${relaySource}">在仓库里</a>，可以自己架一个。它不写盘，只记一行启动日志；内容只在转发的那一刻待在内存里。它能看到你设备的 IP 地址、一个由你 iCloud 里的密钥算出的房间号（把你自己的几台设备连在一起）、连接时间，以及转发时的实时活动内容。经过它的只有三样：`,
 					'门铃：告诉你的其他设备"iCloud 里有新改动了"，不带内容。',
 					'锁屏与灵动岛：Mac 把实时活动要显示的内容（会话名、等你回答的那句话）经中转交给苹果推送服务（APNs）。这些内容不加密地经过中转；请求必须用你的房间密钥签名。',
-					'语音通话的信令：用你 iCloud 里的密钥在你的设备之间端到端加密，中转读不到。'
+					'语音通话的信令：用你 iCloud 里的密钥在你的设备之间端到端加密，中转读不到。用系统语音从 iPhone 或 iPad 通话时，你说的话和 Cue 的回答也变成文字走这里。'
 				]
 			},
 			{
 				title: '只在你用到某个功能时',
 				body: [
-					'和 Cue 语音通话：你的声音和通话文字记录直接从你说话的那台设备（Mac、iPhone 或 iPad）发到 OpenAI，用你自己的 ChatGPT/Codex 登录。通话由 Mac 用你的 Codex 登录建立，iPhone 或 iPad 经中转的加密信令找到 Mac。',
+					'用 Codex 的声音和 Cue 通话：你的声音和通话文字记录直接从你说话的那台设备（Mac、iPhone 或 iPad）发到 OpenAI，用你自己的 ChatGPT/Codex 登录。通话由 Mac 用你的 Codex 登录建立，iPhone 或 iPad 经中转的加密信令找到 Mac。',
+					'用系统语音和 Cue 通话：听写和朗读都在你说话的那台设备上，声音不出设备。第一次用时向苹果下载听写的语言包。',
 					'你开的会话：你选的 Agent（Claude Code、Codex、Pi、OpenCode、Grok Build、DeepSeek Harness、Antigravity）用你自己的登录或 API 密钥，收到你的提示、附件和它在项目里读的文件。',
 					'在 CuePad 里安装 Agent：向该 Agent 官方安装脚本所在的网站发一次下载请求。',
 					'Mac 版更新：每小时向 GitHub 查一次更新，从那里下载。GitHub 能看到你的 IP 地址和请求里的版本号。',
@@ -99,13 +100,14 @@ export const privacy: Record<Lang, Privacy> = {
 					`The developer runs one server, the relay at relay.cue-pad.com. Its code is <a href="${relaySource}">in the repo</a>, and you can run your own. It writes nothing to disk and logs only its startup line; content exists in memory only while it’s being forwarded. It sees your devices’ IP addresses, a room ID derived from a key in your iCloud (linking your own devices to each other), connection times, and Live Activity content while forwarding it. Only three things pass through it:`,
 					'Doorbells: telling your other devices “there are new changes in iCloud”. No content.',
 					'Lock Screen and Dynamic Island: the Mac sends what the Live Activity shows (session names, the question waiting for you) through the relay to Apple Push Notification service (APNs). This content passes through unencrypted; every request must be signed with your room key.',
-					'Voice call signaling: end-to-end encrypted between your devices with a key from your iCloud. The relay can’t read it.'
+					'Voice call signaling: end-to-end encrypted between your devices with a key from your iCloud. The relay can’t read it. With the system voice, a call from an iPhone or iPad also carries what you said and what Cue answers this way, as text.'
 				]
 			},
 			{
 				title: 'Only when you use a feature',
 				body: [
-					'Voice calls with Cue: your voice and the call transcript go straight from the device you’re talking on (Mac, iPhone or iPad) to OpenAI, under your own ChatGPT/Codex login. The Mac sets up the call with your Codex login; an iPhone or iPad reaches the Mac for that through the relay’s encrypted signaling.',
+					'Voice calls with Cue in a Codex voice: your voice and the call transcript go straight from the device you’re talking on (Mac, iPhone or iPad) to OpenAI, under your own ChatGPT/Codex login. The Mac sets up the call with your Codex login; an iPhone or iPad reaches the Mac for that through the relay’s encrypted signaling.',
+					'Voice calls with Cue in the system voice: dictation and speech run on the device you’re talking on, and the audio never leaves it. The first call downloads a dictation language pack from Apple.',
 					'Sessions you start: the agent you chose (Claude Code, Codex, Pi, OpenCode, Grok Build, DeepSeek Harness, Antigravity), under your own login or API key, receives your prompts, attachments and the files it reads in your project.',
 					'Installing an agent from CuePad: one download request to that agent’s official install script host.',
 					'Mac updates: an hourly check against GitHub, and downloads from there. GitHub sees your IP address and the app version in the request.',

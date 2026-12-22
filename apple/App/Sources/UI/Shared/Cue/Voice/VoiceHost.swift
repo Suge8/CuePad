@@ -213,6 +213,8 @@ extension VoiceIssue {
         case .server(let status?): "OpenAI 的通话服务出错（\(status)），稍后再试"
         case .server(nil): "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新"
         case .storageUnavailable: "通话记录暂不可用，请检查 Mac 上的资料库"
+        case .speechUnsupported: "这台设备没有你这种语言的系统听写，换用 Codex 的声音"
+        case .speechDownloading: "系统正在下载听写要用的语言包，下完再打就好"
         }
     }
 
@@ -224,8 +226,8 @@ extension VoiceIssue {
         case .ended(.permissionDenied): .microphoneSettings
         case .server(let status?) where !Self.interfaceChanged(status): .start
         case .server: nil
-        case .ended, .codexUnresponsive: .start
-        case .codexNotInstalled, .signedOut, .cueUnavailable, .macUnavailable, .relayUnreachable, .relayUnsupported, .busy, .notAllowed, .storageUnavailable: nil
+        case .ended, .codexUnresponsive, .speechDownloading: .start
+        case .codexNotInstalled, .signedOut, .cueUnavailable, .macUnavailable, .relayUnreachable, .relayUnsupported, .busy, .notAllowed, .storageUnavailable, .speechUnsupported: nil
         }
     }
 }

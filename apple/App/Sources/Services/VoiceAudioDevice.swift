@@ -8,27 +8,21 @@ import WebRTCAudioDevice
 
 /// WebRTC 这一侧的音频设备：声音由 `VoiceAudio` 的引擎进出，这里只把格式与两块实时回调交给它。
 /// 协议方法在 WebRTC 的工作线程上调；开始、停止只记下：没开始时 WebRTC 自己出静音、丢上行（`ObjCAudioDeviceModule`）。
-nonisolated final class VoiceAudioDevice: NSObject, RTCAudioDevice, Sendable {
-    /// 下行固定这个格式；上行跟麦克风的硬件采样率（声源是文件时也用这个）。WebRTC 内部再重采样。
-    static let rate = 48_000.0
-
-    struct Link: @unchecked Sendable {
-        let playout: RTCAudioDeviceGetPlayoutDataBlock
-        let deliver: RTCAudioDeviceDeliverRecordedDataBlock
-    }
-
+nonisolated final class VoiceAudioDevice: NSObject, RTCAudioDevice, VoiceAudioPort, Sendable {
     /// WebRTC 的这个代理本就在各线程上调。
     private struct Delegate: @unchecked Sendable { let value: any RTCAudioDeviceDelegate }
     private struct State {
         var delegate: Delegate?
-        var inputRate = VoiceAudioDevice.rate
+        var inputRate = VoiceAudio.rate
         var playoutReady = false, playing = false, recordingReady = false, recording = false
     }
     private let state = Mutex(State())
 
     /// 建第一份 RTCPeerConnection 时 WebRTC 在工作线程上同步调 `initialize(with:)`（实测，工厂建好时还没有），之后到 `terminateDevice` 前都在。
-    var link: Link? {
-        state.withLock { state in state.delegate.map { Link(playout: $0.value.getPlayoutData, deliver: $0.value.deliverRecordedData) } }
+    var link: VoiceAudioLink? {
+        guard let delegate = state.withLock({ $0.delegate?.value }) else { return nil }
+        let playout = delegate.getPlayoutData, deliver = delegate.deliverRecordedData
+        return VoiceAudioLink(playout: { playout($0, $1, 0, $2, $3) }, deliver: { deliver($0, $1, 1, $2, $3, nil, nil) })
     }
 
     /// 引擎按新硬件格式重建后、开始前调：WebRTC 先换好缓冲，实时回调此后可能换线程。
@@ -49,7 +43,7 @@ nonisolated final class VoiceAudioDevice: NSObject, RTCAudioDevice, Sendable {
     var inputIOBufferDuration: TimeInterval { 0.01 }
     var inputNumberOfChannels: Int { 1 }
     var inputLatency: TimeInterval { 0 }
-    var deviceOutputSampleRate: Double { Self.rate }
+    var deviceOutputSampleRate: Double { VoiceAudio.rate }
     var outputIOBufferDuration: TimeInterval { 0.01 }
     var outputNumberOfChannels: Int { 1 }
     var outputLatency: TimeInterval { 0 }

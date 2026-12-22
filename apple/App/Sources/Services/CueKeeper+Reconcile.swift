@@ -45,7 +45,7 @@ extension CueKeeper {
                 }
                 guard let shift else { return nil }
                 let ids = pending.map(\.id)
-                let said = CueEnvelope.delivered(pending, files: store.files, imagesAsFiles: !shift.brain.seesImages)
+                let said = CueEnvelope.delivered(pending, spoken: spoken, files: store.files, imagesAsFiles: !shift.brain.seesImages)
                 let images = await images(in: pending, for: shift.brain)
                 let related = try await CueTools(store: store).related(to: CueEnvelope.asked(pending))
                 if shift.turn != nil {

@@ -67,7 +67,7 @@ extension VoiceFlowTests {
         }
         let oldEvent = fixture.received
         fixture.media.closeGate = gate.stream
-        if kind == "failure" { oldEvent?(.success(.error("连接已中断"))) }
+        if kind == "failure" { oldEvent?(.success(.failed(.server("连接已中断")))) }
         else { fixture.call.hangUp() }
         try await eventually("关闭停在设备边界") { fixture.media.closing }
         #expect(fixture.call.isLive)
@@ -84,7 +84,7 @@ extension VoiceFlowTests {
         fixture.access = access
         accessGate.continuation.finish()
         try await fixture.connect()
-        oldEvent?(.success(.error("旧连接迟到错误")))
+        oldEvent?(.success(.failed(.server("旧连接迟到错误"))))
         oldEvent?(.success(.delegation(.init(id: "late-after-reconnect", turn: nil, text: "旧连接迟到请求"))))
         fixture.received?(.success(.usage(audioMs: 9876)))
         try await eventually("新连接已消费旧事件之后的屏障") { fixture.call.audioMs == 9876 || fixture.call.phase.isFailure }

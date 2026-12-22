@@ -9,6 +9,15 @@ enum DebugHooks {
     nonisolated static let args = DebugArgs.launch
     #endif
 
+    /// 系统语音不真听写，听到响声就当说了这句（`-CuePadVoiceTranscript`）：模拟器上没有系统听写。
+    static var voiceTranscript: String? {
+        #if DEBUG
+        args.voiceOpts.transcript
+        #else
+        nil
+        #endif
+    }
+
     /// 调试画面钉住的 Cue 此刻（`-CuePadCueNow` 起来就钉、`-CuePadCueCycle` 轮流换，`DebugScene.pinned`）：钉着就不随库变。
     static var cueNow: CueNow? {
         #if DEBUG

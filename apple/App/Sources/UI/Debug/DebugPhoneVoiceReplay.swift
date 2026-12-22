@@ -151,13 +151,13 @@ enum DebugPhoneVoiceReplay {
     private static func samples(_ voice: VoiceService, count: Int) async throws {
         for index in 0..<count {
             let peak = 0.12 + 0.65 * abs(sin(Double(index) * 0.47))
-            voice.inputSamples = Array((voice.inputSamples + [peak]).suffix(VoicePeer.sampleCount))
+            voice.inputSamples = Array((voice.inputSamples + [peak]).suffix(VoiceSound.sampleCount))
             try await Task.sleep(for: .milliseconds(50))
         }
     }
 
     final class Media: VoiceMedia {
-        var onEvent: (VoicePeer.Event) -> Void = { _ in }
+        var onEvent: (VoiceSound.Event) -> Void = { _ in }
         func offer() async throws -> String { throw VoiceSignalError.unsupported }
         func accept(answer: String) async throws { throw VoiceSignalError.unsupported }
         func setMuted(_ muted: Bool) async throws { }

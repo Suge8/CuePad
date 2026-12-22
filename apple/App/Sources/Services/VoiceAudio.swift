@@ -5,7 +5,7 @@ import os
 import UIKit
 #endif
 
-/// 一通电话的声音，经 `VoiceAudioDevice` 接到 WebRTC；主线程开关，停了不复用。声源是 `VoiceFixture` 时上行由它送，下行看它的 `downlink`；
+/// 一通电话的声音，接到哪里由 `VoiceAudioPort` 定（WebRTC 或系统听写与朗读）；主线程开关，停了不复用。声源是 `VoiceFixture` 时上行由它送，下行看它的 `downlink`；
 /// iOS 的音频会话与中断照常（中断与后台因此能在模拟器上验，`DebugScene+PhoneVoiceCall`）。
 /// 麦克风走 AVAudioEngine，打开系统的语音处理（回声消除、降噪、自动增益），WebRTC 自己的那套关掉（`VoicePeer`）。
 /// iOS 的音频会话只经 `VoiceAudioSession`：`start` 拿到、`stop` 交还，`start` 半途失败也交还。会话被系统收走即结束（`audioInterrupted`），
@@ -16,13 +16,15 @@ import UIKit
 final class VoiceAudio {
     /// 一次渲染的帧数上限：引擎默认 4096，留余量。
     nonisolated private static let maximumFrames = 16_384
-    let device = VoiceAudioDevice()
+    /// 下行固定这个采样率；上行跟麦克风的硬件采样率（声源是文件时也用这个），接的那头自己重采样。
+    nonisolated static let rate = 48_000.0
+    private let device: any VoiceAudioPort
     private let fixture: VoiceFixture?
     private let levels = VoiceLevels()
     private var engine: AVAudioEngine?
     private var microphone: AVAudioSinkNode?
     private static let restartLimit = (count: 5, within: Duration.seconds(2))
-    private var events: (VoicePeer.Event) -> Void = { _ in }
+    private var events: (VoiceSound.Event) -> Void = { _ in }
     private var watching: [Task<Void, Never>] = []
     private var metering: Task<Void, Never>?
     private var gates = (input: VoiceLevels.Gate(), output: VoiceLevels.Gate())
@@ -30,15 +32,16 @@ final class VoiceAudio {
     private var session: VoiceAudioSession?
     private var visibility: [any NSObjectProtocol] = []
     #endif
-    private static let log = Logger(subsystem: AppIdentity.id, category: "voice")
+    static let log = Logger(subsystem: AppIdentity.id, category: "voice")
 
-    init(source: VoicePeer.Source) {
+    init(source: VoiceSound.Source, port: any VoiceAudioPort) {
+        device = port
         if case .fixture(let fixture) = source { self.fixture = fixture } else { fixture = nil }
     }
 
-    func start(_ events: @escaping (VoicePeer.Event) -> Void) throws {
+    func start(_ events: @escaping (VoiceSound.Event) -> Void) throws {
         self.events = events
-        guard let link = device.link else { throw VoicePeerError.unavailable }
+        guard let link = device.link else { throw VoiceSoundError.unavailable }
         do {
             #if os(iOS)
             session = try VoiceAudioSession { [weak self] in self?.events(.ended(.audioInterrupted)) }
@@ -71,9 +74,9 @@ final class VoiceAudio {
         #endif
     }
 
-    private func run(_ link: VoiceAudioDevice.Link) throws {
+    private func run(_ link: VoiceAudioLink) throws {
         if let fixture, fixture.downlink != .speaker {
-            device.reconfigured(inputRate: VoiceAudioDevice.rate)
+            device.reconfigured(inputRate: Self.rate)
             return fixture.start(link: link, levels: levels)
         }
         try build(link)
@@ -133,7 +136,7 @@ final class VoiceAudio {
     #endif
 
     /// iOS 开语音处理会让引擎自停、新建的又自停而循环，所以重开同一台；Mac 新建引擎才跟随换掉的设备，同一台重开在 Mac 上没验证过。
-    private func restart(_ engine: AVAudioEngine, link: VoiceAudioDevice.Link) throws -> Double {
+    private func restart(_ engine: AVAudioEngine, link: VoiceAudioLink) throws -> Double {
         #if os(iOS)
         try start(engine, link: link)
         #else
@@ -142,7 +145,7 @@ final class VoiceAudio {
     }
 
     @discardableResult
-    private func build(_ link: VoiceAudioDevice.Link) throws -> Double {
+    private func build(_ link: VoiceAudioLink) throws -> Double {
         engine?.stop()
         microphone = nil
         let engine = AVAudioEngine()
@@ -159,9 +162,9 @@ final class VoiceAudio {
         return try start(engine, link: link)
     }
 
-    /// 麦克风这一路按此刻的硬件格式重接（换格式后旧连接的格式不再成立，收声节点按格式取声道），告诉 WebRTC 新采样率，再开。返回上行采样率。
-    private func start(_ engine: AVAudioEngine, link: VoiceAudioDevice.Link) throws -> Double {
-        var inputRate = VoiceAudioDevice.rate
+    /// 麦克风这一路按此刻的硬件格式重接（换格式后旧连接的格式不再成立，收声节点按格式取声道），告诉接的那头新采样率，再开。返回上行采样率。
+    private func start(_ engine: AVAudioEngine, link: VoiceAudioLink) throws -> Double {
+        var inputRate = Self.rate
         if fixture == nil {
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
@@ -171,7 +174,7 @@ final class VoiceAudio {
             // 声道数不必一致（4 对 2 照常开）。放声侧的硬件格式此时读作 0 声道，声道数取它现接的。
             // 只在 Mac 改接：iOS 真机按现有接法已接通，这样改接没在真机上验过。
             let channels = engine.outputNode.inputFormat(forBus: 0).channelCount
-            guard let speaker = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: channels) else { throw VoicePeerError.unavailable }
+            guard let speaker = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: channels) else { throw VoiceSoundError.unavailable }
             try engine.link(engine.mainMixerNode, to: engine.outputNode, format: speaker)
             #endif
             if let microphone { engine.detach(microphone) }
@@ -231,12 +234,12 @@ final class VoiceAudio {
     }
     #endif
 
-    nonisolated private static let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: VoiceAudioDevice.rate, channels: 1, interleaved: true)!
+    nonisolated private static let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true)!
 
-    nonisolated private static func speaker(link: VoiceAudioDevice.Link, levels: VoiceLevels) -> AVAudioSourceNode {
+    nonisolated private static func speaker(link: VoiceAudioLink, levels: VoiceLevels) -> AVAudioSourceNode {
         AVAudioSourceNode(format: format) { silence, timestamp, frames, buffers in
             var flags = AudioUnitRenderActionFlags()
-            let status = link.playout(&flags, timestamp, 0, frames, buffers)
+            let status = link.playout(&flags, timestamp, frames, buffers)
             guard status == noErr, let data = buffers.pointee.mBuffers.mData else { return status }
             levels.output.record(UnsafeBufferPointer(start: data.assumingMemoryBound(to: Int16.self), count: Int(frames)))
             silence.pointee = ObjCBool(flags.contains(.unitRenderAction_OutputIsSilence))
@@ -244,7 +247,7 @@ final class VoiceAudio {
         }
     }
 
-    nonisolated private static func microphone(format: AVAudioFormat, link: VoiceAudioDevice.Link, levels: VoiceLevels) -> AVAudioSinkNode {
+    nonisolated private static func microphone(format: AVAudioFormat, link: VoiceAudioLink, levels: VoiceLevels) -> AVAudioSinkNode {
         let scratch = Scratch()
         let stride = format.isInterleaved ? Int(format.channelCount) : 1
         return AVAudioSinkNode { timestamp, frames, buffers in
@@ -257,7 +260,7 @@ final class VoiceAudio {
             var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(
                 mNumberChannels: 1, mDataByteSize: UInt32(count * 2), mData: UnsafeMutableRawPointer(scratch.samples.baseAddress)))
             var flags = AudioUnitRenderActionFlags()
-            return link.deliver(&flags, timestamp, 1, UInt32(count), &list, nil, nil)
+            return link.deliver(&flags, timestamp, UInt32(count), &list)
         }
     }
 
