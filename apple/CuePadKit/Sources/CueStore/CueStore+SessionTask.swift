@@ -96,7 +96,12 @@ extension CueStore {
   /// 宿主不在线时，各台都只认有名的那件，空的不出卡、不计数、不算归属（`taskOnBoard`）。
   // INDEXED BY：emptyTask 里的 parentID IS NULL 在 SQLite 看来是等值条件，不指定就沿 cards_parentID 翻全部顶层卡（5000 张卡约 2 ms，
   // taskOnBoard 每次读取要算好几遍），挂会话的卡只有几张
+  // 是视图、不是拼进语句的一段：这段定义自己套了五层子查询，原样嵌进 `taskOnBoard`，读任务的语句再套上几层就超出 iOS 26 上
+  // SQLite 的解析栈（`SQLite.init`；项目页取任务那条要 107 层）。视图的定义单独解析，不算进用它的语句。
+  // 是临时视图：定义跟着代码走，各连接开库时自己建（`CueStore.init`），不进库的结构、不用迁移。要在迁移之后建：改列名时 SQLite 把所有视图
+  // 重新核对一遍，视图指着的表或列那时还没有，迁移就失败。
   static let shadowedEmptyTasks = """
+    CREATE TEMP VIEW shadowedEmptyTasks AS
     SELECT e.id FROM cards e INDEXED BY cards_piSessionID WHERE e.piSessionID IS NOT NULL AND e.todoAt IS NOT NULL AND e.completedAt IS NULL AND e.deletedAt IS NULL
       AND e.archivedAt IS NULL AND \(emptyTask("e")) AND NOT \(sessionOwnsItself("e.piSessionID"))
     """
@@ -105,7 +110,7 @@ extension CueStore {
   /// `shadowedEmptyTasks`，读一条会话、一件有名的事时多半用不上它。
   static func notShadowed(_ alias: String?) -> String {
     let c = alias.map { "\($0)." } ?? ""
-    return "(\(c)piSessionID IS NULL OR \(c)parentID IS NOT NULL OR \(ownContent(body: "\(c)body", pinned: "\(c)isPinned")) OR \(c)id NOT IN (\(shadowedEmptyTasks)))"
+    return "(\(c)piSessionID IS NULL OR \(c)parentID IS NOT NULL OR \(ownContent(body: "\(c)body", pinned: "\(c)isPinned")) OR \(c)id NOT IN (SELECT id FROM shadowedEmptyTasks))"
   }
 
   /// 这条会话自成一件事，挂着它的空任务就是它那件事：没有有名的事（空任务之外的，含步骤）挂着它没做完，最近离开它的有名的事
@@ -128,7 +133,7 @@ extension CueStore {
   ///   （与读取处 `sessionOwners` 挑的同一件），其余解绑，卡还在、只是不再挂这条会话；
   /// - 还挂着几件空的（只来自旧数据）：留归属的那件，其余收走。
   func tidyTasks(of sessionID: String) throws {
-    let shadowed = try db.query("SELECT id FROM (\(Self.shadowedEmptyTasks)) WHERE id IN (SELECT id FROM cards WHERE piSessionID = ?)", [sessionID]) {
+    let shadowed = try db.query("SELECT id FROM shadowedEmptyTasks WHERE id IN (SELECT id FROM cards WHERE piSessionID = ?)", [sessionID]) {
       $0.uuid(0)
     }
     for id in shadowed { try dropEmptyTask(id) }

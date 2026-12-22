@@ -42,6 +42,9 @@ struct ReviewWidgetVersionTests {
         try await Task.sleep(for: .seconds(1.5))
         let shown = Snapshots.read(DefaultProjectSnapshot.self, from: snapshots)?.cards.map(\.title)
         #expect(shown?.first == "丙", "推送叫醒后落盘的是 \(afterWake ?? "无")；放开挡板 1.5 秒后快照：\(shown ?? [])")
+        // 挡板那个任务攥着这条用例的 TestApp：取消之后等它真的结束再走，不然收尾查"TestApp 释放了没有"时它可能还没退完
+        blocker.cancel()
+        _ = await blocker.result
     }
 
     /// 守护作者那一层本来要防的：推送叫醒自己读了新的一份并落盘之后，共用读取早先读的一份（号更小）才交到，不该把快照顶回旧的。

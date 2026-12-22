@@ -120,6 +120,10 @@ final class SQLite {
       throw SQLiteError(message: message, sql: "open \(path)")
     }
     sqlite3_busy_timeout(handle, 5000)
+    // iOS 26 自带的 SQLite（26.5 模拟器上是 3.51.0）解析栈固定 100 层，子查询套到第 12 层就报 parser stack overflow；27 起（3.54.0）上限 2500、可调。
+    // macOS 26 没有机器实测，按同一代处理。各系统一律按 100 算（两版模拟器上逐层量过：27 上设成 100，与 26 在同一层失败）：
+    // 不然套得深的语句只在旧系统上坏，开发机与测试都看不出来。旧版不认这个上限、调用无效，它本来就是 100。最低系统升到 27 后这一行可以删。
+    sqlite3_limit(handle, SQLITE_LIMIT_PARSER_DEPTH, 100)
     // 授权回调在编译每条语句时（含 exec）被问：记下 `checkOut` 编译的语句读哪些表；删我们的表的行一律逐行删。
     // 不带 WHERE 的整表删除本会走截断优化，那样更新钩子不触发，这次提交就记不到这张表，读它的订阅不被叫醒（清掉同步数据时实测）。
     // 对 DELETE 返回 SQLITE_IGNORE 只关掉截断优化、照删（SQLite 的 DELETE 文档）；但 DROP TABLE、DROP TRIGGER 也会问一次 DELETE，
