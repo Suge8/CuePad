@@ -56,7 +56,7 @@ final class LiveRemote {
 
     /// 还没问到过 Mac 的这个会话为什么问不出去；`.asking` 是中转还在连（第一次连接还没出结果、在取密钥），nil 是问出去了或问到过。
     /// 中转要这个 iCloud 账号的密钥才连得上：没登录、受限、iCloud 确定答了暂时不可用时取密钥一直等着，先说 iCloud。
-    /// 账号没认成（`.accountUnconfirmed`）不算：iOS 每次回前台都重新认一遍，没网时这一认必失败。
+    /// 账号没认成（`.accountUnconfirmed`）不算：iOS 离开前台久了再回来要重新认一遍，没网时这一认必失败。
     /// 没网时中转取密钥前就在等账号，一次都没连、也就没失败过：不等它，直接说没网。
     func unreached(_ sessionID: String) -> LiveTrouble? {
         guard unasked.contains(sessionID) else { return nil }

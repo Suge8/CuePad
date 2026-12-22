@@ -8,7 +8,7 @@ nonisolated protocol SyncControlling: Sendable {
     @discardableResult func syncNow() async throws -> SyncPullResult
     func send(recordNames: Set<String>) async -> Bool
     func push() async
-    /// 回到前台：iOS 上再认一次账号（挂起期间换的账号可能没有通知），Mac 只提前等着退避的那次（`CloudSync.activated`）
+    /// 回到前台：iOS 上离开前台久了就再认一次账号（挂起期间换的账号可能没有通知），Mac 只提前等着退避的那次（`CloudSync.activated`）
     func activated() async
     func resolve(_ resolution: SyncResolution) async throws
     func eraseEverything() async throws

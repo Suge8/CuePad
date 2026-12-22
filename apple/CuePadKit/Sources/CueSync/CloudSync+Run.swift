@@ -122,7 +122,8 @@ extension Foreground {
 }
 
 /// 账号闸门：同步的各路（拉、传、文件、门铃密钥）用云之前都问它（`SyncCoordinator.canSync`）。认账号时关上，认下了才开；
-/// 开着而认下它之后离开前台太久（`Foreground.trusts`）算过期（`lapsed`），问到的那一路叫一声（`lapses`），由同步起一次认（`CloudSync.recheckIfLapsed`）。
+/// 开着而认下它之后离开前台太久（`Foreground.trusts`）算过期（`lapsed`），问到的那一路叫一声（`lapses`），由同步起一次认（`CloudSync.recheckIfLapsed`）；
+/// 回到前台时过期了也当场认（`CloudSync.activated`）。「挂起期间换了账号要先认出来」只在这里定。
 final class AccountGate: Sendable {
   struct Check: Sendable {
     fileprivate let gate: AccountGate

@@ -90,7 +90,9 @@ struct SyncAccountTests {
     #if os(iOS)
     @Test
     func 挂起期间换了账号没收到通知_回到前台先认出来_旧数据不传() async throws {
-        let app = start()
+        let clock = ManualInstant()
+        let foreground = Foreground(away: false, now: clock.now)
+        let app = start(foreground)
         let (services, workspace) = (app.services!, Workspace(services: app.services))
         let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
         try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
@@ -98,9 +100,12 @@ struct SyncAccountTests {
         await cloud.setUploadsFail(true)
         let pending = try await workspace.createCard(body: "挂起前没传出去的", in: Project.defaultID)
         await services.upload(pending.id)
+        foreground.left()
+        clock.advance(by: .seconds(60))
         await cloud.signIn("另一个账号")
         await cloud.setUploadsFail(false)
 
+        foreground.returned()
         await services.handleActivation()
         try await eventually("认出新账号、要你决定") { services.syncing.state.status == .needsDecision(.accountSwitched) }
         await services.upload(pending.id)
