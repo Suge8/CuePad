@@ -57,10 +57,8 @@ struct ReplyBlock: View {
             RoundProcess(tools: tools, took: took, session: session, message: id, fadesIn: fadesIn)
             MarkdownText(source: text, notes: notes, reveal: newest ? .newest : .landed).equatable()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                #if os(iOS)
                 .contentShape(.rect)
-                .contextMenu { actions }
-                #endif
+                .roundMenu(actions)
                 .padding(.top, tools?.items.contains { $0.kind == .said } == true ? RoundProcess.apart : 0)
         }
         .roundBar(actions, bar, newest: newest)

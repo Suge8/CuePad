@@ -45,7 +45,7 @@ struct CueSays: View {
                 if let task { CueTaskLine(task: task, message: message) }
             }
             .modifier(CueSaysSurface(card: card, joined: joined))
-            .contextMenu { if Acts.platform == .menu || bar == nil { actions } }
+            .roundMenu(actions)
         }
         .roundBar(actions, bar, newest: reveal == .newest)
         #if os(iOS)

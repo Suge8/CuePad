@@ -36,11 +36,18 @@ struct MessageBar: View {
 private struct BarButton: ButtonStyle {
     let height: CGFloat
 
+    #if os(iOS)
+    /// iOS 把点按区再往外放宽 10 点（模拟器上量的）：往下让到放宽后也不碰上面最后一行字，不然按那行字成了按钮。底下本来就空着
+    private static let lowered = (ControlSize.target - MessageBar.height) / 2 + 10 - MessageBar.above
+    #else
+    private static let lowered: CGFloat = 0
+    #endif
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .frame(width: ControlSize.target, height: ControlSize.target + height - MessageBar.height)
             .modifier(PressFeedback(pressed: configuration.isPressed, kind: .button))
-            .contentShape(.rect)
+            .contentShape(Rectangle().offset(y: Self.lowered))
     }
 }
 
@@ -48,10 +55,25 @@ extension View {
     /// 一轮最后一条回复下面的那一排，靠左
     func roundBar(_ actions: MessageActions, _ reveal: BarReveal?, newest: Bool) -> some View { modifier(RoundBar(actions: actions, reveal: reveal, newest: newest)) }
 
+    /// 长按或右键的菜单，与 `roundBar` 只留一条路：那一排出着就不出菜单。挂在里面那块字上，不挂在整条上：经过里的话有自己的菜单，抬起的也只该是这块字
+    func roundMenu(_ actions: MessageActions) -> some View { modifier(RoundMenu(actions: actions)) }
+
     #if os(macOS)
     /// 自己那句下面靠右的一排，指针移上去才显：落在它与下一条之间已有的空里，不占高
     func gapBar(_ actions: MessageActions?) -> some View { modifier(GapBar(actions: actions)) }
     #endif
+}
+
+extension EnvironmentValues {
+    /// 这条回复底下那一排出没出：没有它的（一轮中间的）、还没收尾的都算没出
+    @Entry fileprivate var barOut = false
+}
+
+private struct RoundMenu: ViewModifier {
+    let actions: MessageActions
+    @Environment(\.barOut) private var barOut
+
+    func body(content: Content) -> some View { content.contextMenu { if !barOut { actions } } }
 }
 
 private struct RoundBar: ViewModifier {
@@ -73,11 +95,11 @@ private struct RoundBar: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let waits = reveal == .waiting || revealing
+        let out = reveal != nil && reveal != .waiting && !revealing
         // 藏着的一颗钮都不建，只留位置：一段对话里藏着几十颗，逐字说话时多 4.5% 的指令。旁白指不到，它开着时全摆出来
-        let shown = !waits && (reveal == .always || hovering || voiceOver)
+        let shown = out && (reveal == .always || hovering || voiceOver)
         VStack(alignment: .leading, spacing: 0) {
-            content.onPreferenceChange(StillRevealing.self) { [$revealing] in $revealing.wrappedValue = $0 }
+            content.environment(\.barOut, out).onPreferenceChange(StillRevealing.self) { [$revealing] in $revealing.wrappedValue = $0 }
             if reveal != nil {
                 ZStack(alignment: .leading) {
                     if shown { MessageBar(actions: actions) }
