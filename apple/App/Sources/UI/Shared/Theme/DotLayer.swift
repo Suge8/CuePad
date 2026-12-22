@@ -39,6 +39,7 @@ struct DotLayer {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            keepTide()
             setNeedsLayout()
         }
 
@@ -58,6 +59,7 @@ struct DotLayer {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            keepTide()
             needsLayout = true
         }
 
@@ -73,7 +75,7 @@ struct DotLayer {
         }
         #endif
 
-        /// 换样子、换色时旧的淡掉、新的淡入。摆放留到排版：状态一变行也常跟着挪，那时才知道它落在哪。
+        /// 换样子、换色时旧的淡掉、新的淡入；放哪、画多大等排版（`place`）。
         func show(_ look: DotLook, color: Color.Resolved, plays: Bool) {
             guard look != self.look || color != self.color || plays != self.plays else { return }
             if self.look != nil, look != self.look || color != self.color {
@@ -88,6 +90,7 @@ struct DotLayer {
                 phasedAt = nil
             }
             (self.look, self.color, self.plays) = (look, color, plays)
+            keepTide()
             #if os(iOS)
             setNeedsLayout()
             #else
@@ -104,14 +107,44 @@ struct DotLayer {
             grid.contents = strip.image
             grid.contentsRect = look.frame(look.cycle.rest)
             CATransaction.commit()
-            guard plays, let loop = strip.loop else { return }
-            let height = look == .tide ? height : 0
-            guard phasedAt != height else { return }
-            phasedAt = height
-            let turned = loop.copy() as! CAKeyframeAnimation
-            turned.timeOffset = look.lag(at: height)
-            _ = LoopLayer.Host.loop(turned, on: grid, frameRate: look.frameRate)
+            phase()
         }
+
+        /// 按此刻的高定相；没挪过就不动。返回有没有重挂
+        @discardableResult fileprivate func phase() -> Bool {
+            guard plays, let look, window != nil else { return false }
+            let height = look == .tide ? height.rounded() : 0
+            guard phasedAt != height, let loop = look.loop else { return false }
+            phasedAt = height
+            loop.timeOffset = look.lag(at: height)
+            _ = LoopLayer.Host.loop(loop, on: grid, frameRate: look.frameRate)
+            return true
+        }
+
+        private func keepTide() {
+            if plays, look == .tide, window != nil { Tide.shared.hosts.insert(self) } else { Tide.shared.hosts.remove(self) }
+        }
+    }
+}
+
+/// 在放潮汐的那几颗，相位一直跟着各自此刻的高。
+/// 行挪了位置（懒加载的行放到位、重排、上面插进一行），里面的视图收不到通知；而位置只在主线程跑过一圈后才会变，
+/// 所以每圈末尾、Core Animation 提交之后对一遍。界面静着时主线程不转，这里也不跑。
+private final class Tide {
+    static let shared = Tide()
+    var hosts: Set<DotLayer.Host> = []
+
+    private init() {
+        /// Core Animation 的提交是这个次序，排在它后面
+        let commit = 2_000_000
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, commit + 1) { _, _ in
+            MainActor.assumeIsolated {
+                var moved = false
+                for host in Tide.shared.hosts where host.phase() { moved = true }
+                if moved { CATransaction.flush() }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 }
 
@@ -126,7 +159,6 @@ private struct DotStrip {
 
     let side: CGFloat
     let image: CGImage
-    let loop: CAKeyframeAnimation?
 
     private static var made: [Key: DotStrip] = [:]
 
@@ -134,7 +166,7 @@ private struct DotStrip {
         let key = Key(look: look, color: color, cells: cells, pixels: Int(DotField.cell * scale))
         if let strip = made[key] { return strip }
         let strip = DotStrip(
-            side: CGFloat(cells) * DotField.cell, image: DotField.strip(look, color: color, cells: cells, pixels: key.pixels, frames: 0..<look.cycle.frames), loop: look.loop)
+            side: CGFloat(cells) * DotField.cell, image: DotField.strip(look, color: color, cells: cells, pixels: key.pixels, frames: 0..<look.cycle.frames))
         made[key] = strip
         return strip
     }
