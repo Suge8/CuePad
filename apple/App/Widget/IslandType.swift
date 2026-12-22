@@ -6,12 +6,12 @@ nonisolated enum IslandType {
     /// 紧凑态右位的钟定宽（放得下 "59:59"）：岛的右缘不随秒数伸缩，过一小时收字号。系统给一侧 52pt 上下，再宽就挤掉状态栏的图标。
     static let clockWidth: CGFloat = 44
     static let rowClockWidth: CGFloat = 36
-    static let marker = Font.system(size: 12, weight: .semibold)
+    static let marker: CGFloat = 12
     static let narrowSide: CGFloat = 28
-    static let narrowMarker: CGFloat = 9
+    static let narrowMarker: CGFloat = 10
     static let narrowNumberHeight: CGFloat = 17
     static let reading = Font.system(size: 28, weight: .bold, design: .rounded)
-    static let readingGlyph = Font.system(size: 17, weight: .bold)
+    static let readingMark: CGFloat = 20
     static let clock = Font.system(size: 28, weight: .bold, design: .rounded)
     /// 大钟前那个词（"已等""已忙"）
     static let clockWord = Font.system(size: 13, weight: .bold)
@@ -19,6 +19,8 @@ nonisolated enum IslandType {
     static let chipClockWidth: CGFloat = 38
     static let question = Font.system(size: 16, weight: .bold)
     static let row = Font.system(size: 15, weight: .medium)
+    /// 展开态与锁屏那张卡里一行前后的记号
+    static let rowMark: CGFloat = 14
     static let rowTail = Font.system(size: 14, weight: .semibold, design: .rounded)
 
     // 锁屏那张卡：系统封顶 160pt 高，字号钉死，不随动态字体放大（放大了排不下，被裁掉的是最后几行）。
@@ -29,7 +31,6 @@ nonisolated enum IslandType {
     static let posterHeadWord = Font.system(size: 17, weight: .bold)
     static let posterRow = Font.system(size: 14.5, weight: .semibold)
     static let posterTime = Font.system(size: 14.5, weight: .semibold, design: .rounded)
-    static let posterGlyph = Font.system(size: 13, weight: .semibold)
     static let posterTick = Font.system(size: 20, weight: .bold)
     static let posterTimeWidth: CGFloat = 42
 }

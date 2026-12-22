@@ -119,8 +119,8 @@ extension CueChange.Kind {
     var icon: Icon {
         switch self {
         case .settled: .session
-        case .waitingForUser: SessionShown(status: .asking).icon
-        case .failed: SessionShown(status: .failed(.other)).icon
+        case .waitingForUser: .waiting
+        case .failed: .failure
         case .undelivered: .undelivered
         case .done: .complete
         case .stalled: .relayStalled

@@ -55,7 +55,7 @@ private struct TripMark: View {
                         Button(MessageMenu.Item.remove.title, icon: MessageMenu.Item.remove.icon, role: .destructive, action: undelivered.remove)
                     }
                 } label: {
-                    StateGlyph.undelivered
+                    UndeliveredMark()
                 }
                 .menuStyle(.button).buttonStyle(PressStyle(.inline))
                 #if os(macOS)

@@ -98,7 +98,6 @@ enum InkSymbols {
         "cue.picked",
         "cue.ended",
         "cue.gone",
-        "cue.interrupted",
         "cue.spring",
         "cue.relay",
         "cue.relay.stalled",

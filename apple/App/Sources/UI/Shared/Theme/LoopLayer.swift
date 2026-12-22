@@ -173,18 +173,20 @@ struct LoopLayer {
             }
         }
 
-        /// 挂一条常驻循环：退到后台再回来时不被系统摘掉；最高 `frameRate` 帧；起点按全局时钟对齐到周期的整数倍，
+        /// 挂一条常驻循环：退到后台再回来时不被系统摘掉；最高 `frameRate` 帧；起点都是层时间的零点，
         /// 同屏同一种循环（两只头像的眨眼、一列心电线）同相——各从自己建出来那一刻起跳的话，两只头像各眨各的，读成两个角色。
-        static func loop(_ animation: CAAnimation, on layer: CALayer, key: String = "loop") -> CALayer {
+        /// 不把此刻换算成层时间来对齐：iOS 在启动时给窗口的根层设一个 `timeOffset`（实测 −0.13 秒），之前挂上的与之后挂上的就差开了。
+        static func loop(_ animation: CAAnimation, on layer: CALayer, frameRate: Float = LoopLayer.frameRate) -> CALayer {
             animation.repeatCount = .infinity
             animation.isRemovedOnCompletion = false
-            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
-            let now = CACurrentMediaTime()
-            let period = animation.duration * (animation.autoreverses ? 2 : 1)
-            animation.beginTime = layer.convertTime(now, from: nil) - now.truncatingRemainder(dividingBy: period)
-            layer.add(animation, forKey: key)
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: frameRate, preferred: frameRate)
+            animation.beginTime = zero
+            layer.add(animation, forKey: "loop")
             return layer
         }
+
+        /// `beginTime` 写 0 是"加上的那一刻"，不是零点（同 `AVCoreAnimationBeginTimeAtZero`）
+        private static let zero: CFTimeInterval = 1e-100
     }
 }
 

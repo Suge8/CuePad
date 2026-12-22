@@ -9,12 +9,11 @@ struct BoardNow: View {
     @LoopsPlay private var plays
 
     static let maxMoving = 8
-    private static let mark: CGFloat = 8
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if let shown = pulse.shown {
-                StateDot(shown: shown, size: Self.mark)
+                StateDot(shown: shown)
                 BoardWord(pulse: pulse).layoutPriority(1)
             }
             if let handoff = pulse.handoff {

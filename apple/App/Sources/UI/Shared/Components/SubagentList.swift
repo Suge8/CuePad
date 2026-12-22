@@ -50,7 +50,7 @@ struct SubagentRoster: View {
     private func row(_ agent: SubagentState) -> some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             HStack(spacing: Note.spacing) {
-                StateDot(shown: agent.shown, size: 6).noteGlyph()
+                StateDot(shown: agent.shown, side: 10).noteGlyph()
                 MetaLine(alignment: .center, spacing: Note.spacing, gap: Spacing.item) {
                     Text("\(Text(agent.name).foregroundStyle(palette.ink2)) \(agent.role)\(agent.model.map { model in Text("\(Dotted.separator)\(BrandMark.label(.model(reference: model), ModelName.short(model)))") } ?? Text(verbatim: ""))")
                         .foregroundStyle(palette.ink3)

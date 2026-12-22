@@ -30,6 +30,7 @@ extension DebugScene {
         }
         Task { await phoneVoiceCallIfAsked(workspace) }
         if args.noAsks { await settleAsks(services.store) }
+        await seedCrowd(services)
         await IslandBench.run(services)
         holdForLiveActivity()
         if args.driveOpts.bench == "interact" {
@@ -40,6 +41,9 @@ extension DebugScene {
         presetColumns(services.settings)
         await presetRail(workspace)
         if let prepare = entry?.prepare { await running("摆画面") { try await prepare(workspace, project) } }
+        #if os(macOS)
+        await seedCrowd(services)
+        #endif
         await presetBeside(workspace)
         presetDrawers(workspace)
         await presetSpeech(workspace)
@@ -112,6 +116,7 @@ extension DebugScene {
             { await boardTourIfAsked(services.store) },
             { await stepTourIfAsked(services.store) },
             { await cycleIfAsked(services) },
+            { await stateTourIfAsked(services.store) },
             { launchArtIfAsked() },
         ]
         #if os(macOS)

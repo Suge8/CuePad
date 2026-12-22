@@ -51,6 +51,8 @@ nonisolated struct DebugArgs: Decodable {
     let connected: Bool
     /// `-CuePadCrashSheet YES`（配 `-CuePadSampleCrash YES`）：直接打开诊断摘要，导出的摘要写在库目录的 summary.txt
     let crashSheet: Bool
+    /// `-CuePadCrowd <个数>`：默认项目里再写这么多条都在工作的会话（`DebugScene+Crowd.swift`）
+    let crowd: Int
     /// `-CuePadCue shut`：收起右边的 Cue
     let cue: String?
     /// `-CuePadDemo YES`：库为空（只有默认项目）时写入演示数据

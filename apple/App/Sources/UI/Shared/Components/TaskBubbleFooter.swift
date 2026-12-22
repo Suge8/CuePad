@@ -102,7 +102,7 @@ private struct AgentStrip: View {
         BubbleStrip(mark: session.agent.known?.mark.image ?? Image(.terminal), markLabel: session.agentMark) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(spacing: Spacing.glyph) {
-                    StateDot(shown: shown, size: BubbleMetrics.dot).relaySpot(session: session.sessionID, row: .task)
+                    StateDot(shown: shown, side: BubbleMetrics.dot).relaySpot(session: session.sessionID, row: .task)
                     Text(look.title).font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
                 }
                 if let handoff = workspace.handoff(of: session, shown: shown) {

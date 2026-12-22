@@ -285,11 +285,7 @@ private struct SessionPaneMarks: View {
             if let head = GitHeads.shared.known[session.sessionID] { branch(head).transition(.opacity) }
             #endif
             if ended {
-                HStack(spacing: Spacing.tight) {
-                    Image(.ended).readerHidden(true)
-                    Text(SessionShown(status: .ended).label)
-                }
-                .font(Typography.caption).foregroundStyle(palette.ink3).lineLimit(1).fixedSize()
+                EndedNote().font(Typography.caption).lineLimit(1).fixedSize()
                 .padding(.trailing, PaneCell.pad)
                 .transition(.opacity)
             }
