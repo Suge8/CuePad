@@ -49,6 +49,8 @@ struct CueVoicePresentation {
     }
 
     let activity: Activity
+    /// 在手机上打：这台 Mac 只标一句，不当自己在通话
+    var elsewhere = false
     let muted: Bool
     let samples: () -> [CGFloat]
     let canMute: Bool
@@ -67,11 +69,12 @@ struct CueVoicePresentation {
     }
 
     var active: Bool { activity != .idle && activity != .ended && activity != .failed }
+    var activeHere: Bool { active && !elsewhere }
     var needsAttention: Bool { !issues.isEmpty }
     var hasDetails: Bool { active || !issues.isEmpty || !readings.isEmpty }
 
     var title: LocalizedStringResource {
-        muted && activity == .listening ? "麦克风已静音" : activity.title
+        elsewhere && active ? "正在另一台设备上通话" : muted && activity == .listening ? "麦克风已静音" : activity.title
     }
 }
 

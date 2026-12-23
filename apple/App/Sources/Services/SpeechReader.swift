@@ -43,9 +43,6 @@ final class SpeechReader {
         changed(true)
     }
 
-    /// 只在念着时停得住：念完或停下就放开（`ended`），不留到下一段
-    func hold(_ held: Bool) { port.hold(held && isReading) }
-
     func stop() {
         guard isReading else { return }
         watching?.cancel()
@@ -58,7 +55,6 @@ final class SpeechReader {
 
     private func ended() {
         watching = nil
-        port.hold(false)
         changed(false)
     }
 

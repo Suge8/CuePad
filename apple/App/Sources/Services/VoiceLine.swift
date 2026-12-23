@@ -4,6 +4,8 @@ import Foundation
 /// 替 Cue 听和说的那一头，一通电话一份、不复用：听到的整句话经 `delegation` 交上来，回复经 `send` 交下去念。
 /// `VoiceCall` 只管请求、回复与结局，不认得对面是谁：Codex 实时语音是 `CodexLine`，系统语音是 `SystemLine` 与手机来电的 `RemoteSystemLine`。
 protocol VoiceLine: AnyObject {
+    /// 声音在这台上；不在的是手机打来的
+    var isHere: Bool { get }
     var supportsMute: Bool { get }
     /// 回复边写边念（写完一句交一句）；不然等整条写完
     var readsAhead: Bool { get }

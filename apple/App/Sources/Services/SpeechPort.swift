@@ -10,7 +10,6 @@ nonisolated final class SpeechPort: VoiceAudioPort {
         var muted = false
         var speech: [Int16] = []
         var at = 0
-        var held = false
     }
     /// 取的人每 40 ms 来一次，留一秒；取的人停了就丢新的，不在实时线程上扩容
     private static let capacity = 96_000
@@ -23,7 +22,7 @@ nonisolated final class SpeechPort: VoiceAudioPort {
             guard let out = buffers.pointee.mBuffers.mData?.assumingMemoryBound(to: Int16.self) else { return noErr }
             let count = Int(frames)
             let given = state.withLock { state in
-                let given = state.held ? 0 : min(count, state.speech.count - state.at)
+                let given = min(count, state.speech.count - state.at)
                 state.speech.withUnsafeBufferPointer { if given > 0 { out.update(from: $0.baseAddress! + state.at, count: given) } }
                 state.at += given
                 return given
@@ -67,9 +66,6 @@ nonisolated final class SpeechPort: VoiceAudioPort {
             state.speech += samples
         }
     }
-
-    /// 停在原处，放开就从那里接着念
-    func hold(_ held: Bool) { state.withLock { $0.held = held } }
 
     func silence() { state.withLock { ($0.speech, $0.at) = ([], 0) } }
 }

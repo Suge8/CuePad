@@ -38,6 +38,7 @@ final class CodexLine: VoiceLine {
         self.profile = profile
     }
 
+    var isHere: Bool { media.isHere }
     var supportsMute: Bool { media.supportsMute }
     let readsAhead = false
 
@@ -108,7 +109,7 @@ final class CodexLine: VoiceLine {
         connecting?.cancel()
         await media.close()
         loud = false
-        if control != nil, unhanded || !media.isHere {
+        if control != nil, unhanded || !isHere {
             let (stream, continuation) = AsyncStream<Void>.makeStream()
             handed = continuation
             _ = try? await VoiceOperationScope().perform(within: Self.lastWords) { for await _ in stream {} }
