@@ -16,7 +16,7 @@ nonisolated enum MessageMenu {
         switch kind {
         case .reply:
             #if os(iOS)
-            [[.copy, .selectText, .annotate, .share], [.saveAsIdea]]
+            [[.copy, .annotate, .share], [.saveAsIdea]]
             #else
             [[.copy, .share], [.saveAsIdea]]
             #endif
@@ -31,6 +31,11 @@ nonisolated enum MessageMenu {
         case .unconfirmed: [[.copy]]
         }
     }
+}
+
+nonisolated extension MessageMenu.Item {
+    /// 一排里旁边写着字的：没有公认的图形
+    var worded: Bool { self == .annotate }
 }
 
 extension MessageMenu.Item {
@@ -65,9 +70,9 @@ extension MessageMenu.Item {
         switch self {
         case .copy: .copy
         case .selectText: .selectText
-        case .annotate: .said
+        case .annotate: .annotate
         case .share: .share
-        case .saveAsIdea: .saveAsIdea
+        case .saveAsIdea: .idea
         case .editAgain: .write
         case .resend: .retry
         case .remove: .remove

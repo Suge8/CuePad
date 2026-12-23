@@ -21,7 +21,10 @@ struct MessageBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(MessageMenu.sections(for: actions.kind).flatMap(\.self), id: \.self) { MessageAction(item: $0, message: actions, inBar: true) }
+            ForEach(MessageMenu.sections(for: actions.kind).flatMap(\.self), id: \.self) { item in
+                let action = MessageAction(item: item, message: actions, inBar: true)
+                if item.worded { action.labelStyle(Worded()) } else { action }
+            }
         }
         .labelStyle(.iconOnly).font(Self.font)
         .buttonStyle(BarButton(height: height))
@@ -30,6 +33,16 @@ struct MessageBar: View {
         .padding(.horizontal, -Self.bleed)
         .accessibilityElement(children: .contain)
         .transition(.opacity)
+    }
+}
+
+private struct Worded: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Spacing.tight) {
+            configuration.icon
+            configuration.title.font(Typography.meta).lineLimit(1).fixedSize()
+        }
+        .padding(.horizontal, MessageBar.bleed)
     }
 }
 
@@ -47,7 +60,7 @@ private struct BarButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: ControlSize.target, height: reach)
+            .frame(minWidth: ControlSize.target).frame(height: reach)
             .modifier(PressFeedback(pressed: configuration.isPressed, kind: .button))
             .contentShape(.rect)
     }

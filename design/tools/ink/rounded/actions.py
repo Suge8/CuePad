@@ -7,9 +7,9 @@ from .shared import box, moved, ring, smooth
 NAMES = (
     "settings", "sidebar.right", "clear", "sweep", "chevron.up", "chevron.right", "chevron.down", "chevron.left",
     "done.pre", "reopen", "restore", "clock", "indent", "outdent", "link", "folder.remove", "pin", "unpin",
-    "conflict", "deck", "share", "save", "pencil", "write", "choose", "puzzle", "tick", "plane.done",
+    "conflict", "deck", "share", "pencil", "write", "choose", "puzzle", "tick", "plane.done",
     "arrow.up", "arrow.down", "ring.down", "ring.stop", "ring.play", "ring.plus", "badge.down",
-    "hand", "mac", "photo", "photos", "select", "window.play", "doc.blank", "wrench",
+    "hand", "mac", "photo", "photos", "select", "annotate", "window.play", "doc.blank", "wrench",
     "branch", "flame", "eye", "power", "mail", "tag", "keyboard", "sun", "wave", "bubble.text", "bubble.dots",
     "mic", "mic.off", "speaker", "phone", "external", "pointer", "enlarge", "shrink",
 )
@@ -89,9 +89,9 @@ def centerlines(name):
         rectangle(-10,-9,3,5,2.5); rectangle(-3,-4,10,10,2.5)
     elif name == "deck":
         rectangle(-9,-2,9,10,2.5); line((-8,-6),(8,-6)); line((-5,-10),(5,-10))
-    elif name in ("share","save"):
+    elif name == "share":
         line((-9,1),(-9,9),(9,9),(9,1),radius=2.5)
-        arrow(name=="save",y=-3,size=6)
+        arrow(y=-3,size=6)
     elif name in ("pencil","write"):
         closed.append(poly([(-9,9),(-7,3),(5,-9),(10,-4),(-2,8)],[1.6,1.6,1.6,1.6,1.6],True))
         line((2,-6),(7,-1))
@@ -122,9 +122,13 @@ def centerlines(name):
         line((-8,5),(-2,-1),(3,4),(6,1),(10,5),radius=1.6)
         if name == "photos": line((4,-11),(-11,-11),(-11,4),radius=2.5)
     elif name == "select":
-        line((-8,-9),(-3,-9)); line((-5.5,-9),(-5.5,9)); line((-8,9),(-3,9))
-        line((3,-9),(8,-9)); line((5.5,-9),(5.5,9)); line((3,9),(8,9))
-        line((-1,0),(1,0))
+        # 选中一段字：一个字夹在两支选择手柄之间，手柄的圆头一上一下，同系统选字时的样子
+        line((-9.5,-9),(-9.5,9)); line((9.5,-9),(9.5,9))
+        line((-4.5,6),(0,-6),(4.5,6)); line((-2.8,2),(2.8,2))
+    elif name == "annotate":
+        # 批注：几行字，末一行旁边一支笔
+        line((-10,-9),(9,-9)); line((-10,-2),(-1,-2)); line((-10,5),(-5,5))
+        closed.append(poly([(-2,11),(-0.8,5.8),(7,-2),(11.5,2.5),(3.7,10.2)],[1.6,1.6,1.6,1.6,1.6],True))
     elif name == "keyboard":
         rectangle(-11,-7,11,7,2.5)
         for x in (-6,0,6): line((x,-2),(x,-1))
@@ -193,6 +197,7 @@ def centerlines(name):
 
 
 def fills(name,w):
+    if name == "select": return [disc((-9.5,-9),w), disc((9.5,9),w)]
     if name == "bubble.dots": return [disc((x,-1),w*.5) for x in (-5,0,5)]
     if name in ("photo","photos"): return [disc((4,-2),w*.6)]
     if name == "ring.stop": return [rpoly([(-3,-3),(3,-3),(3,3),(-3,3)],[1.6]*4)]

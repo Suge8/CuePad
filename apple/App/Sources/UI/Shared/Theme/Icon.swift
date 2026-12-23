@@ -28,7 +28,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case alertsPending, alertsOn, alertsOff
     case complete, reopen, restore, undo, start, add, indent, outdent, link
     case projects, folder, unbindFolder, pin, unpin, emptyTrash
-    case copy, share, saveAsIdea, write, rename, close, remove, clear, more
+    case copy, share, annotate, write, rename, close, remove, clear, more
     case forward, back, expand, collapse, choose, conflict
     case help, duplicate
     case send, save, checked, stop, endSession, wakeSession, handOff, delivered, retry, toLatest, fetching, renew
@@ -117,7 +117,7 @@ nonisolated enum Icon: Hashable, Sendable {
         case .conflict, .duplicate: .ink("conflict")
         case .help: .ink("question")
         case .share: .ink("share")
-        case .saveAsIdea: .ink("save")
+        case .annotate: .ink("annotate")
         case .write: .ink("write")
         case .rename, .editFile: .ink("pencil")
         case .choose: .ink("choose")

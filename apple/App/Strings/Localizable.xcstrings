@@ -25659,18 +25659,18 @@
         }
       }
     },
-    "选中一段，在菜单里点“批注”" : {
+    "选中一段，复制或批注" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Select text, then choose “Comment”"
+            "value" : "Select text to copy or comment"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选中一段，在菜单里点“批注”"
+            "value" : "选中一段，复制或批注"
           }
         }
       }

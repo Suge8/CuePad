@@ -67,9 +67,7 @@ struct ReplyBlock: View {
 
     private var actions: MessageActions {
         #if os(iOS)
-        MessageActions(
-            text: text, kind: .reply, session: MessageSession(session),
-            selectText: replyText.map { open in { open(id, .select) } }, annotate: replyText.map { open in { open(id, .annotate) } })
+        MessageActions(text: text, kind: .reply, session: MessageSession(session), annotate: replyText.map { open in { open(id) } })
         #else
         MessageActions(text: text, kind: .reply, session: MessageSession(session))
         #endif

@@ -14,9 +14,9 @@ extension EnvironmentValues {
 
 struct ReplyTextOpener: Equatable {
     let session: UUID
-    let open: (UUID, ReplyTextSheet.Purpose) -> Void
+    let open: (UUID) -> Void
 
-    func callAsFunction(_ entry: UUID, _ purpose: ReplyTextSheet.Purpose) { open(entry, purpose) }
+    func callAsFunction(_ entry: UUID) { open(entry) }
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.session == b.session }
 }
@@ -30,7 +30,6 @@ private struct ReplyNoteLayer: ViewModifier {
 
     struct Opened: Identifiable {
         let entry: UUID
-        let purpose: ReplyTextSheet.Purpose
         var id: UUID { entry }
     }
 
@@ -41,21 +40,19 @@ private struct ReplyNoteLayer: ViewModifier {
                 edit = services.settings.editReplyNote(id, in: session)
                 return .handled
             })
-            .environment(\.replyText, ReplyTextOpener(session: session) { opened = Opened(entry: $0, purpose: $1) })
+            .environment(\.replyText, ReplyTextOpener(session: session) { opened = Opened(entry: $0) })
             .noteDialog($edit, session: session, order: messages.map(\.id))
             .sheet(item: $opened) { opened in
                 if let message = messages.first(where: { $0.id == opened.entry }) {
-                    ReplyTextSheet(message: message, purpose: opened.purpose, session: session, order: messages.map(\.id))
+                    ReplyTextSheet(message: message, session: session, order: messages.map(\.id))
                 }
             }
     }
 }
 
+/// 一条回复的字：选中一段，复制或批注
 struct ReplyTextSheet: View {
-    enum Purpose { case select, annotate }
-
     let message: ChatMessage
-    let purpose: Purpose
     let session: UUID
     let order: [UUID]
     @Environment(AppServices.self) private var services
@@ -65,7 +62,7 @@ struct ReplyTextSheet: View {
     var body: some View {
         let runs = MarkdownText.proseTexts(message.text)
         let notes = services.settings.replyNotes(for: session).filter { $0.entry == message.id }
-        TextSheet(title: purpose == .annotate ? "批注" : "选择文本", hint: purpose == .annotate ? "选中一段，在菜单里点“批注”" : nil) {
+        TextSheet(title: "批注", hint: "选中一段，复制或批注") {
             SelectableText(
                 text: runs.joined(separator: SelectableText.runGap), ink: palette.ink,
                 notes: SelectableText.Notes(
