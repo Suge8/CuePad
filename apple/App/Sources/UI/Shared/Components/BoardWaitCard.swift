@@ -2,7 +2,8 @@ import CueStore
 import SwiftUI
 
 /// 等你列一件任务一张卡（`TaskBoard.Held`）：标题是任务名，它在问你的每一步一块（步骤名、问的那句），块与块之间一道发丝线；
-/// 别的步骤还在跑时，最后一块写一行"那一步 · 在做什么"。点卡进最先等你的那一步，点其余的块进各自的会话。
+/// 别的步骤还在跑时，最后一块写一行"那一步 · 在做什么"。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），
+/// 每一块的状态字各着自己的色。点卡进最先等你的那一步，点其余的块进各自的会话。
 struct BoardWaitCard: View {
     let held: TaskBoard.Held
     let project: Project?
@@ -15,7 +16,7 @@ struct BoardWaitCard: View {
                 BoardWaitFace(held: held).frame(maxHeight: row ? .infinity : nil, alignment: .top)
                 BoardWaitFoot(held: held, project: project)
             }
-            .padding(.vertical, BoardCardMetrics.pad).boardCard(.waiting)
+            .padding(.vertical, BoardCardMetrics.pad).boardCard(lit: workspace.shown(held.asks[0].agent))
             .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
         }
         .contextMenu { menu }
@@ -112,11 +113,8 @@ private struct BoardWaitAsk: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             if let step = ask.agent.name(at: workspace.services.speech).step { BoardStep(step, ink: palette.ink) }
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                StateDot(shown: workspace.shown(ask.agent))
-                Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                    .lineLimit(row ? 1 : Self.lines).multilineTextAlignment(.leading)
-            }
+            Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
+                .lineLimit(row ? 1 : Self.lines).multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)

@@ -334,7 +334,7 @@ private struct BoardPile: View {
             }
             .font(TaskMetrics.lineFont).emphasis(TaskBoard.Column.done.titleWeight).foregroundStyle(TaskBoard.Column.done.titleInk(palette))
             .padding(.vertical, BoardCardMetrics.compactPad)
-            .boardCard(.done)
+            .boardCard()
             .background {
                 ForEach([2, 1], id: \.self) { depth in
                     RoundedRectangle(cornerRadius: Radius.card).fill(palette.paperFill).opacity(depth == 1 ? 0.7 : 0.4)

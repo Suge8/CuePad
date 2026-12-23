@@ -105,7 +105,7 @@ struct Palette {
 
     func signal(_ tone: CueNow.Tone) -> Signal {
         switch tone {
-        case .asks: Signal(fill: Color(hex: 0xEDBD57), ink: Color(hex: 0x2A1F06))
+        case .asks: Signal(fill: Color(hex: 0xFF7A33), ink: Color(hex: 0x2B1104))
         case .reply, .done: Signal(fill: Color(hex: 0x55B988), ink: Color(hex: 0x0C2619))
         case .moving: Signal(fill: Color(hex: 0x3852A8), ink: onFill)
         case .quiet: Signal(fill: paper, ink: ink)
@@ -113,8 +113,8 @@ struct Palette {
     }
 
 
-    var waiting: Color { dark ? Color(hex: 0xEDBD57) : Color(hex: 0x845A06) }
-    var waitingFill: Color { dark ? Color(hex: 0x9C6A08) : Color(hex: 0x845A06) }
+    var waiting: Color { dark ? Color(hex: 0xFF9D5C) : Color(hex: 0xBE420B) }
+    var waitingFill: Color { Color(hex: 0xBE420B) }
     var thinkingLow: Color { dark ? Color(hex: 0x4566D6) : Color(hex: 0x2F4FB8) }
     var thinkingMid: Color { dark ? Color(hex: 0x8A55D2) : Color(hex: 0x7A45C6) }
     var thinkingHigh: Color { dark ? Color(hex: 0xC8457C) : Color(hex: 0xC8396F) }
@@ -125,7 +125,7 @@ struct Palette {
     /// 头像 Cue（`CueLine`）：奶白的卡片描深色的线、外面一圈奶白贴边，深浅底同一张（像一张贴纸）；折着的耳朵深一档。
     /// 身子外面的小记号在深色底上换成纸色、不带贴边（`CueLine.Paint.mark`）。
     /// 环的颜色每拍一个（`cue(_:_:)`）：等你、做完是 `signal` 的 fill，在想是那三色；出错是红的：偏玫的 `failure` 在环上读不成"出事了"。
-    /// 没事、在听各有自己的颜色（墨色的环压在墨色的描边上分不出来）；工作中是一圈转着的彩色，避开等你的黄、做完的绿、出错的红；
+    /// 没事、在听各有自己的颜色（墨色的环压在墨色的描边上分不出来）；工作中是一圈转着的彩色，避开等你的橙、做完的绿、出错的红；
     /// 休眠是没事那个蓝褪了色：睡着靠姿势（塌下、闭眼、z）说，整只不变淡
     var cueInk: Color { Color(hex: 0x141416) }
     var cueCard: Color { Color(hex: 0xECE5D8) }
@@ -173,8 +173,6 @@ struct Palette {
     var diffAdded: Color { repliedWash }
     var diffRemoved: Color { failureWash }
 
-
-    var waitingPaper: Color { dark ? Color(hex: 0x332C21) : Color(hex: 0xFBF4E4) }
 
 
     var neutralFill: Color { dark ? Color(hex: 0x68686E) : Color(hex: 0x36363A) }

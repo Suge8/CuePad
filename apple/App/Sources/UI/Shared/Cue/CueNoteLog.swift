@@ -118,7 +118,7 @@ private struct CueNoteLine: View {
         }
     }
 
-    /// 处置各是一种色：让它继续是签名色，做完是绿，留给你是等你的黄；其余同字一样淡。
+    /// 处置各是一种色：让它继续是签名色，做完是绿，留给你是等你的橙；其余同字一样淡。
     private static func ink(_ kind: ChatMessage.Tools.Kind, _ palette: Palette) -> Color {
         switch kind {
         case .talk, .start: palette.signature
