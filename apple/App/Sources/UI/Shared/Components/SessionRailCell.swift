@@ -72,7 +72,8 @@ struct SessionRailCell: View, Equatable {
 }
 
 /// 会话条顶上等你的一张卡（`SessionRailRows.waitCards`）：一件任务一张。第一行是任务名与等了多久，下面每个在等你的步骤一行，
-/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
+/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），不另画状态记号。
+///整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
 /// 看板放得下，那里步骤名与问的那句都写。
 struct RailWaitCard: View, Equatable {
     let items: [SessionRailRows.Item]
@@ -127,17 +128,15 @@ struct RailWaitCard: View, Equatable {
     }
 
     /// 浮着的那一条里卡的两边伸到与选中行的底同宽（`RowMetrics.bleed`）：没有板托着，卡比它底下那行的底窄一圈像没对齐。
-    /// 伸出去的那一圈就是卡的内边距，卡里的图标、字、行尾与卡外各行同列；会话条的板上卡不伸，内边距从图标那一列里让出来，字仍从同一条线起。
+    /// 伸出去的那一圈就是卡的内边距，行尾与卡外各行同列；会话条的板上卡不伸。
     private var outset: CGFloat { afloat ? RowMetrics.bleed : 0 }
     private var inset: CGFloat { afloat ? 0 : Spacing.item }
-    /// 卡里各行行首图标那一列的宽与它后面的间隔：各行同一列，图标上下对正；连同内边距是 `RailLine` 的图标列加间隔。
-    private var lead: CGFloat { Chrome.icon - inset / 2 }
-    private var gap: CGFloat { Spacing.item - inset / 2 }
+    /// 卡外各行放图标的那一列，卡里是那道光（`StateGlow`）；字与卡外各行的字从同一条线起（`RailLine`）
+    private var lead: CGFloat { Chrome.icon + Spacing.item - inset }
 
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            HStack(alignment: .firstTextBaseline, spacing: gap) {
-                StateDot(shown: first.shown, side: SessionRailCell.mark).frame(width: lead)
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 Text(verbatim: first.name.title)
                     .emphasis(selected ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
                     .font(Typography.railTitle)
@@ -152,8 +151,10 @@ struct RailWaitCard: View, Equatable {
                 #endif
             }
         }
+        .padding(.leading, lead)
         .padding(inset + outset)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background { StateGlow(shown: first.shown, reach: lead + inset + outset, radius: Radius.card) }
         .rowContainer(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), padding: inset + outset)
         .modifier(CardSurface(afloat: afloat))
         .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
@@ -161,10 +162,10 @@ struct RailWaitCard: View, Equatable {
         .contentShape(.rect)
     }
 
-    /// 项目图标只在第一行（同只有一步的卡），其余几行行首空着、问话与第一行左对齐；在不在等由标题那一行的图标说，不逐行再画。
+    /// 项目图标只在第一行，领着那句话；其余几行直接写字
     private func askLine(_ item: SessionRailRows.Item, project shown: Bool) -> some View {
-        HStack(spacing: gap) {
-            ZStack { if shown, let project { ProjectGlyph(project: project, size: Glyph.railCard) } }.frame(width: lead)
+        HStack(spacing: Spacing.tight) {
+            if shown, let project { ProjectGlyph(project: project, size: Glyph.railCard).padding(.horizontal, -ProjectGlyph.margin / 2) }
             Text(verbatim: line(item)).foregroundStyle(palette.ink3)
             Spacer(minLength: Spacing.item)
             if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
@@ -260,13 +261,13 @@ private struct RailTarget: ViewModifier {
     }
 }
 
-/// 等你的卡垫什么：会话条的板上是一张淡黄的纸；浮着的那一条里（`afloat`）是一层霜，底下的颜色透上来。
+/// 等你的卡垫什么：会话条的板上是一张纸；浮着的那一条里（`afloat`）是一层霜，底下的颜色透上来。
 private struct CardSurface: ViewModifier {
     let afloat: Bool
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        content.paper(cornerRadius: Radius.card, lifted: !afloat, wash: afloat ? palette.frost : TaskBoard.Column.waiting.paper(palette))
+        content.paper(cornerRadius: Radius.card, lifted: !afloat, wash: afloat ? palette.frost : nil)
     }
 }
 

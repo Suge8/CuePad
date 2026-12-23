@@ -31,6 +31,7 @@ struct CueVoiceView: View {
 
     private var active: Bool { presentation?.active == true }
     private var closing: Bool { presentation?.activity == .closing }
+    private var elsewhere: Bool { presentation?.elsewhere == true }
     private var muted: Bool { presentation?.muted == true }
     private var hasDetails: Bool { presentation?.hasDetails == true }
 
@@ -52,14 +53,15 @@ struct CueVoiceView: View {
 
     private var bar: some View {
         HStack(spacing: Spacing.item) {
-            muteButton
+            if !elsewhere { muteButton }
             CueVoiceDetailButton(source: $detailsSource) {
                 HStack(spacing: Spacing.item) {
-                    CueVoiceSignal(presentation: presentation)
+                    if elsewhere { Image(.phoneWidth).font(Glyph.large).foregroundStyle(palette.ink2) } else { CueVoiceSignal(presentation: presentation) }
                     status.lineLimit(1)
                     if presentation?.needsAttention == true { Image(.failure).foregroundStyle(palette.failure) }
                 }
-                .frame(maxWidth: .infinity, minHeight: ComposerMetrics.glyphTarget)
+                .padding(.leading, elsewhere ? Spacing.group : 0)
+                .frame(maxWidth: .infinity, minHeight: ComposerMetrics.glyphTarget, alignment: elsewhere ? .leading : .center)
                 .contentShape(.rect)
             }
             .disabled(!hasDetails)
@@ -69,7 +71,7 @@ struct CueVoiceView: View {
         }
         .padding(Spacing.tight)
         .glass(in: .capsule)
-        .padding(.bottom, active ? 0 : Spacing.item)
+        .padding(.bottom, presentation?.activeHere == true ? 0 : Spacing.item)
     }
 
     private var status: some View {

@@ -33,6 +33,7 @@ struct VoiceViewState {
     }
 
     let phase: VoiceCallProjection.Phase?
+    let elsewhere: Bool
     let response: VoiceCallProjection.Response
     let muted: Bool
     let canMute: Bool
@@ -73,7 +74,7 @@ struct VoiceViewState {
             case .assistantTurn: .speaking
             }
         case .closing: .closing
-        case .failed: .failed
+        case .failed: elsewhere ? .ended : .failed
         case .ended: .ended
         }
         var issues: [CueVoicePresentation.Issue] = requests.compactMap { request in
@@ -90,9 +91,10 @@ struct VoiceViewState {
             return .init(id: .request(request.reference), summary: "未能交给 Cue", message: message,
                          recovery: excerpt?.isEmpty == false ? .recover(request.reference) : nil)
         }
-        if case .failed(let issue) = phase {
+        // 在手机上打的那通怎么断的、怎么重打，手机自己说
+        if case .failed(let issue) = phase, !elsewhere {
             issues.append(.init(id: .connection, summary: "通话未连接", message: issue.message, recovery: issue.recovery))
-        } else if case .ended(let reason) = phase, reason != .hungUp {
+        } else if case .ended(let reason) = phase, reason != .hungUp, !elsewhere {
             let issue = VoiceIssue.ended(reason)
             issues.append(.init(id: .connection, summary: "通话已结束", message: issue.message, recovery: issue.recovery))
         } else if phase == nil, let issue = startUnavailableReason {
@@ -101,7 +103,7 @@ struct VoiceViewState {
         if let rejection {
             issues.append(.init(id: .store, summary: "操作未执行", message: rejection.message, recovery: nil))
         }
-        return .init(activity: activity, muted: muted, samples: { samples().map { CGFloat($0) } }, canMute: canMute, issues: issues,
+        return .init(activity: activity, elsewhere: elsewhere, muted: muted, samples: { samples().map { CGFloat($0) } }, canMute: canMute, issues: issues,
                      readings: replies.map { reply in
                          .init(id: reply.id, excerpt: reply.message.map { CueVoicePresentation.Reading.excerpt(of: $0.text) } ?? String(localized: "回复等待同步"),
                                status: reply.readback.status,
@@ -115,7 +117,7 @@ struct VoiceViewState {
 extension Workspace {
     var voiceViewState: VoiceViewState {
         let voice = services.voice
-        return .init(phase: voice.phase, response: voice.response, muted: voice.isMuted, canMute: voice.canMute, canRepeat: voice.canRepeat,
+        return .init(phase: voice.phase, elsewhere: voice.isElsewhere, response: voice.response, muted: voice.isMuted, canMute: voice.canMute, canRepeat: voice.canRepeat,
                      startUnavailableReason: voiceStartBlock,
                      samples: { voice.samples }, projection: voice.projection)
     }

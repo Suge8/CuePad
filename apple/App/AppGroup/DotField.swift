@@ -9,9 +9,11 @@ nonisolated enum DotLook: Hashable, Sendable {
     case breath
     /// 出错、停在半路：颗粒，不动
     case grain
+    /// 有新回复：全亮的一颗，不动
+    case lit
     /// 没有事在进行：匀的一颗，不动
     case still
-    /// Mac 没开、不知道：整片熄灭
+    /// Mac 没开、不知道：中间熄灭，只剩一圈边（靠形状认：整片熄灭在浅底上看不见）
     case dark
 }
 
@@ -21,7 +23,8 @@ nonisolated extension SessionShown.Status {
         case .working, .cueAsking, .delivery(.preparing), .delivery(.inTransit), .delivery(.delivered): .tide
         case .asking: .breath
         case .failed, .delivery(.failed), .interrupted: .grain
-        case .unread, .awaitsReply, .idle, .resting, .fresh, .ended: .still
+        case .unread, .awaitsReply: .lit
+        case .idle, .resting, .fresh, .ended: .still
         case .unknown, .offline: .dark
         }
     }
@@ -33,7 +36,7 @@ nonisolated extension DotLook {
         switch self {
         case .tide: (2.4, 48, 14)
         case .breath: (3.6, 54, 27)
-        case .grain, .still, .dark: (0, 1, 0)
+        case .grain, .lit, .still, .dark: (0, 1, 0)
         }
     }
 }
@@ -48,48 +51,57 @@ nonisolated enum DotField {
 
     static func cells(in side: CGFloat) -> Int { max(fewest, Int(side / cell)) }
 
-    /// 几帧横着排成一条。`pixels` 是一格几个像素：点占四分之三，留缝才读得出是一颗颗的点。
+    /// 几帧横着排成一条。
     static func strip(_ look: DotLook, color: Color.Resolved, cells n: Int, pixels: Int, frames: Range<Int>) -> CGImage {
-        let side = n * pixels, stride = side * frames.count
+        let center = Double(n - 1) / 2, cycle = look.cycle
+        return paint(columns: n * frames.count, rows: n, pixels: pixels, color: color, levels: levels) { column, y in
+            let x = column % n, dx = Double(x) - center, dy = Double(y) - center, r2 = (dx * dx + dy * dy) * 4 / Double(n * n)
+            guard r2 <= 1 else { return nil }
+            let glow = 1.25 - 0.5 * r2
+            return level(glow * pulse(look, x: x, y: y, glow: glow, cells: n, at: Double(frames.lowerBound + column / n) / Double(cycle.frames)), x, y)
+        }
+    }
+
+    /// 连续的亮度（0 到 1）量化成三档里的哪一档
+    static func level(_ light: Double, _ x: Int, _ y: Int) -> Int { min(Int(light * 2 + Halftone.bayer(x, y)), 2) }
+
+    /// 按格画点：`level` 说这一格是哪一档，nil 不画。`pixels` 是一格几个像素：点占四分之三，留缝才读得出是一颗颗的点。
+    static func paint(columns: Int, rows: Int, pixels: Int, color: Color.Resolved, levels: [Float], level: (Int, Int) -> Int?) -> CGImage {
+        let stride = columns * pixels
         let gap = max(1, (pixels + 2) / 4), dot = max(1, pixels - gap), inset = gap / 2
         let context = CGContext(
-            data: nil, width: stride, height: side, bitsPerComponent: 8, bytesPerRow: stride * 4,
+            data: nil, width: stride, height: rows * pixels, bitsPerComponent: 8, bytesPerRow: stride * 4,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
         var inks = levels.map { level in
             let alpha = color.opacity * level
             return [alpha, color.red * alpha, color.green * alpha, color.blue * alpha].reduce(UInt32(0)) { $0 << 8 | UInt32(max(0, min($1, 1)) * 255 + 0.5) }
         }
-        let bytes = context.data!, center = Double(n - 1) / 2, cycle = look.cycle
-        for y in 0..<n {
-            for x in 0..<n {
-                let dx = Double(x) - center, dy = Double(y) - center, r2 = (dx * dx + dy * dy) * 4 / Double(n * n)
-                guard r2 <= 1 else { continue }
-                let glow = 1.25 - 0.5 * r2, threshold = Halftone.bayer(x, y)
-                for (column, frame) in frames.enumerated() {
-                    let light = glow * pulse(look, x: x, y: y, cells: n, at: Double(frame) / Double(cycle.frames))
-                    let level = min(Int(light * 2 + threshold), 2)
-                    let corner = (y * pixels + inset) * stride + column * side + x * pixels + inset
-                    for row in 0..<dot { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[level], dot * 4) }
-                }
+        let bytes = context.data!
+        for y in 0..<rows {
+            for x in 0..<columns {
+                guard let level = level(x, y) else { continue }
+                let corner = (y * pixels + inset) * stride + x * pixels + inset
+                for row in 0..<dot { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[level], dot * 4) }
             }
         }
         return context.makeImage()!
     }
 
     /// 这一格此刻亮到几成
-    private static func pulse(_ look: DotLook, x: Int, y: Int, cells n: Int, at t: Double) -> Double {
+    private static func pulse(_ look: DotLook, x: Int, y: Int, glow: Double, cells n: Int, at t: Double) -> Double {
         switch look {
         case .tide:
             let along = Double(x + n - 1 - y) / Double(2 * (n - 1)), wave = 0.5 + 0.5 * cos(2 * .pi * (along * 0.6 - t))
             return 0.35 + 0.85 * wave * wave * wave * wave
         case .breath: return 0.7 - 0.4 * cos(2 * .pi * t)
         case .grain: return 0.3 + 0.9 * noise(x, y)
+        case .lit: return 1
         case .still: return 0.36
-        case .dark: return 0
+        case .dark: return glow < 0.975 ? 0.5 / glow : 0
         }
     }
 
-    private static func noise(_ x: Int, _ y: Int) -> Double {
+    static func noise(_ x: Int, _ y: Int) -> Double {
         let v = sin(Double(x) * 12.9898 + Double(y) * 78.233 + 264.033) * 43758.5453
         return v - v.rounded(.down)
     }

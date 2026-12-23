@@ -3,13 +3,6 @@ import SwiftUI
 extension TaskBoard.Column {
     var light: Bool { self == .todo || self == .done }
 
-    func paper(_ palette: Palette) -> Color? {
-        switch self {
-        case .waiting: palette.waitingPaper
-        case .todo, .advancing, .done: nil
-        }
-    }
-
     func titleInk(_ palette: Palette) -> Color {
         switch self {
         case .todo: palette.ink2

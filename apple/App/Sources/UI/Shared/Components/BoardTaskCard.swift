@@ -41,7 +41,7 @@ struct BoardTaskCard: View {
                 if hero == nil, let shot = item.shot { BoardShot(shot: shot, group: task.id.uuidString, open: { opened = $0 }) }
             }
             }
-            .boardCard(column, running: moves && pulse.isRunning)
+            .boardCard(running: moves && pulse.isRunning)
             .boardRescue(advancing ? item.agent?.state : nil)
         }
         .help(tip)

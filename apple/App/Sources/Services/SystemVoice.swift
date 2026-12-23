@@ -3,8 +3,8 @@ import CueStore
 
 /// 系统语音：苹果的听写听（`SpeechListener`）、苹果的朗读念（`SpeechReader`），声音由 `VoiceAudio` 进出（回声消除在那里）。一通电话一份，不复用。
 /// Mac 自己的通话与手机打来的那端用同一份：手机上听写、朗读都在手机上，传给 Mac 的只有字。
-/// 正在念时一有响声先停在原处，听出是话才丢掉没念的，Cue 手上的事照做；`hold` 内没听出话（咳嗽、关门）就接着念。
-/// 白停了 `falseHoldLimit` 次说明这里吵或回声没消干净，这一通不再一响就停，只在听出话时停。
+/// 正在念时听出是话才停、丢掉没念的，Cue 手上的事照做。不在一有响声时先停：手机的喇叭离麦克风近，漏进来的一点回声就会把念的话切碎。
+/// 念着时只听出一个词又不是叫停的，是漏音（实测手机上听成“you”）或你随口应一声，接着念。
 final class SystemVoice {
     enum Event {
         case began
@@ -25,9 +25,6 @@ final class SystemVoice {
     private var speaking = false, interrupted = false
     /// 这阵响声是它念着的时候起的：字要到念完之后才认出来，仍可能是话尾的回声
     private var overlapping = false
-    private var holding: Task<Void, Never>?
-    private var falseHolds = 0
-    private static let hold: Duration = .milliseconds(1200), falseHoldLimit = 2
 
     init(source: VoiceSound.Source) {
         self.source = source
@@ -57,7 +54,6 @@ final class SystemVoice {
     /// 挂断：不再念；说到这里的那句定稿交出去，再收场
     func close() async {
         reader.changed = { _ in }
-        holding?.cancel()
         reader.stop()
         async let closed: Void = audio.close()
         await listener.close()
@@ -68,22 +64,13 @@ final class SystemVoice {
     private func heard(_ event: SpeechListener.Event) {
         switch event {
         case .failed(let error): events(.failed(error))
-        case .stirred:
-            overlapping = reader.isReading
-            guard reader.isReading, !speaking, holding == nil, falseHolds < Self.falseHoldLimit else { return }
-            reader.hold(true)
-            holding = Task { [weak self] in
-                do { try await Task.sleep(for: Self.hold) } catch { return }
-                self?.falseHolds += 1
-                self?.holding = nil
-                self?.reader.hold(false)
-            }
+        case .stirred: overlapping = reader.isReading
         case .partial(let text):
-            guard !speaking, !echoes(text) else { return }
+            guard !speaking, !echoes(text), !passes(text) else { return }
             begin()
         case .utterance(let text):
             if !speaking {
-                guard !text.isEmpty else { return }
+                guard !text.isEmpty, !passes(text) else { return }
                 // 从头到尾都是它正在念的字：漏进麦克风的回声。短的可能正是你在答它刚问的那几个字，算你说的
                 guard !echoes(text) || text.bareWords.count < 6 else { return }
                 begin()
@@ -97,8 +84,6 @@ final class SystemVoice {
 
     private func begin() {
         speaking = true
-        holding?.cancel()
-        holding = nil
         interrupted = reader.isReading
         reader.stop()
         events(.began)
@@ -106,8 +91,10 @@ final class SystemVoice {
 
     private func echoes(_ text: String) -> Bool { (reader.isReading || overlapping) && reader.reading.bareWords.contains(text.bareWords) }
 
+    private func passes(_ text: String) -> Bool { reader.isReading && text.words < 2 && !Self.hushes.contains(text.bareWords) }
+
     private static let hushes: Set<String> = [
-        "停", "停停", "停下", "停一下", "别说了", "别念了", "不用说了", "不用念了", "好", "好的", "好了", "行", "行了", "可以", "可以了", "嗯", "知道了", "我知道了", "明白了",
+        "停", "停停", "停下", "停一下", "别说了", "别念了", "不用说了", "不用念了", "好", "好的", "好了", "行", "行了", "可以", "可以了", "知道了", "我知道了", "明白了",
         "stop", "stopit", "ok", "okay", "enough", "gotit", "thanks", "alright",
     ]
 }
@@ -115,4 +102,12 @@ final class SystemVoice {
 extension String {
     /// 只留字与数，比两句话是不是同一句用：听写的标点、空格每次不一样
     var bareWords: String { String(lowercased().filter { $0.isLetter || $0.isNumber }) }
+
+    /// 几个词：汉字一字算一个，别的文字按空格与标点分
+    var words: Int {
+        split { !$0.isLetter && !$0.isNumber }.reduce(0) { count, run in
+            let ideographs = run.count { $0.unicodeScalars.contains { $0.properties.isIdeographic } }
+            return count + ideographs + (ideographs < run.count ? 1 : 0)
+        }
+    }
 }

@@ -24,7 +24,7 @@
 		color-mix(in srgb, var(--ink) 9%, transparent),
 		color-mix(in srgb, var(--ink) 14%, transparent)
 	);
-	--waiting: light-dark(#845a06, #edbd57);
+	--waiting: light-dark(#be420b, #ff9d5c);
 	--replied: light-dark(#17704a, #55b988);
 
 	--font-sans:

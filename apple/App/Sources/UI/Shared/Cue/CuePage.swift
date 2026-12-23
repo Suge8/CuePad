@@ -135,7 +135,7 @@ struct CuePage: View {
 
     private var calling: Bool {
         #if os(macOS)
-        workspace.voiceViewState.presentation().active
+        workspace.voiceViewState.presentation().activeHere
         #else
         false
         #endif

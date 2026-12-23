@@ -7,16 +7,6 @@ extension EnvironmentValues {
     @Entry var boardLane: TaskBoard.Column?
 }
 
-/// 转场里写的环境键不带隔离（`BoardPresence`）。
-nonisolated extension EnvironmentValues {
-    @Entry var boardArrival: BoardArrival?
-}
-
-nonisolated struct BoardArrival: Equatable {
-    let from: TaskBoard.Column
-    let landed: Bool
-}
-
 /// 撤掉的那张用的是它上一次排版时的样子（转场在它身上），那时还不知道看板要变，所以这一份不走环境的值，
 /// 是读看板那一处在换上新看板之前写好（`read`）、两头在转场开始时来读的同一份（`BoardDepartures`）：新看板一步换上，不先排一次标出谁要走（多等一帧）。
 /// 原处 = 卡在所在列（行）滚动区里的框（`frames`）+ 那个滚动区在看板坐标系里的框（`lanes`），都是排版、滚动后记下、不触发重绘。
@@ -26,7 +16,6 @@ nonisolated struct BoardArrival: Equatable {
     nonisolated static let space = "boardStage"
 
     nonisolated struct Departure: Sendable {
-        let column: TaskBoard.Column
         let frame: CGRect
         let at: ContinuousClock.Instant
     }
@@ -61,19 +50,19 @@ nonisolated struct BoardArrival: Equatable {
     fileprivate func read(_ board: TaskBoard, from before: TaskBoard) {
         var moved = board.moved(from: before)
         let now = ContinuousClock.now
-        var shed: (id: TaskBoard.Flight, from: TaskBoard.Column, frame: CGRect)?
+        var shed: (id: TaskBoard.Flight, frame: CGRect)?
         if let held, held.phase == .pending, let new = board.renamed(held.id, from: before) {
-            shed = frame(of: held.id).map { (held.id, new.from, $0) }
+            shed = frame(of: held.id).map { (held.id, $0) }
             self.held?.id = new.id
             if new.to != new.from { moved[new.id] = new.from }
         }
         if let hung = self.held, before.column(of: hung.id) != nil, board.column(of: hung.id) == nil { leave() }
         var from: [TaskBoard.Flight: Departure] = moved.reduce(into: [:]) { departures, move in
             guard let frame = frame(of: move.key) else { return }
-            departures[move.key] = Departure(column: move.value, frame: frame, at: now)
+            departures[move.key] = Departure(frame: frame, at: now)
         }
-        if let hand = takeoff(moved, lands: { board.column(of: $0) }), let column = moved[hand.id] { from[hand.id] = Departure(column: column, frame: hand.frame, at: now) }
-        if let shed { from[shed.id] = Departure(column: shed.from, frame: shed.frame, at: now) }
+        if let hand = takeoff(moved, lands: { board.column(of: $0) }), moved[hand.id] != nil { from[hand.id] = Departure(frame: hand.frame, at: now) }
+        if let shed { from[shed.id] = Departure(frame: shed.frame, at: now) }
         if board.todo.map(\.id) != before.todo.map(\.id) {
             if placed != nil { placed = nil }
             if let slot, let id = held?.card.task, held?.phase == .dragging {
@@ -215,10 +204,8 @@ nonisolated struct BoardPresence: Transition {
     let departures: BoardDepartures
 
     nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
-        let arrival = phase == .didDisappear ? nil : departures(id)
         content
-            .environment(\.boardArrival, arrival.map { BoardArrival(from: $0.column, landed: phase.isIdentity) })
-            .visualEffect { [start = phase == .willAppear ? arrival?.frame : nil] effect, proxy in
+            .visualEffect { [start = phase == .willAppear ? departures(id)?.frame : nil] effect, proxy in
                 let own = proxy.frame(in: .named(BoardMoves.space))
                 let start = start ?? own
                 return effect.offset(x: start.midX - own.midX, y: start.midY - own.midY)

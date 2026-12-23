@@ -98,7 +98,7 @@ private struct PaperSurface: ViewModifier {
             .overlay(shape.strokeBorder(palette.hair))
             // 上沿一线高光：纸边像被光擦过，与玻璃同一种光。只画上沿一条实色细线：渐变描边由 CPU 按整张卡的面积铺渐变，
             // 卡片一变宽（侧栏开合、拉窗口）整面墙每张都要重画，大库里开合侧栏的第一帧因此卡上百毫秒
-            // 淡底上不画：白的一线在暖黄上像一道裂缝
+            // 淡底上不画：白的一线在有色的底上像一道裂缝
             .overlay(alignment: .top) { if wash == nil { palette.sheen.frame(height: 1).padding(.horizontal, radius).padding(.top, 1) } }
     }
 }

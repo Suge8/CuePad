@@ -128,7 +128,7 @@ struct TokenSheet: View {
             ("failureFill", palette.failureFill), ("replied", palette.replied),
             ("failureWash", palette.failureWash), ("repliedWash", palette.repliedWash), ("signatureWash", palette.signatureWash),
             ("diffAdded", palette.diffAdded), ("diffRemoved", palette.diffRemoved),
-            ("waitingPaper", palette.waitingPaper), ("neutralFill", palette.neutralFill),
+            ("neutralFill", palette.neutralFill),
             ("quietFill", palette.quietFill),
             ("thinkingLow", palette.thinkingLow), ("thinkingMid", palette.thinkingMid), ("thinkingHigh", palette.thinkingHigh),
             ("thinkingRim", palette.thinkingRim), ("thinkingSpark", palette.thinkingSpark),
