@@ -53,6 +53,8 @@ enum BoardCardMetrics {
     #endif
     static var footGlyph: CGFloat { TaskMetrics.cardGlyph + ProjectGlyph.margin }
     static let compactPad: CGFloat = 10
+    /// 等你的卡左沿那道光（`StateGlow`）多宽，字从它里面起
+    static let glow: CGFloat = 30
     nonisolated static func lines(_ typeSize: DynamicTypeSize) -> Int { typeSize.isAccessibilitySize ? 3 : 2 }
     nonisolated static func rowLines(_ typeSize: DynamicTypeSize) -> Int { typeSize.isAccessibilitySize ? 2 : 1 }
     static let tagMax: CGFloat = 104

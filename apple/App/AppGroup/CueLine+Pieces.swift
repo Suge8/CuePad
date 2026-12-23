@@ -96,7 +96,7 @@ nonisolated extension CueLine {
             ringFront.append((piece, lo...max(lo, hi)))
         }
 
-        // 回波（等你）：一圈环往外荡开，越荡越细直到没了，在最后面。实色不叠透明：半透明的黄压在深色底上发褐
+        // 回波（等你）：一圈环往外荡开，越荡越细直到没了，在最后面。实色不叠透明：半透明的橙压在深色底上发褐
         if b[.echo] > 0.02 {
             let u = fract(p[.echoPhase]), u0 = fract(b[.echoPhase]), grown = (1 + 0.5 * u) / (1 + 0.5 * u0)
             places[.echo(0)] = Placement(scale: CGSize(width: grown, height: grown), opacity: min(1, p[.echo]))

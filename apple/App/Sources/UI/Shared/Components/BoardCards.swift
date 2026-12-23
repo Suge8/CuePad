@@ -2,8 +2,9 @@ import CueStore
 import SwiftUI
 
 extension View {
-    func boardCard(_ column: TaskBoard.Column, running: Bool = false) -> some View {
-        modifier(BoardCardFrame(column: column, running: running))
+    /// `lit`：卡沿透出这条会话此刻状态的光（等你的卡，`StateGlow`），字往里让
+    func boardCard(running: Bool = false, lit: SessionShown? = nil) -> some View {
+        modifier(BoardCardFrame(running: running, lit: lit))
     }
 
     func boardDim(project: UUID?) -> some View {
@@ -20,23 +21,17 @@ extension EnvironmentValues {
 }
 
 private struct BoardCardFrame: ViewModifier {
-    let column: TaskBoard.Column
     let running: Bool
+    let lit: SessionShown?
     @LoopsPlay private var plays
     @Environment(\.boardRow) private var row
-    @Environment(\.boardArrival) private var arrival
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        content.padding(.horizontal, TaskMetrics.cardPadding)
+        content.padding(.trailing, TaskMetrics.cardPadding).padding(.leading, lit == nil ? TaskMetrics.cardPadding : BoardCardMetrics.glow)
             .frame(maxWidth: .infinity, maxHeight: row ? .infinity : nil, alignment: .leading)
-            .background {
-                if let arrival {
-                    RoundedRectangle(cornerRadius: Radius.card)
-                        .fill(arrival.from.paper(palette) ?? palette.paper).opacity(arrival.landed ? 0 : 1)
-                }
-            }
-            .paper(cornerRadius: Radius.card, wash: column.paper(palette))
+            .background { if let lit { StateGlow(shown: lit, reach: BoardCardMetrics.glow, radius: Radius.card) } }
+            .paper(cornerRadius: Radius.card)
             .overlay { if running, plays { LoopLayer(kind: .aura(radius: Radius.card), color: palette.signature).allowsHitTesting(false) } }
             .contentShape(.rect(cornerRadius: Radius.card))
     }

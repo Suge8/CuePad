@@ -51,29 +51,37 @@ nonisolated enum DotField {
 
     static func cells(in side: CGFloat) -> Int { max(fewest, Int(side / cell)) }
 
-    /// 几帧横着排成一条。`pixels` 是一格几个像素：点占四分之三，留缝才读得出是一颗颗的点。
+    /// 几帧横着排成一条。
     static func strip(_ look: DotLook, color: Color.Resolved, cells n: Int, pixels: Int, frames: Range<Int>) -> CGImage {
-        let side = n * pixels, stride = side * frames.count
+        let center = Double(n - 1) / 2, cycle = look.cycle
+        return paint(columns: n * frames.count, rows: n, pixels: pixels, color: color, levels: levels) { column, y in
+            let x = column % n, dx = Double(x) - center, dy = Double(y) - center, r2 = (dx * dx + dy * dy) * 4 / Double(n * n)
+            guard r2 <= 1 else { return nil }
+            let glow = 1.25 - 0.5 * r2
+            return level(glow * pulse(look, x: x, y: y, glow: glow, cells: n, at: Double(frames.lowerBound + column / n) / Double(cycle.frames)), x, y)
+        }
+    }
+
+    /// 连续的亮度（0 到 1）量化成三档里的哪一档
+    static func level(_ light: Double, _ x: Int, _ y: Int) -> Int { min(Int(light * 2 + Halftone.bayer(x, y)), 2) }
+
+    /// 按格画点：`level` 说这一格是哪一档，nil 不画。`pixels` 是一格几个像素：点占四分之三，留缝才读得出是一颗颗的点。
+    static func paint(columns: Int, rows: Int, pixels: Int, color: Color.Resolved, levels: [Float], level: (Int, Int) -> Int?) -> CGImage {
+        let stride = columns * pixels
         let gap = max(1, (pixels + 2) / 4), dot = max(1, pixels - gap), inset = gap / 2
         let context = CGContext(
-            data: nil, width: stride, height: side, bitsPerComponent: 8, bytesPerRow: stride * 4,
+            data: nil, width: stride, height: rows * pixels, bitsPerComponent: 8, bytesPerRow: stride * 4,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
         var inks = levels.map { level in
             let alpha = color.opacity * level
             return [alpha, color.red * alpha, color.green * alpha, color.blue * alpha].reduce(UInt32(0)) { $0 << 8 | UInt32(max(0, min($1, 1)) * 255 + 0.5) }
         }
-        let bytes = context.data!, center = Double(n - 1) / 2, cycle = look.cycle
-        for y in 0..<n {
-            for x in 0..<n {
-                let dx = Double(x) - center, dy = Double(y) - center, r2 = (dx * dx + dy * dy) * 4 / Double(n * n)
-                guard r2 <= 1 else { continue }
-                let glow = 1.25 - 0.5 * r2, threshold = Halftone.bayer(x, y)
-                for (column, frame) in frames.enumerated() {
-                    let light = glow * pulse(look, x: x, y: y, glow: glow, cells: n, at: Double(frame) / Double(cycle.frames))
-                    let level = min(Int(light * 2 + threshold), 2)
-                    let corner = (y * pixels + inset) * stride + column * side + x * pixels + inset
-                    for row in 0..<dot { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[level], dot * 4) }
-                }
+        let bytes = context.data!
+        for y in 0..<rows {
+            for x in 0..<columns {
+                guard let level = level(x, y) else { continue }
+                let corner = (y * pixels + inset) * stride + x * pixels + inset
+                for row in 0..<dot { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[level], dot * 4) }
             }
         }
         return context.makeImage()!
@@ -93,7 +101,7 @@ nonisolated enum DotField {
         }
     }
 
-    private static func noise(_ x: Int, _ y: Int) -> Double {
+    static func noise(_ x: Int, _ y: Int) -> Double {
         let v = sin(Double(x) * 12.9898 + Double(y) * 78.233 + 264.033) * 43758.5453
         return v - v.rounded(.down)
     }
