@@ -48,14 +48,14 @@ struct ReplyBlock: View {
     var newest = false
     var bar: BarReveal?
     var fadesIn = true
-    #if os(iOS)
-    @Environment(\.replyText) private var replyText
-    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
             RoundProcess(tools: tools, took: took, session: session, message: id, fadesIn: fadesIn)
             MarkdownText(source: text, notes: notes, reveal: newest ? .newest : .landed).equatable()
+                #if os(iOS)
+                .environment(\.passageEntry, id)
+                #endif
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
                 .roundMenu(actions)
@@ -65,13 +65,7 @@ struct ReplyBlock: View {
         .transition(fadesIn ? .entry : .identity)
     }
 
-    private var actions: MessageActions {
-        #if os(iOS)
-        MessageActions(text: text, kind: .reply, session: MessageSession(session), annotate: replyText.map { open in { open(id) } })
-        #else
-        MessageActions(text: text, kind: .reply, session: MessageSession(session))
-        #endif
-    }
+    private var actions: MessageActions { MessageActions(text: text, kind: .reply, session: MessageSession(session)) }
 }
 
 

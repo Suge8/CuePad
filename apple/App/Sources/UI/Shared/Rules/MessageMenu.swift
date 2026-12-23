@@ -9,33 +9,18 @@ nonisolated enum MessageMenu {
     }
 
     enum Item: Hashable, Sendable {
-        case copy, selectText, annotate, share, saveAsIdea, editAgain, resend, remove
+        case copy, share, saveAsIdea, editAgain, resend, remove
     }
 
     static func sections(for kind: Kind) -> [[Item]] {
         switch kind {
-        case .reply:
-            #if os(iOS)
-            [[.copy, .annotate, .share], [.saveAsIdea]]
-            #else
-            [[.copy, .share], [.saveAsIdea]]
-            #endif
+        case .reply: [[.copy, .share], [.saveAsIdea]]
         case .mine: [[.copy, .editAgain]]
-        case .cue:
-            #if os(iOS)
-            [[.copy, .selectText, .share]]
-            #else
-            [[.copy, .share]]
-            #endif
+        case .cue: [[.copy, .share]]
         case .outgoing(let failed): [failed ? [.copy, .resend] : [.copy], [.remove]]
         case .unconfirmed: [[.copy]]
         }
     }
-}
-
-nonisolated extension MessageMenu.Item {
-    /// 一排里旁边写着字的：没有公认的图形
-    var worded: Bool { self == .annotate }
 }
 
 extension MessageMenu.Item {
@@ -43,8 +28,6 @@ extension MessageMenu.Item {
     var name: LocalizedStringResource {
         switch self {
         case .copy: "复制"
-        case .selectText: "选择文本"
-        case .annotate: "批注"
         case .share: "分享"
         case .saveAsIdea: "存为灵感"
         case .editAgain: "编辑后重发"
@@ -56,8 +39,6 @@ extension MessageMenu.Item {
     var title: String {
         switch self {
         case .copy: String(localized: "复制", table: "Menu")
-        case .selectText: String(localized: "选择文本", table: "Menu")
-        case .annotate: String(localized: "批注", table: "Menu")
         case .share: String(localized: "分享", table: "Menu")
         case .saveAsIdea: String(localized: "存为灵感", table: "Menu")
         case .editAgain: String(localized: "编辑后重发", table: "Menu")
@@ -69,8 +50,6 @@ extension MessageMenu.Item {
     var icon: Icon {
         switch self {
         case .copy: .copy
-        case .selectText: .selectText
-        case .annotate: .annotate
         case .share: .share
         case .saveAsIdea: .idea
         case .editAgain: .write

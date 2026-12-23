@@ -1905,22 +1905,6 @@
         }
       }
     },
-    "选择文本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select Text"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择文本"
-          }
-        }
-      }
-    },
     "选择模型…" : {
       "localizations" : {
         "en" : {

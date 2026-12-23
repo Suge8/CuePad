@@ -18,8 +18,6 @@ struct MessageActions: View {
     let text: String
     let kind: MessageMenu.Kind
     var session: MessageSession?
-    var selectText: (() -> Void)?
-    var annotate: (() -> Void)?
     var resend: (() -> Void)?
     var remove: (() -> Void)?
 
@@ -58,8 +56,6 @@ struct MessageAction: View {
         let title = inBar ? item.name : .verbatim(item.title), text = message.text, session = message.session
         switch item {
         case .copy: if inBar { copyInPlace } else { Button(title, icon: item.icon) { workspace.copy(text) } }
-        case .selectText: if let selectText = message.selectText { Button(title, icon: item.icon, action: selectText) }
-        case .annotate: if let annotate = message.annotate { Button(title, icon: item.icon, action: annotate) }
         case .share: ShareLink(item: message.kind == .reply ? text : CueFormat.plainText(text)) { Label(title, icon: item.icon) }
         case .saveAsIdea:
             if let session {

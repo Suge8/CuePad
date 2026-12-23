@@ -21,10 +21,7 @@ struct MessageBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(MessageMenu.sections(for: actions.kind).flatMap(\.self), id: \.self) { item in
-                let action = MessageAction(item: item, message: actions, inBar: true)
-                if item.worded { action.labelStyle(Worded()) } else { action }
-            }
+            ForEach(MessageMenu.sections(for: actions.kind).flatMap(\.self), id: \.self) { MessageAction(item: $0, message: actions, inBar: true) }
         }
         .labelStyle(.iconOnly).font(Self.font)
         .buttonStyle(BarButton(height: height))
@@ -33,16 +30,6 @@ struct MessageBar: View {
         .padding(.horizontal, -Self.bleed)
         .accessibilityElement(children: .contain)
         .transition(.opacity)
-    }
-}
-
-private struct Worded: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: Spacing.tight) {
-            configuration.icon
-            configuration.title.font(Typography.meta).lineLimit(1).fixedSize()
-        }
-        .padding(.horizontal, MessageBar.bleed)
     }
 }
 
@@ -60,7 +47,7 @@ private struct BarButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(minWidth: ControlSize.target).frame(height: reach)
+            .frame(width: ControlSize.target, height: reach)
             .modifier(PressFeedback(pressed: configuration.isPressed, kind: .button))
             .contentShape(.rect)
     }
@@ -70,8 +57,15 @@ extension View {
     /// 一轮最后一条回复下面的那一排，靠左
     func roundBar(_ actions: MessageActions, _ reveal: BarReveal?, newest: Bool) -> some View { modifier(RoundBar(actions: actions, reveal: reveal, newest: newest)) }
 
-    /// 长按或右键的菜单，与 `roundBar` 只留一条路：那一排出着就不出菜单。挂在里面那块字上，不挂在整条上：经过里的话有自己的菜单，抬起的也只该是这块字
-    func roundMenu(_ actions: MessageActions) -> some View { modifier(RoundMenu(actions: actions)) }
+    /// Mac 的右键菜单，与 `roundBar` 只留一条路：那一排出着就不出菜单。挂在里面那块字上，不挂在整条上：经过里的话有自己的菜单。
+    /// iOS 上长按是选字（`picksPassage`），没有菜单
+    @ViewBuilder func roundMenu(_ actions: MessageActions) -> some View {
+        #if os(macOS)
+        modifier(RoundMenu(actions: actions))
+        #else
+        self
+        #endif
+    }
 
     #if os(macOS)
     /// 自己那句下面靠右的一排，指针移上去才显：落在它与下一条之间已有的空里，不占高
@@ -79,6 +73,7 @@ extension View {
     #endif
 }
 
+#if os(macOS)
 extension EnvironmentValues {
     /// 这条回复底下那一排出没出：没有它的（一轮中间的）、还没收尾的都算没出
     @Entry fileprivate var barOut = false
@@ -90,6 +85,7 @@ private struct RoundMenu: ViewModifier {
 
     func body(content: Content) -> some View { content.contextMenu { if !barOut { actions } } }
 }
+#endif
 
 private struct RoundBar: ViewModifier {
     let actions: MessageActions
@@ -114,7 +110,11 @@ private struct RoundBar: ViewModifier {
         // 藏着的一颗钮都不建，只留位置：一段对话里藏着几十颗，逐字说话时多 4.5% 的指令。旁白指不到，它开着时全摆出来
         let shown = out && (reveal == .always || hovering || voiceOver)
         VStack(alignment: .leading, spacing: 0) {
-            content.environment(\.barOut, out).onPreferenceChange(StillRevealing.self) { [$revealing] in $revealing.wrappedValue = $0 }
+            content
+                #if os(macOS)
+                .environment(\.barOut, out)
+                #endif
+                .onPreferenceChange(StillRevealing.self) { [$revealing] in $revealing.wrappedValue = $0 }
             if reveal != nil {
                 ZStack(alignment: .leading) {
                     if shown { MessageBar(actions: actions) }

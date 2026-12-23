@@ -35,7 +35,6 @@ struct CueSays: View {
     var reveal = RevealRole.landed
     @ScaledMetric(relativeTo: .body) private var readingSpacing = Typography.readingLineSpacing
     @Environment(\.palette) private var palette
-    @State private var selecting = false
 
     var body: some View {
         BubbleWidth(fraction: CueBubble.cueWidth, edge: .leading) {
@@ -46,14 +45,14 @@ struct CueSays: View {
             }
             .modifier(CueSaysSurface(card: card, joined: joined))
             .roundMenu(actions)
+            #if os(iOS)
+            .environment(\.passageEntry, message.id)
+            #endif
         }
         .roundBar(actions, bar, newest: reveal == .newest)
-        #if os(iOS)
-        .sheet(isPresented: $selecting) { SelectableTextSheet(text: message.text) }
-        #endif
     }
 
-    private var actions: MessageActions { MessageActions(text: message.text, kind: .cue, selectText: { selecting = true }) }
+    private var actions: MessageActions { MessageActions(text: message.text, kind: .cue) }
 
     @ViewBuilder private var said: some View {
         let parts: (title: String?, body: String) = card ? Self.headline(message.text) : (nil, message.text)
@@ -62,6 +61,7 @@ struct CueSays: View {
                 Text(Self.inline(title)).font(Typography.readingBold).foregroundStyle(palette.ink)
                     .lineSpacing(readingSpacing)
                     .fixedSize(horizontal: false, vertical: true)
+                    .picksPassage(Self.inline(title), run: 0)
                 if !parts.body.isEmpty { MarkdownText(source: parts.body).equatable() }
             }
         } else {
@@ -94,14 +94,8 @@ private struct CueSaysSurface: ViewModifier {
     func body(content: Content) -> some View {
         if card {
             content.padding(CueBubble.padding).frame(maxWidth: .infinity, alignment: .leading).paper(cornerRadius: Radius.sheet)
-                #if os(iOS)
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.sheet))
-                #endif
         } else {
             content.cueBubble(joined: joined)
-                #if os(iOS)
-                .contentShape(.contextMenuPreview, CueBubble.shape(.leading, joined: joined))
-                #endif
         }
     }
 }

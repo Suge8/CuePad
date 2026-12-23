@@ -66,7 +66,6 @@ enum InkSymbols {
         "cue.mac",
         "cue.photo",
         "cue.photos",
-        "cue.select",
         "cue.annotate",
         "cue.window.play",
         "cue.doc.blank",

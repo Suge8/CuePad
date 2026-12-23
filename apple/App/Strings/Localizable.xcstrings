@@ -25675,22 +25675,6 @@
         }
       }
     },
-    "选中一段，复制或批注" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select text to copy or comment"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选中一段，复制或批注"
-          }
-        }
-      }
-    },
     "选中的部分没有文字" : {
       "localizations" : {
         "en" : {
@@ -25815,22 +25799,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择器 %@"
-          }
-        }
-      }
-    },
-    "选择文本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select text"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择文本"
           }
         }
       }

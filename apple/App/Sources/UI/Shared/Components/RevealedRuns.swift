@@ -42,6 +42,7 @@ struct RevealedRuns: View {
                     let paragraphs = index == extent.runs - 1 ? extent.paragraphs : nil
                     if case .prose(let text) = runs[index] {
                         Paragraphs(text, lineSpacing: Typography.readingLineSpacing, revealing: .init(offset: offsets[index], clock: clock, speaking: speaking, breathes: breathes), paragraphs: paragraphs)
+                            .passage(runs, at: index)
                     } else {
                         FadingRun(run: runs[index], offset: offsets[index], clock: clock)
                     }
