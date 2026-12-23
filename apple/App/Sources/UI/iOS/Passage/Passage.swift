@@ -18,13 +18,11 @@ struct Passage {
     let text: NSString
     private(set) var lines: [Line] = []
 
-    init(_ text: NSString, _ layouts: [(layout: Text.Layout, origin: CGPoint)]) {
-        self.text = text
-        var start = 0
-        for (layout, origin) in layouts {
-            let paragraph = text.paragraphRange(for: NSRange(location: min(start, text.length), length: 0))
-            var contentsEnd = 0
-            text.getParagraphStart(nil, end: nil, contentsEnd: &contentsEnd, for: paragraph)
+    init(_ styled: AttributedString, _ layouts: [(layout: Text.Layout, origin: CGPoint)]) {
+        text = String(styled.characters) as NSString
+        let starts = Paragraphs.starts(styled)
+        for (index, (start, (layout, origin))) in zip(starts, layouts).enumerated() {
+            let contentsEnd = index + 1 < starts.count ? starts[index + 1] - 1 : text.length
             for line in layout {
                 let glyphs = line.flatMap { run in
                     run.compactMap { slice in
@@ -35,7 +33,6 @@ struct Passage {
                 let end = last.at < contentsEnd ? NSMaxRange(text.rangeOfComposedCharacterSequence(at: last.at)) : contentsEnd
                 lines.append(Line(glyphs: glyphs, rect: line.typographicBounds.rect.offsetBy(dx: origin.x, dy: origin.y), end: end))
             }
-            start = NSMaxRange(paragraph)
         }
     }
 

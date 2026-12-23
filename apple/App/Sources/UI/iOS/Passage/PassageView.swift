@@ -78,6 +78,9 @@ final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UIT
         appeared(self)
     }
 
+    /// 点在别的钮上，那颗钮照常生效，选区也撤
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gestureRecognizer === outside }
+
     /// 点选中的字再出菜单，点别处就撤
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: self)

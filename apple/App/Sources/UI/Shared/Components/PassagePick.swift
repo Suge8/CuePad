@@ -60,7 +60,7 @@ private struct Picking: ViewModifier {
                 if let hand {
                     GeometryReader { proxy in
                         PassageSelection(
-                            passage: Passage(string, layouts.map { ($0.layout, proxy[$0.origin]) }), hand: hand, copy: { workspace.copy($0) },
+                            passage: Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) }), hand: hand, copy: { workspace.copy($0) },
                             annotate: annotate.map { annotate in { annotate.note(note($0)) } }, done: { if self.hand === hand { self.hand = nil } })
                     }
                     .tint(palette.signature)
@@ -68,6 +68,7 @@ private struct Picking: ViewModifier {
                 }
             }
             .accessibilityActions {
+                Button("复制") { workspace.copy(string as String) }
                 if let annotate { Button("批注") { annotate.note(note(NSRange(location: 0, length: string.length))) } }
             }
             .onChange(of: text) { hand = nil }
