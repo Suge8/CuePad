@@ -18311,6 +18311,22 @@
         }
       }
     },
+    "正在另一台设备上通话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a call on another device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在另一台设备上通话"
+          }
+        }
+      }
+    },
     "正在同步" : {
       "localizations" : {
         "en" : {

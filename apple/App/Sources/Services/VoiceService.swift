@@ -143,6 +143,15 @@ import os
         }
     }
 
+    /// 这通电话在手机上打，这台 Mac 只替它接着 Cue
+    var isElsewhere: Bool {
+        #if os(macOS)
+        call?.line.isHere == false
+        #else
+        false
+        #endif
+    }
+
     var isMuted: Bool {
         #if os(macOS)
         call?.isMuted ?? false

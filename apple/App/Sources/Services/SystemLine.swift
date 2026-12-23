@@ -6,6 +6,7 @@ final class SystemLine: VoiceLine {
     private let voice: SystemVoice
     private var turns = SystemTurns()
     private var starting: Task<Void, Never>?
+    let isHere = true
     let readsAhead = true
     let supportsMute = true
 
@@ -71,6 +72,7 @@ final class RemoteSystemLine: VoiceLine {
     private let phone: VoiceRemoteMedia
     private var turns = SystemTurns()
     private var opening: Task<Void, Never>?
+    let isHere = false
     let readsAhead = true
     let supportsMute = false
 
