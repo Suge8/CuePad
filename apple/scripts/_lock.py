@@ -20,10 +20,11 @@ COMMAND_WIDTH = 150
 
 
 def processes(pids):
-    """pid → (状态, 起始时刻)；不在的不在其中。起始时刻认 PID 有没有被别的进程复用。"""
+    """pid → (状态, 起始时刻)；不在的不在其中。起始时刻认 PID 有没有被别的进程复用：写法随 locale 变，定死成 C，
+    不然语言设置不同的终端会把对方活着的登记当成过期删掉。"""
     if not pids:
         return {}
-    out = subprocess.run(["ps", "-o", "pid=,stat=,lstart=", "-p", ",".join(map(str, pids))], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-o", "pid=,stat=,lstart=", "-p", ",".join(map(str, pids))], capture_output=True, text=True, env=dict(os.environ, LC_ALL="C")).stdout
     return {int(line.split(None, 2)[0]): tuple(part.strip() for part in line.split(None, 2)[1:]) for line in out.splitlines()}
 
 
