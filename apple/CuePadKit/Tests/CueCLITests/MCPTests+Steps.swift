@@ -96,6 +96,7 @@ extension MCPTests {
       try await recorder.update(sessionID: "s1", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "继续？"))
       try await refusesNext("上一步在问")
 
+      try await store.deleteDelivery(opening.id)
       try await recorder.update(sessionID: "s1", state: .settled)
       let next = try await store.startLeaf(second.id, host: "mac-a", cue: true)
       #expect(next.mode == .known(.send) && next.target.ref == "s1", "停下了：接着用它的会话")

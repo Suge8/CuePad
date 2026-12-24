@@ -51,15 +51,26 @@ extension CueStore {
   /// 另开一个会和它在同一个文件夹里改。你自己点开始的不拦。
   private func stepInHand(besides leaf: Card) throws -> Card? {
     guard let top = try find(Card.self, try topTask(of: leaf.id)), top.id != leaf.id else { return nil }
-    let others = try leaves(of: top).filter { $0.id != leaf.id }
-    let handing = try handoffRequests(for: others.map(\.id)), sessions = try sessionStates(others.compactMap(\.piSessionID))
-    return try others.first { step in
-      if handing[step.id] != nil { return true }
-      guard let session = step.piSessionID.flatMap({ sessions[$0] }) else { return false }
-      guard session.state.known?.hasPendingWork == true else { return try talking(to: session) }
+    let others = try leaves(of: top).filter { $0.id != leaf.id }, unfinished = others.filter { $0.completedAt == nil }
+    let handing = try handoffRequests(for: unfinished.map(\.id))
+    return try (unfinished + others.filter { $0.completedAt != nil }).first { try handing[$0.id] != nil || inHand($0, of: top) }
+  }
+
+  /// 做完的那一步也可能还没停：它的会话还在收尾，或又对它说了一句。它的会话已去做别的任务的，不算这一步的。
+  private func inHand(_ step: Card, of top: Card) throws -> Bool {
+    let requests = try select(
+      DeliveryRequest.self, where: "cardID = ? AND mode IN ('\(DeliveryMode.start.rawValue)', '\(DeliveryMode.send.rawValue)')", [step.id])
+    if requests.contains(where: \.isOpen) { return true }
+    guard let id = step.piSessionID, let session = try sessionState(id), let state = session.state.known, !WorkState.closed.contains(state),
+      try taskHolding(id, besides: top.id) == nil else { return false }
+    if state.hasPendingWork {
+      // 做完的那一步停在关着的 Mac 上：不等它
+      if step.completedAt != nil, try !runtimeIsConfirmed(session) { return false }
       try requireRuntime(session)
       return true
     }
+    let opened = requests.contains { $0.launch?.prompt != nil && $0.status == .known(.succeeded) && !session.caughtUp(with: $0, at: timing.now()) }
+    return try opened || talking(to: session)
   }
 
   private func handedOff(_ leaf: Card) throws -> Bool {
