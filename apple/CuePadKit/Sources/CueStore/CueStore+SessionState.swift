@@ -50,8 +50,10 @@ extension CueStore {
   func loseSessionState(host: String, sessionID: String, bootID: String?, at now: Date) throws {
     try write {
       let stored = try sessionState(sessionID), previous = stored?.state.known
-      try close(where: "id = ?", [SessionState.recordID(sessionID: sessionID)], boot: bootID, at: now)
-      if let stored { try returnLoan(left: stored) }
+      if let stored {
+        try close([stored], boot: bootID, at: now)
+        try returnLoan(left: stored)
+      }
       try concludeRound(of: sessionID, after: previous)
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try dropUnusedCatalogs(host: host)
@@ -104,38 +106,37 @@ extension CueStore {
         return record.state.map { (record.id, ($0, record.times)) }
       }) { $1 }
       guard !gone.isEmpty else { return open }
-      let among = "(SELECT value FROM json_each(?))", goneList = JSONColumn.encode(gone.sorted())
       let closing = try gone.compactMap(sessionState)
-      try close(where: "hostID = ? AND sessionID IN \(among)", [host, goneList], boot: bootID, at: now)
+      try close(closing, boot: bootID, at: now)
       for stored in closing { try returnLoan(left: stored) }
       for record in before where gone.contains(record.id) { try concludeRound(of: record.id, after: record.state) }
-      try db.run("DELETE FROM piProcesses WHERE sessionID IN \(among)", [goneList])
+      try db.run("DELETE FROM piProcesses WHERE sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(gone.sorted())])
       try dropUnusedCatalogs(host: host)
       return open
     }
   }
 
-  private func close(where condition: String, _ arguments: [any SQLBindable], boot: String?, at now: Date) throws {
-    let failed = "(hosted = 1 AND state = '\(WorkState.error.rawValue)')"
-    let state = """
-      CASE WHEN \(Self.hadWork) THEN '\(WorkState.interrupted.rawValue)' WHEN \(failed) THEN state
-        WHEN hosted = 1 THEN '\(WorkState.settled.rawValue)' ELSE '\(WorkState.ended.rawValue)' END
+  /// 进程没了的会话收尾。手上有活的（在跑、在等回答、子代理在跑，或一句话已交给它、还没开工）是做到一半被打断；
+  /// 没活的托管会话照旧歇着，停下的时刻不变。
+  private func close(_ sessions: [SessionState], boot: String?, at now: Date) throws {
+    let holding = JSONColumn.encode(try sessions.filter(holdsTurn).map(\.sessionID).sorted())
+    let hadWork = """
+      (state IN (\(WorkState.pendingWorkSQL)) OR sessionID IN (SELECT value FROM json_each(?4))
+        OR EXISTS (SELECT 1 FROM json_each(subagents) WHERE json_extract(value, '$.state') = '\(SubagentPhase.running.rawValue)'))
       """
-    let kept = "((state = '\(WorkState.settled.rawValue)' AND NOT \(Self.hadWork)) OR \(failed))"
+    let failed = "(hosted = 1 AND state = '\(WorkState.error.rawValue)' AND NOT \(hadWork))"
+    let kept = "((state = '\(WorkState.settled.rawValue)' AND NOT \(hadWork)) OR \(failed))"
     try db.run(
       """
-      UPDATE piSessionStates SET stateSince = CASE WHEN \(kept) THEN stateSince ELSE ? END,
-        state = \(state), bootID = ?, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?
-      WHERE \(WorkState.outsideSQL(WorkState.closed)) AND \(condition)
-      """, [now, boot, stamp] + arguments)
+      UPDATE piSessionStates SET stateSince = CASE WHEN \(kept) THEN stateSince ELSE ?1 END,
+        state = CASE WHEN \(hadWork) THEN '\(WorkState.interrupted.rawValue)' WHEN \(failed) THEN state
+          WHEN hosted = 1 THEN '\(WorkState.settled.rawValue)' ELSE '\(WorkState.ended.rawValue)' END,
+        bootID = ?2, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?3
+      WHERE \(WorkState.outsideSQL(WorkState.closed)) AND sessionID IN (SELECT value FROM json_each(?5))
+      """, [now, boot, stamp, holding, JSONColumn.encode(sessions.map(\.sessionID).sorted())])
   }
 
   private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, subagents = NULL, failure = NULL"
-
-  private static let hadWork = """
-    (state IN (\(WorkState.pendingWorkSQL))
-      OR EXISTS (SELECT 1 FROM json_each(subagents) WHERE json_extract(value, '$.state') = '\(SubagentPhase.running.rawValue)'))
-    """
 
   func deleteUnindexedHostedStates(host: String, agent: AgentKind, except live: Set<String>) throws {
     let arguments: [any SQLBindable] = [host, agent.rawValue, JSONColumn.encode(live.sorted())]

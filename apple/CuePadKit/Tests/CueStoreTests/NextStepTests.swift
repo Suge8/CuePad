@@ -2,7 +2,7 @@ import CueStore
 import Foundation
 import Testing
 
-/// Cue 开下一步（`startLeaf`）：同一件任务的别的步骤还没停下就不开，真停下了就开得了。
+/// Cue 开下一步（`startLeaf`）：同一件任务还有会话没停下就不开，真停下了就开得了。
 @Suite struct NextStepTests {
   let fixture = try! Fixture()
   var store: CueStore { fixture.store }
@@ -87,5 +87,67 @@ import Testing
     for fresh in [false, true] {
       await #expect(throws: CueStoreError.stepInHand("调研")) { try await store.startLeaf(second, fresh: fresh, host: "mac", cue: true) }
     }
+  }
+
+  /// 话（或开场白）送到了，这一轮还没开始进程就没了：记成被打断，不是歇着；下一步开得了。
+  @Test(arguments: ["说的话", "开场白"], ["退出", "CuePad 重开"])
+  func 话送到后没开工进程就没了_记成被打断(what: String, how: String) async throws {
+    let (recorder, project, _, first, second) = try await steps()
+    @Sendable func up(_ token: String? = nil) async throws {
+      var snapshot = SessionSnapshot(sessionID: "x", state: .settled, times: SessionTimes(stateSince: .now, busySince: nil))
+      (snapshot.title, snapshot.projectID, snapshot.launchToken, snapshot.hosted) = ("x", project, token, true)
+      snapshot.process = SessionProcess(pid: 1, startedAt: 1)
+      try await recorder.update(snapshot)
+    }
+    if what == "说的话" {
+      try await up()
+      try await store.bindSession("x", to: first)
+    }
+    try await run({ request in
+      if let token = request.launch?.token { do { try await up(token) } catch { Issue.record(error) } }
+      return .succeeded
+    }) {
+      let sent = what == "说的话"
+        ? try await store.speak("补一条证据", to: "x", card: first, host: "mac", cue: true).id : try await store.startLeaf(first, host: "mac", cue: true).id
+      _ = try await eventually(store, { try $0.deliveryRequest(sent)?.status }) { $0 == .known(.succeeded) }
+    }
+    await #expect(throws: CueStoreError.stepInHand("调研"), "刚送到，马上要开工") { try await store.startLeaf(second, host: "mac", cue: true) }
+    await nextMillisecond()
+    if how == "退出" { try await recorder.exited(sessionID: "x", spoke: true) } else { _ = try store.launchMac(host: "mac", bootID: TestBoot.id) { _ in false } }
+    #expect(try await store.sessionState("x")?.state == .known(.interrupted))
+    let next = try await store.startLeaf(second, host: "mac", cue: true)
+    #expect(next.target.ref == "x")
+  }
+
+  /// 送达记在进程没了之后（交出去还没记下，进程先退了）：同样记成被打断，下一步开得了。
+  @Test func 进程先没了才记下送达_下一步开得了() async throws {
+    let (recorder, project, _, first, second) = try await steps()
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, hosted: true)
+    try await store.bindSession("x", to: first)
+    try await run({ _ in
+      do { try await recorder.exited(sessionID: "x", spoke: true) } catch { Issue.record(error) }
+      return .succeeded
+    }) {
+      await nextMillisecond()
+      let sent = try await store.speak("补一条证据", to: "x", card: first, host: "mac", cue: true).id
+      _ = try await eventually(store, { try $0.deliveryRequest(sent)?.status }) { $0 == .known(.succeeded) }
+    }
+    #expect(try await store.sessionState("x")?.state == .known(.interrupted))
+    #expect(try await store.startLeaf(second, host: "mac", cue: true).target.ref == "x")
+  }
+
+  /// 定时到点（`fresh`）碰上自己上一次还没停：不另开，报的是它；停下后开得了。有没有子任务都一样。
+  @Test(arguments: [false, true], [WorkState.thinking, .waitingForUser])
+  func 上一次还没停下_这一次不另开(stepped: Bool, state: WorkState) async throws {
+    let (recorder, project, top, first, _) = try await steps()
+    let single = try await store.createTask("看看竞品更新", in: project).id
+    let task = stepped ? top : single, leaf = stepped ? first : single, name = stepped ? "调研" : "看看竞品更新"
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, hosted: true)
+    try await store.bindSession("x", to: leaf)
+    try await recorder.update(sessionID: "x", state: state, question: state == .waitingForUser ? Question(promptID: "p", kind: .confirm, text: "继续？") : nil)
+    await #expect(throws: CueStoreError.stepInHand(name)) { try await store.startLeaf(task, fresh: true, host: "mac", cue: true) }
+    #expect(try await store.deliveryRequests().filter { $0.mode == .known(.start) }.isEmpty)
+    try await recorder.update(sessionID: "x", state: .settled)
+    #expect(try await store.startLeaf(task, fresh: true, host: "mac", cue: true).mode == .known(.start))
   }
 }

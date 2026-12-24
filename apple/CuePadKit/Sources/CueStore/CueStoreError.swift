@@ -81,7 +81,7 @@ extension CueStoreError: LocalizedError {
     case .noSession(let title): "「\(title)」还没有会话"
     case .alreadyStarted(let title): "「\(title)」已有会话"
     case .stepsRemaining(let count): "还有 \(count) 个子任务没完成"
-    case .stepInHand(let title): "同一件任务里的「\(title)」这一步还没停下：没开工"
+    case .stepInHand(let title): "「\(title)」的会话还没停下，同一件任务一次只开一条：没开工"
     case .sending(let title): "「\(title)」上一句的送达尚未确认：先查看会话，可能已经执行，避免重复操作"
     case .launching(let title): "「\(title)」的会话启动结果尚未确认：先查看已有会话，避免重复创建"
     case .noMac: String(localized: "还没有 Mac 打开过 CuePad，开不了会话：先在 Mac 上打开它")

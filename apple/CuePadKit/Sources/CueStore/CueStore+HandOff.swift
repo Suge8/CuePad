@@ -33,7 +33,7 @@ extension CueStore {
     let handoffs = try handoffRequests(for: [plan.leaf])[plan.leaf] ?? []
     if handoffs.contains(where: { $0.mode == .known(.send) }) { throw CueStoreError.sending(try label(of: card)) }
     if handoffs.contains(where: { $0.mode == .known(.start) }) { throw CueStoreError.launching(try label(of: card)) }
-    if cue, let step = try stepInHand(besides: card) { throw CueStoreError.stepInHand(try label(of: step)) }
+    if cue, let step = try stepInHand(of: card) { throw CueStoreError.stepInHand(try label(of: step)) }
     switch plan.destination {
     case .session(let sessionID, _, _):
       return try write { try say(content, to: try sessionTarget(sessionID, name: try label(of: card)), card: card.id, host: host, cue: cue) }
@@ -47,13 +47,13 @@ extension CueStore {
     }
   }
 
-  /// 同一件任务里手上那一步：在跑、在等回答，或话正交过去。一件任务的步骤一步接一步，它停下之前 Cue 不开下一步：接着用它的会话会打断它，
-  /// 另开一个会和它在同一个文件夹里改。你自己点开始的不拦。
-  private func stepInHand(besides leaf: Card) throws -> Card? {
-    guard let top = try find(Card.self, try topTask(of: leaf.id)), top.id != leaf.id else { return nil }
-    let others = try leaves(of: top).filter { $0.id != leaf.id }, unfinished = others.filter { $0.completedAt == nil }
+  /// `leaf` 所在的任务里手上那一步：在跑、在等回答，或话正交过去。一件任务一次只有一条会话在做，它停下之前 Cue 不开下一步，
+  /// 也不把这一步另开一遍（定时又到点）：接着用它的会话会打断它，另开一个会和它在同一个文件夹里改。你自己点开始的不拦。
+  private func stepInHand(of leaf: Card) throws -> Card? {
+    guard let top = try find(Card.self, try topTask(of: leaf.id)) else { return nil }
+    let steps = try leaves(of: top), unfinished = steps.filter { $0.completedAt == nil }
     let handing = try handoffRequests(for: unfinished.map(\.id))
-    return try (unfinished + others.filter { $0.completedAt != nil }).first { try handing[$0.id] != nil || inHand($0, of: top) }
+    return try (unfinished + steps.filter { $0.completedAt != nil }).first { try handing[$0.id] != nil || inHand($0, of: top) }
   }
 
   /// 做完的那一步也可能还没停：它的会话还在收尾，或又对它说了一句。它的会话已去做别的任务的，不算这一步的。
@@ -68,8 +68,7 @@ extension CueStore {
       try requireRuntime(session)
       return true
     }
-    let opened = requests.contains { $0.launch?.prompt != nil && $0.status == .known(.succeeded) && !session.caughtUp(with: $0, at: timing.now()) }
-    return try opened || talking(to: session)
+    return try !pending(for: session).isEmpty
   }
 
   private func handedOff(_ leaf: Card) throws -> Bool {

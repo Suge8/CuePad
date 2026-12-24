@@ -8,7 +8,7 @@ extension CueStoreError {
     case .noSession: "先 \(TaskAction.start.rawValue) 开工，它的正文会作为第一句"
     case .alreadyStarted: "用 \(TaskAction.say.rawValue) 对它说话"
     case .stepsRemaining: "先把它们做完并 \(TaskAction.done.rawValue)（不用做的，evidence 写明为什么不用做）"
-    case .stepInHand: "步骤一步接一步：等那一步停下、核过再开这一步"
+    case .stepInHand: "等它停下、核过再开；定时到点的，这一次跳过"
     case .agentUnavailable: "\(TaskAction.start.rawValue) 的 agent 换成系统提示里列着的那几家"
     case .noAgent: "用 tell 告诉用户"
     case .unknownModel(_, _, let choices):
