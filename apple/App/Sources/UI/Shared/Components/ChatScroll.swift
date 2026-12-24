@@ -116,7 +116,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             // （读数已按它算）；贴着最新时正在读的就是最新处，停回新的最新处（打开时顶栏边距刚生效、系统把偏移放回了顶上，读数也不在最新处）
                             if follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling {
                                 toEnd(reader)
-                                settle(reader, animation: nil)
+                                settle(reader, animated: false)
                                 follow.wrappedValue.prepended(nearOldest: offset.end < offset.container)
                                 return
                             }

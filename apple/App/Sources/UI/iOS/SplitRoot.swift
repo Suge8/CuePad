@@ -25,6 +25,7 @@ struct SplitRoot: View {
             }
         }
         .background(palette.desk)
+        .background { RootShortcuts(focus: focus) }
         .overlay { SearchLayer() }
         .overlay(alignment: .top) { NoticeBanner().readerHidden(covered) }
         .environment(\.wideWindowID, focus.windowID)
