@@ -15,7 +15,7 @@ extension CueStore {
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       let assignments = SessionState.columns.names.dropFirst()
         .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
-        .map { ["turnStartedAt", "turnDelivery", "turnByCue"].contains($0) ? "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))" : "\($0) = excluded.\($0)" }
+        .map { ["turnStartedAt", "turnDelivery", "turnByCue", "launchToken"].contains($0) ? "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))" : "\($0) = excluded.\($0)" }
         .joined(separator: ", ")
       let placeholders = SessionState.columns.names.map { _ in "?" }.joined(separator: ", ")
       try db.run(

@@ -126,21 +126,30 @@ extension CueStore {
   /// 有话在路上，或刚送到、会话还没跟上（`caughtUp`）：等它接着这句话跑完这一轮再判。
   func talking(to session: SessionState) throws -> Bool { try pending(for: session).contains { $0.mode != .known(.start) } }
 
-  /// 一句话已交给它的进程（或正在交）、这一轮还没开始：进程这时没了，这一轮就断在这里。斜杠命令不一定开一轮，不算。
+  /// 一句话已交给它的进程（或正在交、交了没回音）、这一轮没跑过：进程这时没了，这一轮就断在这里。斜杠命令不一定开一轮，不算。
   func holdsTurn(_ session: SessionState) throws -> Bool {
-    try pending(for: session).contains { $0.mode != .known(.command) && !$0.isWithdrawable }
+    try spoken(to: session).contains { request in
+      request.mode != .known(.command) && !request.isWithdrawable && !session.ran(request)
+        && (request.status != .known(.succeeded) || !session.caughtUp(with: request, at: timing.now()))
+    }
   }
 
   /// 对它说的话（与开它的开场白）里还没了结的。
   func pending(for session: SessionState) throws -> [DeliveryRequest] {
+    try spoken(to: session).filter { $0.isOpen || ($0.status == .known(.succeeded) && !session.caughtUp(with: $0, at: timing.now())) }
+  }
+
+  /// 对它说的话（与开它的开场白）：还在路上的，和它停下之后才有结果的。
+  private func spoken(to session: SessionState) throws -> [DeliveryRequest] {
     try select(
       DeliveryRequest.self,
       where: """
         ((targetRef = ?1 AND mode IN (\(sqlList(DeliveryMode.spoken))))
             OR (mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchToken("deliveryRequests")) = ?2))
-          AND (status IN (\(DeliveryStatus.openSQL)) OR (status = '\(DeliveryStatus.succeeded.rawValue)' AND completedAt >= ?3))
+          AND (status IN (\(DeliveryStatus.openSQL))
+            OR (status IN (\(sqlList([DeliveryStatus.succeeded, .unconfirmed]))) AND completedAt >= ?3))
         """, [session.sessionID, session.launchToken, session.stateSince]
-    ).filter { ($0.mode != .known(.start) || $0.launch?.prompt != nil) && ($0.isOpen || !session.caughtUp(with: $0, at: timing.now())) }
+    ).filter { $0.mode != .known(.start) || $0.launch?.prompt != nil }
   }
 
   /// 有东西等他看：在问他、出错、被打断、新回复没读、Cue 留给他回。

@@ -53,18 +53,32 @@ extension CueStore {
     guard let top = try find(Card.self, try topTask(of: leaf.id)) else { return nil }
     let steps = try leaves(of: top), unfinished = steps.filter { $0.completedAt == nil }
     let handing = try handoffRequests(for: unfinished.map(\.id))
-    return try (unfinished + steps.filter { $0.completedAt != nil }).first { try handing[$0.id] != nil || inHand($0, of: top) }
+    if let step = try (unfinished + steps.filter { $0.completedAt != nil }).first(where: { try handing[$0.id] != nil || inHand($0, for: leaf, of: top) }) {
+      return step
+    }
+    let current = Set(steps.map(\.id))
+    return try select(Card.self, where: "(id = ?1 OR parentID = ?1) AND todoAt IS NOT NULL", [top.id], orderBy: "sortKey, id")
+      .first { try leftRunning($0, current: current.contains($0.id), of: top) }
+  }
+
+  /// 不再是这一步在用、却还在跑的会话：被换下的、步骤删掉了的、拆出子任务之前整件事用的。停着在问的不算：它没在改东西。
+  private func leftRunning(_ card: Card, current: Bool, of top: Card) throws -> Bool {
+    try (card.formerSessionIDs + (current ? [] : [card.piSessionID].compactMap(\.self))).contains { id in
+      guard id != card.piSessionID || !current, let session = try sessionState(id), session.state.isWorking,
+        try taskHolding(id, besides: top.id) == nil else { return false }
+      return try runtimeIsConfirmed(session)
+    }
   }
 
   /// 做完的那一步也可能还没停：它的会话还在收尾，或又对它说了一句。它的会话已去做别的任务的，不算这一步的。
-  private func inHand(_ step: Card, of top: Card) throws -> Bool {
+  private func inHand(_ step: Card, for leaf: Card, of top: Card) throws -> Bool {
     let requests = try select(
       DeliveryRequest.self, where: "cardID = ? AND mode IN ('\(DeliveryMode.start.rawValue)', '\(DeliveryMode.send.rawValue)')", [step.id])
     if requests.contains(where: \.isOpen) { return true }
     guard let id = step.piSessionID, let session = try sessionState(id), try taskHolding(id, besides: top.id) == nil else { return false }
     if session.state.known?.hasPendingWork == true {
-      // 做完的那一步停在关着的 Mac 上：不等它
-      if step.completedAt != nil, try !runtimeIsConfirmed(session) { return false }
+      // 做完的那一步、这一步的上一次停在关着的 Mac 上：不等它
+      if step.completedAt != nil || step.id == leaf.id, try !runtimeIsConfirmed(session) { return false }
       try requireRuntime(session)
       return true
     }

@@ -157,9 +157,13 @@ extension SessionState {
   public func caughtUp(with request: DeliveryRequest, at now: Date) -> Bool {
     let delivered = request.completedAt ?? request.createdAt
     let closed = state.known.map(WorkState.closed.contains) == true
-    return runtimeState.isWorking || stateSince > (closed ? request.createdAt : delivered) || answered(since: request.createdAt)
-      || (turnOpener?.delivery == request.id && (turnStartedAt ?? .distantPast) > request.createdAt)
+    return runtimeState.isWorking || stateSince > delivered || (closed && stateSince > request.createdAt) || ran(request)
       || (request.mode == .known(.command) && now >= delivered.addingTimeInterval(DeliveryRequest.startGrace))
+  }
+
+  /// 这句话写下之后答过一轮，或它开的那一轮已经开始了。
+  func ran(_ request: DeliveryRequest) -> Bool {
+    answered(since: request.createdAt) || (turnOpener?.delivery == request.id && (turnStartedAt ?? .distantPast) > request.createdAt)
   }
 
   public func isWaking(by delivery: DeliveryRequest?, at moment: Speech.Moment) -> Bool {
