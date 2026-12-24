@@ -114,7 +114,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             // （读数已按它算）；贴着最新时正在读的就是最新处，停回新的最新处（打开时顶栏边距刚生效、系统把偏移放回了顶上，读数也不在最新处）
                             if follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling {
                                 toEnd(reader)
-                                settle(reader, animated: false)
+                                settle(reader, animation: nil)
                                 follow.wrappedValue.prepended(nearOldest: offset.end < offset.container)
                                 return
                             }
@@ -169,6 +169,8 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         guard let target else { return }
                         Task {
                             await NextFrame.wait()
+                            // 等的这一帧里又跳去了别处、回了最新处：这一下作废，不然把人拉回上一次要去的地方
+                            guard follow.wrappedValue.target == target else { return }
                             reader.scrollTo(target.id, anchor: target.anchor)
                             await NextFrame.drawn()
                             follow.wrappedValue.arrived(at: target, atNewest: offset.end - offset.read <= ChatFollow.slack)
