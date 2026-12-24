@@ -24,7 +24,7 @@ nonisolated enum SessionProgress {
     /// 它在等你定什么，外层（等你的卡、会话条、通知、"下一件"）都写这一句：在问的是问题；停下来留给你的是最后那段回答问你的那句，
     /// 没问就是它的头一句。出错、中断的没有：那段回答是出事之前的。
     static func ask(of session: SessionState) -> String? {
-        switch session.runtimeState.known {
+        switch session.state.known {
         case .waitingForUser: firstLine(session.question?.displayText ?? session.detail)
         case .settled: session.lastReply.flatMap(MarkdownBlock.question) ?? firstSentence(session.lastReply)
         default: nil
