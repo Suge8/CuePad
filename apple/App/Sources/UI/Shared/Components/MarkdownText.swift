@@ -16,7 +16,7 @@ struct MarkdownText: View, Equatable {
 
     let source: String
     var notes: [ReplyNote] = []
-    /// 等他定的那一句（`MarkdownBlock.question`）：画上底色，跳过去停在它那里（`AskSpot`）。
+    /// 等他定的那一句（`MarkdownBlock.ask`）：画上底色，跳过去停在它那里（`AskSpot`）。
     var ask: String?
     var style = Style.reply
     /// 看着时新来的字一个个显出来（`Reveal`）。
