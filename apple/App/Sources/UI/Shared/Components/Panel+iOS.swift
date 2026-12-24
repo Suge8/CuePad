@@ -173,6 +173,9 @@ private struct BubbleLayer: View {
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { shown.close() }
                     .offset(y: drag)
                     .environment(\.bubbleDrag, source.sheet ? BubbleDrag(bubble: shown.identity, changed: dragged, ended: released) : nil)
                     .id(shown.identity)
