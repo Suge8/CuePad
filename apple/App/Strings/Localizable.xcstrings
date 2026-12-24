@@ -2051,6 +2051,34 @@
         }
       }
     },
+    "%lld 次交回" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld subagent result"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld subagent results"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次交回"
+          }
+        }
+      }
+    },
     "%lld 次工具" : {
       "localizations" : {
         "en" : {
@@ -7475,6 +7503,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许手机遥控"
+          }
+        }
+      }
+    },
+    "先前 %lld 段回复" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld earlier reply"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld earlier replies"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先前 %lld 段回复"
           }
         }
       }

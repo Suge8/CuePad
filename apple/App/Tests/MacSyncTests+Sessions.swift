@@ -133,7 +133,8 @@ extension MacSyncTests {
         #expect(try await store.deliveryRequest(request.id)?.status == .known(.succeeded))
         try await store.deleteDelivery(request.id)
 
-        let chat = ChatDerived().refresh(try await SessionDigest.read(SessionState.recordID(sessionID: ext.sessionID), sessionID: ext.sessionID, from: store), at: .always())
+        let digest = try await SessionDigest.read(SessionState.recordID(sessionID: ext.sessionID), sessionID: ext.sessionID, from: store)
+        let chat = ChatDerived().refresh(digest, at: .always(), noted: [], away: false)
         #expect(try #require(chat.items.first).fromCue)
     }
 

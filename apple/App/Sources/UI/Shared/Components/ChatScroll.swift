@@ -26,6 +26,8 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.chatBottomInset) var bottomInset
     @Environment(\.chatCeiling) var ceiling
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.legibilityWeight) private var typeWeight
     @State var anchor = ChatAnchor()
     @State var onScreen: Set<UUID> = []
     @State var offset = ScrollOffset()
@@ -85,7 +87,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 可见区底边 = 偏移 + 顶部 inset + 容器高（containerSize 已扣掉上下 inset）
                         let read = geometry.contentOffset.y + geometry.contentInsets.top
                         let screen = geometry.containerSize.height.rounded()
-                        offset.set(read: max(0, read.rounded()), end: (geometry.contentSize.height - geometry.containerSize.height).rounded(), container: screen, width: geometry.containerSize.width.rounded())
+                        offset.set(read: max(0, read.rounded()), end: (geometry.contentSize.height - geometry.containerSize.height).rounded(), container: screen, wrap: Wrap(width: geometry.containerSize.width.rounded(), size: typeSize, weight: typeWeight))
                         let tracked = anchor.track(read: read, height: geometry.containerSize.height, keeping: keeping)
                         let settled = read + tracked.shift
                         let distance = max(0, (geometry.contentSize.height - settled - geometry.containerSize.height).rounded())
@@ -104,7 +106,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         let unfolding = follow.wrappedValue.growsUp, taller = reading.height - last.height
                         if unfolding, !pinned, taller != 0 { lift.scroll(by: taller) }
                         let grown = unfolding ? 0 : taller
-                        let glides = delivered.reading != nil && !delivered.widthChanged
+                        let glides = delivered.reading != nil && !delivered.rewrapped
                         if reading.anchor.onScreen != onScreen { onScreen = reading.anchor.onScreen }
                         if self.reading.above != reading.anchor.above { self.reading.above = reading.anchor.above }
                         let shift = anchor.take()

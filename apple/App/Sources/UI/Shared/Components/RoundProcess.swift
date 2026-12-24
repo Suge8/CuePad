@@ -24,9 +24,7 @@ struct RoundProcess: View {
     private var fold: Binding<Bool> {
         let preset = DebugHooks.toolsOpen, round = Chat.keys(tools)
         guard !round.isEmpty, let folds else { return Binding { preset != flippedHere } set: { flippedHere = $0 != preset } }
-        return Binding { preset == folds.flipped.isDisjoint(with: round) } set: { open in
-            if open != preset { folds.flipped.formUnion(round) } else { folds.flipped.subtract(round) }
-        }
+        return folds.open(round)
     }
 
     var body: some View {
@@ -174,7 +172,14 @@ private struct LooksRow: View {
 
 @MainActor @Observable
 final class RoundFolds {
-    var flipped: Set<String> = []
+    private var flipped: Set<String> = []
+
+    func open(_ keys: Set<String>) -> Binding<Bool> {
+        let preset = DebugHooks.toolsOpen
+        return Binding { preset == self.flipped.isDisjoint(with: keys) } set: { open in
+            if open != preset { self.flipped.formUnion(keys) } else { self.flipped.subtract(keys) }
+        }
+    }
 }
 
 extension EnvironmentValues {
