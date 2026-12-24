@@ -159,6 +159,9 @@ struct ControlSurface: ViewModifier {
                 .font(Typography.bodyBold)
                 .foregroundStyle(ink)
                 .frame(width: size.height, height: size.height)
+                #if os(iOS)
+                .frame(minWidth: ControlSize.target, minHeight: ControlSize.target)
+                #endif
                 .contentShape(.circle)
         case .round:
             content
@@ -179,7 +182,7 @@ struct ControlSurface: ViewModifier {
         default:
             content
                 .font(size.font).emphasis(.bold)
-                .foregroundStyle(kind == .primary ? palette.onAction : ink)
+                .foregroundStyle(kind == .primary ? (destructive ? palette.onFill : palette.onAction) : ink)
                 .padding(.horizontal, size.padding)
                 .padding(.vertical, size.verticalPadding)
                 .frame(minWidth: height, minHeight: height ?? size.height)

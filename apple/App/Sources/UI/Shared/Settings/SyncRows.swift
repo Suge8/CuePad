@@ -100,7 +100,7 @@ private struct SyncRow: View {
                     choice(erase, destructive: true) { confirmErase = true }
                 }
             }
-            .disabled(choices.working)
+            .disabled(choices.working || services.libraryWork != nil)
             .onDisappear { confirmErase = false }
         }
     }
