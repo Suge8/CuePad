@@ -5,26 +5,16 @@ import UIKit
 struct PassageSelection: UIViewRepresentable {
     let passage: Passage
     let hand: PassageHand
-    let copy: (String) -> Void
-    let annotate: ((NSRange) -> Void)?
     let done: () -> Void
 
-    func makeUIView(context: Context) -> PassageView {
-        let view = PassageView(owner: self)
-        view.environment = context.environment
-        return view
-    }
+    func makeUIView(context: Context) -> PassageView { PassageView(owner: self) }
 
-    func updateUIView(_ view: PassageView, context: Context) {
-        view.owner = self
-        view.environment = context.environment
-    }
+    func updateUIView(_ view: PassageView, context: Context) { view.owner = self }
 }
 
 final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionDelegate, UIGestureRecognizerDelegate {
+    private static weak var current: PassageView?
     var owner: PassageSelection
-    var environment = EnvironmentValues()
-    private var bar: UIHostingController<AnyView>?
     private lazy var display = UITextSelectionDisplayInteraction(textInput: self, delegate: self)
     private var loupe: UITextLoupeSession?
     private var outside: UITapGestureRecognizer?
@@ -42,7 +32,7 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
             inputDelegate?.selectionDidChange(self)
             display.isActivated = true
             display.setNeedsSelectionUpdate()
-            hideBar()
+            if owner.hand.offered != nil { owner.hand.offered = nil }
         }
     }
 
@@ -62,21 +52,17 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override var canBecomeFirstResponder: Bool { true }
-    /// 只选字，不要键盘
-    override var inputView: UIView? { UIView() }
-
-    override func resignFirstResponder() -> Bool {
-        let resigned = super.resignFirstResponder()
-        if resigned { leave() }
-        return resigned
+    /// 同时只有一处选着，别处的撤掉。不靠抢键盘焦点（`becomeFirstResponder`）：iPad 接着键盘时会在底下冒出一条空的输入工具条，把整页顶上去
+    func takeOver() {
+        if Self.current !== self { Self.current?.leave() }
+        Self.current = self
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if let outside { outside.view?.removeGestureRecognizer(outside) }
         outside = nil
-        guard let window else { return hideBar() }
+        guard let window else { return }
         addInteraction(display)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.cancelsTouchesInView = false
@@ -95,10 +81,9 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
     /// 点选中的字收起或再出那一条，点别处就撤
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: self)
-        if let bar, bar.view.bounds.contains(tap.location(in: bar.view)) { return }
         guard handle(near: point) == nil else { return }
         guard passage.rects(in: selection).contains(where: { $0.contains(point) }) else { return leave() }
-        if bar == nil { showBar() } else { hideBar() }
+        if owner.hand.offered == nil { offer() } else { owner.hand.offered = nil }
     }
 
     @objc private func pressed(_ press: PassagePressRecognizer) {
@@ -128,7 +113,7 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
             magnify(at: aim)
         default:
             drag = nil
-            showBar()
+            offer()
         }
     }
 
@@ -164,45 +149,12 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
         return passage.character(at: point) ?? NSRange(location: near.index, length: 0)
     }
 
-    /// 挂在滚动视图里，跟着字走，也不被后面的消息盖住。选区上面放不下就放下面
-    func showBar() {
+    /// 选好了：旁边出那一条
+    func offer() {
         loupe?.invalidate()
         loupe = nil
-        hideBar()
         guard selection.length > 0 else { return leave() }
-        guard let scroll = sequence(first: self as UIView, next: \.superview).lazy.compactMap({ $0 as? UIScrollView }).first else { return }
-        let owner = owner, range = selection, quote = passage.text.substring(with: range)
-        let bar = UIHostingController(rootView: AnyView(PassageBar(
-            copy: {
-                owner.copy(quote)
-                owner.done()
-            },
-            annotate: owner.annotate.map { annotate in
-                {
-                    annotate(range)
-                    owner.done()
-                }
-            }).environment(\.self, environment)))
-        bar.safeAreaRegions = []
-        bar.view.backgroundColor = .clear
-        let size = bar.sizeThatFits(in: scroll.bounds.size), gap = Spacing.block
-        let picked = convert(passage.rects(in: range).reduce(.null) { $0.union($1) }, to: scroll)
-        let seen = scroll.bounds.inset(by: scroll.adjustedContentInset).insetBy(dx: Spacing.page, dy: Spacing.item)
-        let above = picked.minY - gap - size.height, below = picked.maxY + gap
-        let y = above >= seen.minY ? above : min(below, seen.maxY - size.height)
-        bar.view.frame = CGRect(origin: CGPoint(x: max(seen.minX, min(picked.midX - size.width / 2, seen.maxX - size.width)), y: y), size: size)
-        bar.view.alpha = 0
-        scroll.addSubview(bar.view)
-        Motion.Fade.animate { bar.view.alpha = 1 }
-        // SwiftUI 的滚动视图只向读屏报自己的内容，外加的子视图由这里报
-        accessibilityElements = [bar.view!]
-        self.bar = bar
-    }
-
-    private func hideBar() {
-        bar?.view.removeFromSuperview()
-        bar = nil
-        accessibilityElements = nil
+        owner.hand.offered = selection
     }
 }
 #endif

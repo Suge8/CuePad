@@ -52,6 +52,8 @@ struct Passage {
         return CGRect(x: x - 1, y: line.rect.minY, width: 2, height: line.rect.height)
     }
 
+    func bounds(of range: NSRange) -> CGRect { rects(in: range).reduce(.null) { $0.union($1) } }
+
     func rects(in range: NSRange) -> [CGRect] {
         lines.compactMap { line in
             let picked = line.glyphs.filter { NSLocationInRange($0.at, range) }

@@ -59,9 +59,11 @@ private struct Picking: ViewModifier {
             .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
                 if let hand {
                     GeometryReader { proxy in
-                        PassageSelection(
-                            passage: Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) }), hand: hand, copy: { workspace.copy($0) },
-                            annotate: annotate.map { annotate in { annotate.note(note($0)) } }, done: { if self.hand === hand { self.hand = nil } })
+                        let passage = Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) })
+                        PassageSelection(passage: passage, hand: hand) { leave(hand) }
+                            .anchorPreference(key: PassageOffer.Key.self, value: .rect(hand.offered.map(passage.bounds) ?? .zero)) { picked in
+                                hand.offered.map { offer($0, at: picked, hand) }
+                            }
                     }
                     .tint(palette.signature)
                 }
@@ -73,6 +75,23 @@ private struct Picking: ViewModifier {
             .onChange(of: text) { hand = nil }
     }
 
+    private func leave(_ hand: PassageHand) { if self.hand === hand { self.hand = nil } }
+
+    private func offer(_ range: NSRange, at picked: Anchor<CGRect>, _ hand: PassageHand) -> PassageOffer {
+        PassageOffer(
+            picked: picked,
+            copy: {
+                workspace.copy(string.substring(with: range))
+                leave(hand)
+            },
+            annotate: annotate.map { annotate in
+                {
+                    annotate.note(note(range))
+                    leave(hand)
+                }
+            })
+    }
+
     private var string: NSString { String(text.characters) as NSString }
 
     private func note(_ range: NSRange) -> ReplyNote {
@@ -81,20 +100,23 @@ private struct Picking: ViewModifier {
 }
 
 /// 按住的那一下：选中按着的词，不松手接着拖就往外选，松手出那一条。
-final class PassageHand {
-    private let start: CGPoint
-    private var released = false
-    private weak var view: PassageView?
-    private var anchor = NSRange(location: 0, length: 0)
+@Observable final class PassageHand {
+    /// 选好、等着挑一项的那段字；还在选时没有
+    var offered: NSRange?
+    @ObservationIgnored private let start: CGPoint
+    @ObservationIgnored private var released = false
+    @ObservationIgnored private weak var view: PassageView?
+    @ObservationIgnored private var anchor = NSRange(location: 0, length: 0)
 
     init(at start: CGPoint) { self.start = start }
 
     func attach(_ view: PassageView) {
         self.view = view
-        view.becomeFirstResponder()
+        view.takeOver()
         anchor = view.word(at: start)
         view.selection = anchor
-        if released { view.showBar() }
+        // 挂上时还在一次界面更新里，不能当场改状态
+        if released { Task { view.offer() } }
     }
 
     func drag(to point: CGPoint) {
@@ -105,7 +127,7 @@ final class PassageHand {
 
     func release() {
         released = true
-        view?.showBar()
+        view?.offer()
     }
 }
 
