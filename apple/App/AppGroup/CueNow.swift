@@ -18,6 +18,8 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     /// 刚完的（做完、新回复）让已有的实时活动再留到的时刻：两轮之间不收了又开，远程开一只要亮屏提醒、还占系统的额度。
     /// 从没截过的全量里取（`items` 只列得下几行，旧的未读回复会把刚到的挤出去）。
     var lingersUntil: Date? = nil
+    /// 画的那一刻（`shown`）已没人担保的件数：最后确认时在等你或工作中，之后 Mac 的新内容没到、在线记录过了期。不进传输。
+    var lapsed = 0
 
     enum CodingKeys: String, CodingKey {
         case name, cue, tally, advancing, subagents, items, first, at, elsewhere, agentCount
@@ -41,6 +43,8 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         enum CodingKeys: String, CodingKey { case asks, reply, moving, delegating }
 
         var needsYou: Int { asks + reply }
+        /// 等你的那件不再算工作中，两样相加不重
+        var active: Int { needsYou + moving }
     }
 
     struct Item: Codable, Hashable, Sendable, Identifiable {
@@ -136,6 +140,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     func shown(at date: Date) -> CueNow {
         var now = date >= staleAt ? settled : self
         for step in decay where step.at <= date { now.apply(step) }
+        now.lapsed = tally.active - now.tally.active
         return now.aged(to: date)
     }
 
@@ -161,7 +166,7 @@ nonisolated extension CueNow: SnapshotFile {
 
 nonisolated extension CueNow {
     struct Entry: Hashable, Sendable, Identifiable {
-        enum Kind: Hashable, Sendable { case waiting, working }
+        enum Kind: Hashable, Sendable { case waiting, working, unconfirmed }
 
         let kind: Kind
         let count: Int
@@ -173,6 +178,19 @@ nonisolated extension CueNow {
     var counts: [Entry] {
         [Entry(kind: .waiting, count: needsYou, tone: tally.asks > 0 ? .asks : .reply), Entry(kind: .working, count: tally.moving, tone: .moving)]
             .filter { $0.count > 0 }
+    }
+
+    /// 只放得下一个读数的地方（灵动岛）：等你的，其次工作中的，再次状态未确认的；都没有才是 0 件工作中。
+    var reading: Entry {
+        if let first = counts.first { return first }
+        let unconfirmed = lapsed > 0 ? lapsed : unconfirmedWorks
+        return unconfirmed > 0 ? Entry(kind: .unconfirmed, count: unconfirmed, tone: .quiet) : Entry(kind: .working, count: 0, tone: .moving)
+    }
+
+    /// 读的那一刻就未确认的（另一台 Mac 不在线、转交没等到确认）。没有等你的与工作中的时，进行中的不是歇着就是未确认；
+    /// 不数 `items` 里未确认的：它只列几行，推送放不下时先删的也是它们。
+    private var unconfirmedWorks: Int {
+        items.contains { $0.kind == .unconfirmed } ? advancing - items.count { $0.kind == .resting } : 0
     }
 
     var keyTone: Tone {

@@ -3,11 +3,13 @@ import SwiftUI
 struct PreviewDiff: View {
     let file: URL
     @State private var viewport: CGFloat = 0
+    /// 触屏上跟着系统字号走；格宽从同一个数算，行号与正文照样对齐。
+    @ScaledMetric(relativeTo: .caption) private var size = Typography.diffSize
 
     var body: some View {
         PreviewTextFile(file: file, parse: UnifiedDiff.init) { diff in
             ScrollView([.horizontal, .vertical]) {
-                let layout = DiffLayout(diff, viewport: viewport)
+                let layout = DiffLayout(diff, viewport: viewport, size: size)
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(diff.lines) { DiffRow(line: $0, layout: layout) }
                 }
@@ -21,11 +23,16 @@ struct PreviewDiff: View {
 struct DiffLayout {
     let number: CGFloat
     let width: CGFloat
+    let sign: CGFloat
+    let size: CGFloat
 
-    init(_ diff: UnifiedDiff, viewport: CGFloat) {
+    init(_ diff: UnifiedDiff, viewport: CGFloat, size: CGFloat = Typography.diffSize) {
+        let cell = Typography.diffCell(size)
+        self.size = size
+        sign = max(Spacing.group, cell)
         let largest = diff.lines.lazy.compactMap { max($0.old ?? 0, $0.new ?? 0) }.max() ?? 0
-        number = CGFloat(max(String(largest).count, 2)) * Typography.diffCell + 2 * Spacing.item
-        let text = CGFloat(diff.widest + 2) * Typography.diffCell
+        number = CGFloat(max(String(largest).count, 2)) * cell + 2 * Spacing.item
+        let text = CGFloat(diff.widest + 2) * cell
         width = max(viewport, 2 * number + text + 2 * Spacing.group)
     }
 }
@@ -39,9 +46,9 @@ struct DiffRow: View {
         switch line.kind {
         case .file(let added, let removed):
             HStack(spacing: Spacing.item) {
-                Text(line.text.isEmpty ? String(localized: "改动") : line.text).font(Typography.diffStrong).foregroundStyle(palette.ink)
-                Text(verbatim: "+\(added)").font(Typography.diff).foregroundStyle(palette.replied)
-                Text(verbatim: "−\(removed)").font(Typography.diff).foregroundStyle(palette.failure)
+                Text(line.text.isEmpty ? String(localized: "改动") : line.text).font(Typography.diffStrong(layout.size)).foregroundStyle(palette.ink)
+                Text(verbatim: "+\(added)").font(Typography.diff(layout.size)).foregroundStyle(palette.replied)
+                Text(verbatim: "−\(removed)").font(Typography.diff(layout.size)).foregroundStyle(palette.failure)
             }
             .padding(.horizontal, Spacing.group).padding(.vertical, Spacing.item)
             .frame(width: layout.width, alignment: .leading)
@@ -49,21 +56,21 @@ struct DiffRow: View {
             .padding(.top, line.id == 0 ? 0 : Spacing.block)
             .accessibilityElement(children: .combine)
         case .hunk:
-            Text(verbatim: line.text.isEmpty ? "⋯" : "⋯ \(line.text)").font(Typography.diff).foregroundStyle(palette.ink3).lineLimit(1)
+            Text(verbatim: line.text.isEmpty ? "⋯" : "⋯ \(line.text)").font(Typography.diff(layout.size)).foregroundStyle(palette.ink3).lineLimit(1)
                 .padding(.leading, 2 * layout.number + Spacing.group).padding(.vertical, Spacing.tight)
                 .frame(width: layout.width, alignment: .leading)
         case .note:
-            Text(verbatim: line.text).font(Typography.diff).foregroundStyle(palette.ink3).italic()
+            Text(verbatim: line.text).font(Typography.diff(layout.size)).foregroundStyle(palette.ink3).italic()
                 .padding(.leading, 2 * layout.number + Spacing.group)
                 .frame(width: layout.width, alignment: .leading)
         case .context, .added, .removed:
             HStack(spacing: 0) {
                 number(line.old)
                 number(line.new)
-                Text(verbatim: line.kind.sign).foregroundStyle(signColor).frame(width: Spacing.group)
+                Text(verbatim: line.kind.sign).foregroundStyle(signColor).frame(width: layout.sign)
                 Text(verbatim: line.text).foregroundStyle(palette.ink).fixedSize()
             }
-            .font(Typography.diff)
+            .font(Typography.diff(layout.size))
             .frame(width: layout.width, alignment: .leading)
             .background(line.kind.wash(palette))
         }

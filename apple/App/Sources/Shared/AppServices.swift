@@ -89,6 +89,8 @@ final class AppServices {
     var pendingDeepLink: DeepLink?
 
     @ObservationIgnored let tasks: Followers
+    /// 此刻对整个资料库在做的那一件（`exclusively`）
+    var libraryWork: LibraryWork?
     var hasOpenDeliveries = false
     /// 有没有网（`NetworkReturns.online`，`followNetwork` 跟着）：Mac 没网时中转连不上也不按节奏拉（`SyncPoller.Cadence.mac`）；
     /// 手机远看照它说问不到 Mac 的原因（`LiveRemote.unreached`）
@@ -252,7 +254,8 @@ final class AppServices {
         #if os(iOS)
         await cueActivity?.invalidate(reason: "resolveSync").value
         #endif
-        try await syncing.resolve(resolution)
+        guard resolution == .eraseLocal else { return try await syncing.resolve(resolution) }
+        try await exclusively(.erasing) { try await syncing.resolve(resolution) }
     }
 
     func reportIssue(_ issue: StartupIssue) {

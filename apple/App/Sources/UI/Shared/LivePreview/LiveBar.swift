@@ -19,8 +19,8 @@ struct LiveBar: View {
                 tool("收起活预览", icon: .close) { workspace.toggleLivePreview() }
                 tool("后退", icon: .back) { preview.web.goBack() }
                     .disabled(!preview.canGoBack)
-                tool("前进", icon: .forward) { preview.web.goForward() }
-                    .disabled(!preview.canGoForward)
+                // 没有前进可去时不占位：五颗钮各 44 宽，再留一颗灰的，地址就挤成省略号
+                if preview.canGoForward { tool("前进", icon: .forward) { preview.web.goForward() } }
             }
             Group {
                 if loading {
