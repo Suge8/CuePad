@@ -9,8 +9,6 @@ extension ChatScroll {
 
     func margin(_ width: CGFloat) -> CGFloat { ChatLayout.margin(width, readingWidth: readingWidth, inset: inset) }
 
-    var unseen: Bool { leftAt.map { $0 != followKey } ?? false }
-
     var pinned: Bool { follow.wrappedValue.pinned(holding: holding) }
 
     /// 贴着最新时对话底下让出的高先留成留白（`held`），接着长出来的先填它，填进去的那一截对话不动，填不下的才上滑；留白不自己收，等下一次长出来。
@@ -70,7 +68,6 @@ extension ChatScroll {
     /// 系统丢掉第三遍起的（连同最后定下来的那次）。系统挪走了偏移时越线变了照样会来（`nearNewest`）。
     struct Reading: Equatable {
         var nearNewest: Bool
-        var beyondScreen: Bool
         var nearOldest: Bool
         var height: CGFloat
         var floating: CGFloat
@@ -97,17 +94,19 @@ extension ChatScroll {
     /// 下一帧还没到最新处就再补一次。只补一次，不轮询。带上滑同一条曲线：正赶上整段在往上滑时（这时也还没到最新处）是顺着它
     /// 改个终点，不把滑到一半的截成一跳（滚动位置的动画没有可靠的"滑完了"回调，分不出这两种）。
     /// 在上面排开一段后停回最新处（`prepending`）也会被截在半路（打开时排开的那一段与上一次上滑挤在相邻两帧），那时不带动画：正在读的就是最新处，不该看到一段滑动。
-    func settle(_ reader: ScrollViewProxy, animated: Bool = true) {
+    /// 回最新处（点"回到最新"、发出一句）也要补：它与贴底状态、回复框收放在同一次更新里，滚动区有时整下不动，不补就停在半路、状态却说在最新处。
+    func settle(_ reader: ScrollViewProxy, animation: Animation? = Motion.glide) {
         Task {
             await NextFrame.wait()
             guard follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling, sliding == nil, offset.read < offset.end else { return }
-            withAnimation(animated ? Motion.spatial(Motion.glide, reduceMotion: reduceMotion) : nil) { toEnd(reader) }
+            withAnimation(animation.flatMap { Motion.spatial($0, reduceMotion: reduceMotion) }) { toEnd(reader) }
         }
     }
 
     func toNewest(sent: Bool, _ reader: ScrollViewProxy) {
         held = sent ? bottomPadding : nil
         withAnimation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion)) { toEnd(reader) }
+        settle(reader, animation: Motion.fade)
     }
 
     func rise(by height: CGFloat) {

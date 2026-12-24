@@ -35,9 +35,9 @@ struct FloatingGlyph: View {
     @Environment(\.palette) private var palette
 
     static let face: CGFloat = 40
-    static let size: CGFloat = 44
+    static let margin = Spacing.hair
+    static let size = face + 2 * margin
     static let inset = Spacing.item
-    static var clearance: CGFloat { size + 2 * inset }
 
     var body: some View {
         Image(icon).font(Glyph.controlBold).foregroundStyle(palette.ink)

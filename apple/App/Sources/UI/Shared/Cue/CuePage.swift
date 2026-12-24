@@ -55,7 +55,11 @@ struct CuePage: View {
     }
     #endif
 
+    #if os(macOS)
+    private let railInset: CGFloat = 0
+    #else
     private var railInset: CGFloat { workspace.layout == .narrow ? SessionSpine.reach + Spacing.item - Self.inset : 0 }
+    #endif
 
     /// 读不出来时也排一个真的视图：读库的订阅挂在页上，等视图出现才启动。
     @ViewBuilder private var chat: some View {
@@ -76,7 +80,7 @@ struct CuePage: View {
         let rows = thread.rows
         return ChatColumn(
             followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset + railInset, follow: $follow,
-            marks: thread.marks, ids: rows.map(\.id), paging: Self.paging(thread),
+            place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
             holding: catchingUp
         ) { window in
             let last = rows.last?.id, resting = cue.presence.shown == nil

@@ -9,7 +9,7 @@ nonisolated struct CueThread: Equatable, Sendable {
     /// 下一条紧挨着它（`joined`），底下没有空
     let joinedBelow: Set<UUID>
     let stamps: [UUID: Date]
-    let marks: [ChatMark]
+    let mine: Set<UUID>
     let unread: Set<UUID>
     let rounds: RoundEnds
 
@@ -30,12 +30,7 @@ nonisolated struct CueThread: Equatable, Sendable {
         joined = Set(pairs.map(\.1.id))
         joinedBelow = Set(pairs.map(\.0.id))
         rounds = RoundEnds(rows.lazy.map { ($0.id, $0.said) })
-        marks = ChatMark.enough(rows.compactMap { row in
-            switch row {
-            case .you(let message): ChatMark(id: message.id, kind: .said, preview: ChatMark.firstLine(message.text))
-            case .cue, .result, .notes, .process: nil
-            }
-        })
+        mine = Set(messages.lazy.filter { $0.author == .known(.you) }.map(\.id))
     }
 
     static func read(from store: isolated CueStore) throws -> CueThread {

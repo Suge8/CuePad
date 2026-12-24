@@ -63,6 +63,7 @@ final class Workspace {
     @ObservationIgnored var layoutPair: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
     var projectForm: ProjectFormRequest?
     var cueFocusPending = false
+    var chatStep: ChatStepRequest?
     let cue: CueWatch
     private(set) var catalog: ProjectCatalog?
     var isLibraryReady: Bool { catalog != nil }

@@ -13,7 +13,7 @@ import SwiftUI
 /// 行若离内容原点有一段边距，整段对话就被横着推出那一段。
 /// 不用 `contentMargins(…, for: .scrollContent)`：同一棵树里几块滚动区在同一次更新里定内容边距时，SwiftUI 会把一块的边距写到另一块上、之后不改回（这里犯过：Cue 页另一块滚动区的边被写到对话上，整段左移、上移 16）。
 /// `.scrollView` 坐标空间两种边一样不含，对话里按它量的（`CueEndProbe`）不变。
-/// Mac 上不画系统滚动条，定位靠右缘的对话目录与"回到最新"（`ChatColumn`）：按"显示滚动条"的系统设置，它要么是常驻的一根粗灰条，
+/// Mac 上不画系统滚动条，来回靠右下角的两步（`ChatSteps`）：按"显示滚动条"的系统设置，它要么是常驻的一根粗灰条，
 /// 要么是悬浮的、栏露出时亮一下再在主线程逐帧淡掉（约 250ms、千万条指令，每露出一次一回）。手机上的滚动指示条细、只在滚时出现，照系统。
 struct ChatScroll<Content: View, Key: Equatable>: View {
     let followKey: Key
@@ -21,11 +21,11 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     let inset: CGFloat
     let follow: Binding<ChatFollow>
     let holding: Bool
+    let reading: ChatReading
     private let content: Content
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.chatBottomInset) var bottomInset
     @Environment(\.chatCeiling) var ceiling
-    @Environment(\.chatReading) var chatReading
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
     @State var anchor = ChatAnchor()
@@ -34,16 +34,16 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     @State var held: CGFloat?
     @State var sliding: Task<Void, Never>?
     @State var lift = ContentLift()
-    @State var leftAt: Key?
 
     init(
-        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, holding: Bool = false,
+        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, holding: Bool, reading: ChatReading,
         @ViewBuilder content: () -> Content
     ) {
         self.followKey = followKey
         self.readingWidth = readingWidth
         self.inset = inset
         self.holding = holding
+        self.reading = reading
         self.follow = follow
         self.content = content()
     }
@@ -92,7 +92,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         let settled = read + tracked.shift
                         let distance = max(0, (geometry.contentSize.height - settled - geometry.containerSize.height).rounded())
                         return Reading(
-                            nearNewest: distance <= ChatFollow.slack, beyondScreen: distance > screen, nearOldest: settled < screen,
+                            nearNewest: distance <= ChatFollow.slack, nearOldest: settled < screen,
                             height: (geometry.contentSize.height - padding).rounded(), floating: padding, anchor: tracked,
                             sideways: (geometry.contentOffset.x + geometry.contentInsets.leading).rounded())
                     } action: { previous, reading in
@@ -108,7 +108,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         let grown = unfolding ? 0 : taller
                         let glides = delivered.reading != nil && !delivered.rewrapped
                         if reading.anchor.onScreen != onScreen { onScreen = reading.anchor.onScreen }
-                        if let chatReading, chatReading.id != reading.anchor.reading { chatReading.id = reading.anchor.reading }
+                        if self.reading.above != reading.anchor.above { self.reading.above = reading.anchor.above }
                         let shift = anchor.take()
                         if shift != 0 { lift.scroll(by: shift) }
                         if follow.wrappedValue.prepending, taller > 0 {
@@ -116,7 +116,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             // （读数已按它算）；贴着最新时正在读的就是最新处，停回新的最新处（打开时顶栏边距刚生效、系统把偏移放回了顶上，读数也不在最新处）
                             if follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling {
                                 toEnd(reader)
-                                settle(reader, animated: false)
+                                settle(reader, animation: nil)
                                 follow.wrappedValue.prepended(nearOldest: offset.end < offset.container)
                                 return
                             }
@@ -132,7 +132,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘、输入框随贴底状态收起与展开）、内容边距变了，
                         // 离最新处也会越线，那不是用户滚的。算进去的话贴底状态改了回复框，回复框又改回可见区，一次排版里来回翻、永不收敛，主线程卡死
                         next.scrolled(
-                            atNewest: reading.nearNewest || following, beyondScreen: reading.beyondScreen && !following, nearOldest: reading.nearOldest,
+                            atNewest: reading.nearNewest || following, nearOldest: reading.nearOldest,
                             byUser: next.scrolling && delivered.moved)
                         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
                         if next != follow.wrappedValue { follow.wrappedValue = next }
@@ -156,7 +156,6 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             settle(reader)
                         }
                     }
-                    .onChange(of: follow.wrappedValue.atNewest) { _, atNewest in leftAt = atNewest ? nil : followKey }
                     .onChange(of: holding) {
                         let slides = follow.wrappedValue.holdingChanged(holding, sliding: sliding != nil)
                         if holding, let sliding {
@@ -172,9 +171,11 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         guard let target else { return }
                         Task {
                             await NextFrame.wait()
+                            // 等的这一帧里又跳去了别处、回了最新处：这一下作废，不然把人拉回上一次要去的地方
+                            guard follow.wrappedValue.target == target else { return }
                             reader.scrollTo(target.id, anchor: target.anchor)
                             await NextFrame.drawn()
-                            follow.wrappedValue.arrived(at: target)
+                            follow.wrappedValue.arrived(at: target, atNewest: offset.end - offset.read <= ChatFollow.slack)
                         }
                     }
                     #if os(iOS)
@@ -183,15 +184,6 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     .scrollCeiling(ceiling, inset: proxy.safeAreaInsets.top)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if follow.wrappedValue.showsJump {
-                JumpToNewest(unseen: unseen) { follow.wrappedValue.jumpToNewest() }
-                    .padding(.trailing, FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottomInset)
-                    .transition(Motion.pop(reduceMotion: reduceMotion))
-            }
-        }
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: follow.wrappedValue.showsJump)
-        .animation(Motion.fade, value: unseen)
     }
 }
 

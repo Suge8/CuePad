@@ -5,7 +5,7 @@ final class ChatDerived {
     struct Facts: Equatable {
         var items: [ChatEntry] = []
         var rounds = RoundEnds()
-        var marks: [ChatMark] = []
+        var mine: Set<UUID> = []
         var trips: [Speech.Trip] = []
         var sending = false
         var lastSaid: String?
@@ -45,7 +45,7 @@ final class ChatDerived {
         shown = Set(entries.lazy.map(\.id)).subtracting(folded)
         let trips = outgoing.map { Speech.trip($0, at: moment) }
         facts = Facts(
-            items: items, rounds: RoundEnds(items.lazy.map { ($0.id, $0.role.speaker) }), marks: ChatMark.of(items), trips: trips, sending: trips.contains(where: \.inTransit), lastSaid: Chat.lastSaid(digest.messages), tidied: tidied)
+            items: items, rounds: RoundEnds(items.lazy.map { ($0.id, $0.role.speaker) }), mine: Set(items.lazy.filter(\.isMine).map(\.id)), trips: trips, sending: trips.contains(where: \.inTransit), lastSaid: Chat.lastSaid(digest.messages), tidied: tidied)
         return facts
     }
 }

@@ -120,9 +120,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func previousSession(_ sender: Any?) { workspace?.stepSession(by: -1, focused: focusedColumn) }
     @objc func nextSession(_ sender: Any?) { workspace?.stepSession(by: 1, focused: focusedColumn) }
     @objc func nextWaiting(_ sender: Any?) { workspace?.showNextWaiting(focused: focusedColumn) }
+    @objc func previousSaid(_ sender: Any?) { workspace?.stepChat(.previous, focused: services?.windowShell?.focusedSlot) }
+    @objc func latestSaid(_ sender: Any?) { workspace?.stepChat(.latest, focused: services?.windowShell?.focusedSlot) }
     @objc func interruptTurn(_ sender: Any?) { workspace?.interrupt(focused: focusedColumn) }
 
-    private var focusedColumn: Workspace.Column? { services?.windowShell?.focusedColumn }
+    private var focusedColumn: Workspace.Column? { services?.windowShell?.focusedSlot?.column }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let ready = workspace?.isLibraryReady == true && NSApp.mainWindow === services?.windowShell
@@ -135,7 +137,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return ready && !item.isHidden
         case #selector(interruptTurn(_:)): return ready && workspace?.interruptible(focused: focusedColumn) != nil
         case #selector(toggleSearch(_:)), #selector(showProgress(_:)), #selector(newCard(_:)), #selector(newSession(_:)),
-             #selector(previousSession(_:)), #selector(nextSession(_:)), #selector(nextWaiting(_:)):
+             #selector(previousSession(_:)), #selector(nextSession(_:)), #selector(nextWaiting(_:)),
+             #selector(previousSaid(_:)), #selector(latestSaid(_:)):
             return ready
         case #selector(toggleCueSidebar(_:)), #selector(toggleCueColumn(_:)): return NSApp.mainWindow === services?.windowShell
         default: return true

@@ -9,8 +9,7 @@ extension View {
     /// 里面的颜色要在这之内取（子视图自己读环境，或用 `OnSky` 拿配色）：调用处手里的 `palette` 是换墨之前那一层的。
     func onSky() -> some View { skyInked().padding(.vertical, Spacing.tight).padding(.horizontal, Spacing.item) }
 
-    /// 只换墨、描边，不留边距：直接压在天上的小记号（对话目录收着时的那一列，`EdgeIndex`）。`on` 为假时照原样画——同一个视图换不换都不改身份，
-    /// 目录展开后记号在玻璃面板里，用界面的墨。
+    /// 只换墨、描边，不留边距：直接压在天上的小记号（回复底下那一排，`MessageBar`）。`on` 为假时照原样画：同一个视图，会话页里用界面的墨。
     func skyInked(_ on: Bool = true) -> some View { modifier(SkyWritten(on: on)) }
 }
 
