@@ -87,7 +87,8 @@ private struct PanelHostModifier: ViewModifier {
         let covered = modals.modal != nil
         content
             .onChange(of: typeSize, initial: true) { host.typeSize = typeSize }
-            .overlay { BubbleLayer(shown: host.shown).readerHidden(covered) }
+            // 没有气泡时也藏：空着的一层报「不藏」，旁白会把它当成铺满整页的一个元素，底下的全聚焦不到
+            .overlay { BubbleLayer(shown: host.shown).readerHidden(covered || host.shown == nil) }
             .modifier(ModalLayers(host: modals))
             .environment(host)
     }
@@ -172,6 +173,9 @@ private struct BubbleLayer: View {
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { shown.close() }
                     .offset(y: drag)
                     .environment(\.bubbleDrag, source.sheet ? BubbleDrag(bubble: shown.identity, changed: dragged, ended: released) : nil)
                     .id(shown.identity)
