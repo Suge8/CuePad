@@ -5,6 +5,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     enum Role: Equatable, Sendable {
         case user, answer, pi, notice(ChatNotice), machine, preview
         case outgoing(DeliveryRequest)
+        /// 这一轮里先前的回复与子代理交回收成的一条（`Chat.traced`）
+        case trace([ChatEntry])
 
         var isOutgoing: Bool { if case .outgoing = self { true } else { false } }
 
@@ -12,7 +14,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
             switch self {
             case .user, .answer, .outgoing: .you
             case .pi: .reply
-            case .notice, .machine, .preview: nil
+            case .notice, .machine, .preview, .trace: nil
             }
         }
     }

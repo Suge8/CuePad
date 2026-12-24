@@ -115,7 +115,7 @@ nonisolated struct ChatMark: Identifiable, Equatable, Sendable {
             switch entry.role {
             case .user, .answer, .outgoing: ChatMark(id: entry.id, kind: .said, preview: firstLine(entry.text))
             case .notice(let notice) where notice.changesContext: ChatMark(id: entry.id, kind: .boundary, preview: notice.label)
-            case .notice, .pi, .machine, .preview: nil
+            case .notice, .pi, .machine, .preview, .trace: nil
             }
         })
     }

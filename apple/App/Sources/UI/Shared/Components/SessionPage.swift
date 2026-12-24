@@ -34,6 +34,8 @@ private struct SessionPageBody: View {
     @State private var secondary = Self.dockAtOnce
     /// 人看到过这一页（`seeing` 为真过）
     @State private var watched = false
+    /// 他离开这一页了，离开时对话停在最新处：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
+    @State private var away = false
 
     init(_ route: SessionRoute, column: Workspace.Column) {
         id = route.id
@@ -46,7 +48,8 @@ private struct SessionPageBody: View {
     var body: some View {
         let digest = shown
         let session = digest?.session ?? lastSeen
-        let chat = derived.refresh(stored == nil ? nil : digest, at: services.speech)
+        let chat = derived.refresh(
+            stored == nil ? nil : digest, at: services.speech, noted: Set(services.settings.replyNotes(for: id).map(\.entry)), away: away)
         let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title).or(place: session?.folder)
         Group {
             if workspace.layout == .wide {
@@ -112,6 +115,12 @@ private struct SessionPageBody: View {
             markSeen(session)
         }
         .task(id: Seeing(key: session?.stateSince, seeing: seeing)) { if seeing, let session, !session.runtimeState.isWorking { markSeen(session) } }
+        // 等推入别的页、窗口盖上来的那一段动画过去：这一页在那之前还露着
+        .task(id: seeing) {
+            guard !seeing else { return away = false }
+            guard (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            away = follow.atNewest
+        }
         // 不再看着时记一次：页还在（换格、盖住、进后台）走 onChange，拆掉时走 onDisappear（拆掉那一下 `seeing` 可能已先变假）
         .onChange(of: seeing) { was, _ in if was, let session { markSeen(session) } }
         .onDisappear { if watched, let session { markSeen(session) } }
@@ -210,9 +219,11 @@ private struct SessionPageBody: View {
                     #if os(macOS)
                     SessionChat(session: session, digest: digest, readingWidth: Spacing.reading, inset: Spacing.page, chat: chat, follow: $follow,
                                 slot: sessionID.flatMap { services.bridge.slot(sessionID: $0) })
+                        .id(chat.tidied)
                         .replyNotes(session: session.id, messages: digest.messages)
                     #else
                     SessionChat(session: session, digest: digest, readingWidth: Spacing.reading, inset: Spacing.page, chat: chat, follow: $follow)
+                        .id(chat.tidied)
                         .replyNotes(session: session.id, messages: digest.messages)
                     #endif
                 } else {
