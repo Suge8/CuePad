@@ -9,7 +9,10 @@ struct PassageSelection: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PassageView { PassageView(owner: self) }
 
-    func updateUIView(_ view: PassageView, context: Context) { view.owner = self }
+    func updateUIView(_ view: PassageView, context: Context) {
+        view.owner = self
+        view.show(hand.selection)
+    }
 }
 
 final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionDelegate, UIGestureRecognizerDelegate {
@@ -20,21 +23,12 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
     private var outside: UITapGestureRecognizer?
     /// 正拖着的手柄：另一头停在哪、手指离这一头多远
     private var drag: (fixed: Int, slip: CGVector)?
-    private var again: PassageHand?
     var passage: Passage { owner.passage }
     var inputDelegate: UITextInputDelegate?
     lazy var tokenizer: UITextInputTokenizer = UITextInputStringTokenizer(textInput: self)
     var markedTextStyle: [NSAttributedString.Key: Any]?
 
-    var selection = NSRange(location: 0, length: 0) {
-        willSet { inputDelegate?.selectionWillChange(self) }
-        didSet {
-            inputDelegate?.selectionDidChange(self)
-            display.isActivated = true
-            display.setNeedsSelectionUpdate()
-            if owner.hand.offered != nil { owner.hand.offered = nil }
-        }
-    }
+    var hand: PassageHand { owner.hand }
 
     init(owner: PassageSelection) {
         self.owner = owner
@@ -53,9 +47,14 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
     required init?(coder: NSCoder) { fatalError() }
 
     /// 同时只有一处选着，别处的撤掉。不靠抢键盘焦点（`becomeFirstResponder`）：iPad 接着键盘时会在底下冒出一条空的输入工具条，把整页顶上去
-    func takeOver() {
+    private func takeOver() {
         if Self.current !== self { Self.current?.leave() }
         Self.current = self
+    }
+
+    func show(_ selection: NSRange) {
+        display.isActivated = selection.length > 0
+        display.setNeedsSelectionUpdate()
     }
 
     override func didMoveToWindow() {
@@ -69,7 +68,8 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
         tap.delegate = self
         window.addGestureRecognizer(tap)
         outside = tap
-        owner.hand.attach(self)
+        takeOver()
+        hand.attach(self)
     }
 
     /// 点在别的钮上，那颗钮照常生效，选区也撤
@@ -82,8 +82,8 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: self)
         guard handle(near: point) == nil else { return }
-        guard passage.rects(in: selection).contains(where: { $0.contains(point) }) else { return leave() }
-        if owner.hand.offered == nil { offer() } else { owner.hand.offered = nil }
+        guard passage.rects(in: hand.selection).contains(where: { $0.contains(point) }) else { return leave() }
+        hand.settled.toggle()
     }
 
     @objc private func pressed(_ press: PassagePressRecognizer) {
@@ -91,12 +91,9 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
         switch press.state {
         case .began:
             UISelectionFeedbackGenerator().selectionChanged()
-            again = PassageHand(at: point)
-            again?.attach(self)
-        case .changed: again?.drag(to: point)
-        default:
-            again?.release()
-            again = nil
+            hand.press(at: point)
+        case .changed: hand.drag(to: point)
+        default: hand.release()
         }
     }
 
@@ -109,22 +106,23 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
         case .changed:
             guard let drag else { return }
             let aim = CGPoint(x: point.x + drag.slip.dx, y: point.y + drag.slip.dy), index = passage.index(near: aim)
-            if index != drag.fixed { selection = NSRange(location: min(index, drag.fixed), length: abs(index - drag.fixed)) }
+            hand.settled = false
+            if index != drag.fixed { hand.selection = NSRange(location: min(index, drag.fixed), length: abs(index - drag.fixed)) }
             magnify(at: aim)
         default:
             drag = nil
-            offer()
+            hand.release()
         }
     }
 
     /// 离手指最近的那个手柄：它所在的那一行的中线上的点，与另一头停在哪
     private func handle(near point: CGPoint) -> (at: CGPoint, fixed: Int)? {
-        let rects = passage.rects(in: selection)
+        let rects = passage.rects(in: hand.selection)
         guard let first = rects.first, let last = rects.last else { return nil }
         let reach = ControlSize.target / 2, start = CGPoint(x: first.minX, y: first.minY), end = CGPoint(x: last.maxX, y: last.maxY)
         let toStart = hypot(point.x - start.x, point.y - start.y), toEnd = hypot(point.x - end.x, point.y - end.y)
         guard min(toStart, toEnd) < reach else { return nil }
-        return toStart < toEnd ? (CGPoint(x: first.minX, y: first.midY), NSMaxRange(selection)) : (CGPoint(x: last.maxX, y: last.midY), selection.location)
+        return toStart < toEnd ? (CGPoint(x: first.minX, y: first.midY), NSMaxRange(hand.selection)) : (CGPoint(x: last.maxX, y: last.midY), hand.selection.location)
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { super.point(inside: point, with: event) || handle(near: point) != nil }
@@ -139,7 +137,7 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
         loupe.move(to: point, withCaretRect: passage.caret(at: passage.index(near: point)), trackingCaret: true)
     }
 
-    func leave() { owner.done() }
+    private func leave() { owner.done() }
 
     func word(at point: CGPoint) -> NSRange {
         let near = PassagePosition(passage.character(at: point)?.location ?? passage.index(near: point))
@@ -149,12 +147,10 @@ final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionD
         return passage.character(at: point) ?? NSRange(location: near.index, length: 0)
     }
 
-    /// 选好了：旁边出那一条
-    func offer() {
+    func released() {
         loupe?.invalidate()
         loupe = nil
-        guard selection.length > 0 else { return leave() }
-        owner.hand.offered = selection
+        if hand.selection.length == 0 { leave() }
     }
 }
 #endif

@@ -99,35 +99,45 @@ private struct Picking: ViewModifier {
     }
 }
 
-/// 按住的那一下：选中按着的词，不松手接着拖就往外选，松手出那一条。
+/// 从按下到撤掉的这一次选字：选中按着的词，不松手接着拖就往外选，松手出那一条。选区与那一条出没出只记在这里，`PassageView` 照着画
 @Observable final class PassageHand {
-    /// 选好、等着挑一项的那段字；还在选时没有
-    var offered: NSRange?
-    @ObservationIgnored private let start: CGPoint
-    @ObservationIgnored private var released = false
+    var selection = NSRange(location: 0, length: 0)
+    /// 松着手、等着挑一项
+    var settled = false
+    @ObservationIgnored private var start: CGPoint
     @ObservationIgnored private weak var view: PassageView?
     @ObservationIgnored private var anchor = NSRange(location: 0, length: 0)
 
     init(at start: CGPoint) { self.start = start }
 
+    var offered: NSRange? { settled && selection.length > 0 ? selection : nil }
+
     func attach(_ view: PassageView) {
         self.view = view
-        view.takeOver()
-        anchor = view.word(at: start)
-        view.selection = anchor
-        // 挂上时还在一次界面更新里，不能当场改状态
-        if released { Task { view.offer() } }
+        if selection.length == 0 { selectWord(in: view) }
+    }
+
+    /// 选着时又长按别处：从那里重新选
+    func press(at point: CGPoint) {
+        start = point
+        settled = false
+        if let view { selectWord(in: view) }
     }
 
     func drag(to point: CGPoint) {
         guard let view else { return }
-        view.selection = NSUnionRange(anchor, view.word(at: point))
+        selection = NSUnionRange(anchor, view.word(at: point))
         view.magnify(at: point)
     }
 
     func release() {
-        released = true
-        view?.offer()
+        settled = true
+        view?.released()
+    }
+
+    private func selectWord(in view: PassageView) {
+        anchor = view.word(at: start)
+        selection = anchor
     }
 }
 
