@@ -9,7 +9,7 @@ struct RecapPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Conversation.spacing) {
             Text(verbatim: String(localized: "最近一轮，完整对话还在同步")).font(Typography.caption).foregroundStyle(palette.ink3)
-            UserBubble(stored: prompt, look: .session) {}
+            UserBubble(stored: prompt, look: .session)
             if session.pendingPrompt == nil, let reply = session.lastReply { MarkdownText(source: reply) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -46,32 +46,26 @@ struct ReplyBlock: View {
     let session: SessionState
     let notes: [ReplyNote]
     var newest = false
+    var bar: BarReveal?
     var fadesIn = true
-    #if os(iOS)
-    @Environment(\.replyText) private var replyText
-    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
             RoundProcess(tools: tools, took: took, session: session, message: id, fadesIn: fadesIn)
             MarkdownText(source: text, notes: notes, reveal: newest ? .newest : .landed).equatable()
+                #if os(iOS)
+                .environment(\.passageEntry, id)
+                #endif
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
-                .contextMenu { menu }
+                .roundMenu(actions)
                 .padding(.top, tools?.items.contains { $0.kind == .said } == true ? RoundProcess.apart : 0)
         }
+        .roundBar(actions, bar, newest: newest)
         .transition(fadesIn ? .entry : .identity)
     }
 
-    private var menu: some View {
-        #if os(iOS)
-        MessageActions(
-            text: text, kind: .reply, session: MessageSession(session),
-            selectText: replyText.map { open in { open(id, .select) } }, annotate: replyText.map { open in { open(id, .annotate) } })
-        #else
-        MessageActions(text: text, kind: .reply, session: MessageSession(session))
-        #endif
-    }
+    private var actions: MessageActions { MessageActions(text: text, kind: .reply, session: MessageSession(session)) }
 }
 
 
@@ -125,6 +119,8 @@ struct LiveRound: View {
     let figure: FigureLive?
     let handoff: FigureHandoff
     let floating: CGFloat
+    /// 对话最末是那一排操作时它已经占去的高
+    let taken: CGFloat
     @State private var rosterOpen = DebugHooks.toolsOpen
 
     var body: some View {
@@ -133,7 +129,7 @@ struct LiveRound: View {
         VStack(alignment: .leading, spacing: Conversation.spacing) {
             RoundProcess(tools: open, draft: draft, speaking: speaking, session: session, fadesIn: !swapsInPlace)
                 .transition(swapsInPlace ? .asymmetric(insertion: .entry, removal: .identity) : .entry)
-            ChatLiveSlot(spacing: Conversation.spacing, floating: floating) {
+            ChatLiveSlot(spacing: Conversation.spacing, floating: floating, taken: taken) {
                 RisingFold(open: $rosterOpen, toggles: helpers != nil, press: .mark) {
                     FigureRow(helpers: helpers, open: rosterOpen, alone: FigureLive(session: session) == nil, figure: figure, handoff: handoff)
                 } content: { unfolded in

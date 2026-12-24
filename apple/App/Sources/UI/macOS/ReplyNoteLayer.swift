@@ -45,7 +45,7 @@ private struct ReplyNoteLayer: ViewModifier {
         switch float {
         case .offer(let note, let at):
             Button { begin(note, at: at) } label: {
-                Label("批注", icon: .said)
+                Label("批注", icon: .annotate)
                     .font(Typography.captionBold)
                     .padding(.horizontal, Spacing.inset).frame(height: 28)
                     .contentShape(.capsule)
@@ -128,7 +128,7 @@ private struct NoteEditor: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            Image(.said).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
+            Image(.annotate).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
             Field("写批注", text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(Typography.secondary).foregroundStyle(palette.ink)

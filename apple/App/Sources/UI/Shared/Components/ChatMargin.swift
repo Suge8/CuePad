@@ -51,22 +51,24 @@ struct NoteThread<Content: View>: View {
 /// 至少让出 `floating`（提示最高多高，连同离那一块的间隔）减去对话末尾本来的边（`ChatLayout.edge`）与列给它上面留的 `spacing`，
 /// 提示在时最后一条内容露在它上方，提示出没、这一行出没都不改排版。提示与这一行同时在时提示盖住这一行（提示垫实底）。
 /// 否决的方案：滚动区按提示另加一段留白——平时空着一大截；随提示改滚动范围——iOS 贴底时系统追底，对话跳一下。
+/// 对话最末是一轮的那一排操作（`MessageBar`）时它就落在这段留白里（`taken`）：它占去多少这里少留多少，对话末尾一共还是那么高。
 /// 代价：歇着时对话末尾多一行空白；放进来的那一行只写一行（长的截断）。在跑的经过往下长出几行是内容，照常长。
 struct ChatLiveSlot<Content: View>: View {
     var gap: CGFloat = 0
     var spacing: CGFloat = 0
     var font: Font = Typography.caption
     var floating: CGFloat
+    var taken: CGFloat = 0
     @ViewBuilder let content: Content
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            NoteLine(icon: .pondering) { Text(verbatim: " ").font(font) }.hidden().readerHidden(true)
+            NoteLine(icon: .pondering) { Text(verbatim: " ").font(font) }.hidden().readerHidden(true).padding(.bottom, -taken)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, gap)
-        .frame(minHeight: max(0, floating - ChatLayout.edge - spacing), alignment: .top)
+        .frame(minHeight: max(0, floating - ChatLayout.edge - spacing - taken), alignment: .top)
     }
 }
 

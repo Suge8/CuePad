@@ -33,9 +33,9 @@ enum BubbleLook: Equatable {
     var statusInset: CGFloat { self == .session ? 0 : CueBubble.padding.trailing }
 }
 
-struct UserBubble<Menu: View>: View {
-    static var foldedLines: Int { 6 }
-    static var widthFraction: CGFloat { 0.78 }
+struct UserBubble: View {
+    static let foldedLines = 6
+    static let widthFraction: CGFloat = 0.78
 
     let stored: String
     let look: BubbleLook
@@ -47,7 +47,8 @@ struct UserBubble<Menu: View>: View {
     var fadesIn = true
     var quote: BubbleQuote?
     var said: UUID?
-    @ViewBuilder var menu: Menu
+    var actions: MessageActions?
+    var acts = Acts.platform
     @Environment(\.sendFlight) private var flight
 
     var body: some View {
@@ -73,10 +74,24 @@ struct UserBubble<Menu: View>: View {
             #if os(iOS)
             .contentShape(.contextMenuPreview, look.shape)
             #endif
-            .contextMenu { menu }
+            .contextMenu { if acts == .menu, let actions { actions } }
         }
+        #if os(macOS)
+        .gapBar(acts == .bar ? actions : nil)
+        #endif
         .transition(fadesIn ? .arrival : .identity)
     }
+}
+
+/// 气泡怎么够到它的操作：长按或右键的菜单，或下面的一排
+nonisolated enum Acts {
+    case menu, bar
+
+    #if os(macOS)
+    static let platform = bar
+    #else
+    static let platform = menu
+    #endif
 }
 
 nonisolated struct BubbleParts {
@@ -193,15 +208,15 @@ struct BubbleText: View {
     }
 }
 
-struct AnswerBubble<Menu: View>: View {
+struct AnswerBubble: View {
     let answer: String
     let quote: BubbleQuote?
     let look: BubbleLook
     var highlighted = false
-    @ViewBuilder var menu: Menu
+    var actions: MessageActions?
 
     var body: some View {
-        UserBubble(stored: answer, look: look, highlighted: highlighted, quote: quote) { menu }
+        UserBubble(stored: answer, look: look, highlighted: highlighted, quote: quote, actions: actions)
     }
 }
 

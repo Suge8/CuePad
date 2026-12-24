@@ -2,6 +2,8 @@ import SwiftUI
 
 enum ComposerMetrics {
     static let inset = Spacing.item
+    /// 附件条里一格的圆角：与输入框同心
+    static let tileRadius = Radius.field - inset
     static let slot: CGFloat = 56
     static let textTop: CGFloat = 17
     static let textBottomOpen: CGFloat = 4

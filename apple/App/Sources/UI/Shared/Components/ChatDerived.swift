@@ -4,7 +4,7 @@ import SwiftUI
 final class ChatDerived {
     struct Facts: Equatable {
         var items: [ChatEntry] = []
-        /// 你自己说的那几句：Cue 代发的、别的会话问的不算
+        var rounds = RoundEnds()
         var mine: Set<UUID> = []
         var trips: [Speech.Trip] = []
         var sending = false
@@ -33,7 +33,8 @@ final class ChatDerived {
         let items = Chat.entries(
             digest.messages, previews: digest.previews, deliveries: digest.deliveries, outgoing: outgoing, origins: key.origins, askers: key.askers, at: moment)
         let trips = outgoing.map { Speech.trip($0, at: moment) }
-        facts = Facts(items: items, mine: Set(items.lazy.filter(\.isMine).map(\.id)), trips: trips, sending: trips.contains(where: \.inTransit), lastSaid: Chat.lastSaid(digest.messages))
+        facts = Facts(
+            items: items, rounds: RoundEnds(items.lazy.map { ($0.id, $0.role.speaker) }), mine: Set(items.lazy.filter(\.isMine).map(\.id)), trips: trips, sending: trips.contains(where: \.inTransit), lastSaid: Chat.lastSaid(digest.messages))
         return facts
     }
 }

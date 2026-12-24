@@ -152,12 +152,15 @@ extension Workspace {
         if count > 0 { say("已归档 \(count) 项任务") }
     }
 
-    func copy(_ stored: String) {
+    /// `says`：按下的那颗钮自己就地说了复制好了的，不再另出提示
+    @discardableResult func copy(_ stored: String, says: Bool = true) -> Bool {
         do {
             try services.copy(stored)
-            say("已复制")
+            if says { say("已复制") }
+            return true
         } catch {
             fail(error)
+            return false
         }
     }
 }

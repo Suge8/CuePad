@@ -6,9 +6,12 @@ nonisolated struct CueThread: Equatable, Sendable {
     let shots: [UUID: [CueShown]]
     let rows: [Row]
     let joined: Set<UUID>
+    /// 下一条紧挨着它（`joined`），底下没有空
+    let joinedBelow: Set<UUID>
     let stamps: [UUID: Date]
     let mine: Set<UUID>
     let unread: Set<UUID>
+    let rounds: RoundEnds
 
     static let limit = 200
 
@@ -23,9 +26,10 @@ nonisolated struct CueThread: Equatable, Sendable {
         self.rows = rows
         let stamps = Self.stamps(rows)
         self.stamps = stamps
-        joined = Set(zip(rows, rows.dropFirst()).compactMap { above, row in
-            row.speaker != nil && row.speaker == above.speaker && stamps[row.id] == nil ? row.id : nil
-        })
+        let pairs = zip(rows, rows.dropFirst()).filter { above, row in row.speaker != nil && row.speaker == above.speaker && stamps[row.id] == nil }
+        joined = Set(pairs.map(\.1.id))
+        joinedBelow = Set(pairs.map(\.0.id))
+        rounds = RoundEnds(rows.lazy.map { ($0.id, $0.said) })
         mine = Set(messages.lazy.filter { $0.author == .known(.you) }.map(\.id))
     }
 
@@ -76,6 +80,14 @@ nonisolated struct CueThread: Equatable, Sendable {
             case .cue(_, let task): task
             case .result(_, let task): task
             case .you, .notes, .process: nil
+            }
+        }
+
+        var said: RoundEnds.Speaker? {
+            switch self {
+            case .you: .you
+            case .cue, .result: .reply
+            case .notes, .process: nil
             }
         }
 

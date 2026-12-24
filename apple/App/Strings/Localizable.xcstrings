@@ -2107,6 +2107,22 @@
         }
       }
     },
+    "%lld 状态未确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld unconfirmed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 状态未确认"
+          }
+        }
+      }
+    },
     "%lld 秒" : {
       "localizations" : {
         "en" : {
@@ -18235,6 +18251,22 @@
         }
       }
     },
+    "正在删除数据，删完再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting your data. Try again when it’s done."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在删除数据，删完再试"
+          }
+        }
+      }
+    },
     "正在压缩上下文" : {
       "localizations" : {
         "en" : {
@@ -18439,6 +18471,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在导出…"
+          }
+        }
+      }
+    },
+    "正在导出全部内容，导完再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporting everything. Try again when it’s done."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在导出全部内容，导完再试"
           }
         }
       }
@@ -21863,6 +21911,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缓存约 %lldm 过期"
+          }
+        }
+      }
+    },
+    "编辑后重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit and resend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑后重发"
           }
         }
       }
@@ -25647,22 +25711,6 @@
         }
       }
     },
-    "选中一段，在菜单里点“批注”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select text, then choose “Comment”"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选中一段，在菜单里点“批注”"
-          }
-        }
-      }
-    },
     "选中的部分没有文字" : {
       "localizations" : {
         "en" : {
@@ -25787,22 +25835,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择器 %@"
-          }
-        }
-      }
-    },
-    "选择文本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select text"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择文本"
           }
         }
       }
