@@ -61,6 +61,47 @@ extension MCPTests {
     }
   }
 
+  @Test func Cue不在上一步还没停下时开下一步() async throws {
+    let sandbox = try Fixture(host: "mac-a")
+    let store = sandbox.store
+    let project = try await sandbox.project("演示")
+    try await store.setDirectory("/tmp/demo", for: project.id)
+    try await store.updateCueProfile {
+      $0.hostID = "mac-a"
+      $0.enabledAt = .now
+    }
+    try await store.recordMacPresence(host: "mac-a") { true }
+    try await store.recordMacAgents(host: "mac-a", name: nil, [MacAgent(kind: .pi, model: nil, models: [])])
+    let task = try await store.createTask("重写发布脚本", in: project.id)
+    let first = try await store.createTask("调研", under: task.id), second = try await store.createTask("改脚本", under: task.id)
+    try await Server.run(library: sandbox.directory) { server in
+      _ = try await server.call("task", ["action": "start", "task": task.id.uuidString])
+      let opening = try #require(try await store.deliveryRequests().first)
+      #expect(opening.cardID == first.id && opening.mode == .known(.start))
+      func refusesNext(_ why: Comment) async throws {
+        for fresh in [false, true] {
+          let said = try await server.refused("task", ["action": "start", "task": second.id.uuidString, "fresh": fresh])
+          #expect(said.contains("调研"), why)
+        }
+        #expect(try await store.deliveryRequests().map(\.id) == [opening.id], why)
+      }
+      try await refusesNext("上一步的会话还在开")
+
+      let recorder = StateRecorder(store: store, hostID: "mac-a")
+      try await recorder.update(
+        sessionID: "s1", state: .thinking, title: "重写发布脚本", projectID: project.id,
+        turnOpener: TurnOpener(delivery: opening.id, cue: true), launchToken: opening.launch?.token, hosted: true)
+      #expect(try await store.card(first.id)?.piSessionID == "s1")
+      try await refusesNext("上一步在跑")
+      try await recorder.update(sessionID: "s1", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "继续？"))
+      try await refusesNext("上一步在问")
+
+      try await recorder.update(sessionID: "s1", state: .settled)
+      let next = try await store.startLeaf(second.id, host: "mac-a", cue: true)
+      #expect(next.mode == .known(.send) && next.target.ref == "s1", "停下了：接着用它的会话")
+    }
+  }
+
   @Test func aLeftBehindSessionEnds() async throws {
     let sandbox = try Fixture(host: "mac-a")
     let store = sandbox.store

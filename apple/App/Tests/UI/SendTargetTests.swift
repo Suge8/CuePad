@@ -279,9 +279,10 @@ struct SendTargetTests {
         #expect(mac.hostID == "mac-b" && mac.mode == .known(.send) && mac.target == SendTarget(kind: .piSession, name: "atlas", ref: "r"))
         #expect(rig.host.calls.isEmpty && rig.bridge.sessions.isEmpty, "本机没有执行它")
         #expect(try await store.card(forMac.id)?.piSessionID == nil, "还没送达，这一步还没绑上")
-        await #expect(throws: CueStoreError.turnSourceUnconfirmed("atlas")) { try await store.startLeaf(forCue.id, host: TestApp.hostID, cue: true) }
+        await #expect(throws: CueStoreError.stepInHand("复现")) { try await store.startLeaf(forCue.id, host: TestApp.hostID, cue: true) }
         #expect(try await store.deliveryRequests().map(\.id) == [mac.id], "Cue 被退回时什么都没写")
         try await remoteSession("r", title: "atlas")
+        #expect(try await store.withdrawDelivery(mac.id))
         let cue = try await store.startLeaf(forCue.id, host: TestApp.hostID, cue: true)
         #expect(cue.target.ref == "r" && cue.hostID == mac.hostID)
 
@@ -289,6 +290,7 @@ struct SendTargetTests {
         let (endedForMac, endedForCue) = try await nextSteps(in: project, session: "gone")
         workspace.handOff(endedForMac)
         let macWake = try await eventually(store, { try $0.deliveryRequests().first { $0.target.ref == "gone" } }) { $0 != nil }!
+        #expect(try await store.withdrawDelivery(macWake.id))
         let cueWake = try await store.startLeaf(endedForCue.id, host: TestApp.hostID, cue: true)
         #expect(macWake.hostID == "mac-b" && cueWake.hostID == "mac-b" && cueWake.target.ref == "gone")
 

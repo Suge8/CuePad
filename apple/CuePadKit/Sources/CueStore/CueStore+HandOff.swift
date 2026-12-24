@@ -33,6 +33,7 @@ extension CueStore {
     let handoffs = try handoffRequests(for: [plan.leaf])[plan.leaf] ?? []
     if handoffs.contains(where: { $0.mode == .known(.send) }) { throw CueStoreError.sending(try label(of: card)) }
     if handoffs.contains(where: { $0.mode == .known(.start) }) { throw CueStoreError.launching(try label(of: card)) }
+    if cue, let step = try stepInHand(besides: card) { throw CueStoreError.stepInHand(try label(of: step)) }
     switch plan.destination {
     case .session(let sessionID, _, _):
       return try write { try say(content, to: try sessionTarget(sessionID, name: try label(of: card)), card: card.id, host: host, cue: cue) }
@@ -43,6 +44,21 @@ extension CueStore {
         project: project, prompt: content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : content, token: UUID().uuidString,
         agent: kind, model: key, thinking: thinking)
       return try requestLaunch(launch, title: plan.name ?? "", on: host, card: card.id, cue: cue)
+    }
+  }
+
+  /// 同一件任务里手上那一步：在跑、在等回答，或话正交过去。一件任务的步骤一步接一步，它停下之前 Cue 不开下一步：接着用它的会话会打断它，
+  /// 另开一个会和它在同一个文件夹里改。你自己点开始的不拦。
+  private func stepInHand(besides leaf: Card) throws -> Card? {
+    guard let top = try find(Card.self, try topTask(of: leaf.id)), top.id != leaf.id else { return nil }
+    let others = try leaves(of: top).filter { $0.id != leaf.id }
+    let handing = try handoffRequests(for: others.map(\.id)), sessions = try sessionStates(others.compactMap(\.piSessionID))
+    return try others.first { step in
+      if handing[step.id] != nil { return true }
+      guard let session = step.piSessionID.flatMap({ sessions[$0] }) else { return false }
+      guard session.state.known?.hasPendingWork == true else { return try talking(to: session) }
+      try requireRuntime(session)
+      return true
     }
   }
 
