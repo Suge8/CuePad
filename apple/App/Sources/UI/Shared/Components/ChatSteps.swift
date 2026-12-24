@@ -28,13 +28,10 @@ struct ChatSteps<Key: Equatable>: View {
             if previous != nil || away {
                 VStack(spacing: 0) {
                     if previous != nil {
-                        step(.toPrevious, "上一条你说的", key: "⌥⌘↑") { take(.previous) }
+                        button(.previous)
                     }
                     if away {
-                        step(.toLatest, unseen ? "回到最新，有新内容" : "回到最新", key: "⌥⌘↓") { take(.latest) }
-                            .cornerDot(round: true) {
-                                if unseen { StatusDot(color: palette.ink, rim: palette.desk).transition(Motion.pop(reduceMotion: reduceMotion)) }
-                            }
+                        button(.latest)
                     }
                 }
                 // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
@@ -53,7 +50,7 @@ struct ChatSteps<Key: Equatable>: View {
         }
     }
 
-    private func take(_ step: ChatStepRequest.Step) {
+    private func take(_ step: ChatStep) {
         switch step {
         case .previous: if let previous { follow.seek(previous, landing: .step) }
         case .latest: follow.jumpToNewest()
@@ -65,16 +62,20 @@ struct ChatSteps<Key: Equatable>: View {
         let down: Bool
     }
 
-    private func step(_ icon: Icon, _ title: LocalizedStringResource, key: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(icon).font(Glyph.controlBold).foregroundStyle(palette.ink)
+    private func button(_ step: ChatStep) -> some View {
+        Button { take(step) } label: {
+            Image(step.icon).font(Glyph.controlBold).foregroundStyle(palette.ink)
+                .padding(Spacing.tight)
+                .cornerDot {
+                    if step == .latest, unseen { StatusDot(color: palette.ink).transition(Motion.pop(reduceMotion: reduceMotion)) }
+                }
                 .frame(width: FloatingGlyph.face, height: FloatingGlyph.face)
                 .contentShape(.rect.inset(by: -FloatingGlyph.margin))
         }
         .buttonStyle(PressStyle(.button))
-        .accessibilityLabel(Text(title))
+        .accessibilityLabel(Text(step == .latest && unseen ? "回到最新，有新内容" : step.title))
         #if os(macOS)
-        .help(Text("\(String(localized: title))（\(key)）"))
+        .help(Text("\(String(localized: step.title))（\(step.symbols)）"))
         #endif
         .transition(Motion.appear(reduceMotion: reduceMotion))
     }
@@ -93,9 +94,20 @@ nonisolated enum ChatPlace: Hashable {
 
 /// 键盘叫一处对话走一步（`Workspace.stepChat`）。
 struct ChatStepRequest: Equatable {
-    enum Step { case previous, latest }
-
-    let step: Step
+    let step: ChatStep
     let place: ChatPlace
     let id = UUID()
+}
+
+/// 两步各叫什么、什么图形、哪个键：钮、Mac 菜单、iPad 外接键盘都从这里取。
+enum ChatStep: Int {
+    case previous, latest
+
+    var title: LocalizedStringResource { self == .previous ? "上一条你说的" : "回到最新" }
+    var menuTitle: LocalizedStringResource {
+        self == .previous ? LocalizedStringResource("上一条你说的", table: "Menu") : LocalizedStringResource("回到最新", table: "Menu")
+    }
+    var icon: Icon { self == .previous ? .toPrevious : .toLatest }
+    var key: KeyEquivalent { self == .previous ? .upArrow : .downArrow }
+    var symbols: String { self == .previous ? "⌥⌘↑" : "⌥⌘↓" }
 }

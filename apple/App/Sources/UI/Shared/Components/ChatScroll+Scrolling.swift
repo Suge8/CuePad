@@ -78,7 +78,8 @@ extension ChatScroll {
 
     /// 用定长的 `Motion.glide`，不用弹簧：弹簧最后那段一两像素的尾巴
     /// 要再画两百多毫秒，正好压在发出的话送达、状态变了的那几次更新上，那几帧本来不用画，一画就掉帧。
-    /// 等这一帧提交了再滑：动画从这一帧起算的话，第一帧画出来时已经走了一大截，看着是一跳。
+    /// 等这一帧提交了再滑：动画从这一帧起算的话，第一帧画出来时已经走了一大截，看着是一跳；与贴底状态、回复框收放挤在同一次更新里滚，
+    /// 滚动区有时整下不动，停在半路、状态却说在最新处。
     func slide(_ reader: ScrollViewProxy) {
         sliding?.cancel()
         sliding = Task {
@@ -94,19 +95,17 @@ extension ChatScroll {
     /// 下一帧还没到最新处就再补一次。只补一次，不轮询。带上滑同一条曲线：正赶上整段在往上滑时（这时也还没到最新处）是顺着它
     /// 改个终点，不把滑到一半的截成一跳（滚动位置的动画没有可靠的"滑完了"回调，分不出这两种）。
     /// 在上面排开一段后停回最新处（`prepending`）也会被截在半路（打开时排开的那一段与上一次上滑挤在相邻两帧），那时不带动画：正在读的就是最新处，不该看到一段滑动。
-    /// 回最新处（点"回到最新"、发出一句）也要补：它与贴底状态、回复框收放在同一次更新里，滚动区有时整下不动，不补就停在半路、状态却说在最新处。
-    func settle(_ reader: ScrollViewProxy, animation: Animation? = Motion.glide) {
+    func settle(_ reader: ScrollViewProxy, animated: Bool = true) {
         Task {
             await NextFrame.wait()
             guard follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling, sliding == nil, offset.read < offset.end else { return }
-            withAnimation(animation.flatMap { Motion.spatial($0, reduceMotion: reduceMotion) }) { toEnd(reader) }
+            withAnimation(animated ? Motion.spatial(Motion.glide, reduceMotion: reduceMotion) : nil) { toEnd(reader) }
         }
     }
 
     func toNewest(sent: Bool, _ reader: ScrollViewProxy) {
         held = sent ? bottomPadding : nil
-        withAnimation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion)) { toEnd(reader) }
-        settle(reader, animation: Motion.fade)
+        slide(reader)
     }
 
     func rise(by height: CGFloat) {

@@ -26,7 +26,7 @@ extension Workspace {
     }
 
     /// 焦点所在的那处对话走一步；没有会话开着时是 Cue 的。
-    func stepChat(_ step: ChatStepRequest.Step, focused: WideSlot?) {
+    func stepChat(_ step: ChatStep, focused: WideSlot?) {
         let session = focused == .cue ? nil : keyedSession(focused: focused?.column)?.route.id
         chatStep = ChatStepRequest(step: step, place: session.map(ChatPlace.session) ?? .cue)
     }
