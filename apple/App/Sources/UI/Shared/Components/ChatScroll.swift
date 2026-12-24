@@ -175,6 +175,9 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             follow.wrappedValue.arrived(at: target)
                         }
                     }
+                    #if os(iOS)
+                    .passageBar(bottom: bottomInset)
+                    #endif
                     .scrollCeiling(ceiling, inset: proxy.safeAreaInsets.top)
             }
         }

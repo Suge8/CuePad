@@ -79,6 +79,7 @@ struct CuePage: View {
             marks: thread.marks, ids: rows.map(\.id), paging: Self.paging(thread),
             holding: catchingUp
         ) { window in
+            let last = rows.last?.id, resting = cue.presence.shown == nil
             let lastYou = thread.messages.last { $0.author == .known(.you) }?.id
             ChatStack(spacing: 0) {
                 ChatSegments(items: rows, window: window, size: Self.segment, spare: Self.spare, arrivesLate: { CueRow.arrives($0, swapsInPlace: services.cueOnDutyHere) }) { items in
@@ -87,11 +88,14 @@ struct CuePage: View {
                             row: item, shots: thread.shots[item.id] ?? [],
                             joined: thread.joined.contains(item.id),
                             stamp: thread.stamps[item.id], delivered: item.id == lastYou,
-                            unread: thread.unread.contains(item.id), settled: item.id != rows.last?.id, opened: $opened, seen: $seen)
+                            unread: thread.unread.contains(item.id), settled: item.id != last,
+                            bar: thread.rounds.bar(under: item.id, resting: resting, last: last),
+                            acts: thread.joinedBelow.contains(item.id) ? .menu : .platform, opened: $opened, seen: $seen)
                     })
                     .equatable()
                 }
-                CueEnding(newestSaid: thread.messages.last { $0.author == .known(.cue) }?.createdAt, joined: rows.last?.speaker == .leading)
+                CueEnding(newestSaid: thread.messages.last { $0.author == .known(.cue) }?.createdAt, joined: rows.last?.speaker == .leading,
+                    taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
             }
             .reveals(reveals)
             #if os(iOS)

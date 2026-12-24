@@ -977,22 +977,6 @@
         }
       }
     },
-    "批注" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "批注"
-          }
-        }
-      }
-    },
     "拍照" : {
       "localizations" : {
         "en" : {
@@ -1901,22 +1885,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择思考强度…"
-          }
-        }
-      }
-    },
-    "选择文本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select Text"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择文本"
           }
         }
       }

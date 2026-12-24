@@ -71,7 +71,7 @@ struct Paragraphs: View {
     private static func shown(_ starts: [Int], head: Double) -> Int { max(1, starts.prefix { Double($0) < head }.count) }
 
     /// 每段的起点（UTF-16）：段与段之间隔一个换行。
-    private static func starts(_ text: AttributedString) -> [Int] {
+    static func starts(_ text: AttributedString) -> [Int] {
         var starts = [0], at = 0
         for character in text.characters {
             at += character.utf16.count
