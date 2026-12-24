@@ -170,7 +170,16 @@ private struct ChatSegment: View, Equatable {
     }
 
     @ViewBuilder private func row(_ entry: ChatEntry, last: Bool) -> some View {
+        if case .trace(let earlier) = entry.role {
+            TraceLine(id: entry.id, earlier: earlier) { block($0, last: false) }
+        } else {
+            block(entry, last: last)
+        }
+    }
+
+    @ViewBuilder private func block(_ entry: ChatEntry, last: Bool) -> some View {
         switch entry.role {
+        case .trace: EmptyView()
         case .user:
             UserBubble(
                 stored: entry.text, look: .session, highlighted: entry.id == highlight, fromCue: entry.fromCue, asked: entry.asked, fadesIn: entry.arrivesLate,
