@@ -114,7 +114,7 @@ private struct BoardWaitAsk: View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             if let step = ask.agent.name(at: workspace.services.speech).step { BoardStep(step, ink: palette.ink) }
             Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                .lineLimit(row ? 1 : Self.lines).multilineTextAlignment(.leading)
+                .lineLimit(row ? 1 : Self.lines).truncationMode(.middle).multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)

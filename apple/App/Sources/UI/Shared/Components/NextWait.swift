@@ -33,7 +33,7 @@ struct NextWaitCard: View {
                     }
                     .font(Typography.meta).foregroundStyle(palette.ink3).fixedSize()
                 }
-                if let ask = item.ask { Text(verbatim: ask).font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(1) }
+                if let ask = item.ask { Text(verbatim: ask).font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(1).truncationMode(.middle) }
             }
             .padding(.leading, Self.reach).padding(.trailing, Spacing.block).padding(.vertical, Spacing.group)
             .frame(maxWidth: .infinity, alignment: .leading)

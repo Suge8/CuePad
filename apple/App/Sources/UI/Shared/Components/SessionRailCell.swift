@@ -171,10 +171,10 @@ struct RailWaitCard: View, Equatable {
             if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
         }
         .font(Typography.railNote)
-        .lineLimit(2)
+        .lineLimit(2).truncationMode(.middle)
     }
 
-    /// 一步那一行：它问你的那句；没有话可写时（出错、中断）写步骤名，再没有写项目名，行不空着。
+    /// 一步那一行：它问你的那句（放不下截中间：等你定什么多半在句尾）；没有话可写时（出错、中断）写步骤名，再没有写项目名，行不空着。
     private func line(_ item: SessionRailRows.Item) -> String { item.ask ?? item.name.step ?? project?.shownName ?? "" }
 
 }
