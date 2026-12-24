@@ -173,6 +173,12 @@ extension String {
         count <= limit ? self : String(prefix(limit - 1)) + "…"
     }
 
+    /// 留开头与结尾、截掉中间：回答的结论在开头，要他定的多半在结尾。
+    public func clippedMiddle(_ limit: Int) -> String {
+        let cut = "\n…\n", head = limit / 2
+        return count <= limit ? self : prefix(head) + cut + suffix(limit - head - cut.count)
+    }
+
     public var firstLine: String? {
         split(whereSeparator: \.isNewline).lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
     }

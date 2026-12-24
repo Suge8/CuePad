@@ -35,6 +35,36 @@ nonisolated struct MarkdownBlock: Equatable, Sendable {
         return line ?? heading
     }
 
+    /// 这段回答问他的那一句：最后一个问句所在那一节（标题分节）的第一个问句。只看正文里问的，引号里引的、代码、表格、引用不算；没有问句是 nil。
+    static func question(in source: String) -> String? {
+        var section: String?, asked: String?
+        for block in parse(source) {
+            switch block.content {
+            case .heading, .rule: section = nil
+            case .paragraph(let text):
+                guard let first = firstQuestion(text.inlinePlain) else { continue }
+                section = section ?? first
+                asked = section
+            case .quote, .code, .table: break
+            }
+        }
+        return asked
+    }
+
+    private static func firstQuestion(_ text: String) -> String? {
+        var start = text.startIndex
+        for index in text.indices where "。！!？?；\n".contains(text[index]) {
+            let next = text.index(after: index), after = next < text.endIndex ? text[next] : " "
+            // 半角问号后面紧跟着字的是网址里的
+            guard text[index] == "？" || text[index] == "?" && (after.isWhitespace || !after.isASCII) else {
+                if text[index] != "?" { start = next }
+                continue
+            }
+            if !"”」』\"’".contains(after) { return text[start...index].trimmingCharacters(in: .whitespaces) }
+            start = next
+        }
+        return nil
+    }
 
     static func plainText(_ source: String) -> String {
         parse(source).map { block in

@@ -26,7 +26,7 @@ struct BoardWaitCard: View {
     private var spoken: String {
         let moment = workspace.services.speech
         let asks = held.asks.map { ask in
-            Dotted(ask.agent.name(at: moment).step, workspace.shown(ask.agent).label, BoardWaitAsk.question(of: ask)).spoken
+            Dotted(ask.agent.name(at: moment).step, workspace.shown(ask.agent).label, SessionProgress.ask(of: ask.session)).spoken
         }
         let running = held.running.map { Dotted(BoardWaitAside.step(of: $0, at: moment), workspace.shown($0).label).spoken }
         return Dotted(held.agent.name(at: moment).title, asks.joined(separator: "，"), running.joined(separator: "，")).spoken
@@ -61,7 +61,7 @@ struct BoardWaitCard: View {
     private func tip(at now: Date) -> String {
         let first = held.asks[0]
         return Dotted(
-            workspace.catalog?.project(held.project)?.shownName, first.deciding ? first.session.asked.line : workspace.shown(first.agent).label,
+            workspace.catalog?.project(held.project)?.shownName, SessionProgress.ask(of: first.session) ?? workspace.shown(first.agent).label,
             SessionClock.Waited(since: held.session.yourStop.since).format(now)
         ).visible
     }
@@ -125,12 +125,8 @@ private struct BoardWaitAsk: View {
         var status = AttributedString(shown.label)
         status.font = TaskMetrics.captionBold
         status.foregroundColor = shown.labelTint(palette)
-        guard let question = Self.question(of: ask) else { return status }
+        guard let question = SessionProgress.ask(of: ask.session) else { return status }
         return status + AttributedString("  " + question)
-    }
-
-    static func question(of ask: TaskBoard.Held.Ask) -> String? {
-        ask.deciding ? SessionProgress.firstLine(ask.session.question?.displayText ?? ask.session.detail) : SessionProgress.firstSentence(ask.session.lastReply)
     }
 
     private static let lines = 2

@@ -107,13 +107,13 @@ struct RailWaitCard: View, Equatable {
             .animation(Motion.fade, value: hovering)
             #endif
             .accessibilityLabel(Text(verbatim: Dotted(first.name.title, first.name.step).spoken))
-            .accessibilityValue(Dotted(first.shown.label, project?.shownName, said(first), first.session.agentMark).spoken)
+            .accessibilityValue(Dotted(first.shown.label, project?.shownName, first.ask, first.session.agentMark).spoken)
             .accessibilityActions {
                 ForEach(items.dropFirst()) { item in
                     Button(String(localized: "打开 \(item.name.step ?? item.name.title)")) { open(item.session, .primary) }
                 }
             }
-            .help(Dotted(first.name.title, first.name.step, project?.shownName, first.shown.label, said(first) ?? first.doing, first.session.model.map(ModelName.short), first.session.agentMark).visible)
+            .help(Dotted(first.name.title, first.name.step, project?.shownName, first.shown.label, first.ask ?? first.doing, first.session.model.map(ModelName.short), first.session.agentMark).visible)
     }
 
     private var project: Project? { workspace.catalog?.project(first.session.projectID ?? Project.defaultID) }
@@ -147,7 +147,7 @@ struct RailWaitCard: View, Equatable {
             ForEach(items.dropFirst()) { item in
                 RailWaitPart(item: item, open: open) { askLine(item, project: false) }
                 #if os(macOS)
-                .help(Dotted(item.name.step, item.shown.label, said(item)).visible)
+                .help(Dotted(item.name.step, item.shown.label, item.ask).visible)
                 #endif
             }
         }
@@ -164,23 +164,19 @@ struct RailWaitCard: View, Equatable {
 
     /// 项目图标只在第一行，领着那句话；其余几行直接写字
     private func askLine(_ item: SessionRailRows.Item, project shown: Bool) -> some View {
-        HStack(spacing: Spacing.tight) {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if shown, let project { ProjectGlyph(project: project, size: Glyph.railCard).padding(.horizontal, -ProjectGlyph.margin / 2) }
-            Text(verbatim: line(item)).foregroundStyle(palette.ink3)
+            Text(verbatim: line(item)).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
             Spacer(minLength: Spacing.item)
             if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
         }
         .font(Typography.railNote)
-        .lineLimit(1)
+        .lineLimit(2)
     }
 
     /// 一步那一行：它问你的那句；没有话可写时（出错、中断）写步骤名，再没有写项目名，行不空着。
-    private func line(_ item: SessionRailRows.Item) -> String { said(item) ?? item.name.step ?? project?.shownName ?? "" }
+    private func line(_ item: SessionRailRows.Item) -> String { item.ask ?? item.name.step ?? project?.shownName ?? "" }
 
-    /// 它问你的那句：在问的是问题，停下来留给你的是它最后那句回复；出错、中断的那句回复是出事之前的，不算。
-    private func said(_ item: SessionRailRows.Item) -> String? {
-        item.wait == .asks || item.session.runtimeState == .known(.settled) ? item.ask : nil
-    }
 }
 
 /// 等你的卡里第二件起的那一行：点它进自己的会话，悬停、按下的底只在这一行。
@@ -322,7 +318,7 @@ extension SessionRailRows.Item {
 
     var ended: Bool { wait == nil && shown.status == .ended }
 
-    var ask: String? { SessionProgress.firstLine(wait == .asks ? session.question?.displayText ?? session.detail : session.lastReply) }
+    var ask: String? { SessionProgress.ask(of: session) }
 
     var doing: String? { SessionProgress.firstLine(session.detail) ?? SessionProgress.firstLine(session.lastReply) }
 }

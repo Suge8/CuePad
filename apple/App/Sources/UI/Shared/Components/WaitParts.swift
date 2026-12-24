@@ -1,12 +1,4 @@
-import CueStore
 import SwiftUI
-
-nonisolated extension SessionState {
-    var asked: (line: String, detail: String?) {
-        let lines = (question?.text ?? SessionProgress.line(of: self) ?? "").split(separator: "\n", maxSplits: 1).map(String.init)
-        return (lines.first ?? "", lines.count > 1 ? lines[1] : nil)
-    }
-}
 
 struct ChipFlow: Layout {
     var spacing = Spacing.item
