@@ -31,30 +31,37 @@ extension ChatScroll {
         return grown - min(grown, max(0, held - bottomInset))
     }
 
+    /// 同样的内容折成多少行由这几样定。它们变了，内容变高变矮是整段重新折行，不是末尾长出来或收走了什么：不滑，也不替它留白
+    struct Wrap: Equatable {
+        var width: CGFloat = 0
+        var size = DynamicTypeSize.large
+        var weight: LegibilityWeight?
+    }
+
     final class ScrollOffset {
         private(set) var read: CGFloat = 0
         private(set) var end: CGFloat = 0
         private(set) var container: CGFloat = 0
-        private var width: CGFloat = 0
+        private var wrap = Wrap()
         /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
-        private var delivered: (reading: Reading, container: CGFloat, width: CGFloat, read: CGFloat)?
+        private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat)?
 
         struct Delivered {
             let reading: Reading?
             let viewShrank: Bool
-            let widthChanged: Bool
+            let rewrapped: Bool
             let moved: Bool
         }
 
-        func set(read: CGFloat, end: CGFloat, container: CGFloat, width: CGFloat) {
-            (self.read, self.end, self.container, self.width) = (read, end, container, width)
+        func set(read: CGFloat, end: CGFloat, container: CGFloat, wrap: Wrap) {
+            (self.read, self.end, self.container, self.wrap) = (read, end, container, wrap)
         }
 
         func deliver(_ reading: Reading) -> Delivered {
-            defer { delivered = (reading, container, width, read) }
+            defer { delivered = (reading, container, wrap, read) }
             return Delivered(
                 reading: delivered?.reading, viewShrank: delivered.map { container < $0.container } ?? false,
-                widthChanged: delivered.map { width != $0.width } ?? true, moved: delivered.map { $0.read != read } ?? true)
+                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true)
         }
     }
 
