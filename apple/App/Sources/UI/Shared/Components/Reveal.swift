@@ -176,16 +176,18 @@ nonisolated final class RevealLines: @unchecked Sendable {
                 previous = nil
                 continue
             }
-            let low = Self.offset(first), high = Self.offset(last)
+            let low = first.offset, high = last.offset
             if previous.map({ low <= $0 }) ?? true { paragraph += 1 }
             previous = high
             lines.append(Line(line: line, base: starts[min(paragraph, starts.count - 1)], low: low, high: high))
         }
         lock.withLock { stored = lines }
     }
+}
 
-    /// `CharacterIndex` 是包着一个整数的冻结结构，没有公开取值的口子。
-    private static func offset(_ index: Text.Layout.CharacterIndex) -> Int { unsafeBitCast(index, to: Int.self) }
+nonisolated extension Text.Layout.CharacterIndex {
+    /// 包着一个整数的冻结结构，没有公开取值的口子。
+    var offset: Int { unsafeBitCast(self, to: Int.self) }
 }
 
 /// 出字的 `Text` 本身：只画整行都在 `inked` 之前的行（画法同不出字），顺手记下排好的行（`RevealLines`）。
@@ -230,7 +232,7 @@ nonisolated struct RevealPainter {
             }
             for run in item.line {
                 for slice in run {
-                    guard let index = slice.characterIndices.first.map({ item.base + Self.offset($0) }), let p = frame.clock.progress(index, at: t) else { continue }
+                    guard let index = slice.characterIndices.first.map({ item.base + $0.offset }), let p = frame.clock.progress(index, at: t) else { continue }
                     tip = slice.typographicBounds.rect
                     if p >= 1 {
                         context.draw(slice)
@@ -276,8 +278,6 @@ nonisolated struct RevealPainter {
         caret.opacity = 0.55 * frame.pen
         caret.fill(Capsule().path(in: bar), with: .color(warm))
     }
-
-    private static func offset(_ index: Text.Layout.CharacterIndex) -> Int { unsafeBitCast(index, to: Int.self) }
 
     private static func smooth(_ x: Double) -> Double {
         let t = min(max(x, 0), 1)

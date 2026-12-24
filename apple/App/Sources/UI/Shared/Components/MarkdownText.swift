@@ -39,7 +39,7 @@ struct MarkdownText: View, Equatable {
             RevealedRuns(runs: runs, clock: clock, speaking: reveal == .speaking)
         } else {
             VStack(alignment: .leading, spacing: Spacing.item) {
-                ForEach(Array(runs.enumerated()), id: \.offset) { _, run in RunView(run: run) }
+                ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -203,6 +203,16 @@ private extension MarkdownBlock {
         case .paragraph(let text), .heading(_, let text), .quote(let text), .code(let text): text.utf16.count
         case .table(let table): (table.header + table.rows.joined()).reduce(0) { $0 + $1.utf16.count }
         case .rule: 1
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func passage(_ runs: [MarkdownText.Run], at index: Int) -> some View {
+        if case .prose(let text) = runs[index] {
+            picksPassage(text, run: runs[..<index].count { if case .prose = $0 { true } else { false } })
+        } else {
+            self
         }
     }
 }

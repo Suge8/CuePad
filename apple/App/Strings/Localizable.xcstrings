@@ -21927,6 +21927,22 @@
         }
       }
     },
+    "编辑后重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit and resend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑后重发"
+          }
+        }
+      }
+    },
     "编辑项目" : {
       "localizations" : {
         "en" : {
@@ -25707,22 +25723,6 @@
         }
       }
     },
-    "选中一段，在菜单里点“批注”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select text, then choose “Comment”"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选中一段，在菜单里点“批注”"
-          }
-        }
-      }
-    },
     "选中的部分没有文字" : {
       "localizations" : {
         "en" : {
@@ -25847,22 +25847,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择器 %@"
-          }
-        }
-      }
-    },
-    "选择文本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select text"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择文本"
           }
         }
       }
