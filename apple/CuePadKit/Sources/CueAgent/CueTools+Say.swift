@@ -57,7 +57,7 @@ extension CueTools {
     }
   }
 
-  private func settled(_ request: DeliveryRequest) async throws -> DeliveryRequest {
+  func settled(_ request: DeliveryRequest) async throws -> DeliveryRequest {
     let left = request.createdAt.addingTimeInterval(wait).timeIntervalSinceNow
     let done = try await withThrowingTaskGroup(of: DeliveryRequest?.self) { group in
       group.addTask { [store] in try await store.outcome(of: request) }

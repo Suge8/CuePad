@@ -1,4 +1,4 @@
-import CueStore
+@testable import CueStore
 import Foundation
 import Testing
 
@@ -131,5 +131,45 @@ import Testing
     try await recorder.update(sessionID: "x", state: .settled)
     #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "这一步没做完，却请会话休眠")
     await #expect(throws: Never.self, "这一轮停了，下一步开得了") { try await store.startLeaf(second, host: "mac", cue: true) }
+  }
+
+  /// 他在开工开出来的会话里说过话，再给这件任务开新会话（定时到点、他点交给新会话）：旧会话还在用也写得完。
+  @Test(arguments: [WorkState.waitingForUser, .error, .thinking]) func 说过话的会话还在用_任务交给新会话(state: WorkState) async throws {
+    let (recorder, project, _, _, _) = try await steps()
+    let task = try await store.createTask("看看竞品", in: project).id
+    let start = try await store.startLeaf(task, host: "mac", cue: false)
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, launchToken: start.launch!.token, hosted: true)
+    try await store.finishDelivery(start, .succeeded, at: .now)
+    await nextMillisecond()
+    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now)
+    let said = try await store.speak("先看定价", to: "x", host: "mac")
+    try await store.finishDelivery(said, .succeeded, at: .now)
+    await nextMillisecond()
+    if state != .thinking { try await recorder.update(sessionID: "x", state: state, question: state == .waitingForUser ? Question(promptID: "p", kind: .confirm, text: "继续？") : nil) }
+    #expect(try await store.startLeaf(task, fresh: true, host: "mac", cue: false).mode == .known(.start))
+  }
+
+  /// 解绑出去、他自己在用的会话在跑，原任务开得了
+  @Test func 解绑的会话自成一件事在跑_原任务开得了() async throws {
+    let (recorder, project, _, first, second) = try await steps()
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, hosted: true)
+    try await store.bindSession("x", to: first)
+    try await store.unbindSession(from: first)
+    try await store.setStatus(first, .done)
+    let said = try await store.speak("另外问你个事", to: "x", host: "mac")
+    try await store.finishDelivery(said, .succeeded, at: .now)
+    try await recorder.update(sessionID: "x", state: .thinking)
+    _ = try await store.startLeaf(second, fresh: true, host: "mac", cue: true)
+  }
+
+  /// 开工已被 Mac 领走、会话还没上桥时删掉这一步
+  @Test func 正在开的一步被删_会话跑起来后下一步不开() async throws {
+    let (recorder, project, _, first, second) = try await steps()
+    let start = try await store.startLeaf(first, host: "mac", cue: true)
+    _ = try await store.actionableDeliveries(for: "mac")
+    _ = try #require(try await store.claimDelivery(start.id, host: "mac", until: .now.addingTimeInterval(600)))
+    _ = try await store.trashCard(first)
+    try await recorder.update(sessionID: "x", state: .thinking, title: "x", projectID: project, launchToken: start.launch!.token, hosted: true)
+    await #expect(throws: CueStoreError.self) { try await store.startLeaf(second, host: "mac", cue: true) }
   }
 }

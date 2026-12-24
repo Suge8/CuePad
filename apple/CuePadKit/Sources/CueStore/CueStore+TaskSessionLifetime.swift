@@ -51,6 +51,8 @@ extension CueStore {
     let id = session.sessionID
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
     if try open.count > launchingLeaves(open).count { return .keep }
+    // 还挂着它的那件正在开新会话：开成了、没开成都会再判，这之间不补（补了也会被 `tidyTasks` 收掉，两边来回）
+    let fill = open.isEmpty ? SessionNeed.fill : .wait
     let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0) }
     if let owner, owner.piSessionID == nil, try db.first("SELECT 1 FROM cards WHERE id = ? AND \(Self.taskOpen)", [owner.id], { _ in true }) != nil,
@@ -65,8 +67,8 @@ extension CueStore {
         try continuableSession(for: next.id, agent: nil, ignoringEndOf: id)?.sessionID == id { return .keep }
     }
     switch try departure(of: session) {
-    case nil: return .fill
-    case .unbound: return try inUse(session) ? .fill : .sleep
+    case nil: return fill
+    case .unbound: return try inUse(session) ? fill : .sleep
     case .done, .away: return try busy(session) ? .wait : .sleep
     }
   }

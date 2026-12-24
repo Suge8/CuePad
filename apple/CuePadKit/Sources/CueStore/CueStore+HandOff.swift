@@ -61,11 +61,13 @@ extension CueStore {
       .first { try leftRunning($0, current: current.contains($0.id), of: top) }
   }
 
-  /// 不再是这一步在用、却还在跑的会话：被换下的、步骤删掉了的。停着在问的不算：它没在改东西。
+  /// 不再是这一步在用、却还在跑的会话：被换下的、步骤删掉了的。停着在问的不算：它没在改东西；他解绑出去、自成一件事的也不算。
   private func leftRunning(_ card: Card, current: Bool, of top: Card) throws -> Bool {
-    try (card.formerSessionIDs + (current ? [] : [card.piSessionID].compactMap(\.self))).contains { id in
-      guard id != card.piSessionID || !current, let session = try sessionState(id), session.state.isWorking,
+    let opened = try db.query("SELECT sessionID FROM piSessionStates WHERE createdForTaskID = ?", [card.id]) { $0.text(0) }
+    return try Set(card.formerSessionIDs + opened + [card.piSessionID].compactMap(\.self)).contains { id in
+      guard !current || id != card.piSessionID, let session = try sessionState(id), session.state.isWorking,
         try taskHolding(id, besides: top.id) == nil else { return false }
+      if case .unbound = try departure(of: session) { return false }
       return try runtimeIsConfirmed(session)
     }
   }
