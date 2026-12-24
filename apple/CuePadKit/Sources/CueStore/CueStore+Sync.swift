@@ -1,5 +1,4 @@
 import CryptoKit
-import CueText
 import Foundation
 
 package struct SyncKey: Hashable, Sendable {
@@ -115,12 +114,6 @@ extension CueStore {
   }
 
   package func attachments() throws -> [Attachment] { try select(Attachment.self) }
-
-  /// 这个附件的记录到没到这台：正文先同步过来，记录要等那台把文件传完才有。
-  public func knowsAttachment(_ key: String) throws -> Bool {
-    guard let hash = AttachmentKey.parts(key)?.hash else { return false }
-    return try select(Attachment.self, where: "hash = ?", [hash]).contains { $0.key == key }
-  }
 
   package func pendingSync() throws -> PendingSync {
     var pending = PendingSync(saves: [], deletes: [])

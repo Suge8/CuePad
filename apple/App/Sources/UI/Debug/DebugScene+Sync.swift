@@ -268,6 +268,6 @@ nonisolated extension DebugScene.StandInSyncing {
     func resolve(_ resolution: SyncResolution) async throws {}
     func eraseEverything() async throws {}
     var fileTransfers: AsyncStream<[String: FileTransfer]> { DebugScene.transfers.stream }
-    func fetchFile(_ key: String) async throws -> URL { throw FileFetchFailure.notSyncing }
+    func fetchFile(_ key: String, awaitsRecord: Bool) async throws -> URL { throw FileFetchFailure.notSyncing }
 }
 #endif

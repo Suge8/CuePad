@@ -49,15 +49,15 @@ actor FileFetcher {
     running.values.forEach { $0.cancel() }
   }
 
-  func fetch(_ key: String) async throws -> URL {
+  func fetch(_ key: String, awaitsRecord: Bool = true) async throws -> URL {
     do {
-      return try await fetching(key)
+      return try await fetching(key, awaitsRecord: awaitsRecord)
     } catch is CancellationError where generation.isOver {
       throw FileFetchFailure.notSyncing
     }
   }
 
-  private func fetching(_ key: String) async throws -> URL {
+  private func fetching(_ key: String, awaitsRecord: Bool) async throws -> URL {
     if let url = files.fileURL(for: key) { return url }
     if let skip = skipped[key] { throw skip.error }
     demand[key, default: 0] += 1
@@ -65,7 +65,15 @@ actor FileFetcher {
     if let task = running[key] { return try await generation.outcome(of: task) }
     try await admitted()
     let attachment: Attachment
-    if let found = known.first(where: { $0.key == key }) { attachment = found } else { attachment = try await record(of: key) }
+    if let found = known.first(where: { $0.key == key }) {
+      attachment = found
+    } else if awaitsRecord {
+      attachment = try await record(of: key)
+    } else {
+      // `known` 跟着库、晚一拍：不等的这一方直接问库
+      guard let found = try await coordinator.store.attachments().first(where: { $0.key == key }) else { throw CueStoreError.notFound }
+      attachment = found
+    }
     try await admitted()
     if let url = files.fileURL(for: key) { return url }
     return try await generation.outcome(of: running[key] ?? begin(attachment, automatic: false))
