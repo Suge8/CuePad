@@ -93,7 +93,7 @@ private struct ExportRow: View {
             #endif
             Button(exporting.working ? "正在导出…" : "导出…") { exporting.start(services) }
                 .settingAction()
-                .disabled(exporting.working)
+                .disabled(exporting.working || services.libraryWork != nil)
         } help: {
             SettingBubble(title: "导出全部内容") {
                 Text(verbatim: String(localized: "导出成一个文件夹，离开 CuePad 也读得懂：每个项目一个文件夹，任务是一份勾选清单，每条灵感一个 Markdown 文件，附件是原文件；另有 Cue 记得的事与你们的对话"))
@@ -161,17 +161,20 @@ private struct EraseRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Spacing.item) {
                 Button(exporting.working ? "正在导出…" : "先导出…") { exporting.start(services) }
-                    .disabled(exporting.working)
+                    .disabled(busy)
                 Spacer(minLength: Spacing.item)
                 Button("取消") { confirming = false }
+                    .disabled(services.libraryWork == .erasing)
                 Button("删除全部数据", role: .destructive, action: erase)
                     .buttonStyle(ControlButtonStyle(kind: .primary, size: .compact))
+                    .disabled(busy)
             }
             .buttonStyle(ControlButtonStyle(size: .compact))
-            .disabled(phase == .working)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var busy: Bool { exporting.working || services.libraryWork != nil }
 
     private var scope: String {
         services.erasesCloud

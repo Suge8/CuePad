@@ -18263,6 +18263,22 @@
         }
       }
     },
+    "正在删除数据，删完再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting your data. Try again when it’s done."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在删除数据，删完再试"
+          }
+        }
+      }
+    },
     "正在压缩上下文" : {
       "localizations" : {
         "en" : {
@@ -18467,6 +18483,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在导出…"
+          }
+        }
+      }
+    },
+    "正在导出全部内容，导完再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporting everything. Try again when it’s done."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在导出全部内容，导完再试"
           }
         }
       }

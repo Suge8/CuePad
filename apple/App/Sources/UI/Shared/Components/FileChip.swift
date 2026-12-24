@@ -6,6 +6,8 @@ struct FileChip: View {
     let key: String
     let name: String
     var height: CGFloat = 56
+    var cornerRadius = Radius.block
+    var trailing = Spacing.item
     var among: [DraftFile] = []
     var group = "file"
     @Environment(AppServices.self) private var services
@@ -17,7 +19,8 @@ struct FileChip: View {
     @State private var thumbnail: CGImage?
 
     private var file: URL? { place.file(key, in: services.store.files) }
-    private var thumbSide: CGFloat { height - 16 }
+    private var thumbSide: CGFloat { height - 2 * Spacing.item }
+    private var thumbRadius: CGFloat { max(Radius.chip, cornerRadius - Spacing.item) }
 
     var body: some View {
         let status = FileStatus.line(name: name, file: file, transfer: services.syncing.fileTransfers[key])
@@ -31,9 +34,9 @@ struct FileChip: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Spacing.item)
+            .padding(.leading, Spacing.item).padding(.trailing, trailing)
             .frame(height: height)
-            .background(palette.fill, in: .rect(cornerRadius: Radius.block))
+            .background(palette.fill, in: .rect(cornerRadius: cornerRadius))
             .overlay(alignment: .bottom) {
                 if let progress = status.progress {
                     Capsule().fill(palette.hair)
@@ -59,13 +62,13 @@ struct FileChip: View {
         Group {
             if let thumbnail {
                 Image(decorative: thumbnail, scale: scale).resizable().scaledToFit()
-                    .clipShape(.rect(cornerRadius: Radius.chip))
+                    .clipShape(.rect(cornerRadius: thumbRadius))
             } else {
                 Image(Icon.file(named: name)).font(Glyph.large).foregroundStyle(palette.ink3)
             }
         }
         .frame(width: thumbSide, height: thumbSide)
-        .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: Radius.chip) { [files = services.store.files, key] in
+        .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: thumbRadius) { [files = services.store.files, key] in
             await AttachmentLooks.picture(key, in: files)
         }
     }
@@ -90,8 +93,8 @@ struct ImageTile: View {
         Button {
             workspace.openAttachment(DraftFile(key: key, name: ""), among: among, group: group, with: openPreview)
         } label: {
-            Thumbnail(hash: key, height: side, cornerRadius: Radius.block).frame(width: side).id(place.isAway)
-                .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: Radius.block) { [files = services.store.files, key, side, scale] in
+            Thumbnail(hash: key, height: side, cornerRadius: ComposerMetrics.tileRadius).frame(width: side).id(place.isAway)
+                .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: ComposerMetrics.tileRadius) { [files = services.store.files, key, side, scale] in
                     await Thumbnail.picture(key, height: side, scale: scale, in: files)
                 }
         }
