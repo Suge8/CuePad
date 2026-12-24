@@ -71,25 +71,59 @@ struct CueComposer: View {
     @ViewBuilder private var sendButton: some View {
         let cue = workspace.cue
         if aim == .cue, cue.canHear {
-            let hangingUp = inCall && workspace.services.voice.phase == .closing
+            let act = act
             MenuButton(
-                sections: hasDraft ? [ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("只记下（记成灵感）", table: "Menu"), image: .icon(.write), choose: note)])] : [],
-                primary: inCall ? hangUp : calls ? call : send, press: .button,
-                accessibilityLabel: inCall ? "结束通话" : calls ? "和 Cue 通话" : "发送", hint: inCall || calls ? nil : "长按只记下"
+                sections: act == .send ? [ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("只记下（记成灵感）", table: "Menu"), image: .icon(.write), choose: note)])] : [],
+                primary: act.isCall ? call : act.endsCall ? hangUp : send, press: .button,
+                accessibilityLabel: act.label, hint: act == .send ? "长按只记下" : nil
             ) {
-                SendGlyph(hasDraft ? .ready : inCall ? (hangingUp ? .stopping : .hangUp) : calls ? .call(enabled: callReady) : .sending)
+                SendGlyph(act.glyph)
             }
-            .disabled(inCall ? hangingUp : !hasDraft && !calls)
+            .disabled(act == .sending || act == .hangingUp)
             .relayLaunch(launch, color: palette.signature)
             .fixedSize()
             #if os(macOS)
-            .help(calls ? Text(workspace.voiceStartBlock?.message ?? "和 Cue 通话") : Text("发送（\(ReplyShortcut.send.symbols)）；按住只记下"))
+            .help(act.isCall ? Text(workspace.voiceStartBlock?.message ?? "和 Cue 通话") : Text("发送（\(ReplyShortcut.send.symbols)）；按住只记下"))
             #endif
         } else {
             Button(action: send) { SendGlyph(.save(enabled: true)) }
                 .buttonStyle(PressStyle(.button))
                 .accessibilityLabel(aim == .task ? "添加任务" : "记下")
         }
+    }
+
+    /// 对 Cue 说时那一颗主钮此刻是什么：图形、点下去做什么、能不能点、读屏念什么都从这一个值出。通话中先是挂断：框里留着草稿也一样。
+    private enum Act: Equatable {
+        case send, sending
+        case call(ready: Bool)
+        case hangUp, hangingUp
+
+        var glyph: SendGlyph.Phase {
+            switch self {
+            case .send: .ready
+            case .sending: .sending
+            case .call(let ready): .call(enabled: ready)
+            case .hangUp: .hangUp
+            case .hangingUp: .stopping
+            }
+        }
+
+        var label: LocalizedStringResource {
+            switch self {
+            case .send, .sending: "发送"
+            case .call: "和 Cue 通话"
+            case .hangUp, .hangingUp: "结束通话"
+            }
+        }
+
+        var isCall: Bool { if case .call = self { true } else { false } }
+        var endsCall: Bool { self == .hangUp || self == .hangingUp }
+    }
+
+    private var act: Act {
+        if inCall { return workspace.services.voice.phase == .closing ? .hangingUp : .hangUp }
+        if hasDraft { return .send }
+        return calls ? .call(ready: workspace.voiceStartBlock == nil) : .sending
     }
 
     private var tooled: Bool {
@@ -149,7 +183,6 @@ struct CueComposer: View {
     }
     private var calls: Bool { style == .page && workspace.cue.canHear && !hasDraft && !sending }
     private var inCall: Bool { phonePage && !workspace.services.voice.canStart }
-    private var callReady: Bool { workspace.voiceStartBlock == nil }
 
     private var lead: ComposerLead? {
         #if os(iOS)

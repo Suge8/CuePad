@@ -61,6 +61,7 @@ extension CueNow.Entry {
         switch kind {
         case .waiting: String(localized: "\(count) 等你")
         case .working: String(localized: "\(count) 工作中")
+        case .unconfirmed: String(localized: "\(count) 状态未确认")
         }
     }
 }

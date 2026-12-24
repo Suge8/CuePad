@@ -45,7 +45,7 @@ extension TokenSheet {
         ("toolbarLabel", Typography.toolbarLabel), ("toolbarTitle", Typography.toolbarTitle),
         ("toolbarTitlePaired", Typography.toolbarTitlePaired), ("toolbarSubtitle", Typography.toolbarSubtitle),
         ("laneTitle", Typography.laneTitle),
-        ("diff", Typography.diff), ("diffStrong", Typography.diffStrong),
+        ("diff", Typography.diff()), ("diffStrong", Typography.diffStrong()),
         ("documentTitle", Typography.documentTitle), ("documentHeading", Typography.documentHeading),
     ] + platformFonts
 

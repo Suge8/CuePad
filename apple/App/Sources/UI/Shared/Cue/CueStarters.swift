@@ -11,6 +11,7 @@ struct CueStarters: View {
     #endif
 
     var body: some View {
+        let offered = workspace.cue.draft.isEmpty(accepting: .files) && workspace.services.voice.canStart
         VStack(alignment: .trailing, spacing: Spacing.item) {
             ForEach(Self.lines(named), id: \.self) { line in
                 Button {
@@ -22,6 +23,11 @@ struct CueStarters: View {
                 .buttonStyle(ControlButtonStyle(kind: .glass))
             }
         }
+        // 点一句是把它填进输入框：框里已经有你写的、或正在通话时不给点，免得把写好的换掉。淡掉、位子留着，清空了原处再出来
+        .opacity(offered ? 1 : 0)
+        .disabled(!offered)
+        .readerHidden(!offered)
+        .animation(Motion.fade, value: offered)
         #if os(macOS)
         .observing(services.store, id: workspace.cue.hostID, into: $agents, onError: workspace.fail) { [host = services.hostID] in
             try $0.macAgents(on: host)

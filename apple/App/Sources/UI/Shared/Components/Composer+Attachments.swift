@@ -63,11 +63,14 @@ extension Composer {
                         if file.isImage {
                             ImageTile(key: file.key, among: draft.files, group: "draft")
                         } else {
-                            FileChip(key: file.key, name: file.name, height: Self.stripSide, among: draft.files, group: "draft").frame(maxWidth: 220)
+                            FileChip(key: file.key, name: file.name, height: Self.stripSide, cornerRadius: ComposerMetrics.tileRadius,
+                                     trailing: Self.removeSide + 2 * Spacing.tight, among: draft.files, group: "draft").frame(maxWidth: 220)
                         }
                         Button { draft.files.removeAll { $0 == file } } label: {
-                            Image(.clear).symbolRenderingMode(.palette)
-                                .foregroundStyle(file.isImage ? palette.onMedia : palette.paper, file.isImage ? palette.mediaScrim : palette.ink2).font(Glyph.control)
+                            Image(.remove).font(Glyph.mark).foregroundStyle(palette.onMedia)
+                                .frame(width: Self.removeSide, height: Self.removeSide)
+                                .background(palette.mediaScrim, in: .circle)
+                                .padding([.top, .trailing], Spacing.tight)
                                 .frame(width: 44, height: 44, alignment: .topTrailing)
                         }
                         .buttonStyle(.plain)
@@ -81,6 +84,7 @@ extension Composer {
 
     static var stripSide: CGFloat { 64 }
     static var chipHeight: CGFloat { 44 }
+    private static var removeSide: CGFloat { 20 }
 
     func add(_ incoming: [IncomingFile]) { workspace.importFiles(incoming, into: $draft) }
 
