@@ -2119,6 +2119,22 @@
         }
       }
     },
+    "%lld 状态未确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld unconfirmed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 状态未确认"
+          }
+        }
+      }
+    },
     "%lld 秒" : {
       "localizations" : {
         "en" : {
