@@ -87,8 +87,7 @@ private struct PanelHostModifier: ViewModifier {
         let covered = modals.modal != nil
         content
             .onChange(of: typeSize, initial: true) { host.typeSize = typeSize }
-            // 没有气泡时也藏：空着的一层报「不藏」，旁白会把它当成铺满整页的一个元素，底下的全聚焦不到
-            .overlay { BubbleLayer(shown: host.shown).readerHidden(covered || host.shown == nil) }
+            .overlay { BubbleLayer(shown: host.shown).readerHidden(covered) }
             .modifier(ModalLayers(host: modals))
             .environment(host)
     }
@@ -151,6 +150,9 @@ private struct BubbleLayer: View {
     @State private var drag: CGFloat = 0
     @State private var height: CGFloat = 0
     @State private var leaving: Animation?
+    /// 旁白的焦点。气泡长成时自己要过来：正在打字时弹出模态的一层，系统把它送给输入框，不进气泡。
+    /// 长成之前读屏树里还没有气泡里的东西，要了也落空（iOS 27 模拟器旁白实测）
+    @AccessibilityFocusState private var reading: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
@@ -175,6 +177,7 @@ private struct BubbleLayer: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isModal)
+                    .accessibilityFocused($reading)
                     .accessibilityAction(.escape) { shown.close() }
                     .offset(y: drag)
                     .environment(\.bubbleDrag, source.sheet ? BubbleDrag(bubble: shown.identity, changed: dragged, ended: released) : nil)
@@ -195,6 +198,9 @@ private struct BubbleLayer: View {
         .modifier(KeyboardHold())
         .ignoresSafeArea(.container, edges: source.sheet ? .bottom : [])
         .allowsHitTesting(shown != nil)
+        .transaction(value: shown?.identity) { transaction in
+            if shown != nil { transaction.addAnimationCompletion { reading = true } }
+        }
         .animation(leaving ?? Motion.fading(source.origin == nil ? Motion.nudge : Motion.travel, reduceMotion: reduceMotion), value: shown?.identity)
         .onChange(of: shown == nil) {
             leaving = nil
