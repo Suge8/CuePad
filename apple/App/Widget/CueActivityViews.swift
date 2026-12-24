@@ -2,7 +2,7 @@
 import SwiftUI
 import WidgetKit
 
-/// 紧凑态左位是 Cue 与一个读数（等你的件数优先，否则工作中的件数：同锁屏那张卡、小组件与名牌，`CueNow.counts`），右位是一只系统自己走的钟（`CueNow.clock`）。
+/// 紧凑态左位是 Cue 与一个读数（`CueNow.reading`，等你与工作中的件数同锁屏那张卡、小组件与名牌），右位是一只系统自己走的钟（`CueNow.clock`）。
 /// 岛上持续在动的只有这只钟：循环动画系统不保证播，为了动而重发同一份内容会吃掉推送预算。其余的动是内容更新时系统做的短过渡。
 /// 最小态与窄紧凑位（横屏）只有 28pt 圆：图形加至多 9+ 的读数，不缩字号；完整数在展开态与读屏名称里。
 /// 展开态最高 160pt：头像、读数与钟排在摄像头两侧，下面是 `Details.room` 行；全放在摄像头下面那一块时，头一排就占掉三成高。
@@ -50,9 +50,8 @@ extension CueNow {
 }
 
 private struct ActivityCount {
-    /// 等你的有就是它，否则工作中的（都没有时是 0 件工作中）
     let entry: CueNow.Entry
-    init(_ now: CueNow) { entry = now.counts.first ?? CueNow.Entry(kind: .working, count: 0, tone: .moving) }
+    init(_ now: CueNow) { entry = now.reading }
     var waiting: Bool { entry.kind == .waiting }
     var value: Int { entry.count }
     func digits(upTo limit: Int? = nil) -> String {
@@ -62,7 +61,14 @@ private struct ActivityCount {
     var line: String { entry.words }
     var tone: CueNow.Tone { entry.tone }
     /// 说它数的是什么：同岛上那几行的记号
-    func mark(_ side: CGFloat) -> KindMark { KindMark(kind: entry.tone == .asks ? .asks : waiting ? .reply : .running, side: side) }
+    func mark(_ side: CGFloat) -> KindMark {
+        let kind: CueNow.Item.Kind = switch entry.kind {
+        case .waiting: entry.tone == .asks ? .asks : .reply
+        case .working: .running
+        case .unconfirmed: .unconfirmed
+        }
+        return KindMark(kind: kind, side: side)
+    }
 }
 
 private struct Digits: View {

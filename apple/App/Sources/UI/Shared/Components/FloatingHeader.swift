@@ -80,9 +80,6 @@ extension EnvironmentValues {
     @Entry var headerTitleLimit: CGFloat?
     /// 页头自己画时在内容顶上让出的高。UIKit 的滚动视图只认系统导航栏，看不到 SwiftUI 的安全区，铺到页头底下的 UIKit 正文按它垫顶
     @Entry var headerClearance: CGFloat = 0
-    /// 滚上去的对话要在页头下沿之前淡完时（手机的 Cue 页），页头的下沿在内容让出的那条线（顶部安全区的下沿）以上多远（`fadesAtPageEnds`）。
-    /// nil：对话从页头底下过去（会话页），或页头是面板里的一颗窄胶囊。
-    @Entry var headerLedge: CGFloat?
 }
 
 nonisolated enum FloatingHeaderLayout {
@@ -159,7 +156,6 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
         }
         .navigationTitle(Text(verbatim: String(localized: title)))
         .environment(\.headerClearance, host == .navigationBar ? 0 : clearance)
-        .environment(\.headerLedge, ledge)
         .environment(\.headerGivesWay, host != .panel && host != .column && workspace.noticeOnHead)
         .animation(NoticeBanner.giveWay(workspace.noticeOnHead), value: workspace.noticeOnHead)
     }
@@ -167,8 +163,6 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
     private var row: CGFloat { host == .page ? max(height, FloatingHeaderLayout.root) : height }
 
     private var clearance: CGFloat { row + Bars.contentGap }
-
-    private var ledge: CGFloat? { host == .page ? Bars.contentGap : nil }
 
     private var middle: some View {
         HStack(spacing: Spacing.item) { center }

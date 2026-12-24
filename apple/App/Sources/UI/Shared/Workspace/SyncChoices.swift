@@ -46,7 +46,7 @@ final class SyncChoices {
             defer { working = false }
             do { try await work() } catch {
                 AppServices.log.error("同步的选择没做成：\(String(describing: error), privacy: .public)")
-                failure = Self.failed
+                failure = (error as? LibraryBusy)?.localizedDescription ?? Self.failed
             }
         }
     }

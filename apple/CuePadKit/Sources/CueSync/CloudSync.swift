@@ -61,7 +61,8 @@ public actor CloudSync {
 
   public nonisolated var fileTransfers: AsyncStream<[String: FileTransfer]> { transfers.stream }
 
-  public func fetchFile(_ key: String) async throws -> URL {
+  /// `awaitsRecord`：附件记录还没同步到时等不等它。记录要等那台把文件传完才有，可能一直不来：等的那一方得自己有时限或能放弃。
+  public func fetchFile(_ key: String, awaitsRecord: Bool = true) async throws -> URL {
     guard await started() else {
       try Task.checkCancellation()
       throw FileFetchFailure.notSyncing
@@ -70,7 +71,7 @@ public actor CloudSync {
       try Task.checkCancellation()
       throw FileFetchFailure.notSyncing
     }
-    return try await fileFetcher.fetch(key)
+    return try await fileFetcher.fetch(key, awaitsRecord: awaitsRecord)
   }
 
   private func started() async -> Bool {

@@ -110,10 +110,10 @@ enum Typography {
     #endif
 
     nonisolated static let diffSize: CGFloat = 12
-    static let diff = Font.system(size: diffSize, design: .monospaced)
-    static let diffStrong = Font.system(size: diffSize, weight: .semibold, design: .monospaced)
+    static func diff(_ size: CGFloat = diffSize) -> Font { .system(size: size, design: .monospaced) }
+    static func diffStrong(_ size: CGFloat = diffSize) -> Font { .system(size: size, weight: .semibold, design: .monospaced) }
     /// SF Mono 的字宽是字号的 0.6。
-    nonisolated static let diffCell: CGFloat = diffSize * 0.6
+    nonisolated static func diffCell(_ size: CGFloat) -> CGFloat { size * 0.6 }
 
     #if os(macOS)
     static let documentTitle = Font.system(size: 26, weight: .bold)

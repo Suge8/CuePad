@@ -173,7 +173,7 @@ enum DeliverableLooks {
         let palette = Palette(dark: box.dark)
         guard diff else {
             let lines = source.split(separator: "\n", omittingEmptySubsequences: false).prefix(codeLines).joined(separator: "\n")
-            return rendered(Text(verbatim: lines).font(Typography.diff).foregroundStyle(palette.ink).padding(Self.markdownMargin), palette: palette, box: box)
+            return rendered(Text(verbatim: lines).font(Typography.diff()).foregroundStyle(palette.ink).padding(Self.markdownMargin), palette: palette, box: box)
         }
         let parsed = await parse(source)
         let layout = DiffLayout(parsed, viewport: markdownPage.width)
