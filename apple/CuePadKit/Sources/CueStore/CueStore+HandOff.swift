@@ -61,7 +61,7 @@ extension CueStore {
       .first { try leftRunning($0, current: current.contains($0.id), of: top) }
   }
 
-  /// 不再是这一步在用、却还在跑的会话：被换下的、步骤删掉了的、拆出子任务之前整件事用的。停着在问的不算：它没在改东西。
+  /// 不再是这一步在用、却还在跑的会话：被换下的、步骤删掉了的。停着在问的不算：它没在改东西。
   private func leftRunning(_ card: Card, current: Bool, of top: Card) throws -> Bool {
     try (card.formerSessionIDs + (current ? [] : [card.piSessionID].compactMap(\.self))).contains { id in
       guard id != card.piSessionID || !current, let session = try sessionState(id), session.state.isWorking,

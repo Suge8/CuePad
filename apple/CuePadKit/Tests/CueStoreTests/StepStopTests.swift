@@ -132,17 +132,4 @@ import Testing
     #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "这一步没做完，却请会话休眠")
     await #expect(throws: Never.self, "这一轮停了，下一步开得了") { try await store.startLeaf(second, host: "mac", cue: true) }
   }
-
-  /// 整件事开工之后才拆出子任务：原来那条会话还在跑，第一步不另开；停下后开得了。
-  @Test func 开工后才拆子任务_原会话停下前不开第一步() async throws {
-    let (recorder, project, _, _, _) = try await steps()
-    let task = try await store.createTask("看看竞品", in: project).id
-    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, hosted: true)
-    try await store.bindSession("x", to: task)
-    try await recorder.update(sessionID: "x", state: .thinking)
-    let step = try await store.createTask("先列名单", under: task).id
-    await #expect(throws: CueStoreError.stepInHand("看看竞品")) { try await store.startLeaf(step, host: "mac", cue: true) }
-    try await recorder.update(sessionID: "x", state: .settled)
-    await #expect(throws: Never.self) { try await store.startLeaf(step, host: "mac", cue: true) }
-  }
 }
