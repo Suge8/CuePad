@@ -3,7 +3,7 @@ import Foundation
 import Synchronization
 import Testing
 
-/// 用例结束前等它建过的资料库都释放：没释放的就是有任务、订阅或对象还攥着它（同一个测试宿主里只增不减，每个库占一组系统通知登记，
+/// 用例结束前等它建过的 `TestApp` 与资料库都释放：没释放的就是有任务、订阅或对象还攥着它（同一个测试宿主里只增不减，每个库占一组系统通知登记，
 /// 攒到几百个宿主就崩在建库上）。等完收尾后还活着的一直等到这条用例的时限（`conditionBudget`，从用例开始算）才算泄漏：
 /// 收尾时还在跑的一次性任务（上传、起名、立即同步的那一拉、读的一方停了还要走几步的订阅重读）做完就放，负载高时它们走得慢，不能按墙钟定宽限；
 /// 正常用例到这里已经放了、不多花时间，只有真泄漏的用例等满。检查放在用例的作用域里而不在 `TestApp` 的 deinit 里：释放要等被取消的任务收尾，deinit 等不了，
@@ -98,7 +98,9 @@ nonisolated final class LibraryLedger: Sendable {
     private var waiting: Bool { state.withLock { state in state.stores.contains { $0.store != nil && $0.store !== state.excused?.store } } }
 
     func expectReleased(by deadline: ContinuousClock.Instant) async {
-        await MainActor.run {}
+        while state.withLock({ !$0.apps.isEmpty }), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
         let (apps, closings) = state.withLock { ($0.apps, $0.closings) }
         for location in apps {
             Issue.record("这条用例的 TestApp 本身没释放：用例里还有任务或对象攥着它", sourceLocation: location)
