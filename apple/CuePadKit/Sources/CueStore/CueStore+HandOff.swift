@@ -79,6 +79,8 @@ extension CueStore {
     if requests.contains(where: \.isOpen) { return true }
     guard let id = step.piSessionID, let session = try sessionState(id), try taskHolding(id, besides: top.id) == nil else { return false }
     if session.state.known?.hasPendingWork == true {
+      // 这一步的上一次停着在问：没在改东西，新开的这条接替它（它随之休眠）
+      if step.id == leaf.id, session.state == .known(.waitingForUser) { return false }
       // 做完的那一步、这一步的上一次停在关着的 Mac 上：不等它
       if step.completedAt != nil || step.id == leaf.id, try !runtimeIsConfirmed(session) { return false }
       try requireRuntime(session)

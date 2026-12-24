@@ -51,8 +51,6 @@ extension CueStore {
     let id = session.sessionID
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
     if try open.count > launchingLeaves(open).count { return .keep }
-    // 还挂着它的那件正在开新会话：开成了、没开成都会再判，这之间不补（补了也会被 `tidyTasks` 收掉，两边来回）
-    let fill = open.isEmpty ? SessionNeed.fill : .wait
     let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0) }
     if let owner, owner.piSessionID == nil, try db.first("SELECT 1 FROM cards WHERE id = ? AND \(Self.taskOpen)", [owner.id], { _ in true }) != nil,
@@ -66,9 +64,12 @@ extension CueStore {
       if let next = steps.first, next.id != top.id, next.piSessionID == nil, try launchingLeaves([next.id]).isEmpty, try sendingLeaves([next.id]).isEmpty,
         try continuableSession(for: next.id, agent: nil, ignoringEndOf: id)?.sessionID == id { return .keep }
     }
-    switch try departure(of: session) {
-    case nil: return fill
-    case .unbound: return try inUse(session) ? fill : .sleep
+    let departure = try departure(of: session)
+    switch departure {
+    case nil, .unbound:
+      if departure != nil, try !inUse(session) { return .sleep }
+      // 补不补与收不收（`tidyTasks`）只认这一处：不是自成一件事的，补了当场被收，两边来回
+      return try db.first("SELECT \(Self.sessionOwnsItself("?1"))", [id]) { $0.int(0) == 1 } == true ? .fill : .wait
     case .done, .away: return try busy(session) ? .wait : .sleep
     }
   }

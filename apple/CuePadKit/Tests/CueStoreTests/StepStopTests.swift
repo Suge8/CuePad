@@ -172,4 +172,23 @@ import Testing
     try await recorder.update(sessionID: "x", state: .thinking, title: "x", projectID: project, launchToken: start.launch!.token, hosted: true)
     await #expect(throws: CueStoreError.self) { try await store.startLeaf(second, host: "mac", cue: true) }
   }
+
+  /// 会话为 A 开的，后来改去做 B、B 做完；再删掉 A，他又对这条会话说话
+  @Test func 为甲开的会话做完乙_删掉甲后说话() async throws {
+    let (recorder, project, _, _, _) = try await steps()
+    let a = try await store.createTask("甲", in: project).id, b = try await store.createTask("乙", in: project).id
+    let start = try await store.startLeaf(a, host: "mac", cue: false)
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, launchToken: start.launch!.token, hosted: true)
+    try await store.finishDelivery(start, .succeeded, at: .now)
+    await nextMillisecond()
+    try await store.unbindSession(from: a)
+    await nextMillisecond()
+    try await store.bindSession("x", to: b)
+    await nextMillisecond()
+    try await store.setStatus(b, .done)
+    await nextMillisecond()
+    _ = try await store.trashCard(a)
+    await nextMillisecond()
+    _ = try await store.speak("再问一句", to: "x", host: "mac")
+  }
 }

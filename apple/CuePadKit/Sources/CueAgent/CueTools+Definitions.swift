@@ -42,7 +42,7 @@ extension CueTools {
         say{task|session,text,question?,model?,effort?}：对会话说话（给 task 是它在做的叶子的会话；结束了的先恢复）。会话在等回答时 text 就是答案（选项原文、从 1 起的序号或 是/否；允许自己写的题才收别的话），question 照抄你看到的那一问前面 [问题 …] 里的标识：没带、或会话问的已经换了就不答，结果里给你现在的这一问；会话在跑时打断这一轮、以这句开新一轮，他发起的那一轮在跑时不能说（报错；那一轮停下归他，不叫醒你）。带 model、effort 先给会话换上；
         say 与接着用上一步会话的 start 至多等 \(Int(Speech.cueWait)) 秒，结果写明送没送到；
         peek{task?|session?}：只读。都不带：所有没做完的事和最近完成的几件（各带会话）。带 task：叶子、正文、近况、最近几轮问答（"他"是用户，"你"是你）与最新回答（正文与回答超 \(latestReplyLimit) 字截掉中间、写明截了多少）、这一轮没答完时最后说的、发到手机的文件（带本机路径）。带 session：那个会话；
-        stop{task|session}：停下会话这一轮，停了才返回；
+        stop{task|session}：停下会话这一轮，至多等 \(Int(Speech.cueWait)) 秒，结果写明停没停；
         leave{task|session}：把停着的那一轮（歇下、等回答、出错或被打断）留给他回：进等你，空闲、出错、被打断的显示"新回复"；他或你再对它说话就作废；
         take{task|session}：收回留给他回的，出了等你；要推进直接 say，不用先收回；
         tier{task|session,tier}：换会话的档位：yours 他自己来，push 你推进，full 你全权；
