@@ -9,8 +9,6 @@ extension ChatScroll {
 
     func margin(_ width: CGFloat) -> CGFloat { ChatLayout.margin(width, readingWidth: readingWidth, inset: inset) }
 
-    var unseen: Bool { leftAt.map { $0 != followKey } ?? false }
-
     var pinned: Bool { follow.wrappedValue.pinned(holding: holding) }
 
     /// 贴着最新时对话底下让出的高先留成留白（`held`），接着长出来的先填它，填进去的那一截对话不动，填不下的才上滑；留白不自己收，等下一次长出来。
@@ -63,7 +61,6 @@ extension ChatScroll {
     /// 系统丢掉第三遍起的（连同最后定下来的那次）。系统挪走了偏移时越线变了照样会来（`nearNewest`）。
     struct Reading: Equatable {
         var nearNewest: Bool
-        var beyondScreen: Bool
         var nearOldest: Bool
         var height: CGFloat
         var floating: CGFloat

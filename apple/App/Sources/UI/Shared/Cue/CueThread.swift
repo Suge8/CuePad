@@ -7,7 +7,7 @@ nonisolated struct CueThread: Equatable, Sendable {
     let rows: [Row]
     let joined: Set<UUID>
     let stamps: [UUID: Date]
-    let marks: [ChatMark]
+    let mine: Set<UUID>
     let unread: Set<UUID>
 
     static let limit = 200
@@ -26,12 +26,7 @@ nonisolated struct CueThread: Equatable, Sendable {
         joined = Set(zip(rows, rows.dropFirst()).compactMap { above, row in
             row.speaker != nil && row.speaker == above.speaker && stamps[row.id] == nil ? row.id : nil
         })
-        marks = ChatMark.enough(rows.compactMap { row in
-            switch row {
-            case .you(let message): ChatMark(id: message.id, kind: .said, preview: ChatMark.firstLine(message.text))
-            case .cue, .result, .notes, .process: nil
-            }
-        })
+        mine = Set(messages.lazy.filter { $0.author == .known(.you) }.map(\.id))
     }
 
     static func read(from store: isolated CueStore) throws -> CueThread {

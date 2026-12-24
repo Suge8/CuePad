@@ -49,6 +49,22 @@
         }
       }
     },
+    "上一条你说的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Previous Message"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一条你说的"
+          }
+        }
+      }
+    },
     "下一个会话" : {
       "localizations" : {
         "en" : {
@@ -589,6 +605,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和 Cue 通话"
+          }
+        }
+      }
+    },
+    "回到最新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jump to Latest"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到最新"
           }
         }
       }

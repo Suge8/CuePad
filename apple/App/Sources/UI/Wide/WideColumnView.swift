@@ -226,8 +226,8 @@ final class WideColumnView: NSView {
 extension MainShellWindow {
     @objc func switchWideFocus(_ sender: Any?) { contentView.flatMap(Self.column(in:))?.focus.cycle() }
 
-    /// 焦点所在的那一块；焦点在 Cue 那一栏或不在哪一块里是 nil。
-    var focusedColumn: Workspace.Column? { contentView.flatMap(Self.column(in:))?.focus.current?.column }
+    /// 焦点所在的那一块或 Cue 那一栏；不在哪一块里是 nil。
+    var focusedSlot: WideSlot? { contentView.flatMap(Self.column(in:))?.focus.current }
 
     /// 并排着时关掉焦点所在的那一块；没有并排、焦点不在哪一块里时不关，答 false。
     func closeFocusedPane() -> Bool {

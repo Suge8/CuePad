@@ -18,7 +18,6 @@ struct CuePage: View {
     var body: some View {
         page
             .background { CueSky(cue: cue, perched: thread?.rows.isEmpty == true) }
-            .environment(\.skyPage, true)
             .observing(services.store, into: $thread, onError: workspace.fail) { try CueThread.read(from: $0) }
             .previewPresenter($opened, reply: .cue)
             .panel(isPresented: Bindable(cue).showsMemory) { CueMemoryPage() }
@@ -55,7 +54,11 @@ struct CuePage: View {
     }
     #endif
 
+    #if os(macOS)
+    private let railInset: CGFloat = 0
+    #else
     private var railInset: CGFloat { workspace.layout == .narrow ? SessionSpine.reach + Spacing.item - Self.inset : 0 }
+    #endif
 
     /// 读不出来时也排一个真的视图：读库的订阅挂在页上，等视图出现才启动。
     @ViewBuilder private var chat: some View {
@@ -76,7 +79,7 @@ struct CuePage: View {
         let rows = thread.rows
         return ChatColumn(
             followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset + railInset, follow: $follow,
-            marks: thread.marks, ids: rows.map(\.id), paging: Self.paging(thread),
+            place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
             holding: catchingUp
         ) { window in
             let lastYou = thread.messages.last { $0.author == .known(.you) }?.id

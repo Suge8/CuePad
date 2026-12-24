@@ -51,6 +51,8 @@ enum MainMenu {
             // 同 Safari、终端、Xcode 换标签的键
             .item(LocalizedStringResource("上一个会话", table: "Menu"), #selector(AppDelegate.previousSession(_:)), "{"),
             .item(LocalizedStringResource("下一个会话", table: "Menu"), #selector(AppDelegate.nextSession(_:)), "}"),
+            .item(LocalizedStringResource("上一条你说的", table: "Menu"), #selector(AppDelegate.previousSaid(_:)), "\u{F700}", [.command, .option]),
+            .item(LocalizedStringResource("回到最新", table: "Menu"), #selector(AppDelegate.latestSaid(_:)), "\u{F701}", [.command, .option]),
             // 同 Xcode 的"跳到下一个问题"
             .item(LocalizedStringResource("下一个等你的会话", table: "Menu"), #selector(AppDelegate.nextWaiting(_:)), "'"),
             .separator,

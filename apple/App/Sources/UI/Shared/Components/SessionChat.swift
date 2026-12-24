@@ -20,7 +20,7 @@ struct SessionChat: View {
         let items = chat.items
         ChatColumn(
             followKey: Conversation.FollowKey(messages: digest.messages.count, previews: digest.previews.count, outgoing: chat.trips, state: session.state),
-            readingWidth: readingWidth, inset: inset, follow: $follow, marks: chat.marks, ids: items.map(\.id),
+            readingWidth: readingWidth, inset: inset, follow: $follow, place: .session(session.id), mine: chat.mine, ids: items.map(\.id),
             paging: Conversation.paging,
             holding: services.syncing.isCatchingUp(on: session.hostID)
         ) { window in

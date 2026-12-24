@@ -31,7 +31,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case copy, share, saveAsIdea, write, rename, close, remove, clear, more
     case forward, back, expand, collapse, choose, conflict
     case help, duplicate
-    case send, save, checked, stop, endSession, wakeSession, handOff, delivered, retry, toLatest, fetching, renew
+    case send, save, checked, stop, endSession, wakeSession, handOff, delivered, retry, toPrevious, toLatest, fetching, renew
     case cold, warm
     case declined, mac, yourAnswer, above, floated, earlier, recent
     case reply, remoteMac
@@ -139,7 +139,7 @@ nonisolated enum Icon: Hashable, Sendable {
         case .declined: .ink("hand")
         case .mac: .ink("mac")
         case .yourAnswer: .ink("restore")
-        case .above, .floated, .earlier: .ink("arrow.up")
+        case .above, .floated, .earlier, .toPrevious: .ink("arrow.up")
         case .attachment: .ink("clip")
         case .photo: .ink("photo")
         case .photoLibrary: .ink("photos")

@@ -83,7 +83,7 @@ nonisolated struct DebugArgs: Decodable {
     let libraryTab: String?
     /// `-CuePadLiveActivity YES`：隔离库下也开真的实时活动（配 `-CuePadDemo YES`，演示库里有推进中与等你），验收灵动岛；`xc.sh shot ios` 带它时拍系统的岛（收起与长按展开）
     let liveActivity: Bool
-    /// `-CuePadLongChat YES`：演示对话前面多 110 轮更早的来回（比 Cue 页读得到的 `CueThread.limit` 条多：来一句新的，最早那条就掉出去，同真实库）（看 Cue 页往上翻与对话目录）
+    /// `-CuePadLongChat YES`：演示对话前面多 110 轮更早的来回（比 Cue 页读得到的 `CueThread.limit` 条多：来一句新的，最早那条就掉出去，同真实库）（看 Cue 页往上翻与回到上一条你说的）
     let longChat: Bool
     /// `-CuePadDepartures YES`（配 `-CuePadDemo YES`）：再摆出任务与会话的三种卡：事归档后又对原会话说话的、回收站里会话自己那件没写字的、被有名任务盖住空任务的（`seedDepartures`）
     let departures: Bool
@@ -119,8 +119,8 @@ nonisolated struct DebugArgs: Decodable {
     let project: String?
     /// `-CuePadQuotePreview <标题或文件名>`：回复那张预览
     let quotePreview: String?
-    /// `-CuePadIndexOpen leading|trailing`：贴左缘（手机的会话条）或右缘（对话目录）的边缘索引一出现就展开成面板（钉住，同轻点记号后）
-    let indexOpen: String?
+    /// `-CuePadSpineOpen YES`（iOS 窄屏，配 cue 画面）：Cue 页左缘的会话条一出现就展开成面板（钉住，同轻点记号后）
+    let spineOpen: Bool
     /// `-CuePadReconcileSeconds <秒>`（默认 8，配 `-CuePadSync newmac`）：这么久后带回 Cue 在「Mac Studio」上运行
     let reconcileSeconds: Double?
     /// `-CuePadRelayDown YES`：门铃连到本机一个没人听的口（`DebugRelayDrop.endpoint`），看中转连不上时同步、通话、远看怎么说；

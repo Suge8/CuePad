@@ -152,6 +152,8 @@ struct RootShortcuts: View {
             Button("上一个会话") { workspace.stepSession(by: -1, focused: nil) }.keyboardShortcut("{")
             Button("下一个会话") { workspace.stepSession(by: 1, focused: nil) }.keyboardShortcut("}")
             Button("下一个等你的会话") { workspace.showNextWaiting(focused: nil) }.keyboardShortcut("'")
+            Button("上一条你说的") { workspace.stepChat(.previous, focused: nil) }.keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            Button("回到最新") { workspace.stepChat(.latest, focused: nil) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
             Button("打断本轮") { workspace.interrupt(focused: nil) }.keyboardShortcut(".")
             ForEach(Array(1...9).prefix(workspace.catalog?.projects.count ?? 0), id: \.self) { number in
                 Button("项目 \(number)") { workspace.showProject(number: number) }
