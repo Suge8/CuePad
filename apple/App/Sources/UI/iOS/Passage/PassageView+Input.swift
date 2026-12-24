@@ -3,11 +3,8 @@ import UIKit
 
 extension PassageView {
     var selectedTextRange: UITextRange? {
-        get { PassageRange(selection) }
-        set {
-            guard let range = (newValue as? PassageRange)?.range, range.length > 0 else { return leave() }
-            selection = range
-        }
+        get { PassageRange(hand.selection) }
+        set {}
     }
 
     var beginningOfDocument: UITextPosition { PassagePosition(0) }
