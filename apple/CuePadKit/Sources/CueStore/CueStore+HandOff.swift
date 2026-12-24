@@ -61,9 +61,8 @@ extension CueStore {
     let requests = try select(
       DeliveryRequest.self, where: "cardID = ? AND mode IN ('\(DeliveryMode.start.rawValue)', '\(DeliveryMode.send.rawValue)')", [step.id])
     if requests.contains(where: \.isOpen) { return true }
-    guard let id = step.piSessionID, let session = try sessionState(id), let state = session.state.known, !WorkState.closed.contains(state),
-      try taskHolding(id, besides: top.id) == nil else { return false }
-    if state.hasPendingWork {
+    guard let id = step.piSessionID, let session = try sessionState(id), try taskHolding(id, besides: top.id) == nil else { return false }
+    if session.state.known?.hasPendingWork == true {
       // 做完的那一步停在关着的 Mac 上：不等它
       if step.completedAt != nil, try !runtimeIsConfirmed(session) { return false }
       try requireRuntime(session)

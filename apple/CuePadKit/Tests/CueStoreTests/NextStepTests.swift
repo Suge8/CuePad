@@ -73,4 +73,19 @@ import Testing
       _ = try await eventually(store, { try $0.deliveryRequest(launch)?.status }) { $0 == .known(.succeeded) }
     }
   }
+
+  /// 上一步被打断或已休眠，有人对它的会话说了"继续"（不带卡），还在叫醒它。
+  @Test(arguments: [WorkState.interrupted, .ended], [true, false])
+  func 正叫醒停下的上一步_下一步不开(state: WorkState, cue: Bool) async throws {
+    let (recorder, project, _, first, second) = try await steps()
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, hosted: true)
+    try await store.bindSession("x", to: first)
+    try await recorder.update(sessionID: "x", state: .thinking)
+    if state == .ended { try await recorder.end(sessionID: "x") } else { try await recorder.exited(sessionID: "x", spoke: true) }
+    let said = try await store.speak("从中断的地方继续", to: "x", host: "mac", cue: cue)
+    #expect(said.cardID == nil && said.isOpen)
+    for fresh in [false, true] {
+      await #expect(throws: CueStoreError.stepInHand("调研")) { try await store.startLeaf(second, fresh: fresh, host: "mac", cue: true) }
+    }
+  }
 }
