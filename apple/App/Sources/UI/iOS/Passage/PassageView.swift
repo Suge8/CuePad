@@ -11,22 +11,26 @@ struct PassageSelection: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PassageView {
         let view = PassageView(owner: self)
-        view.appeared = { [hand] in hand.attach($0) }
+        view.environment = context.environment
         return view
     }
 
-    func updateUIView(_ view: PassageView, context: Context) { view.owner = self }
+    func updateUIView(_ view: PassageView, context: Context) {
+        view.owner = self
+        view.environment = context.environment
+    }
 }
 
-final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UITextSelectionDisplayInteractionDelegate, UIGestureRecognizerDelegate {
+final class PassageView: UIView, UITextInput, UITextSelectionDisplayInteractionDelegate, UIGestureRecognizerDelegate {
     var owner: PassageSelection
-    var appeared: (PassageView) -> Void = { _ in }
-    private lazy var menu = UIEditMenuInteraction(delegate: self)
+    var environment = EnvironmentValues()
+    private var bar: UIHostingController<AnyView>?
     private lazy var display = UITextSelectionDisplayInteraction(textInput: self, delegate: self)
     private var loupe: UITextLoupeSession?
     private var outside: UITapGestureRecognizer?
     /// 正拖着的手柄：另一头停在哪、手指离这一头多远
     private var drag: (fixed: Int, slip: CGVector)?
+    private var again: PassageHand?
     var passage: Passage { owner.passage }
     var inputDelegate: UITextInputDelegate?
     lazy var tokenizer: UITextInputTokenizer = UITextInputStringTokenizer(textInput: self)
@@ -38,18 +42,22 @@ final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UIT
             inputDelegate?.selectionDidChange(self)
             display.isActivated = true
             display.setNeedsSelectionUpdate()
+            hideBar()
         }
     }
 
     init(owner: PassageSelection) {
         self.owner = owner
         super.init(frame: .zero)
-        addInteraction(menu)
         // 落在手柄上当即就认，不等它动：等的话先被滚动接走
         let grab = UILongPressGestureRecognizer(target: self, action: #selector(grabbed))
         grab.minimumPressDuration = 0
         grab.delegate = self
         addGestureRecognizer(grab)
+        // 选着时这一层盖着字，下面的收不到长按：在这里重新选
+        let press = PassagePressRecognizer(target: self, action: #selector(pressed))
+        press.delegate = self
+        addGestureRecognizer(press)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -68,24 +76,43 @@ final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UIT
         super.didMoveToWindow()
         if let outside { outside.view?.removeGestureRecognizer(outside) }
         outside = nil
-        guard let window else { return }
+        guard let window else { return hideBar() }
         addInteraction(display)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.cancelsTouchesInView = false
         tap.delegate = self
         window.addGestureRecognizer(tap)
         outside = tap
-        appeared(self)
+        owner.hand.attach(self)
     }
 
     /// 点在别的钮上，那颗钮照常生效，选区也撤
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gestureRecognizer === outside }
 
-    /// 点选中的字再出菜单，点别处就撤
+    /// 选着时又长按：那一下是重新选，不当成点
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool { gestureRecognizer === outside && other is PassagePressRecognizer }
+
+    /// 点选中的字收起或再出那一条，点别处就撤
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: self)
+        if let bar, bar.view.bounds.contains(tap.location(in: bar.view)) { return }
         guard handle(near: point) == nil else { return }
-        if passage.rects(in: selection).contains(where: { $0.contains(point) }) { presentMenu() } else { leave() }
+        guard passage.rects(in: selection).contains(where: { $0.contains(point) }) else { return leave() }
+        if bar == nil { showBar() } else { hideBar() }
+    }
+
+    @objc private func pressed(_ press: PassagePressRecognizer) {
+        let point = press.location(in: self)
+        switch press.state {
+        case .began:
+            UISelectionFeedbackGenerator().selectionChanged()
+            again = PassageHand(at: point)
+            again?.attach(self)
+        case .changed: again?.drag(to: point)
+        default:
+            again?.release()
+            again = nil
+        }
     }
 
     @objc private func grabbed(_ press: UILongPressGestureRecognizer) {
@@ -94,7 +121,6 @@ final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UIT
         case .began:
             guard let handle = handle(near: point) else { return }
             drag = (handle.fixed, CGVector(dx: handle.at.x - point.x, dy: handle.at.y - point.y))
-            menu.dismissMenu()
         case .changed:
             guard let drag else { return }
             let aim = CGPoint(x: point.x + drag.slip.dx, y: point.y + drag.slip.dy), index = passage.index(near: aim)
@@ -102,7 +128,7 @@ final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UIT
             magnify(at: aim)
         default:
             drag = nil
-            presentMenu()
+            showBar()
         }
     }
 
@@ -119,7 +145,8 @@ final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UIT
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { super.point(inside: point, with: event) || handle(near: point) != nil }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        gestureRecognizer is UILongPressGestureRecognizer ? handle(near: gestureRecognizer.location(in: self)) != nil : true
+        guard gestureRecognizer is UILongPressGestureRecognizer else { return true }
+        return (gestureRecognizer is PassagePressRecognizer) == (handle(near: gestureRecognizer.location(in: self)) == nil)
     }
 
     func magnify(at point: CGPoint) {
@@ -137,33 +164,45 @@ final class PassageView: UIView, UITextInput, UIEditMenuInteractionDelegate, UIT
         return passage.character(at: point) ?? NSRange(location: near.index, length: 0)
     }
 
-    func presentMenu() {
+    /// 挂在滚动视图里，跟着字走，也不被后面的消息盖住。选区上面放不下就放下面
+    func showBar() {
         loupe?.invalidate()
         loupe = nil
+        hideBar()
         guard selection.length > 0 else { return leave() }
-        let rect = firstRect(for: PassageRange(selection))
-        menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: rect.midX, y: rect.midY)))
-    }
-
-    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? { actions(selection) }
-
-    func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
-        passage.rects(in: selection).reduce(.null) { $0.union($1) }
-    }
-
-    private func actions(_ range: NSRange) -> UIMenu {
-        let owner = owner, quote = passage.text.substring(with: range)
-        let copy = UIAction(title: String(localized: "复制", table: "Menu"), image: Icon.copy.platformImage) { _ in
-            owner.copy(quote)
-            owner.done()
-        }
-        let annotate = owner.annotate.map { annotate in
-            UIAction(title: String(localized: "批注", table: "Menu"), image: Icon.annotate.platformImage) { _ in
-                annotate(range)
+        guard let scroll = sequence(first: self as UIView, next: \.superview).lazy.compactMap({ $0 as? UIScrollView }).first else { return }
+        let owner = owner, range = selection, quote = passage.text.substring(with: range)
+        let bar = UIHostingController(rootView: AnyView(PassageBar(
+            copy: {
+                owner.copy(quote)
                 owner.done()
-            }
-        }
-        return UIMenu(children: [copy, annotate].compactMap(\.self))
+            },
+            annotate: owner.annotate.map { annotate in
+                {
+                    annotate(range)
+                    owner.done()
+                }
+            }).environment(\.self, environment)))
+        bar.safeAreaRegions = []
+        bar.view.backgroundColor = .clear
+        let size = bar.sizeThatFits(in: scroll.bounds.size), gap = Spacing.block
+        let picked = convert(passage.rects(in: range).reduce(.null) { $0.union($1) }, to: scroll)
+        let seen = scroll.bounds.inset(by: scroll.adjustedContentInset).insetBy(dx: Spacing.page, dy: Spacing.item)
+        let above = picked.minY - gap - size.height, below = picked.maxY + gap
+        let y = above >= seen.minY ? above : min(below, seen.maxY - size.height)
+        bar.view.frame = CGRect(origin: CGPoint(x: max(seen.minX, min(picked.midX - size.width / 2, seen.maxX - size.width)), y: y), size: size)
+        bar.view.alpha = 0
+        scroll.addSubview(bar.view)
+        Motion.Fade.animate { bar.view.alpha = 1 }
+        // SwiftUI 的滚动视图只向读屏报自己的内容，外加的子视图由这里报
+        accessibilityElements = [bar.view!]
+        self.bar = bar
+    }
+
+    private func hideBar() {
+        bar?.view.removeFromSuperview()
+        bar = nil
+        accessibilityElements = nil
     }
 }
 #endif

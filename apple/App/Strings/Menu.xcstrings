@@ -977,22 +977,6 @@
         }
       }
     },
-    "批注" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "批注"
-          }
-        }
-      }
-    },
     "拍照" : {
       "localizations" : {
         "en" : {

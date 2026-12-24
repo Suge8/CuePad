@@ -5,7 +5,7 @@ import UIKit
 #endif
 
 extension View {
-    /// 一条回答里的一段正文（第几段，同 `MarkdownText.proseTexts`）：iOS 上长按选字，菜单里是复制与批注。Mac 上 `Text` 自己可选（`selectable`）。
+    /// 一条回答里的一段正文（第几段，同 `MarkdownText.proseTexts`）：iOS 上长按选字，旁边一条是复制与批注。Mac 上 `Text` 自己可选（`selectable`）。
     @ViewBuilder func picksPassage(_ text: AttributedString, run: Int) -> some View {
         #if os(iOS)
         modifier(PassagePick(text: text, run: run))
@@ -41,7 +41,7 @@ private struct PassagePick: ViewModifier {
 }
 
 /// 系统给 `Text` 的选字（`textSelection`）不能用：iOS 26 上只有整段拷贝，27 上跨不了段，两版都不让往菜单里加"批注"、也读不到选区。
-/// 所以字还是 `Text` 画，按住时才在上面盖一块不画字的 `PassageView`，字的位置取 `Text` 自己排好的（`Text.LayoutKey`），系统的选区、手柄、放大镜与菜单架在它上面，
+/// 所以字还是 `Text` 画，按住时才在上面盖一块不画字的 `PassageView`，字的位置取 `Text` 自己排好的（`Text.LayoutKey`），系统的选区、手柄与放大镜架在它上面，那一条是 `PassageBar`，
 /// 选完就撤。否决的：盖一个字透明的 `UITextView`——`Text` 折行时整段权衡断点，与 TextKit 折在不同的字上，选区对不上看见的字。
 private struct Picking: ViewModifier {
     let text: AttributedString
@@ -64,7 +64,6 @@ private struct Picking: ViewModifier {
                             annotate: annotate.map { annotate in { annotate.note(note($0)) } }, done: { if self.hand === hand { self.hand = nil } })
                     }
                     .tint(palette.signature)
-                    .readerHidden(true)
                 }
             }
             .accessibilityActions {
@@ -81,7 +80,7 @@ private struct Picking: ViewModifier {
     }
 }
 
-/// 按住的那一下：选中按着的词，不松手接着拖就往外选，松手出菜单。
+/// 按住的那一下：选中按着的词，不松手接着拖就往外选，松手出那一条。
 final class PassageHand {
     private let start: CGPoint
     private var released = false
@@ -95,7 +94,7 @@ final class PassageHand {
         view.becomeFirstResponder()
         anchor = view.word(at: start)
         view.selection = anchor
-        if released { view.presentMenu() }
+        if released { view.showBar() }
     }
 
     func drag(to point: CGPoint) {
@@ -106,9 +105,11 @@ final class PassageHand {
 
     func release() {
         released = true
-        view?.presentMenu()
+        view?.showBar()
     }
 }
+
+final class PassagePressRecognizer: UILongPressGestureRecognizer {}
 
 private struct PassagePress: UIGestureRecognizerRepresentable {
     let began: (PassageHand) -> Void
@@ -117,9 +118,9 @@ private struct PassagePress: UIGestureRecognizerRepresentable {
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { UILongPressGestureRecognizer() }
+    func makeUIGestureRecognizer(context: Context) -> PassagePressRecognizer { PassagePressRecognizer() }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ recognizer: PassagePressRecognizer, context: Context) {
         let point = context.converter.localLocation
         switch recognizer.state {
         case .began:
