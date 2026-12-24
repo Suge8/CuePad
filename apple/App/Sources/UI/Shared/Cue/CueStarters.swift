@@ -25,7 +25,7 @@ struct CueStarters: View {
         }
         // 点一句是把它填进输入框：框里已经有你写的、或正在通话时不给点，免得把写好的换掉。淡掉、位子留着，清空了原处再出来
         .opacity(offered ? 1 : 0)
-        .allowsHitTesting(offered)
+        .disabled(!offered)
         .readerHidden(!offered)
         .animation(Motion.fade, value: offered)
         #if os(macOS)

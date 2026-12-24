@@ -30,9 +30,11 @@ extension AppServices {
     func exportLibrary(into parent: URL) async throws -> LibraryExport.Outcome {
         try await exclusively(.exporting) {
             let contents = try await store.libraryExport()
-            let (files, sync) = (store.files, sync)
+            let (store, files, sync) = (store, store.files, sync)
             return try await contents.write(into: parent, at: .now) { key in
                 if let local = files.fileURL(for: key) { return local }
+                // 取文件会一直等记录到；那台传不上来（空间满、离线）就等不到，导出与删除都卡住。记录没到的算缺失
+                guard try await store.knowsAttachment(key) else { throw CueStoreError.notFound }
                 return try await sync.fetchFile(key)
             }
         }
