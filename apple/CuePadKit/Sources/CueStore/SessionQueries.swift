@@ -108,6 +108,7 @@ extension CueStore {
     SELECT o.sessionID FROM (\(sessionOwnerTops(where: "1"))) o JOIN cards t ON t.id = o.top WHERE t.isPinned = 1
     """
 
+  /// 先等的在前：会话条、看板、岛与小组件的「第一件等你的」都按这个次序。
   func sessionsAskingYou() throws -> [SessionState] {
     let cue = try cueDuty()
     let waiting = WorkState.waitingForUser.rawValue
@@ -115,7 +116,7 @@ extension CueStore {
       try sessions(rows).filter { $0.asksYou(cue) }
     }
     // 手上的事都收尾了、要随任务休眠的不再等他：别的设备上宿主还没来得及请（`need`）
-    return try notEnding(asking).filter { try need(of: $0) != .sleep }
+    return try notEnding(asking).filter { try need(of: $0) != .sleep }.sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
   }
 
   func notEnding(_ sessions: [SessionState]) throws -> [SessionState] {

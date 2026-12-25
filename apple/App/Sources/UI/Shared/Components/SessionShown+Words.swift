@@ -16,11 +16,7 @@ nonisolated extension SessionShown {
         case .asking: String(localized: "等你回答")
         case .awaitsReply, .unread: String(localized: "新回复")
         case .cueAsking: String(localized: "等 \(cue ?? "") 回答")
-        case .failed(.network): String(localized: "连不上")
-        case .failed(.quota): String(localized: "达到用量限制")
-        case .failed(.login): String(localized: "登录失效")
-        case .failed(.other): String(localized: "出错")
-        case .failed(.truncated): String(localized: "回答未完成")
+        case .failed(let failure): failure.label
         case .idle, .resting: String(localized: "空闲")
         case .fresh: String(localized: "新开的会话")
         case .ended: String(localized: "已休眠")
