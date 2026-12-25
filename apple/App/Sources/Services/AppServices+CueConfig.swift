@@ -8,7 +8,7 @@ extension AppServices {
     func enableCue(on host: String, moving: Bool) async throws {
         guard syncing.knowsSyncedFacts else { throw CueEnableError.unsynced }
         #if os(macOS)
-        if host == hostID { try await macAgents.record() }
+        if host == hostID { try await macAgents.readyBrain() }
         #endif
         try await store.enableCue(on: host, moving: moving)
         #if os(iOS)

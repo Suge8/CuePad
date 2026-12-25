@@ -85,6 +85,10 @@ extension Workspace {
         do { try await services.macAgents.record(redetecting: true) } catch { fail(error) }
     }
 
+    func finishDetecting() async {
+        do { try await services.macAgents.finish() } catch { fail(error) }
+    }
+
     func retryAgent(_ kind: AgentKind) async {
         services.agents.forget(kind)
         await recheckAgents()

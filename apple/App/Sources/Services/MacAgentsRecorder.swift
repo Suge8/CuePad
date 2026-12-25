@@ -39,6 +39,15 @@ final class MacAgentsRecorder {
         return try await round.value
     }
 
+    /// 正在测的那一遍测完、记下。
+    func finish() async throws { _ = try await latest?.value }
+
+    /// 记下的里有一家能当 Cue 的就够了；一家都没有才把用不了的再问一遍（一直不回话的要等到超时）。
+    func readyBrain() async throws {
+        try await finish()
+        if agents.found(on: host).brains.isEmpty { try await record() }
+    }
+
     func keep(notifications center: NotificationCenter) async throws {
         let statuses = Observations { [agents] in agents.statuses }
         let wakes = center.notifications(named: NSWorkspace.didWakeNotification)

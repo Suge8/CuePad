@@ -226,8 +226,10 @@ struct SetupPanel: View {
 
     private func setUp() {
         working = true
-        let chosen = chosen, enablingCue = enablingCue
+        let enablingCue = enablingCue
         Task {
+            // 还在测的那几家也等它测完：能用、没去掉勾的一起接入
+            await workspace.finishDetecting()
             failures = await workspace.setUp(connecting: chosen, enablingCue: enablingCue)
             working = false
             if failures.isEmpty, tidying == nil { close() }
