@@ -87,9 +87,8 @@ final class SocketConnection: Sendable {
         source.resume()
     }
 
-    func write(_ data: Data, thenClose: Bool = false) {
+    func write(_ data: Data) {
         writeQueue.async { [self] in
-            defer { if thenClose { source.cancel() } }
             closed.withLock {
                 guard !$0 else { return }
                 writeAll(fd, data)

@@ -149,7 +149,7 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         Darwin.close(fd)
     }
 
-    private static func boundSocket(at url: URL) throws -> Int32 {
+    static func boundSocket(at url: URL) throws -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)

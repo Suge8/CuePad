@@ -61,15 +61,6 @@ enum UnixSocket {
         return fd
     }
 
-    static func listen(_ path: String) throws(Failure) -> Int32 {
-        let fd = try open()
-        unlink(path)
-        let bound = try withAddress(path, fd) { bind(fd, $0, $1) }
-        guard bound == 0, chmod(path, 0o600) == 0, Darwin.listen(fd, 64) == 0 else { let code = errno; close(fd); throw .connect(code) }
-        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
-        return fd
-    }
-
     static func peerIsOwner(_ fd: Int32) -> Bool {
         var euid: uid_t = 0, egid: gid_t = 0
         return getpeereid(fd, &euid, &egid) == 0 && euid == getuid()
