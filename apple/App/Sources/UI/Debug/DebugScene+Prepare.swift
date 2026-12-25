@@ -61,7 +61,6 @@ extension DebugScene {
         #if os(macOS)
         await voiceLayoutIfAsked(workspace)
         switch args.driveOpts.bench {
-        case "churn": await benchChurn(workspace)
         case "interact": Task { await InteractionBench.run(workspace) }
         case "chatscroll": Task { await ChatScrollBench.run() }
         default: break
