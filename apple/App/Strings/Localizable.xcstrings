@@ -1531,7 +1531,7 @@
         }
       }
     },
-    "%lld 个附件不在这台设备上、也没能从 iCloud 取到，正文里的链接照留" : {
+    "%lld 个附件没导出：不在这台设备上，也没能从 iCloud 取到，可能还没同步完。等同步完再导一次；正文里的链接照留" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1539,13 +1539,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld attachment isn’t on this device and couldn’t be fetched from iCloud. Its link is kept in the text."
+                  "value" : "%lld attachment wasn’t exported: it isn’t on this device and couldn’t be downloaded from iCloud, possibly because syncing hasn’t finished. Export again once it has. The link in the text is kept."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld attachments aren’t on this device and couldn’t be fetched from iCloud. Their links are kept in the text."
+                  "value" : "%lld attachments weren’t exported: they aren’t on this device and couldn’t be downloaded from iCloud, possibly because syncing hasn’t finished. Export again once it has. Links in the text are kept."
                 }
               }
             }
@@ -1554,7 +1554,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 个附件不在这台设备上、也没能从 iCloud 取到，正文里的链接照留"
+            "value" : "%lld 个附件没导出：不在这台设备上，也没能从 iCloud 取到，可能还没同步完。等同步完再导一次；正文里的链接照留"
           }
         }
       }
@@ -4283,6 +4283,22 @@
         }
       }
     },
+    "iCloud 没确认删完，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud didn’t confirm the deletion, so its data may already be deleted. This device’s isn’t. Once you’re online, press “Delete all data” again to finish."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 没确认删完，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完"
+          }
+        }
+      }
+    },
     "iCloud 空间不足" : {
       "localizations" : {
         "en" : {
@@ -4347,18 +4363,18 @@
         }
       }
     },
-    "iCloud 账号这会儿不可用，什么都没删；稍后再试" : {
+    "iCloud 账号这会儿不可用，这次什么都没删；稍后再试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your iCloud account isn’t available right now. Nothing was deleted. Try again later."
+            "value" : "Your iCloud account isn’t available right now. Nothing was deleted this time. Try again later."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud 账号这会儿不可用，什么都没删；稍后再试"
+            "value" : "iCloud 账号这会儿不可用，这次什么都没删；稍后再试"
           }
         }
       }
@@ -4375,6 +4391,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 里的 CuePad 数据在 iCloud 设置里被删除了；这台的都还在，先不同步"
+          }
+        }
+      }
+    },
+    "iCloud 里的已经删了，这台的没删成：%@。再点一次「删除全部数据」，会接着删完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud data is deleted, but this device’s isn’t: %@. Press “Delete all data” again to finish."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 里的已经删了，这台的没删成：%@。再点一次「删除全部数据」，会接着删完"
           }
         }
       }
@@ -9643,22 +9675,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另一个版本"
-          }
-        }
-      }
-    },
-    "另一台设备删除了全部数据，iCloud 里已清空；这台的都还在，先不同步" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Another device deleted all data and iCloud is now empty. Everything on this device is kept; syncing is paused."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一台设备删除了全部数据，iCloud 里已清空；这台的都还在，先不同步"
           }
         }
       }
@@ -17395,6 +17411,22 @@
         }
       }
     },
+    "有设备删除了全部数据，iCloud 里已清空；这台的都还在，先不同步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A device deleted all data, so iCloud is empty. Everything on this device is still here; syncing is paused."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有设备删除了全部数据，iCloud 里已清空；这台的都还在，先不同步"
+          }
+        }
+      }
+    },
     "有该整理的" : {
       "localizations" : {
         "en" : {
@@ -18527,6 +18559,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在回应"
+          }
+        }
+      }
+    },
+    "正在处理 iCloud 同步，处理完再试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud sync is being sorted out. Try again when it’s done."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在处理 iCloud 同步，处理完再试"
           }
         }
       }
@@ -20127,6 +20175,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "灵感"
+          }
+        }
+      }
+    },
+    "灵感、任务和附件都删了，诊断日志没删掉：%@。再点一次「删除全部数据」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideas, tasks, and attachments are deleted, but the diagnostic logs aren’t: %@. Press “Delete all data” again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "灵感、任务和附件都删了，诊断日志没删掉：%@。再点一次「删除全部数据」"
           }
         }
       }
@@ -25527,18 +25591,18 @@
         }
       }
     },
-    "连不上 iCloud，什么都没删；联网后再试" : {
+    "连不上 iCloud，这次什么都没删；联网后再试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can’t reach iCloud. Nothing was deleted. Try again when you’re online."
+            "value" : "Can’t reach iCloud. Nothing was deleted this time. Try again once you’re online."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "连不上 iCloud，什么都没删；联网后再试"
+            "value" : "连不上 iCloud，这次什么都没删；联网后再试"
           }
         }
       }

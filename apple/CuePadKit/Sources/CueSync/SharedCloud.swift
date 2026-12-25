@@ -7,7 +7,7 @@ import SQLite3
 /// 同步测量的模拟云（`sync-bench.py` 默认）：同一台机器上几个进程共用一个 SQLite 文件当同步区，不连 iCloud、不吃设备限流。
 /// 每个请求按延迟模型睡一段（`Latency`，脚本写在目录里的 latency.json，数值与出处只在脚本头注释；没有这个文件就不睡）。
 /// 不模拟：改记录冲突（serverRecordChanged）、cloudd 的排队。限流、空间满与单条失败只在脚本要时注入（`admit`、`quotaFile`、`failFile`）。
-/// 删区同 `SimulatedCloud.deleteZone`（删除全部数据，`eraseAll`）：删后同步区的请求回 zoneNotFound，再建后旧令牌回 changeTokenExpired（令牌带着区的代数），
+/// 删区同 `SimulatedCloud.deleteZone`（删除全部数据，`deleteZones`）：删后同步区的请求回 zoneNotFound，再建后旧令牌回 changeTokenExpired（令牌带着区的代数），
 /// 门槛记录带区建起的时刻（`creationDate`），各台对得出区换过（`SyncCoordinator.confirmZone`）。
 struct SharedCloud: SyncCloud {
   struct Latency: Decodable, Sendable {
@@ -175,7 +175,9 @@ struct SharedCloud: SyncCloud {
     }
   }
 
-  func eraseAll() async throws {
+  func zones() -> [CKRecordZone.ID] { [CloudSync.zoneID] }
+
+  func deleteZones(_ zones: [CKRecordZone.ID]) async throws {
     try admit("other")
     await wait(latency.other)
     try database { db in
@@ -399,13 +401,6 @@ struct SharedCloud: SyncCloud {
       guard count > 0, let bytes = sqlite3_column_blob(statement, column) else { return Data() }
       return Data(bytes: bytes, count: count)
     }
-  }
-}
-
-extension CKRecord {
-  var fileBytes: Int? {
-    guard let url = (self[RecordMapper.fileKey] as? CKAsset)?.fileURL else { return nil }
-    return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int
   }
 }
 #endif

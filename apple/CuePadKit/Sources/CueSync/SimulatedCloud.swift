@@ -23,6 +23,7 @@ actor SimulatedCloud: SyncCloud {
   private var accountDelay: Duration?
   func setAccountDelay(_ delay: Duration?) { accountDelay = delay }
   private var uploadsFail = false
+  private var losesEraseReply = false
   private var fault: @Sendable (Request) -> Fault? = { _ in nil }
   private var pageSize = Int.max
   private(set) var saved: [String] = []
@@ -79,6 +80,7 @@ actor SimulatedCloud: SyncCloud {
   func setAccount(_ status: CKAccountStatus?) { self.status = status }
 
   func setUploadsFail(_ fail: Bool) { uploadsFail = fail }
+  func setLosesEraseReply(_ loses: Bool) { losesEraseReply = loses }
 
   func accountStatus() async -> CKAccountStatus {
     accountChecks += 1
@@ -205,10 +207,16 @@ actor SimulatedCloud: SyncCloud {
     return names
   }
 
-  func eraseAll() throws {
+  func zones() throws -> [CKRecordZone.ID] {
     if uploadsFail { throw Self.offline }
+    return [CloudSync.zoneID]
+  }
+
+  /// `losesEraseReply`：服务器照删，答复在路上丢了。
+  func deleteZones(_ zones: [CKRecordZone.ID]) throws {
     deleteZone()
     diagnostics = SideZone()
+    if losesEraseReply { throw CKError(.serverResponseLost) }
   }
 
   func saveZone() {
@@ -297,7 +305,8 @@ struct UnreachableCloud: SyncCloud {
   func resumedFileUploads() throws -> [ResumedUpload] { throw Self.failure }
   func downloadFile(_ id: CKRecord.ID, progress: @Sendable (Double) -> Void) throws -> CKRecord? { throw Self.failure }
   func saveZone() throws { throw Self.failure }
-  func eraseAll() throws { throw Self.failure }
+  func zones() throws -> [CKRecordZone.ID] { throw Self.failure }
+  func deleteZones(_ zones: [CKRecordZone.ID]) throws { throw Self.failure }
   func diagnosticChanges(since token: Data?) throws -> ZoneChangeBatch { throw Self.failure }
   func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) throws -> SentRecords { throw Self.failure }
   func subscriptions() throws -> [CKSubscription.ID: CKSubscription] { throw Self.failure }
@@ -317,6 +326,11 @@ extension CKRecord {
     archiver.finishEncoding()
     guard let reader = try? ServerStamp(forReadingFrom: archiver.encodedData, date: date, tag: tag), let stamped = CKRecord(coder: reader) else { return self }
     return stamped
+  }
+
+  var fileBytes: Int? {
+    guard let url = (self[RecordMapper.fileKey] as? CKAsset)?.fileURL else { return nil }
+    return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int
   }
 
   var withoutFile: CKRecord {

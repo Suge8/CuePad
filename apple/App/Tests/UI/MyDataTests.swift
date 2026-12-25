@@ -136,6 +136,27 @@ struct MyDataTests {
         #expect(try await Self.cloudNames(cloud).contains(Self.name(shared.id)))
     }
 
+    @Test func 删iCloud时断在半路_如实说可能删了_这台没动_再点一次接着删完() async throws {
+        let (cloud, mac, other) = Self.twoDevices()
+        let shared = try await Workspace(services: mac.services).createCard(body: "删到一半的灵感", in: Project.defaultID)
+        try await Self.converge(mac, other) { try await other.services.store.card(shared.id) != nil }
+
+        await cloud.setLosesEraseReply(true)
+        let cut = await #expect(throws: EraseInterrupted.self) { try await mac.services.eraseAllData() }
+        #expect(try await !Self.cloudNames(cloud).contains(Self.name(shared.id)), "云端其实已经删了")
+        #expect(!AppServices.eraseFailure(try #require(cut)).contains("什么都没删"))
+        #expect(try await mac.services.store.card(shared.id) != nil)
+        try await eventually("这台认出云端清空了、停下，不把旧的传回去") {
+            await mac.services.syncing.syncNow()
+            return mac.services.syncing.state.status == .needsDecision(.cloudDataReset)
+        }
+
+        await cloud.setLosesEraseReply(false)
+        try await mac.services.eraseAllData()
+        #expect(try await mac.services.store.card(shared.id) == nil)
+        #expect(mac.services.libraryWork == nil)
+    }
+
     private static func twoDevices() -> (SimulatedCloud, TestApp, TestApp) {
         let cloud = SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)])
         let mac = TestApp(sync: .built { CloudSync(store: $0) { cloud } })

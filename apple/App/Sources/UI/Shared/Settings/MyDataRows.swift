@@ -14,11 +14,11 @@ struct MyDataRows: View {
     }
 }
 
-/// 导出的进度与结果：两行共用（删除的确认里也能先导出）。Mac 选一个文件夹写进去；手机与 iPad 打成一个 zip 交给系统分享（存到"文件"、隔空投送）。
+/// 导出的结果（正在导只看 `AppServices.libraryWork`）：两行共用（删除的确认里也能先导出）。Mac 选一个文件夹写进去；手机与 iPad 打成一个 zip 交给系统分享（存到"文件"、隔空投送）。
 @Observable
 final class LibraryExporting {
     enum Phase: Equatable {
-        case idle, working
+        case idle
         case done(folder: URL?, missing: Int)
         case failed(String)
     }
@@ -28,35 +28,29 @@ final class LibraryExporting {
     let sharing = InspirationSharing()
     #endif
 
-    var working: Bool { phase == .working }
-
     func start(_ services: AppServices) {
         Task {
             #if os(macOS)
             guard let parent = await FilePicker.folder(message: "选一个文件夹，导出的内容放在里面新建的文件夹里") else { return }
             await run {
-                let outcome = try await services.exportLibrary(into: parent)
-                return .done(folder: outcome.folder, missing: outcome.missing)
+                try await services.exportLibrary(into: parent) { .done(folder: $0.folder, missing: $0.missing) }
             }
             #else
             let files: InspirationFiles
             do { files = try InspirationFiles() } catch { return phase = .failed(String(localized: "这台设备的临时空间写不进去")) }
             await run {
-                let outcome = try await services.exportLibrary(into: files.directory)
-                let zip = try await Self.zip(outcome.folder)
+                let (zip, missing) = try await services.exportLibrary(into: files.directory) { (try await Self.zip($0.folder), $0.missing) }
                 sharing.present(InspirationPayload(files: files, urls: [zip]))
-                return .done(folder: nil, missing: outcome.missing)
+                return .done(folder: nil, missing: missing)
             }
             #endif
         }
     }
 
     private func run(_ work: () async throws -> Phase) async {
-        phase = .working
+        phase = .idle
         do {
             phase = try await work()
-        } catch is CancellationError {
-            phase = .idle
         } catch {
             AppServices.log.error("导出没做成：\(String(describing: error), privacy: .public)")
             phase = .failed(String(localized: "没导出成：\(error.localizedDescription)"))
@@ -85,15 +79,15 @@ private struct ExportRow: View {
 
     var body: some View {
         let (tone, status) = describe
-        SettingRow(title: "导出全部内容", tone: tone, busy: exporting.working, status: status) {
+        SettingRow(title: "导出全部内容", tone: tone, busy: working, status: status) {
             #if os(macOS)
             if case .done(let folder?, _) = exporting.phase {
                 Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }.settingAction()
             }
             #endif
-            Button(exporting.working ? "正在导出…" : "导出…") { exporting.start(services) }
+            Button(working ? "正在导出…" : "导出…") { exporting.start(services) }
                 .settingAction()
-                .disabled(exporting.working || services.libraryWork != nil)
+                .disabled(services.libraryWork != nil)
         } help: {
             SettingBubble(title: "导出全部内容") {
                 Text(verbatim: String(localized: "导出成一个文件夹，离开 CuePad 也读得懂：每个项目一个文件夹，任务是一份勾选清单，每条灵感一个 Markdown 文件，附件是原文件；另有 Cue 记得的事与你们的对话"))
@@ -107,11 +101,13 @@ private struct ExportRow: View {
         #endif
     }
 
+    private var working: Bool { services.libraryWork == .exporting }
+
     private var describe: (StatusTone, Dotted?) {
         switch exporting.phase {
-        case .idle, .working: (.calm, nil)
+        case .idle: (.calm, nil)
         case .done(_, let missing) where missing > 0:
-            (.notice, Dotted(String(localized: "\(missing) 个附件不在这台设备上、也没能从 iCloud 取到，正文里的链接照留")))
+            (.notice, Dotted(String(localized: "\(missing) 个附件没导出：不在这台设备上，也没能从 iCloud 取到，可能还没同步完。等同步完再导一次；正文里的链接照留")))
         case .done(let folder?, _): (.calm, Dotted(String(localized: "已存到 \(UserHome.shown(folder.path))")))
         case .done(nil, _): (.calm, nil)
         case .failed(let reason): (.failure, Dotted(reason))
@@ -129,13 +125,13 @@ private struct EraseRow: View {
     @State private var phase = Phase.idle
 
     private enum Phase: Equatable {
-        case idle, working, done
+        case idle, done
         case failed(String)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
-            SettingRow(title: "删除全部数据", tone: tone, busy: phase == .working, status: status) {
+            SettingRow(title: "删除全部数据", tone: tone, busy: services.libraryWork == .erasing, status: status) {
                 if !confirming {
                     Button("删除…", role: .destructive) { confirming = true }.settingAction()
                 }
@@ -160,7 +156,7 @@ private struct EraseRow: View {
                 .foregroundStyle(palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Spacing.item) {
-                Button(exporting.working ? "正在导出…" : "先导出…") { exporting.start(services) }
+                Button(services.libraryWork == .exporting ? "正在导出…" : "先导出…") { exporting.start(services) }
                     .disabled(busy)
                 Spacer(minLength: Spacing.item)
                 Button("取消") { confirming = false }
@@ -174,7 +170,7 @@ private struct EraseRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var busy: Bool { exporting.working || services.libraryWork != nil }
+    private var busy: Bool { services.libraryWork != nil }
 
     private var scope: String {
         services.erasesCloud
@@ -188,16 +184,16 @@ private struct EraseRow: View {
     }
 
     private var status: Dotted? {
-        switch phase {
+        if services.libraryWork == .erasing { return Dotted(String(localized: "正在删除…")) }
+        return switch phase {
         case .idle: nil
-        case .working: Dotted(String(localized: "正在删除…"))
         case .done: Dotted(String(localized: "已删除，CuePad 回到了刚装好的样子"))
         case .failed(let reason): Dotted(reason)
         }
     }
 
     private func erase() {
-        phase = .working
+        phase = .idle
         Task {
             do {
                 try await services.eraseAllData()
