@@ -92,7 +92,7 @@ extension OpenCodeRuntime {
                 tracked.context = window.map { ContextUsage(tokens: used, window: $0) }
                 changed = true
             case .turnFinished:
-                let questions = tracked.facts.questions
+                let questions = Self.dropping(tracked.facts.questions, askedBy: sessionID)
                 changed = tracked.turns.apply(turn) || changed
                 tracked.facts.questions = questions
             default:
@@ -124,7 +124,10 @@ extension OpenCodeRuntime {
         let data = event.data
         let now = Date()
         let turn = childTurns[sessionID, default: OpenCodeTurn()].apply(event, models: []).filter(\.changesFacts)
-        if turn.contains(.turnFinished) { childTurns[sessionID] = nil }
+        if turn.contains(.turnFinished) {
+            childTurns[sessionID] = nil
+            if let tracked = sessions[parent] { tracked.facts.questions = Self.dropping(tracked.facts.questions, askedBy: sessionID) }
+        }
         guard event.type == "session.created" || !turn.isEmpty else { return }
         subagent(sessionID, of: parent) { agent in
             if event.type == "session.created" {
@@ -174,6 +177,11 @@ extension OpenCodeRuntime {
         let rest = parts[1].split(separator: "/", maxSplits: 1)
         guard rest.count == 2 else { return nil }
         return (kind, String(rest[0]), String(rest[1]))
+    }
+
+    /// 问的那条会话这一轮结束，它问的就作废：被停下时服务不为没答的权限另报一次（2.4.1 实测）。主会话的一轮先结束时，子代理问的还等着。
+    private static func dropping(_ questions: [Question], askedBy sessionID: String) -> [Question] {
+        questions.filter { $0.promptID.flatMap(parse)?.sessionID != sessionID }
     }
 
     static func question(_ permission: OpenCodePermission) -> Question {
