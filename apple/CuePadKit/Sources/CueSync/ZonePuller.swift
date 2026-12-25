@@ -12,6 +12,8 @@ actor ZonePuller {
   private var running: (id: UUID, task: Task<SyncPullResult, any Error>)?
   private var queued: (id: UUID, task: Task<SyncPullResult, any Error>)?
   private var owed = false
+  /// 上次拉取回了账号不可用，还没拉成过。上传碰到的不算：拉得成不说明传得成。
+  private var doubted = false
 
   init(source: any ZoneChangeSource, coordinator: SyncCoordinator, generation: SyncGeneration = SyncGeneration()) {
     self.source = source
@@ -76,6 +78,7 @@ actor ZonePuller {
     } catch {
       if !(error is SyncPaused) {
         let fault = await coordinator.failed(error)
+        if fault.accountDoubted { doubted = true }
         if fault.isWait || fault.accountDoubted || fault.retryAfter != nil {
           owed = true
           await coordinator.hold(fault, waiting: true)
@@ -84,7 +87,11 @@ actor ZonePuller {
       throw error
     }
     try live()
-    await coordinator.pullSucceeded()
+    if doubted {
+      doubted = false
+      await coordinator.pullRecovered()
+    }
+    await coordinator.succeeded()
     // 扫描还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着
     if pulled.scanning != nil { coordinator.scanOwed.yield(()) }
     if pulled.scanning == .backlog { return .catchingUp }

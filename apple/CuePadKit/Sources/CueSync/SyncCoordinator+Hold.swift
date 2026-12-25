@@ -99,11 +99,8 @@ extension SyncCoordinator {
   /// 账号有了请求之外的新答案（登出了、系统通知账号变了之后认好的），不再为之前的疑问按住。请求失败引来的那次认好不算：它没说明请求会成。
   func accountSettled() { if accountDoubt != nil { progressed() } }
 
-  /// 拉成了：账号的疑问解了，下次再碰到从头数退避。别的毛病（空间满、区忙）拉得成也不说明好了，不归零。
-  func pullSucceeded() {
-    if outage?.fault.accountDoubted == true { backoff.reset() }
-    succeeded()
-  }
+  /// 拉取自己碰到的账号毛病好了（`ZonePuller`）：下次再碰到从头数退避。
+  func pullRecovered() { backoff.reset() }
 
   func connected() {
     guard let hold = facts.holding, hold.fault.isOffline else { return }

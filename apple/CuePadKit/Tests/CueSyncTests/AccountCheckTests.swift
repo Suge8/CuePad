@@ -198,6 +198,25 @@ import Testing
     await sync.stop()
   }
 
+  @Test func 上传一直碰到账号不可用而拉取一直成功_上传照样越隔越久() async throws {
+    let sync = try await connected()
+    await sync.push()
+    let uploads = Mutex(0)
+    await cloud.inner.inject(pageSize: .max) { request in
+      guard case .upload = request else { return nil }
+      uploads.withLock { $0 += 1 }
+      return .refused(CKError(.accountTemporarilyUnavailable))
+    }
+    _ = try await store.createCard(body: "一直传不上")
+    for _ in 0..<20 {
+      await quietPeriod(.seconds(1))
+      _ = try? await sync.syncNow()
+    }
+    let count = uploads.withLock { $0 }
+    #expect((2...7).contains(count), "20 秒传了 \(count) 次")
+    await sync.stop()
+  }
+
   @Test func 请求一直回没登录_你重新验证了账号_当场接着同步不等剩下的退避() async throws {
     let sync = try await connected()
     await sync.push()
