@@ -53,14 +53,16 @@ struct BoardOverview: View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             if board.lead != .advancing {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    Text(TaskBoard.Column.advancing.title).font(Typography.heading)
-                    BoardCount(column: .advancing, count: board.count(.advancing)).font(Typography.bodyBold)
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                        Text(TaskBoard.Column.advancing.title).font(Typography.heading)
+                        BoardCount(column: .advancing, count: board.count(.advancing)).font(Typography.bodyBold)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(TaskBoard.Column.advancing.title).accessibilityValue("\(board.count(.advancing))")
+                    .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Spacing.item)
                     if lines.count > shown { BoardWhole(column: .advancing) }
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(TaskBoard.Column.advancing.title).accessibilityValue("\(board.count(.advancing))")
-                .accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: 0) {
                 ForEach(lines.prefix(shown), id: \.work.id) { work, _ in
