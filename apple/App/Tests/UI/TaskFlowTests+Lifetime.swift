@@ -17,12 +17,12 @@ extension TaskFlowTests {
         try await eventually("明确回到待办") { try await store.card(id)?.status == .todo }
         #expect(try await store.card(done.id)?.status == .done)
         #expect(try await TaskBoard.read(from: store).todo.map(\.id) == [id])
-        #expect(try await CueDigest.read(from: store).advancing == 0)
+        #expect(try await CueDigest.read(from: store).tally.advancing.count == 0)
         let step = next.id
         workspace.perform { try await $0.setStatus(step, .inProgress) }
         try await eventually("新的一步推进父任务") { try await store.card(id)?.status == .inProgress }
         #expect(try await TaskBoard.read(from: store).advancing.map(\.item.id) == [id])
-        #expect(try await CueDigest.read(from: store).advancing == 1)
+        #expect(try await CueDigest.read(from: store).tally.advancing.count == 1)
         #expect(try await store.cueBoard().active.isEmpty)
     }
 

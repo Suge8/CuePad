@@ -100,7 +100,7 @@ struct TaskCountTests {
         var board = try await TaskBoard.read(from: store)
         #expect(Set(board.advancing.map(\.id)) == [.task(card.id), .task(live.id), .task(term)])
         #expect(board.todo.isEmpty)
-        #expect(try await CueDigest.read(from: store).advancing == 3)
+        #expect(try await CueDigest.read(from: store).tally.advancing.count == 3)
         #expect(try await inEnvelope() == 2)
 
         try await recorder.update(sessionID: "kyc", state: .thinking)

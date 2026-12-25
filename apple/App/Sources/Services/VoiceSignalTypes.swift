@@ -72,7 +72,6 @@ nonisolated enum VoiceSignalFormat {
     static let speechVersion: UInt8 = 4
     static let maximumWireBytes = 64 * 1024
     static let maximumPlaintextBytes = 32 * 1024
-    static let maximumDeviceIDBytes = 128
     static let replacedCloseCode = 4409
     static let lifetimeMilliseconds: Int64 = 30_000
     static let clockSkewMilliseconds: Int64 = 60_000

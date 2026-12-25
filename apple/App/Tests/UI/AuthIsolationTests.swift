@@ -37,7 +37,7 @@ struct AuthIsolationTests {
         try #require(configured, "选择另一个 GPT 模型不能等待 Claude 授权")
 
         let current = try #require(try await store.allSessionStates().first)
-        let digest = try await SessionDigest.read(sessionID: sessionID, from: store)
+        let digest = try await SessionDigest.read(SessionState.recordID(sessionID: sessionID), sessionID: sessionID, from: store)
         let claude = try #require(digest.catalog?.models.first { $0.key.provider == "anthropic" })
         #expect(claude.account?.kind == .oauth)
         #expect(claude.account?.scope == nil)

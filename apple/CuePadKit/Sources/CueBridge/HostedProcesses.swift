@@ -39,8 +39,6 @@ final class HostedProcesses {
         self.timing = timing
     }
 
-    var sessionIDs: Set<String> { Set(entries.values.compactMap(\.sessionID)) }
-
     func start() {
         if era == nil { era = eras }
     }

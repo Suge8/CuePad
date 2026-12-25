@@ -294,17 +294,6 @@ extension Menu where Label == SwiftUI.Label<Text, Image> {
     init(_ title: LocalizedStringResource, icon: AppIcon, @ViewBuilder content: () -> Content) {
         self.init(content: content) { SwiftUI.Label(title, icon: icon) }
     }
-
-    @_disfavoredOverload
-    init(_ title: some StringProtocol, icon: AppIcon, @ViewBuilder content: () -> Content) {
-        self.init(content: content) { SwiftUI.Label(title, icon: icon) }
-    }
-}
-
-extension Toggle where Label == SwiftUI.Label<Text, Image> {
-    init(_ title: LocalizedStringResource, icon: AppIcon, isOn: Binding<Bool>) {
-        self.init(isOn: isOn) { SwiftUI.Label(title, icon: icon) }
-    }
 }
 
 extension CueSelectionAction {

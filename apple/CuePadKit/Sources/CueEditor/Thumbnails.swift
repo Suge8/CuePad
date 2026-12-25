@@ -16,10 +16,6 @@ public enum Thumbnails {
         source(url).flatMap { downsample($0, longestSide: longestSide) }
     }
 
-    public static func decoded(_ data: Data, longestSide: (CGSize) -> Int) -> CGImage? {
-        CGImageSourceCreateWithData(data as CFData, options).flatMap { downsample($0, longestSide: longestSide) }
-    }
-
     private static var options: CFDictionary { [kCGImageSourceShouldCache: false] as CFDictionary }
 
     private static func source(_ url: URL) -> CGImageSource? { CGImageSourceCreateWithURL(url as CFURL, options) }

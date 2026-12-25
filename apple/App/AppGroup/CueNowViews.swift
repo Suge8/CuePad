@@ -5,20 +5,6 @@ extension AnyTransition {
         insertion: .opacity.animation(Motion.fade.delay(Motion.Fade.yield)), removal: .opacity.animation(Motion.yield))
 }
 
-extension View {
-    @ViewBuilder func handOff<Kind: Hashable>(id: [Kind]) -> some View {
-        Group {
-            if !id.isEmpty {
-                ZStack(alignment: .leading) {
-                    self.animation(nil, value: id).id(id).transition(.handOff)
-                }
-                .transition(.handOff)
-            }
-        }
-        .animation(Motion.fade, value: id)
-    }
-}
-
 /// App 与小组件同一份：等你的与工作中的各几件（`CueNow.counts`），没有就不占地方。头像那一层（`cueDisc`、`cueMarks`，扩展里的头像 `CueNowFace`；App 里会动的头像 `CueAvatar` 套同一层）也在这里。
 struct CueLedger: View {
     let now: CueNow
