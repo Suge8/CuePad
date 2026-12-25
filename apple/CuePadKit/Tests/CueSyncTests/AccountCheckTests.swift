@@ -254,7 +254,7 @@ extension CueStore {
   }
 }
 
-actor ScriptedCloud: SyncCloud {
+actor ScriptedCloud: SimulatedCloudWrapper {
   let inner: SimulatedCloud
   private(set) var statusCalls = 0
   private(set) var nameCalls = 0
@@ -292,11 +292,6 @@ actor ScriptedCloud: SyncCloud {
     return try await name(nameCalls)
   }
 
-  func relaySecret() async throws -> Data { await inner.relaySecret() }
-  func diagnosticChanges(since token: Data?) async throws -> ZoneChangeBatch { try await inner.diagnosticChanges(since: token) }
-  func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
-    await inner.uploadDiagnostics(saving: saving, deleting: deleting)
-  }
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
     try await pulling()
     return try await inner.changes(since: token, keys: keys)
@@ -309,18 +304,4 @@ actor ScriptedCloud: SyncCloud {
     pullCalls += 1
     try await pull?(pullCalls)
   }
-  func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords { await inner.upload(saving: saving, deleting: deleting) }
-  func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
-    await inner.uploadFile(record, progress: progress)
-  }
-  func resumedFileUploads() async throws -> [ResumedUpload] { [] }
-  func downloadFile(_ id: CKRecord.ID, progress: @escaping @Sendable (Double) -> Void) async throws -> CKRecord? {
-    await inner.downloadFile(id, progress: progress)
-  }
-  func saveZone() async throws {}
-  func zones() async throws -> [CKRecordZone.ID] { [] }
-  func deleteZones(_ zones: [CKRecordZone.ID]) async throws {}
-  func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { [:] }
-  func save(_ subscription: CKSubscription) async throws {}
-  func delete(_ id: CKSubscription.ID) async throws {}
 }

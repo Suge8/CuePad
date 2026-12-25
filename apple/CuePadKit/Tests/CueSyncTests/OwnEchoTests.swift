@@ -58,8 +58,8 @@ struct OwnEchoTests {
   private func name(_ card: Card) -> String { card.id.uuidString.lowercased() }
 }
 
-actor EchoCloud: SyncCloud {
-  private let inner: SimulatedCloud
+actor EchoCloud: SimulatedCloudWrapper {
+  let inner: SimulatedCloud
   private var holding = false
   private var held: [CheckedContinuation<Void, Never>] = []
   private var losesResults = false
@@ -86,27 +86,4 @@ actor EchoCloud: SyncCloud {
     if losesResults { throw CKError(.networkFailure) }
     return sent
   }
-
-  func accountStatus() async throws -> CKAccountStatus { await inner.accountStatus() }
-  func accountName() async throws -> String { await inner.accountName() }
-  func relaySecret() async throws -> Data { await inner.relaySecret() }
-  func diagnosticChanges(since token: Data?) async throws -> ZoneChangeBatch { try await inner.diagnosticChanges(since: token) }
-  func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
-    await inner.uploadDiagnostics(saving: saving, deleting: deleting)
-  }
-  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await inner.changes(since: token, keys: keys) }
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await inner.records(ids) }
-  func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
-    try await upload(saving: [record], deleting: [])
-  }
-  func resumedFileUploads() async throws -> [ResumedUpload] { [] }
-  func downloadFile(_ id: CKRecord.ID, progress: @escaping @Sendable (Double) -> Void) async throws -> CKRecord? {
-    await inner.downloadFile(id, progress: progress)
-  }
-  func saveZone() async throws {}
-  func zones() async throws -> [CKRecordZone.ID] { [] }
-  func deleteZones(_ zones: [CKRecordZone.ID]) async throws {}
-  func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { [:] }
-  func save(_ subscription: CKSubscription) async throws {}
-  func delete(_ id: CKSubscription.ID) async throws {}
 }

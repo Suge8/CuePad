@@ -285,7 +285,7 @@ actor SyncCoordinator {
     zoneEpoch += 1
     do {
       let hadToken = try await token() != nil
-      let pushedAny = try await !store.syncedRecords().isEmpty
+      let pushedAny = try await store.hasSynced()
       let synced = hadToken || pushedAny
       try await setToken(nil)
       // 上面几次读写资料库都会让出去：途中已停下的（核对账号认出换了账号 `account`、拉到更高的门槛 `meet`）不盖掉，那才是真因

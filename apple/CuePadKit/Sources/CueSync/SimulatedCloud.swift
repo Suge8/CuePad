@@ -285,6 +285,37 @@ actor SimulatedCloud: SyncCloud {
   func delete(_ id: CKSubscription.ID) { alertSubscriptions[id] = nil }
 }
 
+/// 用例的替身：只写自己改的那几个请求，其余照 `inner` 回。
+protocol SimulatedCloudWrapper: SyncCloud {
+  var inner: SimulatedCloud { get }
+}
+
+extension SimulatedCloudWrapper {
+  func accountStatus() async throws -> CKAccountStatus { await inner.accountStatus() }
+  func accountName() async throws -> String { await inner.accountName() }
+  func relaySecret() async throws -> Data { await inner.relaySecret() }
+  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await inner.changes(since: token, keys: keys) }
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await inner.records(ids) }
+  func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords { await inner.upload(saving: saving, deleting: deleting) }
+  func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
+    await inner.uploadFile(record, progress: progress)
+  }
+  func resumedFileUploads() async throws -> [ResumedUpload] { await inner.resumedFileUploads() }
+  func downloadFile(_ id: CKRecord.ID, progress: @escaping @Sendable (Double) -> Void) async throws -> CKRecord? {
+    await inner.downloadFile(id, progress: progress)
+  }
+  func saveZone() async throws { await inner.saveZone() }
+  func zones() async throws -> [CKRecordZone.ID] { try await inner.zones() }
+  func deleteZones(_ zones: [CKRecordZone.ID]) async throws { try await inner.deleteZones(zones) }
+  func diagnosticChanges(since token: Data?) async throws -> ZoneChangeBatch { try await inner.diagnosticChanges(since: token) }
+  func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
+    await inner.uploadDiagnostics(saving: saving, deleting: deleting)
+  }
+  func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { try await inner.subscriptions() }
+  func save(_ subscription: CKSubscription) async throws { await inner.save(subscription) }
+  func delete(_ id: CKSubscription.ID) async throws { await inner.delete(id) }
+}
+
 extension CloudSync {
   public static func simulated(store: CueStore, peerFloor: Int) -> CloudSync {
     let floor = CKRecord(recordType: PeerFloor.recordType, recordID: PeerFloor(zoneID: zoneID).id)
