@@ -19,7 +19,14 @@ extension AppServices {
     private static var inForeground: Bool { UIApplication.shared.applicationState != .background }
     #endif
 
-    var knowsActivityState: Bool { syncing.state.reconciled && syncing.state.status.reachesMac }
+    /// 岛上那一份此刻算数。Mac 更新岛走中转，收得到近况就行；手机开岛要先把推送地址传给 Mac，传不出去时开了也没有谁更新它
+    var knowsActivityState: Bool {
+        #if os(iOS)
+        syncing.state.reconciled && syncing.reachesHost
+        #else
+        syncing.state.reconciled && speech.hearsOthers
+        #endif
+    }
 
     func activityState(_ digest: @autoclosure () throws -> CueDigest) throws -> CueActivityState? {
         guard knowsActivityState else { return nil }

@@ -33,7 +33,7 @@ struct SpeakTests {
     }
 
     private func presence(reachable: Bool = true) async throws -> CuePresence {
-        CuePresence.derive(try await CueDigest.read(from: store), at: Speech.Moment(now: .now, reachableSince: reachable ? .distantPast : nil))
+        CuePresence.derive(try await CueDigest.read(from: store), at: Speech.Moment(now: .now, reachableSince: reachable ? .distantPast : nil, hearsOthers: reachable))
     }
 
     private func attachedFile(_ name: String, _ data: Data) throws -> DraftFile {
