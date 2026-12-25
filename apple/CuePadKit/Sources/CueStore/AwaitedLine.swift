@@ -37,5 +37,5 @@ public enum AwaitedLine: Equatable, Sendable {
 }
 
 extension SessionState {
-  public var awaited: AwaitedLine? { AwaitedLine(state: state, question: question, detail: detail, reply: lastReply) }
+  public var awaited: AwaitedLine? { AwaitedLine(state: state, question: question, detail: detail, reply: yourReply) }
 }
