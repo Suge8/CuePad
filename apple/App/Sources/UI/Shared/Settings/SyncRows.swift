@@ -27,7 +27,7 @@ private struct SyncRow: View {
 
     var body: some View {
         let shown = ShownSync(services), summary = shown.summary
-        SettingRow(title: .verbatim(title(summary)), tone: tone(summary), busy: shown.busy, status: status(summary), titleIsState: true) {
+        SettingRow(title: "iCloud 同步", tone: tone(summary), busy: shown.busy, status: Dotted(state(summary), choices.failure ?? summary.detail)) {
             switch fix {
             case .decide:
                 Button("处理…") { decision.toggle() }
@@ -63,15 +63,10 @@ private struct SyncRow: View {
         choices.failure != nil || !services.syncing.state.issues.isEmpty ? .failure : summary.tone
     }
 
-    /// 组标题已是"iCloud 同步"，行名直接写现状。
-    private func title(_ summary: SyncSummary) -> String {
+    private func state(_ summary: SyncSummary) -> String {
         if fix == .issues { return String(localized: "\(summary.title)，\(services.syncing.state.issues.count) 条记录没能同步") }
         if summary == .syncing, let fraction = services.syncing.state.catchUpProgress { return String(localized: "正在同步 \(SyncPercent.text(fraction))") }
         return summary.title
-    }
-
-    private func status(_ summary: SyncSummary) -> Dotted? {
-        (choices.failure ?? summary.detail).map { Dotted($0) }
     }
 
     /// 丢掉本机的那一条就地确认：气泡里换成后果与确认钮，不另弹框。
