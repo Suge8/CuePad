@@ -114,10 +114,12 @@ struct DotLayer {
         @discardableResult fileprivate func phase() -> Bool {
             guard plays, let look, window != nil else { return false }
             let height = look == .tide ? height.rounded() : 0
-            guard phasedAt != height, let loop = look.loop else { return false }
+            let cycle = look.cycle
+            guard phasedAt != height, cycle.frames > 1 else { return false }
             phasedAt = height
-            loop.timeOffset = look.lag(at: height)
-            _ = LoopLayer.Host.loop(loop, on: grid, frameRate: look.frameRate)
+            LoopLayer.Host.loop("contentsRect", every: cycle.period, frameRate: Float(cycle.frames) / Float(cycle.period), offset: look.lag(at: height), on: grid) {
+                look.frame(Int(($0 * Double(cycle.frames)).rounded()))
+            }
             return true
         }
 
@@ -180,17 +182,6 @@ private extension DotLook {
         let width = 1 / CGFloat(cycle.frames)
         return CGRect(x: CGFloat(index) * width, y: 0, width: width, height: 1)
     }
-
-    var loop: CAKeyframeAnimation? {
-        guard cycle.frames > 1 else { return nil }
-        let loop = CAKeyframeAnimation(keyPath: "contentsRect")
-        loop.values = (0..<cycle.frames).map(frame)
-        loop.calculationMode = .discrete
-        loop.duration = cycle.period
-        return loop
-    }
-
-    var frameRate: Float { Float(cycle.frames) / Float(cycle.period) }
 
     /// 潮汐的相位按行在内容里的高定：整列连成一道往下走的浪，跟着内容一起滚，滚进来的行、换回工作中的行都接得上
     func lag(at height: CGFloat) -> Double {

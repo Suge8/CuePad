@@ -17,10 +17,8 @@ extension LoopLayer.Host {
         light.startPoint = CGPoint(x: 0.5, y: 0.5)
         light.endPoint = CGPoint(x: 0.5, y: 0)
         light.locations = (auraStops + auraStops.dropFirst().map { $0 + 0.5 }).map(NSNumber.init(value:))
-        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
-        spin.byValue = Double.pi * 2
-        spin.duration = auraPeriod
-        layer.addSublayer(loop(spin, on: light))
+        loop("transform.rotation.z", every: auraPeriod, on: light) { $0 * 2 * .pi }
+        layer.addSublayer(light)
         return layer
     }
 

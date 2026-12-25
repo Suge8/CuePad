@@ -35,7 +35,6 @@ final class VoiceRibbonLayer: CALayer {
     private static let stroke: CGFloat = 2.4
     private static let orbitRadius: CGFloat = 0.34
     private static let period = 1.8
-    private static let lightSteps = 24
     private var waiting = false
     private var installed = false
     private var seeded = false
@@ -117,19 +116,10 @@ final class VoiceRibbonLayer: CALayer {
         shape.opacity = 1
         var current: Float = 1
         if playing {
-            let walk = CAKeyframeAnimation(keyPath: "opacity")
             let phase = Double(index) / Double(Self.count) * .pi * 2
-            let values = (0...Self.lightSteps).map { step in
-                0.35 + 0.65 * (1 + sin(Double(step) / Double(Self.lightSteps) * .pi * 2 - phase)) / 2
-            }
-            walk.isAdditive = true
-            walk.values = values.map { $0 - 1 }
-            walk.duration = Self.period
-            _ = LoopLayer.Host.loop(walk, on: shape)
-            let elapsed = shape.convertTime(CACurrentMediaTime(), from: nil) - walk.beginTime
-            let sample = elapsed.truncatingRemainder(dividingBy: Self.period) / Self.period * Double(Self.lightSteps)
-            let lower = Int(sample)
-            current = Float(values[lower] + (values[lower + 1] - values[lower]) * (sample - Double(lower)))
+            func lit(_ t: Double) -> Double { 0.35 + 0.65 * (1 + sin(t * .pi * 2 - phase)) / 2 }
+            LoopLayer.Host.loop("opacity", every: Self.period, additive: true, on: shape) { lit($0) - 1 }
+            current = Float(lit(shape.convertTime(CACurrentMediaTime(), from: nil) / Self.period))
         }
         if animate {
             let settle = CABasicAnimation(keyPath: "opacity")

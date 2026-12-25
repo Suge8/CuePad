@@ -160,12 +160,7 @@ private struct GlowLayer {
             lit.opacity = 0.6
             lit.removeAnimation(forKey: "loop")
             guard breathes, glow.plays else { return }
-            let breath = CABasicAnimation(keyPath: "opacity")
-            (breath.fromValue, breath.toValue) = (0.1, 1)
-            breath.duration = glow.look.cycle.period / 2
-            breath.autoreverses = true
-            breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            _ = LoopLayer.Host.loop(breath, on: lit, frameRate: 15)
+            LoopLayer.Host.loop("opacity", every: glow.look.cycle.period, frameRate: 15, on: lit) { 0.1 + 0.9 * LoopLayer.Host.breath($0) }
         }
     }
 }

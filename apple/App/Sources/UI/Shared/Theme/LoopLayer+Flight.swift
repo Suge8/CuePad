@@ -2,25 +2,15 @@ import QuartzCore
 import SwiftUI
 
 extension LoopLayer.Host {
-    enum Flight {
-        static let period = 1.3
-        static let keyTimes: [NSNumber] = [0, 0.32, 0.62, 1]
-    }
-
-    static func flightPath(side: CGFloat) -> [CAAnimation] {
-        let distance = side * 0.6
-        let up = -distance
-        let across = CAKeyframeAnimation(keyPath: "transform.translation.x")
-        across.values = [-distance, 0, 0, distance]
-        let rise = CAKeyframeAnimation(keyPath: "transform.translation.y")
-        rise.values = [-up, 0, 0, up]
-        let fade = CAKeyframeAnimation(keyPath: "opacity")
-        fade.values = [0, 1, 1, 0]
-        for animation in [across, rise, fade] {
-            animation.keyTimes = Flight.keyTimes
-            animation.timingFunctions = [.init(name: .easeOut), .init(name: .linear), .init(name: .easeIn)]
+    /// 从左下淡着飞进来、停一下、往右上淡着飞走
+    static func fly(_ plane: CALayer, side: CGFloat) {
+        let period = 1.3, lands = 0.32, leaves = 0.62, distance = side * 0.6
+        func along(_ t: Double) -> Double {
+            if t < lands { return UnitCurve.easeOut.value(at: t / lands) - 1 }
+            return t < leaves ? 0 : UnitCurve.easeIn.value(at: (t - leaves) / (1 - leaves))
         }
-        return [across, rise, fade]
+        loop("transform", every: period, on: plane) { NSValue(caTransform3D: CATransform3DMakeTranslation(along($0) * distance, -along($0) * distance, 0)) }
+        loop("opacity", every: period, key: "fade", on: plane) { 1 - abs(along($0)) }
     }
 
     private static var planes: [PlaneKey: CGImage] = [:]
