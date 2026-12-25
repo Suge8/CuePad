@@ -14,9 +14,9 @@ struct PeerFloor {
   }
 
   func settle(_ cloud: some ZoneChangeSource & RecordUploader, coordinator: SyncCoordinator) async throws {
-    var server: CKRecord?
+    var floor: CKRecord?
     do {
-      server = try await coordinator.confirmZone { [id] in
+      floor = try await coordinator.confirmZone { [id] in
         try await hedged(after: RequestLimits.hedge, timing: coordinator.store.timing) { try await cloud.records([id]) }.first
       }
     } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
@@ -24,18 +24,23 @@ struct PeerFloor {
       try await cloud.saveZone()
       try await coordinator.confirmZone { nil }
     }
+    floor = try await raise(floor, cloud, coordinator)
+    // 门槛怎么定下的（已有、本机建的、别台抢先建的）都从这里走：上传从此能开始，生日要先记下，之后迟到的「区不在」才认得出过时
+    try await coordinator.confirmZone { [floor] in floor }
+  }
+
+  /// 把门槛抬到这一版要的，交回服务器上现在的那份
+  private func raise(_ server: CKRecord?, _ cloud: some RecordUploader, _ coordinator: SyncCoordinator) async throws -> CKRecord? {
+    var server = server
     let required = CueStore.peerFloor
     while true {
       let found = server.map { [$0] } ?? []
       try await coordinator.meet(found)
-      if let version = Self.version(in: found), version >= required { return }
+      if let version = Self.version(in: found), version >= required { return server }
       let record = server ?? CKRecord(recordType: Self.recordType, recordID: id)
       record[Self.field] = required as NSNumber
       let sent = try await cloud.upload(saving: [record], deleting: [])
-      guard let (_, error) = sent.failedSaves.first else {
-        try await coordinator.confirmZone { sent.saved.first }
-        return
-      }
+      guard let (_, error) = sent.failedSaves.first else { return sent.saved.first }
       guard error.code == .serverRecordChanged, let newer = error.serverRecord else { throw error }
       server = newer
     }
