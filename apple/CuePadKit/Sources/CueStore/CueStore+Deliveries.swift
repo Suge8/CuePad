@@ -217,6 +217,7 @@ extension CueStore {
         SELECT 1 FROM piSessionStates s LEFT JOIN cards c ON c.id = deliveryRequests.cardID
         WHERE s.launchToken = \(Self.launchToken("deliveryRequests")) AND (
           (s.createdForTaskID IS NULL AND json_extract(deliveryRequests.content, '$.createdForTaskID') IS NOT NULL)
+          OR (s.calledBy IS NULL AND deliveryRequests.origin LIKE \(DeliveryOrigin.calledSQL))
           OR (json_extract(c.sessionBindingRevision, '$.id') = json_extract(deliveryRequests.sessionBindingRevision, '$.id') AND c.piSessionID IS NOT s.sessionID)))
       """)
     for request in requests {

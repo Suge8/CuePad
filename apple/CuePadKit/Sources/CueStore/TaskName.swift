@@ -26,8 +26,9 @@ public struct TaskName: Sendable, Equatable {
     self.init(title: task?.title, step: task?.step, session: session)
   }
 
-  init(owner: (task: Card, leaf: Card)?, session: String) {
-    self.init(task: owner?.task, step: owner?.leaf, session: session)
+  init(owner: (task: Card, leaf: Card)?, session: SessionState) {
+    self.init(task: owner?.task, step: owner?.leaf, session: session.title)
+    if let helper = session.helperName { step = helper }
   }
 
   /// 照一张卡取的名字（`CueStore.label(of:)`）在字里怎么写：是一步写那一步，是整件事写事的名字，都没有写"没起名的任务"。
@@ -45,6 +46,9 @@ extension TaskName {
 }
 
 extension SessionState {
+  /// 叫来帮忙的（`calledBy`）在那件事的名字后面写是哪一家，写在步骤那一格。
+  var helperName: String? { calledBy == nil ? nil : agent.known?.name }
+
   /// 显示没名字的会话用的地方：它所在的项目，认不出项目时用目录名。
   public func place(in project: Project?) -> String? { project?.shownName ?? folder }
 }
@@ -53,7 +57,7 @@ extension CueStore {
   /// 这些会话各自的名字：按它归属的那件事（`sessionOwners`），不归哪件事的是会话自己的标题。
   public func names(of sessions: [SessionState]) throws -> [String: TaskName] {
     let owners = try sessionOwners(sessions.map(\.sessionID))
-    return Dictionary(sessions.map { ($0.sessionID, TaskName(owner: owners[$0.sessionID], session: $0.title)) }) { first, _ in first }
+    return Dictionary(sessions.map { ($0.sessionID, TaskName(owner: owners[$0.sessionID], session: $0)) }) { first, _ in first }
   }
 
   /// 一张任务卡（顶层或其中一步）的名字；任务没起名时用这一步的会话，没有就用这件事最近的会话的标题，再没有就用它没了结的开新会话请求。

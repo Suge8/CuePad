@@ -1703,6 +1703,22 @@
         }
       }
     },
+    "写完让" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When it's done, have"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写完让"
+          }
+        }
+      }
+    },
     "写提交说明" : {
       "localizations" : {
         "en" : {
@@ -1891,6 +1907,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "剪产品演示短片"
+          }
+        }
+      }
+    },
+    "加一个退款功能，写完让 @Codex 看一遍" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add refunds, then have @Codex look it over"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加一个退款功能，写完让 @Codex 看一遍"
+          }
+        }
+      }
+    },
+    "加上退款功能" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add refunds"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加上退款功能"
           }
         }
       }
@@ -6263,6 +6311,22 @@
         }
       }
     },
+    "看 pay/refund.ts 里新加的 refund()，最担心金额和重复提交，只看不改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the new refund() in pay/refund.ts. Worried about amounts and double submits. Don't change anything"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看 pay/refund.ts 里新加的 refund()，最担心金额和重复提交，只看不改"
+          }
+        }
+      }
+    },
     "看 relay 的近况" : {
       "localizations" : {
         "en" : {
@@ -7719,6 +7783,38 @@
         }
       }
     },
+    "负数那条改了，让 @Codex 再看看" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed the negative amount one. Have @Codex look again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "负数那条改了，让 @Codex 再看看"
+          }
+        }
+      }
+    },
+    "负数金额已在入口拦下，再看一遍 refund()，还有没有漏的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative amounts are now rejected up front. Check refund() again for anything missed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "负数金额已在入口拦下，再看一遍 refund()，还有没有漏的"
+          }
+        }
+      }
+    },
     "资料库读写出错：database is locked（SQLite: database is locked [UPDATE syncState SET value = ?]）" : {
       "localizations" : {
         "en" : {
@@ -8035,6 +8131,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连服务器执行命令、传文件"
+          }
+        }
+      }
+    },
+    "退款做好了。Codex 看过，指出两处，我都核实了：\n\n- **负数金额**会反向打款，已在入口拦下\n- **连点两次**会退两笔，你要按订单去重，还是按支付单去重？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refunds are done. Codex found two problems and I confirmed both:\n\n- **Negative amounts** paid out in reverse; now rejected up front\n- **Double clicks** refund twice. Dedupe by order or by payment?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退款做好了。Codex 看过，指出两处，我都核实了：\n\n- **负数金额**会反向打款，已在入口拦下\n- **连点两次**会退两笔，你要按订单去重，还是按支付单去重？"
+          }
+        }
+      }
+    },
+    "退款金额填负数会反向给对方打款。另外连点两次会退两笔：`refund()` 没有按订单去重。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A negative refund pays the customer instead. Also, double-clicking refunds twice: `refund()` doesn't dedupe by order."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退款金额填负数会反向给对方打款。另外连点两次会退两笔：`refund()` 没有按订单去重。"
           }
         }
       }

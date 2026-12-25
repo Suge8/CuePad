@@ -61,6 +61,7 @@ extension CueStore {
       conditions.append("id NOT IN (SELECT value FROM json_each(?))")
       arguments.append(JSONColumn.encode(query.excluding.map { $0.uuidString.lowercased() }))
     }
+    if !query.helpers { conditions.append("id NOT IN (SELECT id FROM piSessionStates WHERE calledBy IS NOT NULL)") }
     if query.pinned { conditions.append("sessionID IN (\(pinnedSessions))") }
     return (conditions.isEmpty ? "1" : conditions.joined(separator: " AND "), arguments)
   }
@@ -93,10 +94,12 @@ extension CueStore {
     let renames = try latestRenames(to: ids)
     let answers = try latestDeliveries(to: ids, modes: [.answer])
     let unsettled = try unsettledTalk(to: ids)
-    let tasks = try sessionOwners(ids).mapValues { owner in
+    let owners = try sessionOwners(ids), helpers = Dictionary(uniqueKeysWithValues: states.map { ($0.sessionID, $0.helperName) })
+    let tasks = Dictionary(uniqueKeysWithValues: owners.map { id, owner in
       let name = TaskName(task: owner.task, step: owner.leaf, session: nil)
-      return SessionTask(id: owner.task.id, isPinned: owner.task.isPinned, title: name.title, step: name.step, isDone: owner.leaf.completedAt != nil)
-    }
+      return (id, SessionTask(
+        id: owner.task.id, isPinned: owner.task.isPinned, title: name.title, step: helpers[id] ?? nil ?? name.step, isDone: owner.leaf.completedAt != nil))
+    })
     return states.map {
       SessionListItem(
         state: $0, project: $0.projectID.flatMap { projects[$0] }, delivery: deliveries[$0.sessionID], rename: renames[$0.sessionID],

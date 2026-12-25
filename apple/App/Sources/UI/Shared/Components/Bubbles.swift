@@ -170,10 +170,20 @@ struct BubbleText: View {
     }
 
     private func words(unfolded: Bool) -> some View {
-        Paragraphs(verbatim: text, lineSpacing: Typography.readingLineSpacing, lineLimit: unfolded ? nil : foldedLines)
+        Paragraphs(mentioned, lineSpacing: Typography.readingLineSpacing, lineLimit: unfolded ? nil : foldedLines)
             .font(Typography.reading).foregroundStyle(palette.ink)
             .background(alignment: .topLeading) { if let foldedLines, !unfolded { truncationProbe(lineLimit: foldedLines) } }
             .fadesEdge(.bottom, when: truncated && !open)
+    }
+
+    /// 点名的几处（`@Codex`）加重
+    private var mentioned: AttributedString {
+        var shown = AttributedString(text)
+        for mention in AgentMention.all(in: text) {
+            guard let range = Range(mention.range, in: shown) else { continue }
+            shown[range].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return shown
     }
 
     private static let toggle: CGFloat = 20

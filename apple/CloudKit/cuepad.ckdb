@@ -103,6 +103,7 @@ DEFINE SCHEMA
         bootID           STRING,
         fast             ENCRYPTED INT64,
         createdForTaskID STRING,
+        calledBy         STRING,
         turnDelivery     STRING,
         turnByCue        INT64,
         restoredAt       INT64,

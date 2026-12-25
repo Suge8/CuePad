@@ -18,7 +18,7 @@ extension CueStore {
   /// 活着、手上却没有没做完的事的会话：它的事做完之后又醒了（他对它说话会重开那件事，所以多半是 Cue 叫醒的）。
   static func awakePastItsTask(_ alias: String) -> String {
     """
-    \(WorkState.outsideSQL([.ended], column: "\(alias).state"))
+    \(WorkState.outsideSQL([.ended], column: "\(alias).state")) AND \(alias).calledBy IS NULL
       AND NOT EXISTS (SELECT 1 FROM cards c WHERE \(usedSession("c", "\(alias).sessionID")) AND \(taskOpen))
       AND NOT EXISTS (
         SELECT 1 FROM cards c WHERE c.piSessionID = \(alias).sessionID AND \(taskDoneOnBoard) AND c.completedAt >= \(alias).stateSince)

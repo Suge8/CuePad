@@ -180,7 +180,7 @@ extension CueStore {
     if table == .piSessionStates {
       let winner = remote.modifiedAt >= local.modifiedAt || pushed.map({ local.modifiedAt <= $0 }) == true ? remote : local
       var merged = winner
-      for column in ["createdForTaskID", "restoredAt"] {
+      for column in ["createdForTaskID", "calledBy", "restoredAt"] {
         if let kept = [local, remote].lazy.compactMap({ $0.fields[column] }).first(where: { $0 != .null }) { merged.fields[column] = kept }
       }
       if merged != winner {

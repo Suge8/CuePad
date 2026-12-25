@@ -89,6 +89,7 @@ flowchart LR
 | 看板 | board | Board |
 | 进展 | progress | Progress (iPhone tab) |
 | 会话 | session | Sessions; one agent conversation working on a task. A running session always has a task (an untitled one named after the session if you just opened it), belongs to one unfinished top-level task at a time, and goes to sleep when that task is done (`CueStore+SessionTask`) |
+| 帮手 / 点名 | helper / mention | a session called in by another one because you named its agent (`@Codex`, `AgentMention`; `cuepad call`, `CueStore+Call`). It has no task of its own: it belongs to its caller's task, stops with it and sleeps with it (`SessionState.calledBy`) |
 | 托管 | hosted | a session CuePad started and keeps alive in the background |
 | 派活 / 投送 | dispatch / delivery | sending a prompt or card to a session (`DeliveryRequest`) |
 | 等你 | needs you | Needs you; a session waiting on your answer |

@@ -129,7 +129,7 @@ final class AppServices {
     @ObservationIgnored let library: AgentLibraryFiles
     @ObservationIgnored lazy var executor = MacExecutor(
         store: store, bridge: bridge, runtimes: runtimes, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library,
-        fetchFile: { [sync] key in try await sync.fetchFile(key) },
+        brief: SessionBrief(cuepad: commandLineTool.helper), fetchFile: { [sync] key in try await sync.fetchFile(key) },
         refreshQuota: { [weak self] in await self?.refreshQuota(.manual) },
         reportIssue: { [weak self] in self?.reportIssue($0) })
 

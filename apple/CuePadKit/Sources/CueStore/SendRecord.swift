@@ -12,6 +12,7 @@ public struct SendRecord: Identifiable, Equatable, Sendable {
   public var targetName: String
   public var targetRef: String?
   public var cardID: UUID?
+  /// 说这句话的时刻：经投送交出的取请求的，请求清掉前后是同一刻
   public var sentAt: Date
   public var modifiedAt: Date
   public var deliveryID: UUID?

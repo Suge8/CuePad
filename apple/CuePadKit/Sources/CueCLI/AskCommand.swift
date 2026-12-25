@@ -3,7 +3,7 @@ import CueStore
 import Darwin
 import Foundation
 
-private struct AskOutput {
+struct AskOutput {
   static let fields = OutputFields<AskReply>(fields: [
     ("id", { $0.request.uuidString.lowercased() }), ("session", { $0.session }), ("name", { $0.name }), ("status", { $0.stage.rawValue }),
     ("reply", { $0.reply }), ("detail", { $0.detail.map { $0 as any Sendable } ?? NSNull() }),
@@ -58,21 +58,26 @@ extension Command {
 
   private static func reply(_ answer: AskReply) -> Reply {
     let id = answer.request.uuidString.lowercased()
-    let state: String = switch answer.stage {
+    let more = answer.isSettled ? "" : "Read again: cuepad ask --reply \(id) --wait <seconds>\n"
+    let said = answer.reply.isEmpty ? "" : answer.reply + "\n"
+    return Reply(text: "\"\(answer.name)\" (request \(id)): \(answer.standing)\n" + said + more, json: AskOutput.fields.json(answer))
+  }
+}
+
+extension AskReply {
+  var standing: String {
+    switch stage {
     case .sending: "not delivered yet"
-    case .notDelivered: "not delivered: \(answer.detail ?? "")"
+    case .notDelivered: "not delivered: \(detail ?? "")"
     case .working: "still working on it"
     case .answerPending: "stopped, but its answer isn't read in yet; read it again shortly"
-    case .waitingForUser: "stopped to ask its user: \(answer.detail ?? "")"
+    case .waitingForUser: "stopped to ask its user: \(detail ?? "")"
     case .answered: "answered"
     case .noAnswer: "the turn ended without an answer"
-    case .failed: "the turn failed: \(answer.detail ?? "")"
+    case .failed: "the turn failed: \(detail ?? "")"
     case .interrupted: "the turn was stopped"
     case .ended: "the session ended"
     }
-    let more = answer.isSettled ? "" : "Read again: cuepad ask --reply \(id) --wait <seconds>\n"
-    let said = answer.reply.isEmpty ? "" : answer.reply + "\n"
-    return Reply(text: "\"\(answer.name)\" (request \(id)): \(state)\n" + said + more, json: AskOutput.fields.json(answer))
   }
 }
 

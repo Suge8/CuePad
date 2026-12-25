@@ -50,6 +50,11 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
 
   public var notice: ChatNotice? { role == .known(.system) ? ChatNotice(rawValue: text) : nil }
 
+  var isYours: Bool { role == .known(.user) }
+
+  /// 这一轮没做完：被停下，或他拒绝了要用的工具
+  var cutsTurn: Bool { notice == .stopped || notice == .declined }
+
   private static func clipped(_ text: String) -> String {
     guard text.count > textLimit else { return text }
     let tokens = CueFormat.parse(text)

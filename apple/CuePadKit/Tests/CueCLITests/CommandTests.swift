@@ -248,7 +248,7 @@ import Testing
     let root = await sb.run("--help").out
     let commands = try #require(root.split(separator: "\n").first { $0.hasPrefix("Commands: ") })
     let names = commands.dropFirst("Commands: ".count).prefix { $0 != ";" }.split(separator: ", ").map(String.init)
-    #expect(Set(names) == ["project", "card", "task", "search", "show", "ask", "live", "conflicts"])
+    #expect(Set(names) == ["project", "card", "task", "search", "show", "ask", "call", "live", "conflicts"])
     for command in Command.all {
       let noun = command.path[0]
       if command.path.count == 2 {

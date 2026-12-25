@@ -7,6 +7,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
         case outgoing(DeliveryRequest)
         /// 这一轮里先前的回复与子代理交回收成的一条（`Chat.traced`）
         case trace([ChatEntry])
+        /// 照他点的名叫来的一位（`cuepad call`），排在点名的那句话下面
+        case call(HelperCall)
 
         var isOutgoing: Bool { if case .outgoing = self { true } else { false } }
 
@@ -14,7 +16,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
             switch self {
             case .user, .answer, .outgoing: .you
             case .pi: .reply
-            case .notice, .machine, .preview, .trace: nil
+            case .notice, .machine, .preview, .trace, .call: nil
             }
         }
     }
@@ -95,7 +97,7 @@ nonisolated enum Chat {
     /// `origins`：你的话里不是他说的那几句是谁说的（`CueStore.deliveryOrigins`）；`askers`：问话的会话叫什么。
     static func entries(
         _ messages: [ChatMessage], previews: [PreviewItem], deliveries: [DeliveryRequest], outgoing: [DeliveryRequest], origins: [UUID: DeliveryOrigin],
-        askers: [String: String], at moment: Speech.Moment
+        askers: [String: String], calls: [HelperCall] = [], at moment: Speech.Moment
     ) -> [ChatEntry] {
         let tail = outgoing.firstIndex { Speech.trip($0, at: moment).failure == nil } ?? outgoing.endIndex
         let answers = messages.filter { $0.role == .known(.answer) }.map { (at: $0.at, key: $0.id.uuidString, item: Timed.answer($0)) }
@@ -103,6 +105,7 @@ nonisolated enum Chat {
         let stranded = outgoing[..<tail].map { (at: $0.createdAt, key: $0.id.uuidString, item: Timed.stranded($0)) }
         var waiting = (answers + batches + stranded).sorted { ($0.at, $0.key) < ($1.at, $1.key) }.map(\.item)[...]
         let requested = Set(deliveries.map(\.id))
+        let helpers = Dictionary(grouping: calls, by: \.ticket)
         var entries: [ChatEntry] = []
         func place(before time: Date?) {
             while let next = waiting.first, time.map({ next.at < $0 }) ?? true {
@@ -128,6 +131,7 @@ nonisolated enum Chat {
             entries.append(ChatEntry(
                 id: message.id, role: role, text: message.text, took: took(message), tools: message.tools,
                 fromCue: origin == .cue, asked: ChatAsked(origin, names: askers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
+            if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked, took: nil) } }
         }
         place(before: nil)
         entries += outgoing[tail...].map { .outgoing($0, askers: askers) }

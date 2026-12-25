@@ -11,6 +11,7 @@ final class MacExecutor {
     private let workspaces: Workspaces
     let recorder: StateRecorder
     private let library: AgentLibraryFiles
+    private let brief: SessionBrief
     private let fetchFile: FileFetching
     private let refreshQuota: AccountQuotas.Query
     private let reportIssue: @MainActor (AppServices.StartupIssue) -> Void
@@ -18,7 +19,7 @@ final class MacExecutor {
 
     init(
         store: CueStore, bridge: Bridge, runtimes: [AgentKind: any AgentRuntime], hostID: String, workspaces: Workspaces, recorder: StateRecorder,
-        library: AgentLibraryFiles, fetchFile: @escaping FileFetching,
+        library: AgentLibraryFiles, brief: SessionBrief, fetchFile: @escaping FileFetching,
         refreshQuota: @escaping AccountQuotas.Query,
         reportIssue: @escaping @MainActor (AppServices.StartupIssue) -> Void
     ) {
@@ -29,6 +30,7 @@ final class MacExecutor {
         self.workspaces = workspaces
         self.recorder = recorder
         self.library = library
+        self.brief = brief
         self.fetchFile = fetchFile
         self.refreshQuota = refreshQuota
         self.reportIssue = reportIssue
@@ -101,7 +103,8 @@ final class MacExecutor {
 
     /// 别的会话问的话不叫醒在休眠的会话（`cuepad ask` 只问空闲、活着的；在跑、在等回答的由桥拒，`SendPolicy.peer`）。
     private func deliver(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws -> DeliveryOutcome {
-        let (_, id, resumed) = try await connect(request.target, access: request.asker == nil ? access : .existingOnly)
+        let peer = if case .session? = request.origin?.known { true } else { false }
+        let (_, id, resumed) = try await connect(request.target, access: peer ? .existingOnly : access)
         await bridge.alignTitle(of: id, store: store)
         guard let session = bridge.session(id: id) else { throw BridgeError.unknownSession(id) }
         do {
@@ -114,7 +117,7 @@ final class MacExecutor {
     }
 
     private func send(_ content: String, of request: DeliveryRequest, to session: CueBridge.Session) async throws -> DeliveryOutcome {
-        var outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, asker: try await store.askerName(of: request))
+        var outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, from: try await sender(of: request, to: session.sessionID), brief: brief)
         if request.isFromCue { outgoing.cueOver = try await store.cueTakesOver(session.sessionID, reported: bridge.session(id: session.id)?.turnOpener) }
         guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
         try Task.checkCancellation()
@@ -133,6 +136,15 @@ final class MacExecutor {
         }
         await record(content, of: request, to: session.sendTarget)
         return .succeeded
+    }
+
+    private func sender(of request: DeliveryRequest, to session: String) async throws -> DeliveryMessage.Sender {
+        let name = try await store.askerName(of: request) ?? ""
+        switch request.origin?.known {
+        case .session: return .peer(name)
+        case .call: return .caller(name)
+        case .cue, nil: return .user(calls: try await store.sessionState(session)?.calledBy == nil)
+        }
     }
 
     private func record(_ content: String, of request: DeliveryRequest, to target: SendTarget) async {
@@ -191,7 +203,9 @@ final class MacExecutor {
     /// 开场的话带着这条请求的 id（对话据此认出它），并记发送记录（同 `deliver`：请求清理后对话仍认得出是谁说的）。
     private func startSession(_ request: DeliveryRequest) async throws -> DeliveryOutcome {
         guard let launch = request.launch else { throw SendError.unsupportedMode(request.mode.rawValue) }
-        let directory = try await workspace(of: launch.project)
+        // 叫来帮忙的开在叫它的那条的文件夹里：那条可能在项目的另一个检出里干活
+        let beside = request.asker.flatMap { bridge.session(sessionID: $0)?.cwd }
+        let directory = if let beside { beside } else { try await workspace(of: launch.project) }
         try requireDirectory(directory)
         let clock = ContinuousClock(), began = clock.now
         let id = try await runtime(launch.agent).open(

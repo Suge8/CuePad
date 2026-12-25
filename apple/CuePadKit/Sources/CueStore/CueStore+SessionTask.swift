@@ -2,7 +2,7 @@ import CueText
 import Foundation
 
 /// 任务是主体，会话是做它的那段对话：
-/// - 活着的会话一定有任务（`fillTask`，由宿主补；挂过任务、手上只剩关掉了的事的随任务休眠）；要叫醒一条没有任务的会话的那台自己建：
+/// - 活着的会话一定有任务，叫来帮忙的跟着叫它的那条（`SessionState.calledBy`），其余的（`fillTask`，由宿主补；挂过任务、手上只剩关掉了的事的随任务休眠）；要叫醒一条没有任务的会话的那台自己建：
 ///   开新会话（`requestLaunch`）、对手上没有可重开的事的会话说话（`taskForWaking`），都在同一次写入里；
 /// - 一条会话同一时刻只属于一件顶层任务（`requireSessionFree`；挂上有名的之后，多出来的由宿主收，`tidyTasks`）；
 /// - 会话的标题跟着任务的名字（`titling`，只由宿主在接上进程、一轮开始、一轮停下时对齐）。
@@ -33,7 +33,7 @@ extension CueStore {
   /// 这句话带着它：没送到时它就是这句话的落点，撤回、划掉时它没用上就一起删（`discardUnusedEmptyTask`）。两台各建了一件的，宿主留一件
   /// 收一件（`tidyTasks`）；说话的那台数据旧、没建的，宿主按同一个去向补（`need` 的 `.fill`）。可重开的只有最近完成、仍挂着它的那件（规则 B）。
   func taskForWaking(_ sessionID: String, at moment: Date) throws -> UUID? {
-    guard let session = try sessionState(sessionID), try holders(of: sessionID).isEmpty else { return nil }
+    guard let session = try sessionState(sessionID), session.calledBy == nil, try holders(of: sessionID).isEmpty else { return nil }
     switch try departure(of: session) {
     case nil, .unbound?: return try fillTask(of: session, at: moment)
     case .done?, .away?: return nil
@@ -113,7 +113,8 @@ extension CueStore {
     return "(\(c)piSessionID IS NULL OR \(c)parentID IS NOT NULL OR \(ownContent(body: "\(c)body", pinned: "\(c)isPinned")) OR \(c)id NOT IN (SELECT id FROM shadowedEmptyTasks))"
   }
 
-  /// 这条会话自成一件事，挂着它的空任务就是它那件事：没有有名的事（空任务之外的，含步骤）挂着它没做完，最近离开它的有名的事
+  /// 这条会话自成一件事，挂着它的空任务就是它那件事：不是叫来帮忙的（`SessionState.calledBy`，跟着叫它的那条；不认得这一栏的旧版会替它建），
+  /// 没有有名的事（空任务之外的，含步骤）挂着它没做完，最近离开它的有名的事
   /// （`latestDeparture`，不算空任务）没有、或是被解绑（含交走、删、归档之后他又对它说过话）。
   /// 不是时，它名下的空任务被盖住（`shadowedEmptyTasks`，宿主收），收掉的也不算离开它的那件（`departure`）；
   /// 自成一件事之后补的、说话时建的那件不会被更早离开的有名任务盖住，补了不会再收。
@@ -123,6 +124,7 @@ extension CueStore {
       SELECT 1 FROM cards n WHERE n.piSessionID = \(session) AND n.todoAt IS NOT NULL AND NOT \(emptyTask("n"))
         AND n.completedAt IS NULL AND n.deletedAt IS NULL AND n.archivedAt IS NULL
         AND n.projectID NOT IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL))
+      AND NOT EXISTS (SELECT 1 FROM piSessionStates h WHERE h.sessionID = \(session) AND h.calledBy IS NOT NULL)
       AND COALESCE((SELECT kind FROM (\(latestDeparture(session, createdFor: "(SELECT createdForTaskID FROM piSessionStates WHERE sessionID = \(session))", empties: "0")))), 'unbound') = 'unbound')
     """
   }
@@ -172,14 +174,17 @@ extension CueStore {
     }
   }
 
-  /// 交不了 `task` 的会话：正在做别的有名任务（`taskHolding`），挂上去必然被拒。
+  /// 交不了 `task` 的会话：正在做别的有名任务（`taskHolding`）的、叫来帮忙的，挂上去必然被拒（`requireSessionFree`）。
   public func sessionsTaken(besides task: UUID) throws -> Set<String> {
     let sessions = try db.query("SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND \(Self.taskOpen)") { $0.text(0) }
-    return Set(try sessions.filter { try taskHolding($0, besides: task) != nil })
+    let helpers = try db.query("SELECT sessionID FROM piSessionStates WHERE calledBy IS NOT NULL") { $0.text(0) }
+    return Set(try sessions.filter { try taskHolding($0, besides: task) != nil } + helpers)
   }
 
   /// 会话要挂到 `task` 上之前：占着它的是别的有名任务就拒绝，出路是先做完它或开新会话；占着的是空任务就照挂，那件由宿主收（`tidyTasks`）。
+  /// 叫来帮忙的（`calledBy`）归叫它的那条，不挂任务。
   func requireSessionFree(_ sessionID: String, for task: UUID) throws {
+    if let session = try sessionState(sessionID), session.calledBy != nil { throw CueStoreError.sessionTaken(try shownName(of: session)) }
     if let holder = try taskHolding(sessionID, besides: task) { throw CueStoreError.sessionTaken(TaskName(task: holder, session: nil).title) }
   }
 

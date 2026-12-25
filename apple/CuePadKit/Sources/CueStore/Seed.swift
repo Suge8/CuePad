@@ -83,6 +83,17 @@ extension CueStore {
     }
   }
 
+  /// 演示：这几句已经送到。`said`：早先说的，不给就是刚才。
+  public func seedLanded(_ ids: [UUID], said: Date? = nil) throws {
+    try write {
+      for id in ids {
+        try db.run(
+          "UPDATE deliveryRequests SET status = '\(DeliveryStatus.succeeded.rawValue)', createdAt = COALESCE(?1, createdAt), completedAt = COALESCE(?1, ?2) WHERE id = ?3",
+          [said, stamp, id])
+      }
+    }
+  }
+
   /// 一段和 Cue 的来回在一次写入里落库：按给的顺序一毫秒一条、排到此刻为止，你说的都算已交给 Cue。
   public func seed(cueChat: [(author: CueAuthor, text: String)]) throws {
     let start = stamp.addingTimeInterval(-Double(cueChat.count) / 1000)

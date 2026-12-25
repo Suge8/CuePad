@@ -34,7 +34,7 @@ struct SessionMenuItems: View {
             }
             Section {
                 RowActionButtons(actions: [SessionActions.rename(session, task: pin, in: workspace)], place: .menu)
-                if let link = task { SessionTaskBindItems(session: session, link: link) }
+                if let link = task, session.calledBy == nil { SessionTaskBindItems(session: session, link: link) }
                 HandoffButton(session: session)
                 OpenLivePreviewButton(session: session)
             }
