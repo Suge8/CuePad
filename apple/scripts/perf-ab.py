@@ -12,9 +12,9 @@
   结果行在各检出的 apple/.derived-perf/Build 的 idle.jsonl、launch.jsonl、interact.jsonl、scroll.jsonl。
   以指令数与唤醒为准（机器忙时墙钟、CPU 时间、能耗会被别的进程拖歪），每轮行里带当时的 1 分钟负载；表里每格是中位数与各次的范围，两边范围重叠的标「≈」，别当成改善或退步。
   带 -CuePadForeground YES 的前台测量，交互超预算时 perf mac 以 1 退出，这里照样往下跑（预算判断看各轮自己的表，对比只看数）。
-长跑：xc.sh perf soak <旧检出>。演示会话流式输出两分钟（-CuePadStream，一直在动、等不到安静，照量），本检出与旧检出各量一次，
-  本检出的指令数高出 15% 或内存峰值高出 20%（SOAK_LIMIT：不随机器忙闲变的两样）就以 1 退出；读不到指令数的机器（云端 runner 是虚拟机，
-  没有硬件计数器，量出来是 0）改比 CPU 时间、放宽到 30%。云端每次合并后拿上一遍全绿的提交当旧检出跑（swift.yml）。
+长跑：xc.sh perf soak <旧检出>。依次比两样（SOAK）：演示会话流式输出两分钟（-CuePadStream，一直在动、等不到安静，照量）；在带代码块的长对话里往上翻。
+  本检出的指令数、内存峰值（不随机器忙闲变的两样）哪个高出上限（SOAK_LIMIT，百分比）就以 1 退出；读不到指令数的机器（云端 runner 是虚拟机，
+  没有硬件计数器，量出来是 0）改比 CPU 时间、放宽（SOAK_LIMIT_BLIND）。云端每次合并后拿上一遍全绿的提交当旧检出跑（swift.yml）。
 每轮的完整输出与全部原始行在 /tmp/cuepad-perf-ab/<时刻>/。
 """
 import json
@@ -26,16 +26,19 @@ import time
 from datetime import datetime
 
 OUT_ROOT = "/tmp/cuepad-perf-ab"
-SOAK = ["1", "idle", "mac", "1", "120", "-CuePadScene", "session", "-CuePadSession", "homepage", "-CuePadStream", "YES"]
+SOAK = [
+    ["1", "idle", "mac", "1", "120", "-CuePadScene", "session", "-CuePadSession", "homepage", "-CuePadStream", "YES"],
+    ["3", "scroll", "mac", "1"],
+]
 SOAK_LIMIT = {"instructionsM": 15, "peakMB": 20}
-SOAK_LIMIT_BLIND = {"cpuMs": 30, "peakMB": 20}
+SOAK_LIMIT_BLIND = {"cpuMs": 30, "totalMs": 30, "peakMB": 20}
 ROWS = {"idle": "idle.jsonl", "launch": "launch.jsonl", "interact": "interact.jsonl", "scroll": "scroll.jsonl"}
 # 主要看的指标（每轮行与表里先列、interact 只列这些）；idle 与 launch 的表里其余数值指标跟在后面
 PRIMARY = {
     "idle": ["instructionsM", "wakeupsPerSec", "cpuMs", "energyMJ"],
     "launch": ["interactiveMainM", "interactiveAllM", "contentMainM", "interactive"],
     "interact": ["clickInstructionsM", "mainM", "instructionsM", "clickMs", "footprintMB"],
-    "scroll": ["mainM", "instructionsM", "p99", "over16"],
+    "scroll": ["mainM", "instructionsM", "totalMs", "p99", "over16"],
 }
 
 
@@ -102,15 +105,18 @@ def collect(rows, kind):
     return found
 
 
+def totals(rows, kind):
+    """{指标: 各项的中位数相加}"""
+    sums = {}
+    for (_, metric), values in collect(rows, kind).items():
+        sums[metric] = sums.get(metric, 0) + st.median(values)
+    return sums
+
+
 def brief(rows, kind):
-    """一轮里这个检出的主要指标：各项的中位数相加，其余直接取中位数。"""
-    found = collect(rows, kind)
-    parts = []
-    for metric in PRIMARY[kind]:
-        medians = [st.median(v) for (_, m), v in found.items() if m == metric]
-        if medians:
-            parts.append(f"{metric} {sum(medians):g}")
-    return "  ".join(parts)
+    """一轮里这个检出的主要指标。"""
+    sums = totals(rows, kind)
+    return "  ".join(f"{metric} {sums[metric]:g}" for metric in PRIMARY[kind] if metric in sums)
 
 
 def cell(values):
@@ -139,12 +145,12 @@ def main(argv):
         if len(argv) != 2:
             die(__doc__)
         os.environ["CUEPAD_IDLE_ALLOW_NOISY"] = "1"
-        argv = ["ab", argv[1], os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), *SOAK]
-    old, new, rounds, args, kind, platform = parse(argv[1:])
+    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    runs = [parse([argv[1], here, *run]) for run in SOAK] if soak else [parse(argv[1:])]
+    old, new, *_, platform = runs[0]
     out = f"{OUT_ROOT}/{datetime.now():%m%d-%H%M%S}"
     os.makedirs(out)
     sides = {"旧": old, "新": new}
-    print(f"perf {' '.join(args)}，交替 {rounds} 轮；输出 {out}")
     for name, checkout in sides.items():
         print(f"  {name} = {checkout}（{commit(checkout)}）")
     for name, checkout in sides.items():
@@ -152,12 +158,24 @@ def main(argv):
         if status:
             fail(checkout, f"{out}/build-{name}.log", status)
         print(f"构建 {name} {seconds:.0f} 秒", flush=True)
+    over = []
+    for _, _, rounds, args, kind, platform in runs:
+        results = alternate(sides, rounds, args, kind, platform, out)
+        if soak:
+            over += exceeded(results, kind)
+    if over:
+        sys.exit("长跑超出上限：" + "；".join(over))
+
+
+def alternate(sides, rounds, args, kind, platform, out):
+    """两边交替跑同一条 perf，每轮一行，最后打对比表；交回两边的原始行。"""
+    print(f"perf {' '.join(args)}，交替 {rounds} 轮；输出 {out}")
     results = {"旧": [], "新": []}
     for i in range(rounds):
         for name in ("旧", "新") if i % 2 == 0 else ("新", "旧"):
-            log = f"{out}/round{i + 1}-{name}.log"
+            log = f"{out}/{kind}-round{i + 1}-{name}.log"
             built = f"{sides[name]}/apple/.derived-perf/Build/Products/Release{'' if platform == 'mac' else '-iphonesimulator'}/CuePad.app"
-            status, seconds = xc(new, ["perf", *args], log, {"CUEPAD_PERF_APP": built})
+            status, seconds = xc(sides["新"], ["perf", *args], log, {"CUEPAD_PERF_APP": built})
             # 前台的单次交互超预算时 perf mac 以 1 退出，但表（含「超预算」）是量完才打的、行是全的；退出码 1 也可能是中途失败，要看到表
             overBudget = status == 1 and kind == "interact" and "超预算" in open(log).read()
             rows = read_rows(sides[name], kind) if status == 0 or overBudget else []
@@ -165,20 +183,16 @@ def main(argv):
                 fail(sides[name], log, status)
             results[name] += rows
             print(f"[{i + 1}/{rounds}] {name} {seconds:.0f} 秒  负载 {os.getloadavg()[0]:.0f}  {brief(rows, kind)}", flush=True)
-    json.dump(results, open(f"{out}/rows.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(results, open(f"{out}/{kind}-rows.json", "w"), ensure_ascii=False, indent=1)
     table(results["旧"], results["新"], kind)
-    over = exceeded(collect(results["旧"], kind), collect(results["新"], kind)) if soak else []
-    if over:
-        sys.exit("长跑超出上限：" + "；".join(over))
+    return results
 
 
-def exceeded(old, new):
-    over, limits = [], SOAK_LIMIT if st.median(old[("", "instructionsM")]) else SOAK_LIMIT_BLIND
-    for (item, metric), values in new.items():
-        a, b, limit = st.median(old[(item, metric)]), st.median(values), limits.get(metric)
-        if limit and b > a * (1 + limit / 100):
-            over.append(f"{metric} {a:g} → {b:g}（{(b - a) / a * 100:+.1f}%，上限 +{limit}%）")
-    return over
+def exceeded(results, kind):
+    old, new = totals(results["旧"], kind), totals(results["新"], kind)
+    limits = SOAK_LIMIT if old["instructionsM"] else SOAK_LIMIT_BLIND
+    return [f"{kind} {metric} {old[metric]:g} → {new[metric]:g}（{(new[metric] / old[metric] - 1) * 100:+.1f}%，上限 +{limit}%）"
+            for metric, limit in limits.items() if metric in old and new[metric] > old[metric] * (1 + limit / 100)]
 
 
 if __name__ == "__main__":

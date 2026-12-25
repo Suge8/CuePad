@@ -119,6 +119,8 @@ def launch(app, derived, runs, extra):
 
 
 def scroll(app, derived, runs, extra):
+    # 对话分段排，从哪切按消息 id 的哈希（ChatSegments），哈希的种子每次启动随机：不固定的话每遍切得不一样，同一份代码的指令数能差 1.4 倍
+    os.environ["SWIFT_DETERMINISTIC_HASHING"] = "1"
     library, rows = f"{derived}/library-scroll", []
     for run in range(1, runs + 1):
         fresh(library, SEED)
