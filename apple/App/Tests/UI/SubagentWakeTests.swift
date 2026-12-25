@@ -82,13 +82,13 @@ struct SubagentWakeTests {
         rig.jump(to: due)
 
         try await rig.message(.cue, containing: "子代理那边停住了")
+        try await eventually("这一轮做完") { try await store.cueState()?.state == .known(.settled) && rig.rounds.contains { $0.wake.isSessionActivity } }
         let woke = rig.rounds.filter { $0.wake.isSessionActivity }
         #expect(woke.count == 1)
         let stalled = try #require(woke.first)
         #expect(stalled.startedAt >= due)
         #expect(stalled.sent.first?.contains("[等子代理 20 分钟没动静] 修好登录页 子代理停住（\(task.id.shortID)）（全权）：ui：bash · swift test") == true, "\(stalled.sent)")
         #expect(stalled.sent.first?.contains("[等子代理 20 分钟没动静] 修好注册页") == false, "\(stalled.sent)")
-        try await eventually("这一轮做完") { try await store.cueState()?.state == .known(.settled) }
 
         try await say("你好", in: Workspace(services: rig.services), rig)
         try await rig.message(.cue, containing: "收到：你好")
