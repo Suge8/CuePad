@@ -41,6 +41,7 @@ extension SyncCoordinator {
     guard now >= hold.notBefore else { return false }
     return switch (request, hold.fault) {
     case (.pull, .wait): false
+    case (.pull, .account) where hold.fault.accountDoubted: false
     case (.pull, _): true
     case (_, .offline), (_, .rejected): request.urgent
     // 有人在等的文件当场去取、取不到当场说：账号的毛病不知道几时好，等退避最长五分钟一个文件
@@ -63,6 +64,8 @@ extension SyncCoordinator {
       case .rejected: now + Self.rejectedPause
       }
     setHold(Hold(until: max(until, notBefore), fault: fault, notBefore: notBefore))
+    // 先按住再去认：认好了会叫各路接着走，没按住就当场又发、又回同样的错，没完没了
+    if fault.accountDoubted, !stopped { accountDoubts.yield(()) }
   }
 
   func holdFiles(_ error: any Error) {

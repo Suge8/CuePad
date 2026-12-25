@@ -76,7 +76,7 @@ actor ZonePuller {
     } catch {
       if !(error is SyncPaused) {
         let fault = await coordinator.failed(error)
-        if fault.isWait || fault.retryAfter != nil {
+        if fault.isWait || fault.accountDoubted || fault.retryAfter != nil {
           owed = true
           await coordinator.hold(fault, waiting: true)
         }

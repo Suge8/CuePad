@@ -22,6 +22,8 @@ actor SyncCoordinator {
   private var gate = AccountGate()
   nonisolated let acceptances = Broadcast<Void>()
   nonisolated let retryDue = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
+  /// 请求回没登录或受限（`SyncFault.accountDoubted`）：叫 `CloudSync` 再认一次账号。
+  nonisolated let accountDoubts = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   /// 全区扫描还欠着下一页（`ZonePuller` 每次拉取只走一页，交回时叫一声）。
   nonisolated let scanOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   var backoff = Backoff()
@@ -106,8 +108,11 @@ actor SyncCoordinator {
   nonisolated var stateUpdates: AsyncStream<SyncState> { states.stream() }
 
   var canSync: Bool {
-    !stopped && gate.opens() && ![.noAccount, .accountRestricted].contains(status)
+    !stopped && gate.opens() && !signedOut
   }
+
+  /// 只由认账号写（`accountStatus`），请求的失败不改它。
+  private var signedOut: Bool { [.noAccount, .accountRestricted].contains(status) }
 
   var stopped: Bool { needsDecision != nil || status == .outdated }
 
@@ -233,9 +238,13 @@ actor SyncCoordinator {
     guard !stopped, gate.admits(check) else { return }
     switch account {
     case .available:
-      if [.noAccount, .accountRestricted, .accountUnavailable, .accountUnconfirmed].contains(status) { facts.status = .starting }
-    case .noAccount: facts.status = .noAccount
-    case .restricted: facts.status = .accountRestricted
+      // 登着而请求说没登录：等重试成了才算好（`succeeded`），不先说成正在连接
+      let doubted = facts.holding?.fault.accountDoubted == true && status == .accountUnconfirmed
+      if signedOut || [.accountUnavailable, .accountUnconfirmed].contains(status), !doubted { facts.status = .starting }
+    case .noAccount, .restricted:
+      facts.status = account == .noAccount ? .noAccount : .accountRestricted
+      // 疑问有了答案，不再按住：登上后当场接着同步
+      if facts.holding?.fault.accountDoubted == true { progressed() }
     case .temporarilyUnavailable: facts.status = .accountUnavailable
     case .couldNotDetermine: facts.status = .accountUnconfirmed
     @unknown default: facts.status = .accountUnconfirmed
@@ -249,8 +258,12 @@ actor SyncCoordinator {
     let gate = gate
     do {
       let match = try await store.matchAccount(Data(name.utf8), key: Self.accountKey) { gate.admits(check) }
-      guard match == .switched, status != .outdated, gate.admits(check) else { return }
-      facts.status = .needsDecision(.accountSwitched)
+      guard status != .outdated, gate.admits(check) else { return }
+      switch match {
+      case .switched: facts.status = .needsDecision(.accountSwitched)
+      case .same where status == .needsDecision(.accountSwitched): facts.status = .starting
+      case .same, .recorded, nil: break
+      }
     } catch {
       guard gate.admits(check) else { return }
       failed(error)
@@ -329,7 +342,7 @@ actor SyncCoordinator {
     guard !stopped else { return fault }
     switch fault {
     case .offline: if [.idle, .starting].contains(status) { facts.status = .offline }
-    case .account(let status): facts.status = status
+    case .account(let account): if !signedOut { facts.status = account }
     case .wait: break
     case .rejected:
       report(SyncIssue.Problem(error), detail: error.diagnosis, kind: kind, recordType: recordType, recordName: recordName, reason: error.brief)

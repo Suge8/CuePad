@@ -150,6 +150,39 @@ import Testing
     await sync.stop()
   }
 
+  @Test func 换了账号又登回原来的_不用重启就接着同步() async throws {
+    let sync = try await connected()
+    await cloud.script(name: { _ in "B" })
+    changeAccount()
+    try await eventually("停下等你决定") { await sync.coordinator.status == .needsDecision(.accountSwitched) }
+    let card = try await store.createCard(body: "停着时记的")
+
+    await cloud.script()
+    changeAccount()
+    try await eventually("登回来就传出") { await cloud.inner.saved.contains(name(card)) }
+    try await eventually("回到已同步") { await sync.coordinator.state.status == .idle }
+    await sync.stop()
+  }
+
+  /// 账号登着、请求却一直回没登录：再认一次说能用，不能就此当场再拉（又回同样的错，没完没了），按退避隔开；这期间如实说 iCloud 不可用，好了自己恢复。
+  @Test func 登着而请求一直回没登录_按退避再试不连着打_好了自己恢复() async throws {
+    let sync = try await connected()
+    let card = try await store.createCard(body: "先传完，之后没有要传的")
+    #expect(await sync.send(recordNames: [name(card)]))
+    await cloud.script(pull: { _ in throw CKError(.notAuthenticated) })
+    await #expect(throws: CKError.self) { try await sync.syncNow() }
+    try await eventually("再认过一次") { await cloud.statusCalls >= 1 }
+    await quietPeriod(.seconds(2.5))
+    let (pulls, checks) = (await cloud.pullCalls, await cloud.statusCalls)
+    #expect(pulls <= 3, "拉了 \(pulls) 次")
+    #expect(checks <= pulls, "认了 \(checks) 次")
+    #expect(await sync.coordinator.state.status == .accountUnconfirmed)
+
+    await cloud.script()
+    try await eventually("没人再叫也自己恢复") { await sync.coordinator.state.status == .idle }
+    await sync.stop()
+  }
+
   @Test func 停在要你决定时_立即同步不再认账号() async throws {
     await rememberAccount()
     await cloud.script(name: { _ in "B" })

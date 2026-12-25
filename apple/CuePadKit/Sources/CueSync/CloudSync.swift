@@ -139,7 +139,7 @@ public actor CloudSync {
     await coordinator.loadToken()
     guard !generation.isOver else { return }
     let due = coordinator.retryDue.stream(), scanOwed = coordinator.scanOwed.stream(), network = NetworkReturns.stream()
-    let accountChanged = accountChanges.notifications(named: .CKAccountChanged), lapses = run.gate.lapses
+    let accountChanged = accountChanges.notifications(named: .CKAccountChanged), lapses = run.gate.lapses, doubts = coordinator.accountDoubts.stream()
     run.watchers = [
       Task { [coordinator] in
         for await _ in network {
@@ -151,6 +151,9 @@ public actor CloudSync {
       Task { for await _ in scanOwed { _ = try? await self.parts?.puller.pull() } },
       Task { [weak self] in
         for await _ in accountChanged { await self?.recheck(generation) }
+      },
+      Task { [weak self] in
+        for await _ in doubts { await self?.recheck(generation) }
       },
       Task { [weak self] in
         for await _ in lapses { await self?.recheckIfLapsed(generation) }
