@@ -28,7 +28,7 @@ actor SwitchingCloud: SimulatedCloudWrapper {
     }
 
     func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] {
-        let listed = await inner.subscriptions()
+        let listed = try await inner.subscriptions()
         await passed(.subscriptions)
         return listed
     }
