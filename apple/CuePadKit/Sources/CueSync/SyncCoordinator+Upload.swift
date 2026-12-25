@@ -121,7 +121,8 @@ extension SyncCoordinator {
     guard canSync else { throw SyncPaused() }
     guard fileUploads.insert(name).inserted else { return nil }
     do {
-      guard let record = try await record(for: recordID(name), unpulled: try await unpulledColumns()), let row = RecordMapper.row(from: record) else {
+      // 给的清单可能是早先读的：其间传完的不再传
+      guard try await !store.pendingSync(among: [name], in: [.attachments]).saves.isEmpty, let record = try await record(for: recordID(name), unpulled: try await unpulledColumns()), let row = RecordMapper.row(from: record) else {
         fileUploads.remove(name)
         return nil
       }

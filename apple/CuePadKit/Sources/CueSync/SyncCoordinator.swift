@@ -22,7 +22,7 @@ actor SyncCoordinator {
   private var gate = AccountGate()
   nonisolated let acceptances = Broadcast<Void>()
   nonisolated let retryDue = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
-  /// 请求回没登录或受限（`SyncFault.accountDoubted`）：叫 `CloudSync` 再认一次账号。
+  /// 请求说账号不可用（`SyncFault.accountDoubted`）：叫 `CloudSync` 再认一次账号。
   nonisolated let accountDoubts = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   /// 全区扫描还欠着下一页（`ZonePuller` 每次拉取只走一页，交回时叫一声）。
   nonisolated let scanOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
@@ -239,13 +239,12 @@ actor SyncCoordinator {
     guard !stopped, gate.admits(check) else { return }
     switch account {
     case .available:
-      // 登着而请求说没登录：等重试成了才算好（`succeeded`），不先说成正在连接
-      let doubted = facts.holding?.fault.accountDoubted == true && status == .accountUnconfirmed
-      if signedOut || [.accountUnavailable, .accountUnconfirmed].contains(status), !doubted { facts.status = .starting }
+      // 登着而请求说账号不可用：等重试成了才算好（`succeeded`），不先说成正在连接
+      if signedOut || accountDoubt == nil && [.accountUnavailable, .accountUnconfirmed].contains(status) { facts.status = .starting }
     case .noAccount, .restricted:
       facts.status = account == .noAccount ? .noAccount : .accountRestricted
-      // 疑问有了答案，不再按住：登上后当场接着同步
-      if facts.holding?.fault.accountDoubted == true { progressed() }
+      // 疑问有了答案：登上后当场接着同步
+      accountSettled()
     case .temporarilyUnavailable: facts.status = .accountUnavailable
     case .couldNotDetermine: facts.status = .accountUnconfirmed
     @unknown default: facts.status = .accountUnconfirmed

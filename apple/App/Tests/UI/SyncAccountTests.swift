@@ -250,6 +250,23 @@ struct SyncAccountTests {
         #expect(asked > names, "改订阅之前没认账号")
     }
 
+    @Test
+    func 停在账号换了时在系统设置里登回原来的_通知没到_回到前台自己接着传() async throws {
+        let app = start()
+        let (services, workspace) = (app.services!, Workspace(services: app.services))
+        let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
+        try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
+        await cloud.signIn("另一个账号")
+        accountChanges.post(name: .CKAccountChanged, object: nil)
+        try await eventually("要你决定") { services.syncing.state.status == .needsDecision(.accountSwitched) }
+        let waiting = try await workspace.createCard(body: "停着时记的", in: Project.defaultID)
+
+        await cloud.signIn("simulated")
+        await services.handleActivation()
+        try await eventually("接着传") { await cloud.saved.contains(name(waiting)) }
+        try await eventually("回到已同步") { services.syncing.state.status == .idle }
+    }
+
     /// 限流按设备算：推送订阅与拉取、上传守同一个重试时刻，谁被限都一样。
     @Test(arguments: [true, false])
     func 被限流时改推送开关_到点前一个请求也不发_到点后订阅照新开关改好(拉取先被限 pullFirst: Bool) async throws {

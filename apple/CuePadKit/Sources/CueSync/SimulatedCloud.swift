@@ -8,6 +8,8 @@ actor SimulatedCloud: SyncCloud {
   private var zone: [CKRecord.ID: (seq: Int, record: CKRecord)] = [:]
   private var tombstones: [CKRecord.ID: (seq: Int, recordType: String)] = [:]
   private var seq = 0
+  /// 登着别的账号时，各账号私有库里的记录
+  private var others: [String: (zone: [CKRecord.ID: (seq: Int, record: CKRecord)], tombstones: [CKRecord.ID: (seq: Int, recordType: String)])] = [:]
   private var zoneExists = true
   /// 区这一次建起时的序号：早于它的令牌是删掉的那个区给的。
   private var zoneBorn = 0
@@ -72,11 +74,11 @@ actor SimulatedCloud: SyncCloud {
   static var offline: CKError { CKError(.networkUnavailable, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]) }
 
   func signIn(_ account: String) {
+    others[self.account] = (zone, tombstones)
     self.account = account
     alertSubscriptions = [:]
     zoneExists = true
-    zone = [:]
-    tombstones = [:]
+    (zone, tombstones) = others[account] ?? ([:], [:])
     diagnostics = SideZone()
   }
 

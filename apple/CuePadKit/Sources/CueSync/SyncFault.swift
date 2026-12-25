@@ -40,8 +40,8 @@ enum SyncFault: Equatable, Sendable {
     if case .wait = self { true } else { false }
   }
 
-  /// 请求说没登录或受限：再认一次账号由它定（`SyncCoordinator.hold`），认清、重试的时刻到之前拉取也不发。
-  var accountDoubted: Bool { self == .account(.accountUnconfirmed) }
+  /// 请求说没登录、受限或账号暂时不可用：再认一次账号由它定（`SyncCoordinator.hold`），认清、重试的时刻到之前拉取也不发。
+  var accountDoubted: Bool { [.account(.accountUnconfirmed), .account(.accountUnavailable)].contains(self) }
 
   func sameKind(as other: SyncFault) -> Bool {
     switch (self, other) {

@@ -150,7 +150,7 @@ public actor CloudSync {
       Task { for await _ in due { await self.parts?.puller.due() } },
       Task { for await _ in scanOwed { _ = try? await self.parts?.puller.pull() } },
       Task { [weak self] in
-        for await _ in accountChanged { await self?.recheck(generation) }
+        for await _ in accountChanged { await self?.recheck(generation, notified: true) }
       },
       Task { [weak self] in
         for await _ in doubts { await self?.recheck(generation) }

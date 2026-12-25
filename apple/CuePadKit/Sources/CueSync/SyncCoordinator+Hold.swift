@@ -93,6 +93,18 @@ extension SyncCoordinator {
     setHold(Hold(until: hold.notBefore, fault: hold.fault, notBefore: hold.notBefore))
   }
 
+  /// 正为请求说账号不可用按住着。
+  var accountDoubt: Hold? { facts.holding.flatMap { $0.fault.accountDoubted ? $0 : nil } }
+
+  /// 账号有了请求之外的新答案（登出了、系统通知账号变了之后认好的），不再为之前的疑问按住。请求失败引来的那次认好不算：它没说明请求会成。
+  func accountSettled() { if accountDoubt != nil { progressed() } }
+
+  /// 拉成了：账号的疑问解了，下次再碰到从头数退避。别的毛病（空间满、区忙）拉得成也不说明好了，不归零。
+  func pullSucceeded() {
+    if outage?.fault.accountDoubted == true { backoff.reset() }
+    succeeded()
+  }
+
   func connected() {
     guard let hold = facts.holding, hold.fault.isOffline else { return }
     guard ContinuousClock.now >= hold.notBefore else { return setHold(Hold(until: hold.notBefore, fault: hold.fault, notBefore: hold.notBefore)) }

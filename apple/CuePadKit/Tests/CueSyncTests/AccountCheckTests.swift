@@ -183,6 +183,38 @@ import Testing
     await sync.stop()
   }
 
+  /// 只收不发的设备：每次短暂失效都自己恢复，恢复过就从头数退避，不越等越久。
+  @Test(arguments: [CKError.Code.notAuthenticated, .accountTemporarilyUnavailable])
+  func 拉取几次短暂碰到账号不可用_没人再叫也自己恢复_不越等越久(code: CKError.Code) async throws {
+    let sync = try await connected()
+    await sync.push()
+    for round in 1...3 {
+      await cloud.script(pull: { n in if n == 1 { throw CKError(code) } })
+      await #expect(throws: CKError.self) { try await sync.syncNow() }
+      let until = try #require(await sync.coordinator.facts.holding?.until)
+      #expect(until - .now <= .seconds(2), "第 \(round) 次")
+      try await eventually("自己恢复") { await sync.coordinator.state.status == .idle }
+    }
+    await sync.stop()
+  }
+
+  @Test func 请求一直回没登录_你重新验证了账号_当场接着同步不等剩下的退避() async throws {
+    let sync = try await connected()
+    await sync.push()
+    await cloud.script(pull: { _ in throw CKError(.notAuthenticated) })
+    for _ in 0..<10 { await sync.coordinator.advanceBackoff() }
+    await #expect(throws: CKError.self) { try await sync.syncNow() }
+    try await eventually("因请求失败再认过一次，仍按住") { await cloud.nameCalls == 1 }
+    #expect(await !sync.coordinator.admits(.pull))
+
+    await cloud.script()
+    let began = ContinuousClock.now
+    changeAccount()
+    try await eventually("接着同步") { await sync.coordinator.state.status == .idle }
+    #expect(ContinuousClock.now - began < .seconds(100), "剩下的退避至少 150 秒")
+    await sync.stop()
+  }
+
   @Test func 停在要你决定时_立即同步不再认账号() async throws {
     await rememberAccount()
     await cloud.script(name: { _ in "B" })
@@ -233,6 +265,10 @@ import Testing
   private func make() -> CloudSync { CloudSync(store: store, accountChanges: accountChanges) { [cloud] in cloud } }
 
   private func name(_ card: Card) -> String { card.id.uuidString.lowercased() }
+}
+
+extension SyncCoordinator {
+  fileprivate func advanceBackoff() { _ = backoff.next() }
 }
 
 extension CloudSync {
