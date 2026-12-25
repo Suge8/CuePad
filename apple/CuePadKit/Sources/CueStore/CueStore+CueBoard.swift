@@ -29,13 +29,11 @@ extension CueStore {
     guard !tasks.isEmpty else { return [] }
     let links = try CardLinks(db, around: tasks.map(\.id))
     let homes = try cards(Set(tasks.map { links.home(of: $0.id) }))
-    let lastDone = try lastCompletedSteps(of: tasks.filter { task in homes[links.home(of: task.id)].map { $0.id != task.id && $0.completedAt != nil } ?? false })
     let steps = Dictionary(grouping: try select(
       Card.self, where: "parentID IN (SELECT value FROM json_each(?)) AND todoAt IS NOT NULL AND deletedAt IS NULL AND completedAt IS NULL",
       [Self.idList(tasks.map(\.id))], orderBy: "sortKey, id"
     ), by: { $0.parentID! })
-    let fallback = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, lastDone[$0.id] ?? homes[links.home(of: $0.id)] ?? $0) })
-    let candidates = tasks.map { task in (steps[task.id] ?? []) + [fallback[task.id]!] }
+    let candidates = tasks.map { task in (steps[task.id] ?? []) + [homes[links.home(of: task.id)] ?? task] }
     let all = candidates.flatMap { $0 }
     let sessions = try sessionStates(all.compactMap(\.piSessionID), selection: SessionState.listed)
     let progress = try subtaskProgress(of: tasks.map(\.id))
@@ -51,14 +49,6 @@ extension CueStore {
       let open = leaves.dropLast().filter(\.isActive)
       return CueBoardItem(task: task, progress: progress[task.id], leaves: open.isEmpty ? [leaves.last!] : Array(open), launch: launches[task.id])
     }
-  }
-
-  private func lastCompletedSteps(of tasks: [Card]) throws -> [UUID: Card] {
-    guard !tasks.isEmpty else { return [:] }
-    let steps = try select(
-      Card.self, where: "parentID IN (SELECT value FROM json_each(?)) AND todoAt IS NOT NULL AND deletedAt IS NULL AND completedAt IS NOT NULL",
-      [Self.idList(tasks.map(\.id))], orderBy: "completedAt, sortKey, id")
-    return Dictionary(steps.compactMap { step in step.parentID.map { ($0, step) } }, uniquingKeysWith: { _, later in later })
   }
 
   private static let onBoard = "t.completedAt IS NULL AND t.archivedAt IS NULL"
