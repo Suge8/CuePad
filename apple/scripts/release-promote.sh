@@ -13,7 +13,7 @@ live="$OUT/live.xml"
 curl -fsSL -o "$live" "$FEED"
 beta="$(appcast promotable "$live" "$build")"
 read -r version url <<<"$beta"
-! promoted "$version" || { echo "$version 已经转正过（v$version），一个版本号只转正一次" >&2; exit 1; }
+! promoted "$version" || { echo "$version 已经转正过（v${version}），一个版本号只转正一次" >&2; exit 1; }
 notes="$OUT/notes.md"
 (cd "$OUT/source" && python3 "$APPLE_DIR/scripts/release-notes.py" changelog "$version") >"$notes"
 update="$OUT/${url##*/}"
@@ -22,7 +22,7 @@ curl -fsSL -o "$update" "$url"
 ditto -x -k "$update" "$OUT/promote"
 app="$OUT/promote/CuePad.app"
 [ "$(plist CFBundleVersion)" = "$build" ] && [ "$(plist CFBundleShortVersionString)" = "$version" ] \
-  || { echo "下载到的包不是 $version（$build）" >&2; exit 1; }
+  || { echo "下载到的包不是 ${version}（${build}）" >&2; exit 1; }
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
 git -C "$REPO_DIR" fetch -q origin "refs/tags/mac/$build:refs/tags/mac/$build"
@@ -58,4 +58,4 @@ wait_match "$(appcast enclosure "$check/appcast.xml" "$build")" "$update"
 wait_match "$LATEST/$DMG" "$dmg"
 wait_match "$LATEST/$ASSET.zip" "$site"
 "$APPLE_DIR/scripts/sparkle.sh" verify "$check/${update##*/}" "$check/appcast.xml"
-echo "已转正：$version（$build），https://github.com/$REPO/releases/tag/v$version；按天分批推给所有人。下一个合并前先抬版本号（project.pbxproj 的 MARKETING_VERSION）"
+echo "已转正：${version}（${build}），https://github.com/$REPO/releases/tag/v${version}；按天分批推给所有人。下一个合并前先抬版本号（project.pbxproj 的 MARKETING_VERSION）"

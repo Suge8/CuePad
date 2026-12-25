@@ -151,9 +151,10 @@ final class EndRig {
     }
 
     func runsPinned(_ pid: Int32) -> Bool {
-        var path = [CChar](repeating: 0, count: 4096)
-        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
-        return URL(filePath: String(cString: path)).resolvingSymlinksInPath().path == hosting.pinned.executable.resolvingSymlinksInPath().path
+        var path = [UInt8](repeating: 0, count: 4096)
+        let length = proc_pidpath(pid, &path, UInt32(path.count))
+        guard length > 0 else { return false }
+        return URL(filePath: String(decoding: path.prefix(Int(length)), as: UTF8.self)).resolvingSymlinksInPath().path == hosting.pinned.executable.resolvingSymlinksInPath().path
     }
 
     /// 假模型当提供方（Codex 只认配置目录里的），关掉联网的插件、应用、更新与遥测，信任工作目录。

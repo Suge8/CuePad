@@ -35,12 +35,18 @@ extension ClaudeTestbed {
     private var nestedRelease: URL { root.appending(path: "nested-release") }
 
     func finishEarlyReport(_ id: Session.ID) async throws {
+        try await reportedEarly(id)
+        try finishNested()
+    }
+
+    func reportedEarly(_ id: Session.ID) async throws {
         try await eventually("子代理交回 WAITING，只等它的后台命令") {
             guard let session = bridge.session(id: id), session.state == .delegating else { return false }
             return (try? transcript(session.sessionFile))?.recap.lastReply?.contains("WAITING") == true
         }
-        try Data().write(to: nestedRelease)
     }
+
+    func finishNested() throws { try Data().write(to: nestedRelease) }
 
     /// 子代理先交回 WAITING，名下的后台命令做完时它被叫醒再跑一次、再报 NESTED_DONE。叫醒它的通知和工具结果同在你的一条话里。
     /// auto 模式下子代理经 SubagentHandback 交报告，它只收一份：叫醒后的这一份走 SendMessage（`to: main`；按需加载的工具，先 ToolSearch 取来）。

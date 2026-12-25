@@ -85,6 +85,8 @@ nonisolated struct DebugArgs: Decodable {
     let liveActivity: Bool
     /// `-CuePadLongChat YES`：演示对话前面多 110 轮更早的来回（比 Cue 页读得到的 `CueThread.limit` 条多：来一句新的，最早那条就掉出去，同真实库）（看 Cue 页往上翻与回到上一条你说的）
     let longChat: Bool
+    /// `-CuePadLongChatMessages <条数>`（默认 600，配 `-CuePadLongChat YES`）：长对话会话 marathon 里写多少条消息（两条一轮），量打开、上翻、出字随条数怎么涨
+    let longChatMessages: Int?
     /// `-CuePadDepartures YES`（配 `-CuePadDemo YES`）：再摆出任务与会话的三种卡：事归档后又对原会话说话的、回收站里会话自己那件没写字的、被有名任务盖住空任务的（`seedDepartures`）
     let departures: Bool
     /// `-CuePadMac agents|bare|signedout`：库里写下一台 Mac「MacBook Pro」，接了 Claude Code 与 Codex，或一家都没接（bare），
@@ -95,6 +97,11 @@ nonisolated struct DebugArgs: Decodable {
     /// `-CuePadNetworkDown <秒>`（配 `-CuePadSharedCloud`）：起来后这么久当没网，到点网络回来：连云的请求以没有网络失败、路径监视器报没网（`CloudOutage` 的 path）。
     /// 门铃不经它，配 `-CuePadRelayDown YES` 才同真断网（`xc.sh fleet up mac -- -CuePadRelayDown YES -CuePadNetworkDown 120`）
     let networkDown: Double?
+    /// `-CuePadNetworkFile <文件>`（配 `-CuePadSharedCloud`）：跑着时改这台的网络与睡眠，往文件里写一行 `<序号> <词>`，序号变了就照做（`DebugHooks.followNetworkFile`）：
+    /// down 断网（连云的失败、路径监视器报没网）、up 网回来、unreachable 路径在而连不上 iCloud、reachable 又连上（路径没变过）、
+    /// switch 换网（路径变了、一直有网）、sleep 与 wake 给 App 发系统的将睡眠、醒来通知（仅 Mac）。
+    /// 门铃不经它：配 `-CuePadRelayPort` 指到自己起的、能掐断的中转
+    let networkFile: URL?
     /// `-CuePadNoAsks YES`（配 `-CuePadDemo YES`）：演示库里等你回答的会话都改成歇着、Cue 还没结束的提问都由它撤回（同 Cue 的 withdraw）
     let noAsks: Bool
     /// `-CuePadNoIdeas YES`：`-CuePadProject` 那个项目的灵感都移到回收站，看项目页没有灵感时的空态（改的是库本身，之后的画面也没有这些灵感：配一个新的 `CUEPAD_SHOT_LIBRARY`）
@@ -126,6 +133,8 @@ nonisolated struct DebugArgs: Decodable {
     /// `-CuePadRelayDown YES`：门铃连到本机一个没人听的口（`DebugRelayDrop.endpoint`），看中转连不上时同步、通话、远看怎么说；
     /// 隔离库本来没有门铃，配 `-CuePadSharedCloud`（`xc.sh fleet up … -- -CuePadRelayDown YES`）才有
     let relayDown: Bool
+    /// `-CuePadRelayPort <口>`：门铃连本机这个口上的中转（`relay/server.ts`，或它前面能掐断的转发），不连正式的；同样要配 `-CuePadSharedCloud`
+    let relayPort: Int
     /// `-CuePadReplies <N>`：Cue 把歇着的会话留给你回（待回复：会话条与看板的等你组，`seedReplies`）
     let replies: Int
     /// `-CuePadSampleCrash YES`：存几份样例诊断，设置里出现"上次崩溃"；另报两条后台停了的（一条是你在等它干活的，提示里也说）

@@ -66,7 +66,7 @@ enum CueGate: Equatable {
 
     static func of(_ services: AppServices, running: String?, name: String?) -> CueGate {
         guard services.syncing.knowsSyncedFacts else {
-            return .waiting(services.syncing.state.status.reachesMac ? String(localized: "正在从 iCloud 同步…") : String(localized: "同步恢复后再启用"))
+            return .waiting(services.syncing.state.hearsOthers ? String(localized: "正在从 iCloud 同步…") : String(localized: "同步恢复后再启用"))
         }
         guard let running else { return .open }
         return .runs(id: running, name: name ?? MacAgents.unnamed)
