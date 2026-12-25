@@ -216,6 +216,28 @@ struct SyncAccountTests {
         #expect(asked > names, "改订阅之前没认账号")
     }
 
+    /// 限流按设备算：推送订阅与拉取、上传守同一个重试时刻，谁被限都一样。
+    @Test(arguments: [true, false])
+    func 被限流时改推送开关_到点前一个请求也不发_到点后订阅照新开关改好(拉取先被限 pullFirst: Bool) async throws {
+        let app = start()
+        let services = app.services!
+        try await eventually("订阅建好") { await !cloud.alertSubscriptions.isEmpty }
+        try await eventually("连上") { services.syncing.state.status == .idle }
+        let before = Set(await cloud.alertSubscriptions.keys)
+        let throttle = Throttle(on: pullFirst ? .changes : .subscriptions)
+        await cloud.inject(pageSize: .max) { throttle.answer($0) }
+
+        if pullFirst { await services.syncing.syncNow() }
+        try await services.store.setPushAlerts(.waitingForUser, on: false)
+        if !pullFirst {
+            try await eventually("订阅被限") { if case .failed = services.syncing.state.alerts { true } else { false } }
+            await services.syncing.syncNow()
+        }
+        try await eventually("到点") { throttle.isOver }
+        #expect(throttle.early == [], "到点前到了服务器的请求")
+        if pullFirst { try await eventually("订阅照新开关改好") { Set(await cloud.alertSubscriptions.keys) != before } }
+    }
+
     @Test
     func 挂起前的认账号还在路上_回到前台另认一次() async throws {
         let clock = ManualInstant()
@@ -252,6 +274,40 @@ struct SyncAccountTests {
 
     private func name(_ card: Card) -> String { card.id.uuidString.lowercased() }
 }
+
+#if os(iOS)
+private extension SimulatedCloud.Request {
+    nonisolated var isUpload: Bool { if case .upload = self { true } else { false } }
+}
+
+/// 头一个这种请求回 429，Retry-After 之前再来的请求都算早到。
+nonisolated final class Throttle: Sendable {
+    enum Kind { case changes, subscriptions }
+    private let kind: Kind
+    private let state = Mutex<(until: ContinuousClock.Instant?, early: [String])>((nil, []))
+    var early: [String] { state.withLock { $0.early } }
+    var isOver: Bool { state.withLock { $0.until.map { ContinuousClock.now >= $0 } ?? false } }
+
+    init(on kind: Kind) { self.kind = kind }
+
+    func answer(_ request: SimulatedCloud.Request) -> SimulatedCloud.Fault? {
+        let limited = switch (kind, request) {
+        case (.changes, .changes), (.subscriptions, .subscriptions): true
+        default: false
+        }
+        return state.withLock { state in
+            guard let until = state.until else {
+                guard limited else { return nil }
+                state.until = .now + .seconds(2)
+                return .refused(CKError(.requestRateLimited, userInfo: [CKErrorRetryAfterKey: 2.0]))
+            }
+            // 改开关那一下写的库与动订阅同时发出，那次上传不算早到
+            if ContinuousClock.now < until, kind == .changes || !request.isUpload { state.early.append("\(request)") }
+            return nil
+        }
+    }
+}
+#endif
 
 /// 只给 `Foreground` 用的钟：离开前台多久由用例拨，不真等。
 nonisolated final class ManualInstant: Sendable {

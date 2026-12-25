@@ -48,10 +48,13 @@ actor SimulatedCloud: SyncCloud {
   enum Request: Sendable {
     case upload([CKRecord.ID])
     case changes
+    case subscriptions
   }
 
   enum Fault: Sendable {
     case offline
+    /// 整个请求被服务器以这个错误拒绝。
+    case refused(CKError)
     /// 服务器收下了，回复没到。
     case replyLost
     /// 这几条各以给的错误失败，其余照常。
@@ -101,6 +104,7 @@ actor SimulatedCloud: SyncCloud {
     var after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? zoneBorn
     let fault = self.fault(.changes)
     if case .offline = fault { throw Self.offline }
+    if case .refused(let error) = fault { throw error }
     guard zoneExists else { throw CKError(.zoneNotFound) }
     if after < zoneBorn { throw CKError(.changeTokenExpired) }
     switch fault {
@@ -141,6 +145,7 @@ actor SimulatedCloud: SyncCloud {
     let failing: [CKRecord.ID: CKError] =
       switch fault {
       case .offline: Dictionary(all.map { ($0, Self.offline) }, uniquingKeysWith: { $1 })
+      case .refused(let error): Dictionary(all.map { ($0, error) }, uniquingKeysWith: { $1 })
       case _ where !zoneExists: Dictionary(all.map { ($0, CKError(.zoneNotFound)) }, uniquingKeysWith: { $1 })
       case .failing(let errors): errors
       default: [:]
@@ -271,7 +276,8 @@ actor SimulatedCloud: SyncCloud {
     }
   }
 
-  func subscriptions() -> [CKSubscription.ID: CKSubscription] {
+  func subscriptions() throws -> [CKSubscription.ID: CKSubscription] {
+    if case .refused(let error) = fault(.subscriptions) { throw error }
     subscriptionsListed.append(namesAsked)
     return alertSubscriptions
   }
@@ -305,7 +311,7 @@ extension SimulatedCloudWrapper {
   func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
     await inner.uploadDiagnostics(saving: saving, deleting: deleting)
   }
-  func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { await inner.subscriptions() }
+  func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { try await inner.subscriptions() }
   func save(_ subscription: CKSubscription) async throws { await inner.save(subscription) }
   func delete(_ id: CKSubscription.ID) async throws { await inner.delete(id) }
 }
