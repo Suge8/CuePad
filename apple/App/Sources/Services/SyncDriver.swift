@@ -239,8 +239,8 @@ nonisolated extension SyncState {
     /// 收得到别的设备写的。整个请求不成的那一条拉成一次就消，还在就是没拉成；只有某条没传上、空间满时拉取照常
     var hearsOthers: Bool {
         switch status {
-        case .starting, .idle, .quotaExceeded: true
-        case .failed: !issues.contains { $0.kind == .request }
+        case .starting, .idle: true
+        case .failed, .quotaExceeded: !issues.contains { $0.kind == .request }
         default: false
         }
     }

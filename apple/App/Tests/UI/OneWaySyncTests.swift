@@ -17,6 +17,7 @@ struct OneWaySyncTests {
         let inner: SimulatedCloud
         private var refusal: CKError?
         private var refused: Set<String>?
+        private var pullError: CKError?
         private var down = false
         private var stalled = false
 
@@ -24,11 +25,13 @@ struct OneWaySyncTests {
 
         /// `only` 没给时每条都拒收
         func refuse(_ error: CKError.Code, only names: Set<String>? = nil) { (refusal, refused) = (CKError(error), names) }
+        func failPulls(_ error: CKError) { pullError = error }
         func setDown(_ down: Bool) { self.down = down }
         func setStalled(_ stalled: Bool) { self.stalled = stalled }
 
         func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
             if down { throw CKError(.networkFailure) }
+            if let pullError { throw pullError }
             return try await inner.changes(since: token, keys: keys)
         }
 
@@ -123,6 +126,16 @@ struct OneWaySyncTests {
         await line.setDown(true)
         await services.syncing.syncNow()
         try await reads(status, "说连不上") { $0.contains("连不上") }
+        await finish()
+    }
+
+    @Test func 空间满时_拉取一直被拒_页头说空间不足_不停着旧的数() async throws {
+        try await fillUp()
+        await line.failPulls(CKError(.serverRejectedRequest))
+        await services.syncing.syncNow()
+        try await eventually("拉取被拒") { services.syncing.state.issues.contains { $0.kind == .request } }
+
+        try await reads(CueStatusLine(tally: true, font: .system(size: 24)), "说空间不足") { $0.contains("空间不足") }
         await finish()
     }
 
