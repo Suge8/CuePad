@@ -24,8 +24,8 @@ struct WaitAnswer: View {
     @State private var host = WindowHandle()
     #endif
 
-    /// 点下去、库里还看不到的这一下。库里最新的作答一换（换上来的是它，或是它没成之后在回复框里又写的一次）就丢掉，从此只看库里的。
-    /// 不留着它比请求号：作答的记录了结一分钟后就清掉（`DeliveryExecutor.retention`），编号会比回原样，丢过的又算数。
+    /// 点下去、库里还看不到的这一下。库里来了新的一次作答（就是它，或是它没成之后在回复框里又写的一次）就丢掉，从此只看库里的。
+    /// 作答的记录了结一分钟后就清掉（`DeliveryExecutor.retention`）：旧的到期不算来了新的；也不能留着它去比请求号，号会比回原样，丢过的又算数。
     private struct Pending {
         let value: AnswerValue
         var error: String?
@@ -87,7 +87,7 @@ struct WaitAnswer: View {
     private func takesAnswers(_ card: some View) -> some View {
         card
             .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
-            .onChange(of: request?.id) { pending = nil }
+            .onChange(of: request?.id) { _, latest in if latest != nil { pending = nil } }
         #if os(macOS)
             .focusable()
             .focusEffectDisabled()
