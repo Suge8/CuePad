@@ -107,16 +107,16 @@ extension SyncCoordinator {
 
   func noteWaiting(_ fault: SyncFault, _ error: any Error) {
     guard fault != .rejected, !stopped else { return }
-    if let outage, outage.fault.sameKind(as: fault) { return }
-    outage = (fault, .now)
+    if let outage = facts.outage, outage.fault.sameKind(as: fault) { return }
+    facts.outage = (fault, .now)
     let wait = fault.retryAfter.map { "服务器要求 \(String(format: "%.1f", $0.seconds)) 秒后再试" }
       ?? "下一次触发或退避到点再试"
     Self.syncLog.notice("同步进入等待：\(fault.label, privacy: .public)，\(wait, privacy: .public)。原因：\(error.brief, privacy: .public)")
   }
 
   func noteRecovered() {
-    guard let outage else { return }
-    self.outage = nil
+    guard let outage = facts.outage else { return }
+    facts.outage = nil
     let lasted = (ContinuousClock.now - outage.began).seconds
     Self.syncLog.notice("同步恢复：\(outage.fault.label, privacy: .public)，持续了 \(lasted, format: .fixed(precision: 1), privacy: .public) 秒")
   }
@@ -141,7 +141,7 @@ extension SyncCoordinator {
 
   func clearHolds() {
     backoff.reset()
-    outage = nil
+    facts.outage = nil
     release()
     facts.filesHeldUntil = nil
     quotaTimer?.cancel()

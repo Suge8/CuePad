@@ -1,0 +1,129 @@
+#if os(macOS)
+import CloudKit
+import CueStore
+@testable import CueSync
+import CueTestSupport
+import Foundation
+import SwiftUI
+import Testing
+@testable import CuePad
+
+/// 传不出去、收得到是两件事：iCloud 空间满时上传不成、拉取照常；一条被服务器拒收时别的照传。
+@MainActor
+@Suite(.releasesLibraries)
+struct OneWaySyncTests {
+    /// 只有这台连 iCloud 会出毛病，另一台 Mac 直接连 `inner`。
+    actor Line: SimulatedCloudWrapper {
+        let inner: SimulatedCloud
+        private var refusal: CKError?
+        private var refused: Set<String>?
+        private var down = false
+        private var stalled = false
+
+        init(_ inner: SimulatedCloud) { self.inner = inner }
+
+        /// `only` 没给时每条都拒收
+        func refuse(_ error: CKError.Code, only names: Set<String>? = nil) { (refusal, refused) = (CKError(error), names) }
+        func setDown(_ down: Bool) { self.down = down }
+        func setStalled(_ stalled: Bool) { self.stalled = stalled }
+
+        func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
+            if down { throw CKError(.networkFailure) }
+            return try await inner.changes(since: token, keys: keys)
+        }
+
+        func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
+            while stalled { try await Task.sleep(for: .milliseconds(20)) }
+            if down { throw CKError(.networkFailure) }
+            guard let refusal else { return await inner.upload(saving: saving, deleting: deleting) }
+            let turnedAway = { (id: CKRecord.ID) in self.refused?.contains(id.recordName) ?? true }
+            var sent = await inner.upload(saving: saving.filter { !turnedAway($0.recordID) }, deleting: deleting.filter { !turnedAway($0) })
+            sent.failedSaves += saving.filter { turnedAway($0.recordID) }.map { ($0, refusal) }
+            sent.failedDeletes += deleting.filter(turnedAway).map { ($0, refusal) }
+            return sent
+        }
+    }
+
+    let cloud: SimulatedCloud
+    let line: Line
+    let app: TestApp
+    var services: AppServices { app.services }
+    let workspace: Workspace
+    /// Cue 值班的另一台 Mac，跑着会话 atlas
+    let mac: Fixture
+    let macSync: CloudSync
+    private let following: Task<Void, Never>
+
+    init() async throws {
+        let cloud = SimulatedCloud([.peerFloor(CueStore.peerFloor)]), line = Line(cloud)
+        (self.cloud, self.line) = (cloud, line)
+        app = TestApp(sync: .built { CloudSync(store: $0) { line } })
+        workspace = Workspace(services: app.services)
+        mac = try Fixture(host: "mac-b")
+        macSync = CloudSync(store: mac.store) { cloud }
+
+        _ = try await mac.store.recordMacAgents(host: "mac-b", name: "Studio", [MacAgent(kind: .pi, model: nil, models: [])])
+        try await mac.store.recordMacPresence(host: "mac-b", bootID: TestBoot.id) { true }
+        _ = try await mac.store.updateCueProfile {
+            $0.hostID = "mac-b"
+            $0.enabledAt = .now
+        }
+        try await mac.store.runtimeRecorder(on: "mac-b", boot: TestBoot.id, minInterval: .zero, timing: .system)
+            .update(sessionID: "atlas", state: .settled, title: "atlas", hosted: true)
+        await macSync.start()
+        try await macSync.syncNow()
+        await macSync.push()
+
+        let workspace = workspace, services = app.services!
+        following = Task { await workspace.followCue() }
+        services.startSync()
+        services.startSpeechClock()
+        services.startSessionFeed()
+        try await eventually("读到另一台 Mac 上的 Cue") {
+            await services.syncing.syncNow()
+            return workspace.cue.hostID == "mac-b" && services.syncing.state.status == .idle && services.sessionFeed.live.contains { $0.state.sessionID == "atlas" }
+        }
+    }
+
+    private func finish() async {
+        following.cancel()
+        await macSync.stop()
+    }
+
+    private func fillUp() async throws {
+        await line.refuse(.quotaExceeded)
+        _ = try await workspace.createCard(body: "传不上去的", in: Project.defaultID)
+        try await eventually("空间满") { services.syncing.state.status == .quotaExceeded }
+    }
+
+    private func reads(_ view: some View, _ what: String, until ready: (String) -> Bool) async throws {
+        var shown = ""
+        do {
+            try await eventually(what) {
+                // 每次新开一扇：窗口不上屏，画过之后的转场不往下走
+                let window = try ShownWindow(view.padding(24).modifier(PaletteProvider()).environment(workspace).environment(services).environment(PanelHost()))
+                defer { window.close() }
+                shown = try window.text()
+                return ready(shown)
+            }
+        } catch { Issue.record("\(what)：画着「\(shown)」") }
+    }
+
+    @Test func 空间满时_那台Mac关了_说它没开也不往那发_断网后说连不上() async throws {
+        try await fillUp()
+        try await mac.store.recordMacPresence(host: "mac-b", bootID: TestBoot.id) { false }
+        await macSync.push()
+        await services.syncing.syncNow()
+
+        let status = CueStatusLine(font: .system(size: 24))
+        try await reads(status, "说那台没开") { $0.contains("Studio") && $0.contains("没开") }
+        let atlas = try #require(services.sessionFeed.live.first { $0.state.sessionID == "atlas" }).state
+        await #expect { try await services.rename(atlas, to: "新名字") } throws: { "\($0.localizedDescription)".contains("没开") }
+
+        await line.setDown(true)
+        await services.syncing.syncNow()
+        try await reads(status, "说连不上") { $0.contains("连不上") }
+        await finish()
+    }
+}
+#endif
