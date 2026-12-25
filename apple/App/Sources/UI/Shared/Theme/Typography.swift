@@ -59,6 +59,10 @@ enum Typography {
     static let quotaNumber = ui(28, .bold)
     static let quotaReading = ui(22, .bold)
     static let menuBarCount = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+    /// 占住一大块的等你的卡上要你定的那一句（`BoardWaitGreat`），放不下依次退到标题、正文。
+    static let ask = ui(24, .bold)
+    private nonisolated static let greatSize: CGFloat = 72
+    static let great = ui(greatSize, .bold)
     #else
     static let body = ui(.body)
     static let bodyBold = ui(.body, .bold)
@@ -106,6 +110,10 @@ enum Typography {
     static let gaugeNumber = Font.system(.body, design: .rounded, weight: .semibold).monospacedDigit()
     static let quotaNumber = ui(.title, .bold)
     static let quotaReading = ui(.title2, .bold)
+    static let ask = ui(.title, .bold)
+    private nonisolated static let greatSize: CGFloat = 96
+    /// 总览顶上的大数：已经大到不用跟着动态字体放大，跟着放大会把旁边的字挤出屏。
+    static let great = ui(fixed: greatSize, .bold)
     static let codeUIFont = UIFont.monospacedSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
     #endif
 
@@ -124,6 +132,8 @@ enum Typography {
     #endif
 
     static let taskLineSpacing: CGFloat = 5
+    /// 大数自己的高（数字的高约是字号的七成）：行高里圆体-简上下还各空着三成多，照行高排的话大数上下多出六十多点。
+    nonisolated static var greatHeight: CGFloat { greatSize * 0.7 }
     static let editorHeadingSpacing: CGFloat = 10
 
     /// 界面字只有两档（圆体-简只有常规与粗）。

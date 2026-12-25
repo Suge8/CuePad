@@ -41,6 +41,8 @@ enum InteractionBench {
         "侧栏展开": (28, 2),
         "Cue 收起": (28, 2),
         "Cue 放回": (28, 2),
+        "Cue 翻到对话": (28, 2),
+        "Cue 翻回等你": (28, 2),
         "看板→会话": (90, 2),
         "会话→看板": (28, 2),
         "展开 Cue 面板": (28, 2),
@@ -216,6 +218,10 @@ enum InteractionBench {
                 await step("侧栏展开") { NSApp.sendAction(#selector(AppDelegate.toggleCueSidebar(_:)), to: nil, from: nil) }
                 await step("Cue 收起") { workspace.services.settings.cueOpen = false }
                 await step("Cue 放回") { workspace.services.settings.cueOpen = true }
+            }
+            for _ in 0..<2 {
+                await step("Cue 翻回等你") { workspace.cue.turn(to: .hold) }
+                await step("Cue 翻到对话") { workspace.cue.turn(to: .talk) }
             }
         }
         await measureBoard(workspace, sessions: sessions, only: only, step: step)

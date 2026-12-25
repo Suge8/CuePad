@@ -73,7 +73,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     func receive(_ userInfo: [AnyHashable: Any]) {
         switch AlertRoute(userInfo: userInfo) {
         case .session(let tap): services?.pendingDeepLink = .session(tap.sessionState)
-        case .cue: services?.pendingDeepLink = .cue
+        case .cue: services?.pendingDeepLink = .cueSaid
         case .quota: break
         case nil: return
         }

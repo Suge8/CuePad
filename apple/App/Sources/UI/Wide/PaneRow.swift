@@ -51,22 +51,20 @@ struct PaneRow: View {
 
     var body: some View {
         let before = focus.before(sizes)
-        let under = sizes.split ? 0 : sizes.cue
         ZStack(alignment: .topLeading) {
             ForEach(items) { item in
                 let leading = item.index == 0
                 let origin = item.inSlot ? sizes.origin(item.index, window: window) : window
                 let left = item.inSlot ? nil : item.pane.flatMap { before?.spans[WideMetrics.Piece($0)] }
-                let width = left?.width ?? sizes.width(item.index) + (leading ? under : 0)
+                let width = left?.width ?? sizes.width(item.index)
                 let grew = before.map { $0.widths.count < sizes.widths.count } == true && item.index == sizes.widths.count - 1
                 WideColumnHost(
-                    slot: item.placed ? .pane(Workspace.Column(index: item.index)) : nil, focus: focus, origin: origin, width: width, shape: sizes.shape,
-                    hidden: !item.placed || (leading ? sizes.fill : origin >= window), under: leading ? under : 0,
+                    slot: item.placed ? .pane(Workspace.Column(index: item.index)) : nil, focus: focus, origin: origin, width: width, top: sizes.margin, shape: sizes.shape,
+                    hidden: !item.placed || (leading ? sizes.fill : origin >= window), rounds: item.inSlot ? sizes.rounds(item.index) : (true, true),
                     arrival: before.map { .init(before: $0.shape, edge: grew ? window : nil, swaps: item.placed && item.pane?.page == nil && workspace.leaving.contains { $0.under == item.index }) }
                 ) {
                     PaneColumn(pane: item.pane, index: item.index, placed: item.placed)
                         .environment(\.headInset, inset(item.index))
-                        .environment(\.underCue, leading ? under : 0)
                         .environment(\.capsuleHandoff, handoff(item))
                         .environment(\.paneCapsules, focus.capsules)
                         #if os(macOS)
@@ -74,7 +72,7 @@ struct PaneRow: View {
                         #endif
                 }
                 .frame(width: width)
-                .padding(.leading, origin)
+                .padding(.leading, origin).padding(.vertical, sizes.margin)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 #if os(iOS)
                 .reachesWindowBottom()
@@ -92,7 +90,6 @@ private struct PaneColumn: View {
     let index: Int
     let placed: Bool
     @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
 
     var body: some View {
         let column = Workspace.Column(index: index)
@@ -111,9 +108,6 @@ private struct PaneColumn: View {
             case .page?, nil: PageLayer(column: workspace.pageHost)
             }
             if placed, column == workspace.pageHost { CoverLayer() }
-        }
-        .overlay(alignment: .leading) {
-            if placed, index > 0, workspace.liveFill == nil { palette.hair.frame(width: 1).ignoresSafeArea().allowsHitTesting(false) }
         }
         .ignoresSafeArea(.container, edges: .top)
     }

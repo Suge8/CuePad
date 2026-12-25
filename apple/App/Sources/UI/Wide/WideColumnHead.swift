@@ -25,6 +25,8 @@ struct WideColumnHead: View {
 
     @ViewBuilder private func title(_ page: Route) -> some View {
         switch page {
+        case .lane(let lane):
+            PaneTitle(crumb: .init(title: String(localized: "进展")) { workspace.select(.progress) }, title: lane.title, handle: .page(page), close: close, tools: { LaneTools(column: lane) })
         case .project(let id):
             if let project = workspace.catalog?.project(id) {
                 PaneTitle(crumb: shelf, title: project.shownName, handle: .page(page), close: close, menu: {

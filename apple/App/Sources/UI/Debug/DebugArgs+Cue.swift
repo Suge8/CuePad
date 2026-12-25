@@ -7,6 +7,8 @@ nonisolated struct CueArgs: Decodable, DebugArgGroup {
     let cycleSeconds: Double?
     /// `-CuePadCueDraft <文字>`（配 cue 画面）：Cue 的输入框里先有这句草稿
     let draft: String?
+    /// `-CuePadCueFace hold|talk`（配 cue 画面）：Cue 页先看举着的那几件，还是对话；不给时照规矩定（`CueWatch.arriving`）
+    let face: String?
     /// `-CuePadCueFocus YES`（配 cue 画面）：Cue 页的输入框一出现就聚焦
     let focus: Bool
     /// `-CuePadCueNow <hearing|failed|woke|delegating|asks|done|doneExpiring|afterDone|crowded|quiet|away|four|fourAsks|fourWorking|awayBusy|busy|reply>`：Cue 此刻钉成这份样例，页头、侧栏、小组件与实时活动都按它画

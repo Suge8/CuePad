@@ -54,6 +54,9 @@ struct WideMetrics {
 
     let rail: CGFloat
     let railFits: Bool
+    /// 几块离窗口的上沿、下沿与右沿多远。会话条在时它们是浮在天上的纸，四周露一圈天；会话条收起时铺到窗边：红绿灯与开合钮落在最左那块上，
+    /// 同它的栏头是一条线（浮着时栏头随纸往下让了这一截，红绿灯的高由系统定、挪不动）。
+    let margin: CGFloat
     let main: CGFloat
     let cue: CGFloat
     /// 看得见的几块，从左到右（窗口窄时最右的藏起，至少一块）。
@@ -66,6 +69,8 @@ struct WideMetrics {
     /// 主区：会话条右沿到 Cue 栏左沿。新会话、新任务这类长开的输入卡在这里居中、离顶 `inputTop`，两端同一处，不压到两栏上。
     var mainInsets: EdgeInsets { EdgeInsets(top: 0, leading: rail, bottom: 0, trailing: cue) }
     static let inputTop: CGFloat = 0.22
+    /// 露在纸与纸、纸与窗边之间的那一道天
+    static let gap = Spacing.item
 
     var kinds: [Kind] { order.map(\.kind) }
     var split: Bool { order.count > 1 }
@@ -75,14 +80,18 @@ struct WideMetrics {
         guard index < widths.count else { return window }
         guard index > 0 else { return rail }
         if fill { return order[index] == .preview ? 0 : window }
-        return edge(after: index - 1)
+        return rail + widths.prefix(index).reduce(0, +) + Self.gap * CGFloat(index)
     }
-
-    func edge(after index: Int) -> CGFloat { rail + widths.prefix(index + 1).reduce(0, +) }
 
     func width(_ index: Int) -> CGFloat {
         guard index < widths.count else { return (main / 2).rounded() }
-        return fill && index > 0 ? main : widths[index]
+        return fill && index > 0 ? window : widths[index]
+    }
+
+    /// 第 `index` 块左右两边的角圆不圆：挨着天的那边圆，贴着窗边的那边由窗口自己裁。
+    func rounds(_ index: Int) -> (leading: Bool, trailing: Bool) {
+        guard !fill else { return (false, false) }
+        return (margin > 0 || index > 0, margin > 0 || index < widths.count - 1 || cue > 0)
     }
 
     struct Shape: Equatable {
@@ -117,19 +126,21 @@ struct WideMetrics {
         window = width
         let wanted = (navigation?.panes ?? workspace.panes).map(Piece.init)
         var shown = max(1, wanted.count)
-        while shown > 1, wanted.prefix(shown).map(\.kind.narrowest).reduce(0, +) > width { shown -= 1 }
+        while shown > 1, wanted.prefix(shown).map(\.kind.narrowest).reduce(0, +) + Self.gap * CGFloat(shown - 1) > width { shown -= 1 }
         order = wanted.isEmpty ? [.page] : Array(wanted.prefix(shown))
         let kinds = order.map(\.kind)
         fill = kinds.contains(.preview) && workspace.liveFill != nil
         let narrowest = kinds.map(\.narrowest).reduce(0, +)
         railFits = width >= Self.railThreshold(kinds)
         rail = workspace.sidebarOpen && railFits && !fill ? Chrome.rail : 0
-        cueFits = shown == 1 && width >= rail + narrowest + Self.cue
+        margin = rail > 0 ? Self.gap : 0
+        cueFits = shown == 1 && width >= rail + margin + narrowest + Self.cue
         cue = workspace.services.settings.cueOpen && cueFits ? Self.cue : 0
-        main = max(0, width - rail - cue)
+        let gaps = Self.gap * CGFloat(shown - 1)
+        main = max(0, width - rail - (cue > 0 ? cue : margin) - gaps)
         widths = Self.widths(main: main, kinds: kinds, fractions: workspace.paneShares.fractions(kinds))
-        let spare = max(0, width - narrowest)
-        room = min(WideNavigation.maxPanes, shown + Int(spare / Self.session))
+        let spare = max(0, width - narrowest - gaps)
+        room = min(WideNavigation.maxPanes, shown + Int(spare / (Self.session + Self.gap)))
     }
 
     static func widths(main: CGFloat, kinds: [Kind], fractions: [CGFloat]) -> [CGFloat] {
@@ -150,10 +161,8 @@ struct WideMetrics {
         return widths
     }
 
-    static func boardLead(_ inset: EdgeInsets) -> CGFloat { inset.leading + Spacing.item + Chrome.control - BoardCardMetrics.inset }
-
     /// 这几块都摆得下、会话条也放得下的最窄窗口。
-    static func railThreshold(_ kinds: [Kind]) -> CGFloat { Chrome.rail + kinds.map(\.narrowest).reduce(0, +) }
+    static func railThreshold(_ kinds: [Kind]) -> CGFloat { Chrome.rail + kinds.map { $0.narrowest + gap }.reduce(0, +) }
 
     static func railThreshold(of panes: [WideNavigation.Pane]) -> CGFloat { railThreshold(panes.map { Piece($0).kind }) }
 }

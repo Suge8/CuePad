@@ -10,7 +10,8 @@ enum Chrome {
     static let toggle: CGFloat = 88
     static func headLead(rail: CGFloat) -> CGFloat { rail > 0 ? Spacing.page : toggle + ControlSize.compact.height + Spacing.item }
     #else
-    static let band: CGFloat = 44
+    /// 纸顶上放栏头的那一排：胶囊上下各离纸边一截；与 Cue 那一栏的页头一样高，两处的字在一条线上。
+    static let band: CGFloat = FloatingHeaderLayout.root
     static let lead: CGFloat = Spacing.inset
     static func headLead(rail: CGFloat) -> CGFloat { rail > 0 ? Spacing.page : lead + 2 * (control + Spacing.item) }
     #endif

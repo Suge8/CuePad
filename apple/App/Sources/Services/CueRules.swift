@@ -71,6 +71,8 @@ nonisolated struct CueDigest: Equatable, Sendable {
     /// Cue 所在的 Mac 关了手机遥控（`RemoteControl`）：别的设备上对它说的话它收不到。
     var remoteOff = false
     var lastYou: LastYou?
+    /// 你最后说的那句有着落了（`CueStore.cueTalkSettled`）
+    var settled = false
     var state: CueState?
     var woke: Woke?
     var done: [CueBoardItem]
@@ -108,6 +110,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
             hostUntil: try profile?.activeHost.flatMap { try store.macOnlineUntil($0) },
             remoteOff: try profile?.activeHost.map { try store.remoteOffMac($0) != nil } ?? false,
             lastYou: try store.cueLastYou().map { LastYou(id: $0.id, said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer) },
+            settled: try store.cueTalkSettled(),
             state: try store.cueState(),
             woke: try store.cueWaking().map { row in
                 var seen = Set<String>()

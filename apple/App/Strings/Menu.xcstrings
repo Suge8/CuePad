@@ -1425,6 +1425,22 @@
         }
       }
     },
+    "添加任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加任务"
+          }
+        }
+      }
+    },
     "添加灵感" : {
       "localizations" : {
         "en" : {

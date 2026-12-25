@@ -24,7 +24,7 @@ enum NarrowTab: Int, CaseIterable, Codable {
 
 /// 手机的导航：底部几格，每格一摞自己推入的页（`stacks`，根页由格定），换格不动别的格停在哪。
 /// 在页里点开的推在眼前这一格上，返回就回到点它的那一页（`push`）；从外面点进来的（通知、灵动岛、链接）与侧栏里的项目去它的家（`select`）：
-/// 会话在 Cue 那一格、项目页在项目那一格，那一摞换成只有它。同宽屏，一个会话、一个项目只在一处：在这一格打开，别的格里开着的那一页就收走。
+/// 会话在 Cue 那一格、项目页在项目那一格、看板的一列在进展那一格，那一摞换成只有它。同宽屏，一个会话、一个项目只在一处：在这一格打开，别的格里开着的那一页就收走。
 /// 边聊边看的那条灵感（`dock`）跟着 Cue 那一摞走。侧栏（`sidebarOpen`）从左边拉出来、盖在这几格上，去了别处就收起。
 struct NarrowNavigation: Equatable, Codable {
     private(set) var tab = NarrowTab.cue
@@ -89,6 +89,7 @@ struct NarrowNavigation: Equatable, Codable {
         switch route {
         case .session: .cue
         case .project: .projects
+        case .lane: .progress
         default: nil
         }
     }
@@ -310,7 +311,7 @@ extension Workspace {
     var shownPane: NavigationPane? {
         switch pageRoute ?? mainRoute {
         case .shelf, .project: .projects
-        case .progress: .progress
+        case .progress, .lane: .progress
         default: nil
         }
     }
@@ -336,7 +337,7 @@ extension Workspace {
     func remember(_ route: Route) {
         switch route {
         case .project, .shelf: services.settings.navigationPane = .projects
-        case .progress: services.settings.navigationPane = .progress
+        case .progress, .lane: services.settings.navigationPane = .progress
         default: break
         }
     }

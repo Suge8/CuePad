@@ -292,7 +292,6 @@ struct HeadTool: View {
 
 extension EnvironmentValues {
     @Entry var headInset = EdgeInsets(top: 0, leading: Spacing.page, bottom: 0, trailing: Spacing.page)
-    @Entry var underCue: CGFloat = 0
     @Entry var capsuleHandoff: CapsuleHandoff?
     @Entry var paneCapsules: PaneCapsules?
 }

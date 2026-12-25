@@ -21,6 +21,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     let inset: CGFloat
     let follow: Binding<ChatFollow>
     let holding: Bool
+    let below: (() -> Void)?
     let reading: ChatReading
     private let content: Content
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -36,13 +37,14 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     @State var lift = ContentLift()
 
     init(
-        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, holding: Bool, reading: ChatReading,
+        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, holding: Bool, below: (() -> Void)?, reading: ChatReading,
         @ViewBuilder content: () -> Content
     ) {
         self.followKey = followKey
         self.readingWidth = readingWidth
         self.inset = inset
         self.holding = holding
+        self.below = below
         self.reading = reading
         self.follow = follow
         self.content = content()
@@ -79,10 +81,13 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     .contentMargins(.top, -ChatLayout.edge, for: .scrollIndicators)
                     .contentMargins(.bottom, bottomInset - ChatLayout.edge, for: .scrollIndicators)
                     #endif
+                    .pulledPast(.bottom, below)
                     .onScrollPhaseChange { _, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
                         if follow.wrappedValue.scrolling != scrolling { follow.wrappedValue.scrolling = scrolling }
                     }
+                    // 手指还按着就撤掉了（Cue 页拉过头换到另一面）：停下的那一下不再报来
+                    .onDisappear { if follow.wrappedValue.scrolling { follow.wrappedValue.scrolling = false } }
                     .onScrollGeometryChange(for: Reading.self) { geometry in
                         // 可见区底边 = 偏移 + 顶部 inset + 容器高（containerSize 已扣掉上下 inset）
                         let read = geometry.contentOffset.y + geometry.contentInsets.top

@@ -143,11 +143,12 @@ final class WideColumnSlide {
     }
 
     private let apply: (_ hidden: Bool) -> Void
-    private var previous: (origin: CGFloat, width: CGFloat, shape: WideMetrics.Shape, leading: Bool)?
+    private var previous: (origin: CGFloat, width: CGFloat, top: CGFloat, shape: WideMetrics.Shape)?
     private var sequence = 0
     private var sliding: Int?
     private var hidden = false
     private var hidesWhenLanded = false
+    private var corners: (layer: CALayer, mask: CACornerMask)?
     private var pending: (positions: WideSlide.Positions, key: String, passes: Int)?
     var awaitsLayout: Bool { pending != nil }
     /// 页排几次才齐：Mac 的页在一个托管视图里，排一次就齐；iPad 的会话页在导航栈里另有一个托管视图，下一次提交才摆到层上（`WideColumnController.lastLayout`）。
@@ -162,12 +163,12 @@ final class WideColumnSlide {
         self.apply = apply
     }
 
-    /// `leading`：这一块在最左。会话条收起时它的左缘一下到位、里面的内容从原处滑过去，不整块平移。
-    func move(_ layer: CALayer, page: CALayer, origin: CGFloat, width: CGFloat, shape: WideMetrics.Shape, leading: Bool = false, arrival: Arrival? = nil) {
-        defer { previous = (origin, width, shape, leading) }
+    /// `top`：离窗口上沿多远（`WideMetrics.margin`），会话条开合时整排一起上下让一点。`leading`：这一块在最左。
+    func move(_ layer: CALayer, page: CALayer, origin: CGFloat, width: CGFloat, top: CGFloat, shape: WideMetrics.Shape, leading: Bool = false, arrival: Arrival? = nil) {
+        defer { previous = (origin, width, top, shape) }
         if previous == nil, let arrival {
             guard let edge = arrival.edge else { return arrival.swaps ? WideSlide.fadeIn(layer, key: "wide.appear") : WideSlide.appear(layer, key: "wide.appear") }
-            previous = (edge, width, arrival.before, false)
+            previous = (edge, width, top, arrival.before)
         } else if arrival?.swaps == true, hidden || hidesWhenLanded {
             // 连点时点回还垫在底下的那一块：同新来的一样盖上去淡入，不一下跳到最上
             WideSlide.fadeIn(layer, key: "wide.appear")
@@ -181,20 +182,32 @@ final class WideColumnSlide {
         defer { CATransaction.commit() }
         // 自己没挪的块也等这一排滑完才算落定：页被新开的会话盖住时，要等它淡入完才藏起（`park`）
         WideSlide.hold(layer, key: "wide.hold.\(turn)")
-        let distance = previous.origin - origin
-        let edge: CGFloat
-        if leading, previous.leading, shape.rail < previous.shape.rail {
-            WideSlide.slide(layer, "bounds.origin.x", by: -distance, key: "wide.\(turn)")
-            edge = previous.width + distance - width
-        } else {
-            WideSlide.translate(layer, by: distance, key: "wide.\(turn)")
-            edge = previous.width - width
-        }
+        WideSlide.translate(layer, by: previous.origin - origin, key: "wide.\(turn)")
+        WideSlide.slide(layer, "transform.translation.y", by: (previous.top - top) * Self.down, key: "wide.top.\(turn)")
+        let edge = previous.width - width
         WideSlide.slide(layer, "bounds.size.width", by: edge, key: "wide.edge.\(turn)")
         WideSlide.slide(layer, "position.x", by: layer.anchorPoint.x * edge, key: "wide.edge.anchor.\(turn)")
         if !(hidden && !leading), previous.width != width || leading {
             pending = (WideSlide.Positions(page), "wide.page.\(turn)", Self.layoutPasses)
         }
+    }
+
+    /// 屏幕上往下是层坐标的哪一头
+    #if os(macOS)
+    private static let down: CGFloat = -1
+    #else
+    private static let down: CGFloat = 1
+    #endif
+
+    /// 纸的哪几个角是圆的（`WideMetrics.rounds`）。往窗边贴过去的那一路仍是圆的，贴上了才变方、交给窗口裁。
+    func round(_ layer: CALayer, _ sides: (leading: Bool, trailing: Bool)) {
+        var mask: CACornerMask = []
+        if sides.leading { mask.formUnion([.layerMinXMinYCorner, .layerMinXMaxYCorner]) }
+        if sides.trailing { mask.formUnion([.layerMaxXMinYCorner, .layerMaxXMaxYCorner]) }
+        corners = (layer, mask)
+        layer.cornerRadius = Radius.sheet
+        layer.cornerCurve = .continuous
+        layer.maskedCorners = sliding == nil ? mask : mask.union(layer.maskedCorners)
     }
 
     func laidOut(_ page: CALayer) {
@@ -215,6 +228,7 @@ final class WideColumnSlide {
         guard sliding == turn else { return }
         sliding = nil
         pending = nil
+        if let corners { corners.layer.maskedCorners = corners.mask }
         guard hidesWhenLanded else { return }
         hidesWhenLanded = false
         hidden = true

@@ -151,7 +151,7 @@ struct NoticeCapsule: View {
     /// 没有去处时不是按钮：停用的按钮整块压淡，字只剩一半深，键盘也不该停在点了没反应的东西上。
     @ViewBuilder private func message(inset: CGFloat, trailing: CGFloat? = nil) -> some View {
         let label = HStack(spacing: Spacing.glyph) {
-            Label { Text(notice.text).contentTransition(.opacity) } icon: {
+            Label { Text(unwidowed: notice.text).contentTransition(.opacity) } icon: {
                 Group {
                     if let status = notice.status { StateDot(shown: SessionShown(status: status)) } else { Image(notice.tone.icon).readerHidden(true) }
                 }

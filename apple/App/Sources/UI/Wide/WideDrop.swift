@@ -151,7 +151,8 @@ struct WideDropFeedback: View {
     @State private var last: WideMetrics.Span?
 
     var body: some View {
-        let span = workspace.dropTarget.flatMap { WideMetrics(width: window, workspace: workspace, navigation: $0.next).spans[WideMetrics.Piece($0.pane)] }
+        let next = workspace.dropTarget.map { (sizes: WideMetrics(width: window, workspace: workspace, navigation: $0.next), pane: $0.pane) }
+        let span = next.flatMap { $0.sizes.spans[WideMetrics.Piece($0.pane)] }
         let shown = span ?? last
         RoundedRectangle(cornerRadius: Radius.sheet)
             .fill(palette.selection)
@@ -163,7 +164,7 @@ struct WideDropFeedback: View {
             .scaleEffect(span == nil ? 0.97 : 1)
             .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: span)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.top, Chrome.band)
+            .padding(.top, Chrome.band).padding(.vertical, next?.sizes.margin ?? 0)
             .onChange(of: span) { if let span { last = span } }
             .allowsHitTesting(false)
             .readerHidden(true)

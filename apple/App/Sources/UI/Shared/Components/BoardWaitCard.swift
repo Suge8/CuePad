@@ -4,20 +4,27 @@ import SwiftUI
 /// 等你列一件任务一张卡（`TaskBoard.Held`）：标题是任务名，它在问你的每一步一块（步骤名、问的那句），块与块之间一道发丝线；
 /// 别的步骤还在跑时，最后一块写一行"那一步 · 在做什么"。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），
 /// 每一块的状态字各着自己的色。点卡进最先等你的那一步，点其余的块进各自的会话。
+/// `great`：占住一大块时（总览里横着翻的、Cue 举着的）只写最先等你的那一步（`BoardWaitGreat`），整张卡是一颗钮。
 struct BoardWaitCard: View {
     let held: TaskBoard.Held
-    let project: Project?
+    var project: Project?
+    var great = false
     @Environment(Workspace.self) private var workspace
-    @Environment(\.boardRow) private var row
 
     var body: some View {
         link {
-            VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-                BoardWaitFace(held: held).frame(maxHeight: row ? .infinity : nil, alignment: .top)
-                BoardWaitFoot(held: held, project: project)
+            if great {
+                BoardWaitGreat(ask: held.asks[0], since: held.session.yourStop.since)
+            } else {
+                VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
+                    BoardWaitFace(held: held)
+                    BoardWaitFoot(held: held, project: project)
+                }
+                // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头的"等你回答"，卡底下空出一截
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, BoardCardMetrics.pad).boardCard(lit: workspace.shown(held.asks[0].agent))
+                .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
             }
-            .padding(.vertical, BoardCardMetrics.pad).boardCard(lit: workspace.shown(held.asks[0].agent))
-            .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
         }
         .contextMenu { menu }
         .boardDim(project: held.project)
@@ -34,7 +41,7 @@ struct BoardWaitCard: View {
 
     private func link(@ViewBuilder _ label: () -> some View) -> some View {
         let label = label()
-        return BoardLink(to: held.session, role: held.asks.count > 1 || !held.running.isEmpty ? .holder : .card) {
+        return BoardLink(to: held.session, role: !great && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
             #if os(macOS)
             Moments(next: SessionClock.Waited(since: held.session.yourStop.since).discreteInput(after:)) { now in label.help(tip(at: now)) }
             #else
@@ -107,14 +114,13 @@ private struct BoardWaitFace: View {
 private struct BoardWaitAsk: View {
     let ask: TaskBoard.Held.Ask
     @Environment(Workspace.self) private var workspace
-    @Environment(\.boardRow) private var row
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             if let step = ask.agent.name(at: workspace.services.speech).step { BoardStep(step, ink: palette.ink) }
             Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                .lineLimit(row ? 1 : Self.lines).truncationMode(row ? .middle : .head).multilineTextAlignment(.leading)
+                .lineLimit(Self.lines).truncationMode(.head).multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -169,23 +175,5 @@ private struct BoardWaitFoot: View {
         }
         .font(TaskMetrics.caption)
         .boardFootHeight(BoardCardMetrics.vitals)
-    }
-}
-
-extension TaskBoard.Held {
-    /// 手机竖屏的一行里卡一样高（`BoardRowLane`）：这张卡比只问一句、没有步骤的卡多出几行字、几道发丝线。
-    func rowExtra(at moment: Speech.Moment) -> BoardRowExtra {
-        let steps = asks.count(where: { $0.agent.name(at: moment).step != nil })
-        return BoardRowExtra(lines: steps + asks.count - 1 + running.count, rules: asks.count - 1 + (running.isEmpty ? 0 : 1))
-    }
-}
-
-/// 一行卡比最矮的那种多出的：几行小字、几道发丝线。
-nonisolated struct BoardRowExtra: Equatable, Sendable {
-    var lines = 0
-    var rules = 0
-
-    static func most(_ all: [BoardRowExtra]) -> BoardRowExtra {
-        all.max { ($0.lines, $0.rules) < ($1.lines, $1.rules) } ?? BoardRowExtra()
     }
 }

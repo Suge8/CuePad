@@ -79,7 +79,6 @@ struct RailHome: View {
             }
             .accessibilityValue(moving > 0 ? Text("\(moving) 工作中") : Text(verbatim: ""))
         }
-        .padding(.horizontal, RowMetrics.bleed)
     }
 
     private func tile(_ title: Text, selected: Bool, action: @escaping () -> Void, @ViewBuilder content: () -> some View) -> some View {
@@ -107,7 +106,7 @@ private struct TileSurface: ViewModifier {
         if selected {
             content.paper(cornerRadius: Radius.sheet, lifted: true)
         } else {
-            content.background(palette.fill, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
+            content.background(palette.frost, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
         }
     }
 }

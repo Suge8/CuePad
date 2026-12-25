@@ -165,4 +165,19 @@ extension CueStore {
       """, [Mark.cueRead.id]
     ) { $0.uuid(0) }
   }
+
+  /// 你最后说的那句有着落了：答它的最后一行（`answeredRequests`）你读过，或那一轮办完了没另外答话（记在经过上）。你没说过话时，Cue 开过口就算。
+  /// 只看你说完之后的那几行，不扫整张表：这份读数每次变化都重读。
+  public func cueTalkSettled() throws -> Bool {
+    let mine = try db.first("SELECT id, createdAt FROM cueMessages WHERE author = 'you' ORDER BY createdAt DESC, rowid DESC LIMIT 1") { ($0.text(0), $0.date(1)) }
+    guard let (id, said) = mine else { return try db.first("SELECT 1 FROM cueMessages WHERE author = 'cue' LIMIT 1") { _ in true } ?? false }
+    return try db.first(
+      """
+      SELECT r.author = 'round' OR r.createdAt <= IFNULL((SELECT modifiedAt FROM marks WHERE id = ?1), 0)
+      FROM cueMessages r, json_each(r.answeredRequests) j
+      WHERE r.createdAt >= ?2 AND r.author IN ('cue', 'round') AND lower(j.value) = ?3
+      ORDER BY r.createdAt DESC, r.rowid DESC LIMIT 1
+      """, [Mark.cueRead.id, said, id]
+    ) { $0.bool(0) } ?? false
+  }
 }

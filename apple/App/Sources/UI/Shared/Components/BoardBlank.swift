@@ -12,10 +12,8 @@ extension TaskBoard {
 }
 
 extension View {
-    /// `trailing`：右边被 Cue 栏盖住的那一截，字在剩下的地方居中；云海铺到窗边，从 Cue 栏底下穿过去。
-    /// `words` 为 false 时字由看板自己排（手机竖屏排在四行之后，`PhoneBoard`）。
-    func boardBlank(_ blank: Bool, trailing: CGFloat, words: Bool = true) -> some View {
-        let page = environment(\.boardBlank, blank).background { BoardBlank(blank: blank, trailing: trailing, words: words) }
+    func boardBlank(_ blank: Bool) -> some View {
+        let page = environment(\.boardBlank, blank).background { BoardBlank(blank: blank) }
         #if os(iOS)
         return page.preference(key: NarrowFloorCovered.self, value: blank)
         #else
@@ -24,14 +22,12 @@ extension View {
     }
 }
 
-/// 进展页在整个库一件都还没有时的那一幅：Cue 栏里那片天的云海从主区底下铺过去，上面一句"还没有"、一句"怎么开始"。
+/// 进展页在整个库一件都还没有时的那一幅：同一片天的云海铺在底下，上面一句"还没有"、一句"怎么开始"。
 /// 引导在右栏的 Cue 身上（它会说话、会醒），这里不放第二只吉祥物、第二个输入框。
 /// 第一张卡来的那一下：字淡掉、云海沉下去，卡在看板上出现（同一个动画事务，`showingBoard`）。
 /// 云海的上沿是网点散开（`DitherImage.fade`），不是渐变遮罩。
 private struct BoardBlank: View {
     let blank: Bool
-    let trailing: CGFloat
-    let words: Bool
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -40,11 +36,9 @@ private struct BoardBlank: View {
             let size = room.size, band = Self.band(size)
             ZStack(alignment: .topLeading) {
                 if blank {
-                    if words, size.width - trailing >= Self.room {
-                        BoardBlankWords()
-                            .frame(width: max(0, size.width - trailing), height: size.height - band)
-                            .transition(.opacity.animation(Motion.fade))
-                    }
+                    BoardBlankWords()
+                        .frame(width: size.width, height: size.height - band)
+                        .transition(.opacity.animation(Motion.fade))
                     clouds(size, band: band)
                         .offset(y: size.height - band)
                         .transition(Motion.spatial(.offset(y: band).animation(Motion.curtain), reduceMotion: reduceMotion))
@@ -57,9 +51,6 @@ private struct BoardBlank: View {
         .allowsHitTesting(false)
         .readerHidden(!blank)
     }
-
-    /// 字要的最窄处：iPad 竖屏时 Cue 栏几乎盖满看板，露出的那一条放不下，交给 Cue 栏说。
-    private static let room: CGFloat = 280
 
     private static func band(_ size: CGSize) -> CGFloat { (size.height * 0.36).rounded() }
 
@@ -75,7 +66,7 @@ private struct BoardBlank: View {
 }
 
 /// 那一幅上的两句：还没有、怎么开始（Cue 听得见时才说）。
-struct BoardBlankWords: View {
+private struct BoardBlankWords: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 

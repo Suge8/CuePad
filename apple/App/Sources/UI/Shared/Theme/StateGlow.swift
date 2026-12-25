@@ -8,11 +8,13 @@ struct StateGlow: View {
     let shown: SessionShown
     let reach: CGFloat
     let radius: CGFloat
+    /// 占住一大块的卡（`BoardWaitGreat`）：整条沿都亮、亮得实，不往上下两头收
+    var wide = false
     @Environment(\.palette) private var palette
     @LoopsPlay private var loops
 
     var body: some View {
-        GlowLayer(look: shown.status.look, color: shown.glow(palette), plays: loops, radius: radius)
+        GlowLayer(look: shown.status.look, color: shown.glow(palette), plays: loops, radius: radius, wide: wide)
             .frame(width: reach).frame(maxWidth: .infinity, alignment: .leading)
             .readerHidden(true)
     }
@@ -36,15 +38,19 @@ private struct GlowLayer {
     let color: Color
     let plays: Bool
     let radius: CGFloat
+    let wide: Bool
 
     private struct Light: Equatable {
         /// 光源处多亮、照到 `reach` 的几成
         var power: Double, far: Double
         var grainy = false
+        /// 往上下两头收掉几成
+        var narrows = 0.8
     }
 
-    private static func ground(_ look: DotLook) -> Light {
-        switch look {
+    private static func ground(_ look: DotLook, wide: Bool) -> Light {
+        if wide { return Light(power: look == .breath ? 1 : 1.3, far: look == .breath ? 0.85 : 1, grainy: look == .grain, narrows: 0.12) }
+        return switch look {
         case .breath: Light(power: 0.62, far: 0.72)
         case .grain: Light(power: 1.5, far: 0.9, grainy: true)
         case .tide, .lit: Light(power: 1.15, far: 0.9)
@@ -52,14 +58,14 @@ private struct GlowLayer {
         }
     }
 
-    private static let breath = Light(power: 1.45, far: 1)
+    private static func breath(wide: Bool) -> Light { Light(power: 1.45, far: 1, narrows: wide ? 0.12 : 0.8) }
     private static let levels: [Float] = [0, 0.38, 1]
 
     /// 光源在左沿外、卡的半高处：近处一片亮，往里、往上下两头散成一粒粒
     private static func draw(_ light: Light, color: Color.Resolved, columns: Int, rows: Int, radius: CGFloat, pixels: Int) -> CGImage {
         DotField.paint(columns: columns, rows: rows, pixels: pixels, color: color, levels: levels) { x, y in
             guard within(x, min(y, rows - 1 - y), radius: radius) else { return nil }
-            let off = abs((Double(y) + 0.5) / Double(rows) * 2 - 1), depth = (Double(x) + 0.5) / (Double(columns) * light.far * (1 - 0.8 * pow(off, 2.2)))
+            let off = abs((Double(y) + 0.5) / Double(rows) * 2 - 1), depth = (Double(x) + 0.5) / (Double(columns) * light.far * (1 - light.narrows * pow(off, 2.2)))
             guard depth < 1 else { return nil }
             let bright = light.power * pow(1 - depth, 1.35) * (light.grainy ? 0.3 + 1.35 * DotField.noise(x, y) : 1)
             let level = DotField.level(bright, x, y)
@@ -75,7 +81,7 @@ private struct GlowLayer {
 
     final class Host: LoopHostBase {
         private let ground = CALayer(), lit = CALayer()
-        private var glow: (look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat)?
+        private var glow: (look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat, wide: Bool)?
         /// 图是按多少格画的；换了样子、颜色要重画时是 nil
         private var drawn: (columns: Int, rows: Int)?
 
@@ -117,8 +123,8 @@ private struct GlowLayer {
         private var displayScale: CGFloat { window?.backingScaleFactor ?? 2 }
         #endif
 
-        func show(_ look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat) {
-            if let glow, glow == (look, color, plays, radius) { return }
+        func show(_ look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat, wide: Bool) {
+            if let glow, glow == (look, color, plays, radius, wide) { return }
             if let glow, (glow.look, glow.color) != (look, color) {
                 for layer in [ground, lit] {
                     let fade = CATransition()
@@ -128,7 +134,7 @@ private struct GlowLayer {
                     layer.add(fade, forKey: kCATransition)
                 }
             }
-            glow = (look, color, plays, radius)
+            glow = (look, color, plays, radius, wide)
             drawn = nil
             #if os(iOS)
             setNeedsLayout()
@@ -149,8 +155,8 @@ private struct GlowLayer {
             if let drawn, drawn == (columns, rows) { return }
             drawn = (columns, rows)
             let breathes = glow.look == .breath
-            ground.contents = GlowLayer.draw(GlowLayer.ground(glow.look), color: glow.color, columns: columns, rows: rows, radius: glow.radius, pixels: pixels)
-            lit.contents = breathes ? GlowLayer.draw(GlowLayer.breath, color: glow.color, columns: columns, rows: rows, radius: glow.radius, pixels: pixels) : nil
+            ground.contents = GlowLayer.draw(GlowLayer.ground(glow.look, wide: glow.wide), color: glow.color, columns: columns, rows: rows, radius: glow.radius, pixels: pixels)
+            lit.contents = breathes ? GlowLayer.draw(GlowLayer.breath(wide: glow.wide), color: glow.color, columns: columns, rows: rows, radius: glow.radius, pixels: pixels) : nil
             lit.opacity = 0.6
             lit.removeAnimation(forKey: "loop")
             guard breathes, glow.plays else { return }
@@ -167,11 +173,11 @@ private struct GlowLayer {
 #if os(iOS)
 extension GlowLayer: UIViewRepresentable {
     func makeUIView(context: Context) -> Host { Host(frame: .zero) }
-    func updateUIView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius) }
+    func updateUIView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius, wide: wide) }
 }
 #else
 extension GlowLayer: NSViewRepresentable {
     func makeNSView(context: Context) -> Host { Host(frame: .zero) }
-    func updateNSView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius) }
+    func updateNSView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius, wide: wide) }
 }
 #endif

@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// 这一趟来从哪算起、到哪算完：手机上是停在 Cue 那一格（从它推进会话再退回来还是这一趟），别处是这一页在眼前；App 退到后台、人离开这台都算走了。
+/// 先看哪面由 `CueWatch.visit` 定。
 struct CueViewing: ViewModifier {
     let thread: CueThread?
     let catchingUp: Bool
@@ -11,31 +13,42 @@ struct CueViewing: ViewModifier {
     #if os(iOS)
     @Environment(\.scenePhase) private var phase
     private var onScreen: Bool { phase == .active }
+    private var visiting: Bool { phase != .background && (workspace.layout == .narrow ? workspace.narrowTab == .cue : active) }
     #else
     private var onScreen: Bool { services.viewer.present }
+    private var visiting: Bool { active && onScreen }
     #endif
     @State private var appeared = false
     @State private var token = UUID()
 
     static let dwell: Duration = .seconds(1)
 
-    private var watching: Bool { active && onScreen && appeared }
-    private var reading: Bool { watching && !catchingUp }
+    private var present: Bool { active && onScreen && appeared }
+    /// 举着要你定的那几件时对话不在眼前：里面的新消息不算看过，Cue 又开口照常通知。
+    private var watching: Bool { present && workspace.cue.face == .talk }
+
+    /// 能停到第一条没看过的上了。刚说的那句还在写时先等着：写成了，之前的就都不算没看过；没写成，照样从第一条没看过的看起。
+    private var lands: Bool { watching && !catchingUp && thread != nil && !workspace.launching.contains(.cue) }
+    /// 眼前露着的算不算看过
+    private var reading: Bool { watching && !catchingUp && !follow.arrival.passing }
 
     func body(content: Content) -> some View {
         content
+            .onChange(of: visiting, initial: true) { _, on in workspace.cue.visit(on) }
             .onAppear { appeared = true }
             .onDisappear {
                 appeared = false
                 services.viewer.showCue(false, by: token)
             }
+            .onChange(of: follow.arrival) { _, arrival in if arrival == .steered { workspace.cue.stay() } }
+            // 每次翻到对话都重新落一次，不只来的那一下：举着的时候 Cue 说的几条，从第一条没看过的看起
             .onChange(of: watching, initial: true) { _, on in
                 services.viewer.showCue(on, by: token)
                 guard on else { return }
                 follow.oweLanding()
                 land()
             }
-            .onChange(of: reading && thread != nil) { _, start in if start { land() } }
+            .onChange(of: lands) { land() }
             .onChange(of: thread?.unread) { land() }
             .task(id: Reading(seen: Set(seen.keys), counts: reading)) { await mark() }
     }
@@ -46,7 +59,7 @@ struct CueViewing: ViewModifier {
     }
 
     private func land() {
-        guard follow.owesLanding, reading, let thread else { return }
+        guard follow.arrival == .owed, lands, let thread else { return }
         let first: UUID?
         do { first = try services.store.snapshot { try $0.cueUnread().first }.value } catch {
             workspace.fail(error)
@@ -57,8 +70,11 @@ struct CueViewing: ViewModifier {
     }
 
     private func mark() async {
-        guard reading, let thread, let latest = seen.filter({ thread.unread.contains($0.key) }).values.max() else { return }
+        guard reading else { return }
         do { try await Task.sleep(for: Self.dwell) } catch { return }
+        workspace.cue.stay()
+        // 停够了才看眼前是哪几条，不在等之前记：`seen` 在同一帧里变两次时 `task(id:)` 丢掉后一次、不重新等，等之前记的那条早已不在眼前
+        guard let thread, let latest = seen.filter({ thread.unread.contains($0.key) }).values.max() else { return }
         do { try await services.store.mark(.cueRead, at: latest) } catch { workspace.fail(error) }
     }
 }
