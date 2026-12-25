@@ -137,6 +137,8 @@ nonisolated struct BubbleData: Sendable, Equatable {
     var progress: TaskProgress?
     var column: TaskBoard.Column
     var schedules: [CueScheduled]
+    /// 正文改过、Agent 还不知道的那几张（`CueStore.untold`）。
+    var untold: Set<UUID>
     var gone: Bool { goal.deletedAt != nil || goal.archivedAt != nil }
 
     func focus(_ step: UUID?) -> Card { steps.first { $0.id == step } ?? goal }
@@ -146,7 +148,8 @@ nonisolated struct BubbleData: Sendable, Equatable {
         let steps = try store.children(of: id).filter(\.isTask), ids = Set([id] + steps.map(\.id))
         return BubbleData(
             goal: goal, steps: steps, progress: try store.subtaskProgress(of: [id])[id], column: .of(goal, in: try store.cueTally()),
-            schedules: try store.cueSchedules().filter { $0.line.task.map(ids.contains) == true })
+            schedules: try store.cueSchedules().filter { $0.line.task.map(ids.contains) == true },
+            untold: Set(try ([goal] + steps).filter(store.untold).map(\.id)))
     }
 }
 

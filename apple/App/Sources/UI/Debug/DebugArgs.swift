@@ -14,7 +14,7 @@ nonisolated struct DebugArgs: Decodable {
     /// 它的 AGENTS.md 是一份目录地图，Pi 自己写了全局规则，Claude Code 没有，Codex 的是空文件
     let agentLibrary: String?
     let alertStatus: String?
-    /// `-CuePadApprovals YES|one|text|always`（配 `-CuePadDemo YES -CuePadDemoMac YES`）：approvals 会话挂着两条连着的批准、只一条、一道文字题、只给总是允许的一条（`DebugScene+Approvals.swift`）
+    /// `-CuePadApprovals YES|one|text|always|many`（配 `-CuePadDemo YES -CuePadDemoMac YES`）：approvals 会话挂着两条连着的批准、只一条、一道文字题、只给总是允许的一条、一道能选几项的题（`DebugScene+Approvals.swift`）
     let approvals: String?
     /// `-CuePadApprovalsDraft <文字>`（配 `-CuePadApprovals`）：批准出现前回复框里已写着这句
     let approvalsDraft: String?
@@ -85,6 +85,8 @@ nonisolated struct DebugArgs: Decodable {
     let liveActivity: Bool
     /// `-CuePadLongChat YES`：演示对话前面多 110 轮更早的来回（比 Cue 页读得到的 `CueThread.limit` 条多：来一句新的，最早那条就掉出去，同真实库）（看 Cue 页往上翻与回到上一条你说的）
     let longChat: Bool
+    /// `-CuePadLongChatMessages <条数>`（默认 600，配 `-CuePadLongChat YES`）：长对话会话 marathon 里写多少条消息（两条一轮），量打开、上翻、出字随条数怎么涨
+    let longChatMessages: Int?
     /// `-CuePadDepartures YES`（配 `-CuePadDemo YES`）：再摆出任务与会话的三种卡：事归档后又对原会话说话的、回收站里会话自己那件没写字的、被有名任务盖住空任务的（`seedDepartures`）
     let departures: Bool
     /// `-CuePadMac agents|bare|signedout`：库里写下一台 Mac「MacBook Pro」，接了 Claude Code 与 Codex，或一家都没接（bare），
@@ -168,6 +170,8 @@ nonisolated struct DebugArgs: Decodable {
     let task: String?
     /// `-CuePadLongTask YES`（配 task 画面）：打开的那条任务写一段长正文、挂上十二个子任务，气泡停在滚到一半处，看钉在底下那一排盖住滚过的字
     let longTask: Bool
+    /// `-CuePadEditedTask YES`（配 `-CuePadScene task`、`-CuePadTask <有会话在做的一条>`）：交给 Agent 之后正文又接了一段，还没告诉它
+    let editedTask: Bool
     /// `-CuePadLaunchFailed YES`（配 task 画面，仅 Mac）：打开的那条任务要开的那一步上一次没开成，看原因写在哪、"开始"换成"重试"；
     /// 配 progress 画面：从输入框开的一条新会话没开成（Mac 回了失败），看看板上为它建的那件任务
     let launchFailed: Bool

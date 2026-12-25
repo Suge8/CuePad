@@ -31,7 +31,7 @@ struct RealFirecodeTests {
         }
         try pi.requireSubagentsTool()
         let ui = try #require(bridge.sessions.first?.subagents.first)
-        #expect(ui.role == "工程师" && ui.startedAt != nil && ui.model?.contains("/") == true)
+        #expect(ui.role == "工程师" && ui.startedAt != nil && bridge.sessions.first?.availableModels.contains { $0.name == ui.model } == true)
 
         try await eventually("指挥官歇下、等子代理") {
             recap(of: bridge.sessions.first)?.lastReply == "TOOL_DONE" && bridge.sessions.first?.state == .delegating

@@ -12,7 +12,6 @@ final class MacAgentsRecorder {
     private let agents: AgentIntegrations
     private let runtimes: [AgentKind: any AgentRuntime]
     private var latest: Task<MacAgents, any Error>?
-    private var probed: [AgentKind: AgentStatus]?
 
     init(store: CueStore, host: String, agents: AgentIntegrations, runtimes: [AgentKind: any AgentRuntime]) {
         self.store = store
@@ -21,21 +20,32 @@ final class MacAgentsRecorder {
         self.runtimes = runtimes
     }
 
+    /// 不要求重新检测时，正在测的那一遍就是最新的，等它。
     @discardableResult
     func record(redetecting: Bool = false) async throws -> MacAgents {
+        if !redetecting, let latest { return try await latest.value }
         if redetecting { for runtime in runtimes.values { runtime.recheck() } }
         let before = latest
         let round = Task { [self] in
             _ = await before?.result
-            if redetecting || !agents.detected { await agents.redetect() }
-            probed = agents.statuses
-            let found = await agents.integration.probe(agents.statuses)
+            await agents.test(redetecting: redetecting)
+            let found = agents.found(on: host)
             let name = SCDynamicStoreCopyComputerName(nil, nil) as String?
             try await store.recordMacAgents(host: host, name: name, found.agents, problems: found.problems)
             return try await store.macAgents(on: host)
         }
         latest = round
+        defer { if latest == round { latest = nil } }
         return try await round.value
+    }
+
+    /// 正在测的那一遍测完、记下。
+    func finish() async throws { _ = try await latest?.value }
+
+    /// 正在测就等那一遍；测完了、有一家能当 Cue 的就够了，一家都没有才把用不了的再问一遍（一直不回话的要等到超时）。
+    func readyBrain() async throws {
+        if latest == nil, !agents.found(on: host).brains.isEmpty { return }
+        try await record()
     }
 
     func keep(notifications center: NotificationCenter) async throws {
@@ -46,8 +56,8 @@ final class MacAgentsRecorder {
                 for await _ in wakes { try await self.record(redetecting: true) }
             }
             group.addTask {
-                for await now in statuses where now.count == AgentKind.allCases.count {
-                    if await self.probed != now { try await self.record() }
+                for await _ in statuses where await self.agents.detected {
+                    while await self.agents.outdated { try await self.record() }
                 }
             }
         }

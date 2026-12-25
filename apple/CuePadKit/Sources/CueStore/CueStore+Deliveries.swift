@@ -46,7 +46,11 @@ extension CueStore {
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
     }
     if mode == .answer, let session = target.ref {
-      _ = try stillAsked(Answer(stored: content)?.promptID, in: sessionTarget(session, name: target.name).state)
+      let answer = Answer(stored: content)
+      _ = try stillAsked(answer?.promptID, in: sessionTarget(session, name: target.name).state)
+      // 手快连按两下：头一条还在路上，第二下得到的还是它
+      if let answer, let given = try deliveryRequests(toSession: session).last(where: { $0.answer == answer && $0.origin == origin.map(Open.known) }),
+        Speech.trip(given, at: .always(at: timing.now())).awaitingResult { return given }
     }
     let now = stamp
     if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
@@ -65,6 +69,7 @@ extension CueStore {
     }
     try reopenTasks(spokenBy: request)
     if let leaf = request.cardID, mode == .start || mode == .send || mode == .command { try beginTask(leaf, at: now) }
+    try noteHanded(by: request)
     try insert(request)
     for key in Set(request.attachmentKeys) { try registerAttachment(key) }
     return request
@@ -330,11 +335,14 @@ extension CueStore {
     let removed = try db.query(
       """
       DELETE FROM deliveryRequests WHERE \(clause)
-      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END
+      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END,
+        CASE WHEN status != '\(DeliveryStatus.succeeded.rawValue)' AND mode IN ('\(DeliveryMode.start.rawValue)', '\(DeliveryMode.send.rawValue)') THEN id END
       """, arguments
-    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1)) }
-    if withdrawn {
-      for (card, waking) in removed { if let card { try discardUnusedEmptyTask(card, waking: waking) } }
+    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1), unheard: $0.uuidOrNil(2)) }
+    for (card, waking, unheard) in removed {
+      guard let card else { continue }
+      if let unheard { try putMark(.unheard(unheard), at: stamp) }
+      if withdrawn { try discardUnusedEmptyTask(card, waking: waking) }
     }
     return !removed.isEmpty
   }

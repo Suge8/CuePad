@@ -82,7 +82,7 @@ extension OpenCodeRuntime {
         // 压缩开始与结束之间，最近一条压缩消息是 running：断线时错过了开始事件，从它恢复"压缩中"
         let compaction = try await client.get(OpenCodePage<OpenCodeMessage>.self, "/api/session/\(id)/message?type=compaction&limit=1").data.first
         try await catalog(tracked.directory, client)
-        sessions[id]?.facts.questions = permissions.map(Self.question) + forms.map(Self.question)
+        sessions[id]?.facts.questions = permissions.map(Self.question) + forms.map { Self.question($0, at: tracked.answered[$0.id]?.count ?? 0) }
         let window = OpenCodeTurn.window(of: last?.model, in: catalogs[tracked.directory]?.models ?? [])
         sessions[id]?.context = window.map { ContextUsage(tokens: last?.tokens?.prompt, window: $0) }
         sessions[id]?.facts.compacting = compaction?.status == "running"

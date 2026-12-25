@@ -5,7 +5,7 @@ import Foundation
 /// `-CuePadApprovals YES`（配 `-CuePadDemo YES -CuePadDemoMac YES`）：approvals 会话像 OpenCode 并发调了两个工具，挂着两条批准；
 /// 演示 Mac 一收到答案就把下一条顶上来（同 OpenCode 答过即收起），答完最后一条歇下。每次启动重置到第一条；
 /// 问题标识每次启动都换，上次启动答过的不算到这次头上（隔离库跨次留着）。第一条带着"后面还有 1 条"（`Question.behind`）。
-/// `-CuePadApprovals one`：只挂一条、后面没有排着的；`text`：一道在回复框里答的文字题；`always`：Grok 那种只给"总是允许"的一条（字照 CueBridge 的 `PermissionWording` 写，
+/// `-CuePadApprovals one`：只挂一条、后面没有排着的；`text`：一道在回复框里答的文字题；`many`：一道能选几项的题；`always`：Grok 那种只给"总是允许"的一条（字照 CueBridge 的 `PermissionWording` 写，
 /// App 在手机上不连 CueBridge，借不来它；那边的说法改了这里跟着改，否则拍出来的不是真的样子）。
 /// `-CuePadApprovalsDraft <文字>`：批准出现前回复框里已经写着这句。
 /// `-CuePadApprovalsDelay <秒>`：会话先干这么久的活才问第一条（录窗口在后台时批准冒出来）；
@@ -19,6 +19,10 @@ extension DebugScene {
             return [Question(promptID: "approve-1-\(id)", kind: .select, text: "bash · rm -rf build/", options: ["允许", "总是允许", "拒绝"])]
         case "text":
             return [Question(promptID: "ask-1-\(id)", kind: .text, text: "这次发版说明写什么？")]
+        case "many":
+            return [Question(
+                promptID: "ask-1-\(id)", kind: .select, text: "发版：这次发版说明里放哪几样？\n更新说明：每条改动一句\n截图：新旧各一张\n演示视频：30 秒以内",
+                options: ["更新说明", "截图", "演示视频", "迁移指南"], allowsOther: true, multiple: true)]
         case "always":
             let agent = AgentKind.grok.name
             let text = ["允许 \(agent) 使用 bash？", "\(agent) 没给“只允许这一次”：选“总是允许”，它以后不再问", "rm -rf build/"].joined(separator: "\n")

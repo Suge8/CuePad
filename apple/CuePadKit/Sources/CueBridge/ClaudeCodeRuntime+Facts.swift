@@ -51,8 +51,8 @@ extension ClaudeCodeRuntime {
         guard signedIn else { return nil }
         let applied = try await stream.request(["subtype": "get_settings"])["applied"]?["model"]?.string
         let offered = ClaudeCode.models(in: info)
-        let model = offered.first { $0.resolved == applied }?.option.key ?? applied.map { ClaudeCode.model($0).key }
-        return MacAgent(kind: .claudeCode, model: model, models: offered.map(\.option))
+        let model = applied.map { ClaudeCode.model($0).key }.map { offered.option($0)?.key ?? $0 }
+        return MacAgent(kind: .claudeCode, model: model, models: offered)
     }
 }
 #endif

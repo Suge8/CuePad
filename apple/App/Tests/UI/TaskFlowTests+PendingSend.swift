@@ -165,6 +165,7 @@ extension TaskFlowTests {
         try await store.deleteDelivery(try #require(try await store.deliveryRequests().first { $0.mode == .known(.end) }).id)
         try await recorder.update(sessionID: "s2", state: .settled, hosted: true)
         try await store.bindSession("s2", to: step.id)
+        try await workspace.complete(step.id)
         await workspace.speak("再改一处", to: .session(SendTarget(kind: .piSession, name: "发布", ref: ext.sessionID), host: TestApp.hostID, mode: .send, card: nil)).value
         let request = try #require(try await store.deliveryRequests().first { $0.mode == .known(.send) })
         try await rig.services.executor.start()

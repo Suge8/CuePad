@@ -5,8 +5,8 @@ import UserNotifications
 import os
 
 extension AlertCenter: CueNotifying {
-    func post(title: String, body: String) async {
-        await post(AlertMessage(title: title, body: body))
+    func post(_ message: UUID, title: String, body: String) async {
+        await post(AlertMessage(cue: message, title: title, body: body))
     }
 
     /// CuePad 在前台时系统要呈现一条通知：发出之后才关掉这种提示、才开着那一页的，不呈现；其余同后台，系统横幅

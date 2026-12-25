@@ -150,7 +150,6 @@ nonisolated struct RevealFrame {
 }
 
 /// 一个出字中的 `Text` 排好的有字的行，与每行所在那一段在整段话里的起点。
-/// 系统给字形的位置每段从 0 数起（Xcode 27 实测），一行的开头不比上一行的结尾靠后、或上一行是空行，就是新的一段。
 /// 由画定住那几行的那一层（`SettledLines`）每画一遍记下，出字那一层（`RevealingText`）逐帧照着画还在长的那几行。
 nonisolated final class RevealLines: @unchecked Sendable {
     nonisolated struct Line {
@@ -169,8 +168,18 @@ nonisolated final class RevealLines: @unchecked Sendable {
     var lines: [Line] { lock.withLock { stored } }
 
     func store(_ layout: Text.Layout, starts: [Int]) {
-        var lines: [Line] = [], paragraph = -1, previous: Int?
-        for line in layout {
+        var paragraph = -1
+        let lines = layout.numbered(after: &paragraph).map { Line(line: $0.line, base: starts[min($0.paragraph, starts.count - 1)], low: $0.low, high: $0.high) }
+        lock.withLock { stored = lines }
+    }
+}
+
+nonisolated extension Text.Layout {
+    /// 有字的行各在第几段（接着 `paragraph` 数）、那一段里的第几个字到第几个字。
+    /// 系统给字形的位置每段从 0 数起（Xcode 27 实测），一行的开头不比上一行的结尾靠后、或上一行是空行，就是新的一段。
+    func numbered(after paragraph: inout Int) -> [(line: Line, paragraph: Int, low: Int, high: Int)] {
+        var lines: [(line: Line, paragraph: Int, low: Int, high: Int)] = [], previous: Int?
+        for line in self {
             guard let first = line.first?.characterIndices.first, let last = line.last?.characterIndices.last else {
                 paragraph += 1
                 previous = nil
@@ -179,9 +188,9 @@ nonisolated final class RevealLines: @unchecked Sendable {
             let low = first.offset, high = last.offset
             if previous.map({ low <= $0 }) ?? true { paragraph += 1 }
             previous = high
-            lines.append(Line(line: line, base: starts[min(paragraph, starts.count - 1)], low: low, high: high))
+            lines.append((line, paragraph, low, high))
         }
-        lock.withLock { stored = lines }
+        return lines
     }
 }
 

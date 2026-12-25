@@ -27,7 +27,7 @@ struct ComposerTests {
         #expect(page.pins.map(\.id) == [reference.id])
         #expect(!page.own.contains { $0.id == reference.id })
 
-        var draft = ComposerDraft(attachments: [Outbox(content: Outgoing.text(of: task), card: task.id, project: project.id)])
+        var draft = ComposerDraft(attachments: [Outbox(content: task.handout, card: task.id, project: project.id)])
         draft.attach(try #require(try await store.card(reference.id)))
         draft.attach(try #require(try await store.card(reference.id)))
         let request = try await Workspace(services: app.services).said(draft, to: target, mode: .send)

@@ -34,8 +34,9 @@ extension OpenCodeRuntime {
             directory: FileManager.default.temporaryDirectory)
         return try await withStopped(process, stop: { await $0.stop() }) { _ in
             let models = try await client.loadedModels(timing: probe.timing)
-            let model = try await client.get(OpenCodeData<OpenCodeModel?>.self, "/api/model/default").data
-            return models.isEmpty ? nil : MacAgent(kind: .opencode, model: model?.key, models: models.map(\.option))
+            let model = try await client.defaultModel()
+            guard !models.isEmpty else { return nil }
+            return MacAgent(kind: .opencode, model: model?.key, models: models.map(\.option), runsFree: try await client.runsFree(on: model))
         }
     }
 }

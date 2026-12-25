@@ -36,7 +36,7 @@ extension DebugScene {
             }
             try await openCard(workspace, project: project)
             if let id = try await card(in: project ?? Project.defaultID, store: store), let card = try await store.card(id) {
-                let outbox = Outbox(content: Outgoing.text(of: card), card: id, project: project)
+                let outbox = Outbox(content: card.handout, card: id, project: project)
                 if let title = args.session, let session = try await demoSession(titled: title, store: store) {
                     let settings = workspace.services.settings
                     var reply = settings.replyDraft(for: session.id)

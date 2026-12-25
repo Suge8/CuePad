@@ -30,8 +30,8 @@ public struct AgentIntegration: Sendable {
         return AgentStatus(presence: found.presence, executable: found.executable, lacking: lacking)
     }
 
-    @concurrent public func probe(_ statuses: [AgentKind: AgentStatus]) async -> (agents: [MacAgent], problems: [MacAgentProblem]) {
-        await AgentProbe(paths: paths, locator: await locate(), timing: timing).run(statuses)
+    @concurrent public func probe(_ kind: AgentKind, _ status: AgentStatus) async -> AgentFinding {
+        await AgentProbe(paths: paths, locator: await locate(), timing: timing).run(kind, status)
     }
 
     private func detect(_ kind: AgentKind) async -> (presence: AgentStatus.Presence, executable: URL?) {

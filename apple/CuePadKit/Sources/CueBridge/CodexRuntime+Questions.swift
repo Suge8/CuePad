@@ -73,9 +73,9 @@ extension CodexRuntime {
         guard !questions.isEmpty, !questions.contains(where: { $0["isSecret"]?.bool == true }) else { return false }
         queue(.inOrder(questions, ask: { current in
             let question = AgentAsk.form(current, allowsOther: current["isOther"]?.bool == true)
-            return (question, { AgentAsk.written($0, to: question).map { (current["id"]?.string ?? "", $0) } })
+            return (question, { question.taking($0).map { (current["id"]?.string ?? "", $0.map(JSONValue.string)) } })
         }, finish: { answers in
-            ["answers": .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues { ["answers": [.string($0)]] })]
+            ["answers": .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues { ["answers": .array($0)] })]
         }), id: id, on: rpc, in: session)
         return true
     }
@@ -114,13 +114,8 @@ extension CodexRuntime {
         guard let session = tracked[id], let question = session.turns.facts.question else { throw BridgeError.rejected(.noPrompt) }
         guard question.promptID == promptID else { throw BridgeError.rejected(.stalePrompt) }
         guard let reply = session.replies[promptID] else {
-            let text: String
-            switch answer {
-            case .option(let option) where question.options.contains(option): text = option
-            case .text(let written) where question.acceptsText: text = written
-            default: throw BridgeError.rejected(.badAnswer)
-            }
-            try await deliver(CodexRPC.input(text: text, images: []), clientID: CodexHistory.clientID(for: nil), opener: nil, to: session)
+            guard let said = question.taking(answer) else { throw BridgeError.rejected(.badAnswer) }
+            try await deliver(CodexRPC.input(text: said.joined(separator: ", "), images: []), clientID: CodexHistory.clientID(for: nil), opener: nil, to: session)
             session.turns.facts.standingQuestion = nil
             return publish(session)
         }

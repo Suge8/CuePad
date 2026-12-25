@@ -85,9 +85,6 @@ body {
 	color: #141416;
 	box-shadow: 0 8px 24px -8px oklch(0.15 0.08 280 / 0.6);
 }
-.cta .primary:hover {
-	background: #f1f1f5;
-}
 .cta a:active {
 	transform: scale(0.97);
 }
@@ -98,8 +95,25 @@ body {
 	box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.28);
 }
 @media (hover: hover) {
+	.cta .primary:hover {
+		background: #f1f1f5;
+	}
 	.cta .secondary:hover {
 		background: oklch(0.3 0.1 285 / 0.65);
+	}
+}
+/* 手机和平板上两颗对调：先给它装得上的 iPhone 公测，Mac 版在它上面装不了 */
+@media (hover: none) and (pointer: coarse) {
+	.cta .secondary {
+		order: -1;
+		background: #fff;
+		color: #141416;
+		box-shadow: 0 8px 24px -8px oklch(0.15 0.08 280 / 0.6);
+	}
+	.cta .primary:not(:only-child) {
+		color: #fff;
+		background: oklch(0.24 0.09 285 / 0.55);
+		box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.28);
 	}
 }
 @media (max-width: 480px) {

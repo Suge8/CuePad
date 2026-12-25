@@ -81,7 +81,7 @@ struct SessionTaskTests {
         let question = Question(promptID: "p1", kind: .select, text: "旧数据怎么办？", options: ["覆盖", "跳过"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)
         try await reply("2", to: "s1", answering: "p1", in: workspace)
-        #expect(try await store.deliveryRequests(toSession: "s1").last?.answer == Answer(promptID: "p1", value: .option("跳过")))
+        #expect(try await store.deliveryRequests(toSession: "s1").last?.answer == Answer(promptID: "p1", value: .option("跳过"), question: question.text))
         try await workspace.complete(task.id)
 
         let cue = CueTools(store: store, wait: 0)
@@ -89,19 +89,19 @@ struct SessionTaskTests {
         let answered = try #require(await cue.call("task", ["action": "say", "task": task.id.uuidString, "question": question.tag ?? "", "text": "覆盖"]))
         #expect(!answered.isError && answered.text.contains("回答"))
         let answer = try #require(try await store.deliveryRequests(toSession: "s1").last)
-        #expect(answer.answer == Answer(promptID: "p1", value: .option("覆盖")))
+        #expect(answer.answer == Answer(promptID: "p1", value: .option("覆盖"), question: question.text))
         #expect(try await store.outcome(of: answer).status == .known(.succeeded))
         #expect(try await store.card(task.id)?.status == .done)
 
         let reopened = try #require(await cue.call("task", ["action": "edit", "task": task.id.uuidString, "reopen": true]))
         #expect(!reopened.isError)
-        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.card(task.id)?.status == .todo)
         let again = try #require(await cue.call("task", ["action": "edit", "task": task.id.uuidString, "reopen": true]))
         #expect(again.isError)
 
         try await workspace.complete(task.id)
         _ = try await store.createTask("补测试", under: task.id)
-        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.card(task.id)?.status == .todo)
     }
 
     @Test func 已完成的事的会话还活着_算在做_Cue在它上面另建任务() async throws {
@@ -200,7 +200,7 @@ struct SessionTaskTests {
         #expect(try await ended("s2"))
     }
 
-    @Test func 叶子开新会话又改绑_换下来的会话留在原叶子下() async throws {
+    @Test func 叶子开新会话又改绑_换下来的会话留在原叶子下_再做别的事时近况与交给新会话只认那件() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         try await store.setDirectory("/work/x", for: project.id)
         try services.reconcileLaunch()
@@ -217,7 +217,7 @@ struct SessionTaskTests {
             }) { $0 != nil }
             let token = try #require(launch).token
             used.insert(token)
-            try await recorder.update(sessionID: session, state: .settled, title: "修登录", launchToken: token)
+            try await recorder.update(sessionID: session, state: .settled, title: "修登录", projectID: project.id, launchToken: token)
             _ = try await eventually(store, { try $0.card(leaf.id)?.piSessionID }) { $0 == session }
         }
         try await recorder.update(sessionID: "s3", state: .settled, title: "修登录", projectID: project.id)
@@ -227,8 +227,15 @@ struct SessionTaskTests {
         #expect(try await store.archived().isEmpty)
         #expect(try await store.card(leaf.id)?.piSessionID == "s3")
         for old in ["s1", "s2"] {
-            #expect(try await store.tasks(boundTo: old).map(\.task.id) == [leaf.id])
+            #expect(try await store.tasks(usedBy: old).map(\.task.id) == [leaf.id])
         }
+
+        let next = try await store.createTask("改文案", in: project.id)
+        try await store.bindSession("s2", to: next.id)
+        let peek = try #require(await CueTools(store: store, wait: 0).call("task", ["action": "peek", "session": "s2"]))
+        #expect(peek.text.split(separator: "\n").first { $0.hasPrefix("绑着：") } == "绑着：「改文案」（\(next.id.shortID)）进行中")
+        workspace.handOver(try #require(try await store.sessionState("s2")))
+        #expect(workspace.newSession?.draft.attachments.map(\.card) == [next.id], "带上它此刻做的那件，不把修登录从 s3 手里拿走")
     }
 
     func reply(_ text: String, to sessionID: String, answering promptID: String? = nil, in workspace: Workspace) async throws {

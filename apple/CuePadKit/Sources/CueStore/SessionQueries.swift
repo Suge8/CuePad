@@ -67,7 +67,10 @@ extension CueStore {
 
   /// 会话页的那一个会话：整行都读，这一轮的过程要摆。
   public func sessionItem(_ id: UUID) throws -> SessionListItem? {
-    try listItems(try select(SessionState.self, where: "id = ?", [id])).first
+    let states = try narrow(.piSessionStates, column: "id", candidates: "id = ?", arguments: [id], to: { _ in true }) { _ in
+      try select(SessionState.self, where: "id = ?", [id])
+    }
+    return try listItems(states).first
   }
 
   /// 交出去的会话那份（看板、任务行、侧栏）：与 `sessionPage` 一样只读列表摆的列（`SessionState.listed`）。
