@@ -6611,6 +6611,22 @@
         }
       }
     },
+    "会话停下来不再提示你，留给你回的也不再推到手机" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won’t be notified when sessions stop, here or on your iPhone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话停下来不再提示你，留给你回的也不再推到手机"
+          }
+        }
+      }
+    },
     "会话名" : {
       "localizations" : {
         "en" : {
@@ -20675,22 +20691,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留给你 %@"
-          }
-        }
-      }
-    },
-    "留给你回的会话不再推到手机" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions left for you stopped reaching your iPhone"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "留给你回的会话不再推到手机"
           }
         }
       }

@@ -25,8 +25,8 @@ enum CueGuide: Equatable {
     static func of(_ settings: CueSettings, here: String?, canHear: Bool, services: AppServices) -> CueGuide {
         if canHear { return .ready }
         #if os(iOS)
-        let status = services.syncing.state.status
-        if !status.reachesMac { return .offline(status) }
+        let sync = services.syncing.state
+        if !sync.reachesMac { return .offline(sync.status) }
         #endif
         if let why = settings.gate(services).waitingReason { return .waiting(why) }
         let host = settings.primaryHost(here: here)

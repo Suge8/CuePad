@@ -15,7 +15,7 @@ extension CueHostTests {
         try await rig.message(.cue, containing: "办好了")
         try await eventually("执行器开出会话") { !rig.app.host.extensions.isEmpty }
         let session = try #require(rig.app.host.extensions.values.first)
-        try await eventually("配置后送进草稿") { session.received.contains("send") }
+        try await eventually("配置后送进草稿") { session.messages.first != nil }
         #expect(rig.app.host.calls.contains {
             if case .open(let directory, _, let name, let model, let thinking) = $0 {
                 directory == rig.folder.path && name == "修好登录页" && model == "fake/m" && thinking == "high"

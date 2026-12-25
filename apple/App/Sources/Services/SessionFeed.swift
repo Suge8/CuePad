@@ -165,6 +165,6 @@ extension AppServices {
         follow(stopping: { self.sessionFeedStopped }, stopsWork: true, restartable: true) {
             try await self.sessionFeed.follow(self)
         }
-        follow { for await marks in Observations({ self.sessionFeed.marks }) { await self.alerts?.dismissSeen(marks) } }
+        follow { for await _ in Observations({ (self.sessionFeed.marks, self.cueFeed.read.digest.unread) }) { await self.alerts?.dismissSeen() } }
     }
 }

@@ -33,7 +33,7 @@ extension CueStore {
       guard let written = sessionSeqs[session.sessionID] else { continue }
       let owner = owners[session.sessionID]
       try stall(session, seq: written, task: owner?.task, leaf: owner?.leaf)
-      guard written > marks.sessions else { continue }
+      guard written > marks.sessions, !duty.left.contains(where: { $0.holds(for: session) }) else { continue }
       if let change = sessionChange(session, seq: written, task: owner?.task, leaf: owner?.leaf, duty: duty) { changes.append(change) }
     }
     let failed = try selectWritten(

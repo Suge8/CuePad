@@ -136,7 +136,7 @@ extension SessionState {
   public var runtimeState: Open<WorkState> { runtimeConfirmed ? state : .unknown("unconfirmed") }
 
   public func macOff(at moment: Speech.Moment) -> String? {
-    moment.seesPresence(of: hostID) ? offlineMac : nil
+    !moment.isLocal(hostID) && moment.hearsOthers ? offlineMac : nil
   }
 
   public func remoteOff(at moment: Speech.Moment) -> String? {

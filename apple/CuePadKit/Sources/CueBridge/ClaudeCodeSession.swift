@@ -32,10 +32,16 @@ enum ClaudeCode {
 
     static func effort(_ level: ThinkingLevel) -> String { level.clamped(to: efforts).rawValue }
 
+    /// 目录名超过 200 个字时 Claude Code 截到 200、接上原路径的哈希（2.1.332 实测），免得两个长路径撞名。
     static func sessionFile(home: URL, cwd: URL, sessionID: String) -> URL {
-        let encoded = String(decoding: realPath(cwd).utf16.map { unit -> UInt16 in
+        let path = realPath(cwd).utf16
+        var encoded = String(decoding: path.map { unit -> UInt16 in
             (0x30...0x39).contains(unit) || (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit) ? unit : 0x2D
         }, as: UTF16.self)
+        if encoded.count > 200 {
+            let hash = path.reduce(Int32(0)) { $0 &* 31 &+ Int32($1) }
+            encoded = "\(encoded.prefix(200))-\(String(hash.magnitude, radix: 36))"
+        }
         return home.appending(path: "projects/\(encoded)/\(sessionID).jsonl")
     }
 
