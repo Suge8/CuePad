@@ -89,7 +89,7 @@ extension CueHostTests {
             let real = brain ?? standby
             let directory = real.map { _ in TestLibraries.makeDirectory() }
             brainDirectory = directory
-            let brainLaunch = try real.map { try $0.launch(in: directory!) }, runtime = real?.runtime, gate = launches
+            let brainLaunch: CuePad.CueLaunch? = if let real { try await real.launch(in: directory!) } else { nil }, runtime = real?.runtime, gate = launches
             let finished = finished
             app = TestApp(cue: CueDependencies(
                 launch: { agent, _ in agent == runtime ? brainLaunch : agent == .pi ? gate.pass(launch) : gate.passElsewhere() },

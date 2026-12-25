@@ -7,7 +7,6 @@ struct BubbleFooter: View {
     let editing: CardEditing?
     @Environment(Workspace.self) private var workspace
     private var agents: AgentLinks { workspace.agentLinks }
-    @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Stage {

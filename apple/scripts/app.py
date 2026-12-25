@@ -6,7 +6,6 @@
         库目录是 CUEPAD_SHOT_LIBRARY，没给用本检出这个平台的默认库（app_env.shot_library）；默认库跨次沿用，结构过期时 App 丢掉重建，
         给的库过期照常报错、不动（app_env.library_env）。
       app.py exec <CuePad.app> <库目录> [-- 启动参数…]   占住本检出那一份后 exec 成 CuePad（量完自己退出的 bench 用，$! 就是 CuePad）
-      app.py wait <就绪文件> <PID> [秒=60]              等 exec 起的实例写下就绪文件（kqueue）；它先退出或超时以 1 退出
       app.py stop [sim]                                 结束本检出 run 起的实例（Mac 与模拟器；sim 只收模拟器的）
       app.py sockets                                    本检出实例的连接目录（手动起的托管 Pi 带 CUEPAD_PI_SOCKET_DIR 为它才连得上，见 CueBridge README）
       app.py preflight                                  Mac 截图、录屏前查台前调度
@@ -38,10 +37,10 @@ import signal
 import sys
 
 sys.dont_write_bytecode = True
-from app_env import READY_TIMEOUT, SOCKETS, die, shot_library  # noqa: E402
+from app_env import SOCKETS, die, shot_library  # noqa: E402
 from app_mac import exec_mac, mac, preflight  # noqa: E402
 from app_mac import stop as stop_mac  # noqa: E402
-from app_proc import interrupted, wait_ready  # noqa: E402
+from app_proc import interrupted  # noqa: E402
 from app_shots import parse  # noqa: E402
 from app_sim import sim  # noqa: E402
 from app_sim import stop as stop_sim  # noqa: E402
@@ -62,8 +61,6 @@ def main(argv):
         return preflight()
     if cmd == "sockets":
         return print(SOCKETS)
-    if cmd == "wait":
-        return wait_ready(argv[1], int(argv[2]), timeout=float(argv[3]) if len(argv) > 3 else READY_TIMEOUT)
     if cmd == "exec":
         launch_args = argv[argv.index("--") + 1:] if "--" in argv else []
         return exec_mac(argv[1], argv[2], launch_args)
