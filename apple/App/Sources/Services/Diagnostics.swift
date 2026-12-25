@@ -29,7 +29,6 @@ final class Diagnostics {
     /// 幂等。`metricKit` 只在用户的设备上（`touchesRealWorld`）才订阅，并取一次系统已经攒着的（订阅之前到的）。
     /// `outbox` 在连着 iCloud 时给：存档一变就对一遍云上的，这里先对一遍（之前没送成的，账号认好才发）。
     func start(metricKit: Bool, outbox: DiagnosticOutbox?) {
-        MainThreadWatch.shared.start(archive: archive, version: AppServices.version) { [weak self] note in self?.recorded(note) }
         if self.outbox == nil, let outbox {
             self.outbox = outbox
             #if os(iOS)
@@ -45,6 +44,12 @@ final class Diagnostics {
         self.subscriber = subscriber
         record(MXMetricManager.shared.pastDiagnosticPayloads.map { $0.jsonRepresentation() })
         record(usage: MXMetricManager.shared.pastPayloads.map(Usage.init))
+    }
+
+    /// 看着主线程卡没卡（`MainThreadWatch`，整个进程一份、只报给最后开它的）。只在 App 启动时开：测试里几百条用例共用一个主线程，
+    /// 谁开了，别的用例挤出来的卡住就都记进谁的存档。
+    func watchMainThread() {
+        MainThreadWatch.shared.start(archive: archive, version: AppServices.version) { [weak self] note in self?.recorded(note) }
     }
 
     func record(_ payloads: [Data]) {

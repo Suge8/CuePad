@@ -28,6 +28,7 @@ final class IOSAppDelegate: NSObject, UIApplicationDelegate {
         return Launch.make { location in
             let services = try AppServices(location: location, defaults: location.makeDefaults(), sync: DebugHooks.syncSource)
             services.start()
+            services.diagnostics.watchMainThread()
             return services
         }
     }

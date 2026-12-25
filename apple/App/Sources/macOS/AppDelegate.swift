@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             toggleWindow: { window.toggleFromMenu() })
 
         services.start()
+        services.diagnostics.watchMainThread()
         services.follow { await services.viewer.follow(workspace) }
         services.follow { await window.parkWhileUnseen(services) }
         services.follow { [alerts, statusItem] in
