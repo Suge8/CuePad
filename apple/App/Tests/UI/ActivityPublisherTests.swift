@@ -1,5 +1,6 @@
 #if os(macOS)
 import CueStore
+import CueSync
 import Foundation
 import Synchronization
 import Testing
@@ -98,6 +99,21 @@ struct ActivityPublisherTests {
         try await recorder.update(sessionID: "next", state: .thinking, title: "next", projectID: project.id)
         await quietPeriod(.milliseconds(1500))
         #expect(pushes.count == count)
+    }
+
+    @Test func iCloud空间满时_岛照常更新() async throws {
+        let project = try await store.createProject(name: "圆桌", color: "#000000")
+        let recorder = try await recording(), task = publish()
+        defer { task.cancel() }
+        try await recorder.update(sessionID: "zoom", state: .thinking, title: "canvas-zoom", projectID: project.id)
+        try await store.recordActivityDestination(device: "phone", activityID: "A", token: "ee55", environment: "production", startedAt: .now)
+        try await eventually("第一份内容") { pushes.count == 1 }
+
+        app.sync.emit(SyncState(status: .quotaExceeded, issues: [], reconciled: true))
+        try await eventually("空间满") { app.services.syncing.state.status == .quotaExceeded }
+        try await recorder.update(sessionID: "ship", state: .thinking, title: "ship", projectID: project.id)
+        try await eventually("多了一件也推到") { pushes.count == 2 }
+        #expect(pushes[1].event == "update" && pushes[1].token == "ee55")
     }
 
     @Test func 快到系统上限_结束并清掉_还在跑的那件不立刻续开() async throws {
