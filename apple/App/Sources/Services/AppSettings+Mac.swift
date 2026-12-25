@@ -14,15 +14,12 @@ nonisolated struct HotkeySlot: Sendable {
 }
 
 extension AppSettings {
-    func accelerator(_ slot: HotkeySlot) -> String { defaults.string(forKey: slot.key) ?? slot.defaultAccelerator }
-    func setAccelerator(_ accelerator: String, for slot: HotkeySlot) { defaults.set(accelerator, forKey: slot.key) }
+    func accelerator(_ slot: HotkeySlot) -> String { named(slot.key) ?? slot.defaultAccelerator }
+    func setAccelerator(_ accelerator: String, for slot: HotkeySlot) { named[slot.key] = accelerator }
 
-    func windowFrame(for name: String) -> String? {
-        defaults.string(forKey: Key.frameKeyPrefix + name)
-    }
+    func windowFrame(for name: String) -> String? { named(Key.frameKeyPrefix + name) }
+    func setWindowFrame(_ descriptor: String, for name: String) { named[Key.frameKeyPrefix + name] = descriptor }
 
-    func setWindowFrame(_ descriptor: String, for name: String) {
-        defaults.set(descriptor, forKey: Key.frameKeyPrefix + name)
-    }
+    private func named(_ key: String) -> String? { named[key] ?? defaults.string(forKey: key) }
 }
 #endif
