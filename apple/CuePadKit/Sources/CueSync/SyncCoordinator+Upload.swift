@@ -149,7 +149,7 @@ extension SyncCoordinator {
     {
       replies.at[name] = replies.count
     }
-    if !sent.saved.isEmpty || !sent.deleted.isEmpty || failures.contains(where: { !SyncFault($0).clearedBySuccess }) { succeeded() }
+    if !sent.saved.isEmpty || !sent.deleted.isEmpty || failures.contains(where: { !SyncFault($0).isOffline }) { succeeded() }
     do {
       return try await processSent(sent, for: batch)
     } catch {

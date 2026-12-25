@@ -92,12 +92,8 @@ extension SyncCoordinator {
     setHold(Hold(until: hold.notBefore, fault: hold.fault, notBefore: hold.notBefore))
   }
 
-  /// 网络回来：只说明连不上可能过去了
-  func connected() { lift(\.isOffline) }
-
-  /// 这几种毛病过去了：正为它等着的不再等，服务器给的时刻照守
-  func lift(_ passed: (SyncFault) -> Bool) {
-    guard let hold = facts.holding, passed(hold.fault) else { return }
+  func connected() {
+    guard let hold = facts.holding, hold.fault.isOffline else { return }
     backoff.reset()
     guard ContinuousClock.now >= hold.notBefore else { return setHold(Hold(until: hold.notBefore, fault: hold.fault, notBefore: hold.notBefore)) }
     release()

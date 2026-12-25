@@ -40,15 +40,6 @@ enum SyncFault: Equatable, Sendable {
     if case .wait = self { true } else { false }
   }
 
-  /// 有一个请求成了就说明过去了（`SyncStatus.clearedBySuccess`）
-  var clearedBySuccess: Bool {
-    switch self {
-    case .offline: SyncStatus.offline.clearedBySuccess
-    case .account(let status): status.clearedBySuccess
-    case .wait, .rejected: false
-    }
-  }
-
   func sameKind(as other: SyncFault) -> Bool {
     switch (self, other) {
     case (.offline, .offline), (.wait, .wait), (.rejected, .rejected): true
@@ -100,9 +91,4 @@ enum SyncFault: Equatable, Sendable {
     }
     return false
   }
-}
-
-extension SyncStatus {
-  /// 有一个请求成了就说明过去了的几种。空间满不在内：满着时拉取照样能成。
-  var clearedBySuccess: Bool { [.starting, .offline, .accountUnavailable, .accountUnconfirmed].contains(self) }
 }
