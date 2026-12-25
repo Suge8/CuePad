@@ -58,6 +58,9 @@ extension Open<WorkState> {
 public enum AlertKind: String, Sendable, CaseIterable {
   case waitingForUser, settled, awaitsReply
 
+  /// 归设置里的哪个开关：「有新回复时」连做完了的一起管。
+  public var toggle: AlertKind { self == .settled ? .awaitsReply : self }
+
   public static func entering(_ state: WorkState, since: Date, from previous: (state: WorkState, since: Date)?) -> AlertKind? {
     guard let previous, since >= previous.since else { return nil }
     if state == .waitingForUser, previous.state != .waitingForUser { return .waitingForUser }

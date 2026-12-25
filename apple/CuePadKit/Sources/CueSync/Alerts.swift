@@ -110,7 +110,7 @@ struct AlertSubscriptions {
 
   /// `muted`：手机与 iPad 关掉的那几类（`CueStore.pushAlertsMuted`）。同 Mac 的两个开关：等你回答（连 Cue 的急事）、有新回复（做完了、留给你的）。
   func desired(muted: Set<AlertKind> = []) -> [CKQuerySubscription] {
-    let waiting = !muted.contains(.waitingForUser), replies = muted.isDisjoint(with: [.awaitsReply, .settled])
+    let off = Set(muted.map(\.toggle)), waiting = !off.contains(AlertKind.waitingForUser.toggle), replies = !off.contains(AlertKind.awaitsReply.toggle)
     return [
       waiting ? alert(.piSessionStates, id: Self.waitingID, flag: AlertPush.alert(.waitingForUser).rawValue, key: Self.waitingKey) : nil,
       replies ? alert(.piSessionStates, id: Self.settledID, flag: AlertPush.alert(.settled).rawValue, key: Self.settledKey) : nil,
