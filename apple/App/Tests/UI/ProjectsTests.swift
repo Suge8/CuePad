@@ -182,9 +182,9 @@ struct ProjectsNavigationTests {
         try await eventually("彻底删掉后编辑页收起") { phone.path == [.project(project.id)] }
         phone.push(.session(UUID(), sessionID: "a"))
         try await store.trashProject(project.id)
-        try await eventually("项目那一格退回书架") { phone.narrowStack(.projects).isEmpty }
-        #expect(phone.narrowTab == .cue && phone.path.count == 1, "会话在 Cue 那一格，不跟着项目退掉")
-        phone.turn(to: .projects)
+        try await eventually("项目页抽掉了") { !phone.path.contains(.project(project.id)) }
+        #expect(phone.narrowTab == .projects && phone.path.count == 1, "从它点开的会话还开着")
+        phone.back()
         #expect(phone.mainRoute == .shelf)
     }
 
