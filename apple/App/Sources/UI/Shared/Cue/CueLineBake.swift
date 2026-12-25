@@ -13,8 +13,6 @@ nonisolated struct CueLineBake: @unchecked Sendable {
 
     let loop: Double
     let tracks: [Track]
-    /// 哪几笔烘了路径（形状真在变），量开销时单列
-    let pathed: [String]
 
     private struct Key: Hashable {
         let beat: CueBeat
@@ -83,10 +81,9 @@ nonisolated struct CueLineBake: @unchecked Sendable {
         let holders = chains.indices.map { c in
             [Self.track("transform", transforms[c], loop, same: CATransform3DEqualToTransform), Self.track("opacity", opacities[c], loop, same: close)].compactMap(\.self)
         }
-        var tracks: [Track] = [], pathed: [String] = []
+        var tracks: [Track] = []
         for (i, piece) in still.pieces.enumerated() {
             let path = paths[i].flatMap { Self.track("path", $0, loop, same: ==) }
-            if path != nil { pathed.append(piece.id) }
             let start = Self.track("strokeStart", trims[i].map(\.lowerBound), loop, same: close, discrete: true)
             let end = Self.track("strokeEnd", trims[i].map(\.upperBound), loop, same: close, discrete: true)
             let strokes = Self.strokes(piece).indices.map { s in
@@ -94,7 +91,7 @@ nonisolated struct CueLineBake: @unchecked Sendable {
             }
             tracks.append(Track(holder: holders[chains.firstIndex(of: piece.chain)!], strokes: strokes))
         }
-        (self.loop, self.tracks, self.pathed) = (loop, tracks, pathed)
+        (self.loop, self.tracks) = (loop, tracks)
     }
 
     /// 一笔画几层：每道描边一层，只填色的（折着的耳朵）一层

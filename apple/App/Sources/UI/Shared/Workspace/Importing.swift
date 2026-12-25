@@ -9,8 +9,6 @@ struct ImportClaim {
     fileprivate let draft: ComposerDraft
     fileprivate let tasks: [Task<[DraftFile], Never>]
 
-    var isEmpty: Bool { tasks.isEmpty }
-
     func settled() async -> ComposerDraft {
         var draft = draft
         draft.importing = []

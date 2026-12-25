@@ -29,9 +29,11 @@ private final class InterruptedEndLink: SessionLink {
 final class InterleavedLink: SessionLink {
     let bridge: Bridge
     let beforeEnd: () async throws -> Void
+    private(set) var handed = false
     init(_ bridge: Bridge, beforeEnd: @escaping () async throws -> Void) { self.bridge = bridge; self.beforeEnd = beforeEnd }
     func end(_ id: Session.ID) async throws {
         try await beforeEnd()
+        handed = true
         bridge.detach(id, reason: .closed(reason: "quit"))
     }
 }

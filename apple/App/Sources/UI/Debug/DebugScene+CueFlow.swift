@@ -18,8 +18,6 @@ extension DebugScene {
         static let toolStep = 1.0
         static let reply = 1.2
         static let result = 1.5
-        static let asking = 2.0
-        static let answered = 1.2
         static let away = 1.5
         static let back = 1.5
     }

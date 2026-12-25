@@ -5,7 +5,6 @@ import SwiftUI
 struct MenuBarPad: View {
     var open: (Route) -> Void = { _ in }
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @State private var capture = CaptureState()
     @State private var quotaOpen = DebugHooks.quotaOpen

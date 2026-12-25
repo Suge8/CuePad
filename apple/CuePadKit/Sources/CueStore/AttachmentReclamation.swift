@@ -52,7 +52,7 @@ extension CueStore {
   private func dataVersion() throws -> Int64? { try db.first("PRAGMA data_version") { $0.int(0) } }
 
   /// 库里还引着的附件键，一遍读完各处原文求出（逐键各扫一遍全部正文时，上千个附件的老库启动要占住存储几秒）。
-  /// 正文（卡片、发送记录、会话里他说的话、Cue 的对话）按 `CueFormat.reference(key:)`，工具结果与待定工具按带引号的键，
+  /// 正文（卡片、发送记录、会话里他说的话、Cue 的对话）按 `CueFormat.scheme` + 键 + ")"，工具结果与待定工具按带引号的键，
   /// 开会话请求按它自己的规则，预览按记下的哈希与文件名。
   func referencedAttachments() throws -> Set<String> {
     var keys = Set<String>()

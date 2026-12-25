@@ -310,7 +310,6 @@ extension Workspace {
         }
     }
 
-    var navigationPane: NavigationPane { services.settings.navigationPane }
     var browseRoute: Route { Self.browseRoute(services.settings) }
 
     static func browseRoute(_ settings: AppSettings) -> Route {

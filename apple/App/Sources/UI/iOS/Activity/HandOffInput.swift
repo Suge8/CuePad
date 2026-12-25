@@ -6,7 +6,6 @@ struct HandOffInput: View {
     let outbox: Outbox
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
     @State private var digest: SessionDigest?
     @State private var choice: UUID?
     @State private var fresh = false

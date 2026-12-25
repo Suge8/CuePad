@@ -11,8 +11,6 @@ final class CueFeed {
         var read: Read
         /// 这份读出至少反映到的提交号（`Observed.version`）：小组件拿它与自己另读的那份比新旧
         var version: Int
-        var moment: Speech.Moment
-        var local: CueNow.Local
     }
 
     private(set) var read: Read
@@ -52,8 +50,8 @@ final class CueFeed {
     fileprivate func updates(_ services: AppServices) -> AsyncStream<Seen> {
         AsyncStream { continuation in
             let task = Task {
-                for await (read, version, moment, local, _) in Observations({ (self.read, self.version, services.speech, services.cueLocal, DebugHooks.cueNow) }) {
-                    continuation.yield(Seen(read: read, version: version, moment: moment, local: local))
+                for await (read, version, _, _, _) in Observations({ (self.read, self.version, services.speech, services.cueLocal, DebugHooks.cueNow) }) {
+                    continuation.yield(Seen(read: read, version: version))
                 }
                 continuation.finish()
             }

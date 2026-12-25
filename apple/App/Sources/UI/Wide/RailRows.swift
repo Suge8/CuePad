@@ -2,16 +2,6 @@ import CueStore
 import SwiftUI
 
 
-struct RailGroup<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.hair) { content }
-            .padding(.horizontal, RowMetrics.bleed)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 struct RailLine<Lead: View, Rest: View>: View {
     var height = Chrome.row
     var leadWidth = Chrome.icon

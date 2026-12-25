@@ -206,7 +206,7 @@ struct ReplyBar: View, Equatable {
             Button(action: stop) { SendGlyph(stopping ? .stopping : .stop) }
                 .buttonStyle(PressStyle(.button))
                 .disabled(stopping || !reachable)
-                .accessibilityLabel(stopping ? Text("正在停止") : Text(DeliveryMode.stop.label))
+                .accessibilityLabel(stopping ? Text("正在停止") : Text("停止这一轮"))
         case .answer:
             Button(action: answer) { SendGlyph(glyph) }
                 .buttonStyle(PressStyle(.button))
