@@ -92,6 +92,10 @@ extension CueStore {
     return CueSaid(said: said, through: through ?? heard)
   }
 
+  public func said(after heard: Int64, through: Int64, last limit: Int) throws -> [CueRecall.Reply] {
+    try replies(where: "arrival > ? AND arrival <= ? AND \(Self.saidByHim)", [heard, through], orderBy: "arrival DESC", limit: limit).reversed()
+  }
+
   private static let recallText = "(text LIKE ? ESCAPE '\\')"
 
   private static func recallPatterns(_ query: String) -> [any SQLBindable] {
