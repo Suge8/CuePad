@@ -6,15 +6,13 @@ import SwiftUI
 /// 各家 Agent 一排圆钮：接入的实心墨底反白图形，没接入的淡底灰图形，名字在下；点一下接入或断开。
 /// 要装、要升级、缺前置、要登录的，圆钮右上角一颗橙点，点圆钮从它长出气泡（接入了也是出气泡，不断开），里面是现状与安装、升级、去官网或登录；
 /// 没装上、登录失败的是红点。要不要登录与接入面板读同一份（`Workspace.setupStep`）。安装中、登录中圆钮里转圈（这时不用墨底：转圈是墨色）。
-/// 那句原因只进气泡、悬停提示与读屏，不进排版：名字区固定两行高，一排的高度不随状态变。
+/// 那句原因只进气泡、悬停提示与读屏，不进排版：一排的高度只由名字折成几行定，不随状态变。
 /// 说明合成组标题旁的一个问号（`Help`）。名字居中在各自圆钮下，可以比圆钮宽；怎么排见 `DiscRow`。
 struct AgentDock: View {
     var body: some View {
         DiscRow(gap: Spacing.item, lineSpacing: Spacing.group) {
             ForEach(AgentKind.allCases) { AgentTile(kind: $0) }
         }
-        // 宽处组标题按首行基线对齐；这一组没有字在顶上，让标题对着圆钮的中线
-        .alignmentGuide(.firstTextBaseline) { $0[.top] + AgentTile.titleLine }
     }
 
     struct Help: View {
@@ -58,8 +56,6 @@ private struct AgentTile: View {
     }
 
     nonisolated static let disc: CGFloat = 48
-    /// 组标题的基线落在圆钮中线稍下，看着与圆钮居中。
-    nonisolated static var titleLine: CGFloat { Spacing.tight + disc / 2 + Spacing.glyph }
 
     var body: some View {
         let status = services.agents.status(kind)
@@ -90,7 +86,7 @@ private struct AgentTile: View {
                     if let dot { StatusDot(color: dot, rim: palette.desk).transition(.opacity) }
                 }
                 NameBox {
-                    Text(verbatim: kind.name).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+                    Text(verbatim: kind.name).multilineTextAlignment(.center).lineLimit(2)
                     ForEach(kind.name.split(separator: " "), id: \.self) { Text(verbatim: String($0)).hidden() }
                 }
                 .font(Typography.metaBold).foregroundStyle(connected ? palette.ink : palette.ink3)
