@@ -137,16 +137,18 @@ final class TestApp {
     #if os(macOS)
     private let cue: CueDependencies?
     private let updater: (any AppUpdater)?
+    private let piForAll: Bool
     let hostID: String
     init(
         sync source: AppServices.SyncSource? = nil, cue: CueDependencies? = nil, updater: (any AppUpdater)? = nil, timing: Timing = .system,
-        host: String = TestApp.hostID, createdAt: SourceLocation = #_sourceLocation
+        host: String = TestApp.hostID, piForAll: Bool = false, createdAt: SourceLocation = #_sourceLocation
     ) {
         hostID = host
         syncSource = source
         self.timing = timing
         self.cue = cue
         self.updater = updater
+        self.piForAll = piForAll
         self.createdAt = createdAt
         ledger = LibraryLedger.opening(createdAt: createdAt)
         services = makeServices()
@@ -339,11 +341,12 @@ final class TestApp {
             timing: timing,
             commandLineTool: CommandLineToolInstaller(helper: helper, linkDirectory: piPaths.binDirectory, shellPath: { nil }),
             updater: updater,
-            runtimes: { [host, claude, bridge, bin, hostID, helper, paths = AgentPaths(pi: piPaths, environment: agentHomes)] store in
+            runtimes: { [host, claude, piForAll, bridge, bin, hostID, helper, paths = AgentPaths(pi: piPaths, environment: agentHomes)] store in
                 let locate: @Sendable () async -> ExecutableLocator = { ExecutableLocator(searchDirectories: [bin]) }
                 func installed(_ kind: AgentKind) -> @Sendable () async -> URL? {
                     { let url = bin.appending(path: kind.facts.command); return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil }
                 }
+                if piForAll { return [.pi: host, .claudeCode: host, .codex: host] }
                 return [
                     .pi: host, .claudeCode: claude,
                     .codex: CodexRuntime(bridge: bridge, paths: paths, brief: SessionBrief(cuepad: helper), codex: installed(.codex), locate: locate),

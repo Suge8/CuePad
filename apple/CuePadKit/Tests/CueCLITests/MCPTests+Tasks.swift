@@ -33,6 +33,28 @@ extension MCPTests {
     }
   }
 
+  /// 他这一轮说的要求进得了正文，进不了就在结果里说，不悄悄丢掉。
+  @Test func 他这一轮的话_没摘不建_已有同名的说明没写进去() async throws {
+    let sandbox = try Fixture()
+    try await sandbox.store.updateCueProfile {
+      $0.hostID = "mac-a"
+      $0.enabledAt = .now
+    }
+    try await sandbox.store.addCueMessage(.you, text: "修好登录页，按钮改成蓝色")
+    try await sandbox.store.markCueMessagesDelivered(try await sandbox.store.cueMessagesToDeliver().map(\.id))
+    try await Server.run(library: sandbox.directory) { server in
+      for said in [nil, [], [""]] as [[String]?] {
+        try await server.refused("task", ["action": "add", "title": "修好登录页", "body": "x"].merging(said.map { ["said": $0] } ?? [:]) { $1 })
+      }
+      try await server.call("task", ["action": "add", "title": "修好登录页", "said": ["none"], "body": "原文"])
+      let again = try await server.call("task", ["action": "add", "title": "修好登录页", "said": ["按钮改成蓝色"]])
+      #expect(again.contains("没写进去") && again.contains("append"), "\(again)")
+      try await server.call("task", ["action": "edit", "task": "修好登录页", "append": "按钮改成蓝色"])
+      let body = try await sandbox.store.tasks(.todo).flatMap(\.tasks).first { $0.heading == "修好登录页" }?.body
+      #expect(body == "修好登录页\n原文\n\n按钮改成蓝色")
+    }
+  }
+
   @Test func cueStopsLeavesAndTakesBackASession() async throws {
     let sandbox = try Fixture()
     let store = sandbox.store
