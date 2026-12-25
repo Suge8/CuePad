@@ -22,9 +22,13 @@ import Testing
   }()
   static let steps = environment["REVIEW_WALK_STEPS"].flatMap { Int($0) } ?? 10
 
-  @Test func 随机先后_事来来去去_宿主与看板不打架() async throws {
+  /// 这批种子分几段、一段一条用例，各在自己的时限之内：整批放一条，几个检出一起跑测试时要 128–202 秒，越过 120 秒的时限。
+  nonisolated static let parts: UInt64 = 5
+
+  @Test(arguments: 0..<parts)
+  func 随机先后_事来来去去_宿主与看板不打架(part: UInt64) async throws {
     var broken: [String] = []
-    for seed in Self.seeds {
+    for seed in Self.seeds where seed % Self.parts == part {
       let walk = try await Walk(seed: seed)
       if let issue = try await walk.play(steps: Self.steps) { broken.append("种子 \(seed)：\(issue)\n  " + walk.trace.joined(separator: "\n  ")) }
       if Self.environment["REVIEW_WALK_SHOW"] != nil { print("WALK 种子 \(seed)\n  " + walk.trace.joined(separator: "\n  ")) }
