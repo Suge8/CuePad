@@ -133,4 +133,25 @@ struct CueActivityTests {
         let shown = try JSONDecoder().decode(CueActivityState.self, from: sent).now
         #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["quota": "达到用量限制", "cut": "被打断"])
     }
+
+    /// 以后的 Mac 不再算、不再发子代理数（没有界面读它）：装着这一版的手机照样解得出。
+    @Test func Mac不发子代理数_手机的岛照样解得出() async throws {
+        let recorder = try await rig.runtimeRecorder(on: "mac-a")
+        try await recorder.update(sessionID: "zoom", state: .thinking, title: "canvas-zoom", subagents: [SubagentState(name: "ui", role: "工程师", phase: .known(.running))])
+        try await store.bindSession("zoom", to: store.createTask("画布缩放").id)
+        let now = try await island()
+        #expect(!now.decay.isEmpty)
+        func without(_ value: Any) -> Any {
+            if let list = value as? [Any] { return list.first as? Int == 0 && list.count == 5 ? Array(list.dropLast()) : list.map(without) }
+            guard var fields = value as? [String: Any] else { return value }
+            fields["subagents"] = nil
+            if fields["t"] != nil { fields["s"] = nil }
+            return fields.mapValues(without)
+        }
+        let sent = try JSONSerialization.data(withJSONObject: without(try JSONSerialization.jsonObject(with: JSONEncoder().encode(CueActivityState(now: now)))))
+        let shown = try JSONDecoder().decode(CueActivityState.self, from: sent).now
+        let later = now.at.addingTimeInterval(601)
+        #expect(shown.items.map(\.name) == ["画布缩放"] && shown.counts == now.counts)
+        #expect(shown.shown(at: later).items.map(\.kind) == now.shown(at: later).items.map(\.kind))
+    }
 }

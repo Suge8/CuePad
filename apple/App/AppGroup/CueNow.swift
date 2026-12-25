@@ -6,7 +6,8 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
     var cue: Brain
     var tally: Tally
     var advancing: Int
-    var subagents: Int
+    /// 没有界面读它。可空：以后的 Mac 停发，装着这一版的手机照样解得出（行里、到点变化里的同）
+    var subagents: Int?
     var items: [Item]
     var first: Wait?
     var at: Date
@@ -63,7 +64,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         var kind: Kind
         var name: String
         var since: Date
-        var subagents: Int
+        var subagents: Int?
         var slot = 0
         /// 留给你的不是答完、而是出错或被打断停下的：出错的种类（`FailureKind`）或 `interrupted`。
         /// 不另加 `Kind`：手机上的旧版遇到不认得的 `Kind` 整份解不出，多一个字段它照旧略过。
