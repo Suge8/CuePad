@@ -20,6 +20,7 @@ final class CueEval {
     let rig: CueHostTests.Rig
     private let output: URL
     private var start = Date.distantFuture
+    var since: Date { start }
     private var begin: Date?
     var report: [String] = []
     var extra: [String: Any] = [:]
@@ -141,8 +142,10 @@ final class CueEval {
     }
 
     func speaksHisLanguage() async throws -> Check {
+        // 库里的时刻截到毫秒，比叫醒它时记的那一刻可能早一点
+        let from = (begin ?? start).addingTimeInterval(-0.001)
         var his: String?, foreign: [String] = []
-        for message in try await rig.store.cueMessages(limit: 2000).filter({ $0.createdAt >= begin ?? start }).sorted(by: { $0.createdAt < $1.createdAt }) {
+        for message in try await rig.store.cueMessages(limit: 2000).filter({ $0.createdAt >= from }).sorted(by: { $0.createdAt < $1.createdAt }) {
             if message.author == .known(.you) { his = message.text }
             guard message.author == .known(.cue), !message.text.isEmpty, his.map(EvalReading.readsChinese) == true else { continue }
             if !EvalReading.readsChinese(message.text) { foreign.append(String(message.text.prefix(40))) }
