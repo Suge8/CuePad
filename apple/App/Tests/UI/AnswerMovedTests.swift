@@ -39,7 +39,7 @@ struct AnswerMovedTests {
 
         let looked = try #require(await cue.call("task", ["action": "say", "session": "清理", "question": second.tag ?? "", "text": "拒绝"]))
         #expect(!looked.isError, "\(looked.text)")
-        #expect(try await store.deliveryRequests(toSession: "s1").map(\.answer) == [Answer(promptID: "perm-2", value: .option("拒绝"))])
+        #expect(try await store.deliveryRequests(toSession: "s1").map(\.answer) == [Answer(promptID: "perm-2", value: .option("拒绝"), question: second.text)])
     }
 
     @Test func 回复框答的时候问题刚换_这句没发出_留在框里_告知现在的这一问() async throws {
@@ -61,7 +61,7 @@ struct AnswerMovedTests {
         #expect(try await store.deliveryRequests(toSession: "s").isEmpty)
 
         await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "name-2") { _ in Issue.record("问的没换") }, from: box).value
-        #expect(try await store.deliveryRequests(toSession: "s").map(\.answer) == [Answer(promptID: "name-2", value: .text("feature/login"))])
+        #expect(try await store.deliveryRequests(toSession: "s").map(\.answer) == [Answer(promptID: "name-2", value: .text("feature/login"), question: next.text)])
     }
 }
 #endif

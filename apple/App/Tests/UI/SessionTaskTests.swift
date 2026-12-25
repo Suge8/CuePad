@@ -81,7 +81,7 @@ struct SessionTaskTests {
         let question = Question(promptID: "p1", kind: .select, text: "旧数据怎么办？", options: ["覆盖", "跳过"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)
         try await reply("2", to: "s1", answering: "p1", in: workspace)
-        #expect(try await store.deliveryRequests(toSession: "s1").last?.answer == Answer(promptID: "p1", value: .option("跳过")))
+        #expect(try await store.deliveryRequests(toSession: "s1").last?.answer == Answer(promptID: "p1", value: .option("跳过"), question: question.text))
         try await workspace.complete(task.id)
 
         let cue = CueTools(store: store, wait: 0)
@@ -89,7 +89,7 @@ struct SessionTaskTests {
         let answered = try #require(await cue.call("task", ["action": "say", "task": task.id.uuidString, "question": question.tag ?? "", "text": "覆盖"]))
         #expect(!answered.isError && answered.text.contains("回答"))
         let answer = try #require(try await store.deliveryRequests(toSession: "s1").last)
-        #expect(answer.answer == Answer(promptID: "p1", value: .option("覆盖")))
+        #expect(answer.answer == Answer(promptID: "p1", value: .option("覆盖"), question: question.text))
         #expect(try await store.outcome(of: answer).status == .known(.succeeded))
         #expect(try await store.card(task.id)?.status == .done)
 
