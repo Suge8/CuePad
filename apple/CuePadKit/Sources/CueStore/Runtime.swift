@@ -71,7 +71,7 @@ extension CueStore {
       var session = session
       let asked = session.state == .known(.ended) ? nil : session.turnOpener.flatMap { askers[$0.delivery] }
       (session.askedBy, session.askedOver, session.askedFrom) = (asked?.asker, asked?.over, asked?.loan?.from)
-      if session.settledForAsker, let question = session.turnOpener?.delivery { session.askedReply = try reply(in: session.sessionID, before: question) }
+      if session.settledForAsker, let stop = session.askedOver { session.askedReply = try reply(in: session.sessionID, by: stop.since) }
       if remoteOff.contains(session.hostID) {
         if names == nil { names = try macNames() }
         session.remoteOffMac = MacAgents.shownName(names?[session.hostID])
@@ -85,13 +85,10 @@ extension CueStore {
     }
   }
 
-  private func reply(in session: String, before question: UUID) throws -> String? {
+  private func reply(in session: String, by moment: Date) throws -> String? {
     try db.first(
-      """
-      SELECT text FROM piMessages WHERE sessionID = ?1 AND role = '\(ChatRole.pi.rawValue)'
-        AND seq < (SELECT seq FROM piMessages WHERE sessionID = ?1 AND deliveryID = ?2 ORDER BY seq DESC LIMIT 1)
-      ORDER BY seq DESC LIMIT 1
-      """, [session, question]) { $0.text(0) }
+      "SELECT text FROM piMessages WHERE sessionID = ? AND role = '\(ChatRole.pi.rawValue)' AND at <= ? ORDER BY at DESC, seq DESC LIMIT 1",
+      [session, moment]) { $0.text(0) }
   }
 
   private func macNames() throws -> [String: String] {

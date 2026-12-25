@@ -15,7 +15,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   var askedOver: YourStop?
   /// 借它答话之前，它手上的活是哪句开的（`Loan.from`），出自同一条来源。
   var askedFrom: TurnOpener?
-  /// 被问之前它最后说的那一段：正常歇下时才读（`yourReply`）。
+  /// 到 `askedOver` 那一停为止它最后说的一段：正常歇下时才读（`yourReply`）。
   var askedReply: String?
   public var title: String
   public var projectID: UUID?
