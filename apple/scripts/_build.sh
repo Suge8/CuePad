@@ -75,7 +75,7 @@ xcb() {
   echo "原始输出：$log" >&2
   xcodebuild "${project[@]}" -configuration "$configuration" -destination "$destination" -derivedDataPath "$DERIVED" "$@" \
     "${shared_modules[@]}" "${common_settings[@]}" ${build_settings[@]+"${build_settings[@]}"} 2>&1 \
-    | tee "$log" | { grep --line-buffered -v 'failed with exit code 0 but produced no further output' || true; } || status=$?
+    | tee "$log" | { LC_ALL=C grep -a --line-buffered -v 'failed with exit code 0 but produced no further output' || true; } || status=$?
   # 跑测试的那一步没有编译输出，别把编译那一步记下的冲掉
   [ "$1" = test-without-building ] || own_warnings "$DERIVED/warnings-$platform" <"$log" || warned=1
   [ "$status" != 0 ] || rm -f "$log"
