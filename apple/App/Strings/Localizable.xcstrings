@@ -6467,6 +6467,22 @@
         }
       }
     },
+    "会打断这一轮，以改过的正文接着做" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupts this turn and continues from the edited task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会打断这一轮，以改过的正文接着做"
+          }
+        }
+      }
+    },
     "会打断这一轮，以这句接着做" : {
       "localizations" : {
         "en" : {
