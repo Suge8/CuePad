@@ -17,7 +17,7 @@ extension GrokRuntime {
         releasesIdleHosted: true, probe: ask, brain: { ACPSession(dialect: GrokDialect()) }, projectFolder: ".grok", resume: { id, _ in ["--resume", id] }, compactsAt: compactsAt)
 
     /// 用到窗口的 `[session] auto_compact_threshold_percent`（缺省 85）就压缩（官方文档 settings reference）。
-    nonisolated private static func compactsAt(_ window: Int, _ model: ModelKey?, _ paths: AgentPaths) -> Int? {
+    nonisolated private static func compactsAt(_ window: Int, _ paths: AgentPaths) -> Int? {
         let percent = AgentSettings.tomlInt(paths.home(of: .grok).appending(path: "config.toml"), table: "session", key: "auto_compact_threshold_percent")
         return window * (percent.flatMap { (1...100).contains($0) ? $0 : nil } ?? 85) / 100
     }

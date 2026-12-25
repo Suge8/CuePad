@@ -72,6 +72,8 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         var skills: [(name: String, path: String)] = []
         /// 沙箱里不经批准就能写的目录（`CodexRuntime.writable`）
         var writable: [URL] = []
+        /// 合并好的配置（用户的、项目的、管理的）里的 `model_auto_compact_token_limit`
+        var compactLimit: Int?
 
         init(id: Session.ID, threadID: String, driver: CodexDriver, timing: Timing) {
             self.id = id
@@ -105,8 +107,9 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         in directory: URL, launchToken: String, name: String?, model: ModelKey?, thinking: ThinkingLevel?
     ) async throws -> Session.ID {
         let id = try await launch(sessionID: nil, admission: try processes.admission()) { driver, rpc in
-            let started = try await driver.open("thread/start", .object(try await self.threadSettings(in: directory.path, on: rpc).merging(["cwd": .string(directory.path)]) { $1 }))
-            return self.attachHosted(started, driver: driver, rpc: rpc, launchToken: launchToken)
+            let (settings, compactLimit) = try await self.threadSettings(in: directory.path, on: rpc)
+            let started = try await driver.open("thread/start", .object(settings.merging(["cwd": .string(directory.path)]) { $1 }))
+            return self.attachHosted(started, driver: driver, rpc: rpc, launchToken: launchToken, compactLimit: compactLimit)
         }
         return try await configure(opened: id, name: name, model: model, thinking: thinking, on: bridge)
     }
@@ -119,8 +122,9 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
             do {
                 return try await launch(sessionID: session.id, admission: admission) { driver, rpc in
                     let params: [String: JSONValue] = ["threadId": .string(session.id), "path": .string(session.path), "excludeTurns": true]
-                    let resumed = try await driver.open("thread/resume", .object(try await self.threadSettings(in: session.cwd, on: rpc).merging(params) { $1 }))
-                    return self.attachHosted(resumed, driver: driver, rpc: rpc, launchToken: nil)
+                    let (settings, compactLimit) = try await self.threadSettings(in: session.cwd, on: rpc)
+                    let resumed = try await driver.open("thread/resume", .object(settings.merging(params) { $1 }))
+                    return self.attachHosted(resumed, driver: driver, rpc: rpc, launchToken: nil, compactLimit: compactLimit)
                 }
             } catch CodexRPCError.server(_, let message) where message.contains("active writer") {
                 throw AgentRuntimeError.openElsewhere
@@ -132,12 +136,12 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
     /// 都没定时 Codex 对没被信任过的目录用只读——终端里第一次进目录会问信不信任，托管的会话没人回答，写工作区的每一步都要申请。
     /// CuePad 开的会话就是叫它在这个目录里干活：这时给工作区写权限（同信任过的目录的缺省）。`thread/resume` 不留开线程时的沙箱，接着时也要给。
     /// 开发者指令（`developerInstructions`）顶替配置里的 `developer_instructions`：用户配了的接在前面，后面是 `brief`。
-    private func threadSettings(in directory: String, on rpc: CodexRPC) async throws -> [String: JSONValue] {
+    private func threadSettings(in directory: String, on rpc: CodexRPC) async throws -> (params: [String: JSONValue], compactLimit: Int?) {
         let read = try await rpc.call("config/read", ["cwd": .string(directory)])
         let origins = read["origins"]?.object ?? [:]
         let instructions = [read["config"]?["developer_instructions"]?.string, brief.text].compactMap(\.self).joined(separator: "\n\n")
         let sandbox: [String: JSONValue] = origins.keys.contains("sandbox_mode") || origins.keys.contains("default_permissions") ? [:] : ["sandbox": "workspace-write"]
-        return sandbox.merging(["developerInstructions": .string(instructions)]) { $1 }
+        return (sandbox.merging(["developerInstructions": .string(instructions)]) { $1 }, read["config"]?["model_auto_compact_token_limit"]?.int)
     }
 
     func executable() async throws -> (url: URL, environment: [String: String]) {
@@ -162,13 +166,14 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         }
     }
 
-    private func attachHosted(_ result: JSONValue, driver: CodexDriver, rpc: CodexRPC, launchToken: String?) -> Session.ID {
+    private func attachHosted(_ result: JSONValue, driver: CodexDriver, rpc: CodexRPC, launchToken: String?, compactLimit: Int?) -> Session.ID {
         var session = makeSession(result["thread"] ?? .object([:]), pid: rpc.pid)
         session.fast = result["serviceTier"]?.string == "priority"
         session.launchToken = launchToken
         processes.adopt(rpc.process, as: session.sessionID)
         attach(session, driver: driver)
         tracked[session.id]?.writable = Self.writable(result)
+        tracked[session.id]?.compactLimit = compactLimit
         return session.id
     }
 }

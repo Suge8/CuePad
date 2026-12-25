@@ -64,10 +64,9 @@ extension Bridge {
     private func compacting(_ session: Session, after previous: Session?) -> Session {
         guard let paths, let compactsAt = session.agent.facts.compactsAt, var context = session.context else { return session }
         var session = session
-        let key = session.model?.key
         let before = previous?.context
-        let same = before?.window == context.window && before?.tokens == context.tokens && previous?.model?.key == key
-        context.compactAt = same ? before?.compactAt : compactsAt(context.window, key, paths).flatMap { $0 > 0 ? $0 : nil }
+        let same = before?.window == context.window && before?.tokens == context.tokens
+        context.compactAt = same ? before?.compactAt : compactsAt(context.window, paths).flatMap { $0 > 0 ? $0 : nil }
         session.context = context
         return session
     }
