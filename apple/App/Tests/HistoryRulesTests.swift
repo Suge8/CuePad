@@ -76,7 +76,7 @@ struct HistoryRulesTests {
                 runtimes: { [host] _ in [.pi: host] }, pasteboard: NSPasteboard(name: .init("hr-\(UUID().uuidString)")),
                 cue: CueDependencies(launch: { _, _ in nil }, helper: realPi, notifier: RecordingCueNotifier()))
             let location = try LibraryLocation.resolve(environment: [LibraryLocation.environmentKey: directory.appending(path: "Library").path])
-            services = try AppServices(location: location, defaults: TempDefaults().defaults, sync: .custom(FakeSync()), mac: mac)
+            services = try AppServices(location: location, defaults: TempDefaults(), sync: .custom(FakeSync()), mac: mac)
             services.connectAgents([.pi])
             LibraryLedger.tracking(services.store, createdAt: #_sourceLocation)
             services.start()
