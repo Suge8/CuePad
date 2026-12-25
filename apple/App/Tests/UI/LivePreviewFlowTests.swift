@@ -95,14 +95,15 @@ struct LivePreviewFlowTests {
         #expect(workspace.livePreviews[live.id]?.address == url)
     }
 
+    /// 认服务要扫整台机器：会话名每次各用各的，别的检出同时跑这条时起的服务不会被认走。
     @Test func Agent起的服务只归起它的那个会话_甩到别的目录也认得_同目录的另一个会话不认领() async throws {
         let workspace = wide()
         let project = try folder(), elsewhere = try folder()
-        let mine = try await session("mine", .settled, in: project)
-        let other = try await session("other", .settled, in: project)
-        open("mine", workspace)
-        let (first, url) = try await serve(in: elsewhere, session: "mine")
-        let (second, theirs) = try await serve(in: project, session: "other")
+        let mine = try await session("mine-\(UUID().uuidString)", .settled, in: project)
+        let other = try await session("other-\(UUID().uuidString)", .settled, in: project)
+        open(mine.sessionID, workspace)
+        let (first, url) = try await serve(in: elsewhere, session: mine.sessionID)
+        let (second, theirs) = try await serve(in: project, session: other.sessionID)
         defer { first.terminate(); second.terminate() }
         let scanning = Task { await workspace.watchLiveServers() }
         defer { await scanning.stop() }
