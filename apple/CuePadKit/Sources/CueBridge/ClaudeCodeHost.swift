@@ -213,7 +213,8 @@ final class ClaudeHostedSession: SessionLink {
         }
         noteContext(used: contextUsed, window: window)
         askCompactAt()
-        let stopped = turns.stopping
+        // 停下的是不是这一轮以它报的为准：停止发出时它可能刚好换了一轮，`stopping` 记到的是读到的头一个收尾
+        let stopped = turns.stopping || message["terminal_reason"]?.string?.hasPrefix("aborted") == true
         if stopped {
             tasks.stopped()
             turns.facts.inFlight = tasks.inFlight

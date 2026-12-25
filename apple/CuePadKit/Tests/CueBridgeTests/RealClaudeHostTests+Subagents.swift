@@ -67,7 +67,9 @@ extension RealClaudeHostTests {
             let touch = FakeReply.call("Bash", ["command": "touch sub.txt", "description": "touch"])
             testbed.on("SUBTASK-TOUCH") { $0.step == 0 ? (asking ? touch : .held(sub, then: touch)) : .say("TOUCHED") }
             try await testbed.bridge.send(SessionMessage(text: "MAIN-ASK now"), to: id)
-            if asking { try await eventually("要批准") { testbed.bridge.session(id: id)?.question != nil } } else { try await sub.reached() }
+            // 等 CuePad 也读到子代理在跑：机器忙时它落后几条消息，按下的停止会落在前一轮上
+            try await eventually(asking ? "要批准" : "子代理在跑") { testbed.bridge.session(id: id).map { asking ? $0.question != nil : !$0.subagents.isEmpty } == true }
+            if !asking { try await sub.reached() }
             try await main.reached()
             try await testbed.bridge.abort(id)
             try await eventually("歇下，不留题") { testbed.bridge.session(id: id).map { $0.state == .settled && $0.question == nil } == true }
