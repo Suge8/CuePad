@@ -13,6 +13,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var askedBy: String?
   /// 被问那一刻他眼里的那一停，与 `askedBy` 出自同一条来源（`DeliveryOrigin.session`）。
   var askedOver: YourStop?
+  /// 借它答话之前，它手上的活是哪句开的（`Loan.from`），出自同一条来源。
+  var askedFrom: TurnOpener?
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>
@@ -135,6 +137,9 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     guard settledForAsker else { return current }
     return askedOver ?? current
   }
+
+  /// 它手上的活是哪句话开的：别的会话借它答话的那一段不算它的活，Agent 自己接着开的轮不换（`CueStore.turnOwner`）。
+  var work: TurnOpener? { askedBy == nil ? turnOpener : askedFrom }
 
   /// Cue 留给他的那一条按哪一停记、认（`CueLeft`）：别的会话问出的一轮还占着它时，不论在跑、歇下、停下来问它的用户、出错、被打断，
   /// 都是问之前那一停（同伴那一段歇下或重跑答完都回到它，其间 Cue 记下、改名单不能记成或清成别的）；其余是他眼里那一停。

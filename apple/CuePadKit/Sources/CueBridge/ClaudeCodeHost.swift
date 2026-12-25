@@ -214,8 +214,11 @@ final class ClaudeHostedSession: SessionLink {
         noteContext(used: contextUsed, window: window)
         askCompactAt()
         let stopped = turns.stopping
-        // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
-        if stopped { emit(.speaking(nil)) }
+        if stopped {
+            tasks.forgetOwed()
+            // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
+            emit(.speaking(nil))
+        }
         let failure = stopped ? nil : failure(of: message)
         if let failure {
             deliveries.failed(failure, in: message)

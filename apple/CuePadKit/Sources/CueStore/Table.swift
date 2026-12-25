@@ -19,7 +19,7 @@ extension Table {
     .deliveryRequests: .when("t.status != 'executing'"),
     .piSessionStates: .when("t.notify IS NOT NULL"),
     .cueState: .gathered,
-    // 会话停下的那一版走这条通道：和它同一次写入的叫停标记不能晚到，否则别的 Mac 上的 Cue 先看到停下、认不出是他叫的
+    // 会话停下的那一版走这条通道：叫停的标记不能比它晚到，否则别的 Mac 上的 Cue 先看到停下、认不出是他叫的
     .marks: .when("t.kind = '\(Mark.stoppedKind)'"),
     .cueMessages: .always, .cueLines: .always, .cueProfile: .always, .macPresence: .always, .sessionViewers: .always,
     .activityDestinations: .always, .macAgents: .always, .agentLibraries: .always, .agentLibraryFiles: .always,

@@ -46,7 +46,8 @@ extension CueStore {
   }
 
   public func cueAssignment() throws -> CueDuty {
-    CueDuty(name: try cueProfile()?.name ?? CueProfile.defaultName, left: try cueState()?.left ?? [], tiers: try chosenTiers(), stops: try yourStops())
+    let (tiers, stops) = try chosen()
+    return CueDuty(name: try cueProfile()?.name ?? CueProfile.defaultName, left: try cueState()?.left ?? [], tiers: tiers, stops: stops)
   }
 
   public func sessionsLeftToYou() throws -> Set<CueLeft> {

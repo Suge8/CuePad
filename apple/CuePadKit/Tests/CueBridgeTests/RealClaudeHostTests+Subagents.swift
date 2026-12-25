@@ -54,6 +54,32 @@ extension RealClaudeHostTests {
         }
     }
 
+    /// 审查（12-25）：后台子代理在跑（或在等批准）时按停止，会话一直显示在思考，再说一句也交不出去。
+    @Test(arguments: [true, false]) func stoppingWithABackgroundSubagentSettlesAndTakesTheNextMessage(asking: Bool) async throws {
+        try await ClaudeTestbed.run(settings: #"{"permissions": {"ask": ["Bash(touch:*)"]}}"#) { testbed in
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            let main = testbed.model.gate(), sub = testbed.model.gate()
+            testbed.on("AFTER-STOP", .say("NEXT"))
+            testbed.on("MAIN-ASK") { request in
+                if request.step == 0 { return .call("Agent", ["subagent_type": "general-purpose", "run_in_background": true, "description": "toucher", "prompt": "SUBTASK-TOUCH"]) }
+                return request.results.last?.contains("Auto mode is unavailable") == true ? .say("REFUSED") : .held(main, then: .say("LAUNCHED"))
+            }
+            let touch = FakeReply.call("Bash", ["command": "touch sub.txt", "description": "touch"])
+            testbed.on("SUBTASK-TOUCH") { $0.step == 0 ? (asking ? touch : .held(sub, then: touch)) : .say("TOUCHED") }
+            try await testbed.bridge.send(SessionMessage(text: "MAIN-ASK now"), to: id)
+            if asking { try await eventually("要批准") { testbed.bridge.session(id: id)?.question != nil } } else { try await sub.reached() }
+            try await main.reached()
+            try await testbed.bridge.abort(id)
+            try await eventually("歇下，不留题") { testbed.bridge.session(id: id).map { $0.state == .settled && $0.question == nil } == true }
+            try await testbed.bridge.send(SessionMessage(text: "AFTER-STOP"), to: id)
+            try await eventually("下一句照常") {
+                testbed.bridge.session(id: id)?.state == .settled
+                    && (try? testbed.transcript(testbed.bridge.session(id: id)?.sessionFile))?.recap.lastReply?.contains("NEXT") == true
+            }
+        }
+    }
+
     @Test func aStoppedSubagentSettlesTheSessionOnce() async throws {
         try await ClaudeTestbed.run(settings: ClaudeTestbed.backgroundSettings) { testbed in
             try testbed.startConnected()

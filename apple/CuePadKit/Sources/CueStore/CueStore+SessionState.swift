@@ -30,7 +30,6 @@ extension CueStore {
       if owner == .set(nil) {
         try db.run("UPDATE piSessionStates SET turnDelivery = NULL, turnByCue = NULL WHERE id = ?", [record.id])
       }
-      try noteYourStop(of: sessionID)
       // 推不推看写进去之后的这一行：这一轮是谁开的（`askedBy`）要连同库里留着的开轮投送一起认（`turnDelivery` 缺省时沿用旧值）
       if let notify, var event = try find(SessionState.self, record.id) {
         event.runtimeUntil = now
@@ -135,7 +134,6 @@ extension CueStore {
         bootID = ?2, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?3
       WHERE \(WorkState.outsideSQL(WorkState.closed)) AND sessionID IN (SELECT value FROM json_each(?5))
       """, [now, boot, stamp, holding, JSONColumn.encode(sessions.map(\.sessionID).sorted())])
-    for session in sessions { try noteYourStop(of: session.sessionID) }
   }
 
   private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, subagents = NULL, failure = NULL"

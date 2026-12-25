@@ -16,9 +16,9 @@ public enum Mark: Hashable, Sendable {
   /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
   /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
   case spokenTo(String)
-  /// 他最近叫停的是这条会话的哪一停（Cue 叫停的不算），时刻就是那一停的（`SessionState.leftSince`）：由它所在的 Mac 在会话停下的
-  /// 那次写入里记（`noteYourStop`），随同步走。停止请求一分钟就清，过后只能靠它认。
-  case stopped(String)
+  /// 他叫停了会话手上的活（Cue 叫停的不算），由它所在的 Mac 办停止请求时记，随同步走。活按开它的那句话认（`SessionState.work`，
+  /// 认不出的空着）：之后 Agent 自己接着跑、别的会话来问、进程退了再叫醒都还是这一件，直到有人再对它说话。
+  case stopped(String, work: UUID?)
   /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
   /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
   case collected(UUID)
@@ -50,8 +50,8 @@ public enum Mark: Hashable, Sendable {
   var subject: String {
     switch self {
     case .cueRead: ""
-    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session),
-      .stopped(let session): session
+    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session): session
+    case .stopped(let session, let work): "\(work?.uuidString.lowercased() ?? ""):\(session)"
     case .remote(let host, _): host
     case .pushAlerts: ""
     case .collected(let card): card.uuidString.lowercased()
@@ -59,6 +59,11 @@ public enum Mark: Hashable, Sendable {
   }
 
   var id: UUID { DeterministicID.uuid("mark/\(kind)/\(subject)") }
+
+  static func stopped(subject: String) -> (session: String, work: UUID?) {
+    let parts = subject.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+    return (String(parts[1]), UUID(uuidString: String(parts[0])))
+  }
 }
 
 /// 读写它的 SQL 在本文件的 `CueStore` 扩展里，不经记录类型。

@@ -109,10 +109,10 @@ public struct CueDuty: Equatable, Sendable {
   public var name: String
   public var left: [CueLeft]
   public var tiers: [String: CueTier]
-  /// 他叫停的那几停各在何时（`CueStore.yourStops`）。
-  public var stops: [String: Date]
+  /// 他叫停过的活，按会话列着开活的那句（`Mark.stopped`）。
+  public var stops: [String: Set<UUID?>]
 
-  public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Date] = [:]) {
+  public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Set<UUID?>] = [:]) {
     self.name = name
     self.left = left
     self.tiers = tiers
@@ -131,11 +131,8 @@ public struct CueDuty: Equatable, Sendable {
     }
   }
 
-  /// 他叫停之后没再开新的一轮（不按停下的时刻认：进程退了再叫醒，那个时刻会变）；别的会话问过的，按问之前那一停认。
-  public func stoppedByYou(_ session: SessionState) -> Bool {
-    guard let at = stops[session.sessionID] else { return false }
-    return session.askedOver.map { $0.since.stored == at.stored } ?? (at >= session.turnStartedAt ?? .distantPast)
-  }
+  /// 它手上的活他叫停过，之后没人再对它说话。
+  public func stoppedByYou(_ session: SessionState) -> Bool { stops[session.sessionID]?.contains(session.work?.delivery) == true }
 
   /// 停在他手里：Cue 记下留给他的，或本来就归他的。
   public func leftToYou(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } || stopsWithYou(session) }

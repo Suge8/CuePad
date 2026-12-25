@@ -1,0 +1,88 @@
+@testable import CueStore
+import Foundation
+import Testing
+
+/// 他叫停的活归他（`CueDuty.stoppedByYou`），直到有人再对它说话。三轮审查（12-25）各找到一种按时刻认会漏的：请求按期清掉、同伴来问、后台的活还在跑。
+@Suite struct YourStopTests {
+  let clock = ManualTiming()
+  let fixture: Fixture
+  var store: CueStore { fixture.store }
+  let recorder: StateRecorder
+
+  init() throws {
+    fixture = try Fixture(timing: clock.timing)
+    recorder = StateRecorder(store: fixture.store, hostID: "mac", timing: clock.timing, bootID: TestBoot.id)
+  }
+
+  /// 交给 Cue 全权的会话正在干一句话开的活，他按停止；停下时后台还有活的先进"等子代理"。一分钟后那条停止请求已按期清掉。
+  private func stopped(leaving state: WorkState) async throws {
+    let task = try await store.createTask("长跑").id
+    _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
+    try await recorder.update(sessionID: "x", state: .settled, title: "长跑", hosted: true)
+    try await store.bindSession("x", to: task)
+    try await store.setTier(.full, of: "x")
+    try await speaks()
+    let executor = DeliveryExecutor(store: store, hostID: "mac", timing: clock.timing, onIssue: { Issue.record("\($0)") }) { [recorder] _, _ in
+      _ = try? await recorder.update(sessionID: "x", state: state)
+      return .succeeded
+    }
+    try await executor.start()
+    let stop = try await store.requestStop(of: SendTarget(kind: .piSession, name: "长跑", ref: "x"), on: "mac")
+    try await eventually("停止请求办完") { try await store.deliveryRequest(stop.id)?.status == .known(.succeeded) }
+    await executor.stop()
+    clock.advance(.seconds(65))
+    try await store.deleteExpiredDeliveries(host: "mac")
+  }
+
+  private func speaks() async throws {
+    clock.advance(.seconds(1))
+    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: clock.now, turnOpener: TurnOpener(delivery: UUID(), cue: true))
+    clock.advance(.seconds(5))
+  }
+
+  private func settles() async throws {
+    try await recorder.update(sessionID: "x", state: .settled)
+    try await store.writeTranscript(SessionTranscript(sessionID: "x", messages: [], recap: Recap(lastPrompt: "跑", lastReply: "停了", answeredAt: clock.now)))
+  }
+
+  private func told() async throws -> [CueChange.Kind] { try await store.cueChanges(after: CueMarks(0)).map(\.kind) }
+
+  @Test func 停下时后台还有活_之后歇下_又自己跑了一轮_都不报给Cue() async throws {
+    try await stopped(leaving: .delegating)
+    try await settles()
+    #expect(try await told() == [])
+    clock.advance(.seconds(1))
+    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: clock.now)
+    try await settles()
+    #expect(try await told() == [], "后台的活交回来，Agent 自己接着说的那一轮")
+  }
+
+  @Test func 停下时后台还有活_它来要批准_问的是他() async throws {
+    try await stopped(leaving: .delegating)
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "允许吗？"))
+    #expect(try await told() == [])
+  }
+
+  @Test func 停下时后台还有活_进程没了记成被打断_不报给Cue() async throws {
+    try await stopped(leaving: .delegating)
+    try await recorder.exited(sessionID: "x", spoke: true)
+    #expect(try await store.sessionState("x")?.state == .known(.interrupted), "前提")
+    #expect(try await told() == [])
+  }
+
+  @Test func 重新选一档就是重新交给Cue() async throws {
+    try await stopped(leaving: .settled)
+    try await settles()
+    #expect(try await told() == [])
+    try await store.setTier(.full, of: "x")
+    #expect(try await told() == [.settled])
+  }
+
+  @Test func 再对它说话_做完照旧报给Cue() async throws {
+    try await stopped(leaving: .settled)
+    try await settles()
+    try await speaks()
+    try await settles()
+    #expect(try await told() == [.settled])
+  }
+}
