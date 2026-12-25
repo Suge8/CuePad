@@ -66,11 +66,13 @@ struct RealHostedTurnTests {
     @Test(arguments: [Hosting.grok, .dsh])
     func aQuestionIsAnsweredFromCuePadOneByOne(_ hosting: Hosting) async throws {
         try await EndRig.run(hosting, timing: .system) { rig in
+            // 模型填这个工具时，两家的参数名不一样
+            let several = hosting == .dsh ? "multi_select" : "multiSelect"
             rig.model.on("Ask the drink and the size") { request in
                 let questions: [[String: any Sendable]] = [
-                    ["id": "drink", "question": "Which drink?", "header": "Drink", "multiSelect": false,
+                    ["id": "drink", "question": "Which drink?", "header": "Drink", several: false,
                      "options": [["label": "Tea", "description": "hot"], ["label": "Coffee", "description": "strong"]]],
-                    ["id": "size", "question": "Which size?", "header": "Size", "multiSelect": true,
+                    ["id": "size", "question": "Which size?", "header": "Size", several: true,
                      "options": [["label": "Small", "description": "small cup"], ["label": "Large", "description": "large cup"]]],
                 ]
                 return request.step == 0 ? .call("ask_user_question", ["questions": questions]) : .say(request.results.last ?? "NO RESULT")
