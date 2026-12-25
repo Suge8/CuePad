@@ -231,6 +231,7 @@ nonisolated extension SyncState {
     var reachesMac: Bool {
         switch status {
         case .starting, .idle: true
+        case .failed: !issues.contains(where: \.stopsSpeech)
         default: false
         }
     }
@@ -241,6 +242,17 @@ nonisolated extension SyncState {
         case .starting, .idle, .quotaExceeded: true
         case .failed: !issues.contains { $0.kind == .request }
         default: false
+        }
+    }
+}
+
+nonisolated extension SyncIssue {
+    /// 服务器拒收的、缺文件的那一条跳过，别的接着传；读不出本机这一条时整批停下。被拒的就是一句话时，那句确实没发出
+    fileprivate var stopsSpeech: Bool {
+        switch kind {
+        case .request: true
+        case .upload: problem == .local || [Table.cueMessages, .deliveryRequests].map(\.rawValue).contains(recordType)
+        case .incoming: false
         }
     }
 }

@@ -125,5 +125,26 @@ struct OneWaySyncTests {
         try await reads(status, "说连不上") { $0.contains("连不上") }
         await finish()
     }
+
+    @Test func 一张灵感被拒收后_对Cue说的话照样传出_不说先留着() async throws {
+        let card = try await services.store.createCard(body: "服务器不收的")
+        await line.refuse(.invalidArguments, only: [card.id.uuidString.lowercased()])
+        await services.syncing.syncNow()
+        try await eventually("这一张没传上") { services.syncing.state.status == .failed }
+
+        await line.setStalled(true)
+        workspace.cue.draft = ComposerDraft(text: "顺便看看登录回调")
+        await workspace.speak(to: .cue, from: Bindable(workspace.cue).draft) { $0.stored }.value
+        let said = try #require(try await services.store.cueMessages().last { $0.author == .known(.you) })
+        let bubble = SpeechBubble(said: .cue(said, host: "mac-b"), box: Bindable(workspace.cue).draft, look: .cue(joined: false)) { _ in
+            MessageActions(text: said.text, kind: .cue)
+        }
+        try await reads(bubble, "只有这句话") { $0.contains("登录回调") && !$0.contains("留在这里") }
+
+        await line.setStalled(false)
+        try await eventually("传到 iCloud") { await cloud.saved.contains(said.id.uuidString.lowercased()) }
+        #expect(services.syncing.state.status == .failed)
+        await finish()
+    }
 }
 #endif
