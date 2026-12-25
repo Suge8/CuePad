@@ -5,12 +5,12 @@ struct CardLinks {
     var parent: UUID?
     var project: UUID
     var isTask: Bool
-    var isDone = false
+    var doneAt: Date?
     var hasSession = false
   }
 
   private static let columns =
-    "id, parentID, projectID, todoAt IS NOT NULL, completedAt IS NOT NULL, piSessionID IS NOT NULL"
+    "id, parentID, projectID, todoAt IS NOT NULL, completedAt, piSessionID IS NOT NULL"
 
   private(set) var links: [UUID: Link]
   private var order: [UUID]
@@ -34,7 +34,7 @@ struct CardLinks {
     (
       row.uuid(0),
       Link(
-        parent: row.uuidOrNil(1), project: row.uuid(2), isTask: row.bool(3), isDone: row.bool(4), hasSession: row.bool(5))
+        parent: row.uuidOrNil(1), project: row.uuid(2), isTask: row.bool(3), doneAt: row.dateOrNil(4), hasSession: row.bool(5))
     )
   }
 
@@ -48,7 +48,10 @@ struct CardLinks {
 
   func home(of task: UUID) -> UUID { Self.leaf(among: steps(of: task), links) ?? task }
 
-  private static func leaf(among steps: [UUID], _ links: [UUID: Link]) -> UUID? { steps.first { links[$0]?.isDone == false } ?? steps.first }
+  /// 第一步没做完的；都做完了取最后做完的，一起做完的取排在最后的。
+  private static func leaf(among steps: [UUID], _ links: [UUID: Link]) -> UUID? {
+    steps.first { links[$0]?.doneAt == nil } ?? steps.reversed().max { links[$0]!.doneAt! < links[$1]!.doneAt! }
+  }
 
   func ancestors(of id: UUID) -> [UUID] {
     var chain: [UUID] = [], cursor = links[id]?.parent
