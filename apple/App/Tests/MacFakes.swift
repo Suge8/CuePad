@@ -176,7 +176,7 @@ extension FakeExtension {
     var received: [String] { commands.compactMap { $0.json["t"] as? String } }
 
     var messages: [SessionMessage] {
-        commands.map(\.json).filter { $0["t"] as? String == "send" }.map { json in
+        handled.filter { $0["t"] as? String == "send" }.map { json in
             let images = (json["images"] as? [[String: String]] ?? []).map {
                 MessageImage(mimeType: $0["mimeType"] ?? "", data: Data(base64Encoded: $0["data"] ?? "") ?? Data())
             }
