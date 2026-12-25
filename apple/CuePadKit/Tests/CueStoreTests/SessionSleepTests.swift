@@ -93,7 +93,7 @@ import Testing
   /// 接受（第九轮）：只影响升级那一刻正好刚被解绑、还在干活、手上挂着做完的旧事的会话，只发生一次。
   @Test func 升级前解绑的旧数据_停下来问他_重开早先做完的旧事() async throws {
     let (recorder, old) = try await sessionThatFinishedOldWork(then: "unbind", while: .thinking)
-    let raw = try RawDB(fixture.url)
+    let raw = RawDB(fixture.url)
     #expect(try raw.rows("SELECT kind FROM marks WHERE kind LIKE 'sessionLeft%'") == [["sessionLeft.own"]], "前提：新代码记下了解绑")
     try raw.exec("DELETE FROM marks WHERE kind LIKE 'sessionLeft%'")
     try raw.exec("DELETE FROM cards WHERE piSessionID = 'x' AND body = '' AND completedAt IS NULL")
