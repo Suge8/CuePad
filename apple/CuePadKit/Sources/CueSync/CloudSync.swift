@@ -269,16 +269,14 @@ public actor CloudSync {
     var reached = EraseInterrupted.Reached.nothing
     do {
       let cloud = connect()
-      let account = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountStatus() }
-      guard account == .available else { throw CKError(.notAuthenticated) }
-      // 刚换了账号、还没认出来：现在登着的那个账号的不是这台的，不删；接着同步时会认出来、停下等决定
-      let name = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountName() }
-      if let last = try await coordinator.store.syncState(SyncCoordinator.accountKey), last != Data(name.utf8) { throw CKError(.notAuthenticated) }
+      let mine = try await confirmAccount(cloud, is: coordinator.store.syncState(SyncCoordinator.accountKey))
       let zones = try await cloud.zones()
+      _ = try await confirmAccount(cloud, is: mine)
       reached = .cloudUnconfirmed
       try await cloud.deleteZones(zones)
       reached = .cloud
       for id in try await cloud.subscriptions().keys {
+        _ = try await confirmAccount(cloud, is: mine)
         do { try await cloud.delete(id) } catch let error as CKError where error.code == .unknownItem {}
       }
       try await coordinator.erased()
@@ -287,6 +285,16 @@ public actor CloudSync {
       throw EraseInterrupted(reached: reached, underlying: error)
     }
     await restartAfterResolving()
+  }
+
+  /// 现在登着的还是 `known` 那个账号才往下走，返回它；`known` 是 nil：这台还没记过账号，就认现在这个。换了的不是这台的，不删；接着同步时会认出来、停下等决定。
+  /// 系统随时能换账号，所以每个会删东西的请求发出之前都核对一次。核对完到请求发出之间换的拦不住：CloudKit 的请求不能指定账号，总落在当时登着的那个上。
+  private func confirmAccount(_ cloud: any SyncCloud, is known: Data?) async throws -> Data {
+    let status = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountStatus() }
+    guard status == .available else { throw CKError(.notAuthenticated) }
+    let name = Data(try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountName() }.utf8)
+    guard known == nil || known == name else { throw CKError(.notAuthenticated) }
+    return name
   }
 
   private func restartAfterResolving() async {

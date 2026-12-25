@@ -214,6 +214,25 @@ struct MyDataTests {
         try await eventually("认出换了账号") { services.syncing.state.status == .needsDecision(.accountSwitched) }
     }
 
+    /// 删的半路系统换登了别的账号（手机上请求在路上时 App 被挂起，去系统设置换了再回来）。
+    @Test(arguments: SwitchingCloud.Step.allCases)
+    func 连iCloud一起删到半路换了账号_新账号的记录与订阅不动_断在哪照实说(after step: SwitchingCloud.Step) async throws {
+        let cloud = SwitchingCloud(after: step)
+        let device = Self.device(cloud, NotificationCenter())
+        let services = device.services!
+        let mine = try await Workspace(services: services).createCard(body: "上一个账号的灵感", in: Project.defaultID)
+        try await eventually("旧账号的传上去") { await cloud.inner.saved.contains(Self.name(mine.id)) }
+        await cloud.inner.save(SwitchingCloud.subscription)
+
+        let stopped = await #expect(throws: EraseInterrupted.self) { try await services.eraseAllData(services.eraseScope) }
+
+        #expect(stopped?.reached == (step == .zones ? .nothing : .cloud))
+        #expect(try await Self.cloudNames(cloud.inner).contains(SwitchingCloud.theirs.recordName), "新账号的记录不动")
+        #expect(await cloud.inner.alertSubscriptions[SwitchingCloud.subscription.subscriptionID] != nil, "新账号的订阅不动")
+        #expect(try await services.store.card(mine.id) != nil, "这台的也没删")
+        try await eventually("认出换了账号") { services.syncing.state.status == .needsDecision(.accountSwitched) }
+    }
+
     /// 确认时停在「账号换了」，点下去那一刻账号已换回来：照确认的清这台，不说删了其实没删；iCloud 里的不动。
     @Test func 确认只清这台时账号正好换了回来_照样清掉这台_云端不动() async throws {
         let cloud = SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)])
@@ -230,7 +249,7 @@ struct MyDataTests {
         try await Self.converge(device) { try await services.store.card(sent.id) != nil }
     }
 
-    private static func device(_ cloud: SimulatedCloud, _ accountChanges: NotificationCenter, host: String = "mac-test") -> TestApp {
+    private static func device(_ cloud: any SyncCloud, _ accountChanges: NotificationCenter, host: String = "mac-test") -> TestApp {
         let source = AppServices.SyncSource.built { CloudSync(store: $0, accountChanges: accountChanges) { cloud } }
         #if os(macOS)
         let app = TestApp(sync: source, host: host)
