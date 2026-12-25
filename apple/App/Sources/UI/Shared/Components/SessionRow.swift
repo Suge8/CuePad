@@ -107,7 +107,7 @@ struct SessionRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func ask(_ shown: SessionShown) -> String? { shown.waitsForYou ? SessionProgress.ask(of: session) : nil }
+    private func ask(_ shown: SessionShown) -> String? { shown.waitsForYou ? session.awaited?.line : nil }
 
     /// 你的话还在路上时不写：手上那段回答说的是你回它之前的事。
     private func progress(_ shown: SessionShown) -> String? {
