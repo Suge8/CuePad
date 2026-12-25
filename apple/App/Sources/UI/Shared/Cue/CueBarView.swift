@@ -163,6 +163,8 @@ struct CueStatusLine: View {
         ZStack(alignment: .leading) {
             if services.syncing.showsCatchingUp(on: cue.hostID) {
                 SyncingLabel().transition(.handOff)
+            } else if unheard {
+                Text(verbatim: SyncSummary(services.syncing.state.status).title).foregroundStyle(palette.ink3).transition(.handOff)
             } else if tally {
                 // CueLedger 与小组件同一份、自己带数字滚动；App 里要跟 drawingGroup 的理由见 `rolling`
                 CueLedger(now: cue.now).drawingGroup().transition(.handOff)
@@ -176,8 +178,11 @@ struct CueStatusLine: View {
         .transition(.opacity)
         .animation(Motion.fade, value: cue.now)
         .animation(Motion.fade, value: services.syncing.showsCatchingUp(on: cue.hostID))
+        .animation(Motion.fade, value: unheard)
     }
 
+    /// Cue 那台 Mac 的近况收不到：底下的数是断开之前的，不写。Cue 没在哪台启用过就没有收不收得到
+    private var unheard: Bool { workspace.cue.hostID.map(services.syncing.hears) == false }
 
     private var shown: SessionShown? {
         guard var shown = workspace.cue.presence.shown else { return nil }

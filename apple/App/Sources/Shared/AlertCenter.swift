@@ -64,6 +64,12 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         await refresh()
     }
 
+    /// 你刚从这台上交代了话、要等回音：还没问过通知权限就在这时问，问过的（给没给都算）不再问。
+    func askForReply() async {
+        guard knownAuthorization == .notDetermined else { return }
+        await requestAuthorization()
+    }
+
     func receive(_ userInfo: [AnyHashable: Any]) {
         switch AlertRoute(userInfo: userInfo) {
         case .session(let tap): services?.pendingDeepLink = .session(tap.sessionState)
@@ -86,7 +92,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     /// 每种提示一声（`AlertRoute.tone`），三条路都放 App 包里的那一声：Mac 上即时的由 App 自己播（`Sound`），通知不带声音：
     /// 声音与横幅各按各的规则到你（`reach`），系统通知的声音只能跟着横幅走；定时的（额度提醒）到点时 App 不一定在跑、手机上的本地通知，
     /// 声音由系统带；手机的推送由通知扩展换上同一声。
-    /// Mac 第一次真要发时征求权限；手机只在你启用 Cue 那一下征求（`AppServices.enableCue`），不在你没在做什么的时候突然弹。给了 `date` 是定时的：到点由系统弹，App 不必在跑；
+    /// Mac 第一次真要发时征求权限；手机在你启用 Cue 那一下（`AppServices.enableCue`）、或第一次从手机上发话之后（`askForReply`：Cue 多半是在 Mac 上启用的）征求，不在你没在做什么的时候突然弹。给了 `date` 是定时的：到点由系统弹，App 不必在跑；
     /// 同一 `id` 的待发通知原地换掉，已送达的还在通知中心里时系统只换内容、不再响（所以即时的每条标识都不同）。
     func post(_ alert: AlertMessage, id: String = UUID().uuidString, at date: Date? = nil) async {
         #if os(macOS)

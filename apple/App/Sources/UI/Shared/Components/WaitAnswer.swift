@@ -125,7 +125,7 @@ struct WaitAnswer: View {
                 .disabled(answering)
             }
             if question.allowsOther, !typed, sent?.unconfirmedReason == nil { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
-            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).transition(Motion.appear(reduceMotion: reduceMotion)) }
+            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).multilineTextAlignment(.trailing).transition(Motion.appear(reduceMotion: reduceMotion)) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -157,6 +157,7 @@ struct WaitAnswer: View {
 
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
+        if answering, (sent ?? .sending) == .sending, !services.speech.reaches(session.hostID) { return (SyncSummary(services.syncing.state.status).held, false) }
         if let failure { return (failure, true) }
         if typed, let progress { return (progress, false) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }

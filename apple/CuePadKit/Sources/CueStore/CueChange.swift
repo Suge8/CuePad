@@ -24,23 +24,6 @@ public struct CueChange: Equatable, Sendable {
 }
 
 extension SessionState {
-  func reachesCue(_ tier: CueTier) -> Bool {
-    switch tier {
-    case .yours: false
-    case .push: state != .known(.waitingForUser)
-    case .full: true
-    }
-  }
-
-  func isLeftToYou(_ left: [CueLeft], tiers: [String: CueTier]) -> Bool {
-    left.contains { $0.holds(for: self) } || stopsWithYou(CueTier.of(self, chosen: tiers))
-  }
-
-  private func stopsWithYou(_ tier: CueTier) -> Bool {
-    guard let stop = state.known, Self.leftStops.contains(stop), !reachesCue(tier) else { return false }
-    return stop != .settled || yourStop.answered
-  }
-
   static let leftStops: [WorkState] = [.settled, .error, .interrupted]
 }
 
