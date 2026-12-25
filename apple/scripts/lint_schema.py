@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """lint.sh 的一条规则（在 apple/ 下跑，只查工作区），两件：
-- `Schema.baseVersion`（能打开的最老结构版本）不得高于 mac/、ios/ 各自最新一个发布标签那时的结构版本中的较小值，
-  否则装着那一版的设备的库升级后打不开（`schemaTooOld`）。更早的标签不算：只有作者自己的设备在用，都装着各平台最新的那一版。标签那时的结构版本 = 那时 Schema.swift 的 `baseVersion` 加 `upgrades` 数组的元素个数（同 `Schema.version`）。
+- `Schema.baseVersion`（能打开的最老结构版本）不得高于这些构建的结构版本中的最小值：mac/、ios/ 各自最新一个发布标签，与每个正式版（v*，release-promote.sh 建，
+  停在比最新测试版更早的提交上，用户可能一直没升），否则装着那一版的设备的库升级后打不开（`schemaTooOld`）。更早的 mac/、ios/ 标签不算：只有作者自己的设备在用，
+  都装着各平台最新的那一版。还没有 Schema.swift 的 v* 是旧应用，不算。标签那时的结构版本 = 那时 Schema.swift 的 `baseVersion` 加 `upgrades` 数组的元素个数（同 `Schema.version`）。
 - origin/main 上已有的升级步骤（同一个结构版本的那一步）不得改写：开过它的库版本号已经过了这一步，改了的不会再跑，库与代码对不上；要改就在末尾追加一步。
 没有任何发布标签（浅克隆、没拉标签）时不能放过：算不出就退出 1，提示 git fetch --tags。"""
 import re, subprocess, sys
@@ -65,14 +66,15 @@ def skip_string(source, i, hashes, quote):
 
 
 try:
-    tags = git("tag", "--list", "mac/*", "ios/*").split()
+    tags = git("tag", "--list", "mac/*", "ios/*", "v[0-9]*").split()
 except subprocess.CalledProcessError as error:
-    fail("lint_schema.py 要发布标签（mac/、ios/）来认 baseVersion 够不够老", error)
+    fail("lint_schema.py 要发布标签（mac/、ios/、v*）来认 baseVersion 够不够老", error)
 if not tags:
-    sys.exit("lint_schema.py 要发布标签（mac/、ios/）来认 baseVersion 够不够老：先 git fetch --tags")
-latest = [max(t for t in tags if t.startswith(p)) for p in ("mac/", "ios/") if any(t.startswith(p) for t in tags)]
+    sys.exit("lint_schema.py 要发布标签（mac/、ios/、v*）来认 baseVersion 够不够老：先 git fetch --tags")
+released = [max(t for t in tags if t.startswith(p)) for p in ("mac/", "ios/") if any(t.startswith(p) for t in tags)]
+released += [t for t in tags if t.startswith("v") and git("ls-tree", "--full-tree", t, SCHEMA)]
 versions = {}
-for tag in latest:
+for tag in released:
     try: versions[tag] = version(git("show", f"{tag}:{SCHEMA}"))
     except (subprocess.CalledProcessError, ValueError) as error:
         sys.exit(f"lint_schema.py 读不出 {tag} 那时的结构版本：{error}")
@@ -92,5 +94,5 @@ for i, step in enumerate(main_steps):
 if base > versions[lowest]:
     print(f"{SCHEMA}: baseVersion = {base}")
     print(f"  → baseVersion 高过标签 {lowest} 那时的结构版本 {versions[lowest]}：用那个构建建的库升级后会因 schemaTooOld 打不开。"
-          f"起点要不高于各平台最新发布标签的结构版本（算法与怎么挪起点见 Schema.baseVersion 的注释）\n")
+          f"起点要不高于各平台最新发布标签与每个正式版的结构版本（算法与怎么挪起点见 Schema.baseVersion 的注释）\n")
     sys.exit(1)
