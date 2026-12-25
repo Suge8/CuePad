@@ -3449,18 +3449,18 @@
       },
       "shouldTranslate" : false
     },
-    "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。" : {
+    "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家能用的 Agent 来做。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad has no model of its own. %@ and your tasks run on a coding agent you’re signed in to on this Mac."
+            "value" : "CuePad has no model of its own. %@ and your tasks run on a coding agent that’s ready on this Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。"
+            "value" : "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家能用的 Agent 来做。"
           }
         }
       }
@@ -19619,6 +19619,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没登录"
+          }
+        }
+      }
+    },
+    "没登录 %@，用的是它的免费模型，内容可能被用来改进模型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in to %@, so it uses a free model. Your content may be used to improve it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没登录 %@，用的是它的免费模型，内容可能被用来改进模型"
           }
         }
       }

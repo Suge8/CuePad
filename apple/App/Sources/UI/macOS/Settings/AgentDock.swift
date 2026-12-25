@@ -200,6 +200,8 @@ enum AgentLine {
         return String(localized: "需要 \(prerequisite.name) \(version) 以上")
     }
 
+    static func free(_ kind: AgentKind) -> String { String(localized: "没登录 \(kind.name)，用的是它的免费模型，内容可能被用来改进模型") }
+
     static func of(_ kind: AgentKind, _ status: AgentStatus?, connected: Bool, touches: Bool) -> (StatusTone, Dotted?) {
         guard let status else { return (.calm, Dotted(String(localized: "检测中…"))) }
         guard touches else { return (.calm, Dotted(String(localized: "正式版在用，先用 \(kind.facts.homeVariable) 指定目录"))) }

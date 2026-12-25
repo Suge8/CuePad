@@ -124,17 +124,23 @@ extension OpenCodeRuntime {
         }
         if model != nil || thinking != nil {
             let current = tracked.info.model
-            guard let key = model ?? current.map({ ModelKey(provider: $0.providerID, id: $0.id) }) else { throw BridgeError.unknownModel(.opencode) }
-            // 开会话紧接着配模型时这个目录的模型表可能还在加载（`OpenCodeClient.loadedModels`）
-            var target = try await catalog(tracked.directory, connection.client).models.first { $0.key == key }
-            if target == nil { target = try await connection.client.loadedModels(directory: tracked.directory, timing: timing).first { $0.key == key } }
-            guard let target else { throw BridgeError.unknownModel(.opencode) }
+            let key = model ?? current.map { ModelKey(provider: $0.providerID, id: $0.id) }
+            guard let target = try await self.model(key, in: tracked.directory, connection.client) else { throw BridgeError.unknownModel(.opencode) }
             let variants = (target.variants ?? []).map(\.id)
             let variant: String? = if let thinking { target.variant(for: thinking) }
                 else { current?.variant.flatMap { variants.contains($0) ? $0 : nil } }
             struct Switch: Encodable { var model: OpenCodeModelRef }
             try await connection.client.call("POST", "/api/session/\(sessionID)/model", body: Switch(model: target.ref(variant)))
         }
+    }
+
+    /// 不给 `key` 是这个目录的默认模型：没指定过模型的会话 `model` 是空的，发话时服务用的就是它。
+    /// 开会话紧接着配模型时这个目录的模型表可能还在加载（`OpenCodeClient.loadedModels`）。
+    private func model(_ key: ModelKey?, in directory: String, _ client: OpenCodeClient) async throws -> OpenCodeModel? {
+        if let key, let known = try await catalog(directory, client).models.first(where: { $0.key == key }) { return known }
+        let loaded = try await client.loadedModels(directory: directory, timing: timing)
+        guard let key else { return try await client.defaultModel(directory: directory) }
+        return loaded.first { $0.key == key }
     }
 
     public func end(_ id: Session.ID) async throws {

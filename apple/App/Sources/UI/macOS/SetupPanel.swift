@@ -68,7 +68,7 @@ struct SetupPanel: View {
             if tidying == nil, !done {
                 Text(verbatim: setupCue == .none
                     ? AgentLine.connecting
-                    : String(localized: "CuePad 不带模型：\(cueName) 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。"))
+                    : String(localized: "CuePad 不带模型：\(cueName) 和你的任务都借这台 Mac 上一家能用的 Agent 来做。"))
                     .font(Typography.secondary).foregroundStyle(palette.ink2)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
@@ -145,6 +145,7 @@ struct SetupPanel: View {
         let kind = row.kind
         switch row.step {
         case .connect:
+            if mac.agent(kind)?.runsFree == true { return (.calm, Dotted(AgentLine.free(kind)), working && chosen.contains(kind)) }
             let (tone, line) = AgentLine.of(kind, agents.status(kind), connected: services.isConnected(kind), touches: agents.integration.touches(kind))
             return (tone, line, working && chosen.contains(kind))
         case .checking: return (.calm, Dotted(String(localized: "检查中…")), true)
