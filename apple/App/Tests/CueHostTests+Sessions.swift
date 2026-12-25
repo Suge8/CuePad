@@ -11,7 +11,7 @@ import Testing
 extension CueHostTests {
     @Test func 建任务开工_会话名模型强度照Cue指定的开() async throws {
         let rig = try await Rig()
-        try await rig.say("请建个任务并开工")
+        try await rig.say("登录后白屏。请建个任务并开工")
         try await rig.message(.cue, containing: "办好了")
         try await eventually("执行器开出会话") { !rig.app.host.extensions.isEmpty }
         let session = try #require(rig.app.host.extensions.values.first)
@@ -21,7 +21,7 @@ extension CueHostTests {
                 directory == rig.folder.path && name == "修好登录页" && model == "fake/m" && thinking == "high"
             } else { false }
         })
-        #expect(session.messages.first?.text == "修好登录页\n请建个任务并开工\n\n（以下是 Cue 补充的）\n把登录页修好", "他的原话在前，Cue 的补充另起一段")
+        #expect(session.messages.first?.text == "修好登录页\n登录后白屏。\n\nCue:\n把登录页修好", "摘的原话在前，Cue 的补充另起一段；说给 Cue 的「请建个任务并开工」不进会话")
         #expect(!session.received.contains("config"))
         await rig.stop()
     }
@@ -107,6 +107,37 @@ extension CueHostTests {
         }
         try await rig.reconciled()
         #expect(woke() == 1)
+        await rig.stop()
+    }
+
+    /// 走查（12-25）：他按了停止，Cue 几秒后又让它从头跑。
+    @Test func 他叫停的全权会话不叫醒Cue_留给他回_重新交出去才接着管() async throws {
+        let rig = try await Rig()
+        try await rig.settleTask(titled: "修好登录页 只看看")
+        func woke() -> Int { rig.rounds.filter(\.wake.isSessionActivity).count }
+        try await eventually("第一轮叫醒过它") { woke() == 1 && rig.rounds.allSatisfy { $0.finishedAt != nil } }
+        let session = try #require(rig.app.host.extensions.values.first)
+        let ack = session.onCommand
+        session.onCommand = { [weak session] connection, command in
+            if command["t"] as? String == "abort" { session?.setState(["kind": "idle"]) }
+            return ack(connection, command)
+        }
+        let again = try await rig.store.speak("再数一遍", to: session.sessionID, host: TestApp.hostID)
+        try await eventually("交给了会话") { session.messages.contains { $0.deliveryID == again.id.uuidString } }
+        session.setState(["kind": "thinking"])
+        try await eventually("在干活写进库") { try await rig.store.sessionState(session.sessionID)?.state.isWorking == true }
+        let state = try #require(try await rig.store.sessionState(session.sessionID))
+        let stop = try await rig.store.requestStop(of: SendTarget(kind: .piSession, name: state.title, ref: session.sessionID), on: TestApp.hostID)
+        try await eventually("停下") { try await rig.store.sessionState(session.sessionID)?.state == .known(.settled) }
+        try await rig.answered(session.sessionID)
+        try await eventually("进「等你」") { try await rig.store.sessionsAwaitingReply().map(\.sessionID) == [session.sessionID] }
+        rig.jump(by: .seconds(65))
+        try await eventually("办成的停止请求按期清掉") { try await rig.store.deliveryRequest(stop.id) == nil }
+        try await rig.reconciled()
+        #expect(woke() == 1, "他叫停的不叫醒 Cue，过多久都一样")
+        #expect(try await rig.store.reach(.session(state.id, .awaitsReply)) == nil, "自己叫停的不再提醒他")
+        try await rig.store.setTier(.full, of: session.sessionID)
+        try await eventually("重新交给 Cue 才叫醒它") { woke() == 2 }
         await rig.stop()
     }
 

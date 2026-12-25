@@ -55,7 +55,7 @@ def mac_table(rows):
     over = 0
     if not foreground:
         print("后台量的：帧与掉帧偏乐观，不和预算比（加 -CuePadForeground YES 在前台量才比）")
-    print(f"{'库':6}{'交互':14}{'点击回合 ms':>12}{'预算':>7}{'其中指令 M':>10}{'GHz':>6}{'合计 ms':>9}{'指令 M':>8}{'最重一圈':>9}{'掉帧':>6}{'预算':>6}{'最长帧 ms':>10}  结果")
+    print(f"{'库':6}{'交互':14}{'点击回合 ms':>12}{'预算':>7}{'其中指令 M':>10}{'GHz':>6}{'合计 ms':>9}{'主线程 M':>9}{'指令 M':>8}{'最重一圈':>9}{'掉帧':>6}{'预算':>6}{'最长帧 ms':>10}  结果")
     for key in order:
         samples = [r for r in rows if (r["库"], r["name"]) == key]
         m = lambda f: st.median(r[f] for r in samples)
@@ -64,7 +64,7 @@ def mac_table(rows):
         ok = click <= budget_click and hitches <= budget_hitches
         over += foreground and not ok
         unseen = "，未见变化" if not all(r["seen"] for r in samples) else ""
-        print(f"{key[0]:6}{key[1]:14}{click:12.1f}{budget_click:7.0f}{m('clickInstructionsM'):10.0f}{m('clickGHz'):6.2f}{m('totalMs'):9.0f}{m('instructionsM'):8.0f}"
+        print(f"{key[0]:6}{key[1]:14}{click:12.1f}{budget_click:7.0f}{m('clickInstructionsM'):10.0f}{m('clickGHz'):6.2f}{m('totalMs'):9.0f}{m('mainM'):9.0f}{m('instructionsM'):8.0f}"
               f"{m('maxTurnMs'):9.1f}{hitches:6.0f}{budget_hitches:6d}{max(r['worstMs'] for r in samples):10.1f}  {('ok' if ok else '超预算') if foreground else '-'}{unseen}")
     # 宽屏自动阈值与开合 Cue 的几项另有正确性（InteractionBench+Wide.swift）；大库的列与对话都长到能滚，那里页面验不了不算通过，演示库上只标出来
     wide = [r for r in rows if "railOK" in r]
@@ -137,10 +137,10 @@ def interact_ios(app, derived, runs, extra, sim):
     for r in rows:
         seen[(r["run"], r["name"])] = seen.get((r["run"], r["name"]), 0) + 1
         groups.setdefault((r["name"], seen[(r["run"], r["name"])]), []).append(r)
-    print("交互\t第几次\t点击回合ms\t其中指令百万\tGHz\t合计ms\t最重一圈ms\t指令百万\t掉帧\t内存MB\t启动到对话ms\t落点")
+    print("交互\t第几次\t点击回合ms\t其中指令百万\tGHz\t合计ms\t最重一圈ms\t主线程指令百万\t指令百万\t掉帧\t内存MB\t启动到对话ms\t落点")
     for (name, nth), samples in groups.items():
         m = lambda f: st.median(r[f] for r in samples)
-        print(f"{name}\t{nth}\t{m('clickMs'):.1f}\t{m('clickInstructionsM'):.0f}\t{m('clickGHz'):.2f}\t{m('totalMs'):.1f}\t{m('maxTurnMs'):.1f}\t{m('instructionsM'):.0f}"
+        print(f"{name}\t{nth}\t{m('clickMs'):.1f}\t{m('clickInstructionsM'):.0f}\t{m('clickGHz'):.2f}\t{m('totalMs'):.1f}\t{m('maxTurnMs'):.1f}\t{m('mainM'):.0f}\t{m('instructionsM'):.0f}"
               f"\t{m('hitches'):.0f}\t{m('footprintMB'):.1f}\t{m('launchMs') if 'launchMs' in samples[0] else ''}\t{' / '.join(dict.fromkeys(r.get('landed', '') for r in samples))}")
 
 
