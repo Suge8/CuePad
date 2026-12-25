@@ -114,18 +114,18 @@ struct LivePreviewFlowTests {
     @Test func 只认一个会话的服务时_同目录另一个会话Agent的后代不被它认走() async throws {
         let workspace = wide()
         let project = try folder()
-        let mine = try await session("mine", .settled, in: project)
-        _ = try await session("other", .settled, in: project)
+        let mine = try await session("mine-\(UUID().uuidString)", .settled, in: project)
+        let other = try await session("other-\(UUID().uuidString)", .settled, in: project)
         let recorder = try await rig.runtimeRecorder(on: services.hostID)
-        try await recorder.update(sessionID: "other", state: .settled, title: "other", process: SessionProcess.running(pid: getpid()))
+        try await recorder.update(sessionID: other.sessionID, state: .settled, title: "other", process: SessionProcess.running(pid: getpid()))
         let (server, url) = try await serve(in: project)
         defer { server.terminate() }
 
         try await eventually("一起认时归起它的那个会话") {
             try await workspace.scanLive()
-            return workspace.livePages(id("other")) == [url] && workspace.livePages(mine.id).isEmpty
+            return workspace.livePages(other.id) == [url] && workspace.livePages(mine.id).isEmpty
         }
-        try await workspace.scanLive(only: ["mine"])
+        try await workspace.scanLive(only: [mine.sessionID])
         #expect(workspace.livePages(mine.id).isEmpty, "手机只看着 mine 时也一样")
     }
 
