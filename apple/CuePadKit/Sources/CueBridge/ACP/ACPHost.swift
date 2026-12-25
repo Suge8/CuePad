@@ -18,11 +18,13 @@ final class ACPHost {
     private let launching: (_ model: String?) async throws -> Launching
     private let sessionFile: (_ cwd: URL, _ sessionID: String) -> URL?
     private let record: ((_ sessionID: String, ACPRecord) -> Void)?
+    private let exited: ((_ sessionID: String) -> Void)?
     private let processes: HostedProcesses
 
     init(
         _ agent: AgentKind, bridge: Bridge, brief: SessionBrief, timing: Timing, launching: @escaping (_ model: String?) async throws -> Launching,
-        sessionFile: @escaping (_ cwd: URL, _ sessionID: String) -> URL?, record: ((_ sessionID: String, ACPRecord) -> Void)? = nil
+        sessionFile: @escaping (_ cwd: URL, _ sessionID: String) -> URL?, record: ((_ sessionID: String, ACPRecord) -> Void)? = nil,
+        exited: ((_ sessionID: String) -> Void)? = nil
     ) {
         self.agent = agent
         self.bridge = bridge
@@ -31,6 +33,7 @@ final class ACPHost {
         self.launching = launching
         self.sessionFile = sessionFile
         self.record = record
+        self.exited = exited
         processes = HostedProcesses(bridge: bridge, timing: timing)
     }
 
@@ -89,6 +92,12 @@ final class ACPHost {
             cwd: directory, state: .settled, stateSince: .now)
         state.launchToken = launchToken
         processes.adopt(process, as: sessionID)
+        if let exited {
+            Task {
+                _ = await process.waitForExit()
+                exited(sessionID)
+            }
+        }
         session.attach(state)
         return state.id
     }
