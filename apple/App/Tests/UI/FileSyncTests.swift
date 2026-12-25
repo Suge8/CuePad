@@ -26,6 +26,25 @@ struct FileSyncTests {
         return (record, AttachmentKey.make(hash: hash, format: format))
     }
 
+    @Test func 空间满时把没传上的附件删了_空间已满的提示随即收掉() async throws {
+        let cloud = SimulatedCloud([.peerFloor(CueStore.peerFloor)])
+        let app = TestApp(sync: .built { CloudSync(store: $0) { cloud } })
+        let services = app.services!
+        let key = try services.store.files.store(pngData(width: 8, height: 8))
+        let card = try await Workspace(services: services).createCard(body: "带图的\n\n\(CueFormat.imageMarkup(key: key))", in: Project.defaultID)
+        let files = Set(try RawDB(services.location.databaseURL).rows("SELECT id FROM attachments").compactMap(\.first))
+        #expect(files.count == 1)
+        await cloud.inject(pageSize: .max) { request in
+            guard case .upload(let ids) = request else { return nil }
+            return .failing(Dictionary(uniqueKeysWithValues: ids.filter { files.contains($0.recordName) }.map { ($0, CKError(.quotaExceeded)) }))
+        }
+        services.startSync()
+        try await eventually("提示空间已满") { services.syncing.state.filesOverQuota }
+
+        try await services.store.purgeCard(card.id)
+        try await eventually("没有要传的附件了，提示收掉") { !services.syncing.state.filesOverQuota }
+    }
+
     @Test func 别的设备的文件先到记录_手机只自动取小的_大的用到时取() async throws {
         let small = pngData(width: 8, height: 8)
         let big = Data(repeating: 7, count: FileFetcher.phoneAutoLimit + 1)

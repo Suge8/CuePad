@@ -80,7 +80,7 @@ extension SyncCoordinator {
     }
   }
 
-  func filesAccepted() {
+  func filesFit() {
     guard facts.filesHeldUntil != nil else { return }
     facts.filesHeldUntil = nil
     quotaTimer?.cancel()
