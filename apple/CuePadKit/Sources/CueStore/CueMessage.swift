@@ -28,6 +28,14 @@ public struct CueMessage: Identifiable, Equatable, Sendable {
   public internal(set) var reachedServer = false
 
   public var alerts: Bool { author == .known(.cue) && urgent }
+
+  /// 写下它的那一刻。`createdAt` 是它在对话里排在哪，几台设备的钟差几秒时会往后挪（`CueStore.saidNow`）：和钟比先后看这个。
+  /// 之后补记来源（`associateCueReply`）只把 `modifiedAt` 往后推，两者里较早的就是写下的时候。
+  public var writtenAt: Date { min(createdAt, modifiedAt) }
+  /// `writtenAt` 不早于 `moment`（SQL 里的一个值），写成用得上 `createdAt` 索引的样子。
+  static func written(since moment: String, _ row: String = "cueMessages") -> String {
+    "\(row).createdAt >= \(moment) AND \(row).modifiedAt >= \(moment)"
+  }
 }
 
 /// tools 是一轮的经过，askShots 是做完的结果上挂的图（`CueMessage.shots`），wake 是 Cue 自己醒来的那一轮为什么醒。

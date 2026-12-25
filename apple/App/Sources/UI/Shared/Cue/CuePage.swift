@@ -120,7 +120,7 @@ struct CuePage: View {
                     })
                     .equatable()
                 }
-                CueEnding(newestSaid: thread.messages.last { $0.author == .known(.cue) }?.createdAt, joined: rows.last?.speaker == .leading,
+                CueEnding(newestSaid: thread.messages.last { $0.author == .known(.cue) }?.writtenAt, joined: rows.last?.speaker == .leading,
                     taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
                     .padding(.bottom, stepsInset)
             }

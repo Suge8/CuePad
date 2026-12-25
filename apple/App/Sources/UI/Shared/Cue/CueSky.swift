@@ -28,7 +28,7 @@ struct CueSky: View {
             let sky = Sky(size, floor: ground == .page ? Sky.floor + inset.bottom : Self.windowFloor - CuePanel.float, period: CueSky.period(dark: palette.dark))
             ZStack(alignment: .topLeading) {
                 switch ground {
-                case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size) { _ in CueOpening.shared.drewSky() }
+                case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size) { CueOpening.shared.drewSky() }
                 case .drawer:
                     // 与窗口那张对着同一个右下角：抽屉自己四边各让了一截（`CuePanel.float`）
                     WindowSky(window: CGSize(width: size.width + 2 * CuePanel.float, height: size.height + 2 * CuePanel.float)).offset(x: -CuePanel.float, y: -CuePanel.float)

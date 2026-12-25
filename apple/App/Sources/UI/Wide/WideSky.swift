@@ -1,4 +1,3 @@
-import CoreImage
 import SwiftUI
 
 /// 整个宽屏窗口底下的一片天：各块是浮在它上面的纸，会话条与 Cue 直接待在天上，没有自己的板。
@@ -8,7 +7,6 @@ struct WideSky: View {
     let sizes: WideMetrics
     /// 状态栏占的那一截，纸从它下面起
     let head: CGFloat
-    @Binding var haze: CGImage?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
@@ -19,13 +17,8 @@ struct WideSky: View {
         GeometryReader { room in
             let window = room.size
             ZStack(alignment: .topLeading) {
-                WindowSky(window: window) { sky in
-                    Task {
-                        haze = await SkyHaze.draw(sky)
-                        CueOpening.shared.drewSky()
-                    }
-                }
-                SkyHaze(image: haze, window: window).mask(alignment: .topLeading) { veiled }
+                WindowSky(window: window) { CueOpening.shared.drewSky() }
+                SkyHaze(window: window).mask(alignment: .topLeading) { veiled }
                 #if os(iOS)
                 // 状态栏的字一半压在会话条的雾上、一半压在清的天上，系统只给一种颜色：这一条再蒙一层，两头都够浅（深色外观都够深）
                 LinearGradient(colors: [palette.skyVeil, .clear], startPoint: .init(x: 0.5, y: head / (head + Self.headFade)), endPoint: .bottom).frame(height: head + Self.headFade)
@@ -89,7 +82,8 @@ private struct SheetShade: View {
 /// Cue 站的那朵云画在图里，落在 Cue 那一栏正中（`cloud`）。比图还大的窗口才整张放大。
 struct WindowSky: View {
     let window: CGSize
-    var onDraw: (CGImage) -> Void = { _ in }
+    var hazy = false
+    var onDraw: () -> Void = {}
     @Environment(\.palette) private var palette
 
     /// 图铺多大（一格网点一个像素）；云面在图里离右沿、离下沿多远。跟着图走（`window-sky.py`），换图时对一遍。
@@ -97,23 +91,37 @@ struct WindowSky: View {
     private static let cloud = CGPoint(x: 200, y: 120)
 
     var body: some View {
-        let frame = Self.frame(in: window)
-        DitherImage(asset: CueSky.period(dark: palette.dark).windowAsset, placement: CGRect(origin: .zero, size: frame.size), size: frame.size, onDraw: onDraw)
-            .offset(x: frame.minX, y: frame.minY)
+        let scale = max(1, window.width / Self.canvas.width, window.height / Self.canvas.height)
+        let sky = CGRect(
+            x: window.width - WideMetrics.cue / 2 - (Self.canvas.width - Self.cloud.x) * scale,
+            y: window.height - CueSky.windowFloor - (Self.canvas.height - Self.cloud.y) * scale,
+            width: Self.canvas.width * scale, height: Self.canvas.height * scale)
+        let hidden = Self.hidden(of: sky, in: window)
+        DitherImage(
+            asset: CueSky.period(dark: palette.dark).windowAsset, placement: CGRect(x: -hidden.width, y: -hidden.height, width: sky.width, height: sky.height),
+            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), hazy: hazy, onDraw: onDraw)
+            .offset(x: sky.minX + hidden.width, y: sky.minY + hidden.height)
             .frame(width: window.width, height: window.height, alignment: .topLeading)
     }
 
-    static func frame(in window: CGSize) -> CGRect {
-        let scale = max(1, window.width / canvas.width, window.height / canvas.height)
-        return CGRect(
-            x: window.width - WideMetrics.cue / 2 - (canvas.width - cloud.x) * scale, y: window.height - CueSky.windowFloor - (canvas.height - cloud.y) * scale,
-            width: canvas.width * scale, height: canvas.height * scale)
+    /// 图的左边、上边各有多少窗口开到最大也露不出来，不画：整张抖出来常驻多二十多兆。按屏幕算、不按窗口此刻的大小算，拖大窗口时露出来的早就画好了。
+    /// 舍成网点那张表的整数倍（8 格），不管从哪儿画起，网点都落在同样的位置。
+    private static func hidden(of sky: CGRect, in window: CGSize) -> CGSize {
+        #if os(macOS)
+        let screens = NSScreen.screens.map(\.frame.size)
+        #else
+        let screens = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.size }.flatMap { [$0, CGSize(width: $0.height, height: $0.width)] }
+        #endif
+        let table = DitherGPU.cell * 8
+        func past(_ start: CGFloat, _ window: CGFloat, _ screens: [CGFloat]) -> CGFloat {
+            max(0, ((window - (screens + [window]).max()! - start) / table).rounded(.down) * table)
+        }
+        return CGSize(width: past(sky.minX, window.width, screens.map(\.width)), height: past(sky.minY, window.height, screens.map(\.height)))
     }
 }
 
-/// 同一片天糊成的颜色，蒙一层薄的页底色：小字垫在它上面。取的是已经抖好的那张，颜色与清的天是同一份，两处接得上。
+/// 同一片天糊开，蒙一层薄的页底色：小字垫在它上面。
 struct SkyHaze: View {
-    let image: CGImage?
     let window: CGSize
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -121,21 +129,8 @@ struct SkyHaze: View {
     var body: some View {
         if reduceTransparency {
             palette.sidebar
-        } else if let image {
-            let frame = WindowSky.frame(in: window)
-            Image(decorative: image, scale: 1).resizable().frame(width: frame.width, height: frame.height)
-                .offset(x: frame.minX, y: frame.minY)
-                .frame(width: window.width, height: window.height, alignment: .topLeading)
-                .overlay(palette.skyVeil)
         } else {
-            palette.sidebar
+            WindowSky(window: window, hazy: true).overlay(palette.skyVeil)
         }
-    }
-
-    /// 缩到八分之一存着：反正是糊的，放大看不出。
-    @concurrent nonisolated static func draw(_ sky: CGImage) async -> CGImage? {
-        let small = CGRect(x: 0, y: 0, width: sky.width / 8, height: sky.height / 8)
-        let blurred = CIImage(cgImage: sky).clampedToExtent().applyingGaussianBlur(sigma: 14).transformed(by: CGAffineTransform(scaleX: 1 / 8, y: 1 / 8))
-        return CIContext().createCGImage(blurred, from: small)
     }
 }
