@@ -222,8 +222,8 @@ public actor CloudSync {
       return .incomplete
     }
     let generation = run.generation
-    // 只是补没建成的订阅：不能同步（停下等决定）时不补，不然每过一阵就多一个等着闸门的
-    if Self.subscribesToAlerts, await coordinator.alertSubscription != .active, await coordinator.canSync, !generation.isOver,
+    // 只是补没建成的订阅：不能同步（停下等决定）或按住时不补，不然每过一阵就多一个等着的
+    if Self.subscribesToAlerts, await coordinator.alertSubscription != .active, await coordinator.canSync, await coordinator.admits(.pull), !generation.isOver,
       running?.alertsAttemptedAt.map({ ContinuousClock.now - $0 >= Self.alertRetryInterval }) ?? true
     {
       update(generation) { $0.alertsAttemptedAt = .now }
