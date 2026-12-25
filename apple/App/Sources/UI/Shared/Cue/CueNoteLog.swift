@@ -184,6 +184,7 @@ struct NoteName: View {
 }
 
 /// 轨上的一行（动静、Cue 经手的那几处）：图形是轨上的节点，后面一行字，名字（找它的锚）在前、发生了什么在后；行本身在触屏上够一指高。
+/// 发生了什么放不下截句尾：动词在句首，截中间会剩"发…文"。
 /// 时间靠在这一段的右沿；Mac 上悬停才看得见，位子一直留着，出来时名字与处置不挪。
 struct CueNoteRow<Glyph: View, Title: View>: View {
     var time: Date?
@@ -217,7 +218,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
             columns {
                 words {
                     title.font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
-                    if let detail { detail.foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1).truncationMode(.middle).layoutPriority(1) }
+                    if let detail { detail.foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1).layoutPriority(1) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let time {

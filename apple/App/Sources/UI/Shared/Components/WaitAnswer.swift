@@ -24,11 +24,10 @@ struct WaitAnswer: View {
     @State private var host = WindowHandle()
     #endif
 
-    /// 点下去、库里还看不到的这一下。`before` 是点的那一刻库里最新的一次作答：它一换就以库里的为准，
-    /// 不管换上来的是这一下，还是这一下没成之后在回复框里又写的一次。
+    /// 点下去、库里还看不到的这一下。库里最新的作答一换（换上来的是它，或是它没成之后在回复框里又写的一次）就丢掉，从此只看库里的。
+    /// 不留着它比请求号：作答的记录了结一分钟后就清掉（`DeliveryExecutor.retention`），编号会比回原样，丢过的又算数。
     private struct Pending {
         let value: AnswerValue
-        let before: UUID?
         var error: String?
     }
 
@@ -50,14 +49,11 @@ struct WaitAnswer: View {
 
     private var request: DeliveryRequest? { services.sessionFeed.answer(to: session) }
 
-    private var unseen: Pending? { pending.flatMap { $0.before == request?.id ? $0 : nil } }
+    private var tapped: AnswerValue? { pending?.value ?? request?.answer?.value }
+    private var sent: Speech.Trip? { pending == nil ? request.map { Speech.trip($0, at: services.speech) } : nil }
 
-    private var tapped: AnswerValue? { unseen.map(\.value) ?? request?.answer?.value }
-    private var writeError: String? { unseen?.error }
-    private var sent: Speech.Trip? { unseen == nil ? request.map { Speech.trip($0, at: services.speech) } : nil }
-
-    private var answering: Bool { tapped != nil && writeError == nil && sent?.failure == nil }
-    private var failure: String? { writeError ?? sent?.failure?.text }
+    private var failure: String? { pending?.error ?? sent?.failure?.text }
+    private var answering: Bool { tapped != nil && failure == nil }
 
     /// 答了之后走到哪：写在点的那颗钮上；在回复框里写的回答（`typed`）没有钮，写在卡底下那一行。
     private var progress: String? {
@@ -91,6 +87,7 @@ struct WaitAnswer: View {
     private func takesAnswers(_ card: some View) -> some View {
         card
             .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
+            .onChange(of: request?.id) { pending = nil }
         #if os(macOS)
             .focusable()
             .focusEffectDisabled()
@@ -190,7 +187,7 @@ struct WaitAnswer: View {
     private func answer(_ value: AnswerValue) {
         guard let promptID = question.promptID, !answering, let arrival, arrival.promptID == promptID, arrival.at.duration(to: .now) >= Self.settle else { return }
         answered = promptID
-        withAnimation(Motion.fade) { pending = Pending(value: value, before: request?.id) }
+        withAnimation(Motion.fade) { pending = Pending(value: value) }
         Task {
             do { _ = try await workspace.services.answer(value, to: question, in: session) } catch { pending?.error = error.localizedDescription }
         }
