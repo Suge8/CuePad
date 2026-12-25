@@ -319,6 +319,11 @@ extension DebugScene {
                     try await lengthen(task, in: workspace.services.store)
                     later(.seconds(2)) {}
                 }
+                if args.editedTask {
+                    let more = String(localized: "投送超时时先重试一次，还失败再报错，并在提示里写明原因", table: "Demo"), store = workspace.services.store
+                    try await store.noteHanded(task.id)
+                    try await store.updateCard(task.id) { $0.rest = [$0.rest, more].compactMap(\.self).joined(separator: "\n") }
+                }
                 workspace.openTask(task)
             }
         }

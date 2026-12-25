@@ -4,7 +4,7 @@ import Foundation
 
 nonisolated enum Outgoing {
     static func text(of card: Card) -> String {
-        text(body: card.body, values: card.variableValues)
+        card.handout
     }
 
     static func text(body: String, values: [String: String]) -> String {

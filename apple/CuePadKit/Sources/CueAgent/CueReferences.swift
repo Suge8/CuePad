@@ -32,10 +32,12 @@ struct CueReferences {
     throw Failure("找不到任务「\(key)」：用 task peek 看看板上的 id")
   }
 
-  func openTopTask(titled heading: String, in project: UUID) async throws -> Card? {
-    try await store.tasks(.todo, .inProgress).flatMap(\.tasks)
-      .filter { $0.parentID == nil && $0.projectID == project && $0.heading.caseInsensitiveCompare(heading) == .orderedSame }
-      .sorted { $0.createdAt > $1.createdAt }.first
+  /// 项目里同名、没做完的那件；顶层的在前，没有才是子任务。
+  func openTask(titled heading: String, in project: UUID) async throws -> Card? {
+    let named = try await store.tasks(.todo, .inProgress).flatMap(\.tasks)
+      .filter { $0.projectID == project && $0.heading.caseInsensitiveCompare(heading) == .orderedSame }
+      .sorted { $0.createdAt > $1.createdAt }
+    return named.first { $0.parentID == nil } ?? named.first
   }
 
   private func findTask(_ ref: String) async throws -> Card? {

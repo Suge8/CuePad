@@ -68,11 +68,8 @@ extension CueStore {
     }
   }
 
-  public func reopenTask(_ id: UUID) throws {
-    try write { try reopen([id]) }
-  }
-
-  /// 他对会话说的话重开哪件事：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的，会话手上没有没做完的事时重开它最近做完的那一件。
+  /// 他对会话说的话让哪件事进行起来：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的，是会话手上没做完的那件（重新打开过、
+  /// 拖回待办的），手上没有时重开它最近做完的那一件。
   /// Cue 的话、别的会话问的话（`cuepad ask`）与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）；
   /// 同一毫秒的算之前，与去向里"说话在离开之后"同一个认法（`latestDeparture`）。
   func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
@@ -90,13 +87,15 @@ extension CueStore {
   /// 不带卡对会话说话，它手上没有没做完的事：最近离开它的那件是做完的（`departure`），且在这句话写下之前就做完了，重开那一件；
   /// 被解绑、交走、删了的不重开。
   private func reopenTasks(spokenToIn session: String, before: Date?) throws {
-    guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil,
-      let state = try sessionState(session), case .done(let task) = try departure(of: state),
+    let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session]) { $0.uuid(0) }
+    guard open.isEmpty else { return try open.forEach { try beginTask($0, at: stamp) } }
+    guard let state = try sessionState(session), case .done(let task) = try departure(of: state),
       let done = try find(Card.self, task)?.completedAt, before.map({ done <= $0 }) ?? true else { return }
     try reopen([task])
     try beginTask(task, at: stamp)
   }
 
+  /// 做完的事重开就回到待办，它的上级也是；有会话接着做的，由调用的人随后让它开始（`beginTask`）。
   func reopen(_ tasks: [UUID]) throws {
     let chains = try tasks.map { [$0] + (try ancestors(of: $0)) }
     let done = try select(
@@ -105,7 +104,8 @@ extension CueStore {
     guard !done.isEmpty else { return }
     let reopened = Set(done.map(\.id))
     try db.run(
-      "UPDATE cards SET completedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(reopened)])
+      "UPDATE cards SET completedAt = NULL, startedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))",
+      [stamp, Self.idList(reopened)])
     try setArchived(chains.filter { !reopened.isDisjoint(with: $0) }.map { $0.last! }, at: nil)
   }
 

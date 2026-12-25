@@ -134,13 +134,21 @@ extension CueTools {
     let rest = session == nil
       ? Self.body(said: try Self.excerpt(args.strings("said"), of: try await store.cueSaidInHand()), added: args.string("body"), by: try await store.cueProfile()?.name)
       : nil
-    if session == nil, let same = try await references.openTopTask(titled: heading, in: projectID) {
+    let same = session == nil ? try await references.openTask(titled: heading, in: projectID) : nil
+    if let same, same.parentID == nil || same.status != .todo {
       let dropped = rest != nil || !names.isEmpty ? "，这次摘的话、正文与子任务都没写进去（用 edit 的 append、steps 补上）" : ""
       let unstarted = launch == nil ? "" : "，也没开工（它没开工就 start）"
       return .ok("已有没做完的\(try await quoted(same))（\(same.id.shortID)），没再建\(dropped)\(unstarted)：同一件事接着用它。")
     }
-    let top = try await store.createTask(CueLines.joined(title: heading, rest: rest), steps: names, session: session?.sessionID, in: projectID)
-    var text = "建好了\(try await quoted(top))（\(top.id.shortID)）" + (names.isEmpty ? "" : "，\(names.count) 个子任务")
+    let top: Card, made: String
+    if let same, let whole = try await same.parentID.asyncMap({ try await store.card($0) }) ?? nil {
+      top = try await takeOut(same, adding: rest, steps: names)
+      made = "从\(try await quoted(whole))里拿出来单独成一件（那件的标题还包着它，就用 edit 改准）："
+    } else {
+      top = try await store.createTask(CueLines.joined(title: heading, rest: rest), steps: names, session: session?.sessionID, in: projectID)
+      made = "建好了"
+    }
+    var text = made + "\(try await quoted(top))（\(top.id.shortID)）" + (names.isEmpty ? "" : "，\(names.count) 个子任务")
     if let session {
       let leaf = try await store.workingLeaf(of: top.id)
       text += "，" + (leaf.id == top.id ? "" : try await quoted(leaf)) + "绑上了会话「\(session.title)」"
@@ -153,6 +161,14 @@ extension CueTools {
     } catch {
       return Result(text: text + "没开工：\(Self.message(error))（建好的任务照留，修好后 start）", isError: true)
     }
+  }
+
+  /// 还没开工的子任务拿出来单独成一件，不另建同名的：一件任务的子任务一次只做一步，要同时做的各是一件。
+  private func takeOut(_ step: Card, adding rest: String?, steps: [String]) async throws -> Card {
+    try await store.moveCard(step.id, to: .top(project: step.projectID), after: nil)
+    if let rest { try await store.updateCard(step.id) { $0.rest = [$0.rest, rest].compactMap(\.self).joined(separator: "\n\n") } }
+    for name in steps { _ = try await store.createTask(name, under: step.id) }
+    return try await store.card(step.id) ?? step
   }
 
   /// said 是 Cue 从他这一轮的原话里摘出的、说这件活的几段：只能摘不能改，每段要原样在原话里（空白不计）。
@@ -188,8 +204,9 @@ extension CueTools {
     let reopen = args.bool("reopen") == true
     if reopen, card.status != .done { throw Failure("\(try await quoted(card))没完成，不用改回") }
     var done: [String] = []
+    let untold = try await store.untold(card)
     if reopen {
-      try await store.reopenTask(card.id)
+      try await store.setStatus(card.id, .todo)
       done.append("改回了没做完")
     }
     if let heading {
@@ -203,6 +220,11 @@ extension CueTools {
     } else if let more = args.string("append")?.trimmingCharacters(in: .whitespacesAndNewlines), !more.isEmpty {
       try await store.updateCard(card.id) { card in card.rest = [card.rest, more].compactMap(\.self).joined(separator: "\n\n") }
       done.append("正文后面接上了这段")
+    }
+    if heading != nil || args.string("body") != nil || args.string("append") != nil {
+      // 改了什么由 Cue 去说；他自己改过、还没告诉会话的，卡上照旧提醒他
+      if !untold { try await store.noteHanded(card.id) }
+      if try await !store.sessionsBound(to: card.id).isEmpty { done.append("在做它的会话还不知道，要它照着做就 \(TaskAction.say.rawValue)") }
     }
     if let steps {
       let existing = Set(try await store.children(of: card.id).filter(\.isTask).map { $0.heading })

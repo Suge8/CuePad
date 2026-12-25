@@ -55,8 +55,8 @@ struct TaskOutlineTests {
         #expect(try await store.archived().count == 1)
 
         try await workspace.reopen(step.id)
-        #expect(try await store.card(step.id)?.status == .inProgress)
-        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.card(step.id)?.status == .todo)
+        #expect(try await store.card(task.id)?.status == .todo)
         #expect(try await store.archived().isEmpty)
     }
 

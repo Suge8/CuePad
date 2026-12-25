@@ -64,7 +64,10 @@ extension CueStore {
       request.sessionBindingRevision = try reviseSessionBinding(leaf, explicit: false)
     }
     try reopenTasks(spokenBy: request)
-    if let leaf = request.cardID, mode == .start || mode == .send || mode == .command { try beginTask(leaf, at: now) }
+    if let leaf = request.cardID, mode == .start || mode == .send || mode == .command {
+      try beginTask(leaf, at: now)
+      try noteHanded(by: request, to: leaf)
+    }
     try insert(request)
     for key in Set(request.attachmentKeys) { try registerAttachment(key) }
     return request

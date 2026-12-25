@@ -114,6 +114,7 @@ extension CueStore {
     try requireSessionFree(sessionID, for: task)
     _ = try reviseSessionBinding(task, explicit: true)
     try linkCardInTransaction(task, toSession: sessionID, at: stamp)
+    try noteHanded([task] + (try ancestors(of: task)), at: stamp)
   }
 
   public func unbindSession(from task: UUID) throws {

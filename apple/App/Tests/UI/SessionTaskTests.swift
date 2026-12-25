@@ -95,13 +95,13 @@ struct SessionTaskTests {
 
         let reopened = try #require(await cue.call("task", ["action": "edit", "task": task.id.uuidString, "reopen": true]))
         #expect(!reopened.isError)
-        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.card(task.id)?.status == .todo)
         let again = try #require(await cue.call("task", ["action": "edit", "task": task.id.uuidString, "reopen": true]))
         #expect(again.isError)
 
         try await workspace.complete(task.id)
         _ = try await store.createTask("补测试", under: task.id)
-        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.card(task.id)?.status == .todo)
     }
 
     @Test func 已完成的事的会话还活着_算在做_Cue在它上面另建任务() async throws {

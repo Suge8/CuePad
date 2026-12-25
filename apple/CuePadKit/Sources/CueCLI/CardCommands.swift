@@ -54,6 +54,7 @@ extension Command {
       let card = try await call.card(call.args.positionals[0])
       let body = try call.bodyInput()
       try await call.store.updateCard(card.id) { $0.body = body }
+      if let session = callingSession(call), card.piSessionID == session { try await call.store.noteHanded(card.id) }
       return reply(try await call.freshView(card.id))
     },
     Command(

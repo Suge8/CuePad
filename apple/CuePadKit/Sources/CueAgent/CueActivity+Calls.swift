@@ -124,7 +124,7 @@ extension CueActivity {
       let refs = CueReferences(store: store)
       guard let title = Args(args.raw).string("title")?.trimmingCharacters(in: .whitespacesAndNewlines),
         let project = try? await refs.addProject(Args(args.raw)),
-        let card = try? await refs.openTopTask(titled: title, in: project)
+        let card = try? await refs.openTask(titled: title, in: project)
       else { return self }
       return Named(task: card.id, session: session, name: TaskName(task: card, session: nil).title)
     }
