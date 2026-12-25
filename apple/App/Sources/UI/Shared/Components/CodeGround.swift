@@ -65,7 +65,7 @@ private struct GroundedLayout: Layout {
 
 #if os(macOS)
 /// Mac 上字整串一个 `Text`（能跨段拖选），不知道代码排在哪：底下照同样的排法把字再排一份、不画，只为把底垫对地方。
-/// 最后一截不用排，剩下的高都是它的。出字时长的总是它，前面的没变就什么都不重算（`==`）。
+/// 最后一截不用排，剩下的高都是它的（一条回答常常就一个长代码块）。不出字又还在长的（减弱动态效果时）长的总是它，前面的没变就什么都不重算（`==`）。
 struct CodeGrounds: View, Equatable {
     /// 最后一截（最后一个代码块，或它后面的字）之前的字
     private let head: AttributedString

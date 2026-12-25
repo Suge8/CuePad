@@ -167,9 +167,9 @@ nonisolated final class RevealLines: @unchecked Sendable {
 
     var lines: [Line] { lock.withLock { stored } }
 
-    func store(_ layout: Text.Layout, starts: [Int]) {
+    func store(_ layout: Text.Layout, start: Int) {
         var paragraph = -1
-        let lines = layout.numbered(after: &paragraph).map { Line(line: $0.line, base: starts[min($0.paragraph, starts.count - 1)], low: $0.low, high: $0.high) }
+        let lines = layout.numbered(after: &paragraph).map { Line(line: $0.line, base: start, low: $0.low, high: $0.high) }
         lock.withLock { stored = lines }
     }
 }
@@ -203,11 +203,11 @@ nonisolated extension Text.Layout.CharacterIndex {
 /// `inked` 只在又有一行冷却下来时变，这一层一秒重画几次，不逐帧排版、重画整段。
 nonisolated struct SettledLines: TextRenderer {
     let inked: Int
-    let starts: [Int]
+    let start: Int
     let lines: RevealLines
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        lines.store(layout, starts: starts)
+        lines.store(layout, start: start)
         for line in lines.lines where line.end <= inked { context.draw(line.line) }
     }
 }

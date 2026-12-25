@@ -6,7 +6,7 @@ nonisolated struct StillRevealing: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
-/// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停。
+/// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停；说完、显完了报一声（`done`），换回不出字的那一份。
 /// 出字那一层盖在一份不出字、排到同一处（`Extent`）的占位上：SwiftUI 里逐帧换内容的视图会让它上面每一层重新量尺寸，
 /// 直到整栏对话（三个会话流式输出时主线程四成花在这里）；盖在上面的那一层不参与量尺寸，占位只在来字、出到新的一块或新的一段时才变。
 /// 出到哪一块、哪一段（`reached`）由一个只算位置的逐帧时钟报；每块正文自己出字（`RevealingText`），逐帧的活只跟还在长的那几行有关，
@@ -16,6 +16,7 @@ struct RevealedRuns: View {
     let runs: [MarkdownText.Run]
     let clock: RevealClock
     let speaking: Bool
+    let done: () -> Void
     @LoopsPlay private var breathes
     @State private var settledAt: Double?
     @State private var reached: Extent?
@@ -59,6 +60,7 @@ struct RevealedRuns: View {
         .task(id: still) {
             guard (try? await Task.sleep(for: .seconds(max(0, still - Date.now.timeIntervalSinceReferenceDate)))) != nil else { return }
             settledAt = still
+            if !speaking { done() }
         }
     }
 
@@ -77,14 +79,14 @@ struct RevealedRuns: View {
     }
 }
 
-/// 一个出字中的 `Text`：它本身只画已经冷却成墨的行（`SettledLines`），上面盖一块画布逐帧画还在长的行与笔尖（`RevealPainter`）。
+/// 出字中的一段：`Text` 本身只画已经冷却成墨的行（`SettledLines`），上面盖一块画布逐帧画还在长的行与笔尖（`RevealPainter`）。
 /// 两层按整段话里的位置分工（`inked`：它之前的字都已冷却），不按行数：宽度一变行就重排，按位置分不会缺字、也不会提前露字。
 /// 选字、读屏都在 `Text` 上，画布不接点按；这一块的字全冷却了、笔尖也不在这里了，画布的时钟就停。
 struct RevealingText: View {
     let text: AttributedString
     let lineSpacing: CGFloat
-    /// 每段的起点、最后一个字之后的位置，都按整段话数（UTF-16）。
-    let starts: [Int]
+    /// 第一个字、最后一个字之后的位置，都按整段话数（UTF-16）。
+    let start: Int
     let end: Int
     let source: RevealSource
     @Environment(\.palette) private var palette
@@ -102,7 +104,7 @@ struct RevealingText: View {
     var body: some View {
         let still = Still(settles: source.clock.settles, end: end, breathing: source.speaking && source.breathes)
         Text(text).lineSpacing(lineSpacing).selectable()
-            .textRenderer(SettledLines(inked: inked, starts: starts, lines: lines))
+            .textRenderer(SettledLines(inked: inked, start: start, lines: lines))
             .overlay(alignment: .topLeading) {
                 TimelineView(.animation(paused: stillAt == still)) { context in
                     let painter = painter(at: context.date.timeIntervalSinceReferenceDate)
@@ -124,7 +126,7 @@ struct RevealingText: View {
 
     private func painter(at t: Double) -> RevealPainter {
         RevealPainter(
-            frame: RevealFrame(clock: source.clock, t: t, speaking: source.speaking, breathes: source.breathes), start: starts.first ?? end, end: end,
+            frame: RevealFrame(clock: source.clock, t: t, speaking: source.speaking, breathes: source.breathes), start: start, end: end,
             cell: Halftone.cell(scale: scale), hot: palette.thinkingHigh, warm: palette.thinkingMid)
     }
 }
