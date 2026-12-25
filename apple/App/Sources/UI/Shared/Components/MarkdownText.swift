@@ -6,7 +6,7 @@ import SwiftUI
 /// 不用每块各开一套；iOS 上逐段一个 `Text`（整串一个时排版随段数成倍变慢，见 `Paragraphs`）。表格单独一块、整张横向滚，自己可选（一格一个选择单元，选不到表格外；
 /// 表格前后的正文是两段，也不连在一起）。
 /// `Text` 只认字体、颜色、底色、链接、下划线这类行内属性，不认段落缩进与段距，所以结构用字符摆：块与块之间隔一个小字号的空行当段距，
-/// 列表项是缩进的空格加序号，引用前一个竖条字符，代码块是等宽字、标上 `CodeBlockKey`，底由 `CodeGrounds` 照排出来的位置垫一整块；回答里列表项折行时回到左边，不悬挂缩进：
+/// 列表项是缩进的空格加序号，引用前一个竖条字符，代码块是等宽字、标上 `CodeBlockKey`，底下由 `CodeGround` 垫一整块；回答里列表项折行时回到左边，不悬挂缩进：
 /// 悬挂缩进要每项一个视图（`Text` 不认段落样式的 headIndent，Xcode 27 实测），Mac 上一条回答就不能连着拖选了，连选更要紧。
 /// 文字可选（`selectable()`）给每个 `Text` 多一个交互视图与一份 TextKit 版面，约占滚动一帧的一成半到两成半；表格一格一个，表格多的回答每帧更贵。
 /// 否决的方案：gonzalezreal/textual 0.5.0（能跨块选择，但 macOS 上整段排进一帧的短回答选不上，上游修复 #71 没合；内容更新时选区崩溃 #87；
@@ -249,10 +249,21 @@ enum AskSpot { static let id = "ask" }
 
 extension View {
     @ViewBuilder func askSpot(_ asked: AskedRange?, in runs: [MarkdownText.Run], at index: Int) -> some View {
-        if let asked, asked.run == index, case .prose(let text) = runs[index] {
-            overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+        if let asked, asked.run == index, case .prose(let text) = runs[index] { modifier(AskMark(text: text, range: asked.range)) } else { self }
+    }
+}
+
+private struct AskMark: ViewModifier {
+    let text: AttributedString
+    let range: NSRange
+    @Environment(\.chatSeeksAsk) private var seeking
+
+    func body(content: Content) -> some View {
+        content.overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+            // 报的位置滚动时每帧都变，只在往它那里跳的时候照着算
+            if seeking {
                 GeometryReader { proxy in
-                    let line = Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) }).bounds(of: asked.range)
+                    let line = Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) }).bounds(of: range)
                     if !line.isNull {
                         VStack(spacing: 0) {
                             Color.clear.frame(height: max(0, line.minY))
@@ -262,8 +273,6 @@ extension View {
                 }
                 .allowsHitTesting(false)
             }
-        } else {
-            self
         }
     }
 }
@@ -334,7 +343,7 @@ private struct ListRows: View {
     }
 }
 
-enum ChatBlock {
+nonisolated enum ChatBlock {
     static let inset = Spacing.group
     static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.block) }
 }

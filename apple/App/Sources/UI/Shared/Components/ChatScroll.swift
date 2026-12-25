@@ -63,6 +63,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             .environment(\.chatAnchor, anchor)
                             .environment(\.chatLift, lift)
                             .environment(\.chatOnScreen, onScreen)
+                            .environment(\.chatSeeksAsk, follow.wrappedValue.target?.landing == .ask)
                         Color.clear.frame(height: 0).id(Self.end)
                     } }
                 }
