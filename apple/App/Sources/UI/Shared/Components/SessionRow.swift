@@ -93,7 +93,7 @@ struct SessionRow: View {
                     if let searchHit {
                         Text(Highlight.matches(searchHit, highlight)).foregroundStyle(palette.ink2).lineLimit(1)
                     } else {
-                        StatusLine(shown: shown, facts: facts, handoff: workspace.handoff(of: session, shown: shown))
+                        StatusLine(shown: shown, facts: facts, handoff: workspace.handoff(of: session, shown: shown), ask: shown.isQuiet ? nil : SessionProgress.ask(of: session))
                     }
                 } meta: {
                     if let context = facts.context { ContextFact(meter: context) }
@@ -191,16 +191,24 @@ private struct StatusLine: View {
     let shown: SessionShown
     let facts: RowFacts
     let handoff: CueHandoff?
+    let ask: String?
     @Environment(\.palette) private var palette
 
     var body: some View {
+        HStack(spacing: Spacing.item) {
+            facts(of: shown).layoutPriority(1)
+            if facts.note == nil, handoff == nil, let ask { Text(ask).foregroundStyle(palette.ink2) }
+        }
+        .lineLimit(1)
+    }
+
+    private func facts(of shown: SessionShown) -> some View {
         FactsLayout {
             if !shown.isQuiet { StateWord(shown: shown).fact() }
             if let note = facts.note { NoteWord(note: note).fact() }
             if let handoff { HandoffLine(handoff: handoff).foregroundStyle(palette.ink2).fact() }
             if let subagents = facts.subagents { SubagentCount(summary: subagents).fact() }
         }
-        .lineLimit(1)
     }
 }
 

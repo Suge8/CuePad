@@ -114,10 +114,10 @@ struct WaitAnswer: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .disabled(answering)
             if question.allowsOther { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
-            Text(note?.text ?? " ").font(Typography.meta).foregroundStyle(note?.failed == true ? palette.failure : palette.ink3).lineLimit(1)
-                .opacity(note == nil ? 0 : 1).readerHidden(note == nil)
+            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).transition(.opacity) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+        .animation(Motion.fade, value: note?.text)
     }
 
     #if os(macOS)
@@ -147,18 +147,18 @@ struct WaitAnswer: View {
 
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
-        if answering, sent == .delivered { return (String(localized: "已答，等 Mac 上的 Agent 继续"), false) }
         if let failure { return (failure, true) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
     private func chip(_ value: AnswerValue, number: Int?) -> some View {
         let busy = answering && tapped == value
+        let state = sent == .delivered ? String(localized: "已答") : String(localized: "送达中")
         return Button { answer(value) } label: {
             HStack(spacing: Spacing.glyph) {
                 if busy {
                     Spinner(.small)
-                    Text("送达中")
+                    Text(state)
                 } else {
                     #if os(macOS)
                     if let number { Keycap(text: "\(number)").accessibilityHidden(true) } // 合并：按钮的标签，读屏念 accessibilityLabel
@@ -169,7 +169,7 @@ struct WaitAnswer: View {
             .frame(minWidth: Self.minWidth)
         }
         .buttonStyle(ControlButtonStyle(kind: .secondary))
-        .accessibilityLabel(busy ? String(localized: "\(value.label)，送达中") : value.label)
+        .accessibilityLabel(busy ? String(localized: "\(value.label)，\(state)") : value.label)
     }
 
     private static let minWidth: CGFloat = 32

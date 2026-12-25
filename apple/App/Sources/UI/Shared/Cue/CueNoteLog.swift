@@ -85,7 +85,7 @@ private struct CueNoteLine: View {
         link(places, row: CueNoteRow(time: round.date, tint: tint(places), rail: rail) { glyph(places) } title: { title(places) } detail: { detail(places) })
     }
 
-    /// 第一行是找它的锚：哪个会话（几处时是最近那一处加"另外几处"），Cue 自己醒的（没有会话）写为什么醒。名字放不下由排版截，后缀不截。
+    /// 第一行是找它的锚：哪个会话（几处时是最近那一处加"+几处"），Cue 自己醒的（没有会话）写为什么醒。名字放不下由排版截，后缀不截。
     @ViewBuilder private func title(_ places: [CueWakeHeader.Place]) -> some View {
         switch places.count {
         case 0: Text(round.header?.wake.reason ?? "")
@@ -93,18 +93,18 @@ private struct CueNoteLine: View {
         default:
             HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                 Text(places[0].title).truncationMode(.middle)
-                Text("和另外 \(places.count - 1) 处").fixedSize()
+                Text("+\(places.count - 1) 处").foregroundStyle(palette.ink2).fixedSize()
             }
         }
     }
 
-    /// 名字后面：发生了什么、Cue 怎么处置（加粗、带它那一种的色）、几次。「停下了」是最常见的起因，Cue 有处置时不写它，只写处置。
+    /// 名字后面：发生了什么、Cue 怎么处置（加粗、带它那一种的色）、几次。处置已经说明了起因的只写处置（`saysIt`）。
     private func detail(_ places: [CueWakeHeader.Place]) -> Text? {
         let outcome = round.outcome
         let event: String? = switch places.count {
-        case 1: places[0].missed.map(ScheduleText.missed) ?? places[0].kind.flatMap { $0 == .settled && outcome != nil ? nil : Self.event($0) }
+        case 1: places[0].missed.map(ScheduleText.missed) ?? places[0].kind.flatMap { Self.saysIt(outcome, $0) ? nil : Self.event($0) }
         case 0: nil
-        default: String(localized: "有动静")
+        default: nil
         }
         let did = outcome.map { outcome in
             let settled = places.count == 1 ? places[0].settled(by: outcome) : nil
@@ -116,6 +116,12 @@ private struct CueNoteLine: View {
         case (let event?, nil): return Text(verbatim: fold.rounds.count > 1 ? "\(event) ×\(fold.rounds.count)" : event)
         case (nil, let did): return did
         }
+    }
+
+    /// 「停下了」是最常见的起因，有处置就不写；「在等回答」留给你，两句是一回事。
+    private static func saysIt(_ outcome: CueActivity.Touch?, _ kind: CueChange.Kind) -> Bool {
+        guard let outcome else { return false }
+        return kind == .settled || kind == .waitingForUser && outcome.kind == .leave
     }
 
     /// 处置各是一种色：让它继续是签名色，做完是绿，留给你是等你的橙；其余同字一样淡。
@@ -184,6 +190,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
     @ViewBuilder let title: Title
     var detail: Text?
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     #if os(macOS)
     @State private var hovered = false
     #endif
@@ -198,22 +205,26 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: Spacing.item) {
-            HStack(spacing: Note.spacing) {
-                glyph.foregroundStyle(tint ?? palette.ink2).readerHidden(true).noteGlyph()
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    title.font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(1).layoutPriority(1)
-                    if let detail { detail.foregroundStyle(palette.ink2).lineLimit(1) }
+        // 辅助字号下一行放不下名字、处置与时间三样：各占一行，不截成几个点
+        let stacks = typeSize.isAccessibilitySize
+        let columns = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Spacing.item))
+        let words = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.item))
+        HStack(alignment: stacks ? .top : .center, spacing: Note.spacing) {
+            glyph.foregroundStyle(tint ?? palette.ink2).readerHidden(true).noteGlyph()
+            columns {
+                words {
+                    title.font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
+                    if let detail { detail.foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1).layoutPriority(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let time, showsTime {
+                    Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
+                        .foregroundStyle(palette.ink3).fixedSize().transition(.opacity)
                 }
             }
-            .frame(minHeight: Rail.row)
-            .background(alignment: .leading) { RailStem(rail: rail).stroke(palette.ink3, lineWidth: 1).noteGlyph() }
-            Spacer(minLength: 0)
-            if let time, showsTime {
-                Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
-                    .foregroundStyle(palette.ink3).fixedSize().transition(.opacity)
-            }
         }
+        .frame(minHeight: Rail.row)
+        .background(alignment: .leading) { RailStem(rail: rail).stroke(palette.ink3, lineWidth: 1).noteGlyph() }
         .font(Typography.caption)
         .contentShape(.rect)
         #if os(macOS)

@@ -65,7 +65,7 @@ struct LibraryEntry<Icon: View, Trailing: View>: View {
             icon.frame(width: Self.tile, height: Self.tile).background(palette.fill, in: .rect(cornerRadius: Radius.chip)).readerHidden(true)
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(verbatim: title).font(Typography.bodyBold).foregroundStyle(dim ? palette.ink3 : palette.ink).lineLimit(1)
-                Text(verbatim: detail).font(Typography.meta).foregroundStyle(dim ? palette.ink3 : palette.ink2)
+                Text(verbatim: Widow.joined(detail)).font(Typography.meta).foregroundStyle(dim ? palette.ink3 : palette.ink2)
                     .lineLimit(wraps ? nil : 2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,20 +189,19 @@ struct InstructionSection: View {
         guard instruction.hash != nil else { return String(localized: "还没有") }
         let file = URL(filePath: instruction.path).lastPathComponent
         let writers = library.merge(into: instruction.kind)?.writers ?? []
-        func list(_ agents: [AgentKind]) -> String { agents.map(\.name).formatted(.list(type: .and)) }
         switch instruction.kind {
         case .agent(_, let file): return file
         case .piSystem: return file
         case .global:
             let reading = library.agents.filter { instruction.readers.contains($0) && !writers.contains($0) }
             return Dotted(
-                file, reading.isEmpty ? nil : String(localized: "\(list(reading)) 在读"),
-                writers.isEmpty ? nil : String(localized: "\(list(writers)) 另写了一份")
+                file, reading.isEmpty ? nil : String(localized: "\(reading.named) 在读"),
+                writers.isEmpty ? nil : String(localized: "\(writers.named) 另写了一份")
             ).visible
         case .project:
             let unseen = library.unseen(instruction)
             let missing = library.agents.filter { unseen.contains($0) || writers.contains($0) }
-            return Dotted(file, missing.isEmpty ? nil : String(localized: "\(list(missing)) 读不到")).visible
+            return Dotted(file, missing.isEmpty ? nil : String(localized: "\(missing.named) 读不到")).visible
         }
     }
 }

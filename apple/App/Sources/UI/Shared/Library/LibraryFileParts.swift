@@ -51,7 +51,7 @@ struct MergeBar: View {
         LibraryFileBar {
             HStack(spacing: Spacing.glyph) {
                 ForEach(tidy.writers, id: \.self) { $0.mark.image.foregroundStyle(palette.ink2) }
-                Text(verbatim: String(localized: "\(tidy.writers.map(\.name).formatted(.list(type: .and))) 另写了一份"))
+                Text(verbatim: String(localized: "\(tidy.writers.named) 另写了一份"))
                     .font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(2)
             }
             Spacer(minLength: Spacing.item)
