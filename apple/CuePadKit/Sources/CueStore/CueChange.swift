@@ -32,7 +32,7 @@ extension SessionState {
     }
   }
 
-  public func isLeftToYou(_ left: [CueLeft], tiers: [String: CueTier]) -> Bool {
+  func isLeftToYou(_ left: [CueLeft], tiers: [String: CueTier]) -> Bool {
     left.contains { $0.holds(for: self) } || stopsWithYou(CueTier.of(self, chosen: tiers))
   }
 
