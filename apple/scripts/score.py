@@ -25,9 +25,8 @@ METRICS = [
     ("每次醒来的调用", lambda m: m["calls"] / m["wakes"] if m["wakes"] else 0),
     ("出错的调用", lambda m: sum(m["failed"].values())),
     *[(f"　{r}", lambda m, r=r: m["failed"][r]) for r in REASONS],
-    ("ask 次数", lambda m: m["asks"]),
     ("打扰次数", lambda m: m["interrupts"]["total"]),
-    ("　tell（不含 ask）", lambda m: m["interrupts"]["tell"]),
+    ("　tell", lambda m: m["interrupts"]["tell"]),
     ("　其中 urgent", lambda m: m["interrupts"]["urgent"]),
     ("　留给他（leave）", lambda m: m["interrupts"]["leave"]),
     ("　其他推送", lambda m: m["interrupts"]["other"]),
@@ -72,14 +71,14 @@ def load(run: Path) -> dict:
 
 def total(scores: list) -> dict:
     """一遍里一套的合计（短场景是各场景相加；每轮用时放在一起取中位）"""
-    out = {"wakes": 0, "calls": 0, "asks": 0, "overlong": 0, "renewals": 0, "roundSeconds": [],
+    out = {"wakes": 0, "calls": 0, "overlong": 0, "renewals": 0, "roundSeconds": [],
            "failed": dict.fromkeys(REASONS, 0), "interrupts": dict.fromkeys(["tell", "urgent", "leave", "other", "total"], 0),
            "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0), "merges": 0,
            "dream": {"count": 0, "seconds": 0, "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0)},
            "summaries": {"background": 0, "rounds": 0}, "dreamed": False}
     for s in scores:
         m = s["metrics"]
-        for key in ["wakes", "calls", "asks", "overlong", "renewals"]:
+        for key in ["wakes", "calls", "overlong", "renewals"]:
             out[key] += m[key]
         out["roundSeconds"] += m["roundSeconds"]
         for group in ["failed", "interrupts", "usage"]:
