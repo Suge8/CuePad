@@ -130,7 +130,10 @@ public actor CloudSync {
   }
 
   public func start() async {
-    await stopping?.value
+    let last = stopping
+    await last?.value
+    // 等的途中别处又停了一次：由那边决定
+    guard stopping == last else { return }
     if case .running = phase { return }
     let generation = SyncGeneration()
     var run = Run(generation: generation, cloud: connect(), foreground: foreground)
@@ -297,7 +300,9 @@ public actor CloudSync {
   /// 登回了原来的账号：换账号前后发出的请求可能落在另一个账号，答复晚到也不能记账，所以整轮停掉再重来，拉一次把停着时别处写的收回来。
   func startOver(_ generation: SyncGeneration) async {
     guard running?.generation === generation, await stop(becoming: .resolving) else { return }
+    let mine = stopping
     await coordinator.returned()
+    guard stopping == mine else { return }
     await restartAfterResolving()
     _ = try? await syncNow()
   }
