@@ -24,8 +24,8 @@ extension CueStore {
   func turnOwner(of content: SessionSnapshot, stored: SessionState?) throws -> TurnChange {
     let current = stored?.turnOpener
     // 库里那一次之后会话离开过那一停：此刻的状态不同（开工，或歇着时压缩），或这一轮的开始更晚（开工、做完、又停下落在一次写入里）。
-    // Pi 先报开工、开始时刻在下一次才到，所以只看开始时刻会漏掉
-    let moved = content.state != stored?.state.known || content.turnStartedAt.map { $0 > (stored?.turnStartedAt ?? .distantPast) } ?? false
+    // Pi 先报开工、开始时刻在下一次才到，所以只看开始时刻会漏掉。按库里存的精度比：桥报的带微秒，直接比，同一轮会看着更晚
+    let moved = content.state != stored?.state.known || content.turnStartedAt.map { $0.stored > (stored?.turnStartedAt ?? .distantPast).stored } ?? false
     if let reported = content.turnOpener, reported != current {
       guard let loan = try askOrigin(reported.delivery)?.loan else { return .set(reported) }
       if !loan.returned { return moved ? .set(reported) : .keep }
