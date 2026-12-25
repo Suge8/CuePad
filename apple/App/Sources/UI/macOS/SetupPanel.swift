@@ -20,7 +20,7 @@ struct SetupPanel: View {
     private var agents: AgentIntegrations { services.agents }
     private var mac: MacAgents { agents.found(on: services.hostID) }
     private var rows: [SetupRow] { workspace.setupRows(here: mac) }
-    private var chosen: [AgentKind] { rows.filter { $0.step == .connect && !skipped.contains($0.kind) }.map(\.kind) }
+    private var chosen: [AgentKind] { connectable(skipping: skipped) }
     private var cueName: String { workspace.cue.name }
     private var setupCue: Workspace.SetupCue { workspace.setupCue(here: mac) }
     private var cueRowShown: Bool { setupCue == .enable || waiting != nil }
@@ -226,15 +226,17 @@ struct SetupPanel: View {
 
     private func setUp() {
         working = true
-        let enablingCue = enablingCue
+        let skipped = skipped, enablingCue = enablingCue
         Task {
             // 还在测的那几家也等它测完：能用、没去掉勾的一起接入
             await workspace.finishDetecting()
-            failures = await workspace.setUp(connecting: chosen, enablingCue: enablingCue)
+            failures = await workspace.setUp(connecting: connectable(skipping: skipped), enablingCue: enablingCue)
             working = false
             if failures.isEmpty, tidying == nil { close() }
         }
     }
+
+    private func connectable(skipping skipped: Set<AgentKind>) -> [AgentKind] { rows.filter { $0.step == .connect && !skipped.contains($0.kind) }.map(\.kind) }
 
     private func group(@ViewBuilder _ rows: () -> some View) -> some View {
         VStack(spacing: 0) {

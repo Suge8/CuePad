@@ -42,10 +42,10 @@ final class MacAgentsRecorder {
     /// 正在测的那一遍测完、记下。
     func finish() async throws { _ = try await latest?.value }
 
-    /// 记下的里有一家能当 Cue 的就够了；一家都没有才把用不了的再问一遍（一直不回话的要等到超时）。
+    /// 正在测就等那一遍；测完了、有一家能当 Cue 的就够了，一家都没有才把用不了的再问一遍（一直不回话的要等到超时）。
     func readyBrain() async throws {
-        try await finish()
-        if agents.found(on: host).brains.isEmpty { try await record() }
+        if latest == nil, !agents.found(on: host).brains.isEmpty { return }
+        try await record()
     }
 
     func keep(notifications center: NotificationCenter) async throws {
