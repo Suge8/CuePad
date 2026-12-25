@@ -34,8 +34,8 @@ extension SessionSleepTests {
     try await store.bindSession("x", to: task.id)
     let executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { request, _ in
       await nextMillisecond()
-      try? await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: request.id, cue: false))
-      try? await recorder.update(sessionID: "x", state: .settled)
+      _ = try? await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: request.id, cue: false))
+      _ = try? await recorder.update(sessionID: "x", state: .settled)
       return .succeeded
     }
     try await executor.start()

@@ -111,7 +111,7 @@ nonisolated struct RuntimeTimeline {
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
                 entry.pending += 1
                 let unclaimed = request.modifiedAt + Self.unclaimedLimit
-                let due = min(Speech.deadline(request) ?? unclaimed, unclaimed)
+                let due = min(Speech.deadline(request, at: moment) ?? unclaimed, unclaimed)
                 events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1))
             }
             for session in states {
