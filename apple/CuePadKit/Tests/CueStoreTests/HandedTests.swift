@@ -92,10 +92,10 @@ import Testing
     #expect(try await untold(task) == !heard)
   }
 
-  /// 没带话直接开的会话，之后他才把要做的事写在卡上：会话不知道。
-  @Test func 空着开的会话_后来写了正文_提醒() async throws {
+  /// 没带话直接开的会话（任务和这一步都空着时，拼出来的开场只有换行），之后他才把要做的事写在卡上：会话不知道。
+  @Test(arguments: [nil, "\n\n"]) func 空着开的会话_后来写了正文_提醒(prompt: String?) async throws {
     _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
-    let launch = try await store.requestLaunch(LaunchRequest(project: Project.defaultID, prompt: nil, token: "t"), title: "", on: "mac")
+    let launch = try await store.requestLaunch(LaunchRequest(project: Project.defaultID, prompt: prompt, token: "t"), title: "", on: "mac")
     try await finish(launch, .succeeded)
     try await StateRecorder(store: store, hostID: "mac", timing: clock.timing, bootID: TestBoot.id)
       .update(sessionID: "y", state: .settled, title: "y", launchToken: "t", hosted: true)
@@ -109,7 +109,7 @@ import Testing
     #expect(try await untold(task))
   }
 
-  /// 开得太慢、没等到确认：会话开出来了不等于开场那句送进去了，在会话里认出它才收起。
+  /// 会话开出来了不等于开场那句送进去了（Agent 没登录就不收），在会话里认出它才收起。
   @Test(arguments: [true, false]) func 另开新会话没确认_听到了才收起(heard: Bool) async throws {
     let task = try await edited()
     try await store.recordMacAgents(host: "mac", name: "mac", [MacAgent(kind: .claudeCode, model: nil, models: [])], problems: [])
@@ -129,6 +129,15 @@ import Testing
     let start = try await store.startLeaf(task, fresh: true, host: "mac", cue: true)
     #expect(try await !untold(task))
     try await finish(start, .failed(ShownText("起不来")))
+    #expect(try await untold(task))
+  }
+
+  /// 他把正文清空，再空着另开一个，没开成：旧会话还照原来的正文做。
+  @Test func 清空正文后空着另开没开成_仍提醒() async throws {
+    let task = try await edited()
+    try await store.updateCard(task) { $0.body = "" }
+    try await store.recordMacAgents(host: "mac", name: "mac", [MacAgent(kind: .claudeCode, model: nil, models: [])], problems: [])
+    try await finish(try await store.startLeaf(task, fresh: true, host: "mac"), .failed(ShownText("起不来")))
     #expect(try await untold(task))
   }
 }

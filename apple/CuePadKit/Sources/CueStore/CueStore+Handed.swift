@@ -8,6 +8,13 @@ extension Card {
 
   /// 正文是哪一版（摘要）
   fileprivate var version: String { SHA256.hash(data: Data(handout.utf8)).prefix(8).hex }
+
+  /// 还没有正文时的那一版
+  fileprivate var blankVersion: String {
+    var blank = self
+    blank.body = ""
+    return blank.version
+  }
 }
 
 extension CueStore {
@@ -15,9 +22,7 @@ extension CueStore {
   /// 交的时候还没有正文的（他直接开的会话），只起个名字也不算。
   public func untold(_ card: Card) throws -> Bool {
     guard card.status != .done, let told = try told(card.id), told != card.version else { return false }
-    var blank = card
-    blank.body = ""
-    return card.rest != nil || told != blank.version
+    return card.rest != nil || told != card.blankVersion
   }
 
   /// Agent 最近知道的是哪一版。由话带去的看那句话的下场：在路上、送到了的算，没送到、撤回了的不算、接着看更早的。
@@ -48,18 +53,23 @@ extension CueStore {
   }
 
   /// 按下时就记下这句话带的是哪一版：开会话带着这件事和它上级的正文（手机上发之前改过几个字的也算），说的话要原样带着整段才算。
-  /// 空着开的会话没有话要送，当场就算。
   func noteHanded(by request: DeliveryRequest) throws {
-    guard let leaf = request.cardID, let mode = request.mode.known, mode == .start || mode == .send else { return }
-    let silent = mode == .start && request.launch?.prompt?.isEmpty != false
-    try noteHanded([leaf] + (try ancestors(of: leaf)), by: silent ? nil : request.id, at: request.createdAt) { card in
-      mode == .start || !card.handout.isEmpty && request.content.contains(card.handout)
+    guard let leaf = request.cardID, let mode = request.mode.known, mode == .send || mode == .start && request.launch?.prompt != nil else { return }
+    try noteHanded([leaf] + (try ancestors(of: leaf)), by: request.id, at: request.createdAt) { card in
+      mode == .start || !card.handout.isEmpty && request.content.contains(card.handout) ? card.version : nil
     }
   }
 
-  private func noteHanded(_ cards: [UUID], by delivery: UUID?, at moment: Date, where carried: (Card) -> Bool = { _ in true }) throws {
+  /// 会话开出来了。空着开的没有话要送、也就没有发送记录可认：它知道的是还没有正文的那一版。
+  func noteOpened(by request: DeliveryRequest) throws {
+    guard let leaf = request.cardID, request.launch?.prompt == nil else { return }
+    try noteHanded([leaf] + (try ancestors(of: leaf)), by: nil, at: request.createdAt, version: \.blankVersion)
+  }
+
+  private func noteHanded(_ cards: [UUID], by delivery: UUID?, at moment: Date, version: (Card) -> String? = \.version) throws {
     for id in cards {
-      if let card = try find(Card.self, id), card.isTask, carried(card) { try putMark(.handed(id, version: card.version, by: delivery), at: moment) }
+      guard let card = try find(Card.self, id), card.isTask, let version = version(card) else { continue }
+      try putMark(.handed(id, version: version, by: delivery), at: moment)
     }
   }
 }

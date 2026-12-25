@@ -115,7 +115,7 @@ extension CueStore {
       }
       let card = try owner ?? insertEmptyTask(in: launch.project).id
       var launch = launch
-      if launch.prompt?.isEmpty != false { launch.prompt = earlier?.launch?.prompt }
+      if launch.prompt?.allSatisfy(\.isWhitespace) != false { launch.prompt = earlier?.launch?.prompt }
       launch.name = try sessionName(forCard: card)
       if try link(of: card)?.isTask == true { launch.createdForTaskID = try homeLeaf(card) }
       let request = try insertDelivery(
@@ -229,6 +229,7 @@ extension CueStore {
         let session = try select(SessionState.self, where: "launchToken = ?", [launch.token]).first else { continue }
       try recordSessionCreationInTransaction(session.sessionID, from: request)
       try linkDeliveredCardInTransaction(request, toSession: session.sessionID)
+      try noteOpened(by: request)
     }
   }
 
