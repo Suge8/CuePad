@@ -8,7 +8,7 @@ nonisolated extension CueNow.Decay {
             at: try values.decode(Date.self, forKey: .at),
             tally: CueNow.Tally(asks: try counts.decode(Int.self), reply: try counts.decode(Int.self),
                                moving: try counts.decode(Int.self), delegating: try counts.decode(Int.self)),
-            advancing: try values.decode(Int.self, forKey: .advancing), subagents: try values.decode(Int.self, forKey: .subagents),
+            advancing: try values.decode(Int.self, forKey: .advancing), subagents: try values.decodeIfPresent(Int.self, forKey: .subagents),
             items: try values.decode([Change].self, forKey: .items), first: try values.decodeIfPresent(CueNow.Wait.self, forKey: .first),
             replaceFirst: try values.decode(Bool.self, forKey: .replaceFirst), agentCount: try values.decodeIfPresent(Int.self, forKey: .agentCount))
     }
@@ -22,7 +22,7 @@ nonisolated extension CueNow.Decay {
         try counts.encode(tally.moving)
         try counts.encode(tally.delegating)
         try values.encode(advancing, forKey: .advancing)
-        try values.encode(subagents, forKey: .subagents)
+        try values.encodeIfPresent(subagents, forKey: .subagents)
         try values.encode(items, forKey: .items)
         try values.encodeIfPresent(first, forKey: .first)
         try values.encode(replaceFirst, forKey: .replaceFirst)
@@ -38,7 +38,7 @@ nonisolated extension CueNow.Decay.Change {
         switch try values.decode(Operation.self) {
         case .update:
             self = .update(slot: try values.decode(Int.self), kind: try values.decode(CueNow.Item.Kind.self),
-                           since: try values.decode(Date.self), subagents: try values.decode(Int.self))
+                           since: try values.decode(Date.self), subagents: values.isAtEnd ? nil : try values.decode(Int.self))
         case .replace: self = .replace(try values.decode(CueNow.Item.self))
         case .remove: self = .remove(slot: try values.decode(Int.self))
         }
@@ -52,7 +52,7 @@ nonisolated extension CueNow.Decay.Change {
             try values.encode(slot)
             try values.encode(kind)
             try values.encode(since)
-            try values.encode(subagents)
+            if let subagents { try values.encode(subagents) }
         case .replace(let item):
             try values.encode(Operation.replace)
             try values.encode(item)

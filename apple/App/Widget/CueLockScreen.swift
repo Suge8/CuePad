@@ -1,4 +1,5 @@
 #if os(iOS)
+import CueStore
 import SwiftUI
 import WidgetKit
 
@@ -74,10 +75,10 @@ struct Poster {
         }
     }
 
-    var eyebrow: CueNow.Item.Kind? {
+    var eyebrow: (status: SessionShown.Status?, label: String)? {
         switch head {
-        case .wait: .asks
-        case .item(let item): item.kind
+        case .wait: (.asking, CueNow.Item.Kind.asks.label)
+        case .item(let item): item.label.map { (item.status, $0) }
         case .count, .line: nil
         }
     }
@@ -120,10 +121,10 @@ struct CueLockScreen: View {
 
     private func content(_ poster: Poster, _ signal: Palette.Signal, rows: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let kind = poster.eyebrow {
+            if let eyebrow = poster.eyebrow {
                 HStack(spacing: 5) {
-                    KindMark(kind: kind, side: IslandType.rowMark)
-                    Text(kind.label)
+                    KindMark(status: eyebrow.status, side: IslandType.rowMark)
+                    Text(eyebrow.label)
                 }
                 .font(IslandType.posterWord).foregroundStyle(signal.soft).padding(.bottom, 2)
             }
@@ -193,7 +194,7 @@ private struct PosterRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            KindMark(kind: item.kind, side: IslandType.rowMark).foregroundStyle(signal.soft)
+            KindMark(status: item.status, side: IslandType.rowMark).foregroundStyle(signal.soft)
             Text(item.name).font(IslandType.posterRow).lineLimit(1)
             Spacer(minLength: 4)
             if item.kind.tone == .moving {
