@@ -20,7 +20,7 @@ protocol ACPDialect: Sendable {
     func toolResult(_ update: JSONValue) -> String
     func window(of model: String, in session: JSONValue) -> Int?
     func acceptsImages(_ agent: JSONValue) -> Bool
-    func ask(_ method: String, _ params: JSONValue) -> ACPAsk?
+    func ask(_ method: String, _ params: JSONValue) -> AgentAsk?
     /// 这家的模型记在哪个号的额度上（`ModelOption.account`，对上 `AccountQuota`）；额度不经 CuePad 的为 nil
     var account: ModelAccount? { get }
 }
@@ -77,7 +77,7 @@ extension ACPDialect {
 
     func acceptsImages(_ agent: JSONValue) -> Bool { agent["agentCapabilities"]?["promptCapabilities"]?["image"]?.bool == true }
 
-    func ask(_ method: String, _ params: JSONValue) -> ACPAsk? { nil }
+    func ask(_ method: String, _ params: JSONValue) -> AgentAsk? { nil }
 }
 
 enum ACPContent {

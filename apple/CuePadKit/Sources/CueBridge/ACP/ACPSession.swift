@@ -22,7 +22,7 @@ final class ACPSession {
     let turns: HostedTurns
     private(set) var opened: JSONValue = [:]
     var options: [JSONValue] = []
-    var pending: (request: JSONValue, ask: ACPAsk)?
+    var pending: (request: JSONValue, ask: AgentAsk)?
     private var turn = 0
     private var prompted: Int?
     private var promptRunning = false
@@ -213,9 +213,8 @@ final class ACPSession {
         connection?.respond(to: pending.request, result: pending.ask.withdrawn)
     }
 
-    func present(_ ask: ACPAsk, request: JSONValue) {
-        var ask = ask
-        ask.question.promptID = UUID().uuidString
+    func present(_ ask: AgentAsk, request: JSONValue) {
+        let ask = ask.presented()
         pending = (request, ask)
         turns.facts.questions = [ask.question]
         publish()
@@ -328,13 +327,13 @@ final class ACPSession {
     private func asked(_ method: String, _ params: JSONValue, request: JSONValue) -> Bool {
         guard params["sessionId"]?.string == sessionID else { return false }
         let isPermission = method == "session/request_permission"
-        guard let ask = isPermission ? ACPAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
+        guard let ask = isPermission ? AgentAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
         if brain != nil {
-            connection?.respond(to: request, result: isPermission ? ACPAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
+            connection?.respond(to: request, result: isPermission ? AgentAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
             return true
         }
         // 替你放行的 cuepad 命令只答“这一次”：对方只给“总是允许”时照常问你，那一项可能让往后别的命令也不再问
-        if isPermission, preapproves(params), let once = ACPAsk.allowed(params, always: false) {
+        if isPermission, preapproves(params), let once = AgentAsk.allowed(params, always: false) {
             connection?.respond(to: request, result: once)
             return true
         }

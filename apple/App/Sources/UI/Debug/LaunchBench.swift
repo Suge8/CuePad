@@ -7,7 +7,7 @@ import QuartzCore
 /// 时刻都是 `CLOCK_UPTIME_RAW` 的纳秒（同 python 的 `time.monotonic_ns`），脚本减去 exec 成 CuePad 的那一刻（app.py 记的 `execAt`）：
 /// - `entry`：进到 `main`（之前是 dyld 加载与静态初始化）。
 /// - `window`：主窗口上屏后第一次提交做完（那一圈 run loop 的 BeforeWaiting 末尾，提交在它之前）。
-/// - `content`：首屏内容出来（Cue 页的对话 `cue`、项目页排完 `content`，`PerfProbe`）后第一次提交做完。
+/// - `content`：首屏内容出来（Cue 页的对话 `cue`、项目页排完、会话页读到对话 `content`，`PerfProbe`）后第一次提交做完。
 /// - `interactive`：内容出来之后主线程最后一圈长任务（≥50ms 的一圈 run loop，同 Long Tasks API）结束的时刻，没有就是 `content`；
 ///   之后连着 `quiet` 没有长任务才算定。点在长任务里要等它做完才有回应。
 /// - `long`：从 `main` 起每一圈长任务的 [开始, 结束]。

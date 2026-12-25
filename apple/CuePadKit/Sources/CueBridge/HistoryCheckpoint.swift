@@ -173,23 +173,23 @@ extension HistoryCheckpoint {
 
     mutating func answered(_ text: String, _ entry: History.Entry, into transcript: inout History.Transcript) {
         spoke(text, entry)
-        if reply != nil {
-            settleReply(into: &transcript)
-        } else if let prompt = recap.pendingPrompt {
-            recap = Recap(lastPrompt: prompt, lastReply: "", pendingPrompt: nil)
-        }
-        recap.answeredAt = entry.at
-        round = nil
+        if reply == nil, let prompt = recap.pendingPrompt { recap = Recap(lastPrompt: prompt, lastReply: "") }
+        endRound(at: entry.at, into: &transcript)
     }
 
     mutating func interrupted(_ entry: History.Entry, said: String = "", into transcript: inout History.Transcript) {
         guard let current = round else { return }
         spoke(said, History.Entry(id: entry.id + "#said", seq: entry.seq, at: entry.at))
-        if reply != nil { settleReply(into: &transcript) }
+        // 一句没说就停下的，回答记成空的：留着上一轮的，外层会把那句当成这一轮的
+        if reply == nil { recap = Recap(lastPrompt: recap.pendingPrompt ?? recap.lastPrompt, lastReply: "") }
+        endRound(at: entry.at, into: &transcript)
         transcript.add(self, entry, role: .system, text: (current.declined ? ChatNotice.declined : .stopped).rawValue)
+    }
+
+    private mutating func endRound(at end: Date, into transcript: inout History.Transcript) {
+        settleReply(into: &transcript)
+        recap.answeredAt = end
         round = nil
-        recap.pendingPrompt = nil
-        recap.answeredAt = entry.at
     }
 
     mutating func compacted(_ entry: History.Entry, into transcript: inout History.Transcript) {

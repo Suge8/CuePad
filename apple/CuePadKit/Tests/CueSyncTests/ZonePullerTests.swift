@@ -90,6 +90,37 @@ import Testing
     #expect(try await store.cards(in: Project.defaultID).isEmpty)
   }
 
+  /// 从没同步过的一台头一次连上：拉取问得早，「区不在」的回复在路上慢，上传那一路建好区、传了第一批它才到。
+  /// 它说的是建区之前，照它认就成了「有设备删除了全部数据」，还问你要不要清空本机。
+  /// `beaten`：另一台也头一次连上，抢先建好了门槛。
+  @Test(arguments: [false, true]) func 建区之前问的_迟到的区不在_不说成数据被删(beaten: Bool) async throws {
+    let cloud = ContestedFloor(beaten: beaten), coordinator = rig.coordinator
+    await cloud.inner.deleteZone()
+    let card = rig.id(try await store.createCard(body: "没登录 iCloud 时写的").id)
+    let sender = RecordSender(uploader: cloud, coordinator: coordinator) { try await PeerFloor(zoneID: testZone).settle(cloud, coordinator: coordinator) }
+    let source = LateAnswer(cloud: cloud.inner) { #expect(await sender.send([card])) }
+
+    #expect(try await ZonePuller(source: source, coordinator: coordinator).pull().caughtUp)
+
+    #expect(await coordinator.needsDecision == nil)
+    #expect(try await store.cards(in: Project.defaultID).map(\.body) == ["没登录 iCloud 时写的"])
+  }
+
+  /// 同步过的一台升级后要抬门槛，另一台抢先抬好了：区还是那个区，不能说成数据被删。
+  @Test func 升级抬门槛被另一台抢先_不说成数据被删() async throws {
+    let cloud = ContestedFloor(beaten: true), coordinator = rig.coordinator
+    let old = CKRecord(recordType: PeerFloor.recordType, recordID: PeerFloor(zoneID: testZone).id)
+    old[PeerFloor.field] = (CueStore.peerFloor - 1) as NSNumber
+    await cloud.inner.put(old)
+    #expect(try await ZonePuller(source: cloud, coordinator: coordinator).pull().caughtUp)
+
+    let card = rig.id(try await store.createCard(body: "升级后写的").id)
+    let sender = RecordSender(uploader: cloud, coordinator: coordinator) { try await PeerFloor(zoneID: testZone).settle(cloud, coordinator: coordinator) }
+
+    #expect(await sender.send([card]))
+    #expect(await coordinator.needsDecision == nil)
+  }
+
   /// 新设备第一次同步，云端要好多页才给完：拉一次只扫一页就交回，剩下的同步自己接着拉完，不用再有人叫。
   @Test func aNewDeviceKeepsScanningOnItsOwnAfterTheFirstPullReturns() async throws {
     let cloud = SimulatedCloud()
@@ -171,5 +202,37 @@ import Testing
       return ZoneChangeBatch(modifications: [], deletions: [], token: Data(String((Int(current) ?? 0) + 1).utf8), moreComing: false)
     }
     func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { [] }
+  }
+}
+
+/// `beaten`：本机建门槛的那一刻，另一台的已经先到。
+private actor ContestedFloor: SimulatedCloudWrapper {
+  let inner = SimulatedCloud()
+  private var beaten: Bool
+
+  init(beaten: Bool) { self.beaten = beaten }
+
+  func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
+    if beaten, let floor = saving.first(where: { $0.recordType == PeerFloor.recordType }) {
+      beaten = false
+      await inner.put(try #require(floor.copy() as? CKRecord))
+    }
+    return await inner.upload(saving: saving, deleting: deleting)
+  }
+}
+
+/// 头一次问门槛时，云端当场就答了，这份回答等 `meanwhile` 做完才到。
+private actor LateAnswer: ZoneChangeSource {
+  let cloud: SimulatedCloud
+  private var meanwhile: (@Sendable () async -> Void)?
+
+  init(cloud: SimulatedCloud, meanwhile: @escaping @Sendable () async -> Void) { (self.cloud, self.meanwhile) = (cloud, meanwhile) }
+
+  func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await cloud.changes(since: token, keys: keys) }
+
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+    let answer = await Result { try await cloud.records(ids) }
+    await meanwhile.take()?()
+    return try answer.get()
   }
 }

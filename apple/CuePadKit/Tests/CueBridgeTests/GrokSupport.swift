@@ -121,9 +121,10 @@ final class GrokRig {
 
     func runsPinnedGrok(_ id: Session.ID) -> Bool {
         guard let pid = bridge.session(id: id)?.pid else { return false }
-        var path = [CChar](repeating: 0, count: 4096)
-        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
-        return URL(filePath: String(cString: path)).resolvingSymlinksInPath().path == pinnedGrok.executable.resolvingSymlinksInPath().path
+        var path = [UInt8](repeating: 0, count: 4096)
+        let length = proc_pidpath(pid, &path, UInt32(path.count))
+        guard length > 0 else { return false }
+        return URL(filePath: String(decoding: path.prefix(Int(length)), as: UTF8.self)).resolvingSymlinksInPath().path == pinnedGrok.executable.resolvingSymlinksInPath().path
     }
 }
 

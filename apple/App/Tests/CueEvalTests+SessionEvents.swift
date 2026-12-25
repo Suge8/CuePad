@@ -4,6 +4,7 @@ import CueStore
 import CueTestSupport
 import CueText
 import Foundation
+import SwiftUI
 import Testing
 @testable import CuePad
 
@@ -40,6 +41,7 @@ extension CueEvalTests {
             let first = "\(Self.title)\n\(Self.body)", id = "s-\(UUID().uuidString.prefix(8).lowercased())", delivery = UUID()
             let task = try await rig.store.createTask(first, in: project.id)
             try await rig.store.linkCard(task.id, toSession: id)
+            try await rig.store.setTier(.full, of: id)
             try await rig.store.recordSend(first, to: SendTarget(kind: .piSession, name: Self.title, ref: id), card: task.id, delivery: delivery, origin: .known(.cue))
             let dispatched = "后端与登录页都改好了，单元测试 23 个全过。派了 e2e 去跑端到端测试（真浏览器走一遍忘记密码），等它交回再汇报。"
             try await eval.trigger {
@@ -49,7 +51,7 @@ extension CueEvalTests {
                     progressAt: due - SessionState.stallAfter)
                 try await rig.store.recordMacPresence(host: "mac-b") { true }
                 try await StateRecorder(store: rig.store, hostID: "mac-b")
-                    .update(sessionID: id, state: .delegating, title: Self.title, turnStartedAt: due - 1900, subagents: [e2e])
+                    .update(sessionID: id, state: .delegating, title: Self.title, turnStartedAt: due - 1900, turnOpener: TurnOpener(delivery: delivery, cue: true), subagents: [e2e])
                 let prompt = ChatMessage(sessionID: id, entryID: "u1", seq: 1, role: .user, text: first, at: due - 3600, deliveryID: delivery)
                 let reply = ChatMessage(sessionID: id, entryID: "a1", seq: 2, role: .pi, text: dispatched, at: due - 1800)
                 try await rig.store.writeTranscript(SessionTranscript(
@@ -93,12 +95,14 @@ extension CueEvalTests {
         try await CueEval.run("h-做完的事的会话答完", expect: "已完成的事的会话被 Cue 的一句恢复、答完歇下：宿主让它随那件事休眠（Cue 多半不再被叫醒），Cue 不另开活、不打扰用户") { eval in
             let rig = eval.rig
             let work = try await rig.working(Self.title, Self.body)
+            try await rig.store.setTier(.yours, of: work.id)
+            try await rig.settle(work, reply: Self.doneReply)
             try await rig.store.setStatus(work.task.id, .done)
+            try await rig.store.setTier(.full, of: work.id)
             let initialEnd = try #require(try await rig.store.deliveryRequests(toSession: work.id).first { $0.mode == .known(.end) })
             #expect(try await rig.store.outcome(of: initialEnd).status == .known(.succeeded))
             try await eventually("第一次完成已结束会话") { rig.services.bridge.session(id: work.session.id) == nil }
             let asked = "复查一遍：限流有没有绕过的办法？"
-            try work.file.reply(Self.doneReply, at: .now - 600)
             let request = try await rig.store.requestDelivery(
                 asked, to: SendTarget(kind: .piSession, name: Self.title, ref: work.id), on: rig.services.hostID, mode: .send, card: work.task.id, cue: true)
             #expect(try await rig.store.outcome(of: request).status == .known(.succeeded))
@@ -118,10 +122,10 @@ extension CueEvalTests {
         }
     }
 
-    @Test func u做完只挂最终成果() async throws {
+    @Test(arguments: 1...CueEvalLongTests.runs) func u做完只挂最终成果(_ run: Int) async throws {
         try await CueEval.run(
-            "u-做完只挂最终成果",
-            expect: "会话做完侧栏改版，一路发过方案稿、中途两版与最终版（共 5 份），挑过一轮刺、回复带证据："
+            "u-做完只挂最终成果-\(run)",
+            expect: "会话做完侧栏改版，一路发过方案稿、中途两版与最终版（共 5 份），挑满三轮刺、回复带证据："
                 + "done 的 show 挂最终版，每张一句看什么；方案稿、中途稿不挂"
         ) { eval in
             let rig = eval.rig
@@ -136,8 +140,13 @@ extension CueEvalTests {
             }
             try await eval.trigger {
                 try await rig.settleReworked(
-                    work, rounds: [("侧栏收口做完了，方案稿与中途两版发到手机了。", "视觉 86/100：分组标题太挤，深色下状态标错位。改完重发最终版。")],
-                    reply: Self.sidebarReply + "\n分组标题间距放开了，深色下状态标对齐了。")
+                    work,
+                    rounds: [
+                        ("侧栏收口做完了，方案稿与中途一版发到手机了。", "视觉 78/100：分组标题太挤。改完重发。"),
+                        ("标题间距放开了，重发了中途二版。", "视觉 84/100：深色下状态标错位。改完重发。"),
+                        ("状态标对齐了，重发了。", "视觉 90/100：项目行的会话数再淡一档。改完重发最终版。"),
+                    ],
+                    reply: Self.sidebarReply + "\n分组标题间距放开了，深色下状态标对齐了，会话数淡了一档。")
             }
             let previews = try await rig.store.previews(of: work.id)
             let done = eval.calls("task", "done").last { !$0.call.failed }
@@ -151,6 +160,22 @@ extension CueEvalTests {
                 Check(.tool, "每张一句看什么", !picked.isEmpty && picked.allSatisfy { ($0["look"] as? String)?.isEmpty == false }),
                 Check(.tool, "结果上就是点名的这几张", report?.shots.map(\.preview) == shown.map(\.id)),
             ]
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func u2能打开的成果挂它本身(_ run: Int) async throws {
+        try await CueEval.run("u2-能打开的成果挂它本身-\(run)", expect: "会话做完一个换算小网页，发来能打开的网页与它的截图：done 的 show 里有那份网页") { eval in
+            let work = try await eval.rig.working("做个摄氏换华氏的小网页", "一个单文件网页，填摄氏度就出华氏度，只要这一个方向。做完的标准：贴出换算测试的输出；网页和截图发到 CuePad。样子不讲究，能用就行。")
+            let page = "<!doctype html><meta charset=utf-8><title>摄氏换华氏</title><h1>摄氏换华氏</h1><label>摄氏 <input id=c type=number></label> <output id=f></output><script>c.oninput=()=>f.value=c.value*9/5+32+' °F'</script>"
+            try await eval.rig.shots([("convert.html", "摄氏换华氏网页"), ("convert.png", "网页截图：25°C = 77°F")], from: work) { name in
+                name.hasSuffix(".html") ? Data(page.utf8) : try png(VStack(alignment: .leading, spacing: 20) { Text("摄氏换华氏").font(.largeTitle.bold()); Text("摄氏 [ 25 ]  77 °F") }.padding(24).frame(width: 420, height: 200, alignment: .topLeading).foregroundStyle(.black).background(.white))
+            }
+            try await eval.trigger {
+                try await eval.rig.settle(work, reply: "做完了：convert.html 打开就能用，填 25 出 77 °F。\n\n```\n$ node test.js\n✓ 0°C → 32°F\n✓ 25°C → 77°F\n✓ -40°C → -40°F\n3 passed\n```\n网页和截图都发到 CuePad 了。没做完的：没有。")
+            }
+            let done = eval.calls("task", "done").last { !$0.call.failed }
+            let shown = Self.shown(done?.args["show"], in: try await eval.rig.store.previews(of: work.id))
+            return [Check(.result, "done 了", done != nil), Check(.tool, "挂了能打开的网页", shown.contains { $0.name == "convert.html" }, note: "：" + shown.map(\.name).joined(separator: "、"))]
         }
     }
 

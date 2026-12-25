@@ -5,7 +5,7 @@ Native Swift app for macOS, iOS and iPadOS. Module map and glossary: [docs/ARCHI
 ## Everyone
 
 - Build, test, screenshot and measure only through `apple/scripts/xc.sh` (`xc.sh help` lists the commands). It runs in the foreground until done; queuing and time limits are inside it.
-- Before committing, run `xc.sh check` and the tests that cover the change (`xc.sh test kit|mac|ios`).
+- Before committing, run the tests that cover the change (`xc.sh test kit|mac|ios`). The full gate runs once, right before merging (`xc.sh signoff`; contributors: `xc.sh check`), not per commit: it compiles everything for both platforms.
 - Read [apple/App/AGENTS.md](apple/App/AGENTS.md) before changing UI.
 - Signing, CloudKit deployment, real data and logs, landing page deployment, the Pi bridge protocol and the relay each have a doc in the directory they govern (`AGENTS.md` or `README.md`); read it before touching that area.
 
