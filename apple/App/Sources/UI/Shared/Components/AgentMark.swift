@@ -32,3 +32,10 @@ struct AgentMark: View {
         }
     }
 }
+
+extension Sequence<AgentKind> {
+    /// 系统的中文列举不在英文名与"和"之间留空。
+    var named: String {
+        map(\.name).formatted(.list(type: .and)).replacingOccurrences(of: "(?<=[!-~])和(?=[!-~])", with: " 和 ", options: .regularExpression)
+    }
+}

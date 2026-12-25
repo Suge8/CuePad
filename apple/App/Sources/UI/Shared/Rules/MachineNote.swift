@@ -1,4 +1,5 @@
 import CueStore
+import CueText
 import Foundation
 
 /// FireCode 的三种信封照它自己给终端的一行投影（FireCode 的 tools/machine.ts；正文分节词两种语言都认，会话可能跨过换语言）：
@@ -25,7 +26,7 @@ struct MachineNote: Equatable {
             failed = errorAt != nil
             let content = marker.map { rest[($0 + 1)...].filter { line in !Self.elapsed.contains { line.hasPrefix($0) } }.joined(separator: "\n") }
             who = marker == nil ? String(localized: "子代理") : String(localized: "子代理 \(String(heading.prefix { $0 != " " }))")
-            line = SessionProgress.firstSentence(content) ?? heading
+            line = content.flatMap(MarkdownBlock.firstSentence) ?? heading
             detail = afterHeading
         case "firecode_review":
             who = String(localized: "审查")
@@ -33,11 +34,11 @@ struct MachineNote: Equatable {
             detail = afterHeading
         case "firecode_watcher":
             who = String(localized: "观察员")
-            line = SessionProgress.firstSentence(afterHeading) ?? heading
+            line = MarkdownBlock.firstSentence(afterHeading) ?? heading
             detail = afterHeading
         default:
             who = envelope.name.isEmpty ? String(localized: "扩展") : envelope.name
-            line = SessionProgress.firstSentence(body) ?? ""
+            line = MarkdownBlock.firstSentence(body) ?? ""
             detail = body
         }
         if detail == line { detail = "" }

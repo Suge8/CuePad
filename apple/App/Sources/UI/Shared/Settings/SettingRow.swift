@@ -32,7 +32,7 @@ struct SettingRow<Control: View, Help: View>: View {
                     }
                     if let status {
                         stateful(spins: !titleIsState) {
-                            Text(status).foregroundStyle(titleIsState ? palette.ink3 : palette.color(tone, muted: true))
+                            Text(unwidowed: status).foregroundStyle(titleIsState ? palette.ink3 : palette.color(tone, muted: true))
                         }
                         .id(status)
                         .transition(.handOff)
@@ -83,56 +83,56 @@ extension SettingRow where Help == EmptyView {
     }
 }
 
-/// 设置的一组：不上卡、不画线，靠标题与留白分组。宽处标题在左一栏、几行在右；窄处标题在上。说明给了时问号挨在标题后。
+/// 设置的一组：一张纸，顶上是图标与标题（说明给了时问号挨在后面），下面是行。
 struct SettingsGroup<Content: View, Help: View>: View {
-    var title: LocalizedStringResource?
+    let title: LocalizedStringResource
+    let icon: Icon
     @ViewBuilder var content: Content
     @ViewBuilder var help: Help
     @Environment(\.palette) private var palette
-    @Environment(\.settingsWide) private var wide
 
     var body: some View {
-        let layout = wide ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.block)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tight))
-        layout {
-            if let title {
+        VStack(alignment: .leading, spacing: Spacing.item) {
+            HStack(spacing: Spacing.item) {
+                Image(icon).font(Glyph.controlBold).foregroundStyle(palette.signature)
                 HStack(spacing: Spacing.hair) {
                     Text(verbatim: String(localized: title)).font(Typography.bodyStrong).foregroundStyle(palette.ink)
                         .accessibilityAddTraits(.isHeader)
-                    if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help } }
+                    if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help }.padding(.vertical, -Spacing.tight) }
                 }
-                .frame(minHeight: ControlSize.target)
-                .frame(width: wide ? SettingsLayout.titleColumn : nil, alignment: .leading)
-            } else if wide {
-                Color.clear.frame(width: SettingsLayout.titleColumn, height: 0)
             }
+            .frame(minHeight: ControlSize.target)
             Group(subviews: content) { rows in
-                VStack(spacing: Spacing.group) {
+                VStack(spacing: SettingsLayout.rowGap) {
                     ForEach(rows) { $0 }
                 }
-                .frame(maxWidth: SettingsLayout.rows)
                 .animation(Motion.fade, value: rows.map(\.id))
             }
         }
+        .padding(.horizontal, Spacing.block)
+        .padding(.top, Spacing.item)
+        .padding(.bottom, Spacing.block)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .paper()
     }
 }
 
 extension SettingsGroup where Help == EmptyView {
-    init(title: LocalizedStringResource? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, content: content) { EmptyView() }
+    init(title: LocalizedStringResource, icon: Icon, @ViewBuilder content: () -> Content) {
+        self.init(title: title, icon: icon, content: content) { EmptyView() }
     }
 }
 
 nonisolated enum SettingsLayout {
-    /// 宽处左边标题那一栏。
-    static let titleColumn: CGFloat = 128
-    /// 行区最宽到这里：名字与控件不隔半屏。
-    static let rows: CGFloat = 560
-    /// 窄于它时标题在上、Cue 的头像变小。
-    static let wideFrom: CGFloat = 560
-}
-
-extension EnvironmentValues {
-    @Entry var settingsWide = false
+    /// 页有这么宽才排两列，窄于它一列。
+    static let wideFrom: CGFloat = 680
+    static let oneColumn: CGFloat = 520
+    static let twoColumns: CGFloat = 880
+    #if os(iOS)
+    static let rowGap = Spacing.tight
+    #else
+    static let rowGap = Spacing.item
+    #endif
 }
 
 /// 设置里气泡的内容：一行标题，下面是明细。

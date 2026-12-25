@@ -125,7 +125,7 @@ extension CueSettings {
 }
 
 extension CueSettings.Host {
-    var note: String { usable ? brains.map(\.name).formatted(.list(type: .and)) : whyNone }
+    var note: String { usable ? brains.named : whyNone }
 }
 
 struct CueMove: Identifiable, Equatable {

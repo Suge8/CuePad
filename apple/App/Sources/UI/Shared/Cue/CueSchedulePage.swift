@@ -92,7 +92,7 @@ struct CueSchedulePage: View {
                     .font(ScheduleMetrics.time)
                     VStack(alignment: .leading, spacing: Spacing.hair) {
                         Text(verbatim: line.text).font(Typography.body).foregroundStyle(palette.ink)
-                        Text(note).font(Typography.meta).foregroundStyle(palette.ink3)
+                        Text(unwidowed: note).font(Typography.meta).foregroundStyle(palette.ink3)
                     }
                 }
             }

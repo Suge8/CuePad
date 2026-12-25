@@ -38,20 +38,28 @@ struct CueHostMenu<Label: View>: View {
     }
 }
 
+/// Cue 名字下的那句：在哪台 Mac 上运行。有别的 Mac 可换时点它换。
 struct CueHostSetting: View {
     let running: String
     let hosts: [CueSettings.Host]
     let model: CueSettingsModel
     @Environment(AppServices.self) private var services
-
-    private static var title: LocalizedStringResource { "运行在" }
+    @Environment(\.palette) private var palette
 
     var body: some View {
-        SettingRow(title: Self.title, busy: model.enabling != nil) {
-            CueHostMenu(hosts: hosts, use: .setting(running: running) { model.choose($0, services) }, accessibilityLabel: String(localized: Self.title)) {
-                SettingPick(value: CueSettings.shown(running, in: hosts))
+        let name = CueSettings.shown(running, in: hosts)
+        let line = Text("在「\(name)」上运行").font(Typography.secondary).foregroundStyle(palette.ink2)
+        if hosts.contains(where: { $0.selectable && $0.id != running }) {
+            CueHostMenu(hosts: hosts, use: .setting(running: running) { model.choose($0, services) }, accessibilityLabel: String(localized: "运行在")) {
+                HStack(spacing: Spacing.tight) {
+                    line
+                    if model.enabling != nil { Spinner(.mini) } else { Chevron(.expand) }
+                }
+                .contentShape(.rect)
             }
             .disabled(model.enabling != nil)
+        } else {
+            line
         }
     }
 }

@@ -59,7 +59,7 @@ struct SessionRow: View {
                                 NoteWord(note: note)
                             } else if let handoff = workspace.handoff(of: session, shown: shown) {
                                 HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
-                            } else if let progress = SessionProgress.note(of: session, failure: nil) {
+                            } else if let progress = progress(shown) {
                                 Text(progress).foregroundStyle(palette.ink2)
                             }
                         }
@@ -93,7 +93,7 @@ struct SessionRow: View {
                     if let searchHit {
                         Text(Highlight.matches(searchHit, highlight)).foregroundStyle(palette.ink2).lineLimit(1)
                     } else {
-                        StatusLine(shown: shown, facts: facts, handoff: workspace.handoff(of: session, shown: shown))
+                        StatusLine(shown: shown, facts: facts, handoff: workspace.handoff(of: session, shown: shown), ask: ask(shown))
                     }
                 } meta: {
                     if let context = facts.context { ContextFact(meter: context) }
@@ -105,6 +105,14 @@ struct SessionRow: View {
             .animation(Motion.fade, value: facts)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func ask(_ shown: SessionShown) -> String? { shown.waitsForYou ? session.awaited?.line : nil }
+
+    /// 你的话还在路上时不写：手上那段回答说的是你回它之前的事。
+    private func progress(_ shown: SessionShown) -> String? {
+        if case .delivery = shown.status, shown.undelivered == nil { return nil }
+        return ask(shown) ?? SessionProgress.note(of: session, failure: nil)
     }
 
     private var name: TaskName { TaskName(task, session: session.title(renamedBy: rename, at: services.speech)).or(place: session.place(in: project)) }
@@ -191,16 +199,24 @@ private struct StatusLine: View {
     let shown: SessionShown
     let facts: RowFacts
     let handoff: CueHandoff?
+    let ask: String?
     @Environment(\.palette) private var palette
 
     var body: some View {
+        HStack(spacing: Spacing.item) {
+            facts(of: shown).layoutPriority(1)
+            if facts.note == nil, handoff == nil, let ask { Text(ask).foregroundStyle(palette.ink2) }
+        }
+        .lineLimit(1)
+    }
+
+    private func facts(of shown: SessionShown) -> some View {
         FactsLayout {
             if !shown.isQuiet { StateWord(shown: shown).fact() }
             if let note = facts.note { NoteWord(note: note).fact() }
             if let handoff { HandoffLine(handoff: handoff).foregroundStyle(palette.ink2).fact() }
             if let subagents = facts.subagents { SubagentCount(summary: subagents).fact() }
         }
-        .lineLimit(1)
     }
 }
 
