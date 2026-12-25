@@ -124,26 +124,31 @@ extension CueTools {
     let heading = try Self.name(try args.required("title"), "标题")
     let names = try (args.strings("steps") ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { try Self.name($0, "子任务") }
     let session = try await args.string("session").asyncMap(references.session)
+    let step = try await args.string("from").asyncMap(references.task)
+    if session != nil, step != nil { throw Failure("from 拿的是还没开工的一步，不带 session") }
     if session != nil, args.string("body") != nil { throw Failure("带 session 时不写 body：会话已经在做，话用 say 对它说") }
     let launch = args.bool("start") == true ? try await Launch(args, tools: self) : nil
     if session != nil, launch != nil { throw Failure("带 session 时不写 start：会话已经在做，话用 say 对它说") }
     if let session, let busy = try await store.taskHolding(session.sessionID) {
       throw Failure("会话「\(session.title)」正在做\(try await quoted(busy))（\(busy.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
     }
-    let projectID = try await references.addProject(args, session: session)
+    let projectID = if let step, args.string("project") == nil { step.projectID } else { try await references.addProject(args, session: session) }
     let rest = session == nil
       ? Self.body(said: try Self.excerpt(args.strings("said"), of: try await store.cueSaidInHand()), added: args.string("body"), by: try await store.cueProfile()?.name)
       : nil
-    let same = session == nil ? try await references.openTask(titled: heading, in: projectID) : nil
-    if let same, same.parentID == nil || same.status != .todo {
+    if session == nil, step == nil, let same = try await references.openTask(titled: heading, in: projectID) {
+      guard same.parentID == nil else {
+        let own = same.status == .todo ? "就是它、要单独拿出来做，再 add 带 from:\(same.id.shortID)" : "它已经在做，同一件事对它 say"
+        throw Failure("已有同名的一步\(try await quoted(same))（\(same.id.shortID)），没建：\(own)；是另一件，换个分得清的标题")
+      }
       let dropped = rest != nil || !names.isEmpty ? "，这次摘的话、正文与子任务都没写进去（用 edit 的 append、steps 补上）" : ""
       let unstarted = launch == nil ? "" : "，也没开工（它没开工就 start）"
       return .ok("已有没做完的\(try await quoted(same))（\(same.id.shortID)），没再建\(dropped)\(unstarted)：同一件事接着用它。")
     }
     let top: Card, made: String
-    if let same, let whole = try await same.parentID.asyncMap({ try await store.card($0) }) ?? nil {
-      top = try await takeOut(same, adding: rest, steps: names)
-      made = "从\(try await quoted(whole))里拿出来单独成一件（那件的标题还包着它，就用 edit 改准）："
+    if let step {
+      top = try await takeOut(step, to: projectID, titled: heading, adding: rest, steps: names)
+      made = "拿出来单独成一件（原来那件的标题还包着它，就用 edit 改准）："
     } else {
       top = try await store.createTask(CueLines.joined(title: heading, rest: rest), steps: names, session: session?.sessionID, in: projectID)
       made = "建好了"
@@ -163,10 +168,17 @@ extension CueTools {
     }
   }
 
-  /// 还没开工的子任务拿出来单独成一件，不另建同名的：一件任务的子任务一次只做一步，要同时做的各是一件。
-  private func takeOut(_ step: Card, adding rest: String?, steps: [String]) async throws -> Card {
-    try await store.moveCard(step.id, to: .top(project: step.projectID), after: nil)
-    if let rest { try await store.updateCard(step.id) { $0.rest = [$0.rest, rest].compactMap(\.self).joined(separator: "\n\n") } }
+  /// 还没开工的一步拿出来单独成一件：一件任务的子任务一次只做一步，要同时做的各是一件。
+  private func takeOut(_ step: Card, to project: UUID, titled heading: String, adding rest: String?, steps: [String]) async throws -> Card {
+    guard step.parentID != nil else { throw Failure("\(try await quoted(step))本来就单独是一件：直接 start") }
+    guard step.status == .todo, try await store.sessionsBound(to: step.id).isEmpty else {
+      throw Failure("\(try await quoted(step))开过工了，没拿出来：在做的对它 say，做完的先 edit reopen")
+    }
+    try await store.moveCard(step.id, to: .top(project: project), after: nil)
+    try await store.updateCard(step.id) { card in
+      card.body = CueLines.renamed(card.body, to: heading)
+      if let rest { card.rest = [card.rest, rest].compactMap(\.self).joined(separator: "\n\n") }
+    }
     for name in steps { _ = try await store.createTask(name, under: step.id) }
     return try await store.card(step.id) ?? step
   }
