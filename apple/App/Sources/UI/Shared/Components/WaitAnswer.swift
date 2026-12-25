@@ -12,6 +12,7 @@ struct WaitAnswer: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pending: Pending?
     @State private var arrival: Arrival?
     #if os(macOS)
@@ -23,10 +24,10 @@ struct WaitAnswer: View {
     @State private var host = WindowHandle()
     #endif
 
+    /// 点下去、库里还看不到的这一下。库里最新的作答一换（换上来的是它，或是它没成之后在回复框里又写的一次）就丢掉，从此只看库里的。
+    /// 不留着它比请求号：作答的记录了结一分钟后就清掉（`DeliveryExecutor.retention`），编号会比回原样，丢过的又算数。
     private struct Pending {
-        let promptID: String
         let value: AnswerValue
-        var requestID: UUID?
         var error: String?
     }
 
@@ -48,17 +49,23 @@ struct WaitAnswer: View {
 
     private var request: DeliveryRequest? { services.sessionFeed.answer(to: session) }
 
-    private var unseen: Pending? {
-        guard let pending, pending.promptID == question.promptID, pending.requestID == nil || pending.requestID != request?.id else { return nil }
-        return pending
+    private var tapped: AnswerValue? { pending?.value ?? request?.answer?.value }
+    private var sent: Speech.Trip? { pending == nil ? request.map { Speech.trip($0, at: services.speech) } : nil }
+
+    private var failure: String? { pending?.error ?? sent?.failure?.text }
+    private var answering: Bool { tapped != nil && failure == nil }
+
+    /// 答了之后走到哪：写在点的那颗钮上；在回复框里写的回答（`typed`）没有钮，写在卡底下那一行。
+    private var progress: String? {
+        guard answering else { return nil }
+        return switch sent {
+        case .delivered: String(localized: "已答")
+        case .unconfirmed: String(localized: "送达未确认")
+        default: String(localized: "送达中")
+        }
     }
 
-    private var tapped: AnswerValue? { unseen.map(\.value) ?? request?.answer?.value }
-    private var writeError: String? { unseen?.error }
-    private var sent: Speech.Trip? { unseen == nil ? request.map { Speech.trip($0, at: services.speech) } : nil }
-
-    private var answering: Bool { tapped != nil && writeError == nil && sent?.failure == nil }
-    private var failure: String? { writeError ?? sent?.failure?.text }
+    private var typed: Bool { answering && !values.contains { $0 == tapped } }
 
     private var values: [AnswerValue] {
         switch question.kind.known {
@@ -70,8 +77,9 @@ struct WaitAnswer: View {
 
     @ViewBuilder var body: some View {
         let card = Callout(.asking, text: question.text, docked: true) {
-            if !values.isEmpty { answers }
+            if !values.isEmpty || note != nil { answers }
         }
+        .animation(Motion.spatial(Motion.glide, reduceMotion: reduceMotion), value: note?.text)
         if values.isEmpty { card } else { takesAnswers(card) }
     }
 
@@ -79,6 +87,7 @@ struct WaitAnswer: View {
     private func takesAnswers(_ card: some View) -> some View {
         card
             .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
+            .onChange(of: request?.id) { pending = nil }
         #if os(macOS)
             .focusable()
             .focusEffectDisabled()
@@ -106,16 +115,17 @@ struct WaitAnswer: View {
 
     private var answers: some View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
-            ChipFlow {
-                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
-                    chip(value, number: index < 9 ? index + 1 : nil)
+            if !values.isEmpty {
+                ChipFlow {
+                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                        chip(value, number: index < 9 ? index + 1 : nil)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .disabled(answering)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .disabled(answering)
-            if question.allowsOther { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
-            Text(note?.text ?? " ").font(Typography.meta).foregroundStyle(note?.failed == true ? palette.failure : palette.ink3).lineLimit(1)
-                .opacity(note == nil ? 0 : 1).readerHidden(note == nil)
+            if question.allowsOther, !typed, sent?.unconfirmedReason == nil { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
+            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).transition(Motion.appear(reduceMotion: reduceMotion)) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -147,18 +157,18 @@ struct WaitAnswer: View {
 
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
-        if answering, sent == .delivered { return (String(localized: "已答，等 Mac 上的 Agent 继续"), false) }
         if let failure { return (failure, true) }
+        if typed, let progress { return (progress, false) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
     private func chip(_ value: AnswerValue, number: Int?) -> some View {
-        let busy = answering && tapped == value
+        let state = tapped == value ? progress : nil
         return Button { answer(value) } label: {
             HStack(spacing: Spacing.glyph) {
-                if busy {
-                    Spinner(.small)
-                    Text("送达中")
+                if let state {
+                    if sent?.unconfirmedReason == nil { Spinner(.small) }
+                    Text(verbatim: state)
                 } else {
                     #if os(macOS)
                     if let number { Keycap(text: "\(number)").accessibilityHidden(true) } // 合并：按钮的标签，读屏念 accessibilityLabel
@@ -169,7 +179,7 @@ struct WaitAnswer: View {
             .frame(minWidth: Self.minWidth)
         }
         .buttonStyle(ControlButtonStyle(kind: .secondary))
-        .accessibilityLabel(busy ? String(localized: "\(value.label)，送达中") : value.label)
+        .accessibilityLabel(state.map { String(localized: "\(value.label)，\($0)") } ?? value.label)
     }
 
     private static let minWidth: CGFloat = 32
@@ -177,14 +187,9 @@ struct WaitAnswer: View {
     private func answer(_ value: AnswerValue) {
         guard let promptID = question.promptID, !answering, let arrival, arrival.promptID == promptID, arrival.at.duration(to: .now) >= Self.settle else { return }
         answered = promptID
-        withAnimation(Motion.fade) { pending = Pending(promptID: promptID, value: value) }
+        withAnimation(Motion.fade) { pending = Pending(value: value) }
         Task {
-            do {
-                let id = try await workspace.services.answer(value, to: question, in: session).id
-                if pending?.promptID == promptID { pending?.requestID = id }
-            } catch {
-                if pending?.promptID == promptID { pending?.error = error.localizedDescription }
-            }
+            do { _ = try await workspace.services.answer(value, to: question, in: session) } catch { pending?.error = error.localizedDescription }
         }
     }
 }

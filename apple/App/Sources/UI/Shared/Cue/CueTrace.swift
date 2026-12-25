@@ -35,7 +35,7 @@ struct CueTrace: View {
     }
 
     @ViewBuilder private func line(_ touch: CueActivity.Touch, rail: Rail) -> some View {
-        let row = CueNoteRow(rail: rail) { Image(Self.icon(touch.kind)) } title: { Text(touch.name) } detail: { touch.verb.map(Text.init) }
+        let row = CueNoteRow(rail: rail) { Image(Self.icon(touch.kind)) } title: { NoteName(text: touch.name) } detail: { touch.verb.map(Text.init) }
         if let target = touch.target {
             Button { workspace.open(target) } label: { row }.buttonStyle(.row)
         } else {

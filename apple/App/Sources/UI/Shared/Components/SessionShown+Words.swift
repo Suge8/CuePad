@@ -100,6 +100,9 @@ nonisolated extension SessionShown {
 }
 
 nonisolated extension SessionShown {
+    /// 在问你，或停下来留给你回：会话行里只有这两种写要你定的那一句（`SessionProgress.ask`），你回过、在路上的不再写。
+    var waitsForYou: Bool { status == .asking || status == .awaitsReply }
+
     var needsYou: Bool {
         switch status {
         case .asking, .awaitsReply, .failed, .delivery(.failed): true
