@@ -58,8 +58,8 @@ extension AppServices {
     private func startSessionAlerts(since active: ActiveSince) {
         follow {
             var tracker = SessionAlertTracker()
-            for await live in Observations({ self.sessionFeed.live }) {
-                let alerts = tracker.alerts(for: live, cue: self.sessionFeed.cue, since: active.date)
+            for await (live, cue) in Observations({ (self.sessionFeed.live, self.sessionFeed.cue) }) {
+                let alerts = tracker.alerts(for: live, cue: cue, since: active.date)
                 guard UIApplication.shared.applicationState == .active, !alerts.isEmpty else { continue }
                 var reaching: [SessionAlert] = []
                 for alert in alerts { if case .alert = await self.reach(.session(alert.session, alert.kind)) { reaching.append(alert) } }

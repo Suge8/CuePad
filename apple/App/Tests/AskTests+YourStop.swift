@@ -98,7 +98,10 @@ extension AskTests {
         _ = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.state == .known(.settled) && $0?.answered == true }
         try await services.store.leaveToYou("handed")
         let waiting = try await eventually(services.store, { try Set($0.sessionsAwaitingReply().map(\.sessionID)) }) { $0 == ["mine", "handed"] }
-        let left = try await services.store.sessionsLeftToYou()
+        func stops() async throws -> [String: YourStop] {
+            Dictionary(uniqueKeysWithValues: try await services.store.allSessionStates().filter { waiting.contains($0.sessionID) }.map { ($0.sessionID, $0.yourStop) })
+        }
+        let before = try await stops()
 
         for (session, question) in [("mine", "你那边好了吗？"), ("handed", "你那边呢？")] {
             try await userTalks("问问 \(session)", to: "asker")
@@ -112,10 +115,10 @@ extension AskTests {
 
         let mineNow = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
         #expect(mineNow == waiting, "仍留给你")
-        #expect(try await services.store.sessionsLeftToYou().filter { waiting.contains($0.sessionID) } == left, "还是问之前那一停")
+        #expect(try await stops() == before, "还是问之前那一停")
         for session in waiting {
             #expect(try await looks(session).status == .awaitsReply)
-            let entry = try #require(left.first { $0.sessionID == session })
+            let entry = CueLeft(stopOf: try #require(try await services.store.sessionState(session)))
             #expect(try await services.store.flagLeftToYou(entry, host: TestApp.hostID) == nil, "那一停报过了，不再推")
             #expect(try await services.store.sessionState(session)?.notify == nil)
         }

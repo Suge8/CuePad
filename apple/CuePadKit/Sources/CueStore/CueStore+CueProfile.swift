@@ -49,16 +49,6 @@ extension CueStore {
     CueDuty(name: try cueProfile()?.name ?? CueProfile.defaultName, left: try cueState()?.left ?? [], tiers: try chosenTiers())
   }
 
-  public func sessionsLeftToYou() throws -> Set<CueLeft> {
-    let tiers = try chosenTiers()
-    let stops = Set(SessionState.leftStops.map(\.rawValue))
-    let stopped = try narrow(.piSessionStates, column: "state", candidates: "state IN (\(sqlList(SessionState.leftStops)))", to: { stops.contains($0) }) {
-      try sessions($0)
-    }
-    let derived = stopped.filter { $0.isLeftToYou([], tiers: tiers) }.map(CueLeft.init(stopOf:))
-    return Set((try cueState()?.left ?? []) + derived)
-  }
-
   @discardableResult
   public func leaveToYou(_ sessionID: String) throws -> UUID {
     try write {
