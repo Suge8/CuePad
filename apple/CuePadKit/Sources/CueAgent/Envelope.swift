@@ -185,12 +185,16 @@ public enum CueEnvelope {
   /// 这一行前面已写着它归属的那件事的名字（`TaskName`），会话不再报自己的标题。
   static func sessionLine(_ session: SessionState, now: Date, duty: CueDuty) -> String {
     var parts = ["会话（\(session.shortID)）", tierNote(duty.tier(of: session)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
-    if duty.leftToYou(session) { parts.append(leftNote) }
+    if let note = leftNote(session, duty: duty) { parts.append(note) }
     if let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts.joined(separator: " · ")
   }
 
-  static let leftNote = "新回复"
+  /// 停在他手里的写明白，它才不去推。
+  static func leftNote(_ session: SessionState, duty: CueDuty) -> String? {
+    guard duty.leftToYou(session) else { return nil }
+    return duty.stoppedByYou(session) ? "他叫停的，等他回" : "新回复"
+  }
 
   static func tierNote(_ tier: CueTier) -> String {
     switch tier {
@@ -206,7 +210,7 @@ public enum CueEnvelope {
     let state = leaf.session.map { state($0.state) } ?? (leaf.launching ? "正在开会话" : leaf.sending ? "发送中" : "没开工")
     var parts = ["\(name.map { "\($0) › " } ?? "")\(state) \(duration(now.timeIntervalSince(leaf.since)))"]
     if let session = leaf.session { parts.append(tierNote(duty.tier(of: session))) }
-    if let session = leaf.session, duty.leftToYou(session) { parts.append(leftNote) }
+    if let session = leaf.session, let note = leftNote(session, duty: duty) { parts.append(note) }
     if let session = leaf.session, let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts
   }

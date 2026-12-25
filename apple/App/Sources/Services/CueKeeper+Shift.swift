@@ -297,9 +297,7 @@ extension CueKeeper {
     }
 
     func changes(at now: Date) async throws -> [CueChange] {
-        let marks = progress.marks ?? CueMarks(0)
-        try await store.leaveYourStops(after: marks)
-        return try await store.cueChanges(after: marks, at: now)
+        try await store.cueChanges(after: progress.marks ?? CueMarks(0), at: now)
     }
 
     func advanceBaseline(from mark: Int?, seen: Date) async {

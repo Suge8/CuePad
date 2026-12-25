@@ -109,16 +109,42 @@ public struct CueDuty: Equatable, Sendable {
   public var name: String
   public var left: [CueLeft]
   public var tiers: [String: CueTier]
+  /// 他叫停的时刻（`CueStore.yourStops`）。
+  public var stops: [String: Date]
 
-  public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:]) {
+  public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Date] = [:]) {
     self.name = name
     self.left = left
     self.tiers = tiers
+    self.stops = stops
   }
 
-  public func leftToYou(_ session: SessionState) -> Bool { session.isLeftToYou(left, tiers: tiers) }
-
   public func tier(of session: SessionState) -> CueTier { CueTier.of(session, chosen: tiers) }
+
+  /// 这一轮归不归 Cue（停下叫不叫醒它、问题由不由它答）：他叫停的归他，其余看他交给 Cue 到哪一步。
+  func covers(_ session: SessionState) -> Bool {
+    guard !stoppedByYou(session) else { return false }
+    return switch tier(of: session) {
+    case .yours: false
+    case .push: session.state != .known(.waitingForUser)
+    case .full: true
+    }
+  }
+
+  /// 这一轮是他叫停的。别的会话问出的一轮歇下时，他眼里还是问之前那一停（`SessionState.yourStop`），不算。
+  public func stoppedByYou(_ session: SessionState) -> Bool {
+    guard !session.settledForAsker, let at = stops[session.sessionID] else { return false }
+    return at >= session.turnStartedAt ?? .distantPast
+  }
+
+  /// 停在他手里：Cue 记下留给他的，或本来就归他的。
+  public func leftToYou(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } || stopsWithYou(session) }
+
+  /// 归他的那一轮停下了。没交给 Cue 的歇下要等回答读到才算，他叫停的不一定有回答。
+  func stopsWithYou(_ session: SessionState) -> Bool {
+    guard let stop = session.state.known, SessionState.leftStops.contains(stop), !covers(session) else { return false }
+    return stop != .settled || stoppedByYou(session) || session.yourStop.answered
+  }
 }
 
 /// 此刻在做什么（round 是在跑的那一轮）。

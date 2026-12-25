@@ -16,6 +16,9 @@ public enum Mark: Hashable, Sendable {
   /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
   /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
   case spokenTo(String)
+  /// 他最近一次叫停这条会话（Cue 叫停的不算）：由它所在的 Mac 在领走停止请求的那次写入里记，和 `turnStartedAt` 走同一个钟，随同步走。
+  /// 投送记录一分钟就清，这一轮是不是他叫停的只能靠它认（`CueDuty.stoppedByYou`）。
+  case stopped(String)
   /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
   /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
   case collected(UUID)
@@ -26,6 +29,7 @@ public enum Mark: Hashable, Sendable {
   static func pushAlerts(_ kind: AlertKind, on: Bool) -> String { "alerts.\(kind.rawValue).\(on ? "on" : "off")" }
   static func sessionLeft(own: Bool) -> String { own ? "sessionLeft.own" : "sessionLeft.handed" }
   static let spokenToKind = "sessionSpokenTo"
+  static let stoppedKind = "sessionStopped"
   static let collectedKind = "cardCollected"
 
   var kind: String {
@@ -38,6 +42,7 @@ public enum Mark: Hashable, Sendable {
     case .pushAlerts(let kind, let on): Self.pushAlerts(kind, on: on)
     case .sessionLeft(_, let own): Self.sessionLeft(own: own)
     case .spokenTo: Self.spokenToKind
+    case .stopped: Self.stoppedKind
     case .collected: Self.collectedKind
     }
   }
@@ -45,7 +50,8 @@ public enum Mark: Hashable, Sendable {
   var subject: String {
     switch self {
     case .cueRead: ""
-    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session): session
+    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session),
+      .stopped(let session): session
     case .remote(let host, _): host
     case .pushAlerts: ""
     case .collected(let card): card.uuidString.lowercased()

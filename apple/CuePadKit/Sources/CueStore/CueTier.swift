@@ -28,4 +28,13 @@ extension CueStore {
     }
     return chosen.mapValues(\.tier)
   }
+
+  /// 他叫停的时刻（`Mark.stopped`）。叫停之后又选过一档的不算：那是重新交给 Cue。
+  func yourStops() throws -> [String: Date] {
+    Dictionary(uniqueKeysWithValues: try db.query(
+      """
+      SELECT subject, modifiedAt FROM marks s WHERE kind = ? AND NOT EXISTS (
+        SELECT 1 FROM marks t WHERE t.kind LIKE '\(Mark.tierPrefix)%' AND t.subject = s.subject AND t.modifiedAt > s.modifiedAt)
+      """, [Mark.stoppedKind]) { ($0.text(0), $0.date(1)) })
+  }
 }

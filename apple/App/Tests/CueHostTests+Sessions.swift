@@ -111,7 +111,7 @@ extension CueHostTests {
     }
 
     /// 走查（12-25）：他按了停止，Cue 几秒后又让它从头跑。
-    @Test func 他叫停的全权会话不叫醒Cue_留给他回() async throws {
+    @Test func 他叫停的全权会话不叫醒Cue_留给他回_重新交出去才接着管() async throws {
         let rig = try await Rig()
         try await rig.settleTask(titled: "修好登录页 只看看")
         func woke() -> Int { rig.rounds.filter(\.wake.isSessionActivity).count }
@@ -136,6 +136,9 @@ extension CueHostTests {
         }
         try await rig.reconciled()
         #expect(woke() == 1, "他叫停的不叫醒 Cue")
+        #expect(try await rig.store.reach(.session(state.id, .awaitsReply)) == nil, "自己叫停的不再提醒他")
+        try await rig.store.setTier(.full, of: session.sessionID)
+        try await eventually("重新交给 Cue 才叫醒它") { woke() == 2 }
         await rig.stop()
     }
 

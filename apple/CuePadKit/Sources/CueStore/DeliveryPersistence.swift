@@ -28,6 +28,7 @@ extension CueStore {
         """, [host, deadline, stamp, id, timing.now()])
       guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id), try stillSleeps(claimed) else { return nil }
       try reopenTasks(spokenBy: claimed, before: claimed.createdAt)
+      if claimed.mode == .known(.stop), claimed.origin == nil, let session = claimed.target.ref { try putMark(.stopped(session), at: timing.now()) }
       if claimed.mode == .known(.end) {
         claimed.coveredEndRequests = [claimed.id]
         if claimed.end == .explicit, let session = claimed.target.ref {
