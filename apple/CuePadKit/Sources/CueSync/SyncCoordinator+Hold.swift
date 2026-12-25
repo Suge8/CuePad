@@ -65,6 +65,13 @@ extension SyncCoordinator {
     setHold(Hold(until: max(until, notBefore), fault: fault, notBefore: notBefore))
   }
 
+  /// 拉取失败了也定下次什么时候再拉：门铃响过那一拉没成，门铃通着的 Mac 与没开着会话页的手机都不按节奏拉，没有别的会来补。
+  /// 连不上时按节奏的拉取照发（`admits`），已在等着的不跟着每次失败推后，不然总到不了点。没网时网络回来会叫（`connected`），退避放长。
+  func holdPull(_ fault: SyncFault) {
+    if fault.isOffline, fault.retryAfter == nil, let held = facts.holding, held.fault.isOffline, ContinuousClock.now < held.until { return }
+    hold(fault, waiting: NetworkReturns.isOnline)
+  }
+
   func holdFiles(_ error: any Error) {
     if facts.filesHeldUntil == nil { Self.syncLog.notice("iCloud 空间不足，文件先不上传：\(error.brief, privacy: .public)") }
     let until = ContinuousClock.now + Self.quotaPause
@@ -92,6 +99,7 @@ extension SyncCoordinator {
 
   func connected() {
     guard let hold = facts.holding, hold.fault.isOffline else { return }
+    backoff.reset()
     guard ContinuousClock.now >= hold.notBefore else { return setHold(Hold(until: hold.notBefore, fault: hold.fault, notBefore: hold.notBefore)) }
     release()
   }
