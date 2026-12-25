@@ -4,16 +4,14 @@ import UniformTypeIdentifiers
 
 /// 只在 App 里认的类型（`UTType.cuepadCard`）：拖成纯文字的话，路上的输入框（"添加任务"、回复框）把它当字接走、写进一串 id，别的 App 也会收到它。
 nonisolated enum DraggedCard: Hashable, Codable, Sendable, Transferable {
-    case task(UUID), idea(UUID), session(String)
+    case task(UUID), idea(UUID)
 
     var task: UUID? { if case .task(let id) = self { id } else { nil } }
     var idea: UUID? { if case .idea(let id) = self { id } else { nil } }
-    var session: String? { if case .session(let id) = self { id } else { nil } }
 
     fileprivate var flight: TaskBoard.Flight? {
         switch self {
         case .task(let id): .task(id)
-        case .session(let id): .session(id)
         case .idea: nil
         }
     }
@@ -118,7 +116,7 @@ private struct CardDraggable<S: Shape>: ViewModifier {
     @Environment(\.palette) private var palette
 
     private var wide: WideDrag {
-        if let session = session ?? card.session { return .pane(.session(SessionRoute(id: SessionState.recordID(sessionID: session), sessionID: session))) }
+        if let session { return .pane(.session(SessionRoute(id: SessionState.recordID(sessionID: session), sessionID: session))) }
         return card.idea.map { .pane(.card($0)) } ?? .refused
     }
 
