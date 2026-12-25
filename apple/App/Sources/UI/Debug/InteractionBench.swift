@@ -14,8 +14,8 @@ import os
 ///   直到画面第一次变（画面的变化看窗口图层树里看得见的层，见 `TurnLog`）；CPU 时间不随机器忙闲变，墙钟会。
 /// - **合计、最重一圈、指令数**：动作后 800ms 里主线程 CPU 的总数与最重的一圈（点击回合小而合计大，是活被挪到了后面的帧里，不是没了）；进程执行的指令数（百万）不随机器忙闲变，前后对比以它为准。两端同一份探针与键名（`Probes.swift`）。
 /// - **掉帧**：动作后 800ms 内窗口 display link 相邻两次回调间隔超过 1.5 帧的次数与最长一次（毫秒）。
-/// 打开长对话、长对话返回、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）；
-/// 出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令。上翻量 `ChatScrollBench`。
+/// 打开长对话、长对话返回、别处出字、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）；
+/// 出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令；别处出字是停在这一条、另一个会话（atlas）在出字。上翻量 `ChatScrollBench`。
 /// 默认在后台量：指令数照样能前后对比，帧与掉帧偏乐观（前台才有玻璃等实际合成）。和预算比要在前台量（`-CuePadForeground YES`，见 `DebugForeground`），
 /// 每行的 `foreground` 记这次在不在前台；量完退出，退出时把前台还回去。
 enum InteractionBench {
@@ -125,6 +125,11 @@ enum InteractionBench {
             for _ in 0..<2 {
                 await step("打开长对话") { workspace.show(.session(chat)) }
                 await step("长对话返回") { workspace.show(.progress) }
+            }
+            if only?.contains("别处出字") ?? true {
+                workspace.show(.session(chat))
+                await Task.wait(for: .seconds(2))
+                await step("别处出字", {}, until: { await DebugScene.stream("atlas", rounds: 3, store: store) })
             }
             if only?.contains("流式出字") ?? true {
                 workspace.show(.session(chat))

@@ -16,9 +16,9 @@ import UIKit
 /// - 开设置、关设置：见 `SettingsBench`。
 /// - 长文粘贴、长文打字：输入框（回复框、对 Cue 说）经剪贴板粘贴进一大段（诊断 JSON 那样，`pasted`），之后再敲一个字，
 ///   走键盘输入同一条路（`paste`、`UITextInput.insertText`），每个字一项；编辑页是正文已有那一大段时打字。`-CuePadPasteFile <路径>` 换成那个文件的内容。
-/// - 打开长对话、长对话返回、上翻长对话、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）。
+/// - 打开长对话、长对话返回、上翻长对话、别处出字、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）。
 ///   打开与返回量 3 秒：长对话在忙的机器上 800ms 里画不完，那一圈没结束就不记账。
-///   上翻先真拨一下离开最新处，再在进程里逐帧往上挪 40pt、挪 300 帧为一次，连着三次（越翻越早）；出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令。
+///   上翻先真拨一下离开最新处，再在进程里逐帧往上挪 40pt、挪 300 帧为一次，连着三次（越翻越早）；出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令；别处出字是停在这一条、另一个会话（atlas）在出字。
 /// - 点击回合：动作发出到主线程第一次回到空闲的主线程 CPU 毫秒（只取第一圈 ≥2ms 的 run loop）。
 /// - 合计、最重一圈：动作后 800ms 里主线程 CPU 的总数与最重的一圈；指令数（百万条）是进程在这 800ms 里执行的，不随机器忙闲变。
 /// - 掉帧：display link 相邻间隔超过 1.5 帧的次数。模拟器的合成与 GPU 和真机不同，只作参考。
@@ -151,6 +151,13 @@ enum IOSInteractionBench {
                 guard let scroll = Self.scrollView(in: Self.window) else { fail("会话页上找不到对话的滚动区") }
                 let driver = ScrollDriver(scroll, direction: -1)
                 for _ in 0..<3 { await step("上翻长对话", until: { await driver.run(frames: 300) }) }
+                workspace.path.removeAll()
+                await Task.wait(for: .seconds(1))
+            }
+            if wants("别处出字") {
+                workspace.openSession(id)
+                await Task.wait(for: .seconds(2))
+                await step("别处出字", until: { await DebugScene.stream("atlas", rounds: 3, store: store) })
                 workspace.path.removeAll()
                 await Task.wait(for: .seconds(1))
             }

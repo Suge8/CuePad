@@ -103,6 +103,7 @@ private struct SessionPageBody: View {
         .onChange(of: stored, initial: true) { _, stored in
             guard let stored, let session = stored.session else { return }
             lastSeen = session
+            DebugHooks.mark("content")
             workspace.launching.observed(SendingTarget(session)) { id in
                 stored.deliveries.contains { $0.id == id } || stored.messages.last { $0.deliveryID == id } != nil
             }
