@@ -75,7 +75,7 @@ final class Workspace {
     #if os(macOS)
     let pages = MacPages()
     let presses = CardPresses()
-    let sendState: SendState
+    let sessionProjects: SessionProjects
     #endif
     /// 宽屏盖在页那一块上的（点开的灵感、规则文件；页不在这一排时盖在最左那块上）。底下那块换了、这条灵感自己成了一块，就收（`settle`）。
     var overlay: Overlay? {
@@ -271,7 +271,7 @@ final class Workspace {
         services.catchUpSessionFeed()
         cue = CueWatch(services.cueFeed.read.digest, at: services.speech, local: services.cueLocal)
         #if os(macOS)
-        sendState = SendState(services: services)
+        sessionProjects = SessionProjects(services: services)
         livePreviews = LivePreviews()
         #else
         livePreviews = LivePreviews(remote: services.liveRemote)
