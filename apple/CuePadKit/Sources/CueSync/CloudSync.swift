@@ -271,6 +271,9 @@ public actor CloudSync {
       let cloud = connect()
       let account = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountStatus() }
       guard account == .available else { throw CKError(.notAuthenticated) }
+      // 刚换了账号、还没认出来：现在登着的那个账号的不是这台的，不删；接着同步时会认出来、停下等决定
+      let name = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountName() }
+      if let last = try await coordinator.store.syncState(SyncCoordinator.accountKey), last != Data(name.utf8) { throw CKError(.notAuthenticated) }
       let zones = try await cloud.zones()
       reached = .cloudUnconfirmed
       try await cloud.deleteZones(zones)

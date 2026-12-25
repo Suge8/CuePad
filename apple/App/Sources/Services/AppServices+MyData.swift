@@ -3,6 +3,16 @@ import CueStore
 import CueSync
 import Foundation
 
+/// 删除全部数据删得到哪。
+enum EraseScope {
+    /// 在同步、账号能用：连 iCloud 一起删。
+    case withCloud
+    /// 没登录 iCloud、账号受限、这个构建不连 iCloud：只有这台；iCloud 里若还有，要登录那个账号后在一台设备上再删一次。
+    case notSyncing
+    /// 换了 iCloud 账号、还没决定怎么接着：只有这台，之后换上现在这个账号的内容。那个账号 iCloud 里的不是这台的，不碰。
+    case accountSwitched
+}
+
 /// 对整个资料库做的事，一次只做一件：导出要逐个读附件，这时删掉的话导出的那份缺着文件。
 enum LibraryWork { case exporting, erasing, resolving }
 
@@ -41,30 +51,30 @@ extension AppServices {
         }
     }
 
-    /// 删除全部数据删得到哪：在同步、账号能用时连 iCloud 一起删；没在同步（没登录 iCloud、账号受限、这个构建不连 iCloud）时只有这台，
-    /// iCloud 里若还有，要登录那个账号后在一台设备上再删一次。
-    var erasesCloud: Bool {
-        guard sync != nil else { return false }
-        switch syncing.state.status {
-        case .noAccount, .accountRestricted, .unavailable: return false
-        default: return true
+    /// 此刻删除全部数据删得到哪。
+    var eraseScope: EraseScope {
+        guard sync != nil else { return .notSyncing }
+        return switch syncing.state.status {
+        case .noAccount, .accountRestricted, .unavailable: .notSyncing
+        case .needsDecision(.accountSwitched): .accountSwitched
+        default: .withCloud
         }
     }
 
-    /// 删除全部数据：iCloud 里 CuePad 的全部记录（`CloudSync.eraseEverything`，云端没删成就什么都不动），这台设备上的资料库、附件、回复框里的草稿
+    /// 删除全部数据：`scope` 是你确认时看到的那一种，照它删。iCloud 里 CuePad 的全部记录（`CloudSync.eraseEverything`，云端没删成就什么都不动），这台设备上的资料库、附件、回复框里的草稿
     /// 与诊断日志；Mac 上另有别的设备送来的诊断日志。设置（外观、快捷键、开关）不算数据，留着。
-    func eraseAllData() async throws {
-        try await exclusively(.erasing) { try await erase() }
+    func eraseAllData(_ scope: EraseScope) async throws {
+        try await exclusively(.erasing) { try await erase(scope) }
     }
 
-    private func erase() async throws {
+    private func erase(_ scope: EraseScope) async throws {
         #if os(iOS)
         await cueActivity?.invalidate(reason: "eraseAllData").value
         #endif
-        if erasesCloud, let sync {
-            try await sync.eraseEverything()
-        } else {
-            try await store.eraseContents()
+        switch scope {
+        case .withCloud: try await sync?.eraseEverything()
+        case .notSyncing: try await store.eraseContents()
+        case .accountSwitched: try await syncing.resolve(.eraseLocal)
         }
         settings.forgetDrafts()
         do { try eraseLogs() } catch { throw EraseInterrupted(reached: .library, underlying: error) }
