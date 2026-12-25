@@ -164,10 +164,10 @@ private struct EraseRow: View {
                 .font(Typography.secondary)
                 .foregroundStyle(palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Spacing.item) {
+            ActionRow {
                 Button(services.libraryWork == .exporting ? "正在导出…" : "先导出…") { exporting.start(services) }
                     .disabled(busy)
-                Spacer(minLength: Spacing.item)
+            } content: {
                 Button("取消") { confirming = false }
                     .disabled(services.libraryWork == .erasing)
                 Button("删除全部数据", role: .destructive, action: erase)
