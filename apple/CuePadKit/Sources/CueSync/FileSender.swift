@@ -97,13 +97,14 @@ actor FileSender {
   }
 
   private func fillOnce() async {
-    guard !stopped, await coordinator.fileUploads.count < Self.parallel, await coordinator.admits(.fileUpload), await coordinator.canSync, await ready()
-    else { return }
+    guard !stopped, await coordinator.fileUploads.count < Self.parallel else { return }
     let pending: [String]
     do { pending = try await coordinator.store.pendingAttachments() } catch {
       await coordinator.failed(error)
       return
     }
+    guard !pending.isEmpty else { return await coordinator.filesFit() }
+    guard await coordinator.admits(.fileUpload), await coordinator.canSync, await ready() else { return }
     for name in pending {
       guard !stopped, await coordinator.fileUploads.count < Self.parallel else { return }
       let taken: CKRecord?
@@ -136,7 +137,7 @@ actor FileSender {
           Self.log.error("附件的保底没能删：\(error.brief, privacy: .public)")
         }
       }
-      if !sent.saved.isEmpty { await coordinator.filesAccepted() }
+      if !sent.saved.isEmpty { await coordinator.filesFit() }
       if let fault = outcome.fault { await coordinator.hold(fault, waiting: false) } else if !sent.saved.isEmpty { await coordinator.progressed() }
     } catch where stopped {
       return await release(records)
