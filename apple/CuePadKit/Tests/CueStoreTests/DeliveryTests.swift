@@ -49,6 +49,26 @@ import Testing
     await executor.stop()
   }
 
+  /// 连按两下只算一次；头一条没送成、不知道送没送到的，会话还在问，再答同样的话要真的再交一次。
+  @Test(arguments: [DeliveryOutcome.failed(ShownText("断开")), .unconfirmed(ShownText("没等到确认"))])
+  func 同一个答案_还在路上的只算一次_没送成的再交一次(outcome: DeliveryOutcome) async throws {
+    let question = Question(promptID: "q", kind: .text, text: "分支叫什么？")
+    _ = try await store.recordMacPresence(host: "mac-a", bootID: TestBoot.id) { true }
+    try await StateRecorder(store: store, hostID: "mac-a", timing: clock.timing, bootID: TestBoot.id)
+      .update(sessionID: "s1", state: .waitingForUser, title: "s1", question: question, hosted: true)
+    let answer = Answer(promptID: "q", value: .text("feature/login"), question: question.text)
+    let first = try await store.requestAnswer(answer, to: pi, on: "mac-a")
+    #expect(try await store.requestAnswer(answer, to: pi, on: "mac-a").id == first.id)
+
+    let handler = Handler()
+    await handler.setOutcome(outcome)
+    let executor = executor(handler)
+    try await executor.start()
+    try await eventually("有了结果") { try await request(first.id)?.isOpen == false }
+    await executor.stop()
+    #expect(try await store.requestAnswer(answer, to: pi, on: "mac-a").id != first.id)
+  }
+
   @Test
   func restartingDoesNotWaitForTheLastRoundsHandlerThatIgnoresCancellation() async throws {
     let handler = Handler()

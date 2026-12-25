@@ -13,7 +13,7 @@ struct InspirationEditorActions: View {
                 Button("排成图片") { share(originals: false) }
                 Button("原图") { share(originals: true) }
                 Button("文字") {
-                    sharing.present(InspirationPayload(files: nil, urls: [], text: CueFormat.plainText(Outgoing.text(body: latestText, values: card.variableValues))))
+                    sharing.present(InspirationPayload(files: nil, urls: [], text: CueFormat.plainText(latest.handout)))
                 }
             }.disabled(editing.text.isEmpty || sharing.isBusy)
             Divider()
@@ -21,10 +21,15 @@ struct InspirationEditorActions: View {
         }
     }
 
-    private var latestText: String { editing.handle.text ?? editing.text }
+    /// 带着编辑框里最新的字
+    private var latest: Card {
+        var card = card
+        card.body = editing.handle.text ?? editing.text
+        return card
+    }
 
     private func share(originals: Bool) {
-        sharing.prepare(source: CueVariables.fill(latestText, values: card.variableValues), originals: originals)
+        sharing.prepare(source: latest.handout, originals: originals)
     }
 }
 

@@ -13,17 +13,17 @@ enum ClaudeCode {
         return [status.map(String.init), details, String(decoding: body.data, as: UTF8.self)].compactMap { $0 }.joined(separator: " ")
     }
 
-    static func model(_ id: String, name: String? = nil, levels: [ThinkingLevel] = []) -> ModelOption {
-        ModelOption(key: ModelKey(provider: provider, id: id), name: name ?? id, thinkingLevels: levels, account: AgentKind.claudeCode.quotaAccount)
+    static func model(_ id: String, name: String? = nil, levels: [ThinkingLevel] = [], resolved: String? = nil) -> ModelOption {
+        ModelOption(key: ModelKey(provider: provider, id: id), name: name ?? id, thinkingLevels: levels, account: AgentKind.claudeCode.quotaAccount, resolved: resolved)
     }
 
     /// 去掉 `default` 那项（"Default (recommended)"）：它解析到的是推荐的模型，不一定是配置的，名字也不说是哪个模型；
     /// 按解析出的 id 认回模型时（探测的默认、托管会话报的模型）落到同一个模型的别名上（`sonnet` 排在完整 id 前面）。
-    static func models(in info: JSONValue) -> [(option: ModelOption, resolved: String?)] {
+    static func models(in info: JSONValue) -> [ModelOption] {
         (info["models"]?.array ?? []).compactMap { model in
             guard let value = model["value"]?.string, value != "default" else { return nil }
             let levels = model["supportedEffortLevels"]?.array?.compactMap { $0.string.flatMap(ThinkingLevel.init(rawValue:)) } ?? []
-            return (self.model(value, name: model["displayName"]?.string, levels: levels), model["resolvedModel"]?.string)
+            return self.model(value, name: model["displayName"]?.string, levels: levels, resolved: model["resolvedModel"]?.string)
         }
     }
 
@@ -71,7 +71,8 @@ extension AgentAsk {
         return .inOrder(questions, ask: { current in
             // Claude Code 的每道选择题都有"自己填"（Type something）
             let question = form(current)
-            return (question, { written($0, to: question).map { (current["question"]?.string ?? "", $0) } })
+            // 几项写成一串、逗号隔开：它的 `answers` 是「问题原文 → 一句字」，多选的说明就是这么写的
+            return (question, { question.taking($0).map { (current["question"]?.string ?? "", $0.joined(separator: ", ")) } })
         }, finish: { answers in
             var updated = input.object ?? [:]
             updated["answers"] = .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues(JSONValue.string))

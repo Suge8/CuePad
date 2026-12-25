@@ -28,11 +28,11 @@ extension OpenCodeRuntime {
             return
         case "form.created":
             guard let form = data.form else { return }
-            await change(topLevel(form.sessionID), connection, activeAt: event.at) { $0.facts.questions.append(Self.question(form)) }
+            await change(topLevel(form.sessionID), connection, activeAt: event.at) { $0.facts.questions.append(Self.question(form, at: 0)) }
             return
         case "form.replied", "form.cancelled":
             guard let sessionID = data.sessionID, let id = data.id else { return }
-            await change(topLevel(sessionID), connection) { $0.facts.questions.removeAll { $0.promptID == Self.prompt(.form, sessionID, id) } }
+            await change(topLevel(sessionID), connection) { $0.close(form: id, of: sessionID) }
             return
         default: break
         }
@@ -166,14 +166,15 @@ extension OpenCodeRuntime {
 
     enum PromptKind: String { case permission, form }
 
-    static func prompt(_ kind: PromptKind, _ sessionID: String, _ id: String) -> String { "\(kind.rawValue):\(sessionID)/\(id)" }
+    /// 每道题各有自己的号（`step` 是表单里的第几题），上一题的答案晚到不会答给下一题。
+    static func prompt(_ kind: PromptKind, _ sessionID: String, _ id: String, step: Int = 0) -> String { "\(kind.rawValue):\(sessionID)/\(id)/\(step)" }
 
-    static func parse(_ promptID: String) -> (kind: PromptKind, sessionID: String, id: String)? {
+    static func parse(_ promptID: String) -> (kind: PromptKind, sessionID: String, id: String, step: Int)? {
         let parts = promptID.split(separator: ":", maxSplits: 1)
         guard parts.count == 2, let kind = PromptKind(rawValue: String(parts[0])) else { return nil }
-        let rest = parts[1].split(separator: "/", maxSplits: 1)
-        guard rest.count == 2 else { return nil }
-        return (kind, String(rest[0]), String(rest[1]))
+        let rest = parts[1].split(separator: "/")
+        guard rest.count == 3, let step = Int(rest[2]) else { return nil }
+        return (kind, String(rest[0]), String(rest[1]), step)
     }
 
     static func question(_ permission: OpenCodePermission) -> Question {
@@ -182,20 +183,29 @@ extension OpenCodeRuntime {
             allows: .both)
     }
 
-    static func question(_ form: OpenCodeForm) -> Question {
-        guard form.fields.count == 1, let field = form.fields.first else {
-            return Question(promptID: nil, kind: .unknown("form"), text: String((form.title ?? "").prefix(500)))
-        }
+    static func question(_ form: OpenCodeForm, at step: Int) -> Question {
+        guard form.fields.indices.contains(step) else { return Question(promptID: nil, kind: .unknown("form"), text: String((form.title ?? "").prefix(500))) }
+        let field = form.fields[step], id = prompt(.form, form.sessionID, form.id, step: step)
         let text = String(Question.titled(field.title, field.description).prefix(500))
         switch field.type {
-        case "string" where field.options?.isEmpty == false:
+        case "string" where field.options?.isEmpty == false, "multiselect":
             return Question(
-                promptID: prompt(.form, form.sessionID, form.id), kind: .select, text: text, options: field.options!.map(\.label),
-                allowsOther: field.custom == true)
-        case "string": return Question(promptID: prompt(.form, form.sessionID, form.id), kind: .text, text: text)
-        case "boolean": return Question(promptID: prompt(.form, form.sessionID, form.id), kind: .confirm, text: text)
+                promptID: id, kind: .select, text: text, options: (field.options ?? []).map(\.label), allowsOther: field.custom == true,
+                multiple: field.type == "multiselect")
+        case "string": return Question(promptID: id, kind: .text, text: text)
+        case "boolean": return Question(promptID: id, kind: .confirm, text: text)
         default: return Question(promptID: nil, kind: .unknown(field.type), text: text)
         }
+    }
+}
+
+extension OpenCodeRuntime.Tracked {
+    /// 这张表单收起：不论问到第几题。
+    mutating func close(form id: String, of sessionID: String) {
+        facts.questions.removeAll { question in
+            question.promptID.flatMap(OpenCodeRuntime.parse).map { $0.kind == .form && $0.sessionID == sessionID && $0.id == id } == true
+        }
+        answered[id] = nil
     }
 }
 #endif

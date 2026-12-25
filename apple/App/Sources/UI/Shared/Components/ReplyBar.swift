@@ -11,6 +11,10 @@ struct ReplyBar: View, Equatable {
     let stopping: Bool
     var commandProgress: MacDelivery.CommandProgress?
     var sending = false
+    /// 能选几项的那一问里选好的几项（`WaitAnswer`）：和框里写的一起发
+    var picks: [String] = []
+    /// 卡上按了回车就加一：发
+    var submits = 0
     var recall: String?
     var previews: [PreviewItem] = []
     var cache: ChatMessage.Tools.Cache?
@@ -35,7 +39,7 @@ struct ReplyBar: View, Equatable {
     /// 两个动作只往页上递（跟随对话、记下发出），不参与比较。
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.session == b.session && a.config == b.config && a.catalog == b.catalog && a.stopping == b.stopping && a.commandProgress == b.commandProgress
-            && a.sending == b.sending && a.recall == b.recall && a.previews == b.previews && a.cache == b.cache
+            && a.sending == b.sending && a.picks == b.picks && a.submits == b.submits && a.recall == b.recall && a.previews == b.previews && a.cache == b.cache
     }
 
     private var draft: ComposerDraft {
@@ -69,7 +73,7 @@ struct ReplyBar: View, Equatable {
     /// 发不到那台 Mac：关了手机遥控，或没开。
     private var macOff: MacUnreachable? { session.off }
     private var hasDraft: Bool { !draft.isEmpty(accepting: accepts) }
-    private var canSend: Bool { hasDraft }
+    private var canSend: Bool { hasDraft || answering != nil && !picks.isEmpty }
     private var canStop: Bool { session.canStop }
     private var shownSending: Bool { !hasDraft && !canStop && (workspace.launching.contains(SendingTarget(session.address)) || sending) }
     private var glyph: SendGlyph.Phase { canSend ? .ready : shownSending ? .sending : .idle }
@@ -90,6 +94,7 @@ struct ReplyBar: View, Equatable {
         }
         .onAppear { focused = takesAsk() && composes && active && !covered || DebugHooks.modelMenu }
         .onChange(of: workspace.replyFocus) { if takesAsk(), composes { focused = true } }
+        .onChange(of: submits) { submit?() }
         .onChange(of: answering?.promptID, initial: true) { old, new in
             if old == new || !hasDraft { asked = new }
             if old != new { moved = nil }
@@ -120,8 +125,8 @@ struct ReplyBar: View, Equatable {
     private var composer: some View {
             Composer(
                 draft: box, prompt: prompt, promptIcon: wakes ? .wakeSession : nil, label: "回复", focus: $focused, accepts: accepts,
-                cardsFrom: session.projectID, form: form, submitsEmpty: canStop, showsSendEmpty: shownSending || macOff != nil, keepsHeader: !draft.notes.isEmpty || moved != nil, tooled: hasTools,
-                commands: commands, submit: submit, picks: picks, recall: recall,
+                cardsFrom: session.projectID, form: form, submitsEmpty: canStop || canSend, showsSendEmpty: shownSending || macOff != nil, keepsHeader: !draft.notes.isEmpty || moved != nil, tooled: hasTools,
+                commands: commands, submit: submit, picks: configPicks, recall: recall,
                 header: {
                     if let moved {
                         Text(Self.movedNote(moved)).font(Typography.caption).foregroundStyle(palette.failure)
@@ -157,7 +162,7 @@ struct ReplyBar: View, Equatable {
         }
     }
 
-    private var picks: ((ConfigPick) -> Void)? {
+    private var configPicks: ((ConfigPick) -> Void)? {
         #if os(macOS)
         hasTools ? { opening = $0 } : nil
         #else
@@ -229,7 +234,10 @@ struct ReplyBar: View, Equatable {
     private var sendNote: String { interrupts ? Self.interruptNote : "" }
 
     private var placeholder: LocalizedStringResource {
-        if let answering { return answering.kind == .known(.select) ? "或写你自己的回答" : "回答上面的问题" }
+        if let answering {
+            guard answering.acceptsText else { return "先在上面作答" }
+            return !picks.isEmpty ? "补一句" : answering.kind == .known(.select) ? "或写你自己的回答" : "回答上面的问题"
+        }
         if !draft.attachments.isEmpty || !draft.files.isEmpty { return "补一句" }
         return interrupts ? "打断本轮" : replyPrompt
     }
@@ -246,7 +254,7 @@ struct ReplyBar: View, Equatable {
     private func answer() {
         guard canSend, answering != nil else { return }
         moved = nil
-        workspace.answer(session.address, Workspace.Answering(promptID: asked) { now in
+        workspace.answer(session.address, Workspace.Answering(promptID: asked, picks: picks) { now in
             moved = .some(now)
             asked = now?.promptID
         }, from: box)

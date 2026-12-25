@@ -167,6 +167,28 @@ import Testing
     #expect((await sb.run("task", "bind", id, "missing-session")).code != 0)
   }
 
+  @Test func startingAFinishedTaskFromASessionReopensIt() async throws {
+    let sb = try Fixture()
+    let recorder = StateRecorder(store: sb.store, hostID: "mac-a")
+    for session in ["mine", "other"] { try await recorder.update(sessionID: session, state: .thinking, title: session, hosted: true) }
+    let task = try await sb.store.createTask("修登录")
+    let start = { try await sb.object("task", "start", task.id.uuidString, environment: ["CUEPAD_SESSION_ID": "mine"]) }
+
+    for _ in ["claimed anew", "still linked to it"] {
+      try await sb.store.completeTask(task.id)
+      let started = try await start()
+      #expect(started.string("status") == "inProgress" && started["completedAt"] is NSNull && started.string("sessionId") == "mine")
+    }
+    try await sb.store.setStatus(task.id, .todo)
+    #expect(try await start().string("status") == "inProgress")
+
+    try await sb.store.bindSession("other", to: task.id)
+    try await sb.store.setStatus(task.id, .todo)
+    let refused = await sb.run("task", "start", task.id.uuidString, environment: ["CUEPAD_SESSION_ID": "mine"])
+    #expect(refused.code != 0 && refused.err.contains("belongs to session \"other\""), "\(refused)")
+    #expect(try await sb.store.card(task.id)?.piSessionID == "other")
+  }
+
   @Test func addSubtaskUnderAParent() async throws {
     let sb = try Fixture()
     let alpha = try await sb.project("Alpha")

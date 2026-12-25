@@ -20,9 +20,9 @@ extension CueStore {
   private func upsertSessionRows(_ batch: [SessionUpsert], host: String) throws {
     let assignments = IndexedSession.columns.names.dropFirst().map { "\($0) = excluded.\($0)" }.joined(separator: ", ")
     let placeholders = (IndexedSession.columns.names + ["checkpoint"]).map { _ in "?" }.joined(separator: ", ")
-    let bound = try boundDirectories()
+    let bound = try boundDirectories(), agents = try macAgents(on: host)
     for item in batch {
-      try writeSessionHistory(item.session, host: host, bound: bound)
+      try writeSessionHistory(item.session, host: host, bound: bound, agents: agents)
       if let transcript = item.transcript { try applyTranscript(transcript) }
       try db.run(
         """
@@ -59,8 +59,8 @@ extension CueStore {
         [host, WorkState.ended.rawValue, WorkState.interrupted.rawValue, agent.rawValue])
       let unrecorded = try select(
         IndexedSession.self, where: "NOT EXISTS (SELECT 1 FROM piSessionStates s WHERE s.sessionID = piSessions.id)")
-      let bound = try boundDirectories()
-      for session in unrecorded { try writeSessionHistory(session, host: host, bound: bound) }
+      let bound = try boundDirectories(), agents = try macAgents(on: host)
+      for session in unrecorded { try writeSessionHistory(session, host: host, bound: bound, agents: agents) }
       return stale.count
     }
   }
@@ -82,14 +82,14 @@ extension CueStore {
 
   public func indexedSession(_ id: String) throws -> IndexedSession? { try find(IndexedSession.self, id) }
 
-  private func writeSessionHistory(_ session: IndexedSession, host: String, bound: [BoundDirectory]) throws {
+  private func writeSessionHistory(_ session: IndexedSession, host: String, bound: [BoundDirectory], agents: MacAgents) throws {
     let id = SessionState.recordID(sessionID: session.id)
     let cwd = URL(filePath: session.cwd, directoryHint: .isDirectory)
     let folder = Self.folderName(ofWorkingDirectory: session.cwd)
     let title = session.title.isEmpty ? (session.cwd.isEmpty ? "" : cwd.lastPathComponent) : session.title
     let projectID = session.cwd.isEmpty ? nil : Self.projectID(containing: cwd, in: bound)
     let now = stamp
-    let model = session.model.map { ModelOption(key: $0, name: "", thinkingLevels: []) }
+    let model = session.model.map { agents.agent(session.agent)?.models.option($0) ?? ModelOption(key: $0, name: "", thinkingLevels: []) }
     guard let existing = try find(SessionState.self, id) else {
       _ = try insert(SessionState(
         id: id, sessionID: session.id, hostID: host, title: title, projectID: projectID, state: .known(.ended), detail: nil,
@@ -107,7 +107,7 @@ extension CueStore {
       WHERE id = ?6 AND (title IS NOT ?1 OR folder IS NOT ?2 OR projectID IS NOT ?3 OR stateSince < ?4
         OR (?7 IS NOT NULL AND NOT \(sameModel)) OR (?10 IS NOT NULL AND thinking IS NOT ?10))
       """,
-      [title, folder, projectID, session.lastActivityAt, now, id, model.map(JSONColumn.encode), session.model?.provider, session.model?.id, session.thinking])
+      [title, folder, projectID, session.lastActivityAt, now, id, model.map(JSONColumn.encode), model?.key.provider, model?.key.id, session.thinking])
   }
 }
 

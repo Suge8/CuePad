@@ -9,7 +9,7 @@ const zh = {
 	privacyPath: '/zh/privacy',
 	switchLabel: 'English',
 	meta: {
-		title: 'CuePad：说一句，Cue 替你盯到做完',
+		title: '在 CuePad 说一句，Cue 替你盯到做完',
 		description:
 			'Mac、iPhone、iPad 上的原生 Agent 笔记本。对 Cue 说一句，它交给你已经装好的 Claude Code、Codex 等去做，盯到做完，只把要你拿主意的事带回来。'
 	},
@@ -126,7 +126,7 @@ const zh = {
 	},
 	end: {
 		title: '去睡吧，Cue 醒着。',
-		sub: '下载 Mac 版，对 Cue 说第一句话。'
+		sub: '装上 CuePad，对 Cue 说第一句话。'
 	},
 	footer: {
 		license: 'Apache 2.0 开源',
@@ -147,7 +147,7 @@ const en: Copy = {
 	privacyPath: '/privacy',
 	switchLabel: '中文',
 	meta: {
-		title: 'CuePad: say it once, Cue sees it through',
+		title: 'Say it once in CuePad. Cue sees it through',
 		description:
 			'A native notebook for coding agents on Mac, iPhone and iPad. Tell Cue what you want; it hands the work to the Claude Code, Codex or other agent you already use and keeps it moving until it’s done.'
 	},
@@ -264,7 +264,7 @@ const en: Copy = {
 	},
 	end: {
 		title: 'Go to sleep. Cue’s up.',
-		sub: 'Download for Mac and say your first sentence to Cue.'
+		sub: 'Get CuePad and say your first sentence to Cue.'
 	},
 	footer: {
 		license: 'Open source, Apache 2.0',

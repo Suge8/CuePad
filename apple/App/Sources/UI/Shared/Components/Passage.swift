@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 一段正文的字与每个字的位置。字的序号按 `Paragraphs` 排出的一个个 `Text` 各从 0 数起。
+/// 一段正文的字与每个字的位置。`Paragraphs` 排成几个 `Text` 都行，按顺序给。
 struct Passage {
     struct Glyph {
         let at: Int
@@ -19,10 +19,11 @@ struct Passage {
 
     init(_ styled: AttributedString, _ layouts: [(layout: Text.Layout, origin: CGPoint)]) {
         text = String(styled.characters) as NSString
-        let starts = Paragraphs.textStarts(styled)
-        for (index, (start, (layout, origin))) in zip(starts, layouts).enumerated() {
-            let contentsEnd = index + 1 < starts.count ? starts[index + 1] - 1 : text.length
-            for line in layout {
+        let starts = Paragraphs.starts(styled)
+        var paragraph = -1
+        for (layout, origin) in layouts {
+            for (line, index, _, _) in layout.numbered(after: &paragraph) where index < starts.count {
+                let start = starts[index], contentsEnd = index + 1 < starts.count ? starts[index + 1] - 1 : text.length
                 let glyphs = line.flatMap { run in
                     run.compactMap { slice in
                         slice.characterIndices.first.map { Glyph(at: min(start + $0.offset, contentsEnd), rect: slice.typographicBounds.rect.offsetBy(dx: origin.x, dy: origin.y)) }

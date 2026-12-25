@@ -13,7 +13,7 @@ public enum CodexAccessError: Error, Equatable {
     case notInstalled
     /// Codex 没登录，或登的不是 ChatGPT 账号（API Key 用不了订阅的语音）
     case signedOut
-    /// `AgentTimeouts.probe` 内没给出登录：起不来或不回话，例如卡在 macOS 等人确认的"是否打开"提示上（实测一卡就是一个多小时）
+    /// `AgentTimeouts.credentials` 内没给出登录：起不来或不回话，例如卡在 macOS 等人确认的"是否打开"提示上（实测一卡就是一个多小时）
     case unresponsive
 }
 
@@ -23,7 +23,7 @@ extension AgentIntegration {
         CodexRuntime.log.notice("Codex credentials: start")
         do {
             guard let executable else { throw CodexAccessError.notInstalled }
-            let access = try await withDeadline(AgentTimeouts.probe, orThrow: CodexAccessError.unresponsive) { @MainActor in
+            let access = try await withDeadline(AgentTimeouts.credentials, orThrow: CodexAccessError.unresponsive) { @MainActor in
                 let locator = await locate()
                 let rpc = try await CodexRPC.launch(executable, environment: locator.environment(launching: executable, overrides: paths.launchEnvironment(of: .codex)))
                 let status = try await withStopped(rpc, stop: { await $0.shutdown() }) { try await $0.call("getAuthStatus", ["includeToken": true, "refreshToken": false]) }
