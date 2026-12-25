@@ -40,8 +40,7 @@ extension CueStore {
       let kind = try launchAgent(agent, on: host)
       let key = try model.map { try cueModelKey($0, of: kind, host: host) }
       let launch = LaunchRequest(
-        project: project, prompt: content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : content, token: UUID().uuidString,
-        agent: kind, model: key, thinking: thinking)
+        project: project, prompt: content, token: UUID().uuidString, agent: kind, model: key, thinking: thinking)
       return try requestLaunch(launch, title: plan.name ?? "", on: host, card: card.id, cue: cue)
     }
   }
