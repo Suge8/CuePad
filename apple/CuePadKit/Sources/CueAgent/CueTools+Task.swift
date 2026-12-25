@@ -43,8 +43,7 @@ extension CueTools {
       }
     case .stop:
       let target = try await speaker(args)
-      _ = try await store.stopSession(target.session, host: try await host(), cue: true)
-      return .ok("已请\(target.label)停下这一轮。（\(target.short)）")
+      return try await stopped(try await store.stopSession(target.session, host: try await host(), cue: true), target)
     case .leave:
       _ = try await host()
       let target = try await speaker(args)

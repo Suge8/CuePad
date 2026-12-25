@@ -57,10 +57,36 @@ extension CueTools {
     }
   }
 
+  /// Pi 收到停止就回受理，会话随后才停：看会话自己停没停，不看请求办成没有。
+  func stopped(_ request: DeliveryRequest, _ target: (session: String, card: UUID?, label: String, short: String)) async throws -> Result {
+    let halted = try await within(request) { [store] in
+      let halts = store.observe { store -> Halt in
+        if let state = try store.sessionState(target.session)?.state, !state.isWorking { return .stopped }
+        guard let latest = try store.latest(of: request), !latest.isOpen, latest.status != .known(.succeeded) else { return .running }
+        return .failed(latest.reason?.text ?? DeliveryRequest.unexplainedFailure)
+      }
+      for try await halt in halts where halt != .running { return halt }
+      throw CancellationError()
+    }
+    switch halted {
+    case .stopped: return .ok("\(target.label)的这一轮停下了。（\(target.short)）")
+    case .failed(let reason): return Result(text: "没能停下\(target.label)的这一轮：\(reason)（\(target.short)）", isError: true)
+    case .running, nil: return .ok("已请\(target.label)停下这一轮，还没停。（\(target.short)）")
+    }
+  }
+
+  private enum Halt: Equatable { case running, stopped, failed(String) }
+
   private func settled(_ request: DeliveryRequest) async throws -> DeliveryRequest {
+    if let done = try await within(request, { [store] in try await store.outcome(of: request) }) { return done }
+    return try await store.latest(of: request) ?? request
+  }
+
+  /// 从请求写下起至多等 `wait` 秒，没等到是 nil。
+  private func within<T: Sendable>(_ request: DeliveryRequest, _ outcome: @escaping @Sendable () async throws -> T) async throws -> T? {
     let left = request.createdAt.addingTimeInterval(wait).timeIntervalSinceNow
-    let done = try await withThrowingTaskGroup(of: DeliveryRequest?.self) { group in
-      group.addTask { [store] in try await store.outcome(of: request) }
+    return try await withThrowingTaskGroup(of: T?.self) { group in
+      group.addTask { try await outcome() }
       group.addTask {
         if left > 0 { try await Task.sleep(for: .seconds(left)) }
         return nil
@@ -68,8 +94,6 @@ extension CueTools {
       defer { group.cancelAll() }
       return try await group.next() ?? nil
     }
-    if let done { return done }
-    return try await store.latest(of: request) ?? request
   }
 
   private func config(_ args: Args, of session: String, host: String) async throws -> SessionConfig? {
