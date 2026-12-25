@@ -20636,7 +20636,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left %@ for you"
+            "value" : "Left for you: %@"
           }
         },
         "zh-Hans" : {
