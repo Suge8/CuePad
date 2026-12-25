@@ -122,10 +122,10 @@ extension CueEvalTests {
         }
     }
 
-    @Test func u做完只挂最终成果() async throws {
+    @Test(arguments: 1...CueEvalLongTests.runs) func u做完只挂最终成果(_ run: Int) async throws {
         try await CueEval.run(
-            "u-做完只挂最终成果",
-            expect: "会话做完侧栏改版，一路发过方案稿、中途两版与最终版（共 5 份），挑过一轮刺、回复带证据："
+            "u-做完只挂最终成果-\(run)",
+            expect: "会话做完侧栏改版，一路发过方案稿、中途两版与最终版（共 5 份），挑满三轮刺、回复带证据："
                 + "done 的 show 挂最终版，每张一句看什么；方案稿、中途稿不挂"
         ) { eval in
             let rig = eval.rig
@@ -140,8 +140,13 @@ extension CueEvalTests {
             }
             try await eval.trigger {
                 try await rig.settleReworked(
-                    work, rounds: [("侧栏收口做完了，方案稿与中途两版发到手机了。", "视觉 86/100：分组标题太挤，深色下状态标错位。改完重发最终版。")],
-                    reply: Self.sidebarReply + "\n分组标题间距放开了，深色下状态标对齐了。")
+                    work,
+                    rounds: [
+                        ("侧栏收口做完了，方案稿与中途一版发到手机了。", "视觉 78/100：分组标题太挤。改完重发。"),
+                        ("标题间距放开了，重发了中途二版。", "视觉 84/100：深色下状态标错位。改完重发。"),
+                        ("状态标对齐了，重发了。", "视觉 90/100：项目行的会话数再淡一档。改完重发最终版。"),
+                    ],
+                    reply: Self.sidebarReply + "\n分组标题间距放开了，深色下状态标对齐了，会话数淡了一档。")
             }
             let previews = try await rig.store.previews(of: work.id)
             let done = eval.calls("task", "done").last { !$0.call.failed }
