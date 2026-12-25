@@ -136,21 +136,22 @@ struct CueActivityTests {
         #expect(now.first?.title == "等了二十分钟的" && now.items.map(\.name) == waiting.map(\.name.title), "\(now.items.map(\.name))")
     }
 
-    @Test func 出错与被打断留给你的_岛上照实说_不写成新回复() async throws {
+    @Test func 出错_被打断_一句没说就停下留给你的_岛上照实说_不写成新回复() async throws {
         let recorder = try await rig.runtimeRecorder(on: "mac-a")
         _ = try await store.updateCueProfile {
             $0.hostID = "mac-cue"
             $0.enabledAt = .now
         }
         _ = try await rig.runtimeRecorder(on: "mac-cue")
-        for (id, state, failure) in [("quota", WorkState.error, FailureKind?.some(.quota)), ("cut", .interrupted, nil)] {
-            try await recorder.update(sessionID: id, state: .thinking, title: id)
+        for (id, state, failure) in [("quota", WorkState.error, FailureKind?.some(.quota)), ("cut", .interrupted, nil), ("halt", .settled, nil)] {
+            try await recorder.update(sessionID: id, state: .thinking, title: id, turnStartedAt: .now)
             try await store.bindSession(id, to: store.createTask(id).id)
             try await recorder.update(sessionID: id, state: state, failure: failure)
         }
+        try await store.writeTranscript(SessionTranscript(sessionID: "halt", messages: [], recap: Recap(lastPrompt: "跑", lastReply: "", answeredAt: .now)))
         let sent = try JSONEncoder().encode(try ActivityPush.fitted(CueActivityState(now: try await island())))
         let shown = try JSONDecoder().decode(CueActivityState.self, from: sent).now
-        #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["quota": "达到用量限制", "cut": "被打断"])
+        #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["quota": "达到用量限制", "cut": "被打断", "halt": "已停下"])
     }
 
     /// 以后的 Mac 不再算、不再发子代理数（没有界面读它）：装着这一版的手机照样解得出。

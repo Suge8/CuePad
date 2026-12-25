@@ -157,7 +157,7 @@ public enum CueEnvelope {
     } else if let detail = change.detail, !detail.isEmpty {
       text += "：\(clip(detail, 120))"
     }
-    if reply, let reply = change.recap?.lastReply { text += " · 回复：\(clip(reply, 160))" }
+    if reply, let reply = change.recap?.lastReply, !reply.isEmpty { text += " · 回复：\(clip(reply, 160))" }
     return text
   }
 
