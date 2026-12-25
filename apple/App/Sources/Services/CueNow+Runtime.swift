@@ -88,9 +88,6 @@ nonisolated struct RuntimeTimeline {
     var workSlots: [Int: Int] = [:]
     var shownIDs: [Int: String] = [:]
 
-    /// 排队中的转交这么久没有更新就当作没人接、送达未确认。
-    static let unclaimedLimit: TimeInterval = 3 * 60
-
     init(_ digest: CueDigest, at moment: Speech.Moment) {
         let source = digest.tally
         tally = CueNow.Tally()
@@ -110,9 +107,7 @@ nonisolated struct RuntimeTimeline {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
                 entry.pending += 1
-                let unclaimed = request.modifiedAt + Self.unclaimedLimit
-                let due = min(Speech.deadline(request) ?? unclaimed, unclaimed)
-                events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1))
+                if let due = Speech.deadline(request) { events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1)) }
             }
             for session in states {
                 let status = SessionShown(session).status
