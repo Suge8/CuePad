@@ -1,7 +1,8 @@
 name: Swift
 
 # 合并进主干后的兜底：与本机同一个入口 apple/scripts/xc.sh，各段各占一台干净的 runner 冷编译，真 Agent 用例跑全量。
-# PR 不在这里跑：合并前的门是本机的 xc.sh signoff（signoff.sh 头注释）。发布只认这里全绿的提交（release-context.py 的 verified）；全绿后 release.yml 接着发 Mac 版。
+# PR 不在这里跑：合并前的门在本机（xc.sh land，gate.py）。GitHub 给个人账号的 macOS runner 是 3 核、同时最多 5 台，同样几项一遍要 35 分钟上下。
+# 发布只认这里全绿的提交（release-context.py 的 verified）；全绿后 release.yml 接着发 Mac 版。
 # runner 标签 xcode-27：actions/runner-images 的 macOS 27 镜像（Xcode 27.0 与 iOS 27.0 模拟器 iPhone 17 都在）。
 # CloudKit 真同步、推送、后台与签名只能在设备上验，这里只跑替身。
 on:
@@ -32,7 +33,7 @@ jobs:
           - { name: check, args: check }
           - { name: test kit, args: test kit }
           - { name: test mac, args: test mac }
-          # App 测试目标的全量：只在 iOS 编的用例（#if os(iOS)）签核的 test mac 跑不到，只有这里跑，点名几个套件会漏掉其余的（#321 就是这样没人看到）。
+          # App 测试目标的全量：只在 iOS 编的用例（#if os(iOS)）test mac 跑不到，点名几个套件会漏掉其余的（#321 就是这样没人看到）。
           # 不带 CuePadKit：Kit 在 test kit 里跑过。模拟器开机约 7 分钟、编译约 12 分钟，用例本身约 4 分钟；模拟器在高负载的 runner 上会开不起来，红在开机那步的不是代码
           - { name: test ios, args: test ios -only-testing:CuePadTests }
           # 长跑：和上一遍全绿的提交新旧交替各量一次（xc.sh help 的 perf soak）。比的是同一台 runner 上的两份构建，不写死这台机器的数
@@ -43,9 +44,9 @@ jobs:
       TEST_RUNNER_PATH: /opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
       # 钉住的 Agent 缺一家就红，不跳过（PinnedAgent.fullMatrix）
       TEST_RUNNER_CUEPAD_AGENT_MATRIX: full
-      # 真 Agent 用例跑全量（RealAgents.swift）；本机的签核只跑每家的冒烟
+      # 真 Agent 用例跑全量（RealAgents.swift）
       TEST_RUNNER_CUEPAD_AGENT_TESTS: all
-      # check 里 Mac 那遍不带 DEBUG 的编译用正式版的 Release 配置（_build.sh 的 release_build）
+      # check 里 Mac 那遍不带 DEBUG 的编译（xc.sh build release）用正式版的 Release 配置
       CUEPAD_RELEASE_CONFIGURATION: Release
       # 任务时限（_lock.sh 的 HOLD_LIMIT，缺省 30 分钟是按本机定的）：这里冷编 check 常到 33 分钟，放到 44 分钟，仍在这一步的 45 分钟之内，超时由脚本报出停在哪
       CUEPAD_HOLD_LIMIT: 2640
@@ -56,7 +57,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - uses: ./.github/actions/xcode
-      # 上一遍全绿之后没动 apple/、relay/ 与本文件的（文档、设计稿、落地页）只跑 lint，同本机签核的口径（signoff.sh）。
+      # 上一遍全绿之后没动 apple/、relay/ 与本文件的（文档、设计稿、落地页）只跑 lint，同 gate.py 的口径。
       # 比的是上一遍全绿的提交而不是上一次推送：排着的一遍会被后来的合并顶掉，被顶掉的那次改动要算进来
       - id: scope
         env:
@@ -90,5 +91,5 @@ jobs:
         if: always()
         with:
           name: logs-${{ strategy.job-index }}
-          path: apple/.derived/test.log
+          path: apple/.derived/test-*.log
           if-no-files-found: ignore

@@ -236,7 +236,7 @@ struct AskTests {
             $0?.lastReply == "我也说完了" && $0?.answered == true && $0?.askedBy == nil && $0?.state == .known(.settled)
         }
         _ = try await eventually(services.store, { try $0.sessionsAwaitingReply().map(\.sessionID) }) { $0.contains("mine") }
-        #expect(try await settledChanges(of: "pushed") == 1, "他开的一轮照常交给 Cue")
+        try await eventually("他开的一轮照常交给 Cue") { try await settledChanges(of: "pushed") == 1 }
     }
 }
 #endif

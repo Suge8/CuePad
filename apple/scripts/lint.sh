@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 源码约束检查：规则多是"某写法只准出现在白名单路径里"（forbid），另有调试目录的整文件门；命中就列出位置、原因与该用什么，退出 1。
 # 用法：lint.sh [--staged]   默认查工作区；--staged 查暂存区里的内容（提交钩子用，结论对应实际提交）。xc.sh check 跑默认模式。
-# 只扫 App 与 CuePadKit 的 Swift（另查测试方案不开并行），// 之后的注释不算；另查落地页的色令牌与色板同值、Pi 桥扩展与 Swift 的两份副本一致，与扩展改了升没升版本（只在默认模式）。
+# 只扫 App 与 CuePadKit 的 Swift，// 之后的注释不算；另查落地页的色令牌与色板同值、Pi 桥扩展与 Swift 的两份副本一致，与扩展改了升没升版本（只在默认模式）。
 # forbid 的规则清单在 lint_forbid.sh。每条规则的原因与替代只写在它的报错里；新规则先在一个真实违规（历史提交或临时注入）上证明会红再加。
 set -euo pipefail
 scripts="$(cd "$(dirname "$0")" && pwd)"
@@ -11,7 +11,7 @@ if [ "${1:-}" = --staged ]; then
   # git 命令在检出根目录跑：钩子里设了 GIT_DIR，git 把当前目录当检出根
   staged="$(mktemp -d)"
   trap 'rm -rf "$staged"' EXIT
-  git ls-files -z -- 'apple/App/*.swift' 'apple/CuePadKit/*.swift' 'apple/CuePadKit/*.ts' 'apple/*.xcscheme' 'apple/*.xctestplan' landing/src/styles/base.css apple/App/Sources/Assets.xcassets/AccentColor.colorset/Contents.json | git checkout-index -z --stdin --prefix="$staged/"
+  git ls-files -z -- 'apple/App/*.swift' 'apple/CuePadKit/*.swift' 'apple/CuePadKit/*.ts' landing/src/styles/base.css apple/App/Sources/Assets.xcassets/AccentColor.colorset/Contents.json | git checkout-index -z --stdin --prefix="$staged/"
   cd "$staged"
 fi
 cd apple
@@ -45,16 +45,8 @@ if [ "$rc" = 0 ]; then
   status=1
 fi
 
-# 测试方案与测试计划不开并行
-hits="$(rg --line-number --no-heading --glob '*.xcscheme' --glob '*.xctestplan' -e 'parallelizable\s*=\s*"YES"' -e '"parallelizable"\s*:\s*true' -- CuePad.xcodeproj App)" && rc=0 || rc=$?
-[ "$rc" -le 1 ] || exit "$rc"
-if [ "$rc" = 0 ]; then
-  printf '%s\n  → 测试不开并行：iOS 的 TestApp 共用一块剪贴板（TestSupport.swift 的 sharedPasteboard，为什么不能每条用例各建各删见那里与 #589），并行跑时写剪贴板的用例互相覆盖。要并行，先把写剪贴板的用例收进同一个 .serialized 的套件\n\n' "$hits"
-  status=1
-fi
-
 # 变量名后面紧跟全角字要写成 ${名字}：系统自带的 bash 3.2 在 UTF-8 语言设置下把那个字读进变量名，报 unbound variable
-# （land.sh 该说"主干是红的"时只报了这个）；暂存区副本里没有 scripts
+# （land 该说"主干是红的"时只报了这个）；暂存区副本里没有 scripts
 if [ "${1:-}" != --staged ]; then
   hits="$(rg --pcre2 --line-number --no-heading --type sh -e '^(?!\s*#).*\$[A-Za-z_]\w*[^\x00-\x7F]' -- scripts)" && rc=0 || rc=$?
   [ "$rc" -le 1 ] || exit "$rc"

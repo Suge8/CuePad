@@ -6,7 +6,7 @@ import Testing
 @testable import CueBridge
 
 @MainActor
-@Suite(RealAgents.needs(.opencode), RealAgents.tiered, .serialized, .timeLimit(.minutes(10)))
+@Suite(RealAgents.needs(.opencode), RealAgents.tiered, .timeLimit(.minutes(10)))
 struct RealOpenCodeTests {
     func session(_ bridge: Bridge) -> Session? { bridge.sessions.first { $0.agent == .opencode } }
 

@@ -43,7 +43,8 @@ struct RealAskTests {
             #expect(read["status"] as? String == "answered" && read["reply"] as? String == answer && read["session"] as? String == peer, "\(read)")
             let asked = try #require(rig.model.requests.last { !$0.isTitle && $0.prompt.hasSuffix("\n\(question)") })
             let name = try #require(try await rig.store.sessionNames([asker])[asker])
-            #expect(asked.prompt.hasPrefix("［同伴的询问］会话「\(name)」"), "交给对方的话前面说明是哪条会话问的：\(asked.prompt)")
+            // 自动起的名可能在问出去之后才换上
+            #expect([start, name].contains { asked.prompt.hasPrefix("［同伴的询问］会话「\($0)」") }, "交给对方的话前面说明是哪条会话问的：\(asked.prompt)")
             let said = try await rig.store.chatMessages(of: peer).filter { $0.role == .known(.user) }
             let origins = try await rig.store.deliveryOrigins(among: said.compactMap(\.deliveryID))
             #expect(said.last?.text == question && said.last?.origin(origins)?.asker == asker, "对话里是问的原话，标着谁问的")

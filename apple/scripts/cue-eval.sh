@@ -14,8 +14,8 @@ set -euo pipefail
 mode=$1 out=$2; shift 2
 runtime=${CUEPAD_CUE_EVAL_RUNTIME:-claude} extra=()
 case $mode in
-  short) suite=CueEvalTests limit=900 extra=(-parallel-testing-enabled YES) ;;
-  long) suite=CueEvalLongTests limit=3600 extra=(-parallel-testing-enabled YES)
+  short) suite=CueEvalTests limit=900 ;;
+  long) suite=CueEvalLongTests limit=3600
     export TEST_RUNNER_CUEPAD_CUE_EVAL_RUNS=${CUEPAD_CUE_EVAL_RUNS:-2} ;;
   days) suite=CueEvalDaysTests limit=1700 ;;
   failover) suite=CueEvalFailoverTests limit=900 runtime=${CUEPAD_CUE_EVAL_RUNTIME:-codex} ;;

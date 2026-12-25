@@ -87,7 +87,7 @@ extension CueTools {
 
   /// 从请求写下起至多等 `wait` 秒，没等到是 nil。
   private func within<T: Sendable>(_ request: DeliveryRequest, _ outcome: @escaping @Sendable () async throws -> T) async throws -> T? {
-    let left = request.createdAt.addingTimeInterval(wait).timeIntervalSinceNow
+    let left = wait - store.timing.now().timeIntervalSince(request.createdAt)
     return try await withThrowingTaskGroup(of: T?.self) { group in
       group.addTask { try await outcome() }
       group.addTask {

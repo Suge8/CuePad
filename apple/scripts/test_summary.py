@@ -1,129 +1,147 @@
 #!/usr/bin/env python3
-"""xc.sh test 收尾时给 Agent 看的一页结论。用法：test_summary.py <完整日志> <xc.sh test 的退出码>
+"""xc.sh test 的结果，只读结果包，不从日志里认：每个产物目录里 run.xcresult 是这一遍，again.xcresult 是整套跑红了之后只重跑红的那一遍（_test.sh）。
+用法：test_summary.py page <完整日志> <xcodebuild 的退出码> <平台> <产物目录…>   收尾的一页结论；xc.sh test 的退出码就是它的
+      test_summary.py red <结果包>                                              红的用例，一行一个 -only-testing 参数
 
-读完整日志（xcodebuild 的原始输出，一次调用里 Kit 与 App 两段都在里面），不改退出码；并行跑的日志里没有结果，改读日志末尾点名的结果包。分两家数：
-- Swift Testing：`✔/✘ Test run with N tests …`（有已知问题 `withKnownIssue` 时这类行以 `━` 开头） 给总数，`✘ Test … failed after`、`➜ Test … skipped`（用例里 `Test.cancel` 的是 `➜ Test … was cancelled after`）给失败与跳过；
-- XCTest：每个测试包收尾的 `Test Suite 'All tests'|'Selected tests'` 后一行 `Executed N tests, with … skipped and … failures`。
-钉住的 Agent 没装时它的用例跳过、原因里带「未覆盖：」（CueTestSupport 的 PinnedAgent）：单列成「没跑、不算通过的」，不混进普通的跳过。
-按家参数化的用例跳过的那一例（`Test.cancel`）日志里没有任何一行，汇总把整个用例算通过：所以跑过真 Agent 用例时另列没装的家（agents.py status）。
-用例的耗时取 `passed after`（Swift Testing，参数化的取汇总行，不取每个参数一行）与 `passed (x seconds)`（XCTest）。"""
+重跑过的按重跑的算，重跑才绿的是偶发，单列。点名的一条也没对上时 xcodebuild 照样报成功：这里改成失败（退出码 NO_MATCH）。
+结论另写一份给程序读，在日志旁边、同名的 .json（gate.py 读它）：red 是只重跑红的那部分的 xc.sh 参数 run 与原因 why，没有红的为空；flaky 是偶发的用例与原因。
+钉住的 Agent 没装时它的用例跳过、原因里带「未覆盖：」（CueTestSupport 的 PinnedAgent）：单列成「没跑、不算通过的」，不混进普通的跳过。"""
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 
-log_path, status = sys.argv[1], int(sys.argv[2])
-# xcodebuild 插进输出的屏障字样（XCTestOutputBarrier）有时整段或被切开的一截落在结果行前面：去掉，结果行才认得出
-barrier = lambda line: line[m.end():] if (m := re.match(r"[A-Za-z]+(?=[✔✘━➜◇↳] )", line)) and m[0] in "XCTestOutputBarrier" else line
-lines = [barrier(l.replace("\u200b", "").rstrip("\n")) for l in open(log_path, encoding="utf-8", errors="replace")]
-# 输出被切开时，原因里的中文有时以八进制转义的字节出来（"未覆\347\233\226"）：还原成字，「未覆盖：」才认得出
-octal = lambda text: re.sub(r"(?:\\[0-7]{3})+", lambda m: bytes(int(b, 8) for b in m[0].split("\\")[1:]).decode("utf-8", "replace"), text)
+SHOWN = 10
+NO_MATCH = 5
 
-st_total = st_failed = st_skipped = xc_total = xc_failed = xc_skipped = 0
-failed_names, durations = set(), []
-skipped, skip_suites = [], defaultdict(list)  # 跳过的按行数：不同套件里有同名的用例
-first_failure = None
-runtime_warnings = Counter()
-expect_executed = False
 
-for i, line in enumerate(lines):
-    if m := re.match(r"[✔✘━] Test run with (\d+) tests? ", line):
-        st_total += int(m[1])
-    elif m := re.match(r"✘ Test (.+?) failed after ", line):
-        failed_names.add(m[1])
-    elif m := re.match(r'➜ Test (.+?) (?:skipped|was cancelled after [\d.]+ seconds): "(.*)"$', line):
-        skipped.append((m[1], octal(m[2])))
-    elif m := re.match(r'➜ Suite (.+?) skipped: "(.*)"$', line):
-        skip_suites[octal(m[2])].append(m[1])
-    elif m := re.match(r"[✔━] Test (.+) passed after ([\d.]+) seconds", line):
-        if not re.search(r" with \d+ arguments? ", m[1]):
-            durations.append((float(m[2]), m[1]))
-    elif m := re.match(r"Test Case '-\[(\S+) (\S+)\]' passed \(([\d.]+) seconds\)", line):
-        durations.append((float(m[3]), f"{m[1]}.{m[2]}"))
-    elif re.match(r"Test Suite '(All tests|Selected tests)' (passed|failed) at", line):
-        expect_executed = True
-    elif expect_executed and (m := re.match(r"\s+Executed (\d+) tests?, with (?:(\d+) tests? skipped and )?(\d+) failures?", line)):
-        expect_executed = False
-        xc_total += int(m[1]); xc_skipped += int(m[2] or 0); xc_failed += int(m[3])
-    elif m := re.match(r"(Thread Performance Checker|Main Thread Checker)", line):
-        runtime_warnings[m[1]] += 1
+@dataclass
+class Case:
+    only: str  # -only-testing 认的写法：测试目标/套件/函数；整个测试包没跑起来的只有测试目标
+    argument: str  # 带参数的用例是哪一个参数，没有为空
+    result: str  # Passed、Failed、Skipped、Expected Failure
+    why: list  # 红的原因（带文件与行），或跳过的原因
+    seconds: float
 
-    if first_failure is None:
-        if m := re.match(r"✘ Test (.+?) recorded an issue(?: with \d+ arguments? (.+?))? at (\S+?:\d+):\d+: (.*)$", line):
-            detail = [d for d in lines[i + 1:i + 6] if d.startswith("↳ ")]
-            name = m[1] + (f"（参数 {m[2]}）" if m[2] else "")
-            first_failure = (name, m[3], [m[4], *detail])
-        elif m := re.match(r"(\S+\.swift:\d+): error: -\[(\S+) (\S+)\] : (.*)$", line):
-            first_failure = (f"{m[2]}.{m[3]}", m[1], [m[4]])
-        elif "Time limit was exceeded" in line:
-            first_failure = ("超时", "", [line.strip()])
+    @property
+    def name(self):
+        return (self.only.partition("/")[2] or f"{self.only} 整个没跑起来") + (f"（参数 {self.argument}）" if self.argument else "")
 
-# 并行跑（-parallel-testing-enabled YES，如 cue-eval.sh）时日志里每条用例只有一行 Test case '…' passed/failed on '…'，没有汇总，也没有失败的原因：
-# 数与首个失败只有结果包里有
-bundle = next((l.strip() for l in reversed(lines) if l.strip().endswith(".xcresult")), None)
-results = None
-if bundle and any(re.match(r"Test case '.+' (passed|failed|skipped) on ", l) for l in lines):
-    read = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", bundle], capture_output=True, text=True)
-    if read.returncode == 0:
-        results = json.loads(read.stdout)
+    def reran(self, other):
+        """other 是重跑时的这一条（重跑整个测试包的，包里每条都是）"""
+        return other.only == self.only and self.argument in ("", other.argument) or other.only.startswith(self.only + "/")
+
+
+def inside(node, kind):
+    """node 底下所有 kind 类的结点"""
+    for child in node.get("children", []):
+        if child["nodeType"] == kind:
+            yield child
+        yield from inside(child, kind)
+
+
+def reason(message):
+    at = message.get("sourceLocation")
+    return message["name"] + (f"（{at['filePath'].rsplit('/', 1)[-1]}:{at['lineNumber']}）" if at else "")
+
+
+def load(bundle):
+    """一个结果包里的全部用例，带参数的一个参数一条"""
+    if not os.path.exists(bundle):
+        return []
+    tests = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", bundle], capture_output=True, text=True, check=True)
+    cases = []
+    for plan in json.loads(tests.stdout)["testNodes"]:
+        for target in plan.get("children", []):
+            # 测试包没跑起来、半路连不上时，Xcode 记成 System Failures 套件里的一条，名字是句话，点不了名
+            broken = [test for suite in target.get("children", []) if suite["name"] == "System Failures" for test in inside(suite, "Test Case")]
+            for test in inside(target, "Test Case"):
+                only = target["name"] if test in broken else f"{target['name']}/{test['nodeIdentifier']}"
+                for variant in list(inside(test, "Arguments")) or [test]:
+                    why = [m["name"].split(": ", 1)[-1] for m in inside(variant, "Skip Message")] if variant["result"] == "Skipped" else \
+                        list(dict.fromkeys(reason(m) for m in inside(variant, "Failure Message")))
+                    cases.append(Case(only, variant["name"] if variant is not test else "",
+                                      variant["result"], why, test.get("durationInSeconds", 0)))
+    return cases
+
+
+def read(directories):
+    """(每条用例最后的结果, 头一遍红、重跑没红的)"""
+    cases, flaky = [], []
+    for directory in directories:
+        first, again = load(f"{directory}/run.xcresult"), load(f"{directory}/again.xcresult")
+        for case in first:
+            redone = [c for c in again if case.reran(c)]
+            if not redone:
+                cases.append(case)
+            elif case.result == "Failed" and all(c.result != "Failed" for c in redone):
+                flaky.append(case)
+        cases += again
+    return cases, flaky
+
+
+def rerun(cases, platform):
+    """只重跑这几条的 xc.sh 参数"""
+    return ["test", platform, *(f"-only-testing:{only}" for only in dict.fromkeys(c.only for c in cases))]
+
+
+def listing(cases):
+    """按原因归到一起（测试宿主崩一次，它名下的用例全带同一条原因），每条原因列几个用例"""
+    grouped = defaultdict(list)
+    for case in cases:
+        grouped["\n".join(case.why)].append(case.name)
+    lines = []
+    for why, names in list(grouped.items())[:SHOWN]:
+        lines += [f"  ✘ {'、'.join(names[:3])}{f' 等 {len(names)} 条' if len(names) > 3 else ''}", *(f"      {line}" for line in why.splitlines()[:12])]
+    return lines + ([f"  还有 {len(grouped) - SHOWN} 种原因，见完整日志"] if len(grouped) > SHOWN else [])
+
+
+def page(path, status, platform, directories):
+    log, (cases, flaky) = open(path, encoding="utf-8", errors="replace").read(), read(directories)
+    counts, red = Counter(c.result for c in cases), [c for c in cases if c.result == "Failed"]
+    with open(f"{os.path.splitext(path)[0]}.json", "w") as report:
+        json.dump({"red": {"run": rerun(red, platform), "why": "\n".join(listing(red))} if red else None, "flaky": listing(flaky)}, report, ensure_ascii=False)
+    missed = status == 0 and not cases
+    print(f"\n── 测试结论：{'未通过' if status or missed else '通过'}（退出码 {status}）──")
+    if missed:
+        print("-only-testing 一条测试也没对上：Swift Testing 写 <测试目标>/<Suite 类型名>/<函数名>()，用例所在的类型以源码为准")
+        return NO_MATCH
+    if not cases:
+        print("没有任何用例的结果：多半是编译失败或没跑起来，看上面的错误；完整日志：" + path)
+        return status
+    print(f"通过 {counts['Passed'] + counts['Expected Failure']}  失败 {len(red)}  跳过 {counts['Skipped']}（带参数的一个参数算一条）")
+    if red:
+        print("红的：", *listing(red), "只重跑这几条：apple/scripts/xc.sh " + shlex.join(rerun(red, platform)), sep="\n")
+    elif status:
+        crash = re.search(r"(?:\S+:\d+: )?Fatal error: .*", log)
+        print(f"测试宿主崩了：{crash[0]}" if crash else "用例都过了但命令失败：看上面的错误输出（编译、超时、测试宿主崩溃）")
+    if flaky:
+        print("头一遍红、只重跑它就过的（偶发，不拦，但要修）：", *listing(flaky), sep="\n")
+    skipped = defaultdict(list)
+    for case in cases:
+        if case.result == "Skipped":
+            skipped["\n".join(case.why)].append(case.name)
+    if uncovered := {why.split("未覆盖：", 1)[1]: len(names) for why, names in skipped.items() if "未覆盖：" in why}:
+        print("没跑、不算通过的：", *(f"  {why}（{count} 条）" for why, count in sorted(uncovered.items())), sep="\n")
+    for why, names in skipped.items():
+        if "未覆盖：" not in why:
+            suites = list(dict.fromkeys(n.split("/")[0] for n in names))
+            print(f"跳过 {len(names)} 条：{why}（{'、'.join(suites[:3])}{f' 等 {len(suites)} 个套件' if len(suites) > 3 else ''}）")
+    if warnings := Counter(re.findall(r"^(Thread Performance Checker|Main Thread Checker)", log, re.M)):
+        print("运行时警告：" + "，".join(f"{k} {v} 条" for k, v in warnings.items()) + "（日志里搜这个名字）")
+    slowest = sorted({c.only: c for c in cases}.values(), key=lambda c: -c.seconds)[:5]
+    print("最慢 5 个：" + "；".join(f"{c.seconds:.1f}s {c.only.split('/', 1)[1]}" for c in slowest))
+    print("完整日志：" + path)
+    return status or (1 if red else 0)
+
+
+if __name__ == "__main__":
+    command, *rest = sys.argv[1:]
+    if command == "red":
+        print("\n".join(rerun([c for c in load(rest[0]) if c.result == "Failed"], "")[2:]))
     else:
-        print(f"读不出结果包 {bundle}：{read.stderr.strip()}")
-
-st_skipped = len(skipped)
-st_failed = len(failed_names)
-passed = lambda total, failed, skipped: max(total - failed - skipped, 0)
-ran = st_total + xc_total > 0
-verdict = "通过" if status == 0 else "未通过"
-print(f"\n── 测试结论：{verdict}（退出码 {status}）──")
-if results:
-    print(f"并行跑，数与首个失败取自结果包：通过 {results['passedTests']}  失败 {results['failedTests']}  跳过 {results['skippedTests']}")
-    if first_failure is None and results["testFailures"]:
-        failure = results["testFailures"][0]
-        first_failure = (failure["testIdentifierString"], "", failure["failureText"].splitlines())
-elif not ran:
-    print("没有任何用例的结果：多半是编译失败或没跑起来，看上面的错误；完整日志：" + log_path)
-    sys.exit(0)
-else:
-    print(f"Swift Testing  通过 {passed(st_total, st_failed, st_skipped)}  失败 {st_failed}  跳过 {st_skipped}")
-    print(f"XCTest         通过 {passed(xc_total, xc_failed, xc_skipped)}  失败 {xc_failed}  跳过 {xc_skipped}")
-if first_failure:
-    name, where, detail = first_failure
-    print(f"首个失败：{name}" + (f"  {where}" if where else ""))
-    for d in detail:
-        print(f"  {d}")
-elif status != 0:
-    crash = next((m[0] for line in lines if (m := re.search(r"(\S+:\d+: )?Fatal error: .*", line))), None)
-    print(f"测试宿主崩了：{crash}" if crash else "用例都过了但命令失败：看上面的错误输出（编译、超时、测试宿主崩溃）")
-by_reason = defaultdict(list)
-for name, reason in skipped:
-    by_reason[reason].append(name)
-uncovered = defaultdict(int)
-for reason, names in by_reason.items():
-    if "未覆盖：" in reason:
-        uncovered[reason[reason.index("未覆盖：") + len("未覆盖："):]] += len(names)
-if uncovered:
-    print("没跑、不算通过的：")
-    for reason, count in sorted(uncovered.items()):
-        print(f"  {reason}（{count} 个用例）")
-if any("CueBridgeTests" in l for l in lines):
-    cache = os.environ.get("TEST_RUNNER_CUEPAD_AGENTS_CACHE") or os.environ.get("CUEPAD_AGENTS_CACHE")
-    agents = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agents.py")
-    listing = subprocess.run([sys.executable, "-I", agents, "status"], capture_output=True, text=True,
-                             env={**os.environ, **({"CUEPAD_AGENTS_CACHE": cache} if cache else {})}).stdout
-    absent = [" ".join(l.split()[:2]) for l in listing.splitlines() if l.split()[-1:] == ["没装"]]
-    if absent:
-        print("没装的 Agent（它的用例都没跑，按家参数化的用例里它那一例也没跑、却随整个用例算进了通过）：" + "、".join(absent))
-for reason, names in by_reason.items():
-    if "未覆盖：" in reason:
-        continue
-    suites = skip_suites.get(reason, [])
-    shown = suites or names
-    more = f" 等 {len(shown)} 个" if len(shown) > 3 else ""
-    print(f"跳过 {len(names)} 个用例：{reason}（{'套件' if suites else '用例'} {'、'.join(shown[:3])}{more}）")
-if runtime_warnings:
-    print("运行时警告：" + "，".join(f"{k} {v} 条" for k, v in runtime_warnings.items()) + "（日志里搜这个名字）")
-if durations:
-    print("最慢 5 个：" + "；".join(f"{d:.2f}s {n}" for d, n in sorted(durations, reverse=True)[:5]))
-print("完整日志：" + log_path)
+        sys.exit(page(rest[0], int(rest[1]), rest[2], rest[3:]))

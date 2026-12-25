@@ -42,7 +42,7 @@ shared_modules=(SDK_EXPLICIT_MODULES_OUTPUT_PATH="$shared_cache/SDKExplicitPreco
 # 代码索引也不写：只有 Xcode 的跳转与补全读它，从零编省 6% 左右的 CPU，每个检出少存约 450 MB
 common_settings=(DIAGNOSE_MISSING_TARGET_DEPENDENCIES=NO COMPILER_INDEX_STORE_ENABLE=NO)
 
-# 编哪个方案：App 的工程；Kit 的测试换成包的方案（_test.sh 的 kit_test）
+# 编哪个方案：App 的工程；Kit 的测试换成包的方案（_test.sh 的 kit）
 project=(-project "$APPLE_DIR/CuePad.xcodeproj" -scheme CuePad)
 
 # own_warnings <记录文件> < 编译输出：从中挑出本检出自己的 Swift 源文件（App 与 CuePadKit 下；第三方包与生成的代码都不在这两处）的警告，
@@ -55,20 +55,7 @@ own_warnings() {
   [ ! -s "$record" ]
 }
 
-# check 的 Mac App 不带 DEBUG 的编译：别处（test、shot、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
-# 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。不签名，产物目录自己一份（与 iOS 那遍并行，共用一份会抢构建库）。
-# 按整模块编：与归档同一种编法，有些诊断只有整模块才报；从零编也比按文件省一半左右的 CPU。
-# 本机用 Debug 配置去掉 DEBUG（不做优化）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）编正式版那一档（-O），只开优化才报的合并后就露出。
-# iOS 不另编一遍：调试入口的两边这里编到，只在 iOS 的声明只有一份（DebugHooks+Values.swift）。剩下漏得过的是 iOS 独有的界面
-# 直接用了只在 DEBUG 里的东西：发 iOS 时归档会红，发不出去。
-release_build() {
-  platform=mac configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}" DERIVED="$APPLE_DIR/.derived-release" destination='platform=macOS,arch=arm64'
-  app="$DERIVED/Build/Products/$configuration/CuePad.app"
-  build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO SWIFT_COMPILATION_MODE=wholemodule)
-  mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" app xcb -quiet build
-}
-
-# no_warnings <记录…>：check 与整套 test 的最后一道，列出的构建记下的自己源文件的警告，有一条就列出来、失败。
+# no_warnings <记录…>：build release、check 与整套 test 的最后一道，列出的构建记下的自己源文件的警告，有一条就列出来、失败。
 # 跳过了编译的那一处读的是上一次的记录：有警告的构建不记编过（`built`），跳得过的一定是没警告的那次
 no_warnings() {
   local warnings

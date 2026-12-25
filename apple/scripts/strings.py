@@ -10,7 +10,7 @@ CuePadKit 的字查主程序这份，String(localized:) 默认就是 main bundle
   strings.py merge <祖先> <我们> <他们> <我们的名> <他们的名>
                      git 合并这三份目录时调（合并驱动，设置见 apple/scripts/gitconfig）：按键、语言、复数变体三方合并，
                      两边把同一处写成不同的才算冲突（一边删、一边改的也算），冲突的键两边各一份夹在冲突标记里、以 1 退出
-  strings.py check   xc.sh check 在 iOS 构建后调：这次构建抽到的字都在目录里，每条都有英文且占位符对得上；
+  strings.py check   手机编完后调（xc.sh check 与整套 xc.sh test ios）：这次构建抽到的字都在目录里，每条都有英文且占位符对得上；
                      界面上直接交给文字控件的翻译字面量中间不带全角标点（squeezed）；Menu 表的英文是标题式（lowercased）；
                      三份目录都挂着合并驱动
 """
@@ -20,7 +20,8 @@ from glob import glob
 APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGS = {"Localizable": f"{APPLE}/App/Strings/Localizable.xcstrings", "Menu": f"{APPLE}/App/Strings/Menu.xcstrings",
             "Demo": f"{APPLE}/App/Sources/UI/Debug/Demo.xcstrings"}
-BUILD = f"{APPLE}/.derived/Build/Intermediates.noindex"
+# 构建配置 → 它的产物目录（xc.sh 的 DERIVED）
+BUILDS = {"Debug": f"{APPLE}/.derived", "Debug-iphonesimulator": f"{APPLE}/.derived/ios"}
 TODO = f"{APPLE}/.derived/strings-todo.json"
 APP_TARGETS = ("CuePad", "CuePadWidget", "CuePadShare", "CuePadNotify")  # 测试目标与命令行工具的字不上界面
 # 界面上不用的词 → 改成什么
@@ -28,13 +29,17 @@ BANNED = {"可不填": "占位字不写这三个字，能不能空着由提交�
           "推进中": "看板的列与任务的状态写“进行中”，“推进”只是交给 Cue 的一档", "结束会话": "让会话歇下写“休眠”"}
 HAN = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
 SPEC = re.compile(r"%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXoOfeEgGcCsSpaA%])")
+def intermediates(config):
+    return f"{BUILDS[config]}/Build/Intermediates.noindex"
+
+
 def stringsdata(configs):
     """各构建配置下 App 各目标与 Kit 各模块的 .stringsdata；源文件已删的（旧产物）不算。"""
     files = []
     for config in configs:
         for target in APP_TARGETS:
-            files += glob(f"{BUILD}/CuePad.build/{config}/{target}.build/**/*.stringsdata", recursive=True)
-        files += [f for f in glob(f"{BUILD}/CuePadKit.build/{config}/*-t.build/**/*.stringsdata", recursive=True) if "/CueTestSupport-t.build/" not in f]
+            files += glob(f"{intermediates(config)}/CuePad.build/{config}/{target}.build/**/*.stringsdata", recursive=True)
+        files += [f for f in glob(f"{intermediates(config)}/CuePadKit.build/{config}/*-t.build/**/*.stringsdata", recursive=True) if "/CueTestSupport-t.build/" not in f]
     keep = []
     for f in files:
         data = json.load(open(f))
@@ -116,7 +121,7 @@ def sync():
     configs = list(EXPECTED)
     # 少了哪一份抽取，那一份里的字就会被当成代码里没了、连同英文一起删掉
     lacking = [f"{c} 的 {t}" for c, targets in EXPECTED.items() for t in targets
-               if not glob(f"{BUILD}/{'CuePad.build' if t == 'CuePad' else 'CuePadKit.build'}/{c}/{t if t == 'CuePad' else t + '-t'}.build/**/*.stringsdata", recursive=True)]
+               if not glob(f"{intermediates(c)}/{'CuePad.build' if t == 'CuePad' else 'CuePadKit.build'}/{c}/{t if t == 'CuePad' else t + '-t'}.build/**/*.stringsdata", recursive=True)]
     if lacking:
         sys.exit("这些目标没有抽取结果，不收（先 xc.sh build mac 与 ios）：" + "、".join(lacking))
     files = stringsdata(configs)

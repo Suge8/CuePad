@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import CuePad
 
-@Suite(.releasesLibraries, .serialized) @MainActor struct PhoneVoiceCallTests {
+@Suite(.releasesLibraries) @MainActor struct PhoneVoiceCallTests {
     @Test func cancelledCommandLateAckMustNotHangUp() async throws {
         let (app, voice, signal, media) = try await connectedPhone()
         let workspace = Workspace(services: app.services), session = try #require(voice.session)

@@ -19,10 +19,7 @@ APPLE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 export TEST_RUNNER_CUEPAD_TEST_TIME_LIMIT=$TEST_TIME_LIMIT
 # 测试里起的 Pi（连同 CuePad 托管起的，它们继承测试进程的环境）不联网查更新：Pi 只认这个环境变量，没有设置项
 export TEST_RUNNER_PI_OFFLINE=1
-# 同时跑的测试最多这么多个（Swift Testing 的并行宽度；不限时它把用例全数同时起）：测试起的是真 Agent 进程，3 核的 CI 机器上同时起几十个，
-# 不少用例等到超时（实测 76 条）。按核数给，CUEPAD_TEST_WIDTH 覆盖
-export TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="${CUEPAD_TEST_WIDTH:-$(sysctl -n hw.ncpu)}"
-USAGE="用法：$0 <check|signoff|land|build|strings|test|agents|shot|rec|sheet|run|stop|real|fleet|explore|perf|release|device|provision|diag> [mac|ios|ipad|kit] …（xc.sh help 看全部）"
+USAGE="用法：$0 <lint|check|gate|land|build|strings|test|agents|shot|rec|sheet|run|stop|real|fleet|explore|perf|release|device|provision|diag> [mac|ios|ipad|kit] …（xc.sh help 看全部）"
 
 cmd="${1:-}"; platform="${2:-}"
 [ "$cmd $platform" != "shot ab" ] || exec python3 "$APPLE_DIR/scripts/shot-ab.py" "${@:3}"
@@ -31,9 +28,15 @@ case "$cmd" in
   strings) "$0" build mac; "$0" build ios; exec python3 "$APPLE_DIR/scripts/strings.py" sync ;;
   provision) signing_begin; exec python3 "$APPLE_DIR/scripts/provision.py" "${2:-all}" "${@:3}" ;;  # 签名锁见 _lock.sh 规则 3
   stop) exec python3 "$APPLE_DIR/scripts/app.py" stop ;;
-  # signoff.sh 先换到仓库根再调 xc.sh：给绝对路径，$0 是相对的（cd apple && scripts/xc.sh）就找不到
-  signoff) exec "$APPLE_DIR/scripts/signoff.sh" "$APPLE_DIR/scripts/xc.sh" ;;
-  land) exec "$APPLE_DIR/scripts/land.sh" "${@:2}" ;;
+  land) exec python3 "$APPLE_DIR/scripts/land.py" "${@:2}" ;;
+  # 门里要跑手机的测试：连同检出锁一起先领好模拟器槽位，里面各段（xc.sh 调 xc.sh）不再进锁，同时跑
+  gate) SIM_SLOTS=$GATE_SLOT; xc_enter "$CUEPAD_IOS_DEVICE" "$0" "$@"; exec python3 "$APPLE_DIR/scripts/gate.py" "${@:2}" ;;
+  lint)
+    "$APPLE_DIR/scripts/lint.sh"
+    shaders="$APPLE_DIR/.derived/shaders" shader_sources=()
+    if [ ! -x "$shaders" ] || [ "$APPLE_DIR/scripts/shaders.swift" -nt "$shaders" ]; then mkdir -p "$APPLE_DIR/.derived"; xcrun swiftc -O "$APPLE_DIR/scripts/shaders.swift" -o "$shaders"; fi
+    while IFS= read -r source; do shader_sources+=("$source"); done < <(rg -l --type swift metal_stdlib "$APPLE_DIR/App")
+    exec "$shaders" "${shader_sources[@]}" ;;
   sheet)
     sheet="$APPLE_DIR/.derived/sheet"
     if [ ! -x "$sheet" ] || [ "$APPLE_DIR/scripts/sheet.swift" -nt "$sheet" ]; then mkdir -p "$APPLE_DIR/.derived"; xcrun swiftc -O "$APPLE_DIR/scripts/sheet.swift" -o "$sheet"; fi
@@ -65,13 +68,24 @@ if [ "$cmd" = perf ] || [ "$cmd" = build-perf ]; then
   # Release 配置在工程里指定了发布证书，换回 ad-hoc；关掉 hardened runtime：ad-hoc 签名的进程加载不了别家团队签名的 Sparkle
   # shellcheck disable=SC2016 # $(inherited) 由 xcodebuild 展开
   build_settings=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG' CODE_SIGN_IDENTITY=- ENABLE_HARDENED_RUNTIME=NO)
+elif [ "$cmd $platform" = "build release" ]; then
+  # Mac App 不带 DEBUG 的编译：别处（test、shot、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
+  # 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。按整模块编：与归档同一种编法，有些诊断只有整模块才报；从零编也比按文件省一半左右的 CPU。
+  # 本机用 Debug 配置去掉 DEBUG（不做优化）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）编正式版那一档（-O），只开优化才报的合并后就露出。
+  # iOS 不另编一遍：调试入口的两边这里编到，只在 iOS 的声明只有一份（DebugHooks+Values.swift）。剩下漏得过的是 iOS 独有的界面
+  # 直接用了只在 DEBUG 里的东西：发 iOS 时归档会红，发不出去。
+  DERIVED="$APPLE_DIR/.derived-release"; configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"
+  build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO SWIFT_COMPILATION_MODE=wholemodule)
 else
-  DERIVED="$APPLE_DIR/.derived"; configuration=Debug; build_settings=()
+  # 手机与 Mac 各一份产物目录：门里两边同时编，共用一份会抢构建数据库
+  case "$platform" in ios|ipad) DERIVED="$APPLE_DIR/.derived/ios" ;; *) DERIVED="$APPLE_DIR/.derived" ;; esac
+  configuration=Debug; build_settings=()
 fi
 mkdir -p "$DERIVED"
 case "$platform" in
   mac) destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app" ;;
-  kit) [ "$cmd" = test ] || { echo "$USAGE" >&2; exit 2; }; destination='platform=macOS,arch=arm64' ;;
+  release) [ "$cmd" = build ] || { echo "$USAGE" >&2; exit 2; }; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app" ;;
+  kit) case "$cmd" in test|build) ;; *) echo "$USAGE" >&2; exit 2 ;; esac; destination='platform=macOS,arch=arm64' ;;
   ios|ipad)
     if [ "$platform" = ios ]; then model="$CUEPAD_IOS_DEVICE"; else model="$CUEPAD_IPAD_DEVICE"; fi
     device="$(sim_udid "$model")"
@@ -96,20 +110,19 @@ sign_development() {
 
 case "$cmd" in
   check)
-    "$APPLE_DIR/scripts/lint.sh"
-    shaders="$APPLE_DIR/.derived/shaders" shader_sources=()
-    if [ ! -x "$shaders" ] || [ "$APPLE_DIR/scripts/shaders.swift" -nt "$shaders" ]; then mkdir -p "$APPLE_DIR/.derived"; xcrun swiftc -O "$APPLE_DIR/scripts/shaders.swift" -o "$shaders"; fi
-    while IFS= read -r source; do shader_sources+=("$source"); done < <(rg -l --type swift metal_stdlib "$APPLE_DIR/App")
-    "$shaders" "${shader_sources[@]}"
-    # 只编别处编不到的：Kit 与 Mac 带 DEBUG 的那边由签核里紧接着的 test kit、test mac 编。两遍产物目录不同，并行跑
-    release_build & release=$!
+    "$0" lint
+    "$0" build release & release=$!
     status=0
     if xcd all; then python3 "$APPLE_DIR/scripts/strings.py" check || status=$?; else status=$?; fi
     wait "$release" || status=$?
-    # shellcheck disable=SC2031 # 读外层的 iOS 产物目录：不带 DEBUG 的那段在子 shell 里换了 DERIVED 与 platform
-    no_warnings "$APPLE_DIR/.derived-release/warnings-mac" "$DERIVED/warnings-$platform" || status=1
+    no_warnings "$DERIVED/warnings-$platform" || status=1
     exit $status ;;
-  build) xcd all; sign_development ;;
+  build)
+    case "$platform" in
+      release) built "$DERIVED/build-key" "$app" app xcb -quiet build; no_warnings "$DERIVED/warnings-$platform" ;;
+      kit) kit xcd all ;;
+      *) xcd all; sign_development ;;
+    esac ;;
   build-perf) built "$DERIVED/build-key-$platform" "$app" all xcb -quiet build ;;
   test) xc_test "$@" ;;
   shot|rec|run)

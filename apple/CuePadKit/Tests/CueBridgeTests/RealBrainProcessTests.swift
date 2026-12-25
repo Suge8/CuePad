@@ -6,7 +6,7 @@ import Testing
 @testable import CueBridge
 
 @MainActor
-@Suite(RealAgents.tiered, .serialized, .timeLimit(.minutes(5)))
+@Suite(RealAgents.tiered, .timeLimit(.minutes(5)))
 struct RealBrainProcessTests {
     @Test(.tags(.smoke), arguments: RealAgents.kinds) func stoppingLeavesNoProcessesOrHistory(_ runtime: AgentKind) async throws {
         try RealAgents.require(runtime)

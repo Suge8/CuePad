@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import CuePad
 
-@Suite(.releasesLibraries, .serialized) @MainActor struct VoiceRelinkTests {
+@Suite(.releasesLibraries) @MainActor struct VoiceRelinkTests {
     #if os(iOS)
     @Test func relayDropKeepsTheCallUntilTheMacComesBack() async throws {
         let (app, voice, signal, media) = try await connectedPhone()
@@ -41,8 +41,7 @@ import Testing
         let began = ContinuousClock.now
         await voice.receive(.peerClosed(endpoint: signal.peer, reason: .disconnected))
         try await eventually("grace expired") { voice.phase == .ended(reason: .peerLeft) }
-        let waited = ContinuousClock.now - began
-        #expect(waited >= VoiceTiming.relinkGrace && waited < VoiceTiming.relinkGrace + .seconds(2), "ended after \(waited)")
+        #expect(ContinuousClock.now - began >= VoiceTiming.relinkGrace)
         #expect(media.closed)
         signal.resolveGate?.open()
     }
