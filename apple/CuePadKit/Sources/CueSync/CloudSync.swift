@@ -187,7 +187,9 @@ public actor CloudSync {
     spawn(generation) { await self.ensureAlertSubscriptions(generation) }
   }
 
-  private func stop(becoming next: Phase) async {
+  /// 交回停完时是不是还归这一次：途中别处又停了一次（`stop`、`resolve`、`eraseEverything`）的，接下来由那边决定。
+  @discardableResult
+  private func stop(becoming next: Phase) async -> Bool {
     let run = running
     run?.generation.end()
     phase = next
@@ -210,6 +212,7 @@ public actor CloudSync {
     }
     stopping = teardown
     await teardown.value
+    return stopping == teardown
   }
 
   @discardableResult
@@ -288,6 +291,14 @@ public actor CloudSync {
       throw EraseInterrupted(reached: reached, underlying: error)
     }
     await restartAfterResolving()
+  }
+
+  /// 登回了原来的账号：换账号前后发出的请求可能落在另一个账号，答复晚到也不能记账，所以整轮停掉再重来，拉一次把停着时别处写的收回来。
+  func startOver(_ generation: SyncGeneration) async {
+    guard running?.generation === generation, await stop(becoming: .resolving) else { return }
+    await coordinator.returned()
+    await restartAfterResolving()
+    _ = try? await syncNow()
   }
 
   private func restartAfterResolving() async {

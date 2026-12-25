@@ -253,22 +253,27 @@ actor SyncCoordinator {
 
   /// 等着决定「区不在了」的照样认：换账号后新账号下没有这个区，通知到之前发出的请求先碰到的是区不在（`zoneMissing`），
   /// 哪个先到都该落在「账号换了」。
-  func account(_ name: String, from check: AccountGate.Check) async {
-    guard status != .outdated, gate.admits(check) else { return }
+  /// 交回是不是停在「账号换了」、又登回了原来的：换账号前后发出的请求还没收完，这里不撤掉那次停下，由 `CloudSync` 停掉这一轮再撤（`returned`）。
+  func account(_ name: String, from check: AccountGate.Check) async -> Bool {
+    guard status != .outdated, gate.admits(check) else { return false }
     let gate = gate
     do {
       let match = try await store.matchAccount(Data(name.utf8), key: Self.accountKey) { gate.admits(check) }
-      guard status != .outdated, gate.admits(check) else { return }
+      guard status != .outdated, gate.admits(check) else { return false }
       switch match {
       case .switched: facts.status = .needsDecision(.accountSwitched)
-      case .same where status == .needsDecision(.accountSwitched): facts.status = .starting
+      case .same where status == .needsDecision(.accountSwitched): return true
       case .same, .recorded, nil: break
       }
     } catch {
-      guard gate.admits(check) else { return }
+      guard gate.admits(check) else { return false }
       failed(error)
     }
+    return false
   }
+
+  /// 登回了原来的账号，停着的那一轮也停完了：不用再决定。
+  func returned() { if needsDecision == .accountSwitched { restarted() } }
 
   func accountFailed(_ error: any Error, from check: AccountGate.Check) {
     guard gate.admits(check) else { return }
