@@ -6,23 +6,6 @@ import Testing
 @testable import CuePad
 @testable import CueStore
 
-private final class InterleavingEndLink: SessionLink {
-    let bridge: Bridge
-    let beforeEnd: () async throws -> Void
-    var handed = false
-
-    init(bridge: Bridge, beforeEnd: @escaping () async throws -> Void) {
-        self.bridge = bridge
-        self.beforeEnd = beforeEnd
-    }
-
-    func end(_ id: Session.ID) async throws {
-        try await beforeEnd()
-        handed = true
-        bridge.detach(id, reason: .closed(reason: "quit"))
-    }
-}
-
 extension TaskFlowTests {
     @Test func 自动结束已受理但尚未交出_新借用和发送明确拒绝() async throws {
         let services = try #require(rig.services), workspace = Workspace(services: services)
@@ -36,7 +19,7 @@ extension TaskFlowTests {
         try await store.deleteDelivery(launch.id)
         try await workspace.complete(task.id)
         let end = try #require(try await store.deliveryRequests().first { $0.mode == .known(.end) })
-        let link = InterleavingEndLink(bridge: rig.bridge) { () async throws -> Void in
+        let link = InterleavedLink(rig.bridge) { () async throws -> Void in
             #expect(try await self.store.deliveryRequest(end.id)?.status == .known(.executing))
             var refused = false
             do { try await self.store.bindSession("interleaved", to: borrower.id) }

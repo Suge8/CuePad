@@ -11,7 +11,7 @@ extension VoiceFlowTests {
     func 连接失败提供原因与重连_修好条件后同一入口恢复(kind: String) async throws {
         let (app, fixture) = try await setup()
         defer { fixture.call.hangUp() }
-        if kind == "permission" { fixture.media.denied = true }
+        if kind == "permission" { fixture.media.failure = VoiceSoundError.microphoneDenied }
         if kind == "login" { fixture.access = { throw CodexAccessError.signedOut } }
         if kind == "quota" { fixture.connectError = .notAllowed(429) }
         if kind == "codex" { fixture.access = { throw CodexAccessError.unresponsive } }
@@ -24,7 +24,7 @@ extension VoiceFlowTests {
         #expect(recovery == expected[kind], "登录与额度要先在 Mac 上处理，重拨没用，给换系统语音的钮")
         let said = try fixture.details().issues.map { String(localized: $0.message) }
         if kind == "codex" { #expect(said.contains("Codex 没响应，看看 Mac 上的提示")) }
-        fixture.media.denied = false
+        fixture.media.failure = nil
         fixture.connectError = nil
         fixture.access = validAccess
         try await fixture.connect()
@@ -50,8 +50,8 @@ extension VoiceFlowTests {
     @Test(arguments: ["ready", "connecting", "failure"])
     func 关闭完成前不呈现终态_释放后可重连且忽略旧事件(kind: String) async throws {
         let (app, fixture) = try await setup()
-        let gate = AsyncStream<Void>.makeStream(), accessGate = AsyncStream<Void>.makeStream()
-        defer { gate.continuation.finish(); accessGate.continuation.finish() }
+        let gate = VoiceGate(), accessGate = AsyncStream<Void>.makeStream()
+        defer { gate.open(); accessGate.continuation.finish() }
         let access = fixture.access
         if kind == "connecting" {
             fixture.access = {
@@ -67,7 +67,7 @@ extension VoiceFlowTests {
             try await eventually("真实结果可见") { fixture.voiceRecord.replies.count == 1 }
         }
         let oldEvent = fixture.received
-        fixture.media.closeGate = gate.stream
+        fixture.media.closeGate = gate
         if kind == "failure" { oldEvent?(.success(.failed(.server("连接已中断")))) }
         else { fixture.call.hangUp() }
         try await eventually("关闭停在设备边界") { fixture.media.closing }
@@ -76,7 +76,7 @@ extension VoiceFlowTests {
         let requests = fixture.voiceRecord.requests.count
         oldEvent?(.success(.delegation(.init(id: "late", turn: nil, text: "挂断前刚说的那句"))))
         oldEvent?(.success(.started))
-        gate.continuation.finish()
+        gate.open()
         try await eventually("关闭真正完成") { !fixture.call.isLive }
         #expect(fixture.call.phase.isFailure == (kind == "failure"))
         #expect(fixture.voiceRecord.requests.count == requests + (kind == "connecting" ? 0 : 1), "关的时候才交到的，是挂断前说的，照样给 Cue")
