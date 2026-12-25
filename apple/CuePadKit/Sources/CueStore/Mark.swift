@@ -22,9 +22,11 @@ public enum Mark: Hashable, Sendable {
   /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
   /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
   case collected(UUID)
-  /// Agent 知道的正文：开会话、挂上会话、把整段正文说给它送到了，各记一次，`body` 是那时正文的摘要，随同步走。
-  /// 最近一次的与现在的正文对不上，就是改动还没告诉它（`untold`）。
-  case handed(UUID, body: String)
+  /// 交给 Agent 的正文：哪张卡、哪一版、由哪句话带去的（开会话、说给它的话；挂上会话的、它自己改的没有），交的那一刻记，随同步走。
+  /// 算数的最近一次与现在的正文对不上，就是改动还没告诉它（`untold`）。
+  case handed(UUID, version: String, by: UUID?)
+  /// 没送到就清掉的话（撤回、划掉、过期），它带的正文不算交过（`handed`）；送到了的请求也会清掉，光看请求在不在分不出来。
+  case unheard(UUID)
 
   static let tierPrefix = "tier."
   static let remoteOn = "remote.on"
@@ -35,6 +37,7 @@ public enum Mark: Hashable, Sendable {
   static let stoppedKind = "sessionStopped"
   static let collectedKind = "cardCollected"
   static let handedKind = "cardHanded"
+  static let unheardKind = "deliveryUnheard"
 
   var kind: String {
     switch self {
@@ -49,6 +52,7 @@ public enum Mark: Hashable, Sendable {
     case .stopped: Self.stoppedKind
     case .collected: Self.collectedKind
     case .handed: Self.handedKind
+    case .unheard: Self.unheardKind
     }
   }
 
@@ -60,7 +64,8 @@ public enum Mark: Hashable, Sendable {
     case .remote(let host, _): host
     case .pushAlerts: ""
     case .collected(let card): card.uuidString.lowercased()
-    case .handed(let card, let body): "\(card.uuidString.lowercased()):\(body)"
+    case .handed(let card, let version, let delivery): "\(card.uuidString.lowercased()):\(version)" + (delivery.map { ":\($0.uuidString.lowercased())" } ?? "")
+    case .unheard(let delivery): delivery.uuidString.lowercased()
     }
   }
 
@@ -69,6 +74,11 @@ public enum Mark: Hashable, Sendable {
   static func stopped(subject: String) -> (session: String, work: UUID?) {
     let parts = subject.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
     return (String(parts[1]), UUID(uuidString: String(parts[0])))
+  }
+
+  static func handed(subject: String) -> (version: String, by: UUID?) {
+    let parts = subject.split(separator: ":")
+    return (String(parts[1]), parts.count > 2 ? UUID(uuidString: String(parts[2])) : nil)
   }
 }
 

@@ -68,10 +68,8 @@ extension CueStore {
       request.sessionBindingRevision = try reviseSessionBinding(leaf, explicit: false)
     }
     try reopenTasks(spokenBy: request)
-    if let leaf = request.cardID, mode == .start || mode == .send || mode == .command {
-      try beginTask(leaf, at: now)
-      if mode == .start { try noteHanded(from: leaf, at: now) }
-    }
+    if let leaf = request.cardID, mode == .start || mode == .send || mode == .command { try beginTask(leaf, at: now) }
+    try noteHanded(by: request)
     try insert(request)
     for key in Set(request.attachmentKeys) { try registerAttachment(key) }
     return request
@@ -337,11 +335,14 @@ extension CueStore {
     let removed = try db.query(
       """
       DELETE FROM deliveryRequests WHERE \(clause)
-      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END
+      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END,
+        CASE WHEN status != '\(DeliveryStatus.succeeded.rawValue)' AND mode IN ('\(DeliveryMode.start.rawValue)', '\(DeliveryMode.send.rawValue)') THEN id END
       """, arguments
-    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1)) }
-    if withdrawn {
-      for (card, waking) in removed { if let card { try discardUnusedEmptyTask(card, waking: waking) } }
+    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1), unheard: $0.uuidOrNil(2)) }
+    for (card, waking, unheard) in removed {
+      guard let card else { continue }
+      if let unheard { try putMark(.unheard(unheard), at: stamp) }
+      if withdrawn { try discardUnusedEmptyTask(card, waking: waking) }
     }
     return !removed.isEmpty
   }
