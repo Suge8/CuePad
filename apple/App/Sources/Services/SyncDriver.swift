@@ -75,12 +75,16 @@ final class SyncDriver {
 
     private func apply(_ new: SyncState) {
         let recovered = new.reachesMac && speechClock.moment.reachableSince == nil
+        let stale = !speechClock.moment.hearsOthers
         if new.status != state.status { statusChanged(new.status) }
         state = new
         followLasting()
         followCatchUp()
         speechClock.follow(new)
-        if recovered { Task { await syncNow() } }
+        guard recovered else { return }
+        // 近况断过：本机的话先传上去就算连上了，断开前的数这时还没换，拉完再写
+        if stale { catchUp.start() }
+        beginSyncNow()
     }
 
     func resolve(_ resolution: SyncResolution) async throws {
@@ -272,8 +276,13 @@ private final class Lasting {
         guard !value, clock == nil else { return }
         clock = Task {
             guard (try? await Task.sleep(for: Pending.delay)) != nil else { return }
-            clock = nil
-            value = true
+            start()
         }
+    }
+
+    func start() {
+        clock?.cancel()
+        clock = nil
+        value = true
     }
 }

@@ -245,19 +245,19 @@ extension Workspace {
     enum Navigation: Codable {
         case narrow(NarrowNavigation)
         case wide(WideNavigation)
+
+        var layout: Layout {
+            switch self {
+            case .narrow: .narrow
+            case .wide: .wide
+            }
+        }
     }
 
     /// 重开时摆回的样子（`AppSettings.layout`）：导航与宽屏各块的宽度比。
     struct SavedLayout: Codable {
         var navigation: Navigation
         var shares: WideMetrics.Shares
-    }
-
-    var layout: Layout {
-        switch navigation {
-        case .narrow: .narrow
-        case .wide: .wide
-        }
     }
 
     var path: [Route] {

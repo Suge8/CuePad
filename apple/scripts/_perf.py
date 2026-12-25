@@ -63,7 +63,7 @@ def seeded(library, app, args, timeout, what):
         os.remove(ready)
     proc = mac(app, library, args, ready)
     try:
-        wait_ready(ready, proc.pid, timeout=timeout)
+        wait_ready(ready, proc.pid, f"{library}.stderr", timeout)
     except SystemExit:
         stop(proc)
         shutil.rmtree(library)
