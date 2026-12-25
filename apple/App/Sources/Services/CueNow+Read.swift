@@ -65,10 +65,11 @@ nonisolated extension CueNow {
     }
 
     private static func stop(of session: SessionState) -> String? {
-        switch SessionShown(session).status {
+        let shown = SessionShown(session)
+        return switch shown.status {
         case .failed(let failure): failure.rawValue
         case .interrupted: Item.interrupted
-        default: nil
+        default: shown.silent ? Item.silent : nil
         }
     }
 

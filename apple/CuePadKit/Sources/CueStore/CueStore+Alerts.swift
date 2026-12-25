@@ -40,7 +40,7 @@ extension CueStore {
     case .awaitsReply: try state.awaitsReply(cue) && !notEnding([state]).isEmpty
     case .settled: cue == nil && !state.settledForAsker
     }
-    guard yours else { return nil }
+    guard yours, try alert == .waitingForUser || !cueAssignment().stoppedByYou(state) else { return nil }
     return try watchedOnMac { $0.sessionIDs.contains(state.sessionID) } ? .wake : .alert(alert)
   }
 

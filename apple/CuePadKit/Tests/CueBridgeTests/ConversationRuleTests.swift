@@ -37,7 +37,7 @@ struct ConversationRuleTests {
         let read = try History.index(file: stopped.url, from: nil)
         try await fixture.store.writeTranscript(read.transcript)
 
-        #expect(read.recap == Recap(lastPrompt: "第二问", lastReply: "汇报", pendingPrompt: nil, answeredAt: SessionFile.date(8)))
+        #expect(read.recap == Recap(lastPrompt: "第三问", lastReply: "", answeredAt: SessionFile.date(8)), "一句没说就停下的，不拿上一轮的回答顶上")
         #expect(try await fixture.store.chatMessages(of: "stopped").map { "\($0.role.rawValue):\($0.text)" } == [
             "user:第一问", "pi:第一答", "user:第二问", "pi:说了半句", "system:已停止", "machine:<some_event>\n子任务完成\n</some_event>", "pi:汇报",
             "user:第三问", "system:已停止",

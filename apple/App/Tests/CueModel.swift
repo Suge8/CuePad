@@ -158,7 +158,7 @@ nonisolated final class CueModel: Sendable {
         if text.contains("换个模型重发") { return call("task", ["action": "start", "task": "修好登录页", "fresh": true, "model": "fake/m"]) }
         if text.contains("请对登录页说继续") { return call("task", ["action": "say", "task": "修好登录页 说不出去", "text": "继续"]) }
         if let path = text.firstMatch(of: /请读一下关卡 (\S+)/)?.1 { return call("read", ["path": String(path)]) }
-        if text.contains("请建个任务并开工"), !text.contains("醒来：会话有动静") { return call("task", ["action": "add", "title": "修好登录页", "project": "演示", "body": "把登录页修好"]) }
+        if text.contains("请建个任务并开工"), !text.contains("醒来：会话有动静") { return call("task", ["action": "add", "title": "修好登录页", "project": "演示", "said": text.contains("登录后白屏。") ? ["登录后白屏。"] : ["none"], "body": "把登录页修好"]) }
         if last["role"] as? String == "user", let key = failingOnce.first(where: text.contains), once("fail:" + key) { return fail() }
         let blocked = quotaBlocked.withLock { rule in
             guard rule.left > 0, last["role"] as? String == "user",

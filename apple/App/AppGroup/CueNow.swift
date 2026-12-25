@@ -66,7 +66,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         var since: Date
         var subagents: Int?
         var slot = 0
-        /// 留给你的不是答完、而是出错或被打断停下的：出错的种类（`FailureKind`）或 `interrupted`。
+        /// 留给你的不是答完、而是出错、被打断或一句没说就停下的：出错的种类（`FailureKind`）、`interrupted` 或 `silent`。
         /// 不另加 `Kind`：手机上的旧版遇到不认得的 `Kind` 整份解不出，多一个字段它照旧略过。
         var stop: String?
 
@@ -74,17 +74,21 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
             case slot = "p", stop = "e" }
 
         static let interrupted = WorkState.interrupted.rawValue
+        static let silent = "silent"
 
         var status: SessionShown.Status? {
-            guard let stop else { return kind.status }
-            return stop == Self.interrupted ? .interrupted : .failed(FailureKind(rawValue: stop) ?? .other)
+            switch stop {
+            case nil, Self.silent: kind.status
+            case Self.interrupted: .interrupted
+            case let failure?: .failed(FailureKind(rawValue: failure) ?? .other)
+            }
         }
 
         var label: String? {
             switch status {
             case .failed(let failure): failure.label
             case .interrupted: String(localized: "被打断")
-            default: kind == .unconfirmed ? nil : kind.label
+            default: stop == Self.silent ? String(localized: "已停下") : kind == .unconfirmed ? nil : kind.label
             }
         }
 
