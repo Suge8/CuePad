@@ -66,10 +66,7 @@ struct CueWelcome: View {
 
     private func enable(on host: CueSettings.Host) {
         #if os(macOS)
-        if host.isHere, !host.usable {
-            workspace.showsSetup = true
-            return
-        }
+        if workspace.setsUpFirst(host) { return }
         #endif
         model.choose(host, services)
     }

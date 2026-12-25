@@ -63,7 +63,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         var naming: [String: CodexNamingTurn] = [:]
         /// 挂着的提问各自怎么回 Codex，按提问的 `promptID`；提问本身按到达先后排在 `turns.facts.questions`，一条条答。
         /// Codex 并行调工具时会同时发来几条批准，后来的不能盖掉前一条：那条永远等不到回答，这一轮就卡住。
-        var replies: [String: Reply] = [:]
+        var replies: [String: (rpc: CodexRPC, request: JSONValue, ask: AgentAsk)] = [:]
         var unread: [String: Bool] = [:]
         var lastWords: [String: String] = [:]
         /// CuePad 发出 `turn/start` 前的时刻：它开出的一轮从这里算起。收到开始通知的时刻在负载高时可能晚于这一轮在会话文件里的回答（实测）
@@ -78,17 +78,6 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
             self.threadID = threadID
             self.driver = driver
             turns = HostedTurns(timing: timing)
-        }
-
-        enum Reply {
-            case question(CodexRPC, id: JSONValue, question: String)
-            case approval(CodexRPC, id: JSONValue, allow: JSONValue, deny: JSONValue)
-
-            var request: JSONValue {
-                switch self {
-                case .question(_, let id, _), .approval(_, let id, _, _): id
-                }
-            }
         }
     }
 

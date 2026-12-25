@@ -23,13 +23,12 @@ extension CueStore {
 
   public func startLeaf(
     _ leaf: UUID, agent: AgentKind? = nil, fresh: Bool = false, model: String? = nil, thinking: ThinkingLevel? = nil,
-    host: String, cue: Bool = false, said: [String] = []
+    host: String, cue: Bool = false
   ) throws -> DeliveryRequest {
     let plan = try handOffPlan(leaf, host: host, fresh: fresh, agent: agent)
     let card = try requireLeaf(plan.leaf)
     if !fresh, card.piSessionID != nil { throw CueStoreError.alreadyStarted(try label(of: card)) }
-    let said = try handedOff(card) ? [] : said
-    let content = (said + [try opening(of: plan.leaf, plan.opensSession)]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    let content = try opening(of: plan.leaf, plan.opensSession)
     let handoffs = try handoffRequests(for: [plan.leaf])[plan.leaf] ?? []
     if handoffs.contains(where: { $0.mode == .known(.send) }) { throw CueStoreError.sending(try label(of: card)) }
     if handoffs.contains(where: { $0.mode == .known(.start) }) { throw CueStoreError.launching(try label(of: card)) }
@@ -87,10 +86,6 @@ extension CueStore {
       return true
     }
     return try !pending(for: session).isEmpty
-  }
-
-  private func handedOff(_ leaf: Card) throws -> Bool {
-    try leaf.piSessionID != nil || db.first("SELECT 1 FROM deliveryRequests WHERE cardID = ?", [leaf.id]) { _ in true } != nil
   }
 
   private func launchAgent(_ agent: AgentKind?, on host: String) throws -> AgentKind {
