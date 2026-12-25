@@ -26,7 +26,7 @@ forbid "不用 DispatchQueue.main.asyncAfter：它取消不了。等事件用通
 forbid "不访问 NSTextView/UITextView 的 layoutManager：访问一次就把视图永久降级到 TextKit 1，用 textLayoutManager" \
   '\.layoutManager\b'
 forbid "iOS 上不进读屏用 readerHidden（ReaderHidden.swift），按条件的与一直藏的都是：accessibilityHidden 只在显式无障碍容器里生效，直接挂在栈里或自己收成元素再挂，旁白照样念到（模拟器旁白实测：拍板卡图下的说明、回复框后面接点按的空层都念了，#67）；Mac 的无障碍树藏得住，Mac 独有文件不限；已合并成一个元素里的那句（按钮的标签、children: .combine）直接写，行尾注释以「合并」开头说明（容器会把它挡在合并外）" \
-  '\.accessibilityHidden\((?!false\))(?!.*//\s*合并)' '**/ReaderHidden.swift' '**/macOS/**' '**/*+macOS.swift' '**/*+Mac.swift'
+  '\.accessibilityHidden\((?!false\))(?!.*//\s*合并)' '**/macOS/**' '**/*+macOS.swift' '**/*+Mac.swift'
 forbid "按名字取图用 Image(decorative:)，或经 Icon、BrandMark：Image(\"名字\") 拿资源名当读屏标签，旁白念出 cue.plus、cue.waiting（#67）；意思由所在控件的标签说" \
   '\bImage\(\s*"'
 forbid "查问题时加的 NSLog、print、_printChanges 提交前删：要留的日志写 Logger(category:)，调试专用的输出放 UI/Debug" \

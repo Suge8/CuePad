@@ -27,7 +27,8 @@ struct SplitRoot: View {
         .background(palette.desk)
         .background { RootShortcuts(focus: focus) }
         .overlay { SearchLayer() }
-        .overlay(alignment: .top) { NoticeBanner().readerHidden(covered) }
+        // 没有提示时也藏：空着的一层报「不藏」，旁白会把它当成一个元素，一进来先停在它上面
+        .overlay(alignment: .top) { NoticeBanner().readerHidden(covered || workspace.notice == nil) }
         .environment(\.wideWindowID, focus.windowID)
         .onChange(of: covered) { DebugHooks.readerLayers(outsideCue: covered, drawer: workspace.cueDrawer) }
     }
