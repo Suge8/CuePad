@@ -201,7 +201,13 @@ extension OpenCodeRuntime {
         return bridgeID(info.id, connection)
     }
 
+    /// 后台服务一启动就把库里所有“进行中”的对话当成被打断的接着跑，不看是不是别的进程正在跑（实测 2.4.1）：
+    /// 大脑的对话在同一个库里，派活时才起服务就会撞上 Cue 正说着的那一轮。
+    public func prepareForBrain() async throws { _ = try await ensureService() }
+
     func ensureService() async throws -> Connection {
+        // 没接入时不跟登记文件（`start`）：先认已经在跑的，用户自己的服务不能算成 CuePad 起的、退出时停掉
+        if connection == nil { refresh() }
         if connection == nil {
             try await launchService()
             refresh()
