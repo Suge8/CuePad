@@ -22,7 +22,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let role: Role
     let text: String
-    let took: String?
+    let took: TimeInterval?
     var tools: ChatMessage.StoredTools?
     var previews: [PreviewItem] = []
     var question: String?
@@ -143,9 +143,9 @@ nonisolated enum Chat {
         return entries
     }
 
-    static func took(_ message: ChatMessage) -> String? {
+    static func took(_ message: ChatMessage) -> TimeInterval? {
         guard message.role == .known(.pi), let started = message.roundStartedAt else { return nil }
-        return SessionClock.duration(message.at.timeIntervalSince(started))
+        return message.at.timeIntervalSince(started)
     }
 
     struct Process: Equatable {

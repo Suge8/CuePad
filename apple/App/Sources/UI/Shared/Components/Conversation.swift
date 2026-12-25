@@ -194,7 +194,7 @@ private struct ChatSegment: View, Equatable {
                 actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
             ReplyBlock(
-                id: entry.id, text: entry.text, took: entry.took, tools: entry.tools?.value, session: session, notes: notes.filter { $0.entry == entry.id },
+                id: entry.id, text: entry.text, took: entry.took.map(SessionClock.duration), tools: entry.tools?.value, session: session, notes: notes.filter { $0.entry == entry.id },
                 newest: entry.id == newest, bar: bars[entry.id], fadesIn: !swapsInPlace)
         case .notice(let notice) where notice.changesContext:
             ContextBoundary(title: notice.label, highlighted: entry.id == highlight)
