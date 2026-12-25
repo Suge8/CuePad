@@ -99,9 +99,14 @@ extension CueStore {
     guard request.mode == .known(.stop), request.origin == nil, request.status.known.map(DeliveryStatus.claimed.contains) == true,
       let session = try request.target.ref.flatMap(sessionState)
     else { return }
-    let mark = Mark.stopped(session.sessionID, work: session.work?.delivery)
-    if done, try db.first("SELECT 1 FROM marks WHERE id = ?", [mark.id], { _ in true }) == true { return }
-    try putMark(mark, at: choosing(session.sessionID))
+    func note(_ session: String, work: UUID?) throws {
+      let mark = Mark.stopped(session, work: work)
+      if done, try db.first("SELECT 1 FROM marks WHERE id = ?", [mark.id], { _ in true }) == true { return }
+      try putMark(mark, at: choosing(session))
+    }
+    try note(session.sessionID, work: session.work?.delivery)
+    // 它叫来的帮手随它停下（`cutCalls`），也是他叫停的
+    for call in try placedCalls(by: session.sessionID) where call.isRunning { if let helper = call.helper { try note(helper.sessionID, work: call.id) } }
   }
 
   /// 点名结束作废排在它前面、还没执行的话；随任务休眠不作废任何话（有话在路上时宿主不请它）。

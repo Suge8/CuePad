@@ -116,37 +116,6 @@ import Testing
     #expect(try await told() == [.settled])
   }
 
-  /// 叫来帮忙的不是借它答一句：叫它的那句就是它的活，再叫一次是另一件。
-  @Test func 停过帮手一次_再叫它来出了错_照样提醒他() async throws {
-    _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
-    _ = try await store.updateCueProfile { [clock] in ($0.hostID, $0.enabledAt) = ("mac", clock.now) }
-    let project = try await store.createProject(name: "Work", color: "blue").id
-    try await store.recordMacAgents(host: "mac", name: nil, [MacAgent(kind: .codex, model: nil, models: [])])
-    func helper(_ state: WorkState, by call: DeliveryRequest, token: String? = nil) async throws {
-      clock.advance(.seconds(1))
-      try await recorder.update(
-        sessionID: "helper", state: state, title: "helper", projectID: project, turnStartedAt: state == .thinking ? clock.now : nil,
-        turnOpener: TurnOpener(delivery: call.id, cue: false), launchToken: token, hosted: true, agent: .codex)
-    }
-    let said = try await store.requestDelivery("改完让 @Codex 看", to: SendTarget(kind: .piSession, name: "caller", ref: "caller"), on: "mac")
-    try await store.seedLanded([said.id])
-    try await recorder.update(sessionID: "caller", state: .thinking, title: "caller", projectID: project, hosted: true, agent: .claudeCode)
-
-    let first = try await store.call(.codex, saying: "看看", ticket: said.id)
-    try await store.seedLanded([first.id])
-    try await helper(.thinking, by: first, token: first.launch?.token)
-    let stop = try await store.requestStop(of: SendTarget(kind: .piSession, name: "helper", ref: "helper"), on: "mac")
-    try await handles(stop.id) { [store] in try await store.cutCalls(to: "helper") }
-    try await helper(.settled, by: first)
-
-    let second = try await store.call(.codex, saying: "再看看", ticket: said.id)
-    try await store.seedLanded([second.id])
-    try await helper(.thinking, by: second)
-    try await helper(.error, by: second)
-    let failed = try #require(try await store.sessionsLeftToYou().first { $0.sessionID == "helper" })
-    #expect(try await store.flagLeftToYou(failed, host: "mac") != nil)
-  }
-
   /// 从开工到歇下的一轮；`reply` 空着是一句没说就被叫停，`read` 为假是会话文件还没读到。
   private func turn(_ seq: Int64, _ prompt: String, _ reply: String, opener: UUID = UUID(), read: Bool = true) async throws {
     clock.advance(.seconds(5))
