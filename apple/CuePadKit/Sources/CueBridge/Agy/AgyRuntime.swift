@@ -184,8 +184,9 @@ public final class AgyRuntime: AgentRuntime {
                     }
                     try await store.upsertSessions([upsert], host: hostID)
                 }
-                let gone = !Set(stored.keys).subtracting(listed.map(\.session.id)).isEmpty
-                if wrote || gone { try await store.retainSessions(paths: Set(listed.map(\.session.path)), agent: .agy, host: hostID) }
+                // 托管着的也留：列的工夫里新开的，列表里还没有它
+                let kept = Set(listed.map(\.session.id)).union(live.keys)
+                if wrote || !kept.isSuperset(of: stored.keys) { try await store.retainSessions(paths: Set(kept.map(Self.path)), agent: .agy, host: hostID) }
             }
         } catch is CancellationError {
         } catch {
