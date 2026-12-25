@@ -1,0 +1,41 @@
+import CueText
+
+/// 停下来的一条会话等他定什么：界面外层、通知、灵动岛与小组件、点进去停的那一句都从这里取，各按自己放得下多少取 `line` 或 `notice`。
+public enum AwaitedLine: Equatable, Sendable {
+  case question(String)
+  /// 留给他的那段回答，与里面问他的那一句（`MarkdownBlock.ask`）。
+  case reply(String, asked: String?)
+
+  /// 出错、被打断的没有：那段回答是出事之前的。
+  public init?(state: Open<WorkState>, question: Question?, detail: String?, reply: String?) {
+    switch state.known {
+    case .waitingForUser:
+      guard let text = question?.text ?? detail else { return nil }
+      self = .question(text)
+    case .settled:
+      guard let reply else { return nil }
+      self = .reply(reply, asked: MarkdownBlock.ask(in: reply))
+    default: return nil
+    }
+  }
+
+  /// 一句话。
+  public var line: String? {
+    switch self {
+    case .question(let text): MarkdownBlock.firstPlainLine(text)
+    case .reply(let text, let asked): asked ?? MarkdownBlock.firstSentence(text)
+    }
+  }
+
+  /// 锁屏通知放得下几行：没有问他的那一句就写整段的开头。
+  public var notice: String? {
+    switch self {
+    case .question(let text): MarkdownBlock.opening(text)
+    case .reply(let text, let asked): asked ?? MarkdownBlock.opening(text)
+    }
+  }
+}
+
+extension SessionState {
+  public var awaited: AwaitedLine? { AwaitedLine(state: state, question: question, detail: detail, reply: lastReply) }
+}

@@ -1,4 +1,5 @@
 import CueStore
+import CueText
 import SwiftUI
 
 /// 这一轮先前的回复与子代理交回收成的一行（`Chat.traced`）：几段回复、几次交回，后面是收着的最近一段的头一句。
@@ -58,5 +59,5 @@ private struct TraceReply<Full: View>: View {
 }
 
 private extension ChatEntry {
-    var gist: String { SessionProgress.firstSentence(text) ?? "" }
+    var gist: String { MarkdownBlock.firstSentence(text) ?? "" }
 }

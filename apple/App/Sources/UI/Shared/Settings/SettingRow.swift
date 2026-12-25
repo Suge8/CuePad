@@ -32,7 +32,7 @@ struct SettingRow<Control: View, Help: View>: View {
                     }
                     if let status {
                         stateful(spins: !titleIsState) {
-                            Text(status).foregroundStyle(titleIsState ? palette.ink3 : palette.color(tone, muted: true))
+                            Text(unwidowed: status).foregroundStyle(titleIsState ? palette.ink3 : palette.color(tone, muted: true))
                         }
                         .id(status)
                         .transition(.handOff)
