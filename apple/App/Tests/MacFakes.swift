@@ -208,7 +208,7 @@ final class FakeUpdater: AppUpdater {
 final class RecordingCueNotifier: CueNotifying {
     private(set) var posted: [(title: String, body: String)] = []
 
-    func post(title: String, body: String) async { posted.append((title, body)) }
+    func post(_ message: UUID, title: String, body: String) async { posted.append((title, body)) }
 }
 
 extension AppServices {
