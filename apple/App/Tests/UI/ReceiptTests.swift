@@ -12,7 +12,7 @@ import Testing
 struct ReceiptTests {
     let clock = ManualTiming()
 
-    actor WeakCloud: SyncCloud {
+    actor WeakCloud: SimulatedCloudWrapper {
         let inner: SimulatedCloud
         var down = false
 
@@ -36,13 +36,6 @@ struct ReceiptTests {
 
         private func reachable() throws { if down { throw CKError(.networkFailure) } }
 
-        func accountStatus() async throws -> CKAccountStatus { await inner.accountStatus() }
-        func accountName() async throws -> String { await inner.accountName() }
-        func relaySecret() async throws -> Data { await inner.relaySecret() }
-        func diagnosticChanges(since token: Data?) async throws -> ZoneChangeBatch { try await inner.diagnosticChanges(since: token) }
-        func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
-          await inner.uploadDiagnostics(saving: saving, deleting: deleting)
-        }
         func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
             try reachable()
             return try await inner.changes(since: token, keys: keys)
@@ -59,17 +52,10 @@ struct ReceiptTests {
             try reachable()
             return await inner.uploadFile(record, progress: progress)
         }
-        func resumedFileUploads() async throws -> [ResumedUpload] { [] }
         func downloadFile(_ id: CKRecord.ID, progress: @escaping @Sendable (Double) -> Void) async throws -> CKRecord? {
             try reachable()
             return await inner.downloadFile(id, progress: progress)
         }
-        func saveZone() async throws { try reachable() }
-        func zones() async throws -> [CKRecordZone.ID] { try reachable(); return [] }
-        func deleteZones(_ zones: [CKRecordZone.ID]) async throws { try reachable() }
-        func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { [:] }
-        func save(_ subscription: CKSubscription) async throws {}
-        func delete(_ id: CKSubscription.ID) async throws {}
     }
 
     private func session(in store: CueStore) async throws -> SessionState {

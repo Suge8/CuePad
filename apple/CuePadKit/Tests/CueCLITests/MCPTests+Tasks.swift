@@ -74,6 +74,26 @@ extension MCPTests {
     }
   }
 
+  @Test func cueAddingATaskForASessionLeavesNothingWhenItCannotBind() async throws {
+    let sandbox = try Fixture()
+    let store = sandbox.store
+    let home = try await sandbox.project("甲")
+    _ = try await sandbox.project("乙")
+    try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "s1", state: .settled, title: "修登录", projectID: home.id, hosted: true)
+    func added() async throws -> [Card] { try await store.tasks(.todo, .inProgress, .done).flatMap(\.tasks).filter { $0.heading == "修好登录页" } }
+    try await Server.run(library: sandbox.directory) { server in
+      let args: [String: any Sendable] = ["action": "add", "title": "修好登录页", "steps": ["复现", "补测试"], "session": "s1"]
+      try await server.refused("task", args.merging(["project": "乙"]) { $1 })
+      #expect(try await added().isEmpty, "说没成的那次什么都不留")
+
+      _ = try await server.call("task", args)
+      let task = try #require(try await added().first)
+      #expect(try await added().count == 1 && task.projectID == home.id)
+      let steps = try await store.children(of: task.id)
+      #expect(steps.map(\.heading) == ["复现", "补测试"] && steps.map(\.piSessionID) == ["s1", nil])
+    }
+  }
+
   @Test func cueMovesATaskFromTheDefaultProjectIntoAnother() async throws {
     let sandbox = try Fixture()
     let store = sandbox.store

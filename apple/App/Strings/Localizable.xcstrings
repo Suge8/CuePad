@@ -1281,22 +1281,6 @@
         }
       }
     },
-    "%@，送达中" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, delivering"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，送达中"
-          }
-        }
-      }
-    },
     "%@：%@" : {
       "localizations" : {
         "en" : {
@@ -2247,6 +2231,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 项"
+          }
+        }
+      }
+    },
+    "+%lld 处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld 处"
           }
         }
       }
@@ -6931,22 +6931,6 @@
         }
       }
     },
-    "作答" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Answer"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "作答"
-          }
-        }
-      }
-    },
     "你" : {
       "localizations" : {
         "en" : {
@@ -8771,22 +8755,6 @@
         }
       }
     },
-    "刷新额度" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refresh usage"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刷新额度"
-          }
-        }
-      }
-    },
     "前进" : {
       "localizations" : {
         "en" : {
@@ -9519,22 +9487,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送（%@）；按住只记下"
-          }
-        }
-      }
-    },
-    "取一步的详情" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Step details"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取一步的详情"
           }
         }
       }
@@ -10371,34 +10323,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和 Mac 不在同一个网络"
-          }
-        }
-      }
-    },
-    "和另外 %lld 处" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "and %lld more"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "and %lld more"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "和另外 %lld 处"
           }
         }
       }
@@ -13239,18 +13163,18 @@
         }
       }
     },
-    "已答，等 Mac 上的 Agent 继续" : {
+    "已答" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Answered. Waiting for the agent on the Mac."
+            "value" : "Answered"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已答，等 Mac 上的 Agent 继续"
+            "value" : "已答"
           }
         }
       }
@@ -14672,7 +14596,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Interrupt Turn"
+            "value" : "Interrupt turn"
           }
         },
         "zh-Hans" : {
@@ -16003,22 +15927,6 @@
         }
       }
     },
-    "改技能与规则" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit skills & rules"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改技能与规则"
-          }
-        }
-      }
-    },
     "改过" : {
       "localizations" : {
         "en" : {
@@ -16171,22 +16079,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "整理好了 %lld 件"
-          }
-        }
-      }
-    },
-    "整理技能与规则" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tidy skills and rules"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整理技能与规则"
           }
         }
       }
@@ -17267,22 +17159,6 @@
         }
       }
     },
-    "有动静" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New activity"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有动静"
-          }
-        }
-      }
-    },
     "有同名的" : {
       "localizations" : {
         "en" : {
@@ -18031,22 +17907,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型不存在或没有权限"
-          }
-        }
-      }
-    },
-    "模型与思考强度" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Model and thinking"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型与思考强度"
           }
         }
       }
@@ -21851,22 +21711,6 @@
         }
       }
     },
-    "绑定文件夹" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link folder"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绑定文件夹"
-          }
-        }
-      }
-    },
     "结束通话" : {
       "localizations" : {
         "en" : {
@@ -22335,22 +22179,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "补充细节"
-          }
-        }
-      }
-    },
-    "补写对话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fetch transcript"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "补写对话"
           }
         }
       }
@@ -23067,22 +22895,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "说明：%@"
-          }
-        }
-      }
-    },
-    "说话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "说话"
           }
         }
       }
@@ -26611,22 +26423,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试"
-          }
-        }
-      }
-    },
-    "重试这一轮" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retry turn"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重试这一轮"
           }
         }
       }

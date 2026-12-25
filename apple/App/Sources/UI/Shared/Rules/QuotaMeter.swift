@@ -173,8 +173,6 @@ nonisolated struct QuotaMeter: Equatable {
 
     var menuTitle: Dotted { Dotted([account] + [balance].compactMap { $0 } + (message.map { [$0] } ?? windows.map { String(localized: "\($0.name)剩 \($0.percent)") })) }
 
-    var spoken: String { Dotted([account] + [balance].compactMap { $0 } + (message.map { [$0] } ?? windows.map(\.spoken))).spoken }
-
     enum Event { case resets, runsOut, returns }
 
     /// 额度里的时刻只有一种写法：当天写 24 小时制的钟点，其它天写星期几与几点

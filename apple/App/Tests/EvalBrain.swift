@@ -44,7 +44,7 @@ struct EvalBrain {
 
     private static let piModels = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".pi/agent/models.json")
 
-    func launch(in root: URL) throws -> CuePad.CueLaunch {
+    func launch(in root: URL) async throws -> CuePad.CueLaunch {
         let home = root.appending(path: "home"), usage = BrainUsage.directory(in: root)
         for directory in [home, usage] { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         let script = root.appending(path: "brain")
@@ -62,13 +62,13 @@ struct EvalBrain {
             }
             login = "export PI_CODING_AGENT_DIR='\(agent.path)'" + apiKey
         case .codex:
-            executable = try #require(ExecutableLocator.standard.candidates("codex").first, "需要 codex")
+            executable = try #require(await ExecutableLocator.system.candidates("codex").first, "需要 codex")
             let config = root.appending(path: "codex-home")
             try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: Self.codexAuth, to: config.appending(path: "auth.json"))
             login = "export CODEX_HOME='\(config.path)'"
         default:
-            executable = try #require(ExecutableLocator.standard.candidates("claude").first, "需要 claude")
+            executable = try #require(await ExecutableLocator.system.candidates("claude").first, "需要 claude")
             let config = root.appending(path: "claude-config")
             try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
             try Data(#"{"hasCompletedOnboarding":true}"#.utf8).write(to: config.appending(path: ".claude.json"))

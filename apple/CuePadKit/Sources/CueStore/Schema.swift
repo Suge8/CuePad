@@ -19,8 +19,8 @@
 /// 同步表只加表或可空列，不改已有列：其他版本的设备仍按旧字段读写同一批记录。下线的字段与表删掉本地列、不再读写，
 /// CloudKit 里照原样声明为已下线（`CloudKitSchema.retiredFields` / `retiredTypes`，生产环境删不掉）。
 enum Schema {
-  /// 能打开的最老结构版本：更老的库拒绝打开（`schemaTooOld`）。只挪到还在公开分发的构建里最低的那一版——最新的 Mac 发布（mac/ 标签）与
-  /// TestFlight 上最新的 iOS 构建（ios/ 标签）那时的 `version`，lint_schema.py 按这两个标签核对；作者自己的设备不算数。
+  /// 能打开的最老结构版本：更老的库拒绝打开（`schemaTooOld`）。只挪到还在公开分发的构建里最低的那一版——最新的 Mac 发布（mac/ 标签）、
+  /// TestFlight 上最新的 iOS 构建（ios/ 标签）与每个正式版（v* 标签）那时的 `version`，lint_schema.py 按这些标签核对；作者自己的设备不算数。
   /// 挪的时候删掉起点之前的升级步骤，`version` 不变。
   static let baseVersion = 107
 

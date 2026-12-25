@@ -14,8 +14,6 @@ public struct ExecutableLocator: Sendable, Equatable {
         self.searchDirectories = unique
     }
 
-    public static var standard: ExecutableLocator { ExecutableLocator(shellPath: ProcessInfo.processInfo.environment["PATH"]) }
-
     public static var system: ExecutableLocator {
         get async { await resolving.value }
     }

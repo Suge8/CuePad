@@ -3207,22 +3207,6 @@
         }
       }
     },
-    "导入中 %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importing %lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入中 %lld"
-          }
-        }
-      }
-    },
     "导入旧数据会话上回卡在 schema 迁移，再开工前先看它的报错" : {
       "localizations" : {
         "en" : {
@@ -5555,22 +5539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正式环境部署好了。5 人以上的房间我开了两个试过，发言顺序都对，重连后也保持首次加入的顺序。"
-          }
-        }
-      }
-    },
-    "正文" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notes"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正文"
           }
         }
       }

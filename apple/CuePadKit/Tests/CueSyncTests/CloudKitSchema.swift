@@ -52,7 +52,8 @@ enum CloudKitSchema {
 
     var types: [String] = []
     for table in Table.synced {
-      let sqlTypes = try await store.columnTypes(of: table)
+      let columns = try RawDB(URL(filePath: store.databasePath)).rows("SELECT name, type FROM pragma_table_info('\(table.rawValue)')")
+      let sqlTypes = Dictionary(uniqueKeysWithValues: columns.map { ($0[0], $0[1]) })
       var fields: [(name: String, declaration: String)] = [("\"___recordID\"", "REFERENCE QUERYABLE")]
       for field in table.syncedFields where field.name != "id" {
         let queryable = AlertSubscriptions.queriedColumns[table]?.contains(field.name) == true

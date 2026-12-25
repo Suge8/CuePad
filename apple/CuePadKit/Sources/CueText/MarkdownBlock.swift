@@ -41,6 +41,31 @@ public struct MarkdownBlock: Equatable, Sendable {
         return line ?? heading
     }
 
+    /// 头一句；只是应一声的（「没有。」「收到。」），连同下一句。
+    public static func firstSentence(_ source: String) -> String? {
+        guard let line = firstPlainLine(source) else { return nil }
+        let told = line.index(line.startIndex, offsetBy: 5, limitedBy: line.endIndex) ?? line.endIndex
+        guard let end = line[told...].firstIndex(where: { "。！？!?".contains($0) }) else { return line }
+        return String(line[...end])
+    }
+
+    /// 开头几行连成一行，跳过代码与表格；锁屏通知收起时四行上下，再长系统自己截。
+    public static func opening(_ source: String) -> String? {
+        var opening = ""
+        _ = parse(source) { block in
+            let text: String? = switch block.content {
+            case .paragraph(let text), .heading(_, let text): text.inlinePlain
+            case .quote(let text): Self.opening(text)
+            case .code, .table, .rule: nil
+            }
+            for word in (text ?? "").split(whereSeparator: \.isWhitespace) { opening += (opening.isEmpty ? "" : " ") + word }
+            return opening.count < openingLimit
+        }
+        return opening.isEmpty ? nil : opening.clipped(openingLimit)
+    }
+
+    private static let openingLimit = 160
+
     public static func plainText(_ source: String) -> String {
         parse(source).map { block in
             switch block.content {

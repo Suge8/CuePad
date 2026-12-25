@@ -109,7 +109,6 @@ struct RailProjectSessions: View {
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var data: RailProjectData?
     @State private var extra = 0

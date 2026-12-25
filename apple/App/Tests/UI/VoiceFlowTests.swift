@@ -224,15 +224,15 @@ struct VoiceFlowTests {
         let command = UUID()
         let recovered = try await app.services.voice.command(.recover(request: .recorded(message: original.id)), id: command)
         #expect(recovered == .recorded(message: original.id))
-        let gate = AsyncStream<Void>.makeStream()
-        fixture.media.closeGate = gate.stream
+        let gate = VoiceGate()
+        fixture.media.closeGate = gate
         fixture.call.hangUp()
         try await eventually("closing") { fixture.call.phase == .closing }
         let outcome = try await app.services.voice.command(.repeatReply(message: result.id))
         if case .readbackQueued = outcome { Issue.record("Closing media must not accept readback") }
         let duringClose = try await app.services.voice.command(.recover(request: .recorded(message: original.id)), id: command)
         #expect(duringClose == recovered)
-        gate.continuation.finish()
+        gate.open()
         try await eventually("closed") { !fixture.call.isLive }
         try await store.markCueMessagesDelivered([original.id])
         #expect(try await app.services.voice.command(.recover(request: .recorded(message: original.id))) == .rejected(reason: .alreadyHandled))

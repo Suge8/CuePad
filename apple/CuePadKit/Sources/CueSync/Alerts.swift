@@ -41,46 +41,26 @@ public enum CloudAlert: Equatable, Sendable {
 }
 
 public enum AlertText {
-  /// 正文至多这么多字：锁屏通知收起时四行上下，再长系统自己截。
-  static let bodyLimit = 160
-
   public static func content(for record: CKRecord, kind: AlertKind) -> (title: String, body: String)? {
-    let fields = record.encryptedValues
+    let fields = record.encryptedValues, state = Open<WorkState>(rawValue: record["state"] as? String ?? "")
     guard let title = (fields["title"] as? String).flatMap({ $0.isEmpty ? nil : $0 }) else { return nil }
-    let question = (fields["question"] as? String).flatMap(Question.init(stored:))?.text
-    let failure = record["state"] as? String == WorkState.error.rawValue ? fields["detail"] as? String : nil
+    let detail = fields["detail"] as? String
     let answered = (record["turnStartedAt"] as? Int64).flatMap { started in (record["answeredAt"] as? Int64).map { $0 >= started } } ?? false
-    let status = SessionShown(state: Open(rawValue: record["state"] as? String ?? "")).status
-    return content(title: title, question: question, reply: answered ? fields["lastReply"] as? String : nil, failure: failure, kind: kind, status: status)
+    let awaited = AwaitedLine(
+      state: state, question: (fields["question"] as? String).flatMap(Question.init(stored:)), detail: detail,
+      reply: answered ? fields["lastReply"] as? String : nil)
+    let failure = state == .known(.error) ? detail.flatMap(MarkdownBlock.opening) : nil
+    return content(title: title, body: failure ?? awaited?.notice, kind: kind, status: SessionShown(state: state).status)
   }
 
-  /// `status` 是会话此刻的样子（`SessionShown`）：留给你的不都是答完了，被打断、出错的照实说。
-  public static func content(
-    title: String, question: String?, reply: String?, failure: String?, kind: AlertKind, status: SessionShown.Status
-  ) -> (title: String, body: String) {
+  /// `status` 是会话此刻的样子（`SessionShown`）：留给你的不都是答完了，被打断、出错的照实说。`body` 是出错的原因或要你定的那句（`AwaitedLine`）。
+  public static func content(title: String, body: String?, kind: AlertKind, status: SessionShown.Status) -> (title: String, body: String) {
     switch (kind, status) {
-    case (.waitingForUser, _):
-      (String(localized: "\(title) 等你回答"), gist(question) ?? String(localized: "去看看它在问什么"))
-    case (_, .interrupted):
-      (String(localized: "\(title) 被打断"), gist(reply) ?? String(localized: "去看看它做到了哪"))
-    case (_, .failed):
-      (String(localized: "\(title) 出错了"), gist(failure) ?? String(localized: "去看看出了什么错"))
-    case (.awaitsReply, _), (.settled, _):
-      (String(localized: "\(title) 新回复"), gist(failure) ?? reply.flatMap(MarkdownBlock.ask) ?? gist(reply) ?? String(localized: "去看看它说了什么"))
+    case (.waitingForUser, _): (String(localized: "\(title) 等你回答"), body ?? String(localized: "去看看它在问什么"))
+    case (_, .interrupted): (String(localized: "\(title) 被打断"), String(localized: "去看看它做到了哪"))
+    case (_, .failed): (String(localized: "\(title) 出错了"), body ?? String(localized: "去看看出了什么错"))
+    case (.awaitsReply, _), (.settled, _): (String(localized: "\(title) 新回复"), body ?? String(localized: "去看看它说了什么"))
     }
-  }
-
-  static func gist(_ text: String?) -> String? {
-    var fenced = false, gist = ""
-    for raw in (text ?? "").split(whereSeparator: \.isNewline) where gist.count < bodyLimit {
-      let line = raw.trimmingCharacters(in: .whitespaces)
-      if line.hasPrefix("```") { fenced.toggle() }
-      guard !fenced, !line.hasPrefix("```"), !line.hasPrefix("|"), !line.allSatisfy({ "-*_=".contains($0) }) else { continue }
-      let marked = line.replacing(/^(#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)+/, with: "")
-      let plain = String(AttributedString(inlineMarkdown: marked).characters).trimmingCharacters(in: .whitespaces)
-      if !plain.isEmpty { gist += gist.isEmpty ? plain : " " + plain }
-    }
-    return gist.isEmpty ? nil : gist.clipped(bodyLimit)
   }
 }
 

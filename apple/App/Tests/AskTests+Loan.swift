@@ -146,8 +146,8 @@ extension AskTests {
         #expect(state?.turnOpener == nil && state?.askedBy == nil, "还给认不出谁开的：\(String(describing: state?.turnOpener))")
         let later = try await agentRuns("ask", "--reply", String(id.prefix(8)), "--json", in: "asker").json()
         #expect(later["status"] as? String == "answered", "\(later)")
-        let digest = try await SessionDigest.read(sessionID: "target", from: services.store)
-        let asked = Chat.entries(digest.messages, origins: digest.origins, askers: digest.askers).filter { $0.role == .user }
+        let digest = try await SessionDigest.read(SessionState.recordID(sessionID: "target"), sessionID: "target", from: services.store)
+        let asked = Chat.entries(digest.messages, previews: [], deliveries: [], outgoing: [], origins: digest.origins, askers: digest.askers, at: .always()).filter { $0.role == .user }
         #expect(asked.first?.asked?.session == "asker", "对话里不再标着是 asker 问的")
     }
 

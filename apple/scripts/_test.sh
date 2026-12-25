@@ -51,6 +51,8 @@ xc_test() {
     narrow=(); while IFS= read -r -d '' a; do narrow+=("$a"); done < <(narrowed "${@:3}")
     { xcd "${narrow[*]:-all}" ${narrow[@]+"${narrow[@]}"} && xcb test-without-building "${limits[@]}" "${@:3}"; } | shown || status=$?
     if [ "$platform" != mac ] && [ "$#" -le 2 ]; then kit_test | shown || status=$?; fi
+    # 整套跑（签核与云端）时警告也不放过：Mac 独有的测试只在这里编到
+    [ "$#" -gt 2 ] || no_warnings "$DERIVED/warnings-$platform" || status=1
   fi
   # 点名的测试一个也没对上（名字或所在的 Suite 写错）时 xcodebuild 照样报成功。并行跑（-parallel-testing-enabled YES）时没有那两行汇总，
   # 只有每条用例一行 Test case '…' passed/failed on '…'

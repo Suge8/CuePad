@@ -64,6 +64,7 @@ import Testing
     let waiting = try #require(AlertText.content(for: try await record(), kind: .waitingForUser))
     #expect(waiting.title == "homepage 等你回答" && waiting.body == "要覆盖 public/feed.xml 吗？ 会丢掉手写的条目")
 
+    try await recorder.update(sessionID: "s1", state: .settled)
     let earlier = Recap(lastPrompt: "看看首页", lastReply: "上一轮说的话", answeredAt: .now.addingTimeInterval(-600))
     try await rig.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: earlier))
     let unread = try #require(AlertText.content(for: try await record(), kind: .settled))
@@ -73,6 +74,10 @@ import Testing
     try await rig.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: recap))
     let settled = try #require(AlertText.content(for: try await record(), kind: .settled))
     #expect(settled.title == "homepage 新回复" && settled.body == "结论 改好了，feed.xml 没动。 测试全过")
+
+    try await recorder.update(sessionID: "s1", state: .interrupted)
+    let interrupted = try #require(AlertText.content(for: try await record(), kind: .awaitsReply))
+    #expect(interrupted.title == "homepage 被打断" && interrupted.body == "去看看它做到了哪", "那段回答是被打断之前的，同 Mac 上的通知")
   }
 
   @Test func aCueMessageFlaggedForPushIsRewrittenFromTheDecryptedRecord() async throws {

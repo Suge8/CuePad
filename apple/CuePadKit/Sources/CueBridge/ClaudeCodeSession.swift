@@ -71,9 +71,8 @@ struct ClaudePermission {
         let id = answerable ? promptID : nil
         if let asked {
             let header = input["questions"]?.array?.first?["header"]?.string
-            let text = [header, asked.question].compactMap { $0 }.joined(separator: "\n")
             // Claude Code 的每道选择题都有"自己填"（Type something）
-            return Question(promptID: id, kind: .select, text: text.clipped(Self.textLimit), options: asked.options, allowsOther: true)
+            return Question(promptID: id, kind: .select, text: Question.titled(header, asked.question).clipped(Self.textLimit), options: asked.options, allowsOther: true)
         }
         return PermissionWording.question(
             .claudeCode, String(localized: "使用 \(ToolDetail.name(tool))"), [ToolDetail.target(input), input["description"]?.string], promptID: id)
