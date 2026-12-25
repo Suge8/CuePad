@@ -222,11 +222,12 @@ final class SQLite {
 
   var changes: Int { Int(sqlite3_changes(handle)) }
 
-  func transaction<T>(_ body: () throws -> T) throws -> (result: T, changes: Changes) {
+  func transaction<T>(_ body: () throws -> T, landing: (Changes) -> Void = { _ in }) throws -> (result: T, changes: Changes) {
     try exec("BEGIN IMMEDIATE")
     changeLog.changes = Changes()
     do {
       let result = try body()
+      landing(changeLog.changes)
       try exec("COMMIT")
       return (result, changeLog.changes)
     } catch {

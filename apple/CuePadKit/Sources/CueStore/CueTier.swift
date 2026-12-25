@@ -31,8 +31,10 @@ extension CueStore {
   /// 叫停之后又选过一档的，那次叫停不算：那是重新交给 Cue。
   func chosen() throws -> (tiers: [String: CueTier], stops: [String: Set<UUID?>]) {
     var tiers: [String: (at: Int64, tier: CueTier)] = [:], stops: [String: Set<UUID?>] = [:]
-    let rows = try db.query(
-      "SELECT subject, kind, modifiedAt FROM marks WHERE kind LIKE '\(Mark.tierPrefix)%' OR kind = '\(Mark.stoppedKind)'", [], { ($0.text(0), $0.text(1), $0.int(2)) })
+    let choices = "kind LIKE '\(Mark.tierPrefix)%' OR kind = '\(Mark.stoppedKind)'"
+    let rows = try narrow(.marks, column: "kind", candidates: choices, to: { _ in true }) { _ in
+      try db.query("SELECT subject, kind, modifiedAt FROM marks WHERE \(choices)", []) { ($0.text(0), $0.text(1), $0.int(2)) }
+    }
     for row in rows {
       guard let tier = CueTier(rawValue: String(row.1.dropFirst(Mark.tierPrefix.count))) else { continue }
       if let kept = tiers[row.0], kept.at > row.2 || (kept.at == row.2 && kept.tier < tier) { continue }
