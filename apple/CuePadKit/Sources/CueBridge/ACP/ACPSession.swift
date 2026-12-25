@@ -289,7 +289,7 @@ final class ACPSession {
         case "tool_call":
             guard turns.running else { return }
             speak(nil)
-            let (name, input) = dialect.tool(update)
+            let (name, input) = dialect.step(update)
             emit(.tool(id: update["toolCallId"]?.string ?? "", name: name, arguments: String(decoding: input.data, as: UTF8.self)))
             toolSettled(update)
         case "tool_call_update":

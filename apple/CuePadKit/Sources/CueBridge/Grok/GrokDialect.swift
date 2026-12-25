@@ -123,6 +123,18 @@ struct GrokDialect: ACPDialect {
 
     static let useTool = "use_tool"
 
+    /// `_meta["x.ai/tool"].kind` 是 Grok 自己报的类别（1.0.92 实测；标准的 `kind` 到随后的更新里才有，列目录在那里是 `other`）
+    private static let steps = ["execute": "bash", "read": "read", "edit": "edit", "search": "grep", "list": "ls"]
+
+    func step(_ call: JSONValue) -> (name: String, input: JSONValue) {
+        let (name, input) = tool(call), own = call["_meta"]?["x.ai/tool"]
+        let path = input["target_file"] ?? input["target_directory"] ?? input["file_path"] ?? input["path"]
+        guard name == own?["name"]?.string, let step = own?["kind"]?.string.flatMap({ Self.steps[$0] }), case .object(var fields) = input,
+              path != nil || fields["command"] != nil else { return (name, input) }
+        fields["path"] = path
+        return (step, .object(fields))
+    }
+
     /// 标准的 `content` 里没有时取 `rawOutput`：MCP 工具的是 `output` 里成败那一项（`OkayOutput`、`ErrorOutput`），命令的是给模型的那段输出。
     func toolResult(_ update: JSONValue) -> String {
         let text = ACPContent.text(update["content"])
