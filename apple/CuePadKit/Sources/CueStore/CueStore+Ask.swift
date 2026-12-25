@@ -75,14 +75,25 @@ public struct AskReply: Equatable, Sendable {
 }
 
 #if os(macOS)
+extension SessionState {
+  /// 此刻在跑的这一轮，开头记全了没有。Pi 先报开工，这一轮何时开始、谁开的跟在后面几条消息里：
+  /// 那之前库里写着在跑，谁开的却还空着、或仍是上一轮的（记着的开始早于这次开工）。
+  fileprivate var turnIsRecorded: Bool {
+    guard let state = state.known else { return true }
+    guard state.hasPendingWork, turnOpener != nil else { return false }
+    guard let turnStartedAt, let busySince else { return true }
+    return turnStartedAt >= busySince
+  }
+}
+
 extension CueStore {
   /// 会话 `asker` 里的 Agent 问同一项目、同一台 Mac 上的会话 `target` 一句话：一条来源是 `asker` 的投送（mode send）。
   /// 发问的是哪条会话由调用的进程认（`askingSession`）；只有他开的一轮能问、一轮只问一次；
   /// 只送给空闲的会话（在跑、在等回答、出错或被打断停下、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
-  /// 命令在会话里跑着，它就有一轮在跑；库里还写着停着，是这一轮的开头（在跑、谁开的，一起记）还没记上，等它记上再认，不按上一轮的拒。
-  /// 等满了还停着的，是那一轮留在后台的命令，照库里的认。
+  /// 命令在会话里跑着，它就有一轮在跑：等库里记全这一轮的开头再认（`turnIsRecorded`），不按上一轮的认、也不当成认不出。
+  /// 等满了还没有的，是那一轮留在后台的命令，照库里的认。
   public nonisolated func ask(_ content: String, to target: String, from asker: String, caller: Int32) async throws -> DeliveryRequest {
-    _ = try await first(within: 10, { try $0.sessionState(asker)?.state.known?.hasPendingWork != false }, where: \.self)
+    _ = try await first(within: 10, { try $0.sessionState(asker)?.turnIsRecorded ?? true }, where: \.self)
     return try await place(content, to: target, from: asker, caller: caller)
   }
 
