@@ -13,7 +13,7 @@ extension OpenCodeRuntime {
         skillFolders: ["skills", "skill"], projectFolder: ".opencode", resume: { id, _ in ["--session", id] }, compactsAt: compactsAt)
 
     /// 窗口减预留：缺省一成五，窗口不小于 32K 时至少 16K（compaction.ts）；`compaction.auto` 关了不压缩。自定的预留不认，照缺省。
-    nonisolated private static func compactsAt(_ window: Int, _ model: ModelKey?, _ paths: AgentPaths) -> Int? {
+    nonisolated private static func compactsAt(_ window: Int, _ paths: AgentPaths) -> Int? {
         let home = home(paths)
         guard !["opencode.json", "opencode.jsonc"].contains(where: { AgentSettings.json(home.appending(path: $0), "compaction", "auto") as? Bool == false }) else { return nil }
         let reserve = window * 15 / 100

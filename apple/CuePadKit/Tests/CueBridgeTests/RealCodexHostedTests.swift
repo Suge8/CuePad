@@ -152,6 +152,19 @@ struct RealCodexHostedTests {
         }
     }
 
+    /// 压缩线照 Codex 合并好的配置画：项目里设的也算
+    @Test func theCompactLineFollowsTheLimitSetInTheProject() async throws {
+        try await withCodexRig { rig in
+            let config = rig.codex.work.appending(path: ".codex/config.toml")
+            try FileManager.default.createDirectory(at: config.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try "model_auto_compact_token_limit = 54321\n".write(to: config, atomically: true, encoding: .utf8)
+            let id = try await open(rig, "token-line")
+            try await rig.bridge.send(SessionMessage(text: "Say hi"), to: id)
+            try await eventually("报了上下文余量") { rig.bridge.session(id: id)?.context != nil }
+            #expect(rig.bridge.session(id: id)?.context?.compactAt == 54321)
+        }
+    }
+
     /// 并行调两个要批准的命令，Codex 同时发来两条批准：一条条问，后来的不盖掉前一条（盖掉的那条永远等不到回答，这一轮卡住）；
     /// 问第一条时卡上写着后面还有 1 条，答掉后第二条不写。
     @Test func twoApprovalsAtOnceAreAskedOneAfterTheOther() async throws {
