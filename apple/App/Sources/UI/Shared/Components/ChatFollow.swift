@@ -224,6 +224,8 @@ extension EnvironmentValues {
     @Entry var chatHighlight: UUID?
     /// 最新那条回答里等他定的那一句
     @Entry var chatAsk: String?
+    /// 正在跳去它那里，或跳到了、还没滚开
+    @Entry var chatSeeksAsk = false
     @Entry var chatTarget: UUID?
     @Entry var chatJump: ChatJump?
     @Entry var chatStay: ChatStay?

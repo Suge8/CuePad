@@ -13,6 +13,7 @@ struct Paragraphs: View {
     var revealing: RevealSource?
     /// 只排前几段、不出字：出字那一层底下占位的那一份（`RevealedRuns`），与出字的同样排法、同样高。
     var paragraphs: Int?
+    @Environment(\.palette) private var palette
 
     init(
         _ text: AttributedString, lineSpacing: CGFloat = 0, lineLimit: Int? = nil, revealing: RevealSource? = nil, paragraphs: Int? = nil
@@ -32,22 +33,18 @@ struct Paragraphs: View {
         if let lineLimit {
             Text(Self.prefix(text, paragraphs: lineLimit)).lineSpacing(lineSpacing).lineLimit(lineLimit).selectable()
         } else if let revealing {
-            revealed(revealing).modifier(CodeGrounds(text: text, growing: true))
+            revealed(revealing)
         } else {
-            whole.modifier(CodeGrounds(text: text, growing: false))
+            whole
         }
     }
 
-    private var whole: some View {
+    @ViewBuilder private var whole: some View {
         #if os(macOS)
-        Text(paragraphs.map { Self.prefix(text, paragraphs: $0) } ?? text).lineSpacing(lineSpacing).selectable()
+        let text = paragraphs.map { Self.prefix(text, paragraphs: $0) } ?? text, plain = Text(text).lineSpacing(lineSpacing).selectable()
+        if let ground = CodeGround(under: text, fill: palette.fill) { plain.textRenderer(GroundedText(ground: ground)) } else { plain }
         #else
-        VStack(alignment: .leading, spacing: lineSpacing) {
-            ForEach(Array(Self.paragraphs(text).prefix(paragraphs ?? .max).enumerated()), id: \.offset) { _, paragraph in
-                Text(paragraph).lineSpacing(lineSpacing).selectable()
-            }
-        }
-        .accessibilityElement(children: .combine)
+        column(Self.paragraphs(text).prefix(paragraphs ?? .max)) { _, paragraph in Text(paragraph).lineSpacing(lineSpacing).selectable() }
         #endif
     }
 
@@ -56,16 +53,46 @@ struct Paragraphs: View {
         let shown = min(paragraphs ?? starts.count, starts.count)
         let end = (shown < starts.count ? starts[shown] - 1 : source.offset + text.characters.reduce(0) { $0 + $1.utf16.count })
         #if os(macOS)
-        RevealingText(text: Self.prefix(text, paragraphs: shown), lineSpacing: lineSpacing, starts: Array(starts.prefix(shown)), end: end, source: source)
+        let text = Self.prefix(text, paragraphs: shown)
+        RevealingText(
+            text: text, lineSpacing: lineSpacing, starts: Array(starts.prefix(shown)), end: end, source: source, ground: CodeGround(under: text, fill: palette.fill))
         #else
+        column(Self.paragraphs(text).prefix(shown)) { index, paragraph in
+            RevealingText(text: paragraph, lineSpacing: lineSpacing, starts: [starts[index]], end: index + 1 < shown ? starts[index + 1] - 1 : end, source: source)
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    /// 从上往下一段一个；同一个代码块的几段排在一起，底下垫一整块。
+    private func column(_ paragraphs: ArraySlice<AttributedString>, @ViewBuilder row: @escaping (Int, AttributedString) -> some View) -> some View {
         VStack(alignment: .leading, spacing: lineSpacing) {
-            ForEach(Array(Self.paragraphs(text).prefix(shown).enumerated()), id: \.offset) { index, paragraph in
-                RevealingText(text: paragraph, lineSpacing: lineSpacing, starts: [starts[index]], end: index + 1 < shown ? starts[index + 1] - 1 : end, source: source)
+            ForEach(Self.blocks(paragraphs), id: \.lowerBound) { block in
+                if Self.isCode(paragraphs[block.lowerBound]) {
+                    VStack(alignment: .leading, spacing: lineSpacing) { ForEach(block, id: \.self) { row($0, paragraphs[$0]) } }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background { ChatBlock.shape.fill(palette.fill).padding(-Spacing.item) }
+                } else {
+                    row(block.lowerBound, paragraphs[block.lowerBound])
+                }
             }
         }
         .accessibilityElement(children: .combine)
-        #endif
     }
+
+    private static func isCode(_ paragraph: AttributedString) -> Bool { paragraph.runs.first?[CodeBlockKey.self] == true }
+
+    /// 相邻的代码段归成一组，别的一段一组。
+    private static func blocks(_ paragraphs: ArraySlice<AttributedString>) -> [Range<Int>] {
+        var blocks: [Range<Int>] = [], follows = false
+        for index in paragraphs.indices {
+            let code = isCode(paragraphs[index])
+            blocks.append((code && follows ? blocks.removeLast().lowerBound : index)..<index + 1)
+            follows = code
+        }
+        return blocks
+    }
+    #endif
 
     /// 出字到 `head` 时排到第几段。
     static func shown(_ text: AttributedString, from offset: Int, head: Double) -> Int {
