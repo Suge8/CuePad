@@ -17,7 +17,7 @@ nonisolated enum SessionProgress {
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.detail)
         case .compacting, .reviewing: nil
         case .error: firstLine(session.detail)
-        case .settled, .ended, .interrupted, nil: session.lastReply.flatMap(MarkdownBlock.firstSentence)
+        case .settled, .ended, .interrupted, nil: session.yourReply.flatMap(MarkdownBlock.firstSentence)
         }
     }
 

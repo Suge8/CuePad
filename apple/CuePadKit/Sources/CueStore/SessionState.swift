@@ -15,6 +15,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   var askedOver: YourStop?
   /// 借它答话之前，它手上的活是哪句开的（`Loan.from`），出自同一条来源。
   var askedFrom: TurnOpener?
+  /// 被问之前它最后说的那一段：正常歇下时才读（`yourReply`）。
+  var askedReply: String?
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>
@@ -137,6 +139,10 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     guard settledForAsker else { return current }
     return askedOver ?? current
   }
+
+  /// 他眼里它最后说的那一段，同 `yourStop`：别的会话问出的一轮正常歇下时仍是问之前那段，等他定的那一句才不会被答同伴的话盖掉。
+  /// 对话没同步到这台设备时读不到，写最近的。
+  public var yourReply: String? { settledForAsker ? askedReply ?? lastReply : lastReply }
 
   /// 它手上的活是哪句话开的：别的会话借它答话的那一段不算它的活，Agent 自己接着开的轮不换（`CueStore.turnOwner`）。
   var work: TurnOpener? { askedBy == nil ? turnOpener : askedFrom }
