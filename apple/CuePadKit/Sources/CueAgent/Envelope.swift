@@ -9,8 +9,7 @@ public enum CueEnvelope {
     public var changes: [CueChange]
     public var recaps: [Subject: String]
     public var board: CueBoard
-    public var left: [CueLeft]
-    public var tiers: [String: CueTier]
+    public var duty: CueDuty
     public var wake: CueWake
     public var fired: [Fired]
     public var schedules: [CueMemoryLine]
@@ -20,27 +19,6 @@ public enum CueEnvelope {
     public var quotas: [AccountQuota]
     public var retrying: String?
     public var related: [String]
-
-    public init(
-      now: Date, projects: [Project], changes: [CueChange], recaps: [Subject: String] = [:],
-      board: CueBoard, left: [CueLeft] = [], tiers: [String: CueTier] = [:], wake: CueWake, fired: [Fired] = [], schedules: [CueMemoryLine] = [], language: String? = nil,
-      quotas: [AccountQuota] = [], retrying: String? = nil, related: [String] = []
-    ) {
-      self.related = related
-      self.quotas = quotas
-      self.retrying = retrying
-      self.language = language
-      self.schedules = schedules
-      self.fired = fired
-      self.left = left
-      self.tiers = tiers
-      self.now = now
-      self.projects = projects
-      self.changes = changes
-      self.recaps = recaps
-      self.board = board
-      self.wake = wake
-    }
   }
 
   public static func read(
@@ -48,7 +26,7 @@ public enum CueEnvelope {
   ) async throws -> Input {
     Input(
       now: now, projects: try await store.projects(), changes: changes, recaps: try await CueTools(store: store).recaps(for: changes),
-      board: try await store.cueBoard(), left: try await store.cueState()?.left ?? [], tiers: try await store.chosenTiers(),
+      board: try await store.cueBoard(), duty: try await store.cueAssignment(),
       wake: wake, fired: try await fired(of: wake, in: store), schedules: try await store.cueScheduleLines(), language: language,
       quotas: try await store.accountQuotas(on: host), retrying: retrying, related: related)
   }
@@ -81,7 +59,7 @@ public enum CueEnvelope {
 
     let active = input.board.active
     lines.append("在做 \(active.count) 件" + (active.isEmpty ? "" : "："))
-    lines += active.map { "- \(boardLine($0, now: input.now, left: input.left, tiers: input.tiers, schedules: input.schedules))" }
+    lines += active.map { "- \(boardLine($0, now: input.now, duty: input.duty, schedules: input.schedules))" }
     let unstarted = input.board.unstarted
     if !unstarted.isEmpty { lines.append("没开工的（他的清单）：" + CueTools.named(unstarted)) }
 
@@ -183,7 +161,7 @@ public enum CueEnvelope {
     return text
   }
 
-  static func boardLine(_ item: CueBoardItem, now: Date, left: [CueLeft], tiers: [String: CueTier], schedules: [CueMemoryLine]) -> String {
+  static func boardLine(_ item: CueBoardItem, now: Date, duty: CueDuty, schedules: [CueMemoryLine]) -> String {
     let name = item.name
     var parts = ["\(name.title)（\(item.task.id.shortID)）"]
     if let line = schedules.first(where: { $0.task == item.task.id }) {
@@ -196,18 +174,18 @@ public enum CueEnvelope {
     if let progress = item.progress { parts.append("子任务 \(progress.done)/\(progress.total)") }
     guard item.leaves.count > 1 else {
       let leaf = item.leaves[0]
-      return (parts + leafParts(leaf, named: name.step, now: now, left: left, tiers: tiers)).joined(separator: " · ")
+      return (parts + leafParts(leaf, named: name.step, now: now, duty: duty)).joined(separator: " · ")
     }
     parts.append("同时在做 \(item.leaves.count) 步：")
     return ([parts.joined(separator: " · ")] + item.leaves.map { leaf in
-      "  - " + leafParts(leaf, named: "\(TaskName(task: item.task, step: leaf.leaf, session: leaf.session?.title).label)（\(leaf.leaf.id.shortID)）", now: now, left: left, tiers: tiers).joined(separator: " · ")
+      "  - " + leafParts(leaf, named: "\(TaskName(task: item.task, step: leaf.leaf, session: leaf.session?.title).label)（\(leaf.leaf.id.shortID)）", now: now, duty: duty).joined(separator: " · ")
     }).joined(separator: "\n")
   }
 
   /// 这一行前面已写着它归属的那件事的名字（`TaskName`），会话不再报自己的标题。
-  static func sessionLine(_ session: SessionState, now: Date, left: [CueLeft], tiers: [String: CueTier]) -> String {
-    var parts = ["会话（\(session.shortID)）", tierNote(CueTier.of(session, chosen: tiers)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
-    if session.isLeftToYou(left, tiers: tiers) { parts.append(leftNote) }
+  static func sessionLine(_ session: SessionState, now: Date, duty: CueDuty) -> String {
+    var parts = ["会话（\(session.shortID)）", tierNote(duty.tier(of: session)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
+    if duty.leftToYou(session) { parts.append(leftNote) }
     if let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts.joined(separator: " · ")
   }
@@ -224,11 +202,11 @@ public enum CueEnvelope {
 
   static func sessionName(_ session: SessionState) -> String { "会话「\(session.title)」（\(session.shortID)）" }
 
-  private static func leafParts(_ leaf: CueBoardLeaf, named name: String?, now: Date, left: [CueLeft], tiers: [String: CueTier]) -> [String] {
+  private static func leafParts(_ leaf: CueBoardLeaf, named name: String?, now: Date, duty: CueDuty) -> [String] {
     let state = leaf.session.map { state($0.state) } ?? (leaf.launching ? "正在开会话" : leaf.sending ? "发送中" : "没开工")
     var parts = ["\(name.map { "\($0) › " } ?? "")\(state) \(duration(now.timeIntervalSince(leaf.since)))"]
-    if let session = leaf.session { parts.append(tierNote(CueTier.of(session, chosen: tiers))) }
-    if let session = leaf.session, session.isLeftToYou(left, tiers: tiers) { parts.append(leftNote) }
+    if let session = leaf.session { parts.append(tierNote(duty.tier(of: session))) }
+    if let session = leaf.session, duty.leftToYou(session) { parts.append(leftNote) }
     if let session = leaf.session, let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts
   }

@@ -64,36 +64,30 @@ kit_build() {
   return $status
 }
 
-# check 的 Mac 整模块编译：归档是整模块编译，有些诊断（如 nonisolated 类型里静态存非 Sendable 值）只有整模块才报、与优化档位无关，所以用 Debug 加整模块编一遍（不签名）。
-# Mac 独有的代码也只在这里编到，连测试目标（iOS 那份编不到 #if os(macOS) 的测试，它们的警告只在这里报）。产物与 Debug 增量构建分开，免得交替时互相作废
-wmo_build() {
-  platform=mac; DERIVED="$APPLE_DIR/.derived-wmo"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/Debug/CuePad.app"
-  build_settings=(SWIFT_COMPILATION_MODE=wholemodule CODE_SIGNING_ALLOWED=NO)
-  mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" all xcb -quiet build-for-testing
-}
-
 # check 的 App 不带 DEBUG 的编译（release_build mac|ios，iOS 编模拟器）：别处（check、test、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
 # 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。按文件增量、不签名，产物目录各平台一份（并行跑，共用一份会抢构建库）。
-# 本机用 Debug 配置去掉 DEBUG（改一个文件快约半分钟）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）让 Mac 那遍编正式版那一档（整模块、-O），只开优化才报的合并后就露出。
+# Mac 那遍按整模块编：与归档同一种编法，从零编也比按文件省（CPU 183 秒对 297 秒）。Mac 独有的测试由 xc.sh test mac 编到，警告在那里拦（_test.sh）。
+# 本机用 Debug 配置去掉 DEBUG（不做优化）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）让 Mac 那遍编正式版那一档（-O），只开优化才报的合并后就露出。
 # iOS 那遍两边都用 Debug 配置：它只为编到 #if DEBUG 的另一边，云端再加一遍整模块 -O 的编译，check 就从 33 分钟涨过 40 分钟的任务时限（#546 合并后那一遍红在这里）
 release_build() {
   platform="$1"; build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO)
   case "$platform" in
-    mac) configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"; DERIVED="$APPLE_DIR/.derived-release"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app" ;;
+    mac) configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"; DERIVED="$APPLE_DIR/.derived-release"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app"
+      build_settings+=(SWIFT_COMPILATION_MODE=wholemodule) ;;
     ios) configuration=Debug; DERIVED="$APPLE_DIR/.derived-release-ios"; destination='generic/platform=iOS Simulator'; app="$DERIVED/Build/Products/$configuration-iphonesimulator/CuePad.app"
       build_settings+=(ARCHS=arm64) ;;
   esac
   mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" app xcb -quiet build
 }
 
-# no_warnings <iOS 那份记录>：check 的最后一道，Kit、Mac 整模块、两端不带 DEBUG 与 iOS 五处构建记下的自己源文件的警告，有一条就列出来、失败。
+# no_warnings <记录…>：check 与整套 test 的最后一道，列出的构建记下的自己源文件的警告，有一条就列出来、失败。
 # 跳过了编译的那一处读的是上一次的记录：有警告的构建不记编过（`built`），跳得过的一定是没警告的那次
 no_warnings() {
   local warnings
-  warnings="$(cat "$APPLE_DIR/CuePadKit/.build/warnings" "$APPLE_DIR/.derived-wmo/warnings-mac" "$APPLE_DIR/.derived-release/warnings-mac" "$APPLE_DIR/.derived-release-ios/warnings-ios" "$1" 2>/dev/null | sort -u || true)"
+  warnings="$(cat "$@" 2>/dev/null | sort -u || true)"
   [ -n "$warnings" ] || return 0
   printf '%s\n' "$warnings"
-  echo "check 不过：上面 $(grep -c . <<<"$warnings") 条编译警告在本检出自己的源文件里，修掉再提交" >&2
+  echo "不过：上面 $(grep -c . <<<"$warnings") 条编译警告在本检出自己的源文件里，修掉再提交" >&2
   return 1
 }
 
@@ -108,7 +102,8 @@ xcb() {
     -destination "$destination" -derivedDataPath "$DERIVED" "$@" \
     "${shared_modules[@]}" "${quiet_diagnostics[@]}" ${build_settings[@]+"${build_settings[@]}"} 2>&1 \
     | tee "$log" | { grep --line-buffered -v 'failed with exit code 0 but produced no further output' || true; } || status=$?
-  own_warnings "$DERIVED/warnings-$platform" <"$log" || warned=1
+  # 跑测试的那一步没有编译输出，别把编译那一步记下的冲掉
+  [ "$1" = test-without-building ] || own_warnings "$DERIVED/warnings-$platform" <"$log" || warned=1
   [ "$status" != 0 ] || rm -f "$log"
   return $status
 }

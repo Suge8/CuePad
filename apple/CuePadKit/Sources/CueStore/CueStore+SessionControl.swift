@@ -12,7 +12,7 @@ extension CueStore {
       let session = try sessionTarget(sessionID, name: name)
       var answer: Answer?
       if let state = session.state, let question = try stillAsked(answering, in: state), let promptID = question.promptID, let kind = question.kind.known {
-        if cue, CueTier.of(state, chosen: try chosenTiers()) != .full { throw CueStoreError.questionIsHis(state.title) }
+        if cue, !state.reachesCue(CueTier.of(state, chosen: try chosenTiers())) { throw CueStoreError.questionIsHis(state.title) }
         let value = CueFormat.plainText(content).trimmingCharacters(in: .whitespacesAndNewlines)
         answer = Answer(promptID: promptID, value: try Self.answerValue(value, kind: kind, options: question.options, allowsOther: question.allowsOther, leading: cue))
       }

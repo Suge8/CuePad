@@ -258,6 +258,8 @@ public func eventually<T: Sendable & Equatable>(
 struct RawError: Error { let message: String }
 
 extension CueStore {
+  package func pendingSync() throws -> PendingSync { try pendingSync(since: nil, in: Table.synced, newestFirst: false).pending }
+
   public func allSessionStates() throws -> [SessionState] {
     try sessionPage(SessionQuery(limit: .max)).items.map(\.state)
   }
