@@ -5,7 +5,7 @@ nonisolated extension CueNow {
         var at: Date
         var tally: Tally
         var advancing: Int
-        var subagents: Int
+        var subagents: Int?
         var items: [Change]
         var first: Wait?
         var replaceFirst: Bool
@@ -14,7 +14,7 @@ nonisolated extension CueNow {
         enum CodingKeys: String, CodingKey { case at = "t", tally = "c", advancing = "a", subagents = "s", items = "i", first = "f", replaceFirst = "r", agentCount = "g" }
 
         enum Change: Codable, Hashable, Sendable {
-            case update(slot: Int, kind: Item.Kind, since: Date, subagents: Int)
+            case update(slot: Int, kind: Item.Kind, since: Date, subagents: Int?)
             case replace(Item)
             case remove(slot: Int)
         }

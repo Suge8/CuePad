@@ -173,7 +173,7 @@ class EvalScript {
     }
 
     static func texts(_ args: [String: Any]) -> String {
-        (["title", "body", "text"].compactMap { args[$0] as? String } + (args["steps"] as? [String] ?? [])).joined(separator: "\n")
+        (["title", "body", "append", "text"].compactMap { args[$0] as? String } + (args["steps"] as? [String] ?? [])).joined(separator: "\n")
     }
 
     static func similar(_ a: String, _ b: String) -> Bool {

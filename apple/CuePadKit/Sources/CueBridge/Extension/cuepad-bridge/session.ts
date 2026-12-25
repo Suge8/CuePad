@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type net from "node:net";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { account } from "./account.ts";
@@ -13,7 +14,7 @@ export type Ack = (fields: object) => void;
 /** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。`peer`：别的会话问的（`cuepad ask`）。
  * `over`：Cue 的话，CuePad 认定这一轮已从这句别的会话问的话还给了 Cue；开轮者仍是它就照 Cue 开的一轮放行（`rejectSend`）。 */
 type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean; peer: boolean; over?: string };
-/** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），之后不经 CuePad 开的轮（FireCode 交回、重试）沿用。
+/** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），扩展命令在它开出第一轮时记下（`commanding`）；之后不经 CuePad 开的轮（FireCode 交回、重试）沿用。
  * Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
 export type Opener = { delivery: string; cue: boolean };
 export type Firecode = { waiting: string | null; subagents: Subagent[] };
@@ -28,6 +29,8 @@ export class Session {
 	 * 取每个回合而不取 agent_start：一次运行里接着处理排队的话，最后的回答出自最后一个回合 */
 	turnSince: number | null = null;
 	opener: Opener | null = null;
+	/** 处理函数正在跑的扩展命令。哪一轮是它开的，Pi 没有回执，按异步上下文认：处理函数等完别的再开的也在内，不开轮的命令（`/quota`）不沾后来的轮 */
+	readonly commanding = new AsyncLocalStorage<{ opener: Opener | null }>();
 	private lastKey: string;
 	phase: Phase;
 	since: number;

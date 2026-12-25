@@ -48,11 +48,14 @@ public enum Speech {
     public var now: Date
     public var reachableSince: Date?
     public var localHost: String?
+    /// Cue 值班的那台 Mac 说过再见（睡了、退出了，`MacPresence.saidGoodbye`）：对 Cue 说的话停在 iCloud 里等它，一定还没执行，不计回执的时限。
+    public var asleep: String?
 
-    public init(now: Date, reachableSince: Date?, localHost: String? = nil) {
+    public init(now: Date, reachableSince: Date?, localHost: String? = nil, asleep: String? = nil) {
       self.now = now
       self.reachableSince = reachableSince
       self.localHost = localHost
+      self.asleep = asleep
     }
 
     public static func always(at now: Date = .now, localHost: String? = nil) -> Moment {
@@ -61,7 +64,14 @@ public enum Speech {
 
     public func isLocal(_ host: String?) -> Bool { host != nil && host == localHost }
 
-    public func reachableSince(_ host: String?) -> Date? { isLocal(host) ? .distantPast : reachableSince }
+    /// 话说得过去、回执回得来（它睡没睡另说）
+    public func reaches(_ host: String?) -> Bool { isLocal(host) || reachableSince != nil }
+
+    /// 从什么时候起说给那台的话它收得到、回执回得来；此刻不通或它睡着是 nil
+    public func reachableSince(_ host: String?) -> Date? {
+      if isLocal(host) { return .distantPast }
+      return host != nil && host == asleep ? nil : reachableSince
+    }
 
     public func seesPresence(of host: String) -> Bool { !isLocal(host) && reachableSince != nil }
   }
@@ -72,7 +82,7 @@ public enum Speech {
 
   public static func trip(_ request: DeliveryRequest, at moment: Moment) -> Trip {
     if awaitsDispatch(request) {
-      if let expires = expiry(of: request), moment.now >= expires { return .unconfirmed(unconfirmedReason.text) }
+      if let expires = deadline(request, at: moment), moment.now >= expires { return .unconfirmed(unconfirmedReason.text) }
       if request.status == .known(.preparing) { return .preparing(ShownText("尚未派发：\((request.reason ?? ShownText("等待目标就绪")).embedded)").text) }
       return request.reachedServer && !moment.isLocal(request.hostID) ? .sent : .sending
     }
@@ -104,6 +114,15 @@ public enum Speech {
     return awaitsDispatch(request) ? expiry(of: request) : request.deadlineAt
   }
 
+  public static func deadline(_ request: DeliveryRequest, at moment: Moment) -> Date? {
+    deadline(request).map { patient($0, host: request.hostID, at: moment) }
+  }
+
+  /// 刚连上、刚回到前台时，那边的结论可能早在 iCloud 里、只是还没拉到：先给一拉的时间，再说没确认。
+  public static func patient(_ deadline: Date, host: String, at moment: Moment) -> Date {
+    max(deadline, (moment.reachableSince(host) ?? .distantPast).addingTimeInterval(sendLimit))
+  }
+
   public static func failedAt(_ request: DeliveryRequest, at moment: Moment) -> Date? {
     guard case .failed = trip(request, at: moment) else { return nil }
     return request.completedAt ?? request.modifiedAt
@@ -117,7 +136,7 @@ public enum Speech {
   }
 
   private static func phase(_ request: DeliveryRequest, at moment: Moment) -> Trip {
-    guard let deadline = request.deadlineAt, moment.now < deadline else { return .unconfirmed(unconfirmedReason.text) }
+    guard let deadline = deadline(request, at: moment), moment.now < deadline else { return .unconfirmed(unconfirmedReason.text) }
     return moment.isLocal(request.hostID) ? .sending : .sent
   }
 

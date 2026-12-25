@@ -87,6 +87,27 @@ struct RealSlashTests {
         }
     }
 
+    /// 审查（12-25）：Pi 的扩展命令开的一轮算在上一句头上，他叫停之后用 `/goal` 再开工，做完不叫醒 Cue。不开轮的命令不沾后来的轮。
+    @Test func aTurnAnExtensionCommandStartsIsTheCommands() async throws {
+        try await withRig { pi, bridge, s in
+            /// 从开轮等到这一轮歇下，交回它的开轮者。
+            @MainActor func turn(_ starts: () async throws -> Void) async throws -> TurnOpener? {
+                let before = bridge.session(id: s.id)?.turnStartedAt
+                try await starts()
+                try await eventually("这一轮做完") { bridge.session(id: s.id).map { $0.state == .settled && $0.turnStartedAt != before } == true }
+                return bridge.session(id: s.id)?.turnOpener
+            }
+            let said = TurnOpener(delivery: UUID(), cue: false), kicked = TurnOpener(delivery: UUID(), cue: false)
+            let first = try await turn { try await bridge.send(SessionMessage(text: "hello", deliveryID: said.delivery.uuidString), to: s.id) }
+            #expect(first == said)
+            try await bridge.command("/shout hi", opener: TurnOpener(delivery: UUID(), cue: false), in: s.id)
+            let own = try await turn { try pi.prompt("不经 CuePad 的一轮") }
+            #expect(own == said)
+            let commanded = try await turn { try await bridge.command("/kick now", opener: kicked, in: s.id) }
+            #expect(commanded == kicked)
+        }
+    }
+
     @Test func unknownAndMalformedCommandsAreRefused() async throws {
         try await withRig { _, bridge, s in
             await #expect(throws: BridgeError.rejected("unknown_command")) { try await bridge.command("/nope", in: s.id) }

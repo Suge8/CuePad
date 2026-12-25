@@ -82,7 +82,8 @@ private struct CueNoteLine: View {
 
     var body: some View {
         let places = round.header?.places ?? []
-        link(places, row: CueNoteRow(time: round.date, tint: tint(places), rail: rail) { glyph(places) } title: { title(places) } detail: { detail(places) })
+        let (cause, detail) = words(places)
+        link(places, row: CueNoteRow(time: round.date, tint: tint(places), rail: rail, cause: cause) { glyph(places) } title: { title(places) } detail: { detail })
     }
 
     /// 第一行是找它的锚：哪个会话（几处时是最近那一处加"+几处"），Cue 自己醒的（没有会话）写为什么醒。后缀不截。
@@ -98,8 +99,8 @@ private struct CueNoteLine: View {
         }
     }
 
-    /// 名字后面：发生了什么、Cue 怎么处置（加粗、带它那一种的色）、几次。处置已经说明了起因的只写处置（`saysIt`）。
-    private func detail(_ places: [CueWakeHeader.Place]) -> Text? {
+    /// 名字后面的两句：发生了什么、Cue 怎么处置（加粗、带它那一种的色）。处置已经说明了起因的只写处置（`saysIt`），没处置的只有发生了什么；几次跟在后一句。
+    private func words(_ places: [CueWakeHeader.Place]) -> (cause: Text?, detail: Text?) {
         let outcome = round.outcome
         let event = places.count == 1 ? places[0].missed.map(ScheduleText.missed) ?? places[0].kind.flatMap { Self.saysIt(outcome, $0) ? nil : Self.event($0) } : nil
         let did = outcome.map { outcome in
@@ -107,11 +108,8 @@ private struct CueNoteLine: View {
             let words = settled.map(Self.outcome) ?? CueActivity.line(outcome)
             return Text(verbatim: fold.rounds.count > 1 ? "\(words) ×\(fold.rounds.count)" : words).emphasis(.bold).foregroundStyle(Self.ink(outcome.kind, palette))
         }
-        switch (event, did) {
-        case (let event?, let did?): return Text("\(Text(verbatim: event))  \(did)")
-        case (let event?, nil): return Text(verbatim: fold.rounds.count > 1 ? "\(event) ×\(fold.rounds.count)" : event)
-        case (nil, let did): return did
-        }
+        guard let did else { return (nil, event.map { Text(verbatim: fold.rounds.count > 1 ? "\($0) ×\(fold.rounds.count)" : $0) }) }
+        return (event.map { Text(verbatim: $0) }, did)
     }
 
     /// 「停下了」是最常见的起因，有处置就不写；「在等回答」留给你，两句是一回事。
@@ -159,7 +157,7 @@ private struct CueNoteLine: View {
         switch kind {
         case .leave: String(localized: "留给你")
         case .done: String(localized: "做完了")
-        case .stop: String(localized: "收掉了")
+        case .stop: String(localized: "叫停了")
         default: String(localized: "让它继续")
         }
     }
@@ -184,12 +182,13 @@ struct NoteName: View {
 }
 
 /// 轨上的一行（动静、Cue 经手的那几处）：图形是轨上的节点，后面一行字，名字（找它的锚）在前、发生了什么在后；行本身在触屏上够一指高。
-/// 发生了什么放不下截句尾：动词在句首，截中间会剩"发…文"。
+/// 后面有两句（起因 `cause`、处置 `detail`）而一行放不下时只写处置（读屏照念两句），还放不下截句尾：动词在句首，截中间会剩"发…文"。
 /// 时间靠在这一段的右沿；Mac 上悬停才看得见，位子一直留着，出来时名字与处置不挪。
 struct CueNoteRow<Glyph: View, Title: View>: View {
     var time: Date?
     var tint: Color?
     var rail = Rail()
+    var cause: Text?
     @ViewBuilder let glyph: Glyph
     @ViewBuilder let title: Title
     var detail: Text?
@@ -199,10 +198,14 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
     @State private var hovered = false
     #endif
 
-    init(time: Date? = nil, tint: Color? = nil, rail: Rail = Rail(), @ViewBuilder glyph: () -> Glyph, @ViewBuilder title: () -> Title, detail: () -> Text? = { nil }) {
+    init(
+        time: Date? = nil, tint: Color? = nil, rail: Rail = Rail(), cause: Text? = nil,
+        @ViewBuilder glyph: () -> Glyph, @ViewBuilder title: () -> Title, detail: () -> Text? = { nil }
+    ) {
         self.time = time
         self.tint = tint
         self.rail = rail
+        self.cause = cause
         self.glyph = glyph()
         self.title = title()
         self.detail = detail()
@@ -218,7 +221,14 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
             columns {
                 words {
                     title.font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
-                    if let detail { detail.foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1).layoutPriority(1) }
+                    if let detail {
+                        let full = cause.map { Text("\($0)  \(detail)") } ?? detail
+                        ViewThatFits(in: stacks ? [] : .horizontal) {
+                            full
+                            detail.accessibilityLabel(full)
+                        }
+                        .foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1).layoutPriority(1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let time {

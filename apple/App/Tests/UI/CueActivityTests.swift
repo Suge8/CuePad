@@ -114,4 +114,64 @@ struct CueActivityTests {
         #expect(try await !now().isLive)
     }
 
+    private func island() async throws -> CueNow {
+        CueNow(try await CueDigest.read(from: store), at: .always(), local: .init(waiting: nil, here: nil))
+    }
+
+    private func rail(_ workspace: Workspace) async throws -> [SessionRailRows.Item] {
+        SessionRailRows(try await SessionFeed.Page.read(from: store).rail, pulse: workspace.pulse, at: .always()).waiting
+    }
+
+    @Test func 岛上第一件等你的是等得最久的那件_同会话条最上面那张() async throws {
+        let recorder = try await rig.runtimeRecorder(on: "mac-a"), workspace = Workspace(services: rig.services)
+        for (id, title, minutes) in [("newer", "刚问的", 1.0), ("older", "等了二十分钟的", 20.0)] {
+            try await recorder.update(sessionID: id, state: .thinking, title: id)
+            try await store.bindSession(id, to: store.createTask(title).id)
+            try await recorder.update(
+                sessionID: id, state: .waitingForUser, question: Question(promptID: id, kind: .confirm, text: "可以吗？"),
+                times: SessionTimes(stateSince: .now.addingTimeInterval(-minutes * 60), busySince: nil))
+        }
+        let now = try await island(), waiting = try await rail(workspace)
+        #expect(waiting.map(\.name.title) == ["等了二十分钟的", "刚问的"])
+        #expect(now.first?.title == "等了二十分钟的" && now.items.map(\.name) == waiting.map(\.name.title), "\(now.items.map(\.name))")
+    }
+
+    @Test func 出错_被打断_一句没说就停下留给你的_岛上照实说_不写成新回复() async throws {
+        let recorder = try await rig.runtimeRecorder(on: "mac-a")
+        _ = try await store.updateCueProfile {
+            $0.hostID = "mac-cue"
+            $0.enabledAt = .now
+        }
+        _ = try await rig.runtimeRecorder(on: "mac-cue")
+        for (id, state, failure) in [("quota", WorkState.error, FailureKind?.some(.quota)), ("cut", .interrupted, nil), ("halt", .settled, nil)] {
+            try await recorder.update(sessionID: id, state: .thinking, title: id, turnStartedAt: .now)
+            try await store.bindSession(id, to: store.createTask(id).id)
+            try await recorder.update(sessionID: id, state: state, failure: failure)
+        }
+        try await store.writeTranscript(SessionTranscript(sessionID: "halt", messages: [], recap: Recap(lastPrompt: "跑", lastReply: "", answeredAt: .now)))
+        let sent = try JSONEncoder().encode(try ActivityPush.fitted(CueActivityState(now: try await island())))
+        let shown = try JSONDecoder().decode(CueActivityState.self, from: sent).now
+        #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["quota": "达到用量限制", "cut": "被打断", "halt": "已停下"])
+    }
+
+    /// 以后的 Mac 不再算、不再发子代理数（没有界面读它）：装着这一版的手机照样解得出。
+    @Test func Mac不发子代理数_手机的岛照样解得出() async throws {
+        let recorder = try await rig.runtimeRecorder(on: "mac-a")
+        try await recorder.update(sessionID: "zoom", state: .thinking, title: "canvas-zoom", subagents: [SubagentState(name: "ui", role: "工程师", phase: .known(.running))])
+        try await store.bindSession("zoom", to: store.createTask("画布缩放").id)
+        let now = try await island()
+        #expect(!now.decay.isEmpty)
+        func without(_ value: Any) -> Any {
+            if let list = value as? [Any] { return list.first as? Int == 0 && list.count == 5 ? Array(list.dropLast()) : list.map(without) }
+            guard var fields = value as? [String: Any] else { return value }
+            fields["subagents"] = nil
+            if fields["t"] != nil { fields["s"] = nil }
+            return fields.mapValues(without)
+        }
+        let sent = try JSONSerialization.data(withJSONObject: without(try JSONSerialization.jsonObject(with: JSONEncoder().encode(CueActivityState(now: now)))))
+        let shown = try JSONDecoder().decode(CueActivityState.self, from: sent).now
+        let later = now.at.addingTimeInterval(601)
+        #expect(shown.items.map(\.name) == ["画布缩放"] && shown.counts == now.counts)
+        #expect(shown.shown(at: later).items.map(\.kind) == now.shown(at: later).items.map(\.kind))
+    }
 }

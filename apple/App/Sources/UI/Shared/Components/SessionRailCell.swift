@@ -320,5 +320,5 @@ extension SessionRailRows.Item {
 
     var ask: String? { session.awaited?.line }
 
-    var doing: String? { SessionProgress.firstLine(session.detail) ?? SessionProgress.firstLine(session.lastReply) }
+    var doing: String? { SessionProgress.firstLine(session.detail) ?? SessionProgress.firstLine(session.yourReply) }
 }
