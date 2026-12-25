@@ -27,7 +27,7 @@ import Foundation
 /// 积压（开始时就在的、换账号或首次同步后的全部历史）照常退避。退避上限压到 `Backoff.waitingCap` 只在有 `send` 在等结果时。
 /// `stop` 取消并等在途的轮次与请求收尾才返回：之后不再挑、不再发，接手的新发送者不会与旧的同时传同一条记录。
 /// 服务器拒收的单条记录不挡别的：协调器记下这一版跳过它（`SyncCoordinator.unsendable`），这一批照常算有进展。
-/// 整批的失败交给同步层唯一的重试调度（协调器的 `hold`，与拉取共用），等待结束时（`retryDue`）接着发。
+/// 整批的失败交给协调器的重试调度（`hold`），等待结束时（`retryDue`）接着发。
 actor RecordSender {
   static let gatherWindow = Duration.milliseconds(300)
   static let batchesPerRound = 100

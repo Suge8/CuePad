@@ -52,6 +52,8 @@ actor SimulatedCloud: SyncCloud {
 
   enum Fault: Sendable {
     case offline
+    /// 请求超时：真的 CloudKit 连这种也带重试时刻（`SyncFault`）
+    case timedOut
     /// 服务器收下了，回复没到。
     case replyLost
     /// 这几条各以给的错误失败，其余照常。
@@ -67,6 +69,8 @@ actor SimulatedCloud: SyncCloud {
   }
 
   static var offline: CKError { CKError(.networkUnavailable, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]) }
+
+  private static let timedOut = CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.timedOut), CKErrorRetryAfterKey: 3.0])
 
   func signIn(_ account: String) {
     self.account = account
@@ -101,6 +105,7 @@ actor SimulatedCloud: SyncCloud {
     var after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? zoneBorn
     let fault = self.fault(.changes)
     if case .offline = fault { throw Self.offline }
+    if case .timedOut = fault { throw Self.timedOut }
     guard zoneExists else { throw CKError(.zoneNotFound) }
     if after < zoneBorn { throw CKError(.changeTokenExpired) }
     switch fault {
@@ -141,6 +146,7 @@ actor SimulatedCloud: SyncCloud {
     let failing: [CKRecord.ID: CKError] =
       switch fault {
       case .offline: Dictionary(all.map { ($0, Self.offline) }, uniquingKeysWith: { $1 })
+      case .timedOut: Dictionary(all.map { ($0, Self.timedOut) }, uniquingKeysWith: { $1 })
       case _ where !zoneExists: Dictionary(all.map { ($0, CKError(.zoneNotFound)) }, uniquingKeysWith: { $1 })
       case .failing(let errors): errors
       default: [:]
