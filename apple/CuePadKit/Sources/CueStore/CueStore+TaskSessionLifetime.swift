@@ -184,8 +184,9 @@ extension CueStore {
     }
   }
 
-  func ending(_ sessionID: String) throws -> Bool {
-    try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r"))", [sessionID]) { _ in true } ?? false
+  func ending(_ sessionID: String, explicitly: Bool = false) throws -> Bool {
+    let ending = DeliveryRequest.endingSQL("r") + (explicitly ? " AND \(DeliveryRequest.explicitEndSQL("r"))" : "")
+    return try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(ending)", [sessionID]) { _ in true } ?? false
   }
 
   /// 这台 Mac 上所有活着的会话各判一次：启动时，与本机别的进程（命令行、Cue 的工具）改了卡或投送之后。
@@ -226,11 +227,11 @@ extension CueStore {
   }
 
   /// 宿主写下一条会话的新状态之后（`previous` 是写之前的）：这一轮停下了（不分谁开的、怎么停的），停下来问他、出错、被打断的要他看
-  /// （`reopenLast`；留给 Cue 答的问题不算，Cue 答完这一轮接着跑），答完了的不重开；之后按 `need` 归位。
+  /// （`reopenLast`；留给 Cue 答的问题不算，Cue 答完这一轮接着跑；明确让它结束的不算，断在这里是结束带来的），答完了的不重开；之后按 `need` 归位。
   func concludeRound(of sessionID: String, after previous: WorkState?) throws {
     guard let host, let session = try sessionState(sessionID), session.hostID == host else { return }
     if let state = session.state.known, state.isStopped, let previous, previous != .ended, previous != state,
-      state == .waitingForUser || state == .error || state == .interrupted, try !session.waitsForCue(cueDuty()) {
+      state == .waitingForUser || state == .error || state == .interrupted, try !session.waitsForCue(cueDuty()) && !ending(sessionID, explicitly: true) {
       try reopenLast(in: sessionID)
     }
     try settleSession(sessionID)
