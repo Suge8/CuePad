@@ -45,7 +45,7 @@ struct AskTests {
         }) { $0?.status == .known(.succeeded) }
         let request = try #require(said)
         rig.host.extensions[session]?.setState(["kind": "thinking"])
-        try await eventually("\(session) 这一轮由他开") { try await services.store.sessionState(session)?.turnOpener?.delivery == request.id }
+        _ = try await eventually(services.store, { try $0.sessionState(session) }) { $0?.turnOpener?.delivery == request.id && $0?.state == .known(.thinking) }
         return request
     }
 
