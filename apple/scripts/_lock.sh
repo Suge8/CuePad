@@ -2,7 +2,7 @@
 # xc.sh 的入口锁，三条规则：
 # 1. 同一检出一次一个任务（<检出>/apple/.derived/xc.lock）：同一产物目录上的两个 xcodebuild 会抢构建数据库、互相覆盖产物。
 #    不同检出之间不设上限：实测同时 9 个增量编译测试，不排队比限 3 个快（链接、签名、起测试宿主时 CPU 空着，并发正好填上）。
-#    代价是十来个检出一起编时把 CPU 占满，所以编译都让路（下面的 xcodebuild、swift）。
+#    代价是十来个检出一起编时把 CPU 占满，所以编译让路（_build.sh 的 xcb）。
 #    前台的 Mac 测量（perf mac … -CuePadForeground YES）也照普通任务跑：整机独占要先关闸门排空在跑的任务（实测每次 10–18 分钟），挡住所有检出的新任务，得不偿失。
 #    机器忙时帧与回合时长不可比，perf 结束的用时行带着 1 分钟负载（高于核数就只比指令数）。
 # 2. iOS 的测试、截图、录屏、测量从全机共 SIM_SLOTS 个槽位里领一个（每个槽位一把锁，见 _sim.sh），全占着就等空出一个。
@@ -37,14 +37,6 @@ SIM_PREP_LIMIT=${CUEPAD_SIM_PREP_LIMIT:-120}
 # 前面的任务都受 HOLD_LIMIT 管，正常排队等不过一个任务的时限（另留收尾的余量）；超过它，是前面有停住的进程、
 # 或排着不止一件长任务，报出来让人处理。等得起更久的给 CUEPAD_LOCK_WAIT=<秒>
 LOCK_WAIT=${CUEPAD_LOCK_WAIT:-$((HOLD_LIMIT + 300))}
-
-# 编译让路：降到 utility 档，编译器是它的子进程、一起降，用户在用的程序、测试与模拟器先拿 CPU，剩下的全给编译。
-# 不降的话，14 核上多 40 个编译进程，别的程序里普通线程的活六七成要晚到，慢的 0.35 秒（主线程系统本来就护着）；nice 没有用，和不降一样。
-# 盖住命令名，新写的调用不会漏。跑测试的那一步不降：它有时限，和编译抢输了会等到超时。
-xcodebuild() {
-  case " $* " in *" test-without-building "*) command xcodebuild "$@" ;; *) taskpolicy -c utility xcodebuild "$@" ;; esac
-}
-swift() { taskpolicy -c utility swift "$@"; }
 
 # 不用 || 接退出码：那会让函数体里的 set -e 失效（sim_boot 这类靠它半路停下）。失败又没人接着时脚本照 set -e 退出，这一段不记，进"其余"
 phase() {

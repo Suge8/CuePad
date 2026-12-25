@@ -82,11 +82,15 @@ no_warnings() {
 # 退出码即 xcodebuild 的退出码（pipefail）。-quiet 下只有警告的编译步骤会被打成
 # "error: the following command failed with exit code 0 but produced no further output"——不是失败，滤掉这一行免得误读。
 # 自己源文件的警告记进 $DERIVED/warnings-<平台>（`own_warnings`），有就置 warned（`built` 据此不记编过）。
+# 编译让路：降到 utility 档，编译器是它的子进程、一起降，用户在用的程序、测试与模拟器先拿 CPU，剩下的全给编译。
+# 不降的话，14 核上多 40 个编译进程，别的程序里普通线程的活六七成要晚到，慢的 0.35 秒（主线程系统本来就护着）；nice 没有用，和不降一样。
+# 跑测试的那一步不降：它有时限，和编译抢输了会等到超时。
 xcb() {
-  local log status=0
+  local log status=0 run=(taskpolicy -c utility)
+  [ "$1" != test-without-building ] || run=(command)
   log="$(mktemp)"
   echo "原始输出：$log" >&2
-  xcodebuild "${project[@]}" -configuration "$configuration" -destination "$destination" -derivedDataPath "$DERIVED" "$@" \
+  "${run[@]}" xcodebuild "${project[@]}" -configuration "$configuration" -destination "$destination" -derivedDataPath "$DERIVED" "$@" \
     "${shared_modules[@]}" "${common_settings[@]}" ${build_settings[@]+"${build_settings[@]}"} 2>&1 \
     | tee "$log" | { grep --line-buffered -v 'failed with exit code 0 but produced no further output' || true; } || status=$?
   # 跑测试的那一步没有编译输出，别把编译那一步记下的冲掉
