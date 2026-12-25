@@ -50,7 +50,6 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         var listenFD: Int32 = -1
         var connections: [Connection] = []
         var commands: [(connection: Int, line: Data)] = []
-        var handled = 0
         var state = Data(#"{"kind":"idle"}"#.utf8)
         var turnSince: Int?
         /// 同真扩展：最后落成的那句 CuePad 交的话（别的会话问的也是），Agent 自己开的轮不换。假扩展收到就算落成
@@ -124,7 +123,8 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         shared.withLock { $0.commands }.map { ($0.connection, Self.object($0.line)) }
     }
     /// 处理完的：带着新开轮者的状态补报过，`onCommand` 也回了（App 的用例在那里把这句写进会话文件）。看到收到就接着让它开工、写回答的认这个，才排在它们后面；`commands` 一收到就记。
-    var handled: [[String: Any]] { shared.withLock { $0.commands.prefix($0.handled) }.map { Self.object($0.line) } }
+    /// 正在处理的等它处理完再给（`queue`）：这句先写进会话文件、后回，App 读到文件就记送达，看到送达才来看的不能看漏。
+    var handled: [[String: Any]] { queue.sync { commands.map(\.json) } }
     var connectionCount: Int { shared.withLock { $0.connections.count } }
 
     func start() throws {
@@ -199,7 +199,6 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         }
         if let state { setState(state) }
         let ack = (json["id"] as? String).flatMap { id in onCommand(index, json)?.merging(["t": "ack", "id": id]) { $1 } }
-        shared.withLock { $0.handled += 1 }
         if let ack, let conn = shared.withLock({ $0.connections[safe: index] }) { write(ack, to: conn) }
     }
 

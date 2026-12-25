@@ -49,19 +49,18 @@ extension CueStore {
 
   func loseSessionState(host: String, sessionID: String, bootID: String?, at now: Date) throws {
     try write {
-      let stored = try sessionState(sessionID), previous = stored?.state.known
-      if let stored {
-        try close([stored], boot: bootID, at: now)
-        try returnLoan(left: stored)
-      }
-      try concludeRound(of: sessionID, after: previous)
+      let stored = try sessionState(sessionID)
+      if let stored { try close([stored], boot: bootID, at: now) }
+      try concludeRound(of: sessionID, after: stored?.state.known)
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try dropUnusedCatalogs(host: host)
     }
   }
 
+  /// 与进程退出那一笔（`loseSessionState`）谁先写进库说不准：手上还有一轮的先照样收成被打断、再记结束，发问的同伴读到的都是被打断。
   func endSessionState(host: String, sessionID: String, bootID: String?, at now: Date, confirming requests: Set<UUID>) throws {
     try write {
+      if let running = try sessionState(sessionID) { try close([running], boot: bootID, at: now) }
       let stored = try sessionState(sessionID)
       try db.run(
         "UPDATE piSessionStates SET state = ?, bootID = ?, \(Self.cleared), stateSince = ?, modifiedAt = ? WHERE id = ? AND state != ?",
@@ -108,7 +107,6 @@ extension CueStore {
       guard !gone.isEmpty else { return open }
       let closing = try gone.compactMap(sessionState)
       try close(closing, boot: bootID, at: now)
-      for stored in closing { try returnLoan(left: stored) }
       for record in before where gone.contains(record.id) { try concludeRound(of: record.id, after: record.state) }
       try db.run("DELETE FROM piProcesses WHERE sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(gone.sorted())])
       try dropUnusedCatalogs(host: host)
@@ -134,6 +132,7 @@ extension CueStore {
         bootID = ?2, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?3
       WHERE \(WorkState.outsideSQL(WorkState.closed)) AND sessionID IN (SELECT value FROM json_each(?5))
       """, [now, boot, stamp, holding, JSONColumn.encode(sessions.map(\.sessionID).sorted())])
+    for stored in sessions { try returnLoan(left: stored) }
   }
 
   private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, subagents = NULL, failure = NULL"
