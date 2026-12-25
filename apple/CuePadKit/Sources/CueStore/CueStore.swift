@@ -21,6 +21,7 @@ public actor CueStore {
   public static let hostEnvironmentKey = "CUEPAD_HOST"
   var readExpiry: Date?
   var readScopes: [Table: [RowScope]]?
+  var readAfter: EarlierRead?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
   private(set) var syncGeneration = 0
   private(set) var syncDeltas: [(generation: Int, delta: PendingSync?)] = []
@@ -142,7 +143,7 @@ public actor CueStore {
       try collectSettledConflictCopies()
       try reconcileTaskSessionEvents()
       return value
-    }
+    } landing: { subscriptions.landing($0) }
     let tables = Set(changes.tables.compactMap(Table.init(rawValue:)))
     if !tables.isEmpty {
       let (commit, subscribers) = subscriptions.committed(tables, changes)

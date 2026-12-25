@@ -24,6 +24,12 @@ final class Subscriptions: Sendable {
     var subscribers: [UUID: Subscriber] = [:]
     var commits = 0
     var recent: [Commit] = []
+    var landing: Changes?
+
+    func after(_ commit: Int) -> [Commit]? {
+      let later = recent.drop { $0.number <= commit }
+      return commits == commit || later.first?.number == commit + 1 ? Array(later) : nil
+    }
 
     mutating func wake(_ token: UUID, at commit: Int) -> AsyncStream<Void>.Continuation? {
       guard let subscriber = subscribers[token] else { return nil }
@@ -49,9 +55,20 @@ final class Subscriptions: Sendable {
   func committed(_ tables: Set<Table>, _ changes: Changes?) -> (commit: Int, subscribers: [Subscriber]) {
     state.withLock {
       $0.commits += 1
+      $0.landing = nil
       $0.recent.append(Commit(number: $0.commits, tables: tables, changes: changes))
       if $0.recent.count > Self.recentLimit { $0.recent.removeFirst() }
       return ($0.commits, $0.subscribers.values.filter { subscriber in tables.contains(where: subscriber.depends) })
+    }
+  }
+
+  /// 落库之前先登记：读到的库里有、却还没数到的提交，只会是它。
+  func landing(_ changes: Changes) { state.withLock { $0.landing = changes } }
+
+  /// `before` 之后的提交，连同正在落库的那次。此刻开着的读事务读得到的本进程提交都在里面。
+  func changes(after before: Int) -> [Commit]? {
+    state.withLock { state in
+      state.after(before).map { $0 + (state.landing.map { [Commit(number: state.commits + 1, tables: Set($0.tables.compactMap(Table.init(rawValue:))), changes: $0)] } ?? []) }
     }
   }
 
@@ -73,8 +90,7 @@ final class Subscriptions: Sendable {
     state.withLock { state in
       state.subscribers[token]?.reads = reads
       state.subscribers[token]?.scopes = scopes
-      let later = state.recent.drop { $0.number <= before }
-      return state.commits == before || later.first?.number == before + 1 ? Array(later) : nil
+      return state.after(before)
     }
   }
 }

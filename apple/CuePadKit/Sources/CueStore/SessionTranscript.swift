@@ -36,7 +36,7 @@ public struct SessionTranscript: Equatable, Sendable {
 
 extension CueStore {
   public func chatMessages(of sessionID: String) throws -> [ChatMessage] {
-    try narrow(.piMessages, column: "sessionID", candidates: "sessionID = ?", arguments: [sessionID], to: { _ in true }) { _ in
+    try narrow(.piMessages, column: "sessionID", candidates: "sessionID = ?", arguments: [sessionID], to: { _ in true }, keeps: true) { _ in
       try select(ChatMessage.self, where: "sessionID = ?", [sessionID], orderBy: "seq, role, id")
     }
   }
