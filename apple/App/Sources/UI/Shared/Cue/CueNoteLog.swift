@@ -209,7 +209,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
         let stacks = typeSize.isAccessibilitySize
         let columns = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Spacing.item))
         let words = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.item))
-        HStack(alignment: stacks ? .top : .center, spacing: Note.spacing) {
+        HStack(alignment: stacks ? .firstTextBaseline : .center, spacing: Note.spacing) {
             glyph.foregroundStyle(tint ?? palette.ink2).readerHidden(true).noteGlyph()
             columns {
                 words {
