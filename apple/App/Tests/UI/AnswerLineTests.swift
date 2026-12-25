@@ -35,7 +35,7 @@ struct AnswerLineTests {
             messages: [ChatMessage(sessionID: "s", entryID: "a1", seq: 3, role: .pi, text: "另存好了。", at: .now.addingTimeInterval(60))],
             recap: Recap(lastPrompt: "把 RSS 改成全文", lastReply: "另存好了。")))
 
-        let entries = Chat.entries(try await store.chatMessages(of: "s"))
+        let entries = Chat.entries(try await store.chatMessages(of: "s"), previews: [], deliveries: [], outgoing: [], origins: [:], askers: [:], at: .always())
         #expect(entries.map(\.role) == [.user, .answer, .user, .pi])
         #expect(entries[1].text == "另存为 feed-full.xml" && entries[1].question == question.text)
         #expect(try await store.chatMessages(of: "s").filter { $0.role == .known(.answer) }.map(\.deliveryID) == [request.id])

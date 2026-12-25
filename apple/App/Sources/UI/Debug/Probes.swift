@@ -173,8 +173,6 @@ final class TurnLog {
         recording = true
     }
 
-    var began: CFTimeInterval { since }
-
     func finish() -> (log: [Turn], changedAt: Int?, start: CFTimeInterval) {
         recording = false
         return (log, changedAt, since)

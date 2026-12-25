@@ -23,7 +23,7 @@ import Testing
   }
 
   /// 他把在跑的那条换成新会话（x 还在跑），新会话停了，定时又到点
-  @Test func 换下的会话还在跑_定时另开() async throws {
+  @Test func 换下的会话还在跑_定时不另开() async throws {
     let (recorder, project, _, _, _) = try await steps()
     let task = try await store.createTask("看看竞品", in: project).id
     try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, hosted: true)
@@ -46,7 +46,7 @@ import Testing
   }
 
   /// 删掉在跑的那一步
-  @Test func 删掉在跑的一步_下一步另开() async throws {
+  @Test func 删掉在跑的一步_下一步不另开() async throws {
     let (recorder, project, _, first, second) = try await steps()
     try await recorder.update(sessionID: "x", state: .settled, title: "x", projectID: project, hosted: true)
     try await store.bindSession("x", to: first)

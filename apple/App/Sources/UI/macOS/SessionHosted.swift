@@ -12,10 +12,6 @@ extension SessionState {
 }
 
 extension SessionDigest {
-    static func read(sessionID: String, from store: isolated CueStore) throws -> SessionDigest {
-        try read(SessionState.recordID(sessionID: sessionID), sessionID: sessionID, from: store)
-    }
-
     func hosted(_ session: CueBridge.Session?, hostID: String, project: Project?) -> SessionDigest {
         guard let session,
               let state = SessionState.hosted(
@@ -58,7 +54,7 @@ private struct SessionLink: ViewModifier {
 extension Workspace {
     func withHostedState(_ session: SessionState) -> SessionState {
         guard let live = services.bridge.session(sessionID: session.sessionID) else { return session }
-        return .hosted(live, over: session, hostID: services.hostID, projectID: sendState.projects[live.id] ?? session.projectID) ?? session
+        return .hosted(live, over: session, hostID: services.hostID, projectID: sessionProjects.byConnection[live.id] ?? session.projectID) ?? session
     }
 
     func withHostedState(_ item: SessionListItem) -> SessionListItem {

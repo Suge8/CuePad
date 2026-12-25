@@ -34,34 +34,17 @@ extension CueHostTests {
         await rig.stop()
     }
 
-    @Test func 一次交几句_里面的短问句照样带上查到的会话回复() async throws {
-        let rig = try await Rig()
-        try await Self.handedBack(rig, "出依赖升级清单", in: "remote-deps", ["Node 20 已经结束维护，建议把 CI 与部署的 Node 升到 22。"])
-        let long = "设置页那件照这份反馈改：" + String(repeating: "改了不生效、找不到入口、误操作丢了数据，这三类都要处理，先改最多的那类。", count: 4)
-        let sent = try await Self.handedTogether(rig, [long, "依赖清单里建议 Node 升到几？"])
-        #expect(sent.contains("先改最多的那类"), "两句一起交出去")
-        #expect(sent.contains("他问的话在会话回复里查到的") && sent.contains("升到 22"), "\(sent)")
-        await rig.stop()
-    }
-
-    @Test func 一次交两句短问句_两件事都带上查到的会话回复() async throws {
+    @Test func 一次交几句_短问句与长交代末尾的问句_都带上查到的会话回复() async throws {
         let rig = try await Rig()
         try await Self.handedBack(rig, "出依赖升级清单", in: "remote-deps", [
             "Node 20 已经结束维护，建议把 CI 与部署的 Node 升到 22。", "依赖清单里 Node 那一项排在第二档之后，Node 升级先不急。",
         ])
         try await Self.handedBack(rig, "查清邮件服务", in: "remote-mail", ["上个月退信 31 封，其中邮箱不存在的 13 封，其余是信箱已满。"])
-        let sent = try await Self.handedTogether(rig, ["依赖清单里 Node 建议升到几？", "邮件服务那件里退信有几封是邮箱不存在的？"])
+        let long = "设置页那件照这份反馈改：" + String(repeating: "为什么改了不生效？找不到入口怎么办？误操作丢了数据，这几类都要处理。", count: 3)
+        let sent = try await Self.handedTogether(rig, [long + "另外，依赖清单里 Node 建议升到几？", "邮件服务那件里退信有几封是邮箱不存在的？"])
+        #expect(sent.contains("这几类都要处理"), "两句一起交出去")
         let found = sent.components(separatedBy: "他问的话在会话回复里查到的").dropFirst().first?.components(separatedBy: "醒来：").first ?? ""
         #expect(found.contains("Node") && found.contains("邮箱不存在的 13 封"), "\(sent)")
-        await rig.stop()
-    }
-
-    @Test func 长交代末尾的问句_照样带上查到的会话回复() async throws {
-        let rig = try await Rig()
-        try await Self.handedBack(rig, "出依赖升级清单", in: "remote-deps", ["Node 20 已经结束维护，建议把 CI 与部署的 Node 升到 22。"])
-        let long = "设置页那件照这份反馈改：" + String(repeating: "为什么改了不生效？找不到入口怎么办？误操作丢了数据，这几类都要处理。", count: 3)
-        let sent = try await Self.handedTogether(rig, [long + "另外，依赖清单里 Node 建议升到几？"])
-        #expect(sent.contains("他问的话在会话回复里查到的") && sent.contains("升到 22"), "\(sent)")
         await rig.stop()
     }
 

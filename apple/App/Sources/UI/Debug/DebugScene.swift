@@ -11,7 +11,6 @@ enum DebugScene {
     }
     static let pinned = Pinned()
     static var sessionToOpen: String? { scene == "session" ? args.session : nil }
-    static var injectsGeometryLoop: Bool { args.layoutOpts.geometryLoop }
     static var toggleTaskFold: () -> Void = {}
     static var toggleCuePanel: () -> Void = {}
     #if os(iOS)

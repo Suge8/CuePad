@@ -29,8 +29,6 @@ public enum CueFormat {
         AttachmentKey.isImage(key) ? imageMarkup(key: key) : fileMarkup(key: key, name: name)
     }
 
-    public static func reference(key: String) -> String { scheme + key + ")" }
-
     public static func fileName(_ raw: String) -> String {
         let name = String(raw.map { $0 == "[" ? "(" : $0 == "]" ? ")" : $0.isNewline ? " " : $0 }).trimmingCharacters(in: .whitespaces)
         return name.isEmpty ? "file" : name
@@ -75,7 +73,7 @@ public enum CueFormat {
         needle.withUnsafeBufferPointer { memmem(bytes.baseAddress, bytes.count, $0.baseAddress, $0.count) != nil }
     }
 
-    /// 原文里每处 `reference(key:)` 引着的键：`scheme` 起到下一个 ")"。键里没有 ")"，所以与按引用原文逐键找（SQL 的 instr）认的一样，含不在附件写法里的裸引用。
+    /// 原文里引着的每个附件键：`scheme` 起到下一个 ")"。键里没有 ")"，所以与按引用原文逐键找（SQL 的 instr）认的一样，含不在附件写法里的裸引用。
     public static func referencedKeys(in stored: String) -> [String] {
         var stored = stored
         return stored.withUTF8 { bytes in

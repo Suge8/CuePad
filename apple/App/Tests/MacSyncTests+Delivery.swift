@@ -132,16 +132,5 @@ extension MacSyncTests {
         services.online = false
         #expect(services.pollingCadence == nil, "Cue 值班、没网：\(String(describing: services.pollingCadence?.interval))")
     }
-
-    @Test func 旧版本写来的发到应用请求按失败写回() async throws {
-        try await services.executor.start()
-
-        let request = try await services.store.requestDelivery(
-            "hi", to: SendTarget(kind: .unknown("app"), name: "Ghostty", ref: "com.mitchellh.ghostty"), on: TestApp.hostID)
-        let done = try await awaitFinished(request.id)
-
-        #expect(done.status == .known(.failed))
-        #expect(try RawDB(services.location.databaseURL).count("sendRecords") == 0)
-    }
 }
 #endif

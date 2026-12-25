@@ -175,7 +175,7 @@ private struct SessionPageBody: View {
         #if os(macOS)
         let live = sessionID.flatMap { services.bridge.slot(sessionID: $0)?.session }
         guard let live else { return stored }
-        let project = workspace.catalog?.project(workspace.sendState.projects[live.id])
+        let project = workspace.catalog?.project(workspace.sessionProjects.byConnection[live.id])
         return (stored ?? SessionDigest(session: nil, project: nil, deliveries: [])).hosted(live, hostID: services.hostID, project: project)
         #else
         stored

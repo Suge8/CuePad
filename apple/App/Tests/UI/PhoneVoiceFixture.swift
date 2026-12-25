@@ -15,12 +15,14 @@ import Testing
     var onEvent: (VoiceSound.Event) -> Void = { _ in }
     var offerGate: VoiceGate?
     var closeGate: VoiceGate?
+    var failure: (any Error)?
+    var muted = false
     var offered = false
     var closing = false
     var closed = false
-    func offer() async throws -> String { offered = true; await offerGate?.wait(); return "isolated-offer" }
+    func offer() async throws -> String { offered = true; await offerGate?.wait(); if let failure { throw failure }; return "isolated-offer" }
     func accept(answer: String) async throws { onEvent(.connected) }
-    func setMuted(_ value: Bool) async throws {}
+    func setMuted(_ value: Bool) async throws { muted = value }
     func close() async { closing = true; await closeGate?.wait(); closed = true }
 }
 

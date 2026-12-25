@@ -6,7 +6,7 @@ extension Workspace {
         let sessions = services.sessionFeed
         #if os(macOS)
         let live = services.bridge.sessions.compactMap {
-            SessionState.hosted($0, over: sessions.recorded[$0.sessionID], hostID: services.hostID, projectID: sendState.projects[$0.id])
+            SessionState.hosted($0, over: sessions.recorded[$0.sessionID], hostID: services.hostID, projectID: sessionProjects.byConnection[$0.id])
         }
         #else
         let live: [SessionState] = []

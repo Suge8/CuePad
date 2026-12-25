@@ -70,7 +70,6 @@ struct WideMetrics {
     var kinds: [Kind] { order.map(\.kind) }
     var split: Bool { order.count > 1 }
     func narrowest(_ index: Int) -> CGFloat { order[index].kind.narrowest }
-    var leading: CGFloat { widths[0] }
 
     func origin(_ index: Int, window: CGFloat) -> CGFloat {
         guard index < widths.count else { return window }
