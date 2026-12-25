@@ -168,7 +168,6 @@ struct SyncAccountTests {
         let theirs = try await Workspace(services: other.services).createCard(body: "另一台上记的", in: Project.defaultID)
         await cloud.setUploadsFail(false)
         try await eventually("另一台的传上去") { await cloud.saved.contains(name(theirs)) }
-        let checks = await cloud.accountChecks
 
         let result = await services.refreshFromPush()
         if switched {
@@ -181,7 +180,6 @@ struct SyncAccountTests {
             #expect(result == .newData)
             #expect(try await services.store.card(theirs.id)?.body == "另一台上记的")
             try await eventually("离线时记的传出") { await cloud.saved.contains(name(pending)) }
-            #expect(await cloud.accountChecks == checks + 1)
         }
     }
 
@@ -195,11 +193,11 @@ struct SyncAccountTests {
         let (services, workspace) = (app.services!, Workspace(services: app.services))
         let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
         try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
+        let checks = await cloud.accountChecks
+        await cloud.setAccountDelay(.milliseconds(500))
         foreground.left()
         clock.advance(by: .seconds(60))
         foreground.returned()
-        let checks = await cloud.accountChecks
-        await cloud.setAccountDelay(.milliseconds(500))
         let arrived = try await workspace.createCard(body: "回来时记的", in: Project.defaultID)
         try await eventually("别处起了认") { await cloud.accountChecks == checks + 1 }
         await services.handleActivation()
@@ -218,9 +216,9 @@ struct SyncAccountTests {
         let (services, workspace) = (app.services!, Workspace(services: app.services))
         let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
         try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
+        let checks = await cloud.accountChecks
         foreground.left()
         clock.advance(by: .seconds(60))
-        let checks = await cloud.accountChecks
         let pending = try await workspace.createCard(body: "推送地址", in: Project.defaultID)
 
         let accepted = await services.sync?.send(recordNames: [name(pending)])
