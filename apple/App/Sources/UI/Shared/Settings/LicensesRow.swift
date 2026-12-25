@@ -1,15 +1,12 @@
 import SwiftUI
 
 /// 开源许可：打开随包的 THIRD-PARTY-NOTICES.md（仓库根那份是唯一来源，工程把它拷进 App 的资源）。
-struct LicensesRow: View {
+struct LicensesLink: View {
     @State private var showing = false
 
     var body: some View {
-        SettingRow(title: "开源许可") {
-            Button("查看") { showing = true }
-                .settingAction()
-                .panel(isPresented: $showing) { LicensesPanel() }
-        }
+        Button("开源许可") { showing = true }
+            .panel(isPresented: $showing) { LicensesPanel() }
     }
 }
 
