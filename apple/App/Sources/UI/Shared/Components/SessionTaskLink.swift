@@ -13,7 +13,7 @@ nonisolated struct SessionTaskLink: Sendable, Equatable {
     var former: [SessionState] = []
 
     static func read(sessionID: String, project: UUID?, from store: isolated CueStore) throws -> SessionTaskLink {
-        let tasks = try store.tasks(boundTo: sessionID)
+        let tasks = try store.tasks(usedBy: sessionID)
         let former = Set(tasks.flatMap(\.task.formerSessionIDs)).subtracting([sessionID])
         return SessionTaskLink(
             tasks: tasks, bindable: try store.bindableTasks(in: project),

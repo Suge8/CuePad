@@ -124,12 +124,12 @@ struct AlertSubscriptions {
     ].compactMap { $0 }
   }
 
-  func ensure(in store: any SubscriptionStore, muted: Set<AlertKind> = []) async -> AlertSubscriptionStatus {
+  func ensure(in store: any SubscriptionStore, muted: Set<AlertKind> = []) async -> [(id: String?, error: any Error)] {
     let existing: [CKSubscription.ID: CKSubscription]
-    do { existing = try await store.subscriptions() } catch { return Self.status([(nil, error)]) }
+    do { existing = try await store.subscriptions() } catch { return [(nil, error)] }
     let wanted = desired(muted: muted)
     let wantedIDs = Set(wanted.map(\.subscriptionID))
-    let failures: [(id: String?, error: any Error)] = await withTaskGroup(of: (String?, any Error)?.self) { group in
+    return await withTaskGroup(of: (String?, any Error)?.self) { group in
       for id in existing.keys where !wantedIDs.contains(id) && id.hasPrefix(Self.prefix) {
         group.addTask { await Self.attempt(id) { try await store.delete(id) } }
       }
@@ -138,10 +138,10 @@ struct AlertSubscriptions {
       }
       return await group.reduce(into: []) { failures, failure in if let failure { failures.append(failure) } }
     }
-    return failures.isEmpty ? .active : Self.status(failures)
   }
 
-  private static func status(_ failures: [(id: String?, error: any Error)]) -> AlertSubscriptionStatus {
+  static func status(_ failures: [(id: String?, error: any Error)]) -> AlertSubscriptionStatus {
+    guard !failures.isEmpty else { return .active }
     guard !failures.allSatisfy({ SyncFault($0.error).isOffline }) else { return .offline }
     return .failed(failures.map { [$0.id, $0.error.diagnosis].compactMap { $0 }.joined(separator: "：") }.sorted().joined(separator: "\n"))
   }

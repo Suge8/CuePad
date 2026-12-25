@@ -188,18 +188,32 @@ extension CloudSync {
     return cloud
   }
 
+  /// 闸门开着、重试的时刻也到了时的云：按住时等放行，不跳过。
+  private func admittedCloud(for request: SyncCoordinator.Request) async throws -> any SyncCloud {
+    let due = coordinator.retryDue.stream()
+    while true {
+      let cloud = try await accountCloud()
+      if await coordinator.admits(request) { return cloud }
+      for await _ in due { break }
+    }
+  }
+
   private func accountUsable() async -> Bool { connected ? await coordinator.canSync : false }
 
-  /// 订阅建在当前账号的私有库里：等账号闸门开着再对（`accountCloud`），推送开关在对的那一刻读。
-  /// 不在闸门关着时跳过：那时改的开关就丢了（状态还是 `.active`，之后不会再对）；停下等决定的那段里等着的这次随这一代停掉，决定后新的一代连上时照最新的对。
+  /// 订阅建在当前账号的私有库里：等账号闸门开着、重试的时刻也到了再对（`admittedCloud`），推送开关在对的那一刻读。
+  /// 关着、按住时不跳过：那时改的开关就丢了（状态还是 `.active`，之后不会再对）；停下等决定的那段里等着的这次随这一代停掉，决定后新的一代连上时照最新的对。
   func ensureAlertSubscriptions(_ generation: SyncGeneration) async {
     guard Self.subscribesToAlerts, !generation.isOver else { return }
     update(generation) { $0.alertsAttemptedAt = .now }
-    guard let cloud = try? await accountCloud(), !generation.isOver else { return }
+    guard let cloud = try? await admittedCloud(for: .pull), !generation.isOver else { return }
     let status: AlertSubscriptionStatus
     do {
       let muted = try await coordinator.store.pushAlertsMuted()
-      status = await AlertSubscriptions(zoneID: Self.zoneID).ensure(in: cloud, muted: muted)
+      let failures = await AlertSubscriptions(zoneID: Self.zoneID).ensure(in: cloud, muted: muted)
+      if let limited = failures.map({ SyncFault($0.error) }).filter(\.isWait).reduce(nil, SyncFault.merge) {
+        await coordinator.hold(limited, waiting: false)
+      }
+      status = AlertSubscriptions.status(failures)
     } catch {
       status = .failed(error.diagnosis)
     }

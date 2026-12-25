@@ -44,6 +44,7 @@ extension AppServices {
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in front.yield() }
         follow {
             for await _ in fronts {
+                self.speechClock.returned()
                 self.relay?.resume()
                 await viewer.arrive()
             }
@@ -52,14 +53,14 @@ extension AppServices {
 
     private func refreshAlerts() async {
         await alerts?.refresh()
-        await alerts?.dismissSeen(sessionFeed.marks)
+        await alerts?.dismissSeen()
     }
 
     private func startSessionAlerts(since active: ActiveSince) {
         follow {
             var tracker = SessionAlertTracker()
-            for await live in Observations({ self.sessionFeed.live }) {
-                let alerts = tracker.alerts(for: live, cue: self.sessionFeed.cue, since: active.date)
+            for await (live, cue) in Observations({ (self.sessionFeed.live, self.sessionFeed.cue) }) {
+                let alerts = tracker.alerts(for: live, cue: cue, since: active.date)
                 guard UIApplication.shared.applicationState == .active, !alerts.isEmpty else { continue }
                 var reaching: [SessionAlert] = []
                 for alert in alerts { if case .alert = await self.reach(.session(alert.session, alert.kind)) { reaching.append(alert) } }

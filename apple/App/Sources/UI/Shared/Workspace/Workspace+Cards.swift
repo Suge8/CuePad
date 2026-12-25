@@ -138,6 +138,14 @@ extension Workspace {
     func trash(_ id: UUID) async throws { try await trash([id]) }
 
     func trash(_ ids: [UUID]) async throws {
+        if let busy = try await services.store.sessionsLosing(toTrash: ids).first {
+            let claimer = ids.count == 1 ? completionClaims[ids[0]]?.last : nil
+            return sessionAsk = .complete(.trash(busy), claimer: claimer) { try await $0.trashNow(ids) }
+        }
+        try await trashNow(ids)
+    }
+
+    private func trashNow(_ ids: [UUID]) async throws {
         let undo = try await services.store.trashing(ids)
         for id in ids { leave(.card(id)) }
         #if os(macOS)
@@ -168,6 +176,7 @@ extension Workspace {
 enum CompletionAsk: Equatable {
     case steps(TaskProgress)
     case agent(SessionState, sleeps: Bool)
+    case trash(SessionState)
 
     init?(subtasks: TaskProgress?, busy: SessionState?, sleeps: Bool) {
         if let subtasks, TaskCopy.hasOpen(subtasks) {

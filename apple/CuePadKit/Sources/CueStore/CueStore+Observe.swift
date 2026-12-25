@@ -40,7 +40,7 @@ extension CueStore {
       let (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
       let (subscriptions, rereader) = (self.subscriptions, self.rereader!)
       let task = Task {
-        let token = subscriptions.add(signal, reading: reads, scopes: scopes, since: since)
+        let token = subscriptions.add(signal)
         var timer: (due: Date, task: Task<Void, Never>)?
         defer {
           timer?.task.cancel()
@@ -62,6 +62,15 @@ extension CueStore {
             })
           }
         }
+        func settle(_ reads: Reads, _ scopes: [Table: [RowScope]], since before: Int) async {
+          let touched = if let missed = subscriptions.settle(token, reading: reads, scopes: scopes, since: before) {
+            await rereader.firstTouching(missed, reading: reads, scopes: scopes)
+          } else {
+            before + 1
+          }
+          if let touched { subscriptions.wake([token], at: touched) }
+        }
+        if let since { await settle(reads, scopes, since: since) } else { signal.yield() }
         schedule(firstExpiry)
         // 到期计时按时长睡：系统改了钟、换了时区或日子，原定的那一觉对不上墙钟，叫醒重读一遍（读取会按新的此刻交回新的到期）
         let clockChanges = [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange].map { name in
@@ -70,6 +79,7 @@ extension CueStore {
         }
         defer { for change in clockChanges { change.cancel() } }
         var backoff = Self.firstRetry
+        var earlier = since.map { EarlierRead(scopes: scopes, version: $0, subscriptions: subscriptions) }
         do {
           var last = initial
           var retried: Int?
@@ -79,7 +89,7 @@ extension CueStore {
             let commit = min(retried ?? .max, woken ?? before + 1)
             let (next, reads, scopes, expiry): (T, Reads, [Table: [RowScope]], Date?)
             do {
-              (next, reads, scopes, expiry) = try await rereader.tracked(read)
+              (next, reads, scopes, expiry) = try await rereader.tracked(read, after: earlier)
             } catch let error as SQLiteError where error.isTransient {
               retried = commit
               try? await timing.sleep(backoff)
@@ -89,7 +99,8 @@ extension CueStore {
             }
             backoff = Self.firstRetry
             retried = nil
-            subscriptions.settle(token, reading: reads, scopes: scopes, since: before)
+            earlier = EarlierRead(scopes: scopes, version: before, subscriptions: subscriptions)
+            await settle(reads, scopes, since: before)
             schedule(expiry)
             if next == last { continue }
             last = next
@@ -110,28 +121,37 @@ extension CueStore {
   static let firstRetry: Duration = .milliseconds(200)
   static let lastRetry: Duration = .seconds(10)
 
-  private func tracked<T>(_ read: (isolated CueStore) throws -> T) throws -> (T, Reads, [Table: [RowScope]], Date?) {
+  private func tracked<T>(_ read: (isolated CueStore) throws -> T, after earlier: EarlierRead? = nil) throws -> (T, Reads, [Table: [RowScope]], Date?) {
     try db.exec("BEGIN")
     defer { try? db.exec("COMMIT") }
     readExpiry = nil
     readScopes = [:]
-    defer { readScopes = nil }
+    readAfter = earlier
+    defer { (readScopes, readAfter) = (nil, nil) }
     let (value, reads) = try db.tracking { try read(self) }
     return (value, reads, readScopes ?? [:], readExpiry)
   }
 
+  /// `keeps`：接着上一次读时，这几行没变就交回上次读出的那一份，不再读。
   @discardableResult
-  func narrow<T>(
+  func narrow<T: Sendable>(
     _ table: Table, column: String, candidates: String, arguments: [any SQLBindable] = [], to includes: @escaping @Sendable (String) -> Bool,
-    _ body: (Set<Int64>) throws -> T
+    keeps: Bool = false, _ body: (Set<Int64>) throws -> T
   ) throws -> T {
     let rows = try db.untracked(table) {
       Set(try db.query("SELECT rowid, \(column) FROM \(table.rawValue) WHERE \(candidates)", arguments) { ($0.int(0), $0.text(1)) }
         .filter { includes($0.1) }.map(\.0))
     }
+    let arguments = arguments.map(\.sqlValue)
+    if keeps, let scope = readAfter?.scopes[table]?.first(where: { $0.column == column && $0.candidates == candidates && $0.arguments == arguments && $0.rows == rows }),
+      let kept = scope.kept as? T, let since = readAfter?.commits, !since.contains(where: { $0.changes.map { alters(table, $0, scope) } ?? $0.tables.contains(table) }) {
+      readScopes?[table, default: []].append(scope)
+      return kept
+    }
     let (value, columns) = try db.reading(table) { try body(rows) }
     readScopes?[table, default: []].append(
-      RowScope(column: column, candidates: candidates, arguments: arguments.map(\.sqlValue), includes: includes, rows: rows, columns: columns.union([column])))
+      RowScope(
+        column: column, candidates: candidates, arguments: arguments, includes: includes, rows: rows, columns: columns.union([column]), kept: keeps ? value : nil))
     return value
   }
 
@@ -142,16 +162,26 @@ extension CueStore {
     }
   }
 
+  private func firstTouching(_ commits: [Subscriptions.Commit], reading: Reads, scopes: [Table: [RowScope]]) -> Int? {
+    commits.first { commit in
+      guard let changes = commit.changes else { return commit.tables.contains { reading[$0] != nil || scopes[$0] != nil } }
+      return touches(commit.tables, changes, reading: reading, scopes: scopes)
+    }?.number
+  }
+
   private func touches(_ table: Table, _ changes: Changes, _ scope: RowScope) -> Bool {
-    let changed = changes.rows[table.rawValue] ?? []
-    if !scope.rows.isDisjoint(with: changes.deleted[table.rawValue] ?? []) { return true }
-    if !scope.rows.isDisjoint(with: changed), changes.touches(table, columns: scope.columns) { return true }
-    let entering = changed.subtracting(scope.rows)
+    if alters(table, changes, scope) { return true }
+    let entering = (changes.rows[table.rawValue] ?? []).subtracting(scope.rows)
     guard !entering.isEmpty else { return false }
     let values = try? db.query(
       "SELECT \(scope.column) FROM \(table.rawValue) WHERE rowid IN (SELECT value FROM json_each(?)) AND (\(scope.candidates))",
       [JSONColumn.encode(entering.sorted())] + scope.arguments) { $0.text(0) }
     return values.map { $0.contains(where: scope.includes) } ?? true
+  }
+
+  private func alters(_ table: Table, _ changes: Changes, _ scope: RowScope) -> Bool {
+    if !scope.rows.isDisjoint(with: changes.deleted[table.rawValue] ?? []) { return true }
+    return !scope.rows.isDisjoint(with: changes.rows[table.rawValue] ?? []) && changes.touches(table, columns: scope.columns)
   }
 
   func expire(at date: Date) { readExpiry = min(readExpiry ?? date, date) }
@@ -167,6 +197,15 @@ public struct Observed<Value: Sendable>: Sendable {
 }
 
 public struct Snapshot<Value: Sendable>: Sendable {
+  /// 不是从库里读出的一份：接着它观察时从头读一遍。
+  public init(unread value: Value) {
+    self.init(value: value, reads: [:], scopes: [:], version: -1, expiry: nil)
+  }
+
+  init(value: Value, reads: Reads, scopes: [Table: [RowScope]], version: Int, expiry: Date?) {
+    (self.value, self.reads, self.scopes, self.version, self.expiry) = (value, reads, scopes, version, expiry)
+  }
+
   public let value: Value
   let reads: Reads
   let scopes: [Table: [RowScope]]
@@ -183,4 +222,15 @@ struct RowScope: Sendable {
   let rows: Set<Int64>
   /// 读这几行时读了哪些列（含按它认行的那一列）：这几行只有别的列变了不醒。
   let columns: Set<String>
+  let kept: (any Sendable)?
+}
+
+/// 接着读的上一次：它读出时数到的提交号与读取范围。
+struct EarlierRead: Sendable {
+  let scopes: [Table: [RowScope]]
+  let version: Int
+  let subscriptions: Subscriptions
+
+  /// 先读过库（读事务定在哪一刻）再问，那一刻读得到的提交才都在里面。
+  var commits: [Subscriptions.Commit]? { subscriptions.changes(after: version) }
 }

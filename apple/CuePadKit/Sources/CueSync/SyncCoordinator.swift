@@ -26,7 +26,6 @@ actor SyncCoordinator {
   nonisolated let scanOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   var backoff = Backoff()
   var retryTimer: Task<Void, Never>?
-  var outage: (fault: SyncFault, began: ContinuousClock.Instant)?
   var unsendable: [String: Int64] = [:]
   var drained: [Lane: Int] = [:]
   /// 文件那一路在传的附件记录（`takeFile`）：后台通道不删它们，文件那一路不再交出（停下又开始同步时，上一轮的还在系统里传）。
@@ -47,6 +46,7 @@ actor SyncCoordinator {
     var catchingUp = false
     var catchUpProgress: Double?
     var holding: Hold?
+    var outage: (fault: SyncFault, began: ContinuousClock.Instant)?
     var reconciled = false
     var issues: [SyncIssue] = []
     var alerts = AlertSubscriptionStatus.off
@@ -57,6 +57,8 @@ actor SyncCoordinator {
       switch status {
       case .needsDecision, .outdated, .noAccount, .accountRestricted, .accountUnavailable: status
       case _ where accountUnconfirmed: .accountUnconfirmed
+      // 空间满一直停着，其间连不上说连不上：满着时拉取照常，这一刻不是
+      case .quotaExceeded where outage?.fault.isOffline == true: .offline
       case .starting, .idle: issues.contains(where: \.isFailure) ? .failed : status
       default: status
       }
@@ -123,14 +125,15 @@ actor SyncCoordinator {
     restarted()
   }
 
-  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来，记过的问题与暂停都不再算。
+  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来。
   func erased() async throws {
     try await store.eraseContents()
-    facts.issues = []
     restarted()
   }
 
+  /// 换了一份云端或本机重新开始：记过的问题与暂停都是之前那份的，不再算。
   private func restarted() {
+    facts.issues = []
     unsendable = [:]
     drained = [:]
     clearHolds()
@@ -288,14 +291,16 @@ actor SyncCoordinator {
   /// 记着的对不上（或门槛没了）就是区被删过，同碰到区不在；没记下就记下这次的。
   /// 问的途中记着的生日变了，这份回答就分不出与它谁先谁后，不比、再问：上传与扫描各问各的，头一次同步时上传建好门槛、记下生日，
   /// 扫描问得早的那份回答里还没有门槛；区真被删过时一路认了新区，另一路手里还是旧生日。
+  /// 回「区不在」的一样是回答：头一次同步时它在路上慢，等到时上传已经建好区、传了第一批，照它认就成了「有设备删除了全部数据」。
   @discardableResult
   func confirmZone(asking ask: @Sendable () async throws -> CKRecord?) async throws -> CKRecord? {
-    var known = try await store.syncState(Self.zoneBirthKey)
-    var floor = try await ask()
-    while case let now = try await store.syncState(Self.zoneBirthKey), now != known {
-      known = now
-      floor = try await ask()
-    }
+    var known: Data?
+    var answer: Result<CKRecord?, CKError>
+    repeat {
+      known = try await store.syncState(Self.zoneBirthKey)
+      do { answer = .success(try await ask()) } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) { answer = .failure(error) }
+    } while try await store.syncState(Self.zoneBirthKey) != known
+    let floor = try answer.get()
     if let known, known != Self.birth(of: floor) {
       guard await zoneMissing(deletedByUser: false) else { throw SyncPaused() }
       try await store.setSyncState(Self.zoneBirthKey, nil)

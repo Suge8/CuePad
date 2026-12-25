@@ -16,7 +16,7 @@ nonisolated enum Route: Hashable, Codable {
     case card(UUID)
     case session(SessionRoute)
 
-    static func session(_ id: UUID, sessionID: String? = nil, seed: SessionDigest? = nil) -> Route {
+    static func session(_ id: UUID, sessionID: String? = nil, seed: Snapshot<SessionDigest>? = nil) -> Route {
         .session(SessionRoute(id: id, sessionID: sessionID, seed: seed))
     }
 
@@ -48,7 +48,7 @@ extension Route {
 nonisolated struct SessionRoute: Hashable, Codable {
     let id: UUID
     var sessionID: String?
-    var seed: SessionDigest?
+    var seed: Snapshot<SessionDigest>?
 
     private enum CodingKeys: CodingKey { case id, sessionID }
 
