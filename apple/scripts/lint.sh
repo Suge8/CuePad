@@ -53,6 +53,17 @@ if [ "$rc" = 0 ]; then
   status=1
 fi
 
+# 变量名后面紧跟全角字要写成 ${名字}：系统自带的 bash 3.2 在 UTF-8 语言设置下把那个字读进变量名，报 unbound variable
+# （land.sh 该说"主干是红的"时只报了这个）；暂存区副本里没有 scripts
+if [ "${1:-}" != --staged ]; then
+  hits="$(rg --pcre2 --line-number --no-heading --type sh -e '^(?!\s*#).*\$[A-Za-z_]\w*[^\x00-\x7F]' -- scripts)" && rc=0 || rc=$?
+  [ "$rc" -le 1 ] || exit "$rc"
+  if [ "$rc" = 0 ]; then
+    printf '%s\n  → 变量名后面紧跟全角字要写成 ${名字}\n\n' "$hits"
+    status=1
+  fi
+fi
+
 # 调试目录与产品同一个 target：文件不整个包在 DEBUG 里，Debug 构建与测试照过，Release 编不过或把调试代码发出去（350b9a47）。
 # DebugHooks*.swift 是两种构建共用的入口，例外
 for file in $(find App/Sources/UI/Debug -name '*.swift' | sort); do

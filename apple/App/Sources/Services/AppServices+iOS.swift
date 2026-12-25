@@ -44,6 +44,7 @@ extension AppServices {
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in front.yield() }
         follow {
             for await _ in fronts {
+                self.speechClock.returned()
                 self.relay?.resume()
                 await viewer.arrive()
             }

@@ -132,7 +132,7 @@ extension CueTools {
 
   private static func sessionHead(_ session: SessionState, now: Date, duty: CueDuty) -> String {
     var head = "\(agentName(session))会话「\(session.title)」\(CueEnvelope.state(session.state)) \(CueEnvelope.duration(now.timeIntervalSince(session.stateSince)))"
-    if duty.leftToYou(session) { head += " · " + CueEnvelope.leftNote }
+    if let note = CueEnvelope.leftNote(session, duty: duty) { head += " · " + note }
     if let question = session.question {
       head += " · 提问：\(CueEnvelope.asked(question, 120))" + (question.options.isEmpty ? "" : "（\(question.options.joined(separator: " / "))）")
     }

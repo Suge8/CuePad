@@ -95,14 +95,15 @@ struct LivePreviewFlowTests {
         #expect(workspace.livePreviews[live.id]?.address == url)
     }
 
+    /// 认服务要扫整台机器：会话名每次各用各的，别的检出同时跑这条时起的服务不会被认走。
     @Test func Agent起的服务只归起它的那个会话_甩到别的目录也认得_同目录的另一个会话不认领() async throws {
         let workspace = wide()
         let project = try folder(), elsewhere = try folder()
-        let mine = try await session("mine", .settled, in: project)
-        let other = try await session("other", .settled, in: project)
-        open("mine", workspace)
-        let (first, url) = try await serve(in: elsewhere, session: "mine")
-        let (second, theirs) = try await serve(in: project, session: "other")
+        let mine = try await session("mine-\(UUID().uuidString)", .settled, in: project)
+        let other = try await session("other-\(UUID().uuidString)", .settled, in: project)
+        open(mine.sessionID, workspace)
+        let (first, url) = try await serve(in: elsewhere, session: mine.sessionID)
+        let (second, theirs) = try await serve(in: project, session: other.sessionID)
         defer { first.terminate(); second.terminate() }
         let scanning = Task { await workspace.watchLiveServers() }
         defer { await scanning.stop() }
@@ -113,18 +114,18 @@ struct LivePreviewFlowTests {
     @Test func 只认一个会话的服务时_同目录另一个会话Agent的后代不被它认走() async throws {
         let workspace = wide()
         let project = try folder()
-        let mine = try await session("mine", .settled, in: project)
-        _ = try await session("other", .settled, in: project)
+        let mine = try await session("mine-\(UUID().uuidString)", .settled, in: project)
+        let other = try await session("other-\(UUID().uuidString)", .settled, in: project)
         let recorder = try await rig.runtimeRecorder(on: services.hostID)
-        try await recorder.update(sessionID: "other", state: .settled, title: "other", process: SessionProcess.running(pid: getpid()))
+        try await recorder.update(sessionID: other.sessionID, state: .settled, title: "other", process: SessionProcess.running(pid: getpid()))
         let (server, url) = try await serve(in: project)
         defer { server.terminate() }
 
         try await eventually("一起认时归起它的那个会话") {
             try await workspace.scanLive()
-            return workspace.livePages(id("other")) == [url] && workspace.livePages(mine.id).isEmpty
+            return workspace.livePages(other.id) == [url] && workspace.livePages(mine.id).isEmpty
         }
-        try await workspace.scanLive(only: ["mine"])
+        try await workspace.scanLive(only: [mine.sessionID])
         #expect(workspace.livePages(mine.id).isEmpty, "手机只看着 mine 时也一样")
     }
 

@@ -109,16 +109,45 @@ public struct CueDuty: Equatable, Sendable {
   public var name: String
   public var left: [CueLeft]
   public var tiers: [String: CueTier]
+  /// 他叫停过的活，按会话列着开活的那句（`Mark.stopped`）。
+  public var stops: [String: Set<UUID?>]
 
-  public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:]) {
+  public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Set<UUID?>] = [:]) {
     self.name = name
     self.left = left
     self.tiers = tiers
+    self.stops = stops
   }
 
-  public func leftToYou(_ session: SessionState) -> Bool { session.isLeftToYou(left, tiers: tiers) }
-
   public func tier(of session: SessionState) -> CueTier { CueTier.of(session, chosen: tiers) }
+
+  /// 这条会话此刻归不归 Cue（停下叫不叫醒它、问题由不由它答）：他叫停的归他，其余看他交给 Cue 到哪一步。
+  func covers(_ session: SessionState) -> Bool {
+    guard !stoppedByYou(session) else { return false }
+    return switch tier(of: session) {
+    case .yours: false
+    case .push: session.state != .known(.waitingForUser)
+    case .full: true
+    }
+  }
+
+  /// 它手上的活他叫停过，之后没人再对它说话。
+  public func stoppedByYou(_ session: SessionState) -> Bool { stops[session.sessionID]?.contains(session.work?.delivery) == true }
+
+  /// 停在他手里：Cue 记下留给他的，或本来就归他的。
+  public func leftToYou(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } || stopsWithYou(session) }
+
+  /// 怎么停都不会在他手里的：交给了 Cue，没留给他，他也没叫停过。列「等你」时按它先排掉，其余照 `leftToYou` 认。
+  var neverYours: [String] {
+    let held = Set(left.map(\.sessionID)).union(stops.keys)
+    return tiers.filter { $0.value != .yours && !held.contains($0.key) }.map(\.key)
+  }
+
+  /// 归他的停下了；歇下的要等回答读到。
+  func stopsWithYou(_ session: SessionState) -> Bool {
+    guard let stop = session.state.known, SessionState.leftStops.contains(stop), !covers(session) else { return false }
+    return stop != .settled || session.yourStop.answered
+  }
 }
 
 /// 此刻在做什么（round 是在跑的那一轮）。
