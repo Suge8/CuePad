@@ -48,7 +48,8 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
         view.setFrameSize(NSSize(width: width, height: view.frame.height))
         view.host.rootView = AnyView(content.modifier(WideEnvironment(workspace: workspace, values: environment)).environment(panels).environment(\.wideWindowID, focus.windowID))
         view.slide.park(hidden)
-        if view.pane { view.host.layer?.backgroundColor = environment.palette.desk.resolve(in: environment).cgColor }
+        // 底色涂在宽跟着滑的这一层（`WideColumnSlide.move`），不涂在里面的托管视图上：它当场就是终点的宽，变窄的那一路右边会空出一条、露出天
+        if view.pane { view.layer?.backgroundColor = environment.palette.desk.resolve(in: environment).cgColor }
     }
 }
 
