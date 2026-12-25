@@ -23,10 +23,9 @@ struct IOSRoot: View {
         @Bindable var workspace = workspace
         return CatalogGate {
             Group {
-                if sizeClass == .regular { SplitRoot() } else { NarrowRoot() }
+                if sizeClass == .regular { SplitRoot() } else { NarrowRoot().background { RootShortcuts() } }
             }
             .previewPresenter($workspace.preview, reply: nil)
-            .background { RootShortcuts() }
             .overlay {
                 FloatingInput(isPresented: workspace.newSession != nil, close: { workspace.newSession = nil }) {
                     if let start = workspace.newSession { NewSessionInput(start: start).id(start.id) }
@@ -134,6 +133,7 @@ struct RouteView: View {
 }
 
 struct RootShortcuts: View {
+    var focus: WideFocus?
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -152,6 +152,10 @@ struct RootShortcuts: View {
             Button("上一个会话") { workspace.stepSession(by: -1, focused: nil) }.keyboardShortcut("{")
             Button("下一个会话") { workspace.stepSession(by: 1, focused: nil) }.keyboardShortcut("}")
             Button("下一个等你的会话") { workspace.showNextWaiting(focused: nil) }.keyboardShortcut("'")
+            // 走光标所在那处的对话：在对 Cue 打字时按，动的是 Cue 那边
+            ForEach([ChatStep.previous, .latest], id: \.self) { step in
+                Button(step.title) { workspace.stepChat(step, focused: focus?.current) }.keyboardShortcut(step.key, modifiers: [.command, .option])
+            }
             Button("打断本轮") { workspace.interrupt(focused: nil) }.keyboardShortcut(".")
             ForEach(Array(1...9).prefix(workspace.catalog?.projects.count ?? 0), id: \.self) { number in
                 Button("项目 \(number)") { workspace.showProject(number: number) }

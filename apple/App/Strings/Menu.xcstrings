@@ -49,6 +49,22 @@
         }
       }
     },
+    "上一条你说的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Previous Message"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一条你说的"
+          }
+        }
+      }
+    },
     "下一个会话" : {
       "localizations" : {
         "en" : {
@@ -593,6 +609,22 @@
         }
       }
     },
+    "回到最新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jump to Latest"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到最新"
+          }
+        }
+      }
+    },
     "回复" : {
       "localizations" : {
         "en" : {
@@ -973,22 +1005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打断本轮"
-          }
-        }
-      }
-    },
-    "批注" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "批注"
           }
         }
       }
@@ -1901,22 +1917,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择思考强度…"
-          }
-        }
-      }
-    },
-    "选择文本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select Text"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择文本"
           }
         }
       }

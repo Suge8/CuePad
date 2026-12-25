@@ -2,7 +2,6 @@ import SwiftUI
 
 nonisolated struct ChatFollow: Equatable {
     private(set) var atNewest = true
-    private(set) var showsJump = false
     private(set) var nearOldest = false
     private(set) var prepending = false
     private(set) var toNewest: ToNewest?
@@ -32,6 +31,8 @@ nonisolated struct ChatFollow: Equatable {
 
     var wantsEarlier: Bool { nearOldest && !prepending }
 
+    var away: Bool { !atNewest && !withinSlack }
+
     var showsHeader: Bool { atNewest || revealed }
 
     var target: Target? { jump?.target }
@@ -52,18 +53,18 @@ nonisolated struct ChatFollow: Equatable {
         var landing = Landing.flash
         let request = UUID()
 
-        var anchor: UnitPoint { landing == .read ? .top : .center }
+        var anchor: UnitPoint { landing == .flash ? .center : .top }
+        var flashes: Bool { landing != .read }
     }
 
-    enum Landing { case flash, read }
+    enum Landing { case flash, read, step }
 
     struct ToNewest: Equatable {
         let sent: Bool
         let request = UUID()
     }
 
-    mutating func scrolled(atNewest near: Bool, beyondScreen: Bool, nearOldest: Bool, byUser: Bool) {
-        showsJump = beyondScreen
+    mutating func scrolled(atNewest near: Bool, nearOldest: Bool, byUser: Bool) {
         self.nearOldest = nearOldest
         withinSlack = near
         if near, !flying, opened.isEmpty {
@@ -159,9 +160,12 @@ nonisolated struct ChatFollow: Equatable {
         jump = .flying(target)
     }
 
-    mutating func arrived(at target: Target) {
+    /// `near`：滚动区此刻离最新处够不够近，不按最后一次读数（`withinSlack`）——跳的那一帧里读数接连变好几次时系统会丢掉后面的，
+    /// 按旧的认成"还贴着最新"，人停在上面却又跟着最新走。
+    mutating func arrived(at target: Target, atNewest near: Bool) {
         guard jump == .flying(target) else { return }
-        if withinSlack, opened.isEmpty { settle() } else { jump = .landed(target) }
+        withinSlack = near
+        if near, opened.isEmpty { settle() } else { jump = .landed(target) }
     }
 
     var flying: Bool { if case .flying = jump { true } else { false } }
@@ -208,23 +212,4 @@ extension EnvironmentValues {
     @Entry var chatLift: ContentLift?
     @Entry var chatHeight: CGFloat = .infinity
     @Entry var chatMargin: CGFloat = 0
-}
-
-struct JumpToNewest: View {
-    let unseen: Bool
-    let action: () -> Void
-    @Environment(\.palette) private var palette
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button(action: action) {
-            FloatingGlyph(icon: .toLatest)
-                .cornerDot(round: true) {
-                    if unseen { StatusDot(color: palette.ink, rim: palette.desk).transition(Motion.pop(reduceMotion: reduceMotion)) }
-                }
-        }
-        .buttonStyle(PressStyle(.button))
-        .accessibilityLabel(unseen ? "回到最新，有新内容" : "回到最新")
-    }
 }

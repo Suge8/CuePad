@@ -21,7 +21,7 @@ nonisolated final class ChatAnchor: Sendable {
         var shift: CGFloat = 0
         var layout = 0
         var onScreen: Set<UUID> = []
-        var reading: UUID?
+        var above: UUID?
     }
 
     private struct Mark {
@@ -54,6 +54,9 @@ nonisolated final class ChatAnchor: Sendable {
         var inFlight: CGFloat = 0
         var lastRead = CGFloat.nan
     }
+
+    /// 上沿只被盖住这么一点的那条还算看得见：往它跳只挪一小步，像没点着。
+    private let begins: CGFloat = 44
 
     private let state = Mutex(State())
 
@@ -130,7 +133,7 @@ nonisolated final class ChatAnchor: Sendable {
             state.seen = state.layout
             state.mark = Self.mark(at: top, height: height, in: state)
             var tracked = Tracked(
-                shift: Self.whole(state.inFlight + state.pending), onScreen: Self.onScreen(top, height, state), reading: Self.row(at: top + height / 3, in: state))
+                shift: Self.whole(state.inFlight + state.pending), onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
             if tracked.shift != 0 { tracked.layout = state.layout }
             return tracked
         }
@@ -142,10 +145,10 @@ nonisolated final class ChatAnchor: Sendable {
         Set(state.runs.lazy.filter { $0.top < top + height && $0.top + $0.height > top }.map(\.id))
     }
 
-    private static func row(at y: CGFloat, in state: State) -> UUID? {
-        guard let run = state.runs.last(where: { $0.top <= y }) ?? state.runs.first else { return nil }
+    private static func begun(above y: CGFloat, in state: State) -> UUID? {
+        guard let run = state.runs.last(where: { $0.top < y }) else { return nil }
         guard state.real.contains(run.id), let rows = state.segments[run.id]?.rows else { return run.id }
-        return (rows.last { run.top + $0.top <= y } ?? rows.first)?.id ?? run.id
+        return rows.last { run.top + $0.top < y }?.id ?? run.id
     }
 
     private static func mark(at top: CGFloat, height: CGFloat, in state: State) -> Mark? {

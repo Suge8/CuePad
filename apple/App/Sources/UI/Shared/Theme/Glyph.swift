@@ -8,7 +8,8 @@ nonisolated enum Glyph {
     static let small = Font.system(size: 12, weight: .semibold)
     static let rowSize: CGFloat = 13
     static let row = Font.system(size: rowSize, weight: .medium)
-    static let control = Font.system(size: 15)
+    static let controlSize: CGFloat = 15
+    static let control = Font.system(size: controlSize)
     static let controlBold = Font.system(size: 15, weight: .semibold)
     static let largeSize: CGFloat = 20
     static let large = Font.system(size: largeSize)

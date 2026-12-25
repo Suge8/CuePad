@@ -8,7 +8,6 @@ import UserNotifications
 #if os(iOS)
 import ObjectiveC
 import UIKit
-import Vision
 #endif
 
 @Suite(.releasesLibraries)
@@ -110,23 +109,6 @@ struct AlertRoutingTests {
 
     // MARK: 点通知进会话页
 
-    private func show(_ root: some View) throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: root)
-        window.makeKeyAndVisible()
-        return window
-    }
-
-    /// 窗口此刻画出来的文字（对截图做文字识别）：用户看到什么就是什么；测试里读屏没开，SwiftUI 不生成读屏元素，只能这样读。
-    private func visibleText(in window: UIWindow) throws -> String {
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLanguages = ["zh-Hans", "en-US"]
-        try VNImageRequestHandler(cgImage: try #require(image.cgImage)).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-    }
-
     @Test func 点通知进会话页_对话显示出来() async throws {
         let store = app.services.store
         try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "atlas", state: .settled, title: "atlas")
@@ -136,10 +118,10 @@ struct AlertRoutingTests {
 
         let alerts = alertCenter()
         alerts.receive(payload(subscription: "cuepad.pi.waiting", record: session.id))
-        let window = try show(IOSRoot(services: app.services).environment(alerts))
-        defer { window.isHidden = true }
+        let window = try ShownWindow(IOSRoot(services: app.services).environment(alerts))
+        defer { window.close() }
 
-        try await eventually("会话页显示对话") { try visibleText(in: window).contains("接口约定") }
+        try await eventually("会话页显示对话") { try window.text().contains("接口约定") }
     }
     #endif
 }

@@ -5,7 +5,8 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     let readingWidth: CGFloat
     let inset: CGFloat
     @Binding var follow: ChatFollow
-    let marks: [ChatMark]
+    let place: ChatPlace
+    let mine: Set<UUID>
     let ids: [UUID]
     let paging: ChatPaging
     let holding: Bool
@@ -18,14 +19,15 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     @State private var reading = ChatReading()
 
     init(
-        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, marks: [ChatMark], ids: [UUID],
+        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, place: ChatPlace, mine: Set<UUID>, ids: [UUID],
         paging: ChatPaging, holding: Bool, @ViewBuilder content: @escaping (ChatWindow) -> Content
     ) {
         self.followKey = followKey
         self.readingWidth = readingWidth
         self.inset = inset
         _follow = follow
-        self.marks = marks
+        self.place = place
+        self.mine = mine
         self.ids = ids
         self.paging = paging
         self.holding = holding
@@ -50,15 +52,12 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         GeometryReader { proxy in
             let size = proxy.size, window = self.window(size), first = ids.count - window
             let margin = ChatLayout.margin(size.width, readingWidth: readingWidth, inset: inset)
-            ChatScroll(followKey: followKey, readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding) {
+            ChatScroll(followKey: followKey, readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, reading: reading) {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }
-            .environment(\.chatReading, reading)
-            .overlay(alignment: .trailing) {
-                if !marks.isEmpty {
-                    ChatIndex(marks: marks, ids: ids, reading: reading, scrolling: follow.scrolling, crowded: margin < ChatIndex.room) { follow.seek($0) }
-                }
+            .overlay(alignment: .bottomTrailing) {
+                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: reading, follow: $follow)
             }
             .onChange(of: ids, initial: true) {
                 let index = start ?? ids.count - self.window(size)
@@ -80,7 +79,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     }
 
     private func seek(_ target: ChatFollow.Target, size: CGSize) {
-        if target.landing == .flash { highlight.flash(target.id) }
+        if target.flashes { highlight.flash(target.id) }
         if let index = ids.firstIndex(of: target.id) { show(from: max(0, min(index - paging.step(size, index), ids.count - window(size)))) }
         follow.jump(to: target)
     }

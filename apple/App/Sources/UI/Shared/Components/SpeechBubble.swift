@@ -2,7 +2,7 @@ import CueStore
 import CueSync
 import SwiftUI
 
-struct SpeechBubble<Menu: View>: View {
+struct SpeechBubble: View {
     let said: Said
     let box: Binding<ComposerDraft>
     var showsDelivered = true
@@ -11,7 +11,8 @@ struct SpeechBubble<Menu: View>: View {
     var asked: ChatAsked?
     var marksTransit = true
     let look: BubbleLook
-    @ViewBuilder var menu: (Speech.Trip) -> Menu
+    var acts = Acts.platform
+    let actions: (Speech.Trip) -> MessageActions
     @State private var confirmingAgain = false
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
@@ -22,7 +23,7 @@ struct SpeechBubble<Menu: View>: View {
     var body: some View {
         let trip = said.trip(at: services.speech), shown = bubble(trip)
         VStack(alignment: .trailing, spacing: look.statusSpacing) {
-            UserBubble(stored: said.content, look: look, trip: shown, highlighted: highlight == said.id, fromCue: fromCue, asked: asked, marksTransit: marksTransit, said: said.id) { menu(trip) }
+            UserBubble(stored: said.content, look: look, trip: shown, highlighted: highlight == said.id, fromCue: fromCue, asked: asked, marksTransit: marksTransit, said: said.id, actions: acts == .menu ? actions(trip) : nil, acts: acts)
             if case .preparing(let reason) = trip {
                 placed { palette in
                     VStack(alignment: .trailing, spacing: Spacing.tight) {
@@ -46,6 +47,9 @@ struct SpeechBubble<Menu: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+        #if os(macOS)
+        .gapBar(acts == .bar ? actions(trip) : nil)
+        #endif
         .transition(.entry)
         .dialog("再说一次？", isPresented: $confirmingAgain, message: "上一句可能已经执行，再说一次可能让 Agent 重复操作。原请求会保留。", buttons: [
             DialogButton(title: "再说一次") { workspace.sayAgain(said, restoringInto: box) },

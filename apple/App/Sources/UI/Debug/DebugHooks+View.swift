@@ -72,7 +72,7 @@ extension View {
     func debugDrivesHeader(_ follow: Binding<ChatFollow>) -> some View {
         #if DEBUG
         onAppear {
-            let away: @MainActor () -> Void = { follow.wrappedValue.scrolled(atNewest: false, beyondScreen: false, nearOldest: false, byUser: true) }
+            let away: @MainActor () -> Void = { follow.wrappedValue.scrolled(atNewest: false, nearOldest: false, byUser: true) }
             if DebugScene.args.layoutOpts.headerHidden { DebugScene.later(.seconds(1), away) }
             guard DebugScene.args.layoutOpts.headerCycle else { return }
             Task {

@@ -5,8 +5,18 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     enum Role: Equatable, Sendable {
         case user, answer, pi, notice(ChatNotice), machine, preview
         case outgoing(DeliveryRequest)
+        /// 这一轮里先前的回复与子代理交回收成的一条（`Chat.traced`）
+        case trace([ChatEntry])
 
         var isOutgoing: Bool { if case .outgoing = self { true } else { false } }
+
+        var speaker: RoundEnds.Speaker? {
+            switch self {
+            case .user, .answer, .outgoing: .you
+            case .pi: .reply
+            case .notice, .machine, .preview, .trace: nil
+            }
+        }
     }
 
     let id: UUID
@@ -21,6 +31,9 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     var asked: ChatAsked?
     /// 你说的这句在途时已经作为请求（`outgoing`）摆在对话里：落库后换成的这一条接在同一处，不再淡入一遍；还在飞的话按请求的编号接着认领（`SendFlight`）。
     var replaces: UUID?
+
+    /// 你自己说的：Cue 代发的、别的会话问的不算
+    var isMine: Bool { role.speaker == .you && !fromCue && asked == nil }
 
     /// 到的时候等上面让开、再在终位淡入（`AnyTransition.arrival`）：别处发来的一句、一轮被停下的那行字。
     var arrivesLate: Bool {

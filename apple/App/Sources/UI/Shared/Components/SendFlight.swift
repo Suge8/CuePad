@@ -128,7 +128,7 @@ private struct FlyingWords: View {
         let landing = flight.landing, look = landing?.look ?? .session, full = look.padding
         let width = landing.map { $0.frame.width - full.leading - full.trailing } ?? trip.from.width
         Developing(progress: developed ? 1 : 0, look: look, padding: full) {
-            Paragraphs(verbatim: trip.text, lineSpacing: Typography.readingLineSpacing, lineLimit: UserBubble<EmptyView>.foldedLines)
+            Paragraphs(verbatim: trip.text, lineSpacing: Typography.readingLineSpacing, lineLimit: UserBubble.foldedLines)
                 .font(Typography.reading).foregroundStyle(palette.ink)
                 .frame(width: width, alignment: .leading)
         }

@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import SwiftUI
 import WebKit
 
 enum MainMenu {
@@ -51,6 +52,8 @@ enum MainMenu {
             // 同 Safari、终端、Xcode 换标签的键
             .item(LocalizedStringResource("上一个会话", table: "Menu"), #selector(AppDelegate.previousSession(_:)), "{"),
             .item(LocalizedStringResource("下一个会话", table: "Menu"), #selector(AppDelegate.nextSession(_:)), "}"),
+            .step(.previous),
+            .step(.latest),
             // 同 Xcode 的"跳到下一个问题"
             .item(LocalizedStringResource("下一个等你的会话", table: "Menu"), #selector(AppDelegate.nextWaiting(_:)), "'"),
             .separator,
@@ -95,6 +98,10 @@ enum MainMenu {
         case item(LocalizedStringResource, Selector, String, NSEvent.ModifierFlags = .command, tag: Int = 0)
         case submenu(LocalizedStringResource, [Entry])
         case separator
+
+        static func step(_ step: ChatStep) -> Entry {
+            .item(step.menuTitle, #selector(AppDelegate.stepChat(_:)), String(step.key.character), [.command, .option], tag: step.rawValue)
+        }
     }
 
     private static func submenu(title: LocalizedStringResource, items: [Entry]) -> NSMenuItem {

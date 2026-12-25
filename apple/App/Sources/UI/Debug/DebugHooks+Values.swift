@@ -27,7 +27,7 @@ extension DebugHooks {
     static var sky: SkyPeriod? { args.cueOpts.sky.flatMap(SkyPeriod.init(rawValue:)) }
     static var search: String { args.search ?? "" }
     static var taskFold: TaskFold { args.layoutOpts.tasksOpen ? TaskFold(showsAll: true, showsDone: true) : TaskFold() }
-    static var indexEdge: HorizontalEdge? { args.indexOpen.flatMap { ["leading": .leading, "trailing": .trailing][$0] } }
+    static var spineOpen: Bool { args.spineOpen }
     static var selection: NSRange? {
         guard let parts = args.select?.split(separator: ":").compactMap({ Int($0) }), parts.count == 2 else { return nil }
         return NSRange(location: parts[0], length: parts[1])
@@ -103,7 +103,7 @@ extension DebugHooks {
     static var sky: SkyPeriod? { nil }
     static var search: String { "" }
     static var taskFold: TaskFold { TaskFold() }
-    static var indexEdge: HorizontalEdge? { nil }
+    static var spineOpen: Bool { false }
     static var selection: NSRange? { nil }
 
     static var offerSetup: Bool { false }

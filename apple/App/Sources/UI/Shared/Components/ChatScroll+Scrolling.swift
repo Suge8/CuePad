@@ -9,8 +9,6 @@ extension ChatScroll {
 
     func margin(_ width: CGFloat) -> CGFloat { ChatLayout.margin(width, readingWidth: readingWidth, inset: inset) }
 
-    var unseen: Bool { leftAt.map { $0 != followKey } ?? false }
-
     var pinned: Bool { follow.wrappedValue.pinned(holding: holding) }
 
     /// 贴着最新时对话底下让出的高先留成留白（`held`），接着长出来的先填它，填进去的那一截对话不动，填不下的才上滑；留白不自己收，等下一次长出来。
@@ -31,30 +29,37 @@ extension ChatScroll {
         return grown - min(grown, max(0, held - bottomInset))
     }
 
+    /// 同样的内容折成多少行由这几样定。它们变了，内容变高变矮是整段重新折行，不是末尾长出来或收走了什么：不滑，也不替它留白
+    struct Wrap: Equatable {
+        var width: CGFloat = 0
+        var size = DynamicTypeSize.large
+        var weight: LegibilityWeight?
+    }
+
     final class ScrollOffset {
         private(set) var read: CGFloat = 0
         private(set) var end: CGFloat = 0
         private(set) var container: CGFloat = 0
-        private var width: CGFloat = 0
+        private var wrap = Wrap()
         /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
-        private var delivered: (reading: Reading, container: CGFloat, width: CGFloat, read: CGFloat)?
+        private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat)?
 
         struct Delivered {
             let reading: Reading?
             let viewShrank: Bool
-            let widthChanged: Bool
+            let rewrapped: Bool
             let moved: Bool
         }
 
-        func set(read: CGFloat, end: CGFloat, container: CGFloat, width: CGFloat) {
-            (self.read, self.end, self.container, self.width) = (read, end, container, width)
+        func set(read: CGFloat, end: CGFloat, container: CGFloat, wrap: Wrap) {
+            (self.read, self.end, self.container, self.wrap) = (read, end, container, wrap)
         }
 
         func deliver(_ reading: Reading) -> Delivered {
-            defer { delivered = (reading, container, width, read) }
+            defer { delivered = (reading, container, wrap, read) }
             return Delivered(
                 reading: delivered?.reading, viewShrank: delivered.map { container < $0.container } ?? false,
-                widthChanged: delivered.map { width != $0.width } ?? true, moved: delivered.map { $0.read != read } ?? true)
+                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true)
         }
     }
 
@@ -63,7 +68,6 @@ extension ChatScroll {
     /// 系统丢掉第三遍起的（连同最后定下来的那次）。系统挪走了偏移时越线变了照样会来（`nearNewest`）。
     struct Reading: Equatable {
         var nearNewest: Bool
-        var beyondScreen: Bool
         var nearOldest: Bool
         var height: CGFloat
         var floating: CGFloat
@@ -74,7 +78,8 @@ extension ChatScroll {
 
     /// 用定长的 `Motion.glide`，不用弹簧：弹簧最后那段一两像素的尾巴
     /// 要再画两百多毫秒，正好压在发出的话送达、状态变了的那几次更新上，那几帧本来不用画，一画就掉帧。
-    /// 等这一帧提交了再滑：动画从这一帧起算的话，第一帧画出来时已经走了一大截，看着是一跳。
+    /// 等这一帧提交了再滑：动画从这一帧起算的话，第一帧画出来时已经走了一大截，看着是一跳；与贴底状态、回复框收放挤在同一次更新里滚，
+    /// 滚动区有时整下不动，停在半路、状态却说在最新处。
     func slide(_ reader: ScrollViewProxy) {
         sliding?.cancel()
         sliding = Task {
@@ -100,7 +105,7 @@ extension ChatScroll {
 
     func toNewest(sent: Bool, _ reader: ScrollViewProxy) {
         held = sent ? bottomPadding : nil
-        withAnimation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion)) { toEnd(reader) }
+        slide(reader)
     }
 
     func rise(by height: CGFloat) {
