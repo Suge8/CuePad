@@ -50,6 +50,7 @@ extension CueKeeper {
     func startBrain(
         _ runtime: AgentKind, _ launch: CueLaunch, model: String?, effort: ThinkingLevel?, fast: Bool = false, systemPrompt: String, tools: [String]
     ) async throws -> any HostedSession {
+        try await setup.runtimes[runtime]?.prepareForBrain()
         let work = setup.directory.appending(path: "work", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         return try await CueBrainConfig(

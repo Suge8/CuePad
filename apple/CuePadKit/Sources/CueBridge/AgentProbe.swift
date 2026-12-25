@@ -3,45 +3,33 @@ import CueStore
 import CueText
 import Foundation
 
+/// 问出来的一家：能用，或为什么用不了。
+public enum AgentFinding: Equatable, Sendable {
+    case usable(MacAgent)
+    case unusable(MacAgentProblem)
+
+    public var agent: MacAgent? { if case .usable(let agent) = self { agent } else { nil } }
+    public var problem: MacAgentProblem? { if case .unusable(let problem) = self { problem } else { nil } }
+}
+
 struct AgentProbe {
     let paths: AgentPaths
     let locator: ExecutableLocator
     let timing: Timing
 
-    private enum Outcome: Sendable {
-        case usable(MacAgent)
-        case unusable(MacAgentProblem.Reason)
-    }
-
-    func run(_ statuses: [AgentKind: AgentStatus]) async -> (agents: [MacAgent], problems: [MacAgentProblem]) {
-        let outcomes = await withTaskGroup(of: (AgentKind, Outcome).self) { group in
-            for (kind, status) in statuses { group.addTask { (kind, await outcome(kind, status)) } }
-            return await group.reduce(into: [AgentKind: Outcome]()) { $0[$1.0] = $1.1 }
-        }
-        var agents: [MacAgent] = [], problems: [MacAgentProblem] = []
-        for kind in AgentKind.allCases {
-            switch outcomes[kind] {
-            case .usable(let agent)?: agents.append(agent)
-            case .unusable(let reason)?: problems.append(MacAgentProblem(kind: kind, reason: reason))
-            case nil: break
-            }
-        }
-        return (agents, problems)
-    }
-
-    private func outcome(_ kind: AgentKind, _ status: AgentStatus) async -> Outcome {
-        if let reason = Self.absent(kind, status) { return .unusable(reason) }
-        guard let executable = status.executable else { return .unusable(.other(ShownText("没找到它的命令行程序"))) }
+    func run(_ kind: AgentKind, _ status: AgentStatus) async -> AgentFinding {
+        func unusable(_ reason: MacAgentProblem.Reason) -> AgentFinding { .unusable(MacAgentProblem(kind: kind, reason: reason)) }
+        if let reason = Self.absent(kind, status) { return unusable(reason) }
+        guard let executable = status.executable else { return unusable(.other(ShownText("没找到它的命令行程序"))) }
         do {
             let agent = try await withDeadline(AgentTimeouts.probe, timing: timing, orThrow: ProbeError.timedOut) { [self] in
                 try await kind.facts.probe(executable, self)
             }
-            guard let agent else { return .unusable(.notLoggedIn) }
-            return .usable(agent)
+            return agent.map(AgentFinding.usable) ?? unusable(.notLoggedIn)
         } catch let error as ProbeError {
-            return .unusable(.other(ShownText(error)))
+            return unusable(.other(ShownText(error)))
         } catch {
-            return .unusable(.other(ShownText("问不出模型（\(error.localizedDescription.clipped(Self.messageLimit))）")))
+            return unusable(.other(ShownText("问不出模型（\(error.localizedDescription.clipped(Self.messageLimit))）")))
         }
     }
 

@@ -55,11 +55,14 @@ public struct MacAgent: Codable, Equatable, Sendable, Identifiable {
   public let kind: AgentKind
   public let model: ModelKey?
   public let models: [ModelOption]
+  /// 没登录、用的是这家自带的免费模型。旧版本写的记录里没有
+  public let runsFree: Bool?
 
   public var id: AgentKind { kind }
 
-  public init(kind: AgentKind, model: ModelKey?, models: [ModelOption]) {
+  public init(kind: AgentKind, model: ModelKey?, models: [ModelOption], runsFree: Bool? = nil) {
     self.kind = kind
+    self.runsFree = runsFree
     self.model = model
     let missing = model.flatMap { key in models.contains { $0.key == key } ? nil : ModelOption(key: key, name: "", thinkingLevels: []) }
     self.models = (missing.map { [$0] } ?? []) + models

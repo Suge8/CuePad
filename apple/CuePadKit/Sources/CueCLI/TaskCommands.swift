@@ -73,9 +73,10 @@ extension Command {
         try await call.store.setStatus(task.id, .inProgress)
         return reply(try await call.freshView(task.id))
       }
-      if task.status == .inProgress, let other = task.piSessionID, other != session {
+      if task.status != .done, let other = task.piSessionID, other != session {
         let holder = try await call.store.sessionState(other)
-        let state = holder?.state == .known(.ended) ? "belongs to session \"%@\", which is asleep" : "is already in progress in session \"%@\""
+        let state = holder?.state == .known(.ended) ? "belongs to session \"%@\", which is asleep"
+          : task.status == .todo ? "belongs to session \"%@\"" : "is already in progress in session \"%@\""
         throw CLIError.invalid("this task \(state.replacing("%@", with: holder?.title ?? other)); not claimed. To take it over, confirm with the user first, then rebind it with cuepad task bind")
       }
       var note = ""

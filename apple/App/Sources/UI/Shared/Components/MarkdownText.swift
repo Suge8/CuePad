@@ -6,7 +6,7 @@ import SwiftUI
 /// 不用每块各开一套；iOS 上逐段一个 `Text`（整串一个时排版随段数成倍变慢，见 `Paragraphs`）。表格单独一块、整张横向滚，自己可选（一格一个选择单元，选不到表格外；
 /// 表格前后的正文是两段，也不连在一起）。
 /// `Text` 只认字体、颜色、底色、链接、下划线这类行内属性，不认段落缩进与段距，所以结构用字符摆：块与块之间隔一个小字号的空行当段距，
-/// 列表项是缩进的空格加序号，引用前一个竖条字符，代码块是等宽字加底色；回答里列表项折行时回到左边，不悬挂缩进：
+/// 列表项是缩进的空格加序号，引用前一个竖条字符，代码块是等宽字、标上 `CodeBlockKey`，底由 `CodeGrounds` 照排出来的位置垫一整块；回答里列表项折行时回到左边，不悬挂缩进：
 /// 悬挂缩进要每项一个视图（`Text` 不认段落样式的 headIndent，Xcode 27 实测），Mac 上一条回答就不能连着拖选了，连选更要紧。
 /// 文字可选（`selectable()`）给每个 `Text` 多一个交互视图与一份 TextKit 版面，约占滚动一帧的一成半到两成半；表格一格一个，表格多的回答每帧更贵。
 /// 否决的方案：gonzalezreal/textual 0.5.0（能跨块选择，但 macOS 上整段排进一帧的短回答选不上，上游修复 #71 没合；内容更新时选区崩溃 #87；
@@ -110,11 +110,10 @@ struct MarkdownText: View, Equatable {
     }
 
     static func attributed(_ blocks: [MarkdownBlock], _ palette: Palette, style: Style = .reply) -> AttributedString {
-        func styled(_ source: String, font: Font, color: Color, background: Color? = nil) -> AttributedString {
+        func styled(_ source: String, font: Font, color: Color) -> AttributedString {
             var text = inline(source, palette)
             for run in text.runs where run.font == nil { text[run.range].font = font }
             text.foregroundColor = color
-            if let background { text.backgroundColor = background }
             return text
         }
         func newline(gap: CGFloat? = nil) -> AttributedString {
@@ -129,15 +128,20 @@ struct MarkdownText: View, Equatable {
         var previous: MarkdownBlock?
         for block in blocks {
             if let previous {
-                if previous.isList && block.isList { result += newline() }
+                if previous.isCode || block.isCode { result += newline(gap: Spacing.group) }
+                else if previous.isList && block.isList { result += newline() }
                 else if case .heading = block.content { result += newline(gap: Spacing.item) }
                 else { result += newline(gap: Spacing.hair) }
             }
             previous = block
-            var lead = AttributedString(block.textIndent)
-            lead.font = Typography.reading
-            lead.foregroundColor = palette.ink3
-            result += lead
+            // 列表里的代码块占满一栏，不跟着缩进：缩进只加得到头一行上
+            if !block.isCode || block.startsItem {
+                var lead = AttributedString(block.textIndent)
+                lead.font = Typography.reading
+                lead.foregroundColor = palette.ink3
+                result += lead
+                if block.isCode { result += newline(gap: Spacing.group) }
+            }
             switch block.content {
             case .paragraph(let text): result += styled(text, font: Typography.reading, color: palette.ink)
             case .heading(let level, let text):
@@ -148,12 +152,10 @@ struct MarkdownText: View, Equatable {
                 bar.foregroundColor = palette.ink3
                 result += bar + styled(text, font: Typography.reading, color: palette.ink2)
             case .code(let code):
-                // 空行也要有一个字，底色才连得上
-                let lines = code.split(separator: "\n", omittingEmptySubsequences: false).map { ($0.isEmpty ? " " : String($0)) }
-                var block = AttributedString(lines.joined(separator: "\n"))
+                var block = AttributedString(code)
                 block.font = Typography.code
                 block.foregroundColor = palette.ink
-                block.backgroundColor = palette.fill
+                block[CodeBlockKey.self] = true
                 result += block
             case .rule:
                 var rule = AttributedString("———")
@@ -200,6 +202,8 @@ struct MarkdownText: View, Equatable {
 }
 
 private extension MarkdownBlock {
+    var isCode: Bool { if case .code = content { true } else { false } }
+
     var revealLength: Int {
         switch content {
         case .paragraph(let text), .heading(_, let text), .quote(let text), .code(let text): text.utf16.count

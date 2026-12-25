@@ -64,14 +64,14 @@ nonisolated struct CueWakeHeader: Equatable, Sendable {
         let target: Target
         var missed: CueScheduled.Last?
 
-        func settled(by touch: CueActivity.Touch) -> ChatMessage.Tools.Kind? {
-            guard [.talk, .leave, .done, .stop].contains(touch.kind) else { return nil }
-            let here = switch target {
-            case .session(let id, _): touch.session.map { $0 == id } ?? (touch.task != nil)
+        /// Cue 动的是不是这一处。名字一样也算：一件任务的各步在这里都写整件的名字（`TaskName`），Cue 对另一步或整件动手，读的人看到的是同一处。
+        func isTouched(by touch: CueActivity.Touch) -> Bool {
+            let same = switch target {
+            case .session(let id, _): touch.session == id
             case .task(let id): touch.task == id
             case .schedules: false
             }
-            return here ? touch.kind : nil
+            return same || touch.name == title
         }
     }
 

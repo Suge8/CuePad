@@ -39,7 +39,7 @@ struct ComposerDraft {
 
     mutating func attach(_ card: Card) {
         guard !attachments.contains(where: { $0.card == card.id }) else { return }
-        attachments.append(Outbox(content: Outgoing.text(of: card), card: card.id, project: card.projectID))
+        attachments.append(Outbox(content: card.handout, card: card.id, project: card.projectID))
     }
 
     func retelling(_ card: UUID?, as content: String?) -> ComposerDraft {

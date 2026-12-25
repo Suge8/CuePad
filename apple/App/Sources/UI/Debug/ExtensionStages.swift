@@ -11,11 +11,12 @@ struct DebugWidgetStage: View {
     private static let small = CGSize(width: 170, height: 170)
     private static let medium = CGSize(width: 364, height: 170)
 
-    private static let cue = CueNowSamples.asks
     private static let home = DefaultProjectSnapshot(
         name: Project.defaultName,
         cards: [String(localized: "周末带孩子去科技馆", table: "Demo"), String(localized: "重连用例补三个", table: "Demo"), String(localized: "首页标题换成新文案", table: "Demo")].map { DefaultProjectSnapshot.Card(id: UUID(), title: $0, modifiedAt: .now) },
         total: 7, cover: "cat")
+
+    private var cue: CueNow { DebugScene.extensionLibrary.flatMap { Snapshots.read(CueNow.self, from: $0.snapshotsDirectory) } ?? CueNowSamples.asks }
 
     private var home: DefaultProjectSnapshot? {
         guard let location = DebugScene.extensionLibrary else { return Self.home }
@@ -25,10 +26,10 @@ struct DebugWidgetStage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 24) {
-                tile(Self.small) { WidgetViews.cue(Self.cue, family: .systemSmall, at: .now) }
+                tile(Self.small) { WidgetViews.cue(cue, family: .systemSmall, at: .now) }
                 tile(Self.small) { WidgetViews.defaultProject(home, at: .now) }
             }
-            tile(Self.medium) { WidgetViews.cue(Self.cue, family: .systemMedium, at: .now) }
+            tile(Self.medium) { WidgetViews.cue(cue, family: .systemMedium, at: .now) }
             tile(Self.medium) { WidgetViews.defaultProject(home, at: .now) }
         }
         .padding(16)

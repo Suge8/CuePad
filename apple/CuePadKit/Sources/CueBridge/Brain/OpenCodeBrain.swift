@@ -72,7 +72,7 @@ final class OpenCodeBrain: HostedSession {
             if let ref = config.model {
                 do { model = try find(ref) } catch HostedSessionError.rejected(let message) { throw HostedSessionError.modelUnusable(message) }
             } else {
-                model = try await client.get(OpenCodeData<OpenCodeModel?>.self, "/api/model/default", directory: directory).data
+                model = try await client.defaultModel(directory: directory)
             }
             guard let model else { throw HostedSessionError.rejected(String(localized: "OpenCode 没有可用的模型")) }
             self.model = model

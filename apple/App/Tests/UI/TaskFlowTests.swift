@@ -33,7 +33,7 @@ struct TaskFlowTests {
             _ = try? await store.recordSend(request.content, to: atlas, card: request.cardID)
             return .succeeded
         }
-        await workspace.speak(Outgoing.text(of: task), to: .session(session, mode: .send, card: task.id)).value
+        await workspace.speak(task.handout, to: .session(session, mode: .send, card: task.id)).value
         let request = try #require(try await store.deliveryRequests().first)
         guard case .agent(let sending, _) = try await next(task) else { throw Unexpected.next }
         #expect(sending.isRunning && sending.undelivered == nil)
@@ -43,7 +43,7 @@ struct TaskFlowTests {
         #expect(failed.undelivered != nil)
 
         delivers.withLock { $0 = true }
-        await workspace.speak(Outgoing.text(of: task), to: .session(session, mode: .send, card: task.id)).value
+        await workspace.speak(task.handout, to: .session(session, mode: .send, card: task.id)).value
         let renewed = try #require(try await store.deliveryRequests().first { $0.id != request.id })
         _ = try await eventually(store, { try $0.card(task.id)?.piSessionID }) { $0 == "s1" }
         #expect(try await store.outcome(of: renewed).status == .known(.succeeded))

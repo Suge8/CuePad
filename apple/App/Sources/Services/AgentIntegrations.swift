@@ -12,6 +12,13 @@ final class AgentIntegrations {
     /// 在等你在浏览器里登录完的进程：再点一次登录先结束旧的（Codex 的登录占着固定端口）。
     @ObservationIgnored private var logins: [AgentKind: ChildProcess] = [:]
 
+    private var tested: [AgentKind: Tested] = [:]
+
+    private struct Tested {
+        let status: AgentStatus
+        let finding: AgentFinding
+    }
+
     var detected: Bool { statuses.count == AgentKind.allCases.count }
     @ObservationIgnored let integration: AgentIntegration
 
@@ -30,15 +37,30 @@ final class AgentIntegrations {
         return statuses[kind]?.executable
     }
 
-    func redetect() async {
-        let integration = integration
-        statuses = await withTaskGroup(of: (AgentKind, AgentStatus).self) { group in
-            for kind in AgentKind.allCases { group.addTask { (kind, await integration.status(of: kind)) } }
-            var found: [AgentKind: AgentStatus] = [:]
-            for await (kind, status) in group { found[kind] = status }
-            return found
+    /// 各家一起测，谁先测完谁先出。不要求重新检测时，这次运行里已经测得能用、现状没变的不再问一遍。
+    func test(redetecting: Bool) async {
+        await withTaskGroup { group in
+            for kind in AgentKind.allCases { group.addTask { await self.test(kind, redetecting: redetecting) } }
         }
     }
+
+    private func test(_ kind: AgentKind, redetecting: Bool) async {
+        if redetecting || statuses[kind] == nil { await detect(kind) }
+        guard let status = statuses[kind], redetecting || tested[kind]?.status != status || tested[kind]?.finding.agent == nil else { return }
+        tested[kind] = Tested(status: status, finding: await integration.probe(kind, status))
+    }
+
+    /// 有哪一家的现状在测过之后又变了。
+    var outdated: Bool { statuses.contains { tested[$0.key]?.status != $0.value } }
+
+    /// 这次运行里已经测完的那几家；还没测完的两边都没有它。
+    func found(on host: String) -> MacAgents {
+        let findings = AgentKind.allCases.compactMap { tested[$0]?.finding }
+        return MacAgents(hostID: host, agents: findings.compactMap(\.agent), problems: findings.compactMap(\.problem), modifiedAt: .distantPast)
+    }
+
+    /// 再测一遍之前先忘掉上次的，界面写成正在测。
+    func forget(_ kind: AgentKind) { tested[kind] = nil }
 
     /// 装的时候跟着脚本说到哪一步（`AgentJob.installing` 的 `stage`）：慢的要好几分钟，认得出就说下载、校验、解包。
     func installAgent(_ kind: AgentKind) async {
