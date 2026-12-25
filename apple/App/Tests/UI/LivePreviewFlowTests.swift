@@ -95,7 +95,7 @@ struct LivePreviewFlowTests {
         #expect(workspace.livePreviews[live.id]?.address == url)
     }
 
-    /// 认服务要扫整台机器：会话名每次各用各的，别的检出同时跑这条时起的服务不会被认走。
+    /// 认服务要扫整台机器：起了服务的用例，会话名每次各用各的，别的检出同时跑这一组时起的服务不会被认走。
     @Test func Agent起的服务只归起它的那个会话_甩到别的目录也认得_同目录的另一个会话不认领() async throws {
         let workspace = wide()
         let project = try folder(), elsewhere = try folder()
@@ -228,14 +228,14 @@ struct LivePreviewFlowTests {
     @Test func live_不给地址_用App认出的这个会话的服务_认不出就报错() async throws {
         let workspace = wide()
         let directory = try folder()
-        _ = try await session("mine", .settled, in: directory)
+        let mine = try await session("mine-\(UUID().uuidString)", .settled, in: directory)
         _ = try await session("quiet", .settled, in: try folder())
         let (server, url) = try await serve(in: directory)
         defer { server.terminate() }
 
-        let opened = await workspace.answerLive(.init(session: "mine", op: .open(nil)))
+        let opened = await workspace.answerLive(.init(session: mine.sessionID, op: .open(nil)))
         #expect(!opened.failed && opened.info?.url == url.absoluteString, "\(opened.text)")
-        #expect(workspace.livePreviews[id("mine")]?.target == .init(url: url, source: .found))
+        #expect(workspace.livePreviews[mine.id]?.target == .init(url: url, source: .found))
         let none = await workspace.answerLive(.init(session: "quiet", op: .open(nil)))
         #expect(none.failed && workspace.livePreviews[id("quiet")] == nil)
     }
