@@ -144,6 +144,7 @@ public actor CloudSync {
       Task { [coordinator] in
         for await _ in network {
           await coordinator.connected()
+          await self.parts?.puller.networkReturned()
           self.recheckIfWaiting(generation, for: .networkReturned)
         }
       },

@@ -26251,6 +26251,22 @@
         }
       }
     },
+    "那台 Mac 没开：这句先留着，它一开就自动送到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That Mac is off. This message will be delivered once it’s back on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台 Mac 没开：这句先留着，它一开就自动送到"
+          }
+        }
+      }
+    },
     "那台 Mac 没有写回结果" : {
       "localizations" : {
         "en" : {
