@@ -16,3 +16,19 @@ struct CappedWidth: Layout {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }
+
+/// 只有一个子视图：放不下时跟着变窄，但不窄过 `floor`；本来就更窄的按它自己的宽（`.frame(minWidth:)` 会在短的后面空出一截）。
+/// 一行里优先级高的先占地方时，优先级低的靠它留住认得出的一截。
+struct FlooredWidth: Layout {
+    let floor: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let width = min(child.sizeThatFits(.unspecified).width, max(floor, proposal.width ?? .infinity))
+        return child.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}

@@ -20,12 +20,12 @@ extension Workspace {
             guard let global = library.instruction(.global), global.hash != nil else {
                 return TidyFact(
                     problem: String(localized: "还没有全局规则"),
-                    plan: String(localized: "拿 \(tidy.writers.map(\.name).formatted(.list(type: .and))) 那份当全局规则，各家都链到它"))
+                    plan: String(localized: "拿 \(tidy.writers.named) 那份当全局规则，各家都链到它"))
             }
             let unseen = library.unseen(global)
-            let names = AgentKind.allCases.filter { tidy.writers.contains($0) || unseen.contains($0) }.map(\.name)
+            let agents = AgentKind.allCases.filter { tidy.writers.contains($0) || unseen.contains($0) }
             return TidyFact(
-                problem: String(localized: "\(names.formatted(.list(type: .and))) 还没读全局规则"),
+                problem: String(localized: "\(agents.named) 还没读全局规则"),
                 plan: tidy.writers.isEmpty
                     ? String(localized: "在它的配置目录里建一个指向全局规则的链接")
                     : String(localized: "自己那份内容相同，换成指向全局规则的链接"))
@@ -144,7 +144,7 @@ struct UnseenMarks: View {
         }
         .frame(width: Self.width * CGFloat(agents.count), alignment: .trailing)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(unseen.isEmpty ? "" : String(localized: "\(unseen.map(\.name).formatted(.list(type: .and))) 读不到"))
+        .accessibilityLabel(unseen.isEmpty ? "" : String(localized: "\(unseen.named) 读不到"))
         .accessibilityHidden(unseen.isEmpty) // 合并：整行合并成一个元素，直接写就藏得住；readerHidden 的容器会把这句挡在合并外
     }
 }

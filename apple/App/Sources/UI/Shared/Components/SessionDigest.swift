@@ -105,7 +105,7 @@ struct Callout<Accessory: View>: View {
         VStack(alignment: .leading, spacing: Spacing.group) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 StateDot(shown: SessionShown(status: status))
-                Text(Widow.joined(text)).foregroundStyle(palette.ink)
+                Text(verbatim: text).foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .alwaysSelectable()
             }

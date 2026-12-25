@@ -95,10 +95,9 @@ private struct PushStatusRow: View {
         let live = AlertStatus(
             authorization: alerts.authorization, registration: alerts.registration, subscription: services.syncing.state.alerts, cue: workspace.cue.name)
         let status = DebugHooks.pinnedAlerts ?? live
-        let tone: StatusTone = status.state == .problem ? .failure : .calm
         let detail = status.detail.map { Dotted($0) }
         if let diagnostics = status.diagnostics {
-            SettingRow(title: .verbatim(status.title), tone: tone, status: detail, titleIsState: true) {
+            SettingRow(title: .verbatim(status.title), tone: status.tone, status: detail, titleIsState: true) {
                 action(status.action)
             } help: {
                 SettingBubble(title: "详情") {
@@ -106,7 +105,7 @@ private struct PushStatusRow: View {
                 }
             }
         } else {
-            SettingRow(title: .verbatim(status.title), tone: tone, status: detail, titleIsState: true) { action(status.action) }
+            SettingRow(title: .verbatim(status.title), tone: status.tone, status: detail, titleIsState: true) { action(status.action) }
         }
     }
 

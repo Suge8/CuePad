@@ -1281,22 +1281,6 @@
         }
       }
     },
-    "%@，送达中" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, delivering"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，送达中"
-          }
-        }
-      }
-    },
     "%@：%@" : {
       "localizations" : {
         "en" : {
@@ -2247,6 +2231,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 项"
+          }
+        }
+      }
+    },
+    "+%lld 处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld 处"
           }
         }
       }
@@ -10327,34 +10327,6 @@
         }
       }
     },
-    "和另外 %lld 处" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "and %lld more"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "and %lld more"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "和另外 %lld 处"
-          }
-        }
-      }
-    },
     "唤醒会话" : {
       "localizations" : {
         "en" : {
@@ -13191,18 +13163,18 @@
         }
       }
     },
-    "已答，等 Mac 上的 Agent 继续" : {
+    "已答" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Answered. Waiting for the agent on the Mac."
+            "value" : "Answered"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已答，等 Mac 上的 Agent 继续"
+            "value" : "已答"
           }
         }
       }
@@ -14624,7 +14596,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Interrupt Turn"
+            "value" : "Interrupt turn"
           }
         },
         "zh-Hans" : {
@@ -17183,22 +17155,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有一件做完了"
-          }
-        }
-      }
-    },
-    "有动静" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New activity"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有动静"
           }
         }
       }
