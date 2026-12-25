@@ -13,21 +13,24 @@ public struct Question: Sendable, Equatable, StoredJSON {
   public var options: [String]
   /// 选择题也能自己填（Agent 本身就给"其他"的：Claude Code 的提问、Codex 带 `isOther` 的、OpenCode 带 `custom` 的）
   public var allowsOther: Bool
+  /// 选择题能选几项、再一起交；只能选一项的是 nil，存下的 JSON 里不出这一项（同 `behind`）
+  public var multiple: Bool?
   /// 这一问后面还排着几问（Agent 并行调工具时一次来几条批准，一条条问）；没有排着的是 nil，存下的 JSON 里不出这一项，
   /// 不认得它的旧版本照旧读得出这一问
   public var behind: Int?
 
-  public init(promptID: String?, kind: Open<QuestionKind>, text: String, options: [String] = [], allowsOther: Bool = false) {
+  public init(promptID: String?, kind: Open<QuestionKind>, text: String, options: [String] = [], allowsOther: Bool = false, multiple: Bool = false) {
     self.promptID = promptID
     self.kind = kind
     self.text = text
     var seen: Set<String> = []
     self.options = options.filter { seen.insert($0).inserted }
     self.allowsOther = allowsOther
+    self.multiple = multiple ? true : nil
   }
 
-  public init(promptID: String?, kind: QuestionKind, text: String, options: [String] = [], allowsOther: Bool = false) {
-    self.init(promptID: promptID, kind: .known(kind), text: text, options: options, allowsOther: allowsOther)
+  public init(promptID: String?, kind: QuestionKind, text: String, options: [String] = [], allowsOther: Bool = false, multiple: Bool = false) {
+    self.init(promptID: promptID, kind: .known(kind), text: text, options: options, allowsOther: allowsOther, multiple: multiple)
   }
 
   public var isAnswerable: Bool { promptID != nil && kind.known != nil }

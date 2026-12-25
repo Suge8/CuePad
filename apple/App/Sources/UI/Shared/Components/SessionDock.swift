@@ -15,6 +15,10 @@ struct SessionDock: View {
     /// 只在他自己说了话、会话歇下时清（别处开新的一轮前会话先歇下）。两条批准之间 Agent 常跑一下工具，不按"离开等回答"清；
     /// 也不按开工时刻（`turnStartedAt`）清：Pi 的开工时刻是模型每一回的，一轮里调完工具再请求一次就变，清了连按的口子又开了
     @State private var answered: String?
+    /// 能选几项的那一问里选好的几项：点的是上面卡里的钮，跟着回复框里写的一起发。换了一问就清。
+    @State private var picks: [String] = []
+    /// 在卡上按了回车：叫回复框发（`ReplyBar`），每按一次加一
+    @State private var submits = 0
     /// 它在等他时他答过了：它不再等他之后，回复框上出下一件（`NextWait`）
     @State private var handled = false
 
@@ -24,7 +28,7 @@ struct SessionDock: View {
         let deliveries = digest?.deliveries ?? [], messages = digest?.messages ?? [], speech = services.speech
         let endIssue = MacDelivery.endProgress(deliveries, at: speech), config = digest?.config(at: speech)
         VStack(spacing: 0) {
-            QuestionDock(session: session, answered: $answered)
+            QuestionDock(session: session, answered: $answered, picks: $picks) { submits += 1 }
             FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
             DockedCard(endIssue?.unconfirmedReason) { reason in
                 Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)"), docked: true) { recoverEnd }
@@ -46,6 +50,7 @@ struct SessionDock: View {
                     stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
                     commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
                     sending: chat.sending,
+                    picks: picks, submits: submits,
                     recall: chat.lastSaid,
                     previews: digest?.previews ?? [],
                     cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
@@ -59,6 +64,7 @@ struct SessionDock: View {
             }
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
+        .onChange(of: session.answerableQuestion?.promptID) { picks = [] }
         .onChange(of: resting) { if resting { answered = nil } }
     }
     private var recoverEnd: some View {

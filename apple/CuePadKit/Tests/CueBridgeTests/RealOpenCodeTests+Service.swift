@@ -142,6 +142,23 @@ extension RealOpenCodeTests {
                 }
             }
 
+            // 一次问两题、第二题能选几项：逐题问，都答完一起交回
+            let both: [[String: any Sendable]] = [
+                ["header": "Color", "question": "Which color?", "options": ["Red", "Blue"].map { ["label": $0, "description": $0] }],
+                ["header": "Extras", "question": "Which extras?", "multiple": true, "options": ["Images", "Tables", "Charts"].map { ["label": $0, "description": $0] }],
+            ]
+            sandbox.model.on("Ask the color and the extras") { $0.step == 0 ? .call("question", ["questions": both]) : .say($0.results.last ?? "NO ANSWER") }
+            try await bridge.send(SessionMessage(text: "Ask the color and the extras"), to: id)
+            try await eventually("问第一题") { session(bridge)?.question?.text.contains("Which color?") == true }
+            try await bridge.answer(.option("Blue"), to: try #require(session(bridge)?.question?.promptID), in: id)
+            let extras = try #require(session(bridge)?.question)
+            #expect(extras.text.contains("Which extras?") && extras.multiple == true && extras.options == ["Images", "Tables", "Charts"], "\(extras)")
+            try await bridge.answer(.options(["Images", "Charts", "Maps"]), to: try #require(extras.promptID), in: id)
+            try await eventually("两题的答案都拿到，歇下") {
+                let reply = try await replies(store, opened.sessionID).last ?? ""
+                return session(bridge)?.state == .settled && reply.contains(#"="Blue""#) && reply.contains(#"="Images, Charts, Maps""#)
+            }
+
             try await bridge.end(id)
             #expect(bridge.session(id: id) == nil)
             let indexed = try #require(try await store.indexedSession(opened.sessionID))

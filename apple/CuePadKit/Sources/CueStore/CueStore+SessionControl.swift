@@ -4,9 +4,10 @@ import Foundation
 extension CueStore {
   /// `answering` 是说话的人看着的那一问（`Question.promptID`）：会话此刻问的正是它，这句就是答案；
   /// 问的已经换了（或那一问已不在、或没看着哪一问却在问）就不发，报 `questionChanged`，带上现在的这一问（`stillAsked`）。
+  /// `picks` 是能选几项的题里选好的几项，`content` 是另外写的那句（没写就是空的）。
   public func speak(
     _ content: String, to sessionID: String, name: String = "", card: UUID? = nil, config: SessionConfig? = nil,
-    host: String, answering: String? = nil, cue: Bool = false, id: UUID = UUID()
+    host: String, answering: String? = nil, picks: [String] = [], cue: Bool = false, id: UUID = UUID()
   ) throws -> DeliveryRequest {
     try write {
       let session = try sessionTarget(sessionID, name: name)
@@ -14,7 +15,8 @@ extension CueStore {
       if let state = session.state, let question = try stillAsked(answering, in: state), let promptID = question.promptID, let kind = question.kind.known {
         if cue, try !cueAssignment().covers(state) { throw CueStoreError.questionIsHis(state.title) }
         let value = CueFormat.plainText(content).trimmingCharacters(in: .whitespacesAndNewlines)
-        answer = Answer(promptID: promptID, value: try Self.answerValue(value, kind: kind, options: question.options, allowsOther: question.allowsOther, leading: cue))
+        answer = if picks.isEmpty { Answer(promptID: promptID, value: try Self.answerValue(value, to: question, kind, leading: cue)) }
+          else { Answer(promptID: promptID, value: .options(picks + (value.isEmpty ? [] : [value])), question: question.text) }
       }
       try requestConfig(config, in: session, host: host, cue: cue)
       if let answer {
@@ -48,15 +50,21 @@ extension CueStore {
     return try insertDelivery(content, to: session.target, on: session.host(or: host), mode: .send, card: card, origin: cue ? .cue : nil, id: id)
   }
 
-  private static func answerValue(_ value: String, kind: QuestionKind, options: [String], allowsOther: Bool, leading: Bool) throws -> AnswerValue {
+  private static func answerValue(_ value: String, to question: Question, _ kind: QuestionKind, leading: Bool) throws -> AnswerValue {
+    let options = question.options
+    func option(_ said: String) -> String? {
+      options.first { $0 == said } ?? options.first { $0.caseInsensitiveCompare(said) == .orderedSame }
+        ?? Int(said).flatMap { options.indices.contains($0 - 1) ? options[$0 - 1] : nil }
+    }
     switch kind {
     case .text: return .text(value)
     case .select:
-      if let hit = options.first(where: { $0 == value }) ?? options.first(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) {
-        return .option(hit)
+      if let hit = option(value) { return .option(hit) }
+      if question.multiple == true {
+        let said = value.split { "、，,;；\n".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }, picked = said.compactMap(option)
+        if !said.isEmpty, picked.count == said.count { return .options(picked) }
       }
-      if let number = Int(value), options.indices.contains(number - 1) { return .option(options[number - 1]) }
-      if allowsOther, !value.isEmpty { return .text(value) }
+      if question.allowsOther, !value.isEmpty { return .text(value) }
       let opening = options.filter { option in
         guard leading, !option.isEmpty, value.count > option.count, value.lowercased().hasPrefix(option.lowercased()) else { return false }
         let next = value[value.index(value.startIndex, offsetBy: option.count)]

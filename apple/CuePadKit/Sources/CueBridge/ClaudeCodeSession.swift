@@ -65,7 +65,8 @@ extension AgentAsk {
         return .inOrder(questions, ask: { current in
             // Claude Code 的每道选择题都有"自己填"（Type something）
             let question = form(current)
-            return (question, { written($0, to: question).map { (current["question"]?.string ?? "", $0) } })
+            // 几项写成一串、逗号隔开：它的 `answers` 是「问题原文 → 一句字」，多选的说明就是这么写的
+            return (question, { question.taking($0).map { (current["question"]?.string ?? "", $0.joined(separator: ", ")) } })
         }, finish: { answers in
             var updated = input.object ?? [:]
             updated["answers"] = .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues(JSONValue.string))

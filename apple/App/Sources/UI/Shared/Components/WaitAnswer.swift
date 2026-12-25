@@ -4,11 +4,14 @@ import SwiftUI
 /// 一问的卡与答案钮：点按与数字键只答画出来的这一问（`question`），这一问刚出现的一小会儿不认点按（`settle`）。
 /// Mac 上数字键只在卡"接着键盘"时作答（`armed`，卡上画一圈）：凭空出现的一问自己接；用户正在打字、App 不在前台、或它顶替这里刚答掉的那一问
 /// （`answered`）时不接，要用户点一下卡（哪里都行）或按 Tab。打着字的人、连按的人、切回来的人，下一下数字都不该替他批准一条没看过的命令。
+/// 能选几项的（`Question.multiple`）点一下是选上、再点取消，由回复框的发送钮连同写的话一起发；Mac 上卡接着键盘时回车也是发。
 struct WaitAnswer: View {
     let session: SessionState
     let question: Question
     /// 这个会话在这里最近答掉的那一问
     @Binding var answered: String?
+    @Binding var picks: [String]
+    let submit: () -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
@@ -66,6 +69,7 @@ struct WaitAnswer: View {
     }
 
     private var typed: Bool { answering && !values.contains { $0 == tapped } }
+    private var multiple: Bool { question.multiple == true }
 
     private var values: [AnswerValue] {
         switch question.kind.known {
@@ -107,7 +111,12 @@ struct WaitAnswer: View {
             .onKeyPress(characters: .decimalDigits, phases: .down) { press in
                 guard armed else { return .handled }
                 guard let number = Int(press.characters), values.indices.contains(number - 1) else { return .ignored }
-                answer(values[number - 1])
+                choose(values[number - 1])
+                return .handled
+            }
+            .onKeyPress(.return, phases: .down) { _ in
+                guard armed, multiple, !picks.isEmpty else { return .ignored }
+                submit()
                 return .handled
             }
         #endif
@@ -124,7 +133,7 @@ struct WaitAnswer: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .disabled(answering)
             }
-            if question.allowsOther, !typed, sent?.unconfirmedReason == nil { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
+            if let hint, !typed, sent?.unconfirmedReason == nil { Text(verbatim: hint).font(Typography.meta).foregroundStyle(palette.ink3) }
             if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).multilineTextAlignment(.trailing).transition(Motion.appear(reduceMotion: reduceMotion)) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -163,9 +172,14 @@ struct WaitAnswer: View {
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
+    private var hint: String? {
+        if multiple { return String(localized: "能选几项，选好在下面发送") }
+        return question.allowsOther ? String(localized: "都不是？在下面的回复框里写你的回答") : nil
+    }
+
     private func chip(_ value: AnswerValue, number: Int?) -> some View {
-        let state = tapped == value ? progress : nil
-        return Button { answer(value) } label: {
+        let state = tapped == value ? progress : nil, picked = picks.contains(value.said)
+        return Button { choose(value) } label: {
             HStack(spacing: Spacing.glyph) {
                 if let state {
                     if sent?.unconfirmedReason == nil { Spinner(.small) }
@@ -175,15 +189,26 @@ struct WaitAnswer: View {
                     if let number { Keycap(text: "\(number)").accessibilityHidden(true) } // 合并：按钮的标签，读屏念 accessibilityLabel
                     #endif
                     Text(value.label).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    if picked { Image(.checked).font(Glyph.small).transition(Motion.pop(reduceMotion: reduceMotion)) }
                 }
             }
             .frame(minWidth: Self.minWidth)
+            .modifier(ControlSurface(kind: .secondary, selected: picked))
         }
-        .buttonStyle(ControlButtonStyle(kind: .secondary))
+        .buttonStyle(PressStyle(.control))
         .accessibilityLabel(state.map { String(localized: "\(value.label)，\($0)") } ?? value.label)
+        .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
     private static let minWidth: CGFloat = 32
+
+    private func choose(_ value: AnswerValue) {
+        guard multiple else { return answer(value) }
+        guard !answering else { return }
+        withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) {
+            picks = picks.contains(value.said) ? picks.filter { $0 != value.said } : question.options.filter { picks.contains($0) || $0 == value.said }
+        }
+    }
 
     private func answer(_ value: AnswerValue) {
         guard let promptID = question.promptID, !answering, let arrival, arrival.promptID == promptID, arrival.at.duration(to: .now) >= Self.settle else { return }

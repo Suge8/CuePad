@@ -6327,6 +6327,22 @@
         }
       }
     },
+    "任务改了，以这一版为准：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The task changed. Go by this version:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任务改了，以这一版为准："
+          }
+        }
+      }
+    },
     "任务最多 %lld 级（任务 → 子任务）" : {
       "localizations" : {
         "en" : {
@@ -15039,6 +15055,22 @@
         }
       }
     },
+    "把改过的正文告诉 Agent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends the edited task to the agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把改过的正文告诉 Agent"
+          }
+        }
+      }
+    },
     "把最近日志发到 Mac" : {
       "localizations" : {
         "en" : {
@@ -15939,6 +15971,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改动"
+          }
+        }
+      }
+    },
+    "改动还没告诉 Agent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edits not sent to the agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改动还没告诉 Agent"
           }
         }
       }
@@ -22179,6 +22227,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "胶囊"
+          }
+        }
+      }
+    },
+    "能选几项，选好在下面发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose any that apply, then send below"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能选几项，选好在下面发送"
           }
         }
       }

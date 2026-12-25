@@ -8,7 +8,7 @@ extension CueStoreError {
     case .noSession: "先 \(TaskAction.start.rawValue) 开工，它的正文会作为第一句"
     case .alreadyStarted: "用 \(TaskAction.say.rawValue) 对它说话"
     case .stepsRemaining: "先把它们做完并 \(TaskAction.done.rawValue)（不用做的，evidence 写明为什么不用做）"
-    case .stepInHand: "等它停下、核过再开；他要换掉它就先 \(TaskAction.stop.rawValue) 再开；定时到点的，这一次跳过"
+    case .stepInHand: "等它停下、核过再开；他要这一步同时做，就 \(TaskAction.add.rawValue) 同名的，把它拿出来单独成一件；他要换掉它就先 \(TaskAction.stop.rawValue) 再开；定时到点的，这一次跳过"
     case .agentUnavailable: "\(TaskAction.start.rawValue) 的 agent 换成系统提示里列着的那几家"
     case .noAgent: "用 tell 告诉用户"
     case .unknownModel(_, _, let choices):
@@ -23,7 +23,7 @@ extension CueStoreError {
     case .notStopped: "留给他回只用在它空闲、在等回答、出错或被打断时"
     case .questionChanged(_, let now?):
       "现在的这一问是 \(CueEnvelope.asked(now, 200))"
-        + (now.options.isEmpty ? "" : "（\(now.options.joined(separator: " / "))）")
+        + CueEnvelope.options(now)
         + "。这一问你还没看过，不要照原来的答案答：重新判断，要答就带 question 写它的标识再 \(TaskAction.say.rawValue)；拿不准就 \(TaskAction.leave.rawValue) 留给他"
     case .questionChanged(_, nil): "用 \(TaskAction.peek.rawValue) 看它现在在做什么"
     case .questionIsHis: "\(TaskAction.leave.rawValue) 留给他；他明说交给你全权，先 \(TaskAction.tier.rawValue) 换成 full 再答"

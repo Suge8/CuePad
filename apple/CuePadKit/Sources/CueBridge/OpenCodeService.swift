@@ -354,11 +354,12 @@ struct OpenCodeCommand: Decodable, Sendable {
 }
 
 enum OpenCodeAnswer: Encodable {
-    case string(String), bool(Bool)
+    case string(String), strings([String]), bool(Bool)
     func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case .string(let value): try container.encode(value)
+        case .strings(let values): try container.encode(values)
         case .bool(let value): try container.encode(value)
         }
     }

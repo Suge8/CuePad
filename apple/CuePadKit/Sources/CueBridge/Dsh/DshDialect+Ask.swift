@@ -11,10 +11,10 @@ extension DshDialect {
             let id = current["id"] ?? .null
             let question = AgentAsk.form(current, detail: current["detail"]?.string)
             return (question, { answer in
-                switch answer {
-                case .option(let label) where question.options.contains(label): ["id": id, "selected": [.string(label)]]
-                case .text(let written) where question.acceptsText && !written.isEmpty: ["id": id, "selected": [], "custom": .string(written)]
-                default: nil
+                question.taking(answer).map { said in
+                    var reply: [String: JSONValue] = ["id": id, "selected": .array(said.filter(question.options.contains).map(JSONValue.string))]
+                    if let written = said.first(where: { !question.options.contains($0) }) { reply["custom"] = .string(written) }
+                    return .object(reply)
                 }
             })
         }, finish: { ["answers": .array($0)] }, withdrawn: ["cancelled": true])

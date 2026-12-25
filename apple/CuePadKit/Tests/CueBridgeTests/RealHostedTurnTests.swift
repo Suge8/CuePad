@@ -70,7 +70,7 @@ struct RealHostedTurnTests {
                 let questions: [[String: any Sendable]] = [
                     ["id": "drink", "question": "Which drink?", "header": "Drink", "multiSelect": false,
                      "options": [["label": "Tea", "description": "hot"], ["label": "Coffee", "description": "strong"]]],
-                    ["id": "size", "question": "Which size?", "header": "Size", "multiSelect": false,
+                    ["id": "size", "question": "Which size?", "header": "Size", "multiSelect": true,
                      "options": [["label": "Small", "description": "small cup"], ["label": "Large", "description": "large cup"]]],
                 ]
                 return request.step == 0 ? .call("ask_user_question", ["questions": questions]) : .say(request.results.last ?? "NO RESULT")
@@ -87,12 +87,12 @@ struct RealHostedTurnTests {
             try await rig.bridge.answer(.option("Coffee"), to: try #require(drink.promptID), in: id)
 
             let size = try #require(rig.bridge.session(id: id)?.question)
-            #expect(size.text.contains("Which size?") && size.options == ["Small", "Large"] && size.allowsOther && size.promptID != drink.promptID, "\(size)")
-            try await rig.bridge.answer(.text("Medium"), to: try #require(size.promptID), in: id)
+            #expect(size.text.contains("Which size?") && size.options == ["Small", "Large"] && size.multiple == true && size.promptID != drink.promptID, "\(size)")
+            try await rig.bridge.answer(.options(["Small", "Large", "Medium"]), to: try #require(size.promptID), in: id)
 
             let session = try #require(rig.bridge.session(id: id))
-            try await eventually("这一轮做完，答案回到回答里") {
-                rig.bridge.session(id: id)?.state == .settled && rig.lastReply(session).map { $0.contains("Coffee") && $0.contains("Medium") } == true
+            try await eventually("这一轮做完，选的几项连同自己写的都回到回答里") {
+                rig.bridge.session(id: id)?.state == .settled && rig.lastReply(session).map { reply in ["Coffee", "Small", "Large", "Medium"].allSatisfy(reply.contains) } == true
             }
             #expect(rig.bridge.session(id: id)?.question == nil)
         }
