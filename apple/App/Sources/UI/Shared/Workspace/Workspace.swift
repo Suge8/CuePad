@@ -50,6 +50,7 @@ final class Workspace {
     let services: AppServices
     var navigation: Navigation {
         didSet {
+            if layout != navigation.layout { layout = navigation.layout }
             MainThreadWatch.shared.page(navigation.trail)
             if case .wide(let now) = navigation, case .wide(let was) = oldValue { settle(from: was, to: now) }
             #if os(iOS)
@@ -58,6 +59,8 @@ final class Workspace {
             if let liveFill, !showsLivePreview(liveFill.session) { endLiveFill() }
         }
     }
+    /// 从 `navigation` 单记一份，换了才写：看板的每张卡、藏着的每一页都读它，现算的话切一次页它们全跟着重算
+    private(set) var layout: Layout
     /// 上一次宽窄互换时两边各是什么样：哪一边都装不下另一边的全部（宽屏一排里页与会话同屏、几条灵感、活预览；窄屏每格各一摞），
     /// 原样换回去时照它摆回，不从这一边重新推；这一边动过导航就不认了。
     @ObservationIgnored var layoutPair: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
@@ -263,10 +266,11 @@ final class Workspace {
         self.services = services
         let saved = services.settings.layout
         #if os(macOS)
-        navigation = saved?.navigation ?? .wide(WideNavigation())
+        let navigation = saved?.navigation ?? .wide(WideNavigation())
         #else
-        navigation = (saved?.navigation).map(Self.withoutSearchPane) ?? .narrow(NarrowNavigation())
+        let navigation = (saved?.navigation).map(Self.withoutSearchPane) ?? .narrow(NarrowNavigation())
         #endif
+        (self.navigation, layout) = (navigation, navigation.layout)
         paneShares = saved?.shares ?? WideMetrics.Shares()
         services.catchUpSessionFeed()
         cue = CueWatch(services.cueFeed.read.digest, at: services.speech, local: services.cueLocal)
