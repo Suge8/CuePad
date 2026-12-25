@@ -133,11 +133,9 @@ extension CueStore {
   public func sessionsAwaitingReply() throws -> [SessionState] {
     guard let cue = try cueDuty() else { return [] }
     let resting = SessionState.leftStops
-    let handed = cue.tiers.filter { $0.value != .yours }.keys
-    let candidates = "state IN (\(sqlList(resting))) AND (sessionID IN (SELECT value FROM json_each(?)) OR sessionID NOT IN (SELECT value FROM json_each(?)))"
     let left = try narrow(
-      .piSessionStates, column: "state", candidates: candidates, arguments: [JSONColumn.encode(cue.left.map(\.sessionID)), JSONColumn.encode(Array(handed))],
-      to: { WorkState(rawValue: $0).map(resting.contains) == true }
+      .piSessionStates, column: "state", candidates: "state IN (\(sqlList(resting))) AND sessionID NOT IN (SELECT value FROM json_each(?))",
+      arguments: [JSONColumn.encode(cue.neverYours)], to: { WorkState(rawValue: $0).map(resting.contains) == true }
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
     let said = try latestDeliveries(to: left.map(\.sessionID))
     // 他回过话没有看此刻这一停：同伴问的那句早于同伴那一轮的歇下。先后看他眼里那一停（`yourStop`）

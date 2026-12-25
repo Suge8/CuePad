@@ -65,6 +65,6 @@ struct OpenLivePreviewButton: View {
 
 extension Workspace {
     func completeTask(_ id: UUID) {
-        attempt { try await self.complete(id) }
+        attempt { try await self.confirmComplete(id, anchored: false) }
     }
 }
