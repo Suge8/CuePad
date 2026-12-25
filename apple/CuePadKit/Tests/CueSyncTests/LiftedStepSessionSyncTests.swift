@@ -152,7 +152,7 @@ import Testing
     let handedByOldPhone = oldPhone && order != "Mac 先修"
     if handedByOldPhone {
       try #require(try await phone.store.card(last)?.piSessionID == "s1", "前提：手机自己修了一次")
-      let raw = try RawDB(phone.fixture.url)
+      let raw = RawDB(phone.fixture.url)
       try raw.exec("""
         UPDATE cards SET (piSessionID, sessionBindingRevision, modifiedAt) =
           (SELECT piSessionID, sessionBindingRevision, modifiedAt FROM cards WHERE id = '\(last.uuidString.lowercased())')
