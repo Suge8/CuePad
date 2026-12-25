@@ -88,7 +88,6 @@ final class SyncDriver {
     }
 
     func resolve(_ resolution: SyncResolution) async throws {
-        state.reconciled = false
         try await engine?.resolve(resolution)
     }
 
