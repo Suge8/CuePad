@@ -11,34 +11,6 @@ extension View {
     }
 }
 
-extension View {
-    /// 长按菜单带一块浮起的预览（长按预览只经这里）。预览由系统另起一层宿主来排，不继承这里的环境：
-    /// 预览里的行读窗口级的对象（`Workspace`、`AppServices`）时缺了就是 fatalError，调色板缺了按浅色画。
-    /// 这里把 `IOSRoot` 在最外层注入的那几样原样带进去，各处的预览不再自己补。
-    func contextMenu<Menu: View, Preview: View>(
-        @ViewBuilder menu: @escaping () -> Menu, @ViewBuilder lifting preview: @escaping () -> Preview
-    ) -> some View {
-        modifier(LiftedContextMenu(menu: menu, preview: preview))
-    }
-}
-
-private struct LiftedContextMenu<Menu: View, Preview: View>: ViewModifier {
-    let menu: () -> Menu
-    let preview: () -> Preview
-    @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content.contextMenu(menuItems: menu) {
-            preview()
-                .environment(workspace)
-                .environment(services)
-                .tint(palette.ink)
-        }
-    }
-}
-
 private struct ProjectContextMenu: ViewModifier {
     let project: Project?
     let cornerRadius: CGFloat

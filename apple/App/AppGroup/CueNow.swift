@@ -97,8 +97,6 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         }
     }
 
-    var isAway: Bool { if case .away = cue { true } else { false } }
-
     var isBusy: Bool {
         switch cue {
         case .hearing, .working: true

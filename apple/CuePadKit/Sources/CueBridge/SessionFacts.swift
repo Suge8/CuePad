@@ -128,16 +128,6 @@ enum ToolDetail {
         return "\(rest[..<split.lowerBound]) - \(rest[split.upperBound...]) (MCP)"
     }
 
-    static func line(_ tool: String, _ arguments: ToolArguments?) -> String {
-        line(tool, arguments.map { arguments -> JSONValue in
-            var object: [String: JSONValue] = [:]
-            if let command = arguments.command { object["command"] = .string(command) }
-            if let pattern = arguments.pattern { object["pattern"] = .string(pattern) }
-            if let path = arguments.path { object["path"] = .string(path) }
-            return .object(object)
-        })
-    }
-
     static func target(_ input: JSONValue?) -> String? {
         let line = ["command", "pattern", "query", "url", "description"].lazy.compactMap { input?[$0]?.string }.first.flatMap(\.firstLine)
         let file = (input?["file_path"]?.string ?? input?["path"]?.string ?? input?["notebook_path"]?.string).map { URL(filePath: $0).lastPathComponent }
@@ -152,7 +142,7 @@ enum ToolDetail {
 }
 
 enum PermissionWording {
-    static let allowed = "用户在 CuePad 里允许了", denied = "用户在 CuePad 里拒绝了"
+    static let denied = "用户在 CuePad 里拒绝了"
     /// 批准问题的按钮：“允许”只这一次；“总是允许”是对方记住这个选择，同样的请求以后不再问
     static let allowOnce = String(localized: "允许"), allowAlways = String(localized: "总是允许"), reject = String(localized: "拒绝")
 

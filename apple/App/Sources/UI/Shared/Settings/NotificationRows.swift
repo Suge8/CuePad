@@ -89,7 +89,6 @@ private struct PushStatusRow: View {
     let alerts: AlertCenter
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
     @Environment(\.openURL) private var openURL
 
     var body: some View {

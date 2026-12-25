@@ -8,11 +8,6 @@ import os
 import Testing
 @testable import CuePad
 
-/// 偏好里"还记着在看"的每一次改写（KVO 按键名认）：用例失败时分清是没清（判成没送到）还是清了又被写回。
-extension UserDefaults {
-    @objc nonisolated dynamic var remoteViewing: NSDictionary? { dictionary(forKey: "remoteViewing") as NSDictionary? }
-}
-
 extension LivePhoneFlowTests {
     final class Mac: VoiceSignaling {
         let local = VoiceEndpoint(device: .init("phone-live"), lease: UUID())

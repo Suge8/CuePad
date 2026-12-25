@@ -31,6 +31,5 @@ nonisolated enum IslandType {
     static let posterHeadWord = Font.system(size: 17, weight: .bold)
     static let posterRow = Font.system(size: 14.5, weight: .semibold)
     static let posterTime = Font.system(size: 14.5, weight: .semibold, design: .rounded)
-    static let posterTick = Font.system(size: 20, weight: .bold)
     static let posterTimeWidth: CGFloat = 42
 }

@@ -8,8 +8,6 @@ nonisolated struct SyncSummary: Equatable {
     let icon: Icon
     let tone: StatusTone
 
-    var line: String { detail.map { String(localized: "\(title)：\($0)") } ?? title }
-
     init(_ status: SyncStatus) {
         switch status {
         case .starting: (title, detail, icon, tone) = (String(localized: "正在连接 iCloud…"), nil, .syncStarting, .calm)

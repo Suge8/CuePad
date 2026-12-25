@@ -28,8 +28,8 @@ extension AskTests {
 
         let again = try await agentRuns("ask", "--reply", id, "--json", in: "asker").result()
         #expect(again.code == 0 && again.out.contains("在 /var/log"), "还回去之后读回：\(again)")
-        let digest = try await SessionDigest.read(sessionID: "target", from: services.store)
-        let asked = Chat.entries(digest.messages, origins: digest.origins, askers: digest.askers).filter { $0.role == .user }
+        let digest = try await SessionDigest.read(SessionState.recordID(sessionID: "target"), sessionID: "target", from: services.store)
+        let asked = Chat.entries(digest.messages, previews: [], deliveries: [], outgoing: [], origins: digest.origins, askers: digest.askers, at: .always()).filter { $0.role == .user }
         #expect(asked.first?.asked?.session == "asker", "对话里这句不再标着是 asker 问的：\(String(describing: asked.first))")
     }
 

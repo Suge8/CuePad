@@ -199,7 +199,6 @@ extension View {
             guard await DebugScene.signalReady(workspace.services, { await DebugScene.prepare(workspace) }) else { return }
             for drive in DebugScene.drivers(workspace) { Task { await drive() } }
         }
-        .background { if DebugScene.injectsGeometryLoop { GeometryLoopProbe() } }
         #else
         self
         #endif
