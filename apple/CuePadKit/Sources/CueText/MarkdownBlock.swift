@@ -1,25 +1,31 @@
-import CueText
 import Foundation
 
-nonisolated struct MarkdownBlock: Equatable, Sendable {
-    enum Content: Equatable, Sendable {
+public struct MarkdownBlock: Equatable, Sendable {
+    public enum Content: Equatable, Sendable {
         case paragraph(String), heading(level: Int, text: String), quote(String), code(String), table(MarkdownTable), rule
     }
-    struct ListItem: Equatable, Sendable {
-        let marker: String
-        let contentIndent: Int
+    public struct ListItem: Equatable, Sendable {
+        public let marker: String
+        public let contentIndent: Int
     }
-    let content: Content
-    var list: [ListItem] = []
-    var startsItem = false
-    var isList: Bool { !list.isEmpty }
-    var depth: Int { max(0, list.count - 1) }
-    var textIndent: String {
+    public let content: Content
+    public var list: [ListItem]
+    public var startsItem: Bool
+
+    public init(content: Content, list: [ListItem] = [], startsItem: Bool = false) {
+        self.content = content
+        self.list = list
+        self.startsItem = startsItem
+    }
+
+    public var isList: Bool { !list.isEmpty }
+    public var depth: Int { max(0, list.count - 1) }
+    public var textIndent: String {
         guard let item = list.last else { return "" }
         return String(repeating: "\u{2003}\u{2003}", count: depth) + (startsItem ? item.marker : String(repeating: " ", count: item.marker.count)) + "\u{2002}"
     }
 
-    static func firstPlainLine(_ source: String) -> String? {
+    public static func firstPlainLine(_ source: String) -> String? {
         func first(_ text: String) -> String? {
             text.split(whereSeparator: \.isNewline).lazy.map { String($0).inlinePlain.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
         }
@@ -35,7 +41,7 @@ nonisolated struct MarkdownBlock: Equatable, Sendable {
         return line ?? heading
     }
 
-    static func plainText(_ source: String) -> String {
+    public static func plainText(_ source: String) -> String {
         parse(source).map { block in
             switch block.content {
             case .paragraph(let text), .heading(_, let text): text.inlinePlain

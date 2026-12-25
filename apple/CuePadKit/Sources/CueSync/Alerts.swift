@@ -66,7 +66,7 @@ public enum AlertText {
     case (_, .failed):
       (String(localized: "\(title) 出错了"), gist(failure) ?? String(localized: "去看看出了什么错"))
     case (.awaitsReply, _), (.settled, _):
-      (String(localized: "\(title) 新回复"), gist(failure) ?? gist(reply) ?? String(localized: "去看看它说了什么"))
+      (String(localized: "\(title) 新回复"), gist(failure) ?? reply.flatMap(MarkdownBlock.ask) ?? gist(reply) ?? String(localized: "去看看它说了什么"))
     }
   }
 

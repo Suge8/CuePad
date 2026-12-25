@@ -1,11 +1,11 @@
 import Foundation
 
-nonisolated struct MarkdownTable: Equatable, Sendable {
-    enum Alignment: Equatable, Sendable { case leading, center, trailing }
+public struct MarkdownTable: Equatable, Sendable {
+    public enum Alignment: Equatable, Sendable { case leading, center, trailing }
 
-    var alignments: [Alignment]
-    var header: [String]
-    var rows: [[String]]
+    public var alignments: [Alignment]
+    public var header: [String]
+    public var rows: [[String]]
 
     static func alignments(_ line: String) -> [Alignment]? {
         let cells = cells(line)

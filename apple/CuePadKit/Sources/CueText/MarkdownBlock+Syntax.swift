@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated extension MarkdownBlock {
+extension MarkdownBlock {
     static func openingFence(_ line: String) -> (mark: Character, count: Int)? {
         guard let mark = line.first, mark == "`" || mark == "~" else { return nil }
         let count = line.prefix { $0 == mark }.count

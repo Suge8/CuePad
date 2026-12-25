@@ -1,4 +1,5 @@
 import CueStore
+import CueText
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
