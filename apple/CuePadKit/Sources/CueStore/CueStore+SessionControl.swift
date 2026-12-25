@@ -15,8 +15,8 @@ extension CueStore {
       if let state = session.state, let question = try stillAsked(answering, in: state), let promptID = question.promptID, let kind = question.kind.known {
         if cue, try !cueAssignment().covers(state) { throw CueStoreError.questionIsHis(state.title) }
         let value = CueFormat.plainText(content).trimmingCharacters(in: .whitespacesAndNewlines)
-        answer = if picks.isEmpty { Answer(promptID: promptID, value: try Self.answerValue(value, to: question, kind, leading: cue)) }
-          else { Answer(promptID: promptID, value: .options(picks + (value.isEmpty ? [] : [value])), question: question.text) }
+        let said = picks.isEmpty ? try Self.answerValue(value, to: question, kind, leading: cue) : .options(picks + (value.isEmpty ? [] : [value]))
+        answer = Answer(promptID: promptID, value: said, question: question.text)
       }
       try requestConfig(config, in: session, host: host, cue: cue)
       if let answer {
