@@ -151,14 +151,19 @@ extension SessionState {
   /// 送到了的话（与斜杠命令）什么时候算了结，只有这一处：会话在干活、送到之后状态变过、这句话写下之后答过一轮、
   /// 这句话开的那一轮已经开始了（送达记在这一轮跑完之后也算：OpenCode 的模板命令、Claude Code 等一轮做完才确认收下）；
   /// 斜杠命令另有送到之后过了 `DeliveryRequest.startGrace` 还没动静（不开新一轮的命令，如 /name）。说的话一定开一轮，不按时间猜：
-  /// Agent 在送到与开工之间死掉，状态会变（进程不在），同样算了结。
+  /// Agent 在送到与开工之间死掉，记成被打断（`CueStore.holdsTurn`），同样算了结；送达可能记在它死掉之后，所以会话停掉时只看这句话是不是在那之前写的。
   /// 没了结的算"刚送到、还没开工"：界面上标送达（只有说的话、回答与重试标，不看时间），会话算在用、不休眠（`CueStore.talking`），
   /// 命令的宽限由宿主到期再判（`followHostedSessions`）。
   public func caughtUp(with request: DeliveryRequest, at now: Date) -> Bool {
     let delivered = request.completedAt ?? request.createdAt
-    return runtimeState.isWorking || stateSince > delivered || answered(since: request.createdAt)
-      || (turnOpener?.delivery == request.id && (turnStartedAt ?? .distantPast) > request.createdAt)
+    let closed = state.known.map(WorkState.closed.contains) == true
+    return runtimeState.isWorking || stateSince > delivered || (closed && stateSince > request.createdAt) || ran(request)
       || (request.mode == .known(.command) && now >= delivered.addingTimeInterval(DeliveryRequest.startGrace))
+  }
+
+  /// 这句话写下之后答过一轮，或它开的那一轮已经开始了。
+  func ran(_ request: DeliveryRequest) -> Bool {
+    answered(since: request.createdAt) || (turnOpener?.delivery == request.id && (turnStartedAt ?? .distantPast) > request.createdAt)
   }
 
   public func isWaking(by delivery: DeliveryRequest?, at moment: Speech.Moment) -> Bool {

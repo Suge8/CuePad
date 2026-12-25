@@ -33,6 +33,10 @@ extension CueHostTests {
         let first = try #require(rig.app.host.extensions.values.first)
         try await eventually("第一句送到") { first.messages.first != nil }
         let opening = try #require(first.messages.first?.text)
+        first.setState(["kind": "thinking"])
+        try await eventually("在跑") { try await rig.store.sessionState(first.sessionID)?.state.isWorking == true }
+        first.setState(["kind": "idle"])
+        try await eventually("停下") { try await rig.store.sessionState(first.sessionID)?.state == .known(.settled) }
         try await rig.say("换个模型重发")
         try await eventually("重开出第二个会话") { rig.app.host.extensions.count == 2 }
         let second = try #require(rig.app.host.extensions.values.first { $0.sessionID != first.sessionID })

@@ -123,7 +123,7 @@ extension CueStore {
       SELECT 1 FROM cards n WHERE n.piSessionID = \(session) AND n.todoAt IS NOT NULL AND NOT \(emptyTask("n"))
         AND n.completedAt IS NULL AND n.deletedAt IS NULL AND n.archivedAt IS NULL
         AND n.projectID NOT IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL))
-      AND COALESCE((SELECT kind FROM (\(latestDeparture(session, createdFor: "NULL", empties: "0")))), 'unbound') = 'unbound')
+      AND COALESCE((SELECT kind FROM (\(latestDeparture(session, createdFor: "(SELECT createdForTaskID FROM piSessionStates WHERE sessionID = \(session))", empties: "0")))), 'unbound') = 'unbound')
     """
   }
 
