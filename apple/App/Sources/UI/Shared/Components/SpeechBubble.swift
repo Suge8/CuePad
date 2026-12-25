@@ -78,7 +78,7 @@ struct SpeechBubble: View {
     /// 同步不通、到不了 Mac：这句停在“发送中”不会自己失败，说清为什么、怎么办。没开 iCloud 的给一个去设置的钮。
     private func heldLine(_ status: SyncStatus, _ palette: Palette) -> some View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
-            held(String(localized: "\(SyncSummary(status).title)：这句先留在这里，连上后自动发出"), palette)
+            held(SyncSummary(status).held, palette)
             if status == .noAccount {
                 Button(SyncSummary.settingsTitle) { openURL(SyncSummary.settings) }.emphasis(.bold).buttonStyle(PressStyle(.inline))
             }

@@ -114,7 +114,7 @@ struct WaitAnswer: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .disabled(answering)
             if question.allowsOther { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
-            Text(note?.text ?? " ").font(Typography.meta).foregroundStyle(note?.failed == true ? palette.failure : palette.ink3).lineLimit(1)
+            Text(note?.text ?? " ").font(Typography.meta).foregroundStyle(note?.failed == true ? palette.failure : palette.ink3).lineLimit(2).multilineTextAlignment(.trailing)
                 .opacity(note == nil ? 0 : 1).readerHidden(note == nil)
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -147,6 +147,7 @@ struct WaitAnswer: View {
 
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
+        if answering, sent != .delivered, !services.speech.hears(session.hostID) { return (SyncSummary(services.syncing.state.status).held, false) }
         if answering, sent == .delivered { return (String(localized: "已答，等 Mac 上的 Agent 继续"), false) }
         if let failure { return (failure, true) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
