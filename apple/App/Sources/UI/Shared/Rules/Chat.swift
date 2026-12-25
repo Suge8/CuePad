@@ -24,8 +24,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let role: Role
     let text: String
-    let took: String?
-    var tools: ChatMessage.Tools?
+    let took: TimeInterval?
+    var tools: ChatMessage.StoredTools?
     var previews: [PreviewItem] = []
     var question: String?
     var fromCue = false
@@ -129,7 +129,7 @@ nonisolated enum Chat {
             place(before: message.at)
             let origin = message.origin(origins)
             entries.append(ChatEntry(
-                id: message.id, role: role, text: message.text, took: took(message), tools: message.tools,
+                id: message.id, role: role, text: message.text, took: took(message), tools: message.storedTools,
                 fromCue: origin == .cue, asked: ChatAsked(origin, names: askers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
             if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked, took: nil) } }
         }
@@ -138,9 +138,9 @@ nonisolated enum Chat {
         return entries
     }
 
-    static func took(_ message: ChatMessage) -> String? {
+    static func took(_ message: ChatMessage) -> TimeInterval? {
         guard message.role == .known(.pi), let started = message.roundStartedAt else { return nil }
-        return SessionClock.duration(message.at.timeIntervalSince(started))
+        return message.at.timeIntervalSince(started)
     }
 
     struct Process: Equatable {

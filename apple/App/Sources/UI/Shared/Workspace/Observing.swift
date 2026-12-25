@@ -61,11 +61,11 @@ private struct PageScope: ViewModifier {
 extension View {
     /// `waits`：第一份也在后台读，到了再换上（读得慢、在主线程上当场读会卡一下的那几处）；默认出现时当场读一份，第一帧就有内容。
     func observing<T: Sendable & Equatable>(
-        _ store: CueStore, id: some Equatable = 0, into value: Binding<T?>, animation: Animation? = nil, waits: Bool = false,
+        _ store: CueStore, id: some Equatable = 0, into value: Binding<T?>, from seed: Snapshot<T>? = nil, animation: Animation? = nil, waits: Bool = false,
         onError: @escaping (any Error) -> Void,
         _ read: @escaping @Sendable (isolated CueStore) throws -> T
     ) -> some View {
-        modifier(Observing(store: store, id: id, value: value, animation: animation, waits: waits, onError: onError, read: read))
+        modifier(Observing(store: store, id: id, value: value, start: seed, animation: animation, waits: waits, onError: onError, read: read))
     }
 }
 
@@ -73,13 +73,13 @@ private struct Observing<T: Sendable & Equatable, ID: Equatable>: ViewModifier {
     let store: CueStore
     let id: ID
     @Binding var value: T?
+    @State fileprivate var start: Snapshot<T>?
     let animation: Animation?
     let waits: Bool
     let onError: (any Error) -> Void
     let read: @Sendable (isolated CueStore) throws -> T
     @PageActive private var active
     @Environment(\.pagePrefetch) private var prefetch
-    @State private var start: Snapshot<T>?
 
     private struct Run: Equatable {
         let id: ID
