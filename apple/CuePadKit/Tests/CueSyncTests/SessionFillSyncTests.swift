@@ -241,4 +241,20 @@ import Testing
     let kept = try await devices.openTasks(of: "s1", on: mac).map(\.id)
     #expect(kept == [picked].compactMap(\.self), "宿主留下 \(kept)，读取处原先挑的 \(String(describing: picked))")
   }
+
+  /// 手机离线时对拖回待办那件的会话说了一句（那件随之开始），Mac 上他随后点了完成，或又拖回待办：晚到的旧话不把它改回进行中。
+  @Test(arguments: [TaskStatus.done, .todo]) func 对待办那件的会话说的话晚到_不盖掉他之后点的(later: TaskStatus) async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac")
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
+    let task = try await mac.store.createTask("修登录")
+    try await mac.store.bindSession("x", to: task.id)
+    try await devices.sync()
+    try await phone.store.setStatus(task.id, .todo)
+    _ = try await phone.store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "x", ref: "x"), on: "mac")
+    #expect(try await phone.store.card(task.id)?.status == .inProgress)
+    await nextMillisecond()
+    try await mac.store.setStatus(task.id, later)
+    try await devices.sync()
+    for rig in [mac, phone] { #expect(try await rig.store.card(task.id)?.status == later) }
+  }
 }
