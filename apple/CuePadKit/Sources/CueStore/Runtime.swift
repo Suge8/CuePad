@@ -71,7 +71,7 @@ extension CueStore {
       var session = session
       let asked = session.state == .known(.ended) ? nil : session.turnOpener.flatMap { askers[$0.delivery] }
       (session.askedBy, session.askedOver, session.askedFrom) = (asked?.asker, asked?.over, asked?.loan?.from)
-      if session.settledForAsker, let stop = session.askedOver { session.askedReply = try reply(in: session.sessionID, by: stop.since) }
+      if session.settledForAsker, let stop = session.askedOver { session.askedReply = try reply(in: session.sessionID, stoppedAt: stop.since) }
       if remoteOff.contains(session.hostID) {
         if names == nil { names = try macNames() }
         session.remoteOffMac = MacAgents.shownName(names?[session.hostID])
@@ -85,11 +85,13 @@ extension CueStore {
     }
   }
 
-  /// 那一刻它答的是什么：最后一句是对它说的，就是一句没答（空的）；对话不在这台设备上是 nil。
-  private func reply(in session: String, by moment: Date) throws -> String? {
+  /// 那一停之后又有话对它说之前，它最后说的一段：最后一句是对它说的，就是一句没答（空的）；对话不在这台设备上是 nil。
+  /// 不按停下那一刻截：他叫停时状态先停，最后半句随后才写进文件。
+  private func reply(in session: String, stoppedAt moment: Date) throws -> String? {
     try db.first(
       """
-      SELECT role, text FROM piMessages WHERE sessionID = ? AND role IN ('\(ChatRole.user.rawValue)', '\(ChatRole.pi.rawValue)') AND at <= ?
+      SELECT role, text FROM piMessages WHERE sessionID = ?1 AND role IN ('\(ChatRole.user.rawValue)', '\(ChatRole.pi.rawValue)')
+        AND at < IFNULL((SELECT MIN(at) FROM piMessages WHERE sessionID = ?1 AND role = '\(ChatRole.user.rawValue)' AND at > ?2), \(Int64.max))
       ORDER BY at DESC, seq DESC LIMIT 1
       """, [session, moment]) { $0.text(0) == ChatRole.pi.rawValue ? $0.text(1) : "" }
   }
