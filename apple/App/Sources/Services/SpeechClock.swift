@@ -11,7 +11,7 @@ final class SpeechClock {
     @ObservationIgnored private let timing: Timing
 
     nonisolated enum Awaiting: Equatable, Sendable {
-        case request(deadline: Date?)
+        case request(deadline: Date?, host: String)
         case cue(said: Date, reachedServer: Bool, host: String?)
     }
 
@@ -24,8 +24,25 @@ final class SpeechClock {
 
     func setReachable(_ reachable: Bool) {
         guard !alwaysReachable, reachable != (moment.reachableSince != nil) else { return }
+        restart(reachable: reachable)
+    }
+
+    /// 回到前台：挂起的那段什么都收不到，回执的时限从此刻重新算
+    func returned() {
+        guard !alwaysReachable, moment.reachableSince != nil else { return }
+        restart(reachable: true)
+    }
+
+    /// 那台醒了，回执的时限从此刻算
+    func setAsleep(_ host: String?) {
+        guard host != moment.asleep else { return }
+        moment.asleep = host
+        if host == nil { returned() } else { schedule() }
+    }
+
+    private func restart(reachable: Bool) {
         let now = timing.now()
-        moment = Speech.Moment(now: now, reachableSince: reachable ? now : nil, localHost: moment.localHost)
+        moment = Speech.Moment(now: now, reachableSince: reachable ? now : nil, localHost: moment.localHost, asleep: moment.asleep)
         schedule()
     }
 
@@ -39,7 +56,7 @@ final class SpeechClock {
         alarm?.cancel()
         let deadlines = waiting.compactMap { awaiting -> Date? in
             switch awaiting {
-            case .request(let deadline): deadline
+            case .request(let deadline, let host): deadline.map { Speech.patient($0, host: host, at: moment) }
             case .cue(let said, let reachedServer, let host): Speech.deadline(said: said, delivered: nil, reachedServer: reachedServer, host: host, at: moment)
             }
         }
@@ -60,12 +77,14 @@ extension AppServices {
                 let requests = try store.deliveryRequests().filter(\.isOpen)
                 let cueHost = try store.cueProfile()?.hostID
                 let toCue = try store.cueMessagesToDeliver().filter { $0.author == .known(.you) }
-                let waiting = requests.map { SpeechClock.Awaiting.request(deadline: Speech.deadline($0)) }
+                let waiting = requests.map { SpeechClock.Awaiting.request(deadline: Speech.deadline($0), host: $0.hostID) }
                     + toCue.map { SpeechClock.Awaiting.cue(said: $0.createdAt, reachedServer: $0.reachedServer, host: cueHost) }
                 let active = requests.contains { Speech.trip($0, at: .always(at: store.timing.now())).inTransit }
-                return OpenSpeech(open: active || !toCue.isEmpty, waiting: waiting)
+                let asleep = try cueHost.flatMap { try store.macSaidGoodbye($0) ? $0 : nil }
+                return OpenSpeech(open: active || !toCue.isEmpty, waiting: waiting, asleep: asleep)
             }) {
                 self.hasOpenDeliveries = open.open
+                self.speechClock.setAsleep(open.asleep)
                 self.speechClock.track(open.waiting)
             }
         }
@@ -74,6 +93,7 @@ extension AppServices {
     private nonisolated struct OpenSpeech: Equatable, Sendable {
         var open: Bool
         var waiting: [SpeechClock.Awaiting]
+        var asleep: String?
     }
 
     var speech: Speech.Moment { speechClock.moment }

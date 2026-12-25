@@ -314,12 +314,12 @@ actor SyncCoordinator {
   private static func birth(of floor: CKRecord?) -> Data? { floor?.creationDate.map { Data("\($0.timeIntervalSince1970)".utf8) } }
 
   func succeeded() {
-    connected()
+    lift(\.clearedBySuccess)
     noteRecovered()
     guard !stopped else { return }
     var next = facts
     next.issues.removeAll { $0.kind == .request }
-    if [.starting, .offline, .accountUnavailable, .accountUnconfirmed].contains(next.status) { next.status = .idle }
+    if next.status.clearedBySuccess { next.status = .idle }
     facts = next
   }
 

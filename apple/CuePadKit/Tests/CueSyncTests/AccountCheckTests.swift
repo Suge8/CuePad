@@ -119,6 +119,32 @@ import Testing
     await sync.stop()
   }
 
+  /// 系统要你重新输 Apple 账号的密码：弄好之前试过几次的长退避，不再按住弄好之后说的话。
+  @Test func 账号暂时不可用_弄好后说的话当场传出去() async throws {
+    let sync = try await connected()
+    let unavailable = CKError(.accountTemporarilyUnavailable)
+    await cloud.script(pull: { _ in throw unavailable })
+    await cloud.inner.inject(pageSize: .max) { request in
+      guard case .upload(let ids) = request else { return nil }
+      return .failing(Dictionary(uniqueKeysWithValues: ids.map { ($0, unavailable) }))
+    }
+    _ = try await store.createCard(body: "弄好之前记的")
+    try await eventually("试过几次，退避长了") {
+      _ = try? await sync.syncNow()
+      return await sync.coordinator.facts.holding.map { $0.until - .now > .seconds(10) } ?? false
+    }
+
+    await cloud.script()
+    await cloud.inner.inject(pageSize: .max) { _ in nil }
+    changeAccount()
+    try await eventually("同步好了") { await sync.coordinator.state.status == .idle }
+    let message = try await store.addCueMessage(.you, text: "弄好了，继续")
+    let said = ContinuousClock.now
+    try await eventually("传出去") { await cloud.inner.saved.contains(message.id.uuidString.lowercased()) }
+    #expect(ContinuousClock.now - said < .seconds(5))
+    await sync.stop()
+  }
+
   /// 「区不在」那一处（`zoneMissing`）要读写资料库，会让出去：这当中别处已停下的（核对账号认出换了账号、拉到更高的门槛）不盖掉，停下的原因才是真因
   /// （换账号那一种：`SyncWiringTests.换了iCloud账号_停下等你决定` 在 CI 上红过）。
   /// 先后用占住资料库定：拉取碰到区不在时资料库被占，「区不在」停在读令牌；这当中拉到更高的门槛（`meet` 不碰资料库，当场停下）；放开后「区不在」走完。
