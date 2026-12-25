@@ -9,7 +9,6 @@ final class EditorHandle {
     fileprivate var refocus = false
 
     var text: String? { textView?.storedText }
-    var selection: String? { textView?.selectedStoredText }
     func focus() {
         if let textView { textView.window?.makeFirstResponder(textView) }
     }

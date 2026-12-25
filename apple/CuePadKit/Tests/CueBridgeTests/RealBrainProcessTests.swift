@@ -75,7 +75,7 @@ struct RealBrainProcessTests {
         try await restarted.finished()
         await restarted.brain.stop()()
         try await restarted.sandbox?.stop()
-        let used = try #require(restarted.model?.requests.last?.model)
+        let used = try #require(restarted.request("Reply with the single word OK.")?.model)
         #expect(used.contains(try #require(other.split(separator: "/").last)), "重起的大脑请求的是 \(used)")
     }
 

@@ -4,7 +4,6 @@ import SwiftUI
 struct CueHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.headerHost) private var host
-    @Environment(Workspace.self) private var workspace
     @State private var expanded = DebugHooks.cuePanel
     @State private var brain: AgentModelChoice?
 

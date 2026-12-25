@@ -115,29 +115,3 @@ nonisolated enum MacDelivery {
         return question.acceptsText ? .answer(question) : .answerAbove
     }
 }
-
-nonisolated extension DeliveryMode {
-    var label: String {
-        switch self {
-        case .send: String(localized: "说话")
-        case .withdraw: String(localized: "撤回")
-        case .command: String(localized: "斜杠命令")
-        case .answer: String(localized: "作答")
-        case .start: String(localized: "新会话")
-        case .transcript: String(localized: "补写对话")
-        case .step, .liveStep: String(localized: "取一步的详情")
-        case .config: String(localized: "模型与思考强度")
-        case .end: String(localized: "休眠")
-        case .stop: String(localized: "停止这一轮")
-        case .retry: String(localized: "重试这一轮")
-        case .bind: String(localized: "绑定文件夹")
-        case .quota: String(localized: "刷新额度")
-        case .tidy: String(localized: "整理技能与规则")
-        case .libraryEdit: String(localized: "改技能与规则")
-        }
-    }
-}
-
-nonisolated extension Open<DeliveryMode> {
-    var label: String { known?.label ?? rawValue }
-}

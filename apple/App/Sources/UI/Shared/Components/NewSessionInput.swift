@@ -5,7 +5,6 @@ struct NewSessionInput: View {
     let start: SessionStart
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
     @State private var choice: ProjectFolders.LaunchPlace.ID?
     @State private var draft: ComposerDraft
     @State private var agents: MacAgents?

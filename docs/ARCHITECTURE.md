@@ -16,12 +16,12 @@ flowchart TB
     Notify["NotificationService/"]
   end
   subgraph Kit["apple/CuePadKit"]
-    CueText --> CueStore
-    CueStore --> CueSync
-    CueStore --> CueAgent
-    CueStore --> CueBridge
-    CueAgent --> CueBridge
-    CueText --> CueEditor
+    CueStore --> CueText
+    CueSync --> CueStore
+    CueAgent --> CueStore
+    CueBridge --> CueStore
+    CueBridge --> CueAgent
+    CueEditor --> CueText
     CueScreen
     CueCLI["CueCLI (the cuepad command)"]
   end
@@ -41,6 +41,7 @@ flowchart TB
 | `CueAgent` | all | Cue's tools and prompts, served to an agent over MCP by `cuepad mcp` (`CueMCPServer`, `CueTools`). |
 | `CueBridge` | macOS | Talks to the coding agents: discovers and installs them, starts and drives sessions, reads their history files, and tidies shared skills and global rules across their config folders when you ask (Skills & rules page). One runtime per agent (`AgentKind`, facts in each `*+Facts.swift`). |
 | `CueScreen` | macOS | Turns a Simulator or app window into a local web page (`cuepad live`). |
+| `CueScreenHost` | macOS | The library `cuepad live app` loads into the Mac app you are developing, so that app serves its own windows as the live preview. Not a package target: the Xcode project's `CuePadScreenHost` target builds it together with the `CueScreen` sources. |
 | `CueCLI` | macOS | The `cuepad` command that agents call to read and write the library (`Sources/cuepad` is only its entry point). Each command says whether an agent in a hosted session may run it without asking the user (`Command.preapproved`); `CueBridge` reads that to answer for the user. |
 | `App/Sources/Services` | all | `AppServices` wires everything for one process: store, sync, relay, Cue, notifications, updates. |
 | `App/Sources/UI` | all | SwiftUI. `Workspace` is the UI-side state for one window. `UI/Debug` is compiled only into Debug builds (demo library, scripted scenes). |

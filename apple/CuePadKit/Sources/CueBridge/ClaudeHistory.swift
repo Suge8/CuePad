@@ -188,13 +188,6 @@ enum ClaudeHistory {
             return blocks.filter { $0.type == "image" }.map { $0.source?.data.flatMap { Data(base64Encoded: $0) } }
         }
 
-        var plainText: String {
-            switch self {
-            case .text(let s): s
-            case .blocks(let blocks): blocks.compactMap(\.text).joined(separator: "\n")
-            }
-        }
-
         func said(into said: inout History.Said, peer: Bool) throws {
             func text(_ s: String?) { said.text(peer ? s.map(ClaudeHistory.withoutPeerWrapper) : s) }
             switch self {

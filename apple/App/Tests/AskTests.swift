@@ -88,8 +88,8 @@ struct AskTests {
         #expect(answer["status"] as? String == "answered" && answer["reply"] as? String == "要分页，每页 50 条", "\(answer)")
         #expect(answer["session"] as? String == "target")
 
-        let digest = try await SessionDigest.read(sessionID: "target", from: services.store)
-        let asked = Chat.entries(digest.messages, origins: digest.origins, askers: digest.askers).filter { $0.role == .user }
+        let digest = try await SessionDigest.read(SessionState.recordID(sessionID: "target"), sessionID: "target", from: services.store)
+        let asked = Chat.entries(digest.messages, previews: [], deliveries: [], outgoing: [], origins: digest.origins, askers: digest.askers, at: .always()).filter { $0.role == .user }
         #expect(asked.map(\.text) == ["列表接口要不要分页？"], "对话里是问的原话，不带给 Agent 的那行说明")
         #expect(asked.first?.asked?.session == "asker" && asked.first?.fromCue == false)
         #expect(sessions["asker"]?.messages.count == 1, "答完不向发问方投话")

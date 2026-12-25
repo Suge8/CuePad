@@ -26,19 +26,6 @@ public struct CueMemoryLine: Identifiable, Equatable, Sendable {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     return !trimmed.isEmpty && trimmed.utf8.count <= maxBytes
   }
-
-  static func fitting(_ part: String, in frame: (String) -> String) -> String {
-    let whole = frame(part)
-    guard whole.utf8.count > maxBytes else { return whole }
-    let ellipsis = "…"
-    let room = maxBytes - frame(ellipsis).utf8.count
-    var kept = ""
-    for character in part {
-      guard kept.utf8.count + character.utf8.count <= room else { break }
-      kept.append(character)
-    }
-    return frame(kept + ellipsis)
-  }
 }
 
 public struct CueMemoryVersion: Equatable, Sendable {
