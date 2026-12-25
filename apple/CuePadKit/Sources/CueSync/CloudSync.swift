@@ -260,7 +260,8 @@ public actor CloudSync {
   }
 
   /// 删除全部数据：先删 iCloud 里这个 App 的全部，再清空本机（`SyncCoordinator.erased`），之后照新装的样子接着同步、由对门槛那一处重建同步区。
-  /// 云端先删订阅、最后才删区：删区之前断了，数据一点没动；从删区起断在哪由 `EraseInterrupted` 说。没走完就原样接着同步，再删一次从头走（删不在的区不算错）。
+  /// 断在哪由 `EraseInterrupted` 说。没走完就原样接着同步，再删一次从头走（删不在的不算错）。
+  /// 先删区、再删订阅：订阅是整个账号的，先删它而区没删成，手机就收不到通知，Mac 又不建订阅、补不回来。
   /// 订阅也得删，不留给下次核对：同名的区重建之后，认着旧区的订阅还发不发通知没有核实过。
   /// 别的设备下次碰到同步区不在或换了（`SyncCoordinator.zoneMissing`）就停下等它的用户决定：跟着清空，或把它那份重新传上来。
   public func eraseEverything() async throws {
@@ -268,12 +269,15 @@ public actor CloudSync {
     var reached = EraseInterrupted.Reached.nothing
     do {
       let cloud = connect()
-      guard try await cloud.accountStatus() == .available else { throw CKError(.notAuthenticated) }
+      let account = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountStatus() }
+      guard account == .available else { throw CKError(.notAuthenticated) }
       let zones = try await cloud.zones()
-      for id in try await cloud.subscriptions().keys { try await cloud.delete(id) }
       reached = .cloudUnconfirmed
       try await cloud.deleteZones(zones)
       reached = .cloud
+      for id in try await cloud.subscriptions().keys {
+        do { try await cloud.delete(id) } catch let error as CKError where error.code == .unknownItem {}
+      }
       try await coordinator.erased()
     } catch {
       await restartAfterResolving()

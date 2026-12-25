@@ -2,7 +2,7 @@
 public struct EraseInterrupted: Error {
   public enum Reached: Sendable {
     case nothing
-    /// 删云端的请求发出去了，没等到说删成的答复。
+    /// 删云端的请求发出去了，没等到说全删成的答复。
     case cloudUnconfirmed
     case cloud
     /// 云端与资料库都删了，还剩诊断日志。

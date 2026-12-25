@@ -51,6 +51,8 @@ extension SyncCoordinator {
 
   func hold(_ fault: SyncFault, waiting: Bool) {
     let now = ContinuousClock.now
+    // 账号的毛病还停着时，有人在等的下载照样去试（`admits`）：再碰到同一个不加长退避，不然导出几个附件就把之后的上传推后几分钟
+    if case .account = fault, let held = facts.holding, held.fault == fault, now < held.until { return }
     let cap = waiting ? Backoff.waitingCap : nil
     let notBefore = max(now + (fault.retryAfter ?? .zero), facts.holding?.notBefore ?? now)
     let until: ContinuousClock.Instant =
