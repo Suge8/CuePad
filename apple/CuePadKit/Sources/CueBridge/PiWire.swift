@@ -311,7 +311,7 @@ enum PiWire {
         switch answer {
         case .option(let value), .text(let value): try encodeLine(AnswerCommand(id: id, promptId: promptID, value: value))
         case .confirmed(let value): try encodeLine(AnswerCommand(id: id, promptId: promptID, value: value))
-        case .options: throw BridgeError.rejected("bad_answer") // Pi 的选择框只选一项
+        case .options: throw BridgeError.rejected(.badAnswer) // Pi 的选择框只选一项
         }
     }
 

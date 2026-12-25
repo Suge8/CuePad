@@ -111,16 +111,16 @@ extension CodexRuntime {
     }
 
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
-        guard let session = tracked[id], let question = session.turns.facts.question else { throw BridgeError.rejected("no_prompt") }
-        guard question.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
+        guard let session = tracked[id], let question = session.turns.facts.question else { throw BridgeError.rejected(.noPrompt) }
+        guard question.promptID == promptID else { throw BridgeError.rejected(.stalePrompt) }
         guard let reply = session.replies[promptID] else {
-            guard let said = question.taking(answer) else { throw BridgeError.rejected("bad_answer") }
+            guard let said = question.taking(answer) else { throw BridgeError.rejected(.badAnswer) }
             try await deliver(CodexRPC.input(text: said.joined(separator: ", "), images: []), clientID: CodexHistory.clientID(for: nil), opener: nil, to: session)
             session.turns.facts.standingQuestion = nil
             return publish(session)
         }
         switch reply.ask.answer(answer) {
-        case nil: throw BridgeError.rejected("bad_answer")
+        case nil: throw BridgeError.rejected(.badAnswer)
         case .next(let next):
             // 同一次提问的下一题留在原来的位置，不排到别的批准后面
             let next = next.presented()

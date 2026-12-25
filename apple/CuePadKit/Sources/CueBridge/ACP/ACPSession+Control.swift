@@ -6,7 +6,7 @@ import Foundation
 extension ACPSession: SessionLink {
     func send(_ message: SessionMessage, in _: Session.ID) async throws {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
-            throw BridgeError.rejected("empty")
+            throw BridgeError.rejected(.empty)
         }
         try await turns.send(opener: message.opener, stop: { [self] in try cancel() }) {
             try prompt(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID)
@@ -27,11 +27,11 @@ extension ACPSession: SessionLink {
     }
 
     func answer(_ answer: AnswerValue, to promptID: String, in _: Session.ID) async throws {
-        guard let asked = pending.first else { throw BridgeError.rejected("no_prompt") }
-        guard asked.ask.question.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
+        guard let asked = pending.first else { throw BridgeError.rejected(.noPrompt) }
+        guard asked.ask.question.promptID == promptID else { throw BridgeError.rejected(.stalePrompt) }
         switch asked.ask.answer(answer) {
         case nil:
-            throw BridgeError.rejected("bad_answer")
+            throw BridgeError.rejected(.badAnswer)
         case .next(let next): pending[0].ask = next.presented()
         case .result(let result):
             pending.removeFirst()

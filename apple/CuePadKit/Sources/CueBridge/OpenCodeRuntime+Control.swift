@@ -73,7 +73,7 @@ extension OpenCodeRuntime {
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
         let (connection, tracked, sessionID) = try await live(id)
         guard let question = tracked.facts.questions.first(where: { $0.promptID == promptID }), let target = Self.parse(promptID) else {
-            throw BridgeError.rejected("stale_prompt")
+            throw BridgeError.rejected(.stalePrompt)
         }
         let next: Question?
         do {
@@ -85,7 +85,7 @@ extension OpenCodeRuntime {
             }
         } catch let error as OpenCodeAPIError where Self.settled.contains(error.tag ?? "") {
             await change(sessionID, connection) { $0.facts.questions.removeAll { $0.promptID == promptID } }
-            throw BridgeError.rejected("stale_prompt")
+            throw BridgeError.rejected(.stalePrompt)
         }
         // 同一张表单的下一题留在原来的位置，不排到别的批准后面
         await change(sessionID, connection) { $0.facts.questions = $0.facts.questions.compactMap { $0.promptID == promptID ? next : $0 } }
@@ -98,7 +98,7 @@ extension OpenCodeRuntime {
         case .once: "once"
         case .always: "always"
         case .reject: "reject"
-        case nil: throw BridgeError.rejected("bad_answer")
+        case nil: throw BridgeError.rejected(.badAnswer)
         }
         try await reply(decision, to: id, in: sessionID, connection)
     }
@@ -111,14 +111,14 @@ extension OpenCodeRuntime {
         let forms = try await connection.client.get(OpenCodeData<[OpenCodeForm]>.self, "/api/session/\(target.sessionID)/form").data
         guard let form = forms.first(where: { $0.id == target.id }), form.fields.indices.contains(target.step) else {
             await change(tracked, connection) { $0.close(form: target.id, of: target.sessionID) }
-            throw BridgeError.rejected("stale_prompt")
+            throw BridgeError.rejected(.stalePrompt)
         }
         let field = form.fields[target.step]
         let value: OpenCodeAnswer
         if case .confirmed(let yes) = answer, question.kind == .known(.confirm) {
             value = .bool(yes)
         } else {
-            guard let said = question.taking(answer) else { throw BridgeError.rejected("bad_answer") }
+            guard let said = question.taking(answer) else { throw BridgeError.rejected(.badAnswer) }
             let values = said.map { label in field.options?.first { $0.label == label }?.value ?? label }
             value = question.multiple == true ? .strings(values) : .string(values[0])
         }
