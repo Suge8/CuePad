@@ -106,6 +106,21 @@ import Testing
     #expect(try await store.cards(in: Project.defaultID).map(\.body) == ["没登录 iCloud 时写的"])
   }
 
+  /// 同步过的一台升级后要抬门槛，另一台抢先抬好了：区还是那个区，不能说成数据被删。
+  @Test func 升级抬门槛被另一台抢先_不说成数据被删() async throws {
+    let cloud = ContestedFloor(beaten: true), coordinator = rig.coordinator
+    let old = CKRecord(recordType: PeerFloor.recordType, recordID: PeerFloor(zoneID: testZone).id)
+    old[PeerFloor.field] = (CueStore.peerFloor - 1) as NSNumber
+    await cloud.inner.put(old)
+    #expect(try await ZonePuller(source: cloud, coordinator: coordinator).pull().caughtUp)
+
+    let card = rig.id(try await store.createCard(body: "升级后写的").id)
+    let sender = RecordSender(uploader: cloud, coordinator: coordinator) { try await PeerFloor(zoneID: testZone).settle(cloud, coordinator: coordinator) }
+
+    #expect(await sender.send([card]))
+    #expect(await coordinator.needsDecision == nil)
+  }
+
   /// 新设备第一次同步，云端要好多页才给完：拉一次只扫一页就交回，剩下的同步自己接着拉完，不用再有人叫。
   @Test func aNewDeviceKeepsScanningOnItsOwnAfterTheFirstPullReturns() async throws {
     let cloud = SimulatedCloud()

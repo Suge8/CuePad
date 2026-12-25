@@ -16,9 +16,7 @@ struct PeerFloor {
   func settle(_ cloud: some ZoneChangeSource & RecordUploader, coordinator: SyncCoordinator) async throws {
     var floor: CKRecord?
     do {
-      floor = try await coordinator.confirmZone { [id] in
-        try await hedged(after: RequestLimits.hedge, timing: coordinator.store.timing) { try await cloud.records([id]) }.first
-      }
+      floor = try await coordinator.confirmZone { try await ask(cloud, coordinator) }
     } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
       guard await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone) else { throw SyncPaused() }
       try await cloud.saveZone()
@@ -29,8 +27,13 @@ struct PeerFloor {
     try await coordinator.confirmZone { [floor] in floor }
   }
 
-  /// 把门槛抬到这一版要的，交回服务器上现在的那份
-  private func raise(_ server: CKRecord?, _ cloud: some RecordUploader, _ coordinator: SyncCoordinator) async throws -> CKRecord? {
+  private func ask(_ cloud: some ZoneChangeSource, _ coordinator: SyncCoordinator) async throws -> CKRecord? {
+    try await hedged(after: RequestLimits.hedge, timing: coordinator.store.timing) { [id] in try await cloud.records([id]) }.first
+  }
+
+  /// 把门槛抬到这一版要的，交回服务器上现在的那份。被别台抢先时重新问一次，不用冲突错误里带的那份：
+  /// 比生日靠创建时刻，CloudKit 在那里带不带它没核实过，不带就会被当成区换过。
+  private func raise(_ server: CKRecord?, _ cloud: some ZoneChangeSource & RecordUploader, _ coordinator: SyncCoordinator) async throws -> CKRecord? {
     var server = server
     let required = CueStore.peerFloor
     while true {
@@ -41,8 +44,8 @@ struct PeerFloor {
       record[Self.field] = required as NSNumber
       let sent = try await cloud.upload(saving: [record], deleting: [])
       guard let (_, error) = sent.failedSaves.first else { return sent.saved.first }
-      guard error.code == .serverRecordChanged, let newer = error.serverRecord else { throw error }
-      server = newer
+      guard error.code == .serverRecordChanged else { throw error }
+      server = try await ask(cloud, coordinator)
     }
   }
 }
