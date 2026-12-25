@@ -4,22 +4,23 @@ extension CueStore {
   public nonisolated func observe<T: Sendable & Equatable>(
     after initial: T? = nil, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: [:], scopes: [:], since: nil, last: initial, expiry: nil) { value, _, _ in value }
+    let observation = Observation(of: self, read, last: initial)
+    return AsyncThrowingStream { try await observation.next()?.value }
   }
 
   public nonisolated func observe<T: Sendable & Equatable>(
     from snapshot: Snapshot<T>, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<T, Error> {
-    observe(read, reading: snapshot.reads, scopes: snapshot.scopes, since: snapshot.version, last: snapshot.value, expiry: snapshot.expiry) { value, _, _ in value }
+    let observation = Observation(of: self, read, from: snapshot)
+    return AsyncThrowingStream { try await observation.next()?.value }
   }
 
   /// 同 `observe`，每次读出带上它新反映的最早一次提交（`Observed.commit`）与读之前数到的提交号（`Observed.version`）。
   public nonisolated func observeCommits<T: Sendable & Equatable>(
     from snapshot: Snapshot<T>?, _ read: @escaping @Sendable (isolated CueStore) throws -> T
   ) -> AsyncThrowingStream<Observed<T>, Error> {
-    observe(
-      read, reading: snapshot?.reads ?? [:], scopes: snapshot?.scopes ?? [:], since: snapshot?.version, last: snapshot?.value, expiry: snapshot?.expiry,
-      deliver: Observed.init)
+    let observation = Observation(of: self, read, from: snapshot)
+    return AsyncThrowingStream { try await observation.next() }
   }
 
   /// 本进程到此刻数到的提交号：本进程的每次写入、收到的每次别的进程写入通知各数一次。
@@ -32,96 +33,7 @@ extension CueStore {
     return Snapshot(value: value, reads: reads, scopes: scopes, version: since, expiry: expiry)
   }
 
-  private nonisolated func observe<T: Sendable & Equatable, Delivery: Sendable>(
-    _ read: @escaping @Sendable (isolated CueStore) throws -> T, reading reads: Reads, scopes: [Table: [RowScope]], since: Int?, last initial: T?,
-    expiry firstExpiry: Date?, deliver: @escaping @Sendable (T, Int, Int) -> Delivery
-  ) -> AsyncThrowingStream<Delivery, Error> {
-    AsyncThrowingStream { continuation in
-      let (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-      let (subscriptions, rereader) = (self.subscriptions, self.rereader!)
-      let task = Task {
-        let token = subscriptions.add(signal)
-        var timer: (due: Date, task: Task<Void, Never>)?
-        defer {
-          timer?.task.cancel()
-          subscriptions.remove(token)
-        }
-        let timing = self.timing
-        // 到期时刻没变就留着原来的计时：取消了的 Task.sleep 要到原定时刻才放掉它的派发计时器，
-        // 每次重读都取消重建，流式写入时每秒留下几个挂到到期（常是几分钟后）才释放的计时器。
-        // 等到 now 过了到期才发信号，重读就不会再交回同一个到期时刻、让留着的计时器空等。
-        func schedule(_ expiry: Date?) {
-          guard expiry != timer?.due else { return }
-          timer?.task.cancel()
-          timer = expiry.map { due in
-            (due, Task {
-              while timing.now() < due {
-                guard (try? await timing.sleepUntil(due)) != nil else { return }
-              }
-              signal.yield()
-            })
-          }
-        }
-        func settle(_ reads: Reads, _ scopes: [Table: [RowScope]], since before: Int) async {
-          let touched = if let missed = subscriptions.settle(token, reading: reads, scopes: scopes, since: before) {
-            await rereader.firstTouching(missed, reading: reads, scopes: scopes)
-          } else {
-            before + 1
-          }
-          if let touched { subscriptions.wake([token], at: touched) }
-        }
-        if let since { await settle(reads, scopes, since: since) } else { signal.yield() }
-        schedule(firstExpiry)
-        // 到期计时按时长睡：系统改了钟、换了时区或日子，原定的那一觉对不上墙钟，叫醒重读一遍（读取会按新的此刻交回新的到期）
-        let clockChanges = [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange].map { name in
-          let posted = NotificationCenter.default.notifications(named: name)
-          return Task { for await _ in posted { signal.yield() } }
-        }
-        defer { for change in clockChanges { change.cancel() } }
-        var backoff = Self.firstRetry
-        var earlier = since.map { EarlierRead(scopes: scopes, version: $0, subscriptions: subscriptions) }
-        do {
-          var last = initial
-          var retried: Int?
-          for await _ in signals {
-            // 提交落库之后才数号：重读可能读到刚落库、还没数到的提交，它的号最小是 before + 1；没有提交叫醒的重读（到期、第一次）按它算。
-            let (before, woken) = subscriptions.take(token)
-            let commit = min(retried ?? .max, woken ?? before + 1)
-            let (next, reads, scopes, expiry): (T, Reads, [Table: [RowScope]], Date?)
-            do {
-              (next, reads, scopes, expiry) = try await rereader.tracked(read, after: earlier)
-            } catch let error as SQLiteError where error.isTransient {
-              retried = commit
-              try? await timing.sleep(backoff)
-              signal.yield()
-              backoff = min(backoff * 2, Self.lastRetry)
-              continue
-            }
-            backoff = Self.firstRetry
-            retried = nil
-            earlier = EarlierRead(scopes: scopes, version: before, subscriptions: subscriptions)
-            await settle(reads, scopes, since: before)
-            schedule(expiry)
-            if next == last { continue }
-            last = next
-            continuation.yield(deliver(next, commit, before))
-          }
-          continuation.finish()
-        } catch {
-          continuation.finish(throwing: error)
-        }
-      }
-      continuation.onTermination = { _ in
-        signal.finish()
-        task.cancel()
-      }
-    }
-  }
-
-  static let firstRetry: Duration = .milliseconds(200)
-  static let lastRetry: Duration = .seconds(10)
-
-  private func tracked<T>(_ read: (isolated CueStore) throws -> T, after earlier: EarlierRead? = nil) throws -> (T, Reads, [Table: [RowScope]], Date?) {
+  fileprivate func tracked<T>(_ read: (isolated CueStore) throws -> T, after earlier: EarlierRead? = nil) throws -> (T, Reads, [Table: [RowScope]], Date?) {
     try db.exec("BEGIN")
     defer { try? db.exec("COMMIT") }
     readExpiry = nil
@@ -162,7 +74,7 @@ extension CueStore {
     }
   }
 
-  private func firstTouching(_ commits: [Subscriptions.Commit], reading: Reads, scopes: [Table: [RowScope]]) -> Int? {
+  fileprivate func firstTouching(_ commits: [Subscriptions.Commit], reading: Reads, scopes: [Table: [RowScope]]) -> Int? {
     commits.first { commit in
       guard let changes = commit.changes else { return commit.tables.contains { reading[$0] != nil || scopes[$0] != nil } }
       return touches(commit.tables, changes, reading: reading, scopes: scopes)
@@ -186,6 +98,126 @@ extension CueStore {
 
   func expire(at date: Date) { readExpiry = min(readExpiry ?? date, date) }
 
+}
+
+/// 一路观察。取的人来要下一份（`next`）才读：它忙的时候不替它一份接一份读好排着，忙完取到的就是最新那份。
+/// 排着的话，忙着的主线程还要把过时的一份份画完才轮到最新的（每份忙 100 毫秒时连写 40 次，晚 3.8 秒），六千条的会话每份又占十几 MB。
+/// 没有人再取（循环退出、任务取消）时它跟着释放，订阅与计时一起撤。
+private actor Observation<T: Sendable & Equatable> {
+  private let read: @Sendable (isolated CueStore) throws -> T
+  /// 接着它观察的那一份；接上就放掉
+  private var start: Snapshot<T>?
+  private let subscriptions: Subscriptions
+  private let rereader: CueStore
+  private let timing: Timing
+  private let signals: AsyncStream<Void>
+  private let signal: AsyncStream<Void>.Continuation
+  private var token: UUID?
+  private var last: T?
+  private var earlier: EarlierRead?
+  private var expiry: (due: Date, timer: Task<Void, Never>)?
+  private var clockChanges: [Task<Void, Never>] = []
+  private var backoff = Observation.firstRetry
+  /// 读到暂时性错误、还没读成的那几次提交里最早的一次
+  private var retried: Int?
+
+  private static var firstRetry: Duration { .milliseconds(200) }
+  private static var lastRetry: Duration { .seconds(10) }
+
+  init(of store: CueStore, _ read: @escaping @Sendable (isolated CueStore) throws -> T, from start: Snapshot<T>? = nil, last: T? = nil) {
+    (self.read, self.start, self.last) = (read, start, start?.value ?? last)
+    (subscriptions, rereader, timing) = (store.subscriptions, store.rereader!, store.timing)
+    (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+  }
+
+  deinit {
+    expiry?.timer.cancel()
+    for change in clockChanges { change.cancel() }
+    if let token { subscriptions.remove(token) }
+  }
+
+  /// 取消之后什么都不交：取的人已经走了，迟到的一份会盖掉接着来的那一路，迟到的错误会报到不相干的地方。
+  func next() async throws -> Observed<T>? {
+    do {
+      let next = try await advance()
+      return Task.isCancelled ? nil : next
+    } catch where Task.isCancelled {
+      return nil
+    }
+  }
+
+  private func advance() async throws -> Observed<T>? {
+    let token = if let token { token } else { await begin() }
+    for await _ in signals {
+      // 提交落库之后才数号：重读可能读到刚落库、还没数到的提交，它的号最小是 before + 1；没有提交叫醒的重读（到期、第一次）按它算
+      let (before, woken) = subscriptions.take(token)
+      let commit = min(retried ?? .max, woken ?? before + 1)
+      let (value, reads, scopes, due): (T, Reads, [Table: [RowScope]], Date?)
+      do {
+        (value, reads, scopes, due) = try await rereader.tracked(read, after: earlier)
+      } catch let error as SQLiteError where error.isTransient {
+        retried = commit
+        try? await timing.sleep(backoff)
+        signal.yield()
+        backoff = min(backoff * 2, Self.lastRetry)
+        continue
+      }
+      backoff = Self.firstRetry
+      retried = nil
+      earlier = EarlierRead(scopes: scopes, version: before, subscriptions: subscriptions)
+      await settle(token, reads, scopes, since: before)
+      schedule(due)
+      if value == last { continue }
+      last = value
+      return Observed(value: value, commit: commit, version: before)
+    }
+    return nil
+  }
+
+  private func begin() async -> UUID {
+    let token = subscriptions.add(signal)
+    self.token = token
+    if let start {
+      earlier = EarlierRead(scopes: start.scopes, version: start.version, subscriptions: subscriptions)
+      await settle(token, start.reads, start.scopes, since: start.version)
+      schedule(start.expiry)
+      self.start = nil
+    } else {
+      signal.yield()
+    }
+    // 到期计时按时长睡：系统改了钟、换了时区或日子，原定的那一觉对不上墙钟，叫醒重读一遍（读取会按新的此刻交回新的到期）
+    clockChanges = [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange].map { [signal] name in
+      let posted = NotificationCenter.default.notifications(named: name)
+      return Task { for await _ in posted { signal.yield() } }
+    }
+    return token
+  }
+
+  /// 换上这次的读取范围；读的那一刻之后、换上之前落的提交没按它认过，这里认。
+  private func settle(_ token: UUID, _ reads: Reads, _ scopes: [Table: [RowScope]], since before: Int) async {
+    let touched = if let missed = subscriptions.settle(token, reading: reads, scopes: scopes, since: before) {
+      await rereader.firstTouching(missed, reading: reads, scopes: scopes)
+    } else {
+      before + 1
+    }
+    if let touched { subscriptions.wake([token], at: touched) }
+  }
+
+  /// 到期时刻没变就留着原来的计时：取消了的 Task.sleep 要到原定时刻才放掉它的派发计时器，
+  /// 每次重读都取消重建，流式写入时每秒留下几个挂到到期（常是几分钟后）才释放的计时器。
+  /// 等到 now 过了到期才发信号，重读就不会再交回同一个到期时刻、让留着的计时器空等。
+  private func schedule(_ due: Date?) {
+    guard due != expiry?.due else { return }
+    expiry?.timer.cancel()
+    expiry = due.map { due in
+      (due, Task { [signal, timing] in
+        while timing.now() < due {
+          guard (try? await timing.sleepUntil(due)) != nil else { return }
+        }
+        signal.yield()
+      })
+    }
+  }
 }
 
 /// 一次读出与它新反映的最早一次提交（`CueStore.commits` 的号）：比上一次交出的读出多出的变化，都来自号不小于它的提交。

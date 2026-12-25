@@ -146,7 +146,8 @@ extension Workspace {
         launching.watching = Task { [weak self, weak launching, store = services.store] in
             do {
                 for try await progress in store.observe({ try launch.progress(from: $0) }) {
-                    guard let self, let launching else { return }
+                    // 取消了就是又开了一次：上一次的进度读好了还在等主线程，写上去会把上一次开成的会话当成这一次的打开
+                    guard let self, let launching, !Task.isCancelled else { return }
                     launching.progress = progress
                     guard let claimed = progress.claimed else { continue }
                     let opened = launching.opened
