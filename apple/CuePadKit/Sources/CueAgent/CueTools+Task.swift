@@ -172,7 +172,7 @@ extension CueTools {
   private func takeOut(_ step: Card, to project: UUID, titled heading: String, adding rest: String?, steps: [String]) async throws -> Card {
     guard step.parentID != nil else { throw Failure("\(try await quoted(step))本来就单独是一件：直接 start") }
     guard step.status == .todo, try await store.sessionsBound(to: step.id).isEmpty else {
-      throw Failure("\(try await quoted(step))开过工了，没拿出来：在做的对它 say，做完的先 edit reopen")
+      throw Failure("\(try await quoted(step))已经有会话在做或做过，没拿出来：接着做就对它 say")
     }
     try await store.moveCard(step.id, to: .top(project: project), after: nil)
     try await store.updateCard(step.id) { card in
