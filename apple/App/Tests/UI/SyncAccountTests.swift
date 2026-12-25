@@ -248,6 +248,28 @@ struct SyncAccountTests {
         #expect(asked > names, "改订阅之前没认账号")
     }
 
+    /// 限流按设备算：推送订阅与拉取、上传守同一个重试时刻，谁被限都一样。
+    @Test(arguments: [true, false])
+    func 被限流时改推送开关_到点前一个请求也不发_到点后订阅照新开关改好(拉取先被限 pullFirst: Bool) async throws {
+        let app = start()
+        let services = app.services!
+        try await eventually("订阅建好") { await !cloud.alertSubscriptions.isEmpty }
+        try await eventually("连上") { services.syncing.state.status == .idle }
+        let before = Set(await cloud.alertSubscriptions.keys)
+        let throttle = Throttle(on: pullFirst ? .changes : .subscriptions)
+        await cloud.inject(pageSize: .max) { throttle.answer($0) }
+
+        if pullFirst { await services.syncing.syncNow() }
+        try await services.store.setPushAlerts(.waitingForUser, on: false)
+        if !pullFirst {
+            try await eventually("订阅被限") { if case .failed = services.syncing.state.alerts { true } else { false } }
+            await services.syncing.syncNow()
+        }
+        try await eventually("到点") { throttle.isOver }
+        #expect(throttle.early == [], "到点前到了服务器的请求")
+        if pullFirst { try await eventually("订阅照新开关改好") { Set(await cloud.alertSubscriptions.keys) != before } }
+    }
+
     @Test
     func 停在账号换了时在系统设置里登回原来的_通知没到_回到前台自己接着传() async throws {
         let app = start()
