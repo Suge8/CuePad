@@ -5,7 +5,6 @@ import Foundation
 public struct AgentIntegration: Sendable {
     public let fileAccess: AgentFileAccess
     var paths: AgentPaths { fileAccess.paths }
-    private var pi: PiPaths { paths.pi }
     let locate: @Sendable () async -> ExecutableLocator
     let installCommand: @Sendable (AgentKind, AgentStatus.Presence) -> String
     private let timing: Timing

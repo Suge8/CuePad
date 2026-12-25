@@ -6,20 +6,6 @@ extension Motion {
     }
 }
 
-extension EnvironmentValues {
-    @Entry var turnShift: CGFloat = 0
-}
-
-extension View {
-    func turnSteady() -> some View { modifier(TurnSteady()) }
-}
-
-private struct TurnSteady: ViewModifier {
-    @Environment(\.turnShift) private var shift
-
-    func body(content: Content) -> some View { content.offset(x: -shift) }
-}
-
 private struct TurnPage: ViewModifier, Animatable {
     var progress: CGFloat
     let shift: CGFloat
@@ -32,7 +18,7 @@ private struct TurnPage: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         let x = shift * (1 - progress)
         TurnHeight(factor: progress) {
-            content.environment(\.turnShift, x).offset(x: x).opacity(progress)
+            content.offset(x: x).opacity(progress)
         }
     }
 }

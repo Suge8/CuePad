@@ -7,7 +7,6 @@ struct MenuBarLive: View {
     let open: (Route) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
     @State private var showsAll = false
 
     private static let limit = 4

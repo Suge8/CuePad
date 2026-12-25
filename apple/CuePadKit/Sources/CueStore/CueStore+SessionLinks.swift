@@ -99,19 +99,21 @@ extension CueStore {
   }
 
   public func bindSession(_ sessionID: String, to task: UUID) throws {
-    try write {
-      guard let link = try link(of: task) else { throw CueStoreError.notFound }
-      guard link.isTask else { throw CueStoreError.notATask }
-      guard try homeLeaf(task) == task else { throw CueStoreError.notALeaf }
-      guard let session = try sessionState(sessionID) else { throw CueStoreError.notFound }
-      guard link.project == (session.projectID ?? Project.defaultID) else { throw CueStoreError.invalidProject }
-      let current = try find(Card.self, task)
-      guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
-      try requireSessionAvailable(sessionID)
-      try requireSessionFree(sessionID, for: task)
-      _ = try reviseSessionBinding(task, explicit: true)
-      try linkCardInTransaction(task, toSession: sessionID, at: stamp)
-    }
+    try write { try bindSessionInTransaction(sessionID, to: task) }
+  }
+
+  func bindSessionInTransaction(_ sessionID: String, to task: UUID) throws {
+    guard let link = try link(of: task) else { throw CueStoreError.notFound }
+    guard link.isTask else { throw CueStoreError.notATask }
+    guard try homeLeaf(task) == task else { throw CueStoreError.notALeaf }
+    guard let session = try sessionState(sessionID) else { throw CueStoreError.notFound }
+    guard link.project == (session.projectID ?? Project.defaultID) else { throw CueStoreError.invalidProject }
+    let current = try find(Card.self, task)
+    guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
+    try requireSessionAvailable(sessionID)
+    try requireSessionFree(sessionID, for: task)
+    _ = try reviseSessionBinding(task, explicit: true)
+    try linkCardInTransaction(task, toSession: sessionID, at: stamp)
   }
 
   public func unbindSession(from task: UUID) throws {

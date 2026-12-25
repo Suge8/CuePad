@@ -92,15 +92,6 @@ private nonisolated enum Timed {
 }
 
 nonisolated enum Chat {
-    static func entries(
-        _ messages: [ChatMessage], previews: [PreviewItem] = [], deliveries: [DeliveryRequest] = [], origins: [UUID: DeliveryOrigin] = [:],
-        askers: [String: String] = [:], at moment: Speech.Moment = .always()
-    ) -> [ChatEntry] {
-        entries(
-            messages, previews: previews, deliveries: deliveries, outgoing: outgoing(deliveries, messages: messages), origins: origins, askers: askers,
-            at: moment)
-    }
-
     /// `origins`：你的话里不是他说的那几句是谁说的（`CueStore.deliveryOrigins`）；`askers`：问话的会话叫什么。
     static func entries(
         _ messages: [ChatMessage], previews: [PreviewItem], deliveries: [DeliveryRequest], outgoing: [DeliveryRequest], origins: [UUID: DeliveryOrigin],

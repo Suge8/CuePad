@@ -135,11 +135,6 @@ struct Args {
   func strings(_ key: String) -> [String]? { raw[key] as? [String] }
 
   func bool(_ key: String) -> Bool? { (raw[key] as? NSNumber)?.boolValue }
-
-  func int(_ key: String) -> Int? {
-    if let number = raw[key] as? NSNumber { return number.intValue }
-    return (raw[key] as? String).flatMap { Int($0) }
-  }
 }
 
 extension Optional {

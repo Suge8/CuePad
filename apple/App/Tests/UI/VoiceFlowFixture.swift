@@ -8,26 +8,6 @@ import Testing
 
 @MainActor
 final class VoiceFlowFixture {
-    final class Media: VoiceMedia {
-        var onEvent: (VoiceSound.Event) -> Void = { _ in }
-        var denied = false
-        var muted = false
-        var closed = false
-        var closeGate: AsyncStream<Void>?
-        var closing = false
-        func offer() async throws -> String {
-            if denied { throw VoiceSoundError.microphoneDenied }
-            return "offer"
-        }
-        func accept(answer: String) async throws { onEvent(.connected) }
-        func setMuted(_ value: Bool) async throws { muted = value }
-        func close() async {
-            closing = true
-            if let closeGate { for await _ in closeGate {} }
-            closed = true
-        }
-    }
-
     final class Control: VoiceControl {
         var sends: [VoiceReadout] = []
         var failedAfterFirstFragment = false
@@ -44,7 +24,7 @@ final class VoiceFlowFixture {
     }
 
     let workspace: Workspace
-    let media = Media()
+    let media = FakeVoiceMedia()
     var controls: [Control] = []
     var received: ((Result<VoiceLineEvent, VoiceWire.SidebandClosed>) -> Void)?
     var connectError: VoiceWire.Failure?
@@ -96,7 +76,7 @@ final class VoiceFlowFixture {
                 guard let self else { throw CancellationError() }
                 return try await self.access()
             }
-            dependencies.media = { [weak self] _ in self?.media ?? Media() }
+            dependencies.media = { [weak self] _ in self?.media ?? FakeVoiceMedia() }
             dependencies.createCall = { [weak self] _, _, voice, _, _ in
                 if let error = self?.connectError { throw error }
                 self?.voices.append(voice)
