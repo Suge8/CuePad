@@ -53,11 +53,18 @@ nonisolated struct ChatFollow: Equatable {
         var landing = Landing.flash
         let request = UUID()
 
-        var anchor: UnitPoint { landing == .flash ? .center : .top }
-        var flashes: Bool { landing != .read }
+        var anchor: UnitPoint {
+            switch landing {
+            case .flash: .center
+            case .read, .step: .top
+            case .ask: UnitPoint(x: 0.5, y: 0.3)
+            }
+        }
+        var flashes: Bool { landing == .flash || landing == .step }
     }
 
-    enum Landing { case flash, read, step }
+    /// `ask`：停在那条回答里等他定的那一句（`AskSpot`）；它本来就在末尾一屏里时滚不动，仍停在最新处
+    enum Landing { case flash, read, step, ask }
 
     struct ToNewest: Equatable {
         let sent: Bool
@@ -205,6 +212,8 @@ nonisolated enum ChatLayout {
 
 extension EnvironmentValues {
     @Entry var chatHighlight: UUID?
+    /// 最新那条回答里等他定的那一句
+    @Entry var chatAsk: String?
     @Entry var chatTarget: UUID?
     @Entry var chatJump: ChatJump?
     @Entry var chatStay: ChatStay?

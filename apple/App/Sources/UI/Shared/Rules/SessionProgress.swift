@@ -21,6 +21,16 @@ nonisolated enum SessionProgress {
         }
     }
 
+    /// 它在等你定什么，外层（等你的卡、会话条、通知、"下一件"）都写这一句：在问的是问题；停下来留给你的是最后那段回答里等你定的那句，
+    /// 没有就是它的头一句。出错、中断的没有：那段回答是出事之前的。
+    static func ask(of session: SessionState) -> String? {
+        switch session.state.known {
+        case .waitingForUser: firstLine(session.question?.displayText ?? session.detail)
+        case .settled: session.lastReply.flatMap(MarkdownBlock.ask) ?? firstSentence(session.lastReply)
+        default: nil
+        }
+    }
+
     static func said(of session: SessionState) -> String? {
         switch session.runtimeState.known {
         case .thinking, .tool, .compacting, .reviewing: firstLine(session.pendingPrompt)
@@ -63,9 +73,11 @@ nonisolated enum SessionProgress {
     static let gistLimit = 20
     private static let gistLabel = 12
 
+    /// 头一句只是应一声的（「没有。」「收到。」），连同下一句。
     static func firstSentence(_ text: String?) -> String? {
         guard let line = firstLine(text) else { return nil }
-        guard let end = line.firstIndex(where: { "。！？!?".contains($0) }) else { return line }
+        let told = line.index(line.startIndex, offsetBy: 5, limitedBy: line.endIndex) ?? line.endIndex
+        guard let end = line[told...].firstIndex(where: { "。！？!?".contains($0) }) else { return line }
         return String(line[...end])
     }
 }
