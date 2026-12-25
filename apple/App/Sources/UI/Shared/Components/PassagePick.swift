@@ -53,26 +53,32 @@ private struct Picking: ViewModifier {
     @Environment(Workspace.self) private var workspace
 
     func body(content: Content) -> some View {
-        content
-            .contentShape(.rect)
-            .gesture(PassagePress { hand = $0 })
+        LaidAlike {
+            content
+            if let hand { selection(over: content, by: hand) }
+        }
+        .contentShape(.rect)
+        .gesture(PassagePress { hand = $0 })
+        .accessibilityActions {
+            Button("复制") { workspace.copy(string as String) }
+            if let annotate { Button("批注") { annotate.note(note(NSRange(location: 0, length: string.length))) } }
+        }
+        .onChange(of: text) { hand = nil }
+    }
+
+    /// 字的位置从按住时另排的这一份上读，它不画。位置按窗口记、滚动时每帧都变：直接读看得见的那份，没按住时屏上每条回答也每帧重报一遍。
+    private func selection(over content: Content, by hand: PassageHand) -> some View {
+        content.hidden()
             .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
-                if let hand {
-                    GeometryReader { proxy in
-                        let passage = Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) })
-                        PassageSelection(passage: passage, hand: hand) { leave(hand) }
-                            .anchorPreference(key: PassageOffer.Key.self, value: .rect(hand.offered.map(passage.bounds) ?? .zero)) { picked in
-                                hand.offered.map { offer($0, at: picked, hand) }
-                            }
-                    }
-                    .tint(palette.signature)
+                GeometryReader { proxy in
+                    let passage = Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) })
+                    PassageSelection(passage: passage, hand: hand) { leave(hand) }
+                        .anchorPreference(key: PassageOffer.Key.self, value: .rect(hand.offered.map(passage.bounds) ?? .zero)) { picked in
+                            hand.offered.map { offer($0, at: picked, hand) }
+                        }
                 }
             }
-            .accessibilityActions {
-                Button("复制") { workspace.copy(string as String) }
-                if let annotate { Button("批注") { annotate.note(note(NSRange(location: 0, length: string.length))) } }
-            }
-            .onChange(of: text) { hand = nil }
+            .tint(palette.signature)
     }
 
     private func leave(_ hand: PassageHand) { if self.hand === hand { self.hand = nil } }
