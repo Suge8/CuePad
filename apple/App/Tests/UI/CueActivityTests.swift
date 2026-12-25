@@ -68,6 +68,25 @@ struct CueActivityTests {
         #expect(cue.counts.map(\.words) == ["1 工作中"] && cue.needsYou == 0)
     }
 
+    @Test func 岛上写的问题同会话条_去掉记号_没有问题正文写它在等什么() async throws {
+        let recorder = try await rig.runtimeRecorder(on: "mac-a")
+        func shown() async throws -> (island: String?, rail: String?) {
+            let now = CueNow(try await CueDigest.read(from: store), at: .always(), local: .init(waiting: nil, here: nil))
+            let rail = SessionRailRows(try await SessionFeed.Page.read(from: store).rail, pulse: Workspace(services: rig.services).pulse, at: .always())
+            return (now.first?.detail, rail.waiting.first?.ask)
+        }
+        try await recorder.update(sessionID: "zoom", state: .thinking, title: "canvas-zoom")
+        try await store.bindSession("zoom", to: store.createTask("画布缩放").id)
+        try await recorder.update(sessionID: "zoom", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "**锚点**改成 `center` 吗？\n会动到缩放"))
+        var asked = try await shown()
+        #expect(asked.island == "锚点改成 center 吗？" && asked.island == asked.rail, "\(asked)")
+
+        try await recorder.update(sessionID: "zoom", state: .thinking)
+        try await recorder.update(sessionID: "zoom", state: .waitingForUser, detail: "等你在浏览器里登录")
+        asked = try await shown()
+        #expect(asked.island == "等你在浏览器里登录" && asked.island == asked.rail, "\(asked)")
+    }
+
     @Test func Cue话未确认不沿用旧忙碌也不结束活动_迟到回执后按真实状态继续() async throws {
         let clock = ManualTiming()
         let app = TestApp(timing: clock.timing)

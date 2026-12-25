@@ -318,7 +318,7 @@ extension SessionRailRows.Item {
 
     var ended: Bool { wait == nil && shown.status == .ended }
 
-    var ask: String? { SessionProgress.ask(of: session) }
+    var ask: String? { session.awaited?.line }
 
     var doing: String? { SessionProgress.firstLine(session.detail) ?? SessionProgress.firstLine(session.lastReply) }
 }
