@@ -15,6 +15,7 @@ extension CueStore {
       if let state = session.state, let question = try stillAsked(answering, in: state), let promptID = question.promptID, let kind = question.kind.known {
         if cue, try !cueAssignment().covers(state) { throw CueStoreError.questionIsHis(state.title) }
         let value = CueFormat.plainText(content).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard picks.isEmpty || value.isEmpty || question.acceptsText else { throw CueStoreError.invalidAnswer(question.options) }
         let said = picks.isEmpty ? try Self.answerValue(value, to: question, kind, leading: cue) : .options(picks + (value.isEmpty ? [] : [value]))
         answer = Answer(promptID: promptID, value: said, question: question.text)
       }
@@ -62,11 +63,11 @@ extension CueStore {
       if let hit = option(value) { return .option(hit) }
       if question.multiple == true {
         let said = value.split { "、，,;；\n".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }, picked = said.compactMap(option)
-        if !said.isEmpty, picked.count == said.count { return .options(picked) }
+        if !said.isEmpty, picked.count == said.count { return .options(options.filter(picked.contains)) }
       }
       if question.allowsOther, !value.isEmpty { return .text(value) }
       let opening = options.filter { option in
-        guard leading, !option.isEmpty, value.count > option.count, value.lowercased().hasPrefix(option.lowercased()) else { return false }
+        guard leading, question.multiple != true, !option.isEmpty, value.count > option.count, value.lowercased().hasPrefix(option.lowercased()) else { return false }
         let next = value[value.index(value.startIndex, offsetBy: option.count)]
         return next.isWhitespace || next.isPunctuation
       }

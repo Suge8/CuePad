@@ -234,7 +234,10 @@ struct ReplyBar: View, Equatable {
     private var sendNote: String { interrupts ? Self.interruptNote : "" }
 
     private var placeholder: LocalizedStringResource {
-        if let answering { return !picks.isEmpty ? "补一句" : answering.kind == .known(.select) ? "或写你自己的回答" : "回答上面的问题" }
+        if let answering {
+            guard answering.acceptsText else { return "先在上面作答" }
+            return !picks.isEmpty ? "补一句" : answering.kind == .known(.select) ? "或写你自己的回答" : "回答上面的问题"
+        }
         if !draft.attachments.isEmpty || !draft.files.isEmpty { return "补一句" }
         return interrupts ? "打断本轮" : replyPrompt
     }

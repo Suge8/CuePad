@@ -46,7 +46,11 @@ extension CueStore {
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
     }
     if mode == .answer, let session = target.ref {
-      _ = try stillAsked(Answer(stored: content)?.promptID, in: sessionTarget(session, name: target.name).state)
+      let answer = Answer(stored: content)
+      _ = try stillAsked(answer?.promptID, in: sessionTarget(session, name: target.name).state)
+      // 手快连按两下：第二下得到的还是头一条
+      if let answer, let given = try deliveryRequests(toSession: session).last(where: { $0.answer == answer && $0.origin == origin.map(Open.known) }),
+        Speech.trip(given, at: .always(at: timing.now())).failure == nil { return given }
     }
     let now = stamp
     if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
