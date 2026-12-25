@@ -20,6 +20,7 @@ private struct SessionPageBody: View {
     let id: UUID
     let sessionID: String?
     let column: Workspace.Column
+    private let seed: Snapshot<SessionDigest>?
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
@@ -43,9 +44,10 @@ private struct SessionPageBody: View {
     init(_ route: SessionRoute, column: Workspace.Column) {
         id = route.id
         sessionID = route.sessionID
+        seed = route.seed
         self.column = column
-        _stored = State(initialValue: route.seed)
-        _lastSeen = State(initialValue: route.seed?.session)
+        _stored = State(initialValue: route.seed?.value)
+        _lastSeen = State(initialValue: route.seed?.value.session)
     }
 
     var body: some View {
@@ -94,7 +96,7 @@ private struct SessionPageBody: View {
             secondary = true
         }
         #endif
-        .observing(services.store, id: DigestKey(id: id, sessionID: sessionID ?? lastSeen?.sessionID), into: $stored, onError: workspace.fail) {
+        .observing(services.store, id: DigestKey(id: id, sessionID: sessionID ?? lastSeen?.sessionID), into: $stored, from: seed, onError: workspace.fail) {
             [id, sessionID = sessionID ?? lastSeen?.sessionID] store in try SessionDigest.read(id, sessionID: sessionID, from: store)
         }
         .observing(services.store, id: SessionTaskLink.Key(session: session?.sessionID, project: session?.projectID), into: $task, onError: workspace.fail) {

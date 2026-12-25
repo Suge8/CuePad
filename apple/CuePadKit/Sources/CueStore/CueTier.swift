@@ -21,7 +21,11 @@ extension CueStore {
   /// 每一档各是一条记录：两台设备各选各的，同步时不会盖掉同一行，以最后选的为准；同一刻选的取交出去少的那档。
   public func chosenTiers() throws -> [String: CueTier] {
     var chosen: [String: (at: Int64, tier: CueTier)] = [:]
-    for row in try db.query("SELECT subject, kind, modifiedAt FROM marks WHERE kind LIKE '\(Mark.tierPrefix)%'", [], { ($0.text(0), $0.text(1), $0.int(2)) }) {
+    let tiers = "kind LIKE '\(Mark.tierPrefix)%'"
+    let rows = try narrow(.marks, column: "kind", candidates: tiers, to: { _ in true }) { _ in
+      try db.query("SELECT subject, kind, modifiedAt FROM marks WHERE \(tiers)", []) { ($0.text(0), $0.text(1), $0.int(2)) }
+    }
+    for row in rows {
       guard let tier = CueTier(rawValue: String(row.1.dropFirst(Mark.tierPrefix.count))) else { continue }
       if let kept = chosen[row.0], kept.at > row.2 || (kept.at == row.2 && kept.tier < tier) { continue }
       chosen[row.0] = (row.2, tier)

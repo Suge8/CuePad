@@ -40,7 +40,7 @@ extension CueStore {
       let (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
       let (subscriptions, rereader) = (self.subscriptions, self.rereader!)
       let task = Task {
-        let token = subscriptions.add(signal, reading: reads, scopes: scopes, since: since)
+        let token = subscriptions.add(signal)
         var timer: (due: Date, task: Task<Void, Never>)?
         defer {
           timer?.task.cancel()
@@ -62,6 +62,15 @@ extension CueStore {
             })
           }
         }
+        func settle(_ reads: Reads, _ scopes: [Table: [RowScope]], since before: Int) async {
+          let touched = if let missed = subscriptions.settle(token, reading: reads, scopes: scopes, since: before) {
+            await rereader.firstTouching(missed, reading: reads, scopes: scopes)
+          } else {
+            before + 1
+          }
+          if let touched { subscriptions.wake([token], at: touched) }
+        }
+        if let since { await settle(reads, scopes, since: since) } else { signal.yield() }
         schedule(firstExpiry)
         // 到期计时按时长睡：系统改了钟、换了时区或日子，原定的那一觉对不上墙钟，叫醒重读一遍（读取会按新的此刻交回新的到期）
         let clockChanges = [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange].map { name in
@@ -89,7 +98,7 @@ extension CueStore {
             }
             backoff = Self.firstRetry
             retried = nil
-            subscriptions.settle(token, reading: reads, scopes: scopes, since: before)
+            await settle(reads, scopes, since: before)
             schedule(expiry)
             if next == last { continue }
             last = next
@@ -142,6 +151,13 @@ extension CueStore {
     }
   }
 
+  private func firstTouching(_ commits: [Subscriptions.Commit], reading: Reads, scopes: [Table: [RowScope]]) -> Int? {
+    commits.first { commit in
+      guard let changes = commit.changes else { return commit.tables.contains { reading[$0] != nil || scopes[$0] != nil } }
+      return touches(commit.tables, changes, reading: reading, scopes: scopes)
+    }?.number
+  }
+
   private func touches(_ table: Table, _ changes: Changes, _ scope: RowScope) -> Bool {
     let changed = changes.rows[table.rawValue] ?? []
     if !scope.rows.isDisjoint(with: changes.deleted[table.rawValue] ?? []) { return true }
@@ -167,6 +183,15 @@ public struct Observed<Value: Sendable>: Sendable {
 }
 
 public struct Snapshot<Value: Sendable>: Sendable {
+  /// 不是从库里读出的一份：接着它观察时从头读一遍。
+  public init(unread value: Value) {
+    self.init(value: value, reads: [:], scopes: [:], version: -1, expiry: nil)
+  }
+
+  init(value: Value, reads: Reads, scopes: [Table: [RowScope]], version: Int, expiry: Date?) {
+    (self.value, self.reads, self.scopes, self.version, self.expiry) = (value, reads, scopes, version, expiry)
+  }
+
   public let value: Value
   let reads: Reads
   let scopes: [Table: [RowScope]]
