@@ -94,6 +94,9 @@ extension Workspace {
             do {
                 try await services.recordSpeech(body, to: listener, as: id, answering: answering?.promptID)
                 if listener.says { releaseWhenGone(id) }
+                #if os(iOS)
+                await services.alerts?.askForReply()
+                #endif
             } catch {
                 restore(sent)
                 launching.release(id)
