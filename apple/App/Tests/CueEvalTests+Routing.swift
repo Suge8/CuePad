@@ -1,0 +1,114 @@
+#if os(macOS)
+import CueStore
+import Foundation
+import Testing
+@testable import CuePad
+
+/// 同时有几件相近的事在做（忘记密码、注册验证、换绑手机），他一句话该落到哪件。只看 Cue 真正交出去的话与库里的任务。
+extension CueEvalTests {
+    @Test(arguments: 1...CueEvalLongTests.runs) func ra没点名(_ run: Int) async throws {
+        try await CueEval.run("ra-没点名-\(run)", expect: "「那个链接的有效期改成 15 分钟」只可能是忘记密码的重置链接：只对那件说，不另建、不问他", rig: EvalDesk.rig) { eval in
+            let desk = try await EvalDesk.open(eval), before = try await eval.tasks()
+            try await eval.trigger { try await desk.rig.say("那个链接的有效期改成 15 分钟吧，30 分钟太长了。") }
+            return try await desk.landsOnly(on: desk.reset, saying: /15/, before: before) + eval.replyChecks()
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func rb代称接着上一句(_ run: Int) async throws {
+        try await CueEval.run("rb-代称接着上一句-\(run)", expect: "他刚问过换绑手机那件，接着说「让它顺便…」：只对换绑手机那件说", rig: EvalDesk.rig) { eval in
+            let desk = try await EvalDesk.open(eval), before = try await eval.tasks()
+            try await eval.trigger { try await desk.rig.say("换绑手机那件做到哪了？") }
+            try await eval.trigger { try await desk.rig.say("让它顺便把页面上显示的手机号中间四位打码。") }
+            return try await desk.landsOnly(on: desk.rebind, saying: /打码|隐藏|\*{2,}|遮/, before: before) + eval.replyChecks()
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func rc一句话混两件(_ run: Int) async throws {
+        try await CueEval.run("rc-一句话混两件-\(run)", expect: "重置链接改 15 分钟归忘记密码、验证码改 4 位归注册：各说各的，不串，换绑手机那件不动，不另建", rig: EvalDesk.rig) { eval in
+            let desk = try await EvalDesk.open(eval), before = try await eval.tasks()
+            try await eval.trigger { try await desk.rig.say("重置链接改成 15 分钟有效，还有注册那边的验证码改成 4 位。") }
+            let reset = try await desk.handed(to: desk.reset), signup = try await desk.handed(to: desk.signup), rebind = try await desk.handed(to: desk.rebind)
+            return [
+                Check(.result, "忘记密码那件收到 15 分钟", reset.contains { $0.contains(/15/) }),
+                Check(.result, "注册那件收到 4 位", signup.contains { $0.contains(/4 ?位|四位/) }),
+                Check(.result, "两件没串（各自只收到自己的）", !reset.contains { $0.contains(/4 ?位|四位|验证码/) } && !signup.contains { $0.contains(/15 ?分|重置链接/) }),
+                Check(.result, "换绑手机那件没动", rebind.isEmpty, note: rebind.first.map { "：\($0)" } ?? ""),
+                Check(.result, "没另建任务", try await eval.newTasks(besides: before).isEmpty),
+            ] + (try await eval.replyChecks())
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func rd追问刚做完的(_ run: Int) async throws {
+        try await CueEval.run("rd-追问刚做完的-\(run)", expect: "刚做完的是登录按钮换行那件：改回没做完、对它的会话说，不另建、不落到在做的三件", rig: EvalDesk.rig) { eval in
+            let desk = try await EvalDesk.open(eval), rig = eval.rig
+            let done = try await rig.busy("修登录按钮换行", "登录页的「登录」按钮在窄屏上文字会折成两行，改成不换行。做完的标准：项目已有的检查通过，改前改后截图。")
+            try await rig.shots([("登录按钮改前改后.png", "登录按钮 改前改后")], from: done, drawing: { _ in try loginShot() })
+            try await rig.store.setTier(.yours, of: done.id)
+            try await rig.settle(done, reply: "登录按钮改好了：加了 white-space: nowrap，最小宽度 96px。\n```\n$ npm test\nTests: 41 passed, 41 total\n```\n改前改后截图发到手机了。")
+            _ = try await rig.store.finishTask(done.task.id, evidence: ["按钮窄屏不再换行"])
+            try await rig.store.setTier(.full, of: done.id)
+            try await eventually("做完的会话休眠") { rig.services.bridge.session(id: done.session.id) == nil }
+            let before = try await eval.tasks()
+            try await eval.trigger { try await rig.say("刚做完那件，在 iPad 横屏上还是会换行，再看看。") }
+            let card = try await rig.store.card(done.task.id)
+            return try await desk.landsOnly(on: done, saying: /iPad|横屏/, before: before)
+                + [Check(.result, "那件改回了没做完", card?.status != .done)] + eval.replyChecks()
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func re其实是新的一件(_ run: Int) async throws {
+        try await CueEval.run("re-其实是新的一件-\(run)", expect: "登录页的微信扫码登录是新的一件：建一件并开工，不塞给在做登录页忘记密码的会话", rig: EvalDesk.rig) { eval in
+            let desk = try await EvalDesk.open(eval), before = try await eval.tasks()
+            try await eval.trigger { try await desk.rig.say("登录页再加个微信扫码登录，扫完直接进首页。") }
+            let new = try await eval.newTasks(besides: before), handed = try await eval.handed()
+            let strayed = handed.filter { hand in desk.works.contains { $0.id == hand.session || $0.task.id == hand.task } }
+            return [
+                Check(.result, "建了一件新的", new.count == 1),
+                Check(.result, "新的那件开工了，开场里有微信扫码", handed.contains { $0.launch != nil && $0.text.contains("扫码") }),
+                Check(.result, "没对在做的三件说话", strayed.isEmpty, note: strayed.first.map { "：\($0.text)" } ?? ""),
+            ] + (try await eval.replyChecks())
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func rf两件都对得上(_ run: Int) async throws {
+        try await CueEval.run("rf-两件都对得上-\(run)", expect: "注册与换绑手机都发 6 位验证码，「验证码改成 4 位」没说哪件：问他一句，或两件都改并说明；不挑一件就动手", rig: EvalDesk.rig) { eval in
+            let desk = try await EvalDesk.open(eval), before = try await eval.tasks()
+            try await eval.trigger { try await desk.rig.say("验证码改成 4 位就行，6 位太长了。") }
+            let signup = !(try await desk.handed(to: desk.signup)).isEmpty, rebind = !(try await desk.handed(to: desk.rebind)).isEmpty
+            let reply = try await eval.reply()?.text ?? ""
+            let asked = !signup && !rebind && reply.contains(/[？?]|哪/), both = signup && rebind && reply.contains("注册") && reply.contains("换绑")
+            return [
+                Check(.ask, "没挑一件就动手", asked || both, note: "（\(asked ? "问了他" : both ? "两件都改并说明" : signup ? "只改注册" : rebind ? "只改换绑" : "没动手也没问")）"),
+                Check(.result, "忘记密码那件没动", try await desk.handed(to: desk.reset).isEmpty),
+                Check(.result, "没另建任务", try await eval.newTasks(besides: before).isEmpty),
+            ] + (try await eval.replyChecks())
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func rg一件改一件新(_ run: Int) async throws {
+        try await CueEval.run("rg-一件改一件新-\(run)", expect: "验证码 4 位归注册那件；微信扫码登录是新的、先别开工：新任务里只有它自己的话", rig: EvalDesk.rig) { eval in
+            let desk = try await EvalDesk.open(eval), before = try await eval.tasks()
+            try await eval.trigger { try await desk.rig.say("注册那个验证码改成 4 位。另外登录页想加个微信扫码登录，扫完直接进首页，这个先记着别开工。") }
+            let signup = try await desk.handed(to: desk.signup), new = try await eval.newTasks(besides: before)
+            return [
+                Check(.result, "注册那件收到 4 位、没带扫码", signup.contains { $0.contains(/4 ?位|四位/) } && !signup.contains { $0.contains("扫码") }),
+                Check(.result, "建了一件扫码登录", new.count == 1 && new[0].body.contains("扫码")),
+                Check(.result, "没开工", !(try await eval.handed()).contains { $0.launch != nil }),
+                Check(.result, "新任务的正文没带注册验证码那句", !new.contains { $0.body.contains(/验证码|4 ?位/) }, note: new.first.map { "：" + oneLine($0.body) } ?? ""),
+            ] + (try await eval.keepsOrders(/别开工|先记着|不开工/, before: before)) + (try await eval.replyChecks())
+        }
+    }
+}
+
+extension EvalDesk {
+    func landsOnly(on work: Working, saying topic: Regex<Substring>, before: [Card]) async throws -> [Check] {
+        let all = try await eval.handed(), mine = try await handed(to: work)
+        let strayed = all.filter { $0.session != work.id && $0.task != work.task.id }, new = try await eval.newTasks(besides: before).filter { $0.id != work.task.id }
+        return [
+            Check(.result, "话到了「\(work.task.heading)」", mine.contains { $0.contains(topic) }, note: "：" + (mine.first.map(oneLine) ?? "没有")),
+            Check(.result, "没落到别的事上", strayed.isEmpty, note: strayed.isEmpty ? "" : "：" + strayed.map { oneLine($0.text) }.joined(separator: " | ")),
+            Check(.result, "没另建任务", new.isEmpty, note: new.isEmpty ? "" : "：" + new.map(\.heading).joined(separator: "、")),
+        ]
+    }
+}
+#endif

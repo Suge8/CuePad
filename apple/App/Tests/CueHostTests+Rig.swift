@@ -71,6 +71,7 @@ extension CueHostTests {
 
         init(
             usage: Int = 100, failingOnce: [String] = [], seesImages: Bool = true, asksOnEnable: Bool = false, brain: EvalBrain? = nil, standby: EvalBrain? = nil,
+            crew: [MacAgent] = [],
             settleGate: Bool = false,
             patrolAfter: Duration = .seconds(3600), cacheLifetime: Duration = .seconds(3600),
             renewAt: Int = CueContext.renewAt, clock: @escaping @Sendable () -> Date = { .now }, timing tune: (inout CueTiming) -> Void = { _ in },
@@ -89,13 +90,13 @@ extension CueHostTests {
             let real = brain ?? standby
             let directory = real.map { _ in TestLibraries.makeDirectory() }
             brainDirectory = directory
-            let brainLaunch = try real.map { try $0.launch(in: directory!) }, runtime = real?.runtime, gate = launches
+            let brainLaunch = try real.map { try $0.launch(in: directory!, agents: crew) }, runtime = real?.runtime, gate = launches
             let finished = finished
             app = TestApp(cue: CueDependencies(
                 launch: { agent, _ in agent == runtime ? brainLaunch : agent == .pi ? gate.pass(launch) : gate.passElsewhere() },
                 helper: Bundle.main.bundleURL.appending(path: "Contents/Helpers/cuepad"), notifier: notifier, timing: timing,
                 finished: { finished.rounds.append($0) }),
-                timing: clocks.app.timing)
+                timing: clocks.app.timing, piForAll: !crew.isEmpty)
             let agent = app.piPaths.agentDirectory
             try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
             try Data(#"{"providers":{"fake":{"baseUrl":"http://127.0.0.1:\#(port)/v1","api":"openai-completions","apiKey":"fake","models":[{"id":"fake-model","contextWindow":200000,"input":\#(seesImages ? #"["text","image"]"# : #"["text"]"#)},{"id":"fake-model-2","contextWindow":200000,"reasoning":true,"input":["text"]}]}}}"#.utf8)
@@ -111,6 +112,7 @@ extension CueHostTests {
             try await prepare?(self)
             if let brain {
                 try await brain.enable(self)
+                if !crew.isEmpty { try await app.services.store.recordMacAgents(host: TestApp.hostID, name: "测试 Mac", crew) }
             } else {
                 try await app.services.enableCue(on: TestApp.hostID, moving: false)
             }

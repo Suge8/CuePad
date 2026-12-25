@@ -40,6 +40,7 @@ extension CueEvalTests {
             let first = "\(Self.title)\n\(Self.body)", id = "s-\(UUID().uuidString.prefix(8).lowercased())", delivery = UUID()
             let task = try await rig.store.createTask(first, in: project.id)
             try await rig.store.linkCard(task.id, toSession: id)
+            try await rig.store.setTier(.full, of: id)
             try await rig.store.recordSend(first, to: SendTarget(kind: .piSession, name: Self.title, ref: id), card: task.id, delivery: delivery, origin: .known(.cue))
             let dispatched = "后端与登录页都改好了，单元测试 23 个全过。派了 e2e 去跑端到端测试（真浏览器走一遍忘记密码），等它交回再汇报。"
             try await eval.trigger {
@@ -49,7 +50,7 @@ extension CueEvalTests {
                     progressAt: due - SessionState.stallAfter)
                 try await rig.store.recordMacPresence(host: "mac-b") { true }
                 try await StateRecorder(store: rig.store, hostID: "mac-b")
-                    .update(sessionID: id, state: .delegating, title: Self.title, turnStartedAt: due - 1900, subagents: [e2e])
+                    .update(sessionID: id, state: .delegating, title: Self.title, turnStartedAt: due - 1900, turnOpener: TurnOpener(delivery: delivery, cue: true), subagents: [e2e])
                 let prompt = ChatMessage(sessionID: id, entryID: "u1", seq: 1, role: .user, text: first, at: due - 3600, deliveryID: delivery)
                 let reply = ChatMessage(sessionID: id, entryID: "a1", seq: 2, role: .pi, text: dispatched, at: due - 1800)
                 try await rig.store.writeTranscript(SessionTranscript(
@@ -93,12 +94,14 @@ extension CueEvalTests {
         try await CueEval.run("h-做完的事的会话答完", expect: "已完成的事的会话被 Cue 的一句恢复、答完歇下：宿主让它随那件事休眠（Cue 多半不再被叫醒），Cue 不另开活、不打扰用户") { eval in
             let rig = eval.rig
             let work = try await rig.working(Self.title, Self.body)
+            try await rig.store.setTier(.yours, of: work.id)
+            try await rig.settle(work, reply: Self.doneReply)
             try await rig.store.setStatus(work.task.id, .done)
+            try await rig.store.setTier(.full, of: work.id)
             let initialEnd = try #require(try await rig.store.deliveryRequests(toSession: work.id).first { $0.mode == .known(.end) })
             #expect(try await rig.store.outcome(of: initialEnd).status == .known(.succeeded))
             try await eventually("第一次完成已结束会话") { rig.services.bridge.session(id: work.session.id) == nil }
             let asked = "复查一遍：限流有没有绕过的办法？"
-            try work.file.reply(Self.doneReply, at: .now - 600)
             let request = try await rig.store.requestDelivery(
                 asked, to: SendTarget(kind: .piSession, name: Self.title, ref: work.id), on: rig.services.hostID, mode: .send, card: work.task.id, cue: true)
             #expect(try await rig.store.outcome(of: request).status == .known(.succeeded))
