@@ -78,7 +78,7 @@ struct RealBrainModelTests {
         let rig = try await RealBrainTests.Rig(.codex, model: "review-custom-model")
         try await rig.brain.send("Reply with the single word OK.")
         try await rig.finished()
-        #expect(rig.failures == [] && rig.model?.requests.last?.model == "review-custom-model", "\(rig.events)")
+        #expect(rig.failures == [] && rig.request("Reply with the single word OK.")?.model == "review-custom-model", "\(rig.events)")
         let switched = await #expect(throws: HostedSessionError.self) { try await rig.brain.configure(model: "review-custom-model-2", effort: nil) }
         #expect(switched.map { if case .rejected = $0 { true } else { false } } == true, "\(String(describing: switched))")
         await rig.brain.stop()()
