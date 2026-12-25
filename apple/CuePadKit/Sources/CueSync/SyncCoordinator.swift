@@ -117,9 +117,11 @@ actor SyncCoordinator {
   func setAlerts(_ alerts: AlertSubscriptionStatus) { facts.alerts = alerts }
 
   func resolve(_ resolution: SyncResolution) async throws {
-    guard needsDecision != nil else { return }
     switch resolution {
-    case .uploadLocal: try await store.resetSyncMetadata()
+    case .uploadLocal:
+      guard needsDecision != nil else { return }
+      try await store.resetSyncMetadata()
+    // 不管还等不等决定都清：确认之后账号正好换了回来，不清就成了说删了、其实没删
     case .eraseLocal: try await store.eraseContents()
     }
     restarted()
