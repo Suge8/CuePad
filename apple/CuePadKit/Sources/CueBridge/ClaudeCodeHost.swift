@@ -24,7 +24,7 @@ final class ClaudeHostedSession: SessionLink {
     var tasks = ClaudeHostedTasks()
     /// 挂着的请求，按到达先后一条条问：几个工具一起跑时，Claude Code 同时发来几条
     var pending: [(request: String, ask: AgentAsk)] = [] {
-        didSet { turns.facts.questions = pending.map(\.ask.question) }
+        didSet { showPending() }
     }
     let deliveries = ClaudeDelivery()
     var clearing: [UUID] = []
@@ -181,6 +181,8 @@ final class ClaudeHostedSession: SessionLink {
         pending.append((request, AgentAsk.claude(tool: message["request"]?["tool_name"]?.string ?? "?", input: message["request"]?["input"] ?? .object([:])).presented()))
     }
 
+    private func showPending() { turns.facts.questions = pending.map(\.ask.question) }
+
     private func answered(_ message: JSONValue) {
         if let usage = message["message"]?["usage"] {
             let used = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].compactMap { usage[$0]?.int }.reduce(0, +)
@@ -212,7 +214,6 @@ final class ClaudeHostedSession: SessionLink {
         noteContext(used: contextUsed, window: window)
         askCompactAt()
         let stopped = turns.stopping
-        pending = []
         // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
         if stopped { emit(.speaking(nil)) }
         let failure = stopped ? nil : failure(of: message)
@@ -221,6 +222,8 @@ final class ClaudeHostedSession: SessionLink {
             emit(.failed(failure))
         }
         emit(.turnFinished)
+        // 后台子代理等着的批准不随主会话这一轮收掉；这一轮自己的，Claude Code 停下时已收回（`control_cancel_request`）
+        showPending()
         apiError = nil
         if case .retrying(let uuid, let since, _) = fallback { fallback = .retrying(uuid: uuid, since: since, held: true) }
         if let owed = tasks.owedSince ?? fallback.since { emit(.turnStarted, at: owed) }

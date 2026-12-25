@@ -29,12 +29,25 @@ extension CueStore {
     return chosen.mapValues(\.tier)
   }
 
-  /// 他叫停的时刻（`Mark.stopped`）。叫停之后又选过一档的不算：那是重新交给 Cue。
+  /// 他叫停的那几停各在何时（`Mark.stopped`）。叫停之后又选过一档的不算：那是重新交给 Cue。
   func yourStops() throws -> [String: Date] {
     Dictionary(uniqueKeysWithValues: try db.query(
       """
       SELECT subject, modifiedAt FROM marks s WHERE kind = ? AND NOT EXISTS (
         SELECT 1 FROM marks t WHERE t.kind LIKE '\(Mark.tierPrefix)%' AND t.subject = s.subject AND t.modifiedAt > s.modifiedAt)
       """, [Mark.stoppedKind]) { ($0.text(0), $0.date(1)) })
+  }
+
+  /// 会话此刻停着，而他叫停它的请求正在办、或在这一轮开始之后办完：这一停就是他叫停的，不看请求成没成（等不到确认的多半随后也停了）。
+  /// 停下时、进程没了时、领走请求而它已经停着时各判一次；同一停记几次都一样。
+  func noteYourStop(of sessionID: String) throws {
+    guard let session = try sessionState(sessionID), session.state.known.map(SessionState.leftStops.contains) == true,
+      try db.first(
+        """
+        SELECT 1 FROM deliveryRequests WHERE targetRef = ? AND mode = '\(DeliveryMode.stop.rawValue)' AND origin IS NULL
+          AND (status IN (\(sqlList([DeliveryStatus.executing, .confirming]))) OR completedAt >= ?)
+        """, [sessionID, session.turnStartedAt ?? .distantPast], { _ in true }) == true
+    else { return }
+    try putMark(.stopped(sessionID), at: session.leftSince)
   }
 }

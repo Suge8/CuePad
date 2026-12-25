@@ -46,7 +46,6 @@ extension AskTests {
         #expect((sessions["one"]?.messages.count ?? 0) + (sessions["two"]?.messages.count ?? 0) <= 1)
     }
 
-    /// 出错停下的会话有东西等他看（`needsYou`），不是空闲：同伴的一轮开在它上面，出错就被盖掉
     /// 走查（12-25）：歇着的会话进程会自己退，问它时回"已经结束，或不在这台 Mac 上"。
     @Test func 对方歇着_进程已退_叫起来答() async throws {
         let folder = rig.directory.appending(path: "work", directoryHint: .isDirectory)
@@ -62,8 +61,8 @@ extension AskTests {
         try await userTalks("先说一句", to: "target")
         try answers("说了", in: "target")
         try await eventually("歇下、文件读过") {
-            let answered = try await services.store.sessionState("target")?.answered == true
-            return try await answered && services.store.indexedSession("target") != nil
+            guard try await services.store.sessionState("target")?.answered == true else { return false }
+            return try await services.store.indexedSession("target") != nil
         }
         try await userTalks("问问它", to: "asker")
         target.close(bye: "quit")
@@ -75,6 +74,7 @@ extension AskTests {
         #expect(rig.host.extensions["target"]?.messages.last?.text.hasSuffix("在吗？") == true)
     }
 
+    /// 出错停下的会话有东西等他看（`needsYou`），不是空闲：同伴的一轮开在它上面，出错就被盖掉
     @Test func 审_对方出错停下时不问() async throws {
         let sessions = try await hosted("asker", "target")
         let target = try #require(sessions["target"])

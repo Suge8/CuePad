@@ -130,10 +130,7 @@ extension CueHostTests {
         let stop = try await rig.store.requestStop(of: SendTarget(kind: .piSession, name: state.title, ref: session.sessionID), on: TestApp.hostID)
         try await eventually("停下") { try await rig.store.sessionState(session.sessionID)?.state == .known(.settled) }
         try await rig.answered(session.sessionID)
-        try await eventually("留给他回") {
-            guard let state = try await rig.store.sessionState(session.sessionID), let duty = try await rig.store.cueDuty() else { return false }
-            return duty.leftToYou(state)
-        }
+        try await eventually("进「等你」") { try await rig.store.sessionsAwaitingReply().map(\.sessionID) == [session.sessionID] }
         rig.jump(by: .seconds(65))
         try await eventually("办成的停止请求按期清掉") { try await rig.store.deliveryRequest(stop.id) == nil }
         try await rig.reconciled()

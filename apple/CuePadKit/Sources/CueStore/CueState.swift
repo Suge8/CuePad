@@ -109,7 +109,7 @@ public struct CueDuty: Equatable, Sendable {
   public var name: String
   public var left: [CueLeft]
   public var tiers: [String: CueTier]
-  /// 他叫停的时刻（`CueStore.yourStops`）。
+  /// 他叫停的那几停各在何时（`CueStore.yourStops`）。
   public var stops: [String: Date]
 
   public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Date] = [:]) {
@@ -121,7 +121,7 @@ public struct CueDuty: Equatable, Sendable {
 
   public func tier(of session: SessionState) -> CueTier { CueTier.of(session, chosen: tiers) }
 
-  /// 这一轮归不归 Cue（停下叫不叫醒它、问题由不由它答）：他叫停的归他，其余看他交给 Cue 到哪一步。
+  /// 这条会话此刻归不归 Cue（停下叫不叫醒它、问题由不由它答）：他叫停的归他，其余看他交给 Cue 到哪一步。
   func covers(_ session: SessionState) -> Bool {
     guard !stoppedByYou(session) else { return false }
     return switch tier(of: session) {
@@ -131,16 +131,22 @@ public struct CueDuty: Equatable, Sendable {
     }
   }
 
-  /// 这一轮是他叫停的。别的会话问出的一轮歇下时，他眼里还是问之前那一停（`SessionState.yourStop`），不算。
+  /// 他叫停之后没再开新的一轮（不按停下的时刻认：进程退了再叫醒，那个时刻会变）；别的会话问过的，按问之前那一停认。
   public func stoppedByYou(_ session: SessionState) -> Bool {
-    guard !session.settledForAsker, let at = stops[session.sessionID] else { return false }
-    return at >= session.turnStartedAt ?? .distantPast
+    guard let at = stops[session.sessionID] else { return false }
+    return session.askedOver.map { $0.since.stored == at.stored } ?? (at >= session.turnStartedAt ?? .distantPast)
   }
 
   /// 停在他手里：Cue 记下留给他的，或本来就归他的。
   public func leftToYou(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } || stopsWithYou(session) }
 
-  /// 归他的那一轮停下了；歇下的要等回答读到。
+  /// 怎么停都不会在他手里的：交给了 Cue，没留给他，他也没叫停过。列「等你」时按它先排掉，其余照 `leftToYou` 认。
+  var neverYours: [String] {
+    let held = Set(left.map(\.sessionID)).union(stops.keys)
+    return tiers.filter { $0.value != .yours && !held.contains($0.key) }.map(\.key)
+  }
+
+  /// 归他的停下了；歇下的要等回答读到。
   func stopsWithYou(_ session: SessionState) -> Bool {
     guard let stop = session.state.known, SessionState.leftStops.contains(stop), !covers(session) else { return false }
     return stop != .settled || session.yourStop.answered

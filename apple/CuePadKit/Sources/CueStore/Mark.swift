@@ -16,8 +16,8 @@ public enum Mark: Hashable, Sendable {
   /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
   /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
   case spokenTo(String)
-  /// 他最近一次叫停这条会话（Cue 叫停的不算）：由它所在的 Mac 在领走停止请求的那次写入里记，和 `turnStartedAt` 走同一个钟，随同步走。
-  /// 投送记录一分钟就清，这一轮是不是他叫停的只能靠它认（`CueDuty.stoppedByYou`）。
+  /// 他最近叫停的是这条会话的哪一停（Cue 叫停的不算），时刻就是那一停的（`SessionState.leftSince`）：由它所在的 Mac 在会话停下的
+  /// 那次写入里记（`noteYourStop`），随同步走。停止请求一分钟就清，过后只能靠它认。
   case stopped(String)
   /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
   /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
