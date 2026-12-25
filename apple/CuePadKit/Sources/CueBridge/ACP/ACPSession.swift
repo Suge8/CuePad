@@ -22,7 +22,10 @@ final class ACPSession {
     let turns: HostedTurns
     private(set) var opened: JSONValue = [:]
     var options: [JSONValue] = []
-    var pending: (request: JSONValue, ask: ACPAsk)?
+    /// 挂着的请求，按到达先后一条条问（协议允许 Agent 同时发几条）
+    var pending: [(request: JSONValue, ask: ACPAsk)] = [] {
+        didSet { turns.facts.questions = pending.map(\.ask.question) }
+    }
     private var turn = 0
     private var prompted: Int?
     private var promptRunning = false
@@ -207,18 +210,8 @@ final class ACPSession {
     }
 
     private func decline() {
-        guard let pending else { return }
-        self.pending = nil
-        turns.facts.questions = []
-        connection?.respond(to: pending.request, result: pending.ask.withdrawn)
-    }
-
-    func present(_ ask: ACPAsk, request: JSONValue) {
-        var ask = ask
-        ask.question.promptID = UUID().uuidString
-        pending = (request, ask)
-        turns.facts.questions = [ask.question]
-        publish()
+        for (request, ask) in pending { connection?.respond(to: request, result: ask.withdrawn) }
+        pending = []
     }
 
     func emit(_ event: TurnEvent) {
@@ -328,7 +321,7 @@ final class ACPSession {
     private func asked(_ method: String, _ params: JSONValue, request: JSONValue) -> Bool {
         guard params["sessionId"]?.string == sessionID else { return false }
         let isPermission = method == "session/request_permission"
-        guard let ask = isPermission ? ACPAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
+        guard var ask = isPermission ? ACPAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
         if brain != nil {
             connection?.respond(to: request, result: isPermission ? ACPAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
             return true
@@ -338,8 +331,9 @@ final class ACPSession {
             connection?.respond(to: request, result: once)
             return true
         }
-        decline()
-        present(ask, request: request)
+        ask.question.promptID = UUID().uuidString
+        pending.append((request, ask))
+        publish()
         return true
     }
 
