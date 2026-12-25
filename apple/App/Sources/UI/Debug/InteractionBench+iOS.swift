@@ -16,6 +16,9 @@ import UIKit
 /// - 开设置、关设置：见 `SettingsBench`。
 /// - 长文粘贴、长文打字：输入框（回复框、对 Cue 说）经剪贴板粘贴进一大段（诊断 JSON 那样，`pasted`），之后再敲一个字，
 ///   走键盘输入同一条路（`paste`、`UITextInput.insertText`），每个字一项；编辑页是正文已有那一大段时打字。`-CuePadPasteFile <路径>` 换成那个文件的内容。
+/// - 打开长对话、长对话返回、上翻长对话、别处出字、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）。
+///   打开与返回量 3 秒：长对话在忙的机器上 800ms 里画不完，那一圈没结束就不记账。
+///   上翻先真拨一下离开最新处，再在进程里逐帧往上挪 40pt、挪 300 帧为一次，连着三次（越翻越早）；出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令；别处出字是停在这一条、另一个会话（atlas）在出字。
 /// - 点击回合：动作发出到主线程第一次回到空闲的主线程 CPU 毫秒（只取第一圈 ≥2ms 的 run loop）。
 /// - 合计、最重一圈：动作后 800ms 里主线程 CPU 的总数与最重的一圈；指令数（百万条）是进程在这 800ms 里执行的，不随机器忙闲变。
 /// - 掉帧：display link 相邻间隔超过 1.5 帧的次数。模拟器的合成与 GPU 和真机不同，只作参考。
@@ -64,10 +67,10 @@ enum IOSInteractionBench {
         let only = DebugScene.args.driveOpts.interactOnly.map { Set($0.split(separator: ",").map(String.init)) }
         func wants(_ name: String) -> Bool { only?.contains(name) ?? true }
         func row(_ row: [String: Any]) { write(jsonLine("INTERACT", row)) }
-        func step(_ name: String, window: Duration = .milliseconds(800), finger: Finger? = nil, _ action: () -> Void = {}) async {
+        func step(_ name: String, window: Duration = .milliseconds(800), finger: Finger? = nil, _ action: () -> Void = {}, until done: (() async -> Void)? = nil) async {
             guard wants(name) else { return }
             let pressed: (() async -> Void)? = finger.map { finger in { await Self.touch(write, name, finger) } }
-            var measured = await measure(window: window, pressed: pressed, action)
+            var measured = await measure(pressed: pressed, action, until: done ?? { await Task.wait(for: window) })
             measured["name"] = name
             measured["landed"] = Self.landed(workspace)
             measured["freezes"] = PerfProbe.freezes(workspace.services.diagnostics)
@@ -129,6 +132,38 @@ enum IOSInteractionBench {
             await Task.wait(for: .seconds(1))
             guard let scroll = Self.scrollView(in: Self.window) else { fail("搜索页的会话那一段找不到可滚的列表") }
             for _ in 0..<2 { await stepScroll("会话列表滚动", scroll, step: { name, action in await step(name, action) }) }
+        }
+        if let chat = DebugScene.args.session {
+            let id = SessionState.recordID(sessionID: chat)
+            for _ in 0..<2 {
+                await step("打开长对话", window: .seconds(3)) { workspace.openSession(id) }
+                await step("长对话返回", window: .seconds(3)) { workspace.path.removeAll() }
+            }
+            if wants("上翻长对话"), let bounds = Self.window?.bounds {
+                workspace.openSession(id)
+                await Task.wait(for: .seconds(2))
+                // 先真拨一下：贴着最新时进程里挪偏移会被跟随最新拉回去
+                await Self.touch(write, "拨开长对话", .swipe(from: CGPoint(x: bounds.midX, y: bounds.midY - 100), to: CGPoint(x: bounds.midX, y: bounds.midY + 200)))
+                await Task.wait(for: .seconds(3))
+                guard let scroll = Self.scrollView(in: Self.window) else { fail("会话页上找不到对话的滚动区") }
+                let driver = ScrollDriver(scroll, direction: -1)
+                for _ in 0..<3 { await step("上翻长对话", until: { await driver.run(frames: 300) }) }
+                workspace.path.removeAll()
+                await Task.wait(for: .seconds(1))
+            }
+            if wants("别处出字") {
+                workspace.openSession(id)
+                await Task.wait(for: .seconds(2))
+                await step("别处出字", until: { await DebugScene.stream("atlas", rounds: 3, store: store) })
+                workspace.path.removeAll()
+                await Task.wait(for: .seconds(1))
+            }
+            if wants("流式出字") {
+                workspace.openSession(id)
+                await Task.wait(for: .seconds(2))
+                await step("流式出字", until: { await DebugScene.stream(chat, rounds: 3, store: store) })
+                workspace.path.removeAll()
+            }
         }
         workspace.select(.shelf)
         await Task.wait(for: .seconds(1))
@@ -245,7 +280,8 @@ enum IOSInteractionBench {
         return nil
     }
 
-    private static func measure(window: Duration, pressed: (() async -> Void)?, _ action: () -> Void) async -> [String: Any] {
+    private static func measure(pressed: (() async -> Void)?, _ action: () -> Void, until done: () async -> Void) async -> [String: Any] {
+        await viewTypesReady()
         await Task.wait(for: .milliseconds(1200))
         if let pressed { await pressed() }
         let recorder = FrameRecorder()
@@ -254,29 +290,31 @@ enum IOSInteractionBench {
         let instructions = instructionsMillions()
         turns.begin(CACurrentMediaTime(), root: Self.window?.layer)
         action()
-        await Task.wait(for: window)
+        await done()
         var row = TurnLog.metrics(turns.finish(), instructions: instructions, frames: recorder.stop())
         row["at"] = wall
         row["footprintMB"] = footprintMB()
         return row
-    }
-
-    private static func footprintMB() -> Double {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
-        }
-        return result == KERN_SUCCESS ? (Double(info.phys_footprint) / 1_048_576 * 10).rounded() / 10 : 0
     }
 }
 
 private final class ScrollDriver: NSObject {
     private let scroll: UIScrollView
     private var link: CADisplayLink?
-    private var direction: CGFloat = 1
+    private var direction: CGFloat
+    private var left: (frames: Int, done: CheckedContinuation<Void, Never>)?
 
-    init(_ scroll: UIScrollView) { self.scroll = scroll }
+    init(_ scroll: UIScrollView, direction: CGFloat = 1) {
+        self.scroll = scroll
+        self.direction = direction
+    }
+
+    func run(frames: Int) async {
+        await withCheckedContinuation { done in
+            left = (frames, done)
+            start()
+        }
+    }
 
     func start() {
         let link = CADisplayLink(target: self, selector: #selector(tick))
@@ -291,6 +329,14 @@ private final class ScrollDriver: NSObject {
         var y = scroll.contentOffset.y + 40 * direction
         if y >= maxY { y = maxY; direction = -1 } else if y <= -scroll.adjustedContentInset.top { direction = 1 }
         scroll.contentOffset.y = y
+        guard let left else { return }
+        if left.frames > 1 {
+            self.left = (left.frames - 1, left.done)
+        } else {
+            self.left = nil
+            stop()
+            left.done.resume()
+        }
     }
 }
 #endif

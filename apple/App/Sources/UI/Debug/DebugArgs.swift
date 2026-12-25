@@ -85,6 +85,8 @@ nonisolated struct DebugArgs: Decodable {
     let liveActivity: Bool
     /// `-CuePadLongChat YES`：演示对话前面多 110 轮更早的来回（比 Cue 页读得到的 `CueThread.limit` 条多：来一句新的，最早那条就掉出去，同真实库）（看 Cue 页往上翻与回到上一条你说的）
     let longChat: Bool
+    /// `-CuePadLongChatMessages <条数>`（默认 600，配 `-CuePadLongChat YES`）：长对话会话 marathon 里写多少条消息（两条一轮），量打开、上翻、出字随条数怎么涨
+    let longChatMessages: Int?
     /// `-CuePadDepartures YES`（配 `-CuePadDemo YES`）：再摆出任务与会话的三种卡：事归档后又对原会话说话的、回收站里会话自己那件没写字的、被有名任务盖住空任务的（`seedDepartures`）
     let departures: Bool
     /// `-CuePadMac agents|bare|signedout`：库里写下一台 Mac「MacBook Pro」，接了 Claude Code 与 Codex，或一家都没接（bare），
