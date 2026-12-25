@@ -77,7 +77,7 @@ struct TaskFlowTests {
         await #expect(throws: CueStoreError.sessionTaken("复现乱序")) { try await store.bindSession("s1", to: second.id) }
         #expect(try await store.deliveryRequests().isEmpty, "绑定不发正文，也不发改名：会话的名字在宿主下一轮开始时对齐")
         #expect(try await store.card(first.id)?.rest == "先复现，别改代码")
-        #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id])
+        #expect(try await store.tasks(usedBy: "s1").map(\.task.id) == [first.id])
 
         let ends = { [store] in try await store.deliveryRequests().filter { $0.mode == .known(.end) }.map(\.target.ref) }
         try await workspace.complete(first.id)
