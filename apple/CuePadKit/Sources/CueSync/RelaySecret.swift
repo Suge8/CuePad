@@ -35,7 +35,7 @@ extension CloudDatabase {
       return try RelaySecret.value(of: try await database { try await $0.record(for: RelaySecret.recordID) })
     } catch let error as CKError where error.code == .unknownItem {
       return try await createRelaySecret()
-    } catch let error as CKError where error.code == .zoneNotFound {
+    } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
       _ = try await database { try await $0.save(CKRecordZone(zoneID: RelaySecret.recordID.zoneID)) }
       return try await createRelaySecret()
     }

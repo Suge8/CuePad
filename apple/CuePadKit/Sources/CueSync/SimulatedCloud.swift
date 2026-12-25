@@ -14,6 +14,8 @@ actor SimulatedCloud: SyncCloud {
   /// 区这一次建起时的序号：早于它的令牌是删掉的那个区给的。
   private var zoneBorn = 0
   private var diagnostics = SideZone()
+  /// 每个账号一把，同真的：换账号自然换钥匙
+  private var relaySecrets: [String: Data] = [:]
   private var account = "simulated"
   private var status: CKAccountStatus? = .available
   private(set) var accountChecks = 0
@@ -104,7 +106,11 @@ actor SimulatedCloud: SyncCloud {
     namesAsked += 1
     return account
   }
-  func relaySecret() -> Data { Data(repeating: 7, count: RelaySecret.length) }
+  func relaySecret() -> Data {
+    let secret = relaySecrets[account] ?? Data((0..<RelaySecret.length).map { _ in .random(in: .min ... .max) })
+    relaySecrets[account] = secret
+    return secret
+  }
 
   func changes(since token: Data?, keys: [String]) throws -> ZoneChangeBatch {
     var after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? zoneBorn
@@ -224,13 +230,14 @@ actor SimulatedCloud: SyncCloud {
 
   func zones() throws -> [CKRecordZone.ID] {
     if uploadsFail { throw Self.offline }
-    return [CloudSync.zoneID]
+    return [CloudSync.zoneID] + (relaySecrets[account] == nil ? [] : [RelaySecret.recordID.zoneID])
   }
 
   /// `losesEraseReply`：服务器照删，答复在路上丢了。
   func deleteZones(_ zones: [CKRecordZone.ID]) throws {
     deleteZone()
     diagnostics = SideZone()
+    if zones.contains(RelaySecret.recordID.zoneID) { relaySecrets[account] = nil }
     if losesEraseReply { throw CKError(.serverResponseLost) }
   }
 

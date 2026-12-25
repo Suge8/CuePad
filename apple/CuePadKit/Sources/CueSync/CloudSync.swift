@@ -270,6 +270,7 @@ public actor CloudSync {
   }
 
   /// 删除全部数据：先删 iCloud 里这个 App 的全部，再清空本机（`SyncCoordinator.erased`），之后照新装的样子接着同步、由对门槛那一处重建同步区。
+  /// 只留门铃的密钥（`RelaySecret`）：一串随机数，不含你的内容。删了，还开着的那台随即又生成一把，换没换过去的两台各在各的房间，互相听不到。
   /// 断在哪由 `EraseInterrupted` 说。没走完就原样接着同步，再删一次从头走（删不在的不算错）。
   /// 先删区、再删订阅：订阅是整个账号的，先删它而区没删成，手机就收不到通知，Mac 又不建订阅、补不回来。
   /// 订阅也得删，不留给下次核对：同名的区重建之后，认着旧区的订阅还发不发通知没有核实过。
@@ -280,7 +281,7 @@ public actor CloudSync {
     do {
       let cloud = connect()
       let mine = try await confirmAccount(cloud, is: coordinator.store.syncState(SyncCoordinator.accountKey))
-      let zones = try await cloud.zones()
+      let zones = try await cloud.zones().filter { $0.zoneName != RelaySecret.zoneName }
       _ = try await confirmAccount(cloud, is: mine)
       reached = .cloudUnconfirmed
       try await cloud.deleteZones(zones)
