@@ -12,7 +12,6 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
     @ViewBuilder let tools: (WideMetrics) -> Tools
     @ViewBuilder let cue: (_ fits: Bool) -> Cue
     @Environment(Workspace.self) private var workspace
-    @State private var haze: CGImage?
 
     var body: some View {
         GeometryReader { geometry in
@@ -23,14 +22,14 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
             }
             // 叠在上面的几层按这一排的大小摆
             .frame(maxHeight: .infinity)
-            .background { WideSky(sizes: sizes, head: geometry.safeAreaInsets.top, haze: $haze) }
+            .background { WideSky(sizes: sizes, head: geometry.safeAreaInsets.top) }
             .overlay { PaneRow(sizes: sizes, window: geometry.size.width, focus: focus) { inset(sizes, $0) } }
             .overlay { if !sizes.fill { ForEach(0..<sizes.widths.count - 1, id: \.self) { BesideDivider(sizes: sizes, index: $0) } } }
             .overlay { WideDropFeedback(window: geometry.size.width) }
             .overlay {
                 ZStack(alignment: .topLeading) {
                     if !sizes.fill, !sizes.railFits {
-                        RailDrawer(open: workspace.railDrawer, haze: haze, window: sizes.window, close: { workspace.railDrawer = false }) { rail(sizes, true) }
+                        RailDrawer(open: workspace.railDrawer, window: sizes.window, close: { workspace.railDrawer = false }) { rail(sizes, true) }
                     }
                     tools(sizes)
                 }
