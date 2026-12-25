@@ -73,6 +73,7 @@ extension AskTests {
 
         let state = try await agentOwnTurn(in: "target", says: "后台的清理做完了")
         #expect(state?.turnOpener?.delivery == mine.id && state?.askedBy == nil, "开轮者：\(String(describing: state?.turnOpener))")
+        sessions["target"]?.setState(["kind": "thinking"])
         let again = try await agentRuns("ask", "third", "再问一句", in: "target").result()
         #expect(again.code == 1 && again.err.contains("already asked once"), "\(again)")
         #expect(sessions["third"]?.messages.count == 1)
