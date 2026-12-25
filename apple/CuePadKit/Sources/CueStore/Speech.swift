@@ -64,8 +64,8 @@ public enum Speech {
 
     public func isLocal(_ host: String?) -> Bool { host != nil && host == localHost }
 
-    /// 同步通着，那台的近况知道得到（它睡没睡另说）
-    public func hears(_ host: String?) -> Bool { isLocal(host) || reachableSince != nil }
+    /// 话说得过去、回执回得来（它睡没睡另说）
+    public func reaches(_ host: String?) -> Bool { isLocal(host) || reachableSince != nil }
 
     /// 从什么时候起说给那台的话它收得到、回执回得来；此刻不通或它睡着是 nil
     public func reachableSince(_ host: String?) -> Date? {

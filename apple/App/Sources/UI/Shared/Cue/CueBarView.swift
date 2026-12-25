@@ -181,8 +181,8 @@ struct CueStatusLine: View {
         .animation(Motion.fade, value: unheard)
     }
 
-    /// 同步不通，Cue 那台 Mac 的近况收不到：底下的数是断开之前的，不写。Cue 没在哪台启用过就没有收不收得到
-    private var unheard: Bool { workspace.cue.hostID.map(services.speech.hears) == false }
+    /// Cue 那台 Mac 的近况收不到：底下的数是断开之前的，不写。Cue 没在哪台启用过就没有收不收得到
+    private var unheard: Bool { workspace.cue.hostID.map(services.syncing.hears) == false }
 
     private var shown: SessionShown? {
         guard var shown = workspace.cue.presence.shown else { return nil }

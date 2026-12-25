@@ -16,7 +16,7 @@ nonisolated enum CuePresence: Equatable, Sendable {
         let trip = digest.lastYou.map {
             Speech.trip(said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment)
         }
-        if !digest.hostOnline && moment.hears(digest.hostID) { return .asleep }
+        if !digest.hostOnline && moment.reaches(digest.hostID) { return .asleep }
         if digest.remoteOff, !moment.isLocal(digest.hostID) {
             return .unreachable(String(localized: "「\(digest.hostName ?? MacAgents.unnamed)」关了手机遥控"))
         }

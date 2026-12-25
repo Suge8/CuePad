@@ -42,9 +42,9 @@ struct SpeechBubble: View {
                 }
             } else if case .failed(let undelivered) = shown {
                 placed { failedLine(undelivered, $0) }
-            } else if trip == .sending, !services.speech.hears(said.host) {
+            } else if trip == .sending, !services.speech.reaches(said.host) {
                 placed { heldLine(services.syncing.state.status, $0) }
-            } else if trip.inTransit, case .cue(_, let host?) = said, services.speech.hears(host), services.speech.reachableSince(host) == nil {
+            } else if trip.inTransit, case .cue(_, let host?) = said, services.speech.reaches(host), services.speech.reachableSince(host) == nil {
                 placed { held(String(localized: "那台 Mac 没开：这句先留着，它一开就自动送到"), $0) }
             }
         }
