@@ -184,9 +184,9 @@ extension OpenCodeRuntime {
     }
 
     static func question(_ form: OpenCodeForm, at step: Int) -> Question {
-        guard form.fields.indices.contains(step) else { return Question(promptID: nil, kind: .unknown("form"), text: String((form.title ?? "").prefix(500))) }
+        guard form.fields.indices.contains(step) else { return Question(promptID: nil, kind: .unknown("form"), text: form.title ?? "") }
         let field = form.fields[step], id = prompt(.form, form.sessionID, form.id, step: step)
-        let text = String(Question.titled(field.title, field.description).prefix(500))
+        let text = Question.titled(field.title, field.description)
         switch field.type {
         case "string" where field.options?.isEmpty == false, "multiselect":
             return Question(

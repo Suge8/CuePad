@@ -103,11 +103,11 @@ extension CodexRuntime {
         guard let first = questions.first else { return nil }
         guard questions.count > 1 else {
             return Question(
-                promptID: UUID().uuidString, kind: first.options.isEmpty ? .text : .select, text: String(first.title.prefix(500)),
+                promptID: UUID().uuidString, kind: first.options.isEmpty ? .text : .select, text: first.title,
                 options: first.options, allowsOther: !first.options.isEmpty)
         }
         let text = questions.map { $0.options.isEmpty ? $0.title : "\($0.title)（\($0.options.joined(separator: " / "))）" }.joined(separator: "\n")
-        return Question(promptID: UUID().uuidString, kind: .text, text: String(text.prefix(500)))
+        return Question(promptID: UUID().uuidString, kind: .text, text: text)
     }
 
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {

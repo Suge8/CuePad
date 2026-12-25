@@ -48,13 +48,11 @@ extension AgentAsk {
     /// 各家的一道题都是 `{header, question, options[{label, description}], multiSelect}` 这个样子。
     static func form(_ asked: JSONValue, detail: String? = nil, allowsOther: Bool = true) -> Question {
         let labels = labels(asked)
-        let text = text([Question.titled(asked["header"]?.string, asked["question"]?.string)] + [detail].compactMap(\.self) + notes(asked))
+        let text = ([Question.titled(asked["header"]?.string, asked["question"]?.string)] + [detail].compactMap(\.self) + notes(asked)).joined(separator: "\n")
         if labels.isEmpty { return Question(promptID: nil, kind: .text, text: text) }
         return Question(
             promptID: nil, kind: .select, text: text, options: labels, allowsOther: allowsOther, multiple: asked["multiSelect"]?.bool == true)
     }
-
-    private static func text(_ lines: [String]) -> String { String(lines.joined(separator: "\n").prefix(500)) }
 }
 
 extension Question {
