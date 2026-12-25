@@ -46,6 +46,17 @@ struct SessionTitleTests {
         #expect(try await indexed(try claude("c3", []), .claudeCode, id: "c3") == "帮我看看登录页为什么白屏", "没起名退回首句")
     }
 
+    @Test func 没名字也没有第一句文字的会话_结束后显示所在的项目_不是目录名() async throws {
+        let project = try await store.createProject(name: "登录改版", color: "#111")
+        try await store.setDirectory(app.directory.path, for: project.id)
+        let file = app.directory.appending(path: "claude/projects/-w/c4.jsonl")
+        try Self.lines([[
+            "type": "user", "uuid": "u1", "sessionId": "c4", "cwd": app.directory.path, "timestamp": Self.stamp.format(.now),
+            "message": ["role": "user", "content": [[String: String]]()],
+        ]], to: file)
+        #expect(try await indexed(file, .claudeCode, id: "c4") == "登录改版")
+    }
+
     @Test func Codex与Grok的会话名在旁边的文件里_照样读到() async throws {
         let codexHome = app.directory.appending(path: "codex")
         let rollout = codexHome.appending(path: "sessions/2026/11/06/rollout-2026-11-06T10-00-00-019ceba8-70da-7553-bd8c-d582636e029d.jsonl")
