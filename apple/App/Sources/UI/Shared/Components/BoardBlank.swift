@@ -74,14 +74,17 @@ private struct BoardBlank: View {
     }
 }
 
-/// 那一幅上的两句：还没有、怎么开始。
+/// 那一幅上的两句：还没有、怎么开始（Cue 听得见时才说）。
 struct BoardBlankWords: View {
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(spacing: Spacing.item) {
             Text("还没有任务").font(Typography.heading).foregroundStyle(palette.ink)
-            Text("对 Cue 说要做什么").font(Typography.body).foregroundStyle(palette.ink2)
+            if workspace.cue.canHear {
+                Text("对 \(workspace.cue.name) 说要做什么").font(Typography.body).foregroundStyle(palette.ink2)
+            }
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, Spacing.page)

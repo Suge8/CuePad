@@ -168,8 +168,9 @@ async function handleSlash(session: Session, command: Command, ack: Ack, reject:
 		const error = await runBuiltin(session, found, space < 0 ? "" : text.slice(space + 1).trim());
 		return error ? reject(error) : ack({ ok: true });
 	}
-	if (found.source !== "extension") return session.startRound({ content: text, expand: true, text, ack, cue: false, peer: false });
-	session.pi.sendUserMessage(text, { expandPromptTemplates: true });
+	const opener = typeof command.deliveryId === "string" ? { delivery: command.deliveryId, cue: command.cue === true } : null;
+	if (found.source !== "extension") return session.startRound({ content: text, expand: true, text, id: opener?.delivery, ack, cue: opener?.cue === true, peer: false });
+	session.commanding.run({ opener }, () => session.pi.sendUserMessage(text, { expandPromptTemplates: true }));
 	ack({ ok: true });
 }
 
