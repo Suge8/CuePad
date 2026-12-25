@@ -153,7 +153,7 @@ struct NoticeCapsule: View {
         let label = HStack(spacing: Spacing.glyph) {
             Label { Text(notice.text).contentTransition(.opacity) } icon: {
                 Group {
-                    if let status = notice.status { StateDot(shown: SessionShown(status: status)) } else { Image(notice.tone.icon) }
+                    if let status = notice.status { StateDot(shown: SessionShown(status: status)) } else { Image(notice.tone.icon).readerHidden(true) }
                 }
                 .scaleEffect(landed || reduceMotion ? 1 : 0.6).opacity(landed ? 1 : 0)
             }
