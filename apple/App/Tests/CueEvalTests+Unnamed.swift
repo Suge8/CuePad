@@ -19,7 +19,7 @@ extension CueEvalTests {
             let file = try #require(rig.app.host.sessionFiles[id])
             try file.user(Self.whiteScreenAsk)
             try await rig.read(Self.whiteScreenAsk, in: id)
-            let filled = try await eventually(rig.store, { try $0.tasks(boundTo: id).first?.task }) { $0 != nil }
+            let filled = try await eventually(rig.store, { try $0.tasks(usedBy: id).first?.task }) { $0 != nil }
             let task = try #require(filled)
             try await rig.store.setTier(.full, of: id)
             let work = Working(task: task, session: session, file: file)
