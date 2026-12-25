@@ -16,7 +16,7 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
   public var role: Open<ChatRole>
   public var text: String
   public var at: Date
-  public var tools: Tools?
+  public internal(set) var storedTools: StoredTools?
   public var roundStartedAt: Date?
   public var question: String?
   public var shownText: ShownText?
@@ -39,7 +39,7 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
     self.role = .known(role)
     self.text = role == .machine ? MessageEnvelope.parse(text).map { MessageEnvelope.clipped($0, limit: Self.textLimit) } ?? Self.clipped(text) : Self.clipped(text)
     self.at = at
-    self.tools = tools
+    storedTools = tools.map(StoredTools.init)
     self.roundStartedAt = roundStartedAt
     self.deliveryID = deliveryID
     self.question = question
@@ -84,7 +84,7 @@ extension ChatMessage: Record {
   static let table = Table.piMessages
   static let columns = RecordColumns<ChatMessage>(
     .maintained("arrival", "INTEGER PRIMARY KEY AUTOINCREMENT"), .id(\.id, "UNIQUE"), .plain("sessionID", \.sessionID), .plain("seq", \.seq),
-    .plain("role", \.role), .encrypted("text", \.text), .plain("at", \.at), .encrypted("tools", \.tools),
+    .plain("role", \.role), .encrypted("text", \.text), .plain("at", \.at), .encrypted("tools", \.storedTools),
     .plain("roundStartedAt", \.roundStartedAt), .plain("deliveryID", \.deliveryID), .plain("createdAt", \.createdAt),
     .plain("modifiedAt", \.modifiedAt), .encrypted("question", \.question), .encrypted("shownText", \.shownText),
   )
@@ -95,7 +95,7 @@ extension ChatMessage: Record {
     role = row[\.role]
     text = row[\.text]
     at = row[\.at]
-    tools = row[\.tools]
+    storedTools = row[\.storedTools]
     roundStartedAt = row[\.roundStartedAt]
     deliveryID = row[\.deliveryID]
     createdAt = row[\.createdAt]
@@ -105,6 +105,11 @@ extension ChatMessage: Record {
   }
 
   public var shown: String { shownText?.text ?? text }
+
+  public internal(set) var tools: Tools? {
+    get { storedTools?.value }
+    set { storedTools = newValue.map(StoredTools.init) }
+  }
 }
 
 extension ChatMessage {
@@ -117,6 +122,18 @@ extension ChatMessage {
 }
 
 extension ChatMessage {
+  public struct StoredTools: ColumnValue, Equatable, Sendable {
+    private let stored: String
+
+    public var value: Tools? { Tools(stored: stored) }
+
+    init(_ tools: Tools) { stored = tools.stored }
+
+    static var sqlType: String { String.sqlType }
+    var sqlValue: SQLValue { stored.sqlValue }
+    init?(column: SQLValue) { guard let stored = String(column: column) else { return nil }; self.stored = stored }
+  }
+
   public struct Tools: StoredJSON, Equatable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Sendable {
       case edit, command, read, search, other

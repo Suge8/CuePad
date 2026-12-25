@@ -14,6 +14,8 @@ import os
 ///   直到画面第一次变（画面的变化看窗口图层树里看得见的层，见 `TurnLog`）；CPU 时间不随机器忙闲变，墙钟会。
 /// - **合计、最重一圈、指令数**：动作后 800ms 里主线程 CPU 的总数与最重的一圈（点击回合小而合计大，是活被挪到了后面的帧里，不是没了）；进程执行的指令数（百万）不随机器忙闲变，前后对比以它为准。两端同一份探针与键名（`Probes.swift`）。
 /// - **掉帧**：动作后 800ms 内窗口 display link 相邻两次回调间隔超过 1.5 帧的次数与最长一次（毫秒）。
+/// 打开长对话、长对话返回、别处出字、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）；
+/// 出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令；别处出字是停在这一条、另一个会话（atlas）在出字。上翻量 `ChatScrollBench`。
 /// 默认在后台量：指令数照样能前后对比，帧与掉帧偏乐观（前台才有玻璃等实际合成）。和预算比要在前台量（`-CuePadForeground YES`，见 `DebugForeground`），
 /// 每行的 `foreground` 记这次在不在前台；量完退出，退出时把前台还回去。
 enum InteractionBench {
@@ -82,9 +84,12 @@ enum InteractionBench {
         let projects = (workspace.catalog?.projects ?? []).map(\.id)
         let sessions = try await store.sessionPage(SessionQuery(limit: 3)).items.map(\.state.sessionID)
         func step(_ name: String, _ action: () -> Void) async {
+            await step(name, action, until: { await Task.wait(for: Self.window) })
+        }
+        func step(_ name: String, _ action: () -> Void, until done: () async -> Void) async {
             if let only, !only.contains(name) { return }
             let interval = Self.signposter.beginInterval("交互", id: Self.signposter.makeSignpostID(), "\(name, privacy: .public)")
-            var row = await measure(name, in: view, action)
+            var row = await measure(name, in: view, action, until: done)
             Self.signposter.endInterval("交互", interval)
             row["foreground"] = foreground
             row["freezes"] = PerfProbe.freezes(workspace.services.diagnostics)
@@ -116,6 +121,22 @@ enum InteractionBench {
             }
         }
         for id in sessions.prefix(2) { await step("会话页") { workspace.show(.session(id)) } }
+        if let chat = DebugScene.args.session {
+            for _ in 0..<2 {
+                await step("打开长对话") { workspace.show(.session(chat)) }
+                await step("长对话返回") { workspace.show(.progress) }
+            }
+            if only?.contains("别处出字") ?? true {
+                workspace.show(.session(chat))
+                await Task.wait(for: .seconds(2))
+                await step("别处出字", {}, until: { await DebugScene.stream("atlas", rounds: 3, store: store) })
+            }
+            if only?.contains("流式出字") ?? true {
+                workspace.show(.session(chat))
+                await Task.wait(for: .seconds(2))
+                await step("流式出字", {}, until: { await DebugScene.stream(chat, rounds: 3, store: store) })
+            }
+        }
         let longest = try await store.sessionPage(SessionQuery(id: SessionState.recordID(sessionID: PerfLibrary.longestChat))).items.first
         if let id = longest?.state.sessionID ?? sessions.first, only.map({ $0.contains("发送·会话页") }) ?? true {
             workspace.show(.session(id))
@@ -220,14 +241,19 @@ enum InteractionBench {
         return view.subviews.flatMap(textViews)
     }
 
-    static func measure(_ name: String, in view: NSView, _ action: () -> Void) async -> [String: Any] {
+    private static let window: Duration = .milliseconds(800)
+
+    static func measure(
+        _ name: String, in view: NSView, _ action: () -> Void, until done: () async -> Void = { await Task.wait(for: window) }
+    ) async -> [String: Any] {
         await Task.wait(for: .milliseconds(900))
         let recorder = FrameRecorder()
         recorder.start(in: view)
         let instructions = instructionsMillions()
         turns.begin(CACurrentMediaTime(), root: root(of: view))
         action()
-        return await finish(name, instructions: instructions, recorder: recorder)
+        await done()
+        return finish(name, instructions: instructions, recorder: recorder)
     }
 
     private static func measureClick(_ name: String, at point: CGPoint, in view: NSView) async -> [String: Any]? {
@@ -258,7 +284,8 @@ enum InteractionBench {
             _ = recorder.stop()
             return nil
         }
-        return await finish(name, instructions: instructions, recorder: recorder)
+        await Task.wait(for: window)
+        return finish(name, instructions: instructions, recorder: recorder)
     }
 
     private static let clickLimit: Duration = .seconds(10)
@@ -282,10 +309,10 @@ enum InteractionBench {
 
     private static let titleInset: CGFloat = 30
 
-    private static func finish(_ name: String, instructions: Double, recorder: FrameRecorder) async -> [String: Any] {
-        await Task.wait(for: .milliseconds(800))
+    private static func finish(_ name: String, instructions: Double, recorder: FrameRecorder) -> [String: Any] {
         var row = TurnLog.metrics(turns.finish(), instructions: instructions, frames: recorder.stop())
         row["name"] = name
+        row["footprintMB"] = footprintMB()
         row["budgetClickMs"] = budgets[name]?.clickMs ?? 0
         row["budgetHitches"] = budgets[name]?.hitches ?? 0
         return row

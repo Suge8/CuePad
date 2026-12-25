@@ -7,7 +7,7 @@ import QuartzCore
 /// 指标：主线程每圈 CPU（≥0.2ms 的圈）的 p50/p90/p99（毫秒；144Hz 一帧 6.9ms）、超 6.9ms 与 16ms 的圈数、总 CPU、进程指令数（百万，前后对比以它为准）、
 /// `movedPx`（为 0 说明没滚动起来，数字作废）、`events` 与 `delivered`（应投与实际投出的事件数，不等时这一组的工作量和别组不同，数字作废）；前台时还有 display link 掉帧。
 /// 别人在编译时 CPU 时间会被拖歪，指令数基本不动；热身时排开多少条随时机略变，要排除它就把初始排开的条数固定成同一个值再比（同值下三遍指令数相差不到 1%）。
-/// 跑法：`-CuePadDemo YES -CuePadLongChat YES -CuePadScene session -CuePadSession marathon -CuePadWindowSize 1440x900 -CuePadOffscreen YES`（Cue 页把后两项场景换成 `-CuePadScene cue`），
+/// 跑法：`xc.sh perf scroll mac`；要自己起实例时 `-CuePadDemo YES -CuePadLongChat YES -CuePadScene session -CuePadSession marathon -CuePadWindowSize 1440x900 -CuePadOffscreen YES`（Cue 页把后两项场景换成 `-CuePadScene cue`），
 /// 本机构建怎么起都在后台；Time Profiler 按这次启动的 PID `--attach`。
 /// 默认不碰真实指针、不把窗口调到前台、不向系统发事件，配 `-CuePadOffscreen YES` 在屏幕外跑：直接挪滚动视图的裁剪区原点（不经 AppKit 的滚轮事件与动画，
 /// 那条路靠 display link，屏幕外不走），补发 `willStartLiveScroll` 与 `didEndLiveScroll` 两个通知（滚动区据此知道"用户在滚"）。屏幕外量不到：滚轮事件与动画那一段、
@@ -153,6 +153,7 @@ enum ChatScrollBench {
             let cpu = log.log.map { min($0.cpu, $0.dur) * 1000 }.filter { $0 >= 0.2 }.sorted()
             func percentile(_ p: Double) -> Double { cpu.isEmpty ? 0 : (cpu[min(cpu.count - 1, Int(Double(cpu.count) * p))] * 100).rounded() / 100 }
             row["set"] = gesture.name
+            row["footprintMB"] = footprintMB()
             row["turns"] = cpu.count
             row["p50"] = percentile(0.5)
             row["p90"] = percentile(0.9)
