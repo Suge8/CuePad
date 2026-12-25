@@ -68,6 +68,40 @@ struct SyncAccountTests {
     }
 
     @Test
+    func 一次请求回没登录而账号还在_自己再认一次接着传() async throws {
+        let app = start()
+        let (services, workspace) = (app.services!, Workspace(services: app.services))
+        try await eventually("连上") { services.syncing.state.status == .idle }
+        let refused = Mutex(false)
+        await cloud.inject(pageSize: .max) { request in
+            guard case .upload = request, refused.withLock({ was in defer { was = true }; return !was }) else { return nil }
+            return .refused(CKError(.notAuthenticated))
+        }
+        let card = try await workspace.createCard(body: "凭据短暂失效时记的", in: Project.defaultID)
+        try await eventually("传出") { await cloud.saved.contains(name(card)) }
+        try await eventually("回到已同步") { services.syncing.state.status == .idle }
+    }
+
+    @Test
+    func 登出后通知没到_请求先碰到没登录_照样提示登录_登上后传出() async throws {
+        let app = start()
+        let (services, workspace) = (app.services!, Workspace(services: app.services))
+        try await eventually("连上") { services.syncing.state.status == .idle }
+        await cloud.setAccount(.noAccount)
+        await cloud.inject(pageSize: .max) { _ in .refused(CKError(.notAuthenticated)) }
+        let card = try await workspace.createCard(body: "登出后记的", in: Project.defaultID)
+        try await eventually("提示登录") { services.syncing.state.status == .noAccount }
+        await services.syncing.syncNow()
+        await quietPeriod(.seconds(2.5))
+        #expect(services.syncing.state.status == .noAccount, "提示留着")
+
+        await cloud.inject(pageSize: .max) { _ in nil }
+        await cloud.setAccount(.available)
+        accountChanges.post(name: .CKAccountChanged, object: nil)
+        try await eventually("登上后传出") { await cloud.saved.contains(name(card)) }
+    }
+
+    @Test
     func 关着时换了账号_再打开就等你决定_决定前不传() async throws {
         let app = start()
         let before = try await Workspace(services: app.services).createCard(body: "换账号前记的", in: Project.defaultID)
@@ -234,6 +268,23 @@ struct SyncAccountTests {
         try await eventually("到点") { throttle.isOver }
         #expect(throttle.early == [], "到点前到了服务器的请求")
         if pullFirst { try await eventually("订阅照新开关改好") { Set(await cloud.alertSubscriptions.keys) != before } }
+    }
+
+    @Test
+    func 停在账号换了时在系统设置里登回原来的_通知没到_回到前台自己接着传() async throws {
+        let app = start()
+        let (services, workspace) = (app.services!, Workspace(services: app.services))
+        let synced = try await workspace.createCard(body: "同步过的", in: Project.defaultID)
+        try await eventually("传上去") { await cloud.saved.contains(name(synced)) }
+        await cloud.signIn("另一个账号")
+        accountChanges.post(name: .CKAccountChanged, object: nil)
+        try await eventually("要你决定") { services.syncing.state.status == .needsDecision(.accountSwitched) }
+        let waiting = try await workspace.createCard(body: "停着时记的", in: Project.defaultID)
+
+        await cloud.signIn("simulated")
+        await services.handleActivation()
+        try await eventually("接着传") { await cloud.saved.contains(name(waiting)) }
+        try await eventually("回到已同步") { services.syncing.state.status == .idle }
     }
 
     @Test

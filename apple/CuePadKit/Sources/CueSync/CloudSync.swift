@@ -130,7 +130,10 @@ public actor CloudSync {
   }
 
   public func start() async {
-    await stopping?.value
+    let last = stopping
+    await last?.value
+    // 等的途中别处又停了一次：由那边决定
+    guard stopping == last else { return }
     if case .running = phase { return }
     let generation = SyncGeneration()
     var run = Run(generation: generation, cloud: connect(), foreground: foreground)
@@ -139,7 +142,7 @@ public actor CloudSync {
     await coordinator.loadToken()
     guard !generation.isOver else { return }
     let due = coordinator.retryDue.stream(), scanOwed = coordinator.scanOwed.stream(), network = NetworkReturns.stream()
-    let accountChanged = accountChanges.notifications(named: .CKAccountChanged), lapses = run.gate.lapses
+    let accountChanged = accountChanges.notifications(named: .CKAccountChanged), lapses = run.gate.lapses, doubts = coordinator.accountDoubts.stream()
     run.watchers = [
       Task { [coordinator] in
         for await _ in network {
@@ -151,7 +154,10 @@ public actor CloudSync {
       Task { for await _ in due { await self.parts?.puller.due() } },
       Task { for await _ in scanOwed { _ = try? await self.parts?.puller.pull() } },
       Task { [weak self] in
-        for await _ in accountChanged { await self?.recheck(generation) }
+        for await _ in accountChanged { await self?.recheck(generation, notified: true) }
+      },
+      Task { [weak self] in
+        for await _ in doubts { await self?.startCheck(generation) }
       },
       Task { [weak self] in
         for await _ in lapses { await self?.recheckIfLapsed(generation) }
@@ -184,7 +190,9 @@ public actor CloudSync {
     spawn(generation) { await self.ensureAlertSubscriptions(generation) }
   }
 
-  private func stop(becoming next: Phase) async {
+  /// 交回停完时是不是还归这一次：途中别处又停了一次（`stop`、`resolve`、`eraseEverything`）的，接下来由那边决定。
+  @discardableResult
+  private func stop(becoming next: Phase) async -> Bool {
     let run = running
     run?.generation.end()
     phase = next
@@ -207,6 +215,7 @@ public actor CloudSync {
     }
     stopping = teardown
     await teardown.value
+    return stopping == teardown
   }
 
   @discardableResult
@@ -286,6 +295,16 @@ public actor CloudSync {
       throw EraseInterrupted(reached: reached, underlying: error)
     }
     await restartAfterResolving()
+  }
+
+  /// 登回了原来的账号：换账号前后发出的请求可能落在另一个账号，答复晚到也不能记账，所以整轮停掉再重来，拉一次把停着时别处写的收回来。
+  func startOver(_ generation: SyncGeneration) async {
+    guard running?.generation === generation, await stop(becoming: .resolving) else { return }
+    let mine = stopping
+    await coordinator.returned()
+    guard stopping == mine else { return }
+    await restartAfterResolving()
+    _ = try? await syncNow()
   }
 
   /// 现在登着的还是 `known` 那个账号才往下走，返回它；`known` 是 nil：这台还没记过账号，就认现在这个。换了的不是这台的，不删；接着同步时会认出来、停下等决定。

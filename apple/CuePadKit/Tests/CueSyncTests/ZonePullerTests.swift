@@ -145,7 +145,7 @@ import Testing
   @Test func aPageThatWasNotAppliedDoesNotMoveTheToken() async throws {
     let gate = AccountGate()
     await rig.coordinator.use(gate)
-    await rig.coordinator.account("user-a", from: gate.begin(closing: false))
+    _ = await rig.coordinator.account("user-a", from: gate.begin(closing: false))
     try await store.setSyncState(ZonePuller.tokenKey, Data("t0".utf8))
     try await store.setSyncState(SyncCoordinator.pulledFieldsKey, SyncCoordinator.encode(SyncCoordinator.syncedFields))
     let fresh = remoteRecord(.cards, cardFields(body: "别处新建", modifiedAt: 2_000))
@@ -182,7 +182,7 @@ import Testing
       self.gate = gate
     }
     func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
-      await coordinator.account("user-b", from: gate.begin(closing: false))
+      _ = await coordinator.account("user-b", from: gate.begin(closing: false))
       return page
     }
     func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { [] }

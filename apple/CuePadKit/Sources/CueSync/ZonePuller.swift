@@ -18,7 +18,8 @@ actor ZonePuller {
   /// - 停下等用户决定：决定之后是新的一代，这一个不再发。
   private var owed = false
   private var backoff = Backoff()
-  private var retry: (at: ContinuousClock.Instant, timer: Task<Void, Never>)?
+  /// `doubted`：请求说账号不可用才排的。为它再认的那次说能用不算好了（请求照样会回同样的错），认好也不提前拉（`due`）。
+  private(set) var retry: (at: ContinuousClock.Instant, doubted: Bool, timer: Task<Void, Never>)?
 
   init(source: any ZoneChangeSource, coordinator: SyncCoordinator, generation: SyncGeneration = SyncGeneration()) {
     self.source = source
@@ -88,7 +89,8 @@ actor ZonePuller {
       if !(error is SyncPaused) {
         let fault = await coordinator.failed(error)
         if fault.isWait || fault.retryAfter != nil { await coordinator.hold(fault, waiting: true) }
-        retryLater()
+        // 每排一次才再认一次：按节奏拉的，不每拉一次就认一次
+        if retryLater(doubted: fault.accountDoubted), fault.accountDoubted { await coordinator.doubtAccount() }
       }
       throw error
     }
@@ -105,16 +107,19 @@ actor ZonePuller {
   }
 
   /// 已排的不比这次的上限晚就不动：手机按节奏每几秒拉一次，每次失败都推后就总到不了点。没网时网络回来会叫（`networkReturned`），退避放长。
-  private func retryLater() {
+  /// 交回这次排没排。
+  @discardableResult
+  private func retryLater(doubted: Bool = false) -> Bool {
     let cap = NetworkReturns.isOnline ? Backoff.waitingCap : Backoff.longestCap
-    if let retry, retry.at <= .now + cap { return }
-    retry(at: .now + backoff.next(cap: cap))
+    if let retry, retry.at <= .now + cap { return false }
+    retry(at: .now + backoff.next(cap: cap), doubted: doubted)
+    return true
   }
 
-  private func retry(at: ContinuousClock.Instant) {
+  private func retry(at: ContinuousClock.Instant, doubted: Bool = false) {
     guard !generation.isOver else { return }
     retry?.timer.cancel()
-    retry = (at, Task { [weak self] in
+    retry = (at, doubted, Task { [weak self] in
       guard (try? await Task.sleep(until: at, clock: .continuous)) != nil else { return }
       await self?.retryNow()
     })
@@ -131,7 +136,7 @@ actor ZonePuller {
   }
 
   func due() async {
-    guard owed else { return }
+    guard owed, retry?.doubted != true else { return }
     _ = try? await pull()
   }
 

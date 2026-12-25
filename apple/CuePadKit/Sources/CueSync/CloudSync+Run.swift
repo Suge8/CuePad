@@ -11,6 +11,8 @@ extension CloudSync {
     let gate: AccountGate
     var link = Link.unconfirmed
     var account = Account.idle
+    /// 系统说账号变了，之后还没有一次认下账号
+    var notified = false
     var backoff = Backoff()
     var watchers: [Task<Void, Never>] = []
     var background: [UUID: Task<Void, Never>] = [:]

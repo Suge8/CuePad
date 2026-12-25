@@ -71,7 +71,12 @@ extension SyncCoordinator {
       case .rejected: now + Self.rejectedPause
       }
     setHold(Hold(until: max(until, notBefore), fault: fault, notBefore: notBefore))
+    // 先按住再去认：认好了会叫各路接着走，没按住就当场又发、又回同样的错，没完没了
+    if fault.accountDoubted { doubtAccount() }
   }
+
+  /// 请求说账号不可用：再认一次。
+  func doubtAccount() { if !stopped { accountDoubts.yield(()) } }
 
   func holdFiles(_ error: any Error) {
     if facts.filesHeldUntil == nil { Self.syncLog.notice("iCloud 空间不足，文件先不上传：\(error.brief, privacy: .public)") }
@@ -97,6 +102,9 @@ extension SyncCoordinator {
     guard let hold = facts.holding, ContinuousClock.now < hold.notBefore else { return release() }
     setHold(Hold(until: hold.notBefore, fault: hold.fault, notBefore: hold.notBefore))
   }
+
+  /// 账号有了请求之外的新答案（登出了、系统通知账号变了之后认好的），不再为之前的疑问按住。请求失败引来的那次认好不算：它没说明请求会成。
+  func accountSettled() { if facts.holding?.fault.accountDoubted == true { progressed() } }
 
   func connected() {
     guard let hold = facts.holding, hold.fault.isOffline else { return }

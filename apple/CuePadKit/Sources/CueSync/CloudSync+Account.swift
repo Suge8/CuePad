@@ -27,8 +27,10 @@ extension CloudSync {
     return false
   }
 
-  func recheck(_ generation: SyncGeneration) {
+  /// `notified`：系统说账号变了才认的。
+  func recheck(_ generation: SyncGeneration, notified: Bool = false) {
     let wasConnected = connected
+    if notified { update(generation) { $0.notified = true } }
     guard let task = startCheck(generation) else { return }
     spawn(generation) {
       guard await task.value else { return }
@@ -42,7 +44,7 @@ extension CloudSync {
     spawn(generation) { _ = try? await puller.pull() }
   }
 
-  /// 回到前台（App 的唯一入口）：等着按退避再认的当场再认。iOS 上没登录、受限的也再认；在认的那次是离开太久之前发出的也作废另认（答复是挂起前的账号，或一直不回），
+  /// 回到前台（App 的唯一入口）：等着按退避再认的当场再认。iOS 上没登录、受限、停下等决定的也再认（换错的账号可能已换回来）；在认的那次是离开太久之前发出的也作废另认（答复是挂起前的账号，或一直不回），
   /// 回来之后才发出的（回前台那一声之后、变活跃之前别处用云起的）照常等它；
   /// 连着的认下的账号过期了（`AccountGate`，离开前台超过 `Foreground.lapse`）就当场认，不等头一次用云：
   /// App 被挂起期间换的账号，回来时补发的 `CKAccountChanged` 与别的活谁先谁后不定，不认就会把挂起前没传出去的传进新账号。
@@ -65,10 +67,10 @@ extension CloudSync {
     switch (run.account, trigger) {
     case (.waiting(.retry), _): recheck(generation)
     case (.idle, .activated) where run.gate.current == .lapsed: recheck(generation)
-    case (.waiting(.accountChange), .activated):
+    case (.waiting(.accountChange), .activated), (.waiting(.paused), .activated):
       if Self.missesAccountChangesWhileInBackground { recheck(generation) }
     case (.checking, .activated) where run.gate.checkingSinceLapse: recheck(generation)
-    case (.waiting(.accountChange), .networkReturned), (.waiting(.paused), _), (.idle, _), (.checking, _): break
+    case (.waiting(.accountChange), .networkReturned), (.waiting(.paused), .networkReturned), (.idle, _), (.checking, _): break
     }
   }
 
@@ -96,6 +98,7 @@ extension CloudSync {
   func isLatest(_ check: AccountGate.Check) -> Bool { running?.gate.admits(check) == true }
 
   func checkAccount(_ check: AccountGate.Check, _ cloud: any SyncCloud, _ generation: SyncGeneration) async -> Bool {
+    let returned: Bool
     do {
       let status = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountStatus() }
       await coordinator.accountStatus(status, from: check)
@@ -105,7 +108,7 @@ extension CloudSync {
       default: return await conclude(check, generation, .retry)
       }
       let name = try await withDeadline(RequestLimits.request, timing: coordinator.store.timing) { try await cloud.accountName() }
-      await coordinator.account(name, from: check)
+      returned = await coordinator.account(name, from: check)
     } catch {
       guard isLatest(check) else { return false }
       if running?.backoff.isFresh == true { Self.log.notice("认 iCloud 账号失败，按退避再认：\(error.brief, privacy: .public)") }
@@ -113,7 +116,12 @@ extension CloudSync {
       return await conclude(check, generation, .retry)
     }
     guard isLatest(check) else { return false }
-    guard await !coordinator.stopped else { return await conclude(check, generation, .paused) }
+    guard await !coordinator.stopped else {
+      await conclude(check, generation, .paused)
+      // 另起任务：停掉这一轮要等认账号的这次收尾，在这里等就是等自己
+      if returned { Task { await self.startOver(generation) } }
+      return false
+    }
     if connected {
       guard await conclude(check, generation, .confirmed) else { return false }
       // 认的那阵闸门关着（`AccountGate.begin(closing:)`），被挡下的上传、文件与欠着的拉取照等待结束接着走
@@ -137,6 +145,7 @@ extension CloudSync {
 
   @discardableResult
   private func conclude(_ check: AccountGate.Check, _ generation: SyncGeneration, _ outcome: Outcome) async -> Bool {
+    var settled = false
     let concluded = update(generation) { run -> Bool in
       guard run.gate.end(check, verdict: run.isConnected ? (outcome == .confirmed ? .open : .unconfirmed) : nil, confirmed: outcome == .confirmed)
       else { return false }
@@ -145,6 +154,7 @@ extension CloudSync {
         if !run.backoff.isFresh { Self.log.notice("认好 iCloud 账号") }
         run.backoff.reset()
         run.account = outcome == .confirmed ? .idle : .waiting(.paused)
+        if outcome == .confirmed { (settled, run.notified) = (run.notified, false) }
       case .accountChange:
         run.account = .waiting(.accountChange)
       case .retry:
@@ -160,6 +170,7 @@ extension CloudSync {
     }
     guard concluded == true else { return false }
     accountChecks.yield(())
+    if settled { await coordinator.accountSettled() }
     await coordinator.gateChanged()
     return outcome == .confirmed
   }
