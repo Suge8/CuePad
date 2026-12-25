@@ -54,7 +54,7 @@ A project with no folder gets `~/CuePad/<project name>` the first time work star
 
 ## The `cuepad` command
 
-Settings › This Mac › "cuepad command" makes a link, `~/.local/bin/cuepad`, to the tool inside the app. It needs no admin rights. If `~/.local/bin` is not in your PATH, the row says so, and "Copy command" copies `export PATH="$HOME/.local/bin:$PATH"` for your shell config. "Remove what CuePad installed" takes the link away. Sessions CuePad starts already get the full path in their instructions. Open the app once before you use the command, because it reads and writes the app's library.
+Settings › Agent › "cuepad command" makes a link, `~/.local/bin/cuepad`, to the tool inside the app. It needs no admin rights. If `~/.local/bin` is not in your PATH, the row says so, and "Copy command" copies `export PATH="$HOME/.local/bin:$PATH"` for your shell config. Settings › This Mac › "Remove what CuePad installed" takes the link away. Sessions CuePad starts already get the full path in their instructions. Open the app once before you use the command, because it reads and writes the app's library.
 
 Inside a project's folder, commands see only that project. `--project <name>` picks another and `--all-projects` lifts the limit. Add `--json` for scripts. `cuepad --help` lists everything.
 
@@ -87,7 +87,7 @@ cuepad live 5173
 **The phone doesn't show it.** Check in this order.
 
 1. Both devices use the same iCloud account, and CuePad is turned on under Apps Using iCloud.
-2. Settings › iCloud sync, on each device, says what is happening: "Synced", "Syncing…" or "Not syncing" with a reason. "Sync now" retries. Offline, your changes are kept and upload once connected. "Another device is on a newer version. Update this one to keep syncing."
+2. Settings › My data › "iCloud sync", on each device, says what is happening: "Synced", "Syncing…" or "Not syncing" with a reason. "Sync now" retries. Offline, your changes are kept and upload once connected. "Another device is on a newer version. Update this one to keep syncing."
 3. "N records didn't sync": press "View" for the reason of each one and whether it retries.
 4. "Sync paused: needs your call" means iCloud was emptied (from another device or in iCloud settings) or the iCloud account changed. Everything on this device is kept. Press "Resolve…" to choose.
 5. CuePad must be open on the Mac, and Settings › This Mac › "Allow remote control" must be on (it is by default). When it is off, the phone can look but not act.
