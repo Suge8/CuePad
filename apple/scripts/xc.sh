@@ -103,17 +103,15 @@ case "$cmd" in
     "$shaders" "${shader_sources[@]}"
     # Kit 的 macOS 构建（CueBridge、命令行工具只在这里编到）与 iOS 编译产物目录不同，并行跑
     kit_build & kit=$!
-    wmo_build & wmo=$!
     release_build mac & release=$!
     release_build ios & release_ios=$!
     status=0
     if xcd all; then python3 "$APPLE_DIR/scripts/strings.py" check || status=$?; else status=$?; fi
     wait "$kit" || status=$?
-    wait "$wmo" || status=$?
     wait "$release" || status=$?
     wait "$release_ios" || status=$?
-    # shellcheck disable=SC2031 # 读外层的 iOS 产物目录：整模块那一段在子 shell 里换了 DERIVED 与 platform
-    no_warnings "$DERIVED/warnings-$platform" || status=1
+    # shellcheck disable=SC2031 # 读外层的 iOS 产物目录：不带 DEBUG 的两段在子 shell 里换了 DERIVED 与 platform
+    no_warnings "$APPLE_DIR/CuePadKit/.build/warnings" "$APPLE_DIR/.derived-release/warnings-mac" "$APPLE_DIR/.derived-release-ios/warnings-ios" "$DERIVED/warnings-$platform" || status=1
     exit $status ;;
   build) xcd all; sign_development ;;
   build-perf) built "$DERIVED/build-key-$platform" "$app" all xcb -quiet build ;;
