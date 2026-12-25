@@ -2977,6 +2977,22 @@
         }
       }
     },
+    "App 开着时的横幅也归它管" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Covers banners while the app is open, too"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 开着时的横幅也归它管"
+          }
+        }
+      }
+    },
     "App 移动过，链接失效了" : {
       "localizations" : {
         "en" : {

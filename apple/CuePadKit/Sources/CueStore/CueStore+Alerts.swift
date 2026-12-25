@@ -3,6 +3,13 @@ import Foundation
 public enum AlertSubject: Hashable, Sendable {
   case session(UUID, AlertKind)
   case cue
+
+  public var kind: AlertKind {
+    switch self {
+    case .session(_, let kind): kind
+    case .cue: .waitingForUser
+    }
+  }
 }
 
 public enum AlertPush: RawRepresentable, Hashable, Sendable {
@@ -28,7 +35,7 @@ extension CueStore {
   /// （不另弹：那台 Mac 只响一声，别的 Mac 不出声，手机只被叫醒去拉）；其余 `.alert`，弹出来
   public func reach(_ subject: AlertSubject) throws -> AlertPush? {
     switch subject {
-    case .cue: try watchedOnMac(\.cue) ? .wake : .alert(.waitingForUser)
+    case .cue: try watchedOnMac(\.cue) ? .wake : .alert(subject.kind)
     case .session(let id, let alert): try find(SessionState.self, id).flatMap { try push(alert, $0) }
     }
   }

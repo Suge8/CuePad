@@ -6,6 +6,7 @@ import AppKit
 
 /// 三端同一组：上面一行是能不能收（Mac 是系统通知的权限，手机与 iPad 是锁屏推送开没开通：权限、向系统注册、向 iCloud 登记），
 /// 下面两类提示各一个开关。Mac 的开关只管这台；手机与 iPad 的推送是 iCloud 的订阅、同一个账号共用，开关也共用（`CueStore.pushAlertsMuted`）。
+/// 关着的那一类整条不到，App 开着时的横幅与声音也没有（`AppServices.reach`）。
 struct NotificationRows: View {
     let alerts: AlertCenter
     @Environment(AppServices.self) private var services
@@ -42,6 +43,7 @@ struct NotificationRows: View {
             SettingBubble(title: title) {
                 Text(verbatim: String(localized: note))
                 #if os(iOS)
+                Text(verbatim: String(localized: "App 开着时的横幅也归它管"))
                 Text(verbatim: String(localized: "手机与 iPad 共用这个开关：推送经你的 iCloud 发来，同一个账号的一起收"))
                 #endif
             }

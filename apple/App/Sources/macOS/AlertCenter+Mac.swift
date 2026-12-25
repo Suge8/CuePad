@@ -20,8 +20,8 @@ extension AlertCenter: CueNotifying {
     enum Reach { case ring, banner }
 
     func reach(_ route: AlertRoute) async -> Reach? {
-        guard let kind = route.kind, let subject = route.subject else { return .banner }
-        guard let services = workspace?.services, services.settings.alerts[kind] else { return nil }
+        guard let subject = route.subject else { return .banner }
+        guard let services = workspace?.services else { return nil }
         return switch await services.reach(subject) {
         case .alert: .banner
         case .wake: watches(subject, services.viewer.viewing) ? .ring : nil

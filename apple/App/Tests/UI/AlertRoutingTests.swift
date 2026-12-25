@@ -79,6 +79,37 @@ struct AlertRoutingTests {
 
     #if os(iOS)
 
+    /// 同 Mac：关着的那一类整条不到，连 App 开着时的横幅与声音；另一类照常。Cue 的急事归「等你回答时」。
+    @Test func 关了等你回答的提醒_App开着时不弹它的横幅_有新回复的照弹() async throws {
+        let store = app.services.store, recorder = StateRecorder(store: store, hostID: "mac-a", bootID: TestBoot.id)
+        try await store.recordMacPresence(host: "mac-a", bootID: TestBoot.id) { true }
+        try await store.setPushAlerts(.waitingForUser, on: false)
+        for id in ["atlas", "bravo"] { try await recorder.update(sessionID: id, state: .thinking, title: id, turnStartedAt: .now) }
+        app.services.start()
+        let window = try ShownWindow(IOSRoot(services: app.services).environment(alertCenter()))
+        defer { window.close() }
+        func banner(_ words: String) throws -> Bool { try window.text().filter { $0 != " " }.contains(words) }
+        try await eventually("两条都在跑") { app.services.sessionFeed.live.count == 2 }
+        await quietPeriod(.milliseconds(500))
+
+        try await recorder.update(sessionID: "atlas", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "合并吗？"))
+        for _ in 0..<6 {
+            #expect(try !banner("atlas等你回答"))
+            await quietPeriod(.milliseconds(200))
+        }
+        #expect(await app.services.reach(.cue) == nil, "Cue 的急事同一个开关")
+
+        try await recorder.update(sessionID: "bravo", state: .settled)
+        try await store.writeTranscript(SessionTranscript(sessionID: "bravo", messages: [], recap: Recap(lastPrompt: "修首页", lastReply: "修好了", answeredAt: .now)))
+        try await eventually("另一类照弹") { try banner("bravo新回复") }
+
+        try await store.setPushAlerts(.waitingForUser, on: true)
+        try await recorder.update(sessionID: "atlas", state: .thinking)
+        await quietPeriod(.milliseconds(500))
+        try await recorder.update(sessionID: "atlas", state: .waitingForUser, question: Question(promptID: "q", kind: .confirm, text: "发布吗？"))
+        try await eventually("开回来就照弹") { try banner("atlas等你回答") }
+    }
+
     @Test func 已在看的会话_点它的通知不重复推入() async throws {
         let id = UUID()
         let seed = SessionState(
