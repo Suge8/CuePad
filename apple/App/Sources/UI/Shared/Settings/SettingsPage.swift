@@ -7,32 +7,34 @@ struct SettingsPage: View {
     @State private var wide = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: Spacing.part) {
-                CueHero(model: cue, wide: wide)
-                SettingsColumns(wide: wide) { groups }
-                SettingsFooter()
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(spacing: Spacing.part) {
+                    CueHero(model: cue, wide: wide)
+                    SettingsColumns(wide: wide) { groups(scroll) }
+                    SettingsFooter()
+                }
+                .cueSettings(cue)
+                .frame(maxWidth: wide ? SettingsLayout.twoColumns : SettingsLayout.oneColumn)
+                .padding(.horizontal, Spacing.page)
+                .frame(maxWidth: .infinity)
             }
-            .cueSettings(cue)
-            .frame(maxWidth: wide ? SettingsLayout.twoColumns : SettingsLayout.oneColumn)
-            .padding(.horizontal, Spacing.page)
-            .padding(.bottom, Spacing.section)
-            .frame(maxWidth: .infinity)
+            .contentMargins(.bottom, Spacing.section, for: .scrollContent)
+            .defaultScrollAnchor(DebugHooks.settingsBottom ? .bottom : nil)
+            .defaultScrollAnchor(DebugHooks.settingsBottom ? .bottom : nil, for: .sizeChanges)
+            .onGeometryChange(for: Bool.self) { $0.size.width >= SettingsLayout.wideFrom } action: { wide = $0 }
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            .floatingHeader("设置")
+            #else
+            .safeAreaPadding(.top, Bars.contentGap)
+            .underGlass()
+            #endif
         }
-        .defaultScrollAnchor(DebugHooks.settingsBottom ? .bottom : nil)
-        .defaultScrollAnchor(DebugHooks.settingsBottom ? .bottom : nil, for: .sizeChanges)
-        .onGeometryChange(for: Bool.self) { $0.size.width >= SettingsLayout.wideFrom } action: { wide = $0 }
-        #if os(iOS)
-        .scrollDismissesKeyboard(.interactively)
-        .floatingHeader("设置")
-        #else
-        .safeAreaPadding(.top, Bars.contentGap)
-        .underGlass()
-        #endif
     }
 
     /// 写的先后就是窄处从上到下的先后；宽处标了 `trailingColumn` 的在右。
-    @ViewBuilder private var groups: some View {
+    @ViewBuilder private func groups(_ scroll: ScrollViewProxy) -> some View {
         SettingsGroup(title: "打电话", icon: .call) { CallRows(model: cue) }
         #if os(macOS)
         SettingsGroup(title: .verbatim("Agent"), icon: .agent) {
@@ -63,8 +65,9 @@ struct SettingsPage: View {
         #endif
         SettingsGroup(title: "我的数据", icon: .synced) {
             SyncRows()
-            MyDataRows()
+            MyDataRows(scroll: scroll)
         }
+        .id(MyDataRows.cardID)
         .trailingColumn()
         if DiagnosticRows.shown(services) {
             SettingsGroup(title: "诊断", icon: .tool) { DiagnosticRows() }.trailingColumn()

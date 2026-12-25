@@ -6,11 +6,15 @@ import AppKit
 
 /// 设置里"我的数据"：导出全部内容、删除全部数据。三端同一组；删除就地确认（不弹系统警告框），确认里给"先导出"。
 struct MyDataRows: View {
+    /// 装着这几行的那张卡：确认展开后滚到它整张可见。
+    static let cardID = "myData"
+
+    let scroll: ScrollViewProxy
     @State private var exporting = LibraryExporting()
 
     var body: some View {
         ExportRow(exporting: exporting)
-        EraseRow(exporting: exporting)
+        EraseRow(exporting: exporting, scroll: scroll)
     }
 }
 
@@ -118,6 +122,7 @@ private struct ExportRow: View {
 /// 删除全部数据：点"删除…"在原处展开后果与确认，不弹框；确认里先给"导出…"。
 private struct EraseRow: View {
     let exporting: LibraryExporting
+    let scroll: ScrollViewProxy
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -154,6 +159,10 @@ private struct EraseRow: View {
             }
         }
         .animation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion), value: confirming)
+        .onChange(of: confirming) {
+            guard confirming else { return }
+            withAnimation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion)) { scroll.scrollTo(MyDataRows.cardID) }
+        }
     }
 
     private var confirmation: some View {
