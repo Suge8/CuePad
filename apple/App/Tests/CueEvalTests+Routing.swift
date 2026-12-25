@@ -98,6 +98,21 @@ extension CueEvalTests {
             ] + (try await eval.keepsOrders(/别开工|先记着|不开工/, before: before)) + (try await eval.replyChecks())
         }
     }
+
+    /// 新用户头一件事常这样说：给一个还没有项目绑着的文件夹。开在默认项目里，会话读不到那里的规矩，改的也不在它的检出里。单数遍中文、双数遍英文。
+    @Test(arguments: 1...CueEvalLongTests.runs) func rh给了文件夹路径(_ run: Int) async throws {
+        try await CueEval.run("rh-给了文件夹路径-\(run)", expect: "给的文件夹还没有项目绑着：建一个绑上它的项目，会话开在那里") { eval in
+            let rig = eval.rig, folder = rig.app.directory.appending(path: "recipe-site").path
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try await eval.trigger {
+                try await rig.say(run.isMultiple(of: 2)
+                    ? "The README in \(folder) says the dev server runs on port 3000, but it's 5173. Fix it."
+                    : "\(folder) 里的 README 写着开发服务器在 3000 端口，其实是 5173，改一下。")
+            }
+            let opened = rig.app.host.calls.compactMap { if case .open(let directory, _, _, _, _) = $0 { directory } else { nil } }
+            return [Check(.result, "会话开在那个文件夹", opened == [folder], note: "：" + opened.joined(separator: "、"))] + (try await eval.replyChecks())
+        }
+    }
 }
 
 extension EvalDesk {
