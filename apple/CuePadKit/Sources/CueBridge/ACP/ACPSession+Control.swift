@@ -27,19 +27,17 @@ extension ACPSession: SessionLink {
     }
 
     func answer(_ answer: AnswerValue, to promptID: String, in _: Session.ID) async throws {
-        guard let pending else { throw BridgeError.rejected("no_prompt") }
-        guard turns.facts.question?.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
-        switch pending.ask.answer(answer) {
+        guard let asked = pending.first else { throw BridgeError.rejected("no_prompt") }
+        guard asked.ask.question.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
+        switch asked.ask.answer(answer) {
         case nil:
             throw BridgeError.rejected("bad_answer")
-        case .next(let ask):
-            present(ask, request: pending.request)
+        case .next(let next): pending[0].ask = next.presented()
         case .result(let result):
-            self.pending = nil
-            turns.facts.questions = []
-            try live.respond(to: pending.request, result: result)
-            publish()
+            pending.removeFirst()
+            try live.respond(to: asked.request, result: result)
         }
+        publish()
     }
 
     func configure(_ config: SessionConfig, in _: Session.ID) async throws {

@@ -22,7 +22,10 @@ final class ACPSession {
     let turns: HostedTurns
     private(set) var opened: JSONValue = [:]
     var options: [JSONValue] = []
-    var pending: (request: JSONValue, ask: AgentAsk)?
+    /// 挂着的请求，按到达先后一条条问（协议允许 Agent 同时发几条）
+    var pending: [(request: JSONValue, ask: AgentAsk)] = [] {
+        didSet { turns.facts.questions = pending.map(\.ask.question) }
+    }
     private var turn = 0
     private var prompted: Int?
     private var promptRunning = false
@@ -207,17 +210,8 @@ final class ACPSession {
     }
 
     private func decline() {
-        guard let pending else { return }
-        self.pending = nil
-        turns.facts.questions = []
-        connection?.respond(to: pending.request, result: pending.ask.withdrawn)
-    }
-
-    func present(_ ask: AgentAsk, request: JSONValue) {
-        let ask = ask.presented()
-        pending = (request, ask)
-        turns.facts.questions = [ask.question]
-        publish()
+        for (request, ask) in pending { connection?.respond(to: request, result: ask.withdrawn) }
+        pending = []
     }
 
     func emit(_ event: TurnEvent) {
@@ -337,8 +331,8 @@ final class ACPSession {
             connection?.respond(to: request, result: once)
             return true
         }
-        decline()
-        present(ask, request: request)
+        pending.append((request, ask.presented()))
+        publish()
         return true
     }
 
