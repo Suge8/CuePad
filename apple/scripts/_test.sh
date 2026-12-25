@@ -33,13 +33,16 @@ xc_test() {
       { print; fflush() }'
   }
   # 编译只认收窄参数（只编要跑的测试目标）；-test-iterations 这类只给跑的那一步
-  narrowed() { local a; for a in "$@"; do case "$a" in -only-testing:*|-skip-testing:*) printf '%s\0' "$a" ;; esac; done; }
-  kit_test() {
-    local narrow=(); while IFS= read -r -d '' a; do narrow+=("$a"); done < <(narrowed "$@")
-    (cd "$APPLE_DIR/CuePadKit" && built "$DERIVED/kit-$platform/build-key" "$DERIVED/kit-$platform/Build/Products" "${narrow[*]:-all}" xcodebuild -quiet build-for-testing -scheme CuePadKit-Package -destination "$destination" -derivedDataPath "$DERIVED/kit-$platform" ${narrow[@]+"${narrow[@]}"} 2>&1 \
-      && xcodebuild test-without-building -scheme CuePadKit-Package -destination "$destination" -derivedDataPath "$DERIVED/kit-$platform" "${limits[@]}" "$@" 2>&1) \
-      | { grep --line-buffered -v 'failed with exit code 0 but produced no further output' || true; }
+  build_and_run() {
+    local a narrow=(); for a in "$@"; do case "$a" in -only-testing:*|-skip-testing:*) narrow+=("$a") ;; esac; done
+    xcd "${narrow[*]:-all}" ${narrow[@]+"${narrow[@]}"} && xcb test-without-building "${limits[@]}" "$@"
   }
+  # CuePadKit 的测试：同一套编与跑，换成包的方案与产物目录；xcodebuild 只在包目录里认得这个方案
+  kit_test() (
+    cd "$APPLE_DIR/CuePadKit"
+    project=(-scheme CuePadKit-Package) build_settings=() DERIVED="$DERIVED/kit-$platform" app="$DERIVED/Build/Products"
+    build_and_run "$@"
+  )
   # iOS/iPad：同一个入口也在模拟器上跑 CuePadKit 的测试（iOS 编辑器等只在这里跑；macOS 上的 Kit 测试是 test kit）。
   # 带了收窄参数（-only-testing 等）时只跑 App 那部分；两部分都跑完再按其一失败退出。
   # 点名真 Agent 的套件或用例时跑全量档：冒烟档会把点名的跳过（RealAgents.swift）
@@ -48,10 +51,11 @@ xc_test() {
   if [ "$platform" = kit ]; then
     kit_test "${@:3}" | shown || status=$?
   else
-    narrow=(); while IFS= read -r -d '' a; do narrow+=("$a"); done < <(narrowed "${@:3}")
-    { xcd "${narrow[*]:-all}" ${narrow[@]+"${narrow[@]}"} && xcb test-without-building "${limits[@]}" "${@:3}"; } | shown || status=$?
+    build_and_run "${@:3}" | shown || status=$?
     if [ "$platform" != mac ] && [ "$#" -le 2 ]; then kit_test | shown || status=$?; fi
   fi
+  # 整套跑（签核与云端）时警告也不放过：Kit 的测试与 Mac 独有的测试只在这里编到
+  [ "$#" -gt 2 ] || no_warnings "$DERIVED/warnings-$platform" "$DERIVED/kit-$platform/warnings-$platform" || status=1
   # 点名的测试一个也没对上（名字或所在的 Suite 写错）时 xcodebuild 照样报成功。并行跑（-parallel-testing-enabled YES）时没有那两行汇总，
   # 只有每条用例一行 Test case '…' passed/failed on '…'
   if [ "$status" = 0 ] && [[ " ${*:3}" == *" -only-testing:"* ]] && ! grep -aqE 'Test run with [1-9]|Executed [1-9][0-9]* tests?,|^Test case .* (passed|failed) on ' "$log"; then

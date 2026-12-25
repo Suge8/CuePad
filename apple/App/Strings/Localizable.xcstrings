@@ -1281,22 +1281,6 @@
         }
       }
     },
-    "%@，送达中" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, delivering"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，送达中"
-          }
-        }
-      }
-    },
     "%@：%@" : {
       "localizations" : {
         "en" : {
@@ -2251,6 +2235,22 @@
         }
       }
     },
+    "+%lld 处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld 处"
+          }
+        }
+      }
+    },
     "3D 模型" : {
       "localizations" : {
         "en" : {
@@ -3138,29 +3138,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex realtime voices"
+            "value" : "Codex realtime voice"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 实时语音"
-          }
-        }
-      }
-    },
-    "Codex 实时语音要先在 Mac 上装好 Codex，并登录 ChatGPT" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For Codex realtime voices, install Codex on your Mac and sign in with ChatGPT"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex 实时语音要先在 Mac 上装好 Codex，并登录 ChatGPT"
           }
         }
       }
@@ -7599,6 +7583,22 @@
         }
       }
     },
+    "先在 Mac 上装好 Codex，登录 ChatGPT" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Codex on your Mac and sign in to ChatGPT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先在 Mac 上装好 Codex，登录 ChatGPT"
+          }
+        }
+      }
+    },
     "先在上面作答" : {
       "localizations" : {
         "en" : {
@@ -10327,34 +10327,6 @@
         }
       }
     },
-    "和另外 %lld 处" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "and %lld more"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "and %lld more"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "和另外 %lld 处"
-          }
-        }
-      }
-    },
     "唤醒会话" : {
       "localizations" : {
         "en" : {
@@ -11487,6 +11459,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "填进来"
+          }
+        }
+      }
+    },
+    "声音不出这台设备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio stays on this device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "声音不出这台设备"
+          }
+        }
+      }
+    },
+    "声音直接发给 OpenAI" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio goes to OpenAI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "声音直接发给 OpenAI"
           }
         }
       }
@@ -13191,18 +13195,18 @@
         }
       }
     },
-    "已答，等 Mac 上的 Agent 继续" : {
+    "已答" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Answered. Waiting for the agent on the Mac."
+            "value" : "Answered"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已答，等 Mac 上的 Agent 继续"
+            "value" : "已答"
           }
         }
       }
@@ -14624,13 +14628,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Interrupt Turn"
+            "value" : "Interrupt turn"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "打断本轮"
+          }
+        }
+      }
+    },
+    "打电话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打电话"
           }
         }
       }
@@ -17183,22 +17203,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有一件做完了"
-          }
-        }
-      }
-    },
-    "有动静" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New activity"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有动静"
           }
         }
       }
@@ -20163,6 +20167,22 @@
         }
       }
     },
+    "点回复框右边的 %@ 就能和 %@ 直接说话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press %@ beside the reply box to talk to %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点回复框右边的 %1$@ 就能和 %2$@ 直接说话"
+          }
+        }
+      }
+    },
     "点按在设置里处理" : {
       "localizations" : {
         "en" : {
@@ -20531,6 +20551,22 @@
         }
       }
     },
+    "界面" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "界面"
+          }
+        }
+      }
+    },
     "留我的" : {
       "localizations" : {
         "en" : {
@@ -20568,7 +20604,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left %@ for you"
+            "value" : "Left for you: %@"
           }
         },
         "zh-Hans" : {
@@ -21643,22 +21679,6 @@
         }
       }
     },
-    "系统语音用苹果的听写和朗读，不需要 Codex" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "System voice uses Apple’s dictation and speech, no Codex needed"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系统语音用苹果的听写和朗读，不需要 Codex"
-          }
-        }
-      }
-    },
     "系统通知" : {
       "localizations" : {
         "en" : {
@@ -22147,6 +22167,22 @@
         }
       }
     },
+    "自然人声，说完就接话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural voice, answers at once"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自然人声，说完就接话"
+          }
+        }
+      }
+    },
     "芥黄" : {
       "localizations" : {
         "en" : {
@@ -22159,6 +22195,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "芥黄"
+          }
+        }
+      }
+    },
+    "苹果朗读，想几秒再答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple’s voice, slower to answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "苹果朗读，想几秒再答"
           }
         }
       }
@@ -23291,18 +23343,18 @@
         }
       }
     },
-    "资料库、附件与日志用下面的「删除全部数据」删。之后把 CuePad 拖进废纸篓即可" : {
+    "资料库、附件与日志用「我的数据」里的「删除全部数据」删。之后把 CuePad 拖进废纸篓即可" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use “Delete all data” below for the library, attachments, and logs. Then move CuePad to the Trash."
+            "value" : "Use “Delete all data” under My data for the library, attachments and logs. Then drag CuePad to the Trash."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "资料库、附件与日志用下面的「删除全部数据」删。之后把 CuePad 拖进废纸篓即可"
+            "value" : "资料库、附件与日志用「我的数据」里的「删除全部数据」删。之后把 CuePad 拖进废纸篓即可"
           }
         }
       }
@@ -25863,22 +25915,6 @@
         }
       }
     },
-    "通用" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "General"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通用"
-          }
-        }
-      }
-    },
     "通知" : {
       "localizations" : {
         "en" : {
@@ -25923,22 +25959,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通话协议不兼容，请更新手机和 Mac 上的 CuePad"
-          }
-        }
-      }
-    },
-    "通话声音" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Call voice"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通话声音"
           }
         }
       }
@@ -26959,6 +26979,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音符"
+          }
+        }
+      }
+    },
+    "音色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音色"
           }
         }
       }

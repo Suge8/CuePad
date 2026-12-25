@@ -84,6 +84,28 @@ extension RealClaudeHostTests {
         }
     }
 
+    /// 外层（等你的卡、通知、灵动岛）只写问题的头一行：题目的小标签与问题在同一行里。
+    @Test func aChoiceIsAskedWithItsLabelAndQuestionOnTheFirstLine() async throws {
+        try await ClaudeTestbed.run { testbed in
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            let question: [String: any Sendable] = [
+                "header": "数据库", "question": "用 Postgres 还是 SQLite？", "multiSelect": false,
+                "options": [["label": "Postgres", "description": "要起服务"], ["label": "SQLite", "description": "一个文件"]],
+            ]
+            testbed.on("选数据库") { $0.step == 0 ? .call("AskUserQuestion", ["questions": [question]]) : .say($0.results.last ?? "NO RESULT") }
+
+            try await testbed.bridge.send(SessionMessage(text: "选数据库"), to: id)
+            try await eventually("等你选") { testbed.bridge.session(id: id)?.question != nil }
+            let asked = try #require(testbed.bridge.session(id: id)?.question)
+            #expect(asked.text == "数据库：用 Postgres 还是 SQLite？", "\(asked.text)")
+            try await testbed.bridge.answer(.option("SQLite"), to: try #require(asked.promptID), in: id)
+            try await eventually("按你选的接着做完") {
+                (try? testbed.transcript(testbed.bridge.session(id: id)?.sessionFile))?.recap.lastReply?.contains("SQLite") == true
+            }
+        }
+    }
+
     @Test func stoppingARunningToolEndsItsCommand() async throws {
         try await ClaudeTestbed.run(settings: #"{"permissions": {"allow": ["Bash"]}}"#) { testbed in
             try testbed.startConnected()

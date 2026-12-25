@@ -104,6 +104,7 @@ struct NarrowTabBar: View {
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
                     Text(count, format: .number).font(Typography.caption2Bold).foregroundStyle(ink)
+                        .dynamicTypeSize(...DynamicTypeSize.large)
                         .fixedSize().alignmentGuide(.trailing) { $0[.leading] }.alignmentGuide(.top) { $0[VerticalAlignment.center] }
                         .transition(.opacity)
                 }

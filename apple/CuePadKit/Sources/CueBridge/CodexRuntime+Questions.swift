@@ -87,7 +87,7 @@ extension CodexRuntime {
 
     private static func userInput(_ arguments: JSONValue, promptID: String?) -> Question {
         let first = arguments["questions"]?.array?.first ?? .object([:])
-        let text = [first["header"]?.string, first["question"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+        let text = Question.titled(first["header"]?.string, first["question"]?.string)
         let options = (first["options"]?.array ?? []).compactMap { $0["label"]?.string }
         return Question(
             promptID: promptID, kind: options.isEmpty ? .text : .select, text: String(text.prefix(500)), options: options,

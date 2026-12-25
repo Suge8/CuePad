@@ -39,61 +39,43 @@ shared_modules=(SDK_EXPLICIT_MODULES_OUTPUT_PATH="$shared_cache/SDKExplicitPreco
 # 包产品被 App 与测试目标共用而改编成动态框架时（见 xcd 的注释），Xcode 按改编前的静态目标对账依赖，
 # 每次都报 "'CueStore' is missing a dependency on 'CueText'"：动态的 CueStore 实际链着 CueText.framework，是误报。
 # 目标之间的依赖都写在工程与包的声明里，真缺依赖会在编译时报"找不到模块"，所以整个关掉这项诊断。
-quiet_diagnostics=(DIAGNOSE_MISSING_TARGET_DEPENDENCIES=NO)
+# 代码索引也不写：只有 Xcode 的跳转与补全读它，从零编省 6% 左右的 CPU，每个检出少存约 450 MB
+common_settings=(DIAGNOSE_MISSING_TARGET_DEPENDENCIES=NO COMPILER_INDEX_STORE_ENABLE=NO)
 
-# own_warnings <记录文件> < 编译输出：从中挑出本检出自己的 Swift 源文件（App 与 CuePadKit 下；Kit 的 .build、第三方包与生成的代码都不在这两处）的警告，
-# 写进记录文件（xc.sh check 见到非空就失败），并碰一下这些文件：增量编译不重编没改的文件，没改的文件上的警告就不再打出来，
+# 编哪个方案：App 的工程；Kit 的测试换成包的方案（_test.sh 的 kit_test）
+project=(-project "$APPLE_DIR/CuePad.xcodeproj" -scheme CuePad)
+
+# own_warnings <记录文件> < 编译输出：从中挑出本检出自己的 Swift 源文件（App 与 CuePadKit 下；第三方包与生成的代码都不在这两处）的警告，
+# 写进记录文件（check 与整套 test 见到非空就失败，`no_warnings`），并碰一下这些文件：增量编译不重编没改的文件，没改的文件上的警告就不再打出来，
 # 碰过之后下一次构建（不论 check、test 还是 shot）照样重编它、警告照样再报。没有警告时返回 0。
 own_warnings() {
   local record="$1"
-  { grep -aE "^$APPLE_DIR/(App|CuePadKit)/[^:]+\.swift:[0-9]+:[0-9]+: warning: " || true; } | { grep -av "^$APPLE_DIR/CuePadKit/\.build/" || true; } | sort -u >"$record"
+  { grep -aE "^$APPLE_DIR/(App|CuePadKit)/[^:]+\.swift:[0-9]+:[0-9]+: warning: " || true; } | sort -u >"$record"
   cut -d: -f1 "$record" | sort -u | while IFS= read -r file; do touch "$file"; done
   [ ! -s "$record" ]
 }
 
-# check 的 Kit 构建，连测试目标一起编：真 Agent 的用例按家逐个列举（switch AgentKind），不编它们的话加一家要到签核才红。
-# swift build 的增量同样不重报没改的文件，同 xcb 记进 .build/warnings、碰那些文件
-kit_build() {
-  local log status=0
-  log="$(mktemp)"
-  echo "原始输出：$log" >&2
-  (cd "$APPLE_DIR/CuePadKit" && swift build --build-tests --quiet) 2>&1 | tee "$log" || status=$?
-  own_warnings "$APPLE_DIR/CuePadKit/.build/warnings" <"$log" || true
-  # --quiet 下编译错误只剩一句 "Build failed"，诊断不打：失败时不带它再编一遍（增量，几秒）把诊断打出来
-  if [ "$status" != 0 ]; then (cd "$APPLE_DIR/CuePadKit" && swift build --build-tests 2>&1 | grep -v '^\[') >&2 || true; else rm -f "$log"; fi
-  return $status
-}
-
-# check 的 Mac 整模块编译：归档是整模块编译，有些诊断（如 nonisolated 类型里静态存非 Sendable 值）只有整模块才报、与优化档位无关，所以用 Debug 加整模块编一遍（不签名）。
-# Mac 独有的代码也只在这里编到，连测试目标（iOS 那份编不到 #if os(macOS) 的测试，它们的警告只在这里报）。产物与 Debug 增量构建分开，免得交替时互相作废
-wmo_build() {
-  platform=mac; DERIVED="$APPLE_DIR/.derived-wmo"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/Debug/CuePad.app"
-  build_settings=(SWIFT_COMPILATION_MODE=wholemodule CODE_SIGNING_ALLOWED=NO)
-  mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" all xcb -quiet build-for-testing
-}
-
-# check 的 App 不带 DEBUG 的编译（release_build mac|ios，iOS 编模拟器）：别处（check、test、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
-# 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。按文件增量、不签名，产物目录各平台一份（并行跑，共用一份会抢构建库）。
-# 本机用 Debug 配置去掉 DEBUG（改一个文件快约半分钟）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）让 Mac 那遍编正式版那一档（整模块、-O），只开优化才报的合并后就露出。
-# iOS 那遍两边都用 Debug 配置：它只为编到 #if DEBUG 的另一边，云端再加一遍整模块 -O 的编译，check 就从 33 分钟涨过 40 分钟的任务时限（#546 合并后那一遍红在这里）
+# check 的 Mac App 不带 DEBUG 的编译：别处（test、shot、带 DEBUG 的 perf）都编 DEBUG 那边，#if DEBUG 的另一边只有正式版编，不在这里编就到发版才红。
+# 只编 App：测试用的造数据（Kit 的 Seed.swift）只在 DEBUG 里。不签名，产物目录自己一份（与 iOS 那遍并行，共用一份会抢构建库）。
+# 按整模块编：与归档同一种编法，有些诊断只有整模块才报；从零编也比按文件省一半左右的 CPU。
+# 本机用 Debug 配置去掉 DEBUG（不做优化）；云端设 CUEPAD_RELEASE_CONFIGURATION=Release（swift.yml）编正式版那一档（-O），只开优化才报的合并后就露出。
+# iOS 不另编一遍：调试入口的两边这里编到，只在 iOS 的声明只有一份（DebugHooks+Values.swift）。剩下漏得过的是 iOS 独有的界面
+# 直接用了只在 DEBUG 里的东西：发 iOS 时归档会红，发不出去。
 release_build() {
-  platform="$1"; build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO)
-  case "$platform" in
-    mac) configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}"; DERIVED="$APPLE_DIR/.derived-release"; destination='platform=macOS,arch=arm64'; app="$DERIVED/Build/Products/$configuration/CuePad.app" ;;
-    ios) configuration=Debug; DERIVED="$APPLE_DIR/.derived-release-ios"; destination='generic/platform=iOS Simulator'; app="$DERIVED/Build/Products/$configuration-iphonesimulator/CuePad.app"
-      build_settings+=(ARCHS=arm64) ;;
-  esac
+  platform=mac configuration="${CUEPAD_RELEASE_CONFIGURATION:-Debug}" DERIVED="$APPLE_DIR/.derived-release" destination='platform=macOS,arch=arm64'
+  app="$DERIVED/Build/Products/$configuration/CuePad.app"
+  build_settings=(SWIFT_ACTIVE_COMPILATION_CONDITIONS= CODE_SIGNING_ALLOWED=NO SWIFT_COMPILATION_MODE=wholemodule)
   mkdir -p "$DERIVED"; built "$DERIVED/build-key" "$app" app xcb -quiet build
 }
 
-# no_warnings <iOS 那份记录>：check 的最后一道，Kit、Mac 整模块、两端不带 DEBUG 与 iOS 五处构建记下的自己源文件的警告，有一条就列出来、失败。
+# no_warnings <记录…>：check 与整套 test 的最后一道，列出的构建记下的自己源文件的警告，有一条就列出来、失败。
 # 跳过了编译的那一处读的是上一次的记录：有警告的构建不记编过（`built`），跳得过的一定是没警告的那次
 no_warnings() {
   local warnings
-  warnings="$(cat "$APPLE_DIR/CuePadKit/.build/warnings" "$APPLE_DIR/.derived-wmo/warnings-mac" "$APPLE_DIR/.derived-release/warnings-mac" "$APPLE_DIR/.derived-release-ios/warnings-ios" "$1" 2>/dev/null | sort -u || true)"
+  warnings="$(cat "$@" 2>/dev/null | sort -u || true)"
   [ -n "$warnings" ] || return 0
   printf '%s\n' "$warnings"
-  echo "check 不过：上面 $(grep -c . <<<"$warnings") 条编译警告在本检出自己的源文件里，修掉再提交" >&2
+  echo "不过：上面 $(grep -c . <<<"$warnings") 条编译警告在本检出自己的源文件里，修掉再提交" >&2
   return 1
 }
 
@@ -104,11 +86,11 @@ xcb() {
   local log status=0
   log="$(mktemp)"
   echo "原始输出：$log" >&2
-  xcodebuild -project "$APPLE_DIR/CuePad.xcodeproj" -scheme CuePad -configuration "$configuration" \
-    -destination "$destination" -derivedDataPath "$DERIVED" "$@" \
-    "${shared_modules[@]}" "${quiet_diagnostics[@]}" ${build_settings[@]+"${build_settings[@]}"} 2>&1 \
+  xcodebuild "${project[@]}" -configuration "$configuration" -destination "$destination" -derivedDataPath "$DERIVED" "$@" \
+    "${shared_modules[@]}" "${common_settings[@]}" ${build_settings[@]+"${build_settings[@]}"} 2>&1 \
     | tee "$log" | { grep --line-buffered -v 'failed with exit code 0 but produced no further output' || true; } || status=$?
-  own_warnings "$DERIVED/warnings-$platform" <"$log" || warned=1
+  # 跑测试的那一步没有编译输出，别把编译那一步记下的冲掉
+  [ "$1" = test-without-building ] || own_warnings "$DERIVED/warnings-$platform" <"$log" || warned=1
   [ "$status" != 0 ] || rm -f "$log"
   return $status
 }

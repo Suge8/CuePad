@@ -24,9 +24,7 @@ extension CueTally {
       if index == works.endIndex { works.append(WaitingWork(id: task)) }
       if asks { works[index].asking.append(session) } else { works[index].replies.append(session) }
     }
-    for wait in waiting.sorted(by: { ($0.session.stateSince, $0.session.sessionID) < ($1.session.stateSince, $1.session.sessionID) }) {
-      add(wait.session, task: wait.task, asks: true)
-    }
+    for wait in waiting { add(wait.session, task: wait.task, asks: true) }
     for reply in replies { add(reply.session, task: reply.task, asks: false) }
     return works
   }

@@ -80,11 +80,6 @@ package struct RemoteFailure: Sendable {
 }
 
 extension CueStore {
-  package func columnTypes(of table: Table) throws -> [String: String] {
-    Dictionary(
-      uniqueKeysWithValues: try db.query("SELECT name, type FROM pragma_table_info('\(table.rawValue)')") { ($0.text(0), $0.text(1)) })
-  }
-
   package func syncRow(recordName: String) throws -> SyncRow? {
     for table in Table.synced {
       if let row = try readSyncRow(table, recordName) { return row }
@@ -114,15 +109,6 @@ extension CueStore {
   }
 
   package func attachments() throws -> [Attachment] { try select(Attachment.self) }
-
-  package func pendingSync() throws -> PendingSync {
-    var pending = PendingSync(saves: [], deletes: [])
-    for table in Table.synced {
-      pending.saves += try pendingSaves(table, where: "1", scanning: true)
-      pending.deletes += try pendingDeletes(table)
-    }
-    return pending
-  }
 
   package func pendingSync(
     since generation: Int?, in tables: [Table], urgentOnly: Bool = false, newestFirst: Bool
@@ -224,24 +210,14 @@ extension CueStore {
     ) { $0.text(0) }
   }
 
-  package func modifiedAts(in table: Table) throws -> [String: Int64] {
-    Dictionary(uniqueKeysWithValues: try db.query("SELECT id, modifiedAt FROM \(table.rawValue)") { ($0.text(0), $0.int(1)) })
-  }
-
   package func systemFields(of recordName: String) throws -> Data? {
     guard let packed = try db.first("SELECT systemFields FROM syncRecords WHERE recordName = ?", [recordName], { $0.blobOrNil(0) }) ?? nil else { return nil }
     return SystemFields.unpack(packed)
   }
 
-  package func syncedRecords() throws -> [String: (table: Table, pushed: Int64)] {
-    var synced: [String: (table: Table, pushed: Int64)] = [:]
-    let rows = try db.query("SELECT recordName, recordType, pushedModifiedAt FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") {
-      ($0.text(0), $0.text(1), $0.int(2))
-    }
-    for (name, type, pushed) in rows {
-      if let table = Table(rawValue: type) { synced[name] = (table, pushed) }
-    }
-    return synced
+  /// 有没有哪条推过或拉过。
+  package func hasSynced() throws -> Bool {
+    try db.first("SELECT 1 FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") { _ in true } ?? false
   }
 
   /// 同步区从头扫一遍（CueSync 的 `ZonePuller.scan`）时，本机记着"云端有"的记录里哪些还没扫到，记在 `syncRecords.unseen`：

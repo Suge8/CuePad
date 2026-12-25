@@ -151,7 +151,7 @@ fi
 if [ ! -e "$item" ]; then
   ditto -c -k --keepParent "$app" "$update"
   embed=(); [ ! -s "$notes" ] || embed=("$notes")
-  "$APPLE_DIR/scripts/sparkle.sh" appcast beta "$update" "$DOWNLOAD/$BETA/" "${embed[@]}" >/dev/null
+  "$APPLE_DIR/scripts/sparkle.sh" appcast beta "$update" "$DOWNLOAD/$BETA/" ${embed[@]+"${embed[@]}"} >/dev/null
   mv "$OUT/appcast.xml" "$item"
 fi
 "$APPLE_DIR/scripts/sparkle.sh" verify "$update" "$item"

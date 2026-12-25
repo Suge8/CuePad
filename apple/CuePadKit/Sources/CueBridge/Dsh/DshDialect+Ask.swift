@@ -10,7 +10,7 @@ extension DshDialect {
         return .inOrder(questions, ask: { current in
             let id = current["id"] ?? .null
             let labels = ACPAsk.labels(current)
-            let lines = [current["header"]?.string, current["question"]?.string, current["detail"]?.string].compactMap(\.self) + ACPAsk.notes(current)
+            let lines = [Question.titled(current["header"]?.string, current["question"]?.string), current["detail"]?.string].compactMap(\.self) + ACPAsk.notes(current)
             let question = labels.isEmpty
                 ? Question(promptID: nil, kind: .text, text: ACPAsk.text(lines))
                 : Question(promptID: nil, kind: .select, text: ACPAsk.text(lines), options: labels, allowsOther: true)

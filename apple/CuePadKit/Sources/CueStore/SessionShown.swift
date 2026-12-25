@@ -141,7 +141,7 @@ extension SessionState {
   }
 
   /// 等你回答，Cue 值班且这题它能答、又没留给你时归 Cue。
-  public func waitsForCue(_ cue: CueDuty?) -> Bool { cue.map { $0.tier(of: self) == .full && !$0.leftToYou(self) } == true && answerableQuestion != nil }
+  public func waitsForCue(_ cue: CueDuty?) -> Bool { cue.map { reachesCue($0.tier(of: self)) && !$0.leftToYou(self) } == true && answerableQuestion != nil }
 
   public func asksYou(_ cue: CueDuty?) -> Bool { runtimeState == .known(.waitingForUser) && !waitsForCue(cue) }
 

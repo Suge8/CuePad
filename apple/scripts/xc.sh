@@ -101,19 +101,13 @@ case "$cmd" in
     if [ ! -x "$shaders" ] || [ "$APPLE_DIR/scripts/shaders.swift" -nt "$shaders" ]; then mkdir -p "$APPLE_DIR/.derived"; xcrun swiftc -O "$APPLE_DIR/scripts/shaders.swift" -o "$shaders"; fi
     while IFS= read -r source; do shader_sources+=("$source"); done < <(rg -l --type swift metal_stdlib "$APPLE_DIR/App")
     "$shaders" "${shader_sources[@]}"
-    # Kit 的 macOS 构建（CueBridge、命令行工具只在这里编到）与 iOS 编译产物目录不同，并行跑
-    kit_build & kit=$!
-    wmo_build & wmo=$!
-    release_build mac & release=$!
-    release_build ios & release_ios=$!
+    # 只编别处编不到的：Kit 与 Mac 带 DEBUG 的那边由签核里紧接着的 test kit、test mac 编。两遍产物目录不同，并行跑
+    release_build & release=$!
     status=0
     if xcd all; then python3 "$APPLE_DIR/scripts/strings.py" check || status=$?; else status=$?; fi
-    wait "$kit" || status=$?
-    wait "$wmo" || status=$?
     wait "$release" || status=$?
-    wait "$release_ios" || status=$?
-    # shellcheck disable=SC2031 # 读外层的 iOS 产物目录：整模块那一段在子 shell 里换了 DERIVED 与 platform
-    no_warnings "$DERIVED/warnings-$platform" || status=1
+    # shellcheck disable=SC2031 # 读外层的 iOS 产物目录：不带 DEBUG 的那段在子 shell 里换了 DERIVED 与 platform
+    no_warnings "$APPLE_DIR/.derived-release/warnings-mac" "$DERIVED/warnings-$platform" || status=1
     exit $status ;;
   build) xcd all; sign_development ;;
   build-perf) built "$DERIVED/build-key-$platform" "$app" all xcb -quiet build ;;

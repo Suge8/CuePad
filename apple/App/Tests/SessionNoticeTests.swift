@@ -28,14 +28,14 @@ struct SessionNoticeTests {
         try await store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: recap))
         let settled = try await live()
         let done = tracker.alerts(for: settled, cue: nil, since: .distantPast)
-        #expect(done.map(\.kind) == [.settled] && done.first?.reply?.hasPrefix("修好了") == true)
+        #expect(done.map(\.kind) == [.settled] && done.first?.content.body.hasPrefix("修好了") == true)
         #expect(done.first?.session == settled.first?.id)
         #expect(tracker.alerts(for: settled, cue: nil, since: .distantPast).isEmpty)
 
         let question = Question(promptID: "p", kind: .select, text: "要覆盖 feed.xml 吗？\n会丢掉手写的条目", options: ["覆盖", "取消"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)
         let waiting = try #require(tracker.alerts(for: try await live(), cue: nil, since: .distantPast).first)
-        #expect(waiting.kind == .waitingForUser && waiting.question?.hasPrefix("要覆盖 feed.xml 吗") == true)
+        #expect(waiting.kind == .waitingForUser && waiting.content.body.hasPrefix("要覆盖 feed.xml 吗"))
     }
 
     @Test func 歇下后回答还没读到就又动起来_不提示() async throws {
