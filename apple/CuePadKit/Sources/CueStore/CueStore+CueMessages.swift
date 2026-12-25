@@ -128,9 +128,9 @@ extension CueStore {
     ) { $0.uuid(0) }
   }
 
-  public func cueSaidInHand(after moment: Date = .distantPast) throws -> [String] {
+  public func cueSaidInHand() throws -> [String] {
     try select(
-      CueMessage.self, where: "id IN (SELECT value FROM json_each(?)) AND createdAt > ?", [Self.idList(try cueMessagesUnanswered()), moment], orderBy: "createdAt, rowid")
+      CueMessage.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(try cueMessagesUnanswered())], orderBy: "createdAt, rowid")
       .map(\.text)
   }
 
@@ -145,6 +145,12 @@ extension CueStore {
 
   public func cueMessages(limit: Int = 200) throws -> [CueMessage] {
     try select(CueMessage.self, orderBy: "createdAt DESC, rowid DESC", limit: limit).reversed()
+  }
+
+  /// 这几句 Cue 的话里他看过的。库里还没有的不算：推送先到、那句话还没同步来，他还没看过。
+  public func cueRead(among messages: [UUID]) throws -> Set<UUID> {
+    let here = try db.query("SELECT id FROM cueMessages WHERE id IN (SELECT value FROM json_each(?))", [Self.idList(messages)]) { $0.uuid(0) }
+    return Set(here).subtracting(try cueUnread())
   }
 
   public func cueUnread() throws -> [UUID] {

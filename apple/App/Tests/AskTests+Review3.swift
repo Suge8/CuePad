@@ -11,12 +11,13 @@ extension AskTests {
     func askedOnce(_ sessions: [String: FakeExtension], by asker: String = "asker", target: String = "target", answer: String = "在 /var/log") async throws {
         try await userTalks("问问 \(target)", to: asker)
         let asking = try agentRuns("ask", target, "日志放哪了？", "--wait", "60", "--json", in: asker)
-        let before = sessions[target]?.messages.count ?? 0
+        let before = sessions[target]?.messages.count ?? 0, his = try await services.store.sessionState(target)?.yourReply
         try await eventually("\(target) 收到这句") { (sessions[target]?.messages.count ?? 0) == before + 1 }
         try answers(answer, in: target)
         let reply = try await asking.json()
         #expect(reply["status"] as? String == "answered", "\(reply)")
-        _ = try await eventually(services.store, { try $0.sessionState(target) }) { $0?.askedBy == asker && $0?.answered == true && $0?.lastReply == answer }
+        let asked = try await eventually(services.store, { try $0.sessionState(target) }) { $0?.askedBy == asker && $0?.answered == true && $0?.lastReply == answer }
+        #expect(asked?.yourReply == his, "外层仍写问之前留给他的那段：\(String(describing: asked?.yourReply))")
     }
 
     func unreadTarget() async throws -> [String: FakeExtension] {

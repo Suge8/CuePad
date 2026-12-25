@@ -54,9 +54,9 @@ import Testing
 
     try await store.bindSession("s3", to: first.id)
     #expect(try await store.card(first.id)?.piSessionID == "s3")
-    #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id], "换下来的会话留作用过的")
+    #expect(try await store.tasks(usedBy: "s1").map(\.task.id) == [first.id], "换下来的会话留作用过的")
     try await store.unbindSession(from: second.id)
-    #expect(try await store.tasks(boundTo: "s2").map(\.task.id) == [second.id], "解绑同改绑：解下来的会话留作用过的")
+    #expect(try await store.tasks(usedBy: "s2").map(\.task.id) == [second.id], "解绑同改绑：解下来的会话留作用过的")
     #expect(try await store.card(second.id)?.piSessionID == nil)
     #expect(try await store.deliveryRequests(toSession: "s2").contains { $0.mode == .known(.end) }, "解下来的会话闲着：随之休眠")
     #expect(try await store.card(second.id)?.status == .inProgress)
@@ -65,7 +65,7 @@ import Testing
     await #expect(throws: CueStoreError.notALeaf) { try await store.bindSession("s4", to: second.id) }
     await #expect(throws: CueStoreError.notATask) { try await store.bindSession("s4", to: try await store.createCard(body: "灵感").id) }
     try await store.bindSession("s4", to: step.id)
-    #expect(try await store.tasks(boundTo: "s4").map { [$0.task.id, $0.parent?.id] } == [[step.id, second.id]])
+    #expect(try await store.tasks(usedBy: "s4").map { [$0.task.id, $0.parent?.id] } == [[step.id, second.id]])
   }
 
   @Test func 能绑的叶子_没完成_没绑会话_子任务带上级() async throws {
