@@ -46,20 +46,24 @@ public enum Speech {
 
   public struct Moment: Equatable, Sendable {
     public var now: Date
+    /// 从什么时候起本机写的传得出去；nil 是此刻传不出去
     public var reachableSince: Date?
+    /// 收得到别的设备写的。和上一条是两件事：iCloud 空间满时传不出去，拉取照常
+    public var hearsOthers: Bool
     public var localHost: String?
     /// Cue 值班的那台 Mac 说过再见（睡了、退出了，`MacPresence.saidGoodbye`）：对 Cue 说的话停在 iCloud 里等它，一定还没执行，不计回执的时限。
     public var asleep: String?
 
-    public init(now: Date, reachableSince: Date?, localHost: String? = nil, asleep: String? = nil) {
+    public init(now: Date, reachableSince: Date?, hearsOthers: Bool, localHost: String? = nil, asleep: String? = nil) {
       self.now = now
       self.reachableSince = reachableSince
+      self.hearsOthers = hearsOthers
       self.localHost = localHost
       self.asleep = asleep
     }
 
     public static func always(at now: Date = .now, localHost: String? = nil) -> Moment {
-      Moment(now: now, reachableSince: .distantPast, localHost: localHost)
+      Moment(now: now, reachableSince: .distantPast, hearsOthers: true, localHost: localHost)
     }
 
     public func isLocal(_ host: String?) -> Bool { host != nil && host == localHost }
@@ -67,13 +71,17 @@ public enum Speech {
     /// 话说得过去、回执回得来（它睡没睡另说）
     public func reaches(_ host: String?) -> Bool { isLocal(host) || reachableSince != nil }
 
+    /// 那台的近况收得到，库里它的样子算数
+    public func hears(_ host: String?) -> Bool { isLocal(host) || hearsOthers }
+
     /// 从什么时候起说给那台的话它收得到、回执回得来；此刻不通或它睡着是 nil
     public func reachableSince(_ host: String?) -> Date? {
       if isLocal(host) { return .distantPast }
       return host != nil && host == asleep ? nil : reachableSince
     }
 
-    public func seesPresence(of host: String) -> Bool { !isLocal(host) && reachableSince != nil }
+    /// 知道别处的那台说过再见
+    public func knowsAsleep(_ host: String) -> Bool { !isLocal(host) && hearsOthers && host == asleep }
   }
 
   public static func trip(said: Date, delivered: Date?, reachedServer: Bool, host: String?, at moment: Moment) -> Trip {
