@@ -61,7 +61,7 @@ struct BoardTaskCard: View {
     }
 
     private var note: String? {
-        item.agent.flatMap { SessionProgress.said(of: $0.state) } ?? SessionProgress.firstLine(task.rest)
+        item.agent.flatMap { SessionProgress.said(of: $0.state) }.flatMap { SessionProgress.line($0, after: name.title) } ?? SessionProgress.firstLine(task.rest)
     }
 
     private var finished: String? { column == .done && !row ? task.completedAt.map { DateLabel.short($0) } : nil }

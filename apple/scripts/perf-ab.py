@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """性能的新旧前后对比：两个检出各构建一次，旧新交替跑同一条 perf 命令，每轮跑完立刻打一行，最后列两边中位数的对比表。前台阻塞到结束，不用另外轮询。
 
-用法：xc.sh perf ab <旧检出> <新检出> <轮数> [idle|launch] <mac|ios> [次数] [参数…]
+用法：xc.sh perf ab <旧检出> <新检出> <轮数> [idle|launch|scroll] <mac|ios> [次数] [参数…]
   后面就是 `xc.sh perf` 自己的参数（perf.py 头注释），如：
     xc.sh perf ab ../CuePad ./ 3 mac 1 -CuePadInteractOnly 会话页       单次交互
     xc.sh perf ab ../CuePad ./ 4 idle mac 1 30                           静置（每次 1 个进程、量 30 秒）
@@ -9,7 +9,7 @@
   <次数> 是每轮里每个检出自己跑几遍；轮与轮交替先后（旧新、新旧……），先后顺序的系统偏差互相抵消。
   每个检出用自己的 xc.sh 构建（build-perf），两边都用新检出的测量脚本量（CUEPAD_PERF_APP）：测量脚本自己的开销与口径一变，
   各量各的就会把它算成 App 的变化。代价是新脚本要读得懂旧 App 的测量输出，读不懂就当场失败、不出表。
-  结果行在各检出的 apple/.derived-perf/Build 的 idle.jsonl、launch.jsonl、interact.jsonl。
+  结果行在各检出的 apple/.derived-perf/Build 的 idle.jsonl、launch.jsonl、interact.jsonl、scroll.jsonl。
   以指令数与唤醒为准（机器忙时墙钟、CPU 时间、能耗会被别的进程拖歪），每轮行里带当时的 1 分钟负载；表里每格是中位数与各次的范围，两边范围重叠的标「≈」，别当成改善或退步。
   带 -CuePadForeground YES 的前台测量，交互超预算时 perf mac 以 1 退出，这里照样往下跑（预算判断看各轮自己的表，对比只看数）。
 长跑：xc.sh perf soak <旧检出>。演示会话流式输出两分钟（-CuePadStream，一直在动、等不到安静，照量），本检出与旧检出各量一次，
@@ -29,12 +29,13 @@ OUT_ROOT = "/tmp/cuepad-perf-ab"
 SOAK = ["1", "idle", "mac", "1", "120", "-CuePadScene", "session", "-CuePadSession", "homepage", "-CuePadStream", "YES"]
 SOAK_LIMIT = {"instructionsM": 15, "peakMB": 20}
 SOAK_LIMIT_BLIND = {"cpuMs": 30, "peakMB": 20}
-ROWS = {"idle": "idle.jsonl", "launch": "launch.jsonl", "interact": "interact.jsonl"}
+ROWS = {"idle": "idle.jsonl", "launch": "launch.jsonl", "interact": "interact.jsonl", "scroll": "scroll.jsonl"}
 # 主要看的指标（每轮行与表里先列、interact 只列这些）；idle 与 launch 的表里其余数值指标跟在后面
 PRIMARY = {
     "idle": ["instructionsM", "wakeupsPerSec", "cpuMs", "energyMJ"],
     "launch": ["interactiveMainM", "interactiveAllM", "contentMainM", "interactive"],
-    "interact": ["clickInstructionsM", "instructionsM", "clickMs"],
+    "interact": ["clickInstructionsM", "mainM", "instructionsM", "clickMs", "footprintMB"],
+    "scroll": ["mainM", "instructionsM", "p99", "over16"],
 }
 
 
@@ -47,7 +48,7 @@ def parse(argv):
     if len(argv) < 4 or not argv[2].isdigit():
         die(__doc__)
     old, new, rounds, args = os.path.abspath(argv[0]), os.path.abspath(argv[1]), int(argv[2]), argv[3:]
-    kind = args[0] if args[0] in ("idle", "launch") else "interact"
+    kind = args[0] if args[0] in ("idle", "launch", "scroll") else "interact"
     if (args[1:] if kind != "interact" else args)[:1] not in (["mac"], ["ios"]):
         die(__doc__)
     platform = args[1] if kind != "interact" else args[0]
@@ -92,17 +93,17 @@ def numbers(row):
 
 
 def collect(rows, kind):
-    """{(项, 指标): [各次的值]}：项只有 interact 有（库与交互名），idle、launch 是 ""。"""
+    """{(项, 指标): [各次的值]}：项是 interact 的库与交互名、scroll 的手势，idle、launch 是 ""。"""
     found = {}
     for row in rows:
-        item = " ".join(str(row[k]) for k in ("库", "name") if k in row) if kind == "interact" else ""
+        item = " ".join(str(row[k]) for k in ("库", "name", "set") if k in row)
         for metric, value in numbers(row).items():
             found.setdefault((item, metric), []).append(value)
     return found
 
 
 def brief(rows, kind):
-    """一轮里这个检出的主要指标：交互各项的中位数相加，其余直接取中位数。"""
+    """一轮里这个检出的主要指标：各项的中位数相加，其余直接取中位数。"""
     found = collect(rows, kind)
     parts = []
     for metric in PRIMARY[kind]:
@@ -121,7 +122,7 @@ def table(old_rows, new_rows, kind):
     order = [k for k in old if k in new]
     primary = PRIMARY[kind]
     items = list(dict.fromkeys(item for item, _ in order))
-    shown = sorted((k for k in order if k[1] in primary or kind != "interact"),
+    shown = sorted((k for k in order if k[1] in primary or kind in ("idle", "launch")),
                    key=lambda k: (items.index(k[0]), primary.index(k[1]) if k[1] in primary else len(primary)))
     width = max((len(" ".join(filter(None, k))) for k in shown), default=8) + 2
     print(f"\n{'指标（中位数与各次范围）':<{width}}{'旧':<30}{'新':<30}Δ")

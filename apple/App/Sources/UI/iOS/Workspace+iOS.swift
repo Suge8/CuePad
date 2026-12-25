@@ -10,8 +10,8 @@ extension Workspace {
     }
 
     func sessionRoute(_ id: UUID, sessionID: String?) -> Route? {
-        let seed = try? services.store.snapshot { try SessionDigest.read(id, sessionID: sessionID, from: $0) }.value
-        return .session(id, sessionID: sessionID ?? seed?.session?.sessionID, seed: seed)
+        let seed = try? services.store.snapshot { try SessionDigest.read(id, sessionID: sessionID, from: $0) }
+        return .session(id, sessionID: sessionID ?? seed?.value.session?.sessionID, seed: seed)
     }
 
     func handOff(_ leaf: Card) {
