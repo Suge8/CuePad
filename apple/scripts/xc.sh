@@ -55,8 +55,8 @@ esac
 [ "$cmd" != check ] || platform=ios
 if [ "$cmd" = perf ]; then
   perf_kind=interact perf_args=("${@:3}")
-  case "$platform" in idle|launch) perf_kind=$platform platform="${3:-}" perf_args=("${@:4}") ;; esac
-  case "$platform" in mac|ios) ;; *) echo "用法：$0 perf [idle|launch] <mac|ios> [参数…]" >&2; exit 2 ;; esac
+  case "$platform" in idle|launch|scroll) perf_kind=$platform platform="${3:-}" perf_args=("${@:4}") ;; esac
+  case "$platform" in mac|ios) ;; *) echo "用法：$0 perf [idle|launch|scroll] <mac|ios> [参数…]" >&2; exit 2 ;; esac
 fi
 
 # perf 量的是 Release（带 DEBUG 条件，只为留下测量代码与调试场景）：数要和用户拿到的构建同一档优化
@@ -101,17 +101,13 @@ case "$cmd" in
     if [ ! -x "$shaders" ] || [ "$APPLE_DIR/scripts/shaders.swift" -nt "$shaders" ]; then mkdir -p "$APPLE_DIR/.derived"; xcrun swiftc -O "$APPLE_DIR/scripts/shaders.swift" -o "$shaders"; fi
     while IFS= read -r source; do shader_sources+=("$source"); done < <(rg -l --type swift metal_stdlib "$APPLE_DIR/App")
     "$shaders" "${shader_sources[@]}"
-    # Kit 的 macOS 构建（CueBridge、命令行工具只在这里编到）与 iOS 编译产物目录不同，并行跑
-    kit_build & kit=$!
-    release_build mac & release=$!
-    release_build ios & release_ios=$!
+    # 只编别处编不到的：Kit 与 Mac 带 DEBUG 的那边由签核里紧接着的 test kit、test mac 编。两遍产物目录不同，并行跑
+    release_build & release=$!
     status=0
     if xcd all; then python3 "$APPLE_DIR/scripts/strings.py" check || status=$?; else status=$?; fi
-    wait "$kit" || status=$?
     wait "$release" || status=$?
-    wait "$release_ios" || status=$?
-    # shellcheck disable=SC2031 # 读外层的 iOS 产物目录：不带 DEBUG 的两段在子 shell 里换了 DERIVED 与 platform
-    no_warnings "$APPLE_DIR/CuePadKit/.build/warnings" "$APPLE_DIR/.derived-release/warnings-mac" "$APPLE_DIR/.derived-release-ios/warnings-ios" "$DERIVED/warnings-$platform" || status=1
+    # shellcheck disable=SC2031 # 读外层的 iOS 产物目录：不带 DEBUG 的那段在子 shell 里换了 DERIVED 与 platform
+    no_warnings "$APPLE_DIR/.derived-release/warnings-mac" "$DERIVED/warnings-$platform" || status=1
     exit $status ;;
   build) xcd all; sign_development ;;
   build-perf) built "$DERIVED/build-key-$platform" "$app" all xcb -quiet build ;;

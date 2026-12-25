@@ -53,7 +53,7 @@ extension MarkdownBlock {
     private static func handsOver(_ text: String, leading: Bool) -> Bool {
         if text.contains(/\bplease (confirm|choose|decide|approve|let me know)|your call|up to you|waiting (on|for) you to|need you to (decide|choose|confirm|approve)/.ignoresCase()) { return true }
         guard text.contains("你") else { return false }
-        let handing = /(?<before>.{0,5})(?:(?:等|要|由|请)你(?:来)?(?:定|决定|选|挑|拍板|确认|点头|批准|允许|同意|验收)(?<of>的)?|你(?:来)?定(?=[。；]|$)|等你(?=[：:]|$)|你说[^，。]{1,4}我就|请告诉我|你同意(?:了|的话))/
+        let handing = /(?<before>.{0,5})(?:(?:等|要|由|请)你(?:本人|自己)?(?:来)?(?:定|决定|选|挑|拍板|确认|点头|批准|允许|同意|验收)(?<of>的)?|你(?:来)?定(?=[。；]|$)|等你(?=[：:]|$)|你说[^，。]{1,4}我就|请告诉我|你同意(?:了|的话))/
         return text.matches(of: handing).contains { match in
             !match.before.contains(/(没有|没|不|不用|不需要?|无需|[按替“"「『])$/) && (leading || match.of == nil)
         }

@@ -71,6 +71,13 @@ extension Workspace {
         await recheckAgents()
     }
 
+    /// 要在这台 Mac 上启用 Cue、却没有一家能用：先开接入面板
+    func setsUpFirst(_ host: CueSettings.Host?) -> Bool {
+        guard let host, host.isHere, !host.usable else { return false }
+        showsSetup = true
+        return true
+    }
+
     func recheckAgents() async {
         do { try await services.macAgents.record(redetecting: true) } catch { fail(error) }
     }
@@ -98,9 +105,10 @@ struct SetupRow: Equatable, Identifiable {
 }
 
 extension [SetupRow] {
-    /// 还没有一家能用时推荐的那一家：最靠前的、能直接点安装或登录的（要先装 Node 的不算）
+    /// 还没有一家能用时推荐的那一家：最靠前的、能直接点安装或登录的（要先装 Node 的不算）；已经有一家在装就不再推荐
     var lead: AgentKind? {
-        first { row in
+        if contains(where: { if case .installing = $0.step { true } else { false } }) { return nil }
+        return first { row in
             switch row.step {
             case .install, .logIn, .loggingIn: true
             default: false

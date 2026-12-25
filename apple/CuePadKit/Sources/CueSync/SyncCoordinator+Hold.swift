@@ -1,6 +1,8 @@
 import Foundation
 
-/// 唯一的重试调度：上传、拉取与文件那一路失败后，协调器归类（`SyncFault`），由这里定下次最早什么时候再发；各路都守同一个时刻（`admits`），到点或提前结束时给 `retryDue`。
+/// 上传与文件那一路的重试调度：失败后协调器归类（`SyncFault`），由这里定下次最早什么时候再发，到点或提前结束时给 `retryDue`。
+/// 服务器要求等的（不管哪一路碰到）也在这里，各路都守（`admits`）。拉取自己的失败由它自己排下一次（`ZonePuller.owed`），不借这里的等待：
+/// 上传的退避最长五分钟，拉取等不起；拉取碰到的毛病也不该按住上传。
 /// 服务器给的时刻照它（限流按设备算，正式版与别的进程共用一份，不守只会被限得更久）。
 /// 连不上时拉取只守服务器给的时刻、不守退避：连不上的请求到不了服务器，不加重限流；拉取又是别的设备的改动到这台的唯一通路，
 /// 网络路径没变的恢复（只是 iCloud 连不上）没有别的证据，按退避拉要多等一个退避（模拟云断网 30 秒实测恢复→第一次成功 p50 0.85 → 6.5 秒）。
@@ -34,14 +36,20 @@ extension SyncCoordinator {
   static let rejectedPause = Duration.seconds(60)
   static let quotaPause = Duration.seconds(600)
 
+  /// 拉取最早放行的时刻，nil 是此刻就放行：服务器要求等的守到头，别的等待只守服务器给的时刻。
+  var pullOpens: ContinuousClock.Instant? {
+    guard let hold = facts.holding else { return nil }
+    let opens = hold.fault.isWait ? hold.until : hold.notBefore
+    return opens > .now ? opens : nil
+  }
+
   func admits(_ request: Request) -> Bool {
+    if case .pull = request { return pullOpens == nil }
     let now = ContinuousClock.now
     if case .fileUpload = request, let until = facts.filesHeldUntil, now < until { return false }
     guard let hold = facts.holding, now < hold.until else { return true }
     guard now >= hold.notBefore else { return false }
     return switch (request, hold.fault) {
-    case (.pull, .wait): false
-    case (.pull, _): true
     case (_, .offline), (_, .rejected): request.urgent
     // 有人在等的文件当场去取、取不到当场说：账号的毛病不知道几时好，等退避最长五分钟一个文件
     case (.fileDownload(urgent: true), .account): true
@@ -92,22 +100,24 @@ extension SyncCoordinator {
 
   func connected() {
     guard let hold = facts.holding, hold.fault.isOffline else { return }
+    backoff.reset()
     guard ContinuousClock.now >= hold.notBefore else { return setHold(Hold(until: hold.notBefore, fault: hold.fault, notBefore: hold.notBefore)) }
     release()
   }
 
   func noteWaiting(_ fault: SyncFault, _ error: any Error) {
     guard fault != .rejected, !stopped else { return }
-    if let outage, outage.fault.sameKind(as: fault) { return }
-    outage = (fault, .now)
+    // 连不上只由成了的请求清掉（`noteRecovered`）：网刚回来先碰上服务器要求等，也还没连成
+    if let outage = facts.outage, outage.fault.sameKind(as: fault) || outage.fault.isOffline && fault.isWait { return }
+    facts.outage = (fault, .now)
     let wait = fault.retryAfter.map { "服务器要求 \(String(format: "%.1f", $0.seconds)) 秒后再试" }
       ?? "下一次触发或退避到点再试"
     Self.syncLog.notice("同步进入等待：\(fault.label, privacy: .public)，\(wait, privacy: .public)。原因：\(error.brief, privacy: .public)")
   }
 
   func noteRecovered() {
-    guard let outage else { return }
-    self.outage = nil
+    guard let outage = facts.outage else { return }
+    facts.outage = nil
     let lasted = (ContinuousClock.now - outage.began).seconds
     Self.syncLog.notice("同步恢复：\(outage.fault.label, privacy: .public)，持续了 \(lasted, format: .fixed(precision: 1), privacy: .public) 秒")
   }
@@ -132,7 +142,7 @@ extension SyncCoordinator {
 
   func clearHolds() {
     backoff.reset()
-    outage = nil
+    facts.outage = nil
     release()
     facts.filesHeldUntil = nil
     quotaTimer?.cancel()
