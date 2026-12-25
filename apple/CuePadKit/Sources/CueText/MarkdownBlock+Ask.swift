@@ -1,7 +1,6 @@
-import CueText
 import Foundation
 
-nonisolated extension MarkdownBlock {
+extension MarkdownBlock {
     /// 标题：`#` 写的，或自成一段、整段加粗、不成句的（「**结果**」）。
     var title: String? {
         switch content {
@@ -15,7 +14,7 @@ nonisolated extension MarkdownBlock {
 
     /// 这段回答要他定的那一句：最后一个有这种话的小节里的第一句。问他的，或说明了等他定的（`handsOver`）；
     /// 「等你定的三件事：」这种领起下文的，是下文的第一句。引号里引的、代码、表格、引用不算；没有是 nil。
-    static func ask(in source: String) -> String? {
+    public static func ask(in source: String) -> String? {
         var asked: String?, found = false, leads = false
         for block in parse(source) {
             if let title = block.title {
@@ -52,8 +51,8 @@ nonisolated extension MarkdownBlock {
     /// 说明了等他定。`leading`：标题或领起下文的一句，只有这里认「要你定的」（别处后面跟「的」是在说一样东西）；
     /// 前面是「没有」「按」「替」这类的、写在引号里的不算。
     private static func handsOver(_ text: String, leading: Bool) -> Bool {
-        guard text.contains("你") || text.contains(/\byou/.ignoresCase()) else { return false }
-        if text.contains(/your call|up to you|waiting (on|for) you to|need you to (decide|choose|confirm|approve)/.ignoresCase()) { return true }
+        if text.contains(/\bplease (confirm|choose|decide|approve|let me know)|your call|up to you|waiting (on|for) you to|need you to (decide|choose|confirm|approve)/.ignoresCase()) { return true }
+        guard text.contains("你") else { return false }
         let handing = /(?<before>.{0,5})(?:(?:等|要|由|请)你(?:来)?(?:定|决定|选|挑|拍板|确认|点头|批准|允许|同意|验收)(?<of>的)?|你(?:来)?定(?=[。；]|$)|等你(?=[：:]|$)|你说[^，。]{1,4}我就|请告诉我|你同意(?:了|的话))/
         return text.matches(of: handing).contains { match in
             !match.before.contains(/(没有|没|不|不用|不需要?|无需|[按替“"「『])$/) && (leading || match.of == nil)

@@ -1,4 +1,5 @@
 import CueStore
+import CueText
 import SwiftUI
 
 struct SessionPage: View {
@@ -117,9 +118,9 @@ private struct SessionPageBody: View {
             markSeen(session)
         }
         .task(id: Seeing(key: session?.stateSince, seeing: seeing)) { if seeing, let session, !session.runtimeState.isWorking { markSeen(session) } }
-        // 停在等他定的那一句。会话的状态与回答、归不归 Cue 分几路到，等齐了才停；这一轮是他看着跑完的不挪他，往上翻着的也不挪
+        // 停在等他定的那一句。会话的状态、归不归 Cue、这段回答的正文分几路到，等齐了才停；这一轮是他看着跑完的不挪他，往上翻着的也不挪
         .onChange(of: seeing && session?.runtimeState.isWorking == true, initial: true) { _, running in if running { sawRunning = true } }
-        .task(id: Seeing(key: ask(session, digest), seeing: seeing)) {
+        .task(id: Seeing(key: ask(session, digest).flatMap { _ in chat.items.last { $0.role == .pi }?.id }, seeing: seeing)) {
             guard seeing else { return sawRunning = false }
             guard ask(session, digest) != nil, !sawRunning, follow.atNewest, let reply = chat.items.last(where: { $0.role == .pi }) else { return }
             follow.seek(reply.id, landing: .ask)

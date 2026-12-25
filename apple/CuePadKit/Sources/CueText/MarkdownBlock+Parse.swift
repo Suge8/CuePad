@@ -1,8 +1,7 @@
-import CueText
 import Foundation
 
-nonisolated extension MarkdownBlock {
-    static func parse(_ source: String, more: (MarkdownBlock) -> Bool = { _ in true }) -> [MarkdownBlock] {
+extension MarkdownBlock {
+    public static func parse(_ source: String, more: (MarkdownBlock) -> Bool = { _ in true }) -> [MarkdownBlock] {
         let lines = source.components(separatedBy: "\n")
         var blocks: [MarkdownBlock] = []
         var list: [ListItem] = []

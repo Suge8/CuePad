@@ -1,3 +1,4 @@
+import CueText
 import SwiftUI
 
 struct MarkdownBlockFrame<Content: View>: View {
