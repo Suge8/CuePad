@@ -70,7 +70,7 @@ struct AlertRoutingTests {
         let workspace = Workspace(services: app.services)
         let following = Task { await workspace.follow() }
         defer { await following.stop() }
-        workspace.path = [.session(id, seed: SessionDigest(session: seed, project: nil, deliveries: []))]
+        workspace.path = [.session(id, seed: Snapshot(unread: SessionDigest(session: seed, project: nil, deliveries: [])))]
 
         alerts.receive(payload(subscription: "cuepad.pi.waiting", record: id))
         try await eventually("工作区取走了通知") { app.services.pendingDeepLink == nil }
