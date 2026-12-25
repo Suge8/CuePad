@@ -171,6 +171,13 @@ struct Loopback {
   }
 }
 
+extension CueStore {
+  func modifiedAts(in table: Table) throws -> [String: Int64] {
+    let rows = try RawDB(URL(filePath: databasePath)).rows("SELECT id, modifiedAt FROM \(table.rawValue)")
+    return Dictionary(uniqueKeysWithValues: rows.map { ($0[0], Int64($0[1])!) })
+  }
+}
+
 extension SyncCoordinator {
   func record(for id: CKRecord.ID) async throws -> CKRecord? { try await record(for: id, unpulled: unpulledColumns()) }
 
