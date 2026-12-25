@@ -18,6 +18,9 @@ public enum CloudOutage {
     if path { NetworkReturns.simulate(online: !isDown) }
   }
 
+  /// 换网：一直有网，路径变了
+  public static func switchPath() { NetworkReturns.simulateReturn() }
+
   public static func cloudSync(store: CueStore, shared: URL?, budget: Int?) -> CloudSync {
     CloudSync(store: store, foreground: .app) {
       if let shared { return Cut(base: SharedCloud(directory: shared), budget: nil) }

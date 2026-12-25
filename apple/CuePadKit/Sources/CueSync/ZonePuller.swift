@@ -11,7 +11,14 @@ actor ZonePuller {
   private let generation: SyncGeneration
   private var running: (id: UUID, task: Task<SyncPullResult, any Error>)?
   private var queued: (id: UUID, task: Task<SyncPullResult, any Error>)?
+  /// 欠着一次拉取：每次开始就记上，拉成了才勾掉。门铃通着的 Mac、没开着会话页的手机都不按节奏拉，所以没拉成的每种情形都有谁再叫（`due`）：
+  /// - 请求失败（不管哪种毛病），或从没同步过的本机碰到区还没建：自己按退避排（`retryLater`）。
+  /// - 被等待按住（`RetryHeld`）：自己排在放行的那一刻（`SyncCoordinator.pullOpens`）。
+  /// - 账号闸门关着、拉到一半关上（`canSync`、`SyncPaused`）：不排，认好账号时的 `retryDue` 叫。
+  /// - 停下等用户决定：决定之后是新的一代，这一个不再发。
   private var owed = false
+  private var backoff = Backoff()
+  private var retry: (at: ContinuousClock.Instant, timer: Task<Void, Never>)?
 
   init(source: any ZoneChangeSource, coordinator: SyncCoordinator, generation: SyncGeneration = SyncGeneration()) {
     self.source = source
@@ -21,6 +28,7 @@ actor ZonePuller {
 
   func stop() async {
     generation.end()
+    retry?.timer.cancel()
     let tasks = [running?.task, queued?.task].compactMap { $0 }
     tasks.forEach { $0.cancel() }
     for task in tasks { _ = await task.result }
@@ -56,7 +64,9 @@ actor ZonePuller {
       queued = nil
     }
     defer { if running?.id == id { running = nil } }
-    guard !generation.isOver, await coordinator.canSync else { return .incomplete }
+    guard !generation.isOver else { return .incomplete }
+    owed = true
+    guard await coordinator.canSync else { return .incomplete }
     let pulled: Pulled
     do {
       do {
@@ -69,21 +79,24 @@ actor ZonePuller {
     } catch where generation.isOver {
       throw CancellationError()
     } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
-      await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone)
+      if await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone) { retryLater() }
       return .incomplete
     } catch is RetryHeld {
+      retry(at: await coordinator.pullOpens ?? .now)
       return .incomplete
     } catch {
       if !(error is SyncPaused) {
         let fault = await coordinator.failed(error)
-        if fault.isWait || fault.retryAfter != nil {
-          owed = true
-          await coordinator.hold(fault, waiting: true)
-        }
+        if fault.isWait || fault.retryAfter != nil { await coordinator.hold(fault, waiting: true) }
+        retryLater()
       }
       throw error
     }
     try live()
+    owed = false
+    backoff.reset()
+    retry?.timer.cancel()
+    retry = nil
     await coordinator.succeeded()
     // 扫描还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着
     if pulled.scanning != nil { coordinator.scanOwed.yield(()) }
@@ -91,17 +104,40 @@ actor ZonePuller {
     return pulled.changed ? .newData : .noData
   }
 
+  /// 已排的不比这次的上限晚就不动：手机按节奏每几秒拉一次，每次失败都推后就总到不了点。没网时网络回来会叫（`networkReturned`），退避放长。
+  private func retryLater() {
+    let cap = NetworkReturns.isOnline ? Backoff.waitingCap : Backoff.longestCap
+    if let retry, retry.at <= .now + cap { return }
+    retry(at: .now + backoff.next(cap: cap))
+  }
+
+  private func retry(at: ContinuousClock.Instant) {
+    guard !generation.isOver else { return }
+    retry?.timer.cancel()
+    retry = (at, Task { [weak self] in
+      guard (try? await Task.sleep(until: at, clock: .continuous)) != nil else { return }
+      await self?.retryNow()
+    })
+  }
+
+  private func retryNow() async {
+    retry = nil
+    await due()
+  }
+
+  func networkReturned() {
+    backoff.reset()
+    if owed { retry(at: .now) }
+  }
+
   func due() async {
     guard owed else { return }
-    owed = false
     _ = try? await pull()
   }
 
   private func admitted() async throws {
     try live()
-    owed = true
     guard await coordinator.admits(.pull) else { throw RetryHeld() }
-    owed = false
   }
 
   private func live() throws {

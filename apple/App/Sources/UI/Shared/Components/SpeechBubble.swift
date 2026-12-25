@@ -42,8 +42,10 @@ struct SpeechBubble: View {
                 }
             } else if case .failed(let undelivered) = shown {
                 placed { failedLine(undelivered, $0) }
-            } else if trip.inTransit, services.speech.reachableSince(said.host) == nil {
+            } else if trip == .sending, !services.speech.reaches(said.host) {
                 placed { heldLine(services.syncing.state.status, $0) }
+            } else if trip.inTransit, case .cue(_, let host?) = said, services.speech.reaches(host), services.speech.reachableSince(host) == nil {
+                placed { held(String(localized: "那台 Mac 没开：这句先留着，它一开就自动送到"), $0) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -76,14 +78,18 @@ struct SpeechBubble: View {
     /// 同步不通、到不了 Mac：这句停在“发送中”不会自己失败，说清为什么、怎么办。没开 iCloud 的给一个去设置的钮。
     private func heldLine(_ status: SyncStatus, _ palette: Palette) -> some View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
-            Text(verbatim: String(localized: "\(SyncSummary(status).title)：这句先留在这里，连上后自动发出"))
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
+            held(SyncSummary(status).held, palette)
             if status == .noAccount {
                 Button(SyncSummary.settingsTitle) { openURL(SyncSummary.settings) }.emphasis(.bold).buttonStyle(PressStyle(.inline))
             }
         }
-        .font(Typography.caption).foregroundStyle(palette.ink2)
+    }
+
+    private func held(_ line: String, _ palette: Palette) -> some View {
+        Text(verbatim: line)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .font(Typography.caption).foregroundStyle(palette.ink2)
     }
 
     private func failedLine(_ undelivered: Undelivered, _ palette: Palette) -> some View {

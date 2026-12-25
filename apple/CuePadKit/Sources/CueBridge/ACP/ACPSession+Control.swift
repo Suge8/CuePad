@@ -32,9 +32,7 @@ extension ACPSession: SessionLink {
         switch asked.ask.answer(answer) {
         case nil:
             throw BridgeError.rejected("bad_answer")
-        case .next(var next):
-            next.question.promptID = UUID().uuidString
-            pending[0].ask = next
+        case .next(let next): pending[0].ask = next.presented()
         case .result(let result):
             pending.removeFirst()
             try live.respond(to: asked.request, result: result)

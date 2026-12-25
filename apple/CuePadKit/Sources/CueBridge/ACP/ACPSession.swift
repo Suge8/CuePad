@@ -23,7 +23,7 @@ final class ACPSession {
     private(set) var opened: JSONValue = [:]
     var options: [JSONValue] = []
     /// 挂着的请求，按到达先后一条条问（协议允许 Agent 同时发几条）
-    var pending: [(request: JSONValue, ask: ACPAsk)] = [] {
+    var pending: [(request: JSONValue, ask: AgentAsk)] = [] {
         didSet { turns.facts.questions = pending.map(\.ask.question) }
     }
     private var turn = 0
@@ -321,18 +321,17 @@ final class ACPSession {
     private func asked(_ method: String, _ params: JSONValue, request: JSONValue) -> Bool {
         guard params["sessionId"]?.string == sessionID else { return false }
         let isPermission = method == "session/request_permission"
-        guard var ask = isPermission ? ACPAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
+        guard let ask = isPermission ? AgentAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
         if brain != nil {
-            connection?.respond(to: request, result: isPermission ? ACPAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
+            connection?.respond(to: request, result: isPermission ? AgentAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
             return true
         }
         // 替你放行的 cuepad 命令只答“这一次”：对方只给“总是允许”时照常问你，那一项可能让往后别的命令也不再问
-        if isPermission, preapproves(params), let once = ACPAsk.allowed(params, always: false) {
+        if isPermission, preapproves(params), let once = AgentAsk.allowed(params, always: false) {
             connection?.respond(to: request, result: once)
             return true
         }
-        ask.question.promptID = UUID().uuidString
-        pending.append((request, ask))
+        pending.append((request, ask.presented()))
         publish()
         return true
     }

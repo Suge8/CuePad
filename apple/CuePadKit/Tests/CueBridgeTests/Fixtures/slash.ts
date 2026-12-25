@@ -6,4 +6,12 @@ export default function (pi: any) {
 			ctx.ui.notify(`shout:${args}`, "info");
 		},
 	});
+	// 会开一轮的命令（FireCode 的 `/goal`、审查都这样开）：先等别的，再投一条自定义消息
+	pi.registerCommand("kick", {
+		description: "test: start a turn",
+		handler: async (args: string) => {
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			pi.sendMessage({ customType: "kick", content: `KICKED ${args}`, display: true }, { triggerTurn: true });
+		},
+	});
 }

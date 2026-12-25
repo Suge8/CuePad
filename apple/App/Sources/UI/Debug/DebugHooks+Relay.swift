@@ -1,10 +1,11 @@
 import Foundation
 
-/// 调试断中转（`-CuePadVoiceDropRelay`、`-CuePadRelayDown`，`DebugRelayDrop`）伸进 `Relay` 的钩子；Release 里什么都不做。
+/// 调试断中转（`-CuePadVoiceDropRelay`、`-CuePadRelayDown`、`-CuePadRelayPort`，`DebugRelayDrop`）伸进 `Relay` 的钩子；Release 里什么都不做。
 extension DebugHooks {
     static func relayEndpoint(_ endpoint: URL) -> URL {
         #if DEBUG
-        args.relayDown ? DebugRelayDrop.endpoint : endpoint
+        if args.relayPort > 0 { return URL(string: "ws://127.0.0.1:\(args.relayPort)/v1")! }
+        return args.relayDown ? DebugRelayDrop.endpoint : endpoint
         #else
         endpoint
         #endif

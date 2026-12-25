@@ -56,12 +56,21 @@ nonisolated extension CueNow {
     private static func items(_ digest: CueDigest, works: [Item], at now: Date) -> [Item] {
         let asks = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.name), since: $0.session.yourStop.since, subagents: 0) }
         let replies = digest.tally.replies.map { reply in
-            Item(id: reply.id, kind: .reply, name: title(reply.name), since: reply.session.yourStop.since, subagents: 0)
+            Item(id: reply.id, kind: .reply, name: title(reply.name), since: reply.session.yourStop.since, subagents: 0, stop: stop(of: reply.session))
         }
         let done = digest.done.compactMap { item in
             item.task.completedAt.map { Item(id: "done/\(item.id.uuidString)", kind: .done, name: title(item.name), since: $0, subagents: 0) }
         }.filter { $0.isFresh(at: now) }
         return Item.Kind.allCases.flatMap { kind in (asks + replies + works + done).filter { $0.kind == kind } }
+    }
+
+    private static func stop(of session: SessionState) -> String? {
+        let shown = SessionShown(session)
+        return switch shown.status {
+        case .failed(let failure): failure.rawValue
+        case .interrupted: Item.interrupted
+        default: shown.silent ? Item.silent : nil
+        }
     }
 
     static func limited(_ items: [Item]) -> [Item] {
