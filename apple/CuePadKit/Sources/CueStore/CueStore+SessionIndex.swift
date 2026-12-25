@@ -86,13 +86,12 @@ extension CueStore {
     let id = SessionState.recordID(sessionID: session.id)
     let cwd = URL(filePath: session.cwd, directoryHint: .isDirectory)
     let folder = Self.folderName(ofWorkingDirectory: session.cwd)
-    let title = session.title.isEmpty ? (session.cwd.isEmpty ? "" : cwd.lastPathComponent) : session.title
     let projectID = session.cwd.isEmpty ? nil : Self.projectID(containing: cwd, in: bound)
     let now = stamp
     let model = session.model.map { agents.agent(session.agent)?.models.option($0) ?? ModelOption(key: $0, name: "", thinkingLevels: []) }
     guard let existing = try find(SessionState.self, id) else {
       _ = try insert(SessionState(
-        id: id, sessionID: session.id, hostID: host, title: title, projectID: projectID, state: .known(.ended), detail: nil,
+        id: id, sessionID: session.id, hostID: host, title: session.title, projectID: projectID, state: .known(.ended), detail: nil,
         folder: folder, lastPrompt: nil, lastReply: nil, question: nil, notify: nil, stateSince: session.lastActivityAt,
         busySince: nil, createdAt: now, modifiedAt: now, model: model, thinking: session.thinking.map(Open.init(rawValue:)),
         agent: .known(session.agent)))
@@ -107,7 +106,7 @@ extension CueStore {
       WHERE id = ?6 AND (title IS NOT ?1 OR folder IS NOT ?2 OR projectID IS NOT ?3 OR stateSince < ?4
         OR (?7 IS NOT NULL AND NOT \(sameModel)) OR (?10 IS NOT NULL AND thinking IS NOT ?10))
       """,
-      [title, folder, projectID, session.lastActivityAt, now, id, model.map(JSONColumn.encode), model?.key.provider, model?.key.id, session.thinking])
+      [session.title, folder, projectID, session.lastActivityAt, now, id, model.map(JSONColumn.encode), model?.key.provider, model?.key.id, session.thinking])
   }
 }
 
