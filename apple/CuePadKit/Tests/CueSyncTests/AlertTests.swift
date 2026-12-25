@@ -154,7 +154,7 @@ import Testing
     #expect(try await flag(rig, session) == nil)
     try await round(his: "顺便把限流加上")
     #expect(try await flag(rig, session) == nil)
-    let left = try #require(try await rig.store.sessionsLeftToYou().first)
+    let left = CueLeft(stopOf: try #require(try await rig.store.allSessionStates().first))
     #expect(try await rig.store.flagLeftToYou(left, host: "mac") == session)
     let record = try #require(try await rig.coordinator.record(for: rig.recordID(session)))
     #expect(record["notify"] as? String == "awaitsReply")

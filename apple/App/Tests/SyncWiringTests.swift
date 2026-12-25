@@ -81,6 +81,11 @@ struct SyncWiringTests {
         try await eventually("传上去") { await cloud.saved.contains(before.id.uuidString.lowercased()) }
         try await services.store.upsertSession(IndexedSession(id: "s1", path: "/p", cwd: "/c", lastActivityAt: .now), host: "mac-a")
 
+        try await eventually("对上了") { services.syncing.state.reconciled }
+        await cloud.put(CKRecord(recordType: "fromNewerVersion", recordID: CKRecord.ID(recordName: "newer", zoneID: CloudSync.zoneID)))
+        await services.syncing.syncNow()
+        try await eventually("认不出的那条列着") { services.syncing.state.issues.count == 1 }
+
         await cloud.signIn("另一个账号")
         var written = [before]
         if late {
@@ -97,6 +102,7 @@ struct SyncWiringTests {
         #expect(written.dropFirst().allSatisfy { !saved.contains($0.id.uuidString.lowercased()) })
 
         try await services.resolveSync(resolution)
+        try await eventually("上一个账号的问题不再列着") { services.syncing.state.issues.isEmpty }
         let ids = written.map { CKRecord.ID(recordName: $0.id.uuidString.lowercased(), zoneID: CloudSync.zoneID) }
         let inNewAccount = { (try? await cloud.records(ids)) ?? [] }
         switch resolution {

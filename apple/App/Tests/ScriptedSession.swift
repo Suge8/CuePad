@@ -48,7 +48,7 @@ final class ScriptedSession {
     func answers(in window: ClosedRange<Date>) -> [String] { inbox.answers.withLock { $0 }.filter { window.contains($0.at) }.map(\.value) }
 
     func refresh(_ rig: CueHostTests.Rig) async throws {
-        cards = [task] + (try await rig.store.tasks(boundTo: id)).flatMap { [$0.task] + ($0.parent.map { [$0] } ?? []) }
+        cards = [task] + (try await rig.store.tasks(usedBy: id)).flatMap { [$0.task] + ($0.parent.map { [$0] } ?? []) }
         title = try await rig.store.sessions(matching: id).first?.title ?? ""
     }
 
