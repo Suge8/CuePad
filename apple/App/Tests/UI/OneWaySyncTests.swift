@@ -1,4 +1,4 @@
-#if os(macOS)
+#if os(iOS)
 import CloudKit
 import CueStore
 @testable import CueSync
@@ -100,16 +100,15 @@ struct OneWaySyncTests {
     }
 
     private func reads(_ view: some View, _ what: String, until ready: (String) -> Bool) async throws {
+        let window = try ShownWindow(view.padding(24).modifier(PaletteProvider()).environment(workspace).environment(services).environment(PanelHost()))
+        defer { window.close() }
         var shown = ""
         do {
             try await eventually(what) {
-                // 每次新开一扇：窗口不上屏，画过之后的转场不往下走
-                let window = try ShownWindow(view.padding(24).modifier(PaletteProvider()).environment(workspace).environment(services).environment(PanelHost()))
-                defer { window.close() }
                 shown = try window.text()
                 return ready(shown)
             }
-        } catch { Issue.record("\(what)：画着「\(shown)」") }
+        } catch { Issue.record(error, "\(what)：画着「\(shown)」") }
     }
 
     @Test func 空间满时_那台Mac关了_说它没开也不往那发_断网后说连不上() async throws {
