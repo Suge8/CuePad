@@ -58,6 +58,7 @@ extension AskTests {
         #expect(state?.turnOpener?.delivery == mine.id && state?.askedBy == nil, "开轮者：\(String(describing: state?.turnOpener))")
         #expect(try await looks("target").status == .unread, "这一轮的回复不算新回复")
         #expect(state?.notify != nil, "这一轮做完了不推")
+        sessions["target"]?.setState(["kind": "thinking"])
         let asking = try await agentRuns("ask", "third", "你那边呢？", "--json", in: "target").result()
         #expect(asking.code == 0, "按他那句还能问一次：\(asking)")
         let again = try await agentRuns("ask", "third", "再问一句", in: "target").result()
