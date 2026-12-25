@@ -38,13 +38,16 @@ public struct SessionShown: Hashable, Sendable {
   public var clock: SessionClock?
   public var cue: String?
   public var speaking: Bool
+  /// 停着，最近一轮一句话也没说（刚开工就被叫停）：没有新回复可写。
+  public var silent: Bool
 
-  public init(status: Status, transit: DeliveryShown.Transit? = nil, clock: SessionClock? = nil, cue: String? = nil, speaking: Bool = false) {
+  public init(status: Status, transit: DeliveryShown.Transit? = nil, clock: SessionClock? = nil, cue: String? = nil, speaking: Bool = false, silent: Bool = false) {
     self.status = status
     self.transit = transit
     self.clock = clock
     self.cue = cue
     self.speaking = speaking
+    self.silent = silent
   }
 
   public var agentBusy: Bool {
@@ -99,7 +102,7 @@ extension SessionShown {
       self.init(status: .delivery(phase), clock: clock, cue: cue, speaking: speaking)
     case nil where session.runtimeState == .known(.settled):
       let rest: Status = session.awaitsReply(duty) ? .awaitsReply : duty != nil ? .resting : session.isUnread(marks, at: moment.now) ? .unread : .idle
-      self.init(status: session.yourStop.started ? rest : .fresh, clock: own, cue: cue, speaking: speaking)
+      self.init(status: session.yourStop.started ? rest : .fresh, clock: own, cue: cue, speaking: speaking, silent: session.yourStop.answered && session.yourReply?.isEmpty == true)
     case nil:
       self.init(status: asked, clock: own, cue: cue, speaking: speaking)
     }
@@ -141,7 +144,7 @@ extension SessionState {
   }
 
   /// 等你回答，Cue 值班且这题它能答、又没留给你时归 Cue。
-  public func waitsForCue(_ cue: CueDuty?) -> Bool { cue.map { reachesCue($0.tier(of: self)) && !$0.leftToYou(self) } == true && answerableQuestion != nil }
+  public func waitsForCue(_ cue: CueDuty?) -> Bool { cue.map { $0.covers(self) && !$0.leftToYou(self) } == true && answerableQuestion != nil }
 
   public func asksYou(_ cue: CueDuty?) -> Bool { runtimeState == .known(.waitingForUser) && !waitsForCue(cue) }
 

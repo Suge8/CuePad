@@ -264,8 +264,8 @@ enum PiWire {
             cueOver: message.cueOver?.uuidString))
     }
 
-    static func slashCommand(id: String, line: String) throws -> Data {
-        try encodeLine(Command(t: "command", id: id, text: line))
+    static func slashCommand(id: String, line: String, opener: TurnOpener?) throws -> Data {
+        try encodeLine(Command(t: "command", id: id, text: line, deliveryId: opener?.delivery.uuidString, cue: opener?.cue))
     }
 
     private struct Bare: Encodable {
