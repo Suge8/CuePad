@@ -4,9 +4,10 @@
 用法：perf.py interact <mac|ios> <CuePad.app> [次数=3] [启动参数…]
       perf.py idle <mac|ios> <CuePad.app> [次数=3] [秒=30] [启动参数…]
       perf.py launch mac <CuePad.app> [次数=5] [启动参数…]
+      perf.py scroll mac <CuePad.app> [次数=3] [启动参数…]
 iOS 的模拟器是 CUEPAD_PERF_DEVICE（xc.sh 给）。启动参数原样传给 App。每次都是全新进程与一份没量过的库（量的动作会写库）。
 不独占机器：别的编译、测试同时跑时指令数之外的数会被拖歪，xc.sh 结束的用时行带 1 分钟负载（高于核数就只比指令数）。
-每次的原始行写进 apple/.derived-perf/Build 的 interact.jsonl、idle.jsonl、launch.jsonl（开跑时清空重写，perf-ab.py 读它们），最后打中位数的表。
+每次的原始行写进 apple/.derived-perf/Build 的 interact.jsonl、idle.jsonl、launch.jsonl、scroll.jsonl（开跑时清空重写，perf-ab.py 读它们），最后打中位数的表。
 共用：
   CUEPAD_PERF_SEED=<库目录>（如真实库的只读副本，先用这个构建打开一次，免得量进升级库结构）：每次从它克隆，换掉演示库与大库。
   CUEPAD_TRACE=<xctrace 模板>（如 'Animation Hitches'、'Time Profiler'）：每次量的同时录 trace，存 apple/.derived-perf/Build/traces/；
@@ -31,6 +32,8 @@ idle：空闲与常驻开销。等就绪后至少静置 5 秒（iOS 演示库首
 launch：冷启动到首屏。从种子克隆的库（没给 CUEPAD_PERF_SEED 时先写一份演示库留在 library-launch-seed，之后不带演示参数），打开库里记着的那一页；
   量 exec 成 CuePad 起到进 main、主窗口上屏、首屏内容出来、能交互的墙钟毫秒，与到那一刻主线程、整个进程的指令（百万）和主线程 CPU 毫秒（LaunchBench.swift）。
   墙钟随机器忙闲变，每行带当时的 1 分钟负载；前后对比用 xc.sh perf ab，以主线程的指令数为准。
+scroll：长对话里往上翻（ChatScrollBench.swift，`-CuePadBench chatscroll`）：演示库的长对话（`-CuePadLongChatMessages <条数>`，默认 600），
+  窗口在屏幕外、按 direct 驱动滚；每组手势一行，前后对比看主线程指令（mainM）。
 """
 import json
 import os
@@ -40,7 +43,7 @@ import sys
 
 sys.dont_write_bytecode = True
 import rusage  # noqa: E402
-from _perf import SEED, TRACE, fail, fresh, mac, medians, relay, rows_file, seeded, stop, trace_path  # noqa: E402
+from _perf import SEED, TRACE, fail, fresh, last_error, mac, medians, relay, rows_file, seeded, stop, trace_path  # noqa: E402
 from app_env import EXEC_AT  # noqa: E402
 from app_sim import Sim  # noqa: E402
 from perf_interact import interact_ios, interact_mac  # noqa: E402
@@ -114,8 +117,28 @@ def launch(app, derived, runs, extra):
     medians(rows, [*moments, *(m + metric for metric in ("MainM", "AllM", "CPUMs") for m in moments), "load"])
 
 
+def scroll(app, derived, runs, extra):
+    library, rows = f"{derived}/library-scroll", []
+    for run in range(1, runs + 1):
+        fresh(library, SEED)
+        proc = mac(app, library, [*([] if SEED else ["-CuePadDemo", "YES", "-CuePadLongChat", "YES"]), "-CuePadBench", "chatscroll", "-CuePadScene", "session",
+                                  "-CuePadSession", "marathon", "-CuePadWindowSize", "1440x900", "-CuePadOffscreen", "YES", *extra], stdout=subprocess.PIPE)
+        status, lines = relay(proc, None)
+        found = [json.loads(l[11:]) | {"load": round(os.getloadavg()[0])} for l in lines if l.startswith("CHATSCROLL ")]
+        if status or not found:
+            fail(f"CuePad 没量完（退出码 {status}）：{''.join(lines)[-500:]}{last_error(library)}")
+        for row in found:
+            print(json.dumps(row, ensure_ascii=False), flush=True)
+        rows += found
+    shutil.rmtree(library, ignore_errors=True)
+    rows_file(derived, "scroll", rows)
+    for name in dict.fromkeys(r["set"] for r in rows):
+        print(name)
+        medians([r for r in rows if r["set"] == name], ["mainM", "instructionsM", "p50", "p99", "over6.9", "over16", "movedPx", "footprintMB"])
+
+
 def main(argv):
-    if len(argv) < 3 or tuple(argv[:2]) not in {("interact", "mac"), ("interact", "ios"), ("idle", "mac"), ("idle", "ios"), ("launch", "mac")}:
+    if len(argv) < 3 or tuple(argv[:2]) not in {("interact", "mac"), ("interact", "ios"), ("idle", "mac"), ("idle", "ios"), ("launch", "mac"), ("scroll", "mac")}:
         fail(__doc__, 2)
     kind, platform, app, *rest = argv
     derived = os.path.dirname(os.path.dirname(os.path.dirname(app)))
@@ -130,6 +153,8 @@ def main(argv):
         interact_ios(app, derived, count(3), rest[1:], sim)
     elif kind == "idle":
         idle(app, derived, platform, count(3), float(rest[1]) if len(rest) > 1 else 30, rest[2:], sim)
+    elif kind == "scroll":
+        scroll(app, derived, count(3), rest[1:])
     else:
         launch(app, derived, count(5), rest[1:])
 

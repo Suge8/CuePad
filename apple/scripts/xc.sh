@@ -55,8 +55,8 @@ esac
 [ "$cmd" != check ] || platform=ios
 if [ "$cmd" = perf ]; then
   perf_kind=interact perf_args=("${@:3}")
-  case "$platform" in idle|launch) perf_kind=$platform platform="${3:-}" perf_args=("${@:4}") ;; esac
-  case "$platform" in mac|ios) ;; *) echo "用法：$0 perf [idle|launch] <mac|ios> [参数…]" >&2; exit 2 ;; esac
+  case "$platform" in idle|launch|scroll) perf_kind=$platform platform="${3:-}" perf_args=("${@:4}") ;; esac
+  case "$platform" in mac|ios) ;; *) echo "用法：$0 perf [idle|launch|scroll] <mac|ios> [参数…]" >&2; exit 2 ;; esac
 fi
 
 # perf 量的是 Release（带 DEBUG 条件，只为留下测量代码与调试场景）：数要和用户拿到的构建同一档优化

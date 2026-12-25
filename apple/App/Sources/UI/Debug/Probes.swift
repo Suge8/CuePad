@@ -38,6 +38,15 @@ func processCounters() -> (instructions: UInt64, cycles: UInt64) {
     return (usage.ri_instructions, usage.ri_cycles)
 }
 
+func footprintMB() -> Double {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    let result = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+    }
+    return result == KERN_SUCCESS ? (Double(info.phys_footprint) / 1_048_576 * 10).rounded() / 10 : 0
+}
+
 func energyMillijoules() -> Double {
     var usage = rusage_info_v6()
     _ = withUnsafeMutablePointer(to: &usage) {
@@ -216,6 +225,7 @@ final class TurnLog {
     /// - clickInstructionsM、clickGHz：clickMs 那几圈里主线程执行的指令（百万）与每 CPU 毫秒跑了多少周期（只算主线程：别的线程同时在跑的活，如被交互勾起的后台读盘，算在 instructionsM 里）：活一样多时 clickMs 翻倍而指令不变、
     ///   GHz 减半，是这台机器那一刻跑得慢（空闲一会儿后的第一下，性能核常还没升频），不是多做了活。
     /// - totalMs、maxTurnMs：动作后量的这段时间里主线程 CPU 的总数与最重的一圈；heavy 是 ≥3ms 的各圈（几毫秒醒来、几毫秒 CPU）。
+    /// - mainM：主线程在这段时间里执行的指令（百万）。
     /// - instructionsM：进程在这段时间里执行的指令数（百万）。
     private static func ghz(_ turns: some Collection<Turn>) -> Double {
         let cpu = turns.reduce(0) { $0 + $1.cpu }
@@ -235,6 +245,7 @@ final class TurnLog {
             "totalMs": ms(log.reduce(0) { $0 + min($1.cpu, $1.dur) }),
             "maxTurnMs": ms(log.map { min($0.cpu, $0.dur) }.max() ?? 0),
             "heavy": log.filter { min($0.cpu, $0.dur) >= 0.003 }.map { [((($0.at - turns.start) * 1000).rounded()), ms(min($0.cpu, $0.dur))] },
+            "mainM": (Double(log.reduce(0) { $0 + $1.instructions }) / 100_000).rounded() / 10,
             "instructionsM": ((instructionsMillions() - instructions) * 10).rounded() / 10,
             "hitches": frames.count,
             "worstMs": frames.worstMs,
