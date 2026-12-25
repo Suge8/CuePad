@@ -27,7 +27,9 @@ public struct MarkdownBlock: Equatable, Sendable {
 
     public static func firstPlainLine(_ source: String) -> String? {
         func first(_ text: String) -> String? {
-            text.split(whereSeparator: \.isNewline).lazy.map { String($0).inlinePlain.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+            let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+            let titled = lines.count > 1 && MarkdownBlock(content: .paragraph(lines[0])).title != nil
+            return lines.dropFirst(titled ? 1 : 0).lazy.map { $0.inlinePlain.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
         }
         var line: String?, heading: String?
         _ = parse(source) { block in

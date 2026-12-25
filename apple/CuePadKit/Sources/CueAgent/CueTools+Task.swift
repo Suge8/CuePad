@@ -158,9 +158,14 @@ extension CueTools {
     }
   }
 
-  /// said 是 Cue 从他这一轮的原话里摘出的、属于这件的几段（不写是整轮）：只能摘不能改，每段要原样在原话里（空白不计）。
+  /// said 是 Cue 从他这一轮的原话里摘出的、说这件活的几段：只能摘不能改，每段要原样在原话里（空白不计）。
+  /// 他这一轮说了话就一定要摘：整轮贴进去会把说给 Cue 的话（交给谁、快点、做完告诉我）也交给干活的会话。
   static func excerpt(_ picked: [String]?, of said: [String]) throws -> [String] {
-    guard let picked else { return said }
+    guard let picked else {
+      guard said.isEmpty else { throw Failure("要带 said，什么都没建：从他这一轮的原话里摘出说这件活的几段；一段都没有就写 [\"\(cleared)\"]") }
+      return []
+    }
+    guard picked != [cleared] else { return [] }
     func bare(_ text: String) -> String { text.filter { !$0.isWhitespace } }
     let whole = bare(said.joined())
     let parts = picked.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -175,13 +180,14 @@ extension CueTools {
     guard !said.isEmpty else { return added.isEmpty ? nil : added }
     let words = said.joined(separator: "\n\n")
     guard !added.isEmpty else { return words }
-    return words + "\n\n" + String(localized: "（以下是 \(name ?? CueProfile.defaultName) 补充的）") + "\n" + added
+    return words + "\n\n" + "\(name ?? CueProfile.defaultName):\n" + added
   }
 
   private func edit(_ args: Args) async throws -> Result {
     let card = try await references.task(args.required("task"))
     let heading = try args.string("title").map { try Self.name($0, "标题") }
     let steps = try args.strings("steps").map { try $0.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { try Self.name($0, "子任务") } }
+    if args.string("body") != nil, args.string("append") != nil { throw Failure("body 换掉整段正文、append 接在后面：只写一个") }
     if steps != nil, card.parentID != nil { throw Failure("子任务只能加在顶层任务上：task 写它的顶层任务") }
     let reopen = args.bool("reopen") == true
     if reopen, card.status != .done { throw Failure("\(try await quoted(card))没完成，不用改回") }
@@ -198,6 +204,9 @@ extension CueTools {
       let cleared = body.trimmingCharacters(in: .whitespacesAndNewlines) == Self.cleared
       try await store.updateCard(card.id) { $0.rest = cleared ? nil : body }
       done.append(cleared ? "清掉了正文" : "换了正文")
+    } else if let more = args.string("append")?.trimmingCharacters(in: .whitespacesAndNewlines), !more.isEmpty {
+      try await store.updateCard(card.id) { card in card.rest = [card.rest, more].compactMap(\.self).joined(separator: "\n\n") }
+      done.append("正文后面接上了这段")
     }
     if let steps {
       let existing = Set(try await store.children(of: card.id).filter(\.isTask).map { $0.heading })
@@ -214,7 +223,7 @@ extension CueTools {
       try await store.moveCard(top, to: .top(project: project.id), after: nil)
       done.append("连同子任务挪到了项目「\(project.name)」")
     }
-    guard !done.isEmpty else { throw Failure("edit 至少给 title、body、steps、project、reopen 之一") }
+    guard !done.isEmpty else { throw Failure("edit 至少给 title、body、append、steps、project、reopen 之一") }
     return .ok("\(try await quoted(try await store.card(card.id) ?? card))（\(card.id.shortID)）：\(done.joined(separator: "，"))。")
   }
 
@@ -239,13 +248,13 @@ extension CueTools {
 
   private func start(_ args: Args) async throws -> Result {
     let leaf = try await references.workingLeaf(try args.required("task"))
-    return try await start(leaf, try await Launch(args, tools: self), said: try await store.cueSaidInHand(after: leaf.createdAt))
+    return try await start(leaf, try await Launch(args, tools: self))
   }
 
-  private func start(_ leaf: Card, _ launch: Launch, said: [String] = []) async throws -> Result {
+  private func start(_ leaf: Card, _ launch: Launch) async throws -> Result {
     let host = launch.host
     let request = try await store.startLeaf(
-      leaf.id, agent: launch.agent, fresh: launch.fresh, model: launch.model, thinking: launch.thinking, host: host, cue: true, said: said)
+      leaf.id, agent: launch.agent, fresh: launch.fresh, model: launch.model, thinking: launch.thinking, host: host, cue: true)
     if request.mode == .known(.start) { return .ok("已请 Mac 为\(try await quoted(leaf))开新会话，正文作为第一句。（\(leaf.id.shortID)）\n\(CueToolReceipt(.request, request.id).mark)") }
     return try await spoken(request, "已请求\(try await quoted(leaf))沿用上一步的会话，正文作为下一句", tail: leaf.id.shortID, from: host)
   }

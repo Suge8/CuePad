@@ -74,7 +74,7 @@ extension CueActivity.Touch {
         case .talk: String(localized: "发了一句")
         case .add: String(localized: "建成任务")
         case .start: String(localized: "启动了")
-        case .stop: String(localized: "收掉了")
+        case .stop: String(localized: "叫停了")
         case .done: String(localized: "标为做完")
         case .leave: String(localized: "留给你")
         case .schedule: String(localized: "新建定时")

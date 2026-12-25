@@ -11,7 +11,7 @@ import Testing
 extension CueHostTests {
     @Test func 建任务开工_会话名模型强度照Cue指定的开() async throws {
         let rig = try await Rig()
-        try await rig.say("请建个任务并开工")
+        try await rig.say("登录后白屏。请建个任务并开工")
         try await rig.message(.cue, containing: "办好了")
         try await eventually("执行器开出会话") { !rig.app.host.extensions.isEmpty }
         let session = try #require(rig.app.host.extensions.values.first)
@@ -21,7 +21,7 @@ extension CueHostTests {
                 directory == rig.folder.path && name == "修好登录页" && model == "fake/m" && thinking == "high"
             } else { false }
         })
-        #expect(session.messages.first?.text == "修好登录页\n请建个任务并开工\n\n（以下是 Cue 补充的）\n把登录页修好", "他的原话在前，Cue 的补充另起一段")
+        #expect(session.messages.first?.text == "修好登录页\n登录后白屏。\n\nCue:\n把登录页修好", "摘的原话在前，Cue 的补充另起一段；说给 Cue 的「请建个任务并开工」不进会话")
         #expect(!session.received.contains("config"))
         await rig.stop()
     }
