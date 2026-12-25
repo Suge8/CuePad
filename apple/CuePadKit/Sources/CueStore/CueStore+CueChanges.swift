@@ -16,7 +16,7 @@ extension CueStore {
     let owners = try sessionOwners(Array(sessions.keys))
     let cardSeqs = try writeSeqs(of: .cards, "id", (leaves.map(\.leaf.id) + tasks.map(\.id)).map { $0.uuidString.lowercased() })
     let sessionSeqs = try writeSeqs(of: .piSessionStates, "sessionID", Array(sessions.keys)).merging(try tierSeqs(), uniquingKeysWith: max)
-    let tiers = try chosenTiers()
+    let tiers = try chosenTiers(), left = try cueState()?.left ?? []
     func seq(_ card: Card) -> Int { cardSeqs[card.id.uuidString.lowercased()] ?? 0 }
     func stall(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) throws {
       guard let at = session.stallsAt, at <= now, marks.stalls.map({ at > $0 }) ?? true, session.reachesCue(tier) else { return }
@@ -32,7 +32,7 @@ extension CueStore {
       guard let written = sessionSeqs[session.sessionID] else { continue }
       let owner = owners[session.sessionID], tier = CueTier.of(session, chosen: tiers)
       try stall(session, seq: written, task: owner?.task, leaf: owner?.leaf, tier: tier)
-      guard written > marks.sessions else { continue }
+      guard written > marks.sessions, !left.contains(where: { $0.holds(for: session) }) else { continue }
       if let change = sessionChange(session, seq: written, task: owner?.task, leaf: owner?.leaf, tier: tier) { changes.append(change) }
     }
     let failed = try selectWritten(

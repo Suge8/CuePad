@@ -84,7 +84,10 @@ extension CueKeeper {
             if let stall = try await store.nextCueStall(after: now) { deadlines.append(stall) }
 
             if stuck, let held = setback {
-                guard let at = held.retryAt, now >= at, held.wake != .message else { return held.retryAt.flatMap { $0 > now ? $0 : nil } }
+                guard let at = held.retryAt, now >= at, held.wake != .message else {
+                    try await leaveStops(at: now)
+                    return held.retryAt.flatMap { $0 > now ? $0 : nil }
+                }
                 if await steer(attempt: true, at: now) {
                     input.yield(.kick)
                     return nil
