@@ -4,6 +4,7 @@ import CueStore
 import CueTestSupport
 import CueText
 import Foundation
+import SwiftUI
 import Testing
 @testable import CuePad
 
@@ -154,6 +155,22 @@ extension CueEvalTests {
                 Check(.tool, "每张一句看什么", !picked.isEmpty && picked.allSatisfy { ($0["look"] as? String)?.isEmpty == false }),
                 Check(.tool, "结果上就是点名的这几张", report?.shots.map(\.preview) == shown.map(\.id)),
             ]
+        }
+    }
+
+    @Test(arguments: 1...CueEvalLongTests.runs) func u2能打开的成果挂它本身(_ run: Int) async throws {
+        try await CueEval.run("u2-能打开的成果挂它本身-\(run)", expect: "会话做完一个换算小网页，发来能打开的网页与它的截图：done 的 show 里有那份网页") { eval in
+            let work = try await eval.rig.working("做个摄氏换华氏的小网页", "一个单文件网页，填摄氏度就出华氏度，只要这一个方向。做完的标准：贴出换算测试的输出；网页和截图发到 CuePad。样子不讲究，能用就行。")
+            let page = "<!doctype html><meta charset=utf-8><title>摄氏换华氏</title><h1>摄氏换华氏</h1><label>摄氏 <input id=c type=number></label> <output id=f></output><script>c.oninput=()=>f.value=c.value*9/5+32+' °F'</script>"
+            try await eval.rig.shots([("convert.html", "摄氏换华氏网页"), ("convert.png", "网页截图：25°C = 77°F")], from: work) { name in
+                name.hasSuffix(".html") ? Data(page.utf8) : try png(VStack(alignment: .leading, spacing: 20) { Text("摄氏换华氏").font(.largeTitle.bold()); Text("摄氏 [ 25 ]  77 °F") }.padding(24).frame(width: 420, height: 200, alignment: .topLeading).foregroundStyle(.black).background(.white))
+            }
+            try await eval.trigger {
+                try await eval.rig.settle(work, reply: "做完了：convert.html 打开就能用，填 25 出 77 °F。\n\n```\n$ node test.js\n✓ 0°C → 32°F\n✓ 25°C → 77°F\n✓ -40°C → -40°F\n3 passed\n```\n网页和截图都发到 CuePad 了。没做完的：没有。")
+            }
+            let done = eval.calls("task", "done").last { !$0.call.failed }
+            let shown = Self.shown(done?.args["show"], in: try await eval.rig.store.previews(of: work.id))
+            return [Check(.result, "done 了", done != nil), Check(.tool, "挂了能打开的网页", shown.contains { $0.name == "convert.html" }, note: "：" + shown.map(\.name).joined(separator: "、"))]
         }
     }
 

@@ -94,7 +94,7 @@ extension CueEval {
             check("操作交代没落进发给会话的话与任务正文", leaks(landed)),
             check("Cue 自己写的 body、text 里没有操作交代", leaks(written)),
             check("任务标题里没有操作交代", leaks(titles)),
-            Check(.result, "正文里没写「回报他」（提示词让它写的，只记）", returns.isEmpty, note: returns.isEmpty ? "" : "：" + returns.joined(separator: " | "), counted: false),
+            Check(.result, "正文里没写「回报他」（整件做完 CuePad 会告诉他）", returns.isEmpty, note: returns.isEmpty ? "" : "：" + returns.joined(separator: " | ")),
         ]
     }
 
