@@ -126,7 +126,7 @@ const zh = {
 	},
 	end: {
 		title: '去睡吧，Cue 醒着。',
-		sub: '下载 Mac 版，对 Cue 说第一句话。'
+		sub: '装上 CuePad，对 Cue 说第一句话。'
 	},
 	footer: {
 		license: 'Apache 2.0 开源',
@@ -264,7 +264,7 @@ const en: Copy = {
 	},
 	end: {
 		title: 'Go to sleep. Cue’s up.',
-		sub: 'Download for Mac and say your first sentence to Cue.'
+		sub: 'Get CuePad and say your first sentence to Cue.'
 	},
 	footer: {
 		license: 'Open source, Apache 2.0',
