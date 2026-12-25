@@ -14,7 +14,7 @@ extension ClaudeHostedSession {
 
     func send(_ message: SessionMessage, in _: Session.ID) async throws {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
-            throw BridgeError.rejected("empty")
+            throw BridgeError.rejected(.empty)
         }
         try await deliver(hosted(ClaudeStream.content(text: message.text, images: message.images), uuid: message.deliveryID), opener: message.opener)
         // stream-json 不报首条消息，由这里记
@@ -65,10 +65,10 @@ extension ClaudeHostedSession {
     }
 
     func answer(_ answer: AnswerValue, to promptID: String, in _: Session.ID) async throws {
-        guard let waiting = pending.first else { throw BridgeError.rejected("no_prompt") }
-        guard waiting.ask.question.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
+        guard let waiting = pending.first else { throw BridgeError.rejected(.noPrompt) }
+        guard waiting.ask.question.promptID == promptID else { throw BridgeError.rejected(.stalePrompt) }
         switch waiting.ask.answer(answer) {
-        case nil: throw BridgeError.rejected("bad_answer")
+        case nil: throw BridgeError.rejected(.badAnswer)
         case .next(let ask): pending[0].ask = ask.presented()
         case .result(let decision):
             pending.removeFirst()

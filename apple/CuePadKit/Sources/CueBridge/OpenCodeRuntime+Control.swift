@@ -73,7 +73,7 @@ extension OpenCodeRuntime {
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
         let (connection, tracked, sessionID) = try await live(id)
         guard let question = tracked.facts.questions.first(where: { $0.promptID == promptID }), let target = Self.parse(promptID) else {
-            throw BridgeError.rejected("stale_prompt")
+            throw BridgeError.rejected(.stalePrompt)
         }
         let pending: Bool
         do {
@@ -82,7 +82,7 @@ extension OpenCodeRuntime {
             pending = false
         }
         await change(sessionID, connection) { $0.facts.questions.removeAll { $0.promptID == promptID } }
-        guard pending else { throw BridgeError.rejected("stale_prompt") }
+        guard pending else { throw BridgeError.rejected(.stalePrompt) }
     }
 
     private static let settled: Set = ["PermissionNotFoundError", "FormNotFoundError", "FormAlreadySettledError"]
@@ -94,7 +94,7 @@ extension OpenCodeRuntime {
             case .once: "once"
             case .always: "always"
             case .reject: "reject"
-            case nil: throw BridgeError.rejected("bad_answer")
+            case nil: throw BridgeError.rejected(.badAnswer)
             }
             try await reply(decision, to: target.id, in: target.sessionID, connection)
             return true
@@ -104,11 +104,11 @@ extension OpenCodeRuntime {
         let value: OpenCodeAnswer
         switch (question.kind.known, answer) {
         case (.select, .option(let label)):
-            guard let option = field.options?.first(where: { $0.label == label }) else { throw BridgeError.rejected("bad_answer") }
+            guard let option = field.options?.first(where: { $0.label == label }) else { throw BridgeError.rejected(.badAnswer) }
             value = .string(option.value)
         case (_, .text(let text)) where question.acceptsText: value = .string(text)
         case (.confirm, .confirmed(let yes)): value = .bool(yes)
-        default: throw BridgeError.rejected("bad_answer")
+        default: throw BridgeError.rejected(.badAnswer)
         }
         struct Reply: Encodable { var answer: [String: OpenCodeAnswer] }
         try await connection.client.call("POST", "/api/session/\(target.sessionID)/form/\(target.id)/reply", body: Reply(answer: [field.key: value]))

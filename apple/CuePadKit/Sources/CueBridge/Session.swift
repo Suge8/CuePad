@@ -224,6 +224,8 @@ enum RejectReason: String {
 }
 
 extension BridgeError {
+    static func rejected(_ reason: RejectReason) -> BridgeError { .rejected(reason.rawValue) }
+
     public var definitelyNotHanded: Bool {
         switch self {
         case .unknownSession, .unsupported, .unknownModel, .refused: true
