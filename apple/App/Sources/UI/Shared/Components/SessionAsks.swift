@@ -7,7 +7,6 @@ private struct RenameSheet: View {
     let shown: String
     @Environment(Workspace.self) private var workspace
     @Environment(\.closePanel) private var close
-    @Environment(\.palette) private var palette
     @State private var name = ""
     @FocusState private var focused: Bool
 

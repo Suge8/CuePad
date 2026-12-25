@@ -28,6 +28,7 @@ private let effort = environment["CUEPAD_BRAIN_EFFORT"].flatMap(ThinkingLevel.in
 struct RealBrainTests {
     @MainActor
     final class Rig {
+        private static let persona = "You are Cue, a test assistant."
         let runtime: AgentKind
         let marker = "cue-\(UUID().uuidString.prefix(8).lowercased())"
         let directory: URL
@@ -68,14 +69,19 @@ struct RealBrainTests {
             let config = CueBrainConfig(
                 runtime: runtime, executable: executable ?? RealAgents.pinned(runtime).executable,
                 model: chosen ?? environment["CUEPAD_BRAIN_MODEL_\(runtime.rawValue.uppercased())"] ?? cheapModels[runtime], effort: effort,
-                systemPrompt: "You are Cue, a test assistant. Your codename is \(codename). Keep answers to one short sentence. When asked to echo something, call the echo tool.",
+                systemPrompt: "\(Self.persona) Your codename is \(codename). Keep answers to one short sentence. When asked to echo something, call the echo tool.",
                 workingDirectory: directory,
-                mcp: [try #require(ExecutableLocator.standard.candidates("node").first).path, echoServer.path, marker],
+                mcp: [try #require(await ExecutableLocator.system.candidates("node").first).path, echoServer.path, marker],
                 environment: ["MCP_ECHO_LOG": echoLog.path, "PI_CODING_AGENT_SESSION_DIR": sessions.path].merging(sandbox?.environment ?? agentHome) { $1 })
             configuredModel = config.model
             brain = try await config.startBrain()
             let events = brain.events
             Task { [weak self] in for await event in events { self?.events.append(event) } }
+        }
+
+        /// 大脑答这句话的请求：认这里给它的系统提示，各家的旁路请求不算——Grok 自己起名的请求带着同一句话、用另一个模型，`isTitle` 认不出
+        func request(_ prompt: String) -> FakeRequest? {
+            model?.requests.last { $0.system.contains(Self.persona) && $0.prompt.contains(prompt) }
         }
 
         func count(_ event: TurnEvent) -> Int { events.filter { $0 == event }.count }

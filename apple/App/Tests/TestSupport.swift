@@ -15,21 +15,16 @@ import UIKit
 #endif
 
 
-final class TempDefaults {
-    let directory = FileManager.default.temporaryDirectory
-        .appending(path: "cuepad-defaults-\(UUID().uuidString)", directoryHint: .isDirectory)
-    let defaults: UserDefaults
+/// 只在内存里的偏好，不经系统的偏好服务：按路径开的域会被系统把盘上的旧值当成设备管理下发的强制值盖回来（`IsolationTests`），按名字开的在本机留文件。
+/// 其余按类型的读（`string(forKey:)` 等）系统都转到 `object(forKey:)`。只在主线程用。
+nonisolated final class TempDefaults: UserDefaults {
+    private nonisolated(unsafe) var values: [String: Any] = [:]
 
-    init() {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defaults = Self.open(directory)
-    }
+    convenience init() { self.init(suiteName: "cuepad-tests")! }
 
-    func reopened() -> UserDefaults { Self.open(directory) }
-
-    private static func open(_ directory: URL) -> UserDefaults { UserDefaults(suiteName: directory.appending(path: "preferences").path)! }
-
-    deinit { try? FileManager.default.removeItem(at: directory) }
+    override func object(forKey key: String) -> Any? { values[key] }
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
 }
 
 nonisolated final class FakeSync: SyncControlling, Sendable {
@@ -361,14 +356,14 @@ final class TestApp {
             },
             pasteboard: pasteboard,
             cue: cue ?? CueDependencies(launch: { _, _ in nil }, helper: helper, notifier: RecordingCueNotifier()))
-        let services = try! AppServices(location: isolatedLocation, defaults: preferences.defaults, sync: syncSource ?? .custom(sync), mac: mac)
+        let services = try! AppServices(location: isolatedLocation, defaults: preferences, sync: syncSource ?? .custom(sync), mac: mac)
         ledger?.track(services.store, createdAt: createdAt)
         return services
     }
     #else
     private func makeServices() -> AppServices {
         let services = try! AppServices(
-            location: isolatedLocation, defaults: preferences.defaults, sync: syncSource ?? .custom(sync), pasteboard: pasteboard, timing: timing)
+            location: isolatedLocation, defaults: preferences, sync: syncSource ?? .custom(sync), pasteboard: pasteboard, timing: timing)
         ledger?.track(services.store, createdAt: createdAt)
         return services
     }

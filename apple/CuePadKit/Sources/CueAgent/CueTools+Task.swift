@@ -139,13 +139,10 @@ extension CueTools {
     let rest = session == nil
       ? Self.body(said: try Self.excerpt(args.strings("said"), of: try await store.cueSaidInHand()), added: args.string("body"), by: try await store.cueProfile()?.name)
       : nil
-    let top = try await store.createTask(CueLines.joined(title: heading, rest: rest), in: projectID)
-    var steps: [UUID] = []
-    for step in names { steps.append(try await store.createTask(step, under: top.id).id) }
-    var text = "建好了\(try await quoted(top))（\(top.id.shortID)）" + (steps.isEmpty ? "" : "，\(steps.count) 个子任务")
+    let top = try await store.createTask(CueLines.joined(title: heading, rest: rest), steps: names, session: session?.sessionID, in: projectID)
+    var text = "建好了\(try await quoted(top))（\(top.id.shortID)）" + (names.isEmpty ? "" : "，\(names.count) 个子任务")
     if let session {
       let leaf = try await store.workingLeaf(of: top.id)
-      try await store.bindSession(session.sessionID, to: leaf.id)
       text += "，" + (leaf.id == top.id ? "" : try await quoted(leaf)) + "绑上了会话「\(session.title)」"
     }
     text += "，在项目「\(try await store.project(projectID)?.name ?? "")」里。"

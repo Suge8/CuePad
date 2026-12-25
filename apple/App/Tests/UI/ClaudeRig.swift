@@ -55,7 +55,7 @@ final class ClaudeRig {
                 locate: { ExecutableLocator(searchDirectories: [bin]) })] },
             pasteboard: NSPasteboard(name: .init("crig-\(UUID().uuidString)")),
             cue: CueDependencies(launch: { _, _ in nil }, helper: realPi, notifier: RecordingCueNotifier()))
-        services = try AppServices(location: location, defaults: TempDefaults().defaults, sync: .custom(FakeSync()), mac: mac)
+        services = try AppServices(location: location, defaults: TempDefaults(), sync: .custom(FakeSync()), mac: mac)
         services.connectAgents([.claudeCode])
         LibraryLedger.tracking(services.store, createdAt: #_sourceLocation)
         self.bridge = bridge

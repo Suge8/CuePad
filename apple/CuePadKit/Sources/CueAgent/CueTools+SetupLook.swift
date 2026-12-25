@@ -147,14 +147,13 @@ extension CueTools {
     let projects: [Project]
     let local: [UUID: String]
     let elsewhere: [DirectoryBinding]
-    let here: String
   }
 
   private func projectFacts() async throws -> ProjectFacts {
     let host = try await host()
     return ProjectFacts(
       projects: try await store.projects(), local: try await store.projectDirectories(),
-      elsewhere: try await store.directoryBindings().filter { $0.hostID != host }, here: host)
+      elsewhere: try await store.directoryBindings().filter { $0.hostID != host })
   }
 
   private static let projectsListed = 20

@@ -12,7 +12,6 @@ final class IOSEditorHandle {
     var source: ComposerSource?
 
     var text: String? { view?.storedText }
-    var selection: String? { view?.selectedStoredText }
     func insert(_ files: [IncomingFile]) { view?.insert(files) }
     var focused: Bool {
         _ = focusChanges

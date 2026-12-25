@@ -60,7 +60,7 @@ struct ChatGPTTests {
         #expect(state.lastReply == "PARTIAL_REPLY")
         let request = try #require(try await rig.store.deliveryRequests(toSession: live.sessionID).last)
         let delivery = try await rig.store.outcome(of: request)
-        let digest = try await SessionDigest.read(sessionID: live.sessionID, from: rig.store)
+        let digest = try await SessionDigest.read(SessionState.recordID(sessionID: live.sessionID), sessionID: live.sessionID, from: rig.store)
         let realtime = try #require(digest.hosted(rig.bridge.session(id: id), hostID: TestApp.hostID, project: nil).session)
         #expect(workspace.shownOnPage(realtime, delivery: nil).label == workspace.shownOnPage(state, delivery: nil).label)
         #expect(realtime.usageURL == state.usageURL)
