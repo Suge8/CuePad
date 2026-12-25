@@ -74,12 +74,15 @@ struct Paragraphs: View {
 
     private static func shown(_ starts: [Int], head: Double) -> Int { max(1, starts.prefix { Double($0) < head }.count) }
 
+    /// 行分隔符（U+2028，网页里抄来的字常带）在 `Text` 里只换行、不另起一段。
+    private static func endsParagraph(_ character: Character) -> Bool { character.isNewline && character != "\u{2028}" }
+
     /// 每段的起点（UTF-16）：段与段之间隔一个换行。
     static func starts(_ text: AttributedString) -> [Int] {
         var starts = [0], at = 0
         for character in text.characters {
             at += character.utf16.count
-            if character.isNewline { starts.append(at) }
+            if endsParagraph(character) { starts.append(at) }
         }
         return starts
     }
@@ -89,7 +92,7 @@ struct Paragraphs: View {
         let characters = text.characters
         var result: [AttributedString] = []
         var start = text.startIndex
-        for index in characters.indices where characters[index].isNewline {
+        for index in characters.indices where endsParagraph(characters[index]) {
             let next = characters.index(after: index)
             result.append(start == index
                 ? AttributedString(" ", attributes: text[index..<next].runs.first!.attributes)
@@ -104,7 +107,7 @@ struct Paragraphs: View {
     private static func prefix(_ text: AttributedString, paragraphs count: Int) -> AttributedString {
         let characters = text.characters
         var seen = 0
-        for index in characters.indices where characters[index].isNewline {
+        for index in characters.indices where endsParagraph(characters[index]) {
             seen += 1
             if seen == count { return AttributedString(text[..<index]) }
         }
