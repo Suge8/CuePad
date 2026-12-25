@@ -115,4 +115,44 @@ import Testing
     try await settles()
     #expect(try await told() == [.settled])
   }
+
+  /// 从开工到歇下的一轮；`reply` 空着是一句没说就被叫停，`read` 为假是会话文件还没读到。
+  private func turn(_ seq: Int64, _ prompt: String, _ reply: String, opener: UUID = UUID(), read: Bool = true) async throws {
+    clock.advance(.seconds(5))
+    let start = clock.now
+    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: start, turnOpener: TurnOpener(delivery: opener, cue: false), hosted: true)
+    clock.advance(.seconds(5))
+    let end = clock.now
+    clock.advance(.seconds(1))
+    try await recorder.update(sessionID: "x", state: .settled)
+    guard read else { return }
+    try await store.writeTranscript(SessionTranscript(sessionID: "x", messages: [
+      ChatMessage(sessionID: "x", entryID: "u\(seq)", seq: seq * 2, role: .user, text: prompt, at: start, deliveryID: opener),
+      reply.isEmpty ? ChatMessage(sessionID: "x", entryID: "s\(seq)", seq: seq * 2 + 1, role: .system, text: ChatNotice.stopped.rawValue, at: end)
+        : ChatMessage(sessionID: "x", entryID: "p\(seq)", seq: seq * 2 + 1, role: .pi, text: reply, at: end),
+    ], recap: Recap(lastPrompt: prompt, lastReply: reply, answeredAt: end)))
+  }
+
+  /// 审查（12-25）：卡上写着「已停下」的，被同伴问过一句，又写成更早那一轮的回答；头一轮就停的，写成答同伴的话。
+  @Test(arguments: [true, false]) func 一句没说就叫停_被同伴问过后仍写已停下(answeredBefore: Bool) async throws {
+    _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
+    if answeredBefore { try await turn(1, "数到五", "数到了 5。") }
+    try await turn(2, "再数一遍", "")
+    let stopped = try #require(try await store.sessionState("x"))
+    #expect(SessionShown(stopped).silent && stopped.yourReply == "")
+    let asking = try await store.insertDelivery(
+      "日志放哪了", to: SendTarget(kind: .piSession, name: "x", ref: "x"), on: "mac", mode: .send,
+      origin: .session("asker", turn: UUID(), over: stopped.yourStop, loan: Loan(from: stopped.work)))
+    try await turn(3, "日志放哪了", "在 /var/log", opener: asking.id)
+    let asked = try #require(try await store.sessionState("x"))
+    #expect(asked.askedBy == "asker" && SessionShown(asked).silent && asked.yourReply == "", "写的是 \(asked.yourReply ?? "nil")")
+  }
+
+  @Test func 上一轮一句没说_这一轮刚歇下回答还没读到_不写已停下() async throws {
+    _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
+    try await turn(1, "数到五", "")
+    try await turn(2, "再数一遍", "数到了 5。", read: false)
+    let settled = try #require(try await store.sessionState("x"))
+    #expect(!settled.answered && !SessionShown(settled).silent)
+  }
 }

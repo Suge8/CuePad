@@ -85,10 +85,13 @@ extension CueStore {
     }
   }
 
+  /// 那一刻它答的是什么：最后一句是对它说的，就是一句没答（空的）；对话不在这台设备上是 nil。
   private func reply(in session: String, by moment: Date) throws -> String? {
     try db.first(
-      "SELECT text FROM piMessages WHERE sessionID = ? AND role = '\(ChatRole.pi.rawValue)' AND at <= ? ORDER BY at DESC, seq DESC LIMIT 1",
-      [session, moment]) { $0.text(0) }
+      """
+      SELECT role, text FROM piMessages WHERE sessionID = ? AND role IN ('\(ChatRole.user.rawValue)', '\(ChatRole.pi.rawValue)') AND at <= ?
+      ORDER BY at DESC, seq DESC LIMIT 1
+      """, [session, moment]) { $0.text(0) == ChatRole.pi.rawValue ? $0.text(1) : "" }
   }
 
   private func macNames() throws -> [String: String] {
