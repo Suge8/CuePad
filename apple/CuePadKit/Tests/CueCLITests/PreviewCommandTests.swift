@@ -156,7 +156,7 @@ import Testing
   }
 
   /// 命令行在测试进程里跑：它是父进程的后代，父进程当作承载会话的 Agent
-  private var agent: SessionProcess? { SessionProcess.running(pid: getppid()) }
+  private func agent() throws -> SessionProcess { try #require(SessionProcess.running(pid: getppid())) }
 
   /// `live screenshot --out` 不问就跑，只写进这条会话在库里登记的工作目录与临时目录；会话目录只给挂在那条会话的 Agent 进程下面的命令。
   /// 不看进程在哪个目录跑：Agent 能给 shell 另指目录（OpenCode 的 workdir）。会话取自环境变量：换成库里另一条会话（它的 Agent 没在跑，通道不查来路）
@@ -174,7 +174,7 @@ import Testing
     defer { try? FileManager.default.removeItem(at: root) }
     let victims = [elsewhere.appending(path: ".zshrc"), other.appending(path: "notes.md")]
     for victim in victims { try "ORIGINAL".write(to: victim, atomically: true, encoding: .utf8) }
-    try await register(sb, "s1", in: work, process: try #require(agent))
+    try await register(sb, "s1", in: work, process: agent())
     try await register(sb, "s2", in: other, process: nil)
 
     let refused = [
@@ -203,7 +203,7 @@ import Testing
     let work = root.appending(path: "work", directoryHint: .isDirectory), outside = root.appending(path: "outside", directoryHint: .isDirectory)
     for directory in [work, outside] { try fm.createDirectory(at: directory, withIntermediateDirectories: true) }
     defer { try? fm.removeItem(at: root) }
-    try await register(sb, "s1", in: work, process: try #require(agent))
+    try await register(sb, "s1", in: work, process: agent())
     let victim = outside.appending(path: "victim.txt")
     try fm.createSymbolicLink(at: work.appending(path: "linkdir"), withDestinationURL: outside)
     try fm.createSymbolicLink(at: work.appending(path: "linkfile.png"), withDestinationURL: victim)
