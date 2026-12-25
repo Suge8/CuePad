@@ -179,7 +179,7 @@ extension CueHostTests {
         try await eventually("卡在额度上") { keeper.snapshot.state == .stalled }
         try await rig.reconciled()
         #expect(try await store.card(task)?.status == (done ? .done : .inProgress))
-        #expect(try await store.sessionsLeftToYou().isEmpty, "Cue 已给了去处，又留给你")
+        #expect(try await store.cueState()?.left.isEmpty == true, "Cue 已给了去处，又留给你")
         #expect(try await store.sessionState("far")?.notify == nil)
         await rig.stop()
     }
@@ -244,7 +244,7 @@ extension CueHostTests {
         try await rig.reconciled()
         #expect(try await store.sessionState("busy")?.state == .known(.thinking))
         #expect(try await store.sessionState("busy")?.notify == nil, "在跑的会话推给了你")
-        #expect(try await store.sessionsLeftToYou().isEmpty)
+        #expect(try await store.cueState()?.left.isEmpty == true)
         await rig.stop()
     }
 
@@ -268,7 +268,7 @@ extension CueHostTests {
         try await rig.answered("far")
         try await rig.reconciled()
         #expect(try await store.card(task.id)?.status == .done, "收了的被重开")
-        #expect(try await store.sessionsLeftToYou().isEmpty)
+        #expect(try await store.cueState()?.left.isEmpty == true)
         await rig.stop()
     }
 }
