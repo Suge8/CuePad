@@ -43,7 +43,7 @@ import Testing
     _ = try await store.createCard(body: "见图cuepad://file/\(keys[0])。\n下一行")
     try await store.addCueMessage(.you, text: "[图](cuepad://file/\(keys[1]))\n")
     try await store.recordSend("`cuepad://file/\(keys[2]))`, 再看", to: SendTarget(kind: .piSession, name: "s", ref: "s1"), card: nil)
-    let raw = try RawDB(fixture.url)
+    let raw = RawDB(fixture.url)
     try raw.exec("""
       INSERT INTO piMessages (id, sessionID, seq, role, text, at, tools, createdAt, modifiedAt) VALUES
         ('m1', 's1', 1, 'user', '（见 cuepad://file/\(keys[3]))）', 0, NULL, 0, 0),

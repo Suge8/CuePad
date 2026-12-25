@@ -68,21 +68,6 @@ extension DebugHooks {
     }
     #endif
 
-    #if os(iOS)
-    static var searchListsSessions: Bool { args.searchScope == "sessions" || DebugScene.scene.map(["sessions", "cuerows"].contains) == true }
-    static var pinnedAlerts: AlertStatus? {
-        switch args.alertStatus {
-        case "on": AlertStatus(authorization: .authorized, registration: .registered, subscription: .active, cue: CueProfile.defaultName)
-        case "pending": AlertStatus(authorization: .authorized, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
-        case "denied": AlertStatus(authorization: .denied, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
-        case "undetermined": AlertStatus(authorization: .notDetermined, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
-        case "registerFailed": AlertStatus(authorization: .authorized, registration: .failed(String(localized: "没有连接到 Apple 推送服务", table: "Demo")), subscription: .off, cue: CueProfile.defaultName)
-        case "subscribeFailed": AlertStatus(authorization: .authorized, registration: .registered, subscription: .failed(String(localized: "iCloud 账号不可用", table: "Demo")), cue: CueProfile.defaultName)
-        default: nil
-        }
-    }
-    #endif
-
     #else
     static var quotaOpen: Bool { false }
     static var cuePanel: Bool { false }
@@ -124,10 +109,32 @@ extension DebugHooks {
     static var voiceCodex: URL? { nil }
     static func voiceAccess() throws -> CodexAccess? { nil }
     #endif
-
-    #if os(iOS)
-    static var searchListsSessions: Bool { false }
-    static var pinnedAlerts: AlertStatus? { nil }
     #endif
+
+    // 只在 iOS 的声明只写一份、里面分两边：合并前不带 DEBUG 的那次编译只编 Mac，分成两份写时这里少一边没人拦
+    #if os(iOS)
+    static var searchListsSessions: Bool {
+        #if DEBUG
+        return args.searchScope == "sessions" || DebugScene.scene.map(["sessions", "cuerows"].contains) == true
+        #else
+        return false
+        #endif
+    }
+
+    static var pinnedAlerts: AlertStatus? {
+        #if DEBUG
+        switch args.alertStatus {
+        case "on": return AlertStatus(authorization: .authorized, registration: .registered, subscription: .active, cue: CueProfile.defaultName)
+        case "pending": return AlertStatus(authorization: .authorized, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
+        case "denied": return AlertStatus(authorization: .denied, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
+        case "undetermined": return AlertStatus(authorization: .notDetermined, registration: .pending, subscription: .off, cue: CueProfile.defaultName)
+        case "registerFailed": return AlertStatus(authorization: .authorized, registration: .failed(String(localized: "没有连接到 Apple 推送服务", table: "Demo")), subscription: .off, cue: CueProfile.defaultName)
+        case "subscribeFailed": return AlertStatus(authorization: .authorized, registration: .registered, subscription: .failed(String(localized: "iCloud 账号不可用", table: "Demo")), cue: CueProfile.defaultName)
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
+    }
     #endif
 }
