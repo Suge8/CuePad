@@ -59,7 +59,7 @@ struct SessionRow: View {
                                 NoteWord(note: note)
                             } else if let handoff = workspace.handoff(of: session, shown: shown) {
                                 HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
-                            } else if let progress = ask(shown) ?? SessionProgress.note(of: session, failure: nil) {
+                            } else if let progress = progress(shown) {
                                 Text(progress).foregroundStyle(palette.ink2)
                             }
                         }
@@ -108,6 +108,12 @@ struct SessionRow: View {
     }
 
     private func ask(_ shown: SessionShown) -> String? { shown.waitsForYou ? SessionProgress.ask(of: session) : nil }
+
+    /// 你的话还在路上时不写：手上那段回答说的是你回它之前的事。
+    private func progress(_ shown: SessionShown) -> String? {
+        if case .delivery = shown.status, shown.undelivered == nil { return nil }
+        return ask(shown) ?? SessionProgress.note(of: session, failure: nil)
+    }
 
     private var name: TaskName { TaskName(task, session: session.title(renamedBy: rename, at: services.speech)).or(place: session.place(in: project)) }
 

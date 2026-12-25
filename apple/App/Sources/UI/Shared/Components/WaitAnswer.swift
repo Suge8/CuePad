@@ -24,10 +24,11 @@ struct WaitAnswer: View {
     @State private var host = WindowHandle()
     #endif
 
+    /// 点下去、库里还看不到的这一下。`before` 是点的那一刻库里最新的一次作答：它一换就以库里的为准，
+    /// 不管换上来的是这一下，还是这一下没成之后在回复框里又写的一次。
     private struct Pending {
-        let promptID: String
         let value: AnswerValue
-        var requestID: UUID?
+        let before: UUID?
         var error: String?
     }
 
@@ -49,10 +50,7 @@ struct WaitAnswer: View {
 
     private var request: DeliveryRequest? { services.sessionFeed.answer(to: session) }
 
-    private var unseen: Pending? {
-        guard let pending, pending.promptID == question.promptID, pending.requestID == nil || pending.requestID != request?.id else { return nil }
-        return pending
-    }
+    private var unseen: Pending? { pending.flatMap { $0.before == request?.id ? $0 : nil } }
 
     private var tapped: AnswerValue? { unseen.map(\.value) ?? request?.answer?.value }
     private var writeError: String? { unseen?.error }
@@ -129,7 +127,7 @@ struct WaitAnswer: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .disabled(answering)
             }
-            if question.allowsOther, !typed { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
+            if question.allowsOther, !typed, sent?.unconfirmedReason == nil { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
             if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).transition(Motion.appear(reduceMotion: reduceMotion)) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -192,14 +190,9 @@ struct WaitAnswer: View {
     private func answer(_ value: AnswerValue) {
         guard let promptID = question.promptID, !answering, let arrival, arrival.promptID == promptID, arrival.at.duration(to: .now) >= Self.settle else { return }
         answered = promptID
-        withAnimation(Motion.fade) { pending = Pending(promptID: promptID, value: value) }
+        withAnimation(Motion.fade) { pending = Pending(value: value, before: request?.id) }
         Task {
-            do {
-                let id = try await workspace.services.answer(value, to: question, in: session).id
-                if pending?.promptID == promptID { pending?.requestID = id }
-            } catch {
-                if pending?.promptID == promptID { pending?.error = error.localizedDescription }
-            }
+            do { _ = try await workspace.services.answer(value, to: question, in: session) } catch { pending?.error = error.localizedDescription }
         }
     }
 }
