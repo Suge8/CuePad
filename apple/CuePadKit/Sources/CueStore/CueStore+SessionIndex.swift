@@ -37,7 +37,7 @@ extension CueStore {
     let unsettled = "r.hostID = ?1 AND r.status NOT IN ('\(DeliveryStatus.succeeded.rawValue)', '\(DeliveryStatus.failed.rawValue)')"
     return Set(try db.query(
       """
-      SELECT path FROM piSessions p WHERE p.agent = '\(AgentKind.pi.rawValue)' AND p.id IN (
+      SELECT path FROM piSessions p WHERE p.agent IN (\(sqlList(AgentKind.allCases.filter(\.confirmsFromHistory)))) AND p.id IN (
         SELECT r.targetRef FROM deliveryRequests r WHERE \(unsettled) AND r.mode = 'send'
         UNION
         SELECT s.sessionID FROM deliveryRequests r JOIN piSessionStates s ON s.launchToken = \(Self.launchToken("r"))
@@ -49,7 +49,7 @@ extension CueStore {
   public func retainSessions(paths: Set<String>, agent: AgentKind, host: String) throws -> Int {
     try write {
       let indexed = try db.query("SELECT id, path FROM piSessions WHERE agent = ?", [agent.rawValue]) { ($0.text(0), $0.text(1)) }
-      let retained = agent == .pi ? Set(try deliveryHistoryFiles(on: host).map(\.path)) : []
+      let retained = agent.confirmsFromHistory ? Set(try deliveryHistoryFiles(on: host).map(\.path)) : []
       let stale = indexed.filter { !paths.contains($0.1) && !retained.contains($0.1) }
       for (id, _) in stale { try db.run("DELETE FROM piSessions WHERE id = ?", [id]) }
       try db.run(
