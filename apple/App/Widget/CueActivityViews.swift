@@ -1,4 +1,5 @@
 #if os(iOS)
+import CueStore
 import SwiftUI
 import WidgetKit
 
@@ -62,12 +63,15 @@ private struct ActivityCount {
     var tone: CueNow.Tone { entry.tone }
     /// 说它数的是什么：同岛上那几行的记号
     func mark(_ side: CGFloat) -> KindMark {
-        let kind: CueNow.Item.Kind = switch entry.kind {
-        case .waiting: entry.tone == .asks ? .asks : .reply
-        case .working: .running
-        case .unconfirmed: .unconfirmed
+        let status: SessionShown.Status = switch (entry.kind, entry.tone) {
+        case (.waiting, .asks): .asking
+        case (.waiting, .failed): .failed(.other)
+        case (.waiting, .quiet): .interrupted
+        case (.waiting, _): .awaitsReply
+        case (.working, _): .working(.thinking)
+        case (.unconfirmed, _): .unknown
         }
-        return KindMark(status: kind.status, side: side)
+        return KindMark(status: status, side: side)
     }
 }
 
@@ -276,7 +280,7 @@ private struct Details: View {
                             Text(label)
                         }
                     }
-                    .font(IslandType.rowTail).foregroundStyle(item.kind.tone.color(palette)).fixedSize()
+                    .font(IslandType.rowTail).foregroundStyle(item.tone.color(palette)).fixedSize()
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(Dotted(item.name, item.label).spoken)
                 .transition(.blurReplace)
