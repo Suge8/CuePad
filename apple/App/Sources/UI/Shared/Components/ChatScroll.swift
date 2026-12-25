@@ -151,7 +151,11 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 按"越过了"补回的话对话先掉下去再滑上来
                         let shrank = grown < 0 || reading.floating < last.floating
                         if grown < 0, glides, reading.nearNewest, offset.read <= max(offset.end, 0) { keep(-grown) }
-                        if grown > 0, reading.nearNewest {
+                        if !Self.followsKeyboard, delivered.viewShrank, !next.deferred {
+                            // 窗口变矮（Mac）：读数报已停在新的最新处，画面却隔一次就有一次还在原处（实测 27.3），最后几行压在回复框下
+                            toEnd(reader)
+                            settle(reader)
+                        } else if grown > 0, reading.nearNewest {
                             if glides, rising > 0 { rise(by: rising) }
                         } else if Self.followsKeyboard, delivered.viewShrank, grown == 0 {
                             // 可见区从底下变矮、内容没变：键盘升起来了（系统先把它算进内容边距，键盘才开始升）。整段滑上去，
