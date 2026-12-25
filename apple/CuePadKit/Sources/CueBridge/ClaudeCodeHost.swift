@@ -22,7 +22,10 @@ final class ClaudeHostedSession: SessionLink {
     private(set) var id: Session.ID?
     let turns: HostedTurns
     var tasks = ClaudeHostedTasks()
-    var permission: (request: String, permission: ClaudePermission)?
+    /// 挂着的请求，按到达先后一条条问：几个工具一起跑时，Claude Code 同时发来几条
+    var pending: [(request: String, ask: AgentAsk)] = [] {
+        didSet { showPending() }
+    }
     let deliveries = ClaudeDelivery()
     var clearing: [UUID] = []
     let clearWaits: PendingReplies<UUID, Void>
@@ -144,9 +147,7 @@ final class ClaudeHostedSession: SessionLink {
         case "control_request":
             asked(message)
         case "control_cancel_request":
-            guard message["request_id"]?.string == permission?.request else { return }
-            permission = nil
-            turns.facts.questions = []
+            pending.removeAll { $0.request == message["request_id"]?.string }
         case "system":
             system(message, at: now)
         case "assistant" where main:
@@ -177,10 +178,10 @@ final class ClaudeHostedSession: SessionLink {
             try? stream?.write(["type": "control_response", "response": ["subtype": "error", "request_id": .string(request), "error": "CuePad does not handle this request"]])
             return
         }
-        let ask = ClaudePermission(tool: message["request"]?["tool_name"]?.string ?? "?", input: message["request"]?["input"] ?? .object([:]))
-        permission = (request, ask)
-        turns.facts.questions = [ask.question()]
+        pending.append((request, AgentAsk.claude(tool: message["request"]?["tool_name"]?.string ?? "?", input: message["request"]?["input"] ?? .object([:])).presented()))
     }
+
+    private func showPending() { turns.facts.questions = pending.map(\.ask.question) }
 
     private func answered(_ message: JSONValue) {
         if let usage = message["message"]?["usage"] {
@@ -212,16 +213,22 @@ final class ClaudeHostedSession: SessionLink {
         }
         noteContext(used: contextUsed, window: window)
         askCompactAt()
-        let stopped = turns.stopping
-        permission = nil
-        // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
-        if stopped { emit(.speaking(nil)) }
+        // 停下的是不是这一轮以它报的为准：停止发出时它可能刚好换了一轮，`stopping` 记到的是读到的头一个收尾
+        let stopped = turns.stopping || message["terminal_reason"]?.string?.hasPrefix("aborted") == true
+        if stopped {
+            tasks.stopped()
+            turns.facts.inFlight = tasks.inFlight
+            // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
+            emit(.speaking(nil))
+        }
         let failure = stopped ? nil : failure(of: message)
         if let failure {
             deliveries.failed(failure, in: message)
             emit(.failed(failure))
         }
         emit(.turnFinished)
+        // 后台子代理等着的批准不随主会话这一轮收掉；这一轮自己的，Claude Code 停下时已收回（`control_cancel_request`）
+        showPending()
         apiError = nil
         if case .retrying(let uuid, let since, _) = fallback { fallback = .retrying(uuid: uuid, since: since, held: true) }
         if let owed = tasks.owedSince ?? fallback.since { emit(.turnStarted, at: owed) }

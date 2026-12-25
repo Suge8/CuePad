@@ -38,6 +38,15 @@ func processCounters() -> (instructions: UInt64, cycles: UInt64) {
     return (usage.ri_instructions, usage.ri_cycles)
 }
 
+func footprintMB() -> Double {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    let result = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+    }
+    return result == KERN_SUCCESS ? (Double(info.phys_footprint) / 1_048_576 * 10).rounded() / 10 : 0
+}
+
 func energyMillijoules() -> Double {
     var usage = rusage_info_v6()
     _ = withUnsafeMutablePointer(to: &usage) {
@@ -72,12 +81,52 @@ private func pidRusage(_ pid: Int32, _ flavor: Int32, _ buffer: UnsafeMutablePoi
 private func pidRusage(_ pid: Int32, _ flavor: Int32, _ buffer: UnsafeMutablePointer<rusage_info_t?>) -> Int32
 #endif
 
-func mainCPUSeconds(_ port: mach_port_t) -> Double {
-    var info = thread_basic_info()
-    var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
-    _ = withUnsafeMutablePointer(to: &info) {
-        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { thread_info(port, thread_flavor_t(THREAD_BASIC_INFO), $0, &count) }
+/// 等见过的视图类型都整理好再量。SwiftUI 靠每种类型的内存布局比两个值变没变，布局由系统（AttributeGraph）在最低优先级的后台队列里建，启动后约两百亿条指令；
+/// 建好之前一律当变了，同一个交互在主线程上贵两到四倍。建它的线程一直可运行、只是排不上，机器忙时几分钟都做不完：
+/// 所以看它还在不在，不看等了多久、负载多高。连着半秒不在才算好。
+func viewTypesReady() async {
+    let queue = UInt(bitPattern: Unmanaged.passUnretained(DispatchQueue.global(qos: .utility)).toOpaque())
+    var quiet = 0
+    while quiet < 10 {
+        await Task.wait(for: .milliseconds(50))
+        quiet = someThreadRuns(on: queue) ? 0 : quiet + 1
     }
+}
+
+private func someThreadRuns(on queue: UInt) -> Bool {
+    var threads: thread_act_array_t?
+    var count: mach_msg_type_number_t = 0
+    guard task_threads(mach_task_self_, &threads, &count) == KERN_SUCCESS, let threads else { return false }
+    let all = UnsafeBufferPointer(start: threads, count: Int(count))
+    defer {
+        for thread in all { mach_port_deallocate(mach_task_self_, thread) }
+        vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: threads)), vm_size_t(all.count * MemoryLayout<thread_act_t>.stride))
+    }
+    return all.contains { threadInfo($0, THREAD_BASIC_INFO, thread_basic_info()).run_state == TH_STATE_RUNNING && currentQueue(of: $0) == queue }
+}
+
+/// 线程手上那件活是哪个队列的：线程自己记着，读的时候它可能刚退出，经内核读才不会崩。
+private func currentQueue(of thread: thread_act_t) -> UInt {
+    var queue: UInt = 0
+    var read: vm_size_t = 0
+    let slot = threadInfo(thread, THREAD_IDENTIFIER_INFO, thread_identifier_info()).dispatch_qaddr
+    withUnsafeMutablePointer(to: &queue) {
+        _ = vm_read_overwrite(mach_task_self_, vm_address_t(slot), vm_size_t(MemoryLayout<UInt>.size), vm_address_t(UInt(bitPattern: $0)), &read)
+    }
+    return queue
+}
+
+private func threadInfo<Info>(_ thread: thread_act_t, _ flavor: Int32, _ empty: Info) -> Info {
+    var info = empty
+    var count = mach_msg_type_number_t(MemoryLayout<Info>.size / MemoryLayout<integer_t>.size)
+    _ = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { thread_info(thread, thread_flavor_t(flavor), $0, &count) }
+    }
+    return info
+}
+
+func mainCPUSeconds(_ port: mach_port_t) -> Double {
+    let info = threadInfo(port, THREAD_BASIC_INFO, thread_basic_info())
     return Double(info.user_time.seconds + info.system_time.seconds) + Double(info.user_time.microseconds + info.system_time.microseconds) / 1e6
 }
 
@@ -214,6 +263,7 @@ final class TurnLog {
     /// - clickInstructionsM、clickGHz：clickMs 那几圈里主线程执行的指令（百万）与每 CPU 毫秒跑了多少周期（只算主线程：别的线程同时在跑的活，如被交互勾起的后台读盘，算在 instructionsM 里）：活一样多时 clickMs 翻倍而指令不变、
     ///   GHz 减半，是这台机器那一刻跑得慢（空闲一会儿后的第一下，性能核常还没升频），不是多做了活。
     /// - totalMs、maxTurnMs：动作后量的这段时间里主线程 CPU 的总数与最重的一圈；heavy 是 ≥3ms 的各圈（几毫秒醒来、几毫秒 CPU）。
+    /// - mainM：主线程在这段时间里执行的指令（百万）。
     /// - instructionsM：进程在这段时间里执行的指令数（百万）。
     private static func ghz(_ turns: some Collection<Turn>) -> Double {
         let cpu = turns.reduce(0) { $0 + $1.cpu }
@@ -233,6 +283,7 @@ final class TurnLog {
             "totalMs": ms(log.reduce(0) { $0 + min($1.cpu, $1.dur) }),
             "maxTurnMs": ms(log.map { min($0.cpu, $0.dur) }.max() ?? 0),
             "heavy": log.filter { min($0.cpu, $0.dur) >= 0.003 }.map { [((($0.at - turns.start) * 1000).rounded()), ms(min($0.cpu, $0.dur))] },
+            "mainM": (Double(log.reduce(0) { $0 + $1.instructions }) / 100_000).rounded() / 10,
             "instructionsM": ((instructionsMillions() - instructions) * 10).rounded() / 10,
             "hitches": frames.count,
             "worstMs": frames.worstMs,
