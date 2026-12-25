@@ -139,6 +139,20 @@ struct OneWaySyncTests {
         await finish()
     }
 
+    @Test func 空间满时断过网_网回来先被限流_还没拉成照样说连不上() async throws {
+        try await fillUp()
+        await line.setDown(true)
+        await services.syncing.syncNow()
+        try await eventually("连不上") { services.syncing.state.status == .offline }
+
+        await line.failPulls(CKError(.requestRateLimited, userInfo: [CKErrorRetryAfterKey: 30.0]))
+        await line.setDown(false)
+        await services.syncing.syncNow()
+        await quietPeriod(.milliseconds(500))
+        try await reads(CueStatusLine(tally: true, font: .system(size: 24)), "说连不上") { $0.contains("连不上") }
+        await finish()
+    }
+
     @Test func 一张灵感被拒收后_对Cue说的话照样传出_不说先留着() async throws {
         let card = try await services.store.createCard(body: "服务器不收的")
         await line.refuse(.invalidArguments, only: [card.id.uuidString.lowercased()])
