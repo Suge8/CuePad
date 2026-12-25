@@ -36,7 +36,7 @@ xc_test() {
   rm -rf "${results[@]/%//run.xcresult}" "${results[@]/%//again.xcresult}"
   zwsp="$(printf '\342\200\213')"  # Swift Testing 在部分行首加零宽空格
   # 噪音：开始与通过的逐条记录（留着「✔ Test run with」汇总与失败）、跳过（汇总里按原因列）、XCTest 的空汇总（Executed 0 tests 只数 XCTest，Swift Testing 的在汇总里）、Xcode 与系统的杂讯
-  noise="^($zwsp)*(➜ |↳ (Testing Library Version|Target Platform)|✔ Suite .* passed after|✔ Test ([^ (]+\\(|\").* passed after)|^Test (Case|Suite) .* (started|passed)|^[[:space:]]+Executed [0-9]+ tests?, with 0 failures"
+  noise="^($zwsp)*(➜ |↳ (Testing Library Version|Target Platform)|✔ Suite .* passed after|✔ Test ([^ (]+\\(|\").* passed after)|^Test ([Cc]ase|[Ss]uite) .* (started|passed|skipped|recorded an expected failure)|^[[:space:]]+Executed [0-9]+ tests?, with 0 failures"
   noise+='|DVTAssertions|IDETestOperationsObserverDebug|IDERunDestination|^(Details|Object|Method|Thread): |^Please file a bug|^\{ platform:|^--- xcodebuild: WARNING: Using the first|^CoreGraphics PDF has logged'
   noise+='|^Testing started$|^(Command line invocation|Build settings from command line|Resolve Package Graph|Resolved source packages)|^    (/Applications/|[A-Z_]+ = )|^  (CuePadKit|SparkleBinary): '
   # 多行的记录：日志记录以时间戳起头（SQLite 报错带多行语句、WebKit 的 XPC 沙箱报错），Swift Testing 的「◇ Test case passing … started」带着多行的参数值
@@ -44,8 +44,8 @@ xc_test() {
   head="^($zwsp)*[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:.]+[+-][0-9]{4} [^ ]+\\[[0-9]+:[0-9a-f]+\\] |◇ (Test|Suite) "
   start="^($zwsp)*(◇|✔|✘|↳|➜|Test |Testing |/|\\*\\*|Failing tests|[0-9]{4}-)"
   shown() {
-    # 正则走环境变量：awk -v 会再解一遍反斜杠
-    tee -a "$log" | NOISE="$noise" HEAD="$head" START="$start" awk '
+    # 正则走环境变量：awk -v 会再解一遍反斜杠。按字节比（LC_ALL=C）：几个测试进程同时往外写，会把一个字切成两半，按字比的 awk 碰到就报错退出
+    tee -a "$log" | NOISE="$noise" HEAD="$head" START="$start" LC_ALL=C awk '
       BEGIN { noise = ENVIRON["NOISE"]; head = ENVIRON["HEAD"]; start = ENVIRON["START"] }
       NF == 0 { next }
       $0 ~ start { dropping = 0 }
