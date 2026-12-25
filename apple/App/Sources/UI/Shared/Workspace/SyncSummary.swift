@@ -8,6 +8,9 @@ nonisolated struct SyncSummary: Equatable {
     let icon: Icon
     let tone: StatusTone
 
+    /// 同步不通时写下、还没发出的话底下那一句
+    var held: String { String(localized: "\(title)：这句先留在这里，连上后自动发出") }
+
     init(_ status: SyncStatus) {
         switch status {
         case .starting: (title, detail, icon, tone) = (String(localized: "正在连接 iCloud…"), nil, .syncStarting, .calm)

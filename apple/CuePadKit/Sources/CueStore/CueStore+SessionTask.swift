@@ -9,20 +9,13 @@ import Foundation
 extension CueStore {
   /// 在会话所在的项目里补一件空正文的顶层任务、挂上它（名字回退到会话标题），交回这件的编号。
   /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。待办与开始的时间：
-  /// - 宿主为要补任务的会话（`need` 判 `.fill`）补（`at` 为 nil）：不算进展，取会话自己最近一轮的时间（没有就取它开出来的时间），
-  ///   且不晚于项目现在的进展（`projectProgress`），项目先后不动；
+  /// - 宿主为要补任务的会话（`need` 判 `.fill`）补（`at` 为 nil）：会话自己最近一轮的时间，没有就取它开出来的时间；
   /// - 说话的那台建的（`taskForWaking`）：这句话的时间。
   @discardableResult
   func fillTask(of session: SessionState, at moment: Date? = nil) throws -> UUID? {
     guard try !awaitsLaunchCard(session) else { return nil }
-    let project = try liveProject(session.projectID)
-    var time = moment
-    if time == nil {
-      let round = [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
-      let progress = try db.first("SELECT \(Self.projectProgress("projects")) FROM projects WHERE id = ?", [project]) { $0.date(0) } ?? round
-      time = min(round, progress)
-    }
-    let task = try insertEmptyTask(in: project)
+    let time = moment ?? [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
+    let task = try insertEmptyTask(in: session.projectID)
     try db.run("UPDATE cards SET piSessionID = ?1, todoAt = ?2, startedAt = ?2, modifiedAt = ?3 WHERE id = ?4", [session.sessionID, time, stamp, task.id])
     return task.id
   }
