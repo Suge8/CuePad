@@ -136,7 +136,17 @@ private actor Observation<T: Sendable & Equatable> {
     if let token { subscriptions.remove(token) }
   }
 
+  /// 取消之后什么都不交：取的人已经走了，迟到的一份会盖掉接着来的那一路，迟到的错误会报到不相干的地方。
   func next() async throws -> Observed<T>? {
+    do {
+      let next = try await advance()
+      return Task.isCancelled ? nil : next
+    } catch where Task.isCancelled {
+      return nil
+    }
+  }
+
+  private func advance() async throws -> Observed<T>? {
     let token = if let token { token } else { await begin() }
     for await _ in signals {
       // 提交落库之后才数号：重读可能读到刚落库、还没数到的提交，它的号最小是 before + 1；没有提交叫醒的重读（到期、第一次）按它算

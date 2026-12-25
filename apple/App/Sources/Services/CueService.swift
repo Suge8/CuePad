@@ -103,8 +103,8 @@ final class CueService {
     func followNotifications() async throws {
         let since = Date.now
         var seen = Set<UUID>()
-        for try await messages in store.observe({ try $0.cueMessages(limit: 20) }) {
-            let fresh = messages.filter { $0.alerts && $0.createdAt >= since && !seen.contains($0.id) }
+        for try await messages in store.observe({ try $0.cueAlerts(since: since) }) {
+            let fresh = messages.filter { !seen.contains($0.id) }
             seen.formUnion(fresh.map(\.id))
             guard duty != nil, !fresh.isEmpty else { continue }
             let name = try await store.cueProfile()?.name

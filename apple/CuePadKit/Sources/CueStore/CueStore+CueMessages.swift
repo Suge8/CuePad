@@ -147,6 +147,11 @@ extension CueStore {
     try select(CueMessage.self, orderBy: "createdAt DESC, rowid DESC", limit: limit).reversed()
   }
 
+  /// 从那一刻起 Cue 说的、要提醒他的（`CueMessage.alerts`），先说的在前。
+  public func cueAlerts(since: Date) throws -> [CueMessage] {
+    try select(CueMessage.self, where: "createdAt >= ? AND author = 'cue' AND urgent", [since], orderBy: "createdAt, rowid")
+  }
+
   /// 这几句 Cue 的话里他看过的。库里还没有的不算：推送先到、那句话还没同步来，他还没看过。
   public func cueRead(among messages: [UUID]) throws -> Set<UUID> {
     let here = try db.query("SELECT id FROM cueMessages WHERE id IN (SELECT value FROM json_each(?))", [Self.idList(messages)]) { $0.uuid(0) }
