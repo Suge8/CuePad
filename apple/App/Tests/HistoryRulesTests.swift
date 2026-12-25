@@ -136,19 +136,19 @@ struct HistoryRulesTests {
         #expect(!said.isError, "\(said.text)")
         try await eventually("Cue 说的话得到回复") { try await rig.replies(of: sessionID).last == "ECHO Cue 来的话" }
         try await idleExit(rig, sessionID)
-        try await expectResting(rig, sessionID)
+        let answered = try await expectResting(rig, sessionID, after: rested)
 
         Workspace(services: rig.services).send("本机来的话", to: AgentTarget(session: sessionID))
         try await eventually("本机发话得到回复") { try await rig.replies(of: sessionID).last == "ECHO 本机来的话" }
         try await idleExit(rig, sessionID)
-        let resting = try await expectResting(rig, sessionID)
+        let resting = try await expectResting(rig, sessionID, after: answered)
 
         let request = try await rig.store.requestDelivery("手机来的话", to: resting.target, on: resting.hostID, mode: .send)
         let result = try await rig.services.store.outcome(of: request)
         #expect(result.failure == nil)
         try await eventually("手机发话得到回复") { try await rig.replies(of: sessionID).last == "ECHO 手机来的话" }
         try await idleExit(rig, sessionID)
-        let again = try await expectResting(rig, sessionID)
+        let again = try await expectResting(rig, sessionID, after: resting)
 
         let end = try await rig.services.end(again)
         #expect(try await rig.services.store.outcome(of: end).failure == nil)
@@ -162,11 +162,13 @@ struct HistoryRulesTests {
         try await eventually("闲置退出") { rig.bridge.session(sessionID: sessionID) == nil }
     }
 
+    /// 刚说的那一轮（在 `last` 那一停之后开始的）答完歇下了
     @discardableResult
-    private func expectResting(_ rig: Rig, _ sessionID: String) async throws -> SessionState {
-        let current = try await rig.store.sessionPage(.current).items.map(\.state)
-        let state = try #require(current.first { $0.sessionID == sessionID }, "仍在现在")
-        #expect(state.hosted && state.runtimeState == .known(.settled), "托管、歇着")
+    private func expectResting(_ rig: Rig, _ sessionID: String, after last: SessionState? = nil) async throws -> SessionState {
+        let before = last?.turnStartedAt ?? .distantPast
+        let state = try #require(try await eventually(rig.store, { try $0.sessionPage(.current).items.map(\.state).first { $0.sessionID == sessionID } }) {
+            $0?.hosted == true && $0?.runtimeState == .known(.settled) && $0?.answered(since: before) == true
+        })
         let shown = Workspace(services: rig.services).shown(state, talk: nil)
         #expect([.idle, .unread, .resting, .awaitsReply].contains(shown.status), "界面写的是「\(shown.label)」")
         #expect(try await rig.records(.ended).isEmpty, "不进历史")

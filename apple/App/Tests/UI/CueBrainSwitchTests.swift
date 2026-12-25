@@ -7,7 +7,7 @@ import Testing
 @testable import CuePad
 
 @MainActor
-@Suite(.releasesLibraries, .pinnedPi, .serialized)
+@Suite(.releasesLibraries, .pinnedPi)
 struct CueBrainSwitchTests {
     private func say(_ text: String, to rig: CueHostTests.Rig, expecting reply: String) async throws {
         let workspace = Workspace(services: rig.services)

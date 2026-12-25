@@ -6,7 +6,7 @@ import Testing
 
 @testable import CueSync
 
-@Suite(.serialized) struct AccountCheckTests {
+@Suite struct AccountCheckTests {
   let fixture = try! Fixture()
   let cloud = ScriptedCloud()
   let accountChanges = NotificationCenter()

@@ -7,7 +7,7 @@ import SwiftUI
 import Testing
 @testable import CuePad
 
-@Suite(.releasesLibraries, .pinnedPi, .serialized)
+@Suite(.releasesLibraries, .pinnedPi)
 @MainActor
 struct SubagentWakeTests {
     @Test func 等子代理不叫醒_结果交回那一轮回答晚到也只叫醒一次() async throws {

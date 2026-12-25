@@ -55,7 +55,7 @@ struct ChatGPTTests {
 
         let messages = try await eventually(rig.store, { try $0.chatMessages(of: live.sessionID) }) { $0.contains { $0.text == "PARTIAL_REPLY" } }
         let state = try #require(try await eventually(rig.store, { try $0.allSessionStates().first }) {
-            $0?.lastReply == "PARTIAL_REPLY" && $0?.state.known?.isWorking == false
+            $0?.lastReply == "PARTIAL_REPLY" && $0?.answered == true && $0?.state == .known(prompt == "normal" ? .settled : .error)
         })
         #expect(state.lastReply == "PARTIAL_REPLY")
         let request = try #require(try await rig.store.deliveryRequests(toSession: live.sessionID).last)
@@ -66,11 +66,6 @@ struct ChatGPTTests {
         #expect(realtime.usageURL == state.usageURL)
         #expect(workspace.shownOnPage(state, delivery: delivery).status == workspace.shownOnPage(state, delivery: nil).status)
         #expect(workspace.shownOnPage(realtime, delivery: delivery).status == workspace.shownOnPage(state, delivery: nil).status)
-        if prompt == "normal" {
-            #expect(state.state == .known(.settled))
-        } else {
-            #expect(state.state == .known(.error))
-        }
         if prompt == "[[length]]" {
             #expect(messages.contains { $0.notice == .truncated })
             let indexed = try #require(try await rig.store.indexedSession(live.sessionID))

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# 被 xc.sh 与 perf 脚本 source：全机共 SIM_SLOTS 个模拟器槽位（_lock.sh），槽位 n 上的模拟器名为"CuePad <机型> #n"，
+# 被 xc.sh 与 perf 脚本 source：全机的模拟器槽位见 _lock.sh 的 SIM_SLOTS，槽位 n 上的模拟器名为"CuePad <机型> #n"，
 # 任务从 _lock.sh 领到槽位号（CUEPAD_SIM）；只编译不运行的用 0 号做目标（不开机、不占）。
 # 第一次用时新建，开机后一直开着给后来的同机型任务复用：冷启动一次要 15–30 秒。换机型时 _lock.py 先关掉这个槽位上别的机型的，这里只开不关。
 #

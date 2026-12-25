@@ -18,7 +18,7 @@ extension RealOpenCodeTests {
             let sessionID = try #require(bridge.session(id: id)?.sessionID)
             try await bridge.send(SessionMessage(text: "Run the two probes"), to: id)
             try await finishing.reached()
-            let indexed = try #require(try await store.indexedSessions().first { $0.id == sessionID })
+            let indexed = try #require(try await eventually(store, { try $0.indexedSessions().first { $0.id == sessionID } }) { $0 != nil })
             func details(_ steps: [ChatMessage.Tools.Item]) async throws -> [ToolCallDetail] {
                 var found: [ToolCallDetail] = []
                 for step in steps { found.append(try await runtime.stepDetail(try #require(step.calls), of: indexed)) }
