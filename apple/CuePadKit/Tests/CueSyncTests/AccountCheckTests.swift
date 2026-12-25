@@ -127,6 +127,8 @@ import Testing
     let sync = try await connected()
     let card = try await store.createCard(body: "区没了之前记的")
     #expect(await sync.send(recordNames: [name(card)]))
+    // 先拉过一次、有了令牌：没有令牌的那一拉先核对区的生日（`confirmZone`），资料库占着就停在那里，走不到「区不在」
+    #expect(try await sync.syncNow().caughtUp)
     let reply = Promise<Void>()
     await cloud.script(pull: { _ in try await reply.value() })
     await cloud.inner.deleteZone()
@@ -191,8 +193,8 @@ import Testing
     for round in 1...3 {
       await cloud.script(pull: { n in if n == 1 { throw CKError(code) } })
       await #expect(throws: CKError.self) { try await sync.syncNow() }
-      let until = try #require(await sync.coordinator.facts.holding?.until)
-      #expect(until - .now <= .seconds(2), "第 \(round) 次")
+      let retry = try #require(await sync.parts?.puller.retry)
+      #expect(retry.at - .now <= .seconds(2), "第 \(round) 次")
       try await eventually("自己恢复") { await sync.coordinator.state.status == .idle }
     }
     await sync.stop()
@@ -217,19 +219,19 @@ import Testing
     await sync.stop()
   }
 
-  @Test func 请求一直回没登录_你重新验证了账号_当场接着同步不等剩下的退避() async throws {
+  @Test func 上传一直回没登录_你重新验证了账号_当场传出不等剩下的退避() async throws {
     let sync = try await connected()
     await sync.push()
-    await cloud.script(pull: { _ in throw CKError(.notAuthenticated) })
+    await cloud.inner.inject(pageSize: .max) { request in if case .upload = request { .refused(CKError(.notAuthenticated)) } else { nil } }
     for _ in 0..<10 { await sync.coordinator.advanceBackoff() }
-    await #expect(throws: CKError.self) { try await sync.syncNow() }
-    try await eventually("因请求失败再认过一次，仍按住") { await cloud.nameCalls == 1 }
-    #expect(await !sync.coordinator.admits(.pull))
+    let card = try await store.createCard(body: "验证之前记的")
+    try await eventually("因请求失败再认过一次") { await cloud.nameCalls == 1 }
+    #expect(await !sync.coordinator.admits(.upload(urgent: true)), "仍按住")
 
-    await cloud.script()
+    await cloud.inner.inject(pageSize: .max) { _ in nil }
     let began = ContinuousClock.now
     changeAccount()
-    try await eventually("接着同步") { await sync.coordinator.state.status == .idle }
+    try await eventually("传出") { await cloud.inner.saved.contains(name(card)) }
     #expect(ContinuousClock.now - began < .seconds(100), "剩下的退避至少 150 秒")
     await sync.stop()
   }

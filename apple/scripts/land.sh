@@ -15,7 +15,7 @@ if [ "$run" = null ] && [ -z "$red" ]; then
   exit 1
 fi
 if [ "$conclusion" != success ] && [ -z "$red" ]; then
-  echo "主干最近一遍是红的，没合：$title（run $run）" >&2
+  echo "主干最近一遍是红的，没合：${title}（run ${run}）" >&2
   "$(dirname "$0")/red_cases.sh" "$run" >&2 || true
   echo "先处理再合：偶发的重跑（gh run rerun $run --failed），重跑起来就不再挡；修主干的 PR 带 --red" >&2
   exit 1

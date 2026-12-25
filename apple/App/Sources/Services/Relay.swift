@@ -4,10 +4,12 @@ import CueSync
 import Foundation
 import Observation
 import os
-import Synchronization
 
 /// 门铃：经自建中转（`relay/server.ts`）与同一个人的其它设备保持一条长连接。本机的一批改动被 iCloud 收下就按一下，
 /// 别的设备听到就去 iCloud 拉一次；门铃不带内容，数据只有 iCloud 一份。通着（`isLive`）时 Mac 不按节奏拉、手机按节奏的拉取降为兜底，连不上或断了换回快档（`SyncPoller.Cadence`）。
+///
+/// 按了不等于对方听得到：换网、挂起之后旧连接的 TCP 还挂着，写进去不报错、也到不了。所以按完接着 ping，中转回了才算按到（`answered`）；
+/// 没回就断开这条连接，重连入房再按。路径变了（换网、网络回来）也当场 ping 一次，不等下一次心跳。
 ///
 /// 不想连着时又有改动被收下（手机在后台点了实时活动上的"允许一次"），短连一次（iOS 在后台任务里）：入房、按完就断，不等回前台，对方不必等兜底那一拉。
 /// 密钥要认过账号才取得到（`CloudSync.relaySecret`）：没登录 iCloud 时连接停在取密钥上，不重试。取到就记着（`known`），之后的连接不再先去 iCloud 取一趟；
@@ -48,7 +50,10 @@ final class Relay {
     /// 给实时活动推送签名用（`ActivityPublisher`）：入过房就用记着的那份，还没有时去 iCloud 取，不动连接记着的。
     func signingCredentials() async throws -> RelayCredentials { if let known { known } else { try await credentials() } }
     @ObservationIgnored private var sending: Task<Void, Never>?
-    @ObservationIgnored private var owesRing = false
+    /// 要按的第几下、中转收到了到第几下
+    @ObservationIgnored private var asked = 0
+    @ObservationIgnored private var answered = 0
+    private var owesRing: Bool { answered < asked }
     @ObservationIgnored private var wanted = false
     private var downSince: ContinuousClock.Instant?
     /// 连接失败了（第一次就失败也算），还在按退避重连：Mac 据此闲着也按节奏拉（`SyncPoller.Cadence.mac`），手机远看据此说连不上中转（`LiveRemote.unreached`）
@@ -58,7 +63,7 @@ final class Relay {
     nonisolated static let pongLimit = Duration.seconds(5)
     nonisolated static let silenceLimit = pingInterval + pongLimit
     nonisolated static let handshakeLimit = Duration.seconds(15)
-    static let retry = Backoff(first: .seconds(1), cap: Backoff.waitingCap)
+    @ObservationIgnored private var retry = Backoff(first: .seconds(1), cap: Backoff.waitingCap)
     static let steady = Duration.seconds(30)
     private nonisolated static let log = Logger(subsystem: AppIdentity.id, category: "relay")
 
@@ -70,21 +75,23 @@ final class Relay {
     }
 
     func ring() {
-        guard case .live(_, let socket) = phase else {
-            owesRing = true
-            connect()
-            return
-        }
-        let previous = sending
+        asked += 1
+        if case .live(_, let socket) = phase { press(socket) } else { connect() }
+    }
+
+    private func press(_ socket: URLSessionWebSocketTask) {
+        let previous = sending, upTo = asked
         sending = Task {
-            await previous?.value
             do {
                 try await socket.send(.string(#"{"t":"ring"}"#))
+                try await Self.probe(socket)
+                answered = max(answered, upTo)
                 Self.log.info("按了门铃")
             } catch {
-                owesRing = true
-                Self.log.notice("门铃没按出去，入房后补按：\(error.brief, privacy: .public)")
+                Self.log.notice("门铃没按到，重连入房后再按：\(error.brief, privacy: .public)")
+                socket.cancel(with: .goingAway, reason: nil)
             }
+            await previous?.value
         }
     }
 
@@ -147,7 +154,7 @@ final class Relay {
     }
 
     private func stayConnected(_ rang: @escaping @MainActor () async -> Void) async {
-        var retry = Self.retry
+        retry.reset()
         while !Task.isCancelled, wanted || owesRing {
             await DebugHooks.relayHold()
             let began = ContinuousClock.now
@@ -164,21 +171,32 @@ final class Relay {
                 phase = .connecting(task)
             }
             guard !Task.isCancelled, wanted || owesRing else { break }
-            await Self.wait(upTo: retry.next())
+            if await Self.networkReturns(within: retry.next()) { retry.reset() }
         }
         if case .connecting = phase { phase = .off }
     }
 
-    private nonisolated static func wait(upTo delay: Duration) async {
+    private nonisolated static func networkReturns(within delay: Duration) async -> Bool {
         let returns = NetworkReturns.stream()
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { try? await Task.sleep(for: delay) }
+        return await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                try? await Task.sleep(for: delay)
+                return false
+            }
             group.addTask {
                 var returns = returns.makeAsyncIterator()
-                _ = await returns.next()
+                return await returns.next() != nil
             }
-            await group.next()
-            group.cancelAll()
+            defer { group.cancelAll() }
+            return await group.next()!
+        }
+    }
+
+    /// 路径变了：连着的、正在握手的这条都可能还挂在旧路径上，问不通就断开，当场重连
+    private func probeOnPathChange(_ socket: URLSessionWebSocketTask) async {
+        for await _ in NetworkReturns.stream() {
+            retry.reset()
+            do { try await Self.probe(socket) } catch { socket.cancel(with: .goingAway, reason: nil) }
         }
     }
 
@@ -190,7 +208,9 @@ final class Relay {
         let socket = session.webSocketTask(with: endpoint.appending(path: credentials.room))
         socket.maximumMessageSize = VoiceSignalFormat.maximumWireBytes
         DebugHooks.relaySocket(socket)
+        let watch = Task { await probeOnPathChange(socket) }
         defer {
+            watch.cancel()
             let reason: VoiceEndReason = switch socket.closeCode.rawValue {
             case VoiceSignalFormat.replacedCloseCode: .leaseReplaced
             case 4408: .relayCapacity
@@ -215,17 +235,14 @@ final class Relay {
             } else {
                 Self.log.notice("门铃通了")
             }
-            if owesRing {
-                owesRing = false
-                ring()
+            if owesRing { press(socket) }
+            let stays = wanted
+            if stays {
+                Task { await rang() }
+                if let remembered { Task { await recheck(remembered) } }
             }
-            guard wanted else {
-                await sending?.value
-                return
-            }
-            Task { await rang() }
-            if let remembered { Task { await recheck(remembered) } }
             try await withThrowingTaskGroup(of: Void.self) { group in
+                if !stays { group.addTask { await self.sending?.value } }
                 group.addTask { try await Self.heartbeat(socket) }
                 group.addTask {
                     while true {
@@ -241,7 +258,10 @@ final class Relay {
                         }
                     }
                 }
-                defer { socket.cancel(with: .goingAway, reason: nil) }
+                defer {
+                    group.cancelAll()
+                    socket.cancel(with: .goingAway, reason: nil)
+                }
                 try await group.next()
             }
         } onCancel: {
@@ -292,14 +312,28 @@ final class Relay {
     }
 
     private nonisolated static func heartbeat(_ socket: URLSessionWebSocketTask) async throws {
-        let pong = Pong()
         while true {
             let sent = ContinuousClock.now
-            socket.sendPing { error in if error == nil { pong.heard(at: .now) } }
-            try await Task.sleep(for: pongLimit)
-            guard let heard = pong.last, heard >= sent else { throw RelayError.silent }
+            try await probe(socket)
             try await Task.sleep(until: sent + pingInterval)
         }
+    }
+
+    /// ping 排在先前发出的帧后面：回了就是连接通着、那些帧中转都收到了。URLSession 只在有 `receive` 等着时才交出 pong（macOS 27.3 实测）：没在收的连接上问，总是没回
+    private nonisolated static func probe(_ socket: URLSessionWebSocketTask) async throws {
+        let (pongs, pong) = AsyncStream<Void>.makeStream()
+        socket.sendPing { error in
+            if error == nil { pong.yield() }
+            pong.finish()
+        }
+        let limit = Task {
+            try? await Task.sleep(for: pongLimit)
+            pong.finish()
+        }
+        defer { limit.cancel() }
+        for await _ in pongs { return }
+        try Task.checkCancellation()
+        throw RelayError.silent
     }
 
     private struct Frame: Decodable {
@@ -314,10 +348,4 @@ final class Relay {
         guard text.utf8.count <= VoiceSignalFormat.maximumWireBytes else { throw VoiceSignalError.tooLarge }
         return try JSONDecoder().decode(Frame.self, from: Data(text.utf8))
     }
-}
-
-private nonisolated final class Pong: Sendable {
-    private let state = Mutex<ContinuousClock.Instant?>(nil)
-    var last: ContinuousClock.Instant? { state.withLock { $0 } }
-    func heard(at instant: ContinuousClock.Instant) { state.withLock { $0 = instant } }
 }

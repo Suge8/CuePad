@@ -34,8 +34,8 @@ extension SessionSleepTests {
     try await store.bindSession("x", to: task.id)
     let executor = DeliveryExecutor(store: store, hostID: "mac", onIssue: { Issue.record("\($0)") }) { request, _ in
       await nextMillisecond()
-      try? await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: request.id, cue: false))
-      try? await recorder.update(sessionID: "x", state: .settled)
+      _ = try? await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: request.id, cue: false))
+      _ = try? await recorder.update(sessionID: "x", state: .settled)
       return .succeeded
     }
     try await executor.start()
@@ -52,7 +52,7 @@ extension SessionSleepTests {
   @Test func 说的话送到后过了宽限还没开工_事已做完_不休眠_开工答完再休眠() async throws {
     let clock = ManualTiming()
     let store = try Fixture(timing: clock.timing).store
-    let recorder = StateRecorder(store: store, hostID: "mac", timing: clock.timing)
+    let recorder = StateRecorder(store: store, hostID: "mac", timing: clock.timing, bootID: TestBoot.id)
     let task = try await store.createTask("修登录")
     try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
     try await store.bindSession("x", to: task.id)

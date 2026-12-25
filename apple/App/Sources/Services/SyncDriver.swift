@@ -200,6 +200,9 @@ final class SyncDriver {
     var showsCatchingUp: Bool { catchUp.value }
     func showsCatchingUp(on host: String?) -> Bool { catchUp.value && isCatchingUp(on: host) }
 
+    /// 那台设备的近况收得到；没有同步的库只有本机写的，都是新的
+    func hears(_ host: String) -> Bool { engine == nil || !remote(host) || state.status.hearsOthers }
+
     var reachesHost: Bool {
         #if os(iOS)
         speechClock.moment.reachableSince != nil
@@ -226,6 +229,9 @@ final class SyncDriver {
 }
 
 nonisolated extension SyncStatus {
+    /// 收得到别的设备写的。空间满、有改动没传上时只是传不出去，拉取照常
+    var hearsOthers: Bool { reachesMac || self == .quotaExceeded || self == .failed }
+
     var reachesMac: Bool {
         switch self {
         case .starting, .idle: true

@@ -144,6 +144,7 @@ public actor CloudSync {
       Task { [coordinator] in
         for await _ in network {
           await coordinator.connected()
+          await self.parts?.puller.networkReturned()
           self.recheckIfWaiting(generation, for: .networkReturned)
         }
       },
@@ -153,7 +154,7 @@ public actor CloudSync {
         for await _ in accountChanged { await self?.recheck(generation, notified: true) }
       },
       Task { [weak self] in
-        for await _ in doubts { await self?.recheck(generation) }
+        for await _ in doubts { await self?.startCheck(generation) }
       },
       Task { [weak self] in
         for await _ in lapses { await self?.recheckIfLapsed(generation) }

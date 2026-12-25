@@ -4,11 +4,12 @@ import Synchronization
 
 public struct Backoff: Sendable {
   public static let waitingCap = Duration.seconds(15)
+  public static let longestCap = Duration.seconds(300)
   private let first: Duration
   private let cap: Duration
   private var failures = 0
 
-  public init(first: Duration = .seconds(2), cap: Duration = .seconds(300)) {
+  public init(first: Duration = .seconds(2), cap: Duration = Self.longestCap) {
     self.first = first
     self.cap = cap
   }
