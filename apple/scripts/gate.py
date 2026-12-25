@@ -6,7 +6,7 @@
 真 Agent 用例跑全量、钉住的家缺一家就红。
 跑到头才写 apple/.derived/gate.json，land.py 只认它。red 与 unrun 里的 run 都是 xc.sh 的参数，全部重跑到绿，这个提交就整套过了：
   red    红的每段一条：run（只重跑它红的那部分）、why（用例与原因，或输出的末尾）
-  unrun  不红也不绿的：被叫停的，与点名的用例一条也没对上的
+  unrun  不红也不绿的：被叫停的（why 为空），与点名的用例一条也没对上的
   flaky  头一遍红、只重跑它就过的用例与原因"""
 import json
 import os
@@ -78,11 +78,11 @@ def main(lanes):
             print(f"{'红' if failure else '绿'} {shlex.join(lane)} {clock(time.monotonic() - began)}（{path}）", flush=True)
     finally:
         stop([job for _, _, job in running])
-    unrun += [{"run": lane, "why": "别的段先没过，它被叫停"} for lane, _, _ in running]
+    unrun += [{"run": lane, "why": ""} for lane, _, _ in running]
     with open(OUT, "w") as f:
         json.dump({"red": red, "unrun": unrun, "flaky": flaky}, f, ensure_ascii=False)
     for failure in red + unrun:
-        print(failure["why"], f"重跑：apple/scripts/xc.sh {shlex.join(failure['run'])}", sep="\n")
+        print(failure["why"] or "别的段先没过，它被叫停", f"重跑：apple/scripts/xc.sh {shlex.join(failure['run'])}", sep="\n")
     return 1 if red or unrun else 0
 
 
