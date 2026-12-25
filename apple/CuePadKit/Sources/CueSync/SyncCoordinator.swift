@@ -123,14 +123,15 @@ actor SyncCoordinator {
     restarted()
   }
 
-  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来，记过的问题与暂停都不再算。
+  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来。
   func erased() async throws {
     try await store.eraseContents()
-    facts.issues = []
     restarted()
   }
 
+  /// 换了一份云端或本机重新开始：记过的问题与暂停都是之前那份的，不再算。
   private func restarted() {
+    facts.issues = []
     unsendable = [:]
     drained = [:]
     clearHolds()
