@@ -17927,22 +17927,6 @@
         }
       }
     },
-    "检查中…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查中…"
-          }
-        }
-      }
-    },
     "检查更新没成功：%@" : {
       "localizations" : {
         "en" : {

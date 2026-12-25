@@ -11,7 +11,6 @@ struct SetupPanel: View {
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
-    @State private var checked = false
     @State private var skipped: Set<AgentKind> = []
     @State private var skipsCue = false
     @State private var working = false
@@ -19,7 +18,7 @@ struct SetupPanel: View {
     @State private var showsOthers = false
 
     private var agents: AgentIntegrations { services.agents }
-    private var mac: MacAgents { workspace.localSetup }
+    private var mac: MacAgents { agents.found(on: services.hostID) }
     private var rows: [SetupRow] { workspace.setupRows(here: mac) }
     private var chosen: [AgentKind] { rows.filter { $0.step == .connect && !skipped.contains($0.kind) }.map(\.kind) }
     private var cueName: String { workspace.cue.name }
@@ -27,9 +26,9 @@ struct SetupPanel: View {
     private var cueRowShown: Bool { setupCue == .enable || waiting != nil }
     private var waiting: String? { if case .waiting(let why) = setupCue { why } else { nil } }
     private var enablingCue: Bool { setupCue == .enable && !skipsCue }
-    private var hasChoices: Bool { checked && (rows.contains { $0.step == .connect } || cueRowShown) }
+    private var hasChoices: Bool { rows.contains { $0.step == .connect } || cueRowShown }
     private var lead: AgentKind? { setupCue == .needsAgent && !hasChoices ? rows.lead : nil }
-    private var done: Bool { checked && rows.isEmpty && !cueRowShown }
+    private var done: Bool { rows.isEmpty && !cueRowShown }
     private var tidying: AgentLibrary? {
         guard done, let library = workspace.library, library.hostID == services.hostID, !library.automaticOrders.isEmpty else { return nil }
         return library
@@ -47,12 +46,11 @@ struct SetupPanel: View {
         }
         .padding(Spacing.part)
         .frame(width: 440)
-        .animation(Motion.fade, value: checked)
+        .animation(Motion.fade, value: rows)
         .onAppear { withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { shown = true } }
         .task {
             let activations = NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification)
             await workspace.recheckAgents()
-            checked = true
             for await _ in activations { await workspace.recheckAgents() }
         }
     }
@@ -77,39 +75,30 @@ struct SetupPanel: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !checked {
-            note { Spinner(.small); Text("正在检测 Agent…") }
-        } else {
-            // 没装的退到折起的一组：已经装了的那家就是要找的，不和另外几家并排一样重；一家都没装时才都摊开
-            let ready = rows.filter { $0.step.stage != .notInstalled }, others = rows.filter { $0.step.stage == .notInstalled }
-            if !ready.isEmpty { group { ForEach(ready) { row($0) } } }
-            if !others.isEmpty {
-                if ready.isEmpty {
-                    group { ForEach(others) { row($0) } }
-                } else {
-                    Fold(open: $showsOthers, press: .row) {
-                        HStack(spacing: Spacing.item) {
-                            Text("装别的 Agent").font(Typography.secondary).foregroundStyle(palette.ink2)
-                            DisclosureChevron(open: showsOthers)
-                        }
-                        .padding(.horizontal, Spacing.tight).padding(.vertical, Spacing.item)
-                    } content: {
-                        if showsOthers { group { ForEach(others) { row($0) } } }
+        // 没装的退到折起的一组：已经装了的那家就是要找的，不和另外几家并排一样重；一家都没装时才都摊开
+        let ready = rows.filter { $0.step.stage != .notInstalled }, others = rows.filter { $0.step.stage == .notInstalled }
+        if !ready.isEmpty { group { ForEach(ready) { row($0) } } }
+        if !others.isEmpty {
+            if ready.isEmpty {
+                group { ForEach(others) { row($0) } }
+            } else {
+                Fold(open: $showsOthers, press: .row) {
+                    HStack(spacing: Spacing.item) {
+                        Text("装别的 Agent").font(Typography.secondary).foregroundStyle(palette.ink2)
+                        DisclosureChevron(open: showsOthers)
                     }
+                    .padding(.horizontal, Spacing.tight).padding(.vertical, Spacing.item)
+                } content: {
+                    if showsOthers { group { ForEach(others) { row($0) } } }
                 }
             }
-            if cueRowShown { group { cueRow } }
-            if let tidying {
-                SetupLibraryStep(library: tidying)
-            } else if done {
-                note { Text("都已接入") }
-            }
         }
-    }
-
-    private func note(@ViewBuilder _ content: () -> some View) -> some View {
-        HStack(spacing: Spacing.item) { content() }.foregroundStyle(palette.ink2)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.tight)
+        if cueRowShown { group { cueRow } }
+        if let tidying {
+            SetupLibraryStep(library: tidying)
+        } else if done {
+            Text("都已接入").foregroundStyle(palette.ink2).padding(.horizontal, Spacing.tight)
+        }
     }
 
     private func row(_ row: SetupRow) -> some View {
@@ -132,7 +121,7 @@ struct SetupPanel: View {
                     action(login.action, kind) { await workspace.logIn(kind) }.help(login.help.map { Text(verbatim: String(localized: $0)) } ?? Text(verbatim: ""))
                 }
             case .unusable:
-                action("重试", kind) { await workspace.recheckAgents() }
+                action("重试", kind) { await workspace.retryAgent(kind) }
             case .installing(let since, _):
                 InstallClock(since: since)
             case .checking, .problem:
@@ -147,7 +136,7 @@ struct SetupPanel: View {
         case .connect:
             let (tone, line) = AgentLine.of(kind, agents.status(kind), connected: services.isConnected(kind), touches: agents.integration.touches(kind))
             return (tone, line, working && chosen.contains(kind))
-        case .checking: return (.calm, Dotted(String(localized: "检查中…")), true)
+        case .checking: return (.calm, Dotted(String(localized: "检测中…")), true)
         case .install(let failure?): return (.failure, Dotted(AgentLine.notInstalled(failure)), false)
         case .install: return (.calm, Dotted(String(localized: "运行官方安装脚本")), false)
         case .needs(let prerequisite): return (.notice, Dotted(AgentLine.needs(prerequisite)), false)
@@ -212,7 +201,7 @@ struct SetupPanel: View {
                 .buttonStyle(ControlButtonStyle(kind: .primary))
                 .keyboardShortcut(.defaultAction)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-        } else if checked {
+        } else {
             HStack(spacing: Spacing.group) {
                 Spacer(minLength: 0)
                 Button("以后再说") { close() }
