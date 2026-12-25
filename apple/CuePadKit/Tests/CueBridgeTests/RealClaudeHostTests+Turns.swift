@@ -84,6 +84,35 @@ extension RealClaudeHostTests {
         }
     }
 
+    /// 走查（12-25）：一次问两题，CuePad 里答不了。逐题问（问的那句排第一行），多选写成打字题，都答完一起交回。
+    @Test func severalQuestionsAtOnceAreAnsweredOneByOne() async throws {
+        try await ClaudeTestbed.run { testbed in
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            @Sendable func ask(_ header: String, _ question: String, _ options: [String], multi: Bool) -> [String: any Sendable] {
+                ["header": header, "question": question, "multiSelect": multi, "options": options.map { ["label": $0, "description": "\($0) it is"] }]
+            }
+            testbed.on("QUESTIONS") { request in
+                request.step == 0
+                    ? .call("AskUserQuestion", ["questions": [ask("Lang", "Which language?", ["Chinese", "English"], multi: false), ask("Extras", "Which extras?", ["Images", "Tables"], multi: true)]])
+                    : .say("GOT \(request.results.last ?? "")")
+            }
+            try await testbed.bridge.send(SessionMessage(text: "QUESTIONS please"), to: id)
+            try await eventually("问第一题") { testbed.bridge.session(id: id)?.question != nil }
+            let first = try #require(testbed.bridge.session(id: id)?.question)
+            #expect(first.text.hasPrefix("Which language?") && first.kind == .known(.select) && first.options == ["Chinese", "English"])
+            try await testbed.bridge.answer(.option("Chinese"), to: try #require(first.promptID), in: id)
+            try await eventually("接着问第二题") { testbed.bridge.session(id: id)?.question?.text.hasPrefix("Which extras?") == true }
+            let second = try #require(testbed.bridge.session(id: id)?.question)
+            #expect(second.kind == .known(.text))
+            try await testbed.bridge.answer(.text("Images, Tables"), to: try #require(second.promptID), in: id)
+            try await eventually("两个答案都拿到，歇下") { testbed.bridge.session(id: id)?.state == .settled }
+            try await testbed.waitForDraftLanded(id)
+            let reply = try testbed.transcript(testbed.bridge.session(id: id)?.sessionFile).recap.lastReply ?? ""
+            #expect(reply.contains("Chinese") && reply.contains("Images, Tables"), "\(reply)")
+        }
+    }
+
     @Test func stoppingARunningToolEndsItsCommand() async throws {
         try await ClaudeTestbed.run(settings: #"{"permissions": {"allow": ["Bash"]}}"#) { testbed in
             try testbed.startConnected()

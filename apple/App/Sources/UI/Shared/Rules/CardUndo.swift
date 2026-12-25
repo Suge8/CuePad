@@ -34,7 +34,7 @@ extension CueStore {
     }
 
     func trashing(_ ids: [UUID]) async throws -> Undo {
-        undoing(try trashCards(ids))
+        undoing(try trashCards(ids, stoppingBusy: true))
     }
 
     private nonisolated func undoing(_ change: CardChange?) -> Undo { undoing(change.map { [$0] } ?? []) }

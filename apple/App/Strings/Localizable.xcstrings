@@ -8487,6 +8487,22 @@
         }
       }
     },
+    "删掉后它会停下。撤销能找回任务，它不会接着跑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent stops when you delete this. Undo brings the task back, but the agent won’t resume"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删掉后它会停下。撤销能找回任务，它不会接着跑"
+          }
+        }
+      }
+    },
     "删掉这台设备上的资料库、附件与诊断日志，以及 iCloud 里 CuePad 的全部记录。设置（外观、快捷键、开关）留着" : {
       "localizations" : {
         "en" : {

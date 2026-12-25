@@ -12,7 +12,7 @@ struct ACPPermissionTests {
             ["optionId": "always", "kind": "allow_always", "name": "Yes, and don't ask again for bash commands"],
             ["optionId": "no", "kind": "reject_once", "name": "No"],
         ]]
-        let ask = ACPAsk.permission(params, agent: .grok, dialect: GrokDialect())
+        let ask = AgentAsk.permission(params, agent: .grok, dialect: GrokDialect())
         #expect(ask.question.kind == .known(.select) && ask.question.options == [PermissionWording.reject, PermissionWording.allowAlways])
         guard case .result(let reply) = try #require(ask.answer(.option(ask.question.options[0]))) else { throw Unexpected() }
         #expect(reply == ["outcome": ["outcome": "selected", "optionId": "no"]])

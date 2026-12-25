@@ -33,7 +33,7 @@ extension CueStore {
       let owner = owners[session.sessionID], tier = CueTier.of(session, chosen: tiers)
       try stall(session, seq: written, task: owner?.task, leaf: owner?.leaf, tier: tier)
       guard written > marks.sessions else { continue }
-      if let change = sessionChange(session, seq: written, task: owner?.task, leaf: owner?.leaf, tier: tier) { changes.append(change) }
+      if let change = try sessionChange(session, seq: written, task: owner?.task, leaf: owner?.leaf, tier: tier) { changes.append(change) }
     }
     let failed = try selectWritten(
       DeliveryRequest.self, where: "origin = '\(DeliveryOrigin.cue.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND cueToldAt IS NULL AND writeSeq > ?",
@@ -65,7 +65,7 @@ extension CueStore {
   /// 报告事件不替当前运行背书：presence 可以晚于新报告到，`session.runtimeState` 仍保留未确认。
   /// 歇下要等最后一轮的回答读到才算（`SessionState.answered`）：状态由 Agent 报，问答由 Mac 读会话文件写，两路先后不定
   /// （Claude Code 的轮末标记写在报歇下的钩子之后）。读到时收尾时刻一变，这一行盖上新序号，变化随之出现。
-  private func sessionChange(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) -> CueChange? {
+  private func sessionChange(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) throws -> CueChange? {
     let (kind, detail): (CueChange.Kind?, String?) =
       switch session.state.known {
       case .settled where !session.answered: (nil, nil)
@@ -74,10 +74,27 @@ extension CueStore {
       case .error: (.failed, session.detail)
       default: (nil, nil)
       }
-    guard let kind, session.reachesCue(tier), !session.settledForAsker else { return nil }
+    guard let kind, session.reachesCue(tier), !session.settledForAsker, try !stoppedByYou(session) else { return nil }
     return CueChange(
       kind: kind, task: task, leaf: leaf, session: session, at: session.stateSince, seq: seq,
       detail: detail, recap: session.recap, interrupted: session.state == .known(.interrupted), tier: tier)
+  }
+
+  /// 这一停是他按停止钮叫停的：停止请求（不是 Cue 的）写在这一轮开始之后、停下之前。
+  private func stoppedByYou(_ session: SessionState) throws -> Bool {
+    guard let state = session.state.known, SessionState.leftStops.contains(state), let began = session.turnStartedAt else { return false }
+    return try db.first(
+      "SELECT 1 FROM deliveryRequests WHERE targetRef = ? AND mode = '\(DeliveryMode.stop.rawValue)' AND origin IS NULL AND createdAt BETWEEN ? AND ?",
+      [session.sessionID, began, session.stateSince]) { _ in true } ?? false
+  }
+
+  /// 他叫停的那几停留给他回，不报给 Cue（`sessionChange`）：Cue 分不清是谁停的，会让它从头再跑。
+  public func leaveYourStops(after marks: CueMarks) throws {
+    let left = try cueState()?.left ?? []
+    let stopped = try select(SessionState.self, where: "state IN (\(sqlList(SessionState.leftStops))) AND writeSeq > ?", [marks.sessions])
+      .filter { session in try !left.contains { $0.holds(for: session) } && stoppedByYou(session) }
+    guard !stopped.isEmpty else { return }
+    try write { try putLeft(stopped) }
   }
 
   private func tierSeqs() throws -> [String: Int] {

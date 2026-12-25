@@ -17,13 +17,13 @@ extension CodexRuntime {
             }
             let actions = (params["commandActions"]?.array ?? []).compactMap { $0["command"]?.string }
             let command = actions.isEmpty ? params["command"]?.string : actions.joined(separator: "\n")
-            ask(session, String(localized: "运行命令"), [command, params["reason"]?.string], .approval(rpc, id: id, allow: accept, deny: decline))
+            ask(session, String(localized: "运行命令"), [command, params["reason"]?.string], allow: accept, deny: decline, id: id, on: rpc)
         case "item/fileChange/requestApproval":
-            ask(session, String(localized: "使用 \("apply_patch")"), [params["reason"]?.string], .approval(rpc, id: id, allow: accept, deny: decline))
+            ask(session, String(localized: "使用 \("apply_patch")"), [params["reason"]?.string], allow: accept, deny: decline, id: id, on: rpc)
         case "mcpServer/elicitation/request" where params["_meta"]?["codex_approval_kind"]?.string == "mcp_tool_call":
             let tool = ToolDetail.name("mcp__\(params["serverName"]?.string ?? "")__\(params["_meta"]?["tool_name"]?.string ?? "")")
             let allow: JSONValue = ["action": "accept", "content": .null, "_meta": .null], deny: JSONValue = ["action": "decline", "content": .null, "_meta": .null]
-            ask(session, String(localized: "使用 \(tool)"), [], .approval(rpc, id: id, allow: allow, deny: deny))
+            ask(session, String(localized: "使用 \(tool)"), [], allow: allow, deny: deny, id: id, on: rpc)
         default:
             return false
         }
@@ -60,21 +60,34 @@ extension CodexRuntime {
         }
     }
 
-    private func ask(_ session: Tracked, _ action: String, _ details: [String?], _ reply: Tracked.Reply) {
-        queue(PermissionWording.question(.codex, action, details, promptID: UUID().uuidString), reply, in: session)
+    private func ask(_ session: Tracked, _ action: String, _ details: [String?], allow: JSONValue, deny: JSONValue, id: JSONValue, on rpc: CodexRPC) {
+        queue(AgentAsk(question: PermissionWording.question(.codex, action, details, promptID: nil), answer: { answer in
+            guard case .confirmed(let allowed) = answer else { return nil }
+            return .result(allowed ? allow : deny)
+        }), id: id, on: rpc, in: session)
     }
 
+    /// 要填密码、密钥的（`isSecret`）不在 CuePad 里答：答案会随会话落库、同步。
     private func userInput(_ params: JSONValue, id: JSONValue, on rpc: CodexRPC, in session: Tracked) -> Bool {
-        let questions = params["questions"]?.array ?? []
-        let answerable = questions.count == 1 && questions.first?["isSecret"]?.bool != true
-        let question = Self.userInput(params, promptID: answerable ? UUID().uuidString : nil)
-        queue(question, answerable ? questions.first?["id"]?.string.map { .question(rpc, id: id, question: $0) } : nil, in: session)
-        return answerable
+        let questions = (params["questions"]?.array ?? []).filter { $0["id"]?.string != nil && $0["question"]?.string?.isEmpty == false }
+        guard !questions.isEmpty, !questions.contains(where: { $0["isSecret"]?.bool == true }) else {
+            session.turns.facts.questions.append(AgentAsk.form(questions.first ?? [:]))
+            publish(session)
+            return false
+        }
+        queue(.inOrder(questions, ask: { current in
+            let question = AgentAsk.form(current, allowsOther: current["isOther"]?.bool == true)
+            return (question, { AgentAsk.written($0, to: question).map { (current["id"]?.string ?? "", $0) } })
+        }, finish: { answers in
+            ["answers": .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues { ["answers": [.string($0)]] })]
+        }), id: id, on: rpc, in: session)
+        return true
     }
 
-    private func queue(_ question: Question, _ reply: Tracked.Reply?, in session: Tracked) {
-        if let promptID = question.promptID, let reply { session.replies[promptID] = reply }
-        session.turns.facts.questions.append(question)
+    private func queue(_ ask: AgentAsk, id: JSONValue, on rpc: CodexRPC, in session: Tracked) {
+        let ask = ask.presented()
+        session.replies[ask.question.promptID!] = (rpc, id, ask)
+        session.turns.facts.questions.append(ask.question)
         publish(session)
     }
 
@@ -83,15 +96,6 @@ extension CodexRuntime {
         guard let promptID = session.replies.first(where: { $0.value.request == request })?.key else { return }
         session.replies[promptID] = nil
         session.turns.facts.questions.removeAll { $0.promptID == promptID }
-    }
-
-    private static func userInput(_ arguments: JSONValue, promptID: String?) -> Question {
-        let first = arguments["questions"]?.array?.first ?? .object([:])
-        let text = [first["header"]?.string, first["question"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
-        let options = (first["options"]?.array ?? []).compactMap { $0["label"]?.string }
-        return Question(
-            promptID: promptID, kind: options.isEmpty ? .text : .select, text: String(text.prefix(500)), options: options,
-            allowsOther: first["isOther"]?.bool == true)
     }
 
     /// `request_user_input_async` 一次可以问几个，标题就是完整的问题；Codex 的界面总给自由作答，所以只有一个时也能自己填。
@@ -124,17 +128,19 @@ extension CodexRuntime {
             session.turns.facts.standingQuestion = nil
             return publish(session)
         }
-        switch (reply, answer) {
-        case (.approval(let rpc, let requestID, let allow, let deny), .confirmed(let allowed)):
-            rpc.respond(to: requestID, result: allowed ? allow : deny)
-        case (.question(let rpc, let requestID, let questionID), .option(let text)) where question.options.contains(text),
-             (.question(let rpc, let requestID, let questionID), .text(let text)) where question.acceptsText:
-            rpc.respond(to: requestID, result: ["answers": [questionID: ["answers": [.string(text)]]]])
-        default:
-            throw BridgeError.rejected("bad_answer")
+        switch reply.ask.answer(answer) {
+        case nil: throw BridgeError.rejected("bad_answer")
+        case .next(let next):
+            // 同一次提问的下一题留在原来的位置，不排到别的批准后面
+            let next = next.presented()
+            session.replies[promptID] = nil
+            session.replies[next.question.promptID!] = (reply.rpc, reply.request, next)
+            session.turns.facts.questions = session.turns.facts.questions.map { $0.promptID == promptID ? next.question : $0 }
+        case .result(let result):
+            reply.rpc.respond(to: reply.request, result: result)
+            session.replies[promptID] = nil
+            session.turns.facts.questions.removeAll { $0.promptID == promptID }
         }
-        session.replies[promptID] = nil
-        session.turns.facts.questions.removeAll { $0.promptID == promptID }
         publish(session)
     }
 }

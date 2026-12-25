@@ -60,6 +60,14 @@ nonisolated enum SessionProgress {
         text.flatMap(MarkdownBlock.firstPlainLine)
     }
 
+    /// 开工交给它的话以任务名打头，卡上已经写着名字：去掉那一截，只剩名字时没有这一行。
+    static func line(_ said: String, after title: String) -> String? {
+        guard !title.isEmpty, said.hasPrefix(title) else { return said }
+        let rest = said.dropFirst(title.count)
+        guard let next = rest.first else { return nil }
+        return next.isWhitespace ? rest.trimmingCharacters(in: .whitespaces) : said
+    }
+
     static func gist(_ text: String) -> String {
         var line = Substring(firstLine(text) ?? "")
         if let colon = line.firstIndex(where: { "：:".contains($0) }), line.distance(from: line.startIndex, to: colon) <= gistLabel {

@@ -66,10 +66,15 @@ extension ClaudeHostedSession {
 
     func answer(_ answer: AnswerValue, to promptID: String, in _: Session.ID) async throws {
         guard let waiting = permission else { throw BridgeError.rejected("no_prompt") }
-        let decision = try waiting.permission.decision(answer, to: promptID)
-        permission = nil
-        try live.write(["type": "control_response", "response": ["subtype": "success", "request_id": .string(waiting.request), "response": decision]])
-        turns.facts.questions = []
+        guard waiting.ask.question.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
+        switch waiting.ask.answer(answer) {
+        case nil: throw BridgeError.rejected("bad_answer")
+        case .next(let ask): present(ask, request: waiting.request)
+        case .result(let decision):
+            permission = nil
+            try live.write(["type": "control_response", "response": ["subtype": "success", "request_id": .string(waiting.request), "response": decision]])
+            turns.facts.questions = []
+        }
         publish(at: .now)
     }
 

@@ -110,6 +110,35 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    /// 走查（12-25）：他按了停止，Cue 几秒后又让它从头跑。
+    @Test func 他叫停的全权会话不叫醒Cue_留给他回() async throws {
+        let rig = try await Rig()
+        try await rig.settleTask(titled: "修好登录页 只看看")
+        func woke() -> Int { rig.rounds.filter(\.wake.isSessionActivity).count }
+        try await eventually("第一轮叫醒过它") { woke() == 1 && rig.rounds.allSatisfy { $0.finishedAt != nil } }
+        let session = try #require(rig.app.host.extensions.values.first)
+        let ack = session.onCommand
+        session.onCommand = { [weak session] connection, command in
+            if command["t"] as? String == "abort" { session?.setState(["kind": "idle"]) }
+            return ack(connection, command)
+        }
+        let again = try await rig.store.speak("再数一遍", to: session.sessionID, host: TestApp.hostID)
+        try await eventually("交给了会话") { session.messages.contains { $0.deliveryID == again.id.uuidString } }
+        session.setState(["kind": "thinking"])
+        try await eventually("在干活写进库") { try await rig.store.sessionState(session.sessionID)?.state.isWorking == true }
+        let state = try #require(try await rig.store.sessionState(session.sessionID))
+        _ = try await rig.store.requestStop(of: SendTarget(kind: .piSession, name: state.title, ref: session.sessionID), on: TestApp.hostID)
+        try await eventually("停下") { try await rig.store.sessionState(session.sessionID)?.state == .known(.settled) }
+        try await rig.answered(session.sessionID)
+        try await eventually("留给他回") {
+            guard let state = try await rig.store.sessionState(session.sessionID), let duty = try await rig.store.cueDuty() else { return false }
+            return duty.leftToYou(state)
+        }
+        try await rig.reconciled()
+        #expect(woke() == 1, "他叫停的不叫醒 Cue")
+        await rig.stop()
+    }
+
     @Test func Cue用工具时库里写下动作_说完回到歇着() async throws {
         let rig = try await Rig()
         let gate = rig.app.directory.appending(path: "gate")

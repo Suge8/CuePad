@@ -22,7 +22,7 @@ final class ClaudeHostedSession: SessionLink {
     private(set) var id: Session.ID?
     let turns: HostedTurns
     var tasks = ClaudeHostedTasks()
-    var permission: (request: String, permission: ClaudePermission)?
+    var permission: (request: String, ask: AgentAsk)?
     let deliveries = ClaudeDelivery()
     var clearing: [UUID] = []
     let clearWaits: PendingReplies<UUID, Void>
@@ -177,9 +177,13 @@ final class ClaudeHostedSession: SessionLink {
             try? stream?.write(["type": "control_response", "response": ["subtype": "error", "request_id": .string(request), "error": "CuePad does not handle this request"]])
             return
         }
-        let ask = ClaudePermission(tool: message["request"]?["tool_name"]?.string ?? "?", input: message["request"]?["input"] ?? .object([:]))
+        present(.claude(tool: message["request"]?["tool_name"]?.string ?? "?", input: message["request"]?["input"] ?? .object([:])), request: request)
+    }
+
+    func present(_ ask: AgentAsk, request: String) {
+        let ask = ask.presented()
         permission = (request, ask)
-        turns.facts.questions = [ask.question()]
+        turns.facts.questions = [ask.question]
     }
 
     private func answered(_ message: JSONValue) {
