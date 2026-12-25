@@ -17,7 +17,7 @@ final class CueLiveActivity {
     let device: String?
     /// 资料所属确认过、够得着 Mac：远程那一份内容此刻算数。只问这一句的地方不读库。
     let remoteKnown: () -> Bool
-    /// 按已对账的当前库取远程那一份内容（读库，只在要开、要换活动时取）；`remoteKnown` 为假时是 nil。
+    /// 按已对账的当前库取远程那一份内容（读库，只在要开活动时取）；`remoteKnown` 为假时是 nil。
     let remoteState: () throws -> CueActivityState?
     var restoration: Task<Void, Never>?
     private var remoteStarts: [Task<Void, Never>] = []
@@ -66,7 +66,7 @@ final class CueLiveActivity {
             await removeDestination(activityID: extra.id, reason: "restoreExtra")
         }
         guard revision == self.revision else { return }
-        if activities.first?.attributes.remoteUpdates != true { await removeDestination(activityID: nil, reason: "restoreWithoutRemoteActivity") }
+        if activities.isEmpty { await removeDestination(activityID: nil, reason: "restoreWithoutActivity") }
     }
 
     @discardableResult
@@ -108,7 +108,7 @@ final class CueLiveActivity {
     }
 
     private func present(_ local: CueActivityState, resend: Bool, foreground: Bool, revision: UUID) async throws {
-        var running = Self.running.first
+        let running = Self.running.first
         if let running, running.attributes.remoteUpdates == true {
             if observers[running.id] == nil {
                 guard remoteKnown() else {
@@ -118,28 +118,6 @@ final class CueLiveActivity {
                 observe(running)
             }
             return
-        }
-        if sync != nil, let old = running {
-            guard foreground else {
-                trace(.blocked, activityID: old.id, reason: "notForeground/replace")
-                return
-            }
-            guard let current = try remoteState() else {
-                trace(.blocked, activityID: old.id, reason: "remoteStateUnavailable/replace")
-                return
-            }
-            guard !current.now.isLive || current.now.hasConfirmedActivity else {
-                trace(.blocked, activityID: old.id, reason: "unconfirmed/replace", sourceAt: current.now.at)
-                return
-            }
-            trace(.endRequested, activityID: old.id, reason: "replaceLocalWithRemote")
-            await old.end(nil, dismissalPolicy: .immediate, timestamp: .now)
-            guard revision == self.revision, !Task.isCancelled else {
-                trace(.blocked, reason: "supersededOrCancelled/replace")
-                return
-            }
-            running = Self.running.first
-            if running?.attributes.remoteUpdates == true { return }
         }
         let state: CueActivityState
         if sync != nil {
