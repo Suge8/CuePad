@@ -60,9 +60,9 @@ extension CueStore {
     }
   }
 
-  /// 会话开出来了。空着开的没有话要送、也就没有发送记录可认：它知道的是还没有正文的那一版。
-  func noteOpened(by request: DeliveryRequest) throws {
-    guard let leaf = request.cardID, request.launch?.prompt == nil else { return }
+  /// 会话开出来、挂到这件事上了。空着开的没有话要送、也就没有发送记录可认：它知道的是还没有正文的那一版。
+  func noteOpened(_ session: String, by request: DeliveryRequest) throws {
+    guard request.launch?.prompt == nil, let leaf = request.cardID, try find(Card.self, leaf)?.piSessionID == session else { return }
     try noteHanded([leaf] + (try ancestors(of: leaf)), by: nil, at: request.createdAt, version: \.blankVersion)
   }
 
