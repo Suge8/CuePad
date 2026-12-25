@@ -38,6 +38,10 @@ final class AppSettings {
         static let railOpenProjects = "railOpenProjects"
         static let cueOpen = "cueOpen"
         static let cueLeft = "cueLeft"
+        static let remoteDevices = "remoteDevices"
+        static let remoteLastHost = "remoteLastHost"
+        static let remoteBinding = "remoteBinding"
+        static let remoteViewing = "remoteViewing"
         static let sounds = AlertTone.enabledKey
     }
 
@@ -51,6 +55,10 @@ final class AppSettings {
     var connectedAgents: Set<AgentKind> { didSet { defaults.set(connectedAgents.map(\.rawValue).sorted(), forKey: Key.connectedAgents) } }
     /// 允许手机遥控这台 Mac（默认开）：只由 `AppServices.setRemoteControl` 写，存本机、不同步，别的设备改不了它。
     var remoteControl: Bool { didSet { defaults.set(remoteControl, forKey: Key.remoteControl) } }
+    /// 按名字存的几项（快捷键、窗口位置，`AppSettings+Mac`）：有哪些名字由用它的一方定，所以头一次读到时才从盘上取，改过的都在这里。
+    @ObservationIgnored var named: [String: String] = [:] {
+        didSet { for (key, value) in named where oldValue[key] != value { defaults.set(value, forKey: key) } }
+    }
     #endif
     var sounds: Bool { didSet { defaults.set(sounds, forKey: Key.sounds) } }
 
@@ -82,6 +90,11 @@ final class AppSettings {
     var railOpenProjects: Set<UUID> { didSet { defaults.set(railOpenProjects.map(\.uuidString), forKey: Key.railOpenProjects) } }
     var cueOpen: Bool { didSet { defaults.set(cueOpen, forKey: Key.cueOpen) } }
     @ObservationIgnored var cueLeft: Date? { didSet { defaults.set(cueLeft, forKey: Key.cueLeft) } }
+
+    var remoteDevices: [String: String] { didSet { defaults.set(remoteDevices, forKey: Key.remoteDevices) } }
+    var remoteLastHost: String? { didSet { defaults.set(remoteLastHost, forKey: Key.remoteLastHost) } }
+    var remoteBinding: RemoteBinding? { didSet { defaults.set(remoteBinding?.stored, forKey: Key.remoteBinding) } }
+    var remoteViewing: [String: String] { didSet { defaults.set(remoteViewing, forKey: Key.remoteViewing) } }
 
     func replyDraft(for session: UUID) -> ComposerDraft {
         let slot = slot(session)
@@ -216,6 +229,10 @@ final class AppSettings {
         railOpenProjects = Set((defaults.stringArray(forKey: Key.railOpenProjects) ?? []).compactMap(UUID.init(uuidString:)))
         cueOpen = defaults.object(forKey: Key.cueOpen) as? Bool ?? true
         cueLeft = defaults.object(forKey: Key.cueLeft) as? Date
+        remoteDevices = defaults.dictionary(forKey: Key.remoteDevices) as? [String: String] ?? [:]
+        remoteLastHost = defaults.string(forKey: Key.remoteLastHost)
+        remoteBinding = RemoteBinding(stored: defaults.dictionary(forKey: Key.remoteBinding))
+        remoteViewing = defaults.dictionary(forKey: Key.remoteViewing) as? [String: String] ?? [:]
         replyDrafts = (Self.decoded([UUID: SavedDraft].self, Key.replyDrafts, in: defaults) ?? [:]).mapValues(ReplyDraftSlot.init)
         for name in Self.savePoints {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

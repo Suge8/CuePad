@@ -61,7 +61,6 @@ public struct SessionListItem: Identifiable, Sendable, Equatable {
   public var unsettled: [DeliveryRequest]
   public var task: SessionTask?
   public var id: UUID { state.id }
-  public var home: UUID { project?.id ?? Project.defaultID }
 
   public init(
     state: SessionState, project: Project? = nil, delivery: DeliveryRequest? = nil, rename: DeliveryRequest? = nil, answer: DeliveryRequest? = nil,

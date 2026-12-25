@@ -129,8 +129,6 @@ extension ChatMessage {
         case .command, .read, .search, .other, .said: false
         }
       }
-
-      public var looks: Bool { self == .read || self == .search || self == .command }
     }
 
     public struct Item: Codable, Equatable, Sendable {

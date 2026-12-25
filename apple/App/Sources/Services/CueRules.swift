@@ -29,13 +29,6 @@ nonisolated enum CuePresence: Equatable, Sendable {
         return work.isWorking ? .working(work, detail: state.detail, step: state.step) : .idle
     }
 
-    var isAway: Bool {
-        switch self {
-        case .disabled, .asleep, .unconfirmed, .unreachable: true
-        case .idle, .sending, .working: false
-        }
-    }
-
     var isUnconfirmed: Bool { if case .unconfirmed = self { true } else { false } }
 
     var isUnreachable: Bool { if case .unreachable = self { true } else { false } }
@@ -72,7 +65,6 @@ nonisolated struct CueDigest: Equatable, Sendable {
     var hostID: String?
     var hostName: String?
     var tally: CueTally
-    var advancing: Int { tally.advancing.count }
     var unread: Int
     var hostUntil: Date?
     var hostOnline: Bool { hostUntil != nil }

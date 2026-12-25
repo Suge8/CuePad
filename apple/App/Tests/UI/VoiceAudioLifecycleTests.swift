@@ -4,24 +4,6 @@ import Testing
 @testable import CuePad
 
 @Suite(.releasesLibraries, .serialized) @MainActor struct VoiceAudioLifecycleTests {
-    final class Media: VoiceMedia {
-        var onEvent: (VoiceSound.Event) -> Void = { _ in }
-        var offerGate: VoiceGate?
-        var closeGate: VoiceGate?
-        var failure: (any Error)?
-        var offered = false
-        var closed = false
-        func offer() async throws -> String {
-            offered = true
-            await offerGate?.wait()
-            if let failure { throw failure }
-            return "isolated-offer"
-        }
-        func accept(answer: String) async throws { onEvent(.connected) }
-        func setMuted(_ value: Bool) async throws {}
-        func close() async { await closeGate?.wait(); closed = true }
-    }
-
     final class Fixture {
         let app = TestApp()
         let signal = FakeVoiceSignaling()
@@ -42,7 +24,7 @@ import Testing
 
     @Test(arguments: [false, true])
     func interruptionKeepsItsReasonAndClosingExcludesReconnect(whileStarting: Bool) async throws {
-        let media = Media(), gate = VoiceGate(), closeGate = VoiceGate()
+        let media = FakeVoiceMedia(), gate = VoiceGate(), closeGate = VoiceGate()
         var nextMedia: any VoiceMedia = media
         let fixture = try await Fixture(makeMedia: { nextMedia })
         defer { gate.open(); closeGate.open() }
@@ -69,7 +51,7 @@ import Testing
             session: ended, phase: .failed(.ended(.mediaFailed)), requests: [], replies: [])), session: ended))
         #expect(fixture.workspace.voiceViewState.phase == .ended(reason: .audioInterrupted), "Mac 收到挂断后的回声不改本机先落定的原因")
         #expect(fixture.signal.sent.contains { if case .media(.hangup(reason: .audioInterrupted)) = $0 { true } else { false } })
-        let next = Media()
+        let next = FakeVoiceMedia()
         nextMedia = next
         try await fixture.workspace.startVoiceCall()
         oldCallback(.ended(.audioInterrupted))
@@ -83,7 +65,7 @@ import Testing
     @Test func deniedPermissionCanBeRetriedWithoutChangingTheLibrary() async throws {
         var denied = true
         let fixture = try await Fixture(makeMedia: {
-            let media = Media()
+            let media = FakeVoiceMedia()
             if denied { media.failure = VoiceSoundError.microphoneDenied }
             return media
         })
@@ -101,7 +83,7 @@ import Testing
     }
 
     @Test func 另一版的Mac接听_挂断并说请更新() async throws {
-        let media = Media(), fixture = try await Fixture(makeMedia: { media })
+        let media = FakeVoiceMedia(), fixture = try await Fixture(makeMedia: { media })
         try await fixture.workspace.startVoiceCall()
         let session = try #require(fixture.voice.session)
         await fixture.voice.receive(fixture.signal.event(.media(signal: .answer(value: .init(sdp: "answer", version: VoiceSignalFormat.callVersion + 1))), session: session))
