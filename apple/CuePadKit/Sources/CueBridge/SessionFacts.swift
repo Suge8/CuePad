@@ -151,6 +151,14 @@ enum ToolDetail {
 
 }
 
+extension Question {
+    /// 选择题的小标签（几个字）与问题写在一行：外层只写头一行，分两行就只剩标签。
+    static func titled(_ label: String?, _ question: String?) -> String {
+        let parts = [label, question].compactMap(\.self).filter { !$0.isEmpty }
+        return parts.count == 2 ? String(localized: "\(parts[0])：\(parts[1])") : parts.first ?? ""
+    }
+}
+
 enum PermissionWording {
     static let allowed = "用户在 CuePad 里允许了", denied = "用户在 CuePad 里拒绝了"
     /// 批准问题的按钮：“允许”只这一次；“总是允许”是对方记住这个选择，同样的请求以后不再问
