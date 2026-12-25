@@ -25,8 +25,6 @@ public enum Mark: Hashable, Sendable {
   /// 交给 Agent 的正文：哪张卡、哪一版、由哪句话带去的（开会话、说给它的话；挂上会话的、它自己改的没有），交的那一刻记，随同步走。
   /// 算数的最近一次与现在的正文对不上，就是改动还没告诉它（`untold`）。
   case handed(UUID, version: String, by: UUID?)
-  /// 没送到就清掉的话（撤回、划掉、过期），它带的正文不算交过（`handed`）；送到了的请求也会清掉，光看请求在不在分不出来。
-  case unheard(UUID)
 
   static let tierPrefix = "tier."
   static let remoteOn = "remote.on"
@@ -39,7 +37,6 @@ public enum Mark: Hashable, Sendable {
   static let stoppedKind = "sessionStopped"
   static let collectedKind = "cardCollected"
   static let handedKind = "cardHanded"
-  static let unheardKind = "deliveryUnheard"
 
   var kind: String {
     switch self {
@@ -54,7 +51,6 @@ public enum Mark: Hashable, Sendable {
     case .stopped: Self.stoppedKind
     case .collected: Self.collectedKind
     case .handed: Self.handedKind
-    case .unheard: Self.unheardKind
     }
   }
 
@@ -67,7 +63,6 @@ public enum Mark: Hashable, Sendable {
     case .pushAlerts: ""
     case .collected(let card): card.uuidString.lowercased()
     case .handed(let card, let version, let delivery): "\(card.uuidString.lowercased()):\(version)" + (delivery.map { ":\($0.uuidString.lowercased())" } ?? "")
-    case .unheard(let delivery): delivery.uuidString.lowercased()
     }
   }
 

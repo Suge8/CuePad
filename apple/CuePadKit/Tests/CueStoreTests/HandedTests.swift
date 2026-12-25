@@ -74,6 +74,54 @@ import Testing
     #expect(try await !untold(task), "改回说出去的那一版")
   }
 
+  /// 它落进了会话。
+  private func lands(_ request: DeliveryRequest, in session: String = "x") async throws {
+    clock.advance(.seconds(1))
+    let said = ChatMessage(sessionID: session, entryID: "said", seq: 1, role: .user, text: "改了", at: clock.now, deliveryID: request.id)
+    try await store.writeTranscript(SessionTranscript(sessionID: session, messages: [said], recap: Recap(lastPrompt: "改了")))
+  }
+
+  /// 说过的话过几天就清掉请求：送到了的不再提醒，没送到的照旧。
+  @Test(arguments: [true, false]) func 请求清掉之后(heard: Bool) async throws {
+    let task = try await edited()
+    let sent = try await tell(task)
+    if heard { try await lands(sent) } else { try await finish(sent, .unconfirmed(ShownText("没等到"))) }
+    clock.advance(.seconds(8 * 86_400))
+    try await store.deleteExpiredDeliveries(host: "mac")
+    #expect(try await store.deliveryRequest(sent.id) == nil, "前提：清掉了")
+    #expect(try await untold(task) == !heard)
+  }
+
+  /// 没带话直接开的会话，之后他才把要做的事写在卡上：会话不知道。
+  @Test func 空着开的会话_后来写了正文_提醒() async throws {
+    _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
+    let launch = try await store.requestLaunch(LaunchRequest(project: Project.defaultID, prompt: nil, token: "t"), title: "", on: "mac")
+    try await finish(launch, .succeeded)
+    try await StateRecorder(store: store, hostID: "mac", timing: clock.timing, bootID: TestBoot.id)
+      .update(sessionID: "y", state: .settled, title: "y", launchToken: "t", hosted: true)
+    clock.advance(.seconds(8 * 86_400))
+    try await store.deleteExpiredDeliveries(host: "mac")
+    #expect(try await store.deliveryRequest(launch.id) == nil, "前提：清掉了")
+    let task = try #require(launch.cardID)
+    try await store.updateCard(task) { $0.body = "修登录" }
+    #expect(try await !untold(task), "只起了名字")
+    try await rewrite(task, "按钮绿色")
+    #expect(try await untold(task))
+  }
+
+  /// 开得太慢、没等到确认：会话开出来了不等于开场那句送进去了，在会话里认出它才收起。
+  @Test(arguments: [true, false]) func 另开新会话没确认_听到了才收起(heard: Bool) async throws {
+    let task = try await edited()
+    try await store.recordMacAgents(host: "mac", name: "mac", [MacAgent(kind: .claudeCode, model: nil, models: [])], problems: [])
+    let start = try await store.startLeaf(task, fresh: true, host: "mac", cue: true)
+    try await finish(start, .unconfirmed(Speech.unconfirmedReason))
+    try await StateRecorder(store: store, hostID: "mac", timing: clock.timing, bootID: TestBoot.id)
+      .update(sessionID: "y", state: .settled, title: "y", launchToken: try #require(start.launch?.token), hosted: true)
+    #expect(try await store.card(task)?.piSessionID == "y", "前提：开出来了")
+    if heard { try await lands(start, in: "y") }
+    #expect(try await untold(task) == !heard)
+  }
+
   /// 旧会话还挂着，给这件另开新会话没开成：旧会话没听过改动。
   @Test func 另开新会话没开成_仍提醒() async throws {
     let task = try await edited()

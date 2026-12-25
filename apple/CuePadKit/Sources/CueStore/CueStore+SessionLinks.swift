@@ -35,9 +35,14 @@ extension CueStore {
 
   public func recordDelivery(_ request: DeliveryRequest, content: String, to target: SendTarget) throws {
     try write {
-      if try db.first("SELECT 1 FROM sendRecords WHERE deliveryID = ?", [request.id], { _ in true }) != nil { return }
+      if try hasSendRecord(of: request.id) { return }
       try insertSendRecord(content, to: target, card: request.cardID, delivery: request.id, origin: request.origin)
     }
+  }
+
+  /// 这句话送到了：发送记录送到时写下、一直留着，投送请求过几天就清掉。
+  func hasSendRecord(of delivery: UUID) throws -> Bool {
+    try db.first("SELECT 1 FROM sendRecords WHERE deliveryID = ?", [delivery], { _ in true }) != nil
   }
 
   public func linkDeliveredCard(_ request: DeliveryRequest, toSession session: String) throws {

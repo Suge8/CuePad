@@ -30,9 +30,8 @@ extension CueStore {
   }
 
   private func reaches(_ delivery: UUID, at now: Speech.Moment) throws -> Bool {
-    guard let request = try deliveryRequest(delivery) else {
-      return try db.first("SELECT 1 FROM marks WHERE id = ?", [Mark.unheard(delivery).id], { _ in true }) == nil
-    }
+    if try hasSendRecord(of: delivery) { return true }
+    guard let request = try deliveryRequest(delivery) else { return false }
     let trip = Speech.trip(request, at: now)
     if trip.awaitingResult, let due = Speech.deadline(request) { expire(at: due) }
     return trip.awaitingResult || trip == .delivered
@@ -49,9 +48,11 @@ extension CueStore {
   }
 
   /// 按下时就记下这句话带的是哪一版：开会话带着这件事和它上级的正文（手机上发之前改过几个字的也算），说的话要原样带着整段才算。
+  /// 空着开的会话没有话要送，当场就算。
   func noteHanded(by request: DeliveryRequest) throws {
     guard let leaf = request.cardID, let mode = request.mode.known, mode == .start || mode == .send else { return }
-    try noteHanded([leaf] + (try ancestors(of: leaf)), by: request.id, at: request.createdAt) { card in
+    let silent = mode == .start && request.launch?.prompt?.isEmpty != false
+    try noteHanded([leaf] + (try ancestors(of: leaf)), by: silent ? nil : request.id, at: request.createdAt) { card in
       mode == .start || !card.handout.isEmpty && request.content.contains(card.handout)
     }
   }
