@@ -87,10 +87,10 @@ extension MCPTests {
     try await store.setStatus(task.id, .done)
     try await Server.run(library: sandbox.directory) { server in
       let executor = DeliveryExecutor(store: store, hostID: "mac-a", onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
-      try await executor.start()
-      defer { Task { await executor.stop() } }
       try await server.call("task", ["action": "edit", "task": task.id.uuidString, "reopen": true])
       #expect(try await store.card(task.id)?.status == .todo)
+      try await executor.start()
+      defer { Task { await executor.stop() } }
       try await server.call("task", ["action": "say", key: key == "task" ? task.id.uuidString : "s1", "text": "再修一下"])
       #expect(try await store.card(task.id)?.status == .inProgress)
     }
