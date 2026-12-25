@@ -15,6 +15,8 @@ protocol ACPDialect: Sendable {
     func promptMeta(deliveryID: String?) -> JSONValue?
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal]
     func tool(_ call: JSONValue) -> (name: String, input: JSONValue)
+    /// 做的这一步记成什么（步骤清单、会话条、Cue 的动静）：名字与参数键照各家通用的写法（`Tools.Kind` 认的），批准问题里仍写它自己的工具名（`tool`）
+    func step(_ call: JSONValue) -> (name: String, input: JSONValue)
     func toolResult(_ update: JSONValue) -> String
     func window(of model: String, in session: JSONValue) -> Int?
     func acceptsImages(_ agent: JSONValue) -> Bool
@@ -66,6 +68,8 @@ extension ACPDialect {
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] { [] }
 
     func tool(_ call: JSONValue) -> (name: String, input: JSONValue) { (call["title"]?.string ?? "?", call["rawInput"] ?? [:]) }
+
+    func step(_ call: JSONValue) -> (name: String, input: JSONValue) { tool(call) }
 
     func toolResult(_ update: JSONValue) -> String { ACPContent.text(update["content"]) }
 
