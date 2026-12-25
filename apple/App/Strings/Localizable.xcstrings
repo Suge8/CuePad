@@ -4283,6 +4283,22 @@
         }
       }
     },
+    "iCloud 没确认删完，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud didn’t confirm the deletion, so its data may already be deleted. This device’s isn’t. Once you’re online, press “Delete all data” again to finish."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 没确认删完，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完"
+          }
+        }
+      }
+    },
     "iCloud 空间不足" : {
       "localizations" : {
         "en" : {
@@ -19295,22 +19311,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没换成：%@"
-          }
-        }
-      }
-    },
-    "没收到 iCloud 的答复，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud didn’t reply, so its data may already be deleted. This device’s isn’t. Once you’re online, press “Delete all data” again to finish."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没收到 iCloud 的答复，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完"
           }
         }
       }
