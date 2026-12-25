@@ -178,13 +178,13 @@ extension CueStore {
     for var message in messages {
       try registerAttachments(in: message.text)
       for key in message.tools?.images ?? [] { try registerAttachment(key) }
-      message.tools = message.tools?.keepingDetails(of: opened)
+      if let opened { message.tools = message.tools?.keepingDetails(of: opened) }
       if try insertMessage(message) { continue }
       let written = try db.first("SELECT tools FROM piMessages WHERE id = ? AND instr(tools, '\"detail\"') > 0", [message.id]) { $0.textOrNil(0) }
-      let tools = message.tools?.keepingDetails(of: written?.flatMap(ChatMessage.Tools.init(stored:)))
+      if let kept = written?.flatMap(ChatMessage.Tools.init(stored:)) { message.tools = message.tools?.keepingDetails(of: kept) }
       try db.run(
         "UPDATE piMessages SET text = ?1, tools = ?2, modifiedAt = ?3 WHERE id = ?4 AND (text IS NOT ?1 OR tools IS NOT ?2)",
-        [message.text, tools?.stored, stamp, message.id])
+        [message.text, message.storedTools.sqlValue, stamp, message.id])
     }
     try reconcileDeliveries(in: messages, session: session)
   }

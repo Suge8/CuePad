@@ -23,7 +23,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     let role: Role
     let text: String
     let took: String?
-    var tools: ChatMessage.Tools?
+    var tools: ChatMessage.StoredTools?
     var previews: [PreviewItem] = []
     var question: String?
     var fromCue = false
@@ -135,7 +135,7 @@ nonisolated enum Chat {
             place(before: message.at)
             let origin = message.origin(origins)
             entries.append(ChatEntry(
-                id: message.id, role: role, text: message.text, took: took(message), tools: message.tools,
+                id: message.id, role: role, text: message.text, took: took(message), tools: message.storedTools,
                 fromCue: origin == .cue, asked: ChatAsked(origin, names: askers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
         }
         place(before: nil)
