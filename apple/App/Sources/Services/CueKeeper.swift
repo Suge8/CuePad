@@ -14,6 +14,7 @@ final class CueKeeper {
     struct Setup {
         var recorder: StateRecorder
         var launch: @Sendable (AgentKind) async throws -> CueLaunch?
+        var runtimes: [AgentKind: any AgentRuntime]
         var helper: URL
         var library: URL
         var piAgentDirectory: URL

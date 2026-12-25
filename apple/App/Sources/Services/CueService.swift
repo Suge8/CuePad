@@ -41,10 +41,13 @@ final class CueService {
     private var store: CueStore { setup.recorder.store }
     private nonisolated static let log = Logger(subsystem: AppIdentity.id, category: "cue")
 
-    init(recorder: StateRecorder, sync: (any SyncControlling)?, library: URL, piAgentDirectory: URL, dependencies: CueDependencies) {
+    init(
+        recorder: StateRecorder, runtimes: [AgentKind: any AgentRuntime], sync: (any SyncControlling)?, library: URL, piAgentDirectory: URL,
+        dependencies: CueDependencies
+    ) {
         let store = recorder.store
         setup = CueKeeper.Setup(
-            recorder: recorder, launch: { [launch = dependencies.launch] in try await launch($0, store) }, helper: dependencies.helper,
+            recorder: recorder, launch: { [launch = dependencies.launch] in try await launch($0, store) }, runtimes: runtimes, helper: dependencies.helper,
             library: library, piAgentDirectory: piAgentDirectory, timing: dependencies.timing,
             fetchFile: { [sync] key in try await sync.fetchFile(key) }, finished: dependencies.finished)
         hostID = recorder.hostID

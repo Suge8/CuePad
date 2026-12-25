@@ -85,6 +85,18 @@ extension RealOpenCodeTests {
         }
     }
 
+    @Test func aSessionOpenedWithOnlyAThinkingLevelRunsOnTheDefaultModelAtThatLevel() async throws {
+        try await withOpenCode { sandbox, store, bridge, runtime in
+            let id = try await runtime.open(in: sandbox.work, launchToken: "token-level", name: nil, model: nil, thinking: .high)
+            try await bridge.send(SessionMessage(text: "Reply with exactly the word LEVEL."), to: id)
+            try await eventually("用默认模型、按给的强度答完") {
+                guard let live = session(bridge), live.state == .settled else { return false }
+                return try await replies(store, live.sessionID).last?.contains("LEVEL") == true
+            }
+            #expect(session(bridge)?.model?.key == openCodeTestModel && session(bridge)?.thinking == .known(.high))
+        }
+    }
+
     @Test func aSessionWhoseModelCannotBeSetIsNotLeftInTheService() async throws {
         try await withOpenCode { sandbox, store, bridge, runtime in
             await #expect(throws: BridgeError.unknownModel(.opencode)) {

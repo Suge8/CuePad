@@ -197,7 +197,7 @@ final class AppServices {
         updates = UpdateService(updater: mac.updater, bridge: mac.bridge, runtimes: runtimes, defaults: defaults)
         historyStore = HistoryPersistence(storage: store, host: mac.hostID)
         cue = CueService(
-            recorder: stateRecorder, sync: self.sync, library: location.directory,
+            recorder: stateRecorder, runtimes: runtimes, sync: self.sync, library: location.directory,
             piAgentDirectory: mac.paths.pi.agentDirectory, dependencies: mac.cue)
     }
     #else

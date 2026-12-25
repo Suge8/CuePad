@@ -92,9 +92,19 @@ struct RealOpenCodeTests {
         if withProvider {
             #expect(found.problem == nil, "\(found)")
             #expect(Set(found.agent?.models.map(\.key) ?? []) == [openCodeTestModel, openCodeOtherModel] && found.agent?.model == openCodeTestModel)
+            #expect(found.agent?.runsFree == false)
         } else {
             #expect(found == .unusable(MacAgentProblem(kind: .opencode, reason: .notLoggedIn)))
         }
+    }
+
+    @Test func withoutAnyLoginTheProbeSaysOpenCodeRunsOnItsFreeModel() async throws {
+        let sandbox = try await OpenCodeSandbox(freeModels: true)
+        try Data("{}".utf8).write(to: sandbox.paths.home(of: .opencode).appending(path: "opencode.json"))
+        let integration = AgentIntegration(paths: sandbox.paths, locate: { OpenCodeSandbox.pinned.locator })
+        let found = await integration.probe(.opencode, await integration.status(of: .opencode))
+        try await sandbox.stop()
+        #expect(found.agent?.runsFree == true, "\(found)")
     }
 
     @Test(arguments: [true, false]) func aCommandThatNeedsPermissionRunsWhenAllowedAndNotWhenDeclined(allow: Bool) async throws {
