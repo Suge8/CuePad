@@ -62,7 +62,9 @@ extension CueStore {
     let id = session.sessionID
     if let caller = session.calledBy {
       if try sessionState(caller)?.canEnd == true { return .keep }
-      return try busy(session) ? .wait : .sleep
+      // 照叫它的那句做的，没人等了，在问他的也一起收；他直接对它说的那一轮（`askedBy` 为空）问他，照旧等他
+      let asksHim = session.state == .known(.waitingForUser) && session.askedBy == nil
+      return try busy(session) || asksHim ? .wait : .sleep
     }
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
     if try open.count > launchingLeaves(open).count { return .keep }

@@ -52,16 +52,21 @@ import Testing
     return call
   }
 
-  /// 他按下停止，Mac 办完；`meanwhile` 是宿主停它时做的事（`MacExecutor`）。
-  private func hisStop(of session: String, _ meanwhile: @escaping @Sendable () async throws -> Void) async throws {
-    let stop = try await store.requestStop(of: target(session), on: "mac").id
-    let executor = DeliveryExecutor(store: store, hostID: "mac", timing: clock.timing, onIssue: { Issue.record("\($0)") }) { _, _ in
-      do { try await meanwhile() } catch { Issue.record(error) }
+  /// 这台 Mac 办请求；`handle` 是办的时候做的事（`MacExecutor`）。
+  private func mac(_ handle: @escaping @Sendable (DeliveryRequest) async throws -> Void) async throws -> DeliveryExecutor {
+    let executor = DeliveryExecutor(store: store, hostID: "mac", timing: clock.timing, onIssue: { Issue.record("\($0)") }) { request, _ in
+      do { try await handle(request) } catch { Issue.record(error) }
       return .succeeded
     }
     try await executor.start()
+    return executor
+  }
+
+  private func hisStop(of session: String, _ meanwhile: @escaping @Sendable () async throws -> Void) async throws {
+    let stop = try await store.requestStop(of: target(session), on: "mac").id
+    let mac = try await mac { _ in try await meanwhile() }
     try await eventually("停止请求办完") { try await store.deliveryRequest(stop)?.isOpen != true }
-    await executor.stop()
+    await mac.stop()
   }
 
   private func pushed() async throws -> Bool {
@@ -113,6 +118,27 @@ import Testing
     _ = try await store.trashCards([task])
     try await recorder.end(sessionID: "caller", confirming: [])
     #expect(try await store.cueWaiting().isEmpty)
+  }
+
+  @Test func 都休眠之后他直接追问帮手_帮手问他时照旧等他() async throws {
+    let (task, _, call) = try await called()
+    try await helper(.settled, by: call)
+    try await recorder.update(sessionID: "caller", state: .settled)
+    _ = try store.launchMac(host: "mac", bootID: TestBoot.id) { _ in true }
+    let mac = try await mac { [recorder] request in
+      guard request.mode == .known(.end), let session = request.target.ref else { return }
+      try await recorder.end(sessionID: session, confirming: request.coveredEndRequests)
+    }
+    _ = try await store.trashCards([task])
+    for id in ["caller", "helper"] { try await eventually("\(id) 休眠") { try await store.sessionState(id)?.state == .known(.ended) } }
+    clock.advance(.seconds(1))
+    let said = try await store.speak("第二处再讲讲", to: "helper", host: "mac")
+    try await eventually("送到") { try await store.deliveryRequest(said.id)?.status == .known(.succeeded) }
+    try await helper(.thinking, by: said)
+    clock.advance(.seconds(1))
+    try await helperAsks()
+    #expect(try await store.cueWaiting().map(\.session.sessionID) == ["helper"])
+    await mac.stop()
   }
 }
 
