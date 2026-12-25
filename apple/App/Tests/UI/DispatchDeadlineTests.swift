@@ -34,8 +34,8 @@ struct DispatchDeadlineTests {
         #expect(offline.isWithdrawable && offline.dispatchDeadline == nil)
 
         phone.services.startSync()
-        await phone.services.upload(request.id)
         await phone.services.syncing.syncNow()
+        try await eventually("传到 iCloud") { try await phone.services.store.deliveryRequest(request.id)?.serverAt != nil }
         await mac.services.syncing.syncNow()
         let result = try await mac.services.store.outcome(of: request)
         #expect(result.status == .known(.succeeded))
