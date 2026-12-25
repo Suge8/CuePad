@@ -186,7 +186,7 @@ extension OpenCodeRuntime {
         guard form.fields.count == 1, let field = form.fields.first else {
             return Question(promptID: nil, kind: .unknown("form"), text: String((form.title ?? "").prefix(500)))
         }
-        let text = String([field.title, field.description].compactMap { $0 }.joined(separator: "\n").prefix(500))
+        let text = String(Question.titled(field.title, field.description).prefix(500))
         switch field.type {
         case "string" where field.options?.isEmpty == false:
             return Question(

@@ -67,14 +67,10 @@ extension CodexRuntime {
         }), id: id, on: rpc, in: session)
     }
 
-    /// 要填密码、密钥的（`isSecret`）不在 CuePad 里答：答案会随会话落库、同步。
+    /// 要填密码、密钥的（`isSecret`）不在 CuePad 里问：答案会随会话落库、同步。回绝之后 Codex 当你没填，接着做。
     private func userInput(_ params: JSONValue, id: JSONValue, on rpc: CodexRPC, in session: Tracked) -> Bool {
         let questions = (params["questions"]?.array ?? []).filter { $0["id"]?.string != nil && $0["question"]?.string?.isEmpty == false }
-        guard !questions.isEmpty, !questions.contains(where: { $0["isSecret"]?.bool == true }) else {
-            session.turns.facts.questions.append(AgentAsk.form(questions.first ?? [:]))
-            publish(session)
-            return false
-        }
+        guard !questions.isEmpty, !questions.contains(where: { $0["isSecret"]?.bool == true }) else { return false }
         queue(.inOrder(questions, ask: { current in
             let question = AgentAsk.form(current, allowsOther: current["isOther"]?.bool == true)
             return (question, { AgentAsk.written($0, to: question).map { (current["id"]?.string ?? "", $0) } })

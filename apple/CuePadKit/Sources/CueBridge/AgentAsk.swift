@@ -45,10 +45,10 @@ extension AgentAsk {
         }
     }
 
-    /// 各家的一道题都是 `{question, options[{label, description}], multiSelect}` 这个样子。问的那句排第一行：外层（等你的卡、通知）只写第一行。
-    /// 多选写成打字题，选项列在问题后面，答的字原样交回。
+    /// 各家的一道题都是 `{header, question, options[{label, description}], multiSelect}` 这个样子。
+    /// 多选写成打字题，选项列在问题后面，答的字原样交回：点一下就交，选不了几个。
     static func form(_ asked: JSONValue, detail: String? = nil, allowsOther: Bool = true) -> Question {
-        let title = asked["question"]?.string ?? "", labels = labels(asked), after = [detail].compactMap(\.self) + notes(asked)
+        let title = Question.titled(asked["header"]?.string, asked["question"]?.string), labels = labels(asked), after = [detail].compactMap(\.self) + notes(asked)
         guard asked["multiSelect"]?.bool != true, !labels.isEmpty else {
             return Question(promptID: nil, kind: .text, text: text([labels.isEmpty ? title : "\(title)（\(labels.joined(separator: " / "))）"] + after))
         }

@@ -84,7 +84,7 @@ extension RealClaudeHostTests {
         }
     }
 
-    /// 走查（12-25）：一次问两题，CuePad 里答不了。逐题问（问的那句排第一行），多选写成打字题，都答完一起交回。
+    /// 走查（12-25）：一次问两题，CuePad 里答不了。逐题问，多选写成打字题，都答完一起交回。
     @Test func severalQuestionsAtOnceAreAnsweredOneByOne() async throws {
         try await ClaudeTestbed.run { testbed in
             try testbed.startConnected()
@@ -100,9 +100,9 @@ extension RealClaudeHostTests {
             try await testbed.bridge.send(SessionMessage(text: "QUESTIONS please"), to: id)
             try await eventually("问第一题") { testbed.bridge.session(id: id)?.question != nil }
             let first = try #require(testbed.bridge.session(id: id)?.question)
-            #expect(first.text.hasPrefix("Which language?") && first.kind == .known(.select) && first.options == ["Chinese", "English"])
+            #expect(first.text.contains("Which language?") && first.kind == .known(.select) && first.options == ["Chinese", "English"])
             try await testbed.bridge.answer(.option("Chinese"), to: try #require(first.promptID), in: id)
-            try await eventually("接着问第二题") { testbed.bridge.session(id: id)?.question?.text.hasPrefix("Which extras?") == true }
+            try await eventually("接着问第二题") { testbed.bridge.session(id: id)?.question?.text.contains("Which extras?") == true }
             let second = try #require(testbed.bridge.session(id: id)?.question)
             #expect(second.kind == .known(.text))
             try await testbed.bridge.answer(.text("Images, Tables"), to: try #require(second.promptID), in: id)
@@ -110,6 +110,48 @@ extension RealClaudeHostTests {
             try await testbed.waitForDraftLanded(id)
             let reply = try testbed.transcript(testbed.bridge.session(id: id)?.sessionFile).recap.lastReply ?? ""
             #expect(reply.contains("Chinese") && reply.contains("Images, Tables"), "\(reply)")
+        }
+    }
+
+    /// 审查（12-25）：同一条回答里并行问两次，后一次顶掉前一次，答完后会话一直卡着。
+    @Test func twoAskCallsAtOnceAreAnsweredInTurn() async throws {
+        try await ClaudeTestbed.run { testbed in
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            @Sendable func ask(_ question: String) -> FakeReply {
+                .call("AskUserQuestion", ["questions": [["header": "H", "question": question, "options": [["label": "A", "description": "a"], ["label": "B", "description": "b"]]] as [String: any Sendable]]])
+            }
+            testbed.on("BOTH") { $0.step == 0 ? .calls([ask("First?"), ask("Second?")]) : .say("GOT") }
+            try await testbed.bridge.send(SessionMessage(text: "BOTH please"), to: id)
+            try await eventually("两问都到了") { testbed.bridge.session(id: id)?.question?.behind == 1 }
+            for left in [1, nil] {
+                let question = try #require(testbed.bridge.session(id: id)?.question)
+                #expect(question.behind == left)
+                try await testbed.bridge.answer(.option("A"), to: try #require(question.promptID), in: id)
+            }
+            try await eventually("两次都答了，接着做完") { testbed.bridge.session(id: id)?.state == .settled }
+        }
+    }
+
+    /// 外层（等你的卡、通知、灵动岛）只写问题的头一行：题目的小标签与问题在同一行里。
+    @Test func aChoiceIsAskedWithItsLabelAndQuestionOnTheFirstLine() async throws {
+        try await ClaudeTestbed.run { testbed in
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            let question: [String: any Sendable] = [
+                "header": "数据库", "question": "用 Postgres 还是 SQLite？", "multiSelect": false,
+                "options": [["label": "Postgres", "description": "要起服务"], ["label": "SQLite", "description": "一个文件"]],
+            ]
+            testbed.on("选数据库") { $0.step == 0 ? .call("AskUserQuestion", ["questions": [question]]) : .say($0.results.last ?? "NO RESULT") }
+
+            try await testbed.bridge.send(SessionMessage(text: "选数据库"), to: id)
+            try await eventually("等你选") { testbed.bridge.session(id: id)?.question != nil }
+            let asked = try #require(testbed.bridge.session(id: id)?.question)
+            #expect(asked.text.hasPrefix("数据库：用 Postgres 还是 SQLite？\n"), "\(asked.text)")
+            try await testbed.bridge.answer(.option("SQLite"), to: try #require(asked.promptID), in: id)
+            try await eventually("按你选的接着做完") {
+                (try? testbed.transcript(testbed.bridge.session(id: id)?.sessionFile))?.recap.lastReply?.contains("SQLite") == true
+            }
         }
     }
 

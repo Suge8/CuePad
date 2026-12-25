@@ -7,9 +7,7 @@ struct SessionAlert: Equatable, Identifiable {
     let session: UUID
     let kind: AlertKind
     let name: TaskName
-    let question: String?
-    let reply: String?
-    let failure: String?
+    let body: String?
     let status: SessionShown.Status
 
     init(_ item: SessionListItem, _ kind: AlertKind, cue: CueDuty?) {
@@ -17,14 +15,16 @@ struct SessionAlert: Equatable, Identifiable {
         session = state.id
         self.kind = kind
         name = item.name(at: .always())
-        question = SessionProgress.firstLine(state.question?.text)
-        reply = state.answered ? SessionProgress.ask(of: state) : nil
-        failure = state.state == .known(.error) ? SessionProgress.firstLine(state.detail) : nil
+        body = switch state.state {
+        case .known(.error): SessionProgress.firstLine(state.detail)
+        case .known(.settled) where !state.answered: nil
+        default: state.awaited?.line
+        }
         status = SessionShown(state, talk: item.talk, cue: cue, at: .always()).status
     }
 
     var content: (title: String, body: String) {
-        AlertText.content(title: name.title, question: question, reply: reply, failure: failure, kind: kind, status: status)
+        AlertText.content(title: name.title, body: body, kind: kind, status: status)
     }
 
     var text: Dotted { Dotted("\(content.title)：\(content.body)") }
