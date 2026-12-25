@@ -70,7 +70,8 @@ extension CueStore {
     return try sessions.map { session in
       var session = session
       let asked = session.state == .known(.ended) ? nil : session.turnOpener.flatMap { askers[$0.delivery] }
-      (session.askedBy, session.askedOver) = (asked?.asker, asked?.over)
+      (session.askedBy, session.askedOver, session.askedLoan) = (asked?.asker, asked?.over, asked?.loan)
+      if session.settledForAsker, let stop = session.askedOver { session.askedReply = try reply(in: session.sessionID, by: stop.since) }
       if remoteOff.contains(session.hostID) {
         if names == nil { names = try macNames() }
         session.remoteOffMac = MacAgents.shownName(names?[session.hostID])
@@ -82,6 +83,15 @@ extension CueStore {
       }
       return session
     }
+  }
+
+  /// 那一刻它答的是什么：最后一句是对它说的，就是一句没答（空的）；对话不在这台设备上是 nil。
+  private func reply(in session: String, by moment: Date) throws -> String? {
+    try db.first(
+      """
+      SELECT role, text FROM piMessages WHERE sessionID = ? AND role IN ('\(ChatRole.user.rawValue)', '\(ChatRole.pi.rawValue)') AND at <= ?
+      ORDER BY at DESC, seq DESC LIMIT 1
+      """, [session, moment]) { $0.text(0) == ChatRole.pi.rawValue ? $0.text(1) : "" }
   }
 
   private func macNames() throws -> [String: String] {

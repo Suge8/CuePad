@@ -65,12 +65,6 @@ extension CueStore {
     ) { DeliveryOrigin(rawValue: $0.text(0)) } ?? nil
   }
 
-  /// 这条会话是谁的，不算同伴借用的：问别的会话时记进来源（`Loan.from`）。
-  func owner(of session: SessionState) throws -> TurnOpener? {
-    guard let opener = session.turnOpener, let loan = try askOrigin(opener.delivery)?.loan else { return session.turnOpener }
-    return loan.from
-  }
-
   /// Cue 对在跑的会话说话时：库已把这一轮从同伴那句还给了 Cue，桥手里却仍是那句（`reported`）。交回那句，
   /// 桥与扩展见开轮者仍是它（中间没有新话落进来）就照 Cue 开的一轮放它插话（`SessionMessage.cueOver`）；不是这样交回 nil。
   public func cueTakesOver(_ sessionID: String, reported: TurnOpener?) throws -> UUID? {

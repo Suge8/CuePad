@@ -101,10 +101,11 @@ final class MacExecutor {
     }
 
 
-    /// 别的会话问的话不叫醒在休眠的会话（`cuepad ask` 只问空闲、活着的；在跑、在等回答的由桥拒，`SendPolicy.peer`）。
+    /// 别的会话问的话不叫醒在休眠的会话（`cuepad ask` 只问空闲、没休眠的，歇着而进程已退的照样起来答；在跑、在等回答的由桥拒，`SendPolicy.peer`）。
     private func deliver(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws -> DeliveryOutcome {
-        let peer = if case .session? = request.origin?.known { true } else { false }
-        let (_, id, resumed) = try await connect(request.target, access: peer ? .existingOnly : access)
+        let ref = try sessionID(of: request.target)
+        let asleep = if case .session? = request.origin?.known { try await store.sessionState(ref)?.state == .known(.ended) } else { false }
+        let (_, id, resumed) = try await connect(request.target, access: asleep ? .existingOnly : access)
         await bridge.alignTitle(of: id, store: store)
         guard let session = bridge.session(id: id) else { throw BridgeError.unknownSession(id) }
         do {

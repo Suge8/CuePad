@@ -111,7 +111,7 @@ extension CueStore {
       if try talking(to: to) { throw AskRefusal.talking(name) }
       return try insertDelivery(
         content, to: SendTarget(kind: .piSession, name: to.title, ref: target), on: to.hostID, mode: .send,
-        origin: .session(asker, turn: turn, over: to.yourStop, loan: Loan(from: try owner(of: to))))
+        origin: .session(asker, turn: turn, over: to.yourStop, loan: Loan(from: to.work)))
     }
   }
 

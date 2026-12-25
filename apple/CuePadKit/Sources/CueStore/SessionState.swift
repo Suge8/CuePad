@@ -13,6 +13,10 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var askedBy: String?
   /// 被问、被叫那一刻他眼里的那一停，与 `askedBy` 出自同一条来源（`DeliveryOrigin.over`）。
   var askedOver: YourStop?
+  /// 借它答话的那一段（`cuepad ask`），出自同一条来源；叫它来帮忙的不是借。
+  var askedLoan: Loan?
+  /// 到 `askedOver` 那一停为止它最后说的一段：正常歇下时才读（`yourReply`）。
+  var askedReply: String?
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>
@@ -137,6 +141,13 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     guard settledForAsker else { return YourStop(since: stateSince, started: hasStarted, answered: answered) }
     return askedOver ?? YourStop(since: .distantPast, started: hasStarted, answered: false)
   }
+
+  /// 他眼里它最后说的那一段，同 `yourStop`：别的会话问出的一轮正常歇下时仍是问之前那段，等他定的那一句才不会被答同伴的话盖掉。
+  /// 对话没同步到这台设备时读不到，写最近的。
+  public var yourReply: String? { settledForAsker ? askedReply ?? lastReply : lastReply }
+
+  /// 它手上的活是哪句话开的：别的会话借它答话的那一段不算它的活，Agent 自己接着开的轮不换（`CueStore.turnOwner`）。
+  var work: TurnOpener? { if let askedLoan { askedLoan.from } else { turnOpener } }
 
   /// Cue 留给他的那一条按哪一停记、认（`CueLeft`）：别的会话问出的一轮还占着它时，不论在跑、歇下、停下来问它的用户、出错、被打断，
   /// 都是问之前那一停（同伴那一段歇下或重跑答完都回到它，其间 Cue 记下、改名单不能记成或清成别的）；其余是他眼里那一停。

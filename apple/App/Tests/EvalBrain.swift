@@ -44,7 +44,7 @@ struct EvalBrain {
 
     private static let piModels = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".pi/agent/models.json")
 
-    func launch(in root: URL) async throws -> CuePad.CueLaunch {
+    func launch(in root: URL, agents: [MacAgent] = []) async throws -> CuePad.CueLaunch {
         let home = root.appending(path: "home"), usage = BrainUsage.directory(in: root)
         for directory in [home, usage] { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         let script = root.appending(path: "brain")
@@ -91,7 +91,7 @@ struct EvalBrain {
             exec '\#(executable.path)' "$@"
             """#.write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-        return CuePad.CueLaunch(executable: script, path: executable.deletingLastPathComponent().path + ":/usr/bin:/bin", agents: [])
+        return CuePad.CueLaunch(executable: script, path: executable.deletingLastPathComponent().path + ":/usr/bin:/bin", agents: agents)
     }
 
     func enable(_ rig: CueHostTests.Rig) async throws {

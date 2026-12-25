@@ -151,7 +151,7 @@ struct SetupPanel: View {
         case .install(let failure?): return (.failure, Dotted(AgentLine.notInstalled(failure)), false)
         case .install: return (.calm, Dotted(String(localized: "运行官方安装脚本")), false)
         case .needs(let prerequisite): return (.notice, Dotted(AgentLine.needs(prerequisite)), false)
-        case .installing(_, let stage): return (.calm, stage.map { Dotted(AgentLine.installing($0)) }, true)
+        case .installing(_, let stage): return (.calm, Dotted(AgentLine.installing(stage)), true)
         case .logIn, .loggingIn:
             let login = row.step.login(kind)
             return (login?.failed == true ? .failure : .calm, login?.line, login?.inProgress == true)
