@@ -50,7 +50,7 @@ struct SessionDock: View {
                     stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
                     commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
                     sending: chat.sending,
-                    picks: picks, submits: submits,
+                    picks: services.hasAnswered(session) ? [] : picks, submits: submits,
                     recall: chat.lastSaid,
                     previews: digest?.previews ?? [],
                     cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,

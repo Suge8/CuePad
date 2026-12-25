@@ -56,7 +56,7 @@ struct WaitAnswer: View {
     private var sent: Speech.Trip? { pending == nil ? request.map { Speech.trip($0, at: services.speech) } : nil }
 
     private var failure: String? { pending?.error ?? sent?.failure?.text }
-    private var answering: Bool { tapped != nil && failure == nil }
+    private var answering: Bool { pending.map { $0.error == nil } ?? services.hasAnswered(session) }
 
     /// 答了之后走到哪：写在点的那颗钮上；在回复框里写的回答（`typed`）没有钮，写在卡底下那一行。
     private var progress: String? {
@@ -115,7 +115,7 @@ struct WaitAnswer: View {
                 return .handled
             }
             .onKeyPress(.return, phases: .down) { _ in
-                guard armed, multiple, !picks.isEmpty else { return .ignored }
+                guard armed, multiple, !picks.isEmpty, !answering else { return .ignored }
                 submit()
                 return .handled
             }
