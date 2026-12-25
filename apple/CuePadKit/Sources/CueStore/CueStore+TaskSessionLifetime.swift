@@ -68,8 +68,8 @@ extension CueStore {
     switch departure {
     case nil, .unbound:
       if departure != nil, try !inUse(session) { return .sleep }
-      // 补不补与收不收（`tidyTasks`）只认这一处：不是自成一件事的，补了当场被收，两边来回
-      return try db.first("SELECT \(Self.sessionOwnsItself("?1"))", [id]) { $0.int(0) == 1 } == true ? .fill : .wait
+      // 只在 `tidyTasks` 不会收的时候补，否则两边来回：没别的没做完的事挂着它（正在开新会话的也算），且它自成一件事
+      return try open.isEmpty && db.first("SELECT \(Self.sessionOwnsItself("?1"))", [id]) { $0.int(0) == 1 } == true ? .fill : .wait
     case .done, .away: return try busy(session) ? .wait : .sleep
     }
   }
@@ -95,7 +95,7 @@ extension CueStore {
     return unbound || spoken ? .unbound : .away
   }
 
-  /// 最近离开这条会话的那件（一行：卡的 id、kind、at），去向只在这里定：挂着它（或为它开的 `createdFor`）、关掉了的事——做完的（done），
+  /// 最近离开这条会话的那件（一行：卡的 id、kind、at），去向只在这里定：挂着它（或为它开的 `createdFor`，早已和它脱开的不算）、关掉了的事——做完的（done），
   /// 删掉、归档、项目进回收站的（away，时间取这几样里最晚的）；解绑（unbound）、交走（away）的记号（`Mark.sessionLeft`，由动手的那台在同一次写入里记）。
   /// 离开的是交走、删、归档，他之后又不带卡对它说过话（`Mark.spokenTo`）的，它自成一件事，同被解绑。同一毫秒的算之后：一个动作里先撤回、
   /// 再说（"重发"）两步会落在同一毫秒，反过来（先说、同一毫秒里交走或删掉）人做不到；同步来的记号也只有时刻可比。`empties`：空任务算不算（SQL 条件）；
@@ -109,7 +109,8 @@ extension CueStore {
       SELECT id, CASE WHEN completedAt IS NOT NULL AND archivedAt IS NULL AND \(cardVisible) THEN 'done' ELSE 'away' END AS kind,
         MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0),
           COALESCE((SELECT p.deletedAt FROM projects p WHERE p.id = cards.projectID), 0)) AS at, 0 AS mark
-      FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = \(session) OR (id = \(createdFor) AND piSessionID IS NULL))
+      FROM cards WHERE todoAt IS NOT NULL AND (piSessionID = \(session) OR (id = \(createdFor) AND piSessionID IS NULL
+          AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(cards.formerSessionIDs, '[]')) f WHERE f.value = \(session))))
         AND (completedAt IS NOT NULL OR archivedAt IS NOT NULL OR NOT (\(cardVisible))) AND (NOT \(emptyTask("cards")) OR (\(empties) AND NOT \(collectedEmptyTask("cards"))))
       UNION ALL
       SELECT NULL, CASE kind WHEN '\(Mark.sessionLeft(own: true))' THEN 'unbound' ELSE 'away' END, modifiedAt, 1

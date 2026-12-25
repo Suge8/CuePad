@@ -71,7 +71,7 @@ extension CueTools {
     switch halted {
     case .stopped: return .ok("\(target.label)的这一轮停下了。（\(target.short)）")
     case .failed(let reason): return Result(text: "没能停下\(target.label)的这一轮：\(reason)（\(target.short)）", isError: true)
-    case .running, nil: return .ok("已请\(target.label)停下这一轮，还没停；停下会叫醒你。（\(target.short)）")
+    case .running, nil: return .ok("已请\(target.label)停下这一轮，还没停。（\(target.short)）")
     }
   }
 
