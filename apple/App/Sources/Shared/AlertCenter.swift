@@ -64,6 +64,12 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         await refresh()
     }
 
+    /// 你刚从这台上交代了话、要等回音：还没问过通知权限就在这时问，问过的（给没给都算）不再问。
+    func askForReply() async {
+        guard knownAuthorization == .notDetermined else { return }
+        await requestAuthorization()
+    }
+
     func receive(_ userInfo: [AnyHashable: Any]) {
         switch AlertRoute(userInfo: userInfo) {
         case .session(let tap): services?.pendingDeepLink = .session(tap.sessionState)
@@ -86,7 +92,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     /// 每种提示一声（`AlertRoute.tone`），三条路都放 App 包里的那一声：Mac 上即时的由 App 自己播（`Sound`），通知不带声音：
     /// 声音与横幅各按各的规则到你（`reach`），系统通知的声音只能跟着横幅走；定时的（额度提醒）到点时 App 不一定在跑、手机上的本地通知，
     /// 声音由系统带；手机的推送由通知扩展换上同一声。
-    /// Mac 第一次真要发时征求权限；手机只在你启用 Cue 那一下征求（`AppServices.enableCue`），不在你没在做什么的时候突然弹。给了 `date` 是定时的：到点由系统弹，App 不必在跑；
+    /// Mac 第一次真要发时征求权限；手机在你启用 Cue 那一下（`AppServices.enableCue`）、或第一次从手机上发话之后（`askForReply`：Cue 多半是在 Mac 上启用的）征求，不在你没在做什么的时候突然弹。给了 `date` 是定时的：到点由系统弹，App 不必在跑；
     /// 同一 `id` 的待发通知原地换掉，已送达的还在通知中心里时系统只换内容、不再响（所以即时的每条标识都不同）。
     func post(_ alert: AlertMessage, id: String = UUID().uuidString, at date: Date? = nil) async {
         #if os(macOS)
@@ -121,14 +127,30 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func dismissSeen(_ marks: [String: SessionMarks]) async {
-        guard delivers else { return }
-        let seen = Dictionary(marks.compactMap { id, marks in marks.seen.map { (SessionState.recordID(sessionID: id), $0) } }) { first, _ in first }
+    func dismissSeen() async {
+        guard delivers, let services else { return }
         let center = UNUserNotificationCenter.current()
-        let stale = await center.deliveredNotifications()
-            .filter { note in AlertRoute(userInfo: note.request.content.userInfo)?.session.flatMap { seen[$0] }.map { $0 >= note.date } == true }
-            .map(\.request.identifier)
-        if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+        let delivered = await center.deliveredNotifications().map { (id: $0.request.identifier, userInfo: $0.request.content.userInfo, at: $0.date) }
+        do {
+            let seen = try await Self.seen(delivered, in: services.store)
+            if !seen.isEmpty { center.removeDeliveredNotifications(withIdentifiers: seen) }
+        } catch {
+            AppServices.log.error("看过的通知没能收掉：\(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    static func seen(_ delivered: [(id: String, userInfo: [AnyHashable: Any], at: Date)], in store: CueStore) async throws -> [String] {
+        let notes = delivered.map { (id: $0.id, route: AlertRoute(userInfo: $0.userInfo), at: $0.at) }
+        let marks = try await store.sessionMarks()
+        let seen = Dictionary(marks.compactMap { id, marks in marks.seen.map { (SessionState.recordID(sessionID: id), $0) } }) { first, _ in first }
+        let read = try await store.cueRead(among: notes.compactMap { if case .cue(let message)? = $0.route { message } else { nil } })
+        return notes.filter { note in
+            switch note.route {
+            case .session(let tap): seen[tap.sessionState].map { $0 >= note.at } == true
+            case .cue(let message): message.map(read.contains) == true
+            case .quota, nil: false
+            }
+        }.map(\.id)
     }
 
     func remind(_ quotas: [AccountQuota]) async {
@@ -216,8 +238,8 @@ struct AlertMessage {
         (title, body) = alert.content
     }
 
-    init(title: String, body: String) {
-        route = .cue
+    init(cue message: UUID, title: String, body: String) {
+        route = .cue(message)
         thread = "cue"
         (self.title, self.body) = (title, body)
     }
@@ -231,7 +253,8 @@ struct AlertMessage {
 
 nonisolated enum AlertRoute: Equatable {
     case session(AlertTap)
-    case cue
+    /// 说的是哪一句；上一版发出、还留在通知中心里的没带
+    case cue(UUID?)
     case quota
 
     var kind: AlertKind? {
@@ -243,10 +266,6 @@ nonisolated enum AlertRoute: Equatable {
     }
 
     var tone: AlertTone { kind?.tone ?? .ask }
-
-    var session: UUID? {
-        if case .session(let tap) = self { tap.sessionState } else { nil }
-    }
 
     var subject: AlertSubject? {
         switch self {
@@ -262,24 +281,23 @@ nonisolated enum AlertRoute: Equatable {
     var userInfo: [AnyHashable: Any] {
         switch self {
         case .session(let tap): [Self.subjectKey: Self.sessionSubject, Self.kindKey: tap.kind.rawValue, Self.recordKey: tap.sessionState.uuidString]
-        case .cue: [Self.subjectKey: Self.cueSubject]
+        case .cue(let message): [Self.subjectKey: Self.cueSubject].merging(message.map { [Self.recordKey: $0.uuidString] } ?? [:]) { $1 }
         case .quota: [Self.subjectKey: Self.quotaSubject]
         }
     }
 
     init?(userInfo: [AnyHashable: Any]) {
+        let record = (userInfo[Self.recordKey] as? String).flatMap(UUID.init(uuidString:))
         switch userInfo[Self.subjectKey] as? String {
-        case Self.cueSubject: self = .cue
+        case Self.cueSubject: self = .cue(record)
         case Self.quotaSubject: self = .quota
         case Self.sessionSubject:
-            guard let kind = (userInfo[Self.kindKey] as? String).flatMap(AlertKind.init(rawValue:)),
-                let record = (userInfo[Self.recordKey] as? String).flatMap(UUID.init(uuidString:))
-            else { return nil }
+            guard let kind = (userInfo[Self.kindKey] as? String).flatMap(AlertKind.init(rawValue:)), let record else { return nil }
             self = .session(AlertTap(kind: kind, sessionState: record))
         default:
             switch CloudAlert(userInfo: userInfo) {
             case .session(let tap): self = .session(tap)
-            case .cue: self = .cue
+            case .cue(let message): self = .cue(message)
             case nil: return nil
             }
         }

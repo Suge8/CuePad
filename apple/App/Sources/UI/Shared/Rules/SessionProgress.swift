@@ -17,7 +17,7 @@ nonisolated enum SessionProgress {
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.detail)
         case .compacting, .reviewing: nil
         case .error: firstLine(session.detail)
-        case .settled, .ended, .interrupted, nil: session.lastReply.flatMap(MarkdownBlock.firstSentence)
+        case .settled, .ended, .interrupted, nil: session.yourReply.flatMap(MarkdownBlock.firstSentence)
         }
     }
 
@@ -48,6 +48,14 @@ nonisolated enum SessionProgress {
 
     static func firstLine(_ text: String?) -> String? {
         text.flatMap(MarkdownBlock.firstPlainLine)
+    }
+
+    /// 开工交给它的话以任务名打头，卡上已经写着名字：去掉那一截，只剩名字时没有这一行。
+    static func line(_ said: String, after title: String) -> String? {
+        guard !title.isEmpty, said.hasPrefix(title) else { return said }
+        let rest = said.dropFirst(title.count)
+        guard let next = rest.first else { return nil }
+        return next.isWhitespace ? rest.trimmingCharacters(in: .whitespaces) : said
     }
 
     static func gist(_ text: String) -> String {

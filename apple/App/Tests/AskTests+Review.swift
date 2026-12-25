@@ -46,6 +46,34 @@ extension AskTests {
         #expect((sessions["one"]?.messages.count ?? 0) + (sessions["two"]?.messages.count ?? 0) <= 1)
     }
 
+    /// 走查（12-25）：歇着的会话进程会自己退，问它时回"已经结束，或不在这台 Mac 上"。
+    @Test func 对方歇着_进程已退_叫起来答() async throws {
+        let folder = rig.directory.appending(path: "work", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let project = try await services.store.createProject(name: "Work", color: "blue")
+        try await services.store.setDirectory(folder.path, for: project.id)
+        services.start()
+        for id in ["asker", "target"] {
+            _ = try await rig.host.connect(id, cwd: folder.path, pid: try shells.shell(of: id).pid)
+            try await eventually("\(id) 进了这个项目") { try await services.store.sessionState(id)?.projectID == project.id }
+        }
+        let target = try #require(rig.host.extensions["target"])
+        try await userTalks("先说一句", to: "target")
+        try answers("说了", in: "target")
+        try await eventually("歇下、文件读过") {
+            guard try await services.store.sessionState("target")?.answered == true else { return false }
+            return try await services.store.indexedSession("target") != nil
+        }
+        try await userTalks("问问它", to: "asker")
+        target.close(bye: "quit")
+        try await eventually("进程退了") { services.bridge.session(sessionID: "target") == nil }
+        let result = try await agentRuns("ask", "target", "在吗？", "--json", in: "asker").json()
+        let id = try #require((result["id"] as? String).flatMap(UUID.init(uuidString:)))
+        let done = try await eventually(services.store, { try $0.deliveryRequest(id) }) { $0?.isOpen == false }
+        #expect(done?.status == .known(.succeeded), "\(String(describing: done?.failure))")
+        #expect(rig.host.extensions["target"]?.messages.last?.text.hasSuffix("在吗？") == true)
+    }
+
     /// 出错停下的会话有东西等他看（`needsYou`），不是空闲：同伴的一轮开在它上面，出错就被盖掉
     @Test func 审_对方出错停下时不问() async throws {
         let sessions = try await hosted("asker", "target")
