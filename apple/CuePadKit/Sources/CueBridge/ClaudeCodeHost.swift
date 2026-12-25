@@ -37,7 +37,6 @@ final class ClaudeHostedSession: SessionLink {
     /// 压缩线：用户的设置、环境变量与模型怎么定的由它自己算好报出（`get_context_usage` 的 `autoCompactThreshold`，关了自动压缩就没有），
     /// 每轮收尾问一次（`summary` 不调模型，就地估）
     private var compactAt: Int?
-    /// 模型目录里每项（别名，如 `haiku`）解析到的 id（`claude-haiku-5-5`）：每轮报的是后者，界面认前者
 
     let timing: Timing
 

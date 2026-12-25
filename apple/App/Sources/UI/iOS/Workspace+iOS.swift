@@ -16,7 +16,7 @@ extension Workspace {
 
     func handOff(_ leaf: Card) {
         openTask = nil
-        outbox = Outbox(content: Outgoing.text(of: leaf), card: leaf.id, project: leaf.projectID)
+        outbox = Outbox(content: leaf.handout, card: leaf.id, project: leaf.projectID)
     }
 
     @discardableResult

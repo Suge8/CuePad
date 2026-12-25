@@ -37,7 +37,7 @@ extension Workspace {
         }
     }
 
-    /// 正在做的事改了正文：把整段说给做它的会话（卡上那句「改动还没告诉 Agent」随之收起，`CueStore.noteHanded(by:to:)`）。
+    /// 正在做的事改了正文：把整段说给做它的会话（卡上那句「改动还没告诉 Agent」随之收起，`CueStore.untold`）。
     func tellChange(of card: Card, to session: SessionState, card leaf: UUID) {
         speak(String(localized: "任务改了，以这一版为准：") + "\n\n" + card.handout, to: .session(session, mode: .send, card: leaf))
     }
