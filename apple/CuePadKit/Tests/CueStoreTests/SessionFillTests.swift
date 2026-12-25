@@ -5,7 +5,7 @@ import Testing
 /// 规则 2：活着的会话一定有任务，只由宿主补；挂过任务、手上只剩关掉了的事的不补，按规则 A 收。
 @Suite struct SessionFillTests {
   @Test func 升级前就活着_没任务的会话_宿主启动时都补一件_在问他的出现在等你() async throws {
-    let before = try Fixture(host: nil)
+    let before = try Fixture(host: nil), began = Date.now.addingTimeInterval(-1)
     let recorder = StateRecorder(store: before.store, hostID: "mac", bootID: "boot-1")
     try await recorder.update(sessionID: "s1", state: .waitingForUser, title: "任务会话层级梳理", question: Question(promptID: "p-1", kind: .confirm, text: "先拆哪一层？"), hosted: true)
     try await recorder.update(sessionID: "idle", state: .settled, title: "终端里刚开的", hosted: false)
@@ -18,6 +18,7 @@ import Testing
     #expect(try await store.cueTally().held.contains(task.id), "出现在等你")
     let idle = try #require(try await store.sessionOwners(["idle"])["idle"]?.task, "刚开、还没说话的也补一件")
     #expect(idle.status == .inProgress)
+    #expect(idle.startedAt.map { $0 >= began } == true, "从会话开出来算起，不从项目上一次有动静算起")
     #expect(try await store.deliveryRequests(toSession: "idle").isEmpty, "有了任务就不休眠")
   }
 
