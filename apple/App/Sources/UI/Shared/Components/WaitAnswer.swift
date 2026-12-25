@@ -24,8 +24,8 @@ struct WaitAnswer: View {
     @State private var host = WindowHandle()
     #endif
 
-    /// 点下去、库里还看不到的这一下。库里最新的作答一换（换上来的是它，或是它没成之后在回复框里又写的一次）就丢掉，从此只看库里的。
-    /// 不留着它比请求号：作答的记录了结一分钟后就清掉（`DeliveryExecutor.retention`），编号会比回原样，丢过的又算数。
+    /// 点下去、库里还看不到的这一下。库里来了新的一次作答（就是它，或是它没成之后在回复框里又写的一次）就丢掉，从此只看库里的。
+    /// 作答的记录了结一分钟后就清掉（`DeliveryExecutor.retention`）：旧的到期不算来了新的；也不能留着它去比请求号，号会比回原样，丢过的又算数。
     private struct Pending {
         let value: AnswerValue
         var error: String?
@@ -87,7 +87,7 @@ struct WaitAnswer: View {
     private func takesAnswers(_ card: some View) -> some View {
         card
             .onChange(of: question.promptID, initial: true) { _, promptID in arrival = Arrival(promptID: promptID, at: .now) }
-            .onChange(of: request?.id) { pending = nil }
+            .onChange(of: request?.id) { _, latest in if latest != nil { pending = nil } }
         #if os(macOS)
             .focusable()
             .focusEffectDisabled()
@@ -125,7 +125,7 @@ struct WaitAnswer: View {
                 .disabled(answering)
             }
             if question.allowsOther, !typed, sent?.unconfirmedReason == nil { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
-            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).transition(Motion.appear(reduceMotion: reduceMotion)) }
+            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).multilineTextAlignment(.trailing).transition(Motion.appear(reduceMotion: reduceMotion)) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -157,6 +157,7 @@ struct WaitAnswer: View {
 
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
+        if answering, (sent ?? .sending) == .sending, !services.speech.reaches(session.hostID) { return (SyncSummary(services.syncing.state.status).held, false) }
         if let failure { return (failure, true) }
         if typed, let progress { return (progress, false) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }

@@ -31,12 +31,12 @@ struct PreviewWebTests {
     private func page(reaching port: UInt16) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "preview-web-\(UUID().uuidString).html")
         try """
-            <img id="i" src="http://127.0.0.1:\(port)/a.png"><p id="x">内联脚本在跑</p>
+            <img id="i" src="http://[\(ownLoopback)]:\(port)/a.png"><p id="x">内联脚本在跑</p>
             <script>
             document.getElementById('x').dataset.ran = 'yes';
             const img = document.getElementById('i');
             const loaded = new Promise(done => { if (img.complete) done(); else img.onload = img.onerror = done; });
-            Promise.allSettled([fetch('http://127.0.0.1:\(port)/data'), loaded])
+            Promise.allSettled([fetch('http://[\(ownLoopback)]:\(port)/data'), loaded])
                 .then(([fetched]) => document.title = fetched.status === 'fulfilled' ? 'reached' : 'blocked');
             </script>
             """.write(to: url, atomically: true, encoding: .utf8)

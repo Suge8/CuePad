@@ -23,7 +23,15 @@ report() { gh api "repos/{owner}/{repo}/statuses/$head" -f state="$1" -f context
 report pending "本机在跑" || stop "记不上状态：这个提交还没推送到 GitHub（先 git push），或 gh 没登录"
 
 outcome=failure note="本机没过"
-trap 'report "$outcome" "$note"' EXIT
+# 跑完那一刻正好断网，结果记不上就白跑一遍：隔一会儿再记，最多等一刻钟
+finish() {
+  local deadline=$((SECONDS + 900))
+  until report "$outcome" "$note"; do
+    [ "$SECONDS" -lt "$deadline" ] || stop "结果是 ${outcome}，一刻钟都没能记到 GitHub，重跑"
+    sleep 15
+  done
+}
+trap finish EXIT
 if git diff --quiet origin/main HEAD -- apple relay; then
   "$scripts/lint.sh"
   passed="lint（没动 apple/ 与 relay/）"
@@ -38,7 +46,7 @@ else
   "$xc" test ios -only-testing:CuePadTests
   passed="check、test kit、test mac、test ios"
 fi
-[ "$(git rev-parse HEAD)" = "$head" ] || stop "跑的中途 HEAD 变了：结果不对应 $head，重跑"
+[ "$(git rev-parse HEAD)" = "$head" ] || stop "跑的中途 HEAD 变了：结果不对应 ${head}，重跑"
 clean
 outcome=success note="本机通过：$passed"
 echo "签核通过：${head:0:9}（${passed}）"

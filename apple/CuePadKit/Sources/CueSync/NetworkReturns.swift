@@ -11,6 +11,8 @@ public enum NetworkReturns {
 
   static var isMetered: Bool { monitor.metered.load(ordering: .relaxed) }
 
+  static var isOnline: Bool { monitor.isOnline }
+
   private static let monitor = Monitor()
 
   static func simulateReturn() { monitor.returns.yield(()) }
@@ -43,8 +45,8 @@ public enum NetworkReturns {
       path.start(queue: DispatchQueue(label: "\(AppIdentity.id).network"))
     }
 
-    func publish() {
-      online.yield(satisfied.load(ordering: .relaxed) && !cut.load(ordering: .relaxed))
-    }
+    var isOnline: Bool { satisfied.load(ordering: .relaxed) && !cut.load(ordering: .relaxed) }
+
+    func publish() { online.yield(isOnline) }
   }
 }

@@ -146,7 +146,7 @@ extension SessionSleepTests {
     await nextMillisecond()
     let said = try await store.requestDelivery("顺便看下注册页", to: target("x"), on: "mac")
     let own = try #require(try await store.sessionOwners(["x"])["x"]?.task)
-    let raw = try RawDB(fixture.url)
+    let raw = RawDB(fixture.url)
     let stored = try raw.rows("SELECT id FROM cards WHERE piSessionID = 'x' AND body = '' AND completedAt IS NULL AND deletedAt IS NULL")
     try #require(stored.count == 1)
     try raw.exec("INSERT INTO syncRecords (recordName, recordType) VALUES ('\(stored[0][0])', 'Card')")

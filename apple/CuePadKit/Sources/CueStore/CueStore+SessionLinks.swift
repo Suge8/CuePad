@@ -129,7 +129,7 @@ extension CueStore {
     }
   }
 
-  public func tasks(boundTo sessionID: String) throws -> [LeafTask] {
+  public func tasks(usedBy sessionID: String) throws -> [LeafTask] {
     try select(
       Card.self,
       where: """
@@ -140,7 +140,7 @@ extension CueStore {
   }
 
   func sessionPlaces(_ sessionID: String) throws -> [UUID] {
-    try tasks(boundTo: sessionID).flatMap { [$0.task.id, $0.parent?.id] }.compactMap(\.self)
+    try tasks(usedBy: sessionID).flatMap { [$0.task.id, $0.parent?.id] }.compactMap(\.self)
   }
 
   public func bindableTasks(in project: UUID?) throws -> [LeafTask] {

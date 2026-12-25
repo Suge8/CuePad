@@ -48,10 +48,15 @@ actor SimulatedCloud: SyncCloud {
   enum Request: Sendable {
     case upload([CKRecord.ID])
     case changes
+    case subscriptions
   }
 
   enum Fault: Sendable {
     case offline
+    /// 整个请求被服务器以这个错误拒绝。
+    case refused(CKError)
+    /// 请求超时：真的 CloudKit 连这种也带重试时刻（`SyncFault`）
+    case timedOut
     /// 服务器收下了，回复没到。
     case replyLost
     /// 这几条各以给的错误失败，其余照常。
@@ -67,6 +72,8 @@ actor SimulatedCloud: SyncCloud {
   }
 
   static var offline: CKError { CKError(.networkUnavailable, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]) }
+
+  private static let timedOut = CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: URLError(.timedOut), CKErrorRetryAfterKey: 3.0])
 
   func signIn(_ account: String) {
     self.account = account
@@ -101,6 +108,8 @@ actor SimulatedCloud: SyncCloud {
     var after = token.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? zoneBorn
     let fault = self.fault(.changes)
     if case .offline = fault { throw Self.offline }
+    if case .refused(let error) = fault { throw error }
+    if case .timedOut = fault { throw Self.timedOut }
     guard zoneExists else { throw CKError(.zoneNotFound) }
     if after < zoneBorn { throw CKError(.changeTokenExpired) }
     switch fault {
@@ -141,6 +150,8 @@ actor SimulatedCloud: SyncCloud {
     let failing: [CKRecord.ID: CKError] =
       switch fault {
       case .offline: Dictionary(all.map { ($0, Self.offline) }, uniquingKeysWith: { $1 })
+      case .refused(let error): Dictionary(all.map { ($0, error) }, uniquingKeysWith: { $1 })
+      case .timedOut: Dictionary(all.map { ($0, Self.timedOut) }, uniquingKeysWith: { $1 })
       case _ where !zoneExists: Dictionary(all.map { ($0, CKError(.zoneNotFound)) }, uniquingKeysWith: { $1 })
       case .failing(let errors): errors
       default: [:]
@@ -151,7 +162,9 @@ actor SimulatedCloud: SyncCloud {
       if let error = failing[record.recordID] {
         sent.failedSaves.append((record, error))
       } else if let server, server.recordChangeTag != record.recordChangeTag {
-        sent.failedSaves.append((record, CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: server.withoutFile])))
+        // 真的 CloudKit 在冲突错误里带不带创建时刻没核实过，按不带的来
+        let theirs = server.withoutFile.stamped(created: nil, tag: server.recordChangeTag ?? "")
+        sent.failedSaves.append((record, CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: theirs])))
       } else if server == nil, record.recordChangeTag != nil {
         // 带着版本号保存服务器上已删的记录：Apple 文档没写，CloudKit 回 unknownItem（11/2003，"recordChangeTag specified, but record not found"），2026-12-04 在开发环境核实。
         sent.failedSaves.append((record, CKError(.unknownItem)))
@@ -271,7 +284,8 @@ actor SimulatedCloud: SyncCloud {
     }
   }
 
-  func subscriptions() -> [CKSubscription.ID: CKSubscription] {
+  func subscriptions() throws -> [CKSubscription.ID: CKSubscription] {
+    if case .refused(let error) = fault(.subscriptions) { throw error }
     subscriptionsListed.append(namesAsked)
     return alertSubscriptions
   }
@@ -305,7 +319,7 @@ extension SimulatedCloudWrapper {
   func uploadDiagnostics(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
     await inner.uploadDiagnostics(saving: saving, deleting: deleting)
   }
-  func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { await inner.subscriptions() }
+  func subscriptions() async throws -> [CKSubscription.ID: CKSubscription] { try await inner.subscriptions() }
   func save(_ subscription: CKSubscription) async throws { await inner.save(subscription) }
   func delete(_ id: CKSubscription.ID) async throws { await inner.delete(id) }
 }
@@ -351,7 +365,7 @@ extension CloudSync {
 
 extension CKRecord {
   /// 带着服务器收下时刻与版本号的一份：`creationDate` 与 `recordChangeTag` 没有公开的写法，整条归档后读回时换掉这两项。
-  func stamped(created date: Date = .now, tag: String = UUID().uuidString) -> CKRecord {
+  func stamped(created date: Date? = .now, tag: String = UUID().uuidString) -> CKRecord {
     let archiver = NSKeyedArchiver(requiringSecureCoding: true)
     encode(with: archiver)
     archiver.finishEncoding()
@@ -372,10 +386,10 @@ extension CKRecord {
 }
 
 private final class ServerStamp: NSKeyedUnarchiver {
-  private let date: Date
+  private let date: Date?
   private let tag: String
 
-  init(forReadingFrom data: Data, date: Date, tag: String) throws {
+  init(forReadingFrom data: Data, date: Date?, tag: String) throws {
     (self.date, self.tag) = (date, tag)
     try super.init(forReadingFrom: data)
     requiresSecureCoding = true

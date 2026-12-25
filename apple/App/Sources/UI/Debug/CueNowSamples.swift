@@ -19,7 +19,7 @@ enum CueNowSamples {
     ) -> CueNow {
         let count = { (kinds: Set<CueNow.Item.Kind>) in items.count { kinds.contains($0.kind) } }
         let tally = CueNow.Tally(asks: count([.asks]), reply: count([.reply]), moving: count([.running, .delegating]), delegating: count([.delegating]))
-        let children = subagents ?? items.reduce(0) { $0 + $1.subagents }
+        let children = subagents ?? items.reduce(0) { $0 + ($1.subagents ?? 0) }
         return CueNow(
             name: "Cue", cue: cue, tally: tally, advancing: advancing,
             subagents: children, items: items, first: first, at: .now,

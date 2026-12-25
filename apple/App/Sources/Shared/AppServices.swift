@@ -171,7 +171,7 @@ final class AppServices {
         let (engine, status) = Self.makeSync(sync, store: store, location: location)
         self.sync = engine
         relay = Self.makeRelay(sync, engine, device: mac.hostID)
-        speechClock = SpeechClock(localHost: mac.hostID, reachable: status.reachesMac, alwaysReachable: DebugHooks.alwaysReachable, timing: mac.timing)
+        speechClock = SpeechClock(localHost: mac.hostID, sync: engine.map { _ in SyncState(status: status, issues: []) }, alwaysReachable: DebugHooks.alwaysReachable, timing: mac.timing)
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
@@ -214,7 +214,7 @@ final class AppServices {
         let device = UIDevice.current.identifierForVendor?.uuidString
         self.device = device
         relay = Self.makeRelay(sync, engine, device: device)
-        speechClock = SpeechClock(localHost: nil, reachable: status.reachesMac, alwaysReachable: DebugHooks.alwaysReachable, timing: timing)
+        speechClock = SpeechClock(localHost: nil, sync: engine.map { _ in SyncState(status: status, issues: []) }, alwaysReachable: DebugHooks.alwaysReachable, timing: timing)
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
