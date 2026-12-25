@@ -72,8 +72,7 @@ struct IsolationTests {
     }
 
     @Test func 窗口位置存进设置_不写系统的自动保存域() async throws {
-        let temp = TempDefaults()
-        let settings = AppSettings(defaults: temp.defaults, launchArguments: [:])
+        let settings = AppSettings(defaults: TempDefaults(), launchArguments: [:])
         let window = NSWindow(contentRect: NSRect(x: 100, y: 120, width: 640, height: 480), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
         let keeper = WindowFrameKeeper(window: window, name: "main", settings: settings)
 

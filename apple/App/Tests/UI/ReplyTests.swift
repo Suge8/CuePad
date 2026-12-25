@@ -5,9 +5,8 @@ import Testing
 
 @Suite(.releasesLibraries)
 struct ReplyTests {
-    /// 偏好放在临时目录（`TempDefaults`）：按名字开的套件落进本机的 ~/Library/Preferences，每跑一次留一个文件。
     private func settings(_ preferences: TempDefaults) -> AppSettings {
-        AppSettings(defaults: preferences.reopened(), launchArguments: [:])
+        AppSettings(defaults: preferences, launchArguments: [:])
     }
 
     @Test func 离开再回来草稿还在_文字跨退出保留_卡片只留在这次运行() {
