@@ -27,7 +27,7 @@ nonisolated struct CueLaunch: Equatable, Sendable {
 }
 
 protocol CueNotifying: AnyObject {
-    func post(title: String, body: String) async
+    func post(_ message: UUID, title: String, body: String) async
 }
 
 @Observable
@@ -107,7 +107,7 @@ final class CueService {
             let name = try await store.cueProfile()?.name
             for message in fresh {
                 let alert = CueAlert.content(name: name, text: message.text)
-                await notifier.post(title: alert.title, body: alert.body)
+                await notifier.post(message.id, title: alert.title, body: alert.body)
             }
         }
     }

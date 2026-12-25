@@ -157,7 +157,7 @@ private struct CueNoteLine: View {
         switch kind {
         case .leave: String(localized: "留给你")
         case .done: String(localized: "做完了")
-        case .stop: String(localized: "收掉了")
+        case .stop: String(localized: "叫停了")
         default: String(localized: "让它继续")
         }
     }

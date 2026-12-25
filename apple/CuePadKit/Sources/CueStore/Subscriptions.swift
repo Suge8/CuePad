@@ -13,10 +13,23 @@ final class Subscriptions: Sendable {
     func depends(on table: Table) -> Bool { reads[table] != nil || scopes[table] != nil }
   }
 
+  /// `changes`：别的进程写的只知道动了哪几张表，为 nil。
+  struct Commit: Sendable {
+    let number: Int
+    let tables: Set<Table>
+    let changes: Changes?
+  }
+
   private struct State {
     var subscribers: [UUID: Subscriber] = [:]
     var commits = 0
-    var recent: [(commit: Int, tables: Set<Table>)] = []
+    var recent: [Commit] = []
+    var landing: Changes?
+
+    func after(_ commit: Int) -> [Commit]? {
+      let later = recent.drop { $0.number <= commit }
+      return commits == commit || later.first?.number == commit + 1 ? Array(later) : nil
+    }
 
     mutating func wake(_ token: UUID, at commit: Int) -> AsyncStream<Void>.Continuation? {
       guard let subscriber = subscribers[token] else { return nil }
@@ -30,31 +43,37 @@ final class Subscriptions: Sendable {
 
   var commits: Int { state.withLock(\.commits) }
 
-  func add(_ signal: AsyncStream<Void>.Continuation, reading reads: Reads, scopes: [Table: [RowScope]], since: Int?) -> UUID {
+  func add(_ signal: AsyncStream<Void>.Continuation) -> UUID {
     let token = UUID()
-    let stale = state.withLock {
-      let stale = since != $0.commits
-      $0.subscribers[token] = Subscriber(token: token, reads: reads, scopes: scopes, signal: signal, woken: stale ? since.map { $0 + 1 } : nil)
-      return stale
-    }
-    if stale { signal.yield() }
+    state.withLock { $0.subscribers[token] = Subscriber(token: token, reads: [:], scopes: [:], signal: signal) }
     return token
   }
 
   func remove(_ token: UUID) { _ = state.withLock { $0.subscribers.removeValue(forKey: token) } }
 
   /// 数一次提交，交回它的号与读了这几张表的订阅；真被碰到的由调用方交给 `wake`。
-  func committed(_ tables: Set<Table>) -> (commit: Int, subscribers: [Subscriber]) {
+  func committed(_ tables: Set<Table>, _ changes: Changes?) -> (commit: Int, subscribers: [Subscriber]) {
     state.withLock {
       $0.commits += 1
-      $0.recent.append(($0.commits, tables))
+      $0.landing = nil
+      $0.recent.append(Commit(number: $0.commits, tables: tables, changes: changes))
       if $0.recent.count > Self.recentLimit { $0.recent.removeFirst() }
       return ($0.commits, $0.subscribers.values.filter { subscriber in tables.contains(where: subscriber.depends) })
     }
   }
 
-  func wake(_ subscribers: [Subscriber], at commit: Int) {
-    let signals = state.withLock { state in subscribers.compactMap { state.wake($0.token, at: commit) } }
+  /// 落库之前先登记：读到的库里有、却还没数到的提交，只会是它。
+  func landing(_ changes: Changes) { state.withLock { $0.landing = changes } }
+
+  /// `before` 之后的提交，连同正在落库的那次。此刻开着的读事务读得到的本进程提交都在里面。
+  func changes(after before: Int) -> [Commit]? {
+    state.withLock { state in
+      state.after(before).map { $0 + (state.landing.map { [Commit(number: state.commits + 1, tables: Set($0.tables.compactMap(Table.init(rawValue:))), changes: $0)] } ?? []) }
+    }
+  }
+
+  func wake(_ tokens: [UUID], at commit: Int) {
+    let signals = state.withLock { state in tokens.compactMap { state.wake($0, at: commit) } }
     for signal in signals { signal.yield() }
   }
 
@@ -66,17 +85,12 @@ final class Subscriptions: Sendable {
     }
   }
 
-  func settle(_ token: UUID, reading reads: Reads, scopes: [Table: [RowScope]], since before: Int) {
-    let signal: AsyncStream<Void>.Continuation? = state.withLock { state in
-      guard state.subscribers[token] != nil else { return nil }
+  /// 换上 `before` 那一刻读出的读取范围，交回那之后、换上之前数到的提交：它们没按这个范围认过，由调用方认。记着的不够往回数时为 nil。
+  func settle(_ token: UUID, reading reads: Reads, scopes: [Table: [RowScope]], since before: Int) -> [Commit]? {
+    state.withLock { state in
       state.subscribers[token]?.reads = reads
       state.subscribers[token]?.scopes = scopes
-      guard state.commits != before, let subscriber = state.subscribers[token] else { return nil }
-      let later = state.recent.drop { $0.commit <= before }
-      guard later.first?.commit == before + 1 else { return state.wake(token, at: before + 1) }
-      guard let touched = later.first(where: { $0.tables.contains(where: subscriber.depends) }) else { return nil }
-      return state.wake(token, at: touched.commit)
+      return state.after(before)
     }
-    signal?.yield()
   }
 }

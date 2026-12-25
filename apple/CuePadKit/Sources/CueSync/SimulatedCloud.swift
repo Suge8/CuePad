@@ -157,7 +157,9 @@ actor SimulatedCloud: SyncCloud {
       if let error = failing[record.recordID] {
         sent.failedSaves.append((record, error))
       } else if let server, server.recordChangeTag != record.recordChangeTag {
-        sent.failedSaves.append((record, CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: server.withoutFile])))
+        // 真的 CloudKit 在冲突错误里带不带创建时刻没核实过，按不带的来
+        let theirs = server.withoutFile.stamped(created: nil, tag: server.recordChangeTag ?? "")
+        sent.failedSaves.append((record, CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: theirs])))
       } else if server == nil, record.recordChangeTag != nil {
         // 带着版本号保存服务器上已删的记录：Apple 文档没写，CloudKit 回 unknownItem（11/2003，"recordChangeTag specified, but record not found"），2026-12-04 在开发环境核实。
         sent.failedSaves.append((record, CKError(.unknownItem)))
@@ -357,7 +359,7 @@ extension CloudSync {
 
 extension CKRecord {
   /// 带着服务器收下时刻与版本号的一份：`creationDate` 与 `recordChangeTag` 没有公开的写法，整条归档后读回时换掉这两项。
-  func stamped(created date: Date = .now, tag: String = UUID().uuidString) -> CKRecord {
+  func stamped(created date: Date? = .now, tag: String = UUID().uuidString) -> CKRecord {
     let archiver = NSKeyedArchiver(requiringSecureCoding: true)
     encode(with: archiver)
     archiver.finishEncoding()
@@ -378,10 +380,10 @@ extension CKRecord {
 }
 
 private final class ServerStamp: NSKeyedUnarchiver {
-  private let date: Date
+  private let date: Date?
   private let tag: String
 
-  init(forReadingFrom data: Data, date: Date, tag: String) throws {
+  init(forReadingFrom data: Data, date: Date?, tag: String) throws {
     (self.date, self.tag) = (date, tag)
     try super.init(forReadingFrom: data)
     requiresSecureCoding = true

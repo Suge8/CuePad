@@ -67,6 +67,8 @@ export function follow(session: Session): (() => void)[] {
 			session.commit();
 		}),
 		pi.on("agent_start", () => {
+			const command = session.commanding.getStore();
+			if (command?.opener) [session.opener, command.opener] = [command.opener, null];
 			tracker.active = true;
 			tracker.settled = null;
 			tracker.outcome = { kind: "idle" };
