@@ -7336,7 +7336,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Build a Pomodoro page and send a screenshot"
+            "value" : "Build a Pomodoro page"
           }
         },
         "zh-Hans" : {
@@ -19036,7 +19036,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compare three note apps in a one-page summary"
+            "value" : "Compare three note apps"
           }
         },
         "zh-Hans" : {
@@ -22648,7 +22648,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Have %@ compare three note apps"
+            "value" : "Have %@ compare note apps"
           }
         },
         "zh-Hans" : {
