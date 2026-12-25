@@ -52,7 +52,7 @@ extension AppServices {
 
     private func refreshAlerts() async {
         await alerts?.refresh()
-        await alerts?.dismissSeen(sessionFeed.marks)
+        await alerts?.dismissSeen()
     }
 
     private func startSessionAlerts(since active: ActiveSince) {
