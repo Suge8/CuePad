@@ -26,7 +26,7 @@ import Testing
     }
     await nextMillisecond()
     if state != .thinking { try await recorder.update(sessionID: "x", state: state) }
-    let task = try #require(try await store.tasks(boundTo: "x").first?.task.id)
+    let task = try #require(try await store.tasks(usedBy: "x").first?.task.id)
     _ = try await store.requestLaunch(
       LaunchRequest(project: project, prompt: "接着做", token: UUID().uuidString, agent: .pi), title: "", on: "mac", card: task)
     #expect(try await store.card(task)?.deletedAt == nil, "要交出去的那件被收进回收站")
@@ -48,7 +48,7 @@ import Testing
     try await store.finishDelivery(said, .succeeded, at: .now)
     await nextMillisecond()
     try await recorder.update(sessionID: "x", state: .settled)
-    let own = try #require(try await store.tasks(boundTo: "x").first { $0.task.id != a }?.task.id)
+    let own = try #require(try await store.tasks(usedBy: "x").first { $0.task.id != a }?.task.id)
     await nextMillisecond()
     if how == "做完" { try await store.setStatus(a, .done) } else { _ = try await store.trashCard(a) }
     #expect(try await store.card(own)?.deletedAt == nil, "他单独聊的那件被收掉了")
