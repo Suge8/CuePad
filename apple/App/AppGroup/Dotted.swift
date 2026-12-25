@@ -18,7 +18,7 @@ nonisolated struct Dotted: Hashable, Sendable {
 }
 
 extension Text {
-    init(_ dotted: Dotted) { self = Text(verbatim: Widow.joined(dotted.visible)).accessibilityLabel(dotted.spoken) }
+    init(_ dotted: Dotted) { self = Text(verbatim: dotted.visible).accessibilityLabel(dotted.spoken) }
 }
 
 extension Dotted {

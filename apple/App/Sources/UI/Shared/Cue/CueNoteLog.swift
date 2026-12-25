@@ -85,14 +85,14 @@ private struct CueNoteLine: View {
         link(places, row: CueNoteRow(time: round.date, tint: tint(places), rail: rail) { glyph(places) } title: { title(places) } detail: { detail(places) })
     }
 
-    /// 第一行是找它的锚：哪个会话（几处时是最近那一处加"+几处"），Cue 自己醒的（没有会话）写为什么醒。名字放不下由排版截，后缀不截。
+    /// 第一行是找它的锚：哪个会话（几处时是最近那一处加"+几处"），Cue 自己醒的（没有会话）写为什么醒。后缀不截。
     @ViewBuilder private func title(_ places: [CueWakeHeader.Place]) -> some View {
         switch places.count {
         case 0: Text(round.header?.wake.reason ?? "")
-        case 1: Text(places[0].title).truncationMode(.middle)
+        case 1: NoteName(text: places[0].title)
         default:
             HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                Text(places[0].title).truncationMode(.middle)
+                NoteName(text: places[0].title)
                 Text("+\(places.count - 1) 处").foregroundStyle(palette.ink2).fixedSize()
             }
         }
@@ -101,11 +101,7 @@ private struct CueNoteLine: View {
     /// 名字后面：发生了什么、Cue 怎么处置（加粗、带它那一种的色）、几次。处置已经说明了起因的只写处置（`saysIt`）。
     private func detail(_ places: [CueWakeHeader.Place]) -> Text? {
         let outcome = round.outcome
-        let event: String? = switch places.count {
-        case 1: places[0].missed.map(ScheduleText.missed) ?? places[0].kind.flatMap { Self.saysIt(outcome, $0) ? nil : Self.event($0) }
-        case 0: nil
-        default: nil
-        }
+        let event = places.count == 1 ? places[0].missed.map(ScheduleText.missed) ?? places[0].kind.flatMap { Self.saysIt(outcome, $0) ? nil : Self.event($0) } : nil
         let did = outcome.map { outcome in
             let settled = places.count == 1 ? places[0].settled(by: outcome) : nil
             let words = settled.map(Self.outcome) ?? CueActivity.line(outcome)
@@ -180,8 +176,15 @@ private struct CueNoteLine: View {
     }
 }
 
+/// 轨上一行里找它的锚（会话、任务的名字）：放不下截中间，后面的处置再长也留住五六个字，不被挤没。
+struct NoteName: View {
+    let text: String
+
+    var body: some View { FlooredWidth(floor: 80) { Text(verbatim: text).truncationMode(.middle) } }
+}
+
 /// 轨上的一行（动静、Cue 经手的那几处）：图形是轨上的节点，后面一行字，名字（找它的锚）在前、发生了什么在后；行本身在触屏上够一指高。
-/// 时间靠在这一段的右沿；Mac 上悬停才出来。
+/// 时间靠在这一段的右沿；Mac 上悬停才看得见，位子一直留着，出来时名字与处置不挪。
 struct CueNoteRow<Glyph: View, Title: View>: View {
     var time: Date?
     var tint: Color?
@@ -214,12 +217,12 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
             columns {
                 words {
                     title.font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
-                    if let detail { detail.foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1).layoutPriority(1) }
+                    if let detail { detail.foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1).truncationMode(.middle).layoutPriority(1) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let time, showsTime {
+                if let time {
                     Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
-                        .foregroundStyle(palette.ink3).fixedSize().transition(.opacity)
+                        .foregroundStyle(palette.ink3).fixedSize().opacity(showsTime ? 1 : 0)
                 }
             }
         }

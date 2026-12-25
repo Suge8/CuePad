@@ -59,7 +59,7 @@ struct SessionRow: View {
                                 NoteWord(note: note)
                             } else if let handoff = workspace.handoff(of: session, shown: shown) {
                                 HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
-                            } else if let progress = SessionProgress.note(of: session, failure: nil) {
+                            } else if let progress = ask(shown) ?? SessionProgress.note(of: session, failure: nil) {
                                 Text(progress).foregroundStyle(palette.ink2)
                             }
                         }
@@ -93,7 +93,7 @@ struct SessionRow: View {
                     if let searchHit {
                         Text(Highlight.matches(searchHit, highlight)).foregroundStyle(palette.ink2).lineLimit(1)
                     } else {
-                        StatusLine(shown: shown, facts: facts, handoff: workspace.handoff(of: session, shown: shown), ask: shown.isQuiet ? nil : SessionProgress.ask(of: session))
+                        StatusLine(shown: shown, facts: facts, handoff: workspace.handoff(of: session, shown: shown), ask: ask(shown))
                     }
                 } meta: {
                     if let context = facts.context { ContextFact(meter: context) }
@@ -106,6 +106,8 @@ struct SessionRow: View {
         }
         .accessibilityElement(children: .combine)
     }
+
+    private func ask(_ shown: SessionShown) -> String? { shown.waitsForYou ? SessionProgress.ask(of: session) : nil }
 
     private var name: TaskName { TaskName(task, session: session.title(renamedBy: rename, at: services.speech)).or(place: session.place(in: project)) }
 

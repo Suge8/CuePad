@@ -150,7 +150,7 @@ private struct WidgetBubble: View {
                 .font(.caption2.weight(.semibold)).foregroundStyle(kind.tone.color(palette))
             }
             let said = poster.said
-            Text(verbatim: Widow.joined(said.line)).font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+            Text(unwidowed: said.line).font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
                 .lineLimit(lines).fixedSize(horizontal: false, vertical: true)
             if about, let about = said.about { Text(verbatim: about).font(.caption2).foregroundStyle(palette.ink2).lineLimit(1) }
         }

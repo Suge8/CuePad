@@ -12,6 +12,7 @@ struct WaitAnswer: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pending: Pending?
     @State private var arrival: Arrival?
     #if os(macOS)
@@ -60,6 +61,18 @@ struct WaitAnswer: View {
     private var answering: Bool { tapped != nil && writeError == nil && sent?.failure == nil }
     private var failure: String? { writeError ?? sent?.failure?.text }
 
+    /// 答了之后走到哪：写在点的那颗钮上；在回复框里写的回答（`typed`）没有钮，写在卡底下那一行。
+    private var progress: String? {
+        guard answering else { return nil }
+        return switch sent {
+        case .delivered: String(localized: "已答")
+        case .unconfirmed: String(localized: "送达未确认")
+        default: String(localized: "送达中")
+        }
+    }
+
+    private var typed: Bool { answering && !values.contains { $0 == tapped } }
+
     private var values: [AnswerValue] {
         switch question.kind.known {
         case .confirm: [.confirmed(false), .confirmed(true)]
@@ -70,8 +83,9 @@ struct WaitAnswer: View {
 
     @ViewBuilder var body: some View {
         let card = Callout(.asking, text: question.text, docked: true) {
-            if !values.isEmpty { answers }
+            if !values.isEmpty || note != nil { answers }
         }
+        .animation(Motion.spatial(Motion.glide, reduceMotion: reduceMotion), value: note?.text)
         if values.isEmpty { card } else { takesAnswers(card) }
     }
 
@@ -106,18 +120,19 @@ struct WaitAnswer: View {
 
     private var answers: some View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
-            ChipFlow {
-                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
-                    chip(value, number: index < 9 ? index + 1 : nil)
+            if !values.isEmpty {
+                ChipFlow {
+                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                        chip(value, number: index < 9 ? index + 1 : nil)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .disabled(answering)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .disabled(answering)
-            if question.allowsOther { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
-            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).transition(.opacity) }
+            if question.allowsOther, !typed { Text(verbatim: String(localized: "都不是？在下面的回复框里写你的回答")).font(Typography.meta).foregroundStyle(palette.ink3) }
+            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).transition(Motion.appear(reduceMotion: reduceMotion)) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .animation(Motion.fade, value: note?.text)
     }
 
     #if os(macOS)
@@ -148,17 +163,17 @@ struct WaitAnswer: View {
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
         if let failure { return (failure, true) }
+        if typed, let progress { return (progress, false) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
     private func chip(_ value: AnswerValue, number: Int?) -> some View {
-        let busy = answering && tapped == value
-        let state = sent == .delivered ? String(localized: "已答") : String(localized: "送达中")
+        let state = tapped == value ? progress : nil
         return Button { answer(value) } label: {
             HStack(spacing: Spacing.glyph) {
-                if busy {
-                    Spinner(.small)
-                    Text(state)
+                if let state {
+                    if sent?.unconfirmedReason == nil { Spinner(.small) }
+                    Text(verbatim: state)
                 } else {
                     #if os(macOS)
                     if let number { Keycap(text: "\(number)").accessibilityHidden(true) } // 合并：按钮的标签，读屏念 accessibilityLabel
@@ -169,7 +184,7 @@ struct WaitAnswer: View {
             .frame(minWidth: Self.minWidth)
         }
         .buttonStyle(ControlButtonStyle(kind: .secondary))
-        .accessibilityLabel(busy ? String(localized: "\(value.label)，\(state)") : value.label)
+        .accessibilityLabel(state.map { String(localized: "\(value.label)，\($0)") } ?? value.label)
     }
 
     private static let minWidth: CGFloat = 32
