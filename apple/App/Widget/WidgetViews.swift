@@ -117,7 +117,7 @@ private struct CueView: View {
             WidgetBubble(poster: poster, lines: 2, about: true)
             ForEach(poster.rows.prefix(2)) { item in
                 HStack(spacing: 6) {
-                    KindMark(kind: item.kind, side: 12).foregroundStyle(item.kind.tone.color(palette))
+                    KindMark(status: item.status, side: 12).foregroundStyle(item.kind.tone.color(palette))
                     Text(item.name).font(.footnote).lineLimit(1)
                     Spacer(minLength: 4)
                     if let label = item.label { Text(label).font(.caption2).foregroundStyle(palette.ink2).fixedSize() }
@@ -142,12 +142,12 @@ private struct WidgetBubble: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let kind = poster.eyebrow {
+            if let eyebrow = poster.eyebrow {
                 HStack(spacing: 4) {
-                    KindMark(kind: kind, side: 12)
-                    Text(kind.label)
+                    KindMark(status: eyebrow.status, side: 12)
+                    Text(eyebrow.label)
                 }
-                .font(.caption2.weight(.semibold)).foregroundStyle(kind.tone.color(palette))
+                .font(.caption2.weight(.semibold)).foregroundStyle(poster.tone.color(palette))
             }
             let said = poster.said
             Text(verbatim: said.line).font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)

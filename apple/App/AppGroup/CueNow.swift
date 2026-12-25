@@ -1,3 +1,4 @@
+import CueStore
 import Foundation
 
 nonisolated struct CueNow: Codable, Hashable, Sendable {
@@ -64,11 +65,27 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         var since: Date
         var subagents: Int
         var slot = 0
+        /// 留给你的不是答完、而是出错或被打断停下的：出错的种类（`FailureKind`）或 `interrupted`。
+        /// 不另加 `Kind`：手机上的旧版遇到不认得的 `Kind` 整份解不出，多一个字段它照旧略过。
+        var stop: String?
 
         enum CodingKeys: String, CodingKey { case id, kind, name, since, subagents
-            case slot = "p" }
+            case slot = "p", stop = "e" }
 
-        var label: String? { kind == .unconfirmed ? nil : kind.label }
+        static let interrupted = WorkState.interrupted.rawValue
+
+        var status: SessionShown.Status? {
+            guard let stop else { return kind.status }
+            return stop == Self.interrupted ? .interrupted : .failed(FailureKind(rawValue: stop) ?? .other)
+        }
+
+        var label: String? {
+            switch status {
+            case .failed(let failure): failure.label
+            case .interrupted: String(localized: "被打断")
+            default: kind == .unconfirmed ? nil : kind.label
+            }
+        }
 
         var expiry: Date? { kind == .done ? since.addingTimeInterval(CueNow.doneWindow) : nil }
 
@@ -224,6 +241,31 @@ nonisolated extension CueNow.Item.Kind {
         case .resting: String(localized: "歇着")
         case .unconfirmed: String(localized: "状态未确认")
         case .done: String(localized: "做完")
+        }
+    }
+
+    /// 做完说的是任务，不是哪条会话的状态
+    var status: SessionShown.Status? {
+        switch self {
+        case .asks: .asking
+        case .reply: .awaitsReply
+        case .running: .working(.thinking)
+        case .delegating: .working(.delegating)
+        case .resting: .idle
+        case .unconfirmed: .unknown
+        case .done: nil
+        }
+    }
+}
+
+nonisolated extension FailureKind {
+    var label: String {
+        switch self {
+        case .network: String(localized: "连不上")
+        case .quota: String(localized: "达到用量限制")
+        case .login: String(localized: "登录失效")
+        case .other: String(localized: "出错")
+        case .truncated: String(localized: "回答未完成")
         }
     }
 }

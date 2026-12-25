@@ -67,7 +67,7 @@ private struct ActivityCount {
         case .working: .running
         case .unconfirmed: .unconfirmed
         }
-        return KindMark(kind: kind, side: side)
+        return KindMark(status: kind.status, side: side)
     }
 }
 
@@ -269,7 +269,7 @@ private struct Details: View {
                     Text(item.name).font(IslandType.row).foregroundStyle(palette.ink).lineLimit(1)
                     Spacer(minLength: 0)
                     HStack(spacing: 4) {
-                        KindMark(kind: item.kind, side: IslandType.rowMark)
+                        KindMark(status: item.status, side: IslandType.rowMark)
                         if item.kind.tone == .moving {
                             ActivityElapsed(since: item.since).minimumScaleFactor(0.8).frame(width: IslandType.rowClockWidth, alignment: .trailing)
                         } else if let label = item.label {
