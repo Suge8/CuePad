@@ -1,4 +1,4 @@
-import CueStore
+@testable import CueStore
 import Foundation
 import Testing
 
