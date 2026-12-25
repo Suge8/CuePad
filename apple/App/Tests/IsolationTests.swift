@@ -34,6 +34,43 @@ struct IsolationTests {
         }
     }
 
+    /// 上一次启动留下的偏好文件在：按路径开的域会把盘上的值当成设备管理下发的强制值，之后写什么，向它读都是旧值。
+    @Test func 隔离库再次启动_设置照样改得动_改的写进盘() async throws {
+        let directory = temporaryDirectory()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let location = try LibraryLocation.resolve(environment: ["CUEPAD_LIBRARY_DIR": directory.path])
+        let plist = directory.appending(path: "preferences.plist")
+        let before: NSDictionary = [
+            "remoteDevices": ["studio": "enc-old"], "remoteLastHost": "studio", "remoteBinding": ["nonce": "n", "host": "studio"],
+            "remoteViewing": ["live": "studio"], HotkeySlot.main.key: "Alt+KeyQ", "NSWindow Frame main": "10 20 300 200 0 0 1440 900",
+        ]
+        try before.write(to: plist)
+
+        let settings = AppSettings(defaults: location.makeDefaults())
+        #expect(settings.remoteDevices == ["studio": "enc-old"] && settings.remoteLastHost == "studio" && settings.remoteViewing == ["live": "studio"])
+        #expect(settings.remoteBinding == .init(nonce: "n", host: "studio", viewing: nil))
+        #expect(settings.accelerator(.main) == "Alt+KeyQ" && settings.windowFrame(for: "main") == "10 20 300 200 0 0 1440 900")
+
+        settings.remoteDevices["studio"] = nil
+        settings.remoteLastHost = "air"
+        settings.remoteBinding = nil
+        settings.remoteViewing = [:]
+        settings.setAccelerator("Alt+KeyW", for: .main)
+        settings.setWindowFrame("1 2 640 480 0 0 1440 900", for: "main")
+        #expect(settings.remoteDevices.isEmpty)
+        #expect(settings.remoteLastHost == "air")
+        #expect(settings.remoteBinding == nil)
+        #expect(settings.remoteViewing.isEmpty)
+        #expect(settings.accelerator(.main) == "Alt+KeyW")
+        #expect(settings.windowFrame(for: "main") == "1 2 640 480 0 0 1440 900")
+        try await eventually("改的写进盘") {
+            let saved = NSDictionary(contentsOf: plist)
+            return saved?["remoteLastHost"] as? String == "air" && (saved?["remoteDevices"] as? [String: String])?.isEmpty == true && saved?["remoteBinding"] == nil
+                && saved?[HotkeySlot.main.key] as? String == "Alt+KeyW" && saved?["NSWindow Frame main"] as? String == "1 2 640 480 0 0 1440 900"
+        }
+    }
+
     @Test func 窗口位置存进设置_不写系统的自动保存域() async throws {
         let temp = TempDefaults()
         let settings = AppSettings(defaults: temp.defaults, launchArguments: [:])
