@@ -22,7 +22,10 @@ final class ClaudeHostedSession: SessionLink {
     private(set) var id: Session.ID?
     let turns: HostedTurns
     var tasks = ClaudeHostedTasks()
-    var permission: (request: String, ask: AgentAsk)?
+    /// 挂着的请求，按到达先后一条条问：几个工具一起跑时，Claude Code 同时发来几条
+    var pending: [(request: String, ask: AgentAsk)] = [] {
+        didSet { turns.facts.questions = pending.map(\.ask.question) }
+    }
     let deliveries = ClaudeDelivery()
     var clearing: [UUID] = []
     let clearWaits: PendingReplies<UUID, Void>
@@ -144,9 +147,7 @@ final class ClaudeHostedSession: SessionLink {
         case "control_request":
             asked(message)
         case "control_cancel_request":
-            guard message["request_id"]?.string == permission?.request else { return }
-            permission = nil
-            turns.facts.questions = []
+            pending.removeAll { $0.request == message["request_id"]?.string }
         case "system":
             system(message, at: now)
         case "assistant" where main:
@@ -177,13 +178,7 @@ final class ClaudeHostedSession: SessionLink {
             try? stream?.write(["type": "control_response", "response": ["subtype": "error", "request_id": .string(request), "error": "CuePad does not handle this request"]])
             return
         }
-        present(.claude(tool: message["request"]?["tool_name"]?.string ?? "?", input: message["request"]?["input"] ?? .object([:])), request: request)
-    }
-
-    func present(_ ask: AgentAsk, request: String) {
-        let ask = ask.presented()
-        permission = (request, ask)
-        turns.facts.questions = [ask.question]
+        pending.append((request, AgentAsk.claude(tool: message["request"]?["tool_name"]?.string ?? "?", input: message["request"]?["input"] ?? .object([:])).presented()))
     }
 
     private func answered(_ message: JSONValue) {
@@ -217,7 +212,7 @@ final class ClaudeHostedSession: SessionLink {
         noteContext(used: contextUsed, window: window)
         askCompactAt()
         let stopped = turns.stopping
-        permission = nil
+        pending = []
         // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
         if stopped { emit(.speaking(nil)) }
         let failure = stopped ? nil : failure(of: message)

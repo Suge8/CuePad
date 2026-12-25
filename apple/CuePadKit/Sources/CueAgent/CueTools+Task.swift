@@ -131,14 +131,14 @@ extension CueTools {
       throw Failure("会话「\(session.title)」正在做\(try await quoted(busy))（\(busy.id.shortID)）：同一件事接着做用 say 或给它 edit 加子任务")
     }
     let projectID = try await references.addProject(args, session: session)
-    if session == nil, let same = try await references.openTopTask(titled: heading, in: projectID) {
-      let dropped = args.string("body") != nil || !names.isEmpty ? "，这次的正文与子任务也没写（要改用 edit）" : ""
-      let unstarted = launch == nil ? "" : "，也没开工（它没开工就 start）"
-      return .ok("已有没做完的\(try await quoted(same))（\(same.id.shortID)），没再建\(dropped)\(unstarted)：同一件事接着用它。")
-    }
     let rest = session == nil
       ? Self.body(said: try Self.excerpt(args.strings("said"), of: try await store.cueSaidInHand()), added: args.string("body"), by: try await store.cueProfile()?.name)
       : nil
+    if session == nil, let same = try await references.openTopTask(titled: heading, in: projectID) {
+      let dropped = rest != nil || !names.isEmpty ? "，这次摘的话、正文与子任务都没写进去（用 edit 的 append、steps 补上）" : ""
+      let unstarted = launch == nil ? "" : "，也没开工（它没开工就 start）"
+      return .ok("已有没做完的\(try await quoted(same))（\(same.id.shortID)），没再建\(dropped)\(unstarted)：同一件事接着用它。")
+    }
     let top = try await store.createTask(CueLines.joined(title: heading, rest: rest), steps: names, session: session?.sessionID, in: projectID)
     var text = "建好了\(try await quoted(top))（\(top.id.shortID)）" + (names.isEmpty ? "" : "，\(names.count) 个子任务")
     if let session {
@@ -158,14 +158,13 @@ extension CueTools {
   /// said 是 Cue 从他这一轮的原话里摘出的、说这件活的几段：只能摘不能改，每段要原样在原话里（空白不计）。
   /// 他这一轮说了话就一定要摘：整轮贴进去会把说给 Cue 的话（交给谁、快点、做完告诉我）也交给干活的会话。
   static func excerpt(_ picked: [String]?, of said: [String]) throws -> [String] {
-    guard let picked else {
-      guard said.isEmpty else { throw Failure("要带 said，什么都没建：从他这一轮的原话里摘出说这件活的几段；一段都没有就写 [\"\(cleared)\"]") }
-      return []
-    }
     guard picked != [cleared] else { return [] }
+    let parts = (picked ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    guard !parts.isEmpty || said.isEmpty else {
+      throw Failure("要带 said，什么都没建：从他这一轮的原话里摘出说这件活的几段；一段都没有就写 [\"\(cleared)\"]")
+    }
     func bare(_ text: String) -> String { text.filter { !$0.isWhitespace } }
     let whole = bare(said.joined())
-    let parts = picked.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     if let stray = parts.first(where: { !whole.contains(bare($0)) }) {
       throw Failure("said 的「\(stray)」不在他这一轮的原话里，什么都没建：只摘抄原话，一字不改；你自己的话写进 body")
     }

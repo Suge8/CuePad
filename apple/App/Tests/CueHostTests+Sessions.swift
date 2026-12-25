@@ -127,15 +127,17 @@ extension CueHostTests {
         session.setState(["kind": "thinking"])
         try await eventually("在干活写进库") { try await rig.store.sessionState(session.sessionID)?.state.isWorking == true }
         let state = try #require(try await rig.store.sessionState(session.sessionID))
-        _ = try await rig.store.requestStop(of: SendTarget(kind: .piSession, name: state.title, ref: session.sessionID), on: TestApp.hostID)
+        let stop = try await rig.store.requestStop(of: SendTarget(kind: .piSession, name: state.title, ref: session.sessionID), on: TestApp.hostID)
         try await eventually("停下") { try await rig.store.sessionState(session.sessionID)?.state == .known(.settled) }
         try await rig.answered(session.sessionID)
         try await eventually("留给他回") {
             guard let state = try await rig.store.sessionState(session.sessionID), let duty = try await rig.store.cueDuty() else { return false }
             return duty.leftToYou(state)
         }
+        rig.jump(by: .seconds(65))
+        try await eventually("办成的停止请求按期清掉") { try await rig.store.deliveryRequest(stop.id) == nil }
         try await rig.reconciled()
-        #expect(woke() == 1, "他叫停的不叫醒 Cue")
+        #expect(woke() == 1, "他叫停的不叫醒 Cue，过多久都一样")
         #expect(try await rig.store.reach(.session(state.id, .awaitsReply)) == nil, "自己叫停的不再提醒他")
         try await rig.store.setTier(.full, of: session.sessionID)
         try await eventually("重新交给 Cue 才叫醒它") { woke() == 2 }
