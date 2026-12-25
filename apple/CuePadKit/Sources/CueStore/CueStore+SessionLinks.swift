@@ -62,6 +62,7 @@ extension CueStore {
       """, [Self.idList(cards), Self.idList(deliveries)])
     for request in requests {
       if let session = request.target.ref { try linkDeliveredCardInTransaction(request, toSession: session) }
+      try noteHanded(by: request)
     }
   }
 
@@ -117,7 +118,7 @@ extension CueStore {
     if bound { return }
     _ = try reviseSessionBinding(task, explicit: true)
     try linkCardInTransaction(task, toSession: sessionID, at: stamp)
-    try noteHanded([task] + (try ancestors(of: task)), at: stamp)
+    try noteHanded(from: task, at: stamp)
   }
 
   public func unbindSession(from task: UUID) throws {

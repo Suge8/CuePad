@@ -48,9 +48,9 @@ extension CueStore {
     if mode == .answer, let session = target.ref {
       let answer = Answer(stored: content)
       _ = try stillAsked(answer?.promptID, in: sessionTarget(session, name: target.name).state)
-      // 手快连按两下：第二下得到的还是头一条
+      // 手快连按两下：头一条还在路上，第二下得到的还是它
       if let answer, let given = try deliveryRequests(toSession: session).last(where: { $0.answer == answer && $0.origin == origin.map(Open.known) }),
-        Speech.trip(given, at: .always(at: timing.now())).failure == nil { return given }
+        Speech.trip(given, at: .always(at: timing.now())).awaitingResult { return given }
     }
     let now = stamp
     if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
@@ -70,7 +70,7 @@ extension CueStore {
     try reopenTasks(spokenBy: request)
     if let leaf = request.cardID, mode == .start || mode == .send || mode == .command {
       try beginTask(leaf, at: now)
-      try noteHanded(by: request, to: leaf)
+      if mode == .start { try noteHanded(from: leaf, at: now) }
     }
     try insert(request)
     for key in Set(request.attachmentKeys) { try registerAttachment(key) }
@@ -337,15 +337,11 @@ extension CueStore {
     let removed = try db.query(
       """
       DELETE FROM deliveryRequests WHERE \(clause)
-      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END, createdAt
+      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END
       """, arguments
-    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1), saidAt: $0.date(2)) }
+    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1)) }
     if withdrawn {
-      for (card, waking, saidAt) in removed {
-        guard let card else { continue }
-        try retractHanded(to: card, saidAt: saidAt)
-        try discardUnusedEmptyTask(card, waking: waking)
-      }
+      for (card, waking) in removed { if let card { try discardUnusedEmptyTask(card, waking: waking) } }
     }
     return !removed.isEmpty
   }
