@@ -5,9 +5,8 @@ import Foundation
 extension CueTools {
   func board() async throws -> Result {
     let board = try await store.cueBoard()
-    let left = try await store.cueState()?.left ?? []
+    let duty = try await store.cueAssignment()
     let schedules = try await store.cueScheduleLines()
-    let tiers = try await store.chosenTiers()
     let recent = try await store.cueRecentlyDone(limit: Self.recentlyDone)
     let items = board.tasks
     let names = Dictionary(uniqueKeysWithValues: try await store.projects().map { ($0.id, $0.name) })
@@ -18,7 +17,7 @@ extension CueTools {
         group = item.task.projectID
         lines.append(((names[item.task.projectID] ?? "") + "：", false))
       }
-      lines.append(("- " + CueEnvelope.boardLine(item, now: now, left: left, tiers: tiers, schedules: schedules), true))
+      lines.append(("- " + CueEnvelope.boardLine(item, now: now, duty: duty, schedules: schedules), true))
     }
     let total = items.count
     let room = Self.overviewLimit - 1 - (recent.isEmpty ? 0 : recent.count + 1)
@@ -31,7 +30,7 @@ extension CueTools {
       lines.append(("最近完成的（他接着交代其中一件的下一步：edit 加子任务再 start；在它的会话上做另一件事：add 带 session）：", false))
       lines += recent.map {
         let name = TaskName(task: $0.task, session: $0.session.title).title
-        return ("- \(name)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, now: now, left: [], tiers: tiers), true)
+        return ("- \(name)（\($0.task.id.shortID)） · " + CueEnvelope.sessionLine($0.session, now: now, duty: CueDuty(name: duty.name, tiers: duty.tiers)), true)
       }
     }
     return .ok(
@@ -75,7 +74,7 @@ extension CueTools {
 
   func peek(_ card: Card) async throws -> Result {
     let detail = try await store.cueTaskDetail(card.id)
-    let now = store.timing.now(), left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
+    let now = store.timing.now(), duty = try await store.cueAssignment()
     let project = try await store.projects().first { $0.id == detail.task.projectID }?.name
     var lines = [
       "\(try await quoted(detail.task))（\(detail.task.id.shortID)）" + (project.map { " · 项目「\($0)」" } ?? "")
@@ -90,7 +89,7 @@ extension CueTools {
         continue
       }
       if let session = leaf.session {
-        head += " · " + Self.sessionHead(session.session, now: now, left: left, tiers: tiers)
+        head += " · " + Self.sessionHead(session.session, now: now, duty: duty)
       } else if let request = leaf.handoffs.last, case .preparing(let reason) = Speech.trip(request, at: .always(at: now)) {
         head += " · \(reason)（原请求仍保留，不要重复开工）"
       } else {
@@ -109,8 +108,8 @@ extension CueTools {
   func peek(_ session: SessionState) async throws -> Result {
     guard let detail = try await store.cueSessionDetail(session.sessionID) else { throw Failure("找不到会话「\(session.title)」") }
     let bound = try await store.tasks(boundTo: session.sessionID)
-    let left = try await store.cueState()?.left ?? [], tiers = try await store.chosenTiers()
-    var lines = ["会话「\(session.title)」（\(session.shortID)）· " + Self.sessionHead(detail.session, now: Date(), left: left, tiers: tiers)]
+    let duty = try await store.cueAssignment()
+    var lines = ["会话「\(session.title)」（\(session.shortID)）· " + Self.sessionHead(detail.session, now: Date(), duty: duty)]
     if !bound.isEmpty {
       var named: [String] = []
       for item in bound { named.append("\(try await quoted(item.task))（\(item.task.id.shortID)）\(status(item.task))") }
@@ -135,9 +134,9 @@ extension CueTools {
     date.formatted(.verbatim("\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)", timeZone: .current, calendar: .current))
   }
 
-  private static func sessionHead(_ session: SessionState, now: Date, left: [CueLeft], tiers: [String: CueTier]) -> String {
+  private static func sessionHead(_ session: SessionState, now: Date, duty: CueDuty) -> String {
     var head = "\(agentName(session))会话「\(session.title)」\(CueEnvelope.state(session.state)) \(CueEnvelope.duration(now.timeIntervalSince(session.stateSince)))"
-    if session.isLeftToYou(left, tiers: tiers) { head += " · " + CueEnvelope.leftNote }
+    if duty.leftToYou(session) { head += " · " + CueEnvelope.leftNote }
     if let question = session.question {
       head += " · 提问：\(CueEnvelope.asked(question, 120))" + (question.options.isEmpty ? "" : "（\(question.options.joined(separator: " / "))）")
     }
