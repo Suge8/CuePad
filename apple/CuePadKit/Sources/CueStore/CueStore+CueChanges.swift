@@ -55,9 +55,10 @@ extension CueStore {
   }
 
   public func nextCueStall(after now: Date) throws -> Date? {
-    try select(SessionState.self, where: "state = ?", [WorkState.delegating.rawValue])
+    let tiers = try chosenTiers()
+    return try select(SessionState.self, where: "state = ?", [WorkState.delegating.rawValue])
       .compactMap { session -> Date? in
-        guard let due = session.stallsAt, let until = session.runtimeUntil, due < until else { return nil }
+        guard let due = session.stallsAt, let until = session.runtimeUntil, due < until, session.reachesCue(CueTier.of(session, chosen: tiers)) else { return nil }
         return due
       }.filter { $0 > now }.min()
   }
