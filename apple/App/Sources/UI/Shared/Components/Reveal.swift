@@ -205,12 +205,9 @@ nonisolated struct SettledLines: TextRenderer {
     let inked: Int
     let starts: [Int]
     let lines: RevealLines
-    let ground: CodeGround?
-    var displayPadding: EdgeInsets { ground == nil ? EdgeInsets() : CodeGround.bleed }
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         lines.store(layout, starts: starts)
-        ground?.draw(layout, in: context)
         for line in lines.lines where line.end <= inked { context.draw(line.line) }
     }
 }

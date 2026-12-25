@@ -13,7 +13,6 @@ struct Paragraphs: View {
     var revealing: RevealSource?
     /// 只排前几段、不出字：出字那一层底下占位的那一份（`RevealedRuns`），与出字的同样排法、同样高。
     var paragraphs: Int?
-    @Environment(\.palette) private var palette
 
     init(
         _ text: AttributedString, lineSpacing: CGFloat = 0, lineLimit: Int? = nil, revealing: RevealSource? = nil, paragraphs: Int? = nil
@@ -41,8 +40,8 @@ struct Paragraphs: View {
 
     @ViewBuilder private var whole: some View {
         #if os(macOS)
-        let text = paragraphs.map { Self.prefix(text, paragraphs: $0) } ?? text, plain = Text(text).lineSpacing(lineSpacing).selectable()
-        if let ground = CodeGround(under: text, fill: palette.fill) { plain.textRenderer(GroundedText(ground: ground)) } else { plain }
+        let text = paragraphs.map { Self.prefix(text, paragraphs: $0) } ?? text
+        Text(text).lineSpacing(lineSpacing).selectable().background { CodeGrounds(under: text, lineSpacing: lineSpacing) }
         #else
         column(Self.paragraphs(text).prefix(paragraphs ?? .max)) { _, paragraph in Text(paragraph).lineSpacing(lineSpacing).selectable() }
         #endif
@@ -54,8 +53,8 @@ struct Paragraphs: View {
         let end = (shown < starts.count ? starts[shown] - 1 : source.offset + text.characters.reduce(0) { $0 + $1.utf16.count })
         #if os(macOS)
         let text = Self.prefix(text, paragraphs: shown)
-        RevealingText(
-            text: text, lineSpacing: lineSpacing, starts: Array(starts.prefix(shown)), end: end, source: source, ground: CodeGround(under: text, fill: palette.fill))
+        RevealingText(text: text, lineSpacing: lineSpacing, starts: Array(starts.prefix(shown)), end: end, source: source)
+            .background { CodeGrounds(under: text, lineSpacing: lineSpacing) }
         #else
         column(Self.paragraphs(text).prefix(shown)) { index, paragraph in
             RevealingText(text: paragraph, lineSpacing: lineSpacing, starts: [starts[index]], end: index + 1 < shown ? starts[index + 1] - 1 : end, source: source)
@@ -64,35 +63,29 @@ struct Paragraphs: View {
     }
 
     #if os(iOS)
-    /// 从上往下一段一个；同一个代码块的几段排在一起，底下垫一整块。
+    /// 从上往下一段一个。
     private func column(_ paragraphs: ArraySlice<AttributedString>, @ViewBuilder row: @escaping (Int, AttributedString) -> some View) -> some View {
-        VStack(alignment: .leading, spacing: lineSpacing) {
-            ForEach(Self.blocks(paragraphs), id: \.lowerBound) { block in
-                if Self.isCode(paragraphs[block.lowerBound]) {
-                    VStack(alignment: .leading, spacing: lineSpacing) { ForEach(block, id: \.self) { row($0, paragraphs[$0]) } }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background { ChatBlock.shape.fill(palette.fill).padding(-Spacing.item) }
-                } else {
-                    row(block.lowerBound, paragraphs[block.lowerBound])
-                }
-            }
+        GroundedColumn(codes: Self.codes(paragraphs), spacing: lineSpacing) {
+            ForEach(paragraphs.indices, id: \.self) { row($0, paragraphs[$0]) }
         }
         .accessibilityElement(children: .combine)
     }
 
-    private static func isCode(_ paragraph: AttributedString) -> Bool { paragraph.runs.first?[CodeBlockKey.self] == true }
-
-    /// 相邻的代码段归成一组，别的一段一组。
-    private static func blocks(_ paragraphs: ArraySlice<AttributedString>) -> [Range<Int>] {
-        var blocks: [Range<Int>] = [], follows = false
-        for index in paragraphs.indices {
-            let code = isCode(paragraphs[index])
-            blocks.append((code && follows ? blocks.removeLast().lowerBound : index)..<index + 1)
-            follows = code
+    /// 同一个代码块的几段挨在一起。
+    private static func codes(_ paragraphs: ArraySlice<AttributedString>) -> [Range<Int>] {
+        paragraphs.indices.reduce(into: []) { codes, index in
+            guard paragraphs[index].runs.first?[CodeBlockKey.self] == true else { return }
+            if codes.last?.upperBound == index { codes[codes.count - 1] = codes[codes.count - 1].lowerBound..<index + 1 } else { codes.append(index..<index + 1) }
         }
-        return blocks
     }
     #endif
+
+    /// 单独排的一截（`end` 停在它后面那个换行上）：末尾是空行的补一个带着那个换行字体的空格，不然少排一行、或排成别的高。
+    static func row(_ text: AttributedString, _ range: Range<AttributedString.Index>) -> AttributedString {
+        let characters = text.characters, body = AttributedString(text[range])
+        guard range.upperBound < text.endIndex, range.isEmpty || endsParagraph(characters[characters.index(before: range.upperBound)]) else { return body }
+        return body + AttributedString(" ", attributes: text[range.upperBound..<characters.index(after: range.upperBound)].runs.first!.attributes)
+    }
 
     /// 出字到 `head` 时排到第几段。
     static func shown(_ text: AttributedString, from offset: Int, head: Double) -> Int {
@@ -120,11 +113,8 @@ struct Paragraphs: View {
         var result: [AttributedString] = []
         var start = text.startIndex
         for index in characters.indices where endsParagraph(characters[index]) {
-            let next = characters.index(after: index)
-            result.append(start == index
-                ? AttributedString(" ", attributes: text[index..<next].runs.first!.attributes)
-                : AttributedString(text[start..<index]))
-            start = next
+            result.append(row(text, start..<index))
+            start = characters.index(after: index)
         }
         if start < text.endIndex { result.append(AttributedString(text[start...])) }
         return result
@@ -139,5 +129,15 @@ struct Paragraphs: View {
             if seen == count { return AttributedString(text[..<index]) }
         }
         return text
+    }
+}
+
+/// 叠着的几份字照同一个宽来排，大小随头一份：另排一份看不见的来定位时用。
+/// `overlay`、`background` 给的是头一份排完的宽（最长那一行），iOS 的 `Text` 整段权衡断点，宽窄一点就可能折在别处（Xcode 27 实测，百次里三次）。
+struct LaidAlike: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { subviews[0].sizeThatFits(proposal) }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews { view.place(at: bounds.origin, proposal: proposal) }
     }
 }

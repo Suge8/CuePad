@@ -87,7 +87,6 @@ struct RevealingText: View {
     let starts: [Int]
     let end: Int
     let source: RevealSource
-    var ground: CodeGround?
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
     @State private var lines = RevealLines()
@@ -103,7 +102,7 @@ struct RevealingText: View {
     var body: some View {
         let still = Still(settles: source.clock.settles, end: end, breathing: source.speaking && source.breathes)
         Text(text).lineSpacing(lineSpacing).selectable()
-            .textRenderer(SettledLines(inked: inked, starts: starts, lines: lines, ground: ground))
+            .textRenderer(SettledLines(inked: inked, starts: starts, lines: lines))
             .overlay(alignment: .topLeading) {
                 TimelineView(.animation(paused: stillAt == still)) { context in
                     let painter = painter(at: context.date.timeIntervalSinceReferenceDate)
