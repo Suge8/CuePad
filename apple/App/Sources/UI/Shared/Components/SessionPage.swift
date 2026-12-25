@@ -1,5 +1,4 @@
 import CueStore
-import CueText
 import SwiftUI
 
 struct SessionPage: View {
@@ -140,10 +139,10 @@ private struct SessionPageBody: View {
     /// 已读只按它记，不按这一页建没建出来（预热时它建在看不见的地方）。
     private var seeing: Bool { services.viewer.viewing.sessions.contains { $0.id == id } }
 
-    /// 停下来留给他的，那段回答里等他定的那一句：同外层那句（`SessionProgress.ask`）出自同一处。
+    /// 停下来留给他的，那段回答里等他定的那一句：同外层那句出自同一处（`AwaitedLine`）；没有问他的就不停。
     private func ask(_ session: SessionState?, _ digest: SessionDigest?) -> String? {
-        guard let session, workspace.shownOnPage(session, delivery: digest?.delivery).status == .awaitsReply else { return nil }
-        return session.lastReply.flatMap(MarkdownBlock.ask)
+        guard let session, workspace.shownOnPage(session, delivery: digest?.delivery).status == .awaitsReply, case .reply(_, let asked) = session.awaited else { return nil }
+        return asked
     }
 
     private struct Seeing<Key: Equatable>: Equatable {

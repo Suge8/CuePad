@@ -134,6 +134,7 @@ extension RealOpenCodeTests {
                 try await eventually("在等你回答") { session(bridge)?.question?.kind == .known(.select) }
                 let question = try #require(session(bridge)?.question)
                 #expect(question.options == options && question.allowsOther)
+                #expect(question.text.hasPrefix("Color：Which color?"), "外层只写头一行：\(question.text)")
                 try await bridge.answer(answer, to: question.promptID!, in: id)
                 try await eventually("按你的回答接着做完") {
                     let reply = try await replies(store, opened.sessionID).last

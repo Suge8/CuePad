@@ -74,8 +74,6 @@ nonisolated extension CueNow {
 
     static func wait(_ wait: CueTally.Wait) -> Wait {
         let state = wait.session
-        let question = state.question?.text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
-        return Wait(
-            title: title(wait.name), detail: question.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "在等你回答"), open: DeepLink.session(state.id).url)
+        return Wait(title: title(wait.name), detail: state.awaited?.line ?? String(localized: "在等你回答"), open: DeepLink.session(state.id).url)
     }
 }
