@@ -785,38 +785,6 @@
         }
       }
     },
-    "完成「%@」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complete “%@”"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成「%@」"
-          }
-        }
-      }
-    },
-    "完成任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complete Task"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成任务"
-          }
-        }
-      }
-    },
     "展开编辑" : {
       "localizations" : {
         "en" : {

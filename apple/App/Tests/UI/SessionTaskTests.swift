@@ -4,6 +4,7 @@ import CueStore
 import CueTestSupport
 @testable import CueBridge
 import Foundation
+import SwiftUI
 import Testing
 @testable import CuePad
 
@@ -229,6 +230,33 @@ struct SessionTaskTests {
         for old in ["s1", "s2"] {
             #expect(try await store.tasks(boundTo: old).map(\.task.id) == [leaf.id])
         }
+    }
+
+    /// 任务先由 s1 做、后来交给了 s2，s2 正在跑。
+    @Test(arguments: ["s1", "s2"]) func 会话页标题菜单里点完成_在跑的先问一句_已交给别的会话的那件不动(sessionID: String) async throws {
+        let recorder = try await rig.runtimeRecorder(on: services.hostID)
+        let task = try await store.createTask("修登录")
+        for session in ["s1", "s2"] {
+            try await recorder.update(sessionID: session, state: .settled, title: session, hosted: true)
+            try await store.bindSession(session, to: task.id)
+        }
+        try await recorder.update(sessionID: "s2", state: .thinking)
+        let workspace = Workspace(services: services)
+        let item = try #require(try await store.sessionItems(sessionIDs: [sessionID])[sessionID])
+        let link = try store.snapshot { try SessionTaskLink.read(sessionID: sessionID, project: nil, from: $0) }.value
+        let menu = NSHostingMenu(rootView: SessionMenuItems(session: item.state, place: nil, task: link, pin: item.task, ending: false)
+            .environment(workspace).environment(services))
+        menu.update()
+        menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title.hasPrefix("完成") }))
+
+        try await eventually("点下去有了结果") {
+            let ended = try await store.deliveryRequests(toSession: sessionID).contains { $0.end == .explicit }
+            let done = try await store.card(task.id)?.status == .done
+            return workspace.sessionAsk != nil || ended || done
+        }
+        #expect(try await store.card(task.id)?.status == .inProgress)
+        #expect(try await store.deliveryRequests(toSession: "s2").isEmpty, "没问就停掉了 s2 正在跑的一轮")
+        #expect((workspace.sessionAsk != nil) == (sessionID == "s2"), "s1 手上没事：只让它自己休眠")
     }
 
     func reply(_ text: String, to sessionID: String, answering promptID: String? = nil, in workspace: Workspace) async throws {

@@ -12,15 +12,11 @@ struct SessionMenuItems: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let open = task?.tasks.filter { $0.task.status != .done } ?? []
         Group {
             if let place { Section { } header: { Text(place) } }
             if let tier { Section { CueTierMenu(sessionID: session.sessionID, tier: tier) } }
             Section {
-                ForEach(open) { item in
-                    Button(open.count > 1 ? LocalizedStringResource("完成「\(item.task.title)」", table: "Menu") : LocalizedStringResource("完成任务", table: "Menu"), icon: .complete) { workspace.completeTask(item.task.id) }
-                }
-                if open.isEmpty, let complete = SessionActions.complete(session, task: pin, in: workspace) { RowActionButtons(actions: [complete], place: .menu) }
+                if let complete = SessionActions.complete(session, task: pin, in: workspace) { RowActionButtons(actions: [complete], place: .menu) }
                 if let sleep = SessionActions.sleep(session, task: pin, ending: ending, in: workspace) { RowActionButtons(actions: [sleep], place: .menu) }
             }
             if let former = task?.former, !former.isEmpty {
@@ -60,11 +56,5 @@ struct OpenLivePreviewButton: View {
             Button(LocalizedStringResource("打开活预览", table: "Menu"), icon: .livePreview) { workspace.openLivePreview(session) }
         }
         #endif
-    }
-}
-
-extension Workspace {
-    func completeTask(_ id: UUID) {
-        attempt { try await self.complete(id) }
     }
 }
