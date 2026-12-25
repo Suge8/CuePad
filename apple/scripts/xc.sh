@@ -30,7 +30,7 @@ case "$cmd" in
   stop) exec python3 "$APPLE_DIR/scripts/app.py" stop ;;
   land) exec python3 "$APPLE_DIR/scripts/land.py" "${@:2}" ;;
   # 门里要跑手机的测试：连同检出锁一起先领好模拟器槽位，里面各段（xc.sh 调 xc.sh）不再进锁，同时跑
-  gate) SIM_SLOTS=$GATE_SLOT; xc_enter "$CUEPAD_IOS_DEVICE" "$0" "$@"; exec python3 "$APPLE_DIR/scripts/gate.py" "${@:2}" ;;
+  gate) [ -z "${CUEPAD_LANDING:-}" ] || SIM_SLOTS=$GATE_SLOT; xc_enter "$CUEPAD_IOS_DEVICE" "$0" "$@"; exec python3 "$APPLE_DIR/scripts/gate.py" "${@:2}" ;;
   lint)
     "$APPLE_DIR/scripts/lint.sh"
     shaders="$APPLE_DIR/.derived/shaders" shader_sources=()

@@ -146,7 +146,7 @@ def check(*lane):
     """在专用检出里跑整套检查，给了 lane 就只跑这一段：它的结论（gate.py 的 gate.json）；没有结论就是没跑到头，算红。
     输出进日志；领头的被叫停时它跟着停。各会话给自己设的 CUEPAD_*、TEST_RUNNER_* 不带进去；队列锁带进去（main）"""
     REPORT.unlink(missing_ok=True)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CUEPAD_", "TEST_RUNNER_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CUEPAD_", "TEST_RUNNER_"))} | {"CUEPAD_LANDING": "1"}
     with open(LOG, "a") as log:
         job = subprocess.Popen([WORK / "apple/scripts/xc.sh", "gate", *lane], cwd=WORK, env=env, stdout=log, stderr=log, close_fds=False)
         try:
@@ -158,10 +158,16 @@ def check(*lane):
     return {"red": [{"run": lane, "why": "\n".join(LOG.read_text(errors="replace").splitlines()[-15:])}], "unrun": [], "flaky": []}
 
 
-def still(failures):
-    """在停着的这个提交上再跑一遍，还没过的"""
-    reports = [check(*failure["run"]) for failure in failures]
-    return [failure for report in reports for failure in report["red"] or report["unrun"]]
+def still(failures, flaky):
+    """在停着的这个提交上再跑一遍：还没过的；过了的记进 flaky。整段重跑才露出来的用例是头一回红，也再跑一遍才算"""
+    left = []
+    for failure in failures:
+        report = check(*failure["run"])
+        bad = report["red"] or report["unrun"]
+        flaky += report["flaky"] if bad else [*report["flaky"], *failure["why"].splitlines()]
+        for found in bad:
+            left += [found] if set(found["run"]) <= set(failure["run"]) else still([found], flaky)
+    return left
 
 
 def culprit(base, car, red):
@@ -217,8 +223,8 @@ def ride():
     LOG.write_text("")
     docs_only = git("diff", "--quiet", base, commit, "--", "apple", "relay", check=False).returncode == 0
     report = check(*(["lint"] if docs_only else []))
-    flaky = report["flaky"] + [line for failure in report["red"] for line in failure["why"].splitlines()]
-    if red := still(report["red"]) or still(report["unrun"]):
+    flaky = report["flaky"]
+    if red := still(report["red"], flaky) or still(report["unrun"], flaky):
         return turn_back(base, car, red)
     took = clock(time.monotonic() - began)
     pushed = remote("git", "push", "-q", "origin", f"{commit}:refs/heads/main", cwd=WORK)
