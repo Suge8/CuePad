@@ -21,6 +21,11 @@ extension Typography {
             : .system(style, design: .rounded, weight: weight.font)
         return face.monospacedDigit()
     }
+
+    static func ui(fixed size: CGFloat, _ weight: Weight = .regular) -> Font {
+        let face: Font = RoundedFace.ready ? .custom(RoundedFace.name, fixedSize: size).weight(weight.font) : .system(size: size, weight: weight.font, design: .rounded)
+        return face.monospacedDigit()
+    }
     #endif
 }
 

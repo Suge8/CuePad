@@ -5,7 +5,7 @@ import SwiftUI
 /// 只有点墙上那张卡打开时才长出来（`launch`）；从别处打开（搜索结果、Cue 里的链接）、卡不在屏上（滚走了）或减弱动态效果时不飞，
 /// 盖层照旧原地淡入淡出：墙上恰好露着那张卡也不从它飞，动的起点不在人点的地方。
 /// 飞的是纸（`Flight`）：一张纸原样盖住卡（与卡一样的纸色、细边、圆角和卡面，不淡入：淡入时底下的卡透上来，与刚起步的纸上那份叠成两份），
-/// 框从卡长成盖层、便签色换成桌面色、细边与圆角收掉；框从卡长到盖层的一路都罩着卡。纸上一路有字：卡这头是卡面
+/// 框从卡长成盖层、便签色换成桌面色、细边收掉；框从卡长到盖层的一路都罩着卡。纸上一路有字：卡这头是卡面
 /// （同一个视图用 `ImageRenderer` 另画的一张），盖层那头是编辑器挂上后的第一屏（屏外另建一个同样的文本视图画的，`IdeaPane.firstScreen`），
 /// 两份按字的起点对齐着走，中段走的那份先淡掉、来的那份后淡出来（`Motion.Glide.turnOut`、`turnIn`）；
 /// 渲染端报飞完后编辑器在盖层里原样出现，与纸上那张逐像素一样，纸淡掉。
@@ -162,7 +162,7 @@ final class CardFlight {
 
     /// 盖层那一头：编辑器那份在它挂上后的地方；卡面的字对着编辑器的字。
     private static func cover(_ rect: CGRect, _ paper: CGColor?, _ faces: Faces) -> FlightFrame {
-        var frame = FlightFrame(rect: rect, paper: paper)
+        var frame = FlightFrame(rect: rect, paper: paper, radius: Radius.sheet)
         guard let editor = faces.editor else { return frame }
         frame.second = editor.page
         frame.turned = true

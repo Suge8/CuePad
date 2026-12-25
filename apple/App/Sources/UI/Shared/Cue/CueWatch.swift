@@ -15,16 +15,56 @@ final class CueWatch {
     private(set) var hostID: String?
     private(set) var hostName: String?
     var draft = ComposerDraft() {
-        didSet { if draft.text != oldValue.text, !draft.text.isEmpty { stir.mark(.typed) } }
+        didSet {
+            guard draft.text != oldValue.text, !draft.text.isEmpty else { return }
+            stir.mark(.typed)
+            stay()
+        }
     }
     /// 头像对事的反应（`CueLine.Stir`）各自最近一次的时刻
     var stir = CueMoments()
     var showsMemory = false
     var showsSchedules = false
+    private var settled = false
+    /// 这一趟定下的那面；不在看时是点名要看的（`turn`），没有就是 nil
+    private var held: CueFace?
+    /// 人正停在 Cue 页（`CueViewing.visiting`）
+    private(set) var visiting = false
+    /// 来的时候没有等你的，来了他也还没动过：追赶同步这时才带回来的，Cue 举起来。眼前新冒出来的不算，见到就作罢。
+    private var mayRaise = false
+    private let launching: Launching
 
-    init(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local) {
+    init(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local, launching: Launching) {
+        self.launching = launching
         apply(digest, at: moment, local: local)
     }
+
+    /// 此刻来的话先看哪面：有等你的就先看它们。你最后说的那句还没有着落（正在写进库，它没答，或答了你没读）时先看对话：回来是看它怎么答的。
+    var arriving: CueFace { DebugHooks.cueFace ?? (now.needsYou > 0 && settled && !launching.contains(.cue) ? .hold : .talk) }
+
+    /// 不在看时按此刻的情形备着，回来时已经画好；来了就定住，不随等你的件数、Cue 开口自己换：正看着的东西不该在手底下变。
+    /// 只有不在眼前时发生、来了才同步到的补一下（`mayRaise`）。
+    var face: CueFace { held ?? arriving }
+
+    /// 来了、走了。
+    func visit(_ on: Bool) {
+        guard on != visiting else { return }
+        visiting = on
+        mayRaise = on && held == nil && now.needsYou == 0
+        held = on ? face : nil
+    }
+
+    /// 他换一面、点开它的通知、打给它：不在看时也记着，下一次来看的就是它。
+    func turn(to face: CueFace) {
+        held = face
+        stay()
+    }
+
+    /// 他对它说了一句：正看着就去对话里。不在看时不用记，那句有着落之前来都先看对话（`arriving`）。
+    func spokenTo() { if visiting { turn(to: .talk) } }
+
+    /// 他在看眼前这面了（滚了、往回翻、打字、读满了一会儿）：不再替他换。
+    func stay() { mayRaise = false }
 
     var beat: CueBeat {
         if let transition, transition.until > .now { return transition.beat }
@@ -54,7 +94,7 @@ final class CueWatch {
 
     /// 读出当场交来（`CueFeed.watch`），钟面与本机的情形变了再按手上这份读出重算。
     /// commit：比上一份读出多出的变化来自号不小于它的提交（`Observed.commit`）；跟上之前到的那几份没见过各自的号，按最早算，宁可当成追赶来的。
-    func follow(_ services: AppServices, launching: Launching) async {
+    func follow(_ services: AppServices) async {
         #if os(macOS)
         services.sessionWaiting = { [weak self] sessionID, waiting in self?.sessionWaiting(sessionID, waiting) }
         #endif
@@ -89,6 +129,11 @@ final class CueWatch {
         let next = AppServices.cueNow(digest, at: moment, local: local).aged(to: .now)
         if !next.same(as: now) { show(next) }
         unread = digest.unread
+        settled = digest.settled
+        if mayRaise, now.needsYou > 0 {
+            let hosts = digest.tally.waiting.map(\.session.hostID) + digest.tally.replies.map(\.session.hostID)
+            if !hosts.contains(where: { catchingUp($0) }) { stay() } else if arriving == .hold { turn(to: .hold) }
+        }
         hostID = digest.hostID
         hostName = digest.hostName
     }

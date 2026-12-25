@@ -13,7 +13,8 @@ struct NoticeView: View {
                 if workspace.noticeOnHead, let notice = workspace.notice {
                     LinearGradient(stops: [.init(color: palette.desk, location: 0), .init(color: palette.desk, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
                         .frame(height: Chrome.band + Chrome.fade)
-                        .padding(.leading, Chrome.headLead(rail: 0))
+                        .clipShape(.rect(cornerRadius: sizes.margin > 0 ? Radius.sheet : 0))
+                        .padding(.leading, max(sizes.rail, Chrome.headLead(rail: 0)))
                         .padding(.trailing, sizes.cue == 0 ? CueButton.reserve : 0)
                         .allowsHitTesting(notice.takesHits)
                         .transition(.opacity)
@@ -21,6 +22,7 @@ struct NoticeView: View {
                 NoticeSlot(place: .head(fills: false)).padding(.horizontal, Spacing.page).frame(height: Chrome.band)
             }
             .frame(width: width, alignment: .top)
+            .padding(.top, sizes.margin)
             .animation(Motion.fade, value: workspace.noticeOnHead)
         }
         .ignoresSafeArea(.container, edges: .top)

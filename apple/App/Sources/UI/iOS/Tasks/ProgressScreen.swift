@@ -5,10 +5,8 @@ import SwiftUI
 struct ProgressScreen: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.underCue) private var under
     @Environment(\.headInset) private var inset
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var shown: TaskBoard?
 
     var body: some View {
@@ -18,19 +16,17 @@ struct ProgressScreen: View {
     @ViewBuilder private var page: some View {
         if workspace.layout == .wide {
             boardView
-                .padding(.leading, WideMetrics.boardLead(inset))
-                .padding(.trailing, under > 0 ? 0 : inset.trailing - BoardCardMetrics.inset)
-                .padding(.top, -BoardCardMetrics.inset)
-                .boardBlank(blank, trailing: under)
+                .padding(.top, (Chrome.band - BoardColumnHeader.height) / 2 - BoardCardMetrics.inset)
+                .boardBlank(blank)
                 // 最顶那一排就是玻璃列头，系统在状态栏下垫的那层雾会把它们盖淡
                 .scrollEdgeEffectHidden(true, for: .top)
                 .navigationTitle(Text("进展"))
         } else {
             boardView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .boardBlank(blank, trailing: 0, words: !rows)
+                .boardBlank(blank)
                 // 页头只写此刻看的是哪个项目，点开换一个：这一页是"进展"由底栏选中的那格说，页头再写一遍、项目名挤成第二行小字，被说多余
-                .floatingHeader(.verbatim(scopeName), menu: { ProjectScopePicker() }, detail: { HeaderDetail(text: nil) }) {}
+                .floatingHeader(.verbatim(scopeName), menu: { ProjectScopePicker() }, detail: { HeaderDetail(text: nil) }) { if !abreast { BoardAdd() } }
         }
     }
 
@@ -42,20 +38,22 @@ struct ProgressScreen: View {
         let scope = workspace.scopedProject
         let board = self.board.only(scope)
         return Group {
-            if rows {
-                PhoneBoard(board: board)
+            if workspace.layout == .wide {
+                BoardColumns(board: board, leading: inset.leading, trailing: inset.trailing, scoped: true)
+            } else if abreast {
+                BoardColumns(board: board, leading: Spacing.page, trailing: Spacing.page)
             } else {
-                BoardColumns(board: board, margin: workspace.layout == .wide ? 0 : 12, tail: under)
+                BoardOverview(board: board)
             }
         }
         .transaction(value: scope) { $0.disablesAnimations = true }
     }
 
+    /// 手机横着拿：四列并排放得下。
+    private var abreast: Bool { verticalSizeClass == .compact }
+
     private var board: TaskBoard { shown ?? services.sessionFeed.board }
 
     private var blank: Bool { board.isBlank }
-
-    /// 手机竖屏：四列排成四行（`PhoneBoard`）。
-    private var rows: Bool { verticalSizeClass != .compact && sizeClass != .regular }
 }
 #endif

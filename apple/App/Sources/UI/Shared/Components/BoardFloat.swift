@@ -18,7 +18,6 @@ struct BoardFloat: View {
             Color.clear
             if let moves, let float = moves.float, let held = moves.held {
                 float.face
-                    .environment(\.boardRow, float.row)
                     .frame(width: held.size.width, height: held.size.height)
                     .mask {
                         RoundedRectangle(cornerRadius: Radius.card)

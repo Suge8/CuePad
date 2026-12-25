@@ -2,7 +2,7 @@ import CueStore
 import Foundation
 
 nonisolated struct TaskBoard: Sendable, Equatable {
-    enum Column: CaseIterable, Identifiable, Sendable {
+    enum Column: String, Codable, CaseIterable, Identifiable, Sendable {
         case todo, advancing, waiting, done
 
         var id: Self { self }
@@ -141,6 +141,9 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         case .done: done.count
         }
     }
+
+    /// 总览的大数说哪一列（`BoardOverview`）：最该看的在前，它空着才轮到下一个。
+    var lead: Column? { [.waiting, .advancing, .todo, .done].first { count($0) > 0 } }
 
     func only(_ project: UUID?) -> TaskBoard {
         guard let project else { return self }

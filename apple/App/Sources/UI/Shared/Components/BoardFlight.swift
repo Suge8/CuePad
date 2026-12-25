@@ -9,7 +9,7 @@ extension EnvironmentValues {
 
 /// 撤掉的那张用的是它上一次排版时的样子（转场在它身上），那时还不知道看板要变，所以这一份不走环境的值，
 /// 是读看板那一处在换上新看板之前写好（`read`）、两头在转场开始时来读的同一份（`BoardDepartures`）：新看板一步换上，不先排一次标出谁要走（多等一帧）。
-/// 原处 = 卡在所在列（行）滚动区里的框（`frames`）+ 那个滚动区在看板坐标系里的框（`lanes`），都是排版、滚动后记下、不触发重绘。
+/// 原处 = 卡在所在列滚动区里的框（`frames`）+ 那个滚动区在看板坐标系里的框（`lanes`），都是排版、滚动后记下、不触发重绘。
 /// 分两段记：卡直接记看板坐标系里的框的话，列里一让位每张卡每帧都要换算一遍跨过滚动区的坐标，大库里一次换列主线程多出近一半的指令。
 /// 不用 `matchedGeometryEffect` 对两头：它取的是撤掉那张此刻的框，懒加载栈里撤掉的那张从第二帧起排在栈顶，飞的第一帧从列顶起跳。
 @MainActor @Observable final class BoardMoves {
@@ -26,15 +26,14 @@ extension EnvironmentValues {
     /// 此刻排出来的卡（值是那一份视图自己的记号）。懒加载撤掉的卡留着撤掉前的框：一下跳过几屏（拖滚动条）时那个框还在可视区里，
     /// 按住会拎起早已不在那儿的卡、排序会把它算进去，所以取框只认排出来的（`laid`）。
     @ObservationIgnored var shown: [TaskBoard.Flight: UUID] = [:]
-    @ObservationIgnored var stacks: [UUID: Stack] = [:] { didSet { land() } }
-    @ObservationIgnored var lanes: [TaskBoard.Column: CGRect] = [:]
-
-    @ObservationIgnored var areas: [TaskBoard.Column: CGRect] = [:]
+    /// 各列的滚动区（`boardLane`）、接卡的那一处（`boardArea`）
+    @ObservationIgnored var lanes = BoardSpots()
+    @ObservationIgnored var areas = BoardSpots()
     @ObservationIgnored var origin = CGPoint.zero
     @ObservationIgnored var reduceMotion = false
     @ObservationIgnored var hand: CGRect?
     @ObservationIgnored var shifted: ContinuousClock.Instant?
-    @ObservationIgnored var aimed: (finger: CGPoint, board: TaskBoard, row: Bool)?
+    @ObservationIgnored var aimed: (finger: CGPoint, board: TaskBoard)?
     @ObservationIgnored var asking = false {
         didSet { if oldValue, !asking, held?.phase == .pending { pend() } }
     }
@@ -94,28 +93,54 @@ extension View {
     /// 卡换列是这一列删一张、那一列添一张，两张同一个身份（`TaskBoard.Flight`，换列不换），在同一个动画事务里（`showingBoard`）：旧的当场撤掉，新的在原处接上、平移到新处，只留一张在飞。
     /// 它按这一列的终态排好，一路不重排、不缩放，只是渲染时的位移：插值整个框的话每帧按插值的宽高重排一遍字，字逐帧挪动，主线程也跟不上；从旧的大小缩放过来的话，两列宽高比不同，字被横着拉宽。
     /// 不让旧的那张淡出、与新的交叉淡：懒加载栈里撤掉的那张从第二帧起排在栈顶，淡着的旧样子在列顶闪一下。
-    /// 飞行要越过所在列、行的边，所以列与行的滚动区不裁内容（`scrollClipDisabled`；超出窗口的照样被窗口裁掉）。
-    func boardFlight(_ id: TaskBoard.Flight) -> some View { modifier(BoardFlight(id: id)) }
+    /// 飞行要越过所在列的边，所以列的滚动区不裁内容（`scrollClipDisabled`；超出窗口的照样被窗口裁掉）。
+    /// `flies` 为假时只记位置（拖得起来、落得回去），换列不飞：总览里在跑的是一行字、等你的是一块大卡，一行字的地方冒出一张大卡再飞上去，比原地淡入更乱。
+    func boardFlight(_ id: TaskBoard.Flight, flies: Bool = true) -> some View { modifier(BoardFlight(id: id, flies: flies)) }
 
-    func boardLane(_ column: TaskBoard.Column) -> some View { modifier(BoardLaneFrame(column: column)) }
+    func boardLane(_ column: TaskBoard.Column) -> some View { environment(\.boardLane, column).boardSpot(\.lanes, column) }
 }
 
-private struct BoardLaneFrame: ViewModifier {
+/// 各列的一处此刻在看板坐标系里的框，跟着视图来去：撤掉的不在里面（总览里空了的那段、横过来又竖回去的四列），不然手指底下认出的还是它。
+/// 换一份视图时新的先来、旧的后走，所以按对象认，旧的走时不把新的也摘了。
+@MainActor struct BoardSpots {
+    final class Spot { var frame = CGRect.null }
+
+    private var placed: [TaskBoard.Column: Spot] = [:]
+
+    subscript(column: TaskBoard.Column) -> CGRect? { placed[column].flatMap { $0.frame.isNull ? nil : $0.frame } }
+
+    func column(at point: CGPoint) -> TaskBoard.Column? { placed.first { $0.value.frame.contains(point) }?.key }
+
+    fileprivate mutating func place(_ spot: Spot, at column: TaskBoard.Column) { placed[column] = spot }
+
+    fileprivate mutating func remove(_ spot: Spot, from column: TaskBoard.Column) { if placed[column] === spot { placed[column] = nil } }
+}
+
+extension View {
+    func boardSpot(_ spots: ReferenceWritableKeyPath<BoardMoves, BoardSpots>, _ column: TaskBoard.Column) -> some View {
+        modifier(BoardSpotMark(spots: spots, column: column))
+    }
+}
+
+private struct BoardSpotMark: ViewModifier {
+    let spots: ReferenceWritableKeyPath<BoardMoves, BoardSpots>
     let column: TaskBoard.Column
     @Environment(\.boardMoves) private var moves
+    @State private var spot = BoardSpots.Spot()
 
     func body(content: Content) -> some View {
         content
-            .environment(\.boardLane, column)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BoardMoves.space)) } action: { moves?.lanes[column] = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BoardMoves.space)) } action: { spot.frame = $0 }
+            .onAppear { moves?[keyPath: spots].place(spot, at: column) }
+            .onDisappear { moves?[keyPath: spots].remove(spot, from: column) }
     }
 }
 
 private struct BoardFlight: ViewModifier {
     let id: TaskBoard.Flight
+    let flies: Bool
     @Environment(\.boardMoves) private var moves
     @Environment(\.boardLane) private var lane
-    @Environment(\.boardRow) private var row
     @State private var token = UUID()
 
     func body(content: Content) -> some View {
@@ -124,58 +149,14 @@ private struct BoardFlight: ViewModifier {
             content
                 .opacity(held ? 0 : 1)
                 .background { if held { BoardWell() } }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { if !row { moves.frames[id] = (lane, $0) } }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { moves.frames[id] = (lane, $0) }
                 // 按记号认：卡换列时新的那份先出现、旧的那份后撤，旧的撤掉时不把新的也摘了
-                .onAppear { if !row { moves.shown[id] = token } }
+                .onAppear { moves.shown[id] = token }
                 .onDisappear { if moves.shown[id] == token { moves.shown[id] = nil } }
-                .containerValue(\.boardFlight, id)
-                .transition(.board(id, moves.departures))
+                .transition(flies ? AnyTransition(.board(id, moves.departures)) : .opacity)
         } else {
             content
         }
-    }
-}
-
-extension ContainerValues {
-    @Entry var boardFlight: TaskBoard.Flight?
-}
-
-extension BoardMoves {
-    struct Stack {
-        let lane: TaskBoard.Column
-        var frame = CGRect.null
-        var ids: [TaskBoard.Flight?] = []
-        var height: CGFloat = 0
-        var pitch: CGFloat = 0
-    }
-}
-
-extension View {
-    /// 手机的行里一小列（`BoardRowLane`）记它排在哪、里面是哪几张：行里各格一样高，卡的框按第几格算（`BoardMoves.laid`）。
-    /// 不挂在卡上记：行把卡一格一格重新摆（`Group(subviews:)`），卡换小列时它身上那一份不报新位置（实测：卡的状态跟着卡走、位置却是另一格的），
-    /// 留着的旧框正好盖在挪进它原处的那张卡上，按住那张拎起来的是它。也不挂在格上记：格上多套一层，卡换行时的飞行就丢了，旧的那张在原处露两帧（实测）。
-    func boardStack(_ ids: [TaskBoard.Flight?], in lane: TaskBoard.Column, height: CGFloat, pitch: CGFloat) -> some View {
-        modifier(BoardStackSpot(ids: ids, lane: lane, height: height, pitch: pitch))
-    }
-}
-
-private struct BoardStackSpot: ViewModifier {
-    let ids: [TaskBoard.Flight?]
-    let lane: TaskBoard.Column
-    let height: CGFloat
-    let pitch: CGFloat
-    @Environment(\.boardMoves) private var moves
-    @State private var token = UUID()
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { moves?.stacks[token, default: BoardMoves.Stack(lane: lane)].frame = $0 }
-            .onChange(of: [AnyHashable(ids), AnyHashable(height), AnyHashable(pitch)], initial: true) {
-                var stack = moves?.stacks[token] ?? BoardMoves.Stack(lane: lane)
-                (stack.ids, stack.height, stack.pitch) = (ids, height, pitch)
-                moves?.stacks[token] = stack
-            }
-            .onDisappear { moves?.stacks[token] = nil }
     }
 }
 

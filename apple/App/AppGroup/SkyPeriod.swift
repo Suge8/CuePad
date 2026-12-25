@@ -31,6 +31,9 @@ nonisolated enum SkyPeriod: String, CaseIterable, Sendable {
     /// 这个时段的天那张图：竖屏一张、横屏一张。
     func asset(wide: Bool) -> String { "cue-stage-sky-\(rawValue)-\(wide ? "wide" : "tall")" }
 
+    /// 铺满整个宽屏窗口的那张（`WindowSky`）：横图的天与云海，加上竖图里 Cue 站的那朵云。由 `apple/scripts/window-sky.py` 从上面两张合出来，换了它们要重跑一遍。
+    var windowAsset: String { "cue-stage-sky-\(rawValue)-window" }
+
     /// 回复框以下那一截天是暗的：压在上面裸放的图形（手机底栏）用浅色的墨。跟着图走，换图时对一遍。
     var dim: Bool { self == .day || self == .night }
 

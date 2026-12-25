@@ -4,7 +4,7 @@ import SwiftUI
 
 extension Workspace {
     func followCue() async {
-        await cue.follow(services, launching: launching)
+        await cue.follow(services)
     }
 
     @discardableResult

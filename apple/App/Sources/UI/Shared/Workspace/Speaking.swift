@@ -90,6 +90,7 @@ extension Workspace {
         restore: @escaping (ComposerDraft) -> Void
     ) -> Task<Void, Never> {
         let services = services
+        if listener == .cue { cue.spokenTo() }
         if listener.says { launching.begin(id, to: listener.orderKey) }
         return services.sendOrder.enqueue(listener.orderKey) { [self] in
             let (sent, body) = await taking()

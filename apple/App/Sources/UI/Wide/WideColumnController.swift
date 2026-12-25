@@ -17,7 +17,6 @@ final class WideColumnController: UIHostingController<AnyView> {
     /// 主区的一块（否则是 Cue 那一栏）。
     let pane: Bool
     var slot: WideSlot?
-    var dropUnder: CGFloat = 0
     var passedDrop: (interaction: UIDropInteraction, takes: Bool)?
     let focus: WideFocus
     let workspace: Workspace
@@ -93,9 +92,10 @@ struct WideColumnHost<Content: View>: UIViewControllerRepresentable {
     let focus: WideFocus
     let origin: CGFloat
     let width: CGFloat
+    var top: CGFloat = 0
     let shape: WideMetrics.Shape
     var hidden = false
-    var under: CGFloat = 0
+    var rounds = (leading: false, trailing: false)
     var arrival: WideColumnSlide.Arrival?
     @ViewBuilder let content: Content
     @Environment(\.self) private var environment
@@ -110,8 +110,8 @@ struct WideColumnHost<Content: View>: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: WideColumnController, context: Context) {
         controller.slot = slot
-        controller.slide.move(controller.view.layer, page: controller.view.layer, origin: origin, width: width, shape: shape, leading: slot == .pane(.main), arrival: arrival)
-        controller.dropUnder = under
+        controller.slide.move(controller.view.layer, page: controller.view.layer, origin: origin, width: width, top: top, shape: shape, leading: slot == .pane(.main), arrival: arrival)
+        if controller.pane { controller.slide.round(controller.view.layer, rounds) }
         controller.rootView = AnyView(content.modifier(WideEnvironment(workspace: workspace, values: environment)).environment(alerts).environment(\.wideWindowID, focus.windowID))
         controller.slide.park(hidden)
         if controller.pane { controller.view.backgroundColor = UIColor(cgColor: environment.palette.desk.resolve(in: environment).cgColor) }
@@ -130,7 +130,7 @@ extension WideColumnController: UIDropInteractionDelegate {
         let column = slot?.column
         let onPage = types.contains(.cuepadCard) && column.flatMap { workspace.pane(in: $0)?.page } != nil
         let taken = pass(onPage ? pageDrop(beside: interaction, session) : nil, session)
-        let target = taken == nil ? column.flatMap { WideDrop.target(types, at: session.location(in: view).x / max(1, view.bounds.width - dropUnder), in: $0, workspace: workspace) } : nil
+        let target = taken == nil ? column.flatMap { WideDrop.target(types, at: session.location(in: view).x / max(1, view.bounds.width), in: $0, workspace: workspace) } : nil
         if workspace.dropTarget != target { workspace.dropTarget = target }
         return taken ?? UIDropProposal(operation: target == nil ? .cancel : .copy)
     }

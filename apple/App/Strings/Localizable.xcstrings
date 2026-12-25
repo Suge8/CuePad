@@ -1543,6 +1543,34 @@
         }
       }
     },
+    "%lld 件等你" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld needs you"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld need you"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件等你"
+          }
+        }
+      }
+    },
     "%lld 件要你管" : {
       "localizations" : {
         "en" : {
@@ -6199,6 +6227,22 @@
         }
       }
     },
+    "今天做完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天做完"
+          }
+        }
+      }
+    },
     "今天还没做完的" : {
       "localizations" : {
         "en" : {
@@ -6291,6 +6335,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以后推代码前先问我"
+          }
+        }
+      }
+    },
+    "件今天做完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "done today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件今天做完"
+          }
+        }
+      }
+    },
+    "件待办" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "to do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件待办"
+          }
+        }
+      }
+    },
+    "件等你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "waiting on you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件等你"
+          }
+        }
+      }
+    },
+    "件进行中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "active"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件进行中"
           }
         }
       }
@@ -9219,6 +9327,22 @@
         }
       }
     },
+    "去回答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去回答"
+          }
+        }
+      }
+    },
     "去官网" : {
       "localizations" : {
         "en" : {
@@ -9231,6 +9355,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "去官网"
+          }
+        }
+      }
+    },
+    "去看看" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a look"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去看看"
           }
         }
       }
@@ -17463,6 +17603,22 @@
         }
       }
     },
+    "有新的再举给你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I’ll hold up the next one"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新的再举给你"
+          }
+        }
+      }
+    },
     "有草稿" : {
       "localizations" : {
         "en" : {
@@ -20983,6 +21139,38 @@
         }
       }
     },
+    "看对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open chat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看对话"
+          }
+        }
+      }
+    },
+    "看对话，有新消息" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open chat, new messages"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看对话，有新消息"
+          }
+        }
+      }
+    },
     "看怎么才会有额度" : {
       "localizations" : {
         "en" : {
@@ -21043,6 +21231,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "看每个窗口还剩多少、几时重置"
+          }
+        }
+      }
+    },
+    "看要你定的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See what needs you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看要你定的"
           }
         }
       }
@@ -26423,6 +26627,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "都处理完了"
+          }
+        }
+      }
+    },
+    "都定好了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All settled"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都定好了"
           }
         }
       }

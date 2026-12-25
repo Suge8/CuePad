@@ -4,6 +4,7 @@ import SwiftUI
 struct CueHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.headerHost) private var host
+    @Environment(Workspace.self) private var workspace
     @State private var expanded = DebugHooks.cuePanel
     @State private var brain: AgentModelChoice?
 
@@ -21,8 +22,9 @@ struct CueHeader: View {
     }
 
     private func plate(_ style: PlateStyle) -> some View {
-        GrowPanel(open: $expanded, radius: Self.height / 2) {
-            Button(action: toggle) { CuePlate(card: expanded, style: style) }
+        let holding = workspace.cue.face == .hold
+        return GrowPanel(open: $expanded, radius: Self.height / 2, bare: holding) {
+            Button(action: toggle) { CuePlate(card: expanded, style: style).yieldsToHold(holding && !expanded) }
                 .buttonStyle(.plain)
                 .highPriorityGesture(DragGesture(minimumDistance: 16).onEnded { drag in
                     if expanded, drag.translation.height < -24 { toggle() }
@@ -32,6 +34,7 @@ struct CueHeader: View {
         } panel: {
             CueNowPanel(brain: brain, close: toggle)
         }
+        .animation(Motion.fade, value: holding)
         .padding(.horizontal, style.width == nil && !expanded ? FloatingHeaderLayout.slot : 0)
         .observingCueBrain(into: $brain)
         .debugExposesCuePanel(toggle)

@@ -11,7 +11,6 @@ struct CueColumn: View {
         CuePage()
             .safeAreaPadding(.top, CueTitle.band)
             .environment(\.chatCeiling, CueTitle.band / 2)
-            .clipShape(.rect(cornerRadius: CuePanel.radius))
             .overlay(alignment: .top) { CueTitle(fits: fits) }
             .cuePanel()
             .ignoresSafeArea(.container, edges: .top)
@@ -30,10 +29,10 @@ struct CueTitle: View {
     static let band: CGFloat = 64
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: PlateStyle.column.height / 2)
+        let shape = RoundedRectangle(cornerRadius: PlateStyle.column.height / 2), holding = workspace.cue.face == .hold && !open
         VStack(spacing: 0) {
             Button { toggle() } label: {
-                CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false).frame(width: Self.width)
+                CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false).frame(width: Self.width).yieldsToHold(holding)
             }
             .buttonStyle(PressStyle(.button))
             .allowsHitTesting(!open)
@@ -47,8 +46,9 @@ struct CueTitle: View {
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .clipShape(shape)
-        .glass(in: shape)
+        .glass(in: shape, ink: holding ? .bare : .frosted)
         .grownInPlace(isPresented: $open) { toggle(to: false) }
+        .animation(Motion.fade, value: holding)
         .overlay(alignment: .topTrailing) {
             if !open {
                 Button("收起右栏", icon: .rightColumn) { workspace.hideCue(fits: fits) }
@@ -57,6 +57,7 @@ struct CueTitle: View {
                     .padding(.trailing, Spacing.item)
                     .frame(height: PlateStyle.column.height)
                     .help("收起右栏（⌃⌘I）")
+                    .skyInked(holding)
                     .transition(.opacity)
             }
         }

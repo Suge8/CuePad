@@ -136,6 +136,9 @@ extension Workspace {
         case .speak: speakToCue()
         case .project(let id): if let catalog, catalog.project(id) == nil { show(.shelf) } else { show(.project(id)) }
         case .cue: show(.cue)
+        case .cueSaid:
+            cue.turn(to: .talk)
+            show(.cue)
         case .session(let id): if let route = sessionRoute(id, sessionID: nil) { select(route) }
         case .remoteBound(let device, let error, let nonce): Task { await remoteBound(device: device, error: error, nonce: nonce) }
         case .remoteFailed(let host, let reason): remoteFailed(host: host, reason: reason)

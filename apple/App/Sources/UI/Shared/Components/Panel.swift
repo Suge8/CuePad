@@ -125,18 +125,6 @@ private struct PanelFeed: UIViewRepresentable {
 }
 #endif
 
-struct DrawerSurface: ViewModifier {
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content
-            .frame(maxHeight: .infinity)
-            // 影子只挂在底那块上：挂在整块内容上要先离屏合成里面的字再糊影子（同 `PaperSurface`）
-            .background { palette.sidebar.elevation(.panel).ignoresSafeArea() }
-            .overlay(alignment: .trailing) { palette.hair.frame(width: ControlMetrics.stroke).ignoresSafeArea() }
-    }
-}
-
 /// 调用处挂 `transition(.identity)`：收起那一下就撤，不然它跟着收起的动画淡完之前还接点按。
 /// Esc 同一时刻只有一个出处、先收最上面那层：窗口里有浮出开着（抽屉里长开的名牌、抽屉里弹的气泡与浮层，`escapeTaken`）时抽屉不挂自己的 Esc，
 /// 收给那一层（Mac 是 `PanelHost` 的按键监听，手机与 iPad 是 `ModalScrim`）；浮出收了才挂回来，再按一下收抽屉。两个同键的快捷键谁先响由系统定，不留给运气。

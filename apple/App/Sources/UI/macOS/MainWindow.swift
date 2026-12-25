@@ -4,15 +4,12 @@ import SwiftUI
 
 struct MainWindow: View {
     @State var workspace: Workspace
-    @Environment(\.palette) private var palette
-
     @State private var focus = WideFocus()
 
     var body: some View {
         CatalogGate { columns }
         .ignoresSafeArea(.container, edges: .top)
         .previewPresenter(Bindable(workspace).preview, reply: nil)
-        .background(palette.desk)
         .background { WindowPanels(workspace: workspace) }
         .background { TaskBubbleSlot() }
         .background { CardPressMonitor(workspace: workspace) }
@@ -31,13 +28,17 @@ struct MainWindow: View {
             let besideCue = index == sizes.widths.count - 1 || index > 0 && sizes.fill
             let trailing = besideCue && sizes.cue == 0 ? CueButton.reserve : Spacing.page
             return EdgeInsets(top: 0, leading: leading, bottom: 0, trailing: trailing)
-        } rail: { sizes, width in
-            WideRail(width: width, sizes: sizes)
+        } rail: { sizes, shown in
+            WideRail(shown: shown, sizes: sizes)
         } tools: { sizes in
             if !sizes.fill { SidebarToggle(sizes: sizes) }
-            if !workspace.cueShown(sizes) {
-                CueButton(fits: sizes.cueFits).padding(.trailing, Spacing.page).frame(height: Chrome.band).frame(maxWidth: .infinity, alignment: .trailing)
+            let cue = workspace.cueShown(sizes)
+            ZStack {
+                if !cue { CueButton(fits: sizes.cueFits).transition(.opacity) }
             }
+            .animation(Motion.fade, value: cue)
+            .padding(.trailing, Spacing.page + sizes.margin)
+            .frame(height: Chrome.band).padding(.top, sizes.margin).frame(maxWidth: .infinity, alignment: .trailing)
         } cue: { fits in
             CueColumn(fits: fits)
         }

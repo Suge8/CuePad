@@ -4,117 +4,59 @@ import SwiftUI
 struct BoardColumn: View {
     let column: TaskBoard.Column
     let board: TaskBoard
-    var earlier: Binding<Bool> = .constant(false)
-    #if os(iOS)
-    var row = false
-    #endif
+    let earlier: Binding<Bool>
+    /// 列头画不画：单独开成一页时（`LanePage`）页头就是它的头。
+    var headed = true
+    /// 列头前面让出多少（`BoardColumns.scoped`）
+    var headLead: CGFloat = 0
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardMoves) private var moves
-    @Environment(\.cardDrags) private var drags
     @Environment(\.boardBlank) private var blank
     @State private var opened: PreviewOpening?
     /// "更早做完的"展开着时它的列表（`EarlierReading`）；收着时看板只有个数
     @State private var earlierItems: [TaskBoard.Item]?
-    #if os(iOS)
-    @State private var listsEarlier = false
-    #endif
 
     var body: some View {
         lane
-            #if os(iOS)
-            .sheet(isPresented: $listsEarlier) { earlierList }
-            #endif
             .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: column == .todo ? moves?.making : nil)
-            // 量在垫底的一层上：直接挂在这一列上，手机的行交给 `BoardRows` 的排版值（`BoardRowFlex`）就传不出去（实测）
-            .background { Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BoardMoves.space)) } action: { moves?.areas[column] = $0 } }
-            // 一列只这一个落点：卡上不另挂（里外两层互相抢，底时有时无）。不接的卡（`accepts`）拖过来不亮，放下也不动
-            .cardDrop(isEnabled: drags?.current.map(accepts) == true, hover: { point in
-                if let point, let card = drags?.current, let flight = drags?.flight {
-                    moves?.hover(card, flight: flight, at: point, in: column, on: board, row: isRow)
-                } else {
-                    moves?.leave(column)
-                }
-            }) { card, point in
-                // 另一根手指正拎着一张时这一下不进拖动的状态，照样办：系统已经当它接下了，不能放下了没动静
-                let drop = drags?.flight.flatMap { moves?.drop(card, flight: $0, at: point, in: column, on: board, row: isRow, face: face) }
-                if let drop = drop ?? board.drop(card, into: column, at: nil) { workspace.drop(drop) }
-            }
-            #if os(iOS)
-            .background { lift }
-            #endif
+            .boardArea(column, on: board, face: face)
+            .boardLift(board.draggables(column), on: board, face: face)
             .modifier(ShotPresenter(column: column, opened: $opened))
             .background { if column == .done && earlier.wrappedValue { EarlierReading(items: $earlierItems) } }
             .zIndex(moves?.lands(in: board.flights(column)) == true ? 1 : 0)
     }
 
-    #if os(iOS)
-    private var lift: BoardLift {
-        let cards = board.draggables(column)
-        func stage(_ point: CGPoint) -> CGPoint { moves.map { CGPoint(x: point.x - $0.origin.x, y: point.y - $0.origin.y) } ?? point }
-        return BoardLift(hits: { moves?.card(at: stage($0), among: cards) != nil }, began: { point in
-            guard let moves, let hit = moves.card(at: stage(point), among: cards), let face = face(hit.flight) else { return false }
-            return moves.lift(hit.card, id: hit.flight, at: stage(point), face: face, row: row)
-        }, moved: { moves?.drag(to: stage($0), on: board, row: row) }, ended: { released in
-            if !released { moves?.cancel() } else if let drop = moves?.release(on: board) { workspace.drop(drop) }
-        })
-    }
-    #endif
-
     @ViewBuilder private var lane: some View {
-        #if os(iOS)
-        if row {
-            BoardRowLane(column: column, count: board.count(column), archives: archives, targeted: lit, extra: rowExtra) { content }
+        let scroll = ScrollView { cards }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollClipDisabled()
+            .modifier(LaneAnchor(column))
+            .boardLane(column)
+        if headed {
+            #if os(macOS)
+            scroll
+                .safeAreaPadding(.top, Chrome.band + Bars.contentGap)
+                .overlay(alignment: .top) { header.frame(height: Chrome.band) }
+                .background { BoardLane(targeted: lit).padding(.top, Chrome.band + Bars.contentGap).padding(.bottom, BoardCardMetrics.inset) }
+            #else
+            scroll
+                .safeAreaPadding(.top, BoardColumnHeader.height + BoardCardMetrics.inset)
+                .overlay(alignment: .top) { header.padding(.top, BoardCardMetrics.inset) }
+                .background { BoardLane(targeted: lit) }
+            #endif
         } else {
-            columnLane
-        }
-        #else
-        columnLane
-        #endif
-    }
-
-    private var columnLane: some View {
-        #if os(macOS)
-        ScrollView { cards }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollClipDisabled()
-            .modifier(LaneAnchor(column))
-            .boardLane(column)
-            .boardTopRow(column: column, count: board.count(column), archives: archives, targeted: lit)
-        #else
-        ScrollView { cards }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollClipDisabled()
-            .modifier(LaneAnchor(column))
-            .boardLane(column)
-            .safeAreaPadding(.top, BoardColumnHeader.height + BoardCardMetrics.inset)
-            .overlay(alignment: .top) {
-                BoardColumnHeader(column: column, count: board.count(column), archives: archives)
-                    .padding(.horizontal, TaskMetrics.cardPadding)
-                    .glass(in: .capsule)
-                    .padding([.horizontal, .top], BoardCardMetrics.inset)
-            }
-            .background { BoardLane(targeted: lit) }
-        #endif
-    }
-
-    private var archives: Bool { column == .done && !(board.done.isEmpty && board.earlierCount == 0) }
-
-    #if os(iOS)
-    private var rowExtra: BoardRowExtra {
-        switch column {
-        case .advancing:
-            BoardRowExtra(lines: board.advancing.contains { $0.item.task.name(step: $0.item.leaf, session: nil).step != nil } ? 1 : 0)
-        case .waiting: BoardRowExtra.most(board.held.map { $0.rowExtra(at: workspace.services.speech) })
-        case .todo, .done: BoardRowExtra()
+            scroll
         }
     }
-    #endif
+
+    private var header: some View {
+        BoardColumnHeader(column: column, count: board.count(column), archives: board.archives(column), marked: headLead == 0)
+            .padding(.leading, headLead).padding(.horizontal, BoardCardMetrics.inset)
+    }
 
     private var lit: Bool { moves?.over == column }
-
-    private func accepts(_ card: DraggedCard) -> Bool { board.drop(card, into: column, at: nil) != nil }
 
     private enum TodoCell: Identifiable {
         case card(TaskBoard.Item)
@@ -139,14 +81,6 @@ struct BoardColumn: View {
         return cells
     }
 
-    private var isRow: Bool {
-        #if os(iOS)
-        row
-        #else
-        false
-        #endif
-    }
-
     private var cards: some View {
         LazyVStack(alignment: .leading, spacing: BoardCardMetrics.gap) { content }
             .scrollTargetLayout()
@@ -159,13 +93,13 @@ struct BoardColumn: View {
             ForEach(todoCells) { cell in
                 switch cell {
                 case .card(let item): card(item).boardDraggable(.task(item.id), flight: item.flight, session: item.agent?.state.sessionID)
-                case .well(let height): BoardWell().frame(height: isRow ? nil : height).boardFlight(.well)
+                case .well(let height): BoardWell().frame(height: height).boardFlight(.well)
                 }
             }
             if board.todo.isEmpty { empty("没有待办") }
         case .advancing:
             // 一个 ForEach 排完各档：卡换档是同一串里换位（让位），不是这一档删一张、那一档添一张（同一个飞行身份一删一添会从栈顶飞过来）
-            ForEach(AdvancingSlot.slots(workspace.byAttention(board.advancing), gaps: !isRow)) { slot in
+            ForEach(AdvancingSlot.slots(workspace.byAttention(board.advancing))) { slot in
                 switch slot {
                 case .gap:
                     Color.clear.frame(height: 0)
@@ -218,15 +152,12 @@ struct BoardColumn: View {
         if !blank {
             Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
                 .padding(.horizontal, BoardCardMetrics.inset)
-                .frame(maxWidth: .infinity, minHeight: isRow ? nil : 64, maxHeight: isRow ? .infinity : nil)
+                .frame(maxWidth: .infinity, minHeight: 64)
                 .background(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(palette.hair, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
         }
     }
 
     private func toggleEarlier() {
-        #if os(iOS)
-        if row { listsEarlier = true; return }
-        #endif
         withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { earlier.wrappedValue.toggle() }
     }
 
@@ -246,26 +177,14 @@ struct BoardColumn: View {
         .font(Typography.meta).foregroundStyle(palette.ink3)
         .padding(.horizontal, Spacing.tight)
     }
-
-    #if os(iOS)
-    private var earlierList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: BoardCardMetrics.gap) {
-                Text("更早做完的 \(board.earlierCount)").font(Typography.bodyStrong)
-                    .padding(.vertical, Spacing.item)
-                ForEach(earlierItems ?? []) { card($0) }
-            }
-            .padding(Spacing.inset)
-        }
-        .background { EarlierReading(items: $earlierItems) }
-        .background(palette.desk)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-    }
-    #endif
 }
 
-/// "更早做完的"展开着（手机是那一页列表开着）时才读它的列表，收起就放掉。第一份在后台读、到了淡入：
+extension TaskBoard {
+    /// 这一列有没有能归档的：列头、单独那一页的页头上那颗归档钮随它出没。
+    func archives(_ column: Column) -> Bool { column == .done && !(done.isEmpty && earlierCount == 0) }
+}
+
+/// "更早做完的"展开着时才读它的列表，收起就放掉。第一份在后台读、到了淡入：
 /// 真实库里几百件要几十毫秒，不压在点开那一下的主线程上。
 private struct EarlierReading: View {
     @Binding var items: [TaskBoard.Item]?
@@ -307,9 +226,9 @@ private enum AdvancingSlot: Identifiable {
         }
     }
 
-    static func slots(_ groups: [Workspace.Attention], gaps: Bool) -> [AdvancingSlot] {
+    static func slots(_ groups: [Workspace.Attention]) -> [AdvancingSlot] {
         groups.enumerated().flatMap { offset, group -> [AdvancingSlot] in
-            let gap = gaps && offset > 0 && !(group.pinned && groups[offset - 1].pinned)
+            let gap = offset > 0 && !(group.pinned && groups[offset - 1].pinned)
             let cards = group.work.enumerated().map { AdvancingSlot.work($1.work, moves: $1.running && $0 < BoardNow.maxMoving) }
             return (gap ? [.gap(pinned: group.pinned, group.tier)] : []) + cards
         }
@@ -319,7 +238,6 @@ private enum AdvancingSlot: Identifiable {
 private struct BoardPile: View {
     let count: Int
     let action: () -> Void
-    @Environment(\.boardRow) private var row
     @Environment(\.palette) private var palette
 
     private static let step = Spacing.glyph
@@ -341,7 +259,7 @@ private struct BoardPile: View {
                         .padding(.horizontal, CGFloat(depth) * Self.inset).offset(y: CGFloat(depth) * Self.step)
                 }
             }
-            .padding(.bottom, row ? 0 : 2 * Self.step)
+            .padding(.bottom, 2 * Self.step)
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityValue("已折叠")

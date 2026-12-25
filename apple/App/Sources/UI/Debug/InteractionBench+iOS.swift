@@ -112,6 +112,10 @@ enum IOSInteractionBench {
             await step("换回 Cue 格") { workspace.turn(to: .cue) }
         }
         for _ in 0..<2 {
+            await step("Cue 翻回等你") { workspace.cue.turn(to: .hold) }
+            await step("Cue 翻到对话") { workspace.cue.turn(to: .talk) }
+        }
+        for _ in 0..<2 {
             await step("开侧栏") { workspace.sidebarOpen = true }
             await step("收侧栏") { workspace.sidebarOpen = false }
         }

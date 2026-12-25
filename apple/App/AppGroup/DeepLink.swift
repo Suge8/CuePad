@@ -7,6 +7,8 @@ nonisolated enum DeepLink: Equatable, Sendable {
     case project(UUID)
     case card(UUID)
     case cue
+    /// Cue 说的那句：点开它的通知（`AlertRoute.cue`），到了直接看对话
+    case cueSaid
     case session(UUID)
     case remoteBound(device: String?, error: String?, nonce: String?)
     case remoteFailed(host: String?, reason: String)
@@ -21,6 +23,9 @@ nonisolated enum DeepLink: Equatable, Sendable {
             self = .speak
         case ("cue", 0):
             self = .cue
+        case ("cue", 1):
+            guard parts[0] == "said" else { return nil }
+            self = .cueSaid
         case ("project", 1):
             guard let id = UUID(uuidString: parts[0]) else { return nil }
             self = .project(id)
@@ -46,6 +51,7 @@ nonisolated enum DeepLink: Equatable, Sendable {
         case .project(let id): URL(string: "cuepad://project/\(id.uuidString.lowercased())")!
         case .card(let id): URL(string: "cuepad://card/\(id.uuidString.lowercased())")!
         case .cue: URL(string: "cuepad://cue")!
+        case .cueSaid: URL(string: "cuepad://cue/said")!
         case .session(let id): URL(string: "cuepad://session/\(id.uuidString.lowercased())")!
         case .remoteBound(let device, let error, let nonce):
             Self.remoteCallback.appending(present: [("anonymous_device_id", device), ("error", error), ("nonce", nonce)])

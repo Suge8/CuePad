@@ -82,7 +82,7 @@ struct LivePreviewPane: View {
         let height = framed ? page.height : size.height
         let width = page.width
         let top = phone ? Chrome.band + Spacing.item + max(0, room - height) / 2 : framed ? Self.screenTop : 0
-        let shape = RoundedRectangle(cornerRadius: phone ? Radius.screen : framed ? CuePanel.radius : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: phone ? Radius.screen : framed ? Radius.card : 0, style: .continuous)
         let ground = preview.ground ?? palette.paper
         let shown = preview.phase == .live && preview.revealed || preview.phase == .stopped
         return LiveWebView(preview: preview)

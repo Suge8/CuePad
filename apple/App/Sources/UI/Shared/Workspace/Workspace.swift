@@ -273,7 +273,7 @@ final class Workspace {
         (self.navigation, layout) = (navigation, navigation.layout)
         paneShares = saved?.shares ?? WideMetrics.Shares()
         services.catchUpSessionFeed()
-        cue = CueWatch(services.cueFeed.read.digest, at: services.speech, local: services.cueLocal)
+        cue = CueWatch(services.cueFeed.read.digest, at: services.speech, local: services.cueLocal, launching: launching)
         #if os(macOS)
         sessionProjects = SessionProjects(services: services)
         livePreviews = LivePreviews()

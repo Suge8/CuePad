@@ -172,7 +172,8 @@ private struct NarrowCue: View {
     @Environment(\.narrowBarClearance) private var barClearance
 
     var body: some View {
-        let panelOpen = host?.modal?.inPage == true
+        // 面板长开时、Cue 举着要你定的那几件时都让开：举着时它与那叠卡是同一批会话
+        let away = host?.modal?.inPage == true || workspace.cue.face == .hold
         RouteView(route: .cue)
             .environment(\.headerHost, .page)
             .background(palette.desk.ignoresSafeArea())
@@ -183,10 +184,10 @@ private struct NarrowCue: View {
                     }
                     .safeAreaPadding(.top, CueHeader.height + Bars.contentGap)
                     .safeAreaPadding(.bottom, (barClearance ?? 0) + ComposerMetrics.slot + Spacing.block)
-                    .opacity(panelOpen ? 0 : 1)
-                    .allowsHitTesting(!panelOpen)
-                    .readerHidden(panelOpen)
-                    .animation(Motion.fade, value: panelOpen)
+                    .opacity(away ? 0 : 1)
+                    .allowsHitTesting(!away)
+                    .readerHidden(away)
+                    .animation(Motion.fade, value: away)
                 }
             }
     }

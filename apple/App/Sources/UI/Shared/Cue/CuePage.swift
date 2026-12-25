@@ -9,6 +9,7 @@ struct CuePage: View {
     @State private var opened: PreviewOpening?
     @State private var seen: [UUID: Date] = [:]
     @State private var reveals = RevealLedger()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let readingWidth = Spacing.reading
     static let inset = Spacing.page
@@ -17,7 +18,8 @@ struct CuePage: View {
     private var catchingUp: Bool { services.syncing.isCatchingUp(on: cue.hostID) }
     var body: some View {
         page
-            .background { CueSky(cue: cue, perched: thread?.rows.isEmpty == true) }
+            .background { CueSky(cue: cue, perched: thread?.rows.isEmpty == true || cue.face == .hold) }
+            .sensoryFeedback(.impact(weight: .light), trigger: cue.face) { _, _ in cue.visiting }
             .environment(\.skyPage, true)
             .observing(services.store, into: $thread, onError: workspace.fail) { try CueThread.read(from: $0) }
             .previewPresenter($opened, reply: .cue)
@@ -55,6 +57,9 @@ struct CuePage: View {
     }
     #endif
 
+    /// 停在最新处时右下角可能叠着两步（`ChatSteps`）：宽屏的右栏里，字排到它跟前，末尾给上面那一步让出一格。手机上字在它左边就排完了。
+    private var stepsInset: CGFloat { workspace.layout == .wide ? FloatingGlyph.face : 0 }
+
     #if os(macOS)
     private let railInset: CGFloat = 0
     #else
@@ -65,7 +70,16 @@ struct CuePage: View {
     @ViewBuilder private var chat: some View {
         Group {
             if let thread, !thread.rows.isEmpty {
-                conversation(thread).transition(.identity)
+                ZStack {
+                    if cue.face == .hold {
+                        CueHold(thread: thread) { cue.turn(to: .talk) }.transition(Self.leaves(.bottom, reduceMotion: reduceMotion))
+                    } else {
+                        conversation(thread).transition(Self.leaves(.top, reduceMotion: reduceMotion))
+                    }
+                }
+                // 不在看时备着下一次来看的那面（`CueWatch.face`），当场换好
+                .animation(cue.visiting ? Motion.spatial(Motion.travel, reduceMotion: reduceMotion) : nil, value: cue.face)
+                .transition(.identity)
             } else if thread != nil {
                 CueWelcomeChat().padding(.horizontal, railInset).transition(.asymmetric(insertion: .identity, removal: .opacity))
             } else {
@@ -76,12 +90,20 @@ struct CuePage: View {
         .animation(Motion.fade, value: thread?.rows.isEmpty)
     }
 
+    /// 两面一上一下：对话从上面下来，举着的往下让（反过来一样）。走一小截、连淡带挪，不整屏滑过去：底下是同一片天。
+    private static func leaves(_ edge: VerticalEdge, reduceMotion: Bool) -> AnyTransition {
+        let away = DrawnAt(y: edge == .top ? -turn : turn).ignoredByLayout(), home = DrawnAt(y: 0).ignoredByLayout()
+        return Motion.spatial(.modifier(active: away, identity: home).combined(with: .opacity), reduceMotion: reduceMotion)
+    }
+
+    private static let turn: CGFloat = 120
+
     private func conversation(_ thread: CueThread) -> some View {
         let rows = thread.rows
         return ChatColumn(
             followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset + railInset, follow: $follow,
             place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
-            holding: catchingUp
+            holding: catchingUp, below: cue.now.needsYou > 0 ? { cue.turn(to: .hold) } : nil
         ) { window in
             let last = rows.last?.id, resting = cue.presence.shown == nil
             let lastYou = thread.messages.last { $0.author == .known(.you) }?.id
@@ -100,6 +122,7 @@ struct CuePage: View {
                 }
                 CueEnding(newestSaid: thread.messages.last { $0.author == .known(.cue) }?.createdAt, joined: rows.last?.speaker == .leading,
                     taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
+                    .padding(.bottom, stepsInset)
             }
             .reveals(reveals)
             #if os(iOS)
@@ -144,6 +167,15 @@ struct CuePage: View {
         false
         #endif
     }
+}
+
+/// 位移只在画的时候加，里面的排版不知道自己挪了。两面都是滚动区：用 `offset` 真挪时，每一帧它们都重算自己的安全边距，Mac 还重算窗口哪里能拖，
+/// 一次换面主线程忙三百多毫秒、一半的帧掉了（Instruments 实测）。
+nonisolated private struct DrawnAt: GeometryEffect {
+    var y: CGFloat
+    var animatableData: CGFloat { get { y } set { y = newValue } }
+
+    func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(translationX: 0, y: y)) }
 }
 
 /// Cue 的话贴着小人头顶往上排（`CueSky.reach`）：空着时天空与小人就是这一页的底，它在说话。

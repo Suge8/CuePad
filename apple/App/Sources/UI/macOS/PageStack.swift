@@ -13,7 +13,6 @@ struct PageStack: View {
             ForEach(pages, id: \.self) { page in
                 let active = page == current
                 content(page)
-                    .modifier(HeldUnder(active: active, page: page))
                     .layoutValue(key: PageKey.self, value: page)
                     .opacity(active ? 1 : 0)
                     .allowsHitTesting(active)
@@ -42,22 +41,6 @@ struct PageStack: View {
         case .progress: TaskBoardPage()
         default: EmptyView()
         }
-    }
-}
-
-/// 挂着的页沿用它离开时让给 Cue 的那一截（同 `PageStackLayout` 沿用离开时的尺寸）：Cue 收起、放回时藏着的页不跟着重排，回到前台时按当时的排一次。
-private struct HeldUnder: ViewModifier {
-    let active: Bool
-    let page: Route
-    @Environment(\.underCue) private var under
-    @State private var held: CGFloat?
-
-    func body(content: Content) -> some View {
-        let shown = active ? under : held ?? under
-        content
-            .padding(.trailing, page == .progress ? 0 : shown)
-            .environment(\.underCue, shown)
-            .onChange(of: active) { if !$1 { held = under } }
     }
 }
 
