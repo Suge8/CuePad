@@ -43,6 +43,8 @@ extension SyncCoordinator {
     case (.pull, .wait): false
     case (.pull, _): true
     case (_, .offline), (_, .rejected): request.urgent
+    // 有人在等的文件当场去取、取不到当场说：账号的毛病不知道几时好，等退避最长五分钟一个文件
+    case (.fileDownload(urgent: true), .account): true
     case (_, .wait), (_, .account): false
     }
   }

@@ -4,7 +4,7 @@ import CueSync
 import Foundation
 
 /// 对整个资料库做的事，一次只做一件：导出要逐个读附件，这时删掉的话导出的那份缺着文件。
-enum LibraryWork { case exporting, erasing }
+enum LibraryWork { case exporting, erasing, resolving }
 
 struct LibraryBusy: LocalizedError {
     let work: LibraryWork
@@ -12,13 +12,14 @@ struct LibraryBusy: LocalizedError {
         switch work {
         case .exporting: String(localized: "正在导出全部内容，导完再试")
         case .erasing: String(localized: "正在删除数据，删完再试")
+        case .resolving: String(localized: "正在处理 iCloud 同步，处理完再试")
         }
     }
 }
 
 /// 设置里"我的数据"的两件事：导出全部内容、删除全部数据。
 extension AppServices {
-    /// 导出与两条删除的路（删除全部数据、同步时跟着清空这台）都从这里过；占着时第二件当场报 `LibraryBusy`，不排队等着删。
+    /// 导出、删除全部数据、定同步怎么接着（`resolveSync`）都从这里过；占着时第二件当场报 `LibraryBusy`，不排队等着删。
     func exclusively<T>(_ work: LibraryWork, _ body: () async throws -> T) async throws -> T {
         if let libraryWork { throw LibraryBusy(work: libraryWork) }
         libraryWork = work
@@ -27,15 +28,16 @@ extension AppServices {
     }
 
     /// 在 `parent` 里新建一个文件夹写进全部内容（写法在 `LibraryExport`）；附件不在本机的从 iCloud 取。
-    func exportLibrary(into parent: URL) async throws -> LibraryExport.Outcome {
+    /// `finish` 是写完之后、占用放开之前还要做的（手机上打成 zip）。
+    func exportLibrary<T>(into parent: URL, finish: (LibraryExport.Outcome) async throws -> T = { $0 }) async throws -> T {
         try await exclusively(.exporting) {
             let contents = try await store.libraryExport()
             let (files, sync) = (store.files, sync)
-            return try await contents.write(into: parent, at: .now) { key in
+            return try await finish(try await contents.write(into: parent, at: .now) { key in
                 if let local = files.fileURL(for: key) { return local }
                 // 记录没到的算缺失：那台传不上来（空间满、离线）就一直不来，等着的话导出与删除都卡住
                 return try await sync.fetchFile(key, awaitsRecord: false)
-            }
+            })
         }
     }
 
@@ -65,22 +67,27 @@ extension AppServices {
             try await store.eraseContents()
         }
         settings.forgetDrafts()
+        do { try eraseLogs() } catch { throw EraseInterrupted(reached: .library, underlying: error) }
+    }
+
+    private func eraseLogs() throws {
         try diagnostics.erase()
         #if os(macOS)
         do { try FileManager.default.removeItem(at: deviceLogs) } catch CocoaError.fileNoSuchFile {}
         #endif
     }
 
-    /// 没删成时说什么：云端先删、删成才动本机（`CloudSync.eraseEverything`），连不上与账号不可用时两边都原样。
+    /// 没删完时说删到了哪、接下来做什么。
     static func eraseFailure(_ error: any Error) -> String {
-        if let busy = error as? LibraryBusy { return busy.localizedDescription }
-        return switch (error as? CKError)?.code {
-        case .networkUnavailable?, .networkFailure?, .serviceUnavailable?, .requestRateLimited?, .zoneBusy?:
-            String(localized: "连不上 iCloud，什么都没删；联网后再试")
-        case .notAuthenticated?:
-            String(localized: "iCloud 账号这会儿不可用，什么都没删；稍后再试")
-        default:
-            String(localized: "没删成：\(error.localizedDescription)。再试一次")
+        guard let cut = error as? EraseInterrupted else { return String(localized: "没删成：\(error.localizedDescription)。再试一次") }
+        let why = cut.underlying.localizedDescription
+        return switch (cut.reached, cut.cause) {
+        case (.nothing, .unreachable): String(localized: "连不上 iCloud，这次什么都没删；联网后再试")
+        case (.nothing, .account): String(localized: "iCloud 账号这会儿不可用，这次什么都没删；稍后再试")
+        case (.nothing, .other): String(localized: "没删成：\(why)。再试一次")
+        case (.cloudUnconfirmed, _): String(localized: "没收到 iCloud 的答复，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完")
+        case (.cloud, _): String(localized: "iCloud 里的已经删了，这台的没删成：\(why)。再点一次「删除全部数据」，会接着删完")
+        case (.library, _): String(localized: "灵感、任务和附件都删了，诊断日志没删掉：\(why)。再点一次「删除全部数据」")
         }
     }
 }

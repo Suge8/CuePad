@@ -70,7 +70,7 @@ struct CueComposer: View {
 
     @ViewBuilder private var sendButton: some View {
         let cue = workspace.cue
-        if aim == .cue, cue.canHear {
+        if inCall || aim == .cue && cue.canHear {
             let act = act
             MenuButton(
                 sections: act == .send ? [ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("只记下（记成灵感）", table: "Menu"), image: .icon(.write), choose: note)])] : [],

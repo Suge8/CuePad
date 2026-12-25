@@ -251,11 +251,12 @@ final class AppServices {
     }
 
     func resolveSync(_ resolution: SyncResolution) async throws {
-        #if os(iOS)
-        await cueActivity?.invalidate(reason: "resolveSync").value
-        #endif
-        guard resolution == .eraseLocal else { return try await syncing.resolve(resolution) }
-        try await exclusively(.erasing) { try await syncing.resolve(resolution) }
+        try await exclusively(.resolving) {
+            #if os(iOS)
+            await cueActivity?.invalidate(reason: "resolveSync").value
+            #endif
+            try await syncing.resolve(resolution)
+        }
     }
 
     func reportIssue(_ issue: StartupIssue) {
