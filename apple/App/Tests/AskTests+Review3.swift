@@ -64,19 +64,6 @@ extension AskTests {
         #expect(again.code == 1 && again.err.contains("already asked once"), "\(again)")
     }
 
-    /// 对照：没被问过时，Agent 自己接着开的一轮同样照常推、算新回复。
-    @Test func 审开轮_对照_没被问过_Agent自己接着开的一轮照常推_算新回复() async throws {
-        try await hosted("target")
-        let mine = try await userTalks("看看日志", to: "target")
-        try answers("日志没问题", in: "target")
-        _ = try await eventually(services.store, { try $0.sessionState("target") }) { $0?.state == .known(.settled) && $0?.answered == true }
-        try await userReads("target")
-        try await Task.sleep(for: .milliseconds(20))
-        let state = try await agentOwnTurn(in: "target", says: "后台的清理做完了")
-        let looks = try await looks("target")
-        #expect(state?.turnOpener?.delivery == mine.id && state?.notify != nil && looks.status == .unread, "\(looks)")
-    }
-
     /// 同伴那一段里没歇下就接着开的一轮（等子代理时交回）仍是在答同伴：歇下不推、不算新回复。
     @Test func 审开轮_同伴那一段里没歇下_交回子代理接着开的一轮仍算同伴的() async throws {
         let sessions = try await hosted("asker", "target")

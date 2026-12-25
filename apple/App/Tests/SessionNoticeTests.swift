@@ -72,6 +72,29 @@ struct SessionNoticeTests {
 
     // MARK: 早就停下的不当成新的一停
 
+    @Test func 歇着时压缩完又歇下_不算新一轮_不提示也不推_又做完一轮照常提示() async throws {
+        let recorder = recorder()
+        var tracker = SessionAlertTracker()
+        func alerts() async throws -> [AlertKind] {
+            let live = try await live()
+            return tracker.alerts(for: live, cue: nil).map(\.kind)
+        }
+        try await answered("s1", by: recorder)
+        #expect(try await alerts().isEmpty)
+        let settled = try #require(try await store.sessionState("s1"))
+
+        await nextMillisecond()
+        try await recorder.update(sessionID: "s1", state: .compacting)
+        #expect(try await alerts().isEmpty)
+        try await recorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: settled.stateSince, busySince: nil))
+        #expect(try await alerts().isEmpty)
+        #expect(try await store.sessionState("s1")?.notify == nil)
+
+        await nextMillisecond()
+        try await answered("s1", by: recorder)
+        #expect(try await alerts() == [.settled], "两次读取之间开工又做完的一轮也认得出")
+    }
+
     private func cueOnDuty() async throws {
         _ = try await store.updateCueProfile {
             $0.hostID = "mac"
