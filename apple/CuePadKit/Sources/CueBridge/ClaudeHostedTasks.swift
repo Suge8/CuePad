@@ -14,7 +14,7 @@ import Foundation
 ///   - 交回过报告的子代理落定：先跑一轮收它的报告（`origin.kind` 为 peer），带编号的那一轮不调模型（`num_turns` 0），`result` 跟在后面。
 ///   以前装着 CuePad 的钩子时钩子拖慢了这一轮的收尾，通知总在它的 `result` 之后到，所以没露出来。没见过通知并进当前一轮、不再单独跑的；
 ///   你停下这一轮时 Claude Code 连后台子代理一起停、不再为它们跑一轮，它们的通知赶在这一轮的 `result` 之前到（2.1.332 实测），
-///   排着的通知也可能一起取消：所以被停下的那一轮收尾时不再等（`forgetOwed`），不会卡在在跑；
+///   排着的通知也可能一起取消：所以被停下的那一轮收尾时不再等（`stopped`），不会卡在在跑；
 /// - 子代理交回中途结果（报 completed、名下还有后台命令）后，那条命令做完时它以同一 id 再跑：命令的通知先到、清单先变空、它才重新出现，
 ///   这中间它仍算在飞。被停下的不会再跑。
 struct ClaudeHostedTasks {
@@ -56,6 +56,7 @@ struct ClaudeHostedTasks {
         return true
     }
 
-    mutating func forgetOwed() { owed = [:] }
+    /// 被停下的那一轮收尾：不再等谁单独跑一轮，也没有谁会接着跑。
+    mutating func stopped() { (owed, paused, resuming) = ([:], [], []) }
 }
 #endif

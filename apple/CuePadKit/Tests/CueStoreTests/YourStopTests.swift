@@ -14,22 +14,35 @@ import Testing
     recorder = StateRecorder(store: fixture.store, hostID: "mac", timing: clock.timing, bootID: TestBoot.id)
   }
 
-  /// 交给 Cue 全权的会话正在干一句话开的活，他按停止；停下时后台还有活的先进"等子代理"。一分钟后那条停止请求已按期清掉。
-  private func stopped(leaving state: WorkState) async throws {
+  /// 交给 Cue 全权的会话正在干一句话开的活。
+  private func working() async throws {
     let task = try await store.createTask("长跑").id
     _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
     try await recorder.update(sessionID: "x", state: .settled, title: "长跑", hosted: true)
     try await store.bindSession("x", to: task)
     try await store.setTier(.full, of: "x")
     try await speaks()
-    let executor = DeliveryExecutor(store: store, hostID: "mac", timing: clock.timing, onIssue: { Issue.record("\($0)") }) { [recorder] _, _ in
-      _ = try? await recorder.update(sessionID: "x", state: state)
+  }
+
+  private func pressesStop() async throws -> UUID {
+    try await store.requestStop(of: SendTarget(kind: .piSession, name: "长跑", ref: "x"), on: "mac").id
+  }
+
+  /// Mac 办他按下的那次停止；`meanwhile` 是停的这段时间里发生的事。
+  private func handles(_ stop: UUID, meanwhile: @escaping @Sendable () async throws -> Void) async throws {
+    let executor = DeliveryExecutor(store: store, hostID: "mac", timing: clock.timing, onIssue: { Issue.record("\($0)") }) { _, _ in
+      do { try await meanwhile() } catch { Issue.record(error) }
       return .succeeded
     }
     try await executor.start()
-    let stop = try await store.requestStop(of: SendTarget(kind: .piSession, name: "长跑", ref: "x"), on: "mac")
-    try await eventually("停止请求办完") { try await store.deliveryRequest(stop.id)?.status == .known(.succeeded) }
+    try await eventually("停止请求办完") { try await store.deliveryRequest(stop)?.isOpen != true }
     await executor.stop()
+  }
+
+  /// 他按停止；停下时后台还有活的先进"等子代理"。一分钟后那条停止请求已按期清掉。
+  private func stopped(leaving state: WorkState) async throws {
+    try await working()
+    try await handles(try await pressesStop()) { [recorder] in _ = try await recorder.update(sessionID: "x", state: state) }
     clock.advance(.seconds(65))
     try await store.deleteExpiredDeliveries(host: "mac")
   }
@@ -75,6 +88,23 @@ import Testing
     try await settles()
     #expect(try await told() == [])
     try await store.setTier(.full, of: "x")
+    #expect(try await told() == [.settled])
+  }
+
+  @Test func 停止还在办他就重新选了档_以选的为准() async throws {
+    try await working()
+    try await handles(try await pressesStop()) { [store] in try await store.setTier(.full, of: "x") }
+    try await settles()
+    #expect(try await told() == [.settled])
+  }
+
+  @Test func Mac不在线时按的停止过期了_不算到后来换的那件活上() async throws {
+    try await working()
+    let stop = try await pressesStop()
+    try await speaks()
+    clock.advance(.seconds(3600))
+    try await handles(stop) { Issue.record("过期的不该执行") }
+    try await settles()
     #expect(try await told() == [.settled])
   }
 

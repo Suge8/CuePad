@@ -215,7 +215,8 @@ final class ClaudeHostedSession: SessionLink {
         askCompactAt()
         let stopped = turns.stopping
         if stopped {
-            tasks.forgetOwed()
+            tasks.stopped()
+            turns.facts.inFlight = tasks.inFlight
             // 被停下的一轮不一定标出错（那时 `ClaudeStream` 才清掉正在说的话）
             emit(.speaking(nil))
         }

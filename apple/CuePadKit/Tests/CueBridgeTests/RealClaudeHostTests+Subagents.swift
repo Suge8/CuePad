@@ -60,7 +60,6 @@ extension RealClaudeHostTests {
             try testbed.startConnected()
             let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
             let main = testbed.model.gate(), sub = testbed.model.gate()
-            testbed.on("AFTER-STOP", .say("NEXT"))
             testbed.on("MAIN-ASK") { request in
                 if request.step == 0 { return .call("Agent", ["subagent_type": "general-purpose", "run_in_background": true, "description": "toucher", "prompt": "SUBTASK-TOUCH"]) }
                 return request.results.last?.contains("Auto mode is unavailable") == true ? .say("REFUSED") : .held(main, then: .say("LAUNCHED"))
@@ -72,11 +71,35 @@ extension RealClaudeHostTests {
             try await main.reached()
             try await testbed.bridge.abort(id)
             try await eventually("歇下，不留题") { testbed.bridge.session(id: id).map { $0.state == .settled && $0.question == nil } == true }
-            try await testbed.bridge.send(SessionMessage(text: "AFTER-STOP"), to: id)
-            try await eventually("下一句照常") {
-                testbed.bridge.session(id: id)?.state == .settled
-                    && (try? testbed.transcript(testbed.bridge.session(id: id)?.sessionFile))?.recap.lastReply?.contains("NEXT") == true
-            }
+            try await takesTheNextMessage(testbed, id)
+        }
+    }
+
+    /// 审查（12-25）：后台子代理先交回过一份、名下的命令还在跑，主会话又在跑一轮时按停止。它不会再跑了却一直算在飞，会话此后回回停在等子代理。
+    @Test func stoppingAfterASubagentReportedEarlySettlesAndTakesTheNextMessage() async throws {
+        try await ClaudeTestbed.run(settings: ClaudeTestbed.backgroundSettings) { testbed in
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            let busy = testbed.model.gate()
+            testbed.on("BUSY-TURN") { $0.step == 0 ? .call("Bash", ["command": "true", "description": "noop"]) : .held(busy, then: .say("BUSY")) }
+            testbed.playEarlyReport()
+            try await testbed.bridge.send(SessionMessage(text: ClaudeTestbed.earlyReport), to: id)
+            try await testbed.reportedEarly(id)
+            try await testbed.bridge.send(SessionMessage(text: "BUSY-TURN"), to: id)
+            try await busy.reached()
+            try await testbed.bridge.abort(id)
+            try testbed.finishNested()
+            try await eventually("命令做完就歇下") { testbed.bridge.session(id: id)?.state == .settled }
+            try await takesTheNextMessage(testbed, id)
+        }
+    }
+
+    private func takesTheNextMessage(_ testbed: ClaudeTestbed, _ id: Session.ID) async throws {
+        testbed.on("AFTER-STOP", .say("NEXT"))
+        try await testbed.bridge.send(SessionMessage(text: "AFTER-STOP"), to: id)
+        try await eventually("下一句照常") {
+            testbed.bridge.session(id: id)?.state == .settled
+                && (try? testbed.transcript(testbed.bridge.session(id: id)?.sessionFile))?.recap.lastReply?.contains("NEXT") == true
         }
     }
 
