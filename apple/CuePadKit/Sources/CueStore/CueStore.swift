@@ -21,6 +21,7 @@ public actor CueStore {
   public static let hostEnvironmentKey = "CUEPAD_HOST"
   var readExpiry: Date?
   var readScopes: [Table: [RowScope]]?
+  var readAfter: EarlierRead?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
   private(set) var syncGeneration = 0
   private(set) var syncDeltas: [(generation: Int, delta: PendingSync?)] = []
@@ -126,8 +127,8 @@ public actor CueStore {
     if host != nil, !changed.isDisjoint(with: [.cards, .projects, .deliveryRequests]) {
       Self.logged("本机别的进程改了库之后没判成会话要不要休眠") { try write { try settleHostedSessions() } }
     }
-    let (commit, subscribers) = subscriptions.committed(changed)
-    subscriptions.wake(subscribers, at: commit)
+    let (commit, subscribers) = subscriptions.committed(changed, nil)
+    subscriptions.wake(subscribers.map(\.token), at: commit)
     if !changed.isDisjoint(with: Table.synced) {
       syncChanged(nil, in: changed, urgent: changed.contains { if case .gathered = Table.live[$0] { false } else { Table.live[$0] != nil } })
     }
@@ -142,11 +143,11 @@ public actor CueStore {
       try collectSettledConflictCopies()
       try reconcileTaskSessionEvents()
       return value
-    }
+    } landing: { subscriptions.landing($0) }
     let tables = Set(changes.tables.compactMap(Table.init(rawValue:)))
     if !tables.isEmpty {
-      let (commit, subscribers) = subscriptions.committed(tables)
-      subscriptions.wake(subscribers.filter { touches(tables, changes, reading: $0.reads, scopes: $0.scopes) }, at: commit)
+      let (commit, subscribers) = subscriptions.committed(tables, changes)
+      subscriptions.wake(subscribers.filter { touches(tables, changes, reading: $0.reads, scopes: $0.scopes) }.map(\.token), at: commit)
       for table in tables { ChangeNotification.post(notificationNames[table]!) }
     }
     if !tables.isDisjoint(with: Table.synced) || tables.contains(.syncRecords) {

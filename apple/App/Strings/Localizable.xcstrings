@@ -3449,18 +3449,18 @@
       },
       "shouldTranslate" : false
     },
-    "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。" : {
+    "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家能用的 Agent 来做。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad has no model of its own. %@ and your tasks run on a coding agent you’re signed in to on this Mac."
+            "value" : "CuePad has no model of its own. %@ and your tasks run on a coding agent that’s ready on this Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家登录好的 Agent 来做。"
+            "value" : "CuePad 不带模型：%@ 和你的任务都借这台 Mac 上一家能用的 Agent 来做。"
           }
         }
       }
@@ -6327,6 +6327,22 @@
         }
       }
     },
+    "任务改了，以这一版为准：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The task changed. Go by this version:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任务改了，以这一版为准："
+          }
+        }
+      }
+    },
     "任务最多 %lld 级（任务 → 子任务）" : {
       "localizations" : {
         "en" : {
@@ -6447,6 +6463,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会并进来"
+          }
+        }
+      }
+    },
+    "会打断这一轮，以改过的正文接着做" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupts this turn and continues from the edited task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会打断这一轮，以改过的正文接着做"
           }
         }
       }
@@ -6607,6 +6639,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话休眠了"
+          }
+        }
+      }
+    },
+    "会话停下来不再提示你，留给你回的也不再推到手机" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won’t be notified when sessions stop, here or on your iPhone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话停下来不再提示你，留给你回的也不再推到手机"
           }
         }
       }
@@ -7336,7 +7384,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Build a Pomodoro page and send a screenshot"
+            "value" : "Build a Pomodoro page"
           }
         },
         "zh-Hans" : {
@@ -15039,6 +15087,22 @@
         }
       }
     },
+    "把改过的正文告诉 Agent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends the edited task to the agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把改过的正文告诉 Agent"
+          }
+        }
+      }
+    },
     "把最近日志发到 Mac" : {
       "localizations" : {
         "en" : {
@@ -15939,6 +16003,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改动"
+          }
+        }
+      }
+    },
+    "改动还没告诉 Agent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edits not sent to the agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改动还没告诉 Agent"
           }
         }
       }
@@ -17927,22 +18007,6 @@
         }
       }
     },
-    "检查中…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查中…"
-          }
-        }
-      }
-    },
     "检查更新没成功：%@" : {
       "localizations" : {
         "en" : {
@@ -19052,7 +19116,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compare three note apps in a one-page summary"
+            "value" : "Compare three note apps"
           }
         },
         "zh-Hans" : {
@@ -19619,6 +19683,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没登录"
+          }
+        }
+      }
+    },
+    "没登录 %@，用的是它的免费模型，内容可能被用来改进模型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in to %@, so it uses a free model. Your content may be used to improve it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没登录 %@，用的是它的免费模型，内容可能被用来改进模型"
           }
         }
       }
@@ -20675,22 +20755,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留给你 %@"
-          }
-        }
-      }
-    },
-    "留给你回的会话不再推到手机" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions left for you stopped reaching your iPhone"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "留给你回的会话不再推到手机"
           }
         }
       }
@@ -22183,6 +22247,22 @@
         }
       }
     },
+    "能选几项，选好在下面发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose any that apply, then send below"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能选几项，选好在下面发送"
+          }
+        }
+      }
+    },
     "自动更新" : {
       "localizations" : {
         "en" : {
@@ -22664,7 +22744,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Have %@ compare three note apps"
+            "value" : "Have %@ compare note apps"
           }
         },
         "zh-Hans" : {

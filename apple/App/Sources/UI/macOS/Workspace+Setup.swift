@@ -20,7 +20,9 @@ extension Workspace {
         case .runs: return .none
         case .waiting(let why): return .waiting(why)
         case .open:
-            return here.kinds.isEmpty ? .needsAgent : .enable
+            if !here.kinds.isEmpty { return .enable }
+            let testing = AgentKind.allCases.contains { setupStep($0, here: here) == .checking }
+            return testing ? .waiting(String(localized: "正在检测 Agent…")) : .needsAgent
         }
     }
 
@@ -29,13 +31,14 @@ extension Workspace {
         let needsAgent = setupCue(here: here) == .needsAgent
         let rows = AgentKind.allCases.compactMap { kind in
             setupStep(kind, here: here).map { SetupRow(kind: kind, step: $0) }
-        }.filter { $0.step.isActionable || needsAgent }
+        }.filter { $0.step.isShown || needsAgent }
         return rows.enumerated().sorted { ($0.element.step.stage, $0.offset) < ($1.element.step.stage, $1.offset) }.map(\.element)
     }
 
-    /// 这台 Mac 上这一家下一步要做什么：接入面板的行与设置页的圆钮读同一份
+    /// 上次记下的；设置页的圆钮读它，接入面板读这次测出来的（`AgentIntegrations.found`）
     var localSetup: MacAgents { localAgents ?? MacAgents(hostID: services.hostID, agents: [], modifiedAt: .distantPast) }
 
+    /// 这台 Mac 上这一家下一步要做什么
     func setupStep(_ kind: AgentKind, here: MacAgents) -> SetupStep? {
         let agents = services.agents
         var failure: String?
@@ -48,13 +51,13 @@ extension Workspace {
         guard let status = agents.status(kind) else { return .checking }
         guard status.isAvailable else { return status.lacking.map(SetupStep.needs) ?? .install(failure) }
         let problem = here.problem(kind)
-        if problem == .notLoggedIn { return .logIn(failure) }
-        if services.connectableAgents.contains(kind) {
-            return problem.flatMap { $0 == .notInstalled ? nil : .unusable($0.description) } ?? .connect
-        }
+        let connectable = services.connectableAgents.contains(kind)
         switch problem {
-        case nil, .notInstalled?: return failure.map(SetupStep.problem) ?? (here.kinds.contains(kind) ? nil : .checking)
-        case let reason?: return .problem(reason.description)
+        case .notLoggedIn?: return .logIn(failure)
+        case .other(let why)?: return connectable ? .unusable(why.text) : .problem(why.text)
+        case nil where here.kinds.contains(kind): return connectable ? .connect : failure.map(SetupStep.problem)
+        // 没测过，或装好了、手上的还是装之前那次的
+        case nil, .notInstalled?: return failure.map(SetupStep.problem) ?? .checking
         }
     }
 
@@ -80,6 +83,15 @@ extension Workspace {
 
     func recheckAgents() async {
         do { try await services.macAgents.record(redetecting: true) } catch { fail(error) }
+    }
+
+    func finishDetecting() async {
+        do { try await services.macAgents.finish() } catch { fail(error) }
+    }
+
+    func retryAgent(_ kind: AgentKind) async {
+        services.agents.forget(kind)
+        await recheckAgents()
     }
 
     func setUp(connecting kinds: [AgentKind], enablingCue: Bool) async -> SetupFailures {
@@ -153,9 +165,10 @@ enum SetupStep: Equatable {
         }
     }
 
-    var isActionable: Bool {
+    /// 已经有一家能用时还摆不摆：没装的收掉，还在测的留着
+    var isShown: Bool {
         switch self {
-        case .connect, .unusable, .logIn, .loggingIn, .installing: true
+        case .checking, .connect, .unusable, .logIn, .loggingIn, .installing: true
         default: false
         }
     }

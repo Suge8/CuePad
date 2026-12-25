@@ -36,7 +36,7 @@ struct BubbleFooter: View {
             #endif
             ZStack(alignment: .leading) {
                 switch stage {
-                case .agent(let leaf)?: AgentStrip(leaf: leaf).transition(.handOff)
+                case .agent(let leaf)?: AgentStrip(leaf: leaf, untold: data.untold.contains(focus.id) ? focus : nil, editing: editing).transition(.handOff)
                 case .launching(let kind)?: LaunchStrip(kind: kind).transition(.handOff)
                 case .start(let leaf, let editing)?: StartBar(leaf: leaf, editing: editing).transition(.handOff)
                 case nil: EmptyView()
@@ -77,9 +77,13 @@ private struct LaunchStrip: View {
 
 private struct AgentStrip: View {
     let leaf: Card
+    /// 正在看的这张卡，正文改过、Agent 还不知道时才有。
+    let untold: Card?
+    let editing: CardEditing?
     @Environment(Workspace.self) private var workspace
     private var agents: AgentLinks { workspace.agentLinks }
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let item = agents.items[leaf.id] {
@@ -90,29 +94,50 @@ private struct AgentStrip: View {
             #endif
             let shown = workspace.shown(state, talk: item.talk)
             let look = TaskAgentLook(shown, line: SessionProgress.note(of: state, failure: shown.undelivered?.text))
-            Button { workspace.openSession(state.id, sessionID: state.sessionID) } label: { strip(look, shown: shown, session: state) }
-                .buttonStyle(PressStyle(.wide))
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("打开会话")
+            // 它在等一句回答时先回答：这时说别的它不收
+            let tells = untold != nil && shown.status != .asking && shown.status != .cueAsking
+            let hint: LocalizedStringResource = state.runtimeState.known?.isTurnRunning == true ? "会打断这一轮，以改过的正文接着做" : "把改过的正文告诉 Agent"
+            HStack(spacing: 0) {
+                Button { workspace.openSession(state.id, sessionID: state.sessionID) } label: { strip(look, shown: shown, session: state, tells: tells) }
+                    .buttonStyle(PressStyle(.wide))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("打开会话")
+                if tells, let untold {
+                    Button { tell(untold, state) } label: { Text("发送").modifier(ControlSurface(kind: .primary, size: .compact)) }
+                        .buttonStyle(PressStyle(.button))
+                        .accessibilityHint(hint).help(Text(hint))
+                        .padding(.trailing, Spacing.item)
+                        .transition(Motion.pop(reduceMotion: reduceMotion))
+                }
+            }
+            .animation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: tells)
         }
     }
 
-    private func strip(_ look: TaskAgentLook, shown: SessionShown, session: SessionState) -> some View {
+    private func tell(_ card: Card, _ session: SessionState) {
+        let workspace = workspace, editing = editing, leaf = leaf
+        Task {
+            do { workspace.tellChange(of: try await editing?.flushed() ?? card, to: session, card: leaf.id) } catch { workspace.fail(error) }
+        }
+    }
+
+    private func strip(_ look: TaskAgentLook, shown: SessionShown, session: SessionState, tells: Bool) -> some View {
         BubbleStrip(mark: session.agent.known?.mark.image ?? Image(.terminal), markLabel: session.agentMark) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(spacing: Spacing.glyph) {
                     StateDot(shown: shown, side: BubbleMetrics.dot).relaySpot(session: session.sessionID, row: .task)
                     Text(look.title).font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
                 }
-                if let handoff = workspace.handoff(of: session, shown: shown) {
+                if tells {
+                    Text("改动还没告诉 Agent").font(BubbleMetrics.meta).foregroundStyle(palette.ink2).lineLimit(2)
+                } else if let handoff = workspace.handoff(of: session, shown: shown) {
                     HandoffLine(handoff: handoff).font(BubbleMetrics.meta).foregroundStyle(palette.ink2)
                 } else if let note = look.note {
                     Text(note).font(BubbleMetrics.meta).foregroundStyle(palette.ink2).lineLimit(2)
                 }
             }
         } trailing: {
-            Text("去会话")
-                .modifier(ControlSurface(kind: shown.needsYou ? .primary : .secondary, size: .compact))
+            if !tells { Text("去会话").modifier(ControlSurface(kind: shown.needsYou ? .primary : .secondary, size: .compact)) }
         }
     }
 }

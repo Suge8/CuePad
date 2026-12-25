@@ -12,7 +12,7 @@ import OSLog
 /// Plan 模式提问有两种：
 /// - 不挡着这一轮的（`request_user_input_async`，0.162 起 Plan 模式的默认，gpt-6 一档才有）：问题是一条 `delivery` 为 async 的 `agentMessage`，
 ///   Codex 登记了就接着做事、睡着等或歇下，你的下一句话就是答案：显示成等你回答，从 CuePad 作答就是对它说这句话（`deliver`），你说了下一句就收起。
-/// - 挡着这一轮的（`request_user_input`）经 `item/tool/requestUserInput` 发来，只有一个问题时能从 CuePad 答。
+/// - 挡着这一轮的（`request_user_input`）经 `item/tool/requestUserInput` 发来，一次问几个就逐题问，都答完一起交回（`AgentAsk.inOrder`）。
 @MainActor
 public final class CodexRuntime: AgentRuntime, SessionLink {
     static let log = Logger(subsystem: AppIdentity.id, category: "codex")

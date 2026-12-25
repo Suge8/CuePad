@@ -85,6 +85,18 @@ extension RealOpenCodeTests {
         }
     }
 
+    @Test func aSessionOpenedWithOnlyAThinkingLevelRunsOnTheDefaultModelAtThatLevel() async throws {
+        try await withOpenCode { sandbox, store, bridge, runtime in
+            let id = try await runtime.open(in: sandbox.work, launchToken: "token-level", name: nil, model: nil, thinking: .high)
+            try await bridge.send(SessionMessage(text: "Reply with exactly the word LEVEL."), to: id)
+            try await eventually("用默认模型、按给的强度答完") {
+                guard let live = session(bridge), live.state == .settled else { return false }
+                return try await replies(store, live.sessionID).last?.contains("LEVEL") == true
+            }
+            #expect(session(bridge)?.model?.key == openCodeTestModel && session(bridge)?.thinking == .known(.high))
+        }
+    }
+
     @Test func aSessionWhoseModelCannotBeSetIsNotLeftInTheService() async throws {
         try await withOpenCode { sandbox, store, bridge, runtime in
             await #expect(throws: BridgeError.unknownModel(.opencode)) {
@@ -140,6 +152,23 @@ extension RealOpenCodeTests {
                     let reply = try await replies(store, opened.sessionID).last
                     return session(bridge)?.state == .settled && reply == expected
                 }
+            }
+
+            // 一次问两题、第二题能选几项：逐题问，都答完一起交回
+            let both: [[String: any Sendable]] = [
+                ["header": "Color", "question": "Which color?", "options": ["Red", "Blue"].map { ["label": $0, "description": $0] }],
+                ["header": "Extras", "question": "Which extras?", "multiple": true, "options": ["Images", "Tables", "Charts"].map { ["label": $0, "description": $0] }],
+            ]
+            sandbox.model.on("Ask the color and the extras") { $0.step == 0 ? .call("question", ["questions": both]) : .say($0.results.last ?? "NO ANSWER") }
+            try await bridge.send(SessionMessage(text: "Ask the color and the extras"), to: id)
+            try await eventually("问第一题") { session(bridge)?.question?.text.contains("Which color?") == true }
+            try await bridge.answer(.option("Blue"), to: try #require(session(bridge)?.question?.promptID), in: id)
+            let extras = try #require(session(bridge)?.question)
+            #expect(extras.text.contains("Which extras?") && extras.multiple == true && extras.options == ["Images", "Tables", "Charts"], "\(extras)")
+            try await bridge.answer(.options(["Images", "Charts", "Maps"]), to: try #require(extras.promptID), in: id)
+            try await eventually("两题的答案都拿到，歇下") {
+                let reply = try await replies(store, opened.sessionID).last ?? ""
+                return session(bridge)?.state == .settled && reply.contains(#"="Blue""#) && reply.contains(#"="Images, Charts, Maps""#)
             }
 
             try await bridge.end(id)

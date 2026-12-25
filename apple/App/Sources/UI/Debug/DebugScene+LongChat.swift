@@ -4,7 +4,7 @@ import Foundation
 
 extension DebugScene {
     static let longChat = "marathon"
-    private static let longChatRounds = 300
+    private static let longChatRounds = (args.longChatMessages ?? 600) / 2
 
     static func seedLongChat(_ store: CueStore, project: UUID?) async throws {
         _ = try await demoRecorder(store).update(
@@ -12,7 +12,7 @@ extension DebugScene {
         let start = Date.now.addingTimeInterval(-Double(longChatRounds) * 240)
         let turns = (0..<longChatRounds).map { round in
             let asked = start.addingTimeInterval(Double(round) * 240)
-            return ChatTurn(you: longChatPrompt(round), pi: longChatReply(round), tools: nil, asked: asked, answered: asked.addingTimeInterval(60))
+            return ChatTurn(you: longChatPrompt(round), pi: longChatReply(round), tools: longChatTools(round), asked: asked, answered: asked.addingTimeInterval(60))
         }
         try await writeChat(longChat, turns, store: store)
     }
@@ -56,6 +56,21 @@ extension DebugScene {
             try await set(.settled, agents: [SubagentState(name: "helper-\(round)", role: String(localized: "工程师", table: "Demo"), phase: .known(.done), startedAt: you.at, settledAt: .now)])
             await Task.wait(for: .seconds(1))
         }
+    }
+
+    private static func longChatTools(_ round: Int) -> ChatMessage.Tools {
+        var tools = ChatMessage.Tools()
+        for step in 0..<(4 + round % 9) {
+            var item = switch step % 4 {
+            case 0: ChatMessage.Tools.Item(kind: .said, target: String(localized: "看一下第 \(step) 步的输出", table: "Demo"))
+            case 1: ChatMessage.Tools.Item(kind: .read, target: "Sources/Module\(round % 40)/File\(step).swift")
+            case 2: ChatMessage.Tools.Item(kind: .edit, target: "Sources/Module\(round % 40)/File\(step).swift", added: step * 7, removed: step)
+            default: ChatMessage.Tools.Item(kind: .command, target: "pnpm test -- --run case\(step)")
+            }
+            if item.kind != .said { item.calls = ["marathon-\(round)-\(step)"] }
+            tools.record(item)
+        }
+        return tools
     }
 
     static func longChatPrompt(_ round: Int) -> String {

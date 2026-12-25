@@ -194,7 +194,7 @@ private struct ChatSegment: View, Equatable {
                 actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
             ReplyBlock(
-                id: entry.id, text: entry.text, took: entry.took, tools: entry.tools, session: session, notes: notes.filter { $0.entry == entry.id },
+                id: entry.id, text: entry.text, took: entry.took.map(SessionClock.duration), tools: entry.tools?.value, session: session, notes: notes.filter { $0.entry == entry.id },
                 newest: entry.id == newest, bar: bars[entry.id], fadesIn: !swapsInPlace)
         case .notice(let notice) where notice.changesContext:
             ContextBoundary(title: notice.label, highlighted: entry.id == highlight)
@@ -340,11 +340,14 @@ struct QuestionDock: View {
     let session: SessionState
     /// 这一页最近答掉的那一问（`WaitAnswer`）：页（`SessionDock`）记着，一轮做完、他自己说了话就清掉
     @Binding var answered: String?
+    /// 能选几项的那一问里选好的几项
+    @Binding var picks: [String]
+    let submit: () -> Void
 
     var body: some View {
         DockedCard(session.runtimeState == .known(.waitingForUser) ? session : nil) { asked in
             if let question = asked.answerableQuestion {
-                WaitAnswer(session: asked, question: question, answered: $answered).id(question.promptID)
+                WaitAnswer(session: asked, question: question, answered: $answered, picks: $picks, submit: submit).id(question.promptID)
             } else {
                 Callout(.asking, text: asked.question?.displayText ?? asked.detail ?? "", docked: true)
             }

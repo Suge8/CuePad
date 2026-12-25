@@ -120,13 +120,15 @@ enum PiWire {
             try field(.name, String.self) { $0.name = $1 }
             try field(.firstMessage, String.self) { $0.firstMessage = $1 }
             try field(.question, WireQuestion.self) { $0.question = $1?.question }
-            try field(.subagents, [WireSubagent].self) { session, roster in
-                session.subagents = Self.stamped(roster?.map(\.subagent) ?? [], since: session.subagents, at: Date())
-            }
             try field(.model, ModelOption.self) { $0.model = $1 }
             try field(.thinking, Open<ThinkingLevel>.self) { $0.thinking = $1 }
             try field(.fast, Bool.self) { $0.fast = $1 }
             try field(.models, [ModelOption].self) { $0.availableModels = $1 ?? [] }
+            // 排在模型清单后面：子代理只报模型的引用，名字从清单里取
+            try field(.subagents, [WireSubagent].self) { session, roster in
+                let names = Dictionary(session.availableModels.map { (AgentKind.pi.modelRef($0.key), $0.name) }) { first, _ in first }
+                session.subagents = Self.stamped(roster?.map { $0.subagent(names) } ?? [], since: session.subagents, at: Date())
+            }
             try field(.proofs, [PiProof].self) { $0.proofs = $1 ?? [] }
             try field(.context, ContextUsage.self) { $0.context = $1 }
             try field(.commands, [WireCommand].self) { $0.commands = $1?.map(\.command) ?? [] }
@@ -166,11 +168,11 @@ enum PiWire {
         var settledAt: Double?
         var model: String?
 
-        var subagent: SubagentState {
+        func subagent(_ names: [String: String]) -> SubagentState {
             func date(_ milliseconds: Double?) -> Date? { milliseconds.map { Date(timeIntervalSince1970: $0 / 1000) } }
             return SubagentState(
                 name: name, role: role, phase: Open(rawValue: state), action: action, startedAt: date(startedAt), settledAt: date(settledAt),
-                model: model)
+                model: model.map { names[$0] ?? $0 })
         }
     }
 
@@ -309,6 +311,7 @@ enum PiWire {
         switch answer {
         case .option(let value), .text(let value): try encodeLine(AnswerCommand(id: id, promptId: promptID, value: value))
         case .confirmed(let value): try encodeLine(AnswerCommand(id: id, promptId: promptID, value: value))
+        case .options: throw BridgeError.rejected(.badAnswer) // Pi 的选择框只选一项
         }
     }
 

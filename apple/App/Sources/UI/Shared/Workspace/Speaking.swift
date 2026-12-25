@@ -18,9 +18,11 @@ extension Workspace {
         }, restore: { sent in box.wrappedValue = sent.followed(by: box.wrappedValue, keeping: kept) })
     }
 
-    /// 回复框里的答案答的是哪一问（`promptID`）；会话问的已经换了，这句不发、退回框里，`moved` 拿到现在的这一问（没在问是 nil）。
+    /// 回复框里的答案答的是哪一问（`promptID`），那一问能选几项时连同选好的几项（`picks`）；会话问的已经换了，这句不发、退回框里，
+    /// `moved` 拿到现在的这一问（没在问是 nil）。
     struct Answering {
         let promptID: String?
+        var picks: [String] = []
         let moved: (Question?) -> Void
     }
 
@@ -92,7 +94,7 @@ extension Workspace {
         return services.sendOrder.enqueue(listener.orderKey) { [self] in
             let (sent, body) = await taking()
             do {
-                try await services.recordSpeech(body, to: listener, as: id, answering: answering?.promptID)
+                try await services.recordSpeech(body, to: listener, as: id, answering: answering?.promptID, picks: answering?.picks ?? [])
                 if listener.says { releaseWhenGone(id) }
                 #if os(iOS)
                 await services.alerts?.askForReply()

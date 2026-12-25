@@ -58,7 +58,7 @@ enum TextFloor {
             switch block.content {
             case .paragraph(let text), .heading(_, let text): prose(text, lead: block.textIndent)
             case .quote(let text): prose(text, lead: block.textIndent + "▎ ")
-            case .code(let code): code.split(separator: "\n", omittingEmptySubsequences: false).map { .code(Font.code.width(of: block.textIndent + String($0))) }
+            case .code(let code): code.split(separator: "\n", omittingEmptySubsequences: false).map { .code(Font.code.width(of: String($0))) }
             case .table(let table): [.block(CGFloat(table.rows.count + 1) * (16 + Font.code.size))]
             case .rule: [.prose(0)]
             }

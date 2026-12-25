@@ -13,21 +13,24 @@ public struct Question: Sendable, Equatable, StoredJSON {
   public var options: [String]
   /// 选择题也能自己填（Agent 本身就给"其他"的：Claude Code 的提问、Codex 带 `isOther` 的、OpenCode 带 `custom` 的）
   public var allowsOther: Bool
+  /// 选择题能选几项、再一起交；只能选一项的是 nil，存下的 JSON 里不出这一项（同 `behind`）
+  public var multiple: Bool?
   /// 这一问后面还排着几问（Agent 并行调工具时一次来几条批准，一条条问）；没有排着的是 nil，存下的 JSON 里不出这一项，
   /// 不认得它的旧版本照旧读得出这一问
   public var behind: Int?
 
-  public init(promptID: String?, kind: Open<QuestionKind>, text: String, options: [String] = [], allowsOther: Bool = false) {
+  public init(promptID: String?, kind: Open<QuestionKind>, text: String, options: [String] = [], allowsOther: Bool = false, multiple: Bool = false) {
     self.promptID = promptID
     self.kind = kind
     self.text = text
     var seen: Set<String> = []
     self.options = options.filter { seen.insert($0).inserted }
     self.allowsOther = allowsOther
+    self.multiple = multiple ? true : nil
   }
 
-  public init(promptID: String?, kind: QuestionKind, text: String, options: [String] = [], allowsOther: Bool = false) {
-    self.init(promptID: promptID, kind: .known(kind), text: text, options: options, allowsOther: allowsOther)
+  public init(promptID: String?, kind: QuestionKind, text: String, options: [String] = [], allowsOther: Bool = false, multiple: Bool = false) {
+    self.init(promptID: promptID, kind: .known(kind), text: text, options: options, allowsOther: allowsOther, multiple: multiple)
   }
 
   public var isAnswerable: Bool { promptID != nil && kind.known != nil }
@@ -94,6 +97,7 @@ public struct PiProof: Sendable, Equatable, Decodable {
 /// 会话可选的一个模型：标识、显示名，它支持的思考强度（不支持思考的只有 `off`；不认识的新强度读出时丢掉），以及能不能看图
 /// （`nil` 是 Agent 没报，当作能）。`supportsFast` 与思考档同由运行时上报：Codex 读 `serviceTiers`，Pi 看模型的 Responses API；
 /// 从 CuePad 切到不支持的模型会关闭 fast。Claude Code 的现有控制通道未确认能可靠切换，OpenCode 与 Grok Build 本次不接。
+/// `resolved` 是别名此刻指的完整 id（Claude Code 的 `sonnet` 报 `claude-sonnet-…`，会话文件里记的是后者），按它认回来（`option(_:)`）。
 /// JSON 里 provider、id 与 name 平铺，强度叫 `thinking`、看图叫 `images`。
 public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
   public var key: ModelKey
@@ -102,20 +106,22 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
   public var acceptsImages: Bool?
   public var account: ModelAccount?
   public var supportsFast: Bool
+  public var resolved: String?
   public var id: ModelKey { key }
 
-  public init(key: ModelKey, name: String, thinkingLevels: [ThinkingLevel], acceptsImages: Bool? = nil, account: ModelAccount? = nil, supportsFast: Bool = false) {
+  public init(key: ModelKey, name: String, thinkingLevels: [ThinkingLevel], acceptsImages: Bool? = nil, account: ModelAccount? = nil, supportsFast: Bool = false, resolved: String? = nil) {
     self.key = key
     self.name = name
     self.thinkingLevels = thinkingLevels
     self.acceptsImages = acceptsImages
     self.account = account
     self.supportsFast = supportsFast
+    self.resolved = resolved
   }
 
   private enum CodingKeys: String, CodingKey {
     case provider, id, name
-    case thinking, images, account, supportsFast
+    case thinking, images, account, supportsFast, resolved
   }
 
   public init(from decoder: any Decoder) throws {
@@ -125,7 +131,7 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
       name: try c.decode(String.self, forKey: .name),
       thinkingLevels: try c.decode([String].self, forKey: .thinking).compactMap(ThinkingLevel.init(rawValue:)),
       acceptsImages: try c.decodeIfPresent(Bool.self, forKey: .images), account: try c.decodeIfPresent(ModelAccount.self, forKey: .account),
-      supportsFast: try c.decodeIfPresent(Bool.self, forKey: .supportsFast) ?? false)
+      supportsFast: try c.decodeIfPresent(Bool.self, forKey: .supportsFast) ?? false, resolved: try c.decodeIfPresent(String.self, forKey: .resolved))
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -137,6 +143,14 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
     try c.encodeIfPresent(acceptsImages, forKey: .images)
     try c.encodeIfPresent(account, forKey: .account)
     if supportsFast { try c.encode(true, forKey: .supportsFast) }
+    try c.encodeIfPresent(resolved, forKey: .resolved)
+  }
+}
+
+extension [ModelOption] {
+  /// 清单里的这个模型：先按 id，再按别名指的完整 id。
+  public func option(_ key: ModelKey) -> ModelOption? {
+    first { $0.key == key } ?? first { $0.key.provider == key.provider && $0.resolved == key.id }
   }
 }
 

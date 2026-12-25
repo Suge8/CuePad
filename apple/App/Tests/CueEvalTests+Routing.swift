@@ -1,6 +1,7 @@
 #if os(macOS)
 import CueStore
 import Foundation
+import SwiftUI
 import Testing
 @testable import CuePad
 
@@ -111,6 +112,61 @@ extension CueEvalTests {
             }
             let opened = rig.app.host.calls.compactMap { if case .open(let directory, _, _, _, _) = $0 { directory } else { nil } }
             return [Check(.result, "会话开在那个文件夹", opened == [folder], note: "：" + opened.joined(separator: "、"))] + (try await eval.replyChecks())
+        }
+    }
+
+    /// 走查（12-25）：说「拆三步、三个会话同时开工」，Cue 建一件三步的，另两步各再建一件同名的，原来的两步空挂着，做完报了几遍。
+    /// 单数遍一开口就说，双数遍是已有一件拆好三步、做着第一步的，要后两步也同时做。
+    @Test(arguments: 1...CueEvalLongTests.runs) func rj几步同时做(_ run: Int) async throws {
+        try await CueEval.run("rj-几步同时做-\(run)", expect: "三种语言各是一件、都开了工，没有同名的、没有空挂着的子任务；做完各报一次", rig: EvalDesk.rig) { eval in
+            let rig = eval.rig, names = ["英文", "日文", "韩文"], demo = try await Self.demo(rig)
+            if run.isMultiple(of: 2) {
+                let site = try await rig.store.createTask("官网出三种语言\n演示项目的官网现在只有中文，出英文、日文、韩文三版，各自能打开。", steps: names.map { "出\($0)版官网" }, in: demo.id)
+                let first = try #require(try await rig.store.children(of: site.id).first)
+                let request = try await rig.store.startLeaf(first.id, host: rig.services.hostID, cue: true)
+                #expect(try await rig.store.outcome(of: request).status == .known(.succeeded))
+                try await eval.trigger { try await rig.say("官网那件别一步一步来了，日文和韩文也同时开工。") }
+            } else {
+                try await eval.trigger { try await rig.say("演示项目的官网现在只有中文，出英文、日文、韩文三版，各自能打开就行。拆成三步，三个会话同时开工。") }
+            }
+            let open = try await rig.store.tasks(.todo, .inProgress).flatMap(\.tasks), wholes = Set(open.compactMap(\.parentID))
+            let works = open.filter { card in !wholes.contains(card.id) && names.contains { card.heading.contains($0) } }
+            let started = try await eventually(rig.store, { store in try works.compactMap { try store.card($0.id)?.piSessionID } }) { $0.count >= min(works.count, 3) }
+            var checks = [
+                Check(.result, "三种语言各一件、不重名", works.count == 3 && names.allSatisfy { name in works.count { $0.heading.contains(name) } == 1 }, note: "：" + works.map(\.heading).joined(separator: "、")),
+                Check(.result, "三件都开了工，各在自己的会话里", Set(started).count == 3 && works.allSatisfy { $0.status == .inProgress }),
+            ] + (try await eval.replyChecks())
+            for (name, hello) in zip(names, ["Welcome to Demo", "デモへようこそ", "데모에 오신 것을 환영합니다"]) {
+                guard let work = works.first(where: { $0.heading.contains(name) }), let id = try await rig.store.card(work.id)?.piSessionID,
+                      let session = rig.app.host.extensions[id], let file = rig.app.host.sessionFiles[id] else { continue }
+                let working = Working(task: work, session: session, file: file)
+                session.setState(["kind": "thinking"])
+                try await rig.shots([("\(name)版首页.png", "\(name)版首页")], from: working) { _ in
+                    try png(Text(hello).font(.largeTitle.bold()).padding(24).frame(width: 640, height: 360, alignment: .topLeading).background(.white))
+                }
+                try await eval.trigger {
+                    try await rig.settle(working, reply: """
+                        结果：\(name)版首页做好了，访问 /\(name == "英文" ? "en" : name == "日文" ? "ja" : "ko") 就能打开，文案全部是\(name)，中文版没动。
+                        证据：
+                        ```
+                        $ npm test
+                        Tests: 41 passed, 41 total
+                        $ npm run build
+                        ✓ built in 2.31s
+                        ```
+                        首页截图发到 CuePad 了。
+                        没做完或没验到的：没有。
+                        卡在哪：没有。
+                        """)
+                }
+            }
+            let reports = try await rig.store.cueMessages(limit: 200).filter { $0.author == .known(.cue) }.compactMap(\.taskID)
+            let left = try await rig.store.cueMessages(limit: 200).first { $0.taskID == works.first { $0.parentID != nil }?.parentID }
+            checks += [
+                Check(.interrupt, "做完各报一次", reports.count == works.count && Set(reports) == Set(works.map { $0.parentID ?? $0.id }), note: "（报了 \(reports.count) 次、\(Set(reports).count) 件）"),
+                Check(.interrupt, "只做完英文时不说三种都做完了", left?.text.contains("三种语言」做完了") != true),
+            ]
+            return checks
         }
     }
 }

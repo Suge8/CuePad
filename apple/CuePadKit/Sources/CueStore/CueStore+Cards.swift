@@ -95,7 +95,7 @@ extension CueStore {
 
   private func ideaText(_ id: UUID) throws -> (Card, String) {
     guard let card = try find(Card.self, id), !card.isTask, card.deletedAt == nil else { throw CueStoreError.notFound }
-    return (card, CueVariables.fill(card.body, values: card.variableValues).trimmingCharacters(in: .whitespacesAndNewlines))
+    return (card, card.handout)
   }
 
   @discardableResult

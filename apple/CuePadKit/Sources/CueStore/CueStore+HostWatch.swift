@@ -10,7 +10,7 @@ extension CueStore {
   }
 
   /// 宿主 Mac 上的 App 起它，一直跟着 `HostWatch`（Cue 的 Mac 离线、送到之后的宽限都按到期时刻重读）：
-  /// 掉出"题归 Cue 答"、还在问他的（他关掉 Cue、Cue 出错、Cue 的 Mac 离线、档位改了），题归他了，按一轮停下来问他那样重开（`reopenForYou`）再归位；
+  /// 掉出"题归 Cue 答"、还在问他的（他关掉 Cue、Cue 出错、Cue 的 Mac 离线、档位改了），题归他了，按一轮停下来问他那样重开（`reopenLast`）再归位；
   /// 掉出"刚送到"的再归位。从 `initial`（之前读到的 `hostWatch`）比起；App 没开时发生的变化不在其中（那时这台 Mac 不在，启动时按 `need` 归位）。
   public nonisolated func followHostedSessions(from initial: HostWatch) async throws {
     guard let host else { return }
@@ -49,7 +49,7 @@ extension CueStore {
       let duty = try cueDuty()
       for id in handed.sorted() {
         guard let session = try sessionState(id), session.state == .known(.waitingForUser), !session.waitsForCue(duty) else { continue }
-        try reopenForYou(id)
+        try reopenLast(in: id)
       }
       for id in handed.union(caught).sorted() { try settleSession(id) }
     }

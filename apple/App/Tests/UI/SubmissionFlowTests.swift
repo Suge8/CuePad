@@ -29,7 +29,7 @@ struct SubmissionFlowTests {
         await sending.value
 
         let request = try #require(try await store.deliveryRequests().first)
-        #expect(request.answer == Answer(promptID: "question", value: .text("咖啡")))
+        #expect(request.answer == Answer(promptID: "question", value: .text("咖啡"), question: "喝什么？"))
         #expect(box.wrappedValue.files == [file])
         #expect(box.wrappedValue.attachments.map(\.card) == [card.id])
         #expect(box.wrappedValue.attachments.map(\.content) == ["稍后再发的卡片"])

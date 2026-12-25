@@ -26,7 +26,6 @@ actor SyncCoordinator {
   nonisolated let scanOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   var backoff = Backoff()
   var retryTimer: Task<Void, Never>?
-  var outage: (fault: SyncFault, began: ContinuousClock.Instant)?
   var unsendable: [String: Int64] = [:]
   var drained: [Lane: Int] = [:]
   /// 文件那一路在传的附件记录（`takeFile`）：后台通道不删它们，文件那一路不再交出（停下又开始同步时，上一轮的还在系统里传）。
@@ -47,6 +46,7 @@ actor SyncCoordinator {
     var catchingUp = false
     var catchUpProgress: Double?
     var holding: Hold?
+    var outage: (fault: SyncFault, began: ContinuousClock.Instant)?
     var reconciled = false
     var issues: [SyncIssue] = []
     var alerts = AlertSubscriptionStatus.off
@@ -57,6 +57,8 @@ actor SyncCoordinator {
       switch status {
       case .needsDecision, .outdated, .noAccount, .accountRestricted, .accountUnavailable: status
       case _ where accountUnconfirmed: .accountUnconfirmed
+      // 空间满一直停着，其间连不上说连不上：满着时拉取照常，这一刻不是
+      case .quotaExceeded where outage?.fault.isOffline == true: .offline
       case .starting, .idle: issues.contains(where: \.isFailure) ? .failed : status
       default: status
       }
@@ -123,14 +125,15 @@ actor SyncCoordinator {
     restarted()
   }
 
-  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来，记过的问题与暂停都不再算。
+  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来。
   func erased() async throws {
     try await store.eraseContents()
-    facts.issues = []
     restarted()
   }
 
+  /// 换了一份云端或本机重新开始：记过的问题与暂停都是之前那份的，不再算。
   private func restarted() {
+    facts.issues = []
     unsendable = [:]
     drained = [:]
     clearHolds()

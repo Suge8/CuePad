@@ -130,6 +130,7 @@ struct RuntimeDisplayTests {
         try await app.runtimeRecorder(on: "mac-ask").update(
             sessionID: "ask", state: .waitingForUser, title: "并行交付需要确认",
             question: Question(promptID: "p", kind: .confirm, text: "提交前需要确认全部并行修改已经验收并通过检查，推送全部并行交付的修复吗？"))
+        try await store.bindSession("ask", to: store.createTask("并行交付需要确认").id)
         _ = try await store.updateCueProfile { profile in
             profile.hostID = "mac-b"
             profile.enabledAt = clock.now
@@ -167,6 +168,34 @@ struct RuntimeDisplayTests {
         let fresh = try await now()
         #expect(fresh.tally == afterA.tally && fresh.items.map(\.since) == afterA.items.map(\.since))
         #expect(afterA.shown(at: clock.now + 240).tally.moving == 0)
+    }
+
+    /// 一件的两步在两台 Mac 上问：先问的那台没音信了，这件改按后问的那一步排到别的后面；没有新推送，岛上自己变成重新读时的样子。
+    @Test func 一件里先问的那步到期_岛上的行按剩下的那步重排_同重新读时() async throws {
+        let clock = ManualTiming()
+        let app = TestApp(timing: clock.timing), store = app.services.store
+        let release = try await store.createTask("发版 1.5"), login = try await store.createTask("修登录")
+        for (id, task, host) in [("notes", release.id, "mac-a"), ("login", login.id, "mac-b"), ("branch", release.id, "mac-c")] {
+            let recorder = try await app.runtimeRecorder(on: host, boot: "test-boot")
+            try await recorder.update(sessionID: id, state: .thinking, title: id)
+            try await store.bindSession(id, to: store.createTask(id, under: task).id)
+            try await recorder.update(sessionID: id, state: .waitingForUser, question: Question(promptID: id, kind: .confirm, text: "\(id)？"))
+            clock.advance(.seconds(100))
+        }
+        func now() async throws -> CueNow {
+            CueNow(try await CueDigest.read(from: store), at: .always(at: clock.now), local: .init(waiting: nil, here: nil))
+        }
+        func rows(_ now: CueNow) -> [String] { now.items.map { "\($0.name) \($0.kind) \(Int($0.since.timeIntervalSince1970))" } }
+        let sent = try JSONEncoder().encode(try ActivityPush.fitted(CueActivityState(now: try await now())))
+        let snapshot = try JSONDecoder().decode(CueActivityState.self, from: sent).now
+        #expect(snapshot.items.map(\.name) == ["发版 1.5", "修登录"] && snapshot.needsYou == 2 && snapshot.first?.detail == "notes？")
+        for (seconds, names, detail) in [(310.0, ["修登录", "发版 1.5"], "login？"), (100, ["修登录", "发版 1.5"], "branch？"), (100, ["修登录", "发版 1.5"], nil)] {
+            clock.advance(.seconds(seconds))
+            let later = snapshot.shown(at: clock.now), fresh = try await now()
+            #expect(later.items.map(\.name) == names && later.first?.detail == detail, "\(rows(later)) \(String(describing: later.first))")
+            #expect(later.first == fresh.first && later.tally == fresh.tally)
+            #expect(Set(rows(later)) == Set(rows(fresh)) && later.needsYou == later.items.count { $0.kind == .asks })
+        }
     }
 
     @Test func 同一会话绑两任务只数一次子代理_一件等你回答及解除不漏另一件_到期归零() async throws {
