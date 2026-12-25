@@ -23,7 +23,12 @@ report() { gh api "repos/{owner}/{repo}/statuses/$head" -f state="$1" -f context
 report pending "本机在跑" || stop "记不上状态：这个提交还没推送到 GitHub（先 git push），或 gh 没登录"
 
 outcome=failure note="本机没过"
-trap 'report "$outcome" "$note"' EXIT
+# 跑了这么久，不因为最后一下网络断了白跑：记不上隔十秒再试
+record() {
+  for _ in 1 2 3 4 5 6; do report "$outcome" "$note" && return; sleep 10; done
+  stop "结果没能记到 GitHub 上"
+}
+trap record EXIT
 if git diff --quiet origin/main HEAD -- apple relay; then
   "$scripts/lint.sh"
   passed="lint（没动 apple/ 与 relay/）"
