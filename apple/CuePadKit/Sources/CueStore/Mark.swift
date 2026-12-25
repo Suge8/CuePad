@@ -25,14 +25,16 @@ public enum Mark: Hashable, Sendable {
   static let remoteOff = "remote.off"
   static func pushAlerts(_ kind: AlertKind, on: Bool) -> String { "alerts.\(kind.rawValue).\(on ? "on" : "off")" }
   static func sessionLeft(own: Bool) -> String { own ? "sessionLeft.own" : "sessionLeft.handed" }
+  static let seenKind = "sessionSeen"
+  static let unreadKind = "sessionUnread"
   static let spokenToKind = "sessionSpokenTo"
   static let collectedKind = "cardCollected"
 
   var kind: String {
     switch self {
     case .cueRead: "cueRead"
-    case .sessionSeen: "sessionSeen"
-    case .sessionUnread: "sessionUnread"
+    case .sessionSeen: Self.seenKind
+    case .sessionUnread: Self.unreadKind
     case .tier(_, let tier): Self.tierPrefix + tier.rawValue
     case .remote(_, let allowed): allowed ? Self.remoteOn : Self.remoteOff
     case .pushAlerts(let kind, let on): Self.pushAlerts(kind, on: on)
@@ -122,23 +124,21 @@ extension CueStore {
   }
 
   public func sessionMarks() throws -> [String: SessionMarks] {
-    var marks: [String: SessionMarks] = [:]
-    try db.query(
-      """
-      SELECT kind, subject, modifiedAt FROM marks WHERE kind IN ('sessionSeen', 'sessionUnread')
-        AND (modifiedAt >= ? OR subject IN (SELECT targetRef FROM deliveryRequests WHERE status <> ? AND targetRef IS NOT NULL))
-      """, [timing.now().addingTimeInterval(-SessionState.unreadWindow), DeliveryStatus.succeeded.rawValue]
-    ) { ($0.text(0), $0.text(1), $0.date(2)) }
-      .forEach { kind, session, at in
-        if kind == "sessionSeen" { marks[session, default: SessionMarks()].seen = at } else { marks[session, default: SessionMarks()].unread = at }
-      }
-    return marks
+    try sessionMarks(
+      where: "(modifiedAt >= ? OR subject IN (SELECT targetRef FROM deliveryRequests WHERE status <> ? AND targetRef IS NOT NULL))",
+      [timing.now().addingTimeInterval(-SessionState.unreadWindow), DeliveryStatus.succeeded.rawValue])
   }
 
-  func sessionMarks(_ session: String) throws -> SessionMarks {
-    try db.query("SELECT kind, modifiedAt FROM marks WHERE kind IN ('sessionSeen', 'sessionUnread') AND subject = ?", [session]) { ($0.text(0), $0.date(1)) }
-      .reduce(into: SessionMarks()) { marks, row in
-        if row.0 == "sessionSeen" { marks.seen = row.1 } else { marks.unread = row.1 }
-      }
+  func sessionMarks(_ session: String) throws -> SessionMarks { try sessionMarks(where: "subject = ?", [session])[session] ?? SessionMarks() }
+
+  private func sessionMarks(where condition: String, _ arguments: [any SQLBindable]) throws -> [String: SessionMarks] {
+    var marks: [String: SessionMarks] = [:]
+    for (kind, session, at) in try db.query(
+      "SELECT kind, subject, modifiedAt FROM marks WHERE kind IN ('\(Mark.seenKind)', '\(Mark.unreadKind)') AND \(condition)", arguments,
+      { ($0.text(0), $0.text(1), $0.date(2)) })
+    {
+      if kind == Mark.seenKind { marks[session, default: SessionMarks()].seen = at } else { marks[session, default: SessionMarks()].unread = at }
+    }
+    return marks
   }
 }
