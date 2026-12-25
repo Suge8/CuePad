@@ -100,7 +100,8 @@ nonisolated final class FakeSync: SyncControlling, Sendable {
     func push() async {}
     func activated() async {}
 
-    func resolve(_ resolution: SyncResolution) async throws {}
+    let resolveFails = Mutex(false)
+    func resolve(_ resolution: SyncResolution) async throws { if resolveFails.withLock({ $0 }) { throw CKError(.internalError) } }
     func eraseEverything() async throws {}
     var fileTransfers: AsyncStream<[String: FileTransfer]> { AsyncStream { $0.yield([:]) } }
     let fetching = Mutex<(@Sendable (String) async throws -> URL)?>(nil)
