@@ -60,6 +60,30 @@ struct MyDataTests {
         #expect(try Self.read(root.appending(path: "Cue").appending(path: String(localized: "记忆") + ".md")).contains("- 回复要短"))
     }
 
+    #if os(iOS)
+    @Test func 设置页滚到底点删除_确认的几颗钮当场都露在底栏上面() async throws {
+        try ShownWindow.readsElements(true)
+        defer { try? ShownWindow.readsElements(false) }
+        let app = TestApp()
+        let workspace = Workspace(services: app.services)
+        workspace.setLayout(.narrow)
+        workspace.path = [.settings]
+        let shown = try ShownWindow(NarrowRoot().panelHost().modifier(PaletteProvider()).environment(workspace).environment(app.services))
+        defer { shown.close() }
+        try await eventually("设置页出来") { shown.button("删除…") != nil }
+        try shown.scrollToBottom()
+
+        #expect(try #require(shown.button("删除…")).accessibilityActivate())
+
+        let floor = shown.window.bounds.maxY - shown.window.safeAreaInsets.bottom - NarrowFloor.start
+        try await eventually("几颗钮都在底栏淡出的那一截以上") {
+            ["先导出…", "取消", "删除全部数据"].allSatisfy { label in
+                shown.button(label).map { $0.accessibilityFrame.maxY <= floor + 1 } ?? false
+            }
+        }
+    }
+    #endif
+
     #if os(macOS)
     @Test func 删除全部数据_云端与这台清空_另一台停下等你决定_清空前不传旧数据回去() async throws {
         let (cloud, mac, other) = Self.twoDevices()
