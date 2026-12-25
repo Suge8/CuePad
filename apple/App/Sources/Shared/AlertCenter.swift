@@ -181,7 +181,8 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         case .quota: return [.banner, .list, .sound]
         case .cue:
             pushed()
-            return services?.viewer.viewing.cue == false ? [.banner, .list, .sound] : []
+            guard let services, !services.viewer.viewing.cue, await services.reach(.cue) != nil else { return [] }
+            return [.banner, .list, .sound]
         case .session:
             pushed()
             return []
@@ -257,15 +258,7 @@ nonisolated enum AlertRoute: Equatable {
     case cue(UUID?)
     case quota
 
-    var kind: AlertKind? {
-        switch self {
-        case .session(let tap): tap.kind
-        case .cue: .waitingForUser
-        case .quota: nil
-        }
-    }
-
-    var tone: AlertTone { kind?.tone ?? .ask }
+    var tone: AlertTone { subject?.kind.tone ?? .ask }
 
     var subject: AlertSubject? {
         switch self {
