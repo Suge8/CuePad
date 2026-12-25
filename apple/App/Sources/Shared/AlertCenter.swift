@@ -127,14 +127,30 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func dismissSeen(_ marks: [String: SessionMarks]) async {
-        guard delivers else { return }
-        let seen = Dictionary(marks.compactMap { id, marks in marks.seen.map { (SessionState.recordID(sessionID: id), $0) } }) { first, _ in first }
+    func dismissSeen() async {
+        guard delivers, let services else { return }
         let center = UNUserNotificationCenter.current()
-        let stale = await center.deliveredNotifications()
-            .filter { note in AlertRoute(userInfo: note.request.content.userInfo)?.session.flatMap { seen[$0] }.map { $0 >= note.date } == true }
-            .map(\.request.identifier)
-        if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+        let delivered = await center.deliveredNotifications().map { (id: $0.request.identifier, userInfo: $0.request.content.userInfo, at: $0.date) }
+        do {
+            let seen = try await Self.seen(delivered, in: services.store)
+            if !seen.isEmpty { center.removeDeliveredNotifications(withIdentifiers: seen) }
+        } catch {
+            AppServices.log.error("看过的通知没能收掉：\(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    static func seen(_ delivered: [(id: String, userInfo: [AnyHashable: Any], at: Date)], in store: CueStore) async throws -> [String] {
+        let notes = delivered.map { (id: $0.id, route: AlertRoute(userInfo: $0.userInfo), at: $0.at) }
+        let marks = try await store.sessionMarks()
+        let seen = Dictionary(marks.compactMap { id, marks in marks.seen.map { (SessionState.recordID(sessionID: id), $0) } }) { first, _ in first }
+        let read = try await store.cueRead(among: notes.compactMap { if case .cue(let message)? = $0.route { message } else { nil } })
+        return notes.filter { note in
+            switch note.route {
+            case .session(let tap): seen[tap.sessionState].map { $0 >= note.at } == true
+            case .cue(let message): message.map(read.contains) == true
+            case .quota, nil: false
+            }
+        }.map(\.id)
     }
 
     func remind(_ quotas: [AccountQuota]) async {
@@ -222,8 +238,8 @@ struct AlertMessage {
         (title, body) = alert.content
     }
 
-    init(title: String, body: String) {
-        route = .cue
+    init(cue message: UUID, title: String, body: String) {
+        route = .cue(message)
         thread = "cue"
         (self.title, self.body) = (title, body)
     }
@@ -237,7 +253,8 @@ struct AlertMessage {
 
 nonisolated enum AlertRoute: Equatable {
     case session(AlertTap)
-    case cue
+    /// 说的是哪一句；上一版发出、还留在通知中心里的没带
+    case cue(UUID?)
     case quota
 
     var kind: AlertKind? {
@@ -249,10 +266,6 @@ nonisolated enum AlertRoute: Equatable {
     }
 
     var tone: AlertTone { kind?.tone ?? .ask }
-
-    var session: UUID? {
-        if case .session(let tap) = self { tap.sessionState } else { nil }
-    }
 
     var subject: AlertSubject? {
         switch self {
@@ -268,24 +281,23 @@ nonisolated enum AlertRoute: Equatable {
     var userInfo: [AnyHashable: Any] {
         switch self {
         case .session(let tap): [Self.subjectKey: Self.sessionSubject, Self.kindKey: tap.kind.rawValue, Self.recordKey: tap.sessionState.uuidString]
-        case .cue: [Self.subjectKey: Self.cueSubject]
+        case .cue(let message): [Self.subjectKey: Self.cueSubject].merging(message.map { [Self.recordKey: $0.uuidString] } ?? [:]) { $1 }
         case .quota: [Self.subjectKey: Self.quotaSubject]
         }
     }
 
     init?(userInfo: [AnyHashable: Any]) {
+        let record = (userInfo[Self.recordKey] as? String).flatMap(UUID.init(uuidString:))
         switch userInfo[Self.subjectKey] as? String {
-        case Self.cueSubject: self = .cue
+        case Self.cueSubject: self = .cue(record)
         case Self.quotaSubject: self = .quota
         case Self.sessionSubject:
-            guard let kind = (userInfo[Self.kindKey] as? String).flatMap(AlertKind.init(rawValue:)),
-                let record = (userInfo[Self.recordKey] as? String).flatMap(UUID.init(uuidString:))
-            else { return nil }
+            guard let kind = (userInfo[Self.kindKey] as? String).flatMap(AlertKind.init(rawValue:)), let record else { return nil }
             self = .session(AlertTap(kind: kind, sessionState: record))
         default:
             switch CloudAlert(userInfo: userInfo) {
             case .session(let tap): self = .session(tap)
-            case .cue: self = .cue
+            case .cue(let message): self = .cue(message)
             case nil: return nil
             }
         }
