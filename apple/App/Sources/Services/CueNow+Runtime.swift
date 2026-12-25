@@ -107,7 +107,7 @@ nonisolated struct RuntimeTimeline {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
                 entry.pending += 1
-                if let due = Speech.deadline(request) { events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1)) }
+                if let due = Speech.deadline(request, at: moment) { events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1)) }
             }
             for session in states {
                 let status = SessionShown(session).status
