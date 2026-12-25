@@ -79,7 +79,7 @@ if ! $dry_run && [ ! -e "$OUT/submission.json" ]; then
 fi
 # 有要发的才看版本号：转正后、抬号之前只改文档或落地页的合并照样安静地不发
 if promoted "$version"; then
-  echo "$version 已经转正（https://github.com/$REPO/releases/tag/v$version），这一版不能再用这个版本号：开一个改动请求，把 apple/CuePad.xcodeproj/project.pbxproj 里的 MARKETING_VERSION（各处同值）抬到下一个正式版的版本号，在 CHANGELOG.md 给它开一节，合进主干；那次合并会把这次的改动一起发到测试通道，这次不用重跑" >&2
+  echo "$version 已经转正（https://github.com/$REPO/releases/tag/v${version}），这一版不能再用这个版本号：开一个改动请求，把 apple/CuePad.xcodeproj/project.pbxproj 里的 MARKETING_VERSION（各处同值）抬到下一个正式版的版本号，在 CHANGELOG.md 给它开一节，合进主干；那次合并会把这次的改动一起发到测试通道，这次不用重跑" >&2
   exit 1
 fi
 $dry_run || check_ios_floor
