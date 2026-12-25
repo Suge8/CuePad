@@ -67,7 +67,7 @@ struct MyDataTests {
         let image = try mac.services.store.files.store(try Self.png())
         try await Self.converge(mac, other) { try await other.services.store.card(shared.id) != nil }
 
-        try await mac.services.eraseAllData()
+        try await mac.services.eraseAllData(mac.services.eraseScope)
 
         #expect(try await Self.cloudNames(cloud).isDisjoint(with: [Self.name(shared.id)]), "iCloud 里的旧记录删掉了")
         #expect(try await mac.services.store.card(shared.id) == nil)
@@ -97,7 +97,7 @@ struct MyDataTests {
         let shared = try await Workspace(services: mac.services).createCard(body: "误删前的灵感", in: Project.defaultID)
         try await Self.converge(mac, other) { try await other.services.store.card(shared.id) != nil }
 
-        try await mac.services.eraseAllData()
+        try await mac.services.eraseAllData(mac.services.eraseScope)
         try await eventually("另一台停下等决定") {
             await other.services.syncing.syncNow()
             return other.services.syncing.state.status == .needsDecision(.cloudDataReset)
@@ -111,7 +111,7 @@ struct MyDataTests {
         let shared = try await Workspace(services: mac.services).createCard(body: "两台都有的灵感", in: Project.defaultID)
         try await Self.converge(mac, other) { try await other.services.store.card(shared.id) != nil }
 
-        try await mac.services.eraseAllData()
+        try await mac.services.eraseAllData(mac.services.eraseScope)
         let fresh = try await Workspace(services: mac.services).createCard(body: "删完新记的", in: Project.defaultID)
         try await eventually("删的那台重建了区、照常传") { try await Self.cloudNames(cloud).contains(Self.name(fresh.id)) }
 
@@ -131,7 +131,7 @@ struct MyDataTests {
         try await Self.converge(mac, other) { try await other.services.store.card(shared.id) != nil }
 
         await cloud.setUploadsFail(true)
-        await #expect(throws: (any Error).self) { try await mac.services.eraseAllData() }
+        await #expect(throws: (any Error).self) { try await mac.services.eraseAllData(mac.services.eraseScope) }
         #expect(try await mac.services.store.card(shared.id) != nil, "云端没删成就不动这台")
         #expect(try await Self.cloudNames(cloud).contains(Self.name(shared.id)))
     }
@@ -142,7 +142,7 @@ struct MyDataTests {
         try await Self.converge(mac, other) { try await other.services.store.card(shared.id) != nil }
 
         await cloud.setLosesEraseReply(true)
-        let cut = await #expect(throws: EraseInterrupted.self) { try await mac.services.eraseAllData() }
+        let cut = await #expect(throws: EraseInterrupted.self) { try await mac.services.eraseAllData(mac.services.eraseScope) }
         #expect(try await !Self.cloudNames(cloud).contains(Self.name(shared.id)), "云端其实已经删了")
         #expect(!AppServices.eraseFailure(try #require(cut)).contains("什么都没删"))
         #expect(try await mac.services.store.card(shared.id) != nil)
@@ -152,7 +152,7 @@ struct MyDataTests {
         }
 
         await cloud.setLosesEraseReply(false)
-        try await mac.services.eraseAllData()
+        try await mac.services.eraseAllData(mac.services.eraseScope)
         #expect(try await mac.services.store.card(shared.id) == nil)
         #expect(mac.services.libraryWork == nil)
     }
@@ -163,6 +163,101 @@ struct MyDataTests {
         let other = TestApp(sync: .built { CloudSync(store: $0) { cloud } }, host: "mac-other")
         for side in [mac, other] { side.services.startSync() }
         return (cloud, mac, other)
+    }
+    #endif
+
+    @Test func 账号换了还没决定时删除_只清这台_新账号云端与它另一台设备上的都还在_这台换上新账号的() async throws {
+        let (cloud, accountChanges) = (SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)]), NotificationCenter())
+        let device = Self.device(cloud, accountChanges)
+        let (services, workspace) = (device.services!, Workspace(services: device.services))
+        let image = try services.store.files.store(try Self.png())
+        let old = try await workspace.createCard(body: "上一个账号的灵感 \(CueFormat.imageMarkup(key: image))", in: Project.defaultID)
+        try await eventually("旧账号的传上去") { await cloud.saved.contains(Self.name(old.id)) }
+
+        await cloud.signIn("另一个账号")
+        accountChanges.post(name: .CKAccountChanged, object: nil)
+        try await eventually("停下等决定") { services.syncing.state.status == .needsDecision(.accountSwitched) }
+        let unsent = try await workspace.createCard(body: "停着时记的", in: Project.defaultID)
+        services.settings.replyDraftBinding(for: old.id).wrappedValue = ComposerDraft(text: "没发出去的")
+        let other = Self.device(cloud, NotificationCenter(), host: "mac-other")
+        let theirs = try await Workspace(services: other.services).createCard(body: "新账号的灵感", in: Project.defaultID)
+        try await eventually("新账号的传上去") { await cloud.saved.contains(Self.name(theirs.id)) }
+
+        try await services.eraseAllData(services.eraseScope)
+
+        #expect(try await Self.cloudNames(cloud).contains(Self.name(theirs.id)), "新账号 iCloud 里的不动")
+        for card in [old, unsent] { #expect(try await services.store.card(card.id) == nil) }
+        #expect(services.store.files.fileURL(for: image) == nil, "附件也删了")
+        #expect(services.settings.replyDraftBinding(for: old.id).wrappedValue.text.isEmpty, "草稿也删了")
+        try await Self.converge(device, other) { try await services.store.card(theirs.id)?.body == "新账号的灵感" }
+        try await eventually("两台照常同步") { [device, other].allSatisfy { $0.services.syncing.state.status == .idle } }
+        #expect(try await other.services.store.card(theirs.id) != nil, "新账号的另一台不受影响")
+        #expect(try await Self.cloudNames(cloud).isDisjoint(with: [Self.name(old.id), Self.name(unsent.id)]), "这台原来的没传进新账号")
+    }
+
+    /// 系统换了账号、通知还没到，这台还以为是原来的账号。
+    @Test func 账号刚换还没认出来就删除_什么都不删_随后停下等决定() async throws {
+        let cloud = SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)])
+        let device = Self.device(cloud, NotificationCenter())
+        let services = device.services!
+        let mine = try await Workspace(services: services).createCard(body: "上一个账号的灵感", in: Project.defaultID)
+        try await eventually("旧账号的传上去") { await cloud.saved.contains(Self.name(mine.id)) }
+        await cloud.signIn("另一个账号")
+        let other = Self.device(cloud, NotificationCenter(), host: "mac-other")
+        let theirs = try await Workspace(services: other.services).createCard(body: "新账号的灵感", in: Project.defaultID)
+        try await eventually("新账号的传上去") { await cloud.saved.contains(Self.name(theirs.id)) }
+
+        await #expect(throws: EraseInterrupted.self) { try await services.eraseAllData(services.eraseScope) }
+
+        #expect(try await Self.cloudNames(cloud).contains(Self.name(theirs.id)), "新账号 iCloud 里的不动")
+        #expect(try await services.store.card(mine.id) != nil, "这台的也没删")
+        try await eventually("认出换了账号") { services.syncing.state.status == .needsDecision(.accountSwitched) }
+    }
+
+    /// 删的半路系统换登了别的账号（手机上请求在路上时 App 被挂起，去系统设置换了再回来）。
+    @Test(arguments: SwitchingCloud.Step.allCases)
+    func 连iCloud一起删到半路换了账号_新账号的记录与订阅不动_断在哪照实说(after step: SwitchingCloud.Step) async throws {
+        let cloud = SwitchingCloud(after: step)
+        let device = Self.device(cloud, NotificationCenter())
+        let services = device.services!
+        let mine = try await Workspace(services: services).createCard(body: "上一个账号的灵感", in: Project.defaultID)
+        try await eventually("旧账号的传上去") { await cloud.inner.saved.contains(Self.name(mine.id)) }
+        await cloud.inner.save(SwitchingCloud.subscription)
+
+        let stopped = await #expect(throws: EraseInterrupted.self) { try await services.eraseAllData(services.eraseScope) }
+
+        #expect(stopped?.reached == (step == .zones ? .nothing : .cloud))
+        #expect(try await Self.cloudNames(cloud.inner).contains(SwitchingCloud.theirs.recordName), "新账号的记录不动")
+        #expect(await cloud.inner.alertSubscriptions[SwitchingCloud.subscription.subscriptionID] != nil, "新账号的订阅不动")
+        #expect(try await services.store.card(mine.id) != nil, "这台的也没删")
+        try await eventually("认出换了账号") { services.syncing.state.status == .needsDecision(.accountSwitched) }
+    }
+
+    /// 确认时停在「账号换了」，点下去那一刻账号已换回来：照确认的清这台，不说删了其实没删；iCloud 里的不动。
+    @Test func 确认只清这台时账号正好换了回来_照样清掉这台_云端不动() async throws {
+        let cloud = SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)])
+        let device = Self.device(cloud, NotificationCenter())
+        let (services, workspace) = (device.services!, Workspace(services: device.services))
+        let sent = try await workspace.createCard(body: "传过的", in: Project.defaultID)
+        try await eventually("传上去") { await cloud.saved.contains(Self.name(sent.id)) }
+        await cloud.setUploadsFail(true)
+        let unsent = try await workspace.createCard(body: "没传过的", in: Project.defaultID)
+
+        try await services.eraseAllData(.accountSwitched)
+
+        #expect(try await services.store.card(unsent.id) == nil)
+        try await Self.converge(device) { try await services.store.card(sent.id) != nil }
+    }
+
+    private static func device(_ cloud: any SyncCloud, _ accountChanges: NotificationCenter, host: String = "mac-test") -> TestApp {
+        let source = AppServices.SyncSource.built { CloudSync(store: $0, accountChanges: accountChanges) { cloud } }
+        #if os(macOS)
+        let app = TestApp(sync: source, host: host)
+        #else
+        let app = TestApp(sync: source)
+        #endif
+        app.services.startSync()
+        return app
     }
 
     private static func converge(_ apps: TestApp..., until done: () async throws -> Bool) async throws {
@@ -180,7 +275,6 @@ struct MyDataTests {
             return []
         }
     }
-    #endif
 
     private static func name(_ id: UUID) -> String { id.uuidString.lowercased() }
 

@@ -4347,6 +4347,22 @@
         }
       }
     },
+    "iCloud 账号换了，只清这台设备上的灵感、任务、项目、附件与 Cue 的记忆，还没传到 iCloud 的找不回来。现在登录的这个账号在 iCloud 里的内容不动，清完后这台会换上它的内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The iCloud account changed, so only this device’s ideas, tasks, projects, attachments, and Cue’s memory are deleted. Anything not yet in iCloud is gone for good. The current account’s iCloud data isn’t touched, and it replaces what was on this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 账号换了，只清这台设备上的灵感、任务、项目、附件与 Cue 的记忆，还没传到 iCloud 的找不回来。现在登录的这个账号在 iCloud 里的内容不动，清完后这台会换上它的内容"
+          }
+        }
+      }
+    },
     "iCloud 账号换了，本机数据属于上一个账号" : {
       "localizations" : {
         "en" : {
@@ -25127,6 +25143,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 Mac 的技能与规则不再同步给手机与 iPad"
+          }
+        }
+      }
+    },
+    "这台原来的内容已删除，现在登录的 iCloud 账号的内容会陆续出现" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted. The current iCloud account’s content will appear here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台原来的内容已删除，现在登录的 iCloud 账号的内容会陆续出现"
           }
         }
       }
