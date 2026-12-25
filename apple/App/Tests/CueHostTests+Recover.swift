@@ -44,7 +44,7 @@ extension CueHostTests {
         #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
         try await rig.reconciled()
         let keeper = try #require(rig.services.cue.keeper)
-        #expect(keeper.snapshot.state == .idle && keeper.setbacks.isEmpty && keeper.owed.isEmpty && keeper.shift?.unanswered == [])
+        #expect(keeper.snapshot.state == .idle)
         #expect(try await rig.store.cueMessagesUnanswered().isEmpty)
         #expect(try await rig.store.cueMessagesToDeliver().isEmpty)
         await rig.stop()

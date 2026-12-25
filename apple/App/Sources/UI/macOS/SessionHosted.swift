@@ -54,7 +54,7 @@ private struct SessionLink: ViewModifier {
 extension Workspace {
     func withHostedState(_ session: SessionState) -> SessionState {
         guard let live = services.bridge.session(sessionID: session.sessionID) else { return session }
-        return .hosted(live, over: session, hostID: services.hostID, projectID: sendState.projects[live.id] ?? session.projectID) ?? session
+        return .hosted(live, over: session, hostID: services.hostID, projectID: sessionProjects.byConnection[live.id] ?? session.projectID) ?? session
     }
 
     func withHostedState(_ item: SessionListItem) -> SessionListItem {

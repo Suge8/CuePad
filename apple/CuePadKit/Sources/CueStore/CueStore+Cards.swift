@@ -26,25 +26,32 @@ extension CueStore {
 
   private static func captureKey(_ capture: String) -> String { "capture:\(capture)" }
 
-  public func createTask(_ body: String, in project: UUID = Project.defaultID, ifProjectMissing: MissingProject = .reject) throws -> Card {
+  public func createTask(
+    _ body: String, steps: [String] = [], session: String? = nil, in project: UUID = Project.defaultID, ifProjectMissing: MissingProject = .reject
+  ) throws -> Card {
     try requireContent(body)
     return try write {
       let project = try requireLiveProject(project, ifMissing: ifProjectMissing)
-      return try insertCard(body, project: project, parent: nil, todo: true, sortKey: SortKey.before(firstTopKey(in: project)))
+      let task = try insertCard(body, project: project, parent: nil, todo: true, sortKey: SortKey.before(firstTopKey(in: project)))
+      for step in steps { _ = try insertStep(step, under: task.id) }
+      if let session { try bindSessionInTransaction(session, to: try homeLeaf(task.id)) }
+      return try find(Card.self, task.id) ?? task
     }
   }
 
   public func createTask(_ body: String, under parent: UUID) throws -> Card {
+    try write { try insertStep(body, under: parent) }
+  }
+
+  private func insertStep(_ body: String, under parent: UUID) throws -> Card {
     try requireContent(body)
-    return try write {
-      guard let link = try link(of: parent), link.isTask else { throw CueStoreError.invalidParent }
-      guard try ancestors(of: parent).count + 1 < Card.maxTaskDepth else { throw CueStoreError.taskTooDeep }
-      let last = try db.first("SELECT MAX(sortKey) FROM cards WHERE parentID = ?", [parent]) { $0.textOrNil(0) } ?? nil
-      let step = try insertCard(body, project: link.project, parent: parent, todo: true, sortKey: SortKey.after(last))
-      try settle(around: [parent])
-      try reopen([parent])
-      return try find(Card.self, step.id) ?? step
-    }
+    guard let link = try link(of: parent), link.isTask else { throw CueStoreError.invalidParent }
+    guard try ancestors(of: parent).count + 1 < Card.maxTaskDepth else { throw CueStoreError.taskTooDeep }
+    let last = try db.first("SELECT MAX(sortKey) FROM cards WHERE parentID = ?", [parent]) { $0.textOrNil(0) } ?? nil
+    let step = try insertCard(body, project: link.project, parent: parent, todo: true, sortKey: SortKey.after(last))
+    try settle(around: [parent])
+    try reopen([parent])
+    return try find(Card.self, step.id) ?? step
   }
 
   func homeLeaf(_ task: UUID) throws -> UUID { try CardLinks(db, around: [task]).home(of: task) }
