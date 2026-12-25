@@ -68,29 +68,34 @@ extension CueStore {
     }
   }
 
-  /// 他对会话说的话让哪件事进行起来：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的，是会话手上没做完的那件（重新打开过、
-  /// 拖回待办的），手上没有时重开它最近做完的那一件。
-  /// Cue 的话、别的会话问的话（`cuepad ask`）与改设置不重开。`before`：Mac 领取时只重开说这句话之前做完的（之后才完成的是他说完话又点的完成）；
+  /// 他对会话说的话让哪件事回到进行中：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的给它手上那件（拖回待办的随之开始），
+  /// 手上没有没做完的事时重开它最近做完的那一件（`reopenLast`）。Cue 的话、别的会话问的话（`cuepad ask`）与改设置不算。
+  /// `before`：Mac 领取时只重开说这句话之前做完的（之后才完成、拖回待办的是他说完话又点的）；
   /// 同一毫秒的算之前，与去向里"说话在离开之后"同一个认法（`latestDeparture`）。
   func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
     guard !request.isFromCue, request.asker == nil, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
       let session = request.target.ref else { return }
     if let card = request.cardID {
       guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done <= $0 }) ?? true else { return }
-      try reopen([card])
-      try beginTask(card, at: stamp)
+      try resume(card)
+    } else if before == nil, let held = try sessionOwners([session])[session]?.leaf, held.completedAt == nil {
+      try beginTask(held.id, at: stamp)
     } else {
-      try reopenTasks(spokenToIn: session, before: before)
+      try reopenLast(in: session, before: before)
     }
   }
 
-  /// 不带卡对会话说话，它手上没有没做完的事：最近离开它的那件是做完的（`departure`），且在这句话写下之前就做完了，重开那一件；
-  /// 被解绑、交走、删了的不重开。
-  private func reopenTasks(spokenToIn session: String, before: Date?) throws {
-    let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session]) { $0.uuid(0) }
-    guard open.isEmpty else { return try open.forEach { try beginTask($0, at: stamp) } }
-    guard let state = try sessionState(session), case .done(let task) = try departure(of: state),
+  /// 要接着做（他对它说话），或要他看（一轮停下来问他、出错、被打断，Cue 留给他回）的会话，手上却没有没做完的事：最近离开它的那件是做完的
+  /// （`departure`）就重开它；被解绑的不重开（宿主随后补一件），交走、删了、归档的不重开（随后休眠）。
+  func reopenLast(in session: String, before: Date? = nil) throws {
+    guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [session], { _ in true }) == nil,
+      let state = try sessionState(session), case .done(let task) = try departure(of: state),
       let done = try find(Card.self, task)?.completedAt, before.map({ done <= $0 }) ?? true else { return }
+    try resume(task)
+  }
+
+  /// 回到进行中：做完的重开，没开始的开始。
+  func resume(_ task: UUID) throws {
     try reopen([task])
     try beginTask(task, at: stamp)
   }

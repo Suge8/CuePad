@@ -109,9 +109,12 @@ extension CueStore {
     guard let session = try sessionState(sessionID) else { throw CueStoreError.notFound }
     guard link.project == (session.projectID ?? Project.defaultID) else { throw CueStoreError.invalidProject }
     let current = try find(Card.self, task)
-    guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
+    let bound = current?.piSessionID == sessionID && current?.sessionBindingRevision?.explicit == true
+    guard !bound || current?.status != .inProgress else { return }
     try requireSessionAvailable(sessionID)
     try requireSessionFree(sessionID, for: task)
+    try resume(task)
+    if bound { return }
     _ = try reviseSessionBinding(task, explicit: true)
     try linkCardInTransaction(task, toSession: sessionID, at: stamp)
     try noteHanded([task] + (try ancestors(of: task)), at: stamp)
