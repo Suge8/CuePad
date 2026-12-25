@@ -140,10 +140,10 @@ public struct CueDuty: Equatable, Sendable {
   /// 停在他手里：Cue 记下留给他的，或本来就归他的。
   public func leftToYou(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } || stopsWithYou(session) }
 
-  /// 归他的那一轮停下了。没交给 Cue 的歇下要等回答读到才算，他叫停的不一定有回答。
+  /// 归他的那一轮停下了；歇下的要等回答读到。
   func stopsWithYou(_ session: SessionState) -> Bool {
     guard let stop = session.state.known, SessionState.leftStops.contains(stop), !covers(session) else { return false }
-    return stop != .settled || stoppedByYou(session) || session.yourStop.answered
+    return stop != .settled || session.yourStop.answered
   }
 }
 

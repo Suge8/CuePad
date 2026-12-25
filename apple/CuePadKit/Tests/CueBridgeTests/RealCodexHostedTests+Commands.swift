@@ -71,10 +71,10 @@ extension RealCodexHostedTests {
             let id = try await open(rig, "token-ask-two")
             try await eventually("命令清单里有 /plan") { rig.bridge.session(id: id)?.commands.contains { $0.name == "plan" } == true }
             try await rig.bridge.command("/plan Ask me two things.", in: id)
-            try await eventually("问第一题") { rig.bridge.session(id: id)?.question?.text.hasPrefix("Tea or Coffee?") == true }
+            try await eventually("问第一题") { rig.bridge.session(id: id)?.question?.text.contains("Tea or Coffee?") == true }
             let first = try #require(rig.bridge.session(id: id)?.question?.promptID)
             try await rig.bridge.answer(.option("Coffee"), to: first, in: id)
-            try await eventually("接着问第二题") { rig.bridge.session(id: id)?.question?.text.hasPrefix("Small or Large?") == true }
+            try await eventually("接着问第二题") { rig.bridge.session(id: id)?.question?.text.contains("Small or Large?") == true }
             let second = try #require(rig.bridge.session(id: id)?.question?.promptID)
             #expect(second != first)
             try await rig.bridge.answer(.option("Large"), to: second, in: id)

@@ -192,8 +192,8 @@ public enum CueEnvelope {
 
   /// 停在他手里的写明白，它才不去推。
   static func leftNote(_ session: SessionState, duty: CueDuty) -> String? {
-    guard duty.leftToYou(session) else { return nil }
-    return duty.stoppedByYou(session) ? "他叫停的，等他回" : "新回复"
+    if duty.stoppedByYou(session) { return "他叫停的，等他回" }
+    return duty.leftToYou(session) ? "新回复" : nil
   }
 
   static func tierNote(_ tier: CueTier) -> String {
