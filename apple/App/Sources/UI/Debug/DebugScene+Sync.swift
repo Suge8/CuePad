@@ -18,6 +18,7 @@ extension DebugScene {
     /// `-CuePadSync simulated`：同一个替身，门槛就是这台：照常同步，写下的记录传上替身（说的话到服务器是已发出，配 `-CuePadSpeech trips`）。
     /// `-CuePadSync <noAccount|decide|failed|restricted|conflicts>`：装上报这个状态的替身，设置里 iCloud 同步那一行、
     /// 要你决定的两个选择、立即同步与 Mac 工具栏的同步提示都按有同步时的样子出现；`failed` 带三条没能同步的记录（第三条是收到后没能落库的），`conflicts` 在演示库里造一份冲突副本。
+    /// `-CuePadSync quota`：iCloud 空间满；`refused`：只有一张灵感被服务器拒收，别的照传。
     /// 这些替身都当已和 iCloud 对过。
     /// `-CuePadSync idle`：只报已同步的替身，什么都不传：拍宣传图用，排着队的话底下不挂“没有在同步”那一行（隔离库本来没有同步）。
     /// 不用 `simulated`：它把同步记账写进库，替身云每次启动是新的，同一个库再起一次就成了“iCloud 数据被重置，等你决定”。
@@ -51,6 +52,8 @@ extension DebugScene {
         case "unreachable": .built { CloudSync.unreachable(store: $0) }
         case "simulated": .built { CloudSync.simulated(store: $0, peerFloor: CueStore.peerFloor) }
         case "failed": .custom(StandInSync(.failed, issues: issues))
+        case "refused": .custom(StandInSync(.failed, issues: Array(issues.prefix(1))))
+        case "quota": .custom(StandInSync(.quotaExceeded))
         case "restricted": .custom(StandInSync(.accountRestricted))
         case "fullquota": .custom(StandInSync(filesOverQuota: true))
         case "offline": .custom(OfflineSync(seconds: args.offlineSeconds ?? 6))

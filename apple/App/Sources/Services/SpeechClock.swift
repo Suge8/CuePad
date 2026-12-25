@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import Foundation
 import Observation
 
@@ -15,16 +16,18 @@ final class SpeechClock {
         case cue(said: Date, reachedServer: Bool, host: String?)
     }
 
-    init(localHost: String?, reachable: Bool, alwaysReachable: Bool, timing: Timing) {
+    /// `sync`：nil 是没有同步的库，说不过去，里面也只有本机写的，都是新的
+    init(localHost: String?, sync: SyncState?, alwaysReachable: Bool, timing: Timing) {
         self.alwaysReachable = alwaysReachable
         self.timing = timing
         let now = timing.now()
-        moment = Speech.Moment(now: now, reachableSince: reachable || alwaysReachable ? now : nil, localHost: localHost)
+        moment = Speech.Moment(now: now, reachableSince: alwaysReachable || sync?.reachesMac == true ? now : nil, hearsOthers: alwaysReachable || sync?.hearsOthers != false, localHost: localHost)
     }
 
-    func setReachable(_ reachable: Bool) {
-        guard !alwaysReachable, reachable != (moment.reachableSince != nil) else { return }
-        restart(reachable: reachable)
+    func follow(_ sync: SyncState) {
+        guard !alwaysReachable else { return }
+        if moment.hearsOthers != sync.hearsOthers { moment.hearsOthers = sync.hearsOthers }
+        if sync.reachesMac != (moment.reachableSince != nil) { restart(reachable: sync.reachesMac) }
     }
 
     /// 回到前台：挂起的那段什么都收不到，回执的时限从此刻重新算
@@ -42,7 +45,7 @@ final class SpeechClock {
 
     private func restart(reachable: Bool) {
         let now = timing.now()
-        moment = Speech.Moment(now: now, reachableSince: reachable ? now : nil, localHost: moment.localHost, asleep: moment.asleep)
+        (moment.now, moment.reachableSince) = (now, reachable ? now : nil)
         schedule()
     }
 

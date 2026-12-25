@@ -44,7 +44,7 @@ struct SpeechBubble: View {
                 placed { failedLine(undelivered, $0) }
             } else if trip == .sending, !services.speech.reaches(said.host) {
                 placed { heldLine(services.syncing.state.status, $0) }
-            } else if trip.inTransit, case .cue(_, let host?) = said, services.speech.reaches(host), services.speech.reachableSince(host) == nil {
+            } else if trip.inTransit, case .cue(_, let host?) = said, services.speech.knowsAsleep(host) {
                 placed { held(String(localized: "那台 Mac 没开：这句先留着，它一开就自动送到"), $0) }
             }
         }

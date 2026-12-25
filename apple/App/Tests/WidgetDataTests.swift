@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import Foundation
 import SQLite3
 import Testing
@@ -52,7 +53,7 @@ struct WidgetDataTests {
         try exec("ALTER TABLE projects RENAME TO projects_gone")
         _ = try await services.store.updateCueProfile { $0.name = "阿二" }
         try await eventually("共用读取报出一条") { !services.startupIssues.isEmpty }
-        services.speechClock.setReachable(services.speech.reachableSince == nil)
+        services.speechClock.follow(SyncState(status: services.speech.reachableSince == nil ? .idle : .offline, issues: []))
         try await Task.sleep(for: .milliseconds(500))
         #expect(services.startupIssues.map(\.text).count == 1, "\(services.startupIssues.map(\.text))")
 
