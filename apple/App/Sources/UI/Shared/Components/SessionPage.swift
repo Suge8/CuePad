@@ -34,6 +34,8 @@ private struct SessionPageBody: View {
     @State private var secondary = Self.dockAtOnce
     /// 人看到过这一页（`seeing` 为真过）
     @State private var watched = false
+    /// 他在这一页上看见过它在跑
+    @State private var sawRunning = false
     /// 他离开这一页了，离开时对话停在最新处：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
     @State private var away = false
 
@@ -115,6 +117,13 @@ private struct SessionPageBody: View {
             markSeen(session)
         }
         .task(id: Seeing(key: session?.stateSince, seeing: seeing)) { if seeing, let session, !session.runtimeState.isWorking { markSeen(session) } }
+        // 停在等他定的那一句。会话的状态与回答、归不归 Cue 分几路到，等齐了才停；这一轮是他看着跑完的不挪他，往上翻着的也不挪
+        .onChange(of: seeing && session?.runtimeState.isWorking == true, initial: true) { _, running in if running { sawRunning = true } }
+        .task(id: Seeing(key: ask(session, digest), seeing: seeing)) {
+            guard seeing else { return sawRunning = false }
+            guard ask(session, digest) != nil, !sawRunning, follow.atNewest, let reply = chat.items.last(where: { $0.role == .pi }) else { return }
+            follow.seek(reply.id, landing: .ask)
+        }
         // 等推入别的页、窗口盖上来的那一段动画过去：这一页在那之前还露着
         .task(id: seeing) {
             guard !seeing else { return away = false }
@@ -129,6 +138,12 @@ private struct SessionPageBody: View {
     /// 人此刻看得见这一页，只按 `ViewerKeeper.viewing` 那一处：导航最上面的会话页、窗口看得见、人在跟前、手机在前台。
     /// 已读只按它记，不按这一页建没建出来（预热时它建在看不见的地方）。
     private var seeing: Bool { services.viewer.viewing.sessions.contains { $0.id == id } }
+
+    /// 停下来留给他的，那段回答里等他定的那一句：同外层那句（`SessionProgress.ask`）出自同一处。
+    private func ask(_ session: SessionState?, _ digest: SessionDigest?) -> String? {
+        guard let session, workspace.shownOnPage(session, delivery: digest?.delivery).status == .awaitsReply else { return nil }
+        return session.lastReply.flatMap(MarkdownBlock.ask)
+    }
 
     private struct Seeing<Key: Equatable>: Equatable {
         let key: Key
@@ -208,7 +223,7 @@ private struct SessionPageBody: View {
     }
 
     private func dock(_ session: SessionState, _ digest: SessionDigest?, _ chat: ChatDerived.Facts) -> SessionDock {
-        SessionDock(session: session, digest: digest, chat: chat, revealNote: { follow.seek($0.entry) }) { follow.sent() }
+        SessionDock(session: session, digest: digest, chat: chat, revealNote: { follow.seek($0.entry) }, go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
     }
 
     /// 读到库再整段出现：对话从空变满不算"新内容"，不逐条淡入。读到前也排一个真的视图：这一页的 `.task` 与读库的 `.observing` 要等视图出现才启动。
@@ -235,6 +250,7 @@ private struct SessionPageBody: View {
                 Color.clear
             }
         }
+        .environment(\.chatAsk, ask(session, digest))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

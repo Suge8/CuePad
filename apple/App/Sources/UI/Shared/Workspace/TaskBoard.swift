@@ -57,7 +57,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     struct Held: Identifiable, Sendable, Equatable {
         struct Ask: Identifiable, Sendable, Equatable {
             var agent: SessionListItem
-            var deciding: Bool
             var session: SessionState { agent.state }
             var id: String { session.sessionID }
         }
@@ -94,7 +93,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         func agent(_ session: SessionState) -> SessionListItem { agents[session.sessionID] ?? SessionListItem(state: session) }
         return try works.compactMap { work in
             guard let card = try store.card(work.id) else { return nil }
-            let asks = work.asking.map { Held.Ask(agent: agent($0), deciding: true) } + work.replies.map { Held.Ask(agent: agent($0), deciding: false) }
+            let asks = work.asking.map { Held.Ask(agent: agent($0)) } + work.replies.map { Held.Ask(agent: agent($0)) }
             return Held(asks: asks, item: try item(card), running: running[work.id].map { $0.map(agent) } ?? [])
         }
     }

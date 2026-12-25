@@ -6,6 +6,7 @@ struct SessionDock: View {
     let digest: SessionDigest?
     let chat: ChatDerived.Facts
     var revealNote: (ReplyNote) -> Void = { _ in }
+    let go: (SessionState) -> Void
     let sent: () -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
@@ -14,6 +15,8 @@ struct SessionDock: View {
     /// 只在他自己说了话、会话歇下时清（别处开新的一轮前会话先歇下）。两条批准之间 Agent 常跑一下工具，不按"离开等回答"清；
     /// 也不按开工时刻（`turnStartedAt`）清：Pi 的开工时刻是模型每一回的，一轮里调完工具再请求一次就变，清了连按的口子又开了
     @State private var answered: String?
+    /// 它在等他时他答过了：它不再等他之后，回复框上出下一件（`NextWait`）
+    @State private var handled = false
 
     private var resting: Bool { !session.runtimeState.isWorking && session.runtimeState != .known(.waitingForUser) }
 
@@ -29,6 +32,12 @@ struct SessionDock: View {
             DockedCard(endIssue?.failure?.text) { failure in
                 Callout(.failed(.other), text: String(localized: "没能休眠：\(failure)"), docked: true) { recoverEnd }
             }
+            DockedCard(handled ? NextWait.after(session, in: workspace) : nil) { next in
+                NextWaitCard(item: next) {
+                    handled = false
+                    go(next.session)
+                }
+            }
             if let digest, digest.session == nil {
                 Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
             } else {
@@ -43,11 +52,13 @@ struct SessionDock: View {
                     revealNote: revealNote,
                     sent: {
                         answered = session.answerableQuestion?.promptID
+                        handled = NextWait.waits(session, in: workspace)
                         sent()
                     })
                 .equatable()
             }
         }
+        .onChange(of: answered) { if answered != nil { handled = true } }
         .onChange(of: resting) { if resting { answered = nil } }
     }
     private var recoverEnd: some View {

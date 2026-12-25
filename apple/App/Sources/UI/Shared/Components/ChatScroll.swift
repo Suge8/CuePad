@@ -123,7 +123,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             follow.wrappedValue.prepended(nearOldest: reading.nearOldest)
                         }
                         if grown != 0, !follow.wrappedValue.scrolling, let target = follow.wrappedValue.target {
-                            reader.scrollTo(target.id, anchor: target.anchor)
+                            reader.go(to: target)
                             return
                         }
                         let rising = fill(grown)
@@ -173,7 +173,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             await NextFrame.wait()
                             // 等的这一帧里又跳去了别处、回了最新处：这一下作废，不然把人拉回上一次要去的地方
                             guard follow.wrappedValue.target == target else { return }
-                            reader.scrollTo(target.id, anchor: target.anchor)
+                            reader.go(to: target)
                             await NextFrame.drawn()
                             follow.wrappedValue.arrived(at: target, atNewest: offset.end - offset.read <= ChatFollow.slack)
                         }
@@ -184,6 +184,12 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     .scrollCeiling(ceiling, inset: proxy.safeAreaInsets.top)
             }
         }
+    }
+}
+
+private extension ScrollViewProxy {
+    func go(to target: ChatFollow.Target) {
+        if target.landing == .ask { scrollTo(AskSpot.id, anchor: target.anchor) } else { scrollTo(target.id, anchor: target.anchor) }
     }
 }
 

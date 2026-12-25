@@ -1,7 +1,6 @@
-#if os(iOS)
 import SwiftUI
 
-/// 一段正文的字与每个字的位置。iOS 上一段一个 `Text`（`Paragraphs`），字的序号各从 0 数起。
+/// 一段正文的字与每个字的位置。字的序号按 `Paragraphs` 排出的一个个 `Text` 各从 0 数起。
 struct Passage {
     struct Glyph {
         let at: Int
@@ -20,7 +19,7 @@ struct Passage {
 
     init(_ styled: AttributedString, _ layouts: [(layout: Text.Layout, origin: CGPoint)]) {
         text = String(styled.characters) as NSString
-        let starts = Paragraphs.starts(styled)
+        let starts = Paragraphs.textStarts(styled)
         for (index, (start, (layout, origin))) in zip(starts, layouts).enumerated() {
             let contentsEnd = index + 1 < starts.count ? starts[index + 1] - 1 : text.length
             for line in layout {
@@ -63,4 +62,3 @@ struct Passage {
         }
     }
 }
-#endif

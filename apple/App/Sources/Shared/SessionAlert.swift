@@ -18,7 +18,7 @@ struct SessionAlert: Equatable, Identifiable {
         self.kind = kind
         name = item.name(at: .always())
         question = SessionProgress.firstLine(state.question?.text)
-        reply = state.answered ? SessionProgress.firstSentence(state.lastReply) : nil
+        reply = state.answered ? SessionProgress.ask(of: state) : nil
         failure = state.state == .known(.error) ? SessionProgress.firstLine(state.detail) : nil
         status = SessionShown(state, talk: item.talk, cue: cue, at: .always()).status
     }

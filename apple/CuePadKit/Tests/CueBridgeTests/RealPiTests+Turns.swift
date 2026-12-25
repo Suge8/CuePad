@@ -173,7 +173,7 @@ extension RealPiTests {
             try await eventually("长回答截断") { recap(of: s)?.lastReply?.hasPrefix("ECHO 长") == true }
             let summary = try #require(recap(of: s))
             #expect(summary.lastPrompt?.count == 500 && summary.lastPrompt?.hasSuffix("…") == true)
-            #expect(summary.lastReply?.count == 1200 && summary.lastReply?.hasSuffix("…") == true)
+            #expect(summary.lastReply?.count == 1200 && summary.lastReply?.contains("\n…\n") == true && summary.lastReply?.hasSuffix("…") == false)
         }
     }
 

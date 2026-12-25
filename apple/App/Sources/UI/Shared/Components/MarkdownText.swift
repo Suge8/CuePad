@@ -16,6 +16,8 @@ struct MarkdownText: View, Equatable {
 
     let source: String
     var notes: [ReplyNote] = []
+    /// 等他定的那一句（`MarkdownBlock.ask`）：画上底色，跳过去停在它那里（`AskSpot`）。
+    var ask: String?
     var style = Style.reply
     /// 看着时新来的字一个个显出来（`Reveal`）。
     var reveal: RevealRole?
@@ -24,7 +26,7 @@ struct MarkdownText: View, Equatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.source == rhs.source && lhs.notes == rhs.notes && lhs.style == rhs.style && lhs.reveal == rhs.reveal
+        lhs.source == rhs.source && lhs.notes == rhs.notes && lhs.ask == rhs.ask && lhs.style == rhs.style && lhs.reveal == rhs.reveal
     }
 
     static func proseTexts(_ source: String) -> [String] {
@@ -34,12 +36,12 @@ struct MarkdownText: View, Equatable {
     }
 
     var body: some View {
-        let runs = Run.of(source, palette, notes: notes, style: style)
+        let (runs, asked) = Run.of(source, palette, notes: notes, style: style).marking(ask, palette)
         if let clock = revealClock(runs) {
             RevealedRuns(runs: runs, clock: clock, speaking: reveal == .speaking)
         } else {
             VStack(alignment: .leading, spacing: Spacing.item) {
-                ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index) }
+                ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index).askSpot(asked, in: runs, at: index) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -211,6 +213,51 @@ extension View {
     @ViewBuilder func passage(_ runs: [MarkdownText.Run], at index: Int) -> some View {
         if case .prose(let text) = runs[index] {
             picksPassage(text, run: runs[..<index].count { if case .prose = $0 { true } else { false } })
+        } else {
+            self
+        }
+    }
+}
+
+/// 等他定的那一句在回答里的位置：第几块正文、其中哪几个字。
+struct AskedRange: Equatable {
+    let run: Int
+    let range: NSRange
+}
+
+extension [MarkdownText.Run] {
+    /// 给等他定的那一句画上底色，交回它在哪。同一句话出现几次时是最后那次。
+    func marking(_ ask: String?, _ palette: Palette) -> (runs: Self, asked: AskedRange?) {
+        guard let ask else { return (self, nil) }
+        for index in indices.reversed() {
+            guard case .prose(var text) = self[index], let range = text.range(of: ask, options: .backwards) else { continue }
+            text[range].backgroundColor = palette.repliedWash
+            var runs = self
+            runs[index] = .prose(text)
+            return (runs, AskedRange(run: index, range: NSRange(range, in: text)))
+        }
+        return (self, nil)
+    }
+}
+
+/// 跳到等他定的那一句时滚动区按它找（`ChatFollow.Landing.ask`）：正文是整段的 `Text`，里面的一句没有自己的视图，照它排出来的位置垫一块。
+enum AskSpot { static let id = "ask" }
+
+extension View {
+    @ViewBuilder func askSpot(_ asked: AskedRange?, in runs: [MarkdownText.Run], at index: Int) -> some View {
+        if let asked, asked.run == index, case .prose(let text) = runs[index] {
+            overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+                GeometryReader { proxy in
+                    let line = Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) }).bounds(of: asked.range)
+                    if !line.isNull {
+                        VStack(spacing: 0) {
+                            Color.clear.frame(height: max(0, line.minY))
+                            Color.clear.frame(height: line.height).id(AskSpot.id)
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
+            }
         } else {
             self
         }

@@ -5479,6 +5479,38 @@
         }
       }
     },
+    "下一件等你的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next for you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一件等你的"
+          }
+        }
+      }
+    },
+    "下一件等你的：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next for you: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一件等你的：%@"
+          }
+        }
+      }
+    },
     "下一次：%@" : {
       "localizations" : {
         "en" : {

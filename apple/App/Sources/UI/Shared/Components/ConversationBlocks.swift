@@ -48,11 +48,12 @@ struct ReplyBlock: View {
     var newest = false
     var bar: BarReveal?
     var fadesIn = true
+    @Environment(\.chatAsk) private var ask
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
             RoundProcess(tools: tools, took: took, session: session, message: id, fadesIn: fadesIn)
-            MarkdownText(source: text, notes: notes, reveal: newest ? .newest : .landed).equatable()
+            MarkdownText(source: text, notes: notes, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
                 #if os(iOS)
                 .environment(\.passageEntry, id)
                 #endif

@@ -26,15 +26,14 @@ nonisolated struct MarkdownBlock: Equatable, Sendable {
         var line: String?, heading: String?
         _ = parse(source) { block in
             switch block.content {
+            case _ where block.title != nil: heading = heading ?? block.title
             case .paragraph(let text), .quote(let text): line = first(text)
-            case .heading(_, let text): heading = heading ?? first(text)
-            case .table, .code, .rule: break
+            case .heading, .table, .code, .rule: break
             }
             return line == nil
         }
         return line ?? heading
     }
-
 
     static func plainText(_ source: String) -> String {
         parse(source).map { block in
