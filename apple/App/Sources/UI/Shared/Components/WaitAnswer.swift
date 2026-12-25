@@ -147,7 +147,7 @@ struct WaitAnswer: View {
 
     private var note: (text: String, failed: Bool)? {
         if let reason = sent?.unconfirmedReason { return (reason, false) }
-        if answering, sent != .delivered, !services.speech.hears(session.hostID) { return (SyncSummary(services.syncing.state.status).held, false) }
+        if answering, (sent ?? .sending) == .sending, !services.speech.hears(session.hostID) { return (SyncSummary(services.syncing.state.status).held, false) }
         if answering, sent == .delivered { return (String(localized: "已答，等 Mac 上的 Agent 继续"), false) }
         if let failure { return (failure, true) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
