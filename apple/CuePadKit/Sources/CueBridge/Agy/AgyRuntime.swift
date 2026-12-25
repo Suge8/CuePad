@@ -46,7 +46,7 @@ public final class AgyRuntime: AgentRuntime {
             return ACPHost.Launching(
                 executable: executable, environment: environment, dialect: AgyDialect(arguments: arguments),
                 meta: ["antigravity": ["systemPrompt": ["append": .string(brief.text)]]])
-        }, sessionFile: { _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) })
+        }, sessionFile: { _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) }, exited: { [weak self] in self?.exited($0) })
     }
 
     public func start() throws {
@@ -136,6 +136,11 @@ public final class AgyRuntime: AgentRuntime {
         case .update(let update) where update["sessionUpdate"]?.string == "session_info_update": Task { await save(sessionID) }
         case .update: break
         }
+    }
+
+    /// 进程没了，它报的到此为止：之后会话可能在终端里接着，步骤明细照没开着的那样重读。这时已经又接上了的不动。
+    private func exited(_ sessionID: String) {
+        if replaying[sessionID] == nil, bridge.session(sessionID: sessionID) == nil { live[sessionID] = nil }
     }
 
     private func save(_ sessionID: String) async {
