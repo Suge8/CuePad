@@ -12,6 +12,8 @@ actor ZonePuller {
   private var running: (id: UUID, task: Task<SyncPullResult, any Error>)?
   private var queued: (id: UUID, task: Task<SyncPullResult, any Error>)?
   private var owed = false
+  private var backoff = Backoff()
+  private var retry: (at: ContinuousClock.Instant, timer: Task<Void, Never>)?
 
   init(source: any ZoneChangeSource, coordinator: SyncCoordinator, generation: SyncGeneration = SyncGeneration()) {
     self.source = source
@@ -21,6 +23,7 @@ actor ZonePuller {
 
   func stop() async {
     generation.end()
+    retry?.timer.cancel()
     let tasks = [running?.task, queued?.task].compactMap { $0 }
     tasks.forEach { $0.cancel() }
     for task in tasks { _ = await task.result }
@@ -76,14 +79,15 @@ actor ZonePuller {
     } catch {
       if !(error is SyncPaused) {
         let fault = await coordinator.failed(error)
-        if fault != .rejected {
-          owed = true
-          await coordinator.holdPull(fault)
-        }
+        if fault.isWait || fault.retryAfter != nil { await coordinator.hold(fault, waiting: true) }
+        retryLater(fault)
       }
       throw error
     }
     try live()
+    backoff.reset()
+    retry?.timer.cancel()
+    retry = nil
     await coordinator.succeeded()
     // 扫描还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着
     if pulled.scanning != nil { coordinator.scanOwed.yield(()) }
@@ -91,9 +95,36 @@ actor ZonePuller {
     return pulled.changed ? .newData : .noData
   }
 
+  /// 拉取失败了自己排下一次：门铃通着的 Mac、没开着会话页的手机都不按节奏拉，没有别的会来补。
+  /// 已排的不比这次的上限晚就不动：手机按节奏每几秒拉一次，每次失败都推后就总到不了点。没网时网络回来会叫，退避放长。
+  private func retryLater(_ fault: SyncFault) {
+    owed = true
+    let cap = fault.isOffline && NetworkReturns.isOnline ? Backoff.waitingCap : Backoff.longestCap
+    if let retry, retry.at <= .now + cap { return }
+    retry(at: .now + backoff.next(cap: cap))
+  }
+
+  private func retry(at: ContinuousClock.Instant) {
+    retry?.timer.cancel()
+    retry = (at, Task { [weak self] in
+      guard (try? await Task.sleep(until: at, clock: .continuous)) != nil else { return }
+      await self?.retryNow()
+    })
+  }
+
+  private func retryNow() async {
+    retry = nil
+    await due()
+  }
+
+  func networkReturned() {
+    backoff.reset()
+    if owed { retry(at: .now) }
+  }
+
+  /// 欠着的由发出请求的那一刻勾掉（`admitted`）：账号闸门关着时拉不出去，留着等下一次叫
   func due() async {
     guard owed else { return }
-    owed = false
     _ = try? await pull()
   }
 
