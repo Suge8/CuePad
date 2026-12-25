@@ -95,4 +95,25 @@ struct CueActivityTests {
         #expect(try await !now().isLive)
     }
 
+    private func island() async throws -> CueNow {
+        CueNow(try await CueDigest.read(from: store), at: .always(), local: .init(waiting: nil, here: nil))
+    }
+
+    private func rail(_ workspace: Workspace) async throws -> [SessionRailRows.Item] {
+        SessionRailRows(try await SessionFeed.Page.read(from: store).rail, pulse: workspace.pulse, at: .always()).waiting
+    }
+
+    @Test func 岛上第一件等你的是等得最久的那件_同会话条最上面那张() async throws {
+        let recorder = try await rig.runtimeRecorder(on: "mac-a"), workspace = Workspace(services: rig.services)
+        for (id, title, minutes) in [("newer", "刚问的", 1.0), ("older", "等了二十分钟的", 20.0)] {
+            try await recorder.update(sessionID: id, state: .thinking, title: id)
+            try await store.bindSession(id, to: store.createTask(title).id)
+            try await recorder.update(
+                sessionID: id, state: .waitingForUser, question: Question(promptID: id, kind: .confirm, text: "可以吗？"),
+                times: SessionTimes(stateSince: .now.addingTimeInterval(-minutes * 60), busySince: nil))
+        }
+        let now = try await island(), waiting = try await rail(workspace)
+        #expect(waiting.map(\.name.title) == ["等了二十分钟的", "刚问的"])
+        #expect(now.first?.title == "等了二十分钟的" && now.items.map(\.name) == waiting.map(\.name.title), "\(now.items.map(\.name))")
+    }
 }
