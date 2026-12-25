@@ -107,6 +107,7 @@ struct Palette {
         switch tone {
         case .asks: Signal(fill: Color(hex: 0xFF7A33), ink: Color(hex: 0x2B1104))
         case .reply, .done: Signal(fill: Color(hex: 0x55B988), ink: Color(hex: 0x0C2619))
+        case .failed: Signal(fill: failureFill, ink: onFill)
         case .moving: Signal(fill: Color(hex: 0x3852A8), ink: onFill)
         case .quiet: Signal(fill: paper, ink: ink)
         }

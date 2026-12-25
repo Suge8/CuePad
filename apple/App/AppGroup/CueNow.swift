@@ -196,7 +196,7 @@ nonisolated extension CueNow {
 
     /// 名牌、会话条与小组件共用的那一句：等你的与工作中的各数几件，都没有就不写。
     var counts: [Entry] {
-        [Entry(kind: .waiting, count: needsYou, tone: tally.asks > 0 ? .asks : .reply), Entry(kind: .working, count: tally.moving, tone: .moving)]
+        [Entry(kind: .waiting, count: needsYou, tone: waitingTone), Entry(kind: .working, count: tally.moving, tone: .moving)]
             .filter { $0.count > 0 }
     }
 
@@ -213,15 +213,24 @@ nonisolated extension CueNow {
         items.contains { $0.kind == .unconfirmed } ? advancing - items.count { $0.kind == .resting } : 0
     }
 
-    var keyTone: Tone {
-        if tally.asks > 0 { return .asks }
-        if tally.reply > 0 { return .reply }
-        return isBusy || tally.moving > 0 ? .moving : .quiet
-    }
+    var keyTone: Tone { needsYou > 0 ? waitingTone : isBusy || tally.moving > 0 ? .moving : .quiet }
+
+    /// 没有在问你的，就照排在最前的那一件：锁屏卡写的、岛上计时的都是它。
+    private var waitingTone: Tone { tally.asks > 0 ? .asks : items.first { $0.kind == .reply }?.tone ?? .reply }
 }
 
 nonisolated extension CueNow {
-    enum Tone { case moving, asks, reply, done, quiet }
+    enum Tone { case moving, asks, reply, failed, done, quiet }
+}
+
+nonisolated extension CueNow.Item {
+    var tone: CueNow.Tone {
+        switch status {
+        case .failed: .failed
+        case .interrupted: .quiet
+        default: kind.tone
+        }
+    }
 }
 
 nonisolated extension CueNow.Item.Kind {
