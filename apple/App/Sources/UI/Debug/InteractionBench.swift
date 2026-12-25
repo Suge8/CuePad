@@ -246,6 +246,7 @@ enum InteractionBench {
     static func measure(
         _ name: String, in view: NSView, _ action: () -> Void, until done: () async -> Void = { await Task.wait(for: window) }
     ) async -> [String: Any] {
+        await viewTypesReady()
         await Task.wait(for: .milliseconds(900))
         let recorder = FrameRecorder()
         recorder.start(in: view)
@@ -257,6 +258,7 @@ enum InteractionBench {
     }
 
     private static func measureClick(_ name: String, at point: CGPoint, in view: NSView) async -> [String: Any]? {
+        await viewTypesReady()
         await Task.wait(for: .milliseconds(900))
         let recorder = FrameRecorder()
         recorder.start(in: view)

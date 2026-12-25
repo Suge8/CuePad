@@ -111,6 +111,7 @@ enum ChatScrollBench {
         let warm = Gesture(name: "warm", speed: 2400, wheel: false)
         for _ in 0..<7 { await play(up: true, warm) }
         for _ in 0..<2 { await play(up: false, warm) }
+        await viewTypesReady()
         await Task.wait(for: .seconds(1))
         let movesPointer = driver != .direct && (pointer == "in" || pointer == "out")
         if movesPointer {

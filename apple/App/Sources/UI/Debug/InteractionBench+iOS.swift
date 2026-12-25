@@ -67,13 +67,10 @@ enum IOSInteractionBench {
         let only = DebugScene.args.driveOpts.interactOnly.map { Set($0.split(separator: ",").map(String.init)) }
         func wants(_ name: String) -> Bool { only?.contains(name) ?? true }
         func row(_ row: [String: Any]) { write(jsonLine("INTERACT", row)) }
-        func step(_ name: String, window: Duration = .milliseconds(800), finger: Finger? = nil, _ action: () -> Void = {}) async {
-            await step(name, finger: finger, action, until: { await Task.wait(for: window) })
-        }
-        func step(_ name: String, finger: Finger? = nil, _ action: () -> Void = {}, until done: () async -> Void) async {
+        func step(_ name: String, window: Duration = .milliseconds(800), finger: Finger? = nil, _ action: () -> Void = {}, until done: (() async -> Void)? = nil) async {
             guard wants(name) else { return }
             let pressed: (() async -> Void)? = finger.map { finger in { await Self.touch(write, name, finger) } }
-            var measured = await measure(pressed: pressed, action, until: done)
+            var measured = await measure(pressed: pressed, action, until: done ?? { await Task.wait(for: window) })
             measured["name"] = name
             measured["landed"] = Self.landed(workspace)
             measured["freezes"] = PerfProbe.freezes(workspace.services.diagnostics)
@@ -284,6 +281,7 @@ enum IOSInteractionBench {
     }
 
     private static func measure(pressed: (() async -> Void)?, _ action: () -> Void, until done: () async -> Void) async -> [String: Any] {
+        await viewTypesReady()
         await Task.wait(for: .milliseconds(1200))
         if let pressed { await pressed() }
         let recorder = FrameRecorder()

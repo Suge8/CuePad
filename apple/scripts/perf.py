@@ -7,6 +7,7 @@
       perf.py scroll mac <CuePad.app> [次数=3] [启动参数…]
 iOS 的模拟器是 CUEPAD_PERF_DEVICE（xc.sh 给）。启动参数原样传给 App。每次都是全新进程与一份没量过的库（量的动作会写库）。
 不独占机器：别的编译、测试同时跑时指令数之外的数会被拖歪，xc.sh 结束的用时行带 1 分钟负载（高于核数就只比指令数）。
+指令数不受机器忙闲影响：每项量之前等见过的视图类型都整理好（Probes.swift 的 viewTypesReady），机器忙只是等得久，等过了 CUEPAD_INTERACT_SECONDS 就加大它。
 每次的原始行写进 apple/.derived-perf/Build 的 interact.jsonl、idle.jsonl、launch.jsonl、scroll.jsonl（开跑时清空重写，perf-ab.py 读它们），最后打中位数的表。
 共用：
   CUEPAD_PERF_SEED=<库目录>（如真实库的只读副本，先用这个构建打开一次，免得量进升级库结构）：每次从它克隆，换掉演示库与大库。
