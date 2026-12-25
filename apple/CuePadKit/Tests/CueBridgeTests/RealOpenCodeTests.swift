@@ -87,13 +87,13 @@ struct RealOpenCodeTests {
             try Data("{}".utf8).write(to: sandbox.paths.home(of: .opencode).appending(path: "opencode.json"))
         }
         let integration = AgentIntegration(paths: sandbox.paths, locate: { OpenCodeSandbox.pinned.locator })
-        let found = await integration.probe([.opencode: await integration.status(of: .opencode)])
+        let found = await integration.probe(.opencode, await integration.status(of: .opencode))
         try await sandbox.stop()
         if withProvider {
-            #expect(found.problems.isEmpty, "\(found.problems)")
-            #expect(Set(found.agents.first?.models.map(\.key) ?? []) == [openCodeTestModel, openCodeOtherModel] && found.agents.first?.model == openCodeTestModel)
+            #expect(found.problem == nil, "\(found)")
+            #expect(Set(found.agent?.models.map(\.key) ?? []) == [openCodeTestModel, openCodeOtherModel] && found.agent?.model == openCodeTestModel)
         } else {
-            #expect(found.agents.isEmpty && found.problems == [MacAgentProblem(kind: .opencode, reason: .notLoggedIn)])
+            #expect(found == .unusable(MacAgentProblem(kind: .opencode, reason: .notLoggedIn)))
         }
     }
 

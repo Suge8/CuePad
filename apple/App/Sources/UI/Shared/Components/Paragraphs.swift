@@ -32,19 +32,23 @@ struct Paragraphs: View {
         if let lineLimit {
             Text(Self.prefix(text, paragraphs: lineLimit)).lineSpacing(lineSpacing).lineLimit(lineLimit).selectable()
         } else if let revealing {
-            revealed(revealing)
+            revealed(revealing).modifier(CodeGrounds(text: text, growing: true))
         } else {
-            #if os(macOS)
-            Text(paragraphs.map { Self.prefix(text, paragraphs: $0) } ?? text).lineSpacing(lineSpacing).selectable()
-            #else
-            VStack(alignment: .leading, spacing: lineSpacing) {
-                ForEach(Array(Self.paragraphs(text).prefix(paragraphs ?? .max).enumerated()), id: \.offset) { _, paragraph in
-                    Text(paragraph).lineSpacing(lineSpacing).selectable()
-                }
-            }
-            .accessibilityElement(children: .combine)
-            #endif
+            whole.modifier(CodeGrounds(text: text, growing: false))
         }
+    }
+
+    private var whole: some View {
+        #if os(macOS)
+        Text(paragraphs.map { Self.prefix(text, paragraphs: $0) } ?? text).lineSpacing(lineSpacing).selectable()
+        #else
+        VStack(alignment: .leading, spacing: lineSpacing) {
+            ForEach(Array(Self.paragraphs(text).prefix(paragraphs ?? .max).enumerated()), id: \.offset) { _, paragraph in
+                Text(paragraph).lineSpacing(lineSpacing).selectable()
+            }
+        }
+        .accessibilityElement(children: .combine)
+        #endif
     }
 
     @ViewBuilder private func revealed(_ source: RevealSource) -> some View {
@@ -69,15 +73,6 @@ struct Paragraphs: View {
     }
 
     private static func shown(_ starts: [Int], head: Double) -> Int { max(1, starts.prefix { Double($0) < head }.count) }
-
-    /// 排成的一个个 `Text` 各从哪个字起：iOS 一段一个，Mac 整串一个。
-    static func textStarts(_ text: AttributedString) -> [Int] {
-        #if os(macOS)
-        [0]
-        #else
-        starts(text)
-        #endif
-    }
 
     /// 每段的起点（UTF-16）：段与段之间隔一个换行。
     static func starts(_ text: AttributedString) -> [Int] {

@@ -100,12 +100,13 @@ private struct CueNoteLine: View {
     }
 
     /// 名字后面的两句：发生了什么、Cue 怎么处置（加粗、带它那一种的色）。处置已经说明了起因的只写处置（`saysIt`），没处置的只有发生了什么；几次跟在后一句。
+    /// 动的不是名字那一处时写明是 Cue 动了哪一处：两个名字挨着，像是前一个会话去动了后一个。
     private func words(_ places: [CueWakeHeader.Place]) -> (cause: Text?, detail: Text?) {
-        let outcome = round.outcome
-        let event = places.count == 1 ? places[0].missed.map(ScheduleText.missed) ?? places[0].kind.flatMap { Self.saysIt(outcome, $0) ? nil : Self.event($0) } : nil
-        let did = outcome.map { outcome in
-            let settled = places.count == 1 ? places[0].settled(by: outcome) : nil
-            let words = settled.map(Self.outcome) ?? CueActivity.line(outcome)
+        let place = places.count == 1 ? places[0] : nil
+        let here = round.outcome.flatMap { place?.isTouched(by: $0) == true ? $0 : nil }
+        let event = place?.missed.map(ScheduleText.missed) ?? place?.kind.flatMap { Self.saysIt(here, $0) ? nil : Self.event($0) }
+        let did = round.outcome.map { outcome in
+            let words = here.map(Self.outcome) ?? String(localized: "\(workspace.cue.name)：\(CueActivity.line(outcome))")
             return Text(verbatim: fold.rounds.count > 1 ? "\(words) ×\(fold.rounds.count)" : words).emphasis(.bold).foregroundStyle(Self.ink(outcome.kind, palette))
         }
         guard let did else { return (nil, event.map { Text(verbatim: fold.rounds.count > 1 ? "\($0) ×\(fold.rounds.count)" : $0) }) }
@@ -153,12 +154,11 @@ private struct CueNoteLine: View {
         return Image(round.header?.wake.icon ?? .wakeActivity)
     }
 
-    private static func outcome(_ kind: ChatMessage.Tools.Kind) -> String {
-        switch kind {
-        case .leave: String(localized: "留给你")
+    private static func outcome(_ touch: CueActivity.Touch) -> String {
+        switch touch.kind {
         case .done: String(localized: "做完了")
-        case .stop: String(localized: "叫停了")
-        default: String(localized: "让它继续")
+        case .talk: String(localized: "让它继续")
+        default: touch.verb ?? touch.name
         }
     }
 

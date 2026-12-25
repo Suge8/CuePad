@@ -38,7 +38,6 @@ final class ClaudeHostedSession: SessionLink {
     /// 每轮收尾问一次（`summary` 不调模型，就地估）
     private var compactAt: Int?
     /// 模型目录里每项（别名，如 `haiku`）解析到的 id（`claude-haiku-5-5`）：每轮报的是后者，界面认前者
-    private var resolved: [String: String] = [:]
 
     let timing: Timing
 
@@ -86,9 +85,7 @@ final class ClaudeHostedSession: SessionLink {
     ) async throws -> Session {
         let stream = try live
         let info = try await stream.request(["subtype": "initialize"])
-        let offered = ClaudeCode.models(in: info)
-        for model in offered { resolved[model.option.key.id] = model.resolved }
-        let models = offered.map(\.option)
+        let models = ClaudeCode.models(in: info)
         let listed = (info["commands"]?.array ?? []).compactMap { command -> SlashCommand? in
             guard let name = command["name"]?.string else { return nil }
             let hint = command["argumentHint"]?.string.flatMap { $0.isEmpty ? nil : $0 }
@@ -241,17 +238,16 @@ final class ClaudeHostedSession: SessionLink {
             ?? result["subtype"]?.string ?? String(localized: "未知错误")
     }
 
-    private func option(_ model: String, current: ModelOption?, in catalog: [ModelOption]) -> ModelOption {
-        let matches = { (option: ModelOption) in option.key.id == model || self.resolved[option.key.id] == model }
-        if let current, matches(current) { return current }
-        return catalog.first { $0.key.id == model } ?? catalog.first(where: matches) ?? ClaudeCode.model(model)
+    private static func option(_ model: String, current: ModelOption?, in catalog: [ModelOption]) -> ModelOption {
+        let named = ClaudeCode.model(model)
+        return (current.map { [$0] } ?? []).option(named.key) ?? catalog.option(named.key) ?? named
     }
 
     private func system(_ message: JSONValue, at now: Date) {
         switch message["subtype"]?.string {
         case "init":
             if let model = message["model"]?.string, let id {
-                bridge?.update(id) { session in session.model = self.option(model, current: session.model, in: session.availableModels) }
+                bridge?.update(id) { session in session.model = Self.option(model, current: session.model, in: session.availableModels) }
             }
         case "background_tasks_changed":
             tasks.list(message["tasks"]?.array ?? [])

@@ -13,17 +13,17 @@ enum ClaudeCode {
         return [status.map(String.init), details, String(decoding: body.data, as: UTF8.self)].compactMap { $0 }.joined(separator: " ")
     }
 
-    static func model(_ id: String, name: String? = nil, levels: [ThinkingLevel] = []) -> ModelOption {
-        ModelOption(key: ModelKey(provider: provider, id: id), name: name ?? id, thinkingLevels: levels, account: AgentKind.claudeCode.quotaAccount)
+    static func model(_ id: String, name: String? = nil, levels: [ThinkingLevel] = [], resolved: String? = nil) -> ModelOption {
+        ModelOption(key: ModelKey(provider: provider, id: id), name: name ?? id, thinkingLevels: levels, account: AgentKind.claudeCode.quotaAccount, resolved: resolved)
     }
 
     /// 去掉 `default` 那项（"Default (recommended)"）：它解析到的是推荐的模型，不一定是配置的，名字也不说是哪个模型；
     /// 按解析出的 id 认回模型时（探测的默认、托管会话报的模型）落到同一个模型的别名上（`sonnet` 排在完整 id 前面）。
-    static func models(in info: JSONValue) -> [(option: ModelOption, resolved: String?)] {
+    static func models(in info: JSONValue) -> [ModelOption] {
         (info["models"]?.array ?? []).compactMap { model in
             guard let value = model["value"]?.string, value != "default" else { return nil }
             let levels = model["supportedEffortLevels"]?.array?.compactMap { $0.string.flatMap(ThinkingLevel.init(rawValue:)) } ?? []
-            return (self.model(value, name: model["displayName"]?.string, levels: levels), model["resolvedModel"]?.string)
+            return self.model(value, name: model["displayName"]?.string, levels: levels, resolved: model["resolvedModel"]?.string)
         }
     }
 
