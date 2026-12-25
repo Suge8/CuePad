@@ -127,6 +127,8 @@ import Testing
     let sync = try await connected()
     let card = try await store.createCard(body: "区没了之前记的")
     #expect(await sync.send(recordNames: [name(card)]))
+    // 先拉过一次、有了令牌：没有令牌的那一拉先核对区的生日（`confirmZone`），资料库占着就停在那里，走不到「区不在」
+    #expect(try await sync.syncNow().caughtUp)
     let reply = Promise<Void>()
     await cloud.script(pull: { _ in try await reply.value() })
     await cloud.inner.deleteZone()

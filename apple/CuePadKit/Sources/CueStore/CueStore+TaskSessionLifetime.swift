@@ -31,7 +31,12 @@ extension CueStore {
     try db.run(
       "UPDATE piSessionStates SET createdForTaskID = ?, modifiedAt = ? WHERE sessionID = ? AND launchToken = ? AND createdForTaskID IS NULL",
       [owner, stamp, sessionID, launch.token])
-    if request.isFromCue { try putMark(.tier(sessionID, .full), at: request.createdAt) }
+    if request.isFromCue {
+      try putMark(.tier(sessionID, .full), at: request.createdAt)
+    } else if let former = try find(Card.self, request.cardID ?? owner)?.piSessionID, former != sessionID, let tier = try chosenTiers()[former] {
+      // 同一件事换一条会话接着做：他（或 Cue）定过的档位跟着这件事走
+      try putMark(.tier(sessionID, tier), at: request.createdAt)
+    }
   }
 
   func requireSessionAvailable(_ sessionID: String) throws {

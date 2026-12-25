@@ -35,6 +35,28 @@ import Testing
     await executor.stop()
   }
 
+  /// 审查（12-25）：会话在这台 Mac、Cue 在另一台值班。叫停的标记不能比会话停下的那一版晚到，否则 Cue 先被叫醒、又让它重跑。
+  @Test func 他叫停的会话_停下与叫停的标记同一批到另一台() async throws {
+    _ = try await devices.sessionWithItsTask(timing: clock)
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await mac.store.setTier(.full, of: "s1")
+    clock.advance(.seconds(1))
+    try await recorder.update(sessionID: "s1", state: .thinking, turnStartedAt: clock.now)
+    try await devices.sync()
+    let executor = DeliveryExecutor(store: mac.store, hostID: "mac", timing: clock.timing, onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
+    try await executor.start()
+    let stop = try await mac.store.requestStop(of: SendTarget(kind: .piSession, name: "会话", ref: "s1"), on: "mac")
+    try await eventually("停止请求办完") { try await mac.store.deliveryRequest(stop.id)?.status == .known(.succeeded) }
+    await executor.stop()
+    clock.advance(.seconds(1))
+    try await recorder.update(sessionID: "s1", state: .settled)
+    try await mac.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: Recap(lastPrompt: "跑", lastReply: "停了", answeredAt: clock.now)))
+    try await devices.push(mac, [.live])
+    try await devices.pull(phone)
+    #expect(try await phone.store.sessionState("s1")?.state == .known(.settled), "前提：停下的那一版到了")
+    #expect(try await phone.store.cueChanges(after: CueMarks(0)).filter { $0.session?.sessionID == "s1" }.isEmpty)
+  }
+
   /// 别的设备清空回收站（永久删除了那件事）同步到宿主：宿主看到卡被清除，当场点名结束它名下手上再没事的活会话。
   @Test func 手机上清空回收站_宿主收到清除后点名结束那条会话() async throws {
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
