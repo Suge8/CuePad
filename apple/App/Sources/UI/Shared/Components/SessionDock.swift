@@ -15,7 +15,7 @@ struct SessionDock: View {
     /// 只在他自己说了话、会话歇下时清（别处开新的一轮前会话先歇下）。两条批准之间 Agent 常跑一下工具，不按"离开等回答"清；
     /// 也不按开工时刻（`turnStartedAt`）清：Pi 的开工时刻是模型每一回的，一轮里调完工具再请求一次就变，清了连按的口子又开了
     @State private var answered: String?
-    /// 它在等他时他答过了：它不再等他之后，回复框上出下一件（`NextWait`）
+    /// 它在等他时他答过了：它不再等他之后，回复框上出下一件（`NextWait`），到它这一轮歇下、有了新的话要看为止
     @State private var handled = false
 
     private var resting: Bool { !session.runtimeState.isWorking && session.runtimeState != .known(.waitingForUser) }
@@ -59,7 +59,7 @@ struct SessionDock: View {
             }
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
-        .onChange(of: resting) { if resting { answered = nil } }
+        .onChange(of: resting) { if resting { (answered, handled) = (nil, false) } }
     }
     private var recoverEnd: some View {
         Group {
