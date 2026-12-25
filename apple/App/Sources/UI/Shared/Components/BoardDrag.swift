@@ -14,7 +14,7 @@ extension BoardMoves {
         enum Phase { case dragging, settling, pending, landing, leaving }
 
         let card: DraggedCard
-        var id: TaskBoard.Flight
+        let id: TaskBoard.Flight
         let size: CGSize
         var phase = Phase.dragging
         var lane: TaskBoard.Column?

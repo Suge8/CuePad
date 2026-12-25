@@ -28,7 +28,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     }
 
     enum Flight: Hashable, Sendable {
-        case task(UUID), session(String), well
+        case task(UUID), well
     }
 
     struct Item: Identifiable, Sendable, Equatable {
@@ -103,15 +103,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         return columns.reduce(into: [:]) { moved, card in
             if let old = was[card.key], old != card.value { moved[card.key] = old }
         }
-    }
-
-    func renamed(_ id: Flight, from before: TaskBoard) -> (id: Flight, from: Column, to: Column)? {
-        let now = columns, was = before.columns
-        guard case .session(let session) = id, now[id] == nil, let old = was[id] else { return nil }
-        let new = (todo + advancing.map(\.item) + held.map(\.item) + done).first {
-            was[$0.flight] == nil && ($0.task.piSessionID == session || $0.task.formerSessionIDs.contains(session))
-        }
-        return new.flatMap { new in now[new.flight].map { (new.flight, old, $0) } }
     }
 
     func column(of flight: Flight) -> Column? { columns[flight] }
@@ -199,7 +190,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     func drop(_ card: DraggedCard, into column: Column, at slot: Int?) -> Drop? {
         switch (column, card) {
-        case (.waiting, _), (_, .idea), (_, .session): return nil
+        case (.waiting, _), (_, .idea): return nil
         case (.todo, .task(let id)):
             let move = slot.flatMap { move(id, before: todo.indices.contains($0) ? todo[$0].id : nil) }
             if started.contains(where: { $0.id == id }) { return .backToTodo(id, move) }

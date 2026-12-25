@@ -48,21 +48,14 @@ extension EnvironmentValues {
     var pull: Pull?
 
     fileprivate func read(_ board: TaskBoard, from before: TaskBoard) {
-        var moved = board.moved(from: before)
+        let moved = board.moved(from: before)
         let now = ContinuousClock.now
-        var shed: (id: TaskBoard.Flight, frame: CGRect)?
-        if let held, held.phase == .pending, let new = board.renamed(held.id, from: before) {
-            shed = frame(of: held.id).map { (held.id, $0) }
-            self.held?.id = new.id
-            if new.to != new.from { moved[new.id] = new.from }
-        }
         if let hung = self.held, before.column(of: hung.id) != nil, board.column(of: hung.id) == nil { leave() }
         var from: [TaskBoard.Flight: Departure] = moved.reduce(into: [:]) { departures, move in
             guard let frame = frame(of: move.key) else { return }
             departures[move.key] = Departure(frame: frame, at: now)
         }
         if let hand = takeoff(moved, lands: { board.column(of: $0) }), moved[hand.id] != nil { from[hand.id] = Departure(frame: hand.frame, at: now) }
-        if let shed { from[shed.id] = Departure(frame: shed.frame, at: now) }
         if board.todo.map(\.id) != before.todo.map(\.id) {
             if placed != nil { placed = nil }
             if let slot, let id = held?.card.task, held?.phase == .dragging {

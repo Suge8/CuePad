@@ -128,7 +128,6 @@ extension WideDrop {
         default:
             switch try decoder.decode(DraggedCard.self, from: data) {
             case .idea(let id): return .card(id)
-            case .session(let sessionID): return .session(SessionRoute(id: SessionState.recordID(sessionID: sessionID), sessionID: sessionID))
             case .task: return nil
             }
         }
