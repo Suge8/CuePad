@@ -225,5 +225,8 @@ struct BrandSwitch: ToggleStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         Toggle(configuration).toggleStyle(.switch).tint(palette.signatureFill)
+            #if os(iOS)
+            .padding(.trailing, 2) // 系统把开关画得比它占的框右边多伸 2 点，不补上就越过同列控件与卡片的右沿
+            #endif
     }
 }
