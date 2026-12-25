@@ -184,9 +184,9 @@ extension OpenCodeRuntime {
 
     static func question(_ form: OpenCodeForm) -> Question {
         guard form.fields.count == 1, let field = form.fields.first else {
-            return Question(promptID: nil, kind: .unknown("form"), text: String((form.title ?? "").prefix(500)))
+            return Question(promptID: nil, kind: .unknown("form"), text: form.title ?? "")
         }
-        let text = String(Question.titled(field.title, field.description).prefix(500))
+        let text = Question.titled(field.title, field.description)
         switch field.type {
         case "string" where field.options?.isEmpty == false:
             return Question(

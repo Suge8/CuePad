@@ -50,9 +50,9 @@ extension AgentAsk {
     static func form(_ asked: JSONValue, detail: String? = nil, allowsOther: Bool = true) -> Question {
         let title = Question.titled(asked["header"]?.string, asked["question"]?.string), labels = labels(asked), after = [detail].compactMap(\.self) + notes(asked)
         guard asked["multiSelect"]?.bool != true, !labels.isEmpty else {
-            return Question(promptID: nil, kind: .text, text: text([labels.isEmpty ? title : "\(title)（\(labels.joined(separator: " / "))）"] + after))
+            return Question(promptID: nil, kind: .text, text: ([labels.isEmpty ? title : "\(title)（\(labels.joined(separator: " / "))）"] + after).joined(separator: "\n"))
         }
-        return Question(promptID: nil, kind: .select, text: text([title] + after), options: labels, allowsOther: allowsOther)
+        return Question(promptID: nil, kind: .select, text: ([title] + after).joined(separator: "\n"), options: labels, allowsOther: allowsOther)
     }
 
     /// 答案的字：点的选项，或自己写的；这道题不收的是 nil。
@@ -63,7 +63,5 @@ extension AgentAsk {
         default: nil
         }
     }
-
-    private static func text(_ lines: [String]) -> String { String(lines.joined(separator: "\n").prefix(500)) }
 }
 #endif
