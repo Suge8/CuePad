@@ -17,6 +17,7 @@ import UIKit
 /// - 长文粘贴、长文打字：输入框（回复框、对 Cue 说）经剪贴板粘贴进一大段（诊断 JSON 那样，`pasted`），之后再敲一个字，
 ///   走键盘输入同一条路（`paste`、`UITextInput.insertText`），每个字一项；编辑页是正文已有那一大段时打字。`-CuePadPasteFile <路径>` 换成那个文件的内容。
 /// - 打开长对话、长对话返回、上翻长对话、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）。
+///   打开与返回量 3 秒：长对话在忙的机器上 800ms 里画不完，那一圈没结束就不记账。
 ///   上翻先真拨一下离开最新处，再在进程里逐帧往上挪 40pt、挪 300 帧为一次，连着三次（越翻越早）；出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令。
 /// - 点击回合：动作发出到主线程第一次回到空闲的主线程 CPU 毫秒（只取第一圈 ≥2ms 的 run loop）。
 /// - 合计、最重一圈：动作后 800ms 里主线程 CPU 的总数与最重的一圈；指令数（百万条）是进程在这 800ms 里执行的，不随机器忙闲变。
@@ -138,8 +139,8 @@ enum IOSInteractionBench {
         if let chat = DebugScene.args.session {
             let id = SessionState.recordID(sessionID: chat)
             for _ in 0..<2 {
-                await step("打开长对话") { workspace.openSession(id) }
-                await step("长对话返回") { workspace.path.removeAll() }
+                await step("打开长对话", window: .seconds(3)) { workspace.openSession(id) }
+                await step("长对话返回", window: .seconds(3)) { workspace.path.removeAll() }
             }
             if wants("上翻长对话"), let bounds = Self.window?.bounds {
                 workspace.openSession(id)
