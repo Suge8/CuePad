@@ -28,6 +28,7 @@ extension CueStore {
         """, [host, deadline, stamp, id, timing.now()])
       guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id), try stillSleeps(claimed) else { return nil }
       try reopenTasks(spokenBy: claimed, before: claimed.createdAt)
+      try noteYourStop(claimed, done: false)
       if claimed.mode == .known(.end) {
         claimed.coveredEndRequests = [claimed.id]
         if claimed.end == .explicit, let session = claimed.target.ref {
@@ -79,6 +80,7 @@ extension CueStore {
       """, [status.rawValue, reason?.stored, status == .confirming ? nil as Date? : completed, deadline, replied, stamp, id, request.status.rawValue,
             status.rawValue])
     guard db.changes > 0 else { return }
+    try noteYourStop(request, done: true)
     if status == .failed { try revertLaunch(request) }
     guard status == .succeeded else { return }
     try reconcileDeliveredCards(deliveries: [id])
@@ -89,6 +91,17 @@ extension CueStore {
       ChatMessage(
         sessionID: session, entryID: "answer/\(id.uuidString.lowercased())", seq: seq, role: .answer, text: answer.value.said, at: request.createdAt,
         deliveryID: id, question: answer.question, shownText: answer.value.shown))
+  }
+
+  /// 他叫停会话（`Mark.stopped`）：领走请求时记，会话停下之前别处就认得出；办完时手上已换了一件（他刚说的那句这时才算开了轮）就连它一起记，
+  /// 还是那一件不再记，免得盖掉他这期间重新选的档。过期没领走的什么都没停，不记。不看停没停成：等不到确认的多半随后也停了。
+  private func noteYourStop(_ request: DeliveryRequest, done: Bool) throws {
+    guard request.mode == .known(.stop), request.origin == nil, request.status.known.map(DeliveryStatus.claimed.contains) == true,
+      let session = try request.target.ref.flatMap(sessionState)
+    else { return }
+    let mark = Mark.stopped(session.sessionID, work: session.work?.delivery)
+    if done, try db.first("SELECT 1 FROM marks WHERE id = ?", [mark.id], { _ in true }) == true { return }
+    try putMark(mark, at: choosing(session.sessionID))
   }
 
   /// 点名结束作废排在它前面、还没执行的话；随任务休眠不作废任何话（有话在路上时宿主不请它）。

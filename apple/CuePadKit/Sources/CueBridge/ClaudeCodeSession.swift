@@ -32,10 +32,16 @@ enum ClaudeCode {
 
     static func effort(_ level: ThinkingLevel) -> String { level.clamped(to: efforts).rawValue }
 
+    /// 目录名超过 200 个字时 Claude Code 截到 200、接上原路径的哈希（2.1.332 实测），免得两个长路径撞名。
     static func sessionFile(home: URL, cwd: URL, sessionID: String) -> URL {
-        let encoded = String(decoding: realPath(cwd).utf16.map { unit -> UInt16 in
+        let path = realPath(cwd).utf16
+        var encoded = String(decoding: path.map { unit -> UInt16 in
             (0x30...0x39).contains(unit) || (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit) ? unit : 0x2D
         }, as: UTF16.self)
+        if encoded.count > 200 {
+            let hash = path.reduce(Int32(0)) { $0 &* 31 &+ Int32($1) }
+            encoded = "\(encoded.prefix(200))-\(String(hash.magnitude, radix: 36))"
+        }
         return home.appending(path: "projects/\(encoded)/\(sessionID).jsonl")
     }
 
@@ -47,58 +53,30 @@ enum ClaudeCode {
     }
 }
 
-/// 一次等你回答（托管进程的 `can_use_tool`）：Claude Code 要用一个工具，或问你一个问题（`AskUserQuestion`：答案就是放行时改写的输入里的 `answers`）。
-struct ClaudePermission {
-    let promptID = UUID().uuidString
-    let tool: String
-    let input: JSONValue
-
-    private static let textLimit = 500
-
-    var isQuestion: Bool { tool == "AskUserQuestion" }
-
-    private var asked: (question: String, options: [String])? {
-        guard isQuestion, let questions = input["questions"]?.array, let first = questions.first,
-              let question = first["question"]?.string else { return nil }
-        return (question, first["options"]?.array?.compactMap { $0["label"]?.string } ?? [])
-    }
-
-    var answerable: Bool {
-        !isQuestion || (input["questions"]?.array?.count == 1 && input["questions"]?.array?.first?["multiSelect"]?.bool != true)
-    }
-
-    func question() -> Question {
-        let id = answerable ? promptID : nil
-        if let asked {
-            let header = input["questions"]?.array?.first?["header"]?.string
+/// 一次等你回答（托管进程的 `can_use_tool`）：Claude Code 要用一个工具，或问你几个问题（`AskUserQuestion`：答案就是放行时改写的输入里的 `answers`）。
+extension AgentAsk {
+    static func claude(tool: String, input: JSONValue) -> AgentAsk {
+        let questions = tool == "AskUserQuestion" ? (input["questions"]?.array ?? []).filter { $0["question"]?.string?.isEmpty == false } : []
+        guard !questions.isEmpty else {
+            let question = PermissionWording.question(
+                .claudeCode, String(localized: "使用 \(ToolDetail.name(tool))"), [ToolDetail.target(input), input["description"]?.string], promptID: nil)
+            return AgentAsk(question: question, answer: { answer in
+                switch answer {
+                case .confirmed(true): .result(["behavior": "allow", "updatedInput": input])
+                case .confirmed(false): .result(["behavior": "deny", "message": .string(PermissionWording.denied)])
+                default: nil
+                }
+            })
+        }
+        return .inOrder(questions, ask: { current in
             // Claude Code 的每道选择题都有"自己填"（Type something）
-            return Question(promptID: id, kind: .select, text: Question.titled(header, asked.question).clipped(Self.textLimit), options: asked.options, allowsOther: true)
-        }
-        return PermissionWording.question(
-            .claudeCode, String(localized: "使用 \(ToolDetail.name(tool))"), [ToolDetail.target(input), input["description"]?.string], promptID: id)
-    }
-
-    func decision(_ answer: AnswerValue, to id: String) throws -> JSONValue {
-        if isQuestion { return ["behavior": "allow", "updatedInput": try answered(answer, to: id)] }
-        guard id == promptID else { throw BridgeError.rejected("stale_prompt") }
-        switch answer {
-        case .confirmed(true): return ["behavior": "allow", "updatedInput": input]
-        case .confirmed(false): return ["behavior": "deny", "message": .string(PermissionWording.denied)]
-        default: throw BridgeError.rejected("bad_answer")
-        }
-    }
-
-    func answered(_ answer: AnswerValue, to id: String) throws -> JSONValue {
-        guard id == promptID, answerable else { throw BridgeError.rejected("stale_prompt") }
-        guard let asked, case .object(var updated) = input else { throw BridgeError.rejected("bad_answer") }
-        let chosen: String
-        switch answer {
-        case .option(let label) where asked.options.contains(label): chosen = label
-        case .text(let text) where !text.isEmpty: chosen = text
-        default: throw BridgeError.rejected("bad_answer")
-        }
-        updated["answers"] = [asked.question: .string(chosen)]
-        return .object(updated)
+            let question = form(current)
+            return (question, { written($0, to: question).map { (current["question"]?.string ?? "", $0) } })
+        }, finish: { answers in
+            var updated = input.object ?? [:]
+            updated["answers"] = .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues(JSONValue.string))
+            return ["behavior": "allow", "updatedInput": .object(updated)]
+        })
     }
 }
 #endif

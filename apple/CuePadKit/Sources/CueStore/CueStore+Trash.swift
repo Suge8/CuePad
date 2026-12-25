@@ -5,15 +5,34 @@ extension CueStore {
   @discardableResult
   public func trashCard(_ id: UUID) throws -> CardChange? { try trashCards([id]).first }
 
+  /// `stoppingBusy`：他在界面上删、在"Agent 还在做"那一问里确认过的，还没停下的会话当场点名结束；别处删的（同步来的、命令行）等这一轮做完。
   @discardableResult
-  public func trashCards(_ ids: [UUID]) throws -> [CardChange] {
+  public func trashCards(_ ids: [UUID], stoppingBusy: Bool = false) throws -> [CardChange] {
     try write {
       let now = stamp
-      return try ids.compactMap { id in
+      let losing = stoppingBusy ? try sessionsLosing(toTrash: ids) : []
+      let changes = try ids.compactMap { id -> CardChange? in
         guard let card = try find(Card.self, id), card.deletedAt == nil else { return nil }
         return try trashRow(card, at: now)
       }
+      for session in losing {
+        _ = try requestControl(
+          .end, of: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID), on: session.hostID, cue: false,
+          content: DeliveryRequest.EndKind.explicit.stored)
+      }
+      return changes
     }
+  }
+
+  /// 删掉这几件之后手上没有别的事、此刻还没停下（在干活或在问你）的会话：界面先问一句，确认了随删除当场结束。
+  public func sessionsLosing(toTrash ids: [UUID]) throws -> [SessionState] {
+    let list = Self.idList(ids)
+    let sessions = try db.query(
+      """
+      SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND id IN (SELECT value FROM json_each(?1)) AND \(Self.taskOpen)
+        AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.piSessionID = cards.piSessionID AND c.id NOT IN (SELECT value FROM json_each(?1)) AND \(Self.taskOpen))
+      """, [list]) { $0.text(0) }
+    return try sessionStates(sessions).values.filter { $0.state.known?.hasPendingWork == true }.sorted { $0.sessionID < $1.sessionID }
   }
 
   @discardableResult

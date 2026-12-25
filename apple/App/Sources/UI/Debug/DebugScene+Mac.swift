@@ -31,7 +31,7 @@ extension DebugScene {
             let message = try await services.store.addCueMessage(.cue, text: String(localized: "登录页修好了，要推送到 origin/main 吗？", table: "Demo"), urgent: true)
             guard let alerts = services.alerts else { return }
             let content = CueAlert.content(name: try await services.store.cueProfile()?.name, text: message.text)
-            await alerts.post(title: content.title, body: content.body)
+            await alerts.post(message.id, title: content.title, body: content.body)
         }
     }
 

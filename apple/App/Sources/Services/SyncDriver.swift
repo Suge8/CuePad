@@ -74,12 +74,12 @@ final class SyncDriver {
     }
 
     private func apply(_ new: SyncState) {
-        let recovered = new.status.reachesMac && speechClock.moment.reachableSince == nil
+        let recovered = new.reachesMac && speechClock.moment.reachableSince == nil
         if new.status != state.status { statusChanged(new.status) }
         state = new
         followLasting()
         followCatchUp()
-        speechClock.setReachable(new.status.reachesMac)
+        speechClock.follow(new)
         if recovered { Task { await syncNow() } }
     }
 
@@ -210,7 +210,7 @@ final class SyncDriver {
 
     #if os(iOS)
     var macAlert: SyncSummary? {
-        state.status.reachesMac ? nil : SyncSummary(state.status)
+        state.reachesMac ? nil : SyncSummary(state.status)
     }
     #endif
 
@@ -225,11 +225,33 @@ final class SyncDriver {
     func fetchFile(_ key: String) async throws -> URL { try await engine.fetchFile(key) }
 }
 
-nonisolated extension SyncStatus {
+nonisolated extension SyncState {
+    /// 本机说的话传得出去
     var reachesMac: Bool {
-        switch self {
+        switch status {
         case .starting, .idle: true
+        case .failed: !issues.contains(where: \.stopsSpeech)
         default: false
+        }
+    }
+
+    /// 收得到别的设备写的。整个请求不成的那一条拉成一次就消，还在就是没拉成；只有某条没传上、空间满时拉取照常
+    var hearsOthers: Bool {
+        switch status {
+        case .starting, .idle: true
+        case .failed, .quotaExceeded: !issues.contains { $0.kind == .request }
+        default: false
+        }
+    }
+}
+
+nonisolated extension SyncIssue {
+    /// 服务器拒收的、缺文件的那一条跳过，别的接着传；读不出本机这一条时整批停下。被拒的就是一句话时，那句确实没发出
+    fileprivate var stopsSpeech: Bool {
+        switch kind {
+        case .request: true
+        case .upload: problem == .local || [Table.cueMessages, .deliveryRequests].map(\.rawValue).contains(recordType)
+        case .incoming: false
         }
     }
 }
