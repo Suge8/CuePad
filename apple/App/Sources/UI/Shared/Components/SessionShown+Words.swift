@@ -14,7 +14,7 @@ nonisolated extension SessionShown {
         case .working(.compacting): String(localized: "正在压缩上下文")
         case .working: speaking ? String(localized: "输出中") : CueNow.thinking
         case .asking: String(localized: "等你回答")
-        case .awaitsReply, .unread: String(localized: "新回复")
+        case .awaitsReply, .unread: silent ? String(localized: "已停下") : String(localized: "新回复")
         case .cueAsking: String(localized: "等 \(cue ?? "") 回答")
         case .failed(let failure): failure.label
         case .idle, .resting: String(localized: "空闲")
@@ -36,6 +36,7 @@ nonisolated extension SessionShown {
         case .working(.compacting): String(localized: "Agent 正在压缩上下文")
         case .working: String(localized: "Agent 正在工作")
         case .asking: String(localized: "Agent 等你回答")
+        case .awaitsReply where silent, .unread where silent: String(localized: "Agent 已停下")
         case .awaitsReply: String(localized: "Agent 有新回复，留给你回")
         case .cueAsking: String(localized: "Agent 在等 \(cue ?? "") 回答")
         case .failed: String(localized: "Agent 出错")
@@ -49,7 +50,7 @@ nonisolated extension SessionShown {
         }
     }
 
-    var isNewReply: Bool { status == .unread || status == .awaitsReply }
+    var isNewReply: Bool { !silent && (status == .unread || status == .awaitsReply) }
 
     var isOffline: Bool { if case .offline = status { true } else { false } }
 

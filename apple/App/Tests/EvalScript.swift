@@ -92,7 +92,7 @@ class EvalScript {
     func opened(_ topic: Regex<Substring>) async throws -> ScriptedSession? {
         let extensions = rig.app.host.extensions
         for (id, fake) in extensions where id.hasPrefix("new-") && !sessions.contains(where: { $0.id == id }) {
-            guard let leaf = try await rig.store.tasks(boundTo: id).first else { continue }
+            guard let leaf = try await rig.store.tasks(usedBy: id).first else { continue }
             let top = leaf.parent ?? leaf.task
             let said = fake.commands.compactMap { $0.json["text"] as? String }
             guard ([top.body, leaf.task.body] + said).joined(separator: "\n").contains(topic) else { continue }
@@ -173,7 +173,7 @@ class EvalScript {
     }
 
     static func texts(_ args: [String: Any]) -> String {
-        (["title", "body", "text"].compactMap { args[$0] as? String } + (args["steps"] as? [String] ?? [])).joined(separator: "\n")
+        (["title", "body", "append", "text"].compactMap { args[$0] as? String } + (args["steps"] as? [String] ?? [])).joined(separator: "\n")
     }
 
     static func similar(_ a: String, _ b: String) -> Bool {

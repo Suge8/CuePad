@@ -77,6 +77,7 @@ final class Dice: Sendable {
       if chance(8) { return .offline }
       if chance(8) { return .replay(1 + roll(6)) }
       if chance(2) { return .tokenExpired }
+    case .subscriptions: break
     }
     return nil
   }

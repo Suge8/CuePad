@@ -59,6 +59,24 @@ struct AlertRoutingTests {
         #endif
     }
 
+    /// 在哪台设备上看过都算（看过随 iCloud 同步）。推送先到、那句话还没同步到这台的留着：他还没看过。
+    @Test func 看过的通知收掉_会话的与Cue的都是_没看过的留着() async throws {
+        let store = app.services.store
+        let read = try await store.addCueMessage(.cue, text: "证书过期了", urgent: true)
+        try await store.mark(.cueRead, at: read.createdAt)
+        await nextMillisecond()
+        let unread = try await store.addCueMessage(.cue, text: "要你续一下", urgent: true)
+        try await store.mark(.sessionSeen("atlas"))
+        let atlas = SessionState.recordID(sessionID: "atlas"), other = SessionState.recordID(sessionID: "other")
+        let delivered = [
+            ("看过的 Cue", payload(subscription: "cuepad.cue", record: read.id)), ("没看的 Cue", payload(subscription: "cuepad.cue", record: unread.id)),
+            ("还没同步到的 Cue", payload(subscription: "cuepad.cue", record: UUID())),
+            ("看过的会话", payload(subscription: "cuepad.pi.waiting", record: atlas)), ("没看的会话", payload(subscription: "cuepad.pi.waiting", record: other)),
+        ].map { (id: $0.0, userInfo: $0.1, at: Date.now.addingTimeInterval(-60)) }
+        let seen = try await AlertCenter.seen(delivered, in: store)
+        #expect(seen == ["看过的 Cue", "看过的会话"])
+    }
+
     #if os(iOS)
 
     @Test func 已在看的会话_点它的通知不重复推入() async throws {
@@ -70,7 +88,7 @@ struct AlertRoutingTests {
         let workspace = Workspace(services: app.services)
         let following = Task { await workspace.follow() }
         defer { await following.stop() }
-        workspace.path = [.session(id, seed: SessionDigest(session: seed, project: nil, deliveries: []))]
+        workspace.path = [.session(id, seed: Snapshot(unread: SessionDigest(session: seed, project: nil, deliveries: [])))]
 
         alerts.receive(payload(subscription: "cuepad.pi.waiting", record: id))
         try await eventually("工作区取走了通知") { app.services.pendingDeepLink == nil }

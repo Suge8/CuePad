@@ -216,6 +216,7 @@ struct ReceiptTests {
         services.startSessionFeed()
         try await setSync(.idle)
         services.syncing.startPolling()
+        try await eventually("认出那台没开") { services.speech.asleep == "mac-cue" }
         let workspace = Workspace(services: services)
 
         try await setSync(.offline)
@@ -243,7 +244,7 @@ struct ReceiptTests {
 
         try await store.recordMacPresence(host: "mac-cue") { true }
         try await setSync(.idle)
-        try await eventually("恢复") { services.speech.reachableSince != nil }
+        try await eventually("恢复，也认出那台开了") { services.speech.reachableSince != nil && services.speech.asleep == nil }
         try await eventually("恢复时立即同步，拉取重新开始") { app.sync.syncNows == syncs + 1 && clock.sleeperCount > 0 }
         #expect(try await trips() == [.sending, .sending])
         try await eventually("会话行回到发送中") { row(services)?.status == .delivery(.inTransit(.sending)) }

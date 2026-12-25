@@ -157,6 +157,9 @@ private struct CompletionAsks: ViewModifier {
                 confirm: confirm, cancel: workspace.declineDrop)
             .ask(.verbatim(TaskCopy.openSubtasks(steps)), isPresented: asking { if case .steps = $0 { true } else { false } },
                  button: DialogButton(title: "全部完成", action: confirm), cancel: workspace.declineDrop)
+            .ask(removal?.state == .known(.waitingForUser) ? "Agent 在等你回答" : "Agent 还在做这件事", isPresented: asking { if case .trash = $0 { true } else { false } },
+                 message: "删掉后它会停下。撤销能找回任务，它不会接着跑",
+                 button: DialogButton(title: "删除", role: .destructive, action: confirm), cancel: workspace.declineDrop)
             .onAppear {
                 guard case .claim(let task) = spot else { return }
                 workspace.completionClaims[task, default: []].append(token)
@@ -175,6 +178,7 @@ private struct CompletionAsks: ViewModifier {
     }
 
     private var busy: (session: SessionState, sleeps: Bool)? { if case .agent(let session, let sleeps) = mine { (session, sleeps) } else { nil } }
+    private var removal: SessionState? { if case .trash(let session) = mine { session } else { nil } }
     private var steps: TaskProgress? { if case .steps(let progress) = mine { progress } else { nil } }
 
     private func asking(_ kind: @escaping (CompletionAsk) -> Bool) -> Binding<Bool> {

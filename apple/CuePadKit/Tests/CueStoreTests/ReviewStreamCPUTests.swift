@@ -1,10 +1,9 @@
 import CueStore
 import CueText
 import Foundation
-import Synchronization
 import Testing
 
-/// 审查 review-life stream-cpu（PR #630）：收窄的两份订阅进出候选集都要醒；任务名的标题行与原正则同一结果。
+/// 审查 review-life stream-cpu（PR #630）：收窄的订阅进出候选集都要醒；任务名的标题行与原正则同一结果。
 extension SessionSleepTests {
   private var reviewQuestion: Question { Question(promptID: "p-1", kind: .confirm, text: "先修哪一个？") }
 
@@ -49,22 +48,6 @@ extension SessionSleepTests {
     #expect(try await ends("x").isEmpty, "Cue 正要答：先不动")
     try await store.updateCueProfile { $0.enabledAt = nil }
     try await eventually("那件事重开进等你") { try await store.card(task)?.status == .inProgress }
-  }
-
-  /// 「留给你回」推到手机的那份（sessionsLeftToYou）开着时，会话才停下出错：读到它（进入）；它接着干活：去掉（离开）。
-  @Test func 审流_留给你回的那份_开着时会话才停下_读到它_接着干活去掉() async throws {
-    let recorder = try await store.runtimeRecorder(on: "mac")
-    try await recorder.update(sessionID: "s1", state: .thinking, title: "s1", hosted: true)
-    let last = Mutex<Set<String>?>(nil)
-    let watching = Task { [store] in
-      for try await left in store.observe({ try $0.sessionsLeftToYou() }) { last.withLock { $0 = Set(left.map(\.sessionID)) } }
-    }
-    defer { watching.cancel() }
-    try await eventually("订阅读过第一遍") { last.withLock { $0 } == [] }
-    try await recorder.update(sessionID: "s1", state: .error)
-    try await eventually("停下出错：留给你回") { last.withLock { $0 } == ["s1"] }
-    try await recorder.update(sessionID: "s1", state: .thinking)
-    try await eventually("接着干活：不再留给你回") { last.withLock { $0 } == [] }
   }
 
   /// 任务名的标题行：行首的编号记号与原正则（`\d` 认"数字"字，含中文数字、罗马数字、上标、数字后带组合符号的字）剥得一样。

@@ -98,7 +98,10 @@ extension AskTests {
         _ = try await eventually(services.store, { try $0.sessionState("handed") }) { $0?.state == .known(.settled) && $0?.answered == true }
         try await services.store.leaveToYou("handed")
         let waiting = try await eventually(services.store, { try Set($0.sessionsAwaitingReply().map(\.sessionID)) }) { $0 == ["mine", "handed"] }
-        let left = try await services.store.sessionsLeftToYou()
+        func stops() async throws -> [String: YourStop] {
+            Dictionary(uniqueKeysWithValues: try await services.store.allSessionStates().filter { waiting.contains($0.sessionID) }.map { ($0.sessionID, $0.yourStop) })
+        }
+        let before = try await stops()
 
         for (session, question) in [("mine", "你那边好了吗？"), ("handed", "你那边呢？")] {
             try await userTalks("问问 \(session)", to: "asker")
@@ -112,13 +115,37 @@ extension AskTests {
 
         let mineNow = try await Set(services.store.sessionsAwaitingReply().map(\.sessionID)).subtracting(["asker"])
         #expect(mineNow == waiting, "仍留给你")
-        #expect(try await services.store.sessionsLeftToYou().filter { waiting.contains($0.sessionID) } == left, "还是问之前那一停")
+        #expect(try await stops() == before, "还是问之前那一停")
         for session in waiting {
             #expect(try await looks(session).status == .awaitsReply)
-            let entry = try #require(left.first { $0.sessionID == session })
+            let entry = CueLeft(stopOf: try #require(try await services.store.sessionState(session)))
             #expect(try await services.store.flagLeftToYou(entry, host: TestApp.hostID) == nil, "那一停报过了，不再推")
             #expect(try await services.store.sessionState(session)?.notify == nil)
         }
+    }
+
+    /// 审查（12-25）：交给 Cue 的会话被他叫停，不报给 Cue、进「等你」；同伴问过、答完，仍按他叫停的那一停算。
+    @Test func 他叫停的会话_进等你不报给Cue_同伴问过答完后仍是() async throws {
+        try await cueOnDuty()
+        let sessions = try await hosted("asker", "target"), target = try #require(sessions["target"])
+        try await services.store.setTier(.full, of: "target")
+        try await userTalks("数到一百", to: "target")
+        let ack = target.onCommand
+        target.onCommand = { [weak target] connection, command in
+            if command["t"] as? String == "abort" { target?.setState(["kind": "idle"]) }
+            return ack(connection, command)
+        }
+        _ = try await services.store.requestStop(of: SendTarget(kind: .piSession, name: "target", ref: "target"), on: TestApp.hostID)
+        try await eventually("停下") { try await services.store.sessionState("target")?.state == .known(.settled) }
+        try #require(rig.host.sessionFiles["target"]).reply("数到三")
+        func yours() async throws -> Bool {
+            let told = try await services.store.cueChanges(after: CueMarks(0)).contains { $0.session?.sessionID == "target" }
+            let waiting = try await services.store.sessionsAwaitingReply().contains { $0.sessionID == "target" }
+            return waiting && !told
+        }
+        try await eventually("进「等你」，不报给 Cue") { try await yours() }
+        try await askedOnce(sessions)
+        #expect(try await yours(), "同伴问过之后仍是他叫停的那一停")
     }
 
     /// Cue 面板（灵动岛、小组件读同一份）里留给他回的那一项，时刻按他眼里那一停：同伴问过、答完，不挪到同伴歇下那一刻。
