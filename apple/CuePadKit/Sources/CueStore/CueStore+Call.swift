@@ -1,4 +1,3 @@
-import CueText
 import Foundation
 
 public enum CallRefusal: Error, Equatable {
@@ -29,7 +28,7 @@ extension CueStore {
       guard let caller = try sessionState(id) else { throw CallRefusal.unknownTicket }
       guard caller.calledBy == nil else { throw CallRefusal.helping }
       guard try macAgents(on: caller.hostID).agents.contains(where: { $0.kind == agent }) else { throw CallRefusal.notInstalled(agent) }
-      if try placed(by: id).contains(where: { $0.agent == agent && $0.isOpen }) { throw CallRefusal.busy(agent) }
+      if try placedCalls(by: id).contains(where: { $0.agent == agent && $0.isOpen }) { throw CallRefusal.busy(agent) }
       guard let helper = try helpers(of: id).last(where: { $0.agent == .known(agent) }) else {
         let launch = LaunchRequest(project: caller.projectID ?? Project.defaultID, prompt: text, token: UUID().uuidString, agent: agent)
         return try insertDelivery(launch.stored, to: SendTarget(kind: .piSession, name: agent.name, ref: nil), on: caller.hostID, mode: .start,
@@ -45,7 +44,7 @@ extension CueStore {
 
   /// 不带话再跑一次，等的是还没了结的那次（他插了话、号换了，手上的还是它）；都了结了就是凭这个号最近叫的。
   public func lastCall(of agent: AgentKind, ticket: UUID) throws -> UUID {
-    let calls = try placed(by: try mention(ticket).session).filter { $0.agent == agent }
+    let calls = try placedCalls(by: try mention(ticket).session).filter { $0.agent == agent }
     guard let last = calls.first(where: \.isOpen) ?? calls.last(where: { $0.origin.ticket == ticket }) else { throw CallRefusal.neverCalled(agent) }
     return last.id
   }
@@ -70,7 +69,9 @@ extension CueStore {
 
   /// 这条会话叫来帮忙的几条，先叫的在前。
   public func helpers(of sessionID: String) throws -> [SessionState] {
-    try select(SessionState.self, where: "calledBy = ?", [sessionID], orderBy: "createdAt, id")
+    try narrow(.piSessionStates, column: "calledBy", candidates: "calledBy = ?", arguments: [sessionID], to: { _ in true }) { _ in
+      try select(SessionState.self, where: "calledBy = ?", [sessionID], orderBy: "createdAt, id")
+    }
   }
 
   /// 叫它们的那条休眠了的，做完也休眠（`need`）。
@@ -134,7 +135,7 @@ public struct CallStop: Hashable, Sendable {
 }
 
 /// 库里的一次叫人。请求清掉之后按发送记录认，那时早已交到。
-private struct Placed {
+struct PlacedCall {
   enum Phase {
     /// 还没交出去，或交了还没对上
     case waiting
@@ -168,27 +169,27 @@ private struct Placed {
 
 extension CueStore {
   /// 这条会话叫过的每一次，先叫的在前。
-  private func placed(by caller: String) throws -> [Placed] {
+  func placedCalls(by caller: String) throws -> [PlacedCall] {
     let helpers = try helpers(of: caller), calls = "origin LIKE \(DeliveryOrigin.calledSQL) || ':' || ?"
-    let requests = try select(DeliveryRequest.self, where: calls, [caller]).compactMap { request -> Placed? in
+    let requests = try select(DeliveryRequest.self, where: calls, [caller]).compactMap { request -> PlacedCall? in
       guard case .call(let origin) = request.origin?.known else { return nil }
       let launch = request.launch, helper = helpers.first { launch == nil ? $0.sessionID == request.target.ref : $0.launchToken == launch?.token }
       guard let agent = launch?.agent ?? helper?.agent.known else { return nil }
-      return Placed(
+      return PlacedCall(
         id: request.id, origin: origin, agent: agent, helper: helper, text: launch?.prompt ?? request.content, at: request.createdAt, request: request)
     }
-    let records = try helpers.isEmpty ? [] : select(SendRecord.self, where: calls, [caller]).compactMap { record -> Placed? in
+    let records = try helpers.isEmpty ? [] : select(SendRecord.self, where: calls, [caller]).compactMap { record -> PlacedCall? in
       guard case .call(let origin) = record.origin?.known, let id = record.deliveryID, !requests.contains(where: { $0.id == id }),
         let helper = helpers.first(where: { $0.sessionID == record.targetRef }), let agent = helper.agent.known else { return nil }
-      return Placed(id: id, origin: origin, agent: agent, helper: helper, text: record.content, at: record.sentAt)
+      return PlacedCall(id: id, origin: origin, agent: agent, helper: helper, text: record.content, at: record.sentAt)
     }
     return (requests + records).sorted { ($0.at, $0.id.uuidString) < ($1.at, $1.id.uuidString) }
   }
 
   /// 帮手正在做的那次：至多一次（`call` 等它了结了才让再叫）。
-  private func runningCalls(of helper: SessionState) throws -> [Placed] {
+  private func runningCalls(of helper: SessionState) throws -> [PlacedCall] {
     guard let caller = helper.calledBy else { return [] }
-    return try placed(by: caller).filter { $0.helper?.sessionID == helper.sessionID && $0.isRunning }
+    return try placedCalls(by: caller).filter { $0.helper?.sessionID == helper.sessionID && $0.isRunning }
   }
 
   /// 会话的一轮到了头：从在做（或停下来问他）停下了，开工与停下落在一次写入里，或进程没了、结束了（交到了还没开工的也到头）。
@@ -212,7 +213,7 @@ extension CueStore {
     }
   }
 
-  private func conclude(_ call: Placed, _ stop: CallStop) throws {
+  private func conclude(_ call: PlacedCall, _ stop: CallStop) throws {
     var origin = call.origin
     origin.stop = stop
     let stored = DeliveryOrigin.call(origin).rawValue
@@ -222,7 +223,7 @@ extension CueStore {
 
   /// 他中途插过话：此刻开轮的是那句。会落进对话的才算（斜杠命令、他在别的客户端里说的都不带投送编号落进去）；
   /// 对话里排在这次叫人之前的不算，那是上一次的，库里的开轮者还没来得及换。
-  private func lastSaid(over call: Placed) throws -> UUID? {
+  private func lastSaid(over call: PlacedCall) throws -> UUID? {
     guard let helper = call.helper, let opener = helper.turnOpener?.delivery, opener != call.id else { return nil }
     return try db.first(
       """
@@ -237,7 +238,7 @@ extension CueStore {
   /// 他停下（或点名结束）了 `caller`：它叫的、还没了结的到此为止，还没交出去的不交。交回这几句，此刻照着它们做的帮手由宿主停（`MacExecutor`）。
   public func cutCalls(by caller: String) throws -> Set<UUID> {
     try write {
-      let open = try placed(by: caller).filter(\.isOpen)
+      let open = try placedCalls(by: caller).filter(\.isOpen)
       for call in open { try cut(call) }
       return Set(open.map(\.id))
     }
@@ -250,7 +251,7 @@ extension CueStore {
     for call in try sessionState(helper).map(runningCalls(of:)) ?? [] { try cut(call) }
   }
 
-  private func cut(_ call: Placed) throws {
+  private func cut(_ call: PlacedCall) throws {
     try conclude(call, CallStop(since: stamp, state: .interrupted, turn: call.helper?.turnStartedAt, by: lastSaid(over: call)))
     try db.run(
       """
@@ -259,89 +260,8 @@ extension CueStore {
       """, [DeliveryPreparation.abandoned.stored, stamp, call.id])
   }
 
-  private func placed(_ id: UUID) throws -> Placed? {
+  func placedCall(_ id: UUID) throws -> PlacedCall? {
     guard case .call(let origin) = try deliveryOrigins(among: [id])[id] else { return nil }
-    return try placed(by: origin.caller).first { $0.id == id }
-  }
-}
-
-/// 一次叫人：谁、要它做什么、做到哪、答了什么。
-public struct HelperCall: Identifiable, Equatable, Sendable {
-  /// 叫它的那句话的投送编号
-  public var id: UUID
-  /// 他点名的那句话的投送编号
-  public var ticket: UUID
-  public var agent: AgentKind
-  /// 还没开出来时没有
-  public var session: SessionState?
-  public var asked: String
-  public var at: Date
-  public var endedAt: Date?
-  public var answer: AskReply
-}
-
-extension CueStore {
-  /// 这条会话里叫过的每一次，先叫的在前。
-  public func calls(by sessionID: String) throws -> [HelperCall] {
-    try placed(by: sessionID).map { call in
-      HelperCall(
-        id: call.id, ticket: call.origin.ticket, agent: call.agent, session: call.helper, asked: call.text, at: call.at, endedAt: call.origin.stop?.since,
-        answer: try answer(to: call))
-    }
-  }
-
-  /// 等这一次了结，最多 `seconds` 秒；到时还没了结就交回此刻的。它停下来问的就是这位用户，他在 CuePad 里看得到、多半马上就答：接着等。
-  public nonisolated func awaitCall(_ id: UUID, upTo seconds: Int) async throws -> AskReply {
-    try await awaitReply(upTo: seconds, until: { $0.isSettled && $0.stage != .waitingForUser }) { store in
-      guard let call = try store.placed(id) else { throw CueStoreError.notFound }
-      return try store.answer(to: call)
-    }
-  }
-
-  /// 这一次此刻做到哪、答了什么：了结了的只看记下的那一停，回答从帮手的对话里读。
-  private func answer(to call: Placed) throws -> AskReply {
-    let helper = call.helper
-    var answer = AskReply(
-      request: call.id, session: helper?.sessionID ?? "", name: try helper.map(shownName) ?? call.agent.name, stage: .working, reply: "")
-    let stop: CallStop
-    switch call.phase {
-    case .waiting: answer.stage = .sending; return answer
-    case .missed: (answer.stage, answer.detail) = (.notDelivered, call.request?.failure ?? call.request?.reason?.text); return answer
-    case .running:
-      if helper?.state == .known(.waitingForUser) { (answer.stage, answer.detail) = (.waitingForUser, helper?.question?.text ?? helper?.detail) }
-      return answer
-    case .over(let last): stop = last
-    }
-    // 帮手还停在那一停：之后没再开过轮，它这一段说的都算
-    let resting = helper?.stateSince.stored == stop.since.stored, opener = stop.by ?? call.id
-    let landed = try helper.map { helper in
-      try select(
-        ChatMessage.self, where: "sessionID = ? AND role IN (\(sqlList([ChatRole.user, .machine]))) AND deliveryID IN (?, ?)",
-        [helper.sessionID, call.id, opener], orderBy: "seq")
-    } ?? []
-    let from = landed.first { $0.deliveryID == opener }
-    let turn = try from.map { try turn(from: $0, until: resting ? .distantFuture : stop.since) } ?? []
-    let said = turn.filter { $0.role == .known(.pi) }.map { CueFormat.plainText($0.text) }
-    answer.reply = said.joined(separator: "\n\n")
-    // 歇下由 Agent 报、对话由 Mac 读会话文件写，两路先后不定：最后开轮的那句与它那一轮的收尾都读进来了才算答完
-    let closed = (helper?.answeredAt ?? .distantPast) >= max(stop.turn ?? .distantPast, from?.at ?? .distantPast)
-    switch stop.state {
-    case .settled where !closed || (from == nil && !landed.isEmpty): answer.stage = .answerPending
-    // 帮手的对话不在这台（还没同步到，或太久清掉了）：会话那一行带着它最后一轮的回答
-    case .settled where from == nil: (answer.stage, answer.reply) = (.answered, resting ? helper?.lastReply ?? "" : "")
-    case .settled: answer.stage = turn.contains(where: \.cutsTurn) ? .interrupted : said.isEmpty ? .noAnswer : .answered
-    case .error: (answer.stage, answer.detail) = (.failed, resting ? helper?.detail : nil)
-    case .ended: answer.stage = .ended
-    default: answer.stage = .interrupted
-    }
-    return answer
-  }
-
-  /// 开轮的那句（`opener`）之后、下一句他的话之前说的；`end` 之后 Agent 自己又开的轮（后台的活做完、被叫醒）不算。
-  private func turn(from opener: ChatMessage, until end: Date) throws -> [ChatMessage] {
-    try select(
-      ChatMessage.self, where: "sessionID = ? AND seq > ? AND role IN (\(sqlList([ChatRole.user, .pi, .system])))", [opener.sessionID, opener.seq],
-      orderBy: "seq, role, id"
-    ).prefix { !$0.isYours }.filter { ($0.roundStartedAt ?? $0.at) <= end }
+    return try placedCalls(by: origin.caller).first { $0.id == id }
   }
 }
