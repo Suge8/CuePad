@@ -371,7 +371,7 @@ struct SearchPalette: View {
 
     private var shortcuts: some View {
         ZStack {
-            Button("复制") { if let entry = selected { workspace.copy(Outgoing.text(of: entry.card)) } }
+            Button("复制") { if let entry = selected { workspace.copy(entry.card.handout) } }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
         }
         .opacity(0).frame(width: 0, height: 0).readerHidden(true)

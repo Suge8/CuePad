@@ -101,9 +101,7 @@ extension CueStore {
     guard let card = try find(Card.self, leaf) else { throw CueStoreError.notFound }
     var parts = [card]
     if newSession, let top = try find(Card.self, try topTask(of: leaf)), top.id != leaf { parts.insert(top, at: 0) }
-    return parts
-      .map { CueVariables.fill($0.body, values: $0.variableValues).trimmingCharacters(in: .whitespacesAndNewlines) }
-      .joined(separator: "\n\n")
+    return parts.map(\.handout).joined(separator: "\n\n")
   }
 
   func continuableSession(for leaf: UUID, agent: AgentKind?, ignoringEndOf: String? = nil) throws -> SessionState? {

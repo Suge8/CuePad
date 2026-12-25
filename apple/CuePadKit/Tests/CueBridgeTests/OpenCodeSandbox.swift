@@ -22,8 +22,8 @@ final class OpenCodeSandbox: Sendable {
     let paths: AgentPaths
     let model: FakeModel
 
-    /// `library`：会话里的命令（cuepad）用的资料库
-    init(model: FakeModel? = nil, library: URL? = nil) async throws {
+    /// `library`：会话里的命令（cuepad）用的资料库；`freeModels`：开着 OpenCode 的免费模型（只列得出，不联网不发话）
+    init(model: FakeModel? = nil, library: URL? = nil, freeModels: Bool = false) async throws {
         try Self.pinned.require()
         let root = try makeTempDirectory()
         let config = root.appending(path: "xc/opencode", directoryHint: .isDirectory)
@@ -33,7 +33,7 @@ final class OpenCodeSandbox: Sendable {
             "XDG_CONFIG_HOME": root.appending(path: "xc").path, "XDG_DATA_HOME": root.appending(path: "xd").path,
             "XDG_STATE_HOME": root.appending(path: "xs").path, "XDG_CACHE_HOME": root.appending(path: "xk").path,
             "OPENCODE_CONFIG_DIR": config.path, "OPENCODE_DISABLE_AUTOUPDATE": "1", "OPENCODE_DISABLE_MODELS_FETCH": "1",
-            "OPENCODE_DISABLE_FREE_MODELS": "1", "OPENCODE_DISABLE_FILEWATCHER": "1",
+            "OPENCODE_DISABLE_FREE_MODELS": freeModels ? "0" : "1", "OPENCODE_DISABLE_FILEWATCHER": "1",
         ].merging(library.map { ["CUEPAD_LIBRARY_DIR": $0.path] } ?? [:]) { $1 })
         paths = AgentPaths(pi: PiPaths(agentDirectory: root.appending(path: "pi"), socketDirectory: root.appending(path: "s"), environment: [:]), environment: environment)
         for directory in [work, config, root.appending(path: "home")] {

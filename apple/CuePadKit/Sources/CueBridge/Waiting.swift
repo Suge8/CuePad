@@ -5,7 +5,8 @@ import Foundation
 public enum AgentTimeouts {
     public static let ack: Duration = .seconds(10)
     public static let reply: Duration = .seconds(60)
-    public static let probe: Duration = .seconds(20)
+    public static let probe: Duration = .seconds(60)
+    public static let credentials: Duration = .seconds(20)
     public static let launch: Duration = .seconds(30)
     public static let end: Duration = .seconds(10)
     public static let command: Duration = .seconds(10)

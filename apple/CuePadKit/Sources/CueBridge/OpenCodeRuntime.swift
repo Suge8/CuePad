@@ -64,6 +64,8 @@ public final class OpenCodeRuntime: AgentRuntime, SessionLink {
         var parser = OpenCodeTurn()
         var context: ContextUsage?
         var firstMessage: String?
+        /// 一次问几题的（表单有几栏）逐题问：这张表单前面几题的答案，都答完才一起交
+        var answered: [String: [String: OpenCodeAnswer]] = [:]
 
         var directory: String { info.location.directory }
         var facts: SessionFacts {

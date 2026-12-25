@@ -4,6 +4,9 @@ import Network
 import Testing
 @testable import CuePad
 
+/// 连测试自己起的监听用这个地址，不用 127.0.0.1：模拟器里的 `NWListener` 会拿到别的进程只在 127.0.0.1 上占着的口（iOS 27.0 实测，macOS 上不会），连过去就是那个进程。
+nonisolated let ownLoopback = "::1"
+
 @Suite struct LiveTunnelTests {
     let key = SymmetricKey(size: .bits256)
     let ticket = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
@@ -14,7 +17,7 @@ import Testing
     }
 
     private func probe(port: UInt16, key: SymmetricKey, ticket: Data) async throws -> (LiveTunnel.Answer?, UInt16?) {
-        let connection = NWConnection(host: "127.0.0.1", port: .init(rawValue: port)!, using: LiveTunnel.parameters(key: key))
+        let connection = NWConnection(host: .init(ownLoopback), port: .init(rawValue: port)!, using: LiveTunnel.parameters(key: key))
         defer { connection.cancel() }
         try await connection.established(within: .seconds(5))
         let suite = (connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata)
@@ -42,7 +45,7 @@ import Testing
         }
         (holder.server, holder.port) = (server, port)
         defer { server.cancel() }
-        let connection = NWConnection(host: "127.0.0.1", port: .init(rawValue: holder.port)!, using: LiveTunnel.parameters(key: key))
+        let connection = NWConnection(host: .init(ownLoopback), port: .init(rawValue: holder.port)!, using: LiveTunnel.parameters(key: key))
         defer { connection.cancel() }
         try await connection.established(within: .seconds(5))
         try await connection.write(LiveTunnel.Request(ticket: ticket, host: "localhost", port: holder.port).encoded)

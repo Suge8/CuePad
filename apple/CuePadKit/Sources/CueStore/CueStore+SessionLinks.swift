@@ -109,11 +109,15 @@ extension CueStore {
     guard let session = try sessionState(sessionID) else { throw CueStoreError.notFound }
     guard link.project == (session.projectID ?? Project.defaultID) else { throw CueStoreError.invalidProject }
     let current = try find(Card.self, task)
-    guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
+    let bound = current?.piSessionID == sessionID && current?.sessionBindingRevision?.explicit == true
+    guard !bound || current?.status != .inProgress else { return }
     try requireSessionAvailable(sessionID)
     try requireSessionFree(sessionID, for: task)
+    try resume(task)
+    if bound { return }
     _ = try reviseSessionBinding(task, explicit: true)
     try linkCardInTransaction(task, toSession: sessionID, at: stamp)
+    try noteHanded(from: task)
   }
 
   public func unbindSession(from task: UUID) throws {
@@ -126,7 +130,7 @@ extension CueStore {
     }
   }
 
-  public func tasks(boundTo sessionID: String) throws -> [LeafTask] {
+  public func tasks(usedBy sessionID: String) throws -> [LeafTask] {
     try select(
       Card.self,
       where: """
@@ -137,7 +141,7 @@ extension CueStore {
   }
 
   func sessionPlaces(_ sessionID: String) throws -> [UUID] {
-    try tasks(boundTo: sessionID).flatMap { [$0.task.id, $0.parent?.id] }.compactMap(\.self)
+    try tasks(usedBy: sessionID).flatMap { [$0.task.id, $0.parent?.id] }.compactMap(\.self)
   }
 
   public func bindableTasks(in project: UUID?) throws -> [LeafTask] {

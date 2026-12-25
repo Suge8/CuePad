@@ -247,6 +247,10 @@ public enum CueEnvelope {
     (question.isAnswerable ? question.tag.map { "[问题 \($0)] " } ?? "" : "") + clip(question.text, limit)
   }
 
+  static func options(_ question: Question) -> String {
+    question.options.isEmpty ? "" : "（\(question.multiple == true ? "能选几项：" : "")\(question.options.joined(separator: " / "))）"
+  }
+
   static func clip(_ text: String, _ limit: Int) -> String {
     let flat = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     return flat.clipped(limit)

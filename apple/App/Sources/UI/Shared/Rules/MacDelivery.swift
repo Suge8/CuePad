@@ -112,6 +112,6 @@ nonisolated enum MacDelivery {
     static func reply(to session: SessionState) -> ReplyMode {
         guard session.state == .known(.waitingForUser) else { return .message }
         guard let question = session.answerableQuestion else { return .unanswerable }
-        return question.acceptsText ? .answer(question) : .answerAbove
+        return question.acceptsText || question.multiple == true ? .answer(question) : .answerAbove
     }
 }

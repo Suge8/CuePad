@@ -116,7 +116,7 @@ extension CardMenu.Item {
         case .pin, .unpin:
             let pinned = self == .pin
             return { workspace.setPinned(id, pinned) }
-        case .copy: return { workspace.copy(Outgoing.text(of: card)) }
+        case .copy: return { workspace.copy(card.handout) }
         case .open: return { workspace.openTask(card) }
         case .trash: return { workspace.attempt { try await workspace.trash(id) } }
         case .select:

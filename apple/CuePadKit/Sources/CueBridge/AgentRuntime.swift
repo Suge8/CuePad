@@ -135,6 +135,8 @@ public protocol AgentRuntime: AnyObject {
         in directory: URL, launchToken: String, name: String?, model: ModelKey?, thinking: ThinkingLevel?
     ) async throws -> Session.ID
     func resume(_ session: IndexedSession) async throws -> Session.ID
+    /// Cue 用这家当大脑、起大脑之前调：会话那边有什么得先于大脑起好的，在这里起好
+    func prepareForBrain() async throws
     /// 这个会话在 CuePad 起的进程都退了才回：结束、让出时先下桥，进程还要收一会儿（`HostedProcesses`）。交给终端接着之前等它，两个进程不同时写一个会话
     func released(_ sessionID: String) async
     func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript
@@ -150,6 +152,7 @@ public protocol AgentRuntime: AnyObject {
 
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
+    public func prepareForBrain() async throws {}
     public func released(_ sessionID: String) async {}
     public func recheck() {}
     public func refreshQuota() async throws {}
