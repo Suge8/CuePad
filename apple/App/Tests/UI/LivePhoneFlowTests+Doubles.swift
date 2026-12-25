@@ -51,9 +51,9 @@ extension LivePhoneFlowTests {
             let (server, entrance) = try await LiveTunnel.Server.open(key: key) { request in
                 guard request.ticket == ticket else { return .ticket }
                 if request.port == 0 { return .probe }
-                return shown.withLock { $0.contains(request.port) } ? .open(host: "127.0.0.1", port: port) : .refused
+                return shown.withLock { $0.contains(request.port) } ? .open(host: ownLoopback, port: port) : .refused
             }
-            door = ([.init(host: "127.0.0.1", prefix: 8)], entrance)
+            door = ([.init(host: ownLoopback, prefix: 128)], entrance)
             self.ticket = ticket
             self.server = server
         }
@@ -147,7 +147,7 @@ extension LivePhoneFlowTests {
             listener = try NWListener(using: .tcp)
             let held = held
             listener.newConnectionHandler = { inbound in
-                let outbound = NWConnection(host: "127.0.0.1", port: .init(rawValue: target)!, using: .tcp)
+                let outbound = NWConnection(host: .init(ownLoopback), port: .init(rawValue: target)!, using: .tcp)
                 held.withLock { $0 += [inbound, outbound] }
                 for connection in [inbound, outbound] { connection.start(queue: LiveTunnel.queue) }
                 Network.pump(inbound, outbound)
