@@ -35,10 +35,7 @@ struct RealAskTests {
 
         for (asker, peer, start, question, answer) in [(a, b, "ASK-B", "PEER-QUESTION-1", "PEER-ANSWER-1"), (b, a, "ASK-A", "PEER-QUESTION-2", "PEER-ANSWER-2")] {
             Workspace(services: rig.services).send(start, to: AgentTarget(session: asker))
-            try await eventually("\(asker) 这一轮在同一轮里读到 \(peer) 的回答") {
-                try await rig.replies(of: asker).last?.contains(answer) == true
-            }
-            let result = try #require(rig.model.requests.last { $0.prompt.contains(start) && $0.step == 1 }?.results.last)
+            let result = try await askOutput(rig, start)
             let read = try #require(try JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any], "\(result)")
             #expect(read["status"] as? String == "answered" && read["reply"] as? String == answer && read["session"] as? String == peer, "\(read)")
             let asked = try #require(rig.model.requests.last { !$0.isTitle && $0.prompt.hasSuffix("\n\(question)") })
@@ -50,6 +47,13 @@ struct RealAskTests {
             #expect(said.last?.text == question && said.last?.origin(origins)?.asker == asker, "对话里是问的原话，标着谁问的")
             try await eventually("\(asker) 这一轮答完") { try await rig.store.sessionState(asker)?.state == .known(.settled) }
         }
+    }
+
+    /// 听到 `start` 的那一轮里 `cuepad ask` 答了什么：被拒的也当场交回，不等到超时。
+    func askOutput(_ rig: HistoryRulesTests.Rig, _ start: String) async throws -> String {
+        let answered = { rig.model.requests.last { $0.prompt.contains(start) && $0.step == 1 }?.results.last }
+        try await eventually("听到 \(start) 的那一轮跑完了 cuepad ask") { answered() != nil }
+        return try #require(answered())
     }
 
     /// 别的扩展在歇着的会话里开一轮，不经 CuePad：写 `<agent 目录>/wake-<会话>` 时开，里面写着怎么开：
@@ -105,7 +109,8 @@ struct RealAskTests {
             $0?.state == .known(.settled) && $0?.lastReply == "HI-B" && $0?.answered == true
         }?.turnOpener)
         Workspace(services: rig.services).send("ASK-B", to: AgentTarget(session: a))
-        try await eventually("a 读到 b 的回答") { try await rig.replies(of: a).last?.contains("PEER-ANSWER") == true }
+        let read = try await askOutput(rig, "ASK-B")
+        #expect(read.contains("PEER-ANSWER"), "a 没读到 b 的回答：\(read)")
         let asked = try #require(try await eventually(rig.store, { try $0.sessionState(b) }) {
             $0?.state == .known(.settled) && $0?.lastReply == "PEER-ANSWER" && $0?.answered == true
         })

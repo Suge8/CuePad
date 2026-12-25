@@ -39,11 +39,7 @@ extension RealAskTests {
         #expect(steps >= 3 && turnStart.timeIntervalSince(sent) > 0.6, "前提：那一轮请求了 \(steps) 次模型，桥手里的开始时刻在发话后 \(turnStart.timeIntervalSince(sent)) 秒")
 
         Workspace(services: rig.services).send("ASK-B", to: AgentTarget(session: a))
-        try await eventually("a 这一轮读到 b 的回答或被拒") {
-            let last = try await rig.replies(of: a).last ?? ""
-            return last.contains("PEER-ANSWER") || last.contains("status")
-        }
-        let read = try #require(rig.model.requests.last { $0.prompt.contains("ASK-B") && $0.step == 1 }?.results.last)
+        let read = try await askOutput(rig, "ASK-B")
         #expect(read.contains("\"answered\"") && read.contains("PEER-ANSWER"), "b 上一轮歇于 \(settled.stateSince)，开始时刻 \(turnStart)：\(read)")
     }
 }
