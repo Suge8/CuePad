@@ -23,7 +23,7 @@ public enum Mark: Hashable, Sendable {
   /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
   case collected(UUID)
   /// Agent 知道的正文：开会话、把整段正文说给它、挂上会话的那一刻各记一次，`body` 是那时正文的摘要，随同步走。
-  /// 最近一次的与现在的正文对不上，就是改动还没告诉它（`untold`）。
+  /// 最近一次的与现在的正文对不上，就是改动还没告诉它（`untold`）；摘要空着的是那一次没送到（`retractHanded`）。
   case handed(UUID, body: String)
 
   static let tierPrefix = "tier."

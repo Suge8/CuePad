@@ -333,11 +333,15 @@ extension CueStore {
     let removed = try db.query(
       """
       DELETE FROM deliveryRequests WHERE \(clause)
-      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END
+      RETURNING cardID, CASE WHEN mode IN ('\(DeliveryMode.send.rawValue)', '\(DeliveryMode.command.rawValue)') THEN targetRef END, createdAt
       """, arguments
-    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1)) }
+    ) { (card: $0.uuidOrNil(0), waking: $0.textOrNil(1), saidAt: $0.date(2)) }
     if withdrawn {
-      for (card, waking) in removed { if let card { try discardUnusedEmptyTask(card, waking: waking) } }
+      for (card, waking, saidAt) in removed {
+        guard let card else { continue }
+        try retractHanded(to: card, saidAt: saidAt)
+        try discardUnusedEmptyTask(card, waking: waking)
+      }
     }
     return !removed.isEmpty
   }
