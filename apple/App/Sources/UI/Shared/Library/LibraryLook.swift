@@ -142,9 +142,7 @@ struct UnseenMarks: View {
                     .help(String(localized: "\(kind.name) 读不到"))
             }
         }
-        .frame(width: Self.width * CGFloat(agents.count), alignment: .trailing)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(unseen.isEmpty ? "" : String(localized: "\(unseen.named) 读不到"))
-        .accessibilityHidden(unseen.isEmpty) // 合并：整行合并成一个元素，直接写就藏得住；readerHidden 的容器会把这句挡在合并外
+        .accessibilityLabel(String(localized: "\(unseen.named) 读不到"))
     }
 }

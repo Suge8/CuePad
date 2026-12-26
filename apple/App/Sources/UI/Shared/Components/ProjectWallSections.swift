@@ -237,7 +237,7 @@ private struct OlderRowLine: View {
             #endif
             Look.titles {
                 Text(text.label).font(Look.label).foregroundStyle(palette.ink).lineLimit(1).layoutPriority(1)
-                Text(text.preview.isEmpty ? " " : text.preview).font(Look.preview).foregroundStyle(palette.ink3).lineLimit(1)
+                FlooredWidth(floor: 80) { Text(text.preview.isEmpty ? " " : text.preview).font(Look.preview).foregroundStyle(palette.ink3).lineLimit(1) }
             }
             Spacer(minLength: Look.gap)
             AgentDot(card: card.id).padding(.vertical, Look.dotInset)

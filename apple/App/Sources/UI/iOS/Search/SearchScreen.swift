@@ -69,7 +69,7 @@ struct SearchScreen: View {
 
     @ViewBuilder private func sessionSection(_ list: SessionListData) -> some View {
         let active = list.pinned + list.now
-        SectionHeader("会话", count: list.count).padding(.top, Spacing.block).padding(.bottom, Spacing.item)
+        if query.kind != .sessions { SectionHeader("会话", count: list.count).padding(.top, Spacing.block).padding(.bottom, Spacing.item) }
         Group {
             if query.kind == .sessions {
                 ForEach(active) { row($0, in: list) }
