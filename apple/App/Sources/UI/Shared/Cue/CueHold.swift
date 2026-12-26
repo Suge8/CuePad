@@ -36,7 +36,7 @@ struct CueHold: View {
                             if !log.isEmpty { CueNoteLog(rounds: log, settled: false).padding(.horizontal, Spacing.panel).padding(.top, Spacing.group) }
                             Spacer(minLength: Self.lift)
                             if let off = board.unreachable(at: services.speech) {
-                                OnSky { palette in Text(off).font(Typography.secondary).foregroundStyle(palette.ink).multilineTextAlignment(.center) }
+                                OnSky { palette in DottedLines(off, alignment: .center).font(Typography.secondary).foregroundStyle(palette.ink) }
                                     .padding(.horizontal, Spacing.panel).padding(.bottom, Spacing.item).transition(.opacity)
                             }
                             CueDeck(held: held, most: most)

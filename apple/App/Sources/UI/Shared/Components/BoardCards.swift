@@ -86,7 +86,8 @@ extension Workspace {
 }
 #endif
 
-/// 拉丁词按词断——词里的连字符换成不断行的（U+2011），"notes-edit"不拆成"notes- / edit"；
+/// 拉丁词按词断——词里的连字符两边夹上不断行的记号（U+2060），"notes-edit"不拆成"notes- / edit"
+/// （不换成不断行的连字符 U+2011：圆体里没有它，落到别的字体上两边多出空）；
 /// 整个标题只是一个拉丁词（没有空格、没有汉字）时只排一行，放不下先收字距、再截断，不按字母折行。中文照常按字折，至多两行（辅助字号三行）。
 /// 几个拉丁词里有一个比一行还长时系统仍会在词中间折：标题里少见，不为它另排。
 /// 只写任务的标题（`TaskName.title`）：做的是其中一步时，步骤在标题下面自己一行（`BoardStep`），不接在标题后面一起折行。
@@ -106,9 +107,10 @@ struct BoardCardTitle: View {
     private static func joined(_ text: String) -> String {
         guard text.contains("-") else { return text }
         let chars = Array(text)
-        return String(chars.indices.map { index in
-            chars[index] == "-" && index > 0 && index < chars.count - 1 && chars[index - 1].isLetterOrDigit && chars[index + 1].isLetterOrDigit ? "\u{2011}" : chars[index]
-        })
+        return chars.indices.map { index in
+            chars[index] == "-" && index > 0 && index < chars.count - 1 && chars[index - 1].isLetterOrDigit && chars[index + 1].isLetterOrDigit
+                ? "\u{2060}-\u{2060}" : String(chars[index])
+        }.joined()
     }
 
     private static func oneWord(_ text: String) -> Bool {

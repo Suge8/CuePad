@@ -33,7 +33,7 @@ struct BoardOverview: View {
                         if !board.held.isEmpty {
                             VStack(alignment: .leading, spacing: Spacing.group) {
                                 if let off = board.unreachable(at: workspace.services.speech) {
-                                    Text(off).font(Typography.secondary).foregroundStyle(palette.ink3).padding(.horizontal, Self.margin + Spacing.tight).transition(.opacity)
+                                    DottedLines(off).font(Typography.secondary).foregroundStyle(palette.ink3).padding(.horizontal, Self.margin + Spacing.tight).transition(.opacity)
                                 }
                                 WaitShelf(held: board.held)
                             }
