@@ -13,7 +13,7 @@ import threading
 import time
 
 from _lock import holding, me, take
-from app_env import APPLE, BUILD, BUNDLE_ID, EXEC_AT, FRONT, FRONT_RETRY, HOLD, READY, REC_SECONDS, RUN_TTL, SLOT, SLOT_NAME, SOCKETS, WINDOW, die, disclaimed, isolated_env
+from app_env import APPLE, BUILD, BUNDLE_ID, EXEC_AT, FRONT, FRONT_RETRY, HOLD, READY, REC_SECONDS, RUN_TTL, SLOT, SLOT_NAME, SOCKETS, WINDOW, die, disclaimed, isolated_env, run_library
 from app_proc import quit_mac, silence, wait_ready
 from app_shots import batch
 
@@ -64,10 +64,10 @@ def take_slot(what, **extra):
 class Mac:
     """持着本检出那一份的看守：start 起实例，quit 收掉（with 块结束时一定收）。"""
 
-    def __init__(self, app, library, what):
+    def __init__(self, app, what):
         if not BUILD.fullmatch(app):
             die(f"只起 apple/.derived* 里的构建，不起 {app}")
-        self.app, self.library, self.what, self.proc = app, os.path.abspath(library), what, None
+        self.app, self.what, self.proc = app, what, None
         self.ready, self.log = READY, app_log(app)
         self.notify = what == "run" and os.environ.get("CUEPAD_NOTIFY") == "1"
 
@@ -79,7 +79,7 @@ class Mac:
         subprocess.Popen(["caffeinate", "-d", "-u", "-w", str(os.getpid())], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return self
 
-    def start(self, args, launched=None):
+    def start(self, args, library, launched=None):
         """launched(pid)：进程起来、还没就绪时调（冷启动录屏在这一刻开录）。"""
         self.quit()
         if "-CuePadWindowSize" not in args:
@@ -89,7 +89,7 @@ class Mac:
             os.remove(self.ready)
         # CUEPAD_SCREEN_PORT=<口>：实例的窗口在这个口上变成网页（应用包里的 CueScreenHost），之后 cuepad live <口> 开进活预览
         screen = {"CUEPAD_INSERT_LIBRARIES": f"{self.app}/Contents/Frameworks/CueScreenHost.dylib"} if os.environ.get("CUEPAD_SCREEN_PORT") else {}
-        self.proc = subprocess.Popen(disclaimed([f"{self.app}/Contents/MacOS/CuePad", *args]), env=dict(isolated_env(self.library), CUEPAD_SHOT_READY=self.ready, **front_env(args), **screen),
+        self.proc = subprocess.Popen(disclaimed([f"{self.app}/Contents/MacOS/CuePad", *args]), env=dict(isolated_env(library), CUEPAD_SHOT_READY=self.ready, **front_env(args), **screen),
                                      stdin=subprocess.DEVNULL, stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
         front_keeper(self.proc.pid, args)
         me().publish(app=self.proc.pid)
@@ -128,17 +128,17 @@ def wincap():
     return binary
 
 
-def mac(cmd, app, library, shots):
+def mac(cmd, app, shots):
     if cmd == "run":
-        return run_mac(app, library, shots[0].args)
+        return run_mac(app, run_library("mac"), shots[0].args)
     seconds = REC_SECONDS if cmd == "rec" else 0
-    with Mac(app, library, cmd) as m:
-        def take(shot):
+    with Mac(app, cmd) as m:
+        def take(shot, library):
             signal.alarm(HOLD + int(seconds))  # 每张从起实例算，排队等别人的不算
             try:
                 if cmd == "rec" and os.environ.get("CUEPAD_REC_LAUNCH"):
-                    return record_launch(m, shot)
-                size = m.start(shot.args)
+                    return record_launch(m, shot, library)
+                size = m.start(shot.args, library)
                 if len(size) != 2:
                     die("就绪文件里没有窗口尺寸：画面没有可拍的普通窗口")
                 capture = ["rec", str(m.proc.pid), str(REC_SECONDS)] if cmd == "rec" else ["shot", str(m.proc.pid)]
@@ -151,12 +151,12 @@ def mac(cmd, app, library, shots):
         batch(shots, take)
 
 
-def record_launch(m, shot):
+def record_launch(m, shot, library):
     """冷启动：进程一起来就开录（wincap 等窗口出现），录满秒数、不等就绪。窗口尺寸按启动参数（点），同 Mac.start 给的默认。"""
     points = (dict(zip(shot.args, shot.args[1:])).get("-CuePadWindowSize") or WINDOW).split("x")
     os.makedirs(os.path.dirname(os.path.abspath(shot.out)), exist_ok=True)
     rec, binary = [], wincap()  # 先编好：编译不能占进程起来到窗口出现那一段
-    m.start(shot.args, lambda pid: rec.append(subprocess.Popen([binary, "launch", str(pid), str(REC_SECONDS), *points, shot.out])))
+    m.start(shot.args, library, lambda pid: rec.append(subprocess.Popen([binary, "launch", str(pid), str(REC_SECONDS), *points, shot.out])))
     if rec[0].wait():
         die(f"冷启动录屏失败（wincap 退出码 {rec[0].returncode}）")
 
@@ -178,9 +178,9 @@ def run_mac(app, library, args):
         return
     os.close(report_r)
     os.setsid()
-    with Mac(app, library, "run") as m:
+    with Mac(app, "run") as m:
         signal.alarm(RUN_TTL)
-        m.start(args)
+        m.start(args, library)
         os.write(report_w, str(m.proc.pid).encode())
         os.close(report_w)
         silence()

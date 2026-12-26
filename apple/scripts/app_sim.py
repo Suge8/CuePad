@@ -9,7 +9,7 @@ import sys
 import time
 
 from _lock import Holder, live
-from app_env import BUNDLE_ID, CHECKOUT, HOLD, REC_SECONDS, RUN_ROLE, RUN_TTL, RUNTIME, die, library_env
+from app_env import BUNDLE_ID, CHECKOUT, HOLD, REC_SECONDS, RUN_ROLE, RUN_TTL, RUNTIME, die, library_env, run_library
 from app_proc import silence, wait_exit, wait_ready
 from app_shots import batch
 
@@ -134,7 +134,7 @@ def stop_recording(proc):
     proc.wait()
 
 
-def sim(cmd, device, app, library, shots):
+def sim(cmd, platform, device, app, shots):
     """装一次包、设一次状态栏，逐张起实例拍（外观随 -theme 变时才切）。"""
     # App 的输出（`DebugScene.abandon` 报的原因、崩溃前的输出、`print` 的探针），就绪前退出时 wait_ready 指向它。放在产物目录（同 app-mac.log）：
     # simctl launch 把 /tmp 下的路径换到模拟器自己的数据目录里
@@ -146,7 +146,7 @@ def sim(cmd, device, app, library, shots):
     appearance = None
     seconds = REC_SECONDS if cmd == "rec" else 0
 
-    def take(shot):
+    def take(shot, library):
         nonlocal appearance
         # 模拟器的系统外观跟 -theme 走：App 钉的外观与系统的不同时，状态栏要到 App 起来后才淡过去，会拍到半途
         want = "dark" if flag(shot.args, "-theme") == "dark" else "light"
@@ -182,7 +182,7 @@ def sim(cmd, device, app, library, shots):
                 s.terminate()
 
     if cmd == "run":
-        return take(shots[0])
+        return take(shots[0], run_library(platform))
     batch(shots, take)
 
 

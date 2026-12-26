@@ -3,8 +3,8 @@
 用法：app.py <shot|rec|run> <mac|ios|ipad> <CuePad.app> [--device <UDID>] [图.png] [-- 启动参数…] [, [图.png] [-- 启动参数…]]…
         一次调用拍一批：每张 `[图.png] [-- 启动参数…]`，多张用单独的 , 隔开，逐张起实例拍，一张失败记下继续，最后列出失败的并以 1 退出。
         没写图路径的放 <产物目录>/<shot|rec>-<平台>/<各启动参数的值连起来>.<png|mov>。run 只起一个。
-        库目录是 CUEPAD_SHOT_LIBRARY，没给用本检出这个平台的默认库（app_env.shot_library）；默认库跨次沿用，结构过期时 App 丢掉重建，
-        给的库过期照常报错、不动（app_env.library_env）。
+        库目录是 CUEPAD_SHOT_LIBRARY；没给时 shot、rec 每张用一份新建的空库，拍完删掉（app_env.shot_library），run 用本检出这个平台的默认库：
+        跨次沿用，结构过期时 App 丢掉重建。给的库过期照常报错、不动（app_env.library_env）。
       app.py exec <CuePad.app> <库目录> [-- 启动参数…]   占住本检出那一份后 exec 成 CuePad（量完自己退出的 bench 用，$! 就是 CuePad）
       app.py stop [sim]                                 结束本检出 run 起的实例（Mac 与模拟器；sim 只收模拟器的）
       app.py sockets                                    本检出实例的连接目录（手动起的托管 Pi 带 CUEPAD_PI_SOCKET_DIR 为它才连得上，见 CueBridge README）
@@ -37,7 +37,7 @@ import signal
 import sys
 
 sys.dont_write_bytecode = True
-from app_env import SOCKETS, die, shot_library  # noqa: E402
+from app_env import SOCKETS, die  # noqa: E402
 from app_mac import exec_mac, mac, preflight  # noqa: E402
 from app_mac import stop as stop_mac  # noqa: E402
 from app_proc import interrupted  # noqa: E402
@@ -67,14 +67,13 @@ def main(argv):
     if cmd not in ("shot", "rec", "run") or len(argv) < 3:
         die(__doc__)
     platform, app, *rest = argv[1:]
-    library = shot_library(platform)
     device = None
     if rest[:1] == ["--device"]:
         device, rest = rest[1], rest[2:]
     shots = parse(cmd, platform, re.sub(r"/Build/Products/.*", "", app), rest)
     if platform == "mac":
-        return mac(cmd, app, library, shots)
-    sim(cmd, device, app, library, shots)
+        return mac(cmd, app, shots)
+    sim(cmd, platform, device, app, shots)
 
 
 if __name__ == "__main__":

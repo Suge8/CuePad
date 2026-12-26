@@ -17,7 +17,7 @@ extension DebugHooks {
     static var stepOpen: String? { args.layoutOpts.stepOpen }
     static var mergePreview: Bool { args.layoutOpts.mergePreview }
     static var noticeHeld: Bool { args.layoutOpts.reader }
-    static var quiet: Bool { args.layoutOpts.quiet }
+    static var settingScene: Bool { DebugScene.readyFile != nil && !DebugScene.isReady }
     static var settingsBottom: Bool { args.settingsBottom }
     static var crashSheet: Bool { args.crashSheet }
     static var eraseConfirming: Bool { args.erase == "confirm" }
@@ -85,7 +85,7 @@ extension DebugHooks {
     static var stepOpen: String? { nil }
     static var mergePreview: Bool { false }
     static var noticeHeld: Bool { false }
-    static var quiet: Bool { false }
+    static var settingScene: Bool { false }
     static var settingsBottom: Bool { false }
     static var crashSheet: Bool { false }
     static var eraseConfirming: Bool { false }

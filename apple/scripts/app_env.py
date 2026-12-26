@@ -1,8 +1,10 @@
 """调试实例的路径、时限与隔离环境（app.py 的规则 1：isolated_env 是唯一一份）。"""
+import contextlib
 import hashlib
 import os
 import re
 import sys
+import tempfile
 
 APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECKOUT = os.path.dirname(APPLE)
@@ -54,9 +56,22 @@ def disclaimed(argv):
     return [sys.executable, "-I", f"{APPLE}/scripts/disclaim.py", *argv]
 
 
-def shot_library(platform):
-    """xc.sh shot、rec、run 的库目录：CUEPAD_SHOT_LIBRARY 给的（如 xc.sh real copy 拷的真实库副本），没给用本检出这个平台的默认库。"""
+def run_library(platform):
+    """xc.sh run 的库目录：CUEPAD_SHOT_LIBRARY 给的（如 xc.sh real copy 拷的真实库副本），没给用本检出这个平台的默认库。"""
     return os.environ.get("CUEPAD_SHOT_LIBRARY") or default_library(platform)
+
+
+@contextlib.contextmanager
+def shot_library():
+    """xc.sh shot、rec 每张的库目录：CUEPAD_SHOT_LIBRARY 给的照用；没给就新建一份空库，拍完删掉。
+    沿用同一份时，改过的演示数据进不了图、演示里的时刻越放越旧（“正在压缩上下文 5:49:12”），上一张点过写过的也留到下一张；
+    新建只多一两秒。每张一个新目录：App 退出后它起的 Agent 命令还会活片刻、接着往原来的路径写。"""
+    given = os.environ.get("CUEPAD_SHOT_LIBRARY")
+    if given:
+        yield given
+        return
+    with tempfile.TemporaryDirectory(prefix="library-shot-", dir=f"{APPLE}/.derived", ignore_cleanup_errors=True) as library:
+        yield library
 
 
 def default_library(platform):
