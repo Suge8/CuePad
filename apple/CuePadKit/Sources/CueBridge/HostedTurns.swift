@@ -9,7 +9,7 @@ import Foundation
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
 /// - 开轮者只在 CuePad 交的话说成、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
-///   新的轮号）时换；Agent 自己开的轮不换。
+///   新的轮号）时换；Agent 自己开的轮不换。斜杠命令 Agent 可能自己就办完，模型干起活来才算它开的；在那之前活也是它的（`command`）。
 @MainActor
 final class HostedTurns {
     enum Phase {
@@ -19,7 +19,12 @@ final class HostedTurns {
     }
 
     var facts = SessionFacts()
-    private(set) var phase: Phase = .idle
+    private(set) var phase: Phase = .idle {
+        didSet {
+            if phase == .idle { command = nil }
+            updateOpener()
+        }
+    }
     private(set) var stopping = false
     private var stopRequests = 0
     private enum Handover { case halting, delivering, awaitingStart }
@@ -29,15 +34,19 @@ final class HostedTurns {
     /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
     private var claims: [(order: Int, opener: TurnOpener)] = []
     private var said: (order: Int, opener: TurnOpener?) = (0, nil)
-    /// 交出的斜杠命令：它那一轮里模型干起活来（`asked`）才算说了一句，到收尾都没有就不算。
+    /// 最晚交出的斜杠命令：活是它的（`facts.command`），到会话歇下或之后又说了话为止——连着两条命令交接的那一下还是前一条的，中间不算歇过。
+    /// 模型干起活来（`asked`）才算说了一句、算它开的轮。
     private var command: (order: Int, opener: TurnOpener)?
     private var orders = 0
     private var tools: Set<String> = []
+    /// 交出的那一轮报来了开始，或不会来了（停下、断开、重连后没在跑）
+    private let starts: Occurrences
     private let ends: Occurrences
     private let stopPhase = StopPhase()
     var onChange: () -> Void = {}
 
     init(timing: Timing = .system) {
+        starts = Occurrences(timeout: AgentTimeouts.ack, timing: timing, timeoutError: BridgeError.ackTimeout)
         ends = Occurrences(timeout: AgentTimeouts.stop, timing: timing, timeoutError: BridgeError.ackTimeout)
     }
 
@@ -54,7 +63,7 @@ final class HostedTurns {
             (stopping, stopRequests) = (false, 0)
             failure = nil
             tools = []
-            handovers.removeAll { $0.step == .awaitingStart }
+            stopAwaitingStart()
             facts.startTurn(at: time)
         case .tool(let id, let name, let arguments):
             guard phase == .running else { return false }
@@ -82,7 +91,7 @@ final class HostedTurns {
 
     private func finish() {
         let failure = stopping ? nil : failure
-        (stopping, stopRequests, self.failure, tools, command) = (false, 0, nil, [], nil)
+        (stopping, stopRequests, self.failure, tools) = (false, 0, nil, [])
         if handingOver {
             phase = .handedOver
             facts.questions = []
@@ -99,11 +108,15 @@ final class HostedTurns {
     /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就拿掉它：开轮者回到
     /// 说成了的最晚那句，或别的还在交的更晚的一句（`claims`）。
     /// 停上一轮那一段可被 `abort` 取消；交出之后不取消：话已交出，取消会把收下的话误报成未确认。
-    /// `opens`：交出就一定让模型干活。斜杠命令 Agent 可能自己就办完（/compact、/context），这样的接入给 false，模型干起活来报 `asked`。
+    /// `opens`：交出就算说了一句。Agent 自己办的斜杠命令（/compact）、交出时不知道会不会让模型干活的给 false，模型干起活来报 `asked` 才算。
+    /// 它那一轮报来开始才返回：开始从事件流晚到的（OpenCode；Codex 的压缩），先返回的话紧跟着的一句还当会话歇着，Cue 的会打断他刚交出的，
+    /// 他的停不下它、被 Codex 拒收。等不到开始也算交出了。
     func send(opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
         try await send(opener: opener, opens: opens, stop: stop) { handed in
+            let before = starts.count
             try await deliver()
             handed()
+            if phase != .running { try? await starts.wait(after: before) }
         }
     }
 
@@ -152,22 +165,23 @@ final class HostedTurns {
     }
 
     private func settle(_ order: Int, said landed: Bool) {
-        if command?.order == order, !landed || !running { command = nil }
-        guard let index = claims.firstIndex(where: { $0.order == order }) else { return }
-        let claim = claims.remove(at: index)
-        if landed { land(claim) }
+        if command?.order == order, !landed || phase == .idle { command = nil }
+        if let index = claims.firstIndex(where: { $0.order == order }) {
+            let claim = claims.remove(at: index)
+            if landed { land(claim.order, claim.opener) }
+        }
         publishOpener()
     }
 
-    private func land(_ claim: (order: Int, opener: TurnOpener)) {
-        if claim.order > said.order { said = (claim.order, claim.opener) }
+    private func land(_ order: Int, _ opener: TurnOpener) {
+        if order > said.order { said = (order, opener) }
     }
 
     /// 模型干起活了：在跑的若是斜杠命令那一轮，从此算它开的。
     func asked() {
         guard let command else { return }
         self.command = nil
-        land(command)
+        land(command.order, command.opener)
         publishOpener()
     }
 
@@ -178,9 +192,10 @@ final class HostedTurns {
     /// 改了交回 true；`apply` 里改的随它的返回值发出，不另发。
     @discardableResult
     private func updateOpener() -> Bool {
-        let opener = claims.last.flatMap { $0.order > said.order ? $0.opener : nil } ?? said.opener
-        guard facts.turnOpener != opener else { return false }
-        facts.turnOpener = opener
+        let claim = claims.last.flatMap { $0.order > said.order ? $0 : nil }, latest = claim?.order ?? said.order
+        let opener = claim?.opener ?? said.opener, doing = command.flatMap { $0.order > latest ? $0.opener : nil }
+        guard (facts.turnOpener, facts.command) != (opener, doing) else { return false }
+        (facts.turnOpener, facts.command) = (opener, doing)
         return true
     }
 
@@ -199,6 +214,7 @@ final class HostedTurns {
     func abort(stop: @escaping @MainActor () async throws -> Void) async throws {
         let turn = runningTurn
         handovers = []
+        starts.happened()
         stopPhase.cancelAll()
         settleIfOrphaned()
         try await stopPhase.run(cancellable: false) { [self] in try await halt(stop, of: turn) }
@@ -208,6 +224,11 @@ final class HostedTurns {
 
     private func step(_ token: UUID, to step: Handover) {
         if let index = handovers.firstIndex(where: { $0.token == token }) { handovers[index].step = step }
+    }
+
+    private func stopAwaitingStart() {
+        handovers.removeAll { $0.step == .awaitingStart }
+        starts.happened()
     }
 
     private func settleIfOrphaned() {
@@ -244,7 +265,7 @@ final class HostedTurns {
 
     func closed() {
         phase = .idle
-        handovers.removeAll { $0.step == .awaitingStart }
+        stopAwaitingStart()
         ends.happened()
     }
 
@@ -261,7 +282,7 @@ final class HostedTurns {
             apply(.turnStarted, at: start)
             return
         }
-        handovers.removeAll { $0.step == .awaitingStart }
+        stopAwaitingStart()
         if !handingOver {
             phase = .idle
             facts.running = false

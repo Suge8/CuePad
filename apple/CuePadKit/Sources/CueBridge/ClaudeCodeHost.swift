@@ -259,7 +259,7 @@ final class ClaudeHostedSession: SessionLink {
             turns.facts.inFlight = tasks.inFlight
         case "status":
             if ClaudeStream.requestsModel(message) { emit(.turnStarted) }
-            turns.facts.compacting = message["status"]?.string == "compacting"
+            turns.facts.compact(message["status"]?.string == "compacting")
         case "permission_denied" where message["decision_reason_code"]?.string == ClaudeCodeRuntime.autoModeUnchecked:
             askEachStep(at: now)
         case "session_title_changed":

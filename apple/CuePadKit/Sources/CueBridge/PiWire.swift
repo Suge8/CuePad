@@ -17,10 +17,14 @@ enum PiWire {
         var busySince: Double?
         var turnSince: Double?
         var opener: Opener?
+        /// 扩展 84 起
+        var command: Opener?
 
         struct Opener: Decodable {
             var delivery: String
             var cue: Bool
+
+            var turnOpener: TurnOpener? { UUID(uuidString: delivery).map { TurnOpener(delivery: $0, cue: cue) } }
         }
 
         var work: (state: WorkState, detail: String?)? {
@@ -42,7 +46,6 @@ enum PiWire {
         var sinceDate: Date { Date(timeIntervalSince1970: since / 1000) }
         var busySinceDate: Date? { busySince.map { Date(timeIntervalSince1970: $0 / 1000) } }
         var turnSinceDate: Date? { turnSince.map { Date(timeIntervalSince1970: $0 / 1000) } }
-        var turnOpener: TurnOpener? { opener.flatMap { o in UUID(uuidString: o.delivery).map { TurnOpener(delivery: $0, cue: o.cue) } } }
     }
 
     struct Hello: Decodable {

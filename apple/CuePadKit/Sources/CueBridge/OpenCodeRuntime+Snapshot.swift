@@ -28,7 +28,6 @@ extension OpenCodeRuntime {
             tracked.turns.reconcile(runningSince: started[info.id], failure: failures[info.id])
             if tracked.parser.speaking { bridge.setDraft(bridgeID(info.id, connection), nil) }
             tracked.parser = OpenCodeTurn()
-            tracked.facts.compacting = false
             if tracked.facts.running || info.updatedAt >= connection.startedAt, revives(info.id, at: info.updatedAt) {
                 tracked.online = true
             }
@@ -85,7 +84,7 @@ extension OpenCodeRuntime {
         sessions[id]?.facts.questions = permissions.map(Self.question) + forms.map { Self.question($0, at: tracked.answered[$0.id]?.count ?? 0) }
         let window = OpenCodeTurn.window(of: last?.model, in: catalogs[tracked.directory]?.models ?? [])
         sessions[id]?.context = window.map { ContextUsage(tokens: last?.tokens?.prompt, window: $0) }
-        sessions[id]?.facts.compacting = compaction?.status == "running"
+        sessions[id]?.facts.compact(compaction?.status == "running")
         if tracked.info.model == nil { sessions[id]?.info.model = last?.model }
     }
 

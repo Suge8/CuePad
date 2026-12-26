@@ -21,6 +21,10 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var busySince: Date? = nil
     public internal(set) var turnStartedAt: Date? = nil
     public internal(set) var turnOpener: TurnOpener? = nil
+    /// 在办的斜杠命令，模型还没干活：Agent 可能自己就办完（/compact），还不算说了一句、不算它开了一轮（`turnOpener` 不变）
+    public internal(set) var command: TurnOpener? = nil
+    /// 此刻的活是谁的：Cue 只打断它自己的
+    var owner: TurnOpener? { command ?? turnOpener }
     public internal(set) var name: String? = nil { didSet { named = SessionName.display(name: name, firstMessage: firstMessage) } }
     public internal(set) var firstMessage: String? = nil {
         didSet {
@@ -205,6 +209,7 @@ enum RejectReason: String {
     case previousTurnRunning = "previous_turn_running"
     case noTurn = "no_turn"
     case helperBusy = "helper_busy"
+    case compacting
 
     var shown: String.LocalizationValue? {
         switch self {
@@ -213,6 +218,7 @@ enum RejectReason: String {
         case .unconfirmedTurn: "当前轮次的来源尚未确认，Cue 没有打断"
         case .previousTurnRunning: "正在做的那一轮没能停下，这句没有发出"
         case .helperBusy: "它正忙着别的，这次没叫成"
+        case .compacting: "已经在压缩上下文，这次没有再压"
         case .noPrompt, .stalePrompt: "这个问题已经答过了，或 Agent 已经不在等这个问题"
         case .badAnswer: "答案和问题对不上（选项不在列表里，或类型不对）"
         case .noAuth: "这个模型的提供方在这台 Mac 上还没有登录或配置密钥"

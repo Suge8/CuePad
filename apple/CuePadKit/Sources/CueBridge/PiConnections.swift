@@ -134,7 +134,8 @@ final class PiConnections {
                 cwd: URL(filePath: hello.cwd, directoryHint: .isDirectory), state: work.state, detail: work.detail,
                 errorMessage: hello.state.errorMessage, stateSince: hello.state.sinceDate, busySince: hello.state.busySinceDate)
             session.turnStartedAt = hello.state.turnSinceDate
-            session.turnOpener = hello.state.turnOpener
+            session.turnOpener = hello.state.opener?.turnOpener
+            session.command = hello.state.command?.turnOpener
             hello.info.apply(to: &session)
             session.launchToken = hello.launchToken
             appear(session, on: link)
@@ -160,7 +161,8 @@ final class PiConnections {
                 session.detail = work.detail
                 session.errorMessage = wire.errorMessage
                 session.turnStartedAt = wire.turnSinceDate
-                session.turnOpener = wire.turnOpener
+                session.turnOpener = wire.opener?.turnOpener
+                session.command = wire.command?.turnOpener
             }
         case .info(let info):
             guard let id = link.id else { throw HandlingError.messageBeforeHello }

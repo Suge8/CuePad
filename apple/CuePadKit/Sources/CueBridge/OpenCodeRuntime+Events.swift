@@ -60,10 +60,10 @@ extension OpenCodeRuntime {
                 if let model = data.model { $0.info.model = model }
             }
         case "session.compaction.started":
-            await change(sessionID, connection, activeAt: event.at) { $0.facts.compacting = true }
+            await change(sessionID, connection, activeAt: event.at) { $0.facts.compact(true) }
         case "session.compaction.ended", "session.compaction.failed":
             await change(sessionID, connection) {
-                $0.facts.compacting = false
+                $0.facts.compact(false)
                 if event.type == "session.compaction.ended" { $0.context?.tokens = nil }
             }
         default:

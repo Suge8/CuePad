@@ -28,6 +28,8 @@ export class Session {
 	 * 取每个回合而不取 agent_start：一次运行里接着处理排队的话，最后的回答出自最后一个回合 */
 	turnSince: number | null = null;
 	opener: Opener | null = null;
+	/** CuePad 交来的手动压缩：压着时活是它的（Cue 不打断），但不算说了一句，开轮者不变 */
+	command: Opener | null = null;
 	/** 处理函数正在跑的扩展命令。哪一轮是它开的，Pi 没有回执，按异步上下文认：处理函数等完别的再开的也在内，不开轮的命令（`/quota`）不沾后来的轮 */
 	readonly commanding = new AsyncLocalStorage<{ opener: Opener | null }>();
 	private lastSent: string;
@@ -151,7 +153,7 @@ export class Session {
 	}
 
 	private wireState(current = this.state()) {
-		return { ...current, since: this.since, busySince: this.busySince, turnSince: this.turnSince, opener: this.opener };
+		return { ...current, since: this.since, busySince: this.busySince, turnSince: this.turnSince, opener: this.opener, command: this.command };
 	}
 
 	/** 重新载入时交给下一个实例的（`carryOver`）。 */
@@ -323,8 +325,9 @@ export class Session {
 			said.ack?.({ ok: false, error: "unconfirmed_turn" });
 			return true;
 		}
-		if (this.ctx.isIdle() || this.opener?.cue) return false;
-		said.ack?.({ ok: false, error: this.opener ? "user_turn" : "unconfirmed_turn" });
+		const owner = this.command ?? this.opener;
+		if ((this.ctx.isIdle() && !this.command) || owner?.cue) return false;
+		said.ack?.({ ok: false, error: owner ? "user_turn" : "unconfirmed_turn" });
 		return true;
 	}
 

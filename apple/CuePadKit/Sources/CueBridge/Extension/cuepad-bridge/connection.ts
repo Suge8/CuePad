@@ -6,7 +6,7 @@ import { BUILTIN_COMMANDS, contextInfo, findModel, INTERNAL_COMMAND, isThinkingL
 import { supportsFast } from "./fast.ts";
 import { retry } from "./retry.ts";
 import { handleTitle } from "./title.ts";
-import type { Ack, Session } from "./session.ts";
+import type { Ack, Opener, Session } from "./session.ts";
 
 /** sun_path 上限 104 字节（含结尾 NUL） */
 const SUN_PATH_LIMIT = 104;
@@ -169,23 +169,31 @@ async function handleSlash(session: Session, command: Command, ack: Ack, reject:
 	if (typeof text !== "string" || !text.startsWith("/")) return reject("bad_request");
 	const found = slashCommand(session, text);
 	if (!found) return reject("unknown_command");
+	const opener = typeof command.deliveryId === "string" ? { delivery: command.deliveryId, cue: command.cue === true } : null;
 	if (!("source" in found)) {
 		const space = text.search(/\s/);
-		const error = await runBuiltin(session, found, space < 0 ? "" : text.slice(space + 1).trim());
+		const error = await runBuiltin(session, found, space < 0 ? "" : text.slice(space + 1).trim(), opener);
 		return error ? reject(error) : ack({ ok: true });
 	}
-	const opener = typeof command.deliveryId === "string" ? { delivery: command.deliveryId, cue: command.cue === true } : null;
 	if (found.source !== "extension") return session.startRound({ content: text, expand: true, text, id: opener?.delivery, ack, cue: opener?.cue === true });
 	session.commanding.run({ opener }, () => session.pi.sendUserMessage(text, { expandPromptTemplates: true }));
 	ack({ ok: true });
 }
 
 /** 执行一条内置命令；返回拒绝原因，成功返回 undefined。 */
-async function runBuiltin(session: Session, builtin: BuiltinCommand, args: string): Promise<string | undefined> {
+async function runBuiltin(session: Session, builtin: BuiltinCommand, args: string, opener: Opener | null): Promise<string | undefined> {
 	const { pi, ctx } = session;
 	if ("required" in builtin && !args) return "missing_argument";
 	switch (builtin.name) {
-		case "compact": return compact(session, args);
+		case "compact":
+			// 正在压时再叫它压，Pi 先取消前一次、这一次随后自己出错（1.7.0 实测，1.12.0 源码同），两次都白压：不交
+			if (session.command || session.tracker.compacting) return "compacting";
+			session.command = opener;
+			try { return await compact(session, args); }
+			finally {
+				session.command = null;
+				session.commit();
+			}
 		case "name": pi.setSessionName(args); return;
 		case "thinking":
 			if (!isThinkingLevel(args)) return "bad_request";
