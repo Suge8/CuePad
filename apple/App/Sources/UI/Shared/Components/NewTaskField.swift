@@ -15,7 +15,7 @@ struct NewTaskField: View {
     var body: some View {
         HStack(spacing: TaskMetrics.columnGap) {
             if writing {
-                glyph
+                glyph.allowsHitTesting(false)
                 field
             } else {
                 Button {
@@ -34,6 +34,7 @@ struct NewTaskField: View {
             }
         }
         .frame(minHeight: TaskMetrics.rowHeight)
+        .fieldArea(enabled: writing)
         #if os(macOS)
         .resignsFocusOnOutsideClick(focused)
         #endif

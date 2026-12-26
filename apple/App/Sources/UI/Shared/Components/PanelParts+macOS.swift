@@ -45,7 +45,7 @@ private struct PanelFieldSurface: ViewModifier {
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        content.background(palette.fill, in: .rect(cornerRadius: Radius.block))
+        content.fieldArea().background(palette.fill, in: .rect(cornerRadius: Radius.block))
     }
 }
 
@@ -57,7 +57,7 @@ struct PanelSearchField: View {
 
     var body: some View {
         HStack(spacing: Spacing.item) {
-            Image(.search).foregroundStyle(palette.ink3).accessibilityHidden(true)
+            Image(.search).foregroundStyle(palette.ink3).accessibilityHidden(true).allowsHitTesting(false)
             Field(.verbatim(prompt), text: $text).textFieldStyle(.plain).focused($focused)
         }
         .font(Typography.body)

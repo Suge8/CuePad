@@ -83,6 +83,7 @@ private struct LiveAddressField: View {
                     .onChange(of: focused) { if !$1 { editing = false } }
                     .padding(.horizontal, Spacing.group)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .fieldArea()
                     .background(palette.fill, in: .capsule)
                     .onAppear { focused = true }
                     .bubble(Binding { BubbleSwitch(open: !dismissed && !others.isEmpty) } set: { if !$0.open { dismissed = true } }) {

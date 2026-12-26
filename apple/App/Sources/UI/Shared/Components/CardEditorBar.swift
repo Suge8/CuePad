@@ -140,7 +140,7 @@ struct VariablesFields: View {
         VStack(spacing: Spacing.item) {
             ForEach(names, id: \.self) { name in
                 HStack(spacing: Spacing.item) {
-                    Text("{{\(name)}}").foregroundStyle(palette.ink2).lineLimit(1).fixedSize()
+                    Text("{{\(name)}}").foregroundStyle(palette.ink2).lineLimit(1).fixedSize().allowsHitTesting(false)
                     Field(.verbatim(""), text: Binding(get: { values[name] ?? "" }, set: { values[name] = $0 }), label: .verbatim("{{\(name)}}"))
                         .textFieldStyle(.plain)
                         .foregroundStyle(palette.ink)
@@ -148,6 +148,7 @@ struct VariablesFields: View {
                 .font(Typography.body)
                 .padding(.horizontal, Spacing.inset)
                 .frame(height: ControlSize.regular.height)
+                .fieldArea()
                 .background(palette.fill, in: .rect(cornerRadius: Radius.field))
             }
         }

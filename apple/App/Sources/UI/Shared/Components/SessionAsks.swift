@@ -37,7 +37,7 @@ private struct RenameSheet: View {
     #if os(iOS)
     private var content: some View {
         NavigationStack {
-            Form { field }
+            Form { field.fieldRow() }
                 .formStyle(.grouped)
                 .navigationTitle("重命名会话")
                 .navigationBarTitleDisplayMode(.inline)

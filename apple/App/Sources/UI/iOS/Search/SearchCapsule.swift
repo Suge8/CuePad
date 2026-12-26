@@ -14,6 +14,7 @@ struct SearchCapsule: View {
             BarTextField(text: $query, focusRequests: focusRequests, prompt: SearchScreen.prompt)
         }
         .padding(.leading, Spacing.group).padding(.trailing, Spacing.item).frame(maxWidth: .infinity)
+        .fieldArea()
         .headerPiece()
     }
 }
