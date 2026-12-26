@@ -62,8 +62,6 @@ final class SocketConnection: Sendable {
     }
 
     init(peer fd: Int32) throws {
-        var one: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         guard UnixSocket.peerIsOwner(fd) else { Darwin.close(fd); throw UnixSocket.Failure.peerNotOwner }
 
         self.fd = fd
