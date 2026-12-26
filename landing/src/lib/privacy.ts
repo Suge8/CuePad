@@ -5,7 +5,7 @@ import { relaySource, issues, securityAdvisory, yourData } from './links';
 type Section = { title: string; body: string[] };
 export type Privacy = { title: string; updated: string; intro: string; sections: Section[]; back: string };
 
-const updated = '2026-12-22';
+const updated = '2026-12-26';
 const facts = 'https://github.com/Suge8/CuePad/blob/main/docs/privacy-facts.md';
 
 export const privacy: Record<Lang, Privacy> = {
