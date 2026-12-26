@@ -37,21 +37,17 @@ extension SessionState {
   var stop: CueStop { CueStop(session: sessionID, since: stateSince, prompt: state == .known(.waitingForUser) ? question?.promptID : nil) }
 }
 
-/// Cue 上次醒来看到哪：没送到的话、做完的一步、没动静的子代理。会话停下的不在内，它欠不欠去处另看事实（`CueStore.owedStops`）。
+/// 告诉过 Cue 的变化到哪为止：没送到的话与做完的一步按写入序号，没动静的子代理按时刻。Cue 自己做完的一步不算变化（`CueStore.finishTask`）。会话停下的不在内，它欠不欠去处另看事实（`CueStore.owedStops`）。
 public struct CueMarks: Codable, Equatable, Sendable {
-  public var deliveries: Int
-  public var tasks: Int
+  public var writes: Int
   public var stalls: Date?
 
-  private enum CodingKeys: String, CodingKey { case deliveries = "sessions", tasks, stalls }
+  private enum CodingKeys: String, CodingKey { case writes = "sessions", stalls }
 
-  public init(deliveries: Int, tasks: Int, stalls: Date? = nil) {
-    self.deliveries = deliveries
-    self.tasks = tasks
+  public init(_ writes: Int, stalls: Date? = nil) {
+    self.writes = writes
     self.stalls = stalls
   }
-
-  public init(_ both: Int, stalls: Date? = nil) { self.init(deliveries: both, tasks: both, stalls: stalls) }
 }
 
 extension SessionState {

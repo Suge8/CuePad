@@ -213,7 +213,8 @@ extension CueKeeper {
                     progress.worked = worked
                 }
                 await markTold(finished.round)
-                await advanceBaseline(to: finished.told)
+                progress.marks = finished.told
+                save()
             }
         case .exited(let reason):
             await broke(reason.map { ShownText("大脑退出了（\($0.embedded)）") } ?? ShownText("大脑退出了"))
@@ -299,15 +300,6 @@ extension CueKeeper {
 
     func changes(at now: Date) async throws -> [CueChange] {
         try await store.cueChanges(after: marks, at: now)
-    }
-
-    func advanceBaseline(to told: CueMarks) async {
-        do {
-            progress.marks = CueMarks(deliveries: told.deliveries, tasks: try await store.lastWrite(), stalls: told.stalls)
-        } catch {
-            Self.log.error("Cue 读变化失败：\(error.localizedDescription, privacy: .public)")
-        }
-        save()
     }
 
     private func setBack(_ failure: String, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueStop] = []) async {

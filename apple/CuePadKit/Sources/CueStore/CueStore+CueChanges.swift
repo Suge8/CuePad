@@ -6,7 +6,7 @@ extension CueStore {
 
   public func cueChanges(after marks: CueMarks, at now: Date? = nil) throws -> [CueChange] {
     let now = now ?? stamp
-    let tasks = try topTasks(where: "(t.completedAt IS NULL OR t.writeSeq > ?) AND \(Self.hasSession)", [marks.tasks])
+    let tasks = try topTasks(where: "(t.completedAt IS NULL OR t.writeSeq > ?) AND \(Self.hasSession)", [marks.writes])
     var changes: [CueChange] = []
     let leaves = try tasks.flatMap { task in try leaves(of: task).map { (task: task, leaf: $0) } }
     var sessions = try sessionStates(leaves.compactMap(\.leaf.piSessionID))
@@ -26,7 +26,7 @@ extension CueStore {
         tier: duty.tier(of: session)))
     }
     for (task, leaf) in leaves where leaf.id != task.id && task.completedAt == nil {
-      guard let done = leaf.completedAt, seq(leaf) > marks.tasks else { continue }
+      guard let done = leaf.completedAt, seq(leaf) > marks.writes else { continue }
       changes.append(CueChange(kind: .done, task: task, leaf: leaf, at: done, seq: seq(leaf), recap: leaf.piSessionID.flatMap { sessions[$0] }?.recap))
     }
     let owed = Set(try owedStops(Array(sessions.values)).map(\.sessionID))
@@ -38,7 +38,7 @@ extension CueStore {
     }
     let failed = try selectWritten(
       DeliveryRequest.self, where: "origin = '\(DeliveryOrigin.cue.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND cueToldAt IS NULL AND writeSeq > ?",
-      [marks.deliveries], orderBy: "writeSeq")
+      [marks.writes], orderBy: "writeSeq")
     for (request, written) in failed {
       let pairs = try request.cardID.map(failedLeaf)
         ?? request.target.ref.flatMap { ref in sessions[ref].map { _ in [(task: owners[ref]?.task, leaf: owners[ref]?.leaf)] } } ?? []

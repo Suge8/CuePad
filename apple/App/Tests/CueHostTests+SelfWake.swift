@@ -40,6 +40,32 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    @Test func Cue忙着时你点完成的一步_做完这一轮叫醒它_它自己做完的不叫() async throws {
+        let rig = try await Rig()
+        let gate = rig.model.server.gate()
+        rig.model.server.on({ $0.prompt.contains("把甲收了") }) {
+            $0.step == 0 ? .call("task", ["action": "done", "task": "甲"]) : .held(gate, then: .say("收好了"))
+        }
+        let top = try await rig.store.createTask("整件事")
+        _ = try await rig.store.createTask("甲", under: top.id)
+        let his = try await rig.store.createTask("乙", under: top.id), rest = try await rig.store.createTask("丙", under: top.id)
+        try await rig.remoteMac().update(sessionID: "remote-1", state: .thinking, title: "丙", turnStartedAt: .now)
+        try await rig.store.linkCard(rest.id, toSession: "remote-1")
+        try await rig.say("把甲收了")
+        try await eventually("Cue 做完甲、这一轮还没完") { gate.waiting > 0 }
+        try await Workspace(services: rig.services).complete(his.id)
+        gate.openForever()
+        try await rig.message(.cue, containing: "收好了")
+        try await rig.message(.cue, containing: "登录页那边歇下了")
+        try await rig.roundDone()
+        try await rig.reconciled()
+        let woke = rig.rounds.filter(\.wake.isSessionActivity).flatMap(\.sent)
+        let done = woke.joined(separator: "\n").split(separator: "\n").filter { $0.contains("[完成]") }
+        #expect(woke.count == 1 && done.count == 1 && done.first?.contains("乙") == true, "\(woke)")
+        #expect(try await rig.store.children(of: top.id).filter { $0.status == .done }.map(\.heading).sorted() == ["乙", "甲"])
+        await rig.stop()
+    }
+
     @Test func 你点完成整件任务_Cue不醒() async throws {
         let rig = try await Rig()
         try await rig.settleTask(titled: "修好登录页")
