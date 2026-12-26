@@ -20,13 +20,6 @@ enum TaskAction: String, CaseIterable {
   /// 只有看一眼（peek）不留下他看得到的东西
   var shows: Bool { self != .peek }
 
-  var settlesStop: Bool {
-    switch self {
-    case .say, .leave, .take, .done: true
-    default: false
-    }
-  }
-
   func words(_ named: String, board: Bool, starts: Bool) -> String? {
     switch self {
     case .add: starts ? "建任务并开工\(named)" : "建任务\(named)"
