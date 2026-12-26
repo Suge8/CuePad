@@ -72,7 +72,7 @@ extension AppServices {
 
     func syncStatusChanged(to new: SyncStatus) {
         #if os(macOS)
-        if new == .outdated { updates.checkInBackground() }
+        if new == .outdated { updates.check(early: true) }
         #else
         switch new {
         case .noAccount: cueActivity?.invalidate(reason: "syncNoAccount")

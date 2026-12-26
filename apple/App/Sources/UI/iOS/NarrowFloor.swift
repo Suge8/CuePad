@@ -21,7 +21,9 @@ struct NarrowFloor: View {
 
     /// 淡掉的那一截从哪起：在安全区下沿以上这么高，往下到屏幕底边淡完。比回复框的下沿高出 `Spacing.part`：从回复框的下沿起淡的话，
     /// 到图形上沿还剩五成，项目页的封面图原样亮在三颗图形后面，看不出底栏与内容隔开了。
-    static let start = NarrowTabBar.clearance + Spacing.replyBottom + Spacing.part
+    static let start = NarrowTabBar.clearance + above
+    /// 其中底栏以上的那一段：滚到底要露全的页，页底留这么多
+    static let above = Spacing.replyBottom + Spacing.part
 
     /// 从上到下淡掉的那一截，两头都是平的（看不出从哪一行开始淡）：`color` 从没有渐渐盖满（盖在内容上的页底色），`out` 时反过来、从盖满到没有（遮罩）。
     /// `steep` 越大上半截淡掉得越多。页底用 8：到底栏的上沿剩一成多、图形的上沿不到一成、中线几乎没有。页顶那一截短，用 4（`PageEndsFade`）。

@@ -2,7 +2,7 @@ import CueStore
 import SwiftUI
 
 /// 提问时回复框连同上面的问题与选项合成的那一张纸（`SessionDock`）：外框只有这一层，里面的回复框不再画自己的玻璃（`replyGlass`）。
-/// 左沿透一线等你的光（同等你的卡，`StateGlow`），窄到字起笔之前就散完。
+/// 左沿透一线等你的光（同等你的卡，`StateGlow`），只占选项外面那一道。
 struct AskPaper: ViewModifier {
     let asking: Bool
     /// 纸收完才撤：用转场撤走的那块不再跟着排版，问题沉下去时纸停在原来的高
@@ -59,7 +59,8 @@ nonisolated enum AskMetrics {
     /// 问题、选项、自己写的那句从同一条竖线起
     static let text = rim + Spacing.group
     static let gap = Spacing.tight
-    static let glow: CGFloat = 16
+    /// 光只在纸边与选项之间那一道里，不伸到选项底下
+    static let glow = rim
     static let mark: CGFloat = 20
     #if os(macOS)
     static let row: CGFloat = 40
@@ -68,31 +69,34 @@ nonisolated enum AskMetrics {
     #endif
 }
 
-/// 问题：头一行是问的那句，放得下一行就写最大的一档，长的退一档；其余几行是补充，小字。
+/// 问题与选项排在纸的上半截，放不下就在里面滚。`endsPaper`：底下没有自己写的那一行，这一块就到纸的下沿：滚着的选项不从圆角里伸出来。
+struct AskScroll<Content: View>: View {
+    var endsPaper = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let end = endsPaper ? Radius.field : 0
+        ScrollCap {
+            ScrollView { VStack(alignment: .leading, spacing: 0) { content }.frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
+        }
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.field, bottomLeadingRadius: end, bottomTrailingRadius: end, topTrailingRadius: Radius.field))
+    }
+}
+
+/// 问题：头一行是问的那句，不论长短都是同一个字号，长了换行；其余几行是补充，小字。
 struct AskHeading: View {
     let text: String
     var place: Question.Place?
     @Environment(\.palette) private var palette
 
-    /// 一个汉字三个字节、一个字母一个，宽正好差不多是这个比例：约四十个汉字
-    private static let long = 120
-
     var body: some View {
         let lines = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: true).map(String.init)
         HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                if let ask = lines.first {
-                    ViewThatFits(in: .horizontal) {
-                        Text(verbatim: ask).font(Typography.ask).lineLimit(1)
-                        Text(unwidowed: ask).font(ask.utf8.count > Self.long ? Typography.title : Typography.heading)
-                            .lineSpacing(Spacing.hair).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .foregroundStyle(palette.ink)
-                }
-                if lines.count > 1 {
-                    Text(verbatim: lines[1]).font(Typography.secondary).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true)
-                }
+                if let ask = lines.first { EvenLines { Text(wholeWords: ask).font(Typography.ask).foregroundStyle(palette.ink) } }
+                if lines.count > 1 { Text(verbatim: lines[1]).font(Typography.secondary).foregroundStyle(palette.ink2) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .alwaysSelectable()
             .frame(maxWidth: .infinity, alignment: .leading)
             if let place {
@@ -101,6 +105,32 @@ struct AskHeading: View {
             }
         }
         .padding(.horizontal, AskMetrics.text).padding(.top, Spacing.block).padding(.bottom, Spacing.group)
+    }
+}
+
+/// 换行的字每行差不多长，末行不孤零零剩一两个字：行数不变，收到最窄的那个宽。
+struct EvenLines: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews[0].sizeThatFits(ProposedViewSize(width: narrowest(proposal.width, subviews[0]), height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: narrowest(proposal.width, subviews[0]), height: nil))
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        subviews[0].dimensions(in: ProposedViewSize(width: narrowest(proposal.width, subviews[0]), height: nil))[guide]
+    }
+
+    private func narrowest(_ width: CGFloat?, _ text: LayoutSubview) -> CGFloat? {
+        guard let width, width.isFinite, text.sizeThatFits(.unspecified).width > width else { return width }
+        let height = text.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        var low = width / 2, high = width
+        while high - low > 2 {
+            let middle = (low + high) / 2
+            if text.sizeThatFits(ProposedViewSize(width: middle, height: nil)).height > height { low = middle } else { high = middle }
+        }
+        return high
     }
 }
 
@@ -131,25 +161,33 @@ struct AskOption: View {
         .padding(.horizontal, Spacing.group).padding(.vertical, Spacing.item)
         .frame(maxWidth: .infinity, minHeight: AskMetrics.row)
         .overlay(alignment: .trailing) { if mark != .none, shape == .centered { tail.padding(.trailing, Spacing.group) } }
-        .background {
-            let ground = RoundedRectangle(cornerRadius: AskMetrics.radius)
-            // 底下垫一层纸：左沿那线光不从选项里透出来
-            ground.fill(palette.paper).overlay { ground.fill(picked ? palette.action : palette.fill) }
-        }
+        .background(picked ? palette.action : palette.fill, in: .rect(cornerRadius: AskMetrics.radius))
         .contentShape(.rect(cornerRadius: AskMetrics.radius))
     }
 
     private var words: some View {
-        let layout = shape == .line ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.group)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.hair))
-        return layout {
-            Text(verbatim: label).font(Typography.bodyStrong).foregroundStyle(picked ? palette.onAction : palette.ink)
-            if let note { Text(verbatim: note).font(Typography.secondary).foregroundStyle(picked ? palette.onAction2 : palette.ink2) }
+        Group {
+            if shape == .stacked {
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    EvenLines { name }
+                    if let note { EvenLines { aside(note) } }
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
+                    name
+                    if let note { aside(note) }
+                }
+                .lineLimit(1)
+            }
         }
-        .lineLimit(shape == .stacked ? nil : 1)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: shape == .centered ? nil : .infinity, alignment: .leading)
     }
+
+    private var name: some View { Text(wholeWords: label).font(Typography.bodyStrong).foregroundStyle(picked ? palette.onAction : palette.ink) }
+
+    private func aside(_ note: String) -> some View { Text(wholeWords: note).font(Typography.secondary).foregroundStyle(picked ? palette.onAction2 : palette.ink2) }
 
     private var tail: some View {
         ZStack {

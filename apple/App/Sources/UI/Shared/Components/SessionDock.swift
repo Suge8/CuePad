@@ -22,13 +22,10 @@ struct SessionDock: View {
 
     private var resting: Bool { !session.runtimeState.isWorking && session.state != .known(.waitingForUser) }
 
-    /// 卡上选好、还没发出的：跟这条会话的草稿存在一起（`DraftAnswer`），它的 Mac 没开时先选好，离开这一页、关掉 App 都还在。
-    /// 答过了的不算；没送到的那次选的接着用。
-    private var picks: [String] {
-        guard let question = session.answerableQuestion, !services.hasAnswered(session) else { return [] }
-        if let picked = services.settings.draftAnswer(for: session.id).picked, picked.prompt == question.promptID { return picked.picks }
-        guard case .options(let said)? = services.sessionFeed.answer(to: session)?.answer?.value else { return [] }
-        return said.filter(question.options.contains)
+    private func ask(_ question: Question) -> AskState {
+        AskState(
+            question, request: digest?.deliveries.last { $0.answer?.promptID == question.promptID }, flying: workspace.launching.answer(to: question),
+            picked: services.settings.draftAnswer(for: session.id).picked, at: services.speech)
     }
 
     private func pick(_ question: Question, _ picks: [String]) {
@@ -36,25 +33,42 @@ struct SessionDock: View {
         services.settings.pick(DraftAnswer.Picked(prompt: question.promptID, picks: picks, said: said), for: session.id)
     }
 
+    /// 点一下就答：先当选好的记下，发不出去（它的 Mac 刚睡着）时还留着。
+    private func tap(_ question: Question, _ value: AnswerValue) {
+        answered = question.promptID
+        pick(question, [value.pick])
+        workspace.answer(SessionAddress(session), Workspace.Answering(question: question, picks: [value.pick], tapped: true), from: services.settings.replyDraftBinding(for: session.id))
+    }
+
     var body: some View {
         let deliveries = digest?.deliveries ?? [], messages = digest?.messages ?? [], speech = services.speech
+        let asking = session.state == .known(.waitingForUser), ask = session.answerableQuestion.map(ask)
         let endIssue = MacDelivery.endProgress(deliveries, at: speech), config = digest?.config(at: speech)
         VStack(spacing: 0) {
             FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
             DockedCard(endIssue?.unconfirmedReason) { reason in
-                Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)"), docked: true) { recoverEnd }
+                Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)")) { recoverEnd }
             }
             DockedCard(endIssue?.failure?.text) { failure in
-                Callout(.failed(.other), text: String(localized: "没能休眠：\(failure)"), docked: true) { recoverEnd }
+                Callout(.failed(.other), text: String(localized: "没能休眠：\(failure)")) { recoverEnd }
             }
-            DockedCard(handled ? NextWait.after(session, in: workspace) : nil) { next in
+            DockedCard(handled && !resting ? NextWait.after(session, in: workspace) : nil) { next in
                 NextWaitCard(item: next) {
                     handled = false
                     go(next.session)
                 }
             }
             VStack(spacing: 0) {
-                QuestionDock(session: session, answered: $answered, picks: picks, pick: pick) { submits += 1 }
+                DockedCard(asking ? session : nil, gap: 0) { asked in
+                    if let question = asked.answerableQuestion {
+                        WaitAnswer(
+                            session: asked, question: question, ask: self.ask(question), follows: answered != nil && answered != question.promptID,
+                            pick: { pick(question, $0) }, answer: { tap(question, $0) }, submit: { submits += 1 }
+                        ).id(question.promptID)
+                    } else {
+                        AskScroll { AskHeading(text: asked.question?.displayText ?? asked.detail ?? "") }
+                    }
+                }
                 if let digest, digest.session == nil {
                     Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
                 } else {
@@ -63,7 +77,7 @@ struct SessionDock: View {
                         stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
                         commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
                         sending: chat.sending,
-                        picks: picks, submits: submits,
+                        picks: ask?.answered == true ? [] : ask?.picks ?? [], picksGoing: ask.map { $0.answered && !$0.picks.isEmpty } ?? false, submits: submits,
                         recall: chat.lastSaid,
                         previews: digest?.previews ?? [],
                         cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
@@ -74,10 +88,10 @@ struct SessionDock: View {
                             sent()
                         })
                     .equatable()
-                    .padding(.horizontal, session.state == .known(.waitingForUser) ? AskMetrics.text - Spacing.block : 0)
+                    .padding(.horizontal, asking ? AskMetrics.text - Spacing.block : 0)
                 }
             }
-            .modifier(AskPaper(asking: session.state == .known(.waitingForUser)))
+            .modifier(AskPaper(asking: asking))
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
         .onChange(of: resting) { if resting { (answered, handled) = (nil, false) } }

@@ -81,7 +81,7 @@ struct SessionTaskTests {
 
         let question = Question(promptID: "p1", kind: .select, text: "旧数据怎么办？", options: ["覆盖", "跳过"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)
-        _ = try await services.answer(.option("跳过"), to: question, in: try #require(try await store.sessionState("s1")))
+        _ = try await store.requestAnswer(Answer(promptID: "p1", value: .option("跳过"), question: question.text), to: try #require(try await store.sessionState("s1")).target, on: services.hostID)
         #expect(try await store.deliveryRequests(toSession: "s1").last?.answer == Answer(promptID: "p1", value: .option("跳过"), question: question.text))
         try await workspace.complete(task.id)
 

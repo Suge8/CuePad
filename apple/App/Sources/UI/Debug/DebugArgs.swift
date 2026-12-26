@@ -182,7 +182,8 @@ nonisolated struct DebugArgs: Decodable {
     let taskLines: String?
     /// `-CuePadTidy YES`（配 library 画面，仅 Mac）：画面出来后点一下一键整理，拍整理后的样子
     let tidy: Bool
-    /// `-CuePadUpdate downloading|preparing|failed|confirm|waiting|grow`（配 update 画面，仅 Mac）：更新钮停在这一步；没给是下好了。
+    /// `-CuePadUpdate checking|latest|unreachable|available|downloading|installing|preparing|failed|waiting|grow`（配 update 与 settings 画面，仅 Mac）：
+    /// 更新停在这一步；没给时 update 画面是下好了，settings 画面是已是最新。installing 是点了装、正下着（带进度）；
     /// waiting 是下好后点了更新、两个托管的 Claude Code 会话还在干活；grow 是下 5 秒、准备 3 秒再下好，录它在原处长成
     let update: String?
     /// `-CuePadUpdateOpen YES`（配 update 画面）：更新钮的气泡一出来就开着

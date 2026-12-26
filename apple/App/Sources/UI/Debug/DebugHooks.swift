@@ -270,10 +270,10 @@ enum DebugHooks {
         return NSApp.isActive && window.isKeyWindow
     }
 
-    /// 隔离模式下的更新器：`-CuePadScene update` 给一个演示用的（下好一版，点了不真装），其余没有。
+    /// 隔离模式下的更新器：update 与 settings 画面、或给了 `-CuePadUpdate` 时，给一个演示用的（点了不真装），其余没有。
     static var updater: (any AppUpdater)? {
         #if DEBUG
-        DebugScene.scene == "update" ? DebugScene.DemoUpdater() : nil
+        args.update != nil || ["update", "settings"].contains(DebugScene.scene) ? DebugScene.DemoUpdater() : nil
         #else
         nil
         #endif
