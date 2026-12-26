@@ -5,7 +5,8 @@
 //   - 正在说的话：dsh-acp 只在一段话说完时发整段 `agent_message_chunk`；这里把模型的逐字增量发成同样的 `agent_message_chunk`，
 //     随后那条整段的（与增量拼起来相同）不再发
 //   - 斜杠命令：会话开好（`session/new`、`session/load` 的回应）后发 `available_commands_update`；`/` 开头、命令名认得的 `session/prompt`
-//     由这里执行（`ctx.commands`）并回它，不交给 dsh-acp
+//     由这里执行（`ctx.commands`）并回它，不交给 dsh-acp。命令叫起来的活（/plan 带的话、/goal 一轮接一轮地做、派出的子代理）都歇下了才回，
+//     没做成的回错误；`session/cancel` 连命令带那些活一起停
 //   - `session/load`：dsh-acp 只有 `session/resume`（不重放历史），改名转给它
 //   - 模型选项的值：dsh-acp 的是 `["提供方","模型"]` 的 JSON 原文，进出都换成 CuePad 的写法 `提供方/模型`
 // 标准没有的，CuePad 的扩展方法（`ACPDialect`）：
@@ -103,6 +104,41 @@ export async function apply(ctx, config = {}) {
     record(agent.session, message.id, delivery);
   });
 
+  const executing = new Map();
+  let changed = Promise.withResolvers();
+  for (const event of ["agent/status", "goal/changed", "goal/activation-changed"]) {
+    ctx.on(event, () => { changed.resolve(); changed = Promise.withResolvers(); });
+  }
+  const execute = async (agent, line) => {
+    const { session } = agent, stop = new AbortController(), stopped = Promise.withResolvers();
+    let end;
+    const unwatch = ctx.on("session/event", (from, event) => { if (from === session && event.type === "turn/end") end = event.data.reason; });
+    executing.set(session.id, () => {
+      stop.abort();
+      ctx.get("goals")?.disarm(agent);
+      agent.cancel({ kind: "user" });
+      stopped.resolve();
+    });
+    try {
+      const { result } = await ctx.commands.execute(agent, line, [], stop.signal);
+      if (result.kind === "error") throw failure(result.text, internal);
+      do {
+        await agent.whenIdle();
+        const joined = await Promise.race([ctx.get("subagents")?.waitForChildren(agent), stopped.promise]);
+        // 两轮之间歇着，目标还在自动往下做：等下一轮开始
+        if (!joined && agent.status === "idle" && pursuing(ctx, agent)) await Promise.race([changed.promise, stopped.promise]);
+      } while (!stop.signal.aborted && (agent.status === "running" || pursuing(ctx, agent)));
+      if (end?.kind === "error") throw failure(`turn failed: ${end.error.message}`, internal);
+    } catch (error) {
+      if (!stop.signal.aborted) throw error;
+    } finally {
+      unwatch();
+      await agent.whenIdle();
+      executing.delete(session.id);
+    }
+    return { stopReason: stop.signal.aborted ? "cancelled" : "end_turn" };
+  };
+
   const steered = new Set();
   const methods = extensions(ctx, steered);
   const toAgent = (message) => {
@@ -131,15 +167,13 @@ export async function apply(ctx, config = {}) {
         const agent = ctx.agents.get(params.sessionId);
         const line = params.prompt?.length === 1 && params.prompt[0].type === "text" ? params.prompt[0].text : "";
         const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
-        if (agent && name && commands(ctx, agent).some((c) => c.name === name)) {
-          return answer(message, () => async () => {
-            await ctx.commands.execute(agent, line, [], new AbortController().signal);
-            return { stopReason: "end_turn" };
-          }, send);
-        }
+        if (agent && name && commands(ctx, agent).some((c) => c.name === name)) return answer(message, () => () => execute(agent, line), send);
         if (params._meta?.cuepadDelivery) deliveries.set(params.sessionId, params._meta.cuepadDelivery);
         break;
       }
+      case "session/cancel":
+        executing.get(params.sessionId)?.();
+        break;
     }
     toAcp.enqueue(message);
   };
@@ -169,6 +203,12 @@ function route(ctx) {
 
 function commands(ctx, agent) {
   return ctx.commands.list(agent).map((c) => ({ name: c.name, description: c.description ?? "", ...(c.input?.hint ? { input: { hint: c.input.hint } } : {}) }));
+}
+
+/** 目标在自动一轮接一轮地做（`goal-round-driver`） */
+function pursuing(ctx, agent) {
+  const goal = ctx.get("goals")?.get(agent);
+  return goal?.phase === "active" && goal.activation === "armed";
 }
 
 function extensions(ctx, steered) {
@@ -208,6 +248,8 @@ function answer(message, handler, send) {
 
 /** `_cuepad/steer` 遇上歇着的会话（`DshDialect.idle`） */
 const idle = -32001;
+/** 没做成（JSON-RPC 的 internal error，同 dsh-acp） */
+const internal = -32603;
 
 function failure(message, code = -32000) {
   return Object.assign(new Error(message), { code });

@@ -3,7 +3,7 @@ import CueStore
 import Foundation
 
 /// Agent Client Protocol v1（https://agentclientprotocol.com/protocol/overview ）：JSON-RPC 2.0。客户端能力一项不报：文件与终端都由 Agent 自己做。
-/// 一轮（`session/prompt`）这一轮结束它才回，不限时，回应在读到它的那一行当场交出（`request(_:_:reply:)`），与前后的通知同一先后。
+/// 回应在读到它的那一行当场交出（`request` 的 `reply`、`call` 的 `read`），与前后的通知同一先后；一轮（`session/prompt`）结束它才回，不限时。
 /// Agent 发来的请求交给 `onRequest`，它不接（返回 false）的回“没有这个方法”，不让对方干等。
 @MainActor
 final class ACPConnection {
@@ -13,7 +13,7 @@ final class ACPConnection {
     var onRequest: ((String, JSONValue, JSONValue) -> Bool)?
     var onClose: (() -> Void)?
     private var nextID = 0
-    private let replies = PendingReplies<Int, JSONValue>(timeout: AgentTimeouts.reply, timeoutError: ACPError.timedOut)
+    private let replies = PendingReplies<UUID, JSONValue>(timeout: AgentTimeouts.reply, timeoutError: ACPError.timedOut)
     private var inOrder: [Int: (Result<JSONValue, ACPError>) -> Void] = [:]
     private var reader: Task<Void, Never>?
 
@@ -57,15 +57,16 @@ final class ACPConnection {
 
     var isClosed: Bool { replies.isClosed }
 
+    /// 等到回应才返回，那时紧跟着回应的通知已经处理过了：得赶在它们之前做的放进 `read`。
     @discardableResult
-    func call(_ method: String, _ params: JSONValue) async throws -> JSONValue {
-        nextID += 1
-        let id = nextID
-        let message = try await replies.request(id) {
-            send(["jsonrpc": "2.0", "id": .number(Double(id)), "method": .string(method), "params": params])
+    func call(_ method: String, _ params: JSONValue, read: @escaping (JSONValue) -> Void = { _ in }) async throws -> JSONValue {
+        let call = UUID()
+        return try await replies.request(call) {
+            request(method, params) { [weak self] reply in
+                if case .success(let result) = reply { read(result) }
+                self?.replies.resolve(call, with: reply.mapError { $0 })
+            }
         }
-        if let error = Self.error(in: message) { throw error }
-        return message["result"] ?? [:]
     }
 
     func request(_ method: String, _ params: JSONValue, reply: @escaping (Result<JSONValue, ACPError>) -> Void) {
@@ -111,12 +112,8 @@ final class ACPConnection {
             if onRequest?(method, params, id) != true {
                 send(["jsonrpc": "2.0", "id": id, "error": ["code": -32601, "message": .string("CuePad 不处理 \(method)")]])
             }
-        } else if let id = message["id"]?.int {
-            if let reply = inOrder.removeValue(forKey: id) {
-                reply(Self.error(in: message).map { .failure($0) } ?? .success(message["result"] ?? [:]))
-            } else {
-                replies.resolve(id, with: .success(message))
-            }
+        } else if let id = message["id"]?.int, let reply = inOrder.removeValue(forKey: id) {
+            reply(Self.error(in: message).map { .failure($0) } ?? .success(message["result"] ?? [:]))
         }
     }
 

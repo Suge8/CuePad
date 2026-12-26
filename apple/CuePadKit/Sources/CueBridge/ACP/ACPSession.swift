@@ -22,6 +22,7 @@ final class ACPSession {
     let turns: HostedTurns
     private(set) var opened: JSONValue = [:]
     var options: [JSONValue] = []
+    private var commands: [SlashCommand] = []
     /// 挂着的请求，按到达先后一条条问（协议允许 Agent 同时发几条）
     var pending: [(request: JSONValue, ask: AgentAsk)] = [] {
         didSet { turns.facts.questions = pending.map(\.ask.question) }
@@ -88,21 +89,23 @@ final class ACPSession {
         var params: [String: JSONValue] = ["cwd": .string(directory.path), "mcpServers": .array(mcpServers)]
         if let meta { params["_meta"] = meta }
         mcp = nil
-        let result = try await live.call("session/new", .object(params))
+        let result = try await live.call("session/new", .object(params)) { [weak self] result in
+            if let id = result["sessionId"]?.string { self?.adopt(id, in: directory, result) }
+        }
         guard let id = result["sessionId"]?.string else { throw ACPError.server(code: 0, message: "session/new 没有回会话 id") }
-        adopt(id, in: directory, result)
         return id
     }
 
     func load(_ sessionID: String, in directory: URL) async throws -> String {
         loading = true
-        defer { loading = false }
-        let result = try await live.call("session/load", ["sessionId": .string(sessionID), "cwd": .string(directory.path), "mcpServers": []])
-        adopt(sessionID, in: directory, result)
+        try await live.call("session/load", ["sessionId": .string(sessionID), "cwd": .string(directory.path), "mcpServers": []]) { [weak self] in
+            self?.adopt(sessionID, in: directory, $0)
+        }
         return sessionID
     }
 
     private func adopt(_ sessionID: String, in directory: URL, _ result: JSONValue) {
+        loading = false
         self.sessionID = sessionID
         cwd = directory
         opened = result
@@ -114,6 +117,7 @@ final class ACPSession {
         id = session.id
         var session = session
         publishOptions(to: &session)
+        session.commands = commands
         bridge?.attach(session, via: self)
     }
 
@@ -222,7 +226,10 @@ final class ACPSession {
 
     func publish() {
         guard let id else { return }
-        bridge?.update(id) { turns.facts.publish(to: &$0) }
+        bridge?.update(id) {
+            turns.facts.publish(to: &$0)
+            $0.commands = commands
+        }
     }
 
     private func speak(_ next: DraftParts?) {
@@ -300,13 +307,12 @@ final class ACPSession {
         case "tool_call_update":
             toolSettled(update)
         case "available_commands_update":
-            let listed = (update["availableCommands"]?.array ?? []).compactMap { command -> SlashCommand? in
+            commands = (update["availableCommands"]?.array ?? []).compactMap { command in
                 guard let name = command["name"]?.string else { return nil }
                 return SlashCommand(
                     name: name, summary: command["description"]?.string.map { $0.clipped(ToolDetail.limit) }, source: .known(.builtin),
                     hint: command["input"]?["hint"]?.string)
             }
-            if let id { bridge?.update(id) { $0.commands = listed } }
         case "config_option_update":
             if let updated = update["configOptions"]?.array { adopt(options: updated) }
         case "session_info_update":

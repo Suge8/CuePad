@@ -27,7 +27,7 @@ struct RealHostedTurnTests {
         }
     }
 
-    /// Cue 开的两轮答完、歇着，有得可压；摘要停在闸门上。dsh 的斜杠命令还到不了 CuePad。
+    /// Cue 开的两轮答完、歇着，有得可压；摘要停在闸门上。
     private func withCompactable(_ hosting: Hosting, _ body: (EndRig, Session.ID, FakeGate) async throws -> Void) async throws {
         try await EndRig.run(hosting, timing: .system) { rig in
             rig.model.on("CHAT", .say("OK " + String(repeating: "长长的回答 ", count: 300)))
@@ -39,7 +39,7 @@ struct RealHostedTurnTests {
             }
             let summary = rig.model.gate()
             defer { summary.openForever() }
-            rig.model.on({ request in ["TEXT ONLY", "CHECKPOINT COMPACTION", "faithful, concise summary"].contains { request.prompt.contains($0) } }) { _ in
+            rig.model.on({ request in ["TEXT ONLY", "CHECKPOINT COMPACTION", "faithful, concise summary", "PRIOR checkpoint"].contains { request.prompt.contains($0) } }) { _ in
                 .held(summary, then: .say("SUMMARY " + String(repeating: "要点 ", count: 300)))
             }
             try await body(rig, id, summary)
@@ -49,7 +49,7 @@ struct RealHostedTurnTests {
     /// 审查（12-27）：他在 Cue 带着的会话里压缩上下文，开轮者还是上一轮的 Cue，Cue 接着的一句就把它打断了，排在压缩后面、
     /// 紧跟着交出的那句也是（Codex 的开始从事件流晚到）。压着时活是他的；压完不是新的一轮，连按两次（后一次停下前一次重压）也不是：
     /// 开轮者、歇下的时刻都照旧，不会响一声、也不会又进"等你"。
-    @Test(arguments: [Hosting.claude, .codex, .grok])
+    @Test(arguments: Hosting.allCases)
     func yourCompactionIsNotCutOffByCueAndIsNotAnotherStop(_ hosting: Hosting) async throws {
         try await withCompactable(hosting) { rig, id, summary in
             let rested = try #require(rig.bridge.session(id: id))
@@ -65,13 +65,16 @@ struct RealHostedTurnTests {
 
     /// 审查（12-27）：压着时他说了话，压缩停下、以这句开新一轮，答完就是又停下一次。紧跟着压缩说的 Codex 拒收过（停的是还没报来开始的一轮）；
     /// 压到一半说的，Codex 不报压完，答完了还一直显示在压。
-    @Test(arguments: [Hosting.claude, .codex, .grok])
+    @Test(arguments: Hosting.allCases)
     func speakingWhileYourCompactionRunsIsARealTurn(_ hosting: Hosting) async throws {
-        try await withCompactable(hosting) { rig, id, _ in
+        try await withCompactable(hosting) { rig, id, summary in
             for word in ["SPOKE-AT-ONCE", "SPOKE-HALFWAY"] {
                 let rested = try #require(rig.bridge.session(id: id)), said = SessionMessage(text: word, deliveryID: UUID().uuidString)
                 try await rig.bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
-                if word == "SPOKE-HALFWAY" { try await eventually("在压（Grok 不报）") { hosting == .grok || rig.bridge.session(id: id)?.state == .compacting } }
+                if word == "SPOKE-HALFWAY" {
+                    let reports = ![.grok, .dsh].contains(hosting)
+                    try await eventually("压到一半") { summary.waiting > 0 && (!reports || rig.bridge.session(id: id)?.state == .compacting) }
+                }
                 try await rig.bridge.send(said, to: id)
                 try await rig.replied(word, in: rested)
                 try await eventually("答完歇下") { rig.bridge.session(id: id)?.state == .settled }

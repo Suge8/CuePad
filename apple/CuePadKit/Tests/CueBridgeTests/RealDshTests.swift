@@ -42,6 +42,52 @@ struct RealDshTests {
         }
     }
 
+    /// 斜杠命令由随包插件执行。清单紧跟着开会话的回应发来，早先赶在 CuePad 认领会话之前就丢了：上下文快满时按“现在压缩”报没有这个命令
+    @Test func aCommandOpensTheTurnOnlyWhenItPutsAModelToWork_AndSaysWhyItFailed() async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-commands")
+            #expect(Set(["compact", "goal", "plan", "permission"]).isSubset(of: rig.bridge.session(id: id)?.commands.map(\.name) ?? []))
+            var last: TurnOpener?
+            for (line, opens) in [("/compact", false), ("/plan off", false), ("/plan Reply with exactly the word PLANNED.", true), ("/plan off", false)] {
+                let opener = TurnOpener(delivery: UUID(), cue: false)
+                try await rig.bridge.command(line, opener: opener, in: id)
+                try await eventually("\(line) 办完歇下") { rig.bridge.session(id: id)?.state == .settled }
+                if opens { last = opener }
+                #expect(rig.bridge.session(id: id)?.turnOpener == last, "\(line)")
+            }
+            #expect(rig.bridge.session(id: id).map { rig.replies($0) }?.last?.contains("PLANNED") == true, "歇下时 /plan 带的那句已经答完")
+
+            try await rig.bridge.command("/permission nope", in: id)
+            try await eventually("没做成，说的是 dsh 的原话") { rig.bridge.session(id: id)?.errorMessage?.contains("unknown preset \"nope\"") == true }
+        }
+    }
+
+    /// /goal 一轮接一轮地自己做：都算它那一轮，两轮之间不歇下、不响“做完了”；做成了就歇下，中间他说了话就停下目标、只答这句
+    @Test func aGoalIsOneTurnUntilItIsMetOrYouSpeak() async throws {
+        try await withDshRig { rig in
+            rig.fake.on("MEET-IT") { request in
+                guard request.prompt.contains("Round: 3/") else { return .say("still going") }
+                guard let read = request.results.last else { return .call("get_goal", [:]) }
+                let goal = ((try? JSONSerialization.jsonObject(with: Data(read.utf8))) as? [String: Any])?["goal"] as? [String: Any]
+                return .call("update_goal", ["goal_id": goal?["id"] as? String ?? "", "revision": goal?["revision"] as? Int ?? 0, "action": "complete"])
+            }
+            let id = try await rig.open("token-goal")
+            let log = ChangeLog(rig.bridge), goal = TurnOpener(delivery: UUID(), cue: false)
+            try await rig.bridge.command("/goal MEET-IT", opener: goal, in: id)
+            try await eventually("做成了歇下") { log.settles > 0 && rig.bridge.session(id: id)?.state == .settled }
+            #expect(log.settles == 1 && rig.bridge.session(id: id)?.turnOpener == goal, "\(log.states)")
+            #expect((1...4).map { round in rig.fake.requests.contains { $0.prompt.contains("Round: \(round)/") } } == [true, true, true, false], "第三轮做成，就不再有第四轮")
+
+            func rounds() -> Int { rig.fake.requests.count { $0.prompt.contains("NEVER-MET") } }
+            try await rig.bridge.command("/goal NEVER-MET", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
+            try await eventually("做了几轮") { rounds() > 3 }
+            try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word NEXT."), to: id)
+            try await rig.settled(id, replying: "NEXT")
+            let done = rounds()
+            await quietPeriod(.seconds(1))
+            #expect(rounds() == done && rig.bridge.session(id: id)?.state == .settled, "说了话，目标不再自己接着做")
+        }
+    }
 }
 
 func commandLine(of pid: Int32) -> String {
@@ -92,6 +138,13 @@ final class DshRig {
         bridge.stop()
         fake.stop()
         try? FileManager.default.removeItem(at: root)
+    }
+
+    /// 开好会话，斜杠命令的清单也到了
+    func open(_ token: String) async throws -> Session.ID {
+        let id = try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil)
+        try await eventually("斜杠命令的清单到了") { bridge.session(id: id)?.commands.isEmpty == false }
+        return id
     }
 
     func replies(_ session: Session) -> [String] {
