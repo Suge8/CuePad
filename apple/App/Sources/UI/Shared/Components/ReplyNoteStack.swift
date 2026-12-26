@@ -71,13 +71,15 @@ private struct NoteRow: View {
                     if !note.note.isEmpty {
                         Text(note.note).font(Typography.secondary).foregroundStyle(palette.ink).layoutPriority(1)
                     }
-                    HStack(spacing: Spacing.glyph) {
-                        if note.preview != nil { QuoteThumb(preview: quoted, kind: note.kind) }
-                        if note.element != nil { QuoteThumb.mark(.pickElement, palette).frame(width: QuoteThumb.side, height: QuoteThumb.side).clipShape(.rect(cornerRadius: Radius.chip)) }
-                        Text(verbatim: note.marksPassage ? ReplyNote.excerpt(note.quote) : note.quote)
-                            .font(note.note.isEmpty ? Typography.secondary : Typography.caption)
-                            .foregroundStyle(note.note.isEmpty ? palette.ink2 : palette.ink3)
-                            .truncationMode(.middle)
+                    FlooredWidth(floor: 80) {
+                        HStack(spacing: Spacing.glyph) {
+                            if note.preview != nil { QuoteThumb(preview: quoted, kind: note.kind) }
+                            if note.element != nil { QuoteThumb.mark(.pickElement, palette).frame(width: QuoteThumb.side, height: QuoteThumb.side).clipShape(.rect(cornerRadius: Radius.chip)) }
+                            Text(verbatim: note.marksPassage ? ReplyNote.excerpt(note.quote) : note.quote)
+                                .font(note.note.isEmpty ? Typography.secondary : Typography.caption)
+                                .foregroundStyle(note.note.isEmpty ? palette.ink2 : palette.ink3)
+                                .truncationMode(.middle)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
