@@ -68,7 +68,7 @@ struct RoundProcess: View {
             } content: {
                 if !tools.images.isEmpty {
                     NoteThread {
-                        ChatImages(hashes: tools.images, edge: .leading, side: Self.imageSide, perRow: Self.imageRow, rows: fold.wrappedValue ? nil : 1)
+                        ChatImages(hashes: tools.images, edge: .leading, side: Self.imageSide, columns: Self.imageColumns, collapsed: !fold.wrappedValue)
                             .padding(.vertical, Spacing.hair)
                     }
                 }
@@ -82,7 +82,7 @@ struct RoundProcess: View {
     static let apart = Spacing.block - Spacing.item
 
     private static let imageSide: CGFloat = 64
-    private static let imageRow = 4
+    private static let imageColumns = 4...4
 
     private func header(_ process: Chat.Process, open: Bool?) -> some View {
         NoteLine(open: open) {
