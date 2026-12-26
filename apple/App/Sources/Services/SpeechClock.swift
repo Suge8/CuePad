@@ -81,7 +81,7 @@ extension AppServices {
                 let cueHost = try store.cueProfile()?.hostID
                 let toCue = try store.cueMessagesToDeliver().filter { $0.author == .known(.you) }
                 let waiting = requests.map { SpeechClock.Awaiting.request(deadline: Speech.deadline($0), host: $0.hostID) }
-                    + toCue.map { SpeechClock.Awaiting.cue(said: $0.createdAt, reachedServer: $0.reachedServer, host: cueHost) }
+                    + toCue.map { SpeechClock.Awaiting.cue(said: $0.writtenAt, reachedServer: $0.reachedServer, host: cueHost) }
                 let active = requests.contains { Speech.trip($0, at: .always(at: store.timing.now())).inTransit }
                 let asleep = try cueHost.flatMap { try store.macSaidGoodbye($0) ? $0 : nil }
                 return OpenSpeech(open: active || !toCue.isEmpty, waiting: waiting, asleep: asleep)
