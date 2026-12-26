@@ -15,13 +15,12 @@ struct Spinner: View {
     var size = Size.small
     var ink: Color?
     @Environment(\.palette) private var palette
-    @LoopsPlay private var spins
 
     init(_ size: Size = .small, on ink: Color? = nil) { (self.size, self.ink) = (size, ink) }
 
     var body: some View {
         Group {
-            if spins {
+            if Motion.loops {
                 LoopLayer(kind: .orbit, color: ink ?? palette.ink2)
             } else {
                 let width = size.side * 0.14
@@ -42,11 +41,10 @@ struct OnTheWay: View {
     let size: CGFloat
     let color: Color
     var landed = false
-    @LoopsPlay private var flies
 
     var body: some View {
         Group {
-            if flies && !landed {
+            if Motion.loops && !landed {
                 LoopLayer(kind: .flight, color: color)
             } else {
                 Image(.onTheWay).font(Glyph.at(size * 0.86)).foregroundStyle(color)

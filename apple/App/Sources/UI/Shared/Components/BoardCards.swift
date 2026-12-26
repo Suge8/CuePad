@@ -19,7 +19,6 @@ extension View {
 private struct BoardCardFrame: ViewModifier {
     let running: Bool
     let lit: SessionShown?
-    @LoopsPlay private var plays
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
@@ -27,7 +26,7 @@ private struct BoardCardFrame: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { if let lit { StateGlow(shown: lit, reach: BoardCardMetrics.glow, radius: Radius.card) } }
             .paper(cornerRadius: Radius.card)
-            .overlay { if running, plays { LoopLayer(kind: .aura(radius: Radius.card), color: palette.signature).allowsHitTesting(false) } }
+            .overlay { if running, Motion.loops { LoopLayer(kind: .aura(radius: Radius.card), color: palette.signature).allowsHitTesting(false) } }
             .contentShape(.rect(cornerRadius: Radius.card))
     }
 }

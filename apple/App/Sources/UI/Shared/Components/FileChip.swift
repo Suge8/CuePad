@@ -87,13 +87,12 @@ struct ImageTile: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.openPreview) private var openPreview
     @Environment(\.displayScale) private var scale
-    @State private var place = AttachmentPlace.unchecked
 
     var body: some View {
         Button {
             workspace.openAttachment(DraftFile(key: key, name: ""), among: among, group: group, with: openPreview)
         } label: {
-            Thumbnail(hash: key, height: side, cornerRadius: ComposerMetrics.tileRadius).frame(width: side).id(place.isAway)
+            Thumbnail(hash: key, height: side, cornerRadius: ComposerMetrics.tileRadius).frame(width: side)
                 .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: ComposerMetrics.tileRadius) { [files = services.store.files, key, side, scale] in
                     await Thumbnail.picture(key, height: side, scale: scale, in: files)
                 }
@@ -101,6 +100,5 @@ struct ImageTile: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("图片")
-        .observingArrival(of: key, in: services, into: $place)
     }
 }

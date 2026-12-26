@@ -5,36 +5,26 @@ import SwiftUI
 struct ChatImages: View {
     let hashes: [String]
     var trip = BubbleTrip.arrived
-    var alignment = HorizontalAlignment.trailing
+    var edge = HorizontalEdge.trailing
     var side: CGFloat = 120
-    var perRow = Self.bubbleRow
-    var rows: Int?
+    var columns = 2...3
+    var collapsed = false
     @Environment(Workspace.self) private var workspace
     @Environment(\.openPreview) private var openPreview
 
     private var singleWidth: CGFloat { side * 2.5 }
-    private static var spacing: CGFloat { Spacing.tight }
-    #if os(macOS)
-    private static var bubbleRow: Int { 3 }
-    #else
-    private static var bubbleRow: Int { 2 }
-    #endif
 
     private var group: String { "chat-" + hashes.joined(separator: ",") }
 
     var body: some View {
-        let shown = rows.map { min(hashes.count, $0 * perRow) } ?? hashes.count
-        VStack(alignment: alignment, spacing: Self.spacing) {
-            ForEach(Array(stride(from: 0, to: shown, by: perRow)), id: \.self) { start in
-                HStack(spacing: Self.spacing) {
-                    ForEach(start..<min(start + perRow, shown), id: \.self) { index in
-                        ChatImage(
-                            hash: hashes[index], side: side, fitWidth: hashes.count == 1 ? singleWidth : nil,
-                            more: index == shown - 1 ? hashes.count - shown : 0,
-                            zoom: PreviewZoomKey(group: group, preview: PreviewItem.id(of: hashes[index]))
-                        ) { open(hashes[index]) }
-                    }
-                }
+        let shown = collapsed ? min(hashes.count, columns.upperBound) : hashes.count
+        TileRows(side: side, columns: columns, edge: edge) {
+            ForEach(0..<shown, id: \.self) { index in
+                ChatImage(
+                    hash: hashes[index], side: side, fitWidth: hashes.count == 1 ? singleWidth : nil,
+                    more: index == shown - 1 ? hashes.count - shown : 0,
+                    zoom: PreviewZoomKey(group: group, preview: PreviewItem.id(of: hashes[index]))
+                ) { open(hashes[index]) }
                 .transition(.opacity)
             }
         }
@@ -43,6 +33,40 @@ struct ChatImages: View {
 
     private func open(_ hash: String) {
         workspace.openAttachment(DraftFile(key: hash, name: ""), among: hashes.map { DraftFile(key: $0, name: "") }, group: group, with: openPreview)
+    }
+}
+
+private struct TileRows: Layout {
+    let side: CGFloat
+    let columns: ClosedRange<Int>
+    let edge: HorizontalEdge
+    private static let gap = Spacing.tight
+
+    private func grid(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (columns: Int, tile: CGSize) {
+        let width = proposal.width ?? .infinity
+        let fitting = Int(min((width + Self.gap) / (side + Self.gap), CGFloat(columns.upperBound)))
+        let count = min(subviews.count, max(columns.lowerBound, fitting))
+        let share = max(0, (width - Self.gap * CGFloat(count - 1)) / CGFloat(count))
+        return (count, subviews[0].sizeThatFits(ProposedViewSize(width: count == 1 ? share : min(side, share.rounded(.down)), height: nil)))
+    }
+
+    private func span(_ count: Int, _ length: CGFloat) -> CGFloat { CGFloat(count) * (length + Self.gap) - Self.gap }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (columns, tile) = grid(proposal, subviews)
+        return CGSize(width: span(columns, tile.width), height: span((subviews.count + columns - 1) / columns, tile.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (columns, tile) = grid(proposal, subviews)
+        for (index, subview) in subviews.enumerated() {
+            let (row, column) = index.quotientAndRemainder(dividingBy: columns)
+            let inRow = min(columns, subviews.count - row * columns)
+            let start = edge == .leading ? bounds.minX : bounds.maxX - span(inRow, tile.width)
+            subview.place(
+                at: CGPoint(x: start + CGFloat(column) * (tile.width + Self.gap), y: bounds.minY + CGFloat(row) * (tile.height + Self.gap)),
+                proposal: ProposedViewSize(tile))
+        }
     }
 }
 
@@ -61,7 +85,7 @@ private struct ChatImage: View {
 
     var body: some View {
         Button { if place.isAway { workspace.fetchFile(hash) } else { open() } } label: {
-            Thumbnail(hash: hash, height: side, cornerRadius: Radius.block, fitWidth: fitWidth).frame(width: fitWidth == nil ? side : nil).id(place.isAway)
+            Thumbnail(hash: hash, height: side, cornerRadius: Radius.block, fitWidth: fitWidth)
                 .previewSource(zoom, cornerRadius: Radius.block) { [files = services.store.files, hash, side, scale] in
                     await Thumbnail.picture(hash, height: side, scale: scale, in: files)
                 }

@@ -42,14 +42,13 @@ struct StateDot: View {
     var side: CGFloat = 14
     var announces = false
     @Environment(\.palette) private var palette
-    @LoopsPlay private var loops
     @ScaledMetric private var scale: CGFloat = 1
 
     private nonisolated static let midline = 0.36
 
     var body: some View {
         let box = side * scale
-        let mark = DotLayer(look: shown.status.look, color: shown.tint(palette), plays: loops).frame(width: box, height: box)
+        let mark = DotLayer(look: shown.status.look, color: shown.tint(palette), plays: Motion.loops).frame(width: box, height: box)
         // 旁边是字时按第一行对齐（`.firstTextBaseline`）：小样没有基线，把它的中心放在那一行字的中线上。
         // 标的大小跟着旁边的字走，中线离基线约是字高的四成
         Group {

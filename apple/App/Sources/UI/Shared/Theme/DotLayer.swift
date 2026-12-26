@@ -8,7 +8,7 @@ struct DotLayer {
     let color: Color
     let plays: Bool
 
-    final class Host: LoopHostBase {
+    final class Host: LoopHost {
         private let grid = CALayer()
         private var look: DotLook?
         private var color: Color.Resolved?
@@ -16,15 +16,9 @@ struct DotLayer {
         /// 循环按哪个高度定的相位；没在放是 nil
         private var phasedAt: CGFloat?
 
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            #if os(iOS)
-            isUserInteractionEnabled = false
-            layer.addSublayer(grid)
-            #else
-            wantsLayer = true
-            layer!.addSublayer(grid)
-            #endif
+        override init(in activity: PageActivity?) {
+            super.init(in: activity)
+            root.addSublayer(grid)
             grid.magnificationFilter = .nearest
             grid.minificationFilter = .nearest
         }
@@ -32,11 +26,6 @@ struct DotLayer {
         required init?(coder: NSCoder) { fatalError() }
 
         #if os(iOS)
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            place()
-        }
-
         override func didMoveToWindow() {
             super.didMoveToWindow()
             page = sequence(first: superview, next: { $0?.superview }).lazy.compactMap { $0 as? UIScrollView }.first
@@ -44,28 +33,17 @@ struct DotLayer {
             setNeedsLayout()
         }
 
-        private var displayScale: CGFloat { traitCollection.displayScale }
         /// 所在的滚动视图，进窗口时找一次：高度每圈都读，每次沿视图树找一遍占到滚动一帧的 6%
         private weak var page: UIScrollView?
         /// 在所在那一页内容里的高：滚动视图的坐标就是内容坐标
         private var height: CGFloat { convert(CGPoint.zero, to: page).y }
         #else
-        override var isFlipped: Bool { true }
-
-        override func layout() {
-            super.layout()
-            place()
-        }
-
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             keepTide()
-            needsLayout = true
+            setNeedsLayout()
         }
 
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        private var displayScale: CGFloat { window?.backingScaleFactor ?? 2 }
         private var height: CGFloat {
             if let page = enclosingScrollView?.documentView {
                 let y = convert(bounds.origin, to: page).y
@@ -91,14 +69,10 @@ struct DotLayer {
             }
             (self.look, self.color, self.plays) = (look, color, plays)
             keepTide()
-            #if os(iOS)
             setNeedsLayout()
-            #else
-            needsLayout = true
-            #endif
         }
 
-        private func place() {
+        override func place() {
             guard let look, let color, window != nil else { return }
             let strip = DotStrip.of(look, color: color, cells: DotField.cells(in: min(bounds.width, bounds.height)), scale: displayScale)
             CATransaction.begin()
@@ -192,12 +166,12 @@ private extension DotLook {
 
 #if os(iOS)
 extension DotLayer: UIViewRepresentable {
-    func makeUIView(context: Context) -> Host { Host(frame: .zero) }
+    func makeUIView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
     func updateUIView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays) }
 }
 #else
 extension DotLayer: NSViewRepresentable {
-    func makeNSView(context: Context) -> Host { Host(frame: .zero) }
+    func makeNSView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
     func updateNSView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays) }
 }
 #endif

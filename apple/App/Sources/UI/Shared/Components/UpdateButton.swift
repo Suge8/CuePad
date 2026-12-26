@@ -48,12 +48,11 @@ private struct UpdateGlyph: View {
 /// 在下：徽章的圈换成转着的圈，箭头留在里面（同一个图形的两半，下好时合回徽章）。
 private struct DownloadMark: View {
     @Environment(\.palette) private var palette
-    @LoopsPlay private var spins
     private static let side: CGFloat = 16
 
     var body: some View {
         ZStack {
-            if spins {
+            if Motion.loops {
                 LoopLayer(kind: .orbit, color: palette.signature)
             } else {
                 let width = Self.side * 0.14

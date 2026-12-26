@@ -68,9 +68,12 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     .contentMargins(.bottom, bottomInset - ChatLayout.edge, for: .scrollIndicators)
                     #endif
                     .pulledPast(.bottom, below)
-                    .onScrollPhaseChange { _, phase in
+                    .onScrollPhaseChange { previous, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
                         if follow.wrappedValue.scrolling != scrolling { follow.wrappedValue.scrolling = scrolling }
+                        offset.gliding = phase == .animating
+                        // 滑的途中末尾又长了：停下的是出发时的最新处，再补一次
+                        if previous == .animating { settle(reader) }
                     }
                     // 还在滚就撤掉了（甩着翻时离开，会话页趁不在眼前整段重摆）：停下的那一下不再报来
                     .onDisappear { if follow.wrappedValue.scrolling { follow.wrappedValue.scrolling = false } }
@@ -148,7 +151,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             // 可见区从底下变矮、内容没变：键盘升起来了（系统先把它算进内容边距，键盘才开始升）。整段滑上去，
                             // 对话与键盘、回复框一起走；当下补滚的话整段对话先一下跳到终点，键盘与回复框还在半路
                             slide(reader)
-                        } else if (!reading.nearNewest && !next.deferred) || reading.floating > last.floating || (shrank && offset.read > offset.end) {
+                        } else if (!reading.nearNewest && !next.deferred && !offset.gliding) || reading.floating > last.floating || (shrank && offset.read > offset.end) {
                             toEnd(reader)
                             settle(reader)
                         }

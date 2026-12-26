@@ -33,7 +33,7 @@ struct CueHeader: View {
         } panel: {
             CueNowPanel(brain: brain, close: toggle)
         }
-        .animation(Motion.fade, value: holding)
+        .animation(workspace.cue.turning, value: holding)
         .padding(.horizontal, style.width == nil && !expanded ? FloatingHeaderLayout.slot : 0)
         .observingCueBrain(into: $brain)
         .debugExposesCuePanel(toggle)
