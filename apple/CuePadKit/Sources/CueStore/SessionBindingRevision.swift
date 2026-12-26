@@ -5,6 +5,8 @@ public struct SessionBindingRevision: Equatable, Sendable, StoredJSON, Comparabl
   let explicit: Bool
   let id: UUID
   var fulfilled: Bool
+  /// 请求交出去时卡上正文是哪一版（`Card.version`）
+  var handed: String?
 
   init(after previous: Self?, explicit: Bool) {
     generation = (previous?.generation ?? 0) + 1

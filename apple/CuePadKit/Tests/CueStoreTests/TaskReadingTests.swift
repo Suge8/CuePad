@@ -75,7 +75,6 @@ import Testing
     try await store.bindSession("x", to: first)
     try await store.setStatus(first, .done)
     let req = try await store.startLeaf(second, host: "mac")
-    clock.advance(.seconds(1))
     try await edit(second, "仅检查，别部署")
     #expect(req.target.ref == "x" && req.content.contains("部署测试环境"))
     let changed = try await store.claimTaskChange(of: "x", saying: req).cards
@@ -118,11 +117,26 @@ import Testing
     #expect(try await store.claimTaskChange(of: "x").cards == [id])
   }
 
-  @Test func 交给已有会话时另加了几句_不提醒() async throws {
+  /// 一条空着的会话，和交给它、另加了一句的一件任务
+  private func handedWithWords() async throws -> (UUID, DeliveryRequest) {
     _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
     try await StateRecorder(store: store, hostID: "mac", timing: clock.timing, bootID: TestBoot.id).update(sessionID: "x", state: .settled, title: "x", hosted: true)
     let id = try await store.createTask("写发布说明\n列出改动").id
-    let said = try await store.speak("写发布说明\n列出改动\n\n先别发出去", to: "x", card: id, host: "mac")
+    return (id, try await store.speak("写发布说明\n列出改动\n\n先别发出去", to: "x", card: id, host: "mac"))
+  }
+
+  @Test func 交给已有会话时另加了几句_排队时只挪了位置_不提醒() async throws {
+    let (id, said) = try await handedWithWords()
+    let other = try await store.createTask("别的")
+    clock.advance(.seconds(2))
+    try await store.moveCard(id, to: .top(project: other.projectID), after: other.id)
+    clock.advance(.seconds(6))
     #expect(try await store.claimTaskChange(of: "x", saying: said).cards.isEmpty)
+  }
+
+  @Test func 交给已有会话时另加了几句_紧接着改了内容_提醒() async throws {
+    let (id, said) = try await handedWithWords()
+    try await edit(id, "仅列出已公开的改动")
+    #expect(try await store.claimTaskChange(of: "x", saying: said).cards == [id])
   }
 }
