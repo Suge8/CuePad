@@ -12,8 +12,13 @@ token="$(security find-generic-password -a cuepad -s cuepad-cloudkit-management-
   || { echo "专用钥匙串里没有 CloudKit 管理令牌 cuepad-cloudkit-management-token（见 apple/App/Config/AGENTS.md）" >&2; exit 1; }
 production="$(mktemp)"
 trap 'rm -f "$production"' EXIT
-CLOUDKIT_MANAGEMENT_TOKEN="$token" xcrun cktool export-schema --team-id "$CUEPAD_TEAM_ID" \
-  --container-id "iCloud.$CUEPAD_APP_ID" --environment production --output-file "$production"
+# 苹果那头偶尔回一次 ACPAPIKit 错误，隔几秒就好
+tries=0
+until CLOUDKIT_MANAGEMENT_TOKEN="$token" xcrun cktool export-schema --team-id "$CUEPAD_TEAM_ID" \
+  --container-id "iCloud.$CUEPAD_APP_ID" --environment production --output-file "$production"; do
+  [ $((tries += 1)) -lt 3 ] || exit 1
+  sleep 5
+done
 
 # 每个字段一行"记录类型 字段 定义"：去掉行尾逗号、引号，空白归一（服务端导出时按字母序重排并补系统字段，只比本地有的）
 fields() {

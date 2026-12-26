@@ -55,7 +55,7 @@ def dsyms(build):
     return _dsyms[build]
 
 def fetch_dsyms(build):
-    """在云端发的 Mac 版，归档不在本机：取 release-mac.sh 传进草稿发布 dsyms 的那份，解进归档目录同样的位置（没有就算了，由调用处报缺）。"""
+    """在云端发的 Mac 版，归档不在本机：取 release-beta.sh 传进草稿发布 dsyms 的那份，解进归档目录同样的位置（没有就算了，由调用处报缺）。"""
     with tempfile.TemporaryDirectory() as tmp:
         got = subprocess.run(["gh", "release", "download", "dsyms", "-p", f"CuePad-mac-{build}-dSYMs.zip", "-D", tmp], capture_output=True, cwd=CHECKOUT)
         if got.returncode == 0:
