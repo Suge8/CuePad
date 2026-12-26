@@ -17,11 +17,13 @@ struct GroundedColumn<Rows: View>: View {
     let spacing: CGFloat
     /// 末行不量，占满给的宽和剩下的高
     var fills = false
+    /// 出字中的那几段摆在哪，告诉逐帧画它们的那一层
+    var lines: RevealLines?
     @ViewBuilder let rows: Rows
     @Environment(\.palette) private var palette
 
     var body: some View {
-        GroundedLayout(codes: codes, spacing: spacing, fills: fills) {
+        GroundedLayout(codes: codes, spacing: spacing, fills: fills, lines: lines) {
             ForEach(codes, id: \.lowerBound) { _ in ChatBlock.shape.fill(palette.fill) }
             rows
         }
@@ -33,6 +35,7 @@ private struct GroundedLayout: Layout {
     let codes: [Range<Int>]
     let spacing: CGFloat
     let fills: Bool
+    let lines: RevealLines?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = frames(of: subviews, in: proposal)
@@ -41,9 +44,12 @@ private struct GroundedLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let rows = frames(of: subviews, in: proposal)
+        var growing: [Int: CGFloat] = [:]
         for (row, frame) in zip(subviews.dropFirst(codes.count), rows) {
             row.place(at: CGPoint(x: bounds.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(width: proposal.width, height: nil))
+            if let start = row[RevealStart.self] { growing[start] = frame.minY }
         }
+        lines?.place(growing)
         for (ground, code) in zip(subviews, codes) {
             let top = rows[code.lowerBound].minY, bottom = rows[code.upperBound - 1].maxY
             let frame = CGRect(x: bounds.minX, y: bounds.minY + top, width: bounds.width, height: bottom - top).insetBy(dx: -Spacing.item, dy: -Spacing.item)

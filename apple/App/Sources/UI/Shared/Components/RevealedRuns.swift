@@ -9,7 +9,7 @@ nonisolated struct StillRevealing: PreferenceKey {
 /// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停；说完、显完了 Mac 上报一声（`done`），换回不出字的那一份。
 /// 出字那一层盖在一份不出字、排到同一处（`Extent`）的占位上：SwiftUI 里逐帧换内容的视图会让它上面每一层重新量尺寸，
 /// 直到整栏对话（三个会话流式输出时主线程四成花在这里）；盖在上面的那一层不参与量尺寸，占位只在来字、出到新的一块或新的一段时才变。
-/// 出到哪一块、哪一段（`reached`）由一个只算位置的逐帧时钟报；每块正文自己出字（`RevealingText`），逐帧的活只跟还在长的那几行有关，
+/// 出到哪一块、哪一段（`reached`）由一个只算位置的时钟隔 `Motion.Reveal.step` 报一次；每块正文自己出字（`RevealingText`），逐帧的活只跟还在长的那几行有关，
 /// 已经显完的前面那些行定住不动：逐帧排版、重画整段时回答越长越贵。一条约 8000 字的回答一截一截说出来、说到 3000 字起量 40 秒
 /// （前台、真实库副本，与整段逐帧画的写法交替各 3 次中位数），主线程指令 485G → 221G；掉帧两边一样（380 对 377）。
 struct RevealedRuns: View {
@@ -30,7 +30,7 @@ struct RevealedRuns: View {
     var body: some View {
         let still = clock.settles + (speaking ? Motion.Reveal.develop : max(Motion.Reveal.develop, Motion.Reveal.penFade))
         let offsets = Self.offsets(runs)
-        let extent = reached.map { Extent(runs: min($0.runs, runs.count), paragraphs: $0.paragraphs) } ?? extent(offsets, head: clock.head(Date.now.timeIntervalSinceReferenceDate))
+        let extent = reached.map { Extent(runs: min($0.runs, runs.count), paragraphs: $0.paragraphs) } ?? self.extent(offsets, at: Date.now.timeIntervalSinceReferenceDate)
         VStack(alignment: .leading, spacing: Spacing.item) {
             ForEach(0..<extent.runs, id: \.self) { index in
                 RunView(run: runs[index], paragraphs: index == extent.runs - 1 ? extent.paragraphs : nil)
@@ -53,8 +53,8 @@ struct RevealedRuns: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .background {
-            TimelineView(.animation(paused: settledAt == still && !(speaking && breathes))) { context in
-                Color.clear.onChange(of: self.extent(offsets, head: clock.head(context.date.timeIntervalSinceReferenceDate)), initial: true) { _, now in reached = now }
+            TimelineView(.animation(minimumInterval: Motion.Reveal.step, paused: settledAt == still && !(speaking && breathes))) { context in
+                Color.clear.onChange(of: self.extent(offsets, at: context.date.timeIntervalSinceReferenceDate), initial: true) { _, now in reached = now }
             }
         }
         .preference(key: StillRevealing.self, value: settledAt != still && Date.now.timeIntervalSinceReferenceDate < still)
@@ -67,8 +67,9 @@ struct RevealedRuns: View {
         }
     }
 
-    private func extent(_ offsets: [Int], head: Double) -> Extent {
-        let shown = offsets.prefix { Double($0) < head }.count
+    /// 排到下一次再看（`Motion.Reveal.step`）之前会出到的地方。
+    private func extent(_ offsets: [Int], at t: Double) -> Extent {
+        let head = clock.head(t + Motion.Reveal.step), shown = offsets.prefix { Double($0) < head }.count
         guard shown > 0, case .prose(let text) = runs[shown - 1] else { return Extent(runs: shown) }
         return Extent(runs: shown, paragraphs: Paragraphs.shown(text, from: offsets[shown - 1], head: head))
     }
@@ -82,20 +83,19 @@ struct RevealedRuns: View {
     }
 }
 
-/// 出字中的一段：`Text` 本身只画已经冷却成墨的行（`SettledLines`），上面盖一块画布逐帧画还在长的行与笔尖（`RevealPainter`）。
-/// 两层按整段话里的位置分工（`inked`：它之前的字都已冷却），不按行数：宽度一变行就重排，按位置分不会缺字、也不会提前露字。
+/// 一块正文里出字的那几段：各段的 `Text` 本身只画已经冷却成墨的行（`RevealingText`），上面盖几格画布逐帧画还在长的行与笔尖（`RevealPainter`）。
+/// 两层按整段话里的位置分工（`RevealPage.inked`：它之前的字都已冷却），不按行数：宽度一变行就重排，按位置分不会缺字、也不会提前露字。
+/// 画布不一段一张：一行代码就是一段，追字时二十多张一起逐帧换画面，主线程一秒里有几百毫秒在等渲染服务登记。
 /// 选字、读屏都在 `Text` 上，画布不接点按；这一块的字全冷却了、笔尖也不在这里了，画布的时钟就停。
-struct RevealingText: View {
-    let text: AttributedString
-    let lineSpacing: CGFloat
+struct RevealingColumn<Rows: View>: View {
     /// 第一个字、最后一个字之后的位置，都按整段话数（UTF-16）。
     let start: Int
     let end: Int
     let source: RevealSource
+    @ViewBuilder let rows: (RevealPage) -> Rows
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
-    @State private var lines = RevealLines()
-    @State private var inked = 0
+    @State private var page = RevealPage()
     @State private var stillAt: Still?
 
     private struct Still: Equatable {
@@ -106,19 +106,21 @@ struct RevealingText: View {
 
     var body: some View {
         let still = Still(settles: source.clock.settles, end: end, breathing: source.speaking && source.breathes)
-        Text(text).lineSpacing(lineSpacing).selectable()
-            .textRenderer(SettledLines(inked: inked, start: start, lines: lines))
+        rows(page)
             .overlay(alignment: .topLeading) {
                 TimelineView(.animation(paused: stillAt == still)) { context in
-                    let painter = painter(at: context.date.timeIntervalSinceReferenceDate)
-                    let settled = lines.lines.prefix { Double($0.base + $0.high) < painter.frame.developed }
-                    Canvas { canvas, _ in
-                        canvas.translateBy(x: RevealPainter.bleed, y: RevealPainter.bleed)
-                        painter.draw(lines.lines, inked: inked, in: &canvas)
+                    let painter = painter(at: context.date.timeIntervalSinceReferenceDate), lines = page.lines.all
+                    let settled = lines.prefix { Double($0.base + $0.high) < painter.frame.developed }
+                    ZStack(alignment: .topLeading) {
+                        ForEach(RevealPainter.tiles(over: lines, inked: page.inked), id: \.self) { top in
+                            Canvas { [page, inked = page.inked] canvas, size in painter.draw(page.lines.all, inked: inked, from: top, on: canvas, size: size) }
+                                .frame(height: RevealPainter.tile)
+                                .offset(y: top)
+                        }
                     }
                     .padding(-RevealPainter.bleed)
-                    .onChange(of: settled.last?.end ?? 0, initial: true) { _, end in inked = end }
-                    .onChange(of: settled.count == lines.lines.count && !lines.lines.isEmpty && !painter.penHere, initial: true) { _, done in
+                    .onChange(of: settled.last?.end ?? 0, initial: true) { _, end in page.inked = end }
+                    .onChange(of: settled.count == lines.count && !lines.isEmpty && !painter.penHere, initial: true) { _, done in
                         if done { stillAt = still }
                     }
                 }
@@ -132,6 +134,32 @@ struct RevealingText: View {
             frame: RevealFrame(clock: source.clock, t: t, speaking: source.speaking, breathes: source.breathes), start: start, end: end,
             cell: Halftone.cell(scale: scale), hot: palette.thinkingHigh, warm: palette.thinkingMid)
     }
+}
+
+/// 一块正文出字出到哪：`inked` 之前的字都已冷却成墨。
+@Observable final class RevealPage {
+    var inked = 0
+    @ObservationIgnored let lines = RevealLines()
+}
+
+/// 出字中的一段：只画已经冷却成墨的行（`SettledLines`），还在长的由上面那一层画（`RevealingColumn`）。
+struct RevealingText: View {
+    let text: AttributedString
+    let lineSpacing: CGFloat
+    let start: Int
+    let end: Int
+    let page: RevealPage
+
+    var body: some View {
+        Text(text).lineSpacing(lineSpacing).selectable()
+            .textRenderer(SettledLines(inked: min(max(page.inked, start), end), start: start, lines: page.lines))
+            .layoutValue(key: RevealStart.self, value: start)
+    }
+}
+
+/// 出字中的一段从整段话的第几个字起；不在出字的没有。
+nonisolated struct RevealStart: LayoutValueKey {
+    static let defaultValue: Int? = nil
 }
 
 /// 出字的那份话：这一块在整段话里从哪起，共用的时钟，在不在说、笔尖呼不呼吸。

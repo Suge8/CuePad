@@ -53,23 +53,27 @@ struct Paragraphs: View {
     }
 
     private func revealed(_ source: RevealSource) -> some View {
-        let starts = Self.starts(text).map { source.offset + $0 }
+        let rows = Self.paragraphs(text), starts = Self.starts(text).map { source.offset + $0 }
         let shown = min(paragraphs ?? starts.count, starts.count)
         let end = (shown < starts.count ? starts[shown] - 1 : source.offset + text.characters.reduce(0) { $0 + $1.utf16.count })
         let developed = source.clock.head(Date.now.timeIntervalSinceReferenceDate - Motion.Reveal.develop)
-        return column(Self.paragraphs(text).prefix(shown)) { index, paragraph in
-            let end = index + 1 < shown ? starts[index + 1] - 1 : end
-            if Double(end) + 1 < developed {
-                Text(paragraph).lineSpacing(lineSpacing).selectable()
-            } else {
-                RevealingText(text: paragraph, lineSpacing: lineSpacing, start: starts[index], end: end, source: source)
+        return RevealingColumn(start: source.offset, end: end, source: source) { page in
+            column(rows.prefix(shown), lines: page.lines) { index, paragraph in
+                let end = index + 1 < shown ? starts[index + 1] - 1 : end
+                if Double(end) + 1 < developed {
+                    Text(paragraph).lineSpacing(lineSpacing).selectable()
+                } else {
+                    RevealingText(text: paragraph, lineSpacing: lineSpacing, start: starts[index], end: end, page: page)
+                }
             }
         }
     }
 
     /// 从上往下一段一个。
-    private func column(_ paragraphs: ArraySlice<AttributedString>, @ViewBuilder row: @escaping (Int, AttributedString) -> some View) -> some View {
-        GroundedColumn(codes: Self.codes(paragraphs), spacing: lineSpacing) {
+    private func column(
+        _ paragraphs: ArraySlice<AttributedString>, lines: RevealLines? = nil, @ViewBuilder row: @escaping (Int, AttributedString) -> some View
+    ) -> some View {
+        GroundedColumn(codes: Self.codes(paragraphs), spacing: lineSpacing, lines: lines) {
             ForEach(paragraphs.indices, id: \.self) { row($0, paragraphs[$0]) }
         }
         .accessibilityElement(children: .combine)
