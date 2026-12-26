@@ -40,6 +40,8 @@ extension ChatScroll {
         private(set) var read: CGFloat = 0
         private(set) var end: CGFloat = 0
         private(set) var container: CGFloat = 0
+        /// 正自己滑着（带动画的 `scrollTo`）：这时离最新处远是还在路上，不是被挪走了
+        var gliding = false
         private var wrap = Wrap()
         /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
         private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat)?
