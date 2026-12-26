@@ -12,7 +12,7 @@ struct StoredRow<Mark: View, Actions: View>: View {
         HStack(spacing: Spacing.item) {
             mark.font(Glyph.row).frame(width: Self.markWidth)
             Text(title).font(Typography.bodyBold).foregroundStyle(palette.ink).lineLimit(1).layoutPriority(1)
-            Text(detail).font(Typography.secondary).lineLimit(1)
+            FlooredWidth(floor: 80) { Text(detail).font(Typography.secondary).lineLimit(1) }
             Spacer(minLength: Spacing.group)
             if let stamp { Text(DateLabel.short(stamp)).font(Typography.meta).fixedSize().yieldsToReveal() }
         }

@@ -205,7 +205,7 @@ private struct StatusLine: View {
     var body: some View {
         HStack(spacing: Spacing.item) {
             facts(of: shown).layoutPriority(1)
-            if facts.note == nil, handoff == nil, let ask { Text(ask).foregroundStyle(palette.ink2) }
+            if facts.note == nil, handoff == nil, let ask { FlooredWidth(floor: 80) { Text(ask).foregroundStyle(palette.ink2) } }
         }
         .lineLimit(1)
     }
