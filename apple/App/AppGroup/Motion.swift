@@ -45,6 +45,8 @@ nonisolated enum Motion {
     nonisolated enum Turn {
         static let distance: CGFloat = 28
         static func offset(_ edge: HorizontalEdge) -> CGFloat { edge == .leading ? -distance : distance }
+        /// 到位几成时露出几成：过半才露。来的与走的到位之和是一，所以任何一刻只露一页，字不叠成重影，中途反向也是。
+        static func opacity(_ progress: CGFloat) -> CGFloat { max(0, 2 * progress - 1) }
     }
 
     /// 位置、尺寸、旋转的动画；减弱动态效果时没有。
