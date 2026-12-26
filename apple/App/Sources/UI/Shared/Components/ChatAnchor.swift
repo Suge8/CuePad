@@ -133,12 +133,11 @@ nonisolated final class ChatAnchor: Sendable {
             if state.layout != state.seen, let mark = state.mark, let now = Self.locate(mark, in: state) {
                 state.pending += now - mark.run.top - mark.point
             }
-            let moved = Self.whole(state.inFlight + state.pending), top = keeping ? read + state.inFlight + state.pending : read
+            let ahead = keeping ? state.inFlight + state.pending : 0, top = read + ahead, shift = Self.whole(ahead)
             state.seen = state.layout
             state.mark = Self.mark(at: top, height: height, in: state)
             return Tracked(
-                shift: keeping ? moved : 0, layout: moved == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state),
-                above: Self.begun(above: top - begins, in: state))
+                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
         }
     }
 
