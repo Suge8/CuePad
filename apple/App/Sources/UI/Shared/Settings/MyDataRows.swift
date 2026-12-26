@@ -145,11 +145,11 @@ private struct EraseRow: View {
                 }
             } help: {
                 SettingBubble(title: "删除全部数据") {
-                    if scope == .accountSwitched {
-                        Text(verbatim: consequence)
-                    } else {
+                    if scope == .withCloud {
                         Text(verbatim: String(localized: "删掉这台设备上的资料库、附件与诊断日志，以及 iCloud 里 CuePad 的全部记录。设置（外观、快捷键、开关）留着"))
                         Text(verbatim: String(localized: "别的设备下次同步时会停下，问你是跟着清空，还是把它那一份传回 iCloud：不会自己清空，也不会自己传回去"))
+                    } else {
+                        Text(verbatim: consequence)
                     }
                     Text(verbatim: String(localized: "会话的对话记录在各家 Agent 自己的文件里，不受影响"))
                 }
