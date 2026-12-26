@@ -261,9 +261,7 @@ extension AppServices {
                 noteUnreadable(update)
                 bridge.read(update)
                 pending.append(update)
-                if backfilling {
-                    if pending.count >= Self.backfillBatch { await flush() }
-                } else if !update.messages.isEmpty || update.renamed {
+                if pending.count >= Self.backfillBatch || !backfilling && (!update.messages.isEmpty || update.renamed) {
                     due?.cancel()
                     due = nil
                     await flush()
