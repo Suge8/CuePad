@@ -104,10 +104,12 @@ struct ReplyBar: View, Equatable {
         Group {
             switch reply {
             case .answerAbove(let question):
-                if let picked = question.choices.first(where: { picks.contains($0.pick) }) {
-                    pickedLine(picked)
-                } else if !draft.wordless {
-                    notice(String(localized: "写好的那句先留着，答完再发"), icon: .above)
+                let picked = question.choices.first { picks.contains($0.pick) }
+                VStack(spacing: 0) {
+                    DockedCard(picked, gap: 0) { pickedLine($0) }
+                    if picked == nil, !draft.wordless {
+                        notice(String(localized: "写好的那句先留着，答完再发"), icon: .above)
+                    }
                 }
             case .unanswerable: notice(String(localized: "CuePad 答不了这类提问，只能让这个会话休眠"), icon: .mac)
             case .message, .answer:
