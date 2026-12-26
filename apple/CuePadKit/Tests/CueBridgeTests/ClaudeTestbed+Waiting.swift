@@ -62,7 +62,7 @@ extension ClaudeTestbed {
         let update = try transcript(file)
         let session = IndexedSession(
             id: try #require(update.checkpoint.sessionID), path: update.file.path, cwd: work.path, lastActivityAt: .now, agent: .claudeCode)
-        try await store.upsertSessions([SessionUpsert(session: session, checkpoint: try JSONEncoder().encode(update.checkpoint), transcript: nil)], host: "mac")
+        try await store.upsertSession(session, checkpoint: JSONEncoder().encode(update.checkpoint), host: "mac")
     }
 
     func waitForDraftLanded(_ id: Session.ID) async throws {

@@ -184,9 +184,7 @@ extension AppServices {
     func relistSessions() { for runtime in runtimes.values { runtime.recheck() } }
 
     private func index(_ agent: AgentKind, connected: Bool) async {
-        if let indexer = HistoryIndexer(
-            agent: agent, paths: paths, transcriptWindow: Chat.transcriptWindow, files: store.files,
-            start: { [weak self] file in await self?.loadHistoryStart(for: file) }) {
+        if let indexer = indexers[agent] {
             let scope = connected ? .all : await hostedScope(of: agent)
             let events = agent.confirmsFromHistory
                 ? indexer.events(following: deliveryHistoryFiles(), scope: scope)
@@ -247,9 +245,11 @@ extension AppServices {
         }
         func flush() async {
             guard !pending.isEmpty else { return }
-            for failure in await historyStore.persist(pending) {
+            let (failed, broken) = await historyStore.persist(pending)
+            for failure in failed {
                 reportIssue(StartupIssue(String(localized: "一个会话的新内容没能记下，列表与搜索里会缺"), detail: "\(failure.file.path)：\(failure.error)"))
             }
+            for update in broken { indexers[agent]?.restore(update.sessionID, in: update.file) }
             pending.removeAll()
         }
         for await next in steps {

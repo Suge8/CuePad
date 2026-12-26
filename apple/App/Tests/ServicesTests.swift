@@ -113,7 +113,7 @@ struct AgentIndexingTests {
         try (lines.joined(separator: "\n") + "\n").write(to: project.appending(path: "\(id).jsonl"), atomically: true, encoding: .utf8)
     }
 
-    @Test func 只有接入了的Agent建会话索引_托管过的不论接入都读得到_关掉删本地索引_同步记录留着() async throws {
+    @Test func 只有接入了的Agent建会话索引_托管过的不论接入都读得到_关掉删本地索引_同步记录留着_重新接入照样点得开() async throws {
         let rig = TestApp()
         let hosted = "6f1c0d2e-0000-4000-8000-000000000002", terminal = "6f1c0d2e-0000-4000-8000-000000000001"
         try claudeSession(in: rig, id: hosted)
@@ -141,6 +141,13 @@ struct AgentIndexingTests {
 
         services.connectAgents([.claudeCode])
         try await indexed([hosted, terminal])
+
+        try await store.pruneMessages(olderThan: Chat.transcriptWindow, now: .now + 8 * 86_400)
+        #expect(try await store.chatMessages(of: terminal).isEmpty)
+        let opened = try await services.requestTranscript(of: try #require(try await store.sessionState(terminal)))
+        let done = try await eventually(store, { try $0.deliveryRequest(opened.id)?.status }) { $0 != .known(.pending) && $0 != .known(.executing) && $0 != .known(.confirming) }
+        #expect(done == .known(.succeeded))
+        #expect(try await store.chatMessages(of: terminal).map(\.text) == ["修一下登录", "修好了"])
     }
 }
 

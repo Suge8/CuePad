@@ -1,16 +1,25 @@
 #if os(macOS)
 import CueStore
 import Foundation
+import OSLog
 import Synchronization
 
-public struct HistoryIndexer: Sendable {
+/// 一家会话文件的唯一读者：开着 App 时只有一个，断开、重连也是它。
+public final class HistoryIndexer: Sendable {
     private let agent: AgentKind
     private let format: SessionFileFormat
     private let root: URL
     private let transcriptWindow: TimeInterval
     private let files: AttachmentFiles
     private let start: @Sendable (URL) async -> HistoryStart?
+    private let asked = Mutex(Asked())
 
+    private struct Asked {
+        var sessions: [URL: String] = [:]
+        var queue: AsyncStream<Step>.Continuation?
+    }
+
+    private static let log = Logger(subsystem: AppIdentity.id, category: "history")
     private static let liveCacheLimit = 64
 
     public init?(
@@ -26,18 +35,31 @@ public struct HistoryIndexer: Sendable {
         self.start = start
     }
 
+    /// 从头读出这个会话的整段对话：他点开了、库里没有的，和新读出的几句接不上库里那段的。
+    /// 与别的读取排同一条队：另开一份读，先读的可能后写，把读到哪与摘要倒回去。没在读时先记着，起来接着读
+    public func restore(_ session: String, in file: URL) {
+        asked.withLock { asked in
+            if asked.sessions.updateValue(session, forKey: file) == nil { asked.queue?.yield(.restore(file)) }
+        }
+    }
+
     public func events(
         following liveFiles: some AsyncSequence<Set<URL>, Never> & Sendable, scope: HistoryScope
     ) -> AsyncStream<HistoryEvent> {
-        AsyncStream { continuation in
-            let task = Task(priority: .utility) { await run(continuation, following: liveFiles, scope: scope) }
+        let (steps, queue) = AsyncStream<Step>.makeStream()
+        asked.withLock { asked in
+            asked.queue = queue
+            for file in asked.sessions.keys { queue.yield(.restore(file)) }
+        }
+        return AsyncStream { continuation in
+            let task = Task(priority: .utility) { await run(steps, queue, continuation, following: liveFiles, scope: scope) }
             continuation.onTermination = { _ in task.cancel() }
         }
     }
 
     @concurrent private func run(
-        _ continuation: AsyncStream<HistoryEvent>.Continuation, following liveFiles: some AsyncSequence<Set<URL>, Never> & Sendable,
-        scope: HistoryScope
+        _ steps: AsyncStream<Step>, _ queue: AsyncStream<Step>.Continuation, _ continuation: AsyncStream<HistoryEvent>.Continuation,
+        following liveFiles: some AsyncSequence<Set<URL>, Never> & Sendable, scope: HistoryScope
     ) async {
         let root = self.root.realPath
         let follower = FileFollower()
@@ -57,22 +79,30 @@ public struct HistoryIndexer: Sendable {
         var live = LiveCache(limit: Self.liveCacheLimit)
         var excluded: Set<URL> = []
 
-        func index(_ file: URL, modified: Date?, size: UInt64? = nil, remember: Bool) async {
+        func index(_ file: URL, size: UInt64? = nil, remember: Bool, restoring session: String? = nil) async {
             let base: HistoryStart?
             if let cached = live[file] { base = cached } else { base = await start(file) }
-            let written = modified ?? Self.modified(file)
+            // 排上之后断开了这家，库里已经没有它：不写回来
+            if session != nil, base == nil { return }
+            let written = Self.modified(file)
             let recent = written.map { $0 > Date.now.addingTimeInterval(-transcriptWindow) } ?? true
-            let wanted = recent || base?.hasTranscript == true
-            let from = wanted && base?.hasTranscript != true ? nil : base?.checkpoint
+            let wanted = session != nil || recent || base?.hasTranscript == true
+            let from = session != nil || wanted && base?.hasTranscript != true ? nil : base?.checkpoint
             let checkpoint: HistoryCheckpoint
             var update: HistoryUpdate?
             let sidecarWritten = format.sidecar.flatMap { Self.modified($0.file(file)) }
             if let from, let size, let written, from.isCurrent(size: size, modified: written, sidecarModified: sidecarWritten) {
                 checkpoint = from
             } else {
-                guard let read = try? History.index(file: file, agent: agent, from: from, transcript: wanted, modified: written, files: files)
-                else { return }
+                var read: HistoryUpdate
+                do { read = try History.index(file: file, agent: agent, from: from, transcript: wanted, modified: written, files: files) } catch {
+                    if session != nil { Self.log.error("没读回 \(file.lastPathComponent, privacy: .public) 的整段对话：\(String(describing: error), privacy: .public)") }
+                    return
+                }
+                // 这条路径后来给了别的会话：要补的那个已经不在这里
+                if let session, read.sessionID != session { return }
                 checkpoint = read.checkpoint
+                if let known = base?.checkpoint { read.renamed = checkpoint.name != known.name }
                 update = read
             }
             if remember { live[file] = HistoryStart(checkpoint: checkpoint, hasTranscript: wanted || base?.hasTranscript == true) }
@@ -88,7 +118,6 @@ public struct HistoryIndexer: Sendable {
         }
 
         let found = Self.sessionFiles(under: root, format: format).filter { scope.covers(sessionID: format.sessionID(of: $0.url)) }
-        let (steps, queue) = AsyncStream<Step>.makeStream()
         let forwarding = Task { for await path in follower.paths { queue.yield(.changed(path)) } }
         defer { forwarding.cancel() }
         queue.yield(.backfill(rank: 0))
@@ -98,12 +127,15 @@ public struct HistoryIndexer: Sendable {
             switch step {
             case .changed(let path):
                 for file in sidecars.withLock({ $0[path] }) ?? [URL(filePath: path)] {
-                    await index(file, modified: nil, remember: true)
+                    await index(file, remember: true)
                     followed.insert(file)
                 }
+            case .restore(let file):
+                guard let session = asked.withLock({ $0.sessions.removeValue(forKey: file) }) else { continue }
+                await index(file, remember: true, restoring: session)
             case .backfill(let rank) where rank < found.count:
                 let file = found[rank]
-                if !followed.contains(file.url) { await index(file.url, modified: file.modified, size: file.size, remember: rank < Self.liveCacheLimit) }
+                if !followed.contains(file.url) { await index(file.url, size: file.size, remember: rank < Self.liveCacheLimit) }
                 queue.yield(.backfill(rank: rank + 1))
             case .backfill:
                 let sessionFiles = followed.union(found.map(\.url)).subtracting(excluded)
@@ -116,6 +148,7 @@ public struct HistoryIndexer: Sendable {
     private enum Step {
         case backfill(rank: Int)
         case changed(String)
+        case restore(URL)
     }
 
     private static func isSessionFile(_ path: String, under root: URL, format: SessionFileFormat) -> Bool {
@@ -126,8 +159,11 @@ public struct HistoryIndexer: Sendable {
         return parent.path == root.path
     }
 
+    /// 此刻的：列目录时取到的值留在 `URL` 里，隔几分钟才读到这个文件时已经旧了
     static func modified(_ file: URL) -> Date? {
-        try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        var file = file
+        file.removeAllCachedResourceValues()
+        return try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
 
     private static func sessionFiles(under root: URL, format: SessionFileFormat) -> [(url: URL, modified: Date, size: UInt64?)] {

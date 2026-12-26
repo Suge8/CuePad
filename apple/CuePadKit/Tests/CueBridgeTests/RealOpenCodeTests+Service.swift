@@ -69,7 +69,7 @@ extension RealOpenCodeTests {
             }
             await quietPeriod(.seconds(2))
             #expect(try await kept(), "连上后的回填删了非托管的历史")
-            await #expect(throws: BridgeError.unknownSession(foreign.id)) { try await runtime.transcript(of: foreign, files: store.files) }
+            await #expect(throws: BridgeError.unknownSession(foreign.id)) { try await runtime.restoreTranscript(of: foreign) }
 
             await runtime.stop()()
             let reconnected = sandbox.runtime(bridge, store)

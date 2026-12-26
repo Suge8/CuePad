@@ -2,35 +2,71 @@ import CueText
 import Foundation
 
 extension CueStore {
-  public func upsertSession(_ session: IndexedSession, checkpoint: Data? = nil, host: String, transcript: SessionTranscript? = nil) throws {
-    try upsertSessions([SessionUpsert(session: session, checkpoint: checkpoint, transcript: transcript)], host: host)
+  public func upsertSession(_ session: IndexedSession, checkpoint: Data? = nil, host: String) throws {
+    _ = try upsertSessions([SessionUpsert(session: session, checkpoint: checkpoint, transcript: nil)], host: host)
   }
 
-  public func upsertSessions(_ batch: [SessionUpsert], host: String) throws {
+  /// 交回接不上的会话：只读出了新得的几句，库里那段却不是整段（安静满 7 天清掉了、别的 Mac 清掉同步过来、之前有内容没写成）。
+  /// 这一条没写，调用方要从头读出整段再写
+  public func upsertSessions(_ batch: [SessionUpsert], host: String) throws -> Set<String> {
     try write { try upsertSessionRows(batch, host: host) }
   }
 
   public func seedSession(_ session: IndexedSession, host: String) throws {
     try write {
       guard try find(IndexedSession.self, session.id) == nil else { return }
-      try upsertSessionRows([SessionUpsert(session: session, checkpoint: nil, transcript: nil)], host: host)
+      _ = try upsertSessionRows([SessionUpsert(session: session, checkpoint: nil, transcript: nil)], host: host)
     }
   }
 
-  private func upsertSessionRows(_ batch: [SessionUpsert], host: String) throws {
+  private func upsertSessionRows(_ batch: [SessionUpsert], host: String) throws -> Set<String> {
     let assignments = IndexedSession.columns.names.dropFirst().map { "\($0) = excluded.\($0)" }.joined(separator: ", ")
-    let placeholders = (IndexedSession.columns.names + ["checkpoint"]).map { _ in "?" }.joined(separator: ", ")
+    let columns = IndexedSession.columns.names + ["checkpoint", "transcribed"]
     let bound = try boundDirectories(), agents = try macAgents(on: host)
+    var broken: Set<String> = []
     for item in batch {
+      if item.missed { try unmarkTranscribed(item.session.id) }
+      if !item.whole, item.transcript?.messages.isEmpty == false, try !isTranscribed(item.session.id) {
+        broken.insert(item.session.id)
+        continue
+      }
       try writeSessionHistory(item.session, host: host, bound: bound, agents: agents)
       if let transcript = item.transcript { try applyTranscript(transcript) }
       try db.run(
         """
-        INSERT INTO piSessions (\(IndexedSession.columns.names.joined(separator: ", ")), checkpoint) VALUES (\(placeholders))
+        INSERT INTO piSessions (\(columns.joined(separator: ", "))) VALUES (\(columns.map { _ in "?" }.joined(separator: ", ")))
         ON CONFLICT(id) DO UPDATE SET \(assignments),
-          checkpoint = COALESCE(excluded.checkpoint, piSessions.checkpoint)
-        """, item.session.bindings + [item.checkpoint.sqlValue])
+          checkpoint = COALESCE(excluded.checkpoint, piSessions.checkpoint), transcribed = COALESCE(excluded.transcribed, piSessions.transcribed)
+        """, item.session.bindings + [item.checkpoint.sqlValue, item.whole ? .int(1) : .null])
     }
+    return broken
+  }
+
+  /// 只补对话：从头读出的整段，写给库里还缺着它的会话，名字与时刻不动。读的工夫里从库里删掉了、别处已经补上的，不写
+  public func restoreTranscript(_ transcript: SessionTranscript) throws {
+    try write {
+      guard try db.first("SELECT 1 FROM piSessions WHERE id = ? AND transcribed IS NULL", [transcript.sessionID], { _ in true }) == true else { return }
+      try applyTranscript(transcript)
+      try db.run("UPDATE piSessions SET transcribed = 1 WHERE id = ?", [transcript.sessionID])
+    }
+  }
+
+  /// 库里这段不当整段了：下一次读到它时从头读
+  public func markTranscriptBroken(of session: String) throws {
+    try write { try unmarkTranscribed(session) }
+  }
+
+  private func unmarkTranscribed(_ session: String) throws {
+    try db.run("UPDATE piSessions SET transcribed = NULL WHERE id = ?", [session])
+  }
+
+  /// 库里这个会话的对话是整段，可以接着往后写
+  public func isTranscribed(_ session: String) throws -> Bool {
+    try db.first("SELECT 1 FROM piSessions WHERE id = ? AND transcribed IS NOT NULL", [session]) { _ in true } ?? false
+  }
+
+  public func brokenTranscripts(of agent: AgentKind) throws -> Set<String> {
+    Set(try db.query("SELECT id FROM piSessions WHERE agent = ? AND transcribed IS NULL", [agent.rawValue]) { $0.text(0) })
   }
 
   public func deliveryHistoryFiles(on host: String) throws -> Set<URL> {
@@ -116,9 +152,9 @@ extension CueStore {
   }
 
   public func indexStarts() throws -> [String: IndexedSessionStart] {
-    let rows = try db.query(
-      "SELECT path, id, checkpoint, EXISTS (SELECT 1 FROM piMessages m WHERE m.sessionID = s.id) FROM piSessions s"
-    ) { ($0.text(0), IndexedSessionStart(id: $0.text(1), checkpoint: $0.blobOrNil(2), hasMessages: $0.int(3) != 0)) }
+    let rows = try db.query("SELECT path, id, checkpoint, transcribed IS NOT NULL FROM piSessions") {
+      ($0.text(0), IndexedSessionStart(id: $0.text(1), checkpoint: $0.blobOrNil(2), transcribed: $0.int(3) != 0))
+    }
     return Dictionary(rows, uniquingKeysWith: { first, _ in first })
   }
 

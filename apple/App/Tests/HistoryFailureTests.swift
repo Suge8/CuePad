@@ -38,7 +38,7 @@ struct HistoryFailureTests {
 
     struct BreakFailed: Error {}
 
-    @Test func 读检查点失败_报告问题并停止该文件写回_其他文件照常尝试() async throws {
+    @Test func 读检查点失败_报告问题_同一个文件再写不成不重复报_其他文件照常尝试() async throws {
         let broken = try sessionFile("broken")
         let healthy = try sessionFile("healthy")
         try breakPiSessionTable()
@@ -49,7 +49,7 @@ struct HistoryFailureTests {
 
         await services.consumeHistory(events(for: [broken, healthy]), agent: .pi)
 
-        #expect(services.startupIssues.count == 2, "broken 不再写回，healthy 仍尝试写入（并同样失败）")
+        #expect(services.startupIssues.count == 2)
         #expect(services.startupIssues.last?.detail?.contains(healthy.path) == true)
     }
 
