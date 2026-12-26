@@ -5,7 +5,7 @@ import QuartzCore
 /// 长对话里滚轮与触控板滚动的开销（`-CuePadBench chatscroll`，配 session 画面打开 marathon，或 `-CuePadScene cue` 量 Cue 页）：先往上翻几趟把对话排开、量过高度，
 /// 再各量三组手势（慢速触控板 600px/s、快速触控板 2400px/s、鼠标滚轮），每组下上下上共四趟，一组一行 `CHATSCROLL {json}`，量完退出。
 /// 指标：主线程每圈 CPU（≥0.2ms 的圈）的 p50/p90/p99（毫秒；144Hz 一帧 6.9ms）、超 6.9ms 与 16ms 的圈数、总 CPU、进程指令数（百万，前后对比以它为准）、
-/// `movedPx`（为 0 说明没滚动起来，数字作废）、`events` 与 `delivered`（应投与实际投出的事件数，不等时这一组的工作量和别组不同，数字作废）；前台时还有 display link 掉帧。
+/// `movedPx`；前台时还有 display link 掉帧。一点没滚动、事件没投全（工作量和别组不同）就报错退出，不交数字。
 /// 别人在编译时 CPU 时间会被拖歪，指令数基本不动。每遍滚过的是同一段：热身完停到离末尾 `parked` 处才开始量，分段也固定（perf.py 的 scroll）。
 /// 跑法：`xc.sh perf scroll mac`；要自己起实例时 `-CuePadDemo YES -CuePadLongChat YES -CuePadScene session -CuePadSession marathon -CuePadWindowSize 1440x900 -CuePadOffscreen YES`（Cue 页把后两项场景换成 `-CuePadScene cue`），
 /// 本机构建怎么起都在后台；Time Profiler 按这次启动的 PID `--attach`。
@@ -152,6 +152,10 @@ enum ChatScrollBench {
                 moved += abs(scroll.contentView.bounds.origin.y - before)
             }
             let log = turns.finish()
+            guard moved > 0, delivered == attempted else {
+                print("CHATSCROLL-ERR \(gesture.name) 没滚够：挪了 \(Int(moved)) 点，应投 \(attempted) 个事件、投出 \(delivered) 个")
+                finish(1)
+            }
             var row = TurnLog.metrics(log, instructions: instructions, frames: driver == .direct ? FrameRecorder.Hitches() : recorder.stop())
             ["clickMs", "visibleTurns", "seen", "heavy", "hitchesAt"].forEach { row[$0] = nil }
             if driver == .direct { ["hitches", "worstMs"].forEach { row[$0] = nil } }
@@ -167,8 +171,6 @@ enum ChatScrollBench {
             row["over16"] = cpu.filter { $0 > 16 }.count
             row["movedPx"] = moved.rounded()
             row["wallS"] = ((CACurrentMediaTime() - started) * 10).rounded() / 10
-            row["events"] = attempted
-            row["delivered"] = delivered
             row["driver"] = driver.rawValue
             row["pointerInWindow"] = pointerInWindow
             row["frontmostIsMe"] = NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid()
