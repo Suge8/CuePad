@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# 被 xc.sh source：怎么调 xcodebuild（xcb、xcd），与构建前判断这份源码是不是已经编过（built），编过就跳过 xcodebuild。
-# 用到 xc.sh 的 APPLE_DIR、DERIVED、platform、configuration、destination、app、build_settings（调用时才读）。
+# 被 xc.sh 与 release-ios.sh（真机构建）source：怎么调 xcodebuild（xcb、xcd），与构建前判断这份源码是不是已经编过（built），编过就跳过 xcodebuild。
+# 用到它们的 APPLE_DIR、DERIVED、platform、configuration、destination、app、build_settings（调用时才读）。
 #
 # 源码没变就跳过：代码没动时空编也要 3–133 秒（随负载）。指纹 = HEAD + 相对 HEAD 的改动内容 + 未跟踪文件的内容 + 平台、配置、构建设置、
 # CUEPAD_SIGN + Xcode 的版本号（换 Xcode 即换 SDK）。工程文件、Package.resolved、xcconfig、CuePadKit 都在 apple/ 里，一并算；

@@ -24,6 +24,8 @@ fi
 . "$SCRIPTS/_signing.sh"
 # shellcheck source=_lock.sh source-path=SCRIPTDIR
 . "$SCRIPTS/_lock.sh"
+# shellcheck source=_build.sh source-path=SCRIPTDIR
+. "$SCRIPTS/_build.sh"
 require_asc
 
 provision="$APPLE_DIR/scripts/provision.py"
@@ -78,8 +80,9 @@ for d in devices:
     python3 "$provision" device "$udid" "${name//_/ }" # 已登记则跳过
     python3 "$provision" identity development
     python3 "$provision" profiles
-    xcodebuild build -project "$APPLE_DIR/CuePad.xcodeproj" -scheme CuePad -configuration Debug \
-      -destination "id=$udid" -derivedDataPath "$DERIVED" "${team_signing[@]}"
+    # shellcheck disable=SC2034 # xcb 读
+    platform=device configuration=Debug destination="id=$udid"
+    xcb build "${team_signing[@]}"
     signing_end
     app="$DERIVED/Build/Products/Debug-iphoneos/CuePad.app"
     xcrun devicectl device install app --device "$device_id" "$app"
