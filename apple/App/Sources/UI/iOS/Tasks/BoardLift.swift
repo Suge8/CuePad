@@ -123,12 +123,9 @@ struct BoardLift: UIViewRepresentable {
             super.reset()
         }
 
-        /// 也在看这根手指的手势里，`which` 挑中的这一下不再认。手势识别器没有"让别人失败"的入口，关一下再开是它认的取消。
+        /// 也在看这根手指的手势里，`which` 挑中的这一下不再认。
         private func cancel(_ which: (UIGestureRecognizer) -> Bool) {
-            for other in finger?.gestureRecognizers ?? [] where !(other is Press) && other.isEnabled && which(other) {
-                other.isEnabled = false
-                other.isEnabled = true
-            }
+            for other in finger?.gestureRecognizers ?? [] where !(other is Press) && other.isEnabled && which(other) { other.cancel() }
         }
     }
 }
