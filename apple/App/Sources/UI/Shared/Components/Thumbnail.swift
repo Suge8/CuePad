@@ -33,8 +33,8 @@ struct Thumbnail: View {
                         .allowsHitTesting(false)
                 }
             }
-            .frame(width: width, height: height)
-            .frame(maxWidth: fitWidth == nil ? .infinity : nil)
+            .frame(maxWidth: width ?? .infinity)
+            .frame(height: height)
             .clipShape(framed ? AnyShape(.rect(cornerRadius: cornerRadius)) : AnyShape(.rect))
             .overlay { if framed { RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(palette.hair) } }
             .observingArrival(of: hash, in: services, into: $place)
