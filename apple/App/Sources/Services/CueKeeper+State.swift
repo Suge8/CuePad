@@ -91,7 +91,7 @@ extension CueKeeper {
         var selfStarted: CueWake?
         var delivered: [UUID] = []
         var speaking: LiveDraft?
-        var mark: Int?
+        let told: CueMarks
         var stops: [CueStop] = []
         var replay = false
 

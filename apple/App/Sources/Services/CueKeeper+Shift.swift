@@ -114,7 +114,7 @@ extension CueKeeper {
             if turn == nil {
                 let round = beginRound(.message, sent: [], at: now)
                 updateShift {
-                    $0.turn = Turn(answersYou: true, round: round, delivered: $0.taken)
+                    $0.turn = Turn(answersYou: true, round: round, delivered: $0.taken, told: marks)
                     $0.taken = []
                 }
             }
@@ -213,7 +213,7 @@ extension CueKeeper {
                     progress.worked = worked
                 }
                 await markTold(finished.round)
-                await advanceBaseline(from: finished.mark, seen: finished.round.startedAt)
+                await advanceBaseline(to: finished.told)
             }
         case .exited(let reason):
             await broke(reason.map { ShownText("大脑退出了（\($0.embedded)）") } ?? ShownText("大脑退出了"))
@@ -298,13 +298,12 @@ extension CueKeeper {
     }
 
     func changes(at now: Date) async throws -> [CueChange] {
-        try await store.cueChanges(after: progress.marks ?? CueMarks(0), at: now)
+        try await store.cueChanges(after: marks, at: now)
     }
 
-    func advanceBaseline(from mark: Int?, seen: Date) async {
+    func advanceBaseline(to told: CueMarks) async {
         do {
-            let latest = try await store.lastWrite()
-            progress.marks = CueMarks(deliveries: mark ?? latest, tasks: latest, stalls: seen)
+            progress.marks = CueMarks(deliveries: told.deliveries, tasks: try await store.lastWrite(), stalls: told.stalls)
         } catch {
             Self.log.error("Cue 读变化失败：\(error.localizedDescription, privacy: .public)")
         }

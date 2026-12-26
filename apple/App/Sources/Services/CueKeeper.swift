@@ -33,6 +33,7 @@ final class CueKeeper {
     private let inputs: AsyncStream<Input>
     let input: AsyncStream<Input>.Continuation
     var progress: Progress
+    var marks: CueMarks { progress.marks ?? CueMarks(0) }
     var phase = Phase.starting(failures: 0)
     var brainSettings: BrainSettings?
     var shifts = 0
