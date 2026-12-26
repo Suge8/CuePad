@@ -44,8 +44,9 @@ extension OpenCodeRuntime {
         let name = slash.name, arguments = slash.argument
         if name == Self.compact {
             struct Compact: Encodable {}
-            try await connection.client.call("POST", "/api/session/\(sessionID)/compact", body: Compact())
-            return
+            return try await tracked.turns.send(opener: opener, opens: false, stop: { [self] in try await interrupt(sessionID, connection) }) {
+                try await connection.client.call("POST", "/api/session/\(sessionID)/compact", body: Compact())
+            }
         }
         struct Command: Encodable { var name: String; var text: String }
         try await tracked.turns.send(opener: opener, opens: true, stop: { [self] in try await interrupt(sessionID, connection) }) {

@@ -11,13 +11,16 @@ struct SessionFacts {
     /// 不挡着这一轮的提问（Codex 的 `request_user_input_async`）：Agent 问完照常做事或歇下，你说了下一句（答案就是这句话）才收起，
     /// 这一轮结束不作废；在等它时也算等你回答
     var standingQuestion: Question?
-    var compacting = false
     var failure: String?
     var inFlight: Set<String> = []
     private(set) var turnStartedAt: Date?
     var turnOpener: TurnOpener?
+    /// 在办的斜杠命令，模型还没干活（`Session.command`）
+    var command: TurnOpener?
     private(set) var subagents: [(id: String, state: SubagentState)] = []
-    private var beforeCompaction: (since: Date, busySince: Date?)?
+    /// 歇着时交出、Agent 自己就办完的斜杠命令（压缩）不是新的一轮：办完回到同一个粗状态时，计时也回到那时的起点，还是原来那次"做完了"，
+    /// 不提示、不算又停下一次（Pi 在桥扩展的 `beforeCompaction`）
+    private var resting: (phase: Int, since: Date, busySince: Date?)?
 
     mutating func startTurn(at start: Date) {
         turnStartedAt = start
@@ -36,6 +39,11 @@ struct SessionFacts {
     mutating func work(_ activity: WorkState, detail: String? = nil) {
         self.activity = activity
         activityDetail = detail
+    }
+
+    /// 压缩是这一轮里在做的一件事，不另记开关：压到一半被一句话打断时 Codex 不报压完，一轮收尾它就跟着没了。
+    mutating func compact(_ compacting: Bool) {
+        if compacting { work(.compacting) } else if activity == .compacting { work(.thinking) }
     }
 
     mutating func startSubagent(_ id: String, name: String, role: String, at now: Date) {
@@ -67,7 +75,6 @@ struct SessionFacts {
 
     var state: (state: WorkState, detail: String?) {
         if let question { return (.waitingForUser, ToolDetail.singleLine(question.text).clipped(ToolDetail.limit)) }
-        if compacting { return (.compacting, nil) }
         if running { return (activity, activityDetail) }
         if !inFlight.isEmpty { return (.delegating, nil) }
         if let failure { return (.error, ErrorSummary(failure).line) }
@@ -86,23 +93,17 @@ struct SessionFacts {
 
     mutating func publish(to session: inout Session, at now: Date = .now) {
         let (state, detail) = state
-        if state == .compacting, session.state != .compacting, !session.state.hasPendingWork {
-            beforeCompaction = (session.stateSince, session.busySince)
-        }
+        if command != nil, !session.state.hasPendingWork { resting = (session.state.phase, session.stateSince, session.busySince) }
         session.enter(state, detail: detail, at: now)
-        if state != .compacting, let before = beforeCompaction {
-            beforeCompaction = nil
-            if !state.isWorking, state != .waitingForUser {
-                session.stateSince = before.since
-                session.busySince = before.busySince
-            }
+        if command == nil {
+            if let resting, resting.phase == state.phase { (session.stateSince, session.busySince) = (resting.since, resting.busySince) }
+            resting = nil
         }
         if state == .error { session.errorMessage = failure }
         session.turnStartedAt = turnStartedAt
-        if session.turnOpener != turnOpener {
-            session.turnOpener = turnOpener
-            if session.busySince != nil { session.busySince = now }
-        }
+        let owner = session.owner
+        (session.turnOpener, session.command) = (turnOpener, command)
+        if session.owner != owner, session.busySince != nil { session.busySince = now }
         session.question = question
         let roster = subagents.map(\.state)
         if session.subagents != roster { session.subagents = roster }

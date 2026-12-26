@@ -36,6 +36,8 @@ private final class TurnFuzz {
     final class Call {
         let id: Int
         let opener: TurnOpener?
+        /// 说的话；false 是 Agent 自己办完的斜杠命令：它那一轮活是它的，从不算它开的
+        let opens: Bool
         let shown: Int?
         let agentTurn: Int?
         let openerBefore: TurnOpener?
@@ -44,12 +46,14 @@ private final class TurnFuzz {
         var handed = false
         var disturbed = false
         var settledMeanwhile = false
+        /// 交出了、在等它那一轮报来开始才返回（`HostedTurns.send` 不带 `handed` 的那种）
+        var awaitsStart = false
         var done = false
         /// 第几个开始交出的（停完上一轮、进到交出这一步的先后）
         var order: Int?
 
-        init(id: Int, opener: TurnOpener?, shown: Int?, agentTurn: Int?, openerBefore: TurnOpener?, alone: Bool) {
-            (self.id, self.opener, self.shown, self.agentTurn, self.openerBefore, self.alone) = (id, opener, shown, agentTurn, openerBefore, alone)
+        init(id: Int, opener: TurnOpener?, opens: Bool, shown: Int?, agentTurn: Int?, openerBefore: TurnOpener?, alone: Bool) {
+            (self.id, self.opener, self.opens, self.shown, self.agentTurn, self.openerBefore, self.alone) = (id, opener, opens, shown, agentTurn, openerBefore, alone)
         }
 
         var says: Bool { opener != nil }
@@ -86,6 +90,8 @@ private final class TurnFuzz {
     private var delivering = 0
     /// 交出了一句、它的那一轮还没开始：下一次开始是它的
     private var owed = false
+    /// 等开始的几回等到头：报来了开始，或不会来了（停下、断线后重连、进程没了）
+    private var starts = 0
     private var racing = false
     private let deadline: ContinuousClock.Instant
     private var exited = false
@@ -130,6 +136,7 @@ private final class TurnFuzz {
         if exited {
             trace.append("Agent 进程没了")
             (agentTurn, wire, shown) = (nil, [], nil)
+            stopAwaitingStart()
             turns.closed()
             sayRefusals(through: agentTurns)
             await quiesce()
@@ -168,37 +175,42 @@ private final class TurnFuzz {
     // MARK: 你这边
 
     private func say() {
-        let opener = TurnOpener(delivery: UUID(), cue: false)
+        let opener = TurnOpener(delivery: UUID(), cue: false), opens = roll(3) != 0, waits = roll(2) == 0
         let others = open.filter(\.says)
         for other in others { other.alone = false }
-        let call = begin(opener: opener, alone: others.isEmpty)
-        trace.append("说 #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")）")
+        let call = begin(opener: opener, opens: opens, alone: others.isEmpty)
+        trace.append("\(opens ? "说" : "命令") #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")）")
+        let deliver: @MainActor (() -> Void) async throws -> Void = { [self] handed in
+            if (opens ? turns.facts.turnOpener : turns.facts.command) != opener { fail("#\(call.id) 开始交出时活还不是它的") }
+            delivering += 1
+            call.order = delivering
+            let before = starts
+            switch await park(call, stops: false) {
+            case .refused where agentTurn == nil && !waits:
+                call.handed = true
+                owed = true
+                handed()
+                agentStarts()
+                let refusal = agentTurn!
+                agentFinishes(failure: "出错")
+                call.parked = true
+                await withCheckedContinuation { refusals.append((refusal, call, $0)) }
+                throw BridgeError.refused("没登录")
+            case .handed, .refused:
+                if agentTurn == nil { agentStarts() }
+                call.handed = true
+                owed = true
+                handed()
+                call.awaitsStart = waits && !turns.running && starts == before
+            default:
+                throw BridgeError.rejected("没交出")
+            }
+        }
         Task {
             do {
-                try await turns.send(opener: opener, opens: true, stop: stop(for: call)) { [self] handed in
-                    if turns.facts.turnOpener != opener { fail("#\(call.id) 开始交出时开轮者还不是它") }
-                    delivering += 1
-                    call.order = delivering
-                    switch await park(call, stops: false) {
-                    case .refused where agentTurn == nil:
-                        call.handed = true
-                        owed = true
-                        handed()
-                        agentStarts()
-                        let refusal = agentTurn!
-                        agentFinishes(failure: "出错")
-                        call.parked = true
-                        await withCheckedContinuation { refusals.append((refusal, call, $0)) }
-                        throw BridgeError.refused("没登录")
-                    case .handed, .refused:
-                        if agentTurn == nil { agentStarts() }
-                        call.handed = true
-                        owed = true
-                        handed()
-                    default:
-                        throw BridgeError.rejected("没交出")
-                    }
-                }
+                if waits { try await turns.send(opener: opener, opens: opens, stop: stop(for: call)) { try await deliver {} } }
+                else { try await turns.send(opener: opener, opens: opens, stop: stop(for: call), deliver: deliver) }
+                if call.awaitsStart { fail("#\(call.id) 它那一轮还没报来开始就返回了") }
                 said(call, refused: false)
             } catch {
                 said(call, refused: error as? BridgeError == .refused("没登录"))
@@ -210,15 +222,17 @@ private final class TurnFuzz {
 
     private func said(_ call: Call, refused: Bool) {
         let landed = call.handed && !refused
-        if landed, let order = call.order, let opener = call.opener, order > owner?.order ?? 0 { owner = (order, opener) }
-        if call.alone, !landed, turns.facts.turnOpener != call.openerBefore { fail("#\(call.id) 没说成，开轮者没换回原来的") }
-        if call.alone, landed, turns.facts.turnOpener != call.opener { fail("#\(call.id) 说成了，开轮者不是它") }
+        if landed, call.opens, let order = call.order, let opener = call.opener, order > owner?.order ?? 0 { owner = (order, opener) }
+        if call.alone, !landed || !call.opens, turns.facts.turnOpener != call.openerBefore { fail("#\(call.id) \(landed ? "是条命令" : "没说成")，开轮者却不是原来的") }
+        if call.alone, landed, call.opens, turns.facts.turnOpener != call.opener { fail("#\(call.id) 说成了，开轮者不是它") }
+        if !call.opens, !landed || turns.phase == .idle, turns.facts.command == call.opener { fail("命令 #\(call.id) \(landed ? "已经没有一轮在跑" : "没说成")，却还算在办") }
         if landed, call.shown != nil, !call.disturbed, call.settledMeanwhile { fail("#\(call.id) 在跑时说的一句：两轮之间多歇了一次") }
     }
 
     private func abort() {
-        let call = begin(opener: nil, alone: false)
+        let call = begin(opener: nil, opens: false, alone: false)
         for other in open { other.disturbed = true }
+        stopAwaitingStart()
         trace.append("停 #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")，Agent 的轮 \(agentTurn.map(String.init) ?? "无")）")
         Task {
             do {
@@ -232,8 +246,8 @@ private final class TurnFuzz {
         }
     }
 
-    private func begin(opener: TurnOpener?, alone: Bool) -> Call {
-        let call = Call(id: calls.count, opener: opener, shown: shown, agentTurn: agentTurn, openerBefore: turns.facts.turnOpener, alone: alone)
+    private func begin(opener: TurnOpener?, opens: Bool, alone: Bool) -> Call {
+        let call = Call(id: calls.count, opener: opener, opens: opens, shown: shown, agentTurn: agentTurn, openerBefore: turns.facts.turnOpener, alone: alone)
         calls.append(call)
         justCalled = true
         return call
@@ -277,6 +291,7 @@ private final class TurnFuzz {
 
     private func tick() {
         trace.append("过了停止时限")
+        for call in open { call.awaitsStart = false }
         clock.advance(AgentTimeouts.stop + .seconds(1))
     }
 
@@ -320,9 +335,13 @@ private final class TurnFuzz {
         switch event {
         case .started:
             let began = turns.apply(.turnStarted, at: started(turn))
-            if began, !owed, open.filter(\.says).isEmpty, turns.facts.turnOpener != owner?.opener {
-                let now = calls.first { $0.opener != nil && $0.opener == turns.facts.turnOpener }
-                fail("第 \(turn) 轮是 Agent 自己开的，开轮者该是 \(owner == nil ? "空的" : "最后说成的那句")，却是\(now.map { "#\($0.id)" } ?? "别的")")
+            if began { stopAwaitingStart() }
+            if began, !owed, open.filter(\.says).isEmpty {
+                if turns.facts.turnOpener != owner?.opener {
+                    let now = calls.first { $0.opener != nil && $0.opener == turns.facts.turnOpener }
+                    fail("第 \(turn) 轮是 Agent 自己开的，开轮者该是 \(owner == nil ? "空的" : "最后说成的那句")，却是\(now.map { "#\($0.id)" } ?? "别的")")
+                }
+                if turns.facts.command != nil { fail("第 \(turn) 轮是 Agent 自己开的，却还算在办完的命令头上") }
             }
             owed = false
             shown = turn
@@ -351,6 +370,7 @@ private final class TurnFuzz {
     private func reconcile() {
         trace.append("断线后按快照对齐（Agent 的轮 \(agentTurn.map(String.init) ?? "无")）")
         for call in open { call.disturbed = true }
+        if !turns.running || shown != agentTurn { stopAwaitingStart() }
         wire = []
         let missed = shown.flatMap { $0 == agentTurn ? nil : $0 }
         let quiet = !turns.handingOver
@@ -369,7 +389,12 @@ private final class TurnFuzz {
         for call in open { call.settledMeanwhile = true }
     }
 
-    private var waitsOnItsTurn: (Call) -> Bool { { [shown] in $0.shown != nil && $0.shown == shown } }
+    private func stopAwaitingStart() {
+        starts += 1
+        for call in open { call.awaitsStart = false }
+    }
+
+    private var waitsOnItsTurn: (Call) -> Bool { { [shown] in $0.awaitsStart || $0.shown != nil && $0.shown == shown } }
 
     /// 让出经主线程队列，不用 `Task.yield()`：它从主线程调要去全局线程池绕一圈，机器忙时一圈上毫秒（云端 64 个种子跑了 152 秒），
     /// 绕回来的先后也不定。所以落定只按状态认：没返回的要么停在 Agent 的答复上，要么在等它看到的那一轮收尾（钟上各有一个到停止时限的等待）。

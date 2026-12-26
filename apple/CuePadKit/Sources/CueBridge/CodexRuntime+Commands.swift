@@ -37,7 +37,9 @@ extension CodexRuntime {
         let name = slash.name, argument = slash.argument
         switch name {
         case "compact":
-            try await call(session, "thread/compact/start", ["threadId": .string(session.threadID)])
+            try await session.turns.send(opener: opener, opens: false, stop: { [self] in try await interrupt(session) }) {
+                try await call(session, "thread/compact/start", ["threadId": .string(session.threadID)])
+            }
         case "name":
             guard !argument.isEmpty else { throw BridgeError.rejected(.missingArgument) }
             try await configure(SessionConfig(name: argument), in: id)

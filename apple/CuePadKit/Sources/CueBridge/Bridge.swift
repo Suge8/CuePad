@@ -122,8 +122,8 @@ extension Bridge {
         case .cue:
             guard !peer.upgrading, peer.state != .ended, peer.state != .interrupted else { throw BridgeError.rejected(.unconfirmedTurn) }
             if peer.state.hasPendingWork {
-                guard let opener = peer.turnOpener else { throw BridgeError.rejected(.unconfirmedTurn) }
-                guard opener.cue else { throw BridgeError.rejected(.userTurn) }
+                guard let owner = peer.owner else { throw BridgeError.rejected(.unconfirmedTurn) }
+                guard owner.cue else { throw BridgeError.rejected(.userTurn) }
             }
         case .caller:
             guard !peer.state.hasPendingWork else { throw BridgeError.rejected(.helperBusy) }

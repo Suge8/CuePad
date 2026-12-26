@@ -79,6 +79,33 @@ struct RealOpenCodeTests {
         }
     }
 
+    /// 同 `RealHostedTurnTests` 的 `yourCompactionIsNotCutOffByCueAndIsNotAnotherStop` 与 `speakingWhileYourCompactionRunsIsARealTurn`
+    @Test func yourCompactionIsYoursUntilYouSpeakOrItEnds() async throws {
+        try await withOpenCode { sandbox, _, bridge, runtime in
+            let id = try await runtime.open(in: sandbox.work, launchToken: "token-c", name: nil, model: nil, thinking: nil), rounds = ChangeLog(bridge)
+            try await bridge.send(SessionMessage(text: "Reply with exactly the word PONG.", deliveryID: UUID().uuidString, policy: .cue), to: id)
+            try await eventually("Cue 开的一轮答完") { rounds.settles == 1 }
+            let rested = try #require(bridge.session(id: id)), summary = sandbox.model.gate()
+            defer { summary.openForever() }
+            sandbox.model.on("MUST summarize the conversation", .held(summary, then: .say("SUMMARY")))
+
+            try await bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
+            await #expect(throws: BridgeError.rejected(.userTurn)) { try await bridge.send(SessionMessage(text: "CUE-NEXT", policy: .cue), to: id) }
+            try await summary.reached()
+            let said = SessionMessage(text: "SPOKE-HALFWAY", deliveryID: UUID().uuidString)
+            try await bridge.send(said, to: id)
+            try await eventually("压到一半他说的那句答完") { rounds.settles == 2 }
+            let spoke = try #require(bridge.session(id: id))
+            #expect(spoke.turnOpener == said.opener && spoke.stateSince > rested.stateSince)
+
+            for _ in 1...2 { try await bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: id) }
+            summary.openForever()
+            try await eventually("压完歇下") { rounds.settles == 3 }
+            let after = try #require(bridge.session(id: id))
+            #expect(after.turnOpener == spoke.turnOpener && after.stateSince == spoke.stateSince)
+        }
+    }
+
     /// 新用户接入的第一步：问一次就认出能用、报出模型。服务刚起时头一回问模型表它先答空表，这时不能记成没登录；
     /// 一个模型都没有（没连提供方、免费模型关着）才是没登录。
     @Test(.tags(.smoke), arguments: [true, false]) func theFirstProbeTellsUsableFromNotLoggedIn(withProvider: Bool) async throws {

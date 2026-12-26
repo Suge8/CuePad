@@ -111,7 +111,7 @@ struct RealHostedEndTests {
             let due = clock.now.addingTimeInterval(AgentTimeouts.stop.seconds)
             try await eventually("在等这一轮停下") { clock.hasSleeper(until: due) }
             clock.advance(AgentTimeouts.stop)
-            try await eventually("日志里记下没能停下这一轮") { try hostedLog(since: since).contains { $0.contains(session.sessionID) } }
+            try await eventually("日志里记下没能停下这一轮") { try await hostedLog(since: since).contains { $0.contains(session.sessionID) } }
             for _ in 0..<2 {
                 let due = clock.now.addingTimeInterval(AgentTimeouts.endGrace.seconds)
                 try await eventually("在等宽限") { kill(session.pid, 0) != 0 || clock.hasSleeper(until: due) }
@@ -122,7 +122,8 @@ struct RealHostedEndTests {
     }
 }
 
-private func hostedLog(since: Date) throws -> [String] {
+/// 读系统日志是同步的，机器忙时一次十来秒：在主线程上读，同一进程里别的用例全停住，量耗时的就偶发红。
+@concurrent private func hostedLog(since: Date) async throws -> [String] {
     let store = try OSLogStore(scope: .currentProcessIdentifier)
     return try store.getEntries(at: store.position(date: since), matching: NSPredicate(format: "subsystem == %@ AND category == 'hosted'", AppIdentity.id))
         .map(\.composedMessage)

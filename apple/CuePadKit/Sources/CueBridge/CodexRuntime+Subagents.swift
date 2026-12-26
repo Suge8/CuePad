@@ -51,7 +51,7 @@ extension CodexRuntime {
         case ("agentMessage", false) where item["delivery"]?.string == "async":
             session.turns.facts.standingQuestion = Self.asyncQuestion(item["questions"])
         case ("contextCompaction", _):
-            session.turns.facts.compacting = started
+            session.turns.facts.compact(started)
         case ("subAgentActivity", true) where item["kind"]?.string == "started":
             guard let child = item["agentThreadId"]?.string else { return }
             spawned(child, path: item["agentPath"]?.string ?? "", in: session)

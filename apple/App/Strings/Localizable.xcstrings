@@ -13575,6 +13575,22 @@
         }
       }
     },
+    "已经在压缩上下文，这次没有再压" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already compacting context, so this one was skipped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经在压缩上下文，这次没有再压"
+          }
+        }
+      }
+    },
     "已置顶" : {
       "localizations" : {
         "en" : {
