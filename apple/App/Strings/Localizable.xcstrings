@@ -3605,22 +3605,6 @@
         }
       }
     },
-    "CuePad 答不了这类提问" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CuePad can’t answer this kind of question."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CuePad 答不了这类提问"
-          }
-        }
-      }
-    },
     "CuePad 答不了这类提问，只能让这个会话休眠" : {
       "localizations" : {
         "en" : {

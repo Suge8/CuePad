@@ -90,14 +90,12 @@ nonisolated struct ConfigShown: Equatable {
 struct Callout<Accessory: View>: View {
     let status: SessionShown.Status
     let text: String
-    var docked = false
     @ViewBuilder var accessory: Accessory
     @Environment(\.palette) private var palette
 
-    init(_ status: SessionShown.Status, text: String, docked: Bool = false, @ViewBuilder accessory: () -> Accessory) {
+    init(_ status: SessionShown.Status, text: String, @ViewBuilder accessory: () -> Accessory) {
         self.status = status
         self.text = text
-        self.docked = docked
         self.accessory = accessory()
     }
 
@@ -105,7 +103,7 @@ struct Callout<Accessory: View>: View {
     var body: some View {
         ScrollCap { ScrollView { content }.scrollBounceBehavior(.basedOnSize) }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(CalloutSurface(docked: docked))
+        .dockedPaper().containerShape(.rect(cornerRadius: Radius.field))
         .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
     }
 
@@ -138,20 +136,8 @@ struct ScrollCap: Layout {
 }
 
 extension Callout where Accessory == EmptyView {
-    init(_ status: SessionShown.Status, text: String, docked: Bool = false) {
-        self.init(status, text: text, docked: docked) { EmptyView() }
-    }
-}
-
-private struct CalloutSurface: ViewModifier {
-    let docked: Bool
-
-    func body(content: Content) -> some View {
-        if docked {
-            content.dockedPaper().containerShape(.rect(cornerRadius: Radius.field))
-        } else {
-            content.paper().containerShape(.rect(cornerRadius: Radius.card))
-        }
+    init(_ status: SessionShown.Status, text: String) {
+        self.init(status, text: text) { EmptyView() }
     }
 }
 

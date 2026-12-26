@@ -1,3 +1,4 @@
+import NaturalLanguage
 import SwiftUI
 
 extension Text {
@@ -6,6 +7,25 @@ extension Text {
     init(unwidowed text: String) { self = Text(verbatim: Widow.joined(text)).accessibilityLabel(text) }
 
     init(unwidowed dotted: Dotted) { self = Text(verbatim: Widow.joined(dotted.visible)).accessibilityLabel(dotted.spoken) }
+}
+
+extension Text {
+    /// 大字换行时不把一个词拆到两行（「怎」「么」）：词里的汉字粘在一起。英文词本来就不拆，命令里不会多出字符，可选中的字也能用。
+    init(wholeWords text: String) { self = Text(verbatim: WholeWords.joined(text)).accessibilityLabel(text) }
+}
+
+private nonisolated enum WholeWords {
+    static func joined(_ text: String) -> String {
+        let words = NLTokenizer(unit: .word)
+        words.string = text
+        var joined = "", end = text.startIndex
+        for word in words.tokens(for: text.startIndex..<text.endIndex) {
+            joined += text[end..<word.lowerBound]
+            joined += text[word].contains(where: \.isASCII) ? String(text[word]) : text[word].map(String.init).joined(separator: Widow.wordJoiner)
+            end = word.upperBound
+        }
+        return joined + text[end...]
+    }
 }
 
 private nonisolated enum Widow {
@@ -22,7 +42,7 @@ private nonisolated enum Widow {
 
     private static let shortClause = 5
     private static let noBreakSpace = "\u{00A0}"
-    private static let wordJoiner = "\u{2060}"
+    static let wordJoiner = "\u{2060}"
 
     private static func joinedWord(_ text: String) -> String {
         guard let space = text.lastIndex(of: " ") else { return text }

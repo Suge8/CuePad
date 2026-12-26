@@ -25,7 +25,7 @@ struct FailureDock: View {
 
     @ViewBuilder private func callout(_ failed: Failed) -> some View {
         if failed.status == .interrupted {
-            Callout(failed.status, text: String(localized: "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做"), docked: true)
+            Callout(failed.status, text: String(localized: "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做"))
         } else {
             failure(failed)
         }
@@ -36,19 +36,19 @@ struct FailureDock: View {
         let text = session.detail ?? String(localized: "Mac 没有说明原因")
         let rescue = SessionRescue.of(session)
         if case .usage(let url) = rescue {
-            Callout(status, text: text, docked: true) {
+            Callout(status, text: text) {
                 ActionRow {
                     Link("管理用量", destination: url).buttonStyle(ControlButtonStyle(kind: .primary))
                     handOver(session)
                 }
             }
         } else if rescue == .retry {
-            Callout(status, text: text, docked: true) {
+            Callout(status, text: text) {
                 Button { workspace.retry(session) } label: { Label("重试", icon: .retry) }
                     .buttonStyle(ControlButtonStyle(kind: .secondary))
             }
         } else if let menu = modelMenu(session) {
-            Callout(status, text: text, docked: true) {
+            Callout(status, text: text) {
                 ActionRow {
                     MenuButton(sections: menu.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "换个模型") {
                         Text("换个模型").modifier(ControlSurface(kind: .secondary))
@@ -57,7 +57,7 @@ struct FailureDock: View {
                 }
             }
         } else {
-            Callout(status, text: text, docked: true)
+            Callout(status, text: text)
         }
     }
 
