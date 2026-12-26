@@ -22,9 +22,8 @@ extension Workspace {
     func hasLivePage(_ session: UUID) -> Bool { !livePages(session).isEmpty }
 
     func liveButton(_ session: UUID) -> LiveButton? {
-        if showsLivePreview(session) { return .open(livePreviews[session]?.address) }
-        guard let first = livePages(session).first else { return nil }
-        return .closed(first)
+        if showsLivePreview(session), let preview = livePreviews[session] { return .open(preview.address) }
+        return livePages(session).first.map(LiveButton.closed)
     }
 
     func toggleLivePreview(of session: SessionRoute? = nil) {
@@ -38,13 +37,6 @@ extension Workspace {
         case .narrow:
             liveCover = opening ? route.id : nil
         }
-    }
-
-    /// 地址栏、空的地址输入里填的：认不出是地址时不动。
-    @discardableResult func typeLive(_ text: String, for session: UUID) -> Bool {
-        guard let url = LiveAddress.url(from: text), let sessionID = shownSessions.first(where: { $0.id == session })?.sessionID else { return false }
-        livePreviews.type(url, for: session, sessionID: sessionID)
-        return true
     }
 
     func pickElement() {

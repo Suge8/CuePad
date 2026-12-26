@@ -68,7 +68,8 @@ struct CardLinks {
 extension CardLinks {
   struct Repairs {
     var links: [UUID: Link] = [:]
-    var handoffs: [(task: UUID, step: UUID?)] = []
+    /// 挂着会话又有了子任务的：手上是哪一步（`home`），会话归它
+    var handoffs: [(task: UUID, home: UUID)] = []
   }
 
   func repairs(touching changed: Set<UUID>) -> Repairs {
@@ -108,8 +109,7 @@ extension CardLinks {
       if let parent = links[id]?.parent, tasks.contains(parent), links[id]?.isTask == true { steps[parent, default: []].append(id) }
     }
     for task in tasks.sorted(by: { $0.uuidString < $1.uuidString }) where links[task].map({ $0.hasSession }) == true {
-      guard let home = Self.leaf(among: steps[task] ?? [], links) else { continue }
-      repairs.handoffs.append((task, links[home]?.hasSession == true ? nil : home))
+      if let home = Self.leaf(among: steps[task] ?? [], links) { repairs.handoffs.append((task, home)) }
     }
   }
 

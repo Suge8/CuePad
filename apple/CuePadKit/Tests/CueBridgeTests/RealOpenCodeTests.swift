@@ -223,5 +223,27 @@ struct RealOpenCodeTests {
             }
         }
     }
+
+    /// 审查（12-27）：他在 CuePad 里给睡着的会话选了模型，又从 OpenCode 自己的终端用起它来。在干活就是醒了，以那边为准：
+    /// 仍当没醒的话，CuePad 里看不见它在干活，换不成模型时还会把那边正在跑的一轮停掉。
+    @Test func aSessionPutToWorkByAnotherClientIsAwakeWhateverModelIsStillPending() async throws {
+        try await withOpenCode { sandbox, _, bridge, runtime in
+            let id = try await runtime.open(in: sandbox.work, launchToken: "external", name: nil, model: nil, thinking: nil)
+            let ref = try #require(bridge.session(id: id)).sessionID
+            try await bridge.end(id)
+            bridge.hold([ref])
+            let log = ChangeLog(bridge), gate = sandbox.model.gate()
+            defer { gate.openForever() }
+            sandbox.model.on("EXTERNAL", .held(gate, then: .say("EXTERNAL-DONE")))
+            try await sandbox.api("POST", "/api/session/\(ref)/prompt", ["text": "EXTERNAL"])
+            try await eventually("看得见那边开工了") { bridge.awake(sessionID: ref)?.state.isWorking == true }
+            try await eventually("记库的那边也收到它出现") { log.changes.contains { if case .appeared(let s) = $0 { s.sessionID == ref } else { false } } }
+
+            let gone = SessionConfig(model: ModelKey(provider: openCodeTestModel.provider, id: "no-such-model"))
+            #expect(try await bridge.wake(ref, as: gone) { throw BridgeError.unsupported } == bridge.awake(sessionID: ref)?.id)
+            let active = try await sandbox.api("GET", "/api/session/active")["data"] as? [String: Any]
+            #expect(active?[ref] != nil, "那边正在跑的一轮被停掉了")
+        }
+    }
 }
 #endif

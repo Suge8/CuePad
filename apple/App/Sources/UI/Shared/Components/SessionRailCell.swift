@@ -32,7 +32,7 @@ struct SessionRailCell: View, Equatable {
         label
             .contentShape(.rect)
             .modifier(RailTarget(item: item, selected: selected, row: true, holds: false, indent: Self.indent, open: open))
-            .accessibilityLabel(live ? Text("\(spoken)，有活预览") : Text(verbatim: spoken))
+            .accessibilityLabel(live ? Text("\(spoken)，有预览") : Text(verbatim: spoken))
             .accessibilityValue(Dotted(item.shown.label, project?.shownName, item.session.agentMark, item.pulse.fullContext?.help.spoken).spoken)
             .help(Dotted(title, project?.shownName, item.shown.label, item.doing, item.session.agentMark).visible)
     }

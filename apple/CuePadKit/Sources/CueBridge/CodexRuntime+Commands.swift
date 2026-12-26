@@ -26,7 +26,7 @@ extension CodexRuntime {
     /// 以这句开新一轮（`HostedTurns.send`）：停下等这一轮真的中止了才回（`CodexDriver.interrupt`），
     /// 所以紧接着的 `turn/start` 开的是新一轮——它碰上还在跑的一轮会变成插话（压缩那一轮则拒收）。
     func deliver(_ input: [JSONValue], clientID: String, opener: TurnOpener?, to session: Tracked) async throws {
-        try await session.turns.send(opener: opener, stop: { [self] in try await interrupt(session) }) {
+        try await session.turns.send(opener: opener, opens: true, stop: { [self] in try await interrupt(session) }) {
             try await turnStart(session, input, options: ["clientUserMessageId": .string(clientID)])
         }
     }
@@ -95,7 +95,8 @@ extension CodexRuntime {
         }
         guard model != nil || thinking != nil || config.fast != nil else { return }
         let rpc = try control(session)
-        if models == nil { models = try await CodexModel.list(rpc) }
+        // 会话开着时才出的模型不在头一次问来的清单里：再问一次
+        if models == nil || model.map({ wanted in models?.contains { $0.id == wanted.id } != true }) == true { models = try await CodexModel.list(rpc) }
         let target = model?.id ?? bridge.session(id: id)?.model?.key.id
         let entry = models?.first { $0.id == target }
         if model != nil, entry == nil { throw BridgeError.unknownModel(.codex) }

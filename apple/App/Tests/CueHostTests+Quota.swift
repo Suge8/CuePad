@@ -161,11 +161,15 @@ extension CueHostTests {
     }
 
     @Test(arguments: [true, false])
-    func 会话叫醒的那一轮给过去处才卡在额度_不留给你不重开(done: Bool) async throws {
-        let rig = try await Rig(timing: { ($0.slowRestarts, $0.sayWait) = ([.seconds(3600)], 1) })
-        let store = rig.store
+    func 会话叫醒的那一轮给过去处才卡在额度_重试几遍与好了之后都不留给你不重开(done: Bool) async throws {
+        let rig = try await Rig(timing: { ($0.slowRestarts, $0.sayWait) = ([.seconds(60)], 1) })
+        let store = rig.store, given = Mutex(false), refused = Mutex(0), open = Mutex(false)
         rig.model.server.on({ $0.prompt.contains("醒来：会话有动静") }) { request in
-            guard request.step == 0 else { return .fail("You have hit your usage limit.") }
+            if open.withLock({ $0 }) { return .say("") }
+            guard request.step == 0, given.withLock({ defer { $0 = true }; return !$0 }) else {
+                refused.withLock { $0 += 1 }
+                return .fail("You have hit your usage limit.")
+            }
             return .call("task", done ? ["action": "done", "task": "远处的活", "evidence": ["测试全过"]] : ["action": "say", "task": "远处的活", "text": "接着做下一步"])
         }
         let task = try await store.createTask("远处的活", in: try #require(try await store.projects().first { $0.name == "演示" }).id).id
@@ -176,11 +180,24 @@ extension CueHostTests {
         try await mac.update(sessionID: "far", state: .settled)
         try await rig.answered("far")
         let keeper = try #require(rig.services.cue.keeper)
-        try await eventually("卡在额度上") { keeper.snapshot.state == .stalled }
-        try await rig.reconciled()
-        #expect(try await store.card(task)?.status == (done ? .done : .inProgress))
-        #expect(try await store.cueState()?.left.isEmpty == true, "Cue 已给了去处，又留给你")
-        #expect(try await store.sessionState("far")?.notify == nil)
+        func untouched() async throws {
+            try await rig.reconciled()
+            #expect(try await store.card(task)?.status == (done ? .done : .inProgress))
+            #expect(try await store.cueState()?.left.isEmpty == true, "Cue 已给了去处，又留给你")
+            #expect(try await store.sessionState("far")?.notify == nil)
+        }
+        try await eventually("卡在额度上") { refused.withLock { $0 } == 1 && keeper.snapshot.turn == nil }
+        try await untouched()
+        for _ in 0..<2 {
+            rig.skipBackoff()
+            try await untouched()
+        }
+        open.withLock { $0 = true }
+        try await eventually("Cue 好了") {
+            rig.skipBackoff()
+            return keeper.snapshot.state == .idle
+        }
+        try await untouched()
         await rig.stop()
     }
 

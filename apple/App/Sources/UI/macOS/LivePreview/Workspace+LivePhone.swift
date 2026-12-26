@@ -73,7 +73,7 @@ extension Workspace {
             do {
                 try await services.liveSignaling?.sendVoice(.live(signal: answer), session: phone.channel, to: key.phone)
             } catch {
-                AppServices.log.notice("活预览答手机没发出去：\(String(describing: error), privacy: .public)")
+                AppServices.log.notice("预览答手机没发出去：\(String(describing: error), privacy: .public)")
             }
         }
     }
@@ -86,7 +86,7 @@ extension Workspace {
         liveFill = nil
         overlay = nil
         openSession(state.id, sessionID: sessionID)
-        if hasLivePage(state.id) { openLivePreview(state) }
+        if !showsLivePreview(state.id) { toggleLivePreview(of: SessionRoute(id: state.id, sessionID: sessionID)) }
         services.windowShell?.show(overOthers: true)
         guard showsLivePreview(state.id) else { return services.windowShell?.restoreFrame() ?? () }
         liveFill = LiveFill(session: state.id, own: own, remote: true)
@@ -111,7 +111,7 @@ extension Workspace {
                 self?.syncLiveDoor()
                 return self?.liveServer?.port
             } catch {
-                AppServices.log.error("活预览的隧道口开不了：\(String(describing: error), privacy: .public)")
+                AppServices.log.error("预览的隧道口开不了：\(String(describing: error), privacy: .public)")
                 return nil
             }
         }
@@ -147,7 +147,7 @@ extension Workspace {
             return .refused
         }
         guard let target else {
-            AppServices.log.notice("活预览的隧道没放行 \(host, privacy: .public):\(request.port)：不是这个会话的口")
+            AppServices.log.notice("预览的隧道没放行 \(host, privacy: .public):\(request.port)：不是这个会话的口")
             return .refused
         }
         return .open(host: target, port: request.port)

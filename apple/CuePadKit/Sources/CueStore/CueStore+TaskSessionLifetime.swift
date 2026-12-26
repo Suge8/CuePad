@@ -6,7 +6,7 @@ import Foundation
 /// Mac 领取随任务休眠的请求时再判一次，判不过就作罢（删掉这条），不记失败。
 extension CueStore {
   enum SessionNeed: Equatable {
-    /// 手上有没做完的事（或同一件事的下一步、为它开的那件马上要接着用它）：留着，正要的随任务休眠作罢。
+    /// 手上有没做完的事（或同一件事的下一步马上要接着用它、为它开的那张卡同步到了就挂上它）：留着，正要的随任务休眠作罢。
     case keep
     /// 手上没有事、要宿主补一件（规则 2）：从没挂过任务的，与最近那件被解绑、它还在用的。正要的随任务休眠作罢。
     case fill
@@ -67,11 +67,9 @@ extension CueStore {
       return try busy(session) || asksHim ? .wait : .sleep
     }
     let work = try openWork(of: [id])
-    if work.keeping.contains(id) { return .keep }
+    if try work.keeping.contains(id) || awaitsLaunchCard(session) { return .keep }
     let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0) }
-    if let owner, owner.piSessionID == nil, try db.first("SELECT 1 FROM cards WHERE id = ? AND \(Self.taskOpen)", [owner.id], { _ in true }) != nil,
-      try launchingLeaves([owner.id]).isEmpty { return .keep }
     let held = bound + [owner].compactMap(\.self)
     guard try held.compactMap(\.parentID).allSatisfy({ try find(Card.self, $0) != nil }) else { return .wait }
     for topID in Set(try held.map { try top(of: $0.id) }) {
@@ -83,12 +81,19 @@ extension CueStore {
     }
     let departure = try departure(of: session)
     switch departure {
+    case nil where try !begun(session): return try busy(session) ? .wait : .sleep
     case nil, .unbound:
       if departure != nil, try !inUse(session) { return .sleep }
       // 只在 `tidyTasks` 不会收的时候补，否则两边来回：没别的没做完的事挂着它（正在开新会话的也算），且它自成一件事
       return try work.any.isEmpty && db.first("SELECT \(Self.sessionOwnsItself("?1"))", [id]) { $0.int(0) == 1 } == true ? .fill : .wait
     case .done, .away: return try busy(session) ? .wait : .sleep
     }
+  }
+
+  /// 它在这个进程里开出来（新会话、`/new`、`/clone`），或开过一轮。不是的：旧会话被叫醒只为改名、跑一条命令，没人让它干活，看板上不该冒出一件事。
+  private func begun(_ session: SessionState) throws -> Bool {
+    guard let process = try process(of: session.sessionID) else { return true }
+    return max(session.createdAt, session.turnStartedAt ?? .distantPast) >= process.startDate
   }
 
   /// 这几条会话里手上有没做完的事的（`any`），与要为它留着的（`keeping`：正另开会话去做的那件马上离开，不算）。
@@ -174,7 +179,7 @@ extension CueStore {
     try select(
       DeliveryRequest.self,
       where: """
-        ((targetRef = ?1 AND mode IN (\(sqlList(DeliveryMode.spoken))))
+        ((targetRef = ?1 AND mode IN (\(sqlList(DeliveryMode.occupying))))
             OR (mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchToken("deliveryRequests")) = ?2))
           AND (status IN (\(DeliveryStatus.openSQL))
             OR (status IN (\(sqlList([DeliveryStatus.succeeded, .unconfirmed]))) AND completedAt >= ?3))
@@ -269,7 +274,7 @@ extension CueStore {
       SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND id IN (\(Self.subtree(from: "SELECT ?1")))
         AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.piSessionID = cards.piSessionID AND \(Self.taskOpen) AND c.id NOT IN (\(Self.subtree(from: "SELECT ?1"))))
         AND NOT EXISTS (
-          SELECT 1 FROM deliveryRequests r WHERE r.targetRef = cards.piSessionID AND r.mode IN (\(sqlList(DeliveryMode.spoken))) AND r.status IN (\(DeliveryStatus.openSQL)))
+          SELECT 1 FROM deliveryRequests r WHERE r.targetRef = cards.piSessionID AND r.mode IN (\(sqlList(DeliveryMode.occupying))) AND r.status IN (\(DeliveryStatus.openSQL)))
       """, [top.id]) { $0.text(0) }
     return try sessionStates(sessions).values.filter(\.canEnd).sorted { $0.sessionID < $1.sessionID }
   }

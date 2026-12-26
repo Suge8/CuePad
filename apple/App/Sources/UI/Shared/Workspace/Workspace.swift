@@ -61,7 +61,7 @@ final class Workspace {
     }
     /// 从 `navigation` 单记一份，换了才写：看板的每张卡、藏着的每一页都读它，现算的话切一次页它们全跟着重算
     private(set) var layout: Layout
-    /// 上一次宽窄互换时两边各是什么样：哪一边都装不下另一边的全部（宽屏一排里页与会话同屏、几条灵感、活预览；窄屏每格各一摞），
+    /// 上一次宽窄互换时两边各是什么样：哪一边都装不下另一边的全部（宽屏一排里页与会话同屏、几条灵感、预览；窄屏每格各一摞），
     /// 原样换回去时照它摆回，不从这一边重新推；这一边动过导航就不认了。
     @ObservationIgnored var layoutPair: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
     var projectForm: ProjectFormRequest?
@@ -254,23 +254,26 @@ final class Workspace {
     @ObservationIgnored var soundedNotice: UUID?
     @ObservationIgnored weak var undoManager: UndoManager?
 
-    #if os(iOS)
-    /// 旧版存下的宽屏布局里可能有搜索那一页；宽屏的搜索现在是面板（`searching`），读回时去掉。
-    private static func withoutSearchPane(_ navigation: Navigation) -> Navigation {
-        guard case .wide(var state) = navigation, state.panes.contains(.page(.search)) else { return navigation }
-        let kept = state.panes.filter { $0 != .page(.search) }
-        state.panes = kept.isEmpty ? [WideNavigation.empty] : kept
+    /// 重开时摆回的导航，只摆有东西可看的块：旧版存下的搜索页去掉（宽屏的搜索现在是面板，`searching`）；开着的预览只有 Mac 照记下的地址
+    /// 接着载入（`LivePreviews.restore`），iPhone、iPad 上有哪些页面要等 Mac 答复，先收起，页头的钮随答复亮起。
+    private static func restored(_ saved: SavedLayout) -> Navigation {
+        guard case .wide(var state) = saved.navigation else { return saved.navigation }
+        #if os(macOS)
+        let previews = saved.preview != nil
+        #else
+        let previews = false
+        #endif
+        state.panes.removeAll { $0 == .page(.search) || $0.previewed != nil && !previews }
         return .wide(state)
     }
-    #endif
 
     init(services: AppServices) {
         self.services = services
         let saved = services.settings.layout
         #if os(macOS)
-        let navigation = saved?.navigation ?? .wide(WideNavigation())
+        let navigation = saved.map(Self.restored) ?? .wide(WideNavigation())
         #else
-        let navigation = (saved?.navigation).map(Self.withoutSearchPane) ?? .narrow(NarrowNavigation())
+        let navigation = saved.map(Self.restored) ?? .narrow(NarrowNavigation())
         #endif
         (self.navigation, layout) = (navigation, navigation.layout)
         paneShares = saved?.shares ?? WideMetrics.Shares()
@@ -279,6 +282,9 @@ final class Workspace {
         #if os(macOS)
         sessionProjects = SessionProjects(services: services)
         livePreviews = LivePreviews()
+        if case .wide(let state) = navigation, let open = state.sessions.first(where: { $0.id == state.preview }), let sessionID = open.sessionID, let target = saved?.preview {
+            livePreviews.restore(target, for: open.id, sessionID: sessionID)
+        }
         #else
         livePreviews = LivePreviews(remote: services.liveRemote)
         #endif
@@ -293,7 +299,11 @@ final class Workspace {
         }
     }
 
-    func saveLayout() { services.settings.layout = SavedLayout(navigation: navigation, shares: paneShares) }
+    func saveLayout() {
+        var saved = SavedLayout(navigation: navigation, shares: paneShares)
+        if case .wide(let state) = navigation { saved.preview = state.preview.flatMap { livePreviews[$0]?.target } }
+        services.settings.layout = saved
+    }
 
     #if os(macOS)
     var mountedPages: [Route] {

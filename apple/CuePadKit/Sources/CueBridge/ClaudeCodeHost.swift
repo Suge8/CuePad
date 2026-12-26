@@ -267,6 +267,7 @@ final class ClaudeHostedSession: SessionLink {
         case "task_started":
             // 后台跑的命令（`local_bash`）也报成任务，不是子代理
             guard let task = message["task_id"]?.string, message["task_type"]?.string == "local_agent" else { return }
+            working()
             turns.facts.runSubagent(task, name: message["description"]?.string ?? "", role: message["subagent_type"]?.string ?? "", at: now)
         case "task_updated":
             if let task = message["task_id"]?.string, let end = message["patch"]?["end_time"]?.number { tasks.ended(task, at: end) }
@@ -331,6 +332,13 @@ final class ClaudeHostedSession: SessionLink {
 
         var since: Date? { if case .retrying(_, let since, _) = self { since } else { nil } }
         func awaits(_ command: String?) -> Bool { if case .retrying(let uuid, _, _) = self { command == uuid } else { false } }
+    }
+
+    /// 模型真的干起活了：主会话开始回话，或斜杠命令派给了子代理（`context: fork`，它做完才报 completed）。交出去的那句从这里起算收下、
+    /// 算它开了这一轮。只请求过模型不算：没登录、额度用完时也报 requesting，随后拒收（2.1.332 实测）。
+    func working() {
+        turns.asked()
+        deliveries.replying()
     }
 
     func publish(at now: Date) {

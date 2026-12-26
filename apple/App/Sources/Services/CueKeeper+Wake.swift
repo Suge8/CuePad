@@ -40,7 +40,7 @@ extension CueKeeper {
         guard try await hand(sent, images: images, id: sending, delivering: delivering) else { return false }
         var turn = Turn(
             answersYou: wake == .message || !shift.taken.isEmpty, round: beginRound(wake, sent: [sent], at: now),
-            selfStarted: wake == .message ? nil : wake, delivered: shift.taken, mark: mark, stops: Self.stops(in: wake, changes))
+            selfStarted: wake == .message ? nil : wake, delivered: shift.taken, mark: mark, stops: wake.isSessionActivity ? changes.compactMap(\.stop) : [])
         Self.log.notice("Cue 醒来：\(String(describing: wake).prefix(60), privacy: .public)，回复写成 \(turn.author.rawValue, privacy: .public)")
         if !turn.answersYou {
             do {
@@ -78,12 +78,6 @@ extension CueKeeper {
             await broke(ShownText("发不进去：\(ShownText(error).embedded)"))
             return false
         }
-    }
-
-    private static func stops(in wake: CueWake, _ due: [CueChange]) -> [CueLeft] {
-        guard case .sessionActivity = wake else { return [] }
-        return due.filter { [.settled, .waitingForUser, .failed].contains($0.kind) }
-            .compactMap { $0.session.map(CueLeft.init(stopOf:)) }
     }
 
     /// 这次醒来要先开新会话（换新，唯一规则；只在一次醒来开始时判断，不在一轮中途换）：上下文到了换新线，或距上一次模型请求超过提示缓存的时长（缓存已过期，接着用要把整段原价重写；

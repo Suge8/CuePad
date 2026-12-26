@@ -13,6 +13,10 @@ nonisolated struct FigureLive: Equatable {
     var since: Date?
     /// 此刻这一步从什么时候开始
     var stepSince: Date?
+    /// 角色旁说不说在跑的那一步：过程展开着时由列表那行说；歇下来了就没有在跑的
+    var saysStep = true
+
+    var step: (detail: String?, since: Date?) { saysStep || pose != .tool ? (detail, stepSince) : (nil, nil) }
 }
 
 extension FigureLive {
@@ -183,8 +187,13 @@ struct LiveFigure: View {
         case (.lingering, let next?):
             shownAt = .now
             stage = .here(next)
-        case (.here(let last), nil):
+        case (.here(var last), nil):
+            last.saysStep = false
             stage = .lingering(last)
+        case (.here(var shown), let next?) where shown.saysStep != next.saysStep:
+            // 过程是他点开、收起的：命令当场让给列表、当场回来，不等 `dwell`
+            shown.saysStep = next.saysStep
+            stage = .here(shown)
         default:
             break
         }
@@ -230,7 +239,8 @@ private struct FigureStatus: View {
     }
 
     private func status(_ palette: Palette) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.hair) {
+        let step = live.step
+        return VStack(alignment: .leading, spacing: Spacing.hair) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 DoingLine(text: live.verb).font(Typography.bodyStrong).lineLimit(1)
                 Text(timerInterval: since...Date.distantFuture, countsDown: false)
@@ -240,15 +250,16 @@ private struct FigureStatus: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 ZStack(alignment: .leading) {
                     Text(verbatim: " ").hidden()
-                    if let detail = live.detail { DecodingText(text: detail).lineLimit(1).truncationMode(.middle) }
+                    if let detail = step.detail { DecodingText(text: detail).lineLimit(1).truncationMode(.middle).transition(.opacity) }
                 }
                 .font(Typography.codeNote)
-                if let step = live.stepSince { StepLasting(since: step).font(Typography.caption).fixedSize() }
+                if let since = step.since { StepLasting(since: since).font(Typography.caption).fixedSize().transition(.opacity) }
             }
             .foregroundStyle(palette.ink3)
+            .animation(Motion.fade, value: step.detail == nil)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([live.verb, live.detail, helpers?.summary.spoken].compactMap(\.self).joined(separator: " "))
+        .accessibilityLabel([live.verb, step.detail, helpers?.summary.spoken].compactMap(\.self).joined(separator: " "))
     }
 }
 

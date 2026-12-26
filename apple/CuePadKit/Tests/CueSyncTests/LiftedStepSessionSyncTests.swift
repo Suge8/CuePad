@@ -1,4 +1,5 @@
-import CueStore
+import CloudKit
+@testable import CueStore
 import CueTestSupport
 import Foundation
 import Testing
@@ -38,6 +39,98 @@ import Testing
       #expect(try await rig.store.card(step.id)?.parentID == nil, "\(name)：那一步不在上层")
     }
     #expect(owners[0] == owners[1], "两台认的会话归属不同：\(owners)；手机加一步时会话交给了它：\(handed == "s1")")
+  }
+
+  /// 手机点开始、随即加了一步：开工请求、卡、那一步以任意先后到 Mac，会话在请求到了之后的任一刻登记。会话都归那一步，两台一样，不多出空任务。
+  @Test(arguments: [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], [1, 2, 3])
+  func 手机开工后加了一步_三样以任意先后到_会话都归那一步(order: [Int], registersAfter: Int) async throws {
+    guard let position = order.firstIndex(of: 0), position < registersAfter else { return }
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    let task = try await phone.store.createTask("修登录")
+    try await devices.sync()
+    let start = try await phone.store.requestLaunch(LaunchRequest(project: Project.defaultID, prompt: nil, token: "t"), title: "x", on: "mac", card: task.id)
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    var records: [CKRecord] = []
+    for lane in Lane.allCases {
+      let batch = try await phone.coordinator.nextBatch(lane, limit: .max)
+      records += batch.saves
+      _ = await phone.coordinator.sent(await devices.cloud.upload(saving: batch.saves, deleting: batch.deletes), for: batch)
+    }
+    let ids = [start.id, task.id, step.id].map { $0.uuidString.lowercased() }
+    for (arrived, index) in order.enumerated() {
+      try await mac.coordinator.pulled([try #require(records.first { $0.recordID.recordName == ids[index] })], [])
+      if arrived + 1 == registersAfter { try await recorder.update(sessionID: "x", state: .thinking, title: "x", launchToken: "t", hosted: true) }
+    }
+    try await devices.sync()
+    func open(_ rig: Rig) async throws -> [Card] { try await rig.store.tasks(.todo, .inProgress).flatMap(\.tasks) }
+    let settled = try await [open(mac), open(phone)]
+    for tasks in settled {
+      #expect(tasks.map(\.id) == [task.id, step.id], "多出一件空任务：\(tasks.map(\.body))")
+      #expect(tasks.map(\.piSessionID) == [nil, "x"] && tasks.allSatisfy { $0.status == .inProgress })
+    }
+    #expect(settled[0] == settled[1], "两台不同")
+    try await devices.sync()
+    let again = try await [open(mac), open(phone)]
+    #expect(again == settled, "静止之后又改写")
+  }
+
+  /// 审查（12-26）：手机点开始、加一步、又给那一步另开会话；Mac 先登记上任务的那条，那一步和它自己的开工请求才到。
+  @Test func 任务的会话先登记上_正另开会话的那一步才到_那一步归自己开的那条() async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    let task = try await phone.store.createTask("修登录")
+    try await recorder.update(sessionID: "old", state: .settled, title: "旧会话", hosted: true)
+    try await devices.sync()
+    try await phone.store.bindSession("old", to: task.id)
+    try await phone.store.unbindSession(from: task.id)
+    func launch(_ id: String, _ card: UUID) async throws {
+      _ = try await phone.store.requestLaunch(LaunchRequest(project: Project.defaultID, prompt: nil, token: id), title: id, on: "mac", card: card)
+    }
+    try await launch("x", task.id)
+    try await devices.sync()
+    let step = try await phone.store.createTask("先复现", under: task.id)
+    try await launch("y", step.id)
+    try await recorder.update(sessionID: "x", state: .thinking, title: "x", launchToken: "x", hosted: true)
+    #expect(try await mac.store.card(task.id)?.piSessionID == "x", "前提：任务的会话先登记上")
+    try await devices.sync()
+    try await recorder.update(sessionID: "y", state: .thinking, title: "y", launchToken: "y", hosted: true)
+    try await devices.sync()
+    try await devices.sync()
+    #expect(try await [mac.store.card(step.id)?.piSessionID, phone.store.card(step.id)?.piSessionID] == ["y", "y"])
+  }
+
+  /// 审查（12-27）：一台上把有自己会话的卡拖成手上那一步，任务的会话自成一件事，又去做完了别的，之后还改过那一步的字；
+  /// 另一台晚收到那一步，把同一次交接又做了一遍。
+  /// 会话的去向仍是它做完的那件：不多补一件，停下就休眠。
+  @Test(arguments: [false, true]) func 另一台晚收到拖来的那一步_不盖过会话后来做完的那件(hostLate: Bool) async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    let (acting, late) = hostLate ? (phone, mac) : (mac, phone)
+    let task = try await mac.store.createTask("部署"), step = try await mac.store.createTask("检查权限")
+    for (id, card) in [("x", task), ("y", step)] {
+      try await recorder.update(sessionID: id, state: .thinking, title: id, hosted: true)
+      try await mac.store.bindSession(id, to: card.id)
+    }
+    try await devices.sync()
+    await nextMillisecond()
+    try await acting.store.moveCard(step.id, to: .under(task.id), after: nil)
+    let next = try await acting.store.createTask("整理说明")
+    try await acting.store.bindSession("x", to: next.id)
+    await nextMillisecond()
+    try await acting.store.setStatus(next.id, .done)
+    await nextMillisecond()
+    try await acting.store.updateCard(step.id) { $0.body = "检查线上权限" }
+    var records: [CKRecord] = []
+    for lane in Lane.allCases {
+      let batch = try await acting.coordinator.nextBatch(lane, limit: .max)
+      records += batch.saves
+      _ = await acting.coordinator.sent(await devices.cloud.upload(saving: batch.saves, deleting: batch.deletes), for: batch)
+    }
+    await nextMillisecond()
+    try await late.coordinator.pulled(records.filter { $0.recordID == acting.recordID(step.id) }, [])
+    #expect(try await late.store.card(task.id)?.piSessionID == nil, "前提：又交接了一遍")
+    for _ in 0..<2 { try await devices.sync() }
+    #expect(try await devices.openTasks(of: "x", on: mac).isEmpty)
+    try await recorder.update(sessionID: "x", state: .settled)
+    #expect(try await mac.store.deliveryRequests(toSession: "x").contains { $0.mode == .known(.end) && $0.isOpen })
   }
 
   /// 审查 review-sync 第十一轮：宿主收空任务时手机正在它下面加一步（规则收口后那一步提到上层，不再救回那件）。那一步带着会话（加一步时会话交给了它），
@@ -148,6 +241,7 @@ import Testing
     if order != "Mac 先修" { try await devices.push(mac) }
     if order != "手机先修" { try await devices.pull(mac) }
     if order == "Mac 先修" { try await devices.push(mac) }
+    await nextMillisecond()
     try await devices.pull(phone)
     let handedByOldPhone = oldPhone && order != "Mac 先修"
     if handedByOldPhone {
@@ -162,6 +256,8 @@ import Testing
         UPDATE cards SET piSessionID = NULL, sessionBindingRevision = NULL, modifiedAt = \(Int64((untouched.timeIntervalSince1970 * 1000).rounded()))
           WHERE id = '\(last.uuidString.lowercased())'
         """)
+      // 裸连接的写入不发变更通知：照收到别的进程的通知那样记一笔。否则推不推得出去，要看手机自己上一次写入的通知到得早晚
+      await phone.store.syncChanged(nil, in: [.cards], urgent: false)
     }
 
     func cards() async throws -> [[Card]] {

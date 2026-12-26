@@ -15,6 +15,7 @@ extension ConfigControls {
 }
 
 nonisolated struct AgentModelChoice: Equatable, Sendable {
+    var host: String?
     let agents: [MacAgent]
     let agent: AgentKind?
     let model: ModelKey?
@@ -36,7 +37,7 @@ nonisolated struct AgentModelChoice: Equatable, Sendable {
     var launchFast: Bool { fast && current?.supportsFast == true }
 
     @MainActor func menu(choose: @escaping (ModelKey?) -> Void) -> ModelMenu {
-        ModelMenu(models: brain?.models ?? [], defaultModel: brain?.model, current: current?.key) { option in
+        ModelMenu(models: brain?.models ?? [], defaultModel: brain?.model, current: current?.key, host: host, agent: agent) { option in
             choose(option.key == brain?.model ? nil : option.key)
         }
     }

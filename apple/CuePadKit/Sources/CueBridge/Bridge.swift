@@ -42,6 +42,9 @@ public final class Bridge {
 
     public func session(sessionID: String) -> Session? { slot(sessionID: sessionID)?.session }
 
+    /// 醒着的：他睡着时选的设置还没换上的不算（`wake`）
+    public func awake(sessionID: String) -> Session? { session(sessionID: sessionID).flatMap { $0.waking ? nil : $0 } }
+
     public func slot(sessionID: String) -> Slot? { slots.first { $0.sessionID == sessionID } }
 
     public func session(id: Session.ID) -> Session? { slots.first { $0.id == id }?.session }
@@ -55,8 +58,10 @@ public final class Bridge {
     @ObservationIgnored var idleTimers: [Session.ID: Task<Void, Never>] = [:]
     /// 已经请它退出的托管会话：同一个只请一次（Pi 收尾中再收到一次 SIGTERM 会跳过收尾直接退出）
     @ObservationIgnored var releasing: Set<Session.ID> = []
+    /// 他睡着时选的设置还没换上的会话（`CueStore.wakeConfig`）：进程不管怎么来的，换上之前都不算醒（`wake`）
+    @ObservationIgnored var waking: Set<String> = []
     @ObservationIgnored let turns = SessionGate()
-    @ObservationIgnored private var subscribers: [UUID: AsyncStream<SessionChange>.Continuation] = [:]
+    @ObservationIgnored private var subscribers: [UUID: (waking: Bool, sink: AsyncStream<SessionChange>.Continuation)] = [:]
 
     public init(
         socketDirectory: URL = PiPaths().socketDirectory, paths: AgentPaths? = nil, hostedIdle: Duration = AgentTimeouts.hostedIdle, timing: Timing = .system
@@ -77,14 +82,18 @@ public final class Bridge {
         for timer in idleTimers.values { timer.cancel() }
         idleTimers = [:]
         kept = []
-        for continuation in subscribers.values { continuation.finish() }
+        for subscriber in subscribers.values { subscriber.sink.finish() }
         subscribers = [:]
     }
 
-    public func changes() -> AsyncStream<SessionChange> {
+    /// 还不算醒的会话不在内：换好设置那一刻才出现。
+    public func changes() -> AsyncStream<SessionChange> { subscribe(waking: false) }
+
+    /// `waking`：连还不算醒的也要，只给起它、收它的那两处。
+    func subscribe(waking: Bool) -> AsyncStream<SessionChange> {
         let id = UUID()
         return AsyncStream { continuation in
-            subscribers[id] = continuation
+            subscribers[id] = (waking, continuation)
             continuation.onTermination = { [weak self] _ in
                 Task { @MainActor in self?.subscribers[id] = nil }
             }
@@ -92,7 +101,7 @@ public final class Bridge {
     }
 
     func emit(_ change: SessionChange) {
-        for continuation in subscribers.values { continuation.yield(change) }
+        for subscriber in subscribers.values where subscriber.waking || !change.waking { subscriber.sink.yield(change) }
         reviewHosted()
     }
 }
@@ -148,7 +157,7 @@ extension Bridge {
 
     private func endInstance(_ id: Session.ID) async throws {
         let link = try control(id)
-        let changes = changes()
+        let changes = subscribe(waking: true)
         try await link.end(id)
         try await withDeadline(AgentTimeouts.end, timing: timing, orThrow: BridgeError.notEnded) {
             for await change in changes {

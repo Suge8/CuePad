@@ -156,6 +156,7 @@ extension MacSyncTests {
             try await store.writeTranscript(SessionTranscript(
                 sessionID: "s1", messages: [said], recap: Recap(lastPrompt: "发版", lastReply: "发好了", answeredAt: turn.addingTimeInterval(60))))
             try await services.stateRecorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: turn.addingTimeInterval(60), busySince: nil))
+            try await store.leaveToYou("s1")
         }
         try services.reconcileLaunch()
         let mark = try await store.lastWrite()

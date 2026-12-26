@@ -4,13 +4,16 @@ public struct SessionBindingRevision: Equatable, Sendable, StoredJSON, Comparabl
   let generation: Int
   let explicit: Bool
   let id: UUID
+  /// 什么时候改的（绑、解绑、拖回待办、带着卡说话）；旧版本写的没有
+  let at: Date?
   var fulfilled: Bool
   /// 请求的话里带着的是卡上正文的哪一版（`Card.version(leading:)`），没带着就没有
   var handed: String?
 
-  init(after previous: Self?, explicit: Bool) {
+  init(after previous: Self?, explicit: Bool, at: Date) {
     generation = (previous?.generation ?? 0) + 1
     self.explicit = explicit
+    self.at = at
     id = UUID()
     fulfilled = explicit
   }
@@ -26,8 +29,9 @@ public struct SessionBindingRevision: Equatable, Sendable, StoredJSON, Comparabl
 extension CueStore {
   func reviseSessionBinding(_ card: UUID, explicit: Bool) throws -> SessionBindingRevision {
     let previous = try find(Card.self, card)?.sessionBindingRevision
-    let revision = SessionBindingRevision(after: previous, explicit: explicit)
-    try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, stamp, card])
+    let now = stamp
+    let revision = SessionBindingRevision(after: previous, explicit: explicit, at: now)
+    try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, now, card])
     return revision
   }
 
@@ -39,10 +43,21 @@ extension CueStore {
     guard let id = request.cardID, let revision = request.sessionBindingRevision else { return .settled }
     guard let card = try find(Card.self, id) else { return .awaitingCard }
     guard card.deletedAt == nil else { return .settled }
-    if card.isTask, try homeLeaf(id) != id { return .settled }
+    // 请求写下之后有了子任务：先挂到任务上，再由 `settle` 交给手上那一步。那一步有自己的会话、或他在它上面明说过解了绑的，各归各的
+    if card.isTask, let home = try find(Card.self, homeLeaf(id)), home.id != id,
+      try hasSessionOfItsOwn(home) || home.sessionBindingRevision?.explicit == true { return .settled }
     guard let current = card.sessionBindingRevision else { return .awaitingCard }
     if current.id == revision.id { return current.fulfilled ? .settled : .applicable }
     return current > revision ? .settled : .awaitingCard
+  }
+
+  /// 这张卡已有会话，或正有请求要给它：此刻这一版绑定还没兑现，写下这一版的那条请求也没有失败。
+  func hasSessionOfItsOwn(_ card: Card) throws -> Bool {
+    if card.piSessionID != nil { return true }
+    guard card.sessionBindingRevision?.fulfilled == false else { return false }
+    return try db.first(
+      "SELECT 1 FROM deliveryRequests WHERE cardID = ? AND status != '\(DeliveryStatus.failed.rawValue)' AND \(Self.bindingCurrent("deliveryRequests"))", [card.id]
+    ) { _ in true } ?? false
   }
 
   func acceptsSessionBinding(_ request: DeliveryRequest) throws -> Bool {

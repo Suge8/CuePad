@@ -2,7 +2,7 @@ import CueStore
 import Foundation
 import Observation
 
-/// 每个会话的活预览走到了哪一步（`Workspace.livePreviews`），Mac 与手机、iPad 同一份；换不换地址只经 `Target.move`。
+/// 每个会话的预览走到了哪一步（`Workspace.livePreviews`），Mac 与手机、iPad 同一份；换不换地址只经 `Target.move`。
 /// Mac 上一个会话的页面来自三处：认出的服务（`Entry.found`）、Agent 发来的（`cuepad live`）、你填的。手机、iPad 上有哪些页面看 Mac 的答复（`LiveRemote`）。
 @Observable
 final class LivePreviews {
@@ -23,7 +23,7 @@ final class LivePreviews {
     }
 
     private(set) var entries: [UUID: Entry] = [:]
-    /// 活预览面板上次多大：新建的网页视图先照它排，开进面板前 Agent 用到的就是打开后的样子。
+    /// 预览面板上次多大：新建的网页视图先照它排，开进面板前 Agent 用到的就是打开后的样子。
     @ObservationIgnored var paneSize = CGSize(width: 800, height: 900)
     @ObservationIgnored private var watching: [UUID: Task<Void, Never>] = [:]
     #if os(iOS)
@@ -59,9 +59,9 @@ final class LivePreviews {
         #endif
     }
 
-    /// 要开在面板里：照规则换到该看的地址，没有网页视图就建一个。返回开不开得了：Mac 上没有地址也开（空的地址输入），手机、iPad 上 Mac 没答有页面就不开。
+    /// 要开在面板里：照规则换到该看的地址，没有网页视图就建一个。返回开不开得了：没有页面可看就不开（手机、iPad 上有没有听 Mac 的答复）。
     func show(_ id: UUID, sessionID: String?) -> Bool {
-        guard let sessionID else { return Self.typesAddress }
+        guard let sessionID else { return false }
         #if os(macOS)
         let entry = entries[id] ?? Entry()
         switch entry.stage {
@@ -72,7 +72,8 @@ final class LivePreviews {
             entries[id]?.stage = .loaded(preview, held: nil)
         case .pending(let target): load(id, sessionID, target)
         case .found:
-            if case .go(let target) = LivePreview.Target.move(from: nil, showing: false, sent: nil, found: entry.found, pages: entry.found) { load(id, sessionID, target) }
+            guard case .go(let target) = LivePreview.Target.move(from: nil, showing: false, sent: nil, found: entry.found, pages: entry.found) else { return false }
+            load(id, sessionID, target)
         }
         return true
         #else
@@ -87,19 +88,13 @@ final class LivePreviews {
         #endif
     }
 
-    #if os(macOS)
-    static let typesAddress = true
-    #else
-    static let typesAddress = false
-    #endif
+    /// 你在地址栏里填的。
+    func type(_ url: URL, for id: UUID) { self[id]?.retarget(.init(url: url, source: .typed)) }
 
-    /// 你在地址栏或空的地址输入里填的。
-    @discardableResult func type(_ url: URL, for id: UUID, sessionID: String) -> LivePreview {
-        let target = LivePreview.Target(url: url, source: .typed)
-        guard let preview = self[id] else { return load(id, sessionID, target) }
-        preview.retarget(target)
-        return preview
-    }
+    #if os(macOS)
+    /// 重开时照关掉前的地址接着载入：开发服务、App 与模拟器的画面都不随 CuePad 退出。
+    func restore(_ target: LivePreview.Target, for id: UUID, sessionID: String) { load(id, sessionID, target) }
+    #endif
 
     @discardableResult private func load(_ id: UUID, _ sessionID: String, _ target: LivePreview.Target) -> LivePreview {
         let preview = LivePreview(sessionID: sessionID, target: target, paneSize: paneSize)

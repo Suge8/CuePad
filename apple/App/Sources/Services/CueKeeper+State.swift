@@ -92,7 +92,7 @@ extension CueKeeper {
         var delivered: [UUID] = []
         var speaking: LiveDraft?
         var mark: Int?
-        var stops: [CueLeft] = []
+        var stops: [CueStop] = []
         var replay = false
 
         var writesReply: Bool { answersYou || selfStarted == .enabled }
@@ -113,7 +113,7 @@ extension CueKeeper {
         var since: Date
         var failure: String?
         var held: Set<UUID> = []
-        var stops: [CueLeft] = []
+        var stops: [CueStop] = []
 
         var retryAt: Date? {
             switch stage {
@@ -129,6 +129,9 @@ extension CueKeeper {
         var stalls: Int {
             if case .slow(_, let stalls, _) = stage { stalls } else { 0 }
         }
+
+        /// 会话叫醒的那一轮头一回没成、排着重来：欠着的停等它重来。
+        var retriesStops: Bool { wake.isSessionActivity && retryAt != nil && stalls < 2 }
 
         var supersedable: Bool { Self.supersedable(wake) }
 
@@ -167,5 +170,6 @@ extension CueKeeper {
 
 extension CueWake {
     var fires: [CueFire] { if case .schedule(let fires) = self { fires } else { [] } }
+    nonisolated var isSessionActivity: Bool { if case .sessionActivity = self { true } else { false } }
 }
 #endif

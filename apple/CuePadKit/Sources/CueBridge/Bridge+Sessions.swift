@@ -9,6 +9,7 @@ extension Bridge {
     public func attach(_ session: Session, via link: any SessionLink) {
         controls[session.id] = link
         var session = session
+        session.waking = stillWaking(session)
         let before = slots.first { $0.id == session.id && !$0.session.upgrading }.map(\.session.carried)
             ?? (session.upgrading ? nil : carried.removeValue(forKey: session.sessionID))
         if let before, before.state.phase == session.state.phase {
@@ -42,10 +43,12 @@ extension Bridge {
 
     private func replace(_ slot: Slot, with session: Session) {
         let previous = slot.session
-        let session = compacting(session, after: previous)
+        var session = compacting(session, after: previous)
+        session.waking = stillWaking(session)
         guard session != previous else { return }
         slot.session = session
         if previous.state.isTurnRunning != session.state.isTurnRunning { slot.turn(running: session.state.isTurnRunning) }
+        if previous.waking, !session.waking { return emit(.appeared(session)) }
         emit(session.state != previous.state || session.detail != previous.detail ? .stateChanged(session, from: previous.state) : .infoChanged(session))
     }
 
@@ -69,6 +72,31 @@ extension Bridge {
         context.compactAt = same ? before?.compactAt : compactsAt(context.window, paths).flatMap { $0 > 0 ? $0 : nil }
         session.context = context
         return session
+    }
+
+    /// 他给这些睡着的会话选了设置，还没换上。
+    public func hold(_ sessionIDs: some Sequence<String>) { waking.formUnion(sessionIDs) }
+
+    /// 叫醒一条他睡着时选过设置的会话：`resume` 起它的进程，换上选好的（`config`）才算醒，这时才出现在 `changes()` 里。
+    /// 换不成就收掉它的进程、当没醒过：它睡着时是什么样还是什么样，选好的也还在，不会有一个照旧设置活着的进程接走后面的话。
+    /// 进程已经在的（上次没收掉、CuePad 重开或服务重连时自己接回来的）接着它换。
+    public func wake(_ sessionID: String, as config: SessionConfig, resume: () async throws -> Session.ID) async throws -> Session.ID {
+        if let live = awake(sessionID: sessionID) { return live.id }
+        hold([sessionID])
+        let id = if let held = session(sessionID: sessionID) { held.id } else { try await resume() }
+        do { try await configure(config, in: id) } catch {
+            if waking.contains(sessionID) { try? await end(id) }
+            throw BridgeError.notSwitched(ShownText(error))
+        }
+        waking.remove(sessionID)
+        update(id) { _ in }
+        return id
+    }
+
+    /// 还算没醒吗。没换好就干起活来的，是别处在用它（OpenCode 自己的终端）：从此算醒了，以那边为准，选好的作废。
+    private func stillWaking(_ session: Session) -> Bool {
+        if session.state.hasPendingWork { waking.remove(session.sessionID) }
+        return waking.contains(session.sessionID)
     }
 
     public func detach(_ id: Session.ID, reason: SessionEndReason) {

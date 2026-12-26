@@ -93,7 +93,7 @@ struct SearchPalette: View {
 
     private var header: some View {
         HStack(spacing: Spacing.item) {
-            Image(.search).foregroundStyle(palette.ink2).readerHidden(true)
+            Image(.search).foregroundStyle(palette.ink2).readerHidden(true).allowsHitTesting(false)
             Field("搜索灵感、任务与会话", text: $query.text)
                 .textFieldStyle(.plain).font(Typography.searchField)
                 .focused($focused)
@@ -101,10 +101,10 @@ struct SearchPalette: View {
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
             #if os(macOS)
-            Keycap(text: "esc")
+            Keycap(text: "esc").allowsHitTesting(false)
             #endif
         }
-        .padding(.horizontal, Spacing.block).frame(height: 52)
+        .padding(.horizontal, Spacing.block).frame(height: 52).fieldArea()
     }
 
     @ViewBuilder private var content: some View {

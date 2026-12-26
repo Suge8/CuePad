@@ -13,12 +13,15 @@ public enum Mark: Hashable, Sendable {
   /// 由动手的那台在同一次写入里记，两种各一条、记最近一次；
   /// 与它挂着的、关掉了的事的时间比，定"最近离开它的那件是怎么离开的"（`departure(of:)`）。
   case sessionLeft(String, own: Bool)
-  /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
+  /// 他最近一次不带卡对这条会话说话（说的话、回答、重试；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。斜杠命令真让 Agent 开了一轮才算，
+  /// 由会话所在的 Mac 记（`commandOpened`）。
   /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
   case spokenTo(String)
   /// 他叫停了会话手上的活（Cue 叫停的不算），由它所在的 Mac 办停止请求时记，随同步走。活按开它的那句话认（`SessionState.turnOpener`，
   /// 认不出的空着）：之后 Agent 自己接着跑、进程退了再叫醒都还是这一件，直到有人再对它说话。
   case stopped(String, work: UUID?)
+  /// Cue 收回了留给他回的那一停（`takeBack`）：不用他回，也不再叫醒 Cue；停在一问上的不算，总得有人答。停得比它晚的是新的一停。
+  case takenBack(String)
   /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
   /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
   case collected(UUID)
@@ -32,6 +35,7 @@ public enum Mark: Hashable, Sendable {
   static let unreadKind = "sessionUnread"
   static let spokenToKind = "sessionSpokenTo"
   static let stoppedKind = "sessionStopped"
+  static let takenBackKind = "sessionTakenBack"
   static let collectedKind = "cardCollected"
 
   var kind: String {
@@ -45,6 +49,7 @@ public enum Mark: Hashable, Sendable {
     case .sessionLeft(_, let own): Self.sessionLeft(own: own)
     case .spokenTo: Self.spokenToKind
     case .stopped: Self.stoppedKind
+    case .takenBack: Self.takenBackKind
     case .collected: Self.collectedKind
     }
   }
@@ -52,7 +57,7 @@ public enum Mark: Hashable, Sendable {
   var subject: String {
     switch self {
     case .cueRead: ""
-    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session): session
+    case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session), .takenBack(let session): session
     case .stopped(let session, let work): "\(work?.uuidString.lowercased() ?? ""):\(session)"
     case .remote(let host, _): host
     case .pushAlerts: ""

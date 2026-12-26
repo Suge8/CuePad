@@ -1,7 +1,7 @@
 #if os(macOS)
 import WebKit
 
-/// 一个活预览里页面自己做了什么，由两段注入脚本送来（`LiveAgentScript`）：控制台与失败的请求、还没回来的请求数、此刻有哪些文档（主框与各个框）。
+/// 一个预览里页面自己做了什么，由两段注入脚本送来（`LiveAgentScript`）：控制台与失败的请求、还没回来的请求数、此刻有哪些文档（主框与各个框）。
 /// 是单独的对象：`WKUserContentController` 强持有消息的接收方，接收方若是 `LivePreview` 就成了环。
 final class LivePageRecord: NSObject, WKScriptMessageHandler {
     struct Entry {

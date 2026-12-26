@@ -29,6 +29,8 @@ final class HostedTurns {
     /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
     private var claims: [(order: Int, opener: TurnOpener)] = []
     private var said: (order: Int, opener: TurnOpener?) = (0, nil)
+    /// 交出的斜杠命令：它那一轮里模型干起活来（`asked`）才算说了一句，到收尾都没有就不算。
+    private var command: (order: Int, opener: TurnOpener)?
     private var orders = 0
     private var tools: Set<String> = []
     private let ends: Occurrences
@@ -80,7 +82,7 @@ final class HostedTurns {
 
     private func finish() {
         let failure = stopping ? nil : failure
-        (stopping, stopRequests, self.failure, tools) = (false, 0, nil, [])
+        (stopping, stopRequests, self.failure, tools, command) = (false, 0, nil, [], nil)
         if handingOver {
             phase = .handedOver
             facts.questions = []
@@ -97,8 +99,9 @@ final class HostedTurns {
     /// `turn/start`），得已经带着它。没交出、或交出后明确被拒收（`BridgeError.refused`，托管的 Claude Code）就拿掉它：开轮者回到
     /// 说成了的最晚那句，或别的还在交的更晚的一句（`claims`）。
     /// 停上一轮那一段可被 `abort` 取消；交出之后不取消：话已交出，取消会把收下的话误报成未确认。
-    func send(opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
-        try await send(opener: opener, stop: stop) { handed in
+    /// `opens`：交出就一定让模型干活。斜杠命令 Agent 可能自己就办完（/compact、/context），这样的接入给 false，模型干起活来报 `asked`。
+    func send(opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
+        try await send(opener: opener, opens: opens, stop: stop) { handed in
             try await deliver()
             handed()
         }
@@ -107,7 +110,8 @@ final class HostedTurns {
     /// 同上，交出之后还要等别的（Claude Code 等确认收下要等这一轮做完）：写出这句的那一刻调 `handed`。
     /// 停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`：这句确定没交出。
     func send(
-        opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: (_ handed: () -> Void) async throws -> Void
+        opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void,
+        deliver: (_ handed: () -> Void) async throws -> Void
     ) async throws {
         let turn = runningTurn
         let token = UUID()
@@ -127,7 +131,7 @@ final class HostedTurns {
         orders += 1
         let order = orders
         if let opener {
-            claims.append((order, opener))
+            if opens { claims.append((order, opener)) } else { command = (order, opener) }
             publishOpener()
         }
         var handedOut = false
@@ -148,9 +152,22 @@ final class HostedTurns {
     }
 
     private func settle(_ order: Int, said landed: Bool) {
+        if command?.order == order, !landed || !running { command = nil }
         guard let index = claims.firstIndex(where: { $0.order == order }) else { return }
         let claim = claims.remove(at: index)
-        if landed, order > said.order { said = (order, claim.opener) }
+        if landed { land(claim) }
+        publishOpener()
+    }
+
+    private func land(_ claim: (order: Int, opener: TurnOpener)) {
+        if claim.order > said.order { said = (claim.order, claim.opener) }
+    }
+
+    /// 模型干起活了：在跑的若是斜杠命令那一轮，从此算它开的。
+    func asked() {
+        guard let command else { return }
+        self.command = nil
+        land(command)
         publishOpener()
     }
 

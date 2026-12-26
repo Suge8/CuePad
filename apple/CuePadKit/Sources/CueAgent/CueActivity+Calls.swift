@@ -3,10 +3,6 @@ import CueText
 import Foundation
 
 extension CueActivity {
-  public static func settlesStop(tool: String, arguments: String) -> Bool {
-    tool == "task" && Parsed(arguments).action?.settlesStop == true
-  }
-
   public static func named(tool: String, arguments: String, store: CueStore) async -> Named {
     await Named(Parsed(arguments), tool: tool, store: store)
   }

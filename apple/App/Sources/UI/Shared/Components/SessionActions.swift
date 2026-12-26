@@ -20,18 +20,11 @@ struct SessionActions: View {
                 }
                 RowActionButtons(actions: [Self.rename(session, task: task, in: workspace)], place: .menu)
                 MarkUnreadButton(session: session)
-                OpenLivePreviewButton(session: session)
             }
-            #if os(macOS)
-            Section { SessionPlaceItems(session: session) }
-            #endif
             Section {
                 if let complete = Self.complete(session, task: task, in: workspace) { RowActionButtons(actions: [complete], place: .menu) }
                 if let sleep = Self.sleep(session, task: task, ending: ending, in: workspace) { RowActionButtons(actions: [sleep], place: .menu) }
             }
-            #if os(iOS)
-            Section { RemoteMacActions(host: session.hostID) }
-            #endif
         }
         .menuIcons()
     }
@@ -58,9 +51,8 @@ struct SessionActions: View {
         return RowAction("休眠", menu: LocalizedStringResource("休眠", table: "Menu"), icon: .ended, enabled: !ending) { workspace.sleep(session) }
     }
 
-    static func swipes(_ session: SessionState, task: SessionTask?, ending: Bool, in workspace: Workspace) -> RowSwipes {
-        let close = sleep(session, task: task, ending: ending, in: workspace) ?? complete(session, task: task, in: workspace)
-        return RowSwipes(trailing: [close, rename(session, task: task, in: workspace)].compactMap { $0 })
+    static func swipes(_ session: SessionState, task: SessionTask?, in workspace: Workspace) -> RowSwipes {
+        RowSwipes(trailing: [complete(session, task: task, in: workspace), rename(session, task: task, in: workspace)].compactMap { $0 })
     }
 }
 

@@ -119,8 +119,9 @@ struct SessionTaskTests {
         try await recorder.update(sessionID: "s1", state: .thinking, turnStartedAt: .now)
         try await store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: Recap(lastPrompt: "修登录", lastReply: "修好了", answeredAt: .now)))
         try await recorder.update(sessionID: "s1", state: .settled)
-        try await workspace.complete(old.id)
         #expect(try await store.cueChanges(after: CueMarks(mark)).filter { $0.kind == .settled }.map(\.task?.id) == [old.id])
+        try await workspace.complete(old.id)
+        #expect(try await store.cueChanges(after: CueMarks(mark)).isEmpty, "收了的事不再叫醒 Cue")
 
         #expect(try await store.cueBoard().tasks.isEmpty, "随完成的事收起")
         let later = try #require(try await store.card(old.id)?.completedAt).addingTimeInterval(1)
@@ -251,7 +252,7 @@ struct SessionTaskTests {
         let workspace = Workspace(services: services)
         let item = try #require(try await store.sessionItems(sessionIDs: [sessionID])[sessionID])
         let link = try store.snapshot { try SessionTaskLink.read(sessionID: sessionID, project: nil, from: $0) }.value
-        let menu = NSHostingMenu(rootView: SessionMenuItems(session: item.state, place: nil, task: link, pin: item.task, ending: false)
+        let menu = NSHostingMenu(rootView: SessionMenuItems(session: item.state, place: nil, task: link, pin: item.task)
             .environment(workspace).environment(services))
         menu.update()
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title.hasPrefix("完成") }))

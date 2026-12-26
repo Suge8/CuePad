@@ -43,12 +43,6 @@ extension MacExecutor {
         }
     }
 
-    /// 接着出错的那一轮重试（不写发送记录）：出错的会话在桥上才有这一轮，已结束的不唤醒（唤醒后的进程没有出错的状态，扩展不重跑）。
-    func retry(_ target: SendTarget) async throws {
-        guard let id = bridge.session(sessionID: try sessionID(of: target))?.id else { throw SendError.sessionNotOnThisMac(target.name) }
-        try await bridge.retry(id)
-    }
-
     func sessionID(of target: SendTarget) throws -> String {
         guard target.kind == .known(.piSession) else { throw SendError.unsupportedTarget(target.name) }
         guard let ref = target.ref else { throw SendError.sessionNotOnThisMac(target.name) }

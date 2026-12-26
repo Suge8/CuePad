@@ -19,8 +19,8 @@ struct PaneRow: View {
         let placed: Bool
         /// 摆在第 `index` 格上（否则是从右头滑走的块）。
         var inSlot = true
-        /// 认这一块的名字，也是兄弟视图的先后（小的在下）：页垫底；活预览在最上，铺满时从会话上面长开、收回时盖着会话滑回去。
-        /// 活预览按它是谁的认：换成另一个会话的是另一块，网页不沿用。
+        /// 认这一块的名字，也是兄弟视图的先后（小的在下）：页垫底；预览在最上，铺满时从会话上面长开、收回时盖着会话滑回去。
+        /// 预览按它是谁的认：换成另一个会话的是另一块，网页不沿用。
         var id: String {
             switch pane {
             case .page?, nil: "0"
@@ -97,13 +97,7 @@ private struct PaneColumn: View {
             case .session(let route)?: SessionLayer(route: route, column: column)
             case .card(let id)?: IdeaPane(cardID: id) { workspace.closeColumn(column) }
             case .preview(let owner)?:
-                if let preview = workspace.livePreviews[owner] {
-                    LivePreviewPane(preview: preview)
-                } else {
-                    #if os(macOS)
-                    LiveAddressEntry(session: owner)
-                    #endif
-                }
+                if let preview = workspace.livePreviews[owner] { LivePreviewPane(preview: preview) }
             case .page?, nil: PageLayer(column: workspace.pageHost)
             }
             if placed, column == workspace.pageHost { CoverLayer() }

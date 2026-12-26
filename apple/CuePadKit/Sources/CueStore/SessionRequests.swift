@@ -84,6 +84,11 @@ public struct SessionConfig: Sendable, Equatable, StoredJSON {
     self.name = name
   }
 
+  /// 后选的盖过先选的，没选的照旧。
+  func then(_ later: SessionConfig) -> SessionConfig {
+    SessionConfig(model: later.model ?? model, thinking: later.thinking ?? thinking, fast: later.fast ?? fast, name: later.name ?? name)
+  }
+
   init?(stored: String) {
     guard let value = JSONColumn.decode(Self.self, from: stored), value.model != nil || value.thinking != nil || value.fast != nil || value.name != nil else {
       return nil

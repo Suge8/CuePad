@@ -212,7 +212,4 @@ nonisolated final class CueModel: Sendable {
     }
 }
 
-extension CueWake {
-    var isSessionActivity: Bool { if case .sessionActivity = self { true } else { false } }
-}
 #endif

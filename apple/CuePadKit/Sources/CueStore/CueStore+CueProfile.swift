@@ -63,19 +63,11 @@ extension CueStore {
     }
   }
 
-  public func leaveUnattended(_ stop: CueLeft, given: Set<UUID>) throws -> SessionState? {
-    try write {
-      guard let session = try sessionState(stop.sessionID), stop.holds(for: session) else { return nil }
-      guard !given.contains(session.id), given.isDisjoint(with: try sessionPlaces(session.sessionID)) else { return nil }
-      if try cueState()?.left.contains(where: { $0.holds(for: session) }) != true { try putLeft([session]) }
-      return session
-    }
-  }
-
   public func takeBack(_ sessionID: String) throws -> Bool {
     try write {
       guard let session = try sessionState(sessionID), try cueState()?.left.contains(where: { $0.holds(for: session) }) == true else { return false }
       try putLeft([], removing: [sessionID])
+      try putMark(.takenBack(sessionID), at: stamp)
       return true
     }
   }

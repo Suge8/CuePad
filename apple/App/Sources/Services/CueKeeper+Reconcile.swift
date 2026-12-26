@@ -85,7 +85,7 @@ extension CueKeeper {
 
             if stuck, let held = setback {
                 guard let at = held.retryAt, now >= at, held.wake != .message else {
-                    try await leaveStops(at: now)
+                    try await leaveStops(try await changes(at: now))
                     return held.retryAt.flatMap { $0 > now ? $0 : nil }
                 }
                 if await steer(attempt: true, at: now) {
@@ -96,19 +96,21 @@ extension CueKeeper {
                 return nil
             }
             let changes = try await self.changes(at: now)
-            if let newest = setbacks.max(by: { $0.since < $1.since }) {
-                func fresh(_ held: Setback) -> Bool {
-                    changes.contains { change in
-                        guard change.kind != .stalled, let latest = held.latest else { return change.at > held.since }
-                        return change.seq > latest
-                    }
+            func fresh(_ held: Setback) -> Bool {
+                changes.contains { change in
+                    guard change.kind != .stalled, let latest = held.latest else { return change.at > held.since }
+                    return change.seq > latest
                 }
-                if setbacks.contains(where: { $0.supersedable && fresh($0) }) { setbacks.removeAll { $0.supersedable && fresh($0) } }
-                if let held = setback, held.wake != .message, held.retryAt.map({ now >= $0 }) == true {
-                    if try await wakeUp(held.wake), held.supersedable { edit(held.wake) { $0.stage = .awaitingChange } }
-                    return nil
-                }
-                if !fresh(newest) { return [deadlines.min(), setback?.retryAt].compactMap(\.self).min() }
+            }
+            if setbacks.contains(where: { $0.supersedable && fresh($0) }) { setbacks.removeAll { $0.supersedable && fresh($0) } }
+            if let held = setback, held.wake != .message, held.retryAt.map({ now >= $0 }) == true {
+                if try await wakeUp(held.wake), held.supersedable { edit(held.wake) { $0.stage = .awaitingChange } }
+                return nil
+            }
+            deadlines += setbacks.compactMap(\.retryAt)
+            if setbacks.contains(where: \.wake.isSessionActivity) {
+                try await leaveStops(changes)
+                return deadlines.min()
             }
             if !changes.isEmpty {
                 _ = try await wakeUp(.sessionActivity(changes.map(CueStir.init)))

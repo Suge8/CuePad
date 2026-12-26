@@ -10,7 +10,7 @@ extension CueStore {
     var changes: [CueChange] = []
     let leaves = try tasks.flatMap { task in try leaves(of: task).map { (task: task, leaf: $0) } }
     var sessions = try sessionStates(leaves.compactMap(\.leaf.piSessionID))
-    for session in try select(SessionState.self, where: Self.awakePastItsTask("piSessionStates"), orderBy: "stateSince DESC, id") {
+    for session in try select(SessionState.self, where: Self.awakeWithoutTask("piSessionStates"), orderBy: "stateSince DESC, id") {
       sessions[session.sessionID] = session
     }
     let owners = try sessionOwners(Array(sessions.keys))
@@ -19,7 +19,7 @@ extension CueStore {
     let duty = try cueAssignment()
     func seq(_ card: Card) -> Int { cardSeqs[card.id.uuidString.lowercased()] ?? 0 }
     func stall(_ session: SessionState, seq: Int, task: Card?, leaf: Card?) throws {
-      guard let at = session.stallsAt, at <= now, marks.stalls.map({ at > $0 }) ?? true, duty.covers(session) else { return }
+      guard let at = session.stallsAt, at <= now, marks.stalls.map({ at > $0 }) ?? true, duty.covers(session), try wrappedUp([session]).isEmpty else { return }
       let running = session.subagents.filter(\.isRunning).map { $0.action.isEmpty ? $0.name : "\($0.name)：\($0.action)" }
       changes.append(CueChange(
         kind: .stalled, task: task, leaf: leaf, session: session, at: at, seq: seq, detail: running.joined(separator: "；"), recap: session.recap,
@@ -29,16 +29,16 @@ extension CueStore {
       guard let done = leaf.completedAt, seq(leaf) > marks.tasks else { continue }
       changes.append(CueChange(kind: .done, task: task, leaf: leaf, at: done, seq: seq(leaf), recap: leaf.piSessionID.flatMap { sessions[$0] }?.recap))
     }
+    let owed = Set(try owedStops(Array(sessions.values)).map(\.sessionID))
     for session in sessions.values.sorted(by: { $0.sessionID < $1.sessionID }) {
       guard let written = sessionSeqs[session.sessionID] else { continue }
       let owner = owners[session.sessionID]
       try stall(session, seq: written, task: owner?.task, leaf: owner?.leaf)
-      guard written > marks.sessions, !duty.left.contains(where: { $0.holds(for: session) }) else { continue }
-      if let change = sessionChange(session, seq: written, task: owner?.task, leaf: owner?.leaf, duty: duty) { changes.append(change) }
+      if owed.contains(session.sessionID) { changes.append(stopped(session, seq: written, task: owner?.task, leaf: owner?.leaf, tier: duty.tier(of: session))) }
     }
     let failed = try selectWritten(
       DeliveryRequest.self, where: "origin = '\(DeliveryOrigin.cue.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND cueToldAt IS NULL AND writeSeq > ?",
-      [marks.sessions], orderBy: "writeSeq")
+      [marks.deliveries], orderBy: "writeSeq")
     for (request, written) in failed {
       let pairs = try request.cardID.map(failedLeaf)
         ?? request.target.ref.flatMap { ref in sessions[ref].map { _ in [(task: owners[ref]?.task, leaf: owners[ref]?.leaf)] } } ?? []
@@ -64,22 +64,16 @@ extension CueStore {
       }.filter { $0 > now }.min()
   }
 
-  /// 报告事件不替当前运行背书：presence 可以晚于新报告到，`session.runtimeState` 仍保留未确认。
-  /// 歇下要等最后一轮的回答读到才算（`SessionState.answered`）：状态由 Agent 报，问答由 Mac 读会话文件写，两路先后不定
-  /// （Claude Code 的轮末标记写在报歇下的钩子之后）。读到时收尾时刻一变，这一行盖上新序号，变化随之出现。
-  private func sessionChange(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, duty: CueDuty) -> CueChange? {
-    let (kind, detail): (CueChange.Kind?, String?) =
+  private func stopped(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) -> CueChange {
+    let (kind, detail): (CueChange.Kind, String?) =
       switch session.state.known {
-      case .settled where !session.answered: (nil, nil)
-      case .settled, .interrupted: (.settled, nil)
       case .waitingForUser: (.waitingForUser, session.question?.text ?? session.detail)
       case .error: (.failed, session.detail)
-      default: (nil, nil)
+      default: (.settled, nil)
       }
-    guard let kind, duty.covers(session) else { return nil }
     return CueChange(
       kind: kind, task: task, leaf: leaf, session: session, at: session.stateSince, seq: seq,
-      detail: detail, recap: session.recap, interrupted: session.state == .known(.interrupted), tier: duty.tier(of: session))
+      detail: detail, recap: session.recap, interrupted: session.state == .known(.interrupted), tier: tier, stop: session.stop)
   }
 
   private func tierSeqs() throws -> [String: Int] {

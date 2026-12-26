@@ -60,7 +60,7 @@ extension LivePhoneFlowTests {
             mac.supported = false
             let open = shown(preview, in: workspace)
             try await eventually("说当前连接不支持") { preview.link?.trouble == .relayUnsupported }
-            #expect(says(preview) == "当前连接不支持活预览，请更新手机和 Mac 上的 CuePad")
+            #expect(says(preview) == "当前连接不支持预览，请更新手机和 Mac 上的 CuePad")
 
             mac.supported = true
             try await reconnects(preview, mac)

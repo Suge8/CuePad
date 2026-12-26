@@ -19,7 +19,7 @@ extension CueStore {
       try db.run(
         """
         INSERT INTO piSessionStates (\(SessionState.columns.names.joined(separator: ", "))) VALUES (\(placeholders))
-        ON CONFLICT(id) DO UPDATE SET \(assignments),
+        ON CONFLICT(id) DO UPDATE SET \(assignments), wakeConfig = NULL,
           notify = CASE
             WHEN excluded.notify IS NOT NULL THEN excluded.notify
             WHEN piSessionStates.notify IS NOT NULL AND piSessionStates.state = excluded.state THEN piSessionStates.notify
@@ -38,6 +38,7 @@ extension CueStore {
       }
       if content.launchToken != nil { try claimLaunchedCards() }
       try concludeCall(of: sessionID, after: stored)
+      if let written = try sessionState(sessionID) { try commandOpened(written) }
       try concludeRound(of: sessionID, after: previous)
       try dropUnusedCatalogs(host: hostID)
     }
@@ -157,6 +158,12 @@ extension CueStore {
   }
 }
 
+extension CueStore {
+  func process(of sessionID: String) throws -> SessionProcess? {
+    try db.first("SELECT pid, startedAt FROM piProcesses WHERE sessionID = ?", [sessionID]) { SessionProcess(pid: Int32($0.int(0)), startedAt: $0.int(1)) }
+  }
+}
+
 /// pid 加启动时刻（微秒）——pid 会被复用，启动时刻对上才是同一个进程。只记在本机表 `piProcesses`，不同步。
 public struct SessionProcess: Equatable, Sendable {
   public var pid: Int32
@@ -166,6 +173,8 @@ public struct SessionProcess: Equatable, Sendable {
     self.pid = pid
     self.startedAt = startedAt
   }
+
+  public var startDate: Date { Date(timeIntervalSince1970: TimeInterval(startedAt) / 1_000_000) }
 
   #if os(macOS)
   public static func running(pid: Int32) -> SessionProcess? {

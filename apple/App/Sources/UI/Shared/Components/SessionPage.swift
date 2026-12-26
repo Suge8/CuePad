@@ -163,7 +163,7 @@ private struct SessionPageBody: View {
     }
 
     private func liveWatch(_ session: SessionState?) -> LiveWatch? {
-        // 那台 Mac 关了手机遥控：它不答活预览，不去问（回复栏上写着为什么）
+        // 那台 Mac 关了手机遥控：它不答预览，不去问（回复栏上写着为什么）
         guard let session, phase == .active, session.remoteOff(at: services.speech) == nil, workspace.shownSessions.contains(where: { $0.id == id }) else { return nil }
         return LiveWatch(sessionID: session.sessionID, host: session.hostID)
     }
@@ -192,8 +192,10 @@ private struct SessionPageBody: View {
         MacDelivery.endProgress(digest?.deliveries ?? [], at: services.speech)?.inTransit == true
     }
 
+    /// 宽屏的胶囊里名字前面就是项目（`PaneCrumb`），菜单不再写一遍。
     private func menu(_ session: SessionState, _ digest: SessionDigest?, tier: CueTier? = nil) -> SessionMenuItems {
-        SessionMenuItems(session: session, place: SessionPlace.menuTitle(of: session, project: digest?.project), task: task, pin: digest?.task, ending: ending(digest), tier: tier)
+        let place = workspace.layout == .wide && digest?.project != nil ? nil : SessionPlace.menuTitle(of: session, project: digest?.project)
+        return SessionMenuItems(session: session, place: place, task: task, pin: digest?.task, tier: tier)
     }
 
     private func reply(_ session: SessionState?, _ digest: SessionDigest?, _ chat: ChatDerived.Facts) -> some View {

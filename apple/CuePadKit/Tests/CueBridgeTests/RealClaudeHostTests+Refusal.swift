@@ -17,12 +17,13 @@ extension RealClaudeHostTests {
             #expect(testbed.bridge.session(id: id)?.commands.contains { $0.name == "hello" } == true)
             let notLoggedIn = BridgeError.refused("Not logged in · Please run /login")
 
-            let renamed = TurnOpener(delivery: UUID(), cue: false)
-            try await testbed.bridge.command("/rename 未登录也能改名", opener: renamed, in: id)
+            try await testbed.bridge.command("/rename 未登录也能改名", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
             #expect(testbed.bridge.session(id: id)?.displayName == "未登录也能改名")
-            await #expect(throws: notLoggedIn) { try await testbed.bridge.command("/hello", opener: TurnOpener(delivery: UUID(), cue: true), in: id) }
+            let hello = TurnOpener(delivery: UUID(), cue: true)
+            await #expect(throws: notLoggedIn) { try await testbed.bridge.command("/hello", opener: hello, in: id) }
+            #expect(!testbed.log.openers.contains(hello), "它拒收之前也报过在请求模型：那一刻算成开了一轮，卡就挪走了")
             await #expect(throws: notLoggedIn) { try await testbed.bridge.send(SessionMessage(text: "只回复 OK", deliveryID: UUID().uuidString, policy: .cue), to: id) }
-            #expect(testbed.bridge.session(id: id)?.turnOpener == renamed, "拒收的话不算开轮")
+            #expect(testbed.bridge.session(id: id)?.turnOpener == nil, "改名不开轮，拒收的话也不算开轮")
         }
     }
 }

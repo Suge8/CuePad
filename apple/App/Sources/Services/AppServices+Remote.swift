@@ -7,6 +7,7 @@ extension AppServices {
 
     static func launch(_ store: CueStore, on host: String, bridge: Bridge) throws {
         bridge.carryOver(try store.launchMac(host: host) { $0.isRunning })
+        bridge.hold(try store.sessionsAwaitingConfig())
     }
 
     func consumeSessionChanges(_ changes: AsyncStream<SessionChange>) async throws {

@@ -16,7 +16,7 @@ extension OpenCodeRuntime {
     /// 原生的 `interrupt?resume=true` 是“先收话再打断”：两次请求之间这一轮到了步骤边界就会把话读进将被停下的这一轮，不用。
     public func send(_ message: SessionMessage, in id: Session.ID) async throws {
         let (connection, tracked, sessionID) = try await live(id)
-        try await tracked.turns.send(opener: message.opener, stop: { [self] in try await interrupt(sessionID, connection) }) {
+        try await tracked.turns.send(opener: message.opener, opens: true, stop: { [self] in try await interrupt(sessionID, connection) }) {
             try await prompt(message, sessionID, connection)
         }
     }
@@ -48,7 +48,7 @@ extension OpenCodeRuntime {
             return
         }
         struct Command: Encodable { var name: String; var text: String }
-        try await tracked.turns.send(opener: opener, stop: { [self] in try await interrupt(sessionID, connection) }) {
+        try await tracked.turns.send(opener: opener, opens: true, stop: { [self] in try await interrupt(sessionID, connection) }) {
             sessions[sessionID]?.parser.awaitCommand()
             do {
                 try await connection.client.call("POST", "/api/session/\(sessionID)/command", body: Command(name: name, text: arguments))

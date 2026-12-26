@@ -5,7 +5,7 @@ import SwiftUI
 
 extension SessionState {
     static func hosted(_ session: CueBridge.Session, over stored: SessionState?, hostID: String, projectID: UUID?) -> SessionState? {
-        guard !session.upgrading else { return nil }
+        guard !session.upgrading, !session.waking else { return nil }
         let report = session.snapshot(title: session.displayName, projectID: projectID)
         return SessionState(report, over: stored, hostID: hostID, bootID: SystemBoot.id, at: session.stateSince).connected()
     }
@@ -19,7 +19,8 @@ extension SessionDigest {
         else { return self }
         var digest = self
         digest.session = state
-        digest.catalog = AgentCatalog(host: hostID, models: session.availableModels, commands: session.commands, at: session.stateSince)
+        digest.catalog = AgentCatalog(
+            id: state.id, hostID: hostID, models: catalog?.models ?? session.availableModels, commands: session.commands, modifiedAt: session.stateSince)
         if let project { digest.project = project }
         return digest
     }

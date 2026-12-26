@@ -21,7 +21,7 @@ nonisolated extension SessionClock {
         return switch whole {
         case 60..<600 where whole % 60 > 0: String(localized: "\(whole / 60) 分 \(whole % 60) 秒")
         case 3600..<36_000 where whole % 3600 >= 60: String(localized: "\(whole / 3600) 小时 \(whole % 3600 / 60) 分")
-        case 86_400..<864_000 where whole % 86_400 >= 3600: String(localized: "\(whole / 86_400) 天 \(whole % 86_400 / 3600) 小时")
+        case 86_400..<864_000 where whole % 86_400 >= 3600: "\(duration(seconds)) \(duration(TimeInterval(whole % 86_400)))"
         default: duration(seconds)
         }
     }

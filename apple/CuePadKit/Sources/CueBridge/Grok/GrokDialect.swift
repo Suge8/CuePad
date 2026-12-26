@@ -12,6 +12,8 @@ import Foundation
 ///   这一轮已经不再请求模型（如停止钩子在跑）时插话搁浅，收尾后它以搁浅的原话自己开一轮（`runningPromptId` 是 `interject-fallback-…`，
 ///   `runningText` 是原话，先于这一轮 `session/prompt` 的回应到；1.0.70 实测）。收下插话的那一刻不报（`_x.ai/session/interjection` 在受理时就发），
 ///   所以只按搁浅认（`ACPSteer` 不带标识）；
+/// - 斜杠命令也是一轮：/compact、/context 一个字不说就收尾，/session-info、/workflow 印的字带 `_meta.hostTurn`；/goal 先派子代理写计划
+///   （`subagent_spawned`）、主会话随后才开口（1.0.92 实测）；
 /// - 图：握手不报能收图，实际收（`image_normalize`，太小的丢掉、太大的压缩）；
 ///
 /// 当大脑（`brain`）：
@@ -106,12 +108,15 @@ struct GrokDialect: ACPDialect {
                 let usage = update?["usage"]
                 let used = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].compactMap { usage?[$0]?.int }.reduce(0, +)
                 return [.context(used: used)]
+            case "subagent_spawned": return [.dispatched]
             default: return []
             }
         default:
             return []
         }
     }
+
+    func prints(_ update: JSONValue) -> Bool { update["_meta"]?["hostTurn"]?.bool == true }
 
     /// 名字在 `_meta["x.ai/tool"].name`（标准的 `title` 随后会换成给人看的说法）；经 `use_tool` 调的 MCP 工具报成它转调的那一个。
     func tool(_ call: JSONValue) -> (name: String, input: JSONValue) {

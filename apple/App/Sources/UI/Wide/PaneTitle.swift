@@ -270,7 +270,7 @@ struct PaneClose: View {
     }
 }
 
-/// 胶囊里一颗开关着的钮（活预览、并排）：开着时图标是签名色、垫一块选中底。
+/// 胶囊里一颗开关着的钮（预览、并排）：开着时图标是签名色、垫一块选中底。
 struct HeadTool: View {
     let label: LocalizedStringResource
     let icon: Icon

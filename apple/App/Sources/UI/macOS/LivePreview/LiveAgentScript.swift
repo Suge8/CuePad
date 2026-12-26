@@ -1,7 +1,7 @@
 #if os(macOS)
 import WebKit
 
-/// Agent 操作活预览的两段注入脚本，开页时注入每一个框（跨域的 iframe 也注入）。
+/// Agent 操作预览的两段注入脚本，开页时注入每一个框（跨域的 iframe 也注入）。
 /// `agent` 在自己的内容世界里：页面读不到、改不了引用表，DOM 共用；`hooks` 在页面的世界里包住控制台与请求，经消息送回原生（`LivePageRecord`）。
 /// 包住 `console.*` 的代价：Safari 网页检查器里这些输出的出处显示成这段脚本。
 enum LiveAgentScript {

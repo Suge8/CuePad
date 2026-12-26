@@ -31,7 +31,7 @@ extension LiveTunnel {
             guard answer == .open else {
                 remote.cancel()
                 if answer == .ticket { report.yield(.init(route: id, answer: answer)) }
-                log.notice("活预览去 Mac 的 \(host, privacy: .public):\(port) 没通：\(String(describing: answer), privacy: .public)")
+                log.notice("预览去 Mac 的 \(host, privacy: .public):\(port) 没通：\(String(describing: answer), privacy: .public)")
                 throw LiveTunnelError.answer(answer)
             }
             return remote
@@ -149,7 +149,7 @@ extension LiveTunnel {
                     switch state {
                     case .ready: self?.settle(port, id, failed: false)
                     case .failed(let error):
-                        if !again { log.notice("活预览在手机回环上开不了 \(port) 口：\(String(describing: error), privacy: .public)") }
+                        if !again { log.notice("预览在手机回环上开不了 \(port) 口：\(String(describing: error), privacy: .public)") }
                         self?.settle(port, id, failed: true)
                     default: break
                     }

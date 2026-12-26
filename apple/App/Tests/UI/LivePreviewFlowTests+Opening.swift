@@ -7,6 +7,23 @@ import WebKit
 @testable import CuePad
 
 extension LivePreviewFlowTests {
+    @Test func 预览只在有页面可看时摆出来_没有页面的会话开不出空的一块_重开CuePad照原来的地址接着载入() async throws {
+        let workspace = wide()
+        open("a", workspace)
+        workspace.toggleLivePreview()
+        #expect(!workspace.isSplit && workspace.liveButton(id("a")) == nil, "没有页面：没有钮，也开不出来")
+
+        let url = try await live("http://localhost:5173", for: "a", in: workspace)
+        #expect(workspace.liveButton(id("a")) == .open(url))
+        workspace.saveLayout()
+        let reopened = Workspace(services: services)
+        #expect(reopened.liveButton(id("a")) == .open(url) && reopened.livePreviews[id("a")]?.address == url)
+
+        services.settings.layout?.preview = nil
+        let forgotten = Workspace(services: services)
+        #expect(!forgotten.isSplit && forgotten.session(in: .main)?.id == id("a"), "不记得地址（旧版存下的布局）：只摆会话")
+    }
+
     /// 本机地址照网页引擎的读法认：同一个主机名，`LiveAddress.isLocal` 对它与对 WebKit 读出来的地址（`new URL().hostname`）判得一样，
     /// WebKit 读不出（打不开）的不算本机。数字写法的 IPv4（十进制、十六进制、八进制、省略段）`inet_pton` 读的与它不同。
     @Test func 本机地址照网页引擎的读法认_数字写法的公网地址不算本机() async throws {

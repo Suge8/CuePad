@@ -8,7 +8,7 @@ extension ClaudeHostedSession {
         let process = try await launch(
             executable, ["--permission-prompt-tool", "stdio", "--permission-mode", ClaudeCodeRuntime.hostedMode] + arguments, directory: directory, environment: environment,
             timing: timing)
-        stream?.onReply = { [deliveries] in deliveries.replying() }
+        stream?.onReply = { [weak self] in self?.working() }
         return process
     }
 
@@ -16,7 +16,7 @@ extension ClaudeHostedSession {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        try await deliver(hosted(ClaudeStream.content(text: message.text, images: message.images), uuid: message.deliveryID), opener: message.opener)
+        try await deliver(hosted(ClaudeStream.content(text: message.text, images: message.images), uuid: message.deliveryID), opener: message.opener, opens: true)
         // stream-json 不报首条消息，由这里记
         if !message.text.isEmpty, let id {
             bridge?.update(id) { if $0.firstMessage == nil { $0.firstMessage = message.text } }
@@ -32,12 +32,13 @@ extension ClaudeHostedSession {
         reminders.insert(uuid)
     }
 
+    /// /compact、/context 这些它自己就办完，也照样报 started 与 `result`（2.1.332 实测）：模型干了活的才算开了一轮（`working`）。
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
-        try await deliver(hosted(.string(line), uuid: opener?.delivery.uuidString), opener: opener)
+        try await deliver(hosted(.string(line), uuid: opener?.delivery.uuidString), opener: opener, opens: false)
     }
 
-    private func deliver(_ message: JSONValue, opener: TurnOpener?) async throws {
-        try await turns.send(opener: opener, stop: { [self] in try await interrupt() }) { handed in
+    private func deliver(_ message: JSONValue, opener: TurnOpener?, opens: Bool) async throws {
+        try await turns.send(opener: opener, opens: opens, stop: { [self] in try await interrupt() }) { handed in
             try await deliveries.deliver(message["uuid"]?.string ?? "") {
                 try put(message)
                 handed()

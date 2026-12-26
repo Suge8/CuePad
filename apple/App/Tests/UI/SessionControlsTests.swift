@@ -57,6 +57,13 @@ struct SessionControlsTests {
         #expect(try await shown(ended).model == luna)
     }
 
+    @Test func 会话的模型菜单列那台Mac此刻有的_正用着的不在里面也列着() async throws {
+        let atlas = try await session()
+        let nova = ModelOption(key: ModelKey(provider: "anthropic", id: "nova"), name: "Nova", thinkingLevels: [.high])
+        try await store.recordMacAgents(host: "mac-a", name: nil, [MacAgent(kind: .pi, model: nova.key, models: [nova, luna])])
+        #expect(try await store.catalog(of: atlas)?.models == [nova, luna, opus], "会话报的是它起来那一刻的：没有新出的 Nova")
+    }
+
     @Test func 换模型还在路上_后发的改强度没换成_仍显示要换的模型_送达后强度收进新模型有的档() async throws {
         let atlas = try await session()
         let switching = try await app.services.configure(SessionConfig(model: luna.key), for: SessionAddress(atlas))

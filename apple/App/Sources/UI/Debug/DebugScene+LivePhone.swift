@@ -42,8 +42,8 @@ extension DebugScene {
     static func openLivePhoneIfAsked(_ workspace: Workspace) async {
         guard let address = args.layoutOpts.livePreview, let url = LiveAddress.url(from: address) else { return }
         let services = workspace.services
-        guard let page = workspace.shownSessions.first, let sessionID = page.sessionID else { abandon("活预览", Unmet("没有开着的会话页")) }
-        await running("活预览的替身 Mac") {
+        guard let page = workspace.shownSessions.first, let sessionID = page.sessionID else { abandon("预览", Unmet("没有开着的会话页")) }
+        await running("预览的替身 Mac") {
             guard let state = try await services.store.sessionState(sessionID) else { throw Unmet("会话 \(sessionID) 不在库里") }
             _ = try await services.store.recordMacPresence(host: state.hostID) { true }
             let mac = LiveMac(host: state.hostID, pages: [url]) { [remote = services.liveRemote] in remote.receive($0) }
@@ -58,7 +58,7 @@ extension DebugScene {
             services.liveSignaling = mac
             services.liveRemote.renew(sessionID)
         }
-        holdingReady("活预览载入") {
+        holdingReady("预览载入") {
             while workspace.liveButton(page.id) == nil { await Task.wait(for: .milliseconds(50)) }
             workspace.toggleLivePreview()
             if args.layoutOpts.liveViewport == "window" { workspace.toggleLiveFill() }

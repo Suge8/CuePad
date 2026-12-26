@@ -19,7 +19,7 @@ import Testing
         """
         ALTER TABLE syncRecords DROP COLUMN syncedBody; ALTER TABLE syncRecords DROP COLUMN syncedPinned;
         DROP TRIGGER taskReadings_dropped; DROP TABLE taskReadings;
-        DROP INDEX piSessionStates_calledBy; ALTER TABLE piSessionStates DROP COLUMN calledBy;
+        DROP INDEX piSessionStates_calledBy; ALTER TABLE piSessionStates DROP COLUMN calledBy; ALTER TABLE piSessionStates DROP COLUMN wakeConfig;
         PRAGMA user_version = 110;
         """)
       _ = try Fixture(directory: rig.fixture.directory, host: nil)
