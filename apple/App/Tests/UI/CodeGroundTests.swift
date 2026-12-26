@@ -15,8 +15,7 @@ import Testing
     private static let code = "```\n██\n\n██\n```"
 
     @Test func 代码块的底总正好垫在代码底下() throws {
-        let window = NSWindow(contentRect: NSRect(x: -9000, y: 0, width: 900, height: 900), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = TestWindow(size: CGSize(width: 900, height: 900))
         defer { window.close() }
         let alone = try margins(Self.code, width: 400, in: window)
         #expect(alone.count == 1)

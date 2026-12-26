@@ -12,7 +12,7 @@ extension EnvironmentValues {
 }
 
 /// Cue 页一直铺着的底：按时段的天空，Cue 本人（会动的那只头像放大，`CueAvatar.Size.stage`）歇在回复框上方那朵云上。它是背景，对话从它上面滑过，不接点击、读屏不读。
-/// 有对话时它沉进云里、停住（不在看不见的地方接着动）：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
+/// 有对话时它沉进云里、停住（不在看不见的地方接着动），拉着换面时跟着手沉下去、升上来：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
 /// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重新抖动一遍（`DitherImage`）。
 struct CueSky: View {
     let cue: CueWatch
@@ -67,15 +67,25 @@ struct CueSky: View {
                     .frame(width: side, height: side)
                     .relaySpot(cue: perched ? .perch : nil)
                     .pageActive(perched)
-                    .offset(y: perched || Motion.reduced ? 0 : side)
-                    .opacity(perched || !Motion.reduced ? 1 : 0)
-                    .transition(Motion.reduced ? .opacity : .offset(y: side))
+                    .modifier(Sinking(cue: cue, stands: empty, depth: side))
             }
         }
         .frame(width: side, height: side)
         .position(x: sky.size.width / 2, y: bottom - side / 2)
         .mask(alignment: .top) { Rectangle().frame(height: bottom) }
-        .animation(Motion.travel ?? Motion.fade, value: perched)
+        .animation(Motion.travel ?? Motion.fade, value: empty)
+    }
+}
+
+/// 沉进云里几成，跟着两面走到哪；还没有对话时一直站着。
+private struct Sinking: ViewModifier {
+    let cue: CueWatch
+    let stands: Bool
+    let depth: CGFloat
+
+    func body(content: Content) -> some View {
+        let up = stands ? 1 : cue.shown(.hold)
+        content.offset(y: Motion.reduced ? 0 : depth * (1 - up)).opacity(Motion.reduced ? up : 1).turning(with: cue)
     }
 }
 

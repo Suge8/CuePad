@@ -147,9 +147,9 @@ struct RailWaitCard: View, Equatable {
                 }
                 .opacity(finishing == nil ? 1 : 0)
             }
-            askLine(first, project: true)
+            RailAskLine(item: first, project: project, leads: true)
             ForEach(items.dropFirst()) { item in
-                RailWaitPart(item: item, open: open) { askLine(item, project: false) }
+                RailWaitPart(item: item, open: open) { RailAskLine(item: item, project: project) }
                 #if os(macOS)
                 .help(Dotted(item.name.step, item.shown.label, item.ask).visible)
                 #endif
@@ -165,12 +165,19 @@ struct RailWaitCard: View, Equatable {
         .pressFace(.rect(cornerRadius: Radius.card))
         .padding(.horizontal, -outset)
     }
+}
 
-    /// 项目图标只在第一行，领着那句话；其余几行直接写字
-    private func askLine(_ item: SessionRailRows.Item, project shown: Bool) -> some View {
+/// 等你的卡里的一行话。项目图标只在第一行，领着那句话；其余几行直接写字
+private struct RailAskLine: View {
+    let item: SessionRailRows.Item
+    let project: Project?
+    var leads = false
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-            if shown, let project { ProjectGlyph(project: project, size: Glyph.railCard).padding(.horizontal, -ProjectGlyph.margin / 2) }
-            Text(verbatim: line(item)).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
+            if leads, let project { ProjectGlyph(project: project, size: Glyph.railCard).padding(.horizontal, -ProjectGlyph.margin / 2) }
+            Text(verbatim: line).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
             Spacer(minLength: Spacing.item)
             if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
         }
@@ -179,8 +186,7 @@ struct RailWaitCard: View, Equatable {
     }
 
     /// 一步那一行：它问你的那句（放不下截的是末行的开头：等你定什么多半在句尾）；没有话可写时（出错、中断）写步骤名，再没有写项目名，行不空着。
-    private func line(_ item: SessionRailRows.Item) -> String { item.ask ?? item.name.step ?? project?.shownName ?? "" }
-
+    private var line: String { item.ask ?? item.name.step ?? project?.shownName ?? "" }
 }
 
 /// 等你的卡里第二件起的那一行：点它进自己的会话，悬停、按下的底只在这一行。

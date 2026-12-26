@@ -21,8 +21,7 @@ extension AgentLibraryTests {
         try await eventually("快照里有要合并的全局规则") { workspace.library?.merge(into: .global) != nil }
 
         workspace.openLibrary(.instruction(.global))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false  // 默认关窗时 AppKit 自己再释放一次，与 ARC 重复：测试进程随后在自动释放池里崩掉
+        let window = TestWindow(size: CGSize(width: 900, height: 600))
         window.contentView = NSHostingView(rootView: CoverLayer().environment(workspace).environment(services))
         // 本机关窗后约半秒放掉，GitHub 的 macOS runner 上关窗后再等 15 秒（其间转默认模式的主 run loop，perform 块照常执行）也不放：
         // 运行 42881986575、42884155676、42886191288 的 leaks --traceTree 里，正文的强引用根依次是主线程的自动释放池（关上的窗口）、

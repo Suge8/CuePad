@@ -11,7 +11,8 @@ enum CueFace {
 /// 全定完了留在原处说一句，不自己翻去对话。
 struct CueHold: View {
     let thread: CueThread
-    let talk: () -> Void
+    /// 上面的对话
+    let above: Beyond
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
     @Environment(\.chatBottomInset) private var replyInset
@@ -48,17 +49,17 @@ struct CueHold: View {
                 .offset(y: landed || Motion.reduced ? 0 : Self.rise).opacity(landed ? 1 : 0)
                 .animation(Motion.travel ?? Motion.fade, value: landed)
                 .animation(Motion.travel, value: held.map(\.id))
+                .background { PullPast(edge: .top, pulled: above.pulled) }
             }
             .safeAreaPadding(.bottom, below)
             .animation(Motion.travel, value: below)
             .scrollBounceBehavior(.always)
             .scrollIndicators(.never)
-            .pulledPast(.top, talk)
             .overlay(alignment: .bottomTrailing) {
-                ChatStepButton(step: .previous, label: workspace.cue.unread > 0 ? "看对话，有新消息" : "看对话", dot: workspace.cue.unread > 0, action: talk)
+                ChatStepButton(step: .previous, label: workspace.cue.unread > 0 ? "看对话，有新消息" : "看对话", dot: workspace.cue.unread > 0, action: above.go)
                     .chatSteps(bottom: replyInset)
             }
-            .onChatStep(at: .cue) { if $0 == .previous { talk() } }
+            .onChatStep(at: .cue) { if $0 == .previous { above.go() } }
         }
     }
 
@@ -77,14 +78,7 @@ struct CueHold: View {
     private static let least: CGFloat = 132
 
     private var done: some View {
-        OnSky { palette in
-            VStack(spacing: Spacing.tight) {
-                Text("都定好了").font(Typography.heading).foregroundStyle(palette.ink)
-                Text("有新的再举给你").font(Typography.secondary).foregroundStyle(palette.ink2)
-            }
-            .accessibilityElement(children: .combine)
-        }
-        .padding(.bottom, Spacing.section)
+        OnSky { palette in Text("没有等你的事").font(Typography.heading).foregroundStyle(palette.ink) }.padding(.bottom, Spacing.section + Spacing.block)
     }
 }
 

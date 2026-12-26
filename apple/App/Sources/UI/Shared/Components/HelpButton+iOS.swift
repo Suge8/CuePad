@@ -11,7 +11,6 @@ import UIKit
 struct BarHelpButton<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(PanelHost.self) private var host
-    @Environment(\.self) private var environment
     @State private var token = UUID()
     @State private var spot = Spot.Box()
 
@@ -31,7 +30,7 @@ struct BarHelpButton<Content: View>: View {
         let close = ClosePanel { [host, token] in host.hide(token) }
         host.present(
             token: token, key: token, source: spot.frame.map { .control($0) } ?? .unanchored, width: .fitting,
-            close: close, content: PanelContent(host.view(Live(content: content), token: token, close: close, environment: environment)))
+            close: close, content: PanelContent(AnyView(Live(content: content).environment(\.closePanel, close.of(token)))))
     }
 
     private struct Live: View {

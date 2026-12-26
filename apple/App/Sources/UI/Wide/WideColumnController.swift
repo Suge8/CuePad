@@ -98,7 +98,6 @@ struct WideColumnHost<Content: View>: UIViewControllerRepresentable {
     var rounds = (leading: false, trailing: false)
     var arrival: WideColumnSlide.Arrival?
     @ViewBuilder let content: Content
-    @Environment(\.self) private var environment
     @Environment(Workspace.self) private var workspace
     @Environment(AlertCenter.self) private var alerts
 
@@ -109,6 +108,7 @@ struct WideColumnHost<Content: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: WideColumnController, context: Context) {
+        let environment = context.environment
         controller.slot = slot
         controller.slide.move(controller.view.layer, page: controller.view.layer, origin: origin, width: width, top: top, shape: shape, leading: slot == .pane(.main), arrival: arrival)
         if controller.pane { controller.slide.round(controller.view.layer, rounds) }

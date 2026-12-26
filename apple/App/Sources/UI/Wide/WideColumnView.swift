@@ -15,7 +15,6 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
     var rounds = (leading: false, trailing: false)
     var arrival: WideColumnSlide.Arrival?
     @ViewBuilder let content: Content
-    @Environment(\.self) private var environment
     @Environment(Workspace.self) private var workspace
     @Environment(PanelHost.self) private var panels
 
@@ -38,8 +37,10 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WideColumnView, context: Context) {
+        let environment = context.environment
         if slot == nil, view.slot != nil, view.holdsFocus { Task { [focus] in focus.focus(.pane(.main)) } }
         view.slot = slot
+        view.host.panels = panels
         if let layer = view.layer, let page = view.host.layer {
             view.slide.move(layer, page: page, origin: origin, width: width, top: top, shape: shape, leading: slot == .pane(.main), arrival: arrival)
             if view.pane { view.slide.round(layer, rounds) }
@@ -60,12 +61,36 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
 /// 页按新宽排完（`super.layout`）报给块（`laidOut`）：块换宽时页里各层的补位在这里接上（`WideColumnSlide.laidOut`）。
 final class ColumnHostingView: NSHostingView<AnyView> {
     var laidOut: (() -> Void)?
+    fileprivate weak var panels: PanelHost?
+    private var passing = false
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func layout() {
         super.layout()
         laidOut?()
+    }
+
+    /// 底下的滚动区滚不动时会沿响应链交回这里，这时不再给它。
+    override func scrollWheel(with event: NSEvent) {
+        guard !passing, let scroll = scroll(under: event) else { return super.scrollWheel(with: event) }
+        passing = true
+        defer { passing = false }
+        scroll.scrollWheel(with: event)
+    }
+
+    /// 指针停在浮在滚动区上的钮、名牌上（点完两步钮指针就停在那）时，系统把滚动给了这一层，谁也不滚：该归它底下看得见的那块。长开着面板时不算，那是在面板上滚。
+    func scroll(under event: NSEvent) -> NSScrollView? {
+        guard window?.contentView?.hitTest(event.locationInWindow) === self, panels?.shown.contains(where: \.open) != true else { return nil }
+        return shownScroll(at: event.locationInWindow)
+    }
+}
+
+private extension NSView {
+    /// 这一点上最里面的滚动区；藏着的页叠在同一处、只是透明，整块跳过。
+    func shownScroll(at point: NSPoint) -> NSScrollView? {
+        guard !isHidden, alphaValue > 0, bounds.contains(convert(point, from: nil)) else { return nil }
+        return subviews.reversed().lazy.compactMap { $0.shownScroll(at: point) }.first ?? self as? NSScrollView
     }
 }
 

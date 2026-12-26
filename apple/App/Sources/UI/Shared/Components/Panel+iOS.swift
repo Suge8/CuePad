@@ -47,9 +47,6 @@ final class PanelHost {
     }
 
     private(set) var shown: Shown?
-    @ObservationIgnored fileprivate var typeSize = DynamicTypeSize.large
-
-    static let largestType = DynamicTypeSize.accessibility1
 
     func show(_ entry: Shown) { shown = entry }
 
@@ -57,17 +54,9 @@ final class PanelHost {
         show(Shown(token: token, identity: [AnyHashable(token), key], source: source, width: width, content: content, close: close))
     }
 
-    func view(_ content: some View, token: UUID, close: ClosePanel, environment: EnvironmentValues) -> AnyView {
-        AnyView(
-            content.environment(\.closePanel, close.of(token))
-                .environment(\.dynamicTypeSize, min(typeSize, Self.largestType))
-                .environment(\.self, environment))
-    }
-
     func hide(_ token: UUID) {
         if shown?.token == token { shown = nil }
     }
-
 }
 
 extension View {
@@ -81,12 +70,10 @@ extension View {
 private struct PanelHostModifier: ViewModifier {
     @State private var host = PanelHost()
     @State private var modals = ModalHost()
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         let covered = modals.modal != nil
         content
-            .onChange(of: typeSize, initial: true) { host.typeSize = typeSize }
             // 没有气泡时也藏：空着的一层报「不藏」，旁白会把它当成铺满整页的一个元素，底下的全聚焦不到
             .overlay { BubbleLayer(shown: host.shown).readerHidden(covered || host.shown == nil) }
             .modifier(ModalLayers(host: modals))
@@ -101,7 +88,6 @@ private struct BubbleSlot<Panel: View>: ViewModifier {
     let close: ClosePanel
     @ViewBuilder let panel: () -> Panel
     @Environment(PanelHost.self) private var host: PanelHost?
-    @Environment(\.self) private var environment
     @State private var token = UUID()
     @State private var shown = PanelContent()
 
@@ -117,7 +103,7 @@ private struct BubbleSlot<Panel: View>: ViewModifier {
             .onDisappear { host?.hide(token) }
     }
 
-    private func view() -> AnyView { host?.view(panel(), token: token, close: close, environment: environment) ?? AnyView(EmptyView()) }
+    private func view() -> AnyView { AnyView(panel().environment(\.closePanel, close.of(token))) }
 
     private struct Mode: Equatable {
         let key: AnyHashable?
@@ -164,7 +150,7 @@ private struct BubbleLayer: View {
             BubbleStage {
                 if let shown {
                     BubbleFrame(placement: placement) {
-                        PanelBody(content: shown.content)
+                        PanelBody(content: shown.content).dynamicTypeSize(...Self.largestType)
                     } area: {
                         // 量在底下这块上、不量在气泡外面：外面套一层量尺寸的，`BubbleStage` 就读不到气泡的摆法，气泡铺满整个窗口
                         TouchWatch { point, area in
@@ -220,6 +206,7 @@ private struct BubbleLayer: View {
         withAnimation(Motion.nudge(velocity: velocity / -drag)) { drag = 0 }
     }
 
+    private static let largestType = DynamicTypeSize.accessibility1
     private static var dismissDrag: CGFloat { 140 }
 
     private static var insets: EdgeInsets { EdgeInsets(top: Spacing.item, leading: BubblePlacement.margin, bottom: Spacing.item, trailing: BubblePlacement.margin) }

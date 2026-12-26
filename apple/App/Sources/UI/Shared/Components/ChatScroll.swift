@@ -21,7 +21,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     let inset: CGFloat
     let follow: Binding<ChatFollow>
     let holding: Bool
-    let below: (() -> Void)?
+    let below: Beyond?
     let reading: ChatReading
     @ViewBuilder let content: Content
     @Environment(\.chatBottomInset) var bottomInset
@@ -45,6 +45,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     // 显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
                     ZeroWidthSkip { VStack(spacing: 0) {
                         content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift) }
+                            .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
                             .coordinateSpace(.named(chatContentSpace))
                             .environment(\.chatAnchor, anchor)
                             .environment(\.chatLift, lift)
@@ -66,7 +67,6 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     .contentMargins(.top, -ChatLayout.edge, for: .scrollIndicators)
                     .contentMargins(.bottom, bottomInset - ChatLayout.edge, for: .scrollIndicators)
                     #endif
-                    .pulledPast(.bottom, below)
                     .onScrollPhaseChange { previous, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
                         if follow.wrappedValue.scrolling != scrolling { follow.wrappedValue.scrolling = scrolling }

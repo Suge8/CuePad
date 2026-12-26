@@ -22,8 +22,7 @@ import Testing
 
     /// 一屏里停在末尾看着它：每帧有字的地方占几成。
     private func ink(of reply: some View, for time: Duration) async throws -> [Double] {
-        let window = NSWindow(contentRect: NSRect(x: -9000, y: 0, width: 760, height: 600), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = TestWindow(size: CGSize(width: 760, height: 600))
         window.contentView = NSHostingView(
             rootView: ScrollView { reply.frame(maxWidth: .infinity, alignment: .leading).padding(24) }.defaultScrollAnchor(.bottom).background(.white).environment(\.colorScheme, .light))
         window.orderBack(nil)
