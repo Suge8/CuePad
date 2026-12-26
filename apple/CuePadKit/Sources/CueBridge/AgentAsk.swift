@@ -27,7 +27,8 @@ extension AgentAsk {
         finish: @escaping ([Answer]) -> JSONValue, withdrawn: JSONValue = .null
     ) -> AgentAsk {
         func step(_ rest: ArraySlice<JSONValue>, _ answered: [Answer]) -> AgentAsk {
-            let (question, accept) = ask(rest[rest.startIndex])
+            var (question, accept) = ask(rest[rest.startIndex])
+            question.place = Question.Place(answered.count + 1, of: questions.count)
             return AgentAsk(question: question, answer: { answer in
                 guard let accepted = accept(answer) else { return nil }
                 let next = rest.dropFirst()
@@ -37,21 +38,14 @@ extension AgentAsk {
         return step(questions[...], [])
     }
 
-    private static func labels(_ question: JSONValue) -> [String] { (question["options"]?.array ?? []).compactMap { $0["label"]?.string } }
-
-    private static func notes(_ question: JSONValue) -> [String] {
-        (question["options"]?.array ?? []).compactMap { option in
-            option["description"]?.string.flatMap { $0.isEmpty ? nil : "\(option["label"]?.string ?? "")：\($0)" }
-        }
-    }
-
     /// 各家的一道题都是 `{header, question, options[{label, description}], multiSelect}` 这个样子。
     static func form(_ asked: JSONValue, detail: String? = nil, allowsOther: Bool = true) -> Question {
-        let labels = labels(asked)
-        let text = ([Question.titled(asked["header"]?.string, asked["question"]?.string)] + [detail].compactMap(\.self) + notes(asked)).joined(separator: "\n")
-        if labels.isEmpty { return Question(promptID: nil, kind: .text, text: text) }
+        let options = (asked["options"]?.array ?? []).compactMap { option in option["label"]?.string.map { (label: $0, note: option["description"]?.string ?? "") } }
+        let text = [Question.asked(asked["header"]?.string, asked["question"]?.string), detail].compactMap(\.self).joined(separator: "\n")
+        if options.isEmpty { return Question(promptID: nil, kind: .text, text: text) }
         return Question(
-            promptID: nil, kind: .select, text: text, options: labels, allowsOther: allowsOther, multiple: asked["multiSelect"]?.bool == true)
+            promptID: nil, kind: .select, text: text, options: options.map(\.label),
+            notes: Dictionary(options.filter { !$0.note.isEmpty }, uniquingKeysWith: { first, _ in first }), allowsOther: allowsOther, multiple: asked["multiSelect"]?.bool == true)
     }
 }
 

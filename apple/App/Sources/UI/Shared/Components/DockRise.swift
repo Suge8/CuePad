@@ -34,13 +34,15 @@ private nonisolated struct RiseClip: Shape {
 /// 卡与下面回复框（或下一张卡）之间的缝在这里，算在升起的那一截里：缝跟着卡长、跟着收，缝里的影子不被裁掉。
 struct DockedCard<Item: Equatable, Card: View>: View {
     let item: Item?
+    let gap: CGFloat
     @ViewBuilder let card: (Item) -> Card
     @State private var last: Item?
     @State private var level: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ item: Item?, @ViewBuilder card: @escaping (Item) -> Card) {
+    init(_ item: Item?, gap: CGFloat = Spacing.item, @ViewBuilder card: @escaping (Item) -> Card) {
         self.item = item
+        self.gap = gap
         self.card = card
         _level = State(initialValue: item == nil ? 0 : 1)
     }
@@ -48,7 +50,7 @@ struct DockedCard<Item: Equatable, Card: View>: View {
     var body: some View {
         ZStack {
             if let shown = item ?? last {
-                card(shown).padding(.bottom, Spacing.item)
+                card(shown).padding(.bottom, gap)
                     .opacity(reduceMotion ? level : 1)
                     .modifier(RiseBehind(shown: reduceMotion ? (item == nil ? 0 : 1) : level, floats: reduceMotion))
             }

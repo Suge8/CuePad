@@ -18,8 +18,8 @@ extension View {
 
     func rollingCount<Value: Equatable>(_ value: Value) -> some View { rolling().animation(Motion.fade, value: value) }
 
-    func glass<S: Shape>(in shape: S, interactive: Bool = false, ink: GlassInk = .solid) -> some View {
-        modifier(GlassSurface(shape: shape, interactive: interactive, ink: ink))
+    func glass<S: Shape>(in shape: S, interactive: Bool = false, ink: GlassInk = .solid, drawn: Bool = true) -> some View {
+        modifier(GlassSurface(shape: shape, interactive: interactive, ink: ink, drawn: drawn))
     }
 }
 
@@ -120,6 +120,8 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     let shape: S
     let interactive: Bool
     let ink: GlassInk
+    /// 这一块此刻坐在别的底上、自己的玻璃不画（提问时的回复框，`replyGlass`）：原地化开，不换视图，框里的字与焦点都在
+    let drawn: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
     @Environment(\.growth) private var growth
@@ -155,8 +157,8 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     @ViewBuilder private func surface<T: Shape>(_ content: some View, in shape: T) -> some View {
         if reduceTransparency {
             content
-                .background(palette.paper, in: shape)
-                .overlay(shape.stroke(palette.hair))
+                .background(drawn ? palette.paper : .clear, in: shape)
+                .overlay(shape.stroke(drawn ? palette.hair : .clear))
         } else {
             switch ink {
             case .clear: content.glassEffect(glass, in: shape)
@@ -171,9 +173,10 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     /// Mac 里外各垫一层九成实的：Mac 的玻璃会在它下面那层上再压暗、提亮一档，只垫在里面整块发灰；下面那层让浮在桌面上的（Cue 条、菜单栏面板）不透出壁纸的颜色。
     @ViewBuilder private func solid<T: Shape>(_ content: some View, in shape: T) -> some View {
         #if os(iOS)
-        content.background(palette.inkWell, in: shape).glassEffect(glass, in: shape)
+        content.background(drawn ? palette.inkWell : .clear, in: shape).glassEffect(glass, in: shape)
         #else
-        content.background(palette.solidGlass, in: shape).glassEffect(glass, in: shape).background(palette.solidGlass, in: shape)
+        let under = drawn ? palette.solidGlass : .clear
+        content.background(under, in: shape).glassEffect(glass, in: shape).background(under, in: shape)
         #endif
     }
 
@@ -194,7 +197,8 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     /// 否决了 `.clear`（加淡色 tint 也一样）：我们玻璃后面是文字，它几乎不糊开背后的字，栏上的标题、标签与问题卡和背后的字叠在一起读不出
     /// （系统规范也只把 clear 用在照片、视频这类背景上）；系统自己的返回钮与工具栏圆钮也是 regular，两种并排会不一致。
     private var glass: Glass {
-        switch ink {
+        guard drawn else { return .identity }
+        return switch ink {
         case .bare: .identity
         case .clear: .regular.interactive(interactive)
         case .solid, .ground, .frosted: .regular.tint(palette.glassTint).interactive(interactive)

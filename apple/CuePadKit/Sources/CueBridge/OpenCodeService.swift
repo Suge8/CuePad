@@ -279,6 +279,7 @@ struct OpenCodeForm: Decodable, Sendable {
     struct Option: Decodable, Sendable {
         var value: String
         var label: String
+        var description: String?
     }
 }
 

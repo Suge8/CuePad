@@ -146,7 +146,7 @@ extension RealOpenCodeTests {
                 try await eventually("在等你回答") { session(bridge)?.question?.kind == .known(.select) }
                 let question = try #require(session(bridge)?.question)
                 #expect(question.options == options && question.allowsOther)
-                #expect(question.text.hasPrefix("Color：Which color?"), "外层只写头一行：\(question.text)")
+                #expect(question.text == "Which color?", "\(question.text)")
                 try await bridge.answer(answer, to: question.promptID!, in: id)
                 try await eventually("按你的回答接着做完") {
                     let reply = try await replies(store, opened.sessionID).last
@@ -164,7 +164,8 @@ extension RealOpenCodeTests {
             try await eventually("问第一题") { session(bridge)?.question?.text.contains("Which color?") == true }
             try await bridge.answer(.option("Blue"), to: try #require(session(bridge)?.question?.promptID), in: id)
             let extras = try #require(session(bridge)?.question)
-            #expect(extras.text.contains("Which extras?") && extras.multiple == true && extras.options == ["Images", "Tables", "Charts"], "\(extras)")
+            #expect(extras.text == "Which extras?" && extras.multiple == true && extras.options == ["Images", "Tables", "Charts"], "\(extras)")
+            #expect(extras.place == .init(2, of: 2) && extras.notes?["Tables"] == "Tables", "\(extras)")
             try await bridge.answer(.options(["Images", "Charts", "Maps"]), to: try #require(extras.promptID), in: id)
             try await eventually("两题的答案都拿到，歇下") {
                 let reply = try await replies(store, opened.sessionID).last ?? ""

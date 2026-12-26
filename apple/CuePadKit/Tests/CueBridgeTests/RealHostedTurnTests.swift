@@ -82,9 +82,9 @@ struct RealHostedTurnTests {
 
             try await eventually("问第一问") { rig.bridge.session(id: id)?.question?.text.contains("Which drink?") == true }
             let drink = try #require(rig.bridge.session(id: id)?.question)
-            #expect(drink.text.hasPrefix(hosting == .dsh ? "Drink：Which drink?" : "Which drink?"), "外层只写头一行：\(drink.text)")
+            #expect(drink.text == "Which drink?" && drink.place == .init(1, of: 2), "\(drink)")
             #expect(rig.bridge.session(id: id)?.state == .waitingForUser)
-            #expect(drink.kind == .known(.select) && drink.options == ["Tea", "Coffee"] && drink.allowsOther && drink.text.contains("Coffee："), "\(drink)")
+            #expect(drink.kind == .known(.select) && drink.options == ["Tea", "Coffee"] && drink.allowsOther && drink.notes == ["Tea": "hot", "Coffee": "strong"], "\(drink)")
             await #expect(throws: BridgeError.rejected("bad_answer")) { try await rig.bridge.answer(.option("Milk"), to: try #require(drink.promptID), in: id) }
             try await rig.bridge.answer(.option("Coffee"), to: try #require(drink.promptID), in: id)
 

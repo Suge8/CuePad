@@ -194,16 +194,19 @@ extension OpenCodeRuntime {
     static func question(_ form: OpenCodeForm, at step: Int) -> Question {
         guard form.fields.indices.contains(step) else { return Question(promptID: nil, kind: .unknown("form"), text: form.title ?? "") }
         let field = form.fields[step], id = prompt(.form, form.sessionID, form.id, step: step)
-        let text = Question.titled(field.title, field.description)
-        switch field.type {
+        let text = Question.asked(field.title, field.description)
+        var question = switch field.type {
         case "string" where field.options?.isEmpty == false, "multiselect":
-            return Question(
-                promptID: id, kind: .select, text: text, options: (field.options ?? []).map(\.label), allowsOther: field.custom == true,
-                multiple: field.type == "multiselect")
-        case "string": return Question(promptID: id, kind: .text, text: text)
-        case "boolean": return Question(promptID: id, kind: .confirm, text: text)
-        default: return Question(promptID: nil, kind: .unknown(field.type), text: text)
+            Question(
+                promptID: id, kind: .select, text: text, options: (field.options ?? []).map(\.label),
+                notes: Dictionary((field.options ?? []).compactMap { option in option.description.flatMap { $0.isEmpty ? nil : (option.label, $0) } }, uniquingKeysWith: { first, _ in first }),
+                allowsOther: field.custom == true, multiple: field.type == "multiselect")
+        case "string": Question(promptID: id, kind: .text, text: text)
+        case "boolean": Question(promptID: id, kind: .confirm, text: text)
+        default: Question(promptID: nil, kind: .unknown(field.type), text: text)
         }
+        question.place = Question.Place(step + 1, of: form.fields.count)
+        return question
     }
 }
 

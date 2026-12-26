@@ -13,19 +13,20 @@ struct Spinner: View {
     }
 
     var size = Size.small
+    var ink: Color?
     @Environment(\.palette) private var palette
     @LoopsPlay private var spins
 
-    init(_ size: Size = .small) { self.size = size }
+    init(_ size: Size = .small, on ink: Color? = nil) { (self.size, self.ink) = (size, ink) }
 
     var body: some View {
         Group {
             if spins {
-                LoopLayer(kind: .orbit, color: palette.ink2)
+                LoopLayer(kind: .orbit, color: ink ?? palette.ink2)
             } else {
                 let width = size.side * 0.14
                 Circle().stroke(palette.track, lineWidth: width)
-                    .overlay { Circle().trim(from: 0, to: 0.3).stroke(palette.ink2, style: StrokeStyle(lineWidth: width, lineCap: .round)) }
+                    .overlay { Circle().trim(from: 0, to: 0.3).stroke(ink ?? palette.ink2, style: StrokeStyle(lineWidth: width, lineCap: .round)) }
                     .padding(width / 2)
             }
         }
