@@ -52,10 +52,19 @@ extension CueStore {
     }
   }
 
+  /// 撤销忘掉：把这几条找回来。撤销换掉（改字也是换一条）时连顶替它们的那条一起忘掉。
+  public func restoreCueLines(_ ids: [UUID], forgetting newer: UUID? = nil) throws {
+    try write {
+      if let newer { try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [stamp, newer]) }
+      try revive(ids)
+    }
+  }
+
   public func pinCueLine(_ id: UUID, _ pinned: Bool) throws {
     try write {
-      try db.run("UPDATE cueLines SET pinned = ?, modifiedAt = ? WHERE id = ? AND pinned != ?", [pinned, stamp, id, pinned])
-      guard try find(CueMemoryLine.self, id) != nil else { throw CueStoreError.notFound }
+      guard let line = try find(CueMemoryLine.self, id), line.deletedAt == nil, line.remindAt == nil else { throw CueStoreError.notFound }
+      guard line.pinned != pinned else { return }
+      try db.run("UPDATE cueLines SET pinned = ?, modifiedAt = ? WHERE id = ?", [pinned, stamp, id])
     }
   }
 
@@ -122,7 +131,7 @@ extension CueStore {
     return ended
   }
 
-  func restoreCueSchedules(_ lines: [UUID]) throws {
+  func revive(_ lines: [UUID]) throws {
     guard !lines.isEmpty else { return }
     try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(lines)])
   }
