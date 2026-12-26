@@ -94,6 +94,8 @@ final class PendingReplies<ID: Hashable & Sendable, Reply: Sendable> {
         }
     }
 
+    func awaits(_ id: ID) -> Bool { waiting[id] != nil }
+
     @discardableResult
     func resolve(_ id: ID, with result: Result<Reply, any Error>) -> Bool {
         guard let continuation = waiting.removeValue(forKey: id) else { return false }

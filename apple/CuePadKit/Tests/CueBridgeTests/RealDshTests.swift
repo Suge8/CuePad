@@ -62,30 +62,76 @@ struct RealDshTests {
         }
     }
 
-    /// /goal 一轮接一轮地自己做：都算它那一轮，两轮之间不歇下、不响“做完了”；做成了就歇下，中间他说了话就停下目标、只答这句
-    @Test func aGoalIsOneTurnUntilItIsMetOrYouSpeak() async throws {
+    /// /goal 一轮接一轮地自己做：都算它那一轮，两轮之间不歇下、不响“做完了”。做成了歇下，做不下去报原因，中间他说了话就停下目标、只答这句
+    @Test func aGoalIsOneTurnUntilItIsMetOrBlockedOrYouSpeak() async throws {
         try await withDshRig { rig in
-            rig.fake.on("MEET-IT") { request in
-                guard request.prompt.contains("Round: 3/") else { return .say("still going") }
-                guard let read = request.results.last else { return .call("get_goal", [:]) }
-                let goal = ((try? JSONSerialization.jsonObject(with: Data(read.utf8))) as? [String: Any])?["goal"] as? [String: Any]
-                return .call("update_goal", ["goal_id": goal?["id"] as? String ?? "", "revision": goal?["revision"] as? Int ?? 0, "action": "complete"])
+            /// 前两轮只说还没好，第三轮读了目标的编号再标成 `outcome`，随后 dsh 让它说句收尾的话
+            func resolve(_ objective: String, as outcome: [String: any Sendable], closing: String) {
+                rig.fake.on(objective) { request in
+                    if !request.prompt.contains("<goal_round>") { return .say(closing) }
+                    guard request.prompt.contains("Round: 3/") else { return .say("still going") }
+                    guard let read = request.results.last else { return .call("get_goal", [:]) }
+                    let goal = ((try? JSONSerialization.jsonObject(with: Data(read.utf8))) as? [String: Any])?["goal"] as? [String: Any]
+                    return .call("update_goal", outcome.merging(["goal_id": goal?["id"] as? String ?? "", "revision": goal?["revision"] as? Int ?? 0]) { $1 })
+                }
             }
+            func rounds(_ objective: String) -> Int { rig.fake.requests.count { $0.prompt.contains("<goal_round>") && $0.prompt.contains(objective) } }
             let id = try await rig.open("token-goal")
+
+            resolve("MEET-IT", as: ["action": "complete"], closing: "MET")
             let log = ChangeLog(rig.bridge), goal = TurnOpener(delivery: UUID(), cue: false)
             try await rig.bridge.command("/goal MEET-IT", opener: goal, in: id)
-            try await eventually("做成了歇下") { log.settles > 0 && rig.bridge.session(id: id)?.state == .settled }
-            #expect(log.settles == 1 && rig.bridge.session(id: id)?.turnOpener == goal, "\(log.states)")
-            #expect((1...4).map { round in rig.fake.requests.contains { $0.prompt.contains("Round: \(round)/") } } == [true, true, true, false], "第三轮做成，就不再有第四轮")
+            try await rig.settled(id, replying: "MET")
+            try await eventually("记下歇过了") { log.settles > 0 }
+            #expect(log.settles == 1 && rig.bridge.session(id: id)?.turnOpener == goal && rounds("MEET-IT") > 3, "\(log.states)")
 
-            func rounds() -> Int { rig.fake.requests.count { $0.prompt.contains("NEVER-MET") } }
-            try await rig.bridge.command("/goal NEVER-MET", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
-            try await eventually("做了几轮") { rounds() > 3 }
+            resolve("NEEDS-A-KEY", as: ["action": "blocked", "blocked_reason": "no key for the registry"], closing: "BLOCKED")
+            try await rig.bridge.command("/goal NEEDS-A-KEY", in: id)
+            try await eventually("做不下去，报的是它说的原因") { rig.bridge.session(id: id)?.errorMessage?.contains("no key for the registry") == true }
+
+            try await rig.bridge.command("/goal clear", in: id)
+            try await eventually("清掉了") { rig.bridge.session(id: id)?.state == .settled }
+            try await rig.bridge.command("/goal NEVER-MET", in: id)
+            try await eventually("做了几轮") { rounds("NEVER-MET") > 3 }
             try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word NEXT."), to: id)
             try await rig.settled(id, replying: "NEXT")
-            let done = rounds()
+            let done = rounds("NEVER-MET")
             await quietPeriod(.seconds(1))
-            #expect(rounds() == done && rig.bridge.session(id: id)?.state == .settled, "说了话，目标不再自己接着做")
+            #expect(rounds("NEVER-MET") == done && rig.bridge.session(id: id)?.state == .settled, "说了话，目标不再自己接着做")
+        }
+    }
+
+    /// 审查（12-27）：刚交出就停的，停止和命令一起读进来时丢了，目标照跑到 256 轮；派出去的子代理没跟着停，做完还叫醒主会话
+    @Test func stoppingAGoalStopsItEvenBeforeItBegan_AndTheAgentsItSentOut() async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-stop-goal"), pid = try #require(rig.bridge.session(id: id)).pid
+            try #require(kill(pid, SIGSTOP) == 0)
+            defer { _ = kill(pid, SIGCONT) }
+            try await rig.bridge.command("/goal STOPPED-EARLY", in: id)
+            let stopping = Task { try await rig.bridge.abort(id) }
+            await quietPeriod(.milliseconds(150))
+            try #require(kill(pid, SIGCONT) == 0)
+            try await stopping.value
+            await quietPeriod(.milliseconds(500))
+            #expect(!rig.fake.requests.contains { $0.prompt.contains("STOPPED-EARLY") })
+
+            let child = rig.fake.gate()
+            defer { child.openForever() }
+            rig.fake.on("HAND-IT-OUT", times: 1, .call("subagent", ["description": "Check", "prompt": "CHILD-ONE"]))
+            rig.fake.on("CHILD-ONE", .held(child, then: .say("one done")))
+            try await rig.bridge.command("/goal HAND-IT-OUT", in: id)
+            try await child.reached()
+            try await rig.bridge.abort(id)
+            try await eventually("子代理到模型的连接断了") { child.waiting == 0 }
+            child.openForever()
+            let asked = rig.fake.requests.count
+            await quietPeriod(.seconds(1))
+            #expect(rig.fake.requests.count == asked && rig.bridge.session(id: id)?.state == .settled, "没有谁再叫醒它")
+
+            rig.fake.on("HAND-OUT-AGAIN", times: 1, .call("subagent", ["description": "Check", "prompt": "CHILD-TWO"]))
+            rig.fake.on("CHILD-TWO", .say("two done"))
+            try await rig.bridge.send(SessionMessage(text: "HAND-OUT-AGAIN"), to: id)
+            try await eventually("停过之后照样能派子代理") { rig.fake.requests.contains { $0.prompt.contains("CHILD-TWO") } }
         }
     }
 }

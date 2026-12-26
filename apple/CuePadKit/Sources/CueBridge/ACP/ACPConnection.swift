@@ -63,8 +63,9 @@ final class ACPConnection {
         let call = UUID()
         return try await replies.request(call) {
             request(method, params) { [weak self] reply in
+                guard let self, replies.awaits(call) else { return }
                 if case .success(let result) = reply { read(result) }
-                self?.replies.resolve(call, with: reply.mapError { $0 })
+                replies.resolve(call, with: reply.mapError { $0 })
             }
         }
     }
