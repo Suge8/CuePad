@@ -122,6 +122,37 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    enum OwnDoing: Sendable, CaseIterable { case undelivered, tier }
+
+    @Test(arguments: OwnDoing.allCases)
+    func Cue醒来自己换了档或没说进去_随后次次出错_重来一次就停下_有新变化照样醒(_ doing: OwnDoing) async throws {
+        let rig = try await Rig()
+        rig.model.server.on({ $0.prompt.contains("醒来：会话有动静") }) { request in
+            guard request.step == 0 else { return .fail("bad things happened") }
+            return switch doing {
+            case .undelivered: .call("task", ["action": "say", "task": "远处的活", "text": "接着做下一步"])
+            case .tier: .call("task", ["action": "tier", "session": "far", "tier": "full"])
+            }
+        }
+        let macB = DeliveryExecutor(store: rig.store, hostID: "mac-b", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(.verbatim("会话已关闭")) }
+        try await macB.start()
+        let (_, mac) = try await running(rig)
+        try await mac.update(sessionID: "far", state: .settled)
+        try await rig.answered("far")
+        try await eventually("重来的那一轮也没成") { rig.skipBackoff(); return rig.finished.rounds.count >= 2 }
+        try await rig.reconciled()
+        #expect(rig.rounds.count == 2, "没有新变化又醒了")
+        #expect(rig.rounds.allSatisfy { $0.failure != nil && $0.calls.count { $0.name == "task" } >= 1 })
+
+        await nextMillisecond()
+        try await mac.update(sessionID: "far", state: .thinking, title: "远处的活", turnStartedAt: .now)
+        try await mac.update(sessionID: "far", state: .settled)
+        try await rig.answered("far", reply: "又做完一段")
+        try await eventually("又停下一次，照样醒") { rig.rounds.count > 2 }
+        await macB.stop()
+        await rig.stop()
+    }
+
     /// 交给 Cue 全权、绑着「远处的活」的会话 far 正在另一台 Mac 上干活。
     private func running(_ rig: Rig) async throws -> (task: UUID, mac: StateRecorder) {
         let project = try #require(try await rig.store.projects().first { $0.name == "演示" })

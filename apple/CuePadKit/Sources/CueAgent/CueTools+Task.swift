@@ -58,7 +58,7 @@ extension CueTools {
     case .tier:
       let target = try await speaker(args)
       guard let tier = args.string("tier").flatMap(CueTier.init(rawValue:)) else { throw Failure("tier 写 \(CueTier.allCases.map(\.rawValue).joined(separator: " / "))") }
-      try await store.setTier(tier, of: target.session)
+      try await store.setTier(tier, of: target.session, cue: true)
       return .ok("已把\(target.label)换成「\(CueEnvelope.tierNote(tier))」。（\(target.short)）")
     }
   }

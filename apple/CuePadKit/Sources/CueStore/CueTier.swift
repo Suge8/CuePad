@@ -10,10 +10,14 @@ public enum CueTier: String, CaseIterable, Comparable, Sendable {
 }
 
 extension CueStore {
-  public func setTier(_ tier: CueTier, of sessionID: String) throws {
+  /// `cue`：Cue 自己换的，不算要告诉它的变化（`cueChanges`），写入序号留在他上次选这一档时。
+  public func setTier(_ tier: CueTier, of sessionID: String, cue: Bool = false) throws {
     try write {
       if let session = try sessionState(sessionID), session.calledBy != nil { throw CueStoreError.helperTier(session.title) }
-      try putMark(.tier(sessionID, tier), at: choosing(sessionID))
+      let mark = Mark.tier(sessionID, tier)
+      let his = try db.first("SELECT writeSeq FROM marks WHERE id = ?", [mark.id]) { $0.int(0) } ?? 0
+      try putMark(mark, at: choosing(sessionID))
+      if cue { try db.run("UPDATE marks SET writeSeq = ? WHERE id = ?", [his, mark.id]) }
     }
   }
 
