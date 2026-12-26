@@ -15,7 +15,7 @@ struct IOSWorkflowTests {
 
         workspace.handOff(task)
         let outbox = try #require(workspace.outbox)
-        workspace.launchHandOff(outbox, opening: try await store.opening(of: task.id, true))
+        workspace.launchHandOff(outbox)
 
         let launching = workspace.sessionLaunching(outbox.launchKey)
         try await eventually("交给新会话，就在交给 Agent 的输入框上发出") { launching.launch != nil }
@@ -62,12 +62,12 @@ struct IOSWorkflowTests {
         workspace.handOff(task)
         try await eventually("新窗口一建起来就接上原请求") { workspace.sessionLaunching(.card(task.id)).launch != nil }
         await #expect(throws: CueStoreError.deliveryAlreadyHanded) {
-            try await app.services.launchSession(in: task.projectID, prompt: first.launch?.prompt, title: task.heading,
+            try await app.services.launchSession(in: task.projectID, prompt: nil, title: task.heading,
                                                 on: "mac-z", card: task.id, agent: .pi)
         }
         #expect(try await store.deliveryRequests().map(\.id) == [first.id])
         let resumed = try #require(workspace.sessionLaunching(.card(task.id)).launch)
-        if state == "sent" { #expect(workspace.launchHandOff(try #require(workspace.outbox), opening: nil) == nil, "还在等结果：不再发") }
+        if state == "sent" { #expect(workspace.launchHandOff(try #require(workspace.outbox)) == nil, "还在等结果：不再发") }
         #expect(resumed.request == first.id)
         let progress = try store.snapshot { try resumed.progress(from: $0) }.value
         switch state {
@@ -77,7 +77,7 @@ struct IOSWorkflowTests {
             #expect(progress.phase(at: app.services.speech).submission == .waiting)
         default:
             #expect(progress.phase(at: app.services.speech).submission == .confirm)
-            _ = try await app.services.launchSession(in: task.projectID, prompt: first.launch?.prompt, title: task.heading,
+            _ = try await app.services.launchSession(in: task.projectID, prompt: nil, title: task.heading,
                                                  on: "mac-z", card: task.id, agent: .pi, intent: .repeatingConfirmed(first.id))
             #expect(try await store.deliveryRequests().count == 2)
             #expect(try await store.deliveryRequest(first.id)?.status == .known(.unconfirmed))

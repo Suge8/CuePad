@@ -88,7 +88,7 @@ extension MacSyncTests {
         let task = try await services.store.createTask("上线", in: project.id)
         let step = try await services.store.createTask("备份数据库\n先把库备份一份", under: task.id)
 
-        #expect(try await launched(LaunchRequest(project: project.id, prompt: step.body, token: "tok-6"), card: step.id).status == .known(.succeeded))
+        #expect(try await launched(LaunchRequest(project: project.id, prompt: nil, token: "tok-6"), card: step.id).status == .known(.succeeded))
         #expect(rig.host.extensions["new-tok-6"]?.received == ["send"])
         guard case .open(_, _, let name, _, _) = try #require(rig.host.calls.first) else {
             Issue.record("没有开新会话")

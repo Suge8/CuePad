@@ -8,7 +8,6 @@ public struct HandOffPlan: Equatable, Sendable {
 
   public var leaf: UUID
   public var destination: Destination
-  public var opensSession: Bool { if case .session = destination { false } else { true } }
   public var name: String?
 }
 

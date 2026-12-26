@@ -52,7 +52,7 @@ struct NewSessionFlowTests {
         case .input:
             workspace.handOff(task)
             return (task, workspace.sessionLaunching(.card(task.id)), {
-                workspace.outbox.flatMap { workspace.launchHandOff($0, opening: nil) }
+                workspace.outbox.flatMap { workspace.launchHandOff($0) }
             })
         #endif
         default:
@@ -121,6 +121,18 @@ struct NewSessionFlowTests {
             #endif
             #expect(route?.id == SessionState.recordID(sessionID: "s1"), "输入框收起，进入新会话")
         }
+    }
+
+    @Test(arguments: Entry.forCards, ["", "先看日志"])
+    func 没开成后改了正文再开_说的是现在的(entry: Entry, body: String) async throws {
+        let workspace = Workspace(services: app.services)
+        let (task, launching, submit) = try await open(entry, in: workspace)
+        await submit()?.value
+        try await mac(answers: .failed(.verbatim("没登录")), launching) { $0 == .failed(.reported("没登录")) }
+        try await store.updateCard(task.id) { $0.body = body }
+        await submit()?.value
+        let again = try #require(launching.launch)
+        #expect(try await store.deliveryRequest(again.request)?.launch?.prompt == body.nonEmpty)
     }
 
     @Test(arguments: Entry.all)
