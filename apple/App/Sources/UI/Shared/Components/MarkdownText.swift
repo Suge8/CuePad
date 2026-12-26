@@ -24,6 +24,8 @@ struct MarkdownText: View, Equatable {
     @Environment(\.palette) private var palette
     @Environment(\.revealLedger) private var revealLedger
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 出完的是哪一次（那只时钟停下的时刻）
+    @State private var settled: Double?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.source == rhs.source && lhs.notes == rhs.notes && lhs.ask == rhs.ask && lhs.style == rhs.style && lhs.reveal == rhs.reveal
@@ -37,8 +39,8 @@ struct MarkdownText: View, Equatable {
 
     var body: some View {
         let (runs, asked) = Run.of(source, palette, notes: notes, style: style).marking(ask, palette)
-        if let clock = revealClock(runs) {
-            RevealedRuns(runs: runs, clock: clock, speaking: reveal == .speaking)
+        if let clock = revealClock(runs), settled != clock.settles {
+            RevealedRuns(runs: runs, clock: clock, speaking: reveal == .speaking) { settled = clock.settles }
         } else {
             VStack(alignment: .leading, spacing: Spacing.item) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index).askSpot(asked, in: runs, at: index) }
