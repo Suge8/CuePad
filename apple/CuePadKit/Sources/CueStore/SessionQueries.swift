@@ -152,11 +152,8 @@ extension CueStore {
       .piSessionStates, column: "state", candidates: "state IN (\(sqlList(resting))) AND sessionID NOT IN (SELECT value FROM json_each(?))",
       arguments: [JSONColumn.encode(cue.neverYours)], to: { WorkState(rawValue: $0).map(resting.contains) == true }
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
-    let said = try latestDeliveries(to: left.map(\.sessionID))
     return try markLeaving(left).filter { session in
-      guard session.awaitsReply(cue) else { return false }
-      guard let request = said[session.sessionID] else { return true }
-      return request.createdAt <= session.stateSince || request.status == .known(.failed)
+      try session.awaitsReply(cue) && !pending(for: session).contains { $0.mode.known.map(DeliveryMode.toSession.contains) == true }
     }
     .sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
   }

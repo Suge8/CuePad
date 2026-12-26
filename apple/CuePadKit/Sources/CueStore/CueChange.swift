@@ -21,24 +21,37 @@ public struct CueChange: Equatable, Sendable {
   public var recap: Recap?
   public var interrupted = false
   public var tier: CueTier?
+  public var stop: CueStop?
+}
+
+/// 会话停下的一停。一次等回答里会接连问几句（`stateSince` 不变），每一问各是一停。
+public struct CueStop: Hashable, Sendable {
+  let session: String
+  let since: Date
+  let prompt: String?
 }
 
 extension SessionState {
   static let leftStops: [WorkState] = [.settled, .error, .interrupted]
+
+  var stop: CueStop { CueStop(session: sessionID, since: stateSince, prompt: state == .known(.waitingForUser) ? question?.promptID : nil) }
 }
 
+/// Cue 上次醒来看到哪：没送到的话、做完的一步、没动静的子代理。会话停下的不在内，它欠不欠去处另看事实（`CueStore.owedStops`）。
 public struct CueMarks: Codable, Equatable, Sendable {
-  public var sessions: Int
+  public var deliveries: Int
   public var tasks: Int
   public var stalls: Date?
 
-  public init(sessions: Int, tasks: Int, stalls: Date? = nil) {
-    self.sessions = sessions
+  private enum CodingKeys: String, CodingKey { case deliveries = "sessions", tasks, stalls }
+
+  public init(deliveries: Int, tasks: Int, stalls: Date? = nil) {
+    self.deliveries = deliveries
     self.tasks = tasks
     self.stalls = stalls
   }
 
-  public init(_ both: Int, stalls: Date? = nil) { self.init(sessions: both, tasks: both, stalls: stalls) }
+  public init(_ both: Int, stalls: Date? = nil) { self.init(deliveries: both, tasks: both, stalls: stalls) }
 }
 
 extension SessionState {

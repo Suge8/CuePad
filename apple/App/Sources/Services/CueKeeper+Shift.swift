@@ -304,14 +304,14 @@ extension CueKeeper {
     func advanceBaseline(from mark: Int?, seen: Date) async {
         do {
             let latest = try await store.lastWrite()
-            progress.marks = CueMarks(sessions: mark ?? latest, tasks: latest, stalls: seen)
+            progress.marks = CueMarks(deliveries: mark ?? latest, tasks: latest, stalls: seen)
         } catch {
             Self.log.error("Cue 读变化失败：\(error.localizedDescription, privacy: .public)")
         }
         save()
     }
 
-    private func setBack(_ failure: String, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueLeft] = []) async {
+    private func setBack(_ failure: String, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueStop] = []) async {
         let at = self.now
         var latest: Int?
         do {

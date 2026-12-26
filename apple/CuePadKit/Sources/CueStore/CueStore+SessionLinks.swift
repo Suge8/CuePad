@@ -153,10 +153,6 @@ extension CueStore {
     ).map { LeafTask(task: $0, parent: try $0.parentID.flatMap { try find(Card.self, $0) }) }
   }
 
-  func sessionPlaces(_ sessionID: String) throws -> [UUID] {
-    try tasks(usedBy: sessionID).flatMap { [$0.task.id, $0.parent?.id] }.compactMap(\.self)
-  }
-
   public func bindableTasks(in project: UUID?) throws -> [LeafTask] {
     let open = try tasks(in: project ?? Project.defaultID, .todo, .inProgress)
     let byID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
