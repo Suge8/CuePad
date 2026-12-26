@@ -44,8 +44,7 @@ struct RowStyle: ButtonStyle {
     }
 }
 
-/// 整行点开一张卡、底由行自己画（`row()`）的按钮：按下与开着（`cardHeld`）交给那块底，不再给整行调亮度（`CardOpenStyle`）——
-/// 亮度滤镜对半透明的行底和悬停操作垫的实底（`hoverReveal`）调出两个颜色，行尾显出一块方的。
+/// 整行点开一张卡、底由行自己画（`row()`）的按钮：按下与开着（`cardHeld`）交给那块底，不再给整行调亮度（`CardOpenStyle`）。
 struct RowOpenStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Pressed(configuration: configuration)
@@ -78,8 +77,9 @@ extension View {
         modifier(RowPlate(plate: plate))
     }
 
+    /// 操作底下的字擦掉，露出的就是行真正的底：垫一块照着底色画的，行坐在玻璃上、按下变色时都对不上，行尾显出一块方的。
     func hoverReveal(_ alignment: Alignment = .trailing, when shows: Bool = true, @ViewBuilder _ actions: () -> some View) -> some View {
-        overlay(alignment: alignment) { HoverReveal(shows: shows, fills: alignment.vertical == .center, actions: actions()) }
+        overlay(alignment: alignment) { HoverReveal(shows: shows, fills: alignment.vertical == .center, actions: actions()) }.compositingGroup()
     }
 
     func yieldsToReveal(when shows: Bool = true) -> some View { modifier(RevealYield(shows: shows)) }
@@ -120,24 +120,20 @@ private struct HoverReveal<Actions: View>: View {
     let fills: Bool
     let actions: Actions
     @Environment(\.rowHovered) private var hovered
-    @Environment(\.rowSurface) private var surface
-    @Environment(\.palette) private var palette
 
     var body: some View {
         if shows, hovered {
             actions
                 .frame(maxHeight: fills ? .infinity : nil)
                 .background {
-                    ZStack { surface ?? palette.desk; palette.fill }
-                        .compositingGroup()
-                        .padding(.leading, -Chrome.fade)
-                        .mask {
-                            HStack(spacing: 0) {
-                                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                                    .frame(width: Chrome.fade)
-                                Color.black
-                            }
-                        }
+                    HStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: Chrome.fade)
+                        Color.black
+                    }
+                    .padding(.leading, -Chrome.fade)
+                    // 点按的框比一行字高：贴着末行摆时只擦这一行，不擦掉上一行的笔画
+                    .padding(.vertical, fills ? 0 : Spacing.tight)
+                    .blendMode(.destinationOut)
                 }
                 .transition(.opacity)
         }
