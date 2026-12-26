@@ -5,7 +5,7 @@ import Foundation
 /// `-CuePadApprovals YES`（配 `-CuePadDemo YES -CuePadDemoMac YES`）：approvals 会话像 OpenCode 并发调了两个工具，挂着两条批准；
 /// 演示 Mac 一收到答案就把下一条顶上来（同 OpenCode 答过即收起），答完最后一条歇下。每次启动重置到第一条；
 /// 问题标识每次启动都换，上次启动答过的不算到这次头上（隔离库跨次留着）。第一条带着"后面还有 1 条"（`Question.behind`）。
-/// `-CuePadApprovals one`：只挂一条、后面没有排着的；`text`：一道在回复框里答的文字题；`many`：一道能选几项的题；`always`：Grok 那种只给"总是允许"的一条（字照 CueBridge 的 `PermissionWording` 写，
+/// `-CuePadApprovals one`：只挂一条、后面没有排着的；`text`：一道在回复框里答的文字题；`many`：一道能选几项的题；`single`：选项带说明的单选；`long`：选项很长；`several`：一次问两题；`confirm`：是否题；`always`：Grok 那种只给"总是允许"的一条（字照 CueBridge 的 `PermissionWording` 写，
 /// App 在手机上不连 CueBridge，借不来它；那边的说法改了这里跟着改，否则拍出来的不是真的样子）。
 /// `-CuePadApprovalsDraft <文字>`：批准出现前回复框里已经写着这句。
 /// `-CuePadApprovalsDelay <秒>`：会话先干这么久的活才问第一条（录窗口在后台时批准冒出来）；
@@ -19,10 +19,35 @@ extension DebugScene {
             return [Question(promptID: "approve-1-\(id)", kind: .select, text: "bash · rm -rf build/", options: ["允许", "总是允许", "拒绝"])]
         case "text":
             return [Question(promptID: "ask-1-\(id)", kind: .text, text: "这次发版说明写什么？")]
+        case "confirm":
+            return [Question(promptID: "ask-1-\(id)", kind: .confirm, text: "部署到生产吗？\n会替换当前线上的 1.4.2")]
+        case "single":
+            return [Question(
+                promptID: "ask-1-\(id)", kind: .select, text: "老用户的数据怎么搬到新格式？", options: ["打开时自动搬", "后台慢慢搬", "让用户自己点"],
+                notes: ["打开时自动搬": "第一次打开要等十几秒，搬完就和新的一样", "后台慢慢搬": "马上能用，搬完之前搜索不全", "让用户自己点": "最稳，多半没人会去点"], allowsOther: true)]
+        case "long":
+            return [Question(
+                promptID: "ask-1-\(id)", kind: .select, text: "两台设备都改了同一条任务，以谁的为准？",
+                options: ["以最后改的那台为准，另一台的改动进历史", "两份都留下，在任务里并排给用户自己挑", "逐字合并，只有同一句被两边改过才停下来问"],
+                notes: [
+                    "以最后改的那台为准，另一台的改动进历史": "最省事，偶尔要去历史里找回一句", "两份都留下，在任务里并排给用户自己挑": "不会丢东西，但每次冲突都要他动手",
+                    "逐字合并，只有同一句被两边改过才停下来问": "最聪明，要多做一周，合错了也难发现",
+                ], allowsOther: true)]
+        case "several":
+            let asked = [
+                Question(
+                    promptID: "ask-1-\(id)", kind: .select, text: "这次先做哪一端？", options: ["iPhone", "Mac"], notes: ["iPhone": "用的人最多", "Mac": "改起来最快"], allowsOther: true),
+                Question(promptID: "ask-2-\(id)", kind: .text, text: "新格式叫什么名字？"),
+            ]
+            return asked.enumerated().map { index, question in
+                var question = question
+                question.place = Question.Place(index + 1, of: asked.count)
+                return question
+            }
         case "many":
             return [Question(
-                promptID: "ask-1-\(id)", kind: .select, text: "发版：这次发版说明里放哪几样？\n更新说明：每条改动一句\n截图：新旧各一张\n演示视频：30 秒以内",
-                options: ["更新说明", "截图", "演示视频", "迁移指南"], allowsOther: true, multiple: true)]
+                promptID: "ask-1-\(id)", kind: .select, text: "这次发版说明里放哪几样？", options: ["更新说明", "截图", "演示视频", "迁移指南"],
+                notes: ["更新说明": "每条改动一句", "截图": "新旧各一张", "演示视频": "30 秒以内"], allowsOther: true, multiple: true)]
         case "always":
             let agent = AgentKind.grok.name
             let text = ["允许 \(agent) 使用 bash？", "\(agent) 没给“只允许这一次”：选“总是允许”，它以后不再问", "rm -rf build/"].joined(separator: "\n")
@@ -39,6 +64,11 @@ extension DebugScene {
     static func seedApprovals(_ services: AppServices) async throws {
         guard args.approvals != nil else { return }
         let store = services.store
+        try await writeChat("approvals", [
+            ChatTurn(
+                you: "把老用户的也搬过去，准备发版", pi: "我量了三份真实大小的旧资料库：小的不到 1 秒，最大的一份要 14 秒。搬的时候不能写入，所以先要你定一件事。",
+                tools: .init(steps: 1, items: [.init(kind: .command, target: "pnpm bench migrate")]), asked: .now.addingTimeInterval(-300), answered: .now.addingTimeInterval(-180)),
+        ], store: store)
         if let draft = args.approvalsDraft {
             try await work(.thinking, newTurn: true, store)
             if let session = try await store.sessionState("approvals") { services.settings.setReplyDraft(ComposerDraft(text: draft), for: session.id) }

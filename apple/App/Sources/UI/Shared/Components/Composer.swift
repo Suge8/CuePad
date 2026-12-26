@@ -146,7 +146,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
         .frame(maxWidth: shrunk ? Self.compactWidth : .infinity, alignment: .leading)
         .mask { RoundedRectangle(cornerRadius: Radius.field).padding(.top, -Self.overhang) }
         .rowContainer(.rect(cornerRadius: Radius.field))
-        .glass(in: .rect(cornerRadius: Radius.field), interactive: !expanded)
+        .replyGlass(interactive: !expanded)
         .frame(maxWidth: .infinity)
     }
 

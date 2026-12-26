@@ -40,7 +40,6 @@ struct SessionDock: View {
         let deliveries = digest?.deliveries ?? [], messages = digest?.messages ?? [], speech = services.speech
         let endIssue = MacDelivery.endProgress(deliveries, at: speech), config = digest?.config(at: speech)
         VStack(spacing: 0) {
-            QuestionDock(session: session, answered: $answered, picks: picks, pick: pick) { submits += 1 }
             FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
             DockedCard(endIssue?.unconfirmedReason) { reason in
                 Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)"), docked: true) { recoverEnd }
@@ -54,26 +53,31 @@ struct SessionDock: View {
                     go(next.session)
                 }
             }
-            if let digest, digest.session == nil {
-                Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
-            } else {
-                ReplyBar(
-                    session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog, agents: digest?.agents ?? [],
-                    stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
-                    commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
-                    sending: chat.sending,
-                    picks: picks, submits: submits,
-                    recall: chat.lastSaid,
-                    previews: digest?.previews ?? [],
-                    cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
-                    revealNote: revealNote,
-                    sent: {
-                        answered = session.answerableQuestion?.promptID
-                        handled = NextWait.waits(session, in: workspace)
-                        sent()
-                    })
-                .equatable()
+            VStack(spacing: 0) {
+                QuestionDock(session: session, answered: $answered, picks: picks, pick: pick) { submits += 1 }
+                if let digest, digest.session == nil {
+                    Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
+                } else {
+                    ReplyBar(
+                        session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog, agents: digest?.agents ?? [],
+                        stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
+                        commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
+                        sending: chat.sending,
+                        picks: picks, submits: submits,
+                        recall: chat.lastSaid,
+                        previews: digest?.previews ?? [],
+                        cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
+                        revealNote: revealNote,
+                        sent: {
+                            answered = session.answerableQuestion?.promptID
+                            handled = NextWait.waits(session, in: workspace)
+                            sent()
+                        })
+                    .equatable()
+                    .padding(.horizontal, session.state == .known(.waitingForUser) ? AskMetrics.text - Spacing.block : 0)
+                }
             }
+            .modifier(AskPaper(asking: session.state == .known(.waitingForUser)))
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
         .onChange(of: resting) { if resting { (answered, handled) = (nil, false) } }

@@ -1,8 +1,8 @@
 import CueStore
 import SwiftUI
 
-/// 一问的卡与答案钮：点按与数字键只答画出来的这一问（`question`），这一问刚出现的一小会儿不认点按（`settle`）。
-/// Mac 上数字键只在卡"接着键盘"时作答（`armed`，卡上画一圈）：凭空出现的一问自己接；用户正在打字、App 不在前台、或它顶替这里刚答掉的那一问
+/// 一问与它的选项：点按与数字键只答画出来的这一问（`question`），这一问刚出现的一小会儿不认点按（`settle`）。
+/// Mac 上数字键只在卡"接着键盘"时作答（`armed`，行首的数字亮成靛蓝）：凭空出现的一问自己接；用户正在打字、App 不在前台、或它顶替这里刚答掉的那一问
 /// （`answered`）时不接，要用户点一下卡（哪里都行）或按 Tab。打着字的人、连按的人、切回来的人，下一下数字都不该替他批准一条没看过的命令。
 /// 能选几项的（`Question.multiple`）点一下是选上、再点取消，由回复框的发送钮连同写的话一起发；Mac 上卡接着键盘时回车也是发。
 /// 它的 Mac 没开时哪一种都先选上留着（`picks`），醒来再从回复框那一处发：一问停在睡着的 Mac 上不会自己变，但醒来那一刻可能已被别处答掉。
@@ -59,7 +59,7 @@ struct WaitAnswer: View {
     private var failure: String? { pending?.error ?? sent?.failure?.text }
     private var answering: Bool { pending.map { $0.error == nil } ?? services.hasAnswered(session) }
 
-    /// 答了之后走到哪：写在点的那颗钮上；在回复框里写的回答（`typed`）没有钮，写在卡底下那一行。
+    /// 答了之后走到哪：点的那一行自己转圈、打勾；在回复框里写的回答（`typed`）没有那一行，写在选项底下。
     private var progress: String? {
         guard answering else { return nil }
         return switch sent {
@@ -69,16 +69,33 @@ struct WaitAnswer: View {
         }
     }
 
-    private var typed: Bool { answering && !values.contains { $0 == tapped } }
+    private var typed: Bool { answering && !values.contains { $0 == tapped || said($0) } }
     private var multiple: Bool { question.multiple == true }
 
     private var values: [AnswerValue] { question.choices }
     private var off: MacUnreachable? { MacUnreachable(session, at: services.speech) }
 
     @ViewBuilder var body: some View {
-        let card = Callout(.asking, text: question.text, docked: true) {
-            if !values.isEmpty || note != nil { answers }
+        let card = ScrollCap {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    AskHeading(text: question.text, place: question.place)
+                    if !values.isEmpty { options.disabled(answering).padding(.horizontal, AskMetrics.rim).padding(.bottom, answersBelow ? 0 : AskMetrics.rim) }
+                    if let note {
+                        Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, AskMetrics.text).padding(.top, answersBelow ? Spacing.item : 0).padding(.bottom, answersBelow ? 0 : Spacing.group)
+                            .transition(Motion.appear(reduceMotion: reduceMotion))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
+        // 放不下在里面滚时，选项不从纸的圆角里伸出来
+        .clipShape(UnevenRoundedRectangle(
+            topLeadingRadius: Radius.field, bottomLeadingRadius: answersBelow ? 0 : Radius.field, bottomTrailingRadius: answersBelow ? 0 : Radius.field, topTrailingRadius: Radius.field))
+        .accessibilityElement(children: .contain)
         .animation(Motion.spatial(Motion.glide, reduceMotion: reduceMotion), value: note?.text)
         if values.isEmpty { card } else { takesAnswers(card) }
     }
@@ -94,7 +111,6 @@ struct WaitAnswer: View {
             .focused($keyboard)
             .yieldsFocusWhenCovered($keyboard)
             .background { CardAnchor(handle: host) { if !covered { arm() } } }
-            .overlay { RoundedRectangle(cornerRadius: Radius.field).strokeBorder(palette.signature, lineWidth: 2).opacity(keyboard && armed ? 1 : 0) }
             .task { await takeKeyboard() }
             .onChange(of: keyboard) { _, now in
                 if !now { armed = false } else if placed { placed = false } else { armed = true }
@@ -118,21 +134,22 @@ struct WaitAnswer: View {
         #endif
     }
 
-    private var answers: some View {
-        VStack(alignment: .trailing, spacing: Spacing.tight) {
-            if !values.isEmpty {
-                ChipFlow {
-                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
-                        chip(value, number: index < 9 ? index + 1 : nil)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .disabled(answering)
-            }
-            if let hint, !typed, sent?.unconfirmedReason == nil { Text(verbatim: hint).font(Typography.meta).foregroundStyle(palette.ink3) }
-            if let note { Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3).multilineTextAlignment(.trailing).transition(Motion.appear(reduceMotion: reduceMotion)) }
+    /// 底下还接着自己写的那一行
+    private var answersBelow: Bool { question.acceptsText || multiple }
+
+    /// 短答案并排；带说明的一行一个，说明跟在名字后面；有一行放不下就全都换到名字下面。
+    private var options: some View {
+        ViewThatFits(in: .horizontal) {
+            if !multiple, values.count <= Self.abreast, question.notes == nil { EvenRow { rows(.centered) } }
+            VStack(spacing: AskMetrics.gap) { rows(.line) }
+            VStack(spacing: AskMetrics.gap) { rows(.stacked) }
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private static let abreast = 3
+
+    private func rows(_ shape: AskOption.Shape) -> some View {
+        ForEach(Array(values.enumerated()), id: \.offset) { index, value in row(value, number: index < 9 ? index + 1 : nil, shape) }
     }
 
     #if os(macOS)
@@ -169,35 +186,28 @@ struct WaitAnswer: View {
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
-    private var hint: String? {
-        if multiple { return String(localized: "能选几项，选好在下面发送") }
-        return question.allowsOther ? String(localized: "都不是？在下面的回复框里写你的回答") : nil
-    }
-
-    private func chip(_ value: AnswerValue, number: Int?) -> some View {
-        let state = tapped == value ? progress : nil, picked = picks.contains(value.pick)
+    private func row(_ value: AnswerValue, number: Int?, _ shape: AskOption.Shape) -> some View {
+        let state = tapped == value || said(value) ? progress : nil, picked = state != nil || picks.contains(value.pick)
+        let note = question.notes?[value.label]
+        let mark: AskOption.Mark = if state != nil { sent == .delivered ? .checked : sent?.unconfirmedReason == nil ? .sending : .none } else if multiple { picked ? .checked : .open } else { .none }
+        #if os(macOS)
+        let key = number, keyed = keyboard && armed
+        #else
+        let key: Int? = nil, keyed = false
+        #endif
         return Button { choose(value) } label: {
-            HStack(spacing: Spacing.glyph) {
-                if let state {
-                    if sent?.unconfirmedReason == nil { Spinner(.small) }
-                    Text(verbatim: state)
-                } else {
-                    #if os(macOS)
-                    if let number { Keycap(text: "\(number)").accessibilityHidden(true) } // 合并：按钮的标签，读屏念 accessibilityLabel
-                    #endif
-                    Text(value.label).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    if picked { Image(.checked).font(Glyph.small).transition(Motion.pop(reduceMotion: reduceMotion)) }
-                }
-            }
-            .frame(minWidth: Self.minWidth)
-            .modifier(ControlSurface(kind: .secondary, selected: picked))
+            AskOption(label: value.label, note: note, key: key, keyed: keyed, shape: shape, mark: mark, picked: picked)
         }
-        .buttonStyle(PressStyle(.control))
-        .accessibilityLabel(state.map { String(localized: "\(value.label)，\($0)") } ?? value.label)
+        .buttonStyle(PressStyle(.card))
+        .opacity(answering && !picked ? ControlMetrics.disabledOpacity : 1)
+        .accessibilityLabel([value.label, note, state].compactMap(\.self).joined(separator: "，"))
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
-    private static let minWidth: CGFloat = 32
+    /// 一起发出的几项里有它
+    private func said(_ value: AnswerValue) -> Bool {
+        if case .options(let several)? = tapped { several.contains(value.pick) } else { false }
+    }
 
     private func choose(_ value: AnswerValue) {
         if multiple || off != nil { pick(value) } else { answer(value) }

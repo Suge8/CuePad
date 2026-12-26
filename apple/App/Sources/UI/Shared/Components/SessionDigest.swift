@@ -117,7 +117,7 @@ struct Callout<Accessory: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .alwaysSelectable()
             }
-            .font(status == .asking ? Typography.title : Typography.body)
+            .font(Typography.body)
             accessory
         }
         .padding(Spacing.block)
@@ -126,7 +126,7 @@ struct Callout<Accessory: View>: View {
 }
 
 /// 按里面内容的高排，给的高放不下就停在给的高、里面滚。
-private struct ScrollCap: Layout {
+struct ScrollCap: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let ideal = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
         return CGSize(width: proposal.width ?? ideal.width, height: min(ideal.height, proposal.height ?? .infinity))
