@@ -24,7 +24,7 @@ extension CueStore {
     guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankDeliveryContent }
     // 对会话说的话带的卡已不在（删了、清了）就当没带："重发"先撤回没送到的那句，为它建的空任务随之删掉，新的一句照旧带着那张卡的编号。
     // 撤回不在此列：删卡时撤开会话请求的那条撤回带的正是刚删的这张（`settleWithdrawal`）
-    var card = DeliveryMode.spoken.contains(mode) ? try card.flatMap { id in try find(Card.self, id).flatMap { $0.deletedAt == nil ? id : nil } } : card
+    var card = DeliveryMode.occupying.contains(mode) ? try card.flatMap { id in try find(Card.self, id).flatMap { $0.deletedAt == nil ? id : nil } } : card
     if let session = target.ref, target.kind == .known(.piSession), DeliveryMode.requiresReadySession.contains(mode) {
       try requireSessionAvailable(session)
       if let card, try link(of: card)?.isTask == true { try requireSessionFree(session, for: card) }
@@ -37,10 +37,10 @@ extension CueStore {
         Speech.trip(given, at: .always(at: timing.now())).awaitingResult { return given }
     }
     let now = stamp
-    if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
+    if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.toSession.contains(mode) {
       // 只记他自己说的（没有来源）：Cue 的话不让一条事已交走的会话自成一件事（`departure`）
       if origin == nil { try putMark(.spokenTo(session), at: now) }
-      if mode == .send || mode == .command { card = try taskForWaking(session, at: now) }
+      if mode == .send { card = try taskForWaking(session, at: now) }
     }
     var request = DeliveryRequest(
       id: id, content: content, target: target, hostID: host, mode: .known(mode), cardID: card,

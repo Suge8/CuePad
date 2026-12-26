@@ -19599,6 +19599,22 @@
         }
       }
     },
+    "没换成选好的模型设置，没有发出：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t switch to the model settings you picked. Not sent: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没换成选好的模型设置，没有发出：%@"
+          }
+        }
+      }
+    },
     "没换成：%@" : {
       "localizations" : {
         "en" : {

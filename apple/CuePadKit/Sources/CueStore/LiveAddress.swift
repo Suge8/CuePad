@@ -85,10 +85,7 @@ public enum LiveAddress {
 #if os(macOS)
 extension CueStore {
   public func liveOwner(_ sessionID: String) throws -> LiveServers.Owner {
-    let process = try db.first("SELECT pid, startedAt FROM piProcesses WHERE sessionID = ?", [sessionID]) {
-      SessionProcess(pid: Int32($0.int(0)), startedAt: $0.int(1))
-    }
-    return LiveServers.Owner(process: process, directory: try indexedSession(sessionID)?.cwd)
+    LiveServers.Owner(process: try process(of: sessionID), directory: try indexedSession(sessionID)?.cwd)
   }
 
   public func liveOwners(hosts: [String]) throws -> [String: LiveServers.Owner] {

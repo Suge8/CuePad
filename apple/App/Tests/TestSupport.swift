@@ -157,8 +157,9 @@ final class TestApp {
         services.connectAgents([kind])
     }
 
-    func install(_ kind: AgentKind, version: String = "2.1.299", signedIn: Bool = true) throws {
-        let line = signedIn ? Self.piProbeLine : #"{"cuepadProbe":{"model":null,"models":[]}}"#
+    func install(_ kind: AgentKind, version: String = "2.1.299", signedIn: Bool = true, models: [String] = ["m"]) throws {
+        let listed = models.map { #"{"provider":"fake","id":"\#($0)","name":"\#($0)","thinking":["off"]}"# }
+        let line = signedIn ? #"{"cuepadProbe":{"model":\#(listed[0]),"models":[\#(listed.joined(separator: ","))]}}"# : #"{"cuepadProbe":{"model":null,"models":[]}}"#
         let probe = kind == .pi ? "[ -n \"$CUEPAD_PROBE\" ] && { echo '\(line)'; exit 0; }\n" : ""
         try executable(kind.facts.command, "#!/bin/sh\n\(probe)echo '\(version)'\n", in: bin)
     }
@@ -201,8 +202,6 @@ final class TestApp {
     private func executable(_ name: String, _ script: String, in directory: URL) throws {
         try TestScript.install(script, at: directory.appending(path: name))
     }
-
-    private static let piProbeLine = #"{"cuepadProbe":{"model":{"provider":"fake","id":"m","name":"M","thinking":["off"]},"models":[{"provider":"fake","id":"m","name":"M","thinking":["off"]}]}}"#
 
     var agentIntegration: AgentIntegration {
         let bin = bin, installers = installers.path

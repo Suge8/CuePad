@@ -45,6 +45,29 @@ struct RealHostTests {
         try await eventually("后台进程回答了") { fileTexts("assistant", in: file).last == "ECHO 后台接着说" }
     }
 
+    /// 出错之后睡着了：叫醒它的新进程不知道自己出过错，"重试"照样把出错的那一轮重跑一遍。
+    @Test func aFailedTurnIsRetriedAfterTheSessionWentToSleep() async throws {
+        let pi = try await PiProcess()
+        let bridge = Bridge(socketDirectory: pi.paths.socketDirectory)
+        defer { bridge.stop(); pi.stop() }
+        try bridge.start()
+        try await eventually("桥发现会话") { !bridge.sessions.isEmpty }
+        let file = try #require(bridge.sessions[0].sessionFile)
+        pi.model.on("跑一遍", times: 1, .fail("fake model failure"))
+        try pi.prompt("跑一遍")
+        try await eventually("出错") { bridge.sessions.first?.state == .error }
+        pi.kill(SIGTERM)
+        try await eventually("睡着") { bridge.sessions.isEmpty }
+        let host = host(pi, bridge)
+        host.start()
+        defer { stopHostedProcesses(bridge) }
+
+        let resumed = try await resume(host, file, in: pi, on: bridge)
+        try await bridge.retry(resumed.id)
+        try await eventually("重跑做完") { fileTexts("assistant", in: file).last == "ECHO 跑一遍" }
+        #expect(try History.index(file: file, from: nil).messages.map(\.text) == ["跑一遍", "ECHO 跑一遍"])
+    }
+
     @Test func twoResumesOfTheSameSessionAtOnceStartOneProcess() async throws {
         let pi = try await PiProcess()
         let bridge = Bridge(socketDirectory: pi.paths.socketDirectory)

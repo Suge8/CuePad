@@ -76,6 +76,31 @@ struct SetupTests {
         #expect(try await services.store.cueProfile()?.runtime == .known(.claudeCode))
     }
 
+    @Test func 打开模型菜单_再问一次这家此刻的模型_没问出来照旧() async throws {
+        try app.install(.pi)
+        _ = try await launch()
+        func models() async throws -> [String]? { try await services.store.macAgents(on: TestApp.hostID).agent(.pi)?.models.map(\.key.id) }
+        #expect(try await models() == ["m"])
+        try app.install(.pi, models: ["m", "new"])
+        services.refreshModels(of: .pi, on: TestApp.hostID)
+        try await eventually("新出的模型进了清单") { try await models() == ["m", "new"] }
+        try app.install(.pi, signedIn: false)
+        try await services.macAgents.refresh(.pi)
+        #expect(try await models() == ["m", "new"], "一次没问出来，就把能用的一家当成用不了")
+    }
+
+    /// 审查（12-27）：接连打开两家的模型菜单，后一家等的是前一家那一遍，自己没问。
+    @Test func 接连打开两家的模型菜单_各问各的() async throws {
+        try app.install(.pi)
+        try app.installClaude()
+        _ = try await launch()
+        try app.install(.pi, models: ["m", "new"])
+        async let claude: Void = services.macAgents.refresh(.claudeCode)
+        async let pi: Void = services.macAgents.refresh(.pi)
+        _ = try await (claude, pi)
+        #expect(try await services.store.macAgents(on: TestApp.hostID).agent(.pi)?.models.map(\.key.id) == ["m", "new"])
+    }
+
     @Test func 装了没登录_一打开就是登录_不用先点启用再失败() async throws {
         try app.installClaude()
         try app.install(.pi, signedIn: false)

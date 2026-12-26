@@ -43,10 +43,11 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
 
   public static let requiresReadySession: Set<DeliveryMode> = [.send, .answer, .command, .config, .retry]
 
+  /// 对会话说的话：一定开一轮，人说的让那件事回到进行中（`reopenTasks(spokenBy:)`）。
   public static let toSession: Set<DeliveryMode> = [.send, .answer, .retry]
 
-  /// 对会话说的话（斜杠命令也算，改设置不算）：在路上时会话算在用，人说的会重开那件事（`reopenTasks(spokenBy:)`）。
-  public static let spoken: Set<DeliveryMode> = toSession.union([.command])
+  /// 在路上时会话算在用的：说的话与斜杠命令。命令不一定开一轮，开了才算说话（`CueStore.commandOpened`）；改设置都不算。
+  public static let occupying: Set<DeliveryMode> = toSession.union([.command])
 
   public var landsAsMessage: Bool {
     switch self {

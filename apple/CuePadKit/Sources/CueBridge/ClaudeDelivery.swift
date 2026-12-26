@@ -5,7 +5,7 @@ import Foundation
 /// 托管的 Claude Code 收下的一句话或一条斜杠命令送没送达（Claude Code 2.1.317 实测）：交出时带着 `uuid`（投送请求 id），
 /// 它以 `command_lifecycle` 报这一条 queued → started → completed 或 cancelled。started 不算：没登录、模型不可用、额度用完时
 /// 也先报 started，连 `system/status` 的 requesting 也报，再合成一条出错回答、以 `is_error` 的 `result` 收尾、报 cancelled。
-/// 所以模型开始回话（`ClaudeStream.onReply`；压缩是 `status` 的 compacting）或 completed 才算送达；cancelled 之前这一轮出错收尾就是没送达
+/// 所以模型真的干起活（`ClaudeHostedSession.working`；压缩是 `status` 的 compacting）或 completed 才算送达；cancelled 之前这一轮出错收尾就是没送达
 /// （`BridgeError.refused`，原因是它的原话）；开始后被停下、没出错的 cancelled 是收下了（停下这一轮不改它送达过）；
 /// 等不到（`AgentTimeouts.reply`）与进程退出是未确认。
 @MainActor

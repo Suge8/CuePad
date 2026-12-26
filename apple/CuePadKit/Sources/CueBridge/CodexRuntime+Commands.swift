@@ -95,7 +95,8 @@ extension CodexRuntime {
         }
         guard model != nil || thinking != nil || config.fast != nil else { return }
         let rpc = try control(session)
-        if models == nil { models = try await CodexModel.list(rpc) }
+        // 会话开着时才出的模型不在头一次问来的清单里：再问一次
+        if models == nil || model.map({ wanted in models?.contains { $0.id == wanted.id } != true }) == true { models = try await CodexModel.list(rpc) }
         let target = model?.id ?? bridge.session(id: id)?.model?.key.id
         let entry = models?.first { $0.id == target }
         if model != nil, entry == nil { throw BridgeError.unknownModel(.codex) }

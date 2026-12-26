@@ -85,7 +85,7 @@ final class MacExecutor {
         case .quota: if let failure = await refreshQuota() { return .failed(failure) }
         case .end: try await end(request)
         case .stop: try await stop(request.target)
-        case .retry: try await retry(request.target)
+        case .retry: try await bridge.retry(connect(request.target, access: access).id)
         case .answer: try await answer(request, access: access)
         case .config: try await configure(request, access: access)
         case .command: try await runCommand(request, access: access)
@@ -155,15 +155,17 @@ final class MacExecutor {
     }
 
     /// 作答、改会话设置与斜杠命令交给扩展，不是发出去的内容，不记发送记录。
-    /// 会话已结束时与发消息一样先在后台恢复：改名对已结束的会话也要能做，Pi 只在活着的进程里写会话名。
     private func answer(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws {
         guard let answer = request.answer else { throw SendError.unsupportedMode(request.mode.rawValue) }
         let (_, id, _) = try await connect(request.target, access: access)
         try await bridge.answer(answer.value, to: answer.promptID, in: id)
     }
 
+    /// 会话睡着时换模型、思考强度、加速只记下，不叫醒它；改名要叫醒：Pi 只在活着的进程里写会话名。
     private func configure(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws {
         guard let config = request.config else { throw SendError.unsupportedMode(request.mode.rawValue) }
+        let ref = try sessionID(of: request.target)
+        if config.name == nil, bridge.awake(sessionID: ref) == nil, try await store.configureAsleep(config, session: ref) { return bridge.hold([ref]) }
         let (_, id, _) = try await connect(request.target, access: access)
         try await bridge.configure(config, in: id)
     }
@@ -179,14 +181,17 @@ final class MacExecutor {
         }
     }
 
+    /// 要对它说话：没醒的叫醒，他睡着时选的设置都换好了。换不成就叫不醒、这句不交，不悄悄照旧模型说。
     private func connect(_ target: SendTarget, access: DeliveryAdmission.Access) async throws -> (sessionID: String, id: CueBridge.Session.ID, resumed: Bool) {
         let ref = try sessionID(of: target)
-        if let live = bridge.session(sessionID: ref) { return (ref, live.id, false) }
+        if let live = bridge.awake(sessionID: ref) { return (ref, live.id, false) }
         if case .existingOnly = access { throw SendError.sessionNotOnThisMac(target.name) }
         guard let indexed = try await store.indexedSession(ref) else { throw SendError.sessionNotOnThisMac(target.name) }
         try requireDirectory(URL(filePath: indexed.cwd, directoryHint: .isDirectory))
         try Task.checkCancellation()
-        return (ref, try await runtime(indexed.agent).resume(indexed), true)
+        let runtime = try runtime(indexed.agent)
+        guard let chosen = try await store.wakeConfig(of: ref) else { return (ref, try await runtime.resume(indexed), true) }
+        return (ref, try await bridge.wake(ref, as: chosen) { try await runtime.resume(indexed) }, true)
     }
 
     private func runtime(_ agent: AgentKind) throws -> any AgentRuntime {

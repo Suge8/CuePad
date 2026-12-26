@@ -24,6 +24,9 @@ struct ModelMenu {
     let models: [ModelOption]
     var defaultModel: ModelKey?
     let current: ModelKey?
+    /// 这份清单是哪台 Mac 上的哪一家（`AppServices.refreshModels`）
+    let host: String?
+    let agent: AgentKind?
     let choose: (ModelOption) -> Void
 
     func sections(quotas: [AccountQuota], at now: Date) -> [ChoiceMenu.Section] {
@@ -42,7 +45,7 @@ struct ModelMenu {
 
 extension ModelMenu {
     static func session(_ session: SessionAddress, models: [ModelOption], current: ModelKey?, in workspace: Workspace) -> ModelMenu {
-        ModelMenu(models: models, current: current) { model in
+        ModelMenu(models: models, current: current, host: session.host, agent: session.agent.known) { model in
             workspace.attempt { _ = try await workspace.services.configure(SessionConfig(model: model.key), for: session) }
         }
     }
@@ -109,6 +112,9 @@ struct ConfigControls<Trailing: View>: View {
             opening.wrappedValue = nil
             picking.open = true
         }
+        #if os(macOS)
+        .onChange(of: picking.open) { if picking.open, let host = models.host, let agent = models.agent { services.refreshModels(of: agent, on: host) } }
+        #endif
     }
 }
 

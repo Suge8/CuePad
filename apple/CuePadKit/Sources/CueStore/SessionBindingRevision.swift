@@ -4,13 +4,16 @@ public struct SessionBindingRevision: Equatable, Sendable, StoredJSON, Comparabl
   let generation: Int
   let explicit: Bool
   let id: UUID
+  /// 什么时候改的（绑、解绑、拖回待办、带着卡说话）；旧版本写的没有
+  let at: Date?
   var fulfilled: Bool
   /// 请求的话里带着的是卡上正文的哪一版（`Card.version(leading:)`），没带着就没有
   var handed: String?
 
-  init(after previous: Self?, explicit: Bool) {
+  init(after previous: Self?, explicit: Bool, at: Date) {
     generation = (previous?.generation ?? 0) + 1
     self.explicit = explicit
+    self.at = at
     id = UUID()
     fulfilled = explicit
   }
@@ -26,8 +29,9 @@ public struct SessionBindingRevision: Equatable, Sendable, StoredJSON, Comparabl
 extension CueStore {
   func reviseSessionBinding(_ card: UUID, explicit: Bool) throws -> SessionBindingRevision {
     let previous = try find(Card.self, card)?.sessionBindingRevision
-    let revision = SessionBindingRevision(after: previous, explicit: explicit)
-    try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, stamp, card])
+    let now = stamp
+    let revision = SessionBindingRevision(after: previous, explicit: explicit, at: now)
+    try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, now, card])
     return revision
   }
 

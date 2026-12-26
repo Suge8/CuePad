@@ -10,7 +10,7 @@ struct MacDeliveryPreparation {
     func current(_ request: DeliveryRequest) -> DeliveryAdmission {
         guard let mode = request.mode.known, DeliveryMode.requiresReadySession.contains(mode),
               request.target.kind == .known(.piSession), let sessionID = request.target.ref else { return .ready(.resumable) }
-        if let live = bridge.session(sessionID: sessionID) {
+        if let live = bridge.awake(sessionID: sessionID) {
             return live.upgrading ? .waiting(waiting(for: sessionID)) : .ready(.existingOnly)
         }
         return request.status == .known(.preparing) ? .waiting(waiting(for: sessionID)) : .ready(.resumable)

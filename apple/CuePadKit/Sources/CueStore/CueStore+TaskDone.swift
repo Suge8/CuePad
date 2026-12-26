@@ -68,21 +68,39 @@ extension CueStore {
     }
   }
 
-  /// 他对会话说的话让哪件事回到进行中：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的给它手上那件（拖回待办的随之开始），
-  /// 手上没有没做完的事时重开它最近做完的那一件（`reopenLast`）。Cue 的话、叫它来的那条说的话与改设置不算。
+  /// 他对会话说的话让哪件事回到进行中：带着任务卡的话（斜杠命令也算）是给那张卡的，只重开那张卡自己；不带卡的给它手上那件（拖回待办的随之开始），
+  /// 手上没有没做完的事时重开它最近做完的那一件（`reopenLast`）。Cue 的话、叫它来的那条说的话与改设置不算；不带卡的斜杠命令要等它真开了一轮（`commandOpened`）。
   /// `before`：Mac 领取时只重开说这句话之前做完的（之后才完成、拖回待办的是他说完话又点的）；
   /// 同一毫秒的算之前，与去向里"说话在离开之后"同一个认法（`latestDeparture`）。
   func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
-    guard !request.isFromCue, request.caller == nil, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
+    guard !request.isFromCue, request.caller == nil, let mode = request.mode.known, DeliveryMode.occupying.contains(mode), request.target.kind == .known(.piSession),
       let session = request.target.ref else { return }
     if let card = request.cardID {
       guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done <= $0 }) ?? true else { return }
       try resume(card)
-    } else if before == nil, let held = try sessionOwners([session])[session]?.leaf, held.completedAt == nil {
+    } else if mode != .command {
+      if let before { try reopenLast(in: session, before: before) } else { try resumeWork(of: session) }
+    }
+  }
+
+  /// `before`：这之后他又动过的（点了完成、拖回待办、改绑）听后来那一下。
+  private func resumeWork(of session: String, before: Date? = nil) throws {
+    if let held = try sessionOwners([session])[session]?.leaf, held.completedAt == nil {
+      if let before, let moved = held.sessionBindingRevision?.at, moved > before { return }
       try beginTask(held.id, at: stamp)
     } else {
       try reopenLast(in: session, before: before)
     }
+  }
+
+  /// 他的斜杠命令让 Agent 开了一轮（扩展命令、模板；是不是它开的由 Agent 报，`SessionState.turnOpener`）：算他发命令那一刻对它说了一句，
+  /// 一条命令只认一次。不开轮的（/reload、/compact、/model）一直不算，哪张卡都不动。
+  func commandOpened(_ session: SessionState) throws {
+    guard session.state.isWorking, let opener = session.turnOpener, !opener.cue,
+      let command = try deliveryRequest(opener.delivery), command.mode == .known(.command), command.cardID == nil else { return }
+    try putMark(.spokenTo(session.sessionID), at: command.createdAt)
+    guard db.changes > 0 else { return }
+    try resumeWork(of: session.sessionID, before: command.createdAt)
   }
 
   /// 要接着做（他对它说话），或要他看（一轮停下来问他、出错、被打断，Cue 留给他回）的会话，手上却没有没做完的事：最近离开它的那件是做完的

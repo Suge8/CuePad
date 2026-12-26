@@ -27,7 +27,8 @@ final class HostedTurns {
     private var failure: String?
     /// 开轮者只由这两样算出，不存"换之前的"：交出中的话（`claims`，按开始交出的先后编号），与说成了的最晚那句（`said`）。
     /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
-    private var claims: [(order: Int, opener: TurnOpener)] = []
+    /// `opens`：说的话一交出就算开轮，斜杠命令要等它真让模型干活（`asked`）。
+    private var claims: [(order: Int, opener: TurnOpener, opens: Bool)] = []
     private var said: (order: Int, opener: TurnOpener?) = (0, nil)
     private var orders = 0
     private var tools: Set<String> = []
@@ -107,7 +108,8 @@ final class HostedTurns {
     /// 同上，交出之后还要等别的（Claude Code 等确认收下要等这一轮做完）：写出这句的那一刻调 `handed`。
     /// 停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`：这句确定没交出。
     func send(
-        opener: TurnOpener?, stop: @escaping @MainActor () async throws -> Void, deliver: (_ handed: () -> Void) async throws -> Void
+        opener: TurnOpener?, opens: Bool = true, stop: @escaping @MainActor () async throws -> Void,
+        deliver: (_ handed: () -> Void) async throws -> Void
     ) async throws {
         let turn = runningTurn
         let token = UUID()
@@ -127,7 +129,7 @@ final class HostedTurns {
         orders += 1
         let order = orders
         if let opener {
-            claims.append((order, opener))
+            claims.append((order, opener, opens))
             publishOpener()
         }
         var handedOut = false
@@ -150,7 +152,14 @@ final class HostedTurns {
     private func settle(_ order: Int, said landed: Bool) {
         guard let index = claims.firstIndex(where: { $0.order == order }) else { return }
         let claim = claims.remove(at: index)
-        if landed, order > said.order { said = (order, claim.opener) }
+        if landed, claim.opens, order > said.order { said = (order, claim.opener) }
+        publishOpener()
+    }
+
+    /// 模型干起活了：最晚交出的若是斜杠命令，这一轮从此算它开的。
+    func asked() {
+        guard let last = claims.indices.last, !claims[last].opens else { return }
+        claims[last].opens = true
         publishOpener()
     }
 
@@ -161,7 +170,7 @@ final class HostedTurns {
     /// 改了交回 true；`apply` 里改的随它的返回值发出，不另发。
     @discardableResult
     private func updateOpener() -> Bool {
-        let opener = claims.last.flatMap { $0.order > said.order ? $0.opener : nil } ?? said.opener
+        let opener = claims.last { $0.opens }.flatMap { $0.order > said.order ? $0.opener : nil } ?? said.opener
         guard facts.turnOpener != opener else { return false }
         facts.turnOpener = opener
         return true
