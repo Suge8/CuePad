@@ -215,8 +215,8 @@ nonisolated extension CueLine {
             }
         }
         if full > 0, b[.zees] > 0.02 {
-            // 小的几只只升到耳边：右上角放着数与提醒点（底栏、收起 Cue 的钮），飘上去就压在字上
-            let climb = full < 2 ? CGSize(width: 8, height: 30) : CGSize(width: 18, height: 42)
+            // 小的几只往头顶上飘：右上角放着数与提醒点（底栏、收起 Cue 的钮），往那边飘就压在字上
+            let climb = full < 2 ? CGSize(width: -10, height: 30) : CGSize(width: 18, height: 42)
             for i in 0..<(full < 2 ? 1 : 3) {
                 func zee(_ p: Params) -> (u: Double, size: Double) {
                     let u = fract(p[.zeesPhase] / 4.8 + Double(i) / 3)
