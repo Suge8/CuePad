@@ -84,18 +84,8 @@ private struct SessionAsks: ViewModifier {
         content
             .panel(item: renaming) { RenameSheet(target: $0.session, shown: $0.shown) }
             .modifier(CompletionAsks(workspace: workspace, spot: .window))
-        #if os(macOS)
-            .dialog(Self.title, item: asked { if case .end(let session) = $0 { session } else { nil } }, message: Self.message) { session in
-                [DialogButton(title: "休眠") { end(session) }]
-            }
-        #else
-            .alert(Text(Self.title), isPresented: Binding { ending != nil } set: { if !$0 { workspace.sessionAsk = nil } }, presenting: ending) { session in
-                Button("休眠") { end(session) }
-                Button("取消", role: .cancel) {}
-            } message: { _ in
-                Text(verbatim: String(localized: Self.message))
-            }
-        #endif
+            .ask(Self.title, isPresented: Binding { ending != nil } set: { if !$0, ending != nil { workspace.sessionAsk = nil } },
+                 message: Self.message, button: DialogButton(title: "休眠", action: sleep), cancel: {})
     }
 
     private static let title: LocalizedStringResource = "Agent 还在做事，让它休眠？"
@@ -117,10 +107,10 @@ private struct SessionAsks: ViewModifier {
 
     private var ending: SessionState? { if case .end(let session) = workspace.sessionAsk { session } else { nil } }
 
-    private func end(_ session: SessionState) { Task { await workspace.end(session) } }
-
-    private func asked(_ pick: @escaping (SessionAsk) -> SessionState?) -> Binding<SessionState?> {
-        Binding { workspace.sessionAsk.flatMap(pick) } set: { if $0 == nil, workspace.sessionAsk.flatMap(pick) != nil { workspace.sessionAsk = nil } }
+    /// 同 `CompletionAsks.confirm`：取的是呈现时那一条
+    private var sleep: @MainActor () -> Void {
+        guard let ending else { return {} }
+        return { [workspace] in Task { await workspace.end(ending) } }
     }
 }
 
