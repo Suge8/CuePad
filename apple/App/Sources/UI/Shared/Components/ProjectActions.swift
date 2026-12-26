@@ -65,7 +65,7 @@ struct ProjectHeadTools: View {
             if merged, let rules { Button(LocalizedStringResource("规则", table: "Menu"), icon: .instruction) { workspace.openLibrary(rules) }.labelStyle(.titleAndIcon) }
         } label: { Label("文件夹", icon: .folder) }
             #if os(macOS)
-            .menuStyle(.button).menuIndicator(.hidden).fixedSize()
+            .menuIndicator(.hidden).fixedSize()
             #endif
             .help(workspace.place(of: project)?.text.visible ?? String(localized: "文件夹"))
         if !merged, let rules {

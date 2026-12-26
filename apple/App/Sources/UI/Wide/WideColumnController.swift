@@ -38,7 +38,7 @@ final class WideColumnController: UIHostingController<AnyView> {
     @MainActor required dynamic init?(coder: NSCoder) { nil }
 
     /// 托管视图默认铺系统底色（白、深色下黑），会盖住窗口的桌面色（`SplitRoot`）：页没画到的地方——会话的栏头、Cue 那一栏名牌两侧——露出一条白。主区铺桌面色（`WideColumnHost`）。
-    /// 按栏的框裁：滑动时右缘随图层的宽走（`WideColumnSlide`）。Cue 那一块宽一直不变、不裁：它是抽屉时面板阴影与伸进状态栏的面落在块外（`CueDock`）。
+    /// 按栏的框裁：滑动时右缘随图层的宽走（`WideColumnSlide`）。Cue 那一块宽一直不变、不裁：它是抽屉时面板的阴影落在块外。
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear

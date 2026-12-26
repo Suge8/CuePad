@@ -34,7 +34,7 @@ forbid "按名字取图用 Image(decorative:)，或经 Icon、BrandMark：Image(
   '\bImage\(\s*"'
 forbid "查问题时加的 NSLog、print、_printChanges 提交前删：要留的日志写 Logger(category:)，调试专用的输出放 UI/Debug" \
   '(?<![\w.])(NSLog|print)\(|\b_printChanges\(' 'App/Sources/UI/Debug/**' '**/Tests/**'
-forbid "玻璃只经 glass(in:)（Surfaces.swift），圆钮用 glassCircle()：系统的 .glass 按钮样式垫不进衬色，厚薄对不上" \
+forbid "玻璃只经 glass(in:)（Surfaces.swift），圆钮用 glassCircle()：系统的 .glass 按钮样式垫不进衬色" \
   '(?:\.glassEffect\(|\.buttonStyle\(\.glass)' '**/Theme/Surfaces.swift'
 forbid "玻璃只挂在内容本身上（content.glass(in:)），不挂在空背景、空形状上（Color.clear、Rectangle() 这类再 .glass）：玻璃容器（GlassEffectContainer）把挂在空东西上的玻璃合成到同一层、画在旁边的字上面，名牌的字就这样被盖住过；字也要在玻璃里才随玻璃的明暗取色" \
   '(?:\bColor\.\w+|\b(?:Rectangle|RoundedRectangle|UnevenRoundedRectangle|ConcentricRectangle|Capsule|Circle|Ellipse|EmptyView|Spacer)\([^)]*\))(?:\s*\.\w+\([^()]*(?:\([^()]*\)[^()]*)*\))*\s*\.glass(?:Effect)?\('
@@ -56,9 +56,9 @@ forbid "字体名称只在 Typography 选择：界面与编辑器复用同一角
 forbid "额外行距只在 Typography 定义：输入、发送后的气泡、正文与测高复用同一阅读角色；紧凑文字按角色取值，不在组件里另写一套" \
   '(?:(?:\.lineSpacing\(\s*|\blineSpacing:\s*|\.lineSpacing\s*=\s*)(?:[1-9]|0\.\d*[1-9]))' \
   'App/Sources/UI/Debug/**' '**/Tests/**'
-# 例外：栏头中间那块、思考强度的轨道不是按钮
-forbid "圆的、胶囊的钮说 pressFace（Theme/Surfaces.swift），挂在画出它的那一处：悬停底照它；只写 contentShape 的话悬停底当它是裸字、宽出一圈" \
-  '(?<!pressFace\(\.circle\))\.contentShape\(\s*\.(?:circle|capsule)\s*\)' '**/Theme/Surfaces.swift' '**/FloatingHeader.swift' '**/ModelPick.swift' 'App/Sources/UI/Debug/**'
+# 例外的栏头、思考轨道不是按钮
+FORBID_U=1 forbid "圆钮、胶囊钮在画出它的那一处说 pressFace，悬停照它；外面补的点按框写 contentShape(.interaction, .rect)，不然盖掉它" \
+  '(?:(?<!pressFace\(\.circle\))\.contentShape\(\.(?:circle|capsule)\)|\.pressFace\(.*\)(?:\s*[.#].*)*?\s*\.contentShape\(\.rect\))' '**/Theme/Surfaces.swift' '**/FloatingHeader.swift' '**/ModelPick.swift' 'App/Sources/UI/Debug/**'
 forbid "投影只经 elevation 的几档（Theme/Surfaces.swift 的 Elevation，按浮多高分：hover、lifted、panel）：各处自写的半径与偏移是又一套手感，颜色随外观由色板给" \
   '\.shadow\(' '**/Theme/**' 'App/Sources/UI/Debug/**' '**/Tests/**'
 forbid "字号只经 Typography 的角色与 Glyph，不写系统文字样式（.caption、.footnote、Font.subheadline…）：它们编进 Mac 是系统的小号（.caption、.footnote 10 点），低于 Mac 的 12 点下限；iOS 缺的角色在 Typography 里按用途加。扩展（Widget）里没有 Typography，例外" \

@@ -63,7 +63,7 @@ private struct ConflictChip: View {
             .glass(in: .capsule, interactive: true)
             .pressFace(.capsule)
             .padding((FloatingGlyph.size - FloatingGlyph.face) / 2)
-            .contentShape(.rect)
+            .contentShape(.interaction, .rect)
         }
         .buttonStyle(PressStyle())
         .help("另一台设备同时改了这条，选一份留下")
@@ -122,7 +122,7 @@ struct VariablesChip: View {
         .glass(in: .capsule, interactive: true)
         .pressFace(.capsule)
         .padding((FloatingGlyph.size - FloatingGlyph.face) / 2)
-        .contentShape(.rect)
+        .contentShape(.interaction, .rect)
     }
 
     private static let formWidth: CGFloat = 300

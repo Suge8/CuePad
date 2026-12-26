@@ -23,7 +23,7 @@ struct CueHeader: View {
     private func plate(_ style: PlateStyle) -> some View {
         let holding = workspace.cue.face == .hold
         return GrowPanel(open: $expanded, radius: Self.height / 2, bare: holding) {
-            Button(action: toggle) { CuePlate(card: expanded, style: style).yieldsToHold(holding && !expanded) }
+            Button(action: toggle) { CuePlate(card: expanded, style: style).yieldsToHold(holding && !expanded).pressFace(.rect(cornerRadius: Self.height / 2)).environment(\.inButton, true) }
                 .buttonStyle(.plain)
                 .highPriorityGesture(DragGesture(minimumDistance: 16).onEnded { drag in
                     if expanded, drag.translation.height < -24 { toggle() }

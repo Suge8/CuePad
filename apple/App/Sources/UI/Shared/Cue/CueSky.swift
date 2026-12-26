@@ -29,7 +29,7 @@ struct CueSky: View {
         GeometryReader { room in
             let inset = room.safeAreaInsets
             let size = CGSize(width: room.size.width + inset.leading + inset.trailing, height: room.size.height + inset.top + inset.bottom)
-            let sky = Sky(size, floor: ground == .page ? Sky.floor + inset.bottom : Self.windowFloor - CuePanel.float, period: CueSky.period(dark: palette.dark))
+            let sky = Sky(size, floor: floor(inset.bottom), period: CueSky.period(dark: palette.dark))
             ZStack(alignment: .topLeading) {
                 switch ground {
                 case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size, clouds: sky.perch) { CueOpening.shared.drewSky() }
@@ -46,6 +46,15 @@ struct CueSky: View {
         }
         .allowsHitTesting(false)
         .readerHidden(true)
+    }
+
+    /// 这一块的底边到云面
+    private func floor(_ inset: CGFloat) -> CGFloat {
+        switch ground {
+        case .page: Sky.floor + inset
+        case .window: Self.windowFloor
+        case .drawer: Self.windowFloor - CuePanel.float
+        }
     }
 
     private func figure(_ sky: Sky) -> some View {

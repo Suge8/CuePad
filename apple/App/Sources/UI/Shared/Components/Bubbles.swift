@@ -151,7 +151,7 @@ struct BubbleText: View {
                     RisingFold(open: $open, alignment: .trailing) {
                         DisclosureChevron(open: open)
                             .frame(width: Self.toggle, height: Self.toggle).pressFace(.circle)
-                            .frame(maxWidth: Self.toggleWidth, alignment: .trailing).contentShape(.rect)
+                            .frame(maxWidth: Self.toggleWidth, alignment: .trailing).contentShape(.interaction, .rect)
                             .padding(.trailing, -Spacing.item).padding(.top, -Spacing.tight).padding(.bottom, -Spacing.item)
                             .accessibilityLabel(open ? Text("收起") : Text("展开"))
                     } content: { unfolded in

@@ -9,24 +9,23 @@ struct SearchFilters: View {
 
     var body: some View {
         let projects = workspace.catalog?.projects ?? []
-        menu(String(localized: "类别"), query.kind.label, on: query.kind != .all) {
-            ForEach(PaletteQuery.Kind.allCases, id: \.self) { kind in Button(kind.menuLabel) { query.kind = kind } }
-        }
-        menu(String(localized: "项目"), query.projectLabel(in: projects), on: query.project != nil) {
-            Button(LocalizedStringResource("全部", table: "Menu")) { query.project = nil }
-            Divider()
-            ForEach(projects) { project in Button(project.shownName) { query.project = project.id } }
-        }
+        menu("类别", query.kind.label, on: query.kind != .all, [
+            ChoiceMenu.Section(choices: PaletteQuery.Kind.allCases.map { kind in ChoiceMenu.Choice(title: .verbatim(kind.menuLabel)) { query.kind = kind } }),
+        ])
+        menu("项目", query.projectLabel(in: projects), on: query.project != nil, [
+            ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("全部", table: "Menu")) { query.project = nil }]),
+            ChoiceMenu.Section(choices: projects.map { project in ChoiceMenu.Choice(title: .verbatim(project.shownName)) { query.project = project.id } }),
+        ])
         Button { query.withAttachments.toggle() } label: { chip(String(localized: "含附件"), nil, on: query.withAttachments) }
             .buttonStyle(PressStyle())
             .accessibilityAddTraits(query.withAttachments ? .isSelected : [])
-        menu(String(localized: "时间"), query.period.label, on: query.period != .any) {
-            ForEach(PaletteQuery.Period.allCases, id: \.self) { period in Button(period.menuLabel) { query.period = period } }
-        }
+        menu("时间", query.period.label, on: query.period != .any, [
+            ChoiceMenu.Section(choices: PaletteQuery.Period.allCases.map { period in ChoiceMenu.Choice(title: .verbatim(period.menuLabel)) { query.period = period } }),
+        ])
     }
 
-    private func menu(_ name: String, _ value: String, on: Bool, @ViewBuilder items: () -> some View) -> some View {
-        Menu { items() } label: { chip(name, value, on: on).menuLabel("\(name)：\(value)") }
+    private func menu(_ name: LocalizedStringResource, _ value: String, on: Bool, _ sections: [ChoiceMenu.Section]) -> some View {
+        MenuButton(sections: sections, accessibilityLabel: name, value: value) { chip(String(localized: name), value, on: on) }
     }
 
     private func chip(_ name: String, _ value: String?, on: Bool) -> some View {

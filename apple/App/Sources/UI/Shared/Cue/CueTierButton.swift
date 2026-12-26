@@ -29,6 +29,7 @@ struct CueTierButton: View {
         .padding(.trailing, tier == .yours ? Spacing.tight : Spacing.item)
         .padding(.vertical, Spacing.tight)
         .background(fill, in: .capsule)
+        .pressFace(.capsule)
     }
 
     private var fill: Color {

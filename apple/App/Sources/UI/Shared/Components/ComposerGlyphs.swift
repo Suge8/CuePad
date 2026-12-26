@@ -11,7 +11,7 @@ struct CircleGlyph<Content: View>: View {
             .background(fill ?? .clear, in: .circle)
             .pressFace(.circle)
             .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget)
-            .contentShape(.rect)
+            .contentShape(.interaction, .rect)
     }
 }
 
@@ -47,7 +47,7 @@ struct FloatingGlyph: View {
             .glass(in: .circle, interactive: true)
             .pressFace(.circle)
             .frame(width: Self.size, height: Self.size)
-            .contentShape(.rect)
+            .contentShape(.interaction, .rect)
     }
 }
 

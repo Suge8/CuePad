@@ -36,7 +36,7 @@ extension View {
 }
 
 /// Cue 在右栏时直接待在窗口的天上，没有板；右栏放不下、拉出来盖在纸上时（抽屉）是浮着的一块，带着自己那一块天（`SkyGround`）。
-/// 两种都往里收一圈，里面排得一样。
+/// 两种都往里收一圈，里面排得一样；没有板的那种收的是安全区，不是框：对话照样滚到窗口边，不在天上被一条直线切断。
 struct CuePanel: ViewModifier {
     static let float = Spacing.item
     private static let shape = RoundedRectangle(cornerRadius: Radius.sheet)
@@ -44,14 +44,11 @@ struct CuePanel: ViewModifier {
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        Group {
-            if ground == .drawer {
-                content.clipShape(Self.shape).background { Self.shape.fill(palette.desk).elevation(.panel) }
-            } else {
-                content
-            }
+        if ground == .drawer {
+            content.clipShape(Self.shape).background { Self.shape.fill(palette.desk).elevation(.panel) }.padding(Self.float)
+        } else {
+            content.safeAreaPadding(Self.float)
         }
-        .padding(Self.float)
     }
 }
 
@@ -75,6 +72,6 @@ struct CueDock<Column: View>: View {
             .padding(.trailing, shown - WideMetrics.cue)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-        .ignoresSafeArea([.container, .keyboard], edges: .bottom)
+        .ignoresSafeArea([.container, .keyboard], edges: .vertical)
     }
 }

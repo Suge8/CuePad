@@ -27,7 +27,7 @@ for name, body in re.findall(r"^    var (\w+): Color \{(.*?)\}$", palette, re.M 
     body = " ".join(body.split()).removeprefix("return ")
     if m := re.fullmatch(r"dark \? (.+?) : (.+)", body):
         theirs[name] = (side(m[2], False), side(m[1], True))
-    elif m := re.search(r"case \(false, false\): (Color\(hex: 0x\w{6}\)).*case \(true, false\): (Color\(hex: 0x\w{6}\))", body):
+    elif m := re.search(r"case \(false, (?:false|_)\): (Color\(hex: 0x\w{6}\)).*case \(true, (?:false|_)\): (Color\(hex: 0x\w{6}\))", body):
         theirs[name] = (side(m[1], False), side(m[2], True))
     else:
         theirs[name] = (side(body, False), side(body, True))

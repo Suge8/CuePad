@@ -18,7 +18,7 @@ extension View {
 
     func rollingCount<Value: Equatable>(_ value: Value) -> some View { rolling().animation(Motion.fade, value: value) }
 
-    func glass<S: Shape>(in shape: S, interactive: Bool = false, depth: GlassDepth = .thin, drawn: Bool = true) -> some View {
+    func glass<S: Shape>(in shape: S, interactive: Bool = false, depth: GlassDepth? = nil, drawn: Bool = true) -> some View {
         modifier(GlassSurface(shape: shape, interactive: interactive, depth: depth, drawn: drawn))
     }
 }
@@ -63,13 +63,9 @@ extension View {
     func elevation(_ level: Elevation?) -> some View { modifier(ElevationShadow(level: level)) }
 }
 
-/// 全 App 只有一种玻璃，只分厚薄：薄的是浮着的小件（输入框、栏头、名牌、圆钮、提示条），底下的内容与天糊开了透上来；
-/// 厚的是要在上面读一列字、挑一样东西的面板（弹窗、气泡、搜索、长开的名牌、直接浮在桌面上的那几块），背后的图与壁纸不在字底下斑斑驳驳。
-enum GlassDepth { case thin, thick }
-
 extension EnvironmentValues {
-    /// 这一处的玻璃都是厚的：Mac 弹在幕上的（弹窗、新会话），直接浮在桌面上的（菜单栏面板、Cue 条）
-    @Entry var glassThick = false
+    /// 自己没说厚薄的玻璃照它。整处都厚的在外面给一次：Mac 弹在幕上的（弹窗、新会话），直接浮在桌面上的（菜单栏面板、Cue 条）
+    @Entry var glassDepth = GlassDepth.thin
 }
 
 private struct PaperSurface: ViewModifier {
@@ -116,26 +112,26 @@ extension Palette {
 }
 
 /// 玻璃里垫的那层纸色。系统导航栏里的内容标着「底下是材质」，纯色按加亮叠上去，深色下比旁边亮一截：它不是写在玻璃上的字，照本色画。
-struct GlassLining<S: Shape>: View {
+private struct GlassLining<S: Shape>: View {
     let shape: S
-    var thick = false
-    var drawn = true
+    let depth: GlassDepth
+    let drawn: Bool
     @Environment(\.palette) private var palette
 
-    var body: some View { shape.fill(drawn ? palette.glassLining(thick: thick) : .clear).environment(\.backgroundMaterial, nil) }
+    var body: some View { shape.fill(drawn ? palette.glassLining(depth) : .clear).environment(\.backgroundMaterial, nil) }
 }
 
 private struct GlassSurface<S: Shape>: ViewModifier {
     let shape: S
     let interactive: Bool
-    let depth: GlassDepth
+    let depth: GlassDepth?
     /// 这一块此刻没有自己的玻璃（提问时的回复框坐在纸上、名牌让给「几件等你」）：原地化开，不换视图，框里的字与焦点都在。
     /// 不给它调透明度：玻璃容器里的玻璃由容器一起画，透明度管不到
     let drawn: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
     @Environment(\.growth) private var growth
-    @Environment(\.glassThick) private var thick
+    @Environment(\.glassDepth) private var around
     @State private var center: CGPoint?
 
     func body(content: Content) -> some View {
@@ -179,7 +175,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     /// iOS 26 的小块玻璃（矮于约 65 点）按背后的明暗在浅、深两种外观间翻，翻成深的时里面的字被系统换成白字、读不出（夜里的天上，模拟器实测）；27 不翻。
     /// 所以 26 上玻璃下面再垫一层同样的，让它取样到的是浅色。
     @ViewBuilder private func lined<T: Shape>(_ content: some View, in shape: T) -> some View {
-        let lining = GlassLining(shape: shape, thick: thick || depth == .thick, drawn: drawn)
+        let lining = GlassLining(shape: shape, depth: depth ?? around, drawn: drawn)
         let glass = content.background { lining }.glassEffect(drawn ? .regular.interactive(interactive) : .identity, in: shape)
         #if os(iOS)
         if #available(iOS 27, *) { glass } else { glass.background { lining } }
@@ -193,7 +189,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
 /// 每种在各平台长什么样只在 `PressFeedback` 定，行的底只在 `RowMetrics` 定。
 /// Mac 照原生控件（访达、邮件、备忘录的按钮、列表与卡片都这样）：按下的那一刻变淡（卡片压暗一层），松开即复原，
 /// 不缩放、不回弹、不震动——缩放与回弹是触屏的习惯，在指针下显得软、慢；触控板的震动在 macOS 只给对齐这类反馈，点按钮不震。
-/// Mac 悬停：指针一进来就有回应（同 macOS 26 工具栏玻璃钮的悬停，与 Linear、Raycast、Arc），淡入淡出 `Motion.fade`、不挪位置不缩放；iPad 的指针用系统给按钮的悬停效果。
+/// Mac 悬停：指针一进来就有回应（同 macOS 26 工具栏玻璃钮的悬停，与 Linear、Raycast、Arc），淡入淡出 `Motion.fade`、不挪位置不缩放；iPad 的指针用系统的悬停效果。
 /// 指针照 HIG 与访达、邮件：按钮、行、卡片都是箭头，手形只给打开网页的链接（`pointerStyle(.link)`）——手形在 Mac 上读作"这是网页链接"。
 /// 悬停底的形状不归种类管：标签里画出按钮那一处说（`pressFace`），没说的是裸字。`mark` 的悬停由它所在的那一行回应，自己不垫底。
 enum Press {
@@ -264,6 +260,7 @@ struct PressFeedback: ViewModifier {
         let active = pressed && isEnabled
         let card = kind == .card
         content
+            .environment(\.inButton, !card)
             .scaleEffect(active && !Motion.reduced ? scale : 1)
             .brightness(active && card ? -0.02 : 0)
             .opacity(active && (Motion.reduced || !card) ? (kind == .inline ? Self.inlineDimmed : 0.9) : 1)
@@ -278,13 +275,17 @@ struct PressFeedback: ViewModifier {
 extension EnvironmentValues {
     /// 所在的按钮上指针正停着（Mac）；触屏上一直是 false，整张卡（`Press.card`）是自己压暗一层，不往里传
     @Entry var buttonHovered = false
+    #if os(iOS)
+    /// 这块标签在按钮里：iPad 的悬停由系统画，只告诉它哪些该画。同一块标签单独摆着（只有一个 Agent 时的名字）、画在整张卡里、在有行底的行里都不算
+    @Entry var inButton = false
+    #endif
 }
 
 extension View {
     func toggledOn(_ on: Bool) -> some View { modifier(ToggledOn(on: on)) }
 
     /// 按钮看得见的形状，挂在画出它的那一处（底、图标的格、一行字的框），全 App 只在这里说一次：Mac 悬停垫的底、iPad 指针吸上去的都是它。
-    /// 点得到的不跟着变圆：一直是这一处的整个框，四角也算；要比看得见的大时，外面照旧补 `frame` 与 `contentShape(.rect)`。
+    /// 点得到的不跟着变圆：一直是这一处的整个框，四角也算；要比看得见的大时，外面照旧补 `frame` 与 `contentShape(.interaction, .rect)`，只管点按、不盖掉这里的形状（盖在菜单钮里就画成方的）。
     func pressFace(_ shape: some Shape) -> some View { modifier(PressFace(shape: shape)) }
 
     /// 裸字的悬停底，比字宽出一圈。按钮里没有 `pressFace` 时整块标签自己就垫它；只有标签里的一段字看得出能点（`Press.mark`）时挂在那一段上，`lit` 由外面给。
@@ -311,7 +312,11 @@ private struct PressFace<S: Shape>: ViewModifier {
             .preference(key: FacedKey.self, value: true)
     }
     #else
-    func body(content: Content) -> some View { content.contentShape(.rect).contentShape(.hoverEffect, shape) }
+    @Environment(\.inButton) private var inButton
+
+    /// SwiftUI 的按钮在 iPad 上自己不带指针效果（系统样式的也不带），在说形状的这一处开；高亮还是整块浮起由系统按大小定，停用时不给。
+    /// 不开在按钮外层：那里为了好点补过一圈 `contentShape(.rect)`，系统就照那一圈画。
+    func body(content: Content) -> some View { content.contentShape(.rect).contentShape(.hoverEffect, shape).hoverEffect(isEnabled: inButton) }
     #endif
 }
 

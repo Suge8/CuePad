@@ -34,7 +34,7 @@ struct MenuBarPad: View {
             }
         }
         .frame(width: 360)
-        .environment(\.glassThick, true)
+        .environment(\.glassDepth, .thick)
     }
 
     private var cueRow: some View {

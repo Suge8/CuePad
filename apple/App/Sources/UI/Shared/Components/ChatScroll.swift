@@ -25,7 +25,6 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     let reading: ChatReading
     @ViewBuilder let content: Content
     @Environment(\.chatBottomInset) var bottomInset
-    @Environment(\.chatCeiling) var ceiling
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
     @State var anchor = ChatAnchor()
@@ -181,7 +180,6 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     #if os(iOS)
                     .passageBar(bottom: bottomInset)
                     #endif
-                    .scrollCeiling(ceiling, inset: proxy.safeAreaInsets.top)
             }
         }
     }

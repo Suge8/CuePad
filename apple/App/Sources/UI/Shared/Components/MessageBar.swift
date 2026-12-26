@@ -50,7 +50,7 @@ private struct BarButton: ButtonStyle {
             .frame(width: ControlSize.target, height: reach)
             .pressFace(.capsule)
             .modifier(PressFeedback(pressed: configuration.isPressed, kind: .button))
-            .contentShape(.rect)
+            .contentShape(.interaction, .rect)
     }
 }
 

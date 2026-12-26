@@ -72,10 +72,21 @@ struct ControlButtonStyle: ButtonStyle {
         let feedback = PressFeedback(pressed: configuration.isPressed, kind: kind.round ? .button : .control)
         #if os(iOS)
         // 圆钮随手指鼓起、透光是玻璃自己给的，再叠一层缩小就打架
-        if kind == .circular { surface } else { surface.modifier(feedback) }
+        if kind == .circular { surface.environment(\.inButton, true) } else { surface.modifier(feedback) }
         #else
         surface.modifier(feedback)
         #endif
+    }
+}
+
+/// 点开菜单的钮，样子归按钮样式画。iPad 上系统菜单的点按由一颗 UIKit 按钮接管，标签里开的指针效果（`pressFace`）够不着，
+/// 在外面照胶囊开：这些钮看得见的就是整块，方的画出来是圆。
+struct ButtonMenu: MenuStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Menu(configuration).menuStyle(.button)
+            #if os(iOS)
+            .contentShape(.hoverEffect, .capsule).hoverEffect()
+            #endif
     }
 }
 
@@ -93,7 +104,7 @@ extension View {
     /// 大小只有一种：`ControlMetrics.height` 见方（iOS 上同系统导航栏里的圆钮）；一排里相邻两颗隔 `Spacing.item` 以内时放进同一个 `GlassEffectContainer`，玻璃彼此取样、开合时相融。
     /// 不用系统的 `.glass` 按钮样式：它的玻璃垫不进衬色，和旁边的标题一块透、一块白；菜单钮在导航栏里还会被系统换成原生的。
     func glassCircle() -> some View {
-        labelStyle(.iconOnly).menuStyle(.button).buttonStyle(ControlButtonStyle(kind: .circular))
+        labelStyle(.iconOnly).menuStyle(ButtonMenu()).buttonStyle(ControlButtonStyle(kind: .circular))
             #if os(iOS)
             .dynamicTypeSize(...FloatingHeaderLayout.largestType)
             #endif
@@ -109,7 +120,7 @@ extension UINavigationBar {
         bar.backButtonAppearance.normal.backgroundImage = UIGraphicsImageRenderer(bounds: disc)
             .image { _ in UIBezierPath(ovalIn: disc).fill() }
             .withTintColor(UIColor {
-                UIColor(Palette(dark: $0.userInterfaceStyle == .dark, highContrast: $0.accessibilityContrast == .high).glassLining(thick: false))
+                UIColor(Palette(dark: $0.userInterfaceStyle == .dark, highContrast: $0.accessibilityContrast == .high).glassLining(.thin))
             }, renderingMode: .alwaysOriginal)
         appearance().standardAppearance = bar
     }
@@ -155,7 +166,7 @@ struct ControlSurface: ViewModifier {
                 .pressFace(.circle)
                 #if os(iOS)
                 .frame(minWidth: ControlSize.target, minHeight: ControlSize.target)
-                .contentShape(.rect)
+                .contentShape(.interaction, .rect)
                 #endif
         case .round:
             content
@@ -165,7 +176,7 @@ struct ControlSurface: ViewModifier {
                 .background(palette.fill, in: .circle)
                 .pressFace(.circle)
                 .frame(minWidth: ControlSize.target, minHeight: ControlSize.target)
-                .contentShape(.rect)
+                .contentShape(.interaction, .rect)
         case .glass:
             content
                 .font(Typography.secondaryBold)
@@ -191,7 +202,7 @@ struct ControlSurface: ViewModifier {
                 .pressFace(.capsule)
                 #if os(iOS)
                 .frame(minHeight: ControlSize.target)
-                .contentShape(.rect)
+                .contentShape(.interaction, .rect)
                 #endif
                 .animation(Motion.fade, value: selected)
                 .animation(Motion.fade, value: level)

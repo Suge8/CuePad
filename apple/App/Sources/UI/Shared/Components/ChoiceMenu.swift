@@ -60,7 +60,10 @@ struct MenuButton<Label: View>: View {
                 MenuTrigger(
                     sections: sections, primary: primary, isEnabled: isEnabled, label: accessibilityLabel, value: value, hint: hint,
                     pressed: { pressed = $0 }, presented: { workspace?.menuOpen = $0 })
+                    // 指针停到的是这颗透明的钮：它不占形状，合起来就是样子自己说过的那一个（`pressFace`）
+                    .contentShape(.hoverEffect, Path())
             }
+            .hoverEffect()
     }
     #else
     var body: some View {

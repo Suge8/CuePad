@@ -76,7 +76,7 @@ struct LaneAddButton: View {
                 #if os(iOS)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif
-                .contentShape(.rect)
+                .contentShape(.interaction, .rect)
         }
         .foregroundStyle(add.icon == .add ? palette.ink : palette.ink3)
         .buttonStyle(PressStyle(.button))

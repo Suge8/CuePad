@@ -76,7 +76,7 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
             }
             name
             marks
-            HStack(spacing: 0) { tools }.labelStyle(.iconOnly).buttonStyle(PaneToolStyle())
+            HStack(spacing: 0) { tools }.labelStyle(.iconOnly).menuStyle(ButtonMenu()).buttonStyle(PaneToolStyle())
             if let close { PaneClose(action: close) }
         }
         .font(Typography.toolbarTitle)
@@ -112,7 +112,7 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
                 Menu { menu.labelStyle(.titleAndIcon) } label: {
                     Chevron(.expand).foregroundStyle(palette.ink3).padding(.horizontal, Spacing.glyph).frame(height: PaneCell.side).pressFace(.capsule)
                 }
-                .buttonStyle(PressStyle(.inline))
+                .menuStyle(ButtonMenu()).buttonStyle(PressStyle(.inline))
                 .accessibilityLabel(Text("\(title) 的操作"))
             }
         }
@@ -265,10 +265,6 @@ struct PaneClose: View {
                 .pressFace(.circle)
         }
         .buttonStyle(PressStyle(.control))
-        #if os(iOS)
-        .contentShape(.hoverEffect, .circle)
-        .hoverEffect(.highlight)
-        #endif
         .help(Text("收起"))
         .accessibilityLabel(Text("收起"))
     }

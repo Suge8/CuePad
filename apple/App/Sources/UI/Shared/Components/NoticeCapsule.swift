@@ -162,13 +162,12 @@ struct NoticeCapsule: View {
         .padding(.leading, ControlSize.regular.padding)
         .padding(.trailing, trailing ?? (notice.action == nil ? ControlSize.regular.padding : Spacing.tight))
         .padding(.vertical, inset)
-        .pressFace(.rect(cornerRadius: ControlSize.regular.height / 2))
         if let link = notice.link {
-            Button { workspace.go(to: link) } label: { label }
+            Button { workspace.go(to: link) } label: { label.pressFace(.rect(cornerRadius: ControlSize.regular.height / 2)) }
                 .buttonStyle(PressStyle())
                 .focused($focus, equals: .link)
         } else {
-            label.onTapGesture { workspace.notice = nil }
+            label.contentShape(.rect).onTapGesture { workspace.notice = nil }
         }
     }
 }
