@@ -6,7 +6,7 @@ nonisolated struct StillRevealing: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
-/// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停；说完、显完了报一声（`done`），换回不出字的那一份。
+/// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停；说完、显完了 Mac 上报一声（`done`），换回不出字的那一份。
 /// 出字那一层盖在一份不出字、排到同一处（`Extent`）的占位上：SwiftUI 里逐帧换内容的视图会让它上面每一层重新量尺寸，
 /// 直到整栏对话（三个会话流式输出时主线程四成花在这里）；盖在上面的那一层不参与量尺寸，占位只在来字、出到新的一块或新的一段时才变。
 /// 出到哪一块、哪一段（`reached`）由一个只算位置的逐帧时钟报；每块正文自己出字（`RevealingText`），逐帧的活只跟还在长的那几行有关，
@@ -16,6 +16,7 @@ struct RevealedRuns: View {
     let runs: [MarkdownText.Run]
     let clock: RevealClock
     let speaking: Bool
+    /// Mac 上出字时逐段排、平时整串一个，出完当场换回去才能跨段拖选。iPhone、iPad 两时排法一样，不报：换掉会丢了正按着选的字。
     let done: () -> Void
     @LoopsPlay private var breathes
     @State private var settledAt: Double?
@@ -60,7 +61,9 @@ struct RevealedRuns: View {
         .task(id: still) {
             guard (try? await Task.sleep(for: .seconds(max(0, still - Date.now.timeIntervalSinceReferenceDate)))) != nil else { return }
             settledAt = still
+            #if os(macOS)
             if !speaking { done() }
+            #endif
         }
     }
 
