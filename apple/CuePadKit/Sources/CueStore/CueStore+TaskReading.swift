@@ -78,7 +78,7 @@ extension CueStore {
       var change = TaskChange(session: session)
       for card in try taskCards(of: session, with: request) {
         let before = try reading(card.id, by: session) ?? firstReading(of: card, by: session, with: request)
-        var after = try told(card, by: request).map { TaskChange.Reading(version: $0) } ?? before
+        var after = try told(card, to: session, by: request).map { TaskChange.Reading(version: $0) } ?? before
         if !after.reminded, card.changed(since: after.version) {
           after.reminded = true
           change.cards.append(card.id)
@@ -119,18 +119,24 @@ extension CueStore {
       let wasBlank = card.handout.isEmpty || launch.prompt == nil || launch.prompt == launch.said
       return TaskChange.Reading(version: wasBlank ? Card.blank : "")
     }
-    return TaskChange.Reading(version: request?.cardID == card.id && card.piSessionID != session ? "" : card.version)
+    return TaskChange.Reading(version: hands(request, card, to: session) ? "" : card.version)
   }
 
-  /// 这句话里带着这张卡的哪一版。整句就是此刻的内容，是此刻这版（排队时改过的，话里仍是旧的）；另加了话的，看请求落库时记下的（`handed`）。
-  private func told(_ card: Card, by request: DeliveryRequest?) throws -> String? {
+  /// 这句话把这张卡交给一条还没挂上它的会话。
+  private func hands(_ request: DeliveryRequest?, _ card: Card, to session: String) -> Bool {
+    request?.cardID == card.id && card.piSessionID != session
+  }
+
+  /// 这句话里带着这张卡的哪一版。整句就是此刻的内容，是此刻这版；头一次交给它的，是请求落库时记下的那版（`handed`）。
+  /// 已经在做的不认后者：话排着队时它可能读过更新的。
+  private func told(_ card: Card, to session: String, by request: DeliveryRequest?) throws -> String? {
     guard let request else { return nil }
     if let launch = request.launch {
       let now = [try request.cardID.map { try opening(of: $0, true) } ?? "", launch.said].filter { !$0.isEmpty }.joined(separator: "\n\n")
       return launch.prompt == now ? card.version : nil
     }
     if request.content.trimmingCharacters(in: .whitespacesAndNewlines) == card.handout { return card.version }
-    return request.cardID == card.id ? request.sessionBindingRevision?.handed : nil
+    return hands(request, card, to: session) ? request.sessionBindingRevision?.handed : nil
   }
 
   private func taskCards(of session: String, with request: DeliveryRequest? = nil) throws -> [Card] {
