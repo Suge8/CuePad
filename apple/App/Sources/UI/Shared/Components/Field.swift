@@ -88,7 +88,7 @@ private extension NSView {
 
 private extension NSTextView {
     func nearestIndex(to event: NSEvent) -> Int {
-        let point = convert(event.locationInWindow, from: nil), shown = visibleRect.insetBy(dx: 1, dy: 1)
+        let point = convert(event.locationInWindow, from: nil), shown = visibleRect.intersection(bounds).insetBy(dx: 1, dy: 1)
         return characterIndexForInsertion(at: NSPoint(x: min(max(point.x, shown.minX), shown.maxX), y: min(max(point.y, shown.minY), shown.maxY)))
     }
 }
