@@ -5,7 +5,7 @@ public struct SessionBindingRevision: Equatable, Sendable, StoredJSON, Comparabl
   let explicit: Bool
   let id: UUID
   var fulfilled: Bool
-  /// 请求交出去时卡上正文是哪一版（`Card.version`）
+  /// 请求的话里带着的是卡上正文的哪一版（`Card.version(leading:)`），没带着就没有
   var handed: String?
 
   init(after previous: Self?, explicit: Bool) {

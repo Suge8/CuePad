@@ -7,7 +7,12 @@ extension Card {
   public var handout: String { CueVariables.fill(body, values: variableValues).trimmingCharacters(in: .whitespacesAndNewlines) }
 
   /// 正文是哪一版（摘要）
-  var version: String { Self.version(of: handout) }
+  fileprivate var version: String { Self.version(of: handout) }
+
+  /// 这段话以此刻的正文开头（后面可以另加几段）时，是哪一版。重发的旧话、另写的话不是。
+  func version(leading words: String) -> String? {
+    handout.isEmpty || (words + "\n\n").hasPrefix(handout + "\n\n") ? version : nil
+  }
 
   fileprivate static func version(of text: String) -> String { SHA256.hash(data: Data(text.utf8)).prefix(8).hex }
 
@@ -73,7 +78,8 @@ extension CueStore {
       var change = TaskChange(session: session)
       let cards = try taskCards(of: session, with: request), told = try carried(by: request, among: cards)
       for card in cards {
-        let before = try handed(card, to: session, by: request) ?? reading(card.id, by: session) ?? firstReading(of: card, with: request)
+        let handed = hands(request, card, to: session) ? request?.sessionBindingRevision?.handed : nil
+        let before = try handed.map { TaskChange.Reading(version: $0) } ?? reading(card.id, by: session) ?? firstReading(of: card, by: session, with: request)
         var after = before
         if told.contains(card.id) {
           after = TaskChange.Reading(version: card.version)
@@ -107,23 +113,23 @@ extension CueStore {
   /// 会话挂上了这件任务（`request` 是开出它的那条）：头一次见到的从这里算起。
   func noteTaken(by session: String, from request: DeliveryRequest? = nil) throws {
     for card in try taskCards(of: session, with: request) where try reading(card.id, by: session) == nil {
-      try record(firstReading(of: card, with: request), of: card.id, by: session)
+      try record(firstReading(of: card, by: session, with: request), of: card.id, by: session)
     }
   }
 
-  /// 这句话把这张卡交给一条已有的会话：它知道的就是交出去时的那一版，另加了什么话都一样。
-  private func handed(_ card: Card, to session: String, by request: DeliveryRequest?) -> TaskChange.Reading? {
-    guard let request, request.launch == nil, request.cardID == card.id, card.piSessionID != session else { return nil }
-    return request.sessionBindingRevision?.handed.map { TaskChange.Reading(version: $0) }
-  }
-
-  /// 没记过的卡：开会话时交给它的，还没收到（那时还没有内容的，是空的那一版）；其余从此刻算起。
-  private func firstReading(of card: Card, with request: DeliveryRequest?) -> TaskChange.Reading {
+  /// 没记过的卡：由这句话交给它的，还没收到（那时还没有内容的，是空的那一版）；已经在做的，从此刻算起。
+  private func firstReading(of card: Card, by session: String, with request: DeliveryRequest?) -> TaskChange.Reading {
     if let launch = request?.launch {
       let wasBlank = card.handout.isEmpty || launch.prompt == nil || launch.prompt == launch.said
       return TaskChange.Reading(version: wasBlank ? Card.blank : "")
     }
-    return TaskChange.Reading(version: card.version)
+    return TaskChange.Reading(version: hands(request, card, to: session) ? "" : card.version)
+  }
+
+  /// 这句话把这张卡交给一条已有的、还没挂上它的会话。
+  private func hands(_ request: DeliveryRequest?, _ card: Card, to session: String) -> Bool {
+    guard let request else { return false }
+    return request.launch == nil && request.cardID == card.id && card.piSessionID != session
   }
 
   /// 这句话就是哪几张卡此刻的内容。要整句一样：排队时改过的，话里仍是旧的。

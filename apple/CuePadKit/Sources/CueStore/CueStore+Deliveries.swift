@@ -50,7 +50,7 @@ extension CueStore {
       let leaf = try link(of: card)?.isTask == true ? homeLeaf(card) : card
       request.cardID = leaf
       request.sessionBindingRevision = try reviseSessionBinding(leaf, explicit: false)
-      request.sessionBindingRevision?.handed = try find(Card.self, leaf)?.version
+      request.sessionBindingRevision?.handed = try find(Card.self, leaf)?.version(leading: content)
     }
     try reopenTasks(spokenBy: request)
     if let leaf = request.cardID, mode == .start || mode == .send || mode == .command { try beginTask(leaf, at: now) }

@@ -139,4 +139,20 @@ import Testing
     try await edit(id, "仅列出已公开的改动")
     #expect(try await store.claimTaskChange(of: "x", saying: said).cards == [id])
   }
+
+  @Test func 没送到之后改了内容_重发的还是旧话_提醒() async throws {
+    let (id, said) = try await handedWithWords()
+    try await edit(id, "仅列出已公开的改动")
+    try await store.deleteDelivery(said.id)
+    let again = try await store.speak(said.content, to: "x", card: id, host: "mac")
+    #expect(try await store.claimTaskChange(of: "x", saying: again).cards == [id])
+  }
+
+  @Test func 旧版本发来的请求不带交的是哪一版_排队时改了内容_提醒() async throws {
+    let (id, said) = try await handedWithWords()
+    try RawDB(fixture.url).exec("UPDATE deliveryRequests SET sessionBindingRevision = json_remove(sessionBindingRevision, '$.handed')")
+    try await edit(id, "仅列出已公开的改动")
+    let old = try #require(try await store.deliveryRequest(said.id))
+    #expect(try await store.claimTaskChange(of: "x", saying: old).cards == [id])
+  }
 }
