@@ -11,8 +11,8 @@ enum DeliveryMessage {
         case caller(String)
     }
 
-    /// 正文之外 CuePad 加的那一行（`AgentNote`）：谁叫它来的，或他点了名、怎么叫它们来（`SessionBrief.calls`）。
-    static func make(_ stored: String, request: DeliveryRequest, session: Session, files: AttachmentFiles, from sender: Sender, brief: SessionBrief) throws -> SessionMessage {
+    /// 正文之外 CuePad 加的几行（`AgentNote`）：谁叫它来的，或他点了名、怎么叫它们来（`SessionBrief.calls`）；它还没读到的任务改动（`changed`）。
+    static func make(_ stored: String, request: DeliveryRequest, session: Session, files: AttachmentFiles, from sender: Sender, changed: [UUID], brief: SessionBrief) throws -> SessionMessage {
         let content = SendContent(stored: stored), seesImages = session.capabilities.contains(.images)
         var text = try content.agentText(from: files, imagesAsFiles: !seesImages).trimmingCharacters(in: .whitespacesAndNewlines)
         var policy: SendPolicy = request.isFromCue ? .cue : .user
@@ -22,6 +22,7 @@ enum DeliveryMessage {
             let named = calls ? AgentMention.agents(in: text) : []
             if !named.isEmpty { text += "\n" + brief.calls(named, ticket: request.id) }
         }
+        if !changed.isEmpty { text += "\n" + brief.changed(changed) }
         return SessionMessage(
             text: text, images: seesImages ? try content.messageImages(from: files) : [], deliveryID: request.id.uuidString, policy: policy)
     }

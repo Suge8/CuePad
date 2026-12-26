@@ -76,7 +76,7 @@ extension CueStore {
     return Dictionary(uniqueKeysWithValues: Set(sessionIDs).compactMap { id in bound[callers[id] ?? id].map { (id, $0) } })
   }
 
-  private func boundOwners(_ sessionIDs: [String]) throws -> [String: (task: Card, leaf: Card)] {
+  func boundOwners(_ sessionIDs: [String]) throws -> [String: (task: Card, leaf: Card)] {
     let rows = try db.query(Self.sessionOwnerTops(where: "piSessionID IN (SELECT value FROM json_each(?1))"), [JSONColumn.encode(sessionIDs)]) { (session: $0.text(0), leaf: $0.uuid(1), task: $0.uuid(2)) }
     let cards = Dictionary(uniqueKeysWithValues: try select(
       Card.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(rows.flatMap { [$0.leaf, $0.task] })]).map { ($0.id, $0) })

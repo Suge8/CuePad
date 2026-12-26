@@ -11,7 +11,7 @@ final class MacExecutor {
     private let workspaces: Workspaces
     let recorder: StateRecorder
     private let library: AgentLibraryFiles
-    private let brief: SessionBrief
+    let brief: SessionBrief
     private let fetchFile: FileFetching
     private let refreshQuota: AccountQuotas.Query
     private let reportIssue: @MainActor (AppServices.StartupIssue) -> Void
@@ -115,12 +115,17 @@ final class MacExecutor {
     }
 
     private func send(_ content: String, of request: DeliveryRequest, to session: CueBridge.Session) async throws -> DeliveryOutcome {
-        let outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, from: try await sender(of: request, to: session.sessionID), brief: brief)
+        let sender = try await sender(of: request, to: session.sessionID)
         guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
         try Task.checkCancellation()
-        do { try await bridge.send(outgoing, to: session.id) }
-        catch {
-            guard session.confirmsFromHistory, !DeliveryRefusal.definitelyNotHanded(request.mode, error) else { throw error }
+        let changed = try await store.claimTaskChange(of: session.sessionID, saying: request)
+        do {
+            try await bridge.send(
+                try DeliveryMessage.make(content, request: request, session: session, files: store.files, from: sender, changed: changed.cards, brief: brief), to: session.id)
+        } catch {
+            let refused = DeliveryRefusal.definitelyNotHanded(request.mode, error)
+            if refused { try await store.returnTaskChange(changed) }
+            guard session.confirmsFromHistory, !refused else { throw error }
             return DeliveryConfirmation(store: store, bridge: bridge).pending(in: session, reason: ShownText(error))
         }
         do {

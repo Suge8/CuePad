@@ -124,7 +124,7 @@ extension CueStore {
     if bound { return }
     _ = try reviseSessionBinding(task, explicit: true)
     try linkCardInTransaction(task, toSession: sessionID, at: stamp)
-    try noteHanded(from: task)
+    try noteTaken(by: sessionID)
   }
 
   public func unbindSession(from task: UUID) throws {

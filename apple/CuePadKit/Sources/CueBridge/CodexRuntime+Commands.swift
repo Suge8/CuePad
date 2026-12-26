@@ -9,6 +9,11 @@ extension CodexRuntime {
         try await deliver(Self.input(message.text, images: message.images, skills: session.skills), clientID: CodexHistory.clientID(for: message.deliveryID), opener: message.opener, to: session)
     }
 
+    public func remind(_ note: String, in id: Session.ID) async throws {
+        guard let session = tracked[id] else { throw BridgeError.unknownSession(id) }
+        guard try await session.driver.steer(CodexRPC.input(text: note, images: []), client: CodexHistory.clientID(for: nil)) else { throw BridgeError.rejected(.noTurn) }
+    }
+
     static func input(_ text: String, images: [MessageImage], skills: [(name: String, path: String)]) -> [JSONValue] {
         let head = text.prefix { !$0.isWhitespace }
         guard head.hasPrefix("/skill:"), let skill = skills.first(where: { "/skill:\($0.name)" == head }) else {

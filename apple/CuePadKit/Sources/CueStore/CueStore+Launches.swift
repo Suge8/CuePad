@@ -179,7 +179,7 @@ extension CueStore {
         let session = try select(SessionState.self, where: "launchToken = ?", [launch.token]).first else { continue }
       try recordSessionCreationInTransaction(session.sessionID, from: request)
       try linkDeliveredCardInTransaction(request, toSession: session.sessionID)
-      try noteOpened(session.sessionID, by: request)
+      try noteTaken(by: session.sessionID, from: request)
     }
   }
 }

@@ -31,6 +31,13 @@ extension OpenCodeRuntime {
         try await connection.client.call("POST", "/api/session/\(sessionID)/prompt", body: prompt)
     }
 
+    /// `resume` 为 false：歇着时只记下，不开一轮。
+    public func remind(_ note: String, in id: Session.ID) async throws {
+        let (connection, _, sessionID) = try await live(id)
+        struct Note: Encodable { var text: String; var delivery = "steer"; var resume = false }
+        try await connection.client.call("POST", "/api/session/\(sessionID)/synthetic", body: Note(text: note))
+    }
+
     public func command(_ line: String, opener: TurnOpener?, in id: Session.ID) async throws {
         let (connection, tracked, sessionID) = try await live(id)
         let slash = try SlashLine(line)

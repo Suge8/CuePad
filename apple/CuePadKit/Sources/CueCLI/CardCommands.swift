@@ -28,6 +28,7 @@ extension Command {
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
+      if let session = callingSession(call) { try await call.store.noteRead(card, by: session) }
       let view = try await call.cardViews([card])[0]
       return Reply(text: call.args.has("body") ? card.body : view.detail + "\n", json: view.json)
     },
@@ -54,9 +55,7 @@ extension Command {
       let card = try await call.card(call.args.positionals[0])
       let body = try call.bodyInput()
       try await call.store.updateCard(card.id) { $0.body = body }
-      if let session = callingSession(call), let own = try await call.store.sessionOwners([session])[session], [own.task.id, own.leaf.id].contains(card.id) {
-        try await call.store.noteHanded(card.id)
-      }
+      if let session = callingSession(call) { try await call.store.noteRead(try await call.card(card.id.uuidString), by: session) }
       return reply(try await call.freshView(card.id))
     },
     Command(

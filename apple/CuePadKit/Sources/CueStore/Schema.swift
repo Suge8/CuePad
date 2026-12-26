@@ -54,6 +54,8 @@ enum Schema {
     """,
     // 112：这条会话是哪条会话叫来的（`calledBy`，`CueStore.call`）
     "ALTER TABLE piSessionStates ADD COLUMN calledBy TEXT;\n" + calledByIndex,
+    // 113：会话读到它那件任务的哪一版，只在本机
+    taskReadings,
   ]
 
   static let syncRecordsTable = """

@@ -204,12 +204,18 @@ public enum History {
         fileprivate let files: AttachmentFiles?
         private var texts: [String] = []
         private var pieces: [String] = []
+        private var noted = false
+        /// 整句都是 CuePad 给 Agent 的（`AgentNote`），不是谁说的话
+        var isNote: Bool { noted && texts.isEmpty && pieces.isEmpty }
 
         fileprivate init(files: AttachmentFiles?) { self.files = files }
 
         mutating func text(_ block: String?) {
             let text = AgentNote.removed(from: SessionName.withoutImageNotes(block ?? ""))
-            guard !text.isEmpty else { return }
+            guard !text.isEmpty else {
+                noted = noted || block?.isEmpty == false
+                return
+            }
             texts.append(AttachmentFiles.namingAgentLines(in: text))
             if let files { pieces.append(files.restoringAgentLines(in: text)) }
         }

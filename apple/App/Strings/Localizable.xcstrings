@@ -6499,18 +6499,18 @@
         }
       }
     },
-    "任务改了，以这一版为准：" : {
+    "任务改了内容，不再自动提醒正在做它的会话" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The task changed. Go by this version:"
+            "value" : "Sessions are no longer told when the task they're working on changes"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务改了，以这一版为准："
+            "value" : "任务改了内容，不再自动提醒正在做它的会话"
           }
         }
       }
@@ -6635,22 +6635,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会并进来"
-          }
-        }
-      }
-    },
-    "会打断这一轮，以改过的正文接着做" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interrupts this turn and continues from the edited task"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会打断这一轮，以改过的正文接着做"
           }
         }
       }
@@ -7147,6 +7131,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你有好几台 Mac，挑一台让我开工。"
+          }
+        }
+      }
+    },
+    "你正在做的任务，内容改了。先单独运行 %@ 读最新的，再照新的接着做，和之前说的不一样的以它为准。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The task you're working on has changed. First run %@ on its own to read the latest version, then carry on from there; where it differs from what you were told before, follow the new version."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你正在做的任务，内容改了。先单独运行 %@ 读最新的，再照新的接着做，和之前说的不一样的以它为准。"
           }
         }
       }
@@ -15259,22 +15259,6 @@
         }
       }
     },
-    "把改过的正文告诉 Agent" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sends the edited task to the agent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把改过的正文告诉 Agent"
-          }
-        }
-      }
-    },
     "把最近日志发到 Mac" : {
       "localizations" : {
         "en" : {
@@ -16175,22 +16159,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改动"
-          }
-        }
-      }
-    },
-    "改动还没告诉 Agent" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edits not sent to the agent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改动还没告诉 Agent"
           }
         }
       }

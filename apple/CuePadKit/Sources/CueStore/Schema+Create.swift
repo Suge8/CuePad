@@ -55,6 +55,8 @@ extension Schema {
       projectID TEXT PRIMARY KEY NOT NULL, directory TEXT NOT NULL
     ) STRICT;
 
+    \(taskReadings)
+
     \(syncRecordsTable)
     -- 同步的本机状态：同步区令牌（zoneToken）与上次同步的 iCloud 账号（account）。
     CREATE TABLE syncState (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL) STRICT;

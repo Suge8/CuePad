@@ -51,7 +51,7 @@ enum GrokHistory {
         let kind = update["sessionUpdate"]?.string
         if kind == "user_message_chunk" {
             guard update["_meta"]?["hideFromScrollback"]?.bool != true else { return }
-            return try hold(update["content"], entry, into: &cp, transcript: &transcript)
+            return try hold(update["content"], entry, interjected: update["_meta"]?["interjection"]?.bool == true, into: &cp, transcript: &transcript)
         }
         release(meta?["promptId"]?.string ?? update["prompt_id"]?.string, into: &cp, transcript: &transcript)
         switch kind {
@@ -76,18 +76,19 @@ enum GrokHistory {
         }
     }
 
-    private static func hold(_ content: JSONValue?, _ entry: History.Entry, into cp: inout HistoryCheckpoint, transcript: inout History.Transcript) throws {
+    /// 插进在跑的一轮的话（`interjected`）外面包着 Grok 给模型的说明，原话在 `displayText`；它不另开一轮。
+    private static func hold(_ content: JSONValue?, _ entry: History.Entry, interjected: Bool, into cp: inout HistoryCheckpoint, transcript: inout History.Transcript) throws {
         var said = transcript.said()
         if let held = cp.held {
             said.restore(text: held.text, stored: held.stored)
-        } else {
-            cp.roundStarted(at: entry.at)
         }
         switch content?["type"]?.string {
-        case "text": said.text(content?["text"]?.string)
+        case "text": said.text(content?["_meta"]?["displayText"]?.string ?? content?["text"]?.string)
         case "image": try said.image(content?["data"]?.string.flatMap { Data(base64Encoded: $0) })
         default: break
         }
+        guard !said.isNote else { return }
+        if cp.held == nil, !interjected { cp.roundStarted(at: entry.at) }
         let first = cp.held.map { History.Entry(id: $0.id, seq: $0.seq, at: $0.at) } ?? entry
         cp.held = HistoryCheckpoint.Held(text: said.text, stored: said.stored, id: first.id, seq: first.seq, at: first.at)
     }

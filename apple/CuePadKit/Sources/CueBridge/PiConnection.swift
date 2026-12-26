@@ -28,6 +28,8 @@ final class PiConnection: SessionLink {
         _ = try await request { try PiWire.sendCommand(id: $0, message) }
     }
 
+    func remind(_ note: String, in _: Session.ID) async throws { _ = try await request { try PiWire.remindCommand(id: $0, note) } }
+
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
         _ = try await request { try PiWire.slashCommand(id: $0, line: line, opener: opener) }
     }

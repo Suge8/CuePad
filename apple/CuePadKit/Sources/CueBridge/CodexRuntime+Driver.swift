@@ -63,6 +63,19 @@ final class CodexDriver {
         if let id = started["turn"]?["id"]?.string { begin(id) }
     }
 
+    /// 插进在跑的这一轮，由服务按这一轮的编号收下（`expectedTurnId`）。没有在跑的、它刚好结束了、这一轮不收插话（压缩）时交回 false，没交出。
+    func steer(_ input: [JSONValue], client: String) async throws -> Bool {
+        guard let rpc, let thread, let turn else { return false }
+        do {
+            _ = try await rpc.call("turn/steer", [
+                "threadId": .string(thread), "input": .array(input), "expectedTurnId": .string(turn), "clientUserMessageId": .string(client),
+            ])
+            return true
+        } catch CodexRPCError.server {
+            return false
+        }
+    }
+
     /// 停下在跑的这一轮，等它真的结束（它的 `turn/completed`）才回：0.167.0 的回应先于 `turn/completed` 到（实测），
     /// 这期间对这一轮再发 `turn/interrupt` Codex 不回（等满 `AgentTimeouts.reply`），发 `turn/start` 会碰上还没结束的这一轮。
     /// 所以一轮只停一次（`stopping`）：停下由驱动自己的任务做完（发请求、要补就补、等它结束），不随等它的调用方取消——取消的只是自己不再等，
