@@ -182,7 +182,7 @@ struct StrayAnswerTests {
             try await eventually("第一次写进库") { try await answers().count == 1 }
             let executor = DeliveryExecutor(store: store, hostID: "mac-a", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(.verbatim("没送到")) }
             try await executor.start()
-            try await eventually("界面写着没送到") { try shown.text().contains("没送到") }
+            try await eventually("界面写着没送到") { await shown.shows("没送到") }
             await executor.stop()
 
             try #require(shown.field()).insertText("feature/b")

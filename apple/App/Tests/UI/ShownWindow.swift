@@ -34,7 +34,8 @@ extension ShownWindow {
     }
 
     private func place(of words: String) -> CGRect? {
-        Self.elements(in: window).lazy.filter { $0.accessibilityLabel?.contains(words) == true }.map(\.accessibilityFrame)
+        // 换行不拆词的写法在字之间夹了看不见的连接符（`Text(wholeWords:)`）
+        Self.elements(in: window).lazy.filter { $0.accessibilityLabel?.replacing("\u{2060}", with: "").contains(words) == true }.map(\.accessibilityFrame)
             .first { (window.bounds.minY...window.bounds.maxY).contains($0.maxY) }
     }
 
