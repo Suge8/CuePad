@@ -9,7 +9,6 @@ struct EmptyState<Action: View>: View {
     @ViewBuilder var action: Action
     @Environment(AppServices.self) private var services: AppServices?
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
     private var catchingUp: Bool { waitsForSync && services?.syncing.isCatchingUp == true }
@@ -31,7 +30,7 @@ struct EmptyState<Action: View>: View {
         .padding(Spacing.part)
         .frame(maxWidth: .infinity)
         .modifier(Sheet(bare: bare))
-        .scaleEffect(shown || reduceMotion ? 1 : 0.97)
+        .scaleEffect(shown || Motion.reduced ? 1 : 0.97)
         .opacity(shown ? 1 : 0)
         .buttonStyle(ControlButtonStyle(kind: .primary))
         .onAppear { if !catchingUp { appear() } }
@@ -41,7 +40,7 @@ struct EmptyState<Action: View>: View {
 
     private func appear() {
         guard !shown else { return }
-        withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { shown = true }
+        withAnimation(Motion.nudge ?? Motion.fade) { shown = true }
     }
 
     private func illustration(_ shown: Mascot) -> some View {

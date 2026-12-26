@@ -4,17 +4,16 @@ import SwiftUI
 struct NoticeSlot: View {
     let place: NoticeCapsule.Place
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let notice = workspace.noticeInRail == (place == .rail) ? workspace.notice : nil
         ZStack {
             if let notice {
                 NoticeCapsule(notice: notice, place: place)
-                    .transition(Motion.surface(from: place == .rail ? .bottom : .top, reduceMotion: reduceMotion))
+                    .transition(Motion.surface(from: place == .rail ? .bottom : .top))
             }
         }
-        .animation(notice == nil ? Motion.fade : Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: notice)
+        .animation(notice == nil ? Motion.fade : Motion.nudge ?? Motion.fade, value: notice)
         .onChange(of: workspace.noticeInRail) { workspace.holdNotice(false) }
     }
 }
@@ -30,7 +29,6 @@ struct NoticeCapsule: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
     @State private var landed = false
     @State private var armed = false
@@ -89,7 +87,7 @@ struct NoticeCapsule: View {
                 if let sound = notice.sound { workspace.services.settings.play(sound) }
             }
             landed = false
-            withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion).delay(Motion.Fade.settle)) { landed = true }
+            withAnimation((Motion.nudge ?? Motion.fade).delay(Motion.Fade.settle)) { landed = true }
         }
         .accessibilityHint(notice.link == nil ? "" : "去那里看看")
         .accessibilityAddTraits(.updatesFrequently)
@@ -155,7 +153,7 @@ struct NoticeCapsule: View {
                 Group {
                     if let status = notice.status { StateDot(shown: SessionShown(status: status)) } else { Image(notice.tone.icon).readerHidden(true) }
                 }
-                .scaleEffect(landed || reduceMotion ? 1 : 0.6).opacity(landed ? 1 : 0)
+                .scaleEffect(landed || Motion.reduced ? 1 : 0.6).opacity(landed ? 1 : 0)
             }
             if notice.link != nil { Chevron(.forward).foregroundStyle(palette.ink3) }
         }

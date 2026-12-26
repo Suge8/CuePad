@@ -25,7 +25,6 @@ struct CueBarTargets: View {
     let choose: (UUID) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var slot
 
     var body: some View {
@@ -35,7 +34,7 @@ struct CueBarTargets: View {
             }
             .padding(Spacing.hair)
             .background(palette.fill, in: .capsule)
-            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: aim)
+            .animation(Motion.nudge, value: aim)
             Keycap(text: "⇥").help("按 Tab 换去处")
             Spacer(minLength: 0)
             if aim != .cue { DestinationMenu(project: project, choose: choose).transition(.opacity) }

@@ -177,14 +177,14 @@ private extension PanelStyle {
     var arrival: Animation {
         switch self {
         case .fullScreen: Motion.fade
-        case .sheet, .bare, .bubble: Motion.nudge
+        case .sheet, .bare, .bubble: Motion.nudge ?? Motion.fade
         }
     }
 
     var departure: Animation {
         switch self {
         case .fullScreen, .sheet: Motion.fade
-        case .bare, .bubble: Motion.nudge
+        case .bare, .bubble: Motion.nudge ?? Motion.fade
         }
     }
 }
@@ -305,7 +305,6 @@ private struct BareStage<Content: View>: View {
     let from: CGRect?
     @ViewBuilder let content: Content
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PageActive private var active
     @State private var grown = false
 
@@ -317,10 +316,10 @@ private struct BareStage<Content: View>: View {
                 .padding(workspace.wideSizes?.mainInsets ?? EdgeInsets())
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
-        .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: from))
+        .modifier(Growing(progress: grown || Motion.reduced ? 1 : 0, source: from))
         // 插入时先按没长开画一帧再长；留着不撤的（搜索）与收完才撤走的（`PanelHost.hide`）开合都走这一段
         .onChange(of: active, initial: true) {
-            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { grown = active }
+            withAnimation(Motion.nudge) { grown = active }
         }
     }
 }
@@ -328,7 +327,6 @@ private struct BareStage<Content: View>: View {
 private struct PanelLayer: View {
     @Environment(PanelHost.self) private var host
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let margin = Spacing.page
 
@@ -343,7 +341,7 @@ private struct PanelLayer: View {
 
     /// 幕与浮窗各自进出（并排放进 `ForEach`，不套一层）：留着不撤的那一份（搜索）开合只改 `open`，不留的整份插入、撤走，两种走同一段。
     @ViewBuilder private func modal(_ shown: PanelHost.Shown) -> some View {
-        let risen = shown.open || shown.style != .sheet || reduceMotion
+        let risen = shown.open || shown.style != .sheet || Motion.reduced
         let bare: CGRect?? = if case .bare(let from) = shown.style { .some(from) } else { nil }
         if shown.open {
             palette.backdrop.ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
@@ -361,7 +359,7 @@ private struct PanelLayer: View {
         }
             .accessibilityAddTraits(.isModal)
             .padding(Self.margin)
-            .opacity(shown.open || bare != nil && !reduceMotion ? 1 : 0)
+            .opacity(shown.open || bare != nil && !Motion.reduced ? 1 : 0)
             .offset(y: risen ? 0 : Motion.Surface.shift)
             .allowsHitTesting(shown.open)
             .disabled(!shown.open)
@@ -374,8 +372,8 @@ private struct PanelLayer: View {
 
     private func transition(_ style: PanelStyle) -> AnyTransition {
         switch style {
-        case .sheet: Motion.surface(from: .bottom, reduceMotion: reduceMotion)
-        case .bare: Motion.spatial(.identity, reduceMotion: reduceMotion)
+        case .sheet: Motion.surface(from: .bottom)
+        case .bare: Motion.spatial(.identity)
         case .fullScreen, .bubble: .opacity
         }
     }
@@ -387,7 +385,7 @@ private struct PanelLayer: View {
                     if !shown.inPlace, case .bubble(let source, let width) = shown.style {
                         let placement = BubblePlacement(source: source, container: proxy.frame(in: .global), insets: Self.bubbleInsets, width: width)
                         BubbleFrame(placement: placement) { PanelBody(content: shown.content).environment(\.panelLayer, shown.id) } area: { area(shown.id) }
-                            .transition(placement.transition(reduceMotion: reduceMotion))
+                            .transition(placement.transition)
                     }
                 }
             }

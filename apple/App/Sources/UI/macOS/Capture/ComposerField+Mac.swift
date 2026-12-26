@@ -13,7 +13,6 @@ struct ComposerField: NSViewRepresentable {
     var keys: (ComposerKey) -> Bool = { _ in false }
     var shortcut: (ReplyShortcut) -> (() -> Void)? = { _ in nil }
     var files: (([IncomingFile]) -> Void)?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.palette) private var palette
     @Environment(\.isEnabled) private var enabled
 
@@ -106,7 +105,7 @@ struct ComposerField: NSViewRepresentable {
             guard !writing, let view = notification.object as? NSTextView else { return }
             let text = String(native: view.textStorage?.string as NSString? ?? "")
             sent = text
-            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: parent.reduceMotion)) { parent.text = text }
+            withAnimation(Motion.nudge) { parent.text = text }
         }
 
         func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {

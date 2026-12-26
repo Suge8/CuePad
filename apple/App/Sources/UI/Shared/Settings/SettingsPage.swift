@@ -6,7 +6,6 @@ struct SettingsPage: View {
     @Environment(AppServices.self) private var services
     #if os(macOS)
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cue = CueSettingsModel()
@@ -41,7 +40,7 @@ struct SettingsPage: View {
             .onChange(of: workspace.settingsGroup, initial: true) { _, group in
                 guard let group else { return }
                 workspace.settingsGroup = nil
-                withAnimation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion)) { scroll.scrollTo(group, anchor: .center) }
+                withAnimation(Motion.spatial(Motion.fade)) { scroll.scrollTo(group, anchor: .center) }
             }
             #endif
         }

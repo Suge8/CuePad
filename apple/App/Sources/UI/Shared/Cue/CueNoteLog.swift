@@ -8,7 +8,6 @@ struct CueNoteLog: View {
     let settled: Bool
     var stamp: Date?
     @State private var unfolded = DebugHooks.toolsOpen
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let folds = CueNoteFold.folds(rounds)
@@ -38,7 +37,7 @@ struct CueNoteLog: View {
         .clipsFold()
         .onSky()
         .animation(Motion.fade, value: folds)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: settled)
+        .animation(Motion.nudge, value: settled)
         .transition(.entry)
     }
 

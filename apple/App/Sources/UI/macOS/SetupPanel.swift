@@ -9,7 +9,6 @@ struct SetupPanel: View {
     @Environment(AppServices.self) private var services
     @Environment(\.closePanel) private var close
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var skipped: Set<AgentKind> = []
     @State private var skipsCue = false
@@ -47,7 +46,7 @@ struct SetupPanel: View {
         .padding(Spacing.part)
         .frame(width: 440)
         .animation(Motion.fade, value: rows)
-        .onAppear { withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { shown = true } }
+        .onAppear { withAnimation(Motion.nudge ?? Motion.fade) { shown = true } }
         .task {
             let activations = NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification)
             await workspace.recheckAgents()
@@ -58,7 +57,7 @@ struct SetupPanel: View {
     private var header: some View {
         VStack(spacing: Spacing.item) {
             MascotArt(.hello).frame(width: 120, height: 120)
-                .scaleEffect(shown || reduceMotion ? 1 : 0.9)
+                .scaleEffect(shown || Motion.reduced ? 1 : 0.9)
                 .opacity(shown ? 1 : 0)
                 .accessibilityHidden(true)
             Text(tidying != nil ? "把技能与规则收到一处" : setupCue == .none ? "接入 Agent" : "启用 \(cueName)")

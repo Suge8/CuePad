@@ -30,7 +30,6 @@ extension EnvironmentValues {
     @ObservationIgnored var lanes = BoardSpots()
     @ObservationIgnored var areas = BoardSpots()
     @ObservationIgnored var origin = CGPoint.zero
-    @ObservationIgnored var reduceMotion = false
     @ObservationIgnored var hand: CGRect?
     @ObservationIgnored var shifted: ContinuousClock.Instant?
     @ObservationIgnored var aimed: (finger: CGPoint, board: TaskBoard)?
@@ -217,7 +216,6 @@ private struct BoardShowing: ViewModifier {
     @Environment(AppServices.self) private var services
     @PageActive private var active
     @State private var moves = BoardMoves()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -229,7 +227,7 @@ private struct BoardShowing: ViewModifier {
             .onChange(of: services.sessionFeed.board) { _, next in
                 guard active, let shown else { return }
                 moves.read(next, from: shown)
-                withAnimation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion)) { self.shown = next }
+                withAnimation(Motion.travel) { self.shown = next }
             }
     }
 }

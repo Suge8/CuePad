@@ -17,7 +17,6 @@ struct ComposerField: UIViewRepresentable {
     var shortcut: (ReplyShortcut) -> (() -> Void)? = { _ in nil }
     var files: (([IncomingFile]) -> Void)?
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isEnabled) private var enabled
@@ -72,7 +71,7 @@ struct ComposerField: UIViewRepresentable {
         view.placeholder.textColor = UIColor(palette.ink3)
         view.accessibilityLabel = label
         view.maxLines = maxLines
-        view.animatesScroll = !reduceMotion
+        view.animatesScroll = !Motion.reduced
         view.keys = keys
         view.shortcut = shortcut
         view.files = files
@@ -98,7 +97,7 @@ struct ComposerField: UIViewRepresentable {
             view.textChanged()
             let text = String(native: view.textStorage.string as NSString)
             sent = text
-            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: parent.reduceMotion)) { parent.text = text }
+            withAnimation(Motion.nudge) { parent.text = text }
         }
     }
 }

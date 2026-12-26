@@ -16,7 +16,6 @@ struct CueHold: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.chatBottomInset) private var replyInset
     @Environment(\.skyGround) private var ground
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title) private var tallest: CGFloat = 280
 
     var body: some View {
@@ -29,7 +28,7 @@ struct CueHold: View {
             ScrollView {
                 ZStack(alignment: .bottom) {
                     if held.isEmpty {
-                        done.transition(Motion.surface(from: .bottom, reduceMotion: reduceMotion))
+                        done.transition(Motion.surface(from: .bottom))
                     } else {
                         VStack(spacing: 0) {
                             let log = ground == .page ? [] : log(in: space - Self.lift - most - CueDeck.edge - Spacing.section)
@@ -46,12 +45,12 @@ struct CueHold: View {
                 }
                 .frame(maxWidth: .infinity).frame(height: space, alignment: .bottom)
                 // 冷启动时等它落回云上（`CueOpening`）才举起来
-                .offset(y: landed || reduceMotion ? 0 : Self.rise).opacity(landed ? 1 : 0)
-                .animation(Motion.fading(Motion.travel, reduceMotion: reduceMotion), value: landed)
-                .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: held.map(\.id))
+                .offset(y: landed || Motion.reduced ? 0 : Self.rise).opacity(landed ? 1 : 0)
+                .animation(Motion.travel ?? Motion.fade, value: landed)
+                .animation(Motion.travel, value: held.map(\.id))
             }
             .safeAreaPadding(.bottom, below)
-            .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: below)
+            .animation(Motion.travel, value: below)
             .scrollBounceBehavior(.always)
             .scrollIndicators(.never)
             .pulledPast(.top, talk)
@@ -96,7 +95,6 @@ private struct CueDeck: View {
     /// 一张最多多高
     let most: CGFloat
     @State private var front = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 后面那几张最多一共露出的下沿，与此刻露出的
     static let edge = 2 * DeckPart.step
@@ -112,7 +110,7 @@ private struct CueDeck: View {
                         .padding(.horizontal, Spacing.panel)
                         .containerRelativeFrame(.horizontal)
                         .zIndex(Double(-index))
-                        .transition(.offset(y: -DeckPart.step).combined(with: .opacity))
+                        .transition(Motion.spatial(.offset(y: -DeckPart.step).combined(with: .opacity)))
                 }
             }
             .scrollTargetLayout()
@@ -122,7 +120,7 @@ private struct CueDeck: View {
         .scrollClipDisabled()
         .onScrollGeometryChange(for: Int.self) { $0.containerSize.width > 0 ? Int(($0.contentOffset.x / $0.containerSize.width).rounded()) : 0 } action: { front = $1 }
         .fixedSize(horizontal: false, vertical: true)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: front)
+        .animation(Motion.nudge, value: front)
         .padding(.bottom, peeks)
         .accessibilityElement(children: .contain)
     }

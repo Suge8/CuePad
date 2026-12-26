@@ -29,7 +29,6 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     @ViewBuilder let send: () -> Send
     @Environment(Workspace.self) var workspace
     @Environment(\.palette) var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.sendFlight) private var flight
     /// 跟着焦点、带动画：UIKit 文字区拿到焦点时的那次更新不带动画，直接读焦点时展开会一帧跳到位
@@ -102,10 +101,10 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
 
     var body: some View {
         field
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: shrunk)
+        .animation(Motion.nudge, value: shrunk)
         .onChange(of: focus.wrappedValue, initial: true) { _, now in
             // 一直展开时焦点不改形状，不起动画：Mac 会话页打开即聚焦，白跑的一段动画每帧都要 AppKit 重算整窗的跟踪区
-            if form == .open { focused = now } else { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { focused = now } }
+            if form == .open { focused = now } else { withAnimation(Motion.nudge) { focused = now } }
         }
         .animation(Motion.fade, value: suggestions.isEmpty)
         .onChange(of: draft.text) { highlighted = 0 }
@@ -170,7 +169,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
                         .padding(.leading, accepts.isEmpty ? ComposerMetrics.glyphEdge : 0)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .modifier(Yield(yielded: yielded))
-                        .transition(Motion.pop(reduceMotion: reduceMotion))
+                        .transition(Motion.pop)
                     slotSpace
                 }
             }
@@ -213,7 +212,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
 
     private var sendSlot: some View {
         ZStack {
-            if sendVisible { send().transition(Motion.pop(reduceMotion: reduceMotion)) }
+            if sendVisible { send().transition(Motion.pop) }
         }
         .frame(width: ComposerMetrics.slot, height: buttonHeight)
         .animation(Motion.fade, value: sendVisible)

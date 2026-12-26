@@ -32,7 +32,6 @@ struct CuePlate: View {
     var opens: Bool?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let cue = workspace.cue
@@ -51,7 +50,7 @@ struct CuePlate: View {
         }
         .dynamicTypeSize(...style.largestType)
         .contentShape(.rect)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: cue.now)
+        .animation(Motion.nudge, value: cue.now)
         .accessibilityElement(children: .combine)
     }
 }

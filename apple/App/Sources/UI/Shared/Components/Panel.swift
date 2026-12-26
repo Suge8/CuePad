@@ -145,7 +145,6 @@ struct DrawerCatcher: View {
 
 struct DrawerSlide: ViewModifier {
     let open: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
     func body(content: Content) -> some View {
@@ -155,7 +154,7 @@ struct DrawerSlide: ViewModifier {
             }
             .allowsHitTesting(open)
             .onChange(of: open, initial: true) { _, open in
-                withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { shown = open }
+                withAnimation(Motion.nudge) { shown = open }
             }
     }
 }

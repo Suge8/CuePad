@@ -8,7 +8,6 @@ struct PreviewReplyBar: View {
     let entry: UUID?
     let done: () -> Void
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft = ComposerDraft()
     @State private var writing = false
 
@@ -32,7 +31,7 @@ struct PreviewReplyBar: View {
                 .buttonStyle(ControlButtonStyle(kind: .quiet))
                 .accessibilityHint("批注这一份，随下一句发出")
                 .help("批注这一份，随下一句发出")
-                .animation(writing ? Motion.yield : Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { $0.opacity(writing ? 0 : 1) }
+                .animation(writing ? Motion.yield : Motion.nudge ?? Motion.fade) { $0.opacity(writing ? 0 : 1) }
                 .allowsHitTesting(!writing)
                 .readerHidden(writing)
                 if writing {
@@ -43,7 +42,7 @@ struct PreviewReplyBar: View {
                         #if os(macOS)
                         .grownInPlace(isPresented: $writing) { fold(true) }
                         #endif
-                        .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield)))
+                        .transition(.asymmetric(insertion: Motion.appear, removal: .opacity.animation(Motion.yield)))
                 }
             }
             .clipShape(.rect(cornerRadius: Radius.field))
@@ -54,7 +53,7 @@ struct PreviewReplyBar: View {
     }
 
     private func fold(_ folded: Bool) {
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { writing = !folded }
+        withAnimation(Motion.nudge) { writing = !folded }
     }
 
     private func field(_ prompt: String, to listener: Listener) -> some View {

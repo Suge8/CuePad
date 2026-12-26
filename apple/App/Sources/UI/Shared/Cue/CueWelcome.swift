@@ -94,7 +94,6 @@ struct CueSpeech<Actions: View>: View {
     @State private var fadedFrom = Int.max
     @State private var reveals = RevealLedger()
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 一句的字都落下后到下一句冒出来的停顿（前一句的最后几个字还在显影）：像换了口气，不是一口气念完。
     private static var breath: Double { 0.28 }
@@ -125,28 +124,28 @@ struct CueSpeech<Actions: View>: View {
     }
 
     private var arrival: AnyTransition {
-        reduceMotion ? .opacity : .offset(y: Motion.Surface.shift).combined(with: .opacity)
+        Motion.reduced ? .opacity : .offset(y: Motion.Surface.shift).combined(with: .opacity)
     }
 
     private func speak() async {
         guard CueOpening.shared.phase == .open else { return waited = true }
         let kept = zip(said, lines).prefix { $0 == $1 }.count
-        let paced = !reduceMotion && (waited || !said.isEmpty)
+        let paced = !Motion.reduced && (waited || !said.isEmpty)
         // 收回的几句先在原处淡完，再与新的第一句同一下挪位：边挪边淡时，留下的那句从淡出的字上滑过去，两行字叠在一起
         if paced, said.count > kept {
             withAnimation(Motion.fade) { fadedFrom = kept }
             guard await pause(.seconds(Motion.Fade.duration)) else { return }
         }
-        withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) {
+        withAnimation(Motion.nudge ?? Motion.fade) {
             said.removeLast(said.count - kept)
             fadedFrom = .max
             talking = paced
         }
         for line in lines.dropFirst(kept) {
-            withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { said.append(line) }
+            withAnimation(Motion.nudge ?? Motion.fade) { said.append(line) }
             if paced { guard await pause(.seconds(Double(line.text.count) / Motion.Reveal.pace + Self.breath)) else { return } }
         }
-        withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) { talking = false }
+        withAnimation(Motion.nudge ?? Motion.fade) { talking = false }
     }
 
     private func pause(_ duration: Duration) async -> Bool {

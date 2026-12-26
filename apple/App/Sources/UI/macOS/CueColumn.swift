@@ -20,7 +20,6 @@ struct CueColumn: View {
 struct CueTitle: View {
     let fits: Bool
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PageActive private var active
     @State private var open = DebugHooks.cuePanel
     @State private var brain: AgentModelChoice?
@@ -74,7 +73,7 @@ struct CueTitle: View {
     private func toggle(to value: Bool? = nil) {
         let next = value ?? !open
         guard next != open else { return }
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { open = next }
+        withAnimation(Motion.nudge) { open = next }
     }
 
     /// Mac 的按钮按标签的理想宽排，不把给的宽传下去，所以给定宽：离板的两边与上沿同样一小圈（板里再留整道页边的话，右栏里第四项数字放不下）。

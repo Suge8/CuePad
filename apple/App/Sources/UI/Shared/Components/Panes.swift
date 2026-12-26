@@ -27,7 +27,6 @@ struct PaneSegment<Value: Hashable>: View {
     let selection: Value
     var titles = true
     let select: (Value) -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -37,7 +36,7 @@ struct PaneSegment<Value: Hashable>: View {
                 let on = selection == item.value
                 Button {
                     guard !on else { return }
-                    withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { select(item.value) }
+                    withAnimation(Motion.nudge) { select(item.value) }
                 } label: {
                     HStack(spacing: PaneMetrics.iconGap) {
                         if let icon = item.icon { Image(icon).font(PaneMetrics.iconFont) }

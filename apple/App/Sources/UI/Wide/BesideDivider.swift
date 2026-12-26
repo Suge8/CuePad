@@ -9,7 +9,6 @@ struct BesideDivider: View {
     let index: Int
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
     @State private var start: CGFloat?
 
@@ -58,7 +57,7 @@ struct BesideDivider: View {
                     .onEnded { _ in start = nil }
             )
             .simultaneousGesture(TapGesture(count: 2).onEnded {
-                withAnimation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion)) {
+                withAnimation(Motion.travel) {
                     workspace.paneShares.set(nil, for: sizes.kinds)
                 }
             })

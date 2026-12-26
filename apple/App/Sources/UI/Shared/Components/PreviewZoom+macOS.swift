@@ -114,7 +114,7 @@ final class PreviewZoom: NSScrollView, PreviewShowing {
     private func animate(to target: CGFloat, at point: NSPoint) {
         moving = true
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = Motion.Glide.duration
+            context.duration = Motion.reduced ? 0 : Motion.Glide.duration
             context.timingFunction = Motion.Glide.timing
             animator().setMagnification(target, centeredAt: point)
         } completionHandler: { [weak self] in

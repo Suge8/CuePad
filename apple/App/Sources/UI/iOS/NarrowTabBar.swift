@@ -10,7 +10,6 @@ struct NarrowTabBar: View {
     let overPicture: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 手指按着时玻璃的中心在哪（这一排自己的坐标）；没按着时为 nil，玻璃停在选中的那格。
     @State private var held: CGFloat?
     /// 手指还按没按着。松手时玻璃带着手的速度落到那一格（`scrub`）；手势被系统拿走（从底栏上划回主屏、来电）时没有松手那一下，
@@ -40,7 +39,7 @@ struct NarrowTabBar: View {
             .contentShape(.rect)
             .gesture(scrub(cell: cell, count: tabs.count))
             .onChange(of: pressed) {
-                if !pressed, held != nil { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { held = nil } }
+                if !pressed, held != nil { withAnimation(Motion.nudge) { held = nil } }
             }
         }
         .frame(height: Self.lens.height)
@@ -55,12 +54,12 @@ struct NarrowTabBar: View {
             .updating($pressed) { _, pressed, _ in pressed = true }
             .onChanged { drag in
                 let x = min(max(drag.location.x, Self.lens.width / 2), cell * CGFloat(count) - Self.lens.width / 2)
-                withAnimation(held == nil ? Motion.spatial(Motion.nudge, reduceMotion: reduceMotion) : nil) { held = x }
+                withAnimation(held == nil ? Motion.nudge : nil) { held = x }
             }
             .onEnded { drag in
                 let tab = NarrowTab(rawValue: min(max(Int(drag.location.x / cell), 0), count - 1)) ?? workspace.narrowTab
                 let speed = drag.velocity.width / cell
-                withAnimation(Motion.spatial(Motion.nudge(velocity: speed), reduceMotion: reduceMotion)) {
+                withAnimation(Motion.nudge(velocity: speed)) {
                     held = nil
                     select(tab)
                 }

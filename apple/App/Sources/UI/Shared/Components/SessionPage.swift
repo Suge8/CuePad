@@ -309,7 +309,6 @@ private struct SessionPaneMarks: View {
     @Environment(\.palette) private var palette
     #if os(macOS)
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
 
     var body: some View {
@@ -332,7 +331,7 @@ private struct SessionPaneMarks: View {
             let head: GitHead? = if let directory = try? await workspace.workingDirectory(of: session) { await GitHead.read(directory) } else { nil }
             let shown = GitHeads.shared.known[session.sessionID]
             guard head != shown else { return }
-            withAnimation(shown == nil ? nil : Motion.spatial(Motion.glide, reduceMotion: reduceMotion)) { GitHeads.shared.known[session.sessionID] = head }
+            withAnimation(shown == nil ? nil : Motion.glide) { GitHeads.shared.known[session.sessionID] = head }
         }
         #endif
     }

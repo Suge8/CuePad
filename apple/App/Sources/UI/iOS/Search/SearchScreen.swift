@@ -10,7 +10,6 @@ struct SearchScreen: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 页宽：导航栏中间那一格不会自己铺满，搜索框按页宽给定宽度（让出左边的返回、右边的筛选与两侧页边）。
     @State private var width: CGFloat = 0
     private static let maxField: CGFloat = 560
@@ -86,7 +85,7 @@ struct SearchScreen: View {
                 ForEach(shown) { row($0, in: list) }
                 if list.count > shown.count {
                     more(Text("全部 \(list.count) 个会话")) {
-                        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { query.kind = .sessions }
+                        withAnimation(Motion.nudge) { query.kind = .sessions }
                     }
                 }
             }

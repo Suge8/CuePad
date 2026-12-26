@@ -5,7 +5,6 @@ import SwiftUI
 /// 点了在等会断的会话做完、没下成，或这台旧到停了同步时也在。点开挨着它长出气泡，主钮就是下一步。平时不占位，不弹窗。
 struct UpdateButton: View {
     @Environment(AppServices.self) private var services
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var detail = BubbleSwitch(open: DebugHooks.updateOpen)
 
     var body: some View {
@@ -16,10 +15,10 @@ struct UpdateButton: View {
                     .help(Text(offer.title))
                     .accessibilityLabel(Text(offer.title))
                     .bubble($detail) { UpdateDetail(offer: offer) { detail.open = false } }
-                    .transition(Motion.pop(reduceMotion: reduceMotion))
+                    .transition(Motion.pop)
             }
         }
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: offer)
+        .animation(Motion.nudge, value: offer)
     }
 }
 

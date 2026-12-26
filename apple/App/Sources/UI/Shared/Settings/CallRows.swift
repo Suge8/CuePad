@@ -138,16 +138,15 @@ private struct VoiceWave: View {
     let bars: [CGFloat]
     let playing: Bool
     let color: Color
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let height: CGFloat = 28, bar: CGFloat = 3, gap: CGFloat = 3
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || Motion.reduced)) { context in
             Canvas { canvas, size in
                 let beat = context.date.timeIntervalSinceReferenceDate * 7
                 for (index, level) in bars.enumerated() {
-                    let lift = playing && !reduceMotion ? 0.45 + 0.75 * abs(sin(beat + Double(index) * 1.3)) : 1
+                    let lift = playing && !Motion.reduced ? 0.45 + 0.75 * abs(sin(beat + Double(index) * 1.3)) : 1
                     let height = max(Self.bar, min(size.height, size.height * level * lift))
                     let frame = CGRect(x: CGFloat(index) * (Self.bar + Self.gap), y: (size.height - height) / 2, width: Self.bar, height: height)
                     canvas.fill(Path(roundedRect: frame, cornerRadius: Self.bar / 2), with: .color(color))

@@ -29,7 +29,6 @@ extension View {
 private struct BoardBlank: View {
     let blank: Bool
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { room in
@@ -41,7 +40,7 @@ private struct BoardBlank: View {
                         .transition(.opacity.animation(Motion.fade))
                     clouds(size, band: band)
                         .offset(y: size.height - band)
-                        .transition(Motion.spatial(.offset(y: band).animation(Motion.curtain), reduceMotion: reduceMotion))
+                        .transition(Motion.spatial(.offset(y: band).animation(Motion.curtain)))
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)

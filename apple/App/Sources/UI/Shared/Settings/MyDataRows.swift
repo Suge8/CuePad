@@ -125,7 +125,6 @@ private struct EraseRow: View {
     let scroll: ScrollViewProxy
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirming = DebugHooks.eraseConfirming
     @State private var phase = Phase.idle
     /// 正在删的那一种：删到一半同步的状态就变了，确认的话不跟着变
@@ -155,13 +154,13 @@ private struct EraseRow: View {
                 }
             }
             if confirming {
-                confirmation.transition(Motion.surface(from: .top, reduceMotion: reduceMotion))
+                confirmation.transition(Motion.surface(from: .top))
             }
         }
-        .animation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion), value: confirming)
+        .animation(Motion.spatial(Motion.fade), value: confirming)
         .onChange(of: confirming) {
             guard confirming else { return }
-            withAnimation(Motion.spatial(Motion.fade, reduceMotion: reduceMotion)) { scroll.scrollTo(MyDataRows.group) }
+            withAnimation(Motion.spatial(Motion.fade)) { scroll.scrollTo(MyDataRows.group) }
         }
     }
 
