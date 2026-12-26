@@ -19,7 +19,7 @@ struct ProjectSessions: View {
                 ForEach(list.pinned + list.now + list.ended) { item in
                     let end = list.ends[item.id], ending = end?.inTransit == true
                     SessionListRow(item: item, showsPlace: false, end: end)
-                        .rowSwipes(SessionActions.swipes(item.state, task: item.task, ending: ending, in: workspace), clipped: false)
+                        .rowSwipes(SessionActions.swipes(item.state, task: item.task, in: workspace), clipped: false)
                         .contextMenu { SessionActions(session: item.state, task: item.task, ending: ending) }
                 }
                 if list.hasMore {

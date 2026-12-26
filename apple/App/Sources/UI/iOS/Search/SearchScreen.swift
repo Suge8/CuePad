@@ -96,7 +96,7 @@ struct SearchScreen: View {
     private func row(_ item: SessionListItem, in list: SessionListData) -> some View {
         let end = list.ends[item.id], ending = end?.inTransit == true
         return SessionListRow(item: item, showsPlace: list.showsPlace, end: end)
-            .rowSwipes(SessionActions.swipes(item.state, task: item.task, ending: ending, in: workspace), clipped: false)
+            .rowSwipes(SessionActions.swipes(item.state, task: item.task, in: workspace), clipped: false)
             .contextMenu { SessionActions(session: item.state, task: item.task, ending: ending) }
             .padding(.vertical, Spacing.tight)
     }

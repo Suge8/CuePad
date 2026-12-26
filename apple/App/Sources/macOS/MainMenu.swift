@@ -64,7 +64,7 @@ enum MainMenu {
             .item(LocalizedStringResource("会话移到左边", table: "Menu"), #selector(WideColumnView.moveWideLeft(_:)), "\u{F702}", [.command, .option]),
             .item(LocalizedStringResource("会话移到右边", table: "Menu"), #selector(WideColumnView.moveWideRight(_:)), "\u{F703}", [.command, .option]),
             .separator,
-            // 活预览里的网页（同 Safari 的键）：经响应链交给有焦点的网页视图，它按能不能退、进自己停用；触控板双指左右滑也是这两下
+            // 预览里的网页（同 Safari 的键）：经响应链交给有焦点的网页视图，它按能不能退、进自己停用；触控板双指左右滑也是这两下
             .item(LocalizedStringResource("后退", table: "Menu"), #selector(WKWebView.goBack(_:)), "["),
             .item(LocalizedStringResource("前进", table: "Menu"), #selector(WKWebView.goForward(_:)), "]"),
         ]))

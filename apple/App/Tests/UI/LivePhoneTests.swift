@@ -106,7 +106,7 @@ struct LivePhoneTests {
         }
     }
 
-    @Test func 手机要用UU远程看_Mac把会话开到主区_有页面开活预览铺满窗口_回来了放回右半_别处的与结束的不动() async throws {
+    @Test func 手机要用UU远程看_Mac把会话开到主区_有页面开预览铺满窗口_回来了放回右半_别处的与结束的不动() async throws {
         try await paired { workspace, _, pair in
         let directory = try flow.folder()
         _ = try await flow.session("live", .settled, in: directory)
@@ -128,7 +128,7 @@ struct LivePhoneTests {
         #expect(!workspace.isSplit)
 
         try await show("live")
-        try await eventually("开到主区、它的活预览铺满窗口") {
+        try await eventually("开到主区、它的预览铺满窗口") {
             workspace.session(in: .main)?.sessionID == "live" && workspace.panes.dropFirst().map(\.previewed) == [flow.id("live")] && workspace.livePreviews[flow.id("live")]?.address == url && previewWidth() == 1600
         }
         try await back("plain")

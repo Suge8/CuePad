@@ -9,7 +9,7 @@ import WebKit
 /// SwiftUI 的 zoom 转场没有"可不可以开始收起"的接口（UIKit 的 `interactiveDismissShouldBegin`），系统手势按它们公开的 `name` 认。
 /// 顺带改分页滚动区两样，`TabView` 都没给开关：关掉滚动边缘效果（系统在栏后面按它垫一层雾，预览页不垫，`scrollEdgeEffectHidden` 管不到它）；
 /// 关掉拖过头的回弹：头一份上往右一甩，回弹到一半系统把两页重载一遍、位置直接归零，剩下的回弹从零接着走，停在两份中间（iOS 27.0 模拟器，每次必现）。
-/// `web`（活预览）：落在网页里的手势全归网页，不看它滚到哪了——那一页可能是一块屏（模拟器、Mac 应用的窗口），下拉是滚它里面的列表、
+/// `web`（`LivePreviewPane`）：落在网页里的手势全归网页，不看它滚到哪了——那一页可能是一块屏（模拟器、Mac 应用的窗口），下拉是滚它里面的列表、
 /// 捏合是放大画面、左缘右滑是它里面的返回，页面自己不滚也不缩；收起用栏上的钮，或从栏往下拉。
 struct PreviewDismissGuard: UIViewRepresentable {
     var web = false
@@ -17,7 +17,7 @@ struct PreviewDismissGuard: UIViewRepresentable {
     func makeUIView(context: Context) -> Anchor { Anchor(web: web) }
     func updateUIView(_ view: Anchor, context: Context) {}
 
-    /// 系统的关闭手势在呈现转场里才装上：每次排版看一眼，配齐、分页找到了（活预览没有分页）就不再找。
+    /// 系统的关闭手势在呈现转场里才装上：每次排版看一眼，配齐、分页找到了（`LivePreviewPane` 没有分页）就不再找。
     final class Anchor: UIView {
         private let web: Bool
         private var gated = 0

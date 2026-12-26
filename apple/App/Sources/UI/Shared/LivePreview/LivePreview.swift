@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 import WebKit
 
-/// 一个会话的活预览：这个会话正在开发的网页本身（`LivePreviews` 里载入了的那一项，只在内存里）。
+/// 一个会话的预览：这个会话正在开发的网页本身（`LivePreviews` 里载入了的那一项，只在内存里）。
 /// 每个会话一个 `WKWebView`、各用一份非持久的数据存储：两个会话开着同一个地址，登录状态也不串。
 /// Mac 上网页直连本机的服务、自己探服务在不在；手机、iPad 上去 Mac 的流量都经隧道（`LiveLink`），服务在不在看隧道那头到得了哪些页（`reachable`）。
 /// 网页不伸到玻璃栏后面（`LivePreviewPane.screen`）：SwiftUI 的 `WebView` 公开接口里没有遮挡区（macOS 26 SDK 的 `_WebKit_SwiftUI`），
@@ -19,9 +19,9 @@ final class LivePreview: NSObject, WKNavigationDelegate {
 
     enum Viewport { case fill, phone }
 
-    enum Source { case typed, sent, found }
+    enum Source: String, Codable { case typed, sent, found }
 
-    struct Target: Equatable {
+    struct Target: Equatable, Codable {
         let url: URL
         let source: Source
     }

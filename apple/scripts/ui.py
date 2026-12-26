@@ -20,7 +20,7 @@ mac 的命令同名，差别：
   tap 的 --type 是 bcu 的角色（button、textarea…），没有 #id；type、key 打进此刻有键盘焦点的元素
   focus                      有键盘焦点的元素：角色、名字、值、框（并排的几块回复框同名，按框的 x 认是哪一块）
   shot                       打印截图路径
-  活预览（网页视图）里的东西不用坐标 tap，用 cuepad live 的动词：tap 的按下与抬起之间没有间隔，网页偶尔先收到抬起（实测 8 次里 2 次），
+  预览（网页视图）里的东西不用坐标 tap，用 cuepad live 的动词：tap 的按下与抬起之间没有间隔，网页偶尔先收到抬起（实测 8 次里 2 次），
   预览那头就成了按住不放；drag 有间隔，没这回事
   tap、drag、key 认 --rec 片.mov（从动作前录 4 秒，打印动作在片里投出的时刻）与 --front
   每个动作印出 bcu 的结论行：worked 是有证据，unverified 是投了、读不到证据，看界面再定，别重做。
@@ -179,7 +179,7 @@ def observe(pid):
     """看一眼：(状态号, 截图路径, 有键盘焦点的元素或 None, 窗口的 ref)。"""
     state = json.loads(bcu("observe-ui", "--pid", str(pid), "--image", "always", "--json"))
     if "image" not in state:
-        fail("bcu 截不到这扇窗（活预览托着的实例就是这样：从预览那一头操作）")
+        fail("bcu 截不到这扇窗（预览托着的实例就是这样：从预览那一头操作）")
     focused = next((n for n in state["nodes"] if n.get("state", {}).get("focused")), None)
     return state["stateId"], state["image"]["path"], focused, state["nodes"][0]["ref"]
 

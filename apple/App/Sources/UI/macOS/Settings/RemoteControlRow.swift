@@ -11,8 +11,8 @@ struct RemoteControlRow: View {
             Toggle("允许手机遥控", isOn: Binding(get: { on }, set: { services.setRemoteControl($0) })).labelsHidden()
         } help: {
             SettingBubble(title: "允许手机遥控") {
-                Text(verbatim: String(localized: "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看活预览、和 Cue 通话"))
-                Text(verbatim: String(localized: "关掉后这些都在这台 Mac 上拒收，正连着的通话与活预览随即断开；同步照常，手机上照样看得到会话与进展"))
+                Text(verbatim: String(localized: "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看预览、和 Cue 通话"))
+                Text(verbatim: String(localized: "关掉后这些都在这台 Mac 上拒收，正连着的通话与预览随即断开；同步照常，手机上照样看得到会话与进展"))
             }
         }
     }

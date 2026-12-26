@@ -945,22 +945,6 @@
         }
       }
     },
-    "打开活预览" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Live Preview"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开活预览"
-          }
-        }
-      }
-    },
     "打断本轮" : {
       "localizations" : {
         "en" : {
@@ -1261,22 +1245,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最小化"
-          }
-        }
-      }
-    },
-    "本项目没有可并入的任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Tasks to Merge Into in This Project"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本项目没有可并入的任务"
           }
         }
       }

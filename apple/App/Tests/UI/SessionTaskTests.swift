@@ -251,7 +251,7 @@ struct SessionTaskTests {
         let workspace = Workspace(services: services)
         let item = try #require(try await store.sessionItems(sessionIDs: [sessionID])[sessionID])
         let link = try store.snapshot { try SessionTaskLink.read(sessionID: sessionID, project: nil, from: $0) }.value
-        let menu = NSHostingMenu(rootView: SessionMenuItems(session: item.state, place: nil, task: link, pin: item.task, ending: false)
+        let menu = NSHostingMenu(rootView: SessionMenuItems(session: item.state, place: nil, task: link, pin: item.task)
             .environment(workspace).environment(services))
         menu.update()
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title.hasPrefix("完成") }))
