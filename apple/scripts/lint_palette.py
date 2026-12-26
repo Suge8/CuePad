@@ -14,7 +14,7 @@ def side(expr, dark):
     if m: return ("#" + m[1].lower(), 1.0)
     m = re.fullmatch(r"(\w+)\.opacity\((.+)\)", expr.strip())
     if not m: return None
-    a = re.sub(r"^highContrast \? [\d.]+ : ", "", m[2].strip())
+    a = re.sub(r"^(?:highContrast|firm) \? [\d.]+ : ", "", m[2].strip())
     a = amounts.get(a, a)
     d = re.fullmatch(r"\(?dark \? ([\d.]+) : ([\d.]+)\)?", a)
     a = d[1 if dark else 2] if d else a

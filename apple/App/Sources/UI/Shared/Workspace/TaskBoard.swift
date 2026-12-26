@@ -2,7 +2,7 @@ import CueStore
 import Foundation
 
 nonisolated struct TaskBoard: Sendable, Equatable {
-    enum Column: CaseIterable, Identifiable, Sendable {
+    enum Column: String, Codable, CaseIterable, Identifiable, Sendable {
         case todo, advancing, waiting, done
 
         var id: Self { self }
@@ -28,7 +28,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     }
 
     enum Flight: Hashable, Sendable {
-        case task(UUID), session(String), well
+        case task(UUID), well
     }
 
     struct Item: Identifiable, Sendable, Equatable {
@@ -105,15 +105,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
-    func renamed(_ id: Flight, from before: TaskBoard) -> (id: Flight, from: Column, to: Column)? {
-        let now = columns, was = before.columns
-        guard case .session(let session) = id, now[id] == nil, let old = was[id] else { return nil }
-        let new = (todo + advancing.map(\.item) + held.map(\.item) + done).first {
-            was[$0.flight] == nil && ($0.task.piSessionID == session || $0.task.formerSessionIDs.contains(session))
-        }
-        return new.flatMap { new in now[new.flight].map { (new.flight, old, $0) } }
-    }
-
     func column(of flight: Flight) -> Column? { columns[flight] }
 
     func entered(from before: TaskBoard) -> Set<Flight> {
@@ -150,6 +141,9 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         case .done: done.count
         }
     }
+
+    /// 总览的大数说哪一列（`BoardOverview`）：最该看的在前，它空着才轮到下一个。
+    var lead: Column? { [.waiting, .advancing, .todo, .done].first { count($0) > 0 } }
 
     func only(_ project: UUID?) -> TaskBoard {
         guard let project else { return self }
@@ -199,7 +193,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     func drop(_ card: DraggedCard, into column: Column, at slot: Int?) -> Drop? {
         switch (column, card) {
-        case (.waiting, _), (_, .idea), (_, .session): return nil
+        case (.waiting, _), (_, .idea): return nil
         case (.todo, .task(let id)):
             let move = slot.flatMap { move(id, before: todo.indices.contains($0) ? todo[$0].id : nil) }
             if started.contains(where: { $0.id == id }) { return .backToTodo(id, move) }

@@ -39,14 +39,14 @@ struct ComposerDraft {
 
     mutating func attach(_ card: Card) {
         guard !attachments.contains(where: { $0.card == card.id }) else { return }
-        attachments.append(Outbox(content: Outgoing.text(of: card), card: card.id, project: card.projectID))
+        attachments.append(Outbox(content: card.handout, card: card.id, project: card.projectID))
     }
 
-    func retelling(_ card: UUID?, as content: String?) -> ComposerDraft {
-        guard let card, let content else { return self }
+    /// 除了这张卡，他另外说的（卡上的正文由 `requestLaunch` 照此刻的拼上）
+    func besides(_ card: UUID?) -> String? {
         var draft = self
-        for index in draft.attachments.indices where draft.attachments[index].card == card { draft.attachments[index].content = content }
-        return draft
+        if let card { draft.attachments.removeAll { $0.card == card } }
+        return draft.stored.nonEmpty
     }
 
     mutating func append(stored: String) {

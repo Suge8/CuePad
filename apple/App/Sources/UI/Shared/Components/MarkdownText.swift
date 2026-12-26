@@ -6,7 +6,7 @@ import SwiftUI
 /// 不用每块各开一套；iOS 上逐段一个 `Text`（整串一个时排版随段数成倍变慢，见 `Paragraphs`）。表格单独一块、整张横向滚，自己可选（一格一个选择单元，选不到表格外；
 /// 表格前后的正文是两段，也不连在一起）。
 /// `Text` 只认字体、颜色、底色、链接、下划线这类行内属性，不认段落缩进与段距，所以结构用字符摆：块与块之间隔一个小字号的空行当段距，
-/// 列表项是缩进的空格加序号，引用前一个竖条字符，代码块是等宽字加底色；回答里列表项折行时回到左边，不悬挂缩进：
+/// 列表项是缩进的空格加序号，引用前一个竖条字符，代码块是等宽字、标上 `CodeBlockKey`，底下由 `GroundedColumn` 垫一整块；回答里列表项折行时回到左边，不悬挂缩进：
 /// 悬挂缩进要每项一个视图（`Text` 不认段落样式的 headIndent，Xcode 27 实测），Mac 上一条回答就不能连着拖选了，连选更要紧。
 /// 文字可选（`selectable()`）给每个 `Text` 多一个交互视图与一份 TextKit 版面，约占滚动一帧的一成半到两成半；表格一格一个，表格多的回答每帧更贵。
 /// 否决的方案：gonzalezreal/textual 0.5.0（能跨块选择，但 macOS 上整段排进一帧的短回答选不上，上游修复 #71 没合；内容更新时选区崩溃 #87；
@@ -24,6 +24,8 @@ struct MarkdownText: View, Equatable {
     @Environment(\.palette) private var palette
     @Environment(\.revealLedger) private var revealLedger
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 出完的是哪一次（那只时钟停下的时刻）
+    @State private var settled: Double?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.source == rhs.source && lhs.notes == rhs.notes && lhs.ask == rhs.ask && lhs.style == rhs.style && lhs.reveal == rhs.reveal
@@ -37,8 +39,8 @@ struct MarkdownText: View, Equatable {
 
     var body: some View {
         let (runs, asked) = Run.of(source, palette, notes: notes, style: style).marking(ask, palette)
-        if let clock = revealClock(runs) {
-            RevealedRuns(runs: runs, clock: clock, speaking: reveal == .speaking)
+        if let clock = revealClock(runs), settled != clock.settles {
+            RevealedRuns(runs: runs, clock: clock, speaking: reveal == .speaking) { settled = clock.settles }
         } else {
             VStack(alignment: .leading, spacing: Spacing.item) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index).askSpot(asked, in: runs, at: index) }
@@ -110,11 +112,10 @@ struct MarkdownText: View, Equatable {
     }
 
     static func attributed(_ blocks: [MarkdownBlock], _ palette: Palette, style: Style = .reply) -> AttributedString {
-        func styled(_ source: String, font: Font, color: Color, background: Color? = nil) -> AttributedString {
+        func styled(_ source: String, font: Font, color: Color) -> AttributedString {
             var text = inline(source, palette)
             for run in text.runs where run.font == nil { text[run.range].font = font }
             text.foregroundColor = color
-            if let background { text.backgroundColor = background }
             return text
         }
         func newline(gap: CGFloat? = nil) -> AttributedString {
@@ -129,15 +130,20 @@ struct MarkdownText: View, Equatable {
         var previous: MarkdownBlock?
         for block in blocks {
             if let previous {
-                if previous.isList && block.isList { result += newline() }
+                if previous.isCode || block.isCode { result += newline(gap: Spacing.group) }
+                else if previous.isList && block.isList { result += newline() }
                 else if case .heading = block.content { result += newline(gap: Spacing.item) }
                 else { result += newline(gap: Spacing.hair) }
             }
             previous = block
-            var lead = AttributedString(block.textIndent)
-            lead.font = Typography.reading
-            lead.foregroundColor = palette.ink3
-            result += lead
+            // 列表里的代码块占满一栏，不跟着缩进：缩进只加得到头一行上
+            if !block.isCode || block.startsItem {
+                var lead = AttributedString(block.textIndent)
+                lead.font = Typography.reading
+                lead.foregroundColor = palette.ink3
+                result += lead
+                if block.isCode { result += newline(gap: Spacing.group) }
+            }
             switch block.content {
             case .paragraph(let text): result += styled(text, font: Typography.reading, color: palette.ink)
             case .heading(let level, let text):
@@ -148,12 +154,10 @@ struct MarkdownText: View, Equatable {
                 bar.foregroundColor = palette.ink3
                 result += bar + styled(text, font: Typography.reading, color: palette.ink2)
             case .code(let code):
-                // 空行也要有一个字，底色才连得上
-                let lines = code.split(separator: "\n", omittingEmptySubsequences: false).map { ($0.isEmpty ? " " : String($0)) }
-                var block = AttributedString(lines.joined(separator: "\n"))
+                var block = AttributedString(code)
                 block.font = Typography.code
                 block.foregroundColor = palette.ink
-                block.backgroundColor = palette.fill
+                block[CodeBlockKey.self] = true
                 result += block
             case .rule:
                 var rule = AttributedString("———")
@@ -200,6 +204,8 @@ struct MarkdownText: View, Equatable {
 }
 
 private extension MarkdownBlock {
+    var isCode: Bool { if case .code = content { true } else { false } }
+
     var revealLength: Int {
         switch content {
         case .paragraph(let text), .heading(_, let text), .quote(let text), .code(let text): text.utf16.count
@@ -219,47 +225,50 @@ extension View {
     }
 }
 
-/// 等他定的那一句在回答里的位置：第几块正文、其中哪几个字。
-struct AskedRange: Equatable {
+/// 等他定的那一句从哪起：第几块正文、其中哪个字。
+struct AskedSpot {
     let run: Int
-    let range: NSRange
+    let start: AttributedString.Index
 }
 
 extension [MarkdownText.Run] {
-    /// 给等他定的那一句画上底色，交回它在哪。同一句话出现几次时是最后那次。
-    func marking(_ ask: String?, _ palette: Palette) -> (runs: Self, asked: AskedRange?) {
+    /// 给等他定的那一句画上底色，交回它从哪起。同一句话出现几次时是最后那次。
+    func marking(_ ask: String?, _ palette: Palette) -> (runs: Self, asked: AskedSpot?) {
         guard let ask else { return (self, nil) }
         for index in indices.reversed() {
             guard case .prose(var text) = self[index], let range = text.range(of: ask, options: .backwards) else { continue }
             text[range].backgroundColor = palette.repliedWash
             var runs = self
             runs[index] = .prose(text)
-            return (runs, AskedRange(run: index, range: NSRange(range, in: text)))
+            return (runs, AskedSpot(run: index, start: range.lowerBound))
         }
         return (self, nil)
     }
 }
 
-/// 跳到等他定的那一句时滚动区按它找（`ChatFollow.Landing.ask`）：正文是整段的 `Text`，里面的一句没有自己的视图，照它排出来的位置垫一块。
+/// 跳到等他定的那一句时滚动区按它找（`ChatFollow.Landing.ask`）：正文是整段的 `Text`，里面的一句没有自己的视图，垫一块看不见的带着这个 id。一栏里只有最新那条回答有。
 enum AskSpot { static let id = "ask" }
 
 extension View {
-    @ViewBuilder func askSpot(_ asked: AskedRange?, in runs: [MarkdownText.Run], at index: Int) -> some View {
-        if let asked, asked.run == index, case .prose(let text) = runs[index] {
-            overlayPreferenceValue(Text.LayoutKey.self) { layouts in
-                GeometryReader { proxy in
-                    let line = Passage(text, layouts.map { ($0.layout, proxy[$0.origin]) }).bounds(of: asked.range)
-                    if !line.isNull {
-                        VStack(spacing: 0) {
-                            Color.clear.frame(height: max(0, line.minY))
-                            Color.clear.frame(height: line.height).id(AskSpot.id)
-                        }
-                    }
-                }
-                .allowsHitTesting(false)
+    @ViewBuilder func askSpot(_ asked: AskedSpot?, in runs: [MarkdownText.Run], at index: Int) -> some View {
+        if let asked, asked.run == index, case .prose(let text) = runs[index] { modifier(AskMark(text: text, start: asked.start)) } else { self }
+    }
+}
+
+/// 照同样的排法排到那一句的头一个字、不画：末行就是它。只在往它那里跳的时候排。
+/// 否决：照 `Text.LayoutKey` 报的位置摆。读它的那一层在，它就每帧报（滚动时位置每帧都变），那条回答在屏上就一直贵。
+private struct AskMark: ViewModifier {
+    let text: AttributedString
+    let start: AttributedString.Index
+    @Environment(\.chatSeeksAsk) private var seeking
+
+    func body(content: Content) -> some View {
+        LaidAlike {
+            content
+            if seeking {
+                Paragraphs(AttributedString(text[...start]), lineSpacing: Typography.readingLineSpacing).hidden()
+                    .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id(AskSpot.id) }
             }
-        } else {
-            self
         }
     }
 }

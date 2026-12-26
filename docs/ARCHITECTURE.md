@@ -107,7 +107,7 @@ flowchart LR
 | 实时活动 / 灵动岛 | Live Activity / Dynamic Island | `CueLiveActivity` |
 | 活预览 | live preview | `LiveTunnel`, `CueScreen` |
 | 通话 | voice call | talking to Cue by voice |
-| 签核 | signoff | the maintainer's local pre-merge gate (`xc.sh signoff`) |
+| 合并前的门 | the gate | the checks run once on main plus every queued PR before they land (`xc.sh gate`, run by `xc.sh land`) |
 | 冒烟 | smoke test | the per-agent subset of real-agent tests run by default |
-| 台账 | ledger | issue #187, where CI failures on main are logged |
+| 台账 | ledger | issue #187, where CI failures on main and tests that only passed on retry are logged |
 | 走查 | walkthrough | a manual review pass |

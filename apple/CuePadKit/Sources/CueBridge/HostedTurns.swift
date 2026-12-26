@@ -121,7 +121,7 @@ final class HostedTurns {
         } catch let error as CancellationError {
             throw error
         } catch {
-            throw BridgeError.rejected(RejectReason.previousTurnRunning.rawValue)
+            throw BridgeError.rejected(.previousTurnRunning)
         }
         step(token, to: .delivering)
         orders += 1

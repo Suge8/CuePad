@@ -30,12 +30,15 @@ extension CueStore {
 
   /// 等这一次了结，最多 `seconds` 秒；到时还没了结就交回此刻的。它停下来问的就是这位用户，他在 CuePad 里看得到、多半马上就答：接着等。
   public nonisolated func awaitCall(_ id: UUID, upTo seconds: Int) async throws -> AskReply {
-    try await awaitReply(upTo: seconds, until: { $0.isSettled && $0.stage != .waitingForUser }) { store in
-      guard let call = try store.placedCall(id) else { throw CueStoreError.notFound }
-      var answer = store.answer(to: call, in: try call.helper.map { try store.chatMessages(of: $0.sessionID) } ?? [])
-      if let helper = call.helper { answer.name = try store.shownName(of: helper) }
-      return answer
-    }
+    if let answer = try await first(within: seconds, { try $0.callAnswer(id) }, where: { $0.isSettled && $0.stage != .waitingForUser }) { return answer }
+    return try await callAnswer(id)
+  }
+
+  private func callAnswer(_ id: UUID) throws -> AskReply {
+    guard let call = try placedCall(id) else { throw CueStoreError.notFound }
+    var answer = answer(to: call, in: try call.helper.map { try chatMessages(of: $0.sessionID) } ?? [])
+    if let helper = call.helper { answer.name = try shownName(of: helper) }
+    return answer
   }
 
   /// 这一次此刻做到哪、答了什么：了结了的只看记下的那一停，回答从帮手的对话（`messages`）里读。

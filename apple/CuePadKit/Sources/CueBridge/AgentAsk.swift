@@ -46,24 +46,24 @@ extension AgentAsk {
     }
 
     /// 各家的一道题都是 `{header, question, options[{label, description}], multiSelect}` 这个样子。
-    /// 多选写成打字题，选项列在问题后面，答的字原样交回：点一下就交，选不了几个。
     static func form(_ asked: JSONValue, detail: String? = nil, allowsOther: Bool = true) -> Question {
-        let title = Question.titled(asked["header"]?.string, asked["question"]?.string), labels = labels(asked), after = [detail].compactMap(\.self) + notes(asked)
-        guard asked["multiSelect"]?.bool != true, !labels.isEmpty else {
-            return Question(promptID: nil, kind: .text, text: text([labels.isEmpty ? title : "\(title)（\(labels.joined(separator: " / "))）"] + after))
-        }
-        return Question(promptID: nil, kind: .select, text: text([title] + after), options: labels, allowsOther: allowsOther)
+        let labels = labels(asked)
+        let text = ([Question.titled(asked["header"]?.string, asked["question"]?.string)] + [detail].compactMap(\.self) + notes(asked)).joined(separator: "\n")
+        if labels.isEmpty { return Question(promptID: nil, kind: .text, text: text) }
+        return Question(
+            promptID: nil, kind: .select, text: text, options: labels, allowsOther: allowsOther, multiple: asked["multiSelect"]?.bool == true)
     }
+}
 
-    /// 答案的字：点的选项，或自己写的；这道题不收的是 nil。
-    static func written(_ answer: AnswerValue, to question: Question) -> String? {
+extension Question {
+    /// 这个答案说的几样：点的一项、选的几项、自己写的一句；这道题不收的是 nil。
+    func taking(_ answer: AnswerValue) -> [String]? {
         switch answer {
-        case .option(let option) where question.options.contains(option): option
-        case .text(let text) where question.acceptsText && !text.isEmpty: text
+        case .option(let option) where options.contains(option): [option]
+        case .options(let several) where multiple == true && !several.isEmpty && (acceptsText || several.allSatisfy(options.contains)): several
+        case .text(let text) where acceptsText && !text.isEmpty: [text]
         default: nil
         }
     }
-
-    private static func text(_ lines: [String]) -> String { String(lines.joined(separator: "\n").prefix(500)) }
 }
 #endif

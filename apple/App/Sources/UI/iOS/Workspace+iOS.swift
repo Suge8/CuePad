@@ -16,13 +16,13 @@ extension Workspace {
 
     func handOff(_ leaf: Card) {
         openTask = nil
-        outbox = Outbox(content: Outgoing.text(of: leaf), card: leaf.id, project: leaf.projectID)
+        outbox = Outbox(content: leaf.handout, card: leaf.id, project: leaf.projectID)
     }
 
     @discardableResult
-    func launchHandOff(_ outbox: Outbox, opening: String?) -> Task<Void, Never>? {
+    func launchHandOff(_ outbox: Outbox) -> Task<Void, Never>? {
         guard let card = outbox.card else { return nil }
-        return handOff(card, fresh: true, draft: handOffDraft.retelling(card, as: opening))
+        return handOff(card, fresh: true, draft: handOffDraft)
     }
 
     /// 手机的搜索是一页；宽屏是浮在主区上的面板（`searching`），同 Mac。

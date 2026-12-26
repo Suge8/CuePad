@@ -117,6 +117,7 @@ struct RouteView: View {
         case .settings: SettingsPage()
         case .conflicts: ConflictsScreen()
         case .progress: ProgressScreen()
+        case .lane(let lane): LanePage(column: lane)
         case .cue: CuePage()
         case .search: SearchScreen()
         case .library: LibraryScreen()

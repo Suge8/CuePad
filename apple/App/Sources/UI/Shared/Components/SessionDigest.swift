@@ -37,7 +37,7 @@ nonisolated struct SessionDigest: Sendable, Equatable {
             guard let request = requests.last(where: { $0.config.map(carries) == true }), Speech.trip(request, at: moment).awaitingResult else { return nil }
             return request.config
         }
-        let listed = session?.model.map { model in catalog?.models.first { $0.key == model.key } ?? model }
+        let listed = session?.model.map { model in catalog?.models.option(model.key) ?? model }
         let model = flying { $0.model != nil }?.model.flatMap { key in catalog?.models.first { $0.key == key } } ?? listed ?? defaultModel
         let thinking = (flying { $0.thinking != nil }?.thinking ?? session?.thinking?.known).map { $0.clamped(to: model?.thinkingLevels ?? []) }
         let fast = flying { $0.fast != nil }?.fast ?? session?.fast

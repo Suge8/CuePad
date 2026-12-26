@@ -3,7 +3,7 @@ import CueStore
 import Testing
 @testable import CuePad
 
-@Suite(.releasesLibraries, .serialized) @MainActor struct VoiceAudioLifecycleTests {
+@Suite(.releasesLibraries) @MainActor struct VoiceAudioLifecycleTests {
     final class Fixture {
         let app = TestApp()
         let signal = FakeVoiceSignaling()

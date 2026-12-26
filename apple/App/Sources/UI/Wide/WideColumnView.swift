@@ -9,9 +9,10 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
     let focus: WideFocus
     let origin: CGFloat
     let width: CGFloat
+    var top: CGFloat = 0
     let shape: WideMetrics.Shape
     var hidden = false
-    var under: CGFloat = 0
+    var rounds = (leading: false, trailing: false)
     var arrival: WideColumnSlide.Arrival?
     @ViewBuilder let content: Content
     @Environment(\.self) private var environment
@@ -39,14 +40,16 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
     func updateNSView(_ view: WideColumnView, context: Context) {
         if slot == nil, view.slot != nil, view.holdsFocus { Task { [focus] in focus.focus(.pane(.main)) } }
         view.slot = slot
-        if let layer = view.layer, let page = view.host.layer { view.slide.move(layer, page: page, origin: origin, width: width, shape: shape, leading: slot == .pane(.main), arrival: arrival) }
-        view.dropUnder = under
-        // 宽和内容一起给：等 SwiftUI 来摆这块的框要晚一步，页已经按旧的宽、新的内容（`underCue`）排过一遍——
-        // 从并排的窄块换到最左、垫进 Cue 底下的那一下，对话被当成只有二十几点宽排了一次
+        if let layer = view.layer, let page = view.host.layer {
+            view.slide.move(layer, page: page, origin: origin, width: width, top: top, shape: shape, leading: slot == .pane(.main), arrival: arrival)
+            if view.pane { view.slide.round(layer, rounds) }
+        }
+        // 宽和内容一起给：等 SwiftUI 来摆这块的框要晚一步，页已经按旧的宽、新的内容排过一遍
         view.setFrameSize(NSSize(width: width, height: view.frame.height))
         view.host.rootView = AnyView(content.modifier(WideEnvironment(workspace: workspace, values: environment)).environment(panels).environment(\.wideWindowID, focus.windowID))
         view.slide.park(hidden)
-        if view.pane { view.host.layer?.backgroundColor = environment.palette.desk.resolve(in: environment).cgColor }
+        // 底色涂在宽跟着滑的这一层（`WideColumnSlide.move`），不涂在里面的托管视图上：它当场就是终点的宽，变窄的那一路右边会空出一条、露出天
+        if view.pane { view.layer?.backgroundColor = environment.palette.desk.resolve(in: environment).cgColor }
     }
 }
 
@@ -68,7 +71,6 @@ final class ColumnHostingView: NSHostingView<AnyView> {
 
 final class WideColumnView: NSView {
     let host = ColumnHostingView(rootView: AnyView(EmptyView()))
-    var dropUnder: CGFloat = 0
     /// 主区的一块（否则是 Cue 那一栏）。
     let pane: Bool
     var slot: WideSlot?
@@ -126,7 +128,7 @@ final class WideColumnView: NSView {
         let column = slot?.column
         let onPage = types.contains(.cuepadCard) && column.flatMap { workspace.pane(in: $0)?.page } != nil
         let taken = pass(onPage ? cardTarget(sender) : nil, sender)
-        let target = taken.isEmpty ? column.flatMap { WideDrop.target(types, at: x / max(1, bounds.width - dropUnder), in: $0, workspace: workspace) } : nil
+        let target = taken.isEmpty ? column.flatMap { WideDrop.target(types, at: x / max(1, bounds.width), in: $0, workspace: workspace) } : nil
         if workspace.dropTarget != target { workspace.dropTarget = target }
         return target == nil ? taken : .copy
     }

@@ -55,6 +55,47 @@ extension MCPTests {
     }
   }
 
+  /// 别的任务里已有同名的一步：不猜是不是它，让 Cue 写明；没写明的、有会话在做的都不动。
+  @Test func 同名的一步_写明是它才拿出来单独成一件() async throws {
+    let sandbox = try Fixture(host: "mac-a"), store = sandbox.store
+    try await store.updateCueProfile { $0.hostID = "mac-a"; $0.enabledAt = .now }
+    let whole = try await store.createTask("发布 1.2", steps: ["跑测试", "改脚本"])
+    let steps = try await store.children(of: whole.id)
+    try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "s1", state: .thinking, title: "改脚本", hosted: true)
+    try await store.bindSession("s1", to: steps[1].id)
+    try await Server.run(library: sandbox.directory) { server in
+      let why = try await server.refused("task", ["action": "add", "title": "跑测试", "body": "官网仓库的测试全跑一遍"])
+      #expect(why.contains("from:\(steps[0].id.shortID)"), "\(why)")
+      try await server.refused("task", ["action": "add", "title": "改脚本", "from": steps[1].id.uuidString])
+      #expect(try await store.children(of: whole.id).map(\.body) == ["跑测试", "改脚本"])
+
+      try await server.call("task", ["action": "add", "title": "跑全部测试", "from": steps[0].id.uuidString, "body": "和改脚本同时做"])
+      #expect(try await store.children(of: whole.id).map(\.heading) == ["改脚本"])
+      let own = try #require(try await store.card(steps[0].id))
+      #expect(own.parentID == nil && own.body == "跑全部测试\n和改脚本同时做")
+    }
+  }
+
+  /// 他说还有问题，Cue 先重开再说话：写任务、写会话都一样，会话在做的那件回到进行中。
+  @Test(arguments: ["task", "session"]) func 重开做完的再对它说话_回到进行中(by key: String) async throws {
+    let sandbox = try Fixture(host: "mac-a"), store = sandbox.store
+    try await store.updateCueProfile { $0.hostID = "mac-a"; $0.enabledAt = .now }
+    _ = try await store.recordMacPresence(host: "mac-a", bootID: SystemBoot.id) { true }
+    let task = try await store.createTask("修登录")
+    try await StateRecorder(store: store, hostID: "mac-a", bootID: SystemBoot.id).update(sessionID: "s1", state: .settled, title: "登录会话", hosted: true)
+    try await store.bindSession("s1", to: task.id)
+    try await store.setStatus(task.id, .done)
+    try await Server.run(library: sandbox.directory) { server in
+      let executor = DeliveryExecutor(store: store, hostID: "mac-a", onIssue: { Issue.record("\($0)") }) { _, _ in .succeeded }
+      try await server.call("task", ["action": "edit", "task": task.id.uuidString, "reopen": true])
+      #expect(try await store.card(task.id)?.status == .todo)
+      try await executor.start()
+      defer { Task { await executor.stop() } }
+      try await server.call("task", ["action": "say", key: key == "task" ? task.id.uuidString : "s1", "text": "再修一下"])
+      #expect(try await store.card(task.id)?.status == .inProgress)
+    }
+  }
+
   @Test func cueStopsLeavesAndTakesBackASession() async throws {
     let sandbox = try Fixture()
     let store = sandbox.store
@@ -155,7 +196,7 @@ extension MCPTests {
       $0.enabledAt = .now
     }
     let task = try await store.createTask("修好登录页", in: project.id)
-    let launch = try await store.requestLaunch(LaunchRequest(project: project.id, prompt: task.body, token: "fix-login"), title: task.heading, on: "mac-a", card: task.id)
+    let launch = try await store.requestLaunch(LaunchRequest(project: project.id, prompt: nil, token: "fix-login"), title: task.heading, on: "mac-a", card: task.id)
     try await StateRecorder(store: store, hostID: "mac-a").update(
       sessionID: "s1", state: .settled, title: "修好登录页", projectID: project.id, launchToken: launch.launch?.token, hosted: true)
     try await store.deleteDelivery(launch.id)

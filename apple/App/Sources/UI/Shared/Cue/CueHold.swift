@@ -1,0 +1,166 @@
+import CueStore
+import SwiftUI
+
+/// Cue 页的两面：要你定的那几件（Cue 站在云上举着，`CueHold`），与对话。举着的在下，对话在它上面，往上翻就到。先看哪面、什么时候换：`CueWatch.face`。
+enum CueFace {
+    case hold, talk
+}
+
+/// Cue 站在云上，把要你定的举给你：先等你的那件在面上，其余叠在它后面，横着一张张翻（`CueDeck`）。
+/// 宽屏的右栏高，那一摞与 Cue 之间空得下几行时写它最近经手的；手机上留着天。
+/// 全定完了留在原处说一句，不自己翻去对话。
+struct CueHold: View {
+    let thread: CueThread
+    let talk: () -> Void
+    @Environment(AppServices.self) private var services
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.chatBottomInset) private var replyInset
+    @Environment(\.skyGround) private var ground
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .title) private var deck: CGFloat = 212
+
+    var body: some View {
+        let held = services.sessionFeed.board.held, landed = CueOpening.shared.phase == .open
+        GeometryReader { room in
+            // 手机横着拿时没有 Cue 站的地方：那一摞在它身前，高也收到放得下
+            let stands = max(replyInset, CueSky.reach), roomy = room.size.height - stands >= Self.lift + deck + CueDeck.edge
+            let below = roomy ? stands : replyInset, space = max(0, room.size.height - below)
+            let height = roomy ? deck : max(Self.least, space - Self.lift - CueDeck.edge)
+            ScrollView {
+                ZStack {
+                    if held.isEmpty {
+                        done.transition(Motion.surface(from: .bottom, reduceMotion: reduceMotion))
+                    } else {
+                        VStack(spacing: Spacing.group) {
+                            CueDeck(held: held, height: height)
+                            let log = ground == .page ? [] : log(in: space - Self.lift - height - Spacing.section)
+                            if !log.isEmpty { CueNoteLog(rounds: log, settled: false).padding(.horizontal, Spacing.panel) }
+                        }
+                        .padding(.top, Self.lift).transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: space, alignment: held.isEmpty ? .bottom : .top)
+                // 冷启动时等它落回云上（`CueOpening`）才举起来
+                .offset(y: landed || reduceMotion ? 0 : Self.rise).opacity(landed ? 1 : 0)
+                .animation(Motion.fading(Motion.travel, reduceMotion: reduceMotion), value: landed)
+                .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: held.map(\.id))
+            }
+            .safeAreaPadding(.bottom, below)
+            .scrollBounceBehavior(.always)
+            .scrollIndicators(.never)
+            .pulledPast(.top, talk)
+            .overlay(alignment: .bottomTrailing) {
+                ChatStepButton(step: .previous, label: workspace.cue.unread > 0 ? "看对话，有新消息" : "看对话", dot: workspace.cue.unread > 0, action: talk)
+                    .chatSteps(bottom: replyInset)
+            }
+            .onChatStep(at: .cue) { if $0 == .previous { talk() } }
+        }
+    }
+
+    /// 最近那一段动静的末几条：放得下几条写几条，只剩一条的地方不写。
+    private func log(in free: CGFloat) -> [CueNoteRound] {
+        let room = min(Self.lines, Int(free / Rail.row))
+        guard room > 1, case .notes(let rounds)? = thread.rows.last(where: { if case .notes = $0 { true } else { false } }) else { return [] }
+        return rounds.suffix(room)
+    }
+
+    private static let lines = 5
+    private static let rise: CGFloat = 80
+    /// 离页头那句"几件等你"多远
+    private static let lift = Spacing.part
+    /// 名字一行、那句话一行、去处一颗
+    private static let least: CGFloat = 132
+
+    private var done: some View {
+        OnSky { palette in
+            VStack(spacing: Spacing.tight) {
+                Text("都定好了").font(Typography.heading).foregroundStyle(palette.ink)
+                Text("有新的再举给你").font(Typography.secondary).foregroundStyle(palette.ink2)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.bottom, Spacing.section)
+    }
+}
+
+/// 叠着的一摞：面上一张，后面最多露两张的下沿。横着一翻，面上的那张滑走，后面的长上来接位；是系统的横滑，跟手、能打断、能往回翻。
+/// 后面几张不真的往右排开：各格照常横着排，画的时候挪回原处叠着（`DeckPart`），所以翻到哪、停在哪都归滚动区管。
+private struct CueDeck: View {
+    let held: [TaskBoard.Held]
+    let height: CGFloat
+
+    /// 后面那几张一共露出的下沿
+    static let edge = 2 * DeckPart.step
+    private static let widest: CGFloat = 440
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(Array(held.enumerated()), id: \.element.id) { index, item in
+                    BoardWaitCard(held: item, great: true)
+                        .frame(maxWidth: Self.widest).frame(height: height)
+                        .padding(.horizontal, Spacing.panel)
+                        .containerRelativeFrame(.horizontal)
+                        .zIndex(Double(-index))
+                        .transition(.offset(y: -DeckPart.step).combined(with: .opacity))
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.never)
+        .scrollClipDisabled()
+        .frame(height: height)
+        .padding(.bottom, Self.edge)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// 一摞里的一张分两样各自挪回原处叠着：压在后面的纸透着天，字跟着透出来就是一团影子，翻到面上来的那一程才显出来。
+/// 纸与字不套在同一个挪动里：外面挪过了，里面再按自己在滚动区里的位置算，看到的已经是挪过的位置。
+nonisolated enum DeckPart {
+    case sheet, words
+
+    static let step: CGFloat = 15
+    private static let shrink = 0.07
+    private static let lean = 5.0
+
+    fileprivate func stacked(_ effect: EmptyVisualEffect, _ proxy: GeometryProxy) -> some VisualEffect {
+        let page = proxy.bounds(of: .scrollView(axis: .horizontal)) ?? .zero
+        let away = page.width > 0 ? (proxy.size.width / 2 - page.midX) / page.width : 0
+        let behind = max(away, 0), depth = min(behind, 3)
+        let clear = switch self {
+        case .sheet: depth <= 2 ? 1 - 0.22 * depth : (3 - depth) * 0.56
+        case .words: max(0, 1 - 2 * depth)
+        }
+        return effect
+            .scaleEffect(1 - Self.shrink * depth, anchor: .bottom)
+            .rotationEffect(.degrees(min(away, 0) * -Self.lean), anchor: .bottom)
+            .offset(x: -behind * page.width, y: depth * Self.step)
+            .opacity(clear)
+    }
+}
+
+extension View {
+    func stacked(_ part: DeckPart) -> some View { visualEffect { effect, proxy in part.stacked(effect, proxy) } }
+}
+
+extension View {
+    /// 举着时名牌让给一句"几件等你"，直接写在天上：Cue 本人就站在底下，页头不再画它的头像。
+    func yieldsToHold(_ holding: Bool) -> some View {
+        opacity(holding ? 0 : 1).readerHidden(holding)
+            .overlay { if holding { CueHoldTitle().transition(.opacity) } }
+    }
+}
+
+private struct CueHoldTitle: View {
+    @Environment(AppServices.self) private var services
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        let count = services.sessionFeed.board.held.count
+        OnSky { palette in
+            Text(count > 0 ? String(localized: "\(count) 件等你") : workspace.cue.name).font(Typography.title).foregroundStyle(palette.ink).lineLimit(1)
+        }
+    }
+}

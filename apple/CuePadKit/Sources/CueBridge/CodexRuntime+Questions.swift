@@ -73,9 +73,9 @@ extension CodexRuntime {
         guard !questions.isEmpty, !questions.contains(where: { $0["isSecret"]?.bool == true }) else { return false }
         queue(.inOrder(questions, ask: { current in
             let question = AgentAsk.form(current, allowsOther: current["isOther"]?.bool == true)
-            return (question, { AgentAsk.written($0, to: question).map { (current["id"]?.string ?? "", $0) } })
+            return (question, { question.taking($0).map { (current["id"]?.string ?? "", $0.map(JSONValue.string)) } })
         }, finish: { answers in
-            ["answers": .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues { ["answers": [.string($0)]] })]
+            ["answers": .object(Dictionary(answers, uniquingKeysWith: { $1 }).mapValues { ["answers": .array($0)] })]
         }), id: id, on: rpc, in: session)
         return true
     }
@@ -103,29 +103,24 @@ extension CodexRuntime {
         guard let first = questions.first else { return nil }
         guard questions.count > 1 else {
             return Question(
-                promptID: UUID().uuidString, kind: first.options.isEmpty ? .text : .select, text: String(first.title.prefix(500)),
+                promptID: UUID().uuidString, kind: first.options.isEmpty ? .text : .select, text: first.title,
                 options: first.options, allowsOther: !first.options.isEmpty)
         }
         let text = questions.map { $0.options.isEmpty ? $0.title : "\($0.title)（\($0.options.joined(separator: " / "))）" }.joined(separator: "\n")
-        return Question(promptID: UUID().uuidString, kind: .text, text: String(text.prefix(500)))
+        return Question(promptID: UUID().uuidString, kind: .text, text: text)
     }
 
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
-        guard let session = tracked[id], let question = session.turns.facts.question else { throw BridgeError.rejected("no_prompt") }
-        guard question.promptID == promptID else { throw BridgeError.rejected("stale_prompt") }
+        guard let session = tracked[id], let question = session.turns.facts.question else { throw BridgeError.rejected(.noPrompt) }
+        guard question.promptID == promptID else { throw BridgeError.rejected(.stalePrompt) }
         guard let reply = session.replies[promptID] else {
-            let text: String
-            switch answer {
-            case .option(let option) where question.options.contains(option): text = option
-            case .text(let written) where question.acceptsText: text = written
-            default: throw BridgeError.rejected("bad_answer")
-            }
-            try await deliver(CodexRPC.input(text: text, images: []), clientID: CodexHistory.clientID(for: nil), opener: nil, to: session)
+            guard let said = question.taking(answer) else { throw BridgeError.rejected(.badAnswer) }
+            try await deliver(CodexRPC.input(text: said.joined(separator: ", "), images: []), clientID: CodexHistory.clientID(for: nil), opener: nil, to: session)
             session.turns.facts.standingQuestion = nil
             return publish(session)
         }
         switch reply.ask.answer(answer) {
-        case nil: throw BridgeError.rejected("bad_answer")
+        case nil: throw BridgeError.rejected(.badAnswer)
         case .next(let next):
             // 同一次提问的下一题留在原来的位置，不排到别的批准后面
             let next = next.presented()

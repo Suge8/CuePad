@@ -36,12 +36,19 @@ extension CueStore {
     let now = stamp
     var message = CueMessage(
       id: id, author: .known(author), text: shown?.text ?? text, shownText: shown, shots: shots, urgent: urgent, taskID: task,
-      deliveredAt: nil, createdAt: time ?? now, modifiedAt: now, tools: tools, answeredRequests: author == .cue ? answeredRequests : nil, wake: wake,
+      deliveredAt: nil, createdAt: try time ?? saidNow(now), modifiedAt: now, tools: tools, answeredRequests: author == .cue ? answeredRequests : nil, wake: wake,
       places: try places(task: task, wake: wake), notify: nil)
     if author == .cue { message.notify = try message.alerts && reach(.cue) != .wake ? .alert : .wake }
     try insert(message)
     try registerAttachments(in: text)
     return message
+  }
+
+  /// 此刻说的一句（你的、Cue 的）记在哪一刻：总在这个库里已经说过的后面。几台设备的钟差几秒时，各照各的钟记的话，
+  /// 后说的会排到先说的前面：你在这台说的不算"你最后说的那句"，Cue 答得快的那句排在问它的前面、也不算新消息。
+  private func saidNow(_ now: Date) throws -> Date {
+    let next = try db.first("SELECT createdAt + 1 FROM cueMessages WHERE author IN ('you', 'cue') ORDER BY createdAt DESC LIMIT 1") { $0.date(0) }
+    return next.map { max(now, $0) } ?? now
   }
 
   @discardableResult
@@ -82,7 +89,7 @@ extension CueStore {
 
   private func putCueReply(startedAt: Date, reply: String, shown: ShownText? = nil, as author: CueAuthor, answersYou: Bool, answeredRequests: [UUID]? = []) throws -> UUID? {
     guard !(shown?.text ?? reply).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-    let said = try select(CueMessage.self, where: "author = 'cue' AND createdAt >= ?", [startedAt])
+    let said = try select(CueMessage.self, where: "author = 'cue' AND \(CueMessage.written(since: "?1"))", [startedAt])
     guard answersYou || said.isEmpty else { return nil }
     return try insertCueMessage(author, text: reply, shown: shown, urgent: answersYou && !said.contains(where: \.alerts), answeredRequests: answeredRequests).id
   }
@@ -123,7 +130,7 @@ extension CueStore {
       SELECT m.id FROM cueMessages m LEFT JOIN answered a ON a.id = m.id
       WHERE m.deliveredAt IS NOT NULL AND (a.at IS NULL OR a.at < m.deliveredAt)
         AND m.author = 'you'
-        AND NOT EXISTS (SELECT 1 FROM cueMessages r WHERE r.author = 'cue' AND r.answeredRequests IS NULL AND r.createdAt >= m.deliveredAt)
+        AND NOT EXISTS (SELECT 1 FROM cueMessages r WHERE r.author = 'cue' AND r.answeredRequests IS NULL AND \(CueMessage.written(since: "m.deliveredAt", "r")))
       """
     ) { $0.uuid(0) }
   }
@@ -147,6 +154,11 @@ extension CueStore {
     try select(CueMessage.self, orderBy: "createdAt DESC, rowid DESC", limit: limit).reversed()
   }
 
+  /// 从那一刻起 Cue 说的、要提醒他的（`CueMessage.alerts`），先说的在前。
+  public func cueAlerts(since: Date) throws -> [CueMessage] {
+    try select(CueMessage.self, where: "\(CueMessage.written(since: "?1")) AND author = 'cue' AND urgent", [since], orderBy: "createdAt, rowid")
+  }
+
   /// 这几句 Cue 的话里他看过的。库里还没有的不算：推送先到、那句话还没同步来，他还没看过。
   public func cueRead(among messages: [UUID]) throws -> Set<UUID> {
     let here = try db.query("SELECT id FROM cueMessages WHERE id IN (SELECT value FROM json_each(?))", [Self.idList(messages)]) { $0.uuid(0) }
@@ -164,5 +176,20 @@ extension CueStore {
       ORDER BY createdAt, rowid
       """, [Mark.cueRead.id]
     ) { $0.uuid(0) }
+  }
+
+  /// 你最后说的那句有着落了：答它的最后一行（`answeredRequests`）你读过，或那一轮办完了没另外答话（记在经过上）。你没说过话时，Cue 开过口就算。
+  /// 只看你说完之后的那几行，不扫整张表：这份读数每次变化都重读。
+  public func cueTalkSettled() throws -> Bool {
+    let mine = try db.first("SELECT id, createdAt FROM cueMessages WHERE author = 'you' ORDER BY createdAt DESC, rowid DESC LIMIT 1") { ($0.text(0), $0.date(1)) }
+    guard let (id, said) = mine else { return try db.first("SELECT 1 FROM cueMessages WHERE author = 'cue' LIMIT 1") { _ in true } ?? false }
+    return try db.first(
+      """
+      SELECT r.author = 'round' OR r.createdAt <= IFNULL((SELECT modifiedAt FROM marks WHERE id = ?1), 0)
+      FROM cueMessages r, json_each(r.answeredRequests) j
+      WHERE r.createdAt >= ?2 AND r.author IN ('cue', 'round') AND lower(j.value) = ?3
+      ORDER BY r.createdAt DESC, r.rowid DESC LIMIT 1
+      """, [Mark.cueRead.id, said, id]
+    ) { $0.bool(0) } ?? false
   }
 }

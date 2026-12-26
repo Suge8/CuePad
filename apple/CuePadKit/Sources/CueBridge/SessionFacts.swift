@@ -74,10 +74,13 @@ struct SessionFacts {
         return (.settled, nil)
     }
 
+    private static let questionLimit = 500
+
     var question: Question? {
-        guard var first = questions.first else { return standingQuestion }
-        first.behind = questions.count > 1 ? questions.count - 1 : nil
-        return first
+        guard var question = questions.first ?? standingQuestion else { return nil }
+        question.behind = questions.count > 1 ? questions.count - 1 : nil
+        question.text = question.text.clipped(Self.questionLimit)
+        return question
     }
 
     mutating func publish(to session: inout Session, at now: Date = .now) {
@@ -176,7 +179,7 @@ enum PermissionWording {
         }
         let text = (lines + details.compactMap { $0 }).reduce(into: [String]()) { lines, line in
             if !line.isEmpty, !lines.contains(line) { lines.append(line) }
-        }.joined(separator: "\n").clipped(500)
+        }.joined(separator: "\n")
         switch allows {
         case .once: return Question(promptID: promptID, kind: .confirm, text: text)
         case .both: return Question(promptID: promptID, kind: .select, text: text, options: [allowOnce, allowAlways, reject])

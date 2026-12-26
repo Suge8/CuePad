@@ -13,7 +13,7 @@ struct NarrowFloor: View {
 
     var body: some View {
         LinearGradient(stops: Self.fade(in: color), startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea(edges: .bottom)
+            .ignoresSafeArea(edges: [.bottom, .horizontal])
             .frame(height: Self.start)
             .allowsHitTesting(false)
             .readerHidden(true)

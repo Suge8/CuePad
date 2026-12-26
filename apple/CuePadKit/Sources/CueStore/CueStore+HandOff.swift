@@ -28,20 +28,20 @@ extension CueStore {
     let plan = try handOffPlan(leaf, host: host, fresh: fresh, agent: agent)
     let card = try requireLeaf(plan.leaf)
     if !fresh, card.piSessionID != nil { throw CueStoreError.alreadyStarted(try label(of: card)) }
-    let content = try opening(of: plan.leaf, plan.opensSession)
     let handoffs = try handoffRequests(for: [plan.leaf])[plan.leaf] ?? []
     if handoffs.contains(where: { $0.mode == .known(.send) }) { throw CueStoreError.sending(try label(of: card)) }
     if handoffs.contains(where: { $0.mode == .known(.start) }) { throw CueStoreError.launching(try label(of: card)) }
     if cue, let step = try stepInHand(of: card) { throw CueStoreError.stepInHand(try label(of: step)) }
     switch plan.destination {
     case .session(let sessionID, _, _):
-      return try write { try say(content, to: try sessionTarget(sessionID, name: try label(of: card)), card: card.id, host: host, cue: cue) }
+      return try write {
+        try say(opening(of: card.id, false), to: try sessionTarget(sessionID, name: try label(of: card)), card: card.id, host: host, cue: cue)
+      }
     case .launch(let project, let host):
       let kind = try launchAgent(agent, on: host)
       let key = try model.map { try cueModelKey($0, of: kind, host: host) }
       let launch = LaunchRequest(
-        project: project, prompt: content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : content, token: UUID().uuidString,
-        agent: kind, model: key, thinking: thinking)
+        project: project, prompt: nil, token: UUID().uuidString, agent: kind, model: key, thinking: thinking)
       return try requestLaunch(launch, title: plan.name ?? "", on: host, card: card.id, cue: cue)
     }
   }
@@ -100,10 +100,8 @@ extension CueStore {
   public func opening(of leaf: UUID, _ newSession: Bool) throws -> String {
     guard let card = try find(Card.self, leaf) else { throw CueStoreError.notFound }
     var parts = [card]
-    if newSession, let top = try find(Card.self, try topTask(of: leaf)), top.id != leaf { parts.insert(top, at: 0) }
-    return parts
-      .map { CueVariables.fill($0.body, values: $0.variableValues).trimmingCharacters(in: .whitespacesAndNewlines) }
-      .joined(separator: "\n\n")
+    if newSession, let top = try find(Card.self, try top(of: leaf)), top.id != leaf { parts.insert(top, at: 0) }
+    return parts.map(\.handout).filter { !$0.isEmpty }.joined(separator: "\n\n")
   }
 
   func continuableSession(for leaf: UUID, agent: AgentKind?, ignoringEndOf: String? = nil) throws -> SessionState? {

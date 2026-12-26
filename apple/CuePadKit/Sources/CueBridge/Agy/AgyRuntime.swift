@@ -46,7 +46,7 @@ public final class AgyRuntime: AgentRuntime {
             return ACPHost.Launching(
                 executable: executable, environment: environment, dialect: AgyDialect(arguments: arguments),
                 meta: ["antigravity": ["systemPrompt": ["append": .string(brief.text)]]])
-        }, sessionFile: { _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) })
+        }, sessionFile: { _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) }, exited: { [weak self] in self?.exited($0) })
     }
 
     public func start() throws {
@@ -138,6 +138,11 @@ public final class AgyRuntime: AgentRuntime {
         }
     }
 
+    /// 进程没了，它报的到此为止：之后会话可能在终端里接着，步骤明细照没开着的那样重读。这时已经又接上了的不动。
+    private func exited(_ sessionID: String) {
+        if replaying[sessionID] == nil, bridge.session(sessionID: sessionID) == nil { live[sessionID] = nil }
+    }
+
     private func save(_ sessionID: String) async {
         guard let history = live[sessionID], history.round > 0 else { return }
         live[sessionID]?.transcript.messages = []
@@ -179,8 +184,9 @@ public final class AgyRuntime: AgentRuntime {
                     }
                     try await store.upsertSessions([upsert], host: hostID)
                 }
-                let gone = !Set(stored.keys).subtracting(listed.map(\.session.id)).isEmpty
-                if wrote || gone { try await store.retainSessions(paths: Set(listed.map(\.session.path)), agent: .agy, host: hostID) }
+                // 托管着的也留：列的工夫里新开的，列表里还没有它
+                let kept = Set(listed.map(\.session.id)).union(live.keys)
+                if wrote || !kept.isSuperset(of: stored.keys) { try await store.retainSessions(paths: Set(kept.map(Self.path)), agent: .agy, host: hostID) }
             }
         } catch is CancellationError {
         } catch {

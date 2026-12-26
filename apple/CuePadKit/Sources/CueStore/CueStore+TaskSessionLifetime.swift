@@ -18,7 +18,7 @@ extension CueStore {
 
   /// 最近离开这条会话的那件事是怎么离开的（`departure(of:)`）。
   enum Departure: Equatable {
-    /// 做完了、仍挂着它：答完就休眠，停下来要人看就重开这一件（`reopenForYou`）。
+    /// 做完了、仍挂着它：答完就休眠，停下来要人看就重开这一件（`reopenLast`）。
     case done(UUID)
     /// 被解绑：会话自成一件事，在用就补一件，闲着就休眠。
     case unbound
@@ -197,8 +197,9 @@ extension CueStore {
     }
   }
 
-  func ending(_ sessionID: String) throws -> Bool {
-    try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(DeliveryRequest.endingSQL("r"))", [sessionID]) { _ in true } ?? false
+  func ending(_ sessionID: String, explicitly: Bool = false) throws -> Bool {
+    let ending = DeliveryRequest.endingSQL("r") + (explicitly ? " AND \(DeliveryRequest.explicitEndSQL("r"))" : "")
+    return try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.targetRef = ? AND \(ending)", [sessionID]) { _ in true } ?? false
   }
 
   /// 这台 Mac 上所有活着的会话各判一次：启动时，与本机别的进程（命令行、Cue 的工具）改了卡或投送之后。
@@ -239,23 +240,14 @@ extension CueStore {
   }
 
   /// 宿主写下一条会话的新状态之后（`previous` 是写之前的）：这一轮停下了（不分谁开的、怎么停的），停下来问他、出错、被打断的要他看
-  /// （`reopenForYou`；留给 Cue 答的问题不算，Cue 答完这一轮接着跑），答完了的不重开；之后按 `need` 归位。
+  /// （`reopenLast`；留给 Cue 答的问题不算，Cue 答完这一轮接着跑；明确让它结束的不算，断在这里是结束带来的），答完了的不重开；之后按 `need` 归位。
   func concludeRound(of sessionID: String, after previous: WorkState?) throws {
     guard let host, let session = try sessionState(sessionID), session.hostID == host else { return }
     if let state = session.state.known, state.isStopped, let previous, previous != .ended, previous != state,
-      state == .waitingForUser || state == .error || state == .interrupted, try !session.waitsForCue(cueDuty()) {
-      try reopenForYou(sessionID)
+      state == .waitingForUser || state == .error || state == .interrupted, try !session.waitsForCue(cueDuty()) && !ending(sessionID, explicitly: true) {
+      try reopenLast(in: sessionID)
     }
     try settleSession(sessionID)
-  }
-
-  /// 要他看这条会话（一轮停下来问他、出错、被打断，或 Cue 留给他回），它手上却没有没做完的事：最近离开它的那件是做完的（`departure`）就重开它，进等你；
-  /// 被解绑的不重开（宿主随后补一件）；交走、删了、归档的不重开（随后休眠）。
-  func reopenForYou(_ sessionID: String) throws {
-    guard try db.first("SELECT 1 FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [sessionID], { _ in true }) == nil,
-      let session = try sessionState(sessionID), case .done(let task) = try departure(of: session) else { return }
-    try reopen([task])
-    try beginTask(task, at: stamp)
   }
 
   /// 完成这件（或这一步）之后手上没有别的没做完的事、也没有话正送进去、会随它休眠的活会话（宿主之后按 `need` 收）。

@@ -52,7 +52,7 @@ extension Workspace {
     }
 
     func reopen(_ id: UUID) async throws {
-        try await services.store.reopenTask(id)
+        try await services.store.setStatus(id, .todo)
     }
 
     func mergeIdea(_ idea: UUID, into task: UUID) async throws {

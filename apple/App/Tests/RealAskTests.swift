@@ -35,15 +35,13 @@ struct RealAskTests {
 
         for (asker, peer, start, question, answer) in [(a, b, "ASK-B", "PEER-QUESTION-1", "PEER-ANSWER-1"), (b, a, "ASK-A", "PEER-QUESTION-2", "PEER-ANSWER-2")] {
             Workspace(services: rig.services).send(start, to: AgentTarget(session: asker))
-            try await eventually("\(asker) 这一轮在同一轮里读到 \(peer) 的回答") {
-                try await rig.replies(of: asker).last?.contains(answer) == true
-            }
-            let result = try #require(rig.model.requests.last { $0.prompt.contains(start) && $0.step == 1 }?.results.last)
+            let result = try await askOutput(rig, start)
             let read = try #require(try JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any], "\(result)")
             #expect(read["status"] as? String == "answered" && read["reply"] as? String == answer && read["session"] as? String == peer, "\(read)")
             let asked = try #require(rig.model.requests.last { !$0.isTitle && $0.prompt.hasSuffix("\n\(question)") })
             let name = try #require(try await rig.store.sessionNames([asker])[asker])
-            #expect(asked.prompt.hasPrefix("［同伴的询问］会话「\(name)」"), "交给对方的话前面说明是哪条会话问的：\(asked.prompt)")
+            // 自动起的名可能在问出去之后才换上
+            #expect([start, name].contains { asked.prompt.hasPrefix("［同伴的询问］会话「\($0)」") }, "交给对方的话前面说明是哪条会话问的：\(asked.prompt)")
             let said = try await rig.store.chatMessages(of: peer).filter { $0.role == .known(.user) }
             let origins = try await rig.store.deliveryOrigins(among: said.compactMap(\.deliveryID))
             #expect(said.last?.text == question && said.last?.origin(origins)?.asker == asker, "对话里是问的原话，标着谁问的")
@@ -51,26 +49,38 @@ struct RealAskTests {
         }
     }
 
-    /// 别的扩展在歇着的会话里用自定义消息开一轮（同 FireCode 交回、定时提醒），不经 CuePad：写 `<agent 目录>/wake-<会话>` 时开。
-    static let wakeExtension = #"""
-        import { existsSync, rmSync } from "node:fs";
+    /// 听到 `start` 的那一轮里 `cuepad ask` 答了什么：被拒的也当场交回，不等到超时。
+    func askOutput(_ rig: HistoryRulesTests.Rig, _ start: String) async throws -> String {
+        let answered = { rig.model.requests.last { $0.prompt.contains(start) && $0.step == 1 }?.results.last }
+        try await eventually("听到 \(start) 的那一轮跑完了 cuepad ask") { answered() != nil }
+        return try #require(answered())
+    }
+
+    /// 别的扩展在歇着的会话里开一轮，不经 CuePad：写 `<agent 目录>/wake-<会话>` 时开，里面写着怎么开：
+    /// 自定义消息（同 FireCode 交回、定时提醒）或用户的话（`sendUserMessage`，落成一条不带投送的用户消息）。
+    private static let wakeExtension = #"""
+        import { existsSync, readFileSync, rmSync } from "node:fs";
         import { join } from "node:path";
         export default function (pi: any) {
             pi.on("session_start", (_event: unknown, ctx: any) => {
                 const path = join(process.env.PI_CODING_AGENT_DIR!, `wake-${ctx.sessionManager.getSessionId()}`);
                 const tick = setInterval(() => {
                     if (!existsSync(path)) return;
+                    const how = readFileSync(path, "utf8");
                     rmSync(path);
-                    pi.sendMessage({ customType: "test-wake", content: "WAKE: the background job finished", display: true }, { triggerTurn: true });
+                    const text = "WAKE: the background job finished";
+                    if (how === "user") pi.sendUserMessage(text);
+                    else pi.sendMessage({ customType: "test-wake", content: text, display: true }, { triggerTurn: true });
                 }, 10);
                 tick.unref();
             });
         }
         """#
 
-    /// 同伴问出的一轮真的歇下之后，别的扩展在这条会话里自己开一轮：库把它还给问之前那位（他那句，原来的轮号），照常推。
+    /// 同伴问出的一轮真的歇下之后，别的扩展在这条会话里自己开一轮：库把它还给问之前那位（他那句，原来的轮号），照常推、算新回复。
     /// 桥手里仍是同伴那句（扩展不知道还了），归还只在库里认（`CueStore.turnOwner`）。
-    @Test func 同伴问出的一轮歇下之后_别的扩展开的一轮回到他那句_照常推() async throws {
+    @Test(arguments: ["custom", "user"])
+    func 同伴问出的一轮歇下之后_别的扩展开的一轮回到他那句_推且算新回复(how: String) async throws {
         let rig = try await HistoryRulesTests.Rig()
         defer { rig.shutdown() }
         let wake = rig.agentDirectory.appending(path: "extensions/test-wake")
@@ -99,19 +109,24 @@ struct RealAskTests {
             $0?.state == .known(.settled) && $0?.lastReply == "HI-B" && $0?.answered == true
         }?.turnOpener)
         Workspace(services: rig.services).send("ASK-B", to: AgentTarget(session: a))
-        try await eventually("a 读到 b 的回答") { try await rig.replies(of: a).last?.contains("PEER-ANSWER") == true }
+        let read = try await askOutput(rig, "ASK-B")
+        #expect(read.contains("PEER-ANSWER"), "a 没读到 b 的回答：\(read)")
         let asked = try #require(try await eventually(rig.store, { try $0.sessionState(b) }) {
             $0?.state == .known(.settled) && $0?.lastReply == "PEER-ANSWER" && $0?.answered == true
         })
         #expect(asked.askedBy == a && asked.notify == nil, "同伴问出的一轮歇下：\(String(describing: asked.askedBy)) \(String(describing: asked.notify))")
 
-        try Data().write(to: rig.agentDirectory.appending(path: "wake-\(b)"))
+        try await rig.store.mark(.sessionSeen(b))
+        #expect(!asked.isUnread(try await rig.store.sessionMarks()[b], at: .now), "看过之后同伴那一段不算新回复")
+
+        try Data(how.utf8).write(to: rig.agentDirectory.appending(path: "wake-\(b)"), options: .atomic)
         let woke = try #require(try await eventually(rig.store, { try $0.sessionState(b) }) {
             $0?.state == .known(.settled) && $0?.lastReply == "WOKE-DONE" && $0?.answered == true
                 && ($0?.turnStartedAt ?? .distantPast) > (asked.turnStartedAt ?? .distantPast)
         })
         #expect(woke.turnOpener == mine && woke.askedBy == nil, "别的扩展开的一轮：\(String(describing: woke.turnOpener))，问之前是 \(mine)")
         #expect(woke.notify != nil, "这一轮做完了不推")
+        #expect(woke.isUnread(try await rig.store.sessionMarks()[b], at: .now), "这一轮的回复不算新回复")
         let question = try #require(rig.bridge.sessions.first { $0.sessionID == b }?.turnOpener?.delivery)
         #expect(question != mine.delivery, "桥手里仍是同伴那句")
         try await eventually("b 这一轮的回答读进对话") { try await rig.replies(of: b).last == "WOKE-DONE" }

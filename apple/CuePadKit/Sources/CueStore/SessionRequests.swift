@@ -2,12 +2,15 @@ import Foundation
 
 public enum AnswerValue: Sendable, Equatable {
   case option(String)
+  /// 能选几项的题（`Question.multiple`）：选的几项，另外写了话的接在最后
+  case options([String])
   case confirmed(Bool)
   case text(String)
 
   public var said: String {
     switch self {
     case .option(let said), .text(let said): said
+    case .options(let several): several.formatted(.list(type: .and, width: .narrow))
     case .confirmed: label
     }
   }
@@ -33,7 +36,7 @@ public struct Answer: Sendable, Equatable, StoredJSON {
 
   public var stored: String { JSONColumn.encode(self) }
 
-  private enum CodingKeys: String, CodingKey { case promptID, option, confirmed, text, question }
+  private enum CodingKeys: String, CodingKey { case promptID, option, options, confirmed, text, question }
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -41,6 +44,8 @@ public struct Answer: Sendable, Equatable, StoredJSON {
     question = try c.decodeIfPresent(String.self, forKey: .question)
     if let option = try c.decodeIfPresent(String.self, forKey: .option) {
       value = .option(option)
+    } else if let options = try c.decodeIfPresent([String].self, forKey: .options) {
+      value = .options(options)
     } else if let confirmed = try c.decodeIfPresent(Bool.self, forKey: .confirmed) {
       value = .confirmed(confirmed)
     } else if let text = try c.decodeIfPresent(String.self, forKey: .text) {
@@ -56,6 +61,7 @@ public struct Answer: Sendable, Equatable, StoredJSON {
     try c.encodeIfPresent(question, forKey: .question)
     switch value {
     case .option(let option): try c.encode(option, forKey: .option)
+    case .options(let options): try c.encode(options, forKey: .options)
     case .confirmed(let confirmed): try c.encode(confirmed, forKey: .confirmed)
     case .text(let text): try c.encode(text, forKey: .text)
     }
@@ -90,7 +96,10 @@ public enum FolderSource: Sendable, Equatable {
 
 public struct LaunchRequest: Sendable, Equatable, StoredJSON {
   public var project: UUID
-  public var prompt: String?
+  /// 开场说的话：卡上那时的正文，加上他另外说的（`requestLaunch` 拼）
+  public internal(set) var prompt: String?
+  /// 他另外说的：不在卡上，只在这条请求里。没开成时写到了任务上、他又删改过的不再算（`dropSaid`）。旧版本发来的没分开记，整段都算。
+  var said: String
   public var token: String
   public var agent: AgentKind
   public internal(set) var name: String?
@@ -104,6 +113,7 @@ public struct LaunchRequest: Sendable, Equatable, StoredJSON {
   ) {
     self.project = project
     self.prompt = prompt
+    said = prompt ?? ""
     self.token = token
     self.model = model
     self.thinking = thinking
@@ -111,12 +121,13 @@ public struct LaunchRequest: Sendable, Equatable, StoredJSON {
     self.agent = agent
   }
 
-  private enum CodingKeys: String, CodingKey { case project, prompt, token, agent, name, model, thinking, fast, createdForTaskID }
+  private enum CodingKeys: String, CodingKey { case project, prompt, said, token, agent, name, model, thinking, fast, createdForTaskID }
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     project = try c.decode(UUID.self, forKey: .project)
     prompt = try c.decodeIfPresent(String.self, forKey: .prompt)
+    said = try c.decodeIfPresent(String.self, forKey: .said) ?? prompt ?? ""
     token = try c.decode(String.self, forKey: .token)
     agent = try c.decode(AgentKind.self, forKey: .agent)
     name = try c.decodeIfPresent(String.self, forKey: .name)

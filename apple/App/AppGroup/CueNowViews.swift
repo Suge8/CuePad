@@ -120,8 +120,8 @@ extension CueNow.Tone {
         switch self {
         case .moving: palette.signature
         case .asks: palette.waiting
-        case .reply: palette.replied
-        case .done: palette.replied
+        case .reply, .done: palette.replied
+        case .failed: palette.failure
         case .quiet: palette.ink3
         }
     }

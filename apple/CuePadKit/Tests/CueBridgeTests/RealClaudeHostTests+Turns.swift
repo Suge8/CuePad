@@ -84,7 +84,7 @@ extension RealClaudeHostTests {
         }
     }
 
-    /// 走查（12-25）：一次问两题，CuePad 里答不了。逐题问，多选写成打字题，都答完一起交回。
+    /// 走查（12-25）：一次问两题，CuePad 里答不了。逐题问，能选几项的选好几项一起交，都答完一起交回。
     @Test func severalQuestionsAtOnceAreAnsweredOneByOne() async throws {
         try await ClaudeTestbed.run { testbed in
             try testbed.startConnected()
@@ -104,8 +104,8 @@ extension RealClaudeHostTests {
             try await testbed.bridge.answer(.option("Chinese"), to: try #require(first.promptID), in: id)
             try await eventually("接着问第二题") { testbed.bridge.session(id: id)?.question?.text.contains("Which extras?") == true }
             let second = try #require(testbed.bridge.session(id: id)?.question)
-            #expect(second.kind == .known(.text))
-            try await testbed.bridge.answer(.text("Images, Tables"), to: try #require(second.promptID), in: id)
+            #expect(second.kind == .known(.select) && second.multiple == true && second.options == ["Images", "Tables"])
+            try await testbed.bridge.answer(.options(["Images", "Tables"]), to: try #require(second.promptID), in: id)
             try await eventually("两个答案都拿到，歇下") { testbed.bridge.session(id: id)?.state == .settled }
             try await testbed.waitForDraftLanded(id)
             let reply = try testbed.transcript(testbed.bridge.session(id: id)?.sessionFile).recap.lastReply ?? ""

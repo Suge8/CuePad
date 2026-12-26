@@ -163,7 +163,7 @@ extension DebugScene {
         guard let task = tasks.first(where: { $0.piSessionID == nil && !parents.contains($0.id) }) else { return nil }
         let token = UUID().uuidString
         let request = try await store.requestLaunch(
-            LaunchRequest(project: task.projectID, prompt: task.body, token: token), title: task.heading, on: "demo-mac", card: task.id, cue: true)
+            LaunchRequest(project: task.projectID, prompt: nil, token: token), title: task.heading, on: "demo-mac", card: task.id, cue: true)
         try await Task.sleep(for: .seconds(0.8))
         let session = "launched-\(token.prefix(8))"
         try await launcher.update(sessionID: session, state: .thinking, title: task.heading, directory: "demo", projectID: task.projectID, launchToken: token)

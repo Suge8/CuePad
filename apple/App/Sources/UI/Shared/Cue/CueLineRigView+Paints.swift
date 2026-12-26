@@ -86,9 +86,7 @@ extension CueLineRigView {
         func flow(_ gradient: CAGradientLayer, _ beat: CueBeat, since: Double) {
             guard let colors = flows[beat]?.around, let lap = CueLine.ringLap(beat) else { return }
             let n = Self.stops, step = lap < 0 ? n - 1 : 1
-            let flow = CAKeyframeAnimation(keyPath: "colors")
-            flow.values = (0...n).map { k in (0...n).map { colors[($0 + k * step) % n] } }
-            flow.duration = abs(lap)
+            let flow = CAKeyframeAnimation.steps("colors", (0..<n).map { k in (0...n).map { colors[($0 + k * step) % n] } }, over: abs(lap))
             flow.repeatCount = .infinity
             flow.isRemovedOnCompletion = false
             flow.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)

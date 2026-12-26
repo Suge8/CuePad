@@ -110,13 +110,14 @@ private struct Observing<T: Sendable & Equatable, ID: Equatable>: ViewModifier {
     private func follow(_ updates: AsyncThrowingStream<T, any Error>) async {
         do {
             for try await next in updates {
+                // 读好了、还在等主线程时换了 `id`：这一份是上一个 `id` 的，写上去的话接着来的那一路读出的与它的起点一样，不会再改回来
+                guard !Task.isCancelled else { return }
                 if let animation { withAnimation(animation) { value = next } } else { value = next }
                 DebugHooks.observed(next)
                 if !active { return }
             }
-        } catch is CancellationError {
-        } catch {
+        } catch where !Task.isCancelled {
             onError(error)
-        }
+        } catch {}
     }
 }

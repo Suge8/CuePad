@@ -44,6 +44,38 @@ struct RealGrokTests {
         }
     }
 
+    /// 做的每一步照别家一样显示：跑了什么命令、读改了哪个文件，不是 Grok 自己的工具名；放预览的那一步不列
+    @Test func itsStepsShowTheCommandAndTheFiles() async throws {
+        try await withGrokRig { rig in
+            let file = rig.work.appending(path: "a.txt")
+            try "one\ntwo\n".write(to: file, atomically: true, encoding: .utf8)
+            let steps: [FakeReply] = [
+                .call("run_terminal_command", ["command": "echo hello", "description": "greet"]),
+                .call("read_file", ["target_file": file.path]),
+                .call("grep", ["pattern": "two", "path": rig.work.path]),
+                .call("search_replace", ["file_path": file.path, "old_string": "two", "new_string": "2\n3"]),
+                .call("run_terminal_command", ["command": "\(PiProcess.cuepad.path) show missing.md", "description": "preview"]),
+            ]
+            rig.model.on({ !$0.tools.isEmpty && $0.prompt.contains("STEPS") }) { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
+            let log = ChangeLog(rig.bridge)
+            let id = try await rig.open("token-steps")
+            try await rig.bridge.send(SessionMessage(text: "STEPS"), to: id)
+            try await eventually("做完、落盘") {
+                if let asked = rig.bridge.session(id: id)?.question?.promptID { try await rig.bridge.answer(.confirmed(true), to: asked, in: id) }
+                return rig.replied("DONE", in: id)
+            }
+
+            let session = try #require(rig.bridge.session(id: id))
+            let items = try #require(try rig.transcript(session).messages.last?.tools?.items)
+            #expect(items.map(\.kind) == [.command, .read, .search, .edit], "\(items)")
+            #expect(items.map(\.target) == ["echo hello", "a.txt", "two", "a.txt"], "\(items)")
+            #expect(items.last?.added == 2 && items.last?.removed == 1)
+            let running = log.details.compactMap(\.self).map { $0.components(separatedBy: SessionState.detailSeparator) }
+            #expect(running.contains { Tools.Kind(tool: $0[0]) == .command && $0.last == "echo hello" }, "\(running)")
+            #expect(running.contains { Tools.Kind(tool: $0[0]) == .read && $0.last == "a.txt" }, "\(running)")
+        }
+    }
+
     @Test func aRunningTurnIsAborted() async throws {
         try await withGrokRig { rig in
             let gate = rig.model.gate()

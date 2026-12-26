@@ -70,6 +70,101 @@ struct SessionNoticeTests {
         #expect(tracker.alerts(for: try await live(), cue: nil, since: active).map(\.kind) == [.settled])
     }
 
+    // MARK: 早就停下的不当成新的一停
+
+    @Test func 歇着时压缩完又歇下_不算新一轮_不提示也不推_又做完一轮照常提示() async throws {
+        let recorder = recorder()
+        var tracker = SessionAlertTracker()
+        func alerts() async throws -> [AlertKind] {
+            let live = try await live()
+            return tracker.alerts(for: live, cue: nil).map(\.kind)
+        }
+        try await answered("s1", by: recorder)
+        #expect(try await alerts().isEmpty)
+        let settled = try #require(try await store.sessionState("s1"))
+
+        await nextMillisecond()
+        try await recorder.update(sessionID: "s1", state: .compacting)
+        #expect(try await alerts().isEmpty)
+        try await recorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: settled.stateSince, busySince: nil))
+        #expect(try await alerts().isEmpty)
+        #expect(try await store.sessionState("s1")?.notify == nil)
+
+        await nextMillisecond()
+        try await answered("s1", by: recorder)
+        #expect(try await alerts() == [.settled], "两次读取之间开工又做完的一轮也认得出")
+    }
+
+    private func cueOnDuty() async throws {
+        _ = try await store.updateCueProfile {
+            $0.hostID = "mac"
+            $0.enabledAt = .now
+        }
+        try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
+    }
+
+    private func answered(_ session: String, by recorder: StateRecorder) async throws {
+        try await recorder.update(sessionID: session, state: .thinking, title: session, turnStartedAt: .now)
+        try await recorder.update(sessionID: session, state: .settled)
+        try await store.writeTranscript(SessionTranscript(sessionID: session, messages: [], recap: Recap(lastPrompt: "修首页", lastReply: "修好了", answeredAt: .now)))
+    }
+
+    @Test func Cue值班时_改成自己来_Cue才上岗_都不把早停下的会话再提示一遍() async throws {
+        let recorder = StateRecorder(store: store, hostID: "mac", bootID: TestBoot.id)
+        var tracker = SessionAlertTracker()
+        func alerts() async throws -> [String] {
+            let live = try await live()
+            return tracker.alerts(for: live, cue: app.services.sessionFeed.cue).map(\.name.title)
+        }
+        try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
+        try await answered("早停下的", by: recorder)
+        #expect(try await alerts().isEmpty, "第一次读到只记基线")
+        try await cueOnDuty()
+        #expect(try await alerts().isEmpty, "Cue 上岗，不是它又停了一次")
+
+        try await store.setTier(.push, of: "早停下的")
+        #expect(try await alerts().isEmpty)
+        try await store.setTier(.yours, of: "早停下的")
+        #expect(try await alerts().isEmpty, "改档位，不是它又停了一次")
+
+        try await answered("早停下的", by: recorder)
+        #expect(try await alerts() == ["早停下的"], "又停了一次照常提示")
+        #expect(try await alerts().isEmpty)
+
+        try await store.setTier(.push, of: "早停下的")
+        #expect(try await alerts().isEmpty)
+        try await store.leaveToYou("早停下的")
+        #expect(try await alerts() == ["早停下的"], "Cue 亲手留给他的照常提示")
+    }
+
+    #if os(macOS)
+    @Test func 改成自己来不往手机推_Cue留给他的照推() async throws {
+        let recorder = StateRecorder(store: store, hostID: app.services.hostID, bootID: TestBoot.id)
+        try await cueOnDuty()
+        try await store.recordMacPresence(host: app.services.hostID, bootID: TestBoot.id) { true }
+        for session in ["改档位的", "留给他的", "他自己来的"] { try await recorder.update(sessionID: session, state: .thinking, title: session, turnStartedAt: .now) }
+        for session in ["改档位的", "留给他的"] {
+            try await store.setTier(.push, of: session)
+            try await answered(session, by: recorder)
+        }
+        func flags() async throws -> [String: String?] {
+            Dictionary(uniqueKeysWithValues: try await store.allSessionStates().map { ($0.sessionID, $0.notify?.rawValue) })
+        }
+        app.services.startSessionFeed()
+        app.services.startAlerts()
+        await quietPeriod(.milliseconds(300))
+
+        try await store.setTier(.yours, of: "改档位的")
+        await quietPeriod(.milliseconds(300))
+        try await answered("他自己来的", by: recorder)
+        try await store.leaveToYou("留给他的")
+        try await eventually("该推的两条都记上") { try await flags().filter { $0.value == "awaitsReply" }.count >= 2 }
+        await quietPeriod(.milliseconds(300))
+        let flagged = try await flags()
+        #expect(flagged == ["改档位的": nil, "留给他的": "awaitsReply", "他自己来的": "awaitsReply"])
+    }
+    #endif
+
     #if os(iOS)
     // MARK: 正看着
 

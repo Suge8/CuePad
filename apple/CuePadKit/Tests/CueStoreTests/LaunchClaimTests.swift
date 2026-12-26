@@ -36,7 +36,7 @@ import Testing
     ) { _, _ in .succeeded }
     try await executor.start()
     let launch = try await store.requestLaunch(
-      LaunchRequest(project: project.id, prompt: idea.body, token: "t-late"), title: "圆桌", on: "mac-a", card: idea.id)
+      LaunchRequest(project: project.id, prompt: nil, token: "t-late"), title: "圆桌", on: "mac-a", card: idea.id)
     let plain = try await store.requestDelivery("别的", to: SendTarget(kind: .piSession, name: "notes", ref: "s2"), on: "mac-a", mode: .quota)
     _ = try await eventually(store, { try $0.deliveryRequests().filter { $0.status == .known(.succeeded) }.count }) { $0 == 2 }
 

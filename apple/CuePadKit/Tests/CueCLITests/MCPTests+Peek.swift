@@ -74,14 +74,15 @@ extension MCPTests {
     }
   }
 
-  @Test func theBoardShowsTheStepLastWorkedOn() async throws {
+  @Test func theBoardShowsAndCueSpeaksToTheStepLastWorkedOn() async throws {
     let sandbox = try Fixture()
     let store = sandbox.store
     let task = try await store.createTask("加语言参数")
     let first = try await store.createTask("加 --lang", under: task.id), second = try await store.createTask("写 README", under: task.id)
     try await store.linkCard(first.id, toSession: "s1")
     try await store.linkCard(second.id, toSession: "s2")
-    let recorder = StateRecorder(store: store, hostID: "mac-a")
+    try await store.updateCueProfile { $0.hostID = "mac-a"; $0.enabledAt = .now }
+    let recorder = try await store.runtimeRecorder(on: "mac-a", boot: UUID().uuidString)
     for session in ["s1", "s2"] { try await recorder.update(sessionID: session, state: .settled) }
     try await Server.run(library: sandbox.directory) { server in
       func shown(_ step: Card) async throws -> Bool { try await server.call("task", ["action": "peek"]).contains("· \(step.heading) ›") }
@@ -96,6 +97,8 @@ extension MCPTests {
       try finish(first, atMinute: 0)
       try finish(second, atMinute: 1)
       #expect(try await shown(second))
+      try await server.call("task", ["action": "say", "task": task.id.uuidString, "text": "补一句说明"])
+      #expect(try await store.deliveryRequests().filter { $0.mode == .known(.send) }.map(\.target.ref) == ["s2"])
       try finish(first, atMinute: 2)
       #expect(try await shown(first))
     }

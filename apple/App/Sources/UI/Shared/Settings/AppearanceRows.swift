@@ -61,26 +61,26 @@ private struct ThemePreviews: View {
         }
     }
 
-    /// 一扇小窗口：侧栏、页面底上一张纸与两道字。
+    /// 一扇小窗口：铺满的天，会话条那一条蒙着雾，浮在上面的一块与它里面的一张纸、两道字。
     private struct Window: View {
         let palette: Palette
 
         var body: some View {
             GeometryReader { box in
                 let w = box.size.width, h = box.size.height
-                HStack(spacing: 0) {
-                    palette.sidebar.frame(width: w * 0.26)
-                    ZStack(alignment: .topLeading) {
-                        palette.desk
-                        VStack(alignment: .leading, spacing: h * 0.08) {
-                            Capsule().fill(palette.ink).frame(width: w * 0.3, height: h * 0.08)
-                            RoundedRectangle(cornerRadius: Radius.chip).fill(palette.paper)
-                                .overlay(alignment: .topLeading) {
-                                    Capsule().fill(palette.ink3).frame(width: w * 0.24, height: h * 0.06).padding(h * 0.08)
-                                }
+                VStack(alignment: .leading, spacing: h * 0.08) {
+                    Capsule().fill(palette.ink).frame(width: w * 0.26, height: h * 0.08)
+                    RoundedRectangle(cornerRadius: Radius.chip).fill(palette.paper)
+                        .overlay(alignment: .topLeading) {
+                            Capsule().fill(palette.ink3).frame(width: w * 0.2, height: h * 0.06).padding(h * 0.08)
                         }
-                        .padding(h * 0.12)
-                    }
+                }
+                .padding(h * 0.11)
+                .background(palette.desk, in: .rect(cornerRadius: Radius.chip))
+                .padding([.vertical, .trailing], h * 0.07).padding(.leading, w * 0.27)
+                .background(alignment: .leading) { palette.skyVeil.frame(width: w * 0.27) }
+                .background(alignment: .bottomTrailing) {
+                    Image(decorative: CueSky.period(dark: palette.dark).windowAsset).resizable().scaledToFill().frame(width: w, height: h, alignment: .bottomTrailing)
                 }
             }
         }

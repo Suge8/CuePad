@@ -44,7 +44,7 @@ extension TokenSheet {
         ("quotaNumber", Typography.quotaNumber), ("quotaReading", Typography.quotaReading),
         ("toolbarLabel", Typography.toolbarLabel), ("toolbarTitle", Typography.toolbarTitle),
         ("toolbarTitlePaired", Typography.toolbarTitlePaired), ("toolbarSubtitle", Typography.toolbarSubtitle),
-        ("laneTitle", Typography.laneTitle),
+        ("laneTitle", Typography.laneTitle), ("ask", Typography.ask), ("great", Typography.great),
         ("diff", Typography.diff()), ("diffStrong", Typography.diffStrong()),
         ("documentTitle", Typography.documentTitle), ("documentHeading", Typography.documentHeading),
     ] + platformFonts

@@ -6,7 +6,7 @@ import Testing
 
 @testable import CueSync
 
-@Suite(.serialized) struct AccountCheckTests {
+@Suite struct AccountCheckTests {
   let fixture = try! Fixture()
   let cloud = ScriptedCloud()
   let accountChanges = NotificationCenter()
@@ -152,6 +152,169 @@ import Testing
     await sync.stop()
   }
 
+  @Test func 换了账号又登回原来的_不用重启就接着同步() async throws {
+    let sync = try await connected()
+    await cloud.script(name: { _ in "B" })
+    changeAccount()
+    try await eventually("停下等你决定") { await sync.coordinator.status == .needsDecision(.accountSwitched) }
+    let card = try await store.createCard(body: "停着时记的")
+
+    await cloud.script()
+    changeAccount()
+    try await eventually("登回来就传出") { await cloud.inner.saved.contains(name(card)) }
+    try await eventually("回到已同步") { await sync.coordinator.state.status == .idle }
+    await sync.stop()
+  }
+
+  /// 系统已换到 B、通知还没到时发出的上传与拉取落在 B，登回原来的之后答复才到：不能记到原账号头上。
+  @Test func 落到另一个账号的上传与拉取_登回来后答复才到_没传过的照样传给原账号_别人的不并进本机() async throws {
+    let sync = try await connected()
+    #expect(try await sync.syncNow().caughtUp)
+    await sync.push()
+    await cloud.inner.signIn("B")
+    let other = try Fixture(host: "other")
+    let theirs = CloudSync(store: other.store) { [cloud] in cloud.inner }
+    await theirs.start()
+    let foreign = try await other.store.createCard(body: "B 的")
+    #expect(await theirs.send(recordNames: [name(foreign)]))
+    await theirs.stop()
+
+    let replies = Latch()
+    await cloud.script(reply: { await replies.wait() })
+    let pulling = Task { try await sync.syncNow() }
+    try await eventually("拉到 B 的，答复在路上") { await cloud.pullCalls >= 1 }
+    let card = try await store.createCard(body: "没传过的")
+    try await eventually("落进 B，答复在路上") { await cloud.inner.saved.contains(name(card)) }
+    changeAccount()
+    try await eventually("停下等你决定") { await sync.coordinator.status == .needsDecision(.accountSwitched) }
+    await cloud.inner.signIn("simulated")
+    changeAccount()
+    try await eventually("登回来") { await sync.coordinator.canSync }
+    replies.open()
+    _ = await pulling.result
+
+    #expect(try await sync.syncNow().caughtUp)
+    #expect(try await store.card(foreign.id) == nil, "B 的内容并进了本机")
+    try await eventually("传给原账号") { try await cloud.inner.records([sync.coordinator.recordID(name(card))]).count == 1 }
+    await sync.stop()
+  }
+
+  @Test func 系统说账号变了_认好还是原来的_当场拉一次() async throws {
+    let sync = try await connected()
+    #expect(try await sync.syncNow().caughtUp)
+    await cloud.script()
+    changeAccount()
+    try await eventually("没人再叫也拉了") { await cloud.pullCalls >= 1 }
+    await sync.stop()
+  }
+
+  /// 账号登着、请求却一直回没登录：再认一次说能用，不能就此当场再拉（又回同样的错，没完没了），按退避隔开；这期间如实说 iCloud 不可用，好了自己恢复。
+  @Test func 登着而请求一直回没登录_按退避再试不连着打_好了自己恢复() async throws {
+    let sync = try await connected()
+    let card = try await store.createCard(body: "先传完，之后没有要传的")
+    #expect(await sync.send(recordNames: [name(card)]))
+    await cloud.script(pull: { _ in throw CKError(.notAuthenticated) })
+    await #expect(throws: CKError.self) { try await sync.syncNow() }
+    try await eventually("再认过一次") { await cloud.statusCalls >= 1 }
+    await quietPeriod(.seconds(2.5))
+    let (pulls, checks) = (await cloud.pullCalls, await cloud.statusCalls)
+    #expect(pulls <= 3, "拉了 \(pulls) 次")
+    #expect(checks <= pulls, "认了 \(checks) 次")
+    #expect(await sync.coordinator.state.status == .accountUnconfirmed)
+
+    await cloud.script()
+    try await eventually("没人再叫也自己恢复") { await sync.coordinator.state.status == .idle }
+    await sync.stop()
+  }
+
+  /// 只收不发的设备：每次短暂失效都自己恢复，恢复过就从头数退避，不越等越久。
+  @Test(arguments: [CKError.Code.notAuthenticated, .accountTemporarilyUnavailable])
+  func 拉取几次短暂碰到账号不可用_没人再叫也自己恢复_不越等越久(code: CKError.Code) async throws {
+    let sync = try await connected()
+    await sync.push()
+    for round in 1...3 {
+      await cloud.script(pull: { n in if n == 1 { throw CKError(code) } })
+      await #expect(throws: CKError.self) { try await sync.syncNow() }
+      let retry = try #require(await sync.parts?.puller.retry)
+      #expect(retry.at - .now <= .seconds(2), "第 \(round) 次")
+      try await eventually("自己恢复") { await sync.coordinator.state.status == .idle }
+    }
+    await sync.stop()
+  }
+
+  @Test func 上传一直碰到账号不可用而拉取一直成功_上传照样越隔越久() async throws {
+    let sync = try await connected()
+    await sync.push()
+    let uploads = Mutex(0)
+    await cloud.inner.inject(pageSize: .max) { request in
+      guard case .upload = request else { return nil }
+      uploads.withLock { $0 += 1 }
+      return .refused(CKError(.accountTemporarilyUnavailable))
+    }
+    _ = try await store.createCard(body: "一直传不上")
+    for _ in 0..<20 {
+      await quietPeriod(.seconds(1))
+      _ = try? await sync.syncNow()
+    }
+    let count = uploads.withLock { $0 }
+    #expect((2...7).contains(count), "20 秒传了 \(count) 次")
+    await sync.stop()
+  }
+
+  @Test func 上传一直回没登录_你重新验证了账号_当场传出不等剩下的退避() async throws {
+    let sync = try await connected()
+    await sync.push()
+    await cloud.inner.inject(pageSize: .max) { request in if case .upload = request { .refused(CKError(.notAuthenticated)) } else { nil } }
+    for _ in 0..<10 { await sync.coordinator.advanceBackoff() }
+    let card = try await store.createCard(body: "验证之前记的")
+    try await eventually("因请求失败再认过一次") { await cloud.nameCalls == 1 }
+    #expect(await !sync.coordinator.admits(.upload(urgent: true)), "仍按住")
+
+    await cloud.inner.inject(pageSize: .max) { _ in nil }
+    let began = ContinuousClock.now
+    changeAccount()
+    try await eventually("传出") { await cloud.inner.saved.contains(name(card)) }
+    #expect(ContinuousClock.now - began < .seconds(100), "剩下的退避至少 150 秒")
+    await sync.stop()
+  }
+
+  @Test func 重新验证后还在认_旧的拉取失败晚到另起一次认_上传照样当场放行() async throws {
+    let sync = try await connected()
+    #expect(try await sync.syncNow().caughtUp)
+    await sync.push()
+    await cloud.inner.inject(pageSize: .max) { request in if case .upload = request { .refused(CKError(.notAuthenticated)) } else { nil } }
+    for _ in 0..<10 { await sync.coordinator.advanceBackoff() }
+    let card = try await store.createCard(body: "验证之前记的")
+    try await eventually("按住，也因请求失败再认完了") {
+      let checked = await cloud.nameCalls >= 1, checking = await sync.running?.checking != nil
+      return await !sync.coordinator.admits(.upload(urgent: true)) && checked && !checking
+    }
+    await cloud.inner.inject(pageSize: .max) { _ in nil }
+
+    let late = Latch(), answered = Promise<Void>()
+    await cloud.script(
+      name: { n in
+        if n == 1 { try await answered.value() }
+        return "simulated"
+      }, pull: { _ in
+        await late.wait()
+        throw CKError(.notAuthenticated)
+      })
+    let pulling = Task { try await sync.syncNow() }
+    try await eventually("在拉") { await cloud.pullCalls >= 1 }
+    let began = ContinuousClock.now
+    changeAccount()
+    try await eventually("在认") { await cloud.nameCalls == 1 }
+    late.open()
+    _ = await pulling.result
+    try await eventually("另起了一次认") { await cloud.nameCalls == 2 }
+    answered.resolve(.success(()))
+    await cloud.script()
+    try await eventually("传出") { await cloud.inner.saved.contains(name(card)) }
+    #expect(ContinuousClock.now - began < .seconds(100), "剩下的退避至少 150 秒")
+    await sync.stop()
+  }
+
   @Test func 停在要你决定时_立即同步不再认账号() async throws {
     await rememberAccount()
     await cloud.script(name: { _ in "B" })
@@ -204,11 +367,24 @@ import Testing
   private func name(_ card: Card) -> String { card.id.uuidString.lowercased() }
 }
 
+extension SyncCoordinator {
+  fileprivate func advanceBackoff() { _ = backoff.next() }
+}
+
 extension CloudSync {
   fileprivate func recheckNow() async {
     guard let generation = running?.generation else { return }
     recheck(generation)
     _ = await running?.checking?.value
+  }
+}
+
+/// 打开之前都等着，几路请求一起等也行（`Promise` 只容一个）；被取消就不等了。
+private final class Latch: Sendable {
+  private let opened = Atomic(false)
+  func open() { opened.store(true, ordering: .relaxed) }
+  func wait() async {
+    while !opened.load(ordering: .relaxed), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
   }
 }
 
@@ -233,6 +409,8 @@ actor ScriptedCloud: SimulatedCloudWrapper {
   private var name: (@Sendable (Int) async throws -> String)?
   /// 拉取的请求（拉变更、按名取记录）先过它（第几次），过了照替身回
   private var pull: (@Sendable (Int) async throws -> Void)?
+  /// 上传与拉变更在服务器上落定之后、答复回来之前过它
+  private var reply: (@Sendable () async -> Void)?
 
   init() {
     let floor = CKRecord(recordType: PeerFloor.recordType, recordID: PeerFloor(zoneID: CloudSync.zoneID).id)
@@ -242,9 +420,9 @@ actor ScriptedCloud: SimulatedCloudWrapper {
 
   func script(
     status: (@Sendable (Int) async throws -> CKAccountStatus)? = nil, name: (@Sendable (Int) async throws -> String)? = nil,
-    pull: (@Sendable (Int) async throws -> Void)? = nil
+    pull: (@Sendable (Int) async throws -> Void)? = nil, reply: (@Sendable () async -> Void)? = nil
   ) {
-    (self.status, self.name, self.pull, statusCalls, nameCalls, pullCalls) = (status, name, pull, 0, 0, 0)
+    (self.status, self.name, self.pull, self.reply, statusCalls, nameCalls, pullCalls) = (status, name, pull, reply, 0, 0, 0)
   }
 
   func accountStatus() async throws -> CKAccountStatus {
@@ -263,7 +441,14 @@ actor ScriptedCloud: SimulatedCloudWrapper {
 
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
     try await pulling()
-    return try await inner.changes(since: token, keys: keys)
+    let batch = try await inner.changes(since: token, keys: keys)
+    await reply?()
+    return batch
+  }
+  func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
+    let sent = await inner.upload(saving: saving, deleting: deleting)
+    await reply?()
+    return sent
   }
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
     try await pulling()

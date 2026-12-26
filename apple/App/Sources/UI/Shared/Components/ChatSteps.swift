@@ -2,16 +2,16 @@ import SwiftUI
 
 /// 对话右下角的两步：↑ 回到上一条你说的，↓ 回到最新。
 /// 停在最新处时只有 ↑、就在角上；离开后 ↓ 从它底下长出来，↑ 让到上面一格，之后不再动、可以连着点。
+/// 最新处底下还有一面时（`below`，Cue 页举着的那几件），停在最新处 ↓ 也在，点了去那一面。
 struct ChatSteps<Key: Equatable>: View {
     let place: ChatPlace
     let ids: [UUID]
     let mine: Set<UUID>
     let followKey: Key
     let reading: ChatReading
+    let below: (() -> Void)?
     @Binding var follow: ChatFollow
     @State private var leftAt: Key?
-    @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
     @Environment(\.chatBottomInset) private var bottomInset
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -23,37 +23,27 @@ struct ChatSteps<Key: Equatable>: View {
     private var unseen: Bool { leftAt.map { $0 != followKey } ?? false }
 
     var body: some View {
-        let previous = previous, away = follow.away
+        let previous = previous, away = follow.away, down = away || below != nil
         ZStack {
-            if previous != nil || away {
+            if previous != nil || down {
                 VStack(spacing: 0) {
-                    if previous != nil {
-                        button(.previous)
-                    }
-                    if away {
-                        button(.latest)
-                    }
+                    if previous != nil { button(.previous, label: ChatStep.previous.title) }
+                    if down { button(.latest, label: !away ? "看要你定的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
                 }
-                // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
-                .accessibilityElement(children: .contain)
-                .glass(in: .capsule, interactive: true, ink: .clear)
+                .chatSteps(bottom: bottomInset)
                 .transition(Motion.pop(reduceMotion: reduceMotion))
             }
         }
-        .padding(FloatingGlyph.margin)
-        .padding(.trailing, FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottomInset)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: Shown(up: previous != nil, down: away))
+        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
         .onChange(of: follow.atNewest) { _, atNewest in leftAt = atNewest ? nil : followKey }
-        .onChange(of: workspace.chatStep) { _, request in
-            if let request, request.place == place { take(request.step) }
-        }
+        .onChatStep(at: place, take)
     }
 
     private func take(_ step: ChatStep) {
         switch step {
         case .previous: if let previous { follow.seek(previous, landing: .step) }
-        case .latest: follow.jumpToNewest()
+        case .latest: if follow.away { follow.jumpToNewest() } else { below?() }
         }
     }
 
@@ -62,22 +52,83 @@ struct ChatSteps<Key: Equatable>: View {
         let down: Bool
     }
 
-    private func button(_ step: ChatStep) -> some View {
-        Button { take(step) } label: {
+    private func button(_ step: ChatStep, label: LocalizedStringResource) -> some View {
+        ChatStepButton(step: step, label: label, dot: step == .latest && unseen) { take(step) }.transition(Motion.appear(reduceMotion: reduceMotion))
+    }
+}
+
+/// 右下角那颗玻璃胶囊里的一步。
+struct ChatStepButton: View {
+    let step: ChatStep
+    let label: LocalizedStringResource
+    let dot: Bool
+    let action: () -> Void
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
             Image(step.icon).font(Glyph.controlBold).foregroundStyle(palette.ink)
                 .padding(Spacing.tight)
                 .cornerDot {
-                    if step == .latest, unseen { StatusDot(color: palette.ink).transition(Motion.pop(reduceMotion: reduceMotion)) }
+                    if dot { StatusDot(color: palette.ink).transition(Motion.pop(reduceMotion: reduceMotion)) }
                 }
                 .frame(width: FloatingGlyph.face, height: FloatingGlyph.face)
                 .contentShape(.rect.inset(by: -FloatingGlyph.margin))
         }
         .buttonStyle(PressStyle(.button))
-        .accessibilityLabel(Text(step == .latest && unseen ? "回到最新，有新内容" : step.title))
+        .accessibilityLabel(Text(label))
         #if os(macOS)
-        .help(Text("\(String(localized: step.title))（\(step.symbols)）"))
+        .help(Text("\(String(localized: label))（\(step.symbols)）"))
         #endif
-        .transition(Motion.appear(reduceMotion: reduceMotion))
+    }
+}
+
+extension View {
+    /// 那一两步待的地方：右下角，回复框上方。
+    func chatSteps(bottom: CGFloat) -> some View {
+        // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
+        accessibilityElement(children: .contain)
+            .glass(in: .capsule, interactive: true, ink: .clear)
+            .padding(FloatingGlyph.margin)
+            .padding(.trailing, FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottom)
+    }
+
+    /// 这一处对话的键盘走一步（`Workspace.stepChat`）。
+    func onChatStep(at place: ChatPlace, _ take: @escaping (ChatStep) -> Void) -> some View { modifier(KeyedStep(place: place, take: take)) }
+
+    /// 滚到头了手指还往外拉：拉过一截就去那一头外面的另一面。只认手指按着的，惯性撞到头的不算。
+    func pulledPast(_ edge: VerticalEdge, _ action: (() -> Void)?) -> some View { modifier(PulledPast(edge: edge, action: action)) }
+}
+
+private struct KeyedStep: ViewModifier {
+    let place: ChatPlace
+    let take: (ChatStep) -> Void
+    @Environment(Workspace.self) private var workspace
+
+    func body(content: Content) -> some View {
+        content.onChange(of: workspace.chatStep) { _, request in
+            if let request, request.place == place { take(request.step) }
+        }
+    }
+}
+
+private struct PulledPast: ViewModifier {
+    let edge: VerticalEdge
+    let action: (() -> Void)?
+    @State private var held = false
+
+    private static let reach: CGFloat = 56
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollPhaseChange { _, phase in held = phase == .interacting }
+            .onScrollGeometryChange(for: Bool.self) { [edge] geometry in
+                let read = geometry.contentOffset.y + geometry.contentInsets.top
+                return (edge == .top ? -read : read - max(0, geometry.contentSize.height - geometry.containerSize.height)) > Self.reach
+            } action: { _, past in
+                if past, held { action?() }
+            }
     }
 }
 

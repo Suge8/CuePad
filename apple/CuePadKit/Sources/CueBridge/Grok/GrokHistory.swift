@@ -59,8 +59,8 @@ enum GrokHistory {
             if let text = update["content"]?["text"]?.string { cp.spoke(text, entry) }
         case "tool_call":
             guard let id = update["toolCallId"]?.string else { return }
-            let name = update["_meta"]?["x.ai/tool"]?["name"]?.string ?? update["title"]?.string ?? "tool"
-            let arguments = (update["rawInput"]?.data).flatMap { try? JSONDecoder().decode(ToolArguments.self, from: $0) } ?? ToolArguments()
+            let (name, input) = GrokDialect().step(update)
+            let arguments = (try? JSONDecoder().decode(ToolArguments.self, from: input.data)) ?? ToolArguments()
             cp.toolStarted(id: id, name: name, arguments: arguments)
             try settled(update, into: &cp, transcript: transcript)
         case "tool_call_update":

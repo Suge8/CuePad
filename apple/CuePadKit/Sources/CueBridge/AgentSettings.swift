@@ -8,7 +8,7 @@ enum AgentSettings {
         return path.reduce(Optional(root)) { ($0 as? [String: Any])?[$1] }
     }
 
-    static func tomlInt(_ url: URL, table: String?, key: String) -> Int? {
+    static func tomlInt(_ url: URL, table: String, key: String) -> Int? {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         var current: String?
         var closing: String?
@@ -25,7 +25,7 @@ enum AgentSettings {
             guard let (left, right) = pair(line) else { continue }
             closing = ["\"\"\"", "'''"].first { right.hasPrefix($0) && !right.dropFirst(3).contains($0) }
             if current == table, left == key { return int(right) }
-            guard current == nil, let table else { continue }
+            guard current == nil else { continue }
             if left == "\(table).\(key)" { return int(right) }
             if left == table, right.hasPrefix("{") {
                 let fields = right.trimmingCharacters(in: CharacterSet(charactersIn: "{} ")).split(separator: ",")

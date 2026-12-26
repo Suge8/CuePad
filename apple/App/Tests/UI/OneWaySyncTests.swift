@@ -1,4 +1,4 @@
-#if os(macOS)
+#if os(iOS)
 import CloudKit
 import CueStore
 @testable import CueSync
@@ -20,6 +20,7 @@ struct OneWaySyncTests {
         private var pullError: CKError?
         private var down = false
         private var stalled = false
+        private var pullsStalled = false
 
         init(_ inner: SimulatedCloud) { self.inner = inner }
 
@@ -28,8 +29,10 @@ struct OneWaySyncTests {
         func failPulls(_ error: CKError) { pullError = error }
         func setDown(_ down: Bool) { self.down = down }
         func setStalled(_ stalled: Bool) { self.stalled = stalled }
+        func setPullsStalled(_ stalled: Bool) { pullsStalled = stalled }
 
         func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
+            while pullsStalled { try await Task.sleep(for: .milliseconds(20)) }
             if down { throw CKError(.networkFailure) }
             if let pullError { throw pullError }
             return try await inner.changes(since: token, keys: keys)
@@ -64,6 +67,8 @@ struct OneWaySyncTests {
         workspace = Workspace(services: app.services)
         mac = try Fixture(host: "mac-b")
         macSync = CloudSync(store: mac.store) { cloud }
+        let workspace = workspace, services = app.services!
+        following = Task { await workspace.followCue() }
 
         _ = try await mac.store.recordMacAgents(host: "mac-b", name: "Studio", [MacAgent(kind: .pi, model: nil, models: [])])
         try await mac.store.recordMacPresence(host: "mac-b", bootID: TestBoot.id) { true }
@@ -71,14 +76,11 @@ struct OneWaySyncTests {
             $0.hostID = "mac-b"
             $0.enabledAt = .now
         }
-        try await mac.store.runtimeRecorder(on: "mac-b", boot: TestBoot.id, minInterval: .zero, timing: .system)
-            .update(sessionID: "atlas", state: .settled, title: "atlas", hosted: true)
+        try await runs("atlas", .settled)
         await macSync.start()
         try await macSync.syncNow()
         await macSync.push()
 
-        let workspace = workspace, services = app.services!
-        following = Task { await workspace.followCue() }
         services.startSync()
         services.startSpeechClock()
         services.startSessionFeed()
@@ -86,6 +88,11 @@ struct OneWaySyncTests {
             await services.syncing.syncNow()
             return workspace.cue.hostID == "mac-b" && services.syncing.state.status == .idle && services.sessionFeed.live.contains { $0.state.sessionID == "atlas" }
         }
+    }
+
+    private func runs(_ session: String, _ state: WorkState) async throws {
+        try await mac.store.runtimeRecorder(on: "mac-b", boot: TestBoot.id, minInterval: .zero, timing: .system)
+            .update(sessionID: session, state: state, title: session, hosted: true)
     }
 
     private func finish() async {
@@ -99,17 +106,20 @@ struct OneWaySyncTests {
         try await eventually("空间满") { services.syncing.state.status == .quotaExceeded }
     }
 
+    private func show(_ view: some View) throws -> ShownWindow {
+        try ShownWindow(view.padding(24).modifier(PaletteProvider()).environment(workspace).environment(services).environment(PanelHost()))
+    }
+
     private func reads(_ view: some View, _ what: String, until ready: (String) -> Bool) async throws {
+        let window = try show(view)
+        defer { window.close() }
         var shown = ""
         do {
             try await eventually(what) {
-                // 每次新开一扇：窗口不上屏，画过之后的转场不往下走
-                let window = try ShownWindow(view.padding(24).modifier(PaletteProvider()).environment(workspace).environment(services).environment(PanelHost()))
-                defer { window.close() }
                 shown = try window.text()
                 return ready(shown)
             }
-        } catch { Issue.record("\(what)：画着「\(shown)」") }
+        } catch { Issue.record(error, "\(what)：画着「\(shown)」") }
     }
 
     @Test func 空间满时_那台Mac关了_说它没开也不往那发_断网后说连不上() async throws {
@@ -150,6 +160,35 @@ struct OneWaySyncTests {
         await services.syncing.syncNow()
         await quietPeriod(.milliseconds(500))
         try await reads(CueStatusLine(tally: true, font: .system(size: 24)), "说连不上") { $0.contains("连不上") }
+        await finish()
+    }
+
+    @Test func 断过网又连上_拉完之前不写断开前的数() async throws {
+        try await runs("beacon", .thinking)
+        await macSync.push()
+        await services.syncing.syncNow()
+        let header = try show(CueStatusLine(tally: true, font: .system(size: 24)))
+        defer { header.close() }
+        try await eventually("写着一条在干活") { try header.text().contains("工作中") }
+
+        await line.setDown(true)
+        await services.syncing.syncNow()
+        try await eventually("说连不上") { try header.text().contains("连不上") }
+        workspace.cue.draft = ComposerDraft(text: "顺便看看登录回调")
+        await workspace.speak(to: .cue, from: Bindable(workspace.cue).draft) { $0.stored }.value
+
+        await line.setPullsStalled(true)
+        await line.setDown(false)
+        NetworkReturns.simulateReturn()
+        var shown: [String] = []
+        try await eventually("说在同步") {
+            shown.append(try header.text())
+            return shown.last?.contains("正在同步") == true
+        }
+        #expect(!shown.contains { $0.contains("工作中") }, "依次画着 \(shown)")
+
+        await line.setPullsStalled(false)
+        try await eventually("拉完再写") { try header.text().contains("工作中") }
         await finish()
     }
 

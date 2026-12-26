@@ -70,8 +70,9 @@ import Testing
   }
 
   private func pushed() async throws -> Bool {
-    let left = try #require(try await store.sessionsLeftToYou().first { $0.sessionID == "helper" })
-    return try await store.flagLeftToYou(left, host: "mac") != nil
+    let stopped = try #require(try await store.sessionState("helper"))
+    #expect(try await store.cueAssignment().leftToYou(stopped), "停在他手里")
+    return try await store.flagLeftToYou(CueLeft(stopOf: stopped), host: "mac") != nil
   }
 
   @Test func 停过帮手一次_再叫它来出了错_照样提醒他() async throws {
@@ -102,6 +103,12 @@ import Testing
     let yours = stop == .waitingForUser
       ? try await store.cueWaiting().map(\.session.sessionID) : try await store.sessionsAwaitingReply().map(\.sessionID)
     #expect(yours.contains("helper"))
+  }
+
+  @Test func 帮手随任务起了同一个名字_按名字找到的是做这件事的那条() async throws {
+    _ = try await called()
+    for id in ["caller", "helper"] { try await recorder.update(sessionID: id, state: .thinking, title: "退款") }
+    #expect(try await store.sessions(matching: "退款").map(\.sessionID) == ["caller"])
   }
 
   @Test func 帮手不单独交给Cue() async throws {

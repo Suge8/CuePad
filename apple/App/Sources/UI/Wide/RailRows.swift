@@ -60,7 +60,7 @@ struct RailHome: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let cue = workspace.cue, moving = cue.now.tally.moving
+        let cue = workspace.cue, moving = cue.tally.moving
         HStack(spacing: Spacing.item) {
             tile(Text(verbatim: cue.name), selected: workspace.cueVisible) { workspace.toggleCue() } content: {
                 CueAvatar(cue.beat, size: .card, plate: false, cue: cue).relaySpot(cue: workspace.cueVisible ? nil : .entry)
@@ -79,7 +79,6 @@ struct RailHome: View {
             }
             .accessibilityValue(moving > 0 ? Text("\(moving) 工作中") : Text(verbatim: ""))
         }
-        .padding(.horizontal, RowMetrics.bleed)
     }
 
     private func tile(_ title: Text, selected: Bool, action: @escaping () -> Void, @ViewBuilder content: () -> some View) -> some View {
@@ -107,7 +106,7 @@ private struct TileSurface: ViewModifier {
         if selected {
             content.paper(cornerRadius: Radius.sheet, lifted: true)
         } else {
-            content.background(palette.fill, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
+            content.background(palette.frost, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
         }
     }
 }
@@ -269,7 +268,7 @@ private struct RailWaitingDot: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let tally = workspace.cue.now.tally
+        let tally = workspace.cue.tally
         let dot: Color? = !railHidden ? nil : tally.asks > 0 ? palette.waiting : tally.reply > 0 ? palette.ink : nil
         content
             .cornerDot {

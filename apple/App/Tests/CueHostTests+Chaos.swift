@@ -31,6 +31,7 @@ extension CueHostTests {
 
     static let chaosSeeds: UInt64 = 200
     /// 这批种子分几段、一段一条用例，各在自己的时限与库的释放检查之内：整批放一条，CI 那台三核的机器上要 80–130 秒，压着时限。
+    /// 各段依次跑（`.serialized`）：一段自己就并排着 `chaosLanes` 个值班，几段再同时跑，那台机器上一段要三百多秒。
     nonisolated static let chaosParts: UInt64 = 3
     /// 一段里并排几个值班（各自一个库、一个 Pi）：一个种子多半要重起 Pi，一个值班挨个跑约半秒一个，二百个要一分半。
     static let chaosLanes: UInt64 = 8
@@ -40,7 +41,7 @@ extension CueHostTests {
     /// 你的每句话都交出、答上且有回应、只答一次（交给大脑的话任何时候都在某一格里：在答、待重试或退回），到点的定时都做完，
     /// 你选的能用的模型没被改回过（含改回默认），选了用不了的就改回能用的、说了没换成它，只剩一个大脑进程。每个值班挨个跑分到的种子，
     /// 第一个不对的种子停下并写进失败信息。单跑一个（每个值班各跑一遍，时序各不相同）：TEST_RUNNER_CUEPAD_CUE_SEED=<种子>。
-    @Test(arguments: 0..<chaosParts)
+    @Test(.serialized, arguments: 0..<chaosParts)
     func 任一轮按种子出错_与重启换大脑自醒重试新消息交错_每次回到空闲每句话都有着落(part: UInt64) async throws {
         let single = ProcessInfo.processInfo.environment["CUEPAD_CUE_SEED"].flatMap(UInt64.init)
         let seeds = single.map { $0 % Self.chaosParts == part ? [$0] : [] } ?? Array(stride(from: part, to: Self.chaosSeeds, by: Int(Self.chaosParts)))

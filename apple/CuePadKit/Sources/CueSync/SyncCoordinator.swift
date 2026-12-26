@@ -22,6 +22,8 @@ actor SyncCoordinator {
   private var gate = AccountGate()
   nonisolated let acceptances = Broadcast<Void>()
   nonisolated let retryDue = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
+  /// 请求说账号不可用（`SyncFault.accountDoubted`）：叫 `CloudSync` 再认一次账号。
+  nonisolated let accountDoubts = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   /// 全区扫描还欠着下一页（`ZonePuller` 每次拉取只走一页，交回时叫一声）。
   nonisolated let scanOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   var backoff = Backoff()
@@ -108,8 +110,11 @@ actor SyncCoordinator {
   nonisolated var stateUpdates: AsyncStream<SyncState> { states.stream() }
 
   var canSync: Bool {
-    !stopped && gate.opens() && ![.noAccount, .accountRestricted].contains(status)
+    !stopped && gate.opens() && !signedOut
   }
+
+  /// 只由认账号写（`accountStatus`），请求的失败不改它。
+  private var signedOut: Bool { [.noAccount, .accountRestricted].contains(status) }
 
   var stopped: Bool { needsDecision != nil || status == .outdated }
 
@@ -117,22 +122,25 @@ actor SyncCoordinator {
   func setAlerts(_ alerts: AlertSubscriptionStatus) { facts.alerts = alerts }
 
   func resolve(_ resolution: SyncResolution) async throws {
-    guard needsDecision != nil else { return }
     switch resolution {
-    case .uploadLocal: try await store.resetSyncMetadata()
+    case .uploadLocal:
+      guard needsDecision != nil else { return }
+      try await store.resetSyncMetadata()
+    // 不管还等不等决定都清：确认之后账号正好换了回来，不清就成了说删了、其实没删
     case .eraseLocal: try await store.eraseContents()
     }
     restarted()
   }
 
-  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来，记过的问题与暂停都不再算。
+  /// 删除全部数据时云端已删、本机清空之后：照新装的样子重来。
   func erased() async throws {
     try await store.eraseContents()
-    facts.issues = []
     restarted()
   }
 
+  /// 换了一份云端或本机重新开始：记过的问题与暂停都是之前那份的，不再算。
   private func restarted() {
+    facts.issues = []
     unsendable = [:]
     drained = [:]
     clearHolds()
@@ -235,9 +243,12 @@ actor SyncCoordinator {
     guard !stopped, gate.admits(check) else { return }
     switch account {
     case .available:
-      if [.noAccount, .accountRestricted, .accountUnavailable, .accountUnconfirmed].contains(status) { facts.status = .starting }
-    case .noAccount: facts.status = .noAccount
-    case .restricted: facts.status = .accountRestricted
+      // 登着而请求说账号不可用：等重试成了才算好（`succeeded`），不先说成正在连接
+      if signedOut || facts.outage?.fault.accountDoubted != true && [.accountUnavailable, .accountUnconfirmed].contains(status) { facts.status = .starting }
+    case .noAccount, .restricted:
+      facts.status = account == .noAccount ? .noAccount : .accountRestricted
+      // 疑问有了答案：登上后当场接着同步
+      accountSettled()
     case .temporarilyUnavailable: facts.status = .accountUnavailable
     case .couldNotDetermine: facts.status = .accountUnconfirmed
     @unknown default: facts.status = .accountUnconfirmed
@@ -246,18 +257,27 @@ actor SyncCoordinator {
 
   /// 等着决定「区不在了」的照样认：换账号后新账号下没有这个区，通知到之前发出的请求先碰到的是区不在（`zoneMissing`），
   /// 哪个先到都该落在「账号换了」。
-  func account(_ name: String, from check: AccountGate.Check) async {
-    guard status != .outdated, gate.admits(check) else { return }
+  /// 交回是不是停在「账号换了」、又登回了原来的：换账号前后发出的请求还没收完，这里不撤掉那次停下，由 `CloudSync` 停掉这一轮再撤（`returned`）。
+  func account(_ name: String, from check: AccountGate.Check) async -> Bool {
+    guard status != .outdated, gate.admits(check) else { return false }
     let gate = gate
     do {
       let match = try await store.matchAccount(Data(name.utf8), key: Self.accountKey) { gate.admits(check) }
-      guard match == .switched, status != .outdated, gate.admits(check) else { return }
-      facts.status = .needsDecision(.accountSwitched)
+      guard status != .outdated, gate.admits(check) else { return false }
+      switch match {
+      case .switched: facts.status = .needsDecision(.accountSwitched)
+      case .same where status == .needsDecision(.accountSwitched): return true
+      case .same, .recorded, nil: break
+      }
     } catch {
-      guard gate.admits(check) else { return }
+      guard gate.admits(check) else { return false }
       failed(error)
     }
+    return false
   }
+
+  /// 登回了原来的账号，停着的那一轮也停完了：不用再决定。
+  func returned() { if needsDecision == .accountSwitched { restarted() } }
 
   func accountFailed(_ error: any Error, from check: AccountGate.Check) {
     guard gate.admits(check) else { return }
@@ -333,7 +353,7 @@ actor SyncCoordinator {
     guard !stopped else { return fault }
     switch fault {
     case .offline: if [.idle, .starting].contains(status) { facts.status = .offline }
-    case .account(let status): facts.status = status
+    case .account(let account): if !signedOut { facts.status = account }
     case .wait: break
     case .rejected:
       report(SyncIssue.Problem(error), detail: error.diagnosis, kind: kind, recordType: recordType, recordName: recordName, reason: error.brief)

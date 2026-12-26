@@ -14,7 +14,7 @@ extension Trait where Self == ConditionTrait {
     static var pinnedPi: Self { .enabled(if: PinnedAgent.pi.uncovered == nil, Comment(rawValue: PinnedAgent.pi.uncovered ?? "")) }
 }
 
-@Suite(.releasesLibraries, .pinnedPi, .serialized)
+@Suite(.releasesLibraries, .pinnedPi)
 struct CueHostTests {
     @Test func 库正忙时你的话马上送进Cue() async throws {
         let rig = try await Rig()

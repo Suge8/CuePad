@@ -5,11 +5,9 @@ nonisolated struct AlertPreferences: Equatable, Sendable {
     private var off: Set<AlertKind>
 
     subscript(kind: AlertKind) -> Bool {
-        get { !off.contains(Self.toggle(kind)) }
-        set { if newValue { off.remove(Self.toggle(kind)) } else { off.insert(Self.toggle(kind)) } }
+        get { !off.contains(kind.toggle) }
+        set { if newValue { off.remove(kind.toggle) } else { off.insert(kind.toggle) } }
     }
-
-    private static func toggle(_ kind: AlertKind) -> AlertKind { kind == .settled ? .awaitsReply : kind }
 
     private static let on = "on"
 

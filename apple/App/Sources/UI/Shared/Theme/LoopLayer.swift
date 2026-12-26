@@ -100,10 +100,7 @@ struct LoopLayer {
                 mask.frame = plane.bounds
                 mask.contentsScale = displayScale
                 mask.contents = Self.plane(side: side, scale: displayScale)
-                if let fly = plane.animation(forKey: "loop")?.copy() as? CAAnimationGroup {
-                    fly.animations = Self.flightPath(side: side)
-                    plane.add(fly, forKey: "loop")
-                }
+                Self.fly(plane, side: side)
             case .pulse:
                 loop.frame = bounds
                 loop.backgroundColor = color
@@ -114,10 +111,7 @@ struct LoopLayer {
                 loop.bounds = CGRect(x: 0, y: 0, width: band, height: bounds.height)
                 loop.position = CGPoint(x: -band / 2, y: bounds.midY)
                 (loop as? CAGradientLayer)?.colors = [color?.copy(alpha: 0), color, color?.copy(alpha: 0)].compactMap { $0 }
-                if let sweep = loop.animation(forKey: "loop")?.copy() as? CABasicAnimation {
-                    sweep.toValue = bounds.width + band
-                    loop.add(sweep, forKey: "loop")
-                }
+                Self.loop("position.x", every: 1.8, additive: true, on: loop) { UnitCurve.easeInOut.value(at: $0) * (bounds.width + band) }
             }
             CATransaction.commit()
         }
@@ -135,58 +129,67 @@ struct LoopLayer {
                     layer.addSublayer(shape)
                 }
                 arc.strokeEnd = 0.3
-                let spin = CABasicAnimation(keyPath: "transform.rotation.z")
-                spin.byValue = Double.pi * 2
-                spin.duration = 1.1
-                return loop(spin, on: layer)
+                loop("transform.rotation.z", every: 1.1, on: layer) { $0 * 2 * .pi }
+                return layer
             case .flight:
                 let layer = CALayer()
                 layer.masksToBounds = true
                 let plane = CALayer()
                 plane.mask = CALayer()
-                let fly = CAAnimationGroup()
-                fly.duration = Flight.period
-                layer.addSublayer(loop(fly, on: plane))
+                layer.addSublayer(plane)
                 return layer
             case .pulse:
                 let layer = CALayer()
-                let fade = CABasicAnimation(keyPath: "opacity")
-                fade.fromValue = 0
-                fade.toValue = 0.55
-                fade.duration = 0.7
-                fade.autoreverses = true
-                fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                return loop(fade, on: layer)
+                loop("opacity", every: 1.4, on: layer) { 0.55 * breath($0) }
+                return layer
             case .aura:
                 return makeAura()
             case .sheen:
                 let layer = CAGradientLayer()
                 layer.startPoint = CGPoint(x: 0, y: 0.5)
                 layer.endPoint = CGPoint(x: 1, y: 0.5)
-                let sweep = CABasicAnimation(keyPath: "position.x")
-                sweep.fromValue = 0
-                sweep.toValue = 0
-                sweep.duration = 1.8
-                sweep.isAdditive = true
-                sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                return loop(sweep, on: layer)
+                return layer
             }
         }
 
-        /// 挂一条常驻循环：退到后台再回来时不被系统摘掉；最高 `frameRate` 帧；起点都是层时间的零点，
+        /// 挂一条常驻循环：`value` 按一圈走到哪（0..<1）给这一刻的样子，按 `frameRate` 取好一圈、逐帧跳（`CAKeyframeAnimation.steps`）。
+        /// 退到后台再回来时不被系统摘掉；起点都是层时间的零点，
         /// 同屏同一种循环（两只头像的眨眼、一列心电线）同相——各从自己建出来那一刻起跳的话，两只头像各眨各的，读成两个角色。
         /// 不把此刻换算成层时间来对齐：iOS 在启动时给窗口的根层设一个 `timeOffset`（实测 −0.13 秒），之前挂上的与之后挂上的就差开了。
-        static func loop(_ animation: CAAnimation, on layer: CALayer, frameRate: Float = LoopLayer.frameRate) -> CALayer {
-            animation.repeatCount = .infinity
-            animation.isRemovedOnCompletion = false
-            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: frameRate, preferred: frameRate)
-            animation.beginTime = zero
-            layer.add(animation, forKey: "loop")
-            return layer
+        static func loop(
+            _ keyPath: String, every period: Double, frameRate: Float = LoopLayer.frameRate, offset: Double = 0, additive: Bool = false,
+            key: String = "loop", on layer: CALayer, _ value: (Double) -> Any
+        ) {
+            let count = max(1, Int((period * Double(frameRate)).rounded()))
+            let loop = CAKeyframeAnimation.steps(keyPath, (0..<count).map { value(Double($0) / Double(count)) }, over: period)
+            loop.repeatCount = .infinity
+            loop.isRemovedOnCompletion = false
+            loop.isAdditive = additive
+            loop.preferredFrameRateRange = CAFrameRateRange(minimum: min(10, frameRate), maximum: frameRate, preferred: frameRate)
+            loop.beginTime = zero
+            loop.timeOffset = offset
+            layer.add(loop, forKey: key)
         }
+
+        /// 一呼一吸：0 起，半圈到 1，再回来
+        static func breath(_ t: Double) -> Double { UnitCurve.easeInOut.value(at: t < 0.5 ? 2 * t : 2 - 2 * t) }
 
         /// `beginTime` 写 0 是"加上的那一刻"，不是零点（同 `AVCoreAnimationBeginTimeAtZero`）
         private static let zero: CFTimeInterval = 1e-100
+    }
+}
+
+extension CAKeyframeAnimation {
+    /// 逐帧跳、不在两帧之间插。常驻循环的帧率只能这样限：Mac 不认 `preferredFrameRateRange`（macOS 27.3、60 Hz 实测：请求 10 帧照样每秒变 55 次），
+    /// 插值的动画每次刷新都变，压着的玻璃连同取景与模糊跟着整块重做——1440×900 的窗口里，栏头与标题上两只小头像让 WindowServer 多占约 16% 显卡。
+    nonisolated static func steps(_ keyPath: String, _ values: [Any], over duration: Double) -> CAKeyframeAnimation {
+        let steps = CAKeyframeAnimation(keyPath: keyPath)
+        steps.values = values
+        // 关键时刻比值多一个（末尾的 1）
+        steps.keyTimes = (0...values.count).map { NSNumber(value: Double($0) / Double(values.count)) }
+        steps.calculationMode = .discrete
+        steps.duration = duration
+        return steps
     }
 }
 

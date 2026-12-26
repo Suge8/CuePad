@@ -35,16 +35,23 @@ extension View {
     func cuePanel() -> some View { modifier(CuePanel()) }
 }
 
-/// Cue 住在一块玻璃上（同看板列头），浮在主区上、内容往里收一圈：在右栏时看板放不下的列滑到它下面，抽屉里也是同一块，只是不给主区让位。
-/// 玻璃画在块里，收起、放回时随块平移（`WideColumnSlide`）。板里的对话由调用处按 `radius` 裁：不从板的圆角与上下沿露出去。
+/// Cue 在右栏时直接待在窗口的天上，没有板；右栏放不下、拉出来盖在纸上时（抽屉）是浮着的一块，带着自己那一块天（`SkyGround`）。
+/// 两种都往里收一圈，里面排得一样。
 struct CuePanel: ViewModifier {
     static let float = Spacing.item
-    static let radius = Radius.field
+    private static let shape = RoundedRectangle(cornerRadius: Radius.sheet)
+    @Environment(\.skyGround) private var ground
+    @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        content
-            .glass(in: .rect(cornerRadius: Self.radius), ink: .ground)
-            .padding(Self.float)
+        Group {
+            if ground == .drawer {
+                content.clipShape(Self.shape).background { Self.shape.fill(palette.desk).elevation(.panel) }
+            } else {
+                content
+            }
+        }
+        .padding(Self.float)
     }
 }
 
@@ -62,6 +69,7 @@ struct CueDock<Column: View>: View {
             if open { DrawerCatcher { workspace.hideCue(fits: false) }.transition(.identity) }
             WideColumnHost(slot: .cue, focus: focus, origin: width - shown, width: WideMetrics.cue, shape: WideMetrics.Shape(rail: -1, cue: shown), hidden: shown == 0) {
                 column(sizes.cueFits)
+                    .environment(\.skyGround, sizes.cueFits ? .window : .drawer)
                     .pageActive(shown > 0)
             }
             .frame(width: WideMetrics.cue)

@@ -9,7 +9,7 @@ import Testing
 
 /// 选的模型用不了时值班怎么办（真 Pi + 假模型；CueModel 对它不供的模型回 404，像真提供方）。出错时把时间线带进失败信息。
 @MainActor
-@Suite(.releasesLibraries, .pinnedPi, .serialized)
+@Suite(.releasesLibraries, .pinnedPi)
 struct CueModelUnusableTests {
     nonisolated final class Once: Sendable {
         private let left = Mutex(1)

@@ -90,6 +90,11 @@ extension AppServices {
         if !speech.isLocal(host), let mac = try await store.remoteOffMac(host) { throw SendError.remoteOff(mac) }
     }
 
+    /// 它此刻这一问答过了：答案在路上，或已经送到。没成的不算，可以再答。
+    func hasAnswered(_ session: SessionState) -> Bool {
+        sessionFeed.answer(to: session).map { Speech.trip($0, at: speech).failure == nil } ?? false
+    }
+
     func answer(_ value: AnswerValue, to question: Question, in session: SessionState) async throws -> DeliveryRequest {
         guard question.isAnswerable, let promptID = question.promptID else {
             throw SendError.unanswerable

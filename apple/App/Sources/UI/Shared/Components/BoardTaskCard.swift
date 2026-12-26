@@ -4,12 +4,13 @@ import SwiftUI
 struct BoardTaskCard: View {
     let item: TaskBoard.Item
     let column: TaskBoard.Column
-    let project: Project?
+    var project: Project?
     var moves = true
+    /// 总览里在跑的一行（`BoardLine`）：同一件事、同样的点按与菜单，只是没有纸、排成一行。
+    var line = false
     @Binding var opened: PreviewOpening?
     @State private var check = TaskCheck()
     @Environment(Workspace.self) private var workspace
-    @Environment(\.boardRow) private var row
     @Environment(\.palette) private var palette
 
     private var task: Card { item.task }
@@ -20,9 +21,22 @@ struct BoardTaskCard: View {
         let now = workspace.pulse(of: item.agent)
         let next = workspace.next(for: item, shown: now.shown)
         let pulse = advancing ? now : BoardPulse()
-        let hero = column == .done && !row ? item.shot : nil
         framed {
-            VStack(alignment: .leading, spacing: 0) {
+            if line {
+                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse)
+            } else {
+                card(pulse, next: next)
+            }
+        }
+        .help(tip)
+        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
+        .completionAsks(claiming: task.id)
+        .taskBubbleAnchor(task.id, column: column)
+    }
+
+    private func card(_ pulse: BoardPulse, next: TaskNext?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let hero = column == .done ? item.shot : nil
             if let hero { BoardShot(shot: hero, group: task.id.uuidString, hero: true, open: { opened = $0 }).padding(.top, TaskMetrics.cardPadding) }
             let ink = titleInk(resting: pulse.tier == .resting && advancing)
             BoardCardLayout(
@@ -40,14 +54,9 @@ struct BoardTaskCard: View {
             } trailing: {
                 if hero == nil, let shot = item.shot { BoardShot(shot: shot, group: task.id.uuidString, open: { opened = $0 }) }
             }
-            }
-            .boardCard(running: moves && pulse.isRunning)
-            .boardRescue(advancing ? item.agent?.state : nil)
         }
-        .help(tip)
-        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
-        .completionAsks(claiming: task.id)
-        .taskBubbleAnchor(task.id, column: column)
+        .boardCard(running: moves && pulse.isRunning)
+        .boardRescue(advancing ? item.agent?.state : nil)
     }
 
     private func titleInk(resting: Bool) -> Color {
@@ -64,7 +73,7 @@ struct BoardTaskCard: View {
         item.agent.flatMap { SessionProgress.said(of: $0.state) }.flatMap { SessionProgress.line($0, after: name.title) } ?? SessionProgress.firstLine(task.rest)
     }
 
-    private var finished: String? { column == .done && !row ? task.completedAt.map { DateLabel.short($0) } : nil }
+    private var finished: String? { column == .done ? task.completedAt.map { DateLabel.short($0) } : nil }
 
     private var tip: String {
         let agent = item.agent?.state.agentMark

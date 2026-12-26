@@ -59,10 +59,12 @@ extension CueStore {
   public func updateCard(_ id: UUID, _ edit: @Sendable (inout Card) -> Void) throws {
     try write {
       guard var card = try find(Card.self, id) else { throw CueStoreError.notFound }
+      let old = card.body
       edit(&card)
       card.modifiedAt = stamp
       try update(card)
       try registerAttachments(in: card.body)
+      if card.body != old { try dropSaid(of: id, from: old, to: card.body) }
     }
   }
 
@@ -95,7 +97,7 @@ extension CueStore {
 
   private func ideaText(_ id: UUID) throws -> (Card, String) {
     guard let card = try find(Card.self, id), !card.isTask, card.deletedAt == nil else { throw CueStoreError.notFound }
-    return (card, CueVariables.fill(card.body, values: card.variableValues).trimmingCharacters(in: .whitespacesAndNewlines))
+    return (card, card.handout)
   }
 
   @discardableResult

@@ -7,13 +7,13 @@ nonisolated struct ChatFollow: Equatable {
     private(set) var toNewest: ToNewest?
     private(set) var jump: Jump?
     private(set) var seeking: Target?
-    private(set) var owesLanding = false
+    private(set) var arrival = Arrival.landed
     var scrolling = false {
         didSet {
             if scrolling {
                 jump = nil
                 opened = []
-                owesLanding = false
+                arrival = .steered
             }
             if scrolling, !withinSlack {
                 atNewest = false
@@ -36,6 +36,15 @@ nonisolated struct ChatFollow: Equatable {
     var showsHeader: Bool { atNewest || revealed }
 
     var target: Target? { jump?.target }
+
+    /// 来看对话时停在哪（`oweLanding`，只有 Cue 页要）：`owed` 该停到第一条没看过的上、还没动，`landing` 正跳过去，`landed` 停好、画出来了；
+    /// `steered` 他自己动了（滚、点两步、跳去某一条、发了一句），听他的。
+    enum Arrival {
+        case owed, landing, landed, steered
+
+        /// 还没停到该停的地方，眼前露着的只是路过
+        var passing: Bool { self == .owed || self == .landing }
+    }
 
     /// 滚过去的那一帧画好之前（`flying`）读数还报着跳之前的位置，不能按它认落没落在最新处。
     enum Jump: Equatable {
@@ -133,7 +142,7 @@ nonisolated struct ChatFollow: Equatable {
     mutating func sent() { returnToNewest(sent: true) }
 
     private mutating func returnToNewest(sent: Bool) {
-        owesLanding = false
+        arrival = .steered
         settle()
         opened = []
         deferred = false
@@ -149,15 +158,15 @@ nonisolated struct ChatFollow: Equatable {
     }
 
     mutating func seek(_ id: UUID, landing: Landing = .flash) {
-        owesLanding = false
+        arrival = .steered
         seeking = Target(id: id, landing: landing)
     }
 
-    mutating func oweLanding() { owesLanding = true }
+    mutating func oweLanding() { arrival = .owed }
 
     mutating func land(on first: UUID?) {
-        guard owesLanding else { return }
-        owesLanding = false
+        guard arrival == .owed else { return }
+        arrival = first == nil ? .landed : .landing
         if let first { seeking = Target(id: first, landing: .read) }
     }
 
@@ -171,6 +180,7 @@ nonisolated struct ChatFollow: Equatable {
     /// 按旧的认成"还贴着最新"，人停在上面却又跟着最新走。
     mutating func arrived(at target: Target, atNewest near: Bool) {
         guard jump == .flying(target) else { return }
+        if arrival == .landing { arrival = .landed }
         withinSlack = near
         if near, opened.isEmpty { settle() } else { jump = .landed(target) }
     }
@@ -214,6 +224,8 @@ extension EnvironmentValues {
     @Entry var chatHighlight: UUID?
     /// 最新那条回答里等他定的那一句
     @Entry var chatAsk: String?
+    /// 正在跳去它那里，或跳到了、还没滚开
+    @Entry var chatSeeksAsk = false
     @Entry var chatTarget: UUID?
     @Entry var chatJump: ChatJump?
     @Entry var chatStay: ChatStay?

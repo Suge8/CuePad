@@ -16,7 +16,7 @@ struct CueVoiceTests {
         #expect(fixture.voices == [.hanul])
         #expect(!app.services.voice.canPreview)
         try await fixture.hangUp()
-        #expect(app.services.voice.canPreview)
+        try await eventually("挂断后能试听") { app.services.voice.canPreview }
         try await fixture.connect()
         try await fixture.hangUp()
         try await store.updateCueProfile { $0.voice = .unknown("rindō") }

@@ -6,16 +6,15 @@ import SwiftUI
 struct RouteBody: View {
     let route: Route?
     let column: Workspace.Column
-    @Environment(\.underCue) private var under
 
     var body: some View {
         switch route {
         case .session(let session)?:
-            if session.sessionID != nil { SessionPage(session, column: column).padding(.trailing, under) }
+            if session.sessionID != nil { SessionPage(session, column: column) }
         case .libraryFile(let file)?:
             LibraryFilePage(file: file)
         default:
-            PageStack().overlay(alignment: .bottom) { SelectionSlot().padding(.trailing, under) }
+            PageStack().overlay(alignment: .bottom) { SelectionSlot() }
         }
     }
 }

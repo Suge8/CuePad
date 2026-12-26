@@ -24,6 +24,13 @@ extension DebugHooks {
     static var updateOpen: Bool { args.updateOpen }
     static var still: Bool { args.still }
     static var cueFocus: Bool { args.cueOpts.focus }
+    static var cueFace: CueFace? {
+        switch args.cueOpts.face {
+        case "hold": .hold
+        case "talk": .talk
+        default: nil
+        }
+    }
     static var sky: SkyPeriod? { args.cueOpts.sky.flatMap(SkyPeriod.init(rawValue:)) }
     static var search: String { args.search ?? "" }
     static var taskFold: TaskFold { args.layoutOpts.tasksOpen ? TaskFold(showsAll: true, showsDone: true) : TaskFold() }
@@ -85,6 +92,7 @@ extension DebugHooks {
     static var updateOpen: Bool { false }
     static var still: Bool { false }
     static var cueFocus: Bool { false }
+    static var cueFace: CueFace? { nil }
     static var sky: SkyPeriod? { nil }
     static var search: String { "" }
     static var taskFold: TaskFold { TaskFold() }

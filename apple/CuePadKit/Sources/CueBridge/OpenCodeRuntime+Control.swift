@@ -73,46 +73,64 @@ extension OpenCodeRuntime {
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws {
         let (connection, tracked, sessionID) = try await live(id)
         guard let question = tracked.facts.questions.first(where: { $0.promptID == promptID }), let target = Self.parse(promptID) else {
-            throw BridgeError.rejected("stale_prompt")
+            throw BridgeError.rejected(.stalePrompt)
         }
-        let pending: Bool
+        let next: Question?
         do {
-            pending = try await deliver(answer, to: question, target, connection)
+            if target.kind == .permission {
+                next = nil
+                try await reply(answer, toPermission: target.id, in: target.sessionID, connection)
+            } else {
+                next = try await fill(answer, to: question, target, of: sessionID, connection)
+            }
         } catch let error as OpenCodeAPIError where Self.settled.contains(error.tag ?? "") {
-            pending = false
+            await change(sessionID, connection) { $0.facts.questions.removeAll { $0.promptID == promptID } }
+            throw BridgeError.rejected(.stalePrompt)
         }
-        await change(sessionID, connection) { $0.facts.questions.removeAll { $0.promptID == promptID } }
-        guard pending else { throw BridgeError.rejected("stale_prompt") }
+        // 同一张表单的下一题留在原来的位置，不排到别的批准后面
+        await change(sessionID, connection) { $0.facts.questions = $0.facts.questions.compactMap { $0.promptID == promptID ? next : $0 } }
     }
 
     private static let settled: Set = ["PermissionNotFoundError", "FormNotFoundError", "FormAlreadySettledError"]
 
-    /// 服务已不在等这一问时返回 false。
-    private func deliver(_ answer: AnswerValue, to question: Question, _ target: (kind: PromptKind, sessionID: String, id: String), _ connection: Connection) async throws -> Bool {
-        if target.kind == .permission {
-            let decision = switch PermissionWording.decision(answer) {
-            case .once: "once"
-            case .always: "always"
-            case .reject: "reject"
-            case nil: throw BridgeError.rejected("bad_answer")
-            }
-            try await reply(decision, to: target.id, in: target.sessionID, connection)
-            return true
+    private func reply(_ answer: AnswerValue, toPermission id: String, in sessionID: String, _ connection: Connection) async throws {
+        let decision = switch PermissionWording.decision(answer) {
+        case .once: "once"
+        case .always: "always"
+        case .reject: "reject"
+        case nil: throw BridgeError.rejected(.badAnswer)
         }
+        try await reply(decision, to: id, in: sessionID, connection)
+    }
+
+    /// 填上表单的这一栏：后面还有就记下、交回下一题；都填完了一起交。
+    private func fill(
+        _ answer: AnswerValue, to question: Question, _ target: (kind: PromptKind, sessionID: String, id: String, step: Int), of tracked: String,
+        _ connection: Connection
+    ) async throws -> Question? {
         let forms = try await connection.client.get(OpenCodeData<[OpenCodeForm]>.self, "/api/session/\(target.sessionID)/form").data
-        guard let field = forms.first(where: { $0.id == target.id })?.fields.first else { return false }
+        guard let form = forms.first(where: { $0.id == target.id }), form.fields.indices.contains(target.step) else {
+            await change(tracked, connection) { $0.close(form: target.id, of: target.sessionID) }
+            throw BridgeError.rejected(.stalePrompt)
+        }
+        let field = form.fields[target.step]
         let value: OpenCodeAnswer
-        switch (question.kind.known, answer) {
-        case (.select, .option(let label)):
-            guard let option = field.options?.first(where: { $0.label == label }) else { throw BridgeError.rejected("bad_answer") }
-            value = .string(option.value)
-        case (_, .text(let text)) where question.acceptsText: value = .string(text)
-        case (.confirm, .confirmed(let yes)): value = .bool(yes)
-        default: throw BridgeError.rejected("bad_answer")
+        if case .confirmed(let yes) = answer, question.kind == .known(.confirm) {
+            value = .bool(yes)
+        } else {
+            guard let said = question.taking(answer) else { throw BridgeError.rejected(.badAnswer) }
+            let values = said.map { label in field.options?.first { $0.label == label }?.value ?? label }
+            value = question.multiple == true ? .strings(values) : .string(values[0])
+        }
+        let answers = (sessions[tracked]?.answered[form.id] ?? [:]).merging([field.key: value]) { $1 }
+        let next = target.step + 1
+        if form.fields.indices.contains(next) {
+            await change(tracked, connection, publishing: false) { $0.answered[form.id] = answers }
+            return Self.question(form, at: next)
         }
         struct Reply: Encodable { var answer: [String: OpenCodeAnswer] }
-        try await connection.client.call("POST", "/api/session/\(target.sessionID)/form/\(target.id)/reply", body: Reply(answer: [field.key: value]))
-        return true
+        try await connection.client.call("POST", "/api/session/\(target.sessionID)/form/\(target.id)/reply", body: Reply(answer: answers))
+        return nil
     }
 
     public func configure(_ config: SessionConfig, in id: Session.ID) async throws {
@@ -124,17 +142,23 @@ extension OpenCodeRuntime {
         }
         if model != nil || thinking != nil {
             let current = tracked.info.model
-            guard let key = model ?? current.map({ ModelKey(provider: $0.providerID, id: $0.id) }) else { throw BridgeError.unknownModel(.opencode) }
-            // 开会话紧接着配模型时这个目录的模型表可能还在加载（`OpenCodeClient.loadedModels`）
-            var target = try await catalog(tracked.directory, connection.client).models.first { $0.key == key }
-            if target == nil { target = try await connection.client.loadedModels(directory: tracked.directory, timing: timing).first { $0.key == key } }
-            guard let target else { throw BridgeError.unknownModel(.opencode) }
+            let key = model ?? current.map { ModelKey(provider: $0.providerID, id: $0.id) }
+            guard let target = try await self.model(key, in: tracked.directory, connection.client) else { throw BridgeError.unknownModel(.opencode) }
             let variants = (target.variants ?? []).map(\.id)
             let variant: String? = if let thinking { target.variant(for: thinking) }
                 else { current?.variant.flatMap { variants.contains($0) ? $0 : nil } }
             struct Switch: Encodable { var model: OpenCodeModelRef }
             try await connection.client.call("POST", "/api/session/\(sessionID)/model", body: Switch(model: target.ref(variant)))
         }
+    }
+
+    /// 不给 `key` 是这个目录的默认模型：没指定过模型的会话 `model` 是空的，发话时服务用的就是它。
+    /// 开会话紧接着配模型时这个目录的模型表可能还在加载（`OpenCodeClient.loadedModels`）。
+    private func model(_ key: ModelKey?, in directory: String, _ client: OpenCodeClient) async throws -> OpenCodeModel? {
+        if let key, let known = try await catalog(directory, client).models.first(where: { $0.key == key }) { return known }
+        let loaded = try await client.loadedModels(directory: directory, timing: timing)
+        guard let key else { return try await client.defaultModel(directory: directory) }
+        return loaded.first { $0.key == key }
     }
 
     public func end(_ id: Session.ID) async throws {
@@ -195,7 +219,13 @@ extension OpenCodeRuntime {
         return bridgeID(info.id, connection)
     }
 
+    /// 后台服务一启动就把库里所有“进行中”的对话当成被打断的接着跑，不看是不是别的进程正在跑（实测 2.4.1）：
+    /// 大脑的对话在同一个库里，派活时才起服务就会撞上 Cue 正说着的那一轮。
+    public func prepareForBrain() async throws { _ = try await ensureService() }
+
     func ensureService() async throws -> Connection {
+        // 没接入时不跟登记文件（`start`）：先认已经在跑的，用户自己的服务不能算成 CuePad 起的、退出时停掉
+        if connection == nil { refresh() }
         if connection == nil {
             try await launchService()
             refresh()

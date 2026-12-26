@@ -112,7 +112,7 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
             case .column:
                 content
                     .safeAreaPadding(.top, Bars.contentGap)
-                    .underHead(height)
+                    .underHead(Chrome.band)
                     .readerHidden(covered)
             case .page, .panel:
                 let bar = PageBar(height: row, sides: !hasPanel, trailing: trailing.modifier(Yield(hidden: hidden)).readerHidden(covered)) {

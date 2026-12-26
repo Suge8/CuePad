@@ -74,10 +74,9 @@ extension Workspace {
         guard !draft.isEmpty(accepting: [.files, .cards]) else { return nil }
         let claim = claimImports(draft)
         return launch(sessionLaunching(.form), opened: opened) { [services] _, intent in
-            let draft = await claim.settled()
+            let draft = await claim.settled(), card = draft.attachments.first?.card
             return try await services.launchSession(
-                in: place.project.id, prompt: draft.stored.nonEmpty, title: place.project.shownName, on: host,
-                card: draft.attachments.first?.card, agent: agent,
+                in: place.project.id, prompt: draft.besides(card), title: place.project.shownName, on: host, card: card, agent: agent,
                 model: choice.model, thinking: choice.shownThinking, fast: choice.launchFast, intent: intent)
         }
     }
@@ -146,7 +145,8 @@ extension Workspace {
         launching.watching = Task { [weak self, weak launching, store = services.store] in
             do {
                 for try await progress in store.observe({ try launch.progress(from: $0) }) {
-                    guard let self, let launching else { return }
+                    // 取消了就是又开了一次：上一次的进度读好了还在等主线程，写上去会把上一次开成的会话当成这一次的打开
+                    guard let self, let launching, !Task.isCancelled else { return }
                     launching.progress = progress
                     guard let claimed = progress.claimed else { continue }
                     let opened = launching.opened

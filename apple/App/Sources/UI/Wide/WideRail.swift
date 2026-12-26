@@ -1,14 +1,12 @@
 import CueStore
 import SwiftUI
 
+/// 会话条没有自己的板，直接压在天上（`afloat`，同手机的侧栏）；抽屉里的那一份由 `RailDrawer` 垫底。
 struct WideRail: View {
-    let width: CGFloat
+    let shown: Bool
     let sizes: WideMetrics
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
-
-    private var shown: Bool { width > 0 }
 
     var body: some View {
         rows
@@ -20,10 +18,8 @@ struct WideRail: View {
             .frame(width: Chrome.rail)
             .frame(maxHeight: .infinity, alignment: .top)
             .rowContainer(.rect)
-            .environment(\.rowSurface, palette.sidebar)
-            .background { palette.sidebar.ignoresSafeArea() }
+            .environment(\.afloat, true)
             .pageActive(shown)
-            .frame(width: width, alignment: .leading)
             .allowsHitTesting(shown)
             .readerHidden(!shown)
     }
@@ -96,6 +92,7 @@ struct RailTopTools: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, floating ? Chrome.lead : RailTool.lead)
+        .frame(height: floating ? Chrome.band : nil)
     }
 
     @ViewBuilder private func tool(_ icon: Icon, _ help: LocalizedStringResource, action: @escaping () -> Void) -> some View {

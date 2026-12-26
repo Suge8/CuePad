@@ -5,15 +5,14 @@ import SwiftUI
 struct SplitRoot: View {
     @Environment(Workspace.self) private var workspace
     @Environment(ModalHost.self) private var modals: ModalHost?
-    @Environment(\.palette) private var palette
     @State private var focus = WideFocus()
 
     var body: some View {
         let covered = modals?.modal?.inPage == true
         WideShell(focus: focus, covered: covered) { sizes, index in
             EdgeInsets(top: 0, leading: index == 0 ? Chrome.headLead(rail: sizes.rail) : Spacing.page, bottom: 0, trailing: Spacing.page)
-        } rail: { sizes, width in
-            WideRail(width: width, sizes: sizes)
+        } rail: { sizes, shown in
+            WideRail(shown: shown, sizes: sizes)
         } tools: { sizes in
             if !sizes.fill, !workspace.railShown(sizes) { RailTopTools(sizes: sizes, floating: true) }
         } cue: { _ in
@@ -24,7 +23,6 @@ struct SplitRoot: View {
                 cue(bottom: bottom).frame(height: proxy.size.height + bottom)
             }
         }
-        .background(palette.desk)
         .background { RootShortcuts(focus: focus) }
         .overlay { SearchLayer() }
         // 顶上没有提示时也藏：空着的一层报「不藏」，旁白会把它当成一个元素，一进来先停在它上面
@@ -37,9 +35,7 @@ struct SplitRoot: View {
         CuePage()
             .environment(\.headerHost, .panel)
             .modifier(KeyboardHold())
-            .safeAreaPadding(.top, CuePanel.float)
             .safeAreaPadding(.bottom, max(0, bottom - CuePanel.float))
-            .clipShape(.rect(cornerRadius: CuePanel.radius))
             .cuePanel()
     }
 }
@@ -91,14 +87,13 @@ private struct SearchLayer: View {
 struct RouteBody: View {
     let route: Route?
     let column: Workspace.Column
-    @Environment(\.underCue) private var under
     @Environment(\.palette) private var palette
 
     var body: some View {
         switch route {
         case nil: EmptyView()
         case .libraryFile(let file)?: RouteView(route: .libraryFile(file)).environment(\.headerHost, .column).background(palette.desk)
-        case let route?: RouteStack(route: route, column: column).padding(.trailing, route == .progress ? 0 : under)
+        case let route?: RouteStack(route: route, column: column)
         }
     }
 }

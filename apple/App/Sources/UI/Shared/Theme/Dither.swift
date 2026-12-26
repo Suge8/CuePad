@@ -6,6 +6,8 @@ struct DitherImage: View {
     let placement: CGRect
     let size: CGSize
     var fade: CGFloat = 0
+    /// 糊开的那一份：不抖成网点，画那片网点糊开以后的颜色
+    var hazy = false
     var onDraw: () -> Void = {}
     @Environment(\.displayScale) private var scale
     @State private var image: CGImage?
@@ -14,7 +16,7 @@ struct DitherImage: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let image {
-                Image(decorative: image, scale: 1).resizable().interpolation(.none)
+                Image(decorative: image, scale: 1).resizable().interpolation(hazy ? .medium : .none)
                     .frame(width: CGFloat(job.width) * cellPx / scale, height: CGFloat(job.height) * cellPx / scale)
                     .transition(.opacity)
             }
@@ -35,7 +37,7 @@ struct DitherImage: View {
         }
     }
 
-    private var cellPx: CGFloat { DitherGPU.cell * max(1, scale.rounded()) }
+    private var cellPx: CGFloat { DitherGPU.cell * max(1, scale.rounded()) * (hazy ? DitherGPU.hazeCells : 1) }
 
     private var job: DitherGPU.Job {
         let px = { (v: CGFloat) in Float(v * scale) }
@@ -43,7 +45,7 @@ struct DitherImage: View {
         return DitherGPU.Job(
             asset: asset, width: cells(size.width), height: cells(size.height),
             origin: SIMD2(px(placement.minX), px(placement.minY)), extent: SIMD2(px(placement.width), px(placement.height)),
-            cell: Float(cellPx), fade: px(fade))
+            cell: Float(cellPx), fade: px(fade), hazy: hazy)
     }
 }
 
@@ -51,10 +53,13 @@ extension Halftone {
     static func cell(scale: CGFloat) -> CGFloat { DitherGPU.cell * 2 / scale }
 }
 
-/// 显卡那一份，全 App 共用：着色器第一次用时在运行时编（同 `FigureGPU`，项目不装 Metal 编译工具链），只留最近用的那张原图（带 mip 约 8 MB）：一天里会换着用八张，全留着就是几十 MB。
+/// 显卡那一份，全 App 共用：着色器第一次用时在运行时编（同 `FigureGPU`，项目不装 Metal 编译工具链）。
+/// 网点与糊开的那份常常同时要：编着色器、读原图各只做一次，后来的等先来的那一次。原图（带 mip 约 8 MB）谁在画谁拿着，画完就放：换时段、换外观、换大小才重画。
 final class DitherGPU {
     static let shared = DitherGPU()
     static let cell: CGFloat = 2
+    /// 糊开的那份几格合一个像素
+    static let hazeCells: CGFloat = 8
 
     struct Job: Hashable {
         let asset: String
@@ -64,30 +69,51 @@ final class DitherGPU {
         let extent: SIMD2<Float>
         let cell: Float
         let fade: Float
+        var hazy = false
     }
 
     private struct Uniforms {
         var origin, extent, texel: SIMD2<Float>
         var width, height: UInt32
         var cell, fade: Float
+        var hazy: UInt32
     }
 
     private let device = MTLCreateSystemDefaultDevice()!
     private lazy var queue = device.makeCommandQueue()!
-    private var pipeline: MTLComputePipelineState?
-    private var loaded: (asset: String, texture: MTLTexture)?
+    private lazy var pipeline = Task { [device] in
+        let library = try! await device.makeLibrary(source: Self.shader, options: nil)
+        return try! await device.makeComputePipelineState(function: library.makeFunction(name: "dither")!)
+    }
+    private weak var loaded: Source?
+
+    /// 一张原图
+    private final class Source {
+        let asset: String
+        private(set) var texture: MTLTexture!
+        private(set) var loading: Task<Void, Never>!
+
+        init(_ asset: String, on device: MTLDevice) {
+            self.asset = asset
+            loading = Task {
+                texture = try! await MTKTextureLoader(device: device).newTexture(name: asset, scaleFactor: 1, bundle: nil, options: [.SRGB: false, .generateMipmaps: true])
+            }
+        }
+    }
 
     func render(_ job: Job) async -> CGImage {
-        let pipeline = await pipeline()
-        let source = await source(job.asset)
+        let pipeline = await pipeline.value
+        let source = source(job.asset)
+        await source.loading.value
+        let texture = source.texture!
         let width = Int(job.width), height = Int(job.height)
         let out = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = Uniforms(
-            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(source.width), 1 / Float(source.height)),
-            width: job.width, height: job.height, cell: job.cell, fade: job.fade)
+            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)),
+            width: job.width, height: job.height, cell: job.cell, fade: job.fade, hazy: job.hazy ? 1 : 0)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
-        encoder.setTexture(source, index: 0)
+        encoder.setTexture(texture, index: 0)
         encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setBuffer(out, offset: 0, index: 1)
         encoder.setBytes(Halftone.table, length: Halftone.table.count * MemoryLayout<Float>.stride, index: 2)
@@ -104,21 +130,10 @@ final class DitherGPU {
             provider: pixels, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
     }
 
-    private func pipeline() async -> MTLComputePipelineState {
-        if let pipeline { return pipeline }
-        let library = try! await device.makeLibrary(source: Self.shader, options: nil)
-        let made = try! await device.makeComputePipelineState(function: library.makeFunction(name: "dither")!)
-        pipeline = made
-        return made
-    }
-
-    private func source(_ asset: String) async -> MTLTexture {
-        if let loaded, loaded.asset == asset { return loaded.texture }
-        let renderer = ImageRenderer(content: Image(decorative: asset))
-        renderer.scale = 1
-        let texture = try! await MTKTextureLoader(device: device).newTexture(cgImage: renderer.cgImage!, options: [.SRGB: false, .generateMipmaps: true])
-        loaded = (asset, texture)
-        return texture
+    private func source(_ asset: String) -> Source {
+        let source = loaded.flatMap { $0.asset == asset ? $0 : nil } ?? Source(asset, on: device)
+        loaded = source
+        return source
     }
 
     private static let shader = #"""
@@ -131,7 +146,17 @@ struct Job {
     float2 texel;    // 原图一个像素在 uv 里的大小
     uint width, height;  // 出图多少格（一格一像素）
     float cell, fade;    // 一格、上沿散开那一截（设备像素）
+    uint hazy;           // 出糊开的那一份
 };
+
+// 先略提饱和与对比：每通道只剩四级，抖完的颜色比原图灰一点
+static float3 tone(float3 c) { return saturate((mix(float3(dot(c, float3(0.2126, 0.7152, 0.0722))), c, 1.1) - 0.5) * 1.05 + 0.5); }
+
+static float3 light(float3 c) { return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045); }
+static float3 ink(float3 c) { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
+
+// 抖成网点以后那一小片有多亮：相邻两级各占几成，按光算
+static float3 dotted(float3 c) { return mix(light(floor(c * 3.0) / 3.0), light(min(floor(c * 3.0) + 1.0, 3.0) / 3.0), fract(c * 3.0)); }
 
 kernel void dither(texture2d<float> src [[texture(0)]], constant Job &j [[buffer(0)]], device uchar4 *out [[buffer(1)]], constant float *halftone [[buffer(2)]],
                    uint2 gid [[thread_position_in_grid]]) {
@@ -149,16 +174,26 @@ kernel void dither(texture2d<float> src [[texture(0)]], constant Job &j [[buffer
         if (fract(sin(dot(float2(gid), float2(12.9898, 78.233))) * 43758.5453) >= r * r) { out[index] = uchar4(0); return; }
     }
     float2 uv = (at - j.origin) / j.extent;
+    if (j.hazy) {
+        // 高斯，σ 约 14 格：每 8 格取一处，那一处先由 mip 平均过
+        float3 sum = 0;
+        float all = 0;
+        for (int y = -4; y <= 4; y++)
+            for (int x = -4; x <= 4; x++) {
+                float share = exp(-float(x * x + y * y) / 6.0);
+                sum += share * dotted(tone(src.sample(s, uv + float2(x, y) * j.texel * 8.0, level(3.0)).rgb));
+                all += share;
+            }
+        out[index] = uchar4(uchar3(round(saturate(ink(sum / all)) * 255.0)), 255);
+        return;
+    }
     // 九点取平均压掉原图的压缩块；临近下沿起改取越来越粗的一级 mip，出了下沿一小截就只剩一片匀的颜色：边上那一行的起伏不往下拉成竖纹
     float lod = clamp((uv.y - 0.98) * 150.0, 0.0, 7.0);
     float3 c = 0;
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++)
             c += src.sample(s, uv + float2(x, y) * j.texel * 1.5, level(lod)).rgb;
-    c /= 9.0;
-    // 先略提饱和与对比：每通道只剩四级，抖完的颜色比原图灰一点
-    c = saturate((mix(float3(dot(c, float3(0.2126, 0.7152, 0.0722))), c, 1.1) - 0.5) * 1.05 + 0.5);
-    float3 o = floor(c * 3.0 + t) / 3.0;
+    float3 o = floor(tone(c / 9.0) * 3.0 + t) / 3.0;
     out[index] = uchar4(uchar3(round(saturate(o) * 255.0)), 255);
 }
 """#

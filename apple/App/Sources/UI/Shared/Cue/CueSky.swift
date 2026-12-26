@@ -1,6 +1,16 @@
 import CueStore
 import SwiftUI
 
+/// Cue 页底下的天是谁画的：手机上页自己画；宽屏里整个窗口已经是一片天（`WideSky`），右栏里的页只摆 Cue 本人；
+/// 右栏放不下、拉出来盖在纸上时（抽屉），它带着自己那一块天。
+enum SkyGround {
+    case page, window, drawer
+}
+
+extension EnvironmentValues {
+    @Entry var skyGround = SkyGround.page
+}
+
 /// Cue 页一直铺着的底：按时段的天空，Cue 本人（会动的那只头像放大，`CueAvatar.Size.stage`）歇在回复框上方那朵云上。它是背景，对话从它上面滑过，不接点击、读屏不读。
 /// 有对话时它沉进云里、拿掉（不在看不见的地方接着动）：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
 /// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重新抖动一遍（`DitherImage`）。
@@ -8,16 +18,23 @@ struct CueSky: View {
     let cue: CueWatch
     let perched: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.skyGround) private var ground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { room in
             let inset = room.safeAreaInsets
             let size = CGSize(width: room.size.width + inset.leading + inset.trailing, height: room.size.height + inset.top + inset.bottom)
-            let sky = Sky(size, floor: Sky.floor + inset.bottom, period: CueSky.period(dark: palette.dark))
+            let sky = Sky(size, floor: ground == .page ? Sky.floor + inset.bottom : Self.windowFloor - CuePanel.float, period: CueSky.period(dark: palette.dark))
             ZStack(alignment: .topLeading) {
-                DitherImage(asset: sky.asset, placement: sky.placement, size: size) { CueOpening.shared.drewSky() }
-                if cue.beat == .away { palette.backdrop }
+                switch ground {
+                case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size) { CueOpening.shared.drewSky() }
+                case .drawer:
+                    // 与窗口那张对着同一个右下角：抽屉自己四边各让了一截（`CuePanel.float`）
+                    WindowSky(window: CGSize(width: size.width + 2 * CuePanel.float, height: size.height + 2 * CuePanel.float)).offset(x: -CuePanel.float, y: -CuePanel.float)
+                case .window: EmptyView()
+                }
+                if cue.beat == .away, ground != .window { palette.backdrop }
                 figure(sky)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -28,7 +45,7 @@ struct CueSky: View {
     }
 
     private func figure(_ sky: Sky) -> some View {
-        let side = Self.side * sky.scale, bottom = sky.perch + Self.sink + side * (1 - Self.ground)
+        let side = Self.side * sky.scale, bottom = sky.perch + Self.sink + side * (1 - Self.feet)
         return ZStack {
             if perched {
                 CueAvatar(cue.beat, size: .stage, plate: false, cue: cue)
@@ -47,11 +64,13 @@ struct CueSky: View {
 
 extension CueSky {
     /// 页底到云面（Cue 脚下）的距离、Cue 的取景顶到云面的高：欢迎页的字排在这之上。
-    static var reach: CGFloat { Sky.floor + side * ground }
+    static var reach: CGFloat { Sky.floor + side * feet }
+    /// 宽屏窗口里云面离窗底多高：右栏四边让出的那一截加上手机上的那一截，两处 Cue 离回复框一样远。
+    static let windowFloor = Sky.floor + CuePanel.float
 
     private static let side = CueAvatar.Size.stage.side
     /// 脚踩的线在取景里的高度（占边长）：脚落在云面上
-    private static let ground = CueLine.Tier(side: side).ground
+    private static let feet = CueLine.Tier(side: side).ground
     /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的网点上
     private static let sink: CGFloat = 6
 
@@ -75,7 +94,7 @@ extension CueSky {
             let wide = size.width > size.height
             asset = period.asset(wide: wide)
             let aspect = wide ? Self.wideAspect : Self.tallAspect
-            perch = max(CueSky.side * CueSky.ground, size.height - floor)
+            perch = max(CueSky.side * CueSky.feet, size.height - floor)
             scale = min(1, size.width / 320)
             let height = max(size.width * aspect, perch / Self.line, (size.height - perch) / (1 - Self.line))
             let width = height / aspect

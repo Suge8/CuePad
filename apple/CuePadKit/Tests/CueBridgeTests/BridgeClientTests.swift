@@ -89,10 +89,10 @@ struct BridgeClientTests {
     }
 
     @Test func doesNotConnectToASocketOthersCouldWriteTo() async throws {
-        let path = dir.appending(path: "\(UUID().uuidString.lowercased()).\(getpid()).sock").path
-        let listener = try UnixSocket.listen(path)
+        let path = dir.appending(path: "\(UUID().uuidString.lowercased()).\(getpid()).sock")
+        let listener = try FakeExtension.boundSocket(at: path)
         defer { close(listener) }
-        chmod(path, 0o666)
+        #expect(listen(listener, 8) == 0 && chmod(path.path, 0o666) == 0)
         let marker = dir.appending(path: "\(UUID().uuidString.lowercased()).\(try await deadPid()).sock")
         try FakeExtension.makeStaleSocket(at: marker)
         try bridge.start()

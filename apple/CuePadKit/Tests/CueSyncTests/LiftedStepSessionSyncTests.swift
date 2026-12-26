@@ -124,4 +124,66 @@ import Testing
       } when: { bound }
     }
   }
+
+  /// 任务挂着会话、步骤都做完了：新版交给最后做完的一步，旧版手机交给第一步。两台谁先修、各修一次，之后都一样，绑定不丢，再同步不来回改。
+  /// 新旧两版各修各的，两步会都留着这条会话：各改各的那一行，都做完了，归属按同一个次序只认一步。
+  @Test(arguments: [false, true], ["手机先修", "Mac 先修", "各修各的"])
+  func 步骤都做完时_新旧两版各把会话交给一步_两台收敛(oldPhone: Bool, order: String) async throws {
+    let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
+    try await recorder.update(sessionID: "s1", state: .thinking, title: "s1", hosted: true)
+    let task = try await mac.store.createTask("发布")
+    try await mac.store.setStatus(task.id, .inProgress)
+    try await devices.sync()
+    try await mac.store.bindSession("s1", to: task.id)
+    var steps: [UUID] = []
+    for name in ["一", "二", "三"] { steps.append(try await phone.store.createTask(name, under: task.id).id) }
+    let first = steps[0], last = steps[1]
+    for step in [first, steps[2], last] {
+      await nextMillisecond()
+      try await phone.store.setStatus(step, .done)
+    }
+    let untouched = try #require(try await phone.store.card(last)).modifiedAt
+
+    if order != "手机先修" { try await devices.push(phone) }
+    if order != "Mac 先修" { try await devices.push(mac) }
+    if order != "手机先修" { try await devices.pull(mac) }
+    if order == "Mac 先修" { try await devices.push(mac) }
+    try await devices.pull(phone)
+    let handedByOldPhone = oldPhone && order != "Mac 先修"
+    if handedByOldPhone {
+      try #require(try await phone.store.card(last)?.piSessionID == "s1", "前提：手机自己修了一次")
+      let raw = RawDB(phone.fixture.url)
+      try raw.exec("""
+        UPDATE cards SET (piSessionID, sessionBindingRevision, modifiedAt) =
+          (SELECT piSessionID, sessionBindingRevision, modifiedAt FROM cards WHERE id = '\(last.uuidString.lowercased())')
+          WHERE id = '\(first.uuidString.lowercased())'
+        """)
+      try raw.exec("""
+        UPDATE cards SET piSessionID = NULL, sessionBindingRevision = NULL, modifiedAt = \(Int64((untouched.timeIntervalSince1970 * 1000).rounded()))
+          WHERE id = '\(last.uuidString.lowercased())'
+        """)
+    }
+
+    func cards() async throws -> [[Card]] {
+      var read: [[Card]] = []
+      for rig in [mac, phone] {
+        var tree: [Card] = []
+        for id in [task.id] + steps { tree.append(try #require(try await rig.store.card(id))) }
+        read.append(tree)
+      }
+      return read
+    }
+    try await devices.sync()
+    let settled = try await cards()
+    #expect(settled[0] == settled[1], "两台不同")
+    let holders = settled[0].filter { $0.piSessionID == "s1" }.map(\.id)
+    if handedByOldPhone {
+      #expect(!holders.isEmpty && Set(holders).isSubset(of: [first, last]), "绑定丢了，或还留在任务上")
+    } else {
+      #expect(holders == [last], "绑定没交给最后做完的一步")
+    }
+    try await devices.sync()
+    let again = try await cards()
+    #expect(again == settled, "静止之后又改写")
+  }
 }

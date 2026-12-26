@@ -21,6 +21,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     let inset: CGFloat
     let follow: Binding<ChatFollow>
     let holding: Bool
+    let below: (() -> Void)?
     let reading: ChatReading
     private let content: Content
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -36,13 +37,14 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     @State var lift = ContentLift()
 
     init(
-        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, holding: Bool, reading: ChatReading,
+        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, holding: Bool, below: (() -> Void)?, reading: ChatReading,
         @ViewBuilder content: () -> Content
     ) {
         self.followKey = followKey
         self.readingWidth = readingWidth
         self.inset = inset
         self.holding = holding
+        self.below = below
         self.reading = reading
         self.follow = follow
         self.content = content()
@@ -63,6 +65,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             .environment(\.chatAnchor, anchor)
                             .environment(\.chatLift, lift)
                             .environment(\.chatOnScreen, onScreen)
+                            .environment(\.chatSeeksAsk, follow.wrappedValue.target?.landing == .ask)
                         Color.clear.frame(height: 0).id(Self.end)
                     } }
                 }
@@ -79,10 +82,13 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                     .contentMargins(.top, -ChatLayout.edge, for: .scrollIndicators)
                     .contentMargins(.bottom, bottomInset - ChatLayout.edge, for: .scrollIndicators)
                     #endif
+                    .pulledPast(.bottom, below)
                     .onScrollPhaseChange { _, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
                         if follow.wrappedValue.scrolling != scrolling { follow.wrappedValue.scrolling = scrolling }
                     }
+                    // 手指还按着就撤掉了（Cue 页拉过头换到另一面）：停下的那一下不再报来
+                    .onDisappear { if follow.wrappedValue.scrolling { follow.wrappedValue.scrolling = false } }
                     .onScrollGeometryChange(for: Reading.self) { geometry in
                         // 可见区底边 = 偏移 + 顶部 inset + 容器高（containerSize 已扣掉上下 inset）
                         let read = geometry.contentOffset.y + geometry.contentInsets.top
@@ -145,7 +151,11 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 按"越过了"补回的话对话先掉下去再滑上来
                         let shrank = grown < 0 || reading.floating < last.floating
                         if grown < 0, glides, reading.nearNewest, offset.read <= max(offset.end, 0) { keep(-grown) }
-                        if grown > 0, reading.nearNewest {
+                        if !Self.followsKeyboard, delivered.viewShrank, !next.deferred {
+                            // 窗口变矮（Mac）：读数报已停在新的最新处，画面却隔一次就有一次还在原处（实测 27.3），最后几行压在回复框下
+                            toEnd(reader)
+                            settle(reader)
+                        } else if grown > 0, reading.nearNewest {
                             if glides, rising > 0 { rise(by: rising) }
                         } else if Self.followsKeyboard, delivered.viewShrank, grown == 0 {
                             // 可见区从底下变矮、内容没变：键盘升起来了（系统先把它算进内容边距，键盘才开始升）。整段滑上去，

@@ -168,7 +168,7 @@ final class CodexRig {
         approvals: String = "never", model: String = codexTestModel, readFault: CodexReadFault.Mode? = nil, library: URL? = nil, timing: Timing = noDeadline
     ) async throws {
         let codex = try CodexHome(model: try await FakeModel(), modelName: model, library: library)
-        let bridge = Bridge(socketDirectory: codex.sockets)
+        let bridge = Bridge(socketDirectory: codex.sockets, paths: codex.paths)
         let locator = codex.locator
         let fault = try readFault.map { try CodexReadFault(around: pinnedCodex.executable, in: codex.root, mode: $0) }
         let launch = fault?.executable

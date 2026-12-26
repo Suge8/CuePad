@@ -8,6 +8,7 @@ enum SyncFault: Equatable, Sendable {
   case offline(Duration?)
   /// 连通的证据不缩短它：Apple 要求区忙指数退避。
   case wait(Duration?)
+  /// 没登录、受限不由请求说（`accountDoubted`）：旧请求的失败会晚于登上才到，只有认账号分得出先后。
   case account(SyncStatus)
   case rejected
 
@@ -24,8 +25,7 @@ enum SyncFault: Equatable, Sendable {
     switch error.code {
     case .networkFailure, .networkUnavailable, .serviceUnavailable, .serverResponseLost: self = .offline(given)
     case .requestRateLimited, .zoneBusy, .operationCancelled, .batchRequestFailed: self = .wait(given)
-    case .notAuthenticated: self = .account(.noAccount)
-    case .managedAccountRestricted: self = .account(.accountRestricted)
+    case .notAuthenticated, .managedAccountRestricted: self = .account(.accountUnconfirmed)
     case .accountTemporarilyUnavailable: self = .account(.accountUnavailable)
     case .quotaExceeded: self = .account(.quotaExceeded)
     default: self = Self.isURLError(error) ? .offline(given) : given.map { .wait($0) } ?? .rejected
@@ -39,6 +39,9 @@ enum SyncFault: Equatable, Sendable {
   var isWait: Bool {
     if case .wait = self { true } else { false }
   }
+
+  /// 请求说没登录、受限或账号暂时不可用：再认一次账号由它定（`SyncCoordinator.doubtAccount`）。
+  var accountDoubted: Bool { [.account(.accountUnconfirmed), .account(.accountUnavailable)].contains(self) }
 
   func sameKind(as other: SyncFault) -> Bool {
     switch (self, other) {

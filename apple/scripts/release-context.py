@@ -41,7 +41,7 @@ def hold(platform):
 
 
 def verified(commit, platform):
-    """合并前的本机签核只跑真 Agent 的冒烟、不跑 iOS；全量只有合并进主干后云端那一遍（swift.yml），用户拿到的构建只从它全绿的提交出。
+    """合并前的门在这台 Mac 上跑（gate.py）；用户拿到的构建只从合并进主干后云端那一遍（swift.yml，干净的机器、正式版的优化）全绿的提交出。
     只认主干上的运行：分支上手动触发的那一遍用的是分支自己的工作流定义。还在跑就在这里等到它出结果（合并后那一遍约一刻钟）。"""
     waiting = False
     while True:

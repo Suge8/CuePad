@@ -29,14 +29,14 @@ extension DebugScene {
                     workspace.handOff(task)
                     // `-CuePadLaunch YES`：已经替你交给新会话（看发出后的进度写在同一个输入框上）
                     if args.launch, let outbox = workspace.outbox {
-                        workspace.launchHandOff(outbox, opening: nil)
+                        workspace.launchHandOff(outbox)
                     }
                 }
                 return
             }
             try await openCard(workspace, project: project)
             if let id = try await card(in: project ?? Project.defaultID, store: store), let card = try await store.card(id) {
-                let outbox = Outbox(content: Outgoing.text(of: card), card: id, project: project)
+                let outbox = Outbox(content: card.handout, card: id, project: project)
                 if let title = args.session, let session = try await demoSession(titled: title, store: store) {
                     let settings = workspace.services.settings
                     var reply = settings.replyDraft(for: session.id)

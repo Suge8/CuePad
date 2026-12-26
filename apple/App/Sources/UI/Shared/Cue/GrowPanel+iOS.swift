@@ -7,6 +7,8 @@ import SwiftUI
 struct GrowPanel<Head: View, Panel: View>: View {
     @Binding var open: Bool
     let radius: CGFloat
+    /// 收着时没有玻璃，头直接写在底上（Cue 举着要你定的那几件时，`CueHoldTitle`）；长开时玻璃从原处化出来
+    var bare = false
     @ViewBuilder let head: Head
     @ViewBuilder let panel: Panel
     @Environment(\.headerGivesWay) private var givesWay
@@ -31,7 +33,7 @@ struct GrowPanel<Head: View, Panel: View>: View {
             .frame(maxWidth: open ? .infinity : nil)
             .clipShape(shape)
             // 玻璃挂在内容本身上（不挂在一块空的背景上）：页顶那一排的玻璃容器把容器里挂在空背景上的玻璃合成到字上面
-            .glass(in: shape, ink: .frosted)
+            .glass(in: shape, ink: bare && !open ? .bare : .frosted)
             .opacity(givesWay && !open ? 0 : 1)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(open ? .isModal : [])

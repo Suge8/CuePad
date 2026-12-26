@@ -151,8 +151,6 @@ extension AppServices {
         #if os(iOS)
         return String(localized: "会话、看板、\(cue)、小组件与灵动岛不再更新：看到的停在出错前")
         #else
-        // 手机上的岛只由 Cue 所在的那台 Mac 推（`ActivityPublisher`），推的就是这一份
-        if cueFeed.read.activity?.publisher == hostID { return String(localized: "会话、看板、\(cue) 与手机上的灵动岛不再更新：看到的停在出错前") }
         return String(localized: "会话、看板与 \(cue) 不再更新：看到的停在出错前")
         #endif
     }

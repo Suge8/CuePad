@@ -6,15 +6,18 @@ struct Palette {
     /// 字直接写在 Cue 页的天上（`onSky`）：底下不是纸而是一张花的图，墨照增强对比度那一套（淡墨没那么淡、带色的字更亮），
     /// 只有签名色另取：它是蓝的，暗的天也是蓝的、紫的。
     let onSky: Bool
+    /// 字压在糊开的天色上（`afloat`）：底下是中间调的颜色，不是白纸，淡墨照增强对比度那一套才够 4.5:1；别的颜色不动。
+    let afloat: Bool
 
-    init(dark: Bool, highContrast: Bool = false, onSky: Bool = false) {
+    init(dark: Bool, highContrast: Bool = false, onSky: Bool = false, afloat: Bool = false) {
         self.dark = dark
         self.highContrast = highContrast || onSky
         self.onSky = onSky
+        self.afloat = afloat
     }
 
-    init(_ scheme: ColorScheme, contrast: ColorSchemeContrast = .standard, onSky: Bool = false) {
-        self.init(dark: scheme == .dark, highContrast: contrast == .increased, onSky: onSky)
+    init(_ scheme: ColorScheme, contrast: ColorSchemeContrast = .standard, onSky: Bool = false, afloat: Bool = false) {
+        self.init(dark: scheme == .dark, highContrast: contrast == .increased, onSky: onSky, afloat: afloat)
     }
 
 
@@ -34,14 +37,17 @@ struct Palette {
     var glassTint: Color { dark ? Color.black.opacity(0.4) : paper.opacity(0.45) }
     var solidGlass: Color { desk.opacity(0.9) }
     var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
+    /// 蒙在糊开的天上的薄雾（`SkyHaze`）：比手机侧栏那层（`veilGlass`）薄，窗口里要认得出还是那片天。
+    var skyVeil: Color { desk.opacity(highContrast ? 0.75 : dark ? 0.4 : 0.52) }
     /// 压在滚过去的字上的标题玻璃（`GlassInk.frosted`）：底下的字只剩一团颜色、认不出字形。
     var frostedGlass: Color { desk.opacity(dark ? 0.86 : 0.82) }
     var inkWell: Color { desk.opacity(dark ? 0.78 : 0.3) }
 
 
     var ink: Color { dark ? Color(hex: 0xEDEDF0) : Color(hex: 0x141416) }
-    var ink2: Color { ink.opacity(highContrast ? 0.9 : 0.78) }
-    var ink3: Color { ink.opacity(highContrast ? 0.75 : (dark ? 0.6 : 0.64)) }
+    var ink2: Color { ink.opacity(firm ? 0.9 : 0.78) }
+    var ink3: Color { ink.opacity(firm ? 0.75 : (dark ? 0.6 : 0.64)) }
+    private var firm: Bool { highContrast || afloat }
     var hair: Color { ink.opacity(highContrast ? 0.3 : (dark ? 0.09 : 0.07)) }
     var fill: Color { ink.opacity(fillAmount) }
     private var fillAmount: Double { dark ? 0.07 : 0.05 }
@@ -107,6 +113,7 @@ struct Palette {
         switch tone {
         case .asks: Signal(fill: Color(hex: 0xFF7A33), ink: Color(hex: 0x2B1104))
         case .reply, .done: Signal(fill: Color(hex: 0x55B988), ink: Color(hex: 0x0C2619))
+        case .failed: Signal(fill: failureFill, ink: onFill)
         case .moving: Signal(fill: Color(hex: 0x3852A8), ink: onFill)
         case .quiet: Signal(fill: paper, ink: ink)
         }
@@ -226,9 +233,13 @@ extension EnvironmentValues {
     /// 环境里的配色：只由外观、对比度、是不是写在天上算出，不另存一份、不靠谁注入。系统把这两样带进每一层（sheet、全屏、窗口那一层的气泡与浮出、
     /// 导航栏与菜单的预览、另起的托管视图、小组件与扩展），哪一层都拿到对的配色；要按某种外观画就改外观（`colorScheme`），不改配色。
     /// 否决过注入一份：注入点之外的层（窗口那一层的气泡挂在根视图外面）拿到默认的浅色，深色下浅纸上写着浅墨，整块发白读不出。
-    var palette: Palette { Palette(colorScheme, contrast: colorSchemeContrast, onSky: onSky) }
+    var palette: Palette { Palette(colorScheme, contrast: colorSchemeContrast, onSky: onSky, afloat: afloat) }
     /// 这一块的字直接写在 Cue 页的天上（`onSky()` 设的）。
     @Entry var onSky = false
+    /// 这一块没有自己的板、浮在一片糊开的天色上（宽屏的会话条 `WideRail`、手机的侧栏 `NarrowSidebar`）：里面要垫底的几样（等你的卡、选中的行）
+    /// 垫一层提亮的霜（`Palette.frost`），底下的颜色透上来；不垫纸与灰底——实色的纸贴在渐变上像贴纸，压暗的灰底在彩色上发脏。
+    /// 不用真玻璃：底是静止的，玻璃折射不出东西，却每帧重新取样（模拟器 Release 上三张卡加一行，开合的主线程指令是 2.7 倍、滑动掉帧）。
+    @Entry var afloat = false
 }
 
 extension View {

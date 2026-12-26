@@ -70,7 +70,11 @@ extension CodexRuntime {
             endTurn(session)
         case .failed, .tool, .toolDone:
             session.turns.apply(event)
-        case .speaking, .context:
+        case .context(let used, let window, _):
+            // 与窗口的九成取小（openai_models.rs）；模型自带的上限 app-server 不报
+            let line = window.map { min(session.compactLimit ?? .max, $0 * 9 / 10) }
+            return bridge.show(.context(used: used, window: window, compactAt: line), in: session.id)
+        case .speaking:
             return bridge.show(event, in: session.id)
         case .exited, .received, .saidElsewhere:
             return

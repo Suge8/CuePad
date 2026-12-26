@@ -41,10 +41,13 @@ final class CueService {
     private var store: CueStore { setup.recorder.store }
     private nonisolated static let log = Logger(subsystem: AppIdentity.id, category: "cue")
 
-    init(recorder: StateRecorder, sync: (any SyncControlling)?, library: URL, piAgentDirectory: URL, dependencies: CueDependencies) {
+    init(
+        recorder: StateRecorder, runtimes: [AgentKind: any AgentRuntime], sync: (any SyncControlling)?, library: URL, piAgentDirectory: URL,
+        dependencies: CueDependencies
+    ) {
         let store = recorder.store
         setup = CueKeeper.Setup(
-            recorder: recorder, launch: { [launch = dependencies.launch] in try await launch($0, store) }, helper: dependencies.helper,
+            recorder: recorder, launch: { [launch = dependencies.launch] in try await launch($0, store) }, runtimes: runtimes, helper: dependencies.helper,
             library: library, piAgentDirectory: piAgentDirectory, timing: dependencies.timing,
             fetchFile: { [sync] key in try await sync.fetchFile(key) }, finished: dependencies.finished)
         hostID = recorder.hostID
@@ -100,8 +103,8 @@ final class CueService {
     func followNotifications() async throws {
         let since = Date.now
         var seen = Set<UUID>()
-        for try await messages in store.observe({ try $0.cueMessages(limit: 20) }) {
-            let fresh = messages.filter { $0.alerts && $0.createdAt >= since && !seen.contains($0.id) }
+        for try await messages in store.observe({ try $0.cueAlerts(since: since) }) {
+            let fresh = messages.filter { !seen.contains($0.id) }
             seen.formUnion(fresh.map(\.id))
             guard duty != nil, !fresh.isEmpty else { continue }
             let name = try await store.cueProfile()?.name

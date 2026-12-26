@@ -102,7 +102,10 @@ extension Workspace {
         }
     }
 
-    func startVoiceCall() async throws { try await services.voice.start() }
+    func startVoiceCall() async throws {
+        cue.turn(to: .talk)
+        try await services.voice.start()
+    }
 
     var phoneVoiceEnding: PhoneVoiceEnding? {
         let voice = services.voice

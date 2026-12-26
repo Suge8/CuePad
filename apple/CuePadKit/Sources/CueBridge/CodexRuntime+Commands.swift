@@ -34,10 +34,10 @@ extension CodexRuntime {
         case "compact":
             try await call(session, "thread/compact/start", ["threadId": .string(session.threadID)])
         case "name":
-            guard !argument.isEmpty else { throw BridgeError.rejected("missing_argument") }
+            guard !argument.isEmpty else { throw BridgeError.rejected(.missingArgument) }
             try await configure(SessionConfig(name: argument), in: id)
         case "model":
-            guard !argument.isEmpty else { throw BridgeError.rejected("missing_argument") }
+            guard !argument.isEmpty else { throw BridgeError.rejected(.missingArgument) }
             try await configure(SessionConfig(model: ModelKey(provider: CodexModel.provider, id: argument)), in: id)
         case "plan", "default":
             try await collaborate(name == "plan" ? "plan" : "default", in: session)
@@ -47,7 +47,7 @@ extension CodexRuntime {
         case _ where name.hasPrefix("skill:"):
             try await deliver(Self.input(line, images: [], skills: session.skills), clientID: CodexHistory.clientID(for: nil), opener: opener, to: session)
         default:
-            throw BridgeError.rejected("unknown_command")
+            throw BridgeError.rejected(.unknownCommand)
         }
     }
 

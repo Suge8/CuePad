@@ -84,11 +84,29 @@ public struct AskReply: Equatable, Sendable {
 }
 
 #if os(macOS)
+extension SessionState {
+  /// 此刻在跑的这一轮，开头记全了没有。Pi 先报开工，这一轮何时开始、谁开的跟在后面几条消息里：
+  /// 那之前库里写着在跑，谁开的却还空着、或仍是上一轮的（记着的开始早于这次开工）。
+  fileprivate var turnIsRecorded: Bool {
+    guard let state = state.known else { return true }
+    guard state.hasPendingWork, turnOpener != nil else { return false }
+    guard let turnStartedAt, let busySince else { return true }
+    return turnStartedAt >= busySince
+  }
+}
+
 extension CueStore {
   /// 会话 `asker` 里的 Agent 问同一项目、同一台 Mac 上的会话 `target` 一句话：一条来源是 `asker` 的投送（mode send）。
   /// 发问的是哪条会话由调用的进程认（`askingSession`）；只有他开的一轮能问、一轮只问一次；
   /// 只送给空闲的会话（在跑、在等回答、出错或被打断停下、在休眠或正要休眠、有话正送过去或刚送到还没开工的都拒，不排队）。
-  public func ask(_ content: String, to target: String, from asker: String, caller: Int32) throws -> DeliveryRequest {
+  /// 命令在会话里跑着，它就有一轮在跑：等库里记全这一轮的开头再认（`turnIsRecorded`），不按上一轮的认、也不当成认不出。
+  /// 等满了还没有的，是那一轮留在后台的命令，照库里的认。
+  public nonisolated func ask(_ content: String, to target: String, from asker: String, caller: Int32) async throws -> DeliveryRequest {
+    _ = try await first(within: 10, { try $0.sessionState(asker)?.turnIsRecorded ?? true }, where: \.self)
+    return try await place(content, to: target, from: asker, caller: caller)
+  }
+
+  private func place(_ content: String, to target: String, from asker: String, caller: Int32) throws -> DeliveryRequest {
     try write {
       let from = try askingSession(asker, caller: caller)
       guard target != asker else { throw AskRefusal.askingItself }
@@ -225,15 +243,16 @@ extension CueStore {
 
   /// 等到这次询问的回答停下（`AskReply.isSettled`），最多 `seconds` 秒；到时还没停下就交回此刻的。
   public nonisolated func awaitAskReply(_ id: UUID, upTo seconds: Int) async throws -> AskReply {
-    try await awaitReply(upTo: seconds, until: \.isSettled) { try $0.askReply(id) }
+    if let settled = try await first(within: seconds, { try $0.askReply(id) }, where: \.isSettled) { return settled }
+    return try await askReply(id)
   }
 
-  nonisolated func awaitReply(
-    upTo seconds: Int, until stopped: @escaping @Sendable (AskReply) -> Bool, _ read: @escaping @Sendable (isolated CueStore) throws -> AskReply
-  ) async throws -> AskReply {
-    let settled = try await withThrowingTaskGroup(of: AskReply?.self) { group in
+  nonisolated func first<Value: Equatable & Sendable>(
+    within seconds: Int, _ read: @escaping @Sendable (isolated CueStore) throws -> Value, where holds: @escaping @Sendable (Value) -> Bool
+  ) async throws -> Value? {
+    try await withThrowingTaskGroup(of: Value?.self) { group in
       group.addTask { [self] in
-        for try await reply in observe(read) where stopped(reply) { return reply }
+        for try await value in observe(read) where holds(value) { return value }
         return nil
       }
       group.addTask {
@@ -243,8 +262,6 @@ extension CueStore {
       defer { group.cancelAll() }
       return try await group.next() ?? nil
     }
-    if let settled { return settled }
-    return try await read(self)
   }
 
   /// 别的会话问的这句话是哪条会话问的，按摆给人看的名字（交给收件的 Agent 时写进来源说明，`AskNote`）。

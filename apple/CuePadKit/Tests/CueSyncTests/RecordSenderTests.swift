@@ -1,6 +1,8 @@
 import CloudKit
 import CueStore
+import CueText
 import Foundation
+import Synchronization
 import Testing
 
 @testable import CueSync
@@ -79,6 +81,48 @@ import Testing
     await sender.flush()
     #expect(await server.deletions.contains(rig.id(card.id)))
     await sender.stop()
+  }
+
+  /// 对门槛的那个来回里，在传的一个传完了：补位手里的清单还列着它，不再传一遍。
+  @Test func anAttachmentThatFinishesWhileTheNextIsBeingPreparedIsSentOnce() async throws {
+    let server = HeldFiles(), coordinator = rig.coordinator, readies = Atomic(0)
+    try await attach(1)
+    let first = try #require(try await rig.store.pendingAttachments().first)
+    let sender = FileSender(cloud: server, coordinator: coordinator, board: TransferBoard()) {
+      guard readies.add(1, ordering: .relaxed).newValue == 2 else { return true }
+      await server.release()
+      try? await eventually("头一个传完") { await !coordinator.fileUploads.contains(first) }
+      return true
+    }
+    await sender.start()
+    try await eventually("头一个在传") { await server.uploads == [first] }
+    try await attach(2)
+    try await eventually("都传完") { try await rig.store.pendingAttachments().isEmpty }
+    await sender.stop()
+    #expect(await server.uploads.filter { $0 == first }.count == 1)
+  }
+
+  private func attach(_ size: Int) async throws {
+    let key = try rig.store.files.store(pngData(width: size, height: size))
+    _ = try await rig.store.createCard(body: CueFormat.imageMarkup(key: key))
+  }
+
+  /// 头一个上传停着，等 `release`。
+  private actor HeldFiles: FileCloud, RecordUploader {
+    private(set) var uploads: [String] = []
+    private var gate: CheckedContinuation<Void, Never>?
+
+    func release() { gate?.resume() }
+
+    func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
+      uploads.append(record.recordID.recordName)
+      if uploads.count == 1 { await withCheckedContinuation { gate = $0 } }
+      return SentRecords(saved: [record.stamped()])
+    }
+    func resumedFileUploads() async throws -> [ResumedUpload] { [] }
+    func downloadFile(_ id: CKRecord.ID, progress: @escaping @Sendable (Double) -> Void) async throws -> CKRecord? { nil }
+    func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords { SentRecords(saved: saving, deleted: deleting) }
+    func saveZone() async throws {}
   }
 
   @Test func aNewReplyIsUploadedRightAfterItIsWritten() async throws {

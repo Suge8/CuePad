@@ -120,6 +120,21 @@ struct OpenCodeClient: Sendable {
         }
     }
 
+    /// 先等模型表加载完（`loadedModels`）再问，之前问到的是空的
+    func defaultModel(directory: String? = nil) async throws -> OpenCodeModel? {
+        try await get(OpenCodeData<OpenCodeModel?>.self, "/api/model/default", directory: directory).data
+    }
+
+    /// 没登录 OpenCode 自己的账号（它的提供方与登录项同名，都是 `opencode`），默认模型又是它家的：这时用的是它对外免费的那几个
+    func runsFree(on model: OpenCodeModel?) async throws -> Bool {
+        struct Integration: Decodable, Sendable {
+            var connections: [Connection]
+            struct Connection: Decodable, Sendable {}
+        }
+        guard let model, model.providerID == "opencode" else { return false }
+        return try await get(OpenCodeData<Integration>.self, "/api/integration/\(model.providerID)").data.connections.isEmpty
+    }
+
     static func escaped(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value }
 
     /// 连上后第一条是 `server.connected`；服务不续传：断开期间的事件就丢了，重连后要重拉快照。连接断开或出错时流结束（抛错）。
@@ -354,11 +369,12 @@ struct OpenCodeCommand: Decodable, Sendable {
 }
 
 enum OpenCodeAnswer: Encodable {
-    case string(String), bool(Bool)
+    case string(String), strings([String]), bool(Bool)
     func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case .string(let value): try container.encode(value)
+        case .strings(let values): try container.encode(values)
         case .bool(let value): try container.encode(value)
         }
     }

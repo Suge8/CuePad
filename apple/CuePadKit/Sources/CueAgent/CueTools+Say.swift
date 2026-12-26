@@ -31,10 +31,13 @@ extension CueTools {
     return Int(value) == nil && value.caseInsensitiveCompare(option) != .orderedSame
   }
 
+  /// `card`：会话手上没做完的那件。对会话说话时它随之回到进行中，给 task 还是给 session 都一样。
   func speaker(_ args: Args) async throws -> (session: String, card: UUID?, label: String, short: String) {
     let leaf: Card
     switch try await references.place(args) {
-    case .session(let session)?: return (session.sessionID, nil, "会话「\(session.title)」", session.shortID)
+    case .session(let session)?:
+      let held = try await store.sessionOwners([session.sessionID])[session.sessionID]?.leaf
+      return (session.sessionID, held?.completedAt == nil ? held?.id : nil, "会话「\(session.title)」", session.shortID)
     case .task(let card)?: leaf = try await store.workingLeaf(of: card.id)
     case nil: throw Failure("要给 task 或 session")
     }
@@ -84,7 +87,7 @@ extension CueTools {
 
   /// 从请求写下起至多等 `wait` 秒，没等到是 nil。
   private func within<T: Sendable>(_ request: DeliveryRequest, _ outcome: @escaping @Sendable () async throws -> T) async throws -> T? {
-    let left = request.createdAt.addingTimeInterval(wait).timeIntervalSinceNow
+    let left = wait - store.timing.now().timeIntervalSince(request.createdAt)
     return try await withThrowingTaskGroup(of: T?.self) { group in
       group.addTask { try await outcome() }
       group.addTask {

@@ -1,7 +1,7 @@
 import QuartzCore
 
 /// 一拍一档烘成的一圈关键帧：每笔一组 CA 动画（框合起来的变换、不透明度、露出的那截、线宽，真变形状的才有路径），
-/// 一圈长 `CueLine.loop`、30 帧/秒。用到哪拍哪档才烘、在后台烘（`of`），同屏几只共用（`add` 时 CA 各拷一份，关键帧数组共用）；
+/// 一圈长 `CueLine.loop`，每秒 `CueLine.frameRate` 帧、逐帧跳（`CAKeyframeAnimation.steps`）。用到哪拍哪档才烘、在后台烘（`of`），同屏几只共用（`add` 时 CA 各拷一份，关键帧数组共用）；
 /// 烘好之前那只先停在静止的那一刻（`still`，同步算、很便宜），所以不挡首帧。
 /// 小头像（`Tier.rigid`）只放刚体变换与眨眼：形状不变的那套参数画，环、腿、眉的伸缩靠框缩放。
 nonisolated struct CueLineBake: @unchecked Sendable {
@@ -54,14 +54,14 @@ nonisolated struct CueLineBake: @unchecked Sendable {
     /// 逐帧取完就只留数：形状一圈都没变的笔不留路径，同一串框的笔共用一条变换、一条不透明度
     private init(_ beat: CueBeat, tier: CueLine.Tier) {
         let base = CueLine.still(of: beat), loop = CueLine.loop(beat), bakedRing = Self.bakesRing(beat, tier: tier)
-        let count = Int((loop * Double(LoopLayer.frameRate)).rounded())
+        let count = Int((loop * Double(CueLine.frameRate(beat))).rounded())
         let still = CueLine.drawing(base, base: base, tier: tier, bakedRing: bakedRing)
         let chains = Array(Set(still.pieces.map(\.chain)))
         var transforms = [[CATransform3D]](repeating: [], count: chains.count), opacities = [[Double]](repeating: [], count: chains.count)
         var paths = [[CGPath]?](repeating: nil, count: still.pieces.count)
         var trims = [[ClosedRange<Double>]](repeating: [], count: still.pieces.count)
         var widths = still.pieces.map { [[Double]](repeating: [], count: $0.strokes.count) }
-        for k in 0...count {
+        for k in 0..<count {
             let frame = CueLine.drawing(CueLine.live(beat, Double(k) / Double(count) * loop), base: base, tier: tier, bakedRing: bakedRing)
             for (c, chain) in chains.enumerated() {
                 transforms[c].append(CATransform3DMakeAffineTransform(frame.transform(chain)))
@@ -84,8 +84,8 @@ nonisolated struct CueLineBake: @unchecked Sendable {
         var tracks: [Track] = []
         for (i, piece) in still.pieces.enumerated() {
             let path = paths[i].flatMap { Self.track("path", $0, loop, same: ==) }
-            let start = Self.track("strokeStart", trims[i].map(\.lowerBound), loop, same: close, discrete: true)
-            let end = Self.track("strokeEnd", trims[i].map(\.upperBound), loop, same: close, discrete: true)
+            let start = Self.track("strokeStart", trims[i].map(\.lowerBound), loop, same: close)
+            let end = Self.track("strokeEnd", trims[i].map(\.upperBound), loop, same: close)
             let strokes = Self.strokes(piece).indices.map { s in
                 [path, start, end, piece.strokes.isEmpty ? nil : Self.track("lineWidth", widths[i][s], loop, same: close)].compactMap(\.self)
             }
@@ -97,25 +97,17 @@ nonisolated struct CueLineBake: @unchecked Sendable {
     /// 一笔画几层：每道描边一层，只填色的（折着的耳朵）一层
     static func strokes(_ piece: CueLine.Piece) -> [CueLine.Stroke?] { piece.strokes.isEmpty ? [nil] : piece.strokes }
 
-    /// 一圈都一样的不放。discrete：逐帧跳、不在两帧之间插：露出的那截（环的缺口）插出来的中间值会让一段收到只剩线帽时
+    /// 一圈都一样的不放。露出的那截（环的缺口）也不能在两帧之间插：插出来的中间值会让一段收到只剩线帽时
     /// 与它接着的那段错开，在缺口边上留一个孤零零的点；按帧取的值里这种情形已经整段不画（`CueLine.visible`）
-    private static func track<T>(_ key: String, _ values: [T], _ loop: Double, same: (T, T) -> Bool, discrete: Bool = false) -> CAAnimation? {
+    private static func track<T>(_ key: String, _ values: [T], _ loop: Double, same: (T, T) -> Bool) -> CAAnimation? {
         guard values.contains(where: { !same($0, values[0]) }) else { return nil }
-        let animation = CAKeyframeAnimation(keyPath: key)
-        // 逐帧跳时最后一帧就是第一帧（一圈接回去），去掉它，关键时刻比值多一个（末尾的 1）
-        let shown = discrete ? Array(values.dropLast()) : values
-        animation.values = shown.map { value -> Any in
+        let shown = values.map { value -> Any in
             switch value {
             case let t as CATransform3D: NSValue(caTransform3D: t)
             default: value
             }
         }
-        if discrete {
-            animation.calculationMode = .discrete
-            animation.keyTimes = (0...shown.count).map { NSNumber(value: Double($0) / Double(shown.count)) }
-        }
-        animation.duration = loop
-        return animation
+        return CAKeyframeAnimation.steps(key, shown, over: loop)
     }
 
     /// 环那一笔的渐变铺多大：以环心（这笔坐标的原点）为中心、盖住整笔的方块

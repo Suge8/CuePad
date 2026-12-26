@@ -197,7 +197,7 @@ final class AppServices {
         updates = UpdateService(updater: mac.updater, bridge: mac.bridge, runtimes: runtimes, defaults: defaults)
         historyStore = HistoryPersistence(storage: store, host: mac.hostID)
         cue = CueService(
-            recorder: stateRecorder, sync: self.sync, library: location.directory,
+            recorder: stateRecorder, runtimes: runtimes, sync: self.sync, library: location.directory,
             piAgentDirectory: mac.paths.pi.agentDirectory, dependencies: mac.cue)
     }
     #else
@@ -238,15 +238,18 @@ final class AppServices {
     func post(_ alert: SessionAlert) { sessionAlert = alert }
     #endif
 
+    /// 一条提示在这台设备上怎么到你：归它的那个开关关着就整条不到（横幅、声音都没有）；开着的按 `CueStore.reach`。
     func reach(_ subject: AlertSubject) async -> AlertPush? {
         do {
+            #if os(macOS)
+            guard settings.alerts[subject.kind] else { return nil }
+            #else
+            guard try await !store.pushAlertsMuted().contains(subject.kind.toggle) else { return nil }
+            #endif
             return try await store.reach(subject)
         } catch {
             Self.log.error("没能读出这条提示到不到你，照常提示：\(error.localizedDescription, privacy: .public)")
-            return switch subject {
-            case .cue: .alert(.waitingForUser)
-            case .session(_, let kind): .alert(kind)
-            }
+            return .alert(subject.kind)
         }
     }
 

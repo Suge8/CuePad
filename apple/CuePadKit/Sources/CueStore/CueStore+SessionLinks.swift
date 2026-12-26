@@ -35,11 +35,16 @@ extension CueStore {
 
   public func recordDelivery(_ request: DeliveryRequest, content: String, to target: SendTarget) throws {
     try write {
-      if try db.first("SELECT 1 FROM sendRecords WHERE deliveryID = ?", [request.id], { _ in true }) != nil { return }
+      if try hasSendRecord(of: request.id) { return }
       // 来源读此刻库里的：交出到记下之间这一轮可能已经停下、写进了来源（`Loan.stop`、`CallStop`）
       try insertSendRecord(
         content, to: target, card: request.cardID, delivery: request.id, origin: try deliveryRequest(request.id)?.origin ?? request.origin, said: request.createdAt)
     }
+  }
+
+  /// 这句话送到了：发送记录送到时写下、一直留着，投送请求过几天就清掉。
+  func hasSendRecord(of delivery: UUID) throws -> Bool {
+    try db.first("SELECT 1 FROM sendRecords WHERE deliveryID = ?", [delivery], { _ in true }) != nil
   }
 
   public func linkDeliveredCard(_ request: DeliveryRequest, toSession session: String) throws {
@@ -111,11 +116,15 @@ extension CueStore {
     guard let session = try sessionState(sessionID) else { throw CueStoreError.notFound }
     guard link.project == (session.projectID ?? Project.defaultID) else { throw CueStoreError.invalidProject }
     let current = try find(Card.self, task)
-    guard current?.piSessionID != sessionID || current?.sessionBindingRevision?.explicit != true else { return }
+    let bound = current?.piSessionID == sessionID && current?.sessionBindingRevision?.explicit == true
+    guard !bound || current?.status != .inProgress else { return }
     try requireSessionAvailable(sessionID)
     try requireSessionFree(sessionID, for: task)
+    try resume(task)
+    if bound { return }
     _ = try reviseSessionBinding(task, explicit: true)
     try linkCardInTransaction(task, toSession: sessionID, at: stamp)
+    try noteHanded(from: task)
   }
 
   public func unbindSession(from task: UUID) throws {
@@ -128,7 +137,7 @@ extension CueStore {
     }
   }
 
-  public func tasks(boundTo sessionID: String) throws -> [LeafTask] {
+  public func tasks(usedBy sessionID: String) throws -> [LeafTask] {
     try select(
       Card.self,
       where: """
@@ -139,7 +148,7 @@ extension CueStore {
   }
 
   func sessionPlaces(_ sessionID: String) throws -> [UUID] {
-    try tasks(boundTo: sessionID).flatMap { [$0.task.id, $0.parent?.id] }.compactMap(\.self)
+    try tasks(usedBy: sessionID).flatMap { [$0.task.id, $0.parent?.id] }.compactMap(\.self)
   }
 
   public func bindableTasks(in project: UUID?) throws -> [LeafTask] {

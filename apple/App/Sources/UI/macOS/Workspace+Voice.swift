@@ -9,6 +9,7 @@ extension Workspace {
 
     func startVoiceCall(source: VoiceSound.Source = .microphone) {
         showCue()
+        cue.turn(to: .talk)
         guard voice?.isLive != true else { return }
         if let block = voiceStartBlock { return say(block.message, tone: .failure) }
         do { try services.voice.startLocal(source: source) } catch { fail(error) }

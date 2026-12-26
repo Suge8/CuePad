@@ -124,7 +124,7 @@ final class MacExecutor {
         try Task.checkCancellation()
         do { try await bridge.send(outgoing, to: session.id) }
         catch {
-            guard session.agent == .pi, !DeliveryRefusal.definitelyNotHanded(request.mode, error) else { throw error }
+            guard session.confirmsFromHistory, !DeliveryRefusal.definitelyNotHanded(request.mode, error) else { throw error }
             return DeliveryConfirmation(store: store, bridge: bridge).pending(in: session, reason: ShownText(error))
         }
         do {

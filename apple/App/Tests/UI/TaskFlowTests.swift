@@ -33,7 +33,7 @@ struct TaskFlowTests {
             _ = try? await store.recordSend(request.content, to: atlas, card: request.cardID)
             return .succeeded
         }
-        await workspace.speak(Outgoing.text(of: task), to: .session(session, mode: .send, card: task.id)).value
+        await workspace.speak(task.handout, to: .session(session, mode: .send, card: task.id)).value
         let request = try #require(try await store.deliveryRequests().first)
         guard case .agent(let sending, _) = try await next(task) else { throw Unexpected.next }
         #expect(sending.isRunning && sending.undelivered == nil)
@@ -43,7 +43,7 @@ struct TaskFlowTests {
         #expect(failed.undelivered != nil)
 
         delivers.withLock { $0 = true }
-        await workspace.speak(Outgoing.text(of: task), to: .session(session, mode: .send, card: task.id)).value
+        await workspace.speak(task.handout, to: .session(session, mode: .send, card: task.id)).value
         let renewed = try #require(try await store.deliveryRequests().first { $0.id != request.id })
         _ = try await eventually(store, { try $0.card(task.id)?.piSessionID }) { $0 == "s1" }
         #expect(try await store.outcome(of: renewed).status == .known(.succeeded))
@@ -77,7 +77,7 @@ struct TaskFlowTests {
         await #expect(throws: CueStoreError.sessionTaken("复现乱序")) { try await store.bindSession("s1", to: second.id) }
         #expect(try await store.deliveryRequests().isEmpty, "绑定不发正文，也不发改名：会话的名字在宿主下一轮开始时对齐")
         #expect(try await store.card(first.id)?.rest == "先复现，别改代码")
-        #expect(try await store.tasks(boundTo: "s1").map(\.task.id) == [first.id])
+        #expect(try await store.tasks(usedBy: "s1").map(\.task.id) == [first.id])
 
         let ends = { [store] in try await store.deliveryRequests().filter { $0.mode == .known(.end) }.map(\.target.ref) }
         try await workspace.complete(first.id)

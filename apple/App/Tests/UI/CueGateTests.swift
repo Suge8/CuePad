@@ -1,4 +1,5 @@
 #if os(macOS)
+import CloudKit
 import CueStore
 import CueTestSupport
 import Foundation
@@ -53,6 +54,14 @@ struct CueGateTests {
         try await runsOnStudio()
         try await app.syncs()
         try await eventually("Cue 此刻写它在哪台") { workspace.cue.now.elsewhere == "在「Mac Studio」上运行" }
+    }
+
+    @Test func 同步怎么接着没处理成_已对过的照样能启用() async throws {
+        services.startSync()
+        try await app.syncs()
+        app.sync.resolveFails.withLock { $0 = true }
+        await #expect(throws: CKError.self) { try await services.resolveSync(.uploadLocal) }
+        #expect(try await gate() == .open)
     }
 
     @Test func Cue在别的Mac上_确认框说清改在这台_确认了才改过来() async throws {

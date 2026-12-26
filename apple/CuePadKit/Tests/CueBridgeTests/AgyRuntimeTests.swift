@@ -1,0 +1,90 @@
+#if os(macOS)
+import CueStore
+import CueTestSupport
+import Foundation
+import Testing
+@testable import CueBridge
+
+/// Antigravity 只连 Google 的服务，没有能指到假模型的入口（`RealAgents.kinds`）：这里的 `agy acp` 是照协议演的脚本
+struct AgyRuntimeTests {
+    /// 在 CuePad 里结束的会话，之后在终端里接着做了一步：点开那一步看得到它跑的命令
+    @MainActor @Test func aStepDoneInATerminalAfterTheSessionEndedShowsItsDetail() async throws {
+        try await withAgy { runtime, bridge, store, root in
+            try runtime.start()
+            let session = try await converse(runtime, bridge, store, in: root)
+            #expect(try await runtime.stepDetail(["here"], of: session).command == "echo here")
+
+            try await bridge.end(try #require(bridge.session(sessionID: "s1")?.id))
+            await runtime.released("s1")
+            try await eventually("终端里那一步的命令") { try await runtime.stepDetail(["terminal"], of: session).command == "echo terminal" }
+        }
+    }
+
+    /// 启动时列会话的工夫里新开了一条：列表里还没有它，不当成已被删掉的清走
+    @MainActor @Test func aSessionOpenedWhileTheListIsBeingReadIsKept() async throws {
+        try await withAgy { runtime, bridge, store, root in
+            let deleted = IndexedSession(id: "deleted", path: AgyRuntime.path("deleted"), cwd: "/", title: "删掉了的", lastActivityAt: .now, agent: .agy)
+            try await store.upsertSession(deleted, host: "mac")
+            let hold = root.appending(path: "hold")
+            try Data().write(to: hold)
+            try runtime.start()
+            try await eventually("列表读到了、还没交回") { FileManager.default.fileExists(atPath: root.appending(path: "listed").path) }
+            _ = try await converse(runtime, bridge, store, in: root)
+            try FileManager.default.removeItem(at: hold)
+            try await eventually("列完，列表里没有的清掉") { try await store.indexedSession("deleted") == nil }
+            #expect(try await store.indexedSession("s1") != nil)
+        }
+    }
+
+    @MainActor private func converse(_ runtime: AgyRuntime, _ bridge: Bridge, _ store: CueStore, in root: URL) async throws -> IndexedSession {
+        let id = try await runtime.open(in: root, launchToken: "t", name: nil, model: nil, thinking: nil)
+        try await bridge.send(SessionMessage(text: "go"), to: id)
+        try await eventually("这一轮做完、进了库") { try await store.indexedSession("s1") != nil && bridge.session(id: id)?.state == .settled }
+        return try #require(try await store.indexedSession("s1"))
+    }
+
+    @MainActor private func withAgy(_ body: (AgyRuntime, Bridge, CueStore, URL) async throws -> Void) async throws {
+        let library = try Fixture(), root = try makeTempDirectory()
+        let agent = root.appending(path: "bin/agy")
+        try TestScript.install(Self.agy, at: agent)
+        let bridge = Bridge(socketDirectory: root.appending(path: "s"))
+        let runtime = AgyRuntime(
+            bridge: bridge, paths: AgentPaths(pi: PiPaths(agentDirectory: root.appending(path: "pi")), environment: ["HOME": root.path]), store: library.store,
+            hostID: "mac", brief: SessionBrief(cuepad: PiProcess.cuepad), agy: { agent },
+            locate: { ExecutableLocator(searchDirectories: [agent.deletingLastPathComponent()]) }, transcriptWindow: .infinity)
+        do { try await body(runtime, bridge, library.store, root) } catch {
+            await runtime.stop()()
+            throw error
+        }
+        await runtime.stop()()
+    }
+
+    private static let agy = """
+        #!/usr/bin/python3 -Iu
+        import json, os, sys, time
+        here = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0])))
+        def send(**message): print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
+        def update(**fields): send(method="session/update", params={"sessionId": "s1", "update": fields})
+        def step(name):
+            update(sessionUpdate="tool_call", toolCallId=name, title="Run", kind="execute", status="completed", rawInput={"command": "echo " + name})
+        for line in sys.stdin:
+            message = json.loads(line)
+            method = message.get("method")
+            result = {}
+            if method == "session/new":
+                result = {"sessionId": "s1"}
+            elif method == "session/list":
+                result = {"sessions": []}
+                open(os.path.join(here, "listed"), "w").close()
+                while os.path.exists(os.path.join(here, "hold")): time.sleep(0.01)
+            elif method == "session/load":
+                update(sessionUpdate="user_message_chunk", content={"type": "text", "text": "go"})
+                step("here")
+                step("terminal")
+            elif method == "session/prompt":
+                step("here")
+                result = {"stopReason": "end_turn"}
+            if "id" in message: send(id=message["id"], result=result)
+        """
+}
+#endif

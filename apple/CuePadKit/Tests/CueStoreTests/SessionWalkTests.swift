@@ -14,7 +14,7 @@ import Testing
 /// 6. 除了他清空回收站那一步，x 不被点名结束（自动删的不当永久删除）。
 /// 重放或加量：`TEST_RUNNER_REVIEW_WALK_SEEDS=17` 或 `=1-400`，`TEST_RUNNER_REVIEW_WALK_STEPS=14`。
 @MainActor
-@Suite(.serialized) struct SessionWalkTests {
+@Suite struct SessionWalkTests {
   static let environment = ProcessInfo.processInfo.environment
   static let seeds: [UInt64] = {
     let bounds = (environment["REVIEW_WALK_SEEDS"] ?? "1-150").split(separator: "-").compactMap { UInt64($0) }

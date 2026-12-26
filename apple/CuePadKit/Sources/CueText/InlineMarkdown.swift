@@ -7,8 +7,10 @@ extension AttributedString {
     /// 系统解析器（cmark）的定界规则改不了，只能改它看到的字：按该规则，`*` 串两边都不是空白、至少一边是 CJK 字时
     /// 既能开也能收；cmark 只在两边同为标点或同为非标点时这么认，所以一边是标点、一边不是时，在标点那一侧塞一个
     /// 不算标点也不算空白的占位字，解析完删掉。`_` 不用补：两套规则在 CJK 旁的结果本来一样。
+    ///
+    /// 模型怕加粗不生效，常在记号后面空一格（`**合进主线吗？** 推荐合。`）：全角标点自己带着半格空，记号去掉以后再加这一格就空出一大块，一起去掉。
     public init(inlineMarkdown text: String) {
-        let (source, padded) = InlineMarkdown.pad(text)
+        let (source, padded) = InlineMarkdown.pad(text, closingGaps: true)
         var string = (try? AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(text)
         if padded {
@@ -32,7 +34,7 @@ enum InlineMarkdown {
     /// 私用区字符：cmark 眼里既不是标点也不是空白，回复里也不会出现。
     static let filler: Unicode.Scalar = "\u{E000}"
 
-    static func pad(_ text: String) -> (String, Bool) {
+    static func pad(_ text: String, closingGaps: Bool = false) -> (String, Bool) {
         guard text.contains("*") else { return (text, false) }
         let scalars = Array(text.unicodeScalars)
         var out = String.UnicodeScalarView()
@@ -53,15 +55,23 @@ enum InlineMarkdown {
             var end = i
             while end < scalars.count, scalars[end] == "*" { end += 1 }
             let before = i > 0 ? scalars[i - 1] : nil
-            let after = end < scalars.count ? scalars[end] : nil
+            let next = closingGaps ? pastGap(scalars, from: end, after: before) : end
+            let after = next < scalars.count ? scalars[next] : nil
             let side = fillSide(before: before, after: after)
             if side == .before { out.append(filler) }
             out.append(contentsOf: scalars[i..<end])
             if side == .after { out.append(filler) }
             padded = padded || side != nil
-            i = end
+            i = next
         }
         return (String(out), padded)
+    }
+
+    /// 全角标点与记号后面空的那几格之后；再往后是另一串 `*` 或行尾的留着，去掉就连成一串、认不出来了。
+    private static func pastGap(_ scalars: [Unicode.Scalar], from end: Int, after before: Unicode.Scalar?) -> Int {
+        guard let before, isCJK(before), isPunctuation(before),
+              let next = scalars[end...].firstIndex(where: { $0 != " " }), scalars[next] != "*", !scalars[next].properties.isWhitespace else { return end }
+        return next
     }
 
     /// 装饰源文时只淡化系统解析器实际移除的强调符号；转义星号与代码里的符号仍是正文。

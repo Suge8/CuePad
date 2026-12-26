@@ -3,7 +3,7 @@
 被 KILL 留下的、PID 已不是那个进程的（按 ps 的启动时刻认），读的人当场清掉。
 用它的：xc.sh 的入口锁（task、signing 两种用法，规则见 _lock.sh 头注释）、Mac 实例位（app_mac.py）、同步测量（sync-bench.py）、发布（release-context.py）。
 锁名全机唯一（按检出分的带上检出路径），读登记的人按锁名找持有者（holding）。
-_lock.py task <时限秒> <等待上限秒> <报告间隔秒> <模拟器准备期限秒> <模拟器槽位数> <机型，不要模拟器给空串> <命令…>
+_lock.py task <时限秒> <等待上限秒> <报告间隔秒> <模拟器准备期限秒> <可领的模拟器槽位号，空格隔开> <机型，不要模拟器给空串> <命令…>
   拿检出锁（apple/.derived/xc.lock）与（要模拟器的）一个模拟器槽位，准备模拟器（列出、关旧的；每步受准备期限管，超了结束自己起的 simctl、报错退出并放锁），
   在锁里起命令并守着它的时限，结束时连同它起的全部进程（swift test 的测试宿主、xcodebuild 的编译器各自另起进程组，按组结束会漏下它们），再打一行用时。
 _lock.py signing <等待上限秒> <报告间隔秒> <脚本 PID> <描述符>
@@ -224,8 +224,8 @@ def task(hold_limit, wait_limit, report, prep, slots, model, cmd):
 
     def free_slot_order():
         """槽位的领取顺序：已开着这一机型的在前（不用重开机），空槽居中，开着别的机型的最后（要先关它）。"""
-        have = {n: {m for _, m, k in booted_pool(time.monotonic() + prep) if k == n} for n in range(slots)}
-        return sorted(range(slots), key=lambda n: 0 if model in have[n] else 2 if have[n] else 1)
+        have = {n: {m for _, m, k in booted_pool(time.monotonic() + prep) if k == n} for n in slots}
+        return sorted(slots, key=lambda n: 0 if model in have[n] else 2 if have[n] else 1)
 
     def clear_slots(files, slot):
         """持着槽位 slot 时收拾模拟器：每个槽位同一时刻最多开着一台，全机开机数封在槽位数以内。
@@ -239,7 +239,7 @@ def task(hold_limit, wait_limit, report, prep, slots, model, cmd):
         for n, devices in by_slot.items():
             if n == slot:
                 stale += [u for u, m in devices if m != model]
-            elif n < slots and len(devices) > 1:
+            elif n in slots and len(devices) > 1:
                 if not take(files[n]):
                     continue
                 locked.append(files[n])
@@ -278,9 +278,9 @@ def task(hold_limit, wait_limit, report, prep, slots, model, cmd):
         phases["排队"] += me.acquire([(open(own, "a+"), f"检出 {CHECKOUT}")], "这个检出的上一个任务还在跑", wait_limit, report, begun)[1]
         sim = ""
         if model:
-            files = {n: open(f"{RUNTIME}/sim{n}", "a+") for n in range(slots)}
+            files = {n: open(f"{RUNTIME}/sim{n}", "a+") for n in slots}
             order = free_slot_order()
-            index, queued = me.acquire([(files[n], f"模拟器槽位 {n}") for n in order], f"{slots} 个模拟器槽位都在用", wait_limit, report, begun)
+            index, queued = me.acquire([(files[n], f"模拟器槽位 {n}") for n in order], f"{len(slots)} 个模拟器槽位都在用", wait_limit, report, begun)
             sim, phases["排队"] = str(order[index]), phases["排队"] + queued
             cleared = time.monotonic()
             clear_slots(files, int(sim))
@@ -353,4 +353,4 @@ if __name__ == "__main__":
         signing(*map(int, sys.argv[2:6]))
     else:
         hold_limit, wait_limit, report, prep, slots, model, *cmd = sys.argv[2:]
-        task(int(hold_limit), int(wait_limit), int(report), int(prep), int(slots), model, cmd)
+        task(int(hold_limit), int(wait_limit), int(report), int(prep), [int(n) for n in slots.split()], model, cmd)

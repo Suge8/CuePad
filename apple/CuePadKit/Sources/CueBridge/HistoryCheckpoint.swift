@@ -41,7 +41,7 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     }
 
     struct ReadRules: Codable, Equatable {
-        static let current = 8
+        static let current = 9
         let version: Int
 
         init() { version = Self.current }

@@ -63,6 +63,21 @@ struct RealClaudeHostTests {
         }
     }
 
+    /// 工作目录很长时 Claude Code 把会话目录名截短、接上一段哈希：对话照样读得到
+    @Test func aSessionInAVeryLongDirectoryIsReadFromItsFile() async throws {
+        try await ClaudeTestbed.run { testbed in
+            try testbed.startConnected()
+            let long = testbed.work.appending(path: String(repeating: "long-directory-", count: 8)).appending(path: String(repeating: "目录x", count: 20))
+            try FileManager.default.createDirectory(at: long, withIntermediateDirectories: true)
+            let id = try await testbed.runtime.open(in: long, launchToken: "t-long", name: nil, model: nil, thinking: nil)
+            let start = Date()
+            try await testbed.bridge.send(SessionMessage(text: "LONG-HELLO"), to: id)
+            try await testbed.waitForTurn(id, since: start)
+            let file = try #require(testbed.bridge.session(id: id)?.sessionFile)
+            try await eventually("回答读得到") { (try? testbed.transcript(file))?.recap.lastReply?.contains("LONG-HELLO") == true }
+        }
+    }
+
     @Test func anIdleHostedSessionExits() async throws {
         try await ClaudeTestbed.run(idleLimit: .seconds(2)) { testbed in
             try testbed.startConnected()

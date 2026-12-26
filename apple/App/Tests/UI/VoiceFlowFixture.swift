@@ -94,6 +94,7 @@ final class VoiceFlowFixture {
     }
 
     func connect() async throws {
+        try await eventually("能拨") { self.workspace.voiceStartBlock == nil }
         start()
         try await eventually("通话可听") { self.call.phase == .listening }
     }

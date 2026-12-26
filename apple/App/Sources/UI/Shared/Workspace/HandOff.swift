@@ -28,13 +28,17 @@ extension Workspace {
                 return nil
             case .launch(let project, let host):
                 let choice = try services.settings.launchChoice(on: try await store.macAgents(on: host), in: project)
-                let prompt = if let claim { await claim.settled().stored } else { try await store.opening(of: plan.leaf, true) }
                 let title = if let name = plan.name { name } else { try await store.project(project)?.shownName ?? "" }
                 return try await services.launchSession(
-                    in: project, prompt: prompt.nonEmpty, title: title, on: host, card: task, agent: choice.agent!,
+                    in: project, prompt: await claim?.settled().besides(task), title: title, on: host, card: task, agent: choice.agent!,
                     model: choice.model, thinking: choice.shownThinking, fast: choice.launchFast, intent: intent)
             }
         }
+    }
+
+    /// 正在做的事改了正文：把整段说给做它的会话（卡上那句「改动还没告诉 Agent」随之收起，`CueStore.untold`）。
+    func tellChange(of card: Card, to session: SessionState, card leaf: UUID) {
+        speak(String(localized: "任务改了，以这一版为准：") + "\n\n" + card.handout, to: .session(session, mode: .send, card: leaf))
     }
 
     func followUnresolvedLaunches() async {

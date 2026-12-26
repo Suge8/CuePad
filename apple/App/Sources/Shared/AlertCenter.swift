@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 /// 点开的通知按种类路由（`AlertRoute`），交给链接同一个入口（`AppServices.pendingDeepLink`）。进程只有一个，由 App 代理持有并在启动完成前设为代理，冷启动时点开的通知才不会丢。
-/// 提示到不到你只有一条规则（`CueStore.reaches`）；手机自己前台收到推送时再按本机此刻开着哪一页定弹不弹。
+/// 提示到不到你只有一条规则（`CueStore.reach`）；手机自己前台收到推送时再按本机此刻开着哪一页定弹不弹。
 /// - iOS：通知都是 CloudKit 订阅在服务端生成的锁屏通知，这里另管远程通知注册（`AlertStatus`）。
 /// - Mac：不收推送，通知都是这里发的本地通知（`post`）。
 /// - 周额度提醒（`remind`）两端都经 `post` 排成定时本地通知：到点时 App 不必在跑，手机上也不靠推送。
@@ -73,7 +73,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     func receive(_ userInfo: [AnyHashable: Any]) {
         switch AlertRoute(userInfo: userInfo) {
         case .session(let tap): services?.pendingDeepLink = .session(tap.sessionState)
-        case .cue: services?.pendingDeepLink = .cue
+        case .cue: services?.pendingDeepLink = .cueSaid
         case .quota: break
         case nil: return
         }
@@ -181,7 +181,8 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         case .quota: return [.banner, .list, .sound]
         case .cue:
             pushed()
-            return services?.viewer.viewing.cue == false ? [.banner, .list, .sound] : []
+            guard let services, !services.viewer.viewing.cue, await services.reach(.cue) != nil else { return [] }
+            return [.banner, .list, .sound]
         case .session:
             pushed()
             return []
@@ -257,15 +258,7 @@ nonisolated enum AlertRoute: Equatable {
     case cue(UUID?)
     case quota
 
-    var kind: AlertKind? {
-        switch self {
-        case .session(let tap): tap.kind
-        case .cue: .waitingForUser
-        case .quota: nil
-        }
-    }
-
-    var tone: AlertTone { kind?.tone ?? .ask }
+    var tone: AlertTone { subject?.kind.tone ?? .ask }
 
     var subject: AlertSubject? {
         switch self {

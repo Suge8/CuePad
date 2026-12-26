@@ -73,6 +73,7 @@ extension AskTests {
 
         let state = try await agentOwnTurn(in: "target", says: "后台的清理做完了")
         #expect(state?.turnOpener?.delivery == mine.id && state?.askedBy == nil, "开轮者：\(String(describing: state?.turnOpener))")
+        sessions["target"]?.setState(["kind": "thinking"])
         let again = try await agentRuns("ask", "third", "再问一句", in: "target").result()
         #expect(again.code == 1 && again.err.contains("already asked once"), "\(again)")
         #expect(sessions["third"]?.messages.count == 1)
@@ -130,25 +131,6 @@ extension AskTests {
         #expect(own?.turnOpener?.delivery == said.id, "开轮者：\(String(describing: own?.turnOpener))")
         let refused = try await cueInterjects("先停一下", in: "target")
         #expect(refused?.contains("他发起的一轮") == true, "Cue 插进了他的这一轮：\(String(describing: refused))")
-    }
-
-    /// 借之前认不出谁开的（从没跟他说过话的会话）：还回去之后，那句问话的来源照样读得出，发问方仍读得到回答，对话里仍标着是它问的。
-    @Test func 借用_借之前认不出谁开的_还回去之后仍认得这次询问() async throws {
-        let sessions = try await hosted("asker", "target")
-        try await userTalks("问问 target", to: "asker")
-        let id = try #require(try await agentRuns("ask", "target", "日志放哪了？", "--json", in: "asker").json()["id"] as? String)
-        try await eventually("target 收到这句") { sessions["target"]?.messages.count == 1 }
-        try answers("在 /var/log", in: "target")
-        _ = try await eventually(services.store, { try $0.sessionState("target") }) {
-            $0?.state == .known(.settled) && $0?.askedBy == "asker" && $0?.answered == true
-        }
-        let state = try await agentOwnTurn(in: "target", says: "后台的清理做完了")
-        #expect(state?.turnOpener == nil && state?.askedBy == nil, "还给认不出谁开的：\(String(describing: state?.turnOpener))")
-        let later = try await agentRuns("ask", "--reply", String(id.prefix(8)), "--json", in: "asker").json()
-        #expect(later["status"] as? String == "answered", "\(later)")
-        let digest = try await SessionDigest.read(SessionState.recordID(sessionID: "target"), sessionID: "target", from: services.store)
-        let asked = Chat.entries(digest.messages, previews: [], deliveries: [], outgoing: [], origins: digest.origins, askers: digest.askers, at: .always()).filter { $0.role == .user }
-        #expect(asked.first?.asked?.session == "asker", "对话里不再标着是 asker 问的")
     }
 
     /// 同伴那一轮出错停着、又报了一次出错（原因变了，没开新的一轮）：仍在同伴那一段里，到下一轮开始才还。

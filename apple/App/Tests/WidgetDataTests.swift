@@ -91,7 +91,7 @@ struct WidgetDataTests {
         ("cuepad://speak", DeepLink.speak),
         ("cuepad://project/6f0c1a7e-0000-4000-8000-000000000002", DeepLink.project(UUID(uuidString: "6f0c1a7e-0000-4000-8000-000000000002")!)),
         ("cuepad://card/6f0c1a7e-0000-4000-8000-000000000003", DeepLink.card(UUID(uuidString: "6f0c1a7e-0000-4000-8000-000000000003")!)),
-        ("cuepad://cue", DeepLink.cue),
+        ("cuepad://cue", DeepLink.cue), ("cuepad://cue/said", DeepLink.cueSaid),
         ("cuepad://session/6f0c1a7e-0000-4000-8000-000000000004", DeepLink.session(UUID(uuidString: "6f0c1a7e-0000-4000-8000-000000000004")!)),
         ("https://example.com", nil), ("cuepad://unknown", nil), ("cuepad://project/not-a-uuid", nil), ("cuepad://project", nil), ("cuepad://capture", nil),
     ] as [(String, DeepLink?)])
