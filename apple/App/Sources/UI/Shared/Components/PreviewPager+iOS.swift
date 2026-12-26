@@ -82,9 +82,14 @@ private struct PreviewPager: View {
     private var pages: some View {
         TabView(selection: $current) {
             ForEach(batch) { page in
-                // 分页铺满整屏、页里拿不到安全区：栏占的边在这里给回去，会滚的页再自己铺到栏后面（`previewInsets`）
-                PreviewContent(preview: page, file: file(of: page), active: page.id == current).safeAreaPadding(insets).tag(page.id)
-                    .environment(\.previewLook, PreviewLook(sources: sources, key: PreviewZoomKey(group: opening.group, preview: page.id)))
+                // 每页包成一个整体：`PreviewContent` 最外层是按种类分的分支，直接放在这里，SwiftUI 不拿 `page.id` 认它，另编一个号，重建一次换一个。
+                // 头一份拖过头回弹时，隔壁那页正好重建，系统当成换了一页，把位置归零，剩下的回弹停在两份中间
+                ZStack {
+                    // 分页铺满整屏、页里拿不到安全区：栏占的边在这里给回去，会滚的页再自己铺到栏后面（`previewInsets`）
+                    PreviewContent(preview: page, file: file(of: page), active: page.id == current).safeAreaPadding(insets)
+                }
+                .tag(page.id)
+                .environment(\.previewLook, PreviewLook(sources: sources, key: PreviewZoomKey(group: opening.group, preview: page.id)))
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
