@@ -2,6 +2,7 @@
 import Foundation
 import Synchronization
 @testable import CueBridge
+@testable import CueStore
 
 nonisolated final class FakeExtension: @unchecked Sendable {
     struct WireModel: Sendable {
@@ -62,32 +63,20 @@ nonisolated final class FakeExtension: @unchecked Sendable {
     private let queue = DispatchQueue(label: "fake-extension")
     var onCommand: @Sendable (_ connection: Int, _ command: [String: Any]) -> [String: Any]? = { _, _ in ["ok": true] }
 
-    /// 与真扩展（Node：写已断开的连接只得到 EPIPE）一样，写不会让进程收到 SIGPIPE；写与关闭互斥、关闭后的写丢掉：
-    /// 回 ack 与另一条线程上的告别关闭（`close(bye:)`）会交错，关闭后再写会落到已关掉的连接或被复用的描述符上，
-    /// SIGPIPE 会杀掉整个测试宿主（同 `SocketConnection` 的写法）。
+    /// 写与关闭互斥、关闭后的写丢掉（同 `SocketConnection` 的写法）：回 ack 与另一条线程上的告别关闭（`close(bye:)`）会交错，
+    /// 关闭后再写会落到已关掉的连接或被复用的描述符上。
     private final class Connection: @unchecked Sendable {
         let fd: Int32
         var source: DispatchSourceRead?
         var buffer = Data()
         private let closed = Mutex(false)
 
-        init(fd: Int32) {
-            self.fd = fd
-            var one: Int32 = 1
-            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-        }
+        init(fd: Int32) { self.fd = fd }
 
         func write(_ data: Data) {
             closed.withLock { closed in
                 guard !closed else { return }
-                data.withUnsafeBytes { raw in
-                    var off = 0
-                    while off < raw.count {
-                        let n = Darwin.write(fd, raw.baseAddress! + off, raw.count - off)
-                        if n <= 0 { return }
-                        off += n
-                    }
-                }
+                writeAll(fd, data)
             }
         }
 

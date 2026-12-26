@@ -12,7 +12,7 @@ import Synchronization
 /// - 只继承列出的描述符（`POSIX_SPAWN_CLOEXEC_DEFAULT`）：App 打开的文件与连接不漏进去；
 /// 退出与退出码由 kqueue 的进程事件得知（`NOTE_EXITSTATUS`，不是子进程也给），launchd 回收；
 /// - 输出用读事件读，按 `\n` 切行（JSON 字符串里的 U+2028/2029 不是行界）；写入排在一条串行队列上（大图片写进管道时不卡调用方，
-///   先后不变），写端设了 `F_SETNOSIGPIPE`：进程已退出时写入只是失败；关了输入之后的写入丢掉（描述符号可能已被别的文件复用）。
+///   先后不变）；关了输入之后的写入丢掉（描述符号可能已被别的文件复用）。
 public final class ChildProcess: Sendable {
     enum Placement: Sendable {
         /// 自成一个进程组，信号按组发：用户的 Agent 命令常是不带 exec、不转发信号的外壳（版本管理器的 shim、自写的包装），
@@ -121,7 +121,6 @@ public final class ChildProcess: Sendable {
         self.input = input
         self.errors = errors
         self.hold = Mutex(hold)
-        if let input { _ = fcntl(input, F_SETNOSIGPIPE, 1) }
 
         let (output, emit) = AsyncStream<Data>.makeStream(bufferingPolicy: .unbounded)
         self.output = output
@@ -141,7 +140,7 @@ public final class ChildProcess: Sendable {
 
     func release() {
         guard let fd = hold.withLock({ fd in defer { fd = nil }; return fd }) else { return }
-        _ = Darwin.write(fd, "\n", 1)
+        writeAll(fd, Data("\n".utf8))
         close(fd)
         errors?.stop()
     }
@@ -218,7 +217,7 @@ public final class ChildProcess: Sendable {
         let shared = shared
         writes.async {
             guard shared.state.withLock({ $0.inputOpen }) else { return }
-            _ = writeAll(input, line + [0x0A])
+            writeAll(input, line + [0x0A])
         }
     }
 

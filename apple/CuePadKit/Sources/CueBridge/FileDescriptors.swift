@@ -2,20 +2,6 @@
 import Darwin
 import Foundation
 
-@discardableResult
-func writeAll(_ fd: Int32, _ data: Data) -> Bool {
-    data.withUnsafeBytes { bytes in
-        var offset = 0
-        while offset < bytes.count {
-            let n = Darwin.write(fd, bytes.baseAddress! + offset, bytes.count - offset)
-            if n < 0 && errno == EINTR { continue }
-            if n <= 0 { return false }
-            offset += n
-        }
-        return true
-    }
-}
-
 final class ReadBuffer: @unchecked Sendable {
     private var scratch = [UInt8](repeating: 0, count: 256 * 1024)
 
@@ -53,7 +39,7 @@ final class LineReader: @unchecked Sendable {
 enum UnixSocket {
     enum Failure: Error, Equatable { case pathTooLong, socket(Int32), connect(Int32), peerNotOwner }
 
-    /// 连上 `path`：本地 connect 是微秒级，对端进程被冻结时也由内核 backlog 接住，不会阻塞。写端不给本进程发 SIGPIPE。
+    /// 连上 `path`：本地 connect 是微秒级，对端进程被冻结时也由内核 backlog 接住，不会阻塞。
     static func connect(_ path: String) throws(Failure) -> Int32 {
         let fd = try open()
         let rc = try withAddress(path, fd) { Darwin.connect(fd, $0, $1) }
@@ -69,8 +55,6 @@ enum UnixSocket {
     private static func open() throws(Failure) -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw .socket(errno) }
-        var one: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         return fd
     }
 
