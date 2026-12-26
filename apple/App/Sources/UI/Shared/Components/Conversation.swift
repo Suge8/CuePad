@@ -247,6 +247,7 @@ extension Conversation {
 /// 手机会话页头的第二行只写这一页归谁、是不是最新：哪个 Agent 在做、交给 Cue 到哪一档、睡了还是正在睡、还在不在同步。
 /// Agent 此刻在做什么不写在这（发送中、运行工具、用了多久、几句没送到）：对话末尾的小人（`LiveRound`）、回复框、每句话旁的送达记号已经各说了一遍，
 /// 页头又只在滚到最新时才出现（`ChatFollow.showsHeader`），正是那几处都看得见的时候。一轮收尾的那一下震动仍从这里发。
+/// 叫来帮忙的会话，步骤那一格写的是哪一家（`TaskName`），Agent 记号已经写了，不写两遍。
 struct SessionSubtitle: View {
     let session: SessionState
     var step: String?
@@ -260,7 +261,8 @@ struct SessionSubtitle: View {
     private enum Fact: Hashable { case step(String), agent, handed(CueTier), ending, ended, syncing }
 
     private var facts: [Fact] {
-        var facts: [Fact] = step.map { [.step($0)] } ?? []
+        var facts: [Fact] = []
+        if session.calledBy == nil, let step { facts.append(.step(step)) }
         if session.agentMark != nil { facts.append(.agent) }
         if let tier, tier != .yours { facts.append(.handed(tier)) }
         if ending { facts.append(.ending) } else if session.staysEnded(by: delivery, at: services.speech) { facts.append(.ended) }
@@ -331,27 +333,6 @@ extension View {
             case .failed, .delivery(.failed): .error
             case .idle, .unread, .resting, .ended: .impact(flexibility: .soft, intensity: 0.6)
             default: nil
-            }
-        }
-    }
-}
-
-
-struct QuestionDock: View {
-    let session: SessionState
-    /// 这一页最近答掉的那一问（`WaitAnswer`）：页（`SessionDock`）记着，一轮做完、他自己说了话就清掉
-    @Binding var answered: String?
-    /// 卡上选好、还没发出的（`SessionDock.picks`）
-    let picks: [String]
-    let pick: (Question, [String]) -> Void
-    let submit: () -> Void
-
-    var body: some View {
-        DockedCard(session.state == .known(.waitingForUser) ? session : nil, gap: 0) { asked in
-            if let question = asked.answerableQuestion {
-                WaitAnswer(session: asked, question: question, answered: $answered, picks: Binding(get: { picks }, set: { pick(question, $0) }), submit: submit).id(question.promptID)
-            } else {
-                ScrollCap { ScrollView { AskHeading(text: asked.question?.displayText ?? asked.detail ?? "") }.scrollBounceBehavior(.basedOnSize) }
             }
         }
     }
