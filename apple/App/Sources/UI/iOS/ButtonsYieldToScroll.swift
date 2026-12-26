@@ -26,6 +26,7 @@ struct ButtonsYieldToScroll: UIViewRepresentable {
     }
 
     /// 自己从不认出来，只在落下到松手之间留着手指（`delaysTouchesBegan`）；按住出菜单、点按都由钮自己的识别器认，它们照常看得到手指。
+    /// 钮没拿到手指就不会变成按下的样子，由这里代它亮：等的时间同滚动区原来交出手指的那一下，一滚就熄。
     final class Hold: UIGestureRecognizer {
         private weak var button: UIButton?
         private var pans: [UIPanGestureRecognizer] = []
@@ -41,17 +42,31 @@ struct ButtonsYieldToScroll: UIViewRepresentable {
             let under = sequence(first: touches.first?.view, next: { $0?.superview }).compactMap(\.self)
             button = under.lazy.compactMap { $0 as? UIButton }.first
             pans = under.compactMap { ($0 as? UIScrollView)?.panGestureRecognizer }
-            if button == nil || pans.isEmpty { state = .failed }
+            guard button != nil, !pans.isEmpty else { return state = .failed }
+            perform(#selector(light), with: nil, afterDelay: 0.15)
+        }
+
+        @objc private func light() {
+            if let button { button.isHighlighted = button.isEnabled }
+        }
+
+        private func dim() {
+            NSObject.cancelPreviousPerformRequests(withTarget: self)
+            button?.isHighlighted = false
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
             guard pans.contains(where: { [.began, .changed].contains($0.state) }) else { return }
+            dim()
             for press in touches.flatMap({ $0.gestureRecognizers ?? [] }) where press.view === button { press.cancel() }
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
-        override func reset() { pans = [] }
+        override func reset() {
+            dim()
+            pans = []
+        }
         /// 滚动一认出来，系统就让别的手势都作废：要接着看，不能算进去
         override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
     }
