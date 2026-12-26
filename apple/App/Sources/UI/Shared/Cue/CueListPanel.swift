@@ -126,14 +126,15 @@ private struct CueListHoverActions: View {
     var body: some View {
         HStack(spacing: Spacing.hair) {
             ForEach(actions.keyed, id: \.key) { item in
-                Button(item.action.title, icon: item.action.icon, action: item.action.run)
-                    .labelStyle(.iconOnly)
-                    .font(Typography.metaBold)
-                    .foregroundStyle(item.action.tone == .destructive ? palette.failure : palette.ink2)
-                    .frame(width: ControlSize.target, height: ControlSize.target)
-                    .contentShape(.rect)
-                    .buttonStyle(PressStyle(.button))
-                    .help(item.action.title)
+                Button(action: item.action.run) {
+                    Label(item.action.title, icon: item.action.icon).labelStyle(.iconOnly)
+                        .font(Typography.metaBold)
+                        .foregroundStyle(item.action.tone == .destructive ? palette.failure : palette.ink2)
+                        .frame(width: ControlSize.target, height: ControlSize.target)
+                        .pressFace(.circle)
+                }
+                .buttonStyle(PressStyle(.button))
+                .help(item.action.title)
             }
         }
         .padding(.leading, Spacing.tight)

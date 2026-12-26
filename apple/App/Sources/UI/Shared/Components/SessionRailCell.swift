@@ -162,8 +162,8 @@ struct RailWaitCard: View, Equatable {
         .rowContainer(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), padding: inset + outset)
         .modifier(CardSurface(afloat: afloat))
         .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
+        .pressFace(.rect(cornerRadius: Radius.card))
         .padding(.horizontal, -outset)
-        .contentShape(.rect)
     }
 
     /// 项目图标只在第一行，领着那句话；其余几行直接写字

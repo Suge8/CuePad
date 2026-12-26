@@ -27,10 +27,12 @@ struct TaskNextMark: View {
                 Image(retry ? .retry : .start).font(Self.glyph).foregroundStyle(palette.onAction)
                     .frame(width: Self.disc, height: Self.disc)
                     .background(palette.action, in: .circle)
+                    .pressFace(.circle)
             case .start:
                 Image(.start).font(Self.glyph).foregroundStyle(palette.ink)
                     .frame(width: Self.disc, height: Self.disc)
                     .background(lit ? palette.track : palette.fill, in: .circle)
+                    .pressFace(.circle)
             }
         }
         .font(TaskMetrics.caption)

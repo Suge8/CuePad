@@ -212,6 +212,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
 /// 不缩放、不回弹、不震动——缩放与回弹是触屏的习惯，在指针下显得软、慢；触控板的震动在 macOS 只给对齐这类反馈，点按钮不震。
 /// Mac 悬停：指针一进来就有回应（同 macOS 26 工具栏玻璃钮的悬停，与 Linear、Raycast、Arc），淡入淡出 `Motion.fade`、不挪位置不缩放；iPad 的指针用系统给按钮的悬停效果。
 /// 指针照 HIG 与访达、邮件：按钮、行、卡片都是箭头，手形只给打开网页的链接（`pointerStyle(.link)`）——手形在 Mac 上读作"这是网页链接"。
+/// 悬停底的形状不归种类管：标签里画出按钮那一处说（`pressFace`），没说的是裸字。`mark` 的悬停由它所在的那一行回应，自己不垫底。
 enum Press {
     case button
     case control
@@ -253,16 +254,12 @@ struct PressFeedback: ViewModifier {
                 content.brightness(active ? Self.shade * (palette.dark ? 1 : -1) : lit ? Self.cardHover(palette) : 0)
             } else {
                 content
-                    .overlay {
-                        if lit, kind != .mark {
-                            HoverShape().fill(palette.fill).padding(kind == .inline ? HoverShape.inlineOutset : EdgeInsets())
-                                .allowsHitTesting(false).transition(.opacity)
-                        }
-                    }
+                    .overlayPreferenceValue(FacedKey.self) { faced in if lit, !faced, kind != .mark { HoverBed.words } }
+                    .transformPreference(FacedKey.self) { $0 = false }
                     .opacity(active ? Self.dimmed : 1)
             }
         }
-        .environment(\.buttonHovered, lit)
+        .environment(\.buttonHovered, lit && kind != .card)
         .onHover { hovering = $0 }
         .presetHover($hovering)
         .animation(Motion.fade, value: lit)
@@ -296,43 +293,65 @@ struct PressFeedback: ViewModifier {
 }
 
 extension EnvironmentValues {
-    /// 所在的按钮上指针正停着（Mac）；触屏上一直是 false
+    /// 所在的按钮上指针正停着（Mac）；触屏上一直是 false，整张卡（`Press.card`）是自己压暗一层，不往里传
     @Entry var buttonHovered = false
 }
-
-#if os(macOS)
-
-nonisolated private struct HoverShape: Shape {
-    static let inlineOutset = EdgeInsets(top: -2, leading: -6, bottom: -2, trailing: -6)
-
-    func path(in rect: CGRect) -> Path {
-        Path(roundedRect: rect, cornerRadius: min(min(rect.width, rect.height) / 2, Radius.card), style: .continuous)
-    }
-}
-#endif
 
 extension View {
     func toggledOn(_ on: Bool) -> some View { modifier(ToggledOn(on: on)) }
 
-    /// 所在的按钮整块不铺悬停底（`Press.mark`）时，标签里的这一块自己垫上同一种底（`lit`：`buttonHovered`）
-    @ViewBuilder func hoverFill(_ lit: Bool) -> some View {
+    /// 按钮看得见的形状，挂在画出它的那一处（底、图标的格、一行字的框），全 App 只在这里说一次：Mac 悬停垫的底、iPad 指针吸上去的都是它。
+    /// 点得到的不跟着变圆：一直是这一处的整个框，四角也算；要比看得见的大时，外面照旧补 `frame` 与 `contentShape(.rect)`。
+    func pressFace(_ shape: some Shape) -> some View { modifier(PressFace(shape: shape)) }
+
+    /// 裸字的悬停底，比字宽出一圈。按钮里没有 `pressFace` 时整块标签自己就垫它；只有标签里的一段字看得出能点（`Press.mark`）时挂在那一段上，`lit` 由外面给。
+    @ViewBuilder func pressWords(lit: Bool) -> some View {
         #if os(macOS)
-        modifier(HoverFill(lit: lit))
+        overlay { if lit { HoverBed.words } }.animation(Motion.fade, value: lit)
         #else
         self
         #endif
     }
 }
 
-#if os(macOS)
-private struct HoverFill: ViewModifier {
-    let lit: Bool
-    @Environment(\.palette) private var palette
+private struct PressFace<S: Shape>: ViewModifier {
+    let shape: S
+
+    #if os(macOS)
+    @Environment(\.buttonHovered) private var lit
 
     func body(content: Content) -> some View {
         content
-            .overlay { if lit { HoverShape().fill(palette.fill).padding(HoverShape.inlineOutset).transition(.opacity) } }
+            .contentShape(.rect)
+            .overlay { if lit { HoverBed(shape: shape) } }
             .animation(Motion.fade, value: lit)
+            .preference(key: FacedKey.self, value: true)
+    }
+    #else
+    func body(content: Content) -> some View { content.contentShape(.rect).contentShape(.hoverEffect, shape) }
+    #endif
+}
+
+#if os(macOS)
+/// 按钮里说过自己的形状没有
+private struct FacedKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct HoverBed<S: Shape>: View {
+    let shape: S
+    var outset = EdgeInsets()
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        shape.fill(palette.fill).padding(outset).allowsHitTesting(false).transition(.opacity)
+    }
+}
+
+extension HoverBed where S == RoundedRectangle {
+    static var words: Self {
+        HoverBed(shape: RoundedRectangle(cornerRadius: Radius.block), outset: EdgeInsets(top: -2, leading: -6, bottom: -2, trailing: -6))
     }
 }
 #endif

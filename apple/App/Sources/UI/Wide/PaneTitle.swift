@@ -68,7 +68,7 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
             if let crumb {
                 Button(action: crumb.action) {
                     Text(verbatim: crumb.title).emphasis(.regular).lineLimit(1)
-                        .padding(.horizontal, PaneCell.pad).frame(height: PaneCell.side).contentShape(.capsule)
+                        .padding(.horizontal, PaneCell.pad).frame(height: PaneCell.side).pressFace(.capsule)
                 }
                 .buttonStyle(PressStyle(.control))
                 .foregroundStyle(palette.ink3)
@@ -95,23 +95,22 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
             if opens { Chevron(.expand).foregroundStyle(palette.ink3) }
         }
         .padding(.horizontal, PaneCell.pad).frame(height: PaneCell.side)
-        .background { if opens, hovered { Capsule().fill(palette.fill).transition(.opacity) } }
+        .pressFace(.capsule).environment(\.buttonHovered, opens && hovered)
         .overlay {
             if opens || drag != nil {
                 PaneGrip(title: title, drag: drag, actions: opens ? AnyView(menu.labelStyle(.titleAndIcon)) : nil) { hovered = $0 }
             }
         }
         .presetHover($hovered)
-        .animation(Motion.fade, value: hovered)
     }
     #else
     private var name: some View {
         HStack(spacing: 0) {
-            label.padding(.leading, PaneCell.pad).padding(.trailing, opens ? Spacing.tight : PaneCell.pad).frame(height: PaneCell.side)
+            label.padding(.leading, PaneCell.pad).padding(.trailing, opens ? 0 : PaneCell.pad).frame(height: PaneCell.side)
                 .overlay { if let drag { PaneGrip(title: title, drag: drag) } }
             if opens {
                 Menu { menu.labelStyle(.titleAndIcon) } label: {
-                    Chevron(.expand).foregroundStyle(palette.ink3).padding(.trailing, PaneCell.pad).frame(height: PaneCell.side).contentShape(.rect)
+                    Chevron(.expand).foregroundStyle(palette.ink3).padding(.horizontal, Spacing.glyph).frame(height: PaneCell.side).pressFace(.capsule)
                 }
                 .buttonStyle(PressStyle(.inline))
                 .accessibilityLabel(Text("\(title) 的操作"))
@@ -219,7 +218,7 @@ private struct PaneToolFace: ViewModifier {
     func body(content: Content) -> some View {
         content.font(Glyph.control).foregroundStyle(isEnabled ? palette.ink2 : palette.ink3)
             .frame(width: PaneCell.side, height: PaneCell.side)
-            .contentShape(.circle)
+            .pressFace(.circle)
     }
 }
 
@@ -263,7 +262,7 @@ struct PaneClose: View {
         Button(action: action) {
             Image(.close).font(Glyph.small).foregroundStyle(palette.ink3)
                 .frame(width: PaneCell.side, height: PaneCell.side)
-                .contentShape(.circle)
+                .pressFace(.circle)
         }
         .buttonStyle(PressStyle(.control))
         #if os(iOS)

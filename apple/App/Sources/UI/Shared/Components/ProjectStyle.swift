@@ -55,6 +55,6 @@ private struct Picked: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(selected ? palette.selection : .clear, in: .rect(cornerRadius: Radius.row))
-            .contentShape(.rect)
+            .pressFace(.rect(cornerRadius: Radius.row))
     }
 }

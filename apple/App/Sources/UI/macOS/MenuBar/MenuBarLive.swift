@@ -17,8 +17,9 @@ struct MenuBarLive: View {
         VStack(alignment: .leading, spacing: Self.spacing) {
             SectionHeader("在做", level: .group)
             HugHeight {
-                ScrollView { sessions }.scrollBounceBehavior(.basedOnSize)
+                ScrollView { sessions.padding(.horizontal, RowMetrics.bleed) }.scrollBounceBehavior(.basedOnSize)
             }
+            .padding(.horizontal, -RowMetrics.bleed)
         }
     }
 
@@ -67,7 +68,7 @@ private struct LiveMoreFold: View {
             .frame(minHeight: 28)
             .contentShape(.rect)
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(.row)
         .accessibilityLabel(expanded ? "收起" : "还有 \(hidden) 个会话")
         .accessibilityExpanded(expanded)
     }

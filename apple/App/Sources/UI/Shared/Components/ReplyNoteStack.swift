@@ -127,7 +127,7 @@ private struct NoteRemove: View {
     var body: some View {
         Button(action: action) {
             Image(.remove).font(Typography.caption2Bold).foregroundStyle(palette.ink3)
-                .frame(width: Self.side.width, height: Self.side.height).contentShape(.rect)
+                .frame(width: Self.side.width, height: Self.side.height).pressFace(.circle)
         }
         .buttonStyle(PressStyle())
         .frame(width: max(Self.side.width, NoteRow.height), height: NoteRow.height)

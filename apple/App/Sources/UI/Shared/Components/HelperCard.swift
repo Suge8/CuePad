@@ -29,7 +29,7 @@ struct HelperCard: View {
             .padding(.leading, Self.reach).padding(.trailing, Spacing.block).padding(.vertical, Spacing.group)
             .background { StateGlow(shown: call.shown, reach: Self.reach, radius: Radius.card) }
             .paper()
-            .contentShape(.rect(cornerRadius: Radius.card))
+            .pressFace(.rect(cornerRadius: Radius.card))
         }
         .buttonStyle(PressStyle(.button))
         .disabled(call.session == nil)

@@ -65,7 +65,7 @@ private struct QuotaBoard: View {
                         .font(Typography.secondaryBold).foregroundStyle(palette.ink3)
                         .padding(.leading, QuotaRowMetrics.nameInset)
                         .frame(maxWidth: .infinity, minHeight: ControlSize.target, alignment: .leading)
-                        .contentShape(.rect)
+                        .pressFace(.rect(cornerRadius: Radius.row))
                 }
                 .buttonStyle(PressStyle(.wide))
                 .accessibilityHint("展开")

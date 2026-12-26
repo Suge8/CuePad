@@ -46,7 +46,9 @@ struct AgentDot: View {
             #else
             StateDot(shown: shown, side: Self.side)
                 .relaySpot(session: item.state.sessionID, row: .task)
+                .padding(Spacing.tight).pressFace(.circle)
                 .sessionLink(item.state.sessionID, press: .control)
+                .padding(-Spacing.tight)
                 .help("交给了 Agent 会话「\(name)」：\(shown.presence)，点开看近况")
             #endif
         }

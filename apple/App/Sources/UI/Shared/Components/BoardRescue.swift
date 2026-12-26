@@ -53,7 +53,7 @@ struct RescueDisc: View {
 
 private extension View {
     func rescueFace(_ palette: Palette) -> some View {
-        foregroundStyle(palette.ink).frame(height: TaskNextMark.disc).background(palette.fill, in: .capsule)
+        foregroundStyle(palette.ink).frame(height: TaskNextMark.disc).background(palette.fill, in: .capsule).pressFace(.capsule)
     }
 }
 

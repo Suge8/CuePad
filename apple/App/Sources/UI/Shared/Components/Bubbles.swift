@@ -150,8 +150,9 @@ struct BubbleText: View {
                 if truncated {
                     RisingFold(open: $open, alignment: .trailing) {
                         DisclosureChevron(open: open)
-                            .frame(maxWidth: Self.toggleWidth, minHeight: Self.toggle, alignment: .trailing).contentShape(.rect)
-                            .padding(.bottom, -Spacing.item)
+                            .frame(width: Self.toggle, height: Self.toggle).pressFace(.circle)
+                            .frame(maxWidth: Self.toggleWidth, alignment: .trailing).contentShape(.rect)
+                            .padding(.trailing, -Spacing.item).padding(.top, -Spacing.tight).padding(.bottom, -Spacing.item)
                             .accessibilityLabel(open ? Text("收起") : Text("展开"))
                     } content: { unfolded in
                         words(unfolded: unfolded)
@@ -186,7 +187,7 @@ struct BubbleText: View {
         return shown
     }
 
-    private static let toggle: CGFloat = 20
+    private static let toggle: CGFloat = 24
     #if os(macOS)
     private static let toggleWidth: CGFloat? = nil
     #else

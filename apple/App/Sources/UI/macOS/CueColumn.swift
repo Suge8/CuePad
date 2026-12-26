@@ -32,6 +32,7 @@ struct CueTitle: View {
         VStack(spacing: 0) {
             Button { toggle() } label: {
                 CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false).frame(width: Self.width).yieldsToHold(holding)
+                    .pressFace(shape)
             }
             .buttonStyle(PressStyle(.button))
             .allowsHitTesting(!open)

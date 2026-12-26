@@ -54,7 +54,7 @@ struct RisingFold<Label: View, Content: View>: View {
     }
 }
 
-/// `mark`：整块接点按，Mac 上悬停不给整块铺底、由标签里看得出能点的那一处自己垫（`hoverFill`）；触屏上同 `inline`
+/// `mark`：整块接点按，Mac 上悬停不给整块铺底、由标签里看得出能点的那一处自己垫（`pressWords`）；触屏上同 `inline`
 enum FoldPress { case inline, row, mark }
 
 private struct FoldToggle<Label: View>: View {

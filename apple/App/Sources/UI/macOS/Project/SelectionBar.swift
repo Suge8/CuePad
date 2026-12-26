@@ -22,7 +22,7 @@ struct SelectionBar: View {
                     .font(Typography.secondaryBold).foregroundStyle(palette.onFill)
                     .padding(.horizontal, Spacing.inset).frame(height: 32)
                     .background(palette.failureFill, in: .capsule)
-                    .contentShape(.capsule)
+                    .pressFace(.capsule)
             }
             .keyboardShortcut(.delete, modifiers: .command)
             .disabled(count == 0)

@@ -174,7 +174,7 @@ private struct Figure: View {
 }
 
 private extension View {
-    func hoverRoom(_ side: CGFloat = Spacing.item) -> some View { padding(.horizontal, side).padding(.vertical, Spacing.glyph).contentShape(.rect) }
+    func hoverRoom(_ side: CGFloat = Spacing.item) -> some View { padding(.horizontal, side).padding(.vertical, Spacing.glyph).pressFace(.rect(cornerRadius: Radius.block)) }
     func hoverRoomTaken(_ side: CGFloat = Spacing.item) -> some View { padding(.horizontal, -side).padding(.vertical, -Spacing.glyph) }
 }
 

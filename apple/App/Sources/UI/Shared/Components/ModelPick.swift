@@ -123,7 +123,7 @@ private struct ModelPickBubble: View {
             .padding(.horizontal, Spacing.item)
             .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
             .background(chosen ? palette.selection : .clear, in: .rect(cornerRadius: Radius.row))
-            .contentShape(.rect(cornerRadius: Radius.row))
+            .pressFace(.rect(cornerRadius: Radius.row))
         }
         .buttonStyle(PressStyle())
         .accessibilityValue(note.spoken)

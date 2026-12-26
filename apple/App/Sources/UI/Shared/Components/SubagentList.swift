@@ -35,7 +35,7 @@ struct SubagentReadout: View {
             DisclosureChevron(open: open)
         }
         .font(Typography.caption).lineLimit(1).fixedSize()
-        .hoverFill(hovered)
+        .pressWords(lit: hovered)
     }
 }
 

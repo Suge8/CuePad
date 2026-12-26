@@ -59,7 +59,7 @@ struct CueBarTargets: View {
                         .matchedGeometryEffect(id: "on", in: slot)
                 }
             }
-            .contentShape(.capsule)
+            .pressFace(.capsule)
         }
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
