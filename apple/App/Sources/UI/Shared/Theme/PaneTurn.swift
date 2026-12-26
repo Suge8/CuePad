@@ -16,10 +16,22 @@ private struct TurnPage: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let x = shift * (1 - progress)
-        TurnHeight(factor: progress) {
-            content.offset(x: x).opacity(progress)
-        }
+        TurnHeight(factor: progress) { content.modifier(TurnLook(progress: progress, shift: shift)) }
+    }
+}
+
+/// 翻页时一页的样子，两页各走各的、只看自己到了几成：走的先淡完、来的才露出来（`Motion.Turn.opacity`），中途反向也不叠字。
+private struct TurnLook: ViewModifier, Animatable {
+    var progress: CGFloat
+    let shift: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.offset(x: shift * (1 - progress)).opacity(Motion.Turn.opacity(progress))
     }
 }
 
@@ -58,11 +70,8 @@ private struct PaneTurn: ViewModifier {
 
     func body(content: Content) -> some View {
         let shown = index == selected
-        let x = shown || Motion.reduced ? 0 : Motion.Turn.offset(index < selected ? .leading : .trailing)
         content
-            .visualEffect { effect, _ in effect.offset(x: x) }
-            .opacity(shown ? 1 : 0)
-            .transaction(value: shown) { if !shown, $0.animation != nil { $0.animation = Motion.fade } }
+            .modifier(TurnLook(progress: shown ? 1 : 0, shift: Motion.Turn.offset(index < selected ? .leading : .trailing)))
             .allowsHitTesting(shown)
             .readerHidden(!shown)
     }
