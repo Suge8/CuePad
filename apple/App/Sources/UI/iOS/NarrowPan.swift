@@ -67,14 +67,12 @@ struct NarrowPan: UIGestureRecognizerRepresentable {
             }
         case .ended, .cancelled:
             let speed = pan.velocity(in: view).x / width
-            let open = pan.state == .cancelled ? workspace.sidebarOpen : slide.progress + speed * Self.projection > 0.5
+            let open = pan.state == .cancelled ? workspace.sidebarOpen : Motion.lands(slide.progress, speed: speed)
             workspace.sidebarOpen = open
             slide.set(open: open, velocity: speed)
         default: break
         }
     }
-
-    private static let projection: CGFloat = 0.2
 
     final class Arbiter: NSObject, UIGestureRecognizerDelegate {
         let workspace: Workspace

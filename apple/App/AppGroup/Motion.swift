@@ -49,6 +49,9 @@ nonisolated enum Motion {
         static func opacity(_ progress: CGFloat) -> CGFloat { max(0, 2 * progress - 1) }
     }
 
+    /// 手指拉着走到全程的几成、每秒还走几成时松手，落不落到那一头：照这股劲再走一小会儿过了半就落。
+    static func lands(_ part: CGFloat, speed: CGFloat) -> Bool { part + speed * 0.2 > 0.5 }
+
     /// 位置、尺寸、旋转的动画；减弱动态效果时没有。
     @MainActor static func spatial(_ animation: Animation) -> Animation? { reduced ? nil : animation }
 

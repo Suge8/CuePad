@@ -67,7 +67,10 @@ extension View {
     func turns(_ shown: Bool) -> some View { turnFade(shown).readerHidden(!shown) }
 
     /// 只有淡的那一半：按钮标签里的两样用它，`readerHidden` 的容器会把字挡在按钮的名字之外。
-    func turnFade(_ shown: Bool) -> some View { modifier(TurnFade(progress: shown ? 1 : 0)) }
+    func turnFade(_ shown: Bool) -> some View { turnFade(shown ? 1 : 0) }
+
+    /// 手指拉着走到哪淡到哪的：给露出几成。
+    func turnFade(_ progress: CGFloat) -> some View { modifier(TurnFade(progress: progress)) }
 }
 
 private struct TurnFade: ViewModifier, Animatable {

@@ -17651,22 +17651,6 @@
         }
       }
     },
-    "有新的再举给你" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I’ll hold up the next one"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有新的再举给你"
-          }
-        }
-      }
-    },
     "有草稿" : {
       "localizations" : {
         "en" : {
@@ -26835,22 +26819,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "都处理完了"
-          }
-        }
-      }
-    },
-    "都定好了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All settled"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "都定好了"
           }
         }
       }
