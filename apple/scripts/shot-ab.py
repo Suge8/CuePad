@@ -9,6 +9,7 @@
   拿默认库拍，同一份代码两边都拍得出差别。要演示数据就带 -CuePadDemo YES。
   对照图在本检出的 apple/.derived/shot-ab/<画面名>.png：手机左改前、右改后，Mac 与 iPad 上改前、下改后（并排太宽，手机上看不清）。
   发送经 PATH 里的 cuepad（cuepad show，发到哪个会话由它按环境认）；没有 cuepad 的机器只出对照图、说明没发。
+  改后那边每张挑一遍刺（critic.py），印在最后。
   哪一边拍不出的画面（旧检出还没有这个画面、构建失败）列出来、以 1 退出，其余照发；各自的完整输出在 apple/.derived/shot-ab/<改前|改后>.log。
 """
 import os
@@ -17,9 +18,11 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import critic  # noqa: E402
 from app_env import APPLE, die  # noqa: E402
 from app_shots import parse  # noqa: E402
 
@@ -62,7 +65,7 @@ def main(argv):
             if given:
                 shutil.copytree(given, library, dirs_exist_ok=True)
             subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *placed], stdout=log, stderr=subprocess.STDOUT,
-                           env=os.environ | {"CUEPAD_SHOT_LIBRARY": library})
+                           env=os.environ | {"CUEPAD_SHOT_LIBRARY": library, "CUEPAD_CRITIC": "off"})
     sheets, missing = [], []
     for name in names:
         pair = {side: f"{OUT}/{side}/{name}.png" for side in ("改前", "改后")}
@@ -81,6 +84,9 @@ def main(argv):
             print(f"已发到 CuePad：{len(sheets)} 张对照图", file=sys.stderr)
         else:
             print("没发到 CuePad：PATH 里没有 cuepad。对照图在上面列的路径", file=sys.stderr)
+    after = [shot for name in names if os.path.exists(shot := f"{OUT}/改后/{name}.png")]
+    with ThreadPoolExecutor() as eyes:
+        critic.report(list(zip(after, eyes.map(critic.critique, after))))
     if missing:
         die(f"{len(missing)}/{len(names)} 个画面没有对照：" + "；".join(missing))
 
