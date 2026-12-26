@@ -347,11 +347,11 @@ struct QuestionDock: View {
     let submit: () -> Void
 
     var body: some View {
-        DockedCard(session.state == .known(.waitingForUser) ? session : nil) { asked in
+        DockedCard(session.state == .known(.waitingForUser) ? session : nil, gap: 0) { asked in
             if let question = asked.answerableQuestion {
                 WaitAnswer(session: asked, question: question, answered: $answered, picks: Binding(get: { picks }, set: { pick(question, $0) }), submit: submit).id(question.promptID)
             } else {
-                Callout(.asking, text: asked.question?.displayText ?? asked.detail ?? "", docked: true)
+                ScrollCap { ScrollView { AskHeading(text: asked.question?.displayText ?? asked.detail ?? "") }.scrollBounceBehavior(.basedOnSize) }
             }
         }
     }

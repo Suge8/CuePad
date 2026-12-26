@@ -44,7 +44,7 @@ extension RealCodexHostedTests {
             let question = try #require(rig.bridge.session(id: id)?.question)
             #expect(rig.bridge.session(id: id)?.state == .waitingForUser)
             #expect(question.kind == .known(.select) && question.allowsOther)
-            #expect(question.text.hasPrefix("Drink：Tea or Coffee?"), "外层只写头一行：\(question.text)")
+            #expect(question.text == "Tea or Coffee?", "\(question.text)")
             let coffee = try #require(question.options.first { $0.lowercased().contains("coffee") })
 
             try await rig.bridge.answer(.option(coffee), to: try #require(question.promptID), in: id)

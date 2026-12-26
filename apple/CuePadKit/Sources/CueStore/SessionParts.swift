@@ -11,6 +11,8 @@ public struct Question: Sendable, Equatable, StoredJSON {
   public var kind: Open<QuestionKind>
   public var text: String
   public var options: [String]
+  /// 选项的说明，按选项的名字；都没有说明的是 nil，存下的 JSON 里不出这一项（同 `behind`）
+  public var notes: [String: String]?
   /// 选择题也能自己填（Agent 本身就给"其他"的：Claude Code 的提问、Codex 带 `isOther` 的、OpenCode 带 `custom` 的）
   public var allowsOther: Bool
   /// 选择题能选几项、再一起交；只能选一项的是 nil，存下的 JSON 里不出这一项（同 `behind`）
@@ -18,19 +20,36 @@ public struct Question: Sendable, Equatable, StoredJSON {
   /// 这一问后面还排着几问（Agent 并行调工具时一次来几条批准，一条条问）；没有排着的是 nil，存下的 JSON 里不出这一项，
   /// 不认得它的旧版本照旧读得出这一问
   public var behind: Int?
+  /// Agent 一次问几题时这是第几题、一共几题；只问一题的是 nil（同 `behind`）
+  public var place: Place?
 
-  public init(promptID: String?, kind: Open<QuestionKind>, text: String, options: [String] = [], allowsOther: Bool = false, multiple: Bool = false) {
+  public struct Place: Sendable, Equatable, Codable {
+    public var number: Int
+    public var count: Int
+
+    public init?(_ number: Int, of count: Int) {
+      guard count > 1 else { return nil }
+      (self.number, self.count) = (number, count)
+    }
+  }
+
+  public init(
+    promptID: String?, kind: Open<QuestionKind>, text: String, options: [String] = [], notes: [String: String] = [:], allowsOther: Bool = false, multiple: Bool = false
+  ) {
     self.promptID = promptID
     self.kind = kind
     self.text = text
     var seen: Set<String> = []
     self.options = options.filter { seen.insert($0).inserted }
+    self.notes = notes.isEmpty ? nil : notes
     self.allowsOther = allowsOther
     self.multiple = multiple ? true : nil
   }
 
-  public init(promptID: String?, kind: QuestionKind, text: String, options: [String] = [], allowsOther: Bool = false, multiple: Bool = false) {
-    self.init(promptID: promptID, kind: .known(kind), text: text, options: options, allowsOther: allowsOther, multiple: multiple)
+  public init(
+    promptID: String?, kind: QuestionKind, text: String, options: [String] = [], notes: [String: String] = [:], allowsOther: Bool = false, multiple: Bool = false
+  ) {
+    self.init(promptID: promptID, kind: .known(kind), text: text, options: options, notes: notes, allowsOther: allowsOther, multiple: multiple)
   }
 
   public var isAnswerable: Bool { promptID != nil && kind.known != nil }

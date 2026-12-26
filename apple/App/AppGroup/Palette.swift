@@ -106,6 +106,8 @@ struct Palette {
     var onFill: Color { Color(hex: 0xFFFFFF) }
     var action: Color { ink }
     var onAction: Color { paper }
+    /// 墨底上次一档的字（选中的选项的说明）
+    var onAction2: Color { paper.opacity(highContrast ? 0.9 : 0.72) }
 
     struct Signal {
         let fill: Color

@@ -9,7 +9,7 @@ enum NextWait {
 
     /// 这一条还在等他（答案还没落库，或又问了一条）时没有。
     static func after(_ session: SessionState, in workspace: Workspace) -> SessionRailRows.Item? {
-        guard !waits(session, in: workspace) else { return nil }
+        guard session.state != .known(.waitingForUser), !waits(session, in: workspace) else { return nil }
         return SessionRailRows(workspace.services.sessionFeed.rail, pulse: workspace.pulse, at: workspace.services.speech).waiting.first
     }
 }

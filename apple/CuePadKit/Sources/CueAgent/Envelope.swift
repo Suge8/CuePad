@@ -248,7 +248,8 @@ public enum CueEnvelope {
   }
 
   static func options(_ question: Question) -> String {
-    question.options.isEmpty ? "" : "（\(question.multiple == true ? "能选几项：" : "")\(question.options.joined(separator: " / "))）"
+    let options = question.options.map { option in question.notes?[option].map { "\(option)：\(clip($0, 120))" } ?? option }
+    return options.isEmpty ? "" : "（\(question.multiple == true ? "能选几项：" : "")\(options.joined(separator: " / "))）"
   }
 
   static func clip(_ text: String, _ limit: Int) -> String {

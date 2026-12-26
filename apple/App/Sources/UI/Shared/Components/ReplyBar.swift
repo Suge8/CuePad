@@ -2,7 +2,7 @@ import CueStore
 import SwiftUI
 
 /// 这个会话此刻做不到的不露出，规则同 `MacDelivery`。
-/// 等你确认时文字型问题它就是作答框（只收文字）；选择、确认型收成一行"先在上面作答"，这里答不了的写明要去哪回答——都不发自由文本（Pi 不答完题不会去看，消息会一直挂着）。
+/// 等你确认时文字型问题它就是作答框（只收文字）；选择、确认型不摆框，这里答不了的写明要去哪回答——都不发自由文本（Pi 不答完题不会去看，消息会一直挂着）。
 /// 它的 Mac 没开时照样写、照样在卡上选，发送钮换成一台 Mac：写好的（连同答的是哪一问，`DraftAnswer`）留在草稿里，等它醒来再发。
 /// 写好的字答的不是此刻这一问（题换了、不在了，或他先写、它后问）就不带：框上写明，他看过了点「照样发」。
 /// 同步到不了 Mac 时照样发：写下就排着，恢复后自动发出，同对 Cue 说的话（为什么不通只在同步那一处说）；停止要当场生效，那时停用。按下就清空输入框，请求马上贴到对话末尾，不等上传。
@@ -63,7 +63,7 @@ struct ReplyBar: View, Equatable {
     private var strayPicks: DraftAnswer.Picked? { draft.answer.picked.flatMap { $0.prompt == answering?.promptID ? nil : $0 } }
 
     private var hasTools: Bool {
-        config != nil && !models.isEmpty
+        config != nil && !models.isEmpty && answering == nil
     }
 
     private var form: ComposerForm {
@@ -104,14 +104,14 @@ struct ReplyBar: View, Equatable {
             case .answerAbove(let question):
                 if let picked = question.choices.first(where: { picks.contains($0.pick) }) {
                     pickedLine(picked)
-                } else {
-                    notice(!draft.wordless ? String(localized: "先在上面作答，写好的先留着") : String(localized: "先在上面作答"), icon: .above)
+                } else if !draft.wordless {
+                    notice(String(localized: "写好的那句先留着，答完再发"), icon: .above)
                 }
             case .unanswerable: notice(String(localized: "CuePad 答不了这类提问，只能让这个会话休眠"), icon: .mac)
             case .message, .answer:
-                composer.composerNotice(commandProgress != nil || expanded && config?.failure != nil) {
+                composer.composerNotice(commandProgress != nil || showsFailure) {
                     if let commandProgress { progressLine(commandProgress) }
-                    if expanded { MacInputNotice(failure: config?.failure) }
+                    if showsFailure { MacInputNotice(failure: config?.failure) }
                 }
             }
         }
@@ -136,6 +136,8 @@ struct ReplyBar: View, Equatable {
         }
     }
 
+    /// 换模型没换成的说明浮在框上面：答题时那里是选项，不盖住
+    private var showsFailure: Bool { expanded && answering == nil && config?.failure != nil }
     private var expanded: Bool { form.expanded(focused: focused, draft: draft, accepts: accepts) }
 
     private var composer: some View {
@@ -212,7 +214,7 @@ struct ReplyBar: View, Equatable {
             .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: text))
             .font(Typography.secondary).foregroundStyle(ink ?? palette.ink2)
             .padding(.horizontal, Spacing.block).frame(maxWidth: .infinity, minHeight: Self.noticeHeight, alignment: .leading)
-            .glass(in: .rect(cornerRadius: Radius.field))
+            .replyGlass()
     }
 
     /// 卡上选好、还没发出的那个答案（它的 Mac 没开时先选好）：发送钮同回复框的在一处。
@@ -226,7 +228,7 @@ struct ReplyBar: View, Equatable {
         }
         .padding(.leading, Spacing.block).padding(.trailing, Self.sendInset)
         .frame(maxWidth: .infinity, minHeight: Self.noticeHeight)
-        .glass(in: .rect(cornerRadius: Radius.field))
+        .replyGlass()
     }
 
     private static let sendInset = (noticeHeight - ComposerMetrics.glyphTarget) / 2
@@ -278,8 +280,8 @@ struct ReplyBar: View, Equatable {
 
     private var placeholder: LocalizedStringResource {
         if let answering {
-            guard answering.acceptsText else { return "先在上面作答" }
-            return !picks.isEmpty ? "补一句" : answering.kind == .known(.select) ? "或写你自己的回答" : "回答上面的问题"
+            guard answering.acceptsText else { return "选好再发送" }
+            return !picks.isEmpty ? "补一句" : answering.kind == .known(.select) ? "或者自己写" : "写你的回答"
         }
         if !draft.attachments.isEmpty || !draft.files.isEmpty { return "补一句" }
         return interrupts ? "打断本轮" : replyPrompt

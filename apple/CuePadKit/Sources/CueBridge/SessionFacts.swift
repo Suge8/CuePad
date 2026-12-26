@@ -80,6 +80,7 @@ struct SessionFacts {
         guard var question = questions.first ?? standingQuestion else { return nil }
         question.behind = questions.count > 1 ? questions.count - 1 : nil
         question.text = question.text.clipped(Self.questionLimit)
+        question.notes = question.notes?.mapValues { $0.clipped(Self.questionLimit) }
         return question
     }
 
@@ -145,10 +146,9 @@ enum ToolDetail {
 }
 
 extension Question {
-    /// 选择题的小标签（几个字）与问题写在一行：外层只写头一行，分两行就只剩标签。
-    static func titled(_ label: String?, _ question: String?) -> String {
-        let parts = [label, question].compactMap(\.self).filter { !$0.isEmpty }
-        return parts.count == 2 ? String(localized: "\(parts[0])：\(parts[1])") : parts.first ?? ""
+    /// 各家给一道题配的小标签（几个字）只是把问题说短，有问题时不要它；只给了标签的，标签就是问题。
+    static func asked(_ label: String?, _ question: String?) -> String {
+        [question, label].compactMap(\.self).first { !$0.isEmpty } ?? ""
     }
 }
 
