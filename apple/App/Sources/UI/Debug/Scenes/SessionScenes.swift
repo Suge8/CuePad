@@ -37,7 +37,7 @@ extension DebugScene {
             try await openCard(workspace, project: project)
             if let id = try await card(in: project ?? Project.defaultID, store: store), let card = try await store.card(id) {
                 let outbox = Outbox(content: card.handout, card: id, project: project)
-                if let title = args.session, let session = try await demoSession(titled: title, store: store) {
+                if let title = args.session, let session = try await store.sessionState(title) {
                     let settings = workspace.services.settings
                     var reply = settings.replyDraft(for: session.id)
                     reply.attachments = [outbox]
@@ -51,7 +51,7 @@ extension DebugScene {
         }
         let title = args.session ?? "homepage"
         if args.demo { await seedCue(workspace.services) }
-        guard let session = try await demoSession(titled: title, store: store) else { throw Unmet("这个库里没有叫 \(title) 的会话") }
+        guard let session = try await store.sessionState(title) else { throw Unmet("这个库里没有叫 \(title) 的会话") }
         if args.notify {
             workspace.open(DeepLink.session(session.id))
         } else {
