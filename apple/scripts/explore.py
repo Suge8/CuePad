@@ -2,7 +2,7 @@
 """偶发的卡死与画错找法：起一份 iPhone 隔离实例（xc.sh run），在 Cue 页、看板、会话页之间按种子随机点、滑（axe，按 UDID 投递，不动前台），
 App 里的看守（MainThreadWatch：主线程一轮事件循环超过 1 秒）在库目录的 Diagnostics 写下 freeze 那份时，停手、连取三次进程的样本与一张截图。
 每 LOOK_EVERY 步停一下、等动效走完截一张，交给没看过过程的模型判画面坏没坏（critic.py 的 broken）：要滑一下、点进去再回来才露出来的画错，摆好的单张截图拍不到。
-用法：xc.sh explore [种子=1] [秒=600] [-- 启动参数…]（默认 -CuePadDemo YES -CuePadLongChat YES）
+用法：xc.sh explore [种子=今天的日期] [秒=600] [-- 启动参数…]（默认 -CuePadDemo YES -CuePadLongChat YES）：每天不带种子跑，走的路都不一样
   种子写成一份记录（apple/.derived/explore/<种子>.log）的路径时照它回放：同样的起点与动作，间隔不短于当时，启动参数要给一样的。
   点在转场半途的那几步看时机，机器一忙就走岔；走岔了照记录的最后几步手动复现（xc.sh run 加 axe），多半不用整条。
   一个种子跑 SEED_SECONDS 秒，没卡住换下一个种子（种子 +1），直到总时长。每个种子都重起实例、用一份新建的空库（CUEPAD_SHOT_LIBRARY 给的照用）：
@@ -136,7 +136,7 @@ def main(argv):
     xc, rest = argv[0], argv[1:]
     launch = rest[rest.index("--") + 1:] if "--" in rest else ["-CuePadDemo", "YES", "-CuePadLongChat", "YES"]
     rest = rest[:rest.index("--")] if "--" in rest else rest
-    seed_arg = rest[0] if rest else "1"
+    seed_arg = rest[0] if rest else time.strftime("%y%m%d00")
     seconds = float(rest[1]) if len(rest) > 1 else 600
     os.makedirs(OUT, exist_ok=True)
     replay = [json.loads(line) for line in open(seed_arg) if '"action"' in line] if os.path.exists(seed_arg) else None
