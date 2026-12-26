@@ -44,10 +44,10 @@ extension CueStore {
     return message
   }
 
-  /// 此刻说的一句（你的、Cue 的）记在哪一刻：总在这个库里已经说过的后面。几台设备的钟差几秒时，各照各的钟记的话，
+  /// 此刻说的一句（你的、Cue 的）记在哪一刻：总在这个库里已经有的后面。几台设备的钟差几秒时，各照各的钟记的话，
   /// 后说的会排到先说的前面：你在这台说的不算"你最后说的那句"，Cue 答得快的那句排在问它的前面、也不算新消息。
   private func saidNow(_ now: Date) throws -> Date {
-    let next = try db.first("SELECT createdAt + 1 FROM cueMessages WHERE author IN ('you', 'cue') ORDER BY createdAt DESC LIMIT 1") { $0.date(0) }
+    let next = try db.first("SELECT createdAt + 1 FROM cueMessages ORDER BY createdAt DESC LIMIT 1") { $0.date(0) }
     return next.map { max(now, $0) } ?? now
   }
 
@@ -60,11 +60,18 @@ extension CueStore {
 
   private func putCueRound(_ id: UUID?, startedAt: Date, answersYou: Bool, tools: ChatMessage.Tools?, wake: CueWake? = nil) throws -> UUID {
     let author: CueAuthor = answersYou ? .round : .note
-    guard let id else { return try insertCueMessage(author, text: "", tools: tools, wake: wake, at: startedAt).id }
+    guard let id else { return try insertCueMessage(author, text: "", tools: tools, wake: wake, at: answersYou ? afterHeard(startedAt) : startedAt).id }
     try db.run(
       "UPDATE cueMessages SET author = ?1, tools = ?2, modifiedAt = ?3 WHERE id = ?4 AND (author IS NOT ?1 OR tools IS NOT ?2)",
       [author.rawValue, tools?.stored, stamp, id])
     return id
+  }
+
+  /// 答你的那一轮，经过记在哪一刻：开工那一刻，但总在交给它的话后面。说那句的设备钟可能比这台快（`saidNow`），干到一半也会再收下几句；
+  /// 排到那句前面的话，办完了没另外说话的一轮不算答过它（`cueTalkSettled`）。
+  private func afterHeard(_ startedAt: Date) throws -> Date {
+    let heard = try db.first("SELECT createdAt + 1 FROM cueMessages WHERE author = 'you' AND deliveredAt IS NOT NULL ORDER BY createdAt DESC LIMIT 1") { $0.date(0) }
+    return heard.map { max(startedAt, $0) } ?? startedAt
   }
 
   @discardableResult
@@ -76,7 +83,9 @@ extension CueStore {
       let answer = try reply.flatMap { try putCueReply(startedAt: startedAt, reply: $0, as: author, answersYou: answersYou, answeredRequests: answeredRequests) }
       if answer == nil {
         row = try putCueRound(row, startedAt: startedAt, answersYou: answersYou, tools: tools)
-        try db.run("UPDATE cueMessages SET answeredRequests = ?, modifiedAt = ? WHERE id = ?", [JSONColumn.encode(answeredRequests), stamp, row])
+        try db.run(
+          "UPDATE cueMessages SET answeredRequests = ?, createdAt = ?, modifiedAt = ? WHERE id = ?",
+          [JSONColumn.encode(answeredRequests), answersYou ? afterHeard(startedAt) : startedAt, stamp, row])
       }
       try putCueState(.settled, detail: nil, step: nil, round: nil, context: context, hostID: hostID, bootID: bootID)
       return row
