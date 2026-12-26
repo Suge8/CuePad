@@ -59,6 +59,15 @@ public final class CueTextView: UITextView, CueEditorHost {
 
     public required init?(coder: NSCoder) { nil }
 
+    /// 菜单（选择｜全选｜自动填充）开着时从屏幕边缘滑返回：系统在跟手的转场里让出焦点，它收起的动画被卷进那段转场、收不完，页面拆掉后就一直浮在之后的每一页上，
+    /// 重开 App 才没（iOS 27.0 模拟器）。不带动画先收掉。
+    public override func resignFirstResponder() -> Bool {
+        UIView.performWithoutAnimation {
+            for case let menu as UIEditMenuInteraction in interactions { menu.dismissMenu() }
+        }
+        return super.resignFirstResponder()
+    }
+
     isolated deinit {
         observers.forEach(NotificationCenter.default.removeObserver)
     }
