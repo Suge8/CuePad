@@ -8,7 +8,9 @@ final class CueWatch {
     private(set) var presence = CuePresence.derive(.empty, at: .always())
     private(set) var canHear = false
     private(set) var sending = false
-    private(set) var now = CueNow.empty
+    private(set) var now = CueNow.empty { didSet { tally = now.tally } }
+    /// `now` 里的那几个数，单记一份：别的会话每走一步 `now` 都变（各行的起始时刻），只看数的地方读这份，不跟着重算（整张 Cue 页也看它：`face`）。
+    private(set) var tally = CueNow.empty.tally
     private(set) var wake: Wake?
     private var transition: Transition?
     private(set) var unread = 0
@@ -40,7 +42,7 @@ final class CueWatch {
     }
 
     /// 此刻来的话先看哪面：有等你的就先看它们。你最后说的那句还没有着落（正在写进库，它没答，或答了你没读）时先看对话：回来是看它怎么答的。
-    var arriving: CueFace { DebugHooks.cueFace ?? (now.needsYou > 0 && settled && !launching.contains(.cue) ? .hold : .talk) }
+    var arriving: CueFace { DebugHooks.cueFace ?? (tally.needsYou > 0 && settled && !launching.contains(.cue) ? .hold : .talk) }
 
     /// 不在看时按此刻的情形备着，回来时已经画好；来了就定住，不随等你的件数、Cue 开口自己换：正看着的东西不该在手底下变。
     /// 只有不在眼前时发生、来了才同步到的补一下（`mayRaise`）。
@@ -50,7 +52,7 @@ final class CueWatch {
     func visit(_ on: Bool) {
         guard on != visiting else { return }
         visiting = on
-        mayRaise = on && held == nil && now.needsYou == 0
+        mayRaise = on && held == nil && tally.needsYou == 0
         held = on ? face : nil
     }
 
@@ -130,7 +132,7 @@ final class CueWatch {
         if !next.same(as: now) { show(next) }
         unread = digest.unread
         settled = digest.settled
-        if mayRaise, now.needsYou > 0 {
+        if mayRaise, tally.needsYou > 0 {
             let hosts = digest.tally.waiting.map(\.session.hostID) + digest.tally.replies.map(\.session.hostID)
             if !hosts.contains(where: { catchingUp($0) }) { stay() } else if arriving == .hold { turn(to: .hold) }
         }

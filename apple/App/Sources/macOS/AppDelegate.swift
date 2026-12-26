@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         services.follow { await services.viewer.follow(workspace) }
         services.follow { await window.parkWhileUnseen(services) }
         services.follow { [alerts, statusItem] in
-            for await tally in Observations({ workspace.cue.now.tally }) {
+            for await tally in Observations({ workspace.cue.tally }) {
                 statusItem?.show(tally)
                 await alerts.showBadge(tally.needsYou)
             }

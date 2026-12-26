@@ -6,7 +6,7 @@ struct CueDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let color = workspace.cue.unread > 0 ? palette.replied : workspace.cue.now.needsYou > 0 ? palette.waiting : nil
+        let color = workspace.cue.unread > 0 ? palette.replied : workspace.cue.tally.needsYou > 0 ? palette.waiting : nil
         ZStack {
             if let color { StatusDot(color: color).transition(Motion.pop(reduceMotion: reduceMotion)) }
             CueArrival(color: palette.replied)
