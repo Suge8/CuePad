@@ -83,9 +83,12 @@ extension DebugScene {
         let said: [String: [TimeInterval]] = [
             "billing": [82, 51, 19], "gateway": [33, 7], "keychain": [26], "rename": [120, 42, 14], "review": [95, 24, 4.5], "cuepad": [76, 28, 5], "migrate": [63, 9],
         ]
+        let earlier = [String(localized: "先读一遍相关代码", table: "Demo"), String(localized: "先列计划，确认后再动手", table: "Demo")]
         for (id, state, detail, name, recap) in sessions {
-            let messages = (said[id] ?? []).enumerated().map { index, minutes in
-                ChatMessage(sessionID: id, entryID: "said-\(index)", seq: Int64(index), role: .user, text: recap.pendingPrompt ?? recap.lastPrompt ?? "", at: .now.addingTimeInterval(-minutes * 60))
+            let times = said[id] ?? []
+            let messages = times.enumerated().map { index, minutes in
+                let text = index == times.count - 1 ? recap.pendingPrompt ?? recap.lastPrompt ?? "" : earlier[index]
+                return ChatMessage(sessionID: id, entryID: "said-\(index)", seq: Int64(index), role: .user, text: text, at: .now.addingTimeInterval(-minutes * 60))
             }
             _ = try await recorder.update(
                 sessionID: id, state: state, detail: detail, failure: state == .error ? .quota : nil, title: id, directory: id,
