@@ -193,11 +193,12 @@ enum RejectReason: String {
     case nothingToRetry = "nothing_to_retry"
     case unconfirmedTurn = "unconfirmed_turn", userTurn = "user_turn"
     case previousTurnRunning = "previous_turn_running"
+    case noTurn = "no_turn"
     case helperBusy = "helper_busy"
 
     var shown: String.LocalizationValue? {
         switch self {
-        case .empty: nil
+        case .empty, .noTurn: nil
         case .userTurn: "会话已进入另一轮，Cue 没有打断"
         case .unconfirmedTurn: "当前轮次的来源尚未确认，Cue 没有打断"
         case .previousTurnRunning: "正在做的那一轮没能停下，这句没有发出"

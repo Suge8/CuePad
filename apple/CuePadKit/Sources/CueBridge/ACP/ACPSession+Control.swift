@@ -16,6 +16,10 @@ extension ACPSession: SessionLink {
         }
     }
 
+    func remind(_ note: String, in _: Session.ID) async throws {
+        guard steerable, let sessionID, try await dialect.steer(note, images: [], session: sessionID, on: live) != nil else { throw BridgeError.rejected(.noTurn) }
+    }
+
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
         try await turns.send(opener: opener, stop: { [self] in try cancel() }) {
             try prompt(ACPContent.prompt(text: line, images: []))

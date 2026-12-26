@@ -106,6 +106,7 @@ extension HistoryCheckpoint {
     }
 
     mutating func said(_ said: History.Said, _ entry: History.Entry, deliveryID: String?, into transcript: inout History.Transcript) {
+        guard !said.isNote else { return }
         if firstMessage == nil { firstMessage = SessionName.firstMessage(said.text) }
         guard MessageEnvelope.parse(said.text) == nil else { return machine(said.text, entry, deliveryID: deliveryID, into: &transcript) }
         if reply != nil {

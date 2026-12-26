@@ -28,6 +28,7 @@ extension AppServices {
         follow(stopping: { String(localized: "这台 Mac 不再接手机与 iPad 发来的话：发了会一直等着") }, stopsWork: true, restartable: true) {
             try await self.executor.start()
         }
+        follow(stopping: { String(localized: "任务改了内容，不再自动提醒正在做它的会话") }, restartable: true) { try await self.executor.followTaskChanges() }
         follow(stopping: { String(localized: "项目绑定的文件夹不再同步给手机与 iPad") }) { try await self.startDirectoryBindings() }
         follow(stopping: { String(localized: "会话的去向不再按时重判：Cue 不再答的问题不会回到等你，做完的事的会话可能不休眠，重开 CuePad 再试") }) {
             [store, hostID] in

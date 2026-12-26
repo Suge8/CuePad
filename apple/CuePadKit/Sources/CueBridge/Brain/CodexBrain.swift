@@ -79,19 +79,12 @@ final class CodexBrain: HostedSession {
         if let effort { level = effort }
     }
 
-    /// 插进的话由服务按这一轮的编号收下（`expectedTurnId`）；这一轮刚好结束就开新的一轮。
+    /// 正忙时插进这一轮；这一轮刚好结束就开新的一轮。
     func send(_ text: String, images: [MessageImage], id: UUID) async throws {
-        guard let rpc = driver.rpc, let thread = driver.thread else { throw HostedSessionError.notRunning }
-        let input = CodexRPC.input(text: text, images: images), client: JSONValue = .string(id.uuidString)
-        if let active = driver.turn {
-            do {
-                let steer: JSONValue = ["threadId": .string(thread), "input": .array(input), "expectedTurnId": .string(active), "clientUserMessageId": client]
-                _ = try await rpc.call("turn/steer", steer)
-                return
-            } catch CodexRPCError.server {
-            }
-        }
-        var options: [String: JSONValue] = ["clientUserMessageId": client]
+        guard driver.thread != nil else { throw HostedSessionError.notRunning }
+        let input = CodexRPC.input(text: text, images: images), client = id.uuidString
+        if try await driver.steer(input, client: client) { return }
+        var options: [String: JSONValue] = ["clientUserMessageId": .string(client)]
         if let model {
             options["model"] = .string(model.id)
             if let level { options["effort"] = .string(CodexModel.effort(level.clamped(to: model.efforts))) }

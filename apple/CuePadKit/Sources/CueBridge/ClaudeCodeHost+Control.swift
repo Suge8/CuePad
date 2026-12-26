@@ -23,6 +23,15 @@ extension ClaudeHostedSession {
         }
     }
 
+    /// 做完手上这一步并进这一轮（2.1.332 实测）。没有一轮在跑就不交：刚报完 `result` 时交，它会多开一轮。
+    /// 交出去时这一轮正好结束的，`shouldQuery` 为 false 让它只记进会话；那时它报的 started 不是一轮，按 `uuid` 认出来不理（`received`）。
+    func remind(_ note: String, in _: Session.ID) async throws {
+        guard turns.running else { throw BridgeError.rejected(.noTurn) }
+        let uuid = UUID().uuidString.lowercased()
+        try live.write(Self.userMessage(.string(note), extra: ["session_id": "", "uuid": .string(uuid), "priority": "next", "shouldQuery": false]))
+        reminders.insert(uuid)
+    }
+
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
         try await deliver(hosted(.string(line), uuid: opener?.delivery.uuidString), opener: opener)
     }

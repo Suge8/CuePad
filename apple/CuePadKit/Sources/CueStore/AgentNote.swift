@@ -1,7 +1,8 @@
 import CueText
 import Foundation
 
-/// CuePad 加在一句话末尾、只给 Agent 看的那一行：他点了名，怎么叫它们来（`SessionBrief.calls`）；或它是谁叫来的（`called`）。
+/// CuePad 加在一句话末尾、只给 Agent 看的一行：他点了名，怎么叫它们来（`SessionBrief.calls`）；它是谁叫来的（`called`）；
+/// 它那件任务的内容改了（`SessionBrief.changed`，会话正做着时单独一条）。
 /// 对话里不摆，读会话文件时去掉（`History.Said`）。加在末尾：会话名、各家自己起名都取话的开头，多半还只取前一截。
 public enum AgentNote {
   public static let mark = "［CuePad］"
@@ -12,9 +13,13 @@ public enum AgentNote {
   }
 
   public static func removed(from text: String) -> String {
-    guard let newline = text.lastIndex(of: "\n") else { return text }
+    var rest = text[...]
     // 会话名取的首条消息只有前一截（`SessionName.firstMessageLimit`）：末尾可能只剩半个记号
-    let last = text[newline...].dropFirst()
-    return last.hasPrefix(mark) || mark.hasPrefix(last) ? String(text[..<newline]) : text
+    if let newline = rest.lastIndex(of: "\n"), mark.hasPrefix(rest[newline...].dropFirst()) { rest = rest[..<newline] }
+    while true {
+      let newline = rest.lastIndex(of: "\n")
+      guard (newline.map { rest[$0...].dropFirst() } ?? rest).hasPrefix(mark) else { return String(rest) }
+      rest = newline.map { rest[..<$0] } ?? ""
+    }
   }
 }

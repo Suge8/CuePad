@@ -8,6 +8,8 @@ public protocol SessionLink: AnyObject {
     /// 托管的 Claude Code 先报收下再拒收，等它开始回话或明确拒收才返回（`ClaudeDelivery`）。
     /// 以这家的提示词模板或技能开头的由它展开（Pi 的桥扩展、Codex 的 `skill:`），投送请求 id 随展开后的那条消息进会话。
     func send(_ message: SessionMessage, in id: Session.ID) async throws
+    /// 在跑的这一轮做完手上这一步时读到这句，不打断；没有一轮在跑时不因它开一轮。这家做不到、这会儿没有能收下它的一轮就抛错，没交出。
+    func remind(_ note: String, in id: Session.ID) async throws
     func command(_ line: String, opener: TurnOpener?, in id: Session.ID) async throws
     func end(_ id: Session.ID) async throws
     func abort(_ id: Session.ID) async throws
@@ -20,6 +22,7 @@ public protocol SessionLink: AnyObject {
 
 extension SessionLink {
     public func send(_ message: SessionMessage, in id: Session.ID) async throws { throw BridgeError.unsupported }
+    public func remind(_ note: String, in id: Session.ID) async throws { throw BridgeError.unsupported }
     public func command(_ line: String, opener: TurnOpener?, in id: Session.ID) async throws { throw BridgeError.unsupported }
     public func end(_ id: Session.ID) async throws { throw BridgeError.unsupported }
     public func abort(_ id: Session.ID) async throws { throw BridgeError.unsupported }

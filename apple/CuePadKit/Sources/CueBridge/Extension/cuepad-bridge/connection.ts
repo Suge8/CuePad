@@ -111,6 +111,7 @@ function handleCommand(session: Session, socket: net.Socket, command: Command | 
 		// 格式跨扩展版本不变、不回 ack（CueBridge README「协议」）：CuePad 读不懂的旧扩展也要收得到
 		if (command?.t === "upgrade") return session.reload.check();
 		if (command?.t === "send") return void handleSend(session, command, ack, reject).catch((error) => reject(`failed: ${reason(error)}`));
+		if (command?.t === "remind") return handleRemind(session, command, ack, reject);
 		if (command?.t === "command") return void handleSlash(session, command, ack, reject).catch((error) => reject(`failed: ${reason(error)}`));
 		if (command?.t === "answer") return handleAnswer(session, command, ack, reject);
 		if (command?.t === "end") return handleEnd(session, ack);
@@ -139,6 +140,13 @@ async function handleSend(session: Session, command: Command, ack: Ack, reject: 
 	const found = slashCommand(session, text);
 	const expand = found !== undefined && "source" in found && (found.source === "prompt" || found.source === "skill");
 	await session.startRound({ content, expand, text, id, ack, cue: command.cue === true });
+}
+
+/** 在跑时 Pi 做完手上这一步、下次请求模型前交给它；歇着时只记进会话，不开一轮。 */
+function handleRemind(session: Session, command: Command, ack: Ack, reject: Reject) {
+	if (typeof command.text !== "string") return reject("bad_request");
+	session.pi.sendMessage({ customType: "cuepad-note", content: command.text, display: false }, { deliverAs: "steer" });
+	ack({ ok: true });
 }
 
 /** 一行以哪条斜杠命令开头，与 Pi 派发同一先后：本扩展执行的内置命令先于 Pi 清单里的扩展命令、提示词模板与 skill，同名时扩展命令在前（Pi 也先执行它）。 */

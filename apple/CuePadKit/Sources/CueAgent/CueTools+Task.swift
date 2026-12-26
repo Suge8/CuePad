@@ -216,7 +216,6 @@ extension CueTools {
     let reopen = args.bool("reopen") == true
     if reopen, card.status != .done { throw Failure("\(try await quoted(card))没完成，不用改回") }
     var done: [String] = []
-    let untold = try await store.untold(card)
     if reopen {
       try await store.setStatus(card.id, .todo)
       done.append("改回了没做完")
@@ -233,10 +232,8 @@ extension CueTools {
       try await store.updateCard(card.id) { card in card.rest = [card.rest, more].compactMap(\.self).joined(separator: "\n\n") }
       done.append("正文后面接上了这段")
     }
-    if heading != nil || args.string("body") != nil || args.string("append") != nil {
-      // 改了什么由 Cue 去说；他自己改过、还没告诉会话的，卡上照旧提醒他
-      if !untold { try await store.noteHanded(card.id) }
-      if try await !store.sessionsBound(to: card.id).isEmpty { done.append("在做它的会话还不知道，要它照着做就 \(TaskAction.say.rawValue)") }
+    if heading != nil || args.string("body") != nil || args.string("append") != nil, try await !store.sessionsBound(to: card.id).isEmpty {
+      done.append("会话正做着的，CuePad 会提醒它去读，不用再 \(TaskAction.say.rawValue)；停着的不会被叫醒，要它接着做就 \(TaskAction.say.rawValue)")
     }
     if let steps {
       let existing = Set(try await store.children(of: card.id).filter(\.isTask).map { $0.heading })

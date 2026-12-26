@@ -125,6 +125,8 @@ extension Bridge {
         }
     }
 
+    public func remind(_ note: String, in id: Session.ID) async throws { try await control(id).remind(note, in: id) }
+
     /// 整行以 / 开头（不是抛 `rejected("bad_request")`）。Pi 执行了它就确认（处理函数的结果没有公开回执）；模板与 skill 是说的话，经 `send` 交出。
     /// 会话报的命令清单（`Session.commands`）里没有的抛 `rejected("unknown_command")`，必填参数没给抛 `rejected("missing_argument")`。
     public func command(_ line: String, opener: TurnOpener? = nil, in id: Session.ID) async throws {

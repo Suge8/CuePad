@@ -27,6 +27,8 @@ final class ClaudeHostedSession: SessionLink {
         didSet { showPending() }
     }
     let deliveries = ClaudeDelivery()
+    /// 送进去的提醒（`remind`），它报做完了就拿掉
+    var reminders: Set<String> = []
     var clearing: [UUID] = []
     let clearWaits: PendingReplies<UUID, Void>
     private var apiError: String?
@@ -136,6 +138,10 @@ final class ClaudeHostedSession: SessionLink {
     }
 
     private func received(_ message: JSONValue) {
+        if message["type"]?.string == "command_lifecycle", let command = message["command_uuid"]?.string?.lowercased(), reminders.contains(command) {
+            if ["completed", "cancelled"].contains(message["state"]?.string) { reminders.remove(command) }
+            return
+        }
         deliveries.observe(message)
         let now = Date.now
         let main = message["parent_tool_use_id"] == nil || message["parent_tool_use_id"] == .null
