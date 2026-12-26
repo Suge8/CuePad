@@ -12,13 +12,14 @@ import Testing
   var mac: Rig { devices.mac }
   var phone: Rig { devices.phone }
 
-  /// 卡在升到第 111 步之前就同步过：去掉第 111 步加的两列、退回第 110 版，重开库，升级照真的那样跑一遍。
+  /// 卡在升到第 111 步之前就同步过：去掉之后加的列、退回第 110 版，重开库，升级照真的那样跑一遍。
   private func upgradedFrom110(_ rigs: [Rig]) throws {
     for rig in rigs {
       try RawDB(rig.fixture.url).exec(
         """
         ALTER TABLE syncRecords DROP COLUMN syncedBody; ALTER TABLE syncRecords DROP COLUMN syncedPinned;
-        PRAGMA user_version = \(CueStore.supportedSchemaVersions.upperBound - 1);
+        DROP INDEX piSessionStates_calledBy; ALTER TABLE piSessionStates DROP COLUMN calledBy;
+        PRAGMA user_version = 110;
         """)
       _ = try Fixture(directory: rig.fixture.directory, host: nil)
     }

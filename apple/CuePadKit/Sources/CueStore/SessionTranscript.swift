@@ -213,7 +213,7 @@ extension CueStore {
       guard request.target.kind == .known(.piSession), request.mode == .known(.start) || request.target.ref == session else { continue }
       let content = request.launch?.prompt ?? request.content
       let target = SendTarget(kind: .piSession, name: request.target.name, ref: session)
-      try insertSendRecord(content, to: target, card: request.cardID, delivery: request.id, origin: request.origin)
+      try insertSendRecord(content, to: target, card: request.cardID, delivery: request.id, origin: request.origin, said: request.createdAt)
     }
     try confirmDeliveries(among: ids, session: session)
   }

@@ -70,7 +70,7 @@ extension CueStore {
     return try sessions.map { session in
       var session = session
       let asked = session.state == .known(.ended) ? nil : session.turnOpener.flatMap { askers[$0.delivery] }
-      (session.askedBy, session.askedOver, session.askedFrom) = (asked?.asker, asked?.over, asked?.loan?.from)
+      (session.askedBy, session.askedOver, session.askedLoan) = (asked?.asker, asked?.over, asked?.loan)
       if session.settledForAsker, let stop = session.askedOver { session.askedReply = try reply(in: session.sessionID, stoppedAt: stop.since) }
       if remoteOff.contains(session.hostID) {
         if names == nil { names = try macNames() }

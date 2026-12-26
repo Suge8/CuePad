@@ -18,7 +18,7 @@ extension CueStore {
   /// 活着、手上却没有没做完的事的会话：它的事做完之后又醒了（他对它说话会重开那件事，所以多半是 Cue 叫醒的）。
   static func awakePastItsTask(_ alias: String) -> String {
     """
-    \(WorkState.outsideSQL([.ended], column: "\(alias).state"))
+    \(WorkState.outsideSQL([.ended], column: "\(alias).state")) AND \(alias).calledBy IS NULL
       AND NOT EXISTS (SELECT 1 FROM cards c WHERE \(usedSession("c", "\(alias).sessionID")) AND \(taskOpen))
       AND NOT EXISTS (
         SELECT 1 FROM cards c WHERE c.piSessionID = \(alias).sessionID AND \(taskDoneOnBoard) AND c.completedAt >= \(alias).stateSince)
@@ -90,13 +90,14 @@ extension CueStore {
       session: session, recent: Array(recent), origins: origins, earlier: before.filter { $0.saidByCue(origins) })
   }
 
+  /// 按 id（或前几位）、或名字认会话。叫来帮忙的和叫它的那条同名（都随那件任务，`titling`），按名字认的是做这件事的那条。
   public func sessions(matching ref: String) throws -> [SessionState] {
     let key = ref.trimmingCharacters(in: .whitespaces)
     let byID = try select(
       SessionState.self, where: "sessionID = ?1 OR (length(?1) >= 4 AND sessionID >= ?1 AND sessionID < ?1 || '~')", [key],
       orderBy: "stateSince DESC, id")
     if !byID.isEmpty { return byID }
-    return try select(SessionState.self, where: "title = ? COLLATE NOCASE", [key], orderBy: "stateSince DESC, id")
+    return try select(SessionState.self, where: "title = ? COLLATE NOCASE AND calledBy IS NULL", [key], orderBy: "stateSince DESC, id")
   }
 
 

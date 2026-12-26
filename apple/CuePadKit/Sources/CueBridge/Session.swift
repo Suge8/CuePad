@@ -90,7 +90,7 @@ public enum SessionName {
     }
 
     public static func firstMessage(_ text: String) -> String? {
-        let trimmed = SkillCall.shown(text).trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = SkillCall.shown(AskNote.removed(from: text)).trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : clipped(trimmed)
     }
 
@@ -154,6 +154,8 @@ public enum SendPolicy: Sendable, Equatable {
     /// 别的会话问的（`cuepad ask`，`askedAt` 是问的时刻）：只交给上一轮正常歇下、问了之后没再开过一轮的会话，不打断、不叫醒、
     /// 不盖掉出错和被打断（`Bridge.deliver`）；Pi 的扩展在交出前再原子地判一次空闲（`PiWire.checksPeers`）。
     case peer(askedAt: Date)
+    /// 叫它来帮忙的那条说的（`cuepad call`）：它手上有活时不交，那是他直接对它说的一轮，或它自己接着做的，都不打断。
+    case caller
 
     var isPeer: Bool { if case .peer = self { true } else { false } }
 }

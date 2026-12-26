@@ -37,6 +37,8 @@ private struct SessionPageBody: View {
     @State private var watched = false
     /// 他在这一页上看见过它在跑
     @State private var sawRunning = false
+    /// 已经带他停到过等他定的那一句的回复：切走再回来不再挪他
+    @State private var led: UUID?
     /// 他离开这一页了，离开时对话停在最新处：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
     @State private var away = false
 
@@ -124,7 +126,8 @@ private struct SessionPageBody: View {
         .onChange(of: seeing && session?.runtimeState.isWorking == true, initial: true) { _, running in if running { sawRunning = true } }
         .task(id: Seeing(key: ask(session, digest).flatMap { _ in chat.items.last { $0.role == .pi }?.id }, seeing: seeing)) {
             guard seeing else { return sawRunning = false }
-            guard ask(session, digest) != nil, !sawRunning, follow.atNewest, let reply = chat.items.last(where: { $0.role == .pi }) else { return }
+            guard ask(session, digest) != nil, !sawRunning, follow.atNewest, let reply = chat.items.last(where: { $0.role == .pi }), reply.id != led else { return }
+            led = reply.id
             follow.seek(reply.id, landing: .ask)
         }
         // 等推入别的页、窗口盖上来的那一段动画过去：这一页在那之前还露着

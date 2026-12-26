@@ -41,6 +41,8 @@ extension CLIError {
       self = .invalid(Self.message(rejection))
     case let refusal as AskRefusal:
       self = .invalid(Self.message(refusal))
+    case let refusal as CallRefusal:
+      self = .invalid(Self.message(refusal))
     default:
       self = CLIError(kind: .store, message: "\(error)")
     }
@@ -48,6 +50,18 @@ extension CLIError {
 }
 
 extension CLIError {
+  private static func message(_ refusal: CallRefusal) -> String {
+    switch refusal {
+    case .unknownTicket: "no message with this ticket: copy it exactly from the command CuePad gave you with the user's message; not called"
+    case .helping: "you were called in to help yourself, so you can't call another agent; not called. Tell the user to ask for it in the session that called you"
+    case .notMentioned(let agent): "the user didn't mention @\(agent.handle) in that message: only an agent the user names can be called; not called"
+    case .notInstalled(let agent): "\(agent.name) isn't available on this Mac; not called. Tell the user"
+    case .busy(let agent): "\(agent.name) is still on your last request: run this again without the text to wait for its answer; not sent"
+    case .occupied(let agent): "\(agent.name) is on something else right now, probably talking with the user directly; not sent. Run the same command again in a minute"
+    case .neverCalled(let agent): "you haven't called \(agent.name) with this ticket yet: add what you want it to do"
+    }
+  }
+
   private static func message(_ refusal: AskRefusal) -> String {
     switch refusal {
     case .notInSession(let session):

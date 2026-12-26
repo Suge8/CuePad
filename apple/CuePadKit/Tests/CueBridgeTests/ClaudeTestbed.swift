@@ -27,6 +27,8 @@ final class ClaudeTestbed {
     let files: AttachmentFiles
     let store: CueStore
     let log: ChangeLog
+    /// 早先被 SIGKILL 的进程留在 /tmp/cc-socks 的收件箱：进程号会轮回，这里起的进程可能正好重用其中一个
+    private let leftovers = Set((try? FileManager.default.contentsOfDirectory(atPath: "/tmp/cc-socks")) ?? [])
 
     /// 剧本只认带工具清单的请求（一轮真正的对话，含子代理的）：上面那类旁问的转录里也有你的话，不能让它们撞上剧本。
     func on(_ prompt: String, _ steps: FakeReply...) {
@@ -114,7 +116,8 @@ final class ClaudeTestbed {
         bridge.stop()
         for pid in pids {
             try? await eventually("Claude Code \(pid) 退出") { kill(pid, 0) != 0 }
-            #expect(!FileManager.default.fileExists(atPath: "/tmp/cc-socks/\(pid).sock"), "Claude Code \(pid) 的收件箱 socket 留下了")
+            let inbox = "\(pid).sock"
+            #expect(leftovers.contains(inbox) || !FileManager.default.fileExists(atPath: "/tmp/cc-socks/\(inbox)"), "Claude Code \(pid) 的收件箱 socket 留下了")
         }
     }
 }

@@ -11,10 +11,10 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var remoteOffMac: String?
   /// 这一轮是别的会话问出来的（`cuepad ask`）：发问的会话。由开这一轮的那条投送的来源认（`CueStore.runtimeProjection` 盖上），收起了的会话不认。
   public internal(set) var askedBy: String?
-  /// 被问那一刻他眼里的那一停，与 `askedBy` 出自同一条来源（`DeliveryOrigin.session`）。
+  /// 被问、被叫那一刻他眼里的那一停，与 `askedBy` 出自同一条来源（`DeliveryOrigin.over`）。
   var askedOver: YourStop?
-  /// 借它答话之前，它手上的活是哪句开的（`Loan.from`），出自同一条来源。
-  var askedFrom: TurnOpener?
+  /// 借它答话的那一段（`cuepad ask`），出自同一条来源；叫它来帮忙的不是借。
+  var askedLoan: Loan?
   /// 到 `askedOver` 那一停为止它最后说的一段：正常歇下时才读（`yourReply`）。
   var askedReply: String?
   public var title: String
@@ -45,6 +45,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var launchToken: String?
   public var hosted: Bool
   public internal(set) var createdForTaskID: UUID?
+  /// 叫它来帮忙的那条会话（`CueStore.call`）：它不挂任务，归属、休眠都跟着那一条。
+  public internal(set) var calledBy: String?
   public internal(set) var restoredAt: Date?
   public var subagents: [SubagentState]
   public var model: ModelOption?
@@ -61,7 +63,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     subagents: [SubagentState] = [], pendingPrompt: String? = nil, pendingTools: ChatMessage.Tools? = nil, model: ModelOption? = nil,
     thinking: Open<ThinkingLevel>? = nil, fast: Bool? = nil, context: ContextUsage? = nil, agent: Open<AgentKind> = .known(.pi), catalogID: UUID? = nil,
     turnStartedAt: Date? = nil, turnOpener: TurnOpener? = nil, answeredAt: Date? = nil, failure: Open<FailureKind>? = nil, bootID: String? = nil,
-    runtimeUntil: Date? = nil, createdForTaskID: UUID? = nil, restoredAt: Date? = nil
+    runtimeUntil: Date? = nil, createdForTaskID: UUID? = nil, calledBy: String? = nil, restoredAt: Date? = nil
   ) {
     self.id = id
     self.sessionID = sessionID
@@ -84,6 +86,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     self.launchToken = launchToken
     self.hosted = hosted
     self.createdForTaskID = createdForTaskID
+    self.calledBy = calledBy
     self.restoredAt = restoredAt
     self.subagents = subagents
     self.pendingPrompt = pendingPrompt
@@ -132,12 +135,11 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   var settledForAsker: Bool { askedBy != nil && state == .known(.settled) }
 
   /// 他眼里的这一停：没读、"等你"里的先后与等了多久都按它认。别的会话问出的一轮正常歇下时仍是问之前那一停
-  /// （问时记在来源里，`DeliveryOrigin.session`；同伴那一轮的回答不算进去）；
+  /// （问时记在来源里，`DeliveryOrigin.session`；同伴那一轮的回答不算进去），为那一问开的会话（`CueStore.call`）之前没有停过，没有可读的；
   /// 这一轮停下来问它的用户、出错、被打断时是此刻这一停（照常报给他）。
   public var yourStop: YourStop {
-    let current = YourStop(since: stateSince, started: hasStarted, answered: answered)
-    guard settledForAsker else { return current }
-    return askedOver ?? current
+    guard settledForAsker else { return YourStop(since: stateSince, started: hasStarted, answered: answered) }
+    return askedOver ?? YourStop(since: .distantPast, started: hasStarted, answered: false)
   }
 
   /// 他眼里它最后说的那一段，同 `yourStop`：别的会话问出的一轮正常歇下时仍是问之前那段，等他定的那一句才不会被答同伴的话盖掉。
@@ -145,7 +147,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var yourReply: String? { settledForAsker ? askedReply ?? lastReply : lastReply }
 
   /// 它手上的活是哪句话开的：别的会话借它答话的那一段不算它的活，Agent 自己接着开的轮不换（`CueStore.turnOwner`）。
-  var work: TurnOpener? { askedBy == nil ? turnOpener : askedFrom }
+  var work: TurnOpener? { if let askedLoan { askedLoan.from } else { turnOpener } }
 
   /// Cue 留给他的那一条按哪一停记、认（`CueLeft`）：别的会话问出的一轮还占着它时，不论在跑、歇下、停下来问它的用户、出错、被打断，
   /// 都是问之前那一停（同伴那一段歇下或重跑答完都回到它，其间 Cue 记下、改名单不能记成或清成别的）；其余是他眼里那一停。
@@ -170,6 +172,19 @@ public struct YourStop: Hashable, Sendable {
   public var since: Date
   public var started: Bool
   public var answered: Bool
+
+  init(since: Date, started: Bool, answered: Bool) {
+    (self.since, self.started, self.answered) = (since, started, answered)
+  }
+
+  /// 毫秒数，跟他说过话的后跟 `s`、那一轮还答过的后跟 `a`
+  init?(_ stored: Substring) {
+    let answered = stored.hasSuffix("a"), started = answered || stored.hasSuffix("s")
+    guard let ms = Int64(started ? stored.dropLast() : stored) else { return nil }
+    self.init(since: Date(timeIntervalSince1970: Double(ms) / 1000), started: started, answered: answered)
+  }
+
+  var stored: String { "\(since.stored)\(answered ? "a" : started ? "s" : "")" }
 }
 
 /// 按会话一条；notify 是明文通知标志，服务端订阅按它触发手机通知。
@@ -187,7 +202,7 @@ extension SessionState: Record {
     .encrypted("model", \.model), .encrypted("thinking", \.thinking), .encrypted("context", \.context),
     .plain("agent", \.agent, nullable: true), .plain("catalogID", \.catalogID), .plain("turnStartedAt", \.turnStartedAt),
     .plain("answeredAt", \.answeredAt), .plain("failure", \.failure), .plain("bootID", \.bootID), .encrypted("fast", \.fast),
-    .plain("createdForTaskID", \.createdForTaskID), .plain("turnDelivery", \.turnOpener?.delivery), .plain("turnByCue", \.turnOpener?.cue),
+    .plain("createdForTaskID", \.createdForTaskID), .plain("calledBy", \.calledBy), .plain("turnDelivery", \.turnOpener?.delivery), .plain("turnByCue", \.turnOpener?.cue),
     .plain("restoredAt", \.restoredAt), .plain("stateSince", \.stateSince), .plain("createdAt", \.createdAt),
     .plain("modifiedAt", \.modifiedAt), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"), .maintained("openedSteps", "TEXT"),
   )
@@ -207,7 +222,7 @@ extension SessionState: Record {
       catalogID: row[\.catalogID], turnStartedAt: row[\.turnStartedAt],
       turnOpener: row[\.turnOpener?.delivery].map { TurnOpener(delivery: $0, cue: row[\.turnOpener?.cue] == true) },
       answeredAt: row[\.answeredAt], failure: row[\.failure], bootID: row[\.bootID], createdForTaskID: row[\.createdForTaskID],
-      restoredAt: row[\.restoredAt])
+      calledBy: row[\.calledBy], restoredAt: row[\.restoredAt])
   }
 }
 

@@ -8,6 +8,7 @@ struct ReplyBar: View, Equatable {
     let session: ReplyFacts
     let config: ConfigShown?
     let catalog: AgentCatalog?
+    var agents: [AgentKind] = []
     let stopping: Bool
     var commandProgress: MacDelivery.CommandProgress?
     var sending = false
@@ -38,7 +39,7 @@ struct ReplyBar: View, Equatable {
 
     /// 两个动作只往页上递（跟随对话、记下发出），不参与比较。
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.session == b.session && a.config == b.config && a.catalog == b.catalog && a.stopping == b.stopping && a.commandProgress == b.commandProgress
+        a.session == b.session && a.config == b.config && a.catalog == b.catalog && a.agents == b.agents && a.stopping == b.stopping && a.commandProgress == b.commandProgress
             && a.sending == b.sending && a.picks == b.picks && a.submits == b.submits && a.recall == b.recall && a.previews == b.previews && a.cache == b.cache
     }
 
@@ -126,7 +127,7 @@ struct ReplyBar: View, Equatable {
             Composer(
                 draft: box, prompt: prompt, promptIcon: wakes ? .wakeSession : nil, label: "回复", focus: $focused, accepts: accepts,
                 cardsFrom: session.projectID, form: form, submitsEmpty: canStop || canSend, showsSendEmpty: shownSending || macOff != nil, keepsHeader: !draft.notes.isEmpty || moved != nil, tooled: hasTools,
-                commands: commands, submit: submit, picks: configPicks, recall: recall,
+                commands: commands, agents: answering == nil ? agents : [], submit: submit, picks: configPicks, recall: recall,
                 header: {
                     if let moved {
                         Text(Self.movedNote(moved)).font(Typography.caption).foregroundStyle(palette.failure)

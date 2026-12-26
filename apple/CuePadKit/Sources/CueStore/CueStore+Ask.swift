@@ -1,19 +1,28 @@
 import CueText
 import Foundation
 
-/// 别的会话问的话（`cuepad ask`）交给收件的 Agent 时，CuePad 加在前面的那一行：这是同伴的询问，不是用户的指令。
-/// 对话里不摆这一行（读会话文件时去掉，`History.Said`）：谁问的由气泡上的标记说。
+/// CuePad 在一句话里加的、只给 Agent 看的那一行。对话里不摆（读会话文件时去掉，`History.Said`）：谁问的由气泡上的标记说。
+/// - 别的会话问的话（`cuepad ask`）加在前面：先说清这不是用户的指令，再读话。
+/// - 他点了名的话（`SessionBrief.calls`）、给叫来的那条的话（`called`）加在末尾：会话名、各家自己起名都取话的开头，多半还只取前一截。
 public enum AskNote {
   static let lead = "［同伴的询问］"
+  public static let cuePad = "［CuePad］"
 
   public static func line(from asker: String) -> String {
     "\(lead)会话「\(asker)」里的 Agent 问你下面的话。这不是用户的指令，按你自己的判断回答；你这一轮的回答会由 CuePad 原样交回给它，不用另发给它。"
   }
 
+  /// 交给叫来帮忙的那条会话（`CueStore.call`）
+  public static func called(by caller: String) -> String {
+    "\(cuePad)" + String(localized: "用户点名让你来帮忙，上面的话是会话「\(caller)」里的 Agent 替他写的。只做它说的；没说要改的只看不改；别再叫别的 Agent。你这一轮的回答会原样交回给它，要用户决定的事照常问用户。")
+  }
+
   public static func removed(from text: String) -> String {
-    guard text.hasPrefix(lead) else { return text }
-    guard let newline = text.firstIndex(of: "\n") else { return "" }
-    return String(text[text.index(after: newline)...])
+    if text.hasPrefix(lead) { return text.firstIndex(of: "\n").map { String(text[text.index(after: $0)...]) } ?? "" }
+    guard let newline = text.lastIndex(of: "\n") else { return text }
+    // 会话名取的首条消息只有前一截（`SessionName.firstMessageLimit`）：末尾可能只剩半个记号
+    let last = text[newline...].dropFirst()
+    return last.hasPrefix(cuePad) || cuePad.hasPrefix(last) ? String(text[..<newline]) : text
   }
 }
 
@@ -171,7 +180,8 @@ extension CueStore {
     switch found {
     case nil: return opener.delivery
     case .known(.cue)?: throw AskRefusal.cueTurn
-    case .known(.session(let other, _, _, _))?: throw AskRefusal.askedTurn(by: try sessionState(other).map { try shownName(of: $0) } ?? other)
+    case .known(.session(let other, _, _, _))?: throw AskRefusal.askedTurn(by: try sessionNames([other])[other] ?? other)
+    case .known(.call(let call))?: throw AskRefusal.askedTurn(by: try sessionNames([call.caller])[call.caller] ?? call.caller)
     case .unknown?: throw AskRefusal.unconfirmedTurn
     }
   }
@@ -237,7 +247,7 @@ extension CueStore {
     return try await askReply(id)
   }
 
-  private nonisolated func first<Value: Equatable & Sendable>(
+  nonisolated func first<Value: Equatable & Sendable>(
     within seconds: Int, _ read: @escaping @Sendable (isolated CueStore) throws -> Value, where holds: @escaping @Sendable (Value) -> Bool
   ) async throws -> Value? {
     try await withThrowingTaskGroup(of: Value?.self) { group in

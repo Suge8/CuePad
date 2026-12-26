@@ -260,6 +260,8 @@ extension DebugScene {
             draft.wrappedValue.text = (1...9).map { String(localized: "第 \($0) 行", table: "Demo") }.joined(separator: "\n")
         case "slash":
             draft.wrappedValue.text = "/re"
+        case "mention":
+            draft.wrappedValue.text = String(localized: "写完让", table: "Demo") + " @"
         default:
             break
         }

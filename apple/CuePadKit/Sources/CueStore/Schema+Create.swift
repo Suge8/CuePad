@@ -24,6 +24,7 @@ extension Schema {
     CREATE INDEX attachments_hash ON attachments(hash);
     CREATE INDEX piSessionStates_hostID ON piSessionStates(hostID);
     \(taskOriginIndex)
+    \(calledByIndex)
     CREATE INDEX piSessionStates_sessionID ON piSessionStates(sessionID);
     \(stateIndex)
     \(launchTokenIndex)

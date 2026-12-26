@@ -29,7 +29,7 @@ extension DebugScene {
         let pending = turns.last.flatMap { $0.pi == nil ? $0 : nil }
         try await store.writeTranscript(SessionTranscript(
             sessionID: sessionID, messages: messages,
-            recap: Recap(lastPrompt: done?.you, lastReply: done?.pi, pendingPrompt: pending?.you, pendingTools: pending?.tools)))
+            recap: Recap(lastPrompt: done?.you, lastReply: done?.pi, pendingPrompt: pending?.you, pendingTools: pending?.tools, answeredAt: done?.answered)))
     }
 
     static let notesWeek = ChatMessage.Tools(

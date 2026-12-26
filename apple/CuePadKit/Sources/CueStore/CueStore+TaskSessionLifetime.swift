@@ -27,7 +27,13 @@ extension CueStore {
   }
 
   func recordSessionCreationInTransaction(_ sessionID: String, from request: DeliveryRequest) throws {
-    guard request.mode == .known(.start), let launch = request.launch, let owner = launch.createdForTaskID else { return }
+    guard request.mode == .known(.start), let launch = request.launch else { return }
+    if let caller = request.asker {
+      try db.run(
+        "UPDATE piSessionStates SET calledBy = ?, modifiedAt = ? WHERE sessionID = ? AND launchToken = ? AND calledBy IS NULL",
+        [caller, stamp, sessionID, launch.token])
+    }
+    guard let owner = launch.createdForTaskID else { return }
     try db.run(
       "UPDATE piSessionStates SET createdForTaskID = ?, modifiedAt = ? WHERE sessionID = ? AND launchToken = ? AND createdForTaskID IS NULL",
       [owner, stamp, sessionID, launch.token])
@@ -54,6 +60,12 @@ extension CueStore {
   func need(of session: SessionState) throws -> SessionNeed {
     guard session.canEnd else { return .keep }
     let id = session.sessionID
+    if let caller = session.calledBy {
+      if try sessionState(caller)?.canEnd == true { return .keep }
+      // 照叫它的那句做的，没人等了，在问他的也一起收；他直接对它说的那一轮（`askedBy` 为空）问他，照旧等他
+      let asksHim = session.state == .known(.waitingForUser) && session.askedBy == nil
+      return try busy(session) || asksHim ? .wait : .sleep
+    }
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
     if try open.count > launchingLeaves(open).count { return .keep }
     let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
@@ -168,10 +180,11 @@ extension CueStore {
   }
 
   /// 宿主让会话归位：一条会话只留一件事（`tidyTasks`，规则 3，结束了的会话也收）；活着的按 `need` 请随任务休眠、或把又有事做的那条作罢（规则 A）、
-  /// 或补一件任务（`fillTask`，规则 2）。不是这台 Mac 的会话不碰。
+  /// 或补一件任务（`fillTask`，规则 2）；它叫来帮忙的跟着归位。不是这台 Mac 的会话不碰。
   func settleSession(_ sessionID: String) throws {
     guard let host, let session = try sessionState(sessionID), session.hostID == host else { return }
     try tidyTasks(of: sessionID)
+    try settleHelpers(of: sessionID)
     guard session.canEnd else { return }
     switch try need(of: session) {
     case .sleep: try requestTaskSleep(session)

@@ -23,6 +23,8 @@ struct CueComposer: View {
     @State private var target = CueBarTarget.cue
     @State private var project = Project.defaultID
     @State private var receipt: String?
+    /// Cue 开会话的那台 Mac 上能点名的几家
+    @State private var agents: MacAgents?
     #if os(iOS)
     @State private var focusAfterCall = false
     #endif
@@ -33,10 +35,11 @@ struct CueComposer: View {
             draft: Bindable(cue).draft, prompt: prompt,
             label: name,
             focus: $focused, accepts: .files,
-            form: form, showsSendEmpty: sending || calls || inCall || receipt != nil, yielded: inCall, lead: lead, tooled: tooled, submit: send, keys: keys,
+            form: form, showsSendEmpty: sending || calls || inCall || receipt != nil, yielded: inCall, lead: lead, tooled: tooled, agents: aim == .cue ? agents?.agents.map(\.kind) ?? [] : [], submit: send, keys: keys,
             header: { EmptyView() },
             tools: { tools },
             send: { sendButton })
+            .observingLaunchAgents(id: 0, into: $agents, onError: workspace.fail) { try $0.cueProfile()?.activeHost }
             #if os(iOS)
             .modifier(PhoneCall(active: inCall))
             .onChange(of: inCall) { _, now in

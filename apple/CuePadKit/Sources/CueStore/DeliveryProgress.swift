@@ -55,6 +55,7 @@ extension CueStore {
       WHERE status != 'succeeded' AND mode IN (\(DeliveryMode.landsAsMessageSQL)) AND id IN (SELECT value FROM json_each(?2))
         AND (targetRef = ?3 OR mode = 'start')
       """, [stamp, Self.idList(ids), session])
+    try concludeLanded(ids, in: session)
     try reconcileDeliveredCards(deliveries: ids)
   }
 

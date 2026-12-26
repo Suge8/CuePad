@@ -134,6 +134,7 @@ extension DebugScene {
         _ = try await demoRecorder(store, host: "demo-mini").update(
             sessionID: "relay", state: .settled, title: "relay", directory: "relay", times: SessionTimes(stateSince: .now.addingTimeInterval(-32 * 60), busySince: nil))
         try await seedChats(store)
+        try await helpersIfAsked(store, project: project("CuePad"))
         if args.layoutOpts.stepAgain {
             Task { await running("演示 Agent 又跑一次类型检查") { try await runTypeCheckAgain(store) } }
         }

@@ -14,7 +14,7 @@ extension CueStore {
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       let assignments = SessionState.columns.names.dropFirst()
-        .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
+        .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "calledBy" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
         .map { ["turnStartedAt", "turnDelivery", "turnByCue", "launchToken"].contains($0) ? "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))" : "\($0) = excluded.\($0)" }
         .joined(separator: ", ")
       let placeholders = SessionState.columns.names.map { _ in "?" }.joined(separator: ", ")
@@ -42,6 +42,7 @@ extension CueStore {
           "INSERT OR REPLACE INTO piProcesses (sessionID, pid, startedAt) VALUES (?, ?, ?)", [sessionID, Int64(process.pid), process.startedAt])
       }
       if content.launchToken != nil { try claimLaunchedCards() }
+      try concludeCall(of: sessionID, after: stored)
       try concludeRound(of: sessionID, after: previous)
       try dropUnusedCatalogs(host: hostID)
     }
@@ -65,7 +66,8 @@ extension CueStore {
       try db.run(
         "UPDATE piSessionStates SET state = ?, bootID = ?, \(Self.cleared), stateSince = ?, modifiedAt = ? WHERE id = ? AND state != ?",
         [WorkState.ended.rawValue, bootID, now, stamp, SessionState.recordID(sessionID: sessionID), WorkState.ended.rawValue])
-      if let stored { try returnLoan(left: stored) }
+      if let stored { try turnLost(from: stored) }
+      try settleHelpers(of: sessionID)
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try db.run("""
         UPDATE deliveryRequests SET status = 'succeeded', failure = NULL, completedAt = ?1, modifiedAt = MAX(modifiedAt + 1, ?1)
@@ -132,7 +134,7 @@ extension CueStore {
         bootID = ?2, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?3
       WHERE \(WorkState.outsideSQL(WorkState.closed)) AND sessionID IN (SELECT value FROM json_each(?5))
       """, [now, boot, stamp, holding, JSONColumn.encode(sessions.map(\.sessionID).sorted())])
-    for stored in sessions { try returnLoan(left: stored) }
+    for stored in sessions { try turnLost(from: stored) }
   }
 
   private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, subagents = NULL, failure = NULL"
@@ -152,6 +154,7 @@ extension CueStore {
 
   func deleteSessionState(host: String, sessionID: String) throws {
     try write {
+      try cutCallsInTransaction(to: sessionID)
       try db.run("DELETE FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: sessionID)])
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try dropUnusedCatalogs(host: host)

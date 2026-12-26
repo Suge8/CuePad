@@ -150,6 +150,20 @@ struct RealOpenCodeTests {
         }
     }
 
+    @Test func aTurnWaitingForYouIsStopped() async throws {
+        try await withOpenCode { sandbox, _, bridge, runtime in
+            sandbox.model.on("Run the permission command", .call("shell", ["command": "touch asked.txt", "description": "Run the requested command"]), .say("DONE"))
+            let id = try await runtime.open(in: sandbox.work, launchToken: "token-s", name: nil, model: nil, thinking: nil)
+            let sessionID = try #require(bridge.session(id: id)?.sessionID)
+            try await sandbox.api("PATCH", "/api/session/\(sessionID)", ["permissions": [["action": "shell", "resource": "*", "effect": "ask"]]])
+            try await bridge.send(SessionMessage(text: "Run the permission command"), to: id)
+            try await eventually("在等你确认这条命令") { bridge.session(id: id)?.state == .waitingForUser }
+
+            try await bridge.abort(id)
+            try await eventually("停下了，那一问收起") { bridge.session(id: id).map { $0.state == .settled && $0.question == nil } == true }
+        }
+    }
+
     @Test func aMessageWhileBusyStopsTheRoundAndStartsANewOne() async throws {
         try await withOpenCode { sandbox, store, bridge, runtime in
             sandbox.model.on("Run the slow command", .call("shell", ["command": "sleep 60", "description": "Run the requested command"]), .say("SLEPT"))
