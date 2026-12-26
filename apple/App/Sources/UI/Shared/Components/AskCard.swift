@@ -2,7 +2,6 @@ import CueStore
 import SwiftUI
 
 /// 提问时回复框连同上面的问题与选项合成的那一张纸（`SessionDock`）：外框只有这一层，里面的回复框不再画自己的玻璃（`replyGlass`）。
-/// 左沿透一线等你的光（同等你的卡，`StateGlow`），只占选项外面那一道。
 struct AskPaper: ViewModifier {
     let asking: Bool
     /// 纸收完才撤：用转场撤走的那块不再跟着排版，问题沉下去时纸停在原来的高
@@ -21,10 +20,7 @@ struct AskPaper: ViewModifier {
             .environment(\.onAskPaper, asking)
             .background {
                 if laid {
-                    StateGlow(shown: SessionShown(status: .asking), reach: AskMetrics.glow, radius: Radius.field, wide: true)
-                        .frame(maxHeight: .infinity)
-                        .dockedPaper()
-                        .opacity(level)
+                    Color.clear.dockedPaper().opacity(level)
                 }
             }
             .onChange(of: asking) {
@@ -59,8 +55,6 @@ nonisolated enum AskMetrics {
     /// 问题、选项、自己写的那句从同一条竖线起
     static let text = rim + Spacing.group
     static let gap = Spacing.tight
-    /// 光只在纸边与选项之间那一道里，不伸到选项底下
-    static let glow = rim
     static let mark: CGFloat = 20
     #if os(macOS)
     static let row: CGFloat = 40
