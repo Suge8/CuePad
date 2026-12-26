@@ -154,9 +154,10 @@ nonisolated struct ChatFollow: Equatable {
 
     /// 藏了一阵又露出来（Cue 页翻到对话）：同刚打开一样停在最新处，不是他要去的，不滑过去。
     mutating func reopen() {
-        guard !atNewest else { return }
+        guard !atNewest || deferred else { return }
         settle()
         opened = []
+        deferred = false
         toNewest = ToNewest(cause: .reopened)
     }
 
