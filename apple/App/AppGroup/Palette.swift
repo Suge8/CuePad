@@ -6,7 +6,7 @@ struct Palette {
     /// 字直接写在 Cue 页的天上（`onSky`）：底下不是纸而是一张花的图，带色的字照增强对比度那一套（更亮），
     /// 墨与签名色另取：签名色是蓝的，暗的天也是蓝的、紫的。
     let onSky: Bool
-    /// 字压在糊开的天色上（`afloat`）：底下是中间调的颜色，不是白纸，淡墨照增强对比度那一套才够 4.5:1；别的颜色不动。
+    /// 字压在糊开的天色上（`afloat`）：底下是中间调的颜色，不是白纸，淡墨与「等你」的橙照增强对比度那一套才够 4.5:1；别的颜色不动。
     let afloat: Bool
 
     init(dark: Bool, highContrast: Bool = false, onSky: Bool = false, afloat: Bool = false) {
@@ -34,14 +34,11 @@ struct Palette {
     var bubbleEdge: Color? { highContrast ? ink.opacity(0.22) : nil }
 
 
-    var glassTint: Color { dark ? Color.black.opacity(0.4) : paper.opacity(0.45) }
-    var solidGlass: Color { desk.opacity(0.9) }
+    /// 垫在玻璃里的亮纸色（`GlassLining`）。薄的那两个数是下限：再薄，淡墨压在夜里的天上不到 4.5:1；深色的更厚，系统的深色玻璃自己会提亮。
+    func glassLining(thick: Bool) -> Color { paperLit.opacity(thick || highContrast ? 0.88 : dark ? 0.78 : 0.66) }
     var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
     /// 蒙在糊开的天上的薄雾（`SkyHaze`）：比手机侧栏那层（`veilGlass`）薄，窗口里要认得出还是那片天。
     var skyVeil: Color { desk.opacity(highContrast ? 0.75 : dark ? 0.4 : 0.52) }
-    /// 压在滚过去的字上的标题玻璃（`GlassInk.frosted`）：底下的字只剩一团颜色、认不出字形。
-    var frostedGlass: Color { desk.opacity(dark ? 0.86 : 0.82) }
-    var inkWell: Color { desk.opacity(dark ? 0.78 : 0.3) }
 
 
     /// 天上只有一档墨，实色：淡墨是透的，底下的蓝与描的那圈边一起透上来，细笔画没有一处是纯白，读成紫的。深浅由字号与粗细分
@@ -132,7 +129,14 @@ struct Palette {
     }
 
 
-    var waiting: Color { dark ? Color(hex: 0xFF9D5C) : Color(hex: 0xBE420B) }
+    var waiting: Color {
+        switch (dark, firm) {
+        case (false, false): Color(hex: 0xBE420B)
+        case (false, true): Color(hex: 0x9E360A)
+        case (true, false): Color(hex: 0xFF9D5C)
+        case (true, true): Color(hex: 0xFF9D5C)
+        }
+    }
     var waitingFill: Color { Color(hex: 0xBE420B) }
     var thinkingLow: Color { dark ? Color(hex: 0x4566D6) : Color(hex: 0x2F4FB8) }
     var thinkingMid: Color { dark ? Color(hex: 0x8A55D2) : Color(hex: 0x7A45C6) }

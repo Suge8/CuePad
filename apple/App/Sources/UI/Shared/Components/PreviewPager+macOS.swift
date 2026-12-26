@@ -99,8 +99,7 @@ private struct PreviewPager: View {
                     copyActions
                     if paged { stepper }
                     Button("关闭", icon: .close) { close() }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(ControlButtonStyle(kind: .circular))
+                        .glassCircle()
                         .help("关闭（Esc）")
                 }
             }
@@ -115,7 +114,7 @@ private struct PreviewPager: View {
             Button(open, icon: .external) { if let copy { NSWorkspace.shared.open(copy) } }.help(Text(open))
             Button(reveal, icon: .folder) { if let copy { NSWorkspace.shared.activateFileViewerSelecting([copy]) } }.help(Text(reveal))
         }
-        .labelStyle(.iconOnly).buttonStyle(ControlButtonStyle(kind: .circular)).disabled(copy == nil)
+        .glassCircle().disabled(copy == nil)
     }
 
     private var stepper: some View {
@@ -134,7 +133,7 @@ private struct PreviewPager: View {
                 Button("下一个", icon: .forward) { step(1) }.help("下一个（→）").transition(.opacity)
             }
         }
-        .labelStyle(.iconOnly).buttonStyle(ControlButtonStyle(kind: .circular))
+        .glassCircle()
         .padding(.horizontal, Self.edge)
     }
 

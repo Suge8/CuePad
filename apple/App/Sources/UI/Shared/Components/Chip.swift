@@ -8,6 +8,8 @@ extension View {
 
 extension EnvironmentValues {
     @Entry var chipHeight: CGFloat?
+    /// 坐在输入框、任务气泡的玻璃上：胶囊不垫底、不描边，悬停才有底（同 `CircleGlyph`）
+    @Entry var bareChips = false
 }
 
 private struct Chip: ViewModifier {
@@ -17,6 +19,7 @@ private struct Chip: ViewModifier {
     let level: ControlSurface.Level?
     @Environment(\.palette) private var palette
     @Environment(\.chipHeight) private var height
+    @Environment(\.bareChips) private var bare
 
     private static let gap = Spacing.tight
 
@@ -26,7 +29,7 @@ private struct Chip: ViewModifier {
             if menu { Chevron(.expand).foregroundStyle(on ? palette.ink2 : palette.ink3) }
         }
         .lineLimit(1)
-        .modifier(ControlSurface(kind: .secondary, size: size, selected: on, level: level, height: height))
+        .modifier(ControlSurface(kind: bare ? .quiet : .secondary, size: size, selected: on, level: level, height: height))
     }
 }
 

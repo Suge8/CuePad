@@ -62,64 +62,56 @@ enum ControlMetrics {
 
 struct ControlButtonStyle: ButtonStyle {
     enum Kind {
-        case primary, secondary, quiet, glass, round, icon
-        #if os(macOS)
-        case circular
-        #endif
+        case primary, secondary, quiet, glass, round, icon, circular
     }
     var kind = Kind.secondary
     var size = ControlSize.regular
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.modifier(ControlSurface(kind: kind, size: size, destructive: configuration.role == .destructive))
-            .modifier(PressFeedback(pressed: configuration.isPressed, kind: kind.round ? .button : .control))
+        let surface = configuration.label.modifier(ControlSurface(kind: kind, size: size, destructive: configuration.role == .destructive))
+        let feedback = PressFeedback(pressed: configuration.isPressed, kind: kind.round ? .button : .control)
+        #if os(iOS)
+        // 圆钮随手指鼓起、透光是玻璃自己给的，再叠一层缩小就打架
+        if kind == .circular { surface } else { surface.modifier(feedback) }
+        #else
+        surface.modifier(feedback)
+        #endif
     }
 }
 
 extension ControlButtonStyle.Kind {
     fileprivate var round: Bool {
         switch self {
-        case .round, .icon: true
+        case .round, .icon, .circular: true
         case .primary, .secondary, .quiet, .glass: false
-        #if os(macOS)
-        case .circular: true
-        #endif
         }
     }
 }
 
-#if os(iOS)
 extension View {
-    /// 浮在内容上的玻璃圆钮（手机与 iPad 页顶那一排、窄屏侧栏那一排；挂在一排上管里面所有的钮与菜单）：系统的 Liquid Glass 钮——
-    /// `.glass` 按钮样式配圆形的边（WWDC26 SwiftUI Group Lab：玻璃钮用玻璃按钮样式，不在钮上套 `glassEffect`，那是"钮坐在玻璃上"），
-    /// 按压、悬停的反应都是系统给的（玻璃随手指鼓起、透光），不再叠 `PressFeedback`；只画图标，墨色，字号封顶同页顶那一排。
-    /// 大小只有一种：`ControlMetrics.height` 见方（同系统导航栏里的圆钮），图标排在里面居中；一排里相邻两颗隔 `Spacing.item` 以内时放进同一个
-    /// `GlassEffectContainer`，玻璃彼此取样、开合时相融。Mac 的工具栏圆钮是 `ControlButtonStyle(kind: .circular)`，只在 Mac 编。
-    func glassCircle() -> some View { modifier(GlassCircle()) }
-}
-
-private struct GlassCircle: ViewModifier {
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content
-            .font(Typography.bodyBold)
-            .foregroundStyle(palette.ink)
-            .labelStyle(GlassIconLabel())
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+    /// 浮在内容上的玻璃圆钮（页顶那一排、预览、窄屏侧栏那一排；挂在一排上管里面所有的钮与菜单）：三端同一种，只画图标，字号封顶同页顶那一排。
+    /// 大小只有一种：`ControlMetrics.height` 见方（iOS 上同系统导航栏里的圆钮）；一排里相邻两颗隔 `Spacing.item` 以内时放进同一个 `GlassEffectContainer`，玻璃彼此取样、开合时相融。
+    /// 不用系统的 `.glass` 按钮样式：它的玻璃垫不进衬色，和旁边的标题一块透、一块白；菜单钮在导航栏里还会被系统换成原生的。
+    func glassCircle() -> some View {
+        labelStyle(.iconOnly).menuStyle(.button).buttonStyle(ControlButtonStyle(kind: .circular))
+            #if os(iOS)
             .dynamicTypeSize(...FloatingHeaderLayout.largestType)
+            #endif
     }
 }
 
-/// 玻璃圆钮的标签（钮与点开菜单的钮都写成 `Label`）：只画图标，名字交给读屏（不画出来的名字系统不会自己带上，钮读出来没有名字），排在 `face` 见方里居中——
-/// 系统样式在标签四周加它自己的边，标签随图标大小走的话一排里放大镜、筛选、头像各大各的。
-struct GlassIconLabel: LabelStyle {
-    /// 标签那一块的边长：加上系统玻璃钮四周的边（iOS 27 实测每边约 7）是 `ControlMetrics.height`。不是正方形的玻璃钮（额度）照它定高。
-    static let face: CGFloat = 30
-
-    func makeBody(configuration: Configuration) -> some View {
-        Label(configuration).labelStyle(.iconOnly).frame(width: Self.face, height: Self.face)
+#if os(iOS)
+extension UINavigationBar {
+    /// 返回钮只能用系统的（藏了自己画就没有左缘右滑，见 `BarFade`），它的玻璃 `glass(in:)` 够不着：全 App 在这一处给它垫上同一层衬色。
+    static func linesBackButton() {
+        let disc = CGRect(x: 0, y: 0, width: ControlMetrics.height, height: ControlMetrics.height)
+        let bar = UINavigationBarAppearance()
+        bar.backButtonAppearance.normal.backgroundImage = UIGraphicsImageRenderer(bounds: disc)
+            .image { _ in UIBezierPath(ovalIn: disc).fill() }
+            .withTintColor(UIColor {
+                UIColor(Palette(dark: $0.userInterfaceStyle == .dark, highContrast: $0.accessibilityContrast == .high).glassLining(thick: false))
+            }, renderingMode: .alwaysOriginal)
+        appearance().standardAppearance = bar
     }
 }
 #endif
@@ -140,20 +132,21 @@ struct ControlSurface: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
-        shape(content).opacity(isEnabled ? 1 : ControlMetrics.disabledOpacity)
+        shape(content).opacity(kind == .circular ? 1 : dim)
     }
+
+    private var dim: Double { isEnabled ? 1 : ControlMetrics.disabledOpacity }
 
     @ViewBuilder private func shape(_ content: Content) -> some View {
         switch kind {
-        #if os(macOS)
         case .circular:
+            // 停用时只淡图形：玻璃跟着淡就比旁边的薄一截
             content
                 .font(Typography.bodyBold)
-                .foregroundStyle(ink)
+                .foregroundStyle(ink.opacity(dim))
                 .frame(width: ControlMetrics.height, height: ControlMetrics.height)
                 .pressFace(.circle)
-                .glass(in: .circle, interactive: true, ink: .clear)
-        #endif
+                .glass(in: .circle, interactive: true)
         case .icon:
             content
                 .font(Typography.bodyBold)
@@ -211,11 +204,8 @@ struct ControlSurface: ViewModifier {
         if selected { return palette.selection }
         return switch kind {
         case .primary: destructive ? palette.failureFill : palette.action
-        case .quiet, .glass, .icon: .clear
+        case .quiet, .glass, .icon, .circular: .clear
         case .secondary, .round: palette.fill
-        #if os(macOS)
-        case .circular: palette.fill
-        #endif
         }
     }
 }

@@ -82,7 +82,7 @@ struct CueVoiceView: View {
 
     private var muteButton: some View {
         Button { action(.setMuted(!muted)) } label: {
-            CircleGlyph(fill: muted ? palette.ink : palette.fill) {
+            CircleGlyph(fill: muted ? palette.ink : nil) {
                 Image(muted ? .muted : .microphone).font(Glyph.large).foregroundStyle(muted ? palette.paper : palette.ink)
             }
         }

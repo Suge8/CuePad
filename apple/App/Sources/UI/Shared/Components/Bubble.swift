@@ -203,7 +203,6 @@ private struct BubbleGrow: ViewModifier, Animatable {
     let placement: BubblePlacement
     var progress: CGFloat
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -228,7 +227,7 @@ private struct BubbleGrow: ViewModifier, Animatable {
     private func grown(_ content: Content) -> some View {
         let growth = Growth(progress: progress, source: nil)
         let shape = BubbleGrowShape(placement: placement, progress: growth.clamped)
-        let standIn = Growth.standIn(palette, reduceTransparency: reduceTransparency)
+        let standIn = Growth.standIn(palette)
         // 玻璃与字是一整块，没法只淡字：外形先是同色的实底（伸出终位的那段垫在下面，其余盖在上面），长过 `textFrom` 后实底退、整块淡入。
         // 三层各自给透明度、不在外面再包一层：SwiftUI 的透明度落到每一层上，包在外面时盖着的那层也半透，收尾几帧字从底下透出来（录屏可见）。
         // 实底两层常驻只改透明度：按进度插入撤走的层带着自己的淡入淡出。
@@ -360,7 +359,7 @@ struct BubbleFrame<Content: View, Area: View>: View {
             .frame(minWidth: placement.narrowest, alignment: .topLeading)
             .clipShape(card)
             .rowContainer(card)
-            .glass(in: BubbleShape(placement: placement))
+            .glass(in: BubbleShape(placement: placement), depth: .thick)
             .background { area }
             .layoutValue(key: BubbleSpot.self, value: placement)
     }

@@ -24,7 +24,7 @@ struct IdeaDockCard: View {
             }
         }
         .clipShape(shape)
-        .glass(in: shape)
+        .glass(in: shape, depth: dock.open ? .thick : .thin)
         .ideaEditing(dock.card, card: $card, editing: $editing, gone: undock)
         .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { _ in
             if dock.open, editing?.handle.focused != true { show(open: false) }

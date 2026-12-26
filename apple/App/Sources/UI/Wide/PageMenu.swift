@@ -9,13 +9,8 @@ struct ProjectScopeSlot: View {
             Label { Text("项目范围") } icon: { ProjectScopeLabel() }
                 .menuLabel(current.map { "项目范围：\($0.shownName)" } ?? "项目范围：全部项目")
         }
-        .menuStyle(.button).menuIndicator(.hidden)
-        #if os(iOS)
+        .menuIndicator(.hidden)
         .glassCircle()
-        #else
-        .labelStyle(.iconOnly)
-        .buttonStyle(ControlButtonStyle(kind: .circular))
-        #endif
         .fixedSize()
         .help("项目范围")
         .sensoryFeedback(.selection, trigger: workspace.scopedProject)

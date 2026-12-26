@@ -43,6 +43,7 @@ struct BubbleFooter: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .environment(\.bareChips, true)
         .padding(.top, stage == nil && !inserting ? 0 : Spacing.tight)
         .animation(Motion.nudge ?? Motion.fade, value: inserting)
     }

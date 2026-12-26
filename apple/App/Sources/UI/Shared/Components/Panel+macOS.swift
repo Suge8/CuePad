@@ -357,6 +357,7 @@ private struct PanelLayer: View {
                     .glass(in: .rect(cornerRadius: Radius.field))
             }
         }
+            .environment(\.glassThick, true)
             .accessibilityAddTraits(.isModal)
             .padding(Self.margin)
             .opacity(shown.open || bare != nil && !Motion.reduced ? 1 : 0)

@@ -28,10 +28,11 @@ struct CueTitle: View {
     static let band: CGFloat = 64
 
     var body: some View {
+        let width = open ? Self.width : PlateStyle.column.width
         let shape = RoundedRectangle(cornerRadius: PlateStyle.column.height / 2), holding = workspace.cue.face == .hold && !open
         VStack(spacing: 0) {
             Button { toggle() } label: {
-                CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false).frame(width: Self.width).yieldsToHold(holding)
+                CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false).frame(width: width).yieldsToHold(holding)
                     .pressFace(shape)
             }
             .buttonStyle(PressStyle(.button))
@@ -43,10 +44,10 @@ struct CueTitle: View {
                 CueNowPanel(brain: brain, close: { toggle(to: false) }).transition(.opacity)
             }
         }
-        .frame(width: Self.width)
+        .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .clipShape(shape)
-        .glass(in: shape, ink: holding ? .bare : .frosted)
+        .glass(in: shape, depth: open ? .thick : .thin, drawn: !holding)
         .grownInPlace(isPresented: $open) { toggle(to: false) }
         .animation(Motion.fade, value: holding)
         .overlay(alignment: .topTrailing) {

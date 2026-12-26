@@ -154,7 +154,6 @@ private struct BubbleLayer: View {
     /// 旁白的焦点。气泡长成时自己要过来：正在打字时弹出模态的一层，系统把它送给输入框，不进气泡。
     /// 长成之前读屏树里还没有气泡里的东西，要了也落空（iOS 27 模拟器旁白实测）
     @AccessibilityFocusState private var reading: Bool
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -187,7 +186,7 @@ private struct BubbleLayer: View {
                             ? Motion.spatial(source.origin.map {
                                     AnyTransition(SheetGrow(
                                         origin: $0, left: container.minX + placement.minX, radius: placement.radius, reach: Elevation.panel.reach,
-                                        standIn: Growth.standIn(palette, reduceTransparency: reduceTransparency)))
+                                        standIn: Growth.standIn(palette)))
                                 } ?? .move(edge: .bottom))
                             : placement.transition)
                 }

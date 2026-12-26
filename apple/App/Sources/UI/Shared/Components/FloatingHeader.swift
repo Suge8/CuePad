@@ -145,8 +145,7 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
                         }
                             .sharedBackgroundVisibility(.hidden)
                         if Trailing.self != EmptyView.self {
-                            // 成组：单个 ToolbarItem 里放几颗钮，系统只留第一颗
-                            ToolbarItemGroup(placement: .primaryAction) { trailing }
+                            BarGlass(placement: .primaryAction) { trailing }
                         }
                     }
                     // 让开是整条导航栏一起淡（返回钮、中间、右边连同系统给的玻璃）；它淡到看不见就不接点按，点让开的那一条唤出由内容顶上这一条接
@@ -173,6 +172,20 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
             Color.clear.contentShape(shape).onTapGesture(perform: reveal).transition(.identity).readerHidden(true)
         }
     }
+}
+
+/// 系统导航栏里自己画的玻璃圆钮（页头右边那一排、预览的关闭），不要系统给这一项的玻璃：它垫不进衬色（`glassCircle`）。
+struct BarGlass<Buttons: View>: ToolbarContent {
+    let placement: ToolbarItemPlacement
+    @ViewBuilder let buttons: Buttons
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: placement) { HStack(spacing: Spacing.item) { buttons }.glassCircle().padding(.horizontal, Self.outset) }
+            .sharedBackgroundVisibility(.hidden)
+    }
+
+    /// iOS 26 在自己画的项两侧各多留 4 点（27 不留），不收回来就比返回钮靠里
+    private static var outset: CGFloat { if #available(iOS 27, *) { 0 } else { -4 } }
 }
 
 struct Grown: PreferenceKey {

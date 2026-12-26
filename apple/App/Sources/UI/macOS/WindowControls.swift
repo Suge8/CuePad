@@ -23,7 +23,7 @@ struct SyncAlertSlot: View {
             Button { workspace.show(.settings) } label: {
                 Image(summary.icon).foregroundStyle(palette.color(summary.tone))
             }
-            .buttonStyle(ControlButtonStyle(kind: .circular))
+            .glassCircle()
             .help([summary.title, summary.detail, String(localized: "点按在设置里处理")].compactMap { $0 }.joined(separator: "\n"))
             .accessibilityLabel(summary.title)
             .keepsPlace(shown: summary.tone != .calm)
