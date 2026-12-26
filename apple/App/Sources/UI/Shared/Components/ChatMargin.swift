@@ -92,11 +92,12 @@ struct NoteGlyph: ViewModifier {
 }
 
 struct ChatMarker<Label: View>: View {
+    var id: UUID?
     var ruled = false
-    var highlighted = false
     var action: (() -> Void)?
     @ViewBuilder let label: Label
     @Environment(\.palette) private var palette
+    @Environment(\.chatHighlight) private var highlight
 
     var body: some View {
         HStack(spacing: Spacing.item) {
@@ -111,6 +112,7 @@ struct ChatMarker<Label: View>: View {
     private var rule: some View { palette.hair.frame(height: 1) }
 
     @ViewBuilder private var marker: some View {
+        let highlighted = id != nil && highlight == id
         let text = label
             .font(Typography.caption).foregroundStyle(palette.ink3).lineLimit(1)
             .padding(.horizontal, Spacing.item).padding(.vertical, Spacing.tight)

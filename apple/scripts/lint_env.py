@@ -84,15 +84,14 @@ for name, decls in structs.items():
         # 经自己的方法、计算属性用到的也算
         uses = {m[1]: body(members, m.end() - 1) for m in re.finditer(r"\b(?:func|var)\s+(\w+)[^{}\n=]*\{", members)}
         through = {n: {e for e in read if re.search(rf"\b{e}\b", b)} for n, b in uses.items() if n != "body"}
-        for m in re.finditer(r"\{\s*(?:\[([^\]]*)\]\s*)?\(?\w+(?:,\s*\w+)*\)?\s+in\b", members):
+        for m in re.finditer(r"\{\s*(?:\[[^\]]*\]\s*)?\(?\w+(?:,\s*\w+)*\)?\s+in\b", members):
             inner = body(members, m.start())
             found = {e for e in read if re.search(rf"\b{e}\b", inner)} | {e for n, es in through.items() if re.search(rf"(?<!\.)\b{n}\b", inner) for e in es}
-            found -= set(re.findall(r"\w+", m[1] or ""))
             if found:
                 stale.add(f"{path}:{line + members.count(chr(10), 0, m.start())}: {name} 自己写了 ==，闭包里用着环境值 {'、'.join(sorted(found))}")
 if stale:
     print("\n".join(sorted(stale)))
-    print("  → 环境变了它还停在旧值。浮层的内容用浮层那一层的环境，平台视图用 context.environment；闭包里的那一块拆成自己读环境的视图，或把值写进捕获列表\n")
+    print("  → 环境变了它还停在旧值。浮层的内容用浮层那一层的环境，平台视图用 context.environment；闭包里用到它的那一块拆成自己读环境的视图\n")
 if hits:
     print("\n".join(sorted(hits)))
     print("  → 环境值里的闭包没法比：放它的那一层每更新一次，读它的视图全部重算（#74）。能从 Workspace 的方法直接调就别经环境交（LaneAdd）；"
