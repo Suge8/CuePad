@@ -46,36 +46,31 @@ def main(argv):
     new = os.path.dirname(APPLE)
     if os.path.samefile(old, new):
         die("旧检出就是本检出：改前要另一个检出（一般是主检出）")
-    sides = {"改前": parse("shot", platform, f"{old}/apple/.derived", tokens), "改后": parse("shot", platform, f"{new}/apple/.derived", tokens)}
-    if any(os.path.dirname(shot.out) != f"{checkout}/apple/.derived/shot-{platform}" for checkout, shots in zip((old, new), sides.values()) for shot in shots):
+    shots = parse("shot", platform, OUT, tokens)
+    if any(os.path.dirname(shot.out) != f"{OUT}/shot-{platform}" for shot in shots):
         die("shot ab 不带图路径：两边按启动参数取同一个名字才对得上")
+    names = [os.path.splitext(os.path.basename(shot.out))[0] for shot in shots]
     shutil.rmtree(OUT, ignore_errors=True)
     given = os.environ.get("CUEPAD_SHOT_LIBRARY")
-    for side, shots in sides.items():
+    for side, checkout in (("改前", old), ("改后", new)):
         os.makedirs(f"{OUT}/{side}")
         library = f"{OUT}/库-{side}"
         shutil.copytree(given, library) if given else os.makedirs(library)
-        for shot in shots:  # 上一次留下的同名图不算这一次拍到的
-            if os.path.exists(shot.out):
-                os.remove(shot.out)
-        checkout = old if side == "改前" else new
+        placed = [token for name, shot in zip(names, shots) for token in (",", f"{OUT}/{side}/{name}.png", "--", *shot.args)][1:]
         print(f"{side}：{checkout}", file=sys.stderr, flush=True)
         with open(f"{OUT}/{side}.log", "w") as log:
-            subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *tokens], stdout=log, stderr=subprocess.STDOUT,
+            subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *placed], stdout=log, stderr=subprocess.STDOUT,
                            env=os.environ | {"CUEPAD_SHOT_LIBRARY": library})
         shutil.rmtree(library)
     sheets, missing = [], []
-    for before, after in zip(*sides.values()):
-        name = os.path.splitext(os.path.basename(after.out))[0]
-        absent = [side for side, shot in (("改前", before), ("改后", after)) if not os.path.exists(shot.out)]
+    for name in names:
+        pair = {side: f"{OUT}/{side}/{name}.png" for side in ("改前", "改后")}
+        absent = [side for side, shot in pair.items() if not os.path.exists(shot)]
         if absent:
             missing.append(f"{name}（{'、'.join(absent)}没拍出，见 {OUT}/{absent[0]}.log）")
             continue
-        pair = []
-        for side, shot in (("改前", before), ("改后", after)):
-            pair.append(shutil.copy(shot.out, f"{OUT}/{side}/{name}.png"))
         sheet = f"{OUT}/{name}.png"
-        subprocess.run([f"{APPLE}/scripts/xc.sh", "sheet", sheet, "-cols", "2" if platform == "ios" else "1", *pair], check=True)
+        subprocess.run([f"{APPLE}/scripts/xc.sh", "sheet", sheet, "-cols", "2" if platform == "ios" else "1", *pair.values()], check=True)
         sheets.append((sheet, fitted(f"{'左改前右改后' if platform == 'ios' else '上改前下改后'} {name}")))
     if sheets:
         if shutil.which("cuepad"):
@@ -86,7 +81,7 @@ def main(argv):
         else:
             print("没发到 CuePad：PATH 里没有 cuepad。对照图在上面列的路径", file=sys.stderr)
     if missing:
-        die(f"{len(missing)}/{len(sides['改后'])} 个画面没有对照：" + "；".join(missing))
+        die(f"{len(missing)}/{len(names)} 个画面没有对照：" + "；".join(missing))
 
 
 main(sys.argv[1:])
