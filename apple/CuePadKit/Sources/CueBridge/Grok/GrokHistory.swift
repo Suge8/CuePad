@@ -61,10 +61,10 @@ enum GrokHistory {
             guard let id = update["toolCallId"]?.string else { return }
             let (name, input) = GrokDialect().step(update)
             let arguments = (try? JSONDecoder().decode(ToolArguments.self, from: input.data)) ?? ToolArguments()
-            cp.toolStarted(id: id, name: name, arguments: arguments)
-            try settled(update, into: &cp, transcript: transcript)
+            cp.toolStarted(id: id, name: name, arguments: arguments, at: at)
+            try settled(update, at: at, into: &cp, transcript: transcript)
         case "tool_call_update":
-            try settled(update, into: &cp, transcript: transcript)
+            try settled(update, at: at, into: &cp, transcript: transcript)
         case "turn_completed":
             if update["stop_reason"]?.string == "cancelled" {
                 cp.interrupted(entry, into: &transcript)
@@ -102,11 +102,11 @@ enum GrokHistory {
         cp.said(said, History.Entry(id: held.id, seq: held.seq, at: held.at), deliveryID: delivery, into: &transcript)
     }
 
-    private static func settled(_ update: JSONValue, into cp: inout HistoryCheckpoint, transcript: History.Transcript) throws {
+    private static func settled(_ update: JSONValue, at: Date, into cp: inout HistoryCheckpoint, transcript: History.Transcript) throws {
         guard let id = update["toolCallId"]?.string, let status = update["status"]?.string, status == "completed" || status == "failed" else { return }
         let images = (update["content"]?.array ?? []).compactMap { $0["content"] }.filter { $0["type"]?.string == "image" }
             .map { $0["data"]?.string.flatMap { Data(base64Encoded: $0) } }
-        cp.toolFinished(id: id, failed: status == "failed", images: try transcript.toolImages(images))
+        cp.toolFinished(id: id, failed: status == "failed", images: try transcript.toolImages(images), at: at)
     }
 }
 #endif

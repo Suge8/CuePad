@@ -30,7 +30,7 @@ export class Session {
 	opener: Opener | null = null;
 	/** 处理函数正在跑的扩展命令。哪一轮是它开的，Pi 没有回执，按异步上下文认：处理函数等完别的再开的也在内，不开轮的命令（`/quota`）不沾后来的轮 */
 	readonly commanding = new AsyncLocalStorage<{ opener: Opener | null }>();
-	private lastKey: string;
+	private lastSent: string;
 	phase: Phase;
 	since: number;
 	busySince: number | null;
@@ -79,11 +79,11 @@ export class Session {
 			this.opener = kept.opener;
 		}
 		const initial = this.state();
-		this.lastKey = JSON.stringify([initial, this.turnSince, this.opener]);
 		this.phase = phaseOf(initial);
 		const clock = kept?.clock.phase === this.phase ? kept.clock : null;
 		this.since = clock?.since ?? Date.now();
 		this.busySince = clock ? clock.busySince : this.phase === "working" ? this.since : null;
+		this.lastSent = JSON.stringify(this.wireState(initial));
 		this.info = {
 			name: pi.getSessionName() ?? null,
 			firstMessage: firstUserMessage(ctx.sessionManager.getEntries()),
@@ -126,12 +126,15 @@ export class Session {
 		for (const client of this.clients) this.write(client, message);
 	}
 
+	/** 他说了一句，这一轮从它起算，随后 `commit`。会话在忙时说的，计时不重起就把上一轮也算进来。CuePad 交的带着 `opener`，终端里打的说不出是哪句。 */
+	openRound(opener = this.opener) {
+		this.opener = opener;
+		this.busySince = Date.now();
+	}
+
 	/** 没有客户端时只维护状态与计时，不做任何 I/O。 */
 	commit(resume?: Clock) {
 		const current = this.state();
-		const key = JSON.stringify([current, this.turnSince, this.opener]);
-		if (key === this.lastKey) return;
-		this.lastKey = key;
 		const next = phaseOf(current);
 		if (next !== this.phase) {
 			const now = Date.now();
@@ -141,8 +144,10 @@ export class Session {
 			this.idleExit.follow(this.phase);
 			this.reload.whenIdle();
 		}
-		if (this.clients.size === 0) return;
-		this.broadcast({ t: "state", state: this.wireState(current) });
+		const state = this.wireState(current), sent = JSON.stringify(state);
+		if (sent === this.lastSent) return;
+		this.lastSent = sent;
+		this.broadcast({ t: "state", state });
 	}
 
 	private wireState(current = this.state()) {

@@ -18,10 +18,12 @@ struct RealHostedTurnTests {
             try await eventually("这一轮在跑、模型说到一半") {
                 rig.bridge.session(id: id)?.state.isWorking == true && rig.bridge.slots.first { $0.id == id }?.draft != nil
             }
-            let log = ChangeLog(rig.bridge)
-            _ = try await rig.converse("NEXT", in: id)
+            let log = ChangeLog(rig.bridge), session = try #require(rig.bridge.session(id: id)), first = try #require(session.busySince)
+            try await rig.bridge.send(SessionMessage(text: "NEXT", deliveryID: UUID().uuidString), to: id)
+            try await rig.replied("NEXT", in: session)
             try await eventually("这句答完歇下") { log.settles > 0 && rig.bridge.session(id: id)?.state == .settled }
             #expect(log.settles == 1, "\(log.states)")
+            #expect(log.clocks.last.map { $0 > first } == true, "计时从插进来的这句重新起：\(first) \(log.clocks)")
         }
     }
 

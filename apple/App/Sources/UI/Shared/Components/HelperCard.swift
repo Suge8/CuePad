@@ -45,7 +45,7 @@ struct HelperCard: View {
         if call.isUnderway {
             LiveText(style: SessionClock.running(since: call.at).live(.list))
         } else if let end = call.endedAt {
-            Text(verbatim: SessionClock.duration(end.timeIntervalSince(call.at)))
+            Text(verbatim: SessionClock.took(end.timeIntervalSince(call.at)))
         }
     }
 }

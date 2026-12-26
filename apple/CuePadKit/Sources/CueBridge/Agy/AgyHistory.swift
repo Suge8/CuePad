@@ -63,10 +63,10 @@ struct AgyHistory {
             guard let id = update["toolCallId"]?.string else { return }
             let (name, input) = AgyDialect().tool(update)
             let arguments = (try? JSONDecoder().decode(ToolArguments.self, from: input.data)) ?? ToolArguments()
-            checkpoint.toolStarted(id: id, name: name, arguments: arguments)
-            try settled(update)
+            checkpoint.toolStarted(id: id, name: name, arguments: arguments, at: at)
+            try settled(update, at: at)
         case "tool_call_update":
-            try settled(update)
+            try settled(update, at: at)
         case "session_info_update":
             named(update["title"]?.string)
         default:
@@ -121,13 +121,13 @@ struct AgyHistory {
         }
     }
 
-    private mutating func settled(_ update: JSONValue) throws {
+    private mutating func settled(_ update: JSONValue, at: Date) throws {
         toolLines.append(update.data)
         toolLines.append(0x0A)
         guard let id = update["toolCallId"]?.string, let status = update["status"]?.string, status == "completed" || status == "failed" else { return }
         let images = (update["content"]?.array ?? []).compactMap { $0["content"] }.filter { $0["type"]?.string == "image" }
             .map { $0["data"]?.string.flatMap { Data(base64Encoded: $0) } }
-        checkpoint.toolFinished(id: id, failed: status == "failed", images: try transcript.toolImages(images))
+        checkpoint.toolFinished(id: id, failed: status == "failed", images: try transcript.toolImages(images), at: at)
     }
 }
 #endif

@@ -167,8 +167,11 @@ extension ChatMessage {
       public var deliveries: [UUID]? = nil
       public var calls: [String]? = nil
       public var detail: ToolCallDetail? = nil
+      /// 说的话：说出的时刻；一步：开始的时刻
       public var at: Date? = nil
       public var record: UUID? = nil
+      /// 一步用了多久（秒），并成一行的几次加在一起；还没有结果的没有
+      public var took: TimeInterval? = nil
 
       public init(
         kind: Kind, target: String, failed: Bool = false, added: Int? = nil, removed: Int? = nil, task: UUID? = nil, name: String? = nil,
@@ -184,6 +187,9 @@ extension ChatMessage {
         self.session = session
         self.images = images
       }
+
+      /// 还没有结果的一步从什么时候开始跑
+      public var runningSince: Date? { kind != .said && took == nil ? at : nil }
     }
 
     public struct Cache: Codable, Equatable, Sendable {

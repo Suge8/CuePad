@@ -66,13 +66,16 @@ enum CodexHistory {
             }
         case ("event_msg", "item_completed"):
             guard let item = line.payload.item else { return }
-            try completed(item, History.Entry(id: item.id ?? "\(cp.seq)", seq: cp.seq, at: at), into: &cp, transcript: &transcript)
+            let started = line.payload.startedAt.map { Date(timeIntervalSince1970: $0 / 1000) }
+            try completed(item, started: started ?? at, History.Entry(id: item.id ?? "\(cp.seq)", seq: cp.seq, at: at), into: &cp, transcript: &transcript)
         default:
             break
         }
     }
 
-    private static func completed(_ item: Item, _ entry: History.Entry, into cp: inout HistoryCheckpoint, transcript: inout History.Transcript) throws {
+    private static func completed(
+        _ item: Item, started: Date, _ entry: History.Entry, into cp: inout HistoryCheckpoint, transcript: inout History.Transcript
+    ) throws {
         switch item.type {
         case "UserMessage":
             var said = transcript.said()
@@ -97,11 +100,11 @@ enum CodexHistory {
         default:
             guard cp.round != nil else { return }
             for call in toolCalls(item) {
-                cp.toolStarted(id: call.id, name: call.name, arguments: call.arguments)
+                cp.toolStarted(id: call.id, name: call.name, arguments: call.arguments, at: started)
                 if item.status == "declined" {
-                    cp.toolDeclined(id: call.id)
+                    cp.toolDeclined(id: call.id, at: entry.at)
                 } else {
-                    cp.toolFinished(id: call.id, failed: call.failed, images: try transcript.toolImages(call.images))
+                    cp.toolFinished(id: call.id, failed: call.failed, images: try transcript.toolImages(call.images), at: entry.at)
                 }
             }
         }
@@ -214,6 +217,7 @@ enum CodexHistory {
         var cwd: String?
         var parentThreadID: String?
         var item: Item?
+        var startedAt: Double?
         var info: TokenInfo?
         var model: String?
         var effort: String?
@@ -221,6 +225,7 @@ enum CodexHistory {
         private enum CodingKeys: String, CodingKey {
             case type, id, cwd, item, info, model, effort
             case parentThreadID = "parent_thread_id"
+            case startedAt = "started_at_ms"
         }
     }
 

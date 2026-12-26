@@ -82,7 +82,7 @@ nonisolated enum SubagentClock: Equatable {
     func text(now: Date) -> String {
         switch self {
         case .running(let clock): clock.text(now: now)
-        case .took(let seconds): String(localized: "用时 \(SessionClock.duration(seconds))")
+        case .took(let seconds): String(localized: "用时 \(SessionClock.took(seconds))")
         }
     }
 

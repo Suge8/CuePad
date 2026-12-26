@@ -11,6 +11,8 @@ nonisolated struct FigureLive: Equatable {
     var verb: String
     var detail: String?
     var since: Date?
+    /// 此刻这一步从什么时候开始
+    var stepSince: Date?
 }
 
 extension FigureLive {
@@ -36,7 +38,8 @@ extension FigureLive {
         let parts = pose == .delegating ? nil : session.detail.flatMap(SessionProgress.parts)
         self.init(pose: pose, verb: parts?.verb ?? (awaitsAgents ? String(localized: "等子代理") : shown.label),
                   detail: awaitsAgents ? SubagentLine.of(session.runtimeSubagents) : parts?.target,
-                  since: session.turnStartedAt ?? session.busySince)
+                  since: session.busySince,
+                  stepSince: work == .tool ? session.pendingTools?.items.last?.runningSince : nil)
     }
 }
 
@@ -234,14 +237,30 @@ private struct FigureStatus: View {
                     .font(Typography.secondary).foregroundStyle(palette.ink3).fixedSize()
                 if let helpers { helpers.padding(.leading, Spacing.tight) }
             }
-            ZStack(alignment: .leading) {
-                Text(verbatim: " ").hidden()
-                if let detail = live.detail { DecodingText(text: detail).lineLimit(1).truncationMode(.middle) }
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                ZStack(alignment: .leading) {
+                    Text(verbatim: " ").hidden()
+                    if let detail = live.detail { DecodingText(text: detail).lineLimit(1).truncationMode(.middle) }
+                }
+                .font(Typography.codeNote)
+                if let step = live.stepSince { StepLasting(since: step).font(Typography.caption).fixedSize() }
             }
-            .font(Typography.codeNote).foregroundStyle(palette.ink3)
+            .foregroundStyle(palette.ink3)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([live.verb, live.detail, helpers?.summary.spoken].compactMap(\.self).joined(separator: " "))
+    }
+}
+
+/// 上面的计时是整轮的，一步卡住时看它才看得出来。多数一步几秒就完，过了一分钟才写
+private struct StepLasting: View {
+    let since: Date
+
+    var body: some View {
+        let elapsed = SessionClock.Elapsed(since: since), minute = since.addingTimeInterval(60)
+        Moments(next: { $0 < minute ? minute : elapsed.discreteInput(after: $0) }) { now in
+            if now >= minute { Text(verbatim: elapsed.format(now)) }
+        }
     }
 }
 

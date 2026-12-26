@@ -56,8 +56,8 @@ extension DebugScene {
                     .init(kind: .said, target: String(localized: "排序改成按 `firstJoinedAt` 了，接着改断言。", table: "Demo")),
                     .init(kind: .edit, target: "scheduler/queue.test.ts", added: 8, removed: 2), .init(kind: .command, target: "pnpm tsc --noEmit", failed: true),
                     .init(kind: .said, target: String(localized: "类型检查说 `firstJoinedAt` 可能为空：旧数据里没有这个字段。先拿 `joinedAt` 兜底，再跑测试。", table: "Demo")),
-                ]), "demo-live"), 0),
-        ], startedMinutesAgo: 6)
+                ]), "demo-live").timed([0, 0.1, 0.1, 12.7]).running(.command, "pnpm test -- scheduler", since: now.addingTimeInterval(-95)), 0),
+        ], startedMinutesAgo: 7)
         try await chat("docs", [
             (String(localized: "把简历里的项目经历按时间重排", table: "Demo"), String(localized: "排好了，最近的在前。投送队列那段的数据要等补丁合进去再填。", table: "Demo"), .init(
                 steps: 1, items: [.init(kind: .edit, target: "resume/projects.md", added: 12, removed: 12)],
@@ -67,7 +67,7 @@ extension DebugScene {
             (String(localized: "把 RSS 输出改成全文", table: "Demo"), nil, nil, 0),
         ], startedMinutesAgo: 3)
         try await chat("relay", [
-            (String(localized: "看一下线上库的迁移有没有卡住", table: "Demo"), String(localized: "迁移跑到第 14 步停住了：`add_index_on_cards` 在等锁。现在没有别的写入，可以安全重跑。", table: "Demo"), .init(steps: 3, items: [.init(kind: .command, target: "psql -c 'select * from schema_migrations order by id desc limit 3'"), .init(kind: .command, target: "psql -c 'select pid, state, query from pg_stat_activity'"), .init(kind: .command, target: "psql -c 'select * from pg_locks where not granted'")]), 1.2),
+            (String(localized: "看一下线上库的迁移有没有卡住", table: "Demo"), String(localized: "迁移跑到第 14 步停住了：`add_index_on_cards` 在等锁。现在没有别的写入，可以安全重跑。", table: "Demo"), .init(steps: 3, items: [.init(kind: .command, target: "psql -c 'select * from schema_migrations order by id desc limit 3'"), .init(kind: .command, target: "psql -c 'select pid, state, query from pg_stat_activity'"), .init(kind: .command, target: "psql -c 'select * from pg_locks where not granted'")]).timed([1.3, 2.8, 41]), 1.2),
             (Self.skillSaid, String(localized: "就像排队上厕所：建索引要把整张表锁一下，可前面有人一直占着没出来，它只能在门口等。占着的人走了，它马上就能进去。", table: "Demo"), nil, 0.3),
         ], startedMinutesAgo: 10)
     }

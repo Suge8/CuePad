@@ -18,7 +18,7 @@ struct StepRow: View {
     enum Opened: Equatable { case loading, ready(ToolCallDetail), refreshing(ToolCallDetail), missing(String) }
 
     var body: some View {
-        if let calls = item.calls {
+        if let calls = item.calls, running == nil {
             Fold(open: Binding { opened != nil } set: { $0 ? open() : close() }) {
                 row(open: opened != nil)
             } content: {
@@ -45,14 +45,20 @@ struct StepRow: View {
         text.font(Typography.caption).foregroundStyle(palette.ink3).padding(.vertical, Spacing.hair).noteGlyph(.indent).transition(.opacity)
     }
 
+    /// 只有在跑的一轮里才有：被停下、会话没了的那几步结果再也不会来，计时不能一直走
+    private var running: Date? { message == nil && session.runtimeState.known?.isTurnRunning == true ? item.runningSince : nil }
+
     private func row(open: Bool?) -> some View {
-        ToolRow(icon: RoundProcess.icon(item.kind), target: Text(item.target), truncation: item.kind == .command ? .tail : .middle, wraps: titleIsCommand) {
+        ToolRow(
+            icon: RoundProcess.icon(item.kind), target: Text(item.target), truncation: item.kind == .command ? .tail : .middle, running: running != nil, wraps: titleIsCommand
+        ) {
             if item.failed {
                 Text("失败").font(Typography.caption).foregroundStyle(palette.failure)
             } else if item.added != nil || item.removed != nil {
                 Text(Chat.diffLabel(added: item.added, removed: item.removed)).font(Typography.caption).foregroundStyle(palette.ink3)
             }
-            if let open { DisclosureChevron(open: open) }
+            StepTime(took: item.took ?? 0, runningSince: running)
+            if let open { DisclosureChevron(open: open) } else if running != nil { DisclosureChevron(open: false).hidden() }
         }
         .contentShape(.rect)
     }
@@ -136,6 +142,24 @@ extension StepRow.Opened {
     }
 
     var refreshing: Bool { if case .refreshing = self { true } else { false } }
+}
+
+/// 一步或收成一行的几步用了多久；不到一秒的不写。在跑的一步一直走着
+struct StepTime: View {
+    let took: TimeInterval
+    var runningSince: Date?
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Group {
+            if let runningSince {
+                LiveText(style: SessionClock.Elapsed(since: runningSince))
+            } else if took >= 1 {
+                Text(verbatim: SessionClock.took(took))
+            }
+        }
+        .font(Typography.caption).foregroundStyle(palette.ink3).fixedSize()
+    }
 }
 
 private struct StepDetail: View {

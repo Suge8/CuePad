@@ -98,6 +98,8 @@ extension SessionState {
 
 public struct SessionTimes: Sendable, Equatable {
   public var stateSince: Date
+  /// 这一轮从什么时候起一直在忙：歇着时开工从那一刻起，忙着时你又说一句（换了开轮的那句）从那句起；思考、用工具、等子代理、等你回答之间切换不动。
+  /// 会话页的计时、列表与看板的"运行了多久"都读它
   public var busySince: Date?
 
   public init(stateSince: Date, busySince: Date?) {

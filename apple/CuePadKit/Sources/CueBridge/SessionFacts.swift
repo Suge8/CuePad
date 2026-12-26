@@ -99,7 +99,10 @@ struct SessionFacts {
         }
         if state == .error { session.errorMessage = failure }
         session.turnStartedAt = turnStartedAt
-        session.turnOpener = turnOpener
+        if session.turnOpener != turnOpener {
+            session.turnOpener = turnOpener
+            if session.busySince != nil { session.busySince = now }
+        }
         session.question = question
         let roster = subagents.map(\.state)
         if session.subagents != roster { session.subagents = roster }

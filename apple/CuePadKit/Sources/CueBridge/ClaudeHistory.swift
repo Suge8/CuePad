@@ -41,7 +41,7 @@ enum ClaudeHistory {
             if let model = message.model, model != syntheticModel { cp.model = ModelKey(provider: ClaudeCode.provider, id: model) }
             if let usage = message.usage { cp.requested(id: message.id, read: usage.read, fresh: usage.fresh, lifetime: usage.lifetime, at: entry.at) }
             for call in blocks where call.type == "tool_use" {
-                cp.toolStarted(id: call.id ?? "", name: call.name ?? "", arguments: call.input ?? ToolArguments())
+                cp.toolStarted(id: call.id ?? "", name: call.name ?? "", arguments: call.input ?? ToolArguments(), at: entry.at)
             }
             let text = blocks.compactMap { $0.type == "text" ? $0.text : nil }.joined(separator: "\n")
             if let stop = message.stopReason, stop != "tool_use", !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -61,7 +61,8 @@ enum ClaudeHistory {
             // 你拒绝了要用的工具与停下了在跑的工具，Claude Code 写的一样（同一句拒绝、`toolDenialKind: user-rejected`，2.1.299 实测），
             // 分不出来：都照停下处理，不写"已拒绝"
             for result in blocks where result.type == "tool_result" {
-                cp.toolFinished(id: result.toolUseID ?? "", failed: result.isError == true, images: try transcript.toolImages(result.content?.images ?? []))
+                cp.toolFinished(
+                    id: result.toolUseID ?? "", failed: result.isError == true, images: try transcript.toolImages(result.content?.images ?? []), at: entry.at)
             }
             return
         }

@@ -61,6 +61,7 @@ struct ToolActivityTests {
         #expect(tools.items[2].added == 2 && tools.items[2].removed == 1)
         #expect(tools.items[3].added == 3 && tools.items[3].removed == nil)
         #expect(tools.items[0].added == nil)
+        #expect(tools.items.map(\.took) == [0.024] + Array(repeating: 0.012, count: 7), "读了两遍的那份用时加在一起")
     }
 
     @Test func aReorderedToolResultLineStillSaysWhichCallFailed() throws {
