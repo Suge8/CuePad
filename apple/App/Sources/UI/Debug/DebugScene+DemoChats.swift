@@ -10,7 +10,7 @@ extension DebugScene {
         var tools: ChatMessage.Tools?
         var asked: Date
         var answered: Date
-        /// 别的会话问的这句：那条投送（`CueStore.seedAsked`）
+        /// 点了名的、叫它来的这句：那条投送
         var delivery: UUID?
     }
 

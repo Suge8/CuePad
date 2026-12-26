@@ -177,7 +177,7 @@ extension CueStore {
   /// 会话要挂到 `task` 上之前：占着它的是别的有名任务就拒绝，出路是先做完它或开新会话；占着的是空任务就照挂，那件由宿主收（`tidyTasks`）。
   /// 叫来帮忙的（`calledBy`）归叫它的那条，不挂任务。
   func requireSessionFree(_ sessionID: String, for task: UUID) throws {
-    if let session = try sessionState(sessionID), session.calledBy != nil { throw CueStoreError.sessionTaken(try shownName(of: session)) }
+    if let session = try sessionState(sessionID), session.calledBy != nil { throw CueStoreError.sessionTaken(try sessionNames([sessionID])[sessionID] ?? session.shortID) }
     if let holder = try taskHolding(sessionID, besides: task) { throw CueStoreError.sessionTaken(TaskName(task: holder, session: nil).title) }
   }
 

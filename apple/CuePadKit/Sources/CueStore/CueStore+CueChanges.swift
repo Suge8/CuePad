@@ -76,7 +76,7 @@ extension CueStore {
       case .error: (.failed, session.detail)
       default: (nil, nil)
       }
-    guard let kind, duty.covers(session), !session.settledForAsker else { return nil }
+    guard let kind, duty.covers(session) else { return nil }
     return CueChange(
       kind: kind, task: task, leaf: leaf, session: session, at: session.stateSince, seq: seq,
       detail: detail, recap: session.recap, interrupted: session.state == .known(.interrupted), tier: duty.tier(of: session))

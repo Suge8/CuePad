@@ -8,7 +8,7 @@ extension Command {
   /// 它停下来问用户时陪着等这么久：多半几分钟里就答，答完这一轮接着走；再久就先收尾，不空转。
   private static let company = 10
 
-  static let callAgent = Command(
+  static let call = Command(
     path: ["call"], summary: "call in the agent the user mentioned (@Codex) to help with this message, and get its answer",
     arguments: "<ticket> <agent> [text…]",
     notes: """
@@ -25,16 +25,38 @@ extension Command {
     }
     let text = words.dropFirst(2).joined(separator: " ")
     let id = text.isEmpty ? try await call.store.lastCall(of: agent, ticket: ticket) : try await call.store.call(agent, saying: text, ticket: ticket).id
-    let answer = try await call.store.awaitCall(id, upTo: patience)
+    let called = try await call.store.awaitCall(id, upTo: patience)
     let again = "cuepad call \(ticket.uuidString.lowercased()) \(agent.handle)\n"
     let next: String
-    if answer.stage == .waitingForUser, let asked = try await call.store.sessionState(answer.session)?.stateSince, asked < .now - Double(company * 60) {
+    if called.stage == .waitingForUser, let asked = called.session?.stateSince, asked < .now - Double(company * 60) {
       next = "The user sees that question in CuePad but hasn't answered it for \(company) minutes. Tell the user you are waiting for it and end your turn; once it is answered, get the result: " + again
     } else {
-      next = answer.isSettled && answer.stage != .waitingForUser ? "" : "Keep waiting: " + again
+      next = called.isUnderway || called.stage == .waitingForUser ? "Keep waiting: " + again : ""
     }
     return Reply(
-      text: "\(agent.name): \(answer.standing)\n" + (answer.reply.isEmpty ? "" : answer.reply + "\n") + next, json: AskOutput.fields.json(answer))
+      text: "\(agent.name): \(called.standing)\n" + (called.reply.isEmpty ? "" : called.reply + "\n") + next, json: HelperCall.output.json(called))
+  }
+}
+
+extension HelperCall {
+  fileprivate static let output = OutputFields<HelperCall>(fields: [
+    ("id", { $0.id.uuidString.lowercased() }), ("agent", { $0.agent.handle }), ("session", { $0.session.map { $0.sessionID as any Sendable } ?? NSNull() }),
+    ("status", { $0.stage.rawValue }), ("reply", { $0.reply }), ("detail", { $0.detail.map { $0 as any Sendable } ?? NSNull() }),
+  ])
+
+  fileprivate var standing: String {
+    switch stage {
+    case .sending: "not delivered yet"
+    case .notDelivered: "not delivered: \(detail ?? "")"
+    case .working: "still working on it"
+    case .answerPending: "stopped, but its answer isn't read in yet; read it again shortly"
+    case .waitingForUser: "stopped to ask its user: \(detail ?? "")"
+    case .answered: "answered"
+    case .noAnswer: "the turn ended without an answer"
+    case .failed: "the turn failed: \(detail ?? "")"
+    case .interrupted: "the turn was stopped"
+    case .ended: "the session ended"
+    }
   }
 }
 #endif

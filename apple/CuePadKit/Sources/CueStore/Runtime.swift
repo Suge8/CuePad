@@ -65,13 +65,11 @@ extension CueStore {
   func runtimeProjection(_ sessions: [SessionState]) throws -> [SessionState] {
     guard !sessions.isEmpty else { return [] }
     let presences = try runtimePresences(), now = timing.now(), remoteOff = try remoteOffHosts()
-    let askers = try deliveryOrigins(among: sessions.compactMap { $0.state != .known(.ended) && $0.turnOpener?.cue == false ? $0.turnOpener?.delivery : nil })
+    let opened = try deliveryOrigins(among: sessions.compactMap { $0.calledBy == nil ? nil : $0.turnOpener?.delivery })
     var names: [String: String]?
     return try sessions.map { session in
       var session = session
-      let asked = session.state == .known(.ended) ? nil : session.turnOpener.flatMap { askers[$0.delivery] }
-      (session.askedBy, session.askedOver, session.askedLoan) = (asked?.asker, asked?.over, asked?.loan)
-      if session.settledForAsker, let stop = session.askedOver { session.askedReply = try reply(in: session.sessionID, stoppedAt: stop.since) }
+      session.servesCaller = session.turnOpener.flatMap { opened[$0.delivery]?.caller } != nil
       if remoteOff.contains(session.hostID) {
         if names == nil { names = try macNames() }
         session.remoteOffMac = MacAgents.shownName(names?[session.hostID])
@@ -83,17 +81,6 @@ extension CueStore {
       }
       return session
     }
-  }
-
-  /// 那一停之后又有话对它说之前，它最后说的一段：最后一句是对它说的，就是一句没答（空的）；对话不在这台设备上是 nil。
-  /// 不按停下那一刻截：他叫停时状态先停，最后半句随后才写进文件。
-  private func reply(in session: String, stoppedAt moment: Date) throws -> String? {
-    try db.first(
-      """
-      SELECT role, text FROM piMessages WHERE sessionID = ?1 AND role IN ('\(ChatRole.user.rawValue)', '\(ChatRole.pi.rawValue)')
-        AND at < IFNULL((SELECT MIN(at) FROM piMessages WHERE sessionID = ?1 AND role = '\(ChatRole.user.rawValue)' AND at > ?2), \(Int64.max))
-      ORDER BY at DESC, seq DESC LIMIT 1
-      """, [session, moment]) { $0.text(0) == ChatRole.pi.rawValue ? $0.text(1) : "" }
   }
 
   private func macNames() throws -> [String: String] {
