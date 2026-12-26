@@ -6,7 +6,6 @@ struct ProjectPage: View {
     let projectID: UUID
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PageActive private var active
     @State private var data: ProjectPageData?
     @State private var board = WallBoard()
@@ -68,7 +67,7 @@ struct ProjectPage: View {
     }
 
     private func rearrange() {
-        if let data { WallBoard.rearrange($board, with: data, project: projectID, reduceMotion: reduceMotion) }
+        if let data { WallBoard.rearrange($board, with: data, project: projectID) }
     }
 }
 

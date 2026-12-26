@@ -11,7 +11,6 @@ struct OutlineTargets: View {
     @Environment(\.cardDrags) private var drags
     @Environment(\.palette) private var palette
     @Environment(\.rowSurface) private var surface
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let gap = Spacing.hair
 
@@ -39,7 +38,7 @@ struct OutlineTargets: View {
         }
         .allowsHitTesting(false)
         .animation(Motion.fade, value: idea)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: target)
+        .animation(Motion.nudge, value: target)
     }
 
     private var badge: some View {

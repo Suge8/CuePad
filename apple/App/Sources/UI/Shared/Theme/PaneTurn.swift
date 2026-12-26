@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension Motion {
-    static func turn(from edge: HorizontalEdge, reduceMotion: Bool) -> AnyTransition {
-        spatial(.modifier(active: TurnPage(progress: 0, shift: Turn.offset(edge)), identity: TurnPage(progress: 1, shift: Turn.offset(edge))), reduceMotion: reduceMotion)
+    static func turn(from edge: HorizontalEdge) -> AnyTransition {
+        spatial(.modifier(active: TurnPage(progress: 0, shift: Turn.offset(edge)), identity: TurnPage(progress: 1, shift: Turn.offset(edge))))
     }
 }
 
@@ -55,11 +55,10 @@ extension View {
 private struct PaneTurn: ViewModifier {
     let index: Int
     let selected: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let shown = index == selected
-        let x = shown || reduceMotion ? 0 : Motion.Turn.offset(index < selected ? .leading : .trailing)
+        let x = shown || Motion.reduced ? 0 : Motion.Turn.offset(index < selected ? .leading : .trailing)
         content
             .visualEffect { effect, _ in effect.offset(x: x) }
             .opacity(shown ? 1 : 0)

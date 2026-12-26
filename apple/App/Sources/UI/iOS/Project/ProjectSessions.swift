@@ -8,7 +8,6 @@ struct ProjectSessions: View {
     @Binding var extra: Int
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let cap = 5
     static let step = 10
@@ -25,7 +24,7 @@ struct ProjectSessions: View {
                 }
                 if list.hasMore {
                     line(.expand, Text("更早的会话"), count: list.endedTotal - list.ended.count) {
-                        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { extra += Self.step }
+                        withAnimation(Motion.nudge) { extra += Self.step }
                     }
                 }
             }

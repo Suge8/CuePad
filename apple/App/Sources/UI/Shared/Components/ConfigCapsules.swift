@@ -44,13 +44,12 @@ struct ModelBadge: View {
     let mark: BrandMark?
     let binding: QuotaMeter.Window?
     @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 20
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             if let binding {
                 QuotaRing(binding)
-                    .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: binding)
+                    .animation(Motion.nudge, value: binding)
             }
             mark?.image
                 .font(.system(size: side * 0.52))

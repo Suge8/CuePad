@@ -7,7 +7,6 @@ struct BubbleFooter: View {
     let editing: CardEditing?
     @Environment(Workspace.self) private var workspace
     private var agents: AgentLinks { workspace.agentLinks }
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Stage {
         case agent(Card)
@@ -31,7 +30,7 @@ struct BubbleFooter: View {
             if let editing, inserting {
                 CardInsertMenu(editing: editing) { PlusGlyph() }
                     .padding(.leading, ComposerMetrics.glyphInset - Spacing.group)
-                    .transition(Motion.pop(reduceMotion: reduceMotion))
+                    .transition(Motion.pop)
             }
             #endif
             ZStack(alignment: .leading) {
@@ -45,7 +44,7 @@ struct BubbleFooter: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, stage == nil && !inserting ? 0 : Spacing.tight)
-        .animation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: inserting)
+        .animation(Motion.nudge ?? Motion.fade, value: inserting)
     }
 
     private var inserting: Bool {
@@ -83,7 +82,6 @@ private struct AgentStrip: View {
     @Environment(Workspace.self) private var workspace
     private var agents: AgentLinks { workspace.agentLinks }
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let item = agents.items[leaf.id] {
@@ -107,10 +105,10 @@ private struct AgentStrip: View {
                         .buttonStyle(PressStyle(.button))
                         .accessibilityHint(hint).help(Text(hint))
                         .padding(.trailing, Spacing.item)
-                        .transition(Motion.pop(reduceMotion: reduceMotion))
+                        .transition(Motion.pop)
                 }
             }
-            .animation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: tells)
+            .animation(Motion.nudge ?? Motion.fade, value: tells)
         }
     }
 

@@ -7,7 +7,6 @@ struct ProjectScreen: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.palette) private var palette
     @State private var data: ProjectPageData?
     @State private var position = ScrollPosition()
@@ -78,17 +77,17 @@ struct ProjectScreen: View {
             TurnStack {
                 if paned, pane == .sessions {
                     ProjectSessions(project: projectID, list: sessions, extra: $moreSessions)
-                        .transition(Motion.turn(from: .trailing, reduceMotion: reduceMotion))
+                        .transition(Motion.turn(from: .trailing))
                 } else {
                     ProjectSplit(project: paned ? nil : data.project, gap: Spacing.section) {
                         if data.project != nil { ProjectTasks(data: data, position: $position, doneShown: $doneShown, anchor: anchor) }
                         ProjectWallSections(data: data, board: board)
                     }
-                    .transition(Motion.turn(from: .leading, reduceMotion: reduceMotion))
+                    .transition(Motion.turn(from: .leading))
                 }
             }
         }
-        .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: data.tasks.roots.count)
+        .animation(Motion.travel, value: data.tasks.roots.count)
         .padding(.horizontal, Spacing.page)
         .padding(.bottom, Spacing.section)
         .cardDragStage()
@@ -138,7 +137,7 @@ struct ProjectScreen: View {
     }
 
     private func rearrange() {
-        if let data { WallBoard.rearrange($board, with: data, project: projectID, reduceMotion: reduceMotion) }
+        if let data { WallBoard.rearrange($board, with: data, project: projectID) }
     }
 }
 #endif

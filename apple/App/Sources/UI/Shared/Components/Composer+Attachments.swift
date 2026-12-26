@@ -99,10 +99,9 @@ extension Composer {
 }
 
 private struct AttachmentPop: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.transition(Motion.pop(reduceMotion: reduceMotion))
+        content.transition(Motion.pop)
     }
 }
 

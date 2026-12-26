@@ -19,7 +19,6 @@ extension PreviewFlight {
             mark.kind = kind
             mark.page = page
             mark.dark = context.environment.colorScheme == .dark
-            mark.reduceMotion = context.environment.accessibilityReduceMotion
             mark.paper = NSColor(context.environment.palette.paper).cgColor
             mark.chrome = chrome
             mark.landed = { landed = $0 }
@@ -34,7 +33,6 @@ extension PreviewFlight.Stage {
         var kind: PreviewKind?
         var page: String?
         var dark = false
-        var reduceMotion = false
         var paper: CGColor?
         var chrome = EdgeInsets()
         var landed: (Bool) -> Void = { _ in }

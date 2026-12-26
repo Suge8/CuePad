@@ -5,7 +5,6 @@ struct AddIdeaTile: View {
     var mood = CueBeat.resting
     let action: () -> Void
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     @ScaledMetric(relativeTo: .body) private var height = NoteTile.height
@@ -18,8 +17,8 @@ struct AddIdeaTile: View {
         Button(action: action) {
             VStack(spacing: Spacing.item) {
                 CueLineFace(mood).frame(width: Self.mascot, height: Self.mascot)
-                    .id(mood).transition(Motion.pop(reduceMotion: reduceMotion))
-                    .offset(y: hovering && !reduceMotion ? -Self.hop : 0)
+                    .id(mood).transition(Motion.pop)
+                    .offset(y: hovering && !Motion.reduced ? -Self.hop : 0)
                     .readerHidden(true)
                 Text("添加灵感").font(Typography.bodyStrong).foregroundStyle(palette.ink2)
             }

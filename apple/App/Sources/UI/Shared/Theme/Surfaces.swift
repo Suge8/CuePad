@@ -269,7 +269,6 @@ struct PressFeedback: ViewModifier {
         .animation(nil, value: active)
     }
     #else
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var scale: CGFloat {
         switch kind {
@@ -285,9 +284,9 @@ struct PressFeedback: ViewModifier {
         let active = pressed && isEnabled
         let card = kind == .card
         content
-            .scaleEffect(active && !reduceMotion ? scale : 1)
+            .scaleEffect(active && !Motion.reduced ? scale : 1)
             .brightness(active && card ? -0.02 : 0)
-            .opacity(active && (reduceMotion || !card) ? (kind == .inline ? Self.inlineDimmed : 0.9) : 1)
+            .opacity(active && (Motion.reduced || !card) ? (kind == .inline ? Self.inlineDimmed : 0.9) : 1)
             .animation(active ? Motion.press : Motion.release, value: active)
             .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.55), trigger: active) { _, now in now && kind != .inline }
     }

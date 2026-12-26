@@ -15,7 +15,6 @@ struct CueComposer: View {
     var sent: () -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sendFlight) private var flight
     @FocusState private var focused: Bool
     @PanelCovered private var covered
@@ -232,7 +231,7 @@ struct CueComposer: View {
             guard workspace.sayToCue(from: draft, as: id) != nil else { return }
             workspace.cue.sent(event)
             workspace.services.settings.play(.send)
-            launch.fly(since: event.at, beat: event.beat, reduceMotion: reduceMotion)
+            launch.fly(since: event.at, beat: event.beat)
         } else {
             let asTask = aim == .task
             let name = workspace.catalog?.project(destination)?.shownName ?? ""

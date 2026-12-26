@@ -38,6 +38,8 @@ extension View {
     func debugAccessibility() -> some View {
         #if DEBUG
         let layout = DebugHooks.args.layoutOpts
+        if layout.reduceMotion { ReduceMotion.shared.forced = true }
+        // 环境也要改：系统自己的动效（符号动效、转场）读的是它
         return transformEnvironment(\._accessibilityReduceMotion) { if layout.reduceMotion { $0 = true } }
             .transformEnvironment(\._accessibilityReduceTransparency) { if layout.reduceTransparency { $0 = true } }
             .transformEnvironment(\.dynamicTypeSize) { if layout.largestType { $0 = .accessibility5 } }

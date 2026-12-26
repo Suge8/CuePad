@@ -170,20 +170,21 @@ extension View {
 
 struct DoingLine: View {
     let text: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Text(text).shimmering().id(text).transition(reduceMotion ? .handOff : .rise)
+            Text(text).shimmering().id(text).transition(Motion.reduced ? .handOff : .rise)
         }
         .animation(Motion.nudge, value: text)
     }
 }
 
 extension AnyTransition {
-    static let rise = AnyTransition.asymmetric(
-        insertion: .modifier(active: Rise(away: true), identity: Rise(away: false)).animation(Motion.nudge.delay(Motion.Fade.yield)),
-        removal: .opacity.animation(Motion.yield))
+    static var rise: AnyTransition {
+        .asymmetric(
+            insertion: .modifier(active: Rise(away: true), identity: Rise(away: false)).animation(Motion.nudge?.delay(Motion.Fade.yield)),
+            removal: .opacity.animation(Motion.yield))
+    }
 }
 
 private struct Rise: ViewModifier {

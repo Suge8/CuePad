@@ -26,7 +26,6 @@ struct CueAvatar: View {
     /// 这只是不是那个 Cue 本人（不是设置里的示意）：是的话对它的事反应（`CueMoments`）
     let cue: CueWatch?
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cueHeld) private var held
     @LoopsPlay private var loops
 
@@ -49,7 +48,7 @@ struct CueAvatar: View {
 
     /// 会动的那只（`CueLineRigView`）：停着时待机（`LoopsPlay` 为假时不待机）；减弱动态效果时画静止的样子
     @ViewBuilder private var face: some View {
-        if reduceMotion {
+        if Motion.reduced {
             CueLineFace(held ?? beat)
         } else {
             CueLineRigView(beat: held ?? beat, idle: loops, stir: size.lively ? cue?.stir : nil)

@@ -154,7 +154,6 @@ private struct BubbleLayer: View {
     /// 旁白的焦点。气泡长成时自己要过来：正在打字时弹出模态的一层，系统把它送给输入框，不进气泡。
     /// 长成之前读屏树里还没有气泡里的东西，要了也落空（iOS 27 模拟器旁白实测）
     @AccessibilityFocusState private var reading: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
 
@@ -171,7 +170,7 @@ private struct BubbleLayer: View {
                         // 量在底下这块上、不量在气泡外面：外面套一层量尺寸的，`BubbleStage` 就读不到气泡的摆法，气泡铺满整个窗口
                         TouchWatch { point, area in
                             guard !area.bounds.contains(area.convert(point, from: nil)) else { return }
-                            if shown.source.origin?.retreat() == true { leaving = Motion.fading(Motion.travel, reduceMotion: reduceMotion) }
+                            if shown.source.origin?.retreat() == true { leaving = Motion.travel ?? Motion.fade }
                             shown.close()
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
@@ -185,14 +184,12 @@ private struct BubbleLayer: View {
                     .id(shown.identity)
                     .transition(
                         placement.sheet
-                            ? Motion.spatial(
-                                source.origin.map {
+                            ? Motion.spatial(source.origin.map {
                                     AnyTransition(SheetGrow(
                                         origin: $0, left: container.minX + placement.minX, radius: placement.radius, reach: Elevation.panel.reach,
                                         standIn: Growth.standIn(palette, reduceTransparency: reduceTransparency)))
-                                } ?? .move(edge: .bottom),
-                                reduceMotion: reduceMotion)
-                            : placement.transition(reduceMotion: reduceMotion))
+                                } ?? .move(edge: .bottom))
+                            : placement.transition)
                 }
             }
         }
@@ -202,7 +199,7 @@ private struct BubbleLayer: View {
         .transaction(value: shown?.identity) { transaction in
             if shown != nil { transaction.addAnimationCompletion { reading = true } }
         }
-        .animation(leaving ?? Motion.fading(source.origin == nil ? Motion.nudge : Motion.travel, reduceMotion: reduceMotion), value: shown?.identity)
+        .animation(leaving ?? (source.origin == nil ? Motion.nudge : Motion.travel) ?? Motion.fade, value: shown?.identity)
         .onChange(of: shown == nil) {
             leaving = nil
             if shown != nil { drag = 0 }
@@ -216,12 +213,12 @@ private struct BubbleLayer: View {
     /// 松手时的速度接进弹簧（`Motion.nudge(velocity:)` 要的是每秒走完全程的几成）：收起走的是纸自己那么高的一段（`.move(edge: .bottom)` 或 `SheetGrow` 往下收），弹回走的是拖出的那段。
     private func released(_ translation: CGFloat, predicted: CGFloat, velocity: CGFloat) {
         if max(translation, predicted) > Self.dismissDrag {
-            if !reduceMotion, height > 0 { leaving = Motion.nudge(velocity: velocity / height) }
+            if !Motion.reduced, height > 0 { leaving = Motion.nudge(velocity: velocity / height) }
             shown?.close()
             return
         }
         guard drag != 0 else { return }
-        withAnimation(Motion.spatial(Motion.nudge(velocity: velocity / -drag), reduceMotion: reduceMotion)) { drag = 0 }
+        withAnimation(Motion.nudge(velocity: velocity / -drag)) { drag = 0 }
     }
 
     private static var dismissDrag: CGFloat { 140 }

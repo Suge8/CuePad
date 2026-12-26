@@ -12,7 +12,6 @@ struct Jelly<Value: Equatable, Content: View>: View {
     let look: (Value) -> AnyHashable
     let move: (Value, Value) -> JellyMove?
     @ViewBuilder let content: (Value, JellyPhase) -> Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var run: JellyRun<Value>
     @State private var progress = 0.0
 
@@ -26,7 +25,7 @@ struct Jelly<Value: Equatable, Content: View>: View {
 
     var body: some View {
         ZStack {
-            if reduceMotion {
+            if Motion.reduced {
                 content(run.to, .steady).id(look(run.to)).transition(.handOff)
             } else {
                 JellyFrame(progress: progress, run: run, content: content)
@@ -36,7 +35,7 @@ struct Jelly<Value: Equatable, Content: View>: View {
     }
 
     private func start(_ new: Value) {
-        if reduceMotion {
+        if Motion.reduced {
             return withAnimation(Motion.fade) { run = JellyRun(from: new, to: new) }
         }
         let time = run.drawn.time

@@ -34,7 +34,6 @@ struct TaskOutline<Line: View>: View {
     private let lazyAfter: Int?
     @Environment(Workspace.self) private var workspace
     @Environment(\.cardDrags) private var drags
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag = OutlineDrag()
     @State private var commits = 0
 
@@ -72,7 +71,7 @@ struct TaskOutline<Line: View>: View {
             InsertionLine(drag: drag, first: rows.first?.id, indent: Self.indentWidth)
         }
         .cardDrop(hover: { hover($0, rows: rows) }, perform: { perform($0, at: $1, rows: rows) })
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: rows.map(\.id))
+        .animation(Motion.nudge, value: rows.map(\.id))
         .sensoryFeedback(.impact(weight: .medium), trigger: commits)
     }
 

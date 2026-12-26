@@ -43,7 +43,6 @@ private struct PreviewPager: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.closePanel) private var close
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var insets = EdgeInsets()
     @State private var finds = PreviewFinds()
 
@@ -118,7 +117,7 @@ private struct PreviewPager: View {
 
     private func turn(_ step: Int) {
         guard let next = opening.neighbor(of: current, step: step) else { return }
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { current = next }
+        withAnimation(Motion.nudge) { current = next }
     }
 
     private var findable: URL? { preview.kind == .pdf ? file(of: preview) : nil }

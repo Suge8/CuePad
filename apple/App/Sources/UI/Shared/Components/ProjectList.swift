@@ -5,7 +5,6 @@ struct ProjectShelf: View {
     var paired = false
     @Environment(Workspace.self) private var workspace
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static var maximumWidth: CGFloat { 1080 }
     private static var columnWidth: CGFloat { 220 }
@@ -24,7 +23,7 @@ struct ProjectShelf: View {
                 .frame(maxWidth: .infinity)
                 .safeAreaPadding(.horizontal, Spacing.page)
                 .safeAreaPadding(.bottom, Spacing.section)
-                .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: projects.map(\.id))
+                .animation(Motion.nudge, value: projects.map(\.id))
             }
         }
     }

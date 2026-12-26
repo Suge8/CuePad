@@ -26,7 +26,6 @@ struct LivePreviewPane: View {
     let preview: LivePreview
     @Environment(\.palette) private var palette
     @Environment(\.headInset) private var inset
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(Workspace.self) private var workspace
     #if os(iOS)
     @Environment(\.scenePhase) private var scenePhase
@@ -105,7 +104,7 @@ struct LivePreviewPane: View {
             .background { shape.fill(ground).elevation(framed ? .lifted : nil) }
             .opacity(shown ? 1 : 0)
             .position(x: size.width / 2, y: top + height / 2)
-            .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: phone)
+            .animation(Motion.travel, value: phone)
     }
 
     private static let fade: CGFloat = 20

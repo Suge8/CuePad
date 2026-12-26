@@ -9,7 +9,6 @@ struct CardEditorBar: View {
     let card: Card
     let editing: CardEditing
     let theme: CueEditorTheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GlassEffectContainer(spacing: Spacing.item) {
@@ -17,7 +16,7 @@ struct CardEditorBar: View {
                 #if os(iOS)
                 if inserting {
                     CardInsertMenu(editing: editing) { FloatingGlyph(icon: .add) }
-                        .transition(Motion.pop(reduceMotion: reduceMotion))
+                        .transition(Motion.pop)
                 }
                 #endif
                 VariablesChip(card: card, editing: editing)
@@ -29,7 +28,7 @@ struct CardEditorBar: View {
         .frame(maxWidth: theme.maxTextWidth.map { $0 + 2 * Self.bleed })
         .padding([.horizontal, .bottom], Self.margin(theme))
         .frame(maxWidth: .infinity)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: inserting)
+        .animation(Motion.nudge, value: inserting)
     }
 
     private var inserting: Bool {

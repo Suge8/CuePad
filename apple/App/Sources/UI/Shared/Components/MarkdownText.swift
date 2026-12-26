@@ -24,7 +24,6 @@ struct MarkdownText: View, Equatable {
     @Environment(\.palette) private var palette
     @Environment(\.revealLedger) private var revealLedger
     @Environment(\.revealEntry) private var revealEntry
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 出完的是哪一次（那只时钟停下的时刻）
     @State private var settled: Double?
 
@@ -51,7 +50,7 @@ struct MarkdownText: View, Equatable {
     }
 
     private func revealClock(_ runs: [Run]) -> RevealClock? {
-        guard let reveal, let revealLedger, !reduceMotion else { return nil }
+        guard let reveal, let revealLedger, !Motion.reduced else { return nil }
         return revealLedger.clock(for: source, of: revealEntry, length: runs.reduce(0) { $0 + $1.length }, role: reveal, at: Date.now.timeIntervalSinceReferenceDate)
     }
 

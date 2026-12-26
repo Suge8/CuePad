@@ -29,20 +29,19 @@ final class NarrowSlide {
     /// 拉出这么几成时，那一整张离停稳的位置还差多远（往左是负）。
     nonisolated static func shift(_ progress: CGFloat, in width: CGFloat, lead: CGFloat) -> CGFloat { (progress - 1) * travel(in: width, lead: lead) }
 
-    func set(open: Bool, velocity: CGFloat = 0, reduceMotion: Bool) {
+    func set(open: Bool, velocity: CGFloat = 0) {
         let target: CGFloat = open ? 1 : 0
         let distance = target - progress
         guard distance != 0 else { return }
         let speed = velocity / distance
         // 走的是大半屏宽：远距离的那根弹簧（`travel`），短的那根前一百毫秒就走完大半，看着是一跳
-        withAnimation(Motion.spatial(Motion.travel(velocity: speed), reduceMotion: reduceMotion)) { progress = target }
+        withAnimation(Motion.travel(velocity: speed)) { progress = target }
     }
 }
 
 struct NarrowPan: UIGestureRecognizerRepresentable {
     let slide: NarrowSlide
     let workspace: Workspace
-    let reduceMotion: Bool
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Arbiter { Arbiter(workspace: workspace) }
 
@@ -70,7 +69,7 @@ struct NarrowPan: UIGestureRecognizerRepresentable {
             let speed = pan.velocity(in: view).x / width
             let open = pan.state == .cancelled ? workspace.sidebarOpen : slide.progress + speed * Self.projection > 0.5
             workspace.sidebarOpen = open
-            slide.set(open: open, velocity: speed, reduceMotion: reduceMotion)
+            slide.set(open: open, velocity: speed)
         default: break
         }
     }

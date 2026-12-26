@@ -18,7 +18,6 @@ struct TaskBubble: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.closePanel) private var close
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var data: BubbleData?
     @State private var editing: CardEditing?
 
@@ -50,7 +49,7 @@ struct TaskBubble: View {
                 }
                 .padding(.vertical, Spacing.item).padding(.leading, BubbleMetrics.leading)
                 .id(focus.id)
-                .transition(Motion.turn(from: step == nil ? .leading : .trailing, reduceMotion: reduceMotion))
+                .transition(Motion.turn(from: step == nil ? .leading : .trailing))
             }
         }
         .debugCyclesTurn { if let data { workspace.openTask(step == nil ? data.steps.first ?? data.goal : data.goal) } }
@@ -59,7 +58,7 @@ struct TaskBubble: View {
         .onChange(of: data?.focus(step).id, initial: true) { edit(data?.focus(step)) }
         .onChange(of: live, initial: true) {
             guard let live, live.step != step || editing == nil else { return }
-            withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) {
+            withAnimation(Motion.nudge ?? Motion.fade) {
                 step = live.step
                 edit(data?.focus(step))
             }

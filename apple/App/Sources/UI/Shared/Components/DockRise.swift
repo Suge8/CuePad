@@ -39,7 +39,6 @@ struct DockedCard<Item: Equatable, Card: View>: View {
     /// 摆着的这一张：摆上时就记下。撤走时才记的话中间有一遍排版没有它，高度先归零再弹回，纸跟着猛地长高一截
     @State private var last: Item?
     @State private var level: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(_ item: Item?, gap: CGFloat = Spacing.item, @ViewBuilder card: @escaping (Item) -> Card) {
         self.item = item
@@ -52,8 +51,8 @@ struct DockedCard<Item: Equatable, Card: View>: View {
         ZStack {
             if let shown = item ?? last {
                 GlidingHeight { card(shown).padding(.bottom, gap) }
-                    .opacity(reduceMotion ? level : 1)
-                    .modifier(RiseBehind(shown: reduceMotion ? (item == nil ? 0 : 1) : level, floats: reduceMotion))
+                    .opacity(Motion.reduced ? level : 1)
+                    .modifier(RiseBehind(shown: Motion.reduced ? (item == nil ? 0 : 1) : level, floats: Motion.reduced))
             }
         }
         .onChange(of: item, initial: true) {
@@ -64,11 +63,11 @@ struct DockedCard<Item: Equatable, Card: View>: View {
     private func arrive(_ item: Item) {
         last = item
         guard level < 1 else { return }
-        withAnimation(Motion.fading(Motion.glide, reduceMotion: reduceMotion)) { level = 1 }
+        withAnimation(Motion.glide ?? Motion.fade) { level = 1 }
     }
 
     private func leave() {
-        withAnimation(Motion.fading(Motion.glide, reduceMotion: reduceMotion), completionCriteria: .removed) { level = 0 } completion: {
+        withAnimation(Motion.glide ?? Motion.fade, completionCriteria: .removed) { level = 0 } completion: {
             if level == 0 { last = nil }
         }
     }
@@ -78,13 +77,12 @@ struct DockedCard<Item: Equatable, Card: View>: View {
 private struct GlidingHeight<Content: View>: View {
     @ViewBuilder let content: Content
     @State private var height: CGFloat?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HeightLayout(height: height) {
             content.onGeometryChange(for: CGSize.self) { $0.size } action: { old, new in
                 let glides = height != nil && old.width == new.width
-                withAnimation(glides ? Motion.spatial(Motion.glide, reduceMotion: reduceMotion) : nil) { height = new.height }
+                withAnimation(glides ? Motion.glide : nil) { height = new.height }
             }
         }
     }

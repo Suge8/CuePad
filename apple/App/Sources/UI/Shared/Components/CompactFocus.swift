@@ -20,7 +20,6 @@ private struct CompactFocusSlot: ViewModifier {
     @Binding var position: ScrollPosition
     @State private var collapsed = false
     @Environment(PageTop.self) private var top: PageTop?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let collapseOffset: CGFloat = 140
 
@@ -28,8 +27,8 @@ private struct CompactFocusSlot: ViewModifier {
         content
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > Self.collapseOffset } action: { _, isCollapsed in collapsed = isCollapsed }
             .onChange(of: collapsed && shown ? open : nil, initial: true) { _, offered in
-                top?.scrollToTop = { [reduceMotion, $position] in
-                    withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { $position.wrappedValue.scrollTo(edge: .top) }
+                top?.scrollToTop = { [$position] in
+                    withAnimation(Motion.nudge) { $position.wrappedValue.scrollTo(edge: .top) }
                 }
                 withAnimation(Motion.fade) { top?.open = offered }
             }

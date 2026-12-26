@@ -5,7 +5,6 @@ struct CueMemoryPage: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var memory: CueMemoryRecent?
     @State private var text = ""
     @State private var forgetting: CueMemoryLine?
@@ -34,7 +33,7 @@ struct CueMemoryPage: View {
         } empty: {
             EmptyState(mascot: .empty, title: "还没记住什么", message: "你说过的要紧事，它会自己记下")
         }
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: kept)
+        .animation(Motion.nudge, value: kept)
         .observing(services.store, into: $memory, onError: workspace.fail) { try $0.recentCueMemory() }
         .dialog("忘掉这一条？", item: $forgetting, message: "\(name) 之后不再记得它，找不回来") { line in
             [DialogButton(title: "忘掉", role: .destructive) { workspace.forgetCueLine(line.id) }]

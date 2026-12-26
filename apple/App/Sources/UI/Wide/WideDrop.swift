@@ -147,7 +147,6 @@ struct WideDropFeedback: View {
     let window: CGFloat
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var last: WideMetrics.Span?
 
     var body: some View {
@@ -162,7 +161,7 @@ struct WideDropFeedback: View {
             .offset(x: shown?.origin ?? 0)
             .opacity(span == nil ? 0 : 1)
             .scaleEffect(span == nil ? 0.97 : 1)
-            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: span)
+            .animation(Motion.nudge, value: span)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.top, Chrome.band).padding(.vertical, next?.sizes.margin ?? 0)
             .onChange(of: span) { if let span { last = span } }

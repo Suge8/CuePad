@@ -11,7 +11,6 @@ import SwiftUI
 /// （iOS 27 模拟器，`leaks --traceTree`：库 ← 工作区 ← 回复框的文本视图 ← UIKit 的待更新集合；换成这样挂就放掉）。
 struct NarrowRoot: View {
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.palette) private var palette
     @State private var slide = NarrowSlide()
     @State private var keyboardUp = false
@@ -47,10 +46,10 @@ struct NarrowRoot: View {
                     .environment(\.pagePrefetch, !open)
             }
         }
-        .gesture(NarrowPan(slide: slide, workspace: workspace, reduceMotion: reduceMotion))
+        .gesture(NarrowPan(slide: slide, workspace: workspace))
         .sensoryFeedback(.impact(weight: .light), trigger: open)
         .onChange(of: open, initial: true) { old, open in
-            slide.set(open: open, reduceMotion: reduceMotion)
+            slide.set(open: open)
             if open { Self.dropKeyboard() }
             // 换了一层给读屏：等这一帧把藏起的那层交出去再报，焦点才落到新的一层，不留在藏起的钮上
             if old != open { Task { await NextFrame.drawn(); AccessibilityNotification.ScreenChanged(nil).post() } }
@@ -66,7 +65,8 @@ struct NarrowRoot: View {
             ForEach(NarrowTab.allCases, id: \.self) { tab in
                 if tab == current || visited.contains(tab) || workspace.prewarmed {
                     NarrowStack(tab: tab)
-                        .opacity(tab == current ? 1 : 0)
+                        // 底栏的玻璃是带着弹簧滑过去的（`NarrowTabBar`），整页的显隐不跟着那段动画：两整页叠着淡是一片重影
+                        .animation(nil) { $0.opacity(tab == current ? 1 : 0) }
                         .allowsHitTesting(tab == current)
                         .readerHidden(tab != current)
                         .onPreferenceChange(NarrowFloorCovered.self) { covered in

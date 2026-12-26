@@ -124,7 +124,6 @@ struct RailSessions: View, Equatable {
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppServices.self) private var services
     @Environment(\.afloat) private var afloat
     @State private var waitingUnfolded = false
@@ -154,7 +153,7 @@ struct RailSessions: View, Equatable {
         let byProject = rows.byProject
         let cards = rows.waitCards
         let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }
-        let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
+        let motion = Motion.nudge
         ScrollView {
             VStack(spacing: Chrome.groupGap) {
                 if !rows.waiting.isEmpty {
@@ -169,7 +168,7 @@ struct RailSessions: View, Equatable {
                             }
                         }
                     }
-                    .transition(Motion.appear(reduceMotion: reduceMotion))
+                    .transition(Motion.appear)
                 }
                 VStack(spacing: Spacing.hair) {
                     projectsHeader
@@ -206,7 +205,7 @@ struct RailSessions: View, Equatable {
 
     private func cell(_ card: SessionRailRows.WaitCard) -> some View {
         RailWaitCard(items: card.items, marked: marked, open: open)
-            .transition(.asymmetric(insertion: Motion.surface(from: .top, reduceMotion: reduceMotion), removal: .opacity.animation(Motion.yield)))
+            .transition(.asymmetric(insertion: Motion.surface(from: .top), removal: .opacity.animation(Motion.yield)))
     }
 
     private static let projectCap = 7
@@ -265,14 +264,13 @@ private struct RailWaitingDot: ViewModifier {
     let railHidden: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let tally = workspace.cue.tally
         let dot: Color? = !railHidden ? nil : tally.asks > 0 ? palette.waiting : tally.reply > 0 ? palette.ink : nil
         content
             .cornerDot {
-                if let dot { StatusDot(color: dot, rim: palette.desk).transition(Motion.pop(reduceMotion: reduceMotion)) }
+                if let dot { StatusDot(color: dot, rim: palette.desk).transition(Motion.pop) }
             }
             .animation(Motion.fade, value: dot)
             .accessibilityValue(dot == nil ? Text("") : Text("等你 \(tally.needsYou)"))

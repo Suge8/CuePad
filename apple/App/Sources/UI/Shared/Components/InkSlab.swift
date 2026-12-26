@@ -6,7 +6,6 @@ struct InkSlab: View {
     let window: QuotaMeter.Window?
     let certain: Bool
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = false
 
     static var unknown: InkSlab { InkSlab(window: nil, certain: false) }
@@ -27,10 +26,10 @@ struct InkSlab: View {
         }
         .clipShape(slab)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: window?.left)
+        .animation(Motion.travel, value: window?.left)
         .onAppear {
             guard certain else { return }
-            if reduceMotion { grown = true } else { withAnimation(Motion.travel) { grown = true } }
+            withAnimation(Motion.travel) { grown = true }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(window.map { Text($0.spoken) } ?? Text("没有读数"))

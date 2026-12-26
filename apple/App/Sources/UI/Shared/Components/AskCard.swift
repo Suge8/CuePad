@@ -7,7 +7,6 @@ struct AskPaper: ViewModifier {
     /// 纸收完才撤：用转场撤走的那块不再跟着排版，问题沉下去时纸停在原来的高
     @State private var laid: Bool
     @State private var level: Double
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(asking: Bool) {
         self.asking = asking
@@ -25,9 +24,9 @@ struct AskPaper: ViewModifier {
             }
             .onChange(of: asking) {
                 if asking { laid = true }
-                withAnimation(Motion.fading(Motion.glide, reduceMotion: reduceMotion)) { level = asking ? 1 : 0 } completion: { if !asking { laid = false } }
+                withAnimation(Motion.glide ?? Motion.fade) { level = asking ? 1 : 0 } completion: { if !asking { laid = false } }
             }
-            .animation(Motion.fading(Motion.glide, reduceMotion: reduceMotion), value: asking)
+            .animation(Motion.glide ?? Motion.fade, value: asking)
     }
 }
 
@@ -141,7 +140,6 @@ struct AskOption: View {
     let mark: Mark
     let picked: Bool
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: Spacing.group) {
@@ -188,7 +186,7 @@ struct AskOption: View {
             switch mark {
             case .none: EmptyView()
             case .open: RoundedRectangle(cornerRadius: Radius.chip).strokeBorder(palette.ink3, lineWidth: 1.5).transition(.opacity)
-            case .checked: Image(.checked).font(Glyph.small).foregroundStyle(picked ? palette.onAction : palette.ink).transition(Motion.pop(reduceMotion: reduceMotion))
+            case .checked: Image(.checked).font(Glyph.small).foregroundStyle(picked ? palette.onAction : palette.ink).transition(Motion.pop)
             case .sending: Spinner(.small, on: palette.onAction).transition(.opacity)
             }
         }
