@@ -12,7 +12,6 @@ struct FilterBar: View {
                 HStack(spacing: Spacing.item) {
                     SearchFilters(query: $query)
                 }
-                .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PressStyle())
             }
             if let total { Text(CountCopy.hits(total)).font(Typography.meta).foregroundStyle(palette.ink2).fixedSize().layoutPriority(1) }
         }

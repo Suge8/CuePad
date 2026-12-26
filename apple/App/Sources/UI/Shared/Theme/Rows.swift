@@ -20,7 +20,7 @@ import SwiftUI
 /// 行底伸出了行的框：在滚动区里，滚动内容自己要给它留出边距（滚动区按自己的边裁）。
 ///
 /// 按下：手机按下即亮、松开淡去（`Motion.fade`），不缩放——一屏几十行，缩放会让列表显得软；Mac 照原生列表，按下那一刻亮、松开即灭，没有过渡（同 `PressFeedback`）。
-/// 悬停：iPad 系统按钮自带的悬停效果关掉，不叠两层；指针照系统仍是箭头（`PressFeedback`）。
+/// 悬停：三端都是这一块底；指针照系统仍是箭头（`PressFeedback`）。
 /// 指针停没停在行上经环境（`rowHovered`）交给行里的内容；悬停才露出的操作只经 `hoverReveal`，不再各自挂 `onHover`、不插进行的排版。
 ///
 /// 被否决的：各处自己画圆角矩形再配负边距（圆角对不上容器，曾有直角、7、8、9、10、12 六种）；容器 `clipShape` 裁角——浮着的行裁不出与容器的缝，
@@ -182,9 +182,7 @@ private struct RowHighlight: ViewModifier {
             .background { if let tint { fit.shape(cell: cell).fill(tint).transition(.opacity) } }
             .contentShape(.rect)
             .onHover { hovering = $0 }
-            #if os(iOS)
-            .hoverEffectDisabled()
-            #else
+            #if os(macOS)
             .presetHover($hovering)
             #endif
             .padding(fit.bleed(-1, cell: cell))
