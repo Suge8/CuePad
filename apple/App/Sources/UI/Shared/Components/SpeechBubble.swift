@@ -17,13 +17,12 @@ struct SpeechBubble: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.chatHighlight) private var highlight
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         let trip = said.trip(at: services.speech), shown = bubble(trip)
         VStack(alignment: .trailing, spacing: look.statusSpacing) {
-            UserBubble(stored: said.content, look: look, trip: shown, highlighted: highlight == said.id, fromCue: fromCue, caller: caller, marksTransit: marksTransit, said: said.id, actions: acts == .menu ? actions(trip) : nil, acts: acts)
+            UserBubble(id: said.id, stored: said.content, look: look, trip: shown, fromCue: fromCue, caller: caller, marksTransit: marksTransit, said: said.id, actions: acts == .menu ? actions(trip) : nil, acts: acts)
             if case .preparing(let reason) = trip {
                 placed { palette in
                     VStack(alignment: .trailing, spacing: Spacing.tight) {

@@ -37,10 +37,10 @@ struct UserBubble: View {
     static let foldedLines = 6
     static let widthFraction: CGFloat = 0.78
 
+    var id: UUID?
     let stored: String
     let look: BubbleLook
     var trip = BubbleTrip.arrived
-    var highlighted = false
     var fromCue = false
     var caller: ChatCaller?
     var marksTransit = true
@@ -62,7 +62,7 @@ struct UserBubble: View {
             VStack(alignment: .trailing, spacing: Spacing.tight) {
                 if !text.isEmpty || images.isEmpty {
                     BubbleText(
-                        text: skill?.line ?? text, look: look, highlighted: highlighted, trip: trip, fromCue: fromCue, caller: caller, foldedLines: Self.foldedLines,
+                        id: id, text: skill?.line ?? text, look: look, trip: trip, fromCue: fromCue, caller: caller, foldedLines: Self.foldedLines,
                         quote: quote)
                     .tripMark(images.isEmpty && parts.files.isEmpty ? mark : .arrived, above: look.padding.bottom)
                     .flightLanding(plain && flight?.carries(said) == true ? flight : nil, look: look, opacity: trip.opacity)
@@ -128,9 +128,9 @@ private struct SkillBody: View {
 }
 
 struct BubbleText: View {
+    var id: UUID?
     let text: String
     let look: BubbleLook
-    var highlighted = false
     var trip = BubbleTrip.arrived
     var fromCue = false
     var caller: ChatCaller?
@@ -164,9 +164,8 @@ struct BubbleText: View {
         }
             .padding(look.padding)
             .background(fromCue ? .clear : palette.bubble, in: shape)
-            .overlay { edge(shape) }
+            .overlay { BubbleEdge(id: id, shape: shape, trip: trip, fromCue: fromCue) }
             .opacity(trip.opacity)
-            .animation(Motion.fade, value: highlighted)
             .animation(Motion.fade, value: trip)
     }
 
@@ -203,31 +202,44 @@ struct BubbleText: View {
                 .onGeometryChange(for: Bool.self) { $0.size.height > folded + 1 } action: { truncated = $0 }
         }
     }
+}
 
-    @ViewBuilder private func edge(_ shape: UnevenRoundedRectangle) -> some View {
-        switch trip {
-        case .failed: shape.strokeBorder(palette.failure, lineWidth: 1)
-        case .arrived, .sending, .delivered:
-            if highlighted {
-                shape.strokeBorder(palette.signature, lineWidth: 2)
-            } else if fromCue {
-                shape.strokeBorder(palette.track)
-            } else if let edge = palette.bubbleEdge {
-                shape.strokeBorder(edge)
+private struct BubbleEdge: View {
+    let id: UUID?
+    let shape: UnevenRoundedRectangle
+    let trip: BubbleTrip
+    let fromCue: Bool
+    @Environment(\.palette) private var palette
+    @Environment(\.chatHighlight) private var highlight
+
+    var body: some View {
+        let highlighted = id != nil && highlight == id
+        ZStack {
+            switch trip {
+            case .failed: shape.strokeBorder(palette.failure, lineWidth: 1)
+            case .arrived, .sending, .delivered:
+                if highlighted {
+                    shape.strokeBorder(palette.signature, lineWidth: 2)
+                } else if fromCue {
+                    shape.strokeBorder(palette.track)
+                } else if let edge = palette.bubbleEdge {
+                    shape.strokeBorder(edge)
+                }
             }
         }
+        .animation(Motion.fade, value: highlighted)
     }
 }
 
 struct AnswerBubble: View {
+    let id: UUID
     let answer: String
     let quote: BubbleQuote?
     let look: BubbleLook
-    var highlighted = false
     var actions: MessageActions?
 
     var body: some View {
-        UserBubble(stored: answer, look: look, highlighted: highlighted, quote: quote, actions: actions)
+        UserBubble(id: id, stored: answer, look: look, quote: quote, actions: actions)
     }
 }
 
