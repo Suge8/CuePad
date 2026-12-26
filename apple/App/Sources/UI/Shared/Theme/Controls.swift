@@ -120,7 +120,7 @@ extension UINavigationBar {
         bar.backButtonAppearance.normal.backgroundImage = UIGraphicsImageRenderer(bounds: disc)
             .image { _ in UIBezierPath(ovalIn: disc).fill() }
             .withTintColor(UIColor {
-                UIColor(Palette(dark: $0.userInterfaceStyle == .dark, highContrast: $0.accessibilityContrast == .high).glassLining(thick: false))
+                UIColor(Palette(dark: $0.userInterfaceStyle == .dark, highContrast: $0.accessibilityContrast == .high).glassLining(.thin))
             }, renderingMode: .alwaysOriginal)
         appearance().standardAppearance = bar
     }

@@ -1,5 +1,9 @@
 import SwiftUI
 
+/// 全 App 只有一种玻璃，只分厚薄：薄的是浮着的小件（输入框、栏头、名牌、圆钮、提示条），底下的内容与天糊开了透上来；
+/// 厚的是要在上面读一列字、挑一样东西的面板（弹窗、气泡、搜索、长开的名牌、直接浮在桌面上的那几块），背后的图与壁纸不在字底下斑斑驳驳。
+enum GlassDepth { case thin, thick }
+
 struct Palette {
     let dark: Bool
     let highContrast: Bool
@@ -35,7 +39,7 @@ struct Palette {
 
 
     /// 垫在玻璃里的亮纸色（`GlassLining`）。薄的那两个数是下限：再薄，淡墨压在夜里的天上不到 4.5:1；深色的更厚，系统的深色玻璃自己会提亮。
-    func glassLining(thick: Bool) -> Color { paperLit.opacity(thick || highContrast ? 0.88 : dark ? 0.78 : 0.66) }
+    func glassLining(_ depth: GlassDepth) -> Color { paperLit.opacity(depth == .thick || highContrast ? 0.88 : dark ? 0.78 : 0.66) }
     var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
     /// 蒙在糊开的天上的薄雾（`SkyHaze`）：比手机侧栏那层（`veilGlass`）薄，窗口里要认得出还是那片天。
     var skyVeil: Color { desk.opacity(highContrast ? 0.75 : dark ? 0.4 : 0.52) }
@@ -133,8 +137,7 @@ struct Palette {
         switch (dark, firm) {
         case (false, false): Color(hex: 0xBE420B)
         case (false, true): Color(hex: 0x9E360A)
-        case (true, false): Color(hex: 0xFF9D5C)
-        case (true, true): Color(hex: 0xFF9D5C)
+        case (true, _): Color(hex: 0xFF9D5C)
         }
     }
     var waitingFill: Color { Color(hex: 0xBE420B) }

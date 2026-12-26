@@ -18,7 +18,7 @@ extension View {
 
     func rollingCount<Value: Equatable>(_ value: Value) -> some View { rolling().animation(Motion.fade, value: value) }
 
-    func glass<S: Shape>(in shape: S, interactive: Bool = false, depth: GlassDepth = .thin, drawn: Bool = true) -> some View {
+    func glass<S: Shape>(in shape: S, interactive: Bool = false, depth: GlassDepth? = nil, drawn: Bool = true) -> some View {
         modifier(GlassSurface(shape: shape, interactive: interactive, depth: depth, drawn: drawn))
     }
 }
@@ -63,13 +63,9 @@ extension View {
     func elevation(_ level: Elevation?) -> some View { modifier(ElevationShadow(level: level)) }
 }
 
-/// 全 App 只有一种玻璃，只分厚薄：薄的是浮着的小件（输入框、栏头、名牌、圆钮、提示条），底下的内容与天糊开了透上来；
-/// 厚的是要在上面读一列字、挑一样东西的面板（弹窗、气泡、搜索、长开的名牌、直接浮在桌面上的那几块），背后的图与壁纸不在字底下斑斑驳驳。
-enum GlassDepth { case thin, thick }
-
 extension EnvironmentValues {
-    /// 这一处的玻璃都是厚的：Mac 弹在幕上的（弹窗、新会话），直接浮在桌面上的（菜单栏面板、Cue 条）
-    @Entry var glassThick = false
+    /// 自己没说厚薄的玻璃照它。整处都厚的在外面给一次：Mac 弹在幕上的（弹窗、新会话），直接浮在桌面上的（菜单栏面板、Cue 条）
+    @Entry var glassDepth = GlassDepth.thin
 }
 
 private struct PaperSurface: ViewModifier {
@@ -116,26 +112,26 @@ extension Palette {
 }
 
 /// 玻璃里垫的那层纸色。系统导航栏里的内容标着「底下是材质」，纯色按加亮叠上去，深色下比旁边亮一截：它不是写在玻璃上的字，照本色画。
-struct GlassLining<S: Shape>: View {
+private struct GlassLining<S: Shape>: View {
     let shape: S
-    var thick = false
-    var drawn = true
+    let depth: GlassDepth
+    let drawn: Bool
     @Environment(\.palette) private var palette
 
-    var body: some View { shape.fill(drawn ? palette.glassLining(thick: thick) : .clear).environment(\.backgroundMaterial, nil) }
+    var body: some View { shape.fill(drawn ? palette.glassLining(depth) : .clear).environment(\.backgroundMaterial, nil) }
 }
 
 private struct GlassSurface<S: Shape>: ViewModifier {
     let shape: S
     let interactive: Bool
-    let depth: GlassDepth
+    let depth: GlassDepth?
     /// 这一块此刻没有自己的玻璃（提问时的回复框坐在纸上、名牌让给「几件等你」）：原地化开，不换视图，框里的字与焦点都在。
     /// 不给它调透明度：玻璃容器里的玻璃由容器一起画，透明度管不到
     let drawn: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
     @Environment(\.growth) private var growth
-    @Environment(\.glassThick) private var thick
+    @Environment(\.glassDepth) private var around
     @State private var center: CGPoint?
 
     func body(content: Content) -> some View {
@@ -179,7 +175,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     /// iOS 26 的小块玻璃（矮于约 65 点）按背后的明暗在浅、深两种外观间翻，翻成深的时里面的字被系统换成白字、读不出（夜里的天上，模拟器实测）；27 不翻。
     /// 所以 26 上玻璃下面再垫一层同样的，让它取样到的是浅色。
     @ViewBuilder private func lined<T: Shape>(_ content: some View, in shape: T) -> some View {
-        let lining = GlassLining(shape: shape, thick: thick || depth == .thick, drawn: drawn)
+        let lining = GlassLining(shape: shape, depth: depth ?? around, drawn: drawn)
         let glass = content.background { lining }.glassEffect(drawn ? .regular.interactive(interactive) : .identity, in: shape)
         #if os(iOS)
         if #available(iOS 27, *) { glass } else { glass.background { lining } }
