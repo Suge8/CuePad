@@ -25,7 +25,6 @@ final class PiConnection: SessionLink {
     var session: Session? { id.flatMap { bridge?.session(id: $0) } }
 
     func send(_ message: SessionMessage, in _: Session.ID) async throws {
-        if message.policy.isPeer, extensionVersion < PiWire.checksPeers { throw BridgeError.rejected(.outdatedExtension) }
         _ = try await request { try PiWire.sendCommand(id: $0, message) }
     }
 

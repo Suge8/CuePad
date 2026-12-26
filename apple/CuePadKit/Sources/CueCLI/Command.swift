@@ -36,7 +36,7 @@ struct Command: Sendable {
   var name: String { path.joined(separator: " ") }
 
   #if os(macOS)
-  static let all: [Command] = project + card + task + [search, show, ask, callAgent, live, liveSim, liveApp] + liveActions + conflicts
+  static let all: [Command] = project + card + task + [search, show, call, live, liveSim, liveApp] + liveActions + conflicts
   #else
   static let all: [Command] = project + card + task + [search, show] + conflicts
   #endif

@@ -136,11 +136,9 @@ async function handleSend(session: Session, command: Command, ack: Ack, reject: 
 		: [{ type: "text" as const, text }, ...images.map((i) => ({ type: "image" as const, data: i.data, mimeType: i.mimeType }))];
 	const id = typeof command.deliveryId === "string" ? command.deliveryId : undefined;
 	if (command.cue !== undefined && typeof command.cue !== "boolean") return reject("bad_request");
-	if (command.peer !== undefined && typeof command.peer !== "boolean") return reject("bad_request");
-	if (command.cueOver !== undefined && typeof command.cueOver !== "string") return reject("bad_request");
 	const found = slashCommand(session, text);
 	const expand = found !== undefined && "source" in found && (found.source === "prompt" || found.source === "skill");
-	await session.startRound({ content, expand, text, id, ack, cue: command.cue === true, peer: command.peer === true, over: command.cueOver as string | undefined });
+	await session.startRound({ content, expand, text, id, ack, cue: command.cue === true });
 }
 
 /** 一行以哪条斜杠命令开头，与 Pi 派发同一先后：本扩展执行的内置命令先于 Pi 清单里的扩展命令、提示词模板与 skill，同名时扩展命令在前（Pi 也先执行它）。 */
@@ -169,7 +167,7 @@ async function handleSlash(session: Session, command: Command, ack: Ack, reject:
 		return error ? reject(error) : ack({ ok: true });
 	}
 	const opener = typeof command.deliveryId === "string" ? { delivery: command.deliveryId, cue: command.cue === true } : null;
-	if (found.source !== "extension") return session.startRound({ content: text, expand: true, text, id: opener?.delivery, ack, cue: opener?.cue === true, peer: false });
+	if (found.source !== "extension") return session.startRound({ content: text, expand: true, text, id: opener?.delivery, ack, cue: opener?.cue === true });
 	session.commanding.run({ opener }, () => session.pi.sendUserMessage(text, { expandPromptTemplates: true }));
 	ack({ ok: true });
 }

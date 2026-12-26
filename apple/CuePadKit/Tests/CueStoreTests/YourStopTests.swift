@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// 他叫停的活归他（`CueDuty.stoppedByYou`），直到有人再对它说话。三轮审查（12-25）各找到一种按时刻认会漏的：请求按期清掉、同伴来问、后台的活还在跑。
+/// 他叫停的活归他（`CueDuty.stoppedByYou`），直到有人再对它说话。审查（12-25）找到的按时刻认会漏的：请求按期清掉、后台的活还在跑。
 @Suite struct YourStopTests {
   let clock = ManualTiming()
   let fixture: Fixture
@@ -117,7 +117,8 @@ import Testing
   }
 
   /// 从开工到歇下的一轮；`reply` 空着是一句没说就被叫停，`read` 为假是会话文件还没读到。
-  private func turn(_ seq: Int64, _ prompt: String, _ reply: String, opener: UUID = UUID(), read: Bool = true) async throws {
+  private func turn(_ seq: Int64, _ prompt: String, _ reply: String, read: Bool = true) async throws {
+    let opener = UUID()
     clock.advance(.seconds(5))
     let start = clock.now
     try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: start, turnOpener: TurnOpener(delivery: opener, cue: false), hosted: true)
@@ -133,19 +134,11 @@ import Testing
     ], recap: Recap(lastPrompt: prompt, lastReply: reply, answeredAt: end)))
   }
 
-  /// 审查（12-25）：卡上写着「已停下」的，被同伴问过一句，又写成更早那一轮的回答；头一轮就停的，写成答同伴的话。
-  @Test(arguments: [true, false]) func 一句没说就叫停_被同伴问过后仍写已停下(answeredBefore: Bool) async throws {
+  @Test func 一句没说就叫停_写已停下() async throws {
     _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
-    if answeredBefore { try await turn(1, "数到五", "数到了 5。") }
+    try await turn(1, "数到五", "数到了 5。")
     try await turn(2, "再数一遍", "")
-    let stopped = try #require(try await store.sessionState("x"))
-    #expect(SessionShown(stopped).silent && stopped.yourReply == "")
-    let asking = try await store.insertDelivery(
-      "日志放哪了", to: SendTarget(kind: .piSession, name: "x", ref: "x"), on: "mac", mode: .send,
-      origin: .session("asker", turn: UUID(), over: stopped.yourStop, loan: Loan(from: stopped.work)))
-    try await turn(3, "日志放哪了", "在 /var/log", opener: asking.id)
-    let asked = try #require(try await store.sessionState("x"))
-    #expect(asked.askedBy == "asker" && SessionShown(asked).silent && asked.yourReply == "", "写的是 \(asked.yourReply ?? "nil")")
+    #expect(SessionShown(try #require(try await store.sessionState("x"))).silent)
   }
 
   @Test func 上一轮一句没说_这一轮刚歇下回答还没读到_不写已停下() async throws {

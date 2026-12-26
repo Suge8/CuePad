@@ -9,7 +9,7 @@ nonisolated struct SessionDigest: Sendable, Equatable {
     var messages: [ChatMessage] = []
     var previews: [PreviewItem] = []
     var origins: [UUID: DeliveryOrigin] = [:]
-    var askers: [String: String] = [:]
+    var callers: [String: String] = [:]
     /// 这条会话叫别的 Agent 来帮忙的每一次
     var calls: [HelperCall] = []
     /// 会话所在的 Mac 上能点名的几家
@@ -66,7 +66,7 @@ nonisolated struct SessionDigest: Sendable, Equatable {
             messages: messages,
             previews: try ref.map { try store.previews(of: $0) } ?? [],
             origins: origins,
-            askers: try store.sessionNames(Set(origins.values.compactMap(\.asker) + deliveries.compactMap(\.asker))),
+            callers: try store.sessionNames(Set(origins.values.compactMap(\.caller) + deliveries.compactMap(\.caller))),
             calls: try ref.map { try store.calls(by: $0) } ?? [],
             agents: try session.map { try store.callable(from: $0) } ?? [],
             catalog: try session.flatMap { try store.catalog(of: $0) },

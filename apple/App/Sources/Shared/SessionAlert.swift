@@ -48,14 +48,14 @@ struct SessionAlertTracker {
         let known = stops, justHanded = handed.map { before in cue?.left.filter { !before.contains($0) } ?? [] } ?? []
         defer {
             seen = Dictionary(live.map { ($0.id, $0.state) }, uniquingKeysWith: { _, last in last })
-            for item in live where Self.allYours.leftToYou(item.state) || cue?.leftToYou(item.state) == true { stops[item.id] = item.state.yourStop.since }
+            for item in live where Self.allYours.leftToYou(item.state) || cue?.leftToYou(item.state) == true { stops[item.id] = item.state.stateSince }
             handed = cue?.left
         }
         return live.compactMap { item -> SessionAlert? in
             guard let previous = seen[item.id] else { return nil }
             if let cue, cue.leftToYou(item.state),
-                known[item.id] != item.state.yourStop.since || (cue.tier(of: item.state) != .yours && justHanded.contains { $0.holds(for: item.state) }) {
-                return item.state.leftAlert.map { SessionAlert(item, $0, cue: cue, left: CueLeft(stopOf: item.state)) }
+                known[item.id] != item.state.stateSince || (cue.tier(of: item.state) != .yours && justHanded.contains { $0.holds(for: item.state) }) {
+                return SessionAlert(item, item.state.leftAlert, cue: cue, left: CueLeft(stopOf: item.state))
             }
             var kind = item.state.stateSince >= active ? item.state.alert(since: previous) : nil
             let settled = item.state.state == .known(.settled)

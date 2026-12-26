@@ -38,7 +38,7 @@ extension CueStore {
     }
     let now = stamp
     if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.spoken.contains(mode) {
-      // 只记他自己说的（没有来源）：Cue 的、别的会话问的不算他说过话，问一句不让一条事已交走的会话自成一件事（`departure`）
+      // 只记他自己说的（没有来源）：Cue 的话不让一条事已交走的会话自成一件事（`departure`）
       if origin == nil { try putMark(.spokenTo(session), at: now) }
       if mode == .send || mode == .command { card = try taskForWaking(session, at: now) }
     }

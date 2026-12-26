@@ -42,29 +42,6 @@ extension SessionSleepTests {
     await executor.stop()
   }
 
-  /// 交走之后别的会话问原会话一句（`cuepad ask`，来源是发问的那条会话）：不算他说过话，不写记号、不建任务；它答完照旧随任务休眠。
-  /// 写成"不是 Cue 的话就记他说过"，问一句就让它自成一件事：同次建一件空任务，答完也不休眠。
-  @Test func 交走之后同伴问原会话_不算他说过话_不建任务_答完照旧休眠() async throws {
-    let recorder = try await store.runtimeRecorder(on: "mac")
-    let task = try await store.createTask("修登录")
-    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
-    try await store.bindSession("x", to: task.id)
-    try await store.bindSession("y", to: task.id)
-    await nextMillisecond()
-
-    let asked = try await store.seedAsked("日志放哪了？", to: "x", on: "mac", from: "y")
-    #expect(try await store.sessionOwners(["x"])["x"] == nil, "同伴问一句就给它建了一件")
-    #expect(try await store.deliveryRequest(asked)?.cardID == nil)
-    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: asked, cue: false))
-    try await recorder.update(sessionID: "x", state: .settled)
-    #expect(try await store.sessionState("x")?.askedBy == "y")
-    #expect(try await store.sessionOwners(["x"])["x"] == nil, "答完它有了自己的一件")
-    let executor = executor(ending: recorder)
-    try await executor.start()
-    _ = try await eventually(store, { try $0.sessionState("x")?.state }) { $0 == .known(.ended) }
-    await executor.stop()
-  }
-
   /// 删掉、归档同交走：之后他又对它说话，它自成一件事，看板上有它的那件，答完不休眠；那件删掉的、归档的不重开。
   @Test(arguments: ["trash", "archive"])
   func 事删掉或归档之后他又对原会话说话_自成一件事_答完不休眠(how: String) async throws {
