@@ -79,7 +79,8 @@ extension CueStore {
   }
 }
 
-/// 一次叫人，记在那句投送的来源里（`DeliveryOrigin.call`），存成 `<ticket>:<stop>:<caller>`。
+/// 一次叫人，记在那句投送的来源里（`DeliveryOrigin.call`），存成 `<ticket>::<stop>:<caller>`。
+/// 第二格空着：头一个带 `@` 的测试版在那里记过东西、只认四格，少写一格，还没更新的 Mac 就把这句当成他说的。
 public struct CallOrigin: Hashable, Sendable {
   /// 叫它来的那条会话
   public var caller: String
@@ -91,13 +92,13 @@ public struct CallOrigin: Hashable, Sendable {
   init(caller: String, ticket: UUID) { (self.caller, self.ticket) = (caller, ticket) }
 
   init?(_ stored: Substring) {
-    let parts = stored.split(separator: ":", omittingEmptySubsequences: false)
-    guard parts.count > 2, let ticket = UUID(uuidString: String(parts[0])), let caller = parts.last, !caller.isEmpty else { return nil }
-    self.init(caller: String(caller), ticket: ticket)
-    stop = CallStop(parts[parts.count - 2])
+    let parts = stored.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
+    guard parts.count == 4, let ticket = UUID(uuidString: String(parts[0])), !parts[3].isEmpty else { return nil }
+    self.init(caller: String(parts[3]), ticket: ticket)
+    stop = CallStop(parts[2])
   }
 
-  var stored: String { "\(ticket.uuidString.lowercased()):\(stop?.stored ?? ""):\(caller)" }
+  var stored: String { "\(ticket.uuidString.lowercased())::\(stop?.stored ?? ""):\(caller)" }
 }
 
 /// 一次叫人停在哪：帮手照着它做的那一段到头（`concludeCall`）、或他停下（`cutCalls`）的那一刻记下，之后帮手再做什么、他再进去聊什么都不改它。
