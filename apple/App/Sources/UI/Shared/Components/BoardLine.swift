@@ -25,7 +25,7 @@ struct BoardLine: View {
                 .padding(.vertical, Spacing.tight)
             } else {
                 name.layoutPriority(1)
-                FlooredWidth(floor: 80) { word }
+                FlooredWidth { word }
                 Spacer(minLength: Spacing.tight)
                 clock
             }

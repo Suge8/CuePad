@@ -178,7 +178,7 @@ private struct CueNoteLine: View {
 struct NoteName: View {
     let text: String
 
-    var body: some View { FlooredWidth(floor: 80) { Text(verbatim: text).truncationMode(.middle) } }
+    var body: some View { FlooredWidth { Text(verbatim: text).truncationMode(.middle) } }
 }
 
 /// 轨上的一行（动静、Cue 经手的那几处）：图形是轨上的节点，后面一行字，名字（找它的锚）在前、发生了什么在后；行本身在触屏上够一指高。

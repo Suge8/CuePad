@@ -9,7 +9,7 @@
   拿默认库拍，同一份代码两边都拍得出差别。要演示数据就带 -CuePadDemo YES。
   对照图在本检出的 apple/.derived/shot-ab/<画面名>.png：手机左改前、右改后，Mac 与 iPad 上改前、下改后（并排太宽，手机上看不清）。
   发送经 PATH 里的 cuepad（cuepad show，发到哪个会话由它按环境认）；没有 cuepad 的机器只出对照图、说明没发。
-  哪一边拍不出的画面（旧检出还没有这个画面、构建失败）列出来、以 1 退出，其余照发；各自的完整输出在 apple/.derived/shot-ab/<旧|新>.log。
+  哪一边拍不出的画面（旧检出还没有这个画面、构建失败）列出来、以 1 退出，其余照发；各自的完整输出在 apple/.derived/shot-ab/<改前|改后>.log。
 """
 import os
 import shutil

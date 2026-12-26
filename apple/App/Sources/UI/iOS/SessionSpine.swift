@@ -141,7 +141,7 @@ struct SessionSpine: View {
             if twoLines {
                 VStack(alignment: .leading, spacing: Spacing.hair) { name; said }
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) { name.layoutPriority(1); FlooredWidth(floor: 80) { said } }
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) { name.layoutPriority(1); FlooredWidth { said } }
             }
         }
         .lineLimit(1)
