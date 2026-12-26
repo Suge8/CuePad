@@ -14,6 +14,15 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
   /// 交出后收没收下只看会话文件里有没有这句话（App 的 `DeliveryConfirmation`，重开后接着核对也按它）：Pi 的回执先于写会话文件。
   public var confirmsFromHistory: Bool { self == .pi }
 
+  /// 一步开跑就写进自己的会话记录：在跑的那一步，过程里列得出来。Codex、OpenCode 跑完一步才写，Antigravity 的一轮做完才进库。
+  /// 跟着各家的读法（CueBridge 里各家的 `…History`）变，对不上时在跑的那一步要么说两遍、要么哪里都没有（`RealLiveAgentTests` 拿真 Agent 对）
+  public var listsRunningSteps: Bool {
+    switch self {
+    case .pi, .claudeCode, .grok, .dsh: true
+    case .codex, .opencode, .agy: false
+    }
+  }
+
   public var name: String {
     switch self {
     case .pi: "Pi"

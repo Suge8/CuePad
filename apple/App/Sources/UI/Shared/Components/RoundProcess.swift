@@ -176,6 +176,11 @@ final class RoundFolds {
             if open != preset { self.flipped.formUnion(keys) } else { self.flipped.subtract(keys) }
         }
     }
+
+    func unfolded(_ tools: ChatMessage.Tools?) -> Bool {
+        let round = Chat.keys(tools)
+        return !round.isEmpty && open(round).wrappedValue
+    }
 }
 
 extension EnvironmentValues {
