@@ -68,7 +68,7 @@ struct PreviewReplyBar: View {
                 .disabled(empty)
                 .accessibilityLabel("发送")
         }
-        .padding(.leading, Spacing.block).padding(.trailing, Spacing.item).frame(minHeight: ComposerMetrics.slot)
+        .padding(.leading, Spacing.block).padding(.trailing, Spacing.item).frame(minHeight: ComposerMetrics.slot).fieldArea()
     }
 
     private var text: String { draft.text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -99,7 +99,7 @@ private struct PreviewNoteField: View {
                 .buttonStyle(PressStyle(.button))
                 .accessibilityLabel("记下")
         }
-        .padding(.leading, Spacing.block).padding(.trailing, Spacing.item).frame(minHeight: ComposerMetrics.slot)
+        .padding(.leading, Spacing.block).padding(.trailing, Spacing.item).frame(minHeight: ComposerMetrics.slot).fieldArea()
         .onAppear { focused = true }
         .onChange(of: focused) { if !focused { done() } }
         .onDisappear { keep(text) }

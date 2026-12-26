@@ -21,6 +21,7 @@ struct CueListPanel<Rows: View, Field: View, Empty: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             field
                 .padding(.horizontal, Spacing.block)
+                .fieldArea()
                 .containerShape(.rect(cornerRadius: Radius.field))
                 .glass(in: .rect(cornerRadius: Radius.field))
                 .padding(.horizontal, Spacing.block)

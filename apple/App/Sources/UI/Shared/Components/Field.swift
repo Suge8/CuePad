@@ -26,3 +26,94 @@ extension View {
     /// SwiftUI 按环境里的 tint 画它们，根上那个是墨色（`withPalette`）：选中的字是灰的，看着像没拿到键盘。
     func textTint() -> some View { tint(.accentColor) }
 }
+
+extension View {
+    /// 看上去是一个输入框的整块都点得进：里面的文字区只有字那么高，挂在画出外形的那一处（底、玻璃、一行的框），四周留的空与图标旁的空处都算它的。
+    /// 点落在空处时光标到离得最近的字、按住拖着选字，指针同在字上；前面的按钮照常先接；只是摆着看的图标与字要自己放过点按（`allowsHitTesting(false)`），Mac 上它们会把这一下吃掉。
+    func fieldArea(enabled: Bool = true) -> some View {
+        background {
+            if enabled {
+                FieldArea()
+                    #if os(macOS)
+                    .pointerStyle(.horizontalText)
+                    #endif
+                    .readerHidden(true)
+            }
+        }
+    }
+
+    #if os(iOS)
+    /// 系统表单里独占一行的输入框：表单给行留的边距点不中，由这里自己留、算进输入框。
+    func fieldRow() -> some View {
+        padding(.horizontal, Spacing.block).padding(.vertical, Spacing.group).frame(minHeight: 52)
+            .fieldArea()
+            .listRowInsets(EdgeInsets())
+    }
+    #endif
+}
+
+#if os(macOS)
+private struct FieldArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> Area { Area() }
+    func updateNSView(_ area: Area, context: Context) {}
+
+    /// 不把点按直接交给文字区：落在它框上面、下面的点，AppKit 不看横向的位置，一律当成最前、最后。
+    final class Area: NSView {
+        private var anchor = 0
+
+        override func mouseDown(with event: NSEvent) {
+            guard let input = inputAbove else { return }
+            if input.editor == nil || window?.firstResponder !== input.editor { window?.makeFirstResponder(input) }
+            guard let editor = input.editor, editor.isEditable else { return }
+            if editor.hasMarkedText() {
+                editor.unmarkText()
+                editor.inputContext?.discardMarkedText()
+            }
+            anchor = editor.nearestIndex(to: event)
+            editor.setSelectedRange(NSRange(location: anchor, length: 0))
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let editor = inputAbove?.editor, editor.isEditable else { return }
+            let index = editor.nearestIndex(to: event)
+            editor.setSelectedRange(NSRange(location: min(anchor, index), length: abs(index - anchor)))
+        }
+    }
+}
+
+private extension NSView {
+    var isInput: Bool { self is NSTextField || self is NSTextView }
+    var editor: NSTextView? { self as? NSTextView ?? (self as? NSTextField)?.currentEditor() as? NSTextView }
+}
+
+private extension NSTextView {
+    func nearestIndex(to event: NSEvent) -> Int {
+        let point = convert(event.locationInWindow, from: nil), shown = visibleRect.insetBy(dx: 1, dy: 1)
+        return characterIndexForInsertion(at: NSPoint(x: min(max(point.x, shown.minX), shown.maxX), y: min(max(point.y, shown.minY), shown.maxY)))
+    }
+}
+#else
+private struct FieldArea: UIViewRepresentable {
+    func makeUIView(context: Context) -> Area { Area() }
+    func updateUIView(_ area: Area, context: Context) {}
+
+    final class Area: UIView {
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { super.hitTest(point, with: event) == nil ? nil : inputAbove }
+    }
+}
+
+private extension UIView {
+    var isInput: Bool { self is UITextField || self is UITextView }
+}
+#endif
+
+private extension PlatformView {
+    /// 底紧挨着画在内容后面：照画的先后，自己之后的头一个输入框就是它垫着的那个。不按位置找：收着的搜索面板一直留在窗口里，会和别的输入框叠在同一处。
+    var inputAbove: PlatformView? {
+        sequence(first: self, next: \.superview).lazy.compactMap { view in
+            view.superview?.subviews.drop { $0 !== view }.dropFirst().lazy.compactMap(\.input).first
+        }.first
+    }
+
+    var input: PlatformView? { isInput ? self : subviews.lazy.compactMap(\.input).first }
+}

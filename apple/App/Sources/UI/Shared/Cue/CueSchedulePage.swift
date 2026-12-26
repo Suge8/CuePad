@@ -42,7 +42,7 @@ struct CueSchedulePage: View {
                     .padding(.top, Spacing.group)
             }
             HStack(spacing: Spacing.item) {
-                Image(.add).font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true)
+                Image(.add).font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true).allowsHitTesting(false)
                 Field("到时候做什么", text: $text).textFieldStyle(.plain).font(Typography.body)
                     .focused($adding)
                     .onSubmit(add)

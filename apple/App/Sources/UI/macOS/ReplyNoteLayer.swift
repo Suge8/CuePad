@@ -128,7 +128,7 @@ private struct NoteEditor: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            Image(.annotate).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true)
+            Image(.annotate).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true).allowsHitTesting(false)
             Field("写批注", text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(Typography.secondary).foregroundStyle(palette.ink)
@@ -138,6 +138,7 @@ private struct NoteEditor: View {
         }
         .padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.group)
         .frame(width: Self.width, alignment: .leading)
+        .fieldArea()
         .glass(in: Self.shape)
         .resignsFocusOnOutsideClick(focused)
         .onExitCommand { settle(note.note.isEmpty ? nil : note.note) }

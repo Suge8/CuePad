@@ -136,13 +136,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
         }
         .environment(\.bareChips, true)
         .overlay(alignment: .bottomTrailing) { if !shrunk { sendSlot } }
-        .background {
-            if !focused, !yielded {
-                Color.clear.contentShape(.rect(cornerRadius: Radius.field))
-                    .onTapGesture { focus.wrappedValue = true }
-                    .readerHidden(true)
-            }
-        }
+        .fieldArea(enabled: !yielded)
         .frame(maxWidth: shrunk ? Self.compactWidth : .infinity, alignment: .leading)
         .mask { RoundedRectangle(cornerRadius: Radius.field).padding(.top, -Self.overhang) }
         .rowContainer(.rect(cornerRadius: Radius.field))
