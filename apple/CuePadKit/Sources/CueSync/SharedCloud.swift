@@ -185,7 +185,7 @@ struct SharedCloud: SyncCloud {
       do {
         try db.run("DELETE FROM records")
         try db.run("DELETE FROM diagnostics")
-        try db.run("DELETE FROM meta WHERE key IN ('relaySecret', 'born')")
+        try db.run("DELETE FROM meta WHERE key = 'born'")
         try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('gone', 1.0)")
         try db.run("COMMIT")
       } catch {

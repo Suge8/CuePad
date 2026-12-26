@@ -72,9 +72,12 @@ extension AppServices {
         await cueActivity?.invalidate(reason: "eraseAllData").value
         #endif
         switch scope {
-        case .withCloud: try await sync?.eraseEverything()
+        case .withCloud:
+            // 别的设备当场来拉、停下问你；没删完的也按：可能已经删了一部分
+            defer { relay?.ring() }
+            try await sync?.eraseEverything()
         case .notSyncing: try await store.eraseContents()
-        case .accountSwitched: try await syncing.resolve(.eraseLocal)
+        case .accountSwitched: try await settle(.eraseLocal)
         }
         settings.forgetDrafts()
         do { try eraseLogs() } catch { throw EraseInterrupted(reached: .library, underlying: error) }

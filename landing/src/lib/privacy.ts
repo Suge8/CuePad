@@ -58,7 +58,7 @@ export const privacy: Record<Lang, Privacy> = {
 			{
 				title: '导出、删除与卸载',
 				body: [
-					`设置 › 我的数据 ›"导出…"把全部内容写成普通文件夹（每个项目一个文件夹，任务与灵感是 Markdown，附件是原文件）；"删除…"删掉这台设备上的资料库、附件与日志，同步开着时连你 iCloud 里 CuePad 的全部记录一起删。在 Mac 上卸载用设置 › 这台 Mac ›"移除 CuePad 装的东西"，它移除 cuepad 命令和登录项；技能与规则的整理结果是你的文件，留着，手动撤掉的办法见<a href="${yourData.zh}">你的数据</a>。`,
+					`设置 › 我的数据 ›"导出…"把全部内容写成普通文件夹（每个项目一个文件夹，任务与灵感是 Markdown，附件是原文件）；"删除…"删掉这台设备上的资料库、附件与日志，同步开着时连你 iCloud 里 CuePad 的全部记录一起删，只留下几台设备互相认出的那把密钥（一串随机数，不含你的内容）。在 Mac 上卸载用设置 › 这台 Mac ›"移除 CuePad 装的东西"，它移除 cuepad 命令和登录项；技能与规则的整理结果是你的文件，留着，手动撤掉的办法见<a href="${yourData.zh}">你的数据</a>。`,
 					'不想让手机遥控 Mac，在 Mac 的设置里关掉"允许手机遥控"：之后手机和 iPad 只能看，不能让这台 Mac 做事。'
 				]
 			},
@@ -124,7 +124,7 @@ export const privacy: Record<Lang, Privacy> = {
 			{
 				title: 'Export, delete and uninstall',
 				body: [
-					`Settings › My data › “Export…” writes everything to a plain folder (a folder per project, tasks and ideas as Markdown, attachments as the original files). “Delete…” removes the library, attachments and logs on this device and, while sync is on, every CuePad record in your iCloud. To uninstall on the Mac, use Settings › This Mac › “Remove what CuePad installed”, which removes the cuepad command and the login item. A skills-and-rules tidy is your files and stays; how to undo it by hand is in <a href="${yourData.en}">Your data</a>.`,
+					`Settings › My data › “Export…” writes everything to a plain folder (a folder per project, tasks and ideas as Markdown, attachments as the original files). “Delete…” removes the library, attachments and logs on this device and, while sync is on, every CuePad record in your iCloud, except the key your devices use to find each other (a random number with none of your content in it). To uninstall on the Mac, use Settings › This Mac › “Remove what CuePad installed”, which removes the cuepad command and the login item. A skills-and-rules tidy is your files and stays; how to undo it by hand is in <a href="${yourData.en}">Your data</a>.`,
 					'To stop your phone from driving your Mac, turn off “Allow remote control” in the Mac’s settings. Your iPhone and iPad can then look, but not make that Mac do anything.'
 				]
 			},
