@@ -42,25 +42,24 @@ struct AnswerMovedTests {
         #expect(try await store.deliveryRequests(toSession: "s1").map(\.answer) == [Answer(promptID: "perm-2", value: .option("拒绝"), question: second.text)])
     }
 
-    @Test func 回复框答的时候问题刚换_这句没发出_留在框里_告知现在的这一问() async throws {
+    @Test func 回复框答的时候问题刚换_这句没发出_留在框里_仍算答原来那一问() async throws {
         let recorder = try await rig.runtimeRecorder(on: "mac")
         let named = Question(promptID: "name-1", kind: .text, text: "新分支叫什么？")
         let next = Question(promptID: "name-2", kind: .text, text: "要推到哪个远端？")
         try await recorder.update(sessionID: "s", state: .waitingForUser, title: "rename", question: named)
         let session = try #require(try await store.allSessionStates().first)
         let box = services.settings.replyDraftBinding(for: session.id)
-        box.wrappedValue = ComposerDraft(text: "feature/login")
+        box.wrappedValue = ComposerDraft(text: "feature/login", answer: DraftAnswer(prompt: "name-1"))
         let workspace = Workspace(services: services)
         try await recorder.update(sessionID: "s", state: .waitingForUser, question: next)
 
-        var moved: Question??
-        await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "name-1") { moved = .some($0) }, from: box).value
-        #expect(moved == .some(next))
+        await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "name-1"), from: box).value
         #expect(box.wrappedValue.text == "feature/login")
+        #expect(box.wrappedValue.answer.prompt == "name-1", "退回来的仍算答原来那一问的")
         #expect(workspace.notice == nil)
         #expect(try await store.deliveryRequests(toSession: "s").isEmpty)
 
-        await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "name-2") { _ in Issue.record("问的没换") }, from: box).value
+        await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "name-2"), from: box).value
         #expect(try await store.deliveryRequests(toSession: "s").map(\.answer) == [Answer(promptID: "name-2", value: .text("feature/login"), question: next.text)])
     }
 }

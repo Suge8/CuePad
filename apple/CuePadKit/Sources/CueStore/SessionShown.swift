@@ -32,6 +32,14 @@ public struct SessionShown: Hashable, Sendable {
     case interrupted
     case unknown
     case offline(mac: String)
+
+    /// 它的 Mac 没了音信，说不准它此刻在做什么。
+    public var unsure: Bool {
+      switch self {
+      case .unknown, .offline: true
+      default: false
+      }
+    }
   }
 
   public let status: Status
@@ -89,7 +97,7 @@ extension SessionShown {
     let yours = session.asksYou(duty) || session.awaitsReply(duty), state = yours ? session.state : session.runtimeState
     let own = SessionClock.reading(state, stateSince: session.stateSince, busySince: session.busySince)
     let busy = state.isWorking || state == .known(.waitingForUser)
-    var reported = Self.status(of: state, failure: session.failure?.known)
+    var reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, failure: session.failure?.known)
     if state.known == nil, let mac = session.macOff(at: moment) { reported = .offline(mac: mac) }
     let asked = state.known != nil && session.waitsForCue(duty) ? Status.cueAsking : reported
     let unseenFailure = DeliveryShown.phase(of: talk.failed, for: session, seen: marks?.seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
@@ -149,11 +157,19 @@ extension SessionState {
   /// 停下来问的这一句在等 Cue 答（`CueDuty.answers`）。
   public func waitsForCue(_ cue: CueDuty?) -> Bool { answerableQuestion != nil && cue?.answers(self) == true }
 
-  /// 停下来问你：不等 Cue 答的都是问你。只看它停在哪、归谁，不看它的 Mac 在不在：睡着了还是你的事，等它醒来才答得出去（`macOff`）。
-  public func asksYou(_ cue: CueDuty?) -> Bool { state == .known(.waitingForUser) && !waitsForCue(cue) }
+  /// 停下来问你：不等 Cue 答的都是问你，事已收尾、它要走了的不算（`leaving`）。只看它停在哪、归谁，不看它的 Mac 在不在：
+  /// 睡着了还是你的事，等它醒来才答得出去（`macOff`）。
+  public func asksYou(_ cue: CueDuty?) -> Bool { state == .known(.waitingForUser) && !leaving && !waitsForCue(cue) }
 
   /// 停下来留给你的（歇下的、出错的、被打断的；`CueTally.replies`）：启用了 Cue 才有。同样不看它的 Mac 在不在。
-  public func awaitsReply(_ cue: CueDuty?) -> Bool { state.known.map(Self.leftStops.contains) == true && cue?.leftToYou(self) == true }
+  public func awaitsReply(_ cue: CueDuty?) -> Bool { state.known.map(Self.leftStops.contains) == true && !leaving && cue?.leftToYou(self) == true }
+
+  /// 它的 Mac 没了音信之后的样子（在线记录到期）：灵动岛按它算到点变成什么，和到点重读是同一个推导。
+  public var lapsed: SessionState {
+    var session = self
+    session.runtimeUntil = nil
+    return session
+  }
 
   /// 送到了的话（与斜杠命令）什么时候算了结，只有这一处：会话在干活、送到之后状态变过、这句话写下之后答过一轮、
   /// 这句话开的那一轮已经开始了（送达记在这一轮跑完之后也算：OpenCode 的模板命令、Claude Code 等一轮做完才确认收下）；

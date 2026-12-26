@@ -107,10 +107,10 @@ final class AppSettings {
     /// 只读答的是哪一问、选好了哪几项：读整份草稿的话，每打一个字都跟着重算。
     func draftAnswer(for session: UUID) -> DraftAnswer { slot(session).answer }
 
-    func setDraftAnswer(_ answer: DraftAnswer, for session: UUID) {
+    func pick(_ picked: DraftAnswer.Picked, for session: UUID) {
         let slot = slot(session)
-        guard slot.answer != answer else { return }
-        slot.answer = answer
+        guard slot.answer.picked != picked else { return }
+        slot.answer.picked = picked
         saveDraftsSoon()
     }
 
@@ -124,11 +124,13 @@ final class AppSettings {
     }
 
     func setReplyDraft(_ draft: ComposerDraft, for session: UUID) {
-        var rest = draft
+        var rest = draft, answer = draft.answer
         rest.notes = []
         rest.answer = DraftAnswer()
-        slot(session).draft = rest
-        setDraftAnswer(draft.answer, for: session)
+        if draft.wordless { answer.prompt = nil }
+        let slot = slot(session)
+        slot.draft = rest
+        if slot.answer != answer { slot.answer = answer }
         setReplyNotes(draft.notes, for: session)
     }
 
@@ -281,7 +283,7 @@ private final class ReplyDraftSlot {
     }
 
     var saved: SavedDraft? {
-        draft.text.allSatisfy(\.isWhitespace) && notes.isEmpty && answer.picks?.isEmpty != false
+        draft.wordless && notes.isEmpty && answer.picked?.picks.isEmpty != false
             ? nil : SavedDraft(text: draft.text, notes: notes, answer: answer)
     }
 }

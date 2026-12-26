@@ -90,7 +90,7 @@ extension CueStore {
   }
 
   private func listItems(_ states: [SessionState]) throws -> [SessionListItem] {
-    let ids = states.map(\.sessionID)
+    let states = try markLeaving(states), ids = states.map(\.sessionID)
     let projects = Dictionary(uniqueKeysWithValues: try self.projects().map { ($0.id, $0) })
     let deliveries = try latestDeliveries(to: ids)
     let renames = try latestRenames(to: ids)
@@ -118,12 +118,21 @@ extension CueStore {
     let asking = try narrow(.piSessionStates, column: "state", candidates: "state = '\(waiting)'", to: { $0 == waiting }) { rows in
       try sessions(rows).filter { $0.asksYou(cue) }
     }
-    return try stillNeeded(asking).sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
+    return try markLeaving(asking).filter { $0.asksYou(cue) }.sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
   }
 
-  /// 正在结束的，与手上的事都收尾了、要随任务休眠的（`need`）不再等他：它的 Mac 睡着、还没来得及请它休眠时，他点完成的那件也当场走开。
-  private func stillNeeded(_ sessions: [SessionState]) throws -> [SessionState] {
-    try notEnding(sessions).filter { try need(of: $0) != .sleep }
+  /// 停着的几条里，正在结束的、手上的事都收尾了要随任务休眠的（`need`）盖上 `leaving`：它的 Mac 睡着、还没来得及请它休眠时，
+  /// 他点完成的那件也当场走开。几件等你、每一行写什么都读盖过的，两边对得上。
+  private func markLeaving(_ sessions: [SessionState]) throws -> [SessionState] {
+    let stopped = sessions.filter { $0.state.known?.isStopped == true }
+    guard !stopped.isEmpty else { return sessions }
+    let staying = Set(try notEnding(stopped).map(\.sessionID)), kept = try openWork(of: stopped.map(\.sessionID)).keeping
+    let leaving = Set(try stopped.filter { try !staying.contains($0.sessionID) || (!kept.contains($0.sessionID) && need(of: $0) == .sleep) }.map(\.sessionID))
+    return leaving.isEmpty ? sessions : sessions.map { session in
+      var session = session
+      session.leaving = leaving.contains(session.sessionID)
+      return session
+    }
   }
 
   func notEnding(_ sessions: [SessionState]) throws -> [SessionState] {
@@ -143,7 +152,8 @@ extension CueStore {
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
     let said = try latestDeliveries(to: left.map(\.sessionID))
     // 他回过话没有看此刻这一停：同伴问的那句早于同伴那一轮的歇下。先后看他眼里那一停（`yourStop`）
-    return try stillNeeded(left).filter { session in
+    return try markLeaving(left).filter { session in
+      guard session.awaitsReply(cue) else { return false }
       guard let request = said[session.sessionID] else { return true }
       return request.createdAt <= session.stateSince || request.status == .known(.failed)
     }

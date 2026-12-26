@@ -26,21 +26,21 @@ struct SessionDock: View {
     /// 答过了的不算；没送到的那次选的接着用。
     private var picks: [String] {
         guard let question = session.answerableQuestion, !services.hasAnswered(session) else { return [] }
-        let written = services.settings.draftAnswer(for: session.id)
-        if written.prompt == question.promptID, let picks = written.picks { return picks }
+        if let picked = services.settings.draftAnswer(for: session.id).picked, picked.prompt == question.promptID { return picked.picks }
         guard case .options(let said)? = services.sessionFeed.answer(to: session)?.answer?.value else { return [] }
         return said.filter(question.options.contains)
     }
 
-    private func pick(_ picks: [String]) {
-        services.settings.setDraftAnswer(DraftAnswer(prompt: session.answerableQuestion?.promptID, picks: picks), for: session.id)
+    private func pick(_ question: Question, _ picks: [String]) {
+        let said = question.choices.filter { picks.contains($0.pick) }.map(\.label).formatted(.list(type: .and, width: .narrow))
+        services.settings.pick(DraftAnswer.Picked(prompt: question.promptID, picks: picks, said: said), for: session.id)
     }
 
     var body: some View {
         let deliveries = digest?.deliveries ?? [], messages = digest?.messages ?? [], speech = services.speech
         let endIssue = MacDelivery.endProgress(deliveries, at: speech), config = digest?.config(at: speech)
         VStack(spacing: 0) {
-            QuestionDock(session: session, answered: $answered, picks: Binding(get: { picks }, set: pick)) { submits += 1 }
+            QuestionDock(session: session, answered: $answered, picks: picks, pick: pick) { submits += 1 }
             FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
             DockedCard(endIssue?.unconfirmedReason) { reason in
                 Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)"), docked: true) { recoverEnd }

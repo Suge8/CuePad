@@ -7,6 +7,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var bootID: String?
   public internal(set) var runtimeUntil: Date?
   public internal(set) var offlineMac: String?
+  /// 停着，可他不用再管它：正在结束，或手上的事都收尾了、要随任务休眠。读会话那一行时盖上（`CueStore.markLeaving`）。
+  public internal(set) var leaving = false
   /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
   public internal(set) var remoteOffMac: String?
   /// 这一轮是别的会话问出来的（`cuepad ask`）：发问的会话。由开这一轮的那条投送的来源认（`CueStore.runtimeProjection` 盖上），收起了的会话不认。

@@ -19,11 +19,10 @@ extension Workspace {
     }
 
     /// 回复框里的答案答的是哪一问（`promptID`），连同在卡上选好的（`picks`）；会话问的已经换了，这句不发、退回框里，
-    /// `moved` 拿到现在的这一问（没在问是 nil）。
+    /// 仍算答那一问的（`DraftAnswer`），回复框自己看得出对不上。
     struct Answering {
         let promptID: String?
         var picks: [String] = []
-        let moved: (Question?) -> Void
     }
 
     @discardableResult
@@ -103,7 +102,7 @@ extension Workspace {
             } catch {
                 restore(sent)
                 launching.release(id)
-                if case CueStoreError.questionChanged(_, let now) = error, let answering { answering.moved(now) } else { fail(error) }
+                if case CueStoreError.questionChanged = error, answering != nil {} else { fail(error) }
             }
         }
     }
@@ -164,7 +163,8 @@ extension ComposerDraft {
         merged.attachments += later.attachments.filter { outbox in !attachments.contains { $0.card == outbox.card && $0.content == outbox.content } }
         merged.notes += later.notes.filter { note in !notes.contains { $0.id == note.id } }
         merged.importing = later.importing
-        if later.answer != kept.answer { merged.answer = later.answer }
+        if wordless { merged.answer.prompt = later.answer.prompt }
+        merged.answer.picked = later.answer.picked ?? answer.picked
         return merged
     }
 }

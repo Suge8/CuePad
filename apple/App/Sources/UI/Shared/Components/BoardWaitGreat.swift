@@ -17,8 +17,8 @@ struct BoardWaitGreat: View {
 
     /// 底下那颗：它的 Mac 没开时回答发不出去，先写好；写好了的等它醒来，醒了就去发。
     private var step: (title: LocalizedStringResource, icon: Icon?, kind: ControlButtonStyle.Kind) {
-        guard ask.session.state == .known(.waitingForUser) else { return ("去看看", nil, .primary) }
-        let written = workspace.services.settings.draftPreview(for: ask.session.id) != nil
+        guard let question = ask.session.answerableQuestion else { return ("去看看", nil, .primary) }
+        let written = workspace.services.settings.draftAnswer(for: ask.session.id).answers(question)
         guard MacUnreachable(ask.session, at: workspace.services.speech) != nil else { return (written ? "去发送" : "去回答", nil, .primary) }
         return (written ? "回答写好了" : "先写好回答", .mac, written ? .secondary : .primary)
     }

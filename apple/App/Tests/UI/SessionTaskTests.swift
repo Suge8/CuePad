@@ -271,7 +271,7 @@ struct SessionTaskTests {
         let box = services.settings.replyDraftBinding(for: session.id)
         box.wrappedValue = ComposerDraft(text: text)
         if let promptID {
-            await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: promptID) { _ in Issue.record("问的没换") }, from: box).value
+            await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: promptID), from: box).value
         } else {
             await workspace.speak(to: .session(session, mode: .send), from: box) { $0.text }.value
         }

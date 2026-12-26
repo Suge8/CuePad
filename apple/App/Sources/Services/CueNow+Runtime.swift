@@ -88,7 +88,7 @@ nonisolated struct RuntimeTimeline {
         tally.asks = waiting.count { !$0.asking.isEmpty }
         tally.reply = waiting.count - tally.asks
         advancing = source.advancing.count
-        let held = Set(waiting.map(\.id)), yours = Set(waiting.flatMap(\.sessions).map(\.sessionID))
+        let held = Set(waiting.map(\.id))
         subagents = 0
         agentCount = CueAgents.count(in: source.works)
         let counted = Dictionary(uniqueKeysWithValues: CueAgents.sessions(in: source.works).map { ($0.sessionID, $0) })
@@ -107,7 +107,8 @@ nonisolated struct RuntimeTimeline {
                 if let due = Speech.deadline(request, at: moment) { events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1)) }
             }
             for session in states {
-                let status = SessionShown(session).status
+                // 停下来等你的到期了也不变，在跑的没了音信：到点变成什么与到点重读是同一个推导
+                let status = SessionShown(session, cue: digest.duty).status, lost = SessionShown(session.lapsed, cue: digest.duty).status.unsure
                 let delegating = status == .working(.delegating) ? 1 : 0
                 let running = if case .working = status { 1 - delegating } else { 0 }
                 let agents = session.runtimeSubagents.count(where: \.isRunning)
@@ -123,19 +124,14 @@ nonisolated struct RuntimeTimeline {
                 entry.delegating += delegating
                 entry.agents += agents
                 if running > 0 { entry.began = max(entry.began ?? .distantPast, session.busySince ?? session.stateSince) }
-                // 停下来等你的不算没了音信：它停在哪是清楚的，到期了也不变（子代理还在跑的，到期少算它们）
-                let stopped = yours.contains(session.sessionID)
-                switch status {
-                case .unknown, .offline: entry.unknown += stopped ? 0 : 1
-                default: break
-                }
-                if let due = session.runtimeUntil, !stopped || agents > 0 {
+                if status.unsure { entry.unknown += 1 }
+                if let due = session.runtimeUntil, lost || agents > 0 {
                     let runningSince = running > 0 ? session.busySince ?? session.stateSince : nil
                     let delegatingSince = delegating > 0 ? session.stateSince : nil
                     entry.runningSince = [entry.runningSince, runningSince].compactMap { $0 }.min()
                     entry.delegatingSince = [entry.delegatingSince, delegatingSince].compactMap { $0 }.min()
                     events[due, default: []].append(Removal(
-                        work: index, running: running, delegating: delegating, agents: agents, unknown: 1,
+                        work: index, running: running, delegating: delegating, agents: agents, unknown: lost ? 1 : 0,
                         startedRunning: runningSince, startedDelegating: delegatingSince, expiredSessions: added ? [ref] : []))
                 }
             }

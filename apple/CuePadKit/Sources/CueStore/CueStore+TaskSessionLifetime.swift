@@ -52,9 +52,8 @@ extension CueStore {
   }
 
   func need(of session: SessionState) throws -> SessionNeed {
-    let id = session.sessionID
-    let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
-    if try open.count > launchingLeaves(open).count { return .keep }
+    let id = session.sessionID, work = try openWork(of: [id])
+    if work.keeping.contains(id) { return .keep }
     let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0) }
     if let owner, owner.piSessionID == nil, try db.first("SELECT 1 FROM cards WHERE id = ? AND \(Self.taskOpen)", [owner.id], { _ in true }) != nil,
@@ -73,9 +72,18 @@ extension CueStore {
     case nil, .unbound:
       if departure != nil, try !inUse(session) { return .sleep }
       // 只在 `tidyTasks` 不会收的时候补，否则两边来回：没别的没做完的事挂着它（正在开新会话的也算），且它自成一件事
-      return try open.isEmpty && db.first("SELECT \(Self.sessionOwnsItself("?1"))", [id]) { $0.int(0) == 1 } == true ? .fill : .wait
+      return try work.any.isEmpty && db.first("SELECT \(Self.sessionOwnsItself("?1"))", [id]) { $0.int(0) == 1 } == true ? .fill : .wait
     case .done, .away: return try busy(session) ? .wait : .sleep
     }
+  }
+
+  /// 这几条会话里手上有没做完的事的（`any`），与要为它留着的（`keeping`：正另开会话去做的那件马上离开，不算）。
+  func openWork(of sessions: [String]) throws -> (any: Set<String>, keeping: Set<String>) {
+    let open = try db.query(
+      "SELECT piSessionID, id FROM cards WHERE piSessionID IN (SELECT value FROM json_each(?)) AND \(Self.taskOpen)", [JSONColumn.encode(sessions)]
+    ) { (session: $0.text(0), card: $0.uuid(1)) }
+    let launching = try launchingLeaves(open.map(\.card))
+    return (Set(open.map(\.session)), Set(open.filter { !launching.contains($0.card) }.map(\.session)))
   }
 
   /// 手上没有没做完的事时，最近离开它的那件是怎么离开的（`latestDeparture`）；从没挂过任务的为 nil。空任务只在会话自成一件事

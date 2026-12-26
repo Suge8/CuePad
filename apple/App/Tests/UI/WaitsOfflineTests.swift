@@ -1,6 +1,7 @@
 import CueStore
 import CueTestSupport
 import Foundation
+import SwiftUI
 import Testing
 @testable import CuePad
 
@@ -13,8 +14,12 @@ struct WaitsOfflineTests {
     /// 各处写着几件等你：看板、会话条与手机侧栏、岛与小组件、角标与菜单栏。
     private func counts(_ app: TestApp, at now: Date) async throws -> [Int] {
         let page = try await SessionFeed.Page.read(from: app.services.store), pulse = Workspace(services: app.services).pulse
-        let cue = CueNow(try await CueDigest.read(from: app.services.store), at: .always(at: now), local: .init(waiting: nil, here: nil))
+        let cue = try await self.now(app, at: now)
         return [page.board.held.count, SessionRailRows(page.rail, pulse: pulse, at: .always(at: now)).waiting.count, cue.items.count { [.asks, .reply].contains($0.kind) }, cue.needsYou]
+    }
+
+    private func now(_ app: TestApp, at date: Date) async throws -> CueNow {
+        CueNow(try await CueDigest.read(from: app.services.store), at: .always(at: date), local: .init(waiting: nil, here: nil))
     }
 
     @Test func 等你的两件_它的Mac睡了或没了音信_各处一件不少() async throws {
@@ -35,9 +40,14 @@ struct WaitsOfflineTests {
         let awake = try await counts(app, at: clock.now)
         #expect(awake == [2, 2, 2, 2], "\(awake)")
 
+        try await recorder.update(sessionID: "cued", state: .waitingForUser, title: "cued", question: branch)
+        try await store.bindSession("cued", to: store.createTask("cued").id)
+        try await store.setTier(.full, of: "cued")
+        let island = try await now(app, at: clock.now)
         clock.advance(.seconds(3600))
         let lost = try await counts(app, at: clock.now)
         #expect(lost == awake, "没了音信：\(lost)")
+        #expect(island.shown(at: clock.now).items.map(\.kind) == (try await now(app, at: clock.now)).items.map(\.kind), "岛自己到点变成的，与到点重读一样")
         try await store.recordMacPresence(host: "mac-a") { false }
         let asleep = try await counts(app, at: clock.now)
         #expect(asleep == awake, "说过再见：\(asleep)")
@@ -48,18 +58,18 @@ struct WaitsOfflineTests {
         let app = TestApp(), store = app.services.store, settings = app.services.settings
         let recorder = try await app.runtimeRecorder(on: "mac-a")
         try await recorder.update(sessionID: "ask", state: .waitingForUser, title: "发版", question: branch)
-        let session = try #require(try await store.sessionState("ask")), picked = DraftAnswer(prompt: "p1", picks: ["beta"])
+        let session = try #require(try await store.sessionState("ask")), picked = DraftAnswer.Picked(prompt: "p1", picks: ["beta"], said: "beta")
         try await store.recordMacPresence(host: "mac-a") { false }
         let workspace = Workspace(services: app.services), box = settings.replyDraftBinding(for: session.id)
-        settings.setDraftAnswer(picked, for: session.id)
+        settings.pick(picked, for: session.id)
 
-        let send = { await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "p1", picks: ["beta"]) { _ in Issue.record("问的没换") }, from: box).value }
+        let send = { await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "p1", picks: ["beta"]), from: box).value }
         await send()
         #expect(try await store.deliveryRequests(toSession: "ask").isEmpty)
-        #expect(box.wrappedValue.answer == picked)
+        #expect(box.wrappedValue.answer.picked == picked)
 
         settings.flush()
-        #expect(AppSettings(defaults: app.preferences).draftAnswer(for: session.id) == picked)
+        #expect(AppSettings(defaults: app.preferences).draftAnswer(for: session.id).picked == picked)
 
         try await store.recordMacPresence(host: "mac-a", bootID: TestBoot.id) { true }
         await send()
@@ -67,19 +77,111 @@ struct WaitsOfflineTests {
         #expect(box.wrappedValue.answer == DraftAnswer(), "发出去了，草稿清掉")
     }
 
-    @Test func 醒来时问的已经换了_写好的不发到新的一问上() async throws {
-        let app = TestApp(), store = app.services.store, settings = app.services.settings
+    @Test func 选好一项又补一句_两样一起发() async throws {
+        let app = TestApp(), store = app.services.store
+        let recorder = try await app.runtimeRecorder(on: "mac-a")
+        try await recorder.update(sessionID: "ask", state: .waitingForUser, title: "发版", question: Question(promptID: "p1", kind: .select, text: "合到哪个分支？", options: ["main", "beta"], allowsOther: true))
+        let session = try #require(try await store.sessionState("ask")), box = app.services.settings.replyDraftBinding(for: session.id)
+        box.wrappedValue = ComposerDraft(text: "顺便打个 tag", answer: DraftAnswer(prompt: "p1"))
+        await Workspace(services: app.services).answer(SessionAddress(session), Workspace.Answering(promptID: "p1", picks: ["beta"]), from: box).value
+        #expect(try await store.deliveryRequests(toSession: "ask").map(\.answer?.value) == [.text("beta\n顺便打个 tag")])
+    }
+
+    @Test func 它睡着时把那件点完成_数里没有它_那一行也不再写等你() async throws {
+        let app = TestApp(), store = app.services.store
         let recorder = try await app.runtimeRecorder(on: "mac-a")
         try await recorder.update(sessionID: "ask", state: .waitingForUser, title: "发版", question: branch)
-        let session = try #require(try await store.sessionState("ask"))
-        settings.setDraftAnswer(DraftAnswer(prompt: "p1", picks: ["main"]), for: session.id)
-        let next = Question(promptID: "p2", kind: .select, text: "推到哪个远端？", options: ["main", "beta"])
-        try await recorder.update(sessionID: "ask", state: .waitingForUser, question: next)
+        let task = try await store.createTask("发版")
+        try await store.bindSession("ask", to: task.id)
+        try await store.recordMacPresence(host: "mac-a") { false }
+        app.services.startSessionFeed()
+        let workspace = Workspace(services: app.services)
+        try await eventually("那一行写着等你") { app.services.sessionFeed.live.first.map { workspace.shown($0).status } == .asking }
 
-        var moved: Question??
-        await Workspace(services: app.services).answer(
-            SessionAddress(session), Workspace.Answering(promptID: "p1", picks: ["main"]) { moved = .some($0) }, from: settings.replyDraftBinding(for: session.id)).value
-        #expect(moved == .some(next))
-        #expect(try await store.deliveryRequests(toSession: "ask").isEmpty)
+        try await store.setStatus(task.id, .done)
+        try await eventually("数里没有它") { app.services.sessionFeed.board.held.isEmpty }
+        #expect(app.services.sessionFeed.live.first.map { workspace.shown($0).status } != .asking)
     }
 }
+
+#if os(iOS)
+/// 写好的回答只答它写给的那一问：按真界面上的钮走。
+@MainActor
+@Suite(.releasesLibraries, .serialized)
+struct StrayAnswerTests {
+    let app = TestApp()
+    var store: CueStore { app.services.store }
+    var settings: AppSettings { app.services.settings }
+    private let branch = Question(promptID: "p1", kind: .select, text: "合到哪个分支？", options: ["main", "beta"], allowsOther: true)
+    private let checks = Question(promptID: "p2", kind: .select, text: "要跑哪些检查？", options: ["lint", "单测"], allowsOther: true, multiple: true)
+
+    /// 开着那条会话的那一页，读得到屏上的钮。
+    private func asking(_ question: Question, _ run: (StateRecorder, SessionState, Workspace, ShownWindow) async throws -> Void) async throws {
+        try ShownWindow.readsElements(true)
+        defer { try? ShownWindow.readsElements(false) }
+        let recorder = try await app.runtimeRecorder(on: "mac-a")
+        try await recorder.update(sessionID: "ask", state: .waitingForUser, title: "发版", question: question)
+        let session = try #require(try await store.sessionState("ask")), workspace = Workspace(services: app.services)
+        app.services.startSessionFeed()
+        workspace.setLayout(.narrow)
+        let shown = try ShownWindow(NarrowRoot().panelHost().modifier(PaletteProvider()).environment(workspace).environment(app.services))
+        defer { shown.close() }
+        workspace.openSession(session.id, sessionID: session.sessionID)
+        try await eventually("问的那句出来了") { try shown.text().contains(question.text.dropLast()) }
+        try await run(recorder, session, workspace, shown)
+    }
+
+    private func press(_ label: String, _ shown: ShownWindow) async throws {
+        try await eventually("钮「\(label)」") { shown.button(label) != nil }
+        #expect(try #require(shown.button(label)).accessibilityActivate())
+    }
+
+    private func answers() async throws -> [Answer] { try await store.deliveryRequests(toSession: "ask").compactMap(\.answer) }
+
+    @Test func 题换了_写给上一问的不当场发_离开再回来还说明_点照样发才发() async throws {
+        try await asking(branch) { recorder, session, workspace, shown in
+            settings.setReplyDraft(ComposerDraft(text: "release-1.5", answer: DraftAnswer(prompt: "p1")), for: session.id)
+            try await eventually("能发") { shown.button("回答") != nil && shown.button("照样发") == nil }
+            try await recorder.update(sessionID: "ask", state: .waitingForUser, question: checks)
+            try await press("lint", shown)
+            try await eventually("说明不是答这一问的") { shown.button("照样发") != nil }
+            _ = shown.button("回答")?.accessibilityActivate()
+
+            workspace.path = []
+            try await eventually("离开了") { shown.button("照样发") == nil }
+            workspace.openSession(session.id, sessionID: session.sessionID)
+            try await eventually("回来还说明") { shown.button("照样发") != nil }
+            #expect(try await answers().isEmpty, "没点照样发就发出去了")
+
+            try await press("照样发", shown)
+            try await eventually("他点了才发") { try await answers().map(\.value) == [.options(["lint", "release-1.5"])] }
+        }
+    }
+
+    @Test func 题没了_选好的那项不会不声不响地没了() async throws {
+        try await asking(branch) { recorder, session, _, shown in
+            settings.pick(DraftAnswer.Picked(prompt: "p1", picks: ["beta"], said: "beta"), for: session.id)
+            try await recorder.update(sessionID: "ask", state: .thinking)
+            try await eventually("留在框里、写明那一问不在了") { shown.button("照样发") != nil && settings.replyDraft(for: session.id).text == "beta" }
+            #expect(try await store.deliveryRequests(toSession: "ask").isEmpty)
+        }
+    }
+
+    @Test func 回答没送到_重写一句一点就发() async throws {
+        try await asking(Question(promptID: "p1", kind: .text, text: "新分支叫什么？")) { _, session, _, shown in
+            let box = settings.replyDraftBinding(for: session.id)
+            box.wrappedValue = ComposerDraft(text: "feature/a", answer: DraftAnswer(prompt: "p1"))
+            try await press("回答", shown)
+            try await eventually("第一次写进库") { try await answers().count == 1 }
+            let executor = DeliveryExecutor(store: store, hostID: "mac-a", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(.verbatim("没送到")) }
+            try await executor.start()
+            try await eventually("界面知道没送到") { app.services.sessionFeed.answer(to: session)?.status == .known(.failed) }
+            await executor.stop()
+
+            try #require(shown.field()).insertText("feature/b")
+            try await press("回答", shown)
+            try await eventually("一点就发") { try await answers().map(\.value) == [.text("feature/a"), .text("feature/b")] }
+        }
+    }
+}
+#endif
