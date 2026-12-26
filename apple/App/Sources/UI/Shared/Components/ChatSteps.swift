@@ -144,7 +144,8 @@ private struct PulledPast: ViewModifier {
     private static var monitor: Any?
 
     static func keep() {
-        guard let event = NSApp.currentEvent, event.type == .scrollWheel, let owner = event.window?.contentView?.hitTest(event.locationInWindow) else { return }
+        guard let event = NSApp.currentEvent, event.type == .scrollWheel, let under = event.window?.contentView?.hitTest(event.locationInWindow),
+              let owner = sequence(first: under, next: \.superview).last(where: { $0 is NSScrollView }) else { return }
         release()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak owner] event in
             guard event.phase.isDisjoint(with: [.began, .mayBegin]), !(event.phase.isEmpty && event.momentumPhase.isEmpty) else {
