@@ -45,8 +45,8 @@ struct StepRow: View {
         text.font(Typography.caption).foregroundStyle(palette.ink3).padding(.vertical, Spacing.hair).noteGlyph(.indent).transition(.opacity)
     }
 
-    /// 只有在跑的一轮里才有：被停下、会话没了的那几步结果再也不会来，计时不能一直走
-    private var running: Date? { message == nil && session.runtimeState.known?.isTurnRunning == true ? item.runningSince : nil }
+    /// 会话没在跑就没有：崩了、被杀的那一刻，对话里还不知道这一步的结果不会来了
+    private var running: Date? { session.runtimeState.known?.isTurnRunning == true ? item.runningSince : nil }
 
     private func row(open: Bool?) -> some View {
         ToolRow(

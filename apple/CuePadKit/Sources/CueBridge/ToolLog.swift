@@ -31,6 +31,11 @@ struct ToolLog: Codable, Equatable {
         settle(step)
     }
 
+    /// 还没有结果的不再等：会话崩了、被中止的，结果不会来了，不能一直算在跑。照做过的列着，真来了结果也照样记，只是没有用时
+    mutating func stopWaiting() {
+        for index in running.indices { running[index].at = nil }
+    }
+
     mutating func requested(context: Int, recached: Int, warmUntil: Date, estimated: Bool) {
         let missed = (activity.cache?.recached ?? 0) + recached
         activity.cache = Tools.Cache(recached: missed > 0 ? missed : nil, context: context, warmUntil: warmUntil, estimated: estimated ? true : nil)
@@ -53,7 +58,8 @@ struct ToolLog: Codable, Equatable {
 
     func summary() -> Tools? {
         var log = self
-        for step in running { log.settle(step) }
+        log.stopWaiting()
+        for step in log.running { log.settle(step) }
         if let answer = log.activity.items.lastIndex(where: { $0.kind == .said }) { log.activity.items.remove(at: answer) }
         return log.activity == Tools() ? nil : log.activity
     }

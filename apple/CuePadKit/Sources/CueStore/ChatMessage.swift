@@ -188,7 +188,7 @@ extension ChatMessage {
         self.images = images
       }
 
-      /// 还没有结果的一步从什么时候开始跑
+      /// 还在等结果的一步从什么时候开始跑
       public var runningSince: Date? { kind != .said && took == nil ? at : nil }
     }
 

@@ -109,6 +109,7 @@ extension HistoryCheckpoint {
         guard !said.isNote else { return }
         if firstMessage == nil { firstMessage = SessionName.firstMessage(said.text) }
         guard MessageEnvelope.parse(said.text) == nil else { return machine(said.text, entry, deliveryID: deliveryID, into: &transcript) }
+        round?.tools.stopWaiting()
         if reply != nil {
             settleReply(into: &transcript)
             round = Round(startedAt: entry.at)
@@ -119,6 +120,7 @@ extension HistoryCheckpoint {
     }
 
     mutating func machine(_ text: String, _ entry: History.Entry, deliveryID: String? = nil, into transcript: inout History.Transcript) {
+        round?.tools.stopWaiting()
         if round?.startedAt == nil { round = Round(startedAt: entry.at, tools: round?.tools ?? ToolLog()) }
         transcript.add(self, entry, role: .machine, text: text, deliveryID: deliveryID)
     }
