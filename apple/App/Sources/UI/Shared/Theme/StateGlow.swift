@@ -11,10 +11,9 @@ struct StateGlow: View {
     /// 占住一大块的卡（`BoardWaitGreat`）：整条沿都亮、亮得实，不往上下两头收
     var wide = false
     @Environment(\.palette) private var palette
-    @LoopsPlay private var loops
 
     var body: some View {
-        GlowLayer(look: shown.status.look, color: shown.glow(palette), plays: loops, radius: radius, wide: wide)
+        GlowLayer(look: shown.status.look, color: shown.glow(palette), plays: Motion.loops, radius: radius, wide: wide)
             .frame(width: reach).frame(maxWidth: .infinity, alignment: .leading)
             .readerHidden(true)
     }
@@ -79,21 +78,14 @@ private struct GlowLayer {
         return dx <= 0 || dy <= 0 || dx * dx + dy * dy <= radius * radius
     }
 
-    final class Host: LoopHostBase {
+    final class Host: LoopHost {
         private let ground = CALayer(), lit = CALayer()
         private var glow: (look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat, wide: Bool)?
         /// 图是按多少格画的；换了样子、颜色要重画时是 nil
         private var drawn: (columns: Int, rows: Int)?
 
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            #if os(iOS)
-            isUserInteractionEnabled = false
-            let root = layer
-            #else
-            wantsLayer = true
-            let root = layer!
-            #endif
+        override init(in activity: PageActivity?) {
+            super.init(in: activity)
             for layer in [ground, lit] {
                 layer.magnificationFilter = .nearest
                 layer.minificationFilter = .nearest
@@ -102,26 +94,6 @@ private struct GlowLayer {
         }
 
         required init?(coder: NSCoder) { fatalError() }
-
-        #if os(iOS)
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            place()
-        }
-
-        private var displayScale: CGFloat { traitCollection.displayScale }
-        #else
-        override var isFlipped: Bool { true }
-
-        override func layout() {
-            super.layout()
-            place()
-        }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        private var displayScale: CGFloat { window?.backingScaleFactor ?? 2 }
-        #endif
 
         func show(_ look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat, wide: Bool) {
             if let glow, glow == (look, color, plays, radius, wide) { return }
@@ -136,14 +108,10 @@ private struct GlowLayer {
             }
             glow = (look, color, plays, radius, wide)
             drawn = nil
-            #if os(iOS)
             setNeedsLayout()
-            #else
-            needsLayout = true
-            #endif
         }
 
-        private func place() {
+        override func place() {
             guard let glow, bounds.width > 0, bounds.height > 0 else { return }
             let columns = Int(bounds.width / DotField.cell), rows = Int(bounds.height / DotField.cell), pixels = Int(DotField.cell * displayScale)
             CATransaction.begin()
@@ -167,12 +135,12 @@ private struct GlowLayer {
 
 #if os(iOS)
 extension GlowLayer: UIViewRepresentable {
-    func makeUIView(context: Context) -> Host { Host(frame: .zero) }
+    func makeUIView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
     func updateUIView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius, wide: wide) }
 }
 #else
 extension GlowLayer: NSViewRepresentable {
-    func makeNSView(context: Context) -> Host { Host(frame: .zero) }
+    func makeNSView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
     func updateNSView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius, wide: wide) }
 }
 #endif

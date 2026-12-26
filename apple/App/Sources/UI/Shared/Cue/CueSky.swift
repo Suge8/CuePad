@@ -12,12 +12,13 @@ extension EnvironmentValues {
 }
 
 /// Cue 页一直铺着的底：按时段的天空，Cue 本人（会动的那只头像放大，`CueAvatar.Size.stage`）歇在回复框上方那朵云上。它是背景，对话从它上面滑过，不接点击、读屏不读。
-/// 有对话时它沉进云里、拿掉（不在看不见的地方接着动）：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
+/// 有对话时它沉进云里、停住（不在看不见的地方接着动）：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
 /// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重新抖动一遍（`DitherImage`）。
 struct CueSky: View {
     let cue: CueWatch
     /// 还没有对话
     let empty: Bool
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.skyGround) private var ground
 
@@ -50,11 +51,15 @@ struct CueSky: View {
     private func figure(_ sky: Sky) -> some View {
         let side = Self.side * sky.scale, bottom = sky.perch + Self.sink + side * (1 - Self.feet)
         return ZStack {
-            if perched {
+            // 沉下去也留着：每次翻回来都新建一只，那一下的主线程有六分之一花在它身上
+            if perched || workspace.prewarmed {
                 CueAvatar(cue.beat, size: .stage, plate: false, cue: cue)
                     .scaleEffect(sky.scale)
                     .frame(width: side, height: side)
-                    .relaySpot(cue: .perch)
+                    .relaySpot(cue: perched ? .perch : nil)
+                    .pageActive(perched)
+                    .offset(y: perched || Motion.reduced ? 0 : side)
+                    .opacity(perched || !Motion.reduced ? 1 : 0)
                     .transition(Motion.reduced ? .opacity : .offset(y: side))
             }
         }

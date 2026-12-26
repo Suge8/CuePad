@@ -237,7 +237,6 @@ private struct ThinkingTrack: View {
 struct ThinkingWord: View {
     let meter: ThinkingMeter
     @Environment(\.palette) private var palette
-    @LoopsPlay private var loops
 
     var body: some View {
         if let level = meter.current {
@@ -246,7 +245,7 @@ struct ThinkingWord: View {
                 ForEach(meter.levels, id: \.self) { Text($0.label).hidden() }
                 Text(level.label)
                     .foregroundStyle(energy.map { AnyShapeStyle(LinearGradient(colors: [palette.thinkingInk(0), palette.thinkingInk($0)], startPoint: .leading, endPoint: .trailing)) } ?? AnyShapeStyle(palette.ink3))
-                    .overlay { if meter.isMax, loops { LoopLayer(kind: .sheen, color: palette.onFill).mask { Text(level.label) }.allowsHitTesting(false) } }
+                    .overlay { if meter.isMax, Motion.loops { LoopLayer(kind: .sheen, color: palette.onFill).mask { Text(level.label) }.allowsHitTesting(false) } }
                     .contentTransition(.numericText(value: Double(meter.levels.firstIndex(of: level) ?? 0)))
                     .modifier(LevelPop(level: level))
             }

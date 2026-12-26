@@ -11,7 +11,7 @@ struct CueLineRigView {
     let idle: Bool
     var stir: CueMoments?
 
-    final class Host: LoopHostBase {
+    final class Host: LoopHost {
         let stage = CALayer(), steady = CALayer(), overlay = CALayer()
         private var view: CueLineRigView?
         private var paints: Paints?
@@ -23,58 +23,29 @@ struct CueLineRigView {
         private var gradients: [CAGradientLayer] = []
         private var generation = 0
 
-        #if os(iOS)
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false
-            setUp(layer)
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            update()
-        }
-
-        private var displayScale: CGFloat { traitCollection.displayScale }
-        #else
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            wantsLayer = true
-            setUp(layer!)
-        }
-
-        override var isFlipped: Bool { true }
-
-        override func layout() {
-            super.layout()
-            update()
-        }
-
-        override func viewDidChangeBackingProperties() {
-            super.viewDidChangeBackingProperties()
-            update()
-        }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        private var displayScale: CGFloat { window?.backingScaleFactor ?? 2 }
-        #endif
-
-        required init?(coder: NSCoder) { fatalError() }
-
-        private func setUp(_ root: CALayer) {
+        init() {
+            super.init(in: nil)
             stage.anchorPoint = .zero
             stage.addSublayer(steady)
             stage.addSublayer(overlay)
             root.addSublayer(stage)
         }
 
+        #if os(macOS)
+        override func viewDidChangeBackingProperties() {
+            super.viewDidChangeBackingProperties()
+            place()
+        }
+        #endif
+
+        required init?(coder: NSCoder) { fatalError() }
+
         func show(_ view: CueLineRigView, paints: Paints) {
             (self.view, self.paints) = (view, paints)
-            update()
+            place()
         }
 
-        private func update() {
+        override func place() {
             let side = min(bounds.width, bounds.height)
             guard side > 0, let view, let paints else { return }
             let tier = CueLine.Tier(side: side), scale = side / tier.view.width, now = CACurrentMediaTime()
@@ -91,7 +62,7 @@ struct CueLineRigView {
             guard view.idle else {
                 course = nil
                 stop()
-                if built?.tier != tier || built?.paints != paints || steadyBeat != view.beat { build(view.beat, tier, paints, since: nil) }
+                build(view.beat, tier, paints, since: nil)
                 return
             }
             guard var course, built?.tier == tier, built?.paints == paints else {
@@ -127,6 +98,18 @@ struct CueLineRigView {
         /// 换成这一拍的常驻那组：先摆静止的那一刻，烘好了再从 since 起放（since 为 nil 是不放）
         private func build(_ beat: CueBeat, _ tier: CueLine.Tier, _ paints: Paints, since: Double?) {
             generation += 1
+            if built?.tier != tier || built?.paints != paints || steadyBeat != beat { draw(beat, tier, paints) }
+            guard let since else { return }
+            for gradient in gradients { paints.flow(gradient, beat, since: since) }
+            let token = generation
+            Task { [weak self] in
+                let bake = await CueLineBake.of(beat, tier: tier)
+                guard let self, generation == token else { return }
+                attach(bake, beat, tier, since: since)
+            }
+        }
+
+        private func draw(_ beat: CueBeat, _ tier: CueLine.Tier, _ paints: Paints) {
             (built, steadyBeat) = ((tier, paints), beat)
             steady.sublayers?.forEach { $0.removeFromSuperlayer() }
             (layers, gradients) = ([], [])
@@ -150,14 +133,6 @@ struct CueLineRigView {
                 }
                 gradients += holder.sublayers?.compactMap { $0 as? CAGradientLayer } ?? []
                 layers.append((holder, strokes))
-            }
-            guard let since else { return }
-            for gradient in gradients { paints.flow(gradient, beat, since: since) }
-            let token = generation
-            Task { [weak self] in
-                let bake = await CueLineBake.of(beat, tier: tier)
-                guard let self, generation == token else { return }
-                attach(bake, beat, tier, since: since)
             }
         }
 
@@ -210,12 +185,12 @@ struct CueLineRigView {
 
 #if os(iOS)
 extension CueLineRigView: UIViewRepresentable {
-    func makeUIView(context: Context) -> Host { Host(frame: .zero) }
+    func makeUIView(context: Context) -> Host { Host() }
     func updateUIView(_ host: Host, context: Context) { host.show(self, paints: Paints(context.environment.palette, in: context.environment)) }
 }
 #else
 extension CueLineRigView: NSViewRepresentable {
-    func makeNSView(context: Context) -> Host { Host(frame: .zero) }
+    func makeNSView(context: Context) -> Host { Host() }
     func updateNSView(_ host: Host, context: Context) { host.show(self, paints: Paints(context.environment.palette, in: context.environment)) }
 }
 #endif

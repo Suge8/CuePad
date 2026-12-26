@@ -62,6 +62,23 @@ private struct TurnHeight: Layout {
 
 extension View {
     func paneTurn(_ index: Int, of selected: Int) -> some View { modifier(PaneTurn(index: index, selected: selected)) }
+
+    /// 同一处换着露的两样：走的先淡完、来的才露出来，字不叠；读屏只读露着的那样。
+    func turns(_ shown: Bool) -> some View { turnFade(shown).readerHidden(!shown) }
+
+    /// 只有淡的那一半：按钮标签里的两样用它，`readerHidden` 的容器会把字挡在按钮的名字之外。
+    func turnFade(_ shown: Bool) -> some View { modifier(TurnFade(progress: shown ? 1 : 0)) }
+}
+
+private struct TurnFade: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View { content.opacity(Motion.Turn.opacity(progress)) }
 }
 
 private struct PaneTurn: ViewModifier {
