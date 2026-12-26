@@ -17,27 +17,65 @@ public enum SessionLaunchIntent: Sendable {
 }
 
 extension CueStore {
-  /// 开新会话。接着上一次（`intent`）的就是重试那一条：同一件任务，这次没给要说的话时沿用那一句；换下的那一条（`replacing`）随之撤掉。
+  /// 开新会话：说的是那张卡此刻的正文，加上他这次另外说的（`LaunchRequest.said`）。
+  /// 接着上一次（`intent`）的是再开一次：不带卡的接着用上一次为那句话建的任务；换下的那一条（`replacing`）随之撤掉。
   public func requestLaunch(
     _ launch: LaunchRequest, title: String, on host: String, card: UUID? = nil, cue: Bool = false, intent: SessionLaunchIntent = .new
   ) throws -> DeliveryRequest {
     try write {
       let earlier = try intent.earlier.flatMap(deliveryRequest)
-      let owner = card ?? earlier?.cardID
+      let owner = try card ?? earlier.flatMap(taskMade)
       if case .repeatingConfirmed = intent {} else if let owner, try unresolvedLaunches(for: owner).contains(where: { $0.id != intent.earlier }) {
         throw CueStoreError.deliveryAlreadyHanded
       }
       let card = try owner ?? insertEmptyTask(in: launch.project).id
       var launch = launch
-      if launch.prompt?.allSatisfy(\.isWhitespace) != false { launch.prompt = earlier?.launch?.prompt }
-      launch.name = try sessionName(forCard: card)
       if try link(of: card)?.isTask == true { launch.createdForTaskID = try homeLeaf(card) }
+      let leaf = launch.createdForTaskID ?? card
+      if launch.said.allSatisfy(\.isWhitespace) { launch.said = "" }
+      if let earlier, earlier.cardID == leaf {
+        launch.said = try sayingAgain(launch.said, after: earlier)
+        try clearStart(of: earlier)
+      } else if let earlier {
+        try revertLaunch(earlier)
+      }
+      launch.name = try sessionName(forCard: card)
+      let parts = [try opening(of: leaf, true), launch.said].filter { !$0.isEmpty }
+      launch.prompt = parts.isEmpty ? nil : parts.joined(separator: "\n\n")
       let request = try insertDelivery(
         launch.stored, to: SendTarget(kind: .piSession, name: title, ref: nil), on: host, mode: .start, card: card, origin: cue ? .cue : nil)
       if case .replacing(let previous) = intent, try !removeFailedDelivery(previous), try !removeUnstartedDelivery(previous, locallyOn: nil) {
         throw CueStoreError.deliveryAlreadyHanded
       }
       return request
+    }
+  }
+
+  /// 上一次为那句话建的任务，还没人动过：正文空着或就是那句，没加步骤，没挂上会话。
+  private func taskMade(for earlier: DeliveryRequest) throws -> UUID? {
+    guard let launch = earlier.launch, launch.said == launch.prompt ?? "" else { return nil }
+    return try db.first(
+      "SELECT id FROM cards WHERE id = ? AND body IN ('', ?) AND piSessionID IS NULL AND \(Self.taskOpen) AND \(Self.isLeaf("cards"))",
+      [earlier.cardID, launch.said]) { $0.uuid(0) }
+  }
+
+  /// 同一件任务再开一次，他另外说的那句：这次说了就用这次的，上一次没开成时写到任务上的那句换下；这次没说、任务也空着，就还是上一次那句。
+  private func sayingAgain(_ said: String, after earlier: DeliveryRequest) throws -> String {
+    guard let id = earlier.cardID, let task = try find(Card.self, id), let before = earlier.launch?.said, !before.isEmpty else { return said }
+    if said.isEmpty { return task.handout.isEmpty ? before : "" }
+    if earlier.status == .known(.failed), task.body == before {
+      try db.run("UPDATE cards SET body = '', modifiedAt = ? WHERE id = ?", [stamp, id])
+    }
+    return said
+  }
+
+  /// 他把写到任务上的那句删了或改了：以卡上的为准，请求里的那份不再说。
+  func dropSaid(of task: UUID, from old: String, to new: String) throws {
+    for request in try select(
+      DeliveryRequest.self, where: "cardID = ? AND mode = '\(DeliveryMode.start.rawValue)' AND status != '\(DeliveryStatus.succeeded.rawValue)'", [task]) {
+      guard var launch = request.launch, !launch.said.isEmpty, old.contains(launch.said), !new.contains(launch.said) else { continue }
+      launch.said = ""
+      try db.run("UPDATE deliveryRequests SET content = ?, modifiedAt = MAX(modifiedAt + 1, ?) WHERE id = ?", [launch.stored, stamp, request.id])
     }
   }
 
@@ -77,29 +115,36 @@ extension CueStore {
     }
   }
 
-  /// 开会话的请求没开出会话（没开成、或删卡时撤回）：为它开的那件任务回到待办（撤掉这次开工记的开始时间），
-  /// 它还空着就把那句话写进正文（附件引用照带）。之后它就是一件普通的待办：名字来自正文，点"开始"走普通的开始。
-  /// 已挂上会话、或之后又开过工的（开始时间不再是这条请求的）不动。
+  /// 开会话的请求没开出会话（没开成、或删卡时撤回）：为它开的那件任务回到待办，还空着就把他另外说的那句写进正文（附件引用照带）。
+  /// 之后它就是一件普通的待办：名字来自正文，点"开始"走普通的开始。已挂上会话的不动；之后又开过一次的，说的以那一次为准。
   func revertLaunch(_ request: DeliveryRequest) throws {
-    guard request.mode == .known(.start), let id = request.cardID, let card = try find(Card.self, id), card.isTask, card.piSessionID == nil,
-      card.startedAt == request.createdAt else { return }
-    let now = stamp
-    if card.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let prompt = request.launch?.prompt, !prompt.isEmpty {
-      try db.run("UPDATE cards SET body = ?, modifiedAt = ? WHERE id = ?", [prompt, now, id])
-      try registerAttachments(in: prompt)
+    guard request.mode == .known(.start), let id = request.cardID, let card = try find(Card.self, id), card.isTask, card.piSessionID == nil else { return }
+    let openedSince = try db.first(
+      "SELECT 1 FROM deliveryRequests WHERE cardID = ? AND mode = '\(DeliveryMode.start.rawValue)' AND createdAt > ?", [id, request.createdAt]) { _ in true } ?? false
+    if card.handout.isEmpty, !openedSince, let said = request.launch?.said, !said.isEmpty {
+      try db.run("UPDATE cards SET body = ?, modifiedAt = ? WHERE id = ?", [said, stamp, id])
+      try registerAttachments(in: said)
     }
-    try db.run(
-      "UPDATE cards SET startedAt = NULL, modifiedAt = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND startedAt = ?3 AND completedAt IS NULL",
-      [now, Self.idList([id] + (try ancestors(of: id))), request.createdAt])
+    try clearStart(of: request)
   }
 
-  /// 宿主上，开会话没开成时那件任务还没同步到：卡到了再把它转回待办（`revertLaunch`）。
+  /// 撤掉这条请求开工时记的开始时间；之后又开过工的（开始时间不再是这条请求的）不动。
+  private func clearStart(of request: DeliveryRequest) throws {
+    guard let id = request.cardID else { return }
+    try db.run(
+      "UPDATE cards SET startedAt = NULL, modifiedAt = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND startedAt = ?3 AND completedAt IS NULL",
+      [stamp, Self.idList([id] + (try ancestors(of: id))), request.createdAt])
+  }
+
+  /// 宿主上，开会话没开成时那件任务还没同步到：卡到了再把它转回待办（`revertLaunch`）。开始时间不再是那条请求的，就已经收过场了。
   func revertFailedLaunches(of cards: Set<UUID>) throws {
     guard let host, !cards.isEmpty else { return }
     let failed = try select(
       DeliveryRequest.self,
-      where: "cardID IN (SELECT value FROM json_each(?)) AND mode = '\(DeliveryMode.start.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND hostID = ?",
-      [Self.idList(cards), host])
+      where: """
+        cardID IN (SELECT value FROM json_each(?)) AND mode = '\(DeliveryMode.start.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND hostID = ?
+          AND createdAt = (SELECT startedAt FROM cards WHERE id = cardID)
+        """, [Self.idList(cards), host])
     for request in failed { try revertLaunch(request) }
   }
 

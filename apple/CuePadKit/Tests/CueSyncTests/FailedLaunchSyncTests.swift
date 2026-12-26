@@ -108,6 +108,61 @@ import Testing
     await executor.stop()
   }
 
+  private func phoneOpens(_ said: String?, card: UUID? = nil, _ intent: SessionLaunchIntent = .new) async throws -> DeliveryRequest {
+    await nextMillisecond()
+    return try await devices.phone.store.requestLaunch(
+      LaunchRequest(project: Project.defaultID, prompt: said, token: UUID().uuidString), title: "", on: "mac", card: card, intent: intent)
+  }
+
+  /// `cardLate`：「没开成」走实时通道先到手机，写了那句话的卡还在后台通道上，手机上那件还空着。
+  private func fails(_ launch: DeliveryRequest, cardLate: Bool = false) async throws {
+    try await devices.sync()
+    let mac = devices.mac.store
+    let executor = DeliveryExecutor(store: mac, hostID: "mac", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(ShownText("没登录")) }
+    try await executor.start()
+    _ = try await eventually(mac, { try $0.deliveryRequest(launch.id)?.status }) { $0 == .known(.failed) }
+    await executor.stop()
+    if cardLate { try await devices.push(devices.mac, [.live]); try await devices.pull(devices.phone) } else { try await devices.sync() }
+    let phone = devices.phone.store
+    #expect(try await phone.deliveryRequest(launch.id)?.status == .known(.failed), "前提")
+    #expect(try await phone.card(try #require(launch.cardID))?.body.isEmpty == cardLate, "前提")
+  }
+
+  private func bodies() async throws -> [[String]] {
+    try await devices.sync()
+    var bodies: [[String]] = []
+    for store in [devices.mac.store, devices.phone.store] { bodies.append(try await store.tasks(.todo, .inProgress).flatMap(\.tasks).map(\.body)) }
+    return bodies
+  }
+
+  @Test(arguments: [true, false]) func 手机从输入框开没开成_在看板上再开_那句仍说出去(cardLate: Bool) async throws {
+    let first = try await phoneOpens("修乱序")
+    try await fails(first, cardLate: cardLate)
+    #expect(try await phoneOpens(nil, card: first.cardID, .replacing(first.id)).launch?.prompt == "修乱序")
+  }
+
+  @Test(arguments: [true, false]) func 手机在输入框里改了话再发_又没开成_两台都是现在这句(cardLate: Bool) async throws {
+    let first = try await phoneOpens("修乱序")
+    try await fails(first, cardLate: cardLate)
+    let second = try await phoneOpens("先看日志", .replacing(first.id))
+    #expect(second.cardID == first.cardID)
+    #expect(try await bodies() == [[""], [""]])
+    try await fails(second)
+    #expect(try await bodies() == [["先看日志"], ["先看日志"]])
+  }
+
+  /// 手机等不到、确认再开时改了话；Mac 醒来两条一起领，都没开成。
+  @Test func 两次都没开成_任务上是后一次说的() async throws {
+    let first = try await phoneOpens("修乱序")
+    try await devices.sync()
+    let second = try await phoneOpens("先看日志", .repeatingConfirmed(first.id))
+    try await devices.push(devices.phone, [.live])
+    try await devices.pull(devices.mac)
+    try await fails(second)
+    #expect(try await devices.mac.store.deliveryRequest(first.id)?.status == .known(.failed), "前提")
+    #expect(try await bodies() == [["先看日志"], ["先看日志"]])
+  }
+
   /// 同一先后，卡上的内容换成宿主随后给它的置顶或 Cue 定时（这次开会话没带话），手机还没收到就撤回，按它手上的空卡删掉为它建的那件
   /// （"只由宿主写"的例外）：置顶在手机那边是真冲突、内容赢（`keepingContent`）；定时是对端新建的、救回那件（`restoreEmptiedParents`）。
   @Test(arguments: ["pin", "schedule"])

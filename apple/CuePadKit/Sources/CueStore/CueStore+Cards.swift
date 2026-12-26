@@ -59,10 +59,12 @@ extension CueStore {
   public func updateCard(_ id: UUID, _ edit: @Sendable (inout Card) -> Void) throws {
     try write {
       guard var card = try find(Card.self, id) else { throw CueStoreError.notFound }
+      let old = card.body
       edit(&card)
       card.modifiedAt = stamp
       try update(card)
       try registerAttachments(in: card.body)
+      if card.body != old { try dropSaid(of: id, from: old, to: card.body) }
     }
   }
 

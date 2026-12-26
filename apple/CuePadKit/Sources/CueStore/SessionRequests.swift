@@ -96,7 +96,10 @@ public enum FolderSource: Sendable, Equatable {
 
 public struct LaunchRequest: Sendable, Equatable, StoredJSON {
   public var project: UUID
-  public var prompt: String?
+  /// 开场说的话：卡上那时的正文，加上他另外说的（`requestLaunch` 拼）
+  public internal(set) var prompt: String?
+  /// 他另外说的：不在卡上，只在这条请求里。没开成时写到了任务上、他又删改过的不再算（`dropSaid`）。旧版本发来的没分开记，整段都算。
+  var said: String
   public var token: String
   public var agent: AgentKind
   public internal(set) var name: String?
@@ -110,6 +113,7 @@ public struct LaunchRequest: Sendable, Equatable, StoredJSON {
   ) {
     self.project = project
     self.prompt = prompt
+    said = prompt ?? ""
     self.token = token
     self.model = model
     self.thinking = thinking
@@ -117,12 +121,13 @@ public struct LaunchRequest: Sendable, Equatable, StoredJSON {
     self.agent = agent
   }
 
-  private enum CodingKeys: String, CodingKey { case project, prompt, token, agent, name, model, thinking, fast, createdForTaskID }
+  private enum CodingKeys: String, CodingKey { case project, prompt, said, token, agent, name, model, thinking, fast, createdForTaskID }
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     project = try c.decode(UUID.self, forKey: .project)
     prompt = try c.decodeIfPresent(String.self, forKey: .prompt)
+    said = try c.decodeIfPresent(String.self, forKey: .said) ?? prompt ?? ""
     token = try c.decode(String.self, forKey: .token)
     agent = try c.decode(AgentKind.self, forKey: .agent)
     name = try c.decodeIfPresent(String.self, forKey: .name)

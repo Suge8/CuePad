@@ -6,7 +6,6 @@ enum HandOffTargets {
         var plan: HandOffPlan?
         var bound: SessionListItem?
         var fresh: HandOffPlan?
-        var opening: String?
         var taken: Set<String> = []
         var noMac = false
 
@@ -21,7 +20,6 @@ enum HandOffTargets {
                 return
             }
             self.plan = plan
-            opening = try store.opening(of: plan.leaf, true)
             guard case .session(let id, _, _) = plan.destination else { fresh = plan; return }
             bound = try store.sessionItems(sessionIDs: [id])[id]
             fresh = try store.handOffPlan(card, host: nil, fresh: true)
