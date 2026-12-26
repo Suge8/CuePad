@@ -76,7 +76,7 @@ struct WideMetrics {
     var split: Bool { order.count > 1 }
     func narrowest(_ index: Int) -> CGFloat { order[index].kind.narrowest }
 
-    func origin(_ index: Int, window: CGFloat) -> CGFloat {
+    func origin(_ index: Int) -> CGFloat {
         guard index < widths.count else { return window }
         guard index > 0 else { return rail }
         if fill { return order[index] == .preview ? 0 : window }
@@ -105,7 +105,7 @@ struct WideMetrics {
     var shape: Shape { Shape(rail: rail, cue: cue, panes: widths.count, fill: fill, order: order) }
 
     var spans: [Piece: Span] {
-        Dictionary(order.indices.map { (order[$0], Span(origin: origin($0, window: .infinity), width: width($0))) }) { first, _ in first }
+        Dictionary(order.indices.map { (order[$0], Span(origin: origin($0), width: width($0))) }) { first, _ in first }
     }
 
     struct Span: Equatable {

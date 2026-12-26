@@ -23,7 +23,7 @@ struct CueHold: View {
         let board = services.sessionFeed.board, held = board.held, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
             // 手机横着拿时没有 Cue 站的地方：那一摞在它身前
-            let stands = max(replyInset, CueSky.crown(asleep: workspace.cue.beat == .away)), roomy = room.size.height - stands >= Self.lift + Self.least + CueDeck.edge
+            let stands = max(replyInset, CueSky.crown(asleep: workspace.cue.asleep)), roomy = room.size.height - stands >= Self.lift + Self.least + CueDeck.edge
             let below = roomy ? stands : replyInset, space = max(0, room.size.height - below)
             let most = max(Self.least, min(tallest, space - Self.lift - CueDeck.edge))
             ScrollView {
@@ -135,16 +135,15 @@ private struct DeckRow: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard !subviews.isEmpty else { return .zero }
+        let face = subviews[min(max(front, 0), subviews.count - 1)].sizeThatFits(.unspecified)
         // 多给一点：正好等高时，小数的误差会让那句话以为放不下、写小一档（`ViewThatFits`）
-        let height = min(subviews[min(max(front, 0), subviews.count - 1)].sizeThatFits(.unspecified).height + 1, most)
-        return CGSize(width: subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }, height: height)
+        return CGSize(width: face.width * CGFloat(subviews.count), height: min(face.height + 1, most))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        for subview in subviews {
-            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: nil, height: bounds.height))
-            x += subview.sizeThatFits(.unspecified).width
+        let width = bounds.width / CGFloat(subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + width * CGFloat(index), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
         }
     }
 }

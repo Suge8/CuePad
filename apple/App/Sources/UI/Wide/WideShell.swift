@@ -23,9 +23,9 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
             // 叠在上面的几层按这一排的大小摆
             .frame(maxHeight: .infinity)
             .background { WideSky(sizes: sizes, head: geometry.safeAreaInsets.top) }
-            .overlay { PaneRow(sizes: sizes, window: geometry.size.width, focus: focus) { inset(sizes, $0) } }
+            .overlay { PaneRow(sizes: sizes, focus: focus) { inset(sizes, $0) } }
             .overlay { if !sizes.fill { ForEach(0..<sizes.widths.count - 1, id: \.self) { BesideDivider(sizes: sizes, index: $0) } } }
-            .overlay { WideDropFeedback(window: geometry.size.width) }
+            .overlay { WideDropFeedback(window: sizes.window) }
             .overlay {
                 ZStack(alignment: .topLeading) {
                     if !sizes.fill, !sizes.railFits {
@@ -37,7 +37,7 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
             }
             .readerHidden(covered)
             .overlay {
-                CueDock(sizes: sizes, width: geometry.size.width, focus: focus, column: cue)
+                CueDock(sizes: sizes, focus: focus, column: cue)
             }
             .reportsWideFits(sizes, to: workspace)
         }

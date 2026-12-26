@@ -58,7 +58,6 @@ struct BoardPin: View {
 
 struct BoardProjectTag: View {
     let project: Project
-    var named = true
     #if os(macOS)
     @Environment(Workspace.self) private var workspace
     #endif
@@ -67,9 +66,9 @@ struct BoardProjectTag: View {
     var body: some View {
         HStack(spacing: Spacing.hair) {
             ProjectGlyph(project: project, size: TaskMetrics.cardGlyph)
-            if named { Text(project.shownName).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).fact() }
+            Text(project.shownName).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).fact()
         }
-        .frame(maxWidth: named ? BoardCardMetrics.tagMax : nil, alignment: .leading)
+        .frame(maxWidth: BoardCardMetrics.tagMax, alignment: .leading)
         .help(project.shownName)
         #if os(macOS)
         .onHover { workspace.hoverProject(project.id, $0) }
@@ -143,73 +142,6 @@ struct BoardRule: View {
 
 private extension Character {
     var isLetterOrDigit: Bool { isLetter || isNumber }
-}
-
-struct BoardCardLayout<Title: View, Facts: View, Trailing: View>: View {
-    let advancing: Bool
-    var pulse = BoardPulse()
-    var moves = true
-    let project: Project?
-    var note: String?
-    var session: SessionState?
-    var compact = false
-    /// 做的那一步与它的墨（同标题）：标题下面自己一行。
-    var step: (name: String, ink: Color)?
-    let title: Title
-    let facts: Facts
-    let trailing: Trailing
-    @Environment(\.palette) private var palette
-
-    init(advancing: Bool, pulse: BoardPulse = BoardPulse(), moves: Bool = true, project: Project?, note: String? = nil, session: SessionState? = nil, compact: Bool = false,
-         step: (name: String, ink: Color)? = nil, @ViewBuilder title: () -> Title,
-         @ViewBuilder facts: () -> Facts = { EmptyView() }, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
-        self.advancing = advancing
-        self.pulse = pulse
-        self.moves = moves
-        self.project = project
-        self.note = note
-        self.session = session
-        self.compact = compact
-        self.step = step
-        self.title = title()
-        self.facts = facts()
-        self.trailing = trailing()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-            HStack(alignment: compact ? .top : .firstTextBaseline, spacing: Spacing.item) {
-                VStack(alignment: .leading, spacing: Spacing.hair) {
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) { title }.font(compact ? TaskMetrics.lineFont : Typography.bodyStrong)
-                    if let step { BoardStep(step.name, ink: step.ink) }
-                    if compact, let note { noteLine(note) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let session { AgentMark(session: session, font: TaskMetrics.caption, named: false) }
-                trailing
-            }
-            if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note, moves: moves) }
-            BoardFoot(glyph: BoardCardMetrics.footGlyph) {
-                if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
-                foot
-            }
-            .boardFootHeight(advancing ? BoardCardMetrics.vitals : BoardCardMetrics.foot)
-        }
-        .padding(.vertical, compact ? BoardCardMetrics.compactPad : BoardCardMetrics.pad)
-    }
-
-    private var foot: some View {
-        HStack(spacing: Spacing.item) {
-            Spacer(minLength: 0)
-            if advancing { BoardVitals(pulse: pulse) } else { HStack(spacing: Spacing.glyph) { facts }.fixedSize() }
-            if advancing, let session, SessionRescue.of(session) != nil { BoardRescue(session: session, reserves: true).hidden().frame(height: 0) }
-        }
-        .font(TaskMetrics.caption).lineLimit(1)
-    }
-
-    private func noteLine(_ note: String) -> some View {
-        Text(verbatim: note).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).readerHidden(true)
-    }
 }
 
 extension View {

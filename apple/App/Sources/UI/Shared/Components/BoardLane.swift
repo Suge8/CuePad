@@ -55,43 +55,30 @@ struct LaneTools: View {
 /// 钮点得到的就是它自己的框：标签上外扩的 contentShape 出了按钮的框不认（实测），所以扩的是钮、不是形状。
 struct LaneAddButton: View {
     let add: LaneAdd
-    var cell: CGSize?
+    let cell: CGSize
     @Environment(\.palette) private var palette
 
-    init(_ add: LaneAdd, cell: CGSize? = nil) {
-        self.add = add
-        self.cell = cell
-    }
-
     var body: some View {
-        if let cell {
-            #if os(macOS)
-            button(disc: cell.width).frame(height: cell.height)
-            #else
-            Color.clear.frame(width: cell.width, height: cell.height)
-                .overlay { button(disc: cell.width).frame(width: max(cell.width, ControlSize.target), height: max(cell.height, ControlSize.target)) }
-            #endif
-        } else {
-            button(disc: nil)
-        }
+        #if os(macOS)
+        button.frame(height: cell.height)
+        #else
+        Color.clear.frame(width: cell.width, height: cell.height)
+            .overlay { button.frame(width: max(cell.width, ControlSize.target), height: max(cell.height, ControlSize.target)) }
+        #endif
     }
 
-    private func button(disc: CGFloat?) -> some View {
+    private var button: some View {
         Button(action: add.action) {
-            if let disc {
-                Label(add.title, icon: add.icon).labelStyle(.iconOnly)
-                    .frame(width: disc, height: disc)
-                    .background(palette.fill, in: .circle)
-                    #if os(iOS)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    #endif
-                    .contentShape(.rect)
-            } else {
-                Label(add.title, icon: add.icon).labelStyle(.iconOnly).contentShape(.rect)
-            }
+            Label(add.title, icon: add.icon).labelStyle(.iconOnly)
+                .frame(width: cell.width, height: cell.width)
+                .background(palette.fill, in: .circle)
+                #if os(iOS)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #endif
+                .contentShape(.rect)
         }
-        .foregroundStyle(add.icon != .add ? palette.ink3 : disc == nil ? palette.signature : palette.ink)
-        .buttonStyle(PressStyle(disc == nil ? .inline : .button))
+        .foregroundStyle(add.icon == .add ? palette.ink : palette.ink3)
+        .buttonStyle(PressStyle(.button))
         .help(Text(add.title))
     }
 }
@@ -128,7 +115,7 @@ struct BoardColumnHeader: View {
         .accessibilityValue("\(count)")
         .accessibilityAddTraits(.isHeader)
         .overlay(alignment: .trailing) {
-            if let add { LaneAddButton(add, cell: CGSize(width: Self.add, height: Self.height)).font(Typography.laneTitle).padding(.trailing, Self.edge) }
+            if let add { LaneAddButton(add: add, cell: CGSize(width: Self.add, height: Self.height)).font(Typography.laneTitle).padding(.trailing, Self.edge) }
         }
         #if os(iOS)
         .dynamicTypeSize(...FloatingHeaderLayout.largestType)

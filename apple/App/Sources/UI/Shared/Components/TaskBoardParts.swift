@@ -157,7 +157,7 @@ struct BoardColumn: View {
             Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
                 .padding(.horizontal, BoardCardMetrics.inset)
                 .frame(maxWidth: .infinity, minHeight: 64)
-                .background(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(palette.hair, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+                .background { BoardWell() }
         }
     }
 

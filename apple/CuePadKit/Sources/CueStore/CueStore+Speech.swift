@@ -31,7 +31,7 @@ extension CueStore {
     let last = try db.untracked(.syncRecords) {
       try db.first(
         """
-        SELECT id, MIN(createdAt, modifiedAt), deliveredAt, \(Speech.reachedServerSQL("cueMessages")) FROM cueMessages WHERE author = 'you'
+        SELECT id, \(CueMessage.writtenAt), deliveredAt, \(Speech.reachedServerSQL("cueMessages")) FROM cueMessages WHERE author = 'you'
         ORDER BY createdAt DESC, rowid DESC LIMIT 1
         """
       ) { (id: $0.text(0), said: $0.date(1), delivered: $0.dateOrNil(2), reachedServer: $0.bool(3)) }

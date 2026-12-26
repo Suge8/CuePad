@@ -23,7 +23,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     let holding: Bool
     let below: (() -> Void)?
     let reading: ChatReading
-    private let content: Content
+    @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.chatBottomInset) var bottomInset
     @Environment(\.chatCeiling) var ceiling
@@ -35,20 +35,6 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     @State var held: CGFloat?
     @State var sliding: Task<Void, Never>?
     @State var lift = ContentLift()
-
-    init(
-        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, holding: Bool, below: (() -> Void)?, reading: ChatReading,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.followKey = followKey
-        self.readingWidth = readingWidth
-        self.inset = inset
-        self.holding = holding
-        self.below = below
-        self.reading = reading
-        self.follow = follow
-        self.content = content()
-    }
 
     var body: some View {
         GeometryReader { proxy in

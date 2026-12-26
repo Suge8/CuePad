@@ -34,7 +34,7 @@ struct CueSky: View {
                     WindowSky(window: CGSize(width: size.width + 2 * CuePanel.float, height: size.height + 2 * CuePanel.float)).offset(x: -CuePanel.float, y: -CuePanel.float)
                 case .window: EmptyView()
                 }
-                if cue.beat == .away, ground != .window { palette.backdrop }
+                if cue.asleep, ground != .window { palette.backdrop }
                 figure(sky)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
