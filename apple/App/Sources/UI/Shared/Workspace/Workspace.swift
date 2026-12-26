@@ -181,7 +181,6 @@ final class Workspace {
     /// 设置页要滚到的那一组，滚到就清掉
     var settingsGroup: String?
     var voice: VoiceCall? { services.voice.call }
-    var hoveredProject: UUID?
     #else
     var menuOpen = false
     var outbox: Outbox? {

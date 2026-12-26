@@ -45,15 +45,17 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var flight: Flight { .task(id) }
     }
 
-    /// 进行中的一张卡：一件任务一张；它在等你时整件在等你列，别的还在跑的步骤写在那张卡里（`Held.running`），不在这里另占一张。
+    /// 进行中的一件：几步同时在做时几条会话（`agents`，照步骤的先后），各进各的；还没开会话的一条都没有。
+    /// 它在等你时整件在等你那一段，别的还在跑的步骤跟着它（`Held.running`），不在这里另占一份。
     struct Work: Identifiable, Sendable, Equatable {
         var item: Item
+        var agents: [SessionListItem]
         var id: Flight { item.flight }
         var agent: SessionListItem? { item.agent }
         var project: UUID { item.task.projectID }
     }
 
-    /// 等你的一张卡：一件任务一张，它在问你的每一步各一块（`asks`，先等的在前），别的还在跑的步骤（`running`）在卡里写一行。
+    /// 等你的一件：它在问你的每一步各一条（`asks`，先等的在前），别的还在跑的步骤跟在后面（`running`，照步骤的先后）。
     struct Held: Identifiable, Sendable, Equatable {
         struct Ask: Identifiable, Sendable, Equatable {
             var agent: SessionListItem
@@ -82,13 +84,13 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], earlier: [:])
 
-    /// 一件一张卡（`CueTally.waitingWorks`）：在问你的那几步在前，停下来留给你的在后；这件任务别的步骤还在跑的会话在卡里写一行。
+    /// 一件一份（`CueTally.waitingWorks`）：在问你的那几步在前，停下来留给你的在后。
     private static func heldCards(
         _ tally: CueTally, from store: isolated CueStore, item: (Card) throws -> Item
     ) throws -> [Held] {
         let works = tally.waitingWorks
         let held = Set(works.flatMap(\.sessions).map(\.sessionID))
-        let running = Dictionary(tally.works.map { ($0.id, $0.sessions.filter { $0.state.isWorking && !held.contains($0.sessionID) }) }) { first, _ in first }
+        let running = Dictionary(tally.works.map { ($0.id, $0.open.filter { $0.state.isWorking && !held.contains($0.sessionID) }) }) { first, _ in first }
         let agents = try store.sessionItems(sessionIDs: Array(held) + running.values.joined().map(\.sessionID))
         func agent(_ session: SessionState) -> SessionListItem { agents[session.sessionID] ?? SessionListItem(state: session) }
         return try works.compactMap { work in
@@ -98,6 +100,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
+    /// 谁换了段、原来在哪一段。看板上的状态变化只从这里出（`BoardMoves.read`）：要跟着状态变的动效接在它后面，不另记一份。
     func moved(from before: TaskBoard) -> [Flight: Column] {
         let was = before.columns
         return columns.reduce(into: [:]) { moved, card in
@@ -124,14 +127,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
-    func draggables(_ column: Column) -> [(flight: Flight, card: DraggedCard)] {
-        switch column {
-        case .todo: todo.map { ($0.flight, .task($0.id)) }
-        case .advancing: advancing.map { ($0.id, .task($0.item.id)) }
-        case .waiting: held.map { ($0.id, .task($0.item.id)) }
-        case .done: []
-        }
-    }
+    /// 触屏上按住就拎起来的（`BoardLift`）。等你的不拎：上面是当场答的钮，按久了不该跟着手走；要挪它从长按的菜单里走，或等菜单出来再拖。
+    var liftable: [(flight: Flight, card: DraggedCard)] { (advancing.map(\.item) + todo).map { ($0.flight, .task($0.id)) } }
 
     func count(_ column: Column) -> Int {
         switch column {
@@ -152,7 +149,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         return Dotted(macs.map(\.title).formatted(.list(type: .and)), first.next)
     }
 
-    /// 总览的大数说哪一列（`BoardOverview`）：最该看的在前，它空着才轮到下一个。
+    /// 顶上那个大数说哪一段（`BoardHeadline`）：最该看的在前，它空着才轮到下一个。
     var lead: Column? { [.waiting, .advancing, .todo, .done].first { count($0) > 0 } }
 
     func only(_ project: UUID?) -> TaskBoard {
@@ -231,7 +228,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let away = Self.away(tally)
         return TaskBoard(
             todo: todo.map(parts.item),
-            advancing: tally.advancing.map { Work(item: parts.item($0.task)) },
+            advancing: tally.advancing.map { Work(item: parts.item($0.task), agents: parts.agents(of: $0)) },
             held: try heldCards(tally, from: store, item: parts.item),
             done: (finished.filter(\.isPinned) + finished.filter { !$0.isPinned }).map(parts.finished),
             earlier: Dictionary(grouping: done.earlier.filter { !away.contains($0.id) }, by: \.project).mapValues(\.count))
@@ -252,4 +249,12 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     /// 做完了、却还在等你或在进行中的（`Column.of`）：不算进做完那一列。
     private static func away(_ tally: CueTally) -> Set<UUID> { tally.held.union(tally.advancing.map(\.id)) }
+}
+
+nonisolated extension CueBoardItem {
+    /// 开着的会话，照步骤的先后；一条会话管着几步的只算一次。
+    var open: [SessionState] {
+        var seen = Set<String>()
+        return leaves.compactMap(\.session).filter { $0.state != .known(.ended) && seen.insert($0.sessionID).inserted }
+    }
 }

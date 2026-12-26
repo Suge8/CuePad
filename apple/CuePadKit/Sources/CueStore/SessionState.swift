@@ -9,6 +9,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var offlineMac: String?
   /// 停着，可他不用再管它：正在结束，或手上的事都收尾了、要随任务休眠。读会话那一行时盖上（`CueStore.markLeaving`）。
   public internal(set) var leaving = false
+  /// 在干活，却从这时起没了动静，已经超过 `stallAfter`。读会话那一行时盖上（`CueStore.runtimeProjection`），有动静的、没在干活的没有。
+  public internal(set) var quietSince: Date?
   /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
   public internal(set) var remoteOffMac: String?
   /// 这一轮是叫它来的那条会话开的（`calledBy`），不是他直接对它说的：由开这一轮的那句话的来源认（`CueStore.runtimeProjection` 盖上）。

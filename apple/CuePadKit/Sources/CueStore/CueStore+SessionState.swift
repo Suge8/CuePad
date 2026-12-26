@@ -216,6 +216,7 @@ extension SessionState {
     turnStartedAt = content.turnStartedAt ?? stored?.turnStartedAt
     turnOpener = content.turnOpener ?? stored?.turnOpener
     failure = content.state == .error ? content.failure.map(Open.known) : nil
+    if let stored, (stored.state, stored.detail) != (state, detail) || stored.subagents != subagents { quietSince = nil }
     self.bootID = bootID
   }
 

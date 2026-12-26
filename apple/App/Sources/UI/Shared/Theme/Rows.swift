@@ -189,6 +189,8 @@ private struct RowHighlight: ViewModifier {
             .animation(Self.fade, value: selected)
             .animation(Motion.fade, value: hovering)
             .animation(pressed ? nil : Self.fade, value: pressed)
+            // 上面这几条只管行自己的底：行随列表挪到哪由列表那一条动画走，不然换选中的那一行先跳到终位、别的行还在路上
+            .geometryGroup()
     }
 
     private var tint: Color? {

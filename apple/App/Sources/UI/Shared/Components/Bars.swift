@@ -25,6 +25,17 @@ extension View {
     }
 }
 
+extension [Gradient.Stop] {
+    /// 淡进、淡出的那一截，两头都是平的（看不出从哪一行开始淡）：`color` 从没有渐渐盖满（盖在内容上的页底色），`out` 时反过来、从盖满到没有（遮罩）。
+    /// `steep` 越大前半截变得越多：手机页底用 8（`NarrowFloor`），到底栏的上沿剩一成多、图形的上沿不到一成、中线几乎没有，页顶那一截短，用 4（`PageEndsFade`）。
+    static func fade(_ color: Color = .black, steep: Double, out: Bool = false) -> Self {
+        stride(from: 0.0, through: 1, by: 0.0625).map { (t: Double) in
+            let left: Double = pow(1 - t, steep) * (1 + steep * t)
+            return Gradient.Stop(color: color.opacity(out ? left : 1 - left), location: t)
+        }
+    }
+}
+
 #if os(iOS)
 /// 借一个空的、不滚的滚动视图画出系统滚动视图顶上那一层（滚动边缘效果，渲染服务里的变半径模糊）：
 /// 页里滚动视图自己的那一层在系统导航栏下会糊满整条栏；蒙渐变的材质带底色，强度也不渐变。

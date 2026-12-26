@@ -50,6 +50,8 @@ struct PaneRow: View {
 
     var body: some View {
         let before = focus.before(sizes), window = sizes.window
+        // 刚被换下的页还垫在底下，照它离开时的样子
+        let onSky = { (item: Item) in item.pane == nil ? before?.onSky == true : sizes.onSky }
         ZStack(alignment: .topLeading) {
             ForEach(items) { item in
                 let leading = item.index == 0
@@ -57,13 +59,14 @@ struct PaneRow: View {
                 let left = item.inSlot ? nil : item.pane.flatMap { before?.spans[WideMetrics.Piece($0)] }
                 let width = left?.width ?? sizes.width(item.index)
                 let grew = before.map { $0.widths.count < sizes.widths.count } == true && item.index == sizes.widths.count - 1
+                let paper = !onSky(item)
                 WideColumnHost(
                     slot: item.placed ? .pane(Workspace.Column(index: item.index)) : nil, focus: focus, origin: origin, width: width, top: sizes.margin, shape: sizes.shape,
-                    hidden: !item.placed || (leading ? sizes.fill : origin >= window), rounds: item.inSlot ? sizes.rounds(item.index) : (true, true),
+                    hidden: !item.placed || (leading ? sizes.fill : origin >= window), paper: paper, rounds: item.inSlot ? sizes.rounds(item.index) : (true, true),
                     arrival: before.map { .init(before: $0.shape, edge: grew ? window : nil, swaps: item.placed && item.pane?.page == nil && workspace.leaving.contains { $0.under == item.index }) }
                 ) {
                     PaneColumn(pane: item.pane, index: item.index, placed: item.placed)
-                        .environment(\.headInset, inset(item.index))
+                        .environment(\.headInset, head(item, paper: paper))
                         .environment(\.capsuleHandoff, handoff(item))
                         .environment(\.paneCapsules, focus.capsules)
                         #if os(macOS)
@@ -71,7 +74,7 @@ struct PaneRow: View {
                         #endif
                 }
                 .frame(width: width)
-                .padding(.leading, origin).padding(.vertical, sizes.margin)
+                .padding(.leading, origin).padding(.vertical, paper ? sizes.margin : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 #if os(iOS)
                 .reachesWindowBottom()
@@ -80,6 +83,13 @@ struct PaneRow: View {
         }
         // 滑走的块摆在窗口右缘外，这一排算下来比窗口宽：框死成窗口的宽、靠左，不然外面按居中摆，整排跟着左移半个块
         .frame(width: window, alignment: .leading)
+    }
+
+    /// 没有纸的那一块铺到窗口上沿，纸让出的那一截由栏头自己让：换页时各页的栏头在同一条线上。
+    private func head(_ item: Item, paper: Bool) -> EdgeInsets {
+        var inset = inset(item.index)
+        if !paper { inset.top += sizes.margin }
+        return inset
     }
 }
 

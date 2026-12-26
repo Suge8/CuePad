@@ -62,30 +62,12 @@ struct SidebarVeil: View {
         return Drawn(haze: haze, edge: edge)
     }
 
-    /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，沿着它从实到空匀着淡过去（`soft` 那么宽）；拉伸到那一整张用（`slid`），横竖都按它的比例算。
-    /// 淡过去的那一段要比起伏的摆幅窄（现在摆幅约是它的一倍）：宽过摆幅时起伏被淡出吃掉，看着仍是一条竖直的边，拖到一半最明显。
+    /// 蒙到哪为止（`SoftEdge`）：拉伸到那一整张用（`slid`），横竖都按它的比例算；淡过去的那一段（`soft`）现在约是摆幅的一半。
     /// 曲线摆在两头之间，摆幅是剩下的：最靠左的谷底在侧栏那一列的右沿往里一点就开始淡（`inset`，列宽的几成：行尾的字离列的右沿还有一档边距，
-    /// 淡到那里字底下仍是蒙满的；等到列的右沿外才淡的那版，天色多蒙出去一截）；最靠右的波峰正好在图的右沿淡完。这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线
-    ///（画一条硬边再高斯糊开、波峰顶到右沿的那版就是：真机上被说"末端有一条竖线"；高斯的尾巴没有尽头，所以逐点算）。
+    /// 淡到那里字底下仍是蒙满的；等到列的右沿外才淡的那版，天色多蒙出去一截）；最靠右的波峰正好在图的右沿淡完：这张图跟着侧栏平移，滑到一半时它的右沿在屏幕中间，没淡完的会被切成一道竖线。
     nonisolated private static var edge: CGImage? {
-        let width = 96, height = 208, soft = 0.11, inset = 0.06
-        let trough = (1 - inset) / NarrowSlide.sheet + soft / 2, crest = 1 - soft / 2
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        for row in 0..<height {
-            let y = Double(row) / Double(height)
-            let wave = 0.7 * sin(2 * .pi * (0.9 * y + 0.08)) + 0.3 * sin(2 * .pi * (2.3 * y + 0.4))
-            let middle = (trough + crest) / 2 + (crest - trough) / 2 * wave
-            for column in 0..<width {
-                let gone = min(max(((Double(column) + 0.5) / Double(width) - middle) / soft + 0.5, 0), 1)
-                let left = UInt8((1 - gone * gone * (3 - 2 * gone)) * 255)
-                for channel in 0..<4 { pixels[(row * width + column) * 4 + channel] = left }
-            }
-        }
-        return pixels.withUnsafeMutableBytes { bytes in
-            CGContext(
-                data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
-        }
+        let soft = 0.11, inset = 0.06, trough = (1 - inset) / NarrowSlide.sheet + soft / 2, crest = 1 - soft / 2
+        return SoftEdge.draw(columns: 96, rows: 208, soft: soft) { (trough + crest) / 2 + (crest - trough) / 2 * SoftEdge.wave($0) }
     }
 }
 #endif

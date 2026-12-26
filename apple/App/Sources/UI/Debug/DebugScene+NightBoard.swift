@@ -3,7 +3,7 @@ import CueStore
 import CueText
 import Foundation
 
-/// `-CuePadNightBoard YES`：一晚上十一件在跑、四件等你的看板。三个项目，八件挤在一个项目里；开工时间从三分钟到八小时不等，做完的几件落在最近一小时里。
+/// `-CuePadNightBoard YES`：一晚上十一件在跑、四件等你的看板。三个项目，八件挤在一个项目里；开工时间从三分钟到八小时不等，一件没了动静、一件两步同时在跑，做完的几件落在最近一小时里。
 /// 不配 `-CuePadDemo`：库里只有这些。
 extension DebugScene {
     private struct NightTask {
@@ -12,6 +12,10 @@ extension DebugScene {
         var agents: [(name: String, action: String)] = []
         /// 等你的：停下来多久了、问什么
         var waited: Double?, question: Question?, reply: String?
+        /// 多久没动静了
+        var quiet: Double?
+        /// 同时在做的另一步：它自己的会话
+        var beside: (step: String, minutes: Double, detail: String)?
     }
 
     private static let nightTasks: [NightTask] = [
@@ -28,10 +32,11 @@ extension DebugScene {
         NightTask(id: "glass", title: "收口悬停与玻璃质感", project: "CuePad", minutes: 71, state: .thinking, prompt: "解，我觉得放一整轮吧"),
         NightTask(id: "memory", title: "收口并重做 Cue 记忆", project: "CuePad", minutes: 430, state: .thinking, prompt: "方向 2 看不出来怎么关", steps: (5, 7)),
         NightTask(id: "menus", title: "优化会话状态和右键菜单", project: "CuePad", minutes: 28, state: .thinking, prompt: "那没认出网页的会话上还有活预览", context: 0.49),
-        NightTask(id: "polish", title: "三端界面打磨到获奖级", project: "CuePad", minutes: 126, state: .tool, detail: "bash · xc.sh test ios", prompt: "两件都按你的建议定", steps: (3, 5)),
+        NightTask(id: "polish", title: "三端界面打磨到获奖级", project: "CuePad", minutes: 126, state: .tool, detail: "bash · xc.sh test ios", prompt: "两件都按你的建议定", steps: (3, 5),
+                  beside: ("手机的页头", 18, "edit · FloatingHeader.swift")),
         NightTask(id: "video", title: "AI 入门第一期视频规划", project: "自媒体", minutes: 64, state: .delegating, prompt: "先规划第一期", agents: [("craft", "等待基准渲染")]),
-        NightTask(id: "browser", title: "AI 友好浏览器选型", project: "FriedBun", minutes: 3, state: .tool, detail: "web_search · agent browser", prompt: "就是我现在想找几个 AI 友好的浏览器"),
-        NightTask(id: "automation", title: "检查 AI 自动化", project: "FriedBun", minutes: 492, state: .tool, detail: "read · automations.json", prompt: "请深入学习视频中的 AI 自动化", context: 0.53),
+        NightTask(id: "browser", title: "AI 友好浏览器选型", project: "FriedBun", minutes: 3, state: .tool, detail: "grep · agent browser", prompt: "就是我现在想找几个 AI 友好的浏览器"),
+        NightTask(id: "automation", title: "检查 AI 自动化", project: "FriedBun", minutes: 492, state: .tool, detail: "read · automations.json", prompt: "请深入学习视频中的 AI 自动化", context: 0.53, quiet: 42),
     ]
 
     private static let nightDone: [(title: String, project: String, took: Double, ago: Double, look: String?)] = [
@@ -67,16 +72,27 @@ extension DebugScene {
             let since = ago(task.waited ?? task.minutes)
             _ = try await recorder.update(
                 sessionID: task.id, state: task.state, detail: task.question?.text ?? task.detail, failure: task.state == .error ? .quota : nil, title: task.title, directory: task.id,
-                projectID: project, question: task.question, times: SessionTimes(stateSince: since, busySince: task.state.isWorking ? since : nil),
+                projectID: project, question: task.question,
+                times: SessionTimes(stateSince: since, busySince: task.state.isWorking || task.state == .waitingForUser ? ago(task.minutes) : nil), turnStartedAt: ago(task.minutes),
                 subagents: task.agents.map { SubagentState(name: $0.name, role: "工程师", phase: .known(.running), action: $0.action, startedAt: ago(20)) },
                 modelState: demoModels(for: .pi), context: ContextUsage(tokens: Int(task.context * 200_000), window: 200_000, compactAt: 180_000), agent: .pi)
+            var tools = task.quiet.map { _ in ChatMessage.Tools(steps: 1, items: [.init(kind: .read, target: "automations.json")]) }
+            tools?.heardAt = task.quiet.map(ago)
             try await store.writeTranscript(SessionTranscript(
-                sessionID: task.id, messages: [], recap: Recap(lastPrompt: task.prompt, lastReply: task.reply, pendingPrompt: task.state.isWorking ? task.prompt : nil)))
+                sessionID: task.id, messages: [],
+                recap: Recap(lastPrompt: task.prompt, lastReply: task.reply, pendingPrompt: task.state.isWorking ? task.prompt : nil, pendingTools: tools)))
             if let steps = task.steps {
                 for index in 1...steps.total {
-                    let step = try await store.createTask("第 \(index) 步", under: card.id)
+                    let beside = index == steps.done + 2 ? task.beside : nil
+                    let step = try await store.createTask(beside?.step ?? "第 \(index) 步", under: card.id)
                     if index <= steps.done { try await store.setStatus(step.id, .done) }
                     if index == steps.done + 1 { try await store.linkCard(step.id, toSession: task.id) }
+                    if let beside {
+                        _ = try await recorder.update(
+                            sessionID: "\(task.id)-beside", state: .tool, detail: beside.detail, title: beside.step, directory: task.id, projectID: project,
+                            times: SessionTimes(stateSince: ago(beside.minutes), busySince: ago(beside.minutes)), modelState: demoModels(for: .pi), agent: .pi)
+                        try await store.linkCard(step.id, toSession: "\(task.id)-beside")
+                    }
                 }
             } else {
                 try await store.linkCard(card.id, toSession: task.id)

@@ -8,6 +8,7 @@ extension SessionShown {
         case .cueAsking: palette.ink
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): palette.ink3
         case .failed, .delivery(.failed): palette.failure
+        case .working where quietSince != nil: palette.ink3
         case .working, .delivery: palette.signature
         case .unread, .awaitsReply: palette.replied
         case .idle, .resting, .fresh, .interrupted, .unknown, .offline, .ended: palette.ink3
@@ -48,7 +49,7 @@ struct StateDot: View {
 
     var body: some View {
         let box = side * scale
-        let mark = DotLayer(look: shown.status.look, color: shown.tint(palette), plays: Motion.loops).frame(width: box, height: box)
+        let mark = DotLayer(look: shown.look, color: shown.tint(palette), plays: Motion.loops).frame(width: box, height: box)
         // 旁边是字时按第一行对齐（`.firstTextBaseline`）：小样没有基线，把它的中心放在那一行字的中线上。
         // 标的大小跟着旁边的字走，中线离基线约是字高的四成
         Group {

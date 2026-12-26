@@ -17,7 +17,7 @@ extension IOSInteractionBench {
     static let swipeWindow = Duration.milliseconds(1000)
 
     static func gestures(
-        _ workspace: Workspace, session: UUID, wants: (String) -> Bool, fail: (String) -> Never, step: Step
+        _ workspace: Workspace, session: UUID, wants: (String) -> Bool, step: Step
     ) async {
         guard let bounds = window?.bounds else { return }
         let left = bounds.width / 4, right = bounds.width * 3 / 4, mid = bounds.midY
@@ -42,12 +42,6 @@ extension IOSInteractionBench {
             await Task.wait(for: .seconds(1.5))
             await step("右滑返回", swipeWindow, .swipe(from: CGPoint(x: 60, y: mid), to: CGPoint(x: right, y: mid))) {}
         }
-        for _ in 0..<2 where wants("误触·看板左滑") || wants("误触·看板右滑") {
-            await land(.progress)
-            guard let board = boardY(in: window) else { fail("进展页上找不到看板") }
-            await step("误触·看板左滑", swipeWindow, .swipe(from: CGPoint(x: right, y: board), to: CGPoint(x: left, y: board))) {}
-            await step("误触·看板右滑", swipeWindow, .swipe(from: CGPoint(x: left, y: board), to: CGPoint(x: right, y: board))) {}
-        }
     }
 
     static func landed(_ workspace: Workspace) -> String {
@@ -60,9 +54,7 @@ extension IOSInteractionBench {
             }
         }
         let root = workspace.narrowTab.root
-        var text = ([root] + workspace.path).map(brief).joined(separator: ">") + (workspace.sidebarOpen ? " 侧栏开" : "")
-        if workspace.mainRoute == .progress, let offset = boardOffset(in: window) { text += " 行横移=\(offset)" }
-        return text
+        return ([root] + workspace.path).map(brief).joined(separator: ">") + (workspace.sidebarOpen ? " 侧栏开" : "")
     }
 
     static func touch(_ write: @escaping (String) -> Void, _ name: String, _ finger: Finger) async {
@@ -76,36 +68,6 @@ extension IOSInteractionBench {
             TouchProbe.arm { continuation.resume() }
             write("AWAIT \(name) \(args)")
         }
-    }
-
-    /// 手指按得到的视图：整个在屏内，中心点的命中落在它里面。藏着的侧栏与别的格 UIKit 的 frame 可能还在屏内，只看 frame 会认错页。
-    private static func onScreen(_ view: UIView, _ window: UIWindow) -> CGRect? {
-        let frame = view.convert(view.bounds, to: window)
-        guard !view.isHidden, view.alpha > 0, window.bounds.contains(frame),
-              window.hitTest(CGPoint(x: frame.midX, y: frame.midY), with: nil)?.isDescendant(of: view) == true else { return nil }
-        return frame
-    }
-
-    private static func all(in view: UIView?) -> [UIView] {
-        guard let view, !view.isHidden else { return [] }
-        return [view] + view.subviews.flatMap { all(in: $0) }
-    }
-
-
-    private static func board(in window: UIWindow?) -> UIScrollView? {
-        guard let window else { return nil }
-        return all(in: window).compactMap { $0 as? UIScrollView }
-            .filter { $0.contentSize.width > $0.bounds.width * 1.2 && $0.bounds.height >= 50 && onScreen($0, window) != nil }
-            .min { $0.convert($0.bounds, to: window).minY < $1.convert($1.bounds, to: window).minY }
-    }
-
-    private static func boardY(in window: UIWindow?) -> CGFloat? {
-        guard let window, let board = board(in: window) else { return nil }
-        return board.convert(board.bounds, to: window).midY
-    }
-
-    private static func boardOffset(in window: UIWindow?) -> Int? {
-        board(in: window).map { Int($0.contentOffset.x + $0.adjustedContentInset.left) }
     }
 
     private static func menuInteractions(in view: UIView?) -> [UIInteraction] {

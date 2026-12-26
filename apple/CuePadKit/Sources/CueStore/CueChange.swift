@@ -55,6 +55,7 @@ public struct CueMarks: Codable, Equatable, Sendable {
 }
 
 extension SessionState {
+  /// 在干活的会话这么久没有动静，算卡住。
   public static let stallAfter: TimeInterval = 20 * 60
 
   /// 不在等子代理、没有在跑的子代理（只剩 Claude Code 的后台命令，它不报进展），或有在跑的不知道进展时刻，为 nil。

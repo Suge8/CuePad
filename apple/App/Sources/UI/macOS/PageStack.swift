@@ -25,7 +25,7 @@ struct PageStack: View {
 
     @ViewBuilder private func content(_ page: Route) -> some View {
         pageView(page)
-            .safeAreaPadding(.top, page.fillsBand ? 0 : Chrome.band)
+            .safeAreaPadding(.top, Chrome.band)
     }
 
     @ViewBuilder private func pageView(_ page: Route) -> some View {
@@ -40,15 +40,6 @@ struct PageStack: View {
         case .cue: CuePage()
         case .progress: TaskBoardPage()
         default: EmptyView()
-        }
-    }
-}
-
-private extension Route {
-    var fillsBand: Bool {
-        switch self {
-        case .progress: true
-        default: false
         }
     }
 }

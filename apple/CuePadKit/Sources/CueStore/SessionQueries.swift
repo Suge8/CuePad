@@ -93,18 +93,19 @@ extension CueStore {
   private func listItems(_ states: [SessionState]) throws -> [SessionListItem] {
     let states = try markLeaving(states), ids = states.map(\.sessionID)
     let projects = Dictionary(uniqueKeysWithValues: try self.projects().map { ($0.id, $0) })
-    let deliveries = try latestDeliveries(to: ids)
+    let deliveries = try deliveries(to: ids)
     let renames = try latestRenames(to: ids)
     let unsettled = try unsettledTalk(to: ids)
-    let owners = try sessionOwners(ids), helpers = Dictionary(uniqueKeysWithValues: states.map { ($0.sessionID, $0.helperName) })
+    let owners = try sessionOwners(ids), helpers = Dictionary(uniqueKeysWithValues: states.compactMap { state in state.helperName.map { (state.sessionID, $0) } })
     let tasks = Dictionary(uniqueKeysWithValues: owners.map { id, owner in
       let name = TaskName(task: owner.task, step: owner.leaf, session: nil)
       return (id, SessionTask(
-        id: owner.task.id, isPinned: owner.task.isPinned, title: name.title, step: helpers[id] ?? nil ?? name.step, isDone: owner.leaf.completedAt != nil))
+        id: owner.task.id, isPinned: owner.task.isPinned, title: name.title, step: helpers[id] ?? name.step, isDone: owner.leaf.completedAt != nil))
     })
     return states.map {
-      SessionListItem(
-        state: $0, project: $0.projectID.flatMap { projects[$0] }, delivery: deliveries[$0.sessionID], rename: renames[$0.sessionID],
+      let sent = deliveries[$0.sessionID] ?? []
+      return SessionListItem(
+        state: $0, project: $0.projectID.flatMap { projects[$0] }, delivery: sent.last, answer: $0.answerableQuestion.flatMap(sent.answering), rename: renames[$0.sessionID],
         unsettled: unsettled[$0.sessionID] ?? [], task: tasks[$0.sessionID])
     }
   }
@@ -182,17 +183,14 @@ extension CueStore {
     return Dictionary(grouping: requests) { $0.target.ref ?? "" }
   }
 
-  func latestDeliveries(to sessionIDs: [String]) throws -> [String: DeliveryRequest] {
+  /// 发给这几条会话的，先发的在前。
+  private func deliveries(to sessionIDs: [String]) throws -> [String: [DeliveryRequest]] {
     guard !sessionIDs.isEmpty else { return [:] }
     let requests = try select(
       DeliveryRequest.self,
       where: "targetKind = '\(SendTargetKind.piSession.rawValue)' AND mode IN (\(sqlList(DeliveryMode.toSession))) AND targetRef IN (SELECT value FROM json_each(?))",
-      [JSONColumn.encode(sessionIDs)], orderBy: "createdAt DESC, rowid DESC")
-    var latest: [String: DeliveryRequest] = [:]
-    for request in requests {
-      if let ref = request.target.ref, latest[ref] == nil { latest[ref] = request }
-    }
-    return latest
+      [JSONColumn.encode(sessionIDs)], orderBy: "createdAt, rowid")
+    return Dictionary(grouping: requests) { $0.target.ref ?? "" }
   }
 
   public func endedSessions(on host: String, since: Date, limit: Int) throws -> [SessionState] {

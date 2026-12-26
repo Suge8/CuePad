@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 宽屏窗口的主体，Mac 的 `MainWindow` 与 iPad 的 `SplitRoot` 共用：铺满窗口的天（`WideSky`）、直接压在天上的会话条、浮在上面的主区一排（`PaneRow`）、
-/// 并排的分界、拖放的占位、会话条放不下时的抽屉与浮在左上的钮（`tools`）、Cue 栏。会话条一直排在原处，收起时是纸滑过来盖住它。
+/// 并排的分界、拖放的占位、会话条放不下时的抽屉与浮在左上的钮（`tools`）、Cue 栏。会话条一直排在原处，收起时是纸滑过来盖住它；看板没有纸，它自己滑出去。
 /// 两端不同的只有栏头让出多少（`inset`）、会话条与浮着的钮长什么样、Cue 栏里放什么。
 struct WideShell<Rail: View, Tools: View, Cue: View>: View {
     let focus: WideFocus
@@ -18,6 +18,8 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
             let sizes = WideMetrics(width: geometry.size.width, workspace: workspace)
             HStack(spacing: 0) {
                 rail(sizes, sizes.rail > 0)
+                    .offset(x: sizes.railAway ? -Chrome.rail : 0).opacity(sizes.railAway ? 0 : 1)
+                    .animation(Motion.nudge ?? Motion.fade, value: sizes.rail)
                 Spacer(minLength: 0)
             }
             // 叠在上面的几层按这一排的大小摆
@@ -60,12 +62,11 @@ struct PageLayer: View {
         .environment(top)
     }
 
-    @ViewBuilder private func head(_ page: Route) -> some View {
-        if page == .progress {
-            WideColumnHead(column: column).padding(inset).frame(height: Chrome.band)
-        } else {
-            WideColumnHead(column: column).padding(inset).frame(height: Chrome.band).windowDragArea()
+    private func head(_ page: Route) -> some View {
+        Group {
+            if page == .progress { BoardHead() } else { WideColumnHead(column: column).padding(.leading, inset.leading).padding(.trailing, inset.trailing) }
         }
+        .padding(.top, inset.top).frame(height: Chrome.band + inset.top).windowDragArea()
     }
 }
 
