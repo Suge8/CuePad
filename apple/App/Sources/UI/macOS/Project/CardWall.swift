@@ -84,7 +84,7 @@ private struct DeleteGlyph: View {
             .foregroundStyle(lit ? palette.failure : palette.ink3)
             .frame(width: ControlSize.target, height: ControlSize.target)
             .background { if onNote { Circle().fill(palette.note).brightness(PressFeedback.cardHover(palette)) } }
-            .pressFace(.circle)
+            .pressFace(.circle).contentShape(.circle) // 盖在卡上：四角的点击归卡，不归删除
     }
 }
 
