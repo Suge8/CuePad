@@ -27,29 +27,38 @@ BROKEN = """这是在一个 App 里随机点滑一阵、停住后的一刻。只
 TASTE_NOTE = "下面是主人定过的口味和否决过的做法：照它们做的不算毛病，也不建议改回被否的样子。\n\n"
 
 
+class Unseen(Exception):
+    """没看成：没有 pi、没登录、没回音。"""
+
+
 def critique(shot):
     """一张图的毛病，一行一条；没看成时是原因。"""
-    return look(CRITIQUE, shot)
+    try:
+        return look(CRITIQUE, shot)
+    except Unseen as why:
+        return [f"没看：{why}"]
 
 
 def broken(shot):
     """这一刻坏在哪；没坏是 None。"""
-    said = look(BROKEN, shot)
-    return None if said[0].startswith("没有") else said[0]
+    said = look(BROKEN, shot)[0]
+    return None if said.startswith("没有") else said
 
 
 def look(question, shot):
     if not shutil.which("pi"):
-        return ["没看：这台机器没有 pi"]
+        raise Unseen("这台机器没有 pi")
     with open(TASTE) as taste:
         prompt = question + TASTE_NOTE + taste.read()
     command = ["pi", "-p", "--no-session", "--offline", "-ne", "-nt", "-ns", "-nc", "-np", "--no-themes", "--system-prompt", prompt, "--thinking", "low", f"@{shot}", "看图。"]
     try:
         done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
-        return [f"没看：{TIMEOUT} 秒没有回音"]
+        raise Unseen(f"{TIMEOUT} 秒没有回音") from None
     said = [line.strip() for line in done.stdout.splitlines() if line.strip()]
-    return said if said and not done.returncode else [f"没看：{done.stderr.strip()[-200:] or '没有回答'}"]
+    if done.returncode or not said:
+        raise Unseen(done.stderr.strip()[-200:] or "没有回答")
+    return said
 
 
 def report(critiques):

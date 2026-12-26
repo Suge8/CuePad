@@ -40,7 +40,7 @@ CuePad 的构建、测试、截图、测量、发布只走这里（Agent 绕开�
   xc.sh stop                                      结束本检出 run 起的实例（Mac 与模拟器）
   xc.sh real [copy] [-- 启动参数…]                 发版前拿本检出的代码看真实数据：正式版资料库的副本上起一份 Mac 实例、窗口排在最前，不同步、不连手机；copy 只拷副本、打印路径（real.py 头注释）
   xc.sh fleet up|status|down|accept               同一个检出里 Mac、iPhone、iPad 三个隔离实例共用一朵模拟云；accept 验收手机建灵感 → Mac 与 iPad 读到（fleet.py 头注释）
-  xc.sh explore [种子] [秒] [-- 启动参数…]           找偶发的卡死与画错：起 iPhone 实例，按种子随机点滑三页，卡住时连取样本，每几步另一双眼睛看画面坏没坏；拿记录回放同一条路径（explore.py 头注释）
+  xc.sh explore [种子] [秒] [-- 启动参数…]           找偶发的卡死与画错：起 iPhone 实例，按种子随机点滑三页，卡住时连取样本，每几步另一双眼睛看画面坏没坏；同一个种子走同样的每一步（explore.py 头注释）
   xc.sh perf <mac|ios> [次数] [启动参数…]            单次交互：点击回合、指令、掉帧（perf.py 头注释，下两条同）
   xc.sh perf idle <mac|ios> [次数] [秒] [启动参数…]   静置时的 CPU、指令、唤醒、能耗、内存与启动到就绪
   xc.sh perf launch mac [次数] [启动参数…]            冷启动：到主窗口上屏、首屏内容出来、能交互

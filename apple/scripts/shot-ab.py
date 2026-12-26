@@ -5,8 +5,7 @@
   后面就是 `xc.sh shot` 的图清单，不带图路径，如：
     xc.sh shot ab ../../CuePad ios -- -CuePadScene shelf , -- -CuePadScene cue -theme dark
   两个检出各用自己的 xc.sh 构建、拍（各进各的锁）；旧检出一般就是主检出，它的增量构建是现成的。
-  两边各拿一份新建的空库起（给了 CUEPAD_SHOT_LIBRARY 就各拷一份它，原件不动），拍完删掉：旧检出的脚本可能还会沿用它攒着内容的默认库。
-  要演示数据就带 -CuePadDemo YES。
+  给了 CUEPAD_SHOT_LIBRARY 就各拷一份它，原件不动，拍完删掉。要演示数据就带 -CuePadDemo YES。
   对照图在本检出的 apple/.derived/shot-ab/<画面名>.png：手机左改前、右改后，Mac 与 iPad 上改前、下改后（并排太宽，手机上看不清）。
   发送经 PATH 里的 cuepad（cuepad show，发到哪个会话由它按环境认）；没有 cuepad 的机器只出对照图、说明没发。
   改后那边每张挑一遍刺（critic.py），印在最后。
@@ -16,7 +15,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
@@ -60,12 +58,14 @@ def main(argv):
         os.makedirs(f"{OUT}/{side}")
         placed = [token for name, shot in zip(names, shots) for token in (",", f"{OUT}/{side}/{name}.png", "--", *shot.args)][1:]
         print(f"{side}：{checkout}", file=sys.stderr, flush=True)
-        # App 退出后，它起的 Agent 命令还会活片刻、接着往库里写：库各用各的目录，这次删不净的由下一次开头清
-        with tempfile.TemporaryDirectory(dir=OUT, ignore_cleanup_errors=True) as library, open(f"{OUT}/{side}.log", "w") as log:
-            if given:
-                shutil.copytree(given, library, dirs_exist_ok=True)
-            subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *placed], stdout=log, stderr=subprocess.STDOUT,
-                           env=os.environ | {"CUEPAD_SHOT_LIBRARY": library, "CUEPAD_CRITIC": "off"})
+        library = f"{OUT}/library-{side}"
+        env = os.environ | {"CUEPAD_CRITIC": "off"}
+        if given:
+            env["CUEPAD_SHOT_LIBRARY"] = shutil.copytree(given, library)
+        with open(f"{OUT}/{side}.log", "w") as log:
+            subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *placed], stdout=log, stderr=subprocess.STDOUT, env=env)
+        # App 退出后，它起的 Agent 命令还会活片刻、接着往库里写：这次删不净的由下一次开头清
+        shutil.rmtree(library, ignore_errors=True)
     sheets, missing = [], []
     for name in names:
         pair = {side: f"{OUT}/{side}/{name}.png" for side in ("改前", "改后")}

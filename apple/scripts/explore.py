@@ -3,13 +3,12 @@
 App 里的看守（MainThreadWatch：主线程一轮事件循环超过 1 秒）在库目录的 Diagnostics 写下 freeze 那份时，停手、连取三次进程的样本与一张截图。
 每 LOOK_EVERY 步停一下、等动效走完截一张，交给没看过过程的模型判画面坏没坏（critic.py 的 broken）：要滑一下、点进去再回来才露出来的画错，摆好的单张截图拍不到。
 用法：xc.sh explore [种子=今天的日期] [秒=600] [-- 启动参数…]（默认 -CuePadDemo YES -CuePadLongChat YES）：每天不带种子跑，走的路都不一样
-  种子写成一份记录（apple/.derived/explore/<种子>.log）的路径时照它回放：同样的起点与动作，间隔不短于当时，启动参数要给一样的。
-  点在转场半途的那几步看时机，机器一忙就走岔；走岔了照记录的最后几步手动复现（xc.sh run 加 axe），多半不用整条。
   一个种子跑 SEED_SECONDS 秒，没卡住换下一个种子（种子 +1），直到总时长。每个种子都重起实例、用一份新建的空库（CUEPAD_SHOT_LIBRARY 给的照用）：
-  接着上一个种子留下的画面走，单独回放就走不到同一处。坐标按 iPhone 17（402×874 点）取自截图：axe describe-ui 读不到 SwiftUI 的元素。
+  同一个种子、同样的启动参数，从同一处起、走同样的每一步。点在转场半途的那几步看时机，机器一忙就走岔，照记录的最后几步手动复现（xc.sh run 加 axe）。
+  坐标按 iPhone 17（402×874 点）取自截图：axe describe-ui 读不到 SwiftUI 的元素。
   CUEPAD_EXPLORE_WEIGHTS="scroll=40,edge back=0" 按动作名改权重（盯一页时调低离开它的动作，名字见 ACTIONS）。
-产物在 apple/.derived/explore/：每步一行的记录（种子、步、时刻、动作）、看过的 look-<种子>-<步>.png、卡住时的 hang-<种子>-<步>-<n>.sample 与截图。
-退出码：0 没卡住、没画错（看“看了几张”，机器忙时一个种子走不了几步）；1 卡住了（样本已取，实例留给你接着看，xc.sh stop 收）；2 实例没起来，或 axe 点不进去（一步没点到也照样往下走，会报成没毛病）；3 实例自己没了（崩溃报告见 xc.sh diag）；4 有画面看着坏了（列出图与种子、步数，走过的每一步在记录里）。
+产物在 apple/.derived/explore/（每次跑先清空）：每步一行的记录（种子、步、时刻、动作）、看过的 look-<种子>-<步>.png、卡住时的 hang-<种子>-<步>-<n>.sample 与截图。
+退出码：0 没卡住、没画错（看“看了几张”，机器忙时一个种子走不了几步）；1 卡住了（样本已取，实例留给你接着看，xc.sh stop 收）；2 没跑成：实例没起来、axe 点不进去，或有画面没看成（没有 pi、没回音）；3 实例自己没了（崩溃报告见 xc.sh diag）；4 有画面看着坏了（列出图与种子、步数，走过的每一步在记录里）。
 """
 import glob, json, os, random, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +18,6 @@ import critic  # noqa: E402
 
 APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = f"{APPLE}/.derived/explore"
-W, H = 402, 874
 SEED_SECONDS = 150
 LOOK_EVERY, SETTLED = 8, 1.2  # 每走几步看一眼；停手后等多少秒动效走完
 
@@ -71,10 +69,7 @@ def act(udid, args):
 
 def start(xc, launch, seed):
     """起这个种子的实例：PID、模拟器、库目录；没起来是 None。"""
-    given = os.environ.get("CUEPAD_SHOT_LIBRARY")
-    library = given or f"{OUT}/library-{seed}"
-    if not given:
-        shutil.rmtree(library, ignore_errors=True)
+    library = os.environ.get("CUEPAD_SHOT_LIBRARY") or f"{OUT}/library-{seed}"
     env = dict(os.environ, CUEPAD_SHOT_LIBRARY=library, CUEPAD_RUN_SECONDS=str(SEED_SECONDS + 300))
     run = subprocess.run([xc, "run", "ios", "--", *launch], capture_output=True, text=True, env=env)
     lines = [line.split() for line in run.stdout.splitlines() if line.split() and line.split()[0].isdigit()]
@@ -84,40 +79,34 @@ def start(xc, launch, seed):
     return *lines[-1][:2], library
 
 
-def explore(pid, udid, library, seed, seconds, replay, eyes, looks):
+def explore(pid, udid, library, seed, seconds, eyes, looks):
     """跑一个种子：0 没卡住，1 卡住（已取样本），2 点不进去，3 实例没了。看过的画面记进 looks。"""
     rng, actions = random.Random(seed), weights()
     total = sum(w for w, _, _ in actions)
     freezes = f"{library}/Diagnostics/*freeze*"
     seen = set(glob.glob(freezes))
-    with open(f"{OUT}/{seed}{'-replay' if replay else ''}.log", "w") as log:
-        start = began = time.time()
-        step = 0
-        while time.time() - start < seconds and (replay is None or step < len(replay)):
+    with open(f"{OUT}/{seed}.log", "w") as log:
+        start, step = time.time(), 0
+        while time.time() - start < seconds:
             if subprocess.run(["kill", "-0", pid], capture_output=True).returncode != 0:
                 print(json.dumps({"seed": seed, "step": step, "event": "app gone"}), file=log, flush=True)
                 print(f"实例 {pid} 没了（种子 {seed} 第 {step} 步）")
                 return 3
-            if replay is not None:
-                name, args = replay[step]["action"], replay[step]["args"]
-                time.sleep(max(0, began + replay[step]["t"] - (replay[step - 1]["t"] if step else 0) - time.time()))
-            else:
-                r, name = rng.uniform(0, total), actions[-1][1]
-                for w, n, make in actions:
-                    r -= w
-                    if r <= 0:
-                        name, args = n, make(rng)
-                        break
-                time.sleep(rng.uniform(0.05, 0.6))
-            began = time.time()
-            print(json.dumps({"seed": seed, "step": step, "t": round(began - start, 2), "action": name, "args": args}, ensure_ascii=False), file=log, flush=True)
+            r, name = rng.uniform(0, total), actions[-1][1]
+            for w, n, make in actions:
+                r -= w
+                if r <= 0:
+                    name, args = n, make(rng)
+                    break
+            time.sleep(rng.uniform(0.05, 0.6))
+            print(json.dumps({"seed": seed, "step": step, "t": round(time.time() - start, 2), "action": name, "args": args}, ensure_ascii=False), file=log, flush=True)
             if refused := act(udid, args):
                 print(f"点不进去，停在种子 {seed} 第 {step} 步：{refused}")
                 return 2
             step += 1
             if step % LOOK_EVERY == 0:
                 time.sleep(SETTLED)
-                shot = f"{OUT}/look-{seed}{'-replay' if replay else ''}-{step}.png"
+                shot = f"{OUT}/look-{seed}-{step}.png"
                 subprocess.run(["xcrun", "simctl", "io", udid, "screenshot", shot], capture_output=True)
                 looks.append((seed, step, shot, eyes.submit(critic.broken, shot)))
             fresh = sorted(set(glob.glob(freezes)) - seen)
@@ -136,30 +125,27 @@ def main(argv):
     xc, rest = argv[0], argv[1:]
     launch = rest[rest.index("--") + 1:] if "--" in rest else ["-CuePadDemo", "YES", "-CuePadLongChat", "YES"]
     rest = rest[:rest.index("--")] if "--" in rest else rest
-    seed_arg = rest[0] if rest else time.strftime("%y%m%d00")
-    seconds = float(rest[1]) if len(rest) > 1 else 600
-    os.makedirs(OUT, exist_ok=True)
-    replay = [json.loads(line) for line in open(seed_arg) if '"action"' in line] if os.path.exists(seed_arg) else None
-    if replay == []:
-        sys.exit(f"{seed_arg} 里一步也没有")
-    seed = int(replay[0]["seed"]) if replay else int(seed_arg)
+    seed = int(rest[0] if rest else time.strftime("%y%m%d00"))
+    left = float(rest[1]) if len(rest) > 1 else 600  # 只算在点滑的秒数，编译与起实例不算
+    shutil.rmtree(OUT, ignore_errors=True)
+    os.makedirs(OUT)
     print(f"记录在 {OUT}")
-    left, looks, status = seconds, [], 0  # 只算在点滑的秒数，编译与起实例不算
+    looks, status = [], 0
     with ThreadPoolExecutor() as eyes:
         while left > 0 and not status:
             instance = start(xc, launch, seed)
-            lasts = replay[-1]["t"] + 60 if replay else min(SEED_SECONDS, left)
-            status = explore(*instance, seed, lasts, replay, eyes, looks) if instance else 2
-            left = 0 if replay else left - lasts
+            status = explore(*instance, seed, min(SEED_SECONDS, left), eyes, looks) if instance else 2
+            left -= SEED_SECONDS
             seed += 1
-        wrong = [f"{shot}（种子 {s} 第 {n} 步）：{said}" for s, n, shot, verdict in looks if (said := verdict.result())]
-    print(f"看了 {len(looks)} 张画面，{len(wrong)} 张看着坏了", *wrong, sep="\n")
+    unseen = [why for *_, verdict in looks if (why := verdict.exception())]
+    wrong = [f"{shot}（种子 {s} 第 {n} 步）：{said}" for s, n, shot, verdict in looks if not verdict.exception() and (said := verdict.result())]
+    print(f"看了 {len(looks) - len(unseen)} 张画面，{len(wrong)} 张看着坏了", *wrong, sep="\n")
+    if unseen:
+        print(f"{len(unseen)} 张没看成：{unseen[0]}")
     if status:
         return status
     subprocess.run([xc, "stop"], capture_output=True)
-    for library in glob.glob(f"{OUT}/library-*"):
-        shutil.rmtree(library, ignore_errors=True)
-    return 4 if wrong else 0
+    return 4 if wrong else 2 if unseen else 0
 
 
 if __name__ == "__main__":
