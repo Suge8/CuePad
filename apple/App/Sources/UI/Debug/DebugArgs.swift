@@ -126,8 +126,6 @@ nonisolated struct DebugArgs: Decodable {
     let project: String?
     /// `-CuePadQuotePreview <标题或文件名>`：回复那张预览
     let quotePreview: String?
-    /// `-CuePadSpineOpen YES`（iOS 窄屏，配 cue 画面）：Cue 页左缘的会话条一出现就展开成面板（钉住，同轻点记号后）
-    let spineOpen: Bool
     /// `-CuePadReconcileSeconds <秒>`（默认 8，配 `-CuePadSync newmac`）：这么久后带回 Cue 在「Mac Studio」上运行
     let reconcileSeconds: Double?
     /// `-CuePadRelayDown YES`：门铃连到本机一个没人听的口（`DebugRelayDrop.endpoint`），看中转连不上时同步、通话、远看怎么说；
@@ -160,8 +158,6 @@ nonisolated struct DebugArgs: Decodable {
     let sharedCloud: URL?
     /// `-CuePadSession <会话名>`：session 画面整页打开这个演示会话（演示会话的 sessionID 与会话名相同），send 画面与接力、叫醒等驱动也认
     let session: String?
-    /// `-CuePadStill YES`（落地页的静图，`design/tools/press-shots.sh`）：手机 Cue 页贴左缘的会话条不画（缩到三百来像素宽时读作漏出来的碎片）
-    let still: Bool
     /// `-CuePadSync <noAccount|decide|erased|failed|restricted|conflicts|fullquota>`（erased：别的设备删除了全部数据，等你决定；fullquota：已同步、iCloud 空间满附件停着）：装上报这个状态的同步替身，设置里 iCloud 同步与 Mac 工具栏的同步提示按它显示
     let sync: String?
     /// `-CuePadSyncBench <host|remote>`（配 `-CuePadCloudKit YES` 与各自的 `-CuePadHost`）：同一台 Mac 上两个隔离实例经 CloudKit 开发环境同步

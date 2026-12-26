@@ -58,12 +58,6 @@ struct CuePage: View {
     /// 停在最新处时右下角可能叠着两步（`ChatSteps`）：宽屏的右栏里，字排到它跟前，末尾给上面那一步让出一格。手机上字在它左边就排完了。
     private var stepsInset: CGFloat { workspace.layout == .wide ? FloatingGlyph.face : 0 }
 
-    #if os(macOS)
-    private let railInset: CGFloat = 0
-    #else
-    private var railInset: CGFloat { workspace.layout == .narrow ? SessionSpine.reach + Spacing.item - Self.inset : 0 }
-    #endif
-
     /// 读不出来时也排一个真的视图：读库的订阅挂在页上，等视图出现才启动。
     @ViewBuilder private var chat: some View {
         Group {
@@ -75,7 +69,7 @@ struct CuePage: View {
                 }
                 .transition(.identity)
             } else if thread != nil {
-                CueWelcomeChat().padding(.horizontal, railInset).transition(.asymmetric(insertion: .identity, removal: .opacity))
+                CueWelcomeChat().transition(.asymmetric(insertion: .identity, removal: .opacity))
             } else {
                 Color.clear
             }
@@ -101,7 +95,7 @@ struct CuePage: View {
     private func conversation(_ thread: CueThread) -> some View {
         let rows = thread.rows
         return ChatColumn(
-            followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset + railInset, follow: $follow,
+            followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset, follow: $follow,
             place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
             holding: catchingUp, below: beyond(.talk)
         ) { window in

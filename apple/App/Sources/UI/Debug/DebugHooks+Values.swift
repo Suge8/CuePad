@@ -22,7 +22,6 @@ extension DebugHooks {
     static var crashSheet: Bool { args.crashSheet }
     static var eraseConfirming: Bool { args.erase == "confirm" }
     static var updateOpen: Bool { args.updateOpen }
-    static var still: Bool { args.still }
     static var cueFocus: Bool { args.cueOpts.focus }
     static var cueFace: CueFace? {
         switch args.cueOpts.face {
@@ -34,7 +33,6 @@ extension DebugHooks {
     static var sky: SkyPeriod? { args.cueOpts.sky.flatMap(SkyPeriod.init(rawValue:)) }
     static var search: String { args.search ?? "" }
     static var taskFold: TaskFold { args.layoutOpts.tasksOpen ? TaskFold(showsAll: true, showsDone: true) : TaskFold() }
-    static var spineOpen: Bool { args.spineOpen }
     static var selection: NSRange? {
         guard let parts = args.select?.split(separator: ":").compactMap({ Int($0) }), parts.count == 2 else { return nil }
         return NSRange(location: parts[0], length: parts[1])
@@ -90,13 +88,11 @@ extension DebugHooks {
     static var crashSheet: Bool { false }
     static var eraseConfirming: Bool { false }
     static var updateOpen: Bool { false }
-    static var still: Bool { false }
     static var cueFocus: Bool { false }
     static var cueFace: CueFace? { nil }
     static var sky: SkyPeriod? { nil }
     static var search: String { "" }
     static var taskFold: TaskFold { TaskFold() }
-    static var spineOpen: Bool { false }
     static var selection: NSRange? { nil }
 
     static var offerSetup: Bool { false }
