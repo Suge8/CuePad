@@ -132,8 +132,7 @@ struct StrayAnswerTests {
     }
 
     private func press(_ label: String, _ shown: ShownWindow) async throws {
-        try await eventually("钮「\(label)」") { shown.button(label) != nil }
-        #expect(try #require(shown.button(label)).accessibilityActivate())
+        try await eventually("按「\(label)」") { shown.button(label)?.accessibilityActivate() == true }
     }
 
     private func answers() async throws -> [Answer] { try await store.deliveryRequests(toSession: "ask").compactMap(\.answer) }
