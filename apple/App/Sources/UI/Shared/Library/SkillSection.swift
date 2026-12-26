@@ -22,7 +22,7 @@ struct SkillSection: View {
             }
             ForEach(groups.projects) { group in
                 LibraryGroup(Dotted(workspace.projectName(group.project)), count: group.skills.count) {
-                    ProjectGlyph(project: workspace.catalog?.project(group.project), size: Self.glyph)
+                    ProjectGlyph(project: workspace.catalog?.project(group.project), size: Self.glyph).readerHidden(true)
                 } content: {
                     rows(group.skills)
                 }
@@ -76,7 +76,7 @@ private struct SkillRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             #endif
-            UnseenMarks(agents: library.agents, unseen: skill.unseenBy)
+            if !skill.unseenBy.isEmpty { UnseenMarks(agents: library.agents, unseen: skill.unseenBy) }
         }
         .padding(.vertical, Self.vertical)
         .frame(minHeight: Self.height)

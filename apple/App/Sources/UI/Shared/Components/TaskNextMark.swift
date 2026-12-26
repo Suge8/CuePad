@@ -36,7 +36,7 @@ struct TaskNextMark: View {
         .font(TaskMetrics.caption)
         .foregroundStyle(palette.ink2)
         .lineLimit(1).fixedSize()
-        .frame(minWidth: Self.target, minHeight: Self.target, alignment: edge)
+        .frame(minWidth: next.starts ? Self.target : nil, minHeight: Self.target, alignment: edge)
         .contentShape(.rect)
         .animation(Motion.fade, value: lit)
     }

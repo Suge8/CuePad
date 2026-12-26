@@ -24,7 +24,7 @@ struct LibraryGroup<Lead: View, Action: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(spacing: Spacing.glyph) {
-                lead.readerHidden(true)
+                lead
                 SectionHeader(title, level: .group, count: count) { action }
             }
             .frame(minHeight: ControlSize.inline.height)
