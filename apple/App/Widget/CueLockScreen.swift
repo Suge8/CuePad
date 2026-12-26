@@ -174,7 +174,7 @@ struct CueLockScreen: View {
         case .wait(_, let since):
             if let since = since ?? now.clock { big(since, waiting: true, signal) }
         case .item(let item):
-            if item.kind != .done { big(item.since, waiting: item.kind.tone == .asks || item.kind.tone == .reply, signal) }
+            if item.kind != .done { big(item.since, waiting: item.kind == .asks || item.kind == .reply, signal) }
         case .count:
             EmptyView()
         case .line:
@@ -197,7 +197,7 @@ private struct PosterRow: View {
             KindMark(status: item.status, side: IslandType.rowMark).foregroundStyle(signal.soft)
             Text(item.name).font(IslandType.posterRow).lineLimit(1)
             Spacer(minLength: 4)
-            if item.kind.tone == .moving {
+            if item.tone == .moving {
                 ActivityElapsed(since: item.since).font(IslandType.posterTime).minimumScaleFactor(0.7).frame(width: IslandType.posterTimeWidth, alignment: .trailing)
             } else {
                 if let label = item.label { Text(label).font(IslandType.posterRow).fixedSize() }
