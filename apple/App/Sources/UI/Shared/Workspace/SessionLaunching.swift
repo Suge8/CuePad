@@ -74,10 +74,9 @@ extension Workspace {
         guard !draft.isEmpty(accepting: [.files, .cards]) else { return nil }
         let claim = claimImports(draft)
         return launch(sessionLaunching(.form), opened: opened) { [services] _, intent in
-            let draft = await claim.settled()
+            let draft = await claim.settled(), card = draft.attachments.first?.card
             return try await services.launchSession(
-                in: place.project.id, prompt: draft.stored.nonEmpty, title: place.project.shownName, on: host,
-                card: draft.attachments.first?.card, agent: agent,
+                in: place.project.id, prompt: draft.besides(card), title: place.project.shownName, on: host, card: card, agent: agent,
                 model: choice.model, thinking: choice.shownThinking, fast: choice.launchFast, intent: intent)
         }
     }

@@ -131,7 +131,7 @@ struct HandOffInput: View {
     private func send() {
         guard canSend else { return }
         guard let chosen else {
-            workspace.launchHandOff(outbox, opening: planned?.opening)
+            workspace.launchHandOff(outbox)
             return
         }
         let sent = workspace.reply(

@@ -29,7 +29,7 @@ extension DebugScene {
                     workspace.handOff(task)
                     // `-CuePadLaunch YES`：已经替你交给新会话（看发出后的进度写在同一个输入框上）
                     if args.launch, let outbox = workspace.outbox {
-                        workspace.launchHandOff(outbox, opening: nil)
+                        workspace.launchHandOff(outbox)
                     }
                 }
                 return

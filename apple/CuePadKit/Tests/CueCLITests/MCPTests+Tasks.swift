@@ -196,7 +196,7 @@ extension MCPTests {
       $0.enabledAt = .now
     }
     let task = try await store.createTask("修好登录页", in: project.id)
-    let launch = try await store.requestLaunch(LaunchRequest(project: project.id, prompt: task.body, token: "fix-login"), title: task.heading, on: "mac-a", card: task.id)
+    let launch = try await store.requestLaunch(LaunchRequest(project: project.id, prompt: nil, token: "fix-login"), title: task.heading, on: "mac-a", card: task.id)
     try await StateRecorder(store: store, hostID: "mac-a").update(
       sessionID: "s1", state: .settled, title: "修好登录页", projectID: project.id, launchToken: launch.launch?.token, hosted: true)
     try await store.deleteDelivery(launch.id)
