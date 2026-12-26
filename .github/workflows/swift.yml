@@ -36,7 +36,7 @@ jobs:
           # App 测试目标的全量：只在 iOS 编的用例（#if os(iOS)）test mac 跑不到，点名几个套件会漏掉其余的（#321 就是这样没人看到）。
           # 不带 CuePadKit：Kit 在 test kit 里跑过。模拟器开机约 7 分钟、编译约 12 分钟，用例本身约 4 分钟；模拟器在高负载的 runner 上会开不起来，红在开机那步的不是代码
           - { name: test ios, args: test ios -only-testing:CuePadTests }
-          # 长跑：和上一遍全绿的提交新旧交替各量一次（xc.sh help 的 perf soak）。比的是同一台 runner 上的两份构建，不写死这台机器的数
+          # 长跑：和上一遍全绿的提交新旧交替着量（xc.sh help 的 perf soak）。比的是同一台 runner 上的两份构建，不写死这台机器的数
           - { name: soak, args: perf soak ../soak-base }
     env:
       # xcodebuild 只把 TEST_RUNNER_ 开头的变量交给测试进程：测试自己起的 node 脚本（MCP 替身等）要找得到 /opt/homebrew/bin 里的 node。
@@ -48,7 +48,7 @@ jobs:
       TEST_RUNNER_CUEPAD_AGENT_TESTS: all
       # check 里 Mac 那遍不带 DEBUG 的编译（xc.sh build release）用正式版的 Release 配置
       CUEPAD_RELEASE_CONFIGURATION: Release
-      # 任务时限（_lock.sh 的 HOLD_LIMIT，缺省 30 分钟是按本机定的）：这里冷编 check 常到 33 分钟，放到 44 分钟，仍在这一步的 45 分钟之内，超时由脚本报出停在哪
+      # 任务时限（_lock.sh 的 HOLD_LIMIT，缺省 30 分钟是按本机定的）：这里冷编 check 常到 33 分钟，放到 44 分钟，仍在这一步的 55 分钟之内，超时由脚本报出停在哪
       CUEPAD_HOLD_LIMIT: 2640
     steps:
       # lint 要 origin/main 与发布标签：整段历史、全部标签
@@ -83,10 +83,10 @@ jobs:
         run: apple/scripts/xc.sh agents install
       - if: steps.scope.outputs.light != '1' && matrix.name == 'soak'
         run: git worktree add --detach ../soak-base "${{ steps.scope.outputs.base }}"
-      # soak 要冷编两份 Release 再各量四分钟，是最长的一段
+      # soak 要冷编两份 Release 再量十二分钟，是最长的一段：平常四十分钟上下，翻页真变慢时量得更久
       - if: steps.scope.outputs.light != '1'
         run: apple/scripts/xc.sh ${{ matrix.args }}
-        timeout-minutes: 45
+        timeout-minutes: 55
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

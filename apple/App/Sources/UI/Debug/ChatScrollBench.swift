@@ -6,7 +6,7 @@ import QuartzCore
 /// 再各量三组手势（慢速触控板 600px/s、快速触控板 2400px/s、鼠标滚轮），每组下上下上共四趟，一组一行 `CHATSCROLL {json}`，量完退出。
 /// 指标：主线程每圈 CPU（≥0.2ms 的圈）的 p50/p90/p99（毫秒；144Hz 一帧 6.9ms）、超 6.9ms 与 16ms 的圈数、总 CPU、进程指令数（百万，前后对比以它为准）、
 /// `movedPx`（为 0 说明没滚动起来，数字作废）、`events` 与 `delivered`（应投与实际投出的事件数，不等时这一组的工作量和别组不同，数字作废）；前台时还有 display link 掉帧。
-/// 别人在编译时 CPU 时间会被拖歪，指令数基本不动；热身时排开多少条随时机略变，要排除它就把初始排开的条数固定成同一个值再比（同值下三遍指令数相差不到 1%）。
+/// 别人在编译时 CPU 时间会被拖歪，指令数基本不动。每遍滚过的是同一段：热身完停到离末尾 `parked` 处才开始量，分段也固定（perf.py 的 scroll）。
 /// 跑法：`xc.sh perf scroll mac`；要自己起实例时 `-CuePadDemo YES -CuePadLongChat YES -CuePadScene session -CuePadSession marathon -CuePadWindowSize 1440x900 -CuePadOffscreen YES`（Cue 页把后两项场景换成 `-CuePadScene cue`），
 /// 本机构建怎么起都在后台；Time Profiler 按这次启动的 PID `--attach`。
 /// 默认不碰真实指针、不把窗口调到前台、不向系统发事件，配 `-CuePadOffscreen YES` 在屏幕外跑：直接挪滚动视图的裁剪区原点（不经 AppKit 的滚轮事件与动画，
@@ -19,6 +19,7 @@ import QuartzCore
 /// 定预算以 hid 加 in 为准：旧新各跑三遍、交替，同口径比指令数、p90/p99、超 6.9ms 与 16ms 的圈数、掉帧。
 enum ChatScrollBench {
     private static let turns = TurnLog()
+    private static let parked: CGFloat = 24_000
 
     private struct Event {
         var at: Double
@@ -111,6 +112,9 @@ enum ChatScrollBench {
         let warm = Gesture(name: "warm", speed: 2400, wheel: false)
         for _ in 0..<7 { await play(up: true, warm) }
         for _ in 0..<2 { await play(up: false, warm) }
+        let clip = scroll.contentView
+        clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: scroll.documentView!.frame.height - Self.parked), size: clip.bounds.size)).origin)
+        scroll.reflectScrolledClipView(clip)
         await viewTypesReady()
         await Task.wait(for: .seconds(1))
         let movesPointer = driver != .direct && (pointer == "in" || pointer == "out")
