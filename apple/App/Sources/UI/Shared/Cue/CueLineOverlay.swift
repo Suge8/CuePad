@@ -1,106 +1,129 @@
 import QuartzCore
 
 /// 换拍、对事反应那几秒：从此刻起到动完（`CueLineCourse.end`），按 60 帧/秒逐帧取样子（形状按那一刻的参数画），每笔一层放路径关键帧
-/// （框的变换烘进路径里，线宽不跟着缩放），放着时常驻那组藏起来、放完再露出来。新的事来了从此刻重采一遍，换掉旧的。
+/// （框的变换烘进路径里，线宽不跟着缩放），放着时常驻那组藏起来、放完再露出来。
 /// 两拍之间笔画有出有没（眉、小记号、立着与折着的耳朵）：都排进一个顺序里，这一帧没有的那笔透明。
-/// 环的新颜色从前中点往两边跑开：环每一段叠一层新色，露出的那截按 `CueLine.sweep` 逐帧算。采一遍约 1～3 毫秒（一刻 0.02 毫秒）。
-@MainActor enum CueLineOverlay {
-    static let rate = 60.0
+/// 环的新颜色从前中点往两边跑开：环每一段叠一层新色，露出的那截按 `CueLine.sweep` 逐帧算。
+/// 一次一两百帧、每帧二十来笔，在后台取（`of`）；主线程只摆层（`play`）。
+nonisolated struct CueLineOverlay: @unchecked Sendable {
+    /// 一笔：`opacity` 是第一帧的不透明度，`fade` 是它逐帧的变化（一路不变的没有）
+    private struct Row {
+        let opacity: Double
+        let fade: CAKeyframeAnimation?
+        let shapes: [Shape]
+    }
+
+    /// 一笔里的一层：第一帧的样子，加逐帧的变化。`beat` 是照哪一拍上色（环换色时底下那层还是旧拍的）
+    private struct Shape {
+        let beat: CueBeat
+        let path: CGPath
+        let trim: ClosedRange<Double>
+        let fill: CueLine.Paint?
+        let stroke: CueLine.Stroke?
+        let changes: [CAKeyframeAnimation]
+    }
+
+    private static let rate = 60.0
     /// 颜色流动的环在这组里的渐变铺满整张画布，渐变中心跟着环心走
     private static let canvas = CGRect(x: -20, y: -20, width: 140, height: 140)
 
-    static func play(_ course: CueLineCourse, from t0: Double, tier: CueLine.Tier, paints: CueLineRigView.Paints, in host: CueLineRigView.Host) {
-        let overlay = host.overlay
-        overlay.sublayers?.forEach { $0.removeFromSuperlayer() }
-        let end = course.end
-        guard end > t0 else { return }
-        let count = max(2, Int(((end - t0) * rate).rounded(.up)))
-        let times = (0...count).map { t0 + (end - t0) * Double($0) / Double(count) }
-        let params = times.map { course.params($0, tier: tier) }
-        let frames = params.map { CueLine.drawing($0, base: $0, tier: tier) }
-        let rings = times.map(course.leg.ring)
-        let beat = course.leg.beat, old = rings[0].old, sweeping = rings.contains { $0.sweep != nil }
-        let begin = overlay.convertTime(t0, from: nil), duration = end - t0
-        /// discrete：逐帧跳、不在两帧之间插
-        func keyframes(_ key: String, _ values: [Any], discrete: Bool = false) -> CAKeyframeAnimation {
-            let animation = CAKeyframeAnimation(keyPath: key)
-            animation.values = values
-            animation.beginTime = begin
-            animation.duration = duration
-            animation.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, Float(rate)), maximum: Float(rate), preferred: Float(rate))
-            if discrete {
-                animation.calculationMode = .discrete
-                animation.keyTimes = (0...values.count).map { NSNumber(value: Double($0) / Double(values.count)) }
-            }
-            return animation
+    private let course: CueLineCourse
+    private let start: Double
+    private let rows: [Row]
+    /// 环心每帧在哪
+    private let centers: [CGPoint]
+
+    var duration: Double { course.end - start }
+
+    @concurrent static func of(_ course: CueLineCourse, from start: Double, tier: CueLine.Tier) async -> CueLineOverlay {
+        CueLineOverlay(course, from: start, tier: tier)
+    }
+
+    private init(_ course: CueLineCourse, from start: Double, tier: CueLine.Tier) {
+        let duration = course.end - start, count = max(2, Int((duration * Self.rate).rounded(.up)))
+        let times = (0...count).map { start + duration * Double($0) / Double(count) }
+        let frames = times.map { t in
+            let params = course.params(t, tier: tier)
+            return CueLine.drawing(params, base: params, tier: tier)
         }
-        /// 露出的那截逐帧跳（同 `CueLineBake.track`）
-        func animate(_ layer: CALayer, _ key: String, _ values: [Double], discrete: Bool = false) {
-            if values.contains(where: { abs($0 - values[0]) > 1e-4 }) { layer.add(keyframes(key, values, discrete: discrete), forKey: key) }
+        let rings = times.map(course.leg.ring), beat = course.leg.beat, sweeping = rings.contains { $0.sweep != nil }
+        /// 一路不变的不放
+        func change(_ key: String, _ values: [Double], discrete: Bool = false) -> CAKeyframeAnimation? {
+            values.contains { abs($0 - values[0]) > 1e-4 } ? Self.keyframes(key, values, over: duration, discrete: discrete) : nil
         }
 
-        func paint(_ shape: CAShapeLayer, _ stroke: CueLine.Stroke, _ beat: CueBeat) -> CALayer {
-            let layer = paints.paint(shape, stroke.paint, beat, ring: canvas, at: frames[0].places[.ring]?.position ?? .zero)
-            guard let gradient = layer as? CAGradientLayer else { return layer }
-            let centers = frames.map { CueLineRigView.Paints.center(gradient, at: $0.places[.ring]?.position ?? .zero) }
-            gradient.add(keyframes("startPoint", centers.map(\.start)), forKey: "start")
-            gradient.add(keyframes("endPoint", centers.map(\.end)), forKey: "end")
-            paints.flow(gradient, beat, since: course.leg.since(of: beat) ?? t0)
-            return layer
-        }
-
-        for id in order(frames) {
-            let rows = frames.map { frame in frame.pieces.first { $0.id == id } }
-            guard let template = rows.lazy.compactMap(\.self).first else { continue }
-            var last = placed(template, in: frames[rows.firstIndex { $0 != nil }!])
-            let paths = zip(rows, frames).map { row, frame in
-                if let row { last = placed(row, in: frame) }
+        (self.course, self.start) = (course, start)
+        centers = frames.map { $0.places[.ring]?.position ?? .zero }
+        rows = Self.order(frames).map { id in
+            let pieces = frames.map { frame in frame.pieces.first { $0.id == id } }
+            let first = pieces.firstIndex { $0 != nil }!, template = pieces[first]!
+            var last = Self.placed(template, in: frames[first])
+            let paths = zip(pieces, frames).map { piece, frame in
+                if let piece { last = Self.placed(piece, in: frame) }
                 return last
             }
-            let holder = CALayer(), opacities = zip(rows, frames).map { row, frame in row.map { frame.opacity($0.chain) } ?? 0 }
-            holder.opacity = Float(opacities[0])
-            animate(holder, "opacity", opacities)
-            for (s, stroke) in CueLineBake.strokes(template).enumerated() {
-                let trims = rows.map { $0?.trim ?? template.trim }
-                func shape(_ trims: [ClosedRange<Double>]) -> CAShapeLayer {
-                    let shape = CueLineRigView.Paints.shape(paths[0], fill: s == 0 ? template.fill.map { paints.of($0, beat) } : nil, width: stroke?.width ?? 0)
-                    // 两帧的路径点数不同（环在断口开合时一段的点数跟着变）渲染服务插不出中间那条，会画出一道穿过画面的线：这笔逐帧跳
-                    shape.add(keyframes("path", paths, discrete: Set(paths.map(Self.elements)).count > 1), forKey: "path")
-                    animate(shape, "lineWidth", rows.map { row in row.flatMap { s < $0.strokes.count ? $0.strokes[s].width : nil } ?? stroke?.width ?? 0 })
-                    (shape.strokeStart, shape.strokeEnd) = (trims[0].lowerBound, trims[0].upperBound)
-                    animate(shape, "strokeStart", trims.map(\.lowerBound), discrete: true)
-                    animate(shape, "strokeEnd", trims.map(\.upperBound), discrete: true)
-                    return shape
+            // 两帧的路径点数不同（环在断口开合时一段的点数跟着变）渲染服务插不出中间那条，会画出一道穿过画面的线：这笔逐帧跳
+            let shape = Self.keyframes("path", paths, over: duration, discrete: Set(paths.map(Self.elements)).count > 1)
+            let opacities = zip(pieces, frames).map { piece, frame in piece.map { frame.opacity($0.chain) } ?? 0 }
+            let trims = pieces.map { $0?.trim ?? template.trim }
+            let shapes = CueLineBake.strokes(template).enumerated().flatMap { s, stroke -> [Shape] in
+                let widths = pieces.map { piece in piece.flatMap { s < $0.strokes.count ? $0.strokes[s].width : nil } ?? stroke?.width ?? 0 }
+                /// 露出的那截逐帧跳（同 `CueLineBake.track`）
+                func layer(_ beat: CueBeat, _ trims: [ClosedRange<Double>]) -> Shape {
+                    let changes = [shape, change("lineWidth", widths), change("strokeStart", trims.map(\.lowerBound), discrete: true),
+                                   change("strokeEnd", trims.map(\.upperBound), discrete: true)].compactMap(\.self)
+                    return Shape(beat: beat, path: paths[0], trim: trims[0], fill: s == 0 ? template.fill : nil, stroke: stroke, changes: changes)
                 }
-                guard let stroke else {
-                    holder.addSublayer(shape(trims))
-                    continue
-                }
-                guard stroke.paint == .ring, sweeping else {
-                    holder.addSublayer(paint(shape(trims), stroke, beat))
-                    continue
-                }
-                holder.addSublayer(paint(shape(trims), stroke, old))
-                let covered = zip(rows, zip(trims, rings)).map { row, pair in Self.cover(row ?? template, pair.1.sweep).clamped(to: pair.0) }
-                holder.addSublayer(paint(shape(covered), stroke, beat))
+                guard stroke?.paint == .ring, sweeping else { return [layer(beat, trims)] }
+                let covered = zip(pieces, zip(trims, rings)).map { piece, pair in Self.cover(piece ?? template, pair.1.sweep).clamped(to: pair.0) }
+                return [layer(rings[0].old, trims), layer(beat, covered)]
             }
-            overlay.addSublayer(holder)
+            return Row(opacity: opacities[0], fade: change("opacity", opacities), shapes: shapes)
         }
+    }
 
-        overlay.opacity = 0
-        let shown = keyframes("opacity", [1, 1]), hidden = keyframes("opacity", [0, 0])
-        overlay.add(shown, forKey: "window")
-        host.steady.add(hidden, forKey: "window")
-        let token = UUID().uuidString
-        overlay.name = token
-        Task { @MainActor [weak overlay] in
-            guard (try? await Task.sleep(for: .seconds(duration + 0.1))) != nil, let overlay, overlay.name == token else { return }
-            // 关掉隐式动画：不然这次删层带出一段 0.25 秒的淡入淡出，紧接着来的下一次换拍整只从半透明淡进来
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            overlay.sublayers?.forEach { $0.removeFromSuperlayer() }
-            CATransaction.commit()
+    /// 换掉上一段，从 `start` 那一刻放起
+    @MainActor func play(_ paints: CueLineRigView.Paints, in host: CueLineRigView.Host) {
+        let overlay = host.overlay, begin = overlay.convertTime(start, from: nil)
+        func add(_ animation: CAKeyframeAnimation, _ key: String, to layer: CALayer) {
+            animation.beginTime = begin
+            layer.add(animation, forKey: key)
         }
+        overlay.sublayers = nil
+        for row in rows {
+            let holder = CALayer()
+            overlay.addSublayer(holder)
+            holder.opacity = Float(row.opacity)
+            if let fade = row.fade { add(fade, "opacity", to: holder) }
+            for shape in row.shapes {
+                let layer = CueLineRigView.Paints.shape(shape.path, fill: shape.fill.map { paints.of($0, shape.beat) }, width: shape.stroke?.width ?? 0)
+                (layer.strokeStart, layer.strokeEnd) = (shape.trim.lowerBound, shape.trim.upperBound)
+                for change in shape.changes { add(change, change.keyPath!, to: layer) }
+                let painted = shape.stroke.map { paints.paint(layer, $0.paint, shape.beat, ring: Self.canvas, at: centers[0]) } ?? layer
+                holder.addSublayer(painted)
+                guard let gradient = painted as? CAGradientLayer else { continue }
+                let ends = centers.map { CueLineRigView.Paints.center(gradient, at: $0) }
+                add(Self.keyframes("startPoint", ends.map(\.start), over: duration), "start", to: gradient)
+                add(Self.keyframes("endPoint", ends.map(\.end), over: duration), "end", to: gradient)
+                paints.flow(gradient, shape.beat, since: course.leg.since(of: shape.beat) ?? start)
+            }
+        }
+        overlay.opacity = 0
+        add(Self.keyframes("opacity", [1, 1], over: duration), "window", to: overlay)
+        add(Self.keyframes("opacity", [0, 0], over: duration), "window", to: host.steady)
+    }
+
+    /// discrete：逐帧跳、不在两帧之间插
+    private static func keyframes(_ key: String, _ values: [Any], over duration: Double, discrete: Bool = false) -> CAKeyframeAnimation {
+        let animation = CAKeyframeAnimation(keyPath: key)
+        animation.values = values
+        animation.duration = duration
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, Float(rate)), maximum: Float(rate), preferred: Float(rate))
+        if discrete {
+            animation.calculationMode = .discrete
+            animation.keyTimes = (0...values.count).map { NSNumber(value: Double($0) / Double(values.count)) }
+        }
+        return animation
     }
 
     private static func elements(_ path: CGPath) -> Int {
