@@ -258,8 +258,14 @@ final class AppServices {
             #if os(iOS)
             await cueActivity?.invalidate(reason: "resolveSync").value
             #endif
-            try await syncing.resolve(resolution)
+            try await settle(resolution)
         }
+    }
+
+    /// 定了怎么接着。换过账号的，门铃可能还在上一个账号的房间里：停着时取不到密钥，那时的核对随停下作废，所以定完重新入房。
+    func settle(_ resolution: SyncResolution) async throws {
+        try await syncing.resolve(resolution)
+        if let relay { Task { await relay.reconnect() } }
     }
 
     func reportIssue(_ issue: StartupIssue) {

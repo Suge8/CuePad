@@ -120,7 +120,12 @@ final class Relay {
         await disconnect(thenConnect: true)
     }
 
+    /// 走之前先在现在的房间按到一下：还没换过去的那几台当场来拉，不然它们连着空房间、以为都同步好了。
     func reconnect() async {
+        if case .live = phase {
+            ring()
+            await sending?.value
+        }
         voiceConnection?.close(.accountChanged)
         known = nil
         guard case .off = phase else { return await disconnect(thenConnect: true) }
