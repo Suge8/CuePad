@@ -44,7 +44,9 @@ extension LivePreview {
         let target = try target(ref)
         var how = ""
         let described: String
-        if web.window != nil {
+        // 网页引擎按整台 Mac 此刻按着的鼠标键派指针事件：别的键按着时松开这一下，页面收不到 pointerup、从此当成一直按着，后面的点击全丢
+        let shown = web.window != nil
+        if shown, NSEvent.pressedMouseButtons == 0 {
             let armed = try await call("return cue.arm({ n })", ["n": target.n], in: target.document)
             described = armed["did"] as? String ?? ""
             let point: CGPoint
@@ -72,7 +74,7 @@ extension LivePreview {
             } catch is AskPending {
                 described = ref
             }
-            how = " (the user doesn’t have the preview open, so a scripted click was used)"
+            how = " (\(shown ? "a mouse button is held down on this Mac" : "the user doesn’t have the preview open"), so a scripted click was used)"
         }
         await flash(target, String(localized: "Agent 点"), mark)
         return "Clicked \(described)\(how)"

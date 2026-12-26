@@ -22,7 +22,7 @@ extension Command {
     action(
       "click", preapproved: true, "click an element", arguments: "<ref>",
       notes: """
-        Clicks with a real mouse event (isTrusted is true in the page) without moving the user's pointer or taking focus. When the real event doesn't reach the page (e.g. an element in a cross-origin iframe can't be targeted), it falls back to a scripted click and says so in the reply.
+        Clicks with a real mouse event (isTrusted is true in the page) without moving the user's pointer or taking focus. When the real event doesn't reach the page (e.g. an element in a cross-origin iframe can't be targeted), or a mouse button is held down on this Mac, it falls back to a scripted click and says so in the reply.
         A covered, disabled, or zero-size element is an error and isn't clicked.
         """
     ) { call in
