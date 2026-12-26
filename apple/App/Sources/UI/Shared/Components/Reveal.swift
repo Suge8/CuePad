@@ -2,14 +2,14 @@ import SwiftUI
 
 /// 出字：看着时新来的字按一个时钟一个个落下（`RevealClock`），落下后从一团玫红的网点浮起、聚成实心、冷却成墨（`RevealRenderer`），
 /// 末尾跟一根细笔尖：在说就亮着，等下一截时呼吸，说完淡掉。
-/// 一句话从 Mac 上正在说、到落进过程或回答，是同一个时钟（`RevealLedger` 按文字认）：交接时不重来，没显完的也不一下冒出来。
+/// 一句话从 Mac 上正在说、到落进过程或回答，是同一个时钟（`RevealLedger`）：交接时不重来，没显完的也不一下冒出来。
 /// 打开会话、往上翻、离开期间到的直接显示；减弱动态效果时不出字（`MarkdownText`）。
 nonisolated enum RevealRole: Equatable {
     /// 正在说的那句：新来就出字，说着时笔尖呼吸。
     case speaking
     /// 对话里最新的那段：看着时新到的才出字。
     case newest
-    /// 别的：只接着已在出的。
+    /// 别的：只接着自己已在出的。
     case landed
 }
 
@@ -57,31 +57,42 @@ nonisolated struct RevealClock: Equatable {
     private static let kept = 31
 }
 
-/// 一个对话区里出过字的那几段，按文字认（正在说的那句与它落库后的那条文字相同，或是后者的开头）；
+/// 一个对话区里出过字的那几段。一只时钟归一条消息（`revealEntry`），在它里面按文字认是哪一段。在跑的过程、正在说的那句还没落成哪一条，先不归谁，
+/// 之后落下的那条（`newest`）来接：那句与它落库后的文字相同，或是后者的开头。早就在的消息文字再像也接不到：两条回答说了一样的话、
+/// 上一条回答的开头正好是正在说的那几个字，它都不跟着重来。
 /// 打开时就在的最新那段也记一笔（不出字），之后再排一遍不当新来的。别的段不记：往上翻时排出来的一串会把正在出的挤掉。
 /// 只记着，不触发界面更新：每段的时钟由读它的 `MarkdownText` 在求值时取，求值几遍取的都是同一个。
 @MainActor final class RevealLedger {
     private struct Entry {
         var text: String
         var clock: RevealClock?
+        var owner: UUID?
+        /// 起头时最新说的是哪条：它早说完了，接的不是它
+        var after: UUID?
+
+        func matches(_ text: String) -> Bool { self.text == text || clock != nil && text.hasPrefix(self.text) }
     }
 
     private var entries: [Entry] = []
+    /// 对话里最新说的那条
+    fileprivate(set) var newest: UUID?
     private var opened = Date.now.timeIntervalSinceReferenceDate
 
     /// 离开（页不在前台、窗口看不见、应用在后台）后回来：接下来排出来的是离开期间到的，和刚打开时一样直接显示。
     func reopen() { opened = Date.now.timeIntervalSinceReferenceDate }
 
-    func clock(for source: String, length: @autoclosure () -> Int, role: RevealRole, at t: Double) -> RevealClock? {
+    func clock(for source: String, of owner: UUID?, length: @autoclosure () -> Int, role: RevealRole, at t: Double) -> RevealClock? {
         let text = source.trimmingCharacters(in: .whitespacesAndNewlines)
         let opening = t - opened < Self.opening
-        if let index = entries.lastIndex(where: { $0.text == text || $0.clock != nil && text.hasPrefix($0.text) }) {
+        if let index = entries.lastIndex(where: { belongs($0, to: owner) && $0.matches(text) }) {
             guard var clock = entries[index].clock else { return nil }
             let length = length()
             if clock.length != length {
                 if opening, clock.fedAt < opened { clock = RevealClock(shown: length, at: t) } else { clock.receive(length, at: t) }
             }
-            entries[index] = Entry(text: text, clock: clock)
+            entries[index].text = text
+            entries[index].clock = clock
+            entries[index].owner = owner
             return role == .speaking || t < clock.settles + Self.linger ? clock : nil
         }
         guard role != .landed else { return nil }
@@ -91,8 +102,14 @@ nonisolated struct RevealClock: Equatable {
         case .newest where !opening: Self.start(shown: 0, of: length, at: t)
         case .newest, .landed: nil
         }
-        entries = entries.suffix(Self.kept) + [Entry(text: text, clock: clock)]
+        // 最新那条一直记着：在跑的一轮中途说得多时把它挤掉的话，往上翻回去看它，会当成新来的从头出一遍
+        if entries.count > Self.kept, let oldest = entries.firstIndex(where: { $0.owner == nil || $0.owner != newest }) { entries.remove(at: oldest) }
+        entries.append(Entry(text: text, clock: clock, owner: owner, after: newest))
         return clock
+    }
+
+    private func belongs(_ entry: Entry, to owner: UUID?) -> Bool {
+        entry.owner == owner || entry.owner == nil && owner == newest && owner != entry.after
     }
 
     private static func start(shown: Int, of length: Int, at t: Double) -> RevealClock {
@@ -109,19 +126,24 @@ nonisolated struct RevealClock: Equatable {
 
 extension EnvironmentValues {
     @Entry var revealLedger: RevealLedger?
+    /// 里面的字归哪条消息；在跑的过程、正在说的那句还没落成哪一条，是 nil
+    @Entry var revealEntry: UUID?
 }
 
 extension View {
-    func reveals(_ ledger: RevealLedger) -> some View { modifier(Reveals(ledger: ledger)) }
+    func reveals(_ ledger: RevealLedger, newest: UUID? = nil) -> some View { modifier(Reveals(ledger: ledger, newest: newest)) }
 }
 
 private struct Reveals: ViewModifier {
     let ledger: RevealLedger
+    let newest: UUID?
     @PageActive private var active
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
-        content
+        // 里面的字求值时就要用
+        ledger.newest = newest
+        return content
             .environment(\.revealLedger, ledger)
             .onChange(of: active && phase == .active) { _, watching in if watching { ledger.reopen() } }
     }

@@ -106,7 +106,7 @@ struct CuePage: View {
             holding: catchingUp, below: cue.tally.needsYou > 0 ? { cue.turn(to: .hold) } : nil
         ) { window in
             let last = rows.last?.id, resting = cue.presence.shown == nil
-            let lastYou = thread.messages.last { $0.author == .known(.you) }?.id
+            let lastYou = thread.messages.last { $0.author == .known(.you) }?.id, newest = thread.messages.last { $0.author == .known(.cue) }
             ChatStack(spacing: 0) {
                 ChatSegments(items: rows, window: window, size: Self.segment, spare: Self.spare, arrivesLate: { CueRow.arrives($0, swapsInPlace: services.cueOnDutyHere) }) { items in
                     CueSegment(rows: items.map { item in
@@ -120,11 +120,11 @@ struct CuePage: View {
                     })
                     .equatable()
                 }
-                CueEnding(newestSaid: thread.messages.last { $0.author == .known(.cue) }?.writtenAt, joined: rows.last?.speaker == .leading,
+                CueEnding(newestSaid: newest?.writtenAt, joined: rows.last?.speaker == .leading,
                     taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
                     .padding(.bottom, stepsInset)
             }
-            .reveals(reveals)
+            .reveals(reveals, newest: newest?.id)
             #if os(iOS)
             .environment(\.inlineTextSelection, false)
             #endif

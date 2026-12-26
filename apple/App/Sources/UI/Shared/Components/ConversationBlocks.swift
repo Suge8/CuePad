@@ -62,6 +62,7 @@ struct ReplyBlock: View {
                 .roundMenu(actions)
                 .padding(.top, tools?.items.contains { $0.kind == .said } == true ? RoundProcess.apart : 0)
         }
+        .environment(\.revealEntry, id)
         .roundBar(actions, bar, newest: newest)
         .transition(fadesIn ? .entry : .identity)
     }
