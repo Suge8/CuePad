@@ -58,6 +58,8 @@ struct LiveFigure: View {
     var helpers: SubagentReadout?
     /// 摆在 Cue 页的天上：说的那句写在天上（`onSky`）。同 `helpers`，由值带进去
     var onSky = false
+    /// 露着才画；藏着（Cue 页举着那几件时）只留着它的位置：读秒每秒叫醒主线程一次，Cue 干着活时静置的指令多出一半
+    var drawn = true
     @State private var stage = Stage.absent
     @State private var arrives = false
     @State private var arrivedAt = Date.now
@@ -104,7 +106,7 @@ struct LiveFigure: View {
         case .absent, .leaving, .resting: false
         }
         ZStack(alignment: .topLeading) {
-            if let shown = stage.shown { row(shown, fading: handed || stage == .leaving(shown), holds: holds).offset(y: -FigureLayout.headroom) }
+            if drawn, let shown = stage.shown { row(shown, fading: handed || stage == .leaving(shown), holds: holds).offset(y: -FigureLayout.headroom) }
         }
         .frame(maxWidth: .infinity, minHeight: holds ? Self.height : 0, maxHeight: holds ? Self.height : 0, alignment: .topLeading)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(chatContentSpace)) } action: { if holds { pin = $0.minY } }
@@ -116,6 +118,7 @@ struct LiveFigure: View {
             if stage == .absent, let live { show(live, arriving: false) }
         }
         .onChange(of: live) { reconcile() }
+        .onChange(of: drawn) { settle() }
         .onChange(of: flying) { reconcile() }
         .task(id: live) { await follow() }
         .onChange(of: stage) { if stage == .absent { reconcile() } }
@@ -199,14 +202,16 @@ struct LiveFigure: View {
     /// 来去都不带动画改这一块的高（`stage`）：对话的长高、变矮由滚动区统一滑（`ContentLift`、`ChatScroll.keep`），
     /// 这里再带一段弹簧的话，对话不满一屏时整段的位置是排版算的、也跟着弹，两段相加先往下掉一截再升上来。来是画布里聚成形，去是碎开。
     private func show(_ live: FigureLive, arriving: Bool) {
-        arrives = arriving
-        visible = true
-        speaks = !arriving || reduceMotion
+        settle()
+        if arriving, drawn { (arrives, speaks) = (true, reduceMotion) }
         arrivedAt = .now
         shownAt = .now
         arrivedWith = handoff
         stage = .here(live)
     }
+
+    /// 早就在的样子：不再聚一遍形，字已经写着
+    private func settle() { (arrives, speaks, visible) = (false, true, true) }
 
     private func wait(_ duration: Duration) async -> Bool { (try? await Task.sleep(for: duration)) != nil }
 }

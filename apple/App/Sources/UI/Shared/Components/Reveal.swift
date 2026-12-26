@@ -77,18 +77,20 @@ nonisolated struct RevealClock: Equatable {
     /// 对话里最新说的那条
     fileprivate(set) var newest: UUID?
     private var opened = Date.now.timeIntervalSinceReferenceDate
+    /// 藏着（页不在前台、Cue 页露着另一面）时照样排着新来的，没人看，直接显示。
+    fileprivate(set) var covered = false
 
     /// 离开（页不在前台、窗口看不见、应用在后台）后回来：接下来排出来的是离开期间到的，和刚打开时一样直接显示。
     func reopen() { opened = Date.now.timeIntervalSinceReferenceDate }
 
     func clock(for source: String, of owner: UUID?, length: @autoclosure () -> Int, role: RevealRole, at t: Double) -> RevealClock? {
         let text = source.trimmingCharacters(in: .whitespacesAndNewlines)
-        let opening = t - opened < Self.opening
+        let opening = covered || t - opened < Self.opening
         if let index = entries.lastIndex(where: { belongs($0, to: owner) && $0.matches(text) }) {
             guard var clock = entries[index].clock else { return nil }
             let length = length()
             if clock.length != length {
-                if opening, clock.fedAt < opened { clock = RevealClock(shown: length, at: t) } else { clock.receive(length, at: t) }
+                if covered || opening && clock.fedAt < opened { clock = RevealClock(shown: length, at: t) } else { clock.receive(length, at: t) }
             }
             entries[index].text = text
             entries[index].clock = clock
@@ -141,8 +143,8 @@ private struct Reveals: ViewModifier {
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
-        // 里面的字求值时就要用
-        ledger.newest = newest
+        // 里面的字求值时就要用；第一次排就藏着的那份，`onChange` 来得晚了
+        (ledger.newest, ledger.covered) = (newest, !active)
         return content
             .environment(\.revealLedger, ledger)
             .onChange(of: active && phase == .active) { _, watching in if watching { ledger.reopen() } }

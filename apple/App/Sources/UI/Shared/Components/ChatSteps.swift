@@ -105,10 +105,11 @@ private struct KeyedStep: ViewModifier {
     let place: ChatPlace
     let take: (ChatStep) -> Void
     @Environment(Workspace.self) private var workspace
+    @PageActive private var active
 
     func body(content: Content) -> some View {
         content.onChange(of: workspace.chatStep) { _, request in
-            if let request, request.place == place { take(request.step) }
+            if active, let request, request.place == place { take(request.step) }
         }
     }
 }

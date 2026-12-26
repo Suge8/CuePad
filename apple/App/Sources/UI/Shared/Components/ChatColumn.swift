@@ -49,13 +49,10 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                 let index = start ?? ids.count - self.window(size)
                 if shown?.first != (ids.indices.contains(index) ? ids[index] : nil) { show(from: index) }
             }
-            .onChange(of: follow.wantsEarlier, initial: true) { _, wants in
-                guard wants else { return }
-                Task {
-                    await NextFrame.drawn()
-                    if follow.wantsEarlier { showEarlier(size) }
-                }
-            }
+            .modifier(ShowsEarlier(wants: follow.wantsEarlier) {
+                await NextFrame.drawn()
+                if follow.wantsEarlier { showEarlier(size) }
+            })
             .onChange(of: follow.seeking) { if let target = follow.seeking { seek(target, size: size) } }
         }
         .environment(\.chatHighlight, highlight.id)
@@ -80,6 +77,17 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
 
     private func show(from index: Int) {
         shown = ids.indices.contains(index) ? ids[index...] : nil
+    }
+}
+
+/// 快翻到头时往上再排开一批。藏着的（`pageActive` 为假）先不排：没人看得到，一屏就够露出来那一下用。
+private struct ShowsEarlier: ViewModifier {
+    let wants: Bool
+    let show: () async -> Void
+    @PageActive private var active
+
+    func body(content: Content) -> some View {
+        content.onChange(of: wants && active, initial: true) { _, shows in if shows { Task { await show() } } }
     }
 }
 
