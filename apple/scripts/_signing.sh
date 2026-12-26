@@ -26,13 +26,17 @@ release_archive() {
 }
 
 # 在归档来源提交上打 <ios|mac>/<构建号> 标签并推到 origin（这一版源码的唯一记号）：release_tag <平台> <构建号> <提交>。
-# 已有同名标签只认同一提交（恢复时重入）；远端同名标签指向别的提交时推送被拒，发布停下
+# 已有同名标签只认同一提交（恢复时重入）；远端同名标签指向别的提交时推送被拒，发布停下。
+# 云端的令牌推不了流程文件和主干不一样的提交，打标签也算（GitHub 拒收）：主干在它之后改过 .github/workflows。那次合并会连它一起发，这次就不发
 release_tag() {
-  local tag="$1/$2" found
+  local tag="$1/$2" found refused
   found="$(git -C "$REPO_DIR" rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
   [ -n "$found" ] || { git -C "$REPO_DIR" tag "$tag" "$3"; found="$3"; }
   [ "$found" = "$3" ] || { echo "标签 $tag 已指向另一提交 $found" >&2; exit 1; }
-  git -C "$REPO_DIR" push -q origin "refs/tags/$tag"
+  refused="$(git -C "$REPO_DIR" push -q origin "refs/tags/$tag" 2>&1)" && return
+  echo "$refused" >&2
+  case "$refused" in *"create or update workflow"*) echo "主干在 ${3:0:9} 之后改过云端流程文件，它的标签推不上去，不发：随主干更新的那次一起发"; exit 0 ;; esac
+  exit 1
 }
 
 # 发布前核对中转：check_relay [打出来的 Info.plist]。门铃 /health 回 ok，实时活动 /v1/activity/health 回 204（连不上隔 10 秒再试，共 4 次：中转偶尔几十秒不应）；

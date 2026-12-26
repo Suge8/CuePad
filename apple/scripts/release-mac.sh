@@ -6,7 +6,7 @@
 #   --dry-run  停在尝试目录里的 zip 与 appcast.xml（已用 EdDSA 签名校验），不上传；照样提交公证
 #   --resume   找回 submission.json 记着这个公证 ID 的那次尝试，沿用它的提交与产物，接着等公证并发布
 # 版本号（MARKETING_VERSION）是正在做的下一个正式版：它转正过（有 v<版本号> 标签）就不发测试版，抬号见 promoted 的报错。
-# 测试版传包前在归档来源提交上打 mac/<构建号> 标签并推到远端（这一版源码的唯一记号，转正的 Release 也指向它）。
+# 打包前就在归档来源提交上打 mac/<构建号> 标签并推到远端（这一版源码的唯一记号，转正的 Release 也指向它）：推不上去的不白打包半小时。
 # 回读按上限轮询 CDN；失败后 --resume 沿用已生成的条目与更新包，线上已一致的资产不重传。
 # 线上的构建号（更新源里最新的 sparkle:version 与 Release $BETA 里带构建号的包）比这一版新就不发：迟到的恢复不覆盖新版；同号是同一版的重入，标签已指向别的提交时推送被拒。
 # 打包前先核对生产环境的 CloudKit 结构（ck-production.sh），缺字段就不发；待部署清单只拦 iOS（release-ios.sh）。
@@ -97,6 +97,7 @@ python3 "$APPLE_DIR/scripts/provision.py" unlock
 python3 "$APPLE_DIR/scripts/provision.py" developer-id
 
 read -ra versions <<<"$(release_versions)"
+$dry_run || release_tag mac "${versions[0]#CURRENT_PROJECT_VERSION=}" "$source_commit"
 archive="$(release_archive mac "${OUT##*/}" "${versions[@]}")"
 echo "$archive" >"$OUT/archive"
 xcodebuild archive -project "$APPLE_DIR/CuePad.xcodeproj" -scheme CuePad -destination 'generic/platform=macOS' \
@@ -169,6 +170,7 @@ assets="$(gh release view "$BETA" -R "$REPO" --json assets --jq '.assets[] | "\(
 names="$(cut -d' ' -f1 <<<"$assets")"
 online="$( { appcast newest "$live"; sed -nE "s/^$ASSET-([0-9]+)\.zip$/\1/p" <<<"$names"; } | sort -n | tail -1)"
 [ "$online" -le "$build_version" ] || { echo "拒绝发布旧版 ${build_version}：线上已是 ${online}" >&2; exit 1; }
+# 恢复试打包（--dry-run）的那次，标签这时才打
 release_tag mac "$build_version" "$source_commit"
 # 这一版的 dSYM 传进草稿发布 dsyms（只有仓库成员看得到）：在云端发的归档随 runner 消失，真机崩溃的栈靠它还原（diag_report.py 的 dsyms）
 dsyms="$OUT/$ASSET-${build_version}-dSYMs.zip"
