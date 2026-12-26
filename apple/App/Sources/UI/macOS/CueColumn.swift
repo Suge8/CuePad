@@ -10,7 +10,6 @@ struct CueColumn: View {
     var body: some View {
         CuePage()
             .safeAreaPadding(.top, CueTitle.band)
-            .environment(\.chatCeiling, CueTitle.band / 2)
             .overlay(alignment: .top) { CueTitle(fits: fits) }
             .cuePanel()
             .ignoresSafeArea(.container, edges: .top)
@@ -24,7 +23,7 @@ struct CueTitle: View {
     @State private var open = DebugHooks.cuePanel
     @State private var brain: AgentModelChoice?
 
-    /// 让给页头的那一截：玻璃在正中，上下各留一道缝。对话滚到玻璃的中线为止（`chatCeiling`）
+    /// 让给页头的那一截：玻璃在正中，上下各留一道缝
     static let band: CGFloat = 64
 
     var body: some View {

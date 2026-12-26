@@ -130,6 +130,7 @@ struct WideEnvironment: ViewModifier {
             .environment(\.previewSources, values.previewSources)
             .environment(\.previewZoom, values.previewZoom)
             .environment(\.zoomNamespace, values.zoomNamespace)
+            .environment(\.statusBarBottom, values.statusBarBottom)
             #endif
     }
 }
