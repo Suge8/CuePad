@@ -7,7 +7,7 @@ struct ChatImages: View {
     var trip = BubbleTrip.arrived
     var edge = HorizontalEdge.trailing
     var side: CGFloat = 120
-    var perRow = 3
+    var columns = 2...3
     var rows: Int?
     @Environment(Workspace.self) private var workspace
     @Environment(\.openPreview) private var openPreview
@@ -17,8 +17,8 @@ struct ChatImages: View {
     private var group: String { "chat-" + hashes.joined(separator: ",") }
 
     var body: some View {
-        let shown = rows.map { min(hashes.count, $0 * perRow) } ?? hashes.count
-        TileRows(side: side, most: perRow, edge: edge) {
+        let shown = rows.map { min(hashes.count, $0 * columns.upperBound) } ?? hashes.count
+        TileRows(side: side, columns: columns, edge: edge) {
             ForEach(0..<shown, id: \.self) { index in
                 ChatImage(
                     hash: hashes[index], side: side, fitWidth: hashes.count == 1 ? singleWidth : nil,
@@ -38,16 +38,16 @@ struct ChatImages: View {
 
 private struct TileRows: Layout {
     let side: CGFloat
-    let most: Int
+    let columns: ClosedRange<Int>
     let edge: HorizontalEdge
     private static let gap = Spacing.tight
 
     private func grid(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (columns: Int, tile: CGSize) {
         let width = proposal.width ?? .infinity
-        let fitting = Int(min((width + Self.gap) / (side + Self.gap), CGFloat(most)))
-        let columns = min(subviews.count, max(2, fitting))
-        let room = ((width - Self.gap * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down)
-        return (columns, subviews[0].sizeThatFits(ProposedViewSize(width: max(0, room), height: nil)))
+        let fitting = Int(min((width + Self.gap) / (side + Self.gap), CGFloat(columns.upperBound)))
+        let count = min(subviews.count, max(columns.lowerBound, fitting))
+        let share = max(0, ((width - Self.gap * CGFloat(count - 1)) / CGFloat(count)).rounded(.down))
+        return (count, subviews[0].sizeThatFits(ProposedViewSize(width: count == 1 ? share : min(side, share), height: nil)))
     }
 
     private func span(_ count: Int, _ length: CGFloat) -> CGFloat { CGFloat(count) * (length + Self.gap) - Self.gap }
@@ -85,7 +85,7 @@ private struct ChatImage: View {
 
     var body: some View {
         Button { if place.isAway { workspace.fetchFile(hash) } else { open() } } label: {
-            Thumbnail(hash: hash, height: side, cornerRadius: Radius.block, fitWidth: fitWidth).frame(maxWidth: fitWidth == nil ? side : nil).id(place.isAway)
+            Thumbnail(hash: hash, height: side, cornerRadius: Radius.block, fitWidth: fitWidth)
                 .previewSource(zoom, cornerRadius: Radius.block) { [files = services.store.files, hash, side, scale] in
                     await Thumbnail.picture(hash, height: side, scale: scale, in: files)
                 }
