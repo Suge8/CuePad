@@ -1,7 +1,7 @@
 import CueStore
 import SwiftUI
 
-/// 一轮的过程：顶上一行写这一轮用了多久、做了多少；中途说的话照回答的样子连着往下排，不夹工具行。
+/// 一轮的过程：顶上一行写做了多少（用了多久写在这一轮末尾那一排，`roundBar`）；中途说的话照回答的样子连着往下排，不夹工具行。
 /// 点开那一行，两句话之间做的步骤在原处插回，先后一目了然。做完的一轮摆在回答上面；在跑的一轮接在对话末尾，
 /// Mac 上正在说的那句（`draft`）跟在最后。只往末尾长：正在说的那句落进过程、回答落进对话都在原处换下，不挪位置。
 /// 一轮里最新的那段话与前面说过的隔开一档（`apart`）：做完的是回答，在跑的是正在说的或刚说完的那句。
@@ -10,7 +10,6 @@ import SwiftUI
 /// 收尾时升成回答的那句话从过程里拿走也认得出，在跑时点开的，回答落下后照样开着
 struct RoundProcess: View {
     let tools: ChatMessage.Tools?
-    var took: String?
     var draft: String?
     var speaking = false
     let session: SessionState
@@ -61,7 +60,7 @@ struct RoundProcess: View {
             let listed = items.contains { $0.kind != .said }
             Fold(open: fold, toggles: listed) {
                 header(process, open: listed ? fold.wrappedValue : nil)
-                    .accessibilityElement(children: .ignore).accessibilityLabel(Dotted(process.spoken.parts + [took]).spoken)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(process.spoken.spoken)
                     #if os(macOS)
                     .help(process.spoken.visible)
                     #endif
@@ -89,7 +88,6 @@ struct RoundProcess: View {
             Image(.tool).imageScale(.small)
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                if let took { Text(took).fixedSize() }
                 ForEach(process.counts, id: \.kind) { count in
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.hair) {
                         Image(Self.icon(count.kind)).font(Typography.caption2)
@@ -149,16 +147,15 @@ private struct LooksRow: View {
     var body: some View {
         let looks = items[range], counts = Chat.looks(looks), failed = looks.count(where: \.failed)
         Fold(open: $open) {
-            HStack(alignment: .firstTextBaseline, spacing: Note.spacing) {
-                Image(RoundProcess.icon(counts.max { $0.count < $1.count }?.kind ?? .other))
-                    .font(Typography.caption2).foregroundStyle(palette.ink3).readerHidden(true).noteGlyph()
-                Text(Dotted(counts.map(\.spoken)).visible).font(Typography.caption).foregroundStyle(palette.ink3).lineLimit(1)
+            ToolRow(
+                icon: RoundProcess.icon(counts.max { $0.count < $1.count }?.kind ?? .other),
+                target: Text(Dotted(counts.map(\.spoken)).visible).font(Typography.caption), truncation: .tail
+            ) {
                 if failed > 0 { Text("\(failed) 失败").font(Typography.caption).foregroundStyle(palette.failure).fixedSize() }
+                StepTime(took: Chat.took(looks))
                 DisclosureChevron(open: open)
-                Spacer(minLength: 0)
             }
             .contentShape(.rect)
-            .accessibilityElement(children: .combine)
         } content: {
             if open {
                 NoteThread {
@@ -195,6 +192,7 @@ struct ToolRow<Status: View>: View {
     let icon: Icon
     let target: Text
     let truncation: Text.TruncationMode
+    var running = false
     var wraps = false
     @ViewBuilder let status: Status
     @Environment(\.palette) private var palette
@@ -202,9 +200,14 @@ struct ToolRow<Status: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Note.spacing) {
-            Image(icon)
-                .font(Typography.caption2).foregroundStyle(palette.ink3)
-                .readerHidden(true).noteGlyph()
+            Group {
+                if running {
+                    StateDot(shown: SessionShown(status: .working(.tool)), side: 10)
+                } else {
+                    Image(icon).font(Typography.caption2).foregroundStyle(palette.ink3).readerHidden(true)
+                }
+            }
+            .noteGlyph()
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     target.font(Typography.codeNote).foregroundStyle(palette.ink3)

@@ -189,14 +189,23 @@ extension DebugScene {
             (.tool, .init(kind: .command, target: "swift test --filter Reconnect"), "bash · swift test --filter Reconnect", 2.0),
             (.thinking, nil, nil, 1.2),
         ]
+        func write(_ tools: ChatMessage.Tools) async throws {
+            try await store.writeTranscript(SessionTranscript(sessionID: ref, messages: [], recap: Recap(pendingPrompt: you.text, pendingTools: tools)))
+        }
         for (state, item, detail, wait) in steps {
             guard let session = try await current() else { return }
-            if let item {
+            if var item {
+                item.at = .now
+                if state == .tool {
+                    try await write(tools.running(item.kind, item.target, since: .now))
+                    item.took = wait
+                }
                 tools.record(item)
-                try await store.writeTranscript(SessionTranscript(sessionID: ref, messages: [], recap: Recap(pendingPrompt: you.text, pendingTools: tools)))
+                if state != .tool { try await write(tools) }
             }
             try await replay(session, as: state, detail: detail, recorder: recorder)
             await Task.wait(for: .seconds(wait))
+            if state == .tool { try await write(tools) }
         }
         guard let session = try await current() else { return }
         let reply = String(localized: "改好了：队列按首次加入时间排序，重连的人不再插到最前。\n\n`swift test --filter Reconnect` 4 个用例全部通过，压测里 p95 从 12ms 降到 9ms。", table: "Demo")

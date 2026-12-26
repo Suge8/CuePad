@@ -53,7 +53,7 @@ export function follow(session: Session): (() => void)[] {
 			if (!said) return;
 			if (said.id) {
 				Object.assign(event.message, { cuepadDelivery: said.id });
-				session.opener = { delivery: said.id, cue: said.cue };
+				session.openRound({ delivery: said.id, cue: said.cue });
 				session.commit();
 			}
 			said.ack?.({ ok: true });
@@ -62,13 +62,16 @@ export function follow(session: Session): (() => void)[] {
 		// FireCode 交回子代理结果、审查交回发现时，它在等的在这之后、agent_start 之前就没了，从这里接上，连续处理才不会在交接处断开。
 		// 自己交出的话从 agent_start 起算：Pi 在 input 之后才查模型与登录，拒收了这里就会一直报工作中
 		pi.on("input", (event) => {
-			if (tracker.active || session.starting.some((said) => said.text === event.text)) return;
-			tracker.active = true;
+			if (event.source !== "extension") session.openRound();
+			if (!session.starting.some((said) => said.text === event.text)) tracker.active = true;
 			session.commit();
 		}),
 		pi.on("agent_start", () => {
 			const command = session.commanding.getStore();
-			if (command?.opener) [session.opener, command.opener] = [command.opener, null];
+			if (command?.opener) {
+				session.openRound(command.opener);
+				command.opener = null;
+			}
 			tracker.active = true;
 			tracker.settled = null;
 			tracker.outcome = { kind: "idle" };
@@ -189,7 +192,7 @@ export type Phase = "working" | "waiting" | "error" | "idle";
 
 export type Clock = { phase: Phase; since: number; busySince: number | null };
 
-/** 粗状态：计时只在它变化时动，思考、工具、等子代理、等审查之间切换不算。 */
+/** 粗状态：计时只在它变化、他又说了一句（`openRound`）时动，思考、工具、等子代理、等审查之间切换不算。 */
 export function phaseOf(state: State): Phase {
 	switch (state.kind) {
 		case "thinking": case "tool": case "delegating": case "reviewing": case "compacting": return "working";

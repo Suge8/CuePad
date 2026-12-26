@@ -24,9 +24,9 @@ extension Chat {
             folded.formUnion(gone)
             for entry in round {
                 if entry.id == past[0].id {
-                    items.append(ChatEntry(id: trace[0].id, role: .trace(trace), text: "", took: nil))
+                    items.append(ChatEntry(id: trace[0].id, role: .trace(trace), text: ""))
                     if let first = sent.first {
-                        items.append(ChatEntry(id: first.id, role: .preview, text: first.text, took: nil, previews: sent.reversed().flatMap(\.previews)))
+                        items.append(ChatEntry(id: first.id, role: .preview, text: first.text, previews: sent.reversed().flatMap(\.previews)))
                     }
                 }
                 if !gone.contains(entry.id) { items.append(entry) }

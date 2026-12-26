@@ -15,6 +15,17 @@ nonisolated extension SessionClock {
         return String(localized: "\(whole / 86_400) 天")
     }
 
+    /// 做完的用了多久。它不再变，比在走的计时多写一级（"1 小时 53 分"）；大的那一级到了十就不写，差不过一成
+    static func took(_ seconds: TimeInterval) -> String {
+        let whole = Int(seconds)
+        return switch whole {
+        case 60..<600 where whole % 60 > 0: String(localized: "\(whole / 60) 分 \(whole % 60) 秒")
+        case 3600..<36_000 where whole % 3600 >= 60: String(localized: "\(whole / 3600) 小时 \(whole % 3600 / 60) 分")
+        case 86_400..<864_000 where whole % 86_400 >= 3600: String(localized: "\(whole / 86_400) 天 \(whole % 86_400 / 3600) 小时")
+        default: duration(seconds)
+        }
+    }
+
     private var isRunningClock: Bool { if case .ago = self { false } else { true } }
 
     func text(now: Date, style: Style = .list, calendar: Calendar = .current) -> String {

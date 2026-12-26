@@ -103,7 +103,7 @@ extension RealPiTests {
             _ = pi.hold("FIRST")
             try pi.prompt("跑个慢命令")
             try await eventually("在跑工具") { bridge.sessions.first?.state == .tool }
-            let first = UUID(), second = UUID(), log = ChangeLog(bridge)
+            let first = UUID(), second = UUID(), log = ChangeLog(bridge), began = try #require(bridge.sessions.first?.busySince)
             try await bridge.send(SessionMessage(text: "FIRST", deliveryID: first.uuidString), to: s.id)
             try await bridge.send(SessionMessage(text: "SECOND", deliveryID: second.uuidString), to: s.id)
 
@@ -111,6 +111,7 @@ extension RealPiTests {
                 fileTexts("assistant", in: s.sessionFile).last?.hasPrefix("ECHO SECOND") == true && bridge.sessions.first?.state == .settled && log.states.last == .settled
             }
             #expect(log.settles == 1, "被停下的两轮都不算歇下：\(log.states)")
+            #expect(Set(log.clocks.filter { $0 > began }).count == 2, "两句各从自己重新起计时：\(began) \(log.clocks)")
             let messages = try History.index(file: #require(s.sessionFile), from: nil).messages
             let users = messages.filter { $0.role == .known(.user) }
             #expect(users.map(\.text) == ["跑个慢命令", "FIRST", "SECOND"])

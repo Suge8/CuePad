@@ -38,7 +38,7 @@ extension DebugScene {
             .init(kind: .read, target: "notes/2026-W39.md"), .init(kind: .read, target: "notes/2026-W40.md"), .init(kind: .read, target: "notes/inbox.md"),
             .init(kind: .edit, target: "notes/2026-W40.md", added: 18, removed: 4), .init(kind: .edit, target: "notes/todo.md", added: 3),
             .init(kind: .command, target: "git status --short"), .init(kind: .command, target: "make lint-notes", failed: true),
-        ])
+        ]).timed([0, 0, 0, 0, 0, 0.2, 6.4])
 
     static let testRun: ChatMessage.Tools = {
         var tools = ChatMessage.Tools(
@@ -49,12 +49,12 @@ extension DebugScene {
                 .init(kind: .edit, target: "scheduler/queue.test.ts", added: 2, removed: 1),
                 .init(kind: .command, target: "pnpm vitest run scheduler"), .init(kind: .command, target: "pnpm vitest run scheduler --reporter=verbose", failed: true),
             ], cache: .init(recached: 182_400, context: 190_300))
-        return called(tools, "demo-step")
+        return called(tools, "demo-step").timed([0, 0.1, 14.2, 38.6])
     }()
 
     static func called(_ tools: ChatMessage.Tools, _ prefix: String) -> ChatMessage.Tools {
         var tools = tools
-        for (step, index) in tools.items.indices.filter({ tools.items[$0].kind != .said }).enumerated() { tools.items[index].calls = ["\(prefix)-\(step)"] }
+        for (step, index) in tools.steppedItems.enumerated() { tools.items[index].calls = ["\(prefix)-\(step)"] }
         return tools
     }
 
@@ -201,6 +201,26 @@ extension DebugScene {
     static func swatchPNG(width: CGFloat, height: CGFloat, hue: Double) -> Data? {
         let label = Text(verbatim: "\(Int(width))×\(Int(height))").font(.system(size: min(width, height) / 3, weight: .bold)).foregroundStyle(.white)
         return ImageRenderer(content: Color(hue: hue, saturation: 0.6, brightness: 0.8).frame(width: width, height: height).overlay { label }).cgImage.map { DemoLibrary.encode($0) }
+    }
+}
+
+extension ChatMessage.Tools {
+    fileprivate var steppedItems: [Int] { items.indices.filter { items[$0].kind != .said } }
+
+    func timed(_ took: [TimeInterval]) -> Self {
+        var tools = self, clock = Date.now.addingTimeInterval(-took.reduce(0, +))
+        for (index, took) in zip(steppedItems, took) {
+            (tools.items[index].at, tools.items[index].took) = (clock, took)
+            clock += took
+        }
+        return tools
+    }
+
+    func running(_ kind: Kind, _ target: String, since: Date) -> Self {
+        var tools = self, step = Item(kind: kind, target: target)
+        step.at = since
+        tools.record(step)
+        return tools
     }
 }
 #endif

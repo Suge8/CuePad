@@ -56,11 +56,7 @@ struct RealFirecodeTests {
         #expect(done.phase == .known(.done) && !done.action.isEmpty)
         #expect(try #require(done.settledAt) >= #require(done.startedAt))
         #expect(try #require(done.progressAt) > #require(ui.progressAt))
-        let busy = log.changes.compactMap { change -> Date? in
-            guard case .stateChanged(let session, _) = change else { return nil }
-            return session.busySince
-        }
-        #expect(busy.allSatisfy { $0 == start }, "从派活到全部歇下只有一段连续处理")
+        #expect(log.clocks.allSatisfy { $0 == start }, "从派活到全部歇下只有一段连续处理")
         #expect(bridge.sessions.count == 1)
         try await eventually("日志记下了") { log.changes.filter { if case .appeared = $0 { true } else { false } }.count == 1 }
     }

@@ -41,11 +41,11 @@ enum DshHistory {
         case "tool/call":
             guard let id = data?.callId else { return }
             let arguments = data?.arguments.flatMap { try? decoder.decode(ToolArguments.self, from: Data($0.utf8)) } ?? ToolArguments()
-            cp.toolStarted(id: id, name: data?.name ?? "", arguments: arguments)
+            cp.toolStarted(id: id, name: data?.name ?? "", arguments: arguments, at: at)
         case "tool/result":
             guard let id = data?.message?.toolCallId else { return }
             let images = (data?.message?.content ?? []).filter { $0.type == "image" }.map { image($0, near: transcript.file) }
-            cp.toolFinished(id: id, failed: data?.message?.isError == true, images: try transcript.toolImages(images))
+            cp.toolFinished(id: id, failed: data?.message?.isError == true, images: try transcript.toolImages(images), at: at)
         case "compaction/end":
             if data?.error == nil { cp.compacted(entry, into: &transcript) }
         case "session/title":

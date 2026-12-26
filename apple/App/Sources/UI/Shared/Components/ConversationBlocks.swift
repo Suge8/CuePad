@@ -52,7 +52,7 @@ struct ReplyBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
-            RoundProcess(tools: tools, took: took, session: session, message: id, fadesIn: fadesIn)
+            RoundProcess(tools: tools, session: session, message: id, fadesIn: fadesIn)
             MarkdownText(source: text, notes: notes, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
                 #if os(iOS)
                 .environment(\.passageEntry, id)
@@ -63,7 +63,7 @@ struct ReplyBlock: View {
                 .padding(.top, tools?.items.contains { $0.kind == .said } == true ? RoundProcess.apart : 0)
         }
         .environment(\.revealEntry, id)
-        .roundBar(actions, bar, newest: newest)
+        .roundBar(actions, bar, took: took, newest: newest)
         .transition(fadesIn ? .entry : .identity)
     }
 

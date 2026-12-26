@@ -41,7 +41,7 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     }
 
     struct ReadRules: Codable, Equatable {
-        static let current = 9
+        static let current = 10
         let version: Int
 
         init() { version = Self.current }
@@ -95,7 +95,7 @@ extension HistoryCheckpoint {
 
     var projectedRecap: Recap {
         var projected = recap
-        projected.pendingTools = round?.tools.settled
+        projected.pendingTools = round?.tools.soFar
         return projected
     }
 
@@ -109,6 +109,7 @@ extension HistoryCheckpoint {
         guard !said.isNote else { return }
         if firstMessage == nil { firstMessage = SessionName.firstMessage(said.text) }
         guard MessageEnvelope.parse(said.text) == nil else { return machine(said.text, entry, deliveryID: deliveryID, into: &transcript) }
+        round?.tools.stopWaiting()
         if reply != nil {
             settleReply(into: &transcript)
             round = Round(startedAt: entry.at)
@@ -119,6 +120,7 @@ extension HistoryCheckpoint {
     }
 
     mutating func machine(_ text: String, _ entry: History.Entry, deliveryID: String? = nil, into transcript: inout History.Transcript) {
+        round?.tools.stopWaiting()
         if round?.startedAt == nil { round = Round(startedAt: entry.at, tools: round?.tools ?? ToolLog()) }
         transcript.add(self, entry, role: .machine, text: text, deliveryID: deliveryID)
     }
@@ -127,14 +129,14 @@ extension HistoryCheckpoint {
         round = Round(startedAt: date)
     }
 
-    mutating func toolStarted(id: String, name: String, arguments: ToolArguments) {
+    mutating func toolStarted(id: String, name: String, arguments: ToolArguments, at start: Date) {
         var current = round ?? Round(startedAt: nil)
-        current.tools.start(id: id, name: name, arguments: arguments, cwd: cwd)
+        current.tools.start(id: id, name: name, arguments: arguments, cwd: cwd, at: start)
         round = current
     }
 
-    mutating func toolFinished(id: String, failed: Bool, images: [String] = []) {
-        round?.tools.finish(id: id, failed: failed, images: images)
+    mutating func toolFinished(id: String, failed: Bool, images: [String] = [], at end: Date, took: TimeInterval? = nil) {
+        round?.tools.finish(id: id, failed: failed, images: images, at: end, took: took)
     }
 
     /// 一次模型请求的用量（`read` 从缓存读的，`fresh` 原价送的：没缓存的输入加写进缓存的）。`id` 相同的只记一次。
@@ -158,8 +160,8 @@ extension HistoryCheckpoint {
 
     static let cacheFloor = 2_048
 
-    mutating func toolDeclined(id: String) {
-        round?.tools.finish(id: id, failed: true)
+    mutating func toolDeclined(id: String, at end: Date) {
+        toolFinished(id: id, failed: true, at: end, took: 0)
         round?.declined = true
     }
 

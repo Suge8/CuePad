@@ -34,8 +34,17 @@ struct OpenCodeMessage: Decodable, Sendable {
         var id: String?
         var name: String?
         var state: ToolState?
+        var time: Run?
 
-        private enum Keys: String, CodingKey { case type, text, id, name, state }
+        struct Run: Decodable, Sendable {
+            var ran: Double?
+            var completed: Double?
+
+            var start: Date? { ran.map { Date(timeIntervalSince1970: $0 / 1000) } }
+            var end: Date? { completed.map { Date(timeIntervalSince1970: $0 / 1000) } }
+        }
+
+        private enum Keys: String, CodingKey { case type, text, id, name, state, time }
 
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -44,6 +53,7 @@ struct OpenCodeMessage: Decodable, Sendable {
             id = try c.decodeIfPresent(String.self, forKey: .id)
             name = try c.decodeIfPresent(String.self, forKey: .name)
             state = type == "tool" ? try c.decodeIfPresent(ToolState.self, forKey: .state) : nil
+            time = type == "tool" ? try? c.decodeIfPresent(Run.self, forKey: .time) : nil
         }
     }
 
@@ -153,11 +163,12 @@ enum OpenCodeHistory {
             cp.spoke(text, aborted ? History.Entry(id: message.id + "#said", seq: seq, at: message.at) : entry)
             for tool in message.content ?? [] where tool.type == "tool" {
                 let id = tool.id ?? ""
-                cp.toolStarted(id: id, name: tool.name ?? "", arguments: tool.state?.input?.arguments ?? ToolArguments())
+                cp.toolStarted(id: id, name: tool.name ?? "", arguments: tool.state?.input?.arguments ?? ToolArguments(), at: tool.time?.start ?? message.at)
                 if tool.state?.error?.message == Self.declinedTool {
-                    cp.toolDeclined(id: id)
+                    cp.toolDeclined(id: id, at: message.at)
                 } else if let status = tool.state?.status, status == "completed" || status == "error" {
-                    cp.toolFinished(id: id, failed: status == "error", images: try transcript.toolImages(tool.state?.images ?? []))
+                    cp.toolFinished(
+                        id: id, failed: status == "error", images: try transcript.toolImages(tool.state?.images ?? []), at: tool.time?.end ?? message.at)
                 }
             }
             // 被停下的那一步带着 `aborted` 的错误（接着的 `idle` 也是 `interrupted`）

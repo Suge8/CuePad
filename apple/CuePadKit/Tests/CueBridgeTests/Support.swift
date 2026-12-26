@@ -125,6 +125,15 @@ final class ChangeLog {
         changes.compactMap { if case .stateChanged(let s, _) = $0 { s.state } else { nil } }
     }
 
+    var clocks: [Date] {
+        changes.compactMap {
+            switch $0 {
+            case .stateChanged(let s, _), .infoChanged(let s): s.busySince
+            case .appeared, .ended, .quota: nil
+            }
+        }
+    }
+
     var settles: Int {
         zip(states, [nil] + states.map(Optional.some)).filter { $0 == .settled && $1 != .settled }.count
     }

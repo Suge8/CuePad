@@ -29,6 +29,7 @@ extension History {
         var cuepadDelivery: String?
         var toolCallId: String?
         var isError: Bool?
+        var durationMs: Double?
         var usage: CacheUsage?
         var model: String?
     }
@@ -86,7 +87,7 @@ extension History {
 
     private static let timestampStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
-    /// toolResult 行占会话体积的绝大部分（工具输出、图片），摘要只要其中的两样（哪个调用、成没成）：先按 Pi 现在写出的键序
+    /// toolResult 行占会话体积的绝大部分（工具输出、图片），摘要只要其中的几样（哪个调用、成没成、何时写下、用了多久）：先按 Pi 现在写出的键序
     /// 在两头取，不做 JSON 解码——行首依次是 type, id, parentId, timestamp, message{role, toolCallId, toolName, …}，
     /// 行尾是 …, isError, durationMs, timestamp。两头没找到想要的（键序变了）就不当快速路径处理，落到完整解码，结果不变、只是慢。
     /// 带图片块的（截屏、读图）也完整解码：图要存进附件（`ToolImage`）；找图片块是一趟 memmem，比解码便宜得多。
@@ -94,6 +95,8 @@ extension History {
     private static let toolCallIDMarker = Data(#""toolCallId":""#.utf8)
     private static let failedMarker = Data(#""isError":true"#.utf8)
     private static let succeededMarker = Data(#""isError":false"#.utf8)
+    private static let durationMarker = Data(#""durationMs":"#.utf8)
+    private static let writtenMarker = Data(#""timestamp":"#.utf8)
     private static let imageMarker = Data(#""type":"image""#.utf8)
     private static let headLength = 512
     private static let tailLength = 128
@@ -102,7 +105,7 @@ extension History {
 
     private static func skim(_ raw: UnsafeRawBufferPointer, _ cp: inout HistoryCheckpoint) -> Bool {
         guard let result = toolResult(raw), !contains(raw, imageMarker) else { return false }
-        cp.toolFinished(id: result.id, failed: result.failed)
+        cp.toolFinished(id: result.id, failed: result.failed, at: result.at, took: result.took)
         return true
     }
 
@@ -137,7 +140,7 @@ extension History {
                         id: nil, read: usage.read, fresh: usage.fresh, lifetime: usage.lifetime, tiered: message.model?.contains("claude") == true, at: entry.at)
                 }
                 for call in message.content?.toolCalls ?? [] {
-                    cp.toolStarted(id: call.id ?? "", name: call.name ?? "", arguments: call.arguments ?? ToolArguments())
+                    cp.toolStarted(id: call.id ?? "", name: call.name ?? "", arguments: call.arguments ?? ToolArguments(), at: entry.at)
                 }
                 switch message.stopReason {
                 case "toolUse": cp.spoke(message.content?.reply ?? "", entry)
@@ -151,7 +154,9 @@ extension History {
                 }
             case "toolResult":
                 guard let id = message.toolCallId else { return }
-                cp.toolFinished(id: id, failed: message.isError == true, images: try transcript.toolImages(message.content?.images ?? []))
+                cp.toolFinished(
+                    id: id, failed: message.isError == true, images: try transcript.toolImages(message.content?.images ?? []), at: entry.at,
+                    took: message.durationMs.map { $0 / 1000 })
             default: break
             }
         default:
@@ -184,15 +189,23 @@ extension History {
         contains(head(raw), toolResultMarker)
     }
 
-    private static func toolResult(_ raw: UnsafeRawBufferPointer) -> (id: String, failed: Bool)? {
-        let head = head(raw)
+    private static func toolResult(_ raw: UnsafeRawBufferPointer) -> (id: String, failed: Bool, at: Date, took: TimeInterval?)? {
         let tail = UnsafeRawBufferPointer(rebasing: raw.suffix(tailLength))
-        guard isToolResult(raw), let base = head.baseAddress, contains(tail, failedMarker) || contains(tail, succeededMarker),
-              let hit = toolCallIDMarker.withUnsafeBytes({ memmem(base, head.count, $0.baseAddress, $0.count) })
+        guard isToolResult(raw), contains(tail, failedMarker) || contains(tail, succeededMarker),
+              let id = text(after: toolCallIDMarker, in: head(raw)), let written = seconds(after: writtenMarker, in: tail)
         else { return nil }
-        let start = base.distance(to: UnsafeRawPointer(hit)) + toolCallIDMarker.count
-        guard let end = head[start...].firstIndex(of: 0x22) else { return nil }
-        return (String(decoding: head[start..<end], as: UTF8.self), contains(tail, failedMarker))
+        return (id, contains(tail, failedMarker), Date(timeIntervalSince1970: written), seconds(after: durationMarker, in: tail))
+    }
+
+    private static func seconds(after marker: Data, in raw: UnsafeRawBufferPointer) -> TimeInterval? {
+        text(after: marker, in: raw).flatMap(Double.init).map { $0 / 1000 }
+    }
+
+    /// `marker` 之后到值结束（引号、逗号或花括号）的那一段
+    private static func text(after marker: Data, in raw: UnsafeRawBufferPointer) -> String? {
+        guard let base = raw.baseAddress, let hit = marker.withUnsafeBytes({ memmem(base, raw.count, $0.baseAddress, $0.count) }) else { return nil }
+        let start = base.distance(to: UnsafeRawPointer(hit)) + marker.count
+        return raw[start...].firstIndex { [0x22, 0x2C, 0x7D].contains($0) }.map { String(decoding: raw[start..<$0], as: UTF8.self) }
     }
 }
 #endif

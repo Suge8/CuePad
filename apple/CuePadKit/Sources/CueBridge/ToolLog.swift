@@ -5,29 +5,35 @@ import Foundation
 
 typealias Tools = ChatMessage.Tools
 
-/// 调用在助手消息里，成败在后面的工具结果行里，所以调用先挂起，结果到了再落进 `ChatMessage.Tools`（只记是什么，不记工具输出）。一轮结束时没等到结果的（被中止）按成功算。
+/// 调用在助手消息里，成败在后面的工具结果行里，所以调用先挂起，结果到了再落进 `ChatMessage.Tools`（只记是什么、用了多久，不记工具输出）。一轮结束时没等到结果的（被中止）按成功算。
 struct ToolLog: Codable, Equatable {
     private var activity = Tools()
-    private var pending: [String: Call] = [:]
+    private var running: [Tools.Item] = []
 
-    struct Call: Codable, Equatable {
-        var kind: Tools.Kind
-        var target: String
-        var added: Int?
-        var removed: Int?
-    }
-
-    mutating func start(id: String, name: String, arguments: ToolArguments, cwd: String?) {
-        let call = Call(name: name, arguments: arguments, cwd: cwd)
-        guard call.kind != .command || call.target.prefixMatch(of: Self.preview) == nil else { return }
-        pending[id] = call
+    mutating func start(id: String, name: String, arguments: ToolArguments, cwd: String?, at start: Date) {
+        var step = Tools.Item(tool: name, arguments, cwd: cwd)
+        guard step.kind != .command || step.target.prefixMatch(of: Self.preview) == nil else { return }
+        step.calls = [id]
+        step.at = start
+        running.removeAll { $0.calls == [id] }
+        running.append(step)
     }
 
     private static var preview: Regex<Substring> { /(?:'[^']*\/|[^\s']*\/)?cuepad'?\s+show(?:\s|$)/ }
 
-    mutating func finish(id: String, failed: Bool, images: [String] = []) {
-        guard let call = pending.removeValue(forKey: id) else { return }
-        settle(call, id: id, failed: failed, images: images)
+    /// 用时照 Agent 自己记的（`took`）；没记的从发起到结果写下（`end`）
+    mutating func finish(id: String, failed: Bool, images: [String] = [], at end: Date, took: TimeInterval? = nil) {
+        guard let index = running.firstIndex(where: { $0.calls == [id] }) else { return }
+        var step = running.remove(at: index)
+        step.failed = failed
+        step.images = images.isEmpty ? nil : images
+        step.took = took ?? step.at.map(end.timeIntervalSince)
+        settle(step)
+    }
+
+    /// 还没有结果的不再等：会话崩了、被中止的，结果不会来了，不能一直算在跑。照做过的列着，真来了结果也照样记，只是没有用时
+    mutating func stopWaiting() {
+        for index in running.indices { running[index].at = nil }
     }
 
     mutating func requested(context: Int, recached: Int, warmUntil: Date, estimated: Bool) {
@@ -42,31 +48,35 @@ struct ToolLog: Codable, Equatable {
         activity.record(said)
     }
 
-    var settled: Tools? { activity == Tools() ? nil : activity }
+    /// 还没有结果的排在最后，都列出来
+    var soFar: Tools? {
+        var tools = activity
+        tools.steps += running.count
+        tools.items += running
+        return tools == Tools() ? nil : tools
+    }
 
     func summary() -> Tools? {
         var log = self
-        for (id, call) in log.pending.sorted(by: { $0.key < $1.key }) { log.settle(call, id: id, failed: false) }
+        log.stopWaiting()
+        for step in log.running { log.settle(step) }
         if let answer = log.activity.items.lastIndex(where: { $0.kind == .said }) { log.activity.items.remove(at: answer) }
         return log.activity == Tools() ? nil : log.activity
     }
 
-    private mutating func settle(_ call: Call, id: String, failed: Bool, images: [String] = []) {
+    private mutating func settle(_ step: Tools.Item) {
         let segment = activity.items.lastIndex { $0.kind == .said }.map { $0 + 1 } ?? 0
-        if !failed, call.kind == .edit || call.kind == .read,
-           let index = activity.items[segment...].firstIndex(where: { $0.kind == call.kind && $0.target == call.target && !$0.failed }) {
-            let item = activity.items[index]
-            activity.items[index].added = item.added.map { $0 + (call.added ?? 0) } ?? call.added
-            activity.items[index].removed = item.removed.map { $0 + (call.removed ?? 0) } ?? call.removed
-            let fresh = images.filter { !(item.images ?? []).contains($0) }
-            if !fresh.isEmpty { activity.items[index].images = (item.images ?? []) + fresh }
-            activity.items[index].calls = (item.calls ?? []) + [id]
-            return
-        }
-        var item = Tools.Item(
-            kind: call.kind, target: call.target, failed: failed, added: call.added, removed: call.removed, images: images.isEmpty ? nil : images)
-        item.calls = [id]
-        activity.record(item)
+        guard !step.failed, step.kind == .edit || step.kind == .read,
+              let index = activity.items[segment...].firstIndex(where: { $0.kind == step.kind && $0.target == step.target && !$0.failed })
+        else { return activity.record(step) }
+        var item = activity.items[index]
+        item.added = item.added.map { $0 + (step.added ?? 0) } ?? step.added
+        item.removed = item.removed.map { $0 + (step.removed ?? 0) } ?? step.removed
+        let fresh = (step.images ?? []).filter { !(item.images ?? []).contains($0) }
+        if !fresh.isEmpty { item.images = (item.images ?? []) + fresh }
+        item.calls = (item.calls ?? []) + (step.calls ?? [])
+        item.took = item.took.map { $0 + (step.took ?? 0) } ?? step.took
+        activity.items[index] = item
     }
 }
 
@@ -135,8 +145,8 @@ struct ToolArguments: Decodable {
     }
 }
 
-private extension ToolLog.Call {
-    init(name: String, arguments: ToolArguments, cwd: String?) {
+private extension Tools.Item {
+    init(tool name: String, _ arguments: ToolArguments, cwd: String?) {
         let file = arguments.path.map { Self.relative($0, to: cwd) }
         let kind = Tools.Kind(tool: name)
         let target: String = switch kind {

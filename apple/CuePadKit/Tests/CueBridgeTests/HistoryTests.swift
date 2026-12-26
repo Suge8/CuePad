@@ -59,6 +59,17 @@ struct HistoryTests {
 
     // MARK: 增量
 
+    /// 会话崩在工具里、重开后又说了一句：那一步等不到结果了，不能跟着新的一轮一直计时
+    @Test func aToolLostInACrashNoLongerRunsOnceYouSpeakAgain() throws {
+        var f = SessionFile(directory: dir)
+        try f.append(SessionFile.header(), SessionFile.user("u1", nil, "跑一下", at: 1), SessionFile.assistant("a1", "u1", text: nil, stop: "toolUse", at: 2))
+        let crashed = try index(f)
+        #expect(crashed.recap.pendingTools?.items.map(\.runningSince) == [SessionFile.date(2)])
+
+        try f.append(SessionFile.user("u2", "a1", "接着来", at: 600))
+        #expect(try index(f, from: crashed.checkpoint).recap.pendingTools?.items.map(\.runningSince) == [nil])
+    }
+
     @Test func halfWrittenLineIsNotConsumedUntilItsNewlineArrives() throws {
         var f = SessionFile(directory: dir)
         try f.append(SessionFile.header())

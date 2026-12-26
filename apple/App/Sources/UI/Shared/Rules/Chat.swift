@@ -24,7 +24,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let role: Role
     let text: String
-    let took: TimeInterval?
+    /// 回复：从你上一句话到它，过了多久
+    var took: TimeInterval?
     var tools: ChatMessage.StoredTools?
     var previews: [PreviewItem] = []
     var question: String?
@@ -61,7 +62,7 @@ nonisolated struct ChatCaller: Equatable, Sendable {
 private nonisolated extension ChatEntry {
     static func outgoing(_ request: DeliveryRequest, callers: [String: String]) -> ChatEntry {
         ChatEntry(
-            id: request.id, role: .outgoing(request), text: request.content, took: nil, fromCue: request.isFromCue,
+            id: request.id, role: .outgoing(request), text: request.content, fromCue: request.isFromCue,
             caller: ChatCaller(request.origin?.known, names: callers))
     }
 }
@@ -106,17 +107,17 @@ nonisolated enum Chat {
         var waiting = (answers + batches + stranded).sorted { ($0.at, $0.key) < ($1.at, $1.key) }.map(\.item)[...]
         let requested = Set(deliveries.map(\.id))
         let helpers = Dictionary(grouping: calls, by: \.ticket)
-        var entries: [ChatEntry] = []
+        var entries: [ChatEntry] = [], asked: Date?
         func place(before time: Date?) {
             while let next = waiting.first, time.map({ next.at < $0 }) ?? true {
                 switch next {
                 case .answer(let message):
-                    entries.append(ChatEntry(id: message.id, role: .answer, text: message.shown, took: nil, question: message.question))
+                    entries.append(ChatEntry(id: message.id, role: .answer, text: message.shown, question: message.question))
                     waiting.removeFirst()
                 case .preview(let first):
                     let batch = waiting.prefix { if case .preview(let preview) = $0 { preview.createdAt == first.createdAt } else { false } }
                         .compactMap { if case .preview(let preview) = $0 { preview } else { nil } }
-                    entries.append(ChatEntry(id: first.id, role: .preview, text: first.title, took: nil, previews: batch))
+                    entries.append(ChatEntry(id: first.id, role: .preview, text: first.title, previews: batch))
                     waiting.removeFirst(batch.count)
                 case .stranded(let request):
                     entries.append(.outgoing(request, callers: callers))
@@ -127,20 +128,16 @@ nonisolated enum Chat {
         for message in messages where message.role != .known(.answer) {
             guard let role = ChatEntry.Role(message) else { continue }
             place(before: message.at)
+            if role == .user { asked = message.at }
             let origin = message.origin(origins)
             entries.append(ChatEntry(
-                id: message.id, role: role, text: message.text, took: took(message), tools: message.storedTools,
+                id: message.id, role: role, text: message.text, took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil, tools: message.storedTools,
                 fromCue: origin == .cue, caller: ChatCaller(origin, names: callers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
-            if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked, took: nil) } }
+            if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked) } }
         }
         place(before: nil)
         entries += outgoing[tail...].map { .outgoing($0, callers: callers) }
         return entries
-    }
-
-    static func took(_ message: ChatMessage) -> TimeInterval? {
-        guard message.role == .known(.pi), let started = message.roundStartedAt else { return nil }
-        return message.at.timeIntervalSince(started)
     }
 
     struct Process: Equatable {
@@ -201,6 +198,15 @@ nonisolated enum Chat {
             .init(kind: .search, count: searches, spoken: String(localized: "搜了 \(searches) 次")),
             .init(kind: .other, count: others, spoken: String(localized: "\(others) 次工具")),
         ].filter { $0.count > 0 }
+    }
+
+    /// 几步一共用了多久：同时跑的那段只算一遍
+    static func took(_ steps: some Collection<ChatMessage.Tools.Item>) -> TimeInterval {
+        var end = Date.distantPast
+        return steps.compactMap { step in step.at.flatMap { at in step.took.map { DateInterval(start: at, duration: max($0, 0)) } } }.sorted().reduce(0) { total, span in
+            defer { end = max(end, span.end) }
+            return total + max(0, span.end.timeIntervalSince(max(end, span.start)))
+        }
     }
 
     static func keys(_ tools: ChatMessage.Tools?) -> Set<String> {
