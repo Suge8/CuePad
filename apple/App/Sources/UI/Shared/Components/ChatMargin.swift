@@ -117,7 +117,7 @@ struct ChatMarker<Label: View>: View {
             .background { if highlighted { Capsule().fill(palette.selection).transition(.opacity) } }
             .animation(Motion.fade, value: highlighted)
         if let action {
-            Button(action: action) { text.contentShape(.capsule) }
+            Button(action: action) { text.pressFace(.capsule) }
                 .buttonStyle(PressStyle(.button))
                 .frame(minHeight: 44)
         } else {

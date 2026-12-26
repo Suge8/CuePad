@@ -49,7 +49,7 @@ struct CuePlate: View {
             CueStatusLine(tally: true, font: style.line).lineLimit(1)
         }
         .dynamicTypeSize(...style.largestType)
-        .contentShape(.rect)
+        .pressFace(.rect(cornerRadius: style.height / 2))
         .animation(Motion.nudge, value: cue.now)
         .accessibilityElement(children: .combine)
     }

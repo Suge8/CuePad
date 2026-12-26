@@ -54,7 +54,7 @@ struct PaneSegment<Value: Hashable>: View {
                     .frame(minWidth: titles ? PaneMetrics.minWidth : PaneMetrics.square, maxWidth: .infinity, maxHeight: .infinity)
                     .foregroundStyle(on ? palette.ink : palette.ink2)
                     .animation(Motion.fade, value: on)
-                    .contentShape(.capsule)
+                    .pressFace(.capsule)
                 }
                 .buttonStyle(PressStyle())
                 .help(item.title)

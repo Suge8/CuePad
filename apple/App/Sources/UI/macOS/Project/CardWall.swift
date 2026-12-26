@@ -84,7 +84,7 @@ private struct DeleteGlyph: View {
             .foregroundStyle(lit ? palette.failure : palette.ink3)
             .frame(width: ControlSize.target, height: ControlSize.target)
             .background { if onNote { Circle().fill(palette.note).brightness(PressFeedback.cardHover(palette)) } }
-            .contentShape(.circle)
+            .pressFace(.circle)
     }
 }
 

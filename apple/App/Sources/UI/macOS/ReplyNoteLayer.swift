@@ -48,7 +48,7 @@ private struct ReplyNoteLayer: ViewModifier {
                 Label("批注", icon: .annotate)
                     .font(Typography.captionBold)
                     .padding(.horizontal, Spacing.inset).frame(height: 28)
-                    .contentShape(.capsule)
+                    .pressFace(.capsule)
             }
             .buttonStyle(PressStyle())
             .glass(in: .capsule, interactive: true)

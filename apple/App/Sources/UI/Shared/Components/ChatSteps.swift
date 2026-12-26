@@ -72,6 +72,7 @@ struct ChatStepButton: View {
                     if dot { StatusDot(color: palette.ink).transition(Motion.pop) }
                 }
                 .frame(width: FloatingGlyph.face, height: FloatingGlyph.face)
+                .pressFace(.circle)
                 .contentShape(.rect.inset(by: -FloatingGlyph.margin))
         }
         .buttonStyle(PressStyle(.button))

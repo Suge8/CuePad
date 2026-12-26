@@ -49,7 +49,7 @@ struct TaskCheckButton: View {
         TaskRingView(status: task.status, done: check.done(task), size: size, steps: subtasks, running: next?.isRunning ?? false)
             .relaySpot(task: task.id)
             .frame(width: target.width, height: target.height)
-            .contentShape(.rect)
+            .pressFace(.circle).contentShape(.rect)
     }
 
     #if os(macOS)

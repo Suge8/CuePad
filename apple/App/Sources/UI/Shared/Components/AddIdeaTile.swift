@@ -24,11 +24,10 @@ struct AddIdeaTile: View {
             }
             .padding(Spacing.block)
             .frame(maxWidth: .infinity).frame(height: height)
-            .background { if hovering { shape.fill(palette.fill).transition(.opacity) } }
             .overlay { shape.strokeBorder(palette.track, style: Self.dash) }
-            .contentShape(shape)
+            .pressFace(shape)
         }
-        .buttonStyle(PressStyle(.card))
+        .buttonStyle(PressStyle(.wide))
         .onHover { hovering = $0 }
         #if os(macOS)
         .presetHover($hovering)

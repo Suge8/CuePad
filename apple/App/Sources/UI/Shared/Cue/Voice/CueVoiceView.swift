@@ -62,7 +62,7 @@ struct CueVoiceView: View {
                 }
                 .padding(.leading, elsewhere ? Spacing.group : 0)
                 .frame(maxWidth: .infinity, minHeight: ComposerMetrics.glyphTarget, alignment: elsewhere ? .leading : .center)
-                .contentShape(.rect)
+                .pressFace(.capsule)
             }
             .disabled(!hasDetails)
             .accessibilityLabel("通话详情")

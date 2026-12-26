@@ -72,6 +72,7 @@ struct LaneAddButton: View {
             Label(add.title, icon: add.icon).labelStyle(.iconOnly)
                 .frame(width: cell.width, height: cell.width)
                 .background(palette.fill, in: .circle)
+                .pressFace(.circle)
                 #if os(iOS)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif

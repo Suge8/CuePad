@@ -82,7 +82,7 @@ private struct AgentTile: View {
                     }
                 }
                 .frame(width: Self.disc, height: Self.disc)
-                .modifier(DiscHover())
+                .pressFace(.circle)
                 .cornerDot(round: true) {
                     if let dot { StatusDot(color: dot, rim: palette.desk).transition(.opacity) }
                 }
@@ -96,7 +96,7 @@ private struct AgentTile: View {
             .opacity(enabled ? 1 : ControlMetrics.disabledOpacity)
             .contentShape(.rect)
         }
-        .buttonStyle(PressStyle(.mark))
+        .buttonStyle(PressStyle())
         .disabled(!enabled)
         .help(reason.map { Text($0) } ?? Text(verbatim: ""))
         .bubble($setup) { setupBubble(status, line: line, login: login) }
@@ -219,18 +219,6 @@ enum AgentLine {
 
 extension AgentKind {
     var readsAllSessions: Bool { self != .opencode && self != .dsh }
-}
-
-/// 悬停底只围着圆钮一圈，七颗一样大
-private struct DiscHover: ViewModifier {
-    @Environment(\.buttonHovered) private var lit
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content.overlay {
-            if lit { Circle().fill(palette.fill).padding(-Spacing.tight).allowsHitTesting(false).transition(.opacity) }
-        }
-    }
 }
 
 /// 名字（第一个子视图）按词折、在给的宽里居中：宽至少是最长那个词（其后几个隐藏的子视图量出来），给得再宽也只到一行排得下为止

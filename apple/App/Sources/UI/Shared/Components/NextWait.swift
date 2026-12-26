@@ -39,7 +39,7 @@ struct NextWaitCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { StateGlow(shown: item.shown, reach: Self.reach, radius: Radius.field) }
             .dockedPaper()
-            .contentShape(.rect(cornerRadius: Radius.field))
+            .pressFace(.rect(cornerRadius: Radius.field))
         }
         .buttonStyle(PressStyle(.button))
         .accessibilityElement(children: .ignore)

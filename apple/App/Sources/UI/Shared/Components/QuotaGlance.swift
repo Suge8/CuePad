@@ -68,7 +68,7 @@ struct QuotaGlance: View {
             }
             .padding(.horizontal, Spacing.item)
             .frame(height: height)
-            .contentShape(.rect)
+            .pressFace(.capsule)
         }
     }
 }

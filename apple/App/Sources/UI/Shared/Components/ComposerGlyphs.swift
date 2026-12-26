@@ -10,8 +10,9 @@ struct CircleGlyph<Content: View>: View {
             .frame(width: ComposerMetrics.glyph, height: ComposerMetrics.glyph)
             .background(fill, in: .circle)
             .overlay { Circle().strokeBorder(fill == palette.fill ? palette.hair : .clear, lineWidth: ControlMetrics.stroke) }
+            .pressFace(.circle)
             .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget)
-            .contentShape(.circle)
+            .contentShape(.rect)
     }
 }
 
@@ -45,8 +46,9 @@ struct FloatingGlyph: View {
         Image(icon).font(Glyph.controlBold).foregroundStyle(palette.ink)
             .frame(width: Self.face, height: Self.face)
             .glass(in: .circle, interactive: true, ink: .clear)
+            .pressFace(.circle)
             .frame(width: Self.size, height: Self.size)
-            .contentShape(.circle)
+            .contentShape(.rect)
     }
 }
 

@@ -50,7 +50,7 @@ private struct RailToolLabel: LabelStyle {
         var body: some View {
             icon.font(Glyph.railTool).foregroundStyle(palette.ink2)
                 .frame(width: ControlSize.compact.height, height: ControlSize.compact.height)
-                .contentShape(.circle)
+                .pressFace(.circle)
         }
     }
 }
@@ -87,7 +87,7 @@ struct RailHome: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.height)
                 .modifier(TileSurface(selected: selected))
-                .contentShape(.rect(cornerRadius: Radius.sheet))
+                .pressFace(.rect(cornerRadius: Radius.sheet))
         }
         .buttonStyle(PressStyle(.button))
         .accessibilityLabel(title)

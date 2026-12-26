@@ -97,6 +97,7 @@ struct ImageTile: View {
                 .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: ComposerMetrics.tileRadius) { [files = services.store.files, key, side, scale] in
                     await Thumbnail.picture(key, height: side, scale: scale, in: files)
                 }
+                .pressFace(.rect(cornerRadius: ComposerMetrics.tileRadius))
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("图片")

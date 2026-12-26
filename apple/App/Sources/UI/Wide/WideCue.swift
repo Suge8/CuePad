@@ -17,7 +17,7 @@ struct CueButton: View {
             avatar
                 .cornerDot { CueDot() }
                 .frame(width: ControlMetrics.height, height: ControlMetrics.height)
-                .contentShape(.circle)
+                .pressFace(.circle)
         }
         .buttonStyle(PressStyle(.button))
         .glass(in: .circle)

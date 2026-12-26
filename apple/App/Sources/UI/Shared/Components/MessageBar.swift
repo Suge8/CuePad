@@ -48,6 +48,7 @@ private struct BarButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .frame(width: ControlSize.target, height: reach)
+            .pressFace(.capsule)
             .modifier(PressFeedback(pressed: configuration.isPressed, kind: .button))
             .contentShape(.rect)
     }

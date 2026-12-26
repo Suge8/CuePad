@@ -151,7 +151,7 @@ struct ControlSurface: ViewModifier {
                 .font(Typography.bodyBold)
                 .foregroundStyle(ink)
                 .frame(width: ControlMetrics.height, height: ControlMetrics.height)
-                .contentShape(.circle)
+                .pressFace(.circle)
                 .glass(in: .circle, interactive: true, ink: .clear)
         #endif
         case .icon:
@@ -159,16 +159,18 @@ struct ControlSurface: ViewModifier {
                 .font(Typography.bodyBold)
                 .foregroundStyle(ink)
                 .frame(width: size.height, height: size.height)
+                .pressFace(.circle)
                 #if os(iOS)
                 .frame(minWidth: ControlSize.target, minHeight: ControlSize.target)
+                .contentShape(.rect)
                 #endif
-                .contentShape(.circle)
         case .round:
             content
                 .font(Glyph.small)
                 .foregroundStyle(destructive ? palette.failure : palette.ink2)
                 .frame(width: size.height, height: size.height)
                 .background(palette.fill, in: .circle)
+                .pressFace(.circle)
                 .frame(minWidth: ControlSize.target, minHeight: ControlSize.target)
                 .contentShape(.rect)
         case .glass:
@@ -177,7 +179,7 @@ struct ControlSurface: ViewModifier {
                 .foregroundStyle(ink)
                 .padding(.horizontal, ControlSize.compact.padding)
                 .frame(height: ControlMetrics.height)
-                .contentShape(.capsule)
+                .pressFace(.capsule)
                 .glass(in: .capsule, interactive: true)
         default:
             content
@@ -193,10 +195,11 @@ struct ControlSurface: ViewModifier {
                     }
                 }
                 .overlay { Capsule().strokeBorder(kind == .secondary && !selected ? palette.hair : .clear, lineWidth: ControlMetrics.stroke) }
+                .pressFace(.capsule)
                 #if os(iOS)
                 .frame(minHeight: ControlSize.target)
+                .contentShape(.rect)
                 #endif
-                .contentShape(.capsule)
                 .animation(Motion.fade, value: selected)
                 .animation(Motion.fade, value: level)
         }

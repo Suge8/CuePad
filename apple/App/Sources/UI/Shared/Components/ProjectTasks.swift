@@ -104,7 +104,7 @@ private struct DoneFold: View {
             .foregroundStyle(palette.ink3)
             .padding(.horizontal, Spacing.item)
             .frame(minHeight: TaskMetrics.rowHeight)
-            .contentShape(.rect)
+            .pressFace(.capsule)
         }
         .buttonStyle(PressStyle(.inline))
         .accessibilityValue(open ? "已展开" : "已折叠")

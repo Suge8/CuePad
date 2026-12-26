@@ -100,7 +100,7 @@ private struct LiveAddressField: View {
                     Text(verbatim: shown).lineLimit(1).truncationMode(.middle)
                         .padding(.horizontal, Spacing.group + LiveDriven.width)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(.capsule)
+                        .pressFace(.capsule)
                 }
                 .buttonStyle(PressStyle(.control))
                 .help("改地址")
