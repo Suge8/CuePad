@@ -81,7 +81,7 @@ extension DebugScene {
             "deploy": 21, "rename": 14, "homepage": 9, "notes-edit": 4, "atlas": 3, "cuepad": 5, "review": 4.5, "migrate": 9, "billing": 19, "gateway": 7, "keychain": 26, "scratch": 2, "docs": 6,
         ]
         let said: [String: [TimeInterval]] = [
-            "billing": [82, 51, 19], "gateway": [33, 7], "keychain": [26], "rename": [120, 42, 14], "review": [95, 24, 4.5], "cuepad": [76, 28, 5], "migrate": [63, 9],
+            "billing": [82, 51, 19], "gateway": [33, 7], "keychain": [26], "rename": [120, 42, 14], "review": [95, 24, 4.5], "cuepad": [76, 28, 5], "migrate": [63, 9], "notes-edit": [6],
         ]
         let earlier = [String(localized: "先读一遍相关代码", table: "Demo"), String(localized: "先列计划，确认后再动手", table: "Demo")]
         for (id, state, detail, name, recap) in sessions {
