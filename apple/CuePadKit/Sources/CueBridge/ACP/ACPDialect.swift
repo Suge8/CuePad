@@ -14,6 +14,8 @@ protocol ACPDialect: Sendable {
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool
     func promptMeta(deliveryID: String?) -> JSONValue?
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal]
+    /// 这段 `agent_message_chunk` 是 Agent 自己印的（斜杠命令的结果），不是模型说的
+    func prints(_ update: JSONValue) -> Bool
     func tool(_ call: JSONValue) -> (name: String, input: JSONValue)
     /// 做的这一步记成什么（步骤清单、会话条、Cue 的动静）：名字与参数键照各家通用的写法（`Tools.Kind` 认的），批准问题里仍写它自己的工具名（`tool`）
     func step(_ call: JSONValue) -> (name: String, input: JSONValue)
@@ -48,6 +50,8 @@ enum ACPSignal {
     case turnStarted
     case turnFinished(failure: String?)
     case context(used: Int)
+    /// 派出了子代理：主会话还没开口，活已经在干
+    case dispatched
     case claimed(String)
     /// 插话来不及并进那一轮（它已不再请求模型），Agent 以它们（原话在 `text` 里）自己开了一轮
     case stranded(text: String)
@@ -66,6 +70,8 @@ extension ACPDialect {
     func promptMeta(deliveryID: String?) -> JSONValue? { nil }
 
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] { [] }
+
+    func prints(_ update: JSONValue) -> Bool { false }
 
     func tool(_ call: JSONValue) -> (name: String, input: JSONValue) { (call["title"]?.string ?? "?", call["rawInput"] ?? [:]) }
 
