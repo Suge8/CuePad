@@ -34,8 +34,10 @@ built() {
 
 # 系统 SDK 的预编译模块（约 166 个，冷编前 10 秒都在生成它们）所有检出共用一份：Xcode 默认就放在各工程共用的 DerivedData 根下，
 # 这里的产物目录按检出分开，不指定就每个新检出从头编一遍。实测换检出路径照样命中，冷编约快 17%。删 .derived 不会清掉它
+# 编译缓存也放这里，不留在检出里：Xcode 一开始构建就把它的文件开到 25.8 GB（几乎全空），正常结束才缩回去，中途被杀就留着这个大小，
+# macOS 的 grep 搜到它几个小时出不来。关不掉：Xcode 27 上 ENABLE_GENERIC_TASK_CACHING、COMPILATION_CACHE_ENABLE_CACHING 设成 NO 照样建
 shared_cache="$HOME/Library/Caches/cuepad-xc"
-shared_modules=(SDK_EXPLICIT_MODULES_OUTPUT_PATH="$shared_cache/SDKExplicitPrecompiledModules" MODULE_CACHE_DIR="$shared_cache/ModuleCache.noindex" SDK_STAT_CACHE_DIR="$shared_cache")
+cache_settings=(SDK_EXPLICIT_MODULES_OUTPUT_PATH="$shared_cache/SDKExplicitPrecompiledModules" MODULE_CACHE_DIR="$shared_cache/ModuleCache.noindex" SDK_STAT_CACHE_DIR="$shared_cache" COMPILATION_CACHE_CAS_PATH="$shared_cache/CompilationCache.noindex")
 # 包产品被 App 与测试目标共用而改编成动态框架时（见 xcd 的注释），Xcode 按改编前的静态目标对账依赖，
 # 每次都报 "'CueStore' is missing a dependency on 'CueText'"：动态的 CueStore 实际链着 CueText.framework，是误报。
 # 目标之间的依赖都写在工程与包的声明里，真缺依赖会在编译时报"找不到模块"，所以整个关掉这项诊断。
@@ -74,7 +76,7 @@ xcb() {
   log="$(mktemp)"
   echo "原始输出：$log" >&2
   xcodebuild "${project[@]}" -configuration "$configuration" -destination "$destination" -derivedDataPath "$DERIVED" "$@" \
-    "${shared_modules[@]}" "${common_settings[@]}" ${build_settings[@]+"${build_settings[@]}"} 2>&1 \
+    "${cache_settings[@]}" "${common_settings[@]}" ${build_settings[@]+"${build_settings[@]}"} 2>&1 \
     | tee "$log" | { LC_ALL=C grep -a --line-buffered -v 'failed with exit code 0 but produced no further output' || true; } || status=$?
   # 跑测试的那一步没有编译输出，别把编译那一步记下的冲掉
   [ "$1" = test-without-building ] || own_warnings "$DERIVED/warnings-$platform" <"$log" || warned=1
