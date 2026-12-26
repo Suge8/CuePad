@@ -53,8 +53,8 @@ extension Halftone {
     static func cell(scale: CGFloat) -> CGFloat { DitherGPU.cell * 2 / scale }
 }
 
-/// 显卡那一份，全 App 共用：着色器第一次用时在运行时编（同 `FigureGPU`，项目不装 Metal 编译工具链），只留最近用的那张原图（带 mip 约 8 MB）：一天里会换着用八张，全留着就是几十 MB。
-/// 网点与糊开的那份常常同时要：编着色器、读原图各只做一次，后来的等先来的那一次。
+/// 显卡那一份，全 App 共用：着色器第一次用时在运行时编（同 `FigureGPU`，项目不装 Metal 编译工具链）。
+/// 网点与糊开的那份常常同时要：编着色器、读原图各只做一次，后来的等先来的那一次。原图（带 mip 约 8 MB）谁在画谁拿着，画完就放：换时段、换外观、换大小才重画。
 final class DitherGPU {
     static let shared = DitherGPU()
     static let cell: CGFloat = 2
@@ -85,7 +85,7 @@ final class DitherGPU {
         let library = try! await device.makeLibrary(source: Self.shader, options: nil)
         return try! await device.makeComputePipelineState(function: library.makeFunction(name: "dither")!)
     }
-    private var loaded: Source?
+    private weak var loaded: Source?
 
     /// 一张原图
     private final class Source {
@@ -103,15 +103,17 @@ final class DitherGPU {
 
     func render(_ job: Job) async -> CGImage {
         let pipeline = await pipeline.value
-        let source = await texture(job.asset)
+        let source = source(job.asset)
+        await source.loading.value
+        let texture = source.texture!
         let width = Int(job.width), height = Int(job.height)
         let out = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = Uniforms(
-            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(source.width), 1 / Float(source.height)),
+            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)),
             width: job.width, height: job.height, cell: job.cell, fade: job.fade, hazy: job.hazy ? 1 : 0)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
-        encoder.setTexture(source, index: 0)
+        encoder.setTexture(texture, index: 0)
         encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setBuffer(out, offset: 0, index: 1)
         encoder.setBytes(Halftone.table, length: Halftone.table.count * MemoryLayout<Float>.stride, index: 2)
@@ -128,11 +130,10 @@ final class DitherGPU {
             provider: pixels, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
     }
 
-    private func texture(_ asset: String) async -> MTLTexture {
+    private func source(_ asset: String) -> Source {
         let source = loaded.flatMap { $0.asset == asset ? $0 : nil } ?? Source(asset, on: device)
         loaded = source
-        await source.loading.value
-        return source.texture
+        return source
     }
 
     private static let shader = #"""
