@@ -40,6 +40,12 @@ extension View {
     func menuIcons() -> some View { labelStyle(.titleAndIcon) }
 }
 
+extension RowAction {
+    static func copy(_ text: String, _ workspace: Workspace) -> RowAction {
+        RowAction("复制", menu: .verbatim(MessageMenu.Item.copy.title), icon: MessageMenu.Item.copy.icon) { workspace.copy(text) }
+    }
+}
+
 struct RowSwipes {
     var leading: [RowAction] = []
     var trailing: [RowAction] = []

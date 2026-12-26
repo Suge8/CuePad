@@ -16,6 +16,7 @@ struct ComposerField: UIViewRepresentable {
     var keys: (ComposerKey) -> Bool = { _ in false }
     var shortcut: (ReplyShortcut) -> (() -> Void)? = { _ in nil }
     var files: (([IncomingFile]) -> Void)?
+    var matchesText = false
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -24,6 +25,13 @@ struct ComposerField: UIViewRepresentable {
     static func lineHeight(_ size: DynamicTypeSize) -> CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
         return GrowingTextView.rulerHeight(font: Typography.readingFont(for: traits), paragraph: Typography.readingParagraph(for: traits), lines: 1)
+    }
+
+    /// 行照 `Text` 那样排（`Typography.textParagraph`）
+    func matchingText() -> Self {
+        var field = self
+        field.matchesText = true
+        return field
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -42,7 +50,7 @@ struct ComposerField: UIViewRepresentable {
 
     func updateUIView(_ view: GrowingTextView, context: Context) {
         context.coordinator.parent = self
-        view.applyTypography(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)))
+        view.applyTypography(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)), matchesText: matchesText)
         // 组合期的文字已经在 `text` 里；只在外部改写（回到会话恢复草稿、发送后清空、展开编辑、编辑后重发）时才写回，免得打断输入法。
         // 外部改写赢过组合期：没定字就发出时拼音已随这句发出去，先结束组合（定字那一下不回写草稿）再写，框里不留它、之后也不被定字写回草稿。
         // 外部写进来的光标放到末尾、排好后让末尾露出来：接着写的地方在末尾，撑满行数时看见的是最后几行而不是开头
@@ -115,9 +123,9 @@ final class GrowingTextView: UITextView {
 
     private var paragraph: NSParagraphStyle { typingAttributes[.paragraphStyle] as? NSParagraphStyle ?? .default }
 
-    func applyTypography(_ traits: UITraitCollection) {
+    func applyTypography(_ traits: UITraitCollection, matchesText: Bool = false) {
         let nextFont = Typography.readingFont(for: traits)
-        let nextParagraph = Typography.readingParagraph(for: traits)
+        let nextParagraph = matchesText ? Typography.textParagraph(for: traits) : Typography.readingParagraph(for: traits)
         guard font != nextFont || paragraph != nextParagraph else { return }
         font = nextFont
         placeholder.font = nextFont
@@ -170,11 +178,11 @@ final class GrowingTextView: UITextView {
         ruler.layoutIfNeeded()
         return ruler.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
     }
-    private struct RulerKey: Hashable { var lines: Int; var size: CGFloat; var spacing: CGFloat }
+    private struct RulerKey: Hashable { var lines: Int; var size: CGFloat; var spacing: CGFloat; var lineHeight: CGFloat }
     private static var rulerHeights: [RulerKey: CGFloat] = [:]
 
     static func rulerHeight(font: UIFont, paragraph: NSParagraphStyle, lines: Int) -> CGFloat {
-        let key = RulerKey(lines: lines, size: font.pointSize, spacing: paragraph.lineSpacing)
+        let key = RulerKey(lines: lines, size: font.pointSize, spacing: paragraph.lineSpacing, lineHeight: paragraph.maximumLineHeight)
         if let height = rulerHeights[key] { return height }
         let height = measure(Array(repeating: "国", count: lines).joined(separator: "\n"), width: .greatestFiniteMagnitude, font: font, paragraph: paragraph)
         rulerHeights[key] = height

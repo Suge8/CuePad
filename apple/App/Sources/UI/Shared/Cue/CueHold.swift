@@ -1,9 +1,10 @@
 import CueStore
 import SwiftUI
 
-/// Cue 页的两面：要你定的那几件（Cue 站在云上举着，`CueHold`），与对话。举着的在下，对话在它上面，往上翻就到。先看哪面、什么时候换：`CueWatch.face`。
+/// Cue 页的三面：要你定的那几件（Cue 站在云上举着，`CueHold`），对话，它记得的（点开才举起来，`CueMemorySheet`）。
+/// 举着的在下，对话在它上面，往上翻就到；记忆盖在此刻这面上，往下拉就放下。先看哪面、什么时候换：`CueWatch.face`。
 enum CueFace {
-    case hold, talk
+    case hold, talk, memory
 }
 
 /// Cue 站在云上，把要你定的顶在头上举给你：先等你的那件在面上，其余叠在它后面，横着一张张翻（`CueDeck`）；面上那张写了多少就多高，往上长。
@@ -23,7 +24,7 @@ struct CueHold: View {
         let board = services.sessionFeed.board, held = board.held, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
             // 手机横着拿时没有 Cue 站的地方：那一摞在它身前
-            let stands = max(replyInset, CueSky.crown(asleep: workspace.cue.asleep)), roomy = room.size.height - stands >= Self.lift + Self.least + CueDeck.edge
+            let stands = max(replyInset, ground.crown(room.safeAreaInsets.bottom, asleep: workspace.cue.asleep)), roomy = room.size.height - stands >= Self.lift + Self.least + CueDeck.edge
             let below = roomy ? stands : replyInset, space = max(0, room.size.height - below)
             let most = max(Self.least, min(tallest, space - Self.lift - CueDeck.edge))
             ScrollView {
@@ -188,14 +189,20 @@ extension View {
 }
 #endif
 
+/// Cue 举着什么，写在它头上的天里：几件等你，或记得几件事。
 struct CueHoldTitle: View {
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let count = services.sessionFeed.board.held.count
-        OnSky { palette in
-            Text(count > 0 ? String(localized: "\(count) 件等你") : workspace.cue.name).font(Typography.title).foregroundStyle(palette.ink).lineLimit(1)
+        let count = services.sessionFeed.board.held.count, cue = workspace.cue
+        ZStack {
+            OnSky { palette in
+                Text(count > 0 ? String(localized: "\(count) 件等你") : cue.name).font(Typography.title).foregroundStyle(palette.ink).lineLimit(1)
+            }
+            .turnFade(cue.shown(.hold)).accessibilityHidden(cue.face != .hold) // 合并在按钮的名字里
+            CueMemoryTitle().turnFade(cue.shown(.memory)).accessibilityHidden(cue.face != .memory) // 合并在按钮的名字里
         }
+        .turning(with: cue)
     }
 }

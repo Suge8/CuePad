@@ -21,7 +21,6 @@ struct CuePage: View {
             .environment(\.skyPage, true)
             .observing(services.store, into: $thread, onError: workspace.fail) { try CueThread.read(from: $0) }
             .previewPresenter($opened, reply: .cue)
-            .panel(isPresented: Bindable(cue).showsMemory) { CueMemoryPage() }
             .panel(isPresented: Bindable(cue).showsSchedules) { CueSchedulePage() }
             .modifier(CueViewing(thread: thread, catchingUp: catchingUp, seen: $seen, follow: $follow))
             .onChange(of: thread != nil, initial: true) { _, loaded in
@@ -43,7 +42,7 @@ struct CuePage: View {
     }
     #else
     private var page: some View {
-        FloatingReply {
+        FloatingReply(resigns: { cue.editing == nil }) {
             chat
         } reply: {
             bottom()
@@ -59,7 +58,14 @@ struct CuePage: View {
     private var stepsInset: CGFloat { workspace.layout == .wide ? FloatingGlyph.face : 0 }
 
     /// 读不出来时也排一个真的视图：读库的订阅挂在页上，等视图出现才启动。
-    @ViewBuilder private var chat: some View {
+    private var chat: some View {
+        ZStack {
+            Group { faces }.modifier(Behind(cue: cue))
+            CueMemoryFace(below: beyond(.memory), said: thread?.messages.last { $0.author == .known(.cue) })
+        }
+    }
+
+    @ViewBuilder private var faces: some View {
         Group {
             if let thread, !thread.rows.isEmpty {
                 CueFaces {
@@ -80,14 +86,13 @@ struct CuePage: View {
 
     /// side 那面滚到头，外面是另一面。拉着时走到哪露到哪；松手接着手上的速度落到一头，这之前他点了钮、离开了这一页的，已经落好了。
     private func beyond(_ side: CueFace) -> Beyond {
-        let other: CueFace = side == .hold ? .talk : .hold
-        return Beyond { cue.turn(to: other) } pulled: { stroke in
+        Beyond { cue.turn(to: cue.beyond(side)) } pulled: { stroke in
             switch stroke {
             case .moved(let part): cue.pull(part, from: side)
             case .released(let part, let speed):
-                guard cue.pulled != nil else { return }
+                guard let pulled = cue.pulled else { return }
                 let part = min(part, 1), crosses = Motion.lands(part, speed: speed), left = (crosses ? 1 : 0) - part
-                withAnimation(Motion.travel(velocity: left == 0 ? 0 : speed / left) ?? Motion.fade) { cue.turn(to: crosses ? other : side) }
+                withAnimation(Motion.travel(velocity: left == 0 ? 0 : speed / left) ?? Motion.fade) { cue.turn(to: crosses ? pulled.to : side) }
             }
         }
     }
@@ -145,13 +150,23 @@ struct CuePage: View {
             #if os(macOS)
             CueVoicePanel()
             #endif
-            if !calling, cue.canHear || workspace.layout == .narrow {
+            if !calling, !writing, cue.canHear || workspace.layout == .narrow {
                 CueComposer(style: .page, takesFocusRequests: true, sent: { follow.sent() })
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .animation(Motion.fade, value: cue.canHear)
         .animation(Motion.fade, value: calling)
+        .animation(Motion.fade, value: writing)
+    }
+
+    /// 触屏上正改着一条记忆：键盘已经占去半屏，回复框让开，剩下的都给那张纸。
+    private var writing: Bool {
+        #if os(iOS)
+        cue.editing != nil
+        #else
+        false
+        #endif
     }
 
     private var calling: Bool {
@@ -187,7 +202,31 @@ private struct CueFaces<Hold: View, Talk: View>: View {
     }
 }
 
-/// 两面一上一下：对话从上面下来，举着的往下让（反过来一样）。走一小截、连淡带挪，不整屏滑过去：底下是同一片天。
+/// 它记得的那张纸，盖在上面几样之上：还没有对话时也举得起来。怎么展开、收回在它自己那里（`Unrolled`）。
+private struct CueMemoryFace: View {
+    let below: Beyond
+    let said: CueMessage?
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        let cue = workspace.cue
+        if cue.face == .memory || workspace.prewarmed {
+            CueMemorySheet(below: below, said: said)
+                .pageActive { cue.face == .memory }.readerHidden(cue.face != .memory)
+                // 一直在最上面：收回的路上还盖着来的那面。里面没几颗钮，不像对话那面，关点按不贵
+                .allowsHitTesting(cue.face == .memory)
+        }
+    }
+}
+
+/// 举着记忆时让开。对话与举着的那几件各自会让（`CueSide`），还没有对话时它带你的那几句靠这里。
+private struct Behind: ViewModifier {
+    let cue: CueWatch
+
+    func body(content: Content) -> some View { content.turnFade(1 - cue.shown(.memory)).turning(with: cue) }
+}
+
+/// 对话在上，举着的在下：对话从上面下来，举着的往下让（反过来一样）。走一小截、连淡带挪，不整屏滑过去：底下是同一片天。
 /// 拉着时每一下重算的只有这一层，不带上里面的对话。
 private struct CueSide: ViewModifier {
     let cue: CueWatch
@@ -196,7 +235,7 @@ private struct CueSide: ViewModifier {
     private static let away: CGFloat = 120
 
     func body(content: Content) -> some View {
-        let shown = cue.shown(face), away = face == .hold ? Self.away : -Self.away
+        let shown = cue.shown(face), away = face == .talk ? -Self.away : Self.away
         content
             .modifier(DrawnAt(y: Motion.reduced ? 0 : away * (1 - shown)).ignoredByLayout())
             .turnFade(shown)
@@ -220,7 +259,7 @@ extension View {
 
 /// 位移只在画的时候加，里面的排版不知道自己挪了。两面都是滚动区：用 `offset` 真挪时，每一帧它们都重算自己的安全边距，Mac 还重算窗口哪里能拖，
 /// 一次换面主线程忙三百多毫秒、一半的帧掉了（Instruments 实测）。
-nonisolated private struct DrawnAt: GeometryEffect {
+nonisolated struct DrawnAt: GeometryEffect {
     var y: CGFloat
     var animatableData: CGFloat { get { y } set { y = newValue } }
 

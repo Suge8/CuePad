@@ -21,8 +21,8 @@ struct CueNowPanel: View {
         VStack(spacing: Spacing.part) {
             BrainBlock(brain: brain, settings: settings)
             Group {
-                CueFigures(enabled: enabled, memory: { go { workspace.cue.showsMemory = true } }, schedules: { go { workspace.cue.showsSchedules = true } }, library: { go(openLibrary) })
-                if enabled { CueRecall { go { workspace.cue.showsMemory = true } } }
+                CueFigures(enabled: enabled, memory: { go { workspace.cue.raise() } }, schedules: { go { workspace.cue.showsSchedules = true } }, library: { go(openLibrary) })
+                if enabled { CueRecall { go { workspace.cue.raise() } } }
             }
             .padding(.horizontal, Spacing.panel)
             CueHostLine(model: settings) { go(openSettings) }

@@ -27,7 +27,7 @@ struct CueTitle: View {
     static let band: CGFloat = 64
 
     var body: some View {
-        let holding = workspace.cue.face == .hold && !open
+        let holding = workspace.cue.face != .talk && !open
         VStack(spacing: 0) {
             opener { CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false) }.allowsHitTesting(!open)
             if open {

@@ -11,6 +11,8 @@ import SwiftUI
 /// 软键盘开着时点对话收起它（往下拖对话也收，`scrollDismissesKeyboard`）：系统键盘自己没有收起键。只看软键盘，外接键盘时点对话焦点留在输入框里，同 Mac。
 /// 对话从回复框的玻璃底下透出来，到手机底栏为止淡掉（`NarrowFloor`）。对话顶上：从页头的玻璃底下过去，一直到窗口顶；手机与 iPad 在状态栏那一条里淡掉（`fadesAtPageEnds`）。不垫系统的顶部淡出（别的页由导航栏垫，`RouteView`）。
 struct FloatingReply<Chat: View, Reply: View>: View {
+    /// 软键盘开着时点对话收不收它：对话那一块里自己有字在改时不收，点的可能就是那段字
+    var resigns: () -> Bool = { true }
     @ViewBuilder let chat: Chat
     @ViewBuilder let reply: Reply
     /// 这一块的高。量到之前不排对话（同一次更新里的下一遍排版就量到了，第一帧照样有对话）：对话第一次排就按它让出底边，
@@ -28,6 +30,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .fadesAtPageEnds()
                     .scrollEdgeEffectHidden(true, for: .top)
                     .simultaneousGesture(TapGesture().onEnded {
+                        guard resigns() else { return }
                         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     }, isEnabled: keyboardUp)
                     #endif
