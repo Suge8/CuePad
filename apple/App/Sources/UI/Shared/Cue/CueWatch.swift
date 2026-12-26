@@ -60,8 +60,26 @@ final class CueWatch {
 
     var visiting: Bool { if case .here = stand { true } else { false } }
 
+    /// 他正拉着换面（滚到头还往外拉，`PullPast`）时两面之间走到哪：0 是举着的那面，1 是对话。没在拉是 nil，停在 `face` 那一头。
+    private(set) var pulled: CGFloat?
+
+    /// 这一面此刻露出几成。拉着时每一下都变：只给画它的那一小层读。
+    func shown(_ side: CueFace) -> CGFloat {
+        let talk = pulled ?? (face == .talk ? 1 : 0)
+        return side == .talk ? talk : 1 - talk
+    }
+
+    /// 从 side 那面往另一面拉了几成。过半就算换过去（点按、键盘、读屏跟着换），拉回来也跟着回来；松手由 `turn` 落到一头。
+    func pull(_ part: CGFloat, from side: CueFace) {
+        guard visiting else { return }
+        let talk = side == .talk ? 1 - min(part, 1) : min(part, 1), near: CueFace = talk > 0.5 ? .talk : .hold
+        pulled = talk
+        if near == face { stay() } else { stand = .here(near, raises: false) }
+    }
+
     /// 来了、走了。
     func visit(_ on: Bool) {
+        if !on { pulled = nil }
         switch stand {
         case .away(let asked) where on: stand = .here(asked ?? arriving, raises: asked == nil && tally.needsYou == 0)
         case .here where !on: stand = .away(asked: nil)
@@ -70,7 +88,10 @@ final class CueWatch {
     }
 
     /// 他换一面、点开它的通知、打给它：不在看时也记着，下一次来看的就是它。
-    func turn(to face: CueFace) { stand = visiting ? .here(face, raises: false) : .away(asked: face) }
+    func turn(to face: CueFace) {
+        pulled = nil
+        stand = visiting ? .here(face, raises: false) : .away(asked: face)
+    }
 
     /// 他对它说了一句：正看着就去对话里。不在看时不用记，那句有着落之前来都先看对话（`arriving`）。
     func spokenTo() { if visiting { turn(to: .talk) } }

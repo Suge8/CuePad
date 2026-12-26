@@ -10,8 +10,8 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     let ids: [UUID]
     let paging: ChatPaging
     let holding: Bool
-    /// 最新处底下还有一面（Cue 页举着的那几件）：拉过末尾、点那里的 ↓ 就去
-    var below: (() -> Void)?
+    /// 最新处底下还有一面（Cue 页举着的那几件）
+    var below: Beyond?
     @ViewBuilder let content: (ChatWindow) -> Content
     /// 连后面的一起记：那一条自己掉出了读的范围（排开到了最早那头，来一句新的它就掉出去），从它后面还在的第一条排（`start`），不缩回一屏——缩回去内容一下矮了几屏，可见区落在内容外、整屏空白。
     /// 在同一次更新里就接上：等 `onChange` 改记已晚了一帧，那一帧缩回去又长回来，正在看的先被甩到最早那头再滑回来。
@@ -43,7 +43,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                     .environment(\.chatMargin, margin)
             }
             .overlay(alignment: .bottomTrailing) {
-                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: reading, below: below, follow: $follow)
+                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: reading, below: below?.go, follow: $follow)
             }
             .onChange(of: ids, initial: true) {
                 let index = start ?? ids.count - self.window(size)

@@ -52,6 +52,8 @@ extension DebugScene {
             try await store.setDemoCueState(.tool, step: .init(kind: .stop, name: "billing", session: SessionState.recordID(sessionID: "billing")), round: row, context: context)
         case "sending":
             _ = try await store.addCueMessage(.you, text: String(localized: "顺便看看登录回调那个超时", table: "Demo"))
+        case "clear":
+            for session in ["atlas", "billing", "deploy", "homepage", "notes", "notes-edit", "rename"] { try await demoRecorder(store).end(sessionID: session) }
         case "away":
             try await you(goingAway)
             try await seedAway(store)

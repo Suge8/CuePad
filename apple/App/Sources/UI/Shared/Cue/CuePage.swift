@@ -69,7 +69,7 @@ struct CuePage: View {
         Group {
             if let thread, !thread.rows.isEmpty {
                 CueFaces {
-                    CueHold(thread: thread) { cue.turn(to: .talk) }
+                    CueHold(thread: thread, above: beyond(.hold))
                 } talk: {
                     conversation(thread)
                 }
@@ -84,12 +84,26 @@ struct CuePage: View {
         .animation(Motion.fade, value: thread?.rows.isEmpty)
     }
 
+    /// side 那面滚到头，外面是另一面。拉着时走到哪露到哪；松手接着手上的速度落到一头，这之前他点了钮、离开了这一页的，已经落好了。
+    private func beyond(_ side: CueFace) -> Beyond {
+        let other: CueFace = side == .hold ? .talk : .hold
+        return Beyond { cue.turn(to: other) } pulled: { stroke in
+            switch stroke {
+            case .moved(let part): cue.pull(part, from: side)
+            case .released(let part, let speed):
+                guard cue.pulled != nil else { return }
+                let part = min(part, 1), crosses = Motion.lands(part, speed: speed), left = (crosses ? 1 : 0) - part
+                withAnimation(Motion.travel(velocity: left == 0 ? 0 : speed / left) ?? Motion.fade) { cue.turn(to: crosses ? other : side) }
+            }
+        }
+    }
+
     private func conversation(_ thread: CueThread) -> some View {
         let rows = thread.rows
         return ChatColumn(
             followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset + railInset, follow: $follow,
             place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
-            holding: catchingUp, below: cue.tally.needsYou > 0 ? { cue.turn(to: .hold) } : nil
+            holding: catchingUp, below: beyond(.talk)
         ) { window in
             let last = rows.last?.id, resting = cue.presence.shown == nil
             let lastYou = thread.messages.last { $0.author == .known(.you) }?.id, newest = thread.messages.last { $0.author == .known(.cue) }
@@ -166,29 +180,48 @@ private struct CueFaces<Hold: View, Talk: View>: View {
     var body: some View {
         let cue = workspace.cue
         ZStack {
-            if cue.face == .hold || workspace.prewarmed { side(hold, .hold, away: Self.turn) }
-            if cue.face == .talk || workspace.prewarmed { side(talk, .talk, away: -Self.turn) }
+            if cue.face == .hold || workspace.prewarmed { side(hold, .hold) }
+            if cue.face == .talk || workspace.prewarmed { side(talk, .talk) }
         }
-        .animation(cue.turning, value: cue.face)
         .sensoryFeedback(.impact(weight: .light), trigger: cue.face) { _, _ in cue.visiting }
     }
 
-    /// 两面一上一下：对话从上面下来，举着的往下让（反过来一样）。走一小截、连淡带挪，不整屏滑过去：底下是同一片天。
     /// 藏着的那面不另关点按（`allowsHitTesting`）：那要逐颗钮通知一遍。露着的铺满整块、摆在上层，点不到下面的。
-    private func side(_ content: some View, _ face: CueFace, away: CGFloat) -> some View {
-        let cue = workspace.cue, shown = cue.face == face
-        return content.pageActive { cue.face == face }
-            .modifier(DrawnAt(y: shown || Motion.reduced ? 0 : away).ignoredByLayout())
-            .turns(shown)
-            .zIndex(shown ? 1 : 0)
+    private func side(_ content: some View, _ face: CueFace) -> some View {
+        let cue = workspace.cue
+        return content.pageActive { cue.face == face }.modifier(CueSide(cue: cue, face: face)).zIndex(cue.face == face ? 1 : 0)
     }
+}
 
-    private static var turn: CGFloat { 120 }
+/// 两面一上一下：对话从上面下来，举着的往下让（反过来一样）。走一小截、连淡带挪，不整屏滑过去：底下是同一片天。
+/// 拉着时每一下重算的只有这一层，不带上里面的对话。
+private struct CueSide: ViewModifier {
+    let cue: CueWatch
+    let face: CueFace
+
+    private static let away: CGFloat = 120
+
+    func body(content: Content) -> some View {
+        let shown = cue.shown(face), away = face == .hold ? Self.away : -Self.away
+        content
+            .modifier(DrawnAt(y: Motion.reduced ? 0 : away * (1 - shown)).ignoredByLayout())
+            .turnFade(shown)
+            .turning(with: cue)
+            .readerHidden(cue.face != face)
+    }
 }
 
 extension CueWatch {
     /// 换面走的那条，两面与页头同一条。不在看时备着下一次来看的那面（`face`），当场换好
     var turning: Animation? { visiting ? Motion.travel ?? Motion.fade : nil }
+}
+
+extension View {
+    /// 落到一头时照换面那条走；松手的那次已带着手上的速度，照它的。还拉着时走到哪画到哪。
+    func turning(with cue: CueWatch) -> some View {
+        let settled = cue.pulled == nil ? cue.face : nil
+        return transaction(value: settled) { if settled != nil, $0.animation == nil { $0.animation = cue.turning } }
+    }
 }
 
 /// 位移只在画的时候加，里面的排版不知道自己挪了。两面都是滚动区：用 `offset` 真挪时，每一帧它们都重算自己的安全边距，Mac 还重算窗口哪里能拖，
