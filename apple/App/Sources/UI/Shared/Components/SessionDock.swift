@@ -17,7 +17,7 @@ struct SessionDock: View {
     @State private var answered: String?
     /// 在卡上按了回车：叫回复框发（`ReplyBar`），每按一次加一
     @State private var submits = 0
-    /// 它在等他时他答过了：它不再等他之后，回复框上出下一件（`NextWait`）
+    /// 它在等他时他答过了：它不再等他之后，回复框上出下一件（`NextWait`），到它这一轮歇下、有了新的话要看为止
     @State private var handled = false
 
     private var resting: Bool { !session.runtimeState.isWorking && session.state != .known(.waitingForUser) }
@@ -58,7 +58,7 @@ struct SessionDock: View {
                 Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
             } else {
                 ReplyBar(
-                    session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog,
+                    session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog, agents: digest?.agents ?? [],
                     stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
                     commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
                     sending: chat.sending,
@@ -76,7 +76,7 @@ struct SessionDock: View {
             }
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
-        .onChange(of: resting) { if resting { answered = nil } }
+        .onChange(of: resting) { if resting { (answered, handled) = (nil, false) } }
     }
     private var recoverEnd: some View {
         Group {

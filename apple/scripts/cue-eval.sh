@@ -12,7 +12,7 @@
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n '2,11p' "$0" >&2; exit 2; }
 mode=$1 out=$2; shift 2
-runtime=${CUEPAD_CUE_EVAL_RUNTIME:-claude} extra=()
+runtime=${CUEPAD_CUE_EVAL_RUNTIME:-claude}
 case $mode in
   short) suite=CueEvalTests limit=900 ;;
   long) suite=CueEvalLongTests limit=3600
@@ -23,7 +23,7 @@ case $mode in
     export TEST_RUNNER_CUEPAD_BENCH_DATA="${CUEPAD_BENCH_DATA:-$HOME/Library/Caches/cuepad-bench/${1:?bench 要基准名}/sample.jsonl}"; shift ;;
   *) sed -n '2,11p' "$0" >&2; exit 2 ;;
 esac
-case " $* " in *" -only-testing:"*) ;; *) extra+=("-only-testing:CuePadTests/$suite") ;; esac
+case " $* " in *" -only-testing:"*) ;; *) set -- "-only-testing:CuePadTests/$suite" "$@" ;; esac
 export TEST_RUNNER_CUEPAD_CUE_EVAL=1 TEST_RUNNER_CUEPAD_CUE_EVAL_RUNTIME="$runtime" TEST_RUNNER_CUEPAD_CUE_EVAL_OUT="$out"
 export CUEPAD_TEST_TIME_LIMIT=${CUEPAD_TEST_TIME_LIMIT:-$limit}
-exec "$(dirname "$0")/xc.sh" test mac "${extra[@]}" "$@"
+exec "$(dirname "$0")/xc.sh" test mac "$@"

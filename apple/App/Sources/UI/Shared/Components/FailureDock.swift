@@ -61,9 +61,9 @@ struct FailureDock: View {
         }
     }
 
-    /// 额度用完了：同一家换模型多半也用不了，交给新会话换一家接着做。
+    /// 额度用完了：同一家换模型多半也用不了，交给新会话换一家接着做。叫来帮忙的不给：任务在叫它的那条手里，交出去会把它拿走。
     @ViewBuilder private func handOver(_ session: SessionState) -> some View {
-        if session.failure?.known == .quota {
+        if session.failure?.known == .quota, session.calledBy == nil {
             Button("交给新会话") { workspace.handOver(session) }.buttonStyle(ControlButtonStyle(kind: .secondary))
         }
     }

@@ -9,7 +9,7 @@ public struct CueTally: Equatable, Sendable {
     init(session: SessionState, owner: (task: Card, leaf: Card)?) {
       self.session = session
       task = owner?.task.id
-      name = TaskName(owner: owner, session: session.title)
+      name = TaskName(owner: owner, session: session)
     }
 
     public var id: String { "session/\(session.sessionID)" }
@@ -23,7 +23,7 @@ public struct CueTally: Equatable, Sendable {
     init(session: SessionState, owner: (task: Card, leaf: Card)?) {
       self.session = session
       task = owner?.task.id
-      name = TaskName(owner: owner, session: session.title)
+      name = TaskName(owner: owner, session: session)
     }
 
     public var id: String { "reply/\(session.sessionID)" }
@@ -66,8 +66,17 @@ extension CueStore {
     return sessions.map { CueTally.Wait(session: $0, owner: owners[$0.sessionID]) }
   }
 
+  /// 会话归哪件事：挂着它的任务；叫来帮忙的归叫它的那条的（`SessionState.calledBy`）。
   public func sessionOwners(_ sessionIDs: [String]) throws -> [String: (task: Card, leaf: Card)] {
     guard !sessionIDs.isEmpty else { return [:] }
+    let callers = Dictionary(uniqueKeysWithValues: try db.query(
+      "SELECT sessionID, calledBy FROM piSessionStates WHERE calledBy IS NOT NULL AND sessionID IN (SELECT value FROM json_each(?))",
+      [JSONColumn.encode(sessionIDs)]) { ($0.text(0), $0.text(1)) })
+    let bound = try boundOwners(Array(Set(sessionIDs + callers.values)))
+    return Dictionary(uniqueKeysWithValues: Set(sessionIDs).compactMap { id in bound[callers[id] ?? id].map { (id, $0) } })
+  }
+
+  private func boundOwners(_ sessionIDs: [String]) throws -> [String: (task: Card, leaf: Card)] {
     let rows = try db.query(Self.sessionOwnerTops(where: "piSessionID IN (SELECT value FROM json_each(?1))"), [JSONColumn.encode(sessionIDs)]) { (session: $0.text(0), leaf: $0.uuid(1), task: $0.uuid(2)) }
     let cards = Dictionary(uniqueKeysWithValues: try select(
       Card.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(rows.flatMap { [$0.leaf, $0.task] })]).map { ($0.id, $0) })

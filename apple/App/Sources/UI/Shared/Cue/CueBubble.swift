@@ -48,6 +48,7 @@ struct CueSays: View {
             #if os(iOS)
             .environment(\.passageEntry, message.id)
             #endif
+            .environment(\.revealEntry, message.id)
         }
         .roundBar(actions, bar, newest: reveal == .newest)
     }

@@ -22,12 +22,12 @@ extension CueStore {
 
   @discardableResult
   func insertSendRecord(
-    _ content: String, to target: SendTarget, card: UUID?, delivery: UUID?, origin: Open<DeliveryOrigin>?
+    _ content: String, to target: SendTarget, card: UUID?, delivery: UUID?, origin: Open<DeliveryOrigin>?, said: Date? = nil
   ) throws -> SendRecord {
     let now = stamp
     let record = SendRecord(
       id: UUID(), content: content, targetKind: target.kind, targetName: target.name,
-      targetRef: target.ref, cardID: card, sentAt: now, modifiedAt: now, deliveryID: delivery, origin: origin)
+      targetRef: target.ref, cardID: card, sentAt: said ?? now, modifiedAt: now, deliveryID: delivery, origin: origin)
     try insert(record)
     try registerAttachments(in: content)
     return record
@@ -36,7 +36,9 @@ extension CueStore {
   public func recordDelivery(_ request: DeliveryRequest, content: String, to target: SendTarget) throws {
     try write {
       if try hasSendRecord(of: request.id) { return }
-      try insertSendRecord(content, to: target, card: request.cardID, delivery: request.id, origin: request.origin)
+      // 来源读此刻库里的：交出到记下之间这一轮可能已经停下、写进了来源（`Loan.stop`、`CallStop`）
+      try insertSendRecord(
+        content, to: target, card: request.cardID, delivery: request.id, origin: try deliveryRequest(request.id)?.origin ?? request.origin, said: request.createdAt)
     }
   }
 

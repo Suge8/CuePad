@@ -15,7 +15,7 @@ struct RealLiveAgentTests {
         var items: [Item] { box.withLock { $0 } }
     }
 
-    private nonisolated static func shell(_ agent: AgentKind, _ command: String) -> FakeReply {
+    nonisolated static func shell(_ agent: AgentKind, _ command: String) -> FakeReply {
         switch agent {
         case .pi: .call("bash", ["command": command])
         case .claudeCode: .call("Bash", ["command": command, "description": "live"])
@@ -207,7 +207,7 @@ struct RealLiveAgentTests {
 
     /// `library`：会话里的命令（cuepad）用的资料库，不给时用测试台自己的；Pi、Claude Code 不认。
     /// `shellAsks`：OpenCode 缺省运行 shell 不问，像用户那样把这个会话的 shell 权限设成先问（别家本来就问或不审批，不认）
-    private func hosted(
+    func hosted(
         _ agent: AgentKind, _ store: CueStore, library: URL? = nil, shellAsks: Bool = false,
         _ body: (Bridge, FakeModel, URL, () async throws -> Session.ID) async throws -> Void
     ) async throws {

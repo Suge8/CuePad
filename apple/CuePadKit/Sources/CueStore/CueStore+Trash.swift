@@ -24,7 +24,7 @@ extension CueStore {
     }
   }
 
-  /// 删掉这几件之后手上没有别的事、此刻还没停下（在干活或在问你）的会话：界面先问一句，确认了随删除当场结束。
+  /// 删掉这几件之后手上没有别的事、此刻还没停下（在干活或在问你，或它叫来的帮手还没做完）的会话：界面先问一句，确认了随删除当场结束，帮手随它停。
   public func sessionsLosing(toTrash ids: [UUID]) throws -> [SessionState] {
     let list = Self.idList(ids)
     let sessions = try db.query(
@@ -32,7 +32,8 @@ extension CueStore {
       SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND id IN (SELECT value FROM json_each(?1)) AND \(Self.taskOpen)
         AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.piSessionID = cards.piSessionID AND c.id NOT IN (SELECT value FROM json_each(?1)) AND \(Self.taskOpen))
       """, [list]) { $0.text(0) }
-    return try sessionStates(sessions).values.filter { $0.state.known?.hasPendingWork == true }.sorted { $0.sessionID < $1.sessionID }
+    return try sessionStates(sessions).values
+      .filter { try $0.state.known?.hasPendingWork == true || placedCalls(by: $0.sessionID).contains(where: \.isOpen) }.sorted { $0.sessionID < $1.sessionID }
   }
 
   @discardableResult

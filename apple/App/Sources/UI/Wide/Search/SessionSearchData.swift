@@ -12,8 +12,8 @@ nonisolated struct SessionSearchData: Sendable, Equatable {
     var total: Int { live.count + endedTotal }
 
     static func read(text: String, project: UUID?, endedLimit: Int, at moment: Speech.Moment, from store: isolated CueStore) throws -> SessionSearchData {
-        let live = try store.sessionPage(SessionQuery(scope: .live, text: text, project: project, limit: .max))
-        let ended = try store.sessionPage(SessionQuery(scope: .ended, text: text, project: project, limit: endedLimit))
+        let live = try store.sessionPage(SessionQuery(scope: .live, text: text, project: project, limit: .max, helpers: false))
+        let ended = try store.sessionPage(SessionQuery(scope: .ended, text: text, project: project, limit: endedLimit, helpers: false))
         return SessionSearchData(
             live: live.items.map(\.listed), ended: ended.items.map(\.listed), endedTotal: ended.total,
             talks: Dictionary((live.items + ended.items).map { ($0.state.sessionID, $0.talk) }) { first, _ in first },

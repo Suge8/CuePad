@@ -18,6 +18,8 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     var keepsHeader = false
     var tooled = false
     var commands: [SlashCommand] = []
+    /// 打 `@` 能点名的几家
+    var agents: [AgentKind] = []
     let submit: (() -> Void)?
     var picks: ((ConfigPick) -> Void)?
     var keys: [ComposerKey: () -> Void] = [:]
@@ -54,9 +56,10 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     private var hasContent: Bool { !draft.isEmpty(accepting: accepts) }
     private var sendVisible: Bool { !shrunk && (hasContent || submitsEmpty || showsSendEmpty) }
 
-    private var paletteCommands: [SlashCommand] {
+    private var suggestions: [ComposerSuggestion] {
         guard expanded, dismissedPalette != draft.text else { return [] }
-        return Slash.matches(draft.text, in: commands) ?? []
+        if let commands = Slash.matches(draft.text, in: commands) { return commands.map(ComposerSuggestion.command) }
+        return Mention.matches(draft.text, in: agents).map(ComposerSuggestion.agent)
     }
 
     private func shortcut(_ key: ReplyShortcut) -> (() -> Void)? {
@@ -68,7 +71,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     }
 
     private func handle(_ key: ComposerKey) -> Bool {
-        let list = paletteCommands
+        let list = suggestions
         guard !list.isEmpty else {
             if let act = keys[key] {
                 act()
@@ -89,8 +92,11 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
         return true
     }
 
-    private func pick(_ command: SlashCommand) {
-        draft.text = Slash.insertion(for: command)
+    private func pick(_ suggestion: ComposerSuggestion) {
+        draft.text = switch suggestion {
+        case .command(let command): Slash.insertion(for: command)
+        case .agent(let agent): Mention.inserting(agent, into: draft.text)
+        }
         focus.wrappedValue = true
     }
 
@@ -101,7 +107,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
             // 一直展开时焦点不改形状，不起动画：Mac 会话页打开即聚焦，白跑的一段动画每帧都要 AppKit 重算整窗的跟踪区
             if form == .open { focused = now } else { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { focused = now } }
         }
-        .animation(Motion.fade, value: paletteCommands.isEmpty)
+        .animation(Motion.fade, value: suggestions.isEmpty)
         .onChange(of: draft.text) { highlighted = 0 }
         .animation(Motion.fade, value: draft.attachments.map(\.id))
         .animation(Motion.fade, value: draft.files)
@@ -117,8 +123,8 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     private var field: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !shrunk, expanded || keepsHeader { header().transition(Self.headerTransition) }
-            if !paletteCommands.isEmpty {
-                SlashPalette(commands: paletteCommands, highlighted: min(highlighted, paletteCommands.count - 1), pick: pick)
+            if !suggestions.isEmpty {
+                ComposerPalette(items: suggestions, highlighted: min(highlighted, suggestions.count - 1), pick: pick)
                     .transition(.opacity)
             }
             if accepts.contains(.cards) {

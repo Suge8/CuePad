@@ -13,7 +13,7 @@ extension Chat {
         while start < entries.endIndex {
             let end = entries[start...].dropFirst().firstIndex { $0.role.speaker == .you } ?? entries.endIndex
             let round = entries[start..<end], last = round.lastIndex { $0.role == .pi } ?? start
-            let past = round[..<last].filter { $0.role.speaker != .you && !shown.contains($0.id) }
+            let past = round[..<last].filter { !$0.role.staysOut && !shown.contains($0.id) }
             let trace = past.filter { $0.role != .preview }, sent = past.filter { $0.role == .preview }
             start = end
             guard trace.contains(where: { $0.role == .pi }) else {
@@ -34,4 +34,9 @@ extension Chat {
         }
         return (items, folded)
     }
+}
+
+private nonisolated extension ChatEntry.Role {
+    /// 一轮里不收进经过的：你的话，和你点名叫来的那几位。
+    var staysOut: Bool { if case .call = self { true } else { speaker == .you } }
 }

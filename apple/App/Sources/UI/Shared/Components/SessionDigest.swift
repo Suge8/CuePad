@@ -10,6 +10,10 @@ nonisolated struct SessionDigest: Sendable, Equatable {
     var previews: [PreviewItem] = []
     var origins: [UUID: DeliveryOrigin] = [:]
     var askers: [String: String] = [:]
+    /// 这条会话叫别的 Agent 来帮忙的每一次
+    var calls: [HelperCall] = []
+    /// 会话所在的 Mac 上能点名的几家
+    var agents: [AgentKind] = []
     var catalog: AgentCatalog?
     var defaultModel: ModelOption?
     var task: SessionTask?
@@ -63,10 +67,14 @@ nonisolated struct SessionDigest: Sendable, Equatable {
             previews: try ref.map { try store.previews(of: $0) } ?? [],
             origins: origins,
             askers: try store.sessionNames(Set(origins.values.compactMap(\.asker) + deliveries.compactMap(\.asker))),
+            calls: try ref.map { try store.calls(by: $0) } ?? [],
+            agents: try session.map { try store.callable(from: $0) } ?? [],
             catalog: try session.flatMap { try store.catalog(of: $0) },
             defaultModel: try session.flatMap { try $0.model == nil ? store.defaultModel(of: $0) : nil },
             task: item?.task,
-            tier: try session.flatMap { session in try store.cueProfile()?.activeHost == nil ? nil : CueTier.of(session, chosen: store.chosenTiers()) })
+            tier: try session.flatMap { session in
+                try session.calledBy != nil || store.cueProfile()?.activeHost == nil ? nil : CueTier.of(session, chosen: store.chosenTiers())
+            })
     }
 }
 

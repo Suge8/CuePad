@@ -22,6 +22,7 @@ extension Schema {
     """
   static let transcriptAgeIndex = "CREATE INDEX piMessages_sessionID_at ON piMessages(sessionID, at, createdAt);"
   static let taskOriginIndex = "CREATE INDEX piSessionStates_createdForTaskID ON piSessionStates(createdForTaskID) WHERE createdForTaskID IS NOT NULL;"
+  static let calledByIndex = "CREATE INDEX piSessionStates_calledBy ON piSessionStates(calledBy) WHERE calledBy IS NOT NULL;"
   static let agentIndex = "CREATE INDEX piSessions_agent ON piSessions(agent);"
   static let toDeliverIndex = "CREATE INDEX cueMessages_toDeliver ON cueMessages(createdAt) WHERE \(CueStore.toDeliver);"
   static let stateIndex = "CREATE INDEX piSessionStates_state ON piSessionStates(state, stateSince, projectID, id);"

@@ -99,5 +99,27 @@ struct RealHostedTurnTests {
             #expect(rig.bridge.session(id: id)?.question == nil)
         }
     }
+
+    /// 停下来问你的那一轮也停得下：那一问收起、会话歇下。叫人的那条被停下时，正在问你的帮手随它停（`MacExecutor.stopHelpers`）。
+    @Test(arguments: [Hosting.claude, .grok, .dsh])
+    func aTurnWaitingForYouIsStopped(_ hosting: Hosting) async throws {
+        try await EndRig.run(hosting, timing: .system, settings: #"{"permissions": {"ask": ["Bash(touch *)"]}}"#) { rig in
+            let question: [String: any Sendable] = [
+                "id": "drink", "question": "Which drink?", "header": "Drink", "multiSelect": false,
+                "options": [["label": "Tea", "description": "hot"], ["label": "Coffee", "description": "strong"]],
+            ]
+            let asking: FakeReply = hosting == .claude
+                ? .call("Bash", ["command": "touch \(rig.work.appending(path: "asked.txt").path)", "description": "touch"]) : .call("ask_user_question", ["questions": [question]])
+            rig.model.on("ASK first") { $0.step == 0 ? asking : .say("DONE") }
+            let id = try await rig.open()
+            try await rig.bridge.send(SessionMessage(text: "ASK first"), to: id)
+            try await eventually("在问你") { rig.bridge.session(id: id)?.state == .waitingForUser }
+
+            try await rig.bridge.abort(id)
+            try await eventually("停下了") { rig.bridge.session(id: id)?.state == .settled }
+            #expect(rig.bridge.session(id: id)?.question == nil)
+            _ = try await rig.converse("NEXT", in: id)
+        }
+    }
 }
 #endif

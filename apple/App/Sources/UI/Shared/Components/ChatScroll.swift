@@ -97,12 +97,11 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 贴着最新时底边锚定已经做到；没贴着时系统的底边锚定不管，每帧把偏移跟上变的那一截
                         let unfolding = follow.wrappedValue.growsUp, taller = reading.height - last.height
                         if unfolding, !pinned, taller != 0 { lift.scroll(by: taller) }
-                        let grown = unfolding ? 0 : taller
                         let glides = delivered.reading != nil && !delivered.rewrapped
                         if reading.anchor.onScreen != onScreen { onScreen = reading.anchor.onScreen }
                         if self.reading.above != reading.anchor.above { self.reading.above = reading.anchor.above }
-                        let shift = anchor.take()
-                        if shift != 0 { lift.scroll(by: shift) }
+                        let (moved, follows) = anchor.take()
+                        if follows, moved != 0 { lift.scroll(by: moved) }
                         if follow.wrappedValue.prepending, taller > 0 {
                             // 上面排开的一批到了。离最早那头还近不近当场定，再排哪一批不看之后的读数来得早晚：没贴着最新时按跟过正在读的那一条之后的位置
                             // （读数已按它算）；贴着最新时正在读的就是最新处，停回新的最新处（打开时顶栏边距刚生效、系统把偏移放回了顶上，读数也不在最新处）
@@ -114,10 +113,13 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             }
                             follow.wrappedValue.prepended(nearOldest: reading.nearOldest)
                         }
-                        if grown != 0, !follow.wrappedValue.scrolling, let target = follow.wrappedValue.target {
+                        if !unfolding, taller != 0, !follow.wrappedValue.scrolling, let target = follow.wrappedValue.target {
                             reader.go(to: target)
                             return
                         }
+                        // 滑多少、留多少只算正在读的往下长出、收走的。上面的（图晚一步显出来、离屏空白换成真的）眼前没动过：
+                        // 按总高算的话，上面矮了多少就在底下垫多高的空白，矮得多时整栏被顶出屏幕。两个数各自取整，差一点不算
+                        let tail = taller - moved, grown = unfolding || abs(tail) <= 1 ? 0 : tail
                         let rising = fill(grown)
                         let following = follow.wrappedValue.atNewest && !follow.wrappedValue.scrolling
                         var next = follow.wrappedValue
@@ -135,7 +137,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 内容或浮着的那块变矮（回复框上的问题卡答掉后让出的高一下收起、一格收起）、偏移已越过最新处时也补回去：iOS 的滚动区不一定自己退回来，
                         // 底下空着一截，矮得多时整屏空白。只认变矮：发出一句的那一拍里有一次读数的可见区还没算上两行的输入框，
                         // 按"越过了"补回的话对话先掉下去再滑上来
-                        let shrank = grown < 0 || reading.floating < last.floating
+                        let shrank = taller < 0 || reading.floating < last.floating
                         if grown < 0, glides, reading.nearNewest, offset.read <= max(offset.end, 0) { keep(-grown) }
                         if !Self.followsKeyboard, delivered.viewShrank, !next.deferred {
                             // 窗口变矮（Mac）：读数报已停在新的最新处，画面却隔一次就有一次还在原处（实测 27.3），最后几行压在回复框下

@@ -47,8 +47,10 @@ nonisolated final class ChatAnchor: Sendable {
         var layout = 0
         var seen = 0
         var mark: Mark?
-        /// 读到的那一处挪了、可见区还没跟过去的：一次更新里接连排几次版（拖窗口边）时读数 action 只拿到最后一次读数，各次的挪动攒在这里。
+        /// 读到的那一处在内容里挪了、还没取走的（`take`）：一次更新里接连排几次版（拖窗口边）时读数 action 只拿到最后一次读数，各次的挪动攒在这里。
         var pending: CGFloat = 0
+        /// 可见区跟着读到的那一处走，还是停在最新处。换了一种，攒着的作废。
+        var keeping = false
         /// 已经取走挪了、读数里还没反映出来的：系统一次更新里常把几次几何变化按同一份快照先后报上来，挪完之后到的那次读数还是挪之前的偏移，
         /// 按它认的话正在读的那一处就认错了（之后每次都按错的补）、越线也按没挪的位置报（贴底被误触发）。偏移变了就是反映出来了。
         var inFlight: CGFloat = 0
@@ -109,33 +111,34 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    /// 滚动区要跟过去的距离（取走就清掉）：按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
+    /// 正在读的那一处挪了多少（取走就清掉）。`follows`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
+    /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
     /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。
     /// 按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
-    func take() -> CGFloat {
+    func take() -> (moved: CGFloat, follows: Bool) {
         state.withLock { state in
-            let shift = Self.whole(state.pending)
-            state.pending -= shift
-            state.inFlight += shift
-            return shift
+            let moved = Self.whole(state.pending)
+            state.pending -= moved
+            if state.keeping { state.inFlight += moved }
+            return (moved, state.keeping)
         }
     }
 
     func track(read: CGFloat, height: CGFloat, keeping: Bool) -> Tracked {
         state.withLock { state in
-            if read != state.lastRead || !keeping { state.inFlight = 0 }
+            if keeping != state.keeping { state.pending = 0 }
+            if keeping != state.keeping || read != state.lastRead { state.inFlight = 0 }
+            state.keeping = keeping
             state.lastRead = read
-            if !keeping { state.pending = 0 }
-            if keeping, state.layout != state.seen, let mark = state.mark, let now = Self.locate(mark, in: state) {
+            if state.layout != state.seen, let mark = state.mark, let now = Self.locate(mark, in: state) {
                 state.pending += now - mark.run.top - mark.point
             }
-            let top = read + state.inFlight + state.pending
+            let moved = Self.whole(state.inFlight + state.pending), top = keeping ? read + state.inFlight + state.pending : read
             state.seen = state.layout
             state.mark = Self.mark(at: top, height: height, in: state)
-            var tracked = Tracked(
-                shift: Self.whole(state.inFlight + state.pending), onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
-            if tracked.shift != 0 { tracked.layout = state.layout }
-            return tracked
+            return Tracked(
+                shift: keeping ? moved : 0, layout: moved == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state),
+                above: Self.begun(above: top - begins, in: state))
         }
     }
 

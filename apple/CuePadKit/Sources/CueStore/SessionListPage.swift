@@ -30,12 +30,14 @@ public struct SessionQuery: Sendable, Equatable {
   public var id: UUID?
   public var pinned: Bool
   public var excluding: [UUID]
+  /// 连叫来帮忙的（`SessionState.calledBy`）一起；给人看的列表不带，它们摆在叫它们的那条会话里
+  public var helpers: Bool
   public var offset: Int
   public var limit: Int
 
   public init(
     scope: SessionScope = .all, text: String? = nil, project: UUID? = nil, launchToken: String? = nil, id: UUID? = nil,
-    pinned: Bool = false, offset: Int = 0, limit: Int = 50, excluding: [UUID] = []
+    pinned: Bool = false, offset: Int = 0, limit: Int = 50, excluding: [UUID] = [], helpers: Bool = true
   ) {
     self.scope = scope
     self.text = text
@@ -46,6 +48,7 @@ public struct SessionQuery: Sendable, Equatable {
     self.offset = offset
     self.limit = limit
     self.excluding = excluding
+    self.helpers = helpers
   }
 
   public static let live = SessionQuery(scope: .live, limit: .max)
