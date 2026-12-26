@@ -66,6 +66,28 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    @Test func 重来那一轮里你点完成的一步_这一轮又出错_随后照样告诉它一次() async throws {
+        let rig = try await Rig()
+        let gate = rig.model.server.gate()
+        rig.model.server.on({ $0.prompt.contains("上一轮出错重试") }) { _ in .held(gate, then: .fail("bad things happened")) }
+        let top = try await rig.store.createTask("整件事 先出一次错")
+        let first = try await rig.store.createTask("甲", under: top.id), during = try await rig.store.createTask("乙", under: top.id)
+        let rest = try await rig.store.createTask("丙", under: top.id)
+        try await rig.remoteMac().update(sessionID: "remote-1", state: .thinking, title: "丙", turnStartedAt: .now)
+        try await rig.store.linkCard(rest.id, toSession: "remote-1")
+        let workspace = Workspace(services: rig.services)
+        try await workspace.complete(first.id)
+        try await eventually("重来那一轮停在模型那里") { rig.skipBackoff(); return gate.waiting > 0 }
+        try await workspace.complete(during.id)
+        gate.openForever()
+        try await rig.message(.cue, containing: "登录页那边歇下了")
+        try await rig.roundDone()
+        try await rig.reconciled()
+        let told = rig.rounds.flatMap(\.sent).flatMap { $0.split(separator: "\n") }.filter { $0.contains("[完成]") && $0.contains("乙") }
+        #expect(told.count == 1, "\(told)")
+        await rig.stop()
+    }
+
     @Test func 你点完成整件任务_Cue不醒() async throws {
         let rig = try await Rig()
         try await rig.settleTask(titled: "修好登录页")

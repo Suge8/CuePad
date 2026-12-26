@@ -76,7 +76,7 @@ extension CueKeeper {
                 round.failure = round.failure ?? reason.text
                 close(round)
                 retrying = round.failure
-                if let woke = turn.selfStarted, !Setback.supersedable(woke) { await setBack(reason.text, retrying: woke) }
+                if let woke = turn.selfStarted, !Setback.supersedable(woke) { setBack(reason.text, told: turn.told, retrying: woke) }
             }
             await retire(shift)
             speech.offer(nil)
@@ -184,12 +184,13 @@ extension CueKeeper {
                 $0.turn = nil
                 $0.failures = 0
             }
+            if !finished.replay { await markTold(finished.round) }
             if let failure = finished.round.failure {
                 if finished.replay {
                     await replay(finished, failure: failure)
                 } else if later {
-                    if let woke = finished.selfStarted { await setBack(failure, retrying: woke, stops: finished.stops) }
-                    if !finished.delivered.isEmpty { await setBack(failure, retrying: .message, holding: finished.delivered) }
+                    if let woke = finished.selfStarted { setBack(failure, told: finished.told, retrying: woke, stops: finished.stops) }
+                    if !finished.delivered.isEmpty { setBack(failure, told: finished.told, retrying: .message, holding: finished.delivered) }
                     await giveBack(finished.delivered)
                 }
             } else {
@@ -212,7 +213,6 @@ extension CueKeeper {
                     worked[settings.runtime.rawValue] = settings.model
                     progress.worked = worked
                 }
-                await markTold(finished.round)
                 progress.marks = finished.told
                 save()
             }
@@ -302,14 +302,8 @@ extension CueKeeper {
         try await store.cueChanges(after: marks, at: now)
     }
 
-    private func setBack(_ failure: String, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueStop] = []) async {
+    private func setBack(_ failure: String, told: CueMarks, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueStop] = []) {
         let at = self.now
-        var latest: Int?
-        do {
-            latest = try await changes(at: at).filter { $0.kind != .stalled }.map(\.seq).max() ?? 0
-        } catch {
-            Self.log.error("Cue 读变化失败，这件重来只按时刻认新变化：\(error.localizedDescription, privacy: .public)")
-        }
         let stalls = setbacks.first { $0.wake == wake }?.stalls ?? 0
         let stage: Setback.Stage =
             if stuck || Self.blocking(ErrorSummary(failure)) {
@@ -320,18 +314,16 @@ extension CueKeeper {
                 .again(at: at + setup.timing.retryWake.seconds)
             } else if !Setback.supersedable(wake) {
                 .slow(at: at + setup.timing.slowDelay(after: stalls + 1).seconds, stalls: stalls + 1, stuck: false)
-            } else if latest == nil {
-                .again(at: at + setup.timing.retryWake.seconds)
             } else {
                 .awaitingChange
             }
-        let held = Setback(stage: stage, wake: wake, latest: latest, since: at, failure: failure, held: Set(holding), stops: stops)
+        let held = Setback(stage: stage, wake: wake, told: told, failure: failure, held: Set(holding), stops: stops)
         if let existing = setbacks.firstIndex(where: { $0.wake == wake }) { setbacks[existing] = held } else { setbacks.append(held) }
     }
 
     private func replay(_ turn: Turn, failure: String) async {
         retrying = failure
-        if let woke = turn.selfStarted { await setBack(failure, retrying: woke, now: true) }
+        if let woke = turn.selfStarted { setBack(failure, told: turn.told, retrying: woke, now: true) }
         await giveBack(turn.delivered + (shift?.unanswered ?? []))
     }
 }

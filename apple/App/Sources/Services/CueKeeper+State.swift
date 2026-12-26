@@ -109,8 +109,7 @@ extension CueKeeper {
 
         var stage: Stage
         var wake: CueWake
-        var latest: Int?
-        var since: Date
+        var told: CueMarks
         var failure: String?
         var held: Set<UUID> = []
         var stops: [CueStop] = []

@@ -11,8 +11,7 @@ extension CueKeeper {
     ) async throws -> Bool {
         guard let shift else { return false }
         let store = self.store, now = self.now
-        let mark = try await store.lastWrite()
-        let changes = try await self.changes(at: now)
+        let (mark, changes) = try store.snapshot { [marks] in (try $0.lastWrite(), try $0.cueChanges(after: marks, at: now)) }.value
         let failure = setbacks.first { $0.wake == wake }?.failure ?? retrying
         let envelope = CueEnvelope.render(try await CueEnvelope.read(
             from: store, wake: wake, changes: changes, now: setup.timing.clock(), host: setup.recorder.hostID,

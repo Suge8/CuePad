@@ -98,8 +98,8 @@ extension CueKeeper {
             let changes = try await self.changes(at: now)
             func fresh(_ held: Setback) -> Bool {
                 changes.contains { change in
-                    guard change.kind != .stalled, let latest = held.latest else { return change.at > held.since }
-                    return change.seq > latest
+                    guard change.kind == .stalled else { return change.seq > held.told.writes }
+                    return held.told.stalls.map { change.at > $0 } ?? true
                 }
             }
             if setbacks.contains(where: { $0.supersedable && fresh($0) }) { setbacks.removeAll { $0.supersedable && fresh($0) } }
