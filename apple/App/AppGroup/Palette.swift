@@ -3,8 +3,8 @@ import SwiftUI
 struct Palette {
     let dark: Bool
     let highContrast: Bool
-    /// 字直接写在 Cue 页的天上（`onSky`）：底下不是纸而是一张花的图，墨照增强对比度那一套（淡墨没那么淡、带色的字更亮），
-    /// 只有签名色另取：它是蓝的，暗的天也是蓝的、紫的。
+    /// 字直接写在 Cue 页的天上（`onSky`）：底下不是纸而是一张花的图，带色的字照增强对比度那一套（更亮），
+    /// 墨与签名色另取：签名色是蓝的，暗的天也是蓝的、紫的。
     let onSky: Bool
     /// 字压在糊开的天色上（`afloat`）：底下是中间调的颜色，不是白纸，淡墨照增强对比度那一套才够 4.5:1；别的颜色不动。
     let afloat: Bool
@@ -44,9 +44,19 @@ struct Palette {
     var inkWell: Color { desk.opacity(dark ? 0.78 : 0.3) }
 
 
-    var ink: Color { dark ? Color(hex: 0xEDEDF0) : Color(hex: 0x141416) }
-    var ink2: Color { ink.opacity(firm ? 0.9 : 0.78) }
-    var ink3: Color { ink.opacity(firm ? 0.75 : (dark ? 0.6 : 0.64)) }
+    /// 天上只有一档墨，实色：淡墨是透的，底下的蓝与描的那圈边一起透上来，细笔画没有一处是纯白，读成紫的。深浅由字号与粗细分
+    var ink: Color {
+        if onSky, dark { return .white }
+        return dark ? Color(hex: 0xEDEDF0) : Color(hex: 0x141416)
+    }
+    var ink2: Color {
+        if onSky { return ink }
+        return ink.opacity(firm ? 0.9 : 0.78)
+    }
+    var ink3: Color {
+        if onSky { return ink }
+        return ink.opacity(firm ? 0.75 : (dark ? 0.6 : 0.64))
+    }
     private var firm: Bool { highContrast || afloat }
     var hair: Color { ink.opacity(highContrast ? 0.3 : (dark ? 0.09 : 0.07)) }
     var fill: Color { ink.opacity(fillAmount) }

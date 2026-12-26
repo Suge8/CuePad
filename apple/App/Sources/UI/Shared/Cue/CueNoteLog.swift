@@ -220,7 +220,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
             glyph.foregroundStyle(tint ?? palette.ink2).readerHidden(true).noteGlyph()
             columns {
                 words {
-                    title.font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
+                    title.font(Typography.secondaryBold).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
                     if let detail {
                         let full = cause.map { Text("\($0)  \(detail)") } ?? detail
                         ViewThatFits(in: stacks ? [] : .horizontal) {
@@ -239,7 +239,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
         }
         .frame(minHeight: Rail.row)
         .background(alignment: .leading) { RailStem(rail: rail).stroke(palette.ink3, lineWidth: 1).noteGlyph() }
-        .font(Typography.caption)
+        .font(Typography.meta)
         .contentShape(.rect)
         #if os(macOS)
         .onHover { hovered = $0 }
@@ -301,11 +301,10 @@ struct SkyStamp: View {
         CueNoteRow(rail: rail) {
             Circle().strokeBorder(lineWidth: 1.5).frame(width: Self.ring, height: Self.ring)
         } title: {
-            if let day = ChatTime.day(date) {
-                Text("\(Text(day).emphasis(.bold)) \(Text(ChatTime.time(date)).foregroundStyle(palette.ink3))")
-            } else {
-                Text(ChatTime.time(date)).foregroundStyle(palette.ink3)
+            Group {
+                if let day = ChatTime.day(date) { Text("\(Text(day).emphasis(.bold)) \(ChatTime.time(date))") } else { Text(ChatTime.time(date)) }
             }
+            .font(Typography.secondary)
         }
     }
 

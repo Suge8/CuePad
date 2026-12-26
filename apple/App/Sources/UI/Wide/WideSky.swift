@@ -99,7 +99,8 @@ struct WindowSky: View {
         let hidden = Self.hidden(of: sky, in: window)
         DitherImage(
             asset: CueSky.period(dark: palette.dark).windowAsset, placement: CGRect(x: -hidden.width, y: -hidden.height, width: sky.width, height: sky.height),
-            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), hazy: hazy, onDraw: onDraw)
+            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), hazy: hazy,
+            clouds: sky.height - hidden.height - Self.cloud.y * scale, onDraw: onDraw)
             .offset(x: sky.minX + hidden.width, y: sky.minY + hidden.height)
             .frame(width: window.width, height: window.height, alignment: .topLeading)
     }

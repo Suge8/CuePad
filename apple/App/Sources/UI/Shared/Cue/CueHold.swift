@@ -6,8 +6,8 @@ enum CueFace {
     case hold, talk
 }
 
-/// Cue 站在云上，把要你定的举给你：先等你的那件在面上，其余叠在它后面，横着一张张翻（`CueDeck`）。
-/// 宽屏的右栏高，那一摞与 Cue 之间空得下几行时写它最近经手的；手机上留着天。
+/// Cue 站在云上，把要你定的顶在头上举给你：先等你的那件在面上，其余叠在它后面，横着一张张翻（`CueDeck`）；面上那张写了多少就多高，往上长。
+/// 宽屏的右栏高，页头底下空得下几行时写它最近经手的；手机上留着天。
 /// 全定完了留在原处说一句，不自己翻去对话。
 struct CueHold: View {
     let thread: CueThread
@@ -17,35 +17,41 @@ struct CueHold: View {
     @Environment(\.chatBottomInset) private var replyInset
     @Environment(\.skyGround) private var ground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .title) private var deck: CGFloat = 212
+    @ScaledMetric(relativeTo: .title) private var tallest: CGFloat = 280
 
     var body: some View {
-        let held = services.sessionFeed.board.held, landed = CueOpening.shared.phase == .open
+        let board = services.sessionFeed.board, held = board.held, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
-            // 手机横着拿时没有 Cue 站的地方：那一摞在它身前，高也收到放得下
-            let stands = max(replyInset, CueSky.reach), roomy = room.size.height - stands >= Self.lift + deck + CueDeck.edge
+            // 手机横着拿时没有 Cue 站的地方：那一摞在它身前
+            let stands = max(replyInset, CueSky.crown(asleep: workspace.cue.beat == .away)), roomy = room.size.height - stands >= Self.lift + Self.least + CueDeck.edge
             let below = roomy ? stands : replyInset, space = max(0, room.size.height - below)
-            let height = roomy ? deck : max(Self.least, space - Self.lift - CueDeck.edge)
+            let most = max(Self.least, min(tallest, space - Self.lift - CueDeck.edge))
             ScrollView {
-                ZStack {
+                ZStack(alignment: .bottom) {
                     if held.isEmpty {
                         done.transition(Motion.surface(from: .bottom, reduceMotion: reduceMotion))
                     } else {
-                        VStack(spacing: Spacing.group) {
-                            CueDeck(held: held, height: height)
-                            let log = ground == .page ? [] : log(in: space - Self.lift - height - Spacing.section)
-                            if !log.isEmpty { CueNoteLog(rounds: log, settled: false).padding(.horizontal, Spacing.panel) }
+                        VStack(spacing: 0) {
+                            let log = ground == .page ? [] : log(in: space - Self.lift - most - CueDeck.edge - Spacing.section)
+                            if !log.isEmpty { CueNoteLog(rounds: log, settled: false).padding(.horizontal, Spacing.panel).padding(.top, Spacing.group) }
+                            Spacer(minLength: Self.lift)
+                            if let off = board.unreachable(at: services.speech) {
+                                OnSky { palette in Text(off).font(Typography.secondary).foregroundStyle(palette.ink).multilineTextAlignment(.center) }
+                                    .padding(.horizontal, Spacing.panel).padding(.bottom, Spacing.item).transition(.opacity)
+                            }
+                            CueDeck(held: held, most: most)
                         }
-                        .padding(.top, Self.lift).transition(.opacity)
+                        .transition(.opacity)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: space, alignment: held.isEmpty ? .bottom : .top)
+                .frame(maxWidth: .infinity).frame(height: space, alignment: .bottom)
                 // 冷启动时等它落回云上（`CueOpening`）才举起来
                 .offset(y: landed || reduceMotion ? 0 : Self.rise).opacity(landed ? 1 : 0)
                 .animation(Motion.fading(Motion.travel, reduceMotion: reduceMotion), value: landed)
                 .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: held.map(\.id))
             }
             .safeAreaPadding(.bottom, below)
+            .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: below)
             .scrollBounceBehavior(.always)
             .scrollIndicators(.never)
             .pulledPast(.top, talk)
@@ -87,18 +93,22 @@ struct CueHold: View {
 /// 后面几张不真的往右排开：各格照常横着排，画的时候挪回原处叠着（`DeckPart`），所以翻到哪、停在哪都归滚动区管。
 private struct CueDeck: View {
     let held: [TaskBoard.Held]
-    let height: CGFloat
+    /// 一张最多多高
+    let most: CGFloat
+    @State private var front = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// 后面那几张一共露出的下沿
+    /// 后面那几张最多一共露出的下沿，与此刻露出的
     static let edge = 2 * DeckPart.step
+    private var peeks: CGFloat { min(CGFloat(held.count - 1) * DeckPart.step, Self.edge) }
     private static let widest: CGFloat = 440
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 0) {
+            DeckRow(front: front, most: most) {
                 ForEach(Array(held.enumerated()), id: \.element.id) { index, item in
                     BoardWaitCard(held: item, great: true)
-                        .frame(maxWidth: Self.widest).frame(height: height)
+                        .frame(maxWidth: Self.widest)
                         .padding(.horizontal, Spacing.panel)
                         .containerRelativeFrame(.horizontal)
                         .zIndex(Double(-index))
@@ -110,9 +120,32 @@ private struct CueDeck: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.never)
         .scrollClipDisabled()
-        .frame(height: height)
-        .padding(.bottom, Self.edge)
+        .onScrollGeometryChange(for: Int.self) { $0.containerSize.width > 0 ? Int(($0.contentOffset.x / $0.containerSize.width).rounded()) : 0 } action: { front = $1 }
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: front)
+        .padding(.bottom, peeks)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// 一屏一张横着排开，都照面上那张（`front`）要的高：一句话的收紧，不空着；下沿不动，换一张往上长或缩。
+private struct DeckRow: Layout {
+    let front: Int
+    let most: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        // 多给一点：正好等高时，小数的误差会让那句话以为放不下、写小一档（`ViewThatFits`）
+        let height = min(subviews[min(max(front, 0), subviews.count - 1)].sizeThatFits(.unspecified).height + 1, most)
+        return CGSize(width: subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for subview in subviews {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: nil, height: bounds.height))
+            x += subview.sizeThatFits(.unspecified).width
+        }
     }
 }
 
