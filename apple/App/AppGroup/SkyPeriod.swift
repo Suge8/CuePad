@@ -28,18 +28,18 @@ nonisolated enum SkyPeriod: String, CaseIterable, Sendable {
         return turns
     }
 
-    /// 这个时段的天那张图：竖屏一张、横屏一张。
+    /// 这个时段的天那张图：竖屏一张、横屏一张。换图时照新图对一遍哪几截是暗的：下面的 `dim`、`cloudsDim`、`dimAtTop`，与写在天上的墨（`Palette.skyInk`）；窗口那张（`windowAsset`）重合一遍。
     func asset(wide: Bool) -> String { "cue-stage-sky-\(rawValue)-\(wide ? "wide" : "tall")" }
 
-    /// 铺满整个宽屏窗口的那张（`WindowSky`）：横图的天与云海，加上竖图里 Cue 站的那朵云。由 `apple/scripts/window-sky.py` 从上面两张合出来，换了它们要重跑一遍。
+    /// 铺满整个宽屏窗口的那张（`WindowSky`）：横图的天与云海，加上竖图里 Cue 站的那朵云。由 `apple/scripts/window-sky.py` 从上面两张合出来。
     var windowAsset: String { "cue-stage-sky-\(rawValue)-window" }
 
-    /// 回复框以下那一截天是暗的：压在上面裸放的图形（手机底栏）用浅色的墨。跟着图走，换图时对一遍。
+    /// 回复框以下那一截天是暗的：压在上面裸放的图形（手机底栏）用浅色的墨。
     var dim: Bool { self == .day || self == .night }
 
-    /// 横图地平线以下的云海是暗的（空看板铺在底栏后面的那一截，`BoardBlank`）：只有夜里。白天那截是白云，不同于竖图底下的一片蓝。跟着图走，换图时对一遍。
+    /// 横图地平线以下的云海是暗的（空看板铺在底栏后面的那一截，`BoardBlank`）：只有夜里。白天那截是白云，不同于竖图底下的一片蓝。
     var cloudsDim: Bool { self == .night }
 
-    /// 状态栏那一截天是暗的：状态栏用浅色的字（手机的 Cue 页，`NarrowRoot`）。跟着图走，换图时对一遍。
+    /// 状态栏那一截天是暗的：状态栏用浅色的字（手机的 Cue 页，`NarrowRoot`）。
     var dimAtTop: Bool { self != .dawn }
 }

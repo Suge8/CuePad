@@ -86,8 +86,9 @@ extension DebugScene {
         defer { watch.cancel() }
         await prepare()
         preparedAt = .now
-        var still = 0
-        while still < 3 {
+        // SwiftUI 自己驱动的动画在图层上看不出来：最后一处停下以后，再等够它带起来的最长一种（`Motion.travel`），不拍到半途
+        var moved = ContinuousClock.now
+        while ContinuousClock.now - moved < .seconds(Motion.Spring.travel.settlingDuration) {
             guard !Task.isCancelled else { return false }
             do {
                 _ = try await services.store.projects()
@@ -97,7 +98,7 @@ extension DebugScene {
                 abandon("就绪前读库", error)
             }
             await NextFrame.wait()
-            still = holds.isEmpty && unsettled.isEmpty && !animating ? still + 1 : 0
+            if !holds.isEmpty || !unsettled.isEmpty || animating { moved = .now }
         }
         FileManager.default.createFile(atPath: path, contents: shotSize.map { Data($0.utf8) })
         freezeIfAsked()

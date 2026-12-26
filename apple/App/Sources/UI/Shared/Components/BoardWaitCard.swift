@@ -164,6 +164,19 @@ private struct BoardWaitAside: View {
     }
 }
 
+/// 它的 Mac 没开、话发不过去：等你的卡上、会话行里写在等了多久前面的一个记号。哪一台、什么时候能发写在"几件等你"旁边与回复框上。
+struct MacOffMark: View {
+    let session: SessionState
+    @Environment(AppServices.self) private var services
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let off = MacUnreachable(session, at: services.speech) {
+            Image(.mac).font(Glyph.small).foregroundStyle(palette.ink3).iconLabel(off.title).transition(.opacity)
+        }
+    }
+}
+
 private struct BoardWaitFoot: View {
     let held: TaskBoard.Held
     let project: Project?
@@ -171,7 +184,11 @@ private struct BoardWaitFoot: View {
     var body: some View {
         BoardFoot(glyph: BoardCardMetrics.footGlyph) {
             if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
-            HStack { Spacer(minLength: 0); TimeSpent(clock: .waiting(since: held.session.yourStop.since)).lineLimit(1).fixedSize() }
+            HStack(spacing: Spacing.glyph) {
+                Spacer(minLength: 0)
+                MacOffMark(session: held.session)
+                TimeSpent(clock: .waiting(since: held.session.yourStop.since)).lineLimit(1).fixedSize()
+            }
         }
         .font(TaskMetrics.caption)
         .boardFootHeight(BoardCardMetrics.vitals)

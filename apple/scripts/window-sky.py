@@ -5,20 +5,29 @@
 """宽屏窗口那四张天（WindowSky）由 Cue 页的横图与竖图合出来：uv run apple/scripts/window-sky.py
 
 横图给天与云海（正中那朵云补掉，两侧镜像着接、顶上接着铺），竖图给 Cue 站的那朵云。一像素是一格网点（两点）。
-CLOUD 与画布大小同 WideSky.swift 里 WindowSky 的 cloud、canvas 是同一组数，改了这里那边也要改，不然 Cue 站不到云上。
+画布多大、云面在哪读 App 里的那一份（下面的 swift）：改了那边要重跑，不然 Cue 站不到云上。
 """
+import re
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from scipy.ndimage import binary_closing, binary_fill_holes, gaussian_filter, label, map_coordinates
 
-STAGE = Path(__file__).parent.parent / "App/Sources/Assets.xcassets/CueStage"
-WIDTH, HEIGHT = 1760, 900
-CLOUD = (100, 60)  # 云面离右沿、离下沿多少格
+APP = Path(__file__).parent.parent / "App/Sources"
+STAGE = APP / "Assets.xcassets/CueStage"
+
+
+def swift(file, pattern):
+    return [float(v) for v in re.search(pattern, (APP / "UI" / file).read_text()).groups()]
+
+
+CELL, = swift("Shared/Theme/Dither.swift", r"static let cell: CGFloat = (\d+)")
+WIDTH, HEIGHT = (int(v / CELL) for v in swift("Wide/WideSky.swift", r"canvas = CGSize\(width: (\d+), height: (\d+)\)"))
+CLOUD = [v / CELL for v in swift("Wide/WideSky.swift", r"cloud = CGPoint\(x: (\d+), y: (\d+)\)")]  # 云面离右沿、离下沿多少格
 ZOOM = 0.85  # 横图一像素铺多少格
 HORIZON = 0.622  # 横图里云海的线，占图高几成
-LINE = 0.35  # 竖图里云面的高（CueSky.Sky.line）
+LINE, = swift("Shared/Cue/CueSky.swift", r"static let line: CGFloat = ([\d.]+)")  # 竖图里云面的高
 # 云海的线离窗底、右边那团云离窗右多少格；地平线上的亮带收掉多少像素；竖图铺多高；多少色差算云
 # 亮带只有傍晚收，收成贴着云海的一道：原样铺开会垫在右栏那几行字后面，写在天上的浅字读不出
 PERIODS = {

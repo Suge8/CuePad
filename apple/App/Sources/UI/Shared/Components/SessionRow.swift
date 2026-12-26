@@ -132,6 +132,7 @@ struct SessionRow: View {
                     UndeliveredMark().font(style.meta).emphasis(.bold).iconLabel(unsent)
                 }
                 if style.card, let project { ProjectGlyph(project: project, size: Self.placeIcon).iconLabel("在 \(project.shownName)") }
+                if shown.waitsForYou { MacOffMark(session: session) }
                 SessionElapsed(shown: shown, font: style.meta, style: .span)
             }
         }
@@ -205,7 +206,7 @@ private struct StatusLine: View {
     var body: some View {
         HStack(spacing: Spacing.item) {
             facts(of: shown).layoutPriority(1)
-            if facts.note == nil, handoff == nil, let ask { FlooredWidth(floor: 80) { Text(ask).foregroundStyle(palette.ink2) } }
+            if facts.note == nil, handoff == nil, let ask { FlooredWidth { Text(ask).foregroundStyle(palette.ink2) } }
         }
         .lineLimit(1)
     }

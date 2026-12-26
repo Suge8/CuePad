@@ -17,14 +17,14 @@ struct CappedWidth: Layout {
     }
 }
 
-/// 只有一个子视图：放不下时跟着变窄，但不窄过 `floor`；本来就更窄的按它自己的宽（`.frame(minWidth:)` 会在短的后面空出一截）。
+/// 只有一个子视图：放不下时跟着变窄，但不窄过 `floor`（五六个字）；本来就更窄的按它自己的宽（`.frame(minWidth:)` 会在短的后面空出一截）。
 /// 一行里优先级高的先占地方时，优先级低的靠它留住认得出的一截。
 struct FlooredWidth: Layout {
-    let floor: CGFloat
+    private static let floor: CGFloat = 80
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let child = subviews.first else { return .zero }
-        let width = min(child.sizeThatFits(.unspecified).width, max(floor, proposal.width ?? .infinity))
+        let width = min(child.sizeThatFits(.unspecified).width, max(Self.floor, proposal.width ?? .infinity))
         return child.sizeThatFits(ProposedViewSize(width: width, height: nil))
     }
 

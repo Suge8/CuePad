@@ -13,10 +13,18 @@ extension DebugScene {
     }
 
     private static var presenceKeeper: Task<Void, Never>?
+    private static var asleep = args.cueOpts.presence == "asleep"
 
     static func keepDemoPresence(_ store: CueStore) async throws {
         try await refreshDemoPresence(store)
         guard presenceKeeper == nil else { return }
+        if let nap = args.cueOpts.wakes {
+            Task { await running("演示 Mac 醒来") {
+                try await Task.sleep(for: .seconds(nap))
+                asleep = false
+                try await refreshDemoPresence(store)
+            } }
+        }
         presenceKeeper = Task {
             while await Task.wait(for: MacPresence.renewal) {
                 await running("续演示 Mac 的在线记录") { try await refreshDemoPresence(store) }
@@ -32,7 +40,6 @@ extension DebugScene {
     }
 
     private static func refreshDemoPresence(_ store: CueStore) async throws {
-        let asleep = args.cueOpts.presence == "asleep"
         for host in demoHosts {
             let awake = !(asleep && host == "demo-mac")
             try await store.recordMacPresence(host: host, bootID: demoBoot) { awake }

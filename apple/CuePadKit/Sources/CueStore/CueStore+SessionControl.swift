@@ -4,7 +4,8 @@ import Foundation
 extension CueStore {
   /// `answering` 是说话的人看着的那一问（`Question.promptID`）：会话此刻问的正是它，这句就是答案；
   /// 问的已经换了（或那一问已不在、或没看着哪一问却在问）就不发，报 `questionChanged`，带上现在的这一问（`stillAsked`）。
-  /// `picks` 是能选几项的题里选好的几项，`content` 是另外写的那句（没写就是空的）。
+  /// `picks` 是在卡上选好的（`AnswerValue.pick`；能选几项的有几个，其余只有一个），`content` 是另外写的那句（没写就是空的）：
+  /// 只能选一项的两样都有时，合成一段他自己写的回答，不丢哪一样。
   public func speak(
     _ content: String, to sessionID: String, name: String = "", card: UUID? = nil, config: SessionConfig? = nil,
     host: String, answering: String? = nil, picks: [String] = [], cue: Bool = false, id: UUID = UUID()
@@ -13,10 +14,14 @@ extension CueStore {
       let session = try sessionTarget(sessionID, name: name)
       var answer: Answer?
       if let state = session.state, let question = try stillAsked(answering, in: state), let promptID = question.promptID, let kind = question.kind.known {
-        if cue, try !cueAssignment().covers(state) { throw CueStoreError.questionIsHis(state.title) }
+        if cue {
+          guard try cueAssignment().covers(state) else { throw CueStoreError.questionIsHis(state.title) }
+          try requireRuntime(state)
+        }
         let value = CueFormat.plainText(content).trimmingCharacters(in: .whitespacesAndNewlines)
         guard picks.isEmpty || value.isEmpty || question.acceptsText else { throw CueStoreError.invalidAnswer(question.options) }
-        let said = picks.isEmpty ? try Self.answerValue(value, to: question, kind, leading: cue) : .options(picks + (value.isEmpty ? [] : [value]))
+        let parts = picks + (value.isEmpty ? [] : [value])
+        let said = !picks.isEmpty && question.multiple == true ? .options(parts) : try Self.answerValue(parts.joined(separator: "\n"), to: question, kind, leading: cue)
         answer = Answer(promptID: promptID, value: said, question: question.text)
       }
       try requestConfig(config, in: session, host: host, cue: cue)
@@ -99,7 +104,8 @@ extension CueStore {
       if state.state == .known(.ended) {
         guard try deliveryRequests(toSession: sessionID).contains(where: \.isEnding) else { return nil }
       }
-      guard try !sessionInUse(sessionID) else { throw CueStoreError.sessionInUse(state.title) }
+      let need = try need(of: state)
+      guard try need == .sleep || need == .wait && state.waitsForCue(cueDuty()) && !talking(to: state) else { throw CueStoreError.sessionInUse(state.title) }
       return try requestControl(
         .end, of: SendTarget(kind: .piSession, name: state.title, ref: sessionID), on: state.hostID, cue: true, content: DeliveryRequest.EndKind.explicit.stored)
     }

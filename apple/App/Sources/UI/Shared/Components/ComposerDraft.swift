@@ -12,12 +12,35 @@ struct Outbox: Identifiable {
     var launchKey: SessionLaunching.Key { card.map { .card($0) } ?? .form }
 }
 
+/// 写好、还没发的回答各答的是哪一问（`Question.promptID`）：框里的字在落下头一个字时定下，选好的在点选时定下，之后不改。
+/// 跟着草稿存：它的 Mac 睡着时先写好，等它醒来再发。那时问的已经换了，写好的仍是答原来那一问的，他点「照样发」才改答这一问（`ReplyBar`）。
+struct DraftAnswer: Codable, Equatable {
+    /// 框里的字写下时它在问的那一问；那时没在问、框空着是 nil
+    var prompt: String?
+    /// 这一问还没在卡上选过是 nil
+    var picked: Picked?
+
+    struct Picked: Codable, Equatable {
+        let prompt: String?
+        /// `AnswerValue.pick`；选了又都取消的是空的
+        let picks: [String]
+        /// 写给他看的那几项
+        let said: String
+    }
+
+    /// 写好了这一问的回答。
+    func answers(_ question: Question) -> Bool {
+        question.promptID != nil && (prompt == question.promptID || picked?.prompt == question.promptID && picked?.picks.isEmpty == false)
+    }
+}
+
 struct ComposerDraft {
     var text = ""
     var files: [DraftFile] = []
     var attachments: [Outbox] = []
     var notes: [ReplyNote] = []
     var importing: [UUID] = []
+    var answer = DraftAnswer()
 
     var preview: String? {
         var rest = text[...]
@@ -27,12 +50,26 @@ struct ComposerDraft {
             if !line.isEmpty { return line }
             rest = end == rest.endIndex ? "" : rest[rest.index(after: end)...]
         }
+        if let picked = answer.picked, !picked.picks.isEmpty { return picked.said }
         let parts = [
             notes.isEmpty ? nil : String(localized: "\(notes.count) 条批注"),
             attachments.isEmpty ? nil : String(localized: "\(attachments.count) 条灵感"),
             files.isEmpty ? nil : String(localized: "\(files.count) 个附件"),
         ].compactMap { $0 }
         return parts.isEmpty ? nil : String(localized: "带了 \(parts.formatted(.list(type: .and)))")
+    }
+
+    var wordless: Bool { text.allSatisfy(\.isWhitespace) }
+
+    /// 框里的字是写给这一问的（没在问是 nil，就是要对它说的话）：发送时带的只有这样的字。只能点选的一问不收字。
+    func speaks(to question: Question?) -> Bool { question?.acceptsText != false && answer.prompt == question?.promptID }
+
+    /// 在卡上选好、还没发，问的却换了：写成框里的字，答的仍是原来那一问。
+    mutating func writeOut(_ picked: DraftAnswer.Picked) {
+        if answer.picked == picked { answer.picked = nil }
+        guard !picked.picks.isEmpty else { return }
+        text = [picked.said, text].filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n")
+        answer.prompt = picked.prompt
     }
 
     var hasFiles: Bool { !files.isEmpty || attachments.contains { CueFormat.hasAttachments($0.content) } }
@@ -57,7 +94,7 @@ struct ComposerDraft {
     }
 
     func isEmpty(accepting kinds: ComposerKinds) -> Bool {
-        text.allSatisfy(\.isWhitespace) && (!kinds.contains(.files) || files.isEmpty && importing.isEmpty) && (!kinds.contains(.cards) || attachments.isEmpty)
+        wordless && (!kinds.contains(.files) || files.isEmpty && importing.isEmpty) && (!kinds.contains(.cards) || attachments.isEmpty)
             && (!kinds.contains(.notes) || notes.isEmpty)
     }
 

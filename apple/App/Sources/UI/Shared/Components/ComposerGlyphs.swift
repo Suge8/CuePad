@@ -38,6 +38,8 @@ struct FloatingGlyph: View {
     static let margin = Spacing.hair
     static let size = face + 2 * margin
     static let inset = Spacing.item
+    /// 浮在角上时一共伸进来多宽
+    static let reach = inset + size
 
     var body: some View {
         Image(icon).font(Glyph.controlBold).foregroundStyle(palette.ink)

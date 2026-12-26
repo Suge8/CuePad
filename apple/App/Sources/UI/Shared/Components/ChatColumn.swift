@@ -11,7 +11,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     let paging: ChatPaging
     let holding: Bool
     /// 最新处底下还有一面（Cue 页举着的那几件）：拉过末尾、点那里的 ↓ 就去
-    let below: (() -> Void)?
+    var below: (() -> Void)?
     @ViewBuilder let content: (ChatWindow) -> Content
     /// 连后面的一起记：那一条自己掉出了读的范围（排开到了最早那头，来一句新的它就掉出去），从它后面还在的第一条排（`start`），不缩回一屏——缩回去内容一下矮了几屏，可见区落在内容外、整屏空白。
     /// 在同一次更新里就接上：等 `onChange` 改记已晚了一帧，那一帧缩回去又长回来，正在看的先被甩到最早那头再滑回来。
@@ -19,23 +19,6 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     @State private var highlight = ChatHighlight()
     @State private var column = UUID()
     @State private var reading = ChatReading()
-
-    init(
-        followKey: Key, readingWidth: CGFloat, inset: CGFloat, follow: Binding<ChatFollow>, place: ChatPlace, mine: Set<UUID>, ids: [UUID],
-        paging: ChatPaging, holding: Bool, below: (() -> Void)? = nil, @ViewBuilder content: @escaping (ChatWindow) -> Content
-    ) {
-        self.followKey = followKey
-        self.readingWidth = readingWidth
-        self.inset = inset
-        _follow = follow
-        self.place = place
-        self.mine = mine
-        self.ids = ids
-        self.paging = paging
-        self.holding = holding
-        self.below = below
-        self.content = content
-    }
 
     /// 记下时的可见区可能还不是最终的（iPhone 冷启动时第一次排版的窗口只有图标那么大），按那时记的条数排，可见区长大的那一帧上面就空着。
     private func window(_ size: CGSize) -> Int {

@@ -105,18 +105,30 @@ public struct CueLeft: StoredJSON, Hashable, Sendable {
   }
 }
 
+/// 停下来的会话归谁，只问这里：归 Cue、留给了他，或本来就是他的。没启用 Cue 时没有这一份（`CueStore.cueDuty`）。
 public struct CueDuty: Equatable, Sendable {
+  /// Cue 此刻接不接得了活：它的 Mac 睡着、关了是 `asleep`，起不来是 `down`。
+  /// 停下的那一停归谁不随它变（等他的不会因为 Mac 合盖就不等了）；只管一问来得及不来得及由 Cue 答（`answers`）、新停下的有没有人接着管（`CueStore.push`）。
+  public enum Shift: Equatable, Sendable { case on, asleep, down }
+
   public var name: String
   public var left: [CueLeft]
   public var tiers: [String: CueTier]
   /// 他叫停过的活，按会话列着开活的那句（`Mark.stopped`）。
   public var stops: [String: Set<UUID?>]
+  /// 值班的那台 Mac
+  public var host: String?
+  public var shift: Shift
 
-  public init(name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Set<UUID?>] = [:]) {
+  public init(
+    name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Set<UUID?>] = [:], host: String? = nil, shift: Shift = .on
+  ) {
     self.name = name
     self.left = left
     self.tiers = tiers
     self.stops = stops
+    self.host = host
+    self.shift = shift
   }
 
   public func tier(of session: SessionState) -> CueTier { CueTier.of(session, chosen: tiers) }
@@ -136,6 +148,17 @@ public struct CueDuty: Equatable, Sendable {
 
   /// 停在他手里：Cue 记下留给他的，或本来就归他的。
   public func leftToYou(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } || stopsWithYou(session) }
+
+  /// 它问的那一句由 Cue 答：归 Cue、没留给他，Cue 也来得及答。Cue 的 Mac 睡着时，同一台上的会话跟它一起睡、一起醒，照样等它；
+  /// 别的 Mac 上的还在跑着等，归他。
+  func answers(_ session: SessionState) -> Bool {
+    let inTime = switch shift {
+    case .on: true
+    case .asleep: session.hostID == host
+    case .down: false
+    }
+    return inTime && covers(session) && !leftToYou(session)
+  }
 
   /// 怎么停都不会在他手里的：交给了 Cue，没留给他，他也没叫停过。列「等你」时按它先排掉，其余照 `leftToYou` 认。
   var neverYours: [String] {

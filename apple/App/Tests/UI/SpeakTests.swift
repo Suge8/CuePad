@@ -125,7 +125,7 @@ struct SpeakTests {
 
         try backdate(message, by: Speech.sendLimit + 1)
         #expect(try await presence().isUnconfirmed)
-        #expect(try await store.cueDuty() != nil)
+        #expect(try await store.cueDuty()?.shift == .on)
 
         try await store.recordMacPresence(host: "mac-cue") { false }
         #expect(try await presence() == .asleep)
@@ -133,7 +133,7 @@ struct SpeakTests {
         let snapshot = CueNow(digest, at: .always(at: late), local: .init(waiting: nil, here: nil))
         #expect(snapshot.isLive)
         #expect(!snapshot.hasConfirmedActivity)
-        #expect(try await store.cueDuty() == nil)
+        #expect(try await store.cueDuty()?.shift == .asleep)
         #expect(try await presence(reachable: false) == .sending(.sending))
 
         try await store.recordMacPresence(host: "mac-cue", bootID: boot) { true }

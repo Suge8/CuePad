@@ -41,8 +41,11 @@ extension CueStore {
   public func cueState() throws -> CueState? { try find(CueState.self, CueState.recordID).map { try runtimeProjection($0) } }
 
   public func cueDuty() throws -> CueDuty? {
-    guard let profile = try cueProfile(), let host = profile.activeHost, profile.onDuty(try cueState(), hostOnline: try macOnline(host)) else { return nil }
-    return try cueAssignment()
+    guard let host = try cueProfile()?.activeHost else { return nil }
+    var duty = try cueAssignment()
+    duty.host = host
+    duty.shift = try cueState()?.state == .known(.error) ? .down : macOnline(host) ? .on : .asleep
+    return duty
   }
 
   public func cueAssignment() throws -> CueDuty {

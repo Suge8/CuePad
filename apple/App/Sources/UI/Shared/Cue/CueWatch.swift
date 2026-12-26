@@ -8,11 +8,13 @@ final class CueWatch {
     private(set) var presence = CuePresence.derive(.empty, at: .always())
     private(set) var canHear = false
     private(set) var sending = false
-    private(set) var now = CueNow.empty { didSet { tally = now.tally } }
-    /// `now` 里的那几个数，单记一份：别的会话每走一步 `now` 都变（各行的起始时刻），只看数的地方读这份，不跟着重算（整张 Cue 页也看它：`face`）。
+    private(set) var now = CueNow.empty { didSet { (tally, steady) = (now.tally, transition?.beat ?? now.beat) } }
+    /// `now` 里的那几个数、那一拍，各单记一份：别的会话每走一步 `now` 都变（各行的起始时刻），只看这两样的地方不跟着重算（整张 Cue 页也看数：`face`）。
     private(set) var tally = CueNow.empty.tally
+    /// 接力的光还在路上时停在出发那一拍（`transition`）。
+    private var steady = CueNow.empty.beat
     private(set) var wake: Wake?
-    private var transition: Transition?
+    private var transition: Transition? { didSet { steady = transition?.beat ?? now.beat } }
     private(set) var unread = 0
     private(set) var hostID: String?
     private(set) var hostName: String?
@@ -28,13 +30,16 @@ final class CueWatch {
     var showsMemory = false
     var showsSchedules = false
     private var settled = false
-    /// 这一趟定下的那面；不在看时是点名要看的（`turn`），没有就是 nil
-    private var held: CueFace?
-    /// 人正停在 Cue 页（`CueViewing.visiting`）
-    private(set) var visiting = false
-    /// 来的时候没有等你的，来了他也还没动过：追赶同步这时才带回来的，Cue 举起来。眼前新冒出来的不算，见到就作罢。
-    private var mayRaise = false
+    private var stand = Visit.away(asked: nil)
     private let launching: Launching
+
+    /// 他此刻在不在看 Cue 页（`CueViewing.visiting`）、看哪面。
+    private enum Visit {
+        /// 不在看。asked：点名要看哪面（`turn`），下一次来就是它
+        case away(asked: CueFace?)
+        /// 正看着这面。raises：来的时候没有等你的，他也还没动过，追赶同步这时才带回来的就举起来；眼前新冒出来的不算，见到就作罢
+        case here(CueFace, raises: Bool)
+    }
 
     init(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local, launching: Launching) {
         self.launching = launching
@@ -45,33 +50,38 @@ final class CueWatch {
     var arriving: CueFace { DebugHooks.cueFace ?? (tally.needsYou > 0 && settled && !launching.contains(.cue) ? .hold : .talk) }
 
     /// 不在看时按此刻的情形备着，回来时已经画好；来了就定住，不随等你的件数、Cue 开口自己换：正看着的东西不该在手底下变。
-    /// 只有不在眼前时发生、来了才同步到的补一下（`mayRaise`）。
-    var face: CueFace { held ?? arriving }
+    /// 只有不在眼前时发生、来了才同步到的补一下（`Visit.here`）。
+    var face: CueFace {
+        switch stand {
+        case .away(let asked): asked ?? arriving
+        case .here(let face, _): face
+        }
+    }
+
+    var visiting: Bool { if case .here = stand { true } else { false } }
 
     /// 来了、走了。
     func visit(_ on: Bool) {
-        guard on != visiting else { return }
-        visiting = on
-        mayRaise = on && held == nil && tally.needsYou == 0
-        held = on ? face : nil
+        switch stand {
+        case .away(let asked) where on: stand = .here(asked ?? arriving, raises: asked == nil && tally.needsYou == 0)
+        case .here where !on: stand = .away(asked: nil)
+        default: break
+        }
     }
 
     /// 他换一面、点开它的通知、打给它：不在看时也记着，下一次来看的就是它。
-    func turn(to face: CueFace) {
-        held = face
-        stay()
-    }
+    func turn(to face: CueFace) { stand = visiting ? .here(face, raises: false) : .away(asked: face) }
 
     /// 他对它说了一句：正看着就去对话里。不在看时不用记，那句有着落之前来都先看对话（`arriving`）。
     func spokenTo() { if visiting { turn(to: .talk) } }
 
     /// 他在看眼前这面了（滚了、往回翻、打字、读满了一会儿）：不再替他换。
-    func stay() { mayRaise = false }
+    func stay() { if case .here(let face, true) = stand { stand = .here(face, raises: false) } }
 
-    var beat: CueBeat {
-        if let transition, transition.until > .now { return transition.beat }
-        return now.beat.composing(!draft.isEmpty(accepting: .files))
-    }
+    var beat: CueBeat { transition == nil ? steady.composing(!draft.isEmpty(accepting: .files)) : steady }
+
+    /// 不经 `beat`：它还看草稿，打一个字就变一次
+    var asleep: Bool { steady == .away }
 
     private struct Transition {
         let beat: CueBeat
@@ -132,7 +142,7 @@ final class CueWatch {
         if !next.same(as: now) { show(next) }
         unread = digest.unread
         settled = digest.settled
-        if mayRaise, tally.needsYou > 0 {
+        if case .here(_, true) = stand, tally.needsYou > 0 {
             let hosts = digest.tally.waiting.map(\.session.hostID) + digest.tally.replies.map(\.session.hostID)
             if !hosts.contains(where: { catchingUp($0) }) { stay() } else if arriving == .hold { turn(to: .hold) }
         }

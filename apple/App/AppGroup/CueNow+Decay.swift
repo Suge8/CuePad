@@ -1,14 +1,16 @@
 import Foundation
 
 nonisolated extension CueNow {
+    /// 没有新推送时到点怎么变：在跑的那几件到在线记录过期时改成未确认。等你的不随它变，
+    /// 换掉等你那几行的（`first`、`replaceFirst`、`Change.replace`、`Change.remove`）只有旧版 Mac 还发，这里照样解得出。
     struct Decay: Codable, Hashable, Sendable {
         var at: Date
         var tally: Tally
         var advancing: Int
         var subagents: Int?
         var items: [Change]
-        var first: Wait?
-        var replaceFirst: Bool
+        var first: Wait? = nil
+        var replaceFirst = false
         var agentCount: Int? = nil
 
         enum CodingKeys: String, CodingKey { case at = "t", tally = "c", advancing = "a", subagents = "s", items = "i", first = "f", replaceFirst = "r", agentCount = "g" }

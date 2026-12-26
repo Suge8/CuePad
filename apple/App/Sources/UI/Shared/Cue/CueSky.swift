@@ -28,13 +28,13 @@ struct CueSky: View {
             let sky = Sky(size, floor: ground == .page ? Sky.floor + inset.bottom : Self.windowFloor - CuePanel.float, period: CueSky.period(dark: palette.dark))
             ZStack(alignment: .topLeading) {
                 switch ground {
-                case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size) { CueOpening.shared.drewSky() }
+                case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size, clouds: sky.perch) { CueOpening.shared.drewSky() }
                 case .drawer:
                     // 与窗口那张对着同一个右下角：抽屉自己四边各让了一截（`CuePanel.float`）
                     WindowSky(window: CGSize(width: size.width + 2 * CuePanel.float, height: size.height + 2 * CuePanel.float)).offset(x: -CuePanel.float, y: -CuePanel.float)
                 case .window: EmptyView()
                 }
-                if cue.beat == .away, ground != .window { palette.backdrop }
+                if cue.asleep, ground != .window { palette.backdrop }
                 figure(sky)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -65,12 +65,15 @@ struct CueSky: View {
 extension CueSky {
     /// 页底到云面（Cue 脚下）的距离、Cue 的取景顶到云面的高：欢迎页的字排在这之上。
     static var reach: CGFloat { Sky.floor + side * feet }
+    /// 页底到 Cue 的头顶：它顶着的那一摞（`CueHold`）的下沿搁在这。只分醒着、睡着两处：醒着时换一拍头顶差不了几点，不跟着上下挪。
+    static func crown(asleep: Bool) -> CGFloat { Sky.floor + side * (feet - tier.crown(asleep ? .away : .waiting)) - sink }
     /// 宽屏窗口里云面离窗底多高：右栏四边让出的那一截加上手机上的那一截，两处 Cue 离回复框一样远。
     static let windowFloor = Sky.floor + CuePanel.float
 
     private static let side = CueAvatar.Size.stage.side
     /// 脚踩的线在取景里的高度（占边长）：脚落在云面上
-    private static let feet = CueLine.Tier(side: side).ground
+    private static let feet = tier.ground
+    private static let tier = CueLine.Tier(side: side)
     /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的网点上
     private static let sink: CGFloat = 6
 

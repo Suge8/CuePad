@@ -147,6 +147,12 @@ nonisolated enum CueLine {
         /// 脚踩的线在取景里的高度（占边长）：把全身像的脚摆到云面、字顶上
         var ground: CGFloat { (CueLine.ground - view.minY) / view.height }
 
+        /// 这一拍静止时头顶在取景里的高度（占边长，连描线与贴边）：顶在它头上的东西搁在这
+        func crown(_ beat: CueBeat) -> CGFloat {
+            let still = CueLine.still(of: beat), top = CueLine.cardCorners.points.map { CueLine.canvas($0, still).y }.min()!
+            return (top - width / 2 - casing - view.minY) / view.height
+        }
+
         /// 小的两档常驻动作只放刚体变换与眨眼：腿、眉、环都不烘路径，伸缩靠缩放
         var rigid: Bool { self == .small || self == .tiny }
 

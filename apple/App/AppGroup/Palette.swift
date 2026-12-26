@@ -3,8 +3,8 @@ import SwiftUI
 struct Palette {
     let dark: Bool
     let highContrast: Bool
-    /// 字直接写在 Cue 页的天上（`onSky`）：底下不是纸而是一张花的图，墨照增强对比度那一套（淡墨没那么淡、带色的字更亮），
-    /// 只有签名色另取：它是蓝的，暗的天也是蓝的、紫的。
+    /// 字直接写在 Cue 页的天上（`onSky`）：底下不是纸而是一张花的图，带色的字照增强对比度那一套（更亮），
+    /// 墨与签名色另取：签名色是蓝的，暗的天也是蓝的、紫的。
     let onSky: Bool
     /// 字压在糊开的天色上（`afloat`）：底下是中间调的颜色，不是白纸，淡墨照增强对比度那一套才够 4.5:1；别的颜色不动。
     let afloat: Bool
@@ -44,9 +44,19 @@ struct Palette {
     var inkWell: Color { desk.opacity(dark ? 0.78 : 0.3) }
 
 
-    var ink: Color { dark ? Color(hex: 0xEDEDF0) : Color(hex: 0x141416) }
-    var ink2: Color { ink.opacity(firm ? 0.9 : 0.78) }
-    var ink3: Color { ink.opacity(firm ? 0.75 : (dark ? 0.6 : 0.64)) }
+    /// 天上只有一档墨，实色：淡墨是透的，底下的蓝与描的那圈边一起透上来，细笔画没有一处是纯白，读成紫的。深浅由字号与粗细分
+    var ink: Color {
+        if onSky, dark { return .white }
+        return dark ? Color(hex: 0xEDEDF0) : Color(hex: 0x141416)
+    }
+    var ink2: Color {
+        if onSky { return ink }
+        return ink.opacity(firm ? 0.9 : 0.78)
+    }
+    var ink3: Color {
+        if onSky { return ink }
+        return ink.opacity(firm ? 0.75 : (dark ? 0.6 : 0.64))
+    }
     private var firm: Bool { highContrast || afloat }
     var hair: Color { ink.opacity(highContrast ? 0.3 : (dark ? 0.09 : 0.07)) }
     var fill: Color { ink.opacity(fillAmount) }
@@ -151,8 +161,7 @@ struct Palette {
     func thinkingInk(_ energy: Double) -> Color { dark ? thinking(energy).mix(with: .white, by: 0.4) : thinking(energy) }
     /// 写在这一段天上的字（`onSky`）用哪一套墨、沿字形描的那一圈边是什么色、多宽（点）。边只托字、不抢字：同这段天的主色一个色相、比它深，在天上不显。
     /// 暗的天（白天的蓝、夜里）用夜里那一套浅墨，边一个点宽，压到云上字还是字；清晨的天是亮的，用白天那一套深墨，边是白。
-    /// 傍晚也是浅墨，可它的天从紫一路亮到粉、橙，边到哪都看得见：深紫红、一个点宽时把字吃粗了、锯齿明显，像描了边的贴纸字；所以收到半个点、颜色只比天深一档。
-    /// 跟着图走，换图时对一遍。
+    /// 傍晚也是浅墨，可它的天从紫一路亮到粉、橙，边到哪都看得见：所以收到半个点、颜色只比天深一档。
     func skyInk(_ period: SkyPeriod) -> (scheme: ColorScheme, edge: Color, width: CGFloat) {
         switch period {
         case .day: (.dark, Color(hex: 0x0000AA), 1)

@@ -32,6 +32,13 @@ extension ShownWindow {
         Self.elements(in: window).first { $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button) }
     }
 
+    /// 屏上的文字输入框。
+    func field() -> UITextView? { Self.field(in: window) }
+
+    private static func field(in view: UIView) -> UITextView? {
+        (view as? UITextView).flatMap { $0.isEditable ? $0 : nil } ?? view.subviews.lazy.compactMap(field).first
+    }
+
     /// 眼前那一页滚到底。
     func scrollToBottom() throws {
         var view = window.hitTest(CGPoint(x: window.bounds.midX, y: window.bounds.midY), with: nil)
