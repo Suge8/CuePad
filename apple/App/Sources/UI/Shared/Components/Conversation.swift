@@ -33,7 +33,7 @@ struct Conversation: View, Equatable {
                 Label("正在从 Mac 取对话…", icon: .fetching).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity)
             }
             if all.allSatisfy(\.role.isOutgoing), let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
-            ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: \.arrivesLate) { items in
+            ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: \.arrivesLate) { [highlight] items in
                 ChatSegment(
                     items: Array(items), session: session, highlight: highlight, newest: newest, notes: notes, swapsInPlace: swapsInPlace, opened: $opened
                 ) { rounds.bar(under: $0, resting: resting, last: last) }

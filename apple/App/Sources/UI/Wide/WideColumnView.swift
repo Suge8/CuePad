@@ -15,7 +15,6 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
     var rounds = (leading: false, trailing: false)
     var arrival: WideColumnSlide.Arrival?
     @ViewBuilder let content: Content
-    @Environment(\.self) private var environment
     @Environment(Workspace.self) private var workspace
     @Environment(PanelHost.self) private var panels
 
@@ -38,6 +37,7 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WideColumnView, context: Context) {
+        let environment = context.environment
         if slot == nil, view.slot != nil, view.holdsFocus { Task { [focus] in focus.focus(.pane(.main)) } }
         view.slot = slot
         view.host.panels = panels
