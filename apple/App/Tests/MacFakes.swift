@@ -185,24 +185,22 @@ extension FakeExtension {
     }
 }
 
-/// 查一次就下好一版（同 Sparkle 自动下载：开始下、下好后的 `willInstallUpdateOnQuit`）；装了记一次数。
+/// 查一次就下好一版（同开着自动更新时的 Sparkle）；装了记一次数。
 final class FakeUpdater: AppUpdater {
     weak var events: UpdaterEvents?
-    var automaticallyChecksForUpdates = true
-    var checking: Bool { false }
+    var automatic = true
     private(set) var installs = 0
     static let version = AppVersion(short: "2026.11.25", build: "2611250930")
 
-    func checkInBackground() {
-        events?.checked(.found(Self.version))
-        events?.downloading(Self.version, preparing: false)
-        events?.ready(Self.version) { [weak self] in
-            let install: () -> Void = { self?.installs += 1 }
-            if self?.events?.relaunching(Self.version, install: install) != true { install() }
-        }
+    func check(early: Bool) {
+        events?.checking()
+        events?.downloading(Self.version, fraction: nil)
+        events?.ready(Self.version)
     }
 
-    func showUpdate() {}
+    func install() {
+        if events?.relaunching(Self.version) == true { installs += 1 }
+    }
 }
 
 final class RecordingCueNotifier: CueNotifying {

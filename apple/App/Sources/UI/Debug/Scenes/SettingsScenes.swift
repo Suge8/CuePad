@@ -46,7 +46,7 @@ extension DebugSceneEntry {
                 services.bridge.attach(Session.demo(sessionID: name, agent: .claudeCode, cwd: URL(filePath: "/"), state: .thinking), via: DebugScene.mute)
             }
         }
-        services.updates.checkInBackground()
+        services.updates.check()
         if DebugScene.args.update == "waiting" { services.updates.act() }
     }
     #endif

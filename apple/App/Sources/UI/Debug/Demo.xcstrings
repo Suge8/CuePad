@@ -241,6 +241,22 @@
         }
       }
     },
+    "- 设置里的几组不再各套一张卡\n- 重启更新一次就到最新的一版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- Settings groups no longer sit in cards of their own\n- “Restart to update” always lands on the newest version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 设置里的几组不再各套一张卡\n- 重启更新一次就到最新的一版"
+          }
+        }
+      }
+    },
     "---\nname: release\ndescription: 发布新版本\n---\n\n打 tag，推送，等 CI 绿。" : {
       "localizations" : {
         "en" : {

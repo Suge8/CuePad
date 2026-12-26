@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// 设置页顶上的 Cue：这一页的主角。大头像放在页面底上（不垫圆底）、能改的名字、开关；名字下一句是它在哪台 Mac 上运行，
-/// 没开成、被挡住时换成原因。
+/// 没开成、被挡住时换成原因。宽处头像占标题那一列，名字与下面各组的行同一条左缘。
 struct CueHero: View {
     let model: CueSettingsModel
-    let wide: Bool
     @Environment(AppServices.self) private var services
+    @Environment(\.settingsTitlesAside) private var aside
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -21,8 +21,9 @@ struct CueHero: View {
         #endif
         let blocked = settings.gate(services).waitingReason ?? noHost
         let note = model.failure ?? (model.isOn ? nil : blocked)
-        HStack(spacing: Spacing.block) {
-            CueAvatar(beat, size: wide ? .heroLarge : .hero, plate: false)
+        HStack(spacing: aside ? SettingsLayout.columnGap : Spacing.block) {
+            CueAvatar(beat, size: aside ? .heroLarge : .hero, plate: false)
+                .frame(width: aside ? SettingsLayout.titles : nil, alignment: .leading)
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 CueNameField(model: model)
                     .font(Typography.cueName)
