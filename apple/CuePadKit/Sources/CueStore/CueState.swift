@@ -94,14 +94,14 @@ public struct CueLeft: StoredJSON, Hashable, Sendable {
     self.since = since
   }
 
-  /// 这条会话此刻的那一停（`SessionState.leftSince`）。
+  /// 这条会话此刻的那一停。
   public init(stopOf session: SessionState) {
-    self.init(sessionID: session.sessionID, since: session.leftSince)
+    self.init(sessionID: session.sessionID, since: session.stateSince)
   }
 
-  /// 那一停还是这一停（`SessionState.leftSince`）：Cue 改名单（`putLeft` 清掉不再成立的）、收尾替他留下（`leaveUnattended`）都按它认。
+  /// 那一停还是这一停：Cue 改名单（`putLeft` 清掉不再成立的）、收尾替他留下（`leaveUnattended`）都按它认。
   public func holds(for session: SessionState) -> Bool {
-    session.sessionID == sessionID && session.leftSince.stored == since.stored
+    session.sessionID == sessionID && session.stateSince.stored == since.stored
   }
 }
 
@@ -144,7 +144,7 @@ public struct CueDuty: Equatable, Sendable {
   }
 
   /// 它手上的活他叫停过，之后没人再对它说话。
-  public func stoppedByYou(_ session: SessionState) -> Bool { stops[session.sessionID]?.contains(session.work?.delivery) == true }
+  public func stoppedByYou(_ session: SessionState) -> Bool { stops[session.sessionID]?.contains(session.turnOpener?.delivery) == true }
 
   /// 停在他手里：Cue 记下留给他的，或本来就归他的。
   public func leftToYou(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } || stopsWithYou(session) }
@@ -166,10 +166,10 @@ public struct CueDuty: Equatable, Sendable {
     return tiers.filter { $0.value != .yours && !held.contains($0.key) }.map(\.key)
   }
 
-  /// 归他的停下了；歇下的要等回答读到。
+  /// 归他的停下了；歇下的要等回答读到，替叫它来的那条做完的不算。
   func stopsWithYou(_ session: SessionState) -> Bool {
     guard let stop = session.state.known, SessionState.leftStops.contains(stop), !covers(session) else { return false }
-    return stop != .settled || session.yourStop.answered
+    return stop != .settled || (session.answered && !session.servesCaller)
   }
 }
 

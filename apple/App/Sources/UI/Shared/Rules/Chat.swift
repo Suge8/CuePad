@@ -29,13 +29,13 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     var previews: [PreviewItem] = []
     var question: String?
     var fromCue = false
-    /// 别的会话问的（`cuepad ask`）：气泡上标出是谁问的，点过去。
-    var asked: ChatAsked?
+    /// 叫它来帮忙的那条会话说的（`cuepad call`）：气泡上标出是哪一条，点过去。
+    var caller: ChatCaller?
     /// 你说的这句在途时已经作为请求（`outgoing`）摆在对话里：落库后换成的这一条接在同一处，不再淡入一遍；还在飞的话按请求的编号接着认领（`SendFlight`）。
     var replaces: UUID?
 
-    /// 你自己说的：Cue 代发的、别的会话问的不算
-    var isMine: Bool { role.speaker == .you && !fromCue && asked == nil }
+    /// 你自己说的：Cue 代发的、叫它来的会话说的不算
+    var isMine: Bool { role.speaker == .you && !fromCue && caller == nil }
 
     /// 到的时候等上面让开、再在终位淡入（`AnyTransition.arrival`）：别处发来的一句、一轮被停下的那行字。
     var arrivesLate: Bool {
@@ -47,22 +47,22 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     }
 }
 
-nonisolated struct ChatAsked: Equatable, Sendable {
+nonisolated struct ChatCaller: Equatable, Sendable {
     let session: String
     let name: String
 
     init?(_ origin: DeliveryOrigin?, names: [String: String]) {
-        guard let session = origin?.asker else { return nil }
+        guard let session = origin?.caller else { return nil }
         self.session = session
         name = names[session] ?? String(session.prefix(8))
     }
 }
 
 private nonisolated extension ChatEntry {
-    static func outgoing(_ request: DeliveryRequest, askers: [String: String]) -> ChatEntry {
+    static func outgoing(_ request: DeliveryRequest, callers: [String: String]) -> ChatEntry {
         ChatEntry(
             id: request.id, role: .outgoing(request), text: request.content, took: nil, fromCue: request.isFromCue,
-            asked: ChatAsked(request.origin?.known, names: askers))
+            caller: ChatCaller(request.origin?.known, names: callers))
     }
 }
 
@@ -94,10 +94,10 @@ private nonisolated enum Timed {
 }
 
 nonisolated enum Chat {
-    /// `origins`：你的话里不是他说的那几句是谁说的（`CueStore.deliveryOrigins`）；`askers`：问话的会话叫什么。
+    /// `origins`：你的话里不是他说的那几句是谁说的（`CueStore.deliveryOrigins`）；`callers`：叫它来的会话叫什么。
     static func entries(
         _ messages: [ChatMessage], previews: [PreviewItem], deliveries: [DeliveryRequest], outgoing: [DeliveryRequest], origins: [UUID: DeliveryOrigin],
-        askers: [String: String], calls: [HelperCall] = [], at moment: Speech.Moment
+        callers: [String: String], calls: [HelperCall] = [], at moment: Speech.Moment
     ) -> [ChatEntry] {
         let tail = outgoing.firstIndex { Speech.trip($0, at: moment).failure == nil } ?? outgoing.endIndex
         let answers = messages.filter { $0.role == .known(.answer) }.map { (at: $0.at, key: $0.id.uuidString, item: Timed.answer($0)) }
@@ -119,7 +119,7 @@ nonisolated enum Chat {
                     entries.append(ChatEntry(id: first.id, role: .preview, text: first.title, took: nil, previews: batch))
                     waiting.removeFirst(batch.count)
                 case .stranded(let request):
-                    entries.append(.outgoing(request, askers: askers))
+                    entries.append(.outgoing(request, callers: callers))
                     waiting.removeFirst()
                 }
             }
@@ -130,11 +130,11 @@ nonisolated enum Chat {
             let origin = message.origin(origins)
             entries.append(ChatEntry(
                 id: message.id, role: role, text: message.text, took: took(message), tools: message.storedTools,
-                fromCue: origin == .cue, asked: ChatAsked(origin, names: askers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
+                fromCue: origin == .cue, caller: ChatCaller(origin, names: callers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
             if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked, took: nil) } }
         }
         place(before: nil)
-        entries += outgoing[tail...].map { .outgoing($0, askers: askers) }
+        entries += outgoing[tail...].map { .outgoing($0, callers: callers) }
         return entries
     }
 

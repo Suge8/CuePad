@@ -20,7 +20,7 @@ nonisolated extension CueNow {
         }
         let host = digest.hostName ?? MacAgents.unnamed
         let agentCount = runtime.agentCount
-        let finished = digest.tally.replies.map(\.session.yourStop.since) + digest.done.compactMap(\.task.completedAt)
+        let finished = digest.tally.replies.map(\.session.stateSince) + digest.done.compactMap(\.task.completedAt)
         self.init(
             name: digest.name, cue: Self.brain(presence, digest: digest, local: local, at: moment.now),
             tally: runtime.tally, advancing: runtime.advancing, subagents: runtime.subagents, items: items,
@@ -37,7 +37,7 @@ nonisolated extension CueNow {
             item.since = work.began ?? item.since
             return item
         }
-        let asked = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.name), since: $0.session.yourStop.since, subagents: 0) }
+        let asked = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.name), since: $0.session.stateSince, subagents: 0) }
         return (asked + started).max { $0.since < $1.since }
     }
 
@@ -66,7 +66,7 @@ nonisolated extension CueNow {
     static func row(_ work: CueTally.WaitingWork) -> Item {
         let session = work.sessions[0]
         return Item(
-            id: "wait/\(work.id.uuidString)", kind: work.asking.isEmpty ? .reply : .asks, name: title(work.name), since: session.yourStop.since, subagents: 0,
+            id: "wait/\(work.id.uuidString)", kind: work.asking.isEmpty ? .reply : .asks, name: title(work.name), since: session.stateSince, subagents: 0,
             stop: stop(of: session))
     }
 

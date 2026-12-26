@@ -93,7 +93,7 @@ struct RealCallTests {
         let answer = try #require(try await rig.replies(of: caller).last)
         #expect(!answer.contains("HALF-WAY"), "\(answer)")
         let call = try #require(try await rig.store.calls(by: caller).first)
-        #expect(call.answer.stage == .answered && call.answer.reply == "FOUND-BOTH", "\(call.answer)")
+        #expect(call.stage == .answered && call.reply == "FOUND-BOTH", "\(call.stage) \(call.reply)")
     }
 
     /// 停的时候帮手在哪一步：还没开出来、正说着话、在跑工具。
@@ -113,7 +113,7 @@ struct RealCallTests {
 
         Workspace(services: rig.services).send("FIRST @Pi 看一遍", to: AgentTarget(session: caller))
         switch moment {
-        case .opening: try await eventually("叫了") { try await rig.store.deliveryRequests().contains { $0.asker == caller } }
+        case .opening: try await eventually("叫了") { try await rig.store.deliveryRequests().contains { $0.caller == caller } }
         case .speaking: try await eventually("说到一半") { rig.bridge.slots.contains { $0.draft?.text.contains("HALF-WAY") == true } }
         case .running:
             try await eventually("叫来的在做") { try await rig.store.helpers(of: caller).first?.state == .known(.tool) }
@@ -127,7 +127,7 @@ struct RealCallTests {
         try await eventually("两条都停下，叫的那一次写着被中断") {
             let states = try await [rig.store.sessionState(caller)?.state] + rig.store.helpers(of: caller).map(\.state)
             let call = try await rig.store.calls(by: caller).first
-            return states.allSatisfy { $0 == .known(.settled) } && call?.answer.stage == .interrupted
+            return states.allSatisfy { $0 == .known(.settled) } && call?.stage == .interrupted
         }
         try await Task.sleep(for: .seconds(1))
         #expect(try await rig.store.helpers(of: caller).allSatisfy { $0.state == .known(.settled) }, "停下之后又做起来了")
@@ -135,10 +135,10 @@ struct RealCallTests {
         guard let helper = try await rig.store.helpers(of: caller).first else { return }
         Workspace(services: rig.services).send("OTHER 你是什么模型", to: AgentTarget(session: helper.sessionID))
         try await eventually("另聊答完") { try await rig.replies(of: helper.sessionID).last == "UNRELATED" }
-        #expect(try await rig.store.calls(by: caller).first?.answer.stage == .interrupted, "把另聊的当成了那一次的回答")
+        #expect(try await rig.store.calls(by: caller).first?.stage == .interrupted, "把另聊的当成了那一次的回答")
         try await rig.store.completeTask(try #require(try await rig.store.sessionOwners([caller])[caller]).task.id)
         try await eventually("休眠") { try await rig.store.sessionState(helper.sessionID)?.state == .known(.ended) }
-        #expect(try await rig.store.calls(by: caller).first?.answer.stage == .interrupted)
+        #expect(try await rig.store.calls(by: caller).first?.stage == .interrupted)
     }
 
     @Test func 他刚对帮手说了一句就停下叫人的_他那句照做() async throws {
@@ -154,7 +154,7 @@ struct RealCallTests {
         _ = try await rig.store.requestDelivery("ALSO 别管那个了，讲讲重试", to: helper.target, on: helper.hostID)
         try await stop(caller, rig)
         try await eventually("他那句答完") { try await rig.replies(of: helper.sessionID).last == "FOUND-ALSO" }
-        #expect(try await rig.store.calls(by: caller).first?.answer.stage == .interrupted)
+        #expect(try await rig.store.calls(by: caller).first?.stage == .interrupted)
     }
 
     private func stop(_ session: String, _ rig: HistoryRulesTests.Rig) async throws {

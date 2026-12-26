@@ -9,8 +9,6 @@ extension CueStore {
       var record = SessionState(content, over: nil, hostID: hostID, bootID: bootID, at: now)
       let stored = try sessionState(sessionID)
       let previous = stored?.state.known
-      let owner = try turnOwner(of: content, stored: stored)
-      if case .set(let opener) = owner { record.turnOpener = opener } else { record.turnOpener = nil }
       record.catalogID = catalog?.id
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       let assignments = SessionState.columns.names.dropFirst()
@@ -27,10 +25,7 @@ extension CueStore {
             WHEN piSessionStates.notify IS NOT NULL AND piSessionStates.state = excluded.state THEN piSessionStates.notify
           END
         """, record.bindings)
-      if owner == .set(nil) {
-        try db.run("UPDATE piSessionStates SET turnDelivery = NULL, turnByCue = NULL WHERE id = ?", [record.id])
-      }
-      // 推不推看写进去之后的这一行：这一轮是谁开的（`askedBy`）要连同库里留着的开轮投送一起认（`turnDelivery` 缺省时沿用旧值）
+      // 推不推看写进去之后的这一行：这一轮是谁开的（`servesCaller`）要连同库里留着的开轮投送一起认（`turnDelivery` 缺省时沿用旧值）
       if let notify, var event = try find(SessionState.self, record.id) {
         event.runtimeUntil = now
         if let push = try push(notify, event) {
@@ -58,7 +53,7 @@ extension CueStore {
     }
   }
 
-  /// 与进程退出那一笔（`loseSessionState`）谁先写进库说不准：手上还有一轮的先照样收成被打断、再记结束，发问的同伴读到的都是被打断。
+  /// 与进程退出那一笔（`loseSessionState`）谁先写进库说不准：手上还有一轮的先照样收成被打断、再记结束，叫它来的那次记下的都是被打断。
   func endSessionState(host: String, sessionID: String, bootID: String?, at now: Date, confirming requests: Set<UUID>) throws {
     try write {
       if let running = try sessionState(sessionID) { try close([running], boot: bootID, at: now) }
@@ -66,7 +61,7 @@ extension CueStore {
       try db.run(
         "UPDATE piSessionStates SET state = ?, bootID = ?, \(Self.cleared), stateSince = ?, modifiedAt = ? WHERE id = ? AND state != ?",
         [WorkState.ended.rawValue, bootID, now, stamp, SessionState.recordID(sessionID: sessionID), WorkState.ended.rawValue])
-      if let stored { try turnLost(from: stored) }
+      try concludeCall(of: sessionID, after: stored)
       try settleHelpers(of: sessionID)
       try db.run("DELETE FROM piProcesses WHERE sessionID = ?", [sessionID])
       try db.run("""
@@ -134,7 +129,7 @@ extension CueStore {
         bootID = ?2, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?3
       WHERE \(WorkState.outsideSQL(WorkState.closed)) AND sessionID IN (SELECT value FROM json_each(?5))
       """, [now, boot, stamp, holding, JSONColumn.encode(sessions.map(\.sessionID).sorted())])
-    for stored in sessions { try turnLost(from: stored) }
+    for stored in sessions { try concludeCall(of: stored.sessionID, after: stored) }
   }
 
   private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, subagents = NULL, failure = NULL"

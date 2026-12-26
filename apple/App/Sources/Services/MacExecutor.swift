@@ -101,11 +101,8 @@ final class MacExecutor {
     }
 
 
-    /// 别的会话问的话不叫醒在休眠的会话（`cuepad ask` 只问空闲、没休眠的，歇着而进程已退的照样起来答；在跑、在等回答的由桥拒，`SendPolicy.peer`）。
     private func deliver(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws -> DeliveryOutcome {
-        let ref = try sessionID(of: request.target)
-        let asleep = if case .session? = request.origin?.known { try await store.sessionState(ref)?.state == .known(.ended) } else { false }
-        let (_, id, resumed) = try await connect(request.target, access: asleep ? .existingOnly : access)
+        let (_, id, resumed) = try await connect(request.target, access: access)
         await bridge.alignTitle(of: id, store: store)
         guard let session = bridge.session(id: id) else { throw BridgeError.unknownSession(id) }
         do {
@@ -118,8 +115,7 @@ final class MacExecutor {
     }
 
     private func send(_ content: String, of request: DeliveryRequest, to session: CueBridge.Session) async throws -> DeliveryOutcome {
-        var outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, from: try await sender(of: request, to: session.sessionID), brief: brief)
-        if request.isFromCue { outgoing.cueOver = try await store.cueTakesOver(session.sessionID, reported: bridge.session(id: session.id)?.turnOpener) }
+        let outgoing = try DeliveryMessage.make(content, request: request, session: session, files: store.files, from: try await sender(of: request, to: session.sessionID), brief: brief)
         guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
         try Task.checkCancellation()
         do { try await bridge.send(outgoing, to: session.id) }
@@ -140,12 +136,8 @@ final class MacExecutor {
     }
 
     private func sender(of request: DeliveryRequest, to session: String) async throws -> DeliveryMessage.Sender {
-        let name = try await store.askerName(of: request) ?? ""
-        switch request.origin?.known {
-        case .session: return .peer(name)
-        case .call: return .caller(name)
-        case .cue, nil: return .user(calls: try await store.sessionState(session)?.calledBy == nil)
-        }
+        guard let caller = request.caller else { return .user(calls: try await store.sessionState(session)?.calledBy == nil) }
+        return .caller(try await store.sessionNames([caller])[caller] ?? caller)
     }
 
     private func record(_ content: String, of request: DeliveryRequest, to target: SendTarget) async {
@@ -205,7 +197,7 @@ final class MacExecutor {
     private func startSession(_ request: DeliveryRequest) async throws -> DeliveryOutcome {
         guard let launch = request.launch else { throw SendError.unsupportedMode(request.mode.rawValue) }
         // 叫来帮忙的开在叫它的那条的文件夹里：那条可能在项目的另一个检出里干活
-        let beside = request.asker.flatMap { bridge.session(sessionID: $0)?.cwd }
+        let beside = request.caller.flatMap { bridge.session(sessionID: $0)?.cwd }
         let directory = if let beside { beside } else { try await workspace(of: launch.project) }
         try requireDirectory(directory)
         let clock = ContinuousClock(), began = clock.now

@@ -182,12 +182,12 @@ private struct ChatSegment: View, Equatable {
         case .trace: EmptyView()
         case .user:
             UserBubble(
-                stored: entry.text, look: .session, highlighted: entry.id == highlight, fromCue: entry.fromCue, asked: entry.asked, fadesIn: entry.arrivesLate,
+                stored: entry.text, look: .session, highlighted: entry.id == highlight, fromCue: entry.fromCue, caller: entry.caller, fadesIn: entry.arrivesLate,
                 said: entry.replaces, actions: MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session))
             )
                 .padding(.top, Self.turnGap)
         case .outgoing(let request):
-            outgoing(request, asked: entry.asked, marksTransit: last).padding(.top, Self.turnGap)
+            outgoing(request, caller: entry.caller, marksTransit: last).padding(.top, Self.turnGap)
         case .answer:
             AnswerBubble(
                 answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session, highlighted: entry.id == highlight,
@@ -213,9 +213,9 @@ private struct ChatSegment: View, Equatable {
 
 
 extension ChatSegment {
-    private func outgoing(_ request: DeliveryRequest, asked: ChatAsked?, marksTransit: Bool) -> some View {
+    private func outgoing(_ request: DeliveryRequest, caller: ChatCaller?, marksTransit: Bool) -> some View {
         let session = session, said = Said.request(request), box = services.settings.replyDraftBinding(for: session.id)
-        return SpeechBubble(said: said, box: box, session: session, fromCue: request.isFromCue, asked: asked, marksTransit: marksTransit, look: .session) { trip in
+        return SpeechBubble(said: said, box: box, session: session, fromCue: request.isFromCue, caller: caller, marksTransit: marksTransit, look: .session) { trip in
             MessageActions(
                 text: request.content, kind: trip.unconfirmedReason == nil ? .outgoing(failed: trip.failure != nil) : .unconfirmed, session: MessageSession(session),
                 resend: { workspace.resend(said, restoringInto: box) }, remove: { workspace.remove(said) })

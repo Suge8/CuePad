@@ -8,8 +8,8 @@ import Foundation
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
-/// - 开轮者只在 CuePad 交的话说成（别的会话问的也是）、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
-///   新的轮号）时换；Agent 自己开的轮不换。同伴那句借用到哪一轮为止由库认（`CueStore.turnOwner`），这里只报最后落成的那句。
+/// - 开轮者只在 CuePad 交的话说成、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
+///   新的轮号）时换；Agent 自己开的轮不换。
 @MainActor
 final class HostedTurns {
     enum Phase {

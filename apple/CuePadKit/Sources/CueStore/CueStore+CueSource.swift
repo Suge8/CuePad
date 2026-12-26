@@ -31,8 +31,7 @@ extension CueStore {
     guard state.state.known?.hasPendingWork == true else { return }
     switch state.turnOpener?.cue {
     case true: return
-    case false:
-      throw CueStoreError.cannotSpeakNow(state.title, state.askedBy == nil ? "正在跑他发起的一轮，现在说会打断它" : "正在答别的会话问它的话，现在说会打断它")
+    case false: throw CueStoreError.cannotSpeakNow(state.title, "正在跑他发起的一轮，现在说会打断它")
     case nil: throw CueStoreError.turnSourceUnconfirmed(state.title)
     }
   }

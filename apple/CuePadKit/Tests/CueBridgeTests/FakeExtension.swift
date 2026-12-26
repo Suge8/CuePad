@@ -53,7 +53,7 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         var commands: [(connection: Int, line: Data)] = []
         var state = Data(#"{"kind":"idle"}"#.utf8)
         var turnSince: Int?
-        /// 同真扩展：最后落成的那句 CuePad 交的话（别的会话问的也是），Agent 自己开的轮不换。假扩展收到就算落成
+        /// 同真扩展：最后落成的那句 CuePad 交的话，Agent 自己开的轮不换。假扩展收到就算落成
         var opener: [String: Any]? { openerData.map(FakeExtension.object) }
         var openerData: Data?
     }

@@ -69,11 +69,11 @@ extension CueStore {
   }
 
   /// 他对会话说的话让哪件事回到进行中：带着任务卡的话是给那张卡的，只重开那张卡自己；不带卡的给它手上那件（拖回待办的随之开始），
-  /// 手上没有没做完的事时重开它最近做完的那一件（`reopenLast`）。Cue 的话、别的会话问的话（`cuepad ask`）与改设置不算。
+  /// 手上没有没做完的事时重开它最近做完的那一件（`reopenLast`）。Cue 的话、叫它来的那条说的话与改设置不算。
   /// `before`：Mac 领取时只重开说这句话之前做完的（之后才完成、拖回待办的是他说完话又点的）；
   /// 同一毫秒的算之前，与去向里"说话在离开之后"同一个认法（`latestDeparture`）。
   func reopenTasks(spokenBy request: DeliveryRequest, before: Date? = nil) throws {
-    guard !request.isFromCue, request.asker == nil, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
+    guard !request.isFromCue, request.caller == nil, let mode = request.mode.known, DeliveryMode.spoken.contains(mode), request.target.kind == .known(.piSession),
       let session = request.target.ref else { return }
     if let card = request.cardID {
       guard try link(of: card)?.isTask == true, let done = try find(Card.self, card)?.completedAt, before.map({ done <= $0 }) ?? true else { return }

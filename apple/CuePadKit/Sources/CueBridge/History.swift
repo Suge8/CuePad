@@ -208,7 +208,7 @@ public enum History {
         fileprivate init(files: AttachmentFiles?) { self.files = files }
 
         mutating func text(_ block: String?) {
-            let text = AskNote.removed(from: SessionName.withoutImageNotes(block ?? ""))
+            let text = AgentNote.removed(from: SessionName.withoutImageNotes(block ?? ""))
             guard !text.isEmpty else { return }
             texts.append(AttachmentFiles.namingAgentLines(in: text))
             if let files { pieces.append(files.restoringAgentLines(in: text)) }

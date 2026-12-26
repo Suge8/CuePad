@@ -42,7 +42,7 @@ struct UserBubble: View {
     var trip = BubbleTrip.arrived
     var highlighted = false
     var fromCue = false
-    var asked: ChatAsked?
+    var caller: ChatCaller?
     var marksTransit = true
     var fadesIn = true
     var quote: BubbleQuote?
@@ -62,7 +62,7 @@ struct UserBubble: View {
             VStack(alignment: .trailing, spacing: Spacing.tight) {
                 if !text.isEmpty || images.isEmpty {
                     BubbleText(
-                        text: skill?.line ?? text, look: look, highlighted: highlighted, trip: trip, fromCue: fromCue, asked: asked, foldedLines: Self.foldedLines,
+                        text: skill?.line ?? text, look: look, highlighted: highlighted, trip: trip, fromCue: fromCue, caller: caller, foldedLines: Self.foldedLines,
                         quote: quote)
                     .tripMark(images.isEmpty && parts.files.isEmpty ? mark : .arrived, above: look.padding.bottom)
                     .flightLanding(plain && flight?.carries(said) == true ? flight : nil, look: look, opacity: trip.opacity)
@@ -133,7 +133,7 @@ struct BubbleText: View {
     var highlighted = false
     var trip = BubbleTrip.arrived
     var fromCue = false
-    var asked: ChatAsked?
+    var caller: ChatCaller?
     var foldedLines: Int?
     var quote: BubbleQuote?
     @Environment(\.palette) private var palette
@@ -145,7 +145,7 @@ struct BubbleText: View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             if fromCue { CueMark().alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 } }
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                if let asked { AskedLine(asked: asked) }
+                if let caller { CallerLine(caller: caller) }
                 if let quote { QuoteLine(quote: quote) }
                 if truncated {
                     RisingFold(open: $open, alignment: .trailing) {
@@ -235,19 +235,18 @@ nonisolated struct BubbleQuote: Equatable, Sendable {
     var target: UUID?
 }
 
-/// 别的会话问的那句（`cuepad ask`）：谁问的，点过去看那条会话。
-private struct AskedLine: View {
-    let asked: ChatAsked
+/// 叫它来帮忙的那条会话说的（`cuepad call`）：是哪一条，点过去看。
+private struct CallerLine: View {
+    let caller: ChatCaller
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Button { workspace.openSession(SessionState.recordID(sessionID: asked.session), sessionID: asked.session) } label: {
-            Label { Text("来自「\(asked.name)」").lineLimit(1) } icon: { Image(.session).imageScale(.small) }
+        Button { workspace.openSession(SessionState.recordID(sessionID: caller.session), sessionID: caller.session) } label: {
+            Label { Text("来自「\(caller.name)」").lineLimit(1) } icon: { Image(.session).imageScale(.small) }
                 .font(Typography.secondary).foregroundStyle(palette.ink2)
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("会话「\(asked.name)」问的")
         .accessibilityHint("打开会话")
     }
 }

@@ -36,7 +36,7 @@ extension CueStore {
   public func recordDelivery(_ request: DeliveryRequest, content: String, to target: SendTarget) throws {
     try write {
       if try hasSendRecord(of: request.id) { return }
-      // 来源读此刻库里的：交出到记下之间这一轮可能已经停下、写进了来源（`Loan.stop`、`CallStop`）
+      // 来源读此刻库里的：交出到记下之间这一轮可能已经停下、写进了来源（`CallStop`）
       try insertSendRecord(
         content, to: target, card: request.cardID, delivery: request.id, origin: try deliveryRequest(request.id)?.origin ?? request.origin, said: request.createdAt)
     }

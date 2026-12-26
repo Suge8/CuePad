@@ -17,7 +17,7 @@ final class ChatDerived {
         let messages: [ChatMessage]
         let previews: [PreviewItem]
         let origins: [UUID: DeliveryOrigin]
-        let askers: [String: String]
+        let callers: [String: String]
         let calls: [HelperCall]
         let deliveries: [DeliveryRequest]
         let moment: Speech.Moment
@@ -34,13 +34,13 @@ final class ChatDerived {
     func refresh(_ digest: SessionDigest?, at moment: Speech.Moment, noted: Set<UUID>, away: Bool) -> Facts {
         guard let digest else { return Facts() }
         let key = Key(
-            messages: digest.messages, previews: digest.previews, origins: digest.origins, askers: digest.askers, calls: digest.calls, deliveries: digest.deliveries, moment: moment,
+            messages: digest.messages, previews: digest.previews, origins: digest.origins, callers: digest.callers, calls: digest.calls, deliveries: digest.deliveries, moment: moment,
             noted: noted, away: away)
         guard key != self.key else { return facts }
         self.key = key
         let outgoing = Chat.outgoing(digest.deliveries, messages: digest.messages)
         let entries = Chat.entries(
-            digest.messages, previews: digest.previews, deliveries: digest.deliveries, outgoing: outgoing, origins: key.origins, askers: key.askers, calls: key.calls, at: moment)
+            digest.messages, previews: digest.previews, deliveries: digest.deliveries, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
         let (items, folded) = Chat.traced(entries, keeping: away ? noted : shown.union(noted))
         let tidied = facts.tidied + (shown.isDisjoint(with: folded) ? 0 : 1)
         shown = Set(entries.lazy.map(\.id)).subtracting(folded)
