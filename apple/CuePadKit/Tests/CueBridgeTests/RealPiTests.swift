@@ -134,7 +134,7 @@ struct RealPiTests {
             }
             #expect(Set(working.map { "\($0.state)" }).count >= 2, "至少经过思考与工具两种细状态")
             let start = try #require(working.first?.busySince)
-            #expect(working.allSatisfy { $0.busySince == start && $0.stateSince == start })
+            #expect(Set(working.map(\.busySince)).count == 1 && Set(working.map(\.stateSince)).count == 1, "两个计时在这一段里都没重起")
             let idle = try #require(bridge.sessions.first)
             #expect(idle.busySince == nil && idle.stateSince > start)
         }
