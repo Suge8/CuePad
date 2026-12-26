@@ -40,7 +40,9 @@ final class PanelHost {
     struct Shown {
         let token: UUID
         let identity: AnyHashable
-        let source: BubbleSource
+        var source: BubbleSource
+        /// 位置只量过一次的（按下处、栏里的问号），窗口换了宽窄后重新给一个；跟着控件的自己会变，没有
+        let remeasured: (() -> BubbleSource)?
         let width: BubblePlacement.Width
         let content: PanelContent
         let close: ClosePanel
@@ -50,8 +52,17 @@ final class PanelHost {
 
     func show(_ entry: Shown) { shown = entry }
 
-    func present(token: UUID, key: AnyHashable, source: BubbleSource, width: BubblePlacement.Width, close: ClosePanel, content: PanelContent) {
-        show(Shown(token: token, identity: [AnyHashable(token), key], source: source, width: width, content: content, close: close))
+    func present(
+        token: UUID, key: AnyHashable, source: BubbleSource, remeasured: (() -> BubbleSource)? = nil, width: BubblePlacement.Width, close: ClosePanel, content: PanelContent
+    ) {
+        show(Shown(token: token, identity: [AnyHashable(token), key], source: source, remeasured: remeasured, width: width, content: content, close: close))
+    }
+
+    /// 转屏、分屏。底下的先排到新位置再量
+    fileprivate func resized() async {
+        guard let token = shown?.token, shown?.remeasured != nil else { return }
+        await NextFrame.drawn()
+        if shown?.token == token, let source = shown?.remeasured?() { shown?.source = source }
     }
 
     func hide(_ token: UUID) {
@@ -61,10 +72,6 @@ final class PanelHost {
 
 extension View {
     func panelHost() -> some View { modifier(PanelHostModifier()) }
-
-    func bubble(_ shown: Binding<BubbleSwitch>, width: BubblePlacement.Width = .fitting, @ViewBuilder content: @escaping () -> some View) -> some View {
-        modifier(ControlBubble(isPresented: shown.open, width: width, panel: content))
-    }
 }
 
 private struct PanelHostModifier: ViewModifier {
@@ -76,6 +83,7 @@ private struct PanelHostModifier: ViewModifier {
         content
             // 没有气泡时也藏：空着的一层报「不藏」，旁白会把它当成铺满整页的一个元素，底下的全聚焦不到
             .overlay { BubbleLayer(shown: host.shown).readerHidden(covered || host.shown == nil) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in Task { await host.resized() } }
             .modifier(ModalLayers(host: modals))
             .environment(host)
     }
@@ -98,7 +106,8 @@ private struct BubbleSlot<Panel: View>: ViewModifier {
                 guard let host else { return }
                 guard let key = mode.key else { return host.hide(token) }
                 shown.view = view()
-                host.present(token: token, key: key, source: mode.source, width: mode.width, close: close, content: shown)
+                let pressed = if case .press = mode.source { true } else { false }
+                host.present(token: token, key: key, source: mode.source, remeasured: pressed ? { .unanchored } : nil, width: mode.width, close: close, content: shown)
             }
             .onDisappear { host?.hide(token) }
     }
@@ -109,26 +118,6 @@ private struct BubbleSlot<Panel: View>: ViewModifier {
         let key: AnyHashable?
         let source: BubbleSource
         let width: BubblePlacement.Width
-    }
-}
-
-/// 量的框记在不触发重算的盒子里：控件随滚动、键盘挪动不重算这一层。
-/// 系统导航栏里的项用不了它（栏里的项建好之后系统不再跑它上面的 `onChange`）：栏里的问号由钮自己量框交出气泡（`BarHelpButton`）。
-private struct ControlBubble<Panel: View>: ViewModifier {
-    @Binding var isPresented: Bool
-    let width: BubblePlacement.Width
-    @ViewBuilder let panel: () -> Panel
-    @State private var measured = Measured()
-    @Environment(\.bubbleInset) private var inset
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { measured.frame = $0 }
-            .panel(isPresented: $isPresented, style: .bubble(isPresented ? measured.frame.map { .control($0, inset: inset) } ?? .unanchored : .unanchored, width: width), content: panel)
-    }
-
-    private final class Measured {
-        var frame: CGRect?
     }
 }
 

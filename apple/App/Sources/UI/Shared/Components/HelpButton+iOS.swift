@@ -29,7 +29,7 @@ struct BarHelpButton<Content: View>: View {
     private func show() {
         let close = ClosePanel { [host, token] in host.hide(token) }
         host.present(
-            token: token, key: token, source: spot.frame.map { .control($0) } ?? .unanchored, width: .fitting,
+            token: token, key: token, source: spot.source, remeasured: { [spot] in spot.source }, width: .fitting,
             close: close, content: PanelContent(AnyView(Live(content: content).environment(\.closePanel, close.of(token)))))
     }
 
@@ -44,10 +44,10 @@ private struct Spot: UIViewRepresentable {
 
     final class Box {
         weak var view: UIView?
-        var frame: CGRect? {
-            guard let view, view.window != nil else { return nil }
+        var source: BubbleSource {
+            guard let view, view.window != nil else { return .unanchored }
             let control = sequence(first: view, next: \.superview).first { $0 is UIControl } ?? view
-            return control.convert(control.bounds, to: nil)
+            return .control(control.convert(control.bounds, to: nil))
         }
     }
 

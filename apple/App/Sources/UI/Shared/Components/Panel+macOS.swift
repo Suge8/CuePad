@@ -15,10 +15,6 @@ extension View {
             key: isPresented.wrappedValue ? AnyHashable(true) : nil, retained: mounted, style: .bare(from: from),
             close: ClosePanel { isPresented.wrappedValue = false }, panel: content))
     }
-
-    func bubble(_ shown: Binding<BubbleSwitch>, width: BubblePlacement.Width = .fitting, @ViewBuilder content: @escaping () -> some View) -> some View {
-        modifier(ControlBubble(isPresented: shown.open, width: width, panel: content))
-    }
 }
 
 extension View {
@@ -249,20 +245,6 @@ private struct Mode: Equatable {
     let key: AnyHashable?
     let retained: Bool
     let style: PanelStyle
-}
-
-private struct ControlBubble<Panel: View>: ViewModifier {
-    @Binding var isPresented: Bool
-    let width: BubblePlacement.Width
-    @ViewBuilder let panel: () -> Panel
-    @State private var frame: CGRect?
-    @Environment(\.bubbleInset) private var inset
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .panel(isPresented: $isPresented, style: .bubble(frame.map { .control($0, inset: inset) } ?? .unanchored, width: width), content: panel)
-    }
 }
 
 private struct PanelHostModifier: ViewModifier {

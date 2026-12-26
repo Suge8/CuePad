@@ -36,7 +36,7 @@ forbid "查问题时加的 NSLog、print、_printChanges 提交前删：要留�
   '(?<![\w.])(NSLog|print)\(|\b_printChanges\(' 'App/Sources/UI/Debug/**' '**/Tests/**'
 forbid "玻璃只经 glass(in:)（Surfaces.swift），圆钮用 glassCircle()：系统的 .glass 按钮样式垫不进衬色" \
   '(?:\.glassEffect\(|\.buttonStyle\(\.glass)' '**/Theme/Surfaces.swift'
-forbid "玻璃只挂在内容本身上（content.glass(in:)），不挂在空背景、空形状上（Color.clear、Rectangle() 这类再 .glass）：玻璃容器（GlassEffectContainer）把挂在空东西上的玻璃合成到同一层、画在旁边的字上面，名牌的字就这样被盖住过；字也要在玻璃里才随玻璃的明暗取色" \
+forbid "玻璃只挂在内容本身上（content.glass(in:)），不挂在空背景、空形状上（Color.clear、Rectangle() 这类再 .glass）：玻璃容器（GlassEffectContainer）把挂在空东西上的玻璃合成到同一层、画在旁边的字上面，名牌的字就这样被盖住过" \
   '(?:\bColor\.\w+|\b(?:Rectangle|RoundedRectangle|UnevenRoundedRectangle|ConcentricRectangle|Capsule|Circle|Ellipse|EmptyView|Spacer)\([^)]*\))(?:\s*\.\w+\([^()]*(?:\([^()]*\)[^()]*)*\))*\s*\.glass(?:Effect)?\('
 forbid "产品代码不写 #if DEBUG，经 DebugHooks 碰调试画面：两种构建的分叉收在 DebugHooks 一处（Release 里钩子什么都不做）；调试代码放 App/Sources/UI/Debug，Kit 里只给调试用的整个文件包起来（演示数据 Seed.swift、演示的在线会话 DemoSession.swift、同步测量的断网开关 CloudOutage.swift 与模拟云 SharedCloud.swift、SimulatedCloud.swift）" \
   '^\s*#(?:if|elseif)\b.*\bDEBUG\b' 'App/Sources/UI/Debug/**' '**/CueStore/Seed.swift' '**/CueBridge/DemoSession.swift' '**/CueSync/CloudOutage.swift' '**/CueSync/SharedCloud.swift' '**/CueSync/SimulatedCloud.swift'
