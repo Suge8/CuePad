@@ -268,6 +268,7 @@ final class ACPSession {
             reported = failure
             promptRunning = false
         case .context(let used): noteContext(used: used, window: contextWindow)
+        case .dispatched: turns.asked()
         case .claimed(let claim): if let id = steers.claimed(claim) { emit(.received(id)) }
         case .stranded(let text):
             steers.strand(text)
@@ -280,14 +281,18 @@ final class ACPSession {
         switch update["sessionUpdate"]?.string {
         case "agent_message_chunk":
             guard turns.running, let text = update["content"]?["text"]?.string else { return }
+            if !dialect.prints(update) { turns.asked() }
             var parts = draft ?? DraftParts()
             parts.append(text, to: 0)
             speak(parts)
             turns.facts.work(.thinking)
         case "agent_thought_chunk":
-            if turns.running { turns.facts.work(.thinking) }
+            guard turns.running else { return }
+            turns.asked()
+            turns.facts.work(.thinking)
         case "tool_call":
             guard turns.running else { return }
+            turns.asked()
             speak(nil)
             let (name, input) = dialect.step(update)
             emit(.tool(id: update["toolCallId"]?.string ?? "", name: name, arguments: String(decoding: input.data, as: UTF8.self)))

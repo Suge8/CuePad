@@ -76,6 +76,24 @@ struct RealGrokTests {
         }
     }
 
+    /// 斜杠命令在 Grok 那边都是一轮：它自己就办完的（/compact、/context，印一段字的 /session-info）不算他开的，不然压缩一下就重开了做完的事；
+    /// 模型或派出的子代理干了活的（/goal）才算
+    @Test func aCommandOpensTheTurnOnlyWhenItPutsAModelToWork() async throws {
+        try await withGrokRig { rig in
+            let id = try await rig.open("token-commands")
+            var last = TurnOpener(delivery: UUID(), cue: false)
+            try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word PONG.", deliveryID: last.delivery.uuidString), to: id)
+            try await eventually("答完，命令清单也到了") { rig.bridge.session(id: id).map { $0.state == .settled && !$0.commands.isEmpty } == true }
+            for (line, opens) in [("/compact", false), ("/context", false), ("/session-info", false), ("/goal Reply with exactly the word DONE.", true), ("/compact", false)] {
+                let opener = TurnOpener(delivery: UUID(), cue: false)
+                try await rig.bridge.command(line, opener: opener, in: id)
+                try await eventually("\(line) 办完歇下") { rig.bridge.session(id: id)?.state == .settled }
+                if opens { last = opener }
+                #expect(rig.bridge.session(id: id)?.turnOpener == last, "\(line)")
+            }
+        }
+    }
+
     @Test func aRunningTurnIsAborted() async throws {
         try await withGrokRig { rig in
             let gate = rig.model.gate()

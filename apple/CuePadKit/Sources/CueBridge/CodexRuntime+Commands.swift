@@ -26,7 +26,7 @@ extension CodexRuntime {
     /// 以这句开新一轮（`HostedTurns.send`）：停下等这一轮真的中止了才回（`CodexDriver.interrupt`），
     /// 所以紧接着的 `turn/start` 开的是新一轮——它碰上还在跑的一轮会变成插话（压缩那一轮则拒收）。
     func deliver(_ input: [JSONValue], clientID: String, opener: TurnOpener?, to session: Tracked) async throws {
-        try await session.turns.send(opener: opener, stop: { [self] in try await interrupt(session) }) {
+        try await session.turns.send(opener: opener, opens: true, stop: { [self] in try await interrupt(session) }) {
             try await turnStart(session, input, options: ["clientUserMessageId": .string(clientID)])
         }
     }

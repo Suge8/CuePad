@@ -175,7 +175,7 @@ private final class TurnFuzz {
         trace.append("说 #\(call.id)（看到的轮 \(shown.map(String.init) ?? "无")）")
         Task {
             do {
-                try await turns.send(opener: opener, stop: stop(for: call)) { [self] handed in
+                try await turns.send(opener: opener, opens: true, stop: stop(for: call)) { [self] handed in
                     if turns.facts.turnOpener != opener { fail("#\(call.id) 开始交出时开轮者还不是它") }
                     delivering += 1
                     call.order = delivering
