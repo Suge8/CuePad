@@ -54,12 +54,11 @@ public enum Speech {
     /// Cue 值班的那台 Mac 说过再见（睡了、退出了，`MacPresence.saidGoodbye`）：对 Cue 说的话停在 iCloud 里等它，一定还没执行，不计回执的时限。
     public var asleep: String?
 
-    public init(now: Date, reachableSince: Date?, hearsOthers: Bool, localHost: String? = nil, asleep: String? = nil) {
+    public init(now: Date, reachableSince: Date?, hearsOthers: Bool, localHost: String? = nil) {
       self.now = now
       self.reachableSince = reachableSince
       self.hearsOthers = hearsOthers
       self.localHost = localHost
-      self.asleep = asleep
     }
 
     public static func always(at now: Date = .now, localHost: String? = nil) -> Moment {
@@ -80,8 +79,11 @@ public enum Speech {
       return host != nil && host == asleep ? nil : reachableSince
     }
 
+    /// 别处那台开没开着，库里记的算数
+    public func seesPresence(of host: String) -> Bool { !isLocal(host) && hearsOthers }
+
     /// 知道别处的那台说过再见
-    public func knowsAsleep(_ host: String) -> Bool { !isLocal(host) && hearsOthers && host == asleep }
+    public func knowsAsleep(_ host: String) -> Bool { seesPresence(of: host) && host == asleep }
   }
 
   public static func trip(said: Date, delivered: Date?, reachedServer: Bool, host: String?, at moment: Moment) -> Trip {

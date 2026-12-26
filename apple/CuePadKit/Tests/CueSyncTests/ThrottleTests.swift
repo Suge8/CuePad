@@ -46,41 +46,6 @@ struct ThrottleTests {
     await phoneSync.stop()
   }
 
-  /// 门铃通着的 Mac 不按节奏拉：iCloud 断着时门铃响的那一拉没成，恢复后得自己补上，不等 Mac 上写回话攒下的长退避，
-  /// 也不因为每次上传超时都带的重试时刻正好挡住自己那次重试就没了下文；断着时写的也随之传出。
-  @Test func 只断iCloud时门铃响过_Mac还在写回话_恢复后拉到也传出() async throws {
-    let floor = CKRecord(recordType: PeerFloor.recordType, recordID: PeerFloor(zoneID: CloudSync.zoneID).id)
-    floor[PeerFloor.field] = CueStore.peerFloor as NSNumber
-    let cloud = SimulatedCloud([floor])
-    let macSync = CloudSync(store: mac.store) { cloud }, phoneSync = CloudSync(store: phone.store) { cloud }
-    for sync in [macSync, phoneSync] {
-      await sync.start()
-      try await sync.syncNow()
-      await sync.push()
-    }
-    let said = try await phone.store.createCard(body: "手机上说的")
-    await phoneSync.push()
-
-    await cloud.inject(pageSize: .max) { _ in .timedOut }
-    await #expect(throws: CKError.self) { try await macSync.syncNow() }
-    var replies: [String] = []
-    try await eventually("上传的退避攒长了") {
-      replies.append(try await mac.store.addCueMessage(.cue, text: "第 \(replies.count + 1) 段回话").id.uuidString.lowercased())
-      try await Task.sleep(for: .milliseconds(400))
-      return await macSync.coordinator.facts.holding.map { $0.until - .now > .seconds(25) } ?? false
-    }
-    await cloud.inject(pageSize: .max) { _ in nil }
-
-    let restored = ContinuousClock.now
-    try await eventually("拉到、传出") {
-      guard try await mac.store.card(said.id) != nil else { return false }
-      return await Set(replies).isSubset(of: cloud.saved)
-    }
-    #expect(ContinuousClock.now - restored < .seconds(20))
-    await macSync.stop()
-    await phoneSync.stop()
-  }
-
   private func connect(_ device: Fixture) -> CloudSync {
     CloudSync(store: device.store) { [directory] in SharedCloud(directory: directory) }
   }

@@ -147,7 +147,7 @@ extension SessionState {
 
   /// 它所在的 Mac 没开（睡着、关机、退出了 CuePad）：那台叫什么。话要等它醒来才说得过去。
   public func macOff(at moment: Speech.Moment) -> String? {
-    !moment.isLocal(hostID) && moment.hearsOthers ? offlineMac : nil
+    moment.seesPresence(of: hostID) ? offlineMac : nil
   }
 
   public func remoteOff(at moment: Speech.Moment) -> String? {
