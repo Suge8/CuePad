@@ -103,9 +103,11 @@ extension ChatScroll {
         }
     }
 
-    func toNewest(sent: Bool, _ reader: ScrollViewProxy) {
-        held = sent ? bottomPadding : nil
-        slide(reader)
+    func toNewest(_ cause: ChatFollow.ToNewest.Cause, _ reader: ScrollViewProxy) {
+        held = cause == .sent ? bottomPadding : nil
+        guard cause == .reopened else { return slide(reader) }
+        toEnd(reader)
+        settle(reader, animated: false)
     }
 
     func rise(by height: CGFloat) {

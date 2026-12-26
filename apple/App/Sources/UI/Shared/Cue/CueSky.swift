@@ -16,10 +16,14 @@ extension EnvironmentValues {
 /// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重新抖动一遍（`DitherImage`）。
 struct CueSky: View {
     let cue: CueWatch
-    let perched: Bool
+    /// 还没有对话
+    let empty: Bool
     @Environment(\.palette) private var palette
     @Environment(\.skyGround) private var ground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 举着要你定的那几件时也在：站在云上举
+    private var perched: Bool { empty || cue.face == .hold }
 
     var body: some View {
         GeometryReader { room in

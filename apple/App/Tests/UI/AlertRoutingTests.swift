@@ -126,6 +126,30 @@ struct AlertRoutingTests {
         #expect(workspace.path.count == 1)
     }
 
+    /// 对话藏在举着的那几件后面也挂着、照样排好：露出来停够一会儿才算看过。
+    @Test func 举着等你的几件时Cue说的话_翻到对话停够了才算看过() async throws {
+        let store = app.services.store
+        _ = try await store.updateCueProfile { ($0.hostID, $0.enabledAt) = ("mac-a", .now) }
+        let read = try await store.addCueMessage(.cue, text: "旧的那句")
+        try await store.mark(.cueRead, at: read.createdAt)
+        try await app.runtimeRecorder(on: "mac-a").update(sessionID: "atlas", state: .waitingForUser, title: "atlas", question: Question(promptID: "p", kind: .confirm, text: "合并吗？"))
+        app.services.start()
+        try await eventually("读到它在等你") { app.services.sessionFeed.board.held.count == 1 }
+        let window = try ShownWindow(IOSRoot(services: app.services).environment(alertCenter()).environment(\.scenePhase, .active))
+        defer { window.close() }
+        try await eventually("Cue 举着那一件") { window.button("看对话") != nil }
+
+        let said = try await store.addCueMessage(.cue, text: "证书过期了")
+        try await eventually("看得出有新消息") { window.button("看对话，有新消息") != nil }
+        await quietPeriod(CueViewing.dwell * 2)
+        #expect(try await store.cueUnread() == [said.id], "举着的时候不算看过")
+
+        #expect(try #require(window.button("看对话，有新消息")).accessibilityActivate())
+        try await eventually("对话露出来") { await window.shows("证书过期了") }
+        #expect(try await store.cueUnread() == [said.id], "刚翻到，还没停够")
+        try await eventually("停够了") { try await store.cueUnread().isEmpty }
+    }
+
     /// 系统（UIKit）交来的完成块只能在主线程调用，否则抛异常崩溃（真机点锁屏通知进 App 的崩溃）。
     @Test func 系统回调的完成块在主线程调用() async {
         nonisolated final class Response: NSObject {

@@ -73,7 +73,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         let scrolling = phase == .interacting || phase == .decelerating
                         if follow.wrappedValue.scrolling != scrolling { follow.wrappedValue.scrolling = scrolling }
                     }
-                    // 手指还按着就撤掉了（Cue 页拉过头换到另一面）：停下的那一下不再报来
+                    // 还在滚就撤掉了（甩着翻时离开，会话页趁不在眼前整段重摆）：停下的那一下不再报来
                     .onDisappear { if follow.wrappedValue.scrolling { follow.wrappedValue.scrolling = false } }
                     .onScrollGeometryChange(for: Reading.self) { geometry in
                         // 可见区底边 = 偏移 + 顶部 inset + 容器高（containerSize 已扣掉上下 inset）
@@ -162,7 +162,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         }
                         if slides { slide(reader) }
                     }
-                    .onChange(of: follow.wrappedValue.toNewest) { _, request in if let request { toNewest(sent: request.sent, reader) } }
+                    .onChange(of: follow.wrappedValue.toNewest) { _, request in if let request { toNewest(request.cause, reader) } }
                     // 跳到某一条：按条的 id 在整段内容里找（`ScrollViewReader`；滚动位置的按 id 跳只认滚动目标布局的直接子视图，条在段里）。
                     // 等这一下顶栏让开、回复框收起排好了再滚：同一次更新里滚，滚动区不动
                     .onChange(of: follow.wrappedValue.target) { _, target in

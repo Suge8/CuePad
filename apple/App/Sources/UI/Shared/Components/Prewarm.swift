@@ -4,7 +4,7 @@ import SwiftUI
 /// 第一次打开才现建的，启动时先建好：第一次建一种视图要现做它的类型信息与属性图，比再建一次贵好几倍
 /// （iPhone 模拟器上进会话头一回 270 毫秒、换个会话再进 125 毫秒），这一下不压在第一次点开的那一帧上。
 /// 什么时候建只这里定：开门那一幕开始后（`CueOpening`：它由 Core Animation 在进程外画，主线程忙着也不掉帧，门也不等这里）。
-/// 先置 `Workspace.prewarmed`，各容器把藏着的页挂上、读好数据（手机另两格与侧栏、Mac 的进展页与 ⌘K 面板），
+/// 先置 `Workspace.prewarmed`，各容器把藏着的页挂上、读好数据（手机另两格与侧栏、Mac 的进展页与 ⌘K 面板、Cue 页没露着的那一面），
 /// 再在看不见的地方逐帧各建一遍会话页、新会话输入框、任务气泡、项目页（手机、iPad）、Cue 面板。三端同一份，挂在窗口的根上（`MainWindow`、`IOSRoot`）。
 struct Prewarm: View {
     @Environment(Workspace.self) private var workspace

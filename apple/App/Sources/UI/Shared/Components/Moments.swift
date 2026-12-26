@@ -5,16 +5,27 @@ struct Moments<Content: View>: View {
     let next: (Date) -> Date?
     @ViewBuilder let content: (Date) -> Content
     @State private var reached = Date.distantPast
-    @PageActive private var active
 
     var body: some View {
         let now = max(Date.now, reached)
-        let next = active ? next(now) : nil
-        content(now)
-            .task(id: next) {
-                guard let next, (try? await Task.sleep(for: .seconds(next.timeIntervalSinceNow))) != nil else { return }
+        content(now).modifier(Ticking(next: next(now), reached: $reached))
+    }
+}
+
+/// 页在不在前台只管计时停不停，读在这里：读在 `Moments` 里的话，藏起、露出各把内容重算一遍（Cue 举着的 5 张卡，换一次面就多 5 毫秒），时刻却没到。
+private struct Ticking: ViewModifier {
+    let next: Date?
+    @Binding var reached: Date
+    @PageActive private var active
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: active ? next : nil) {
+                guard active, let next, (try? await Task.sleep(for: .seconds(next.timeIntervalSinceNow))) != nil else { return }
                 reached = next
             }
+            // 藏着时过了点的，露出来那一下就补上，不先画一帧旧的
+            .onChange(of: active) { if active, let next, next <= .now { reached = next } }
     }
 }
 

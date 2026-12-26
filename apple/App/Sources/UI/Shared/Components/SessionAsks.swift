@@ -148,6 +148,7 @@ private struct CompletionAsks: ViewModifier {
 
     let workspace: Workspace
     let spot: Spot
+    @PageActive private var active
     @State private var token = UUID()
 
     func body(content: Content) -> some View {
@@ -160,16 +161,20 @@ private struct CompletionAsks: ViewModifier {
             .ask(removal?.state == .known(.waitingForUser) ? "Agent 在等你回答" : "Agent 还在做这件事", isPresented: asking { if case .trash = $0 { true } else { false } },
                  message: "删掉后它会停下。撤销能找回任务，它不会接着跑",
                  button: DialogButton(title: "删除", role: .destructive, action: confirm), cancel: workspace.declineDrop)
-            .onAppear {
-                guard case .claim(let task) = spot else { return }
-                workspace.completionClaims[task, default: []].append(token)
-            }
+            // 藏着的页、藏着的一面里也有同一件任务：由它们弹的话，框没有一处可指
+            .onChange(of: active, initial: true) { claim(active) }
             .onDisappear {
-                guard case .claim(let task) = spot else { return }
-                workspace.completionClaims[task]?.removeAll { $0 == token }
-                if workspace.completionClaims[task]?.isEmpty == true { workspace.completionClaims[task] = nil }
-                if mine != nil { workspace.sessionAsk = nil }
+                claim(false)
+                if spot != .window, mine != nil { workspace.sessionAsk = nil }
             }
+    }
+
+    private func claim(_ claims: Bool) {
+        guard case .claim(let task) = spot else { return }
+        var claimers = workspace.completionClaims[task, default: []]
+        claimers.removeAll { $0 == token }
+        if claims { claimers.append(token) }
+        workspace.completionClaims[task] = claimers.isEmpty ? nil : claimers
     }
 
     private var mine: CompletionAsk? {

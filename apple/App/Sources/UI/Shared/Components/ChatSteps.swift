@@ -105,10 +105,11 @@ private struct KeyedStep: ViewModifier {
     let place: ChatPlace
     let take: (ChatStep) -> Void
     @Environment(Workspace.self) private var workspace
+    @PageActive private var active
 
     func body(content: Content) -> some View {
         content.onChange(of: workspace.chatStep) { _, request in
-            if let request, request.place == place { take(request.step) }
+            if active, let request, request.place == place { take(request.step) }
         }
     }
 }
@@ -127,10 +128,41 @@ private struct PulledPast: ViewModifier {
                 let read = geometry.contentOffset.y + geometry.contentInsets.top
                 return (edge == .top ? -read : read - max(0, geometry.contentSize.height - geometry.containerSize.height)) > Self.reach
             } action: { _, past in
-                if past, held { action?() }
+                guard past, held, let action else { return }
+                #if os(macOS)
+                SwipeOwner.keep()
+                #endif
+                action()
             }
     }
 }
+
+#if os(macOS)
+/// 拉过头是手指没松就换了面。手机上一次触摸从头到尾归起手的那块滚动区；Mac 每一下都按此刻指针底下是谁来派，剩下的（连同松手、惯性）会落到新露出的那面：
+/// 那面平白滚走一截，原来那块等不到松手，停在拉开的地方。照手机的来：剩下的仍交给起手的那块，到下一次滑动开始为止。
+@MainActor private enum SwipeOwner {
+    private static var monitor: Any?
+
+    static func keep() {
+        guard let event = NSApp.currentEvent, event.type == .scrollWheel, let under = event.window?.contentView?.hitTest(event.locationInWindow),
+              let owner = sequence(first: under, next: \.superview).reduce(nil as NSScrollView?, { $1 as? NSScrollView ?? $0 }) else { return }
+        release()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak owner] event in
+            guard event.phase.isDisjoint(with: [.began, .mayBegin]), !(event.phase.isEmpty && event.momentumPhase.isEmpty) else {
+                release()
+                return event
+            }
+            owner?.scrollWheel(with: event)
+            return nil
+        }
+    }
+
+    private static func release() {
+        monitor.map(NSEvent.removeMonitor)
+        monitor = nil
+    }
+}
+#endif
 
 /// 滚动区写、只有 `ChatSteps` 读：对话不跟着重算。
 @Observable final class ChatReading {

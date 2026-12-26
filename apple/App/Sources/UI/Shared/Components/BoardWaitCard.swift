@@ -185,10 +185,10 @@ private struct BoardWaitFoot: View {
         BoardFoot(glyph: BoardCardMetrics.footGlyph) {
             if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
             HStack(spacing: Spacing.glyph) {
-                Spacer(minLength: 0)
                 MacOffMark(session: held.session)
                 TimeSpent(clock: .waiting(since: held.session.stateSince)).lineLimit(1).fixedSize()
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .font(TaskMetrics.caption)
         .boardFootHeight(BoardCardMetrics.vitals)

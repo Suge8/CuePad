@@ -76,7 +76,9 @@ nonisolated struct ChatFollow: Equatable {
     enum Landing { case flash, read, step, ask }
 
     struct ToNewest: Equatable {
-        let sent: Bool
+        enum Cause { case sent, asked, reopened }
+
+        let cause: Cause
         let request = UUID()
     }
 
@@ -137,17 +139,26 @@ nonisolated struct ChatFollow: Equatable {
         if !atNewest { revealed = true }
     }
 
-    mutating func jumpToNewest() { returnToNewest(sent: false) }
+    mutating func jumpToNewest() { returnToNewest(.asked) }
 
-    mutating func sent() { returnToNewest(sent: true) }
+    mutating func sent() { returnToNewest(.sent) }
 
-    private mutating func returnToNewest(sent: Bool) {
+    private mutating func returnToNewest(_ cause: ToNewest.Cause) {
         arrival = .steered
         settle()
         opened = []
         deferred = false
         unheld = true
-        toNewest = ToNewest(sent: sent)
+        toNewest = ToNewest(cause: cause)
+    }
+
+    /// 藏了一阵又露出来（Cue 页翻到对话）：同刚打开一样停在最新处，不是他要去的，不滑过去。
+    mutating func reopen() {
+        guard !atNewest || deferred else { return }
+        settle()
+        opened = []
+        deferred = false
+        toNewest = ToNewest(cause: .reopened)
     }
 
     mutating func willPrepend() { prepending = true }

@@ -41,6 +41,7 @@ struct CueViewing: ViewModifier {
                 services.viewer.showCue(false, by: token)
             }
             .onChange(of: follow.arrival) { _, arrival in if arrival == .steered { workspace.cue.stay() } }
+            .onChange(of: workspace.cue.face) { _, face in if face == .talk { follow.reopen() } }
             // 每次翻到对话都重新落一次，不只来的那一下：举着的时候 Cue 说的几条，从第一条没看过的看起
             .onChange(of: watching, initial: true) { _, on in
                 services.viewer.showCue(on, by: token)
