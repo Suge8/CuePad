@@ -66,7 +66,8 @@ struct NarrowRoot: View {
             ForEach(NarrowTab.allCases, id: \.self) { tab in
                 if tab == current || visited.contains(tab) || workspace.prewarmed {
                     NarrowStack(tab: tab)
-                        .opacity(tab == current ? 1 : 0)
+                        // 底栏的玻璃是带着弹簧滑过去的（`NarrowTabBar`），整页的显隐不跟着那段动画：两整页叠着淡是一片重影
+                        .animation(nil) { $0.opacity(tab == current ? 1 : 0) }
                         .allowsHitTesting(tab == current)
                         .readerHidden(tab != current)
                         .onPreferenceChange(NarrowFloorCovered.self) { covered in
