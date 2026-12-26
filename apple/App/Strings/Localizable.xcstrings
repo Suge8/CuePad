@@ -6927,22 +6927,6 @@
         }
       }
     },
-    "会话现在问的是上面这一问，这句没发出：看过再发" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not sent: the session is now asking the question above. Read it, then send."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话现在问的是上面这一问，这句没发出：看过再发"
-          }
-        }
-      }
-    },
     "会话的去向不再按时重判：Cue 不再答的问题不会回到等你，做完的事的会话可能不休眠，重开 CuePad 再试" : {
       "localizations" : {
         "en" : {
@@ -7723,6 +7707,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许手机遥控"
+          }
+        }
+      }
+    },
+    "先写好回答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先写好回答"
           }
         }
       }
@@ -9327,6 +9327,22 @@
         }
       }
     },
+    "去发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去发送"
+          }
+        }
+      }
+    },
     "去回答" : {
       "localizations" : {
         "en" : {
@@ -10851,6 +10867,22 @@
         }
       }
     },
+    "回答写好了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer ready"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答写好了"
+          }
+        }
+      }
+    },
     "回答未完成" : {
       "localizations" : {
         "en" : {
@@ -12127,6 +12159,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它此刻在做什么、手上几件活、几件等你，点一下和它说话。"
+          }
+        }
+      }
+    },
+    "它现在问的是上面这一问，写好的回答没发出：看过再发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: it’s now asking the question above. Read it, then send."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它现在问的是上面这一问，写好的回答没发出：看过再发"
           }
         }
       }
@@ -13991,22 +14039,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开新会话交给它"
-          }
-        }
-      }
-    },
-    "开机后再发，写好的先留着" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sends once it’s on. Your draft stays."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开机后再发，写好的先留着"
           }
         }
       }
@@ -26231,6 +26263,22 @@
         }
       }
     },
+    "选好了：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picked: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选好了：%@"
+          }
+        }
+      }
+    },
     "选择" : {
       "localizations" : {
         "en" : {
@@ -26519,7 +26567,7 @@
         }
       }
     },
-    "那一问已经不在了，这句没发出" : {
+    "那一问已经不在了，写好的回答没发出" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26530,7 +26578,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "那一问已经不在了，这句没发出"
+            "value" : "那一问已经不在了，写好的回答没发出"
           }
         }
       }
@@ -26659,6 +26707,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "都已接入"
+          }
+        }
+      }
+    },
+    "醒来再发，写好的先留着" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send once it wakes. Your draft stays."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "醒来再发，写好的先留着"
           }
         }
       }

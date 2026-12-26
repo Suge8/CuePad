@@ -20,7 +20,7 @@ struct BoardWaitGreat: View {
         guard ask.session.state == .known(.waitingForUser) else { return ("去看看", nil, .primary) }
         let written = workspace.services.settings.draftPreview(for: ask.session.id) != nil
         guard MacUnreachable(ask.session, at: workspace.services.speech) != nil else { return (written ? "去发送" : "去回答", nil, .primary) }
-        return written ? ("写好了，等它醒来", .mac, .secondary) : ("先写好回答", .mac, .primary)
+        return (written ? "回答写好了" : "先写好回答", .mac, written ? .secondary : .primary)
     }
 
     var body: some View {
