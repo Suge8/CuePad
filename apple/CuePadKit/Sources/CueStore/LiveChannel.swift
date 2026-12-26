@@ -100,8 +100,6 @@ public enum LiveChannel {
       $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
     }
     guard connected == 0 else { throw errno == EPERM || errno == EACCES ? .sandboxed : .notListening }
-    var on: Int32 = 1
-    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
     limit(fd, SO_RCVTIMEO, timeout)
     let body: Data
     do { body = try JSONEncoder().encode(request) + Data("\n".utf8) } catch { throw .broken("\(error)") }
@@ -160,8 +158,6 @@ public enum LiveChannel {
 
   private static func converse(_ client: Int32, store: CueStore, handle: @escaping @Sendable (Request) async -> Reply) async {
     defer { close(client) }
-    var on: Int32 = 1
-    setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
     let reply: Reply
     switch await readRequest(client) {
     case .failure(let text):
@@ -178,7 +174,7 @@ public enum LiveChannel {
     }
     guard let data = try? JSONEncoder().encode(reply) else { return }
     limit(client, SO_SNDTIMEO, .seconds(5))
-    _ = writeAll(client, data)
+    writeAll(client, data)
   }
 
   static func admit(_ request: Request, peer: pid_t?, store: CueStore) async -> String? {
@@ -233,18 +229,6 @@ public enum LiveChannel {
     let (seconds, attoseconds) = duration.components
     var value = timeval(tv_sec: Int(seconds), tv_usec: Int32(attoseconds / 1_000_000_000_000))
     setsockopt(fd, SOL_SOCKET, option, &value, socklen_t(MemoryLayout<timeval>.size))
-  }
-
-  private static func writeAll(_ fd: Int32, _ data: Data) -> Bool {
-    data.withUnsafeBytes { raw in
-      var offset = 0
-      while offset < raw.count {
-        let wrote = write(fd, raw.baseAddress! + offset, raw.count - offset)
-        guard wrote > 0 else { return false }
-        offset += wrote
-      }
-      return true
-    }
   }
 
   /// `sun_path` 只有 104 字节：库目录太深时如实报错，不截断成别人的路径。
