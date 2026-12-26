@@ -300,8 +300,8 @@ extension EnvironmentValues {
 extension View {
     func toggledOn(_ on: Bool) -> some View { modifier(ToggledOn(on: on)) }
 
-    /// 按钮的形状，挂在画出它的那一处（底、图标的格、一行字的框），全 App 只在这里说一次：点得到的、Mac 悬停垫的底、iPad 指针吸上去的都是它。
-    /// 点得到的要比看得见的大时，外面照旧补 `frame` 与 `contentShape(.rect)`，悬停底仍是这里的形状。
+    /// 按钮看得见的形状，挂在画出它的那一处（底、图标的格、一行字的框），全 App 只在这里说一次：Mac 悬停垫的底、iPad 指针吸上去的都是它。
+    /// 点得到的不跟着变圆：一直是这一处的整个框，四角也算；要比看得见的大时，外面照旧补 `frame` 与 `contentShape(.rect)`。
     func pressFace(_ shape: some Shape) -> some View { modifier(PressFace(shape: shape)) }
 
     /// 裸字的悬停底，比字宽出一圈。按钮里没有 `pressFace` 时整块标签自己就垫它；只有标签里的一段字看得出能点（`Press.mark`）时挂在那一段上，`lit` 由外面给。
@@ -322,13 +322,13 @@ private struct PressFace<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentShape(shape)
+            .contentShape(.rect)
             .overlay { if lit { HoverBed(shape: shape) } }
             .animation(Motion.fade, value: lit)
             .preference(key: FacedKey.self, value: true)
     }
     #else
-    func body(content: Content) -> some View { content.contentShape([.interaction, .hoverEffect], shape) }
+    func body(content: Content) -> some View { content.contentShape(.rect).contentShape(.hoverEffect, shape) }
     #endif
 }
 

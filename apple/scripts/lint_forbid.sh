@@ -57,7 +57,7 @@ forbid "额外行距只在 Typography 定义：输入、发送后的气泡、正
   '(?:(?:\.lineSpacing\(\s*|\blineSpacing:\s*|\.lineSpacing\s*=\s*)(?:[1-9]|0\.\d*[1-9]))' \
   'App/Sources/UI/Debug/**' '**/Tests/**'
 # 例外：栏头中间那块、思考强度的轨道不是按钮
-forbid "圆的、胶囊的钮说 pressFace（Theme/Surfaces.swift），挂在画出它的那一处：点按区与悬停底都照它；只写 contentShape 的话悬停底当它是裸字、宽出一圈" \
+forbid "圆的、胶囊的钮说 pressFace（Theme/Surfaces.swift），挂在画出它的那一处：悬停底照它；只写 contentShape 的话悬停底当它是裸字、宽出一圈" \
   '\.contentShape\(\s*\.(?:circle|capsule)\s*\)' '**/Theme/Surfaces.swift' '**/FloatingHeader.swift' '**/ModelPick.swift' 'App/Sources/UI/Debug/**'
 forbid "投影只经 elevation 的几档（Theme/Surfaces.swift 的 Elevation，按浮多高分：hover、lifted、panel）：各处自写的半径与偏移是又一套手感，颜色随外观由色板给" \
   '\.shadow\(' '**/Theme/**' 'App/Sources/UI/Debug/**' '**/Tests/**'

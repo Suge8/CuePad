@@ -46,7 +46,7 @@ extension Composer {
             if removable {
                 Button { drop(outbox) } label: {
                     Label("不带了", icon: .remove).labelStyle(.iconOnly).foregroundStyle(palette.ink2)
-                        .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget).pressFace(.circle).contentShape(.rect)
+                        .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget).pressFace(.circle)
                 }
                 .buttonStyle(PressStyle(.button))
                 .padding(.trailing, (Self.chipHeight - ComposerMetrics.glyphTarget) / 2)
