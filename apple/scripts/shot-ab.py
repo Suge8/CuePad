@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unicodedata
 
 sys.dont_write_bytecode = True
@@ -54,14 +55,14 @@ def main(argv):
     given = os.environ.get("CUEPAD_SHOT_LIBRARY")
     for side, checkout in (("改前", old), ("改后", new)):
         os.makedirs(f"{OUT}/{side}")
-        library = f"{OUT}/库-{side}"
-        shutil.copytree(given, library) if given else os.makedirs(library)
         placed = [token for name, shot in zip(names, shots) for token in (",", f"{OUT}/{side}/{name}.png", "--", *shot.args)][1:]
         print(f"{side}：{checkout}", file=sys.stderr, flush=True)
-        with open(f"{OUT}/{side}.log", "w") as log:
+        # App 退出后，它起的 Agent 命令还会活片刻、接着往库里写：库各用各的目录，这次删不净的由下一次开头清
+        with tempfile.TemporaryDirectory(dir=OUT, ignore_cleanup_errors=True) as library, open(f"{OUT}/{side}.log", "w") as log:
+            if given:
+                shutil.copytree(given, library, dirs_exist_ok=True)
             subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *placed], stdout=log, stderr=subprocess.STDOUT,
                            env=os.environ | {"CUEPAD_SHOT_LIBRARY": library})
-        shutil.rmtree(library)
     sheets, missing = [], []
     for name in names:
         pair = {side: f"{OUT}/{side}/{name}.png" for side in ("改前", "改后")}

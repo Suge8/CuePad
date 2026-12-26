@@ -13,6 +13,7 @@ struct AgentDock: View {
         DiscRow(gap: Spacing.item, lineSpacing: Spacing.group) {
             ForEach(AgentKind.allCases) { AgentTile(kind: $0) }
         }
+        .settingPicture()
     }
 
     struct Help: View {

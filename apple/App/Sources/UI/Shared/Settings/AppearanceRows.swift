@@ -20,7 +20,6 @@ private struct ThemePreviews: View {
     @Environment(\.palette) private var palette
 
     private static let themes: [(AppSettings.Theme, LocalizedStringResource)] = [(.system, "跟随系统"), (.light, "浅色"), (.dark, "深色")]
-    private static let width: CGFloat = 136
 
     var body: some View {
         let current = services.settings.theme
@@ -38,7 +37,7 @@ private struct ThemePreviews: View {
                             }
                         Text(verbatim: String(localized: title)).font(chosen ? Typography.metaBold : Typography.meta).foregroundStyle(chosen ? palette.ink : palette.ink3)
                     }
-                    .frame(maxWidth: Self.width)
+                    .frame(maxWidth: .infinity)
                     .contentShape(.rect)
                 }
                 .buttonStyle(PressStyle(.card))
@@ -46,7 +45,8 @@ private struct ThemePreviews: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .settingPicture()
+        .padding(.bottom, Spacing.tight)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("外观")
     }

@@ -87,19 +87,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if let version = services.updates.updatedTo() { workspace.say("已更新到 CuePad \(version)") }
     }
 
-    /// 菜单里的检查更新：在后台查，结果走提示；有新版时说话的是侧栏底下的更新钮（在下、下好、等 Agent、要确认），提示不再说一遍，不弹窗。
+    /// 菜单里的检查更新：开到设置的"更新"，结果与下一步都在那一行。
     @objc func checkForUpdates(_ sender: Any?) {
-        guard let services, let workspace else { return }
-        Task {
-            switch await services.updates.check() {
-            case .found where services.updates.state != nil || services.updates.automaticallyChecks: break
-            // 关了自动更新，Sparkle 不自己下（它的设置里自动下载跟着自动检查），这一版是要你点更新钮、在它的窗里装的
-            case .found(let version): workspace.say("有新版 CuePad \(version.name)，点侧栏底下的更新钮装")
-            case .latest: workspace.say("已是最新版本")
-            case .failed(let error): workspace.say(Dotted(String(localized: "检查更新没成功：\(error)")), tone: .failure)
-            case nil: workspace.say("正在检查更新")
-            }
-        }
+        showSettings(sender)
+        workspace?.settingsGroup = UpdateRows.group
+        services?.updates.check(early: true)
     }
 
     @objc func toggleSearch(_ sender: Any?) { workspace?.searching.toggle() }

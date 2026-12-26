@@ -2,7 +2,7 @@
 # Sparkle 自动更新的发布侧：EdDSA 密钥（专用钥匙串，不入库）、appcast 生成与签名校验。
 # 用法：sparkle.sh key                          确保密钥存在，打印公钥（SUPublicEDKey）
 #       sparkle.sh appcast <beta|release> <zip> <下载地址前缀> [更新说明.md]
-#                                                在 zip 旁生成只含这一版的 appcast.xml（enclosure = 前缀 + zip 文件名），打印其路径；给了更新说明就嵌进去（Markdown，Sparkle 的更新窗显示）。
+#                                                在 zip 旁生成只含这一版的 appcast.xml（enclosure = 前缀 + zip 文件名），打印其路径；给了更新说明就嵌进去（Markdown，设置的"更新"里点问号看）。
 #                                                beta 是测试通道的条目（sparkle:channel，只给开了测试版的 Mac）；release 是正式条目，分批推送（phased rollout）
 #       sparkle.sh verify <zip> <appcast.xml>    用 appcast 里下载这个 zip 的那条的 EdDSA 签名校验 zip
 # 只发完整包，不做增量。
@@ -49,7 +49,7 @@ case "${1:-}" in
     usage="用法：sparkle.sh appcast <beta|release> <zip> <下载地址前缀> [更新说明.md]"
     # 测试通道的名字 beta 与 App 的 allowedChannels（SparkleUpdater.swift）是同一个。
     # 正式版分批推送：Sparkle 给每台 Mac 一个固定批次（共 7 批），第 n 批在 pubDate 后 n 天才看得到，6 天后全部。
-    # 只有后台检查分批，App 里点"检查更新"也是后台检查（UpdateService.check）；只有 Sparkle 自己的更新窗不等
+    # 只有后台查的等分批；点了"检查更新"、"重启更新"的，和旧到停了同步的，直接看到最新一版（SparkleUpdater 的 Pass）
     case "${2:-}" in
       beta) kind=(--channel beta) ;;
       release) kind=(--phased-rollout-interval 86400) ;;
