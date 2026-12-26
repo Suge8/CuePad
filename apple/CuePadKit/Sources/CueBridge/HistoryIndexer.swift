@@ -88,17 +88,34 @@ public struct HistoryIndexer: Sendable {
         }
 
         let found = Self.sessionFiles(under: root, format: format).filter { scope.covers(sessionID: format.sessionID(of: $0.url)) }
-        for (rank, file) in found.enumerated() {
+        let (steps, queue) = AsyncStream<Step>.makeStream()
+        let forwarding = Task { for await path in follower.paths { queue.yield(.changed(path)) } }
+        defer { forwarding.cancel() }
+        queue.yield(.backfill(rank: 0))
+        var followed: Set<URL> = []
+        for await step in steps {
             if Task.isCancelled { return }
-            await index(file.url, modified: file.modified, size: file.size, remember: rank < Self.liveCacheLimit)
+            switch step {
+            case .changed(let path):
+                for file in sidecars.withLock({ $0[path] }) ?? [URL(filePath: path)] {
+                    await index(file, modified: nil, remember: true)
+                    followed.insert(file)
+                }
+            case .backfill(let rank) where rank < found.count:
+                let file = found[rank]
+                if !followed.contains(file.url) { await index(file.url, modified: file.modified, size: file.size, remember: rank < Self.liveCacheLimit) }
+                queue.yield(.backfill(rank: rank + 1))
+            case .backfill:
+                let sessionFiles = followed.union(found.map(\.url)).subtracting(excluded)
+                continuation.yield(.backfillFinished(sessionFiles: scope == .all ? Array(sessionFiles) : nil))
+            }
         }
-        let sessionFiles = found.map(\.url).filter { !excluded.contains($0) }
-        continuation.yield(.backfillFinished(sessionFiles: scope == .all ? sessionFiles : nil))
+    }
 
-        for await path in follower.paths {
-            if Task.isCancelled { return }
-            for file in sidecars.withLock({ $0[path] }) ?? [URL(filePath: path)] { await index(file, modified: nil, remember: true) }
-        }
+    /// 回填一个文件排一步，读完才排下一个：读的规则换了时从头重读一遍要好几分钟，在跑的会话这期间写的插在中间读
+    private enum Step {
+        case backfill(rank: Int)
+        case changed(String)
     }
 
     private static func isSessionFile(_ path: String, under root: URL, format: SessionFileFormat) -> Bool {

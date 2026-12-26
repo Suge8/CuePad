@@ -195,6 +195,37 @@ struct SessionTranscriptTests {
         }) { $0 }
     }
 
+    /// 读的规则换了，每个会话都从头重读，会话多的 Mac 上要好几分钟
+    @Test func 回填途中_在跑的会话写的与新开的会话当场可读_回填完也不丢() async throws {
+        let file = try sessionFile("s1", at: .now.addingTimeInterval(-60)), old = 400
+        for n in 1...old { _ = try sessionFile("old\(n)", at: .now.addingTimeInterval(-3_600 - Double(n))) }
+        try await store.upsertSession(
+            IndexedSession(id: "gone", path: "/gone/gone.jsonl", cwd: "/work/x", title: "已删掉的会话", lastActivityAt: .now), host: TestApp.hostID)
+        let (running, files) = AsyncStream<Set<URL>>.makeStream()
+        files.yield([file])
+        let read = Mutex(0), seen = Mutex(false)
+        let indexer = HistoryIndexer(agent: .pi, paths: AgentPaths(pi: rig.piPaths), files: store.files) { _ in
+            read.withLock { $0 += 1 }
+            if !seen.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(30)) }
+            return nil
+        }!
+        let consuming = Task { await services.consumeHistory(indexer.events(following: running, scope: .all), agent: .pi) }
+        defer { await consuming.stop() }
+        try await eventually("回填开始了") { read.withLock { $0 } > 0 }
+
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data((line("u3", "a2", at: .now, user: "第三问") + "\n").utf8))
+        try handle.close()
+        files.yield([file, try sessionFile("s2", at: .now)])
+        _ = try await eventually(store, { try $0.chatMessages(of: "s1").last?.text == "第三问" && $0.chatMessages(of: "s2").count == 4 }) { $0 }
+        #expect(read.withLock { $0 } < old)
+
+        seen.withLock { $0 = true }
+        let listed = try await eventually(store, { try $0.indexedSessions().map(\.id) }, until: { !$0.contains("gone") })
+        #expect(Set(listed).isSuperset(of: ["s1", "s2", "old\(old)"]))
+    }
+
     @Test func 重启后会话重新连上_正在处理的提问仍在() async throws {
         let file = try sessionFile("s1", at: .now.addingTimeInterval(-60))
         let handle = try FileHandle(forWritingTo: file)
