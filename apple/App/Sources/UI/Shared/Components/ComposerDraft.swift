@@ -12,12 +12,22 @@ struct Outbox: Identifiable {
     var launchKey: SessionLaunching.Key { card.map { .card($0) } ?? .form }
 }
 
+/// 会话在问你时，回复框里写着的、卡上选好的答的是哪一问。跟着草稿存：它的 Mac 睡着时先写好，等它醒来再发；
+/// 那时问的已经换了，旧的只会被退回来，不会答到新的一问上（`CueStore.speak` 按它核）。
+struct DraftAnswer: Codable, Equatable {
+    /// 那一问（`Question.promptID`）；没在答哪一问是 nil
+    var prompt: String?
+    /// 选好的（`AnswerValue.pick`）；这一问还没在卡上选过是 nil
+    var picks: [String]?
+}
+
 struct ComposerDraft {
     var text = ""
     var files: [DraftFile] = []
     var attachments: [Outbox] = []
     var notes: [ReplyNote] = []
     var importing: [UUID] = []
+    var answer = DraftAnswer()
 
     var preview: String? {
         var rest = text[...]
@@ -27,6 +37,7 @@ struct ComposerDraft {
             if !line.isEmpty { return line }
             rest = end == rest.endIndex ? "" : rest[rest.index(after: end)...]
         }
+        if let picks = answer.picks, !picks.isEmpty { return picks.formatted(.list(type: .and, width: .narrow)) }
         let parts = [
             notes.isEmpty ? nil : String(localized: "\(notes.count) 条批注"),
             attachments.isEmpty ? nil : String(localized: "\(attachments.count) 条灵感"),

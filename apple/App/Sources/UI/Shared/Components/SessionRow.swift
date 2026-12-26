@@ -132,6 +132,7 @@ struct SessionRow: View {
                     UndeliveredMark().font(style.meta).emphasis(.bold).iconLabel(unsent)
                 }
                 if style.card, let project { ProjectGlyph(project: project, size: Self.placeIcon).iconLabel("在 \(project.shownName)") }
+                if shown.waitsForYou { MacOffMark(session: session) }
                 SessionElapsed(shown: shown, font: style.meta, style: .span)
             }
         }

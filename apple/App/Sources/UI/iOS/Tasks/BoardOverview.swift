@@ -8,6 +8,7 @@ import SwiftUI
 struct BoardOverview: View {
     let board: TaskBoard
     @Environment(\.boardBlank) private var blank
+    @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 整页、在跑的那几行、头一行各排出来多高：别的占剩下的给在跑的排，一行多高跟着字号走（大字号下名字与状态各占一行）
@@ -29,7 +30,14 @@ struct BoardOverview: View {
                     let shown = max(Self.fewest, Int((room.size.height - (whole - rows)) / row))
                     VStack(alignment: .leading, spacing: Self.gap) {
                         BoardHeadline(board: board, folds: lines.count > shown)
-                        if !board.held.isEmpty { WaitShelf(held: board.held) }
+                        if !board.held.isEmpty {
+                            VStack(alignment: .leading, spacing: Spacing.group) {
+                                if let off = board.unreachable(at: workspace.services.speech) {
+                                    Text(off).font(Typography.secondary).foregroundStyle(palette.ink3).padding(.horizontal, Self.margin + Spacing.tight).transition(.opacity)
+                                }
+                                WaitShelf(held: board.held)
+                            }
+                        }
                         if !lines.isEmpty { running(lines, shown: shown) }
                         HStack(spacing: Spacing.item) {
                             BoardTile(column: .todo, board: board, face: face)

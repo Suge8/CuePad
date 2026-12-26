@@ -77,7 +77,7 @@ extension CueStore {
         session.remoteOffMac = MacAgents.shownName(names?[session.hostID])
       }
       session.runtimeUntil = runtimeDeadline(session, presences: presences, at: now)
-      if session.runtimeUntil == nil, session.runtimeState.known == nil, presences[session.hostID]?.isOnline(at: now) != true {
+      if session.runtimeUntil == nil, session.state != .known(.ended), presences[session.hostID]?.isOnline(at: now) != true {
         if names == nil { names = try macNames() }
         session.offlineMac = MacAgents.shownName(names?[session.hostID])
       }

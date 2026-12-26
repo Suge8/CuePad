@@ -3,6 +3,7 @@ import SwiftUI
 
 /// 这个会话此刻做不到的不露出，规则同 `MacDelivery`。
 /// 等你确认时文字型问题它就是作答框（只收文字）；选择、确认型收成一行"先在上面作答"，这里答不了的写明要去哪回答——都不发自由文本（Pi 不答完题不会去看，消息会一直挂着）。
+/// 它的 Mac 没开时照样写、照样在卡上选，发送钮换成一台 Mac：写好的（连同答的是哪一问，`DraftAnswer`）留在草稿里，等它醒来再发。
 /// 同步到不了 Mac 时照样发：写下就排着，恢复后自动发出，同对 Cue 说的话（为什么不通只在同步那一处说）；停止要当场生效，那时停用。按下就清空输入框，请求马上贴到对话末尾，不等上传。
 struct ReplyBar: View, Equatable {
     let session: ReplyFacts
@@ -11,7 +12,7 @@ struct ReplyBar: View, Equatable {
     let stopping: Bool
     var commandProgress: MacDelivery.CommandProgress?
     var sending = false
-    /// 能选几项的那一问里选好的几项（`WaitAnswer`）：和框里写的一起发
+    /// 卡上选好、还没发出的（`WaitAnswer`）：和框里写的一起发
     var picks: [String] = []
     /// 卡上按了回车就加一：发
     var submits = 0
@@ -31,9 +32,7 @@ struct ReplyBar: View, Equatable {
     @PanelCovered private var covered
     @State private var opening: ConfigPick?
     @State private var asleepNote = BubbleSwitch()
-    /// 框里的字在答哪一问：框摆出来时上面的那一问；之后问的换了（包括从没在问到在问），框里没写字才跟着换，写着的字仍算答原来那一问。
-    @State private var asked: String?
-    /// 上一次按发送时问的已经换了，字退回框里没发：现在的这一问（没在问是 nil）
+    /// 写好的那一份答的一问已经换了、没发出：现在的这一问（没在问是 nil）
     @State private var moved: Question??
 
     /// 两个动作只往页上递（跟随对话、记下发出），不参与比较。
@@ -64,7 +63,10 @@ struct ReplyBar: View, Equatable {
     private var reply: ReplyMode { session.reply }
 
     private var answering: Question? {
-        if case .answer(let question) = reply { question } else { nil }
+        switch reply {
+        case .answer(let question), .answerAbove(let question): question
+        case .message, .unanswerable: nil
+        }
     }
 
     private var accepts: ComposerKinds { answering == nil ? .reply : [] }
@@ -83,8 +85,15 @@ struct ReplyBar: View, Equatable {
     var body: some View {
         Group {
             switch reply {
-            case .answerAbove: notice("先在上面作答", icon: .above)
-            case .unanswerable: notice(Self.unanswerable, icon: .mac)
+            case .answerAbove(let question):
+                if let picked = question.choices.first(where: { picks.contains($0.pick) }) {
+                    pickedLine(picked)
+                } else if let moved {
+                    notice(Self.movedNote(moved), icon: .above, ink: palette.failure)
+                } else {
+                    notice(String(localized: "先在上面作答"), icon: .above)
+                }
+            case .unanswerable: notice(String(localized: "CuePad 答不了这类提问，只能让这个会话休眠"), icon: .mac)
             case .message, .answer:
                 composer.composerNotice(commandProgress != nil || expanded && config?.failure != nil) {
                     if let commandProgress { progressLine(commandProgress) }
@@ -95,14 +104,29 @@ struct ReplyBar: View, Equatable {
         .onAppear { focused = takesAsk() && composes && active && !covered || DebugHooks.modelMenu }
         .onChange(of: workspace.replyFocus) { if takesAsk(), composes { focused = true } }
         .onChange(of: submits) { submit?() }
-        .onChange(of: answering?.promptID, initial: true) { old, new in
-            if old == new || !hasDraft { asked = new }
-            if old != new { moved = nil }
+        .onChange(of: answering?.promptID, initial: true) { old, new in follow(opening: old == new) }
+    }
+
+    /// 没写字也没选时跟着它此刻问的那一问；写着的（包括没在问时写的）仍算答原来那一问，发的时候问的已经换了就退回来（`answer`）。
+    /// 回到这一页时问的早已换了，当场说明。
+    private func follow(opening: Bool) {
+        moved = nil
+        guard draft.answer.prompt != answering?.promptID else { return }
+        if draft.text.allSatisfy(\.isWhitespace), draft.answer.picks?.isEmpty != false {
+            draft.answer = DraftAnswer(prompt: answering?.promptID)
+        } else if opening {
+            move(to: answering)
         }
     }
 
+    /// 写着的字留在框里，看过现在这一问再决定发不发；选好的是上一问的，不带过来。
+    private func move(to now: Question?) {
+        moved = .some(now)
+        draft.answer = DraftAnswer(prompt: now?.promptID)
+    }
+
     private static func movedNote(_ now: Question?) -> String {
-        now == nil ? String(localized: "那一问已经不在了，这句没发出") : String(localized: "会话现在问的是上面这一问，这句没发出：看过再发")
+        now == nil ? String(localized: "那一问已经不在了，写好的回答没发出") : String(localized: "它现在问的是上面这一问，写好的回答没发出：看过再发")
     }
 
     /// 点名要这一条接焦点的请求（`Workspace.replyFocus`）。只在提出那一下认（这一条摆出来、摆着时被点名）：
@@ -151,8 +175,6 @@ struct ReplyBar: View, Equatable {
         .font(Typography.meta).foregroundStyle(progress.failed ? palette.failure : palette.ink3)
     }
 
-    private static let unanswerable: LocalizedStringResource = "CuePad 答不了这类提问，只能让这个会话休眠"
-
     private var submit: (() -> Void)? {
         if macOff != nil { return { asleepNote.open = true } }
         return switch button {
@@ -179,14 +201,30 @@ struct ReplyBar: View, Equatable {
         sent()
     }
 
-    private func notice(_ text: LocalizedStringResource, icon: Icon) -> some View {
-        Label(text, icon: icon)
+    private func notice(_ text: String, icon: Icon, ink: Color? = nil) -> some View {
+        Label { Text(verbatim: text) } icon: { Image(icon) }
             // 合并：图标是按名字取的图，单独成元素时读屏念出素材名
-            .accessibilityElement(children: .ignore).accessibilityLabel(Text(text))
-            .font(Typography.secondary).foregroundStyle(palette.ink2)
+            .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: text))
+            .font(Typography.secondary).foregroundStyle(ink ?? palette.ink2)
             .padding(.horizontal, Spacing.block).frame(maxWidth: .infinity, minHeight: Self.noticeHeight, alignment: .leading)
             .glass(in: .rect(cornerRadius: Radius.field))
     }
+
+    /// 卡上选好、还没发出的那个答案（它的 Mac 没开时先选好）：发送钮同回复框的在一处。
+    private func pickedLine(_ answer: AnswerValue) -> some View {
+        HStack(spacing: Spacing.item) {
+            Label { Text(verbatim: answer.label).lineLimit(1) } icon: { Image(.checked).readerHidden(true) }
+                .font(Typography.bodyStrong).foregroundStyle(palette.ink)
+                .accessibilityElement(children: .ignore).accessibilityLabel(Text("选好了：\(answer.label)"))
+            Spacer(minLength: Spacing.item)
+            sendControl
+        }
+        .padding(.leading, Spacing.block).padding(.trailing, Self.sendInset)
+        .frame(maxWidth: .infinity, minHeight: Self.noticeHeight)
+        .glass(in: .rect(cornerRadius: Radius.field))
+    }
+
+    private static let sendInset = (noticeHeight - ComposerMetrics.glyphTarget) / 2
 
     #if os(macOS)
     private static let noticeHeight = ComposerMetrics.openOneLine
@@ -254,10 +292,7 @@ struct ReplyBar: View, Equatable {
     private func answer() {
         guard canSend, answering != nil else { return }
         moved = nil
-        workspace.answer(session.address, Workspace.Answering(promptID: asked, picks: picks) { now in
-            moved = .some(now)
-            asked = now?.promptID
-        }, from: box)
+        workspace.answer(session.address, Workspace.Answering(promptID: draft.answer.prompt, picks: picks, moved: move), from: box)
         didSend()
     }
 
@@ -277,14 +312,6 @@ struct ReplyBar: View, Equatable {
         workspace.reply(to: session.address, commands: commands, from: box, accepting: accepts, mode: mode, card: draft.attachments.first?.card, as: id)
         didSend()
     }
-}
-
-nonisolated struct MacUnreachable: Equatable {
-    let mac: String
-    let remoteOff: Bool
-
-    var title: String { remoteOff ? String(localized: "「\(mac)」关了手机遥控") : String(localized: "「\(mac)」没开") }
-    var next: String { remoteOff ? String(localized: "在那台 Mac 的设置里打开后再发，写好的先留着") : String(localized: "开机后再发，写好的先留着") }
 }
 
 private struct MacAsleepNote: View {

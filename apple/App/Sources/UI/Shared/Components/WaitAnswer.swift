@@ -5,6 +5,7 @@ import SwiftUI
 /// Mac 上数字键只在卡"接着键盘"时作答（`armed`，卡上画一圈）：凭空出现的一问自己接；用户正在打字、App 不在前台、或它顶替这里刚答掉的那一问
 /// （`answered`）时不接，要用户点一下卡（哪里都行）或按 Tab。打着字的人、连按的人、切回来的人，下一下数字都不该替他批准一条没看过的命令。
 /// 能选几项的（`Question.multiple`）点一下是选上、再点取消，由回复框的发送钮连同写的话一起发；Mac 上卡接着键盘时回车也是发。
+/// 它的 Mac 没开时哪一种都先选上留着（`picks`），醒来再从回复框那一处发：一问停在睡着的 Mac 上不会自己变，但醒来那一刻可能已被别处答掉。
 struct WaitAnswer: View {
     let session: SessionState
     let question: Question
@@ -71,13 +72,8 @@ struct WaitAnswer: View {
     private var typed: Bool { answering && !values.contains { $0 == tapped } }
     private var multiple: Bool { question.multiple == true }
 
-    private var values: [AnswerValue] {
-        switch question.kind.known {
-        case .confirm: [.confirmed(false), .confirmed(true)]
-        case .select: question.options.map(AnswerValue.option)
-        case .text, nil: []
-        }
-    }
+    private var values: [AnswerValue] { question.choices }
+    private var off: MacUnreachable? { MacUnreachable(session, at: services.speech) }
 
     @ViewBuilder var body: some View {
         let card = Callout(.asking, text: question.text, docked: true) {
@@ -169,6 +165,7 @@ struct WaitAnswer: View {
         if answering, (sent ?? .sending) == .sending, !services.speech.reaches(session.hostID) { return (SyncSummary(services.syncing.state.status).held, false) }
         if let failure { return (failure, true) }
         if typed, let progress { return (progress, false) }
+        if !answering, let off { return (Dotted(off.title, off.next).visible, false) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
@@ -178,7 +175,7 @@ struct WaitAnswer: View {
     }
 
     private func chip(_ value: AnswerValue, number: Int?) -> some View {
-        let state = tapped == value ? progress : nil, picked = picks.contains(value.said)
+        let state = tapped == value ? progress : nil, picked = picks.contains(value.pick)
         return Button { choose(value) } label: {
             HStack(spacing: Spacing.glyph) {
                 if let state {
@@ -203,10 +200,14 @@ struct WaitAnswer: View {
     private static let minWidth: CGFloat = 32
 
     private func choose(_ value: AnswerValue) {
-        guard multiple else { return answer(value) }
+        if multiple || off != nil { pick(value) } else { answer(value) }
+    }
+
+    private func pick(_ value: AnswerValue) {
         guard !answering else { return }
         withAnimation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion)) {
-            picks = picks.contains(value.said) ? picks.filter { $0 != value.said } : question.options.filter { picks.contains($0) || $0 == value.said }
+            let kept = multiple ? picks : []
+            picks = picks.contains(value.pick) ? kept.filter { $0 != value.pick } : values.map(\.pick).filter { $0 == value.pick || kept.contains($0) }
         }
     }
 
@@ -214,8 +215,17 @@ struct WaitAnswer: View {
         guard let promptID = question.promptID, !answering, let arrival, arrival.promptID == promptID, arrival.at.duration(to: .now) >= Self.settle else { return }
         answered = promptID
         withAnimation(Motion.fade) { pending = Pending(value: value) }
+        picks = []
         Task {
-            do { _ = try await workspace.services.answer(value, to: question, in: session) } catch { pending?.error = error.localizedDescription }
+            do {
+                _ = try await workspace.services.answer(value, to: question, in: session)
+            } catch SendError.macOff {
+                // 点下去才知道它没开：当选好的留着
+                pending = nil
+                pick(value)
+            } catch {
+                pending?.error = error.localizedDescription
+            }
         }
     }
 }

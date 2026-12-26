@@ -15,6 +15,9 @@ public enum AnswerValue: Sendable, Equatable {
     }
   }
 
+  /// 选好、还没发出时记成什么（`CueStore.speak` 的 `picks`）：选项原文；是否题不写界面上的字，换了界面语言照样认得出。
+  public var pick: String { if case .confirmed(let yes) = self { yes ? "yes" : "no" } else { said } }
+
   public var shown: ShownText? {
     guard case .confirmed(let yes) = self else { return nil }
     return yes ? ShownText("是") : ShownText("否")

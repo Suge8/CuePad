@@ -52,7 +52,6 @@ extension CueStore {
   }
 
   func need(of session: SessionState) throws -> SessionNeed {
-    guard session.canEnd else { return .keep }
     let id = session.sessionID
     let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [id]) { $0.uuid(0) }
     if try open.count > launchingLeaves(open).count { return .keep }
@@ -219,7 +218,7 @@ extension CueStore {
   /// Mac 领取随任务休眠的请求时：此刻还该休眠才执行；不该了（又有事做、又在干活或有话在路上）就作罢，等宿主下一次判。
   func stillSleeps(_ request: DeliveryRequest) throws -> Bool {
     guard case .task = request.end, let sessionID = request.target.ref else { return true }
-    guard let session = try sessionState(sessionID), try need(of: session) == .sleep else {
+    guard let session = try sessionState(sessionID), session.canEnd, try need(of: session) == .sleep else {
       _ = try removeDeliveries(where: "id = ?", [request.id])
       return false
     }
@@ -257,13 +256,5 @@ extension CueStore {
     let sessions = try db.query(
       "SELECT DISTINCT piSessionID FROM cards WHERE piSessionID IS NOT NULL AND id IN (\(Self.subtree(from: "SELECT ?")))", [task]) { $0.text(0) }
     return try sessionStates(sessions).values.filter(\.canEnd).sorted { $0.sessionID < $1.sessionID }
-  }
-
-  func sessionInUse(_ sessionID: String) throws -> Bool {
-    let open = try db.query("SELECT id FROM cards WHERE piSessionID = ? AND \(Self.taskOpen)", [sessionID]) { $0.uuid(0) }
-    if try open.count > launchingLeaves(open).count { return true }
-    return try db.first(
-      "SELECT 1 FROM deliveryRequests WHERE targetRef = ? AND mode IN (\(sqlList(DeliveryMode.spoken))) AND status IN (\(DeliveryStatus.openSQL))",
-      [sessionID]) { _ in true } ?? false
   }
 }

@@ -143,7 +143,8 @@ struct RuntimeDisplayTests {
     }
 
 
-    @Test func 同件事的等你回答到期不遮住另一台仍在跑的会话_后续快照与即时读取相同() async throws {
+    /// 等你的那一步所在的 Mac 没音信了：停下来等你的还是等你，这件不因此回到进行中。岛上到点自己变成的样子与重新读时相同。
+    @Test func 等你那一步的Mac没音信了_照样等你_后续快照与即时读取相同() async throws {
         let clock = ManualTiming()
         let app = TestApp(timing: clock.timing), workspace = Workspace(services: app.services), store = app.services.store
         let task = try await workspace.createTask("并行推进", in: Project.defaultID)
@@ -161,17 +162,17 @@ struct RuntimeDisplayTests {
         }
         let snapshot = try await now()
         #expect(snapshot.tally.asks == 1 && snapshot.advancing == 0)
-        let afterA = snapshot.shown(at: clock.now + 360)
-        #expect(afterA.tally.asks == 0 && afterA.advancing == 1 && afterA.tally.moving == 1)
-        #expect(afterA.items.count == 1 && afterA.items.first?.kind == .running && afterA.items.first?.name == "并行推进")
-        clock.advance(.seconds(360))
-        let fresh = try await now()
-        #expect(fresh.tally == afterA.tally && fresh.items.map(\.since) == afterA.items.map(\.since))
-        #expect(afterA.shown(at: clock.now + 240).tally.moving == 0)
+        for seconds in [360.0, 240] {
+            clock.advance(.seconds(seconds))
+            let later = snapshot.shown(at: clock.now), fresh = try await now()
+            #expect(later.tally.asks == 1 && later.advancing == 0 && later.tally.moving == 0 && later.first == snapshot.first)
+            #expect(later.items.map(\.kind) == [.asks] && later.items.first?.name == "并行推进")
+            #expect(fresh.tally == later.tally && fresh.first == later.first && fresh.items.map(\.since) == later.items.map(\.since))
+        }
     }
 
-    /// 一件的两步在两台 Mac 上问：先问的那台没音信了，这件改按后问的那一步排到别的后面；没有新推送，岛上自己变成重新读时的样子。
-    @Test func 一件里先问的那步到期_岛上的行按剩下的那步重排_同重新读时() async throws {
+    /// 几台 Mac 先后都没音信了：等你的一件不少、次序不变，没有新推送的岛上也一样。
+    @Test func 问你的几台Mac先后没音信_岛上等你的一件不少_同重新读时() async throws {
         let clock = ManualTiming()
         let app = TestApp(timing: clock.timing), store = app.services.store
         let release = try await store.createTask("发版 1.5"), login = try await store.createTask("修登录")
@@ -189,16 +190,15 @@ struct RuntimeDisplayTests {
         let sent = try JSONEncoder().encode(try ActivityPush.fitted(CueActivityState(now: try await now())))
         let snapshot = try JSONDecoder().decode(CueActivityState.self, from: sent).now
         #expect(snapshot.items.map(\.name) == ["发版 1.5", "修登录"] && snapshot.needsYou == 2 && snapshot.first?.detail == "notes？")
-        for (seconds, names, detail) in [(310.0, ["修登录", "发版 1.5"], "login？"), (100, ["修登录", "发版 1.5"], "branch？"), (100, ["修登录", "发版 1.5"], nil)] {
+        for seconds in [310.0, 100, 100] {
             clock.advance(.seconds(seconds))
             let later = snapshot.shown(at: clock.now), fresh = try await now()
-            #expect(later.items.map(\.name) == names && later.first?.detail == detail, "\(rows(later)) \(String(describing: later.first))")
-            #expect(later.first == fresh.first && later.tally == fresh.tally)
-            #expect(Set(rows(later)) == Set(rows(fresh)) && later.needsYou == later.items.count { $0.kind == .asks })
+            #expect(rows(later) == rows(snapshot) && later.first == snapshot.first && later.needsYou == 2, "\(rows(later)) \(String(describing: later.first))")
+            #expect(rows(fresh) == rows(snapshot) && fresh.first == snapshot.first && fresh.tally == snapshot.tally)
         }
     }
 
-    @Test func 同一会话绑两任务只数一次子代理_一件等你回答及解除不漏另一件_到期归零() async throws {
+    @Test func 同一会话绑两任务只数一次子代理_一件等你回答及解除不漏另一件_到期只剩等你的() async throws {
         let clock = ManualTiming()
         let app = TestApp(timing: clock.timing), workspace = Workspace(services: app.services), store = app.services.store
         let first = try await workspace.createTask("第一件", in: Project.defaultID)
@@ -237,10 +237,8 @@ struct RuntimeDisplayTests {
         try await gate.update(sessionID: "other-gate", state: .settled)
         #expect(try await now().subagents == 1)
         try await gate.update(sessionID: "gate", state: .waitingForUser, question: question)
-        let snapshot = try await now()
-        #expect(snapshot.shown(at: clock.now + 360).subagents == 0)
-        #expect(snapshot.shown(at: clock.now + 600).advancing == 2 && snapshot.shown(at: clock.now + 600).subagents == 0)
-        #expect(snapshot.shown(at: clock.now + 600).isLive && !snapshot.shown(at: clock.now + 600).hasConfirmedActivity)
+        let expired = try await now().shown(at: clock.now + 600)
+        #expect(expired.advancing == 1 && expired.tally.asks == 1 && expired.tally.moving == 0 && expired.subagents == 0, "问你的那件仍在等你，另一件不再算在跑")
     }
 
     #if os(macOS)

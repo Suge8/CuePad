@@ -22,8 +22,6 @@ public struct CueProfile: Equatable, Sendable {
   /// 走 Codex 时的音色。选了系统语音还走到这里的是旧版手机打来的，用默认音色
   public var codexVoice: CueVoice { voice.known.flatMap { $0 == .system ? nil : $0 } ?? .default }
 
-  public func onDuty(_ state: CueState?, hostOnline: Bool) -> Bool { activeHost != nil && hostOnline && state?.state != .known(.error) }
-
   public static let defaultName = "Cue"
   public static let recordID = DeterministicID.uuid("cue-profile")
   public static var syncRecordName: String { recordID.uuidString.lowercased() }

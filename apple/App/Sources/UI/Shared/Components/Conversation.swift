@@ -340,12 +340,12 @@ struct QuestionDock: View {
     let session: SessionState
     /// 这一页最近答掉的那一问（`WaitAnswer`）：页（`SessionDock`）记着，一轮做完、他自己说了话就清掉
     @Binding var answered: String?
-    /// 能选几项的那一问里选好的几项
+    /// 卡上选好、还没发出的（`SessionDock.picks`）
     @Binding var picks: [String]
     let submit: () -> Void
 
     var body: some View {
-        DockedCard(session.runtimeState == .known(.waitingForUser) ? session : nil) { asked in
+        DockedCard(session.state == .known(.waitingForUser) ? session : nil) { asked in
             if let question = asked.answerableQuestion {
                 WaitAnswer(session: asked, question: question, answered: $answered, picks: $picks, submit: submit).id(question.promptID)
             } else {

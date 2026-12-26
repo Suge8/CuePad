@@ -109,6 +109,10 @@ struct BoardColumn: View {
             }
             if board.advancing.isEmpty { empty("拖一件待办到这里开始") }
         case .waiting:
+            if let off = board.unreachable(at: workspace.services.speech) {
+                Text(off).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Spacing.tight).transition(.opacity)
+            }
             ForEach(board.held) { held in
                 let session = held.session.sessionID
                 waitFace(held).boardFlight(held.id).benchSpot(held.id)

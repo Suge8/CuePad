@@ -18,7 +18,7 @@ extension Workspace {
         }, restore: { sent in box.wrappedValue = sent.followed(by: box.wrappedValue, keeping: kept) })
     }
 
-    /// 回复框里的答案答的是哪一问（`promptID`），那一问能选几项时连同选好的几项（`picks`）；会话问的已经换了，这句不发、退回框里，
+    /// 回复框里的答案答的是哪一问（`promptID`），连同在卡上选好的（`picks`）；会话问的已经换了，这句不发、退回框里，
     /// `moved` 拿到现在的这一问（没在问是 nil）。
     struct Answering {
         let promptID: String?
@@ -42,7 +42,7 @@ extension Workspace {
 
     @discardableResult
     func answer(_ session: SessionAddress, _ answering: Answering, from box: Binding<ComposerDraft>) -> Task<Void, Never> {
-        speak(to: .session(session, mode: .send), from: box, keeping: { var kept = $0; kept.text = ""; return kept }, answering: answering) {
+        speak(to: .session(session, mode: .send), from: box, keeping: { var kept = $0; (kept.text, kept.answer) = ("", DraftAnswer()); return kept }, answering: answering) {
             $0.text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
@@ -164,6 +164,7 @@ extension ComposerDraft {
         merged.attachments += later.attachments.filter { outbox in !attachments.contains { $0.card == outbox.card && $0.content == outbox.content } }
         merged.notes += later.notes.filter { note in !notes.contains { $0.id == note.id } }
         merged.importing = later.importing
+        if later.answer != kept.answer { merged.answer = later.answer }
         return merged
     }
 }

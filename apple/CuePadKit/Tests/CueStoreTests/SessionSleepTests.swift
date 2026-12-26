@@ -163,6 +163,7 @@ import Testing
     }
     #expect(try await ends("x").isEmpty, "\(running.rawValue) 中不请休眠（bridge.end 会当场停掉这一轮）")
     #expect(try await store.tasks(.todo, .inProgress).flatMap(\.tasks).allSatisfy { $0.piSessionID != "x" }, "也不补一件空任务顶上")
+    await #expect(throws: CueStoreError.sessionInUse("修登录"), "Cue 也收不掉在干活的") { try await store.endIdleSession("x") }
 
     try await recorder.update(sessionID: "x", state: .settled)
     #expect(try await ends("x").count == 1, "这一轮干完，随任务休眠")

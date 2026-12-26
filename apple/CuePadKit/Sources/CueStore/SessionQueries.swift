@@ -118,8 +118,12 @@ extension CueStore {
     let asking = try narrow(.piSessionStates, column: "state", candidates: "state = '\(waiting)'", to: { $0 == waiting }) { rows in
       try sessions(rows).filter { $0.asksYou(cue) }
     }
-    // 手上的事都收尾了、要随任务休眠的不再等他：别的设备上宿主还没来得及请（`need`）
-    return try notEnding(asking).filter { try need(of: $0) != .sleep }.sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
+    return try stillNeeded(asking).sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
+  }
+
+  /// 正在结束的，与手上的事都收尾了、要随任务休眠的（`need`）不再等他：它的 Mac 睡着、还没来得及请它休眠时，他点完成的那件也当场走开。
+  private func stillNeeded(_ sessions: [SessionState]) throws -> [SessionState] {
+    try notEnding(sessions).filter { try need(of: $0) != .sleep }
   }
 
   func notEnding(_ sessions: [SessionState]) throws -> [SessionState] {
@@ -139,7 +143,7 @@ extension CueStore {
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
     let said = try latestDeliveries(to: left.map(\.sessionID))
     // 他回过话没有看此刻这一停：同伴问的那句早于同伴那一轮的歇下。先后看他眼里那一停（`yourStop`）
-    return try notEnding(left).filter { session in
+    return try stillNeeded(left).filter { session in
       guard let request = said[session.sessionID] else { return true }
       return request.createdAt <= session.stateSince || request.status == .known(.failed)
     }

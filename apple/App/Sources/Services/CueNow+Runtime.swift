@@ -13,7 +13,8 @@ nonisolated struct RuntimeTimeline {
         var delegating = 0
         var unknown = 0
         var agents = 0
-        var held = 0
+        /// 这件在等你：写在等你那一行里，不另算一件在做的
+        var held = false
         var pending = 0
         var sessionRefs: [Int] = []
 
@@ -22,9 +23,8 @@ nonisolated struct RuntimeTimeline {
             if delegating > 0 { return .delegating }
             return unknown > 0 ? .unconfirmed : .resting
         }
-        var moving: Int { held == 0 && (kind == .running || kind == .delegating) ? 1 : 0 }
-        var delegated: Int { held == 0 && kind == .delegating ? 1 : 0 }
-        var advancing: Int { held == 0 ? 1 : 0 }
+        var moving: Int { !held && (kind == .running || kind == .delegating) ? 1 : 0 }
+        var delegated: Int { !held && kind == .delegating ? 1 : 0 }
 
         var item: CueNow.Item {
             let start = switch kind {
@@ -44,12 +44,10 @@ nonisolated struct RuntimeTimeline {
     }
 
     struct Removal {
-        var work: Int?
+        var work: Int
         var running = 0
         var delegating = 0
         var agents = 0
-        /// 这件事里不再等你的会话（`Work.held`）
-        var held = 0
         var pending = 0
         var unknown = 0
         var startedRunning: Date?
@@ -75,24 +73,22 @@ nonisolated struct RuntimeTimeline {
     var events: [Date: [Removal]] = [:]
     var dates: ArraySlice<Date> = []
     var tally: CueNow.Tally
-    var advancing: Int
+    let advancing: Int
     var subagents: Int
     var agentCount = 0
     var unconfirmed = false
-    /// 此刻等你的几件：会话的在线记录到期（`runtimeUntil`）就不算它，一件的会话都到期了这件才少一件
-    private(set) var waiting: [CueTally.WaitingWork] = []
+    /// 等你的几件。不随在线记录到期（`runtimeUntil`）变：Mac 睡着了，停下来等你的还是等你
+    let waiting: [CueTally.WaitingWork]
     var first: CueNow.Wait? { waiting.first.flatMap(CueNow.wait) }
-    private let source: CueTally
-    private var workSlots: [Int: Int] = [:]
-    private var waitSlots: [UUID: Int] = [:]
-    /// 手机上此刻各槽位的那一行
-    private var shown: [Int: CueNow.Item] = [:]
 
     init(_ digest: CueDigest, at moment: Speech.Moment) {
         let source = digest.tally
-        self.source = source
+        waiting = source.waitingWorks
         tally = CueNow.Tally()
+        tally.asks = waiting.count { !$0.asking.isEmpty }
+        tally.reply = waiting.count - tally.asks
         advancing = source.advancing.count
+        let held = Set(waiting.map(\.id)), yours = Set(waiting.flatMap(\.sessions).map(\.sessionID))
         subagents = 0
         agentCount = CueAgents.count(in: source.works)
         let counted = Dictionary(uniqueKeysWithValues: CueAgents.sessions(in: source.works).map { ($0.sessionID, $0) })
@@ -103,7 +99,7 @@ nonisolated struct RuntimeTimeline {
             let name = CueNow.title(work.name)
             let since = states.map(\.stateSince).max() ?? work.leaves.map(\.since).min() ?? work.task.modifiedAt
             let handoffs = work.leaves.flatMap(\.handoffs)
-            var entry = Work(id: "task/\(work.id.uuidString)", name: name, since: since)
+            var entry = Work(id: "task/\(work.id.uuidString)", name: name, since: since, held: held.contains(work.id))
             for request in handoffs {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
@@ -127,11 +123,13 @@ nonisolated struct RuntimeTimeline {
                 entry.delegating += delegating
                 entry.agents += agents
                 if running > 0 { entry.began = max(entry.began ?? .distantPast, session.busySince ?? session.stateSince) }
+                // 停下来等你的不算没了音信：它停在哪是清楚的，到期了也不变（子代理还在跑的，到期少算它们）
+                let stopped = yours.contains(session.sessionID)
                 switch status {
-                case .unknown, .offline: entry.unknown += 1
+                case .unknown, .offline: entry.unknown += stopped ? 0 : 1
                 default: break
                 }
-                if let due = session.runtimeUntil {
+                if let due = session.runtimeUntil, !stopped || agents > 0 {
                     let runningSince = running > 0 ? session.busySince ?? session.stateSince : nil
                     let delegatingSince = delegating > 0 ? session.stateSince : nil
                     entry.runningSince = [entry.runningSince, runningSince].compactMap { $0 }.min()
@@ -143,28 +141,10 @@ nonisolated struct RuntimeTimeline {
             }
             works.append(entry)
         }
-        func owner(_ task: UUID?, _ session: SessionState) -> Int? {
-            source.works.firstIndex { $0.id == task }
-        }
-        for waiting in source.waiting {
-            let session = waiting.session, index = owner(waiting.task, session)
-            if let index { works[index].held += 1 }
-            if let due = session.runtimeUntil {
-                events[due, default: []].append(Removal(work: index, held: 1))
-            }
-        }
-        for reply in source.replies {
-            let index = owner(reply.task, reply.session)
-            if let index { works[index].held += 1 }
-            if let due = reply.session.runtimeUntil {
-                events[due, default: []].append(Removal(work: index, held: 1))
-            }
-        }
-        hold(source)
         for work in works {
             tally.moving += work.moving
             tally.delegating += work.delegated
-            if work.held == 0 {
+            if !work.held {
                 for ref in work.sessionRefs { sessions[ref].advancing += 1 }
             }
             if work.unknown > 0 { unconfirmed = true }
@@ -174,19 +154,12 @@ nonisolated struct RuntimeTimeline {
         freezeTimes()
     }
 
-    private mutating func hold(_ tally: CueTally) {
-        waiting = tally.waitingWorks
-        self.tally.asks = waiting.count { !$0.asking.isEmpty }
-        self.tally.reply = waiting.count - self.tally.asks
-    }
-
     private mutating func freezeTimes() {
         var running: [Int: Date] = [:], delegating: [Int: Date] = [:]
         for date in dates.reversed() {
-            var grouped: [Int: Removal] = [:], markers: [Removal] = []
+            var grouped: [Int: Removal] = [:]
             for removal in events[date]! {
-                guard removal.unknown > 0, let work = removal.work else { markers.append(removal); continue }
-                if grouped[work] == nil { grouped[work] = removal } else { grouped[work]!.merge(removal) }
+                if grouped[removal.work] == nil { grouped[removal.work] = removal } else { grouped[removal.work]!.merge(removal) }
             }
             events[date] = grouped.map { work, removal in
                 var removal = removal
@@ -195,25 +168,31 @@ nonisolated struct RuntimeTimeline {
                 running[work] = [running[work], removal.startedRunning].compactMap { $0 }.min()
                 delegating[work] = [delegating[work], removal.startedDelegating].compactMap { $0 }.min()
                 return removal
-            } + markers
+            }
         }
     }
 
-    var items: [CueNow.Item] { works.filter { $0.held == 0 }.map(\.item) }
+    var items: [CueNow.Item] { works.filter { !$0.held }.map(\.item) }
 
+    /// 手机上那几行之后会怎么变：在跑的那几件各自到在线记录过期时改成未确认，槽位不动。
     mutating func decay(visible items: [CueNow.Item]) -> [CueNow.Decay] {
-        shown = Dictionary(uniqueKeysWithValues: items.map { ($0.slot, $0) })
-        let slots = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.slot) })
-        for (index, work) in works.enumerated() { workSlots[index] = slots[work.id] }
-        for work in waiting { waitSlots[work.id] = slots[CueNow.row(work).id] }
-        var steps: [CueNow.Decay] = []
-        while let step = next() { steps.append(step) }
+        var shown = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) }), steps: [CueNow.Decay] = []
+        while let date = dates.popFirst() {
+            let rows = expire(events.removeValue(forKey: date)!).compactMap { work -> CueNow.Decay.Change? in
+                var item = work.item
+                guard !work.held, let was = shown[item.id] else { return nil }
+                item.slot = was.slot
+                guard item != was else { return nil }
+                shown[item.id] = item
+                return .update(slot: item.slot, kind: item.kind, since: item.since, subagents: item.subagents)
+            }
+            steps.append(CueNow.Decay(at: date, tally: tally, advancing: advancing, subagents: subagents, items: rows, agentCount: agentCount))
+        }
         return steps
     }
 
-    private mutating func next() -> CueNow.Decay? {
-        guard let date = dates.popFirst(), let removals = events.removeValue(forKey: date) else { return nil }
-        var changed = Set<Int>()
+    /// 这一刻到期的几样收掉，交回变了的那几件。
+    private mutating func expire(_ removals: [Removal]) -> [Work] {
         for removal in removals {
             for ref in removal.expiredSessions {
                 let before = sessions[ref].contribution
@@ -222,79 +201,17 @@ nonisolated struct RuntimeTimeline {
                 sessions[ref].total = 0
                 subagents -= before
             }
-            guard let index = removal.work else { continue }
-            let before = works[index]
-            works[index].running -= removal.running
-            works[index].delegating -= removal.delegating
-            works[index].agents -= removal.agents
-            works[index].held -= removal.held
-            works[index].pending -= removal.pending
-            works[index].unknown += removal.unknown
-            if removal.unknown > 0 {
-                works[index].runningSince = removal.afterRunning
-                works[index].delegatingSince = removal.afterDelegating
-            }
-            let after = works[index]
-            tally.moving += after.moving - before.moving
-            tally.delegating += after.delegated - before.delegated
-            advancing += after.advancing - before.advancing
-            if before.held > 0 && after.held == 0 {
-                for ref in after.sessionRefs {
-                    let contribution = sessions[ref].contribution
-                    sessions[ref].advancing += 1
-                    subagents += sessions[ref].contribution - contribution
-                }
-            }
-            changed.insert(index)
+            let before = works[removal.work]
+            works[removal.work].running -= removal.running
+            works[removal.work].delegating -= removal.delegating
+            works[removal.work].agents -= removal.agents
+            works[removal.work].pending -= removal.pending
+            works[removal.work].unknown += removal.unknown
+            works[removal.work].runningSince = removal.afterRunning
+            works[removal.work].delegatingSince = removal.afterDelegating
+            tally.moving += works[removal.work].moving - before.moving
+            tally.delegating += works[removal.work].delegated - before.delegated
         }
-        let firstBefore = first
-        hold(source.lasting(past: date))
-        let items = rows(changed: changed)
-        let replaceFirst = first != firstBefore
-        return CueNow.Decay(at: date, tally: tally, advancing: advancing, subagents: subagents, items: items, first: replaceFirst ? first : nil, replaceFirst: replaceFirst, agentCount: agentCount)
-    }
-
-    /// 等你的行按此刻的先后排进它们还占着的槽位；一件不再等你，它的槽位让给这件在跑（或未确认）的那一行，没有就空出来。
-    private mutating func rows(changed: Set<Int>) -> [CueNow.Decay.Change] {
-        var changed = changed, items: [CueNow.Decay.Change] = []
-        let lasting = waiting.filter { waitSlots[$0.id] != nil }
-        for (id, slot) in waitSlots.sorted(by: { $0.value < $1.value }) where !lasting.contains(where: { $0.id == id }) {
-            waitSlots[id] = nil
-            if let index = works.firstIndex(where: { $0.id == "task/\(id.uuidString)" }) {
-                workSlots[index] = slot
-                changed.insert(index)
-            } else {
-                shown[slot] = nil
-                items.append(.remove(slot: slot))
-            }
-        }
-        for (work, slot) in zip(lasting, waitSlots.values.sorted()) {
-            waitSlots[work.id] = slot
-            place(CueNow.row(work), in: slot, &items)
-        }
-        for index in changed.sorted() where works[index].held == 0 {
-            if let slot = workSlots[index] { place(works[index].item, in: slot, &items) }
-        }
-        return items
-    }
-
-    private mutating func place(_ item: CueNow.Item, in slot: Int, _ changes: inout [CueNow.Decay.Change]) {
-        var item = item
-        item.slot = slot
-        guard var moved = shown.updateValue(item, forKey: slot) else { return changes.append(.replace(item)) }
-        guard moved != item else { return }
-        (moved.kind, moved.since, moved.subagents) = (item.kind, item.since, item.subagents)
-        changes.append(moved == item ? .update(slot: slot, kind: item.kind, since: item.since, subagents: item.subagents) : .replace(item))
-    }
-}
-
-private nonisolated extension CueTally {
-    /// 到 `date` 还有在线记录担保的那些会话。
-    func lasting(past date: Date) -> CueTally {
-        func lasts(_ session: SessionState) -> Bool { session.runtimeUntil.map { $0 > date } ?? true }
-        var tally = self
-        tally.waiting.removeAll { !lasts($0.session) }
-        tally.replies.removeAll { !lasts($0.session) }
-        return tally
+        return Set(removals.map(\.work)).sorted().map { works[$0] }
     }
 }

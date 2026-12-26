@@ -21,5 +21,7 @@ nonisolated struct CueArgs: Decodable, DebugArgGroup {
     let sky: String?
     /// `-CuePadCueStale YES`：Cue 页摆成对话停滞的样子
     let stale: Bool
+    /// `-CuePadCueWakes <秒>`（配 `-CuePadCuePresence asleep -CuePadDemoMac YES`）：那台演示 Mac 睡这么久之后醒来：先写好回答、等它醒来再发的那一段
+    let wakes: Double?
 }
 #endif

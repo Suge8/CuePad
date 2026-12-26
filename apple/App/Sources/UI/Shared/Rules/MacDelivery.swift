@@ -7,8 +7,22 @@ import Foundation
 nonisolated enum ReplyMode: Equatable {
     case message
     case answer(Question)
-    case answerAbove
+    case answerAbove(Question)
     case unanswerable
+}
+
+/// 话此刻发不到的那台 Mac：没开（睡着、关机、退出了 CuePad），或关了手机遥控。写好的都先留在这台设备上。
+nonisolated struct MacUnreachable: Hashable {
+    let mac: String
+    let remoteOff: Bool
+
+    init?(_ session: SessionState, at moment: Speech.Moment) {
+        guard let mac = session.remoteOff(at: moment) ?? session.macOff(at: moment) else { return nil }
+        (self.mac, remoteOff) = (mac, session.remoteOff(at: moment) != nil)
+    }
+
+    var title: String { remoteOff ? String(localized: "「\(mac)」关了手机遥控") : String(localized: "「\(mac)」没开") }
+    var next: String { remoteOff ? String(localized: "在那台 Mac 的设置里打开后再发，写好的先留着") : String(localized: "醒来再发，写好的先留着") }
 }
 
 nonisolated enum ReplyButton: Equatable {
@@ -42,8 +56,7 @@ nonisolated struct ReplyFacts: Equatable {
         canStop = session.canStop
         working = session.runtimeState.isWorking
         reply = MacDelivery.reply(to: session)
-        off = session.remoteOff(at: moment).map { MacUnreachable(mac: $0, remoteOff: true) }
-            ?? session.macOff(at: moment).map { MacUnreachable(mac: $0, remoteOff: false) }
+        off = MacUnreachable(session, at: moment)
     }
 }
 
@@ -101,17 +114,17 @@ nonisolated enum MacDelivery {
 
     static func button(for session: ReplyFacts, hasDraft: Bool, command: Bool = false) -> ReplyButton? {
         switch session.reply {
-        case .answer: return .answer
+        case .answer, .answerAbove: return .answer
         case .message:
             if session.canStop, !hasDraft { return .stop }
             return .send(command ? .command : .send)
-        case .answerAbove, .unanswerable: return nil
+        case .unanswerable: return nil
         }
     }
 
     static func reply(to session: SessionState) -> ReplyMode {
         guard session.state == .known(.waitingForUser) else { return .message }
         guard let question = session.answerableQuestion else { return .unanswerable }
-        return question.acceptsText || question.multiple == true ? .answer(question) : .answerAbove
+        return question.acceptsText || question.multiple == true ? .answer(question) : .answerAbove(question)
     }
 }

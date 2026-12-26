@@ -113,8 +113,9 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     state == .known(.error) && capabilities.contains(.retry) && failure?.known?.retries != false
   }
 
+  /// 它停在哪一问上，CuePad 答得了的才有。它的 Mac 睡着时仍是这一问：回答先写好，等它醒来再发。
   public var answerableQuestion: Question? {
-    guard runtimeState == .known(.waitingForUser), let question, question.isAnswerable else { return nil }
+    guard state == .known(.waitingForUser), let question, question.isAnswerable else { return nil }
     return question
   }
 
@@ -143,6 +144,9 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   /// 他眼里它最后说的那一段，同 `yourStop`：别的会话问出的一轮正常歇下时仍是问之前那段，等他定的那一句才不会被答同伴的话盖掉。
   /// 对话没同步到这台设备时读不到，写最近的。
   public var yourReply: String? { settledForAsker ? askedReply ?? lastReply : lastReply }
+
+  /// 停着，最近一轮一句话也没说（刚开工就被叫停）。
+  public var saidNothing: Bool { state == .known(.settled) && yourStop.answered && yourReply?.isEmpty == true }
 
   /// 它手上的活是哪句话开的：别的会话借它答话的那一段不算它的活，Agent 自己接着开的轮不换（`CueStore.turnOwner`）。
   var work: TurnOpener? { askedBy == nil ? turnOpener : askedFrom }
