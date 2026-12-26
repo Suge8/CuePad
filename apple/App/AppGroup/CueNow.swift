@@ -132,7 +132,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
     var isLive: Bool { hasConfirmedActivity || unconfirmed || lingersUntil.map { $0 > at } == true }
 
-    var glance: Set<String> { Set(items.map { "\($0.id)/\($0.kind.tone)" }) }
+    var glance: Set<String> { Set(items.map { "\($0.id)/\($0.tone)" }) }
 
     /// 忙着的 Cue 只在托管它的 Mac 没了时才不可信：Cue 停了、歇了 Mac 会写状态，所以忙时只看 Mac 的在线租期 `cueUntil`。
     /// 没有租期却在忙，只有本机连不上同步、话还在路上那一种（`CuePresence.derive` 的 sending），App 里同样一直显示发送中，这里也不设期限。
@@ -234,7 +234,7 @@ nonisolated extension CueNow.Item {
 }
 
 nonisolated extension CueNow.Item.Kind {
-    var tone: CueNow.Tone {
+    fileprivate var tone: CueNow.Tone {
         switch self {
         case .asks: .asks
         case .reply: .reply

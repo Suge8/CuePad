@@ -274,7 +274,7 @@ private struct Details: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 4) {
                         KindMark(status: item.status, side: IslandType.rowMark)
-                        if item.kind.tone == .moving {
+                        if item.tone == .moving {
                             ActivityElapsed(since: item.since).minimumScaleFactor(0.8).frame(width: IslandType.rowClockWidth, alignment: .trailing)
                         } else if let label = item.label {
                             Text(label)
