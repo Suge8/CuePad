@@ -39,7 +39,11 @@ struct Palette {
 
 
     /// 垫在玻璃里的亮纸色（`GlassLining`）。薄的那两个数是下限：再薄，淡墨压在夜里的天上不到 4.5:1；深色的更厚，系统的深色玻璃自己会提亮。
-    func glassLining(_ depth: GlassDepth) -> Color { paperLit.opacity(depth == .thick || highContrast ? 0.88 : dark ? 0.78 : 0.66) }
+    /// 分几层垫时每层薄一些，叠起来还是这么厚。
+    func glassLining(_ depth: GlassDepth, coats: Int = 1) -> Color {
+        let whole = depth == .thick || highContrast ? 0.88 : dark ? 0.82 : 0.66
+        return paperLit.opacity(1 - pow(1 - whole, 1 / Double(coats)))
+    }
     var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
     /// 蒙在糊开的天上的薄雾（`SkyHaze`）：比手机侧栏那层（`veilGlass`）薄，窗口里要认得出还是那片天。
     var skyVeil: Color { desk.opacity(highContrast ? 0.75 : dark ? 0.4 : 0.52) }

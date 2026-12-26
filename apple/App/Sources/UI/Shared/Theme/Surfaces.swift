@@ -111,14 +111,14 @@ extension Palette {
     }
 }
 
-/// 玻璃里垫的那层纸色。系统导航栏里的内容标着「底下是材质」，纯色按加亮叠上去，深色下比旁边亮一截：它不是写在玻璃上的字，照本色画。
+/// 玻璃里外各垫一层的纸色。系统导航栏里的内容标着「底下是材质」，纯色按加亮叠上去，深色下比旁边亮一截：它不是写在玻璃上的字，照本色画。
 private struct GlassLining<S: Shape>: View {
     let shape: S
     let depth: GlassDepth
     let drawn: Bool
     @Environment(\.palette) private var palette
 
-    var body: some View { shape.fill(drawn ? palette.glassLining(depth) : .clear).environment(\.backgroundMaterial, nil) }
+    var body: some View { shape.fill(drawn ? palette.glassLining(depth, coats: 2) : .clear).environment(\.backgroundMaterial, nil) }
 }
 
 private struct GlassSurface<S: Shape>: ViewModifier {
@@ -171,17 +171,12 @@ private struct GlassSurface<S: Shape>: ViewModifier {
         }
     }
 
-    /// 玻璃里只垫一层半透的亮纸色，不染色：给玻璃染色（`tint`）在白纸上整块发灰，要压住就得垫到九成实，那就不透了（曾有五种配方，挨着摆时有的透、有的是块白板）。
-    /// iOS 26 的小块玻璃（矮于约 65 点）按背后的明暗在浅、深两种外观间翻，翻成深的时里面的字被系统换成白字、读不出（夜里的天上，模拟器实测）；27 不翻。
-    /// 所以 26 上玻璃下面再垫一层同样的，让它取样到的是浅色。
-    @ViewBuilder private func lined<T: Shape>(_ content: some View, in shape: T) -> some View {
+    /// 玻璃里、玻璃下各垫一层半透的亮纸色，不染色：给玻璃染色（`tint`）在白纸上整块发灰，要压住就得垫到九成实，那就不透了（曾有五种配方，挨着摆时有的透、有的是块白板）。
+    /// 系统的小块玻璃（矮于约 65 点）照它背后的明暗自己翻深浅，不看界面的外观：翻了里面的字被换成另一种颜色，压在我们的纸色上读不出（26.5 模拟器：浅色下夜里的天滚到名牌底下）。
+    /// 下面那层让它看到的一直是界面自己的颜色，外观只有一个来源；不按系统版本分：27.0 模拟器上没见它翻，新版本翻不翻由不得我们。
+    private func lined<T: Shape>(_ content: some View, in shape: T) -> some View {
         let lining = GlassLining(shape: shape, depth: depth ?? around, drawn: drawn)
-        let glass = content.background { lining }.glassEffect(drawn ? .regular.interactive(interactive) : .identity, in: shape)
-        #if os(iOS)
-        if #available(iOS 27, *) { glass } else { glass.background { lining } }
-        #else
-        glass
-        #endif
+        return content.background { lining }.glassEffect(drawn ? .regular.interactive(interactive) : .identity, in: shape).background { lining }
     }
 }
 
