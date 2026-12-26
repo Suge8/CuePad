@@ -84,6 +84,11 @@ extension CueStore {
     }
   }
 
+  /// 演示：这件任务是什么时候开工、做完的。
+  public func seedTimes(_ task: UUID, startedAt: Date, completedAt: Date? = nil) throws {
+    try write { try db.run("UPDATE cards SET startedAt = ?1, completedAt = COALESCE(?2, completedAt) WHERE id = ?3", [startedAt, completedAt, task]) }
+  }
+
   /// 一段和 Cue 的来回在一次写入里落库：按给的顺序一毫秒一条、排到此刻为止，你说的都算已交给 Cue。
   public func seed(cueChat: [(author: CueAuthor, text: String)]) throws {
     let start = stamp.addingTimeInterval(-Double(cueChat.count) / 1000)
