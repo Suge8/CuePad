@@ -40,10 +40,6 @@ extension DebugScene {
         if let card = try await card(in: project ?? Project.defaultID, store: workspace.services.store) { workspace.push(.card(card)) }
     }
 
-    static func demoSession(titled title: String, store: CueStore) async throws -> SessionState? {
-        try await store.sessionPage(SessionQuery(text: title)).items.first { $0.state.title == title }?.state
-    }
-
     static func cyclePanel() async {
         await Task.wait(for: .seconds(4))
         for _ in 0..<8 {
