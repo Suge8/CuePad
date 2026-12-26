@@ -59,6 +59,7 @@ extension CueStore {
       revision.fulfilled = true
       try db.run("UPDATE cards SET sessionBindingRevision = ?, modifiedAt = ? WHERE id = ?", [revision.stored, stamp, card])
     }
+    try settle(around: [card])
   }
 
   func reconcileDeliveredCards(cards: Set<UUID> = [], deliveries: Set<UUID> = []) throws {
@@ -131,10 +132,15 @@ extension CueStore {
     try write {
       let card = try requireLeaf(task)
       guard card.piSessionID != nil || card.sessionBindingRevision?.explicit != true else { return }
-      _ = try reviseSessionBinding(task, explicit: true)
-      if let former = card.piSessionID { try putMark(.sessionLeft(former, own: true), at: stamp) }
-      try db.run("UPDATE cards SET \(Self.keepingFormerSession("NULL")), piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, task])
+      try detachSession(from: card)
     }
+  }
+
+  /// 会话离开这张卡、自成一件事（`Departure.unbound`）；绑定换一版，压过别处旧的绑定。
+  func detachSession(from card: Card) throws {
+    _ = try reviseSessionBinding(card.id, explicit: true)
+    if let session = card.piSessionID { try putMark(.sessionLeft(session, own: true), at: stamp) }
+    try db.run("UPDATE cards SET \(Self.keepingFormerSession("NULL")), piSessionID = NULL, modifiedAt = ? WHERE id = ?", [stamp, card.id])
   }
 
   public func tasks(usedBy sessionID: String) throws -> [LeafTask] {

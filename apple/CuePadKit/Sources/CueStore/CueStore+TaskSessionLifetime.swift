@@ -6,7 +6,7 @@ import Foundation
 /// Mac 领取随任务休眠的请求时再判一次，判不过就作罢（删掉这条），不记失败。
 extension CueStore {
   enum SessionNeed: Equatable {
-    /// 手上有没做完的事（或同一件事的下一步、为它开的那件马上要接着用它）：留着，正要的随任务休眠作罢。
+    /// 手上有没做完的事（或同一件事的下一步马上要接着用它、为它开的那张卡同步到了就挂上它）：留着，正要的随任务休眠作罢。
     case keep
     /// 手上没有事、要宿主补一件（规则 2）：从没挂过任务的，与最近那件被解绑、它还在用的。正要的随任务休眠作罢。
     case fill
@@ -67,11 +67,9 @@ extension CueStore {
       return try busy(session) || asksHim ? .wait : .sleep
     }
     let work = try openWork(of: [id])
-    if work.keeping.contains(id) { return .keep }
+    if try work.keeping.contains(id) || awaitsLaunchCard(session) { return .keep }
     let bound = try select(Card.self, where: "\(Self.usedSession("cards", "?1")) AND todoAt IS NOT NULL", [id], orderBy: "id")
     let owner = try session.createdForTaskID.flatMap { try find(Card.self, $0) }
-    if let owner, owner.piSessionID == nil, try db.first("SELECT 1 FROM cards WHERE id = ? AND \(Self.taskOpen)", [owner.id], { _ in true }) != nil,
-      try launchingLeaves([owner.id]).isEmpty { return .keep }
     let held = bound + [owner].compactMap(\.self)
     guard try held.compactMap(\.parentID).allSatisfy({ try find(Card.self, $0) != nil }) else { return .wait }
     for topID in Set(try held.map { try top(of: $0.id) }) {

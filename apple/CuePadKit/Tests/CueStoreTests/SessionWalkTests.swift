@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 /// 随机走查（审查 review-life 第九轮起，第十轮加了撤回、清空、全推上去）：把"自成一件事"、"事离开之后他又说话"、自动删的空任务放在一起走。
-/// 一条会话 x 上按随机先后挂有名任务、做完、交给别的会话、删、归档、解绑、他说话、Cue 说话、自己开工、问他、歇下、给空任务起名、
+/// 会话 x 由一件任务开工开出来（有的在它登记之前就把任务拖回待办、或加了一步），之后按随机先后挂有名任务、做完、拖回待办、加一步再删掉那一步、交给别的会话、删、归档、解绑、他说话、Cue 说话、自己开工、问他、歇下、给空任务起名、
 /// 他说一句没送到再划掉（撤回连带删那件；x 干活时也做）、清空回收站、全推上去过（没上传过与上传过两支都走）；每步之后等宿主归位、执行器办完投送，查：
 /// 1. 挂着 x 的、没做完的顶层任务，看板上至多一件；
 /// 2. 挂着 x、没做完、没删的空任务都在看板上（被盖住的宿主当场收，不留读取处藏着、宿主不收的）；
@@ -41,7 +41,7 @@ import Testing
 
 @MainActor
 private final class Walk {
-  enum Op: CaseIterable { case bindNamed, complete, handAway, trash, archive, unbind, hisSpeak, cueSpeak, work, ask, settle, nameIt, strike, emptyTrash, upload }
+  enum Op: CaseIterable { case bindNamed, complete, handAway, trash, archive, unbind, backToTodo, stepAndTrash, hisSpeak, cueSpeak, work, ask, settle, nameIt, strike, emptyTrash, upload }
 
   let fixture: Fixture
   var store: CueStore { fixture.store }
@@ -64,7 +64,19 @@ private final class Walk {
       return request.content.hasPrefix("没送到") ? .failed(ShownText("Pi 已经退出")) : .succeeded
     }
     try await executor.start()
-    try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
+    let task = try await store.createTask("开工的")
+    let launch = try await store.requestLaunch(LaunchRequest(project: Project.defaultID, prompt: nil, token: "t"), title: "x", on: "mac", card: task.id)
+    switch roll(3) {
+    case 0:
+      try await store.setStatus(task.id, .todo)
+      trace.append("x 登记之前，开工的拖回待办")
+    case 1:
+      _ = try await store.createTask("先加的一步", under: task.id)
+      trace.append("x 登记之前，给开工的加一步")
+    default: break
+    }
+    _ = try await eventually(store, { try $0.deliveryRequest(launch.id)?.status }) { $0 == .known(.succeeded) }
+    try await recorder.update(sessionID: "x", state: .settled, title: "x", launchToken: "t", hosted: true)
   }
 
   func stop() async { await executor.stop() }
@@ -82,6 +94,7 @@ private final class Walk {
   private func owner() async throws -> Card? { try await store.sessionOwners(["x"])["x"]?.task }
 
   func play(steps: Int) async throws -> String? {
+    if let issue = try await settleAndCheck(afterHisAsk: false) { return issue }
     for _ in 0..<steps {
       await nextMillisecond()
       let weighted = Op.allCases + [.hisSpeak, .hisSpeak, .cueSpeak, .bindNamed, .strike, .strike, .work]
@@ -130,6 +143,16 @@ private final class Walk {
         guard let owned else { return false }
         try await store.unbindSession(from: owned.id)
         trace.append("解绑 \(owned.body.isEmpty ? "空的那件" : owned.body)")
+      case .backToTodo:
+        guard let owned, owned.completedAt == nil else { return false }
+        try await store.setStatus(owned.id, .todo)
+        trace.append("拖回待办 \(owned.body.isEmpty ? "空的那件" : owned.body)")
+      case .stepAndTrash:
+        guard let owned, owned.completedAt == nil else { return false }
+        let step = try await store.createTask("一步 \(made)", under: owned.id)
+        _ = try await store.trashCard(step.id)
+        userDeleted.insert(step.id)
+        trace.append("给 \(owned.body.isEmpty ? "空的那件" : owned.body) 加一步，再删掉那一步")
       case .hisSpeak, .cueSpeak:
         guard try await state != .thinking else { return false }
         let cue = op == .cueSpeak
