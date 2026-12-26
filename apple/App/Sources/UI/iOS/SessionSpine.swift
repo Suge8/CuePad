@@ -86,7 +86,7 @@ struct SessionSpine: View {
         .background { if browsing { Color.clear.contentShape(.rect).onTapGesture {}.readerHidden(true) } }
         .clipShape(shape)
         .rowContainer(shape)
-        .glass(in: shape)
+        .glass(in: shape, depth: expanded ? .thick : .thin)
         // 收着时只有一指宽：按住的地方往两侧各外扩一截，到手指点得准的宽（看得见的不变）
         .contentShape(expanded ? AnyShape(shape) : AnyShape(Rectangle().inset(by: -max(0, ControlSize.target - plan.width) / 2)))
         .onHover(perform: hover)

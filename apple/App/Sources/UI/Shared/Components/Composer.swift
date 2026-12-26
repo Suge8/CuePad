@@ -134,6 +134,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
             }
             rows.layoutPriority(1)
         }
+        .environment(\.bareChips, true)
         .overlay(alignment: .bottomTrailing) { if !shrunk { sendSlot } }
         .background {
             if !focused, !yielded {
@@ -154,7 +155,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
             HStack(alignment: .bottom, spacing: 0) {
                 if !accepts.isEmpty, !toolsShown { plus.matchedGeometryEffect(id: 0, in: plusSlot) }
                 text
-                    .padding(.leading, toolsShown || accepts.isEmpty ? Spacing.block : Spacing.hair)
+                    .padding(.leading, toolsShown || accepts.isEmpty ? ComposerMetrics.textLead : Spacing.hair)
                     .padding(.trailing, toolsShown || shrunk ? Spacing.block : Spacing.hair)
                     .padding(.top, ComposerMetrics.textTop)
                     .padding(.bottom, toolsShown ? ComposerMetrics.textBottomOpen : ComposerMetrics.textTop)
@@ -166,7 +167,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
                 HStack(spacing: 0) {
                     if !accepts.isEmpty { plus.matchedGeometryEffect(id: 0, in: plusSlot) }
                     tools().environment(\.chipHeight, ComposerMetrics.glyph).environment(\.bubbleInset, ComposerMetrics.glyphEdge)
-                        .padding(.leading, accepts.isEmpty ? ComposerMetrics.glyphEdge : 0)
+                        .padding(.leading, accepts.isEmpty ? ComposerMetrics.glyphEdge : -ComposerMetrics.toolsPull)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .modifier(Yield(yielded: yielded))
                         .transition(Motion.pop)

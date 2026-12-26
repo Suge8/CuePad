@@ -20,7 +20,7 @@ struct PlateStyle {
         name: Typography.cueCardNameCompact, line: Typography.caption, largestType: FloatingHeaderLayout.largestType)
     #else
     static let column = PlateStyle(
-        width: nil, height: 52, face: 44, inset: 4, nameGap: 10, lineGap: 1,
+        width: 292, height: 52, face: 44, inset: 4, nameGap: 10, lineGap: 1,
         name: Typography.cueCardName, line: Typography.secondary, largestType: .large)
     #endif
 }
@@ -46,7 +46,8 @@ struct CuePlate: View {
                 Text(cue.name).font(style.name).foregroundStyle(palette.ink).lineLimit(1)
                 if let opens { DisclosureChevron(open: opens) }
             }
-            CueStatusLine(tally: true, font: style.line).lineLimit(1)
+            // 名牌的玻璃底下是天，不是纸（`Palette.afloat`）
+            CueStatusLine(tally: true, font: style.line).lineLimit(1).environment(\.afloat, true)
         }
         .dynamicTypeSize(...style.largestType)
         .contentShape(.rect)

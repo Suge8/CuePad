@@ -155,7 +155,7 @@ struct WideDropFeedback: View {
         let shown = span ?? last
         RoundedRectangle(cornerRadius: Radius.sheet)
             .fill(palette.selection)
-            .glass(in: RoundedRectangle(cornerRadius: Radius.sheet), ink: .clear)
+            .glass(in: RoundedRectangle(cornerRadius: Radius.sheet))
             .padding(Spacing.item)
             .frame(width: shown?.width ?? 0)
             .offset(x: shown?.origin ?? 0)

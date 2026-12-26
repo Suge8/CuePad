@@ -88,7 +88,7 @@ extension View {
     func chatSteps(bottom: CGFloat) -> some View {
         // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
         accessibilityElement(children: .contain)
-            .glass(in: .capsule, interactive: true, ink: .clear)
+            .glass(in: .capsule, interactive: true)
             .padding(FloatingGlyph.margin)
             .padding(.trailing, FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottom)
     }

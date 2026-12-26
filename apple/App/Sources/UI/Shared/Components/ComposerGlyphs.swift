@@ -1,15 +1,14 @@
 import SwiftUI
 
+/// 输入框里的圆钮。都坐在玻璃上：玻璃上不再叠玻璃、也不垫灰，图形裸放（`fill` 为 nil），只有此刻能发、能停的那颗是实心
 struct CircleGlyph<Content: View>: View {
-    let fill: Color
+    let fill: Color?
     @ViewBuilder let content: () -> Content
-    @Environment(\.palette) private var palette
 
     var body: some View {
         content()
             .frame(width: ComposerMetrics.glyph, height: ComposerMetrics.glyph)
-            .background(fill, in: .circle)
-            .overlay { Circle().strokeBorder(fill == palette.fill ? palette.hair : .clear, lineWidth: ControlMetrics.stroke) }
+            .background(fill ?? .clear, in: .circle)
             .pressFace(.circle)
             .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget)
             .contentShape(.rect)
@@ -23,7 +22,7 @@ struct PlusGlyph: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        CircleGlyph(fill: on ? palette.selection : palette.fill) {
+        CircleGlyph(fill: on ? palette.selection : nil) {
             Image(icon).font(Glyph.controlBold)
                 .foregroundStyle(enabled ? palette.ink : palette.ink3)
                 .contentTransition(.symbolEffect(.replace))
@@ -45,7 +44,7 @@ struct FloatingGlyph: View {
     var body: some View {
         Image(icon).font(Glyph.controlBold).foregroundStyle(palette.ink)
             .frame(width: Self.face, height: Self.face)
-            .glass(in: .circle, interactive: true, ink: .clear)
+            .glass(in: .circle, interactive: true)
             .pressFace(.circle)
             .frame(width: Self.size, height: Self.size)
             .contentShape(.rect)
@@ -87,9 +86,9 @@ struct SendGlyph: View {
         .onChange(of: phase) { _, new in if new == .ready, !Motion.reduced { hops += 1 } }
     }
 
-    private var disc: Color {
+    private var disc: Color? {
         switch phase {
-        case .idle, .sending, .stopping, .save(enabled: false), .call, .asleep: palette.fill
+        case .idle, .sending, .stopping, .save(enabled: false), .call, .asleep: nil
         case .ready, .save(enabled: true), .start, .retry, .stop, .hangUp: palette.action
         }
     }

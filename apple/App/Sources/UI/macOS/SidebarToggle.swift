@@ -17,7 +17,7 @@ struct SidebarToggle: View {
             .help(Text("显示或隐藏侧栏（⌃⌘S）"))
             .padding(.leading, Chrome.toggle - Self.lights).padding(.trailing, Spacing.tight)
             .frame(height: Chrome.control)
-            .glass(in: .capsule, ink: bare ? .bare : .frosted)
+            .glass(in: .capsule, drawn: !bare)
             .animation(Motion.fade, value: bare)
             .padding(.leading, Self.lights)
             .frame(height: Chrome.band)

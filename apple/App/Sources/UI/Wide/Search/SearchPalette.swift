@@ -87,7 +87,7 @@ struct SearchPalette: View {
         }
         .frame(maxWidth: Self.maxWidth)
         .rowContainer(.rect(cornerRadius: Radius.card))
-        .glass(in: .rect(cornerRadius: Radius.card))
+        .glass(in: .rect(cornerRadius: Radius.card), depth: .thick)
         .opacity(data == nil || sessions == nil ? 0 : 1)
     }
 

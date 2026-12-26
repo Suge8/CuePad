@@ -18,8 +18,8 @@ extension View {
 
     func rollingCount<Value: Equatable>(_ value: Value) -> some View { rolling().animation(Motion.fade, value: value) }
 
-    func glass<S: Shape>(in shape: S, interactive: Bool = false, ink: GlassInk = .solid, drawn: Bool = true) -> some View {
-        modifier(GlassSurface(shape: shape, interactive: interactive, ink: ink, drawn: drawn))
+    func glass<S: Shape>(in shape: S, interactive: Bool = false, depth: GlassDepth = .thin, drawn: Bool = true) -> some View {
+        modifier(GlassSurface(shape: shape, interactive: interactive, depth: depth, drawn: drawn))
     }
 }
 
@@ -63,14 +63,13 @@ extension View {
     func elevation(_ level: Elevation?) -> some View { modifier(ElevationShadow(level: level)) }
 }
 
-enum GlassInk: Equatable {
-    case clear
-    case solid
-    case ground
-    /// 比 `solid` 厚：标题压在滚过去的字上（iPad 的 Cue 栏、手机 Cue 页的名牌），iOS 上 solid 薄得透出底下的字形、两层字打架。
-    case frosted
-    /// `frosted` 的那块此刻没有玻璃，字直接在底上；两者之间原地化开。玻璃容器里的玻璃由容器一起画，给它调透明度不起作用，只能换成这一档。
-    case bare
+/// 全 App 只有一种玻璃，只分厚薄：薄的是浮着的小件（输入框、栏头、名牌、圆钮、提示条），底下的内容与天糊开了透上来；
+/// 厚的是要在上面读一列字、挑一样东西的面板（弹窗、气泡、搜索、长开的名牌、直接浮在桌面上的那几块），背后的图与壁纸不在字底下斑斑驳驳。
+enum GlassDepth { case thin, thick }
+
+extension EnvironmentValues {
+    /// 这一处的玻璃都是厚的：Mac 弹在幕上的（弹窗、新会话），直接浮在桌面上的（菜单栏面板、Cue 条）
+    @Entry var glassThick = false
 }
 
 private struct PaperSurface: ViewModifier {
@@ -116,15 +115,27 @@ extension Palette {
     }
 }
 
+/// 玻璃里垫的那层纸色。系统导航栏里的内容标着「底下是材质」，纯色按加亮叠上去，深色下比旁边亮一截：它不是写在玻璃上的字，照本色画。
+struct GlassLining<S: Shape>: View {
+    let shape: S
+    var thick = false
+    var drawn = true
+    @Environment(\.palette) private var palette
+
+    var body: some View { shape.fill(drawn ? palette.glassLining(thick: thick) : .clear).environment(\.backgroundMaterial, nil) }
+}
+
 private struct GlassSurface<S: Shape>: ViewModifier {
     let shape: S
     let interactive: Bool
-    let ink: GlassInk
-    /// 这一块此刻坐在别的底上、自己的玻璃不画（提问时的回复框，`replyGlass`）：原地化开，不换视图，框里的字与焦点都在
+    let depth: GlassDepth
+    /// 这一块此刻没有自己的玻璃（提问时的回复框坐在纸上、名牌让给「几件等你」）：原地化开，不换视图，框里的字与焦点都在。
+    /// 不给它调透明度：玻璃容器里的玻璃由容器一起画，透明度管不到
     let drawn: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.palette) private var palette
     @Environment(\.growth) private var growth
+    @Environment(\.glassThick) private var thick
     @State private var center: CGPoint?
 
     func body(content: Content) -> some View {
@@ -145,7 +156,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
             // 所以玻璃按终位画好不动、整块裁在长着的外形里；外形伸出终位的那部分（从远处的钮长过来时）先用同色的实底垫着，长成就撤
             surface(content.opacity(growth.textOpacity), in: shape)
                 .clipShape(grow.clipping)
-                .background { if growth.progress < 1 { grow.fill(Growth.standIn(palette, reduceTransparency: reduceTransparency)) } }
+                .background { if growth.progress < 1 { grow.fill(Growth.standIn(palette)) } }
             #else
             surface(content.opacity(growth.textOpacity).clipShape(grow.clipping), in: grow)
             #endif
@@ -160,49 +171,21 @@ private struct GlassSurface<S: Shape>: ViewModifier {
                 .background(drawn ? palette.paper : .clear, in: shape)
                 .overlay(shape.stroke(drawn ? palette.hair : .clear))
         } else {
-            switch ink {
-            case .clear: content.glassEffect(glass, in: shape)
-            case .solid: solid(content, in: shape)
-            case .frosted, .bare: frosted(content, in: shape)
-            case .ground: content.background(palette.desk, in: shape).glassEffect(glass, in: shape)
-            }
+            lined(content, in: shape)
         }
     }
 
-    /// iOS 只在玻璃里垫一层 `inkWell`：背后的内容照样从玻璃里透出来（通透），字仍够 4.5:1。
-    /// Mac 里外各垫一层九成实的：Mac 的玻璃会在它下面那层上再压暗、提亮一档，只垫在里面整块发灰；下面那层让浮在桌面上的（Cue 条、菜单栏面板）不透出壁纸的颜色。
-    @ViewBuilder private func solid<T: Shape>(_ content: some View, in shape: T) -> some View {
+    /// 玻璃里只垫一层半透的亮纸色，不染色：给玻璃染色（`tint`）在白纸上整块发灰，要压住就得垫到九成实，那就不透了（曾有五种配方，挨着摆时有的透、有的是块白板）。
+    /// iOS 26 的小块玻璃（矮于约 65 点）按背后的明暗在浅、深两种外观间翻，翻成深的时里面的字被系统换成白字、读不出（夜里的天上，模拟器实测）；27 不翻。
+    /// 所以 26 上玻璃下面再垫一层同样的，让它取样到的是浅色。
+    @ViewBuilder private func lined<T: Shape>(_ content: some View, in shape: T) -> some View {
+        let lining = GlassLining(shape: shape, thick: thick || depth == .thick, drawn: drawn)
+        let glass = content.background { lining }.glassEffect(drawn ? .regular.interactive(interactive) : .identity, in: shape)
         #if os(iOS)
-        content.background(drawn ? palette.inkWell : .clear, in: shape).glassEffect(glass, in: shape)
+        if #available(iOS 27, *) { glass } else { glass.background { lining } }
         #else
-        let under = drawn ? palette.solidGlass : .clear
-        content.background(under, in: shape).glassEffect(glass, in: shape).background(under, in: shape)
+        glass
         #endif
-    }
-
-    /// iOS 26 的小块玻璃（矮于约 65 点）按背后的明暗在浅、深两种外观间翻，翻成深的时里面的字被系统换成白字，压在这层霜上读不出：
-    /// 手机 Cue 页的名牌压在夜里的天上，拉开收回侧栏、开场弹过提示之后就翻（模拟器实测）。27 不翻。
-    /// 所以 26 上玻璃下面再垫一层同样的霜，让它取样到的是浅色；27 不垫：多一层，底下的字透过来的那一点也没了，名牌比原来实。
-    @ViewBuilder private func frosted<T: Shape>(_ content: some View, in shape: T) -> some View {
-        let under = ink == .bare ? .clear : palette.frostedGlass
-        #if os(iOS)
-        let frosted = content.background(under, in: shape).glassEffect(glass, in: shape)
-        if #available(iOS 27, *) { frosted } else { frosted.background(under, in: shape) }
-        #else
-        content.background(under, in: shape).glassEffect(glass, in: shape).background(under, in: shape)
-        #endif
-    }
-
-    /// 全 App 自绘玻璃都是 `.regular`：内容一直滚到顶栏、回复框后面，玻璃是唯一的遮挡，栏后面不再垫模糊或渐变带。
-    /// 否决了 `.clear`（加淡色 tint 也一样）：我们玻璃后面是文字，它几乎不糊开背后的字，栏上的标题、标签与问题卡和背后的字叠在一起读不出
-    /// （系统规范也只把 clear 用在照片、视频这类背景上）；系统自己的返回钮与工具栏圆钮也是 regular，两种并排会不一致。
-    private var glass: Glass {
-        guard drawn else { return .identity }
-        return switch ink {
-        case .bare: .identity
-        case .clear: .regular.interactive(interactive)
-        case .solid, .ground, .frosted: .regular.tint(palette.glassTint).interactive(interactive)
-        }
     }
 }
 

@@ -7,6 +7,10 @@ enum ComposerMetrics {
     static let slot: CGFloat = 56
     static let textTop: CGFloat = 17
     static let textBottomOpen: CGFloat = 4
+    /// 展开时第一行字从这里起：与底下那排的加号、上面那排的胶囊里的字同一条竖线（钮不垫底，对齐看的是图形）
+    static let textLead: CGFloat = 20
+    /// 工具排往加号靠：加号那一格两侧为圆底留的空，不垫底时用不上
+    static let toolsPull: CGFloat = 8
     #if os(iOS)
     static let glyph = ControlSize.compact.height
     #else

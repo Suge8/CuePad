@@ -35,11 +35,11 @@ struct CueTitle: View {
                 CueNowPanel(brain: brain, close: { toggle(to: false) }).transition(.opacity)
             }
         }
-        .frame(width: Self.width)
+        .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .clipShape(Self.shape)
         // 举着时名牌连玻璃一起透明，让给那一句；不换成没有玻璃的一档：平台的玻璃每换一次面都要拆掉、重建一块
-        .glass(in: Self.shape, ink: .frosted)
+        .glass(in: Self.shape, depth: open ? .thick : .thin)
         .turns(!holding)
         .overlay(alignment: .top) { opener { CueHoldTitle().frame(height: PlateStyle.column.height) }.turns(holding) }
         .grownInPlace(isPresented: $open) { toggle(to: false) }
@@ -67,7 +67,7 @@ struct CueTitle: View {
     }
 
     private func opener(@ViewBuilder _ label: () -> some View) -> some View {
-        Button { toggle() } label: { label().frame(width: Self.width).pressFace(Self.shape) }
+        Button { toggle() } label: { label().frame(width: width).pressFace(Self.shape) }
             .buttonStyle(PressStyle(.button))
             .help(open ? "" : "换模型，看它刚记下的，去记忆、定时与设置")
             .accessibilityAddTraits(.isHeader)
@@ -80,8 +80,8 @@ struct CueTitle: View {
         withAnimation(Motion.nudge) { open = next }
     }
 
-    /// Mac 的按钮按标签的理想宽排，不把给的宽传下去，所以给定宽：离板的两边与上沿同样一小圈（板里再留整道页边的话，右栏里第四项数字放不下）。
-    private static let width = WideMetrics.cue - 2 * CuePanel.float - 2 * Spacing.item
+    /// Mac 的按钮按标签的理想宽排，不把给的宽传下去，所以给定宽：收着是名牌的宽；长开时离板的两边与上沿同样一小圈（板里再留整道页边的话，右栏里第四项数字放不下）。
+    private var width: CGFloat? { open ? WideMetrics.cue - 2 * CuePanel.float - 2 * Spacing.item : PlateStyle.column.width }
     private static let fold = ControlMetrics.height
     private static let shape = RoundedRectangle(cornerRadius: PlateStyle.column.height / 2)
 }

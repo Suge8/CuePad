@@ -12,6 +12,7 @@ struct CueBarView: View {
             CueComposer(style: .bar(opens: bar?.opens ?? 0), dismiss: { bar?.hide() }, sent: { bar?.hide() })
         }
         .frame(width: Self.width)
+        .environment(\.glassThick, true)
     }
 
     private static let width: CGFloat = 560

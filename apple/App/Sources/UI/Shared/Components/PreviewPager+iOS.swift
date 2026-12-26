@@ -55,18 +55,10 @@ private struct PreviewPager: View {
         NavigationStack {
             pages
             .floatingHeader(.verbatim(title), detail: opening.position(at: index)) {
+                if let file = findable { Button("在文中搜索", icon: .search) { finds.present(file) }.keyboardShortcut("f") }
                 share
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭", icon: .close, role: .cancel) { leave() }
-                }
-                if let file = findable {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("在文中搜索", icon: .search) { finds.present(file) }.labelStyle(.iconOnly).keyboardShortcut("f")
-                    }
-                }
-            }
+            .toolbar { BarGlass(placement: .cancellationAction) { Button("关闭", icon: .close, role: .cancel) { leave() } } }
             .safeAreaBar(edge: .bottom) {
                 if let reply {
                     PreviewReplyBar(reply: reply, preview: preview, about: title, entry: opening.entry) { leave() }
@@ -83,7 +75,7 @@ private struct PreviewPager: View {
     }
 
     @ViewBuilder private var share: some View {
-        if let file = file(of: preview) { ShareLink(item: file) { Label("分享", icon: .share).labelStyle(.iconOnly) } }
+        if let file = file(of: preview) { ShareLink(item: file) { Label("分享", icon: .share) } }
     }
 
     /// 用系统的分页（UIKit 的分页滚动区，相邻的一份提前建好，翻过去时图已经解好），不用 `ScrollView` 的分页：它翻页松手后只按 60Hz 出帧，邻页要露头才建（模拟器逐帧录屏实测，`TabView` 的分页松手后 120Hz）。
