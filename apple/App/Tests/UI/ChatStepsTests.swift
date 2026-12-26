@@ -25,18 +25,17 @@ struct ChatStepsTests {
 
         let workspace = Workspace(services: app.services)
         workspace.setLayout(.narrow)
-        workspace.openSession(session.id, sessionID: "atlas")
-        let page = NavigationStack { SessionPage(SessionRoute(id: session.id, sessionID: "atlas")) }
-        let window = try ShownWindow(page.panelHost().modifier(PaletteProvider()).environment(workspace).environment(app.services))
+        let window = try ShownWindow(NarrowRoot().panelHost().modifier(PaletteProvider()).environment(workspace).environment(app.services))
         defer { window.close() }
-        try await eventually("停在最新处") { try window.text().contains("西瓜答完了") }
+        workspace.openSession(session.id, sessionID: "atlas")
+        try await eventually("停在最新处") { await window.shows("西瓜答完了") && window.button("上一条你说的") != nil }
 
         for fruit in ["西瓜", "香蕉", "苹果"] {
             workspace.stepChat(.previous, focused: nil)
-            try await eventually("回到问\(fruit)那句") { try window.text().contains("问一下\(fruit)") }
+            try await eventually("回到问\(fruit)那句") { await window.shows("问一下\(fruit)") }
         }
         workspace.stepChat(.latest, focused: nil)
-        try await eventually("回到最新") { try window.text().contains("西瓜答完了") }
+        try await eventually("回到最新") { await window.shows("西瓜答完了") }
     }
 }
 #endif
