@@ -155,4 +155,12 @@ import Testing
     let old = try #require(try await store.deliveryRequest(said.id))
     #expect(try await store.claimTaskChange(of: "x", saying: old).cards == [id])
   }
+
+  @Test func 交任务的那句被拒收_再对它说别的_内容它还没收到_提醒() async throws {
+    let (id, said) = try await handedWithWords()
+    try await store.returnTaskChange(try await store.claimTaskChange(of: "x", saying: said))
+    try await store.deleteDelivery(said.id)
+    let other = try await store.speak("去做这件", to: "x", card: id, host: "mac")
+    #expect(try await store.claimTaskChange(of: "x", saying: other).cards == [id])
+  }
 }
