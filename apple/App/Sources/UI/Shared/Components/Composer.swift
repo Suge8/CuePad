@@ -136,7 +136,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
         }
         .environment(\.bareChips, true)
         .overlay(alignment: .bottomTrailing) { if !shrunk { sendSlot } }
-        .fieldArea(enabled: !yielded)
+        .fieldArea(enabled: !yielded, takesFiles: accepts.contains(.files))
         .frame(maxWidth: shrunk ? Self.compactWidth : .infinity, alignment: .leading)
         .mask { RoundedRectangle(cornerRadius: Radius.field).padding(.top, -Self.overhang) }
         .rowContainer(.rect(cornerRadius: Radius.field))

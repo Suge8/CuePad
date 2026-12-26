@@ -1,3 +1,4 @@
+import CueEditor
 import SwiftUI
 
 /// 全 App 的系统输入框都经这里。占位字用第三档墨色：系统的占位灰在纸与玻璃上不到 4.5:1。
@@ -30,10 +31,11 @@ extension View {
 extension View {
     /// 看上去是一个输入框的整块都点得进：里面的文字区只有字那么高，挂在画出外形的那一处（底、玻璃、一行的框），四周留的空与图标旁的空处都算它的。
     /// 点落在空处时光标到离得最近的字、按住拖着选字，指针同在字上；前面的按钮照常先接；只是摆着看的图标与字要自己放过点按（`allowsHitTesting(false)`），Mac 上它们会把这一下吃掉。
-    func fieldArea(enabled: Bool = true) -> some View {
+    /// `takesFiles`：拖文件到空处同拖到字上（只 Mac）。
+    func fieldArea(enabled: Bool = true, takesFiles: Bool = false) -> some View {
         background {
             if enabled {
-                FieldArea()
+                FieldArea(takesFiles: takesFiles)
                     #if os(macOS)
                     .pointerStyle(.horizontalText)
                     #endif
@@ -54,12 +56,31 @@ extension View {
 
 #if os(macOS)
 private struct FieldArea: NSViewRepresentable {
+    let takesFiles: Bool
+
     func makeNSView(context: Context) -> Area { Area() }
-    func updateNSView(_ area: Area, context: Context) {}
+
+    /// 只有收附件的才登记：藏着的视图登记了照样抢拖放，收着的搜索面板正叠在新会话的输入框上。
+    func updateNSView(_ area: Area, context: Context) {
+        if takesFiles { area.registerForDraggedTypes(NSPasteboard.fileTypes) } else { area.unregisterDraggedTypes() }
+    }
 
     /// 不把点按直接交给文字区：落在它框上面、下面的点，AppKit 不看横向的位置，一律当成最前、最后。
     final class Area: NSView {
         private var anchor = 0
+
+        /// 透明的视图系统当成标题栏的底：输入框在窗口顶上那一排时（活预览的地址），按住空处会拖着窗口走。
+        override var mouseDownCanMoveWindow: Bool { false }
+
+        /// 拖来的文件：文字区接不接、怎么收，都问它自己。
+        private var receiver: NSTextView? { inputAbove as? NSTextView }
+
+        override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { receiver?.draggingEntered(sender) ?? [] }
+        override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { receiver?.draggingUpdated(sender) ?? [] }
+        override func draggingExited(_ sender: (any NSDraggingInfo)?) { receiver?.draggingExited(sender) }
+        override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { receiver?.prepareForDragOperation(sender) ?? false }
+        override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { receiver?.performDragOperation(sender) ?? false }
+        override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) { receiver?.concludeDragOperation(sender) }
 
         override func mouseDown(with event: NSEvent) {
             guard let input = inputAbove else { return }
@@ -94,6 +115,8 @@ private extension NSTextView {
 }
 #else
 private struct FieldArea: UIViewRepresentable {
+    let takesFiles: Bool
+
     func makeUIView(context: Context) -> Area { Area() }
     func updateUIView(_ area: Area, context: Context) {}
 
