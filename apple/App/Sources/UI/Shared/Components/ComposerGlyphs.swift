@@ -62,7 +62,6 @@ struct SendGlyph: View {
 
     let phase: Phase
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hops = 0
 
     init(_ phase: Phase) { self.phase = phase }
@@ -76,14 +75,14 @@ struct SendGlyph: View {
                 case .idle, .ready, .call, .hangUp:
                     // 发出：飞机往右上飞走淡出（减弱动态效果时只淡出）；离开时用的是离开前那一刻的这一句，所以只有发送飞走
                     glyph.transition(.asymmetric(insertion: .opacity,
-                                                 removal: phase == .ready && !reduceMotion ? .offset(Self.flight).combined(with: .opacity) : .opacity))
+                                                 removal: phase == .ready && !Motion.reduced ? .offset(Self.flight).combined(with: .opacity) : .opacity))
                 default: glyph.transition(.opacity)
                 }
             }
             .animation(Motion.fade, value: phase)
         }
         .animation(phase == .sending ? nil : Motion.fade, value: disc)
-        .onChange(of: phase) { _, new in if new == .ready, !reduceMotion { hops += 1 } }
+        .onChange(of: phase) { _, new in if new == .ready, !Motion.reduced { hops += 1 } }
     }
 
     private var disc: Color {

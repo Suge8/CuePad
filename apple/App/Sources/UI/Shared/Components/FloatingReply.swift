@@ -19,7 +19,6 @@ struct FloatingReply<Chat: View, Reply: View>: View {
     @State private var visible: CGFloat = .infinity
     @State private var keyboardUp = false
     @State private var flight = SendFlight()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -52,7 +51,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .overlay { SendFlightLayer(flight: flight) }
-        .environment(\.sendFlight, reduceMotion ? nil : flight)
+        .environment(\.sendFlight, Motion.reduced ? nil : flight)
         .coordinateSpace(.named(floatingReplyPage))
     }
 }

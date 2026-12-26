@@ -26,16 +26,15 @@ private struct CardMorePanel: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.closePanel) private var close
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 15
 
     var body: some View {
         ScrollView {
             TurnStack {
                 if moving {
-                    projects.transition(Motion.turn(from: .trailing, reduceMotion: reduceMotion))
+                    projects.transition(Motion.turn(from: .trailing))
                 } else {
-                    actions.transition(Motion.turn(from: .leading, reduceMotion: reduceMotion))
+                    actions.transition(Motion.turn(from: .leading))
                 }
             }
             .padding(.bottom, Spacing.item)
@@ -46,7 +45,7 @@ private struct CardMorePanel: View {
     }
 
     private func flip(_ to: Bool) {
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { moving = to }
+        withAnimation(Motion.nudge) { moving = to }
     }
 
     private var actions: some View {

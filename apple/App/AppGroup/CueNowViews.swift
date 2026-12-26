@@ -57,7 +57,6 @@ struct CueFaceMarks: ViewModifier {
     var badge: Int? = nil
     var rim: Color?
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let rim = rim ?? palette.paper
@@ -71,7 +70,7 @@ struct CueFaceMarks: ViewModifier {
                         .background(palette.waitingFill, in: .capsule)
                         .padding(line).background(rim, in: .capsule)
                         .offset(x: size * 0.16, y: -size * 0.12)
-                        .transition(Motion.pop(reduceMotion: reduceMotion))
+                        .transition(Motion.pop)
                 }
             }
     }

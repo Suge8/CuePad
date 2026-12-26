@@ -8,14 +8,13 @@ struct Fold<Label: View, Content: View>: View {
     @ViewBuilder let label: Label
     @ViewBuilder let content: Content
     @Environment(\.chatStay) private var stay
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var key = UUID()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FoldToggle(open: open, toggles: toggles, press: press) {
                 stay?.stay(key, !open)
-                withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { open.toggle() }
+                withAnimation(Motion.nudge) { open.toggle() }
             } label: {
                 label
             }
@@ -36,7 +35,6 @@ struct RisingFold<Label: View, Content: View>: View {
     @ViewBuilder let label: Label
     @ViewBuilder let content: (_ unfolded: Bool) -> Content
     @Environment(\.chatStay) private var stay
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var key = UUID()
 
     var body: some View {
@@ -45,7 +43,7 @@ struct RisingFold<Label: View, Content: View>: View {
             FoldToggle(open: open, toggles: toggles, press: press) {
                 stay?.grow(key, true)
                 // 等弹簧的尾巴也走完（`.removed`）：按"看着到了"算的话最后那几点高滚动区已经不管，钮跟着挪开
-                withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), completionCriteria: .removed) { open.toggle() } completion: {
+                withAnimation(Motion.nudge, completionCriteria: .removed) { open.toggle() } completion: {
                     stay?.grow(key, false)
                 }
             } label: {

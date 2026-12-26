@@ -6,7 +6,6 @@ struct ProjectSplit<Content: View>: View {
     let gap: CGFloat
     @ViewBuilder let content: Content
     @State private var side: Bool?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.part) {
@@ -14,7 +13,7 @@ struct ProjectSplit<Content: View>: View {
             ProjectColumns(gap: gap, side: side) { content }
         }
             .onGeometryChange(for: Bool.self) { $0.size.width >= ProjectColumns.sideBySide } action: { side = $0 }
-            .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: side)
+            .animation(Motion.travel, value: side)
             // 换排法时字当场按新的宽排好：系统默认把每一段字逐帧从旧的排法插值过去、每帧在 CPU 上重画，卡多的项目滑的这半秒主线程一直占满
             .contentTransition(.identity)
     }

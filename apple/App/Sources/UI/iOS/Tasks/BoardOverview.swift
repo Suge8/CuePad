@@ -10,7 +10,6 @@ struct BoardOverview: View {
     @Environment(\.boardBlank) private var blank
     @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 整页、在跑的那几行、头一行各排出来多高：别的占剩下的给在跑的排，一行多高跟着字号走（大字号下名字与状态各占一行）
     @State private var whole: CGFloat = 0
     @State private var rows: CGFloat = 0
@@ -56,7 +55,7 @@ struct BoardOverview: View {
             .boardLift(board.draggables(.advancing) + board.draggables(.waiting), on: board, face: face)
             .boardStage()
         }
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: whole - rows)
+        .animation(Motion.nudge, value: whole - rows)
     }
 
     private func running(_ lines: [(work: TaskBoard.Work, running: Bool)], shown: Int) -> some View {

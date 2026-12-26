@@ -10,7 +10,6 @@ struct ProjectTasks: View {
     @State private var collapses = 0
     @State private var lane: ClosedRange<CGFloat>?
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
     @PageActive private var active
     private static let visibleTasks = 5
@@ -85,7 +84,7 @@ struct ProjectTasks: View {
         #if os(macOS)
         withTransaction(\.disablesAnimations, true) { fold[keyPath: key].toggle() }
         #else
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { fold[keyPath: key].toggle() }
+        withAnimation(Motion.nudge) { fold[keyPath: key].toggle() }
         #endif
     }
 }

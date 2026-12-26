@@ -45,7 +45,6 @@ struct SplitRoot: View {
 private struct SearchLayer: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mounted = false
     @State private var grown = false
     @State private var from: CGRect?
@@ -66,8 +65,8 @@ private struct SearchLayer: View {
                         .padding(.horizontal, Spacing.page)
                         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                 }
-                .modifier(Growing(progress: grown || reduceMotion ? 1 : 0, source: from))
-                .opacity(open || !reduceMotion ? 1 : 0)
+                .modifier(Growing(progress: grown || Motion.reduced ? 1 : 0, source: from))
+                .opacity(open || !Motion.reduced ? 1 : 0)
                 .allowsHitTesting(open)
                 .readerHidden(!open)
                 .accessibilityAddTraits(.isModal)
@@ -78,7 +77,7 @@ private struct SearchLayer: View {
         .onChange(of: open, initial: true) {
             // 起点在开的那一刻记下，收起时原路回到那颗钮，不回到点幕的那一下；⌘K 开的没有按下处，从上沿正中长
             if open { mounted = true; from = workspace.press.source.rect }
-            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { grown = open }
+            withAnimation(Motion.nudge) { grown = open }
         }
     }
 }

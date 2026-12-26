@@ -141,7 +141,6 @@ private struct ThinkingTrack: View {
     let meter: ThinkingMeter
     let choose: (ThinkingLevel) -> Void
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @LoopsPlay private var loops
     @State private var dragging: CGFloat?
     @State private var heading: ThinkingLevel?
@@ -159,7 +158,7 @@ private struct ThinkingTrack: View {
                 Text(verbatim: level?.label ?? meter.label).emphasis(.bold).foregroundStyle(palette.ink)
                     .rolling(.numericText(value: Double(index ?? 0)))
                     .modifier(LevelPop(level: level))
-                    .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: level)
+                    .animation(Motion.nudge, value: level)
             }
             .font(Typography.caption)
             .padding(.horizontal, Spacing.item)
@@ -220,8 +219,8 @@ private struct ThinkingTrack: View {
                     if let heading, heading != meter.current { choose(heading) }
                 }
         )
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: dragging == nil)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: index)
+        .animation(Motion.nudge, value: dragging == nil)
+        .animation(Motion.nudge, value: index)
     }
 
     #if os(iOS)
@@ -238,7 +237,6 @@ private struct ThinkingTrack: View {
 struct ThinkingWord: View {
     let meter: ThinkingMeter
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @LoopsPlay private var loops
 
     var body: some View {
@@ -253,17 +251,16 @@ struct ThinkingWord: View {
                     .modifier(LevelPop(level: level))
             }
             .font(Typography.metaBold).fontDesign(.rounded)
-            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: level)
+            .animation(Motion.nudge, value: level)
         }
     }
 }
 
 private struct LevelPop: ViewModifier {
     let level: ThinkingLevel?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        if reduceMotion {
+        if Motion.reduced {
             content
         } else {
             content.keyframeAnimator(initialValue: 1.0, trigger: level) { content, scale in

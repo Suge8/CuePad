@@ -78,14 +78,13 @@ private struct ActivityCount {
 private struct Digits: View {
     let now: CueNow
     var limit: Int?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
         let count = ActivityCount(now)
         Text(count.digits(upTo: limit)).monospacedDigit()
-            .contentTransition(dimmed ? .identity : reduceMotion ? .opacity : .numericText())
-            .animation(dimmed ? nil : Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: count.value)
+            .contentTransition(dimmed ? .identity : Motion.reduced ? .opacity : .numericText())
+            .animation(dimmed ? nil : Motion.nudge ?? Motion.fade, value: count.value)
     }
 }
 

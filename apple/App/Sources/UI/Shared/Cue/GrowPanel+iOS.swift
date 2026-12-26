@@ -12,7 +12,6 @@ struct GrowPanel<Head: View, Panel: View>: View {
     @ViewBuilder let head: Head
     @ViewBuilder let panel: Panel
     @Environment(\.headerGivesWay) private var givesWay
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PageActive private var active
     @Environment(ModalHost.self) private var host: ModalHost?
     @State private var token = UUID()
@@ -28,7 +27,7 @@ struct GrowPanel<Head: View, Panel: View>: View {
                     .dynamicTypeSize(...FloatingHeaderLayout.largestType)
                     .opacity(givesWay ? 0 : 1)
                     .accessibilityFocused($headFocused)
-                if open { panel.transition(Motion.surface(from: .top, reduceMotion: reduceMotion)) }
+                if open { panel.transition(Motion.surface(from: .top)) }
             }
             .frame(maxWidth: open ? .infinity : nil)
             .clipShape(shape)
@@ -37,7 +36,7 @@ struct GrowPanel<Head: View, Panel: View>: View {
             .opacity(givesWay && !open ? 0 : 1)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(open ? .isModal : [])
-            .accessibilityAction(.escape) { $open.grow(to: false, reduceMotion: reduceMotion) }
+            .accessibilityAction(.escape) { $open.grow(to: false) }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                 frame.rect = $0
                 host?.reshape(token, hole: $0)
@@ -53,7 +52,7 @@ struct GrowPanel<Head: View, Panel: View>: View {
                 headFocused = true
                 return
             }
-            host?.cover(ModalHost.Modal(token: token, close: ClosePanel { [$open, reduceMotion] in $open.grow(to: false, reduceMotion: reduceMotion) }, inPage: true), hole: frame.rect)
+            host?.cover(ModalHost.Modal(token: token, close: ClosePanel { [$open] in $open.grow(to: false) }, inPage: true), hole: frame.rect)
         }
         .onDisappear {
             open = false
@@ -86,10 +85,10 @@ private struct GrownWidth: Layout {
 }
 
 extension Binding<Bool> {
-    func grow(to value: Bool? = nil, reduceMotion: Bool) {
+    func grow(to value: Bool? = nil) {
         let next = value ?? !wrappedValue
         guard next != wrappedValue else { return }
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { wrappedValue = next }
+        withAnimation(Motion.nudge) { wrappedValue = next }
     }
 }
 #endif

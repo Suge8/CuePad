@@ -8,7 +8,6 @@ struct SessionSpine: View {
     let open: (SessionState) -> Void
     @Environment(\.palette) private var palette
     @PageActive private var active
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var pitch: CGFloat = 26
     @ScaledMetric(relativeTo: .body) private var tall: CGFloat = 48
     @ScaledMetric(relativeTo: .body) private var short: CGFloat = 32
@@ -45,7 +44,7 @@ struct SessionSpine: View {
             }
             .frame(width: band.size.width, height: band.size.height, alignment: .leading)
         }
-        .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: expanded)
+        .animation(Motion.travel, value: expanded)
         .sensoryFeedback(.selection, trigger: under) { _, new in new != nil }
         .onChange(of: active) { _, active in if !active { collapse() } }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -116,7 +115,7 @@ struct SessionSpine: View {
                     words(item, twoLines: plan.rowHeight >= tall - Spacing.tight)
                         .padding(.trailing, Spacing.item)
                         .frame(width: plan.width - Self.column - 2 * Chrome.pad, alignment: .leading)
-                        .transition(Motion.appear(reduceMotion: reduceMotion))
+                        .transition(Motion.appear)
                 }
             }
             .frame(height: plan.rowHeight, alignment: .leading)
@@ -130,7 +129,7 @@ struct SessionSpine: View {
                     .accessibilityValue(Dotted(item.shown.label, line(item)).spoken)
             }
         }
-        .transition(Motion.appear(reduceMotion: reduceMotion))
+        .transition(Motion.appear)
     }
 
     private func words(_ item: Item, twoLines: Bool) -> some View {

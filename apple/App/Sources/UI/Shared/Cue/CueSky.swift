@@ -20,7 +20,6 @@ struct CueSky: View {
     let empty: Bool
     @Environment(\.palette) private var palette
     @Environment(\.skyGround) private var ground
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 举着要你定的那几件时也在：站在云上举
     private var perched: Bool { empty || cue.face == .hold }
@@ -56,13 +55,13 @@ struct CueSky: View {
                     .scaleEffect(sky.scale)
                     .frame(width: side, height: side)
                     .relaySpot(cue: .perch)
-                    .transition(reduceMotion ? .opacity : .offset(y: side))
+                    .transition(Motion.reduced ? .opacity : .offset(y: side))
             }
         }
         .frame(width: side, height: side)
         .position(x: sky.size.width / 2, y: bottom - side / 2)
         .mask(alignment: .top) { Rectangle().frame(height: bottom) }
-        .animation(Motion.fading(Motion.travel, reduceMotion: reduceMotion), value: perched)
+        .animation(Motion.travel ?? Motion.fade, value: perched)
     }
 }
 

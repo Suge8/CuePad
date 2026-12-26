@@ -211,10 +211,9 @@ extension LoopLayer: NSViewRepresentable {
 /// 不看 `scenePhase`：Mac 的窗口由 AppKit 托管、没有 SwiftUI 场景，它一直不是 active，看它的动效在 Mac 上永远不动；
 /// 也不看窗口有没有焦点：人在别的 App 里瞟一眼，在做事的就该在动。出屏、iOS 进后台的层渲染服务本来不画。
 @propertyWrapper struct LoopsPlay: DynamicProperty {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PageActive private var pageActive
 
-    var wrappedValue: Bool { pageActive && !reduceMotion && !LowPowerMode.shared.isOn }
+    var wrappedValue: Bool { pageActive && !Motion.reduced && !LowPowerMode.shared.isOn }
 }
 
 @Observable private final class LowPowerMode {

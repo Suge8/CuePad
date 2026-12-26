@@ -52,17 +52,17 @@ final class CueOpening {
     }
 
     fileprivate func play(
-        in window: AnyObject, root: CALayer, world: CALayer?, scale: CGFloat, ink: CGColor, edge: CGColor, palette: Palette, reduceMotion: Bool
+        in window: AnyObject, root: CALayer, world: CALayer?, scale: CGFloat, ink: CGColor, edge: CGColor, palette: Palette
     ) {
         guard !began else { return }
         began = true
-        if reduceMotion { phase = .open }
+        if Motion.reduced { phase = .open }
         let up = RelayFlight.up(in: root), stage = OpeningDoor.Stage(in: root.bounds, scale: scale, up: up), paint = OpeningLight.Paint.launch
         let curtain = OpeningCurtain(
-            root: root, world: world, ink: ink, cue: Self.standing(scale: scale), stage: stage, mark: OpeningLight.still(paint), up: up, breathes: !reduceMotion)
+            root: root, world: world, ink: ink, cue: Self.standing(scale: scale), stage: stage, mark: OpeningLight.still(paint), up: up, breathes: !Motion.reduced)
         let pixels = (ink: OpeningDoor.pixel(OpeningDoor.rgb(ink)), edge: OpeningDoor.pixel(OpeningDoor.rgb(edge)))
         // 在外面开：放进下面那个 Task 里再开，调试版一启动就崩在任务分配器上（"freed pointer was not the last allocation"，Swift 6.4）。
-        let motion = reduceMotion ? nil : (
+        let motion = Motion.reduced ? nil : (
             light: Task.detached { OpeningLight(grid: stage.grid, paint: paint).frames(scale: scale) },
             veils: Task.detached { OpeningDoor.veil(on: stage.grid, from: stage.heart, ink: pixels.ink, edge: pixels.edge) })
         Task {
@@ -138,7 +138,6 @@ private struct OpeningStage: ViewModifier {
 
 private struct OpeningProbe {
     final class Probe: PlatformView {
-        var reduceMotion = false
         var edge = CGColor(gray: 0, alpha: 1)
         var palette = Palette(dark: false)
 
@@ -149,7 +148,7 @@ private struct OpeningProbe {
             let ink = UIColor(named: "LaunchBackground")!.resolvedColor(with: window.windowScene!.screen.traitCollection).cgColor
             CueOpening.shared.play(
                 in: window, root: window.layer, world: window.rootViewController?.view.layer, scale: window.windowScene!.screen.scale, ink: ink, edge: edge,
-                palette: palette, reduceMotion: reduceMotion)
+                palette: palette)
         }
         #else
         override func viewDidMoveToWindow() {
@@ -159,7 +158,7 @@ private struct OpeningProbe {
             window.effectiveAppearance.performAsCurrentDrawingAppearance { ink = NSColor(named: "LaunchBackground")!.cgColor }
             CueOpening.shared.play(
                 in: window, root: root, world: window.contentView?.layer, scale: window.backingScaleFactor, ink: ink, edge: edge,
-                palette: palette, reduceMotion: reduceMotion)
+                palette: palette)
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -172,7 +171,6 @@ extension OpeningProbe: UIViewRepresentable {
     func makeUIView(context: Context) -> Probe {
         let probe = Probe()
         probe.isUserInteractionEnabled = false
-        probe.reduceMotion = context.environment.accessibilityReduceMotion
         probe.edge = context.environment.palette.signature.resolve(in: context.environment).cgColor
         probe.palette = context.environment.palette
         return probe
@@ -184,7 +182,6 @@ extension OpeningProbe: UIViewRepresentable {
 extension OpeningProbe: NSViewRepresentable {
     func makeNSView(context: Context) -> Probe {
         let probe = Probe()
-        probe.reduceMotion = context.environment.accessibilityReduceMotion
         probe.edge = context.environment.palette.signature.resolve(in: context.environment).cgColor
         probe.palette = context.environment.palette
         return probe

@@ -8,34 +8,34 @@ import SwiftUI
 /// 回弹只给松手（`release`）：释放本身是手势的收尾，带一点回弹像纸被放开时弹回来；菜单、面板、卡片的出现不弹。
 /// 常驻的循环（`LoopLayer`）、头像的常驻与一次性动作（`CueLineRigView`）与 Cue 和会话之间的接力（`CueRelayStage`）是编排，节奏与曲线在它们自己那里，不在这套里；
 /// 头像换拍的弹簧与淡入淡出用这里的。
-/// 减弱动态效果的规矩只在 `spatial`（动画与转场两种）与 `fading`。不隔离：iOS 上转场的效果在渲染线程上求值（`boardFlight`）。
+/// 减弱动态效果由这里自己看（`reduced`），调用处不传：挪动的几种（`nudge`、`travel`、`glide`、`curtain`）那时是 nil，直接到终态——一个动画事务里
+/// 分不出只淡不挪，换曲线照样插值；要改成淡的写 `Motion.nudge ?? Motion.fade`。因此每次现取，不存进 `static let`。
+/// 不隔离：iOS 上转场的效果在渲染线程上求值（`boardFlight`）。
 nonisolated enum Motion {
-    static let nudge = Animation.spring(Spring.nudge)
-    static func nudge(velocity: Double) -> Animation { .interpolatingSpring(Spring.nudge, initialVelocity: velocity) }
-    static let travel = Animation.spring(Spring.travel)
-    static func travel(velocity: Double) -> Animation { .interpolatingSpring(Spring.travel, initialVelocity: velocity) }
+    @MainActor static var reduced: Bool { ReduceMotion.shared.isOn }
+
+    @MainActor static var nudge: Animation? { spatial(.spring(Spring.nudge)) }
+    @MainActor static func nudge(velocity: Double) -> Animation? { spatial(.interpolatingSpring(Spring.nudge, initialVelocity: velocity)) }
+    @MainActor static var travel: Animation? { spatial(.spring(Spring.travel)) }
+    @MainActor static func travel(velocity: Double) -> Animation? { spatial(.interpolatingSpring(Spring.travel, initialVelocity: velocity)) }
     /// 定长的挪动：滚到某处、渲染端的平移与缩放（`ContentLift`、飞行 `Flight`：Mac 预览的飞出飞回、宽屏灵感卡长成编辑器，Mac 预览的缩放）。弹簧最后一两像素的尾巴要再画两百多毫秒，
     /// 正压在接着来的那几次更新上；预览飞完要接着落内容、新说的一句要等对话让开再淡入，都按它的终点排。曲线是标准的缓入缓出（Material 2 standard）：
     /// 起步不急（旧的 (0.2, 0, 0, 1) 前 50ms 走掉一半，远一点就是一跳），收尾柔。
-    static let glide = Animation.timingCurve(Glide.curve.0, Glide.curve.1, Glide.curve.2, Glide.curve.3, duration: Glide.duration)
+    @MainActor static var glide: Animation? { spatial(.timingCurve(Glide.curve.0, Glide.curve.1, Glide.curve.2, Glide.curve.3, duration: Glide.duration)) }
     static let fade = Animation.easeOut(duration: Fade.duration)
     static let yield = Animation.easeOut(duration: Fade.yield)
     static let press = Animation.spring(duration: 0.12)
     static let release = Animation.spring(duration: 0.3, bounce: 0.15)
 
-    static func pop(reduceMotion: Bool) -> AnyTransition {
-        spatial(.scale(scale: 0.9).combined(with: .opacity), reduceMotion: reduceMotion)
-    }
+    @MainActor static var pop: AnyTransition { spatial(.scale(scale: 0.9).combined(with: .opacity)) }
 
-    /// 不挪位置的出现消失，配位置动画是 `spatial` 的容器。
-    static func appear(reduceMotion: Bool) -> AnyTransition {
-        spatial(.opacity, reduceMotion: reduceMotion)
-    }
+    /// 不挪位置的出现消失，配位置动画（`nudge`、`travel`）的容器。
+    @MainActor static var appear: AnyTransition { spatial(.opacity) }
 
     /// 浮层（手机的气泡、提示条）出现只升一小段、淡入，不缩放：缩放时字每帧按新大小重新栅格化，开合的主线程三成在重画字（Instruments 实测）。
     /// 从触发处长开的（Mac 的搜索与新建输入框、Mac 与 iPad 宽屏的气泡）长的是外形、字不动（`Growth`）；手机的气泡照这里。
-    static func surface(from edge: VerticalEdge, reduceMotion: Bool) -> AnyTransition {
-        spatial(.offset(y: edge == .top ? -Surface.shift : Surface.shift).combined(with: .opacity), reduceMotion: reduceMotion)
+    @MainActor static func surface(from edge: VerticalEdge) -> AnyTransition {
+        spatial(.offset(y: edge == .top ? -Surface.shift : Surface.shift).combined(with: .opacity))
     }
 
     nonisolated enum Surface {
@@ -47,19 +47,11 @@ nonisolated enum Motion {
         static func offset(_ edge: HorizontalEdge) -> CGFloat { edge == .leading ? -distance : distance }
     }
 
-    /// 位置、尺寸、旋转的动画；减弱动态效果时直接到终态——一个动画事务里分不出只淡不挪，换曲线照样插值。
-    static func spatial(_ animation: Animation, reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : animation
-    }
+    /// 位置、尺寸、旋转的动画；减弱动态效果时没有。
+    @MainActor static func spatial(_ animation: Animation) -> Animation? { reduced ? nil : animation }
 
-    /// 带位移、缩放的出现消失；减弱动态效果时只淡，淡入淡出自带 `fade`：位置动画给了 nil 的事务里，光写 `.opacity` 会跟着直接到位。
-    static func spatial(_ transition: AnyTransition, reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity.animation(fade) : transition
-    }
-
-    static func fading(_ animation: Animation, reduceMotion: Bool) -> Animation {
-        reduceMotion ? fade : animation
-    }
+    /// 带位移、缩放的出现消失；减弱动态效果时只淡，淡入淡出自带 `fade`：位置动画是 nil 的事务里，光写 `.opacity` 会跟着直接到位。
+    @MainActor static func spatial(_ transition: AnyTransition) -> AnyTransition { reduced ? .opacity.animation(fade) : transition }
 }
 
 extension Motion {
@@ -81,7 +73,7 @@ extension Motion {
     }
 
     /// 进展页第一张卡来时，空库那片云海整片沉下去（`BoardBlank`）：一辈子一次的一幕，比挪一张卡慢，看得清它往哪去。
-    static let curtain = Animation.spring(duration: 0.7)
+    @MainActor static var curtain: Animation? { spatial(.spring(duration: 0.7)) }
 
     /// 出字（`RevealClock`）：平时一秒 `pace` 个字；积压多了提速，在 `catchUp` 秒内追平。手机上回答整段一次到，追平给得宽些，不一闪而过。
     /// 每个字落下后 `develop` 秒显影完：短于 0.4 秒几乎看不出，长于 0.6 秒带色的尾巴拖得太长。

@@ -69,7 +69,6 @@ struct LiveFigure: View {
     @State private var speaks = true
     @State private var pin: CGFloat = 0
     @LoopsPlay private var plays
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sendFlight) private var flight
 
     nonisolated enum Stage: Equatable {
@@ -203,7 +202,7 @@ struct LiveFigure: View {
     /// 这里再带一段弹簧的话，对话不满一屏时整段的位置是排版算的、也跟着弹，两段相加先往下掉一截再升上来。来是画布里聚成形，去是碎开。
     private func show(_ live: FigureLive, arriving: Bool) {
         settle()
-        if arriving, drawn { (arrives, speaks) = (true, reduceMotion) }
+        if arriving, drawn { (arrives, speaks) = (true, Motion.reduced) }
         arrivedAt = .now
         shownAt = .now
         arrivedWith = handoff
@@ -249,7 +248,6 @@ private struct FigureStatus: View {
 private struct DecodingText: View {
     let text: String
     @State private var shown: String?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let glyphs = Array("▖▗▘▝▚▞▙▟▛▜░▒")
     private static let frames = 8
@@ -257,7 +255,7 @@ private struct DecodingText: View {
     var body: some View {
         Text(shown ?? text)
             .task(id: text) {
-                guard !reduceMotion else { shown = nil; return }
+                guard !Motion.reduced else { shown = nil; return }
                 let letters = Array(text), pace = max(1.4, Double(letters.count) / Double(Self.frames - 4))
                 for frame in 0... {
                     let revealed = Double(frame) * pace - 4 * pace

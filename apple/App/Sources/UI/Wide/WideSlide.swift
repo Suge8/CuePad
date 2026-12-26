@@ -29,13 +29,13 @@ enum WideSlide {
     }
 
     static func slide(_ layer: CALayer, _ keyPath: String, by distance: CGFloat, key: String) {
-        guard !reduceMotion, abs(distance) >= SlideCurve.rest else { return }
+        guard !Motion.reduced, abs(distance) >= SlideCurve.rest else { return }
         layer.add(SlideCurve(distance: distance).offset(keyPath), forKey: key)
     }
 
     /// 占住这一次滑动的时长，不动任何东西：一次提交里加的动画都跑完，那次提交才算完（`CATransaction` 的完成回调）。
     static func hold(_ layer: CALayer, key: String) {
-        guard !reduceMotion else { return }
+        guard !Motion.reduced else { return }
         let animation = CABasicAnimation(keyPath: "wideHold")
         animation.duration = SlideCurve.duration
         layer.add(animation, forKey: key)
@@ -43,7 +43,7 @@ enum WideSlide {
 
     /// 原地换下另一块的新块盖在旧块上淡入：没有东西在滑，不等（`appear` 的拖尾会让旧块的字透出来很久）。
     static func fadeIn(_ layer: CALayer, key: String) {
-        guard !reduceMotion else { return }
+        guard !Motion.reduced else { return }
         let animation = CABasicAnimation(keyPath: "opacity")
         animation.fromValue = 0
         animation.duration = Motion.Fade.duration
@@ -52,16 +52,8 @@ enum WideSlide {
     }
 
     static func appear(_ layer: CALayer, key: String) {
-        guard !reduceMotion, layer.opacity > 0 else { return }
+        guard !Motion.reduced, layer.opacity > 0 else { return }
         layer.add(SlideCurve(distance: -CGFloat(layer.opacity)).appear("opacity"), forKey: key)
-    }
-
-    private static var reduceMotion: Bool {
-        #if os(macOS)
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        #else
-        UIAccessibility.isReduceMotionEnabled
-        #endif
     }
 
     struct Positions {
@@ -88,7 +80,7 @@ enum WideSlide {
         }
 
         mutating func follow(in root: CALayer, key: String) {
-            guard !WideSlide.reduceMotion else { return }
+            guard !Motion.reduced else { return }
             pass += 1
             var masked: [(layer: CALayer, mask: CALayer)] = []
             CATransaction.begin()

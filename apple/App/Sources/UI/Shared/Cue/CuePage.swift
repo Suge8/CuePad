@@ -163,7 +163,6 @@ private struct CueFaces<Hold: View, Talk: View>: View {
     @ViewBuilder let talk: Talk
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let cue = workspace.cue
@@ -178,14 +177,14 @@ private struct CueFaces<Hold: View, Talk: View>: View {
             if cue.face == .talk || workspace.prewarmed { side(talk, shown: cue.face == .talk, away: -Self.turn) }
         }
         // 不在看时备着下一次来看的那面（`CueWatch.face`），当场换好
-        .animation(cue.visiting ? Motion.fading(Motion.travel, reduceMotion: reduceMotion) : nil, value: cue.face)
+        .animation(cue.visiting ? Motion.travel ?? Motion.fade : nil, value: cue.face)
         .sensoryFeedback(.impact(weight: .light), trigger: cue.face) { _, _ in cue.visiting }
     }
 
     /// 两面一上一下：对话从上面下来，举着的往下让（反过来一样）。走一小截、连淡带挪，不整屏滑过去：底下是同一片天。
     private func side(_ face: some View, shown: Bool, away: CGFloat) -> some View {
         face.pageActive(shown)
-            .modifier(DrawnAt(y: shown || reduceMotion ? 0 : away).ignoredByLayout())
+            .modifier(DrawnAt(y: shown || Motion.reduced ? 0 : away).ignoredByLayout())
             .opacity(shown ? 1 : 0)
             .allowsHitTesting(shown)
             .readerHidden(!shown)

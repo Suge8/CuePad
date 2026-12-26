@@ -5,7 +5,6 @@ struct LiveBar: View {
     let preview: LivePreview
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let loading = preview.isLoading && preview.phase == .live
@@ -36,7 +35,7 @@ struct LiveBar: View {
                 .disabled(preview.phase != .live)
             #if os(macOS)
             tool(preview.viewport == .phone ? "铺满" : "手机宽度", icon: .phoneWidth, on: preview.viewport == .phone) {
-                withAnimation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion)) { preview.viewport = preview.viewport == .phone ? .fill : .phone }
+                withAnimation(Motion.travel) { preview.viewport = preview.viewport == .phone ? .fill : .phone }
             }
             tool("在浏览器里打开", icon: .external) { LivePreview.openOutside(preview.shownAddress) }
             #endif

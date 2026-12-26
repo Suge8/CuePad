@@ -42,7 +42,6 @@ struct BoardFloat: View {
         let landing: Bool
         let fading: Bool
         @State private var raised = false
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         private static let scale = 1.04
 
@@ -50,7 +49,7 @@ struct BoardFloat: View {
             let up = raised && !settling && !landing
             content
                 .elevation(up ? .lifted : nil)
-                .scaleEffect(up && !reduceMotion ? Self.scale : 1)
+                .scaleEffect(up && !Motion.reduced ? Self.scale : 1)
                 .opacity(fading ? 0 : 1)
                 .position(moves.point)
                 .animation(Motion.release, value: settling)

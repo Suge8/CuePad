@@ -208,13 +208,13 @@ extension BoardMoves {
         guard let placed else { return }
         Task {
             try? await Task.sleep(for: .seconds(1))
-            if self.placed == placed { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { self.placed = nil } }
+            if self.placed == placed { withAnimation(Motion.nudge) { self.placed = nil } }
         }
     }
 
     private func settle() {
         guard let held else { return }
-        guard float != nil, !reduceMotion, let home = frame(of: held.id) else { return clear() }
+        guard float != nil, !Motion.reduced, let home = frame(of: held.id) else { return clear() }
         self.held?.phase = .settling
         withAnimation(Motion.release) { point = CGPoint(x: home.midX, y: home.midY) } completion: {
             if self.held?.id == held.id, self.held?.phase == .settling { self.clear() }
@@ -248,13 +248,13 @@ extension BoardMoves {
     }
 
     private func giveUp() {
-        if placed != nil { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { placed = nil } }
+        if placed != nil { withAnimation(Motion.nudge) { placed = nil } }
         settle()
     }
 
     func takeoff(_ moved: [TaskBoard.Flight: TaskBoard.Column], lands: (TaskBoard.Flight) -> TaskBoard.Column?) -> (id: TaskBoard.Flight, frame: CGRect)? {
         guard let held, held.phase == .pending, moved[held.id] != nil else { return nil }
-        guard float != nil, !reduceMotion, let column = lands(held.id) else {
+        guard float != nil, !Motion.reduced, let column = lands(held.id) else {
             let frame = hand
             clear()
             return frame.map { (held.id, $0) }

@@ -87,7 +87,7 @@ extension ChatScroll {
             guard !Task.isCancelled else { return }
             sliding = nil
             guard follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling else { return }
-            withAnimation(Motion.spatial(Motion.glide, reduceMotion: reduceMotion)) { toEnd(reader) }
+            withAnimation(Motion.glide) { toEnd(reader) }
         }
     }
 
@@ -99,7 +99,7 @@ extension ChatScroll {
         Task {
             await NextFrame.wait()
             guard follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling, sliding == nil, offset.read < offset.end else { return }
-            withAnimation(animated ? Motion.spatial(Motion.glide, reduceMotion: reduceMotion) : nil) { toEnd(reader) }
+            withAnimation(animated ? Motion.glide : nil) { toEnd(reader) }
         }
     }
 
@@ -111,7 +111,7 @@ extension ChatScroll {
     }
 
     func rise(by height: CGFloat) {
-        guard !reduceMotion else { return }
+        guard !Motion.reduced else { return }
         lift.slide(by: height)
     }
 

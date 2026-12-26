@@ -27,7 +27,7 @@ extension DebugScene {
         ]
         for (pause, step) in steps {
             await Task.wait(for: .seconds(pause))
-            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: DebugHooks.args.layoutOpts.reduceMotion)) { step() }
+            withAnimation(Motion.nudge) { step() }
         }
     }
 }

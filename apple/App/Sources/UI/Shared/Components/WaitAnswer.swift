@@ -17,7 +17,6 @@ struct WaitAnswer: View {
     let submit: () -> Void
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var arrived: ContinuousClock.Instant?
     #if os(macOS)
     @FocusState private var keyboard: Bool
@@ -62,12 +61,12 @@ struct WaitAnswer: View {
                 Text(note.text).font(Typography.meta).foregroundStyle(note.failed ? palette.failure : palette.ink3)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, AskMetrics.text).padding(.top, answersBelow ? Spacing.item : 0).padding(.bottom, answersBelow ? 0 : Spacing.group)
-                    .transition(Motion.appear(reduceMotion: reduceMotion))
+                    .transition(Motion.appear)
             }
         }
         .accessibilityElement(children: .contain)
-        .animation(Motion.spatial(Motion.glide, reduceMotion: reduceMotion), value: note?.text)
-        .animation(Motion.fading(Motion.nudge, reduceMotion: reduceMotion), value: ask)
+        .animation(Motion.glide, value: note?.text)
+        .animation(Motion.nudge ?? Motion.fade, value: ask)
         if values.isEmpty { card } else { takesAnswers(card) }
     }
 

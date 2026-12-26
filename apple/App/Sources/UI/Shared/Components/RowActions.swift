@@ -99,7 +99,6 @@ private struct SwipeRow: ViewModifier {
     let swipes: RowSwipes
     let clipped: Bool
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGFloat = 0
     @State private var rest: CGFloat = 0
     @State private var size = CGSize.zero
@@ -115,7 +114,7 @@ private struct SwipeRow: ViewModifier {
     private var tray: CGFloat { CGFloat(side.count) * Self.slot }
     private var fullSwipe: CGFloat { max(tray + Self.slot, size.width * 0.6) }
     private var armed: Bool { !side.isEmpty && abs(offset) >= fullSwipe }
-    private var animation: Animation? { Motion.spatial(Motion.nudge, reduceMotion: reduceMotion) }
+    private var animation: Animation? { Motion.nudge }
 
     func body(content: Content) -> some View {
         let moved = content

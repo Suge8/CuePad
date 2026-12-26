@@ -5,7 +5,6 @@ struct CueSchedulePage: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: ScheduleShown?
     @State private var text = ""
     @State private var draft = ScheduleDraft()
@@ -29,9 +28,9 @@ struct CueSchedulePage: View {
         } empty: {
             EmptyState(mascot: .empty, title: "还没有定时", message: "跟 \(name) 说「每天早上 8 点汇总进展」，它就会到点去做")
         }
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: schedules)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: rescheduling?.id)
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: picking)
+        .animation(Motion.nudge, value: schedules)
+        .animation(Motion.nudge, value: rescheduling?.id)
+        .animation(Motion.nudge, value: picking)
         .observing(services.store, into: $shown, onError: workspace.fail) { try ScheduleShown.read($0) }
         .stopScheduleDialog($ending)
     }

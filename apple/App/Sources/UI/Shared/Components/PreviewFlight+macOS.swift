@@ -44,7 +44,7 @@ import WebKit
         painted = false
         trip += 1
         let trip = trip
-        guard let window = stage.window, !stage.reduceMotion,
+        guard let window = stage.window, !Motion.reduced,
               let (source, from) = source(stage.key, in: window)
         else { return stage.landed(true) }
         let shot = stage.shotKey.flatMap { pageShots.shot($0) }
@@ -100,7 +100,7 @@ import WebKit
     func land() {
         trip += 1
         pagePainted()
-        guard let stage, let window = stage.window, !stage.reduceMotion,
+        guard let stage, let window = stage.window, !Motion.reduced,
               let (source, to) = source(stage.key, in: window) else { return }
         let shown = shows[stage.key.preview]?.value?.shown(in: window) ?? .opened
         let place = stage.place

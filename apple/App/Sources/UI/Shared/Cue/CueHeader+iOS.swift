@@ -2,7 +2,6 @@
 import SwiftUI
 
 struct CueHeader: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.headerHost) private var host
     @Environment(Workspace.self) private var workspace
     @State private var expanded = DebugHooks.cuePanel
@@ -42,7 +41,7 @@ struct CueHeader: View {
 
     private func toggle() {
         if !expanded { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
-        $expanded.grow(reduceMotion: reduceMotion)
+        $expanded.grow()
     }
 }
 #endif

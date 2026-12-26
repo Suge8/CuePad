@@ -13,7 +13,6 @@ struct ChatSteps<Key: Equatable>: View {
     @Binding var follow: ChatFollow
     @State private var leftAt: Key?
     @Environment(\.chatBottomInset) private var bottomInset
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var previous: UUID? {
         guard let above = reading.above, let at = ids.firstIndex(of: above) else { return nil }
@@ -31,10 +30,10 @@ struct ChatSteps<Key: Equatable>: View {
                     if down { button(.latest, label: !away ? "看要你定的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
                 }
                 .chatSteps(bottom: bottomInset)
-                .transition(Motion.pop(reduceMotion: reduceMotion))
+                .transition(Motion.pop)
             }
         }
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: Shown(up: previous != nil, down: down))
+        .animation(Motion.nudge, value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
         .onChange(of: follow.atNewest) { _, atNewest in leftAt = atNewest ? nil : followKey }
         .onChatStep(at: place, take)
@@ -53,7 +52,7 @@ struct ChatSteps<Key: Equatable>: View {
     }
 
     private func button(_ step: ChatStep, label: LocalizedStringResource) -> some View {
-        ChatStepButton(step: step, label: label, dot: step == .latest && unseen) { take(step) }.transition(Motion.appear(reduceMotion: reduceMotion))
+        ChatStepButton(step: step, label: label, dot: step == .latest && unseen) { take(step) }.transition(Motion.appear)
     }
 }
 
@@ -64,14 +63,13 @@ struct ChatStepButton: View {
     let dot: Bool
     let action: () -> Void
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
             Image(step.icon).font(Glyph.controlBold).foregroundStyle(palette.ink)
                 .padding(Spacing.tight)
                 .cornerDot {
-                    if dot { StatusDot(color: palette.ink).transition(Motion.pop(reduceMotion: reduceMotion)) }
+                    if dot { StatusDot(color: palette.ink).transition(Motion.pop) }
                 }
                 .frame(width: FloatingGlyph.face, height: FloatingGlyph.face)
                 .contentShape(.rect.inset(by: -FloatingGlyph.margin))

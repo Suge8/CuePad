@@ -39,7 +39,6 @@ private struct PhoneCallStatus: View {
     let rejection: VoiceCommandResult.Rejection?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let titles: [LocalizedStringResource] = [
         CueVoiceActivity.connecting.title, CueVoiceActivity.listening.title, CueVoiceActivity.processing.title,
@@ -60,7 +59,7 @@ private struct PhoneCallStatus: View {
                             if presentation.needsAttention {
                                 Image(.failure).foregroundStyle(palette.failure)
                                     .alignmentGuide(.trailing) { $0[.leading] - Spacing.glyph }
-                                    .transition(Motion.pop(reduceMotion: reduceMotion))
+                                    .transition(Motion.pop)
                             }
                         }
                         .animation(Motion.fade, value: presentation.needsAttention)
@@ -84,7 +83,7 @@ private struct PhoneCallStatus: View {
     }
 
     private var swap: AnyTransition {
-        let arrive: AnyTransition = reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Self.rise))
+        let arrive: AnyTransition = Motion.reduced ? .opacity : .opacity.combined(with: .offset(y: Self.rise))
         return .asymmetric(insertion: arrive.animation(Motion.fade.delay(Motion.Fade.yield)), removal: .opacity.animation(Motion.yield))
     }
 

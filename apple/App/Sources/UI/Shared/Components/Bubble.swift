@@ -181,9 +181,9 @@ nonisolated struct BubblePlacement: Equatable {
         return BubbleTail(edge: tailEdge, offset: min(max(anchor - x(width: width), Self.tailInset), width - Self.tailInset))
     }
 
-    @MainActor func transition(reduceMotion: Bool) -> AnyTransition {
-        if sheet, !reduceMotion { return .move(edge: .bottom) }
-        return Motion.spatial(.modifier(active: BubbleGrow(placement: self, progress: 0), identity: BubbleGrow(placement: self, progress: 1)), reduceMotion: reduceMotion)
+    @MainActor var transition: AnyTransition {
+        if sheet, !Motion.reduced { return .move(edge: .bottom) }
+        return Motion.spatial(.modifier(active: BubbleGrow(placement: self, progress: 0), identity: BubbleGrow(placement: self, progress: 1)))
     }
 
     static let radius = Radius.field

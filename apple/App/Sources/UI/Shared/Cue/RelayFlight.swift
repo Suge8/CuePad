@@ -3,7 +3,6 @@ import SwiftUI
 
 struct RelayFlight {
     let color: CGColor
-    let reduceMotion: Bool
     /// 头像此刻是哪一拍（光落在它的环上）
     let beat: CueBeat
 
@@ -29,7 +28,7 @@ struct RelayFlight {
     func play(_ direction: CueFlight.Direction, cue: CGRect?, ends: [Landing], in root: CALayer, since: Date, landed: @escaping (Int) -> Void) {
         guard !ends.isEmpty || cue != nil else { return }
         stage(in: root, since: since) { scene in
-            if reduceMotion {
+            if Motion.reduced {
                 let at = direction == .wake ? Self.wakeLanding : 0
                 if let cue { scene.glow(dot: scene.dot(of: cue), delay: at) }
                 for end in ends { scene.glow(dot: end.point, delay: at) }
@@ -45,7 +44,7 @@ struct RelayFlight {
 
     func launch(from head: CGPoint, to cue: CGRect?, in root: CALayer, since: Date) {
         stage(in: root, since: since) { scene in
-            if reduceMotion {
+            if Motion.reduced {
                 if let cue { scene.glow(dot: scene.dot(of: cue), delay: Self.launchLanding) }
             } else if let cue {
                 scene.land(from: head, on: cue, delay: 0, launches: true)

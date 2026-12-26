@@ -8,7 +8,6 @@ struct IdeaDockCard: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.chatHeight) private var chatHeight
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var card: Card?
     @State private var editing: CardEditing?
 
@@ -73,7 +72,7 @@ struct IdeaDockCard: View {
         guard dock.open != open else { return }
         var next = dock
         next.open = open
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { workspace.setDock(next) }
+        withAnimation(Motion.nudge) { workspace.setDock(next) }
     }
 
     private func undock() {

@@ -8,7 +8,6 @@ struct StepRow: View {
     let index: Int
     @Environment(\.palette) private var palette
     @Environment(AppServices.self) private var services
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var opened: Opened?
     @State private var fetching: UUID?
     /// 这一步同时只有一个取详情的请求在路上：在路上时调用又变了只记下，回来后再按最新的调用取一次（`refresh`）
@@ -93,7 +92,7 @@ struct StepRow: View {
 
     private func land(_ fetched: Opened, over waited: Opened = .loading) {
         guard opened == .loading || opened?.refreshing == true || opened == waited else { return }
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { opened = fetched }
+        withAnimation(Motion.nudge) { opened = fetched }
     }
 
     private func fetch(_ id: UUID) async {
@@ -104,7 +103,7 @@ struct StepRow: View {
         if Task.isCancelled { return }
         if behind {
             behind = false
-            if case .success(let detail?) = fetched { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { opened = .refreshing(detail) } }
+            if case .success(let detail?) = fetched { withAnimation(Motion.nudge) { opened = .refreshing(detail) } }
             fetching = UUID()
             return
         }
@@ -203,7 +202,6 @@ private struct Peek<Content: View>: View {
     let cap: CGFloat
     let from: VerticalEdge
     @ViewBuilder let content: Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     #if os(macOS)
     @State private var beyond = Beyond()
@@ -243,7 +241,7 @@ private struct Peek<Content: View>: View {
         .fadesEdge(from == .top ? .bottom : .top, when: long && !open)
         .onTapGesture {
             guard long, !open else { return }
-            withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { open = true }
+            withAnimation(Motion.nudge) { open = true }
         }
     }
     #endif

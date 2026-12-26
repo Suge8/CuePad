@@ -98,7 +98,6 @@ struct BoardColumnHeader: View {
     @State private var wins = 0
     @State private var drawn: CGFloat = 1
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -122,7 +121,7 @@ struct BoardColumnHeader: View {
         #endif
         .frame(height: Self.height)
         .glass(in: .capsule)
-        .onChange(of: count) { old, new in if column == .done, new == old + 1, !reduceMotion { wins += 1 } }
+        .onChange(of: count) { old, new in if column == .done, new == old + 1, !Motion.reduced { wins += 1 } }
         .task(id: wins) {
             guard wins > 0 else { return }
             drawn = 0

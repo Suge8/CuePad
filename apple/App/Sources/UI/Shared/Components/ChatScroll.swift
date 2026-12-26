@@ -24,7 +24,6 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
     let below: (() -> Void)?
     let reading: ChatReading
     @ViewBuilder let content: Content
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.chatBottomInset) var bottomInset
     @Environment(\.chatCeiling) var ceiling
     @Environment(\.dynamicTypeSize) private var typeSize

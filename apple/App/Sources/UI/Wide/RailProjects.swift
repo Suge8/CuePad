@@ -109,7 +109,6 @@ struct RailProjectSessions: View {
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var data: RailProjectData?
     @State private var extra = 0
 
@@ -128,12 +127,12 @@ struct RailProjectSessions: View {
         let live = ((list?.pinned ?? []) + (list?.now ?? [])).map(item)
         let shown = RailTaskRow.rows(live: live, ended: (list?.ended ?? []).map(item), waiting: waiting, cap: Self.cap, extra: extra)
         let hidden = (list?.endedTotal ?? 0) - shown.endedUsed
-        let motion = Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)
+        let motion = Motion.nudge
         VStack(spacing: Spacing.hair) {
             VStack(spacing: Spacing.hair) {
                 ForEach(shown.rows) { row in
                     RailTaskLine(row: row, progress: row.task.flatMap { data?.steps[$0] }, marked: marked, open: open)
-                        .transition(Motion.appear(reduceMotion: reduceMotion))
+                        .transition(Motion.appear)
                 }
             }
             .mask { Rectangle().padding(.horizontal, -RowMetrics.bleed) }
@@ -145,7 +144,7 @@ struct RailProjectSessions: View {
         .overlay(alignment: .leading) { RailThread(x: Chrome.icon / 2) }
         // 触屏上每个展开的项目底下都有"新会话"那一行，一行接一行分不出哪里换了项目：展开的这一组后面空一档
         .padding(.bottom, RailInput.touch ? Spacing.item : 0)
-        .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity), reduceMotion: reduceMotion))
+        .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity)))
         .observing(services.store, id: Reading(project: project, limit: Self.cap + extra, moment: services.speech), into: $data, animation: motion, onError: workspace.fail) {
             [project, limit = Self.cap + extra, moment = services.speech] store in
             try RailProjectData.read(project: project, limit: limit, at: moment, from: store)
@@ -155,7 +154,7 @@ struct RailProjectSessions: View {
     private func fold(_ icon: Icon, _ title: Text, count: Int? = nil, action: @escaping () -> Void) -> some View {
         RailFold(icon: icon, title: title, count: count, action: action)
             .padding(.leading, SessionRailCell.indent)
-            .transition(.asymmetric(insertion: Motion.appear(reduceMotion: reduceMotion), removal: .identity))
+            .transition(.asymmetric(insertion: Motion.appear, removal: .identity))
     }
 }
 
@@ -221,7 +220,6 @@ private struct RailTaskLine: View {
     let progress: TaskProgress?
     let marked: Set<String>
     let open: (SessionState, SessionRailCell.Opening) -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: Spacing.hair) {
@@ -238,11 +236,11 @@ private struct RailTaskLine: View {
                     ForEach(row.items) { item in
                         SessionRailCell(item: item, selected: marked.contains(item.id), step: true, open: open)
                             .padding(.leading, RailTaskHead.childIndent)
-                            .transition(Motion.appear(reduceMotion: reduceMotion))
+                            .transition(Motion.appear)
                     }
                 }
                 .overlay(alignment: .leading) { RailThread(x: RailTaskHead.thread) }
-                .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity), reduceMotion: reduceMotion))
+                .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity)))
             }
         }
     }
@@ -253,7 +251,6 @@ private struct RailTaskHead: View {
     let items: [SessionRailRows.Item]
     let progress: TaskProgress?
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 子行的连线在组头行首记号的正中，子行从连线往里同项目底下的行一样缩进（线、一小截空、行底伸出的那一圈）。
     static let thread = SessionRailCell.indent + SessionRailCell.mark / 2
@@ -263,7 +260,7 @@ private struct RailTaskHead: View {
         RailLine(leadWidth: SessionRailCell.mark) {
             let running = items.first { $0.wait == nil && $0.pulse.isRunning }
             ZStack {
-                if let running { StateDot(shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop(reduceMotion: reduceMotion)) }
+                if let running { StateDot(shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop) }
             }
             .animation(Motion.fade, value: running == nil)
         } rest: {

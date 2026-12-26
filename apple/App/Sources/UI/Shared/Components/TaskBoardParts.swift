@@ -11,7 +11,6 @@ struct BoardColumn: View {
     var headLead: CGFloat = 0
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardMoves) private var moves
     @Environment(\.boardBlank) private var blank
     @State private var opened: PreviewOpening?
@@ -20,7 +19,7 @@ struct BoardColumn: View {
 
     var body: some View {
         lane
-            .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: column == .todo ? moves?.making : nil)
+            .animation(Motion.nudge, value: column == .todo ? moves?.making : nil)
             .boardArea(column, on: board, face: face)
             .boardLift(board.draggables(column), on: board, face: face)
             .modifier(ShotPresenter(column: column, opened: $opened))
@@ -162,7 +161,7 @@ struct BoardColumn: View {
     }
 
     private func toggleEarlier() {
-        withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { earlier.wrappedValue.toggle() }
+        withAnimation(Motion.nudge) { earlier.wrappedValue.toggle() }
     }
 
     private var earlierToggle: some View {

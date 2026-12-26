@@ -44,7 +44,6 @@ private struct QuotaBoard: View {
     let inUse: Set<UUID>
     @Binding var unfolded: Bool
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 超过这么多号时，没在用、读数确定又宽裕的收成最后一行
     private static let foldAbove = 5
@@ -61,7 +60,7 @@ private struct QuotaBoard: View {
                     .padding(.top, Self.groupGap(before: index, in: shown))
             }
             if !folded.isEmpty {
-                Button { withAnimation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion)) { unfolded = true } } label: {
+                Button { withAnimation(Motion.nudge) { unfolded = true } } label: {
                     Text("还有 \(folded.count) 个号")
                         .font(Typography.secondaryBold).foregroundStyle(palette.ink3)
                         .padding(.leading, QuotaRowMetrics.nameInset)

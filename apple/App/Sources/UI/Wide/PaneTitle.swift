@@ -148,7 +148,6 @@ private struct CapsuleSpan: ViewModifier {
     @State private var left: CGFloat = 0
     @Environment(\.capsuleHandoff) private var handoff
     @Environment(\.paneCapsules) private var capsules
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let own = pane.flatMap { capsules?.widths[$0] }
@@ -178,7 +177,7 @@ private struct CapsuleSpan: ViewModifier {
     /// 伸：新字一直在，边跟在后面把它露出来，缓入缓出（`glide`）。
     /// 缩：边得赶在旧字淡完前扫过去、把它裁掉，起步就快（`nudge`）；照缓入缓出走，字先整段淡没了，剩一颗空胶囊在收，看着是闪了一下。
     private func pace(from: CGFloat, to: CGFloat) -> Animation? {
-        Motion.spatial(to < from ? Motion.nudge : Motion.glide, reduceMotion: reduceMotion)
+        to < from ? Motion.nudge : Motion.glide
     }
 }
 

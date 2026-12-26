@@ -100,7 +100,6 @@ private struct CardCover: View {
     let cardID: UUID
     let gone: () -> Void
     @Environment(Workspace.self) private var workspace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mounted = false
     @State private var ready = false
     /// 正飞过来：编辑器挂好了也等飞到再露。
@@ -138,7 +137,7 @@ private struct CardCover: View {
     }
 
     private func open() async {
-        flew = workspace.cardFlight.depart(cardID, flies: !reduceMotion)
+        flew = workspace.cardFlight.depart(cardID, flies: !Motion.reduced)
         flying = flew
         if !mounted {
             // 起飞先上屏，挂编辑器的那次重排排在后面，不压住起飞的头几帧
@@ -168,7 +167,7 @@ private struct CardCover: View {
 
     private func collapse() {
         // 放到旁边并排的不缩回墙上：它在旁边那一块接着开着
-        let landing = workspace.cardFlight.home(cardID, flies: !reduceMotion && !workspace.panes.contains(.card(cardID)))
+        let landing = workspace.cardFlight.home(cardID, flies: !Motion.reduced && !workspace.panes.contains(.card(cardID)))
         if landing != nil { withTransaction(Transaction(animation: nil)) { handedOff = true } }
         withAnimation(Motion.fade) { shown = false } completion: { if landing == nil { finish() } }
         guard let landing else { return }

@@ -7,7 +7,6 @@ struct ProjectWallSections: View {
     var showsOlder = true
     @State private var olderOpen = true
     @State private var adding = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     #if os(iOS)
     @State private var born: UUID?
@@ -55,7 +54,7 @@ struct ProjectWallSections: View {
                 // 一张卡是一整块挪过去的（`geometryGroup`）：不然卡的底在滑，里面的字已经按新的宽排好、先到了，看着像字从卡上掉下来
                 ForEach(shown.compactMap { data.entries[$0] }) { IdeaTile(entry: $0, floated: board.floated.contains($0.id)).geometryGroup().transition(.opacity) }
             }
-            .animation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion), value: shown)
+            .animation(Motion.travel, value: shown)
             .padding(.bottom, Spacing.section)
             #if os(macOS)
             if data.cards.isEmpty, services.syncing.showsCatchingUp {
@@ -137,12 +136,12 @@ private struct AddIdea: View {
 }
 
 extension WallBoard {
-    static func rearrange(_ board: Binding<WallBoard>, with data: ProjectPageData, project: UUID, reduceMotion: Bool) {
+    static func rearrange(_ board: Binding<WallBoard>, with data: ProjectPageData, project: UUID) {
         var next = board.wrappedValue
         if next.refresh(with: data, project: project) {
             board.wrappedValue = next
         } else if next != board.wrappedValue {
-            withAnimation(Motion.spatial(Motion.travel, reduceMotion: reduceMotion)) { board.wrappedValue = next }
+            withAnimation(Motion.travel) { board.wrappedValue = next }
         }
     }
 }
