@@ -62,8 +62,6 @@ struct MyDataTests {
 
     #if os(iOS)
     @Test func 设置页滚到底点删除_确认的几颗钮当场都露在底栏上面() async throws {
-        try ShownWindow.readsElements(true)
-        defer { try? ShownWindow.readsElements(false) }
         let app = TestApp()
         let workspace = Workspace(services: app.services)
         workspace.setLayout(.narrow)

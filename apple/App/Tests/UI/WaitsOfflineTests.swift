@@ -115,10 +115,8 @@ struct StrayAnswerTests {
     var settings: AppSettings { app.services.settings }
     private let branch = Question(promptID: "p1", kind: .select, text: "合到哪个分支？", options: ["main", "beta"], allowsOther: true)
 
-    /// 开着那条会话的那一页，读得到屏上的钮。
+    /// 开着那条会话的那一页。
     private func asking(_ question: Question, _ run: (StateRecorder, SessionState, Workspace, ShownWindow) async throws -> Void) async throws {
-        try ShownWindow.readsElements(true)
-        defer { try? ShownWindow.readsElements(false) }
         let recorder = try await app.runtimeRecorder(on: "mac-a")
         try await recorder.update(sessionID: "ask", state: .waitingForUser, title: "发版", question: question)
         let session = try #require(try await store.sessionState("ask")), workspace = Workspace(services: app.services)
@@ -127,7 +125,7 @@ struct StrayAnswerTests {
         let shown = try ShownWindow(NarrowRoot().panelHost().modifier(PaletteProvider()).environment(workspace).environment(app.services))
         defer { shown.close() }
         workspace.openSession(session.id, sessionID: session.sessionID)
-        try await eventually("问的那句出来了") { try shown.text().contains(question.text.dropLast()) }
+        try await eventually("问的那句出来了") { await shown.shows(question.text) }
         try await run(recorder, session, workspace, shown)
     }
 
