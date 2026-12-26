@@ -11,7 +11,7 @@
                                     加进组并送 Beta 审核（已送过的不重送）。组不存在就按 public 的缺省建。
                                     不带 --zh、--en 不发：列出它相对公测组里上一个构建的提交（按 ios/<构建号> 标签），供写 What to Test
       testflight.py builds          列出没过期的构建，每行：构建号 处理状态 对外部测试者的状态 是否在公测组（无公测组时写"无公测组"） 是否过期 上传时间
-                                    release-mac.sh 的 check_ios_floor 按列读它
+                                    release-beta.sh 的 check_ios_floor 按列读它
       testflight.py tidy [--dry-run]
                                     把旧构建设为过期（不可撤销；已装的照常用到它自己的 90 天）：只留最近上传的 3 个与公测组里最新的那个，
                                     测试员在 TestFlight 里能退回去装的就这几个。internal 加完新构建后跑：新构建处理完才列得出来，早跑会多留一个

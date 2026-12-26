@@ -2,7 +2,8 @@ name: Swift
 
 # 合并进主干后的兜底：与本机同一个入口 apple/scripts/xc.sh，各段各占一台干净的 runner 冷编译，真 Agent 用例跑全量。
 # PR 不在这里跑：合并前的门在本机（xc.sh land，gate.py）。GitHub 给个人账号的 macOS runner 是 3 核、同时最多 5 台，同样几项一遍要 35 分钟上下。
-# 发布只认这里全绿的提交（release-context.py 的 verified）；全绿后 release.yml 接着发 Mac 版。
+# 发布只认这里全绿的提交。Mac 版在这里和测试同时打好包（package），全绿后 release.yml 把它原样发出去，不重编；
+# 偶发红的只重跑红的那段（gh run rerun <id> --failed），绿了接着发，包不重打。
 # runner 标签 xcode-27：actions/runner-images 的 macOS 27 镜像（Xcode 27.0 与 iOS 27.0 模拟器 iPhone 17 都在）。
 # CloudKit 真同步、推送、后台与签名只能在设备上验，这里只跑替身。
 on:
@@ -92,4 +93,39 @@ jobs:
         with:
           name: logs-${{ strategy.job-index }}
           path: apple/.derived/test-*.log
+          # .derived 以点开头，不写这行一份都传不上
+          include-hidden-files: true
           if-no-files-found: ignore
+
+  # Mac 版的候选（release-mac.sh）：签好名、公证过，留成这一遍的产物 mac；没动 apple/ 的没有。凭据见 release.yml
+  package:
+    if: github.ref_name == 'main'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+      # 更新说明读合进来的 PR 的标题与正文（release-notes.py）
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: ./.github/actions/xcode
+      - env:
+          RELEASE_HOME: ${{ secrets.RELEASE_HOME }}
+        run: python3 apple/scripts/release-context.py unpack
+      - run: apple/scripts/xc.sh release mac
+      # 留 7 天：等 iOS 版过 Beta 审核再发的够用
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: apple/.derived/release/mac
+          if-no-files-found: ignore
+          compression-level: 0
+          overwrite: true
+          retention-days: 7

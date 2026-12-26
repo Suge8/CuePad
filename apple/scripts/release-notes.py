@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""更新说明，Markdown。Sparkle 的更新窗（appcast 里嵌的 description）与 GitHub Release 的正文用同一份（release-mac.sh）。
+"""更新说明，Markdown。Sparkle 的更新窗（appcast 里嵌的 description）与 GitHub Release 的正文用同一份（release-mac.sh、release-promote.sh）。
 用法：release-notes.py prs <旧提交> <新提交>   测试版的：两个提交之间合进主干的 PR，一条一行（标题，下面跟正文第一段）；旧提交不含、新提交含；没有能列的 PR 时什么也不打印
       release-notes.py changelog <版本号>        正式版的：CHANGELOG.md 里这个版本号那一节（标题以版本号结尾的 ## 那一节，如 "## January 2027 — 1.0"），不含标题；没有或是空的就失败
 PR 认主干第一父链上的合并提交（Merge pull request #N）与压缩合并（标题结尾的 (#N)）；标题与正文向 GitHub 要（gh）。
 标题带 Conventional Commits 前缀的，chore、docs、test、ci、build、refactor、style 用户感不到，不列；其余去掉前缀列出。
-正文第一段是第一个空行或小标题之前的那段（HTML 注释不算），写给用户看（PR 模板的约定）；没写就只列标题。"""
+正文第一段是第一个空行或小标题之前的那段（HTML 注释不算），写给用户看（PR 模板的约定）；没写就只列标题，整段加粗的当小标题。"""
 import json, re, subprocess, sys
 
 HIDDEN = {"chore", "docs", "test", "ci", "build", "refactor", "style"}
@@ -21,7 +21,7 @@ def merged(old, new):
 def lead(body):
     text = re.sub(r"<!--.*?-->", "", body or "", flags=re.S).strip()
     first = re.split(r"\n\s*\n|\n#", text, maxsplit=1)[0].strip()
-    return "" if first.startswith(("#", "```", "|", "<")) else " ".join(first.split())
+    return "" if first.startswith(("#", "```", "|", "<")) or re.fullmatch(r"\*\*[^*]+\*\*", first) else " ".join(first.split())
 
 
 def entry(number):

@@ -4,7 +4,7 @@
 # 描述文件全机一份：生成到最后一个签名步骤（归档导出、真机构建）持着签名锁（_lock.sh 规则 3），上传与安装不在锁里。
 # testflight 打包前确认部署完成：apple/CloudKit/pending-production.txt 没有条目、CloudKit 生产结构不缺字段（ck-production.sh，Mac 发版也跑）；
 # 门铃与实时活动中转打包前、归档后各核对一次（check_relay）。
-# 上传后在这个提交上打 ios/<构建号> 标签并推到远端：release-mac.sh 据它核对发版顺序，也是这一版源码的唯一记号。
+# 上传后在这个提交上打 ios/<构建号> 标签并推到远端：release-beta.sh 据它核对发版顺序，也是这一版源码的唯一记号。
 # 只发到内部测试组（等构建处理完、加进组才算发到：testflight.py internal）；给外部公测组要点名（testflight.py beta）：给陌生人的每一版都是一次选择，What to Test 每版照当次的提交写，送审要等处理完。
 # testflight 只经 xc.sh release ios 运行：release-context.py 拿全机发布锁、给这次尝试一个新目录（CUEPAD_RELEASE_OUT），源码取自固定提交的快照。
 # 前提：apple/App/Config/AGENTS.md 里的一次性前置。
@@ -38,7 +38,7 @@ case "$mode" in
     python3 "$provision" all
     # 版本由 release_versions 推出，命令行设置同时作用于 App 与扩展，两者一致
     read -ra versions <<<"$(release_versions)"
-    archive="$(release_archive ios "${OUT##*/}" "${versions[@]}")"
+    archive="$(release_archive "${OUT##*/}" "${versions[@]}")"
     xcodebuild archive -project "$APPLE_DIR/CuePad.xcodeproj" -scheme CuePad -destination 'generic/platform=iOS' \
       -archivePath "$archive" -derivedDataPath "$DERIVED" "${versions[@]}" "${team_signing[@]}"
     check_relay "$archive/Products/Applications/CuePad.app/Info.plist"

@@ -85,8 +85,6 @@ final class UpdateService: UpdaterEvents {
     /// 点了"现在就装"：这一趟不等会话
     @ObservationIgnored private var hurried = false
     @ObservationIgnored private var watcher: Task<Void, Never>?
-    @ObservationIgnored private var nudges: Task<Void, Never>?
-    static let checkNow = "\(AppIdentity.id).check-update"
     private static let installingKey = "updateInstalling"
 
     init(updater: (any AppUpdater)?, bridge: Bridge, runtimes: [AgentKind: any AgentRuntime], defaults: UserDefaults) {
@@ -95,15 +93,6 @@ final class UpdateService: UpdaterEvents {
         self.runtimes = runtimes
         self.defaults = defaults
         updater?.events = self
-        guard updater != nil else { return }
-        let asked = DarwinNotifications.notifications(named: Self.checkNow)
-        nudges = Task { [weak self] in
-            for await _ in asked { self?.check() }
-        }
-    }
-
-    isolated deinit {
-        nudges?.cancel()
     }
 
     var isAvailable: Bool { updater != nil }

@@ -10,19 +10,25 @@ CUEPAD_APP_ID="$(sed -n 's/^CUEPAD_APP_ID *= *//p' "$APPLE_DIR/App/Config/Signin
 CUEPAD_RELAY_HOST="$(sed -n 's/^CUEPAD_RELAY_HOST *= *//p' "$APPLE_DIR/App/Config/Signing.xcconfig")"
 team_signing=()
 
-# TestFlight 与 Sparkle 按构建号比较新旧；同分钟的尝试可能同号，不能依靠归档或公证耗时保证递增。
-# 按北京时间取：本机与云端（runner 是 UTC）同一把尺，接得上历来的构建号。
+# 构建号：年月日时分，TestFlight 与 Sparkle 按它比新旧。给了提交就取它合进主干的那一刻（Mac）：晚合的永远更大，先合的后来重打也盖不过它；
+# 不给就取此刻（iOS：同一个构建号传过一次就不能再传）。按北京时间：本机与云端（runner 是 UTC）同一把尺，接得上历来的构建号。
 # 对外的版本号只在工程里（project.pbxproj 的 MARKETING_VERSION），这里不设：TestFlight 的 Beta 审核按它算，
 # 每换一个版本号第一个构建要完整审一次，同一版本号下后续构建很快放行，所以它只在愿意等一次审核时手改。
 release_versions() {
-  echo "CURRENT_PROJECT_VERSION=$(TZ=Asia/Shanghai date +%y%m%d%H%M)"
+  local number
+  if [ -n "${1:-}" ]; then
+    number="$(TZ=Asia/Shanghai git -C "$REPO_DIR" show -s --format=%cd --date=format-local:%y%m%d%H%M "$1")"
+  else
+    number="$(TZ=Asia/Shanghai date +%y%m%d%H%M)"
+  fi
+  echo "CURRENT_PROJECT_VERSION=$number"
 }
 
-# 发布归档按构建号与尝试名存进 Xcode 的归档目录，不随检出或尝试目录的清理删除：
-# 真机崩溃（MetricKit、TestFlight）的栈只能靠归档里的 dSYM 还原；Xcode 的 Organizer 列得出它，Spotlight 按 UUID 找得到 dSYM。
-# 用法：release_archive <ios|mac> <尝试目录名> <release_versions 的输出…>；同分钟重试也不覆盖旧归档
+# iOS 的发布归档按构建号与尝试名存进 Xcode 的归档目录，不随检出或尝试目录的清理删除：
+# 真机崩溃（MetricKit、TestFlight）的栈只能靠归档里的 dSYM 还原；Xcode 的 Organizer 列得出它，Spotlight 按 UUID 找得到 dSYM。Mac 的 dSYM 随候选走（release-mac.sh）。
+# 用法：release_archive <尝试目录名> <release_versions 的输出…>；同分钟重试也不覆盖旧归档
 release_archive() {
-  echo "$HOME/Library/Developer/Xcode/Archives/$(date +%F)/CuePad $1 ${3#CURRENT_PROJECT_VERSION=}-${2}.xcarchive"
+  echo "$HOME/Library/Developer/Xcode/Archives/$(date +%F)/CuePad ios ${2#CURRENT_PROJECT_VERSION=}-${1}.xcarchive"
 }
 
 # 在归档来源提交上打 <ios|mac>/<构建号> 标签并推到 origin（这一版源码的唯一记号）：release_tag <平台> <构建号> <提交>。
