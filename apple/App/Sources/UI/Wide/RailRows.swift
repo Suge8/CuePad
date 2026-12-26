@@ -60,7 +60,7 @@ struct RailHome: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let cue = workspace.cue, moving = cue.now.tally.moving
+        let cue = workspace.cue, moving = cue.tally.moving
         HStack(spacing: Spacing.item) {
             tile(Text(verbatim: cue.name), selected: workspace.cueVisible) { workspace.toggleCue() } content: {
                 CueAvatar(cue.beat, size: .card, plate: false, cue: cue).relaySpot(cue: workspace.cueVisible ? nil : .entry)
@@ -268,7 +268,7 @@ private struct RailWaitingDot: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let tally = workspace.cue.now.tally
+        let tally = workspace.cue.tally
         let dot: Color? = !railHidden ? nil : tally.asks > 0 ? palette.waiting : tally.reply > 0 ? palette.ink : nil
         content
             .cornerDot {
