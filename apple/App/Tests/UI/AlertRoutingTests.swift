@@ -88,26 +88,25 @@ struct AlertRoutingTests {
         app.services.start()
         let window = try ShownWindow(IOSRoot(services: app.services).environment(alertCenter()))
         defer { window.close() }
-        func banner(_ words: String) throws -> Bool { try window.text().filter { $0 != " " }.contains(words) }
         try await eventually("两条都在跑") { app.services.sessionFeed.live.count == 2 }
         await quietPeriod(.milliseconds(500))
 
         try await recorder.update(sessionID: "atlas", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "合并吗？"))
         for _ in 0..<6 {
-            #expect(try !banner("atlas等你回答"))
+            #expect(await !window.shows("atlas 等你回答"))
             await quietPeriod(.milliseconds(200))
         }
         #expect(await app.services.reach(.cue) == nil, "Cue 的急事同一个开关")
 
         try await recorder.update(sessionID: "bravo", state: .settled)
         try await store.writeTranscript(SessionTranscript(sessionID: "bravo", messages: [], recap: Recap(lastPrompt: "修首页", lastReply: "修好了", answeredAt: .now)))
-        try await eventually("另一类照弹") { try banner("bravo新回复") }
+        try await eventually("另一类照弹") { await window.shows("bravo 新回复") }
 
         try await store.setPushAlerts(.waitingForUser, on: true)
         try await recorder.update(sessionID: "atlas", state: .thinking)
         await quietPeriod(.milliseconds(500))
         try await recorder.update(sessionID: "atlas", state: .waitingForUser, question: Question(promptID: "q", kind: .confirm, text: "发布吗？"))
-        try await eventually("开回来就照弹") { try banner("atlas等你回答") }
+        try await eventually("开回来就照弹") { await window.shows("atlas 等你回答") }
     }
 
     @Test func 已在看的会话_点它的通知不重复推入() async throws {
@@ -196,7 +195,7 @@ struct AlertRoutingTests {
         let window = try ShownWindow(IOSRoot(services: app.services).environment(alerts))
         defer { window.close() }
 
-        try await eventually("会话页显示对话") { try window.text().contains("接口约定") }
+        try await eventually("会话页显示对话") { await window.shows("接口约定改成 v2") }
     }
     #endif
 }
