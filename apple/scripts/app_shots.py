@@ -1,8 +1,11 @@
-"""一次调用拍一批：解析 xc.sh shot|rec|run 的图清单，逐张拍、一张失败记下继续。"""
+"""一次调用拍一批：解析 xc.sh shot|rec|run 的图清单，逐张拍、一张失败记下继续；拍好的图随即交给 critic.py 挑刺。"""
+import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
+import critic
 from app_env import Failed, die
 
 USAGE = "每张写成 [图.png] [-- 启动参数…]，多张用单独的 , 隔开；启动参数一律放在 -- 之后"
@@ -38,13 +41,18 @@ def parse(cmd, platform, derived, tokens):
 
 
 def batch(shots, take):
-    """逐张 take(shot)：成功打印路径，失败（Failed、外部命令非零）记下继续，最后列出失败的并以 1 退出。"""
-    failed = []
-    for shot in shots:
-        try:
-            take(shot)
-            print(shot.out, flush=True)
-        except (Failed, subprocess.CalledProcessError):
-            failed.append(shot.out)
+    """逐张 take(shot)：成功打印路径，失败（Failed、外部命令非零）记下继续，最后列出失败的并以 1 退出。
+    挑刺和拍下一张同时进行。CUEPAD_CRITIC=off 不挑（shot-ab.py 自己只挑改后那边）。"""
+    failed, critiques = [], []
+    with ThreadPoolExecutor() as eyes:
+        for shot in shots:
+            try:
+                take(shot)
+                print(shot.out, flush=True)
+                if shot.out.endswith(".png") and os.environ.get("CUEPAD_CRITIC") != "off":
+                    critiques.append((shot.out, eyes.submit(critic.critique, shot.out)))
+            except (Failed, subprocess.CalledProcessError):
+                failed.append(shot.out)
+        critic.report([(out, critique.result()) for out, critique in critiques])
     if failed:
         die(f"{len(failed)}/{len(shots)} 张失败：" + "、".join(failed))

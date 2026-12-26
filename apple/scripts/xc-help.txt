@@ -21,6 +21,7 @@ CuePad 的构建、测试、截图、测量、发布只走这里（Agent 绕开�
                                                   构建 → 逐张起隔离实例 → 画面就绪后截窗口 → 退出。一次调用拍一批：一次进锁、一次构建（iOS 还一次装包），
                                                   张与张之间用单独的 , 隔开；一张失败记下继续，最后列出失败的并非零退出。没写图路径的放 apple/.derived/shot-<平台>/<启动参数的值连起来>.png。例：
                                                   xc.sh shot ios -- -CuePadScene shelf , dark-cue.png -- -CuePadScene cue -theme dark
+                                                  每张拍好后由只看图的另一个模型挑刺，最多 5 条印在最后（critic.py 头注释）；CUEPAD_CRITIC=off 不挑
   xc.sh shot ab <旧检出> <mac|ios|ipad> [-- 启动参数…] [, …]
                                                   界面改动的改前改后：同一批画面在旧检出（一般是主检出）与本检出各拍一遍，每个画面拼成一张对照图，
                                                   发到 CuePad 的当前会话（shot-ab.py 头注释）。改了界面要给人看时用它，不各拍各发
