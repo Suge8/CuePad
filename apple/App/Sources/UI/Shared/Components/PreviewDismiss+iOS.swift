@@ -7,7 +7,8 @@ import WebKit
 /// 左边还有一份时左缘右滑是翻回上一份。"放大着没有""翻过没有"都直接看手指下的滚动区，不另存状态。
 /// 做法：给系统的每个关闭手势配一个只看不拦的守门手势，系统的要等它失败才能开始；守门的在手指落下那一刻就定（让给页里就认下，否则失败）。
 /// SwiftUI 的 zoom 转场没有"可不可以开始收起"的接口（UIKit 的 `interactiveDismissShouldBegin`），系统手势按它们公开的 `name` 认。
-/// 顺带关掉分页滚动区的滚动边缘效果：系统在栏后面按它垫一层雾（预览页不垫），`scrollEdgeEffectHidden` 管不到 `TabView` 的分页。
+/// 顺带改分页滚动区两样，`TabView` 都没给开关：关掉滚动边缘效果（系统在栏后面按它垫一层雾，预览页不垫，`scrollEdgeEffectHidden` 管不到它）；
+/// 关掉拖过头的回弹：头一份上往右一甩，回弹到一半系统把两页重载一遍、位置直接归零，剩下的回弹从零接着走，停在两份中间（iOS 27.0 模拟器，每次必现）。
 /// `web`（活预览）：落在网页里的手势全归网页，不看它滚到哪了——那一页可能是一块屏（模拟器、Mac 应用的窗口），下拉是滚它里面的列表、
 /// 捏合是放大画面、左缘右滑是它里面的返回，页面自己不滚也不缩；收起用栏上的钮，或从栏往下拉。
 struct PreviewDismissGuard: UIViewRepresentable {
@@ -37,7 +38,7 @@ struct PreviewDismissGuard: UIViewRepresentable {
                 let recognizers = view.gestureRecognizers ?? []
                 let systems = recognizers.compactMap { system in Rule(system.name).map { (system, $0) } }
                 guard !systems.isEmpty else { continue }
-                pagerFound = pagerFound || PreviewDismissGuard.hidePagerEdges(in: view)
+                pagerFound = pagerFound || PreviewDismissGuard.tamePager(in: view)
                 for (system, rule) in systems where !recognizers.contains(where: { ($0 as? Gate)?.rule == rule }) {
                     let gate = Gate(rule, web: web)
                     view.addGestureRecognizer(gate)
@@ -48,13 +49,14 @@ struct PreviewDismissGuard: UIViewRepresentable {
         }
     }
 
-    private static func hidePagerEdges(in container: UIView) -> Bool {
+    private static func tamePager(in container: UIView) -> Bool {
         if let pager = container as? UIScrollView, pager.isPagingEnabled {
             pager.topEdgeEffect.isHidden = true
             pager.bottomEdgeEffect.isHidden = true
+            pager.bounces = false
             return true
         }
-        return container.subviews.contains { hidePagerEdges(in: $0) }
+        return container.subviews.contains { tamePager(in: $0) }
     }
 
     enum Rule {

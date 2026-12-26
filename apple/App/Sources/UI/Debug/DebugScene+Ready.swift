@@ -70,6 +70,9 @@ extension DebugScene {
     /// 画面摆好的那一刻：之后才有的请求是按发送钮、手打发出的（`playRound`），之前的是演示预置的。
     static var preparedAt: Date?
 
+    /// 就绪文件写下了。之前演示会话的状态变化是摆出来的，不弹前台横幅：它会盖住要拍的页头。
+    private(set) static var isReady = false
+
     static func signalReady(_ services: AppServices, _ prepare: () async -> Void) async -> Bool {
         guard let path = readyFile else {
             await prepare()
@@ -100,6 +103,7 @@ extension DebugScene {
             await NextFrame.wait()
             if !holds.isEmpty || !unsettled.isEmpty || animating { moved = .now }
         }
+        isReady = true
         FileManager.default.createFile(atPath: path, contents: shotSize.map { Data($0.utf8) })
         freezeIfAsked()
         return true

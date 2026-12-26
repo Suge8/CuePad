@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
 import critic
-from app_env import Failed, die
+from app_env import Failed, die, shot_library
 
 USAGE = "每张写成 [图.png] [-- 启动参数…]，多张用单独的 , 隔开；启动参数一律放在 -- 之后"
 NAME_WIDTH = 80
@@ -41,13 +41,14 @@ def parse(cmd, platform, derived, tokens):
 
 
 def batch(shots, take):
-    """逐张 take(shot)：成功打印路径，失败（Failed、外部命令非零）记下继续，最后列出失败的并以 1 退出。
+    """逐张 take(shot, 库目录)：成功打印路径，失败（Failed、外部命令非零）记下继续，最后列出失败的并以 1 退出。
     挑刺和拍下一张同时进行。CUEPAD_CRITIC=off 不挑（shot-ab.py 自己只挑改后那边）。"""
     failed, critiques = [], []
     with ThreadPoolExecutor() as eyes:
         for shot in shots:
             try:
-                take(shot)
+                with shot_library() as library:
+                    take(shot, library)
                 print(shot.out, flush=True)
                 if shot.out.endswith(".png") and os.environ.get("CUEPAD_CRITIC") != "off":
                     critiques.append((shot.out, eyes.submit(critic.critique, shot.out)))

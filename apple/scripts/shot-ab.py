@@ -5,8 +5,8 @@
   后面就是 `xc.sh shot` 的图清单，不带图路径，如：
     xc.sh shot ab ../../CuePad ios -- -CuePadScene shelf , -- -CuePadScene cue -theme dark
   两个检出各用自己的 xc.sh 构建、拍（各进各的锁）；旧检出一般就是主检出，它的增量构建是现成的。
-  两边各拿一份新建的空库起（给了 CUEPAD_SHOT_LIBRARY 就各拷一份它，原件不动），拍完删掉：各检出的默认库跨次沿用、攒下的内容不一样，
-  拿默认库拍，同一份代码两边都拍得出差别。要演示数据就带 -CuePadDemo YES。
+  两边各拿一份新建的空库起（给了 CUEPAD_SHOT_LIBRARY 就各拷一份它，原件不动），拍完删掉：旧检出的脚本可能还会沿用它攒着内容的默认库。
+  要演示数据就带 -CuePadDemo YES。
   对照图在本检出的 apple/.derived/shot-ab/<画面名>.png：手机左改前、右改后，Mac 与 iPad 上改前、下改后（并排太宽，手机上看不清）。
   发送经 PATH 里的 cuepad（cuepad show，发到哪个会话由它按环境认）；没有 cuepad 的机器只出对照图、说明没发。
   改后那边每张挑一遍刺（critic.py），印在最后。
