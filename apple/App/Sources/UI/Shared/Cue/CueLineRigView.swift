@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 会动的那只头像 Cue，填满给它的方框。两组层叠在 stage 里（stage 把画布缩放到方框那么大）：
 /// - steady：常驻的那组，每笔一层，挂这一拍烘好的一圈关键帧（`CueLineBake`），渲染服务循环放，App 进程不逐帧算；
-/// - overlay：换拍、对事反应那几秒，按 60 帧/秒采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
+/// - overlay：换拍、对事反应那几秒，按 60 帧/秒在后台采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
 /// 不放（`idle` 为假，调用方按 `LoopsPlay` 给）时停在静止的那一刻，与 `CueLineFace` 画的一样，换拍直接换。
 /// stir：Cue 本人那几件事各自最近一次的时刻（只给 48pt 以上的，调用方按 `Size.lively` 给），变了就反应一下。
 struct CueLineRigView {
@@ -48,16 +48,26 @@ struct CueLineRigView {
         override func place() {
             let side = min(bounds.width, bounds.height)
             guard side > 0, let view, let paints else { return }
-            let tier = CueLine.Tier(side: side), scale = side / tier.view.width, now = CACurrentMediaTime()
+            let tier = CueLine.Tier(side: side), scale = side / tier.view.width
+            arrange {
+                stage.bounds = tier.view
+                stage.position = CGPoint(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2)
+                stage.transform = CATransform3DMakeScale(scale, scale, 1)
+                enact(view, tier, paints)
+            }
+        }
+
+        /// 摆层、删层都不带隐式动画（删掉演完的那组会带出一段 0.25 秒的淡出，紧接着来的下一次换拍就整只从半透明淡进来），新摆的照此刻的缩放画清楚
+        private func arrange(_ change: () -> Void) {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            defer { CATransaction.commit() }
-            stage.bounds = tier.view
-            stage.position = CGPoint(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2)
-            stage.transform = CATransform3DMakeScale(scale, scale, 1)
-            let contentsScale = displayScale * scale
-            defer { for layer in [steady, overlay] { Self.rescale(layer, contentsScale) } }
-            let stirred = stirred
+            change()
+            for layer in [steady, overlay] { Self.rescale(layer, displayScale * stage.transform.m11) }
+            CATransaction.commit()
+        }
+
+        private func enact(_ view: CueLineRigView, _ tier: CueLine.Tier, _ paints: Paints) {
+            let now = CACurrentMediaTime(), stirred = stirred
             self.stirred = view.stir
             guard view.idle else {
                 course = nil
@@ -68,13 +78,14 @@ struct CueLineRigView {
             guard var course, built?.tier == tier, built?.paints == paints else {
                 stop()
                 // 停着时摆的那一拍（开门落点藏着时是落地那张图的拍，`cueHeld`）与这次要放的不同：照常换拍过去，不直接跳
-                let held = built?.tier == tier && built?.paints == paints ? steadyBeat : nil
-                let changes = held.map { $0 != view.beat } ?? false
-                var fresh = CueLineCourse(held ?? view.beat, since: now)
-                if changes { fresh.change(to: view.beat, at: now) }
-                self.course = fresh
-                build(view.beat, tier, paints, since: now)
-                if changes { CueLineOverlay.play(fresh, from: now, tier: tier, paints: paints, in: self) }
+                if let steadyBeat, steadyBeat != view.beat, built?.tier == tier, built?.paints == paints {
+                    var fresh = CueLineCourse(steadyBeat, since: now)
+                    fresh.change(to: view.beat, at: now)
+                    perform(fresh, from: now, tier, paints)
+                } else {
+                    self.course = CueLineCourse(view.beat, since: now)
+                    build(view.beat, tier, paints, since: now)
+                }
                 return
             }
             var moved = false
@@ -86,19 +97,36 @@ struct CueLineRigView {
             }
             if view.beat != course.leg.beat {
                 course.change(to: view.beat, at: now)
-                build(view.beat, tier, paints, since: now)
                 moved = true
             }
-            self.course = course
-            if moved { CueLineOverlay.play(course, from: now, tier: tier, paints: paints, in: self) }
+            if moved, course.end > now { perform(course, from: now, tier, paints) }
         }
 
+        /// 演 course 从 now 起的那几秒。样子在后台取，取好之前照旧放着原来的，取好了常驻那组与这一段一起换上；又来一件就从头取，换掉这次
+        private func perform(_ course: CueLineCourse, from now: Double, _ tier: CueLine.Tier, _ paints: Paints) {
+            self.course = course
+            performing?.cancel()
+            performing = Task.immediate {
+                let performance = await CueLineOverlay.of(course, from: now, tier: tier)
+                guard !Task.isCancelled else { return }
+                arrange {
+                    if steadySince != course.leg.since { build(course.leg.beat, tier, paints, since: course.leg.since) }
+                    performance.play(paints, in: self)
+                }
+                guard (try? await Task.sleep(for: .seconds(performance.duration + 0.1))) != nil else { return }
+                arrange { overlay.sublayers = nil }
+            }
+        }
+
+        private var performing: Task<Void, Never>?
         private var steadyBeat: CueBeat?
+        private var steadySince: Double?
 
         /// 换成这一拍的常驻那组：先摆静止的那一刻，烘好了再从 since 起放（since 为 nil 是不放）
         private func build(_ beat: CueBeat, _ tier: CueLine.Tier, _ paints: Paints, since: Double?) {
             generation += 1
             if built?.tier != tier || built?.paints != paints || steadyBeat != beat { draw(beat, tier, paints) }
+            steadySince = since
             guard let since else { return }
             for gradient in gradients { paints.flow(gradient, beat, since: since) }
             let token = generation
@@ -167,10 +195,11 @@ struct CueLineRigView {
 
         private func stop() {
             generation += 1
+            performing?.cancel()
             for (holder, strokes) in layers { ([holder] + strokes).forEach { $0.removeAllAnimations() } }
             gradients.forEach { $0.removeAllAnimations() }
             [steady, overlay].forEach { $0.removeAllAnimations() }
-            overlay.sublayers?.forEach { $0.removeFromSuperlayer() }
+            overlay.sublayers = nil
         }
 
         private static func rescale(_ layer: CALayer, _ scale: CGFloat) {
