@@ -108,6 +108,9 @@ private struct MachineCard: View {
 /// 在跑的一轮：过程接在对话末尾，Mac 上正在说的那句跟在最后，角色在下面。这一轮做完，对话里的回答（`ReplyBlock`）在原处接上同样的排法。
 /// 子代理的读数跟着角色（它右边第一行末尾）；Agent 歇了、子代理也都停了就没有角色，读数自己一行留在原处。
 /// 读数所在的那一行整行是名册的开合钮，名册朝上长（`RisingFold`）：钮在对话最末，它与回复框都不动
+/// 在跑的那一步只在一处说：过程收着时由角色旁说，展开着由列表那行说（这家跑完才列得出的除外，`listsRunningSteps`）。
+/// 只看开合，不等那一行到了才让：它攒一秒才写进库（`AppServices.progressPace`），等的话每步开头命令都先在角色旁闪一下；
+/// 手机上状态又比过程晚，刚跑完的那一步会在角色旁再冒出来
 /// 摆不摆过程只看库里这一轮还开着没有（`pendingTools`），不看 Agent 此刻的状态：Mac 上状态先歇下，回答过一会儿才读进库。
 /// 手机上状态与对话分两条队列同步，谁先到都有：回答先到时，已经落进回答的那份（`Chat.landed`）不再摆；
 /// 状态先到时过程先撤、回答随后接上，不在这里猜后面还有没有回答（一句没说就收尾的轮猜不出来）
@@ -124,6 +127,7 @@ struct LiveRound: View {
     /// 对话最末是那一排操作时它已经占去的高
     let taken: CGFloat
     @State private var rosterOpen = DebugHooks.toolsOpen
+    @Environment(\.roundFolds) private var folds
 
     var body: some View {
         let open = session.pendingTools.flatMap { Chat.landed($0, in: messages.last { $0.role == .known(.pi) }) ? nil : $0 }
@@ -133,13 +137,21 @@ struct LiveRound: View {
                 .transition(swapsInPlace ? .asymmetric(insertion: .entry, removal: .identity) : .entry)
             ChatLiveSlot(spacing: Conversation.spacing, floating: floating, taken: taken) {
                 RisingFold(open: $rosterOpen, toggles: helpers != nil, press: .mark) {
-                    FigureRow(helpers: helpers, open: rosterOpen, alone: FigureLive(session: session) == nil, figure: figure, handoff: handoff)
+                    FigureRow(helpers: helpers, open: rosterOpen, alone: FigureLive(session: session) == nil, figure: figureBesideProcess, handoff: handoff)
                 } content: { unfolded in
                     if unfolded, helpers != nil { SubagentRoster(agents: agents).padding(.bottom, Spacing.item) }
                 }
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var figureBesideProcess: FigureLive? {
+        let tools = session.pendingTools, unfolded = folds?.unfolded(tools) == true
+        let listsRunning = tools?.items.last?.runningSince != nil || session.agent.known?.listsRunningSteps == true
+        var live = figure
+        live?.saysStep = !(unfolded && listsRunning)
+        return live
     }
 }
 
