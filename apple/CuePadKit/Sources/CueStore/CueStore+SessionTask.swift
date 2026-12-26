@@ -8,12 +8,11 @@ import Foundation
 /// - 会话的标题跟着任务的名字（`titling`，只由宿主在接上进程、一轮开始、一轮停下时对齐）。
 extension CueStore {
   /// 在会话所在的项目里补一件空正文的顶层任务、挂上它（名字回退到会话标题），交回这件的编号。
-  /// 为它开会话的那件任务还没同步到（`awaitsLaunchCard`）不补，那件到了就挂上。待办与开始的时间：
+  /// 待办与开始的时间：
   /// - 宿主为要补任务的会话（`need` 判 `.fill`）补（`at` 为 nil）：会话自己最近一轮的时间，没有就取它开出来的时间；
   /// - 说话的那台建的（`taskForWaking`）：这句话的时间。
   @discardableResult
-  func fillTask(of session: SessionState, at moment: Date? = nil) throws -> UUID? {
-    guard try !awaitsLaunchCard(session) else { return nil }
+  func fillTask(of session: SessionState, at moment: Date? = nil) throws -> UUID {
     let time = moment ?? [session.turnStartedAt, session.answeredAt].compactMap(\.self).max() ?? session.createdAt
     let task = try insertEmptyTask(in: session.projectID)
     try db.run("UPDATE cards SET piSessionID = ?1, todoAt = ?2, startedAt = ?2, modifiedAt = ?3 WHERE id = ?4", [session.sessionID, time, stamp, task.id])
@@ -26,21 +25,20 @@ extension CueStore {
   /// 这句话带着它：没送到时它就是这句话的落点，撤回、划掉时它没用上就一起删（`discardUnusedEmptyTask`）。两台各建了一件的，宿主留一件
   /// 收一件（`tidyTasks`）；说话的那台数据旧、没建的，宿主按同一个去向补（`need` 的 `.fill`）。可重开的只有最近完成、仍挂着它的那件（规则 B）。
   func taskForWaking(_ sessionID: String, at moment: Date) throws -> UUID? {
-    guard let session = try sessionState(sessionID), session.calledBy == nil, try holders(of: sessionID).isEmpty else { return nil }
+    guard let session = try sessionState(sessionID), session.calledBy == nil, try holders(of: sessionID).isEmpty, try !awaitsLaunchCard(session) else { return nil }
     switch try departure(of: session) {
     case nil, .unbound?: return try fillTask(of: session, at: moment)
     case .done?, .away?: return nil
     }
   }
 
-  /// 开出这条会话的请求带着一件任务，那张卡还没到这台：卡与请求分两条通道同步，到了由 `claimLaunchedCards` 挂上。
-  private func awaitsLaunchCard(_ session: SessionState) throws -> Bool {
+  /// 开出这条会话的请求带着一件任务，那张卡（或它写下这次绑定的那一版）还没到这台：卡与请求分两条通道同步，到了由 `claimLaunchedCards` 挂上。
+  func awaitsLaunchCard(_ session: SessionState) throws -> Bool {
     guard let token = session.launchToken else { return false }
-    return try db.first(
-      """
-      SELECT 1 FROM deliveryRequests r WHERE r.mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchToken("r")) = ?
-        AND r.status != '\(DeliveryStatus.failed.rawValue)' AND r.cardID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.id = r.cardID)
-      """, [token]) { _ in true } ?? false
+    return try select(
+      DeliveryRequest.self,
+      where: "mode = '\(DeliveryMode.start.rawValue)' AND status != '\(DeliveryStatus.failed.rawValue)' AND \(Self.launchToken("deliveryRequests")) = ?", [token]
+    ).contains { try sessionBindingDisposition($0) == .awaitingCard }
   }
 
   /// 空正文的顶层任务，排在项目最前；项目已不在时进默认项目。
