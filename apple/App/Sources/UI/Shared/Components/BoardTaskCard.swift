@@ -5,7 +5,6 @@ struct BoardTaskCard: View {
     let item: TaskBoard.Item
     let column: TaskBoard.Column
     var project: Project?
-    var moves = true
     /// 总览里在跑的一行（`BoardLine`）：同一件事、同样的点按与菜单，只是没有纸、排成一行。
     var line = false
     @Binding var opened: PreviewOpening?
@@ -39,7 +38,7 @@ struct BoardTaskCard: View {
             if column == .done, let shot = item.shot { shown(shot, hero: true).padding(.top, TaskMetrics.cardPadding) }
             VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
                 head(ink: titleInk(resting: pulse.tier == .resting && advancing))
-                if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note, moves: moves) }
+                if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note) }
                 BoardFoot(glyph: BoardCardMetrics.footGlyph) {
                     if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
                     facts(pulse, next: next)
@@ -48,7 +47,7 @@ struct BoardTaskCard: View {
             }
             .padding(.vertical, advancing ? BoardCardMetrics.pad : BoardCardMetrics.compactPad)
         }
-        .boardCard(running: moves && pulse.isRunning)
+        .boardCard(running: pulse.isRunning)
         .boardRescue(advancing ? item.agent?.state : nil)
     }
 

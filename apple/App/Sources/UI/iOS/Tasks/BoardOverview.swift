@@ -58,7 +58,7 @@ struct BoardOverview: View {
         .animation(Motion.nudge, value: whole - rows)
     }
 
-    private func running(_ lines: [(work: TaskBoard.Work, running: Bool)], shown: Int) -> some View {
+    private func running(_ lines: [TaskBoard.Work], shown: Int) -> some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             if board.lead != .advancing {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
@@ -74,9 +74,9 @@ struct BoardOverview: View {
                 }
             }
             VStack(spacing: 0) {
-                ForEach(lines.prefix(shown), id: \.work.id) { work, _ in
+                ForEach(lines.prefix(shown)) { work in
                     BoardTaskCard(item: work.item, column: .advancing, line: true, opened: .constant(nil))
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if work.id == lines.first?.work.id { row = $0 } }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if work.id == lines.first?.id { row = $0 } }
                         .boardFlight(work.id, flies: false).benchSpot(work.item.id)
                         .boardDraggable(.task(work.item.id), flight: work.id, session: work.agent?.state.sessionID)
                 }

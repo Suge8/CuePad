@@ -102,8 +102,8 @@ struct BoardColumn: View {
                 switch slot {
                 case .gap:
                     Color.clear.frame(height: 0)
-                case .work(let work, let moves):
-                    card(work.item, flight: work.id, moves: moves).boardDraggable(.task(work.item.id), flight: work.id, session: work.item.agent?.state.sessionID)
+                case .work(let work):
+                    card(work.item, flight: work.id).boardDraggable(.task(work.item.id), flight: work.id, session: work.item.agent?.state.sessionID)
                 }
             }
             if board.advancing.isEmpty { empty("拖一件待办到这里开始") }
@@ -128,12 +128,12 @@ struct BoardColumn: View {
         }
     }
 
-    private func card(_ item: TaskBoard.Item, flight: TaskBoard.Flight? = nil, moves: Bool = false) -> some View {
-        taskFace(item, in: column, moves: moves).boardFlight(flight ?? item.flight).benchSpot(item.id)
+    private func card(_ item: TaskBoard.Item, flight: TaskBoard.Flight? = nil) -> some View {
+        taskFace(item, in: column).boardFlight(flight ?? item.flight).benchSpot(item.id)
     }
 
-    private func taskFace(_ item: TaskBoard.Item, in column: TaskBoard.Column, moves: Bool) -> some View {
-        BoardTaskCard(item: item, column: column, project: glyph(item.project), moves: moves, opened: $opened).boardDim(project: item.task.projectID)
+    private func taskFace(_ item: TaskBoard.Item, in column: TaskBoard.Column) -> some View {
+        BoardTaskCard(item: item, column: column, project: glyph(item.project), opened: $opened).boardDim(project: item.task.projectID)
     }
 
     private func waitFace(_ held: TaskBoard.Held) -> some View {
@@ -141,9 +141,9 @@ struct BoardColumn: View {
     }
 
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
-        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, in: .todo, moves: false)) }
+        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, in: .todo)) }
         if let work = board.advancing.first(where: { $0.id == flight }) {
-            return AnyView(taskFace(work.item, in: .advancing, moves: false))
+            return AnyView(taskFace(work.item, in: .advancing))
         }
         return board.held.first { $0.id == flight }.map { AnyView(waitFace($0)) }
     }
@@ -215,7 +215,7 @@ private struct ShotPresenter: ViewModifier {
 
 private enum AdvancingSlot: Identifiable {
     case gap(pinned: Bool, BoardPulse.Tier)
-    case work(TaskBoard.Work, moves: Bool)
+    case work(TaskBoard.Work)
 
     enum Key: Hashable {
         case gap(pinned: Bool, BoardPulse.Tier)
@@ -225,15 +225,14 @@ private enum AdvancingSlot: Identifiable {
     var id: Key {
         switch self {
         case .gap(let pinned, let tier): .gap(pinned: pinned, tier)
-        case .work(let work, _): .work(work.id)
+        case .work(let work): .work(work.id)
         }
     }
 
     static func slots(_ groups: [Workspace.Attention]) -> [AdvancingSlot] {
         groups.enumerated().flatMap { offset, group -> [AdvancingSlot] in
             let gap = offset > 0 && !(group.pinned && groups[offset - 1].pinned)
-            let cards = group.work.enumerated().map { AdvancingSlot.work($1.work, moves: $1.running && $0 < BoardNow.maxMoving) }
-            return (gap ? [.gap(pinned: group.pinned, group.tier)] : []) + cards
+            return (gap ? [.gap(pinned: group.pinned, group.tier)] : []) + group.work.map(AdvancingSlot.work)
         }
     }
 }

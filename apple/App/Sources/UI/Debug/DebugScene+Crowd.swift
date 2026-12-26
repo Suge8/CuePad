@@ -3,7 +3,7 @@ import CueStore
 import Foundation
 
 extension DebugScene {
-    /// `-CuePadCrowd <个数>`：默认项目里再写这么多条都在工作的会话，量几十颗状态记号同时动的开销、看整列的浪；Mac 上顺带在会话条里展开那个项目。
+    /// `-CuePadCrowd <个数>`：默认项目里再写这么多条都在工作的会话、各挂一件任务，量几十颗状态记号同时动的开销、看整列的浪；Mac 上顺带在会话条里展开那个项目。
     static func seedCrowd(_ services: AppServices) async {
         guard args.crowd > 0 else { return }
         #if os(macOS)
@@ -13,9 +13,12 @@ extension DebugScene {
             let recorder = demoRecorder(services.store)
             for index in 0..<args.crowd {
                 let since = Date.now.addingTimeInterval(-Double((index * 37) % 50 + 1) * 60)
+                let id = "crowd-\(index)", title = crowdTitles[index % crowdTitles.count] + " \(index + 1)"
+                let seeded = try await services.store.sessionItems(sessionIDs: [id])[id] != nil
                 _ = try await recorder.update(
-                    sessionID: "crowd-\(index)", state: index.isMultiple(of: 2) ? .thinking : .tool, title: crowdTitles[index % crowdTitles.count] + " \(index + 1)",
+                    sessionID: id, state: index.isMultiple(of: 2) ? .thinking : .tool, title: title,
                     directory: "crowd", times: SessionTimes(stateSince: since, busySince: since))
+                if !seeded { _ = try await services.store.createTask(title, session: id) }
             }
         }
     }
