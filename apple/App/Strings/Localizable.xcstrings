@@ -1281,18 +1281,18 @@
         }
       }
     },
-    "%@，有活预览" : {
+    "%@，有预览" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, live preview"
+            "value" : "%@, preview"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@，有活预览"
+            "value" : "%@，有预览"
           }
         }
       }
@@ -8143,18 +8143,18 @@
         }
       }
     },
-    "关掉后这些都在这台 Mac 上拒收，正连着的通话与活预览随即断开；同步照常，手机上照样看得到会话与进展" : {
+    "关掉后这些都在这台 Mac 上拒收，正连着的通话与预览随即断开；同步照常，手机上照样看得到会话与进展" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When off, this Mac refuses all of these, and any open call or live preview ends right away. Sync keeps working, so your phone still shows sessions and progress."
+            "value" : "When off, this Mac refuses all of these, and any open call or preview ends right away. Sync keeps working, so your phone still shows sessions and progress."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关掉后这些都在这台 Mac 上拒收，正连着的通话与活预览随即断开；同步照常，手机上照样看得到会话与进展"
+            "value" : "关掉后这些都在这台 Mac 上拒收，正连着的通话与预览随即断开；同步照常，手机上照样看得到会话与进展"
           }
         }
       }
@@ -14119,18 +14119,18 @@
         }
       }
     },
-    "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看活预览、和 Cue 通话" : {
+    "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看预览、和 Cue 通话" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When on, iPhones and iPads signed in to the same Apple ID can start sessions on this Mac, send messages, approve agent requests, run slash commands, talk to Cue, watch live previews, and call Cue."
+            "value" : "When on, iPhones and iPads signed in to the same Apple ID can start sessions on this Mac, send messages, approve agent requests, run slash commands, talk to Cue, watch previews, and call Cue."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看活预览、和 Cue 通话"
+            "value" : "开着时，登录同一个 Apple ID 的手机与 iPad 能让这台 Mac 开会话、发话、批准 Agent 的请求、执行斜杠命令，对 Cue 说话，看预览、和 Cue 通话"
           }
         }
       }
@@ -14231,22 +14231,6 @@
         }
       }
     },
-    "当前连接不支持活预览，请更新手机和 Mac 上的 CuePad" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This connection doesn’t support live previews. Update CuePad on this device and your Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前连接不支持活预览，请更新手机和 Mac 上的 CuePad"
-          }
-        }
-      }
-    },
     "当前连接不支持通话，请更新手机和 Mac 上的 CuePad" : {
       "localizations" : {
         "en" : {
@@ -14259,6 +14243,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前连接不支持通话，请更新手机和 Mac 上的 CuePad"
+          }
+        }
+      }
+    },
+    "当前连接不支持预览，请更新手机和 Mac 上的 CuePad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This connection doesn’t support previews. Update CuePad on this device and your Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前连接不支持预览，请更新手机和 Mac 上的 CuePad"
           }
         }
       }
@@ -14519,18 +14519,18 @@
         }
       }
     },
-    "我在活预览里点选的页面元素：" : {
+    "我在预览里点选的页面元素：" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elements I picked in the live preview:"
+            "value" : "Elements I picked in the preview:"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我在活预览里点选的页面元素："
+            "value" : "我在预览里点选的页面元素："
           }
         }
       }
@@ -14871,38 +14871,6 @@
         }
       }
     },
-    "打开活预览" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show live preview"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开活预览"
-          }
-        }
-      }
-    },
-    "打开活预览：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show live preview: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开活预览：%@"
-          }
-        }
-      }
-    },
     "打开系统设置" : {
       "localizations" : {
         "en" : {
@@ -14995,6 +14963,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开这件事的 Agent 会话"
+          }
+        }
+      }
+    },
+    "打开预览：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show preview: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开预览：%@"
           }
         }
       }
@@ -16115,34 +16099,34 @@
         }
       }
     },
-    "收起活预览" : {
+    "收起预览" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide live preview"
+            "value" : "Hide preview"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收起活预览"
+            "value" : "收起预览"
           }
         }
       }
     },
-    "收起活预览：%@" : {
+    "收起预览：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide live preview: %@"
+            "value" : "Hide preview: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收起活预览：%@"
+            "value" : "收起预览：%@"
           }
         }
       }
@@ -19611,6 +19595,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没换成 %1$@：%2$@\n改回默认模型。"
+          }
+        }
+      }
+    },
+    "没换成选好的模型设置，没有发出：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t switch to the model settings you picked. Not sent: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没换成选好的模型设置，没有发出：%@"
           }
         }
       }

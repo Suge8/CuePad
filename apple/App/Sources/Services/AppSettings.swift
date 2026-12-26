@@ -80,7 +80,7 @@ final class AppSettings {
         let last = launchPreference(for: project)
         let agent = try mac.launchAgent(last.agent)
         let model = last.models[agent.kind].flatMap { key in agent.models.contains { $0.key == key } ? key : nil }
-        return AgentModelChoice(agents: mac.agents, agent: agent.kind, model: model, thinking: last.thinking, fast: last.fast)
+        return AgentModelChoice(host: mac.hostID, agents: mac.agents, agent: agent.kind, model: model, thinking: last.thinking, fast: last.fast)
     }
 
     var navigationPane: NavigationPane { didSet { defaults.set(navigationPane.rawValue, forKey: Key.navigationPane) } }

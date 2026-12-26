@@ -19,20 +19,20 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let highContrast: Bool
     /// `-CuePadLargestType YES`：整个窗口按最大的辅助字号画
     let largestType: Bool
-    /// `-CuePadLivePreview <地址>|blank`（配 session 画面）：左边会话的活预览开在右半、载入这个地址；blank 是刚点开、还没有地址的样子（只 Mac）。
+    /// `-CuePadLivePreview <地址>`（配 session 画面）：左边会话的预览开在右半、载入这个地址。
     /// 手机、iPad 上会话所在的 Mac 由本进程里的替身扮（`DebugScene+LivePhone`），地址是这台 Mac 回环上的服务，经真的隧道载入；手机铺满一页
     let livePreview: String?
-    /// `-CuePadLiveCycle YES`（手机、iPad，配 `-CuePadLivePreview` 录屏）：就绪后每 2.5 秒开合一次活预览
+    /// `-CuePadLiveCycle YES`（手机、iPad，配 `-CuePadLivePreview` 录屏）：就绪后每 2.5 秒开合一次预览
     let liveCycle: Bool
     /// `-CuePadLiveApart YES`（手机、iPad，配 `-CuePadLivePreview`）：替身 Mac 报一个手机不在的网段，预览停在"和 Mac 不在同一个网络"
     let liveApart: Bool
-    /// `-CuePadLiveViewport phone`（配 `-CuePadLivePreview`）：活预览起在手机宽那一档；`window`：放大到整个窗口（`Workspace.liveFill`），`remote`（只 Mac）是手机用 UU 远程看着时的样子（页面跟着放大）
+    /// `-CuePadLiveViewport phone`（配 `-CuePadLivePreview`）：预览起在手机宽那一档；`window`：放大到整个窗口（`Workspace.liveFill`），`remote`（只 Mac）是手机用 UU 远程看着时的样子（页面跟着放大）
     let liveViewport: String?
     /// `-CuePadLivePick <CSS 选择器>`（配 `-CuePadLivePreview <地址>`）：页面载完后开着点选、高亮停在这个元素上（后台截图里指针进不来）
     let livePick: String?
     /// `-CuePadLivePickCommit YES`（配 `-CuePadLivePick`）：接着点下去，元素挂进回复框
     let livePickCommit: Bool
-    /// `-CuePadSessionDirectory <绝对路径>`（仅 Mac，演示库）：演示会话 atlas 的工作目录，在里面起的开发服务活预览认得出（`LiveServers`）
+    /// `-CuePadSessionDirectory <绝对路径>`（仅 Mac，演示库）：演示会话 atlas 的工作目录，在里面起的开发服务预览认得出（`LiveServers`）
     let sessionDirectory: String?
     /// `-CuePadBesideShare <0–1>`（配 `-CuePadBeside` 或 `-CuePadLivePreview`）：右边那块占主区的这几成（`Workspace.paneShares`），超出两边最窄的照样卡住；0 是左边最宽，1 是右边最宽
     let besideShare: Double?

@@ -50,6 +50,15 @@ final class AgentIntegrations {
         tested[kind] = Tested(status: status, finding: await integration.probe(kind, status))
     }
 
+    /// 再问一次能用的这家有哪些模型，交回问出来没有。没问出来就照旧，不因为一次没答上就当它用不了。
+    func refresh(_ kind: AgentKind) async -> Bool {
+        guard let status = statuses[kind], tested[kind]?.finding.agent != nil else { return false }
+        let finding = await integration.probe(kind, status)
+        guard finding.agent != nil, statuses[kind] == status else { return false }
+        tested[kind] = Tested(status: status, finding: finding)
+        return true
+    }
+
     /// 有哪一家的现状在测过之后又变了。
     var outdated: Bool { statuses.contains { tested[$0.key]?.status != $0.value } }
 
@@ -127,6 +136,14 @@ extension AppServices {
     func installAgent(_ kind: AgentKind) async throws {
         await agents.installAgent(kind)
         try await macAgents.record(redetecting: true)
+    }
+
+    /// 在这台 Mac 上打开模型菜单时：再问一次这一家此刻有哪些模型。问到了菜单当场跟着变，手机与 iPad 随后也是。
+    func refreshModels(of kind: AgentKind, on host: String) {
+        guard host == hostID else { return }
+        Task {
+            do { try await macAgents.refresh(kind) } catch { Self.log.error("\(kind.rawValue, privacy: .public) 的模型没能记下：\(String(describing: error), privacy: .public)") }
+        }
     }
 
     func isConnected(_ kind: AgentKind) -> Bool { settings.connectedAgents.contains(kind) }

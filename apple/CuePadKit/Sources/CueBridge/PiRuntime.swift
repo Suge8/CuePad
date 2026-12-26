@@ -58,7 +58,7 @@ public final class PiRuntime: AgentRuntime {
 
     private func launch(_ arguments: [String], in directory: URL, environment: [String: String]) async throws -> Session {
         guard let executable = await pi() else { throw AgentRuntimeError.notInstalled(.pi) }
-        let changes = bridge.changes()
+        let changes = bridge.subscribe(waking: true)
         let environment = await locate().environment(
             launching: executable,
             overrides: paths.launchEnvironment(of: .pi).merging(environment) { $1 }.merging([Self.hostedVariable: String(idleLimit.components.seconds)]) { $1 })

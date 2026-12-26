@@ -90,7 +90,7 @@ nonisolated struct ReplyNote: Identifiable, Equatable, Codable, Sendable {
             return "- " + Dotted(String(localized: "页面 \(element.page)"), String(localized: "选择器 \(element.selector)"), tag,
                                  element.component.map { String(localized: "组件 \($0)") }, element.source.map { String(localized: "源码 \($0)") }).spoken
         }
-        return ([String(localized: "我在活预览里点选的页面元素：")] + lines).joined(separator: "\n")
+        return ([String(localized: "我在预览里点选的页面元素：")] + lines).joined(separator: "\n")
     }
 
     private static func comments(_ notes: [ReplyNote]) -> String {

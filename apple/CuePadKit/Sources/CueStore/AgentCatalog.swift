@@ -1,7 +1,7 @@
 import Foundation
 
 /// 按内容定 id：报的一样的会话共用一条，不一样的各有一条，谁也不覆盖谁。取值取决于的东西不止 Mac、Agent 与工作目录（Pi 的命令含工作目录 `.pi/` 下的技能、提示词模板与扩展，模型范围也来自项目设置与单个进程的 `--models`）。
-/// 一条写下就不再改，不随会话状态的每次变化上传（模型清单可达几十 KB）。会话结束、进程不在了也留着：发话、换模型会在后台唤醒它，回复框照这份列模型与命令。
+/// 一条写下就不再改，不随会话状态的每次变化上传（模型清单可达几十 KB）。会话结束、进程不在了也留着：发话会在后台唤醒它，回复框照这份列命令。
 public struct AgentCatalog: Identifiable, Equatable, Sendable {
   public let id: UUID
   public var hostID: String
@@ -41,11 +41,14 @@ extension AgentCatalog: Record {
 extension CueStore {
   public func agentCatalog(_ id: UUID) throws -> AgentCatalog? { try find(AgentCatalog.self, id) }
 
+  /// 会话能换成的模型与能用的斜杠命令。模型是它那台 Mac 此刻的，与开新会话同一份（`MacAgents`；它正用着的不在里面时也列着）：会话自己报的停在它起进程那一刻，
+  /// 之后新出的没有、下架的还在，只在那台这会儿问不出这家有哪些模型时才用。命令随工作目录不同，一直用它自己报的。
   public func catalog(of session: SessionState) throws -> AgentCatalog? {
-    if let own = try session.catalogID.flatMap(agentCatalog) { return own }
-    let host = try macAgents(on: session.hostID)
-    guard let models = session.agent.known.flatMap({ host.agent($0) })?.models, !models.isEmpty else { return nil }
-    return AgentCatalog(host: session.hostID, models: models, commands: [], at: host.modifiedAt)
+    let own = try session.catalogID.flatMap(agentCatalog), host = try macAgents(on: session.hostID)
+    var models = session.agent.known.flatMap { host.agent($0) }?.models ?? own?.models ?? []
+    if let current = session.model, !models.isEmpty, models.option(current.key) == nil { models.append(current) }
+    guard own != nil || !models.isEmpty else { return nil }
+    return AgentCatalog(id: session.id, hostID: session.hostID, models: models, commands: own?.commands ?? [], modifiedAt: host.modifiedAt)
   }
 
   public func defaultModel(of session: SessionState) throws -> ModelOption? {

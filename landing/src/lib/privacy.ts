@@ -53,7 +53,7 @@ export const privacy: Record<Lang, Privacy> = {
 			},
 			{
 				title: '本地网络',
-				body: ['在手机上看 Mac 上的开发服务器或窗口（活预览）只走你的局域网，用来自你 iCloud 的预共享密钥做 TLS 加密。']
+				body: ['在手机上看 Mac 上的开发服务器或窗口（预览）只走你的局域网，用来自你 iCloud 的预共享密钥做 TLS 加密。']
 			},
 			{
 				title: '导出、删除与卸载',

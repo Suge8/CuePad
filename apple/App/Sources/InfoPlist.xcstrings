@@ -74,7 +74,7 @@
       }
     },
     "NSLocalNetworkUsageDescription" : {
-      "comment" : "iOS：本地网络授权说明（同一网络里看 Mac 上的活预览，点开预览时才问）",
+      "comment" : "iOS：本地网络授权说明（同一网络里看 Mac 上的预览，点开预览时才问）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

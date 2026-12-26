@@ -63,18 +63,6 @@ struct LivePreviewFlowTests {
         return url
     }
 
-    @Test func 没有服务也没有地址的会话栏头没有预览钮_菜单里手动打开是空的地址输入_收起后钮又不在() async throws {
-        let workspace = wide()
-        let quiet = try await session("quiet", .settled, in: try folder())
-        open("quiet", workspace)
-        #expect(workspace.liveButton(quiet.id) == nil)
-
-        workspace.openLivePreview(quiet)
-        #expect(workspace.panes.contains(where: { $0.previewed != nil }) && workspace.liveButton(quiet.id) == .open(nil) && !workspace.hasLivePage(quiet.id))
-        workspace.toggleLivePreview()
-        #expect(!workspace.isSplit && workspace.liveButton(quiet.id) == nil)
-    }
-
     @Test func 认出会话目录里的服务_栏头的钮与会话条的标出现_已结束的会话不认() async throws {
         let workspace = wide()
         let liveDir = try folder(), doneDir = try folder()
@@ -129,10 +117,12 @@ struct LivePreviewFlowTests {
         #expect(workspace.livePages(mine.id).isEmpty, "手机只看着 mine 时也一样")
     }
 
-    @Test func 左边换会话或离开会话页_预览收起_开着预览时并排第二个会话_会话换掉预览() {
+    @Test func 左边换会话或离开会话页_预览收起_开着预览时并排第二个会话_会话换掉预览() async throws {
         let workspace = wide()
+        for session in ["a", "b"] { _ = try await live("http://localhost:5173", for: session, in: workspace) }
         open("a", workspace)
         workspace.toggleLivePreview()
+        #expect(workspace.isSplit)
         open("b", workspace)
         #expect(!workspace.isSplit)
 
@@ -338,10 +328,10 @@ struct LivePreviewFlowTests {
         let following = Task { await workspace.follow() }
         defer { await following.stop() }
         open("a", workspace)
-        workspace.toggleLivePreview()
-        #expect(workspace.typeLive("localhost:8080", for: id("a")))
+        _ = try await live("http://localhost:3000", for: "a", in: workspace)
         let preview = try #require(workspace.livePreviews[id("a")])
         let typed = try #require(URL(string: "http://localhost:8080"))
+        workspace.livePreviews.type(typed, for: id("a"))
 
         let sent = try await live("http://localhost:5173", for: "a", in: workspace)
         #expect(preview.address == typed && workspace.livePages(id("a")).first == sent)

@@ -137,9 +137,8 @@ extension SessionSleepTests {
     #expect(try await ends("x").filter(\.isOpen).count == 1, "停下来问他：照规则 7 随任务休眠")
   }
 
-  /// 第十轮接受的那一条（审查 review-life 第十轮补的用例），按已知问题钉住：事交走后，他对还在干活的原会话发一条不开新一轮的斜杠命令
-  /// （/compact），它就自成一件事：发的那台建一件空任务，这一轮停下不休眠。应当：不开新一轮的斜杠命令不算他说过话。哪天改了口径，它会报"已知问题没出现"。
-  @Test func 接受_事交走后对原会话发不开新一轮的斜杠命令_它自成一件事() async throws {
+  /// 审查 review-life 第十轮：事交走后，他对还在干活的原会话发一条不开新一轮的斜杠命令（/compact），原来它就自成一件事，这一轮停下不休眠。
+  @Test func 事交走后对原会话发不开新一轮的斜杠命令_不算说话_这一轮停下照旧休眠() async throws {
     let clock = ManualTiming()
     let store = try Fixture(timing: clock.timing).store
     let recorder = try await store.runtimeRecorder(on: "mac", timing: clock.timing)
@@ -150,9 +149,25 @@ extension SessionSleepTests {
     try await store.bindSession("y", to: task.id)
     clock.advance(.milliseconds(5))
     let compact = try await store.requestDelivery("/compact", to: SendTarget(kind: .piSession, name: "x", ref: "x"), on: "mac", mode: .command)
-    let built = compact.cardID
-    withKnownIssue("接受：不开新一轮的斜杠命令也算他说过话，让事已离开的会话自成一件事") {
-      #expect(built == nil, "发 /compact 建了一件空任务")
-    }
+    #expect(compact.cardID == nil, "发 /compact 建了一件空任务")
+    #expect(try await store.withdrawDelivery(compact.id))
+    try await recorder.update(sessionID: "x", state: .settled)
+    #expect(try await store.deliveryRequests(toSession: "x").contains { $0.mode == .known(.end) && $0.isOpen })
+  }
+
+  /// 审查（12-27）：同上，但命令真让它开了一轮：这就是又对它说了话。原来没记，它没有任务，停下来等他批准时反被休眠。
+  @Test func 事交走后对原会话发的斜杠命令开了一轮_它自成一件事_停下来问他不休眠() async throws {
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    let task = try await store.createTask("修登录")
+    for id in ["x", "y"] { try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true) }
+    try await store.bindSession("x", to: task.id)
+    try await recorder.update(sessionID: "x", state: .thinking)
+    try await store.bindSession("y", to: task.id)
+    await nextMillisecond()
+    let review = try await store.requestDelivery("/review", to: target("x"), on: "mac", mode: .command)
+    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: review.id, cue: false))
+    #expect(try await store.sessionOwners(["x"])["x"] != nil, "他让它开了一轮，看板上却没有它")
+    try await recorder.update(sessionID: "x", state: .waitingForUser, question: asking)
+    #expect(try await ends("x").isEmpty)
   }
 }

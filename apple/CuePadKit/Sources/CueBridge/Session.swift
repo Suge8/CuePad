@@ -12,6 +12,8 @@ public struct Session: Identifiable, Sendable, Equatable {
     public let cwd: URL
     public internal(set) var state: WorkState
     public internal(set) var upgrading = false
+    /// 进程在，他睡着时选的设置还没换上：还不算醒（`Bridge.wake`）
+    public internal(set) var waking = false
     public internal(set) var detail: String? = nil
     public internal(set) var errorMessage: String? = nil
     public var failure: FailureKind? { state == .error ? ErrorSummary(errorMessage ?? "").failure : nil }
@@ -137,6 +139,13 @@ public enum SessionChange: Sendable, Equatable {
     case infoChanged(Session)
     case ended(Session, reason: SessionEndReason)
     case quota(QuotaReport)
+
+    var waking: Bool {
+        switch self {
+        case .appeared(let session), .stateChanged(let session, _), .infoChanged(let session), .ended(let session, _): session.waking
+        case .quota: false
+        }
+    }
 }
 
 public struct MessageImage: Sendable, Equatable {
@@ -179,6 +188,7 @@ public enum BridgeError: Error, Equatable {
     case rejected(String)
     case unknownModel(AgentKind)
     case refused(String)
+    case notSwitched(ShownText)
     case upgradingExtension
     case operationStarted(ShownText)
     case unsupported
@@ -218,7 +228,7 @@ extension BridgeError {
 
     public var definitelyNotHanded: Bool {
         switch self {
-        case .unknownSession, .unsupported, .unknownModel, .refused: true
+        case .unknownSession, .unsupported, .unknownModel, .refused, .notSwitched: true
         case .rejected(let reason): RejectReason(rawValue: reason) != nil
         default: false
         }
@@ -241,6 +251,7 @@ extension BridgeError: ShownError {
         case .ackTimeout: "尚未收到 Agent 的确认；操作可能已经执行，不会自动重试"
         case .unknownModel(let agent): "\(agent.name) 里没有这个模型"
         case .refused(let reason): ShownText.verbatim(reason).value
+        case .notSwitched(let reason): "没换成选好的模型设置，没有发出：\(reason.embedded)"
         case .rejected(let reason):
             if let shown = RejectReason(rawValue: reason)?.shown { shown }
             else if reason.hasPrefix(Self.failedPrefix) { ShownText.verbatim(String(reason.dropFirst(Self.failedPrefix.count))).value }

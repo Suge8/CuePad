@@ -15,7 +15,7 @@ struct LiveBar: View {
                 tool(filling ? "放回右半" : "放大", icon: filling ? .shrink : .enlarge) { workspace.toggleLiveFill() }
             }
             if narrow {
-                tool("收起活预览", icon: .close) { workspace.toggleLivePreview() }
+                tool("收起预览", icon: .close) { workspace.toggleLivePreview() }
                 tool("后退", icon: .back) { preview.web.goBack() }
                     .disabled(!preview.canGoBack)
                 // 没有前进可去时不占位：五颗钮各 44 宽，再留一颗灰的，地址就挤成省略号
@@ -74,7 +74,7 @@ private struct LiveAddressField: View {
                     .textFieldStyle(.plain)
                     .focused($focused)
                     .onSubmit {
-                        workspace.typeLive(text, for: SessionState.recordID(sessionID: preview.sessionID))
+                        if let url = LiveAddress.url(from: text) { go(url) }
                         editing = false
                     }
                     #if os(macOS)
@@ -118,7 +118,7 @@ private struct LiveAddressField: View {
         .animation(Motion.fade, value: preview.driven)
     }
 
-    private func go(_ url: URL) { workspace.typeLive(url.absoluteString, for: SessionState.recordID(sessionID: preview.sessionID)) }
+    private func go(_ url: URL) { workspace.livePreviews.type(url, for: SessionState.recordID(sessionID: preview.sessionID)) }
 }
 
 private struct LiveDriven: View {

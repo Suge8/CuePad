@@ -16,15 +16,19 @@ type Message = ContextEvent["messages"][number];
 const isRetryMessage = (message: Message) => message.role === "custom" && message.customType === RETRY_TYPE;
 const isFailedAnswer = (message: Message | undefined) => message?.role === "assistant" && (message.stopReason === "error" || message.stopReason === "length");
 
+/** 歇着、最后一条是出错的回答。只看会话内容，不看 `phase` 是不是 error：出错之后睡过一觉，叫醒它的新进程不知道自己出过错。 */
+function failedAtRest({ ctx, phase }: Session): boolean {
+	return (phase === "error" || phase === "idle") && ctx.isIdle() && isFailedAnswer(ctx.sessionManager.buildSessionProjection().messages.at(-1));
+}
+
 /** 返回拒绝原因，受理返回 undefined。确认只表示观察到隐藏消息事件，不是落盘或模型成功。
  * 没有可关联事件时超时仍是未知。 */
 export async function retry(session: Session, ack: Ack): Promise<string | undefined> {
-	const { ctx, pi } = session;
-	const failed = isFailedAnswer(ctx.sessionManager.buildSessionProjection().messages.at(-1));
-	if (session.phase !== "error" || !failed || !ctx.isIdle()) return NOTHING_TO_RETRY;
+	const { pi } = session;
+	if (!failedAtRest(session)) return NOTHING_TO_RETRY;
 	if (!(await session.prepare(ack))) return;
 	// 预检期间另一个重跑已经交出：它的确认还在等，不能被覆盖
-	if (session.phase !== "error" || !ctx.isIdle() || session.retrying) return NOTHING_TO_RETRY;
+	if (!failedAtRest(session) || session.retrying) return NOTHING_TO_RETRY;
 	settleRetry(session);
 	session.retrying = ack;
 	try {

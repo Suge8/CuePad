@@ -2,7 +2,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import type { SlashCommandInfo } from "@earendil-works/pi-coding-agent";
-import { BUILTIN_COMMANDS, contextInfo, findModel, INTERNAL_COMMAND, isThinkingLevel, modelInfo, reason, type BuiltinCommand } from "./info.ts";
+import { BUILTIN_COMMANDS, contextInfo, findModel, INTERNAL_COMMAND, isThinkingLevel, modelInfo, reason, registeredModel, type BuiltinCommand } from "./info.ts";
 import { supportsFast } from "./fast.ts";
 import { retry } from "./retry.ts";
 import { handleTitle } from "./title.ts";
@@ -192,7 +192,7 @@ async function runBuiltin(session: Session, builtin: BuiltinCommand, args: strin
 			pi.setThinkingLevel(args);
 			break;
 		case "model": {
-			const target = findModel(ctx, args);
+			const target = await findModel(ctx, args);
 			if (!target) return "unknown_model";
 			if (!(await pi.setModel(target))) return "no_auth";
 			break;
@@ -255,7 +255,7 @@ async function handleConfig(session: Session, command: Command, ack: Ack, reject
 	if (name !== undefined && (typeof name !== "string" || name.length === 0)) return reject("bad_request");
 	if (fast !== undefined && typeof fast !== "boolean") return reject("bad_request");
 	if (model === undefined && thinking === undefined && fast === undefined && name === undefined) return reject("bad_request");
-	const target = model ? ctx.modelRegistry.find(model.provider, model.id) : ctx.model;
+	const target = model ? await registeredModel(ctx, model.provider, model.id) : ctx.model;
 	if (model && !target) return reject("unknown_model");
 	if (fast === true && !supportsFast(target)) return reject("bad_request");
 	if (name) pi.setSessionName(name);

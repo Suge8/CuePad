@@ -64,6 +64,17 @@ struct RealPiTests {
         }
     }
 
+    /// Pi 只在起进程时读 models.json，/reload 也不重读：会话开着时新出的模型，选了当场就换得过去，不用重启它。
+    @Test func aModelAddedWhileTheSessionIsOpenCanBeChosenRightAway() async throws {
+        try await withRig { pi, bridge, s in
+            let file = pi.paths.agentDirectory.appending(path: "models.json")
+            let added = try String(contentsOf: file, encoding: .utf8).replacing(#""id":"echo-b""#, with: #""id":"echo-new""#)
+            try added.write(to: file, atomically: true, encoding: .utf8)
+            try await bridge.configure(SessionConfig(model: ModelKey(provider: "fake", id: "echo-new")), in: s.id)
+            try await eventually("换到新模型") { bridge.sessions.first?.model?.key.id == "echo-new" }
+        }
+    }
+
     @Test func choicesFollowPisModelScopeAndAlwaysIncludeTheCurrentModel() async throws {
         let pi = try await PiProcess(extraArguments: ["--model", "fake/echo", "--models", "fake/echo-think"])
         let bridge = Bridge(socketDirectory: pi.paths.socketDirectory)

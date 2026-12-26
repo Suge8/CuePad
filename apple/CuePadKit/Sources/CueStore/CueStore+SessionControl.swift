@@ -48,6 +48,38 @@ extension CueStore {
     _ = try insertDelivery(config.stored, to: session.target, on: session.host(or: host), mode: .config, origin: cue ? .cue : nil)
   }
 
+  /// 换一条睡着的会话的模型、思考强度与加速：不为这个叫醒它，改在记录上（各处显示的就是它），记下醒来要换上（`wakeConfig`）。
+  /// 交回办没办：有进程的（包括 CuePad 刚重开、还没接回来的）要它自己换。
+  public func configureAsleep(_ config: SessionConfig, session sessionID: String) throws -> Bool {
+    try write {
+      guard let session = try sessionState(sessionID), try process(of: sessionID) == nil else { return false }
+      let model = try config.model.map { key in try catalog(of: session)?.models.option(key) ?? ModelOption(key: key, name: key.id, thinkingLevels: []) }
+      try db.run(
+        "UPDATE piSessionStates SET model = ?, thinking = ?, fast = ?, wakeConfig = ?, modifiedAt = ? WHERE id = ?",
+        [model ?? session.model, config.thinking.map(Open.known) ?? session.thinking, config.fast ?? session.fast,
+         (try storedWakeConfig(sessionID)?.then(config) ?? config).stored, stamp, session.id])
+      return true
+    }
+  }
+
+  /// 他在它睡着时选的，叫醒它时换上（`Bridge.wake`）。有它就还不算醒：醒了、第一次记下状态时清掉（`writeSessionState`）。
+  public func wakeConfig(of sessionID: String) throws -> SessionConfig? {
+    guard var config = try storedWakeConfig(sessionID) else { return nil }
+    // 先开了加速、又换成不支持加速的模型
+    if try sessionState(sessionID)?.model?.supportsFast != true { config.fast = nil }
+    return config
+  }
+
+  /// 重开 CuePad 时欠着没换的（`Bridge.hold`）。启动时在主线程上同步读，同 `launchMac`。
+  public nonisolated func sessionsAwaitingConfig() throws -> [String] {
+    try queue!.sync { try assumeIsolated { try $0.db.query("SELECT sessionID FROM piSessionStates WHERE wakeConfig IS NOT NULL") { $0.text(0) } } }
+  }
+
+  private func storedWakeConfig(_ sessionID: String) throws -> SessionConfig? {
+    try db.first("SELECT wakeConfig FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: sessionID)]) { $0.textOrNil(0) }?
+      .flatMap(SessionConfig.init(stored:))
+  }
+
   func say(_ content: String, to session: SessionTarget, card: UUID?, host: String, cue: Bool, id: UUID = UUID()) throws -> DeliveryRequest {
     if cue {
       guard let state = session.state else { throw CueStoreError.sessionUnconfirmed(session.target.name) }

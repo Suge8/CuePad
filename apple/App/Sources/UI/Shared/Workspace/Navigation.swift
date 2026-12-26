@@ -109,8 +109,8 @@ struct IdeaDock: Equatable, Codable {
     }
 }
 
-/// 宽屏主区从左到右的几块（`panes`，不空，窗口放得下时最多 `maxPanes` 块）。块是平等的：页、会话、灵感、活预览，谁都可以在最左。
-/// 页至多一块；独占的页（进展）自己一排，不与别的并排。一个会话、一条灵感只在一处。活预览至多一块，紧挨在它的会话右边，会话离开这一排它也走。
+/// 宽屏主区从左到右的几块（`panes`，不空，窗口放得下时最多 `maxPanes` 块）。块是平等的：页、会话、灵感、预览，谁都可以在最左。
+/// 页至多一块；独占的页（进展）自己一排，不与别的并排。一个会话、一条灵感只在一处。预览至多一块，紧挨在它的会话右边，会话离开这一排它也走。
 struct WideNavigation: Equatable, Codable {
     enum Pane: Hashable, Codable {
         case page(Route)
@@ -174,8 +174,8 @@ struct WideNavigation: Equatable, Codable {
         panes = next
     }
 
-    /// 放到第 `index` 块的位置：`replacing` 换掉那块（已在这一排的两块对调），否则插在它前面。多出 `room` 块时挤掉最右一块（不挤刚放的，也不挤活预览的会话）。
-    /// 会话与它的活预览挪位置时是一个整体（`anchor`）：挪活预览、与活预览对调，都是它的会话在对调，活预览照旧跟过去。
+    /// 放到第 `index` 块的位置：`replacing` 换掉那块（已在这一排的两块对调），否则插在它前面。多出 `room` 块时挤掉最右一块（不挤刚放的，也不挤预览的会话）。
+    /// 会话与它的预览挪位置时是一个整体（`anchor`）：挪预览、与预览对调，都是它的会话在对调，预览照旧跟过去。
     /// 独占的页旁边不放东西，只能换掉它。
     @discardableResult mutating func place(_ pane: Pane, at index: Int, replacing: Bool, room: Int) -> Bool {
         var next = panes
@@ -199,7 +199,7 @@ struct WideNavigation: Equatable, Codable {
         return true
     }
 
-    /// 第 `index` 块算在哪一块上：活预览算在它的会话上，别的就是自己。
+    /// 第 `index` 块算在哪一块上：预览算在它的会话上，别的就是自己。
     func anchor(_ index: Int) -> Int {
         panes[index].previewed.flatMap { session in panes.firstIndex { $0.session?.id == session } } ?? index
     }
@@ -255,10 +255,11 @@ extension Workspace {
         }
     }
 
-    /// 重开时摆回的样子（`AppSettings.layout`）：导航与宽屏各块的宽度比。
+    /// 重开时摆回的样子（`AppSettings.layout`）：导航、宽屏各块的宽度比、开着的预览是哪个地址。
     struct SavedLayout: Codable {
         var navigation: Navigation
         var shares: WideMetrics.Shares
+        var preview: LivePreview.Target?
     }
 
     var path: [Route] {

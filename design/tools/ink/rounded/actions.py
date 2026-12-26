@@ -130,7 +130,7 @@ def centerlines(name):
         for x in (-6,0,6): line((x,-2),(x,-1))
         line((-5,3),(5,3))
     elif name == "window.play":
-        # 活预览：带标题栏的窗口，里面一个播放三角——这个会话跑起来的页面
+        # 预览：带标题栏的窗口，里面一个播放三角——这个会话跑起来的页面
         rectangle(-11,-9,11,9,3); line((-11,-4.5),(11,-4.5))
     elif name == "doc.blank":
         _,closed = base.centerlines("doc")

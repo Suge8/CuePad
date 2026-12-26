@@ -46,15 +46,12 @@ struct RemoteMacButton: View {
     }
 }
 
-struct RemoteMacActions: View {
+struct RemoteMacAction: View {
     let host: String
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
         Button(LocalizedStringResource("在 Mac 上操作", table: "Menu"), icon: .remoteMac) { Task { await workspace.operate(on: host) } }
-        if workspace.services.settings.remoteDevices[host] != nil {
-            Button(LocalizedStringResource("重新选择 Mac", table: "Menu"), icon: .renew) { Task { await workspace.rebindMac(host) } }
-        }
     }
 }
 #endif

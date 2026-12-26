@@ -178,7 +178,7 @@ extension WindowScreen {
   /// 这里造的事件起的系统拖放什么都不带（`WindowScreen.init` 装一次）：应用照常调 `beginDraggingSession`、照常收到开始与结束，
   /// 交给系统的那一组东西换成空的，没有拎起的图、没有落得下的东西，预览里拖不动。
   /// 系统拖放归窗口服务器管、不认这里造的事件：照原样起的话，拎起的图画在这扇窗真正在屏上的位置，看的那一头看到的是
-  /// 预览里的东西浮到了预览外面（CuePad 的活预览里拖会话条的一行，那一行浮在外面的 CuePad 上，实测）。
+  /// 预览里的东西浮到了预览外面（CuePad 的预览里拖会话条的一行，那一行浮在外面的 CuePad 上，实测）。
   /// 不能直接答"起不来"：SwiftUI 的 `.draggable`（走带 gesture 的那个）被答过一次后这个进程里不再起拖，拖放源也等不到结束（实测）。
   @MainActor static func emptyDrags() {
     typealias Begin = @convention(c) (AnyObject, Selector, NSArray, AnyObject?, AnyObject) -> NSDraggingSession?

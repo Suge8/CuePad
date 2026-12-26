@@ -14,10 +14,8 @@ struct LivePreviewTool: View {
 
     static func label(_ button: Workspace.LiveButton) -> LocalizedStringResource {
         switch button {
-        case .closed(let url?): "打开活预览：\(LiveAddress.shown(url))"
-        case .closed(nil): "打开活预览"
-        case .open(let url?): "收起活预览：\(LiveAddress.shown(url))"
-        case .open(nil): "收起活预览"
+        case .closed(let url): "打开预览：\(LiveAddress.shown(url))"
+        case .open(let url): "收起预览：\(LiveAddress.shown(url))"
         }
     }
 }
@@ -190,8 +188,8 @@ extension Workspace {
     }
 
     enum LiveButton: Equatable {
-        case closed(URL?)
-        case open(URL?)
+        case closed(URL)
+        case open(URL)
 
         var isShowing: Bool { if case .open = self { true } else { false } }
     }
@@ -207,7 +205,7 @@ nonisolated enum LiveTrouble: Equatable, Sendable {
         case .offline: "Mac 不在线"
         case .noNetwork: "这台设备没联网，连不上 Mac"
         case .relayDown: "连不上中转服务器，稍后再试"
-        case .relayUnsupported: "当前连接不支持活预览，请更新手机和 Mac 上的 CuePad"
+        case .relayUnsupported: "当前连接不支持预览，请更新手机和 Mac 上的 CuePad"
         case .noICloud: "这台设备的 iCloud 不可用，连不上 Mac"
         case .noWiFi: "没连 Wi-Fi"
         case .apart: "和 Mac 不在同一个网络"
@@ -306,35 +304,3 @@ private struct LiveStopped<Action: View>: View {
         .foregroundStyle(palette.ink)
     }
 }
-
-#if os(macOS)
-/// 还没有地址的活预览（从会话菜单手动打开的）：填了才有网页视图。
-struct LiveAddressEntry: View {
-    let session: UUID
-    @State private var text = ""
-    @FocusState private var focused: Bool
-    @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
-
-    private static let width: CGFloat = 400
-
-    var body: some View {
-        Field("输入地址", text: $text, label: "地址")
-            .textFieldStyle(.plain)
-            .font(Typography.searchField)
-            .foregroundStyle(palette.ink)
-            .multilineTextAlignment(.center)
-            .focused($focused)
-            .onSubmit { workspace.typeLive(text, for: session) }
-            .padding(.horizontal, Spacing.panel)
-            .frame(height: ComposerMetrics.slot)
-            .paper(cornerRadius: Radius.field)
-            .frame(maxWidth: Self.width)
-            .padding(.horizontal, Spacing.page)
-            .defaultFocus($focused, true)
-            .onAppear { focused = true }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(palette.desk, ignoresSafeAreaEdges: .all)
-    }
-}
-#endif

@@ -109,7 +109,7 @@ extension Workspace {
         return true
     }
 
-    /// 把这一块往旁边挪一步。会话与它的活预览是一个整体，一步跨过自己那一对。
+    /// 把这一块往旁边挪一步。会话与它的预览是一个整体，一步跨过自己那一对。
     @discardableResult func moveColumn(_ column: Column, by step: Int) -> Bool {
         guard case .wide(let state) = navigation, let pane = pane(in: column) else { return false }
         var target = column.index + step

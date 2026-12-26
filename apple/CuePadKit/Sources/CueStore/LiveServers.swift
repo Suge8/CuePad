@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 import Synchronization
 
-/// 本机正在监听、属于会话、答得出网页的开发服务（活预览自己认出的地址、会话条上哪些会话有活预览；`cuepad live` 不给地址时也用它）。
+/// 本机正在监听、属于会话、答得出网页的开发服务（预览自己认出的地址、会话条上哪些会话有预览；`cuepad live` 不给地址时也用它）。
 /// 属于哪个会话按这个顺序认，前两条认到就只归它：
 /// 1. 进程的环境里带着会话 id（`AgentKind.sessionVariables`，Agent 给每条命令带的那个，`cuepad show` 认会话也是它）：谁起的就是谁的。
 ///    Agent 常用 nohup 把服务甩到后台，进程树断了、工作目录在别处都还认得；带着的是别的会话的 id（这一轮没问到的、已结束的）就谁也不归。
@@ -75,7 +75,7 @@ public struct LiveServers: Sendable {
     return found
   }
 
-  /// 这几个会话名下、网页用得上的端口：`find` 问到过 HTTP 回应的（页面要调的只回 JSON 的接口也在里面），活预览的隧道只放行它们。
+  /// 这几个会话名下、网页用得上的端口：`find` 问到过 HTTP 回应的（页面要调的只回 JSON 的接口也在里面），预览的隧道只放行它们。
   /// 不说 HTTP 的（数据库、缓存）不在里面：网页本来也连不了它们，而手机那头把放行的口照搬到回环上，别的应用连得到（`LiveTunnel.Proxy.mirror`）。
   /// 只按 http 问：只开 https 的口不在里面，要靠页面地址放行（`Workspace.livePorts`）。刚起来的口等下一遍 `find` 问过才有。
   /// 值是连得到会话那个服务的本机地址（`reach`）：同一个端口号上 127.0.0.1 与 ::1 可以各是一个进程，只凭端口号连 localhost 会连到别人那里。

@@ -5,11 +5,6 @@ import SwiftUI
 import WebKit
 
 extension Workspace {
-    func openLivePreview(_ session: SessionState) {
-        if !shownSessions.contains(where: { $0.id == session.id }) { openSession(session.id, sessionID: session.sessionID, in: .main) }
-        if !showsLivePreview(session.id) { toggleLivePreview(of: SessionRoute(id: session.id, sessionID: session.sessionID)) }
-    }
-
     func livesHere(_ session: SessionState) -> Bool { Self.liveHosts(services).contains(session.hostID) }
 
     static func liveHosts(_ services: AppServices) -> [String] { [services.hostID] + DebugHooks.liveHosts }

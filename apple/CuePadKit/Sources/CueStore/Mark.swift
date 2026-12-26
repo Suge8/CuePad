@@ -13,7 +13,8 @@ public enum Mark: Hashable, Sendable {
   /// 由动手的那台在同一次写入里记，两种各一条、记最近一次；
   /// 与它挂着的、关掉了的事的时间比，定"最近离开它的那件是怎么离开的"（`departure(of:)`）。
   case sessionLeft(String, own: Bool)
-  /// 他最近一次不带卡对这条会话说话（说的话、回答、重试、斜杠命令；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。
+  /// 他最近一次不带卡对这条会话说话（说的话、回答、重试；Cue 说的不算）：由说话的那台在同一次写入里记，随同步走。斜杠命令真让 Agent 开了一轮才算，
+  /// 由会话所在的 Mac 记（`commandOpened`）。
   /// 事交走、删掉、归档离开它之后他又说过话，它就自成一件事，同被解绑（`latestDeparture`）。
   case spokenTo(String)
   /// 他叫停了会话手上的活（Cue 叫停的不算），由它所在的 Mac 办停止请求时记，随同步走。活按开它的那句话认（`SessionState.turnOpener`，

@@ -117,6 +117,15 @@ final class ChangeLog {
         changes.compactMap { if case .ended(let s, let r) = $0 { (s, r) } else { nil } }
     }
 
+    var openers: [TurnOpener?] {
+        changes.compactMap {
+            switch $0 {
+            case .appeared(let s), .infoChanged(let s), .stateChanged(let s, _): s.turnOpener
+            default: nil
+            }
+        }
+    }
+
     var details: [String?] {
         changes.compactMap { if case .stateChanged(let s, _) = $0 { s.detail } else { nil } }
     }

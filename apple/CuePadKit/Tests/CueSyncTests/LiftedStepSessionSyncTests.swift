@@ -241,6 +241,7 @@ import Testing
     if order != "Mac 先修" { try await devices.push(mac) }
     if order != "手机先修" { try await devices.pull(mac) }
     if order == "Mac 先修" { try await devices.push(mac) }
+    await nextMillisecond()
     try await devices.pull(phone)
     let handedByOldPhone = oldPhone && order != "Mac 先修"
     if handedByOldPhone {

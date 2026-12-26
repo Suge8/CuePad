@@ -56,6 +56,8 @@ enum Schema {
     "ALTER TABLE piSessionStates ADD COLUMN calledBy TEXT;\n" + calledByIndex,
     // 113：会话读到它那件任务的哪一版，只在本机
     taskReadings,
+    // 114：他在会话睡着时选的模型、思考强度与加速，醒来换上（`CueStore.configureAsleep`），只在本机
+    "ALTER TABLE piSessionStates ADD COLUMN wakeConfig TEXT;",
   ]
 
   static let syncRecordsTable = """

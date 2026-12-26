@@ -68,6 +68,43 @@ struct RealTurnOpenerClaudeTests {
         }
     }
 
+    /// 12-27：Claude Code 对每条斜杠命令都报开始与收尾，/context、/compact 自己就办完：都算开轮的话，压缩一下就重开了做完的事。
+    @Test func 斜杠命令让模型干了活才算它开的轮_派给子代理的也算_自己就办完的不算() async throws {
+        try await ClaudeTestbed.run { testbed in
+            func write(_ path: String, _ text: String) throws {
+                let file = testbed.work.appending(path: path)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try text.write(to: file, atomically: true, encoding: .utf8)
+            }
+            try write(".claude/commands/greet.md", "Say TEMPLATE please\n")
+            try write(".claude/skills/forked/SKILL.md", "---\nname: forked\ndescription: Work in a fork\ncontext: fork\n---\nFORKED-WORK now\n")
+            try testbed.startConnected()
+            let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
+            testbed.on("CHAT", .say("OK " + String(repeating: "长长的回答 ", count: 400)))
+            testbed.on("TEMPLATE", .say("HELLO"))
+            let forked = testbed.model.gate()
+            testbed.on("FORKED-WORK", .held(forked, then: .say("FORK-DONE")))
+            var last = TurnOpener(delivery: UUID(), cue: false)
+            for _ in 1...2 {
+                let after = Date()
+                last = TurnOpener(delivery: UUID(), cue: false)
+                try await testbed.bridge.send(SessionMessage(text: "CHAT " + String(repeating: "填充 ", count: 800), deliveryID: last.delivery.uuidString), to: id)
+                try await testbed.waitForTurn(id, since: after)
+            }
+            for (line, opens) in [("/context", false), ("/compact", false), ("/greet", true), ("/context", false), ("/forked", true)] {
+                let opener = TurnOpener(delivery: UUID(), cue: false)
+                try await testbed.bridge.command(line, opener: opener, in: id)
+                if line == "/forked" {
+                    #expect(testbed.bridge.session(id: id)?.turnOpener == opener, "子代理还在做，命令已经算收下、算开了这一轮")
+                    forked.openForever()
+                }
+                try await eventually("\(line) 办完歇下") { testbed.bridge.session(id: id)?.state == .settled }
+                if opens { last = opener }
+                #expect(testbed.bridge.session(id: id)?.turnOpener == last, "\(line)")
+            }
+        }
+    }
+
     /// 叫它来的那一轮派了子代理与后台命令、先答一句歇着等；它们做完时 Claude Code 自己接着开的一轮（`task_notification`、`owedSince`）仍是那句开的。
     @Test func 叫它来的那一轮派了后台的活_做完接着开的一轮仍是那句() async throws {
         try await ClaudeTestbed.run(settings: ClaudeTestbed.backgroundSettings) { testbed in

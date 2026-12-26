@@ -161,13 +161,20 @@ export function commandInfo(pi: ExtensionAPI): Pick<Info, "commands"> {
 	return { commands: [...builtin, ...resources] };
 }
 
-export function findModel(ctx: ExtensionContext, reference: string): Model | undefined {
-	const models = modelChoices(ctx);
+export async function findModel(ctx: ExtensionContext, reference: string): Promise<Model | undefined> {
 	const slash = reference.indexOf("/");
-	const exact = slash > 0 ? models.find((m) => m.provider === reference.slice(0, slash) && m.id === reference.slice(slash + 1)) : undefined;
+	const exact = slash > 0 ? await registeredModel(ctx, reference.slice(0, slash), reference.slice(slash + 1)) : undefined;
 	if (exact) return exact;
-	const byId = models.filter((m) => m.id === reference);
+	const byId = modelChoices(ctx).filter((m) => m.id === reference);
 	return byId.length === 1 ? byId[0] : undefined;
+}
+
+/** Pi 只在起进程时读 models.json（/reload 也不重读，1.11.0 实测）：会话开着时才加进去的，登记表里没有，从磁盘重读一次再找。 */
+export async function registeredModel(ctx: ExtensionContext, provider: string, id: string): Promise<Model | undefined> {
+	const known = ctx.modelRegistry.find(provider, id);
+	if (known) return known;
+	await ctx.modelRegistry.refresh({ allowNetwork: false });
+	return ctx.modelRegistry.find(provider, id);
 }
 
 /** 上报首条用户消息的字符数上限：它只用来当单行显示名，界面与 Pi 自己的会话列表都只显示一行，
