@@ -35,46 +35,44 @@ extension DebugScene {
         }
     }
 
-    /// 查一次就照 `-CuePadUpdate` 走到那一步（默认下好了一版）；装不真装，只记一笔 update-installed。
+    /// 查一次就照 `-CuePadUpdate` 走到那一步；装不真装，只记一笔 update-installed。
     final class DemoUpdater: AppUpdater {
         weak var events: UpdaterEvents?
-        var automaticallyChecksForUpdates = true
-        var checking: Bool { false }
-        static let version = AppVersion(short: "2026.11.25", build: "2611250930")
+        var automatic = true
+        static let version = AppVersion(
+            short: "2026.11.25", build: "2611250930",
+            notes: String(localized: "- 设置里的几组不再各套一张卡\n- 重启更新一次就到最新的一版", table: "Demo"))
 
-        func checkInBackground() {
+        func check(early: Bool) {
+            guard let events else { return }
             let version = Self.version
-            events?.checked(.found(version))
-            if args.update == "confirm" { return events?.needsConfirm(version) ?? () }
-            events?.downloading(version, preparing: false)
-            switch args.update {
-            case "downloading": return
-            case "preparing": return events?.downloading(version, preparing: true) ?? ()
-            // 同 Sparkle 报的（下载请求的系统错误，按界面语言说）
-            case "failed": return events?.downloadFailed(version, String(localized: "网络连接已中断。", table: "Demo")) ?? ()
+            events.checking()
+            switch args.update ?? (scene == "settings" ? "latest" : "ready") {
+            case "checking": break
+            case "latest": events.latest(phased: false)
+            // 同 Sparkle 报的（系统错误，按界面语言说）
+            case "unreachable": events.failed(String(localized: "网络连接已中断。", table: "Demo"), installing: false)
+            case "available": events.found(version)
+            case "downloading": events.downloading(version, fraction: nil)
+            case "installing": events.downloading(version, fraction: 0.43)
+            case "preparing": events.preparing(version)
+            case "failed":
+                events.downloading(version, fraction: nil)
+                events.failed(String(localized: "网络连接已中断。", table: "Demo"), installing: false)
             case "grow":
-                Task { @MainActor [weak self] in
+                events.downloading(version, fraction: nil)
+                Task { @MainActor in
                     await Task.wait(for: .seconds(5))
-                    self?.events?.downloading(version, preparing: true)
+                    events.preparing(version)
                     await Task.wait(for: .seconds(3))
-                    self?.finish()
+                    events.ready(version)
                 }
-                return
-            default: break
-            }
-            finish()
-        }
-
-        private func finish() {
-            let version = Self.version
-            events?.ready(version) { [weak self] in
-                if self?.events?.relaunching(version, install: Self.installed) != true { Self.installed() }
+            default: events.ready(version)
             }
         }
 
-        func showUpdate() {}
-
-        private static func installed() {
+        func install() {
+            guard events?.relaunching(Self.version) == true else { return }
             print("update-installed")
             DebugHooks.mark("update-installed")
         }

@@ -178,6 +178,8 @@ final class Workspace {
     var searching = false
     #if os(macOS)
     var showsSetup = false
+    /// 设置页要滚到的那一组，滚到就清掉
+    var settingsGroup: String?
     var voice: VoiceCall? { services.voice.call }
     var hoveredProject: UUID?
     #else

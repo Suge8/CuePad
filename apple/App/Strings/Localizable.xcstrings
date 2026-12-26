@@ -512,6 +512,22 @@
         }
       }
     },
+    "%@ 改了什么" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s new in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 改了什么"
+          }
+        }
+      }
+    },
     "%@ 新回复" : {
       "localizations" : {
         "en" : {
@@ -5615,6 +5631,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下好了在这里装，不装就在退出时自动装"
+          }
+        }
+      }
+    },
+    "下好后自动重启" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad restarts when it’s done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下好后自动重启"
           }
         }
       }
@@ -12179,22 +12211,6 @@
         }
       }
     },
-    "安装…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装…"
-          }
-        }
-      }
-    },
     "安装、升级在后台运行官方命令：%@" : {
       "localizations" : {
         "en" : {
@@ -17259,6 +17275,22 @@
         }
       }
     },
+    "更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        }
+      }
+    },
     "更新后接着同步" : {
       "localizations" : {
         "en" : {
@@ -17271,6 +17303,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新后接着同步"
+          }
+        }
+      }
+    },
+    "更新并重启" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update and restart"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新并重启"
           }
         }
       }
@@ -17587,18 +17635,18 @@
         }
       }
     },
-    "有新版 CuePad %@，点侧栏底下的更新钮装" : {
+    "有新版就在后台下好，退出 CuePad 时装上；想马上用就点「重启更新」，工作中的会话不会断" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad %@ is available. Install it with the update button at the bottom of the sidebar."
+            "value" : "New versions download in the background and install when you quit CuePad. To use one right away, choose “Restart to update”. Working sessions aren’t interrupted."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有新版 CuePad %@，点侧栏底下的更新钮装"
+            "value" : "有新版就在后台下好，退出 CuePad 时装上；想马上用就点「重启更新」，工作中的会话不会断"
           }
         }
       }
@@ -18179,18 +18227,34 @@
         }
       }
     },
-    "检查更新没成功：%@" : {
+    "检查更新" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t check for updates: %@"
+            "value" : "Check for updates"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "检查更新没成功：%@"
+            "value" : "检查更新"
+          }
+        }
+      }
+    },
+    "检查更新没成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t check for updates"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查更新没成功"
           }
         }
       }
@@ -18399,6 +18463,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下载新版"
+          }
+        }
+      }
+    },
+    "正在下载新版 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading update %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载新版 %@"
           }
         }
       }
@@ -22595,6 +22675,22 @@
         }
       }
     },
+    "自己编译的版本，不会自动更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built from source, so it doesn’t update itself"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己编译的版本，不会自动更新"
+          }
+        }
+      }
+    },
     "自己那份内容相同，换成指向全局规则的链接" : {
       "localizations" : {
         "en" : {
@@ -24651,6 +24747,22 @@
         }
       }
     },
+    "还没检查更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not checked yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没检查更新"
+          }
+        }
+      }
+    },
     "还没记住什么" : {
       "localizations" : {
         "en" : {
@@ -24711,22 +24823,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一步没有更多内容"
-          }
-        }
-      }
-    },
-    "这一版要你确认后安装" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This version needs your OK to install"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这一版要你确认后安装"
           }
         }
       }

@@ -83,37 +83,43 @@ extension SettingRow where Help == EmptyView {
     }
 }
 
-/// 设置的一组：一张纸，顶上是图标与标题（说明给了时问号挨在后面），下面是行。
+extension EnvironmentValues {
+    /// 设置的宽处：标题自己一列在左，内容在右；窄处标题在内容上面。
+    @Entry var settingsTitlesAside = false
+}
+
+/// 设置的一组：图标与标题（说明给了时问号挨在后面），和它的行。
 struct SettingsGroup<Content: View, Help: View>: View {
     let title: LocalizedStringResource
     let icon: Icon
     @ViewBuilder var content: Content
     @ViewBuilder var help: Help
     @Environment(\.palette) private var palette
+    @Environment(\.settingsTitlesAside) private var aside
+    @ScaledMetric(relativeTo: .headline) private var iconWidth: CGFloat = 20
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.item) {
+        let layout = aside
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: SettingsLayout.columnGap)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.item))
+        layout {
             HStack(spacing: Spacing.item) {
-                Image(icon).font(Glyph.controlBold).foregroundStyle(palette.signature)
+                Image(icon).font(Glyph.controlBold).foregroundStyle(palette.signature).frame(width: iconWidth)
                 HStack(spacing: Spacing.hair) {
                     Text(verbatim: String(localized: title)).font(Typography.bodyStrong).foregroundStyle(palette.ink)
                         .accessibilityAddTraits(.isHeader)
                     if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help }.padding(.vertical, -Spacing.tight) }
                 }
             }
-            .frame(minHeight: ControlSize.target)
+            .frame(width: aside ? SettingsLayout.titles : nil, alignment: .leading)
+            .frame(minHeight: aside ? nil : ControlSize.target)
             Group(subviews: content) { rows in
                 VStack(spacing: SettingsLayout.rowGap) {
                     ForEach(rows) { $0 }
                 }
                 .animation(Motion.fade, value: rows.map(\.id))
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, Spacing.block)
-        .padding(.top, Spacing.item)
-        .padding(.bottom, Spacing.block)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .paper()
     }
 }
 
@@ -124,10 +130,13 @@ extension SettingsGroup where Help == EmptyView {
 }
 
 nonisolated enum SettingsLayout {
-    /// 页有这么宽才排两列，窄于它一列。
+    /// 页有这么宽才给标题单独一列。
     static let wideFrom: CGFloat = 680
-    static let oneColumn: CGFloat = 520
-    static let twoColumns: CGFloat = 880
+    static let titleAscent: CGFloat = 14
+    static let narrow: CGFloat = 520
+    static let titles: CGFloat = 148
+    static let columnGap = Spacing.part
+    static let wide = titles + columnGap + narrow
     #if os(iOS)
     static let rowGap = Spacing.tight
     #else
@@ -169,6 +178,9 @@ struct SettingPick: View {
 }
 
 extension View {
+    /// 一组里打头的是图不是字：图的上沿与标题的字齐平（宽处组标题与内容按首行的基线对齐）。
+    func settingPicture() -> some View { alignmentGuide(.firstTextBaseline) { $0[.top] + SettingsLayout.titleAscent } }
+
     /// 行尾的小按钮。
     func settingAction() -> some View { buttonStyle(ControlButtonStyle(size: .compact)) }
 }

@@ -31,6 +31,8 @@ struct Spinner: View {
             }
         }
         .frame(width: size.side, height: size.side)
+        // 平台视图报的首行基线在它的上沿：和字按基线排时会整个掉到字下面
+        .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
         .accessibilityElement()
         .accessibilityLabel("请稍候")
     }

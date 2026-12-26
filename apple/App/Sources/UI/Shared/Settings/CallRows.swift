@@ -116,7 +116,7 @@ private struct CallChoice: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(Spacing.group)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(chosen ? palette.signatureWash : palette.desk, in: shape)
+            .background(chosen ? palette.signatureWash : palette.paper, in: shape)
             .overlay { shape.strokeBorder(chosen ? palette.ink : palette.hair, lineWidth: chosen ? 2 : 1) }
             .contentShape(.rect)
         }

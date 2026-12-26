@@ -17,7 +17,7 @@ struct UpdateTests {
         claude.host("resting", state: .settled)
         try await rig.host.connect("pi-hosted", cwd: "/work/p", busy: true)
 
-        #expect(await updates.check() == .found(FakeUpdater.version))
+        updates.check()
         #expect(updates.state == .ready(FakeUpdater.version))
         updates.act()
         #expect(updater.installs == 0)
@@ -39,7 +39,7 @@ struct UpdateTests {
         let rig = TestApp(updater: updater)
         let updates = rig.services.updates
         let working = rig.claude.host("working", state: .thinking)
-        updates.checkInBackground()
+        updates.check()
         updates.act()
         #expect(updates.state == .waiting(FakeUpdater.version, busy: 1))
 
