@@ -8,10 +8,13 @@ import SwiftUI
 struct BoardOverview: View {
     let board: TaskBoard
     @Environment(\.boardBlank) private var blank
+    @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 除了在跑的那几行，别的一共占多高：剩下的给它们排
-    @State private var rest: CGFloat = 0
+    /// 整页、在跑的那几行、头一行各排出来多高：别的占剩下的给在跑的排，一行多高跟着字号走（大字号下名字与状态各占一行）
+    @State private var whole: CGFloat = 0
+    @State private var rows: CGFloat = 0
+    @State private var row = BoardLine.height
 
     /// 字与卡外的数、标题同一条左缘；卡从外面一档起
     static let margin = Spacing.block
@@ -24,10 +27,17 @@ struct BoardOverview: View {
             ScrollView {
                 if !blank {
                     let lines = workspace.byAttention(board.advancing).flatMap(\.work)
-                    let shown = max(Self.fewest, Int((room.size.height - rest) / BoardLine.height))
+                    let shown = max(Self.fewest, Int((room.size.height - (whole - rows)) / row))
                     VStack(alignment: .leading, spacing: Self.gap) {
                         BoardHeadline(board: board, folds: lines.count > shown)
-                        if !board.held.isEmpty { WaitShelf(held: board.held) }
+                        if !board.held.isEmpty {
+                            VStack(alignment: .leading, spacing: Spacing.group) {
+                                if let off = board.unreachable(at: workspace.services.speech) {
+                                    DottedLines(off).font(Typography.secondary).foregroundStyle(palette.ink3).padding(.horizontal, Self.margin + Spacing.tight).transition(.opacity)
+                                }
+                                WaitShelf(held: board.held)
+                            }
+                        }
                         if !lines.isEmpty { running(lines, shown: shown) }
                         HStack(spacing: Spacing.item) {
                             BoardTile(column: .todo, board: board, face: face)
@@ -35,7 +45,7 @@ struct BoardOverview: View {
                         }
                         .padding(.horizontal, Self.margin)
                     }
-                    .onGeometryChange(for: CGFloat.self) { [rows = CGFloat(min(lines.count, shown))] in $0.size.height - rows * BoardLine.height } action: { rest = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { whole = $0 }
                     .padding(.bottom, Self.gap)
                     .frame(maxWidth: Self.widest).frame(maxWidth: .infinity)
                 }
@@ -46,7 +56,7 @@ struct BoardOverview: View {
             .boardLift(board.draggables(.advancing) + board.draggables(.waiting), on: board, face: face)
             .boardStage()
         }
-        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: rest)
+        .animation(Motion.spatial(Motion.nudge, reduceMotion: reduceMotion), value: whole - rows)
     }
 
     private func running(_ lines: [(work: TaskBoard.Work, running: Bool)], shown: Int) -> some View {
@@ -67,10 +77,12 @@ struct BoardOverview: View {
             VStack(spacing: 0) {
                 ForEach(lines.prefix(shown), id: \.work.id) { work, _ in
                     BoardTaskCard(item: work.item, column: .advancing, line: true, opened: .constant(nil))
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if work.id == lines.first?.work.id { row = $0 } }
                         .boardFlight(work.id, flies: false).benchSpot(work.item.id)
                         .boardDraggable(.task(work.item.id), flight: work.id, session: work.agent?.state.sessionID)
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rows = $0 }
             .padding(.horizontal, -BoardLine.bleed)
         }
         .padding(.horizontal, Self.margin + Spacing.tight)

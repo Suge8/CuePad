@@ -37,7 +37,7 @@ struct SessionControlsTests {
         try await recorder.update(sessionID: "atlas", state: .waitingForUser, title: "atlas", question: question)
         let session = try #require(try await store.allSessionStates().first)
 
-        #expect(MacDelivery.reply(to: session) == (allowsOther ? .answer(question) : .answerAbove))
+        #expect(MacDelivery.reply(to: session) == (allowsOther ? .answer(question) : .answerAbove(question)))
     }
 
     @Test func 换模型_立即显示新值_没换成回到当前值写原因_再做别的就不再说_结束了照样能换() async throws {

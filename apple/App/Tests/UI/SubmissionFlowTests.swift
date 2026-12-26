@@ -13,18 +13,18 @@ struct SubmissionFlowTests {
     @Test(arguments: [QuestionKind.text, .select])
     func 文字作答只交答案_卡片附件批注留在回复框(kind: QuestionKind) async throws {
         let recorder = try await app.runtimeRecorder(on: "mac-a")
-        try await recorder.update(sessionID: "atlas", state: .waitingForUser, title: "atlas",
-                                  question: Question(promptID: "question", kind: kind, text: "喝什么？", options: ["茶"], allowsOther: true))
+        let question = Question(promptID: "question", kind: kind, text: "喝什么？", options: ["茶"], allowsOther: true)
+        try await recorder.update(sessionID: "atlas", state: .waitingForUser, title: "atlas", question: question)
         let session = try #require(try await store.allSessionStates().first)
         let card = try await store.createCard(body: "稍后再发的卡片")
         let file = DraftFile(key: try store.files.store(pngData()), name: "")
         let outbox = Outbox(content: card.body, card: card.id)
         let note = ReplyNote(entry: UUID(), run: 0, location: 0, quote: "旧回答", note: "稍后修改")
         let box = app.services.settings.replyDraftBinding(for: session.id)
-        box.wrappedValue = ComposerDraft(text: "  咖啡\n", files: [file], attachments: [outbox], notes: [note])
+        box.wrappedValue = ComposerDraft(text: "  咖啡\n", files: [file], attachments: [outbox], notes: [note], answer: DraftAnswer(prompt: "question"))
         let workspace = Workspace(services: app.services)
 
-        let sending = workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "question") { _ in Issue.record("问的没换") }, from: box)
+        let sending = workspace.answer(SessionAddress(session), Workspace.Answering(question: question), from: box)
         #expect(box.wrappedValue.text.isEmpty)
         await sending.value
 

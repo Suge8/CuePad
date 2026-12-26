@@ -57,7 +57,6 @@ struct CuePanel: ViewModifier {
 
 struct CueDock<Column: View>: View {
     let sizes: WideMetrics
-    let width: CGFloat
     let focus: WideFocus
     @ViewBuilder let column: (_ fits: Bool) -> Column
     @Environment(Workspace.self) private var workspace
@@ -67,7 +66,7 @@ struct CueDock<Column: View>: View {
         let shown = sizes.cueFits ? sizes.cue : open ? WideMetrics.cue : 0
         ZStack(alignment: .trailing) {
             if open { DrawerCatcher { workspace.hideCue(fits: false) }.transition(.identity) }
-            WideColumnHost(slot: .cue, focus: focus, origin: width - shown, width: WideMetrics.cue, shape: WideMetrics.Shape(rail: -1, cue: shown), hidden: shown == 0) {
+            WideColumnHost(slot: .cue, focus: focus, origin: sizes.window - shown, width: WideMetrics.cue, shape: WideMetrics.Shape(rail: -1, cue: shown), hidden: shown == 0) {
                 column(sizes.cueFits)
                     .environment(\.skyGround, sizes.cueFits ? .window : .drawer)
                     .pageActive(shown > 0)

@@ -7,7 +7,6 @@ import SwiftUI
 /// 兄弟视图的先后只看块是什么、与位置无关（`Item.id`）：换位时系统不用挪视图。垫着的块例外，排在最底下、先换下的更靠下。
 struct PaneRow: View {
     let sizes: WideMetrics
-    let window: CGFloat
     let focus: WideFocus
     /// 第 `index` 块栏头两侧让出多少。
     let inset: (_ index: Int) -> EdgeInsets
@@ -50,11 +49,11 @@ struct PaneRow: View {
     }
 
     var body: some View {
-        let before = focus.before(sizes)
+        let before = focus.before(sizes), window = sizes.window
         ZStack(alignment: .topLeading) {
             ForEach(items) { item in
                 let leading = item.index == 0
-                let origin = item.inSlot ? sizes.origin(item.index, window: window) : window
+                let origin = item.inSlot ? sizes.origin(item.index) : window
                 let left = item.inSlot ? nil : item.pane.flatMap { before?.spans[WideMetrics.Piece($0)] }
                 let width = left?.width ?? sizes.width(item.index)
                 let grew = before.map { $0.widths.count < sizes.widths.count } == true && item.index == sizes.widths.count - 1

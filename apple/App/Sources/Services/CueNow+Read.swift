@@ -32,7 +32,7 @@ nonisolated extension CueNow {
 
     /// 按会话认，不按件：一件里第二步后来才问的，行上不多一行，也是刚开始等你的事。
     static func newest(_ digest: CueDigest, at moment: Speech.Moment) -> Item? {
-        let started = RuntimeTimeline(digest, at: moment).works.filter { $0.held == 0 && $0.kind == .running }.map { work in
+        let started = RuntimeTimeline(digest, at: moment).works.filter { !$0.held && $0.kind == .running }.map { work in
             var item = work.item
             item.since = work.began ?? item.since
             return item
@@ -70,12 +70,12 @@ nonisolated extension CueNow {
             stop: stop(of: session))
     }
 
+    /// 等你的那一停不是答完的：出错、被打断，或一句没说。照它停下时的样子认，它的 Mac 睡着也一样。
     private static func stop(of session: SessionState) -> String? {
-        let shown = SessionShown(session)
-        return switch shown.status {
-        case .failed(let failure): failure.rawValue
+        switch session.state.known {
+        case .error: (session.failure?.known ?? .other).rawValue
         case .interrupted: Item.interrupted
-        default: shown.silent ? Item.silent : nil
+        default: session.saidNothing ? Item.silent : nil
         }
     }
 

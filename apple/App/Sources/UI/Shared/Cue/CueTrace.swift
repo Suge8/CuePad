@@ -16,7 +16,10 @@ struct CueTrace: View {
             if touches.count > Self.rows {
                 RisingFold(open: $unfolded, press: .row) {
                     CueNoteRow(rail: Rail(above: true)) { DisclosureChevron(open: unfolded) } title: {
-                        if unfolded { Text("收起") } else { Text("还有 \(touches.count - Self.rows + 1) 处") }
+                        Group {
+                            if unfolded { Text("收起") } else { Text("还有 \(touches.count - Self.rows + 1) 处") }
+                        }
+                        .font(Typography.secondary)
                     }
                 } content: { unfolded in
                     lines(unfolded ? touches : Array(touches.prefix(Self.rows - 1)), more: true)

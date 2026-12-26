@@ -100,7 +100,18 @@ final class AppSettings {
         let slot = slot(session)
         var draft = slot.draft
         draft.notes = slot.notes
+        draft.answer = slot.answer
         return draft
+    }
+
+    /// 只读答的是哪一问、选好了哪几项：读整份草稿的话，每打一个字都跟着重算。
+    func draftAnswer(for session: UUID) -> DraftAnswer { slot(session).answer }
+
+    func pick(_ picked: DraftAnswer.Picked, for session: UUID) {
+        let slot = slot(session)
+        guard slot.answer.picked != picked else { return }
+        slot.answer.picked = picked
+        saveDraftsSoon()
     }
 
     func replyNotes(for session: UUID) -> [ReplyNote] { slot(session).notes }
@@ -113,15 +124,23 @@ final class AppSettings {
     }
 
     func setReplyDraft(_ draft: ComposerDraft, for session: UUID) {
-        var rest = draft
+        var rest = draft, answer = draft.answer
         rest.notes = []
-        slot(session).draft = rest
+        rest.answer = DraftAnswer()
+        if draft.wordless { answer.prompt = nil }
+        let slot = slot(session)
+        slot.draft = rest
+        if slot.answer != answer { slot.answer = answer }
         setReplyNotes(draft.notes, for: session)
     }
 
     func setReplyNotes(_ notes: [ReplyNote], for session: UUID) {
         let slot = slot(session)
         if slot.notes != notes { slot.notes = notes }
+        saveDraftsSoon()
+    }
+
+    private func saveDraftsSoon() {
         draftTimer?.cancel()
         draftTimer = Task { [weak self] in
             try? await Task.sleep(for: Self.draftDelay)
@@ -253,20 +272,24 @@ final class AppSettings {
 private final class ReplyDraftSlot {
     var draft = ComposerDraft()
     var notes: [ReplyNote] = []
+    var answer = DraftAnswer()
 
     init() {}
 
     init(_ saved: SavedDraft) {
         draft.text = saved.text
         notes = saved.notes
+        answer = saved.answer ?? DraftAnswer()
     }
 
     var saved: SavedDraft? {
-        draft.text.allSatisfy(\.isWhitespace) && notes.isEmpty ? nil : SavedDraft(text: draft.text, notes: notes)
+        draft.wordless && notes.isEmpty && answer.picked?.picks.isEmpty != false
+            ? nil : SavedDraft(text: draft.text, notes: notes, answer: answer)
     }
 }
 
 private struct SavedDraft: Codable {
     var text: String
     var notes: [ReplyNote]
+    var answer: DraftAnswer?
 }

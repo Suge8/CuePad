@@ -68,7 +68,7 @@ struct BesideDivider: View {
     }
 
     /// 两块之间那道天的正中，往左让出伸过去的一截
-    private var lead: CGFloat { sizes.origin(index + 1, window: sizes.window) - WideMetrics.gap / 2 - Self.reach + Self.overlap }
+    private var lead: CGFloat { sizes.origin(index + 1) - WideMetrics.gap / 2 - Self.reach + Self.overlap }
 
     #if os(macOS)
     private var directions: HorizontalDirection.Set {

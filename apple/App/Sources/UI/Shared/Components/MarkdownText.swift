@@ -293,10 +293,10 @@ struct RunView: View {
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .scrollClipDisabled(columnBleeds)
                     .modifier(MoreToTheRight(enabled: !columnBleeds))
-                    .opacity(fadeIn)
+                    .opacity(fade)
             }
         case .list(let items):
-            ListRows(items: items).opacity(fadeIn)
+            ListRows(items: items).opacity(fade)
         case .code(let block):
             if case .code(let code) = block.content {
                 MarkdownBlockFrame(block: block) {
@@ -307,12 +307,10 @@ struct RunView: View {
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .background(palette.fill, in: ChatBlock.shape)
                 }
-                .opacity(fadeIn)
+                .opacity(fade)
             }
         }
     }
-
-    private var fadeIn: Double { fade }
 }
 
 private struct ListRows: View {

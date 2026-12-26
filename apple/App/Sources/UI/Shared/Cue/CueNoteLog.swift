@@ -178,7 +178,7 @@ private struct CueNoteLine: View {
 struct NoteName: View {
     let text: String
 
-    var body: some View { FlooredWidth(floor: 80) { Text(verbatim: text).truncationMode(.middle) } }
+    var body: some View { FlooredWidth { Text(verbatim: text).truncationMode(.middle) } }
 }
 
 /// 轨上的一行（动静、Cue 经手的那几处）：图形是轨上的节点，后面一行字，名字（找它的锚）在前、发生了什么在后；行本身在触屏上够一指高。
@@ -220,7 +220,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
             glyph.foregroundStyle(tint ?? palette.ink2).readerHidden(true).noteGlyph()
             columns {
                 words {
-                    title.font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
+                    title.font(Typography.secondaryBold).foregroundStyle(palette.ink).lineLimit(stacks ? 2 : 1)
                     if let detail {
                         let full = cause.map { Text("\($0)  \(detail)") } ?? detail
                         ViewThatFits(in: stacks ? [] : .horizontal) {
@@ -239,7 +239,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
         }
         .frame(minHeight: Rail.row)
         .background(alignment: .leading) { RailStem(rail: rail).stroke(palette.ink3, lineWidth: 1).noteGlyph() }
-        .font(Typography.caption)
+        .font(Typography.meta)
         .contentShape(.rect)
         #if os(macOS)
         .onHover { hovered = $0 }
@@ -301,11 +301,10 @@ struct SkyStamp: View {
         CueNoteRow(rail: rail) {
             Circle().strokeBorder(lineWidth: 1.5).frame(width: Self.ring, height: Self.ring)
         } title: {
-            if let day = ChatTime.day(date) {
-                Text("\(Text(day).emphasis(.bold)) \(Text(ChatTime.time(date)).foregroundStyle(palette.ink3))")
-            } else {
-                Text(ChatTime.time(date)).foregroundStyle(palette.ink3)
+            Group {
+                if let day = ChatTime.day(date) { Text("\(Text(day).emphasis(.bold)) \(ChatTime.time(date))") } else { Text(ChatTime.time(date)) }
             }
+            .font(Typography.secondary)
         }
     }
 

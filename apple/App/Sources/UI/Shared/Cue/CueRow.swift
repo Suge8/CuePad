@@ -94,13 +94,15 @@ struct CueRow: View, Equatable {
         case .result(let message, let task):
             CueSays(message: message, task: task, shots: shots, open: { opened = $0 }, card: true, bar: bar)
         case .notes(let rounds):
-            CueNoteLog(rounds: rounds, settled: settled && !unread, stamp: stamp)
+            CueNoteLog(rounds: rounds, settled: settled && !unread, stamp: stamp).padding(.trailing, besideSteps)
         case .process(_, let touches):
-            CueTrace(touches: touches, stamp: stamp).frame(maxWidth: .infinity, alignment: .leading).onSky()
+            CueTrace(touches: touches, stamp: stamp).frame(maxWidth: .infinity, alignment: .leading).onSky().padding(.trailing, besideSteps)
         }
     }
 
     private var straddlesDot: Bool { margin < CueUnreadDot.room }
+    /// 靠右的时间让开右下角那两步（`ChatSteps`）；手机上对话两侧留的边本来就够
+    private var besideSteps: CGFloat { max(0, FloatingGlyph.reach - margin) }
 }
 
 struct CueEnding: View {

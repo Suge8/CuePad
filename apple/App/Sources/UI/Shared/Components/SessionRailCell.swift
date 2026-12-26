@@ -141,7 +141,11 @@ struct RailWaitCard: View, Equatable {
                     .emphasis(selected ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
                     .font(Typography.railTitle)
                 Spacer(minLength: 0)
-                SessionRailTime(item: first).font(Typography.railNote).fixedSize().opacity(finishing == nil ? 1 : 0)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                    MacOffMark(session: first.session)
+                    SessionRailTime(item: first).font(Typography.railNote).fixedSize()
+                }
+                .opacity(finishing == nil ? 1 : 0)
             }
             askLine(first, project: true)
             ForEach(items.dropFirst()) { item in

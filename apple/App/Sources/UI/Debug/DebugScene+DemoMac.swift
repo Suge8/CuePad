@@ -97,7 +97,13 @@ extension DebugScene {
             case .end:
                 guard let ref = request.target.ref else { break }
                 try await demoRecorder(store, host: host).end(sessionID: ref, confirming: request.coveredEndRequests)
-            case .withdraw, .start, .transcript, .bind, .stop, .retry, .answer, .config, .command:
+            case .answer:
+                guard request.target.ref != "approvals", let session = try await store.sessionState(request.target.ref ?? "") else { break }
+                Task { await running("演示会话答完接着做") {
+                    try await Task.sleep(for: .seconds(1))
+                    try await replay(session, as: .thinking, recorder: demoRecorder(store, host: host, minInterval: .zero))
+                } }
+            case .withdraw, .start, .transcript, .bind, .stop, .retry, .config, .command:
                 break
             }
             return .succeeded

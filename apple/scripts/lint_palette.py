@@ -24,7 +24,7 @@ def side(expr, dark):
 amounts = dict(re.findall(r"var (\w+): Double \{ (.+?) \}", palette))
 theirs = {}
 for name, body in re.findall(r"^    var (\w+): Color \{(.*?)\}$", palette, re.M | re.S):
-    body = " ".join(body.split())
+    body = " ".join(body.split()).removeprefix("return ")
     if m := re.fullmatch(r"dark \? (.+?) : (.+)", body):
         theirs[name] = (side(m[2], False), side(m[1], True))
     elif m := re.search(r"case \(false, false\): (Color\(hex: 0x\w{6}\)).*case \(true, false\): (Color\(hex: 0x\w{6}\))", body):

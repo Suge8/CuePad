@@ -215,13 +215,15 @@ nonisolated extension CueLine {
             }
         }
         if full > 0, b[.zees] > 0.02 {
+            // 小的几只往头顶上飘：右上角放着数与提醒点（底栏、收起 Cue 的钮），往那边飘就压在字上
+            let climb = full < 2 ? CGSize(width: -10, height: 30) : CGSize(width: 18, height: 42)
             for i in 0..<(full < 2 ? 1 : 3) {
                 func zee(_ p: Params) -> (u: Double, size: Double) {
                     let u = fract(p[.zeesPhase] / 4.8 + Double(i) / 3)
                     return (u, (5 + 5 * u) * p[.zees] * (full < 2 ? 1.4 : 1))
                 }
                 let now = zee(p), still = zee(b), grown = now.size / still.size
-                places[.zee(i)] = Placement(position: CGPoint(x: 80 + 18 * now.u, y: 46 - 42 * now.u), scale: CGSize(width: grown, height: grown),
+                places[.zee(i)] = Placement(position: CGPoint(x: 80 + climb.width * now.u, y: 46 - climb.height * now.u), scale: CGSize(width: grown, height: grown),
                                             opacity: min(1, sin(now.u * .pi) * 1.8) * p[.zees])
                 mark("zee\(i)", [.zee(i)], glyphZ(still.size * 1.35), grown: grown)
             }

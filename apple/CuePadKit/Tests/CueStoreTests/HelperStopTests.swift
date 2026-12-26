@@ -127,6 +127,19 @@ import Testing
     #expect(try await store.cueWaiting().isEmpty)
   }
 
+  @Test func 它们的Mac睡着时他把那件点完成_帮手在问的也不再等他() async throws {
+    let (task, _, _) = try await called()
+    try await helperAsks()
+    try await recorder.update(sessionID: "caller", state: .settled)
+    try await store.recordMacPresence(host: "mac") { false }
+    let phone = try CueStore(location: .isolated(fixture.directory), timing: clock.timing, host: nil)
+    #expect(try await phone.cueWaiting().map(\.session.sessionID) == ["helper"])
+    try await phone.setStatus(task, .done)
+    #expect(try await phone.cueWaiting().isEmpty)
+    let row = try #require(try await phone.sessionItems(sessionIDs: ["helper"])["helper"])
+    #expect(SessionShown(row.state).status != .asking, "那一行也不再写等你")
+  }
+
   @Test func 都休眠之后他直接追问帮手_帮手问他时照旧等他() async throws {
     let (task, _, call) = try await called()
     try await helper(.settled, by: call)

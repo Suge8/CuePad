@@ -59,7 +59,7 @@ extension SessionSleepTests {
     clock.advance(.seconds(MacPresence.lifetime / 2))
     _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
     clock.advance(.seconds(MacPresence.lifetime / 2 + 1))
-    #expect(try await store.cueDuty() == nil, "前提：Cue 的 Mac 已过在线期限")
+    #expect(try await store.cueDuty()?.shift == .asleep, "前提：Cue 的 Mac 已过在线期限")
     #expect(try await store.macOnline("mac"), "前提：宿主自己按时续了在线")
     try await eventually("那件事重开进等你") { try await store.card(task)?.status == .inProgress }
   }

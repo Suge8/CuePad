@@ -8,6 +8,8 @@ struct DitherImage: View {
     var fade: CGFloat = 0
     /// 糊开的那一份：不抖成网点，画那片网点糊开以后的颜色
     var hazy = false
+    /// 云面离上沿多远：网点贴着它最实，越往高处越匀（着色器里的 `calm`）。没给的整片都实
+    var clouds: CGFloat?
     var onDraw: () -> Void = {}
     @Environment(\.displayScale) private var scale
     @State private var image: CGImage?
@@ -45,8 +47,11 @@ struct DitherImage: View {
         return DitherGPU.Job(
             asset: asset, width: cells(size.width), height: cells(size.height),
             origin: SIMD2(px(placement.minX), px(placement.minY)), extent: SIMD2(px(placement.width), px(placement.height)),
-            cell: Float(cellPx), fade: px(fade), hazy: hazy)
+            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, hazy: hazy)
     }
+
+    /// 云面以上多高起网点开始匀开、到多高匀到头
+    private static let (low, high): (CGFloat, CGFloat) = (60, 420)
 }
 
 extension Halftone {
@@ -69,11 +74,15 @@ final class DitherGPU {
         let extent: SIMD2<Float>
         let cell: Float
         let fade: Float
+        /// 网点从哪儿起变实、到哪儿全实（设备像素，从上沿数）
+        var calm = crisp
         var hazy = false
+
+        static let crisp = SIMD2<Float>(-2, -1)
     }
 
     private struct Uniforms {
-        var origin, extent, texel: SIMD2<Float>
+        var origin, extent, texel, calm: SIMD2<Float>
         var width, height: UInt32
         var cell, fade: Float
         var hazy: UInt32
@@ -109,7 +118,7 @@ final class DitherGPU {
         let width = Int(job.width), height = Int(job.height)
         let out = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = Uniforms(
-            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)),
+            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm,
             width: job.width, height: job.height, cell: job.cell, fade: job.fade, hazy: job.hazy ? 1 : 0)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
@@ -144,6 +153,7 @@ struct Job {
     float2 origin;   // 图左上角（像素）
     float2 extent;   // 图的宽高（像素）
     float2 texel;    // 原图一个像素在 uv 里的大小
+    float2 calm;     // 网点从哪儿起变实、到哪儿全实（设备像素）
     uint width, height;  // 出图多少格（一格一像素）
     float cell, fade;    // 一格、上沿散开那一截（设备像素）
     uint hazy;           // 出糊开的那一份
@@ -193,7 +203,9 @@ kernel void dither(texture2d<float> src [[texture(0)]], constant Job &j [[buffer
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++)
             c += src.sample(s, uv + float2(x, y) * j.texel * 1.5, level(lod)).rgb;
-    float3 o = floor(tone(c / 9.0) * 3.0 + t) / 3.0;
+    // 高处的点往那一小片的平均亮度收：天的颜色不变，点与点差得少，写在上面的小字不跟点打架
+    float3 seen = tone(c / 9.0), dots = floor(seen * 3.0 + t) / 3.0;
+    float3 o = ink(mix(dotted(seen), light(dots), mix(0.35, 1.0, smoothstep(j.calm.x, j.calm.y, at.y))));
     out[index] = uchar4(uchar3(round(saturate(o) * 255.0)), 255);
 }
 """#

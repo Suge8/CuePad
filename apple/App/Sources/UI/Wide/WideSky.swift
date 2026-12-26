@@ -23,11 +23,11 @@ struct WideSky: View {
                 // 状态栏的字一半压在会话条的雾上、一半压在清的天上，系统只给一种颜色：这一条再蒙一层，两头都够浅（深色外观都够深）
                 LinearGradient(colors: [palette.skyVeil, .clear], startPoint: .init(x: 0.5, y: head / (head + Self.headFade)), endPoint: .bottom).frame(height: head + Self.headFade)
                 #endif
-                if workspace.cue.beat == .away { palette.backdrop }
+                if workspace.cue.asleep { palette.backdrop }
                 ForEach(sizes.widths.indices, id: \.self) { index in
                     SheetShade()
                         .frame(width: sizes.width(index), height: max(0, window.height - head - 2 * sizes.margin))
-                        .offset(x: sizes.origin(index, window: sizes.window), y: head + sizes.margin)
+                        .offset(x: sizes.origin(index), y: head + sizes.margin)
                 }
             }
             .frame(width: window.width, height: window.height, alignment: .topLeading)
@@ -86,7 +86,7 @@ struct WindowSky: View {
     var onDraw: () -> Void = {}
     @Environment(\.palette) private var palette
 
-    /// 图铺多大（一格网点一个像素）；云面在图里离右沿、离下沿多远。跟着图走（`window-sky.py`），换图时对一遍。
+    /// 图铺多大（一格网点一个像素）；云面在图里离右沿、离下沿多远。图照这几个数画（`window-sky.py` 从这里读），改了要重跑它。
     private static let canvas = CGSize(width: 3520, height: 1800)
     private static let cloud = CGPoint(x: 200, y: 120)
 
@@ -99,7 +99,8 @@ struct WindowSky: View {
         let hidden = Self.hidden(of: sky, in: window)
         DitherImage(
             asset: CueSky.period(dark: palette.dark).windowAsset, placement: CGRect(x: -hidden.width, y: -hidden.height, width: sky.width, height: sky.height),
-            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), hazy: hazy, onDraw: onDraw)
+            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), hazy: hazy,
+            clouds: sky.height - hidden.height - Self.cloud.y * scale, onDraw: onDraw)
             .offset(x: sky.minX + hidden.width, y: sky.minY + hidden.height)
             .frame(width: window.width, height: window.height, alignment: .topLeading)
     }

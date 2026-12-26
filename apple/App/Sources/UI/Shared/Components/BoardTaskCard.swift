@@ -36,27 +36,64 @@ struct BoardTaskCard: View {
 
     private func card(_ pulse: BoardPulse, next: TaskNext?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            let hero = column == .done ? item.shot : nil
-            if let hero { BoardShot(shot: hero, group: task.id.uuidString, hero: true, open: { opened = $0 }).padding(.top, TaskMetrics.cardPadding) }
-            let ink = titleInk(resting: pulse.tier == .resting && advancing)
-            BoardCardLayout(
-                advancing: advancing, pulse: pulse, moves: moves, project: project, note: note, session: item.agent?.state, compact: column.light,
-                step: name.step.map { ($0, ink) }
-            ) {
-                if task.isPinned { BoardPin() }
-                title(ink: ink)
-            } facts: {
-                if let steps = item.steps { Text(verbatim: "\(steps.done)/\(steps.total)").foregroundStyle(palette.ink3) }
-                if let finished { Text(verbatim: finished).foregroundStyle(palette.ink3) }
-                #if os(iOS)
-                if column == .todo, let start = next.flatMap({ $0.starts ? $0 : nil }) { TaskNextMark(next: start) }
-                #endif
-            } trailing: {
-                if hero == nil, let shot = item.shot { BoardShot(shot: shot, group: task.id.uuidString, open: { opened = $0 }) }
+            if column == .done, let shot = item.shot { shown(shot, hero: true).padding(.top, TaskMetrics.cardPadding) }
+            VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
+                head(ink: titleInk(resting: pulse.tier == .resting && advancing))
+                if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note, moves: moves) }
+                BoardFoot(glyph: BoardCardMetrics.footGlyph) {
+                    if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
+                    facts(pulse, next: next)
+                }
+                .boardFootHeight(advancing ? BoardCardMetrics.vitals : BoardCardMetrics.foot)
             }
+            .padding(.vertical, advancing ? BoardCardMetrics.pad : BoardCardMetrics.compactPad)
         }
         .boardCard(running: moves && pulse.isRunning)
         .boardRescue(advancing ? item.agent?.state : nil)
+    }
+
+    /// 在跑的标题大一档，说到哪了在它底下单独一块（`BoardNow`）；待办、做完的收紧，那一句跟着标题。
+    private func head(ink: Color) -> some View {
+        HStack(alignment: advancing ? .firstTextBaseline : .top, spacing: Spacing.item) {
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                    if task.isPinned { BoardPin() }
+                    title(ink: ink)
+                }
+                .font(advancing ? Typography.bodyStrong : TaskMetrics.lineFont)
+                if let step = name.step { BoardStep(step, ink: ink) }
+                if !advancing, let note {
+                    Text(verbatim: note).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).readerHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let session = item.agent?.state { AgentMark(session: session, font: TaskMetrics.caption, named: false) }
+            if column != .done, let shot = item.shot { shown(shot) }
+        }
+    }
+
+    private func facts(_ pulse: BoardPulse, next: TaskNext?) -> some View {
+        HStack(spacing: Spacing.item) {
+            Spacer(minLength: 0)
+            if advancing {
+                BoardVitals(pulse: pulse)
+                if let session = item.agent?.state, SessionRescue.of(session) != nil { BoardRescue(session: session, reserves: true).hidden().frame(height: 0) }
+            } else {
+                HStack(spacing: Spacing.glyph) {
+                    if let steps = item.steps { Text(verbatim: "\(steps.done)/\(steps.total)").foregroundStyle(palette.ink3) }
+                    if let finished { Text(verbatim: finished).foregroundStyle(palette.ink3) }
+                    #if os(iOS)
+                    if column == .todo, let next, next.starts { TaskNextMark(next: next) }
+                    #endif
+                }
+                .fixedSize()
+            }
+        }
+        .font(TaskMetrics.caption).lineLimit(1)
+    }
+
+    private func shown(_ shot: CueShown, hero: Bool = false) -> some View {
+        BoardShot(shot: shot, group: task.id.uuidString, hero: hero) { opened = $0 }
     }
 
     private func titleInk(resting: Bool) -> Color {

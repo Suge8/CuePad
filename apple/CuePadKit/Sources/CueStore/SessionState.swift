@@ -7,6 +7,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var bootID: String?
   public internal(set) var runtimeUntil: Date?
   public internal(set) var offlineMac: String?
+  /// 停着，可他不用再管它：正在结束，或手上的事都收尾了、要随任务休眠。读会话那一行时盖上（`CueStore.markLeaving`）。
+  public internal(set) var leaving = false
   /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
   public internal(set) var remoteOffMac: String?
   /// 这一轮是叫它来的那条会话开的（`calledBy`），不是他直接对它说的：由开这一轮的那句话的来源认（`CueStore.runtimeProjection` 盖上）。
@@ -110,8 +112,9 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     state == .known(.error) && capabilities.contains(.retry) && failure?.known?.retries != false
   }
 
+  /// 它停在哪一问上，CuePad 答得了的才有。它的 Mac 睡着时仍是这一问：回答先写好，等它醒来再发。
   public var answerableQuestion: Question? {
-    guard runtimeState == .known(.waitingForUser), let question, question.isAnswerable else { return nil }
+    guard state == .known(.waitingForUser), let question, question.isAnswerable else { return nil }
     return question
   }
 
@@ -126,6 +129,9 @@ public struct SessionState: Identifiable, Equatable, Sendable {
 
   /// 替叫它来的那条做完的一轮：回答归那一条，不推、不提醒，也不算他的新回复。停下来问他、出错、被打断照常报给他。
   var settledForCaller: Bool { servesCaller && state == .known(.settled) }
+
+  /// 停着，最近一轮一句话也没说（刚开工就被叫停）。
+  public var saidNothing: Bool { state == .known(.settled) && answered && lastReply?.isEmpty == true }
 
   public func answered(since requestedAt: Date) -> Bool {
     guard let turnStartedAt else { return false }

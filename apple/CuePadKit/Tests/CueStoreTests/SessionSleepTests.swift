@@ -163,9 +163,26 @@ import Testing
     }
     #expect(try await ends("x").isEmpty, "\(running.rawValue) 中不请休眠（bridge.end 会当场停掉这一轮）")
     #expect(try await store.tasks(.todo, .inProgress).flatMap(\.tasks).allSatisfy { $0.piSessionID != "x" }, "也不补一件空任务顶上")
+    await #expect(throws: CueStoreError.sessionInUse("修登录"), "Cue 也收不掉在干活的") { try await store.endIdleSession("x") }
 
     try await recorder.update(sessionID: "x", state: .settled)
     #expect(try await ends("x").count == 1, "这一轮干完，随任务休眠")
+  }
+
+  @Test func 事做完了还停在Cue答的一问上_Cue能收掉_刚答完还在路上时不收() async throws {
+    _ = try await store.updateCueProfile { ($0.hostID, $0.enabledAt) = ("mac", .now) }
+    let recorder = try await store.runtimeRecorder(on: "mac")
+    for id in ["x", "y"] {
+      let task = try await store.createTask(id)
+      try await recorder.update(sessionID: id, state: .settled, title: id, hosted: true)
+      try await store.bindSession(id, to: task.id)
+      try await store.setTier(.full, of: id)
+      try await recorder.update(sessionID: id, state: .waitingForUser, question: Question(promptID: id, kind: .confirm, text: "推吗？"))
+      try await store.setStatus(task.id, .done)
+    }
+    _ = try await store.speak("是", to: "y", host: "mac", answering: "y", cue: true)
+    await #expect(throws: CueStoreError.sessionInUse("y")) { try await store.endIdleSession("y") }
+    #expect(try await store.endIdleSession("x") != nil)
   }
 
   @Test func Cue把做完的事的会话留给他回_重开那件事() async throws {

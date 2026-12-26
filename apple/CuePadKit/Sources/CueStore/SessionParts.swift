@@ -45,6 +45,15 @@ public struct Question: Sendable, Equatable, StoredJSON {
 
   public var acceptsText: Bool { kind == .known(.text) || (kind == .known(.select) && allowsOther) }
 
+  /// 点一下就答得出的那几个答案；要写字答的没有。
+  public var choices: [AnswerValue] {
+    switch kind.known {
+    case .confirm: [.confirmed(false), .confirmed(true)]
+    case .select: options.map(AnswerValue.option)
+    case .text, nil: []
+    }
+  }
+
   public init?(stored: String) {
     guard let value = JSONColumn.decode(Self.self, from: stored) else { return nil }
     self = value

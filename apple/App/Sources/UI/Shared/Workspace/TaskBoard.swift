@@ -142,6 +142,16 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
+    /// 等你的那几件里有回答此刻发不出去的（它的 Mac 没开）：写在"几件等你"旁边，一处说清是哪台、什么时候能发，各张卡上只留一个记号（`MacOffMark`）。
+    func unreachable(at moment: Speech.Moment) -> Dotted? {
+        var macs: [MacUnreachable] = []
+        for ask in held.flatMap(\.asks) {
+            if let mac = MacUnreachable(ask.session, at: moment), !macs.contains(mac) { macs.append(mac) }
+        }
+        guard let first = macs.first else { return nil }
+        return Dotted(macs.map(\.title).formatted(.list(type: .and)), first.next)
+    }
+
     /// 总览的大数说哪一列（`BoardOverview`）：最该看的在前，它空着才轮到下一个。
     var lead: Column? { [.waiting, .advancing, .todo, .done].first { count($0) > 0 } }
 
