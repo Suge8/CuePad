@@ -60,20 +60,18 @@ public struct SessionListItem: Identifiable, Sendable, Equatable {
   public var project: Project?
   public var delivery: DeliveryRequest?
   public var rename: DeliveryRequest?
-  public var answer: DeliveryRequest?
   public var unsettled: [DeliveryRequest]
   public var task: SessionTask?
   public var id: UUID { state.id }
 
   public init(
-    state: SessionState, project: Project? = nil, delivery: DeliveryRequest? = nil, rename: DeliveryRequest? = nil, answer: DeliveryRequest? = nil,
+    state: SessionState, project: Project? = nil, delivery: DeliveryRequest? = nil, rename: DeliveryRequest? = nil,
     unsettled: [DeliveryRequest] = [], task: SessionTask? = nil
   ) {
     self.state = state
     self.project = project
     self.delivery = delivery
     self.rename = rename
-    self.answer = answer
     self.unsettled = unsettled
     self.task = task
   }

@@ -95,7 +95,6 @@ extension CueStore {
     let projects = Dictionary(uniqueKeysWithValues: try self.projects().map { ($0.id, $0) })
     let deliveries = try latestDeliveries(to: ids)
     let renames = try latestRenames(to: ids)
-    let answers = try latestDeliveries(to: ids, modes: [.answer])
     let unsettled = try unsettledTalk(to: ids)
     let owners = try sessionOwners(ids), helpers = Dictionary(uniqueKeysWithValues: states.map { ($0.sessionID, $0.helperName) })
     let tasks = Dictionary(uniqueKeysWithValues: owners.map { id, owner in
@@ -106,7 +105,7 @@ extension CueStore {
     return states.map {
       SessionListItem(
         state: $0, project: $0.projectID.flatMap { projects[$0] }, delivery: deliveries[$0.sessionID], rename: renames[$0.sessionID],
-        answer: answers[$0.sessionID], unsettled: unsettled[$0.sessionID] ?? [], task: tasks[$0.sessionID])
+        unsettled: unsettled[$0.sessionID] ?? [], task: tasks[$0.sessionID])
     }
   }
 
@@ -186,11 +185,11 @@ extension CueStore {
     return Dictionary(grouping: requests) { $0.target.ref ?? "" }
   }
 
-  func latestDeliveries(to sessionIDs: [String], modes: Set<DeliveryMode> = DeliveryMode.toSession) throws -> [String: DeliveryRequest] {
+  func latestDeliveries(to sessionIDs: [String]) throws -> [String: DeliveryRequest] {
     guard !sessionIDs.isEmpty else { return [:] }
     let requests = try select(
       DeliveryRequest.self,
-      where: "targetKind = '\(SendTargetKind.piSession.rawValue)' AND mode IN (\(sqlList(modes))) AND targetRef IN (SELECT value FROM json_each(?))",
+      where: "targetKind = '\(SendTargetKind.piSession.rawValue)' AND mode IN (\(sqlList(DeliveryMode.toSession))) AND targetRef IN (SELECT value FROM json_each(?))",
       [JSONColumn.encode(sessionIDs)], orderBy: "createdAt DESC, rowid DESC")
     var latest: [String: DeliveryRequest] = [:]
     for request in requests {

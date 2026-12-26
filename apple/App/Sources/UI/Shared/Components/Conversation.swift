@@ -335,24 +335,3 @@ extension View {
         }
     }
 }
-
-
-struct QuestionDock: View {
-    let session: SessionState
-    /// 这一页最近答掉的那一问（`WaitAnswer`）：页（`SessionDock`）记着，一轮做完、他自己说了话就清掉
-    @Binding var answered: String?
-    /// 卡上选好、还没发出的（`SessionDock.picks`）
-    let picks: [String]
-    let pick: (Question, [String]) -> Void
-    let submit: () -> Void
-
-    var body: some View {
-        DockedCard(session.state == .known(.waitingForUser) ? session : nil, gap: 0) { asked in
-            if let question = asked.answerableQuestion {
-                WaitAnswer(session: asked, question: question, answered: $answered, picks: Binding(get: { picks }, set: { pick(question, $0) }), submit: submit).id(question.promptID)
-            } else {
-                ScrollCap { ScrollView { AskHeading(text: asked.question?.displayText ?? asked.detail ?? "") }.scrollBounceBehavior(.basedOnSize) }
-            }
-        }
-    }
-}

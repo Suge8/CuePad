@@ -13,7 +13,6 @@ final class SessionFeed {
     private(set) var recorded: [String: SessionState] = [:]
     private(set) var talks: [String: SessionTalk] = [:]
     private(set) var renames: [String: DeliveryRequest] = [:]
-    private(set) var answers: [String: DeliveryRequest] = [:]
     private(set) var undelivered: [String: Int] = [:]
     private(set) var tasks: [String: SessionTask] = [:]
     private(set) var handoffs: [String: CueHandoff] = [:]
@@ -54,11 +53,6 @@ final class SessionFeed {
         seen = start.value.relays.latest
         cueFeed.restart(start.value.cueRead, version: start.version)
         apply(start.value, at: moment)
-    }
-
-    func answer(to session: SessionState) -> DeliveryRequest? {
-        guard let promptID = session.answerableQuestion?.promptID, let request = answers[session.sessionID], request.answer?.promptID == promptID else { return nil }
-        return request
     }
 
     func relays(session: String) -> Bool { flight?.ends.contains { $0.session == session } == true }
@@ -127,7 +121,6 @@ final class SessionFeed {
         set(\.recorded, Dictionary(live.map { ($0.state.sessionID, $0.state) }) { first, _ in first })
         set(\.talks, Dictionary(current.map { ($0.state.sessionID, $0.talk) }) { first, _ in first })
         set(\.renames, Dictionary(current.compactMap { item in item.rename.map { (item.state.sessionID, $0) } }) { first, _ in first })
-        set(\.answers, Dictionary(current.compactMap { item in item.answer.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.undelivered, SessionListItem.undelivered(live, at: moment))
         set(\.tasks, Dictionary(live.compactMap { item in item.task.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.handoffs, page.handoffs)

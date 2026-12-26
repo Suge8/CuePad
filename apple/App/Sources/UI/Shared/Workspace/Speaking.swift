@@ -19,9 +19,11 @@ extension Workspace {
     }
 
     /// 他看着的那一问，连同在卡上选好的（`picks`）；会话问的已经换了，这句不发、退回框里，仍算答那一问的（`DraftAnswer`），回复框自己看得出对不上。
-    struct Answering {
+    struct Answering: Equatable {
         let question: Question
         var picks: [String] = []
+        /// 点了选项就答的：框里写着的字不带，问的已经换了就作罢、不写进框里（他点的是当时那一问的钮）
+        var tapped = false
     }
 
     @discardableResult
@@ -41,7 +43,7 @@ extension Workspace {
     /// 只带选好的与写给这一问的字（`ComposerDraft.speaks`），别的都留在框里。
     @discardableResult
     func answer(_ session: SessionAddress, _ answering: Answering, from box: Binding<ComposerDraft>) -> Task<Void, Never> {
-        let worded = box.wrappedValue.speaks(to: answering.question)
+        let worded = !answering.tapped && box.wrappedValue.speaks(to: answering.question)
         return speak(to: .session(session, mode: .send), from: box, keeping: { draft in
             var kept = draft
             kept.answer.picked = nil
@@ -96,7 +98,7 @@ extension Workspace {
     ) -> Task<Void, Never> {
         let services = services
         if listener == .cue { cue.spokenTo() }
-        if listener.says { launching.begin(id, to: listener.orderKey) }
+        if listener.says { launching.begin(id, to: listener.orderKey, answering: answering) }
         return services.sendOrder.enqueue(listener.orderKey) { [self] in
             let (sent, body) = await taking()
             do {
@@ -106,9 +108,10 @@ extension Workspace {
                 await services.alerts?.askForReply()
                 #endif
             } catch {
-                restore(sent)
+                let moved = if case CueStoreError.questionChanged = error { answering != nil } else { false }
+                if !(moved && answering?.tapped == true) { restore(sent) }
                 launching.release(id)
-                if case CueStoreError.questionChanged = error, answering != nil {} else { fail(error) }
+                if !moved { fail(error) }
             }
         }
     }

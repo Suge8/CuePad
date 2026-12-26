@@ -36,6 +36,7 @@ struct DockedCard<Item: Equatable, Card: View>: View {
     let item: Item?
     let gap: CGFloat
     @ViewBuilder let card: (Item) -> Card
+    /// 摆着的这一张：摆上时就记下。撤走时才记的话中间有一遍排版没有它，高度先归零再弹回，纸跟着猛地长高一截
     @State private var last: Item?
     @State private var level: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -55,20 +56,20 @@ struct DockedCard<Item: Equatable, Card: View>: View {
                     .modifier(RiseBehind(shown: reduceMotion ? (item == nil ? 0 : 1) : level, floats: reduceMotion))
             }
         }
-        .onChange(of: item) { old, new in
-            if new == nil, let old { leave(old) } else if old == nil, new != nil { arrive() }
+        .onChange(of: item, initial: true) {
+            if let item { arrive(item) } else if last != nil { leave() }
         }
     }
 
-    private func arrive() {
-        last = nil
+    private func arrive(_ item: Item) {
+        last = item
+        guard level < 1 else { return }
         withAnimation(Motion.fading(Motion.glide, reduceMotion: reduceMotion)) { level = 1 }
     }
 
-    private func leave(_ old: Item) {
-        last = old
+    private func leave() {
         withAnimation(Motion.fading(Motion.glide, reduceMotion: reduceMotion), completionCriteria: .removed) { level = 0 } completion: {
-            if item == nil { last = nil }
+            if level == 0 { last = nil }
         }
     }
 }
