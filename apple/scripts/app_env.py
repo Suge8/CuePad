@@ -1,8 +1,10 @@
 """调试实例的路径、时限与隔离环境（app.py 的规则 1：isolated_env 是唯一一份）。"""
 import contextlib
+import glob
 import hashlib
 import os
 import re
+import shutil
 import sys
 import tempfile
 
@@ -57,8 +59,17 @@ def disclaimed(argv):
 
 
 def run_library(platform):
-    """xc.sh run 的库目录：CUEPAD_SHOT_LIBRARY 给的（如 xc.sh real copy 拷的真实库副本），没给用本检出这个平台的默认库。"""
-    return os.environ.get("CUEPAD_SHOT_LIBRARY") or default_library(platform)
+    """xc.sh run 的库目录：CUEPAD_SHOT_LIBRARY 给的照用（要接着上次的库、开 xc.sh real copy 拷的真实库副本）；没给同拍图，每次新建一份空库。
+    沿用同一份时，第一次启动被掐断留下的半份库让之后每次都起不来。实例比 xc.sh 活得久，这份留到本检出下次 run 这个平台时删。"""
+    given = os.environ.get("CUEPAD_SHOT_LIBRARY")
+    if given:
+        return given
+    prefix = f"library-run-{platform}-"
+    for last in glob.glob(f"{APPLE}/.derived/{prefix}*"):
+        shutil.rmtree(last, ignore_errors=True)
+    library = tempfile.mkdtemp(prefix=prefix, dir=f"{APPLE}/.derived")
+    print(f"资料库在 {library}", file=sys.stderr)
+    return library
 
 
 @contextlib.contextmanager
@@ -74,29 +85,16 @@ def shot_library():
         yield library
 
 
-def default_library(platform):
-    return f"{APPLE}/.derived/library" + ("" if platform == "mac" else f"-{platform}")
-
-
-def library_env(library):
-    """App 认的库目录变量。本检出的默认库是一次性的、跨次沿用：结构早于 App 能开的最老版本时 App 丢掉重建（DebugHooks.discardOlderLibrary）；
-    别的库（CUEPAD_SHOT_LIBRARY 给的、脚本自带的）太旧照常报错，不动。"""
-    library = os.path.realpath(library)
-    disposable = library in {os.path.realpath(default_library(p)) for p in ("mac", "ios", "ipad")}
-    return {"CUEPAD_LIBRARY_DIR": library, **({"CUEPAD_LIBRARY_DISPOSABLE": "1"} if disposable else {})}
-
-
 def isolated_env(library, sockets=SOCKETS):
     library = os.path.realpath(library)
     if library == REAL_LIBRARY or library.startswith(REAL_LIBRARY + "/"):
         die(f"{library} 是真实资料库：本机构建一打开就升级结构、改写并同步出去。用它的副本（xc.sh real）")
     agents = f"{library}/agents"
     # 锁的内部变量不带进实例：实例里的 Agent 再调 xc.sh 要照常进锁
-    # 一次性库的标记也不带：实例里的 Agent 起的实例用别的库时，只按那个库自己算（library_env）
     inherited = {k: v for k, v in os.environ.items()
-                 if k not in ("CUEPAD_SIM", "CUEPAD_LEASE", "CUEPAD_FAKE_HOME", "CUEPAD_INSERT_LIBRARIES", "CUEPAD_LIBRARY_DISPOSABLE")}
+                 if k not in ("CUEPAD_SIM", "CUEPAD_LEASE", "CUEPAD_FAKE_HOME", "CUEPAD_INSERT_LIBRARIES")}
     # agy 问额度时在后台升级自己：新的隔离目录里没有上次检查的记录，每次都会换掉真实的 ~/.local/bin/agy。只认小写的 true（1.5.22 实测；1.6.1 上 1 不认）
-    env = dict(inherited, **library_env(library), CUEPAD_PI_SOCKET_DIR=sockets, AGY_CLI_DISABLE_AUTO_UPDATE="true")
+    env = dict(inherited, CUEPAD_LIBRARY_DIR=library, CUEPAD_PI_SOCKET_DIR=sockets, AGY_CLI_DISABLE_AUTO_UPDATE="true")
     fake_home = os.environ.get("CUEPAD_FAKE_HOME")
     if fake_home:
         # 各家配置、~/.local/bin、~/CuePad 落在假家目录的缺省位置；连接目录照样另起，不抢正式版的
