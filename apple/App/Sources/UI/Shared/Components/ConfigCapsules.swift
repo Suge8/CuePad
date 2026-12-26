@@ -64,11 +64,10 @@ struct ModelBadge: View {
 struct Breathing: ViewModifier {
     let active: Bool
     @Environment(\.palette) private var palette
-    @LoopsPlay private var breathes
 
     func body(content: Content) -> some View {
         content.overlay {
-            if active, breathes { LoopLayer(kind: .pulse, color: palette.fill).mask { content }.allowsHitTesting(false) }
+            if active, Motion.loops { LoopLayer(kind: .pulse, color: palette.fill).mask { content }.allowsHitTesting(false) }
         }
     }
 }

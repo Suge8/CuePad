@@ -198,10 +198,9 @@ private struct Rise: ViewModifier {
 
 struct Shimmer: ViewModifier {
     @Environment(\.palette) private var palette
-    @LoopsPlay private var sweeps
 
     func body(content: Content) -> some View {
-        if sweeps {
+        if Motion.loops {
             content
                 .foregroundStyle(palette.ink3)
                 .overlay { LoopLayer(kind: .sheen, color: palette.ink).mask { content } }

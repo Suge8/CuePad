@@ -28,27 +28,22 @@ struct CueTitle: View {
     static let band: CGFloat = 64
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: PlateStyle.column.height / 2), holding = workspace.cue.face == .hold && !open
+        let holding = workspace.cue.face == .hold && !open
         VStack(spacing: 0) {
-            Button { toggle() } label: {
-                CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false).frame(width: Self.width).yieldsToHold(holding)
-                    .pressFace(shape)
-            }
-            .buttonStyle(PressStyle(.button))
-            .allowsHitTesting(!open)
-            .help(open ? "" : "换模型，看它刚记下的，去记忆、定时与设置")
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityHint(open ? "收起" : "换模型，看它刚记下的，去记忆与设置")
+            opener { CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false) }.allowsHitTesting(!open)
             if open {
                 CueNowPanel(brain: brain, close: { toggle(to: false) }).transition(.opacity)
             }
         }
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
-        .clipShape(shape)
-        .glass(in: shape, ink: holding ? .bare : .frosted)
+        .clipShape(Self.shape)
+        // 举着时名牌连玻璃一起透明，让给那一句；不换成没有玻璃的一档：平台的玻璃每换一次面都要拆掉、重建一块
+        .glass(in: Self.shape, ink: .frosted)
+        .turns(!holding)
+        .overlay(alignment: .top) { opener { CueHoldTitle().frame(height: PlateStyle.column.height) }.turns(holding) }
         .grownInPlace(isPresented: $open) { toggle(to: false) }
-        .animation(Motion.fade, value: holding)
+        .animation(workspace.cue.turning, value: workspace.cue.face)
         .overlay(alignment: .topTrailing) {
             if !open {
                 Button("收起右栏", icon: .rightColumn) { workspace.hideCue(fits: fits) }
@@ -71,6 +66,14 @@ struct CueTitle: View {
         .debugExposesCuePanel { toggle() }
     }
 
+    private func opener(@ViewBuilder _ label: () -> some View) -> some View {
+        Button { toggle() } label: { label().frame(width: Self.width).pressFace(Self.shape) }
+            .buttonStyle(PressStyle(.button))
+            .help(open ? "" : "换模型，看它刚记下的，去记忆、定时与设置")
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint(open ? "收起" : "换模型，看它刚记下的，去记忆与设置")
+    }
+
     private func toggle(to value: Bool? = nil) {
         let next = value ?? !open
         guard next != open else { return }
@@ -80,6 +83,7 @@ struct CueTitle: View {
     /// Mac 的按钮按标签的理想宽排，不把给的宽传下去，所以给定宽：离板的两边与上沿同样一小圈（板里再留整道页边的话，右栏里第四项数字放不下）。
     private static let width = WideMetrics.cue - 2 * CuePanel.float - 2 * Spacing.item
     private static let fold = ControlMetrics.height
+    private static let shape = RoundedRectangle(cornerRadius: PlateStyle.column.height / 2)
 }
 
 #endif

@@ -94,6 +94,7 @@ private struct CueDeck: View {
     let held: [TaskBoard.Held]
     /// 一张最多多高
     let most: CGFloat
+    @Environment(Workspace.self) private var workspace
     @State private var front = 0
 
     /// 后面那几张最多一共露出的下沿，与此刻露出的
@@ -102,6 +103,14 @@ private struct CueDeck: View {
     private static let widest: CGFloat = 440
 
     var body: some View {
+        ScrollViewReader { deck in
+            cards
+                // 上回翻到了后面几张：每次举起来都从先等你的那件看起
+                .onChange(of: workspace.cue.face) { _, face in if face == .hold, front > 0, let first = held.first?.id { deck.scrollTo(first) } }
+        }
+    }
+
+    private var cards: some View {
         ScrollView(.horizontal) {
             DeckRow(front: front, most: most) {
                 ForEach(Array(held.enumerated()), id: \.element.id) { index, item in
@@ -175,15 +184,17 @@ extension View {
     func stacked(_ part: DeckPart) -> some View { visualEffect { effect, proxy in part.stacked(effect, proxy) } }
 }
 
+#if os(iOS)
 extension View {
-    /// 举着时名牌让给一句"几件等你"，直接写在天上：Cue 本人就站在底下，页头不再画它的头像。
+    /// 举着时名牌让给一句"几件等你"，直接写在天上：Cue 本人就站在底下，页头不再画它的头像。写在页头那颗按钮的标签里。
     func yieldsToHold(_ holding: Bool) -> some View {
-        opacity(holding ? 0 : 1).readerHidden(holding)
-            .overlay { if holding { CueHoldTitle().transition(.opacity) } }
+        turnFade(!holding).accessibilityHidden(holding) // 合并在按钮的名字里
+            .overlay { CueHoldTitle().turnFade(holding).accessibilityHidden(!holding) } // 合并在按钮的名字里
     }
 }
+#endif
 
-private struct CueHoldTitle: View {
+struct CueHoldTitle: View {
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
 

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 用 Core Animation 而不是 SwiftUI 的 repeatForever 或符号动效：后两者每帧都在 App 进程里重算，
 /// 列表里有几个在工作的会话时，静止不动也要占约 9% CPU；CA 的动画交给渲染服务，App 进程不参与，离屏不画。
-/// 放不放只看 `LoopsPlay`，不放时调用方换静止的样子。
+/// 许不许放看 `Motion.loops`，不许时调用方换静止的样子；页藏起时自己停（`LoopHost`）。
 struct LoopLayer {
     enum Kind: Equatable {
         case orbit
@@ -20,44 +20,9 @@ struct LoopLayer {
     let kind: Kind
     let color: Color
 
-    final class Host: LoopHostBase {
+    final class Host: LoopHost {
         private(set) var kind: Kind?
         private var color: CGColor?
-
-        #if os(iOS)
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            layoutLoop()
-        }
-
-        private var root: CALayer { layer }
-        private var displayScale: CGFloat { traitCollection.displayScale }
-        #else
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            wantsLayer = true
-        }
-
-        /// 层的坐标与 iOS 一样 y 朝下：路径、位移、转角两端同一套，不再各处分平台翻（`contents` 的位图不随之颠倒）。
-        override var isFlipped: Bool { true }
-
-        override func layout() {
-            super.layout()
-            layoutLoop()
-        }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        private var root: CALayer { layer! }
-        private var displayScale: CGFloat { window?.backingScaleFactor ?? 2 }
-        #endif
-
-        required init?(coder: NSCoder) { fatalError() }
 
         func show(_ kind: Kind, color: CGColor?) {
             guard kind != self.kind || color != self.color else { return }
@@ -69,10 +34,10 @@ struct LoopLayer {
                 root.addSublayer(Self.make(kind))
             }
             self.color = color
-            layoutLoop()
+            place()
         }
 
-        private func layoutLoop() {
+        override func place() {
             guard let loop = root.sublayers?.first, let kind else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -194,26 +159,81 @@ extension CAKeyframeAnimation {
 }
 
 #if os(iOS)
-typealias LoopHostBase = UIView
 extension LoopLayer: UIViewRepresentable {
-    func makeUIView(context: Context) -> Host { Host(frame: .zero) }
+    func makeUIView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
     func updateUIView(_ host: Host, context: Context) { host.show(kind, color: color.resolve(in: context.environment).cgColor) }
 }
 #else
-typealias LoopHostBase = NSView
 extension LoopLayer: NSViewRepresentable {
-    func makeNSView(context: Context) -> Host { Host(frame: .zero) }
+    func makeNSView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
     func updateNSView(_ host: Host, context: Context) { host.show(kind, color: color.resolve(in: context.environment).cgColor) }
 }
 #endif
 
-/// 常驻循环动效（`LoopLayer`）此刻放不放，全 App 只这一条：减弱动态效果、省电模式、页不在前台（`pageActive`）时不放。
-/// 不看 `scenePhase`：Mac 的窗口由 AppKit 托管、没有 SwiftUI 场景，它一直不是 active，看它的动效在 Mac 上永远不动；
-/// 也不看窗口有没有焦点：人在别的 App 里瞟一眼，在做事的就该在动。出屏、iOS 进后台的层渲染服务本来不画。
+/// 由渲染服务放的那几种动画共用的底座：不接点按，坐标两端都 y 朝下（路径、位移、转角同一套；`contents` 的位图不随之颠倒），排版定下来就摆（`place`）。
+/// 给了 `activity` 的，那一页藏起时整层停表、露出来接着走。由它自己听，不经界面更新：平台视图每更新一次，所在那张卡里的字都跟着重量一遍，
+/// 一次换页页上十几颗小动画就是一千多万条指令。也不能靠"藏着系统就不画"：外层透明、隐藏时渲染服务照样在算（macOS 27.3 实测），停表才不算。
+class LoopHost: PlatformView {
+    private let activity: PageActivity?
+
+    init(in activity: PageActivity?) {
+        self.activity = activity
+        super.init(frame: .zero)
+        #if os(iOS)
+        isUserInteractionEnabled = false
+        #else
+        wantsLayer = true
+        #endif
+        follow()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func place() {}
+
+    private func follow() {
+        guard let activity else { return }
+        let shown = withObservationTracking { activity.active } onChange: { [weak self] in Task { @MainActor [weak self] in self?.follow() } }
+        root.speed = shown ? 1 : 0
+    }
+
+    #if os(iOS)
+    final var root: CALayer { layer }
+    final var displayScale: CGFloat { traitCollection.displayScale }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        place()
+    }
+    #else
+    final var root: CALayer { layer! }
+    final var displayScale: CGFloat { window?.backingScaleFactor ?? 2 }
+
+    final func setNeedsLayout() { needsLayout = true }
+
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        super.layout()
+        place()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    #endif
+}
+
+extension Motion {
+    /// 常驻循环此刻许不许放，全 App 只这一条：减弱动态效果、省电模式时不放。
+    /// 不看 `scenePhase`：Mac 的窗口由 AppKit 托管、没有 SwiftUI 场景，它一直不是 active，看它的动效在 Mac 上永远不动；
+    /// 也不看窗口有没有焦点：人在别的 App 里瞟一眼，在做事的就该在动。
+    @MainActor static var loops: Bool { !reduced && !LowPowerMode.shared.isOn }
+}
+
+/// 在 App 进程里逐帧画的（角色、出字、思考条）放不放：许放（`Motion.loops`），且页在前台。交给渲染服务的只看 `Motion.loops`，页藏起时自己停（`LoopHost`）。
 @propertyWrapper struct LoopsPlay: DynamicProperty {
     @PageActive private var pageActive
 
-    var wrappedValue: Bool { pageActive && !Motion.reduced && !LowPowerMode.shared.isOn }
+    var wrappedValue: Bool { pageActive && Motion.loops }
 }
 
 @Observable private final class LowPowerMode {

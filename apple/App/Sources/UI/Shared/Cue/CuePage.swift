@@ -162,35 +162,33 @@ private struct CueFaces<Hold: View, Talk: View>: View {
     @ViewBuilder let hold: Hold
     @ViewBuilder let talk: Talk
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
 
     var body: some View {
         let cue = workspace.cue
         ZStack {
-            if cue.face == .hold || workspace.prewarmed {
-                ScrollViewReader { deck in
-                    side(hold, shown: cue.face == .hold, away: Self.turn)
-                        // 上回翻到了后面几张：每次举起来都从先等你的那件看起
-                        .onChange(of: cue.face) { _, face in if face == .hold, let first = services.sessionFeed.board.held.first?.id { deck.scrollTo(first) } }
-                }
-            }
-            if cue.face == .talk || workspace.prewarmed { side(talk, shown: cue.face == .talk, away: -Self.turn) }
+            if cue.face == .hold || workspace.prewarmed { side(hold, .hold, away: Self.turn) }
+            if cue.face == .talk || workspace.prewarmed { side(talk, .talk, away: -Self.turn) }
         }
-        // 不在看时备着下一次来看的那面（`CueWatch.face`），当场换好
-        .animation(cue.visiting ? Motion.travel ?? Motion.fade : nil, value: cue.face)
+        .animation(cue.turning, value: cue.face)
         .sensoryFeedback(.impact(weight: .light), trigger: cue.face) { _, _ in cue.visiting }
     }
 
     /// 两面一上一下：对话从上面下来，举着的往下让（反过来一样）。走一小截、连淡带挪，不整屏滑过去：底下是同一片天。
-    private func side(_ face: some View, shown: Bool, away: CGFloat) -> some View {
-        face.pageActive(shown)
+    /// 藏着的那面不另关点按（`allowsHitTesting`）：那要逐颗钮通知一遍。露着的铺满整块、摆在上层，点不到下面的。
+    private func side(_ content: some View, _ face: CueFace, away: CGFloat) -> some View {
+        let cue = workspace.cue, shown = cue.face == face
+        return content.pageActive { cue.face == face }
             .modifier(DrawnAt(y: shown || Motion.reduced ? 0 : away).ignoredByLayout())
-            .opacity(shown ? 1 : 0)
-            .allowsHitTesting(shown)
-            .readerHidden(!shown)
+            .turns(shown)
+            .zIndex(shown ? 1 : 0)
     }
 
     private static var turn: CGFloat { 120 }
+}
+
+extension CueWatch {
+    /// 换面走的那条，两面与页头同一条。不在看时备着下一次来看的那面（`face`），当场换好
+    var turning: Animation? { visiting ? Motion.travel ?? Motion.fade : nil }
 }
 
 /// 位移只在画的时候加，里面的排版不知道自己挪了。两面都是滚动区：用 `offset` 真挪时，每一帧它们都重算自己的安全边距，Mac 还重算窗口哪里能拖，

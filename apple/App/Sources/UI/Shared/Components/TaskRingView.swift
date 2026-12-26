@@ -8,7 +8,6 @@ struct TaskRingView: View {
     var steps: TaskProgress?
     var running = false
     @Environment(\.palette) private var palette
-    @LoopsPlay private var sweeps
 
     private var finished: Bool { done || status == .done }
 
@@ -30,7 +29,7 @@ struct TaskRingView: View {
         let line = max(1.4, size * 0.095)
         return ZStack {
             if status == .inProgress, running {
-                if sweeps { LoopLayer(kind: .orbit, color: palette.signature) } else { Circle().stroke(palette.signature, lineWidth: line) }
+                if Motion.loops { LoopLayer(kind: .orbit, color: palette.signature) } else { Circle().stroke(palette.signature, lineWidth: line) }
             } else if status == .inProgress {
                 Circle().stroke(palette.ink, lineWidth: line)
                 HalfDisc().fill(palette.ink).padding(line * 1.6)
@@ -52,8 +51,8 @@ struct TaskRingView: View {
                 let arc = Circle().trim(from: Double(index) / Double(count) + gap / 2, to: Double(index + 1) / Double(count) - gap / 2)
                     .stroke(style: StrokeStyle(lineWidth: line, lineCap: rounded ? .round : .butt))
                 if index == steps.done, running {
-                    arc.foregroundStyle(sweeps ? palette.selection : palette.signature)
-                        .overlay { if sweeps { LoopLayer(kind: .sheen, color: palette.signature).mask { arc } } }
+                    arc.foregroundStyle(Motion.loops ? palette.selection : palette.signature)
+                        .overlay { if Motion.loops { LoopLayer(kind: .sheen, color: palette.signature).mask { arc } } }
                 } else {
                     arc.foregroundStyle(index < steps.done ? palette.ink : palette.track)
                 }
