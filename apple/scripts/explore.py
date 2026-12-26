@@ -3,12 +3,13 @@
 App 里的看守（MainThreadWatch：主线程一轮事件循环超过 1 秒）在库目录的 Diagnostics 写下 freeze 那份时，停手、连取三次进程的样本与一张截图。
 每 LOOK_EVERY 步停一下、等动效走完截一张，交给没看过过程的模型判画面坏没坏（critic.py 的 broken）：要滑一下、点进去再回来才露出来的画错，摆好的单张截图拍不到。
 用法：xc.sh explore [种子=1] [秒=600] [-- 启动参数…]（默认 -CuePadDemo YES -CuePadLongChat YES）
-  种子写成一份记录（apple/.derived/explore/<种子>.log）的路径时照它回放：同样的起点、动作与间隔，启动参数要给一样的。改完拿它再走一遍。
+  种子写成一份记录（apple/.derived/explore/<种子>.log）的路径时照它回放：同样的起点与动作，间隔不短于当时，启动参数要给一样的。
+  点在转场半途的那几步看时机，机器一忙就走岔；走岔了照记录的最后几步手动复现（xc.sh run 加 axe），多半不用整条。
   一个种子跑 SEED_SECONDS 秒，没卡住换下一个种子（种子 +1），直到总时长。每个种子都重起实例、用一份新建的空库（CUEPAD_SHOT_LIBRARY 给的照用）：
   接着上一个种子留下的画面走，单独回放就走不到同一处。坐标按 iPhone 17（402×874 点）取自截图：axe describe-ui 读不到 SwiftUI 的元素。
   CUEPAD_EXPLORE_WEIGHTS="scroll=40,edge back=0" 按动作名改权重（盯一页时调低离开它的动作，名字见 ACTIONS）。
 产物在 apple/.derived/explore/：每步一行的记录（种子、步、时刻、动作）、看过的 look-<种子>-<步>.png、卡住时的 hang-<种子>-<步>-<n>.sample 与截图。
-退出码：0 没卡住、没画错；1 卡住了（样本已取，实例留给你接着看，xc.sh stop 收）；2 实例没起来，或 axe 点不进去（一步没点到也照样往下走，会报成没毛病）；3 实例自己没了（崩溃报告见 xc.sh diag）；4 有画面看着坏了（列出图与种子、步数，回放得到同一处）。
+退出码：0 没卡住、没画错（看“看了几张”，机器忙时一个种子走不了几步）；1 卡住了（样本已取，实例留给你接着看，xc.sh stop 收）；2 实例没起来，或 axe 点不进去（一步没点到也照样往下走，会报成没毛病）；3 实例自己没了（崩溃报告见 xc.sh diag）；4 有画面看着坏了（列出图与种子、步数，走过的每一步在记录里）。
 """
 import glob, json, os, random, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -90,7 +91,8 @@ def explore(pid, udid, library, seed, seconds, replay, eyes, looks):
     freezes = f"{library}/Diagnostics/*freeze*"
     seen = set(glob.glob(freezes))
     with open(f"{OUT}/{seed}{'-replay' if replay else ''}.log", "w") as log:
-        start, step = time.time(), 0
+        start = began = time.time()
+        step = 0
         while time.time() - start < seconds and (replay is None or step < len(replay)):
             if subprocess.run(["kill", "-0", pid], capture_output=True).returncode != 0:
                 print(json.dumps({"seed": seed, "step": step, "event": "app gone"}), file=log, flush=True)
@@ -98,7 +100,7 @@ def explore(pid, udid, library, seed, seconds, replay, eyes, looks):
                 return 3
             if replay is not None:
                 name, args = replay[step]["action"], replay[step]["args"]
-                time.sleep(max(0, start + replay[step]["t"] - time.time()))
+                time.sleep(max(0, began + replay[step]["t"] - (replay[step - 1]["t"] if step else 0) - time.time()))
             else:
                 r, name = rng.uniform(0, total), actions[-1][1]
                 for w, n, make in actions:
@@ -107,7 +109,8 @@ def explore(pid, udid, library, seed, seconds, replay, eyes, looks):
                         name, args = n, make(rng)
                         break
                 time.sleep(rng.uniform(0.05, 0.6))
-            print(json.dumps({"seed": seed, "step": step, "t": round(time.time() - start, 2), "action": name, "args": args}, ensure_ascii=False), file=log, flush=True)
+            began = time.time()
+            print(json.dumps({"seed": seed, "step": step, "t": round(began - start, 2), "action": name, "args": args}, ensure_ascii=False), file=log, flush=True)
             if refused := act(udid, args):
                 print(f"点不进去，停在种子 {seed} 第 {step} 步：{refused}")
                 return 2
@@ -137,16 +140,17 @@ def main(argv):
     seconds = float(rest[1]) if len(rest) > 1 else 600
     os.makedirs(OUT, exist_ok=True)
     replay = [json.loads(line) for line in open(seed_arg) if '"action"' in line] if os.path.exists(seed_arg) else None
+    if replay == []:
+        sys.exit(f"{seed_arg} 里一步也没有")
     seed = int(replay[0]["seed"]) if replay else int(seed_arg)
     print(f"记录在 {OUT}")
-    deadline, looks, status = time.time() + seconds, [], 0
+    left, looks, status = seconds, [], 0  # 只算在点滑的秒数，编译与起实例不算
     with ThreadPoolExecutor() as eyes:
-        while time.time() < deadline and not status:
+        while left > 0 and not status:
             instance = start(xc, launch, seed)
-            lasts = replay[-1]["t"] + 60 if replay else min(SEED_SECONDS, deadline - time.time())
+            lasts = replay[-1]["t"] + 60 if replay else min(SEED_SECONDS, left)
             status = explore(*instance, seed, lasts, replay, eyes, looks) if instance else 2
-            if replay:
-                break
+            left = 0 if replay else left - lasts
             seed += 1
         wrong = [f"{shot}（种子 {s} 第 {n} 步）：{said}" for s, n, shot, verdict in looks if (said := verdict.result())]
     print(f"看了 {len(looks)} 张画面，{len(wrong)} 张看着坏了", *wrong, sep="\n")
