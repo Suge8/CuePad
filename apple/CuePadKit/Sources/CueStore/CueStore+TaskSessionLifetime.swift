@@ -60,7 +60,8 @@ extension CueStore {
   func need(of session: SessionState) throws -> SessionNeed {
     let id = session.sessionID
     if let caller = session.calledBy {
-      if try sessionState(caller)?.canEnd == true { return .keep }
+      // 叫它的那条自己也要走了（正在结束、事都收尾了）就不等它真的休眠：它的 Mac 睡着时那一下迟迟不来
+      if let caller = try sessionState(caller), caller.canEnd, try !ending(caller.sessionID), try need(of: caller) != .sleep { return .keep }
       // 照叫它的那句做的，没人等了，在问他的也一起收；他直接对它说的那一轮（`askedBy` 为空）问他，照旧等他
       let asksHim = session.state == .known(.waitingForUser) && session.askedBy == nil
       return try busy(session) || asksHim ? .wait : .sleep

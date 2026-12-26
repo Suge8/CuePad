@@ -61,9 +61,12 @@ struct ComposerDraft {
 
     var wordless: Bool { text.allSatisfy(\.isWhitespace) }
 
+    /// 框里的字是写给这一问的（没在问是 nil，就是要对它说的话）：发送时带的只有这样的字。只能点选的一问不收字。
+    func speaks(to question: Question?) -> Bool { question?.acceptsText != false && answer.prompt == question?.promptID }
+
     /// 在卡上选好、还没发，问的却换了：写成框里的字，答的仍是原来那一问。
     mutating func writeOut(_ picked: DraftAnswer.Picked) {
-        answer.picked = nil
+        if answer.picked == picked { answer.picked = nil }
         guard !picked.picks.isEmpty else { return }
         text = [picked.said, text].filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n")
         answer.prompt = picked.prompt

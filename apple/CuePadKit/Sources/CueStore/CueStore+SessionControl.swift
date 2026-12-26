@@ -105,7 +105,7 @@ extension CueStore {
         guard try deliveryRequests(toSession: sessionID).contains(where: \.isEnding) else { return nil }
       }
       let need = try need(of: state)
-      guard try need == .sleep || need == .wait && state.waitsForCue(cueDuty()) else { throw CueStoreError.sessionInUse(state.title) }
+      guard try need == .sleep || need == .wait && state.waitsForCue(cueDuty()) && !talking(to: state) else { throw CueStoreError.sessionInUse(state.title) }
       return try requestControl(
         .end, of: SendTarget(kind: .piSession, name: state.title, ref: sessionID), on: state.hostID, cue: true, content: DeliveryRequest.EndKind.explicit.stored)
     }

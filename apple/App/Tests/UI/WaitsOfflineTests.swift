@@ -63,7 +63,7 @@ struct WaitsOfflineTests {
         let workspace = Workspace(services: app.services), box = settings.replyDraftBinding(for: session.id)
         settings.pick(picked, for: session.id)
 
-        let send = { await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "p1", picks: ["beta"]), from: box).value }
+        let send = { await workspace.answer(SessionAddress(session), Workspace.Answering(question: branch, picks: ["beta"]), from: box).value }
         await send()
         #expect(try await store.deliveryRequests(toSession: "ask").isEmpty)
         #expect(box.wrappedValue.answer.picked == picked)
@@ -80,10 +80,11 @@ struct WaitsOfflineTests {
     @Test func 选好一项又补一句_两样一起发() async throws {
         let app = TestApp(), store = app.services.store
         let recorder = try await app.runtimeRecorder(on: "mac-a")
-        try await recorder.update(sessionID: "ask", state: .waitingForUser, title: "发版", question: Question(promptID: "p1", kind: .select, text: "合到哪个分支？", options: ["main", "beta"], allowsOther: true))
+        let open = Question(promptID: "p1", kind: .select, text: "合到哪个分支？", options: ["main", "beta"], allowsOther: true)
+        try await recorder.update(sessionID: "ask", state: .waitingForUser, title: "发版", question: open)
         let session = try #require(try await store.sessionState("ask")), box = app.services.settings.replyDraftBinding(for: session.id)
         box.wrappedValue = ComposerDraft(text: "顺便打个 tag", answer: DraftAnswer(prompt: "p1"))
-        await Workspace(services: app.services).answer(SessionAddress(session), Workspace.Answering(promptID: "p1", picks: ["beta"]), from: box).value
+        await Workspace(services: app.services).answer(SessionAddress(session), Workspace.Answering(question: open, picks: ["beta"]), from: box).value
         #expect(try await store.deliveryRequests(toSession: "ask").map(\.answer?.value) == [.text("beta\n顺便打个 tag")])
     }
 
@@ -113,7 +114,6 @@ struct StrayAnswerTests {
     var store: CueStore { app.services.store }
     var settings: AppSettings { app.services.settings }
     private let branch = Question(promptID: "p1", kind: .select, text: "合到哪个分支？", options: ["main", "beta"], allowsOther: true)
-    private let checks = Question(promptID: "p2", kind: .select, text: "要跑哪些检查？", options: ["lint", "单测"], allowsOther: true, multiple: true)
 
     /// 开着那条会话的那一页，读得到屏上的钮。
     private func asking(_ question: Question, _ run: (StateRecorder, SessionState, Workspace, ShownWindow) async throws -> Void) async throws {
@@ -138,12 +138,11 @@ struct StrayAnswerTests {
 
     private func answers() async throws -> [Answer] { try await store.deliveryRequests(toSession: "ask").compactMap(\.answer) }
 
-    @Test func 题换了_写给上一问的不当场发_离开再回来还说明_点照样发才发() async throws {
+    @Test func 题换了_写给上一问的不发_离开再回来还说明_点照样发才发() async throws {
         try await asking(branch) { recorder, session, workspace, shown in
             settings.setReplyDraft(ComposerDraft(text: "release-1.5", answer: DraftAnswer(prompt: "p1")), for: session.id)
             try await eventually("能发") { shown.button("回答") != nil && shown.button("照样发") == nil }
-            try await recorder.update(sessionID: "ask", state: .waitingForUser, question: checks)
-            try await press("lint", shown)
+            try await recorder.update(sessionID: "ask", state: .waitingForUser, question: Question(promptID: "p2", kind: .text, text: "标签叫什么？"))
             try await eventually("说明不是答这一问的") { shown.button("照样发") != nil }
             _ = shown.button("回答")?.accessibilityActivate()
 
@@ -154,7 +153,7 @@ struct StrayAnswerTests {
             #expect(try await answers().isEmpty, "没点照样发就发出去了")
 
             try await press("照样发", shown)
-            try await eventually("他点了才发") { try await answers().map(\.value) == [.options(["lint", "release-1.5"])] }
+            try await eventually("他点了才发") { try await answers() == [Answer(promptID: "p2", value: .text("release-1.5"), question: "标签叫什么？")] }
         }
     }
 
@@ -164,6 +163,17 @@ struct StrayAnswerTests {
             try await recorder.update(sessionID: "ask", state: .thinking)
             try await eventually("留在框里、写明那一问不在了") { shown.button("照样发") != nil && settings.replyDraft(for: session.id).text == "beta" }
             #expect(try await store.deliveryRequests(toSession: "ask").isEmpty)
+        }
+    }
+
+    @Test(arguments: [(allowsOther: false, multiple: false), (true, false), (true, true)])
+    func 它问之前先写了半句_选好的照发_那半句不混进去_留着(allowsOther: Bool, multiple: Bool) async throws {
+        try await asking(Question(promptID: "p1", kind: .select, text: "合到哪个分支？", options: ["main", "beta"], allowsOther: allowsOther, multiple: multiple)) { _, session, _, shown in
+            settings.setReplyDraft(ComposerDraft(text: "顺便看下日志"), for: session.id)
+            if multiple { try await press("beta", shown) } else { settings.pick(DraftAnswer.Picked(prompt: "p1", picks: ["beta"], said: "beta"), for: session.id) }
+            try await press("回答", shown)
+            try await eventually("只发选好的") { try await answers().map(\.value) == [multiple ? .options(["beta"]) : .option("beta")] }
+            #expect(settings.replyDraft(for: session.id).text == "顺便看下日志")
         }
     }
 

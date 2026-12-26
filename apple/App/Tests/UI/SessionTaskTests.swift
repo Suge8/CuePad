@@ -81,7 +81,7 @@ struct SessionTaskTests {
 
         let question = Question(promptID: "p1", kind: .select, text: "旧数据怎么办？", options: ["覆盖", "跳过"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)
-        try await reply("2", to: "s1", answering: "p1", in: workspace)
+        _ = try await services.answer(.option("跳过"), to: question, in: try #require(try await store.sessionState("s1")))
         #expect(try await store.deliveryRequests(toSession: "s1").last?.answer == Answer(promptID: "p1", value: .option("跳过"), question: question.text))
         try await workspace.complete(task.id)
 
@@ -266,15 +266,11 @@ struct SessionTaskTests {
         #expect((workspace.sessionAsk != nil) == (sessionID == "s2"), "s1 手上没事：只让它自己休眠")
     }
 
-    func reply(_ text: String, to sessionID: String, answering promptID: String? = nil, in workspace: Workspace) async throws {
+    func reply(_ text: String, to sessionID: String, in workspace: Workspace) async throws {
         let session = try #require(try await store.sessionItems(sessionIDs: [sessionID])[sessionID]?.state)
         let box = services.settings.replyDraftBinding(for: session.id)
         box.wrappedValue = ComposerDraft(text: text)
-        if let promptID {
-            await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: promptID), from: box).value
-        } else {
-            await workspace.speak(to: .session(session, mode: .send), from: box) { $0.text }.value
-        }
+        await workspace.speak(to: .session(session, mode: .send), from: box) { $0.text }.value
     }
 
     func enableCue() async throws {

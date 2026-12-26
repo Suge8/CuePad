@@ -18,10 +18,9 @@ extension Workspace {
         }, restore: { sent in box.wrappedValue = sent.followed(by: box.wrappedValue, keeping: kept) })
     }
 
-    /// 回复框里的答案答的是哪一问（`promptID`），连同在卡上选好的（`picks`）；会话问的已经换了，这句不发、退回框里，
-    /// 仍算答那一问的（`DraftAnswer`），回复框自己看得出对不上。
+    /// 他看着的那一问，连同在卡上选好的（`picks`）；会话问的已经换了，这句不发、退回框里，仍算答那一问的（`DraftAnswer`），回复框自己看得出对不上。
     struct Answering {
-        let promptID: String?
+        let question: Question
         var picks: [String] = []
     }
 
@@ -39,10 +38,17 @@ extension Workspace {
         }
     }
 
+    /// 只带选好的与写给这一问的字（`ComposerDraft.speaks`），别的都留在框里。
     @discardableResult
     func answer(_ session: SessionAddress, _ answering: Answering, from box: Binding<ComposerDraft>) -> Task<Void, Never> {
-        speak(to: .session(session, mode: .send), from: box, keeping: { var kept = $0; (kept.text, kept.answer) = ("", DraftAnswer()); return kept }, answering: answering) {
-            $0.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let worded = box.wrappedValue.speaks(to: answering.question)
+        return speak(to: .session(session, mode: .send), from: box, keeping: { draft in
+            var kept = draft
+            kept.answer.picked = nil
+            if worded { (kept.text, kept.answer.prompt) = ("", nil) }
+            return kept
+        }, answering: answering) {
+            worded ? $0.text.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         }
     }
 
@@ -94,7 +100,7 @@ extension Workspace {
         return services.sendOrder.enqueue(listener.orderKey) { [self] in
             let (sent, body) = await taking()
             do {
-                try await services.recordSpeech(body, to: listener, as: id, answering: answering?.promptID, picks: answering?.picks ?? [])
+                try await services.recordSpeech(body, to: listener, as: id, answering: answering?.question.promptID, picks: answering?.picks ?? [])
                 if listener.says { releaseWhenGone(id) }
                 #if os(iOS)
                 await services.alerts?.askForReply()
@@ -155,16 +161,22 @@ extension ComposerDraft {
         return draft
     }
 
+    /// 没发出去的退回框里，接上他这期间写的、选的。`kept` 是按下发送时没带走、留在框里的。
     func followed(by later: ComposerDraft, keeping kept: ComposerDraft) -> ComposerDraft {
         var merged = self
-        let typed = later.text == kept.text ? "" : later.text
-        merged.text = [text, typed].filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
+        if wordless || !kept.wordless {
+            (merged.text, merged.answer.prompt) = (later.text, later.answer.prompt)
+        } else if !later.wordless {
+            merged.text += "\n\n" + later.text
+        }
         merged.files += later.files.filter { !files.contains($0) }
         merged.attachments += later.attachments.filter { outbox in !attachments.contains { $0.card == outbox.card && $0.content == outbox.content } }
         merged.notes += later.notes.filter { note in !notes.contains { $0.id == note.id } }
         merged.importing = later.importing
-        if wordless { merged.answer.prompt = later.answer.prompt }
-        merged.answer.picked = later.answer.picked ?? answer.picked
+        if let since = later.answer.picked {
+            merged.answer.picked = since
+            if let mine = answer.picked, mine.prompt != since.prompt { merged.writeOut(mine) }
+        }
         return merged
     }
 }

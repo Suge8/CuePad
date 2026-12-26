@@ -53,14 +53,30 @@ struct AnswerMovedTests {
         let workspace = Workspace(services: services)
         try await recorder.update(sessionID: "s", state: .waitingForUser, question: next)
 
-        await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "name-1"), from: box).value
+        await workspace.answer(SessionAddress(session), Workspace.Answering(question: named), from: box).value
         #expect(box.wrappedValue.text == "feature/login")
         #expect(box.wrappedValue.answer.prompt == "name-1", "退回来的仍算答原来那一问的")
         #expect(workspace.notice == nil)
         #expect(try await store.deliveryRequests(toSession: "s").isEmpty)
 
-        await workspace.answer(SessionAddress(session), Workspace.Answering(promptID: "name-2"), from: box).value
+        box.wrappedValue.answer.prompt = "name-2"
+        await workspace.answer(SessionAddress(session), Workspace.Answering(question: next), from: box).value
         #expect(try await store.deliveryRequests(toSession: "s").map(\.answer) == [Answer(promptID: "name-2", value: .text("feature/login"), question: next.text)])
+    }
+
+    @Test func 选好的发出时问题刚换_他又给新的一问选了_退回来的写进框里_两样都在() async throws {
+        let recorder = try await rig.runtimeRecorder(on: "mac")
+        try await recorder.update(sessionID: "s", state: .waitingForUser, title: "清理", question: second)
+        let session = try #require(try await store.allSessionStates().first), settings = services.settings, workspace = Workspace(services: services)
+        settings.pick(DraftAnswer.Picked(prompt: "perm-1", picks: ["允许"], said: "允许"), for: session.id)
+
+        let sending = workspace.answer(SessionAddress(session), Workspace.Answering(question: first, picks: ["允许"]), from: settings.replyDraftBinding(for: session.id))
+        let since = DraftAnswer.Picked(prompt: "perm-2", picks: ["拒绝"], said: "拒绝")
+        settings.pick(since, for: session.id)
+        await sending.value
+        #expect(settings.replyDraft(for: session.id).text == "允许")
+        #expect(settings.draftAnswer(for: session.id) == DraftAnswer(prompt: "perm-1", picked: since))
+        #expect(try await store.deliveryRequests(toSession: "s").isEmpty)
     }
 }
 #endif
