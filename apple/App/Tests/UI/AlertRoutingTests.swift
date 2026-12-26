@@ -135,8 +135,6 @@ struct AlertRoutingTests {
         try await app.runtimeRecorder(on: "mac-a").update(sessionID: "atlas", state: .waitingForUser, title: "atlas", question: Question(promptID: "p", kind: .confirm, text: "合并吗？"))
         app.services.start()
         try await eventually("读到它在等你") { app.services.sessionFeed.board.held.count == 1 }
-        try ShownWindow.readsElements(true)
-        defer { try? ShownWindow.readsElements(false) }
         let window = try ShownWindow(IOSRoot(services: app.services).environment(alertCenter()).environment(\.scenePhase, .active))
         defer { window.close() }
         try await eventually("Cue 举着那一件") { window.button("看对话") != nil }
@@ -147,7 +145,7 @@ struct AlertRoutingTests {
         #expect(try await store.cueUnread() == [said.id], "举着的时候不算看过")
 
         #expect(try #require(window.button("看对话，有新消息")).accessibilityActivate())
-        try await eventually("对话露出来") { try window.text().contains("证书过期了") }
+        try await eventually("对话露出来") { await window.shows("证书过期了") }
         #expect(try await store.cueUnread() == [said.id], "刚翻到，还没停够")
         try await eventually("停够了") { try await store.cueUnread().isEmpty }
     }
