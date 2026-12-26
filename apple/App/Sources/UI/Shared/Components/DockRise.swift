@@ -50,7 +50,7 @@ struct DockedCard<Item: Equatable, Card: View>: View {
     var body: some View {
         ZStack {
             if let shown = item ?? last {
-                card(shown).padding(.bottom, gap)
+                GlidingHeight { card(shown).padding(.bottom, gap) }
                     .opacity(Motion.reduced ? level : 1)
                     .modifier(RiseBehind(shown: Motion.reduced ? (item == nil ? 0 : 1) : level, floats: Motion.reduced))
             }
@@ -70,6 +70,40 @@ struct DockedCard<Item: Equatable, Card: View>: View {
         withAnimation(Motion.glide ?? Motion.fade, completionCriteria: .removed) { level = 0 } completion: {
             if level == 0 { last = nil }
         }
+    }
+}
+
+/// 摆着的卡里多一行、换一问时，占的高也走过去：一步到位的话对话先跳一截，卡还在半路。改宽是整块重新折行，当场到位。
+private struct GlidingHeight<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var height: CGFloat?
+
+    var body: some View {
+        HeightLayout(height: height) {
+            content.onGeometryChange(for: CGSize.self) { $0.size } action: { old, new in
+                let glides = height != nil && old.width == new.width
+                withAnimation(glides ? Motion.glide : nil) { height = new.height }
+            }
+        }
+    }
+}
+
+private struct HeightLayout: Layout {
+    /// 没量过时照里面的高
+    var height: CGFloat?
+
+    var animatableData: CGFloat {
+        get { height ?? 0 }
+        set { if height != nil { height = newValue } }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(proposal)
+        return CGSize(width: size.width, height: height ?? size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: proposal)
     }
 }
 
