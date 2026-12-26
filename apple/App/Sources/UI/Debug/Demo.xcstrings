@@ -6727,22 +6727,6 @@
         }
       }
     },
-    "简历里投送队列那段的数据，现在能填了吗？周会纪要要引用" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can the delivery queue numbers in the résumé be filled in yet? The weekly meeting notes need to cite them"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "简历里投送队列那段的数据，现在能填了吗？周会纪要要引用"
-          }
-        }
-      }
-    },
     "类型检查" : {
       "localizations" : {
         "en" : {
@@ -8003,22 +7987,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "运行 pnpm test export"
-          }
-        }
-      }
-    },
-    "还不能：投送队列的补丁还没合进去，数据是合完才测的。合进去后我把数字填上，纪要先写「待补」。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not yet: the delivery queue patch hasn't been merged, and the numbers are measured after it lands. I'll fill them in once it's merged; mark them \"TBD\" in the notes for now."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还不能：投送队列的补丁还没合进去，数据是合完才测的。合进去后我把数字填上，纪要先写「待补」。"
           }
         }
       }

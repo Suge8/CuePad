@@ -29,16 +29,15 @@ extension CueStore {
       guard caller.calledBy == nil else { throw CallRefusal.helping }
       guard try macAgents(on: caller.hostID).agents.contains(where: { $0.kind == agent }) else { throw CallRefusal.notInstalled(agent) }
       if try placedCalls(by: id).contains(where: { $0.agent == agent && $0.isOpen }) { throw CallRefusal.busy(agent) }
+      let origin = DeliveryOrigin.call(CallOrigin(caller: id, ticket: ticket))
       guard let helper = try helpers(of: id).last(where: { $0.agent == .known(agent) }) else {
         let launch = LaunchRequest(project: caller.projectID ?? Project.defaultID, prompt: text, token: UUID().uuidString, agent: agent)
-        return try insertDelivery(launch.stored, to: SendTarget(kind: .piSession, name: agent.name, ref: nil), on: caller.hostID, mode: .start,
-          origin: .call(CallOrigin(caller: id, ticket: ticket)))
+        return try insertDelivery(
+          launch.stored, to: SendTarget(kind: .piSession, name: agent.name, ref: nil), on: caller.hostID, mode: .start, origin: origin)
       }
-      if try helper.state.known?.hasPendingWork == true || pending(for: helper).contains(where: { $0.asker != id }) { throw CallRefusal.occupied(agent) }
-      let over = helper.state == .known(.ended) ? nil : helper.askedBy == nil ? helper.yourStop : helper.askedOver
+      if try helper.state.known?.hasPendingWork == true || pending(for: helper).contains(where: { $0.caller != id }) { throw CallRefusal.occupied(agent) }
       return try insertDelivery(
-        text, to: SendTarget(kind: .piSession, name: helper.title, ref: helper.sessionID), on: caller.hostID, mode: .send,
-        origin: .call(CallOrigin(caller: id, ticket: ticket, over: over)))
+        text, to: SendTarget(kind: .piSession, name: helper.title, ref: helper.sessionID), on: caller.hostID, mode: .send, origin: origin)
     }
   }
 
@@ -49,13 +48,13 @@ extension CueStore {
     return last.id
   }
 
-  /// 号对应的那句话与收到它的会话。别的会话说的不算：他没点名。
+  /// 号对应的那句话与收到它的会话。叫人的那句不算：不是他点的名。
   private func mention(_ ticket: UUID) throws -> (said: String, session: String) {
-    if let request = try deliveryRequest(ticket), request.asker == nil {
+    if let request = try deliveryRequest(ticket), request.caller == nil {
       let opened = try request.launch.flatMap { launch in try select(SessionState.self, where: "launchToken = ?", [launch.token]).first }
       if let session = request.target.ref ?? opened?.sessionID { return (request.launch?.prompt ?? request.content, session) }
     }
-    if let record = try select(SendRecord.self, where: "deliveryID = ?", [ticket]).first, record.origin?.known?.asker == nil,
+    if let record = try select(SendRecord.self, where: "deliveryID = ?", [ticket]).first, record.origin?.known?.caller == nil,
       let session = record.targetRef { return (record.content, session) }
     throw CallRefusal.unknownTicket
   }
@@ -80,30 +79,26 @@ extension CueStore {
   }
 }
 
-/// 一次叫人，记在那句投送的来源里（`DeliveryOrigin.call`），存成 `<ticket>:<over>:<stop>:<caller>`。
+/// 一次叫人，记在那句投送的来源里（`DeliveryOrigin.call`），存成 `<ticket>::<stop>:<caller>`。
+/// 第二格空着：头一个带 `@` 的测试版在那里记过东西、只认四格，少写一格，还没更新的 Mac 就把这句当成他说的。
 public struct CallOrigin: Hashable, Sendable {
   /// 叫它来的那条会话
   public var caller: String
   /// 他点名的那句话的投送编号
   public var ticket: UUID
-  /// 叫它那一刻他眼里它的那一停：他直接问它、还没读的回答，不因为它又被叫去做事就算读过。
-  /// 上一轮也是替别人做的，沿用那次记下的；新开的、休眠了的没有可读的，不记
-  var over: YourStop?
   /// 停在哪，还没了结的没有
   public var stop: CallStop?
 
-  init(caller: String, ticket: UUID, over: YourStop? = nil) {
-    (self.caller, self.ticket, self.over) = (caller, ticket, over)
-  }
+  init(caller: String, ticket: UUID) { (self.caller, self.ticket) = (caller, ticket) }
 
   init?(_ stored: Substring) {
     let parts = stored.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
     guard parts.count == 4, let ticket = UUID(uuidString: String(parts[0])), !parts[3].isEmpty else { return nil }
-    self.init(caller: String(parts[3]), ticket: ticket, over: YourStop(parts[1]))
+    self.init(caller: String(parts[3]), ticket: ticket)
     stop = CallStop(parts[2])
   }
 
-  var stored: String { "\(ticket.uuidString.lowercased()):\(over?.stored ?? ""):\(stop?.stored ?? ""):\(caller)" }
+  var stored: String { "\(ticket.uuidString.lowercased())::\(stop?.stored ?? ""):\(caller)" }
 }
 
 /// 一次叫人停在哪：帮手照着它做的那一段到头（`concludeCall`）、或他停下（`cutCalls`）的那一刻记下，之后帮手再做什么、他再进去聊什么都不改它。

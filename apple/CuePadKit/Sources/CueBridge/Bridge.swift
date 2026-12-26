@@ -114,14 +114,10 @@ extension Bridge {
             guard !peer.upgrading, peer.state != .ended, peer.state != .interrupted else { throw BridgeError.rejected(.unconfirmedTurn) }
             if peer.state.hasPendingWork {
                 guard let opener = peer.turnOpener else { throw BridgeError.rejected(.unconfirmedTurn) }
-                guard opener.cue || opener.delivery == message.cueOver else { throw BridgeError.rejected(.userTurn) }
+                guard opener.cue else { throw BridgeError.rejected(.userTurn) }
             }
-        case .peer(let askedAt):
-            guard !peer.upgrading, peer.state == .settled else { throw BridgeError.rejected(.notIdle) }
-            // 问到送达之间他跑完了一整轮：问时记下的那一停（未读、留给你按它认）已不是此刻这一停，这句也不再是问那时的样子
-            guard (peer.turnStartedAt ?? .distantPast) <= askedAt else { throw BridgeError.rejected(.movedOn) }
         case .caller:
-            guard !peer.state.hasPendingWork else { throw BridgeError.rejected(.notIdle) }
+            guard !peer.state.hasPendingWork else { throw BridgeError.rejected(.helperBusy) }
         }
         do { try await link.send(message, in: id) }
         catch BridgeError.upgradingExtension {

@@ -58,21 +58,11 @@ extension DebugScene {
                     .init(kind: .said, target: String(localized: "类型检查说 `firstJoinedAt` 可能为空：旧数据里没有这个字段。先拿 `joinedAt` 兜底，再跑测试。", table: "Demo")),
                 ]), "demo-live"), 0),
         ], startedMinutesAgo: 6)
-        let peer = String(localized: "简历里投送队列那段的数据，现在能填了吗？周会纪要要引用", table: "Demo")
-        let docsAsked = now.addingTimeInterval(-40 * 60)
-        try await writeChat("docs", [
-            ChatTurn(
-                you: peer, pi: String(localized: "还不能：投送队列的补丁还没合进去，数据是合完才测的。合进去后我把数字填上，纪要先写「待补」。", table: "Demo"),
-                tools: .init(steps: 1, items: [.init(kind: .read, target: "resume/projects.md")]), asked: docsAsked, answered: docsAsked.addingTimeInterval(50),
-                delivery: try await store.seedAsked(peer, to: "docs", on: "demo-mac", from: "notes")),
-            ChatTurn(
-                you: String(localized: "把简历里的项目经历按时间重排", table: "Demo"),
-                pi: String(localized: "排好了，最近的在前。投送队列那段的数据要等补丁合进去再填。", table: "Demo"),
-                tools: .init(
-                    steps: 1, items: [.init(kind: .edit, target: "resume/projects.md", added: 12, removed: 12)],
-                    cache: .init(context: 48_000, warmUntil: now.addingTimeInterval(42 * 60))),
-                asked: now.addingTimeInterval(-7 * 60), answered: now.addingTimeInterval(-6 * 60)),
-        ], store: store)
+        try await chat("docs", [
+            (String(localized: "把简历里的项目经历按时间重排", table: "Demo"), String(localized: "排好了，最近的在前。投送队列那段的数据要等补丁合进去再填。", table: "Demo"), .init(
+                steps: 1, items: [.init(kind: .edit, target: "resume/projects.md", added: 12, removed: 12)],
+                cache: .init(context: 48_000, warmUntil: now.addingTimeInterval(42 * 60))), 1),
+        ], startedMinutesAgo: 7)
         try await chat("homepage", [
             (String(localized: "把 RSS 输出改成全文", table: "Demo"), nil, nil, 0),
         ], startedMinutesAgo: 3)

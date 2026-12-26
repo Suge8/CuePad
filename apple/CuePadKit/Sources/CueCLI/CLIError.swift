@@ -39,8 +39,6 @@ extension CLIError {
       self = .invalid("can't access the shared container \(id)")
     case let rejection as PreviewRejection:
       self = .invalid(Self.message(rejection))
-    case let refusal as AskRefusal:
-      self = .invalid(Self.message(refusal))
     case let refusal as CallRefusal:
       self = .invalid(Self.message(refusal))
     default:
@@ -59,30 +57,6 @@ extension CLIError {
     case .busy(let agent): "\(agent.name) is still on your last request: run this again without the text to wait for its answer; not sent"
     case .occupied(let agent): "\(agent.name) is on something else right now, probably talking with the user directly; not sent. Run the same command again in a minute"
     case .neverCalled(let agent): "you haven't called \(agent.name) with this ticket yet: add what you want it to do"
-    }
-  }
-
-  private static func message(_ refusal: AskRefusal) -> String {
-    switch refusal {
-    case .notInSession(let session):
-      "this command isn't running inside session \(session)'s agent (the session variable names it, the process doesn't): ask from a command that session's agent runs; not asked"
-    case .sharedProcess(let agent):
-      "\(agent)'s sessions share one process, so CuePad can't tell which session runs this command; asking and reading answers aren't supported for \(agent) yet"
-    case .askingItself: "that is this session; ask another one"
-    case .cueTurn: "Cue started this turn, not the user: only a turn the user started can ask another session; not asked"
-    case .askedTurn(let by): "this turn answers a question from \"\(by)\": a session answering a peer can't ask on; answer it from what you have; not asked"
-    case .unconfirmedTurn: "CuePad can't tell who started this turn: only a turn the user started can ask; not asked"
-    case .alreadyAsked: "this turn has already asked once: one question per turn; read that answer with cuepad ask --reply, or tell the user"
-    case .otherProject(let name): "\"\(name)\" is in another project: only sessions in this project can be asked"
-    case .otherMac(let name):
-      "\"\(name)\" runs on another Mac: only sessions on this Mac can be asked (CuePad there might be an older version that would hand your question over as the user's words); not asked"
-    case .asleep(let name): "\"\(name)\" is asleep or about to sleep; not woken, not asked. Look at what it left (cuepad task list, cuepad search) instead"
-    case .unconfirmed(let name): "can't confirm \"\(name)\"'s state (CuePad isn't running on this Mac, or the session reports a state this version doesn't know); not asked"
-    case .busy(let name): "\"\(name)\" is working; not interrupted, not queued. Ask again once it's idle"
-    case .asking(let name): "\"\(name)\" is waiting for its user's answer (your question would be taken as the answer); not asked"
-    case .stopped(let name):
-      "\"\(name)\" stopped on an error or was interrupted and its user hasn't moved on yet; your question would cover that up, not asked"
-    case .talking(let name): "a message to \"\(name)\" is on its way or has just landed and its turn hasn't started; not queued. Ask again once it's idle"
     }
   }
 

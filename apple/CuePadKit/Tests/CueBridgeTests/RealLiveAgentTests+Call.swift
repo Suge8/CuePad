@@ -40,7 +40,7 @@ extension RealLiveAgentTests {
             let first = SessionName.display(name: nil, firstMessage: bridge.session(id: session.id)?.firstMessage)
             #expect(first == said.content, "没起名时会话名取的第一句")
             let call = try #require(try await store.deliveryRequests().first { $0.launch?.agent == .codex })
-            #expect(call.asker == session.sessionID && call.launch?.prompt == "look at it")
+            #expect(call.caller == session.sessionID && call.launch?.prompt == "look at it")
         }
     }
 }

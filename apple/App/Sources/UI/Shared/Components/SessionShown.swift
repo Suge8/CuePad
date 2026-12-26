@@ -21,7 +21,7 @@ nonisolated extension SessionState {
             .map { index, item in
                 let session = item[keyPath: state]
                 let shown = shown(item)
-                let waited = shown.status == .awaitsReply ? session.yourStop.since : .distantPast
+                let waited = shown.status == .awaitsReply ? session.stateSince : .distantPast
                 return (rank: shown.rank, waited: waited, offset: index, item: item)
             }
             .sorted { ($0.rank, $0.waited, $0.offset) < ($1.rank, $1.waited, $1.offset) }

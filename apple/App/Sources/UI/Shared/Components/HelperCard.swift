@@ -33,7 +33,7 @@ struct HelperCard: View {
         }
         .buttonStyle(PressStyle(.button))
         .disabled(call.session == nil)
-        .animation(Motion.fade, value: call.answer.stage)
+        .animation(Motion.fade, value: call.stage)
         .transition(.arrival)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Dotted(call.agent.name, call.label, call.line).spoken)
@@ -42,7 +42,7 @@ struct HelperCard: View {
     }
 
     @ViewBuilder private var clock: some View {
-        if call.isRunning {
+        if call.isUnderway {
             LiveText(style: SessionClock.running(since: call.at).live(.list))
         } else if let end = call.endedAt {
             Text(verbatim: SessionClock.duration(end.timeIntervalSince(call.at)))
@@ -51,10 +51,8 @@ struct HelperCard: View {
 }
 
 nonisolated extension HelperCall {
-    var isRunning: Bool { [.sending, .working, .answerPending].contains(answer.stage) }
-
     var shown: SessionShown {
-        switch answer.stage {
+        switch stage {
         case .sending, .working, .answerPending: SessionShown(status: .working(.thinking))
         case .waitingForUser: SessionShown(status: .asking)
         case .failed, .notDelivered: SessionShown(status: .failed(.other))
@@ -64,7 +62,7 @@ nonisolated extension HelperCall {
     }
 
     var label: String {
-        switch answer.stage {
+        switch stage {
         case .sending: String(localized: "正在叫它来")
         case .working, .answerPending: String(localized: "工作中")
         case .waitingForUser: String(localized: "等你回答")
@@ -78,7 +76,7 @@ nonisolated extension HelperCall {
 
     /// 做着时写要它做什么，停下后写它说的第一句、它在问什么、为什么没成
     var line: String {
-        let said = answer.stage == .answered ? MarkdownBlock.firstSentence(answer.reply) : answer.detail
+        let said = stage == .answered ? MarkdownBlock.firstSentence(reply) : detail
         return said.flatMap { $0.isEmpty ? nil : $0 } ?? SessionProgress.firstLine(asked) ?? asked
     }
 }

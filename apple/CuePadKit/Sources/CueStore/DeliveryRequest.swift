@@ -85,114 +85,31 @@ public enum StepWrite: Equatable, Sendable {
 /// 一句话是谁说的，不是他（他说的没有来源）。存成一个字符串列：旧版本读到不认识的当他说的。
 public enum DeliveryOrigin: RawRepresentable, Hashable, Sendable {
   case cue
-  /// 别的会话问的（`cuepad ask`）：`session` 是发问的会话，`turn` 是开了它那一轮的投送（一轮只许问一次按它认），
-  /// `over` 是被问那一刻他眼里收件会话的那一停（`SessionState.yourStop`），`loan` 是这句借用收件会话的那一段（`CueStore.turnOwner`）。
-  /// 存成 `session:<turn>:<over>:<loan>:<session>`；`loan` 是借之前的那条开轮投送（没有时空着），Cue 的后跟 `c`；还回去了后跟 `r`、同伴那一段停下的毫秒数，出错停的再跟 `e`、被打断的跟 `i`。
-  case session(String, turn: UUID, over: YourStop?, loan: Loan = Loan())
   /// 叫它来帮忙的那条会话说的（`CueStore.call`），存成 `call:` 接着 `CallOrigin`。
   case call(CallOrigin)
 
-  private static let sessionPrefix = "session:", callPrefix = "call:"
+  private static let callPrefix = "call:"
 
   public init?(rawValue: String) {
     if rawValue == "cue" {
       self = .cue
       return
     }
-    if rawValue.hasPrefix(Self.callPrefix) {
-      guard let call = CallOrigin(rawValue.dropFirst(Self.callPrefix.count)) else { return nil }
-      self = .call(call)
-      return
-    }
-    guard rawValue.hasPrefix(Self.sessionPrefix) else { return nil }
-    let parts = rawValue.dropFirst(Self.sessionPrefix.count).split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
-    guard parts.count == 4, let turn = UUID(uuidString: String(parts[0])), !parts[3].isEmpty, let loan = Loan(parts[2]) else { return nil }
-    let over = YourStop(parts[1])
-    guard over != nil || parts[1].isEmpty else { return nil }
-    self = .session(String(parts[3]), turn: turn, over: over, loan: loan)
+    guard rawValue.hasPrefix(Self.callPrefix), let call = CallOrigin(rawValue.dropFirst(Self.callPrefix.count)) else { return nil }
+    self = .call(call)
   }
 
   public var rawValue: String {
     switch self {
     case .cue: "cue"
-    case .session(let session, let turn, let over, let loan):
-      "\(Self.turnPrefix(turn))\(over?.stored ?? ""):\(loan.stored):\(session)"
     case .call(let call): Self.callPrefix + call.stored
     }
   }
 
-  /// 同一轮问出的都以它开头（一轮只许问一次按它认）。
-  static func turnPrefix(_ turn: UUID) -> String { "\(sessionPrefix)\(turn.uuidString.lowercased()):" }
+  /// 说这句的那条会话：叫它来帮忙的。
+  public var caller: String? { if case .call(let call) = self { call.caller } else { nil } }
 
-  /// 说这句的那条会话：问话的，或叫它来帮忙的。
-  public var asker: String? {
-    switch self {
-    case .cue: nil
-    case .session(let session, _, _, _): session
-    case .call(let call): call.caller
-    }
-  }
-
-  var over: YourStop? {
-    switch self {
-    case .cue: nil
-    case .session(_, _, let over, _): over
-    case .call(let call): call.over
-    }
-  }
-
-  var loan: Loan? {
-    if case .session(_, _, _, let loan) = self { loan } else { nil }
-  }
-
-  static let askedSQL = "'\(sessionPrefix)%'", calledSQL = "'\(callPrefix)%'"
-}
-
-/// 别的会话问的那句借用收件会话的那一段（`CueStore.turnOwner`）：借之前它是谁的（开轮者；没有就是认不出谁开的），还回去了没有。
-public struct Loan: Hashable, Sendable {
-  public var from: TurnOpener?
-  /// 还回去了：同伴那一段停在哪一停（歇下、出错或被打断）、从何时起，之后的一轮不是它的（发问方读回答截到这里、按这一停报，`askReply`）。
-  /// 没还是 nil。
-  public var stop: Stop?
-
-  public struct Stop: Hashable, Sendable {
-    public var since: Date
-    public var state: WorkState
-  }
-
-  public init(from: TurnOpener? = nil, stop: Stop? = nil) {
-    self.from = from
-    self.stop = stop
-  }
-
-  var returned: Bool { stop != nil }
-
-  private static let stopMarks: [WorkState: String] = [.settled: "", .error: "e", .interrupted: "i"]
-
-  /// 借之前那条投送的编号（定长，可以没有），Cue 的后跟 `c`；还回去了接着 `r`、毫秒数与那一停的记号（编号里没有 `r`）。
-  init?(_ stored: Substring) {
-    let mark = stored.firstIndex(of: "r")
-    let owner = stored[..<(mark ?? stored.endIndex)]
-    if let mark {
-      let rest = stored[stored.index(after: mark)...], digits = rest.prefix { $0.isASCII && $0.isNumber }
-      guard let ms = Int64(digits), let state = Self.stopMarks.first(where: { $0.value == rest.dropFirst(digits.count) })?.key else { return nil }
-      stop = Stop(since: Date(timeIntervalSince1970: Double(ms) / 1000), state: state)
-    } else {
-      stop = nil
-    }
-    if owner.isEmpty {
-      from = nil
-    } else {
-      let cue = owner.count == 37 && owner.hasSuffix("c")
-      guard let delivery = UUID(uuidString: String(cue ? owner.dropLast() : owner)) else { return nil }
-      from = TurnOpener(delivery: delivery, cue: cue)
-    }
-  }
-
-  var stored: String {
-    (from.map { "\($0.delivery.uuidString.lowercased())\($0.cue ? "c" : "")" } ?? "")
-      + (stop.map { "r\($0.since.stored)\(Self.stopMarks[$0.state] ?? "")" } ?? "")
-  }
+  static let calledSQL = "'\(callPrefix)%'"
 }
 
 public struct DeliveryRequest: Identifiable, Equatable, Sendable {
@@ -219,8 +136,8 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public var isFromCue: Bool { origin == .known(.cue) }
 
-  /// 别的会话说的（`cuepad ask`、`cuepad call`）：说这句的那条会话。
-  public var asker: String? { origin?.known?.asker }
+  /// 叫它来帮忙的那条会话说的（`cuepad call`）：是哪一条。
+  public var caller: String? { origin?.known?.caller }
 
   /// 斜杠命令送到之后等会话开工的最长时间（`SessionState.caughtUp`）：不开新一轮的命令（/name）永远等不到开工；说的话不用它。
   public static let startGrace: TimeInterval = 30

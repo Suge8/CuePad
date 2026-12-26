@@ -14,7 +14,7 @@ struct BoardWaitCard: View {
     var body: some View {
         link {
             if great {
-                BoardWaitGreat(ask: held.asks[0], since: held.session.yourStop.since)
+                BoardWaitGreat(ask: held.asks[0], since: held.session.stateSince)
             } else {
                 VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
                     BoardWaitFace(held: held)
@@ -43,7 +43,7 @@ struct BoardWaitCard: View {
         let label = label()
         return BoardLink(to: held.session, role: !great && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
             #if os(macOS)
-            Moments(next: SessionClock.Waited(since: held.session.yourStop.since).discreteInput(after:)) { now in label.help(tip(at: now)) }
+            Moments(next: SessionClock.Waited(since: held.session.stateSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
             #else
             label
             #endif
@@ -69,7 +69,7 @@ struct BoardWaitCard: View {
         let first = held.asks[0]
         return Dotted(
             workspace.catalog?.project(held.project)?.shownName, first.session.awaited?.line ?? workspace.shown(first.agent).label,
-            SessionClock.Waited(since: held.session.yourStop.since).format(now)
+            SessionClock.Waited(since: held.session.stateSince).format(now)
         ).visible
     }
     #endif
@@ -186,7 +186,7 @@ private struct BoardWaitFoot: View {
             if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
             HStack(spacing: Spacing.glyph) {
                 MacOffMark(session: held.session)
-                TimeSpent(clock: .waiting(since: held.session.yourStop.since)).lineLimit(1).fixedSize()
+                TimeSpent(clock: .waiting(since: held.session.stateSince)).lineLimit(1).fixedSize()
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }

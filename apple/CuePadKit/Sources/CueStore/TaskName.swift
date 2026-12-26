@@ -60,6 +60,15 @@ extension CueStore {
     return Dictionary(sessions.map { ($0.sessionID, TaskName(owner: owners[$0.sessionID], session: $0)) }) { first, _ in first }
   }
 
+  /// 摆给人看、交给 Agent 的会话名：它那件事的名字，没有就是会话标题、所在的地方，都没有用 id 开头几位。库里没有的会话不在里面。
+  public func sessionNames(_ sessionIDs: some Collection<String>) throws -> [String: String] {
+    guard !sessionIDs.isEmpty else { return [:] }
+    return try sessionItems(sessionIDs: Array(Set(sessionIDs))).mapValues { item in
+      let named = item.name(at: .always()).title
+      return named.isEmpty ? item.state.shortID : named
+    }
+  }
+
   /// 一张任务卡（顶层或其中一步）的名字；任务没起名时用这一步的会话，没有就用这件事最近的会话的标题，再没有就用它没了结的开新会话请求。
   public func name(of task: Card) throws -> TaskName {
     let top = task.parentID == nil ? task : try find(Card.self, try top(of: task.id)) ?? task

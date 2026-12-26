@@ -8,7 +8,7 @@ struct SpeechBubble: View {
     var showsDelivered = true
     var session: SessionState?
     var fromCue = false
-    var asked: ChatAsked?
+    var caller: ChatCaller?
     var marksTransit = true
     let look: BubbleLook
     var acts = Acts.platform
@@ -23,7 +23,7 @@ struct SpeechBubble: View {
     var body: some View {
         let trip = said.trip(at: services.speech), shown = bubble(trip)
         VStack(alignment: .trailing, spacing: look.statusSpacing) {
-            UserBubble(stored: said.content, look: look, trip: shown, highlighted: highlight == said.id, fromCue: fromCue, asked: asked, marksTransit: marksTransit, said: said.id, actions: acts == .menu ? actions(trip) : nil, acts: acts)
+            UserBubble(stored: said.content, look: look, trip: shown, highlighted: highlight == said.id, fromCue: fromCue, caller: caller, marksTransit: marksTransit, said: said.id, actions: acts == .menu ? actions(trip) : nil, acts: acts)
             if case .preparing(let reason) = trip {
                 placed { palette in
                     VStack(alignment: .trailing, spacing: Spacing.tight) {

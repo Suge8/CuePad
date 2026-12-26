@@ -104,7 +104,7 @@ extension CueStore {
       if done, try db.first("SELECT 1 FROM marks WHERE id = ?", [mark.id], { _ in true }) == true { return }
       try putMark(mark, at: choosing(session))
     }
-    try note(session.sessionID, work: session.work?.delivery)
+    try note(session.sessionID, work: session.turnOpener?.delivery)
     // 它叫来的帮手随它停下（`cutCalls`），也是他叫停的
     for call in try placedCalls(by: session.sessionID) where call.isRunning { if let helper = call.helper { try note(helper.sessionID, work: call.id) } }
   }

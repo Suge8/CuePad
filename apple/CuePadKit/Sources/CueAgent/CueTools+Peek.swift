@@ -176,8 +176,8 @@ extension CueTools {
       let text = CueFormat.plainText(message.text)
       guard index == latest else {
         let byCue = message.role != .known(.pi) && message.saidByCue(detail.origins)
-        let asker = message.origin(detail.origins)?.asker
-        let who = message.role == .known(.pi) ? agent : byCue ? "你" : asker.map { "会话 \($0.prefix(8)) 问它" } ?? "他"
+        let caller = message.origin(detail.origins)?.caller
+        let who = message.role == .known(.pi) ? agent : byCue ? "你" : caller.map { "叫它来的会话 \($0.prefix(8))" } ?? "他"
         let opens = byCue && opening.map { same(text, $0) } == true
         lines.append("  \(who)\(opens ? "（开工的第一句，即标题与正文）" : "")：\(byCue ? flat(text) : CueEnvelope.clip(text, 300))")
         continue

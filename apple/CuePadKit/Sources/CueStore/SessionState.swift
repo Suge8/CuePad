@@ -11,14 +11,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var leaving = false
   /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
   public internal(set) var remoteOffMac: String?
-  /// 这一轮是别的会话问出来的（`cuepad ask`）：发问的会话。由开这一轮的那条投送的来源认（`CueStore.runtimeProjection` 盖上），收起了的会话不认。
-  public internal(set) var askedBy: String?
-  /// 被问、被叫那一刻他眼里的那一停，与 `askedBy` 出自同一条来源（`DeliveryOrigin.over`）。
-  var askedOver: YourStop?
-  /// 借它答话的那一段（`cuepad ask`），出自同一条来源；叫它来帮忙的不是借。
-  var askedLoan: Loan?
-  /// 到 `askedOver` 那一停为止它最后说的一段：正常歇下时才读（`yourReply`）。
-  var askedReply: String?
+  /// 这一轮是叫它来的那条会话开的（`calledBy`），不是他直接对它说的：由开这一轮的那句话的来源认（`CueStore.runtimeProjection` 盖上）。
+  var servesCaller = false
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>
@@ -133,31 +127,11 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     return answeredAt >= turnStartedAt
   }
 
-  /// 别的会话问出来的那一轮正常歇下：这一停归发问方读回（`cuepad ask --reply`），不论 Cue 值不值班，都不推、不提醒、不叫 Cue 接着推，
-  /// 他眼里还是问之前那一停（`yourStop`）。这一轮停下来问它的用户、出错、被打断照常报。
-  var settledForAsker: Bool { askedBy != nil && state == .known(.settled) }
-
-  /// 他眼里的这一停：没读、"等你"里的先后与等了多久都按它认。别的会话问出的一轮正常歇下时仍是问之前那一停
-  /// （问时记在来源里，`DeliveryOrigin.session`；同伴那一轮的回答不算进去），为那一问开的会话（`CueStore.call`）之前没有停过，没有可读的；
-  /// 这一轮停下来问它的用户、出错、被打断时是此刻这一停（照常报给他）。
-  public var yourStop: YourStop {
-    guard settledForAsker else { return YourStop(since: stateSince, started: hasStarted, answered: answered) }
-    return askedOver ?? YourStop(since: .distantPast, started: hasStarted, answered: false)
-  }
-
-  /// 他眼里它最后说的那一段，同 `yourStop`：别的会话问出的一轮正常歇下时仍是问之前那段，等他定的那一句才不会被答同伴的话盖掉。
-  /// 对话没同步到这台设备时读不到，写最近的。
-  public var yourReply: String? { settledForAsker ? askedReply ?? lastReply : lastReply }
+  /// 替叫它来的那条做完的一轮：回答归那一条，不推、不提醒，也不算他的新回复。停下来问他、出错、被打断照常报给他。
+  var settledForCaller: Bool { servesCaller && state == .known(.settled) }
 
   /// 停着，最近一轮一句话也没说（刚开工就被叫停）。
-  public var saidNothing: Bool { state == .known(.settled) && yourStop.answered && yourReply?.isEmpty == true }
-
-  /// 它手上的活是哪句话开的：别的会话借它答话的那一段不算它的活，Agent 自己接着开的轮不换（`CueStore.turnOwner`）。
-  var work: TurnOpener? { if let askedLoan { askedLoan.from } else { turnOpener } }
-
-  /// Cue 留给他的那一条按哪一停记、认（`CueLeft`）：别的会话问出的一轮还占着它时，不论在跑、歇下、停下来问它的用户、出错、被打断，
-  /// 都是问之前那一停（同伴那一段歇下或重跑答完都回到它，其间 Cue 记下、改名单不能记成或清成别的）；其余是他眼里那一停。
-  var leftSince: Date { askedOver?.since ?? yourStop.since }
+  public var saidNothing: Bool { state == .known(.settled) && answered && lastReply?.isEmpty == true }
 
   public func answered(since requestedAt: Date) -> Bool {
     guard let turnStartedAt else { return false }
@@ -171,26 +145,6 @@ public struct SessionState: Identifiable, Equatable, Sendable {
 
 extension SessionState {
   public var shortID: String { String(sessionID.prefix(8)) }
-}
-
-/// 会话停下来的一停：从何时起、那时跟他说过话没有、那一轮答没答（`SessionState.yourStop`）。
-public struct YourStop: Hashable, Sendable {
-  public var since: Date
-  public var started: Bool
-  public var answered: Bool
-
-  init(since: Date, started: Bool, answered: Bool) {
-    (self.since, self.started, self.answered) = (since, started, answered)
-  }
-
-  /// 毫秒数，跟他说过话的后跟 `s`、那一轮还答过的后跟 `a`
-  init?(_ stored: Substring) {
-    let answered = stored.hasSuffix("a"), started = answered || stored.hasSuffix("s")
-    guard let ms = Int64(started ? stored.dropLast() : stored) else { return nil }
-    self.init(since: Date(timeIntervalSince1970: Double(ms) / 1000), started: started, answered: answered)
-  }
-
-  var stored: String { "\(since.stored)\(answered ? "a" : started ? "s" : "")" }
 }
 
 /// 按会话一条；notify 是明文通知标志，服务端订阅按它触发手机通知。
