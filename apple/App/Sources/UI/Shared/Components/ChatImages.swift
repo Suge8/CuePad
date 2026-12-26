@@ -8,7 +8,7 @@ struct ChatImages: View {
     var edge = HorizontalEdge.trailing
     var side: CGFloat = 120
     var columns = 2...3
-    var rows: Int?
+    var collapsed = false
     @Environment(Workspace.self) private var workspace
     @Environment(\.openPreview) private var openPreview
 
@@ -17,7 +17,7 @@ struct ChatImages: View {
     private var group: String { "chat-" + hashes.joined(separator: ",") }
 
     var body: some View {
-        let shown = rows.map { min(hashes.count, $0 * columns.upperBound) } ?? hashes.count
+        let shown = collapsed ? min(hashes.count, columns.upperBound) : hashes.count
         TileRows(side: side, columns: columns, edge: edge) {
             ForEach(0..<shown, id: \.self) { index in
                 ChatImage(
@@ -46,8 +46,8 @@ private struct TileRows: Layout {
         let width = proposal.width ?? .infinity
         let fitting = Int(min((width + Self.gap) / (side + Self.gap), CGFloat(columns.upperBound)))
         let count = min(subviews.count, max(columns.lowerBound, fitting))
-        let share = max(0, ((width - Self.gap * CGFloat(count - 1)) / CGFloat(count)).rounded(.down))
-        return (count, subviews[0].sizeThatFits(ProposedViewSize(width: count == 1 ? share : min(side, share), height: nil)))
+        let share = max(0, (width - Self.gap * CGFloat(count - 1)) / CGFloat(count))
+        return (count, subviews[0].sizeThatFits(ProposedViewSize(width: count == 1 ? share : min(side, share.rounded(.down)), height: nil)))
     }
 
     private func span(_ count: Int, _ length: CGFloat) -> CGFloat { CGFloat(count) * (length + Self.gap) - Self.gap }

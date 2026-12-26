@@ -68,7 +68,7 @@ struct RoundProcess: View {
             } content: {
                 if !tools.images.isEmpty {
                     NoteThread {
-                        ChatImages(hashes: tools.images, edge: .leading, side: Self.imageSide, columns: Self.imageColumns, rows: fold.wrappedValue ? nil : 1)
+                        ChatImages(hashes: tools.images, edge: .leading, side: Self.imageSide, columns: Self.imageColumns, collapsed: !fold.wrappedValue)
                             .padding(.vertical, Spacing.hair)
                     }
                 }
