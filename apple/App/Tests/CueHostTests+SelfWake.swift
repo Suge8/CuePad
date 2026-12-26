@@ -34,7 +34,8 @@ extension CueHostTests {
         try await rig.settleTask(titled: "修好登录页 请收一下")
         let report = try await rig.message(.cue, containing: "做完了")
         #expect(report.text.contains("- 登录测试全过"))
-        try await eventually("这一轮做完") { try await rig.store.cueState()?.state == .known(.settled) && rig.model.answered("结果已告诉用户") }
+        try await eventually("收下任务有了结果") { rig.model.answered("结果已告诉用户") }
+        try await rig.roundDone()
         #expect(try await rig.store.card(try #require(report.taskID))?.status == .done)
         await rig.stop()
     }

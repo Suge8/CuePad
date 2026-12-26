@@ -22,7 +22,7 @@ extension CueHostTests {
         try await rig.handed("第二句")
         try await rig.releaseSettle()
         try await rig.message(.cue, containing: "收到：第二句")
-        try await eventually("Cue 歇下") { try await rig.store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         #expect(try await rig.count("登录页那边歇下了") == 1)
         #expect(try await rig.count("收到：第二句") == 1)
         #expect(try await rig.count("办好了") == 0, "叫醒的那一轮没接走这句")
@@ -44,7 +44,7 @@ extension CueHostTests {
         try await rig.handed("第二句")
         try await rig.releaseSettle()
         try await rig.message(.cue, containing: "收到：第二句")
-        try await eventually("Cue 歇下") { try await rig.store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         #expect(try await rig.count("收到：第二句") == 1)
         #expect(rig.handings(of: "第二句") == 2, "先插给旧班次、退回后再交给新班次")
         try await rig.say("重点有哪些")
@@ -104,7 +104,7 @@ extension CueHostTests {
         #expect(try await rig.count("收到：请慢慢想") == 0)
         try db.exec("DROP TRIGGER no_return;")
         try await rig.message(.cue, containing: "收到：请慢慢想")
-        try await eventually("Cue 歇下") { try await rig.store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         #expect(try await rig.count("收到：请慢慢想") == 1)
         await rig.stop()
     }
@@ -117,7 +117,7 @@ extension CueHostTests {
         try await eventually("回答没写成、那句又交了一次") { rig.rounds.filter { $0.sent.contains { $0.contains("第一句") } }.count >= 2 }
         try db.exec("DROP TRIGGER no_reply;")
         try await rig.message(.cue, containing: "收到：第一句")
-        try await eventually("Cue 歇下") { try await rig.store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         #expect(try await rig.count("收到：第一句") == 1)
         await rig.stop()
     }

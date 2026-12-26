@@ -17,9 +17,8 @@ extension CueHostTests {
         try await rig.store.linkCard(task.id, toSession: "remote-1")
         try await rig.remoteMac().update(sessionID: "remote-1", state: .settled, title: "修好登录页")
         try await rig.say("请对登录页说继续")
-        try await eventually("这一轮做完") {
-            try await rig.store.cueState()?.state == .known(.settled) && rig.model.answered("送达尚未确认")
-        }
+        try await eventually("说话的工具有了结果") { rig.model.answered("送达尚未确认") }
+        try await rig.roundDone()
         let sent = try #require(try await rig.store.deliveryRequests(toSession: "remote-1").last)
         #expect(sent.hostID == "mac-b" && sent.isOpen && sent.isFromCue)
 
@@ -86,7 +85,7 @@ extension CueHostTests {
         let settledAt = Date.now
         try await rig.say("你好")
         try await rig.message(.cue, containing: "收到：你好")
-        try await eventually("这一轮做完") { try await rig.store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         try await remote.update(sessionID: "remote-1", state: .settled, times: SessionTimes(stateSince: settledAt, busySince: nil))
         try await rig.answered("remote-1")
         try await rig.message(.cue, containing: "登录页那边歇下了")
@@ -104,17 +103,18 @@ extension CueHostTests {
         try await remote.update(sessionID: "remote-1", state: .settled)
         try await rig.answered("remote-1")
         try await rig.message(.cue, containing: "登录页那边歇下了")
+        try await rig.roundDone()
 
         func sayFails(_ reason: String, at clock: Timing) async throws {
-            try await rig.say("请对登录页说继续")
             let told = rig.model.answers("送达尚未确认")
-            try await eventually("这一轮做完") {
-                guard rig.model.answers("送达尚未确认") > told, try await rig.store.cueState()?.state == .known(.settled) else { return false }
-                return try await rig.store.deliveryRequests(toSession: "remote-1").contains { $0.isOpen }
-            }
+            try await rig.say("请对登录页说继续")
+            try await eventually("说话的工具有了结果") { rig.model.answers("送达尚未确认") > told }
+            try await rig.roundDone()
+            #expect(try await rig.store.deliveryRequests(toSession: "remote-1").contains { $0.isOpen })
             let macB = DeliveryExecutor(store: rig.store, hostID: "mac-b", timing: clock, onIssue: { Issue.record("\($0)") }) { _, _ in .failed(.verbatim(reason)) }
             try await macB.start()
             try await rig.message(.cue, containing: reason)
+            try await rig.roundDone()
             await macB.stop()
         }
         try await sayFails("会话已关闭", at: .system)
