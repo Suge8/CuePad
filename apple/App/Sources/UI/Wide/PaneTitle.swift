@@ -80,6 +80,9 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
             if let close { PaneClose(action: close) }
         }
         .font(Typography.toolbarTitle)
+        #if os(iOS)
+        .dynamicTypeSize(...FloatingHeaderLayout.largestType)
+        #endif
         .padding(.horizontal, PaneCell.inset)
         .frame(height: Chrome.control)
         .modifier(CapsuleSpan(pane: handle))
