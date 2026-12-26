@@ -95,7 +95,8 @@ def trace_attach(pid, trace):
         xctrace.wait()
     if not started:
         print(f"xctrace 没开录，见 {trace}.log", file=sys.stderr)
-        os.kill(pid, signal.SIGTERM)
+        # 不用 SIGTERM：App 经主 run loop 正常退出，此刻主线程正停着等开录
+        os.kill(pid, signal.SIGKILL)
 
 
 def relay(proc, trace, click=None):
