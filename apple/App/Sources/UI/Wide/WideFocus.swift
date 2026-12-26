@@ -106,7 +106,7 @@ final class WideFocus {
     }
 }
 
-/// Hosting 边界只传页面需要的环境，避免几块共用 SwiftUI 内部的焦点与无障碍桥。
+/// Hosting 边界只传页面需要的环境，避免几块共用 SwiftUI 内部的焦点与无障碍桥。外观与对比度不传：托管视图自己从系统拿，传了就是两个来源。
 struct WideEnvironment: ViewModifier {
     let workspace: Workspace
     let values: EnvironmentValues
@@ -116,8 +116,6 @@ struct WideEnvironment: ViewModifier {
             .modifier(PaletteProvider())
             .environment(workspace)
             .environment(workspace.services)
-            .environment(\.colorScheme, values.colorScheme)
-            .environment(\._colorSchemeContrast, values.colorSchemeContrast)
             .environment(\.locale, values.locale)
             .environment(\.dynamicTypeSize, values.dynamicTypeSize)
             .environment(\.panelLayer, values.panelLayer)

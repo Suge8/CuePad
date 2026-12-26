@@ -76,6 +76,36 @@ extension View {
 
 private struct Shown: Identifiable { let id = true }
 
+extension View {
+    /// 从这个控件长出的气泡，开着时一直跟着它。
+    /// 系统导航栏里的项用不了它（栏里的项建好之后系统不再跑它上面的 `onChange`）：栏里的问号由钮自己量框交出气泡（`BarHelpButton`）。
+    func bubble(_ shown: Binding<BubbleSwitch>, width: BubblePlacement.Width = .fitting, @ViewBuilder content: @escaping () -> some View) -> some View {
+        modifier(ControlBubble(isPresented: shown.open, width: width, panel: content))
+    }
+}
+
+private struct ControlBubble<Panel: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let width: BubblePlacement.Width
+    @ViewBuilder let panel: () -> Panel
+    @State private var spot = ControlSpot()
+    @Environment(\.bubbleInset) private var inset
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot.frame = $0 }
+            .panel(isPresented: $isPresented, style: .bubble(source, width: width), content: panel)
+    }
+
+    private var source: BubbleSource { (isPresented ? spot.frame : nil).map { .control($0, inset: inset) } ?? .unanchored }
+}
+
+/// 开着时才读它：关着的控件随滚动、键盘挪动，不重算那一层。
+@Observable
+private final class ControlSpot {
+    var frame: CGRect?
+}
+
 /// 浮层画在窗口那一层，不在源视图下面：会话、Cue 那一栏各在自己的托管视图里，偏好值传不到窗口那一层。
 /// 开着时源视图挂 `feeds`，每次重算经平台视图的更新把新内容写进盒子，开着的浮层随源的状态变（不用再把源的值抄进自己的盒子）；
 /// 收起后盒子留着最后一份，退场动画画的就是它。
