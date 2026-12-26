@@ -4,10 +4,7 @@ import SwiftUI
 struct BoardNow: View {
     let pulse: BoardPulse
     let said: String?
-    var moves = true
     @Environment(\.palette) private var palette
-
-    static let maxMoving = 8
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
@@ -20,7 +17,7 @@ struct BoardNow: View {
             } else if let said {
                 let line = Text(verbatim: said)
                 line.foregroundStyle(pulse.tier == .resting ? palette.ink3 : palette.ink2)
-                    .overlay { if moves, Motion.loops, pulse.isRunning { LoopLayer(kind: .sheen, color: palette.signature).mask { line }.allowsHitTesting(false) } }
+                    .overlay { if Motion.loops, pulse.isRunning { LoopLayer(kind: .sheen, color: palette.signature).mask { line }.allowsHitTesting(false) } }
             }
         }
         .font(TaskMetrics.caption)
