@@ -9,8 +9,10 @@ typealias Tools = ChatMessage.Tools
 struct ToolLog: Codable, Equatable {
     private var activity = Tools()
     private var running: [Tools.Item] = []
+    private var heard: Date?
 
     mutating func start(id: String, name: String, arguments: ToolArguments, cwd: String?, at start: Date) {
+        heard = start
         var step = Tools.Item(tool: name, arguments, cwd: cwd)
         guard step.kind != .command || step.target.prefixMatch(of: Self.preview) == nil else { return }
         step.calls = [id]
@@ -23,6 +25,7 @@ struct ToolLog: Codable, Equatable {
 
     /// 用时照 Agent 自己记的（`took`）；没记的从发起到结果写下（`end`）
     mutating func finish(id: String, failed: Bool, images: [String] = [], at end: Date, took: TimeInterval? = nil) {
+        heard = end
         guard let index = running.firstIndex(where: { $0.calls == [id] }) else { return }
         var step = running.remove(at: index)
         step.failed = failed
@@ -42,6 +45,7 @@ struct ToolLog: Codable, Equatable {
     }
 
     mutating func say(_ text: String, at: Date, record: UUID?) {
+        heard = at
         var said = Tools.Item(kind: .said, target: text)
         said.at = at
         said.record = record
@@ -53,7 +57,9 @@ struct ToolLog: Codable, Equatable {
         var tools = activity
         tools.steps += running.count
         tools.items += running
-        return tools == Tools() ? nil : tools
+        guard tools != Tools() else { return nil }
+        tools.heardAt = heard
+        return tools
     }
 
     func summary() -> Tools? {

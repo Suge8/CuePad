@@ -73,8 +73,7 @@ struct SessionRailCell: View, Equatable {
 
 /// 会话条顶上等你的一张卡（`SessionRailRows.waitCards`）：一件任务一张。第一行是任务名与等了多久，下面每个在等你的步骤一行，
 /// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），不另画状态记号。
-///整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
-/// 看板放得下，那里步骤名与问的那句都写。
+/// 整张卡点进最先等你的那一步，其余各行点进各自的会话；看板上同样是一步一条（`BoardWaiting`），那里步骤名与问的那句都写。
 struct RailWaitCard: View, Equatable {
     let items: [SessionRailRows.Item]
     let marked: Set<String>

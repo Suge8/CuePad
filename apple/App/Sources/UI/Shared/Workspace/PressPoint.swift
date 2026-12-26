@@ -1,10 +1,14 @@
 import Foundation
 
 nonisolated struct PressPoint {
-    private var last: (point: CGPoint, at: ContinuousClock.Instant)?
+    private var last: (point: CGPoint, count: Int, at: ContinuousClock.Instant)?
     var lane: ClosedRange<CGFloat>?
 
-    mutating func record(_ point: CGPoint) { last = (point, .now) }
+    /// `count` 是系统数的：这是连点的第几下，不管前几下落在谁身上
+    mutating func record(_ point: CGPoint, count: Int) { last = (point, count, .now) }
+
+    /// 连点的第二下起。上一下多半点掉了盖在上面的菜单（系统的菜单没有"开着"可问），这一下穿到了底下
+    var repeated: Bool { last.map { $0.count > 1 && Self.isFresh($0.at) } ?? false }
 
     var point: CGPoint? { last.flatMap { Self.isFresh($0.at) ? $0.point : nil } }
 

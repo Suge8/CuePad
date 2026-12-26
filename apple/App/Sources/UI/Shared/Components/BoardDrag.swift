@@ -1,15 +1,14 @@
 import CueStore
 import SwiftUI
 
-/// 看板上拖一张卡。两种来路进同一份状态（`BoardMoves`）：
-/// - 系统拖放（Mac 的鼠标；触屏上按住半秒、菜单出来之后再挪）：卡由系统画着跟手，能拖出看板（并排的会话格、别的窗口）。
-/// - 触屏按住即拖（`BoardLift`）：按住 0.2 秒卡就浮在手里（`BoardFloat`），不等菜单；只在看板里放。
-/// 拖着时原处留一个空位；在待办上空位跟着指针走、别的卡当场让开，松手就落在空位里，写库在后面跟。
-/// 放到别的列上的卡先停在松手的地方，等看板读到它换了列，从那里飞进去（`BoardMoves.read`）；要先问一句的（`asking`）问着时一直停在那儿；
-/// 飞的那一路手里这张陪着、裁成那边的大小、一路淡掉：两列里卡的样子不一样，看起来是一张卡边走边变样，不是这张没了、那张冒出来。
-/// 总览里那一列收成了一块（`BoardOverview`）：没有哪张卡的位置可飞，飞进那一块（`home`）。
-/// 等不到（不接、问了没答应）就滑回原处。系统拖放松手时系统画的那张就没了，换一张自己画的停着（`drop`）：不然卡先闪回原处、答应了再从原处飞。
-/// 否决过：一条插入线——线只说"这里"，卡落下前后别的卡各跳一次。
+/// 看板上拖一件。两种来路进同一份状态（`BoardMoves`）：
+/// - 系统拖放（Mac 的鼠标；触屏上按住半秒、菜单出来之后再挪）：由系统画着跟手，能拖出看板（并排的会话格、别的窗口）。
+/// - 触屏按住即拖（`BoardLift`）：按住 0.2 秒就浮在手里（`BoardFloat`），不等菜单；只在看板里放。
+/// 拖着时原处留一个空位；在待办上空位跟着指针走、别的行当场让开，松手就落在空位里，写库在后面跟。停在页的上沿、下沿时页自己往那边滚（`pull`）：几段上下排着，要去的那段多半不在眼前。
+/// 放到别的段上的先停在松手的地方，等看板读到它换了段，从那里飞进去（`BoardMoves.read`）；要先问一句的（`asking`）问着时一直停在那儿；
+/// 飞的那一路手里这张陪着、裁成那边的大小、一路淡掉：两段里的样子不一样，看起来是一件边走边变样，不是这件没了、那件冒出来。
+/// 等不到（不接、问了没答应）就滑回原处。系统拖放松手时系统画的那张就没了，换一张自己画的停着（`drop`）：不然先闪回原处、答应了再从原处飞。
+/// 否决过：一条插入线——线只说"这里"，落下前后别的行各跳一次。
 extension BoardMoves {
     struct Held: Equatable {
         enum Phase { case dragging, settling, pending, landing, leaving }
@@ -18,7 +17,8 @@ extension BoardMoves {
         let id: TaskBoard.Flight
         let size: CGSize
         var phase = Phase.dragging
-        var lane: TaskBoard.Column?
+        /// 要落进哪一段、那里的框
+        var goal: TaskBoard.Column?
         var home: CGRect?
     }
 
@@ -32,11 +32,6 @@ extension BoardMoves {
         let slot: Int
     }
 
-    struct Pull: Equatable {
-        let column: TaskBoard.Column
-        let edge: VerticalEdge
-    }
-
     var making: Placed? {
         if let placed { return placed }
         guard over == .todo, let slot, let task = held?.card.task else { return nil }
@@ -48,14 +43,11 @@ extension BoardMoves {
     private static let patience = 6
     private static let reach: CGFloat = 36
 
-    private func laid(of id: TaskBoard.Flight) -> (lane: TaskBoard.Column, frame: CGRect)? {
+    private func laid(of id: TaskBoard.Flight) -> (column: TaskBoard.Column, frame: CGRect)? {
         shown[id] == nil ? nil : frames[id]
     }
 
-    func frame(of id: TaskBoard.Flight) -> CGRect? {
-        guard let card = laid(of: id), let lane = lanes[card.lane] else { return nil }
-        return card.frame.offsetBy(dx: lane.minX, dy: lane.minY)
-    }
+    func frame(of id: TaskBoard.Flight) -> CGRect? { laid(of: id)?.frame.offsetBy(dx: page.minX, dy: page.minY) }
 
     private func retire() {
         if let held, held.phase != .dragging { clear() }
@@ -77,7 +69,7 @@ extension BoardMoves {
         // 触屏上系统拖放到了滚动区的边自己会滚；Mac 不会
         #if os(macOS)
         aimed = (point, board)
-        pull(card, at: point, on: board)
+        pull(at: point)
         #endif
     }
 
@@ -90,17 +82,16 @@ extension BoardMoves {
     }
 
     func drop(
-        _ card: DraggedCard, flight: TaskBoard.Flight, at local: CGPoint, in column: TaskBoard.Column, on board: TaskBoard,
-        face: (TaskBoard.Flight) -> AnyView?
+        _ card: DraggedCard, flight: TaskBoard.Flight, at local: CGPoint, in column: TaskBoard.Column, on board: TaskBoard
     ) -> TaskBoard.Drop? {
         hover(card, flight: flight, at: local, in: column, on: board)
         guard let held, held.card == card, held.phase == .dragging, let area = areas[column] else { return nil }
         let drop = board.drop(card, into: column, at: slot)
         let spot = CGPoint(x: area.minX + local.x, y: area.minY + local.y)
         hand = CGRect(x: spot.x - held.size.width / 2, y: spot.y - held.size.height / 2, width: held.size.width, height: held.size.height)
-        if Self.waits(drop), let face = face(held.id) {
+        if Self.waits(drop) {
             point = spot
-            float = Float(face: face, grab: .zero)
+            float = Float(face: board.face(held.id), grab: .zero)
         }
         land(drop)
         return drop
@@ -127,26 +118,18 @@ extension BoardMoves {
         point = CGPoint(x: finger.x - float.grab.width, y: finger.y - float.grab.height)
         aimed = (finger, board)
         aim(held.card, at: finger, in: areas.column(at: finger), on: board)
-        pull(held.card, at: finger, on: board)
+        pull(at: finger)
     }
 
-    private func pull(_ card: DraggedCard, at point: CGPoint, on board: TaskBoard) {
-        var edge: VerticalEdge?
-        if over == .todo, let slot, let id = card.task, let lane = lanes[.todo] {
-            let allowed = board.slots(for: id)
-            let ahead = allowed.contains { $0 > slot }, behind = allowed.contains { $0 < slot }
-            let top = lane.minY + BoardColumnHeader.height + 2 * BoardCardMetrics.inset
-            edge = point.y > lane.maxY - Self.reach && ahead ? .bottom : point.y < top + Self.reach && behind ? .top : nil
-        }
-        let pull = edge.map { Pull(column: .todo, edge: $0) }
-        if self.pull != pull { self.pull = pull }
+    private func pull(at point: CGPoint) {
+        let edge: VerticalEdge? = point.y > page.maxY - Self.reach ? .bottom : point.y < page.minY + head + Self.reach ? .top : nil
+        if pull != edge { pull = edge }
     }
 
     func reaim() {
         guard let held, held.phase == .dragging, let aimed else { return }
         shifted = nil
         aim(held.card, at: aimed.finger, in: areas.column(at: aimed.finger), on: aimed.board)
-        pull(held.card, at: aimed.finger, on: aimed.board)
     }
 
     func release(on board: TaskBoard) -> TaskBoard.Drop? {
@@ -171,11 +154,11 @@ extension BoardMoves {
     }
 
     private func slot(for card: DraggedCard, at point: CGPoint, on board: TaskBoard) -> Int? {
-        guard let id = card.task, let lane = lanes[.todo] else { return nil }
+        guard let id = card.task else { return nil }
         let allowed = board.slots(for: id)
         guard !allowed.isEmpty else { return nil }
         if let slot, let shifted, ContinuousClock.now - shifted < Self.relayout { return slot }
-        let pointer = point.y - lane.minY
+        let pointer = point.y - page.minY
         let others = board.todo.enumerated().compactMap { index, item in item.id == id ? nil : laid(of: item.flight).map { (index: index, frame: $0.frame) } }
         let wanted = others.last { $0.frame.midY < pointer }.map { $0.index + 1 } ?? others.first?.index ?? 0
         let next = allowed.min { abs($0 - wanted) < abs($1 - wanted) }
@@ -261,7 +244,7 @@ extension BoardMoves {
         }
         waiting?.cancel()
         self.held?.phase = .landing
-        self.held?.lane = column
+        self.held?.goal = column
         waiting = Task {
             for _ in 0..<Self.patience where self.held?.home == nil {
                 await NextFrame.wait()
@@ -283,10 +266,7 @@ extension BoardMoves {
         }
     }
 
-    private func home(of held: Held) -> CGRect? {
-        if let lane = held.lane, lanes[lane] == nil { return areas[lane] }
-        return laid(of: held.id)?.lane == held.lane ? frame(of: held.id) : nil
-    }
+    private func home(of held: Held) -> CGRect? { laid(of: held.id)?.column == held.goal ? frame(of: held.id) : nil }
 
     private func clear() {
         waiting?.cancel()

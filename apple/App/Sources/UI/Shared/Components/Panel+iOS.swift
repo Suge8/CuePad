@@ -29,8 +29,8 @@ extension View {
             .environment(\.pagePrefetch, false)
     }
 
-    func watchesTouches(_ pressed: @escaping (CGPoint) -> Void) -> some View {
-        background { TouchWatch { point, _ in pressed(point) } }
+    func watchesTouches(_ pressed: @escaping (CGPoint, _ count: Int) -> Void) -> some View {
+        background { TouchWatch { touch, _ in pressed(touch.location(in: nil), touch.tapCount) } }
     }
 }
 
@@ -142,8 +142,8 @@ private struct BubbleLayer: View {
                         PanelBody(content: shown.content).dynamicTypeSize(...Self.largestType)
                     } area: {
                         // 量在底下这块上、不量在气泡外面：外面套一层量尺寸的，`BubbleStage` 就读不到气泡的摆法，气泡铺满整个窗口
-                        TouchWatch { point, area in
-                            guard !area.bounds.contains(area.convert(point, from: nil)) else { return }
+                        TouchWatch { touch, area in
+                            guard !area.bounds.contains(touch.location(in: area)) else { return }
                             if shown.source.origin?.retreat() == true { leaving = Motion.travel ?? Motion.fade }
                             shown.close()
                         }
@@ -287,13 +287,13 @@ struct SheetGrabber: View {
 }
 
 private struct TouchWatch: UIViewRepresentable {
-    let down: (CGPoint, UIView) -> Void
+    let down: (UITouch, UIView) -> Void
 
     func makeUIView(context: Context) -> Probe { Probe() }
     func updateUIView(_ view: Probe, context: Context) { view.down = down }
 
     final class Probe: UIView {
-        var down: (CGPoint, UIView) -> Void = { _, _ in }
+        var down: (UITouch, UIView) -> Void = { _, _ in }
         private lazy var watch = Watch(probe: self)
 
         override init(frame: CGRect) {
@@ -323,7 +323,7 @@ private struct TouchWatch: UIViewRepresentable {
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            if let probe, let touch = touches.first { probe.down(touch.location(in: nil), probe) }
+            if let probe, let touch = touches.first { probe.down(touch, probe) }
             state = .failed
         }
 

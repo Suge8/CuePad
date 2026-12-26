@@ -141,6 +141,7 @@ struct ControlSurface: ViewModifier {
     var height: CGFloat?
     @Environment(\.palette) private var palette
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.afloat) private var afloat
 
     func body(content: Content) -> some View {
         shape(content).opacity(kind == .circular ? 1 : dim)
@@ -173,7 +174,7 @@ struct ControlSurface: ViewModifier {
                 .font(Glyph.small)
                 .foregroundStyle(destructive ? palette.failure : palette.ink2)
                 .frame(width: size.height, height: size.height)
-                .background(palette.fill, in: .circle)
+                .background(ground, in: .circle)
                 .pressFace(.circle)
                 .frame(minWidth: ControlSize.target, minHeight: ControlSize.target)
                 .contentShape(.interaction, .rect)
@@ -216,9 +217,12 @@ struct ControlSurface: ViewModifier {
         return switch kind {
         case .primary: destructive ? palette.failureFill : palette.action
         case .quiet, .glass, .icon, .circular: .clear
-        case .secondary, .round: palette.fill
+        case .secondary, .round: ground
         }
     }
+
+    /// 压在糊开的天色上时是提亮的霜：一层墨压上去发灰，像停用的
+    private var ground: Color { afloat ? palette.frost : palette.fill }
 }
 
 /// 全 App 的开关：在根上挂一次（`PaletteProvider`），调用处只写 `Toggle`。开着的底是品牌靛蓝，同会话页、Cue 栏里开着的图标钮一个颜色；

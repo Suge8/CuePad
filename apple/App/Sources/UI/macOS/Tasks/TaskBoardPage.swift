@@ -2,23 +2,8 @@
 import SwiftUI
 
 struct TaskBoardPage: View {
-    @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
     @Environment(\.headInset) private var inset
-    @State private var shown: TaskBoard?
 
-    var body: some View {
-        let scope = workspace.scopedProject, board = shown ?? services.sessionFeed.board
-        let alert = SyncAlertSlot.needed(services) ? Spacing.item + ControlMetrics.height : 0
-        BoardColumns(board: board.only(scope), leading: inset.leading, trailing: inset.trailing + alert, scoped: true)
-            // 换范围是整块换内容：列里按卡挪位的动画与列头数字滚动都不跟着走（跟着走时四列每帧重排、数字每帧在 CPU 上重画，掉帧半秒）。
-            // `animation = nil` 挡不住里层的 `.animation(_:value:)`，只有 `disablesAnimations` 挡得住
-            .transaction(value: scope) { $0.disablesAnimations = true }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .boardBlank(board.isBlank)
-            .background(palette.desk)
-            .showingBoard($shown)
-    }
+    var body: some View { BoardScreen().safeAreaPadding(.top, inset.top) }
 }
 #endif

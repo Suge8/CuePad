@@ -66,7 +66,7 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let scheduleOpen: Bool
     /// `-CuePadSheetEnd YES`：预览页一打开停在底，一屏放不下时与停在顶的那张拼成整份
     let sheetEnd: Bool
-    /// `-CuePadShowsDone YES`：已完成列的"更早做完的"一开始就展开
+    /// `-CuePadShowsDone YES`：看板上"更早做完的"一开始就展开
     let showsDone: Bool
     /// `-CuePadRailOpen <项目名,项目名>`：会话条上这几个项目一开始就展开、列出底下的会话
     let railOpen: String?

@@ -48,7 +48,7 @@ struct IOSRoot: View {
             .overlay { Prewarm() }
             .sessionAsks(workspace)
         }
-        .watchesTouches { [workspace] in workspace.pressed(at: $0) }
+        .watchesTouches { [workspace] in workspace.pressed(at: $0, count: $1) }
         .measuresStatusBar()
         .overlay { StatusBarBlur() }
         .overlay(alignment: .top) { if sizeClass != .regular { NoticeBanner() } }
@@ -74,20 +74,17 @@ struct RouteView: View {
     @Environment(\.headerHost) private var host
     @Environment(\.narrowBarClearance) private var barClearance
     @Environment(Workspace.self) private var workspace
-    @State private var floorCovered = false
 
     var body: some View {
         // 页顶由系统滚动边缘效果隔开正文；底部仍透过回复框，状态栏模糊由窗口负责。
         // 系统分组列表默认顶边清掉，第一行只按栏头安全区与 contentGap 让位。
         page.contentMargins(.top, 0, for: .scrollContent)
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
-            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页自己淡，`FloatingReply`）
+            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页与在天上的页自己淡，`fadesAtPageEnds`）
             .safeAreaPadding(.bottom, barClearance ?? 0)
             .overlay(alignment: .bottom) {
-                Group { if let barClearance, barClearance > 0, !hasReply, !floorCovered { NarrowFloor(color: background).transition(.opacity) } }
-                    .animation(Motion.fade, value: floorCovered)
+                if let barClearance, barClearance > 0, !fadesItself { NarrowFloor(color: background) }
             }
-            .onPreferenceChange(NarrowFloorCovered.self) { floorCovered = $0 }
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)
@@ -96,16 +93,11 @@ struct RouteView: View {
             .modifier(KeyboardHold())
     }
 
-    /// 这一页是对话加回复框（`FloatingReply`）。
-    private var hasReply: Bool {
-        switch route {
-        case .cue, .session: true
-        default: false
-        }
-    }
+    private var fadesItself: Bool { if case .session = route { true } else { route.onSky } }
 
     private var background: Color {
-        route.isCard && sizeClass != .regular ? palette.paper : palette.desk
+        if route == .progress { return .clear }
+        return route.isCard && sizeClass != .regular ? palette.paper : palette.desk
     }
 
     @ViewBuilder private var page: some View {
@@ -117,7 +109,6 @@ struct RouteView: View {
         case .settings: SettingsPage()
         case .conflicts: ConflictsScreen()
         case .progress: ProgressScreen()
-        case .lane(let lane): LanePage(column: lane)
         case .cue: CuePage()
         case .search: SearchScreen()
         case .library: LibraryScreen()

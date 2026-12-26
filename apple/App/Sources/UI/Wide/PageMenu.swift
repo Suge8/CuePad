@@ -1,22 +1,5 @@
 import SwiftUI
 
-struct ProjectScopeSlot: View {
-    @Environment(Workspace.self) private var workspace
-
-    var body: some View {
-        let current = workspace.catalog?.project(workspace.scopedProject)
-        Menu { ProjectScopePicker().pickerStyle(.inline).labelStyle(.titleAndIcon) } label: {
-            Label { Text("项目范围") } icon: { ProjectScopeLabel() }
-                .menuLabel(current.map { "项目范围：\($0.shownName)" } ?? "项目范围：全部项目")
-        }
-        .menuIndicator(.hidden)
-        .glassCircle()
-        .fixedSize()
-        .help("项目范围")
-        .sensoryFeedback(.selection, trigger: workspace.scopedProject)
-    }
-}
-
 struct EmptyTrashButton: View {
     @Environment(Workspace.self) private var workspace
 

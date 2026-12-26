@@ -1,6 +1,17 @@
 import CueStore
 import SwiftUI
 
+struct OpenSessionBeside: View {
+    let session: SessionState
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        if workspace.layout == .wide, !workspace.shownSessions.contains(where: { $0.sessionID == session.sessionID }) {
+            Button(LocalizedStringResource("并排打开", table: "Menu"), icon: .rightColumn) { workspace.openSession(session.id, sessionID: session.sessionID, in: .aside) }
+        }
+    }
+}
+
 struct SessionActions: View {
     let session: SessionState
     var task: SessionTask?

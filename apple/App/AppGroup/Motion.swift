@@ -8,7 +8,7 @@ import SwiftUI
 /// 回弹只给松手（`release`）：释放本身是手势的收尾，带一点回弹像纸被放开时弹回来；菜单、面板、卡片的出现不弹。
 /// 常驻的循环（`LoopLayer`）、头像的常驻与一次性动作（`CueLineRigView`）与 Cue 和会话之间的接力（`CueRelayStage`）是编排，节奏与曲线在它们自己那里，不在这套里；
 /// 头像换拍的弹簧与淡入淡出用这里的。
-/// 减弱动态效果由这里自己看（`reduced`），调用处不传：挪动的几种（`nudge`、`travel`、`glide`、`curtain`）那时是 nil，直接到终态——一个动画事务里
+/// 减弱动态效果由这里自己看（`reduced`），调用处不传：挪动的几种（`nudge`、`travel`、`glide`）那时是 nil，直接到终态——一个动画事务里
 /// 分不出只淡不挪，换曲线照样插值；要改成淡的写 `Motion.nudge ?? Motion.fade`。因此每次现取，不存进 `static let`。
 /// 不隔离：iOS 上转场的效果在渲染线程上求值（`boardFlight`）。
 nonisolated enum Motion {
@@ -76,9 +76,6 @@ extension Motion {
             CAMediaTimingFunction(controlPoints: Float(curve.0), Float(curve.1), Float(curve.2), Float(curve.3))
         }
     }
-
-    /// 进展页第一张卡来时，空库那片云海整片沉下去（`BoardBlank`）：一辈子一次的一幕，比挪一张卡慢，看得清它往哪去。
-    @MainActor static var curtain: Animation? { spatial(.spring(duration: 0.7)) }
 
     /// 出字（`RevealClock`）：平时一秒 `pace` 个字；积压多了提速，在 `catchUp` 秒内追平。手机上回答整段一次到，追平给得宽些，不一闪而过。
     /// 每个字落下后 `develop` 秒显影完：短于 0.4 秒几乎看不出，长于 0.6 秒带色的尾巴拖得太长。

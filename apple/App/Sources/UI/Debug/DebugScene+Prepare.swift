@@ -184,6 +184,7 @@ extension DebugScene {
             try await seedAgentLibrary(workspace.services)
             try await seedScratchFiles(store)
         }
+        try await seedNightBoard(workspace.services)
         try await seedOneMac(store)
         await seedFiles(workspace.services)
         await presetSync(workspace.services)

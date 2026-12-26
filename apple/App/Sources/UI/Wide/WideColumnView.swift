@@ -12,6 +12,8 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
     var top: CGFloat = 0
     let shape: WideMetrics.Shape
     var hidden = false
+    /// 垫不垫纸：看板直接待在天上（`WideMetrics.onSky`）
+    var paper = true
     var rounds = (leading: false, trailing: false)
     var arrival: WideColumnSlide.Arrival?
     @ViewBuilder let content: Content
@@ -50,7 +52,7 @@ struct WideColumnHost<Content: View>: NSViewRepresentable {
         view.host.rootView = AnyView(content.modifier(WideEnvironment(workspace: workspace, values: environment)).environment(panels).environment(\.wideWindowID, focus.windowID))
         view.slide.park(hidden)
         // 底色涂在宽跟着滑的这一层（`WideColumnSlide.move`），不涂在里面的托管视图上：它当场就是终点的宽，变窄的那一路右边会空出一条、露出天
-        if view.pane { view.layer?.backgroundColor = environment.palette.desk.resolve(in: environment).cgColor }
+        if view.pane { view.layer?.backgroundColor = paper ? environment.palette.desk.resolve(in: environment).cgColor : nil }
     }
 }
 
