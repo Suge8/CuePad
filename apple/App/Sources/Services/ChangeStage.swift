@@ -52,7 +52,7 @@ final class ChangeStage {
         }
     }
 
-    /// 你按下的那一下：不等写库。没成时 `drop`。
+    /// 你按下的那一下：不等写库。写成了 `land`，没成 `drop`。
     func press(_ work: UUID, _ kind: StateChange.Kind) {
         let mark = kind.pressed, now = CACurrentMediaTime()
         if var look = mark.light {
@@ -63,22 +63,24 @@ final class ChangeStage {
         if let sound = mark.sound { settings.play(sound) }
         if let feel = mark.feel { self.feel(feel) }
         landing?.cancel()
-        guard let last = mark.landing else { return }
-        landing = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(Self.lands), tolerance: .zero)) != nil, let self else { return }
+    }
+
+    /// 写成了：卡落定时（按下起 `lands` 秒）给最后一下，那时已经不是这样了（马上撤销）就不给。连着点几件只给最后那件的
+    func land(_ kind: StateChange.Kind, if holds: @escaping () async -> Bool) {
+        guard let last = kind.pressed.landing else { return }
+        landing?.cancel()
+        landing = Task { [weak self, at = pressedAt + Self.lands] in
+            guard (try? await Task.sleep(for: .seconds(max(at - CACurrentMediaTime(), 0)), tolerance: .zero)) != nil, await holds(), !Task.isCancelled, let self else { return }
             settings.play(last.sound)
             self.feel(last.feel)
         }
     }
 
-    func drop(_ work: UUID) {
-        landing?.cancel()
-        lights[work] = nil
-    }
+    func drop(_ work: UUID) { lights[work] = nil }
 
-    /// 有一处把这道光画出来了。
+    /// 有一处把这道光画出来了。几处同时画的，只算头一处。
     func lit(_ light: Light) {
-        guard let feel = light.feel, let work = lights.first(where: { $0.value.id == light.id })?.key else { return }
+        guard let (work, playing) = lights.first(where: { $0.value.id == light.id }), let feel = playing.feel else { return }
         lights[work] = Light(id: light.id, kind: light.kind, look: light.look, feel: nil, start: light.start)
         self.feel(feel)
     }

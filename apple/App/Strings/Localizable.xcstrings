@@ -15911,22 +15911,6 @@
         }
       }
     },
-    "撤销完成" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undo complete"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销完成"
-          }
-        }
-      }
-    },
     "操作失败，请检查 Mac 上的资料库" : {
       "localizations" : {
         "en" : {

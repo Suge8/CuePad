@@ -168,10 +168,10 @@ struct SendTargetTests {
         let beta = try await open("b", in: "/work/beta")
         alpha.onCommand = { _, command in command["t"] as? String == "config" ? nil : ["ok": true] }
         try await store.linkCard(task.id, toSession: "a")
+        // 记进库的次序就是这样交出来的；库里前后脚的两次写入，读的人只看得到后一次
         var states: [WorkState] = []
-        let reading = Task { [store] in
-            for try await state in store.observe({ try $0.sessionState("a")?.state.known }) { if let state { states.append(state) } }
-        }
+        let handed = rig.bridge.aligningTitlesAtStop(rig.bridge.changes(), store: store, timing: rig.services.timing)
+        let reading = Task { for await change in handed { if case .stateChanged(let session, _) = change, session.sessionID == "a" { states.append(session.state) } } }
         defer { reading.cancel() }
         alpha.setState(["kind": "thinking"])
         beta.setState(["kind": "thinking"])

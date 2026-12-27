@@ -21,6 +21,8 @@ nonisolated struct StateChange: Equatable, Sendable {
             let session = held[flight]?.session ?? item.agent?.state, was = moved[flight]
             let kind: Kind? = switch column {
             case .done: .done
+            // 从做完的回来只有重开、撤销：它本来就停在那里，不是又问了、又答了一次
+            case .waiting where was == .done: .reopened
             case .waiting:
                 switch session?.state {
                 case .known(.waitingForUser): .asks

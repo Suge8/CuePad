@@ -148,7 +148,10 @@ final class SessionFeed {
         let failed = erred(page.items).subtracting(erred(before.items))
         guard !alerts.isEmpty || !failed.isEmpty else { return }
         let asking = Set(page.cueRead.digest.tally.waiting.map(\.session.id))
-        let calls = alerts.contains { ($0.handed || $0.kind == .waitingForUser && asking.contains($0.session)) && here($0.since, $0.host) }
+        let calls = alerts.contains {
+            // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，只看是不是追赶时从它那台带回来的
+            $0.handed ? here(.now, page.cueRead.digest.hostID) : $0.kind == .waitingForUser && asking.contains($0.session) && here($0.since, $0.host)
+        }
         for watcher in watchers.values { watcher(Stops(alerts: alerts, failed: failed, callsYou: calls)) }
     }
 

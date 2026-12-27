@@ -66,7 +66,7 @@ struct SessionAlertTracker {
         return live.compactMap { item -> SessionAlert? in
             guard let previous = seen[item.id] else { return nil }
             let handed = justHanded.contains { $0.holds(for: item.state) }
-            if let cue, cue.leftToYou(item.state), known[item.id] != item.state.stateSince || (cue.tier(of: item.state) != .yours && handed) {
+            if let cue, cue.leftToYou(item.state), (known[item.id] != item.state.stateSince && item.state.stateSince >= active) || (cue.tier(of: item.state) != .yours && handed) {
                 return SessionAlert(item, item.state.leftAlert, cue: cue, left: CueLeft(stopOf: item.state), handed: handed)
             }
             var kind = item.state.stateSince >= active ? item.state.alert(since: previous) : nil
