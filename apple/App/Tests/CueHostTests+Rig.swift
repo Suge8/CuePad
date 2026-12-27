@@ -147,6 +147,14 @@ extension CueHostTests {
             for _ in 0..<2 { await withCheckedContinuation { keeper.input.yield(.settle($0)) } }
         }
 
+        /// 等已经开工的那一轮做完：先见到这一轮的动静（它 `tell` 的话、它调的工具有了结果）再调。
+        /// 库里的「歇着」不能当做完：开工后才写进库，机器忙时动静先到，读到的还是开工前那次歇着。
+        /// 动静到了，话就已经交给大脑，值班把手上这一步走完（`reconciled`）便记下了这一轮，记着的轮收尾时才清掉。
+        func roundDone() async throws {
+            try await reconciled()
+            try await eventually("这一轮做完") { self.services.cue.keeper?.snapshot.turn == nil }
+        }
+
         /// 等值班此刻的样子变一下（开工、一轮做完、排上或清掉重试、重起），最多等 `limit`：话答上、交出这类只在库里的变化不一定改它的样子。
         func changed(within limit: Duration = .milliseconds(100)) async {
             guard let keeper = services.cue.keeper else { return }

@@ -86,7 +86,8 @@ struct LibraryFileBody: View {
                     }
                 }
                 // 字不满一屏时，下面的空处点了也进正文
-                Color.clear.frame(maxHeight: .infinity).contentShape(.rect).onTapGesture { draft.handle.focusAtEnd() }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .fieldArea(enabled: blocks == nil)
             }
             .frame(minHeight: viewport, alignment: .top)
         }

@@ -74,6 +74,7 @@ extension CueHostTests {
         #expect(try await rig.count("定时到点") == 0)
         rig.jump(to: resets)
         try await rig.message(.cue, containing: "定时到点：\(reminder.id.uuidString.lowercased()) 核对发布结果")
+        try await rig.roundDone()
         #expect(rig.health?.runtime == .pi)
         try await rig.message(.cue, containing: "又能干活了，用的是 Pi")
         #expect(rig.model.errors == 1)

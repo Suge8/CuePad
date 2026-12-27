@@ -99,7 +99,7 @@ import Testing
     let (_, _, call) = try await called()
     try await store.receive(.tier("helper", .full), at: clock.now)
     if stop == .waitingForUser { try await helperAsks() } else { try await helper(stop, by: call) }
-    #expect(try await !store.cueChanges(after: CueMarks(0)).contains { $0.session?.sessionID == "helper" }, "帮手的事不报给 Cue")
+    #expect(try await !store.cueChanges(after: CueMarks(0)).changes.contains { $0.session?.sessionID == "helper" }, "帮手的事不报给 Cue")
     let yours = stop == .waitingForUser
       ? try await store.cueWaiting().map(\.session.sessionID) : try await store.sessionsAwaitingReply().map(\.sessionID)
     #expect(yours.contains("helper"))

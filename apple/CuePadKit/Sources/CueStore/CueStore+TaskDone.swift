@@ -2,7 +2,7 @@ import CueText
 import Foundation
 
 extension CueStore {
-  /// Cue 做完一件事。`sleeping`：随它休眠的会话（宿主按规则 A 收，在干活的干完这一轮）。
+  /// Cue 做完一件事，它自己做完的不算要告诉它的变化（`cueChanges`）。`sleeping`：随它休眠的会话（宿主按规则 A 收，在干活的干完这一轮）。
   @discardableResult
   public func finishTask(_ task: UUID, evidence: [String], shots: [CueShot] = [], answeredRequests: [UUID]? = []) throws -> (report: CueMessage?, sleeping: [SessionState]) {
     try write {
@@ -12,6 +12,7 @@ extension CueStore {
       let finished = card.status != .done
       let sleeping = try sessionsFreed(byCompleting: task)
       _ = try applyStatus(task, .done)
+      if finished { try db.run("UPDATE cards SET writeSeq = 0 WHERE id = ?", [task]) }
       guard finished, card.parentID == nil else { return (nil, sleeping) }
       let report = try insertCueMessage(.cue, shown: CueReport.text(task: try label(of: card), evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests)
       return (report, sleeping)

@@ -107,7 +107,7 @@ extension CueHostTests {
         let fired = "定时到点：\(reminder.id.uuidString.lowercased()) 核对发布结果"
         try await rig.message(.cue, containing: fired)
         try await rig.message(.cue, containing: "收到：帮我核对发布清单")
-        try await eventually("都做完了") { rig.services.cue.keeper?.snapshot.state == .idle }
+        try await rig.roundDone()
         try await rig.reconciled()
         #expect(try await rig.count(fired) == 1)
         #expect(try await rig.count("收到：帮我核对发布清单") == 1, "你那句只答一次")

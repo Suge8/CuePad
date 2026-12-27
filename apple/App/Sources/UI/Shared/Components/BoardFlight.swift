@@ -36,6 +36,8 @@ extension EnvironmentValues {
     @ObservationIgnored var areas = BoardSpots()
     @ObservationIgnored var origin = CGPoint.zero
     @ObservationIgnored var hand: CGRect?
+    /// 系统拖放抓的是行里哪一处（离行的中点多远）
+    @ObservationIgnored var grab = CGSize.zero
     @ObservationIgnored var shifted: ContinuousClock.Instant?
     @ObservationIgnored var aimed: (finger: CGPoint, board: TaskBoard)?
     @ObservationIgnored var asking = false {

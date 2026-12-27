@@ -33,6 +33,7 @@ final class CueKeeper {
     private let inputs: AsyncStream<Input>
     let input: AsyncStream<Input>.Continuation
     var progress: Progress
+    var marks: CueMarks { progress.marks ?? CueMarks(0) }
     var phase = Phase.starting(failures: 0)
     var brainSettings: BrainSettings?
     var shifts = 0
@@ -153,7 +154,7 @@ final class CueKeeper {
                         Signal(
                             toDeliver: try store.cueMessagesToDeliver().map(\.id), lastYou: try store.cueLastYou()?.said,
                             active: try store.cueBoardActive(), memory: try store.cueMemoryVersion(), profile: try store.cueProfile(),
-                            written: try store.lastWrite(), runtime: try store.runtimeDeadlines())
+                            written: try store.lastWrite(), runtime: try store.runtimeDeadlines(), stalls: try store.cueStalls())
                     }) { input.yield(.kick) }
                 } catch {
                     Self.log.error("Cue 订阅资料库失败：\(error.localizedDescription, privacy: .public)")
@@ -163,10 +164,11 @@ final class CueKeeper {
             await publish()
             if progress.marks == nil {
                 do {
-                    progress.marks = CueMarks(try await store.lastWrite(), stalls: now)
+                    let now = self.now
+                    progress.marks = try store.snapshot { try $0.cueChanges(after: CueMarks(0), at: now) }.value.told
                     save()
                 } catch {
-                    Self.log.error("Cue 读写入序号失败：\(error.localizedDescription, privacy: .public)")
+                    Self.log.error("Cue 读变化失败：\(error.localizedDescription, privacy: .public)")
                 }
             }
             await startShift()

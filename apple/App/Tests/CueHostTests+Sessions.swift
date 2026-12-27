@@ -156,7 +156,7 @@ extension CueHostTests {
         _ = write(writer, "放行\n", "放行\n".utf8.count)
         close(writer)
         try await rig.message(.cue, containing: "办好了")
-        try await eventually("这一轮歇下") { try await rig.store.cueState()?.state == .known(.settled) }
+        #expect(try await rig.store.cueState()?.state == .known(.settled))
         await rig.stop()
     }
 

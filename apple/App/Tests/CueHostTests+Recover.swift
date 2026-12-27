@@ -210,7 +210,7 @@ extension CueHostTests {
         #expect(try await rig.count("巡视了一圈") == 0)
         rig.jump(to: lastYou + warm.seconds)
         try await rig.message(.cue, containing: "巡视了一圈")
-        try await eventually("巡视的这一轮做完") { try await rig.store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         rig.jump(by: warm)
         try await rig.reconciled()
         #expect(try await rig.count("巡视了一圈") == 1)
