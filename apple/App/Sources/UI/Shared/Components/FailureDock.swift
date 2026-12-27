@@ -25,7 +25,7 @@ struct FailureDock: View {
 
     @ViewBuilder private func callout(_ failed: Failed) -> some View {
         if failed.status == .interrupted {
-            Callout(failed.status, text: String(localized: "Agent 的进程中途退出了，这一轮没做完。说一句，它接着做"))
+            Callout(failed.status, text: String(localized: "Agent 意外退出，本轮没有完成。发送消息即可继续"))
         } else {
             failure(failed)
         }
@@ -38,7 +38,7 @@ struct FailureDock: View {
         if case .usage(let url) = rescue {
             Callout(status, text: text) {
                 ActionRow {
-                    Link("管理用量", destination: url).buttonStyle(ControlButtonStyle(kind: .primary))
+                    Link("管理额度", destination: url).buttonStyle(ControlButtonStyle(kind: .primary))
                     handOver(session)
                 }
             }
@@ -50,8 +50,8 @@ struct FailureDock: View {
         } else if let menu = modelMenu(session) {
             Callout(status, text: text) {
                 ActionRow {
-                    MenuButton(sections: menu.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "换个模型") {
-                        Text("换个模型").modifier(ControlSurface(kind: .secondary))
+                    MenuButton(sections: menu.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "更换模型") {
+                        Text("更换模型").modifier(ControlSurface(kind: .secondary))
                     }
                     handOver(session)
                 }

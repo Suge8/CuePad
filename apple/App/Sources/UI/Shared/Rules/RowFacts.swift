@@ -13,10 +13,10 @@ nonisolated struct RowFacts: Equatable {
         var text: String {
             switch self {
             case .ending: String(localized: "正在休眠…")
-            case .endFailed: String(localized: "没能休眠")
+            case .endFailed: String(localized: "休眠失败")
             case .endUnconfirmed: String(localized: "休眠未确认")
-            case .renameFailed: String(localized: "没能改名")
-            case .renaming: String(localized: "正在改名")
+            case .renameFailed: String(localized: "重命名失败")
+            case .renaming: String(localized: "正在重命名")
             case .draft: String(localized: "有草稿")
             case .transit(let text): text
             }

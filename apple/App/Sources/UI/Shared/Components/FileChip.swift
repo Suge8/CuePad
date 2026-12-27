@@ -50,7 +50,7 @@ struct FileChip: View {
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(Dotted(name, status.detail).spoken)
-        .accessibilityHint(file == nil ? "从 iCloud 取来" : "打开")
+        .accessibilityHint(file == nil ? "从 iCloud 下载" : "打开")
         .observingArrival(of: key, in: services, into: $place)
         .task(id: file) {
             guard let file else { return thumbnail = nil }

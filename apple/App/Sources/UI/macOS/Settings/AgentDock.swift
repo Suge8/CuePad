@@ -7,40 +7,13 @@ import SwiftUI
 /// 要装、要升级、缺前置、要登录的，圆钮右上角一颗橙点，点圆钮从它长出气泡（接入了也是出气泡，不断开），里面是现状与安装、升级、去官网或登录；
 /// 没装上、登录失败的是红点。要不要登录与接入面板读同一份（`Workspace.setupStep`）。安装中、登录中圆钮里转圈（这时不用墨底：转圈是墨色）。
 /// 那句原因只进气泡、悬停提示与读屏，不进排版：一排的高度只由名字折成几行定，不随状态变。
-/// 说明合成组标题旁的一个问号（`Help`）。名字居中在各自圆钮下，可以比圆钮宽；怎么排见 `DiscRow`。
+/// 名字居中在各自圆钮下，可以比圆钮宽；怎么排见 `DiscRow`。
 struct AgentDock: View {
     var body: some View {
         DiscRow(gap: Spacing.item, lineSpacing: Spacing.group) {
             ForEach(AgentKind.allCases) { AgentTile(kind: $0) }
         }
         .settingPicture()
-    }
-
-    struct Help: View {
-        var body: some View {
-            SettingBubble(title: .verbatim("Agent"), width: 400) {
-                Text(verbatim: AgentLine.connecting)
-                Text("不接入也能让 CuePad 在后台开会话。")
-                Text(verbatim: String(localized: "CuePad 开的会话都知道用 cuepad 把页面、文档和截图发到你手机上看。"))
-                ForEach(AgentKind.allCases.filter { !$0.own.isEmpty }) { kind in
-                    VStack(alignment: .leading, spacing: Spacing.hair) {
-                        Text(verbatim: kind.name).font(Typography.secondaryBold)
-                        ForEach(kind.own, id: \.self) { Text($0) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-extension AgentKind {
-    /// 只说这一家的几句（问号气泡里按家列出）。
-    fileprivate var own: [String] {
-        [
-            self == .opencode ? String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，终端里开的不会出现。") : nil,
-            self == .dsh ? String(localized: "CuePad 里只有它在后台开过的 \(name) 会话，网页与桌面版里开的不会出现。") : nil,
-            self == .opencode ? String(localized: "会话直连 OpenCode 的后台服务，不用另装。") : nil,
-        ].compactMap { $0 }
     }
 }
 
@@ -181,9 +154,9 @@ private struct AgentTile: View {
 }
 
 enum AgentLine {
-    /// 接入是做什么的：设置页的问号气泡与接入面板的副标题同一句
+    /// 接入是做什么的：接入面板的副标题
     static var connecting: String {
-        String(localized: "接入后，这台 Mac 上的会话记录都能在 CuePad 里翻看，终端里开的也在；对其中一个发话，CuePad 在后台接着它。")
+        String(localized: "接入后，可以在 CuePad 里查看这台 Mac 上的会话并继续对话")
     }
 
     static func installing(_ stage: InstallStage?) -> String {
@@ -194,14 +167,14 @@ enum AgentLine {
         case nil: String(localized: "正在安装，可能要几分钟")
         }
     }
-    static func notInstalled(_ why: String) -> String { String(localized: "没装上：\(why)") }
+    static func notInstalled(_ why: String) -> String { String(localized: "安装失败：\(why)") }
 
     static func needs(_ prerequisite: InstallPrerequisite) -> String {
         let version = "\(prerequisite.minimum.major).\(prerequisite.minimum.minor)"
         return String(localized: "需要 \(prerequisite.name) \(version) 以上")
     }
 
-    static func free(_ kind: AgentKind) -> String { String(localized: "没登录 \(kind.name)，用的是它的免费模型，内容可能被用来改进模型") }
+    static func free(_ kind: AgentKind) -> String { String(localized: "未登录 \(kind.name)，正在使用免费模型，你的内容可能用于改进模型") }
 
     static func of(_ kind: AgentKind, _ status: AgentStatus?, connected: Bool, touches: Bool) -> (StatusTone, Dotted?) {
         guard let status else { return (.calm, Dotted(String(localized: "检测中…"))) }
@@ -209,10 +182,10 @@ enum AgentLine {
         switch status.presence {
         case .tooOld(let version) where kind == .opencode: return (.notice, Dotted(String(localized: "需要 OpenCode 2，现在是 \(version.description)")))
         case .tooOld(let version): return (.notice, Dotted(String(localized: "\(version.description) 太旧，需要 \(kind.facts.minimumVersion.map(\.description) ?? "") 或更新")))
-        case .unresponsive: return (.notice, Dotted(String(localized: "找到了，但问版本没有回应，稍后再看")))
-        case .notFound: return (.calm, Dotted(String(localized: "没有检测到")))
+        case .unresponsive: return (.notice, Dotted(String(localized: "已找到，但无法读取版本，请稍后重试")))
+        case .notFound: return (.calm, Dotted(String(localized: "未检测到")))
         case .found(let version) where connected: return (.calm, Dotted(String(localized: "已接入"), version.map { "\(kind.name) \($0)" }))
-        case .found: return (.calm, kind.readsAllSessions ? Dotted(String(localized: "读进它的会话记录")) : nil)
+        case .found: return (.calm, kind.readsAllSessions ? Dotted(String(localized: "接入后可查看会话")) : Dotted(String(localized: "只显示 CuePad 里开的会话")))
         }
     }
 }

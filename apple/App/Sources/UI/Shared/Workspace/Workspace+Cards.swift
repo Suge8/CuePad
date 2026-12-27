@@ -31,7 +31,7 @@ extension Workspace {
         guard let undo else { return stage.drop(id) }
         stage.land(.done) { (try? await store.card(id))?.status == .done }
         // 光、声、触感按下时都给过了，提示不另响
-        let done: LocalizedStringResource = stays ? "已完成，会话还在用，没有休眠" : "已完成"
+        let done: LocalizedStringResource = stays ? "已完成。会话仍在使用，未休眠" : "已完成"
         #if os(macOS)
         undoable("完成", undo)
         say(done, action: NoticeAction(title: String(localized: "归档")) { try await $0.archive(id) }, quiet: true)

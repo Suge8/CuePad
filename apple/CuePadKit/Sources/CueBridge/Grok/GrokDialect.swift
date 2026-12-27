@@ -103,7 +103,7 @@ struct GrokDialect: ACPDialect {
             switch update?["sessionUpdate"]?.string {
             case "turn_completed":
                 let failed = update?["stop_reason"]?.string == "error"
-                return [.turnFinished(failure: failed ? update?["agent_result"]?.string ?? String(localized: "出错了") : nil)]
+                return [.turnFinished(failure: failed ? update?["agent_result"]?.string ?? String(localized: "出错") : nil)]
             case "response_completed":
                 let usage = update?["usage"]
                 let used = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].compactMap { usage?[$0]?.int }.reduce(0, +)

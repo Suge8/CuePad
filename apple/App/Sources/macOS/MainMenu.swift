@@ -60,7 +60,7 @@ enum MainMenu {
             // macOS 标准的显示/隐藏侧栏；不用 ⌘\：常见的 1Password 把它占作全局快捷键，按键到不了 App
             .item(LocalizedStringResource("侧栏", table: "Menu"), #selector(AppDelegate.toggleCueSidebar(_:)), "s", [.control, .command]),
             .item(LocalizedStringResource("右栏", table: "Menu"), #selector(AppDelegate.toggleCueColumn(_:)), "i", [.control, .command]),
-            .item(LocalizedStringResource("切换栏焦点", table: "Menu"), #selector(MainShellWindow.switchWideFocus(_:)), "\t", [.control]),
+            .item(LocalizedStringResource("切换到下一栏", table: "Menu"), #selector(MainShellWindow.switchWideFocus(_:)), "\t", [.control]),
             .item(LocalizedStringResource("会话移到左边", table: "Menu"), #selector(WideColumnView.moveWideLeft(_:)), "\u{F702}", [.command, .option]),
             .item(LocalizedStringResource("会话移到右边", table: "Menu"), #selector(WideColumnView.moveWideRight(_:)), "\u{F703}", [.command, .option]),
             .separator,
@@ -87,7 +87,7 @@ enum MainMenu {
         }
         menu.addItem(.separator())
         // 同终端、Xcode 停下在跑的那个键
-        menu.addItem(withTitle: String(localized: "打断本轮", table: "Menu"), action: #selector(AppDelegate.interruptTurn(_:)), keyEquivalent: ".")
+        menu.addItem(withTitle: String(localized: "停止本轮", table: "Menu"), action: #selector(AppDelegate.interruptTurn(_:)), keyEquivalent: ".")
         let holder = NSMenuItem()
         holder.title = menu.title
         holder.submenu = menu

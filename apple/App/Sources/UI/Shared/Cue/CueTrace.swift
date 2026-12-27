@@ -73,15 +73,15 @@ extension CueActivity.Touch {
     /// Cue 对这一处做了什么，排在名字底下那一行；只有名字的（跑的命令、搜的词）没有这一行。
     var verb: String? {
         switch kind {
-        case .read: String(localized: "看了一眼")
-        case .talk: String(localized: "发了一句")
-        case .add: String(localized: "建成任务")
-        case .start: String(localized: "启动了")
-        case .stop: String(localized: "叫停了")
-        case .done: String(localized: "标为做完")
-        case .leave: String(localized: "留给你")
-        case .schedule: String(localized: "新建定时")
-        case .edit: String(localized: "改过")
+        case .read: String(localized: "已查看")
+        case .talk: String(localized: "已发消息")
+        case .add: String(localized: "已创建任务")
+        case .start: String(localized: "已启动")
+        case .stop: String(localized: "已停止")
+        case .done: String(localized: "已标为完成")
+        case .leave: String(localized: "等你")
+        case .schedule: String(localized: "已新建定时")
+        case .edit: String(localized: "已修改")
         case .command, .search, .other, .said, .ask: nil
         }
     }

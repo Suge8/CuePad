@@ -89,6 +89,6 @@ nonisolated extension CueNow {
 
     /// 点开的是最先问你的那一步的会话，写的是它问的那句。
     static func wait(_ work: CueTally.WaitingWork) -> Wait? {
-        work.asking.first.map { Wait(title: title(work.name), detail: $0.awaited?.line ?? String(localized: "在等你回答"), open: DeepLink.session($0.id).url) }
+        work.asking.first.map { Wait(title: title(work.name), detail: $0.awaited?.line ?? String(localized: "等你回答"), open: DeepLink.session($0.id).url) }
     }
 }

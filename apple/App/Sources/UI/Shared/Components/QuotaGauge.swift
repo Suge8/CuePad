@@ -30,8 +30,8 @@ private struct QuotaEmpty: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text("还没有额度").font(Typography.secondaryBold).foregroundStyle(palette.ink)
-            Text(verbatim: String(localized: "连接 Agent 会话后，这里显示订阅额度与 API 余额"))
+            Text("暂无额度数据").font(Typography.secondaryBold).foregroundStyle(palette.ink)
+            Text(verbatim: String(localized: "接入 Agent 后，这里会显示订阅额度与 API 余额"))
                 .font(Typography.meta).foregroundStyle(palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -61,7 +61,7 @@ private struct QuotaBoard: View {
             }
             if !folded.isEmpty {
                 Button { withAnimation(Motion.nudge) { unfolded = true } } label: {
-                    Text("还有 \(folded.count) 个号")
+                    Text("还有 \(folded.count) 个账号")
                         .font(Typography.secondaryBold).foregroundStyle(palette.ink3)
                         .padding(.leading, QuotaRowMetrics.nameInset)
                         .frame(maxWidth: .infinity, minHeight: ControlSize.target, alignment: .leading)
@@ -186,10 +186,10 @@ private struct QuotaName: View {
                 HStack(spacing: Spacing.tight) {
                     Text(verbatim: meter.product).font(Typography.bodyBold).foregroundStyle(tone)
                     if let url = meter.usageURL {
-                        Link(destination: url) { Label("管理用量", icon: .external).labelStyle(.iconOnly) }
+                        Link(destination: url) { Label("管理额度", icon: .external).labelStyle(.iconOnly) }
                             .font(Glyph.small).foregroundStyle(palette.ink3)
                             .buttonStyle(PressStyle(.mark))
-                            .help(Text("管理用量"))
+                            .help(Text("管理额度"))
                     }
                 }
                 second.font(Typography.caption).foregroundStyle(palette.ink3)
@@ -202,11 +202,11 @@ private struct QuotaName: View {
         switch meter.status {
         case .stale(let observedAt):
             LiveText(style: SessionClock.ago(observedAt).live(.list)) { Text($0) }
-                .accessibilityLabel(Text("上次观测于 \(observedAt, format: .dateTime)"))
+                .accessibilityLabel(Text("更新于 \(observedAt, format: .dateTime)"))
         case .failed: Text("查询失败").foregroundStyle(palette.failure)
         case .expired: Text("已过期")
-        case .unobserved: Text("尚未观测")
-        case .unsupported: Text(meter.usageURL != nil ? "暂无额度数据" : "不提供查询")
+        case .unobserved: Text("暂无数据")
+        case .unsupported: Text(meter.usageURL != nil ? "暂无额度数据" : "不支持查询")
         case nil:
             let who = Dotted([meter.shownIdentity, meter.source, meter.plan].compactMap { $0 })
             if !who.isEmpty {
@@ -250,6 +250,6 @@ private struct QuotaReadingRow: View {
         if value.unlimited == true { return Text("不限量") }
         if let balance = value.balance { return Text("\(balance.formatted()) \(value.unit ?? "")") }
         if let used = value.used { return Text((1 - min(used, 1)).formatted(.percent.precision(.fractionLength(0)))) }
-        return Text("尚未观测")
+        return Text("暂无数据")
     }
 }

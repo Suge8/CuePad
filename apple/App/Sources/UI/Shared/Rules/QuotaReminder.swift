@@ -18,7 +18,7 @@ nonisolated struct QuotaReminder {
     private static func body(resetsAt: Date, fireAt: Date) -> String {
         let time = resetsAt.formatted(date: .omitted, time: .shortened)
         return Calendar.current.isDate(resetsAt, inSameDayAs: fireAt)
-            ? String(localized: "今天\(time) 重置，记得用掉") : String(localized: "明天\(time) 重置，记得用掉")
+            ? String(localized: "今天\(time) 重置，余量作废") : String(localized: "明天\(time) 重置，余量作废")
     }
 
     static func due(_ quotas: [AccountQuota], at now: Date) -> [QuotaReminder] {

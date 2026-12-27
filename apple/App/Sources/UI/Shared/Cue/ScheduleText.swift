@@ -56,11 +56,11 @@ nonisolated enum ScheduleText {
     }
 
     static func overdue(_ line: CueMemoryLine, now: Date = .now) -> String? {
-        line.remindAt.flatMap { $0 <= now ? String(localized: "过点未做") : nil }
+        line.remindAt.flatMap { $0 <= now ? String(localized: "已错过") : nil }
     }
 
     static func missed(_ last: CueScheduled.Last) -> String {
-        String(localized: "\(moment(last.due)) 那次错过，\(last.at.formatted(date: .omitted, time: .shortened)) 补上")
+        String(localized: "错过 \(moment(last.due))，\(last.at.formatted(date: .omitted, time: .shortened)) 已补做")
     }
 
     static func clock(hour: Int, minute: Int) -> String {

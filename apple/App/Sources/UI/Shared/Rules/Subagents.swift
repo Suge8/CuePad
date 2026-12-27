@@ -26,11 +26,11 @@ nonisolated extension SubagentState {
         switch phase.known {
         case .running: String(localized: "工作中")
         case .review: String(localized: "审查中")
-        case .paused: String(localized: "稍后重试")
-        case .done: String(localized: "已交回")
+        case .paused: String(localized: "稍后自动重试")
+        case .done: String(localized: "已返回")
         case .failed: String(localized: "失败")
         case .rejected: String(localized: "未通过")
-        case .interrupted: String(localized: "被中断")
+        case .interrupted: String(localized: "已中断")
         case .idle: String(localized: "空闲")
         case nil: shown.label
         }
@@ -93,7 +93,7 @@ nonisolated enum SubagentLine {
         guard !agents.isEmpty else { return nil }
         let running = agents.filter(\.isRunning)
         switch running.count {
-        case 0: return String(localized: "子代理已交回，等 Agent 接着做")
+        case 0: return String(localized: "子代理已完成，等待 Agent 继续")
         case 1: return Dotted(running[0].name, running[0].action).visible
         default: return running.map(\.name).formatted(.list(type: .and, width: .narrow))
         }

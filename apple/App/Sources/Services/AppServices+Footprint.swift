@@ -10,7 +10,7 @@ extension AppServices {
 
         var name: String {
             switch self {
-            case .commandLineTool: String(localized: "cuepad 命令")
+            case .commandLineTool: String(localized: "终端命令 cuepad")
             case .loginItem: String(localized: "登录项")
             }
         }

@@ -19,7 +19,7 @@ struct SetupLibraryStep: View {
 
     private var untouched: String {
         let parts = library.selfManaged.map(\.title)
-        return String(localized: "不动：\(parts.formatted(.list(type: .and)))，由它们自己管")
+        return String(localized: "不会改动：\(parts.formatted(.list(type: .and)))")
     }
 }
 #endif

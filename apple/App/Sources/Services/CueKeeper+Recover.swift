@@ -25,7 +25,7 @@ extension CueKeeper {
             await startShift(failures: failures)
         case .running(let shift) where shift.turn != nil && quiet >= setup.timing.silence:
             let minutes = Int(setup.timing.silence.seconds / 60)
-            await broke(ShownText("这一轮 \(minutes) 分钟没有动静，大脑像是卡住了"))
+            await broke(ShownText("这一轮 \(minutes) 分钟没有进展，模型可能卡住了"))
         case .starting, .running, .restarting: break
         }
     }
@@ -46,9 +46,9 @@ extension CueKeeper {
             failover = CueHealth.Failover(from: from, to: to, reason: summary.title, at: now)
             outage = outage ?? .switched
             let why = summary.shownTitle.embedded
-            guard let resets else { return ShownText("\(from.name) \(why)，我换到 \(to.name) 接着干。") }
+            guard let resets else { return ShownText("\(from.name) \(why)，我已换到 \(to.name) 继续。") }
             let at = resets.formatted(Calendar.current.isDateInToday(resets) ? .dateTime.hour().minute() : .dateTime.month().day().hour().minute())
-            return ShownText("\(from.name) \(why)（\(at) 重置），我换到 \(to.name) 接着干。")
+            return ShownText("\(from.name) \(why)（\(at) 重置），我已换到 \(to.name) 继续。")
         } catch {
             Self.log.error("Cue 没能换大脑：\(error.localizedDescription, privacy: .public)")
             return nil
@@ -117,14 +117,14 @@ extension CueKeeper {
             return nil
         }
         Self.log.notice("Cue 的模型 \(model, privacy: .public) 用不了，改回 \(back ?? "默认", privacy: .public)")
-        if worked == model { return ShownText("\(model) 现在用不了：\(why)\n改用默认模型。") }
-        return back.map { ShownText("没换成 \(model)：\(why)\n改回 \($0)。") } ?? ShownText("没换成 \(model)：\(why)\n改回默认模型。")
+        if worked == model { return ShownText("\(model) 暂时不可用：\(why)\n已改用默认模型。") }
+        return back.map { ShownText("更换 \(model) 失败：\(why)\n已改回 \($0)。") } ?? ShownText("更换 \(model) 失败：\(why)\n已改回默认模型。")
     }
 
     func tellDown(_ reason: ShownText) async {
         guard outage != .down else { return }
         outage = .down
-        await say(.cue, ShownText("我起不来了：\(reason.embedded)\n我隔一阵会自己再试；你发条消息，我马上再试。"), urgent: true)
+        await say(.cue, ShownText("我启动失败了：\(reason.embedded)\n我会自动重试；给我发条消息，我会马上重试。"), urgent: true)
     }
 
     func recovered(_ resolved: Bool) async {
@@ -141,7 +141,7 @@ extension CueKeeper {
         toldFailure = nil
         guard outage != nil, let kind else { return }
         outage = nil
-        await say(.cue, ShownText("又能干活了，用的是 \(kind.name)。"))
+        await say(.cue, ShownText("已恢复工作，使用 \(kind.name)。"))
     }
 
 

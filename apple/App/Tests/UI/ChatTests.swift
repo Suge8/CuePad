@@ -21,7 +21,7 @@ struct ChatTests {
         await executor.stop()
 
         let failed = try await item()
-        #expect(failed.undelivered(at: .always()) == 1 && Chat.undeliveredNote(failed.undelivered(at: .always())) == "1 句没送到")
+        #expect(failed.undelivered(at: .always()) == 1 && Chat.undeliveredNote(failed.undelivered(at: .always())) == "1 条未送达")
         #expect(try await SessionDigest.read(failed.id, sessionID: "relay", from: store).undelivered(at: .always()) == 1)
 
         try await app.see(failed.state)

@@ -43,7 +43,7 @@ private struct ShortcutRow: View {
                 ShortcutKey(text: recording ? String(localized: "请按下组合键…") : ShortcutText.display(hotkey.accelerator), recording: recording)
             }
             .buttonStyle(PressStyle(.inline))
-            .help("点一下，按下新的组合键（Esc 取消）")
+            .help("点按后输入新的组合键（Esc 取消）")
         }
         .onDisappear(perform: stop)
         .onChange(of: pageActive) { if !pageActive { stop() } }

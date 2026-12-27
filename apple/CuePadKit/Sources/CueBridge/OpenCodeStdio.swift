@@ -30,7 +30,7 @@ extension OpenCodeClient {
         guard let info = handshake.flatMap({ OpenCodeServiceInfo.stdio($0, pid: process.pid, password: password) }) else {
             let reason = handshake == nil ? await process.exited() : nil
             await process.stop()
-            throw AgentRuntimeError.launchFailed(.opencode, reason?.text ?? String(localized: "opencode serve --stdio 没有报出地址"))
+            throw AgentRuntimeError.launchFailed(.opencode, reason?.text ?? String(localized: "OpenCode 服务没有返回地址"))
         }
         return (process, OpenCodeClient(info))
     }

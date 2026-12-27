@@ -15,7 +15,7 @@ struct MenuBarLive: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
-            SectionHeader("在做", level: .group)
+            SectionHeader("进行中", level: .group)
             HugHeight {
                 ScrollView { sessions.padding(.horizontal, RowMetrics.bleed) }.scrollBounceBehavior(.basedOnSize)
             }

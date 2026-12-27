@@ -145,8 +145,8 @@ extension CueWake {
         switch self {
         case .enabled: String(localized: "刚启用")
         case .message: String(localized: "你发来消息")
-        case .idle: String(localized: "空闲时看了一眼")
-        case .sessionActivity: String(localized: "会话有动静")
+        case .idle: String(localized: "空闲时例行查看")
+        case .sessionActivity: String(localized: "会话有更新")
         case .schedule: String(localized: "定时到点")
         }
     }

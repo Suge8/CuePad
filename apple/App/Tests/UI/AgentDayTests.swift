@@ -41,7 +41,7 @@ struct AgentDayTests {
     @Test func 一个会话一天里_新会话_有新回复_看过_草稿_发话() async throws {
         let recorder = try await app.runtimeRecorder(on: "mac-a")
         try await recorder.update(sessionID: "atlas", state: .settled, title: "atlas")
-        #expect(try await label("atlas") == "新开的会话")
+        #expect(try await label("atlas") == "新会话")
 
         try await store.writeTranscript(SessionTranscript(sessionID: "atlas", messages: [], recap: Recap(lastPrompt: "跑一下测试", lastReply: "全部通过。共 214 个。")))
         let done = try await item("atlas")
@@ -63,7 +63,7 @@ struct AgentDayTests {
         try await say("改完再看看登录回调", to: "gamma")
         let busy = workspace.shown(try await item("gamma"))
         #expect(busy.label == "运行工具")
-        #expect(busy.transit?.note == "你的话发送中")
+        #expect(busy.transit?.note == "消息发送中")
     }
 
     #if os(macOS)
@@ -89,9 +89,9 @@ struct AgentDayTests {
         await nextMillisecond()
         try await beta.update(sessionID: "beta", state: .thinking, title: "beta")
         try await beta.update(sessionID: "beta", state: .settled, title: "beta")
-        #expect(try await label("beta") == "没能送达")
+        #expect(try await label("beta") == "未送达")
         try await app.see(try await item("beta").state)
-        #expect(try await label("beta") != "没能送达")
+        #expect(try await label("beta") != "未送达")
 
         try await (app.runtimeRecorder(on: "mac-c")).update(sessionID: "gone", state: .ended, title: "gone")
         try await say("接着做", to: "gone")
@@ -115,7 +115,7 @@ struct AgentDayTests {
 
         try await macAnswers(said, host: "mac-c", .failed(.verbatim("Pi 已经退出")))
         let lost = try #require(try await card(), "没送到，卡还在")
-        #expect(lost.id == waking.id && lost.agent.map { workspace.shown($0).label } == "没能送达")
+        #expect(lost.id == waking.id && lost.agent.map { workspace.shown($0).label } == "未送达")
     }
 
     /// 对没任务的已结束会话说一句没送到，点"重发"：先撤回那句（为它建的那件没用上，一起删：进回收站、不列），再照原样发一句，原样里带着

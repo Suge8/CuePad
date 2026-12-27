@@ -13,8 +13,6 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let headerCycle: Bool
     /// `-CuePadHeaderHidden YES`、`-CuePadHeaderCycle YES`（iOS，配 session）：会话页顶那一排让开、来回让开与回来
     let headerHidden: Bool
-    /// `-CuePadHelpOpen YES`：页顶与导航栏里的问号一出现就点开说明
-    let helpOpen: Bool
     /// `-CuePadHighContrast YES`：整个窗口按增强对比度画
     let highContrast: Bool
     /// `-CuePadLargestType YES`：整个窗口按最大的辅助字号画

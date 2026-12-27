@@ -66,6 +66,6 @@ struct ProjectCard: View {
 
     @ViewBuilder private var counts: some View {
         if ideaCount > 0 { Text("\(ideaCount) 灵感") }
-        if openTasks > 0 { Text("\(openTasks) 未完成").accessibilityLabel(Text("\(openTasks) 个任务没做完")) }
+        if openTasks > 0 { Text("\(openTasks) 未完成").accessibilityLabel(Text("\(openTasks) 个任务未完成")) }
     }
 }

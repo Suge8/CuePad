@@ -90,7 +90,7 @@ struct CueGateTests {
         model.moving = nil
         model.confirm(move, services)
         try await eventually("原因写在那一行") { model.failure != nil }
-        #expect(model.failure?.hasPrefix("没有能当 Cue 的 Agent：") == true)
+        #expect(model.failure?.hasPrefix("没有可运行 Cue 的 Agent：") == true)
         #expect(try await store.cueProfile()?.activeHost == "mac-old")
     }
 }

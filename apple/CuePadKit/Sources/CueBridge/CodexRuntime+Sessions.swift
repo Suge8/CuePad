@@ -95,10 +95,10 @@ extension CodexRuntime {
     /// 能从 CuePad 执行的内置命令：Codex 的斜杠命令是终端界面自己实现的，只有这几个有对应的接口（`plan`、`default` 切协作模式）。
     static let builtinCommands = [
         SlashCommand(name: "compact", summary: String(localized: "压缩上下文"), source: .known(.builtin)),
-        SlashCommand(name: "name", summary: String(localized: "给会话改名"), source: .known(.builtin), hint: String(localized: "<名字>")),
-        SlashCommand(name: "model", summary: String(localized: "换模型"), source: .known(.builtin), hint: String(localized: "<模型>")),
-        SlashCommand(name: "plan", summary: String(localized: "进 Plan 模式：先问清楚、出计划，不动手"), source: .known(.builtin), hint: String(localized: "[话]")),
-        SlashCommand(name: "default", summary: String(localized: "回默认模式"), source: .known(.builtin)),
+        SlashCommand(name: "name", summary: String(localized: "重命名会话"), source: .known(.builtin), hint: String(localized: "<名字>")),
+        SlashCommand(name: "model", summary: String(localized: "更换模型"), source: .known(.builtin), hint: String(localized: "<模型>")),
+        SlashCommand(name: "plan", summary: String(localized: "进入 Plan 模式：先提问、出计划，不改动"), source: .known(.builtin), hint: String(localized: "[话]")),
+        SlashCommand(name: "default", summary: String(localized: "返回默认模式"), source: .known(.builtin)),
     ]
 
     func control(_ session: Tracked) throws -> CodexRPC {

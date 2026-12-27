@@ -124,8 +124,8 @@ nonisolated struct CrashReport: Identifiable, Equatable, Sendable {
         date = note.start
         exception = nil
         signal = nil
-        reason = note.seconds.map { String(localized: "主线程 \(Int($0.rounded())) 秒没回到事件循环，之后恢复了") }
-            ?? String(localized: "主线程卡住，没等到恢复 App 就被结束了")
+        reason = note.seconds.map { String(localized: "主线程 \(Int($0.rounded())) 秒没有响应，之后已恢复") }
+            ?? String(localized: "主线程卡住，恢复前 App 已被结束")
         cause = ""
         explanation = nil
         app = Self.app(version: note.version, device: note.device, os: note.os)
@@ -231,16 +231,16 @@ nonisolated enum Termination {
         let event = event(reason)
         switch code {
         case "0X8BADF00D":
-            let base = String(localized: "看门狗：主线程太久没响应，被系统结束")
+            let base = String(localized: "主线程长时间没有响应，被系统结束")
             return switch event {
-            case "process-exit": base + String(localized: "（系统要结束 App 时 5 秒内没退出：多半主线程在那之前就卡住了，比如从后台划掉卡住的 App）")
-            case "scene-update": base + String(localized: "（切前后台、场景更新时没按时答复）")
-            case "scene-create": base + String(localized: "（建窗口时没按时答复）")
+            case "process-exit": base + String(localized: "（系统要求退出后 5 秒内没有退出，主线程可能在此之前已卡住）")
+            case "scene-update": base + String(localized: "（切换前后台时没有及时响应）")
+            case "scene-create": base + String(localized: "（创建窗口时没有及时响应）")
             case "process-launch": base + String(localized: "（启动太久）")
             case let event?: base + "（\(event)）"
             case nil: base
             }
-        case "0XDEAD10CC": return String(localized: "进后台挂起时还握着共享的文件锁（如 SQLite），被系统结束")
+        case "0XDEAD10CC": return String(localized: "转入后台时仍占用共享文件（如 SQLite），被系统结束")
         case "0XC00010FF": return String(localized: "设备过热，被系统结束")
         case "0XDEADFA11": return String(localized: "用户强制退出")
         case "0XBAADCA11": return String(localized: "收到 VoIP 推送后没向系统报来电，被系统结束")

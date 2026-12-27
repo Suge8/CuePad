@@ -60,7 +60,7 @@ extension MCPTests {
     try await Server.run(library: sandbox.directory) { server in
       let overview = try await server.call("setup", ["action": "look"])
       for expected in [
-        "大脑：Pi · 默认（anthropic/claude-opus-5-5）", "在「工作室」", "健康：值班中", "429 rate limited", "codex 用不了：没登录",
+        "大脑：Pi · 默认（anthropic/claude-opus-5-5）", "在「工作室」", "健康：值班中", "429 rate limited", "codex 用不了：未登录",
         "- claude 能用", "anthropic「Max」（吃紧） 5 小时 已过重置时间，等新的观测；本周 已用 86%", "卡着", "记忆 2 条（重点 1 条）",
         "官网（\(folder)）",
       ] {
@@ -81,7 +81,7 @@ extension MCPTests {
     try await Self.enable(store)
     try await Server.run(library: sandbox.directory) { server in
       #expect(try await server.refused("setup", ["action": "set"]).contains("至少给"))
-      #expect(try await server.refused("setup", ["action": "set", "agent": "codex"]).contains("没登录"))
+      #expect(try await server.refused("setup", ["action": "set", "agent": "codex"]).contains("未登录"))
       #expect(try await server.refused("setup", ["action": "set", "model": "anthropic/claude-nope"]).contains("Pi 没有 anthropic/claude-nope：能选的是 anthropic/claude-opus-5-5、openai-codex/gpt-6"))
       #expect(try await server.refused("setup", ["action": "set", "model": "openai-codex/gpt-6", "fast": true]).contains("不支持 fast"))
       #expect(try await store.cueProfile()?.model == nil)

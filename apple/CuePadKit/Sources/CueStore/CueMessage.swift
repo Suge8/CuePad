@@ -73,7 +73,7 @@ package enum CuePush: String, Sendable {
 
 public enum CueReport {
   public static func text(task: String, evidence: [String]) -> ShownText {
-    ShownText("「\(task)」做完了\n\n\(evidence.map { "- \($0)" }.joined(separator: "\n"))")
+    ShownText("「\(task)」已完成\n\n\(evidence.map { "- \($0)" }.joined(separator: "\n"))")
   }
 }
 

@@ -25,10 +25,10 @@ extension UpgradePreparationTests {
         #expect(try await phone.services.store.applyRemote([.save(pending, systemFields: Data())]).isEmpty)
         let received = try #require(try await phone.services.store.deliveryRequest(request.id))
         #expect(received.status == .known(.preparing))
-        #expect(received.reason == ShownText("会话扩展正在升级"))
+        #expect(received.reason == ShownText("会话组件正在更新"))
         let trip = Speech.trip(received, at: phone.services.speech)
         guard case .preparing(let reason) = trip else { Issue.record("手机应显示准备，而不是发送中或失败"); return }
-        #expect(reason.contains("尚未派发") && reason.contains("升级"))
+        #expect(reason.contains("没有发送") && reason.contains("更新"))
         let shown = SessionShown(target, talk: SessionTalk(latest: received, among: [received]), at: phone.services.speech)
         #expect(!shown.isRunning && !shown.isColored && !shown.agentBusy)
         if action == "end" {

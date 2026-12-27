@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// 设置页的一行（三端同一个）：左边名字，名字下面只写现状（按 `tone` 着色，`busy` 时句前一个小转圈）；行尾是控件，说明进名字后的问号气泡。
+/// 设置页的一行（三端同一个）：左边名字，名字下面只写现状（按 `tone` 着色，`busy` 时句前一个小转圈）；行尾是控件。名字自己说清这一行管什么，不带说明。
 /// 行尾控件只有四种：开关、选择菜单（`MenuButton` 套 `SettingPick`）、小按钮（`ControlButtonStyle(size: .compact)`）、键帽；明细进气泡（`bubble`）。
 /// 行名本身就是现状时（同步行）给 `titleIsState`：着色与转圈落在名字上，下面那句是说明。`icon` 只给接入面板那种带品牌图形的行，设置页的行不带。
-struct SettingRow<Control: View, Help: View>: View {
+struct SettingRow<Control: View>: View {
     let title: LocalizedStringResource
     var icon: Image?
     var tone = StatusTone.calm
@@ -11,7 +11,6 @@ struct SettingRow<Control: View, Help: View>: View {
     var status: Dotted?
     var titleIsState = false
     @ViewBuilder var control: Control
-    @ViewBuilder var help: Help
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 20
@@ -24,11 +23,8 @@ struct SettingRow<Control: View, Help: View>: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
                 if icon != nil { mark.frame(width: iconWidth) }
                 VStack(alignment: .leading, spacing: Spacing.hair) {
-                    HStack(spacing: Spacing.hair) {
-                        stateful(spins: titleIsState || status == nil) {
-                            Text(verbatim: String(localized: title)).font(Typography.body).foregroundStyle(titleIsState ? palette.color(tone, muted: true) : palette.ink)
-                        }
-                        if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help }.padding(.vertical, -Spacing.tight) }
+                    stateful(spins: titleIsState || status == nil) {
+                        Text(verbatim: String(localized: title)).font(Typography.body).foregroundStyle(titleIsState ? palette.color(tone, muted: true) : palette.ink)
                     }
                     if let status {
                         stateful(spins: !titleIsState) {
@@ -74,26 +70,16 @@ struct SettingRow<Control: View, Help: View>: View {
     }
 }
 
-extension SettingRow where Help == EmptyView {
-    init(
-        title: LocalizedStringResource, icon: Image? = nil, tone: StatusTone = .calm, busy: Bool = false, status: Dotted? = nil,
-        titleIsState: Bool = false, @ViewBuilder control: () -> Control
-    ) {
-        self.init(title: title, icon: icon, tone: tone, busy: busy, status: status, titleIsState: titleIsState, control: control) { EmptyView() }
-    }
-}
-
 extension EnvironmentValues {
     /// 设置的宽处：标题自己一列在左，内容在右；窄处标题在内容上面。
     @Entry var settingsTitlesAside = false
 }
 
-/// 设置的一组：图标与标题（说明给了时问号挨在后面），和它的行。
-struct SettingsGroup<Content: View, Help: View>: View {
+/// 设置的一组：图标与标题，和它的行。
+struct SettingsGroup<Content: View>: View {
     let title: LocalizedStringResource
     let icon: Icon
     @ViewBuilder var content: Content
-    @ViewBuilder var help: Help
     @Environment(\.palette) private var palette
     @Environment(\.settingsTitlesAside) private var aside
     @ScaledMetric(relativeTo: .headline) private var iconWidth: CGFloat = 20
@@ -104,11 +90,8 @@ struct SettingsGroup<Content: View, Help: View>: View {
         layout {
             HStack(spacing: Spacing.item) {
                 Image(icon).font(Glyph.controlBold).foregroundStyle(palette.signature).frame(width: iconWidth)
-                HStack(spacing: Spacing.hair) {
-                    Text(verbatim: String(localized: title)).font(Typography.bodyStrong).foregroundStyle(palette.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    if Help.self != EmptyView.self { HelpButton(kind: .icon, size: .inline) { help }.padding(.vertical, -Spacing.tight) }
-                }
+                Text(verbatim: String(localized: title)).font(Typography.bodyStrong).foregroundStyle(palette.ink)
+                    .accessibilityAddTraits(.isHeader)
             }
             .frame(width: aside ? SettingsLayout.titles : nil, alignment: .leading)
             .frame(minHeight: aside ? nil : ControlSize.target)
@@ -120,12 +103,6 @@ struct SettingsGroup<Content: View, Help: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-}
-
-extension SettingsGroup where Help == EmptyView {
-    init(title: LocalizedStringResource, icon: Icon, @ViewBuilder content: () -> Content) {
-        self.init(title: title, icon: icon, content: content) { EmptyView() }
     }
 }
 
@@ -161,6 +138,17 @@ struct SettingBubble<Content: View>: View {
         .lineLimit(nil)
         .padding(Spacing.block)
         .frame(width: width, alignment: .leading)
+    }
+}
+
+/// 出错的原文，发给开发者时能整段复制。
+struct SettingDetails: View {
+    let text: String
+    @State private var shown = BubbleSwitch()
+
+    var body: some View {
+        Button("详情") { shown.toggle() }.settingAction()
+            .bubble($shown) { SettingBubble(title: "详情") { Text(text).font(Typography.caption.monospaced()).alwaysSelectable() } }
     }
 }
 

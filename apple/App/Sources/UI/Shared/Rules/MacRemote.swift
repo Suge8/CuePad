@@ -34,9 +34,9 @@ enum MacRemote {
     static func failure(_ code: String) -> String? {
         switch code {
         case "user_cancel", "superseded": nil
-        case "no_device": String(localized: "UU 远程里没有可连的电脑：先在 Mac 上装好 UU 远程并登录同一个账号")
-        case "timeout", "not_logined", "logout": String(localized: "UU 远程还没登录好，登录后再试一次")
-        default: String(localized: "UU 远程没能选好这台 Mac，再试一次")
+        case "no_device": String(localized: "UU 远程里没有电脑。请在 Mac 上安装 UU 远程并登录同一账号")
+        case "timeout", "not_logined", "logout": String(localized: "请先登录 UU 远程，再重试")
+        default: String(localized: "UU 远程没有选中这台 Mac，请重试")
         }
     }
 
@@ -45,14 +45,14 @@ enum MacRemote {
     static func controlFailure(_ reason: String) -> (message: String, rebind: Bool)? {
         switch reason {
         case "user_cancel": nil
-        case "device_not_found": (String(localized: "UU 远程认不出这台 Mac 了"), true)
-        case "busy": (String(localized: "UU 远程正连着别的电脑，先在那边结束再试"), false)
-        case "device_offline": (String(localized: "Mac 不在线：唤醒它、开着 UU 远程再试"), false)
-        case "not_allowed": (String(localized: "这台 Mac 上的 UU 远程没开允许被控"), false)
-        case "network_unavailable": (String(localized: "手机没联网，联网后再试"), false)
-        case "login_timeout": (String(localized: "UU 远程还没登录好，登录后再试一次"), false)
-        case "connect_timeout": (String(localized: "UU 远程连这台 Mac 超时了，再试一次"), false)
-        default: (String(localized: "UU 远程没连上这台 Mac"), true)
+        case "device_not_found": (String(localized: "UU 远程里找不到这台 Mac"), true)
+        case "busy": (String(localized: "UU 远程正连接其他电脑，请先结束那个连接"), false)
+        case "device_offline": (String(localized: "Mac 离线。请唤醒它并打开 UU 远程"), false)
+        case "not_allowed": (String(localized: "这台 Mac 上的 UU 远程不允许被控制"), false)
+        case "network_unavailable": (String(localized: "手机未联网，请联网后重试"), false)
+        case "login_timeout": (String(localized: "请先登录 UU 远程，再重试"), false)
+        case "connect_timeout": (String(localized: "UU 远程连接超时，请重试"), false)
+        default: (String(localized: "UU 远程连接失败"), true)
         }
     }
 }

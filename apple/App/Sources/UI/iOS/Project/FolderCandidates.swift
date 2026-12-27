@@ -30,7 +30,7 @@ struct FolderCandidateList: View {
                                 Image(.folder).foregroundStyle(palette.ink3)
                                 Text(candidate.folder).foregroundStyle(palette.ink).lineLimit(1)
                                 Spacer(minLength: Spacing.item)
-                                if let usedBy = candidate.usedBy { Text("「\(usedBy)」在用").font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1) }
+                                if let usedBy = candidate.usedBy { Text("已绑定「\(usedBy)」").font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1) }
                             }
                             .frame(minHeight: 44).contentShape(.rect)
                         }
@@ -41,8 +41,8 @@ struct FolderCandidateList: View {
                 EmptyView()
             } footer: {
                 Text(verbatim: candidates?.isEmpty == true
-                    ? String(localized: "还没有 Mac 上跑过 Agent 的文件夹。先在 Mac 上给项目绑定，或在那个文件夹里跑一次 pi。")
-                    : String(localized: "手机上只能从 Mac 上跑过 Agent 的文件夹里选；别的文件夹请在 Mac 上绑定。"))
+                    ? String(localized: "没有可选的文件夹。请先在 Mac 上给项目绑定，或在那个文件夹里运行一次 Agent。")
+                    : String(localized: "这里只列出在 Mac 上运行过 Agent 的文件夹，其他文件夹请在 Mac 上绑定。"))
             }
         }
         .listRowBackground(palette.paper)

@@ -72,7 +72,7 @@ private struct ModelPickBubble: View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             caption("模型") {
                 if let current, let url = current.account?.usageURL(provider: current.key.provider) {
-                    Link("管理用量", destination: url).buttonStyle(PressStyle(.inline))
+                    Link("管理额度", destination: url).buttonStyle(PressStyle(.inline))
                 }
             }
             VStack(alignment: .leading, spacing: Spacing.item) {

@@ -52,7 +52,7 @@ private struct ReplyNoteLayer: ViewModifier {
             }
             .buttonStyle(PressStyle())
             .glass(in: .capsule, interactive: true)
-            .help("批注这段，随下一句发出")
+            .help("批注这段，随下一条发送")
         case .editing(let edit, _):
             NoteEditor(note: edit.note) { text in
                 let settings = services.settings

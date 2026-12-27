@@ -162,13 +162,13 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
   }
 
   public var expiry: ShownText {
-    guard status == .known(.preparing), let waiting = reason, waiting != DeliveryPreparation.ready else { return ShownText("到期仍未派发，没有发出，可以重发") }
-    return ShownText("到期仍未派发（\(waiting.embedded)），没有发出，可以重发")
+    guard status == .known(.preparing), let waiting = reason, waiting != DeliveryPreparation.ready else { return ShownText("超时没有发送，可以重发") }
+    return ShownText("超时没有发送（\(waiting.embedded)），可以重发")
   }
 
-  static let withdrawRefused = ShownText("Mac 已经领取，撤不回")
+  static let withdrawRefused = ShownText("Mac 已开始处理，无法撤回")
 
-  public static var interruptedReason: ShownText { ShownText("Mac 上的 CuePad 在执行过程中退出，送达尚未确认，不会自动重发") }
+  public static var interruptedReason: ShownText { ShownText("Mac 上的 CuePad 在处理时退出，未确认是否送达，不会自动重发") }
 
   public static var unexplainedFailure: String { String(localized: "Mac 没有说明原因") }
 

@@ -117,7 +117,7 @@ private struct RecachedNote: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        NoteLine { Image(.failure).foregroundStyle(palette.waiting) } label: { Text(verbatim: String(localized: "缓存失效，重读 \(CueContext.tokens(tokens))")).foregroundStyle(palette.ink3) }
+        NoteLine { Image(.failure).foregroundStyle(palette.waiting) } label: { Text(verbatim: String(localized: "缓存已过期，重读 \(CueContext.tokens(tokens))")).foregroundStyle(palette.ink3) }
     }
 }
 

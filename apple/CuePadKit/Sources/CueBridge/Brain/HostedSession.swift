@@ -86,11 +86,11 @@ public enum HostedSessionError: Error, Equatable {
 extension HostedSessionError: LocalizedError {
     public var errorDescription: String? {
         switch self {
-        case .notRunning: String(localized: "Cue 没在运行")
-        case .rejected(let message): String(localized: "Cue 的运行时拒绝了请求：\(message)")
+        case .notRunning: String(localized: "Cue 未在运行")
+        case .rejected(let message): String(localized: "Cue 拒绝了请求：\(message)")
         case .modelUnusable(let message): message
         case .timedOut: String(localized: "Cue 没有及时回应")
-        case .exited(let reason): String(localized: "大脑退出了（\(reason.text)）")
+        case .exited(let reason): String(localized: "模型意外退出（\(reason.text)）")
         }
     }
 }

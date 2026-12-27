@@ -101,7 +101,7 @@ enum UpdateOffer: Equatable {
         #if os(macOS)
         case .update(let state, _): state.title
         #endif
-        case .behind: "这台的 CuePad 要更新"
+        case .behind: "请更新 CuePad"
         }
     }
 }
@@ -142,17 +142,17 @@ private struct UpdateDetail: View {
             if let version = state.version { lines.append("CuePad \(version.name)") }
             switch state {
             case .failed(_, let reason, _): lines.append(reason)
-            case .available, .downloading(_, .some): lines.append(String(localized: "下好后自动重启"))
-            case .downloading(_, nil): lines.append(String(localized: "下好了在这里装，不装就在退出时自动装"))
-            case .waiting: lines.append(String(localized: "它们空下来就自动重启更新"))
+            case .available, .downloading(_, .some): lines.append(String(localized: "下载后自动重启"))
+            case .downloading(_, nil): lines.append(String(localized: "下载完成后可安装，或在退出时自动安装"))
+            case .waiting: lines.append(String(localized: "等它们空闲后自动重启更新"))
             default: break
             }
         #endif
-        case .behind: lines.append(String(localized: "别的设备已用新版，这台更新后接着同步"))
+        case .behind: lines.append(String(localized: "其他设备已更新，更新后恢复同步"))
         }
         #if os(macOS)
-        if case .update(_, true) = offer { lines.append(String(localized: "更新后接着同步")) }
-        if offer == .behind { lines.append(String(localized: "新版下好后在这里装")) }
+        if case .update(_, true) = offer { lines.append(String(localized: "更新后恢复同步")) }
+        if offer == .behind { lines.append(String(localized: "下载后在这里安装")) }
         #endif
         return lines
     }
@@ -182,17 +182,17 @@ private struct UpdateDetail: View {
 extension UpdateService.State {
     var title: LocalizedStringResource {
         switch self {
-        case .idle: "还没检查更新"
+        case .idle: "尚未检查更新"
         case .checking: "正在检查更新"
         case .latest: "已是最新版本"
-        case .unreachable: "检查更新没成功"
+        case .unreachable: "检查更新失败"
         case .available: "有新版"
         case .downloading(_, let fraction?): "正在下载新版 \(fraction.formatted(.percent.precision(.fractionLength(0))))"
         case .downloading(_, nil): "正在下载新版"
         case .preparing: "正在准备新版"
-        case .failed: "新版没下载成"
+        case .failed: "新版下载失败"
         case .ready: "新版已就绪"
-        case .waiting(_, let busy): "等 \(busy) 个 Agent 做完再装"
+        case .waiting(_, let busy): "等 \(busy) 个 Agent 完成后安装"
         }
     }
 
@@ -203,7 +203,7 @@ extension UpdateService.State {
         case .available: "更新并重启"
         case .failed: "重试"
         case .ready: "重启更新"
-        case .waiting: "现在就装"
+        case .waiting: "立即安装"
         case .downloading, .preparing: nil
         }
     }

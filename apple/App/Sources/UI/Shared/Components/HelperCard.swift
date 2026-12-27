@@ -63,14 +63,14 @@ nonisolated extension HelperCall {
 
     var label: String {
         switch stage {
-        case .sending: String(localized: "正在叫它来")
+        case .sending: String(localized: "正在启动")
         case .working, .answerPending: String(localized: "工作中")
         case .waitingForUser: String(localized: "等你回答")
-        case .answered: String(localized: "已交回")
+        case .answered: String(localized: "已返回")
         case .noAnswer, .ended: String(localized: "没有回答")
         case .failed: String(localized: "失败")
-        case .notDelivered: String(localized: "没能叫来")
-        case .interrupted: String(localized: "被中断")
+        case .notDelivered: String(localized: "启动失败")
+        case .interrupted: String(localized: "已中断")
         }
     }
 

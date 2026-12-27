@@ -226,7 +226,7 @@ import Observation
 
     func interrupted() {
         for index in replies.indices where replies[index].delivery == .sending {
-            replies[index].delivery = .unconfirmed(String(localized: "朗读尚未确认"))
+            replies[index].delivery = .unconfirmed(String(localized: "朗读未确认"))
         }
     }
 }

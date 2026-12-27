@@ -183,9 +183,9 @@ extension AppServices {
     private var sessionFeedStopped: String {
         let cue = cueFeed.read.digest.name
         #if os(iOS)
-        return String(localized: "会话、看板、\(cue)、小组件与灵动岛不再更新：看到的停在出错前")
+        return String(localized: "会话、看板、\(cue)、小组件与灵动岛已停止更新，内容可能过时")
         #else
-        return String(localized: "会话、看板与 \(cue) 不再更新：看到的停在出错前")
+        return String(localized: "会话、看板与 \(cue) 已停止更新，内容可能过时")
         #endif
     }
 

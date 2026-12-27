@@ -181,17 +181,17 @@ final class FileDraft {
         switch state {
         case .saving: SaveState.saving.text
         case .saved: SaveState.saved.text
-        case .followed: String(localized: "在别处改过，已跟上")
+        case .followed: String(localized: "已更新为最新内容")
         case .failed: SaveState.failed.text
         case .idle, .conflict: nil
         }
         #else
         switch state {
         case .saving: String(localized: "正在发往 Mac…")
-        case .saved: String(localized: "Mac 上已写好")
-        case .followed: String(localized: "Mac 上改过，已跟上")
-        case .failed: String(localized: "没发出去")
-        case .idle: dirty ? String(localized: "有改动没发") : nil
+        case .saved: String(localized: "已保存到 Mac")
+        case .followed: String(localized: "已更新为 Mac 版本")
+        case .failed: String(localized: "发送失败")
+        case .idle: dirty ? String(localized: "有未发送改动") : nil
         case .conflict: nil
         }
         #endif

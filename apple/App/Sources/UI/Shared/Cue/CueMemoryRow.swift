@@ -51,7 +51,7 @@ extension RowAction {
             line.pinned
                 ? RowAction("取消重点", menu: LocalizedStringResource("取消重点", table: "Menu"), icon: .unpin, run: pin)
                 : RowAction("标为重点", menu: LocalizedStringResource("标为重点", table: "Menu"), icon: .pin, run: pin),
-            RowAction("忘掉", menu: LocalizedStringResource("忘掉", table: "Menu"), icon: .trash, tone: .destructive, run: forget),
+            RowAction("忘记", menu: LocalizedStringResource("忘记", table: "Menu"), icon: .trash, tone: .destructive, run: forget),
         ]
     }
 }
@@ -187,7 +187,7 @@ struct MemorySlip: View {
     var body: some View {
         let over = !draft.isEmpty && !CueMemoryLine.fits(draft)
         VStack(alignment: .leading, spacing: Spacing.item) {
-            ComposerField(text: $draft, prompt: String(localized: "清空就是忘掉"), label: String(localized: "改这一条"), maxLines: 8, ink: palette.ink, focus: $focused, keys: key)
+            ComposerField(text: $draft, prompt: String(localized: "清空后会忘记"), label: String(localized: "编辑这条"), maxLines: 8, ink: palette.ink, focus: $focused, keys: key)
                 #if os(iOS)
                 .matchingText()
                 .padding(.top, Self.climb)
@@ -201,14 +201,14 @@ struct MemorySlip: View {
                 Spacer(minLength: Spacing.item)
                 Group {
                     if over {
-                        Text(verbatim: String(localized: "太长了，拆成几条记")).foregroundStyle(palette.failure)
+                        Text(verbatim: String(localized: "太长了，请拆成几条")).foregroundStyle(palette.failure)
                     } else {
-                        Text(Dotted(DateLabel.short(line.createdAt), line.source == .known(.you) ? String(localized: "你说的") : nil)).foregroundStyle(palette.ink3)
+                        Text(Dotted(DateLabel.short(line.createdAt), line.source == .known(.you) ? String(localized: "来自你") : nil)).foregroundStyle(palette.ink3)
                     }
                 }
                 .font(Typography.meta).lineLimit(1).padding(.trailing, Spacing.item)
                 Button(action: save) { SendGlyph(.save(enabled: !over)) }.buttonStyle(PressStyle(.button)).disabled(over)
-                    .help("改好了（↩）").accessibilityLabel("改好了")
+                    .help("保存（↩）").accessibilityLabel("保存")
             }
             .padding(.leading, Self.nest(ControlSize.target)).padding(.trailing, Self.nest(ComposerMetrics.glyphTarget))
             .opacity(lifted ? 1 : 0)

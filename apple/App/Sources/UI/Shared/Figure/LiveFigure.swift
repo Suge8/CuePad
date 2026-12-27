@@ -40,7 +40,7 @@ extension FigureLive {
         let pose = work.map(FigurePose.init) ?? .delegating
         let awaitsAgents = pose == .delegating && work != .reviewing
         let parts = pose == .delegating ? nil : session.detail.flatMap(SessionProgress.parts)
-        self.init(pose: pose, verb: parts?.verb ?? (awaitsAgents ? String(localized: "等子代理") : shown.label),
+        self.init(pose: pose, verb: parts?.verb ?? (awaitsAgents ? String(localized: "等待子代理") : shown.label),
                   detail: awaitsAgents ? SubagentLine.of(session.runtimeSubagents) : parts?.target,
                   since: session.busySince,
                   stepSince: work == .tool ? session.pendingTools?.items.last?.runningSince : nil)

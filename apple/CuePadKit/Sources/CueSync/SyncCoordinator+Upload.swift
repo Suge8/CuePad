@@ -183,7 +183,7 @@ extension SyncCoordinator {
           try await applyFetched([server], [])
           outcome.progressed = true
         } else {
-          report(.refused, detail: String(localized: "保存冲突但没有服务器版本：\(error.diagnosis)"), kind: .upload, recordType: record.recordType, recordName: name)
+          report(.refused, detail: String(localized: "与 iCloud 冲突，保存失败：\(error.diagnosis)"), kind: .upload, recordType: record.recordType, recordName: name)
         }
       case .batchRequestFailed:
         outcome.progressed = true
