@@ -182,7 +182,6 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public var libraryEdit: LibraryEdit? { mode == .known(.libraryEdit) ? LibraryEdit(stored: content) : nil }
 
-  /// 答的是哪一问、答了什么。一问答过没有不拿它逐条比，问 `answering`
   public var answer: Answer? { mode == .known(.answer) ? Answer(stored: content) : nil }
 
   public var step: StepAddress? {
@@ -278,9 +277,4 @@ public struct CueOpenedSession: Equatable, Sendable {
   public let session: String
   public let card: UUID?
   public let at: Date
-}
-
-extension BidirectionalCollection<DeliveryRequest> {
-  /// 发给一条会话的里面（先发的在前），答这一问的那条。一问答过没有只看它：会话页、看板与列表各自挑一条来比的话，答完又说了一句就当没答过，还能再答一次
-  public func answering(_ question: Question) -> DeliveryRequest? { last { $0.answer?.promptID == question.promptID } }
 }

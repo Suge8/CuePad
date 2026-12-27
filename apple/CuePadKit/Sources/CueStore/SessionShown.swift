@@ -49,8 +49,6 @@ public struct SessionShown: Hashable, Sendable {
   public var speaking: Bool
   /// 停着，最近一轮一句话也没说（刚开工就被叫停）：没有新回复可写。
   public var silent: Bool
-  /// 在干活，却从这时起没了动静（`SessionState.quietSince`）。
-  public private(set) var quietSince: Date?
 
   public init(status: Status, transit: DeliveryShown.Transit? = nil, clock: SessionClock? = nil, cue: String? = nil, speaking: Bool = false, silent: Bool = false) {
     self.status = status
@@ -118,7 +116,6 @@ extension SessionShown {
     case nil:
       self.init(status: asked, clock: own, cue: cue, speaking: speaking)
     }
-    if case .working = status, !speaking { quietSince = session.quietSince }
   }
 
   /// 不看送达、已读与那台 Mac 在不在线时的样子（通知、排序）。

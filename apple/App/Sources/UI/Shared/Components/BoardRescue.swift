@@ -56,3 +56,14 @@ private extension View {
         foregroundStyle(palette.ink).frame(height: TaskNextMark.disc).background(palette.fill, in: .capsule).pressFace(.capsule)
     }
 }
+
+extension View {
+    func boardRescue(_ session: SessionState?) -> some View {
+        overlay(alignment: .bottomTrailing) {
+            if let session, SessionRescue.of(session) != nil {
+                BoardRescue(session: session).padding(.trailing, TaskMetrics.cardPadding)
+                    .offset(y: (TaskNextMark.target - BoardCardMetrics.vitals) / 2 - BoardCardMetrics.pad)
+            }
+        }
+    }
+}

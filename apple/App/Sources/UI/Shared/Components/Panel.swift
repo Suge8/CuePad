@@ -49,7 +49,7 @@ extension EnvironmentValues {
 
 /// 会盖住整页的几种，各开着没有：浮出、浮着的输入、搜索、点开盖上来的那一页、抽屉、手机的侧栏。哪一样变了，底下就可能刚露出来，不管那一层是点掉的、按 Esc 收的还是自己没了。
 /// 不并成一个"盖没盖着"：宽窄互换时抽屉的开关留在那儿，并起来就一直是真，别的一层撤走时看不出来。
-/// 系统的菜单与 sheet 不在内，它们没有一处"开着"可问（`PressPoint.repeated`）。换页、回到前台看 `PageActive`。
+/// 系统的菜单与 sheet 不在内，它们没有一处"开着"可问。换页、回到前台看 `PageActive`。
 @propertyWrapper struct PageCovers: DynamicProperty {
     @Environment(Workspace.self) private var workspace
     @Environment(PanelHost.self) private var panels: PanelHost?

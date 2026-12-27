@@ -14,7 +14,12 @@ struct ProjectScopePicker: View {
     }
 }
 
-extension Workspace {
-    /// 此刻只看哪个项目
-    var scopeName: String { catalog?.project(scopedProject)?.shownName ?? String(localized: "全部项目") }
+struct ProjectScopeLabel: View {
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        Image(.filter).overlay(alignment: .topTrailing) {
+            if let current = workspace.catalog?.project(workspace.scopedProject) { ProjectGlyph(project: current, size: 10).offset(x: 12, y: -10) }
+        }
+    }
 }

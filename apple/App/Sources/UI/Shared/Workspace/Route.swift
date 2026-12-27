@@ -11,6 +11,8 @@ nonisolated enum Route: Hashable, Codable {
     case settings
     case conflicts
     case progress
+    /// 看板单独开成一页的一列（`LanePage`），从总览点进去
+    case lane(TaskBoard.Column)
     case cue
     case search
     case card(UUID)
@@ -22,8 +24,7 @@ nonisolated enum Route: Hashable, Codable {
 
     static func session(_ sessionID: String) -> Route { .session(SessionState.recordID(sessionID: sessionID), sessionID: sessionID) }
 
-    /// 没有页底，整页直接待在天上（`ScreenSky`）
-    var onSky: Bool { self == .cue || self == .progress }
+
 }
 
 extension Route {
@@ -38,6 +39,7 @@ extension Route {
         case .settings: "settings"
         case .conflicts: "conflicts"
         case .progress: "progress"
+        case .lane: "lane"
         case .cue: "cue"
         case .search: "search"
         case .card: "card"

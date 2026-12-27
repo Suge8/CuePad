@@ -23,7 +23,7 @@ extension TaskBoard {
             self.leaves = leaves
             let boards = Dictionary((tally.advancing + (try store.boardItems(cards))).map { ($0.id, $0) }) { first, _ in first }
             self.boards = boards
-            agents = try store.sessionItems(sessionIDs: Array(Set(boards.values.compactMap(\.session?.sessionID) + tally.advancing.flatMap(\.open).map(\.sessionID))))
+            agents = try store.sessionItems(sessionIDs: boards.values.compactMap(\.session?.sessionID))
             let results = try store.cueResultShots(of: finished)
             let previews = try store.previews(Set(results.values.joined().map(\.preview)))
             shots = results.compactMapValues { shots in shots.lazy.compactMap { shot in previews[shot.preview].map { CueShown(preview: $0, look: shot.look) } }.first }
@@ -36,8 +36,6 @@ extension TaskBoard {
                 task: task, project: projects[task.projectID], steps: progress, leaf: progress == nil ? task : leaves[task.id],
                 agent: board?.session.flatMap { agents[$0.sessionID] }, reaching: board?.reaching ?? false, launch: board?.launch)
         }
-
-        func agents(of work: CueBoardItem) -> [SessionListItem] { work.open.compactMap { agents[$0.sessionID] } }
 
         func finished(_ task: Card) -> Item {
             var done = item(task)

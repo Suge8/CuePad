@@ -108,21 +108,6 @@ nonisolated extension SessionClock {
     }
 }
 
-nonisolated extension SessionClock {
-    /// 多久没有动静了（`SessionShown.quietSince`）
-    struct Quiet: DiscreteFormatStyle {
-        let since: Date
-
-        private var elapsed: Elapsed { Elapsed(since: since) }
-
-        func format(_ now: Date) -> String { String(localized: "\(elapsed.format(now))没动静") }
-
-        func discreteInput(after now: Date) -> Date? { elapsed.discreteInput(after: now) }
-
-        func discreteInput(before now: Date) -> Date? { elapsed.discreteInput(before: now) }
-    }
-}
-
 nonisolated extension Date {
     func tick(every step: TimeInterval, after now: Date) -> Date {
         var count = (now.timeIntervalSince(self) / step).rounded(.down) + 1

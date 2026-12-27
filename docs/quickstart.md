@@ -20,7 +20,7 @@ Press "Connect and turn on". It connects the agents whose switch is on, so CuePa
 
 > Switch the homepage RSS feed to full text, run the tests, and show me when it passes.
 
-Cue turns it into a task, opens a session with an agent in the project's folder, keeps it moving, checks the evidence when it is done and tells you how it went in a sentence or two. The board reads top to bottom: what needs you, what's active, what got done today, then what's still to do. If you skipped Cue, its panel has no text box until you press "Use this Mac" there; ⌥Space still saves ideas.
+Cue turns it into a task, opens a session with an agent in the project's folder, keeps it moving, checks the evidence when it is done and tells you how it went in a sentence or two. The board has four columns: To do, Active, Needs you and Done. If you skipped Cue, its panel has no text box until you press "Use this Mac" there; ⌥Space still saves ideas.
 
 **See it on your iPhone.** Join the [TestFlight beta](https://testflight.apple.com/join/JWSNdWyE) (iOS 26). Sign in to the same iCloud account as your Mac and turn on CuePad under Settings › [your name] › iCloud › Apps Using iCloud. Syncing starts by itself. The tabs are Cue, Progress and Projects. You can tell Cue from the phone too. The Mac still does the work, so keep CuePad open on it: Cue only runs while CuePad is open.
 
