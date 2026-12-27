@@ -9,13 +9,15 @@ extension CueKeeper {
         var tried: Int64 = 0
         do {
             for try await said in store.observe({ try $0.sessionMessagesThrough() }) {
-                for await idle in Observations({ self.turn == nil }) where idle { break }
-                let heard = progress.heard ?? said
                 if progress.heard == nil {
-                    progress.heard = heard
+                    progress.heard = said
                     save()
                 }
-                tried = await dream(after: heard, tried: max(tried, heard))
+                while let heard = progress.heard {
+                    for await idle in Observations({ self.turn == nil }) where idle { break }
+                    tried = await dream(after: heard, tried: max(tried, heard))
+                    if progress.heard == heard { break }
+                }
             }
         } catch {
             Self.log.error("Cue 订阅他在会话里说的话失败：\(error.localizedDescription, privacy: .public)")

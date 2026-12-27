@@ -31,6 +31,18 @@ extension MCPTests {
     }
   }
 
+  /// 忘掉的也搜得到（到过点的提醒、换掉的旧说法），但再多也不挤掉没忘掉的
+  @Test func whatIsForgottenNeverCrowdsOutWhatIsKept() async throws {
+    let sandbox = try Fixture()
+    let store = sandbox.store
+    let kept = try await store.noteCueLine("交周报", source: .you)
+    for _ in 1...20 { try await store.forgetCueLine(store.noteCueLine("交周报", source: .cue, remindAt: .now).id) }
+    try await Server.run(library: sandbox.directory) { server in
+      let found = try await server.call("memory", ["action": "recall", "query": "交周报"])
+      #expect(found.hasPrefix(kept.id.uuidString.lowercased()) && found.contains("（已忘掉）"), "\(found)")
+    }
+  }
+
   @Test func cueListsAllItsSchedules() async throws {
     let sandbox = try Fixture()
     let store = sandbox.store

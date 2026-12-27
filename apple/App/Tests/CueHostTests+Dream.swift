@@ -52,5 +52,14 @@ extension CueHostTests {
         try await rig.message(.cue, containing: "已记成重点")
         await rig.stop()
     }
+
+    @Test func 一口气读进来几批话_接着听完_不等他再开口() async throws {
+        let rig = try await Rig()
+        try await rig.store.writeTranscript(SessionTranscript(sessionID: "chat", messages: (0..<240).map {
+            ChatMessage(sessionID: "chat", entryID: "u\($0)", seq: Int64($0 + 1), role: .user, text: "看看第 \($0) 项", at: .now)
+        }, recap: Recap()))
+        try await eventually("最后那一批也听了") { rig.model.server.requests.contains { $0.prompt.contains("<said>") && $0.prompt.contains("第 239 项") } }
+        await rig.stop()
+    }
 }
 #endif
