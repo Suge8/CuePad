@@ -76,11 +76,7 @@ extension ChatScroll {
         // 底下空着一截，矮得多时整屏空白。只认变矮：发出一句的那一拍里有一次读数的可见区还没算上两行的输入框，
         // 按"越过了"补回的话对话先掉下去再滑上来
         let shrank = taller < 0 || reading.floating < last.floating, viewShrank = before.map { place.container < $0.place.container } ?? false
-        if !Self.followsKeyboard, viewShrank, !next.deferred {
-            // 窗口变矮（Mac）：读数报已停在新的最新处，画面却隔一次就有一次还在原处（实测 27.3），最后几行压在回复框下
-            toEnd(reader)
-            settle(reader)
-        } else if carried {
+        if carried {
             if glides { lift.slide(by: rising) }
         } else if grown > 0 || grown == 0 && moved != 0, reading.nearNewest || place.end - place.read <= grown + ChatFollow.slack {
             // 填进留白的那一截，底下跟着收掉同样高。顶上空着的少了多少，正在读的就自己往上挪了多少

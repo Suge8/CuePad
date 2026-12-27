@@ -170,7 +170,9 @@ import SwiftUI
     }
     private var owing: CGFloat = 0
 
-    private func stand(at y: CGFloat) {
+    /// 滚动位置当场放到 `y`，画面不滑。`.infinity`：到底
+    func stand(at y: CGFloat) {
+        let y = y == .infinity ? bounded(y) : y
         guard let shown, shown.minY != y else { return }
         #if os(iOS)
         place(at: y)

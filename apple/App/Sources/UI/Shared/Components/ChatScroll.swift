@@ -46,7 +46,7 @@ struct ChatScroll<Content: View>: View {
                     // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路。
                     // 里面显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
                     ChatFill(screen: max(0, proxy.size.height - 2 * ChatLayout.edge)) { VStack(spacing: 0) {
-                        content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift).transaction { [anchor] in anchor.eases($0.animation != nil) } }
+                        content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift, sticks: follow.wrappedValue.following && !follow.wrappedValue.deferred).transaction { [anchor] in anchor.eases($0.animation != nil) } }
                             .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
                             .coordinateSpace(.named(chatContentSpace))
                             .environment(\.chatAnchor, anchor)
