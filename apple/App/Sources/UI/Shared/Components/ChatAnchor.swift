@@ -24,17 +24,25 @@ nonisolated final class ChatAnchor: Sendable {
         var above: UUID?
     }
 
-    /// 内容变了时留在原处的是哪：平时是正在读的那一处；钮在底边的折叠每走一步，是它那一条的下沿（`rises`）
-    private enum Mark {
-        case read(Read)
-        case foot(of: UUID?, at: CGFloat)
-    }
-
-    private struct Read {
+    private struct Mark {
         let run: Span
         let row: Span?
         let point: CGFloat
         let width: CGFloat
+    }
+
+    /// 他刚点开、收起了一块钮在底边的（`rises`）：这一小会儿留在原处的不是正在读的那一处，是钮底下的
+    private struct Hold {
+        /// 它那一条；`nil`：在跑的那一轮，在对话最末
+        let row: UUID?
+        /// 那一条后面的各条
+        let after: [UUID]
+        var until = Self.soon
+        /// 钮底下的在内容的哪，按先后认：它那一条的下沿；那一条没了（送达后换成落库的那条），后面头一条还在的；都没有，在跑的那一轮从哪起
+        var edges: [CGFloat?] = []
+
+        var foot: CGFloat { edges.lazy.compactMap(\.self).first ?? -.infinity }
+        static var soon: ContinuousClock.Instant { .now + .seconds(Motion.Glide.duration) }
     }
 
     private struct Segment {
@@ -56,10 +64,10 @@ nonisolated final class ChatAnchor: Sendable {
         var layout = 0
         var seen = 0
         var mark: Mark?
+        var hold: Hold?
         /// 他去过别处几趟
         var trips = 0
-        /// 上次读数时露着的从哪起、多高，往上最多滚到哪
-        var top: CGFloat = 0
+        /// 上次读数时露着的多高，往上最多滚到哪
         var height: CGFloat = 0
         var highest: CGFloat = 0
         /// 读到的那一处在内容里挪了、还没取走的（`take`）：一次更新里接连排几次版（拖窗口边）时读数 action 只拿到最后一次读数，各次的挪动攒在这里。
@@ -71,7 +79,13 @@ nonisolated final class ChatAnchor: Sendable {
         /// 已经取走挪了、读数里还没反映出来的：系统一次更新里常把几次几何变化按同一份快照先后报上来，挪完之后到的那次读数还是挪之前的偏移，
         /// 按它认的话正在读的那一处就认错了（之后每次都按错的补）、越线也按没挪的位置报（贴底被误触发）。偏移变了就是反映出来了。
         var inFlight: CGFloat = 0
+        /// 平台把位置对齐到像素，没挪到的零头。记着，下一次从该在的地方算起：折叠一步步开合时每步丢一点的话，走完就差出大半点，刚离开最新处的又算贴着了
+        var owing: CGFloat = 0
         var lastRead = CGFloat.nan
+        /// 他该在哪：读数里的，连同还没反映出来的
+        var place: CGFloat { lastRead + owing + inFlight }
+        /// 跟过去之后露着的从哪起
+        var top: CGFloat { keeping ? max(place + risen + pending, highest) : lastRead }
         var eased = false
     }
 
@@ -114,27 +128,26 @@ nonisolated final class ChatAnchor: Sendable {
 
     func eases(_ eased: Bool) { state.withLock { $0.eased = eased } }
 
-    /// 钮在底边的折叠（`RisingFold`）要变高变矮一步：这一步留在原处的换成它那一条（`row`；没有的在对话最末，是在跑的那一轮）的下沿，钮和底下的都不动。
-    /// 量高时说，量在摆之前，记着的还是变之前的位置。只管这一步，下次读数起又是正在读的那一处；几块一起开合按最低的那块，不在眼前的不算。
+    /// 钮在底边的折叠（`RisingFold`）要变高变矮一步：一小会儿里留在原处的是钮底下的（`Hold`），不是正在读的那一处。`row`：它在哪一条里。
+    /// 每走一步说一次，在量高时说：量在摆之前，记着的还是变之前的位置。几块一起开合按最低的那块，不在眼前的不算。
+    /// 管一小会儿、到点自己过期，不等谁来报走完：走到一半它就没了（气泡送达后换了身份、改宽后不用折了）、同一轮里别的先排了一次，都还按它；也没有卡住不放的时候。
     /// `trips`：这一趟开合起步时他去过别处几趟，由它自己带着（起步那一下还没有，返回给它）；开合到一半他又去了别处，就不再听它的。
     /// 否决的方案：报这一步高了多少，加到正在读的挪了多少上。它在正在读的上面时那里已经算过一遍，途中改宽重新折行又分不清哪些是开合长的。
     func rises(in row: UUID?, since trips: Int?) -> Int {
         state.withLock { state in
             let trips = trips ?? state.trips
-            guard trips == state.trips, let span = Self.span(of: row, in: state) else { return trips }
-            let foot = span.top + span.height
-            var lowest = state.top
-            if case .foot(_, let other) = state.mark { lowest = max(lowest, other) }
-            if foot > lowest, span.top < state.top + state.height {
-                Self.settle(&state)
-                state.mark = .foot(of: row, at: foot)
-            }
+            guard trips == state.trips else { return trips }
+            Self.settle(&state)
+            guard let mine = Self.held(Hold(row: row, after: Self.rows(after: row, in: state)), in: state) else { return trips }
+            let other = state.hold.flatMap { Self.held($0, in: state) } ?? mine
+            state.hold = other.foot > mine.foot ? other : mine
+            state.hold?.until = Hold.soon
             return trips
         }
     }
 
-    /// 他去了别处（`ContentLift.travel`）
-    func leaves() { state.withLock { $0.trips += 1 } }
+    /// 他去了别处（`ContentLift.travel`），或又点了一块朝下长的（`Fold`）
+    func leaves() { state.withLock { ($0.trips, $0.hold) = ($0.trips + 1, nil) } }
 
     /// 要去的那一处在内容里的位置；还没真排出来的没有。
     func spot(of target: ChatFollow.Target) -> (top: CGFloat, height: CGFloat)? {
@@ -179,7 +192,7 @@ nonisolated final class ChatAnchor: Sendable {
     /// 按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
     func take() -> (moved: CGFloat, from: CGFloat, follows: Bool) {
         state.withLock { state in
-            let whole = Self.whole(state.pending), moved = whole + state.risen, from = state.lastRead + state.inFlight
+            let whole = Self.whole(state.pending), moved = whole + state.risen, from = state.place
             state.pending -= whole
             state.risen = 0
             // 上面不够滚的挪到头为止：多记的那截读数里永远反映不出来，在不在屏上就一直按偏了的位置认，屏上露出离屏的空白
@@ -190,20 +203,20 @@ nonisolated final class ChatAnchor: Sendable {
 
     func track(read: CGFloat, height: CGFloat, newest: CGFloat, keeping: Bool) -> Tracked {
         state.withLock { state in
-            if keeping != state.keeping { (state.pending, state.risen, state.inFlight) = (0, 0, 0) }
+            if keeping != state.keeping { (state.pending, state.risen, state.inFlight, state.owing) = (0, 0, 0, 0) }
             state.keeping = keeping
             Self.settle(&state)
             if read != state.lastRead {
+                let was = state.place, landed = state.inFlight != 0 && abs(read - was) < 1
                 // 内容变矮，他原来在的地方越过了新的底、跟上挪的那截又够得着，读数却停在新的底：平台抢先裁到底的（有辅助功能客户端连着时），不是他滚的
-                let was = state.lastRead + state.inFlight, reaches = was + state.risen + state.pending <= newest + 1
-                state.inFlight = was > newest && reaches && abs(read - newest) <= 1 ? was - read : 0
+                let cut = was > newest && was + state.risen + state.pending <= newest + 1 && abs(read - newest) <= 1
+                state.owing = landed ? was - read : 0
+                state.inFlight = cut && !landed ? was - read : 0
                 state.lastRead = read
             }
-            let highest = min(read, 0, newest), ahead = state.inFlight + state.risen
-            let top = keeping ? max(read + ahead + state.pending, highest) : read
-            let shift = keeping ? max(ahead + Self.whole(state.pending), highest - read) : 0
-            (state.top, state.height, state.highest) = (top, height, highest)
-            state.mark = Self.read(at: top, height: height, in: state).map(Mark.read)
+            (state.height, state.highest) = (height, min(read, 0, newest))
+            Self.mark(&state)
+            let top = state.top, shift = keeping ? max(state.inFlight + state.risen + Self.whole(state.pending), state.highest - read) : 0
             return Tracked(
                 shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
         }
@@ -213,11 +226,39 @@ nonisolated final class ChatAnchor: Sendable {
     private static func settle(_ state: inout State) {
         guard state.layout != state.seen else { return }
         state.seen = state.layout
-        switch state.mark {
-        case .read(let mark): if let now = locate(mark, in: state) { state.pending += now - mark.run.top - mark.point }
-        case .foot(let row, let foot): if let now = span(of: row, in: state) { state.risen += now.top + now.height - foot }
-        case nil: break
+        let held = state.hold.flatMap { hold in
+            hold.until > .now ? zip(hold.edges, edges(of: hold, in: state)).lazy.compactMap { was, now in was.flatMap { was in now.map { $0 - was } } }.first : nil
         }
+        if let held {
+            state.risen += held
+        } else if let mark = state.mark, let now = locate(mark, in: state) {
+            state.pending += now - mark.run.top - mark.point
+        }
+        mark(&state)
+    }
+
+    /// 记下留在原处的那一处此刻在哪
+    private static func mark(_ state: inout State) {
+        state.mark = mark(at: state.top, height: state.height, in: state)
+        state.hold = state.hold.flatMap { held($0, in: state) }
+    }
+
+    /// 钮底下的此刻在哪；过期了、不在眼前了就不再算
+    private static func held(_ hold: Hold, in state: State) -> Hold? {
+        var hold = hold
+        hold.edges = edges(of: hold, in: state)
+        let from = span(of: hold.row, in: state)?.top ?? hold.foot
+        return hold.until > .now && hold.foot > state.top && from < state.top + state.height ? hold : nil
+    }
+
+    private static func edges(of hold: Hold, in state: State) -> [CGFloat?] {
+        [span(of: hold.row, in: state).map { $0.top + $0.height }] + hold.after.map { span(of: $0, in: state)?.top } + [state.runs.last.map { $0.top + $0.height }]
+    }
+
+    private static func rows(after row: UUID?, in state: State) -> [UUID] {
+        guard let row else { return [] }
+        let rows = state.runs.filter { state.real.contains($0.id) }.flatMap { state.segments[$0.id]?.rows ?? [] }
+        return rows.drop { $0.id != row }.dropFirst().map(\.id)
     }
 
     /// 那一条在内容里从哪起、多高，还没真排出来的没有；`nil`：各段之后的，在跑的那一轮
@@ -244,16 +285,16 @@ nonisolated final class ChatAnchor: Sendable {
         return rows.last { run.top + $0.top < y }?.id ?? run.id
     }
 
-    private static func read(at top: CGFloat, height: CGFloat, in state: State) -> Read? {
+    private static func mark(at top: CGFloat, height: CGFloat, in state: State) -> Mark? {
         guard let index = state.runs.firstIndex(where: { $0.top + $0.height > top }) else { return nil }
         let run = state.real.contains(state.runs[index].id)
             ? state.runs[index] : state.runs[index...].first { state.real.contains($0.id) && $0.top < top + height } ?? state.runs[index]
         let inside = top - run.top
         let row = state.real.contains(run.id) ? state.segments[run.id]?.rows.first { $0.top + $0.height > inside } : nil
-        return Read(run: run, row: row, point: inside, width: state.width)
+        return Mark(run: run, row: row, point: inside, width: state.width)
     }
 
-    private static func locate(_ mark: Read, in state: State) -> CGFloat? {
+    private static func locate(_ mark: Mark, in state: State) -> CGFloat? {
         func scaled(_ offset: CGFloat, from old: CGFloat, to new: CGFloat) -> CGFloat {
             state.width != mark.width && offset > 0 && old > 0 ? offset * new / old : offset
         }
@@ -263,98 +304,4 @@ nonisolated final class ChatAnchor: Sendable {
         }
         return state.runs.first { $0.id == mark.run.id }.map { run in run.top + scaled(mark.point, from: mark.run.height, to: run.height) }
     }
-}
-
-struct ChatStack<Content: View>: View {
-    let spacing: CGFloat
-    @ViewBuilder let content: Content
-    @Environment(\.chatAnchor) private var anchor
-
-    var body: some View {
-        RecordingStack(spacing: spacing, laid: { [anchor] placed, width in
-            var runs: [ChatAnchor.Span] = [], real: Set<UUID> = []
-            for (subview, top, height) in placed {
-                guard let tag = subview[ChatRun.self] else { continue }
-                runs.append(ChatAnchor.Span(id: tag.id, top: top, height: height))
-                if tag.real { real.insert(tag.id) }
-            }
-            anchor?.laid(runs: runs, real: real, to: placed.last.map { $0.top + $0.height } ?? 0, width: width)
-        }) {
-            content
-        }
-    }
-}
-
-struct ChatRows<Item, Row: View>: View {
-    let items: [Item]
-    let id: KeyPath<Item, UUID>
-    let spacing: CGFloat
-    @ViewBuilder let row: (Item) -> Row
-    @Environment(\.chatAnchor) private var anchor
-    @Environment(\.chatRun) private var run
-
-    init(_ items: [Item], id: KeyPath<Item, UUID>, spacing: CGFloat, @ViewBuilder row: @escaping (Item) -> Row) {
-        (self.items, self.id, self.spacing, self.row) = (items, id, spacing, row)
-    }
-
-    var body: some View {
-        RecordingStack(spacing: spacing, laid: { [ids = items.map { $0[keyPath: id] }, anchor, run] placed, width in
-            guard let run else { return }
-            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height) }, of: ids, in: run, width: width)
-        }) {
-            ForEach(items, id: id) { row($0).environment(\.chatRow, $0[keyPath: id]) }
-        }
-    }
-}
-
-private struct RecordingStack: Layout {
-    let spacing: CGFloat
-    let laid: @Sendable (_ placed: [(subview: LayoutSubview, top: CGFloat, height: CGFloat)], _ width: CGFloat) -> Void
-
-    typealias Measured = (width: CGFloat?, heights: [CGFloat])
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) -> CGSize {
-        let heights = heights(proposal.width, subviews, &cache)
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? subviews.map { $0.sizeThatFits(proposal).width }.max() ?? 0
-        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) {
-        var y: CGFloat = 0, placed: [(subview: LayoutSubview, top: CGFloat, height: CGFloat)] = []
-        let proposal = ProposedViewSize(width: bounds.width, height: nil)
-        for (subview, height) in zip(subviews, heights(bounds.width, subviews, &cache)) {
-            // 摆时提的尺寸与量时（`heights`）同一个：换成量出的高再提，是一个没量过的提议，每一条（连长段文字）都要再排一遍
-            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + y), anchor: .topLeading, proposal: proposal)
-            placed.append((subview, y, height))
-            y += height + spacing
-        }
-        laid(placed, bounds.width)
-    }
-
-    func makeCache(subviews: Subviews) -> Measured { (nil, []) }
-
-    func updateCache(_ cache: inout Measured, subviews: Subviews) { cache = (nil, []) }
-
-    private func heights(_ width: CGFloat?, _ subviews: Subviews, _ cache: inout Measured) -> [CGFloat] {
-        if cache.heights.count != subviews.count || cache.width != width {
-            cache = (width, subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height })
-        }
-        return cache.heights
-    }
-}
-
-nonisolated struct ChatRun: LayoutValueKey, Equatable {
-    let id: UUID
-    let real: Bool
-
-    static let defaultValue: ChatRun? = nil
-}
-
-extension EnvironmentValues {
-    @Entry var chatAnchor: ChatAnchor?
-    /// 排着的这几条是哪一段（`ChatSegments`）
-    @Entry var chatRun: UUID?
-    /// 排着的是哪一条（`ChatRows`）
-    @Entry var chatRow: UUID?
-    @Entry var chatOnScreen: Set<UUID> = []
 }

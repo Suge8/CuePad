@@ -8,12 +8,14 @@ struct Fold<Label: View, Content: View>: View {
     @ViewBuilder let label: Label
     @ViewBuilder let content: Content
     @Environment(\.chatStay) private var stay
+    @Environment(\.chatAnchor) private var anchor
     @State private var key = UUID()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FoldToggle(open: open, toggles: toggles, press: press) {
                 stay?.stay(key, !open)
+                anchor?.leaves()
                 withAnimation(Motion.glide) { open.toggle() }
             } label: {
                 label
@@ -27,7 +29,7 @@ struct Fold<Label: View, Content: View>: View {
 /// 钮在底边：折着时也露一截（`content(false)`），展开是 `content(true)`。开合时钮与它底下的都不动、内容朝上长：钮留在指针下，再点一下原样收回。
 /// 高是一帧帧真的在变（`Unfolding`），不是排版一步到位、画面补间：对话的滚动区按底边锚定只认真的内容高，补间的那种它第一帧就把偏移挪到头，
 /// 再靠整段上滑（`ContentLift`）补回来，两条曲线对不上，钮底下的那些先被推下去再回来。
-/// 每走一步先说一声（`ChatAnchor.rises`），滚动区这一步跟着它的下沿走。否决的方案：开合前后各报一声、当中总高变多少都算它的——
+/// 每走一步说一声（`ChatAnchor.rises`），滚动区跟着钮底下的走。否决的方案：开合前后各报一声、当中总高变多少都算它的——
 /// 这当口末尾来的也算了进去，正在读的被推走；动画报走完时最后一步常还没落地，又漏掉一截。
 struct RisingFold<Label: View, Content: View>: View {
     @Binding var open: Bool
@@ -105,7 +107,7 @@ private struct UnfoldingHeight: Layout {
     let phase: CGFloat
     let rises: @Sendable (Int?) -> Int?
 
-    /// 上一次量时开到几成；半开着时还有这一趟从何时起（`ChatAnchor.rises`）
+    /// 上一次量时开到几成，这一趟从何时起（`ChatAnchor.rises`）
     typealias Step = (phase: CGFloat, since: Int?)
 
     func makeCache(subviews: Subviews) -> Step? { nil }
@@ -113,14 +115,9 @@ private struct UnfoldingHeight: Layout {
     func updateCache(_ cache: inout Step?, subviews: Subviews) {}
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Step?) -> CGSize {
-        // 半开着时为别的重排（改宽）也算一步
-        let half = phase > 0 && phase < 1
-        if let last = cache, half || last.phase != phase {
-            let since = rises(last.since)
-            cache = (phase, half ? since : nil)
-        } else {
-            cache = (phase, nil)
-        }
+        let last = cache ?? (phase, nil)
+        // 停着的起步，是新的一趟
+        if last.phase != phase { cache = (phase, rises(last.phase == 0 || last.phase == 1 ? nil : last.since)) } else { cache = last }
         let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
         guard let folded = sizes.first, let unfolded = sizes.last else { return .zero }
         return CGSize(width: max(folded.width, unfolded.width), height: folded.height + (unfolded.height - folded.height) * phase)
