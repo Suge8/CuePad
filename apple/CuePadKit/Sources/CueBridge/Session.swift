@@ -23,8 +23,12 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var turnOpener: TurnOpener? = nil
     /// 在办的斜杠命令，模型还没干活：Agent 可能自己就办完（/compact），还不算说了一句、不算它开了一轮（`turnOpener` 不变）
     public internal(set) var command: TurnOpener? = nil
-    /// 此刻的活是谁的：Cue 只打断它自己的
-    var owner: TurnOpener? { command ?? turnOpener }
+    /// 交出去了、它还没回话的那句（或那条命令）：随时会接手（`HostedTurns.hand`）
+    var handed: TurnOpener? = nil
+    /// 有活在办，或有一句随时会接手
+    var occupied: Bool { state.hasPendingWork || handed != nil }
+    /// 那活是谁的：Cue 只打断它自己的
+    var owner: TurnOpener? { handed ?? command ?? turnOpener }
     public internal(set) var name: String? = nil { didSet { named = SessionName.display(name: name, firstMessage: firstMessage) } }
     public internal(set) var firstMessage: String? = nil {
         didSet {

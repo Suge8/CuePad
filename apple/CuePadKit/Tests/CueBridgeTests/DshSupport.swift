@@ -58,6 +58,13 @@ final class DshRig {
     /// 它与子代理向模型要回答的请求：dsh 探连接的 `GET /`、起会话名的不算
     var asks: [FakeRequest] { fake.requests.filter { $0.api == .messages && !$0.isTitle } }
 
+    /// 它叫模型压缩上下文的请求：各版本的说法不一样
+    nonisolated static func compacts(_ request: FakeRequest) -> Bool {
+        ["CHECKPOINT COMPACTION", "acting as a compaction engine"].contains(where: request.prompt.contains)
+    }
+
+    func onCompaction(_ reply: FakeReply) { fake.on(Self.compacts) { _ in reply } }
+
     /// 开好会话，斜杠命令的清单也到了
     func open(_ token: String) async throws -> Session.ID {
         let id = try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil)

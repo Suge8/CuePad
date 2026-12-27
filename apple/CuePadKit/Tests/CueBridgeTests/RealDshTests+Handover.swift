@@ -30,24 +30,40 @@ extension RealDshTests {
         }
     }
 
-    /// 话交出去了，这边没等到回应就不等了（超时、被取消），它照样办：活是他的，Cue 打断不了（曾还算 Cue 的，下一句 Cue 的就把它停了）
-    @Test func whatItTookUpAfterWeStoppedWaitingIsStillYours() async throws {
+    enum Meanwhile: CaseIterable { case resting, workingForCue, compactingForYou }
+
+    /// 话、命令交出去了，这边没等到回应就不等了（超时、被取消），它照样会办：不管那会儿它在做什么，从交出那一刻起都是他的，Cue 插不进来
+    /// （曾算回 Cue 的：Cue 接着说的排在他的后面，一轮到就把他的停了）
+    @Test(arguments: Meanwhile.allCases) func whatItHasNotAnsweredYetIsAlreadyYours(_ meanwhile: Meanwhile) async throws {
         try await withDshRig { rig in
-            let id = try await rig.open("token-late"), pid = try #require(rig.bridge.session(id: id)).pid, busy = rig.fake.gate(), yours = UUID()
-            defer { busy.openForever(); _ = kill(pid, SIGCONT) }
+            let id = try await rig.open("token-unanswered"), pid = try #require(rig.bridge.session(id: id)).pid, earlier = rig.fake.gate(), busy = rig.fake.gate(), yours = UUID()
+            defer { for gate in [earlier, busy] { gate.openForever() }; _ = kill(pid, SIGCONT) }
             func cue(_ text: String) -> SessionMessage { SessionMessage(text: text, deliveryID: UUID().uuidString, policy: .cue) }
-            try await rig.bridge.send(cue("CUE-FIRST"), to: id)
-            try await rig.settled(id, replying: "CUE-FIRST")
+            func cutsIn() async { await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(cue("CUE-CUTS-IN"), to: id) } }
+            rig.fake.on("CUE-FIRST", meanwhile == .workingForCue ? .held(earlier, then: .say("LATE")) : .say("CUE-DONE"))
+            rig.onCompaction(.held(earlier, then: .say("SUMMARY")))
             rig.fake.on("YOUR-WORK", .held(busy, then: .say("DONE-FOR-YOU")))
+            try await rig.bridge.send(cue("CUE-FIRST " + String(repeating: "填充 ", count: 800)), to: id)
+            if meanwhile != .workingForCue { try await rig.settled(id, replying: "CUE-DONE") }
+            if meanwhile == .compactingForYou { try await rig.bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: id) }
+            if meanwhile != .resting { try await earlier.reached() }
+
             try #require(kill(pid, SIGSTOP) == 0)
-            let saying = Task { try await rig.bridge.send(SessionMessage(text: "YOUR-WORK", deliveryID: yours.uuidString), to: id) }
+            let saying = Task {
+                if meanwhile == .compactingForYou { return try await rig.bridge.command("/plan YOUR-WORK", opener: TurnOpener(delivery: yours, cue: false), in: id) }
+                try await rig.bridge.send(SessionMessage(text: "YOUR-WORK", deliveryID: yours.uuidString), to: id)
+            }
             await quietPeriod(.milliseconds(150))
             saying.cancel()
             await #expect(throws: CancellationError.self) { try await saying.value }
+            await cutsIn()
             try #require(kill(pid, SIGCONT) == 0)
             try await busy.reached()
-            #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == yours)
-            await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(cue("CUE-CUTS-IN"), to: id) }
+            try await eventually("算他开的") { rig.bridge.session(id: id)?.turnOpener?.delivery == yours }
+            await cutsIn()
+            busy.openForever()
+            try await rig.settled(id, replying: "DONE-FOR-YOU")
+            #expect(!rig.asks.contains { String(decoding: $0.body, as: UTF8.self).contains("CUE-CUTS-IN") })
         }
     }
 
@@ -68,26 +84,52 @@ extension RealDshTests {
             try await rig.settled(id, replying: "LOOK-AT-THIS")
             let session = try #require(rig.bridge.session(id: id)), asked = try #require(rig.fake.requests.first { $0.prompt.contains("LOOK-AT-THIS") })
             #expect(asked.images.count == (speaks ? 1 : 0) && asked.prompt.contains("AND-THIS") != speaks && session.errorMessage == nil, "\(asked.prompt)")
-            #expect(try rig.messages(session).filter { $0.role == .known(.user) }.map(\.deliveryID).first == (speaks ? delivery : nil))
+            let messages = try rig.messages(session)
+            #expect(messages.filter { $0.role == .known(.user) }.map(\.deliveryID).first == (speaks ? delivery : nil))
+            #expect(!messages.contains { $0.text == ChatNotice.stopped.rawValue }, "他没按停止，它也什么都还没做")
         }
     }
 
-    /// 上下文快满时换了模型再说一句：dsh 要先压缩，没压成就出错，这句还没读。他按“现在压缩”，压完接着答（曾留到他再说无关的话才一起办）
-    @Test func whatItCouldNotReadIsReadAfterYouCompact() async throws {
+    enum Unread: CaseIterable { case failed, stopped, left, killed }
+
+    /// 上下文快满时换了模型再说一句：dsh 先压缩，压完才读它。没压成就出错、压到一半他按了停止、进程退了、被杀了，这句都在对话里，图与投送 id 都带着，
+    /// 接着说它就看得到（曾只留在收件箱里，闲置回收时整句没了，CuePad 还显示已送达）
+    @Test(arguments: Unread.allCases) func whatItNeverGotToReadIsInTheConversation(_ how: Unread) async throws {
         try await withDshRig { rig in
-            let id = try await rig.open("token-full"), delivery = UUID()
-            // dsh 按字数估，一百万的窗口要这么多才算快满
-            rig.fake.on("A-LONG-READ", .say(String(repeating: "1234567890", count: 71_000)))
-            rig.fake.on("CHECKPOINT COMPACTION", .fail("no summary today", status: 400))
-            try await rig.say("A-LONG-READ " + String(repeating: "payload ", count: 400_000), to: id)
-            try await rig.settled(id, replying: "1234567890")
-            try await rig.bridge.configure(SessionConfig(model: ModelKey(provider: "deepseek-official", id: "deepseek-v4-pro")), in: id)
-            try await rig.bridge.send(SessionMessage(text: "LOOK-AT-THIS", deliveryID: delivery.uuidString), to: id)
-            try await eventually("没压成，报的是原因") { rig.bridge.session(id: id)?.errorMessage?.contains("no summary today") == true }
-            rig.fake.on("CHECKPOINT COMPACTION", .say("SUMMARY"))
-            try await rig.bridge.command("/compact", in: id)
-            try await rig.settled(id, replying: "LOOK-AT-THIS")
-            #expect(try rig.messages(try #require(rig.bridge.session(id: id))).filter { $0.deliveryID == delivery }.count == 1)
+            // 他在 dsh 里可以改多满算快满：改小，不用真塞满一百万
+            try FileManager.default.createDirectory(at: rig.root.appending(path: "dsh"), withIntermediateDirectories: true)
+            try Data("- { id: compaction-basic, config: { thresholdRatio: 0.06, retainRatio: 0.001 } }\n".utf8).write(to: rig.root.appending(path: "dsh/cordis.patch.yml"))
+            var id = try await rig.runtime.open(in: rig.work, launchToken: "token-full", name: nil, model: ModelKey(provider: "deepseek-official", id: "deepseek-v4-pro"), thinking: nil)
+            let session = try #require(rig.bridge.session(id: id)), summary = rig.fake.gate(), delivery = UUID()
+            defer { summary.openForever() }
+            @MainActor func delivered() throws -> [String] { try rig.messages(session).filter { $0.deliveryID == delivery }.map(\.text) }
+            rig.fake.on("A-LONG-READ", .say(String(repeating: "READ-IT ", count: 2_000)))
+            rig.onCompaction(how == .failed ? .fail("no summary today", status: 400) : .held(summary, then: .say("LATE")))
+            try await rig.say("A-LONG-READ " + String(repeating: "payload ", count: 40_000), to: id)
+            try await rig.settled(id, replying: "READ-IT")
+            try await rig.bridge.configure(SessionConfig(model: rig.model), in: id)
+            try await rig.bridge.send(SessionMessage(text: "LOOK-AT-THIS", images: [MessageImage(mimeType: "image/png", data: redPNG)], deliveryID: delivery.uuidString), to: id)
+            if how == .failed {
+                try await eventually("没压成，报的是原因") { rig.bridge.session(id: id)?.errorMessage?.contains("no summary today") == true }
+            } else { try await summary.reached() }
+            if how == .stopped { try await rig.bridge.abort(id) }
+            if how == .failed || how == .stopped {
+                try await eventually("歇下时就在对话里了") { try delivered().count == 1 }
+                let shown = try History.index(file: try #require(session.sessionFile), agent: .dsh, from: nil, files: scratchFiles)
+                #expect(shown.messages.last?.deliveryID == delivery && shown.recap.lastReply == "" && shown.recap.pendingPrompt == nil, "排在最后，没有回答：\(shown.recap)")
+            }
+
+            if how == .killed { try #require(kill(session.pid, SIGKILL) == 0) } else { try await rig.bridge.end(id) }
+            try await eventually("进程退了") { kill(session.pid, 0) != 0 && rig.bridge.session(id: id) == nil }
+            id = try await rig.runtime.resume(IndexedSession(id: session.sessionID, path: try #require(session.sessionFile).path, cwd: rig.work.path, lastActivityAt: .now, agent: .dsh))
+            try await eventually("重开时在对话里") { try delivered().count == 1 }
+            rig.onCompaction(.say("SUMMARY"))
+            rig.fake.on("GO-ON", .say("GOING-ON"))
+            try await rig.say("GO-ON", to: id)
+            try await rig.settled(id, replying: "GOING-ON")
+            let asked = try #require(rig.asks.last { !DshRig.compacts($0) })
+            #expect(asked.prompt.contains(/LOOK-AT-THIS[\s\S]*GO-ON/) && asked.images.count == 1, "\(asked.prompt.prefix(300)) \(asked.images.count)")
+            #expect(try delivered().count == 1 && delivered().first?.contains("![](cuepad://file/") == true)
         }
     }
 

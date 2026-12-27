@@ -69,6 +69,8 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
         var declined = false
         /// 这一轮说完了的那条助手消息的 id（Claude Code：`stop_reason` 不是 `tool_use`，没有文字）：紧接着它写的 `turn_duration` 才收这一轮（`ClaudeHistory`）
         var endedBy: String?
+        /// 开了头、还没迈步（dsh 上下文快满时先压缩）：什么都还没读、没做
+        var idle: Bool?
     }
 
     struct Held: Sendable, Codable, Equatable {

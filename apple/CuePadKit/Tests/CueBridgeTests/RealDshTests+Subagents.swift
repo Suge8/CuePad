@@ -92,7 +92,7 @@ extension RealDshTests {
             for n in 1...4 { rig.fake.on("THE-CHILD-\(n)", .held(child, then: .say("CHILD-REPORT-\(n)"))) }
             rig.fake.on("CHILD-REPORT", .say("NOTED"))
             rig.fake.on("NEXT-WORDS", .say("GOT-IT"))
-            rig.fake.on("CHECKPOINT COMPACTION", .say("SUMMARY"))
+            rig.onCompaction(.say("SUMMARY"))
             try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT " + String(repeating: "填充 ", count: 800)), to: id)
             try await eventually("命令在跑，子代理在干") { child.waiting == 4 && rig.has("main-began") }
             let reports = (1...4).map { "CHILD-REPORT-\($0)" }
@@ -151,6 +151,33 @@ extension RealDshTests {
         }
     }
 
+    /// Cue 派的子代理还在干时他定了目标：没轮到它开始就按了停止，模型没为它干过活，还算 Cue 那句开的（曾一定下就算目标开的）；子代理交回了，往下就是目标的
+    @Test(arguments: [true, false]) func aGoalOpensTheTurnOnceItStarts(_ stops: Bool) async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-goal-waits"), child = rig.fake.gate(), working = rig.fake.gate(), cue = UUID(), goal = TurnOpener(delivery: UUID(), cue: false)
+            defer { for gate in [child, working] { gate.openForever() } }
+            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
+            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
+            rig.fake.on("CHILD-REPORT", .say("NOTED"))
+            rig.fake.on("<goal_round>", .held(working, then: .say("still going")))
+            try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT", deliveryID: cue.uuidString, policy: .cue), to: id)
+            try await eventually("说完了，在等子代理") { child.waiting == 1 && rig.bridge.session(id: id).map { rig.replies($0).last == "waiting" } == true }
+            let asked = rig.asks.count
+            try await rig.bridge.command("/goal KEEP-AT-IT", opener: goal, in: id)
+            await quietPeriod(.milliseconds(300))
+            #expect(rig.asks.count == asked && rig.bridge.session(id: id)?.state.isWorking == true)
+            await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(SessionMessage(text: "CUE-CUTS-IN", deliveryID: UUID().uuidString, policy: .cue), to: id) }
+            if stops {
+                try await rig.bridge.abort(id)
+                #expect(rig.asks.count == asked && rig.bridge.session(id: id)?.turnOpener?.delivery == cue)
+            } else {
+                child.openForever()
+                try await working.reached()
+                try await eventually("算目标开的") { rig.bridge.session(id: id)?.turnOpener == goal }
+            }
+        }
+    }
+
     /// 停止时子代理自己开的后台命令正好做完，另一条停完才做完：都不再叫醒谁（曾在停止报成之后又去请求模型，会话还显示歇着）
     @Test func whatItsAgentsLeftRunningWakesNoOneAfterAStop() async throws {
         try await withDshRig { rig in
@@ -184,7 +211,7 @@ extension RealDshTests {
             rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
             rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
             rig.fake.on("CHILD-REPORT", .say("NOTED"))
-            rig.fake.on("CHECKPOINT COMPACTION", .say("SUMMARY"))
+            rig.onCompaction(.say("SUMMARY"))
             let command = { try await rig.bridge.command(line, opener: TurnOpener(delivery: UUID(), cue: false), in: id) }
             if unread {
                 try #require(kill(pid, SIGSTOP) == 0)

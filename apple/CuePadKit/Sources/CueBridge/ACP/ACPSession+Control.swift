@@ -24,7 +24,7 @@ extension ACPSession: SessionLink {
 
     private func hand(_ blocks: [JSONValue], deliveryID: String? = nil, opener: TurnOpener?, opens: Bool) async throws {
         if reporter != nil {
-            try await turns.hand(opener: opener, opens: opens) { try await say(blocks, deliveryID: deliveryID, as: $0) }
+            try await say(blocks, deliveryID: deliveryID, by: opener)
         } else {
             try await turns.send(opener: opener, opens: opens, stop: { [self] in try cancel() }) { try prompt(blocks, deliveryID: deliveryID) }
         }

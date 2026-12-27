@@ -70,7 +70,7 @@ struct DshDialect: ACPTurnReporter {
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] {
         switch method {
         case "_cuepad/claimed": params["messageId"]?.string.map { [.claimed($0)] } ?? []
-        case "_cuepad/turn" where params["running"]?.bool == true: [.began(Self.claim(params["by"]), asks: params["asks"]?.bool == true)]
+        case "_cuepad/turn" where params["running"]?.bool == true: [.began(Self.opener(params["by"]), asks: params["asks"]?.bool == true)]
         case "_cuepad/turn": [.rested(failure: params["error"]?.string, cut: params["stopReason"]?.string == "cancelled")]
         default: []
         }
@@ -81,17 +81,19 @@ struct DshDialect: ACPTurnReporter {
         return true
     }
 
-    private static func claim(_ by: JSONValue?) -> HostedTurns.Claim? {
-        guard let order = by?["order"]?.int, let delivery = by?["delivery"]?.string.flatMap(UUID.init(uuidString:)), let cue = by?["cue"]?.bool else { return nil }
-        return (order, TurnOpener(delivery: delivery, cue: cue))
+    private static func opener(_ by: JSONValue?) -> TurnOpener? {
+        guard let delivery = by?["delivery"]?.string.flatMap(UUID.init(uuidString:)), let cue = by?["cue"]?.bool else { return nil }
+        return TurnOpener(delivery: delivery, cue: cue)
     }
 
-    @MainActor func say(_ blocks: [JSONValue], deliveryID: String?, as claim: HostedTurns.Claim?, session: String, on connection: ACPConnection) async throws {
+    @MainActor func say(
+        _ blocks: [JSONValue], deliveryID: String?, by opener: TurnOpener?, session: String, on connection: ACPConnection, answered: @escaping @MainActor () -> Void
+    ) async throws {
         var params: [String: JSONValue] = ["sessionId": .string(session), "prompt": .array(blocks)]
         params["delivery"] = deliveryID.map(JSONValue.string)
-        params["by"] = claim.map { ["order": .number(Double($0.order)), "delivery": .string($0.opener.delivery.uuidString), "cue": .bool($0.opener.cue)] }
+        params["by"] = opener.map { ["delivery": .string($0.delivery.uuidString), "cue": .bool($0.cue)] }
         do {
-            try await connection.call("_cuepad/say", .object(params))
+            try await connection.call("_cuepad/say", .object(params), answered: answered)
         } catch ACPError.server(Self.dropped, _) {
             throw BridgeError.rejected(.stopped)
         } catch ACPError.server(_, let reason) {

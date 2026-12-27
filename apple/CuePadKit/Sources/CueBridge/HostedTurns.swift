@@ -19,9 +19,6 @@ final class HostedTurns {
         case handedOver
     }
 
-    /// 交出的一句话或一条命令：第几个开始交出的，谁说的
-    typealias Claim = (order: Int, opener: TurnOpener)
-
     var facts = SessionFacts()
     private(set) var phase: Phase = .idle {
         didSet {
@@ -36,14 +33,19 @@ final class HostedTurns {
     private var failure: String?
     /// 开轮者只由这两样算出，不存"换之前的"：交出中的话（`claims`，按开始交出的先后编号），与说成了的最晚那句（`said`）。
     /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
-    private var claims: [Claim] = []
+    private var claims: [(order: Int, opener: TurnOpener)] = []
     private var said: (order: Int, opener: TurnOpener?) = (0, nil)
     /// 最晚交出的斜杠命令：活是它的（`facts.command`），到会话歇下或之后又说了话为止——连着两条命令交接的那一下还是前一条的，中间不算歇过。
     /// 模型干起活来（`asked`）才算说了一句、算它开的轮。
-    private var command: Claim?
+    private var command: (order: Int, opener: TurnOpener)?
+    /// 交给每一轮自己报的那家、它还没回话的（`hand`），按交出的先后
+    private var unanswered: [(order: Int, opener: TurnOpener)] = [] {
+        didSet {
+            facts.handed = unanswered.last?.opener
+            onChange()
+        }
+    }
     private var orders = 0
-    /// 最晚报来开始办的是第几个（`began`）：不晚于它的命令已经在办，再开一轮就是办完了
-    private var begun = 0
     private var tools: Set<String> = []
     /// 交出的那一轮报来了开始，或不会来了（停下、断开、重连后没在跑）
     private let starts: Occurrences
@@ -147,7 +149,12 @@ final class HostedTurns {
             throw BridgeError.rejected(.previousTurnRunning)
         }
         step(token, to: .delivering)
-        let order = claim(opener, opens: opens)
+        orders += 1
+        let order = orders
+        if let opener {
+            if opens { claims.append((order, opener)) } else { command = (order, opener) }
+            publishOpener()
+        }
         var handedOut = false
         do {
             try await deliver { [self] in
@@ -163,15 +170,6 @@ final class HostedTurns {
             settle(order, said: handedOut && !refused)
             throw error
         }
-    }
-
-    private func claim(_ opener: TurnOpener?, opens: Bool) -> Int {
-        orders += 1
-        if let opener {
-            if opens { claims.append((orders, opener)) } else { command = (orders, opener) }
-            publishOpener()
-        }
-        return orders
     }
 
     private func settle(_ order: Int, said landed: Bool) {
@@ -209,31 +207,27 @@ final class HostedTurns {
         return true
     }
 
-    /// 每一轮自己报的那家：直接交出。交出时带上 `Claim`，它开始办时报回来（`began`）；没交出就把开轮者还回去，
-    /// 等不到回应、以为没交出的，报来时照样认得回来。
-    func hand(opener: TurnOpener?, opens: Bool, deliver: (Claim?) async throws -> Void) async throws {
-        let order = claim(opener, opens: opens)
-        do { try await deliver(opener.map { (order, $0) }) } catch {
-            settle(order, said: false)
-            throw error
-        }
+    /// 每一轮自己报的那家：直接交出，交回的闭包等它回话了（开始办了、没收下、连接断了）再调。没回话的随时会接手，这边等不到、不等了也一样，
+    /// 到那时为止 Cue 不插进来（`facts.handed`）。开轮者不在这里换：谁开的等它报（`began`）。
+    func hand(_ opener: TurnOpener?) -> @MainActor () -> Void {
+        guard let opener else { return {} }
+        orders += 1
+        let order = orders
+        unanswered.append((order, opener))
+        return { [self] in unanswered.removeAll { $0.order == order } }
     }
 
-    /// 它报来新的一轮，紧接着就开始：在跑的到此为止（`end` 收它的尾），中间不歇下。`claim` 是哪句话、哪条命令开的，它自己醒来的没有；
-    /// `asks`：让模型干活了，从此算它开的；不然是条自己就办完的命令，活先是它的。
-    func began(_ claim: Claim?, asks: Bool, end: () -> Void) {
+    /// 它报来新的一轮，紧接着就开始：在跑的到此为止（`end` 收它的尾），中间不歇下。`opener` 是哪句话、哪条命令开的，它自己醒来的没有；
+    /// `asks`：让模型干活了，从此算它开的；不然是条命令，模型还没为它干活，活先是它的。
+    func began(_ opener: TurnOpener?, asks: Bool, end: () -> Void) {
         let token = UUID()
         handovers.append((token, .delivering))
         end()
         handovers.removeAll { $0.token == token }
-        if let command, command.order <= begun { self.command = nil }
-        guard let claim else { return }
-        begun = claim.order
-        claims.removeAll { $0.order == claim.order }
-        if asks {
-            if command?.order == claim.order { command = nil }
-            land(claim.order, claim.opener)
-        } else if command == nil { command = claim }
+        command = nil
+        guard let opener else { return }
+        orders += 1
+        if asks { said = (orders, opener) } else { command = (orders, opener) }
     }
 
     func open(_ deliver: () async throws -> Void) async -> Bool {

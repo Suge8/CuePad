@@ -151,7 +151,11 @@ export async function apply(ctx, config = {}) {
       toAgent(message);
     }
   });
-  process.stdin.on("end", () => toAcp.close());
+  // 要退出了：先停好，dsh 收场时把还没读到的都清掉
+  process.stdin.on("end", async () => {
+    await Promise.allSettled([work.stop()]);
+    toAcp.close();
+  });
 }
 
 function route(ctx) {

@@ -166,10 +166,10 @@ final class ACPSession {
     }
 
     /// 交出一句：标准的交出即开轮（`prompt`），自己报每一轮的那家开始办了才回
-    func say(_ blocks: [JSONValue], deliveryID: String? = nil, as claim: HostedTurns.Claim? = nil) async throws {
+    func say(_ blocks: [JSONValue], deliveryID: String? = nil, by opener: TurnOpener? = nil) async throws {
         guard let reporter else { return try prompt(blocks, deliveryID: deliveryID) }
         guard let sessionID else { throw HostedSessionError.notRunning }
-        try await reporter.say(blocks, deliveryID: deliveryID, as: claim, session: sessionID, on: live)
+        try await reporter.say(blocks, deliveryID: deliveryID, by: opener, session: sessionID, on: live, answered: turns.hand(opener))
     }
 
     /// 请 Agent 停下这一轮（`session/cancel`，标准里没有回执）：收尾由 `HostedTurns` 等它的回应。
@@ -282,8 +282,8 @@ final class ACPSession {
             guard turns.running, prompted == turn else { return finish(nil, failure: failure) }
             reported = failure
             promptRunning = false
-        case .began(let claim, let asks):
-            turns.began(claim, asks: asks) { finish(nil, failure: nil, cut: true) }
+        case .began(let opener, let asks):
+            turns.began(opener, asks: asks) { finish(nil, failure: nil, cut: true) }
             _ = begin()
         case .rested(let failure, let cut): finish(nil, failure: failure, cut: cut)
         case .context(let used): noteContext(used: used, window: contextWindow)

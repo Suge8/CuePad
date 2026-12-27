@@ -58,11 +58,15 @@ final class ACPConnection {
     var isClosed: Bool { replies.isClosed }
 
     /// 等到回应才返回，那时紧跟着回应的通知已经处理过了：得赶在它们之前做的放进 `read`。
+    /// `answered`：对方回话了或连接断了时调，这边早已不等了（超时、被取消）也照调。
     @discardableResult
-    func call(_ method: String, _ params: JSONValue, read: @escaping @MainActor (JSONValue) -> Void = { _ in }) async throws -> JSONValue {
+    func call(
+        _ method: String, _ params: JSONValue, read: @escaping @MainActor (JSONValue) -> Void = { _ in }, answered: @escaping @MainActor () -> Void = {}
+    ) async throws -> JSONValue {
         let call = UUID()
         return try await replies.request(call) {
             request(method, params) { [weak self] reply in
+                answered()
                 guard let self, replies.awaits(call) else { return }
                 if case .success(let result) = reply { read(result) }
                 replies.resolve(call, with: reply.mapError { $0 })

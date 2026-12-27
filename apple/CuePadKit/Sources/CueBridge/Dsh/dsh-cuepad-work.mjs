@@ -3,13 +3,14 @@
 // 自动一轮接一轮往下做的目标，要它看的也都看过了。命令办完了、没让模型干活的，之后模型再干的不是它的活，另起一段。
 // 同一时刻只有一段，每一段的开始与歇下都由这里报（`report(agent, …)`），CuePad 照着显示：
 //   `{running: true, by?, asks}`：开始办新的一段；在办的那一段到此为止，中间不歇下。`by`：哪句话、哪条命令开的，交来时带着的原样报回，
-//     谁自己醒来的没有；`asks`：让模型干活了，不然是条自己就办完的命令（切计划模式、压缩）
+//     谁自己醒来的没有；`asks`：让模型干活了，不然是条命令，模型还没为它干活（切计划模式、压缩，或定下的目标还没开始做：开始做时再报一段）
 //   `{running: false, stopReason | error}`：都歇下了（`cancelled` 是被停下的）
 // 说的话、命令、停止按到的先后排成一队，一件一件办：
 //   `say(compose, by)`：他的一句话，`compose()` 写成 dsh 的消息（图先存好）
 //   `command(execute, by)`：一条命令；它没做成是那一段没做成
 //     两样都是接手：停下会话手上的与目标，子代理接着干；会话歇下了就开始新的一段，还没看到的（子代理交回的结果、上一句）和这句一起看。
-//     开始办了才回；没写成、排着时被停下的抛错，在办的那一段照旧
+//     开始办了才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了就一定进对话：它没读到就出错（上下文快满、没压成）、停下或退出的，
+//     歇下时由这里写进去，它下一轮看得到
 //   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了才回
 // 只用 dsh 核心的接口（名册、收件箱、取消、歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，不报错。
 
@@ -19,7 +20,7 @@ const dropped = -32002;
 
 export function inProgress(ctx, report) {
   let main;
-  /** 在办的这一段，歇着就没有。`work`：开头的那句话或那条命令办得怎样；`asks`：让模型干活了 */
+  /** 在办的这一段，歇着就没有。`work`：开头的那句话或那条命令办得怎样；`by`、`asks` 见上 */
   let run;
   /** 最近一轮怎么收的尾；目标为什么做不下去 */
   let last, blocked;
@@ -39,6 +40,16 @@ export function inProgress(ctx, report) {
     return place;
   };
 
+  /** 他说的（命令替他说的也算），开始办了、还没写进对话的。`handing`：正在当场办他的那句话、那条命令，放进收件箱的就是他说的 */
+  const said = new Map();
+  let handing = false;
+  /** 歇下了，没有谁会再看：写进对话，同 dsh 每一步开头的写法 */
+  const record = () => {
+    for (const message of said.values()) {
+      main.inbox.remove(message.id);
+      main.session.append("user/message", message, { surfaceOp: "append" });
+    }
+  };
   /** 要它看、还没写进对话的（消息的 id）：他说的；它在跑时交到的，本来这一轮接着就会看；取走过的。歇着时放进来、随下一句捎上的（计划模式的说明）不算 */
   const owing = new Set();
   /** 这一步取走了、还没写进对话的 */
@@ -46,13 +57,18 @@ export function inProgress(ctx, report) {
   /** 取走它们的那一步停下或出错了：歇下时放回去。dsh 0.3 起自己会放，0.2 丢掉 */
   const lost = [];
   const unread = () => [...main.inbox.nextStep, ...main.inbox.nextTurn];
-  /** 出错的那一轮不自己重来，还没请求模型就出错的会一直转圈：留到他再说话、再办命令时看 */
+  /** 出错的那一轮不自己重来，还没请求模型就出错的会一直转圈：子代理、后台命令交来的留到他再说话、再办命令时看 */
   const owed = () => last?.kind !== "error" && unread().some(({ id }) => owing.has(id));
   const putBack = (messages) => {
     const kept = new Set(unread().map(({ id }) => id));
     for (const message of messages.toReversed()) if (!kept.has(message.id)) main.inbox.prepend("next-step", message);
   };
-  ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && main.status === "running") owing.add(message.id); });
+  ctx.on("agent/inbox/inserted", ({ agent, message }) => {
+    if (agent !== main) return;
+    const his = handing && message.source.kind === "user";
+    if (his) said.set(message.id, message);
+    if (his || main.status === "running") owing.add(message.id);
+  });
   ctx.on("agent/inbox/claimed", ({ agent, message }) => {
     if (agent !== main) return;
     owing.add(message.id);
@@ -60,10 +76,7 @@ export function inProgress(ctx, report) {
   });
   ctx.on("session/event", (session, event) => {
     if (session !== main?.session) return;
-    if (event.type === "user/message") {
-      owing.delete(event.data.id);
-      taken.delete(event.data.id);
-    }
+    if (event.type === "user/message") for (const kept of [said, owing, taken]) kept.delete(event.data.id);
     if (event.type !== "turn/end") return;
     last = event.data.reason;
     if (last.kind === "aborted" || last.kind === "error") lost.push(...taken.values());
@@ -79,27 +92,30 @@ export function inProgress(ctx, report) {
       if (agent === main) putBack(messages);
       return { kind: "reject" };
     }
-    // 没有谁在办，自己醒来了；或在办的命令没让模型干活，模型这会儿干的不是它的活（它没做成照样报）
+    // 没有谁在办，自己醒来了；或在办的是条命令，模型这才开始干活：干的是它定下的目标，不然就不是它的活（它没做成照样报）
     if (!run || (!run.asks && agent === main)) {
-      const work = run?.work;
-      start(() => work);
+      const { work, by } = run ?? {};
+      start(() => work, pursuing(ctx, main) ? by : undefined);
     }
     return next();
   }, { prepend: true });
 
   /** 开始办新的一段，在办的那一段到此为止 */
   const start = (work, by) => {
-    const mine = run = {};
+    const mine = run = { by };
     last = blocked = undefined;
+    handing = true;
     mine.work = (async () => work())();
-    // 让模型干活的命令，当场就把话交给它、或定下目标
-    mine.asks = !by || main.status === "running" || pursuing(ctx, main);
+    handing = false;
+    // 要模型接着做的命令，当场就把话交给它、叫醒了它
+    mine.asks = !by || main.status === "running";
     report(main, { running: true, by, asks: mine.asks });
     // 没料到的错也报出去：没接住的会让整个 dsh 进程退出
     rest(mine).catch((error) => end(mine, { error }));
   };
   const end = (mine, outcome) => {
     if (run !== mine) return;
+    record();
     run = undefined;
     report(main, { running: false, ...outcome });
   };
@@ -173,30 +189,34 @@ export function inProgress(ctx, report) {
 
   return {
     open(agent) {
+      for (const kept of [said, owing, taken]) kept.clear();
+      lost.length = 0;
       if (run) end(run, cancelled);
       main = agent;
-      owing.clear();
-      taken.clear();
-      lost.length = 0;
+      // 上回进程是被杀掉的，没来得及写
+      for (const message of unread()) if (message.source.kind === "user") said.set(message.id, message);
+      record();
     },
     /** 插得进在跑的这一轮：没有谁排着要接手、要停下 */
     get steerable() { return main.status === "running" && line.size === 0; },
-    say: (compose, by) => takeOver(compose, (message) => {
-      owing.add(message.id);
-      main.steer(message);
-    }, by),
+    say: (compose, by) => takeOver(compose, (message) => main.steer(message), by),
     command: (execute, by) => takeOver(async () => {}, execute, by),
     async stop() {
+      if (!main) return;
       const place = inLine(() => true), cancel = () => { for (const each of ctx.agents.list()) each.cancel({ kind: "user" }); };
       for (const each of line) each.stopped = true;
       try {
         ctx.get("goals")?.disarm(main);
         cancel();
         await place.turn;
-        // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：占住它，清到没有谁再交来，不叫醒谁、也不混进他的下一句
-        await atRest(() => main.runMaintenance(async () => {
-          do cancel(); while (await handedBack(ctx, main));
-        }));
+        await atRest(() => {
+          // 不等子代理停完：退出时等不了那么久
+          record();
+          // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：占住它，清到没有谁再交来，不叫醒谁、也不混进他的下一句
+          return main.runMaintenance(async () => {
+            do cancel(); while (await handedBack(ctx, main));
+          });
+        });
       } finally { place.leave(); }
       if (run) end(run, cancelled);
     },
