@@ -22,7 +22,7 @@ struct ReplyNoteStack: View {
         .clipShape(Self.shape).rowContainer(.rect(cornerRadius: Radius.block), flush: true)
         .padding([.horizontal, .top], ComposerMetrics.inset)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(notes.count) 条批注，随下一句发出")
+        .accessibilityLabel("\(notes.count) 条批注，随下一条发送")
     }
 
     private var rows: some View {
@@ -92,7 +92,7 @@ private struct NoteRow: View {
             .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
             .help(revealHint)
             .accessibilityLabel(
-                note.element != nil ? Text("点选的页面元素：\(note.quote)")
+                note.element != nil ? Text("选取的页面元素：\(note.quote)")
                     : note.preview == nil ? Text("批注：\(note.note)，原文：\(ReplyNote.excerpt(note.quote))")
                     : note.note.isEmpty ? Text("引用预览：\(note.quote)") : Text("批注：\(note.note)，预览：\(note.quote)"))
             .accessibilityHint(revealHint)
@@ -107,8 +107,8 @@ private struct NoteRow: View {
     }
 
     private var removeLabel: LocalizedStringResource {
-        if note.element != nil { return "不带这个元素" }
-        return note.preview == nil ? "删掉这条批注" : "不引用这份预览"
+        if note.element != nil { return "移除这个元素" }
+        return note.preview == nil ? "删除这条批注" : "移除这份预览"
     }
 }
 

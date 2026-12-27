@@ -18,7 +18,7 @@ struct SessionPlaceItems: View {
             }
             if let kind = session.agent.known, kind.facts.resume != nil, services.agents.status(kind)?.executable != nil {
                 // 在跑时不给：接着之前要先让 CuePad 托管的那个进程歇下，两个进程不同时写一个会话
-                Button(LocalizedStringResource("在终端里接着", table: "Menu"), icon: .terminal) { workspace.resumeInTerminal(session) }.disabled(session.canStop)
+                Button(LocalizedStringResource("在终端里继续", table: "Menu"), icon: .terminal) { workspace.resumeInTerminal(session) }.disabled(session.canStop)
             }
             Button(LocalizedStringResource("复制工作目录路径", table: "Menu"), icon: .copy) { workspace.copyFolder(of: session) }
         }

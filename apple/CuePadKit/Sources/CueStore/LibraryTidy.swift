@@ -118,11 +118,11 @@ public enum SkillProblem: Codable, Equatable, Sendable, CustomStringConvertible 
 
   public var description: String {
     switch self {
-    case .unreadable: String(localized: "读不出 name 与 description")
-    case .nameMismatch: String(localized: "要和文件夹名一样")
+    case .unreadable: String(localized: "无法读取 name 与 description")
+    case .nameMismatch: String(localized: "必须与文件夹同名")
     case .badName: String(localized: "文件夹名只能用小写字母、数字和连字符，最多 64 个字")
-    case .badDescription: String(localized: "要有，且不超过 1024 个字")
-    case .tooDeep: String(localized: "放得太深（超过 6 层），Codex 读不到")
+    case .badDescription: String(localized: "必填，最多 1024 个字")
+    case .tooDeep: String(localized: "层级太深（超过 6 层），Codex 无法读取")
     }
   }
 }

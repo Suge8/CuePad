@@ -36,7 +36,7 @@ struct CueBarTargets: View {
             .padding(Spacing.hair)
             .background(palette.fill, in: .capsule)
             .animation(Motion.nudge, value: aim)
-            Keycap(text: "⇥").help("按 Tab 换去处")
+            Keycap(text: "⇥").help("按 Tab 切换去向")
             Spacer(minLength: 0)
             if aim != .cue { DestinationMenu(project: project, choose: choose).transition(.opacity) }
         }

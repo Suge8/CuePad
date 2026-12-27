@@ -88,7 +88,7 @@ struct VoiceViewState {
             } else {
                 message = issue.message
             }
-            return .init(id: .request(request.reference), summary: "未能交给 Cue", message: message,
+            return .init(id: .request(request.reference), summary: "未送达 Cue", message: message,
                          recovery: excerpt?.isEmpty == false ? .recover(request.reference) : nil)
         }
         // 在手机上打的那通怎么断的、怎么重打，手机自己说
@@ -150,7 +150,7 @@ extension Workspace {
         Task {
             do {
                 switch try await performVoice(action) {
-                case .recorded: say("请求已记下")
+                case .recorded: say("请求已保存")
                 case .readbackQueued: say("已加入朗读队列")
                 case .rejected(let reason):
                     rejected(reason)
@@ -189,19 +189,19 @@ extension VoiceIssue {
             case .hungUp: "通话已结束"
             case .permissionDenied: "麦克风权限未开启"
             case .audioInterrupted: "音频已中断"
-            case .mediaFailed: "通话的声音连接断了"
-            case .controlFailed: "通话控制连接断了"
+            case .mediaFailed: "通话声音已断开"
+            case .controlFailed: "通话控制已断开"
             case .peerLeft: "Mac 已断开连接"
             case .leaseReplaced: "设备连接已更换"
             case .accountChanged: "账号已更换"
-            case .networkFailed: "网络连接断了"
+            case .networkFailed: "网络已断开"
             case .timedOut: "通话连接超时"
-            case .protocolRejected: "通话协议不兼容，请更新手机和 Mac 上的 CuePad"
-            case .relayCapacity: "通话连接已满，请稍后再试"
+            case .protocolRejected: "版本不兼容，请更新手机和 Mac 上的 CuePad"
+            case .relayCapacity: "通话人数已满，请稍后再试"
             }
         case .codexNotInstalled: "请先在 Mac 上安装 Codex"
         case .signedOut: "请先在 Mac 上登录 Codex"
-        case .codexUnresponsive: "Codex 没响应，看看 Mac 上的提示"
+        case .codexUnresponsive: "Codex 没有响应，请查看 Mac"
         case .cueUnavailable:
             #if os(macOS)
             "Cue 还没启用，启用后才能通话"
@@ -209,17 +209,17 @@ extension VoiceIssue {
             "请先在 Mac 上启用并配置 Cue"
             #endif
         case .macUnavailable: "无法连接 Mac，请确认 Mac 已开机并联网"
-        case .relayUnreachable: "连不上中转服务器，稍后再试"
+        case .relayUnreachable: "无法连接通话服务器，请稍后再试"
         case .relayUnsupported: "当前连接不支持通话，请更新手机和 Mac 上的 CuePad"
         case .busy: "通话正忙，请稍后再试"
-        case .notAllowed(429): "ChatGPT 账号的通话次数到上限了，过一会儿再打"
-        case .notAllowed: "这个 ChatGPT 账号这会儿不能用语音通话：套餐不含，或额度用完了"
-        case .server(let status?) where Self.interfaceChanged(status): "OpenAI 不认这一版 CuePad 的通话请求（\(status)），可能改了接口，等 CuePad 更新"
+        case .notAllowed(429): "ChatGPT 账号的通话次数已达上限，请稍后再试"
+        case .notAllowed: "这个 ChatGPT 账号暂时不能通话：套餐不包含，或额度已用完"
+        case .server(let status?) where Self.interfaceChanged(status): "OpenAI 拒绝了通话请求（\(status)），接口可能有变，请等待 CuePad 更新"
         case .server(let status?): "OpenAI 的通话服务出错（\(status)），稍后再试"
-        case .server(nil): "OpenAI 的通话接口回了 CuePad 读不懂的内容，可能改了接口，等 CuePad 更新"
+        case .server(nil): "无法识别 OpenAI 返回的内容，接口可能有变，请等待 CuePad 更新"
         case .storageUnavailable: "通话记录暂不可用，请检查 Mac 上的资料库"
-        case .speechUnsupported: "这台设备没有你这种语言的系统听写，换用 Codex 的声音"
-        case .speechDownloading: "听写要用的语言包还没下好，联网等一会儿再打"
+        case .speechUnsupported: "这台设备的系统听写不支持你的语言，请改用 Codex 语音"
+        case .speechDownloading: "听写语言包未下载完，请稍后再试"
         }
     }
 
@@ -240,11 +240,11 @@ extension VoiceIssue {
 private extension VoiceCallProjection.Readback {
     var status: String {
         switch self {
-        case .awaitingOrigin: String(localized: "结果来源尚未确认")
-        case .queued: String(localized: "等待提交语音")
-        case .sending: String(localized: "正在提交语音…")
-        case .submitted: String(localized: "已提交语音，朗读尚未确认")
-        case .unconfirmed: String(localized: "朗读尚未确认")
+        case .awaitingOrigin: String(localized: "回复来源未确认")
+        case .queued: String(localized: "等待朗读")
+        case .sending: String(localized: "正在准备朗读…")
+        case .submitted: String(localized: "已发送，朗读未确认")
+        case .unconfirmed: String(localized: "朗读未确认")
         }
     }
 }
@@ -252,10 +252,10 @@ private extension VoiceCallProjection.Readback {
 extension VoiceCommandResult.Rejection {
     var message: LocalizedStringResource {
         switch self {
-        case .originalMissing: "原记录不可用，无法继续此操作"
-        case .alreadyHandled: "原请求已处理，无需再次提交"
-        case .unconfirmed: "原请求的送达尚未确认，不能重复提交"
-        case .sourceMismatch: "原请求来源不匹配，操作未执行"
+        case .originalMissing: "原来的记录已不存在，无法继续"
+        case .alreadyHandled: "这个请求已经处理过"
+        case .unconfirmed: "上次请求未确认，不能重发"
+        case .sourceMismatch: "请求不匹配，未执行"
         case .unavailable: "操作暂不可用，请稍后再试"
         case .failed: "操作失败，请检查 Mac 上的资料库"
         }

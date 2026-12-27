@@ -46,14 +46,14 @@ extension Workspace {
     func rewriteCueLine(_ line: CueMemoryLine, as new: CueMemoryLine) async throws {
         let store = services.store, kept = try await store.cueLine(line.id)?.deletedAt == nil
         let noted = try await store.noteCueLine(new.text, source: .you, pinned: new.pinned, replacing: kept ? [line.id] : [])
-        undoable("改记忆") { try await store.restoreCueLines(kept ? [line.id] : [], forgetting: noted.id) }
+        undoable("编辑记忆") { try await store.restoreCueLines(kept ? [line.id] : [], forgetting: noted.id) }
     }
 
     func forgetMemory(_ id: UUID) {
         let store = services.store
         attempt {
             try await store.forgetCueLine(id)
-            self.say("已忘掉", action: .undo("忘掉记忆") { try await store.restoreCueLines([id]) })
+            self.say("已忘记", action: .undo("忘记记忆") { try await store.restoreCueLines([id]) })
         }
     }
 

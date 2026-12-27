@@ -127,7 +127,7 @@ final class ACPSession {
         if mcp == nil {
             let timer = Task { [weak self] in
                 guard (try? await Task.sleep(for: limit)) != nil, let self, self.mcp == nil else { return }
-                self.settleMCP(.failure(.rejected(String(localized: "CuePad 的 MCP 服务没有及时连上"))))
+                self.settleMCP(.failure(.rejected(String(localized: "CuePad 的工具连接超时"))))
             }
             defer { timer.cancel() }
             let id = UUID()
@@ -261,7 +261,7 @@ final class ACPSession {
         if mine, method == "session/update", let update = params["update"] { updated(update) }
         for signal in dialect.signals(method, params) {
             if case .mcp(let failure) = signal {
-                settleMCP(failure.map { .failure(.rejected(String(localized: "CuePad 的 MCP 服务连不上：\($0)"))) } ?? .success(()))
+                settleMCP(failure.map { .failure(.rejected(String(localized: "无法连接 CuePad 的工具：\($0)"))) } ?? .success(()))
             } else if mine {
                 apply(signal)
             }

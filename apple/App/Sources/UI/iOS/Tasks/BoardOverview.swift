@@ -193,7 +193,7 @@ private struct BoardTile: View {
     @Environment(\.boardMoves) private var moves
 
     var body: some View {
-        let count = board.count(column), title = column == .done ? String(localized: "今天做完") : column.title
+        let count = board.count(column), title = column == .done ? String(localized: "今天完成") : column.title
         Button { workspace.push(.lane(column)) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
                 Text(count, format: .number).counting(count).font(Typography.quotaNumber)
@@ -224,7 +224,7 @@ private extension TaskBoard.Column {
         case .waiting: String(localized: "件等你")
         case .advancing: String(localized: "件进行中")
         case .todo: String(localized: "件待办")
-        case .done: String(localized: "件今天做完")
+        case .done: String(localized: "件今天完成")
         }
     }
 }

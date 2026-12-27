@@ -63,7 +63,7 @@ private struct TripMark: View {
                 #endif
                 .fixedSize()
                 .contentShape(.rect.inset(by: -14))
-                .accessibilityLabel("没能送达")
+                .accessibilityLabel("未送达")
                 .accessibilityValue(undelivered.reason)
             }
         }

@@ -17,7 +17,7 @@ struct CueNoteLog: View {
             if settled, folds.count > 1 {
                 Fold(open: $unfolded, press: .row) {
                     CueNoteRow(time: folds.last?.last.date, rail: Rail(above: stamp != nil, below: unfolded)) {
-                        Text(verbatim: "\(folds.count)").emphasis(.bold).accessibilityLabel(Text("\(folds.count) 条动静"))
+                        Text(verbatim: "\(folds.count)").emphasis(.bold).accessibilityLabel(Text("\(folds.count) 条更新"))
                     } title: {
                         HStack(spacing: Spacing.tight) {
                             Text(Self.names(folds).formatted(.list(type: .and)))
@@ -155,20 +155,20 @@ private struct CueNoteLine: View {
 
     private static func outcome(_ touch: CueActivity.Touch) -> String {
         switch touch.kind {
-        case .done: String(localized: "做完了")
-        case .talk: String(localized: "让它继续")
+        case .done: String(localized: "已完成")
+        case .talk: String(localized: "已让它继续")
         default: touch.verb ?? touch.name
         }
     }
 
     private static func event(_ kind: CueChange.Kind) -> String {
         switch kind {
-        case .settled: String(localized: "停下了")
-        case .waitingForUser: String(localized: "在等回答")
-        case .failed: String(localized: "出错了")
-        case .undelivered: String(localized: "话没送到")
-        case .done: String(localized: "做完了")
-        case .stalled: String(localized: "子代理卡住了")
+        case .settled: String(localized: "已停止")
+        case .waitingForUser: String(localized: "等待回答")
+        case .failed: String(localized: "出错")
+        case .undelivered: String(localized: "消息未送达")
+        case .done: String(localized: "已完成")
+        case .stalled: String(localized: "子代理无响应")
         }
     }
 }

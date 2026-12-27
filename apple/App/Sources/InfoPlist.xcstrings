@@ -14,7 +14,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad 用相机拍照，把照片记进灵感或任务。"
+            "value" : "用于拍照，并添加到灵感或任务。"
           }
         }
       }
@@ -32,7 +32,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+            "value" : "CuePad 里的 Agent 需要读写这里的文件。"
           }
         }
       }
@@ -50,7 +50,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+            "value" : "CuePad 里的 Agent 需要读写这里的文件。"
           }
         }
       }
@@ -68,7 +68,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+            "value" : "CuePad 里的 Agent 需要读写这里的文件。"
           }
         }
       }
@@ -86,7 +86,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在同一个网络里看你 Mac 上的网页预览。"
+            "value" : "用于显示你 Mac 上的网页预览。"
           }
         }
       }
@@ -104,7 +104,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和 Cue 通话时，CuePad 要听你说话。"
+            "value" : "用于和 Cue 语音通话。"
           }
         }
       }
@@ -122,7 +122,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+            "value" : "CuePad 里的 Agent 需要读写这里的文件。"
           }
         }
       }
@@ -140,7 +140,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 CuePad 里跑的 Agent 要读写这里的文件。"
+            "value" : "CuePad 里的 Agent 需要读写这里的文件。"
           }
         }
       }

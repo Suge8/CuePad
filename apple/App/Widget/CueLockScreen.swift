@@ -34,7 +34,7 @@ struct Poster {
             head = .count(now.tally.moving)
             step = switch now.cue {
             case .working(let woke, let doing, _): doing ?? woke ?? CueNow.thinking
-            case .hearing: String(localized: "你的话在路上")
+            case .hearing: String(localized: "消息发送中")
             case .away(let reason, _): reason
             case .idle: nil
             }
@@ -52,7 +52,7 @@ struct Poster {
     private static func quietLine(_ now: CueNow) -> String {
         switch now.cue {
         case .away(let reason, _): reason
-        case .hearing: String(localized: "你的话在路上")
+        case .hearing: String(localized: "消息发送中")
         case .working(let woke, let doing, _): doing ?? woke ?? CueNow.thinking
         case .idle:
             if now.unconfirmed {
@@ -60,7 +60,7 @@ struct Poster {
             } else if let counts = Dotted(now.counts.map(\.words)).nonEmpty {
                 counts.visible
             } else {
-                now.elsewhere ?? String(localized: "手上没有事")
+                now.elsewhere ?? String(localized: "空闲")
             }
         }
     }

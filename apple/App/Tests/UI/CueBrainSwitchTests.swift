@@ -46,7 +46,7 @@ struct CueBrainSwitchTests {
 
         #expect(try await rig.store.cueProfile()?.model == "fake/fake-model-2")
         #expect(rig.model.requests.last?.model == "fake-model-2", "\(rig.model.requests)")
-        #expect(try await rig.count("没换成") == 0)
+        #expect(try await rig.count(" 失败：") == 0)
         await rig.stop()
     }
 
@@ -58,18 +58,18 @@ struct CueBrainSwitchTests {
 
         try await rig.services.updateCue { $0.model = "fake/no-such-model" }
         try await eventually("换了大脑") { rig.brainPIDs.count == 1 && rig.brainPIDs.first != worked }
-        #expect(try await rig.count("没换成") == 0)
+        #expect(try await rig.count(" 失败：") == 0)
         #expect(try await rig.store.cueProfile()?.model == "fake/no-such-model")
 
         let asked = try await rig.store.addCueMessage(.you, text: "暗号是什么？").id
-        let reverted = try await rig.message(.cue, containing: "没换成 fake/no-such-model")
+        let reverted = try await rig.message(.cue, containing: "更换 fake/no-such-model 失败")
         #expect(reverted.text.contains("does not exist") && reverted.text.contains("改回 fake/fake-model-2"), "\(reverted.text)")
         #expect(try await rig.store.cueProfile()?.model == "fake/fake-model-2")
         try await eventually("这句换回模型后答了") {
             try await rig.store.cueMessages().contains { $0.author == .known(.cue) && $0.text.contains("暗号是 PAPAYA") && $0.answeredRequests?.contains(asked) == true }
         }
         #expect(rig.model.requests.last?.model == "fake-model-2", "\(rig.model.requests)")
-        #expect(try await rig.count("没换成") == 1)
+        #expect(try await rig.count(" 失败：") == 1)
         await rig.stop()
     }
 
@@ -83,7 +83,7 @@ struct CueBrainSwitchTests {
         try await eventually("重起了大脑") { rig.brainPIDs.count == 1 && rig.brainPIDs.first != first }
         #expect(try await rig.store.cueProfile()?.model == "fake/no-such-model")
         let asked = try await rig.store.addCueMessage(.you, text: "在吗").id
-        let reverted = try await rig.message(.cue, containing: "没换成 fake/no-such-model")
+        let reverted = try await rig.message(.cue, containing: "更换 fake/no-such-model 失败")
         #expect(reverted.text.contains("改回默认模型"), "\(reverted.text)")
         try await eventually("这句换回模型后答了") {
             try await rig.store.cueMessages().contains { $0.text.contains("收到：在吗") && $0.answeredRequests?.contains(asked) == true }

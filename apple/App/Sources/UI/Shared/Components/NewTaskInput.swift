@@ -17,7 +17,7 @@ struct NewTaskInput: View {
             submit: add,
             header: {
                 HStack(spacing: Spacing.item) {
-                    DestinationMenu(project: target, lead: Text("记到")) { project = $0 }
+                    DestinationMenu(project: target, lead: Text("存到")) { project = $0 }
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Spacing.group).padding(.top, Spacing.item)

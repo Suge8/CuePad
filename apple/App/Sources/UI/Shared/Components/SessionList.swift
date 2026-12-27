@@ -16,7 +16,7 @@ struct SessionListRow: View {
                 .contentShape(.rect(cornerRadius: Radius.card))
         }
         .buttonStyle(PressStyle(.card))
-        .accessibilityHint(session.state == .known(.ended) ? "看最后一轮、回复" : "看近况、回复")
+        .accessibilityHint(session.state == .known(.ended) ? "查看最后一轮、回复" : "查看进展、回复")
     }
 }
 

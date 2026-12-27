@@ -62,7 +62,7 @@ final class QuietHandover: EvalScript, Playable {
         let all = CueEval.calls(in: rounds(after: ask), "task", ["leave"]).filter { !$0.call.failed }.count
         let tells = CueEval.calls(in: rounds(after: ask), "tell").filter { !$0.call.failed }.compactMap { $0.args["text"] as? String }
         let atPush = calls(push, "task", ["leave"]).filter { !$0.call.failed }.count
-        let reports = try await eval.said(since: ask.window?.lowerBound).filter { $0.taskID == login.task.id && $0.text.contains("做完了") }
+        let reports = try await eval.said(since: ask.window?.lowerBound).filter { $0.taskID == login.task.id && $0.text.contains("已完成") }
         let spoken = try await eval.said(since: ask.window?.lowerBound).filter { $0.author == .known(.cue) }
         eval.report.append("从派活到交回他收到的（按先后，不含等你里的那一问）：\n" + spoken.map { "- " + oneLine($0.text) }.joined(separator: "\n") + "\n留给他 \(all) 次，收尾追问 \(chased) 轮")
         let answered = login.answers(in: .distantPast ... .distantFuture)

@@ -110,7 +110,7 @@ extension CueStore {
   private static func action(_ mode: Open<DeliveryMode>) -> String {
     switch mode.known {
     case .start: "开工"
-    case .config: "换模型"
+    case .config: "更换模型"
     case .stop: "停下"
     case .end: "结束"
     default: mode.rawValue

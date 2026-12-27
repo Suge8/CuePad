@@ -180,8 +180,8 @@ enum PermissionWording {
     static func question(_ agent: AgentKind, _ action: String, _ details: [String?], promptID: String?, allows: Allows = .once) -> Question {
         var lines = [String(localized: "允许 \(agent.name) \(action)？")]
         if case .alwaysOnly(let said) = allows {
-            lines.append(String(localized: "\(agent.name) 没给“只允许这一次”：选“总是允许”，它以后不再问"))
-            if let said, !said.isEmpty { lines.append(String(localized: "\(agent.name) 对这一项的说法：“\(said)”")) }
+            lines.append(String(localized: "\(agent.name) 不支持“只允许这一次”。选“总是允许”后不再询问"))
+            if let said, !said.isEmpty { lines.append(String(localized: "\(agent.name) 的说明：“\(said)”")) }
         }
         let text = (lines + details.compactMap { $0 }).reduce(into: [String]()) { lines, line in
             if !line.isEmpty, !lines.contains(line) { lines.append(line) }

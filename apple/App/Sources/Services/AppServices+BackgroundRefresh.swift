@@ -22,7 +22,7 @@ extension AppServices {
         do {
             try await snapshots.writeSnapshots()
         } catch {
-            reportIssue(StartupIssue(String(localized: "小组件没能更新"), error))
+            reportIssue(StartupIssue(String(localized: "小组件更新失败"), error))
             return .failed
         }
         return result

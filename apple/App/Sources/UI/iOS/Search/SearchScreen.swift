@@ -194,7 +194,7 @@ private struct ActiveFilters: View {
             .chip(on: true)
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("撤掉条件：\(title)")
+        .accessibilityLabel("移除条件：\(title)")
     }
 }
 #endif

@@ -233,7 +233,7 @@ extension AppServices {
     func startActivityPushes() {
         guard let relay else { return }
         let publisher = ActivityPublisher(host: Self.relayHost) { try await relay.signingCredentials().authorizeActivity($0) }
-        follow(stopping: { String(localized: "手机上的灵动岛不再跟着更新") }) { try await publisher.run(self) }
+        follow(stopping: { String(localized: "手机上的灵动岛已停止更新") }) { try await publisher.run(self) }
     }
 }
 #endif

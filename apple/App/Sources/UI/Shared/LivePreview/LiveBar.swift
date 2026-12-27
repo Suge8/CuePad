@@ -12,7 +12,7 @@ struct LiveBar: View {
         HStack(spacing: Spacing.hair) {
             if !narrow {
                 let filling = workspace.liveFill != nil
-                tool(filling ? "放回右半" : "放大", icon: filling ? .shrink : .enlarge) { workspace.toggleLiveFill() }
+                tool(filling ? "恢复到右侧" : "放大", icon: filling ? .shrink : .enlarge) { workspace.toggleLiveFill() }
             }
             if narrow {
                 tool("收起预览", icon: .close) { workspace.toggleLivePreview() }
@@ -30,11 +30,11 @@ struct LiveBar: View {
             }
             .keyboardShortcut("r", modifiers: .command)
             LiveAddressField(preview: preview)
-            tool(preview.picking ? "退出点选" : "点选页面元素", icon: .pickElement, on: preview.picking) { workspace.pickElement() }
+            tool(preview.picking ? "退出选取" : "选取页面元素", icon: .pickElement, on: preview.picking) { workspace.pickElement() }
                 .keyboardShortcut(preview.picking ? .cancelAction : nil)
                 .disabled(preview.phase != .live)
             #if os(macOS)
-            tool(preview.viewport == .phone ? "铺满" : "手机宽度", icon: .phoneWidth, on: preview.viewport == .phone) {
+            tool(preview.viewport == .phone ? "铺满宽度" : "手机宽度", icon: .phoneWidth, on: preview.viewport == .phone) {
                 withAnimation(Motion.travel) { preview.viewport = preview.viewport == .phone ? .fill : .phone }
             }
             tool("在浏览器里打开", icon: .external) { LivePreview.openOutside(preview.shownAddress) }
@@ -104,7 +104,7 @@ private struct LiveAddressField: View {
                         .pressFace(.capsule)
                 }
                 .buttonStyle(PressStyle(.control))
-                .help("改地址")
+                .help("编辑地址")
                 .accessibilityLabel(Text("地址"))
                 .accessibilityValue(Text(verbatim: shown))
             }

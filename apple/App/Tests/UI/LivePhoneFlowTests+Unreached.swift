@@ -32,7 +32,7 @@ extension LivePhoneFlowTests {
             try await eventually("这一问没发出去") { app.services.liveRemote.unreached("live") != nil }
             await quietPeriod(.milliseconds(300))
             #expect(preview.link?.trouble == .asking, "第一次连接还没出结果，不说连不上中转")
-            #expect(says(preview) == "正在连 Mac")
+            #expect(says(preview) == "正在连接 Mac")
 
             mac.connected = true
             try await reconnects(preview, mac)
@@ -46,7 +46,7 @@ extension LivePhoneFlowTests {
             (mac.connected, mac.isDown) = (false, true)
             let open = shown(preview, in: workspace)
             try await eventually("说连不上中转服务器") { preview.link?.trouble == .relayDown }
-            #expect(says(preview) == "连不上中转服务器，稍后再试")
+            #expect(says(preview) == "无法连接通话服务器，请稍后再试")
 
             (mac.connected, mac.isDown) = (true, false)
             try await reconnects(preview, mac)
@@ -76,7 +76,7 @@ extension LivePhoneFlowTests {
             app.sync.emit(SyncState(status: .noAccount, issues: []))
             let open = shown(preview, in: workspace)
             try await eventually("说这台的 iCloud 不可用") { preview.link?.trouble == .noICloud }
-            #expect(says(preview) == "这台设备的 iCloud 不可用，连不上 Mac")
+            #expect(says(preview) == "iCloud 不可用，无法连接 Mac")
 
             app.sync.emit(SyncState(status: .idle, issues: []))
             try await eventually("登上后中转去取密钥，说正在连 Mac") { preview.link?.trouble == .asking }
@@ -96,7 +96,7 @@ extension LivePhoneFlowTests {
             let open = shown(preview, in: workspace)
             try await eventually("说连不上中转服务器") { preview.link?.trouble == .relayDown }
             await quietPeriod(.milliseconds(300))
-            #expect(says(preview) == "连不上中转服务器，稍后再试")
+            #expect(says(preview) == "无法连接通话服务器，请稍后再试")
 
             (mac.connected, mac.isDown) = (true, false)
             try await reconnects(preview, mac)
@@ -113,7 +113,7 @@ extension LivePhoneFlowTests {
             app.services.online = false
             let open = shown(preview, in: workspace)
             try await eventually("说这台没联网") { preview.link?.trouble == .noNetwork }
-            #expect(says(preview) == "这台设备没联网，连不上 Mac")
+            #expect(says(preview) == "未联网，无法连接 Mac")
 
             app.services.online = true
             try await eventually("网回来，回到正在连 Mac") { preview.link?.trouble == .asking }
@@ -132,7 +132,7 @@ extension LivePhoneFlowTests {
             app.sync.emit(SyncState(status: .accountUnavailable, issues: []))
             let open = shown(preview, in: workspace)
             try await eventually("说这台的 iCloud 不可用") { preview.link?.trouble == .noICloud }
-            #expect(says(preview) == "这台设备的 iCloud 不可用，连不上 Mac")
+            #expect(says(preview) == "iCloud 不可用，无法连接 Mac")
 
             app.sync.emit(SyncState(status: .idle, issues: []))
             try await eventually("好了之后说正在连 Mac") { preview.link?.trouble == .asking }
@@ -149,7 +149,7 @@ extension LivePhoneFlowTests {
             app.services.liveSignaling = nil
             let open = shown(preview, in: workspace)
             try await eventually("说连不上中转服务器") { preview.link?.trouble == .relayDown }
-            #expect(says(preview) == "连不上中转服务器，稍后再试")
+            #expect(says(preview) == "无法连接通话服务器，请稍后再试")
 
             app.services.liveSignaling = mac
             try await reconnects(preview, mac)

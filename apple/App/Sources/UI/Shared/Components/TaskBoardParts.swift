@@ -120,7 +120,7 @@ struct BoardColumn: View {
             if board.count(.waiting) == 0 { empty("没有等你的事") }
         case .done:
             ForEach(board.done) { card($0) }
-            if board.done.isEmpty && board.earlierCount == 0 { empty("今天还没做完的") }
+            if board.done.isEmpty && board.earlierCount == 0 { empty("今日暂无") }
             if board.earlierCount > 0 {
                 if earlier.wrappedValue { earlierToggle } else { BoardPile(count: board.earlierCount, action: toggleEarlier) }
             }

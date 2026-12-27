@@ -70,10 +70,10 @@ extension UpgradePreparationTests {
         clock.advance(.seconds(due.timeIntervalSince(clock.now) + 1))
         let failed = try await eventually(store, { try $0.deliveryRequest(request.id) }) { $0?.status == .known(.failed) }
         let shown = Said.request(try #require(failed)).trip(at: app.services.speech)
-        #expect(shown == .failed(.reported("到期仍未派发，没有发出，可以重发")))
+        #expect(shown == .failed(.reported("超时没有发送，可以重发")))
         let laterFailure = try await store.outcome(of: later)
         #expect(laterFailure.status == .known(.failed))
-        #expect(Said.request(laterFailure).trip(at: app.services.speech) == .failed(.reported("到期仍未派发，没有发出，可以重发")))
+        #expect(Said.request(laterFailure).trip(at: app.services.speech) == .failed(.reported("超时没有发送，可以重发")))
         #expect(ready.messages.isEmpty)
         await app.services.executor.beginStop()()
     }

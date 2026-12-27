@@ -58,7 +58,7 @@ struct EmptyState<Action: View>: View {
             }
             .font(Typography.emptyTitle)
             .foregroundStyle(palette.ink)
-            if let message = syncing ? "别的设备上的内容到了就会出现在这里" : message {
+            if let message = syncing ? "其他设备上的内容会陆续出现" : message {
                 PhraseLines(text: String(localized: message)).font(Typography.secondary)
                     .foregroundStyle(palette.ink2)
             }
@@ -191,6 +191,6 @@ extension EmptyState where Action == EmptyView {
     }
 
     static func noMatch(_ query: String) -> Self {
-        EmptyState(mascot: .search, title: query.isEmpty ? "没有符合条件的结果" : "没有找到“\(query)”", message: "换个词或条件试试")
+        EmptyState(mascot: .search, title: query.isEmpty ? "没有符合条件的结果" : "没有找到“\(query)”", message: "请换个关键词或条件")
     }
 }

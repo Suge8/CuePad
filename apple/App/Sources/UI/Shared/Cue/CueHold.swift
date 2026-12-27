@@ -57,7 +57,7 @@ struct CueHold: View {
             .scrollBounceBehavior(.always)
             .scrollIndicators(.never)
             .overlay(alignment: .bottomTrailing) {
-                ChatStepButton(step: .previous, label: workspace.cue.unread > 0 ? "看对话，有新消息" : "看对话", dot: workspace.cue.unread > 0, action: above.go)
+                ChatStepButton(step: .previous, label: workspace.cue.unread > 0 ? "查看对话，有新消息" : "查看对话", dot: workspace.cue.unread > 0, action: above.go)
                     .chatSteps(bottom: replyInset)
             }
             .onChatStep(at: .cue) { if $0 == .previous { above.go() } }

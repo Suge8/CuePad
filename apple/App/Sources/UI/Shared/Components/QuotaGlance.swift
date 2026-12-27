@@ -49,7 +49,7 @@ struct QuotaGlance: View {
         }
         .layoutPriority(1)
         .accessibilityExpanded(open)
-        .accessibilityHint(open ? "收起" : quotas.isEmpty ? "看怎么才会有额度" : "看每个窗口还剩多少、几时重置")
+        .accessibilityHint(open ? "收起" : quotas.isEmpty ? "查看额度说明" : "查看剩余额度与重置时间")
     }
 
     /// 放不下时留最紧的几家，次序照旧：先让出去的是宽裕的

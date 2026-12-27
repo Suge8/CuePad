@@ -75,9 +75,9 @@ struct CueComposer: View {
         if inCall || aim == .cue && cue.canHear {
             let act = act
             MenuButton(
-                sections: act == .send ? [ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("只记下（记成灵感）", table: "Menu"), image: .icon(.write), choose: note)])] : [],
+                sections: act == .send ? [ChoiceMenu.Section(choices: [ChoiceMenu.Choice(title: LocalizedStringResource("只存为灵感", table: "Menu"), image: .icon(.write), choose: note)])] : [],
                 primary: act.isCall ? call : act.endsCall ? hangUp : send, press: .button,
-                accessibilityLabel: act.label, hint: act == .send ? "长按只记下" : nil
+                accessibilityLabel: act.label, hint: act == .send ? "长按存为灵感" : nil
             ) {
                 SendGlyph(act.glyph)
             }
@@ -85,12 +85,12 @@ struct CueComposer: View {
             .relayLaunch(launch, color: palette.signature)
             .fixedSize()
             #if os(macOS)
-            .help(act.isCall ? Text(workspace.voiceStartBlock?.message ?? "和 Cue 通话") : Text("发送（\(ReplyShortcut.send.symbols)）；按住只记下"))
+            .help(act.isCall ? Text(workspace.voiceStartBlock?.message ?? "和 Cue 通话") : Text("发送（\(ReplyShortcut.send.symbols)），按住存为灵感"))
             #endif
         } else {
             Button(action: send) { SendGlyph(.save(enabled: true)) }
                 .buttonStyle(PressStyle(.button))
-                .accessibilityLabel(aim == .task ? "添加任务" : "记下")
+                .accessibilityLabel(aim == .task ? "添加任务" : "保存")
         }
     }
 
@@ -157,8 +157,8 @@ struct CueComposer: View {
 
     private var name: LocalizedStringResource {
         switch aim {
-        case .cue: workspace.cue.canHear ? "对 \(workspace.cue.name) 说" : "记下灵感"
-        case .idea: "记下灵感"
+        case .cue: workspace.cue.canHear ? "对 \(workspace.cue.name) 说" : "存为灵感"
+        case .idea: "存为灵感"
         case .task: "添加任务"
         }
     }

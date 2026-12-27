@@ -42,7 +42,7 @@ enum CueGuide: Equatable {
     func lines(name: String, intro: Bool) -> [Line] {
         let said = said
         if intro { return [Line(text: String(localized: "嗨，我是 \(name)。"))] + said }
-        if case .enable(let host) = self, host?.usable != false { return [Line(text: String(localized: "启用我，接着干活。"))] }
+        if case .enable(let host) = self, host?.usable != false { return [Line(text: String(localized: "启用我，继续工作。"))] }
         return said.suffix(1)
     }
 
@@ -53,23 +53,23 @@ enum CueGuide: Equatable {
         case .waiting(let why):
             [Line(text: why, busy: true)]
         case .enable(let host?) where host.isHere && !host.usable:
-            [Line(text: String(localized: "我借 Agent 的手干活。")), Line(text: String(localized: "先在这台 Mac 上接一个吧。"))]
+            [Line(text: String(localized: "我通过 Agent 完成工作。")), Line(text: String(localized: "先在这台 Mac 上接入一个吧。"))]
         case .enable(let host?):
             #if os(iOS)
-            [Line(text: String(localized: "「\(host.name)」上接好了 \(host.note)。")), Line(text: String(localized: "让我在那儿开工？要你拿主意时，我发通知找你。"))]
+            [Line(text: String(localized: "「\(host.name)」已接入 \(host.note)。")), Line(text: String(localized: "要我在那里开始吗？需要你决定时，我会通知你。"))]
             #else
-            [Line(text: host.isHere ? String(localized: "说一件想做的事，我来开工；要你拿主意时，我再找你。") : String(localized: "让我在「\(host.name)」上开工？"))]
+            [Line(text: host.isHere ? String(localized: "告诉我想做什么，我来做；需要你决定时再找你。") : String(localized: "要我在「\(host.name)」上开始吗？"))]
             #endif
         case .enable(nil):
-            [Line(text: String(localized: "你有好几台 Mac，挑一台让我开工。"))]
+            [Line(text: String(localized: "你有多台 Mac，请选一台让我运行。"))]
         #if os(iOS)
         case .offline(let status):
-            [Line(text: String(localized: "我住在你的 Mac 上，靠 iCloud 跟手机碰头。")), Line(text: SyncSummary(status).title, detail: SyncSummary(status).detail)]
+            [Line(text: String(localized: "我在你的 Mac 上运行，通过 iCloud 连接你的设备。")), Line(text: SyncSummary(status).title, detail: SyncSummary(status).detail)]
         case .install:
-            [Line(text: String(localized: "我住在你的 Mac 上，替你看着 Agent 干活。")), Line(text: String(localized: "在 Mac 上装好 CuePad、登同一个 iCloud，我就来了。"))]
+            [Line(text: String(localized: "我在你的 Mac 上运行，替你照看 Agent。")), Line(text: String(localized: "在 Mac 上安装 CuePad，登录同一个 iCloud，就能找到我。"))]
         case .agents(let mac):
-            [Line(text: String(localized: "找到你的「\(mac)」了，但它上面还没有我能用的 Agent。")),
-             Line(text: String(localized: "在那台 Mac 的 CuePad 里装好并登录一个 Agent，比如 Claude Code 或 Codex。"))]
+            [Line(text: String(localized: "找到了「\(mac)」，但上面还没有可用的 Agent。")),
+             Line(text: String(localized: "在那台 Mac 的 CuePad 里安装并登录一个 Agent，比如 Claude Code 或 Codex。"))]
         #endif
         }
     }

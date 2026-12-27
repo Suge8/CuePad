@@ -78,7 +78,7 @@ struct SessionLifecycleTests {
         try await app.services.executor.start()
         for said in queued {
             let result = try await store.outcome(of: said)
-            #expect(result.status == .known(.failed) && result.failure?.contains("没换成选好的模型设置") == true, "\(String(describing: result.failure))")
+            #expect(result.status == .known(.failed) && result.failure?.contains("更换模型设置失败") == true, "\(String(describing: result.failure))")
         }
         let left = try #require(try await store.sessionState("atlas"))
         #expect(app.bridge.sessions.isEmpty && left.state == .known(.ended) && left.model?.key == luna)

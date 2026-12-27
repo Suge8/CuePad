@@ -191,7 +191,7 @@ struct CueEnableTests {
         await #expect {
             try await app.services.enableCue(on: TestApp.hostID, moving: false)
         } throws: {
-            $0.localizedDescription == "没有能当 Cue 的 Agent：Pi 没装 · Claude Code 没装 · Codex 没装 · OpenCode 没装 · Grok Build 没装 · DeepSeek Harness 没装"
+            $0.localizedDescription == "没有可运行 Cue 的 Agent：Pi 未安装 · Claude Code 未安装 · Codex 未安装 · OpenCode 未安装 · Grok Build 未安装 · DeepSeek Harness 未安装"
         }
         #expect(try await app.services.store.cueProfile()?.enabledAt == nil)
     }

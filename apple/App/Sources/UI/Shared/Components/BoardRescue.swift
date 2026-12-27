@@ -10,9 +10,9 @@ struct BoardRescue: View {
     var body: some View {
         Group {
             switch SessionRescue.of(session) {
-            case .usage(let url): Link(destination: url) { face { Text("管理用量").font(Typography.label).padding(.horizontal, Spacing.group) } }
+            case .usage(let url): Link(destination: url) { face { Text("管理额度").font(Typography.label).padding(.horizontal, Spacing.group) } }
             case .retry: Button { workspace.retry(session) } label: { face { RescueDisc.glyph(.retry, "重试") } }
-            case .compact: Button { workspace.compact(SessionAddress(session)) } label: { face { RescueDisc.glyph(.compacting, "现在压缩") } }
+            case .compact: Button { workspace.compact(SessionAddress(session)) } label: { face { RescueDisc.glyph(.compacting, "立即压缩") } }
             case nil: EmptyView()
             }
         }

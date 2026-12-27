@@ -26,7 +26,9 @@ TODO = f"{APPLE}/.derived/strings-todo.json"
 APP_TARGETS = ("CuePad", "CuePadWidget", "CuePadShare", "CuePadNotify")  # 测试目标与命令行工具的字不上界面
 # 界面上不用的词 → 改成什么
 BANNED = {"可不填": "占位字不写这三个字，能不能空着由提交钮亮不亮说", "在跑": "正在干活写“工作中”，没休眠的会话写“开着”",
-          "推进中": "看板的列与任务的状态写“进行中”，“推进”只是交给 Cue 的一档", "结束会话": "让会话歇下写“休眠”", "活预览": "写“预览”"}
+          "推进中": "看板的列与任务的状态写“进行中”，“推进”只是交给 Cue 的一档", "结束会话": "让会话歇下写“休眠”", "活预览": "写“预览”",
+          "大脑": "代码里的叫法，界面写“模型”", "会话条": "代码里的叫法，界面写“侧栏”", "派发": "代码里的叫法，界面写“发送”",
+          "观测": "代码里的叫法，界面写“更新”，没有数时写“暂无数据”"}
 HAN = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
 SPEC = re.compile(r"%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXoOfeEgGcCsSpaA%])")
 def intermediates(config):
@@ -72,6 +74,12 @@ def english(entry):
     if "stringUnit" in en:
         return [en["stringUnit"]["value"]] if en["stringUnit"]["state"] == "translated" else []
     return [v["stringUnit"]["value"] for v in en.get("variations", {}).get("plural", {}).values()]
+
+
+def retired(entry):
+    """代码里已经没有、但库里或旧版 Mac 还会写来的句子（ShownText 存的是键）：原来那条不动，只标 extractionState manual，sync 就不删。
+    删掉了，英文界面的旧消息露出中文；中文界面照旧，键就是原文。"""
+    return entry.get("extractionState") == "manual"
 
 
 def problems(key, entry):
@@ -132,8 +140,11 @@ def sync():
     for table in CATALOGS:
         catalog = load(table)
         strings = catalog["strings"]
-        for key in [k for k, e in strings.items() if e.get("extractionState") == "stale"]:
+        gone = [k for k, e in strings.items() if e.get("extractionState") == "stale"]
+        for key in gone:
             del strings[key]
+        if gone:
+            print("代码里没有了，删掉：" + "".join(f"「{k}」" for k in gone) + "。其中是 ShownText 的要留（见 retired）")
         for key, entry in strings.items():
             keep_source(key, entry)
             if not HAN.search(key) and not english(entry):
@@ -219,7 +230,8 @@ def check():
            for _, d in stringsdata(["Debug-iphonesimulator"]) for t, strings in d["tables"].items() for s in strings
            if s["key"] not in catalogs.get(t, {})]
     bad += [f"「{k}」{why}" for c in catalogs.values() for k, e in c.items() if (why := problems(k, e))]
-    bad += [f"「{k}」写了{word}：{fix}" for k in catalogs["Localizable"] for word, fix in BANNED.items() if word in k]
+    bad += [f"「{k}」写了{word}：{fix}" for t in ("Localizable", "Menu") for k, e in catalogs[t].items() if not retired(e)
+            for word, fix in BANNED.items() if word in k]
     bad += [f"「{k}」的英文菜单项“{v}”里 {'、'.join(low)} 要大写：菜单项用标题式（系统插进同一张菜单的项是标题式），句中只有冠词、连词、短介词小写"
             for k, e in catalogs["Menu"].items() for v in english(e) if (low := lowercased(v))]
     bad = sorted(set(bad))

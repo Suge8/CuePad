@@ -60,12 +60,12 @@ struct SetupPanel: View {
                 .scaleEffect(shown || Motion.reduced ? 1 : 0.9)
                 .opacity(shown ? 1 : 0)
                 .accessibilityHidden(true)
-            Text(tidying != nil ? "把技能与规则收到一处" : setupCue == .none ? "接入 Agent" : "启用 \(cueName)")
+            Text(tidying != nil ? "统一管理技能与规则" : setupCue == .none ? "接入 Agent" : "启用 \(cueName)")
                 .font(Typography.heading).foregroundStyle(palette.ink)
             if tidying == nil, !done {
                 Text(verbatim: setupCue == .none
                     ? AgentLine.connecting
-                    : String(localized: "CuePad 不带模型：\(cueName) 和你的任务都借这台 Mac 上一家能用的 Agent 来做。"))
+                    : String(localized: "CuePad 不自带模型，\(cueName) 与任务都使用这台 Mac 上的 Agent。"))
                     .font(Typography.secondary).foregroundStyle(palette.ink2)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
@@ -83,7 +83,7 @@ struct SetupPanel: View {
             } else {
                 Fold(open: $showsOthers, press: .row) {
                     HStack(spacing: Spacing.item) {
-                        Text("装别的 Agent").font(Typography.secondary).foregroundStyle(palette.ink2)
+                        Text("安装其他 Agent").font(Typography.secondary).foregroundStyle(palette.ink2)
                         DisclosureChevron(open: showsOthers)
                     }
                     .padding(.horizontal, Spacing.tight).padding(.vertical, Spacing.item)
@@ -168,7 +168,7 @@ struct SetupPanel: View {
 
     private var folder: String? {
         guard let home = workspace.catalog?.project(Project.defaultID), workspace.catalog?.directories[home.id] == nil else { return nil }
-        return String(localized: "任务在 \(workspace.pendingFolder(of: home)) 里做")
+        return String(localized: "任务文件夹：\(workspace.pendingFolder(of: home))")
     }
 
     private func check(_ name: String, isOn: Binding<Bool>) -> some View {
@@ -178,7 +178,7 @@ struct SetupPanel: View {
     @ViewBuilder private var footer: some View {
         if let tidying {
             HStack(alignment: .center, spacing: Spacing.group) {
-                Text(verbatim: String(localized: "做完能撤销；原来的那些进废纸篓")).font(Typography.meta).foregroundStyle(palette.ink3)
+                Text(verbatim: String(localized: "可以撤销，原文件在废纸篓")).font(Typography.meta).foregroundStyle(palette.ink3)
                 Spacer(minLength: Spacing.item)
                 Button("跳过") { close() }
                     .buttonStyle(ControlButtonStyle(kind: .secondary))
@@ -190,7 +190,7 @@ struct SetupPanel: View {
                         close()
                     }
                 } label: {
-                    TidyLabel(title: "一键整理", working: tidyingNow)
+                    TidyLabel(title: "整理", working: tidyingNow)
                 }
                 .buttonStyle(ControlButtonStyle(kind: .primary))
                 .keyboardShortcut(.defaultAction)
@@ -204,7 +204,7 @@ struct SetupPanel: View {
         } else {
             HStack(spacing: Spacing.group) {
                 Spacer(minLength: 0)
-                Button("以后再说") { close() }
+                Button("稍后") { close() }
                     .buttonStyle(ControlButtonStyle(kind: .secondary))
                     .keyboardShortcut(.cancelAction)
                 if hasChoices {

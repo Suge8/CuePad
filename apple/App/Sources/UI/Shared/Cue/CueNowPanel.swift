@@ -103,7 +103,7 @@ private struct CueFigures: View {
             Figure(
                 value: skills.map { Text(verbatim: "\($0.skills.count)") }, caption: Text("技能与规则"), alert: tidy ? palette.ink : nil,
                 edge: enabled ? .trailing : .leading, action: library)
-                .accessibilityValue(tidy ? String(localized: "有该整理的") : "")
+                .accessibilityValue(tidy ? String(localized: "有可整理的") : "")
         }
         .observing(services.store, into: $count, onError: workspace.fail) { try $0.cueMemoryCount() }
         .observing(services.store, into: $next, onError: workspace.fail) { try $0.cueScheduleLines() }
@@ -192,14 +192,14 @@ private struct CueRecall: View {
         let lines = recent ?? []
         Button(action: open) {
             VStack(alignment: .leading, spacing: Spacing.glyph) {
-                Text("刚记下").font(Typography.label).foregroundStyle(palette.ink3)
+                Text("刚保存").font(Typography.label).foregroundStyle(palette.ink3)
                 ForEach(0..<Self.shown, id: \.self) { index in
                     RecallLine(line: lines.indices.contains(index) ? lines[index] : nil)
                 }
             }
             .overlay(alignment: .bottomLeading) {
                 if recent != nil, lines.isEmpty {
-                    Text("还没记住什么").font(Typography.body).foregroundStyle(palette.ink3)
+                    Text("还没有记忆").font(Typography.body).foregroundStyle(palette.ink3)
                 }
             }
             .hoverRoom(Self.room)
@@ -208,7 +208,7 @@ private struct CueRecall: View {
         .hoverRoomTaken(Self.room)
         .observing(services.store, into: $recent, onError: workspace.fail) { try $0.recentCueMemory(limit: Self.shown) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Dotted([String(localized: "刚记下")] + lines.map(\.text)).spoken)
+        .accessibilityLabel(Dotted([String(localized: "刚保存")] + lines.map(\.text)).spoken)
         .accessibilityAddTraits(.isButton)
     }
 }

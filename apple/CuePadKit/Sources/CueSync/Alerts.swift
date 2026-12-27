@@ -56,10 +56,10 @@ public enum AlertText {
   /// `status` 是会话此刻的样子（`SessionShown`）：留给你的不都是答完了，被打断、出错的照实说。`body` 是出错的原因或要你定的那句（`AwaitedLine`）。
   public static func content(title: String, body: String?, kind: AlertKind, status: SessionShown.Status) -> (title: String, body: String) {
     switch (kind, status) {
-    case (.waitingForUser, _): (String(localized: "\(title) 等你回答"), body ?? String(localized: "去看看它在问什么"))
-    case (_, .interrupted): (String(localized: "\(title) 被打断"), String(localized: "去看看它做到了哪"))
-    case (_, .failed): (String(localized: "\(title) 出错了"), body ?? String(localized: "去看看出了什么错"))
-    case (.awaitsReply, _), (.settled, _): (String(localized: "\(title) 新回复"), body ?? String(localized: "去看看它说了什么"))
+    case (.waitingForUser, _): (String(localized: "\(title) 等你回答"), body ?? String(localized: "点按查看问题"))
+    case (_, .interrupted): (String(localized: "\(title) 已中断"), String(localized: "点按查看进展"))
+    case (_, .failed): (String(localized: "\(title) 出错了"), body ?? String(localized: "点按查看原因"))
+    case (.awaitsReply, _), (.settled, _): (String(localized: "\(title) 新回复"), body ?? String(localized: "点按查看回复"))
     }
   }
 }

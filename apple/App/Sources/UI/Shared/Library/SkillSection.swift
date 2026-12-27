@@ -13,7 +13,7 @@ struct SkillSection: View {
             TidySlot(library: library, rules: false)
             ForEach(groups.global, id: \.name) { category in
                 if labeled {
-                    LibraryGroup(Dotted(category.name.isEmpty ? String(localized: "不在分类里") : category.name), count: category.skills.count) {
+                    LibraryGroup(Dotted(category.name.isEmpty ? String(localized: "未分类") : category.name), count: category.skills.count) {
                         rows(category.skills)
                     }
                 } else {
@@ -96,7 +96,7 @@ private struct SkillRow: View {
             if skill.problem != nil {
                 FailureMark().iconLabel("格式不对")
             } else if library.duplicate(of: skill.path) != nil {
-                Image(.duplicate).foregroundStyle(palette.ink2).iconLabel("有同名的")
+                Image(.duplicate).foregroundStyle(palette.ink2).iconLabel("有同名技能")
             }
         }
         .font(Self.markFont)

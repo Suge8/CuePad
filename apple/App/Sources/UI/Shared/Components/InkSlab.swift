@@ -32,7 +32,7 @@ struct InkSlab: View {
             withAnimation(Motion.travel) { grown = true }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(window.map { Text($0.spoken) } ?? Text("没有读数"))
+        .accessibilityLabel(window.map { Text($0.spoken) } ?? Text("暂无数据"))
     }
 
     private var critical: Bool { window?.level == .critical }

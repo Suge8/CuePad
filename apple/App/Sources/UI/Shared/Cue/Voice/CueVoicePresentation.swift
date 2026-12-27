@@ -33,7 +33,7 @@ enum VoiceAction: Equatable {
         case .recover: "重新交给 Cue"
         case .repeatReply: "再说一遍"
         case .microphoneSettings: "设置"
-        case .useSystemVoice: "换系统语音"
+        case .useSystemVoice: "改用系统语音"
         }
     }
 }

@@ -35,7 +35,7 @@ final class SessionLaunching {
         return switch phase(at: moment) {
         case .failed(let failure): (failure.text, true)
         case .unconfirmed(let reason): (reason, false)
-        case .missing: (String(localized: "上一次开会话的结果已经查不到了"), false)
+        case .missing: (String(localized: "无法查询上次新建会话的结果"), false)
         default: nil
         }
     }
@@ -164,8 +164,8 @@ extension Workspace {
 
 extension View {
     func confirmsLaunchAgain(_ launching: SessionLaunching) -> some View {
-        dialog("再开一个会话？", isPresented: Bindable(launching).confirmingAgain, message: "上一次可能已经开了会话，再开可能让 Agent 重复操作。原请求会保留。", buttons: [
-            DialogButton(title: "仍然再开") { launching.launchAgain() },
+        dialog("再开一个会话？", isPresented: Bindable(launching).confirmingAgain, message: "上次可能已新建会话，再次新建可能让 Agent 重复操作。原请求会保留。", buttons: [
+            DialogButton(title: "仍然新建") { launching.launchAgain() },
         ])
     }
 }

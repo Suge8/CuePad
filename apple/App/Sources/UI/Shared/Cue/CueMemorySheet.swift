@@ -73,7 +73,7 @@ struct CueMemorySheet: View {
                     if lines.isEmpty { empty }
                     rows(pinned, in: page)
                     if !pinned.isEmpty, !others.isEmpty {
-                        Text("其余").modifier(MemoryHead())
+                        Text("其他").modifier(MemoryHead())
                             .onGeometryChange(for: Bool.self) { [head = Self.head] in ($0.bounds(of: .scrollView)?.minY ?? 0) + head > 0 } action: { past = $0 }
                             .padding(.top, Spacing.group)
                     }
@@ -110,7 +110,7 @@ struct CueMemorySheet: View {
         .animation(Motion.nudge, value: lines)
         .animation(Motion.nudge, value: cue.editing)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(cue.name) 记得什么")
+        .accessibilityLabel("\(cue.name) 的记忆")
     }
 
     /// 正在改的那条整张露着
@@ -127,13 +127,13 @@ struct CueMemorySheet: View {
                 PinnedUsage(bytes: CueMemoryLine.bytes(pinned))
             }
             .turnFade(!past).readerHidden(past || !up)
-            Text(pinned.isEmpty ? "记下的" : "其余").turnFade(past && !others.isEmpty).readerHidden(!past || others.isEmpty || !up)
+            Text(pinned.isEmpty ? "已保存" : "其他").turnFade(past && !others.isEmpty).readerHidden(!past || others.isEmpty || !up)
         }
         .modifier(MemoryHead())
         .frame(maxWidth: .infinity, alignment: .leading)
         .allowsHitTesting(false)
         .overlay(alignment: .trailing) {
-            MemoryButton("放下", icon: .close, run: putDown).help("放下（Esc）").readerHidden(!up)
+            MemoryButton("收起", icon: .close, run: putDown).help("收起（Esc）").readerHidden(!up)
                 .padding(.trailing, Self.corner - MemoryButton.slack - MemoryMetrics.margin)
         }
         .padding(.horizontal, MemoryMetrics.margin).padding(.top, Self.top)
@@ -159,7 +159,7 @@ struct CueMemorySheet: View {
                     MemorySlip(line: line, draft: $draft, raised: { reveal(in: page) }, save: { settle() }, cancel: { close() }, actions: actions)
                 } else {
                     let fresh = line.createdAt > cue.raisedAt - Self.recent, date = DateLabel.short(line.createdAt)
-                    MemoryRow(line: line, about: Dotted(date), hint: "改这一条", fresh: fresh, edit: { edit(line) }, actions: actions) {
+                    MemoryRow(line: line, about: Dotted(date), hint: "编辑这条", fresh: fresh, edit: { edit(line) }, actions: actions) {
                         MemoryWords(line: line, date: date, fresh: fresh)
                     }
                     .opacity(cue.editing == nil ? 1 : 0.35)
@@ -174,8 +174,8 @@ struct CueMemorySheet: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text("还没记住什么").modifier(MemoryHead())
-            Text(verbatim: String(localized: "你说过的要紧事，它会自己记下")).font(Typography.secondary).foregroundStyle(palette.ink2)
+            Text("还没有记忆").modifier(MemoryHead())
+            Text(verbatim: String(localized: "重要的事会自动保存到这里")).font(Typography.secondary).foregroundStyle(palette.ink2)
         }
         .padding(.bottom, Spacing.item)
     }
@@ -188,7 +188,7 @@ struct CueMemorySheet: View {
                 .cueBubble(joined: false)
         }
         .buttonStyle(PressStyle(.card))
-        .help("看对话")
+        .help("查看对话")
     }
 
     // MARK: 动作
@@ -298,7 +298,7 @@ private struct PinnedUsage: View {
                 ContextArc(meter: meter, side: 14)
                 Text(verbatim: meter.percent).font(Typography.secondary).foregroundStyle(palette.ink2).fixedSize()
             }
-            .help("重点每次都带给 Cue，用了上限的 \(meter.percent)")
+            .help("重点会一直提供给 Cue，已用 \(meter.percent)")
         }
     }
 }
@@ -310,7 +310,7 @@ struct CueMemoryTitle: View {
 
     var body: some View {
         OnSky { palette in
-            Text("记得 \(count ?? 0) 件事").font(Typography.title).foregroundStyle(palette.ink).lineLimit(1).counting(count ?? 0)
+            Text("\(count ?? 0) 条记忆").font(Typography.title).foregroundStyle(palette.ink).lineLimit(1).counting(count ?? 0)
         }
         .observing(services.store, into: $count, onError: workspace.fail) { try $0.cueMemoryCount() }
     }

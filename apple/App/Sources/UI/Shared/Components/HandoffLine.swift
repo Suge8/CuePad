@@ -40,7 +40,7 @@ struct HandoffButton: View {
 }
 
 extension CueHandoff {
-    var waiting: String { String(localized: "等 \(name) 做完") }
-    var waitingUnnamed: String { task ? String(localized: "等另一件任务做完") : String(localized: "等另一个会话做完") }
+    var waiting: String { String(localized: "等待 \(name) 完成") }
+    var waitingUnnamed: String { task ? String(localized: "等待另一件任务") : String(localized: "等待另一个会话") }
     var target: CueWakeHeader.Target { task ? .task(place) : .session(place, sessionID: nil) }
 }

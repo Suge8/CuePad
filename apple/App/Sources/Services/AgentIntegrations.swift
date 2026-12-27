@@ -84,10 +84,10 @@ final class AgentIntegrations {
         await detect(kind)
         let minutes = Int(AgentIntegration.installLimit / .seconds(60))
         jobs[kind] = switch result {
-        case nil: .failed(String(localized: "\(minutes) 分钟还没装完，停下了；多半是网络慢，换个网络再试"))
+        case nil: .failed(String(localized: "安装超过 \(minutes) 分钟，已停止。网络可能较慢，请换个网络重试"))
         case let (status, output)? where status != 0:
-            .failed(AgentIntegration.lastLine(output) ?? String(localized: "安装脚本出错退出了（退出码 \(status)），没说原因"))
-        case _ where statuses[kind]?.isAvailable != true: .failed(String(localized: "装好了，但找不到 \(kind.facts.command)"))
+            .failed(AgentIntegration.lastLine(output) ?? String(localized: "安装失败（退出码 \(status)），没有给出原因"))
+        case _ where statuses[kind]?.isAvailable != true: .failed(String(localized: "安装完成，但找不到 \(kind.facts.command)"))
         default: nil
         }
     }
@@ -106,7 +106,7 @@ final class AgentIntegrations {
             let status = await process.waitForExit()
             guard logins[kind] === process else { return }
             logins[kind] = nil
-            jobs[kind] = status == 0 ? nil : .failed(String(localized: "没登录成功"))
+            jobs[kind] = status == 0 ? nil : .failed(String(localized: "登录失败"))
         } catch {
             jobs[kind] = .failed(error.localizedDescription)
         }
@@ -159,7 +159,7 @@ extension AppServices {
     /// 断开后还在路上的报告进库前按接入丢掉（`consumeSessionChanges`），删掉的不会再被写回来。
     func forgetDisconnectedQuotas() async {
         do { try await store.forgetQuotas(exceptConnected: settings.connectedAgents, on: hostID) } catch {
-            reportIssue(StartupIssue(String(localized: "断开的 Agent 的额度没能拿掉"), error))
+            reportIssue(StartupIssue(String(localized: "清除已断开 Agent 的额度失败"), error))
         }
     }
 

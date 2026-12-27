@@ -6,7 +6,7 @@ import UIKit
 
 extension AppServices {
     func startSnapshots() {
-        follow(stopping: { String(localized: "小组件与灵动岛不再更新") }) {
+        follow(stopping: { String(localized: "小组件与灵动岛已停止更新") }) {
             for await seen in self.cueUpdates() {
                 guard seen.read.widget != nil else { continue }
                 try await self.snapshots.write(seen.read, version: seen.version)
@@ -58,7 +58,7 @@ extension AppServices {
         do {
             try await snapshots.writeSnapshots(resend: true)
         } catch {
-            reportIssue(StartupIssue(String(localized: "小组件没能更新"), error))
+            reportIssue(StartupIssue(String(localized: "小组件更新失败"), error))
         }
     }
 

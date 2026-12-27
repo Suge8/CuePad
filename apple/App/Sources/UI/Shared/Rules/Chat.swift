@@ -171,10 +171,10 @@ nonisolated enum Chat {
         let edits = count(.edit), commands = count(.command), reads = count(.read), searches = count(.search), others = count(.other)
         return [
             Count(kind: .edit, count: edits, spoken: String(localized: "改了 \(edits) 个文件")),
-            .init(kind: .command, count: commands, spoken: String(localized: "跑了 \(commands) 条命令")),
+            .init(kind: .command, count: commands, spoken: String(localized: "运行了 \(commands) 条命令")),
             .init(kind: .read, count: reads, spoken: String(localized: "读了 \(reads) 个文件")),
-            .init(kind: .search, count: searches, spoken: String(localized: "搜了 \(searches) 次")),
-            .init(kind: .other, count: others, spoken: String(localized: "\(others) 次工具")),
+            .init(kind: .search, count: searches, spoken: String(localized: "搜索了 \(searches) 次")),
+            .init(kind: .other, count: others, spoken: String(localized: "\(others) 次工具调用")),
         ].filter { $0.count > 0 }
     }
 
@@ -227,7 +227,7 @@ nonisolated enum Chat {
         messages.last { $0.role == .known(.user) }.map { SkillCall.shown($0.text) }?.nonEmpty
     }
 
-    static func undeliveredNote(_ count: Int) -> String? { count > 0 ? String(localized: "\(count) 句没送到") : nil }
+    static func undeliveredNote(_ count: Int) -> String? { count > 0 ? String(localized: "\(count) 条未送达") : nil }
 
     static let transcriptWindow: TimeInterval = 7 * 86_400
 

@@ -35,19 +35,19 @@ struct LibraryFailure: Equatable, Sendable {
     }
 
     func summary(redownload: Bool) -> String {
-        if newerLibrary { return String(localized: "这份资料库是更新版本的 CuePad 建的，请先把 CuePad 更新到最新版。你的内容没有被改动。") }
+        if newerLibrary { return String(localized: "这份资料库由更新版本的 CuePad 创建，请先更新 CuePad。你的内容没有改动。") }
         if olderLibrary, redownload {
             #if os(macOS)
             if let folder = location.map({ UserHome.shown($0.directory.path) }) {
-                return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库和它的附件会挪进「\(folder)」里一个以 cuepad-old 开头的文件夹，里面还没同步出去的改动只在那一份里。")
+                return String(localized: "这份资料库由更早版本的 CuePad 创建，当前版本无法升级。你可以从 iCloud 重新下载内容。旧资料库会移到「\(folder)」里以 cuepad-old 开头的文件夹，没有同步的改动只在旧资料库里。")
             }
             #else
             // 库在 App Group 容器里，"文件"里看不到，写路径没用
-            return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容在 iCloud 里有一份，可以把它挪开、重新下载：旧库和它的附件会挪进 CuePad 资料库文件夹里的另一个文件夹，里面还没同步出去的改动只在那一份里。")
+            return String(localized: "这份资料库由更早版本的 CuePad 创建，当前版本无法升级。你可以从 iCloud 重新下载内容。旧资料库会移到 CuePad 资料库里的另一个文件夹，没有同步的改动只在旧资料库里。")
             #endif
         }
-        if olderLibrary { return String(localized: "这份资料库是更早版本的 CuePad 建的，这个版本不再升级它。你的内容没有被改动，请导出诊断，发给开发者。") }
-        return String(localized: "资料库没能打开，你的内容没有被改动。")
+        if olderLibrary { return String(localized: "这份资料库由更早版本的 CuePad 创建，当前版本无法升级。你的内容没有改动，请导出诊断并发给开发者。") }
+        return String(localized: "资料库打开失败，你的内容没有改动。")
     }
 
     var diagnostics: String {

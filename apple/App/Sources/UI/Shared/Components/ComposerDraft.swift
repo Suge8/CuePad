@@ -56,7 +56,7 @@ struct ComposerDraft {
             attachments.isEmpty ? nil : String(localized: "\(attachments.count) 条灵感"),
             files.isEmpty ? nil : String(localized: "\(files.count) 个附件"),
         ].compactMap { $0 }
-        return parts.isEmpty ? nil : String(localized: "带了 \(parts.formatted(.list(type: .and)))")
+        return parts.isEmpty ? nil : String(localized: "附带 \(parts.formatted(.list(type: .and)))")
     }
 
     var wordless: Bool { text.allSatisfy(\.isWhitespace) }

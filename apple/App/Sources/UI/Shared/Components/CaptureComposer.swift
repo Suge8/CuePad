@@ -51,7 +51,7 @@ struct CaptureComposer: View {
             .buttonStyle(ControlButtonStyle(kind: empty ? .secondary : .primary, size: .compact))
             .fixedSize()
             .disabled(empty)
-            .help("把这次随手记直接说给 \(cue.name)")
+            .help("把这条内容发给 \(cue.name)")
     }
 
     private func handToCue() {
@@ -62,8 +62,8 @@ struct CaptureComposer: View {
         Button(action: save) { SendGlyph(.save(enabled: !saving)) }
             .buttonStyle(PressStyle(.button))
             .disabled(saving)
-            .accessibilityLabel("记下")
-            .help("记下（↩）")
+            .accessibilityLabel("保存")
+            .help("保存（↩）")
     }
 
     private func save() {
@@ -101,7 +101,7 @@ struct DestinationMenu: View {
             ChoiceMenu.Section(choices: (workspace.catalog?.projects ?? []).map { item in
                 ChoiceMenu.Choice(title: .verbatim(item.shownName), checked: item.id == project) { choose(item.id) }
             }),
-        ], accessibilityLabel: "记到 \(current?.shownName ?? "")") {
+        ], accessibilityLabel: "存到 \(current?.shownName ?? "")") {
             DestinationChip(project: current, lead: lead)
         }
     }

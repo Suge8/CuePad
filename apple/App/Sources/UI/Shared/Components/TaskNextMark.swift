@@ -61,7 +61,7 @@ struct TaskNextMark: View {
 
     private var help: String {
         switch next {
-        case .agent: String(localized: "打开这件事的 Agent 会话")
+        case .agent: String(localized: "打开这件任务的会话")
         case .start: startHelp
         }
     }
@@ -71,10 +71,10 @@ struct TaskNextMark: View {
         if case .start(let leaf) = next, let choice = workspace.localAgents.flatMap({ try? workspace.services.settings.launchChoice(on: $0, in: leaf.projectID) }),
            let agent = choice.agent {
             let brain = [agent.name, choice.current?.displayName].compactMap(\.self).joined(separator: " ")
-            return String(localized: "把任务的正文交给 Agent，开始做。开新会话时用 \(brain)，点开任务可以换")
+            return String(localized: "把任务交给 Agent 并开始。新会话使用 \(brain)，打开任务可以更换")
         }
         #endif
-        return String(localized: "把任务的正文交给 Agent，开始做")
+        return String(localized: "把任务交给 Agent 并开始")
     }
 
     private func follow() { workspace.follow(next) }

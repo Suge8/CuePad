@@ -23,7 +23,7 @@ struct TrashPage: View {
     @ViewBuilder
     private func content(_ data: TrashSummary) -> some View {
         if data.isEmpty {
-            EmptyState(mascot: .trash, title: "没有删掉的东西")
+            EmptyState(mascot: .trash, title: "回收站是空的")
         }
         if !data.projects.isEmpty {
             group { SectionHeader("项目") } rows: {

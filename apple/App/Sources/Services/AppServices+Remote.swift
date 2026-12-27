@@ -31,7 +31,7 @@ extension AppServices {
         let host = hostID
         try await store.publishDirectoryBindings(host: host)
         let changes = store.observe { try $0.projectDirectories() }
-        follow(stopping: { String(localized: "项目绑定的文件夹不再同步给手机与 iPad") }) { [store] in
+        follow(stopping: { String(localized: "项目文件夹已停止同步到手机与 iPad") }) { [store] in
             for try await _ in changes { try await store.publishDirectoryBindings(host: host) }
         }
     }

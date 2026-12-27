@@ -40,10 +40,10 @@ extension Workspace {
     }
 
     private static func tidied(_ orders: [TidyOrder], count: Int, in library: AgentLibrary) -> LocalizedStringResource {
-        if orders.contains(where: { $0.keep != nil }) { return "只留了这份，其余进了废纸篓" }
+        if orders.contains(where: { $0.keep != nil }) { return "已保留这份，其余在废纸篓" }
         let ids = Set(orders.map(\.tidy))
-        if library.tidies.contains(where: { ids.contains($0.id) && $0.merges }) { return "合并好了" }
-        return "整理好了 \(count) 件"
+        if library.tidies.contains(where: { ids.contains($0.id) && $0.merges }) { return "已合并" }
+        return "已整理 \(count) 项"
     }
 
     func saveFile(_ edit: LibraryEdit, in library: AgentLibrary) async throws {

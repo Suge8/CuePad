@@ -83,7 +83,7 @@ import Testing
     #expect(try await store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "会话被请去休眠")
     await nextMillisecond()
     _ = try await store.speak("接着刚才的", to: "x", host: "mac")
-    if how == "做完" { #expect(try await store.card(a)?.completedAt != nil, "对单独的会话说话，把做完的甲重开了") }
+    if how == "已完成" { #expect(try await store.card(a)?.completedAt != nil, "对单独的会话说话，把做完的甲重开了") }
   }
 
   /// 刚答了它的提问、还没开工，定时到点

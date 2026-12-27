@@ -63,6 +63,6 @@ enum Clipboard {
 
 enum ClipboardError: LocalizedError {
     case writeFailed
-    var errorDescription: String? { String(localized: "写入剪贴板失败") }
+    var errorDescription: String? { String(localized: "复制失败") }
 }
 #endif

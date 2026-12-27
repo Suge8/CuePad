@@ -30,11 +30,7 @@ struct CueSchedulePage: View {
             .safeAreaPadding(.top, ScheduleMetrics.top)
             .contentMargins(.top, -ScheduleMetrics.top, for: .scrollIndicators)
             .overlay(alignment: .topTrailing) {
-                HStack(spacing: Spacing.item) {
-                    HelpButton { help }
-                    PanelCloseButton()
-                }
-                .padding(Spacing.group)
+                PanelCloseButton().padding(Spacing.group)
             }
             .frame(width: 480).frame(maxHeight: 600)
             .accessibilityElement(children: .contain)
@@ -51,21 +47,11 @@ struct CueSchedulePage: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("关闭", icon: .close, role: .cancel) { close() } }
-                    ToolbarItem(placement: .primaryAction) { BarHelpButton { help } }
                 }
         }
         .presentationDetents([.large])
     }
     #endif
-
-    private var help: some View {
-        let name = workspace.cue.name, host = workspace.cue.hostName ?? MacAgents.unnamed
-        return Text(verbatim: String(localized: "到点时，\(name) 在「\(host)」上照这句话去做；挂在任务上的，到点开工那件任务。也可以直接跟 \(name) 说，比如「每天早上 8 点汇总进展」。"))
-            .font(Typography.secondary).foregroundStyle(palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(width: 260, alignment: .leading)
-            .padding(Spacing.block)
-    }
 
     private var list: some View {
         ScrollView {
@@ -78,7 +64,7 @@ struct CueSchedulePage: View {
         .scrollEdgeEffectHidden()
         .overlay {
             if shown?.schedules.isEmpty == true {
-                EmptyState(mascot: .empty, title: "还没有定时", message: "跟 \(workspace.cue.name) 说「每天早上 8 点汇总进展」，它就会到点去做").padding(Spacing.panel)
+                EmptyState(mascot: .empty, title: "没有定时", message: "例如对 \(workspace.cue.name) 说「每天早上 8 点汇总进展」").padding(Spacing.panel)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -104,7 +90,7 @@ struct CueSchedulePage: View {
             line {
                 HStack(spacing: Spacing.item) {
                     Image(.add).font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true).allowsHitTesting(false)
-                    Field("到时候做什么", text: $text).textFieldStyle(.plain).font(Typography.body)
+                    Field("到点要做的事", text: $text).textFieldStyle(.plain).font(Typography.body)
                         .focused($adding)
                         .onSubmit(add)
                         .accessibilityLabel("新定时")
@@ -116,7 +102,7 @@ struct CueSchedulePage: View {
                         .fixedSize(horizontal: !stacked, vertical: true)
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityHint("选几点")
+                .accessibilityHint("选择时间")
             }
             .padding(.vertical, stacked ? Spacing.item : 0)
             .frame(minHeight: ScheduleMetrics.field)
@@ -136,15 +122,15 @@ struct CueSchedulePage: View {
             )
             .padding(.vertical, Spacing.item)
         } else {
-            let task = line.task.flatMap { shown?.tasks[$0] }.map { String(localized: "开工「\($0)」") }
+            let task = line.task.flatMap { shown?.tasks[$0] }.map { String(localized: "开始「\($0)」") }
             let late = item.last.flatMap { $0.late ? ScheduleText.missed($0) : nil }
             let note = Dotted(ScheduleText.days(line), ScheduleText.overdue(line), task, late)
             let edit = { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) }
             MemoryRow(
-                line: line, about: Dotted(ScheduleText.time(line), note.visible), hint: "改定时", edit: edit,
+                line: line, about: Dotted(ScheduleText.time(line), note.visible), hint: "编辑定时", edit: edit,
                 actions: [
-                    RowAction("改", menu: LocalizedStringResource("改", table: "Menu"), icon: .write, run: edit),
-                    RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .trash, tone: .destructive) { ending = line },
+                    RowAction("编辑", menu: LocalizedStringResource("编辑", table: "Menu"), icon: .write, run: edit),
+                    RowAction("取消定时", menu: LocalizedStringResource("取消定时", table: "Menu"), icon: .trash, tone: .destructive) { ending = line },
                 ]
             ) {
                 ScheduleWords(line: line, note: note)

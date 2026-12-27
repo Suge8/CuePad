@@ -49,22 +49,6 @@
         }
       }
     },
-    "上一条你说的" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Previous Message"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上一条你说的"
-          }
-        }
-      }
-    },
     "下一个会话" : {
       "localizations" : {
         "en" : {
@@ -93,38 +77,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个等你的会话"
-          }
-        }
-      }
-    },
-    "不再定时" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unschedule"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不再定时"
-          }
-        }
-      }
-    },
-    "不带了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不带了"
           }
         }
       }
@@ -241,6 +193,22 @@
         }
       }
     },
+    "你的上一条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Previous Message"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的上一条"
+          }
+        }
+      }
+    },
     "侧栏" : {
       "localizations" : {
         "en" : {
@@ -253,6 +221,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "侧栏"
+          }
+        }
+      }
+    },
+    "停止本轮" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Turn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止本轮"
           }
         }
       }
@@ -369,18 +353,18 @@
         }
       }
     },
-    "切换栏焦点" : {
+    "切换到下一栏" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Switch Column Focus"
+            "value" : "Move Focus to Next Column"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切换栏焦点"
+            "value" : "切换到下一栏"
           }
         }
       }
@@ -481,18 +465,18 @@
         }
       }
     },
-    "取回" : {
+    "取消定时" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unarchive"
+            "value" : "Unschedule"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取回"
+            "value" : "取消定时"
           }
         }
       }
@@ -529,7 +513,7 @@
         }
       }
     },
-    "只记下（记成灵感）" : {
+    "只存为灵感" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -540,7 +524,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只记下（记成灵感）"
+            "value" : "只存为灵感"
           }
         }
       }
@@ -689,7 +673,7 @@
         }
       }
     },
-    "在终端里接着" : {
+    "在终端里继续" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -700,7 +684,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在终端里接着"
+            "value" : "在终端里继续"
           }
         }
       }
@@ -881,7 +865,7 @@
         }
       }
     },
-    "忘掉" : {
+    "忘记" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -892,7 +876,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘掉"
+            "value" : "忘记"
           }
         }
       }
@@ -945,22 +929,6 @@
         }
       }
     },
-    "打断本轮" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interrupt Turn"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打断本轮"
-          }
-        }
-      }
-    },
     "拍照" : {
       "localizations" : {
         "en" : {
@@ -989,22 +957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷贝"
-          }
-        }
-      }
-    },
-    "换文件夹…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change Folder…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "换文件夹…"
           }
         }
       }
@@ -1053,22 +1005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "撤销"
-          }
-        }
-      }
-    },
-    "改" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改"
           }
         }
       }
@@ -1217,6 +1153,22 @@
         }
       }
     },
+    "更换文件夹…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Folder…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换文件夹…"
+          }
+        }
+      }
+    },
     "更早的会话" : {
       "localizations" : {
         "en" : {
@@ -1309,6 +1261,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查找下一个"
+          }
+        }
+      }
+    },
+    "查看进展" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Progress"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看进展"
           }
         }
       }
@@ -1489,22 +1457,6 @@
         }
       }
     },
-    "看进展" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View Progress"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "看进展"
-          }
-        }
-      }
-    },
     "移到回收站" : {
       "localizations" : {
         "en" : {
@@ -1681,7 +1633,7 @@
         }
       }
     },
-    "自己来" : {
+    "自己决定" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1692,7 +1644,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自己来"
+            "value" : "自己决定"
           }
         }
       }

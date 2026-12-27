@@ -15,23 +15,23 @@ struct AlertStatus: Equatable {
     init(authorization: UNAuthorizationStatus, registration: AlertCenter.Registration, subscription: AlertSubscriptionStatus, cue: String) {
         switch (authorization, registration, subscription) {
         case (.denied, _, _):
-            self = Self(.notice, "通知已关闭", "Agent 在等你回答或做完、\(cue) 回你话时，锁屏收不到提示。", action: .openSettings)
+            self = Self(.notice, "通知已关闭", "有事等你时，锁屏不会提示", action: .openSettings)
         case (.notDetermined, _, _):
-            self = Self(.notice, "还没有开启通知", "开启后，Agent 在等你回答或做完、\(cue) 回你话时，锁屏会提示你。", action: .allow)
+            self = Self(.notice, "未开启通知", "开启后，有事等你时锁屏会提示", action: .allow)
         case (_, .failed(let reason), _):
-            self = Self(.failure, "没能向系统注册推送", Self.retrying, diagnostics: reason, action: .retry)
+            self = Self(.failure, "锁屏通知注册失败", Self.retrying, diagnostics: reason, action: .retry)
         case (_, _, .failed(let reason)):
-            self = Self(.failure, "没能向 iCloud 登记通知", Self.retrying, diagnostics: reason, action: .retry)
+            self = Self(.failure, "锁屏通知登记失败", Self.retrying, diagnostics: reason, action: .retry)
         case (_, _, .offline):
-            self = Self(.calm, "等连上 iCloud 再开启", "没有网络或 iCloud 暂时不通；连上后自动开启，这之前锁屏收不到提示。")
+            self = Self(.calm, "等待连接 iCloud", "没有网络或 iCloud 暂时不可用，连接后自动开启")
         case (_, .registered, .active):
-            self = Self(.calm, "已开启", "Agent 在等你回答或做完、\(cue) 回你话时，锁屏会提示你。")
+            self = Self(.calm, "通知已开启", nil)
         default:
             self = Self(.calm, "正在开启…", nil)
         }
     }
 
-    private static let retrying: LocalizedStringResource = "锁屏通知暂时收不到。回到前台时会自动重试，也可以现在重试。"
+    private static let retrying: LocalizedStringResource = "会自动重试，也可以现在重试"
 
     private init(_ tone: StatusTone, _ title: LocalizedStringResource, _ detail: LocalizedStringResource?, diagnostics: String? = nil, action: Action? = nil) {
         self.tone = tone
