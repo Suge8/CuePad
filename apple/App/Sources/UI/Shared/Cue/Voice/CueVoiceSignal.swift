@@ -15,7 +15,7 @@ struct CueVoiceSignal: View {
         LoopLayer(kind: .voice(VoiceRibbon(
             activity: activity, muted: presentation?.muted == true, seed: seed,
             samples: loopsPlay && presentation?.active == true ? presentation?.samples() ?? [] : [],
-            playing: loopsPlay, reduced: Motion.reduced)), color: color)
+            playing: Motion.loops, reduced: Motion.reduced)), color: color)
             .frame(width: Self.width, height: Self.height)
             .readerHidden(true)
     }
