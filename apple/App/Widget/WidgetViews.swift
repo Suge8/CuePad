@@ -9,9 +9,7 @@ enum WidgetViews {
     static let margin: CGFloat = 16
 
     static func defaultProject(_ snapshot: DefaultProjectSnapshot?, at date: Date) -> some View {
-        FamilyReader { DefaultProjectView(snapshot: snapshot, family: $0, date: date) }
-            .widgetURL(DeepLink.speak.url)
-            .withPalette()
+        FamilyReader { DefaultProjectView(snapshot: snapshot, family: $0, date: date) }.widgetFace(opens: .speak)
     }
 
     static func cue(_ now: CueNow, at date: Date) -> some View {
@@ -19,9 +17,7 @@ enum WidgetViews {
     }
 
     static func cue(_ now: CueNow, family: WidgetFamily, at date: Date) -> some View {
-        CueView(now: now, family: family, date: date)
-            .widgetURL(DeepLink.cue.url)
-            .withPalette()
+        CueView(now: now, family: family, date: date).widgetFace(opens: .cue)
     }
 }
 
@@ -50,10 +46,29 @@ enum WidgetSky {
 }
 
 extension View {
+    /// 每种小组件最外面的一层：点开去哪、用哪套颜色、主屏幕选单色外观时怎么画
+    fileprivate func widgetFace(opens link: DeepLink) -> some View { widgetURL(link.url).withPalette().modifier(WidgetEtching()) }
+
     /// 小组件铺满整块的底（天、封面）：小组件关掉了系统内边距（`contentMarginsDisabled`），字自己让出 `WidgetViews.margin`。
     /// 不放进 `containerBackground`：它只在小组件里生效，调试页的样张画不出来；在它与 `background` 之间按条件二选一，小组件进程在归档时爆栈（实测）
     fileprivate func widgetBackdrop(@ViewBuilder _ backdrop: () -> some View) -> some View {
         padding(WidgetViews.margin).background { backdrop() }.modifier(WidgetPaper())
+    }
+}
+
+/// 主屏幕的图标选「透明」「色调」时，系统扔掉颜色、只按透明度画成一个色，不透明的天与气泡就连成一整块白。
+/// 这时照夜里那套画，叠成一张、拉开明暗，再把亮度换成透明度：亮的（字、Cue、云、星点）留下，暗的透出系统的玻璃。
+/// 应用里的调试预览画不出这两种，改了小组件要放到模拟器的主屏幕上看。
+private struct WidgetEtching: ViewModifier {
+    @Environment(\.widgetRenderingMode) private var mode
+
+    func body(content: Content) -> some View {
+        if mode == .accented {
+            // 次要的字与带色的字只有七成亮，不拉开就是半透明的，叠在亮壁纸上读不清
+            content.environment(\.colorScheme, .dark).compositingGroup().contrast(1.6).luminanceToAlpha()
+        } else {
+            content
+        }
     }
 }
 
