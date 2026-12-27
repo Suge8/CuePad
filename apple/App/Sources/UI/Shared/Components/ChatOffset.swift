@@ -25,8 +25,8 @@ nonisolated final class ChatOffset: Sendable {
         /// 滚动视图滚了多远：顶上空着的那截不是滚出来的
         var scrolled: CGFloat { read - min(0, end) }
 
-        /// 可见区再挪 `shift` 之后离最新处够不够近，算贴着最新。只在这里判，只在最后取整一次
-        func near(after shift: CGFloat) -> Bool { (newest - seen.minY - shift).rounded() <= ChatFollow.slack }
+        /// 可见区再挪 `shift` 之后离最新处够不够近，算贴着最新；往上只到头，同真的去挪时（`ContentLift.scroll`）。只在这里判，只在最后取整一次
+        func near(after shift: CGFloat) -> Bool { (newest - max(seen.minY + shift, min(seen.minY, 0, newest))).rounded() <= ChatFollow.slack }
     }
 
     /// 只在它变了时交给 `ChatScroll`，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `Place`，不进这里。

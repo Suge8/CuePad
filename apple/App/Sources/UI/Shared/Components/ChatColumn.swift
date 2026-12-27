@@ -61,7 +61,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         .environment(\.chatHighlight, highlight.lights)
         .environment(\.chatTarget, follow.target?.id)
         .environment(\.chatJump, ChatJump(column: column) { follow.seek($0) })
-        .environment(\.chatStay, ChatStay(column: column, stay: { follow.stay($0, $1) }, grow: { follow.grow($0, $1) }, leave: { follow.leave($0) }))
+        .environment(\.chatStay, ChatStay(column: column) { follow.stay($0, $1) })
     }
 
     private func seek(_ target: ChatFollow.Target, size: CGSize) {

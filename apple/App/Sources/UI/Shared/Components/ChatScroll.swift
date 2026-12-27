@@ -40,7 +40,7 @@ struct ChatScroll<Content: View>: View {
         GeometryReader { proxy in
             ScrollViewReader { reader in
                 let padding = bottomPadding
-                let keeping = !pinned && !follow.wrappedValue.growsUp
+                let keeping = !pinned
                 ScrollView {
                     // 满一屏多高按外面量到的：键盘收放时它和回复框在同一次带动画的更新里变。
                     // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路。

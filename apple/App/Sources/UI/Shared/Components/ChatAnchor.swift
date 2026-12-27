@@ -57,6 +57,8 @@ nonisolated final class ChatAnchor: Sendable {
         var inFlight: CGFloat = 0
         var lastRead = CGFloat.nan
         var eased = false
+        /// 钮在底边的折叠开合走了、还没取走的那一截（`rose`）。不取整：每帧差半点的话，走完就差出几点
+        var risen: CGFloat = 0
     }
 
     /// 上沿只被盖住这么一点的那条还算看得见：往它跳只挪一小步，像没点着。
@@ -96,6 +98,9 @@ nonisolated final class ChatAnchor: Sendable {
     var eased: Bool { state.withLock(\.eased) }
 
     func eases(_ eased: Bool) { state.withLock { $0.eased = eased } }
+
+    /// 钮在底边的折叠（`RisingFold`）这一次排版里因开合高了多少。内容朝上长，它底下的都留在原处：读到的那一处在它上面、没动，滚动区也要跟这一截。
+    func rose(by height: CGFloat) { state.withLock { $0.risen += height } }
 
     /// 要去的那一处在内容里的位置；还没真排出来的没有。
     func spot(of target: ChatFollow.Target) -> (top: CGFloat, height: CGFloat)? {
@@ -140,14 +145,15 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    /// 正在读的那一处挪了多少（取走就清掉）。`follows`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
+    /// 正在读的那一处挪了多少，连同折叠朝上长的（取走就清掉）。`follows`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
     /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
     /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。
     /// 按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
     func take() -> (moved: CGFloat, follows: Bool) {
         state.withLock { state in
-            let moved = Self.whole(state.pending)
-            state.pending -= moved
+            let whole = Self.whole(state.pending), moved = whole + state.risen
+            state.pending -= whole
+            state.risen = 0
             if state.keeping { state.inFlight += moved }
             return (moved, state.keeping)
         }
@@ -160,9 +166,12 @@ nonisolated final class ChatAnchor: Sendable {
             state.keeping = keeping
             state.lastRead = read
             if state.layout != state.seen, let mark = state.mark, let now = Self.locate(mark, in: state) {
-                state.pending += now - mark.run.top - mark.point
+                let moved = now - mark.run.top - mark.point
+                // 开合着的折叠整块在读到的那一处上面：挪的就是它自己报的那一截，不算两遍
+                if state.risen == 0 || abs(moved - state.risen) > 0.5 { state.pending += moved }
             }
-            let ahead = keeping ? state.inFlight + state.pending : 0, top = read + ahead, shift = Self.whole(ahead)
+            let ahead = keeping ? state.inFlight + state.risen : 0, top = keeping ? read + ahead + state.pending : read
+            let shift = keeping ? ahead + Self.whole(state.pending) : 0
             state.seen = state.layout
             state.mark = Self.mark(at: top, height: height, in: state)
             return Tracked(

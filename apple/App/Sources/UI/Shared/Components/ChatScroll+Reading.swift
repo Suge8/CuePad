@@ -13,16 +13,6 @@ extension ChatScroll {
         if before == nil { toEnd(reader) }
         // 之前离满一屏还差多少：整段贴着底，顶上空着这么多。长出来的先填它，整段自己往上挪；填满了才滚得动
         let spare = max(0, place.container - last.height - last.floating), taller = reading.height - last.height
-        // 钮在底边的折叠在开合（`RisingFold`）：这一段的高不是在末尾长出来的，它底下的留在原处，不滑、不留白。
-        // 贴着最新时底边锚定已经做到；没贴着时系统的底边锚定不管，每帧把偏移跟上变的那一截（不取整：一帧差半点，收到一半就越过贴底的线）。
-        // 离最新处够不够近按跟上之后的算：收得快时一帧矮下去几十点，按跟上之前的算就成了已经滚到最新处，接着整段被拽下去
-        let unfolding = follow.wrappedValue.growsUp
-        var near = reading.nearNewest
-        if unfolding, !pinned, let before {
-            let rose = max(-place.scrolled, place.total - reading.floating - (before.place.total - last.floating) - spare)
-            lift.scroll(by: rose)
-            near = place.near(after: rose)
-        }
         let glides = before?.place.wrap == place.wrap
         // 正滑过去时出发的那一处还露着，不换成空白
         let onScreen = lift.travels ? self.onScreen.union(reading.anchor.onScreen) : reading.anchor.onScreen
@@ -41,9 +31,9 @@ extension ChatScroll {
             }
             follow.wrappedValue.prepended(nearOldest: reading.nearOldest)
         }
-        // 滑多少、留多少只算正在读的往下长出、收走的。上面的（图晚一步显出来、离屏空白换成真的）眼前没动过：
+        // 滑多少、留多少只算正在读的往下长出、收走的。上面的（图晚一步显出来、离屏空白换成真的、钮在底边的折叠朝上长）眼前没动过：
         // 按总高算的话，上面矮了多少就在底下垫多高的空白，矮得多时整栏被顶出屏幕。两个数各自取整，差一点不算
-        let tail = taller - moved, grown = unfolding || abs(tail) <= 1 ? 0 : tail
+        let tail = taller - moved, grown = abs(tail) <= 1 ? 0 : tail
         // 滚起来的头一下，"他在滚"（`onScrollPhaseChange`）排在这次读数后面才报。只等它的话这一下先被当成系统挪走的、拽回最新处：
         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动
         let scrolling = follow.wrappedValue.scrolling || lift.scrolled, following = follow.wrappedValue.following && !scrolling
@@ -56,7 +46,7 @@ extension ChatScroll {
         var next = follow.wrappedValue
         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘、输入框随贴底状态收起与展开）、内容边距变了，
         // 离最新处也会越线，那不是用户滚的。算进去的话贴底状态改了回复框，回复框又改回可见区，一次排版里来回翻、永不收敛，主线程卡死
-        next.scrolled(atNewest: near || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.place.scrolled != place.scrolled)
+        next.scrolled(atNewest: reading.nearNewest || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.place.scrolled != place.scrolled)
         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
         if next != follow.wrappedValue { follow.wrappedValue = next }
         // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次

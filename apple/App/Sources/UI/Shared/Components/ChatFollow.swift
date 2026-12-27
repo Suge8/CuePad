@@ -12,7 +12,6 @@ nonisolated struct ChatFollow: Equatable {
     /// 在滚：手还在滚、按着半路停住的画面，或惯性没走完
     var scrolling = false
     private var opened: Set<UUID> = []
-    private var growingUp: [UUID: Int] = [:]
     private var withinSlack = true
     private var revealed = false
     private(set) var deferred = false
@@ -83,20 +82,6 @@ nonisolated struct ChatFollow: Equatable {
             atNewest = false
             revealed = false
         }
-    }
-
-    /// 钮在底边的折叠（`RisingFold`）开合的那一段：它底下的都不动、内容朝上长，滚动区不把这段高当成末尾新长出来的。
-    mutating func grow(_ key: UUID, _ growing: Bool) {
-        let count = growingUp[key, default: 0] + (growing ? 1 : -1)
-        growingUp[key] = count > 0 ? count : nil
-    }
-
-    var growsUp: Bool { !growingUp.isEmpty }
-
-    /// 一块折叠离开了对话（段换成占位、气泡换下）：它的开合动画的收尾不一定还来。
-    mutating func leave(_ key: UUID) {
-        growingUp[key] = nil
-        opened.remove(key)
     }
 
     mutating func stay(_ key: UUID, _ open: Bool) {
@@ -233,8 +218,6 @@ struct ChatJump: Equatable {
 struct ChatStay: Equatable {
     let column: UUID
     let stay: (UUID, Bool) -> Void
-    let grow: (UUID, Bool) -> Void
-    let leave: (UUID) -> Void
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.column == b.column }
 }
