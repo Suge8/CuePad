@@ -229,7 +229,7 @@ final class AppSettings {
         }
     }
 
-    init(defaults: UserDefaults, soundsByDefault: Bool = true) {
+    init(defaults: UserDefaults, soundsByDefault: Bool) {
         DebugHooks.dropLaunchArguments(from: defaults)
         self.defaults = defaults
         theme = defaults.string(forKey: Key.theme).flatMap(Theme.init(rawValue:)) ?? .system

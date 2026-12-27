@@ -18,12 +18,12 @@ struct IsolationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let location = try LibraryLocation.resolve(environment: ["CUEPAD_LIBRARY_DIR": directory.path])
 
-        let settings = AppSettings(defaults: location.makeDefaults())
+        let settings = AppSettings(defaults: location.makeDefaults(), soundsByDefault: false)
         settings.theme = .dark
         settings.navigationPane = .progress
         settings.setWindowFrame("10 20 300 200 0 0 1440 900", for: "main")
 
-        let reread = AppSettings(defaults: location.makeDefaults())
+        let reread = AppSettings(defaults: location.makeDefaults(), soundsByDefault: false)
         #expect(reread.theme == .dark)
         #expect(reread.navigationPane == .progress)
         #expect(reread.windowFrame(for: "main") == "10 20 300 200 0 0 1440 900")
@@ -47,7 +47,7 @@ struct IsolationTests {
         ]
         try before.write(to: plist)
 
-        let settings = AppSettings(defaults: location.makeDefaults())
+        let settings = AppSettings(defaults: location.makeDefaults(), soundsByDefault: false)
         #expect(settings.remoteDevices == ["studio": "enc-old"] && settings.remoteLastHost == "studio" && settings.remoteViewing == ["live": "studio"])
         #expect(settings.remoteBinding == .init(nonce: "n", host: "studio", viewing: nil))
         #expect(settings.accelerator(.main) == "Alt+KeyQ" && settings.windowFrame(for: "main") == "10 20 300 200 0 0 1440 900")
@@ -72,7 +72,7 @@ struct IsolationTests {
     }
 
     @Test func 窗口位置存进设置_不写系统的自动保存域() async throws {
-        let settings = AppSettings(defaults: TempDefaults())
+        let settings = AppSettings(defaults: TempDefaults(), soundsByDefault: false)
         let window = NSWindow(contentRect: NSRect(x: 100, y: 120, width: 640, height: 480), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
         let keeper = WindowFrameKeeper(window: window, name: "main", settings: settings)
 

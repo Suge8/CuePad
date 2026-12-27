@@ -6,7 +6,7 @@ import Testing
 @Suite(.releasesLibraries)
 struct ReplyTests {
     private func settings(_ preferences: TempDefaults) -> AppSettings {
-        AppSettings(defaults: preferences)
+        AppSettings(defaults: preferences, soundsByDefault: false)
     }
 
     @Test func 离开再回来草稿还在_文字跨退出保留_卡片只留在这次运行() {
