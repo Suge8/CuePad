@@ -13,7 +13,7 @@ actor ZonePuller {
   private var queued: (id: UUID, task: Task<SyncPullResult, any Error>)?
   /// 欠着一次拉取：每次开始就记上，拉成了才勾掉。门铃通着的 Mac、没开着会话页的手机都不按节奏拉，所以没拉成的每种情形都有谁再叫（`due`）：
   /// - 请求失败（不管哪种毛病），或从没同步过的本机碰到区还没建：自己按退避排（`retryLater`）。
-  /// - 被等待按住（`RetryHeld`）：自己排在放行的那一刻（`SyncCoordinator.pullOpens`）。
+  /// - 被等待按住（`RetryHeld`）：自己排在放行的那一刻（`SyncCoordinator.serverOpens`）。
   /// - 账号闸门关着、拉到一半关上（`canSync`、`SyncPaused`）：不排，认好账号时的 `retryDue` 叫。
   /// - 停下等用户决定：决定之后是新的一代，这一个不再发。
   private var owed = false
@@ -83,7 +83,7 @@ actor ZonePuller {
       if await coordinator.zoneMissing(deletedByUser: error.code == .userDeletedZone) { retryLater() }
       return .incomplete
     } catch is RetryHeld {
-      retry(at: await coordinator.pullOpens ?? .now)
+      retry(at: await coordinator.serverOpens ?? .now)
       return .incomplete
     } catch {
       if !(error is SyncPaused) {

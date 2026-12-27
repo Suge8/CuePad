@@ -82,7 +82,6 @@ extension SyncCoordinator {
       failed(error)
       throw error
     }
-    guard canSync else { throw SyncPaused() }
     return batch
   }
 
@@ -97,6 +96,7 @@ extension SyncCoordinator {
 
   func reserveForUpload(_ prepared: OutgoingBatch) async throws -> (batch: OutgoingBatch, obsolete: Set<String>) {
     let obsolete = try await store.reserveForUpload(prepared.saves.compactMap(RecordMapper.row(from:)))
+    try cleared()
     var batch = prepared
     batch.drop(obsolete)
     return (batch, obsolete)
@@ -118,7 +118,6 @@ extension SyncCoordinator {
   }
 
   func takeFile(_ name: String) async throws -> CKRecord? {
-    guard canSync else { throw SyncPaused() }
     guard fileUploads.insert(name).inserted else { return nil }
     do {
       // 给的清单可能是早先读的：其间传完的不再传
@@ -127,6 +126,7 @@ extension SyncCoordinator {
         return nil
       }
       try await store.noteSent([row])
+      try cleared()
       return record
     } catch {
       fileUploads.remove(name)
