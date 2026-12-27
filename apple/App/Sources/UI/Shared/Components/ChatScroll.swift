@@ -48,6 +48,7 @@ struct ChatScroll<Content: View>: View {
                             .environment(\.chatLift, lift)
                             .environment(\.chatOnScreen, onScreen)
                             .environment(\.chatSeeksAsk, follow.wrappedValue.target?.landing == .ask)
+                            .id(Self.start)
                         Color.clear.frame(height: 0).id(Self.end)
                     } }
                 }
@@ -127,11 +128,13 @@ struct ChatScroll<Content: View>: View {
                         // 滚起来的头一下，"他在滚"（`onScrollPhaseChange`）排在这次读数后面才报。只等它的话这一下先被当成系统挪走的、拽回最新处：
                         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动
                         let scrolling = follow.wrappedValue.scrolling || lift.scrolled, following = follow.wrappedValue.following && !scrolling
-                        // 带着动画变的（点开一块、细节晚到、收起）系统一帧帧挪，这里不滑。它挪完之前（滚动视图的内容高还没到上一次读数的高）位置都归它
-                        let eased = anchor.eased && taller != 0, easing = offset.easing && abs(lift.height - last.height - last.floating) > 1
+                        // 这次变化之前滚动视图里的内容实有多高，离满一屏还差多少（不满一屏时系统让整段贴着底，顶上空着这么多）
+                        let total = last.height + last.floating, stood = lift.height ?? total, spare = delivered.container - stood
+                        // 带着动画变的（点开一块、细节晚到、收起）系统一帧帧挪，这里不滑，也不动留白：留白一下就扣掉、添上，高却才开始变，整段先跳一截再回来
+                        let eased = anchor.eased && taller != 0, easing = offset.easing && abs(stood - total) > 1
                         offset.easing = eased || easing
-                        // 这期间不动留白：一下就扣掉、添上，高却还在慢慢变，整段先跳一截再回来，iPhone 上还会把它停在半路
-                        let rising = eased || easing ? grown : fill(grown)
+                        // 跟着最新时它还没挪完、画面又正贴着底：它带着画面一起走，这时来的只管滑，碰留白会把它停在半路（iPhone）。没贴着底的它不管，照平常放
+                        let carried = easing && following && spare < 0 && lift.room <= 1, rising = eased || carried ? grown : fill(grown)
                         var next = follow.wrappedValue
                         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘、输入框随贴底状态收起与展开）、内容边距变了，
                         // 离最新处也会越线，那不是用户滚的。算进去的话贴底状态改了回复框，回复框又改回可见区，一次排版里来回翻、永不收敛，主线程卡死
@@ -140,13 +143,16 @@ struct ChatScroll<Content: View>: View {
                             byUser: scrolling && delivered.moved)
                         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
                         if next != follow.wrappedValue { follow.wrappedValue = next }
-                        if eased { return }
+                        // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
+                        if eased { return settle(reader, after: Motion.Glide.duration) }
+                        // 底下收走的，画面越过新的底多少就留多少空白：跟不跟着，眼前的都不动。它还在挪时此刻的底比挪完的高或低，按越过得多的那个
+                        let past = min(-grown, max(offset.read - offset.end, -grown - lift.room))
+                        if past > 0, glides, !carried { keep(past) }
                         guard following, !defers else {
-                            // 没在跟着：不满一屏时整段贴着底，末尾长多少系统就往上挪多少，到顶上不空为止，剩下的长在底下；
-                            // 底下收走的，画面越过新的底多少就留多少空白——它还在挪时，此刻的底可能比挪完的低，按越过得多的那个
-                            let past = min(-grown, max(offset.read - offset.end, -grown - lift.room))
-                            if glides, grown > 0, !delivered.filled { lift.slide(by: min(rising, -delivered.end)) }
-                            if glides, past > 0 { keep(past) }
+                            // 没在跟着，不满一屏时也滑：整段贴着底，末尾长多少系统就往上挪多少，到顶上不空为止，剩下的长在底下
+                            if glides, spare >= 0, grown > 0 { lift.slide(by: min(rising, spare)) }
+                            // 长过一屏的那一下系统仍按贴底放，正在看的整段被甩上去：停到开头，多出来的在底下
+                            if spare >= 0, rising > spare { reader.scrollTo(Self.start, anchor: .top) }
                             return
                         }
                         // 新内容、正在说的话在下面长出来：跟到新的最新处，整段滑上去。
@@ -156,15 +162,13 @@ struct ChatScroll<Content: View>: View {
                         // 底下空着一截，矮得多时整屏空白。只认变矮：发出一句的那一拍里有一次读数的可见区还没算上两行的输入框，
                         // 按"越过了"补回的话对话先掉下去再滑上来
                         let shrank = taller < 0 || reading.floating < last.floating
-                        if grown < 0, glides, !easing, reading.nearNewest, offset.read <= max(offset.end, 0) { keep(-grown) }
                         if !Self.followsKeyboard, delivered.viewShrank, !next.deferred {
                             // 窗口变矮（Mac）：读数报已停在新的最新处，画面却隔一次就有一次还在原处（实测 27.3），最后几行压在回复框下
                             toEnd(reader)
                             settle(reader)
-                        } else if easing || grown > 0 && !delivered.filled {
-                            // 位置归系统放，这里只滑：它还在挪；或原来不满一屏——它撤掉短内容贴底的那段边距时连偏移一起挪，放得准，这里再放就挪了两遍，滚过了底。
-                            // 收走的先扣此刻离底还有的那截（`room`），扣不够的才会掉下来
-                            if glides { lift.slide(by: grown > 0 ? rising : min(0, grown + lift.room)) }
+                        } else if carried || grown > 0 && spare >= 0 {
+                            // 位置归系统放，这里只滑：它正带着画面走；或原来不满一屏——它撤掉短内容贴底的那段边距时连偏移一起挪，放得准，这里再放就挪了两遍，滚过了底
+                            if glides { lift.slide(by: rising) }
                         } else if grown > 0 || grown == 0 && moved != 0, reading.nearNewest || offset.end - offset.read <= grown + ChatFollow.slack {
                             // 填进留白的那一截，底下跟着收掉同样高
                             lift.follow(to: offset.newest - (grown - rising), above: moved, glides: glides)
@@ -210,18 +214,3 @@ struct ChatScroll<Content: View>: View {
 }
 
 nonisolated let chatContentSpace = "ChatScroll.content"
-
-/// 宽为 0 的提议不排对话。滚动区的边是它自己的安全区（`safeAreaPadding`），系统排这几层边时先问滚动区按 0 宽的最小尺寸，
-/// 滚动区就把整段对话按 0 宽排一遍——一字一行，比按真宽排贵好几倍——连带里面几块按几个中间宽再排；之后才按真宽排。
-/// 打开一个长会话时这些没人看的排版占了文字排版的七成（真实库，看板→会话：同一段回答按 0、122、632 各排一次，0 宽那次 94M、真宽 18M）。
-/// 0 宽只出自这种最小尺寸的问法：页不会把对话真摆成 0 宽，答 0 对边的排法没有影响（几层边都是固定的边距，不放内容）。
-private struct ZeroWidthSkip: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard proposal.width != 0, let child = subviews.first else { return .zero }
-        return child.sizeThatFits(proposal)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: proposal)
-    }
-}

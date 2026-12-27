@@ -209,7 +209,7 @@ import SwiftUI
     private var shown: CGRect? { scrollView?.bounds }
     private var window: CALayer? { scrollView?.layer }
     /// 滚动视图里的内容此刻多高：带着动画变时一帧帧到位
-    var height: CGFloat { scrollView?.contentSize.height ?? 0 }
+    var height: CGFloat? { scrollView?.contentSize.height }
 
     /// 内容里的 `y` 停在可见区上沿时的偏移，到头为止
     private func bounded(_ y: CGFloat) -> CGFloat {
@@ -246,7 +246,7 @@ import SwiftUI
     private var shown: CGRect? { probe?.enclosingScrollView?.contentView.bounds }
     private var window: CALayer? { probe?.enclosingScrollView?.contentView.layer }
     /// 滚动视图里的内容此刻多高：带着动画变时一帧帧到位
-    var height: CGFloat { content?.frame.height ?? 0 }
+    var height: CGFloat? { content?.frame.height }
 
     /// 内容里的 `y` 停在可见区上沿时的偏移，到头为止
     private func bounded(_ y: CGFloat) -> CGFloat {

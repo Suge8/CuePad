@@ -48,16 +48,15 @@ extension ChatScroll {
         var easing = false
         private var wrap = Wrap()
         /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
-        private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat, end: CGFloat)?
+        private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat)?
 
         struct Delivered {
             let reading: Reading?
             let viewShrank: Bool
             let rewrapped: Bool
             let moved: Bool
-            /// 上一次最新处在哪：不满一屏时是负的，顶上还空着那么多
-            let end: CGFloat
-            var filled: Bool { end > 0 }
+            /// 上一次可见区多高；头一次读数时不知道，按不满一屏算
+            let container: CGFloat
         }
 
         func set(newest: CGFloat, read: CGFloat, end: CGFloat, near: Bool, container: CGFloat, wrap: Wrap) {
@@ -65,10 +64,10 @@ extension ChatScroll {
         }
 
         func deliver(_ reading: Reading) -> Delivered {
-            defer { delivered = (reading, container, wrap, read, end) }
+            defer { delivered = (reading, container, wrap, read) }
             return Delivered(
                 reading: delivered?.reading, viewShrank: delivered.map { container < $0.container } ?? false,
-                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true, end: delivered?.end ?? 0)
+                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true, container: delivered?.container ?? .infinity)
         }
     }
 
@@ -121,12 +120,13 @@ extension ChatScroll {
     }
 
     /// 补滚到了没有：读数报的最新处比滚动区真用上的内容高早一步（回复框一帧里接连长高两次，第二次补滚按旧的内容高被截在半路），
-    /// 下一帧还没到最新处就再滑过去。只补一次，不轮询。
+    /// 下一帧还没到最新处就再滑过去。只补一次，不轮询。`after`：带着动画变的，等它走完再核对。
     /// 在上面排开一段后停回最新处（`prepending`）也会被截在半路（打开时排开的那一段与上一次上滑挤在相邻两帧），那时不带动画：正在读的就是最新处，不该看到一段滑动。
-    func settle(_ reader: ScrollViewProxy, animated: Bool = true) {
+    func settle(_ reader: ScrollViewProxy, animated: Bool = true, after delay: TimeInterval = 0) {
         Task {
+            try? await Task.sleep(for: .seconds(delay))
             await NextFrame.wait()
-            guard follow.wrappedValue.following, sliding == nil, offset.read < offset.end else { return }
+            guard pinned, sliding == nil, offset.read < offset.end else { return }
             if animated { lift.travel(to: .infinity, over: anchor) } else { toEnd(reader) }
         }
     }
@@ -144,6 +144,7 @@ extension ChatScroll {
         settle(reader, animated: false)
     }
 
+    static var start: String { "chat.start" }
     static var end: String { "chat.end" }
 
     /// 不写进滚动位置（`position`）：那里存着的点
