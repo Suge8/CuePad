@@ -29,10 +29,14 @@ final class ChatDerived {
     private var facts = Facts()
     /// 摆出来的那些条
     private var shown: Set<UUID> = []
+    /// 在跑的那一轮的各项（`Chat.keys`），说的话都摆着；它落成的回复接着照在跑时那样摆（`spoken`），直到他离开
+    private var running: Set<String> = []
+    private var spoken: Set<UUID> = []
 
     /// `away`：他没在看，摆着的也可以收了。`noted`：他批注到一半的那几条，不收。
     func refresh(_ digest: SessionDigest?, at moment: Speech.Moment, noted: Set<UUID>, away: Bool) -> Facts {
         guard let digest else { return Facts() }
+        defer { if let tools = digest.session?.pendingTools { running = Chat.keys(tools) } }
         let key = Key(
             messages: digest.messages, previews: digest.previews, origins: digest.origins, callers: digest.callers, calls: digest.calls, deliveries: digest.deliveries, moment: moment,
             noted: noted, away: away)
@@ -41,8 +45,14 @@ final class ChatDerived {
         let outgoing = Chat.outgoing(digest.deliveries, messages: digest.messages)
         let entries = Chat.entries(
             digest.messages, previews: digest.previews, deliveries: digest.deliveries, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
-        let (items, folded) = Chat.traced(entries, keeping: away ? noted : shown.union(noted))
-        let tidied = facts.tidied + (shown.isDisjoint(with: folded) ? 0 : 1)
+        var (items, folded) = Chat.folded(entries, keeping: away ? noted : shown.union(noted))
+        let tidied = facts.tidied + (shown.isDisjoint(with: folded) && (spoken.isEmpty || !away) ? 0 : 1)
+        if away {
+            spoken = []
+        } else if let newest = entries.last(where: { $0.role == .pi }), !shown.contains(newest.id), !running.isDisjoint(with: Chat.keys(newest.tools?.value)) {
+            spoken.insert(newest.id)
+        }
+        for index in items.indices where spoken.contains(items[index].id) { items[index].spoken = true }
         shown = Set(entries.lazy.map(\.id)).subtracting(folded)
         let trips = outgoing.map { Speech.trip($0, at: moment) }
         facts = Facts(

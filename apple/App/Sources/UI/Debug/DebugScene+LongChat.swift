@@ -38,7 +38,9 @@ extension DebugScene {
             var tools = ChatMessage.Tools()
             for step in 0..<15 {
                 await Task.wait(for: .milliseconds(200))
-                tools.record(.init(kind: step % 4 == 0 ? .said : .command, target: step % 4 == 0 ? String(localized: "看一下第 \(step) 步的输出", table: "Demo") : "pnpm test -- --run case\(step)"))
+                var item = ChatMessage.Tools.Item(kind: step % 4 == 0 ? .said : .command, target: step % 4 == 0 ? String(localized: "看一下第 \(step) 步的输出", table: "Demo") : "pnpm test -- --run case\(step)")
+                if item.kind == .said { item.record = UUID() } else { item.calls = ["stream-\(round)-\(step)"] }
+                tools.record(item)
                 try await write([], Recap(pendingPrompt: you.text, pendingTools: tools))
                 let helper = SubagentState(name: "helper-\(round)", role: String(localized: "工程师", table: "Demo"), phase: .known(.running), action: String(localized: "第 \(step) 步", table: "Demo"), startedAt: you.at)
                 try await set(step % 2 == 0 ? .tool : .thinking, detail: step % 2 == 0 ? "bash · pnpm test case\(step)" : nil, agents: [helper])

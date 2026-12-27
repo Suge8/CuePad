@@ -167,16 +167,7 @@ private struct ChatSegment: View, Equatable {
     }
 
     @ViewBuilder private func row(_ entry: ChatEntry, last: Bool) -> some View {
-        if case .trace(let earlier) = entry.role {
-            TraceLine(id: entry.id, earlier: earlier) { block($0, last: false) }
-        } else {
-            block(entry, last: last)
-        }
-    }
-
-    @ViewBuilder private func block(_ entry: ChatEntry, last: Bool) -> some View {
         switch entry.role {
-        case .trace: EmptyView()
         case .user:
             UserBubble(
                 id: entry.id, stored: entry.text, look: .session, fromCue: entry.fromCue, caller: entry.caller, fadesIn: entry.arrivesLate,
@@ -191,9 +182,9 @@ private struct ChatSegment: View, Equatable {
                 actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
             ReplyBlock(
-                id: entry.id, text: entry.text, took: entry.took.map(SessionClock.took), tools: entry.tools?.value, versions: entry.versions,
-                earlier: entry.versions.compactMap { version in version.tools?.value.map { RoundProcess.Stretch(id: version.id, tools: $0) } },
-                session: session, notes: notes.filter { $0.entry == entry.id }, newest: entry.id == newest, bar: bars[entry.id], fadesIn: !swapsInPlace)
+                entry: entry, tools: entry.tools?.value, session: session, notes: notes.filter { $0.entry == entry.id }, newest: entry.id == newest, bar: bars[entry.id],
+                fadesIn: !swapsInPlace
+            ) { if !entry.previews.isEmpty { sent(entry).padding(.bottom, Spacing.item) } }
         case .call(let call): HelperCard(call: call)
         case .notice(let notice) where notice.changesContext:
             ContextBoundary(id: entry.id, title: notice.label)
@@ -201,10 +192,13 @@ private struct ChatSegment: View, Equatable {
             RoundEndNote(notice: notice)
         case .machine:
             MachineCards(text: entry.text)
-        case .preview:
-            PreviewBatch(previews: entry.previews, group: entry.id.uuidString, reply: { workspace.quote($0, in: entry.id, of: session) }) {
-                opened = PreviewOpening(preview: $0, batch: entry.previews, group: entry.id.uuidString)
-            }
+        case .preview: sent(entry)
+        }
+    }
+
+    private func sent(_ entry: ChatEntry) -> some View {
+        PreviewBatch(previews: entry.previews, group: entry.id.uuidString, reply: { workspace.quote($0, in: entry.id, of: session) }) {
+            opened = PreviewOpening(preview: $0, batch: entry.previews, group: entry.id.uuidString)
         }
     }
 }
@@ -221,11 +215,22 @@ extension ChatSegment {
     }
 }
 
+extension ChatNotice {
+    var icon: Icon {
+        switch self {
+        case .compacted: .renew
+        case .declined: .declined
+        case .unreadable: .unknown
+        case .stopped, .truncated: .endSession
+        }
+    }
+}
+
 private struct RoundEndNote: View {
     let notice: ChatNotice
 
     var body: some View {
-        NoteLine(icon: notice == .declined ? .declined : notice == .unreadable ? .unknown : .endSession) { Text(verbatim: notice.label) }
+        NoteLine(icon: notice.icon) { Text(verbatim: notice.label) }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .transition(.arrival)
