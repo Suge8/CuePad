@@ -15,21 +15,26 @@ final class SessionGate {
     private var queue: [Session.ID: [Waiter]] = [:]
 
     func run<T>(_ id: Session.ID, _ body: () async throws -> T) async throws -> T {
-        let admitted = (generation, aborts[id])
+        let admitted = (generation: generation, aborts: aborts[id])
         try await enter(id)
         defer { leave(id) }
-        guard admitted == (generation, aborts[id]) else { throw CancellationError() }
+        guard admitted.generation == generation else { throw CancellationError() }
+        guard admitted.aborts == aborts[id] else { throw BridgeError.rejected(.stopped) }
         return try await body()
     }
 
     func stop() {
         generation += 1
-        for id in Array(queue.keys) { abort(id) }
+        for id in Array(queue.keys) { drop(id, CancellationError()) }
     }
 
     func abort(_ id: Session.ID) {
         aborts[id, default: 0] += 1
-        for waiter in queue.removeValue(forKey: id) ?? [] { waiter.continuation.resume(throwing: CancellationError()) }
+        drop(id, BridgeError.rejected(.stopped))
+    }
+
+    private func drop(_ id: Session.ID, _ error: any Error) {
+        for waiter in queue.removeValue(forKey: id) ?? [] { waiter.continuation.resume(throwing: error) }
     }
 
     private func enter(_ id: Session.ID) async throws {

@@ -7577,6 +7577,22 @@
         }
       }
     },
+    "停下时还没轮到这句，没有发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session was stopped before this could be sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停下时还没轮到这句，没有发出"
+          }
+        }
+      }
+    },
     "停止试听" : {
       "localizations" : {
         "en" : {

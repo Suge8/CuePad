@@ -11,14 +11,16 @@
 // 说话与停止不用标准的 `session/prompt`、`session/cancel`：dsh-acp 自己那一轮做完就回，自动一轮接一轮往下做的目标（/goal，长活里模型自己也会建）、
 // 后台命令叫醒它做的活它都不管，在跑时不收下一句，停止只停它那一轮、没有回执。都由这里办（`dsh-cuepad-work.mjs`）。
 // CuePad 的扩展方法（`DshDialect`）：
-//   `_cuepad/say`    {sessionId, prompt, delivery?}：`prompt` 同 `session/prompt` 的；`/` 开头、命令名认得的是命令（`ctx.commands`）。在跑时当场接手。
-//     开始办了才回；没收下（图存不进去）回错误，排着时被停下回错误码 -32002，在办的都照旧
+//   `_cuepad/say`    {sessionId, prompt, delivery?, by?}：`prompt` 同 `session/prompt` 的；`/` 开头、命令名认得的是命令（`ctx.commands`）。在跑时
+//     当场接手。开始办了才回，那时已经报了 `_cuepad/turn`，`by` 原样带在里面；没收下（图存不进去）回错误，排着时被停下回错误码 -32002，
+//     在办的都照旧
 //   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，都停了才回
 //   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到；插不进（歇着、正要换轮或停下）回错误码
 //     -32001，该当一句话说。它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
 //   `_cuepad/rename` {sessionId, name}
 // 插件发给 CuePad 的通知：
-//   `_cuepad/turn` {sessionId, running, stopReason?, error?}：它开始办新的一段（在办的那一段到此为止，中间不歇）、都歇下了。哪一段在办以这个为准
+//   `_cuepad/turn` {sessionId, running, by?, asks?, stopReason?, error?}：它开始办新的一段（在办的那一段到此为止，中间不歇）、都歇下了。
+//   哪一段在办、谁开的以这个为准（`dsh-cuepad-work.mjs`）
 // 插件发给 CuePad 的请求（CuePad 回了才接着做）：
 //   `_cuepad/ask_user_question` {sessionId, questions}：`ask_user_question` 工具要你回答（dsh 的 `AskUserQuestionItem`，托管会话才插这个工具）；
 //   回 {answers} 交给它，回 {cancelled: true}（这一轮停下、没答就作废）这次提问失败。dsh 自己收回（停下这一轮）时不再等回应
@@ -170,14 +172,14 @@ function extensions(ctx, work, steered) {
     return found;
   };
   return {
-    async say({ sessionId, prompt, delivery }) {
+    async say({ sessionId, prompt, delivery, by }) {
       const target = agent(sessionId), line = prompt.length === 1 && prompt[0].type === "text" ? prompt[0].text : "";
       const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
       if (name && commands(ctx, target).some((c) => c.name === name)) {
-        await work.command(() => execute(ctx, target, line, delivery));
+        await work.command(() => execute(ctx, target, line, delivery), by);
       } else {
         const text = prompt.filter((block) => block.type === "text").map((block) => block.text).join("");
-        await work.say(() => userMessage(ctx, text, prompt.filter((block) => block.type === "image"), delivery));
+        await work.say(() => userMessage(ctx, text, prompt.filter((block) => block.type === "image"), delivery), by);
       }
       return {};
     },

@@ -147,10 +147,9 @@ final class ACPSession {
         mcpWaiters = [:]
     }
 
-    func say(_ blocks: [JSONValue], deliveryID: String? = nil, handed: @escaping @MainActor () -> Void = {}) async throws {
+    func prompt(_ blocks: [JSONValue], deliveryID: String? = nil) throws {
         let connection = try live
         guard let sessionID else { throw HostedSessionError.notRunning }
-        if let reporter { return try await reporter.say(blocks, deliveryID: deliveryID, session: sessionID, on: connection, handed: handed) }
         var params: [String: JSONValue] = ["sessionId": .string(sessionID), "prompt": .array(blocks)]
         if let meta = dialect.promptMeta(deliveryID: deliveryID) { params["_meta"] = meta }
         let mine = begin()
@@ -164,7 +163,13 @@ final class ACPSession {
             case .failure: break
             }
         }
-        handed()
+    }
+
+    /// 交出一句：标准的交出即开轮（`prompt`），自己报每一轮的那家开始办了才回
+    func say(_ blocks: [JSONValue], deliveryID: String? = nil, as claim: HostedTurns.Claim? = nil) async throws {
+        guard let reporter else { return try prompt(blocks, deliveryID: deliveryID) }
+        guard let sessionID else { throw HostedSessionError.notRunning }
+        try await reporter.say(blocks, deliveryID: deliveryID, as: claim, session: sessionID, on: live)
     }
 
     /// 请 Agent 停下这一轮（`session/cancel`，标准里没有回执）：收尾由 `HostedTurns` 等它的回应。
@@ -183,7 +188,6 @@ final class ACPSession {
         try await changes.next()
     }
 
-    @discardableResult
     private func begin() -> Int {
         turn += 1
         speak(nil)
@@ -213,7 +217,7 @@ final class ACPSession {
     }
 
     private func beginStranded() {
-        begin()
+        _ = begin()
         for id in steers.takeStranded() { emit(.received(id)) }
     }
 
@@ -269,7 +273,7 @@ final class ACPSession {
         switch signal {
         case .turnStarted:
             if !turns.running {
-                begin()
+                _ = begin()
             } else if prompted == turn, !promptRunning {
                 promptRunning = true
                 changes.happened()
@@ -278,9 +282,9 @@ final class ACPSession {
             guard turns.running, prompted == turn else { return finish(nil, failure: failure) }
             reported = failure
             promptRunning = false
-        case .began:
-            turns.replacing { finish(nil, failure: nil, cut: true) }
-            begin()
+        case .began(let claim, let asks):
+            turns.began(claim, asks: asks) { finish(nil, failure: nil, cut: true) }
+            _ = begin()
         case .rested(let failure, let cut): finish(nil, failure: failure, cut: cut)
         case .context(let used): noteContext(used: used, window: contextWindow)
         case .dispatched: turns.asked()
@@ -296,18 +300,18 @@ final class ACPSession {
         switch update["sessionUpdate"]?.string {
         case "agent_message_chunk":
             guard turns.running, let text = update["content"]?["text"]?.string else { return }
-            if !dialect.prints(update) { turns.asked() }
+            if !dialect.prints(update) { worked() }
             var parts = draft ?? DraftParts()
             parts.append(text, to: 0)
             speak(parts)
             turns.facts.work(.thinking)
         case "agent_thought_chunk":
             guard turns.running else { return }
-            turns.asked()
+            worked()
             turns.facts.work(.thinking)
         case "tool_call":
             guard turns.running else { return }
-            turns.asked()
+            worked()
             speak(nil)
             let (name, input) = dialect.step(update)
             emit(.tool(id: update["toolCallId"]?.string ?? "", name: name, arguments: String(decoding: input.data, as: UTF8.self)))
@@ -330,6 +334,11 @@ final class ACPSession {
         default:
             break
         }
+    }
+
+    /// 模型干起活了。自己报每一轮的那家不从这里看：是哪一句让它干的由它报（`ACPSignal.began`）
+    private func worked() {
+        if reporter == nil { turns.asked() }
     }
 
     private func toolSettled(_ update: JSONValue) {

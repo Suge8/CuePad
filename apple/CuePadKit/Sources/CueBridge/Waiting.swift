@@ -43,8 +43,9 @@ final class StopPhase {
         let work = Task { try await body() }
         if cancellable { running[id] = work }
         defer { running[id] = nil }
-        try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
-        if cancellable, generation != started { throw CancellationError() }
+        let outcome = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
+        if cancellable, generation != started { throw BridgeError.rejected(.stopped) }
+        try outcome.get()
     }
 
     func cancelAll() {

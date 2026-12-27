@@ -51,7 +51,7 @@ extension RealCodexHostedTests {
             let speech = Task { try await rig.bridge.send(SessionMessage(text: "Reply with the single word LOST."), to: id) }
             try await eventually("发话的停止回了 -32600，在等这一轮开跑") { fault.refusedStops == 1 }
             async let stop: Void = rig.bridge.abort(id)
-            await #expect(throws: CancellationError.self) { try await speech.value }
+            await #expect(throws: BridgeError.rejected(.stopped)) { try await speech.value }
             fault.lateStart = false
             try await stop
             #expect(fault.refusedStops == 1)

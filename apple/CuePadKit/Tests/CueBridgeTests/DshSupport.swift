@@ -55,6 +55,9 @@ final class DshRig {
         try? FileManager.default.removeItem(at: root)
     }
 
+    /// 它与子代理向模型要回答的请求：dsh 探连接的 `GET /`、起会话名的不算
+    var asks: [FakeRequest] { fake.requests.filter { $0.api == .messages && !$0.isTitle } }
+
     /// 开好会话，斜杠命令的清单也到了
     func open(_ token: String) async throws -> Session.ID {
         let id = try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil)
@@ -76,6 +79,15 @@ final class DshRig {
     func recorded(_ id: Session.ID, _ words: [String]) throws -> Bool {
         let text = try String(contentsOf: try #require(bridge.session(id: id)?.sessionFile), encoding: .utf8)
         return words.allSatisfy(text.contains)
+    }
+
+    /// 同上，在它或子代理的记录里（各有一份）
+    func recorded(anywhere words: String) throws -> Bool {
+        let sessions = try #require(FileManager.default.enumerator(at: root.appending(path: "dsh"), includingPropertiesForKeys: nil))
+        return try sessions.contains { file in
+            guard let file = file as? URL, file.lastPathComponent == DshHistory.fileName else { return false }
+            return try String(contentsOf: file, encoding: .utf8).split(separator: "\n").contains { $0.contains("agent/inbox/spliced") && $0.contains(words) }
+        }
     }
 
     func say(_ line: String, to id: Session.ID) async throws {

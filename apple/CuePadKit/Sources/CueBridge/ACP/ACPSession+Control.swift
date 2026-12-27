@@ -8,9 +8,7 @@ extension ACPSession: SessionLink {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        try await turns.send(opener: message.opener, opens: true, stop: halting) { handed in
-            try await say(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID, handed: handed)
-        }
+        try await hand(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID, opener: message.opener, opens: true)
         if !message.text.isEmpty, let id {
             bridge?.update(id) { if $0.firstMessage == nil { $0.firstMessage = message.text } }
         }
@@ -21,15 +19,15 @@ extension ACPSession: SessionLink {
     }
 
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
-        try await turns.send(opener: opener, opens: false, stop: halting) { handed in
-            try await say(ACPContent.prompt(text: line, images: []), handed: handed)
-        }
+        try await hand(ACPContent.prompt(text: line, images: []), opener: opener, opens: false)
     }
 
-    /// 说下一句之前怎么停下在跑的那一轮；自己接手的那家不用先停
-    private var halting: (@MainActor () async throws -> Void)? {
-        guard reporter == nil else { return nil }
-        return { [self] in try cancel() }
+    private func hand(_ blocks: [JSONValue], deliveryID: String? = nil, opener: TurnOpener?, opens: Bool) async throws {
+        if reporter != nil {
+            try await turns.hand(opener: opener, opens: opens) { try await say(blocks, deliveryID: deliveryID, as: $0) }
+        } else {
+            try await turns.send(opener: opener, opens: opens, stop: { [self] in try cancel() }) { try prompt(blocks, deliveryID: deliveryID) }
+        }
     }
 
     func abort(_: Session.ID) async throws {

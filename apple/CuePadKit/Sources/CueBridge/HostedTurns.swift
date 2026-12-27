@@ -6,8 +6,8 @@ import Foundation
 /// 结束与出错只在这里改进 `facts`。
 /// - 在跑时说一句是换轮（`send`）：先停下这一轮（各家的 `stop` 只发出停止，收尾由这里等，至多 `AgentTimeouts.stop`），被停下的那一轮
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
-///   自己接手的那家（dsh，`ACPTurnReporter`）不用先停：直接交出，它报来新的一轮就是换了（`replacing`）。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
+/// - 每一轮自己报的那家（dsh，`ACPTurnReporter`）不用先停：直接交出（`hand`），哪一句开始办了、让不让模型干活由它报（`began`）。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
 /// - 开轮者只在 CuePad 交的话说成、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
 ///   新的轮号）时换；Agent 自己开的轮不换。斜杠命令 Agent 可能自己就办完，模型干起活来才算它开的；在那之前活也是它的（`command`）。
@@ -18,6 +18,9 @@ final class HostedTurns {
         case running
         case handedOver
     }
+
+    /// 交出的一句话或一条命令：第几个开始交出的，谁说的
+    typealias Claim = (order: Int, opener: TurnOpener)
 
     var facts = SessionFacts()
     private(set) var phase: Phase = .idle {
@@ -33,13 +36,14 @@ final class HostedTurns {
     private var failure: String?
     /// 开轮者只由这两样算出，不存"换之前的"：交出中的话（`claims`，按开始交出的先后编号），与说成了的最晚那句（`said`）。
     /// 开轮者是两者里编号最大的；没交出、被拒收的从交出中拿掉就回到 `said`，盖不到别的还在交的话上。
-    private var claims: [(order: Int, opener: TurnOpener)] = []
+    private var claims: [Claim] = []
     private var said: (order: Int, opener: TurnOpener?) = (0, nil)
     /// 最晚交出的斜杠命令：活是它的（`facts.command`），到会话歇下或之后又说了话为止——连着两条命令交接的那一下还是前一条的，中间不算歇过。
-    /// 模型干起活来（`asked`）才算说了一句、算它开的轮。`turn`：它的是第几轮（`ends.count`），别的轮里模型说的不算它的；
-    /// 自己接手的那家交出时上一轮还在说，收下了才知道，在那之前为 nil。
-    private var command: (order: Int, opener: TurnOpener, turn: Int?)?
+    /// 模型干起活来（`asked`）才算说了一句、算它开的轮。
+    private var command: Claim?
     private var orders = 0
+    /// 最晚报来开始办的是第几个（`began`）：不晚于它的命令已经在办，再开一轮就是办完了
+    private var begun = 0
     private var tools: Set<String> = []
     /// 交出的那一轮报来了开始，或不会来了（停下、断开、重连后没在跑）
     private let starts: Occurrences
@@ -123,10 +127,10 @@ final class HostedTurns {
     }
 
     /// 同上，交出之后还要等别的（Claude Code 等确认收下要等这一轮做完）：写出这句的那一刻调 `handed`。
-    /// 停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`：这句确定没交出。
+    /// 这句确定没交出的：停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`，停上一轮时他按了停止抛 `stopped`。
     func send(
-        opener: TurnOpener?, opens: Bool, stop: (@MainActor () async throws -> Void)?,
-        deliver: (_ handed: @escaping @MainActor () -> Void) async throws -> Void
+        opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void,
+        deliver: (_ handed: () -> Void) async throws -> Void
     ) async throws {
         let turn = runningTurn
         let token = UUID()
@@ -135,27 +139,19 @@ final class HostedTurns {
             if handovers.contains(where: { $0.token == token && $0.step != .awaitingStart }) { handovers.removeAll { $0.token == token } }
             settleIfOrphaned()
         }
-        if let stop {
-            do {
-                try await stopPhase.run { [self] in try await halt(stop, of: turn) }
-            } catch let error as CancellationError {
-                throw error
-            } catch {
-                throw BridgeError.rejected(.previousTurnRunning)
-            }
+        do {
+            try await stopPhase.run { [self] in try await halt(stop, of: turn) }
+        } catch let error where error is CancellationError || error as? BridgeError == .rejected(.stopped) {
+            throw error
+        } catch {
+            throw BridgeError.rejected(.previousTurnRunning)
         }
         step(token, to: .delivering)
-        orders += 1
-        let order = orders
-        if let opener {
-            if opens { claims.append((order, opener)) } else { command = (order, opener, turn: stop == nil ? nil : ends.count) }
-            publishOpener()
-        }
+        let order = claim(opener, opens: opens)
         var handedOut = false
         do {
             try await deliver { [self] in
                 handedOut = true
-                if command?.order == order, command?.turn == nil { command?.turn = ends.count }
                 guard handovers.contains(where: { $0.token == token && $0.step == .delivering }) else { return }
                 if phase == .handedOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
                 settleIfOrphaned()
@@ -167,6 +163,15 @@ final class HostedTurns {
             settle(order, said: handedOut && !refused)
             throw error
         }
+    }
+
+    private func claim(_ opener: TurnOpener?, opens: Bool) -> Int {
+        orders += 1
+        if let opener {
+            if opens { claims.append((orders, opener)) } else { command = (orders, opener) }
+            publishOpener()
+        }
+        return orders
     }
 
     private func settle(_ order: Int, said landed: Bool) {
@@ -184,7 +189,7 @@ final class HostedTurns {
 
     /// 模型干起活了：在跑的若是斜杠命令那一轮，从此算它开的。
     func asked() {
-        guard let command, command.turn == ends.count else { return }
+        guard let command else { return }
         self.command = nil
         land(command.order, command.opener)
         publishOpener()
@@ -204,12 +209,31 @@ final class HostedTurns {
         return true
     }
 
-    /// Agent 自己换了一轮，在跑的到此为止：`end` 收它的尾，中间不歇下，新的一轮紧接着报来
-    func replacing(_ end: () -> Void) {
+    /// 每一轮自己报的那家：直接交出。交出时带上 `Claim`，它开始办时报回来（`began`）；没交出就把开轮者还回去，
+    /// 等不到回应、以为没交出的，报来时照样认得回来。
+    func hand(opener: TurnOpener?, opens: Bool, deliver: (Claim?) async throws -> Void) async throws {
+        let order = claim(opener, opens: opens)
+        do { try await deliver(opener.map { (order, $0) }) } catch {
+            settle(order, said: false)
+            throw error
+        }
+    }
+
+    /// 它报来新的一轮，紧接着就开始：在跑的到此为止（`end` 收它的尾），中间不歇下。`claim` 是哪句话、哪条命令开的，它自己醒来的没有；
+    /// `asks`：让模型干活了，从此算它开的；不然是条自己就办完的命令，活先是它的。
+    func began(_ claim: Claim?, asks: Bool, end: () -> Void) {
         let token = UUID()
         handovers.append((token, .delivering))
         end()
         handovers.removeAll { $0.token == token }
+        if let command, command.order <= begun { self.command = nil }
+        guard let claim else { return }
+        begun = claim.order
+        claims.removeAll { $0.order == claim.order }
+        if asks {
+            if command?.order == claim.order { command = nil }
+            land(claim.order, claim.opener)
+        } else if command == nil { command = claim }
     }
 
     func open(_ deliver: () async throws -> Void) async -> Bool {

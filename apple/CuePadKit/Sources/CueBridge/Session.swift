@@ -206,7 +206,7 @@ enum RejectReason: String {
     case noAuth = "no_auth"
     case nothingToRetry = "nothing_to_retry"
     case unconfirmedTurn = "unconfirmed_turn", userTurn = "user_turn"
-    case previousTurnRunning = "previous_turn_running"
+    case previousTurnRunning = "previous_turn_running", stopped
     case noTurn = "no_turn"
     case helperBusy = "helper_busy"
     case compacting
@@ -217,6 +217,7 @@ enum RejectReason: String {
         case .userTurn: "会话已进入另一轮，Cue 没有打断"
         case .unconfirmedTurn: "当前轮次的来源尚未确认，Cue 没有打断"
         case .previousTurnRunning: "正在做的那一轮没能停下，这句没有发出"
+        case .stopped: "停下时还没轮到这句，没有发出"
         case .helperBusy: "它正忙着别的，这次没叫成"
         case .compacting: "已经在压缩上下文，这次没有再压"
         case .noPrompt, .stalePrompt: "这个问题已经答过了，或 Agent 已经不在等这个问题"

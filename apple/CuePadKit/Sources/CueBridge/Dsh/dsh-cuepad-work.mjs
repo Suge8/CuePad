@@ -1,11 +1,13 @@
 // 会话在办的活（`dsh-cuepad.mjs` 用）。CuePad 开的会话一个进程里只有一个在用（`main`）；它派出的子代理也是 Agent，在的都是它的。
-// 一段活从他的一句话、一条命令，或它自己醒来（后台命令做完了，dsh 叫醒它）起，到都歇下为止：它自己、派出的子代理、自动一轮接一轮往下做的目标，
-// 要它看的也都看过了。同一时刻只有一段，每一段的开始与歇下都由这里报（`report(agent, …)`），CuePad 照着显示：
-//   `{running: true}`：开始办新的一段；在办的那一段到此为止，中间不歇下
+// 一段活从他的一句话、一条命令，或谁自己醒来（后台命令做完了，dsh 叫醒开它的那个：主会话或子代理）起，到都歇下为止：它自己、派出的子代理、
+// 自动一轮接一轮往下做的目标，要它看的也都看过了。命令办完了、没让模型干活的，之后模型再干的不是它的活，另起一段。
+// 同一时刻只有一段，每一段的开始与歇下都由这里报（`report(agent, …)`），CuePad 照着显示：
+//   `{running: true, by?, asks}`：开始办新的一段；在办的那一段到此为止，中间不歇下。`by`：哪句话、哪条命令开的，交来时带着的原样报回，
+//     谁自己醒来的没有；`asks`：让模型干活了，不然是条自己就办完的命令（切计划模式、压缩）
 //   `{running: false, stopReason | error}`：都歇下了（`cancelled` 是被停下的）
 // 说的话、命令、停止按到的先后排成一队，一件一件办：
-//   `say(compose)`：他的一句话，`compose()` 写成 dsh 的消息（图先存好）
-//   `command(execute)`：一条命令；它没做成是那一段没做成
+//   `say(compose, by)`：他的一句话，`compose()` 写成 dsh 的消息（图先存好）
+//   `command(execute, by)`：一条命令；它没做成是那一段没做成
 //     两样都是接手：停下会话手上的与目标，子代理接着干；会话歇下了就开始新的一段，还没看到的（子代理交回的结果、上一句）和这句一起看。
 //     开始办了才回；没写成、排着时被停下的抛错，在办的那一段照旧
 //   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了才回
@@ -17,7 +19,7 @@ const dropped = -32002;
 
 export function inProgress(ctx, report) {
   let main;
-  /** 在办的这一段；歇着就没有 */
+  /** 在办的这一段，歇着就没有。`work`：开头的那句话或那条命令办得怎样；`asks`：让模型干活了 */
   let run;
   /** 最近一轮怎么收的尾；目标为什么做不下去 */
   let last, blocked;
@@ -26,12 +28,12 @@ export function inProgress(ctx, report) {
     ctx.on(event, () => { changed.resolve(); changed = Promise.withResolvers(); });
   }
 
-  /** 排着的。`ready`：准备好了，只等会话歇下。`leave` 之后才轮到下一件，提前走的也不让后面的越过前面的 */
+  /** 排着的。`holds(agent)`：等着的这会儿不让谁迈步。`leave` 之后才轮到下一件，提前走的也不让后面的越过前面的 */
   const line = new Set();
   let tail = Promise.resolve();
-  const inLine = () => {
+  const inLine = (holds) => {
     const turn = tail, done = Promise.withResolvers();
-    const place = { turn, ready: false, stopped: false, leave: () => { line.delete(place); done.resolve(turn); } };
+    const place = { turn, holds, stopped: false, leave: () => { line.delete(place); done.resolve(turn); } };
     line.add(place);
     tail = done.promise;
     return place;
@@ -71,25 +73,30 @@ export function inProgress(ctx, report) {
     if (agent === main) blocked = change.operation === "block" ? change.goal.blockedReason : undefined;
   });
 
-  // 有谁准备好了在等，会话不管被谁叫醒都不迈步。排在最前：别的钩子也不跑，上下文快满时有一个会先请求模型压缩
-  ctx.on("agent/pre-step", async (step, next) => {
-    if (step.agent !== main) return next();
-    if ([...line].some(({ ready }) => ready)) {
-      putBack(step.messages);
+  // 不管被谁叫醒，不让迈步的都不迈。排在最前：别的钩子也不跑，上下文快满时有一个会先请求模型压缩
+  ctx.on("agent/pre-step", async ({ agent, messages }, next) => {
+    if ([...line].some(({ holds }) => holds(agent))) {
+      if (agent === main) putBack(messages);
       return { kind: "reject" };
     }
-    // 没有谁在办，它自己醒来了
-    if (!run) start(() => {});
+    // 没有谁在办，自己醒来了；或在办的命令没让模型干活，模型这会儿干的不是它的活（它没做成照样报）
+    if (!run || (!run.asks && agent === main)) {
+      const work = run?.work;
+      start(() => work);
+    }
     return next();
   }, { prepend: true });
 
   /** 开始办新的一段，在办的那一段到此为止 */
-  const start = (work) => {
+  const start = (work, by) => {
     const mine = run = {};
     last = blocked = undefined;
-    report(main, { running: true });
+    mine.work = (async () => work())();
+    // 让模型干活的命令，当场就把话交给它、或定下目标
+    mine.asks = !by || main.status === "running" || pursuing(ctx, main);
+    report(main, { running: true, by, asks: mine.asks });
     // 没料到的错也报出去：没接住的会让整个 dsh 进程退出
-    rest(mine, (async () => work())()).catch((error) => end(mine, { error }));
+    rest(mine).catch((error) => end(mine, { error }));
   };
   const end = (mine, outcome) => {
     if (run !== mine) return;
@@ -113,9 +120,9 @@ export function inProgress(ctx, report) {
     return act?.();
   };
 
-  /** 等到都歇下，报这一段歇下了。`work` 没做成是这一段没做成 */
-  const rest = async (mine, work) => {
-    const [worked] = await Promise.allSettled([work]);
+  /** 等到都歇下，报这一段歇下了 */
+  const rest = async (mine) => {
+    const [worked] = await Promise.allSettled([mine.work]);
     const busy = () => run !== mine || line.size > 0 || main.status === "running";
     while (run === mine) {
       // 排着有要接手、要停下的，这一段就归它了结；它没办成，再接着等
@@ -141,11 +148,12 @@ export function inProgress(ctx, report) {
     main.cancel({ kind: "user" }, { keepInbox: true });
   };
 
-  const takeOver = async (prepare, hand) => {
-    const place = inLine();
+  const takeOver = async (prepare, hand, by) => {
+    // 准备好了才拦，只拦主会话
+    const place = inLine(() => false);
     try {
       const ready = await prepare();
-      place.ready = true;
+      place.holds = (agent) => agent === main;
       halt();
       await place.turn;
       // 排在前面的命令可能刚开了头：定下目标、开始压缩
@@ -158,7 +166,7 @@ export function inProgress(ctx, report) {
           main.inject(message);
         }
         place.leave();
-        start(() => hand(ready));
+        start(() => hand(ready), by);
       });
     } finally { place.leave(); }
   };
@@ -173,23 +181,21 @@ export function inProgress(ctx, report) {
     },
     /** 插得进在跑的这一轮：没有谁排着要接手、要停下 */
     get steerable() { return main.status === "running" && line.size === 0; },
-    say: (compose) => takeOver(compose, (message) => {
+    say: (compose, by) => takeOver(compose, (message) => {
       owing.add(message.id);
       main.steer(message);
-    }),
-    command: (execute) => takeOver(async () => {}, execute),
+    }, by),
+    command: (execute, by) => takeOver(async () => {}, execute, by),
     async stop() {
-      const place = inLine();
-      place.ready = true;
+      const place = inLine(() => true), cancel = () => { for (const each of ctx.agents.list()) each.cancel({ kind: "user" }); };
       for (const each of line) each.stopped = true;
       try {
         ctx.get("goals")?.disarm(main);
-        for (const each of ctx.agents.list()) each.cancel({ kind: "user" });
+        cancel();
         await place.turn;
-        // 子代理停下时各给它留一句“被停下了”：占住它等它们交回，再清空收件箱，不叫醒它、也不混进他的下一句
+        // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：占住它，清到没有谁再交来，不叫醒谁、也不混进他的下一句
         await atRest(() => main.runMaintenance(async () => {
-          await handedBack(ctx, main);
-          main.cancel({ kind: "user" });
+          do cancel(); while (await handedBack(ctx, main));
         }));
       } finally { place.leave(); }
       if (run) end(run, cancelled);
