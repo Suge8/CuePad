@@ -54,7 +54,7 @@ extension SessionShown {
 
 /// 两张静止的图叠着：底下一层一直在，上面一层只有在呼吸的才有，动的是它的不透明度，由渲染服务放（理由同 `LoopLayer`）。
 /// 圆角外的格子不画，不用裁切：裁切要多一趟离屏。
-private struct GlowLayer {
+struct GlowLayer {
     enum Form: Equatable {
         case edge(radius: CGFloat)
         case planet

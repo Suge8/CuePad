@@ -36,7 +36,13 @@ final class CueOpening {
         }
     }
 
-    private(set) var phase = Phase.shut
+    /// 先存下再通知，与 `@Observable` 自己写的相反：SwiftUI 收到通知时可能当场就重算，读到的还是旧值，存下之后不再有人通知它。
+    /// 门开了是最后一次写，丢了就没有下一次：等它落下才露出来的（云上的 Cue、要你定的那几张卡）会一直藏着。
+    private(set) var phase: Phase {
+        get { access(keyPath: \.phase); return current }
+        set { current = newValue; withMutation(keyPath: \.phase) {} }
+    }
+    @ObservationIgnored private var current = Phase.shut
     @ObservationIgnored private var began = false
     @ObservationIgnored private var skyDrawn = false
     @ObservationIgnored private var waiting: CheckedContinuation<Void, Never>?

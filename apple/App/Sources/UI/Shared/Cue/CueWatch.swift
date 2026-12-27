@@ -27,7 +27,14 @@ final class CueWatch {
     }
     /// 头像对事的反应（`CueLine.Stir`）各自最近一次的时刻
     var stir = CueMoments()
-    var showsMemory = false
+    /// Cue 举着它记得的（`CueMemorySheet`）。底下原来那面（`under`）还在，放下就回到那面。
+    private var raised = false
+    /// 这一次举起来的时刻：之后 Cue 说的、记的，在纸底下、纸上当场看得见
+    private(set) var raisedAt = Date.distantFuture
+    /// 正在改的那条记忆
+    var editing: CueMemoryLine?
+    /// 改好了、还在写进库的：写成之前照新的字画，不闪回改之前的。认的是改的那一版（`old`）：撤销找回来的是新的一版，照它自己的字画
+    var saving: (old: CueMemoryLine, new: CueMemoryLine)?
     var showsSchedules = false
     private var settled = false
     private var stand = Visit.away(asked: nil)
@@ -49,9 +56,11 @@ final class CueWatch {
     /// 此刻来的话先看哪面：有等你的就先看它们。你最后说的那句还没有着落（正在写进库，它没答，或答了你没读）时先看对话：回来是看它怎么答的。
     var arriving: CueFace { DebugHooks.cueFace ?? (tally.needsYou > 0 && settled && !launching.contains(.cue) ? .hold : .talk) }
 
+    var face: CueFace { raised ? .memory : under }
+
     /// 不在看时按此刻的情形备着，回来时已经画好；来了就定住，不随等你的件数、Cue 开口自己换：正看着的东西不该在手底下变。
     /// 只有不在眼前时发生、来了才同步到的补一下（`Visit.here`）。
-    var face: CueFace {
+    private var under: CueFace {
         switch stand {
         case .away(let asked): asked ?? arriving
         case .here(let face, _): face
@@ -60,26 +69,42 @@ final class CueWatch {
 
     var visiting: Bool { if case .here = stand { true } else { false } }
 
-    /// 他正拉着换面（滚到头还往外拉，`PullPast`）时两面之间走到哪：0 是举着的那面，1 是对话。没在拉是 nil，停在 `face` 那一头。
-    private(set) var pulled: CGFloat?
+    /// 他正拉着换面（滚到头还往外拉，`PullPast`）：从哪面往哪面、走了几成。没在拉是 nil，停在 `face`。
+    struct Pull {
+        let from, to: CueFace
+        let part: CGFloat
+    }
+    private(set) var pulled: Pull?
 
     /// 这一面此刻露出几成。拉着时每一下都变：只给画它的那一小层读。
     func shown(_ side: CueFace) -> CGFloat {
-        let talk = pulled ?? (face == .talk ? 1 : 0)
-        return side == .talk ? talk : 1 - talk
+        guard let pulled else { return face == side ? 1 : 0 }
+        return side == pulled.from ? 1 - pulled.part : side == pulled.to ? pulled.part : 0
     }
 
-    /// 从 side 那面往另一面拉了几成。过半就算换过去（点按、键盘、读屏跟着换），拉回来也跟着回来；松手由 `turn` 落到一头。
+    /// 从这一面往外拉，外面是哪面。
+    func beyond(_ side: CueFace) -> CueFace {
+        switch side {
+        case .hold: .talk
+        case .talk: .hold
+        case .memory: under
+        }
+    }
+
+    /// 从 side 那面往外拉了几成。过半就算换过去（点按、键盘、读屏跟着换），拉回来也跟着回来；松手由 `turn` 落到一头。
     func pull(_ part: CGFloat, from side: CueFace) {
         guard visiting else { return }
-        let talk = side == .talk ? 1 - min(part, 1) : min(part, 1), near: CueFace = talk > 0.5 ? .talk : .hold
-        pulled = talk
-        if near == face { stay() } else { stand = .here(near, raises: false) }
+        let to = beyond(side), part = min(part, 1), near = part > 0.5 ? to : side
+        pulled = Pull(from: side, to: to, part: part)
+        if near == face { stay() } else { front(near) }
     }
 
-    /// 来了、走了。
+    /// 来了、走了。走了就放下记忆，下次来先看要紧的；字改到一半的留着。
     func visit(_ on: Bool) {
-        if !on { pulled = nil }
+        if !on {
+            pulled = nil
+            if editing == nil { raised = false }
+        }
         switch stand {
         case .away(let asked) where on: stand = .here(asked ?? arriving, raises: asked == nil && tally.needsYou == 0)
         case .here where !on: stand = .away(asked: nil)
@@ -90,11 +115,23 @@ final class CueWatch {
     /// 他换一面、点开它的通知、打给它：不在看时也记着，下一次来看的就是它。
     func turn(to face: CueFace) {
         pulled = nil
+        front(face)
+    }
+
+    /// 他要看它记得的。
+    func raise() {
+        raisedAt = .now
+        turn(to: .memory)
+    }
+
+    private func front(_ face: CueFace) {
+        raised = face == .memory
+        guard !raised else { return stay() }
         stand = visiting ? .here(face, raises: false) : .away(asked: face)
     }
 
-    /// 他对它说了一句：正看着就去对话里。不在看时不用记，那句有着落之前来都先看对话（`arriving`）。
-    func spokenTo() { if visiting { turn(to: .talk) } }
+    /// 他对它说了一句：正看着就去对话里；举着记忆时不翻走，看着它改。不在看时不用记，那句有着落之前来都先看对话（`arriving`）。
+    func spokenTo() { if visiting, !raised { turn(to: .talk) } }
 
     /// 他在看眼前这面了（滚了、往回翻、打字、读满了一会儿）：不再替他换。
     func stay() { if case .here(let face, true) = stand { stand = .here(face, raises: false) } }
