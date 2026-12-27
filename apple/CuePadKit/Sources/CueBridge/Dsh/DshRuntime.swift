@@ -26,7 +26,7 @@ public final class DshRuntime: AgentRuntime {
             let environment = await locate().environment(
                 launching: executable, overrides: DshLaunch.environment(paths, model: model, brief: brief.text))
             return ACPHost.Launching(executable: executable, environment: environment, dialect: DshDialect(patch: .hosted))
-        }, sessionFile: { cwd, id in Self.sessionFile(home: paths.home(of: .dsh), cwd: cwd, id: id) })
+        }, sessionFile: { _, _, opened in opened["_meta"]?["cuepadFile"]?.string.map { URL(filePath: $0) } })
         self.bridge = bridge
     }
 
@@ -43,29 +43,6 @@ public final class DshRuntime: AgentRuntime {
     }
 
     public func resume(_ session: IndexedSession) async throws -> Session.ID { try await host.resume(session) }
-
-    /// 会话文件：`<存储根>/<工作目录的键>/<会话 id>/session.v4.jsonl`，键照 dsh 的 `projectKey`（分隔符成 `-`，其余不安全的字成 `~XXXX`，
-    /// 按 UTF-16 码元，至多 251 个，前后各加 `--`）。
-    nonisolated static func sessionFile(home: URL, cwd: URL, id: String) -> URL {
-        var readable = "", separated = false
-        for unit in cwd.path.utf16 {
-            let scalar = Unicode.Scalar(unit)
-            if unit == 0x2F || unit == 0x5C || unit == 0x3A {
-                if !separated { readable += "-" }
-                separated = true
-                continue
-            }
-            separated = false
-            if let scalar, scalar.isASCII, scalar == "." || scalar == "_" || scalar == "-" || scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) {
-                readable.unicodeScalars.append(scalar)
-            } else {
-                readable += "~" + String(format: "%04X", unit)
-            }
-        }
-        let trimmed = String(readable.drop { $0 == "-" })
-        let key = "--" + String((trimmed.isEmpty ? "root" : trimmed).prefix(251)) + "--"
-        return home.appending(path: sessions, directoryHint: .isDirectory).appending(path: key).appending(path: id).appending(path: DshHistory.fileName)
-    }
 }
 
 struct DshDialect: ACPDialect {

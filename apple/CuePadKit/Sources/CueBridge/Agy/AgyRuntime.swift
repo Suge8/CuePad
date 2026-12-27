@@ -46,7 +46,7 @@ public final class AgyRuntime: AgentRuntime {
             return ACPHost.Launching(
                 executable: executable, environment: environment, dialect: AgyDialect(arguments: arguments),
                 meta: ["antigravity": ["systemPrompt": ["append": .string(brief.text)]]])
-        }, sessionFile: { _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) }, exited: { [weak self] in self?.exited($0) })
+        }, sessionFile: { _, _, _ in nil }, record: { [weak self] in self?.recorded($0, $1) }, exited: { [weak self] in self?.exited($0) })
     }
 
     public func start() throws {

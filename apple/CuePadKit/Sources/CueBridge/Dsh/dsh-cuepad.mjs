@@ -11,6 +11,7 @@
 //   - `session/cancel` 连目标、派出的子代理一起停（dsh-acp 只停它自己那一轮），都停了才回。带 `_meta.cuepadSuperseded` 的是他说了下一句：
 //     子代理接着干，结果交给下一句
 //   - `session/load`：dsh-acp 只有 `session/resume`（不重放历史），改名转给它
+//   - 会话文件的位置：`session/new`、`session/load` 的回应里带 `_meta.cuepadFile`
 //   - 模型选项的值：dsh-acp 的是 `["提供方","模型"]` 的 JSON 原文，进出都换成 CuePad 的写法 `提供方/模型`
 // 标准没有的，CuePad 的扩展方法（`ACPDialect`）：
 //   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到；歇着时回错误码 -32001，该走 session/prompt。
@@ -143,7 +144,8 @@ export async function apply(ctx, config = {}) {
           const sessionId = reply.result?.sessionId ?? params.sessionId, agent = !reply.error && ctx.agents.get(sessionId);
           if (!agent) return void send(reply);
           work.open(agent);
-          send(reply);
+          const { path } = ctx.get("sessionPersistence").locate(agent.session.header);
+          send({ ...reply, result: { ...reply.result, _meta: { cuepadFile: path } } });
           update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: commands(ctx, agent) });
         });
         if (method === "session/load") message = { ...message, method: "session/resume" };
