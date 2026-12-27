@@ -166,10 +166,12 @@ final class ACPSession {
 
     /// 请 Agent 停下这一轮（`session/cancel`，标准里没有回执）：收尾由 `HostedTurns` 等它的回应。
     /// 没在跑就不发：交出即开轮（`begin`），没有开始晚到的窗口。
-    func cancel() throws {
+    func cancel(superseded: Bool = false) throws {
         guard turns.running, let sessionID else { return }
         decline()
-        try live.notify("session/cancel", ["sessionId": .string(sessionID)])
+        var params: [String: JSONValue] = ["sessionId": .string(sessionID)]
+        if superseded { params["_meta"] = dialect.supersededMeta }
+        try live.notify("session/cancel", .object(params))
     }
 
     /// 在跑的是 CuePad 开的那一轮：插话只并进它（Agent 自己开的一轮各家不保证收下，等它做完再开）

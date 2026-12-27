@@ -24,7 +24,7 @@ let package = Package(
         .target(name: "CueStore", dependencies: ["CueText"]),
         .target(name: "CueEditor", dependencies: ["CueText"]),
         // 仅 macOS，iOS 目标不依赖。
-        .target(name: "CueBridge", dependencies: ["CueStore", "CueText", "CueAgent", "CueCLI"], exclude: ["README.md"], resources: [.copy("Extension"), .copy("Brain/cue-tools.ts"), .copy("Dsh/dsh-cuepad.mjs")]),
+        .target(name: "CueBridge", dependencies: ["CueStore", "CueText", "CueAgent", "CueCLI"], exclude: ["README.md"], resources: [.copy("Extension"), .copy("Brain/cue-tools.ts"), .copy("Dsh/dsh-cuepad.mjs"), .copy("Dsh/dsh-cuepad-work.mjs")]),
         .target(name: "CueSync", dependencies: ["CueStore", "CueText"]),
         .target(name: "CueAgent", dependencies: ["CueStore", "CueText"]),
         .target(name: "CueTestSupport", dependencies: ["CueStore"], path: "Tests/CueTestSupport"),

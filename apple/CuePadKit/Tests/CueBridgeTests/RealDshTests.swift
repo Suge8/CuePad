@@ -57,8 +57,11 @@ struct RealDshTests {
             }
             #expect(rig.bridge.session(id: id).map { rig.replies($0) }?.last?.contains("PLANNED") == true, "歇下时 /plan 带的那句已经答完")
 
-            try await rig.bridge.command("/permission nope", in: id)
-            try await eventually("没做成，说的是 dsh 的原话") { rig.bridge.session(id: id)?.errorMessage?.contains("unknown preset \"nope\"") == true }
+            rig.fake.on("BREAK-IT", .fail("the key is out of money"))
+            for (line, reason) in [("/permission nope", "unknown preset \"nope\""), ("/plan BREAK-IT", "the key is out of money")] {
+                try await rig.bridge.command(line, in: id)
+                try await eventually("\(line) 没做成，说的是原话") { rig.bridge.session(id: id)?.errorMessage?.contains(reason) == true }
+            }
         }
     }
 
@@ -66,9 +69,10 @@ struct RealDshTests {
     @Test func aGoalIsOneTurnUntilItIsMetOrBlockedOrYouSpeak() async throws {
         try await withDshRig { rig in
             /// 前两轮只说还没好，第三轮读了目标的编号再标成 `outcome`，随后 dsh 让它说句收尾的话
-            func resolve(_ objective: String, as outcome: [String: any Sendable], closing: String) {
+            func resolve(_ objective: String, as outcome: [String: any Sendable], closing: String, second: FakeReply = .say("still going")) {
                 rig.fake.on(objective) { request in
                     if !request.prompt.contains("<goal_round>") { return .say(closing) }
+                    if request.prompt.contains("Round: 2/") { return second }
                     guard request.prompt.contains("Round: 3/") else { return .say("still going") }
                     guard let read = request.results.last else { return .call("get_goal", [:]) }
                     let goal = ((try? JSONSerialization.jsonObject(with: Data(read.utf8))) as? [String: Any])?["goal"] as? [String: Any]
@@ -84,6 +88,19 @@ struct RealDshTests {
             try await rig.settled(id, replying: "MET")
             try await eventually("记下歇过了") { log.settles > 0 }
             #expect(log.settles == 1 && rig.bridge.session(id: id)?.turnOpener == goal && rounds("MEET-IT") > 3, "\(log.states)")
+
+            // 长活里模型自己建目标（dsh 的工具说明叫它这么做），他只说了一句普通的话
+            let second = rig.fake.gate()
+            defer { second.openForever() }
+            resolve("KEEP-AT-IT", as: ["action": "complete"], closing: "ALL-DONE", second: .held(second, then: .say("still going")))
+            rig.fake.on("A-LONG-JOB", times: 1, .call("create_goal", ["objective": "KEEP-AT-IT"]))
+            try await rig.bridge.send(SessionMessage(text: "A-LONG-JOB"), to: id)
+            try await second.reached()
+            #expect(rig.bridge.session(id: id)?.state.isWorking == true)
+            second.openForever()
+            try await rig.settled(id, replying: "ALL-DONE")
+            try await eventually("记下歇过了") { log.settles > 1 }
+            #expect(log.settles == 2 && rounds("KEEP-AT-IT") > 3, "\(log.states)")
 
             resolve("NEEDS-A-KEY", as: ["action": "blocked", "blocked_reason": "no key for the registry"], closing: "BLOCKED")
             try await rig.bridge.command("/goal NEEDS-A-KEY", in: id)
@@ -101,40 +118,113 @@ struct RealDshTests {
         }
     }
 
-    /// 审查（12-27）：刚交出就停的，停止和命令一起读进来时丢了，目标照跑到 256 轮；派出去的子代理没跟着停，做完还叫醒主会话
-    @Test func stoppingAGoalStopsItEvenBeforeItBegan_AndTheAgentsItSentOut() async throws {
+    /// 刚交出就停：停止和这句话一起读进来，也停得住（目标曾照跑到 256 轮）
+    @Test(arguments: ["/goal STOPPED-EARLY", "STOPPED-EARLY"]) func stoppingBeforeItBeganStopsIt(_ line: String) async throws {
         try await withDshRig { rig in
-            let id = try await rig.open("token-stop-goal"), pid = try #require(rig.bridge.session(id: id)).pid
+            let id = try await rig.open("token-early"), pid = try #require(rig.bridge.session(id: id)).pid
             try #require(kill(pid, SIGSTOP) == 0)
             defer { _ = kill(pid, SIGCONT) }
-            try await rig.bridge.command("/goal STOPPED-EARLY", in: id)
+            try await rig.say(line, to: id)
             let stopping = Task { try await rig.bridge.abort(id) }
             await quietPeriod(.milliseconds(150))
             try #require(kill(pid, SIGCONT) == 0)
             try await stopping.value
             await quietPeriod(.milliseconds(500))
-            #expect(!rig.fake.requests.contains { $0.prompt.contains("STOPPED-EARLY") })
+            #expect(!rig.fake.requests.contains { $0.prompt.contains("STOPPED-EARLY") } && rig.bridge.session(id: id)?.state == .settled)
+        }
+    }
 
-            let child = rig.fake.gate()
-            defer { child.openForever() }
-            rig.fake.on("HAND-IT-OUT", times: 1, .call("subagent", ["description": "Check", "prompt": "CHILD-ONE"]))
-            rig.fake.on("CHILD-ONE", .held(child, then: .say("one done")))
-            // 收子代理时 dsh 给主会话留的话，模型听到会又派一个
-            rig.fake.on("was stopped before it finished", .call("subagent", ["description": "Retry", "prompt": "CHILD-RETRY"]))
-            try await rig.bridge.command("/goal HAND-IT-OUT", in: id)
-            try await child.reached()
-            try await eventually("主会话说完了，在等子代理") { rig.bridge.session(id: id).map { !rig.replies($0).isEmpty } == true }
+    /// 它在等派出的子代理时：说一句先答这句，子代理接着干；停止连子代理一起停（曾照跑，做完叫醒主会话接着干，而会话显示已停）
+    @Test(arguments: ["/goal HAND-IT-OUT", "/plan HAND-IT-OUT", "HAND-IT-OUT"]) func speakingLeavesItsAgentsWorking_StoppingStopsThemToo(_ line: String) async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-agents"), children = rig.fake.gate()
+            defer { children.openForever() }
+            @MainActor func session() -> Session? { rig.bridge.session(id: id) }
+            rig.fake.on("HAND-IT-OUT", times: 1, .calls((1...3).map { .call("subagent", ["description": "Check", "prompt": "CHILD-\($0)"]) }))
+            rig.fake.on("CHILD-", .held(children, then: .say("child done")))
+            // 收子代理时 dsh 给主会话留的话：模型听到就会又派一个
+            rig.fake.on("was stopped before it finished", .call("subagent", ["description": "Retry", "prompt": "RETRY"]))
+            let log = ChangeLog(rig.bridge)
+            try await rig.say(line, to: id)
+            try await eventually("主会话说完了，三个子代理都在干") { children.waiting == 3 && session().map { !rig.replies($0).isEmpty } == true }
+            await quietPeriod(.milliseconds(300))
+            #expect(session()?.state.isWorking == true && log.settles == 0, "还没做完：\(log.states)")
+
+            let first = rig.fake.gate()
+            defer { first.openForever() }
+            rig.fake.on("MEANWHILE", times: 1, .held(first, then: .say("LATE")))
+            try await rig.bridge.send(SessionMessage(text: "MEANWHILE"), to: id)
+            try await first.reached()
+            try await rig.bridge.send(SessionMessage(text: "AND-THIS"), to: id)
+            try await eventually("先答了这句") { session().map { rig.replies($0).last?.contains("AND-THIS") } == true }
+            #expect(children.waiting == 3 && session()?.state.isWorking == true)
+
             let asked = rig.fake.requests.count
             try await rig.bridge.abort(id)
-            try await eventually("子代理到模型的连接断了") { child.waiting == 0 }
-            child.openForever()
-            await quietPeriod(.seconds(1))
-            #expect(rig.fake.requests.count == asked && rig.bridge.session(id: id)?.state == .settled, "没有谁再叫醒它")
+            #expect(children.waiting == 0 && rig.fake.requests.count == asked && session()?.state == .settled, "停下报成时子代理都停了，没有谁再问过模型")
+            let file = try #require(session()?.sessionFile)
+            let said = try History.index(file: file, agent: .dsh, from: nil, files: scratchFiles).messages.map(\.text)
+            #expect(said.count { $0 == ChatNotice.stopped.rawValue } == 1, "停下的只有被插话的那一轮，按停止时主会话歇着：\(said)")
 
-            rig.fake.on("HAND-OUT-AGAIN", times: 1, .call("subagent", ["description": "Check", "prompt": "CHILD-TWO"]))
-            rig.fake.on("CHILD-TWO", .say("two done"))
-            try await rig.bridge.send(SessionMessage(text: "HAND-OUT-AGAIN"), to: id)
-            try await eventually("停过之后照样能派子代理") { rig.fake.requests.contains { $0.prompt.contains("CHILD-TWO") } }
+            rig.fake.on("SEND-ANOTHER", times: 1, .call("subagent", ["description": "Check", "prompt": "NEW-KID"]))
+            rig.fake.on("NEW-KID", .say("KID-REPORT"))
+            try await rig.bridge.send(SessionMessage(text: "SEND-ANOTHER"), to: id)
+            try await rig.settled(id, replying: "KID-REPORT")
+            #expect(!rig.fake.requests.contains { $0.prompt.contains("was stopped before it finished") || $0.prompt.contains("RETRY") }, "停下的话没混进下一句")
+        }
+    }
+
+    /// 它手上的命令要收拾一会儿才停：他说了一句又改成停止，一个子代理恰好这时做完，都不让它接着干（曾又去请求模型，停止一直等着）；停完马上说的一句照常答
+    @Test func whileItIsWindingDownNothingWakesItAgain() async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-winding-down"), quick = rig.fake.gate()
+            defer { quick.openForever() }
+            @MainActor func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: rig.work.appending(path: name).path) }
+            func slow(_ name: String, _ seconds: Double) -> FakeReply {
+                .call("bash", ["command": "trap 'sleep \(seconds); touch \(name)-ended; exit' TERM; touch \(name)-began; sleep 30 & wait", "description": name])
+            }
+            let children: [FakeReply] = ["QUICK-ONE", "LONG-ONE"].map { .call("subagent", ["description": "Check", "prompt": $0]) }
+            rig.fake.on("HAND-IT-OUT", .calls(children), slow("main", 0.6))
+            rig.fake.on("QUICK-ONE", .held(quick, then: .say("quick done")))
+            rig.fake.on("LONG-ONE", slow("child", 1.2))
+            try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT"), to: id)
+            try await eventually("都在干") { quick.waiting == 1 && exists("main-began") && exists("child-began") }
+
+            let asked = rig.fake.requests.count, speaking = Task { try await rig.bridge.send(SessionMessage(text: "CHANGED-MY-MIND"), to: id) }
+            await quietPeriod(.milliseconds(60))
+            quick.openForever()
+            try await rig.bridge.abort(id)
+            _ = await speaking.result
+            #expect(exists("child-ended") && rig.fake.requests.count == asked && rig.bridge.session(id: id)?.state == .settled)
+            try await rig.bridge.send(SessionMessage(text: "AFTER-THAT"), to: id)
+            try await rig.settled(id, replying: "AFTER-THAT")
+        }
+    }
+
+    /// 后台命令做完，dsh 自己叫醒主会话接着干：没有谁开口，也显示在工作、停得住（曾一直显示歇着，停止按不了）
+    @Test func wakingOnItsOwnIsATurnToo() async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-wake")
+            @MainActor func session() -> Session? { rig.bridge.session(id: id) }
+            for stops in [false, true] {
+                let woken = rig.fake.gate(), build = "BUILD-\(stops)"
+                defer { woken.openForever() }
+                let command: FakeReply = .call("bash", ["command": "until [ -e \(build) ]; do sleep 0.05; done", "description": build, "run_in_background": true])
+                rig.fake.on("START-\(build)", command, .say("waiting for \(build)"))
+                rig.fake.on("background job", .held(woken, then: .say("built \(build)")))
+                try await rig.bridge.send(SessionMessage(text: "START-\(build)"), to: id)
+                try await rig.settled(id, replying: "waiting for \(build)")
+                try Data().write(to: rig.work.appending(path: build))
+                try await woken.reached()
+                try await eventually("显示在工作") { session()?.state.isWorking == true }
+                if stops {
+                    try await rig.bridge.abort(id)
+                    #expect(woken.waiting == 0 && session()?.state == .settled)
+                } else {
+                    woken.openForever()
+                    try await rig.settled(id, replying: "built \(build)")
+                }
+            }
         }
     }
 }
@@ -194,6 +284,10 @@ final class DshRig {
         let id = try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil)
         try await eventually("斜杠命令的清单到了") { bridge.session(id: id)?.commands.isEmpty == false }
         return id
+    }
+
+    func say(_ line: String, to id: Session.ID) async throws {
+        if line.hasPrefix("/") { try await bridge.command(line, in: id) } else { try await bridge.send(SessionMessage(text: line), to: id) }
     }
 
     func replies(_ session: Session) -> [String] {

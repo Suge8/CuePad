@@ -5,14 +5,19 @@
 //   - 正在说的话：dsh-acp 只在一段话说完时发整段 `agent_message_chunk`；这里把模型的逐字增量发成同样的 `agent_message_chunk`，
 //     随后那条整段的（与增量拼起来相同）不再发
 //   - 斜杠命令：会话开好（`session/new`、`session/load` 的回应）后发 `available_commands_update`；`/` 开头、命令名认得的 `session/prompt`
-//     由这里执行（`ctx.commands`）并回它，不交给 dsh-acp。命令叫起来的活（/plan 带的话、/goal 一轮接一轮地做、派出的子代理）都歇下了才回，
-//     没做成的（命令回错误、模型出错、目标做不下去）回错误；`session/cancel` 连命令带那些活一起停
+//     由这里执行（`ctx.commands`），不交给 dsh-acp
+//   - 一句话（命令也是）到都歇下才回：dsh-acp 自己那一轮做完就回，自动一轮接一轮往下做的目标（/goal，长活里模型自己也会建）它不管。
+//     没做成的（命令回错误、模型出错、目标做不下去）回错误
+//   - `session/cancel` 连目标、派出的子代理一起停（dsh-acp 只停它自己那一轮），都停了才回。带 `_meta.cuepadSuperseded` 的是他说了下一句：
+//     子代理接着干，结果交给下一句
 //   - `session/load`：dsh-acp 只有 `session/resume`（不重放历史），改名转给它
 //   - 模型选项的值：dsh-acp 的是 `["提供方","模型"]` 的 JSON 原文，进出都换成 CuePad 的写法 `提供方/模型`
 // 标准没有的，CuePad 的扩展方法（`ACPDialect`）：
 //   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到；歇着时回错误码 -32001，该走 session/prompt。
 //     它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
 //   `_cuepad/rename` {sessionId, name}
+// 插件发给 CuePad 的通知：
+//   `_cuepad/turn` {sessionId, running, error?}：没有谁开口，它自己动起来（后台命令做完了，dsh 叫醒它）与都歇下
 // 插件发给 CuePad 的请求（CuePad 回了才接着做）：
 //   `_cuepad/ask_user_question` {sessionId, questions}：`ask_user_question` 工具要你回答（dsh 的 `AskUserQuestionItem`，托管会话才插这个工具）；
 //   回 {answers} 交给它，回 {cancelled: true}（这一轮停下、没答就作废）这次提问失败。dsh 自己收回（停下这一轮）时不再等回应
@@ -26,6 +31,7 @@
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
+import { failure, inProgress, internal } from "./dsh-cuepad-work.mjs";
 
 export const name = "cuepad";
 export const inject = ["agents", "commands", "llm", "systemPrompt", "agentDefaultModel", "acpAppStartup"];
@@ -55,8 +61,6 @@ export async function apply(ctx, config = {}) {
   const { appendPluginRecord } = await ctx.loader.internal.import("@deepseek-ai/dsh-session", ctx.baseUrl, {});
   const record = (session, message, delivery) => appendPluginRecord(session, "plugin:cuepad/delivery", { message, delivery });
   const streamed = new Map(), deliveries = new Map();
-  /** 发出去的请求里认会话开好的回应：请求 id → 会话 id（`session/load` 的请求里就有） */
-  const opening = new Map();
   const asking = new Map();
   ctx.on("user-questions/request", (request, next) => {
     if (request.agent === undefined) return next();
@@ -68,6 +72,12 @@ export async function apply(ctx, config = {}) {
     });
   });
 
+  /** 转给 dsh-acp 的请求里，回应由这里接着办的：请求 id → 怎么办 */
+  const answering = new Map();
+  const forward = (message) => new Promise((resolve, reject) => {
+    answering.set(message.id, (reply) => (reply.error ? reject(reply.error) : resolve(reply.result)));
+    toAcp.enqueue(message);
+  });
   const fromAcp = (message) => {
     if (message.result?.configOptions) message = { ...message, result: { ...message.result, configOptions: rewriteModels(message.result.configOptions) } };
     const u = message.params?.update;
@@ -77,13 +87,10 @@ export async function apply(ctx, config = {}) {
       if (pending.startsWith(u.content.text)) return void streamed.set(message.params.sessionId, pending.slice(u.content.text.length));
       streamed.delete(message.params.sessionId);
     }
-    send(message);
-    if (!("method" in message) && opening.has(message.id)) {
-      const sessionId = message.result?.sessionId ?? opening.get(message.id);
-      opening.delete(message.id);
-      const agent = sessionId && ctx.agents.get(sessionId);
-      if (agent) update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: commands(ctx, agent) });
-    }
+    const answered = "method" in message ? undefined : answering.get(message.id);
+    if (!answered) return void send(message);
+    answering.delete(message.id);
+    answered(message);
   };
   ctx.provide("cuepadAcp", { stream: { readable, writable: new WritableStream({ write: fromAcp }) }, ...route(ctx) });
 
@@ -104,92 +111,56 @@ export async function apply(ctx, config = {}) {
     record(agent.session, message.id, delivery);
   });
 
-  /** 在办的命令：会话 id → 停下它 */
-  const executing = new Map();
-  let changed = Promise.withResolvers();
-  for (const event of ["agent/status", "goal/changed", "goal/activation-changed"]) {
-    ctx.on(event, () => { changed.resolve(); changed = Promise.withResolvers(); });
-  }
-  /** 收到命令当场登记怎么停它，再交回执行它的：停止可能和命令一起读进来。 */
-  const execute = (agent, line) => {
-    const { session } = agent, stop = new AbortController(), stopped = Promise.withResolvers(), children = [];
-    let end;
-    const watching = [
-      ctx.on("session/event", (from, event) => { if (from === session && event.type === "turn/end") end = event.data.reason; }),
-      agent.ctx.on("subagent/start", ({ id }) => { children.push(id); }),
-      // 停下以后一步都不再迈，不管谁叫醒它：收子代理时，它们各会给它留一句“被停下了”
-      ctx.on("agent/pre-step", (step, next) => (step.agent === agent && stop.signal.aborted ? { kind: "reject" } : next())),
-    ];
-    executing.set(session.id, () => {
-      stop.abort();
-      ctx.get("goals")?.disarm(agent);
-      agent.cancel({ kind: "user" });
-      stopped.resolve();
-    });
-    const carryOut = async () => {
-      const { result } = await ctx.commands.execute(agent, line, [], stop.signal);
-      if (result.kind === "error") throw failure(result.text, internal);
-      const pursued = pursuing(ctx, agent);
-      do {
-        await agent.whenIdle();
-        const joined = await Promise.race([ctx.get("subagents")?.waitForChildren(agent), stopped.promise]);
-        // 两轮之间歇着，目标还在自动往下做：等下一轮开始
-        if (!joined && agent.status === "idle" && pursuing(ctx, agent)) await Promise.race([changed.promise, stopped.promise]);
-      } while (!stop.signal.aborted && (agent.status === "running" || pursuing(ctx, agent)));
-      if (end?.kind === "error") throw failure(`turn failed: ${end.error.message}`, internal);
-      const blocked = pursued && ctx.get("goals").get(agent)?.blockedReason;
-      if (blocked) throw failure(blocked.message, internal);
-    };
-    return async () => {
-      try {
-        await carryOut().catch((error) => { if (!stop.signal.aborted) throw error; });
-        if (!stop.signal.aborted) return { stopReason: "end_turn" };
-        await agent.whenIdle();
-        // 只收这次派出的。`drainDescendants` 收完，这个会话直到关掉都不能再派
-        await ctx.get("subagents")?.drainChildren(agent, children);
-        await agent.whenIdle();
-        return { stopReason: "cancelled" };
-      } finally {
-        for (const unwatch of watching) unwatch();
-        executing.delete(session.id);
-      }
-    };
+  const work = inProgress(ctx, (agent, run) => {
+    const turn = (params) => send({ jsonrpc: "2.0", method: `${prefix}turn`, params: { sessionId: agent.session.id, ...params } });
+    turn({ running: true });
+    run.then(() => turn({ running: false }), (error) => turn({ running: false, error: error.message }));
+  });
+  const command = (agent, line) => async (signal) => {
+    const { result } = await ctx.commands.execute(agent, line, [], signal);
+    if (result.kind === "error") throw failure(result.text, internal);
+    return { stopReason: "end_turn" };
   };
 
   const steered = new Set();
   const methods = extensions(ctx, steered);
   const toAgent = (message) => {
-    if (typeof message.method === "string" && message.method.startsWith(prefix)) return answer(message, () => methods[message.method.slice(prefix.length)], send);
+    const { method, id, params = {} } = message;
+    if (typeof method === "string" && method.startsWith(prefix)) return answer(message, call(methods[method.slice(prefix.length)], message), send);
     // 插件自己发出的请求的回应不交给 dsh-acp（已收回的提问也是）
-    if (message.method === undefined && String(message.id).startsWith(askPrefix)) {
-      const asked = asking.get(message.id);
-      asking.delete(message.id);
+    if (method === undefined && String(id).startsWith(askPrefix)) {
+      const asked = asking.get(id);
+      asking.delete(id);
       if (message.result?.answers) asked?.resolve({ answers: message.result.answers });
       else asked?.reject(failure("the user did not answer"));
       return;
     }
-    const params = message.params ?? {};
-    switch (message.method) {
+    const agent = params.sessionId && ctx.agents.get(params.sessionId);
+    switch (method) {
       case "session/new":
-        opening.set(message.id, undefined);
+      case "session/load":
+        answering.set(id, (reply) => {
+          const sessionId = reply.result?.sessionId ?? params.sessionId, agent = !reply.error && ctx.agents.get(sessionId);
+          if (!agent) return void send(reply);
+          work.open(agent);
+          send(reply);
+          update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: commands(ctx, agent) });
+        });
+        if (method === "session/load") message = { ...message, method: "session/resume" };
         break;
       case "session/set_config_option":
         if (params.configId === "model") message = { ...message, params: { ...params, value: modelValue(params.value) } };
         break;
-      case "session/load":
-        opening.set(message.id, params.sessionId);
-        message = { ...message, method: "session/resume" };
-        break;
       case "session/prompt": {
-        const agent = ctx.agents.get(params.sessionId);
+        if (!agent) break;
         const line = params.prompt?.length === 1 && params.prompt[0].type === "text" ? params.prompt[0].text : "";
         const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
-        if (agent && name && commands(ctx, agent).some((c) => c.name === name)) return answer(message, () => execute(agent, line), send);
+        if (name && commands(ctx, agent).some((c) => c.name === name)) return answer(message, work.run(agent, command(agent, line)), send);
         if (params._meta?.cuepadDelivery) deliveries.set(params.sessionId, params._meta.cuepadDelivery);
-        break;
+        return answer(message, work.run(agent, () => forward(message)), send);
       }
       case "session/cancel":
-        executing.get(params.sessionId)?.();
+        work.cancel(agent, params._meta?.cuepadSuperseded === true);
         break;
     }
     toAcp.enqueue(message);
@@ -222,12 +193,6 @@ function commands(ctx, agent) {
   return ctx.commands.list(agent).map((c) => ({ name: c.name, description: c.description ?? "", ...(c.input?.hint ? { input: { hint: c.input.hint } } : {}) }));
 }
 
-/** 目标在自动一轮接一轮地做（`goal-round-driver`） */
-function pursuing(ctx, agent) {
-  const goal = ctx.get("goals")?.get(agent);
-  return goal?.phase === "active" && goal.activation === "armed";
-}
-
 function extensions(ctx, steered) {
   const agent = (sessionId) => {
     const found = ctx.agents.get(sessionId);
@@ -253,25 +218,19 @@ function extensions(ctx, steered) {
   };
 }
 
-/** 插件自己答的请求（通知不回）：`handler()` 给出处理函数，没有就是"没有这个方法"。 */
-function answer(message, handler, send) {
+/** 插件自己答的请求（通知不回） */
+function answer(message, result, send) {
   const reply = (body) => { if ("id" in message) send({ jsonrpc: "2.0", id: message.id, ...body }); };
-  const method = handler();
-  if (!method) return reply({ error: { code: -32601, message: `"Method not found": ${message.method}` } });
-  Promise.resolve().then(() => method(message.params ?? {})).then(
-    (result) => reply({ result }),
-    (error) => reply({ error: { code: error?.code ?? -32603, message: String(error?.message ?? error) } }));
+  result.then((result) => reply({ result }), (error) => reply({ error: { code: error?.code ?? internal, message: String(error?.message ?? error) } }));
+}
+
+async function call(method, message) {
+  if (!method) throw failure(`"Method not found": ${message.method}`, -32601);
+  return method(message.params ?? {});
 }
 
 /** `_cuepad/steer` 遇上歇着的会话（`DshDialect.idle`） */
 const idle = -32001;
-/** 没做成（JSON-RPC 的 internal error，同 dsh-acp） */
-const internal = -32603;
-
-function failure(message, code = -32000) {
-  return Object.assign(new Error(message), { code });
-}
-
 /** dsh-acp 的模型选项值是 `["提供方","模型"]` 的 JSON 原文；对 CuePad 写成 `提供方/模型`（`AgentKind.modelRef`）。 */
 const modelRef = (value) => {
   try { const [provider, model] = JSON.parse(value); return `${provider}/${model}`; } catch { return value; }

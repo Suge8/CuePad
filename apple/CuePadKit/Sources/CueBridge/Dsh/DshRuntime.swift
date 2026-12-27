@@ -91,8 +91,11 @@ struct DshDialect: ACPDialect {
     }
 
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] {
-        guard method == "_cuepad/claimed", let message = params["messageId"]?.string else { return [] }
-        return [.claimed(message)]
+        switch method {
+        case "_cuepad/claimed": params["messageId"]?.string.map { [.claimed($0)] } ?? []
+        case "_cuepad/turn": [params["running"]?.bool == true ? .turnStarted : .turnFinished(failure: params["error"]?.string)]
+        default: []
+        }
     }
 
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool {
@@ -101,5 +104,7 @@ struct DshDialect: ACPDialect {
     }
 
     func promptMeta(deliveryID: String?) -> JSONValue? { deliveryID.map { ["cuepadDelivery": .string($0)] } }
+
+    var supersededMeta: JSONValue? { ["cuepadSuperseded": true] }
 }
 #endif

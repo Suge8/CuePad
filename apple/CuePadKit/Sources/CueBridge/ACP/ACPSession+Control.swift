@@ -8,7 +8,7 @@ extension ACPSession: SessionLink {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        try await turns.send(opener: message.opener, opens: true, stop: { [self] in try cancel() }) {
+        try await turns.send(opener: message.opener, opens: true, stop: { [self] in try cancel(superseded: true) }) {
             try prompt(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID)
         }
         if !message.text.isEmpty, let id {
@@ -21,7 +21,7 @@ extension ACPSession: SessionLink {
     }
 
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
-        try await turns.send(opener: opener, opens: false, stop: { [self] in try cancel() }) {
+        try await turns.send(opener: opener, opens: false, stop: { [self] in try cancel(superseded: true) }) {
             try prompt(ACPContent.prompt(text: line, images: []))
         }
     }

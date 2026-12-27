@@ -13,6 +13,8 @@ protocol ACPDialect: Sendable {
     @MainActor func steer(_ text: String, images: [MessageImage], session: String, on connection: ACPConnection) async throws -> ACPSteer?
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool
     func promptMeta(deliveryID: String?) -> JSONValue?
+    /// 停下这一轮是因为他说了下一句（`session/cancel` 的 `_meta`）：停止要连子代理一起停的那家，这时让它们接着干
+    var supersededMeta: JSONValue? { get }
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal]
     /// 这段 `agent_message_chunk` 是 Agent 自己印的（斜杠命令的结果），不是模型说的
     func prints(_ update: JSONValue) -> Bool
@@ -68,6 +70,8 @@ extension ACPDialect {
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool { false }
 
     func promptMeta(deliveryID: String?) -> JSONValue? { nil }
+
+    var supersededMeta: JSONValue? { nil }
 
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] { [] }
 
