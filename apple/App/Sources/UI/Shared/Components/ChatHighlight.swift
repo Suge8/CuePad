@@ -1,28 +1,24 @@
 import SwiftUI
 
-/// 跳到的那一条亮一下。亮的那一圈只在亮着、正淡出的几条上有：每条都备着一圈看不见的，长对话上翻时主线程多花百分之一二。
+/// 跳到的那一条亮一下。亮的那一圈只在刚跳过的几条上有：每条都备着一圈看不见的，长对话上翻时主线程多花百分之一二。
 @Observable final class ChatHighlight {
-    /// 亮着的是真，正淡出的是假
+    /// 亮着的是真，淡出了的是假
     private(set) var lights: [UUID: Bool] = [:]
-    private var lit: Task<Void, Never>?
+    private var course: Task<Void, any Error>?
 
+    /// 亮、淡、撤是一条时间线，又跳一次就从头走，撤的时候各条都早已淡完。跳过去时上面常有一段变高，淡到一半就撤的话系统不再给那一圈排位置，会从那一条上脱开；连位置一起带动画也会。
     func flash(_ id: UUID, for duration: Duration = .seconds(1.2)) {
-        lit?.cancel()
-        dim()
+        lights = lights.mapValues { _ in false }
         lights[id] = true
-        lit = Task { [weak self] in
-            guard (try? await Task.sleep(for: duration)) != nil else { return }
-            self?.dim()
-        }
-    }
-
-    /// 淡完了才撤：跳过去时上面常有一段变高，淡到一半就撤的话系统不再给它排位置，会从那一条上脱开；连位置一起带动画也会。
-    private func dim() {
-        let fading = lights.filter(\.value).keys
-        for id in fading { lights[id] = false }
-        Task {
-            try? await Task.sleep(for: .seconds(2 * Motion.Fade.duration))
-            for id in fading where lights[id] == false { lights[id] = nil }
+        course?.cancel()
+        course = Task {
+            // 睡醒了、还在排队等主线程时又跳了一次：取消拦不住已经醒来的，接着走之前自己看一眼
+            try await Task.sleep(for: duration)
+            try Task.checkCancellation()
+            lights[id] = false
+            try await Task.sleep(for: .seconds(2 * Motion.Fade.duration))
+            try Task.checkCancellation()
+            lights = [:]
         }
     }
 }
