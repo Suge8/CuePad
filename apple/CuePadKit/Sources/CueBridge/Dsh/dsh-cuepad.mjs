@@ -117,6 +117,8 @@ export async function apply(ctx, config = {}) {
     const watching = [
       ctx.on("session/event", (from, event) => { if (from === session && event.type === "turn/end") end = event.data.reason; }),
       agent.ctx.on("subagent/start", ({ id }) => { children.push(id); }),
+      // 停下以后一步都不再迈，不管谁叫醒它：收子代理时，它们各会给它留一句“被停下了”
+      ctx.on("agent/pre-step", (step, next) => (step.agent === agent && stop.signal.aborted ? { kind: "reject" } : next())),
     ];
     executing.set(session.id, () => {
       stop.abort();
@@ -124,31 +126,33 @@ export async function apply(ctx, config = {}) {
       agent.cancel({ kind: "user" });
       stopped.resolve();
     });
+    const carryOut = async () => {
+      const { result } = await ctx.commands.execute(agent, line, [], stop.signal);
+      if (result.kind === "error") throw failure(result.text, internal);
+      const pursued = pursuing(ctx, agent);
+      do {
+        await agent.whenIdle();
+        const joined = await Promise.race([ctx.get("subagents")?.waitForChildren(agent), stopped.promise]);
+        // 两轮之间歇着，目标还在自动往下做：等下一轮开始
+        if (!joined && agent.status === "idle" && pursuing(ctx, agent)) await Promise.race([changed.promise, stopped.promise]);
+      } while (!stop.signal.aborted && (agent.status === "running" || pursuing(ctx, agent)));
+      if (end?.kind === "error") throw failure(`turn failed: ${end.error.message}`, internal);
+      const blocked = pursued && ctx.get("goals").get(agent)?.blockedReason;
+      if (blocked) throw failure(blocked.message, internal);
+    };
     return async () => {
       try {
-        const { result } = await ctx.commands.execute(agent, line, [], stop.signal);
-        if (result.kind === "error") throw failure(result.text, internal);
-        const pursued = pursuing(ctx, agent);
-        do {
-          await agent.whenIdle();
-          const joined = await Promise.race([ctx.get("subagents")?.waitForChildren(agent), stopped.promise]);
-          // 两轮之间歇着，目标还在自动往下做：等下一轮开始
-          if (!joined && agent.status === "idle" && pursuing(ctx, agent)) await Promise.race([changed.promise, stopped.promise]);
-        } while (!stop.signal.aborted && (agent.status === "running" || pursuing(ctx, agent)));
-        if (end?.kind === "error") throw failure(`turn failed: ${end.error.message}`, internal);
-        const blocked = pursued && ctx.get("goals").get(agent)?.blockedReason;
-        if (blocked) throw failure(blocked.message, internal);
-      } catch (error) {
-        if (!stop.signal.aborted) throw error;
-      } finally {
+        await carryOut().catch((error) => { if (!stop.signal.aborted) throw error; });
+        if (!stop.signal.aborted) return { stopReason: "end_turn" };
         await agent.whenIdle();
-        for (const unwatch of watching) unwatch();
         // 只收这次派出的。`drainDescendants` 收完，这个会话直到关掉都不能再派
-        if (stop.signal.aborted) await ctx.get("subagents")?.drainChildren(agent, children);
+        await ctx.get("subagents")?.drainChildren(agent, children);
         await agent.whenIdle();
+        return { stopReason: "cancelled" };
+      } finally {
+        for (const unwatch of watching) unwatch();
         executing.delete(session.id);
       }
-      return { stopReason: stop.signal.aborted ? "cancelled" : "end_turn" };
     };
   };
 

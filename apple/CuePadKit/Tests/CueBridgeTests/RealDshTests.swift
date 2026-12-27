@@ -119,12 +119,15 @@ struct RealDshTests {
             defer { child.openForever() }
             rig.fake.on("HAND-IT-OUT", times: 1, .call("subagent", ["description": "Check", "prompt": "CHILD-ONE"]))
             rig.fake.on("CHILD-ONE", .held(child, then: .say("one done")))
+            // 收子代理时 dsh 给主会话留的话，模型听到会又派一个
+            rig.fake.on("was stopped before it finished", .call("subagent", ["description": "Retry", "prompt": "CHILD-RETRY"]))
             try await rig.bridge.command("/goal HAND-IT-OUT", in: id)
             try await child.reached()
+            try await eventually("主会话说完了，在等子代理") { rig.bridge.session(id: id).map { !rig.replies($0).isEmpty } == true }
+            let asked = rig.fake.requests.count
             try await rig.bridge.abort(id)
             try await eventually("子代理到模型的连接断了") { child.waiting == 0 }
             child.openForever()
-            let asked = rig.fake.requests.count
             await quietPeriod(.seconds(1))
             #expect(rig.fake.requests.count == asked && rig.bridge.session(id: id)?.state == .settled, "没有谁再叫醒它")
 
