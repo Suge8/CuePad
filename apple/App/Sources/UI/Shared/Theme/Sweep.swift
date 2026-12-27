@@ -1,3 +1,4 @@
+import IOSurface
 import QuartzCore
 import SwiftUI
 
@@ -31,31 +32,44 @@ nonisolated enum Sweep: Hashable, Sendable {
     static let rate = 60.0
     private static let levels: [Float] = [0.14, 0.5, 1]
 
-    /// 一格一个像素，画的时候按 `DotField.cell` 放大；格与格之间的缝是盖在上面的一张网（`gaps`）。
-    /// 各帧分给几个核同时画：一帧帧顺着画要几十毫秒，光就比按下晚一大截。
-    @concurrent func frames(columns: Int, rows: Int, ink: Ink) async -> [CGImage] {
-        let count = self == .glow ? 1 : Int(lasts * Self.rate)
-        return await withTaskGroup(of: (Int, CGImage).self) { group in
-            for index in 0..<count { group.addTask { (index, frame(columns: columns, rows: rows, ink: ink, at: Double(index) / Double(count))) } }
-            return await group.reduce(into: []) { $0.append($1) }.sorted { $0.0 < $1.0 }.map(\.1)
+    var frames: Int { self == .glow ? 1 : Int(lasts * Self.rate) }
+
+    /// 一趟的各帧从上到下排成一条，一格一个像素，放的时候按 `DotField.cell` 放大、逐帧取景；格与格之间的缝是盖在上面的一张网（`gaps`）。
+    /// 各帧分给几个核同时画：一帧帧顺着画，光就比按下晚一截。
+    @concurrent func strip(columns: Int, rows: Int, ink: Ink) async -> IOSurface {
+        let frames = frames, strip = Self.surface(width: columns, height: rows * frames)
+        strip.lock(seed: nil)
+        defer { strip.unlock(seed: nil) }
+        let stride = strip.bytesPerRow / 4
+        nonisolated(unsafe) let cells = strip.baseAddress.assumingMemoryBound(to: UInt32.self)
+        await withTaskGroup { group in
+            for index in 0..<frames {
+                group.addTask { paint(cells + index * rows * stride, stride: stride, columns: columns, rows: rows, ink: ink, at: Double(index) / Double(frames)) }
+            }
         }
+        return strip
     }
 
-    private func frame(columns: Int, rows: Int, ink: Ink, at p: Double) -> CGImage {
-        let context = CGContext(
-            data: nil, width: columns, height: rows, bitsPerComponent: 8, bytesPerRow: columns * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
-        let cells = context.data!.assumingMemoryBound(to: UInt32.self)
+    private func paint(_ cells: UnsafeMutablePointer<UInt32>, stride: Int, columns: Int, rows: Int, ink: Ink, at p: Double) {
         for y in 0..<rows {
             let light = row(y, columns: columns, rows: rows, at: p)
             for x in light.span {
                 guard let (raw, foam) = light.at(x) else { continue }
                 let bright = min(raw * ink.strength, 1), level = min(Int(bright * 2 + Halftone.bayer(x, y)), 2)
                 guard level > 0 || bright > 0.12 else { continue }
-                cells[y * columns + x] = Self.pixel(ink.color, white: foam * ink.foam, alpha: Self.levels[level])
+                cells[y * stride + x] = Self.pixel(ink.color, white: foam * ink.foam, alpha: Self.levels[level])
             }
         }
-        return context.makeImage()!
+    }
+
+    /// 图层直接拿去用的一块：交 `CGImage` 的话，提交那一下主线程要把每一帧重画成渲染服务认的格式。
+    private static func surface(width: Int, height: Int) -> IOSurface {
+        let surface = IOSurface(properties: [
+            .width: width, .height: height, .bytesPerElement: 4, .bytesPerRow: IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, width * 4),
+            .pixelFormat: kCVPixelFormatType_32BGRA,
+        ])!
+        if let space = CGColorSpace(name: CGColorSpace.sRGB)?.copyPropertyList() { IOSurfaceSetValue(surface, kIOSurfaceColorSpace, space) }
+        return surface
     }
 
     private static func pixel(_ color: Color.Resolved, white: Double, alpha: Float) -> UInt32 {
@@ -114,12 +128,19 @@ nonisolated enum Sweep: Hashable, Sendable {
     private static func smooth(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 
     /// 把一格格方块刻成一颗颗点的那张网
-    static func gaps(columns: Int, rows: Int, pixels: Int) -> CGImage {
-        DotField.paint(columns: columns, rows: rows, pixels: pixels, color: Color.Resolved(red: 0, green: 0, blue: 0), levels: [1]) { _, _ in 0 }
+    static func gaps(columns: Int, rows: Int, pixels: Int) -> IOSurface {
+        let net = DotField.paint(columns: columns, rows: rows, pixels: pixels, color: Color.Resolved(red: 0, green: 0, blue: 0), levels: [1]) { _, _ in 0 }
+        let surface = surface(width: net.width, height: net.height)
+        surface.lock(seed: nil)
+        defer { surface.unlock(seed: nil) }
+        CGContext(
+            data: surface.baseAddress, width: net.width, height: net.height, bitsPerComponent: 8, bytesPerRow: surface.bytesPerRow,
+            space: net.colorSpace!, bitmapInfo: net.bitmapInfo.rawValue)!.draw(net, in: CGRect(x: 0, y: 0, width: net.width, height: net.height))
+        return surface
     }
 }
 
-/// 放一趟：每一帧在后台画好，逐帧换图交给渲染服务放，主线程一帧都不画。放完就撤，平时没有这一层。
+/// 放一趟：每一帧在后台画好，排成一条交给渲染服务逐帧取景，主线程一帧都不画。放完就撤，平时没有这一层。
 /// `start` 是图层时钟上的起点：晚到的从半路接着放，卡换了地方时新的那一处与旧的同一拍。
 struct SweepLayer {
     let sweep: Sweep
@@ -166,13 +187,13 @@ struct SweepLayer {
             let pixels = Int(DotField.cell * displayScale), scale = displayScale
             let drawing = Drawing.of(showing.sweep, showing.ink, columns: columns, rows: rows, pixels: pixels)
             playing = Task { [weak self] in
-                let (frames, net) = await drawing.frames.value
+                let (strip, net) = await drawing.film.value
                 guard !Task.isCancelled else { return }
-                self?.play(frames, through: net, showing.sweep, from: showing.start, at: CGSize(width: CGFloat(columns) * DotField.cell, height: CGFloat(rows) * DotField.cell), scale: scale)
+                self?.play(strip, through: net, showing.sweep, from: showing.start, at: CGSize(width: CGFloat(columns) * DotField.cell, height: CGFloat(rows) * DotField.cell), scale: scale)
             }
         }
 
-        private func play(_ frames: [CGImage], through net: CGImage, _ sweep: Sweep, from start: CFTimeInterval, at size: CGSize, scale: CGFloat) {
+        private func play(_ strip: IOSurface, through net: IOSurface, _ sweep: Sweep, from start: CFTimeInterval, at size: CGSize, scale: CGFloat) {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             CATransaction.setCompletionBlock { [light, gaps] in
@@ -185,15 +206,18 @@ struct SweepLayer {
             gaps.frame = light.bounds
             gaps.contentsScale = scale
             gaps.contents = net
+            light.contents = strip
+            let count = sweep.frames, share = 1 / CGFloat(count)
+            // 头一帧还没有光：没到起点、放完了，停着的都是它
+            light.contentsRect = CGRect(x: 0, y: 0, width: 1, height: share)
             let play: CAKeyframeAnimation
             if sweep == .glow {
-                light.contents = frames[0]
                 light.opacity = 0
                 play = CAKeyframeAnimation(keyPath: "opacity")
                 play.values = [0, 1, 1, 0]
                 play.keyTimes = [0, 0.18, 0.35, 1]
             } else {
-                play = .steps("contents", frames, over: sweep.lasts)
+                play = .steps("contentsRect", (0..<count).map { CGRect(x: 0, y: CGFloat($0) * share, width: 1, height: share) }, over: sweep.lasts)
             }
             play.duration = sweep.lasts
             play.beginTime = light.convertTime(start, from: nil)
@@ -211,13 +235,13 @@ private final class Drawing {
     }
 
     private static var held: [Key: Drawing] = [:]
-    let frames: Task<([CGImage], CGImage), Never>
+    let film: Task<(IOSurface, IOSurface), Never>
 
     private init(_ key: Key) {
-        frames = Task.detached(priority: .userInitiated) {
+        film = Task.detached(priority: .userInitiated) {
             async let net = Sweep.gaps(columns: key.columns, rows: key.rows, pixels: key.pixels)
-            let frames = await key.sweep.frames(columns: key.columns, rows: key.rows, ink: key.ink)
-            return (frames, await net)
+            let strip = await key.sweep.strip(columns: key.columns, rows: key.rows, ink: key.ink)
+            return (strip, await net)
         }
     }
 
