@@ -63,7 +63,8 @@ private struct FieldArea: NSViewRepresentable {
 
     /// 不把点按直接交给文字区：落在它框上面、下面的点，AppKit 不看横向的位置，一律当成最前、最后。
     final class Area: NSView {
-        private var anchor = 0
+        /// 这一次按下定住的光标；没定住（组着字、停用）就没有，接着拖也不选字。
+        private var anchor: Int?
 
         /// 透明的视图系统当成标题栏的底：输入框在窗口顶上那一排时（活预览的地址），按住空处会拖着窗口走。
         override var mouseDownCanMoveWindow: Bool { false }
@@ -102,16 +103,18 @@ private struct FieldArea: NSViewRepresentable {
         override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) { receiver?.concludeDragOperation(sender) }
 
         override func mouseDown(with event: NSEvent) {
+            anchor = nil
             guard let input = inputAbove else { return }
             if input.editor == nil || window?.firstResponder !== input.editor { window?.makeFirstResponder(input) }
             // 拼音还没上屏时点哪里都接着组字，同点在字上
             guard let editor = input.editor, editor.isEditable, !editor.hasMarkedText() else { return }
-            anchor = editor.nearestIndex(to: event)
-            editor.setSelectedRange(NSRange(location: anchor, length: 0))
+            let index = editor.nearestIndex(to: event)
+            anchor = index
+            editor.setSelectedRange(NSRange(location: index, length: 0))
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard let editor = inputAbove?.editor, editor.isEditable, !editor.hasMarkedText() else { return }
+            guard let anchor, let editor = inputAbove?.editor else { return }
             let index = editor.nearestIndex(to: event)
             editor.setSelectedRange(NSRange(location: min(anchor, index), length: abs(index - anchor)))
         }
