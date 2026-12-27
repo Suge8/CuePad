@@ -29,61 +29,6 @@ extension ChatScroll {
         return grown - min(grown, max(0, held - bottomInset))
     }
 
-    /// 同样的内容折成多少行由这几样定。它们变了，内容变高变矮是整段重新折行，不是末尾长出来或收走了什么：不滑，也不替它留白
-    struct Wrap: Equatable {
-        var width: CGFloat = 0
-        var size = DynamicTypeSize.large
-        var weight: LegibilityWeight?
-    }
-
-    final class ScrollOffset {
-        /// 停在最新处时滚动视图该在哪（`ContentLift.follow`）
-        private(set) var newest: CGFloat = 0
-        private(set) var read: CGFloat = 0
-        private(set) var end: CGFloat = 0
-        /// 够不够近，算贴着最新：只在这里判
-        private(set) var near = true
-        private(set) var container: CGFloat = 0
-        /// 带着动画变的那次，系统还在一帧帧挪
-        var easing = false
-        private var wrap = Wrap()
-        /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
-        private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat)?
-
-        struct Delivered {
-            let reading: Reading?
-            let viewShrank: Bool
-            let rewrapped: Bool
-            let moved: Bool
-            /// 上一次可见区多高；头一次读数时不知道，按不满一屏算
-            let container: CGFloat
-        }
-
-        func set(newest: CGFloat, read: CGFloat, end: CGFloat, near: Bool, container: CGFloat, wrap: Wrap) {
-            (self.newest, self.read, self.end, self.near, self.container, self.wrap) = (newest, read, end, near, container, wrap)
-        }
-
-        func deliver(_ reading: Reading) -> Delivered {
-            defer { delivered = (reading, container, wrap, read) }
-            return Delivered(
-                reading: delivered?.reading, viewShrank: delivered.map { container < $0.container } ?? false,
-                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true, container: delivered?.container ?? .infinity)
-        }
-    }
-
-    /// action 只在读数变了才跑，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与边距（偏移、最新处、可见区的高）只记在 `ScrollOffset`，不进读数：
-    /// 推入页面、App 刚打开时系统要排好几遍才定下导航栏的高与短内容贴底的那段边距，一帧里接连变好几次，进了读数 action 在一帧里就跑好几遍，
-    /// 系统丢掉第三遍起的（连同最后定下来的那次）。系统挪走了偏移时越线变了照样会来（`nearNewest`）。
-    struct Reading: Equatable {
-        var nearNewest: Bool
-        var nearOldest: Bool
-        var height: CGFloat
-        var floating: CGFloat
-        var anchor: ChatAnchor.Tracked
-        /// 可见区横着偏开了多少（对话只竖着滚，应当总是 0）
-        var sideways: CGFloat
-    }
-
     /// 要去的地方等这一帧提交了才知道在哪：贴底状态、回复框收放、键盘让出的边、要去的那一段换成真的，都在这一次更新里变。
     /// 甩着翻时点了 ↑ ↓，等惯性走完再走：它报的阶段断断续续，按这一帧里还挪没挪认。他又动手滚了就不去了（`ChatFollow.steer`）。
     func settled() async {
@@ -144,7 +89,6 @@ extension ChatScroll {
         settle(reader, animated: false)
     }
 
-    static var start: String { "chat.start" }
     static var end: String { "chat.end" }
 
     /// 不写进滚动位置（`position`）：那里存着的点
