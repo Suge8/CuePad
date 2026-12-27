@@ -95,17 +95,7 @@ extension CueTools {
         out.append(parts.joined(separator: " · "))
       }
       return .ok(out.joined(separator: "\n"))
-    case "zoom":
-      guard args.raw["lo"] == nil, args.raw["hi"] == nil else { throw Failure("zoom 用 line 的 UUID 或原样的 range；不再接受位置编号") }
-      if args.raw["line"] != nil {
-        guard args.raw["range"] == nil else { throw Failure("zoom 只给 line 或 range 其中一个") }
-        let line = try await line(args)
-        return .ok(line.shown() + (line.deletedAt == nil ? "" : "（已忘掉）"))
-      }
-      let view = CueMemoryView(try await store.cueMemory())
-      if args.raw["range"] != nil { return .ok(try view.zoom(range: Self.range(args))) }
-      return .ok("重点：\n\(view.pinnedText)\n\n\(view.viewText ?? "其余记忆：没有。")")
-    case let other: throw Failure("memory 没有 \(other)：可用 note / recall / zoom / forget / pin / remind / schedules")
+    case let other: throw Failure("memory 没有 \(other)：可用 note / recall / forget / pin / remind / schedules")
     }
   }
 
@@ -125,22 +115,6 @@ extension CueTools {
   }
 
   static let ruleLimit = 30
-
-  func merge(_ args: Args) async throws -> Result {
-    let range = try Self.range(args)
-    try await store.setCueSummary(range: range, text: try args.required("text"))
-    let view = CueMemoryView(try await store.cueMemory())
-    let parents = view.merges.filter { $0.range.lo <= range.lo && $0.range.hi >= range.hi && $0.range != range }
-    let next = parents.map { "\($0.range.label) range=\($0.range.reference)\n\($0.source)" }.joined(separator: "\n\n")
-    return .ok("\(range.label) 合成了一行。" + (next.isEmpty ? "" : "\n<merge>\n\(next)\n</merge>"))
-  }
-
-  private static func range(_ args: Args) throws -> CueMemoryRange {
-    guard let raw = args.string("range"), let range = CueMemoryRange(reference: raw) else {
-      throw Failure("range 要原样复制输入块头的范围引用")
-    }
-    return range
-  }
 
   private func line(_ args: Args) async throws -> CueMemoryLine {
     try await line(args.required("line"))

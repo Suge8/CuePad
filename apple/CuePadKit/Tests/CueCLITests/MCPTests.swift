@@ -138,7 +138,7 @@ import Testing
       #expect(receipt.contains(memory.id.uuidString.lowercased()))
       #expect(try await store.recallCue("发布前").lines.map(\.pinned) == [true])
       _ = try await server.call("memory", ["action": "forget", "line": memory.id.uuidString])
-      #expect(try await store.cueMemory().lines.map { $0.deletedAt != nil } == [true])
+      #expect(try await store.cueLine(memory.id)?.deletedAt != nil)
     }
   }
 

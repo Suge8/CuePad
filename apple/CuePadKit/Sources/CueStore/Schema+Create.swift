@@ -61,11 +61,6 @@ extension Schema {
     -- 同步的本机状态：同步区令牌（zoneToken）与上次同步的 iCloud 账号（account）。
     CREATE TABLE syncState (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL) STRICT;
 
-    -- Cue 记忆的摘要缓存。lineIDs：生成摘要时有序输入的完整指纹；事实或行序变了，摘要随之作废
-    CREATE TABLE cueSummaries (
-      lo INTEGER NOT NULL, hi INTEGER NOT NULL, text TEXT NOT NULL, lineIDs TEXT NOT NULL, createdAt INTEGER NOT NULL, PRIMARY KEY (lo, hi)
-    ) STRICT;
-
     \(writeSeq)
     \(openedStepsCleared)
     \(transcriptBroken)

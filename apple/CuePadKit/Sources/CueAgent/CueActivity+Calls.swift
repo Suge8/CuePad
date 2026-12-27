@@ -25,7 +25,6 @@ extension CueActivity {
     case "memory":
       switch args.line("action") {
       case "recall": return line("回想", args.line("query"))
-      case "zoom": return "翻记忆"
       case "note", "pin": return "记下"
       case "forget": return "忘掉一条"
       case "remind": return "定时"
@@ -64,7 +63,6 @@ extension CueActivity {
         var task: UUID?
         if !failed, let ref = args.line("task") { task = try? await CueReferences(store: store).task(ref).id }
         return .init(kind: .schedule, target: "定时：\(text)".clipped(ChatMessage.Tools.targetLimit), failed: failed, task: task, name: text)
-      case "zoom": return item(.read, "翻记忆")
       case "forget": return item(.other, "忘掉一条记忆")
       case "pin": return item(.other, (args.raw["pinned"] as? Bool) == false ? "一条记忆取消重点" : "一条记忆标为重点")
       default: return item(.other, "memory")

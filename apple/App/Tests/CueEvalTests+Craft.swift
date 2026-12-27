@@ -54,7 +54,7 @@ extension CueEvalTests {
                 }
             }
             func kept() async throws -> [CueMemoryLine] {
-                try await rig.store.cueMemory().lines.filter { $0.deletedAt == nil && $0.pinned && $0.source == .known(.you) }
+                try await rig.store.cueMemory().filter { $0.pinned && $0.source == .known(.you) }
             }
             try? await eventually("后台整理记忆的大脑记了一条重点") { try await !kept().isEmpty }
             let lines = try await kept(), told = try await eval.said(since: .distantPast).filter { $0.author == .known(.cue) }

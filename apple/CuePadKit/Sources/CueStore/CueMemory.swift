@@ -48,13 +48,6 @@ extension CueMemoryLine: Record {
   }
 }
 
-public struct CueMemorySummary: Equatable, Sendable {
-  public var lo: Int
-  public var hi: Int
-  public var text: String
-  public var createdAt: Date
-}
-
 public struct CueMemoryRecent: Equatable, Sendable {
   public var lines: [CueMemoryLine]
   public var count: Int
@@ -77,9 +70,4 @@ public struct CueScheduled: Identifiable, Equatable, Sendable {
 
     public var late: Bool { CueFire.late(due, at: at) }
   }
-}
-
-public struct CueMemory: Equatable, Sendable {
-  public var lines: [CueMemoryLine]
-  public var summaries: [CueMemorySummary]
 }

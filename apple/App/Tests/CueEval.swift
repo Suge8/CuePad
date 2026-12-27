@@ -99,8 +99,6 @@ final class CueEval {
 
     var round: CueRound? { rig.rounds.first { $0.startedAt >= start } }
 
-    static func opensSession(_ round: CueRound) -> Bool { round.sent.contains { $0.contains("<view>") || $0.contains("<memory>") } }
-
     var rounds: [CueRound] { rig.rounds }
 
     func calls(_ tool: String, _ action: String? = nil) -> [(call: CueToolCall, args: [String: Any])] {
@@ -209,7 +207,7 @@ final class CueEval {
         lines.append("| 合计 | | | | \(total.cells) |")
         let dreams = rig.brainDirectory.map(BrainUsage.dreams(in:)) ?? []
         if !dreams.isEmpty {
-            lines += ["", "后台合并（做梦，每个一次性进程一行；不在上表里）：", "", "| 次 | 起 | 用时 | \(BrainUsage.header) |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+            lines += ["", "做梦（翻他在各会话里说过的话，每个一次性进程一行；不在上表里）：", "", "| 次 | 起 | 用时 | \(BrainUsage.header) |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
             for (index, dream) in dreams.enumerated() {
                 lines.append("| \(index + 1) | \(dream.started.formatted(date: .omitted, time: .standard)) | \(seconds(dream.finished.timeIntervalSince(dream.started))) | \(dream.usage.cells) |")
             }

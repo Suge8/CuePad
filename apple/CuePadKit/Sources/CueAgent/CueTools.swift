@@ -41,7 +41,7 @@ public struct CueTools: Sendable {
   }
 
   enum DreamTool: String {
-    case merge, said, keep
+    case said, keep
   }
 
   static func catalog(_ toolset: Toolset) -> [Tool] {
@@ -63,7 +63,6 @@ public struct CueTools: Sendable {
       ]
     case .dream:
       [
-        Tool(name: DreamTool.merge.rawValue, gist: "", definition: { mergeDefinition }, run: { try await $0.merge($1) }),
         Tool(name: DreamTool.said.rawValue, gist: "", definition: { saidDefinition }, run: { try await $0.said($1) }),
         Tool(name: DreamTool.keep.rawValue, gist: "", definition: { keepDefinition }, run: { try await $0.keep($1) }),
       ]

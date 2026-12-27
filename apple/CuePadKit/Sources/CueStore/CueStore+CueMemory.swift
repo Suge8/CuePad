@@ -136,18 +136,9 @@ extension CueStore {
     try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(lines)])
   }
 
-  public func cueMemory() throws -> CueMemory {
-    let lines = try select(CueMemoryLine.self, orderBy: Self.lineOrder)
-    let summaries = try db.query("SELECT lo, hi, text, lineIDs, createdAt FROM cueSummaries ORDER BY lo, hi") { row in
-      (summary: CueMemorySummary(lo: Int(row.int(0)), hi: Int(row.int(1)), text: row.text(2), createdAt: row.date(4)), ids: row.text(3))
-    }
-    var memory = CueMemory(lines: lines, summaries: [])
-    for entry in summaries.sorted(by: { $0.summary.hi - $0.summary.lo < $1.summary.hi - $1.summary.lo }) {
-      if memory.range(lo: entry.summary.lo, hi: entry.summary.hi)?.fingerprint == entry.ids {
-        memory.summaries.append(entry.summary)
-      }
-    }
-    return memory
+  /// 没忘掉的全部，连定时的一起，从早到晚。
+  public func cueMemory() throws -> [CueMemoryLine] {
+    try select(CueMemoryLine.self, where: "deletedAt IS NULL", orderBy: Self.lineOrder)
   }
 
   public func recentCueMemory(limit: Int = -1) throws -> CueMemoryRecent {

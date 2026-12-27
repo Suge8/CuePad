@@ -80,7 +80,7 @@ extension CueHostTests {
         let said = try await rig.store.addCueMessage(.you, text: "进展怎么样").id
         let answer = try await rig.message(.cue, containing: "这一轮出错了")
         #expect(answer.text.contains("没有给出回答") && answer.answeredRequests == [said], "\(answer)")
-        #expect(try await rig.store.cueMemory().lines.contains { $0.text.contains("登录页的测试") })
+        #expect(try await rig.store.cueMemory().contains { $0.text.contains("登录页的测试") })
         await rig.stop()
     }
 
