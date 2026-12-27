@@ -31,7 +31,7 @@ struct ChatScroll<Content: View>: View {
     @Environment(\.legibilityWeight) private var typeWeight
     @State var anchor = ChatAnchor()
     @State var onScreen: Set<UUID> = []
-    @State var offset = ScrollOffset()
+    @State var offset = ChatOffset()
     @State var held: CGFloat?
     @State var sliding: Task<Void, Never>?
     @State var lift = ContentLift()
@@ -42,32 +42,23 @@ struct ChatScroll<Content: View>: View {
                 let padding = bottomPadding
                 let keeping = !pinned && !follow.wrappedValue.growsUp
                 ScrollView {
-                    ZStack(alignment: .bottom) {
-                        // 至少排满一屏，不满时整段贴着底。满一屏多高按外面量到的：键盘收放时它和回复框在同一次带动画的更新里变。
-                        // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路
-                        Color.clear.frame(height: max(0, proxy.size.height - 2 * ChatLayout.edge))
-                        // 显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
-                        ZeroWidthSkip { VStack(spacing: 0) {
-                            content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift).transaction { [anchor] in anchor.eases($0.animation != nil) } }
-                                .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
-                                .coordinateSpace(.named(chatContentSpace))
-                                .environment(\.chatAnchor, anchor)
-                                .environment(\.chatLift, lift)
-                                .environment(\.chatOnScreen, onScreen)
-                                .environment(\.chatSeeksAsk, follow.wrappedValue.target?.landing == .ask)
-                                .onGeometryChange(for: Reading.self) { [anchor, offset, typeSize, typeWeight] proxy in
-                                    let seen = proxy.bounds(of: .scrollView) ?? .zero, total = proxy.size.height
-                                    let tracked = anchor.track(read: seen.minY, height: seen.height, keeping: keeping)
-                                    let settled = seen.minY + tracked.shift, near = (total - settled - seen.height).rounded() <= ChatFollow.slack
-                                    offset.now = ScrollOffset.Place(
-                                        seen: seen, total: total, near: near, wrap: Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight))
-                                    return Reading(
-                                        nearNewest: near, nearOldest: settled < seen.height,
-                                        height: (total - padding).rounded(), floating: padding, anchor: tracked, sideways: seen.minX.rounded())
-                                } action: { take($0, reader) }
-                            Color.clear.frame(height: 0).id(Self.end)
-                        } }
-                    }
+                    // 满一屏多高按外面量到的：键盘收放时它和回复框在同一次带动画的更新里变。
+                    // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路。
+                    // 里面显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
+                    ChatFill(screen: max(0, proxy.size.height - 2 * ChatLayout.edge)) { VStack(spacing: 0) {
+                        content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift).transaction { [anchor] in anchor.eases($0.animation != nil) } }
+                            .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
+                            .coordinateSpace(.named(chatContentSpace))
+                            .environment(\.chatAnchor, anchor)
+                            .environment(\.chatLift, lift)
+                            .environment(\.chatOnScreen, onScreen)
+                            .environment(\.chatSeeksAsk, follow.wrappedValue.target?.landing == .ask)
+                            .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, typeSize, typeWeight] proxy in
+                                let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
+                                return offset.reading(seen, of: proxy.size.height, floating: padding, wrap: wrap, anchor: anchor, keeping: keeping)
+                            } action: { take($0, reader) }
+                        Color.clear.frame(height: 0).id(Self.end)
+                    } }
                 }
                     .defaultScrollAnchor(.bottom, for: .initialOffset)
                     .defaultScrollAnchor(pinned ? .bottom : nil, for: .sizeChanges)

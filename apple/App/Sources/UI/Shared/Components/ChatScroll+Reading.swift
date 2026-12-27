@@ -1,23 +1,27 @@
-import Synchronization
 import SwiftUI
 
 /// 内容变了之后画面停在哪、怎么过去。都在内容自己的坐标里量：露着的那一片（可见区，不算滚动区的边）的上沿在内容的哪；不满一屏时它在内容上面，是负的。
 /// 在内容上读（`onGeometryChange`），不在滚动区上读（`onScrollGeometryChange`）：不满一屏时内容长高，滚动区那边一点没变，不会再报。
 extension ChatScroll {
     /// 内容变了，排版已经定下来、这一帧还没画出去：画面停在哪，怎么从此刻看到的地方过去。
-    func take(_ reading: Reading, _ reader: ScrollViewProxy) {
+    func take(_ reading: ChatOffset.Reading, _ reader: ScrollViewProxy) {
         #if os(iOS)
         if reading.sideways != 0 { lift.level(by: reading.sideways) }
         #endif
-        let place = offset.now, before = offset.deliver(reading), last = before?.reading ?? reading
+        let (place, before) = offset.deliver(reading), last = before?.reading ?? reading
         // 打开时停在底部是系统按 `initialOffset` 放的。没经它滚过它就一直当作刚打开，内容每长一次再放一次：在上面看着的、先不跟的都被拽到底。头一次读数就经它滚一下，之后都归这里
         if before == nil { toEnd(reader) }
         // 之前离满一屏还差多少：整段贴着底，顶上空着这么多。长出来的先填它，整段自己往上挪；填满了才滚得动
         let spare = max(0, place.container - last.height - last.floating), taller = reading.height - last.height
         // 钮在底边的折叠在开合（`RisingFold`）：这一段的高不是在末尾长出来的，它底下的留在原处，不滑、不留白。
-        // 贴着最新时底边锚定已经做到；没贴着时系统的底边锚定不管，每帧把偏移跟上变的那一截
+        // 贴着最新时底边锚定已经做到；没贴着时系统的底边锚定不管，每帧把偏移跟上变的那一截。离最新处多远按跟上之后的算：
+        // 收得快时一帧矮下去几十点，按跟上之前的算就成了已经滚到最新处，接着整段被拽下去
         let unfolding = follow.wrappedValue.growsUp
-        if unfolding, !pinned, taller != 0 { lift.scroll(by: taller - spare) }
+        var near = reading.nearNewest
+        if unfolding, !pinned, taller != 0 {
+            lift.scroll(by: taller - spare)
+            near = max(0, place.end) - max(0, place.scrolled + taller - spare) <= ChatFollow.slack
+        }
         let glides = before?.place.wrap == place.wrap
         // 正滑过去时出发的那一处还露着，不换成空白
         let onScreen = lift.travels ? self.onScreen.union(reading.anchor.onScreen) : reading.anchor.onScreen
@@ -51,7 +55,7 @@ extension ChatScroll {
         var next = follow.wrappedValue
         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘、输入框随贴底状态收起与展开）、内容边距变了，
         // 离最新处也会越线，那不是用户滚的。算进去的话贴底状态改了回复框，回复框又改回可见区，一次排版里来回翻、永不收敛，主线程卡死
-        next.scrolled(atNewest: reading.nearNewest || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.place.scrolled != place.scrolled)
+        next.scrolled(atNewest: near || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.place.scrolled != place.scrolled)
         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
         if next != follow.wrappedValue { follow.wrappedValue = next }
         // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
@@ -88,64 +92,6 @@ extension ChatScroll {
         } else if (!reading.nearNewest && !next.deferred) || reading.floating > last.floating || (shrank && place.read > place.end) {
             toEnd(reader)
             settle(reader)
-        }
-    }
-
-    /// 同样的内容折成多少行由这几样定。它们变了，内容变高变矮是整段重新折行，不是末尾长出来或收走了什么：不滑，也不替它留白
-    nonisolated struct Wrap: Equatable {
-        var width: CGFloat = 0
-        var size = DynamicTypeSize.large
-        var weight: LegibilityWeight?
-    }
-
-    /// 只在读数变了时交给 action，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `ScrollOffset`，不进读数。
-    /// 系统一帧里连着交几次时丢掉第三次起的（推入页面、App 刚打开时要排好几遍）。系统挪走了偏移时越线变了照样会来（`nearNewest`）。
-    nonisolated struct Reading: Equatable {
-        var nearNewest: Bool
-        var nearOldest: Bool
-        var height: CGFloat
-        var floating: CGFloat
-        var anchor: ChatAnchor.Tracked
-        /// 可见区横着偏开了多少（对话只竖着滚，应当总是 0）
-        var sideways: CGFloat
-    }
-
-    /// 最近一次求值时露着哪一片（求值不保证在主线程，同 `ChatAnchor`，所以带锁），与上一次交给 action 的
-    nonisolated final class ScrollOffset: Sendable {
-        struct Place {
-            /// 露着的那一片，与内容多高
-            var seen = CGRect.zero
-            var total: CGFloat = 0
-            /// 够不够近，算贴着最新：只在这里判
-            var near = true
-            var wrap = Wrap()
-            /// 停在最新处时露着的从哪起
-            var newest: CGFloat { total - seen.height }
-            var end: CGFloat { newest.rounded() }
-            var read: CGFloat { seen.minY.rounded() }
-            var container: CGFloat { seen.height.rounded() }
-            /// 滚动视图滚了多远：顶上空着的那截不是滚出来的
-            var scrolled: CGFloat { read - min(0, end) }
-        }
-
-        private let place = Mutex(Place())
-        /// 带着动画变的那次，系统还在一帧帧挪
-        @MainActor var easing = false
-        /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
-        @MainActor private var delivered: (reading: Reading, place: Place)?
-
-        var now: Place {
-            get { place.withLock { $0 } }
-            set { place.withLock { $0 = newValue } }
-        }
-        var read: CGFloat { now.read }
-        var end: CGFloat { now.end }
-        var near: Bool { now.near }
-        var container: CGFloat { now.container }
-
-        @MainActor func deliver(_ reading: Reading) -> (reading: Reading, place: Place)? {
-            defer { delivered = (reading, now) }
-            return delivered
         }
     }
 }
