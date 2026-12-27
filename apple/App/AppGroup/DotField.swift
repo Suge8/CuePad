@@ -80,10 +80,16 @@ nonisolated enum DotField {
         return [alpha, color.red * alpha, color.green * alpha, color.blue * alpha].reduce(UInt32(0)) { $0 << 8 | UInt32(max(0, min($1, 1)) * 255 + 0.5) }
     }
 
-    /// 按格画点：`ink` 说这一格用哪一种墨（`DotField.ink`），nil 不画。`pixels` 是一格几个像素：点占四分之三，留缝才读得出是一颗颗的点。
+    /// 一格 `pixels` 个像素里点占哪几个：四分之三，留缝才读得出是一颗颗的点。
+    static func dot(_ pixels: Int) -> Range<Int> {
+        let gap = max(1, (pixels + 2) / 4), inset = gap / 2
+        return inset..<inset + max(1, pixels - gap)
+    }
+
+    /// 按格画点：`ink` 说这一格用哪一种墨（`DotField.ink`），nil 不画。`pixels` 是一格几个像素。
     static func paint(columns: Int, rows: Int, pixels: Int, inks: [UInt32], ink: (Int, Int) -> Int?) -> CGImage {
         let stride = columns * pixels
-        let gap = max(1, (pixels + 2) / 4), dot = max(1, pixels - gap), inset = gap / 2
+        let dot = dot(pixels)
         let context = CGContext(
             data: nil, width: stride, height: rows * pixels, bitsPerComponent: 8, bytesPerRow: stride * 4,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
@@ -92,8 +98,8 @@ nonisolated enum DotField {
         for y in 0..<rows {
             for x in 0..<columns {
                 guard let ink = ink(x, y) else { continue }
-                let corner = (y * pixels + inset) * stride + x * pixels + inset
-                for row in 0..<dot { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[ink], dot * 4) }
+                let corner = (y * pixels + dot.lowerBound) * stride + x * pixels + dot.lowerBound
+                for row in 0..<dot.count { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[ink], dot.count * 4) }
             }
         }
         return context.makeImage()!

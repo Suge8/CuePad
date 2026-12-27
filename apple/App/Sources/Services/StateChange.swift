@@ -14,24 +14,19 @@ nonisolated struct StateChange: Equatable, Sendable {
 
     static func between(_ old: SessionFeed.Page, _ new: SessionFeed.Page) -> [StateChange] {
         let before = old.board, after = new.board
-        let handed = Set(new.cue?.left ?? []).subtracting(old.cue?.left ?? [])
+        let handed = CueDuty.handed(from: old.cue, to: new.cue)
         let moved = after.moved(from: before), entered = after.entered(from: before)
         let held = Dictionary(after.held.map { ($0.id, $0) }) { first, _ in first }
         let changes = Array(moved.keys) + entered.filter { after.column(of: $0) == .advancing || after.column(of: $0) == .waiting }
         return changes.compactMap { flight -> StateChange? in
             guard case .task(let work) = flight, let column = after.column(of: flight), let item = after.item(work) else { return nil }
             let session = held[flight]?.session ?? item.agent?.state, was = moved[flight]
-            let given = handed.contains { $0.sessionID == session?.sessionID }
+            let given = session.map { session in handed.contains { $0.holds(for: session) } } ?? false
             let kind: Kind? = switch column {
             case .done: .done
             // 还是做完前的那一停，也不是 Cue 刚交来的：撤销、重开，不是又问了、又答了一次
             case .waiting where was == .done && session?.stateSince == before.item(work)?.agent?.state.stateSince && !given: .reopened
-            case .waiting:
-                switch session?.state {
-                case .known(.waitingForUser): .asks
-                case .known(.error), .known(.interrupted): .failed
-                default: .replied
-                }
+            case .waiting: session.map(Kind.init(stopOf:))
             case .advancing: .started
             case .todo: was == .done ? .reopened : nil
             }
@@ -72,6 +67,15 @@ nonisolated struct StateMark: Equatable, Sendable {
 }
 
 extension StateChange.Kind {
+    /// 停下来的这一停是哪一种
+    nonisolated init(stopOf session: SessionState) {
+        self = switch session.state {
+        case .known(.waitingForUser): .asks
+        case .known(.error), .known(.interrupted): .failed
+        default: .replied
+        }
+    }
+
     nonisolated var mark: StateMark {
         switch self {
         case .asks: StateMark(light: .init(tone: .asks, reach: 0.62), feel: .warning)

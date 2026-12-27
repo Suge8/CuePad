@@ -104,7 +104,7 @@ extension DebugScene {
 
     static func note(_ what: String) {
         guard let log = args.driveOpts.finishLog else { return }
-        let line = Data("\(CACurrentMediaTime()) \(what) · \(footprintMB()) MB\n".utf8)
+        let line = Data("\(CACurrentMediaTime()) \(what)\n".utf8)
         if let handle = try? FileHandle(forWritingTo: log) {
             _ = try? handle.seekToEnd()
             try? handle.write(contentsOf: line)

@@ -28,7 +28,7 @@ final class SessionFeed {
     /// 他来到这台的时刻（手机回到前台）：更早发生的不提示、不放动效，回来直接是最新的样子
     @ObservationIgnored var arrived = Date.distantPast
     @ObservationIgnored private var tracker = SessionAlertTracker()
-    @ObservationIgnored private var watchers: [UUID: (Stops) -> Void] = [:]
+    @ObservationIgnored private var watchers: [UUID: AsyncStream<Stops>.Continuation] = [:]
     @ObservationIgnored fileprivate var following = false
     @ObservationIgnored private var seen: Date?
     private let launchedAt = Date()
@@ -72,19 +72,11 @@ final class SessionFeed {
         var callsYou: Bool
     }
 
-    func watchStops(_ body: @escaping (Stops) -> Void) -> UUID {
-        let id = UUID()
-        watchers[id] = body
-        return id
-    }
-
-    func unwatchStops(_ id: UUID) { watchers[id] = nil }
-
     func stops() -> AsyncStream<Stops> {
-        AsyncStream { continuation in
-            let id = watchStops { continuation.yield($0) }
-            continuation.onTermination = { [weak self] _ in Task { @MainActor in self?.unwatchStops(id) } }
-        }
+        let id = UUID(), (stops, sink) = AsyncStream<Stops>.makeStream()
+        watchers[id] = sink
+        sink.onTermination = { [weak self] _ in Task { @MainActor in self?.watchers[id] = nil } }
+        return stops
     }
 
     nonisolated struct Page: Sendable, Equatable {
@@ -143,16 +135,18 @@ final class SessionFeed {
     }
 
     private func tell(from before: Page, to page: Page, here: (Date, String?) -> Bool) {
-        let alerts = tracker.alerts(for: live, cue: cue, since: arrived)
+        var alerts = tracker.alerts(for: live, cue: cue, since: arrived)
+        for index in alerts.indices {
+            let alert = alerts[index]
+            // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，只看是不是追赶时从它那台带回来的
+            alerts[index].fresh = alert.handed ? here(.now, page.cueRead.digest.hostID) : here(alert.since, alert.host)
+        }
         let erred = { (items: [SessionListItem]) in Set(items.filter { $0.state.state == .known(.error) }.map(\.id)) }
         let failed = erred(page.items).subtracting(erred(before.items))
         guard !alerts.isEmpty || !failed.isEmpty else { return }
         let asking = Set(page.cueRead.digest.tally.waiting.map(\.session.id))
-        let calls = alerts.contains {
-            // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，只看是不是追赶时从它那台带回来的
-            $0.handed ? here(.now, page.cueRead.digest.hostID) : $0.kind == .waitingForUser && asking.contains($0.session) && here($0.since, $0.host)
-        }
-        for watcher in watchers.values { watcher(Stops(alerts: alerts, failed: failed, callsYou: calls)) }
+        let calls = alerts.contains { $0.fresh && ($0.handed || $0.kind == .waitingForUser && asking.contains($0.session)) }
+        for watcher in watchers.values { watcher.yield(Stops(alerts: alerts, failed: failed, callsYou: calls)) }
     }
 
     private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {

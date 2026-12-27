@@ -64,7 +64,7 @@ extension AppServices {
                 let open = Set(self.viewer.viewing.sessions.map(\.id))
                 if !open.isDisjoint(with: stops.failed) {
                     self.stage.feel(.error)
-                } else if let alert = stops.alerts.last(where: { open.contains($0.session) }), let feel = alert.change.mark.feel {
+                } else if let alert = stops.alerts.last(where: { $0.fresh && open.contains($0.session) }), let feel = alert.change.mark.feel {
                     self.stage.feel(feel)
                 }
                 var reaching: [SessionAlert] = []
